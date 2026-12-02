@@ -3,19 +3,19 @@
 //
 //	vedette-feed aggregate --submissions DIR [--maintainer DIR] --out feed/research.json --summary summary.md
 //
-// It reads every submission file under DIR (untrusted: keys matched exactly, unknown fields refused, size caps, every item through
-// communityfeed's Item.Validate; the "questions" list an older box's file carries is never read), reads each cited page once with the box's own guarded page reader and checks each quote with the
-// box's own quote check, groups the items that state the same fact and counts the distinct boxes that sent it, accepts what the
-// rules allow (affected or fixed: a checked quote; not affected: two boxes that agree, or a checked quote on the vendor's own
-// domain as the CVE Program's CNA list gives it, read once a run as a box reads it), holds back opposite verdicts on one release line, and merges the result into the reviewed feed at --out. The feed file
-// is rewritten only when its items change, sorted and with a newer version. The summary at --summary is Markdown for the person
-// who reviews the change.
+// It reads every submission file under DIR (untrusted: only the schema vedette.research.v2, keys matched exactly, unknown fields
+// refused, size caps, every claim through communityfeed's Claim.Validate and NamesBound), reads each cited page once with the box's own
+// guarded page reader and checks each quote with the box's own quote check, groups the claims that state the same fact and counts the
+// distinct boxes that sent it, accepts what the rules allow (an affected range: a checked quote; an unaffected range: two boxes that
+// agree on pages a box can re-read, or a checked quote on the vendor's own domain as the CVE Program's CNA list gives it, read once a
+// run as a box reads it; a default: the vendor's own domain only), holds back the same bounds (or one page's default) stated both
+// affected and unaffected, and merges the result into the reviewed feed at --out. The feed file is rewritten only when its claims
+// change, sorted and with a newer version. The summary at --summary is Markdown for the person who reviews the change.
 //
-// Files under --maintainer are the feed maintainer's own submissions: the only place an item whose quote a person read on the page
-// is accepted (and every item there is accepted as the maintainer's), and the only place a published item is withdrawn (a file of
-// WithdrawalSchema: the item leaves the feed and boxes that send it again are held back).
+// Files under --maintainer are the feed maintainer's withdrawals (WithdrawalSchema), the only files read there and the only place a
+// published fact is withdrawn: it leaves the feed and boxes that send it again are held back.
 //
-// Bad files, bad items and pages that cannot be read are listed in the summary and never stop the run; it fails only when the
+// Bad files, bad claims and pages that cannot be read are listed in the summary and never stop the run; it fails only when the
 // reviewed feed cannot be read whole or a file cannot be written.
 package main
 
@@ -61,7 +61,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, a *aggreg
 	subs := fs.String("submissions", "", "the directory of submission files (the submissions branch's submissions/)")
 	out := fs.String("out", "", "the feed file to read and update (feed/research.json)")
 	summary := fs.String("summary", "", "where to write the Markdown summary for the reviewer")
-	maintainer := fs.String("maintainer", "", "the directory of the maintainer's own submission files (the submissions branch's maintainer/)")
+	maintainer := fs.String("maintainer", "", "the directory of the maintainer's withdrawal files (the submissions branch's maintainer/)")
 	maxTime := fs.Duration("max-time", 40*time.Minute, "time for every fetch of the run; pages not read by then are tried on the next run")
 	if err := fs.Parse(args[1:]); err != nil {
 		return errUsage
@@ -82,8 +82,8 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, a *aggreg
 	if err := writeFile(*summary, []byte(summaryMarkdown(rep))); err != nil {
 		return err
 	}
-	_, _ = fmt.Fprintf(stdout, "vedette-feed: %d files, %d valid items, %d rejected; %d new, %d changed, %d withdrawn, %d held, %d conflicts; version %s\n",
-		rep.subs.files, len(rep.subs.items), len(rep.subs.rejected), len(rep.added), len(rep.updated), len(rep.withdrawn), len(rep.held), len(rep.conflicts),
+	_, _ = fmt.Fprintf(stdout, "vedette-feed: %d files, %d valid claims, %d rejected; %d new, %d changed, %d withdrawn, %d held, %d conflicts; version %s\n",
+		rep.subs.files, len(rep.subs.claims), len(rep.subs.rejected), len(rep.added), len(rep.updated), len(rep.withdrawn), len(rep.held), len(rep.conflicts),
 		orNone(rep.newVersion))
 	return nil
 }

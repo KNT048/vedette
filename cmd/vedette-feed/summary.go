@@ -59,7 +59,7 @@ func summaryMarkdown(r *report) string {
 		for i := range n {
 			line := row(i)
 			if i == maxRows || b.Len()+len(line) > maxSummaryBytes-summaryRoom {
-				w("\nAnd %d more not shown (the summary keeps under %d bytes; the feed file's diff has every item).\n", n-i, maxSummaryBytes)
+				w("\nAnd %d more not shown (the summary keeps under %d bytes; the feed file's diff has every claim).\n", n-i, maxSummaryBytes)
 				break
 			}
 			b.WriteString(line)
@@ -70,27 +70,27 @@ func summaryMarkdown(r *report) string {
 	if len(r.added) == 0 && len(r.updated) == 0 && len(r.withdrawn) == 0 {
 		w("The feed is unchanged (version %s).\n\n", md(orNone(r.oldVersion), 64))
 	} else {
-		w("Version %s, after %s: %d new, %d changed and %d removed items, %d in all.\n\n", md(r.newVersion, 64), md(orNone(r.oldVersion), 64),
-			len(r.added), len(r.updated), len(r.withdrawn), r.feedItems+len(r.added)-len(r.withdrawn))
+		w("Version %s, after %s: %d new, %d changed and %d removed claims, %d in all.\n\n", md(r.newVersion, 64), md(orNone(r.oldVersion), 64),
+			len(r.added), len(r.updated), len(r.withdrawn), r.feedClaims+len(r.added)-len(r.withdrawn))
 	}
-	w("A submission never removes or replaces a reviewed item: an item no submission repeats stays as it is, a repeated one can only gain contributors or the evidence of a newer CVE record. An item leaves the feed only through a withdrawal in the maintainer's own files (maintainer/), which also keeps boxes from adding it back.\n\n")
+	w("A submission never removes or replaces a reviewed claim: a claim no submission repeats stays as it is, a repeated one can only gain contributors or the evidence of a newer CVE record. A claim leaves the feed only through a withdrawal in the maintainer's own files (maintainer/), which also keeps boxes from adding it back. Claims are listed by CVE, then product; a product with both affected and unaffected claims of the CVE is flagged (look at them together: no overlap is computed here, a receiving box judges a product's ranges together).\n\n")
 
 	w("## Counts\n\n| What | Count |\n|---|---|\n")
 	rows := [][2]string{
 		{"Submission files read", strconv.Itoa(r.subs.files)},
 		{"Files rejected", strconv.Itoa(r.subs.badFiles)},
-		{"Valid items", strconv.Itoa(len(r.subs.items))},
-		{"Items rejected", strconv.Itoa(rejectedItems(r.subs.rejected))},
+		{"Valid claims", strconv.Itoa(len(r.subs.claims))},
+		{"Claims rejected", strconv.Itoa(rejectedClaims(r.subs.rejected))},
 		{"Pages read", strconv.Itoa(r.pagesRead)},
 		{"Pages that failed", strconv.Itoa(len(r.failed))},
 		{"Quotes already in the reviewed feed (not fetched again)", strconv.Itoa(r.alreadyChecked)},
 		{"Quotes not found", strconv.Itoa(len(r.notFound))},
 		{"Distinct facts with a checked quote", strconv.Itoa(r.groups)},
-		{"New items", strconv.Itoa(len(r.added))},
-		{"Changed items", strconv.Itoa(len(r.updated))},
+		{"New claims", strconv.Itoa(len(r.added))},
+		{"Changed claims", strconv.Itoa(len(r.updated))},
 		{"Held back: needs a second box or the vendor's page", strconv.Itoa(len(r.held))},
 		{"Held back: conflicts", strconv.Itoa(len(r.conflicts))},
-		{"Removed items (withdrawn by the feed's maintainer)", strconv.Itoa(len(r.withdrawn))},
+		{"Removed claims (withdrawn by the feed's maintainer)", strconv.Itoa(len(r.withdrawn))},
 		{"Withdrawals read", strconv.Itoa(len(r.withdrawals))},
 		{"Withdrawals rejected", strconv.Itoa(rejectedWithdrawals(r.subs.rejected))},
 		{"Boxes held back by a withdrawal", strconv.Itoa(heldByWithdrawals(r.withdrawals))},
@@ -111,7 +111,7 @@ func summaryMarkdown(r *report) string {
 	if len(r.conflicts) == 0 {
 		w("None.\n\n")
 	} else {
-		w("The same release line with opposite verdicts. Nothing on these lines changes until the conflict is settled by hand.\n\n")
+		w("The same bounds, or one page's default, stated both affected and unaffected. Nothing on these points changes until the conflict is settled by hand.\n\n")
 		type side struct {
 			c *conflict
 			e entry
@@ -122,59 +122,63 @@ func summaryMarkdown(r *report) string {
 				sides = append(sides, side{&r.conflicts[i], e})
 			}
 		}
-		table("| CVE | Product | Line | Verdict | Contributors | Where | Page | Quote |\n|---|---|---|---|---|---|---|---|\n", len(sides), func(i int) string {
+		table("| CVE | Product | Claim | Status | Contributors | Where | Page | Quote |\n|---|---|---|---|---|---|---|---|\n", len(sides), func(i int) string {
 			c, e := sides[i].c, sides[i].e
-			return fmt.Sprintf("| %s | %s | %s | %s | %d | %s | %s | %s |\n", md(c.cve, 20), md(c.product, 120), md(c.line, 64), md(e.item.Verdict, 20),
-				e.item.Contributors, md(e.why, 40), pageRef(e.item.URL), md(e.item.Quote, 300))
+			return fmt.Sprintf("| %s | %s | %s | %s | %d | %s | %s | %s |\n", md(c.cve, 20), md(c.product, 120), md(c.what, 200), md(e.claim.Status, 20),
+				e.claim.Contributors, md(e.why, 40), pageRef(e.claim.URL), md(e.claim.Quote, 300))
 		})
 	}
 
-	itemHeader := "| CVE | Product | Line | Verdict | Applies to | Contributors | Sent | Page | Names the CVE | Accepted by | Quote |\n|---|---|---|---|---|---|---|---|---|---|---|\n"
-	itemRow := func(e entry) string {
+	claimHeader := "| CVE | Product | Both statuses | Scheme | Claim | Contributors | Sent | Page | Names the CVE | Accepted by | Quote |\n|---|---|---|---|---|---|---|---|---|---|---|\n"
+	claimRow := func(e entry) string {
 		names := map[string]string{"yes": "yes", "no": "**no**", "": "not read now"}[e.namesCVE]
-		page := pageRef(e.item.URL)
-		if e.item.URL == communityfeed.RecordURL(e.item.CVE) {
+		page := pageRef(e.claim.URL)
+		if e.claim.URL == communityfeed.RecordURL(e.claim.CVE) {
 			page, names = "the CVE record", "yes"
 		}
-		return fmt.Sprintf("| %s | %s | %s | %s | %s | %d | %s | %s | %s | %s | %s |\n", md(e.item.CVE, 20), md(productName(e.item.Product), 120),
-			md(orNone(e.item.Line), 64), md(e.item.Verdict, 20), md(appliesTo(e.item.Item), 120), e.item.Contributors, md(cmp.Or(e.sent, "-"), 120),
-			page, names, md(e.why, 120), md(e.item.Quote, 300))
+		both := "-"
+		if e.both {
+			both = "**yes**"
+		}
+		return fmt.Sprintf("| %s | %s | %s | %s | %s | %d | %s | %s | %s | %s | %s |\n", md(e.claim.CVE, 20), md(productName(e.claim.Product), 120), both,
+			md(e.claim.Scheme, 30), md(claimText(e.claim.Fact), 200), e.claim.Contributors, md(cmp.Or(e.sent, "-"), 120), page, names, md(e.why, 120),
+			md(e.claim.Quote, 300))
 	}
 
-	w("## New items\n\n")
+	w("## New claims\n\n")
 	if len(r.added) == 0 {
 		w("None.\n\n")
 	} else {
-		w("Open a sample of the pages, and every page on a domain you do not recognise: the quote must be there and say what the item says. The not affected items come first, then the other items that make some versions not affected (ranges with an end, a fixed line), then the items whose page does not name the CVE. Sent: the first and last day the copies arrived, and whether two boxes sent identical copies (the same page, quote, model and research day), which may be one sender under two ids.\n\n")
+		w("Open a sample of the pages, and every page on a domain you do not recognise: the quote must be there and state the claim for the product. By CVE, then product: the unaffected claims and the defaults first within a product, then the claims whose page does not name the CVE. Sent: the first and last day the copies arrived, and whether two boxes sent identical copies (the same page, quote, model and research day), which may be one sender under two ids.\n\n")
 		added := slices.Clone(r.added)
-		slices.SortStableFunc(added, func(a, b entry) int { return cmp.Compare(lookRank(a), lookRank(b)) })
-		table(itemHeader, len(added), func(i int) string { return itemRow(added[i]) })
+		sortEntries(added)
+		table(claimHeader, len(added), func(i int) string { return claimRow(added[i]) })
 	}
 
-	w("## Changed items\n\n")
+	w("## Changed claims\n\n")
 	if len(r.updated) == 0 {
 		w("None.\n\n")
 	} else {
-		table("| CVE | Product | Line | Verdict | Change | Page before | Page now |\n|---|---|---|---|---|---|---|\n", len(r.updated), func(i int) string {
+		table("| CVE | Product | Claim | Change | Page before | Page now |\n|---|---|---|---|---|---|\n", len(r.updated), func(i int) string {
 			c := r.updated[i]
-			return fmt.Sprintf("| %s | %s | %s | %s | %s | %s | %s |\n", md(c.new.CVE, 20), md(productName(c.new.Product), 120), md(orNone(c.new.Line), 64),
-				md(c.new.Verdict, 20), md(c.what, 120), pageRef(c.old.URL), pageRef(c.new.URL))
+			return fmt.Sprintf("| %s | %s | %s | %s | %s | %s |\n", md(c.new.CVE, 20), md(productName(c.new.Product), 120), md(claimText(c.new.Fact), 200),
+				md(c.what, 120), pageRef(c.old.URL), pageRef(c.new.URL))
 		})
 	}
 
-	withdrawnRow := func(it communityfeed.Item, wd *withdrawal, last string) string {
-		return fmt.Sprintf("| %s | %s | %s | %s | %s | %s | %s | %s | %s |\n", md(it.CVE, 20), md(productName(it.Product), 120), md(orNone(it.Line), 64),
-			md(it.Verdict, 20), md(appliesTo(it), 120), md(wd.at, 10), md(wd.reason, 300), md(last, 120), md(fmt.Sprintf("%s, %d", wd.file, wd.index), 140))
+	withdrawnRow := func(f communityfeed.Fact, wd *withdrawal, last string) string {
+		return fmt.Sprintf("| %s | %s | %s | %s | %s | %s | %s |\n", md(f.CVE, 20), md(productName(f.Product), 120), md(claimText(f), 200),
+			md(wd.at, 10), md(wd.reason, 300), md(last, 120), md(fmt.Sprintf("%s, %d", wd.file, wd.index), 140))
 	}
-	w("## Removed items\n\n")
+	w("## Removed claims\n\n")
 	if len(r.withdrawn) == 0 {
 		w("None.\n\n")
 	} else {
-		w("Withdrawn by the feed's maintainer: every item that states the same fact leaves the feed, and a box that sends it again is held back. A receiving box closes a finding that only these items opened.\n\n")
-		table("| CVE | Product | Line | Verdict | Applies to | Withdrawn on | Reason | Contributors | Withdrawal |\n|---|---|---|---|---|---|---|---|---|\n",
+		w("Withdrawn by the feed's maintainer: every claim that states the same fact leaves the feed, and a box that sends it again is held back. A receiving box closes a finding that only these claims opened.\n\n")
+		table("| CVE | Product | Claim | Withdrawn on | Reason | Contributors | Withdrawal |\n|---|---|---|---|---|---|---|\n",
 			len(r.withdrawn), func(i int) string {
 				x := r.withdrawn[i]
-				return withdrawnRow(x.item.Item, x.w, fmt.Sprint(x.item.Contributors))
+				return withdrawnRow(x.claim.Fact, x.w, fmt.Sprint(x.claim.Contributors))
 			})
 	}
 
@@ -182,11 +186,11 @@ func summaryMarkdown(r *report) string {
 	if len(r.withdrawals) == 0 {
 		w("None.\n\n")
 	} else {
-		w("Every withdrawal in the maintainer's own files and what it did this run. A withdrawal stays in force while its file is there; the maintainer publishes the fact again with their own item researched on a later day, or by deleting the withdrawal.\n\n")
-		table("| CVE | Product | Line | Verdict | Applies to | Withdrawn on | Reason | Result | Withdrawal |\n|---|---|---|---|---|---|---|---|---|\n",
+		w("Every withdrawal in the maintainer's own files and what it did this run. A withdrawal stays in force while its file is there; the maintainer publishes the fact again by deleting the withdrawal.\n\n")
+		table("| CVE | Product | Claim | Withdrawn on | Reason | Result | Withdrawal |\n|---|---|---|---|---|---|---|\n",
 			len(r.withdrawals), func(i int) string {
 				wd := r.withdrawals[i]
-				return withdrawnRow(wd.item, wd, wd.result())
+				return withdrawnRow(wd.fact, wd, wd.result())
 			})
 	}
 
@@ -194,11 +198,13 @@ func summaryMarkdown(r *report) string {
 	if len(r.held) == 0 {
 		w("None.\n\n")
 	} else {
-		w("Readings that make some versions not affected (not affected, ranges with an end, a fixed line) with fewer than two boxes on pages the CVE record references, and no checked quote on the vendor's own page naming the CVE: these wait for another box.\n\n")
-		table(itemHeader, len(r.held), func(i int) string {
-			e := r.held[i]
+		w("Unaffected ranges with fewer than two boxes on pages the CVE record references and no checked quote on the vendor's own page naming the CVE, and defaults with no checked quote on the vendor's own page: these wait for another box or the vendor's page.\n\n")
+		held := slices.Clone(r.held)
+		sortEntries(held)
+		table(claimHeader, len(held), func(i int) string {
+			e := held[i]
 			e.why = "held"
-			return itemRow(e)
+			return claimRow(e)
 		})
 	}
 
@@ -206,10 +212,10 @@ func summaryMarkdown(r *report) string {
 	if len(r.notFound) == 0 {
 		w("None.\n\n")
 	} else {
-		table("| CVE | Product | Verdict | Page | Result | File |\n|---|---|---|---|---|---|\n", len(r.notFound), func(i int) string {
+		table("| CVE | Product | Claim | Page | Result | File |\n|---|---|---|---|---|---|\n", len(r.notFound), func(i int) string {
 			n := r.notFound[i]
-			return fmt.Sprintf("| %s | %s | %s | %s | %s | %s |\n", md(n.item.CVE, 20), md(productName(n.item.Product), 120), md(n.item.Verdict, 20),
-				pageRef(n.item.URL), md(n.where, 60), md(n.item.file, 120))
+			return fmt.Sprintf("| %s | %s | %s | %s | %s | %s |\n", md(n.claim.CVE, 20), md(productName(n.claim.Product), 120), md(claimText(n.claim.Fact), 200),
+				pageRef(n.claim.URL), md(n.where, 60), md(n.claim.file, 120))
 		})
 	}
 
@@ -217,30 +223,30 @@ func summaryMarkdown(r *report) string {
 	if len(r.failed) == 0 {
 		w("None.\n\n")
 	} else {
-		w("Their items stay out of this run and are tried again on the next one.\n\n")
-		table("| Page | Items | Why |\n|---|---|---|\n", len(r.failed), func(i int) string {
+		w("Their claims stay out of this run and are tried again on the next one.\n\n")
+		table("| Page | Claims | Why |\n|---|---|---|\n", len(r.failed), func(i int) string {
 			f := r.failed[i]
-			return fmt.Sprintf("| %s | %d | %s |\n", pageRef(f.url), f.items, md(f.note, 120))
+			return fmt.Sprintf("| %s | %d | %s |\n", pageRef(f.url), f.claims, md(f.note, 120))
 		})
 	}
 	if len(r.recordsFailed) > 0 {
 		w("CVE records that could not be read: %s.\n\n", md(strings.Join(first(r.recordsFailed, 20), ", "), 600))
 	}
 
-	w("## Rejected files and items\n\n")
+	w("## Rejected files and claims\n\n")
 	if len(r.subs.rejected) == 0 {
 		w("None.\n")
 	} else {
-		table("| File | Item | Reason |\n|---|---|---|\n", len(r.subs.rejected), func(i int) string {
+		table("| File | Claim | Reason |\n|---|---|---|\n", len(r.subs.rejected), func(i int) string {
 			x := r.subs.rejected[i]
-			item := "the whole file"
+			which := "the whole file"
 			if x.index >= 0 {
-				item = strconv.Itoa(x.index)
+				which = strconv.Itoa(x.index)
 			}
 			if x.withdrawal {
-				item = "withdrawal " + item
+				which = "withdrawal " + which
 			}
-			return fmt.Sprintf("| %s | %s | %s |\n", md(x.file, 120), item, md(x.reason, 120))
+			return fmt.Sprintf("| %s | %s | %s |\n", md(x.file, 120), which, md(x.reason, 120))
 		})
 	}
 	out := b.String()
@@ -250,37 +256,25 @@ func summaryMarkdown(r *report) string {
 	return out
 }
 
-// lookRank orders the new items for the reviewer: not affected first (the verdict a poisoned submission wants), then the other
-// readings that make some versions not affected, then those whose page does not name the CVE, then the rest.
-func lookRank(e entry) int {
-	switch {
-	case e.item.Verdict == communityfeed.VerdictNotAffected:
-		return 0
-	case needsAgreement(e.item.Item):
-		return 1
-	case e.namesCVE == "no":
+// sortEntries orders claims by CVE, then product; within a product what a reviewer looks at first: an unaffected claim or a default
+// (what a poisoned submission wants), then a claim whose page does not name the CVE, then the rest, each by its fact.
+func sortEntries(es []entry) {
+	look := func(e entry) int {
+		switch {
+		case needsAgreement(e.claim.Fact):
+			return 0
+		case e.namesCVE == "no":
+			return 1
+		}
 		return 2
 	}
-	return 3
+	slices.SortStableFunc(es, func(a, b entry) int {
+		return cmp.Or(cmp.Compare(a.claim.CVE, b.claim.CVE), cmp.Compare(productName(a.claim.Product), productName(b.claim.Product)),
+			cmp.Compare(look(a), look(b)), cmp.Compare(communityfeed.GroupKey(a.claim.Fact), communityfeed.GroupKey(b.claim.Fact)))
+	})
 }
 
-func appliesTo(it communityfeed.Item) string {
-	if it.AppliesTo != communityfeed.AppliesRanges {
-		return "the line"
-	}
-	var rs []string
-	for _, r := range it.Ranges {
-		switch {
-		case r.Fixed != "":
-			rs = append(rs, r.Introduced+" to before "+r.Fixed)
-		case r.LastAffected != "":
-			rs = append(rs, r.Introduced+" to "+r.LastAffected)
-		}
-	}
-	return strings.Join(rs, "; ")
-}
-
-func rejectedItems(rs []rejection) int {
+func rejectedClaims(rs []rejection) int {
 	n := 0
 	for _, r := range rs {
 		if r.index >= 0 && !r.withdrawal {

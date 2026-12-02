@@ -94,7 +94,7 @@ type ProofSource struct {
 // CommunityRef is the shared feed's item behind a FormatCommunity proof: what the audit and the gate's Considered list say of it.
 type CommunityRef struct {
 	Feed         string // the version of the signed feed the item came in
-	Item         string // the item's key (communityfeed.ItemKey): a hash of its claim
+	Item         string // the key of the claim the reading stands on (communityfeed.ClaimKey): a hash of its fact and evidence
 	Contributors int    // how many other boxes had shared it when this box read it (display only: the gate never reads it)
 	// VendorDomain: the quote is on a page of a registrable domain the product vendor's own CNA gives (VendorDomains), as this box
 	// computed it when it read the item, never the feed's word; false for a quote from the CVE record.

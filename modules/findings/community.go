@@ -21,26 +21,28 @@ import (
 
 // The shared research feed (P-14). Two parts, both about products and never about the box:
 //
-//   - SharedReadings: the readings the customer's own research made (P-12) that another box may reuse, as communityfeed items: a
-//     quote the box checked, a product with a standard id, a verdict that decides (never unsure, never a rejected reading, never a
-//     reading another box shared), the version scope the quote states as ranges, and the release line only when the product's
-//     scheme reads lines and the line is no version installed here, its bounds in the scheme a receiver reads them by (wireBounds).
+//   - SharedReadings: what the pages the customer's own research read state about a product (P-12), as communityfeed claims: from a
+//     reading of the box's own research that is affected or fixed with a stated end (never not affected, never inferred or unpaired,
+//     never a rejected reading, never a reading another box shared), one affected range of the product, its bounds named by the quote in
+//     the scheme a receiver reads them by (wireBounds, communityfeed.NamesBound); never the line, the box's verdict or its version.
 //     Core sends them to the relay (modules/core community.go).
 //   - SetCommunityFeed and the community readings: the signed feed core received. When a line of an installed product is due for
-//     research, an item for the same CVE and product that speaks for the line's versions (inside its ranges, or the same line read by
-//     the same line rule) becomes the line's reading instead of a research call: its quote checked again here when its page can be
-//     read (a page that no longer has it: the item is not used), its basis decided by this box's own rules (statedForAll), stored as a
-//     reading whose research is marked "community". From there every rule of P-6 and P-12 applies unchanged: "affected" with a
-//     checked quote opens a finding, "not affected" is a proposal a person confirms in Review AI answers (an exploited CVE only with
-//     its extra tick), nothing closes by itself, and no community reading is a proof of the closing gate. An item older than this
-//     box's CVE record (record_modified before the record's own dateUpdated, never NVD's lastModified), or met on a box that does not
-//     know its record's dateUpdated, is not used; the line is researched as before.
-//   - Withdrawal: each community reading keeps the key of the item it was read from (communityfeed.ItemKey). A later feed that no
-//     longer carries that key (the item corrected in its product, ranges or verdict, or removed), or the feed switched off, marks the
-//     reading withdrawn (markShared): it opens nothing, is no proposal and its line is researched again. A finding only it opened ends
-//     as shared_research_withdrawn (goneVia): an exit back to the state without the item, never a "not affected". A person's answer
-//     stays as given. A corrected item that still speaks for the line is read before the devices are matched again, so its finding
-//     never closes and opens again (applyCommunity).
+//     research, the affected ranges the feed holds for the CVE, product and scheme are judged together for the line's versions
+//     (jointVerdict: the ranges of the version's own release train first, never one range alone): inside one is affected, and opens a
+//     finding instead of a research call; past a stated fix on the version's own train is a "not affected" proposal only when two boxes
+//     agree or this box read the quote on the vendor's own domain, and never replaces the box's own research; anything else is
+//     unknown. Each claim's quote is checked again here when its page can be read (a page that no longer has it: the claim is not
+//     used), the basis decided by this box's own rules (statedForAll), stored as a reading whose research is marked "community". From
+//     there every rule of P-6 and P-12 applies unchanged: "affected" with a checked quote opens a finding, "not affected" is a
+//     proposal a person confirms in Review AI answers (an exploited CVE only with its extra tick), nothing closes by itself, and no
+//     community reading is a proof of the closing gate. A claim older than this box's CVE record (record_modified before the record's
+//     own dateUpdated, never NVD's lastModified), or met on a box that does not know its record's dateUpdated, is not used.
+//   - Withdrawal: each community reading keeps the key of the claim that decided it (communityfeed.ClaimKey). A later feed that no
+//     longer carries that key (the claim corrected or removed), or the feed switched off, marks the reading withdrawn (markShared): it
+//     opens nothing, is no proposal and its line is researched again. A finding only it opened ends as shared_research_withdrawn
+//     (goneVia): an exit back to the state without the claim, never a "not affected". A person's answer stays as given. A corrected
+//     claim that still speaks for the line is read before the devices are matched again, so its finding never closes and opens again
+//     (applyCommunity).
 
 // ModeCommunity is the research mode of a reading another box shared (LineResearch.Detail.Mode): Review AI answers labels it "From the
 // community".
@@ -49,30 +51,30 @@ const ModeCommunity = "community"
 // communityProfile is the profile column of a community reading: no profile of this box made it.
 const communityProfile = "community"
 
-// communityIndex is the feed as findings reads it: its items by CVE, in the feed's order, and the keys of every item it applies
-// (communityfeed.ItemKey).
+// communityIndex is the feed as findings reads it: its claims by CVE (the most contributors first), and the keys of every claim it
+// carries (communityfeed.ClaimKey).
 type communityIndex struct {
 	version string
-	byCVE   map[string][]communityfeed.FeedItem
+	byCVE   map[string][]communityfeed.FeedClaim
 	keys    map[string]bool
 }
 
 var errNoChecker = errors.New("findings: no record reader")
 
 // SetCommunityFeed replaces the feed findings applies (core's verified feed; nil clears it: the Privacy switch is off) and returns the
-// number of its items about a CVE this box has a possible question of. The lines it covers are read at once in the background
-// (ApplyCommunity), which also withdraws the readings of items the feed no longer carries. A feed with no item withdraws every shared
-// reading here, and the devices they concern are matched again: nothing can replace them.
-func (s *Service) SetCommunityFeed(ctx context.Context, version string, items []communityfeed.FeedItem) int {
-	idx := &communityIndex{version: version, byCVE: map[string][]communityfeed.FeedItem{}, keys: map[string]bool{}}
-	for _, it := range items {
-		if it.Validate() == nil && it.LineRule == communityfeed.LineRule {
-			idx.byCVE[it.CVE] = append(idx.byCVE[it.CVE], it)
-			idx.keys[communityfeed.ItemKey(it.Item)] = true
+// number of its claims about a CVE this box has a possible question of. The lines it covers are read at once in the background
+// (ApplyCommunity), which also withdraws the readings of claims the feed no longer carries. A feed with no claim withdraws every
+// shared reading here, and the devices they concern are matched again: nothing can replace them.
+func (s *Service) SetCommunityFeed(ctx context.Context, version string, claims []communityfeed.FeedClaim) int {
+	idx := &communityIndex{version: version, byCVE: map[string][]communityfeed.FeedClaim{}, keys: map[string]bool{}}
+	for _, c := range claims {
+		if communityfeed.Sendable(c.Claim) && c.Contributors >= 1 {
+			idx.byCVE[c.CVE] = append(idx.byCVE[c.CVE], c)
+			idx.keys[communityfeed.ClaimKey(c.Claim)] = true
 		}
 	}
-	for _, list := range idx.byCVE { // the item more boxes agree on first
-		slices.SortStableFunc(list, func(a, b communityfeed.FeedItem) int { return cmp.Compare(b.Contributors, a.Contributors) })
+	for _, list := range idx.byCVE { // the claim more boxes agree on first
+		slices.SortStableFunc(list, func(a, b communityfeed.FeedClaim) int { return cmp.Compare(b.Contributors, a.Contributors) })
 	}
 	s.community.idx.Store(idx)
 	if len(idx.byCVE) == 0 {
@@ -332,7 +334,7 @@ func sharedFindingDevices(ctx context.Context, q querier, cves []string) ([]stri
 }
 
 // carries says a reading may be stored under the feed idx: the box's own reading always; a reading of the shared feed only while idx
-// carries the item it was read from (a reading made from a feed that was replaced meanwhile would stand on withdrawn research).
+// carries the claim it was read from (a reading made from a feed that was replaced meanwhile would stand on withdrawn research).
 func (idx *communityIndex) carries(st LineStatement) bool {
 	if !st.IsCommunity() {
 		return true
@@ -346,13 +348,13 @@ type sharedReading struct {
 	mark              CommunityResearch
 }
 
-// out says the feed idx no longer carries the item the reading was read from. A reading stored before readings kept their item
-// stands while idx has an item of the same CVE and product (it cannot tell which), and goes with the last of them.
+// out says the feed idx no longer carries the claim the reading was read from. A reading stored before readings kept their claim
+// stands while idx has a claim of the same CVE and product (it cannot tell which), and goes with the last of them.
 func (r sharedReading) out(idx *communityIndex) bool {
 	if r.mark.Item != "" {
 		return !idx.keys[r.mark.Item]
 	}
-	return !slices.ContainsFunc(idx.byCVE[r.cve], func(it communityfeed.FeedItem) bool { return cpeNames(it.Product.CPE, r.product) })
+	return !slices.ContainsFunc(idx.byCVE[r.cve], func(c communityfeed.FeedClaim) bool { return cpeNames(c.Product.CPE, r.product) })
 }
 
 // sharedStored is every stored reading of the shared feed.
@@ -458,8 +460,10 @@ func (s *Service) communityCVE(ctx context.Context, idx *communityIndex, cve str
 		if rec.Stamp != "" {
 			id.Record = recordHash(rec.Stamp)
 		}
-		if st := l.last; st != nil && (st.RejectedBy != "" || !st.toResearch() && st.RecordHash == cmpNonEmpty(id.Record, recordHash(""))) {
-			continue // a reading of the record as it is now stands, or a person rejected the line's reading: never replaced from the feed
+		if st := l.last; st != nil && (st.RejectedBy != "" || (!st.toResearch() || st.IsCommunity()) && st.RecordHash == cmpNonEmpty(id.Record, recordHash(""))) {
+			// a reading of the record as it is now stands (a shared "not affected" too: it waits for the box's own research, which
+			// only the check makes), or a person rejected the line's reading: never replaced from the feed
+			continue
 		}
 		docs := communityDocuments(idx, cve, l.units, rec, nil, recordPages(l.units[0].id.Product), fetchPage, domains, SystemUser, now)
 		checks = append(checks, docs...)
@@ -483,16 +487,23 @@ func (s *Service) communityCVE(ctx context.Context, idx *communityIndex, cve str
 	return out, checks, devices, nil
 }
 
-// communityReading is the reading the feed idx (the one the pass reads; nil: none) gives one release line (id, with the record as it is now), ok false when no item of the
-// feed speaks for it. pages are the reference pages the box read now (nil: none), recText the record's text, fetch the box's own
-// guarded fetch of a page, domains the registrable domains of a product's vendor (vendorDomainsOf).
+// communityReading is the reading the feed idx (the one the pass reads; nil: none) gives one release line (id, with the record as it is
+// now), ok false when no claim of the feed decides it. pages are the reference pages the box read now (nil: none), recText the record's
+// text, fetch the box's own guarded fetch of a page, domains the registrable domains of a product's vendor (vendorDomainsOf).
+//
+// Every affected range with an end of the CVE, product and scheme whose quote stands here (sharedClaimOf) is judged together for each
+// version of the line (jointVerdict). The reading is the claim that decides: inside it, "affected" (a finding, no research call); past
+// its stated fix on the version's own train, "not affected", only when two boxes sent it or this box read its quote on the vendor's own
+// domain (a single box's range only ever opens), and then only a proposal beside the box's own research (Detail.Verdict, toResearch).
+// A claim whose own reading of a version of the line says otherwise than the joint verdict is not used. Unaffected ranges and defaults
+// are not read here.
 func communityReading(idx *communityIndex, cve string, id CheckID, units []checkUnit, rec CVERecordText, pages []FetchedPage, recText string,
 	fetch func(string) (FetchedPage, bool), domains func(product string) []string, now time.Time) (LineStatement, bool) {
 	if idx == nil {
 		return LineStatement{}, false
 	}
 	// only versions the box's own comparison reads as the device states them (the product's scheme, else the generic order): the
-	// canonical bounds of the item are written for that comparison, and a version it cannot read is never decided from the feed
+	// canonical bounds of a claim are written for that comparison, and a version it cannot read is never decided from the feed
 	scheme, _ := wireBounds(id.Product)
 	if scheme == "" {
 		return LineStatement{}, false
@@ -509,29 +520,71 @@ func communityReading(idx *communityIndex, cve string, id CheckID, units []check
 	first := ids[0]
 	first.Record = id.Record // the record as it is now, never the one the last match read
 	id = first
-	for _, it := range idx.byCVE[cve] {
-		if !cpeNames(it.Product.CPE, id.Product) {
-			continue
+	var claims []sharedClaim
+	for _, c := range idx.byCVE[cve] {
+		if c.Status != communityfeed.StatusAffected || c.Scope != communityfeed.ScopeRange || c.Fixed == "" && c.LastAffected == "" {
+			continue // an affected range with an end is all this box reads of the feed
 		}
-		if it.Scheme != scheme {
-			continue // bounds written in a scheme this box does not read the product's versions by: never compared
+		if !cpeNames(c.Product.CPE, id.Product) || c.Scheme != scheme {
+			continue // another product, or bounds written in a scheme this box does not read the product's versions by
 		}
 		// A record whose last change this box does not know cannot be compared (the sender's rule too): the line is researched here.
-		if at, ok := communityfeed.ParseRecordTime(it.RecordModified); !ok || rec.Modified.IsZero() || rec.Modified.Truncate(time.Second).After(at) { // items carry whole seconds
-			continue // this box's record changed since the research read it: the line is researched here
+		if at, ok := communityfeed.ParseRecordTime(c.RecordModified); !ok || rec.Modified.IsZero() || rec.Modified.Truncate(time.Second).After(at) { // claims carry whole seconds
+			continue // this box's record changed since the research read it
 		}
-		for _, cand := range communityCandidates(it, id) {
-			st, ok := communityStatement(cve, id, ids, units[0].q, it, cand, rec, pages, recText, fetch, domains, now)
-			if ok {
-				// the item it stands on: a later feed that no longer carries it withdraws the reading (markShared); its product id is the
-				// scope the closing gate reads it with (communityProofs)
-				c := st.Research.Detail.Community
-				c.Feed, c.Item, c.CPE = idx.version, communityfeed.ItemKey(it.Item), it.Product.CPE
-				return st, true
-			}
+		if sc, ok := sharedClaimOf(cve, id, c, rec, pages, recText, fetch, domains, now); ok {
+			claims = append(claims, sc)
 		}
 	}
-	return LineStatement{}, false
+	if len(claims) == 0 {
+		return LineStatement{}, false
+	}
+	verdicts, deciders := make([]string, len(ids)), make([]int, len(ids))
+	for k, x := range ids {
+		verdicts[k], deciders[k] = jointVerdict(claims, x)
+	}
+	// the claim that decides one version must not say otherwise of another version of the line than the joint verdict
+	consistent := func(i int) bool {
+		for k, x := range ids {
+			if v := claims[i].st.verdictFor(x); v != "" && v != verdicts[k] {
+				return false
+			}
+		}
+		return true
+	}
+	pick := func(want string) (int, bool) {
+		for k, x := range ids {
+			if i := deciders[k]; verdicts[k] == want && claims[i].st.verdictFor(x) == want && consistent(i) {
+				return i, true
+			}
+		}
+		return -1, false
+	}
+	verdict := VerdictAffected
+	i, ok := pick(VerdictAffected)
+	if !ok {
+		verdict = VerdictNotAffected
+		// past a fix only from two boxes, or from the vendor's own page this box read itself: one box's range only ever opens
+		if i, ok = pick(VerdictNotAffected); !ok || claims[i].claim.Contributors < 2 && !(claims[i].verified && claims[i].vendorDomain) {
+			return LineStatement{}, false
+		}
+	}
+	c, st := claims[i].claim, claims[i].st
+	var eds []string
+	if e := strings.ToLower(strings.TrimSpace(edition(units[0].q))); e != "" {
+		eds = []string{e}
+	}
+	basis := BasisStated // the research's own word: a reading unpaired here is no statement for this product
+	if !st.statedForAll(ids, ownNames(rec, id.Product), eds, ownVendors(id.Product)) {
+		st.Basis, basis = BasisUnpaired, BasisInferred
+	}
+	st.Research.Detail.Verdict, st.Research.Detail.Basis = verdict, basis
+	// the claim it stands on: a later feed that no longer carries it withdraws the reading (markShared); its product id is the scope
+	// the closing gate reads it with (communityProofs)
+	st.Research.Detail.Community = &CommunityResearch{Contributors: c.Contributors, VendorDomain: claims[i].vendorDomain, Verified: claims[i].verified,
+		Feed: idx.version, Item: communityfeed.ClaimKey(c.Claim), CPE: c.Product.CPE}
+	st.Key = st.identity()
+	return st, true
 }
 
 // readsVersion says the box's own comparison reads id's version as the device states it: the product's scheme (with the build), else
@@ -545,116 +598,161 @@ func readsVersion(id CheckID) bool {
 	return ok && id.Build == ""
 }
 
-// communityCandidates are the statements an item may make for id's line: one per range with an end (status fixed: inside it is
-// affected, past its fix on the same train is not affected, verdictFor decides), or the line's own verdict when the item speaks for
-// the whole line and the line is id's, read by the same line rule.
-func communityCandidates(it communityfeed.FeedItem, id CheckID) []LineStatement {
-	var out []LineStatement
-	// a "not affected" item keeps its verdict: its ranges are never read as a fixed statement (inside them it would call a version
-	// affected); it speaks only for its own line
-	if it.Verdict == communityfeed.VerdictNotAffected && it.AppliesTo == communityfeed.AppliesRanges {
-		it.AppliesTo = communityfeed.AppliesLine
-	}
-	switch it.AppliesTo {
-	case communityfeed.AppliesRanges:
-		for _, r := range it.Ranges {
-			intro := r.Introduced
-			if intro == "0" {
-				intro = ""
-			}
-			out = append(out, LineStatement{Status: StatementFixed, Introduced: intro, FixedIn: r.Fixed, Last: r.LastAffected, StatedLine: it.Line})
-		}
-	case communityfeed.AppliesLine:
-		// the same line read by the same rule; for a product with no scheme (its line here is the version) the line the quote names
-		// that contains the version ("115" for 115.3.0)
-		same := it.Line != "" && (strings.EqualFold(it.Line, id.Line) || productScheme(id.Product) == nil && dottedPrefix(it.Line, id.Version))
-		if it.LineRule == communityfeed.LineRule && same {
-			out = append(out, LineStatement{Status: it.Verdict, Introduced: it.Scope.Introduced, FixedIn: it.Scope.FixedIn, Last: it.Scope.LastAffected, StatedLine: it.Line})
-		}
-	}
-	return out
+// sharedClaim is one affected range of the feed whose quote stands on this box, as a reading of the line (status fixed: inside it is
+// affected, past its fix on the same train is not affected, verdictFor decides), with what this box found of its page.
+type sharedClaim struct {
+	claim        communityfeed.FeedClaim
+	st           LineStatement
+	verified     bool // this box found the quote itself, in the record or on the page it read
+	vendorDomain bool // the page is on the product vendor's own registrable domain, as this box computed it
 }
 
-// communityStatement completes one candidate into the line's reading: the quote checked again where this box can read it, the page
-// marked the vendor's by the record's tags or the vendor's host (a page to read, VendorPage), the basis decided by this box, and whether
-// the page is on the vendor's own registrable domain (CommunityResearch.VendorDomain: domains of the product's vendor and a page only the
-// vendor writes, vendorPage, as a vendor's document is judged; the feed's word on it is never read). ok false when the page this box read no longer has the quote, the page
-// names neither the CVE nor an advisory of the record, or the reading decides no version of the line.
-func communityStatement(cve string, id CheckID, ids []CheckID, q Question, it communityfeed.FeedItem, st LineStatement, rec CVERecordText,
-	pages []FetchedPage, recText string, fetch func(string) (FetchedPage, bool), domains func(product string) []string, now time.Time) (LineStatement, bool) {
-	record := it.URL == communityfeed.RecordURL(cve)
-	// the feed checked the quote on its page; unless this box reads that page itself, the item's own check stands
-	text, reachable, check := "", false, it.QuoteCheck
+// sharedClaimOf checks one claim's evidence for id's line: its quote checked again where this box can read it (the record, or the page
+// when it is on a site the record references), the page marked the vendor's by the record's tags or the vendor's host (a page to read,
+// VendorPage), and whether the page is on the vendor's own registrable domain (domains of the product's vendor and a page only the
+// vendor writes, vendorPage, as a vendor's document is judged; the feed's word on it is never read). ok false when the page this box
+// read no longer has the quote, or names neither the CVE nor an advisory of the record.
+func sharedClaimOf(cve string, id CheckID, c communityfeed.FeedClaim, rec CVERecordText, pages []FetchedPage, recText string,
+	fetch func(string) (FetchedPage, bool), domains func(product string) []string, now time.Time) (sharedClaim, bool) {
+	record := c.URL == communityfeed.RecordURL(cve)
+	// the feed checked the quote on its page; unless this box reads that page itself, the claim's own check stands
+	text, reachable, check := "", false, c.QuoteCheck
 	final := "" // the address the page was read from after redirects, when this box read it
 	switch {
 	case record:
 		text, reachable, check = recText, recText != "", communityfeed.QuoteDigest
 	default:
 		for _, p := range pages {
-			if p.Status == "ok" && (p.URL == it.URL || httpsForm(p.URL) == it.URL) {
+			if p.Status == "ok" && (p.URL == c.URL || httpsForm(p.URL) == c.URL) {
 				text, reachable, final = p.Text, true, p.Final
 			}
 		}
 		// fetched only on a site the CVE record itself references: a signed feed never makes the box contact a host its sender chose
-		if !reachable && fetch != nil && referenceHost(rec.Refs, it.URL) {
+		if !reachable && fetch != nil && referenceHost(rec.Refs, c.URL) {
 			var p FetchedPage
-			p, reachable = fetch(it.URL)
+			p, reachable = fetch(c.URL)
 			text, final = p.Text, p.Final
 		}
 		if reachable {
 			check = communityfeed.QuoteLive
 		}
 	}
-	if reachable && (!quoteFound(it.Quote, text) || !record && !aboutCVE(text, cve, rec.Refs)) {
-		return LineStatement{}, false // the page as this box reads it now does not say it: the line is researched here
+	if reachable && (!quoteFound(c.Quote, text) || !record && !aboutCVE(text, cve, rec.Refs)) {
+		return sharedClaim{}, false // the page as this box reads it now does not say it: the line is researched here
+	}
+	st := LineStatement{Status: StatementFixed, Introduced: c.Introduced, FixedIn: c.Fixed, Last: c.LastAffected}
+	if st.Introduced == "0" {
+		st.Introduced = ""
+	}
+	// a product with no scheme: a range from the line start of its end that the quote names ("the 115 line is fixed in 115.12") states
+	// the line, so a version of it past the fix is past it on its own train (pastFix)
+	if productScheme(id.Product) == nil && st.Introduced != "" && namesToken(c.Quote, st.Introduced) {
+		if ls, ok := communityfeed.LineStart(c.Scheme, cmpNonEmpty(c.Fixed, c.LastAffected)); ok && ls == st.Introduced {
+			st.StatedLine = st.Introduced
+		}
 	}
 	st.CVE, st.Product, st.Line = cve, id.Product, id.Line
 	st.RecordHash = cmpNonEmpty(id.Record, recordHash(""))
-	st.PageHash = pageHash("community1\x1f" + it.URL + "\x1f" + it.Quote)
+	st.PageHash = pageHash("community2\x1f" + c.URL + "\x1f" + c.Quote)
 	if reachable {
 		st.PageHash = pageHash(text)
 	}
-	st.Quote, st.QuoteFound = oneLine(it.Quote, 400), true
+	st.Quote, st.QuoteFound = oneLine(c.Quote, 400), true
 	if !record {
-		st.URL, st.Host = it.URL, hostOf(it.URL)
-		fp := []FetchedPage{{URL: it.URL}}
+		st.URL, st.Host = c.URL, hostOf(c.URL)
+		fp := []FetchedPage{{URL: c.URL}}
 		markVendorPages(fp, rec.Refs, id.Product)
 		st.VendorPage = fp[0].Vendor
 	}
-	st.Model, st.Profile, st.AskedBy, st.AskedAt, st.SeenAt = oneLine(it.Model, 80), communityProfile, SystemUser, now, now
-	st.Reason = oneLine(communityReason(it), 600)
+	st.Model, st.Profile, st.AskedBy, st.AskedAt, st.SeenAt = oneLine(c.Model, 80), communityProfile, SystemUser, now, now
+	st.Reason = oneLine(communityReason(c.Contributors), 600)
 	st.Basis = BasisStated
-	if it.Basis == communityfeed.BasisInferred {
-		st.Basis, st.Introduced, st.FixedIn, st.Last = BasisInferred, "", "", ""
-		if st.Status != StatementAffected && st.Status != StatementNotAffected {
-			return LineStatement{}, false
+	st.Research = &LineResearch{Layer: "quick", QuoteCheck: check, Detail: ResearchDetail{Mode: ModeCommunity, FixedIn: oneLine(st.FixedIn, 100),
+		Note: oneLine(communityNote(reachable, record), 300), Steps: []ResearchStep{}, Reader: researchReader}}
+	vendor := !record && domains != nil && vendorPage(c.URL, domains(id.Product)) && (final == "" || vendorPage(final, domains(id.Product)))
+	return sharedClaim{claim: c, st: st, verified: reachable, vendorDomain: vendor}, true
+}
+
+// jointVerdict judges version x against every shared range together, as a vendor's advisory reads (the box's own rule for the record's
+// rows): a range whose end is on x's own release train decides alone (versionscheme.Judge in the product's scheme; for a product with no
+// scheme, a range whose end is on x's fix train, onFixTrain), else every range does. Inside one: affected, by the first such range
+// (claims are in the feed's order, most contributors first). Past the end of a range of x's own train and inside none: not affected, by
+// that range. Otherwise "" (unknown: a range of another train says nothing of x). i is the deciding claim, -1 when none.
+func jointVerdict(claims []sharedClaim, x CheckID) (verdict string, i int) {
+	if sc := productScheme(x.Product); sc != nil {
+		in, ok := sc.Installed(x.Version, x.Build)
+		if !ok {
+			return "", -1
 		}
-	} else {
-		var eds []string
-		if e := strings.ToLower(strings.TrimSpace(edition(q))); e != "" {
-			eds = []string{e}
+		var spans []versionscheme.Span
+		var at []int
+		for i, c := range claims {
+			if sp, ok := sc.Span(c.st.Introduced, c.st.FixedIn, c.st.Last); ok && sp.End != nil {
+				spans, at = append(spans, sp), append(at, i)
+			}
 		}
-		if !st.statedForAll(ids, ownNames(rec, id.Product), eds, ownVendors(id.Product)) {
-			st.Basis = BasisUnpaired
+		if len(spans) == 0 {
+			return "", -1
+		}
+		var same []int
+		for k, sp := range spans {
+			if e := *sp.End; !e.LineStart && e.Variant == in.Variant && slices.Equal(e.Line, in.Line) && e.Rank == in.Rank {
+				same = append(same, k)
+			}
+		}
+		switch versionscheme.Judge(in, spans).State {
+		case versionscheme.Affected:
+			pool := same
+			if len(pool) == 0 {
+				pool = make([]int, len(spans))
+				for k := range spans {
+					pool[k] = k
+				}
+			}
+			for _, k := range pool {
+				if versionscheme.Judge(in, []versionscheme.Span{spans[k]}).State == versionscheme.Affected {
+					return VerdictAffected, at[k]
+				}
+			}
+		case versionscheme.NotAffected:
+			for _, k := range same {
+				if c, ok := versionscheme.Compare(*spans[k].End, in); ok && (c < 0 || c == 0 && !spans[k].EndIncl) {
+					return VerdictNotAffected, at[k]
+				}
+			}
+		}
+		return "", -1
+	}
+	if x.Build != "" {
+		return "", -1
+	}
+	end := func(c sharedClaim) string { return cmpNonEmpty(c.st.FixedIn, c.st.Last) }
+	var same, pool []int
+	for i, c := range claims {
+		pool = append(pool, i)
+		if onFixTrain(end(c), x.Version) {
+			same = append(same, i)
 		}
 	}
-	if st.Status == StatementFixed && st.FixedIn == "" && st.Last == "" {
-		return LineStatement{}, false
+	if len(same) > 0 {
+		pool = same
 	}
-	if !slices.ContainsFunc(ids, func(x CheckID) bool { return st.verdictFor(x) != "" }) {
-		return LineStatement{}, false // it decides no version installed on the line
+	for _, i := range pool {
+		r := textRange{start: claims[i].st.Introduced, end: claims[i].st.FixedIn, quote: claims[i].st.Quote}
+		if r.end == "" {
+			r.end, r.endIncl = claims[i].st.Last, true
+		}
+		if v, _, ok := judgeTextRanges([]textRange{r}, x.Version, "", nil); ok && v == VerdictAffected {
+			return VerdictAffected, i
+		}
 	}
-	basis := communityfeed.BasisStated
-	if st.Basis != BasisStated {
-		basis = communityfeed.BasisInferred
+	for _, i := range same {
+		c, ok := CompareVersions(x.Version, end(claims[i]))
+		if ok && (c > 0 || c == 0 && claims[i].st.FixedIn != "") {
+			return VerdictNotAffected, i
+		}
 	}
-	st.Research = &LineResearch{Layer: "quick", QuoteCheck: check, Detail: ResearchDetail{Mode: ModeCommunity, Verdict: it.Verdict, Basis: basis,
-		FixedIn: oneLine(st.FixedIn, 100), Note: oneLine(communityNote(reachable, record, check), 300), Steps: []ResearchStep{}, Reader: researchReader,
-		Community: &CommunityResearch{Contributors: it.Contributors, VendorDomain: !record && domains != nil && vendorPage(it.URL, domains(id.Product)) &&
-			(final == "" || vendorPage(final, domains(id.Product))),
-			Verified: reachable}}}
-	st.Key = st.identity()
-	return st, true
+	return "", -1
 }
 
 // referenceHost says the page u is on a site the CVE record references (the host of one of its references, as typed or in its https
@@ -673,27 +771,16 @@ func referenceHost(refs []RefLink, u string) bool {
 }
 
 // communityReason is the reading's reason as a person reads it: who stated it and how many boxes agree.
-func communityReason(it communityfeed.FeedItem) string {
+func communityReason(contributors int) string {
 	boxes := "one other Vedette box"
-	if it.Contributors > 1 {
-		boxes = fmt.Sprintf("%d other Vedette boxes", it.Contributors)
+	if contributors > 1 {
+		boxes = fmt.Sprintf("%d other Vedette boxes", contributors)
 	}
-	why := map[string]string{
-		communityfeed.ReasonStatedRange:      "the cited page states the affected versions",
-		communityfeed.ReasonStatedUnaffected: "the cited page states the release line is not affected",
-		communityfeed.ReasonReleasedAfterFix: "the release line came after every stated fix",
-		communityfeed.ReasonVendorListOmits:  "the vendor's list names no later release line",
-	}[it.Reason]
-	if why == "" {
-		why = "inferred from the cited page"
-	}
-	return "From the community: researched by " + boxes + "; " + why + "."
+	return "From the community: researched by " + boxes + "; the cited page states the affected versions."
 }
 
-func communityNote(reachable, record bool, check string) string {
+func communityNote(reachable, record bool) string {
 	switch {
-	case check == QuotePerson:
-		return "Shared by the feed's maintainer, who read this quote on the page; no program can read that page, so this box did not check it."
 	case reachable && record:
 		return "Shared by other Vedette boxes; this box found the quote in the CVE record."
 	case reachable:
@@ -707,14 +794,14 @@ func (st LineStatement) IsCommunity() bool {
 	return st.Research != nil && st.Research.Detail.Mode == ModeCommunity
 }
 
-// withdrawn says the reading came from an item of the shared feed that a later feed corrected or removed, or the feed was switched
+// withdrawn says the reading came from a claim of the shared feed that a later feed corrected or removed, or the feed was switched
 // off (markShared), and no person rejected it: it is no opener, no proposal and no proof, and its line is researched again. A person's
 // rejection of it stays the person's word.
 func (st LineStatement) withdrawn() bool {
 	return st.RejectedBy == "" && st.IsCommunity() && st.Research.Detail.Community != nil && !st.Research.Detail.Community.Withdrawn.IsZero()
 }
 
-// pageFetcher is the box's guarded fetch of one page for one pass, each address fetched once (a page an item points to is read for its
+// pageFetcher is the box's guarded fetch of one page for one pass, each address fetched once (a page a claim points to is read for its
 // document and for its quote alike); ok false when the page could not be read.
 func (s *Service) pageFetcher(ctx context.Context) func(u string) (FetchedPage, bool) {
 	seen := map[string]FetchedPage{}
@@ -738,7 +825,7 @@ func recordReference(refs []RefLink, u string) bool {
 	return u != "" && slices.ContainsFunc(refs, func(r RefLink) bool { return r.URL == u || httpsForm(r.URL) == u })
 }
 
-// sharedPage is fetch for a page a shared item points to: read only when it stays on the host asked for (a redirect to another site,
+// sharedPage is fetch for a page a shared claim points to: read only when it stays on the host asked for (a redirect to another site,
 // an open redirect on a vendor's site included, would let the feed choose the page the box reads).
 func sharedPage(fetch func(string) (FetchedPage, bool)) func(string) (FetchedPage, bool) {
 	return func(u string) (FetchedPage, bool) {
@@ -1037,30 +1124,26 @@ func cpeWord(s string) string {
 
 // ---- sending ----
 
-// SharedReadings are the readings of this box's own research after since, that may be shared, as communityfeed items, in the order
-// of their mark (asked time, then statement key), with the mark of each. A reading is shared only when: the customer's research made it
-// (never a reading another box shared, never one a person rejected); its quote was checked (tool, digest or live); it decides
-// (affected, fixed, not affected); its record is the record as it is now; its product has a standard id (productCPE); and it can speak
-// for another box's version: ranges with an end, or a line the product's scheme reads that is no version installed on this box. At
-// most limit readings are looked at; a reading whose record cannot be read now ends the look before it, so it is looked at again the
-// next call. last is the mark of the last reading looked at (since when none), so the next call starts after it; a caller that sends
-// only some of the items starts after the last one it sent.
-func (s *Service) SharedReadings(ctx context.Context, since communityfeed.Mark, limit int) (items []communityfeed.Item, marks []communityfeed.Mark,
+// SharedReadings are the claims the readings of this box's own research after since state, as communityfeed claims, in the order of
+// their mark (asked time, then statement key), with the mark of each. A reading is shared only when: the customer's research made it
+// (never a reading another box shared, never one a person rejected); its quote was checked (tool, digest or live); it is affected or
+// fixed with a stated end, stated for this product (never inferred or unpaired); its record is the record as it is now; its product
+// has a standard id (productCPE); and its quote is no row of the CVE record (every box reads those). Each gives one affected range
+// (shareClaim). At most limit readings are looked at; a reading whose record cannot be read now ends the look before it, so it is
+// looked at again the next call. last is the mark of the last reading looked at (since when none), so the next call starts after it;
+// a caller that sends only some of the claims starts after the last one it sent.
+func (s *Service) SharedReadings(ctx context.Context, since communityfeed.Mark, limit int) (claims []communityfeed.Claim, marks []communityfeed.Mark,
 	last communityfeed.Mark, err error) {
 	last = since
 	if s.cfg.Checker == nil {
 		return nil, nil, last, nil
 	}
-	sts, err := statementsWhere(ctx, s.rd(ctx), `rejected_by IS NULL AND quote_found = 1 AND status IN ('affected', 'fixed', 'not_affected')
+	sts, err := statementsWhere(ctx, s.rd(ctx), `rejected_by IS NULL AND quote_found = 1 AND status IN ('affected', 'fixed') AND basis = ?5
 		AND (asked_at > ?1 OR asked_at = ?1 AND statement_key > ?2)
 		AND statement_key IN (SELECT statement_key FROM fnd_line_research WHERE quote_check IN ('tool', 'digest', 'live')
 			AND ifnull(json_extract(detail, '$.mode'), '') <> ?3)
-		ORDER BY asked_at, statement_key LIMIT ?4`, formatTS(since.At), since.Key, ModeCommunity, max(1, min(limit, communityfeed.MaxItems)))
+		ORDER BY asked_at, statement_key LIMIT ?4`, formatTS(since.At), since.Key, ModeCommunity, max(1, min(limit, communityfeed.MaxClaims)), BasisStated)
 	if err != nil || len(sts) == 0 {
-		return nil, nil, last, err
-	}
-	installed, err := s.installedVersions(ctx)
-	if err != nil {
 		return nil, nil, last, err
 	}
 	recs := map[string]*CVERecordText{}
@@ -1080,11 +1163,11 @@ func (s *Service) SharedReadings(ctx context.Context, since communityfeed.Mark, 
 		if rec.Modified.IsZero() || rec.Stamp == "" || recordHash(rec.Stamp) != st.RecordHash {
 			continue // a reading of an older record, or a record whose last change is not known: another box could not compare it
 		}
-		if it, ok := shareItem(st, *rec, installed); ok {
-			items, marks = append(items, it), append(marks, mark)
+		if c, ok := shareClaim(st, *rec); ok {
+			claims, marks = append(claims, c), append(marks, mark)
 		}
 	}
-	return items, marks, last, nil
+	return claims, marks, last, nil
 }
 
 func formatTS(t time.Time) string {
@@ -1094,51 +1177,10 @@ func formatTS(t time.Time) string {
 	return store.FormatTS(t)
 }
 
-// installedVersions is every version installed on a device here (lower case), as the match reads it: a release line equal to one is
-// never sent.
-func (s *Service) installedVersions(ctx context.Context) (map[string]bool, error) {
-	ids, err := s.cfg.Inventory.AssetIDs(ctx)
-	if err != nil {
-		return nil, err
-	}
-	out := map[string]bool{}
-	for _, id := range ids {
-		a, ok, err := s.cfg.Inventory.MatchInput(ctx, id)
-		if err != nil {
-			return nil, err
-		}
-		if !ok {
-			continue
-		}
-		for _, sw := range a.Software {
-			for _, v := range []string{sw.Version, sw.PkgVersion} {
-				if v != "" {
-					out[strings.ToLower(strings.TrimSpace(v))] = true
-				}
-			}
-		}
-	}
-	return out, nil
-}
-
-// readingLine is a stored reading's line when the product's scheme reads it and names that release's line by the same label (DSM
-// "7.2.1", Java "17", the kernel's "6.1"), else "": the line of a version the scheme did not read is the version itself and never sent.
-func readingLine(product, line string) string {
-	sc := productScheme(product)
-	if sc == nil || line == "" {
-		return ""
-	}
-	v, ok := sc.Parse(line)
-	if !ok || versionscheme.LineStart(v).Label != line {
-		return "" // a release, not its line ("6.8.0-45-generic", ESXi's "8.0.3" read without its build)
-	}
-	return line
-}
-
 // wireBounds is the scheme a product's version bounds are written in on the wire, and the function that writes a bound in that scheme's
-// canonical form (communityfeed.CanonicalVersion; "" when it cannot: the item is not shared, a bound is never guessed). The sender
-// writes every bound of an item through it (shareItem) and the receiver reads only items of the same scheme (communityReading), so two
-// boxes compare bounds only when both read them the same way. A product whose version scheme the wire format names is written in it
+// canonical form (communityfeed.CanonicalVersion; "" when it cannot: the claim is not shared, a bound is never guessed). The sender
+// writes every bound of a claim through it (shareClaim) and the receiver reads only claims of the same scheme (communityReading), so
+// two boxes compare bounds only when both read them the same way. A product whose version scheme the wire format names is written in it
 // ("vmware-esxi/1"); any other in the generic dotted scheme.
 func wireBounds(product string) (scheme string, canon func(string) string) {
 	scheme = communityfeed.SchemeDotted
@@ -1161,112 +1203,85 @@ func wireBounds(product string) (scheme string, canon func(string) string) {
 	}
 }
 
-// shareItem is the strict builder: one stored reading to one item, field by field from an allowlist. Nothing of the reading that the
-// box or the model wrote in its own words (the reason, the profile, who asked, the research's steps and pages) is read.
-func shareItem(st LineStatement, rec CVERecordText, installed map[string]bool) (communityfeed.Item, bool) {
-	if st.Research == nil || st.IsCommunity() {
-		return communityfeed.Item{}, false
+// shareClaim is the strict builder: one stored reading to one affected range, field by field from an allowlist. Nothing of the reading
+// that the box or the model wrote in its own words (the reason, the profile, who asked, the research's steps and pages), and nothing of
+// this box (its release line, its version, its verdict), is read. The range ends at the reading's fix (or its last affected release)
+// and starts at the reading's introduced release when the quote names it; else at the line start of the end when the quote names that
+// line; else at "0" (every release before the end) only when the quote names no release of another train, else at the line start of
+// the end (communityfeed.LineStart): a quote that lists the fixes
+// of several trains says nothing of the trains before the end's own. Every bound is written in the product's scheme (wireBounds) and
+// named by the quote (communityfeed.NamesBound), or nothing is shared.
+func shareClaim(st LineStatement, rec CVERecordText) (communityfeed.Claim, bool) {
+	if st.Research == nil || st.IsCommunity() || st.Status != StatementAffected && st.Status != StatementFixed || cmpNonEmpty(st.Basis, BasisStated) != BasisStated {
+		return communityfeed.Claim{}, false
+	}
+	if st.FixedIn == "" && st.Last == "" {
+		return communityfeed.Claim{}, false // no stated end: it speaks only for this box's own version or line
+	}
+	if recordRow(rec, st.Quote) {
+		return communityfeed.Claim{}, false // a row of the CVE record, which every box reads already
 	}
 	cpe := productCPE(st.Product, rec)
-	if cpe == "" {
-		return communityfeed.Item{}, false
+	scheme, canon := wireBounds(st.Product)
+	if cpe == "" || scheme == "" {
+		return communityfeed.Claim{}, false
 	}
 	u := communityfeed.RecordURL(st.CVE)
 	if st.URL != "" {
 		var ok bool
 		if u, ok = communityfeed.PublicURL(st.URL); !ok {
-			return communityfeed.Item{}, false
+			return communityfeed.Claim{}, false
 		}
 	}
-	it := communityfeed.Item{CVE: st.CVE, Product: communityfeed.Product{CPE: cpe}, Verdict: st.Status, URL: u, Quote: communityfeed.ClipQuote(st.Quote),
-		QuoteCheck: st.Research.QuoteCheck, Model: communityfeed.ModelFamily(st.Model), ResearchedAt: communityfeed.Day(st.AskedAt),
-		PageFetched: communityfeed.Day(st.SeenAt), RecordModified: communityfeed.RecordTime(rec.Modified), LineRule: communityfeed.LineRule,
-		Basis: communityfeed.BasisStated, Ranges: []communityfeed.Range{}}
-	scheme, canon := wireBounds(st.Product)
-	if scheme == "" {
-		return communityfeed.Item{}, false
+	c := communityfeed.Claim{Fact: communityfeed.Fact{CVE: st.CVE, Product: communityfeed.Product{CPE: cpe}, Scheme: scheme, Status: communityfeed.StatusAffected,
+		Scope: communityfeed.ScopeRange}, URL: u, Quote: communityfeed.ClipQuote(st.Quote), QuoteCheck: st.Research.QuoteCheck,
+		Model: communityfeed.ModelFamily(st.Model), ResearchedAt: communityfeed.Day(st.AskedAt), RecordModified: communityfeed.RecordTime(rec.Modified)}
+	end := canon(st.FixedIn)
+	if st.FixedIn != "" {
+		c.Fixed = end
+	} else {
+		end = canon(st.Last)
+		c.LastAffected = end
 	}
-	it.Scheme = scheme
-	// stated on the wire is the cited page's own statement about this product (this box's stated or unpaired: whether every release
-	// the quote names follows the product's name, a receiver decides again by its own rules); inferred is from another product's line
-	if st.Basis == BasisInferred {
-		it.Basis = communityfeed.BasisInferred
+	if end == "" {
+		return communityfeed.Claim{}, false // a bound the scheme cannot write in its canonical form
 	}
-	// the line: the release line the product's scheme reads, else (a product with no scheme, whose line here is the installed version
-	// itself) the line as the quote names it ("115"); never a version installed here
-	line := readingLine(st.Product, st.Line)
-	if productScheme(st.Product) == nil {
-		line = ""
-		if st.StatedLine != "" && namesToken(st.Quote, st.StatedLine) {
-			line = st.StatedLine
-		}
-	}
-	if line != "" && !installed[strings.ToLower(line)] && len(line) <= 64 {
-		it.Line = line
-	}
-	if st.Basis != BasisInferred {
-		fixed, intro, last := canon(st.FixedIn), canon(st.Introduced), canon(st.Last)
-		if fixed == "" && st.FixedIn != "" || intro == "" && st.Introduced != "" || last == "" && st.Last != "" {
-			return communityfeed.Item{}, false // a bound the scheme cannot write in its canonical form
-		}
-		it.Scope = communityfeed.Scope{FixedIn: fixed, Introduced: intro, LastAffected: last}
-		if fixed != "" || last != "" {
-			if fixed != "" {
-				last = ""
-			}
-			it.Ranges = []communityfeed.Range{{Introduced: cmpNonEmpty(intro, "0"), Fixed: fixed, LastAffected: last}}
-		}
-	}
-	// a line first released after every stated fix (laterline.go): the line as the release sentence names it ("9"), the vendor's fix or
-	// last affected release, and the reason the box checked: a stated fix, or a list of affected releases that leaves the later line out
-	raf := st.Research.Detail.ReleasedAfterFix
-	if raf != nil && st.Status == StatementNotAffected {
-		it.Line, it.Ranges, it.Scope = "", []communityfeed.Range{}, communityfeed.Scope{}
-		if raf.Line != "" && !installed[strings.ToLower(raf.Line)] && len(raf.Line) <= 64 {
-			it.Line = raf.Line
-		}
-		fix := canon(raf.Fix)
-		if fix == "" && raf.Fix != "" {
-			return communityfeed.Item{}, false
-		}
-		it.Scope.FixedIn = fix
-		if raf.Fix != "" && raf.Fix == st.Last && st.FixedIn == "" {
-			it.Scope.FixedIn, it.Scope.LastAffected = "", fix
-		}
-	}
-	switch {
-	case raf != nil && st.Status == StatementNotAffected:
-		if it.Line == "" {
-			return communityfeed.Item{}, false
-		}
-		it.AppliesTo, it.Reason = communityfeed.AppliesLine, communityfeed.ReasonReleasedAfterFix
-		if it.Scope.LastAffected != "" {
-			it.Reason = communityfeed.ReasonVendorListOmits
-		}
-	case len(it.Ranges) > 0 && st.Status != StatementNotAffected:
-		it.AppliesTo, it.Reason = communityfeed.AppliesRanges, communityfeed.ReasonStatedRange
-	case it.Line != "":
-		it.AppliesTo, it.Reason = communityfeed.AppliesLine, communityfeed.ReasonOther
-		if st.Status == StatementNotAffected && it.Basis == communityfeed.BasisStated {
-			it.Reason = communityfeed.ReasonStatedUnaffected
-			if st.FixedIn != "" {
-				it.Reason = communityfeed.ReasonReleasedAfterFix
-			}
-		}
+	named := communityfeed.QuoteReleases(scheme, c.Quote)
+	ls, lsOK := communityfeed.LineStart(scheme, end)
+	switch intro := canon(st.Introduced); {
+	case intro != "" && slices.Contains(named, intro):
+		c.Introduced = intro
+	case lsOK && slices.Contains(named, ls): // the quote names the end's own line ("the 115 line is fixed in 115.12")
+		c.Introduced = ls
+	case oneTrain(scheme, named, end):
+		c.Introduced = "0"
+	case !lsOK:
+		return communityfeed.Claim{}, false
 	default:
-		return communityfeed.Item{}, false // it speaks only for this box's own version
+		c.Introduced = ls
 	}
-	it.Scope.Note = map[string]string{
-		communityfeed.ReasonStatedRange:      "the quoted page states these versions",
-		communityfeed.ReasonStatedUnaffected: "the quoted page states this release line is not affected",
-		communityfeed.ReasonReleasedAfterFix: "this release line came after every stated fix",
-		communityfeed.ReasonVendorListOmits:  "the vendor's list of affected releases leaves this later line out",
-	}[it.Reason]
-	if it.Scope.Note == "" {
-		it.Scope.Note = "inferred from the quoted page"
+	if !communityfeed.Sendable(c) {
+		return communityfeed.Claim{}, false
 	}
-	if it.Validate() != nil {
-		return communityfeed.Item{}, false
+	return c, true
+}
+
+// oneTrain says every release the quote names (named, canonical in scheme) is end or on end's train (its line start, or a release of
+// that line): the quote names no release of another train.
+func oneTrain(scheme string, named []string, end string) bool {
+	ls, _ := communityfeed.LineStart(scheme, end)
+	for _, r := range named {
+		if r == end {
+			continue
+		}
+		if l, _ := communityfeed.LineStart(scheme, r); ls == "" || r != ls && l != ls {
+			return false
+		}
 	}
-	return it, true
+	return true
+}
+
+// recordRow says quote is from one of the CVE record's rows (a CNA's or NVD's, as the research's digest renders them).
+func recordRow(rec CVERecordText, quote string) bool {
+	return slices.ContainsFunc(rec.Rows, func(r RecordRow) bool { return strings.TrimSpace(r.Text) != "" && quoteFound(quote, r.Text) })
 }

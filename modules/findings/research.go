@@ -165,8 +165,8 @@ const (
 	QuoteLive     = "live"
 	QuoteNotFound = "not_found"
 	QuoteNone     = "none"
-	// QuotePerson: a reading from the shared research feed whose quote the feed's maintainer read on the page by eye (a page no program
-	// can read); a reading of this box's own research never has it.
+	// QuotePerson: a reading from an earlier shared research feed whose quote the feed's maintainer read on the page by eye; the feed
+	// no longer carries such claims, and a reading of this box's own research never has it. Kept as a stored value only.
 	QuotePerson = "person"
 )
 
@@ -212,8 +212,8 @@ type CommunityResearch struct {
 	// on, nor a page of a site of many projects), as this box computed it when it
 	// read the item, never the feed's word; false for a quote from the CVE record, from any other site, or when the list could not be read.
 	VendorDomain bool `json:"vendor_domain"`
-	// Feed and Item are the feed version the reading came in and the key of the item it was read from (communityfeed.ItemKey); CPE is
-	// the item's product id (its vendor and product name the closing gate's scope: communityProofs); Withdrawn is when a later feed no
+	// Feed and Item are the feed version the reading came in and the key of the claim that decided it (communityfeed.ClaimKey); CPE is
+	// the claim's product id (its vendor and product name the closing gate's scope: communityProofs); Withdrawn is when a later feed no
 	// longer carried that item, or the feed was switched off (zero while it stands). Kept in fnd_line_research.detail only
 	// (storedCommunity): the API never shows them, and a withdrawn reading is never shown at all.
 	// Verified: this box found the quote itself, in the CVE record or on the page it read (QuoteDigest, QuoteLive of its own reading);

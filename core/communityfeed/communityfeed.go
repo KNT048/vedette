@@ -1,10 +1,11 @@
-// Package communityfeed is the wire format of the shared research feed: boxes send the results of their own CVE research (facts
-// about products, never about the box) to a relay, and receive the reviewed and signed feed of every box's results back.
+// Package communityfeed is the wire format of the shared research feed: boxes send what the public pages their own CVE research read
+// state about products (never about the box) to a relay, and receive the reviewed and signed feed of every box's claims back.
 //
-// The package is pure: the schema of a submission (vedette.research.v1) and of the feed (vedette.research.feed.v1), the strict
-// validation both sides apply, the contributor id, the model family, the public-address rule of a cited page and the statement the
-// release key signs over the feed. It holds no I/O and reads no database. What may leave the box is decided by the Item type itself:
-// a payload is built only from these fields, so nothing else can be serialised into it.
+// The package is pure: the schema of a submission (vedette.research.v2), of the feed (vedette.research.feed.v2) and of a withdrawal
+// (vedette.research.withdrawal.v2), the strict validation every side applies, the rule that every version bound is named by its quote
+// (NamesBound), the contributor id, the model family, the public-address rule of a cited page and the statement the release key signs
+// over the feed. It holds no I/O and reads no database. What may leave the box is decided by the Claim type itself: a payload is built
+// only from its fields, so nothing else can be serialised into it.
 package communityfeed
 
 import (
@@ -28,58 +29,40 @@ import (
 
 // The schemas.
 const (
-	Schema     = "vedette.research.v1"      // a box's submission to the relay
-	FeedSchema = "vedette.research.feed.v1" // the signed feed the box receives
+	Schema           = "vedette.research.v2"            // a box's submission to the relay
+	FeedSchema       = "vedette.research.feed.v2"       // the signed feed the box receives
+	WithdrawalSchema = "vedette.research.withdrawal.v2" // a file of the feed maintainer's that takes published facts out of the feed
 )
-
-// LineRule is the version of the box's release-line rule (the product's version scheme reads a line from a version, findings'
-// releaseLine): an item's line is compared only with a line read by the same rule. Raise it when that rule changes meaning.
-const LineRule = 1
 
 // Limits of the wire format.
 const (
-	MaxItems      = 500       // items in one submission
-	MaxBody       = 256 << 10 // bytes of one submission
-	MaxFeedBytes  = 16 << 20  // bytes of the feed file
-	MaxFeedItems  = 100_000   // items in the feed
-	MaxRanges     = 8         // ranges of one item
-	maxURL        = 2000      // bytes of a cited page's address
-	maxQuote      = 300       // characters of a quote
-	maxNote       = 200       // characters of a scope note
-	maxLine       = 64        // characters of a release line
-	maxVersion    = 64        // characters of a version bound
-	maxReasonText = 64        // characters of a rejection reason the relay gives
+	MaxClaims      = 500       // claims in one submission
+	MaxBody        = 256 << 10 // bytes of one submission
+	MaxFeedBytes   = 16 << 20  // bytes of the feed file
+	MaxFeedClaims  = 100_000   // claims in the feed
+	maxURL         = 2000      // bytes of a cited page's address
+	minQuote       = 12        // characters of a quote
+	maxQuote       = 300       // characters of a quote
+	maxReasonText  = 64        // characters of a rejection reason the relay gives
+	recordModified = "2006-01-02T15:04:05Z"
+	dayLayout      = "2006-01-02"
 )
 
-// The verdicts, bases, quote checks, applicability and reasons an item may carry.
+// The statuses, scopes and quote checks a claim may carry.
 const (
-	VerdictAffected    = "affected"
-	VerdictNotAffected = "not_affected"
-	VerdictFixed       = "fixed"
+	StatusAffected   = "affected"   // the versions of the claim are affected
+	StatusUnaffected = "unaffected" // the versions of the claim are not affected ("unknown" is never sent: it is the absence of a claim)
 
-	BasisStated   = "stated"
-	BasisInferred = "inferred"
+	ScopeRange   = "range"   // the versions from Introduced up to the end (Fixed excluded, LastAffected included, or no end)
+	ScopeDefault = "default" // every version of the product the cited page lists no range for (CVE JSON 5 defaultStatus); no bounds
 
 	QuoteTool   = "tool"   // in text the research's tools returned (a public page)
 	QuoteDigest = "digest" // in the box's digest of the public CVE record
 	QuoteLive   = "live"   // on the box's own fetch of the cited page
-	// QuotePerson: the feed's maintainer read the quote on the page by eye (a page no program can read). Never sent by a box: the
-	// relay refuses it, and the aggregator accepts it only from the maintainer's own submissions.
-	QuotePerson = "person"
 
 	// SchemeDotted is the generic scheme: bounds as dotted numbers in their canonical form.
 	SchemeDotted = "dotted/1"
 
-	AppliesRanges = "ranges" // the verdict follows from Ranges for any version: a receiver compares its own version
-	AppliesLine   = "line"   // the verdict holds for the whole release line Line
-
-	ReasonStatedRange       = "stated_range"
-	ReasonStatedUnaffected  = "stated_unaffected"
-	ReasonReleasedAfterFix  = "released_after_fix"
-	ReasonVendorListOmits   = "vendor_list_omits_later_line"
-	ReasonOther             = "other"
-	recordModifiedLayout    = "2006-01-02T15:04:05Z"
-	dayLayout               = "2006-01-02"
 	contributorPrefix       = "c-"
 	contributorRandomLength = 22
 )
@@ -91,70 +74,58 @@ type Product struct {
 	Purl string `json:"purl,omitempty"`
 }
 
-// Scope is the version scope the research stated, with a note the box writes from a fixed set (Note), never free text.
-type Scope struct {
-	FixedIn      string `json:"fixed_in"`
-	Introduced   string `json:"introduced"`
-	LastAffected string `json:"last_affected"`
-	Note         string `json:"note"`
-}
-
-// Range is one OSV-style range the quoted evidence states: affected from Introduced ("0" for every release before the end) up to Fixed
-// (excluded) or LastAffected (included).
-type Range struct {
-	Introduced   string `json:"introduced"`
-	Fixed        string `json:"fixed,omitempty"`
-	LastAffected string `json:"last_affected,omitempty"`
-}
-
-// Item is one researched (CVE, product, release line) as it leaves the box. These fields are everything that may: the installed
-// version, device data, names, addresses, prompts and the model's free text have no field here.
-type Item struct {
-	CVE            string  `json:"cve"`
-	Product        Product `json:"product"`
-	Line           string  `json:"line"`
-	Verdict        string  `json:"verdict"`
-	Scope          Scope   `json:"scope"`
-	Basis          string  `json:"basis"`
-	URL            string  `json:"url"`
-	Quote          string  `json:"quote"`
-	QuoteCheck     string  `json:"quote_check"`
-	Model          string  `json:"model"`
-	ResearchedAt   string  `json:"researched_at"`
-	Ranges         []Range `json:"ranges"`
-	AppliesTo      string  `json:"applies_to"`
-	Reason         string  `json:"reason"`
-	RecordModified string  `json:"record_modified"`
-	PageFetched    string  `json:"page_fetched"`
-	LineRule       int     `json:"line_rule"`
-	// Scheme names how the version bounds (scope and ranges) are written, "<name>/<rule>": "dotted/1" for the generic dotted form,
-	// or the product's version scheme ("vmware-esxi/1"; Schemes lists them). Bounds are written in that scheme's canonical form
-	// (CanonicalVersion), so two boxes that read the same page write the same bounds and a receiver compares them with its own
-	// version; Validate refuses a scheme this package does not read and a bound not in its canonical form, so a receiver skips them.
+// Fact is what a claim states, without its evidence: for one CVE and product, in one scheme, that a range of versions (or every
+// version the cited page lists no range for: the default) is affected or not affected. Two boxes that read the same page state the
+// same fact (GroupKey); a withdrawal names a fact.
+type Fact struct {
+	CVE     string  `json:"cve"`
+	Product Product `json:"product"`
+	// Scheme names how the bounds are written, "<name>/<rule>": "dotted/1" for the generic dotted form, or the product's version
+	// scheme ("vmware-esxi/1"; Schemes lists them). Bounds are written in that scheme's canonical form (CanonicalVersion), so two boxes
+	// that read the same page write the same bounds and a receiver compares them with its own version.
 	Scheme string `json:"scheme"`
+	Status string `json:"status"`
+	Scope  string `json:"scope"`
+	// A range: from Introduced ("0": every release before the end) up to Fixed (excluded) or LastAffected (included), at most one end;
+	// no end is an open range ("Introduced and later"). One release: Introduced and LastAffected the same. A default: all three "".
+	Introduced   string `json:"introduced"`
+	Fixed        string `json:"fixed"`
+	LastAffected string `json:"last_affected"`
 }
 
-// Submission is the body of POST <relay>/v1/submit: the items a box researched, nothing else. A body an older box sent may also carry
-// "questions" (the CVEs it could not settle); the relay and the aggregator ignore that key, so such a body's items still count.
+// Claim is one fact as it leaves the box, with its evidence: the public page and the quote on it that states the fact. These fields
+// are everything that may: the installed version, the release line, the box's verdict, device data, names, addresses, prompts and the
+// model's free text have no field here.
+type Claim struct {
+	Fact
+	URL            string `json:"url"`
+	Quote          string `json:"quote"`
+	QuoteCheck     string `json:"quote_check"`
+	Model          string `json:"model"`
+	ResearchedAt   string `json:"researched_at"`
+	RecordModified string `json:"record_modified"`
+}
+
+// Submission is the body of POST <relay>/v1/submit: the claims a box's research states, nothing else.
 type Submission struct {
-	Schema      string `json:"schema"`
-	Contributor string `json:"contributor"`
-	BoxVersion  string `json:"box_version"`
-	Items       []Item `json:"items"`
+	Schema      string  `json:"schema"`
+	Contributor string  `json:"contributor"`
+	BoxVersion  string  `json:"box_version"`
+	Claims      []Claim `json:"claims"`
 }
 
-// FeedItem is one accepted item of the feed: the item and how many distinct contributors sent it.
-type FeedItem struct {
-	Item
+// FeedClaim is one accepted claim of the feed: the claim and how many distinct contributors sent its fact.
+type FeedClaim struct {
+	Claim
 	Contributors int `json:"contributors"`
 }
 
 // Feed is the signed feed file (research.json).
 type Feed struct {
-	Schema    string     `json:"schema"`
-	Version   string     `json:"version"`
-	Published string     `json:"published"`
-	Items     []FeedItem `json:"items"`
+	Schema    string      `json:"schema"`
+	Version   string      `json:"version"`
+	Published string      `json:"published"`
+	Claims    []FeedClaim `json:"claims"`
 }
 
 var (
@@ -163,7 +134,6 @@ var (
 	cpeRE         = regexp.MustCompile(`^cpe:2\.3:[aoh]:[a-z0-9][a-z0-9._~-]{0,99}:[a-z0-9][a-z0-9._~-]{0,99}$`)
 	purlRE        = regexp.MustCompile(`^pkg:[a-z][a-z0-9.+-]{0,31}/[a-z0-9][a-z0-9._~%/-]{0,199}$`)
 	versionRE     = regexp.MustCompile(`^[0-9A-Za-z][0-9A-Za-z._+~:-]{0,63}$`)
-	lineRE        = regexp.MustCompile(`^[0-9A-Za-z][0-9A-Za-z._+~: -]{0,63}$`)
 	modelRE       = regexp.MustCompile(`^[a-z][a-z0-9.-]{0,39}$`)
 	contributorRE = regexp.MustCompile(`^c-[a-z2-7]{22}$`)
 	boxVersionRE  = regexp.MustCompile(`^[0-9A-Za-z.+_-]{1,32}$`)
@@ -179,109 +149,107 @@ func invalid(format string, a ...any) error {
 	return fmt.Errorf("%w: %s", ErrInvalid, fmt.Sprintf(format, a...))
 }
 
-// Validate checks every field of an item against the schema and its caps. Both the sender and the receiver apply it: an item that
-// fails is never sent and never applied.
-func (it Item) Validate() error {
-	if !cveRE.MatchString(it.CVE) {
+// Validate checks a fact on its own (a withdrawal names one): its shape (validShape), then that this package reads its scheme and its
+// bounds are in their canonical form (validKnown).
+func (f Fact) Validate() error {
+	if err := f.validShape(); err != nil {
+		return err
+	}
+	return f.validKnown()
+}
+
+// validShape is the part of a fact's validation the relay applies too: the ids, the scheme's shape, the status and scope, the bounds'
+// characters and how they go together. Each failure names the first field that fails.
+func (f Fact) validShape() error {
+	if !cveRE.MatchString(f.CVE) {
 		return invalid("cve")
 	}
-	if it.Product.CPE == "" && it.Product.Purl == "" {
+	if f.Product.CPE == "" && f.Product.Purl == "" {
 		return invalid("product: no standard id")
 	}
-	if it.Product.CPE != "" && !cpeRE.MatchString(it.Product.CPE) {
+	if f.Product.CPE != "" && !cpeRE.MatchString(f.Product.CPE) {
 		return invalid("product.cpe")
 	}
-	if it.Product.Purl != "" && !purlRE.MatchString(it.Product.Purl) {
+	if f.Product.Purl != "" && !purlRE.MatchString(f.Product.Purl) {
 		return invalid("product.purl")
 	}
-	if it.Line != "" && !lineRE.MatchString(it.Line) {
-		return invalid("line")
-	}
-	switch it.Verdict {
-	case VerdictAffected, VerdictNotAffected, VerdictFixed:
-	default:
-		return invalid("verdict")
-	}
-	for _, v := range []string{it.Scope.FixedIn, it.Scope.Introduced, it.Scope.LastAffected} {
-		if v != "" && !versionRE.MatchString(v) {
-			return invalid("scope version")
-		}
-	}
-	if !plainText(it.Scope.Note, maxNote) {
-		return invalid("scope.note")
-	}
-	if it.Basis != BasisStated && it.Basis != BasisInferred {
-		return invalid("basis")
-	}
-	if u, ok := PublicURL(it.URL); !ok || u != it.URL {
-		return invalid("url")
-	}
-	if it.Quote == "" || !plainText(it.Quote, maxQuote) {
-		return invalid("quote")
-	}
-	switch it.QuoteCheck {
-	case QuoteTool, QuoteDigest, QuoteLive, QuotePerson:
-	default:
-		return invalid("quote_check")
-	}
-	if !modelRE.MatchString(it.Model) {
-		return invalid("model")
-	}
-	if !isDay(it.ResearchedAt) || !isDay(it.PageFetched) {
-		return invalid("dates")
-	}
-	if _, err := time.Parse(recordModifiedLayout, it.RecordModified); err != nil {
-		return invalid("record_modified")
-	}
-	if len(it.Ranges) > MaxRanges {
-		return invalid("ranges: more than %d", MaxRanges)
-	}
-	for _, r := range it.Ranges {
-		if !versionRE.MatchString(r.Introduced) || r.Fixed != "" && !versionRE.MatchString(r.Fixed) ||
-			r.LastAffected != "" && !versionRE.MatchString(r.LastAffected) || r.Fixed != "" && r.LastAffected != "" {
-			return invalid("range")
-		}
-	}
-	switch it.AppliesTo {
-	case AppliesRanges:
-		if len(it.Ranges) == 0 || slices.ContainsFunc(it.Ranges, func(r Range) bool { return r.Fixed == "" && r.LastAffected == "" }) {
-			return invalid("applies_to ranges needs ranges with an end")
-		}
-	case AppliesLine:
-		if it.Line == "" {
-			return invalid("applies_to line needs a line")
-		}
-	default:
-		return invalid("applies_to")
-	}
-	switch it.Reason {
-	case ReasonStatedRange, ReasonStatedUnaffected, ReasonReleasedAfterFix, ReasonVendorListOmits, ReasonOther:
-	default:
-		return invalid("reason")
-	}
-	if it.LineRule < 1 || it.LineRule > 1000 {
-		return invalid("line_rule")
-	}
-	if !schemeRE.MatchString(it.Scheme) {
+	if !schemeRE.MatchString(f.Scheme) {
 		return invalid("scheme")
 	}
-	if !KnownScheme(it.Scheme) {
+	if f.Status != StatusAffected && f.Status != StatusUnaffected {
+		return invalid("status")
+	}
+	if f.Scope != ScopeRange && f.Scope != ScopeDefault {
+		return invalid("scope")
+	}
+	for _, b := range []struct{ name, v string }{{"introduced", f.Introduced}, {"fixed", f.Fixed}, {"last_affected", f.LastAffected}} {
+		if b.v != "" && !versionRE.MatchString(b.v) {
+			return invalid("%s", b.name)
+		}
+	}
+	switch {
+	case f.Scope == ScopeDefault && (f.Introduced != "" || f.Fixed != "" || f.LastAffected != ""):
+		return invalid("default: no bounds")
+	case f.Scope == ScopeDefault:
+	case f.Introduced == "":
+		return invalid("range: no introduced")
+	case f.Fixed != "" && f.LastAffected != "":
+		return invalid("range: two ends")
+	case f.Fixed == "0" || f.LastAffected == "0":
+		return invalid("range: an end of 0")
+	case f.Fixed != "" && f.Fixed == f.Introduced:
+		return invalid("range: empty")
+	case f.Status == StatusUnaffected && f.Introduced == "0" && f.Fixed == "" && f.LastAffected == "":
+		return invalid("range: unaffected from 0 with no end is a default")
+	}
+	return nil
+}
+
+// validKnown is the part of a fact's validation only this package can apply (the relay does not): the scheme is one it reads, and
+// every bound is in that scheme's canonical form.
+func (f Fact) validKnown() error {
+	if !KnownScheme(f.Scheme) {
 		return invalid("scheme: not known")
 	}
-	canonical := func(v string) bool {
-		c, ok := CanonicalVersion(it.Scheme, v)
-		return v == "" || ok && c == v
-	}
-	if !canonical(it.Scope.FixedIn) || !canonical(it.Scope.Introduced) || !canonical(it.Scope.LastAffected) {
-		return invalid("scope version: not canonical")
-	}
-	for _, r := range it.Ranges {
-		if !canonical(r.Introduced) || !canonical(r.Fixed) || !canonical(r.LastAffected) {
-			return invalid("range: not canonical")
+	for _, v := range []string{f.Introduced, f.Fixed, f.LastAffected} {
+		if c, ok := CanonicalVersion(f.Scheme, v); v != "" && (!ok || c != v) {
+			return invalid("bounds: not canonical")
 		}
 	}
 	return nil
 }
+
+// Validate checks every field of a claim against the schema and its caps. The sender, the aggregator and the receiver apply it: a
+// claim that fails is never sent and never applied. The relay applies the same rules but for validKnown, which comes last.
+func (c Claim) Validate() error {
+	if err := c.validShape(); err != nil {
+		return err
+	}
+	if u, ok := PublicURL(c.URL); !ok || u != c.URL {
+		return invalid("url")
+	}
+	if !plainText(c.Quote, maxQuote) || utf8.RuneCountInString(c.Quote) < minQuote {
+		return invalid("quote")
+	}
+	switch c.QuoteCheck {
+	case QuoteTool, QuoteDigest, QuoteLive:
+	default:
+		return invalid("quote_check")
+	}
+	if !modelRE.MatchString(c.Model) {
+		return invalid("model")
+	}
+	if !isDay(c.ResearchedAt) {
+		return invalid("researched_at")
+	}
+	if _, err := time.Parse(recordModified, c.RecordModified); err != nil {
+		return invalid("record_modified")
+	}
+	return c.validKnown()
+}
+
+// Sendable says a box may send the claim: it validates and its quote names every bound (NamesBound). Encode sends only these.
+func Sendable(c Claim) bool { return c.Validate() == nil && NamesBound(c) }
 
 func isDay(s string) bool {
 	_, err := time.Parse(dayLayout, s)
@@ -301,18 +269,18 @@ func plainText(s string, n int) bool {
 	return true
 }
 
-// ValidCPE says whether s is a CPE 2.3 vendor:product as an item names a product.
+// ValidCPE says whether s is a CPE 2.3 vendor:product as a claim names a product.
 func ValidCPE(s string) bool { return cpeRE.MatchString(s) }
 
-// Day is t's UTC calendar day as an item writes it.
+// Day is t's UTC calendar day as a claim writes it.
 func Day(t time.Time) string { return t.UTC().Format(dayLayout) }
 
-// RecordTime is t as an item's record_modified writes it (UTC, seconds).
-func RecordTime(t time.Time) string { return t.UTC().Format(recordModifiedLayout) }
+// RecordTime is t as a claim's record_modified writes it (UTC, seconds).
+func RecordTime(t time.Time) string { return t.UTC().Format(recordModified) }
 
-// ParseRecordTime reads an item's record_modified.
+// ParseRecordTime reads a claim's record_modified.
 func ParseRecordTime(s string) (time.Time, bool) {
-	t, err := time.Parse(recordModifiedLayout, s)
+	t, err := time.Parse(recordModified, s)
 	return t, err == nil
 }
 
@@ -329,7 +297,7 @@ func Clip(s string, n int) string {
 // ClipQuote cuts a quote to the wire's cap.
 func ClipQuote(s string) string { return Clip(strings.Join(strings.Fields(s), " "), maxQuote) }
 
-// PublicURL is the address of a public page as an item may cite it, ok false when it may not: https (an http address is sent as its
+// PublicURL is the address of a public page as a claim may cite it, ok false when it may not: https (an http address is sent as its
 // https form), a DNS name with a dot (never an IP literal, a single label, or a local suffix), port 443, no user name, no fragment,
 // and no query key that may carry a credential. At most 2000 bytes.
 func PublicURL(raw string) (string, bool) {
@@ -423,7 +391,7 @@ func publicName(host string) bool {
 // RecordURL is the CVE Program's page of a CVE: the cited page of a quote the box found in the record itself.
 func RecordURL(cve string) string { return "https://www.cve.org/CVERecord?id=" + cve }
 
-// families are the model families an item may name, by the words of a model's id; anything else is "other" (a custom or local
+// families are the model families a claim may name, by the words of a model's id; anything else is "other" (a custom or local
 // model's name could name the customer).
 var families = []struct{ words []string }{
 	{[]string{"claude", "opus"}}, {[]string{"claude", "sonnet"}}, {[]string{"claude", "haiku"}},
@@ -440,7 +408,7 @@ var gptRE = regexp.MustCompile(`(?:^|[/:])(gpt-[0-9](?:\.[0-9])?o?|o[1-9])(?:$|[
 // openFamilies are open-weight families named by one word.
 var openFamilies = []string{"llama", "qwen", "mistral", "mixtral", "deepseek", "gemma", "phi"}
 
-// ModelFamily is the family of a model id as an item names it ("claude-haiku" of "claude-haiku-4-5-20251001"), "other" when the id
+// ModelFamily is the family of a model id as a claim names it ("claude-haiku" of "claude-haiku-4-5-20251001"), "other" when the id
 // is not one of a known family. Never the id itself.
 func ModelFamily(model string) string {
 	m := strings.ToLower(strings.TrimSpace(model))
@@ -465,36 +433,19 @@ func ModelFamily(model string) string {
 	return "other"
 }
 
-// ItemKey is the identity of what an item claims: the CVE, the product, the line and the rule it is read by, the verdict, the scheme,
-// what it applies to, its ranges and scope bounds, the basis and reason, the cited page and quote, and the record it was read from. A
-// later feed that corrects any of them (or drops the item) no longer carries the key, so a box can tell the claim it applied is gone.
-// The dates of the research and of the page, the model, the quote check, the scope's note and the count of contributors are left
-// out: they change nothing the item says about the product.
-func ItemKey(it Item) string {
-	claim := struct {
-		CVE            string  `json:"cve"`
-		Product        Product `json:"product"`
-		Line           string  `json:"line"`
-		LineRule       int     `json:"line_rule"`
-		Verdict        string  `json:"verdict"`
-		Scheme         string  `json:"scheme"`
-		AppliesTo      string  `json:"applies_to"`
-		Ranges         []Range `json:"ranges"`
-		FixedIn        string  `json:"fixed_in"`
-		Introduced     string  `json:"introduced"`
-		LastAffected   string  `json:"last_affected"`
-		Basis          string  `json:"basis"`
-		Reason         string  `json:"reason"`
-		URL            string  `json:"url"`
-		Quote          string  `json:"quote"`
-		RecordModified string  `json:"record_modified"`
-	}{it.CVE, it.Product, it.Line, it.LineRule, it.Verdict, it.Scheme, it.AppliesTo, it.Ranges, it.Scope.FixedIn, it.Scope.Introduced,
-		it.Scope.LastAffected, it.Basis, it.Reason, it.URL, it.Quote, it.RecordModified}
-	if claim.Ranges == nil {
-		claim.Ranges = []Range{} // no ranges and an empty list are the same claim
-	}
-	b, _ := json.Marshal(claim) // strings, ints and slices of them: never fails
-	h := sha256.Sum256(append([]byte("item1\x1f"), b...))
+// GroupKey is the fact a claim states, as the aggregator groups and counts claims and a withdrawal names them: the CVE, the product,
+// the scheme, the scope, the status and the bounds (canonical in their scheme, so they compare as written). The page, the quote, the
+// model and the dates describe the evidence, not the fact.
+func GroupKey(f Fact) string {
+	return strings.Join([]string{f.CVE, f.Product.CPE, f.Product.Purl, f.Scheme, f.Scope, f.Status, f.Introduced, f.Fixed, f.LastAffected}, "\x1f")
+}
+
+// ClaimKey is the identity of a claim as a receiving box applies it: its fact (GroupKey) and its evidence, the cited page, the quote and
+// the record it was read from. A later feed that corrects any of them (or drops the claim) no longer carries the key, so a box can tell
+// the claim it applied is gone. The dates of the research, the model, the quote check and the count of contributors are left out:
+// they change nothing the claim says.
+func ClaimKey(c Claim) string {
+	h := sha256.Sum256([]byte("claim2\x1f" + GroupKey(c.Fact) + "\x1f" + c.URL + "\x1f" + c.Quote + "\x1f" + c.RecordModified))
 	return hex.EncodeToString(h[:])
 }
 
@@ -519,29 +470,36 @@ func Month(t time.Time) string { return t.UTC().Format("2006-01") }
 
 // ---- submission ----
 
-// Encode builds the body of one submission: the items that pass Validate (the others are dropped and counted; an item a person checked
-// is never sent by a box), at most MaxItems, and fewer while the body is over MaxBody (in the order given; the ones at the end are cut
-// first, and the caller sends them the next time). It returns the body, the items in it and the number dropped as invalid. Nothing to
-// send: no body.
-func Encode(contributor, boxVersion string, items []Item) (body []byte, sent []Item, dropped int, err error) {
+// Encode builds the body of one submission from claims in the order the caller looks at them: the sendable ones (Sendable; the
+// others are dropped and counted), each fact once (the first claim of a fact stands for the later ones), at most MaxClaims facts, and
+// fewer while the body is over MaxBody (the ones at the end of the order are cut first, and the caller sends them the next time). In
+// the body the claims are sorted by their fact (GroupKey), so no claim stands out by its place. It returns the body, the sendable
+// claims it covers in the caller's order (a repeated fact counts as covered with its first) and the number dropped. Nothing to send:
+// no body.
+func Encode(contributor, boxVersion string, claims []Claim) (body []byte, covered []Claim, dropped int, err error) {
 	if !ValidContributor(contributor) {
 		return nil, nil, 0, invalid("contributor")
 	}
 	if !boxVersionRE.MatchString(boxVersion) {
 		boxVersion = "dev"
 	}
-	ok := make([]Item, 0, min(len(items), MaxItems))
-	for _, it := range items {
-		if it.Validate() != nil || it.QuoteCheck == QuotePerson {
+	ok := make([]Claim, 0, len(claims))
+	facts := map[string]bool{}
+	for _, c := range claims {
+		if !Sendable(c) {
 			dropped++
 			continue
 		}
-		if len(ok) < MaxItems {
-			ok = append(ok, it)
+		k := GroupKey(c.Fact)
+		if !facts[k] && len(facts) == MaxClaims {
+			break // the rest go the next time
 		}
+		facts[k] = true
+		ok = append(ok, c)
 	}
 	for len(ok) > 0 {
-		b, err := json.Marshal(Submission{Schema: Schema, Contributor: contributor, BoxVersion: boxVersion, Items: ok})
+		out := uniqueSorted(ok)
+		b, err := json.Marshal(Submission{Schema: Schema, Contributor: contributor, BoxVersion: boxVersion, Claims: out})
 		if err != nil {
 			return nil, nil, dropped, err
 		}
@@ -553,6 +511,20 @@ func Encode(contributor, boxVersion string, items []Item) (body []byte, sent []I
 	return nil, nil, dropped, nil
 }
 
+// uniqueSorted is each fact of claims once (its first claim), sorted by GroupKey.
+func uniqueSorted(claims []Claim) []Claim {
+	seen := map[string]bool{}
+	out := make([]Claim, 0, len(claims))
+	for _, c := range claims {
+		if k := GroupKey(c.Fact); !seen[k] {
+			seen[k] = true
+			out = append(out, c)
+		}
+	}
+	slices.SortStableFunc(out, func(a, b Claim) int { return strings.Compare(GroupKey(a.Fact), GroupKey(b.Fact)) })
+	return out
+}
+
 // Response is the relay's answer to a submission (202).
 type Response struct {
 	Accepted int `json:"accepted"`
@@ -562,7 +534,7 @@ type Response struct {
 	} `json:"rejected"`
 }
 
-// ParseResponse reads the relay's 202 answer (at most 64 KiB), with its numbers clamped to the submission's n items.
+// ParseResponse reads the relay's 202 answer (at most 64 KiB), with its numbers clamped to the submission's n claims.
 func ParseResponse(body []byte, n int) (Response, error) {
 	var r Response
 	if len(body) > 64<<10 {
@@ -593,7 +565,7 @@ const FeedFile = "research.json"
 
 // FeedStatementHeader is the first line of the statement the release key signs over the feed: no other document the key signs
 // (the index, the manifest, the mitigation packs) begins with it.
-const FeedStatementHeader = "vedette research feed v1"
+const FeedStatementHeader = "vedette research feed v2"
 
 // FeedStatement is the text the release key signs for one feed file: the header, the feed's version, then the SHA-256 of the file's
 // bytes and its name (the format of the mitigation packs' statement, with its own header).
@@ -605,8 +577,8 @@ func FeedStatement(version string, data []byte) ([]byte, error) {
 	return []byte(FeedStatementHeader + "\nversion " + version + "\n" + hex.EncodeToString(sum[:]) + " " + FeedFile + "\n"), nil
 }
 
-// ParseFeed reads a feed file (fail closed on its shape: size, schema, version, unknown fields at the top). An item that fails
-// Validate, or that has no contributor, is dropped and counted; the rest are returned in the file's order.
+// ParseFeed reads a feed file (fail closed on its shape: size, schema, version, unknown fields at the top). A claim that fails Validate
+// or NamesBound, or that has no contributor, is dropped and counted; the rest are returned in the file's order.
 func ParseFeed(data []byte) (f Feed, dropped int, err error) {
 	if len(data) > MaxFeedBytes {
 		return Feed{}, 0, invalid("feed larger than %d bytes", MaxFeedBytes)
@@ -615,7 +587,7 @@ func ParseFeed(data []byte) (f Feed, dropped int, err error) {
 		Schema    string            `json:"schema"`
 		Version   string            `json:"version"`
 		Published string            `json:"published"`
-		Items     []json.RawMessage `json:"items"`
+		Claims    []json.RawMessage `json:"claims"`
 	}
 	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.DisallowUnknownFields()
@@ -631,19 +603,19 @@ func ParseFeed(data []byte) (f Feed, dropped int, err error) {
 	if !feedVersionRE.MatchString(raw.Version) {
 		return Feed{}, 0, invalid("feed version")
 	}
-	if len(raw.Items) > MaxFeedItems {
-		return Feed{}, 0, invalid("feed: more than %d items", MaxFeedItems)
+	if len(raw.Claims) > MaxFeedClaims {
+		return Feed{}, 0, invalid("feed: more than %d claims", MaxFeedClaims)
 	}
-	f = Feed{Schema: raw.Schema, Version: raw.Version, Published: Clip(raw.Published, 40), Items: make([]FeedItem, 0, len(raw.Items))}
-	for _, m := range raw.Items {
-		var it FeedItem
+	f = Feed{Schema: raw.Schema, Version: raw.Version, Published: Clip(raw.Published, 40), Claims: make([]FeedClaim, 0, len(raw.Claims))}
+	for _, m := range raw.Claims {
+		var c FeedClaim
 		d := json.NewDecoder(bytes.NewReader(m))
 		d.DisallowUnknownFields()
-		if d.Decode(&it) != nil || it.Validate() != nil || it.Contributors < 1 {
+		if d.Decode(&c) != nil || !Sendable(c.Claim) || c.Contributors < 1 {
 			dropped++
 			continue
 		}
-		f.Items = append(f.Items, it)
+		f.Claims = append(f.Claims, c)
 	}
 	return f, dropped, nil
 }

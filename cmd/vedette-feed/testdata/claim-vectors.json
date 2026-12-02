@@ -1,0 +1,4301 @@
+{
+  "description": "Shared test vectors of one claim (schema vedette.research.v2) as a box sends it: each claim is decoded with unknown fields refused at every level (keys matched in their own letter case), then validated. A claim is {cve, product {cpe, purl}, scheme, status (affected | unaffected), scope (range | default), introduced, fixed, last_affected, url, quote, quote_check (tool | digest | live), model, researched_at, record_modified}. A default has no bound; a range has introduced (\"0\": every release before the end) and at most one end (fixed excluded, last_affected included; none: an open range); an empty range (introduced is the fix), an end of \"0\" and an unaffected range from \"0\" with no end (that is a default) are refused. The quote is 12 to 300 plain characters. expect is the relay's verdict; reason is the validation message of the first field that fails, in the order cve, product, scheme, status, scope, introduced, fixed, last_affected, the range's rules, url, quote, quote_check, model, researched_at, record_modified (not given for a decoding failure, decode true). go_expect, when present, is the reference decoder's verdict where it knowingly differs. aggregator_expect and aggregator_reason, when present, are the aggregator's verdict where it is stricter than the relay: it reads only the schemes it knows (communityfeed.Schemes), only bounds in their canonical form (communityfeed.CanonicalVersion, version-vectors.json) and only bounds the quote names (communityfeed.NamesBound, names-bound-vectors.json); those checks come after every check the relay makes.",
+  "vectors": [
+    {
+      "name": "valid claim",
+      "expect": "accept",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "cpe only",
+      "expect": "accept",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:o:linux:linux_kernel"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "purl only",
+      "expect": "accept",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "purl": "pkg:golang/golang.org/x/net"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "purl with an escaped scope inside",
+      "expect": "accept",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "purl": "pkg:npm/a%40b/name"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "purl name starting with an escape",
+      "expect": "reject",
+      "reason": "product.purl",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "purl": "pkg:npm/%40scope/name"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "url without a path",
+      "expect": "accept",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://example.com",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "url with a safe query",
+      "expect": "accept",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://nvd.nist.gov/vuln/detail/CVE-2014-6278?lang=en",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "url ending in a bare question mark",
+      "expect": "accept",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://example.com/advisory?",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "url path with escapes and sub-delimiters",
+      "expect": "accept",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://example.com/a%20b/(x)!*'@:;=+$,~[1]",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "url query with a raw space",
+      "expect": "accept",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://example.com/x?q=a b",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "url query with non-ASCII text",
+      "expect": "accept",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://example.com/x?q=\u00fcber",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "url query key with a bad escape is skipped",
+      "expect": "accept",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://example.com/x?to%zzken=1",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "url query part with a semicolon is skipped",
+      "expect": "accept",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://example.com/x?token=1;a=b",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "url host with digits only labels but not an address",
+      "expect": "accept",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://1.2.3/x",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "url host with a leading zero octet is not an address",
+      "expect": "accept",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://01.2.3.4/x",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "url with a hyphenated host",
+      "expect": "accept",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://security-tracker.debian.org/tracker/CVE-2014-6278",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "record time with a fraction of a second",
+      "expect": "accept",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00.123Z"
+      }
+    },
+    {
+      "name": "record time with a one-digit hour",
+      "expect": "accept",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T1:15:00Z"
+      }
+    },
+    {
+      "name": "leap day",
+      "expect": "accept",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2024-02-29",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "quote of 300 non-ASCII characters",
+      "expect": "accept",
+      "aggregator_expect": "reject",
+      "aggregator_reason": "bounds: not named by the quote",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "quote with a lone surrogate becomes a replacement character",
+      "expect": "accept",
+      "aggregator_expect": "reject",
+      "aggregator_reason": "bounds: not named by the quote",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "broken \ud800 text",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "quote with a replacement character",
+      "expect": "accept",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "broken \ufffd text, fixed in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "extra field hostname",
+      "expect": "reject",
+      "decode": true,
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z",
+        "hostname": "nas01"
+      }
+    },
+    {
+      "name": "extra field installed version",
+      "expect": "reject",
+      "decode": true,
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z",
+        "installed_version": "4.2"
+      }
+    },
+    {
+      "name": "extra field in product",
+      "expect": "reject",
+      "decode": true,
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "version": "4.2"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "key in another case",
+      "expect": "reject",
+      "decode": true,
+      "go_expect": "accept",
+      "note": "Go matches keys case-insensitively; the relay matches them exactly",
+      "claim": {
+        "CVE": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "cve as a number",
+      "expect": "reject",
+      "decode": true,
+      "claim": {
+        "cve": 20146278,
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "product as a string",
+      "expect": "reject",
+      "decode": true,
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": "cpe:2.3:a:gnu:bash",
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "claim is an array",
+      "expect": "reject",
+      "decode": true,
+      "claim": [
+        {
+          "cve": "CVE-2014-6278",
+          "product": {
+            "cpe": "cpe:2.3:a:gnu:bash",
+            "purl": "pkg:generic/bash"
+          },
+          "line": "5.3",
+          "verdict": "not_affected",
+          "scope": {
+            "fixed_in": "4.3.30",
+            "introduced": "",
+            "last_affected": "",
+            "note": "later train than every stated fix"
+          },
+          "basis": "inferred",
+          "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+          "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+          "quote_check": "tool",
+          "model": "gpt-4o",
+          "researched_at": "2026-11-28",
+          "ranges": [
+            {
+              "introduced": "0",
+              "fixed": "4.3.30"
+            }
+          ],
+          "applies_to": "line",
+          "reason": "released_after_fix",
+          "record_modified": "2026-11-20T10:15:00Z",
+          "page_fetched": "2026-11-28",
+          "line_rule": 1
+        }
+      ]
+    },
+    {
+      "name": "claim is a string",
+      "expect": "reject",
+      "decode": true,
+      "claim": "CVE-2014-6278"
+    },
+    {
+      "name": "claim is null",
+      "expect": "reject",
+      "reason": "cve",
+      "claim": null
+    },
+    {
+      "name": "cve in lower case",
+      "expect": "reject",
+      "reason": "cve",
+      "claim": {
+        "cve": "cve-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "cve with a short year",
+      "expect": "reject",
+      "reason": "cve",
+      "claim": {
+        "cve": "CVE-14-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "cve with eight digits",
+      "expect": "reject",
+      "reason": "cve",
+      "claim": {
+        "cve": "CVE-2014-62781234",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "cve with a trailing newline",
+      "expect": "reject",
+      "reason": "cve",
+      "claim": {
+        "cve": "CVE-2014-6278\n",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "no standard product id",
+      "expect": "reject",
+      "reason": "product: no standard id",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {},
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "product null",
+      "expect": "reject",
+      "reason": "product: no standard id",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": null,
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "cpe in upper case",
+      "expect": "reject",
+      "reason": "product.cpe",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:GNU:bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "cpe with a version",
+      "expect": "reject",
+      "reason": "product.cpe",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash:4.3"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "purl with a version",
+      "expect": "reject",
+      "reason": "product.purl",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "purl": "pkg:generic/bash@4.3"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "purl with qualifiers",
+      "expect": "reject",
+      "reason": "product.purl",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "purl": "pkg:deb/debian/bash?arch=amd64"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "url over http",
+      "expect": "reject",
+      "reason": "url",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "http://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "url scheme in upper case",
+      "expect": "reject",
+      "reason": "url",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "HTTPS://example.com/x",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "url host in upper case",
+      "expect": "reject",
+      "reason": "url",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://Example.com/x",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "url with port 443",
+      "expect": "reject",
+      "reason": "url",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://example.com:443/x",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "url with another port",
+      "expect": "reject",
+      "reason": "url",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://example.com:8443/x",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "url with an empty port",
+      "expect": "reject",
+      "reason": "url",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://example.com:/x",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "url with credentials",
+      "expect": "reject",
+      "reason": "url",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://user:secret@example.com/x",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "url with a user name",
+      "expect": "reject",
+      "reason": "url",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://user@example.com/x",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "url with an IPv4 address",
+      "expect": "reject",
+      "reason": "url",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://203.0.113.7/x",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "url with a loopback address",
+      "expect": "reject",
+      "reason": "url",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://127.0.0.1/x",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "url with an IPv6 address",
+      "expect": "reject",
+      "reason": "url",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://[2001:db8::1]/x",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "url with a single-label host",
+      "expect": "reject",
+      "reason": "url",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://intranet/x",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "url with a local suffix",
+      "expect": "reject",
+      "reason": "url",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://nas.local/x",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "url with a home.arpa suffix",
+      "expect": "reject",
+      "reason": "url",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://router.home.arpa/x",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "url with a trailing dot",
+      "expect": "reject",
+      "reason": "url",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://example.com./x",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "url with a fragment",
+      "expect": "reject",
+      "reason": "url",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://example.com/x#part",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "url with an empty fragment",
+      "expect": "reject",
+      "reason": "url",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://example.com/x#",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "url with an access token",
+      "expect": "reject",
+      "reason": "url",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://example.com/x?access_token=abc",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "url with an api key",
+      "expect": "reject",
+      "reason": "url",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://example.com/x?api_key=1",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "url with a key containing sig",
+      "expect": "reject",
+      "reason": "url",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://example.com/x?design=1",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "url with an escaped token key",
+      "expect": "reject",
+      "reason": "url",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://example.com/x?%74oken=1",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "url with a token key using plus",
+      "expect": "reject",
+      "reason": "url",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://example.com/x?a=1&pass+word=2",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "url with a Kelvin sign key",
+      "expect": "reject",
+      "reason": "url",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://example.com/x?\u212aey=1",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "url with a signed storage link",
+      "expect": "reject",
+      "reason": "url",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://example.com/x?X-Amz-Signature=abc",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "url path with a space",
+      "expect": "reject",
+      "reason": "url",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://example.com/a b",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "url path with non-ASCII text",
+      "expect": "reject",
+      "reason": "url",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://example.com/\u00fcber",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "url path with a bad escape",
+      "expect": "reject",
+      "reason": "url",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://example.com/a%zz",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "url path with a backslash",
+      "expect": "reject",
+      "reason": "url",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://example.com/a\\b",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "url path with a brace",
+      "expect": "reject",
+      "reason": "url",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://example.com/a{b}",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "url with a control character",
+      "expect": "reject",
+      "reason": "url",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://example.com/a\tb",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "url opaque",
+      "expect": "reject",
+      "reason": "url",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https:example.com/x",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "url without a host",
+      "expect": "reject",
+      "reason": "url",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https:///x",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "url empty",
+      "expect": "reject",
+      "reason": "url",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "url of 2001 bytes",
+      "expect": "reject",
+      "reason": "url",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "url host label of 64 characters",
+      "expect": "reject",
+      "reason": "url",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.com/x",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "url host with an underscore",
+      "expect": "reject",
+      "reason": "url",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://my_host.example.com/x",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "url of 2000 bytes",
+      "expect": "accept",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "quote empty",
+      "expect": "reject",
+      "reason": "quote",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "quote of 301 characters",
+      "expect": "reject",
+      "reason": "quote",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc\u00fc",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "quote with a right-to-left override",
+      "expect": "reject",
+      "reason": "quote",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "fixed in \u202e03.3.4",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "quote with a zero-width space",
+      "expect": "reject",
+      "reason": "quote",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "fixed\u200b in 4.3.30",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "quote with a next-line control",
+      "expect": "reject",
+      "reason": "quote",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "fixed\u0085 in 4.3.30",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "quote with a tab",
+      "expect": "reject",
+      "reason": "quote",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "fixed\tin 4.3.30",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "quote with a soft hyphen",
+      "expect": "reject",
+      "reason": "quote",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "fix\u00aded in 4.3.30",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "quote with a byte order mark",
+      "expect": "reject",
+      "reason": "quote",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "\ufefffixed in 4.3.30",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "quote with a tag character",
+      "expect": "reject",
+      "reason": "quote",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "fixed \udb40\udc41 in 4.3.30",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "quote_check none",
+      "expect": "reject",
+      "reason": "quote_check",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "none",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "model in upper case",
+      "expect": "reject",
+      "reason": "model",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "Llama",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "model with a slash",
+      "expect": "reject",
+      "reason": "model",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "org/model",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "researched_at impossible day",
+      "expect": "reject",
+      "reason": "researched_at",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-02-30",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "researched_at one-digit month",
+      "expect": "reject",
+      "reason": "researched_at",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-1-05",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "record_modified without a time",
+      "expect": "reject",
+      "reason": "record_modified",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20"
+      }
+    },
+    {
+      "name": "record_modified with an offset",
+      "expect": "reject",
+      "reason": "record_modified",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00+00:00"
+      }
+    },
+    {
+      "name": "record_modified hour 24",
+      "expect": "reject",
+      "reason": "record_modified",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T24:00:00Z"
+      }
+    },
+    {
+      "name": "record_modified second 60",
+      "expect": "reject",
+      "reason": "record_modified",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:60Z"
+      }
+    },
+    {
+      "name": "record_modified lower-case z",
+      "expect": "reject",
+      "reason": "record_modified",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00z"
+      }
+    },
+    {
+      "name": "record_modified dot without digits",
+      "expect": "reject",
+      "reason": "record_modified",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00.Z"
+      }
+    },
+    {
+      "name": "scheme of a product's version scheme",
+      "expect": "accept",
+      "aggregator_expect": "reject",
+      "aggregator_reason": "scheme: not known",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "esxi/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "scheme name of 24 characters and a rule of 4 digits",
+      "expect": "accept",
+      "aggregator_expect": "reject",
+      "aggregator_reason": "scheme: not known",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "abbbbbbbbbbbbbbbbbbbbbbb/9999",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "scheme with dots, digits, dashes and underscores",
+      "expect": "accept",
+      "aggregator_expect": "reject",
+      "aggregator_reason": "scheme: not known",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "semver.2-x_1/12",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "scheme missing",
+      "expect": "reject",
+      "reason": "scheme",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "scheme empty",
+      "expect": "reject",
+      "reason": "scheme",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "scheme null",
+      "expect": "reject",
+      "reason": "scheme",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": null,
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "scheme without a rule",
+      "expect": "reject",
+      "reason": "scheme",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "scheme with an empty rule",
+      "expect": "reject",
+      "reason": "scheme",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "scheme rule of 5 digits",
+      "expect": "reject",
+      "reason": "scheme",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/10000",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "scheme rule not a number",
+      "expect": "reject",
+      "reason": "scheme",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/v1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "scheme name of 25 characters",
+      "expect": "reject",
+      "reason": "scheme",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "abbbbbbbbbbbbbbbbbbbbbbbb/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "scheme in upper case",
+      "expect": "reject",
+      "reason": "scheme",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "Dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "scheme starting with a digit",
+      "expect": "reject",
+      "reason": "scheme",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "1dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "scheme with a space",
+      "expect": "reject",
+      "reason": "scheme",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted /1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "scheme with two rules",
+      "expect": "reject",
+      "reason": "scheme",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1/2",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "scheme with a trailing newline",
+      "expect": "reject",
+      "reason": "scheme",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1\n",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "scheme not a string",
+      "expect": "reject",
+      "decode": true,
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": 1,
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "quote_check live",
+      "expect": "accept",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "live",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "quote_check digest",
+      "expect": "accept",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "digest",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "quote_check in upper case",
+      "expect": "reject",
+      "reason": "quote_check",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "PERSON",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "unaffected range from a release, open end",
+      "expect": "accept",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "unaffected",
+        "scope": "range",
+        "introduced": "4.3p30",
+        "fixed": "",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "unaffected range from 0 with an end",
+      "expect": "accept",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "unaffected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "affected range with an open end",
+      "expect": "accept",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "4.3p30",
+        "fixed": "",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "last affected release",
+      "expect": "accept",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "",
+        "last_affected": "4.3p30",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "one release (introduced and last affected the same)",
+      "expect": "accept",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "4.3p30",
+        "fixed": "",
+        "last_affected": "4.3p30",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "default unaffected",
+      "expect": "accept",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "unaffected",
+        "scope": "default",
+        "introduced": "",
+        "fixed": "",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "default affected",
+      "expect": "accept",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "default",
+        "introduced": "",
+        "fixed": "",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "default with bounds missing",
+      "expect": "accept",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "default",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "status unknown (never sent: it is the absence of a claim)",
+      "expect": "reject",
+      "reason": "status",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "unknown",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "status fixed",
+      "expect": "reject",
+      "reason": "status",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "fixed",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "status not affected",
+      "expect": "reject",
+      "reason": "status",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "not_affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "status in upper case",
+      "expect": "reject",
+      "reason": "status",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "AFFECTED",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "status missing",
+      "expect": "reject",
+      "reason": "status",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "status a number",
+      "expect": "reject",
+      "decode": true,
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": 1,
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "scope line",
+      "expect": "reject",
+      "reason": "scope",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "line",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "scope missing",
+      "expect": "reject",
+      "reason": "scope",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "scope as an object",
+      "expect": "reject",
+      "decode": true,
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": {
+          "fixed_in": "4.3p30"
+        },
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "default with a bound",
+      "expect": "reject",
+      "reason": "default: no bounds",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "default",
+        "introduced": "",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "default with an introduced release",
+      "expect": "reject",
+      "reason": "default: no bounds",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "default",
+        "introduced": "4.3",
+        "fixed": "",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "range without introduced",
+      "expect": "reject",
+      "reason": "range: no introduced",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "range with introduced missing",
+      "expect": "reject",
+      "reason": "range: no introduced",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "range with fixed and last affected",
+      "expect": "reject",
+      "reason": "range: two ends",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "4.3p29",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "empty range (introduced is the fix)",
+      "expect": "reject",
+      "reason": "range: empty",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "4.3p30",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "an end of 0",
+      "expect": "reject",
+      "reason": "range: an end of 0",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "0",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "a last affected of 0",
+      "expect": "reject",
+      "reason": "range: an end of 0",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "",
+        "last_affected": "0",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "unaffected from 0 with no end (a default)",
+      "expect": "reject",
+      "reason": "range: unaffected from 0 with no end is a default",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "unaffected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "introduced with a space",
+      "expect": "reject",
+      "reason": "introduced",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "4 3",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "fixed starting with a dot",
+      "expect": "reject",
+      "reason": "fixed",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": ".4.3",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "last affected of 65 characters",
+      "expect": "reject",
+      "reason": "last_affected",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "",
+        "last_affected": "99999999999999999999999999999999999999999999999999999999999999999",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "fixed of 64 characters",
+      "expect": "accept",
+      "aggregator_expect": "reject",
+      "aggregator_reason": "bounds: not canonical",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "9999999999999999999999999999999999999999999999999999999999999999",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "bound as a number",
+      "expect": "reject",
+      "decode": true,
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": 4.3,
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "quote of 12 characters",
+      "expect": "accept",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "quote of 11 characters",
+      "expect": "reject",
+      "reason": "quote",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "bash 4.3p30",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "quote_check person (never sent: the maintainer's files hold withdrawals only)",
+      "expect": "reject",
+      "reason": "quote_check",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "person",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "field of the earlier schema: line",
+      "expect": "reject",
+      "decode": true,
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z",
+        "line": "5.3"
+      }
+    },
+    {
+      "name": "field of the earlier schema: verdict",
+      "expect": "reject",
+      "decode": true,
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z",
+        "verdict": "affected"
+      }
+    },
+    {
+      "name": "field of the earlier schema: basis",
+      "expect": "reject",
+      "decode": true,
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z",
+        "basis": "stated"
+      }
+    },
+    {
+      "name": "field of the earlier schema: reason",
+      "expect": "reject",
+      "decode": true,
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z",
+        "reason": "stated_range"
+      }
+    },
+    {
+      "name": "field of the earlier schema: applies_to",
+      "expect": "reject",
+      "decode": true,
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z",
+        "applies_to": "ranges"
+      }
+    },
+    {
+      "name": "field of the earlier schema: ranges",
+      "expect": "reject",
+      "decode": true,
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z",
+        "ranges": [
+          {
+            "introduced": "0",
+            "fixed": "4.3p30"
+          }
+        ]
+      }
+    },
+    {
+      "name": "field of the earlier schema: page_fetched",
+      "expect": "reject",
+      "decode": true,
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z",
+        "page_fetched": "2026-11-28"
+      }
+    },
+    {
+      "name": "field of the earlier schema: line_rule",
+      "expect": "reject",
+      "decode": true,
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z",
+        "line_rule": 1
+      }
+    },
+    {
+      "name": "field of the earlier schema: contributors",
+      "expect": "reject",
+      "decode": true,
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z",
+        "contributors": 2
+      }
+    },
+    {
+      "name": "bound with a v before it",
+      "expect": "accept",
+      "aggregator_expect": "reject",
+      "aggregator_reason": "bounds: not canonical",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "v4.3p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "bound with its patch spelled apart",
+      "expect": "accept",
+      "aggregator_expect": "reject",
+      "aggregator_reason": "bounds: not canonical",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3-p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "Bash before 4.3-p30 is affected by this flaw.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "start with a leading zero",
+      "expect": "accept",
+      "aggregator_expect": "reject",
+      "aggregator_reason": "bounds: not canonical",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "4.03",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "Bash 4.03 up to 4.3p30 is affected by this flaw.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "bound of a milestone the box does not order",
+      "expect": "accept",
+      "aggregator_expect": "reject",
+      "aggregator_reason": "bounds: not canonical",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "9.0.0.M1",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "Fixed in Apache Tomcat 9.0.0.M1.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "OpenSSL letter release",
+      "expect": "accept",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "1.1.1",
+        "fixed": "1.1.1n",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "OpenSSL 1.1.1 up to 1.1.1m is affected; fixed in OpenSSL 1.1.1n.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "line start of the end as introduced",
+      "expect": "accept",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "2.55",
+        "fixed": "2.55.4",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "Fixed in Git 2.50.2, 2.51.2, 2.52.2, 2.53.1, 2.54.1, 2.55.4 and 2.56.1.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "introduced the quote does not name, not the end's line start",
+      "expect": "accept",
+      "aggregator_expect": "reject",
+      "aggregator_reason": "bounds: not named by the quote",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "2.50.1",
+        "fixed": "2.55.4",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "Fixed in Git 2.50.2, 2.51.2, 2.52.2, 2.53.1, 2.54.1, 2.55.4 and 2.56.1.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "a fix the quote does not name",
+      "expect": "accept",
+      "aggregator_expect": "reject",
+      "aggregator_reason": "bounds: not named by the quote",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p31",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "a severity score as a bound",
+      "expect": "accept",
+      "aggregator_expect": "reject",
+      "aggregator_reason": "bounds: not named by the quote",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "9.8",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "CVSS 9.8 critical: Git before 2.55.4 is affected.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "an edition as a bound",
+      "expect": "accept",
+      "aggregator_expect": "reject",
+      "aggregator_reason": "bounds: not named by the quote",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "",
+        "last_affected": "2016-sp2",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "Microsoft SQL Server 2016 Service Pack 2 (GDR) is affected.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "java's train 6 from its line start",
+      "expect": "accept",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "java/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "6",
+        "fixed": "",
+        "last_affected": "1.6.0_113",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "Java SE: 6u113, 7u99, and 8u77; Java SE Embedded: 8u77.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "java's train 7 from its line start",
+      "expect": "accept",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "java/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "7",
+        "fixed": "",
+        "last_affected": "1.7.0_99",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "Java SE: 6u113, 7u99, and 8u77; Java SE Embedded: 8u77.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "java's train 8 from its line start",
+      "expect": "accept",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "java/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "8",
+        "fixed": "",
+        "last_affected": "1.8.0_77",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "Java SE: 6u113, 7u99, and 8u77; Java SE Embedded: 8u77.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "java's train 8 from 0 (the quote's other trains are left out)",
+      "expect": "accept",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "java/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "",
+        "last_affected": "1.8.0_77",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "Java SE: 6u113, 7u99, and 8u77; Java SE Embedded: 8u77.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "java written as the vendor writes it",
+      "expect": "accept",
+      "aggregator_expect": "reject",
+      "aggregator_reason": "bounds: not canonical",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "java/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "8",
+        "fixed": "",
+        "last_affected": "8u77",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "Java SE: 6u113, 7u99, and 8u77; Java SE Embedded: 8u77.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "junos line start and fix",
+      "expect": "accept",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "juniper-junos/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "21.4",
+        "fixed": "21.4R3-S7",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This issue affects Junos OS on SRX5800, SRX5600 and SRX4600: 21.4 versions before 21.4R3-S7, 22.2 versions before 22.2R3-S4.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "junos second train",
+      "expect": "accept",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "juniper-junos/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "22.2",
+        "fixed": "22.2R3-S4",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This issue affects Junos OS on SRX5800, SRX5600 and SRX4600: 21.4 versions before 21.4R3-S7, 22.2 versions before 22.2R3-S4.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "junos model as a bound",
+      "expect": "accept",
+      "aggregator_expect": "reject",
+      "aggregator_reason": "bounds: not canonical",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "juniper-junos/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "",
+        "last_affected": "SRX5800",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This issue affects Junos OS on SRX5800, SRX5600 and SRX4600: 21.4 versions before 21.4R3-S7, 22.2 versions before 22.2R3-S4.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "named scheme with a bound in the generic notation",
+      "expect": "accept",
+      "aggregator_expect": "reject",
+      "aggregator_reason": "bounds: not canonical",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "vmware-esxi/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "a default the quote names no bound of",
+      "expect": "accept",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "unaffected",
+        "scope": "default",
+        "introduced": "",
+        "fixed": "",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "All other releases of Git are not affected by this flaw.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    }
+  ]
+}

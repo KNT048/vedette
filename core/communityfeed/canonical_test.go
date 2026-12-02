@@ -25,27 +25,24 @@ func TestSchemes_DottedAndEveryVersionScheme(t *testing.T) {
 	}
 }
 
-// A line start and a per-line fix in a named scheme validate; the box's line start of a product with no scheme ("102") too.
+// A line start and a per-train fix in a named scheme validate; the box's line start of a product with no scheme ("102") too.
 func TestValidate_CanonicalBoundsOfEachScheme(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
-		scheme string
-		ranges []Range
+		scheme                  string
+		introduced, fixed, last string
 	}{
-		{"dotted/1", []Range{{Introduced: "102", Fixed: "102.0.5"}, {Introduced: "0", Fixed: "4.3p30"}}},
-		{"dotted/1", []Range{{Introduced: "1.1.1", Fixed: "1.1.1n"}, {Introduced: "2.4.0-rc1", LastAffected: "2.4.0"}}},
-		{"vmware-esxi/1", []Range{{Introduced: "8.0", Fixed: "ESXi80U3d-24585383"}, {Introduced: "0", Fixed: "ESXi-9.0.2.100-25595025"}}},
-		{"synology-dsm/1", []Range{{Introduced: "7.2.1", Fixed: "7.2.1-69057-5"}}},
-		{"citrix-netscaler/1", []Range{{Introduced: "14.1", Fixed: "14.1-73.37"}}},
-		{"juniper-junos/1", []Range{{Introduced: "21.4", Fixed: "21.4R3-S5.4"}, {Introduced: "15.1X49", Fixed: "15.1X49-D200"}}},
-		{"java/1", []Range{{Introduced: "8", Fixed: "1.8.0_491"}, {Introduced: "0", Fixed: "17.0.10"}}},
-		{"linux-kernel/1", []Range{{Introduced: "6.1", Fixed: "6.1.149"}, {Introduced: "0", Fixed: "6.17"}}},
+		{"dotted/1", "102", "102.0.5", ""}, {"dotted/1", "0", "4.3p30", ""}, {"dotted/1", "1.1.1", "1.1.1n", ""}, {"dotted/1", "2.4.0-rc1", "", "2.4.0"},
+		{"vmware-esxi/1", "8.0", "ESXi80U3d-24585383", ""}, {"vmware-esxi/1", "0", "ESXi-9.0.2.100-25595025", ""},
+		{"synology-dsm/1", "7.2.1", "7.2.1-69057-5", ""}, {"citrix-netscaler/1", "14.1", "14.1-73.37", ""},
+		{"juniper-junos/1", "21.4", "21.4R3-S5.4", ""}, {"juniper-junos/1", "15.1X49", "15.1X49-D200", ""},
+		{"java/1", "8", "1.8.0_491", ""}, {"java/1", "0", "17.0.10", ""}, {"linux-kernel/1", "6.1", "6.1.149", ""}, {"linux-kernel/1", "0", "6.17", ""},
 	}
 	for _, c := range cases {
-		it := validItem()
-		it.Scheme, it.Ranges, it.Scope.FixedIn = c.scheme, c.ranges, c.ranges[0].Fixed
-		if err := it.Validate(); err != nil {
-			t.Errorf("%s %+v: %v", c.scheme, c.ranges, err)
+		cl := validClaim()
+		cl.Scheme, cl.Introduced, cl.Fixed, cl.LastAffected = c.scheme, c.introduced, c.fixed, c.last
+		if err := cl.Validate(); err != nil {
+			t.Errorf("%s %+v: %v", c.scheme, c, err)
 		}
 	}
 }
@@ -71,9 +68,9 @@ func TestCanonicalVersion_OneSpellingPerRelease(t *testing.T) {
 	}
 	// a bound in the other spelling is refused: one release, one form on the wire
 	for scheme, bound := range map[string]string{"vmware-esxi/1": "ESXi-9.0.2.0100-25595025", "synology-dsm/1": "7.2.0-64570"} {
-		it := validItem()
-		it.Scheme, it.Ranges, it.Scope.FixedIn = scheme, []Range{{Introduced: "0", Fixed: bound}}, bound
-		if it.Validate() == nil {
+		cl := validClaim()
+		cl.Scheme, cl.Fixed = scheme, bound
+		if cl.Validate() == nil {
 			t.Errorf("%s: the non-canonical %q was valid", scheme, bound)
 		}
 	}

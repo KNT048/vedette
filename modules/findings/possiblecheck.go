@@ -1258,11 +1258,14 @@ func (s *Service) checkCVE(ctx context.Context, group []checkUnit, actor string,
 		if len(docs) == len(l.units) {
 			continue
 		}
-		// a line the shared research feed covers is read from it, with no AI call (P-14): the reading goes through every rule a
-		// research's does
+		// a line the shared research feed calls affected is read from it, with no AI call (P-14): the reading goes through every rule a
+		// research's does. A shared "not affected" never replaces the box's own research: it is stored first, as a proposal beside it,
+		// and the research's reading (stored after it, so the newer one) is the line's own answer
 		if st, ok := communityReading(feed, cve, id, l.units, rec, okPages, recText, fetchShared, vendorDomains, now); ok {
 			res.readings = append(res.readings, st)
-			continue
+			if st.Research.Detail.Verdict == VerdictAffected {
+				continue
+			}
 		}
 		linePages := okPages
 		if more := shared[vendor]; len(more) > 0 {

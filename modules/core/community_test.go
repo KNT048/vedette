@@ -26,12 +26,12 @@ import (
 // own, every one at newest), at most limit a call after the start, and the feed it was given.
 type fakeShare struct {
 	mu      sync.Mutex
-	items   []communityfeed.Item
+	items   []communityfeed.Claim
 	itemAt  []time.Time // each item's asked time; nil: every item at newest
 	newest  time.Time
 	since   []communityfeed.Mark
 	version string
-	feed    []communityfeed.FeedItem
+	feed    []communityfeed.FeedClaim
 	applied int
 }
 
@@ -50,19 +50,19 @@ func after(n int, at []time.Time, all time.Time, since communityfeed.Mark, limit
 	return idx, marks, last
 }
 
-func (f *fakeShare) SharedReadings(_ context.Context, since communityfeed.Mark, limit int) ([]communityfeed.Item, []communityfeed.Mark, communityfeed.Mark, error) {
+func (f *fakeShare) SharedReadings(_ context.Context, since communityfeed.Mark, limit int) ([]communityfeed.Claim, []communityfeed.Mark, communityfeed.Mark, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.since = append(f.since, since)
 	idx, marks, last := after(len(f.items), f.itemAt, f.newest, since, limit)
-	var items []communityfeed.Item
+	var items []communityfeed.Claim
 	for _, i := range idx {
 		items = append(items, f.items[i])
 	}
 	return items, marks, last, nil
 }
 
-func (f *fakeShare) SetCommunityFeed(_ context.Context, version string, items []communityfeed.FeedItem) int {
+func (f *fakeShare) SetCommunityFeed(_ context.Context, version string, items []communityfeed.FeedClaim) int {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.version, f.feed = version, items
@@ -76,7 +76,7 @@ func (f *fakeShare) ApplyCommunity(context.Context) (int, error) {
 	return 0, nil
 }
 
-func shareItem() communityfeed.Item { return core.CommunityExample().Items[0] }
+func shareItem() communityfeed.Claim { return core.CommunityExample().Claims[0] }
 
 // relay is a test relay at https://relay.example.com (the test certificate's name), whatever address the name has.
 type relay struct {
@@ -127,7 +127,7 @@ type communityEnv struct {
 
 func newCommunityEnv(t *testing.T, privacy string) *communityEnv {
 	t.Helper()
-	e := &communityEnv{db: migrated(t), src: &fakeShare{items: []communityfeed.Item{shareItem()}, newest: time.Date(2026, 11, 28, 9, 0, 0, 0, time.UTC)},
+	e := &communityEnv{db: migrated(t), src: &fakeShare{items: []communityfeed.Claim{shareItem()}, newest: time.Date(2026, 11, 28, 9, 0, 0, 0, time.UTC)},
 		now: time.Date(2026, 11, 29, 10, 0, 0, 0, time.UTC), relay: newRelay(t), feed: newReleaseServer(t)}
 	if privacy != "" {
 		putPrivacy(t, e.db, privacy)
@@ -222,15 +222,15 @@ func TestCommunity_OneSubmissionADayWithAMonthlyContributor(t *testing.T) {
 		t.Fatalf("%d submissions, want 1", len(e.relay.bodies))
 	}
 	var sub communityfeed.Submission
-	if err := json.Unmarshal(e.relay.bodies[0], &sub); err != nil || sub.Schema != communityfeed.Schema || !communityfeed.ValidContributor(sub.Contributor) || len(sub.Items) != 1 {
+	if err := json.Unmarshal(e.relay.bodies[0], &sub); err != nil || sub.Schema != communityfeed.Schema || !communityfeed.ValidContributor(sub.Contributor) || len(sub.Claims) != 1 {
 		t.Fatalf("submission %s: %v", e.relay.bodies[0], err)
 	}
 	var keys map[string]json.RawMessage
-	if err := json.Unmarshal(e.relay.bodies[0], &keys); err != nil || len(keys) != 4 || keys["items"] == nil {
-		t.Fatalf("the submission carries more than its schema, contributor, version and items: %s", e.relay.bodies[0])
+	if err := json.Unmarshal(e.relay.bodies[0], &keys); err != nil || len(keys) != 4 || keys["claims"] == nil {
+		t.Fatalf("the submission carries more than its schema, contributor, version and claims: %s", e.relay.bodies[0])
 	}
 	first := sub.Contributor
-	if n := count(t, e.db, `SELECT count(*) FROM core_audit WHERE action = 'privacy.community_submit' AND detail = 'sent: 1 items, 1 accepted, 0 rejected'`); n != 1 {
+	if n := count(t, e.db, `SELECT count(*) FROM core_audit WHERE action = 'privacy.community_submit' AND detail = 'sent: 1 claims, 1 accepted, 0 rejected'`); n != 1 {
 		t.Errorf("%d audit rows", n)
 	}
 	e.src.newest = e.src.newest.Add(time.Hour) // a new reading
@@ -281,11 +281,11 @@ func TestCommunity_RetryOnServerErrorsDropOnRefusal(t *testing.T) {
 func TestCommunity_TheExampleIsAValidSubmission(t *testing.T) {
 	t.Parallel()
 	ex := core.CommunityExample()
-	if len(ex.Items) == 0 {
+	if len(ex.Claims) == 0 {
 		t.Fatal("the example has no item")
 	}
-	_, sent, dropped, err := communityfeed.Encode(ex.Contributor, ex.BoxVersion, ex.Items)
-	if err != nil || dropped != 0 || len(sent) != len(ex.Items) {
+	_, sent, dropped, err := communityfeed.Encode(ex.Contributor, ex.BoxVersion, ex.Claims)
+	if err != nil || dropped != 0 || len(sent) != len(ex.Claims) {
 		t.Fatalf("the example does not encode as shown: %v, %d dropped", err, dropped)
 	}
 }
@@ -297,9 +297,10 @@ func TestCommunity_ItemsCutForSizeGoTheNextDay(t *testing.T) {
 	e := newCommunityEnv(t, relayOn)
 	big := shareItem()
 	base := time.Date(2026, 11, 20, 0, 0, 0, 0, time.UTC)
-	e.src.items, e.src.itemAt = make([]communityfeed.Item, communityfeed.MaxItems), make([]time.Time, communityfeed.MaxItems)
+	e.src.items, e.src.itemAt = make([]communityfeed.Claim, communityfeed.MaxClaims), make([]time.Time, communityfeed.MaxClaims)
 	for i := range e.src.items {
 		big.URL = fmt.Sprintf("https://bugzilla.redhat.com/show_bug.cgi?id=%d&x=%s", i, strings.Repeat("a", 1500))
+		big.CVE = fmt.Sprintf("CVE-2026-%05d", i) // one fact each: a submission carries each fact once
 		e.src.items[i], e.src.itemAt[i] = big, base.Add(time.Duration(i)*time.Minute)
 	}
 	seen := map[string]bool{}
@@ -308,10 +309,10 @@ func TestCommunity_ItemsCutForSizeGoTheNextDay(t *testing.T) {
 			t.Fatal(err)
 		}
 		var sub communityfeed.Submission
-		if err := json.Unmarshal(e.relay.bodies[len(e.relay.bodies)-1], &sub); err != nil || len(sub.Items) == 0 || len(sub.Items) == communityfeed.MaxItems {
-			t.Fatalf("day %d: %d items, %v", day, len(sub.Items), err)
+		if err := json.Unmarshal(e.relay.bodies[len(e.relay.bodies)-1], &sub); err != nil || len(sub.Claims) == 0 || len(sub.Claims) == communityfeed.MaxClaims {
+			t.Fatalf("day %d: %d items, %v", day, len(sub.Claims), err)
 		}
-		for _, it := range sub.Items {
+		for _, it := range sub.Claims {
 			if seen[it.URL] {
 				t.Fatalf("day %d: an item sent again", day)
 			}
@@ -330,10 +331,11 @@ func TestCommunity_ItemsOfOneTimeAllGoOnce(t *testing.T) {
 	t.Parallel()
 	e := newCommunityEnv(t, relayOn)
 	base := time.Date(2026, 11, 20, 0, 0, 0, 0, time.UTC)
-	e.src.items, e.src.itemAt = make([]communityfeed.Item, 600), make([]time.Time, 600)
+	e.src.items, e.src.itemAt = make([]communityfeed.Claim, 600), make([]time.Time, 600)
 	for i := range e.src.items {
 		it := shareItem()
 		it.URL = fmt.Sprintf("https://bugzilla.redhat.com/show_bug.cgi?id=%d&x=%s", i, strings.Repeat("a", 1500))
+		it.CVE = fmt.Sprintf("CVE-2026-%05d", i)
 		e.src.items[i], e.src.itemAt[i] = it, base.Add(time.Duration(i/7)*time.Minute) // seven items share each time
 	}
 	items := map[string]int{}
@@ -345,7 +347,7 @@ func TestCommunity_ItemsOfOneTimeAllGoOnce(t *testing.T) {
 		if err := json.Unmarshal(e.relay.bodies[len(e.relay.bodies)-1], &sub); err != nil {
 			t.Fatal(err)
 		}
-		for _, it := range sub.Items {
+		for _, it := range sub.Claims {
 			items[it.URL]++
 		}
 		e.now = e.now.Add(25 * time.Hour)
@@ -381,9 +383,9 @@ func TestCommunity_RelayURL(t *testing.T) {
 	}
 }
 
-func signedFeed(t *testing.T, e *communityEnv, version string, items []communityfeed.FeedItem) {
+func signedFeed(t *testing.T, e *communityEnv, version string, items []communityfeed.FeedClaim) {
 	t.Helper()
-	b, err := json.Marshal(communityfeed.Feed{Schema: communityfeed.FeedSchema, Version: version, Items: items})
+	b, err := json.Marshal(communityfeed.Feed{Schema: communityfeed.FeedSchema, Version: version, Claims: items})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -403,13 +405,13 @@ func TestCommunity_TheFeedIsSignedAndNeverRolledBack(t *testing.T) {
 	if err := e.m.Feed(t.Context()); err != nil || e.src.version != "" {
 		t.Fatalf("no feed published: %v %q", err, e.src.version)
 	}
-	item := communityfeed.FeedItem{Item: shareItem(), Contributors: 2}
-	signedFeed(t, e, "2026.11.29.2", []communityfeed.FeedItem{item})
+	item := communityfeed.FeedClaim{Claim: shareItem(), Contributors: 2}
+	signedFeed(t, e, "2026.11.29.2", []communityfeed.FeedClaim{item})
 	if err := e.m.Feed(t.Context()); err != nil || e.src.version != "2026.11.29.2" || len(e.src.feed) != 1 || e.src.applied != 1 {
 		t.Fatalf("signed feed: %v %q %d", err, e.src.version, len(e.src.feed))
 	}
 	// tampered: the bytes changed after signing
-	b, _ := json.Marshal(communityfeed.Feed{Schema: communityfeed.FeedSchema, Version: "2026.11.30.1", Items: []communityfeed.FeedItem{item, item}})
+	b, _ := json.Marshal(communityfeed.Feed{Schema: communityfeed.FeedSchema, Version: "2026.11.30.1", Claims: []communityfeed.FeedClaim{item, item}})
 	e.feed.put("/research.json", b)
 	if err := e.m.Feed(t.Context()); err == nil || e.src.version != "2026.11.29.2" {
 		t.Fatalf("a feed whose signature does not verify was used: %v", err)

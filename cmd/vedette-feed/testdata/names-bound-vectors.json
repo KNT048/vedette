@@ -1,0 +1,329 @@
+{
+  "description": "Test vectors of communityfeed.NamesBound (Go only: the relay does not read versions): every bound of a claim but \"0\" is the canonical form, in the claim's scheme, of a word or of two or three words in a row of its quote (a list or a bracket never joins two releases), a word right after \"CVSS\" or \"score\" never counts, and introduced may instead be the line start of the claim's own end (communityfeed.LineStart). named is whether the claim with these bounds and this quote passes. Builds and spellings the quote writes another way than the scheme's canonical form are not named: such a claim is not sent (an accepted loss).",
+  "vectors": [
+    {
+      "name": "java 6u113 from its line start",
+      "scheme": "java/1",
+      "quote": "Java SE: 6u113, 7u99, and 8u77; Java SE Embedded: 8u77.",
+      "introduced": "6",
+      "fixed": "",
+      "last_affected": "1.6.0_113",
+      "named": true
+    },
+    {
+      "name": "java 7u99 from its line start",
+      "scheme": "java/1",
+      "quote": "Java SE: 6u113, 7u99, and 8u77; Java SE Embedded: 8u77.",
+      "introduced": "7",
+      "fixed": "",
+      "last_affected": "1.7.0_99",
+      "named": true
+    },
+    {
+      "name": "java 8u77 from its line start",
+      "scheme": "java/1",
+      "quote": "Java SE: 6u113, 7u99, and 8u77; Java SE Embedded: 8u77.",
+      "introduced": "8",
+      "fixed": "",
+      "last_affected": "1.8.0_77",
+      "named": true
+    },
+    {
+      "name": "java 8u77 from 0",
+      "scheme": "java/1",
+      "quote": "Java SE: 6u113, 7u99, and 8u77; Java SE Embedded: 8u77.",
+      "introduced": "0",
+      "fixed": "",
+      "last_affected": "1.8.0_77",
+      "named": true
+    },
+    {
+      "name": "java one range over three trains (8u77 read as the end of all)",
+      "scheme": "java/1",
+      "quote": "Java SE: 6u113, 7u99, and 8u77; Java SE Embedded: 8u77.",
+      "introduced": "6",
+      "fixed": "",
+      "last_affected": "1.8.0_77",
+      "named": false
+    },
+    {
+      "name": "java a release the quote does not name",
+      "scheme": "java/1",
+      "quote": "Java SE: 6u113, 7u99, and 8u77; Java SE Embedded: 8u77.",
+      "introduced": "8",
+      "fixed": "",
+      "last_affected": "1.8.0_78",
+      "named": false
+    },
+    {
+      "name": "java a train start of another train",
+      "scheme": "java/1",
+      "quote": "Java SE: 6u113, 7u99, and 8u77; Java SE Embedded: 8u77.",
+      "introduced": "7",
+      "fixed": "",
+      "last_affected": "1.8.0_77",
+      "named": false
+    },
+    {
+      "name": "git one fix train from its line start",
+      "scheme": "dotted/1",
+      "quote": "Fixed in Git 2.50.2, 2.51.2, 2.52.2, 2.53.1, 2.54.1, 2.55.4 and 2.56.1.",
+      "introduced": "2.55",
+      "fixed": "2.55.4",
+      "last_affected": "",
+      "named": true
+    },
+    {
+      "name": "git another fix train from its line start",
+      "scheme": "dotted/1",
+      "quote": "Fixed in Git 2.50.2, 2.51.2, 2.52.2, 2.53.1, 2.54.1, 2.55.4 and 2.56.1.",
+      "introduced": "2.50",
+      "fixed": "2.50.2",
+      "last_affected": "",
+      "named": true
+    },
+    {
+      "name": "git two trains paired (named, but wrong: agreement and review catch it)",
+      "scheme": "dotted/1",
+      "quote": "Fixed in Git 2.50.2, 2.51.2, 2.52.2, 2.53.1, 2.54.1, 2.55.4 and 2.56.1.",
+      "introduced": "2.50.2",
+      "fixed": "2.56.1",
+      "last_affected": "",
+      "named": true
+    },
+    {
+      "name": "git a start the quote does not name",
+      "scheme": "dotted/1",
+      "quote": "Fixed in Git 2.50.2, 2.51.2, 2.52.2, 2.53.1, 2.54.1, 2.55.4 and 2.56.1.",
+      "introduced": "2.50.1",
+      "fixed": "2.56.1",
+      "last_affected": "",
+      "named": false
+    },
+    {
+      "name": "git a start on another train",
+      "scheme": "dotted/1",
+      "quote": "Fixed in Git 2.50.2, 2.51.2, 2.52.2, 2.53.1, 2.54.1, 2.55.4 and 2.56.1.",
+      "introduced": "2.54",
+      "fixed": "2.55.4",
+      "last_affected": "",
+      "named": false
+    },
+    {
+      "name": "junos 21.4 line",
+      "scheme": "juniper-junos/1",
+      "quote": "This issue affects Junos OS on SRX5800, SRX5600 and SRX4600: 21.4 versions before 21.4R3-S7, 22.2 versions before 22.2R3-S4.",
+      "introduced": "21.4",
+      "fixed": "21.4R3-S7",
+      "last_affected": "",
+      "named": true
+    },
+    {
+      "name": "junos 22.2 line",
+      "scheme": "juniper-junos/1",
+      "quote": "This issue affects Junos OS on SRX5800, SRX5600 and SRX4600: 21.4 versions before 21.4R3-S7, 22.2 versions before 22.2R3-S4.",
+      "introduced": "22.2",
+      "fixed": "22.2R3-S4",
+      "last_affected": "",
+      "named": true
+    },
+    {
+      "name": "junos from 0",
+      "scheme": "juniper-junos/1",
+      "quote": "This issue affects Junos OS on SRX5800, SRX5600 and SRX4600: 21.4 versions before 21.4R3-S7, 22.2 versions before 22.2R3-S4.",
+      "introduced": "0",
+      "fixed": "22.2R3-S4",
+      "last_affected": "",
+      "named": true
+    },
+    {
+      "name": "junos a line the quote does not name",
+      "scheme": "juniper-junos/1",
+      "quote": "This issue affects Junos OS on SRX5800, SRX5600 and SRX4600: 21.4 versions before 21.4R3-S7, 22.2 versions before 22.2R3-S4.",
+      "introduced": "15.1",
+      "fixed": "15.1R7-S9",
+      "last_affected": "",
+      "named": false
+    },
+    {
+      "name": "junos a model as a bound",
+      "scheme": "juniper-junos/1",
+      "quote": "This issue affects Junos OS on SRX5800, SRX5600 and SRX4600: 21.4 versions before 21.4R3-S7, 22.2 versions before 22.2R3-S4.",
+      "introduced": "0",
+      "fixed": "",
+      "last_affected": "SRX5800",
+      "named": false
+    },
+    {
+      "name": "an edition written as a bound",
+      "scheme": "dotted/1",
+      "quote": "Microsoft SQL Server 2016 Service Pack 2 (GDR) is affected.",
+      "introduced": "0",
+      "fixed": "",
+      "last_affected": "2016-sp2",
+      "named": false
+    },
+    {
+      "name": "the edition's year alone",
+      "scheme": "dotted/1",
+      "quote": "Microsoft SQL Server 2016 Service Pack 2 (GDR) is affected.",
+      "introduced": "0",
+      "fixed": "",
+      "last_affected": "2016",
+      "named": true
+    },
+    {
+      "name": "a severity score",
+      "scheme": "dotted/1",
+      "quote": "CVSS 9.8 critical: Git before 2.55.4 is affected.",
+      "introduced": "0",
+      "fixed": "9.8",
+      "last_affected": "",
+      "named": false
+    },
+    {
+      "name": "a base score of",
+      "scheme": "dotted/1",
+      "quote": "Base score of 7.5; fixed in 2.55.4.",
+      "introduced": "0",
+      "fixed": "7.5",
+      "last_affected": "",
+      "named": false
+    },
+    {
+      "name": "a score word",
+      "scheme": "dotted/1",
+      "quote": "Score: 7.5. Fixed in 2.55.4.",
+      "introduced": "0",
+      "fixed": "7.5",
+      "last_affected": "",
+      "named": false
+    },
+    {
+      "name": "the fix beside a severity",
+      "scheme": "dotted/1",
+      "quote": "CVSS 9.8 critical: Git before 2.55.4 is affected.",
+      "introduced": "0",
+      "fixed": "2.55.4",
+      "last_affected": "",
+      "named": true
+    },
+    {
+      "name": "a patch written in three words",
+      "scheme": "dotted/1",
+      "quote": "Fixed in bash 4.3 patch 30.",
+      "introduced": "4.3",
+      "fixed": "4.3p30",
+      "last_affected": "",
+      "named": true
+    },
+    {
+      "name": "a list never joins two releases",
+      "scheme": "dotted/1",
+      "quote": "Affected: 4.3, 30 and later.",
+      "introduced": "0",
+      "fixed": "4.3p30",
+      "last_affected": "",
+      "named": false
+    },
+    {
+      "name": "a release in brackets",
+      "scheme": "dotted/1",
+      "quote": "Upgrade to the fixed release (2.55.4).",
+      "introduced": "2.55",
+      "fixed": "2.55.4",
+      "last_affected": "",
+      "named": true
+    },
+    {
+      "name": "a version word before the release",
+      "scheme": "dotted/1",
+      "quote": "Fixed in Version 4.3.30 of bash.",
+      "introduced": "0",
+      "fixed": "4.3.30",
+      "last_affected": "",
+      "named": true
+    },
+    {
+      "name": "dsm with its update written apart",
+      "scheme": "synology-dsm/1",
+      "quote": "Upgrade to DSM 7.2.1-69057 Update 5 or above.",
+      "introduced": "7.2.1",
+      "fixed": "7.2.1-69057-5",
+      "last_affected": "",
+      "named": true
+    },
+    {
+      "name": "dsm a nano update the quote does not name",
+      "scheme": "synology-dsm/1",
+      "quote": "Upgrade to DSM 7.2.1-69057 Update 5 or above.",
+      "introduced": "7.2.1",
+      "fixed": "7.2.1-69057-6",
+      "last_affected": "",
+      "named": false
+    },
+    {
+      "name": "esxi a build the quote writes another way (accepted loss)",
+      "scheme": "vmware-esxi/1",
+      "quote": "Fixed in ESXi 8.0 Update 3d (build 24585383).",
+      "introduced": "8.0",
+      "fixed": "ESXi80U3d-24585383",
+      "last_affected": "",
+      "named": false
+    },
+    {
+      "name": "netscaler a fix of its line",
+      "scheme": "citrix-netscaler/1",
+      "quote": "NetScaler ADC and NetScaler Gateway 14.1 before 14.1-73.37 are affected.",
+      "introduced": "14.1",
+      "fixed": "14.1-73.37",
+      "last_affected": "",
+      "named": true
+    },
+    {
+      "name": "kernel a stable fix from its line start",
+      "scheme": "linux-kernel/1",
+      "quote": "Fixed in Linux 6.1.149 and 6.6.103.",
+      "introduced": "6.1",
+      "fixed": "6.1.149",
+      "last_affected": "",
+      "named": true
+    },
+    {
+      "name": "java 17 from its first release",
+      "scheme": "java/1",
+      "quote": "Oracle Java SE: 17.0.10, 21.0.2.",
+      "introduced": "17.0.0",
+      "fixed": "",
+      "last_affected": "17.0.10",
+      "named": true
+    },
+    {
+      "name": "an open range from a named release",
+      "scheme": "dotted/1",
+      "quote": "Every Git release from 2.55.0 on is affected.",
+      "introduced": "2.55.0",
+      "fixed": "",
+      "last_affected": "",
+      "named": true
+    },
+    {
+      "name": "an open range from a line start (no end to start a line from)",
+      "scheme": "dotted/1",
+      "quote": "Every Git release from 2.55.0 on is affected.",
+      "introduced": "2.55",
+      "fixed": "",
+      "last_affected": "",
+      "named": false
+    },
+    {
+      "name": "an end of an unknown scheme",
+      "scheme": "tomcat/1",
+      "quote": "Fixed in Apache Tomcat 9.0.1.",
+      "introduced": "0",
+      "fixed": "9.0.1",
+      "last_affected": "",
+      "named": false
+    }
+  ]
+}

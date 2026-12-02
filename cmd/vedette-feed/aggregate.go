@@ -19,6 +19,7 @@ import (
 
 	"github.com/knt048/vedette/cmd/vedette-feed/evidence"
 	"github.com/knt048/vedette/core/communityfeed"
+	"github.com/knt048/vedette/modules/feeds"
 )
 
 // aggregator turns the submissions into the proposed feed. Its network is the box's own page reader (read); tests replace it.
@@ -34,6 +35,8 @@ type aggregator struct {
 	// community is the directory of community files (community/ on main, CommunitySchema); "" when there is none
 	community string
 	kev       func(ctx context.Context) (map[string]bool, string, error) // the CVE ids of the KEV catalog and its version
+	// cnas reads the CVE Program's CNA list: which domains are a vendor's own (evidence.VendorRule); nil, or an error, and no page is
+	cnas func(ctx context.Context) (*feeds.CNAIndex, error)
 }
 
 // Caps of one run. A page past maxPagesPerDomain, or a record past maxRecords, waits for a later run (the order of the pages of one
@@ -50,9 +53,10 @@ var domainCapNote = fmt.Sprintf("not fetched: more than %d pages of one domain i
 
 // pageResult is one page as this run read it.
 type pageResult struct {
-	ok   bool
-	text string
-	note string
+	ok    bool
+	text  string
+	note  string
+	final string // the address read after redirects, "" when it is the address asked
 }
 
 // candidate is a submitted item whose quote this run checked (or that the reviewed feed already holds with the same page and quote).
@@ -62,6 +66,7 @@ type candidate struct {
 	inCNA    bool   // a record quote found in the CNA's own text
 	namesCVE string // "yes" or "no": the page's text names the CVE; "" when the page was not read this run
 	vendor   string // how the page is the vendor's own domain (only worked out for not affected items); "" when it is not
+	final    string // the address the page was read from after redirects this run; "" when the address asked, or not read
 }
 
 // group is the candidates that state the same fact (groupKey).
@@ -119,6 +124,9 @@ type report struct {
 	failed         []failedPage
 	notFound       []notFound
 	recordsFailed  []string
+	cnasFailed     string // why the CNA list could not be read this run ("" when it was): no page counted as a vendor's own
+	cnas           int    // CNAs of the list read this run
+	cnasDigest     string // sha256 of the list read this run
 	questions      questionsReport
 	added          []entry
 	updated        []change
@@ -195,8 +203,9 @@ func (a *aggregator) aggregate(ctx context.Context, subsDir, outPath string) (*r
 	}
 	records := map[string]*evidence.Record{}
 	a.fetchRecords(ctx, byNeed(recordNeed, a.now().UTC().Format(time.DateOnly)), records, rep)
+	cnas := a.readCNAs(ctx, rep)
 
-	pages := a.fetchAll(ctx, a.pageQueue(subs.items, known, support, records), evidence.Slot, maxPagesPerDomain, a.hostGap)
+	pages := a.fetchAll(ctx, a.pageQueue(subs.items, known, support, records, cnas), evidence.Slot, maxPagesPerDomain, a.hostGap)
 	for _, p := range pages {
 		if p.ok {
 			rep.pagesRead++
@@ -240,7 +249,7 @@ func (a *aggregator) aggregate(ctx context.Context, subsDir, outPath string) (*r
 				rep.notFound = append(rep.notFound, notFound{item: s, where: "not on the page"})
 				continue
 			}
-			c.where, c.namesCVE = "page", "no"
+			c.where, c.namesCVE, c.final = "page", "no", p.final
 			if evidence.NamesCVE(p.text, s.CVE) {
 				c.namesCVE = "yes"
 			}
@@ -254,7 +263,7 @@ func (a *aggregator) aggregate(ctx context.Context, subsDir, outPath string) (*r
 	groups := groupCandidates(cands)
 	rep.groups = len(groups)
 	for _, g := range groups {
-		decide(g, records)
+		decide(g, records, cnas)
 	}
 	// the maintainer's withdrawals first: a withdrawn item conflicts with nothing (its correction may state the opposite verdict)
 	holdWithdrawn(groups, active)
@@ -336,6 +345,9 @@ func (a *aggregator) fetchAll(ctx context.Context, urls []string, slot func(stri
 					if ctx.Err() == nil {
 						pg := a.read(ctx, u)
 						r = pageResult{ok: pg.OK, text: pg.Text, note: cmp.Or(pg.Note, "the page could not be read")}
+						if pg.Final != u {
+							r.final = pg.Final
+						}
 					}
 					mu.Lock()
 					out[u] = r
@@ -426,7 +438,8 @@ func dayTurn(day, key string) uint64 {
 // vendor's own domain, then the pages of facts more boxes sent; ties in an order that turns with the
 // day, so a domain with more pages than its cap has every page read over a few runs. A page whose quote the reviewed feed already
 // holds, and the CVE record itself, are not read.
-func (a *aggregator) pageQueue(items []submitted, known map[string]bool, support map[string]int, records map[string]*evidence.Record) []string {
+func (a *aggregator) pageQueue(items []submitted, known map[string]bool, support map[string]int, records map[string]*evidence.Record,
+	cnas *feeds.CNAIndex) []string {
 	type rank struct {
 		tier, support int
 		turn          uint64
@@ -441,7 +454,8 @@ func (a *aggregator) pageQueue(items []submitted, known map[string]bool, support
 		if !seen {
 			r = rank{tier: 1, turn: dayTurn(day, s.URL)}
 		}
-		if evidence.Rereadable(s.URL, records[s.CVE]) || evidence.VendorNamed(s.URL, s.Product.CPE) {
+		rec := records[s.CVE]
+		if evidence.Rereadable(s.URL, rec, evidence.OwnRecord(s.Product, rec, cnas)) || evidence.VendorRule(s.URL, s.Product, rec, cnas) != "" {
 			r.tier = 0
 		}
 		r.support = max(r.support, support[groupKey(s.Item)])
@@ -547,8 +561,9 @@ func needsAgreement(it communityfeed.Item) bool {
 // decide accepts or holds a group. A group with an item from the maintainer's own files is accepted with that item. A reading that makes no version not affected needs one checked quote. One that does
 // (needsAgreement) needs two distinct boxes that agree on pages a receiving box can re-read and no sender can write on (the CVE
 // record, or a rereadable page: an id costs nothing, so the page must not be the sender's to write), or a checked quote on the vendor's own
-// domain read this run on a page that names the CVE; that item is then the one published.
-func decide(g *group, records map[string]*evidence.Record) {
+// domain (evidence.VendorRule: a domain the CNA list gives for the product's vendor or the record's CNA, cnas; nil, and no page is)
+// read this run on a page that names the CVE; that item is then the one published.
+func decide(g *group, records map[string]*evidence.Record, cnas *feeds.CNAIndex) {
 	g.sent = sentOf(g.members)
 	// the feed's maintainer reviews every change anyway: an item from their own files, checked on its page (or read there by eye),
 	// is accepted as theirs
@@ -576,15 +591,19 @@ func decide(g *group, records map[string]*evidence.Record) {
 	for i := range g.members {
 		m := &g.members[i]
 		switch {
-		case m.where == "record" && m.inCNA:
-			m.vendor = "the CNA's own text in the CVE record"
+		case m.where == "record" && m.inCNA && evidence.OwnRecord(m.Product, rec, cnas): // a third party's CNA speaks for no vendor
+			m.vendor = "the vendor's own CNA's text in the CVE record"
 		case m.where == "page" && m.namesCVE == "yes": // a page that does not name the CVE may be quoted for another one
-			m.vendor = evidence.VendorRule(m.URL, m.Product.CPE, rec)
+			m.vendor = evidence.VendorRule(m.URL, m.Product, rec, cnas)
+			if m.final != "" && evidence.VendorRule(m.final, m.Product, rec, cnas) == "" {
+				m.vendor = "" // redirected off the vendor's site: the page read is not the vendor's
+			}
 		}
 		if m.vendor != "" {
 			vendor = append(vendor, *m)
 		}
-		if m.where == "record" || evidence.Rereadable(m.URL, rec) {
+		own := evidence.OwnRecord(m.Product, rec, cnas)
+		if m.where == "record" || evidence.Rereadable(m.URL, rec, own) && (m.final == "" || evidence.Rereadable(m.final, rec, own)) {
 			counted = append(counted, *m)
 		}
 	}

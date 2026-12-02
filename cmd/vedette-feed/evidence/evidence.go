@@ -12,7 +12,6 @@ import (
 	"context"
 	"regexp"
 
-	"github.com/knt048/vedette/core/productid"
 	"github.com/knt048/vedette/modules/ai"
 )
 
@@ -21,6 +20,9 @@ type Page struct {
 	OK   bool
 	Text string
 	Note string
+	// Final is the address the page was read from after redirects ("" when not read, or not known: the address asked); whose page it
+	// is is judged on both addresses
+	Final string
 }
 
 // ReadFunc reads one page. A test replaces the network with its own function.
@@ -35,7 +37,7 @@ func ReaderOn(n ai.PageNetwork) ReadFunc {
 	r := ai.NewPageReader(n)
 	return func(ctx context.Context, url string) Page {
 		p := r.Read(ctx, url)
-		return Page{OK: p.Status == "ok", Text: p.Text, Note: cmp.Or(p.Note, "the page could not be read")}
+		return Page{OK: p.Status == "ok", Text: p.Text, Note: cmp.Or(p.Note, "the page could not be read"), Final: p.Final}
 	}
 }
 
@@ -68,13 +70,6 @@ func (r *Record) ADPText() string { return r.adpText }
 
 // References is the CNA's references (at most 500).
 func (r *Record) References() []string { return append([]string(nil), r.refs...) }
-
-// VendorNamed says the page u is on the registrable domain (ICANN suffixes) named like the CPE vendor.
-func VendorNamed(u, cpe string) bool {
-	dom := ICANNDomain(HostOf(u))
-	v := productid.Norm(cpeVendor(cpe))
-	return dom != "" && v != "" && productid.Norm(domainName(dom)) == v
-}
 
 // Slot is the registrable domain of an address under the ICANN suffixes (so every subdomain of a hosting service, and every
 // subdomain of one sender's domain, shares one slot), else its host: the unit a polite reader spaces its requests by.

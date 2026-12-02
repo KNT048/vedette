@@ -168,7 +168,7 @@ func TestAggregate_CommunityAnswers(t *testing.T) {
 	web := pageWeb()
 	web.pages[vendor] = "CVE-2024-3400 PAN-OS: OS Command Injection\n" + panosAnswer(vendor).Quote
 	web.pages[missing] = "CVE-2024-3400\nAnother text."
-	web.pages[evidence.RecordURL("CVE-2024-3400")] = recordJSON("CVE-2024-3400", vendor)
+	web.pages[evidence.RecordURL("CVE-2024-3400")] = recordJSONBy("CVE-2024-3400", "palo_alto", vendor) // the vendor's own record
 	a := newTestAggregator(web)
 	a.community = com
 	r := aggregateOnce(t, a, subs, out)
@@ -223,7 +223,7 @@ func TestRun_CheckCommunity(t *testing.T) {
 	const vendor = "https://security.paloaltonetworks.com/CVE-2024-3400"
 	web := pageWeb()
 	web.pages[vendor] = "CVE-2024-3400\n" + panosAnswer(vendor).Quote
-	web.pages[evidence.RecordURL("CVE-2024-3400")] = recordJSON("CVE-2024-3400", vendor)
+	web.pages[evidence.RecordURL("CVE-2024-3400")] = recordJSONBy("CVE-2024-3400", "palo_alto", vendor) // the vendor's own record
 
 	good := t.TempDir()
 	writeCommunity(t, good, "CVE-2024-3400/vendor.json", panosAnswer(vendor))

@@ -1176,10 +1176,7 @@ func (s *Service) checkCVE(ctx context.Context, group []checkUnit, actor string,
 		p, ok := fetchPage(u)
 		return p.Text, ok
 	}
-	fetchShared := func(u string) (string, bool) { // a page a shared item points to: never one it redirects to on another site
-		p, ok := sharedPage(fetchPage)(u)
-		return p.Text, ok
-	}
+	fetchShared := sharedPage(fetchPage) // a page a shared item points to: never one it redirects to on another site
 	vendorDomains := s.vendorDomainsOf(ctx)
 	// The research of the CVE is shared by its lines of one vendor's products: the pages an earlier line's research read on the web are
 	// handed to the next line's as pages the box holds (excerpts cut from them, the quote checked against them), and once one line's

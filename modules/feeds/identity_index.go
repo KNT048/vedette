@@ -3,10 +3,13 @@ package feeds
 import (
 	"cmp"
 	"context"
+	"crypto/sha256"
 	"database/sql"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"maps"
 	"net/netip"
 	"net/url"
@@ -16,6 +19,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/knt048/vedette/core/communityfeed"
 	"github.com/knt048/vedette/core/domainfence/proofat"
 	"github.com/knt048/vedette/core/observe"
 	"github.com/knt048/vedette/core/productid"
@@ -680,10 +684,7 @@ func (s *Store) VendorDomains(ctx context.Context, vendors []string) ([]string, 
 	}
 	var cnas []string
 	for short, org := range orgs {
-		if slices.ContainsFunc(vendors, func(v string) bool {
-			n := productid.NormVendor(v)
-			return n != "" && productid.NormVendor(short) == n || orgNamesVendor(org, v)
-		}) {
+		if cnaOfVendors(short, org, vendors) {
 			cnas = append(cnas, short)
 		}
 	}
@@ -705,6 +706,130 @@ func (s *Store) VendorDomains(ctx context.Context, vendors []string) ([]string, 
 	})
 	return out, err
 }
+
+// cnaOfVendors says the CNA short (organization org) is one of the vendors' own by name: its short name or a form of its organization
+// name is one of theirs (ownCNA's first and third rules). The caller keeps only the CNAs the list types a vendor or an open-source
+// project.
+func cnaOfVendors(short, org string, vendors []string) bool {
+	return slices.ContainsFunc(vendors, func(v string) bool {
+		n := productid.NormVendor(v)
+		return n != "" && productid.NormVendor(short) == n || orgNamesVendor(org, v)
+	})
+}
+
+// CNAListURL is the address of the CVE Program's CNA list the box pulls (feed cve-cna-list), and CNAListMaxBytes its cap.
+const (
+	CNAListURL      = cnaListURL
+	CNAListMaxBytes = cnaMaxBytes
+)
+
+// CNAIndex is the CVE Program's CNA list held in memory, for a program that reads the list itself and keeps no database (the shared
+// research feed's aggregator, cmd/vedette-feed). Its VendorDomains is Store.VendorDomains but for one difference: a vendor whose
+// scope also takes others' reports ("All Cisco products, and any third-party research targets that are not in another CNA's scope")
+// keeps its domains here, since the aggregator reads them only beside the exact sites the vendor names (VendorSites) and its own
+// records (VendorCNA); the box, which reads a vendor's document on any host of the domain, still leaves such a vendor out.
+type CNAIndex struct {
+	org     map[string]string               // short name of each CNA the list types a vendor or an open-source project: its organization
+	domains map[string][]string             // short name: the contact rows' domains (cnaDomainsOf), sorted
+	sites   map[string][]communityfeed.Site // short name: the sites of its addresses on its own domains
+	asked   sync.Map                        // the vendors asked ("\x00"-joined): their domains, so a run asks the list once per vendor
+	cnas    int                             // CNAs kept of the list
+	digest  string                          // sha256 of the list as read, hex
+}
+
+// ReadCNAIndex reads the list as the box's pull does (readCNAList: at most CNAListMaxBytes, refused whole when it is not the list).
+func ReadCNAIndex(r io.Reader) (*CNAIndex, error) {
+	h := sha256.New()
+	l, err := readCNAList(io.TeeReader(r, h), cnaMaxBytes)
+	if err != nil {
+		return nil, err
+	}
+	x := &CNAIndex{org: map[string]string{}, domains: map[string][]string{}, sites: map[string][]communityfeed.Site{}, cnas: len(l.Rows),
+		digest: hex.EncodeToString(h.Sum(nil))}
+	for _, d := range l.Domains {
+		x.domains[d.Short] = append(x.domains[d.Short], d.Domain)
+	}
+	for _, row := range l.Rows {
+		if len(x.domains[row.Short]) > 0 { // a maker: cnaDomainsOf keeps domains only of those
+			x.org[row.Short] = row.Org
+		}
+	}
+	for _, c := range l.raw {
+		short := strings.ToLower(strings.TrimSpace(c.ShortName))
+		if _, ok := x.org[short]; ok {
+			x.sites[short] = entrySites(c, x.domains[short])
+		}
+	}
+	return x, nil
+}
+
+// entrySites is the sites (communityfeed.SiteOf) of a list entry's web addresses (contact pages, forms, disclosure policy, advisories,
+// alerts) whose registrable domain is one of the CNA's own (domains: the contact rows, without the platforms many CNAs name), each once.
+// An e-mail address names a domain, never a site: the vendor publishes on a site it names.
+func entrySites(c rawCNA, domains []string) []communityfeed.Site {
+	var contacts []rawCNAContact
+	_ = json.Unmarshal(c.Contact, &contacts)
+	var policy []rawLink
+	_ = json.Unmarshal(c.DisclosurePolicy, &policy)
+	var adv struct{ Alerts, Advisories []rawLink }
+	_ = json.Unmarshal(c.SecurityAdvisories, &adv)
+	links := slices.Concat(policy, adv.Alerts, adv.Advisories)
+	for _, ct := range contacts {
+		links = append(links, ct.Contact...)
+		links = append(links, ct.Form...)
+	}
+	var out []communityfeed.Site
+	for _, l := range links {
+		s, ok := communityfeed.SiteOf(l.URL)
+		if ok && slices.Contains(domains, urlRegistrable(l.URL)) && !sharedDomains[urlRegistrable(l.URL)] && !slices.Contains(out, s) {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+// VendorDomains is the contact domains of the vendors' own CNAs (any CNA the list types a vendor or an open-source project, whatever
+// its scope says of others' reports), without sharedDomains; sorted, each once.
+func (x *CNAIndex) VendorDomains(vendors []string) []string {
+	key := strings.Join(vendors, "\x00")
+	if d, ok := x.asked.Load(key); ok {
+		return slices.Clone(d.([]string))
+	}
+	var out []string
+	for short, org := range x.org {
+		if cnaOfVendors(short, org, vendors) {
+			out = append(out, x.domains[short]...)
+		}
+	}
+	out = slices.DeleteFunc(out, func(d string) bool { return sharedDomains[d] })
+	slices.Sort(out)
+	out = slices.Compact(out)
+	x.asked.Store(key, out)
+	return slices.Clone(out)
+}
+
+// VendorSites is the sites the vendors' own CNAs name in the list (their advisories, policy and contact pages on their own domains).
+func (x *CNAIndex) VendorSites(vendors []string) []communityfeed.Site {
+	var out []communityfeed.Site
+	for _, short := range slices.Sorted(maps.Keys(x.org)) {
+		if cnaOfVendors(short, x.org[short], vendors) {
+			out = append(out, x.sites[short]...)
+		}
+	}
+	return out
+}
+
+// VendorCNA says the CNA of short name short (any case) is one of the vendors' own: the list types it a vendor or an open-source
+// project and its short name or organization name is one of theirs. A CNA that assigns for an ecosystem of others' products (a
+// language's packages, a CMS's plugins) is the vendor of none of them.
+func (x *CNAIndex) VendorCNA(short string, vendors []string) bool {
+	short = strings.ToLower(strings.TrimSpace(short))
+	org, ok := x.org[short]
+	return ok && cnaOfVendors(short, org, vendors)
+}
+
+// Summary is how many CNAs the list holds and the sha256 of the file read: what a reviewer compares with the list of the day.
+func (x *CNAIndex) Summary() (cnas int, digest string) { return x.cnas, x.digest }
 
 // eachRow runs a query and calls each with every row's Scan.
 func eachRow(ctx context.Context, q *sql.DB, query string, args []any, each func(scan func(...any) error) error) error {

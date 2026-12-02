@@ -208,7 +208,8 @@ type ResearchDetail struct {
 type CommunityResearch struct {
 	Contributors int `json:"contributors"` // how many other boxes had shared the item when this box read it (the feed's count; display only)
 	// VendorDomain: the quote is on a page of a registrable domain the product vendor's own CNA gives in the CVE Program's list
-	// (PossibleChecker.VendorDomains, ownDomain: the same test a vendor's CSAF or OpenVEX document passes), as this box computed it when it
+	// (PossibleChecker.VendorDomains, vendorPage: the same test a vendor's CSAF or OpenVEX document passes; never a page anyone can write
+	// on, nor a page of a site of many projects), as this box computed it when it
 	// read the item, never the feed's word; false for a quote from the CVE record, from any other site, or when the list could not be read.
 	VendorDomain bool `json:"vendor_domain"`
 	// Feed and Item are the feed version the reading came in and the key of the item it was read from (communityfeed.ItemKey); CPE is

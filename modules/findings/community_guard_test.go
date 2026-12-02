@@ -16,9 +16,9 @@ func TestCommunity_OnlyAReferenceHostIsFetched(t *testing.T) {
 		QuoteCheck: communityfeed.QuoteDigest, AppliesTo: communityfeed.AppliesRanges, Ranges: []communityfeed.Range{{Introduced: "0", Fixed: "115.12"}}}, Contributors: 2}
 	id := CheckID{Product: "quillfeather|mail", Line: "115.3.0", Version: "115.3.0", Record: recordHash("stamp-1")}
 	var fetched []string
-	fetch := func(u string) (string, bool) {
+	fetch := func(u string) (FetchedPage, bool) {
 		fetched = append(fetched, u)
-		return quillSAText + " " + item.Quote, true
+		return FetchedPage{URL: u, Status: "ok", Text: quillSAText + " " + item.Quote}, true
 	}
 	cand := communityCandidates(item, id)[0]
 	rec := CVERecordText{Refs: []RefLink{{URL: quillSA}}}

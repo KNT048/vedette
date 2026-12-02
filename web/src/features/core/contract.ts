@@ -238,7 +238,7 @@ export const PrivacyFlow = z.object({ id: z.number().int().min(1).max(17), state
 export const CommunitySubmission = z.object({
   at: ts,
   status: z.enum(['sent', 'retry', 'refused', 'failed']).describe('sent: the relay accepted it; retry: a network error, 5xx or 429, sent again the next day; refused: the relay refused it as not well formed, its items dropped; failed: another answer (check the address), tried again the next day'),
-  items: z.number().int(), questions: z.number().int().describe('Questions the box could not settle from public evidence, sent with the items'),
+  items: z.number().int(),
   accepted: z.number().int(), rejected: z.number().int(),
   message: z.string().nullable(),
 })
@@ -255,7 +255,7 @@ export const CommunityState = z.object({
   last_submission: CommunitySubmission.nullable(),
   next_due: ts.nullable().describe('When the next submission may go (at most one a day)'),
   last_feed: CommunityFeedState.nullable(),
-  example: z.record(z.string(), z.unknown()).describe('An example submission with every field a real one has, one item and one question (no data of this box)'),
+  example: z.record(z.string(), z.unknown()).describe('An example submission with every field a real one has, one item (no data of this box)'),
 })
 export const PrivacyState = z.object({
   flows: z.array(PrivacyFlow).describe('Exactly the flows listed in PRIVACY.md'),

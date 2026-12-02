@@ -36439,10 +36439,6 @@ func (s *CoreGetCorePrivacyOKCommunityLastSubmission) encodeFields(e *jx.Encoder
 		s.Message.Encode(e)
 	}
 	{
-		e.FieldStart("questions")
-		e.Int(s.Questions)
-	}
-	{
 		e.FieldStart("rejected")
 		e.Int(s.Rejected)
 	}
@@ -36452,14 +36448,13 @@ func (s *CoreGetCorePrivacyOKCommunityLastSubmission) encodeFields(e *jx.Encoder
 	}
 }
 
-var jsonFieldsNameOfCoreGetCorePrivacyOKCommunityLastSubmission = [7]string{
+var jsonFieldsNameOfCoreGetCorePrivacyOKCommunityLastSubmission = [6]string{
 	0: "accepted",
 	1: "at",
 	2: "items",
 	3: "message",
-	4: "questions",
-	5: "rejected",
-	6: "status",
+	4: "rejected",
+	5: "status",
 }
 
 // Decode decodes CoreGetCorePrivacyOKCommunityLastSubmission from json.
@@ -36517,20 +36512,8 @@ func (s *CoreGetCorePrivacyOKCommunityLastSubmission) Decode(d *jx.Decoder) erro
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"message\"")
 			}
-		case "questions":
-			requiredBitSet[0] |= 1 << 4
-			if err := func() error {
-				v, err := d.Int()
-				s.Questions = int(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"questions\"")
-			}
 		case "rejected":
-			requiredBitSet[0] |= 1 << 5
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				v, err := d.Int()
 				s.Rejected = int(v)
@@ -36542,7 +36525,7 @@ func (s *CoreGetCorePrivacyOKCommunityLastSubmission) Decode(d *jx.Decoder) erro
 				return errors.Wrap(err, "decode field \"rejected\"")
 			}
 		case "status":
-			requiredBitSet[0] |= 1 << 6
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				if err := s.Status.Decode(d); err != nil {
 					return err
@@ -36561,7 +36544,7 @@ func (s *CoreGetCorePrivacyOKCommunityLastSubmission) Decode(d *jx.Decoder) erro
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b01111111,
+		0b00111111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -45742,10 +45725,6 @@ func (s *CorePatchCorePrivacyOKCommunityLastSubmission) encodeFields(e *jx.Encod
 		s.Message.Encode(e)
 	}
 	{
-		e.FieldStart("questions")
-		e.Int(s.Questions)
-	}
-	{
 		e.FieldStart("rejected")
 		e.Int(s.Rejected)
 	}
@@ -45755,14 +45734,13 @@ func (s *CorePatchCorePrivacyOKCommunityLastSubmission) encodeFields(e *jx.Encod
 	}
 }
 
-var jsonFieldsNameOfCorePatchCorePrivacyOKCommunityLastSubmission = [7]string{
+var jsonFieldsNameOfCorePatchCorePrivacyOKCommunityLastSubmission = [6]string{
 	0: "accepted",
 	1: "at",
 	2: "items",
 	3: "message",
-	4: "questions",
-	5: "rejected",
-	6: "status",
+	4: "rejected",
+	5: "status",
 }
 
 // Decode decodes CorePatchCorePrivacyOKCommunityLastSubmission from json.
@@ -45820,20 +45798,8 @@ func (s *CorePatchCorePrivacyOKCommunityLastSubmission) Decode(d *jx.Decoder) er
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"message\"")
 			}
-		case "questions":
-			requiredBitSet[0] |= 1 << 4
-			if err := func() error {
-				v, err := d.Int()
-				s.Questions = int(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"questions\"")
-			}
 		case "rejected":
-			requiredBitSet[0] |= 1 << 5
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				v, err := d.Int()
 				s.Rejected = int(v)
@@ -45845,7 +45811,7 @@ func (s *CorePatchCorePrivacyOKCommunityLastSubmission) Decode(d *jx.Decoder) er
 				return errors.Wrap(err, "decode field \"rejected\"")
 			}
 		case "status":
-			requiredBitSet[0] |= 1 << 6
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				if err := s.Status.Decode(d); err != nil {
 					return err
@@ -45864,7 +45830,7 @@ func (s *CorePatchCorePrivacyOKCommunityLastSubmission) Decode(d *jx.Decoder) er
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b01111111,
+		0b00111111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

@@ -16282,12 +16282,6 @@
                                   "minimum": -9007199254740991,
                                   "maximum": 9007199254740991
                                 },
-                                "questions": {
-                                  "type": "integer",
-                                  "minimum": -9007199254740991,
-                                  "maximum": 9007199254740991,
-                                  "description": "Questions the box could not settle from public evidence, sent with the items"
-                                },
                                 "accepted": {
                                   "type": "integer",
                                   "minimum": -9007199254740991,
@@ -16309,7 +16303,6 @@
                                 "at",
                                 "status",
                                 "items",
-                                "questions",
                                 "accepted",
                                 "rejected",
                                 "message"
@@ -16389,7 +16382,7 @@
                             "type": "string"
                           },
                           "additionalProperties": {},
-                          "description": "An example submission with every field a real one has, one item and one question (no data of this box)"
+                          "description": "An example submission with every field a real one has, one item (no data of this box)"
                         }
                       },
                       "required": [
@@ -16599,12 +16592,6 @@
                                   "minimum": -9007199254740991,
                                   "maximum": 9007199254740991
                                 },
-                                "questions": {
-                                  "type": "integer",
-                                  "minimum": -9007199254740991,
-                                  "maximum": 9007199254740991,
-                                  "description": "Questions the box could not settle from public evidence, sent with the items"
-                                },
                                 "accepted": {
                                   "type": "integer",
                                   "minimum": -9007199254740991,
@@ -16626,7 +16613,6 @@
                                 "at",
                                 "status",
                                 "items",
-                                "questions",
                                 "accepted",
                                 "rejected",
                                 "message"
@@ -16706,7 +16692,7 @@
                             "type": "string"
                           },
                           "additionalProperties": {},
-                          "description": "An example submission with every field a real one has, one item and one question (no data of this box)"
+                          "description": "An example submission with every field a real one has, one item (no data of this box)"
                         }
                       },
                       "required": [

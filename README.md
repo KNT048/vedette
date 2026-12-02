@@ -82,7 +82,7 @@ Small machine, or you would rather set it up yourself on Docker or Podman? [Inst
 
 **Vedette 1.0 is the first stable release**, for everyday use in a real office. A new install follows the stable channel and updates in place from **Settings › Updates**: every release is signed, and you can roll back to the previous version from the same page. What changed in each release is in the [changelog](CHANGELOG.md); please [open an issue](https://github.com/KNT048/vedette/issues) for anything that looks wrong.
 
-A machine on a 0.1.x release (0.1.1 or later) that follows the beta channel is not offered 1.0 until you move it to stable: under **Settings › Updates**, open the Settings tab and set **Software channel** to **Stable**, then press **Check for Vedette releases** on the Vedette tab and install 1.0.0. Rolling back from 1.0.0 to the beta release restores the database backup taken just before the update, so anything changed after the update is lost.
+A machine on a 0.1.x release (0.1.1 or later) that follows the beta channel is not offered 1.0 until you move it to stable: under **Settings › Updates**, open the Settings tab and set **Software channel** to **Stable**, then press **Check for Vedette releases** on the Vedette tab and install 1.0.0 (on 0.1.1 to 0.1.8 the page has no tabs: **Software channel** is under Channel and update method). Rolling back from 1.0.0 to the beta release restores the database backup taken just before the update, so anything changed after the update is lost.
 
 ## What leaves your machine
 

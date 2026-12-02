@@ -565,7 +565,7 @@ func communityReading(idx *communityIndex, cve string, id CheckID, units []check
 	if !ok {
 		verdict = VerdictNotAffected
 		// past a fix only from two boxes, or from the vendor's own page this box read itself: one box's range only ever opens
-		if i, ok = pick(VerdictNotAffected); !ok || claims[i].claim.Contributors < 2 && !(claims[i].verified && claims[i].vendorDomain) {
+		if i, ok = pick(VerdictNotAffected); !ok || claims[i].claim.Contributors < 2 && (!claims[i].verified || !claims[i].vendorDomain) {
 			return LineStatement{}, false
 		}
 	}

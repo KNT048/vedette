@@ -1,49 +1,54 @@
-# Get alerts by email, Telegram, Zalo or Slack
+# Get alerts by email, Telegram, Slack or webhook
 
-**Goal:** Vedette messages you when an exploited vulnerability matches one of your devices, or when a trap is touched.
+**Goal:** Vedette messages you when a vulnerability exploited in the wild matches one of your devices, or when a trap is touched, and sends one daily summary of the rest.
 
 **Time:** 5 minutes per channel; 15 minutes for Microsoft 365 the first time.
 
 ## Before you start
 
+- An administrator account: only administrators set up channels.
 - **Email:** your mail server or provider and a sending account.
 - **Email through Microsoft 365:** a work or school mailbox, and an account that may register apps in Microsoft Entra (the Application Developer role or higher). See **Email through Microsoft 365** below.
-- **Telegram:** a bot token from @BotFather. Send any message to the bot (or add it to a group) first.
-- **Zalo personal:** a separate Zalo account that sends the alerts (an unofficial channel: Zalo may lock that account).
-- **Zalo OA:** an Official Account and an app on Zalo Developers (OA ID, recipient ID, App ID, secret key, refresh token).
-- **Slack** and **Webhook** work the same way: Set up, fill in, Save and send test.
+- **Telegram:** a bot token from @BotFather. Send any message to the bot (or add it to a group and post there) first.
+- **Slack:** an Incoming Webhook URL of your Slack app (https://hooks.slack.com/services/…).
+- **Webhook:** an https address of your own tool that accepts a JSON POST.
+
+## What sends a message
+
+- A finding sends an alert only when it is **exploited in the wild**, on every channel that is on, whatever minimum level the channel has.
+- Every other new finding (a public exploit, critical on an edge device, an update recommended) goes into the **daily summary**, one message a day.
+- Incidents (a touched trap, a connection to a known-bad address, an intrusion alert) and system notices go to each channel from its **Minimum level**.
 
 ## Steps
 
-1. **Open Settings → Alert channels.** Each channel shows whether it is on and when it was last tested.
+1. **Open Settings → Alert channels.** Each channel shows its destination, its minimum level for incidents, whether it is on and when it was last tested.
 
    ![The Alert channels page](images/04-channels.webp)
 
-   ① Set up a channel ② Edit one already set up ③ Send test ④ the result of the last test ⑤ the Settings tab: Quiet hours and Grouping ⑥ History of sent messages
+   ① Set up a channel ② Edit one already set up ③ Send test ④ the result of the last test ⑤ the Settings tab: daily summary, quiet hours and alert triggers ⑥ History of sent messages
 
-2. **Email:** press **Set up** (or **Edit**). Pick the **Provider**: it fills in the server, port and encryption. Enter the username, the Send from address, the recipients (comma-separated) and the password. Choose **What to send**, tick **Turn this channel on**, press **Save and send test**.
+2. **Email:** press **Set up** (or **Edit**). Pick the **Provider**: it fills in the server, port and encryption. Enter the username, the Send from address, the recipients (comma-separated) and the password. Choose the **Minimum level for incidents and system notices**, tick **Turn this channel on**, press **Save and send test**.
 
    ![The Email channel form](images/04-email-form.webp)
 
-   ① Provider ② Send to ③ What to send: by status, the words every screen uses ④ Save and send test
+   ① Provider ② Send to ③ the minimum level for incidents and system notices: findings exploited in the wild are always sent ④ Save and send test
 
    For Microsoft 365, pick one of the two Microsoft providers instead of a password: see **Email through Microsoft 365** below.
 
-3. **Telegram:** press **Set up**, paste the bot token, press **Find my chat** (it fills in the chat ID from your last message to the bot), choose What to send, press **Save and send test**.
+3. **Telegram:** press **Set up**, paste the bot token, press **Find my chat** (it fills in the chat ID from your last message to the bot), choose the minimum level, press **Save and send test**.
 
    ![The Telegram channel form](images/04-telegram-form.webp)
 
    ① Bot token ② Find my chat ③ Chat ID, filled in for you ④ Save and send test
 
-4. **Zalo personal:** press **Set up**, then **Sign in with a QR code** using the separate Zalo account. Pick the group or friend who receives the alerts, or find one by invite link or phone number. Press **Save and send test**.
+4. **Slack:** press **Set up**, paste the **Incoming Webhook URL** (in your Slack app, turn on Incoming Webhooks and add it to a channel), give it a label such as #it-alerts if you like, and press **Save and send test**. The URL is a secret: anyone with it can post to that channel.
 
-   ![The Zalo personal channel form](images/04-zalo-personal.webp)
+5. **Webhook** (your own tool or a ticket system): press **Set up**, enter the **Webhook URL** (https://, or http:// only on your internal network) and a **Signing key** of at least 16 characters (**Generate random** makes one). Each request is a JSON POST signed with HMAC-SHA256 in the X-Vedette-Signature header; the key's help text says how to check it.
 
-   ① the warning: use a separate account ② Sign in with a QR code ③ who receives the alerts
-
-5. **Zalo OA** (a business Official Account): the form explains where each value is on Zalo Developers. Fill them in and press **Save and send test**. Vedette renews the access token by itself.
-
-6. **Optional:** on the **Settings** tab, set **Quiet hours** (messages are held, then sent together; Critical can still go out at once) and **Grouping** (one message per product within 15 minutes, 1 hour or 4 hours), then **Save quiet hours and grouping**.
+6. **On the Settings tab:**
+   - **Daily summary:** the time of the one message a day with everything that did not send an alert. **Change** sets it.
+   - **Quiet hours:** messages are held during these hours, then sent together; **Still send Critical right away** lets Critical through. Press **Save quiet hours**.
+   - **Alert triggers:** which kinds of event send a message, and from which severity (for example Decoy touched, Connection to a known-bad address or New device seen). What is off still shows on Incidents and on the finding. Press **Save alert triggers**.
 
 ## Email through Microsoft 365
 
@@ -96,7 +101,7 @@ Both start in the Microsoft Entra admin center. Both need a work or school mailb
 
 7. **Sign in with the code.** Press **Sign in with Microsoft**. Vedette shows a code and an address (microsoft.com/devicelogin). On any computer or phone, open that address, enter the code and sign in as the mailbox that sends the alerts. Back in Vedette the dialog says "Signed in as …" (press **I have signed in, check now** if it has not changed yet). The code expires after about 15 minutes: press **Sign in with Microsoft** again for a new one.
 
-8. **Send a test.** Fill in **Send from** (the mailbox address) and **Send to** (who gets the alerts, separated by commas), choose **What to send**, tick **Turn this channel on** and press **Save and send test**.
+8. **Send a test.** Fill in **Send from** (the mailbox address) and **Send to** (who gets the alerts, separated by commas), choose the **Minimum level for incidents and system notices**, tick **Turn this channel on** and press **Save and send test**.
 
    ![Tenant ID, Client ID, Send from and Send to](images/04-m365-form-ids.webp)
 
@@ -125,7 +130,7 @@ This is the same setup many administrators already use for GitLab's Microsoft Gr
    - **Send from**: the same mailbox address, or one that mailbox may send as.
    - **Send to**: who gets the alerts, separated by commas.
 
-5. **Send a test.** Choose **What to send**, tick **Turn this channel on** and press **Save and send test**.
+5. **Send a test.** Choose the **Minimum level for incidents and system notices**, tick **Turn this channel on** and press **Save and send test**.
 
 **Optional, recommended: limit the app to one mailbox.** The application permission Mail.Send lets the app send as any mailbox in your organization. An Exchange administrator can limit it to the alert mailbox with RBAC for Applications in Exchange Online, which replaces the older application access policies ([Microsoft's guide](https://learn.microsoft.com/en-us/exchange/permissions-exo/application-rbac)). With RBAC for Applications, remove the Mail.Send consent from the app registration afterwards, or the scope has no effect.
 
@@ -160,11 +165,11 @@ A changed permission can take a few minutes to reach Microsoft's servers; wait f
 ## Check that it worked
 
 - The channel's row shows "Tested …: success", and the test message arrives.
-- Later, **History** (top right of Alert channels) lists every message with its result; filter it by channel, result or kind. A failed one says why and offers **Send again**.
+- Later, **History** (top right of Alert channels) lists every message with its result; filter it by channel, result or kind. A failed one says why and offers **Send again**. **Not sent** at the top lists vulnerability alerts that could not go out.
 
   ![The History of sent messages](images/04-history.webp)
 
-  ① Not sent: alerts that could not go out ② a failed message and the reason ③ Send again
+  ① Not sent: vulnerability alerts that could not go out ② filter by result ③ a failed message and the reason ④ Send again
 
 ## Next
 

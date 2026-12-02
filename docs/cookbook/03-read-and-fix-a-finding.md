@@ -16,11 +16,11 @@
 
    ① the open findings by status ② Fix first ③ the update to install, on which device, and the CVE that makes it urgent ④ how sure Vedette is: "Confirmed" (the device reports the version) or "Not confirmed yet" (for example from a scan banner)
 
-2. **Open Findings.** **By device** groups the open findings per device and per update; **By fix** groups them per update to install; **Needs your input** lists questions only you can answer (for example, confirm a version); **Handled** keeps what was dealt with.
+2. **Open Findings.** **By device** lists the devices with open findings; open one to see the updates that fix them. **By fix** groups the same findings per update to install. **Review AI answers** holds what your AI proposed for you to confirm (step 8), **Not decided** lists the CVEs Vedette cannot decide from what it knows about the device, and **Handled** keeps what was dealt with. The status buttons above the list filter it.
 
    ![The Findings list, by device](images/03-findings-list.webp)
 
-   ① the views ② the update that fixes this group of findings ③ Mark these as handled… for the whole group ④ the confirmation line of one finding
+   ① the views ② filter by status ③ the update that fixes this group of findings ④ Mark these as handled… for the whole group ⑤ the CVEs not decided yet
 
 3. **Open the finding** (click its CVE). The title says the device, the CVE and why it is urgent; **Evidence** says why Vedette thinks the device is affected, how sure it is (Basis, Confidence) and how to check it yourself.
 
@@ -47,6 +47,11 @@
    ![The Mark as handled dialog](images/03-mark-handled.webp)
 
    ① the five outcomes ② the note ③ Mark 1 finding
+
+8. **CVEs Vedette cannot decide (optional, with your own AI).** Some vendors state the affected versions only on their own pages. With an AI profile (**Settings → AI assistant**, a Preview module, your provider and your key), your AI reads those pages for such CVEs and Vedette keeps an answer only when it finds the quoted sentence on the page. Under **Settings → AI assistant**, **Research CVEs Vedette cannot decide** sets whether it runs by itself after each match, how thorough it is and how many tokens it may use.
+   - A finding your AI found is marked **Found by your AI**; one that comes from research other Vedette boxes shared is marked **From the community**. Open it to see the source page and the quote. **Not right?** rejects it on this box: the finding closes and the CVE is undecided again.
+   - An answer that your software is not affected waits in **Review AI answers**: nothing changes until you press **Confirm not affected** (or **Not right?**). Research shared by other boxes never closes a finding by itself.
+   - Without an AI profile, these CVEs stay under **Not decided**: check them against the vendor's advisory yourself.
 
 ## Check that it worked
 

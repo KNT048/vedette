@@ -27,8 +27,9 @@ async function ensureAgentIntake(page) {
   if (await on.count()) { await on.click(); await d.getByText('Linux', { exact: true }).waitFor() }
   await page.keyboard.press('Escape')
 }
-/** The box around a heading's panel: the nearest ancestor that also holds a button. */
-const panelOf = (page, heading) => page.getByRole('heading', { name: heading }).locator('xpath=ancestor::*[.//button][1]')
+/** The box around a heading's panel: the nearest ancestor that also holds the panel's own button (not the heading's info button). */
+const panelOf = (page, heading, button) => page.getByRole('heading', { name: heading }).locator(`xpath=ancestor::*[.//button[normalize-space()="${button}"]][1]`)
+const SHARE = /^Share what my AI researches/
 
 export const SHOTS = [
   // 01 Install and setup
@@ -47,10 +48,11 @@ export const SHOTS = [
     name: '01-setup-account', fresh: true,
     async run({ page, mark, shoot }) {
       await setupAccount(page)
-      await mark(panelOf(page, 'Just want a look?'), 1)
-      await mark(panelOf(page, 'Moving to a new box?'), 2)
+      await mark(panelOf(page, 'Just want a look?', 'Use sample data'), 1)
+      await mark(panelOf(page, 'Moving to a new box?', 'Restore from a backup'), 2)
       await mark(page.getByLabel('Setup code', { exact: true }), 3)
-      await mark(page.getByLabel('Password', { exact: true }), 4)
+      await mark(page.getByLabel('Time zone', { exact: true }), 4)
+      await mark(page.getByLabel('Password', { exact: true }), 5)
       await shoot({ area: 'full' })
     },
   },
@@ -73,7 +75,22 @@ export const SHOTS = [
       await page.getByRole('button', { name: 'Continue' }).click()
       await page.getByRole('button', { name: 'Continue' }).click()
       await mark(page.getByRole('radiogroup', { name: 'Choose a module bundle' }), 1)
-      await mark(page.getByRole('button', { name: 'Finish setup' }), 2)
+      await mark(page.getByRole('checkbox', { name: SHARE }).locator('xpath=ancestor::*[contains(., "Example of what is sent")][1]'), 2)
+      await mark(page.getByRole('button', { name: 'Finish setup' }), 3)
+      await shoot({ area: 'full' })
+    },
+  },
+  {
+    name: '01-setup-extras', fresh: true,
+    async run({ page, mark, shoot }) {
+      await setupAccount(page)
+      await page.getByRole('button', { name: 'Continue' }).click()
+      await page.getByRole('button', { name: 'Continue' }).click()
+      await page.getByRole('button', { name: 'Finish setup' }).click()
+      await page.getByRole('heading', { name: 'Connect what you already have' }).waitFor()
+      await mark(page.getByRole('listitem').filter({ hasText: 'VulnCheck key' }), 1)
+      await mark(page.getByRole('listitem').filter({ hasText: 'Alert channel' }), 2)
+      await mark(page.getByRole('button', { name: /^(Skip for now|Go to Home)$/ }), 3)
       await shoot({ area: 'full' })
     },
   },
@@ -81,9 +98,11 @@ export const SHOTS = [
     name: '01-home', 
     async run({ page, mark, shoot }) {
       await page.goto('/')
-      await mark(page.getByRole('heading', { level: 1 }), 1)
-      await mark(main(page).getByText(/^Data updated/), 2)
-      await shoot()
+      await mark(page.getByRole('list', { name: 'Today at a glance' }), 1)
+      await mark(main(page).getByText(/decided by Vedette$/).locator('..'), 2)
+      await mark(page.getByRole('heading', { name: 'Fix first' }), 3, { tight: true })
+      await mark(main(page).getByText(/^Checked every/), 4)
+      await shoot({ area: main(page), margin: 0, maxHeight: 1400 })
     },
   },
 
@@ -187,10 +206,12 @@ export const SHOTS = [
     name: '03-findings-list', height: 1000,
     async run({ page, mark, shoot }) {
       await page.goto('/findings')
+      await page.getByRole('button', { name: 'Show or hide the findings of FW-HQ' }).click()
       await mark(page.getByRole('tab', { name: 'By device' }).locator('..'), 1)
-      await mark(main(page).getByText(/^Update FortiOS 7.2 → 7.2.7/).first(), 2)
-      await mark(main(page).getByRole('button', { name: /^Mark these as handled/ }).first(), 3)
-      await mark(main(page).getByText(/^Confirmed: the device reports this version/).first(), 4)
+      await mark(main(page).getByRole('button', { name: /^Exploited in the wild/ }).locator('..'), 2)
+      await mark(main(page).getByText('Update FortiOS 7.2 → 7.2.7', { exact: true }).first(), 3, { tight: true })
+      await mark(main(page).getByRole('button', { name: /^Mark these as handled: Update FortiOS/ }), 4)
+      await mark(main(page).getByRole('link', { name: /not decided$/ }), 5, { tight: true })
       await shoot()
     },
   },
@@ -234,7 +255,7 @@ export const SHOTS = [
     name: '04-channels', height: 1000,
     async run({ page, mark, shoot }) {
       await page.goto('/settings/channels')
-      await mark(page.getByRole('button', { name: 'Set up Zalo OA' }), 1)
+      await mark(page.getByRole('button', { name: 'Set up Webhook' }), 1)
       await mark(page.getByRole('button', { name: 'Edit Email' }), 2)
       await mark(page.getByRole('button', { name: 'Send test Email' }), 3)
       await mark(main(page).getByText(/^Tested 18 Nov/), 4)
@@ -270,25 +291,13 @@ export const SHOTS = [
     },
   },
   {
-    name: '04-zalo-personal', height: 1000,
-    async run({ page, mark, shoot }) {
-      await page.goto('/settings/channels')
-      await page.getByRole('button', { name: 'Set up Zalo personal' }).click()
-      const d = dialog(page)
-      await mark(d.getByText(/^Unofficial channel/), 1)
-      await mark(d.getByRole('button', { name: 'Sign in with a QR code' }), 2)
-      await mark(d.getByText('Who receives alerts', { exact: true }), 3, { tight: true })
-      await shoot({ area: d, fixed: true })
-    },
-  },
-  {
     name: '04-history', height: 1000,
     async run({ page, mark, shoot }) {
       await page.goto('/settings/channels/history')
       const m = main(page)
       await mark(m.getByRole('heading', { name: 'Not sent' }), 1, { tight: true })
       await mark(m.getByRole('combobox', { name: 'Result' }), 2)
-      await mark(m.getByText('Failed', { exact: true }).first(), 3)
+      await mark(m.getByRole('cell').getByText('Failed', { exact: true }).first(), 3)
       await mark(m.getByRole('button', { name: /^Send again/ }).first(), 4)
       await shoot({ area: m, maxHeight: 900 })
     },
@@ -318,13 +327,14 @@ export const SHOTS = [
     },
   },
   {
-    name: '05-target', height: 900,
+    name: '05-target', height: 1000,
     async run({ page, mark, shoot }) {
-      await page.goto('/exposure/xt-12')
-      await mark(main(page).getByRole('button', { name: 'Scan now' }), 1)
-      await mark(main(page).getByText(/^Scan now scope/), 2)
-      await mark(main(page).getByText(/^Paused until the testing terms/), 3)
+      await page.goto('/exposure/xt-14?tab=scans')
+      await mark(main(page).getByRole('button', { name: 'Deep scan now' }), 1)
+      await mark(main(page).getByText(/^Deep scan: the testing terms/), 2)
+      await mark(main(page).getByRole('button', { name: 'Deep scan settings' }), 3)
       await mark(page.getByRole('tab', { name: /^Issues/ }).locator('..'), 4)
+      await mark(main(page).getByRole('button', { name: /^Change the schedule of/ }), 5)
       await shoot()
     },
   },
@@ -340,12 +350,26 @@ export const SHOTS = [
     },
   },
   {
+    name: '05-deep-settings', height: 1500,
+    async run({ page, mark, shoot }) {
+      await page.goto('/exposure/xt-14')
+      await main(page).getByRole('button', { name: 'Deep scan settings' }).click()
+      const d = dialog(page)
+      await mark(d.getByText('Denial-of-service checks', { exact: true }).locator('xpath=ancestor::*[contains(., "Off unless you turn it on")][1]'), 1)
+      await mark(d.getByRole('button', { name: 'Gentle' }).locator('..'), 2)
+      await mark(d.getByText('Ports to skip', { exact: true }).locator('xpath=ancestor::*[.//input][1]'), 3)
+      await mark(d.getByText('Email the report after each scan', { exact: true }).locator('..'), 4)
+      await mark(d.getByRole('button', { name: 'Save settings' }), 5)
+      await shoot({ area: d, fixed: true })
+    },
+  },
+  {
     name: '05-testing-terms', height: 1200,
     async run({ page, mark, shoot }) {
       await page.goto('/exposure/xt-14?tab=ownership')
       const terms = page.getByRole('heading', { name: 'Testing terms (deep scan)' }).locator('xpath=ancestor::section[1]')
-      await mark(terms, 1)
-      await mark(terms.getByText(/^Include disruptive checks/), 2)
+      await mark(terms.getByText(/^Accepted by default\. Every scan/), 1)
+      await mark(terms.getByRole('button', { name: 'Withdraw' }), 2)
       await shoot({ area: terms })
     },
   },
@@ -384,16 +408,14 @@ export const SHOTS = [
     },
   },
   {
-    name: '06-add-token', height: 1000,
+    name: '06-add-token', height: 1100,
     async run({ page, mark, shoot }) {
       await page.goto('/honeypot?tab=tokens')
-      await main(page).getByRole('button', { name: 'Add a token' }).click()
-      const d = dialog(page)
-      await mark(d.getByLabel('Start from'), 1)
-      await mark(d.getByText('Token type', { exact: true }).locator('..'), 2)
-      await mark(d.getByLabel('Where will you plant it?'), 3)
-      await mark(d.getByRole('button', { name: 'Create token' }), 4)
-      await shoot({ area: d, fixed: true })
+      const m = main(page)
+      await mark(m.getByRole('switch', { name: 'Password list (.xlsx)' }).locator('xpath=ancestor::*[contains(., "Puts Passwords.xlsx")][1]'), 1)
+      await mark(m.getByRole('switch', { name: 'Old admin account (decoy)' }).locator('xpath=ancestor::*[contains(., "The box makes a user name")][1]'), 2)
+      await mark(m.getByRole('button', { name: 'Create custom token' }), 3)
+      await shoot({ area: m, margin: 0, maxHeight: 1400 })
     },
   },
   {
@@ -468,8 +490,8 @@ export const SHOTS = [
   {
     name: '08-updates-os', height: 1000,
     async run({ page, mark, shoot }) {
-      await page.goto('/settings/updates')
-      await mark(page.getByRole('heading', { level: 1 }), 1, { tight: true })
+      await page.goto('/settings/updates?tab=os')
+      await mark(page.getByRole('tab', { name: /^Operating system/ }).locator('..'), 1)
       await mark(page.getByRole('button', { name: 'Check for OS updates' }), 2)
       await mark(main(page).getByText('Automatic security updates', { exact: true }).locator('..'), 3)
       await mark(main(page).getByText('Maintenance window', { exact: true }).locator('..'), 4)
@@ -480,14 +502,23 @@ export const SHOTS = [
   {
     name: '08-updates-vedette', height: 1100,
     async run({ page, mark, shoot }) {
-      await page.goto('/settings/updates')
-      const sec = page.getByRole('heading', { name: 'Vedette software', exact: true }).locator('xpath=ancestor::section[1]')
+      await page.goto('/settings/updates?tab=vedette')
       await mark(page.getByRole('button', { name: 'Check for Vedette releases' }), 1)
-      await mark(sec.getByText('Software channel', { exact: true }).locator('..'), 2)
-      await mark(sec.getByText('Update method', { exact: true }).locator('..'), 3)
-      await mark(page.getByRole('button', { name: 'Update Vedette software' }), 4)
-      await mark(page.getByRole('button', { name: /^Back to .* Vedette software$/ }), 5)
-      await shoot({ area: sec, maxHeight: 880 })
+      await mark(page.getByRole('button', { name: 'Update Vedette software' }), 2)
+      await mark(page.getByRole('button', { name: /^Back to .* Vedette software$/ }), 3)
+      await mark(page.getByRole('heading', { name: 'Vedette security advisories' }), 4, { tight: true })
+      await shoot({ area: main(page), margin: 0, maxHeight: 1300 })
+    },
+  },
+  {
+    name: '08-updates-settings', height: 900,
+    async run({ page, mark, shoot }) {
+      await page.goto('/settings/updates?tab=settings')
+      await mark(page.getByRole('tab', { name: 'Settings' }), 1, { tight: true })
+      await mark(main(page).getByRole('button', { name: 'Beta' }).locator('..'), 2)
+      await mark(main(page).getByRole('button', { name: 'Automatic' }).locator('..'), 3)
+      await mark(main(page).getByRole('table').first(), 4)
+      await shoot({ area: main(page), margin: 0 })
     },
   },
   {
@@ -503,14 +534,17 @@ export const SHOTS = [
     },
   },
   {
-    name: '08-data', height: 1000,
+    name: '08-data', height: 1300,
     async run({ page, mark, shoot }) {
       await page.goto('/settings/data')
+      const table = page.getByRole('table', { name: 'Backups on this box' })
       await mark(page.getByRole('button', { name: 'Download backup' }), 1)
       await mark(page.getByRole('button', { name: 'Download decryption key' }), 2)
-      await mark(page.getByRole('table').first(), 3)
-      await mark(page.getByRole('button', { name: /^Restore/ }).first(), 4)
-      await shoot()
+      await mark(main(page).getByText(/^The box backs itself up/).locator('xpath=ancestor::*[.//button[normalize-space()="Run now"]][1]'), 3)
+      await mark(table, 4)
+      await mark(table.getByRole('button', { name: 'Restore', exact: true }).first(), 5)
+      await mark(page.getByRole('button', { name: 'Restore from a file' }), 6)
+      await shoot({ area: main(page), margin: 0, maxHeight: 1250 })
     },
   },
   {
@@ -529,7 +563,7 @@ export const SHOTS = [
     name: '08-restore', height: 900,
     async run({ page, mark, shoot }) {
       await page.goto('/settings/data')
-      await page.getByRole('button', { name: /^Restore/ }).first().click()
+      await page.getByRole('table', { name: 'Backups on this box' }).getByRole('button', { name: 'Restore', exact: true }).first().click()
       const d = dialog(page)
       await mark(d.getByText(/^Before it restores/), 1)
       await mark(d.getByLabel('Your current password'), 2)

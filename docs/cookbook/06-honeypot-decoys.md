@@ -16,9 +16,9 @@
 
    ![The Internal traps overview](images/06-honeypot.webp)
 
-   ① the counters ② the tabs: Trap IPs, Bait tokens, Services, Hits
+   ① the counters ② the tabs: Overview, Trap IPs, Bait tokens, Services, Hits
 
-2. **Add a decoy machine:** tab **Trap IPs**. Use a suggestion ("You have 3 Windows file server devices, so an attacker expects to find them") or press **Add a Trap IP**.
+2. **Add a decoy machine:** tab **Trap IPs**. Press **Use …** on a suggestion ("You have 3 Windows file server devices, so an attacker expects to find them") or **Add a Trap IP**.
 
    ![The Trap IPs tab](images/06-trap-ips.webp)
 
@@ -30,11 +30,16 @@
 
    ① Looks like ② Name ③ Address ④ Vendor ⑤ Services: it answers only on these ports
 
-4. **Plant honey tokens:** tab **Bait tokens → Add a token**. Start from a template (payroll spreadsheet, password list, VPN guide, old admin account…), choose the type (decoy file, fake credentials, URL token), the file name and where you will plant it. Press **Create token**, then put the file, credentials or link where an intruder would look.
+4. **Plant bait:** tab **Bait tokens**. Turn on the ready-made ones with their switch:
+   - **Files on the decoy's share** (payroll spreadsheet, password list, network diagram, VPN guide…): the file is put on the decoy file server's share, and opening it raises an alert. Nothing to copy.
+   - **Fake accounts on the decoy's services** (old admin account, backup service account…): the box makes a user name and password; a sign-in with that user name on any Trap IP raises an alert. Save them where an intruder would look, such as a password manager or a script, never as a real account.
+   - **Links** (internal wiki, router admin, backup console bookmarks): the box makes a link; paste it where someone will find it.
 
-   ![The Add a token dialog](images/06-add-token.webp)
+   For anything else, press **Create custom token**: start from a template or from blank, choose the type (decoy file, fake credentials or URL token), the name and where you will plant it, and press **Create token**. Each token then says how to plant it and what triggers it.
 
-   ① Start from ② Token type ③ where you will plant it ④ Create token
+   ![The Bait tokens tab](images/06-add-token.webp)
+
+   ① a decoy file on the share ② fake credentials ③ Create custom token
 
 5. **Test the trap:** tab **Services → Test trap** on a listening service. Vedette records a test hit and sends a test alert through your channels.
 

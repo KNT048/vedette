@@ -33,7 +33,7 @@ The appliance install is `install.sh` (`docs/DEPLOYMENT.md` section 8).
 
 Every release that offers this install publishes four files on its GitHub release page, `https://github.com/KNT048/vedette/releases/download/v<version>/`, each with a minisign signature `<file>.minisig`: `vedette.env`, `compose.yaml`, `compose.sensors.yaml` and `compose.syslog.yaml`. The container images are at `ghcr.io/knt048/vedette-core`, `-sensor` and `-scan`, signed with cosign. The release builder copies the compose files of `deploy/compose/container-only/` unchanged and fills only the three image lines of `vedette.env`, each exactly `ghcr.io/knt048/vedette-<service>@sha256:<64 hex>` (never a tag); `VEDETTE_BIND_IP` and `VEDETTE_HOSTS` stay empty for you to fill. Each signature's trusted comment names the file and the release (`file:vedette.env version:<version>`), so a signed file of another release shows for what it is.
 
-Releases are on the [Releases page](https://github.com/KNT048/vedette/releases); the 0.1.x releases are beta test releases. To run a build of your own source tree instead, take the files from `deploy/compose/container-only/` of the repository and use images you built yourself (`make core-image sensor-image scan-base-image`, tagged `localhost/vedette-core:dev`, `localhost/vedette-sensor:dev` and `localhost/vedette-scan-base:dev`).
+Releases are on the [Releases page](https://github.com/KNT048/vedette/releases); 1.0.0 is the first stable release, and the 0.1.x releases before it were beta test releases. To run a build of your own source tree instead, take the files from `deploy/compose/container-only/` of the repository and use images you built yourself (`make core-image sensor-image scan-base-image`, tagged `localhost/vedette-core:dev`, `localhost/vedette-sensor:dev` and `localhost/vedette-scan-base:dev`).
 
 Make an empty folder for Vedette and work in it from here on: it holds the public keys, the four release files, and later the folders an update keeps. First save the public keys there, from this repository rather than from the release page (two places an attacker would have to change). They are the keys compiled into Vedette (`internal/release/keys.go`); keep the files in this folder for every later update. `vedette-backup.pub` is the offline backup key: it signs only a rescue release, published if the everyday key is ever leaked (section 5):
 
@@ -49,14 +49,16 @@ KTprVWOY3EIHh6AAysr2ncwvWLztYFqP1hoFK19WWSnT+svtyjSBL+2HZA==
 EOF
 ```
 
-Then download the release into the same folder and check it. Put the version you install in place of `0.1.5` on both lines. `minisign -VQm` prints only the signed comment, which must be exactly `file:<that file> version:<version>`: a signed file of another release, or a signature of another file, prints FAILED. Every line must say `ok`; at the first FAILED or `download failed`, stop.
+Then download the release into the same folder and check it. Put the version you install in place of `1.0.0` on both lines. `minisign -VQm` prints only the signed comment, which must be exactly `file:<that file> version:<version>`: a signed file of another release, or a signature of another file, prints FAILED. Every line must say `ok`; at the first FAILED or `download failed`, stop.
 
 ```sh
-u=https://github.com/KNT048/vedette/releases/download/v0.1.5
+u=https://github.com/KNT048/vedette/releases/download/v1.0.0
 for f in vedette.env compose.yaml compose.sensors.yaml compose.syslog.yaml; do curl -fsSLO "$u/$f" && curl -fsSLO "$u/$f.minisig" || { echo "download failed: $f"; break; }; done
-for f in vedette.env compose.yaml compose.sensors.yaml compose.syslog.yaml; do [ "$(minisign -VQm "$f" -p vedette.pub)" = "file:$f version:0.1.5" ] && echo "$f ok" || { echo "$f FAILED: stop"; break; }; done
-cosign verify --key cosign.pub --insecure-ignore-tlog=true ghcr.io/knt048/vedette-core@sha256:<the digest in vedette.env>    # and -sensor, -scan
+for f in vedette.env compose.yaml compose.sensors.yaml compose.syslog.yaml; do [ "$(minisign -VQm "$f" -p vedette.pub)" = "file:$f version:1.0.0" ] && echo "$f ok" || { echo "$f FAILED: stop"; break; }; done
+for s in core sensor scan; do cosign verify --key cosign.pub --insecure-ignore-tlog=true "$(sed -n "s/^VEDETTE_$(echo $s | tr a-z A-Z)_IMAGE=//p" vedette.env)" >/dev/null && echo "$s ok" || { echo "$s FAILED: stop"; break; }; done
 ```
+
+The last line reads each image line of the checked `vedette.env` (`ghcr.io/knt048/vedette-<service>@sha256:<digest>`) and verifies it; for one image by hand: `cosign verify --key cosign.pub --insecure-ignore-tlog=true ghcr.io/knt048/vedette-core@sha256:<the digest in vedette.env>`.
 
 `cosign verify` must print `The signatures were verified against the specified public key` for each image (use cosign 2.x or later). Vedette signs its images with the key above and does not record the signatures in the public Sigstore transparency log (Rekor), so the command needs `--insecure-ignore-tlog=true` and cosign prints a warning about skipping the log; the key check is still made (the signature on ghcr must verify with `cosign.pub` for that exact digest); what you give up is a public record of everything the key has signed, which would reveal signatures made with a stolen key. Without the flag cosign reports `signature not found in transparency log`.
 
@@ -139,24 +141,26 @@ What moving a port changes:
 
 Vedette looks for a new release every 6 hours (while the update check is on under Settings → Privacy). When it finds one, Settings → Updates names the version and its notes and shows these commands with the release's own image digests, for Docker or Podman; there is no Apply button.
 
-An update replaces all four files, not only `vedette.env`, so a release that changes a compose file reaches you. Run it in the folder of section 1, where `vedette.pub`, `vedette-backup.pub` and `cosign.pub` are. The page shows these commands with the real versions and digests, one block per step; here, updating from 0.1.5 to 0.1.6:
+The page names the newest release of the channel the box was installed from, and this install has no channel switch. 1.0.0 is published on the stable channel; the 0.1.x releases were on beta. So a box first installed from a 0.1.x release keeps looking at beta and does not name 1.0.0: move it yourself with the commands below and version 1.0.0 (any 0.1.x can go straight to 1.0.0), and watch the [Releases page](https://github.com/KNT048/vedette/releases) for the releases after it.
+
+An update replaces all four files, not only `vedette.env`, so a release that changes a compose file reaches you. Run it in the folder of section 1, where `vedette.pub`, `vedette-backup.pub` and `cosign.pub` are. The page shows these commands with the real versions and digests, one block per step; here, updating from 1.0.0 to a later 1.0.1:
 
 ```sh
 # 1. the way back: the four files you run now, in a NEW folder named after the release they run (mkdir refuses an existing folder,
 #    so nothing kept is overwritten)
-mkdir vedette-0.1.5 && mv -n vedette.env compose.yaml compose.sensors.yaml compose.syslog.yaml vedette-0.1.5/
-#    only if vedette-0.1.5 is already there (an update you stopped, or a way back you took): it holds the good files, so first put them
+mkdir vedette-1.0.0 && mv -n vedette.env compose.yaml compose.sensors.yaml compose.syslog.yaml vedette-1.0.0/
+#    only if vedette-1.0.0 is already there (an update you stopped, or a way back you took): it holds the good files, so first put them
 #    back, then rename it, and run step 1 again (renaming it alone would keep the unchecked files of a stopped update as the way back)
-cp vedette-0.1.5/* .
-mv vedette-0.1.5 vedette-0.1.5-before
-# 2. the four files of the new release and their signatures; each signed comment must be exactly "file:<that file> version:0.1.6"
-u=https://github.com/KNT048/vedette/releases/download/v0.1.6
+cp vedette-1.0.0/* .
+mv vedette-1.0.0 vedette-1.0.0-before
+# 2. the four files of the new release and their signatures; each signed comment must be exactly "file:<that file> version:1.0.1"
+u=https://github.com/KNT048/vedette/releases/download/v1.0.1
 for f in vedette.env compose.yaml compose.sensors.yaml compose.syslog.yaml; do curl -fsSLO "$u/$f" && curl -fsSLO "$u/$f.minisig" || { echo "download failed: $f"; break; }; done
-for f in vedette.env compose.yaml compose.sensors.yaml compose.syslog.yaml; do [ "$(minisign -VQm "$f" -p vedette.pub)" = "file:$f version:0.1.6" ] && echo "$f ok" || { echo "$f FAILED: stop"; break; }; done
+for f in vedette.env compose.yaml compose.sensors.yaml compose.syslog.yaml; do [ "$(minisign -VQm "$f" -p vedette.pub)" = "file:$f version:1.0.1" ] && echo "$f ok" || { echo "$f FAILED: stop"; break; }; done
 # 3. the images, and that vedette.env names those same digests
 cosign verify --key cosign.pub --insecure-ignore-tlog=true ghcr.io/knt048/vedette-core@sha256:<digest>            # and -sensor, -scan
 grep -cF -e 'ghcr.io/knt048/vedette-core@sha256:<digest>' -e ... vedette.env         # prints 3, or do not go on
-# 4. copy your VEDETTE_BIND_IP and VEDETTE_HOSTS lines from vedette-0.1.5/vedette.env into vedette.env (a release leaves them empty);
+# 4. copy your VEDETTE_BIND_IP and VEDETTE_HOSTS lines from vedette-1.0.0/vedette.env into vedette.env (a release leaves them empty);
 #    with the sensors or syslog, add -f compose.yaml -f compose.sensors.yaml -f compose.syslog.yaml after --env-file vedette.env (leave out the add-on you do not run)
 docker compose --env-file vedette.env pull           # podman compose ... the same
 docker compose --env-file vedette.env up -d
@@ -169,7 +173,7 @@ A release can also change the compose files (for example, the compose file that 
 If any check fails, stop and put your files back. The same commands are the way back after the update (with the same `-f` files if you run the add-ons):
 
 ```sh
-cp vedette-0.1.5/* .
+cp vedette-1.0.0/* .
 docker compose --env-file vedette.env pull
 docker compose --env-file vedette.env up -d
 ```
@@ -224,10 +228,11 @@ Vedette knows it is a container-only install from `-host-socket=` in `compose.ya
 - Settings → Modules shows Honeypot (and Credentialed scans) as "Not on this install"; the setup bundles leave them out. A honeypot turned on before this version shows only why it cannot run; turn it off in Settings → Modules.
 - The first-run setup names `docker logs vedette-core` for the setup code.
 - Scans → Credentialed scan says the module is not on this install instead of inviting you to turn it on.
-- Settings → MCP server says nothing outside the container can reach it yet; publishing the port safely is packaging work still to come.
+- Settings → MCP server says the port is published on `127.0.0.1:8765` of the machine that runs Docker or Podman only; a tool on another machine goes through an SSH tunnel or a reverse proxy you set up.
 - Settings → SIEM forwarding greys out "Honeypot touches": there is no honeypot to forward.
 
-Still to come: the package list of "This box" says nothing about why it is empty (S-INV-5).
+- "This box" in the device list says its package list is not available in a container-only install.
+- Settings → Data has no Scheduled backups (the appliance keeps a daily copy on the box): back up the volume yourself, section 6.
 
 ## Not tested yet (the lab does)
 

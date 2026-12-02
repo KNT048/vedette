@@ -14,6 +14,7 @@
 # there, so a second build (VERSION=0.0.1-test.2 KEYS=<dir>) is trusted by a box installed from the first. The private halves are 0600 and TEST-ONLY; <dir> must
 # not be under the output folder and, inside the repository, must be git-ignored. Without KEYS the keys are deleted at the end, as before.
 # FAST=1, RELEASE=1 (keep the work folder and the local images; default: remove them, the build-artifacts rule). Uses podman.
+# Portable: bash 3.2 and the BSD tools of a stock macOS as well as GNU/Linux (no associative arrays, realpath -m, cp -n, find -printf).
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 root=$PWD
@@ -26,6 +27,42 @@ keep=${RELEASE:-}
 c=${CONTAINER:-podman}
 fail() { echo "install-artifacts: $*" >&2; exit 1; }
 say() { echo "install-artifacts: $*"; }
+# canon PATH: the absolute PATH with symlinks resolved and . and .. folded, whether it exists or not (GNU realpath -m; BSD realpath has no -m).
+# The longest existing directory prefix is resolved physically, the rest folded by name. A subshell: set -f and IFS stay local.
+canon() (
+	set -f
+	head=$1 tail=
+	while [ ! -d "$head" ]; do
+		tail=${head##*/}${tail:+/$tail}
+		head=${head%/*}
+		[ -n "$head" ] || head=/
+	done
+	head=$(cd -P "$head" && pwd -P)
+	IFS=/
+	for part in $tail; do
+		case $part in
+		'' | .) ;;
+		..)
+			head=${head%/*}
+			[ -n "$head" ] || head=/
+			;;
+		*) head=${head%/}/$part ;;
+		esac
+	done
+	printf '%s\n' "$head"
+)
+# localname SERVICE: the local image name of a service
+localname() {
+	case $1 in
+	core) echo vedette-core ;;
+	sensor) echo vedette-sensor ;;
+	scan) echo vedette-scan-base ;;
+	honeypot) echo vedette-honeypot ;;
+	*) fail "no image for service $1" ;;
+	esac
+}
+# the SHA-256 tool, run by xargs: sha256sum, or shasum on a macOS without it (before 14), which prints the same lines
+if command -v sha256sum >/dev/null 2>&1; then sha256=(sha256sum); else sha256=(shasum -a 256); fi
 
 [ "$c" = podman ] || fail "CONTAINER must be podman (the export uses podman manifest push)"
 # shellcheck source=scripts/dev/podman-oci.sh
@@ -58,7 +95,7 @@ cleanup() {
 	rc=$?
 	if [ -z "$keep" ]; then
 		rm -rf "$work"
-		for t in "${built[@]}"; do drop "$t"; done
+		for t in ${built[@]+"${built[@]}"}; do drop "$t"; done # bash 3.2 under set -u: an empty array is unbound
 		if [ -n "$fast" ]; then rm -rf "$root/internal/webui/dist" "$root/internal/webui/licenses" "$root/web/dist"; fi
 	fi
 	exit "$rc"
@@ -69,8 +106,8 @@ say "1/6 throwaway keys"
 keys=$work/keys
 if [ -n "${KEYS:-}" ]; then
 	case $KEYS in /*) keys=$KEYS ;; *) keys=$PWD/$KEYS ;; esac
-	keys=$(realpath -m "$keys")
-	rout=$(realpath -m "$out")
+	keys=$(canon "$keys")
+	rout=$(canon "$out")
 	case $keys/ in "$rout"/*) fail "KEYS must not be inside the output folder $out (the private keys would ship)" ;; esac
 	case $rout/ in "$keys"/*) fail "the output folder $out is inside KEYS=$keys (the private keys would ship)" ;; esac
 	case $keys/ in "$root"/*) git check-ignore -q "$keys" || fail "KEYS=$keys is inside the repository and not git-ignored: use a folder outside it (the private keys must never be committed)" ;; esac
@@ -84,7 +121,8 @@ test_keys_b64=$(base64 <"$keys/keys_prod.go" | tr -d '\n')
 say "2/6 vedette-host $version ($arch), built with the test keys"
 GOFLAGS="${GOFLAGS:+$GOFLAGS }-overlay=$keys/overlay.json" DEB_OUT="$work/deb" make --no-print-directory host-deb VERSION="$version" ARCH="$arch" MIN_SEQUENCE=0 >/dev/null
 # nfpm (dpkg) writes a SemVer prerelease with a tilde in the file name; the asset and install.sh use the SemVer spelling
-nfpm_deb=$work/deb/vedette-host_${version/-/\~}_${arch}.deb
+tilde='~' # a variable: bash 3.2 keeps the backslash of ${version/-/\~}
+nfpm_deb=$work/deb/vedette-host_${version/-/$tilde}_${arch}.deb
 deb=$work/deb/vedette-host_${version}_${arch}.deb
 [ -s "$nfpm_deb" ] || fail "no package was built"
 mv "$nfpm_deb" "$deb"
@@ -92,7 +130,6 @@ mv "$nfpm_deb" "$deb"
 [ "$("$work/deb/host-deb/$arch/vedette-host" -version 2>/dev/null || echo cross)" = "$version" ] || [ "$arch" != "$native" ] || fail "the test vedette-host does not report $version"
 
 say "3/6 images ($([ -n "$fast" ] && echo 'FAST: core with a placeholder interface, sensor' || echo 'core, sensor, scan-base'))"
-declare -A localname=([core]=vedette-core [sensor]=vedette-sensor [scan]=vedette-scan-base [honeypot]=vedette-honeypot)
 if [ -n "$fast" ]; then
 	services="core sensor"
 	mkdir -p internal/webui/dist
@@ -117,7 +154,7 @@ say "4/6 exporting the images"
 mkdir -p "$work/blobs"
 images=()
 for s in $services; do
-	ref=localhost/${localname[$s]}:$version
+	ref=localhost/$(localname "$s"):$version
 	if "$c" manifest exists "$ref" 2>/dev/null; then
 		podman_oci_push "$c" manifest push --all -q --format oci "$ref" "oci:$work/lay-$s" >/dev/null
 	else
@@ -125,7 +162,11 @@ for s in $services; do
 	fi
 	digest=$(sed -n 's/.*"digest":"\(sha256:[0-9a-f]\{64\}\)".*/\1/p' "$work/lay-$s/index.json" | head -n 1)
 	[ -n "$digest" ] || fail "no digest in the layout of $s"
-	cp -n "$work/lay-$s/blobs/sha256/"* "$work/blobs/"
+	# the blobs are named by their digest: one already there (a layer two images share) is the same file. Not cp -n: its exit status
+	# for a skipped file differs between GNU coreutils versions and BSD
+	for b in "$work/lay-$s/blobs/sha256/"*; do
+		[ -e "$work/blobs/${b##*/}" ] || cp "$b" "$work/blobs/"
+	done
 	rm -rf "$work/lay-$s"
 	images+=(-image "$s=$digest")
 	say "  $s $digest"
@@ -147,6 +188,7 @@ cp install.sh "$out/install.sh"
 	echo "ARCH=$arch"
 	echo "SERVICES=$(echo "$services" | tr ' ' ',')"
 } >"$out/test-channel.env"
-(cd "$out" && find . -type f ! -name install.sh -printf '%P\n' | sort | xargs sha256sum >"$work/SHA256SUMS") && mv "$work/SHA256SUMS" "$out/SHA256SUMS"
+# the names are plain (digests, fixed file names): xargs needs no quoting; C order so that every machine lists them alike
+(cd "$out" && find . -type f ! -name install.sh | sed 's|^\./||' | LC_ALL=C sort | xargs "${sha256[@]}" >"$work/SHA256SUMS") && mv "$work/SHA256SUMS" "$out/SHA256SUMS"
 chmod 0755 "$out/install.sh" "$out/vedette-testchannel"
 say "done: $out ($(du -sh "$out" | cut -f1)). Install with: sh $out/install.sh --test-artifacts <absolute path of this folder>"

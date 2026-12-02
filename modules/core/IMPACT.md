@@ -1,7 +1,7 @@
 # Core — Change Impact Map
 
 ## Modifying: the shared research (`community.go`, `core/communityfeed`, Privacy flow 17)
-- **What may leave the box** is the `communityfeed.Claim` type and findings' `shareClaim`: a new field needs PRIVACY.md flow 17, the Privacy screen (`web/src/locales/en/core.json` `privacy.flow.17`), the example (`CommunityExample`, `web/src/features/core/communityExample.ts`) and the relay and feed repository, which validate the same schema.
+- **What may leave the box** is the `communityfeed.Claim` type and findings' `shareClaim` and `productClaims` (and `CommunitySharing`, which decides whether the research asks for the product's claims): a new field needs PRIVACY.md flow 17, the Privacy screen (`web/src/locales/en/core.json` `privacy.flow.17`), the example (`CommunityExample`, `web/src/features/core/communityExample.ts`) and the relay and feed repository, which validate the same schema.
 - **The built-in relay address** (`DefaultRelayURL`): filling it in or changing it moves where every box with sharing on and no address of its own sends, at the next daily run, with no step on the box; the same commit updates the relay sentence of PRIVACY.md flow 17 ("Where to") and `privacy.flow.17.to` in `web/src/locales/en/core.json`, and the release notes say it.
 - **The feed's signature** uses the release keys over `communityfeed.FeedStatement`; the feed repository's release workflow signs the same statement.
 

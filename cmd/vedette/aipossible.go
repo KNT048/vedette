@@ -24,6 +24,9 @@ type possibleChecker struct {
 	ai      *ai.Service
 	reg     *modreg.Registry
 	records *recordCache // nil: every Record reads the catalogue
+	// sharing says the box shares its research (core.CommunitySharing): a research then also asks for the product's claims on every
+	// release train (ai.ResearchRequest.ProductClaims). nil: never.
+	sharing func(context.Context) bool
 }
 
 // recordCache keeps Record's answers by CVE while the feeds' stamps (MatchStamp, PullStamp) stay and for at most pinnedTTL: a record's
@@ -342,7 +345,7 @@ func (c possibleChecker) Fetch(ctx context.Context, urls []string) []findings.Fe
 func (c possibleChecker) Research(ctx context.Context, actor string, req findings.ResearchRequest) (findings.ResearchAnswer, error) {
 	r := ai.ResearchRequest{CVE: req.CVE, Vendor: req.Item.Vendor, Product: req.Item.Product, Line: req.Item.Line, Versions: req.Item.Version,
 		Edition: req.Item.Edition, Shown: req.Item.Shown, Platforms: req.Platforms, Digest: req.Digest, VendorRows: req.VendorRows, VendorPage: req.VendorPage,
-		Researched: req.Researched, Published: req.Published}
+		Researched: req.Researched, Published: req.Published, ProductClaims: c.sharing != nil && c.sharing(ctx)}
 	for _, p := range req.Pages {
 		r.Pages = append(r.Pages, ai.RefPage{URL: p.URL, Title: p.Title, Status: p.Status, Text: p.Text, JSON: p.JSON})
 	}
@@ -364,6 +367,13 @@ func (c possibleChecker) Research(ctx context.Context, actor string, req finding
 	}
 	for _, p := range ans.Read {
 		out.Read = append(out.Read, findings.FetchedPage{URL: p.URL, Title: p.Title, Status: p.Status, Text: p.Text})
+	}
+	for _, pc := range ans.ProductClaims {
+		out.Claims = append(out.Claims, findings.AnswerClaim{Status: pc.Status, Introduced: pc.Introduced, Fixed: pc.Fixed, LastAffected: pc.LastAffected,
+			URL: pc.URL, Quote: pc.Quote, QuoteCheck: pc.QuoteCheck})
+	}
+	if ans.DefaultStatus == ai.ClaimAffected || ans.DefaultStatus == ai.ClaimUnaffected {
+		out.Default = findings.AnswerClaim{Status: ans.DefaultStatus, URL: ans.DefaultURL, Quote: ans.DefaultQuote, QuoteCheck: ans.DefaultCheck}
 	}
 	return out, nil
 }

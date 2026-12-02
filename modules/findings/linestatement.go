@@ -380,6 +380,9 @@ func (st LineStatement) verdictFor(id CheckID) string {
 	if !st.QuoteFound || st.RejectedBy != "" {
 		return ""
 	}
+	if v, ok := st.communitySays(id); ok {
+		return v
+	}
 	if st.Basis == BasisInferred && st.Status != StatementAffected && st.Status != StatementNotAffected {
 		return "" // an inference from another product's line opens, or proposes "not affected" to a person; it states no fix
 	}
@@ -428,6 +431,31 @@ func (st LineStatement) verdictFor(id CheckID) string {
 		}
 	}
 	return ""
+}
+
+// communitySays is what a reading of the shared feed that a page's default or an unaffected range decided says for id's version, ok
+// false for any other reading (verdictFor reads it): a default only for the versions of its own line it was read for
+// (CommunityResearch.Versions), an unaffected range only inside its own bounds (inClaimRange), never the whole line.
+func (st LineStatement) communitySays(id CheckID) (string, bool) {
+	if !st.IsCommunity() {
+		return "", false
+	}
+	if c := st.Research.Detail.Community; c != nil && c.Default {
+		if st.Line != id.Line || !slices.Contains(c.Versions, communityVersion(id)) || st.Status != StatementAffected && st.Status != StatementNotAffected {
+			return "", true
+		}
+		if st.Status == StatementAffected {
+			return VerdictAffected, true
+		}
+		return VerdictNotAffected, true
+	}
+	if st.Status != StatementNotAffected || st.Introduced == "" && st.FixedIn == "" && st.Last == "" {
+		return "", false
+	}
+	if inClaimRange(id, st.Introduced, st.FixedIn, st.Last) {
+		return VerdictNotAffected, true
+	}
+	return "", true
 }
 
 // boxStated says the reading's quote, as the box found it, names the installed product itself with a release or line that covers id's

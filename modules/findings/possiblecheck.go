@@ -1392,6 +1392,7 @@ func (s *Service) checkCVE(ctx context.Context, group []checkUnit, actor string,
 		}
 		r := lineResearchOf(ans)
 		r.Detail.ReleasedAfterFix = later
+		r.Detail.Claims = researchClaims(cve, id.Product, rec, ans, now) // page facts for the shared feed, beside the verdict
 		st.Research = &r
 		res.readings = append(res.readings, st)
 	}

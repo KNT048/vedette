@@ -30,7 +30,9 @@ import (
 //     other profile the box offers one tool, fetch_page, which the box runs itself with its page reader (public HTTPS hosts only,
 //     private, LAN and loopback addresses refused, redirects too, 2 MiB and 20 s a page): no search;
 //   - the answer comes by schema (verdict, confidence, basis, fixed_in, url, quote, reason, the trap checked), and the box looks the
-//     quote up in the text the tools returned, then in the digest, then on a live fetch of the cited page;
+//     quote up in the text the tools returned, then in the digest, then on a live fetch of the cited page; while the box shares its
+//     research, the answer also lists the product's ranges on every release train the sources state (research_claims.go), each
+//     quote looked up only in what the research read;
 //   - escalation (balanced mode): the strong layer answers again when the quick answer is unsure, of low confidence, "not affected"
 //     without a checked quote and high confidence, or "affected" without a checked quote. Economy mode is the quick layer only,
 //     thorough mode the strong layer only.
@@ -125,6 +127,9 @@ type ResearchRequest struct {
 	// shares them): this research does not search and fetch the same sources again, unless its answer rests on the line's own first
 	// release date (needsWeb).
 	Researched bool
+	// ProductClaims: the box shares its research (the Privacy switch), so the answer also lists what the sources state about the
+	// product for every release train and what they say of the versions they do not list (research_claims.go).
+	ProductClaims bool
 }
 
 // RefExcerpt is one passage findings cut from a page the box read (pagetext.Cut): Source is the page's number in Pages (1-based).
@@ -161,6 +166,14 @@ type ResearchVerdict struct {
 	// later line of an exploited CVE, whose fix may ship after its publication.
 	FixQuote string `json:"fix_quote"`
 	FixURL   string `json:"fix_url"`
+	// ProductClaims are the version ranges the sources state for the product on every release train, and DefaultStatus what a source
+	// says of the versions it does not list (ClaimUnknown unless one says it), with its sentence and page: only when the request asks
+	// (ResearchRequest.ProductClaims), each quote checked by the box (checkClaims); DefaultCheck is where it found DefaultQuote.
+	ProductClaims []ProductClaim `json:"product_claims,omitempty"`
+	DefaultStatus string         `json:"default_status,omitempty"`
+	DefaultURL    string         `json:"default_url,omitempty"`
+	DefaultQuote  string         `json:"default_quote,omitempty"`
+	DefaultCheck  string         `json:"-"`
 }
 
 // The grounds of an answer (ResearchVerdict.Ground).
@@ -316,12 +329,21 @@ Answer ONLY with one JSON object, no prose around it: {"verdict": "affected" | "
 "reason": "...", "trap": "...", "ground": "none" | "released_after_fix", "release_quote": "...", "release_url": "...", "fix_quote": "...",
 "fix_url": "..."}`
 
-const researchSchema = `{"type":"object","additionalProperties":false,"required":["verdict","confidence","basis","fixed_in","line","introduced","last_affected","url","quote","reason","trap","ground","release_quote","release_url","fix_quote","fix_url"],
-"properties":{"verdict":{"type":"string","enum":["affected","not_affected","unsure"]},"confidence":{"type":"string","enum":["high","medium","low"]},
+// researchSchemaFields are the verdict's required fields and researchSchemaProps their schema (researchSchema, researchSchemaClaims).
+const (
+	researchSchemaFields = `"verdict","confidence","basis","fixed_in","line","introduced","last_affected","url","quote","reason","trap","ground","release_quote","release_url","fix_quote","fix_url"`
+	researchSchemaProps  = `"verdict":{"type":"string","enum":["affected","not_affected","unsure"]},"confidence":{"type":"string","enum":["high","medium","low"]},
 "basis":{"type":"string","enum":["stated","inferred"]},"fixed_in":{"type":"string"},"line":{"type":"string"},"introduced":{"type":"string"},
 "last_affected":{"type":"string"},"url":{"type":"string"},"quote":{"type":"string"},
 "reason":{"type":"string"},"trap":{"type":"string"},"ground":{"type":"string","enum":["none","released_after_fix"]},
-"release_quote":{"type":"string"},"release_url":{"type":"string"},"fix_quote":{"type":"string"},"fix_url":{"type":"string"}}}`
+"release_quote":{"type":"string"},"release_url":{"type":"string"},"fix_quote":{"type":"string"},"fix_url":{"type":"string"}`
+)
+
+const researchSchema = `{"type":"object","additionalProperties":false,"required":[` + researchSchemaFields + `],"properties":{` + researchSchemaProps + `}}`
+
+// researchSchemaClaims is the schema while the box shares its research: the verdict and the product's claims (research_claims.go).
+const researchSchemaClaims = `{"type":"object","additionalProperties":false,"required":[` + researchSchemaFields +
+	`,"product_claims","default_status","default_url","default_quote"],"properties":{` + researchSchemaProps + `,` + researchClaimsProps + `}}`
 
 // fetchPageTool is the one tool a profile without web tools of its own is offered: the box fetches the page itself.
 var fetchPageTool = provider.ToolDef{Name: "fetch_page", Description: "Read one public web page (https only) and return its text. Use it for the vendor's " +
@@ -479,7 +501,18 @@ func (s *Service) researchLayer(ctx context.Context, actor string, req ResearchR
 	case web:
 		step.Web, task = "provider", researchTaskWeb+researchTraps
 	default:
-		step.Web, task = "box", researchTaskWeb+researchTraps+researchJSONHint
+		step.Web, task = "box", researchTaskWeb+researchTraps
+	}
+	schema, maxTokens := researchSchema, researchMaxTokens
+	if req.ProductClaims {
+		task += researchClaimsTask
+		schema, maxTokens = researchSchemaClaims, researchClaimsMaxTokens
+	}
+	if step.Web == "box" {
+		task += researchJSONHint
+		if req.ProductClaims {
+			task += researchClaimsHint
+		}
 	}
 	run := &researchRun{s: s, strong: strong, caps: caps, web: web, useTools: tools, given: researchGiven(req), hop: map[string]bool{}}
 	for _, pg := range req.Pages { // the reference pages the box read for this job: a link on one is one hop away
@@ -498,8 +531,8 @@ func (s *Service) researchLayer(ctx context.Context, actor string, req ResearchR
 		Job: JobResearchCVEs, Actor: actor, Task: task, publicOnly: true, countTag: tag, callTools: run.tools,
 		Question:  instructionf("Are the installed releases in the data block of the installed software affected by %s?", mustCVE(req.CVE)),
 		Data:      data,
-		Schema:    &provider.Schema{Name: "cve_research", JSON: json.RawMessage(researchSchema)},
-		MaxTokens: researchMaxTokens,
+		Schema:    &provider.Schema{Name: "cve_research", JSON: json.RawMessage(schema)},
+		MaxTokens: maxTokens,
 		Summary:   fmt.Sprintf("Researched %s for one release line (%s layer, %s)", req.CVE, layer, mode),
 		call:      run.converse,
 		Check: func(text string) error {
@@ -546,6 +579,7 @@ func (s *Service) researchLayer(ctx context.Context, actor string, req ResearchR
 	if v.Ground == GroundReleasedAfterFix && v.FixQuote != "" { // the dated fix, checked the same way
 		step.FixCheck, _ = s.checkQuote(ctx, ResearchVerdict{Quote: v.FixQuote, URL: v.FixURL}, citedTools(req, run, v.FixURL), digest)
 	}
+	run.checkClaims(req, &v) // the product's claims, each quote looked up in what the research read
 	step.Verdict, step.Confidence = v.Verdict, v.Confidence
 	return v, step, text, nil
 }
@@ -579,6 +613,7 @@ func checkResearchVerdict(v *ResearchVerdict) error {
 			return err
 		}
 	}
+	tidyClaims(v)
 	return nil
 }
 

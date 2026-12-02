@@ -28,6 +28,7 @@ type fakeShare struct {
 	mu      sync.Mutex
 	items   []communityfeed.Claim
 	itemAt  []time.Time // each item's asked time; nil: every item at newest
+	reading []int       // each item's reading, whose index is its mark's key (a reading's claims share its mark); nil: one reading each
 	newest  time.Time
 	since   []communityfeed.Mark
 	version string
@@ -36,10 +37,15 @@ type fakeShare struct {
 }
 
 // after is the entries of n marked after since, at most limit, with their marks and the mark of the last (since when none).
-func after(n int, at []time.Time, all time.Time, since communityfeed.Mark, limit int) (idx []int, marks []communityfeed.Mark, last communityfeed.Mark) {
+func after(n int, at []time.Time, reading []int, all time.Time, since communityfeed.Mark, limit int) (idx []int, marks []communityfeed.Mark,
+	last communityfeed.Mark) {
 	last = since
 	for i := 0; i < n && len(idx) < limit; i++ {
-		m := communityfeed.Mark{At: all, Key: fmt.Sprintf("%06d", i)}
+		r := i
+		if reading != nil {
+			r = reading[i]
+		}
+		m := communityfeed.Mark{At: all, Key: fmt.Sprintf("%06d", r)}
 		if at != nil {
 			m.At = at[i]
 		}
@@ -54,7 +60,7 @@ func (f *fakeShare) SharedReadings(_ context.Context, since communityfeed.Mark, 
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.since = append(f.since, since)
-	idx, marks, last := after(len(f.items), f.itemAt, f.newest, since, limit)
+	idx, marks, last := after(len(f.items), f.itemAt, f.reading, f.newest, since, limit)
 	var items []communityfeed.Claim
 	for _, i := range idx {
 		items = append(items, f.items[i])
@@ -358,6 +364,63 @@ func TestCommunity_ItemsOfOneTimeAllGoOnce(t *testing.T) {
 	for k, n := range items {
 		if n != 1 {
 			t.Errorf("item %s sent %d times", k[:50], n)
+		}
+	}
+}
+
+// A reading gives several claims under its one mark (the product's ranges of every train beside its own): a body cut in the middle of
+// a reading's claims sends that reading again whole the next day, so none of its claims is passed over.
+func TestCommunity_AReadingCutForSizeGoesWholeTheNextDay(t *testing.T) {
+	t.Parallel()
+	e := newCommunityEnv(t, relayOn)
+	const readings, perReading = 150, 4
+	n := readings * perReading
+	e.src.items, e.src.reading = make([]communityfeed.Claim, n), make([]int, n)
+	for i := range e.src.items {
+		it := shareItem()
+		it.URL = fmt.Sprintf("https://bugzilla.redhat.com/show_bug.cgi?id=%d&x=%s", i, strings.Repeat("a", 1500))
+		it.CVE = fmt.Sprintf("CVE-2026-%05d", i)
+		e.src.items[i], e.src.reading[i] = it, i/perReading
+	}
+	sent := map[string]int{}
+	for day := 0; day < 20 && len(sent) < n; day++ {
+		if err := e.m.Share(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		var sub communityfeed.Submission
+		if err := json.Unmarshal(e.relay.bodies[len(e.relay.bodies)-1], &sub); err != nil {
+			t.Fatal(err)
+		}
+		for _, it := range sub.Claims {
+			sent[it.URL]++
+		}
+		e.now = e.now.Add(25 * time.Hour)
+	}
+	if len(sent) != n {
+		t.Fatalf("%d claims of %d were sent: a reading cut in the middle lost the rest of its claims", len(sent), n)
+	}
+	for k, c := range sent {
+		if c > 2 {
+			t.Errorf("claim %s sent %d times", k[:50], c)
+		}
+	}
+}
+
+// Sharing (the research's question for the product's claims) is on with the switch and a relay address, off with either missing.
+func TestCommunity_SharingNeedsTheSwitchAndARelay(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		privacy string
+		want    bool
+	}{
+		{relayOn, true},
+		{`{"community_share":false,"community_relay":"https://example.com"}`, false},
+		{`{"community_relay":"http://10.0.0.1"}`, false},
+	} {
+		db := migrated(t)
+		putPrivacy(t, db, c.privacy)
+		if got := core.CommunitySharing(t.Context(), db); got != c.want {
+			t.Errorf("%s: sharing %v, want %v", c.privacy, got, c.want)
 		}
 	}
 }

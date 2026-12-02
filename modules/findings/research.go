@@ -139,6 +139,19 @@ type ResearchAnswer struct {
 	Fetch ResearchFetch
 	// Read are the pages the research's tools read with their text (Status ok): handed to the research of the CVE's next line.
 	Read []FetchedPage
+	// Claims are the version ranges the research's sources state for the product on every release train, and Default what a source says
+	// of the versions it does not list (Status "" or "unknown": nothing): asked only while the box shares its research, each quote
+	// looked up in what the research read (QuoteCheck). Findings keeps the ones it can share (researchClaims).
+	Claims  []AnswerClaim
+	Default AnswerClaim
+}
+
+// AnswerClaim is one statement of a research's sources about the product: Status affected or unaffected, the bounds as the page
+// writes them, the page (URL, "" for the CVE record) and its sentence, and where the box found the sentence (QuoteCheck: tool or digest,
+// never a live fetch).
+type AnswerClaim struct {
+	Status, Introduced, Fixed, LastAffected string
+	URL, Quote, QuoteCheck                  string
 }
 
 // ResearchFetch is what the box read for one research: the reference pages read, their bytes as received, and the excerpts cut.
@@ -201,6 +214,24 @@ type ResearchDetail struct {
 	// Community is set only on a reading of the shared research feed (mode community): who shared it and where its quote is. nil
 	// otherwise, and on a community reading stored before it was kept.
 	Community *CommunityResearch `json:"community,omitempty"`
+	// Claims are what the research's sources state about the product on every release train (researchClaims), as the shared research
+	// feed carries them: kept in fnd_line_research.detail only (storedDetail), never shown by the API.
+	Claims []ResearchClaim `json:"-"`
+}
+
+// ResearchClaim is one fact a research's sources state about the product, kept for the shared research feed: an affected or unaffected
+// range (its bounds canonical in Scheme, the product's wire scheme) or a page's default (no bounds), the page ("" for the CVE record),
+// its sentence, and where the box found the sentence.
+type ResearchClaim struct {
+	Status       string `json:"status"`
+	Scope        string `json:"scope"`
+	Scheme       string `json:"scheme"`
+	Introduced   string `json:"introduced,omitempty"`
+	Fixed        string `json:"fixed,omitempty"`
+	LastAffected string `json:"last_affected,omitempty"`
+	URL          string `json:"url,omitempty"`
+	Quote        string `json:"quote"`
+	QuoteCheck   string `json:"quote_check"`
 }
 
 // CommunityResearch is what a reading of the shared research feed says about its source (ResearchDetail.Community): the finding page and
@@ -223,6 +254,10 @@ type CommunityResearch struct {
 	Item      string    `json:"-"`
 	CPE       string    `json:"-"`
 	Withdrawn time.Time `json:"-"`
+	// Default: the deciding claim is a page's default (what it says of the versions it lists no range for); it then decides only the
+	// Versions it was read for (communityVersion), as the page's other ranges and the trains they end on decided which those are.
+	Default  bool     `json:"-"`
+	Versions []string `json:"-"`
 }
 
 // storedCommunity is CommunityResearch as fnd_line_research.detail keeps it, with the marks the API leaves out.
@@ -234,6 +269,8 @@ type storedCommunity struct {
 	Item         string    `json:"item,omitempty"`
 	CPE          string    `json:"cpe,omitempty"`
 	Withdrawn    time.Time `json:"withdrawn,omitzero"`
+	Default      bool      `json:"default,omitempty"`
+	Versions     []string  `json:"versions,omitempty"`
 }
 
 func (c CommunityResearch) stored() storedCommunity {
@@ -255,7 +292,8 @@ func storedDetail(d ResearchDetail) ([]byte, error) {
 	out := struct {
 		ResearchDetail
 		Community *storedCommunity `json:"community,omitempty"` // shadows ResearchDetail.Community
-	}{ResearchDetail: d}
+		Claims    []ResearchClaim  `json:"claims,omitempty"`
+	}{ResearchDetail: d, Claims: d.Claims}
 	if d.Community != nil {
 		c := d.Community.stored()
 		out.Community = &c
@@ -310,6 +348,14 @@ func parseResearch(s string) *LineResearch {
 	var r LineResearch
 	if json.Unmarshal([]byte(s), &r) != nil {
 		return nil
+	}
+	var claims struct {
+		Detail struct {
+			Claims []ResearchClaim `json:"claims"`
+		} `json:"detail"`
+	}
+	if json.Unmarshal([]byte(s), &claims) == nil {
+		r.Detail.Claims = claims.Detail.Claims
 	}
 	if r.Detail.Steps == nil {
 		r.Detail.Steps = []ResearchStep{}

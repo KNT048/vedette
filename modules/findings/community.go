@@ -79,6 +79,11 @@ func (s *Service) SetCommunityFeed(ctx context.Context, version string, claims [
 	}
 	for _, list := range idx.byCVE { // the claim more boxes agree on first
 		slices.SortStableFunc(list, func(a, b communityfeed.FeedClaim) int { return cmp.Compare(b.Contributors, a.Contributors) })
+		for _, c := range list { // a default's reading stands on the product's ranges too (defaultItem)
+			if c.Scope == communityfeed.ScopeDefault {
+				idx.keys[defaultItem(c.Claim, list)] = true
+			}
+		}
 	}
 	s.community.idx.Store(idx)
 	if len(idx.byCVE) == 0 {
@@ -609,6 +614,7 @@ func communityReading(idx *communityIndex, cve string, id CheckID, units []check
 	st.Research.Detail.Community = &CommunityResearch{Contributors: c.Contributors, VendorDomain: claims[i].vendorDomain, Verified: claims[i].verified,
 		Feed: idx.version, Item: communityfeed.ClaimKey(c.Claim), CPE: c.Product.CPE}
 	if c.Scope == communityfeed.ScopeDefault { // a default decides only the versions it was read for: the page's list decided which
+		st.Research.Detail.Community.Item = defaultItem(c.Claim, idx.byCVE[cve])
 		st.Research.Detail.Community.Default = true
 		for _, x := range ids {
 			if says(i, x) == verdict {
@@ -618,6 +624,21 @@ func communityReading(idx *communityIndex, cve string, id CheckID, units []check
 	}
 	st.Key = st.identity()
 	return st, true
+}
+
+// defaultItem is the key a default's reading stands on (CommunityResearch.Item): the default's own claim key and the keys of every range
+// of the same CVE, product and scheme the feed carries (claims), of any page. Where a default applies depends on those ranges (the page's
+// own list, and the trains any range ends on: defaultApplies), so a later feed that adds, corrects or drops one of them no longer
+// carries the key: the reading is withdrawn and its line read again (markShared).
+func defaultItem(d communityfeed.Claim, claims []communityfeed.FeedClaim) string {
+	keys := []string{communityfeed.ClaimKey(d)}
+	for _, c := range claims {
+		if c.Scope == communityfeed.ScopeRange && c.CVE == d.CVE && c.Product == d.Product && c.Scheme == d.Scheme {
+			keys = append(keys, communityfeed.ClaimKey(c.Claim))
+		}
+	}
+	slices.Sort(keys[1:])
+	return hashHex("default1\x1f" + strings.Join(keys, "\x1f"))
 }
 
 // statusVerdict is the verdict a claim's status gives a version it speaks for.
@@ -1199,13 +1220,15 @@ func communityProofs(st LineStatement, id CheckID) (ps []Proof, line, ver, schem
 		Src: ProofSource{Format: FormatCommunity, Publisher: prodCommunity, Ref: cmpNonEmpty(st.URL, communityfeed.RecordURL(st.CVE)),
 			Community: communityRef(st)}}
 	bounded := st.FixedIn != "" || st.Last != ""
+	isDefault := st.Research.Detail.Community != nil && st.Research.Detail.Community.Default
 	switch {
 	case verdict == VerdictNotAffected && st.Status == StatementFixed && bounded:
 		p.Says, vs.Ranges = SaysNotAffected, []Span{{From: st.FixedIn}}
 		if st.FixedIn == "" {
 			vs.Ranges = []Span{{From: st.Last, FromExcl: true}}
 		}
-	case verdict == VerdictNotAffected && st.Status == StatementNotAffected && bounded: // a range the page states not affected: its own span
+	case verdict == VerdictNotAffected && st.Status == StatementNotAffected && !isDefault && (bounded || st.Introduced != ""):
+		// a range the page states not affected: its own span, an open one ("5.0 and later") from its start
 		p.Kind, p.Says, vs.Ranges = ProofStatedUnaffected, SaysNotAffected, []Span{{From: st.Introduced, To: st.FixedIn}}
 		if st.FixedIn == "" {
 			vs.Ranges = []Span{{From: st.Introduced, To: st.Last, ToIncl: st.Last != ""}}

@@ -221,6 +221,24 @@ func TestCommunity_AnUnaffectedRangeIsAProposalForItsOwnVersions(t *testing.T) {
 	if n, _, _, _ := quillReceiver(t, "116.5.0", unaffected); n != 0 {
 		t.Errorf("outside: applied %d, want nothing", n)
 	}
+	// an open range ("117.0 and later"): its proof starts at its start, never every version of the line
+	openRange := quillFact(t, communityfeed.StatusUnaffected, communityfeed.ScopeRange, "117.0", "", "", "https://quillfeather.example/security/notes",
+		"Quillfeather Mail 117.0 and later releases are not affected.", 2)
+	n, verdict, _, e = quillReceiver(t, "117.2.0", openRange)
+	if n != 1 || verdict != VerdictNotAffected {
+		t.Fatalf("open range: applied %d, verdict %q", n, verdict)
+	}
+	if sts, err = statementsOf(t.Context(), e.svc.rd(t.Context()), []string{cveQuill}); err != nil || len(sts) != 1 {
+		t.Fatalf("readings %d %v", len(sts), err)
+	}
+	id = CheckID{Product: sts[0].Product, Line: sts[0].Line, Version: "117.2.0", Record: sts[0].RecordHash}
+	if ps, _, _, _ := communityProofs(sts[0], id); len(ps) != 1 || ps[0].Kind != ProofStatedUnaffected || ps[0].Scope.Versions.Every ||
+		len(ps[0].Scope.Versions.Ranges) != 1 || ps[0].Scope.Versions.Ranges[0] != (Span{From: "117.0"}) {
+		t.Errorf("open range proof %+v: want the span from 117.0", ps)
+	}
+	if n, _, _, _ := quillReceiver(t, "116.9.0", openRange); n != 0 {
+		t.Errorf("before the open range: applied %d, want nothing", n)
+	}
 	affected := quillFact(t, communityfeed.StatusAffected, communityfeed.ScopeRange, "116.0", "116.5", "", "",
 		"Quillfeather Mail 116.0 is affected; 116.5 fixes it.", 1)
 	for _, order := range [][]communityfeed.FeedClaim{{unaffected, affected}, {affected, unaffected}} {
@@ -298,5 +316,53 @@ func TestCommunity_AReadingWhoseQuoteWasNotFoundGivesNoRange(t *testing.T) {
 	st.QuoteFound, st.Research.QuoteCheck = true, QuoteNotFound
 	if c, ok := shareClaim(st, CVERecordText{Modified: quillModified}); ok {
 		t.Errorf("a reading whose quote check failed gave %+v", c)
+	}
+}
+
+// A default's reading stands on the product's ranges too: a later feed that adds a range (here of the same page, ending on the
+// version's train) withdraws it, its finding goes, and the line is read again from the new feed; the same feed again changes nothing.
+func TestCommunity_ADefaultsReadingIsWithdrawnWhenTheRangesChange(t *testing.T) {
+	t.Parallel()
+	pageRange := quillFact(t, communityfeed.StatusAffected, communityfeed.ScopeRange, "115", "115.12", "", "", quillSharedQuote, 2)
+	def := quillFact(t, communityfeed.StatusAffected, communityfeed.ScopeDefault, "", "", "", "", "Every other version of Quillfeather Mail is affected.", 1)
+	n, verdict, open, e := quillReceiver(t, "120.4.0", pageRange, def)
+	if n != 1 || verdict != VerdictAffected || open != 1 {
+		t.Fatalf("setup: applied %d, verdict %q, %d findings", n, verdict, open)
+	}
+	withdrawn := func() int {
+		return e.count(`SELECT count(*) FROM fnd_line_research WHERE json_extract(detail, '$.community.withdrawn') IS NOT NULL`)
+	}
+	e.svc.SetCommunityFeed(t.Context(), "2", []communityfeed.FeedClaim{pageRange, def})
+	if _, err := e.svc.ApplyCommunity(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if withdrawn() != 0 || quillFindings(t, e) != 1 {
+		t.Fatalf("the same claims again: %d withdrawn, %d findings", withdrawn(), quillFindings(t, e))
+	}
+	sameTrain := quillFact(t, communityfeed.StatusAffected, communityfeed.ScopeRange, "120", "120.3", "", "", "Quillfeather Mail 120.3 fixes the issue.", 1)
+	e.svc.SetCommunityFeed(t.Context(), "3", []communityfeed.FeedClaim{pageRange, def, sameTrain})
+	if _, err := e.svc.ApplyCommunity(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if withdrawn() != 1 || quillFindings(t, e) != 0 {
+		t.Errorf("a new range on the version's train: %d withdrawn, %d findings; want the default's reading withdrawn and its finding gone",
+			withdrawn(), quillFindings(t, e))
+	}
+}
+
+// A claim's page with a query (an address the model wrote, such as a vendor's search for the installed release) is kept only when that
+// exact address is a reference of the CVE record.
+func TestProductClaims_AnAddressWithAQueryOnlyWhenTheRecordCitesIt(t *testing.T) {
+	t.Parallel()
+	git := productid.Key("Git", "Git")
+	quote := "All versions of Git before 2.55.4 are affected."
+	search := "https://vendor.example.com/search?q=Git+2.55.3"
+	ans := ResearchAnswer{Model: "gpt-5", Claims: []AnswerClaim{{Status: communityfeed.StatusAffected, Fixed: "2.55.4", URL: search, Quote: quote, QuoteCheck: QuoteTool}}}
+	if got := researchClaims("CVE-2026-82002", git, CVERecordText{Modified: quillModified}, ans, t0); len(got) != 0 {
+		t.Errorf("a search address was kept: %v", claimBounds(got))
+	}
+	rec := CVERecordText{Modified: quillModified, Refs: []RefLink{{URL: search}}}
+	if got := researchClaims("CVE-2026-82002", git, rec, ans, t0); len(got) != 1 || got[0].URL != search {
+		t.Errorf("an address the record cites was dropped: %v", claimBounds(got))
 	}
 }

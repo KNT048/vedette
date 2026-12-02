@@ -169,11 +169,17 @@ type ResearchVerdict struct {
 	// ProductClaims are the version ranges the sources state for the product on every release train, and DefaultStatus what a source
 	// says of the versions it does not list (ClaimUnknown unless one says it), with its sentence and page: only when the request asks
 	// (ResearchRequest.ProductClaims), each quote checked by the box (checkClaims); DefaultCheck is where it found DefaultQuote.
-	ProductClaims []ProductClaim `json:"product_claims,omitempty"`
-	DefaultStatus string         `json:"default_status,omitempty"`
-	DefaultURL    string         `json:"default_url,omitempty"`
-	DefaultQuote  string         `json:"default_quote,omitempty"`
+	ProductClaims []ProductClaim `json:"-"`
+	DefaultStatus string         `json:"-"`
+	DefaultURL    string         `json:"-"`
+	DefaultQuote  string         `json:"-"`
 	DefaultCheck  string         `json:"-"`
+	// The claims' fields as the model wrote them, read one by one (tidyClaims): a malformed claim or default is dropped alone and
+	// never refuses the answer, whose verdict always stands.
+	RawClaims       json.RawMessage `json:"product_claims,omitempty"`
+	RawDefault      json.RawMessage `json:"default_status,omitempty"`
+	RawDefaultURL   json.RawMessage `json:"default_url,omitempty"`
+	RawDefaultQuote json.RawMessage `json:"default_quote,omitempty"`
 }
 
 // The grounds of an answer (ResearchVerdict.Ground).

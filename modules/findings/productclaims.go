@@ -1,6 +1,7 @@
 package findings
 
 import (
+	"net/url"
 	"slices"
 	"time"
 
@@ -32,7 +33,7 @@ func researchClaims(cve, product string, rec CVERecordText, ans ResearchAnswer, 
 	var ranges, defaults []communityfeed.Claim
 	dropped := map[string]bool{} // the pages a range of which was dropped
 	for _, a := range ans.Claims {
-		c, page, ok := answerRange(base, canon, a)
+		c, page, ok := answerRange(base, canon, a, rec.Refs)
 		if !ok {
 			dropped[page] = true
 			continue
@@ -42,7 +43,7 @@ func researchClaims(cve, product string, rec CVERecordText, ans ResearchAnswer, 
 	if d := ans.Default; defaultStated(d) {
 		c := base
 		c.Status, c.Scope, c.QuoteCheck, c.Quote = d.Status, communityfeed.ScopeDefault, d.QuoteCheck, communityfeed.ClipQuote(d.Quote)
-		if u, ok := claimURL(cve, d.URL); ok && (d.QuoteCheck == QuoteTool || d.QuoteCheck == QuoteDigest) {
+		if u, ok := claimURL(cve, d.URL, rec.Refs); ok && (d.QuoteCheck == QuoteTool || d.QuoteCheck == QuoteDigest) {
 			c.URL = u
 			defaults = append(defaults, c)
 		}
@@ -59,6 +60,14 @@ func researchClaims(cve, product string, rec CVERecordText, ans ResearchAnswer, 
 	return out
 }
 
+// recordPage is a stored claim's page as claimURL reads it: "" for the CVE record's own page.
+func recordPage(cve, u string) string {
+	if u == communityfeed.RecordURL(cve) {
+		return ""
+	}
+	return u
+}
+
 func defaultStated(d AnswerClaim) bool {
 	return d.Status == communityfeed.StatusAffected || d.Status == communityfeed.StatusUnaffected
 }
@@ -66,9 +75,9 @@ func defaultStated(d AnswerClaim) bool {
 // answerRange is one range of the answer as a claim: its status, its page (the CVE record's page for the digest), its quote as the
 // wire cuts it, found by the box among what the research read, and its bounds canonical in the scheme (canon) with the start the quote
 // names (rangeStart). page is the claim's page whether or not it is kept; ok false when it fails any of it.
-func answerRange(base communityfeed.Claim, canon func(string) string, a AnswerClaim) (c communityfeed.Claim, page string, ok bool) {
+func answerRange(base communityfeed.Claim, canon func(string) string, a AnswerClaim, refs []RefLink) (c communityfeed.Claim, page string, ok bool) {
 	c = base
-	page, okURL := claimURL(c.CVE, a.URL)
+	page, okURL := claimURL(c.CVE, a.URL, refs)
 	if !okURL || a.Status != communityfeed.StatusAffected && a.Status != communityfeed.StatusUnaffected ||
 		a.QuoteCheck != QuoteTool && a.QuoteCheck != QuoteDigest {
 		return c, page, false
@@ -100,12 +109,23 @@ func answerRange(base communityfeed.Claim, canon func(string) string, a AnswerCl
 }
 
 // claimURL is the page a claim cites: the CVE record's page for a quote of the record (""), else the page's public address
-// (communityfeed.PublicURL), ok false when it has none.
-func claimURL(cve, u string) (string, bool) {
+// (communityfeed.PublicURL), ok false when it has none. An address with a query is cited only when it is itself a reference of the CVE
+// record (refs): a page the research's fetch tool opened by an address the model wrote (a vendor's search for the installed release)
+// could carry this box's own product and version in its query.
+func claimURL(cve, u string, refs []RefLink) (string, bool) {
 	if u == "" {
 		return communityfeed.RecordURL(cve), true
 	}
-	return communityfeed.PublicURL(u)
+	out, ok := communityfeed.PublicURL(u)
+	if !ok {
+		return "", false
+	}
+	if p, err := url.Parse(out); err != nil || p.RawQuery != "" || p.ForceQuery {
+		if err != nil || !slices.ContainsFunc(refs, func(r RefLink) bool { ref, ok := communityfeed.PublicURL(r.URL); return ok && ref == out }) {
+			return "", false
+		}
+	}
+	return out, true
 }
 
 // rangeStart sets the start of range c, whose end (canonical, "" for an open range), scheme and quote are set: intro (canonical, ""
@@ -168,7 +188,8 @@ func productClaims(st LineStatement, rec CVERecordText) []communityfeed.Claim {
 			Scope: rc.Scope, Introduced: rc.Introduced, Fixed: rc.Fixed, LastAffected: rc.LastAffected}, URL: rc.URL, Quote: rc.Quote,
 			QuoteCheck: rc.QuoteCheck, Model: communityfeed.ModelFamily(st.Model), ResearchedAt: communityfeed.Day(st.AskedAt),
 			RecordModified: communityfeed.RecordTime(rec.Modified)}
-		ok := rc.Scheme == scheme && !recordRow(rec, rc.Quote) && communityfeed.Sendable(c)
+		_, okURL := claimURL(st.CVE, recordPage(st.CVE, rc.URL), rec.Refs)
+		ok := okURL && rc.Scheme == scheme && !recordRow(rec, rc.Quote) && communityfeed.Sendable(c)
 		switch {
 		case rc.Scope == communityfeed.ScopeDefault:
 			if ok {

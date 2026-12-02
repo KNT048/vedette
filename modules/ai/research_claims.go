@@ -1,7 +1,9 @@
 package ai
 
 import (
+	"encoding/json"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/knt048/vedette/core/pagetext"
 )
@@ -63,27 +65,42 @@ const researchClaimsProps = `"product_claims":{"type":"array","items":{"type":"o
 // researchClaimsMaxTokens is the answer's room when it carries the claims: up to 16 quotes of 300 characters on top of the verdict.
 const researchClaimsMaxTokens = 12000
 
-// tidyClaims is the answer's claims as the box reads them (checkResearchVerdict): only the entries with a known status and fields
-// within twice what the task asks for, at most MaxProductClaims; a default status other than affected or unaffected is unknown. A
-// wrong entry drops alone: the verdict stands.
+// tidyClaims reads the answer's claims (checkResearchVerdict) from the fields as the model wrote them, one entry at a time: only an
+// entry that decodes strictly (the six keys, strings), with a known status and fields within twice what the task asks for, at most
+// MaxProductClaims; a default that is not a plain string of affected or unaffected, or whose page or sentence is no plain string, is
+// unknown. A wrong entry drops alone: the verdict stands.
 func tidyClaims(v *ResearchVerdict) {
-	kept := v.ProductClaims[:0]
-	for _, c := range v.ProductClaims {
-		if len(kept) == MaxProductClaims {
+	v.ProductClaims, v.DefaultCheck = nil, ""
+	var entries []json.RawMessage
+	if len(v.RawClaims) > 0 && json.Unmarshal(v.RawClaims, &entries) != nil {
+		entries = nil // not a list: no claims
+	}
+	for _, e := range entries {
+		if len(v.ProductClaims) == MaxProductClaims {
 			break
 		}
-		if c.Status != ClaimAffected && c.Status != ClaimUnaffected || len([]rune(c.Quote)) > 800 || len(c.URL) > 2000 ||
+		c, err := decodeAnswer[ProductClaim](string(e), nil)
+		if err != nil || c.Status != ClaimAffected && c.Status != ClaimUnaffected || utf8.RuneCountInString(c.Quote) > 800 || len(c.URL) > 2000 ||
 			len(c.Introduced) > 200 || len(c.Fixed) > 200 || len(c.LastAffected) > 200 {
 			continue
 		}
-		c.QuoteCheck = ""
-		kept = append(kept, c)
+		v.ProductClaims = append(v.ProductClaims, c)
 	}
-	v.ProductClaims = kept
-	if v.DefaultStatus != ClaimAffected && v.DefaultStatus != ClaimUnaffected || len([]rune(v.DefaultQuote)) > 800 || len(v.DefaultURL) > 2000 {
+	str := func(raw json.RawMessage) (string, bool) {
+		var s string
+		if len(raw) == 0 {
+			return "", true
+		}
+		return s, json.Unmarshal(raw, &s) == nil
+	}
+	status, okS := str(v.RawDefault)
+	u, okU := str(v.RawDefaultURL)
+	quote, okQ := str(v.RawDefaultQuote)
+	v.DefaultStatus, v.DefaultURL, v.DefaultQuote = status, u, quote
+	if !okS || !okU || !okQ || status != ClaimAffected && status != ClaimUnaffected || utf8.RuneCountInString(quote) > 800 || len(u) > 2000 {
 		v.DefaultStatus, v.DefaultURL, v.DefaultQuote = ClaimUnknown, "", ""
 	}
-	v.DefaultCheck = ""
+	v.RawClaims, v.RawDefault, v.RawDefaultURL, v.RawDefaultQuote = nil, nil, nil, nil
 }
 
 // checkClaims cleans the answer's claims and looks each quote up in what this research read (claimQuoteCheck). A claim on a page the
@@ -119,9 +136,11 @@ func (r *researchRun) checkClaims(req ResearchRequest, v *ResearchVerdict) {
 	}
 }
 
-// claimQuoteCheck is where the box finds a claim's quote among what this research already read, never on a new fetch: a quote of the
-// digest (url "") in the CVE record's digest alone, one by line; a quote of a page in that page's own text when the box read it, else
-// in the text the provider's tools returned (citedTools).
+// claimQuoteCheck is where the box finds a claim's quote among what this research already read, never on a new fetch, and only in the
+// cited page's own text: a quote of the digest (url "") in the CVE record's digest alone, by line; a quote of a page in the text the
+// box read of that very address (a reference page it fetched with status ok, by line; the page its fetch tool read) or the provider's
+// own fetch of it (a fetched document of that address). A search result's snippet or another page's text never counts: a claim names
+// its page as the place that states it.
 func (r *researchRun) claimQuoteCheck(req ResearchRequest, quote, url string) string {
 	q, ok := foldedQuote(quote)
 	if !ok {
@@ -133,7 +152,24 @@ func (r *researchRun) claimQuoteCheck(req ResearchRequest, quote, url string) st
 		}
 		return QuoteNotFound
 	}
-	if _, ok := quoteIn(q, citedTools(req, r, url), false); ok {
+	var boxCopies, fetched []string
+	for _, p := range req.Pages {
+		if p.URL == url && p.Status == "ok" {
+			boxCopies = append(boxCopies, p.Text)
+		}
+	}
+	if t, ok := r.byURL[url]; ok {
+		fetched = append(fetched, t)
+	}
+	for _, p := range r.read {
+		if p.URL == url && p.Status == "ok" {
+			fetched = append(fetched, p.Text)
+		}
+	}
+	if _, ok := quoteIn(q, boxCopies, true); ok {
+		return QuoteTool
+	}
+	if _, ok := quoteIn(q, fetched, false); ok {
 		return QuoteTool
 	}
 	return QuoteNotFound

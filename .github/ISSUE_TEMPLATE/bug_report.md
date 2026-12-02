@@ -24,9 +24,10 @@ Do not paste secrets, API keys, tokens, or real customer data.
 
 ## Environment
 
-- Vedette version / commit:
+- Vedette version (shown under Settings › Updates) or commit:
 - Install type: appliance / container-only / dev (`make dev`)
-- OS (for appliance): Debian 12 / Ubuntu 24.04 / other
+- Update channel (appliance): stable / beta
+- OS (for appliance): Ubuntu 26.04 / Ubuntu 24.04 / Debian 13
 - Browser (for UI bugs):
 - Modules enabled:
 

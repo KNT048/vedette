@@ -83,7 +83,7 @@ describe('the shared research relay address', () => {
       await u.click(screen.getByRole('button', { name: 'Continue' }))
       expect(await screen.findByRole('checkbox', { name: /Share what my AI researches about products/ })).toBeChecked()
       expect(await screen.findByTestId('setup-share-to')).toHaveTextContent(url
-        ? `Sent at most once a day to the Vedette project's relay, ${url}. Untick the box and nothing is sent.`
+        ? `Sent at most once a day to the Vedette project's relay, ${url}. It publishes what it accepts as a public file in github.com/KNT048/vedette-feed. Untick the box and nothing is sent.`
         : 'This version has no relay address built in, so nothing is sent until an administrator sets one under Settings → Privacy.')
       unmount()
     }
@@ -106,6 +106,6 @@ describe('the shared research relay address', () => {
     await u.click(screen.getByRole('checkbox', { name: /I confirm these ranges belong to my company/ }))
     await u.click(screen.getByRole('button', { name: 'Continue' }))
     expect(await screen.findByRole('checkbox', { name: /Share what my AI researches about products/ })).toBeChecked()
-    expect(await screen.findByTestId('setup-share-to')).toHaveTextContent("Sends to the Vedette project's relay. Untick the box and nothing is sent.")
+    expect(await screen.findByTestId('setup-share-to')).toHaveTextContent("Sends to the Vedette project's relay. It publishes what it accepts as a public file in github.com/KNT048/vedette-feed. Untick the box and nothing is sent.")
   })
 })

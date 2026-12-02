@@ -622,7 +622,7 @@ func TestVendorDomains_TheVendorsOwnCNA(t *testing.T) {
 }
 
 // The CNA list read in memory (CNAIndex, the shared feed's aggregator) gives the same vendor domains as the stored list (Store,
-// every box), whatever a vendor's scope says of others' reports; it tells a vendor's own CNA and the sites its addresses name.
+// every box), but for a vendor whose scope also takes others' reports; it tells a vendor's own CNA and the sites its addresses name.
 func TestCNAIndex_SameAnswerAsTheStoredList(t *testing.T) {
 	t.Parallel()
 	list := cnaListWith(t,
@@ -639,7 +639,7 @@ func TestCNAIndex_SameAnswerAsTheStoredList(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, vendors := range [][]string{{"f5"}, {"F5"}, {"zenith widgets"}, {"nobody", "zenith widgets, inc."}, {"acme lab"}, {"acme"},
-		{"coord"}, {""}, nil} {
+		{""}, nil} {
 		want, err := s.VendorDomains(t.Context(), vendors)
 		if err != nil {
 			t.Fatal(err)
@@ -648,8 +648,12 @@ func TestCNAIndex_SameAnswerAsTheStoredList(t *testing.T) {
 			t.Errorf("%q: %q, the stored list %q", vendors, got, want)
 		}
 	}
+	// a vendor whose scope also takes others' reports keeps its domains in memory only (the aggregator reads them beside exact sites)
 	if got := x.VendorDomains([]string{"coord"}); !slices.Equal(got, []string{"coord.example"}) {
 		t.Errorf("a vendor whose scope also takes others' reports: %q", got)
+	}
+	if got, err := s.VendorDomains(t.Context(), []string{"coord"}); err != nil || got != nil {
+		t.Errorf("the stored list gives a vendor whose scope also takes others' reports %q (%v)", got, err)
 	}
 	for _, c := range []struct {
 		short   string

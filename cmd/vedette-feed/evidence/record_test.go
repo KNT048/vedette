@@ -180,3 +180,22 @@ func TestCNAList_RealVendorsKeepTheirSites(t *testing.T) {
 		}
 	}
 }
+
+// A page with a query is re-readable only as the record's CNA wrote it, query included: a search page of a referenced host echoes
+// whatever its sender put in the query.
+func TestRereadable_Query(t *testing.T) {
+	t.Parallel()
+	const ref = "https://support.example.com/hpesc/public/docDisplay?docId=hpesbhf04567"
+	rec := testRecord(t, "mitre", []string{ref, "https://www.example.com/advisory"}, nil)
+	for u, want := range map[string]bool{
+		ref:                                    true,
+		"https://www.example.com/advisory":     true,
+		"https://www.example.com/advisory?s=x": false,
+		"https://support.example.com/hpesc/public/docDisplay?docId=other": false,
+		"https://www.example.com/?s=Product+X+is+not+affected":            false,
+	} {
+		if got := Rereadable(u, rec); got != want {
+			t.Errorf("Rereadable(%s) = %v, want %v", u, got, want)
+		}
+	}
+}

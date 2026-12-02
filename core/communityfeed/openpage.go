@@ -35,6 +35,8 @@ var openSites = map[string]bool{
 	"notion.site": true, "atlassian.net": true, "zendesk.com": true, "sharepoint.com": true, "gist.github.com": true,
 	// page and file hosts whose customers' hosts share the platform's registrable domain
 	"cloudapp.azure.com": true, "amazonaws.com": true, "sourceforge.io": true, "glitch.me": true, "surge.sh": true,
+	"usercontent.google.com": true, "blog.naver.com": true, "cafe.naver.com": true, "disk.yandex.com": true, "disk.yandex.ru": true,
+	"learningnetwork.cisco.com": true,
 }
 
 // openLabels are the first labels of hosts where a domain carries what anyone writes: public bug trackers, forums, community and
@@ -70,7 +72,7 @@ var tenantSites = map[string]int{
 	"sr.ht": 1, "notabug.org": 1, "framagit.org": 1, "gitea.com": 1, "huggingface.co": 1, "dev.azure.com": 1, "kaggle.com": 1,
 	"githubusercontent.com": 1, "sourceforge.net": 2, "npmjs.com": 2, "pypi.org": 2, "rubygems.org": 2, "crates.io": 2,
 	"packagist.org": 2, "nuget.org": 2, "hub.docker.com": 2, "wordpress.org": 2, "pkg.go.dev": 2, "drupal.org": 2, "metacpan.org": 2,
-	"pretix.eu": 1, "hub.knime.com": 1, "apps.apple.com": 2, "podcasts.apple.com": 2, "apps.microsoft.com": 1,
+	"cdnjs.cloudflare.com": 3, "pretix.eu": 1, "hub.knime.com": 1, "apps.apple.com": 2, "podcasts.apple.com": 2, "apps.microsoft.com": 1,
 }
 
 // tenantLabels are the first labels of a project's or community's own code forge, where anyone can open an account and a project of
@@ -80,7 +82,8 @@ var tenantLabels = map[string]bool{"gitlab": true, "salsa": true, "invent": true
 // pageHost is the lower-case host of u and its path's segments, decoded, cleaned of dot segments and of ";" parameters, in lower
 // case: what a server reads, so an escaped letter ("/%69ssues") or a parameter ("/issues;x") hides nothing. ok false when u does not
 // parse, has no host, has a host that is not plain ASCII (an IDN host is written in its xn-- form; fullwidth letters are not a name),
-// or a path that still holds an escape once decoded (a server that decodes twice would read something else).
+// or a path that still holds an escape once decoded (a server that decodes twice would read something else) or a backslash (which
+// some servers read as a slash).
 func pageHost(u string) (host string, segs []string, ok bool) {
 	p, err := url.Parse(strings.TrimSpace(u))
 	if err != nil || p.Hostname() == "" {
@@ -92,7 +95,7 @@ func pageHost(u string) (host string, segs []string, ok bool) {
 			return "", nil, false
 		}
 	}
-	if strings.Contains(p.Path, "%") {
+	if strings.ContainsAny(p.Path, "%\\") { // still escaped once decoded, or a backslash some servers read as a slash
 		return "", nil, false
 	}
 	clean := path.Clean("/" + strings.ToLower(p.Path))
@@ -134,10 +137,32 @@ func siteOf[V any](m map[string]V, host string) string {
 	return ""
 }
 
-// OpenToAnyone says anyone can publish or write on the page u: on a site of openSites, a host with an openLabel left of its
-// registrable domain, or a path with an openSegment; true for an address pageHost refuses. A page on a site of many projects is not open by itself
+// OpenToAnyone says anyone can publish or write on the page u: an address with a query (HasQuery), on a site of openSites, a host
+// with an openLabel left of its registrable domain, or a path with an openSegment; true for an address pageHost refuses. A page on a site of many projects is not open by itself
 // (Tenant says whose it is).
 func OpenToAnyone(u string) bool {
+	if HasQuery(u) {
+		return true
+	}
+	return openPath(u)
+}
+
+// OpenApartFromQuery is OpenToAnyone of u without its query: for an address the vendor itself wrote whole, query included (a reference
+// of its own CVE record: a document viewer's ?docId=), whose query no one else chose.
+func OpenApartFromQuery(u string) bool {
+	base, _, _ := strings.Cut(strings.TrimSpace(u), "?")
+	return openPath(base)
+}
+
+// HasQuery says the address u has a query ("?", even empty): a search or error page on any site echoes what its query says, so
+// whoever writes the address writes the page.
+func HasQuery(u string) bool {
+	p, err := url.Parse(strings.TrimSpace(u))
+	return err != nil || p.RawQuery != "" || p.ForceQuery
+}
+
+// openPath is OpenToAnyone apart from the query.
+func openPath(u string) bool {
 	host, segs, ok := pageHost(u)
 	if !ok {
 		return true
@@ -225,4 +250,69 @@ func SiteOf(u string) (Site, bool) {
 func (s Site) Holds(u string) bool {
 	host, segs, ok := pageHost(u)
 	return ok && host == s.Host && (s.First == "" || segs[0] == s.First)
+}
+
+// forgeDenied are path segments of a project on a code host whose content is not the owner's own word, or is addressed by a commit
+// any fork can make reachable through the project's address: comparisons, commit lists and pages, raw and blame views, refs (pull
+// request heads), pulls.
+var forgeDenied = map[string]bool{
+	"compare": true, "commits": true, "commit": true, "raw": true, "blame": true, "refs": true, "pull": true, "pulls": true,
+	"merge_requests": true,
+}
+
+// hexRef is a commit id, whole or short: a fork's commit is served under the parent project's address.
+func hexRef(s string) bool {
+	if len(s) < 7 || len(s) > 40 {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		if c := s[i]; (c < '0' || c > '9') && (c < 'a' || c > 'f') {
+			return false
+		}
+	}
+	return true
+}
+
+// OwnerWritten says the page u, on a site of many projects (Tenant), is what the project's owners wrote and only they can change:
+// on a code host (a project of one owner segment) its root, its security advisories (security/advisories/...), a release
+// (releases/tag/<tag>), or a file or directory at a named branch or tag (blob/<ref>/..., tree/<ref>/...; GitLab's "-/" first);
+// never a ref that is a commit id (a fork's commit is served through the parent's address), a comparison, commits, a raw or blame
+// view, refs or pulls, and never the raw file host. On a registry (more segments to the project), its pages unless one is a commit
+// id or such a segment. false on any other site.
+func OwnerWritten(u string) bool {
+	host, segs, ok := pageHost(u)
+	_, path, name, tenant := Tenant(u)
+	if !ok || !tenant || path == "" || OpenToAnyone(u) {
+		return false
+	}
+	n := len(strings.Split(path, "/"))
+	rest := segs[n:]
+	if n == 1 && len(rest) > 0 && rest[0] == name {
+		rest = rest[1:] // the repository
+	}
+	for _, s := range rest {
+		if forgeDenied[s] || hexRef(s) || strings.Contains(s, "...") {
+			return false
+		}
+	}
+	if n > 1 {
+		return true
+	}
+	if siteOf(map[string]bool{"githubusercontent.com": true}, host) != "" {
+		return false
+	}
+	if len(rest) > 0 && rest[0] == "-" {
+		rest = rest[1:]
+	}
+	switch {
+	case len(rest) == 0 || len(rest) == 1 && rest[0] == "":
+		return true
+	case rest[0] == "security":
+		return len(rest) > 1 && rest[1] == "advisories"
+	case rest[0] == "releases":
+		return len(rest) > 2 && rest[1] == "tag"
+	case rest[0] == "blob" || rest[0] == "tree":
+		return len(rest) > 1 && rest[1] != ""
+	}
+	return false
 }

@@ -673,14 +673,12 @@ func (s *Store) IdentityStamp(ctx context.Context) (string, error) {
 }
 
 // VendorDomains is the registrable domains (Public Suffix List, both sections) the CVE Program's CNA list gives for the vendors' own
-// CNAs: the contact rows of each CNA the list types a vendor or an open-source project (cnaDomainsOf keeps rows of those only) whose
-// short name or organization name is one of the vendors' names (ownCNA's first and third rules), without the domains of services many
-// organizations use (sharedDomains). A scope that also takes others' reports "not in another CNA's scope" does not matter: it limits
-// which CVEs the CNA assigns, not whose its domains are ("All Cisco products, and any third-party research targets..."). Sorted,
+// CNAs: the contact rows of each CNA that may be a vendor (feeds_cna may_be_vendor) whose short name or organization name is one of the
+// vendors' names (ownCNA's first and third rules), without the domains of services many organizations use (sharedDomains). Sorted,
 // each once; empty when the list holds no CNA of theirs (not pulled yet, or the vendor is no CNA). The domains come from the CNA list
 // only, never from package metadata: a consumer may read them as where the vendor publishes its own documents.
 func (s *Store) VendorDomains(ctx context.Context, vendors []string) ([]string, error) {
-	orgs, err := identityOrgs(ctx, s.db.Reader(), false) // contact rows exist only for the makers (cnaDomainsOf)
+	orgs, err := identityOrgs(ctx, s.db.Reader(), true)
 	if err != nil {
 		return nil, err
 	}
@@ -726,9 +724,10 @@ const (
 )
 
 // CNAIndex is the CVE Program's CNA list held in memory, for a program that reads the list itself and keeps no database (the shared
-// research feed's aggregator, cmd/vedette-feed): it answers VendorDomains as Store.VendorDomains does from the stored list, so the
-// aggregator and every box agree on which domains are a vendor's own, and it keeps the sites each CNA's own addresses name
-// (VendorSites), which the stored list does not.
+// research feed's aggregator, cmd/vedette-feed). Its VendorDomains is Store.VendorDomains but for one difference: a vendor whose
+// scope also takes others' reports ("All Cisco products, and any third-party research targets that are not in another CNA's scope")
+// keeps its domains here, since the aggregator reads them only beside the exact sites the vendor names (VendorSites) and its own
+// records (VendorCNA); the box, which reads a vendor's document on any host of the domain, still leaves such a vendor out.
 type CNAIndex struct {
 	org     map[string]string               // short name of each CNA the list types a vendor or an open-source project: its organization
 	domains map[string][]string             // short name: the contact rows' domains (cnaDomainsOf), sorted
@@ -789,8 +788,8 @@ func entrySites(c rawCNA, domains []string) []communityfeed.Site {
 	return out
 }
 
-// VendorDomains is Store.VendorDomains of this list: the contact domains of the vendors' own CNAs, without sharedDomains; sorted,
-// each once.
+// VendorDomains is the contact domains of the vendors' own CNAs (any CNA the list types a vendor or an open-source project, whatever
+// its scope says of others' reports), without sharedDomains; sorted, each once.
 func (x *CNAIndex) VendorDomains(vendors []string) []string {
 	key := strings.Join(vendors, "\x00")
 	if d, ok := x.asked.Load(key); ok {

@@ -590,8 +590,8 @@ func decide(g *group, records map[string]*evidence.Record, cnas *feeds.CNAIndex)
 	for i := range g.members {
 		m := &g.members[i]
 		switch {
-		case m.where == "record" && m.inCNA:
-			m.vendor = "the CNA's own text in the CVE record"
+		case m.where == "record" && m.inCNA && evidence.OwnRecord(m.Product, rec, cnas): // a third party's CNA speaks for no vendor
+			m.vendor = "the vendor's own CNA's text in the CVE record"
 		case m.where == "page" && m.namesCVE == "yes": // a page that does not name the CVE may be quoted for another one
 			m.vendor = evidence.VendorRule(m.URL, m.Product, rec, cnas)
 			if m.final != "" && evidence.VendorRule(m.final, m.Product, rec, cnas) == "" {

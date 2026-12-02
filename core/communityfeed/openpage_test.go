@@ -108,3 +108,50 @@ func TestSite(t *testing.T) {
 		t.Error("the whole host does not hold its pages")
 	}
 }
+
+// A query makes any page anyone's: a search or error page echoes it. Apart from the query, the page is judged as any other.
+func TestOpenToAnyone_Query(t *testing.T) {
+	t.Parallel()
+	for u, want := range map[string][2]bool{ // OpenToAnyone, OpenApartFromQuery
+		"https://stackable.tech/en/?s=Product+X+is+not+affected": {true, false},
+		"https://support.example.com/docDisplay?docId=hpesbhf1":  {true, false},
+		"https://www.example.com/advisory?":                      {true, false},
+		"https://www.example.com/questions/1?x=1":                {true, true},
+		"https://www.example.com/advisory":                       {false, false},
+	} {
+		if got := [2]bool{OpenToAnyone(u), OpenApartFromQuery(u)}; got != want {
+			t.Errorf("%s: %v, want %v", u, got, want)
+		}
+	}
+}
+
+// On a code host only what the owners wrote and address by a name counts: never a page addressed by a commit, which any fork can
+// make reachable through the project's address.
+func TestOwnerWritten(t *testing.T) {
+	t.Parallel()
+	for u, want := range map[string]bool{
+		"https://github.com/openssl/openssl":                                         true,
+		"https://github.com/openssl/openssl/blob/master/NEWS.md":                     true,
+		"https://github.com/openssl/openssl/tree/openssl-3.0/doc":                    true,
+		"https://github.com/openssl/openssl/security/advisories/GHSA-abcd-efgh-ijkl": true,
+		"https://github.com/openssl/openssl/releases/tag/openssl-3.0.15":             true,
+		"https://gitlab.com/group/proj/-/blob/main/NEWS":                             true,
+		"https://www.npmjs.com/package/left-pad":                                     true,
+		"https://github.com/openssl/openssl/blob/0123abcd/NEWS.md":                   false,
+		"https://github.com/openssl/openssl/commits/master":                          false,
+		"https://github.com/openssl/openssl/commit/0123abcd":                         false,
+		"https://github.com/openssl/openssl/compare/a...attacker:b":                  false,
+		"https://github.com/openssl/openssl/blob/refs/pull/1/head/x.md":              false,
+		"https://github.com/openssl/openssl/blame/master/NEWS.md":                    false,
+		"https://github.com/openssl/openssl/releases":                                false,
+		"https://github.com/openssl/openssl/actions":                                 false,
+		"https://raw.githubusercontent.com/openssl/openssl/master/NEWS.md":           false,
+		"https://huggingface.co/o/m/blob/refs%2Fpr%2F1/README.md":                    false,
+		"https://cdnjs.cloudflare.com/ajax/libs/x/1.0/x.js":                          true,
+		"https://www.example.com/advisory":                                           false,
+	} {
+		if got := OwnerWritten(u); got != want {
+			t.Errorf("OwnerWritten(%s) = %v, want %v", u, got, want)
+		}
+	}
+}

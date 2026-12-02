@@ -147,10 +147,10 @@ func sameTenant(a, b string) bool {
 }
 
 // Rereadable says a receiving box can re-read the page u to check a shared quote (it is on a host the CVE record references) and no
-// sender can write on it: not a page anyone can publish or write on (communityfeed.OpenToAnyone), and on a site of many projects the
-// project of a reference.
+// sender can write on it: not a page anyone can publish or write on (communityfeed.OpenToAnyone; an address with a query only when it
+// is a reference of the record's CNA, query included: wroteWhole), and on a site of many projects the project of a reference.
 func Rereadable(u string, rec *Record) bool {
-	if rec == nil || !rec.hosts[HostOf(u)] || communityfeed.OpenToAnyone(u) {
+	if rec == nil || !rec.hosts[HostOf(u)] || communityfeed.OpenToAnyone(u) && !rec.wroteWhole(u) {
 		return false
 	}
 	if h, p, _, ok := communityfeed.Tenant(u); ok {
@@ -162,21 +162,24 @@ func Rereadable(u string, rec *Record) bool {
 // VendorRule says how the page u is the vendor's own word for a not affected item about product, "" when it is not. A page is the
 // vendor's only where the vendor itself says it publishes, never by its name alone:
 //   - A page anyone can publish or write on (communityfeed.OpenToAnyone: a forum, a question site, a wiki, a bug tracker, a hosting
-//     service, a marketplace) never is, whatever its host.
-//   - On a site of many projects (communityfeed.Tenant: a code host, a package registry, a model host) the page must be in a project
-//     named like the product (the CPE product or the purl's name) that the record's CNA gives as the product's repository
-//     (affected[].repo, collectionURL), or that a reference names when the record's CNA is the product vendor's own CNA: a third
-//     party's record also cites a researcher's or an attacker's repository, which speaks for no product.
+//     service, a marketplace, and any address with a query, which a search or error page echoes) never is, whatever its host; an
+//     address with a query only when the vendor's own CNA wrote it whole as a reference of its record (Record.wroteWhole).
+//   - On a site of many projects (communityfeed.Tenant: a code host, a package registry, a model host) only when the record's CNA is
+//     the product vendor's own: in a project named like the product (the CPE product or the purl's name) that the record gives as
+//     the product's repository (affected[].repo, collectionURL) or that one of its references names, and only on a page the owners
+//     wrote (communityfeed.OwnerWritten: never a page addressed by a commit, which a fork can serve through the project's address).
 //   - Elsewhere the page must be on a site (communityfeed.Site: an exact host, and the first segment of the path unless the vendor
 //     names the whole host) that the CVE Program's CNA list gives for the product vendor's own CNA (its advisories, policy and
 //     contact pages: cnas.VendorSites), or that a reference of the record names when the record's CNA is the vendor's own CNA
-//     (cnas.VendorCNA) and the reference is on one of the vendor's registrable domains (cnas.VendorDomains).
+//     (cnas.VendorCNA) and the reference is on one of the vendor's registrable domains (cnas.VendorDomains) or on the registrable
+//     domain named exactly as the vendor (namedDomain: fortiguard.fortinet.com of Fortinet's records, whose list entry gives only
+//     fortiguard.com).
 //
-// cnas is the list as the box reads it (feeds.CNAIndex); nil when it was not read, and then no page is. A domain the record merely
-// cites, a CNA that assigns for an ecosystem of others' products, and another host of the vendor's domain are not the vendor's word: such
-// a page counts only as a page the record references (Rereadable), where two boxes must agree.
+// cnas is the list as the aggregator reads it (feeds.CNAIndex); nil when it was not read, and then no page is. A domain the record
+// merely cites, a CNA that assigns for an ecosystem of others' products, and another host of the vendor's domain are not the vendor's
+// word: such a page counts only as a page the record references (Rereadable), where two boxes must agree.
 func VendorRule(u string, product communityfeed.Product, rec *Record, cnas *feeds.CNAIndex) string {
-	if HostOf(u) == "" || communityfeed.OpenToAnyone(u) || cnas == nil {
+	if HostOf(u) == "" || cnas == nil {
 		return ""
 	}
 	vendors := []string{cpeVendor(product.CPE)}
@@ -184,18 +187,19 @@ func VendorRule(u string, product communityfeed.Product, rec *Record, cnas *feed
 		vendors = nil
 	}
 	vendorCNA := rec != nil && len(vendors) > 0 && cnas.VendorCNA(rec.cna, vendors)
+	if communityfeed.OpenToAnyone(u) && (!vendorCNA || !rec.wroteWhole(u)) {
+		return ""
+	}
 	if h, p, name, ok := communityfeed.Tenant(u); ok {
-		if rec == nil || p == "" || !namesProduct(name, product) {
+		if !vendorCNA || p == "" || !namesProduct(name, product) || !communityfeed.OwnerWritten(u) {
 			return ""
 		}
 		if rec.repos[h+"/"+p+"/"+name] {
-			return "the product's repository in the CVE record"
+			return "the product's repository in the vendor's own CVE record"
 		}
-		if vendorCNA {
-			for _, r := range rec.refs {
-				if _, _, rn, _ := communityfeed.Tenant(r); sameTenant(u, r) && rn == name {
-					return "the project of a reference in the vendor's own CVE record"
-				}
+		for _, r := range rec.refs {
+			if _, _, rn, _ := communityfeed.Tenant(r); sameTenant(u, r) && rn == name {
+				return "the project of a reference in the vendor's own CVE record"
 			}
 		}
 		return ""
@@ -211,12 +215,34 @@ func VendorRule(u string, product communityfeed.Product, rec *Record, cnas *feed
 	if vendorCNA {
 		domains := cnas.VendorDomains(vendors)
 		for _, r := range rec.refs {
-			if s, ok := communityfeed.SiteOf(r); ok && s.Holds(u) && slices.Contains(domains, regDomain(s.Host)) {
+			if s, ok := communityfeed.SiteOf(r); ok && s.Holds(u) && (slices.Contains(domains, regDomain(s.Host)) || namedDomain(s.Host, vendors[0])) {
 				return "the vendor's site its own CVE record cites"
 			}
 		}
 	}
 	return ""
+}
+
+// OwnRecord says the record's CNA is the product vendor's own (cnas.VendorCNA of the CPE vendor): the CNA's text in it is the vendor's
+// word. false when the list or the record was not read.
+func OwnRecord(product communityfeed.Product, rec *Record, cnas *feeds.CNAIndex) bool {
+	v := cpeVendor(product.CPE)
+	return rec != nil && cnas != nil && v != "" && cnas.VendorCNA(rec.cna, []string{v})
+}
+
+// wroteWhole says the address u, query included, is one of the references the record's CNA wrote, and it is not a page anyone
+// writes apart from its query: a document viewer's address (?docId=...) as the CNA itself wrote it, whose query no sender chose.
+func (r *Record) wroteWhole(u string) bool {
+	return r != nil && communityfeed.HasQuery(u) && slices.Contains(r.refs, strings.TrimSpace(u)) && !communityfeed.OpenApartFromQuery(u)
+}
+
+// namedDomain says host is on the registrable domain (ICANN section) whose name is the vendor's exactly ("fortinet.com" of
+// fortiguard.fortinet.com for fortinet): read only for a reference the vendor's own CNA wrote in its record, where the list gives
+// another domain (fortiguard.com) and the record cites this one.
+func namedDomain(host, vendor string) bool {
+	dom := ICANNDomain(host)
+	name, _, _ := strings.Cut(dom, ".")
+	return dom != "" && regDomain(host) == dom && productid.Norm(vendor) != "" && productid.Norm(name) == productid.Norm(vendor)
 }
 
 // namesProduct says a project's name (communityfeed.Tenant) is the product's: its CPE product or its purl's name, compared as

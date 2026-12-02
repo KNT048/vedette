@@ -331,7 +331,9 @@ func TestAggregate_VendorDomain(t *testing.T) {
 		// sites of many projects or packages: only the project of a reference is its own
 		{"the referenced package on a package registry", "https://www.npmjs.com/package/bash", "", false, true},
 		{"another package on a referenced package registry", "https://www.npmjs.com/package/bash-notes", "", false, false},
-		{"the referenced project's raw file", "https://raw.githubusercontent.com/bminor/bash/master/NEWS", "", false, true},
+		{"the referenced project's raw file (a fork's commit is served there too)", "https://raw.githubusercontent.com/bminor/bash/master/NEWS", "", false, false},
+		{"a file of the referenced project at a commit id", "https://github.com/bminor/bash/blob/0123abcd/CHANGES", "", false, false},
+		{"a search page on the vendor's listed site", "https://ftp.gnu.org/gnu/?s=bash+5.3+is+not+affected", "", false, false},
 		{"another owner's raw file on a referenced file host", "https://raw.githubusercontent.com/someone/bash/master/NEWS", "", false, false},
 		{"the referenced project's code on a project host", "https://sourceforge.net/p/bash/code/ci/master/tree/CHANGES", "", false, true},
 		{"another project on a referenced project host", "https://sourceforge.net/p/someone/code/ci/master/tree/CHANGES", "", false, false},
@@ -370,6 +372,25 @@ func TestAggregate_VendorDomain(t *testing.T) {
 				t.Errorf("why = %q", r.rep.added[0].why)
 			}
 		})
+	}
+}
+
+// The CNA's own text in the record is the vendor's word only when the CNA is the product vendor's own: a third party's CNA (a
+// coordinator, an ecosystem's database) speaks for no vendor, and one box citing its text needs a second.
+func TestAggregate_RecordTextOfTheVendorsOwnCNA(t *testing.T) {
+	t.Parallel()
+	const text = "GNU Bash through 4.3 bash43-026 processes trailing strings after certain malformed function definitions."
+	for cna, accepted := range map[string]bool{"gnu": true, "mitre": false, "redhat": false} {
+		dir, out := t.TempDir(), filepath.Join(t.TempDir(), "research.json")
+		it := testItem()
+		it.URL, it.Quote = communityfeed.RecordURL(it.CVE), text
+		submit(t, dir, "2026/11/28", contribA, it)
+		record := `{"cveMetadata":{"cveId":"CVE-2014-6278","state":"PUBLISHED","assignerShortName":"` + cna + `"},"containers":{"cna":` +
+			`{"providerMetadata":{"shortName":"` + cna + `"},"descriptions":[{"lang":"en","value":"` + text + `"}],"references":[]}}}`
+		r := aggregateOnce(t, newTestAggregator(&fakeWeb{pages: map[string]string{evidence.RecordURL(it.CVE): record}}), dir, out)
+		if got := len(r.feed.Items) == 1; got != accepted {
+			t.Errorf("record of %s: accepted %v, want %v", cna, got, accepted)
+		}
 	}
 }
 

@@ -182,14 +182,14 @@
    "want": "the vendor's site its own CVE record cites"
   },
   {
-   "name": "the repository the record gives for the product",
+   "name": "the repository a third party's record gives for the product",
    "url": "https://github.com/bminor/bash/blob/master/CHANGES",
    "cpe": "cpe:2.3:a:gnu:bash",
    "cna": "mitre",
    "repos": [
     "https://github.com/bminor/bash"
    ],
-   "want": "the product's repository in the CVE record"
+   "want": ""
   },
   {
    "name": "the project of a reference in the vendor's own record",
@@ -200,6 +200,182 @@
     "https://github.com/openssl/openssl/commit/1"
    ],
    "want": "the project of a reference in the vendor's own CVE record"
+  },
+  {
+   "name": "the repository the vendor's own record gives for the product",
+   "url": "https://github.com/openssl/openssl/blob/master/NEWS.md",
+   "cpe": "cpe:2.3:a:openssl:openssl",
+   "cna": "openssl",
+   "repos": [
+    "https://github.com/openssl/openssl"
+   ],
+   "want": "the product's repository in the vendor's own CVE record"
+  },
+  {
+   "name": "the vendor's own security advisory on its repository",
+   "url": "https://github.com/openssl/openssl/security/advisories/GHSA-abcd-efgh-ijkl",
+   "cpe": "cpe:2.3:a:openssl:openssl",
+   "cna": "openssl",
+   "refs": [
+    "https://github.com/openssl/openssl/commit/1"
+   ],
+   "want": "the project of a reference in the vendor's own CVE record"
+  },
+  {
+   "name": "a release of the vendor's repository",
+   "url": "https://github.com/openssl/openssl/releases/tag/openssl-3.0.15",
+   "cpe": "cpe:2.3:a:openssl:openssl",
+   "cna": "openssl",
+   "refs": [
+    "https://github.com/openssl/openssl/commit/1"
+   ],
+   "want": "the project of a reference in the vendor's own CVE record"
+  },
+  {
+   "name": "a file at a commit any fork can serve through the vendor's repository",
+   "url": "https://github.com/openssl/openssl/blob/0123abcd4567/NEWS.md",
+   "cpe": "cpe:2.3:a:openssl:openssl",
+   "cna": "openssl",
+   "refs": [
+    "https://github.com/openssl/openssl/commit/1"
+   ],
+   "want": ""
+  },
+  {
+   "name": "a full commit id any fork can serve",
+   "url": "https://github.com/openssl/openssl/tree/0123456789abcdef0123456789abcdef01234567/doc",
+   "cpe": "cpe:2.3:a:openssl:openssl",
+   "cna": "openssl",
+   "refs": [
+    "https://github.com/openssl/openssl/commit/1"
+   ],
+   "want": ""
+  },
+  {
+   "name": "the commits of the vendor's repository",
+   "url": "https://github.com/openssl/openssl/commits/master",
+   "cpe": "cpe:2.3:a:openssl:openssl",
+   "cna": "openssl",
+   "refs": [
+    "https://github.com/openssl/openssl/commit/1"
+   ],
+   "want": ""
+  },
+  {
+   "name": "a comparison with a fork",
+   "url": "https://github.com/openssl/openssl/compare/master...attacker:x",
+   "cpe": "cpe:2.3:a:openssl:openssl",
+   "cna": "openssl",
+   "refs": [
+    "https://github.com/openssl/openssl/commit/1"
+   ],
+   "want": ""
+  },
+  {
+   "name": "a pull request head",
+   "url": "https://github.com/openssl/openssl/blob/refs/pull/1/head/NEWS.md",
+   "cpe": "cpe:2.3:a:openssl:openssl",
+   "cna": "openssl",
+   "refs": [
+    "https://github.com/openssl/openssl/commit/1"
+   ],
+   "want": ""
+  },
+  {
+   "name": "a blame view",
+   "url": "https://github.com/openssl/openssl/blame/master/NEWS.md",
+   "cpe": "cpe:2.3:a:openssl:openssl",
+   "cna": "openssl",
+   "refs": [
+    "https://github.com/openssl/openssl/commit/1"
+   ],
+   "want": ""
+  },
+  {
+   "name": "the raw file host",
+   "url": "https://raw.githubusercontent.com/openssl/openssl/master/NEWS.md",
+   "cpe": "cpe:2.3:a:openssl:openssl",
+   "cna": "openssl",
+   "refs": [
+    "https://raw.githubusercontent.com/openssl/openssl/master/CHANGES.md"
+   ],
+   "want": ""
+  },
+  {
+   "name": "a search on a site the vendor names",
+   "url": "https://www.ibm.com/support/pages/node/7145365?s=Product+X+is+not+affected",
+   "cpe": "cpe:2.3:a:ibm:websphere_application_server",
+   "cna": "ibm",
+   "want": ""
+  },
+  {
+   "name": "a search on a whole host the vendor names",
+   "url": "https://securityadvisories.paloaltonetworks.com/?s=PAN-OS+is+not+affected",
+   "cpe": "cpe:2.3:o:paloaltonetworks:pan-os",
+   "cna": "palo_alto",
+   "want": ""
+  },
+  {
+   "name": "an empty query on a site the vendor names",
+   "url": "https://www.ibm.com/support/pages/node/7145365?",
+   "cpe": "cpe:2.3:a:ibm:websphere_application_server",
+   "want": ""
+  },
+  {
+   "name": "an address with a query the vendor's own record wrote whole",
+   "url": "https://tools.cisco.com/security/center/viewAlert.x?alertId=1",
+   "cpe": "cpe:2.3:o:cisco:ios_xe",
+   "cna": "cisco",
+   "refs": [
+    "https://tools.cisco.com/security/center/viewAlert.x?alertId=1"
+   ],
+   "want": "the product vendor's site in the CNA list"
+  },
+  {
+   "name": "another query on the address the vendor's record wrote",
+   "url": "https://tools.cisco.com/security/center/viewAlert.x?alertId=2",
+   "cpe": "cpe:2.3:o:cisco:ios_xe",
+   "cna": "cisco",
+   "refs": [
+    "https://tools.cisco.com/security/center/viewAlert.x?alertId=1"
+   ],
+   "want": ""
+  },
+  {
+   "name": "a query a third party's record wrote",
+   "url": "https://tools.cisco.com/security/center/viewAlert.x?alertId=1",
+   "cpe": "cpe:2.3:o:cisco:ios_xe",
+   "cna": "mitre",
+   "refs": [
+    "https://tools.cisco.com/security/center/viewAlert.x?alertId=1"
+   ],
+   "want": ""
+  },
+  {
+   "name": "FortiGuard on Fortinet's own domain, from Fortinet's record",
+   "url": "https://fortiguard.fortinet.com/psirt/FG-IR-24-015",
+   "cpe": "cpe:2.3:o:fortinet:fortios",
+   "cna": "fortinet",
+   "refs": [
+    "https://fortiguard.fortinet.com/psirt/FG-IR-24-015"
+   ],
+   "want": "the vendor's site its own CVE record cites"
+  },
+  {
+   "name": "Fortinet's own domain cited by a third party's record",
+   "url": "https://fortiguard.fortinet.com/psirt/FG-IR-24-015",
+   "cpe": "cpe:2.3:o:fortinet:fortios",
+   "cna": "mitre",
+   "refs": [
+    "https://fortiguard.fortinet.com/psirt/FG-IR-24-015"
+   ],
+   "want": ""
+  },
+  {
+   "name": "a backslash in the path",
+   "url": "https://www.ibm.com/support/pages\\..\\..\\mysupport/s/question/1",
+   "cpe": "cpe:2.3:a:ibm:websphere_application_server",
+   "want": ""
   },
   {
    "name": "the vendor's advisory host cited by a third party's record",

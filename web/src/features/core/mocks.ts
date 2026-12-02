@@ -625,27 +625,27 @@ const auditHandlers = [
 
 // ---------- Updates ----------
 const CATALOG: UpdateAvailable[] = [
-  { component: 'software', version: '0.9.4', channel: 'stable', size_kb: 18200, note: 'Fixes a hang when receiving oversized syslog packets (VSA-2026-003).' },
-  { component: 'software', version: '0.10.0-beta.1', channel: 'beta', size_kb: 19100, note: 'Preview: new settings interface.' },
+  { component: 'software', version: '1.0.1', channel: 'stable', size_kb: 18200, note: 'Fixes a hang when receiving oversized syslog packets (VSA-2026-003).' },
+  { component: 'software', version: '1.1.0-beta.1', channel: 'beta', size_kb: 19100, note: 'Preview: new settings interface.' },
   { component: 'data', version: '20261106.12', channel: 'stable', size_kb: 640, note: 'Exploited-vulnerability data, 12-hour update.' },
   { component: 'pack-mitigation', version: '2026.11.06', channel: 'stable', size_kb: 410, note: 'Adds mitigation guidance for Ivanti Connect Secure.' },
   { component: 'pack-parsers', version: '1.4.1', channel: 'stable', size_kb: 96, note: 'Fixes how FortiGate 7.4 logs are read.' },
 ]
 /** The `vedette-host` helper that each release carries (manifest `host.version`). */
-const HOST_IN: Record<string, string> = { '0.9.4': '0.9.4', '0.10.0-beta.1': '0.10.0-beta.1' }
+const HOST_IN: Record<string, string> = { '1.0.1': '1.0.1', '1.1.0-beta.1': '1.1.0-beta.1' }
 /** A release that declares `rollback.safe=false` (changes the DB): a rollback from this release restores the DB from before the update. */
-const RESTORES_DATA = new Set(['0.9.4'])
+const RESTORES_DATA = new Set(['1.0.1'])
 const comp = (id: string, kind: UpdateComponent['kind'], version: string, previous: string | null, ago: number): UpdateComponent => ({ id, kind, version, previous, installed_at: daysAgo(ago), signature: 'valid', rollback_restores_data: false })
 const updStore = collection<{ channel: UpdateChannel; mode: 'auto' | 'manual'; components: UpdateComponent[]; history: UpdateHistory[]; last_check: string | null; last_check_error?: UpdateCheckError | null; run?: UpdateRun | null }>('core_updates', () => ({
   channel: 'stable',
   mode: 'manual',
   last_check: daysAgo(0, 2),
-  components: [comp('software', 'software', '0.9.3', '0.9.2', 9), comp('host', 'software', '0.9.3', null, 9), comp('data', 'data', '20261106.08', '20261106.04', 0), comp('pack-mitigation', 'content', '2026.11.04', '2026.10.28', 2), comp('pack-nuclei', 'content', '2026.11.05', '2026.11.01', 1), comp('pack-parsers', 'content', '1.4.0', '1.3.2', 14)],
+  components: [comp('software', 'software', '1.0.0', '0.1.10', 9), comp('host', 'software', '1.0.0', null, 9), comp('data', 'data', '20261106.08', '20261106.04', 0), comp('pack-mitigation', 'content', '2026.11.04', '2026.10.28', 2), comp('pack-nuclei', 'content', '2026.11.05', '2026.11.01', 1), comp('pack-parsers', 'content', '1.4.0', '1.3.2', 14)],
   history: [
     { id: 'h8', ts: daysAgo(0, 4), component: 'data', from: '20261106.04', to: '20261106.08', action: 'update', user: 'system' },
     { id: 'h7', ts: daysAgo(1), component: 'pack-nuclei', from: '2026.11.01', to: '2026.11.05', action: 'update', user: 'system' },
     { id: 'h6', ts: daysAgo(2), component: 'pack-mitigation', from: '2026.10.28', to: '2026.11.04', action: 'update', user: 'admin@acme.example' },
-    { id: 'h5', ts: daysAgo(9), component: 'software', from: '0.9.2', to: '0.9.3', action: 'update', user: 'admin@acme.example' },
+    { id: 'h5', ts: daysAgo(9), component: 'software', from: '0.1.10', to: '1.0.0', action: 'update', user: 'admin@acme.example' },
     { id: 'h4', ts: daysAgo(14), component: 'pack-parsers', from: '1.3.2', to: '1.4.0', action: 'update', user: 'system' },
   ],
 }), () => ({
@@ -653,7 +653,7 @@ const updStore = collection<{ channel: UpdateChannel; mode: 'auto' | 'manual'; c
   channel: 'stable',
   mode: 'manual',
   last_check: null,
-  components: [comp('software', 'software', '0.9.3', null, 0), comp('host', 'software', '0.9.3', null, 0), comp('data', 'data', '20261106.08', null, 0), comp('pack-mitigation', 'content', '2026.11.04', null, 0), comp('pack-nuclei', 'content', '2026.11.05', null, 0), comp('pack-parsers', 'content', '1.4.0', null, 0)],
+  components: [comp('software', 'software', '1.0.0', null, 0), comp('host', 'software', '1.0.0', null, 0), comp('data', 'data', '20261106.08', null, 0), comp('pack-mitigation', 'content', '2026.11.04', null, 0), comp('pack-nuclei', 'content', '2026.11.05', null, 0), comp('pack-parsers', 'content', '1.4.0', null, 0)],
   history: [],
 }))
 type PrivacyStore = { install_id: string; telemetry: boolean; last_sent: string | null; update_check: boolean; community_share?: boolean; community_feed?: boolean; community_relay?: string }
@@ -663,8 +663,8 @@ const privacyStore = collection<PrivacyStore>('core_privacy', () => ({ install_i
 export const builtInRelayStore = collection<{ url: string }>('core_builtin_relay', () => ({ url: 'https://vedette-feed-relay.vedette-feed.workers.dev' }))
 
 const ADVISORIES: Omit<Advisory, 'status'>[] = [
-  { id: 'VSA-2026-003', title: 'Receiving an oversized syslog packet can stop the log receiver', severity: 'high', published: '2026-11-03', fixed_in: '0.9.4', summary: 'Someone on the same network sends an unusually long UDP 514 packet and the log receiver process stops. No data can be read. Update to 0.9.4, or only allow the IPs of your log-sending devices.' },
-  { id: 'VSA-2026-002', title: 'The YAML library can use a lot of memory', severity: 'medium', published: '2026-10-12', fixed_in: '0.9.2', summary: 'A configuration file entered by an administrator can make the process use all memory. Fixed in 0.9.2.' },
+  { id: 'VSA-2026-003', title: 'Receiving an oversized syslog packet can stop the log receiver', severity: 'high', published: '2026-11-03', fixed_in: '1.0.1', summary: 'Someone on the same network sends an unusually long UDP 514 packet and the log receiver process stops. No data can be read. Update to 1.0.1, or only allow the IPs of your log-sending devices.' },
+  { id: 'VSA-2026-002', title: 'The YAML library can use a lot of memory', severity: 'medium', published: '2026-10-12', fixed_in: '0.1.10', summary: 'A configuration file entered by an administrator can make the process use all memory. Fixed in 0.1.10.' },
 ]
 
 /** The software version that is running. */
@@ -690,7 +690,7 @@ const runSteps = (action: UpdateRun['action'], restore: boolean): UpdateRun['ste
 /**
  * How the system helper step of the next software update ends (S-CORE-2); code null = it succeeds. Only tests and
  * e2e set it (no button: on a real box the host decides). `version` stands in for the helper version of the release; without it
- * downgrade_not_allowed uses 0.9.2 and test_version_refused `<release>-test.1`.
+ * downgrade_not_allowed uses 0.1.10 and test_version_refused `<release>-test.1`.
  */
 export type HostOutcome = 'self_update_unhealthy' | 'install_failed' | 'signature_invalid' | 'checksum_mismatch' | 'downgrade_not_allowed' | 'test_version_refused' | 'dependencies_unavailable' | 'dpkg_locked' | 'rollback_failed' | 'self_update_interrupted' | 'host_too_old' | 'current_package_missing' | 'host_download_failed'
 /**
@@ -727,7 +727,7 @@ function hostTarget(release: string): string | undefined {
   const cur = hostRow()
   const sc = hostScenario.get()
   // the two version refusals need an older or a test build to make sense; the others keep the release's own helper
-  const v = sc.version ?? (sc.code === 'downgrade_not_allowed' ? '0.9.2' : sc.code === 'test_version_refused' ? `${release}-test.1` : HOST_IN[release])
+  const v = sc.version ?? (sc.code === 'downgrade_not_allowed' ? '0.1.10' : sc.code === 'test_version_refused' ? `${release}-test.1` : HOST_IN[release])
   if (!cur || !v) return undefined // container-only install, or a release without a helper
   return compareVersion(v, cur.version) > 0 || sc.code ? v : undefined
 }

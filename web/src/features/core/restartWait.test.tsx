@@ -68,7 +68,7 @@ describe('an update followed on Settings › Updates', () => {
     renderApp('/settings/updates')
     await u.click(await screen.findByRole('button', { name: 'Update Vedette software' }))
     await u.click(within(await screen.findByRole('dialog')).getByRole('button', { name: /^Update to / }))
-    expect(await screen.findByRole('heading', { name: 'Updating Vedette software to 0.9.4' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Updating Vedette software to 1.0.1' })).toBeInTheDocument()
     server.use(http.get('*/api/v1/core/updates', () => unauthenticated()))
     expect(await screen.findByText('The update has finished and Vedette has restarted. Sign in again to continue.', undefined, { timeout: 8000 })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Sign in' })).toBeInTheDocument()

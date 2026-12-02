@@ -19,31 +19,31 @@ const signIn = () => { orgStore.update((o) => ({ ...o, setup_complete: true }));
 const version = (s: UpdatesState, id: string) => s.components.find((c) => c.id === id)?.version
 const helperRow = () => within(screen.getByRole('table', { name: 'Versions in use' })).getByRole('row', { name: /System helper/ })
 
-const REVERTED = 'The new system helper 0.9.4 did not start correctly, so the box went back to 0.9.3 by itself. Nothing else was changed.'
+const REVERTED = 'The new system helper 1.0.1 did not start correctly, so the box went back to 1.0.0 by itself. Nothing else was changed.'
 const HALF_WAY = 'The system helper update stopped half way and could not be undone. Vedette keeps running; follow the runbook section "vedette-host self-update stopped half way".'
-// [code, end, the story's sentence]; the mock's helper is 0.9.4, 0.9.2 for the older one, 0.9.4-test.1 for the test build
+// [code, end, the story's sentence]; the mock's helper is 1.0.1, 0.1.10 for the older one, 1.0.1-test.1 for the test build
 const ENDS: [HostOutcome, 'reverted' | 'failed', string][] = [
   ['self_update_unhealthy', 'reverted', REVERTED],
   ['install_failed', 'reverted', REVERTED],
   ['signature_invalid', 'failed', 'The system helper in this update is not signed by the Vedette release key. Nothing was installed.'],
   ['checksum_mismatch', 'failed', 'The downloaded system helper does not match the signed release. Nothing was installed.'],
-  ['downgrade_not_allowed', 'failed', 'System helper 0.9.2 is older than the one running (0.9.3). The helper is never taken back by an update.'],
-  ['test_version_refused', 'failed', '0.9.4-test.1 is a test build. It is never installed on a real box.'],
+  ['downgrade_not_allowed', 'failed', 'System helper 0.1.10 is older than the one running (1.0.0). The helper is never taken back by an update.'],
+  ['test_version_refused', 'failed', '1.0.1-test.1 is a test build. It is never installed on a real box.'],
   ['dependencies_unavailable', 'failed', "The new system helper needs operating system packages that the box's package sources do not offer. Nothing was installed."],
   ['dpkg_locked', 'failed', 'The box is installing operating system packages. Try again in a few minutes.'],
   ['rollback_failed', 'failed', HALF_WAY],
   ['self_update_interrupted', 'failed', HALF_WAY],
-  ['host_too_old', 'failed', "This box's system helper (0.9.3) is too old to update itself. Run install.sh of release 0.9.4 on the box (it upgrades the helper and keeps your data), then apply again."],
-  ['current_package_missing', 'failed', 'Updating the system helper to 0.9.4 failed: the box has no copy of the running helper to go back to, so it was not updated. Run install.sh of release 0.9.4 on the box (it keeps your data), then apply again.'],
-  ['host_download_failed', 'failed', 'Updating the system helper to 0.9.4 failed: its package could not be downloaded. Check that the box can reach github.com over HTTPS, then apply again.'],
+  ['host_too_old', 'failed', "This box's system helper (1.0.0) is too old to update itself. Run install.sh of release 1.0.1 on the box (it upgrades the helper and keeps your data), then apply again."],
+  ['current_package_missing', 'failed', 'Updating the system helper to 1.0.1 failed: the box has no copy of the running helper to go back to, so it was not updated. Run install.sh of release 1.0.1 on the box (it keeps your data), then apply again.'],
+  ['host_download_failed', 'failed', 'Updating the system helper to 1.0.1 failed: its package could not be downloaded. Check that the box can reach github.com over HTTPS, then apply again.'],
 ]
 
 describe('core: system helper update (S-CORE-2)', () => {
   it('the release says it includes the helper; the System helper row has its version and sentence, and no Rollback', async () => {
     renderApp('/settings/updates')
-    expect(await screen.findByText('Includes system helper 0.9.4.')).toBeInTheDocument()
+    expect(await screen.findByText('Includes system helper 1.0.1.')).toBeInTheDocument()
     const row = helperRow()
-    expect(row).toHaveTextContent('0.9.3')
+    expect(row).toHaveTextContent('1.0.0')
     expect(within(row).getByText('Updated together with Vedette.')).toBeVisible()
     // The rollback detail sits behind the row's ⓘ (#824); the ⓘ is the row's only button: no Apply of its own, no Rollback.
     expect(within(row).getByRole('button', { name: 'About System helper' })).toHaveAccessibleDescription('If a new version does not start, the box goes back to the one before by itself.')
@@ -66,9 +66,9 @@ describe('core: system helper update (S-CORE-2)', () => {
     later()
     const s = await call('GET')
     expect(s.run).toMatchObject({ status: 'running', step: 'download' })
-    expect(version(s, 'host')).toBe('0.9.4')
+    expect(version(s, 'host')).toBe('1.0.1')
     expect(s.components.find((c) => c.id === 'host')?.previous).toBeNull()
-    expect(s.history[0]).toMatchObject({ component: 'host', from: '0.9.3', to: '0.9.4', action: 'update' })
+    expect(s.history[0]).toMatchObject({ component: 'host', from: '1.0.0', to: '1.0.1', action: 'update' })
     expect(s.available[0]?.host_version).toBeUndefined()
   })
 
@@ -78,7 +78,7 @@ describe('core: system helper update (S-CORE-2)', () => {
   })
 
   it('no newer helper in the release: no "Includes system helper", no host step', async () => {
-    hostScenario.set({ code: null, version: '0.9.3' })
+    hostScenario.set({ code: null, version: '1.0.0' })
     signIn()
     expect((await call('GET')).available[0]?.host_version).toBeUndefined()
     expect((await call('POST', '/apply', { component: 'software' })).run?.steps).toEqual(['download', 'restart', 'start'])
@@ -103,7 +103,7 @@ describe('core: system helper update (S-CORE-2)', () => {
     const u = userEvent.setup()
     await u.click(await screen.findByRole('button', { name: 'Update Vedette software' }))
     await u.click(within(await screen.findByRole('dialog')).getByRole('button', { name: /^Update to / })) // the confirm step
-    const why = "This box's system helper (0.9.3) is too old to update itself. Run install.sh of release 0.9.4 on the box (it upgrades the helper and keeps your data), then apply again."
+    const why = "This box's system helper (1.0.0) is too old to update itself. Run install.sh of release 1.0.1 on the box (it upgrades the helper and keeps your data), then apply again."
     expect(await screen.findByText(why, { selector: '[role="alert"]' })).toBeInTheDocument()
     expect(error).toHaveBeenCalledWith(why)
   })
@@ -116,7 +116,7 @@ describe('core: system helper update (S-CORE-2)', () => {
     const s = await call('GET')
     expect(s.run).toMatchObject({ status: end, step: null, error: sentence })
     expect(s.run?.steps[0]).toBe('host')
-    expect([version(s, 'host'), version(s, 'software')]).toEqual(['0.9.3', '0.9.3'])
+    expect([version(s, 'host'), version(s, 'software')]).toEqual(['1.0.0', '1.0.0'])
     expect(s.history.some((h) => h.component === 'host')).toBe(false)
     renderApp('/settings/updates')
     expect(await screen.findAllByText(sentence)).not.toHaveLength(0)

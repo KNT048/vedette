@@ -64,7 +64,7 @@ describe('container-only install', () => {
   it('Updates names the offered release and its notes, with the update and cosign blocks for Docker or Podman and no Apply (S-CORE-9)', async () => {
     const u = userEvent.setup()
     renderApp('/settings/updates')
-    expect(await screen.findByText('Vedette 0.9.4 is available. This machine runs 0.9.3.')).toBeInTheDocument()
+    expect(await screen.findByText('Vedette 1.0.1 is available. This machine runs 1.0.0.')).toBeInTheDocument()
     expect(screen.getByText(/oversized syslog packets/)).toBeInTheDocument()
     // in the order that is safe: keep, download + minisign, cosign + the digests of vedette.env, and only then pull and up -d
     const items = within(screen.getByRole('list')).getAllByRole('listitem')
@@ -74,23 +74,23 @@ describe('container-only install', () => {
     expect(steps.map((c) => c.split(/[ =]/)[0])).toEqual(['mkdir', 'u', 'cosign', 'docker'])
     // all four files of the running release go to a NEW folder named after it: mkdir without -p refuses an existing one
     const four = 'vedette.env compose.yaml compose.sensors.yaml compose.syslog.yaml'
-    expect(steps[0]).toBe(`mkdir vedette-0.9.3 && mv -n ${four} vedette-0.9.3/`)
+    expect(steps[0]).toBe(`mkdir vedette-1.0.0 && mv -n ${four} vedette-1.0.0/`)
     // a kept folder already there holds the good files: put them back before moving it aside (QA r2), never rename it alone
     const keep = [...items[0]!.querySelectorAll('code')].map((c) => c.textContent)
-    expect(keep[1]).toBe('cp vedette-0.9.3/* .\nmv vedette-0.9.3 vedette-0.9.3-before')
-    expect(within(items[0]!).getByText('If vedette-0.9.3 is already there, put its files back and rename it first:')).toBeInTheDocument()
+    expect(keep[1]).toBe('cp vedette-1.0.0/* .\nmv vedette-1.0.0 vedette-1.0.0-before')
+    expect(within(items[0]!).getByText('If vedette-1.0.0 is already there, put its files back and rename it first:')).toBeInTheDocument()
     expect(within(items[0]!).getByText(/an update you stopped, or a way back you took\. Then run this step again/)).toBeInTheDocument() // behind ⓘ (#824)
-    expect(within(items[0]!).getByText('Only if vedette-0.9.3 is already there')).toBeInTheDocument()
+    expect(within(items[0]!).getByText('Only if vedette-1.0.0 is already there')).toBeInTheDocument()
     // the four files and their signatures of the offered version, from the release assets; the loop stops at the first failure
-    expect(steps[1]).toBe(`u=https://github.com/KNT048/vedette/releases/download/v0.9.4\nfor f in ${four}; do curl -fsSLO "$u/$f" && curl -fsSLO "$u/$f.minisig" || { echo "download failed: $f"; break; }; done`)
+    expect(steps[1]).toBe(`u=https://github.com/KNT048/vedette/releases/download/v1.0.1\nfor f in ${four}; do curl -fsSLO "$u/$f" && curl -fsSLO "$u/$f.minisig" || { echo "download failed: $f"; break; }; done`)
     // each file's signed comment must be exactly "file:<that file> version:<offered>" (minisign -VQm prints only that comment)
     const fetch = items[1]!
     const codes = [...fetch.querySelectorAll('code')].map((c) => c.textContent)
-    expect(codes[1]).toBe(`for f in ${four}; do [ "$(minisign -VQm "$f" -p vedette.pub)" = "file:$f version:0.9.4" ] && echo "$f ok" || { echo "$f FAILED: stop"; break; }; done`)
+    expect(codes[1]).toBe(`for f in ${four}; do [ "$(minisign -VQm "$f" -p vedette.pub)" = "file:$f version:1.0.1" ] && echo "$f ok" || { echo "$f FAILED: stop"; break; }; done`)
     expect(within(fetch).getByText(/the vedette\.pub you kept from the install \(in this folder, not one taken from the release page\)/)).toBeInTheDocument()
     expect(within(fetch).getByText(/At the first FAILED, stop/)).toBeInTheDocument()
     // every block has a label (QA L4)
-    for (const name of ['Keep the files you run now', 'Download the files', 'Check the signatures', 'Check that vedette.env names these images', 'Pull the new images and start them', 'Put the files of vedette-0.9.3 back and start them']) {
+    for (const name of ['Keep the files you run now', 'Download the files', 'Check the signatures', 'Check that vedette.env names these images', 'Pull the new images and start them', 'Put the files of vedette-1.0.0 back and start them']) {
       expect(screen.getByText(name, { selector: 'span' })).toBeInTheDocument()
     }
     // the -f files of the add-ons are said before the pull block, in the exact form
@@ -104,16 +104,16 @@ describe('container-only install', () => {
     expect(screen.getByText(/it must print 3, or do not go on/)).toBeInTheDocument()
     // if a check fails, or later: the way back is a block of its own, copied as it is
     expect(screen.getByText('If any check fails, stop and put your files back.')).toBeInTheDocument()
-    expect(screen.getByText(/^cp vedette-0\.9\.3\/\* \. docker compose/).textContent).toBe('cp vedette-0.9.3/* .\ndocker compose --env-file vedette.env pull\ndocker compose --env-file vedette.env up -d')
-    expect(screen.getByText(/from vedette-0\.9\.3\/vedette\.env into the new vedette\.env/)).toBeInTheDocument()
+    expect(screen.getByText(/^cp vedette-1\.0\.0\/\* \. docker compose/).textContent).toBe('cp vedette-1.0.0/* .\ndocker compose --env-file vedette.env pull\ndocker compose --env-file vedette.env up -d')
+    expect(screen.getByText(/from vedette-1\.0\.0\/vedette\.env into the new vedette\.env/)).toBeInTheDocument()
     // the only address is the release assets of the offered version
-    expect(screen.getAllByText(/https?:\/\//).map((e) => e.textContent!.match(/https?:\/\/\S+/g)).flat()).toEqual(['https://github.com/KNT048/vedette/releases/download/v0.9.4'])
+    expect(screen.getAllByText(/https?:\/\//).map((e) => e.textContent!.match(/https?:\/\/\S+/g)).flat()).toEqual(['https://github.com/KNT048/vedette/releases/download/v1.0.1'])
     expect(screen.queryByRole('button', { name: /Apply|Roll back|Check for releases/ })).toBeNull()
     expect(screen.queryByText(/System helper/)).toBeNull()
     await u.click(screen.getByRole('button', { name: 'Podman' }))
     expect(screen.getByText(/^podman compose --env-file vedette.env pull/).textContent).toBe('podman compose --env-file vedette.env pull\npodman compose --env-file vedette.env up -d')
     expect(screen.queryByText(/docker compose/)).toBeNull()
-    expect(screen.getByText(/^cp vedette-0\.9\.3\/\* \. podman compose/).textContent).toBe('cp vedette-0.9.3/* .\npodman compose --env-file vedette.env pull\npodman compose --env-file vedette.env up -d')
+    expect(screen.getByText(/^cp vedette-1\.0\.0\/\* \. podman compose/).textContent).toBe('cp vedette-1.0.0/* .\npodman compose --env-file vedette.env pull\npodman compose --env-file vedette.env up -d')
   })
 
   const offerState = (version: string, running: string, images: { service: string; digest: string }[]) => ({
@@ -125,16 +125,16 @@ describe('container-only install', () => {
   const good = (s: string) => ({ service: s, digest: `sha256:${(s === 'core' ? 'c' : 'd').repeat(64)}` })
 
   it.each([
-    ['an offered version with a shell character', '0.9.4;rm', '0.9.3', /The version offered \(0\.9\.4;rm\) or the version this machine runs \(0\.9\.3\) cannot be put into a command as it is/],
-    ['a running version that cannot name a folder', '0.9.4', '0.9.3 beta', /or the version this machine runs \(0\.9\.3 beta\) cannot be put into a command/],
-    ['an unknown running version', '0.9.4', '', /^This machine's version is not known, so no commands are shown here/],
+    ['an offered version with a shell character', '1.0.1;rm', '1.0.0', /The version offered \(1\.0\.1;rm\) or the version this machine runs \(1\.0\.0\) cannot be put into a command as it is/],
+    ['a running version that cannot name a folder', '1.0.1', '1.0.0 beta', /or the version this machine runs \(1\.0\.0 beta\) cannot be put into a command/],
+    ['an unknown running version', '1.0.1', '', /^This machine's version is not known, so no commands are shown here/],
   ])('Updates shows no command at all for %s, only where the steps are', async (_, version, running, said) => {
     server.use(http.get('*/api/v1/core/updates', () => HttpResponse.json(offerState(version, running, [good('core')]))))
     renderApp('/settings/updates')
     expect(await screen.findByText(said)).toBeInTheDocument()
     // an unknown version is said in words, never as "runs ." or "()" (QA r2)
     if (!running) {
-      expect(screen.getByText('Vedette 0.9.4 is available. This machine\'s version is not known.')).toBeInTheDocument()
+      expect(screen.getByText('Vedette 1.0.1 is available. This machine\'s version is not known.')).toBeInTheDocument()
       expect(screen.getByText(/^This machine's version is not known\. Update information last read/)).toBeInTheDocument()
       expect(screen.queryByText(/runs \.|\(\)/)).toBeNull()
     }
@@ -144,7 +144,7 @@ describe('container-only install', () => {
 
   it('Updates puts only a known service with a well-formed digest into a command', async () => {
     const images = [good('core'), good('sensor'), { service: 'scan', digest: "sha256:x' ; rm -rf ~ '" }, { service: 'evil', digest: `sha256:${'e'.repeat(64)}` }]
-    server.use(http.get('*/api/v1/core/updates', () => HttpResponse.json(offerState('0.9.4', '0.9.3', images))))
+    server.use(http.get('*/api/v1/core/updates', () => HttpResponse.json(offerState('1.0.1', '1.0.0', images))))
     renderApp('/settings/updates')
     const lines = (await screen.findByText(/^cosign verify/)).textContent!.split('\n')
     expect(lines.map((l) => /vedette-(\w+)@/.exec(l)?.[1])).toEqual(['core', 'sensor'])
@@ -157,11 +157,11 @@ describe('container-only install', () => {
     ['the check is off', { check_enabled: false }, /The update check is off/],
     ['nothing newer', { last_check: '2026-11-12T00:00:00Z' }, /No newer release is offered to this install\./],
   ])('Updates without a newer release says why (%s) and keeps the general pull and up -d block', async (_, over, said) => {
-    const state = { channel: 'stable', mode: 'manual', check_enabled: true, last_check: null, components: [{ id: 'software', kind: 'software', version: '0.9.3', previous: null, installed_at: '2026-11-01T00:00:00Z', signature: 'unsigned', rollback_restores_data: false }], available: [], history: [], advisories: [], run: null, managed: [], running_revoked: null, stale_since: null, last_check_error: null, ...over }
+    const state = { channel: 'stable', mode: 'manual', check_enabled: true, last_check: null, components: [{ id: 'software', kind: 'software', version: '1.0.0', previous: null, installed_at: '2026-11-01T00:00:00Z', signature: 'unsigned', rollback_restores_data: false }], available: [], history: [], advisories: [], run: null, managed: [], running_revoked: null, stale_since: null, last_check_error: null, ...over }
     server.use(http.get('*/api/v1/core/updates', () => HttpResponse.json(state)))
     renderApp('/settings/updates')
     expect(await screen.findByText(said)).toBeInTheDocument()
-    expect(screen.getByText(/Running version 0\.9\.3\. (Update information last read|No check has run yet\.)/)).toBeInTheDocument()
+    expect(screen.getByText(/Running version 1\.0\.0\. (Update information last read|No check has run yet\.)/)).toBeInTheDocument()
     expect(screen.queryByText(/cannot reach github\.com/)).toBeNull() // No cause is guessed for a check that never ran
     expect(screen.getByText(/docker compose --env-file vedette.env pull/)).toBeInTheDocument()
     expect(screen.queryByText(/minisign|cosign verify/)).toBeNull()
@@ -172,7 +172,7 @@ describe('container-only install', () => {
 
   it('Updates: a failed check says when and why, without guessing the cause (S-CORE-2)', async () => {
     const message = "The update information did not pass Vedette's signature checks, so nothing new is offered and nothing was installed. The details are in the box log."
-    const state = { channel: 'stable', mode: 'manual', check_enabled: true, last_check: null, last_check_error: { at: new Date(Date.now() - 3600e3).toISOString(), code: 'update_check_failed', message }, components: [{ id: 'software', kind: 'software', version: '0.9.3', previous: null, installed_at: '2026-11-01T00:00:00Z', signature: 'unsigned', rollback_restores_data: false }], available: [], history: [], advisories: [], run: null, managed: [], running_revoked: null, stale_since: null }
+    const state = { channel: 'stable', mode: 'manual', check_enabled: true, last_check: null, last_check_error: { at: new Date(Date.now() - 3600e3).toISOString(), code: 'update_check_failed', message }, components: [{ id: 'software', kind: 'software', version: '1.0.0', previous: null, installed_at: '2026-11-01T00:00:00Z', signature: 'unsigned', rollback_restores_data: false }], available: [], history: [], advisories: [], run: null, managed: [], running_revoked: null, stale_since: null }
     server.use(http.get('*/api/v1/core/updates', () => HttpResponse.json(state)))
     renderApp('/settings/updates')
     expect(await screen.findByText(`Last check failed 1 hour ago: ${message}`)).toBeInTheDocument()

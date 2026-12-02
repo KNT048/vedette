@@ -10,9 +10,9 @@ import { installStore, sessionStore } from '@/mocks/stores'
 import { updIndex } from './mocks'
 
 const SINCE = '2026-11-10T00:00:00Z'
-const revoke = (action: 'block_install' | 'block_install_and_warn' | 'rollback_if_possible', id = '0.9.3') =>
+const revoke = (action: 'block_install' | 'block_install_and_warn' | 'rollback_if_possible', id = '1.0.0') =>
   updIndex.update((x) => ({ ...x, revoked: [{ kind: 'release', id, reason: 'the log receiver can lose data.', since: SINCE, action }] })) // its own period is not doubled
-const WARN_TITLE = 'Vedette 0.9.3, which this box runs, has been withdrawn'
+const WARN_TITLE = 'Vedette 1.0.0, which this box runs, has been withdrawn'
 
 describe('core: withdrawn running release and stale update information (S-CORE-2)', () => {
   it.each(['block_install_and_warn', 'rollback_if_possible'] as const)('%s: a banner on every page, for a viewer too, linking to Updates', async (action) => {
@@ -26,13 +26,13 @@ describe('core: withdrawn running release and stale update information (S-CORE-2
   it('block_install: no every-page banner; a warning on the Updates page only', async () => {
     revoke('block_install')
     renderApp('/settings/updates')
-    const note = (await screen.findByText('Vedette 0.9.3 has been withdrawn')).closest('[role="status"]') as HTMLElement
+    const note = (await screen.findByText('Vedette 1.0.0 has been withdrawn')).closest('[role="status"]') as HTMLElement
     expect(note).toHaveTextContent('No box installs it any more; this box keeps running it until the next update.')
     expect(screen.queryByText(WARN_TITLE)).toBeNull() // the every-page banner (Layout) is the same read: it stays empty
   })
 
   it('a revocation of another release, or of a key, shows nothing', async () => {
-    revoke('block_install_and_warn', '0.9.1')
+    revoke('block_install_and_warn', '0.1.9')
     updIndex.update((x) => ({ ...x, revoked: [...x.revoked, { kind: 'key', id: 'ABCDEF0123456789', reason: 'old key', since: SINCE, action: 'block_install_and_warn' }] }))
     renderApp('/settings/updates')
     await screen.findByRole('table', { name: 'Versions in use' })
@@ -69,23 +69,23 @@ describe('core: withdrawn running release and stale update information (S-CORE-2
   it('automatic mode waiting for a restart of the box: the page says which release waits, until when and why; Check says it too', async () => {
     sessionStore.set({ userId: 'u-admin' })
     const s = await (await fetch(`${location.origin}/api/v1/core/updates`)).json()
-    const sw = { component: 'software', version: '1.0.0', channel: 'stable', size_kb: 1000, note: '', images: [] }
-    const state = { ...s, mode: 'auto', available: [sw], run: null, auto_wait: { version: '1.0.0', reason: 'os_reboot', reboot_at: '2026-11-10T03:00:00Z' } }
+    const sw = { component: 'software', version: '1.0.1', channel: 'stable', size_kb: 1000, note: '', images: [] }
+    const state = { ...s, mode: 'auto', available: [sw], run: null, auto_wait: { version: '1.0.1', reason: 'os_reboot', reboot_at: '2026-11-10T03:00:00Z' } }
     server.use(
       http.get('*/api/v1/core/updates', () => HttpResponse.json(state)),
       http.post('*/api/v1/core/updates/check', () => HttpResponse.json({ ...state, applied: 0 })),
     )
     renderApp('/settings/updates')
-    const note = (await screen.findByText('Vedette 1.0.0 installs after the box restarts')).closest('[role="status"]') as HTMLElement
-    expect(note).toHaveTextContent(/^Vedette 1\.0\.0 installs after the box restartsThe box restarts for operating system updates at 10 Nov 2026, \d\d:\d\d\. An update started now could be cut off by that restart, so the automatic update waits and installs 1\.0\.0 after it, in the maintenance window\. You can also press Update now\.$/)
+    const note = (await screen.findByText('Vedette 1.0.1 installs after the box restarts')).closest('[role="status"]') as HTMLElement
+    expect(note).toHaveTextContent(/^Vedette 1\.0\.1 installs after the box restartsThe box restarts for operating system updates at 10 Nov 2026, \d\d:\d\d\. An update started now could be cut off by that restart, so the automatic update waits and installs 1\.0\.1 after it, in the maintenance window\. You can also press Update now\.$/)
     await userEvent.setup().click(screen.getByRole('button', { name: 'Check and install new releases' }))
-    expect(await screen.findByText(/^Found Vedette 1\.0\.0\. The box restarts for operating system updates at 10 Nov 2026, \d\d:\d\d, so it installs after that restart, or press Update now\.$/)).toBeInTheDocument()
+    expect(await screen.findByText(/^Found Vedette 1\.0\.1\. The box restarts for operating system updates at 10 Nov 2026, \d\d:\d\d, so it installs after that restart, or press Update now\.$/)).toBeInTheDocument()
   })
 
   it('a note of a wait left from automatic mode is not shown in manual mode', async () => {
     sessionStore.set({ userId: 'u-admin' })
     const s = await (await fetch(`${location.origin}/api/v1/core/updates`)).json()
-    server.use(http.get('*/api/v1/core/updates', () => HttpResponse.json({ ...s, mode: 'manual', auto_wait: { version: '1.0.0', reason: 'os_reboot', reboot_at: '2026-11-10T03:00:00Z' } })))
+    server.use(http.get('*/api/v1/core/updates', () => HttpResponse.json({ ...s, mode: 'manual', auto_wait: { version: '1.0.1', reason: 'os_reboot', reboot_at: '2026-11-10T03:00:00Z' } })))
     renderApp('/settings/updates')
     await screen.findByRole('table', { name: 'Versions in use' })
     expect(screen.queryByText(/installs after the box restarts/)).toBeNull()
@@ -97,7 +97,7 @@ describe('core: withdrawn running release and stale update information (S-CORE-2
     updIndex.update((x) => ({ ...x, expires_at: SINCE }))
     collection<{ update_check: boolean }>('core_privacy', () => ({ update_check: true })).update((p) => ({ ...p, update_check: false }))
     renderApp('/settings/updates')
-    expect(await screen.findByText('Vedette 0.9.3 has been withdrawn')).toBeInTheDocument()
+    expect(await screen.findByText('Vedette 1.0.0 has been withdrawn')).toBeInTheDocument()
     expect(await screen.findByText(/Update checks are off in Privacy: turn them on\.$/)).toBeInTheDocument()
   })
 })

@@ -1,6 +1,6 @@
 # Vedette: product description
 
-Document version: 2026-11-24 (v1 scope: [ROADMAP.md](ROADMAP.md))
+Document version: 2026-12-02, Vedette 1.0 (scope: [ROADMAP.md](ROADMAP.md))
 
 ## 1. In one sentence
 
@@ -37,7 +37,7 @@ Build priority: P2 → P1 → P3 → P4. P2 is the person who will **install and
 **Know early**
 - 24/7 monitoring of the sources of flaws being exploited for real (CISA KEV, VulnCheck KEV with your own free key, the CVE Program, EPSS, the exploitation claims of Microsoft, Cisco, Fortinet, Google and Android, public exploit indexes), the exploited list checked every hour. (S-FEED-1)
 - A "hot this week" board: which vendors and devices are hit the most. (S-FEED-2)
-- Email, Telegram, Slack, Zalo or webhook alerts, only for devices you have. (S-ALERT-1)
+- Email, Telegram, Slack, Zalo or webhook alerts, only for devices you have: at once for what is exploited in the wild and for attacks the box sees, the rest in an optional daily summary. (S-ALERT-1)
 
 **Know what you have**
 - Automatic network inventory: devices, vendor, model, OS, version, open services, with nothing installed on employee machines. (S-INV-1)
@@ -48,6 +48,7 @@ Build priority: P2 → P1 → P3 → P4. P2 is the person who will **install and
 - Vulnerability scans for declared assets (only an IP/domain is needed) or ones the box finds itself; **whenever a new exploited flaw appears, it rescans by itself**. (S-SCAN-1, S-SCAN-2)
 - Reports "has the flaw" only when it can be confirmed; clearly separates "confirmed" from "suspected by version". A vendor's package that no catalogue names but whose own metadata points at the vendor is labelled as such; once you confirm the product for that device, the vendor's own data can also clear it. (S-SCAN-3)
 - Safe scanning: a speed limit, no dangerous tests, inside an allowed time window. (S-SCAN-4)
+- A report for each scan of your outside, on its run page and, if you want it, by email. (S-EXP-1)
 
 **Know what to do**
 - For every matching flaw: the right-version patch guidance and a temporary fix; for a growing list of exploited CVEs, a **confirmed recommendation pack** with vendor-specific configuration steps; for the rest, a draft from your own AI, labelled as such. (S-MIT-1)
@@ -60,32 +61,34 @@ Build priority: P2 → P1 → P3 → P4. P2 is the person who will **install and
 **Your own AI assistant**
 - Plug in the AI API key you choose (Anthropic, OpenAI, Gemini, or an internal model through Ollama/vLLM). The key stays on your box and goes only to your provider. (S-AI-1)
 - Explains what a flaw means for exactly your devices, drafts a mitigation configuration, summarises news and public exploits. (S-AI-2, S-AI-3)
+- When the data on the box cannot decide whether your version is affected, one click reads the vendor's advisory and asks your AI only for what is left; a "not affected" answer waits for a person to confirm it. (S-MIT-1)
+- Answers questions about your own devices and findings in conversations, with read-only tools. (S-AI-5)
 - Reads logs for you at 3 cost levels, within a monthly token budget you set. (S-AI-4)
 - A one-page weekly report; a safety assessment report under the Personal Data Protection Law. (S-REP-1, S-REP-2)
 
 **Model**
 - Open source, free forever (Apache-2.0). Install it yourself or hire someone to deploy/operate it.
 - Your data stays where you are: inventory and logs stay on the box unless you turn on a flow that sends them, and an AI key goes only to the AI provider you chose. The box sends no anonymous signal or usage data to the Vedette project; the only things that reach the project's servers are the update check (the running version, in the request to GitHub releases) and the shared research (facts about products the customer's AI researched, never about the box), which goes to the project's relay built into Vedette (or another relay an administrator sets; with neither, nothing is sent), is shown with its address under Settings → Privacy and can be turned off; every outbound connection is listed in `PRIVACY.md` and can be turned off in Settings → Privacy. (S-CORE-4)
-- Any amd64 or arm64 machine with 4 GB of memory (8 GB recommended), not in the network path, can be taken out at any time.
+- Any amd64 or arm64 machine running Ubuntu 24.04, Ubuntu 26.04 or Debian 13, with 4 GB of memory (8 GB recommended), not in the network path, can be taken out at any time.
 
 ## 5. What we do not do (said plainly to customers)
 
 - Does not replace the firewall, **does not block traffic by itself** (the inline IPS/WAF idea was dropped on 2026-11-06).
-- Not an antivirus/EDR; does not back up data.
+- Not an antivirus/EDR; does not back up your data (it backs up only its own).
 - No actions taken by the AI on its own: the AI is an adviser, a person clicks.
 - Does not sell a feed, does not sell AI, does not charge for the software.
 - Does not defend against Zalo/email phishing (the market already has that).
 
 ## 6. Deployment forms
 
-v1 ships one form: **one box = server + sensor**, on SQLite, with local users in three roles (viewer, operator, administrator) and
+1.0 ships one form: **one box = server + sensor**, on SQLite, with local users in three roles (viewer, operator, administrator) and
 two-step sign-in, installed either as an appliance (`install.sh`, with the system helper `vedette-host`) or as containers only
 (`docs/INSTALL-CONTAINER.md`, without the features that need the helper). Every feature comes from **one** codebase with modules
 switched on or off, no separate editions.
 
 For larger customers: separate sensors per site or VLAN (the sensor link already uses its own mutual-TLS protocol,
 `ARCHITECTURE.md` §6). Single sign-on (`auth-oidc`), the MCP server for a SIEM and response actions exist in the code but are not
-offered in the v1 interface. Several sites or customers in one place (P3) are not supported.
+offered in the 1.0 interface. Several sites or customers in one place (P3) are not supported.
 
 ## 7. Real differences (against the competitor survey)
 

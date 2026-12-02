@@ -10,6 +10,18 @@ Three keys sign everything a Vedette box trusts when it updates. The public half
 
 The account of a Keychain entry is the maintainer's macOS user name (`$USER`). Each entry **trusts no application** (`-T ""`): every read, by any program, shows a macOS dialog that needs the login password, so a process running under that account (a script, a package installer) cannot get the password silently. Click **Allow**, never **Always Allow** (it adds that program to the trust list). The public half sits next to it (`*.pub`, exactly the names that `RELEASE_KEYS` reads); if `RELEASE_KEYS` is not set, `scripts/release` uses the compiled-in keys, which are these same three keys.
 
+## Public keys
+
+These are the minisign public keys compiled into Vedette 1.0.0. Use the key in use to check a file you downloaded from a release
+(`minisign -Vm <file> -P <key>`); the README shows it for `install.sh`.
+
+| Key | ID | Public key |
+|---|---|---|
+| minisign in use | `7B78764E550D48D0` | `RWTQSA1VTnZ4e4eM2iBmUKE1/t5l9pmrScK2+wR/EohjSfFEZQ8VwT/m` |
+| minisign backup | `8DD38917AD864FAE` | `RWSuT4atF4nTjejJTNkQcFCkxroGAm0jmVNBd0gvgVoNNpP3n1mSe//r` |
+
+The cosign public key that checks the images is in [INSTALL-CONTAINER.md](INSTALL-CONTAINER.md) §1.
+
 ## Key generation ceremony (2026-11-11)
 
 `scripts/release/keygen.sh` on the maintainer's Mac (macOS only because the password goes into Keychain):

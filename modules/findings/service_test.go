@@ -277,8 +277,7 @@ type env struct {
 
 func newEnv(t testing.TB) *env {
 	t.Helper()
-	db := storetest.New(t)
-	migrateWithInventory(t, db)
+	db := migratedWithInventory(t)
 	e := &env{t: t, db: db, pub: &fakePub{}, clock: new(time.Time)}
 	*e.clock = t0
 	e.inv = &fakeInv{

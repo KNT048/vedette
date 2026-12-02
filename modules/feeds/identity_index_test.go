@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/knt048/vedette/core/communityfeed"
 	"github.com/knt048/vedette/core/observe"
 	"github.com/knt048/vedette/core/store"
 )
@@ -617,5 +618,64 @@ func TestVendorDomains_TheVendorsOwnCNA(t *testing.T) {
 		if !slices.Equal(got, tc.want) {
 			t.Errorf("%q: %q, want %q", tc.vendors, got, tc.want)
 		}
+	}
+}
+
+// The CNA list read in memory (CNAIndex, the shared feed's aggregator) gives the same vendor domains as the stored list (Store,
+// every box), but for a vendor whose scope also takes others' reports; it tells a vendor's own CNA and the sites its addresses name.
+func TestCNAIndex_SameAnswerAsTheStoredList(t *testing.T) {
+	t.Parallel()
+	list := cnaListWith(t,
+		cnaEntry{"f5", "F5, Inc.", "Vendor", []string{"f5sirt@f5.com"}, []string{"https://my.f5.com/manage/s/article/K4602"}},
+		cnaEntry{"zz", "Zenith Widgets, Inc.", "Vendor", []string{"psirt@zenith.example"}, []string{"https://github.com/zenith/security"}},
+		cnaEntry{"acmelab", "Acme Lab", "Researcher", []string{"cna@acmelab.example"}, nil},
+		// a scope that defines itself against other CNAs' (the helper writes "<org> products only.")
+		cnaEntry{"coord", "Coord Desk, or any other CNA's", "Vendor", []string{"cna@coord.example"}, nil},
+	)
+	s, db := newStore(t)
+	storeCNAList(t, db, list)
+	x, err := ReadCNAIndex(strings.NewReader(string(list)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, vendors := range [][]string{{"f5"}, {"F5"}, {"zenith widgets"}, {"nobody", "zenith widgets, inc."}, {"acme lab"}, {"acme"},
+		{""}, nil} {
+		want, err := s.VendorDomains(t.Context(), vendors)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := x.VendorDomains(vendors); !slices.Equal(got, want) {
+			t.Errorf("%q: %q, the stored list %q", vendors, got, want)
+		}
+	}
+	// a vendor whose scope also takes others' reports keeps its domains in memory only (the aggregator reads them beside exact sites)
+	if got := x.VendorDomains([]string{"coord"}); !slices.Equal(got, []string{"coord.example"}) {
+		t.Errorf("a vendor whose scope also takes others' reports: %q", got)
+	}
+	if got, err := s.VendorDomains(t.Context(), []string{"coord"}); err != nil || got != nil {
+		t.Errorf("the stored list gives a vendor whose scope also takes others' reports %q (%v)", got, err)
+	}
+	for _, c := range []struct {
+		short   string
+		vendors []string
+		want    bool
+	}{{"f5", []string{"f5"}, true}, {"F5", []string{"F5"}, true}, {"zz", []string{"zenith widgets"}, true}, {"zz", []string{"f5"}, false},
+		{"acmelab", []string{"acme lab"}, false}, {"nobody", []string{"nobody"}, false}} {
+		if got := x.VendorCNA(c.short, c.vendors); got != c.want {
+			t.Errorf("VendorCNA(%q, %q) = %v, want %v", c.short, c.vendors, got, c.want)
+		}
+	}
+	// the sites of a vendor's own addresses on its own domains; a code host's page (a platform's) is none
+	if got := x.VendorSites([]string{"f5"}); !slices.Equal(got, []communityfeed.Site{{Host: "my.f5.com", First: "manage"}}) {
+		t.Errorf("VendorSites(f5) = %v", got)
+	}
+	if got := x.VendorSites([]string{"zenith widgets"}); len(got) != 0 {
+		t.Errorf("VendorSites(zenith) = %v, want none (github.com is a platform)", got)
+	}
+	if n, digest := x.Summary(); n != 4 || len(digest) != 64 {
+		t.Errorf("Summary() = %d, %q", n, digest)
+	}
+	if _, err := ReadCNAIndex(strings.NewReader(`{"not":"the list"}`)); err == nil {
+		t.Error("a file that is not the list was read")
 	}
 }

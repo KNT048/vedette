@@ -2,6 +2,8 @@ package main
 
 import (
 	"bytes"
+	"cmp"
+	"compress/gzip"
 	"context"
 	"crypto/x509"
 	"encoding/json"
@@ -23,6 +25,7 @@ import (
 	"github.com/knt048/vedette/cmd/vedette-feed/evidence"
 	"github.com/knt048/vedette/core/communityfeed"
 	"github.com/knt048/vedette/modules/ai"
+	"github.com/knt048/vedette/modules/feeds"
 )
 
 const (
@@ -97,10 +100,11 @@ func itoa(i int) string { return strconv.Itoa(i) }
 
 // fakeWeb serves pages by address and counts the requests.
 type fakeWeb struct {
-	mu    sync.Mutex
-	pages map[string]string
-	hits  map[string]int
-	order []string
+	mu     sync.Mutex
+	pages  map[string]string
+	finals map[string]string // the address a page redirects to, when it does
+	hits   map[string]int
+	order  []string
 }
 
 func (w *fakeWeb) read(_ context.Context, u string) evidence.Page {
@@ -115,11 +119,38 @@ func (w *fakeWeb) read(_ context.Context, u string) evidence.Page {
 	if !ok {
 		return evidence.Page{Note: "the site answered 404"}
 	}
-	return evidence.Page{OK: true, Text: text}
+	return evidence.Page{OK: true, Text: text, Final: cmp.Or(w.finals[u], u)}
 }
 
 func newTestAggregator(w *fakeWeb) *aggregator {
-	return &aggregator{read: w.read, now: func() time.Time { return testNow }, workers: 3, maxTime: time.Minute}
+	return &aggregator{read: w.read, now: func() time.Time { return testNow }, workers: 3, maxTime: time.Minute, cnas: testCNAs}
+}
+
+// testCNAs is the CVE Program's CNA list of one day (testdata/cna-list-2026-12-02.json.gz), with a CNA for the vendor of the tests'
+// product (gnu: its advisories under ftp.gnu.org/gnu), as a run reads it.
+func testCNAs(context.Context) (*feeds.CNAIndex, error) {
+	f, err := os.Open("testdata/cna-list-2026-12-02.json.gz")
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = f.Close() }()
+	z, err := gzip.NewReader(f)
+	if err != nil {
+		return nil, err
+	}
+	var entries []any
+	if err := json.NewDecoder(z).Decode(&entries); err != nil {
+		return nil, err
+	}
+	var data []byte
+	entries = append(entries, map[string]any{"shortName": "gnu", "organizationName": "GNU Project", "scope": "GNU software.",
+		"contact":            []any{map[string]any{"email": []any{map[string]any{"emailAddr": "security@gnu.org"}}}},
+		"securityAdvisories": map[string]any{"advisories": []any{map[string]any{"url": "https://ftp.gnu.org/gnu/"}}},
+		"CNA":                map[string]any{"type": []string{"Open Source"}}})
+	if data, err = json.Marshal(entries); err != nil {
+		return nil, err
+	}
+	return feeds.ReadCNAIndex(bytes.NewReader(data))
 }
 
 type runResult struct {
@@ -179,12 +210,15 @@ func recordWithADP(cve string, refs ...string) string {
 }
 
 // recordJSON is a published CVE record whose CNA references refs.
-func recordJSON(cve string, refs ...string) string {
+func recordJSON(cve string, refs ...string) string { return recordJSONBy(cve, "mitre", refs...) }
+
+// recordJSONBy is a published record of cve that the CNA of short name cna wrote, citing refs.
+func recordJSONBy(cve, cna string, refs ...string) string {
 	var rs []string
 	for _, r := range refs {
 		rs = append(rs, `{"url":"`+r+`"}`)
 	}
-	return `{"cveMetadata":{"cveId":"` + cve + `","state":"PUBLISHED","assignerShortName":"mitre"},"containers":{"cna":{"providerMetadata":{"shortName":"mitre"},` +
+	return `{"cveMetadata":{"cveId":"` + cve + `","state":"PUBLISHED","assignerShortName":"` + cna + `"},"containers":{"cna":{"providerMetadata":{"shortName":"` + cna + `"},` +
 		`"descriptions":[{"lang":"en","value":"A flaw."}],"references":[` + strings.Join(rs, ",") + `]}}}`
 }
 
@@ -247,24 +281,38 @@ func TestAggregate_NotAffectedNeedsTwoDistinctBoxes(t *testing.T) {
 	}
 }
 
-// One box is enough for a not affected fact whose quote is on the vendor's own domain: the product vendor's name, a domain the CVE
-// record's CNA references, or the CNA's own text in the record. A domain that merely contains the vendor's word, or a code-hosting
-// project the record does not reference, is not.
+// One box is enough for a not affected fact whose quote is the vendor's own word: on a site the product vendor's CNA names in the CVE
+// Program's CNA list or that the vendor's own record cites, in the referenced project named like the product on a code host or
+// registry of the vendor's own record, or the CNA's own text in the record. A domain the record merely cites, another CNA's site, a
+// domain that merely contains the vendor's word, a page anyone can write on, or a code-hosting project the record does not reference
+// (or that is not the product's), is not.
 func TestAggregate_VendorDomain(t *testing.T) {
 	t.Parallel()
-	record := `{"cveMetadata":{"cveId":"CVE-2014-6278","state":"PUBLISHED","assignerShortName":"redhat"},
-		"containers":{"cna":{"providerMetadata":{"shortName":"redhat"},"descriptions":[{"lang":"en","value":"GNU Bash through 4.3 bash43-026 processes trailing strings after certain malformed function definitions."}],
+	record := `{"cveMetadata":{"cveId":"CVE-2014-6278","state":"PUBLISHED","assignerShortName":"gnu"},
+		"containers":{"cna":{"providerMetadata":{"shortName":"gnu"},"descriptions":[{"lang":"en","value":"GNU Bash through 4.3 bash43-026 processes trailing strings after certain malformed function definitions."}],
 		"references":[{"url":"https://lists.acme-security.org/announce/2014/1"},{"url":"https://github.com/bminor/bash/commit/1"},
 		{"url":"https://www.npmjs.com/package/bash"},{"url":"https://raw.githubusercontent.com/bminor/bash/master/CHANGES"},
-		{"url":"https://sourceforge.net/projects/bash/files/"}]}}}`
+		{"url":"https://sourceforge.net/projects/bash/files/"},{"url":"https://github.com/researcher/poc"},{"url":"https://blog.researcher.example/bash"},
+		{"url":"https://security.gnu.org/advisories/bash-1"}]}}}`
 	cases := []struct {
 		name, url, text string
 		record          bool // the item cites the CVE record
 		accepted        bool
 	}{
-		{"the product vendor's domain", "https://ftp.gnu.org/gnu/bash/bash-4.3-patches/bash43-030", "", false, true},
-		{"the CNA's domain", "https://access.redhat.com/security/cve/CVE-2014-6278", "", false, true},
-		{"a domain of a CNA reference", "https://www.acme-security.org/advisories/bash", "", false, true},
+		{"the product vendor's site in the CNA list", "https://ftp.gnu.org/gnu/bash/bash-4.3-patches/bash43-030", "", false, true},
+		{"the vendor's site its own record cites", "https://security.gnu.org/advisories/bash-2", "", false, true},
+		{"another host of the vendor's domain", "https://lists.gnu.org/archive/bash", "", false, false},
+		{"another path of the vendor's listed host", "https://ftp.gnu.org/pub/bash", "", false, false},
+		{"another CNA's site (it is not the product's vendor)", "https://access.redhat.com/security/cve/CVE-2014-6278", "", false, false},
+		// a host the record cites is not the vendor's: a researcher's site, a coordinator's, a domain that lapsed and was registered again
+		{"a domain of a CNA reference", "https://www.acme-security.org/advisories/bash", "", false, false},
+		{"a researcher's blog the record cites", "https://blog.researcher.example/bash", "", false, false},
+		{"a researcher's repository the record cites", "https://github.com/researcher/poc/blob/main/README.md", "", false, false},
+		// the vendor's name under another top-level domain, and pages anyone can write on the vendor's or the CNA's own domain
+		{"the vendor's name under another top-level domain", "https://gnu.lol/bash", "", false, false},
+		{"a discussion on the CNA's customer portal", "https://access.redhat.com/discussions/1", "", false, false},
+		{"a wiki on the vendor's domain", "https://wiki.gnu.org/bash", "", false, false},
+		{"a question on the vendor's domain", "https://www.gnu.org/questions/12", "", false, false},
 		{"the referenced project on a code host", "https://github.com/bminor/bash/blob/master/CHANGES", "", false, true},
 		{"another project on the same code host", "https://github.com/someone/bash/blob/master/CHANGES", "", false, false},
 		{"the vendor's word inside another domain", "https://gnu.example.net/bash", "", false, false},
@@ -283,7 +331,9 @@ func TestAggregate_VendorDomain(t *testing.T) {
 		// sites of many projects or packages: only the project of a reference is its own
 		{"the referenced package on a package registry", "https://www.npmjs.com/package/bash", "", false, true},
 		{"another package on a referenced package registry", "https://www.npmjs.com/package/bash-notes", "", false, false},
-		{"the referenced project's raw file", "https://raw.githubusercontent.com/bminor/bash/master/NEWS", "", false, true},
+		{"the referenced project's raw file (a fork's commit is served there too)", "https://raw.githubusercontent.com/bminor/bash/master/NEWS", "", false, false},
+		{"a file of the referenced project at a commit id", "https://github.com/bminor/bash/blob/0123abcd/CHANGES", "", false, false},
+		{"a search page on the vendor's listed site", "https://ftp.gnu.org/gnu/?s=bash+5.3+is+not+affected", "", false, false},
 		{"another owner's raw file on a referenced file host", "https://raw.githubusercontent.com/someone/bash/master/NEWS", "", false, false},
 		{"the referenced project's code on a project host", "https://sourceforge.net/p/bash/code/ci/master/tree/CHANGES", "", false, true},
 		{"another project on a referenced project host", "https://sourceforge.net/p/someone/code/ci/master/tree/CHANGES", "", false, false},
@@ -322,6 +372,72 @@ func TestAggregate_VendorDomain(t *testing.T) {
 				t.Errorf("why = %q", r.rep.added[0].why)
 			}
 		})
+	}
+}
+
+// The CNA's own text in the record is the vendor's word only when the CNA is the product vendor's own: a third party's CNA (a
+// coordinator, an ecosystem's database) speaks for no vendor, and one box citing its text needs a second.
+func TestAggregate_RecordTextOfTheVendorsOwnCNA(t *testing.T) {
+	t.Parallel()
+	const text = "GNU Bash through 4.3 bash43-026 processes trailing strings after certain malformed function definitions."
+	for cna, accepted := range map[string]bool{"gnu": true, "mitre": false, "redhat": false} {
+		dir, out := t.TempDir(), filepath.Join(t.TempDir(), "research.json")
+		it := testItem()
+		it.URL, it.Quote = communityfeed.RecordURL(it.CVE), text
+		submit(t, dir, "2026/11/28", contribA, it)
+		record := `{"cveMetadata":{"cveId":"CVE-2014-6278","state":"PUBLISHED","assignerShortName":"` + cna + `"},"containers":{"cna":` +
+			`{"providerMetadata":{"shortName":"` + cna + `"},"descriptions":[{"lang":"en","value":"` + text + `"}],"references":[]}}}`
+		r := aggregateOnce(t, newTestAggregator(&fakeWeb{pages: map[string]string{evidence.RecordURL(it.CVE): record}}), dir, out)
+		if got := len(r.feed.Items) == 1; got != accepted {
+			t.Errorf("record of %s: accepted %v, want %v", cna, got, accepted)
+		}
+	}
+}
+
+// A page asked on the vendor's site and read from another page after redirects is the vendor's only when both are: a redirect to a
+// page anyone writes, even on the vendor's host, is not the vendor's word.
+func TestAggregate_VendorPageAfterRedirect(t *testing.T) {
+	t.Parallel()
+	const asked = "https://ftp.gnu.org/gnu/bash/bash-4.3-patches/bash43-030"
+	for final, accepted := range map[string]bool{"": true, asked: true, "https://ftp.gnu.org/gnu/bash/questions/1": false, "https://lists.gnu.org/x": false} {
+		dir, out := t.TempDir(), filepath.Join(t.TempDir(), "research.json")
+		it := testItem()
+		it.URL = asked
+		submit(t, dir, "2026/11/28", contribA, it)
+		web := &fakeWeb{pages: map[string]string{evidence.RecordURL(it.CVE): recordJSON(it.CVE), it.URL: "CVE-2014-6278\n" + it.Quote},
+			finals: map[string]string{asked: final}}
+		r := aggregateOnce(t, newTestAggregator(web), dir, out)
+		if got := len(r.feed.Items) == 1; got != accepted {
+			t.Errorf("read from %q: accepted %v, want %v", final, got, accepted)
+		}
+		if md := summaryMarkdown(r.rep); !strings.Contains(md, "The CVE Program's CNA list read this run: ") || !strings.Contains(md, "sha256 ") {
+			t.Errorf("the summary does not name the CNA list read:\n%s", md)
+		}
+	}
+}
+
+// Without the CNA list (not reachable this run) no page is the vendor's own domain: one box's not affected fact on the vendor's
+// site waits for a second box or a later run, and the summary says why.
+func TestAggregate_NoCNAListNoVendorDomain(t *testing.T) {
+	t.Parallel()
+	for _, cnas := range []func(context.Context) (*feeds.CNAIndex, error){
+		nil,
+		func(context.Context) (*feeds.CNAIndex, error) { return nil, errors.New("the CNA list answered 503") },
+	} {
+		dir, out := t.TempDir(), filepath.Join(t.TempDir(), "research.json")
+		it := testItem()
+		it.URL = "https://ftp.gnu.org/gnu/bash/bash-4.3-patches/bash43-030"
+		submit(t, dir, "2026/11/28", contribA, it)
+		web := &fakeWeb{pages: map[string]string{evidence.RecordURL(it.CVE): recordJSON(it.CVE), it.URL: "CVE-2014-6278\n" + it.Quote}}
+		a := newTestAggregator(web)
+		a.cnas = cnas
+		r := aggregateOnce(t, a, dir, out)
+		if len(r.feed.Items) != 0 || len(r.rep.held) != 1 {
+			t.Fatalf("feed %d, held %d: want the item held", len(r.feed.Items), len(r.rep.held))
+		}
+		if md := summaryMarkdown(r.rep); !strings.Contains(md, "No page counted as a vendor's own domain this run") {
+			t.Errorf("the summary does not say the CNA list was not read:\n%s", md)
+		}
 	}
 }
 

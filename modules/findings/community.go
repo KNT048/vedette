@@ -438,10 +438,7 @@ func (s *Service) communityCVE(ctx context.Context, idx *communityIndex, cve str
 	}
 	recText := recordText(rec, readRecordRows(rec, units[0].id.Product, units[0].q))
 	fetchPage := s.pageFetcher(ctx)
-	fetch := func(u string) (string, bool) { // a page an item points to: never one it redirects to on another site
-		p, ok := sharedPage(fetchPage)(u)
-		return p.Text, ok
-	}
+	fetch := sharedPage(fetchPage) // a page an item points to: never one it redirects to on another site
 	domains := s.vendorDomainsOf(ctx)
 	// the record's own reference pages, read only when an item points to a document: they are read beside it, as a check reads them
 	recordPages := func(product string) func() []FetchedPage {
@@ -493,7 +490,7 @@ func (s *Service) communityCVE(ctx context.Context, idx *communityIndex, cve str
 // feed speaks for it. pages are the reference pages the box read now (nil: none), recText the record's text, fetch the box's own
 // guarded fetch of a page, domains the registrable domains of a product's vendor (vendorDomainsOf).
 func communityReading(idx *communityIndex, cve string, id CheckID, units []checkUnit, rec CVERecordText, pages []FetchedPage, recText string,
-	fetch func(string) (string, bool), domains func(product string) []string, now time.Time) (LineStatement, bool) {
+	fetch func(string) (FetchedPage, bool), domains func(product string) []string, now time.Time) (LineStatement, bool) {
 	if idx == nil {
 		return LineStatement{}, false
 	}
@@ -583,26 +580,29 @@ func communityCandidates(it communityfeed.FeedItem, id CheckID) []LineStatement 
 
 // communityStatement completes one candidate into the line's reading: the quote checked again where this box can read it, the page
 // marked the vendor's by the record's tags or the vendor's host (a page to read, VendorPage), the basis decided by this box, and whether
-// the page is on the vendor's own registrable domain (CommunityResearch.VendorDomain: domains of the product's vendor, as a vendor's
-// document is judged; the feed's word on it is never read). ok false when the page this box read no longer has the quote, the page
+// the page is on the vendor's own registrable domain (CommunityResearch.VendorDomain: domains of the product's vendor and a page only the
+// vendor writes, vendorPage, as a vendor's document is judged; the feed's word on it is never read). ok false when the page this box read no longer has the quote, the page
 // names neither the CVE nor an advisory of the record, or the reading decides no version of the line.
 func communityStatement(cve string, id CheckID, ids []CheckID, q Question, it communityfeed.FeedItem, st LineStatement, rec CVERecordText,
-	pages []FetchedPage, recText string, fetch func(string) (string, bool), domains func(product string) []string, now time.Time) (LineStatement, bool) {
+	pages []FetchedPage, recText string, fetch func(string) (FetchedPage, bool), domains func(product string) []string, now time.Time) (LineStatement, bool) {
 	record := it.URL == communityfeed.RecordURL(cve)
 	// the feed checked the quote on its page; unless this box reads that page itself, the item's own check stands
 	text, reachable, check := "", false, it.QuoteCheck
+	final := "" // the address the page was read from after redirects, when this box read it
 	switch {
 	case record:
 		text, reachable, check = recText, recText != "", communityfeed.QuoteDigest
 	default:
 		for _, p := range pages {
 			if p.Status == "ok" && (p.URL == it.URL || httpsForm(p.URL) == it.URL) {
-				text, reachable = p.Text, true
+				text, reachable, final = p.Text, true, p.Final
 			}
 		}
 		// fetched only on a site the CVE record itself references: a signed feed never makes the box contact a host its sender chose
 		if !reachable && fetch != nil && referenceHost(rec.Refs, it.URL) {
-			text, reachable = fetch(it.URL)
+			var p FetchedPage
+			p, reachable = fetch(it.URL)
+			text, final = p.Text, p.Final
 		}
 		if reachable {
 			check = communityfeed.QuoteLive
@@ -653,7 +653,8 @@ func communityStatement(cve string, id CheckID, ids []CheckID, q Question, it co
 	}
 	st.Research = &LineResearch{Layer: "quick", QuoteCheck: check, Detail: ResearchDetail{Mode: ModeCommunity, Verdict: it.Verdict, Basis: basis,
 		FixedIn: oneLine(st.FixedIn, 100), Note: oneLine(communityNote(reachable, record, check), 300), Steps: []ResearchStep{}, Reader: researchReader,
-		Community: &CommunityResearch{Contributors: it.Contributors, VendorDomain: !record && domains != nil && ownDomain(st.Host, domains(id.Product)),
+		Community: &CommunityResearch{Contributors: it.Contributors, VendorDomain: !record && domains != nil && vendorPage(it.URL, domains(id.Product)) &&
+			(final == "" || vendorPage(final, domains(id.Product))),
 			Verified: reachable}}}
 	st.Key = st.identity()
 	return st, true

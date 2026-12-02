@@ -9,7 +9,7 @@
 // communityfeed's Item.Validate), reads each cited page once with the box's own guarded page reader and checks each quote with the
 // box's own quote check, groups the items that state the same fact and counts the distinct boxes that sent it, accepts what the
 // rules allow (affected or fixed: a checked quote; not affected: two boxes that agree, or a checked quote on the vendor's own
-// domain), holds back opposite verdicts on one release line, and merges the result into the reviewed feed at --out. The feed file
+// domain as the CVE Program's CNA list gives it, read once a run as a box reads it), holds back opposite verdicts on one release line, and merges the result into the reviewed feed at --out. The feed file
 // is rewritten only when its items change, sorted and with a newer version. The summary at --summary is Markdown for the person
 // who reviews the change.
 //
@@ -63,7 +63,7 @@ var errUsage = errors.New("usage: vedette-feed aggregate --submissions DIR [--ma
 	"[--unresolved DIR] --summary FILE\n       vedette-feed check-community --community DIR [--feed FILE] [--summary FILE]")
 
 func newAggregator() *aggregator {
-	return &aggregator{read: evidence.NewReader(), kev: fetchKEV, now: time.Now, hostGap: time.Second, recordGap: 250 * time.Millisecond, workers: 4}
+	return &aggregator{read: evidence.NewReader(), kev: fetchKEV, cnas: fetchCNAs, now: time.Now, hostGap: time.Second, recordGap: 250 * time.Millisecond, workers: 4}
 }
 
 func run(ctx context.Context, args []string, stdout, stderr io.Writer, a *aggregator) error {

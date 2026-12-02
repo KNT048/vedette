@@ -124,7 +124,12 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   P-9m is its consumer). `IdentityStamp` changes with the index's rows, so a consumer keeps answers for one stamp. `VendorDomains`
   gives the contact domains of the vendors' own CNAs only (a CNA that may be a vendor, by short name or organization name, without
   `sharedDomains`): they come from the CNA list, never from package metadata, so findings P-4 reads them as where a vendor's own
-  CSAF or OpenVEX document may come from (`TestVendorDomains_TheVendorsOwnCNA`).
+  CSAF or OpenVEX document may come from (`TestVendorDomains_TheVendorsOwnCNA`). `CNAIndex` (`ReadCNAIndex`) reads the same list in
+  memory for the shared feed's aggregator (`cmd/vedette-feed`, which keeps no database) and answers `VendorDomains` as the stored
+  list does but for a vendor whose scope also takes others' reports, which keeps its domains there (the aggregator reads them only
+  beside exact sites and the vendor's own records); it also keeps the sites (`communityfeed.Site`: exact host and first path segment) of each such CNA's own addresses on its
+  own domains (`VendorSites`) and tells whether a record's CNA is the product vendor's own (`VendorCNA`), which the aggregator's
+  vendor-page rule reads (`TestCNAIndex_SameAnswerAsTheStoredList`).
   `TestIdentityCandidates_SyntheticVendorRepository`, `TestIdentityCandidates_MongoDBServerFromItsVendorRepository`,
   `TestIdentityCandidates_SharedHostingDomainsPointAtNoOne`,
   `TestIdentityReferences_OnlyADomainTheCNAsOwnRecordsHold`, `TestCNADomains_KeepOrganizationsDomainsNotPlatforms`,

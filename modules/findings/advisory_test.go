@@ -203,7 +203,7 @@ func TestReadAdvisory_CSAFStatus(t *testing.T) {
 
 // "The vendor's own document" is the product vendor's: the document's publisher (CSAF: its namespace, category vendor; OpenVEX: the
 // document's @id) and the page are both on a registrable domain of the product's catalogue vendor (never of a vendor only the document's
-// CPE names).
+// CPE names), on a page only the vendor writes (never an attachment or a project anyone can add there).
 // A vendor-advisory tag, which any CNA can put on any reference, is not enough: a multi-vendor CVE lists every affected vendor's
 // advisory, and a downstream vendor's statement about the copy it bundles never closes the upstream product.
 func TestReadAdvisory_OnlyTheProductVendorsDocumentCloses(t *testing.T) {
@@ -226,6 +226,10 @@ func TestReadAdvisory_OnlyTheProductVendorsDocumentCloses(t *testing.T) {
 		{"another vendor's document on its own host (a multi-vendor CVE)", acme, "https://acme.example/csaf/2099-0104.json", ""},
 		{"another vendor's document on F5's host", acme, f5Page, ""},
 		{"F5's document mirrored on another host", doc, "https://mirror.example/f5/2099-0104.json", ""},
+		// a file anyone can put on F5's domain: an attachment to a bug or a forum post, a project of a code forge there
+		{"F5's document attached to a forum post on F5's domain", doc, "https://community.f5.com/t5/x/attachments/2099-0104.json", ""},
+		{"F5's document attached to a bug on F5's domain", doc, "https://bugzilla.f5.com/attachment.cgi?id=1", ""},
+		{"F5's document in a project of a code forge on F5's domain", doc, "https://gitlab.f5.com/someone/csaf/-/raw/main/2099-0104.json", ""},
 		{"a coordinator's document under F5's namespace", other, f5Page, ""},
 		{"the CPE vendor's own document (nginx.org), a domain F5's CNA does not give", byNginx, "https://nginx.org/csaf/2099-0104.json", ""},
 		{"F5's VEX on F5's host", vex("https://www.f5.com/vex/2099-0104", nginx), "https://www.f5.com/vex/2099-0104.json", VerdictNotAffected},

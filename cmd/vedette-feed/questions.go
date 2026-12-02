@@ -268,27 +268,37 @@ var kevCVE = regexp.MustCompile(`^CVE-[0-9]{4}-[0-9]{4,7}$`)
 // fetchKEV reads the KEV catalog: its CVE ids and its version. The address is fixed (no address from a submission is ever read
 // here), the answer capped at maxKEVSize.
 func fetchKEV(ctx context.Context) (map[string]bool, string, error) {
-	ctx, cancel := context.WithTimeout(ctx, time.Minute)
-	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, kevURL, nil)
+	data, err := getFixed(ctx, kevURL, maxKEVSize, "the KEV catalog")
 	if err != nil {
 		return nil, "", err
+	}
+	return parseKEV(data)
+}
+
+// getFixed reads one of the fixed public files a run reads besides the cited pages (the KEV catalog, the CNA list), at most maxBytes
+// and a minute; what names it in an error.
+func getFixed(ctx context.Context, address string, maxBytes int64, what string) ([]byte, error) {
+	ctx, cancel := context.WithTimeout(ctx, time.Minute)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
+	if err != nil {
+		return nil, err
 	}
 	req.Header.Set("User-Agent", "Vedette")
 	client := &http.Client{Timeout: time.Minute}
 	resp, err := client.Do(req)
 	if err != nil {
-		return nil, "", errors.New("the KEV catalog could not be reached")
+		return nil, fmt.Errorf("%s could not be reached", what)
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusOK {
-		return nil, "", fmt.Errorf("the KEV catalog answered %d", resp.StatusCode)
+		return nil, fmt.Errorf("%s answered %d", what, resp.StatusCode)
 	}
-	data, err := io.ReadAll(io.LimitReader(resp.Body, maxKEVSize+1))
-	if err != nil || len(data) > maxKEVSize {
-		return nil, "", errors.New("the KEV catalog could not be read whole")
+	data, err := io.ReadAll(io.LimitReader(resp.Body, maxBytes+1))
+	if err != nil || int64(len(data)) > maxBytes {
+		return nil, fmt.Errorf("%s could not be read whole", what)
 	}
-	return parseKEV(data)
+	return data, nil
 }
 
 // parseKEV reads the CVE ids and the version of a KEV catalog file.

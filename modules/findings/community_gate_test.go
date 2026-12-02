@@ -226,7 +226,8 @@ func TestGate_CommunityVendorQuoteAffectedBlocks(t *testing.T) {
 }
 
 // The vendor's own site is the vendor's registrable domain as the CVE Program's list gives it, computed here: a host that only carries
-// the vendor's name, or a list that could not be read, is not; a quote from the CVE record is not a site.
+// the vendor's name, a page anyone can write on there (a forum, a question site, a wiki, an attachment) or a project of a code host
+// on it, or a list that could not be read, is not; a quote from the CVE record is not a site.
 func TestCommunity_VendorDomainIsComputedNotTrusted(t *testing.T) {
 	t.Parallel()
 	id := CheckID{Product: "quillfeather|mail", Line: "115.3.0", Version: "115.3.0", Record: recordHash("stamp-1")}
@@ -240,6 +241,11 @@ func TestCommunity_VendorDomainIsComputedNotTrusted(t *testing.T) {
 		{"https://security.quillfeather.example/qsa-2026-17", domains, true},
 		{"https://quillfeather.example.net/qsa-2026-17", domains, false},
 		{"https://quillfeather-security.example/qsa-2026-17", domains, false},
+		{"https://community.quillfeather.example/t5/mail/115-is-fixed/m-p/1", domains, false},
+		{"https://support.quillfeather.example/en-US/questions/1", domains, false},
+		{"https://wiki.quillfeather.example/Mail/115", domains, false},
+		{"https://bugzilla.quillfeather.example/attachment.cgi?id=1", domains, false},
+		{"https://gitlab.quillfeather.example/someone/mail/-/blob/main/NEWS", domains, false},
 		{quillSA, func(string) []string { return nil }, false},
 		{quillSA, nil, false},
 		{communityfeed.RecordURL(cveQuill), domains, false},
@@ -254,6 +260,21 @@ func TestCommunity_VendorDomainIsComputedNotTrusted(t *testing.T) {
 		}
 		if got := st.Research.Detail.Community.VendorDomain; got != c.want {
 			t.Errorf("%s: vendor domain %v, want %v", c.url, got, c.want)
+		}
+	}
+	// the page as this box read it: an address on the vendor's site that redirects to a page anyone writes there is not the vendor's
+	for final, want := range map[string]bool{"": true, quillSA: true, "https://quillfeather.example/questions/1": false} {
+		item := communityfeed.FeedItem{Item: communityfeed.Item{CVE: cveQuill, Product: communityfeed.Product{CPE: "cpe:2.3:a:quillfeather:mail"},
+			Verdict: communityfeed.VerdictFixed, URL: quillSA, Quote: "the 115 line is fixed in Quillfeather Mail 115.12",
+			QuoteCheck: communityfeed.QuoteTool, AppliesTo: communityfeed.AppliesRanges, Ranges: []communityfeed.Range{{Introduced: "0", Fixed: "115.12"}}}, Contributors: 2}
+		pages := []FetchedPage{{URL: quillSA, Status: "ok", Text: cveQuill + "\n" + item.Quote, Final: final}}
+		cand := communityCandidates(item, id)[0]
+		st, ok := communityStatement(cveQuill, id, []CheckID{id}, Question{}, item, cand, CVERecordText{Description: item.Quote}, pages, item.Quote, nil, domains, time.Now())
+		if !ok {
+			t.Fatalf("read from %q: not read", final)
+		}
+		if got := st.Research.Detail.Community.VendorDomain; got != want {
+			t.Errorf("read from %q: vendor domain %v, want %v", final, got, want)
 		}
 	}
 }

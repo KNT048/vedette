@@ -1,8 +1,9 @@
 # Data pipeline: the box fetches its own feeds
 
 Each box pulls every feed **directly from its publisher**, parses it on the box and keeps one vulnerability catalogue plus the signals
-that make a CVE urgent. No feed data goes through the project's repository or a server of the project: there is none. GitHub has one
-job, publishing signed software updates ([UPDATES.md](UPDATES.md)), and the confirmed recommendation packs ship inside them (§4).
+that make a CVE urgent. No feed data goes through the project's repository or a server of the project. The project's GitHub
+publishes signed software updates ([UPDATES.md](UPDATES.md)), with the confirmed recommendation packs inside them (§4), and one
+data file of its own: the signed shared research feed, built from what boxes' research read on public pages (§5).
 The rules the code holds to are in [`modules/feeds/CONTRACT.md`](../modules/feeds/CONTRACT.md); every host a pull reaches, and what it
 sends, is flow 1 of [PRIVACY.md](../PRIVACY.md).
 
@@ -43,6 +44,11 @@ The list is `builtinSources` in [`modules/feeds/sources.go`](../modules/feeds/so
 | Debian security tracker | `security-tracker.debian.org` | daily | fixed package versions per Debian release |
 | Alpine fixed versions | OSV.dev's Alpine file, only while a device states Alpine Linux | daily | fixed package releases per Alpine release |
 | Windows releases | Microsoft's Windows release information pages | daily | builds, dates and monthly security updates of Windows 10, 11 and Server |
+| Oracle release lines | Oracle's CSAF feed of its Critical Patch Update and Security Alert documents, and each document it lists | 6 hours | which Java release lines each CVE affects |
+| Node.js release lines | the Node.js security working group's vulnerability index on GitHub | daily | which Node.js release lines each CVE affects and which release fixes it |
+| endoflife.date release support | `endoflife.date/api/v1/products/full` | daily | which release lines a vendor still assesses, and the day each release line was first released (one fact of a "not affected" proof) |
+| NVD fix dates | NVD CVE Change History API 2.0, one CVE at a time (at most 60 an hour) | 1 hour | the day NVD first stated each fix of a CVE |
+| CVE Program CNA list | the CVE Program's list of CNAs on GitHub | weekly | each CNA's short name, organization, whether it may be a vendor and the registrable domains of its addresses: tells whether a record was written by the product's vendor |
 
 After its first fill, a distribution feed is pulled only while a device runs that distribution.
 
@@ -110,3 +116,27 @@ A recommendation pack is the "What to do" of a CVE: the fix, a workaround and ve
 On the box, a CVE with a confirmed pack shows it as "Confirmed by Vedette". A CVE without one shows "No confirmed recommendation yet",
 the original information, and, when the `ai` module is on, "Ask my AI" (the `mitigation-config` job with the customer's own key,
 labelled AI-generated). No customer data is in this flow.
+
+## 5. The shared research feed
+
+When the box's own data cannot decide whether a version is affected, the customer's AI may research the CVE (`AI_ASSISTANT.md`);
+its answer counts only with a quote the box finds on the public page it cites. Boxes share those page facts so that one box's checked
+reading of a product serves the others (`core/communityfeed`, `modules/core/community.go`, PRIVACY.md flow 17):
+
+1. **Sending** (switch on by default, Settings → Privacy): at most once a day the box sends one submission (`vedette.research.v2`,
+   at most 256 KiB and 500 claims) to the project's relay, or to the relay an administrator sets. Each claim is what one public page
+   states about a CVE and a product (a CPE vendor:product), never about the box: affected or unaffected, the version bounds the quote
+   names (or the page's default for the versions it lists no range for), the page's address and a quote of 12 to 300 characters the
+   box found, the model family and dates, under a random contributor ID that changes every month. The installed version, the box's
+   verdict, a quote that is a row of the CVE record and the CVEs the box could not settle are never sent.
+2. **Building the feed**: the relay validates each claim with the same rules and writes the accepted ones to the public feed
+   repository (`github.com/KNT048/vedette-feed`). `cmd/vedette-feed aggregate`, run by that repository's workflow, reads every cited
+   page again with the box's own page reader and quote check, groups the claims that state the same fact and counts the distinct
+   boxes; an affected range needs one checked quote, an unaffected range two boxes that agree or a checked quote on the vendor's own
+   site, a default the vendor's own site; contradicting claims are held back. A maintainer reviews the result, can withdraw a
+   published fact, and signs `research.json` with the release key.
+3. **Receiving** (switch on by default): every 6 hours the box downloads `research.json` and its signature from the feed
+   repository's latest release and reads it only after the signature verifies. A shared affected range opens a finding (marked as
+   coming from the shared research) only with a quote the box can check; a version inside a shared "not affected" range or past a
+   shared fix is a proposal for a person in Review AI answers, and the box's own research still runs beside it. A fact the maintainer
+   withdraws leaves the feed, and a finding only that fact opened closes.

@@ -33,6 +33,7 @@ describe('the shared research example', () => {
     const screenText = (core as { privacy: { flow: Record<string, { what: string }> } }).privacy.flow['17']!.what
     expect(screenText).toBe(what)
     for (const part of ['the scheme they are written in', 'derived from nothing on the box', 'or the CVEs the box could not settle', 'which release line the box researched', "this box's own verdict",
-      'what the page says of the versions it does not list', 'every release train its sources state']) expect(what).toContain(part)
+      'what the page says of the versions it does not list', 'every release train its sources state',
+      'where the box found that quote', "the record's page on www.cve.org"]) expect(what).toContain(part)
   })
 })

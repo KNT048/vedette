@@ -22,6 +22,14 @@ describe('Settings → Privacy flows match PRIVACY.md', () => {
     expect(flows['6']!.to).toBe(plain(r[3]!))
     expect(flows['6']!.control).toBe(plain(r[4]!))
   })
+  it('flow 2 says word for word what may reach the project, the feed download while sharing is off included', () => {
+    expect(flows['2']!.what).toBe(`Not sent. ${plain(rows.get(2)![2]!)}.`)
+    expect(flows['2']!.what).toContain('and receiving, the download of the signed feed from the project\'s GitHub releases, while its own switch is on')
+  })
+  it('flow 17 says where the relay puts a submission, word for word (backticks are not shown)', () => {
+    expect(flows['17']!.to).toBe(plain(rows.get(17)![3]!).replaceAll('`', ''))
+    expect(flows['17']!.to).toContain('as a public file on the submissions branch of the feed repository github.com/KNT048/vedette-feed')
+  })
   it('flow 16 (Greenbone) says what it downloads word for word, the weekly feed update included', () => {
     const r = rows.get(16)!
     expect(flows['16']!.what).toBe(`${plain(r[2]!)}.`)

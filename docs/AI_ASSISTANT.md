@@ -1,8 +1,8 @@
 # AI assistant: bring your own key
 
 The `ai` module (optional, off by default, labelled Preview in v1) lets a box use an AI provider the customer chooses, with the
-customer's own key, for specific jobs: explaining a finding, drafting a mitigation configuration, summarising CVE news, reading the
-logs, answering questions about the box's own data. Vedette sells no AI and runs no AI service; the customer pays their provider for
+customer's own key, for specific jobs: researching the CVEs the box's own data cannot decide, identifying software, explaining a
+finding, drafting a mitigation configuration, summarising CVE news, reading the logs, answering questions about the box's own data. Vedette sells no AI and runs no AI service; the customer pays their provider for
 the tokens. The rules the code holds to are in [`modules/ai/CONTRACT.md`](../modules/ai/CONTRACT.md); what is sent to the provider,
 job by job, is flow 3 of [PRIVACY.md](../PRIVACY.md).
 
@@ -25,16 +25,16 @@ job by job, is flow 3 of [PRIVACY.md](../PRIVACY.md).
 
 ## 2. Jobs, assignments and skills
 
-There are ten jobs: `explain-finding`, `mitigation-config`, `cve-news`, `log-digest`, `log-investigate`, `ask-my-data`,
-`weekly-report`, `pdpl-assessment`, `translate-advisory` and `response-plan`. An administrator assigns each job a primary profile and a
+There are eleven jobs: `explain-finding`, `mitigation-config`, `cve-news`, `log-digest`, `log-investigate`, `ask-my-data`,
+`weekly-report`, `pdpl-assessment`, `translate-advisory`, `response-plan` and `research-cves` (§2.1). An administrator assigns each job a primary profile and a
 fallback; the job moves to the fallback when the primary fails, times out, is out of its own budget or is excluded by the privacy rule,
 and the result says which profile answered.
 
 When an administrator turns on the **privacy rule**, the jobs that carry internal data (every job except `cve-news` and
 `translate-advisory`) may use only in-network profiles; the rule is checked when a job is assigned and again before each call.
 
-**Skills** are the product's own job descriptions, listed in code (`modules/ai/skills.go`): eleven entries, one per job plus
-`fingerprint-fallback`, which has no job yet. Each can be switched off; a job whose skill is off does not run and its button is not
+**Skills** are the product's own job descriptions, listed in code (`modules/ai/skills.go`): eleven entries, one per job except
+`research-cves`, plus `fingerprint-fallback`, which has no job yet. Each can be switched off; a job whose skill is off does not run and its button is not
 offered. Customers cannot add skills in v1. The `skills/` folder of the repository holds only a format template for later.
 
 | Skill | What it does | Input the box prepares |
@@ -53,6 +53,29 @@ offered. Customers cannot add skills in v1. The `skills/` folder of the reposito
 
 A confirmed recommendation pack (`content/mitigation/packs/`, reviewed by a maintainer and shipped with the signed software update)
 is always shown as confirmed; an AI answer never is.
+
+### 2.1 Researching CVEs and identifying software
+
+- **`research-cves`** answers, for one CVE and one release line of a product, whether the installed release is affected, when the
+  box's own data (the CVE record's rows, NVD, the distributions' data and the reference pages the box fetched and read itself)
+  cannot decide it. It runs when an operator presses Check with AI and, unless an administrator turns off **Read by itself after
+  each match** in Settings → AI assistant, by itself after each hourly match, within a daily number of calls (300 by default) and a
+  share of the monthly token budget (50 % by default). The primary profile is the quick layer and the fallback the strong one: the
+  balanced mode (the default) asks the strong layer again when the quick answer is unsure or rests on a quote the box cannot find,
+  the economy mode asks only the quick layer and the thorough mode only the strong one. With an Anthropic profile the model may use
+  the provider's own web search and fetch, capped per layer; with any other profile the box fetches the pages the model names
+  itself, only when the address is in the research's data. A CVE published more than 24 months ago is researched from that data
+  alone by default.
+- The answer comes by schema: affected, not affected or unsure, with the quote it relies on and its page; the box looks the quote up
+  in the text the tools returned, in its own digest of the CVE, or on its own fetch of the cited page. An affected answer whose quote
+  the box found opens a finding labelled "Found by your AI" that a person can reject; a "not affected" answer never closes anything
+  and waits for a person under Review AI answers; an unsure answer leaves the CVE undecided with the reason.
+- While the shared research feed's sharing switch is on, the answer also lists what its sources state about the product on every
+  release train (at most 16 ranges) and what a page says of the versions it lists no range for; those page facts, each with a quote
+  the box found, are what the box shares (`DATA_PIPELINE.md` §5, PRIVACY.md flow 17).
+- **Identifying software**: when no standard data names the product an installed program is, the box offers the AI up to 20
+  candidate products from its own catalogue and keeps the AI's choice only when it is one of them. The call runs as the
+  `explain-finding` job (its profile, fallback, budget, skill switch and privacy rule), with no tools, memory or documents.
 
 ## 3. Context: rules, memories and documents
 

@@ -763,7 +763,7 @@ A 429 response (and 503 `server_busy`) always carries `Retry-After: <seconds>`, 
 - **Breaking changes** (renaming/removing a field, changing a type, tightening a constraint, changing the meaning of an error code or HTTP status, changing the canonical form of the hash-chained log): only in `v2`, running in parallel with `v1`.
 - **Deprecation:** a removed endpoint/field returns `Deprecation: true` and `Sunset: <HTTP-date>`, `Link: <…>; rel="successor-version"`; recorded in `docs/UPDATES.md` and in the release notes. At least **2 stable releases or 90 days**, whichever is longer **[PROPOSED]**. After `Sunset` it returns `410 gone`.
 - **Long-lived contracts (frozen within a major version):** the blocklist format `GET /response/blocklist/{token}.txt` (already in customers' firewall configuration), the content and parameters of `GET /install/osquery.sh|.ps1`, the osquery data-intake protocol (`/intake/*`, `docs/specs/osquery-intake.md`), the email approval page (`/response/approve/{token}`), the MCP protocol. Changing them breaks deployed boxes, so treat it as breaking.
-- Each release sets `info.version` to the software version; `api/openapi.json` ships with the release (signed together with the update).
+- `info.version` is the fixed string `0.1.0-m1` (`web/src/lib/openapi.ts`); it does not follow the software version (1.0.0 ships with it), so it does not tell a client which software version a box runs. `api/openapi.json` ships with the release (signed together with the update).
 
 ## 10. Real-time events: SSE `/api/v1/events`
 

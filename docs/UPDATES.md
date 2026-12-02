@@ -20,18 +20,26 @@ wherever it comes from; TLS only protects the transfer.
 
 ## 2. Software updates on the appliance
 
-- **Check**: every 6 hours (± 30 minutes) and when someone presses Check, while update checks are on under Settings → Privacy (PRIVACY
-  flow 6). The box sends only its current version.
-- **Channels**: `stable` and `beta` (Settings → Updates → Software channel). A box installed from a beta release follows the beta
-  channel.
+- **Check**: every 6 hours (± 30 minutes) and when someone presses Check for Vedette releases (Settings → Updates → Vedette), while
+  update checks are on under Settings → Privacy (PRIVACY flow 6). The box sends only its current version.
+- **Channels**: `stable` and `beta` (Settings → Updates → Settings → Software channel). `stable` carries the 1.x releases from 1.0.0;
+  `beta` carried the 0.1.x test releases, up to 0.1.10. A box is offered only the releases of its own channel. A new box follows the
+  channel of the release it was installed from until an administrator chooses one; after that it never changes channel by itself.
+- **From 0.1.x to 1.0**: a box on 0.1.1 or later that follows `beta` is not offered 1.0.0. An administrator sets Settings → Updates
+  → Settings → Software channel to Stable, then presses Check for Vedette releases on the Vedette tab (Check and install new releases
+  in automatic mode) and installs 1.0.0. On 0.1.1 to 0.1.8 the page has no tabs: Software channel is under Channel and update
+  method.
+  1.0.0 is marked `rollback.safe=false`: rolling it back restores the database backup taken just before the update (see Rollback).
 - **Rollout**: each channel of the index names a rollout percentage; a box is offered the release, by hand or automatically, only when
   its cohort is inside it. Until then the Updates page says the box is not in the rollout yet.
 - **Mode**: manual (the default: the page offers the release and asks before it starts) or automatic (installs inside the maintenance
   window, never while another run is busy).
 - **Run**: `vedette-host` updates itself first, then backs up the database, pulls each image by digest after checking its signature,
   and replaces the containers with `core` first; a health gate follows. A failure returns to the previous images within the same run.
-- **Rollback**: Settings → Updates → History → Roll back, to the previous release (one generation is kept). When the release is marked
-  `rollback.safe=false`, the page asks to confirm the data loss and the database backup taken just before the update is restored.
+- **Rollback**: Settings → Updates → Vedette, the Back to `<version>` button in Versions in use, to the previous release (one
+  generation is kept). When the release is marked `rollback.safe=false` (its database change is not add-only), the page asks to
+  confirm the data loss and the database backup taken just before the update is restored. Settings → Updates → Settings lists every
+  update and rollback under Update history.
   `vedette-host` has no manual rollback; it goes back to its previous package by itself after a failed start.
 - **Revocation**: the index can withdraw a release or a key; a box never installs a withdrawn release.
 - **Advisories**: an advisory in the index is shown on every box's Updates page.
@@ -39,7 +47,7 @@ wherever it comes from; TLS only protects the transfer.
 A **container-only** install has no `vedette-host`: it does not update itself. Settings → Updates names the new release and shows the
 `pull` and `up -d` commands with the release's image digests ([INSTALL-CONTAINER.md](INSTALL-CONTAINER.md)).
 
-The **offline bundle** for air-gapped networks is not in v1: the interface does not offer it, and `/core/updates/bundle` answers 501.
+The **offline bundle** for air-gapped networks is not in 1.0: the interface does not offer it.
 
 ## 3. Operating system updates
 

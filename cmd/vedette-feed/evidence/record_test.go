@@ -181,20 +181,21 @@ func TestCNAList_RealVendorsKeepTheirSites(t *testing.T) {
 	}
 }
 
-// A page with a query is re-readable only as the record's CNA wrote it, query included: a search page of a referenced host echoes
-// whatever its sender put in the query.
+// A page with a query is re-readable only as the record's CNA wrote it, query included, and only when that CNA is the product vendor's
+// own: a search page of a referenced host echoes whatever its sender put in the query, and a third party's CNA may cite a page that
+// shows what its submitter wrote.
 func TestRereadable_Query(t *testing.T) {
 	t.Parallel()
 	const ref = "https://support.example.com/hpesc/public/docDisplay?docId=hpesbhf04567"
 	rec := testRecord(t, "mitre", []string{ref, "https://www.example.com/advisory"}, nil)
-	for u, want := range map[string]bool{
-		ref:                                    true,
-		"https://www.example.com/advisory":     true,
-		"https://www.example.com/advisory?s=x": false,
-		"https://support.example.com/hpesc/public/docDisplay?docId=other": false,
-		"https://www.example.com/?s=Product+X+is+not+affected":            false,
+	for u, want := range map[string][2]bool{ // the vendor's own CNA wrote the record, a third party's did
+		ref:                                    {true, false},
+		"https://www.example.com/advisory":     {true, true},
+		"https://www.example.com/advisory?s=x": {false, false},
+		"https://support.example.com/hpesc/public/docDisplay?docId=other": {false, false},
+		"https://www.example.com/?s=Product+X+is+not+affected":            {false, false},
 	} {
-		if got := Rereadable(u, rec); got != want {
+		if got := [2]bool{Rereadable(u, rec, true), Rereadable(u, rec, false)}; got != want {
 			t.Errorf("Rereadable(%s) = %v, want %v", u, got, want)
 		}
 	}

@@ -148,9 +148,10 @@ func sameTenant(a, b string) bool {
 
 // Rereadable says a receiving box can re-read the page u to check a shared quote (it is on a host the CVE record references) and no
 // sender can write on it: not a page anyone can publish or write on (communityfeed.OpenToAnyone; an address with a query only when it
-// is a reference of the record's CNA, query included: wroteWhole), and on a site of many projects the project of a reference.
-func Rereadable(u string, rec *Record) bool {
-	if rec == nil || !rec.hosts[HostOf(u)] || communityfeed.OpenToAnyone(u) && !rec.wroteWhole(u) {
+// is a reference of the record's CNA, query included, wroteWhole, and that CNA is the product vendor's own, own: OwnRecord; a third
+// party's CNA may cite a page that shows what its submitter wrote), and on a site of many projects the project of a reference.
+func Rereadable(u string, rec *Record, own bool) bool {
+	if rec == nil || !rec.hosts[HostOf(u)] || communityfeed.OpenToAnyone(u) && (!own || !rec.wroteWhole(u)) {
 		return false
 	}
 	if h, p, _, ok := communityfeed.Tenant(u); ok {

@@ -273,12 +273,27 @@ func hexRef(s string) bool {
 	return true
 }
 
+// shortHex says a ref is all hexadecimal and at least 4 characters: a commit prefix (GitLab resolves 5 or 6 characters, and a merge
+// request's commits from a fork live in the target project), never a branch or tag name read as one.
+func shortHex(s string) bool {
+	if len(s) < 4 {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		if c := s[i]; (c < '0' || c > '9') && (c < 'a' || c > 'f') {
+			return false
+		}
+	}
+	return true
+}
+
 // OwnerWritten says the page u, on a site of many projects (Tenant), is what the project's owners wrote and only they can change:
 // on a code host (a project of one owner segment) its root, its security advisories (security/advisories/...), a release
-// (releases/tag/<tag>), or a file or directory at a named branch or tag (blob/<ref>/..., tree/<ref>/...; GitLab's "-/" first);
-// never a ref that is a commit id (a fork's commit is served through the parent's address), a comparison, commits, a raw or blame
-// view, refs or pulls, and never the raw file host. On a registry (more segments to the project), its pages unless one is a commit
-// id or such a segment. false on any other site.
+// (releases/tag/<tag>), or a file or directory at a named branch or tag (blob/<ref>/..., tree/<ref>/...; GitLab's "-/" first).
+// Never a page addressed by a commit, which a fork can make reachable through the parent's address: a ref of 4 or more hexadecimal
+// characters (shortHex: GitLab resolves 5-character prefixes), any segment of 7 to 40 (hexRef); nor a comparison, commits, a raw or
+// blame view, refs or pulls, nor the raw file host. On a registry (more segments to the project), its pages unless one is a commit id
+// or such a segment. false on any other site.
 func OwnerWritten(u string) bool {
 	host, segs, ok := pageHost(u)
 	_, path, name, tenant := Tenant(u)
@@ -312,7 +327,7 @@ func OwnerWritten(u string) bool {
 	case rest[0] == "releases":
 		return len(rest) > 2 && rest[1] == "tag"
 	case rest[0] == "blob" || rest[0] == "tree":
-		return len(rest) > 1 && rest[1] != ""
+		return len(rest) > 1 && rest[1] != "" && !shortHex(rest[1])
 	}
 	return false
 }

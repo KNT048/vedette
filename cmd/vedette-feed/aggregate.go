@@ -454,7 +454,8 @@ func (a *aggregator) pageQueue(items []submitted, known map[string]bool, support
 		if !seen {
 			r = rank{tier: 1, turn: dayTurn(day, s.URL)}
 		}
-		if evidence.Rereadable(s.URL, records[s.CVE]) || evidence.VendorRule(s.URL, s.Product, records[s.CVE], cnas) != "" {
+		rec := records[s.CVE]
+		if evidence.Rereadable(s.URL, rec, evidence.OwnRecord(s.Product, rec, cnas)) || evidence.VendorRule(s.URL, s.Product, rec, cnas) != "" {
 			r.tier = 0
 		}
 		r.support = max(r.support, support[groupKey(s.Item)])
@@ -601,7 +602,8 @@ func decide(g *group, records map[string]*evidence.Record, cnas *feeds.CNAIndex)
 		if m.vendor != "" {
 			vendor = append(vendor, *m)
 		}
-		if m.where == "record" || evidence.Rereadable(m.URL, rec) && (m.final == "" || evidence.Rereadable(m.final, rec)) {
+		own := evidence.OwnRecord(m.Product, rec, cnas)
+		if m.where == "record" || evidence.Rereadable(m.URL, rec, own) && (m.final == "" || evidence.Rereadable(m.final, rec, own)) {
 			counted = append(counted, *m)
 		}
 	}

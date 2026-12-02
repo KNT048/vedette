@@ -252,6 +252,56 @@
    "want": ""
   },
   {
+   "name": "a file at a 5-character commit prefix on GitLab (a fork's merge request commit)",
+   "url": "https://gitlab.com/gitlab-org/gitlab/-/blob/1a2b3/doc/x.md",
+   "cpe": "cpe:2.3:a:gitlab:gitlab",
+   "cna": "GitLab",
+   "refs": [
+    "https://gitlab.com/gitlab-org/gitlab/-/issues/1"
+   ],
+   "want": ""
+  },
+  {
+   "name": "a directory at a 6-character commit prefix on GitLab",
+   "url": "https://gitlab.com/gitlab-org/gitlab/-/tree/1a2b3c/doc",
+   "cpe": "cpe:2.3:a:gitlab:gitlab",
+   "cna": "GitLab",
+   "refs": [
+    "https://gitlab.com/gitlab-org/gitlab/-/issues/1"
+   ],
+   "want": ""
+  },
+  {
+   "name": "a file at a named branch of the vendor's GitLab project",
+   "url": "https://gitlab.com/gitlab-org/gitlab/-/blob/master/doc/x.md",
+   "cpe": "cpe:2.3:a:gitlab:gitlab",
+   "cna": "GitLab",
+   "refs": [
+    "https://gitlab.com/gitlab-org/gitlab/-/issues/1"
+   ],
+   "want": "the project of a reference in the vendor's own CVE record"
+  },
+  {
+   "name": "a file at a 5-character commit prefix on GitHub",
+   "url": "https://github.com/openssl/openssl/blob/0a1b2/NEWS.md",
+   "cpe": "cpe:2.3:a:openssl:openssl",
+   "cna": "openssl",
+   "refs": [
+    "https://github.com/openssl/openssl/commit/1"
+   ],
+   "want": ""
+  },
+  {
+   "name": "a year in a path under a named branch",
+   "url": "https://github.com/openssl/openssl/blob/master/doc/2024/x.md",
+   "cpe": "cpe:2.3:a:openssl:openssl",
+   "cna": "openssl",
+   "refs": [
+    "https://github.com/openssl/openssl/commit/1"
+   ],
+   "want": "the project of a reference in the vendor's own CVE record"
+  },
+  {
    "name": "the commits of the vendor's repository",
    "url": "https://github.com/openssl/openssl/commits/master",
    "cpe": "cpe:2.3:a:openssl:openssl",

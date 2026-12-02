@@ -257,6 +257,18 @@ func (m *Community) save(ctx context.Context, s communityState, entry *audit.Ent
 	})
 }
 
+// CommunitySharing says the share run sends: the Privacy switch is on and there is a relay address (relayOf, with the built-in one). The
+// research asks for the product's claims on every release train only then (cmd/vedette's research door); false when the setting
+// cannot be read.
+func CommunitySharing(ctx context.Context, db *store.DB) bool {
+	var p privacySetting
+	if db == nil || loadSettingJSON(ctx, db, keyPrivacy, &p) != nil {
+		return false
+	}
+	relay, _ := relayOf(p, DefaultRelayURL)
+	return p.communityShare() && relay != ""
+}
+
 // Share is one run of the share job: it sends when sharing is on, there is a relay address (relayOf) and a day has passed since the
 // last submission.
 func (m *Community) Share(ctx context.Context) error {
@@ -325,9 +337,10 @@ func (m *Community) Share(ctx context.Context) error {
 	return nil
 }
 
-// upTo is where the readings' start moves once the first n of the valid readings (valid(i); in the order of their marks) are sent: to last,
-// the mark of the last entry looked at, when none was cut; else to the mark of the entry right before the first valid entry not sent,
-// so that one goes the next day (marks are unique: no entry of the same time is passed over). Never back before cur.
+// upTo is where the readings' start moves once the first n of the valid entries (valid(i); in the order of their marks) are sent: to last,
+// the mark of the last entry looked at, when none was cut; else to the mark of the reading right before the one of the first valid entry
+// not sent, so that reading goes the next day whole (one reading gives several entries, all under its mark; marks of two readings
+// differ, so no reading of the same time is passed over). Never back before cur.
 func upTo(cur, last communityfeed.Mark, marks []communityfeed.Mark, n int, valid func(int) bool) communityfeed.Mark {
 	first := -1 // the first valid entry not sent
 	for i := range marks {
@@ -339,6 +352,9 @@ func upTo(cur, last communityfeed.Mark, marks []communityfeed.Mark, n int, valid
 			break
 		}
 		n--
+	}
+	for first > 0 && marks[first-1].Compare(marks[first]) == 0 { // the first entry of that reading
+		first--
 	}
 	next := last
 	switch {

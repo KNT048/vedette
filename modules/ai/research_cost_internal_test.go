@@ -35,7 +35,7 @@ func TestResearch_AWebLayerStaysWithinItsTokenEnvelope(t *testing.T) {
 		Digest:   strings.Repeat("d", researchDigestMax),
 		Excerpts: []RefExcerpt{{Source: 1, URL: "https://acme.example/sa", Text: strings.Repeat("e", researchExcerptMax)}}}
 	data, _ := researchData(req)
-	chars := len(researchTaskWeb) + len(researchTraps) + len(researchSchema)
+	chars := len(researchTaskWeb) + len(researchTraps) + len(researchClaimsTask) + len(researchSchemaClaims) // a sharing box's task is the largest
 	for _, d := range data {
 		chars += len(d.Text) + len(d.Source)
 	}

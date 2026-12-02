@@ -58,17 +58,22 @@ func TestCommunity_ANotAffectedReadingIsNotShared(t *testing.T) {
 	}
 }
 
-// Only an affected range with an end is read here: an unaffected range or a default the version is in decides nothing (the line is
-// researched as before), while the same bounds affected open.
-func TestCommunity_AnUnaffectedOrDefaultClaimIsNotRead(t *testing.T) {
+// An affected range with no end decides nothing, nor does a page's default alone (no range of its page in the feed: the box cannot
+// tell which versions the page lists): the line is researched as before. An unaffected range the version is in is read as a "not
+// affected" proposal, and the same bounds affected open.
+func TestCommunity_AnOpenRangeOrALoneDefaultIsNotRead(t *testing.T) {
 	t.Parallel()
 	id := CheckID{Product: "quillfeather|mail", Line: "115.3.0", Version: "115.3.0", Record: recordHash("stamp-1")}
 	rec := CVERecordText{Modified: quillModified}
-	read := func(c communityfeed.FeedClaim) bool {
+	reading := func(c communityfeed.FeedClaim) (string, bool) {
 		idx := &communityIndex{version: "1", byCVE: map[string][]communityfeed.FeedClaim{cveQuill: {c}}, keys: map[string]bool{communityfeed.ClaimKey(c.Claim): true}}
-		_, ok := communityReading(idx, cveQuill, id, []checkUnit{{id: id}}, rec, nil, "", nil, nil, time.Now())
-		return ok
+		st, ok := communityReading(idx, cveQuill, id, []checkUnit{{id: id}}, rec, nil, "", nil, nil, time.Now())
+		if !ok {
+			return "", false
+		}
+		return st.Research.Detail.Verdict, true
 	}
+	read := func(c communityfeed.FeedClaim) bool { _, ok := reading(c); return ok }
 	unaffected, def, open := guardClaim(quillSA), guardClaim(quillSA), guardClaim(quillSA)
 	unaffected.Status = communityfeed.StatusUnaffected
 	def.Scope, def.Introduced, def.Fixed = communityfeed.ScopeDefault, "", ""
@@ -77,9 +82,14 @@ func TestCommunity_AnUnaffectedOrDefaultClaimIsNotRead(t *testing.T) {
 		if !communityfeed.Sendable(c.Claim) {
 			t.Fatalf("%s: not a valid claim", name)
 		}
+	}
+	for name, c := range map[string]communityfeed.FeedClaim{"default": def, "open range": open} {
 		if read(c) {
 			t.Errorf("%s: read", name)
 		}
+	}
+	if v, ok := reading(unaffected); !ok || v != VerdictNotAffected {
+		t.Errorf("unaffected range: %q %v, want a not affected proposal", v, ok)
 	}
 	if !read(guardClaim(quillSA)) {
 		t.Error("the affected range was not read")

@@ -450,7 +450,7 @@ func TestCommunity_BoundsAreWrittenInTheProductsSchemeOrNotAtAll(t *testing.T) {
 	}
 	// a reading whose fix has no canonical form is not shared
 	st := LineStatement{CVE: "CVE-2026-82002", Product: dsm, Line: "7.2.1", Status: StatementFixed, FixedIn: "the next update", Quote: "Fixed in the next update.",
-		Research: &LineResearch{QuoteCheck: communityfeed.QuoteTool}, AskedAt: quillModified, SeenAt: quillModified, Basis: BasisStated}
+		Research: &LineResearch{QuoteCheck: communityfeed.QuoteTool}, AskedAt: quillModified, SeenAt: quillModified, Basis: BasisStated, QuoteFound: true}
 	if c, ok := shareClaim(st, CVERecordText{Modified: quillModified}); ok {
 		t.Errorf("a bound with no canonical form was shared: %+v", c)
 	}

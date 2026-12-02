@@ -1507,7 +1507,8 @@ func buildServices(ctx context.Context, d *deps) error {
 		return fmt.Errorf("ai: %w", err)
 	}
 	// a check of possible findings reads a CVE's references and asks the AI through this door (findings imports neither)
-	checker := possibleChecker{feeds: fs.Store(), ai: d.AI, reg: d.Reg, records: &recordCache{}}
+	checker := possibleChecker{feeds: fs.Store(), ai: d.AI, reg: d.Reg, records: &recordCache{},
+		sharing: func(ctx context.Context) bool { return core.CommunitySharing(ctx, d.DB) }}
 	d.FindingsChecker = &checker // the warm-reads job renews its kept records (warmreads.go)
 	d.Findings.SetChecker(checker)
 	d.AI.OnSettingsChanged(d.Findings.ResumeResearch) // a raised budget or the research turned on goes on at once

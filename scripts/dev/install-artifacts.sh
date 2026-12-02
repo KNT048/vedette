@@ -27,8 +27,10 @@ keep=${RELEASE:-}
 c=${CONTAINER:-podman}
 fail() { echo "install-artifacts: $*" >&2; exit 1; }
 say() { echo "install-artifacts: $*"; }
-# canon PATH: the absolute PATH with symlinks resolved and . and .. folded, whether it exists or not (GNU realpath -m; BSD realpath has no -m).
-# The longest existing directory prefix is resolved physically, the rest folded by name. A subshell: set -f and IFS stay local.
+# canon PATH: the absolute PATH with symlinks resolved and . and .. folded, whether it exists or not, like GNU realpath -m (BSD realpath
+# has no -m). The longest existing directory prefix is resolved physically; then each further name is appended or, for .., removed, and
+# resolved again whenever the result is an existing directory (missing/../link resolves link). A symlink to a file or a dangling one is
+# kept by name (realpath -m follows it): the KEYS checks below run again on the folder once it exists. A subshell: set -f and IFS stay local.
 canon() (
 	set -f
 	head=$1 tail=
@@ -48,6 +50,7 @@ canon() (
 			;;
 		*) head=${head%/}/$part ;;
 		esac
+		[ ! -d "$head" ] || head=$(cd -P "$head" && pwd -P)
 	done
 	printf '%s\n' "$head"
 )
@@ -106,13 +109,17 @@ say "1/6 throwaway keys"
 keys=$work/keys
 if [ -n "${KEYS:-}" ]; then
 	case $KEYS in /*) keys=$KEYS ;; *) keys=$PWD/$KEYS ;; esac
-	keys=$(canon "$keys")
-	rout=$(canon "$out")
-	case $keys/ in "$rout"/*) fail "KEYS must not be inside the output folder $out (the private keys would ship)" ;; esac
-	case $rout/ in "$keys"/*) fail "the output folder $out is inside KEYS=$keys (the private keys would ship)" ;; esac
-	case $keys/ in "$root"/*) git check-ignore -q "$keys" || fail "KEYS=$keys is inside the repository and not git-ignored: use a folder outside it (the private keys must never be committed)" ;; esac
+	keys_ok() {
+		keys=$(canon "$keys")
+		rout=$(canon "$out")
+		case $keys/ in "$rout"/*) fail "KEYS must not be inside the output folder $out (the private keys would ship)" ;; esac
+		case $rout/ in "$keys"/*) fail "the output folder $out is inside KEYS=$keys (the private keys would ship)" ;; esac
+		case $keys/ in "$root"/*) git check-ignore -q "$keys" || fail "KEYS=$keys is inside the repository and not git-ignored: use a folder outside it (the private keys must never be committed)" ;; esac
+	}
+	keys_ok
 	if [ -d "$keys" ] && [ -n "$(ls -A "$keys")" ] && [ ! -e "$keys/minisign-active.seed" ]; then fail "KEYS=$keys is not empty and holds no test keys (minisign-active.seed): use an empty or new folder"; fi
 	mkdir -p "$keys" && chmod 0700 "$keys"
+	keys_ok # again on the folder that now exists: its physical path, whatever a path that did not exist yet hid
 	if [ -e "$keys/minisign-active.seed" ]; then say "reusing the test keys in $keys"; else say "making test keys in $keys (kept; TEST-ONLY, never use them for a release)"; fi
 fi
 go run ./scripts/testchannel keys -out "$keys" -repo "$root"

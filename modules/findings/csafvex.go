@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/knt048/vedette/core/communityfeed"
 	"github.com/knt048/vedette/core/domainfence/proofat"
 )
 
@@ -81,7 +82,9 @@ func documentVerdict(p FetchedPage, id CheckID, cve string, vendorDomains []stri
 //     Temurin, Red Hat's), and each build ships its own parts, so no vendor's document, the product vendor's included, speaks for it;
 //   - both hosts are on a registrable domain (the Public Suffix List's, both sections) the vendor's CNA gives in the CVE Program's list
 //     (vendorDomains: PossibleChecker.VendorDomains of ownVendors). A subdomain of it is the vendor's; the vendor's name under another
-//     top-level domain (f5.zip) or as a label of another domain is not, nor is any host of a vendor the list does not hold.
+//     top-level domain (f5.zip) or as a label of another domain is not, nor is any host of a vendor the list does not hold;
+//   - the page is the vendor's to write (vendorPage): not a page anyone can write on there (a forum, a bug tracker's attachment, a
+//     wiki), nor a page of a site of many projects, where a document is its uploader's.
 //
 // The vendor is the product's as the catalogue and the check name it, never a vendor only the document's CPE names: a build vendor's
 // statement about its build (azul:zulu, one of Java's catalogue names) is not about the device's. A vendor-advisory tag on the
@@ -92,8 +95,20 @@ func ownDocument(origin, page string, id CheckID, vendorDomains []string) bool {
 	if !ok || len(p.Builds) > 1 {
 		return false
 	}
-	u, err := url.Parse(page)
-	return err == nil && ownDomain(origin, vendorDomains) && ownDomain(u.Hostname(), vendorDomains)
+	return ownDomain(origin, vendorDomains) && vendorPage(page, vendorDomains)
+}
+
+// vendorPage says the page u is the vendor's own word by its address: on a registrable domain of domains (ownDomain), and not a page
+// anyone can publish or write on (communityfeed.OpenToAnyone: a forum, a question site, a wiki, a bug tracker, a hosting service on
+// a vendor's domain) nor on a site of many projects (communityfeed.Tenant: a code host, a package registry, a model host), where a
+// page is its project's or uploader's, whoever owns the site. The same test as the shared feed's aggregator (cmd/vedette-feed).
+func vendorPage(u string, domains []string) bool {
+	p, err := url.Parse(strings.TrimSpace(u))
+	if err != nil || !ownDomain(p.Hostname(), domains) || communityfeed.OpenToAnyone(u) {
+		return false
+	}
+	_, _, _, tenant := communityfeed.Tenant(u)
+	return !tenant
 }
 
 // ownDomain says host's registrable domain is one of domains; false for an address, a public suffix or an empty host.

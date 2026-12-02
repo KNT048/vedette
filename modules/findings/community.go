@@ -583,8 +583,8 @@ func communityCandidates(it communityfeed.FeedItem, id CheckID) []LineStatement 
 
 // communityStatement completes one candidate into the line's reading: the quote checked again where this box can read it, the page
 // marked the vendor's by the record's tags or the vendor's host (a page to read, VendorPage), the basis decided by this box, and whether
-// the page is on the vendor's own registrable domain (CommunityResearch.VendorDomain: domains of the product's vendor, as a vendor's
-// document is judged; the feed's word on it is never read). ok false when the page this box read no longer has the quote, the page
+// the page is on the vendor's own registrable domain (CommunityResearch.VendorDomain: domains of the product's vendor and a page only the
+// vendor writes, vendorPage, as a vendor's document is judged; the feed's word on it is never read). ok false when the page this box read no longer has the quote, the page
 // names neither the CVE nor an advisory of the record, or the reading decides no version of the line.
 func communityStatement(cve string, id CheckID, ids []CheckID, q Question, it communityfeed.FeedItem, st LineStatement, rec CVERecordText,
 	pages []FetchedPage, recText string, fetch func(string) (string, bool), domains func(product string) []string, now time.Time) (LineStatement, bool) {
@@ -653,7 +653,7 @@ func communityStatement(cve string, id CheckID, ids []CheckID, q Question, it co
 	}
 	st.Research = &LineResearch{Layer: "quick", QuoteCheck: check, Detail: ResearchDetail{Mode: ModeCommunity, Verdict: it.Verdict, Basis: basis,
 		FixedIn: oneLine(st.FixedIn, 100), Note: oneLine(communityNote(reachable, record, check), 300), Steps: []ResearchStep{}, Reader: researchReader,
-		Community: &CommunityResearch{Contributors: it.Contributors, VendorDomain: !record && domains != nil && ownDomain(st.Host, domains(id.Product)),
+		Community: &CommunityResearch{Contributors: it.Contributors, VendorDomain: !record && domains != nil && vendorPage(it.URL, domains(id.Product)),
 			Verified: reachable}}}
 	st.Key = st.identity()
 	return st, true

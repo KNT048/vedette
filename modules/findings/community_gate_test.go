@@ -226,7 +226,8 @@ func TestGate_CommunityVendorQuoteAffectedBlocks(t *testing.T) {
 }
 
 // The vendor's own site is the vendor's registrable domain as the CVE Program's list gives it, computed here: a host that only carries
-// the vendor's name, or a list that could not be read, is not; a quote from the CVE record is not a site.
+// the vendor's name, a page anyone can write on there (a forum, a question site, a wiki, an attachment) or a project of a code host
+// on it, or a list that could not be read, is not; a quote from the CVE record is not a site.
 func TestCommunity_VendorDomainIsComputedNotTrusted(t *testing.T) {
 	t.Parallel()
 	id := CheckID{Product: "quillfeather|mail", Line: "115.3.0", Version: "115.3.0", Record: recordHash("stamp-1")}
@@ -240,6 +241,11 @@ func TestCommunity_VendorDomainIsComputedNotTrusted(t *testing.T) {
 		{"https://security.quillfeather.example/qsa-2026-17", domains, true},
 		{"https://quillfeather.example.net/qsa-2026-17", domains, false},
 		{"https://quillfeather-security.example/qsa-2026-17", domains, false},
+		{"https://community.quillfeather.example/t5/mail/115-is-fixed/m-p/1", domains, false},
+		{"https://support.quillfeather.example/en-US/questions/1", domains, false},
+		{"https://wiki.quillfeather.example/Mail/115", domains, false},
+		{"https://bugzilla.quillfeather.example/attachment.cgi?id=1", domains, false},
+		{"https://gitlab.quillfeather.example/someone/mail/-/blob/main/NEWS", domains, false},
 		{quillSA, func(string) []string { return nil }, false},
 		{quillSA, nil, false},
 		{communityfeed.RecordURL(cveQuill), domains, false},

@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"maps"
 	"net/netip"
 	"net/url"
@@ -680,10 +681,7 @@ func (s *Store) VendorDomains(ctx context.Context, vendors []string) ([]string, 
 	}
 	var cnas []string
 	for short, org := range orgs {
-		if slices.ContainsFunc(vendors, func(v string) bool {
-			n := productid.NormVendor(v)
-			return n != "" && productid.NormVendor(short) == n || orgNamesVendor(org, v)
-		}) {
+		if cnaOfVendors(short, org, vendors) {
 			cnas = append(cnas, short)
 		}
 	}
@@ -704,6 +702,84 @@ func (s *Store) VendorDomains(ctx context.Context, vendors []string) ([]string, 
 		return nil
 	})
 	return out, err
+}
+
+// cnaOfVendors says the CNA short (organization org) is one of the vendors' own by name: its short name or a form of its organization
+// name is one of theirs (ownCNA's first and third rules). The caller has kept only CNAs that may be a vendor.
+func cnaOfVendors(short, org string, vendors []string) bool {
+	return slices.ContainsFunc(vendors, func(v string) bool {
+		n := productid.NormVendor(v)
+		return n != "" && productid.NormVendor(short) == n || orgNamesVendor(org, v)
+	})
+}
+
+// CNAListURL is the address of the CVE Program's CNA list the box pulls (feed cve-cna-list), and CNAListMaxBytes its cap.
+const (
+	CNAListURL      = cnaListURL
+	CNAListMaxBytes = cnaMaxBytes
+)
+
+// CNAIndex is the CVE Program's CNA list held in memory, for a program that reads the list itself and keeps no database (the shared
+// research feed's aggregator, cmd/vedette-feed): it answers VendorDomains as Store.VendorDomains does from the stored list, so the
+// aggregator and every box agree on which domains are a vendor's own.
+type CNAIndex struct {
+	vendor  map[string]string   // short name of each CNA that may be a vendor (cnaMayBeVendor): its organization name
+	domains map[string][]string // short name: the contact rows' domains (cnaDomainsOf), sorted
+	asked   sync.Map            // the vendors asked ("\x00"-joined): their answer, so a run asks the list once per vendor
+}
+
+// ReadCNAIndex reads the list as the box's pull does (readCNAList: at most CNAListMaxBytes, refused whole when it is not the list).
+func ReadCNAIndex(r io.Reader) (*CNAIndex, error) {
+	l, err := readCNAList(r, cnaMaxBytes)
+	if err != nil {
+		return nil, err
+	}
+	x := &CNAIndex{vendor: map[string]string{}, domains: map[string][]string{}}
+	for _, row := range l.Rows {
+		if row.Vendor {
+			x.vendor[row.Short] = row.Org
+		}
+	}
+	for _, d := range l.Domains {
+		x.domains[d.Short] = append(x.domains[d.Short], d.Domain)
+	}
+	return x, nil
+}
+
+// VendorDomains is Store.VendorDomains of this list: the contact domains of the vendors' own CNAs, without sharedDomains; sorted,
+// each once.
+func (x *CNAIndex) VendorDomains(vendors []string) []string {
+	key := strings.Join(vendors, "\x00")
+	if d, ok := x.asked.Load(key); ok {
+		return slices.Clone(d.([]string))
+	}
+	var out []string
+	for short, org := range x.vendor {
+		if cnaOfVendors(short, org, vendors) {
+			out = append(out, x.domains[short]...)
+		}
+	}
+	out = x.kept(out)
+	x.asked.Store(key, out)
+	return slices.Clone(out)
+}
+
+// CNADomains is the contact domains of the CNA of short name short (any case) when the list says it may be a vendor (its own
+// products: a CNA whose scope defines itself against other CNAs' assigns for others' products, and speaks for none of them),
+// without sharedDomains; nil otherwise.
+func (x *CNAIndex) CNADomains(short string) []string {
+	short = strings.ToLower(strings.TrimSpace(short))
+	if _, ok := x.vendor[short]; !ok {
+		return nil
+	}
+	return x.kept(slices.Clone(x.domains[short]))
+}
+
+// kept is ds sorted, each once, without the domains of services many organizations use.
+func (x *CNAIndex) kept(ds []string) []string {
+	ds = slices.DeleteFunc(ds, func(d string) bool { return sharedDomains[d] })
+	slices.Sort(ds)
+	return slices.Compact(ds)
 }
 
 // eachRow runs a query and calls each with every row's Scan.

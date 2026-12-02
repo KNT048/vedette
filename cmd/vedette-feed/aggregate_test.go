@@ -23,6 +23,7 @@ import (
 	"github.com/knt048/vedette/cmd/vedette-feed/evidence"
 	"github.com/knt048/vedette/core/communityfeed"
 	"github.com/knt048/vedette/modules/ai"
+	"github.com/knt048/vedette/modules/feeds"
 )
 
 const (
@@ -119,7 +120,27 @@ func (w *fakeWeb) read(_ context.Context, u string) evidence.Page {
 }
 
 func newTestAggregator(w *fakeWeb) *aggregator {
-	return &aggregator{read: w.read, now: func() time.Time { return testNow }, workers: 3, maxTime: time.Minute}
+	return &aggregator{read: w.read, now: func() time.Time { return testNow }, workers: 3, maxTime: time.Minute, cnas: testCNAs}
+}
+
+// testCNAs is the CNA list of testdata/cna-list.json, with a CNA for the vendor of the tests' product (gnu, at gnu.org), as a run
+// reads it.
+func testCNAs(context.Context) (*feeds.CNAIndex, error) {
+	data, err := os.ReadFile("testdata/cna-list.json")
+	if err != nil {
+		return nil, err
+	}
+	var entries []any
+	if err := json.Unmarshal(data, &entries); err != nil {
+		return nil, err
+	}
+	entries = append(entries, map[string]any{"shortName": "gnu", "organizationName": "GNU Project", "scope": "GNU software.",
+		"contact": []any{map[string]any{"email": []any{map[string]any{"emailAddr": "security@gnu.org"}}}},
+		"CNA":     map[string]any{"type": []string{"Open Source"}}})
+	if data, err = json.Marshal(entries); err != nil {
+		return nil, err
+	}
+	return feeds.ReadCNAIndex(bytes.NewReader(data))
 }
 
 type runResult struct {
@@ -247,16 +268,17 @@ func TestAggregate_NotAffectedNeedsTwoDistinctBoxes(t *testing.T) {
 	}
 }
 
-// One box is enough for a not affected fact whose quote is on the vendor's own domain: the product vendor's name, a domain the CVE
-// record's CNA references, or the CNA's own text in the record. A domain that merely contains the vendor's word, or a code-hosting
-// project the record does not reference, is not.
+// One box is enough for a not affected fact whose quote is on the vendor's own domain: a domain the CVE Program's CNA list gives for
+// the product's vendor or for the record's CNA, the referenced project named like the product on a code host or registry, or the
+// CNA's own text in the record. A domain the record merely cites, a domain that merely contains the vendor's word, a page anyone can
+// write on, or a code-hosting project the record does not reference (or that is not the product's), is not.
 func TestAggregate_VendorDomain(t *testing.T) {
 	t.Parallel()
 	record := `{"cveMetadata":{"cveId":"CVE-2014-6278","state":"PUBLISHED","assignerShortName":"redhat"},
 		"containers":{"cna":{"providerMetadata":{"shortName":"redhat"},"descriptions":[{"lang":"en","value":"GNU Bash through 4.3 bash43-026 processes trailing strings after certain malformed function definitions."}],
 		"references":[{"url":"https://lists.acme-security.org/announce/2014/1"},{"url":"https://github.com/bminor/bash/commit/1"},
 		{"url":"https://www.npmjs.com/package/bash"},{"url":"https://raw.githubusercontent.com/bminor/bash/master/CHANGES"},
-		{"url":"https://sourceforge.net/projects/bash/files/"}]}}}`
+		{"url":"https://sourceforge.net/projects/bash/files/"},{"url":"https://github.com/researcher/poc"},{"url":"https://blog.researcher.example/bash"}]}}}`
 	cases := []struct {
 		name, url, text string
 		record          bool // the item cites the CVE record
@@ -264,7 +286,15 @@ func TestAggregate_VendorDomain(t *testing.T) {
 	}{
 		{"the product vendor's domain", "https://ftp.gnu.org/gnu/bash/bash-4.3-patches/bash43-030", "", false, true},
 		{"the CNA's domain", "https://access.redhat.com/security/cve/CVE-2014-6278", "", false, true},
-		{"a domain of a CNA reference", "https://www.acme-security.org/advisories/bash", "", false, true},
+		// a host the record cites is not the vendor's: a researcher's site, a coordinator's, a domain that lapsed and was registered again
+		{"a domain of a CNA reference", "https://www.acme-security.org/advisories/bash", "", false, false},
+		{"a researcher's blog the record cites", "https://blog.researcher.example/bash", "", false, false},
+		{"a researcher's repository the record cites", "https://github.com/researcher/poc/blob/main/README.md", "", false, false},
+		// the vendor's name under another top-level domain, and pages anyone can write on the vendor's or the CNA's own domain
+		{"the vendor's name under another top-level domain", "https://gnu.lol/bash", "", false, false},
+		{"a discussion on the CNA's customer portal", "https://access.redhat.com/discussions/1", "", false, false},
+		{"a wiki on the vendor's domain", "https://wiki.gnu.org/bash", "", false, false},
+		{"a question on the vendor's domain", "https://www.gnu.org/questions/12", "", false, false},
 		{"the referenced project on a code host", "https://github.com/bminor/bash/blob/master/CHANGES", "", false, true},
 		{"another project on the same code host", "https://github.com/someone/bash/blob/master/CHANGES", "", false, false},
 		{"the vendor's word inside another domain", "https://gnu.example.net/bash", "", false, false},
@@ -322,6 +352,31 @@ func TestAggregate_VendorDomain(t *testing.T) {
 				t.Errorf("why = %q", r.rep.added[0].why)
 			}
 		})
+	}
+}
+
+// Without the CNA list (not reachable this run) no page is the vendor's own domain: one box's not affected fact on the vendor's
+// site waits for a second box or a later run, and the summary says why.
+func TestAggregate_NoCNAListNoVendorDomain(t *testing.T) {
+	t.Parallel()
+	for _, cnas := range []func(context.Context) (*feeds.CNAIndex, error){
+		nil,
+		func(context.Context) (*feeds.CNAIndex, error) { return nil, errors.New("the CNA list answered 503") },
+	} {
+		dir, out := t.TempDir(), filepath.Join(t.TempDir(), "research.json")
+		it := testItem()
+		it.URL = "https://ftp.gnu.org/gnu/bash/bash-4.3-patches/bash43-030"
+		submit(t, dir, "2026/11/28", contribA, it)
+		web := &fakeWeb{pages: map[string]string{evidence.RecordURL(it.CVE): recordJSON(it.CVE), it.URL: "CVE-2014-6278\n" + it.Quote}}
+		a := newTestAggregator(web)
+		a.cnas = cnas
+		r := aggregateOnce(t, a, dir, out)
+		if len(r.feed.Items) != 0 || len(r.rep.held) != 1 {
+			t.Fatalf("feed %d, held %d: want the item held", len(r.feed.Items), len(r.rep.held))
+		}
+		if md := summaryMarkdown(r.rep); !strings.Contains(md, "No page counted as a vendor's own domain this run") {
+			t.Errorf("the summary does not say the CNA list was not read:\n%s", md)
+		}
 	}
 }
 

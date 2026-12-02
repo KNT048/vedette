@@ -1,0 +1,774 @@
+[
+ {
+  "shortName": "palo_alto",
+  "cnaID": "CNA-0000-0000",
+  "organizationName": "Palo Alto Networks, Inc.",
+  "scope": "Palo Alto Networks, Inc. products only.",
+  "contact": [
+   {
+    "email": [
+     {
+      "label": "Email",
+      "emailAddr": "psirt@paloaltonetworks.com"
+     }
+    ],
+    "contact": [],
+    "form": []
+   }
+  ],
+  "disclosurePolicy": [],
+  "securityAdvisories": {
+   "alerts": [],
+   "advisories": [
+    {
+     "label": "Advisories",
+     "url": "https://security.paloaltonetworks.com/"
+    }
+   ]
+  },
+  "CNA": {
+   "isRoot": false,
+   "type": [
+    "Vendor"
+   ],
+   "roles": [
+    {
+     "role": "CNA"
+    }
+   ]
+  },
+  "country": ""
+ },
+ {
+  "shortName": "cisco",
+  "cnaID": "CNA-0000-0000",
+  "organizationName": "Cisco Systems, Inc.",
+  "scope": "Cisco Systems, Inc. products only.",
+  "contact": [
+   {
+    "email": [
+     {
+      "label": "Email",
+      "emailAddr": "psirt@cisco.com"
+     }
+    ],
+    "contact": [],
+    "form": []
+   }
+  ],
+  "disclosurePolicy": [],
+  "securityAdvisories": {
+   "alerts": [],
+   "advisories": [
+    {
+     "label": "Advisories",
+     "url": "https://sec.cloudapps.cisco.com/security/center/publicationListing.x"
+    }
+   ]
+  },
+  "CNA": {
+   "isRoot": false,
+   "type": [
+    "Vendor"
+   ],
+   "roles": [
+    {
+     "role": "CNA"
+    }
+   ]
+  },
+  "country": ""
+ },
+ {
+  "shortName": "fortinet",
+  "cnaID": "CNA-0000-0000",
+  "organizationName": "Fortinet, Inc.",
+  "scope": "Fortinet, Inc. products only.",
+  "contact": [
+   {
+    "email": [
+     {
+      "label": "Email",
+      "emailAddr": "psirt@fortinet.com"
+     }
+    ],
+    "contact": [],
+    "form": []
+   }
+  ],
+  "disclosurePolicy": [],
+  "securityAdvisories": {
+   "alerts": [],
+   "advisories": [
+    {
+     "label": "Advisories",
+     "url": "https://www.fortiguard.com/psirt"
+    }
+   ]
+  },
+  "CNA": {
+   "isRoot": false,
+   "type": [
+    "Vendor"
+   ],
+   "roles": [
+    {
+     "role": "CNA"
+    }
+   ]
+  },
+  "country": ""
+ },
+ {
+  "shortName": "microsoft",
+  "cnaID": "CNA-0000-0000",
+  "organizationName": "Microsoft Corporation",
+  "scope": "Microsoft Corporation products only.",
+  "contact": [
+   {
+    "email": [
+     {
+      "label": "Email",
+      "emailAddr": "secure@microsoft.com"
+     }
+    ],
+    "contact": [],
+    "form": []
+   }
+  ],
+  "disclosurePolicy": [],
+  "securityAdvisories": {
+   "alerts": [],
+   "advisories": [
+    {
+     "label": "Advisories",
+     "url": "https://msrc.microsoft.com/update-guide"
+    },
+    {
+     "label": "Advisories",
+     "url": "https://portal.azure.com/"
+    },
+    {
+     "label": "Advisories",
+     "url": "https://microsoft.sharepoint.com/"
+    }
+   ]
+  },
+  "CNA": {
+   "isRoot": false,
+   "type": [
+    "Vendor"
+   ],
+   "roles": [
+    {
+     "role": "CNA"
+    }
+   ]
+  },
+  "country": ""
+ },
+ {
+  "shortName": "redhat",
+  "cnaID": "CNA-0000-0000",
+  "organizationName": "Red Hat, Inc.",
+  "scope": "Red Hat, Inc. products only.",
+  "contact": [
+   {
+    "email": [
+     {
+      "label": "Email",
+      "emailAddr": "secalert@redhat.com"
+     }
+    ],
+    "contact": [],
+    "form": []
+   }
+  ],
+  "disclosurePolicy": [],
+  "securityAdvisories": {
+   "alerts": [],
+   "advisories": [
+    {
+     "label": "Advisories",
+     "url": "https://access.redhat.com/security/"
+    }
+   ]
+  },
+  "CNA": {
+   "isRoot": false,
+   "type": [
+    "Vendor",
+    "Open Source"
+   ],
+   "roles": [
+    {
+     "role": "CNA"
+    }
+   ]
+  },
+  "country": ""
+ },
+ {
+  "shortName": "canonical",
+  "cnaID": "CNA-0000-0000",
+  "organizationName": "Canonical Ltd.",
+  "scope": "Canonical Ltd. products only.",
+  "contact": [
+   {
+    "email": [
+     {
+      "label": "Email",
+      "emailAddr": "security@ubuntu.com"
+     }
+    ],
+    "contact": [],
+    "form": []
+   }
+  ],
+  "disclosurePolicy": [],
+  "securityAdvisories": {
+   "alerts": [],
+   "advisories": [
+    {
+     "label": "Advisories",
+     "url": "https://ubuntu.com/security/notices"
+    }
+   ]
+  },
+  "CNA": {
+   "isRoot": false,
+   "type": [
+    "Vendor",
+    "Open Source"
+   ],
+   "roles": [
+    {
+     "role": "CNA"
+    }
+   ]
+  },
+  "country": ""
+ },
+ {
+  "shortName": "debian",
+  "cnaID": "CNA-0000-0000",
+  "organizationName": "Debian GNU/Linux",
+  "scope": "Debian GNU/Linux products only.",
+  "contact": [
+   {
+    "email": [
+     {
+      "label": "Email",
+      "emailAddr": "security@debian.org"
+     }
+    ],
+    "contact": [],
+    "form": []
+   }
+  ],
+  "disclosurePolicy": [],
+  "securityAdvisories": {
+   "alerts": [],
+   "advisories": [
+    {
+     "label": "Advisories",
+     "url": "https://www.debian.org/security/"
+    }
+   ]
+  },
+  "CNA": {
+   "isRoot": false,
+   "type": [
+    "Open Source"
+   ],
+   "roles": [
+    {
+     "role": "CNA"
+    }
+   ]
+  },
+  "country": ""
+ },
+ {
+  "shortName": "arista",
+  "cnaID": "CNA-0000-0000",
+  "organizationName": "Arista Networks, Inc.",
+  "scope": "Arista Networks, Inc. products only.",
+  "contact": [
+   {
+    "email": [
+     {
+      "label": "Email",
+      "emailAddr": "psirt@arista.com"
+     }
+    ],
+    "contact": [],
+    "form": []
+   }
+  ],
+  "disclosurePolicy": [],
+  "securityAdvisories": {
+   "alerts": [],
+   "advisories": [
+    {
+     "label": "Advisories",
+     "url": "https://www.arista.com/en/support/advisories-notices"
+    }
+   ]
+  },
+  "CNA": {
+   "isRoot": false,
+   "type": [
+    "Vendor"
+   ],
+   "roles": [
+    {
+     "role": "CNA"
+    }
+   ]
+  },
+  "country": ""
+ },
+ {
+  "shortName": "apple",
+  "cnaID": "CNA-0000-0000",
+  "organizationName": "Apple Inc.",
+  "scope": "Apple Inc. products only.",
+  "contact": [
+   {
+    "email": [
+     {
+      "label": "Email",
+      "emailAddr": "product-security@apple.com"
+     }
+    ],
+    "contact": [],
+    "form": []
+   }
+  ],
+  "disclosurePolicy": [],
+  "securityAdvisories": {
+   "alerts": [],
+   "advisories": [
+    {
+     "label": "Advisories",
+     "url": "https://support.apple.com/en-us/100100"
+    }
+   ]
+  },
+  "CNA": {
+   "isRoot": false,
+   "type": [
+    "Vendor"
+   ],
+   "roles": [
+    {
+     "role": "CNA"
+    }
+   ]
+  },
+  "country": ""
+ },
+ {
+  "shortName": "vmware",
+  "cnaID": "CNA-0000-0000",
+  "organizationName": "VMware",
+  "scope": "VMware products only.",
+  "contact": [
+   {
+    "email": [
+     {
+      "label": "Email",
+      "emailAddr": "security@vmware.com"
+     }
+    ],
+    "contact": [],
+    "form": []
+   }
+  ],
+  "disclosurePolicy": [],
+  "securityAdvisories": {
+   "alerts": [],
+   "advisories": [
+    {
+     "label": "Advisories",
+     "url": "https://support.broadcom.com/web/ecx/security-advisory"
+    }
+   ]
+  },
+  "CNA": {
+   "isRoot": false,
+   "type": [
+    "Vendor"
+   ],
+   "roles": [
+    {
+     "role": "CNA"
+    }
+   ]
+  },
+  "country": ""
+ },
+ {
+  "shortName": "google",
+  "cnaID": "CNA-0000-0000",
+  "organizationName": "Google LLC",
+  "scope": "Google LLC products only.",
+  "contact": [
+   {
+    "email": [
+     {
+      "label": "Email",
+      "emailAddr": "security@google.com"
+     }
+    ],
+    "contact": [],
+    "form": []
+   }
+  ],
+  "disclosurePolicy": [],
+  "securityAdvisories": {
+   "alerts": [],
+   "advisories": [
+    {
+     "label": "Advisories",
+     "url": "https://support.google.com/"
+    }
+   ]
+  },
+  "CNA": {
+   "isRoot": false,
+   "type": [
+    "Vendor"
+   ],
+   "roles": [
+    {
+     "role": "CNA"
+    }
+   ]
+  },
+  "country": ""
+ },
+ {
+  "shortName": "mozilla",
+  "cnaID": "CNA-0000-0000",
+  "organizationName": "Mozilla Corporation",
+  "scope": "Mozilla Corporation products only.",
+  "contact": [
+   {
+    "email": [
+     {
+      "label": "Email",
+      "emailAddr": "security@mozilla.org"
+     }
+    ],
+    "contact": [],
+    "form": []
+   }
+  ],
+  "disclosurePolicy": [],
+  "securityAdvisories": {
+   "alerts": [],
+   "advisories": [
+    {
+     "label": "Advisories",
+     "url": "https://www.mozilla.org/security/advisories/"
+    }
+   ]
+  },
+  "CNA": {
+   "isRoot": false,
+   "type": [
+    "Vendor",
+    "Open Source"
+   ],
+   "roles": [
+    {
+     "role": "CNA"
+    }
+   ]
+  },
+  "country": ""
+ },
+ {
+  "shortName": "ibm",
+  "cnaID": "CNA-0000-0000",
+  "organizationName": "IBM Corporation",
+  "scope": "IBM Corporation products only.",
+  "contact": [
+   {
+    "email": [
+     {
+      "label": "Email",
+      "emailAddr": "psirt@us.ibm.com"
+     }
+    ],
+    "contact": [],
+    "form": []
+   }
+  ],
+  "disclosurePolicy": [],
+  "securityAdvisories": {
+   "alerts": [],
+   "advisories": [
+    {
+     "label": "Advisories",
+     "url": "https://www.ibm.com/support/pages/bulletin/"
+    }
+   ]
+  },
+  "CNA": {
+   "isRoot": false,
+   "type": [
+    "Vendor"
+   ],
+   "roles": [
+    {
+     "role": "CNA"
+    }
+   ]
+  },
+  "country": ""
+ },
+ {
+  "shortName": "huggingface",
+  "cnaID": "CNA-0000-0000",
+  "organizationName": "Hugging Face",
+  "scope": "Hugging Face products only.",
+  "contact": [
+   {
+    "email": [
+     {
+      "label": "Email",
+      "emailAddr": "security@huggingface.co"
+     }
+    ],
+    "contact": [],
+    "form": []
+   }
+  ],
+  "disclosurePolicy": [],
+  "securityAdvisories": {
+   "alerts": [],
+   "advisories": [
+    {
+     "label": "Advisories",
+     "url": "https://huggingface.co/security"
+    }
+   ]
+  },
+  "CNA": {
+   "isRoot": false,
+   "type": [
+    "Vendor",
+    "Open Source"
+   ],
+   "roles": [
+    {
+     "role": "CNA"
+    }
+   ]
+  },
+  "country": ""
+ },
+ {
+  "shortName": "apache",
+  "cnaID": "CNA-0000-0000",
+  "organizationName": "Apache Software Foundation",
+  "scope": "Apache Software Foundation products only.",
+  "contact": [
+   {
+    "email": [
+     {
+      "label": "Email",
+      "emailAddr": "security@apache.org"
+     }
+    ],
+    "contact": [],
+    "form": []
+   }
+  ],
+  "disclosurePolicy": [],
+  "securityAdvisories": {
+   "alerts": [],
+   "advisories": [
+    {
+     "label": "Advisories",
+     "url": "https://www.apache.org/security/"
+    }
+   ]
+  },
+  "CNA": {
+   "isRoot": false,
+   "type": [
+    "Open Source"
+   ],
+   "roles": [
+    {
+     "role": "CNA"
+    }
+   ]
+  },
+  "country": ""
+ },
+ {
+  "shortName": "atlassian",
+  "cnaID": "CNA-0000-0000",
+  "organizationName": "Atlassian",
+  "scope": "Atlassian products only.",
+  "contact": [
+   {
+    "email": [
+     {
+      "label": "Email",
+      "emailAddr": "security@atlassian.com"
+     }
+    ],
+    "contact": [],
+    "form": []
+   }
+  ],
+  "disclosurePolicy": [],
+  "securityAdvisories": {
+   "alerts": [],
+   "advisories": [
+    {
+     "label": "Advisories",
+     "url": "https://jira.atlassian.com/"
+    },
+    {
+     "label": "Advisories",
+     "url": "https://atlassian-security.atlassian.net/servicedesk"
+    }
+   ]
+  },
+  "CNA": {
+   "isRoot": false,
+   "type": [
+    "Vendor"
+   ],
+   "roles": [
+    {
+     "role": "CNA"
+    }
+   ]
+  },
+  "country": ""
+ },
+ {
+  "shortName": "zendesk",
+  "cnaID": "CNA-0000-0000",
+  "organizationName": "Zendesk, Inc.",
+  "scope": "Zendesk, Inc. products only.",
+  "contact": [
+   {
+    "email": [
+     {
+      "label": "Email",
+      "emailAddr": "security@zendesk.com"
+     }
+    ],
+    "contact": [],
+    "form": []
+   }
+  ],
+  "disclosurePolicy": [],
+  "securityAdvisories": {
+   "alerts": [],
+   "advisories": [
+    {
+     "label": "Advisories",
+     "url": "https://support.zendesk.com/hc/en-us"
+    }
+   ]
+  },
+  "CNA": {
+   "isRoot": false,
+   "type": [
+    "Vendor"
+   ],
+   "roles": [
+    {
+     "role": "CNA"
+    }
+   ]
+  },
+  "country": ""
+ },
+ {
+  "shortName": "gnome",
+  "cnaID": "CNA-0000-0000",
+  "organizationName": "GNOME Foundation",
+  "scope": "GNOME Foundation products only.",
+  "contact": [
+   {
+    "email": [
+     {
+      "label": "Email",
+      "emailAddr": "security@gnome.org"
+     }
+    ],
+    "contact": [],
+    "form": []
+   }
+  ],
+  "disclosurePolicy": [],
+  "securityAdvisories": {
+   "alerts": [],
+   "advisories": [
+    {
+     "label": "Advisories",
+     "url": "https://gitlab.gnome.org/"
+    }
+   ]
+  },
+  "CNA": {
+   "isRoot": false,
+   "type": [
+    "Open Source"
+   ],
+   "roles": [
+    {
+     "role": "CNA"
+    }
+   ]
+  },
+  "country": ""
+ },
+ {
+  "shortName": "coordinator",
+  "cnaID": "CNA-0000-0000",
+  "organizationName": "Example Coordination Center",
+  "scope": "Vulnerabilities reported to it that are not in another CNA's scope.",
+  "contact": [
+   {
+    "email": [
+     {
+      "label": "Email",
+      "emailAddr": "cna@coordination.example"
+     }
+    ],
+    "contact": [],
+    "form": []
+   }
+  ],
+  "disclosurePolicy": [],
+  "securityAdvisories": {
+   "alerts": [],
+   "advisories": []
+  },
+  "CNA": {
+   "isRoot": false,
+   "type": [
+    "Vendor",
+    "Researcher"
+   ],
+   "roles": [
+    {
+     "role": "CNA"
+    }
+   ]
+  },
+  "country": ""
+ }
+]

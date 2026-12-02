@@ -12,7 +12,6 @@ import (
 	"context"
 	"regexp"
 
-	"github.com/knt048/vedette/core/productid"
 	"github.com/knt048/vedette/modules/ai"
 )
 
@@ -68,13 +67,6 @@ func (r *Record) ADPText() string { return r.adpText }
 
 // References is the CNA's references (at most 500).
 func (r *Record) References() []string { return append([]string(nil), r.refs...) }
-
-// VendorNamed says the page u is on the registrable domain (ICANN suffixes) named like the CPE vendor.
-func VendorNamed(u, cpe string) bool {
-	dom := ICANNDomain(HostOf(u))
-	v := productid.Norm(cpeVendor(cpe))
-	return dom != "" && v != "" && productid.Norm(domainName(dom)) == v
-}
 
 // Slot is the registrable domain of an address under the ICANN suffixes (so every subdomain of a hosting service, and every
 // subdomain of one sender's domain, shares one slot), else its host: the unit a polite reader spaces its requests by.

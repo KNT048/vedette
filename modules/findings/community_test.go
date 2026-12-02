@@ -184,6 +184,64 @@ func TestCommunity_PastTheFixIsAProposalForAPerson(t *testing.T) {
 	}
 }
 
+// The box's own research is the line's answer beside a shared proposal, also when it stores the same answer again under a key it
+// already has (that row keeps its place): the line is not due again, and the next check asks the AI nothing.
+func TestCommunity_TheOwnResearchStaysNewerThanTheSharedProposal(t *testing.T) {
+	t.Parallel()
+	a, _ := quillShared(t)
+	item := quillFeedItem(t, a) // two contributors: past its fix, a proposal
+	b, fc := quillWorld(t, "115.14.0")
+	rec := fc.records[cveQuill]
+	rec.Stamp, rec.Modified = "stamp-1", quillModified
+	fc.records[cveQuill] = rec
+	b.feeds.vulns[0].Stamp = "stamp-1" // the record the match read is the one the research reads
+	fc.answers = map[string]ResearchAnswer{cveQuill + "|115.14.0": quillResearch(StatementFixed, QuoteTool, quillSharedQuote, quillSharedText)}
+	runCheck(t, b) // the box's own reading, before any feed
+	if len(fc.research) != 1 {
+		t.Fatalf("%d research calls, want 1", len(fc.research))
+	}
+	own, err := statementsOf(t.Context(), b.svc.rd(t.Context()), []string{cveQuill})
+	if err != nil || len(own) != 1 {
+		t.Fatalf("readings %d: %v", len(own), err)
+	}
+	// a shared proposal stored after it (a newer row) makes the line due for its research
+	b.advance(time.Hour)
+	b.svc.SetCommunityFeed(t.Context(), "1", []communityfeed.FeedClaim{item})
+	shared := own[0]
+	shared.Profile, shared.AskedAt, shared.SeenAt = communityProfile, *b.clock, *b.clock
+	shared.Research = &LineResearch{Layer: "quick", QuoteCheck: QuoteTool, Detail: ResearchDetail{Mode: ModeCommunity, Verdict: VerdictNotAffected,
+		Steps: []ResearchStep{}, Reader: researchReader, Community: &CommunityResearch{Contributors: 2, Feed: "1", Item: communityfeed.ClaimKey(item.Claim),
+			CPE: item.Product.CPE}}}
+	shared.Key = shared.identity()
+	if err := b.svc.storeChecks(t.Context(), nil, []LineStatement{shared}, nil, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	due := func() bool {
+		items, err := b.svc.possibleItems(t.Context(), "")
+		if err != nil || len(items) != 1 {
+			t.Fatalf("items %+v: %v", items, err)
+		}
+		return items[0].Due
+	}
+	if !due() {
+		t.Fatal("setup: the line with a newer shared proposal is not due")
+	}
+	// the research answers the same again: its reading's key exists, and it stays the newest reading
+	b.advance(time.Hour)
+	runCheck(t, b)
+	if len(fc.research) != 2 {
+		t.Fatalf("%d research calls, want 2", len(fc.research))
+	}
+	if due() {
+		t.Error("the line is due again: the shared proposal is newer than the box's own research")
+	}
+	b.advance(time.Hour)
+	runCheck(t, b)
+	if len(fc.research) != 2 {
+		t.Errorf("%d research calls, want no new one", len(fc.research))
+	}
+}
+
 // One box's range only ever opens: past its fix it proposes nothing (two boxes, or the vendor's page this box read itself, may), and
 // the line is researched here.
 func TestCommunity_ASingleBoxsFixIsNoProposal(t *testing.T) {

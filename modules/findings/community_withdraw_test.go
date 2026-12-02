@@ -122,8 +122,7 @@ func TestCommunity_CorrectedItemThatStillCoversKeepsTheFinding(t *testing.T) {
 		if err := b.db.Reader().QueryRowContext(t.Context(), `SELECT id FROM fnd_finding WHERE cve = ?`, cveQuill).Scan(&id); err != nil {
 			t.Fatal(err)
 		}
-		corrected := item
-		corrected = coveringCorrection(item)
+		corrected := coveringCorrection(item)
 		if communityfeed.ClaimKey(corrected.Claim) == communityfeed.ClaimKey(item.Claim) {
 			t.Fatal("the correction kept the item's key")
 		}
@@ -167,8 +166,7 @@ func TestCommunity_CorrectedItemThatNoLongerCoversClosesIt(t *testing.T) {
 	t.Parallel()
 	b, _ := communityFinding(t)
 	item := quillFeedItem(t, mustShared(t))
-	corrected := item
-	corrected = correctedClaim(item, "115.4") // 115.3.0 is outside it now
+	corrected := correctedClaim(item, "115.4") // 115.3.0 is outside it now
 	b.svc.SetCommunityFeed(t.Context(), "2", []communityfeed.FeedClaim{corrected})
 	if _, err := b.svc.ApplyCommunity(t.Context()); err != nil {
 		t.Fatal(err)
@@ -371,8 +369,7 @@ func TestCommunity_AFailedReadHoldsTheWithdrawalOfItsCVE(t *testing.T) {
 	t.Parallel()
 	b, fc := communityFinding(t)
 	item := quillFeedItem(t, mustShared(t))
-	corrected := item
-	corrected = coveringCorrection(item)
+	corrected := coveringCorrection(item)
 	fc.mu.Lock()
 	fc.recordErr = map[string]error{cveQuill: errors.New("record store busy")}
 	fc.mu.Unlock()
@@ -435,8 +432,7 @@ func TestCommunity_AKeylessReadingStandsWhileItsProductHasAnItem(t *testing.T) {
 	b, _ := communityFinding(t)
 	item := quillFeedItem(t, mustShared(t))
 	b.exec(`UPDATE fnd_line_research SET detail = json_remove(detail, '$.community.item', '$.community.feed')`)
-	corrected := item
-	corrected = coveringCorrection(item)
+	corrected := coveringCorrection(item)
 	b.svc.SetCommunityFeed(t.Context(), "2", []communityfeed.FeedClaim{corrected})
 	if _, err := b.svc.ApplyCommunity(t.Context()); err != nil {
 		t.Fatal(err)

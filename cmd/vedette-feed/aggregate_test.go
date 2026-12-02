@@ -933,3 +933,36 @@ func TestAggregate_ContributorsCountOnlyPagesNoSenderWrites(t *testing.T) {
 		}
 	}
 }
+
+// Ids on a sender's own page never choose the evidence published: two honest boxes on a page the record references are published
+// with their page beside five ids on a blog, and five ids on a blog alone are one contributor.
+func TestAggregate_TheEvidencePublishedIsATrustedBoxs(t *testing.T) {
+	t.Parallel()
+	const blog = "https://blog.sender.example/bash"
+	ids := []string{contribA, contribB, contribC, "c-dddddddddddddddddddddd", "c-eeeeeeeeeeeeeeeeeeeeee"}
+	for name, c := range map[string]struct {
+		honest      bool
+		url         string
+		contributor int
+	}{
+		"beside two boxes on a referenced page": {true, testItem().URL, 2},
+		"the blog alone":                        {false, blog, 1},
+	} {
+		dir, out := t.TempDir(), filepath.Join(t.TempDir(), "research.json")
+		web := pageWeb()
+		spam := affectedItem()
+		spam.URL, spam.RecordModified = blog, "2026-11-25T00:00:00Z" // the newer record, the most ids: best of all members
+		web.pages[blog] = "CVE-2014-6278\n" + spam.Quote
+		for _, id := range ids {
+			submit(t, dir, "2026/11/28", id, spam)
+		}
+		if c.honest {
+			submit(t, dir, "2026/11/28", "c-ffffffffffffffffffffff", affectedItem())
+			submit(t, dir, "2026/11/28", "c-gggggggggggggggggggggg", affectedItem())
+		}
+		r := aggregateOnce(t, newTestAggregator(web), dir, out)
+		if len(r.feed.Claims) != 1 || r.feed.Claims[0].URL != c.url || r.feed.Claims[0].Contributors != c.contributor {
+			t.Errorf("%s: feed %+v, want %s with %d contributors", name, r.feed.Claims, c.url, c.contributor)
+		}
+	}
+}

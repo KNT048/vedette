@@ -536,7 +536,8 @@ func needsAgreement(f communityfeed.Fact) bool {
 // when the record was not read or states none) is left out: its date would win the published evidence and pass every box's check of
 // a stale claim. The contributors published are the distinct boxes whose quote is on a page no sender writes (the CVE record, a
 // rereadable page, the vendor's own page): ids cost nothing on a sender's own page, and a receiving box reads two contributors as two
-// boxes (at least one, the claim's own).
+// boxes (at least one, the claim's own). The evidence published is one of those boxes' whenever there is one, never a page a sender
+// wrote beside them.
 func decide(g *group, records map[string]*evidence.Record, cnas *feeds.CNAIndex, now time.Time) {
 	rec := records[g.rep.CVE]
 	latest, why := now.UTC().Add(24*time.Hour), "its record_modified is after the next day"
@@ -579,8 +580,13 @@ func decide(g *group, records map[string]*evidence.Record, cnas *feeds.CNAIndex,
 			trusted = append(trusted, *m)
 		}
 	}
+	// the evidence published is a trusted member's whenever there is one (the vendor's page first): a receiving box reads the
+	// contributors as boxes on that evidence, and cannot re-read a page a sender wrote
 	g.contributors = max(1, distinctContributors(trusted))
 	g.rep = best(g.members)
+	if len(trusted) > 0 {
+		g.rep = best(trusted)
+	}
 	f := g.rep.Fact
 	switch n := distinctContributors(counted); {
 	case !needsAgreement(f):

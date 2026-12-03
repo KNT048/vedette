@@ -931,9 +931,13 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   `TestCoverage_EveryDistributionPackagePairIsDecidedOrNamed`. The Red Hat family (`rpmdistro.go`, distro id `rhel`, release the
   major "8" or "9") reads Red Hat's and AlmaLinux's fixed releases (feeds `redhat-osv`, `alma-osv`) for an agent's rpm row (its full
   version `epoch:version-release` and binary package name), compared in rpm's order (`core/rpmver`; AlmaLinux's rebuild mark
-  `.alma[.N]` compared away when only one side carries it): the installed build at or above any fix of the release is not affected,
-  below every fix is a finding naming the lowest; a module stream's build (`module+el`) and a fix of the other kind are other builds;
-  a release without the distribution's el mark is another builder's, judged as its upstream product. Its data lists fixes only and
+  `.alma[.N]` compared away when only the installed build carries it; two module builds without the build id and context hash each
+  builder counts on its own, `rpmModuleKey`). One CVE can be fixed on several build lines of a package (module streams, a rebase
+  inside the release, a minor release's z-stream): only the fixes of the installed build's own line decide it (`chooseRPM`,
+  `rpmLine`: the most leading version components shared, then the release's first number): at or above any of them is not affected,
+  below every one is a finding naming the lowest. A module stream's build and a plain one are other builds; an AlmaLinux build of its
+  own (`.alma`) speaks for AlmaLinux's packages only; a build whose el mark names another major release (an el8 package left on RHEL
+  9) is not about the release's rows; a release without the distribution's el mark is another builder's, judged as its upstream product. Its data lists fixes only and
   leaves out what Red Hat states not affected or will not fix, so its silence decides nothing (`distroData.silenceAsks`): such a pair
   is asked (`distro_not_listed`, `distro_other_build`; `distro_no_data` while its feeds are off or empty), never NVD's suspected
   finding (`awaitingDistro`) as on Ubuntu and Debian; `TestCoverage_RedHatFamilyPackagesAreDecidedByTheirData`. The closing gate reads

@@ -693,9 +693,10 @@ CREATE TABLE "feeds_distro_fix" (
     status        TEXT    NOT NULL CHECK (status IN ('fixed', 'not_affected', 'open')),
     fixed_version TEXT    CHECK ((status = 'fixed') = (fixed_version IS NOT NULL) AND (fixed_version IS NULL OR length(fixed_version) BETWEEN 1 AND 100)),
     pro           INTEGER NOT NULL DEFAULT 0 CHECK (pro IN (0, 1)),
-    reason        TEXT    NOT NULL DEFAULT '',
-    PRIMARY KEY (source_id, distro, release, package, cve)
+    reason        TEXT    NOT NULL DEFAULT ''
 );
+
+CREATE UNIQUE INDEX feeds_distro_fix_uq ON feeds_distro_fix (source_id, distro, release, package, cve, ifnull(fixed_version, ''));
 
 CREATE INDEX feeds_distro_fix_cve_idx ON feeds_distro_fix (cve);
 

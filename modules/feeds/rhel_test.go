@@ -85,7 +85,7 @@ func TestParseRedHatOSV(t *testing.T) {
 }
 
 // AlmaLinux's records: AlmaLinux 8's kernel fix of CVE-2026-31431 comes in two advisories, its own early one (553.121.1) and Red Hat's
-// rebuild (553.123.1): the lower, the first build with the fix, is kept, one row per package. AlmaLinux 10 is not read. A tier CVE keeps
+// rebuild (553.123.1): both are kept, a row per fix. AlmaLinux 10 is not read. A tier CVE keeps
 // the rows of the devices' packages in the devices' releases only.
 func TestParseAlmaOSV(t *testing.T) {
 	t.Parallel()
@@ -102,8 +102,8 @@ func TestParseAlmaOSV(t *testing.T) {
 	for k, v := range got {
 		if strings.HasSuffix(k, " CVE-2026-31431") {
 			kev++
-			if !strings.HasPrefix(k, "8 ") || v != "4.18.0-553.121.1.el8_10" {
-				t.Errorf("%s: %s, want the earlier fix 4.18.0-553.121.1.el8_10", k, v)
+			if !strings.HasPrefix(k, "8 ") || !strings.HasPrefix(v, "4.18.0-553.121.1.el8_10") {
+				t.Errorf("%s: %s, want the earlier fix 4.18.0-553.121.1.el8_10 first", k, v)
 			}
 		}
 	}
@@ -111,7 +111,7 @@ func TestParseAlmaOSV(t *testing.T) {
 		t.Errorf("%d rows of the KEV CVE, %d rows, tier %q, accepted %d, rejected %d", kev, len(got), got["8 kernel CVE-2024-41073"], res.Accepted, res.Rejected)
 	}
 	want.Releases = map[string]bool{"9": true} // no device runs AlmaLinux 8: the tier CVE keeps nothing
-	if res, err := ParseAlmaOSV(bytes.NewReader(almaRecords(t)), want); err != nil || len(res.Rows) != 30 {
+	if res, err := ParseAlmaOSV(bytes.NewReader(almaRecords(t)), want); err != nil || len(rowsByKey(t, res.Rows)) != 30 {
 		t.Errorf("devices on 9: %d rows, %v", len(res.Rows), err)
 	}
 }
@@ -134,11 +134,11 @@ const (
 	rh8  = "Red Hat:enterprise_linux:8::appstream"
 )
 
-// Several advisories that fix one CVE in one package of one release leave one row: the plain package's fix over a module stream's
-// build, and of two of the same kind the lower version in rpm order. Ids that are not CVEs are left out; related CVEs count. A name or
+// Several advisories that fix one CVE in one package of one release leave a row each: one CVE is fixed on several build lines of a
+// package (module streams, a rebase inside the release), and findings reads the installed build's own line. Ids that are not CVEs are left out; related CVEs count. A name or
 // version rpm would not write drops its row only (counted), never the record or the pull; a withdrawn record keeps nothing; an
 // extended support stream and RHEL 10 are not read.
-func TestParseRedHatOSV_OneRowPerReleasePackageAndCVE(t *testing.T) {
+func TestParseRedHatOSV_EveryFixOfAReleasePackageAndCVE(t *testing.T) {
 	t.Parallel()
 	cve := []string{"CVE-2026-0001"}
 	res, err := ParseRedHatOSV(bytes.NewReader(alpineZip(t,
@@ -157,9 +157,9 @@ func TestParseRedHatOSV_OneRowPerReleasePackageAndCVE(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := map[string]string{
-		"9 NetworkManager CVE-2026-0001": "1:1.46.0-20.el9_4", // the lowest of three
-		"9 nodejs CVE-2026-0001":         "1:20.12.2-1.el9",   // the plain package over two module builds, though higher
-		"8 nodejs CVE-2026-0001":         "1:20.9.0-1.module+el8.9.0+19000+0123abcd",
+		"9 NetworkManager CVE-2026-0001": "1:1.46.0-20.el9_4,1:1.46.0-26.el9_4,1:1.46.0-30.el9",
+		"9 nodejs CVE-2026-0001":         "1:20.10.0-1.module+el9.3.0+20000+0123abcd,1:20.11.1-1.module+el9.4.0+21000+0123abcd,1:20.12.2-1.el9",
+		"8 nodejs CVE-2026-0001":         "1:20.10.0-1.module+el8.9.0+20000+0123abcd,1:20.9.0-1.module+el8.9.0+19000+0123abcd",
 		"9 git CVE-2026-0002":            "0:2.47.3-1.el9_6",
 	}
 	if got := rowsByKey(t, res.Rows); !maps.Equal(got, want) || res.Accepted != 5 || res.Rejected != 3 {
@@ -499,3 +499,28 @@ rpm-libs rpm-plugin-audit rpm-plugin-selinux rpm-sign-libs rsyslog rsyslog-logro
 setup sg3_utils sg3_utils-libs shadow-utils slang snappy sqlite-libs squashfs-tools sssd-client sssd-common sssd-kcm sssd-nfs-idmap
 sudo systemd systemd-libs systemd-pam systemd-rpm-macros systemd-udev tar teamd tpm2-tss tuned tzdata userspace-rcu util-linux
 util-linux-core vim-minimal virt-what which xfsprogs xz xz-libs yum zlib`
+
+// One advisory names many CVEs and many packages: the rows it keeps are bounded as one CVE's are, whatever the product of the two
+// (200 CVEs of the exploited list in 101 packages would keep 20,200 rows): the record is rejected, the rest of the archive is read.
+func TestParseRedHatOSV_AnAdvisorysRowsAreBounded(t *testing.T) {
+	t.Parallel()
+	var cves, pkgs []string
+	kev := map[string]bool{"CVE-2026-0001": true}
+	for i := range 200 {
+		c := fmt.Sprintf("CVE-2026-%d", 10000+i)
+		cves, kev[c] = append(cves, c), true
+	}
+	for i := range 101 {
+		pkgs = append(pkgs, fmt.Sprintf("%s|pkg%d|0:1.0-1.el9", rh9, i))
+	}
+	res, err := ParseRedHatOSV(bytes.NewReader(alpineZip(t,
+		[2]string{"RHSA-2026:0001.json", rhelRec("RHSA-2026:0001", cves, pkgs...)},
+		[2]string{"RHSA-2026:0002.json", rhelRec("RHSA-2026:0002", []string{"CVE-2026-0001"}, rh9+"|curl|0:7.76.1-30.el9")},
+	)), DistroWant{KEV: kev})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := rowsByKey(t, res.Rows); len(got) != 1 || got["9 curl CVE-2026-0001"] == "" || res.Rejected != 1 || !strings.Contains(fmt.Sprint(res.Reasons), "more than 20,000 rows") {
+		t.Errorf("rows %v, rejected %d %v", got, res.Rejected, res.Reasons)
+	}
+}

@@ -794,10 +794,9 @@ func ParseAlmaOSV(r io.Reader, want DistroWant) (DistroResult, error) {
 // no server runs them. A package name or fixed version rpm would not write (rpmver, with a release; at most 100 characters) drops
 // its row only, counted. A withdrawn record keeps nothing.
 //
-// Several advisories can fix one CVE in one package of one release (a module stream and the plain package, a later rebuild): one
-// row remains per release, package and CVE. A fix of the plain package ("2.34-60.el9_2.7") wins over a module stream's build (a
-// release with "module+el" or "module_el"): a module build is another line of the package, and a device runs the plain package unless
-// it enabled the stream. Of two fixes of the same kind the lower version in rpm order is kept: the first build that has the fix.
+// Several advisories can fix one CVE in one package of one release (module streams nodejs 16, 18 and 20; a rebase inside the release,
+// openssh 8.7p1 and 9.9p1 in RHEL 9; a later rebuild): each fix is a row, and findings reads the installed build's own line
+// (chooseRPM). An advisory's kept rows are bounded as one CVE's are (distroMaxRowsPerCVE).
 // An archive with no fixed version of a kept release's package for any CVE at all fails the pull (a format change never stores
 // nothing).
 func parseRPMOSV(r io.Reader, want DistroWant, src rpmOSV) (DistroResult, error) {

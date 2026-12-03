@@ -65,8 +65,9 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   (`ParseRedHatOSV`, `ParseAlmaOSV`): only the mainline streams of RHEL 8 and 9 (`Red Hat:enterprise_linux:<8|9>::<stream>`) and
   AlmaLinux 8 and 9 are read (extended support streams, RHEL 10 and other products are skipped, not rejected), debug packages are
   skipped, and a package name or version rpm would not write (`rpmver`, with a release) drops that row only. Several advisories that
-  fix one CVE in one package of one release leave one row: the plain package's fix over a module stream's build, then the lower
-  version in rpm order (the first build with the fix). An archive with no fixed version of a RHEL 8 or 9 package for any CVE fails the
+  fix one CVE in one package of one release leave a row each (a row is one fixed version: the unique index
+  `feeds_distro_fix_uq` includes it): one CVE is fixed on several build lines of a package (module streams, a rebase inside the
+  release) and findings reads the installed build's own line. An advisory's kept rows are bounded as one CVE's are (20,000). An archive with no fixed version of a RHEL 8 or 9 package for any CVE fails the
   pull (`TestParseRPMOSVFailsClosed`). Debian's open entries it will not fix in a security update (no DSA,
   postponed, ignored, unimportant, end-of-life) are kept with that reason (`feeds_distro_fix.reason`, `DistroReasons`), and so is
   Ubuntu's negligible, its lowest priority, read from the OSV record's own Ubuntu severity for a release's package with no fixed event

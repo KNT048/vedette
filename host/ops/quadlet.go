@@ -79,6 +79,8 @@ type unitFill struct {
 	// DataDir is host.conf's core_data, bound at /var/lib/vedette in core's unit: the database and
 	// the key core reads (its default -key) are then the files backup.* backs up and backup.restore puts back.
 	DataDir string
+	// BigCore selects core's larger memory cap (see coreMemory.go); false is the 2 GB cap every unit had before.
+	BigCore bool
 }
 
 // coreDataRE is a core_data the unit accepts: absolute, no empty, "." or ".." segment, no trailing slash,
@@ -152,8 +154,8 @@ ContainersConfModule=` + AppArmorConfModule + `
 DropCapability=ALL
 User={{.CoreUID}}:{{.CoreGID}}
 LogDriver=journald
-PodmanArgs=--memory=2g --memory-swap=2g --cpus=2 --pids-limit=512 --group-add={{.SensorGID}}
-Environment=GOMEMLIMIT=1800MiB
+PodmanArgs=--memory={{if .BigCore}}4g{{else}}2g{{end}} --memory-swap={{if .BigCore}}4g{{else}}2g{{end}} --cpus=2 --pids-limit=512 --group-add={{.SensorGID}}
+Environment=GOMEMLIMIT={{if .BigCore}}3600{{else}}1800{{end}}MiB
 HealthCmd=["/vedette","healthcheck"]
 HealthInterval=30s
 HealthStartPeriod=60s
@@ -448,6 +450,15 @@ func (o *Ops) ourUnitAge(service string, text []byte) (digest string, install, s
 	f := o.fillFor(digest, install)
 	if want, rerr := renderUnit(service, f); rerr == nil && bytes.Equal(want, text) {
 		return digest, install, false, nil
+	}
+	// The same template with the other memory cap is still ours (the box was resized, or the unit was written for
+	// another size of RAM), but stale: it is rewritten to the cap this host's RAM calls for.
+	if service == api.ServiceCore {
+		other := f
+		other.BigCore = !f.BigCore
+		if want, rerr := renderUnit(service, other); rerr == nil && bytes.Equal(want, text) {
+			return digest, install, true, nil
+		}
 	}
 	if legacyUnit(service, f, text) {
 		return digest, install, true, nil

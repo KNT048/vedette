@@ -98,6 +98,33 @@ type mxWant struct {
 	reopen   string     // the newest reopened event's note contains this
 }
 
+// loadingUbuntu is the pass's catalogue while Ubuntu's feeds are on and their first download is still to come.
+func loadingUbuntu(vs []Vuln) []Vuln {
+	out := slices.Clone(vs)
+	for i := range out {
+		out[i].DistroLoading, out[i].DistroFirstLoad = map[string]bool{"ubuntu": true}, map[string]DistroLoad{"ubuntu": {Fixed: true, Statements: true}}
+	}
+	return out
+}
+
+// statementsLoading is the pass's catalogue while Ubuntu's fixed rows are in and its "not affected" statements are still to come.
+func statementsLoading(vs []Vuln) []Vuln {
+	out := slices.Clone(vs)
+	for i := range out {
+		out[i].DistroLoading, out[i].DistroFirstLoad = map[string]bool{"ubuntu": true}, map[string]DistroLoad{"ubuntu": {Statements: true}}
+	}
+	return out
+}
+
+// onVulnCheck makes the entries VulnCheck KEV's (not the CISA list's).
+func onVulnCheck(vs []Vuln) []Vuln {
+	out := slices.Clone(vs)
+	for i := range out {
+		out[i].Source = "vulncheck-kev"
+	}
+	return out
+}
+
 func yes() *bool { b := true; return &b }
 func no() *bool  { b := false; return &b }
 
@@ -293,6 +320,19 @@ func TestDistroPackageFindingScenarios(t *testing.T) {
 			mxWant{open: no(), via: ViaDataCorrected}},
 		{"package/exploited/a vendor's own .deb (plain revision): NVD's range decides", "", cveKEV, chrome.ID, []mxStep{mxRead(chromeKEV, chrome)},
 			mxWant{open: yes(), known: "131.0.6778.85-1"}},
+		// a new box: the distribution's data loads after NVD's; nothing opens on part of it, so nothing has to close again
+		{"first load/exploited kernel, Ubuntu's data still loading, then fixed in the installed release: never a finding", "", cveKEV, k43.ID,
+			[]mxStep{mxRead(loadingUbuntu(kevNoWord), k43), mxRead(kevFixed, k43)}, mxWant{none: true}},
+		{"first load/exploited kernel, Ubuntu's data still loading, then no word: NVD's range raises it once loaded", "", cveKEV, k43.ID,
+			[]mxStep{mxRead(loadingUbuntu(kevNoWord), k43), mxRead(kevNoWord, k43)}, mxWant{open: yes(), verified: VerifiedNo}},
+		{"first load/VulnCheck entry, Ubuntu's fixed rows in, its not-affected statements still loading, then not affected: never a finding", "",
+			cveKEV, sshKEV.ID, []mxStep{mxRead(statementsLoading(onVulnCheck(sshKEVVuln(DistroFix{Distro: "ubuntu", Release: "26.04", Package: "openssh", Status: "open"}))), sshKEV),
+				mxRead(onVulnCheck(sshKEVVuln(DistroFix{Distro: "ubuntu", Release: "26.04", Package: "openssh", Status: "not_affected"})), sshKEV)}, mxWant{none: true}},
+		{"first load/CISA entry, Ubuntu's fixed rows say affected, its statements still loading: not held back", "",
+			cveKEV, sshKEV.ID, []mxStep{mxRead(statementsLoading(sshKEVVuln(DistroFix{Distro: "ubuntu", Release: "26.04", Package: "openssh", Status: "open"})), sshKEV)},
+			mxWant{open: yes()}},
+		{"first load/a finding open before the data loaded stays open while it loads", "", cveKEV, sshKEV.ID,
+			[]mxStep{mxRead(sshKEVVuln(), sshKEV), mxRead(loadingUbuntu(sshKEVVuln()), sshKEV)}, mxWant{open: yes()}},
 	}
 	for _, row := range rows {
 		t.Run(row.name, func(t *testing.T) {

@@ -10,9 +10,9 @@ import { BusyNote } from '@/components/common/BusyNote'
 import { Chip } from '@/components/common/StatusChip'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
-import { fmtNumber, fmtRelative } from '@/lib/format'
+import { fmtDateTime, fmtNumber, fmtRelative } from '@/lib/format'
 import { useCan } from '@/lib/session'
-import { hostOf, useFeedSources, useFetchFeed, usePatchFeed } from './api'
+import { hostOf, useFeedSources, useFetchAll, useFetchFeed, usePatchFeed } from './api'
 import { ScheduleTextOf } from '@/components/schedule/ScheduleEditor'
 import { BuiltinDialog, CustomDialog, DeleteDialog } from './FeedDialogs'
 import { ReportWindowSection } from './ReportWindowSection'
@@ -29,6 +29,11 @@ export default function FeedsSettings() {
       <QueryState query={sources}>{(d) => <Tables items={d.items} />}</QueryState>
     </div>
   )
+}
+
+/** The chip tone of each state: good, a problem, or neutral (waiting, off). */
+const STATE_TONE: Record<Feed['state'], 'ok' | 'danger' | 'warn' | 'off' | 'accent'> = {
+  off: 'off', not_needed: 'off', queued: 'off', pulling: 'accent', paused: 'warn', waiting: 'off', retry_wait: 'danger', ok: 'ok', error: 'danger',
 }
 
 /** A built-in feed that works only with the customer's own API key (VulnCheck KEV) and has none saved. */
@@ -58,12 +63,25 @@ function Tables({ items }: { items: Feed[] }) {
   const admin = useCan('admin')
   const patch = usePatchFeed()
   const fetchNow = useFetchFeed()
+  const fetchAll = useFetchAll()
   const [builtin, setBuiltin] = useState<Feed | null>(null)
   const [custom, setCustom] = useState<Feed | 'new' | null>(null)
   const [del, setDel] = useState<Feed | null>(null)
   const reason = admin ? undefined : t('common:needRole', { role: t('common:role.admin') })
   const builtins = items.filter((f) => f.builtin)
   const customs = items.filter((f) => !f.builtin)
+
+  function runFetchAll() {
+    fetchAll.mutate(undefined, {
+      onSuccess: (r) => {
+        const skipped = r.skipped.filter((k) => k.reason !== 'recent').map((k) => `${k.name} (${t(`fetchAll.reason.${k.reason}`)})`)
+        const description = skipped.length ? t('fetchAll.skipped', { list: skipped.join(', ') }) : undefined
+        if (r.requested) toast.success(t('fetchAll.done', { count: r.requested }), description ? { description } : undefined)
+        else toast.info(t('fetchAll.none'), description ? { description } : undefined)
+      },
+      onError: (e) => toast.error(e instanceof Error ? e.message : String(e)),
+    })
+  }
 
   function runFetch(f: Feed) {
     fetchNow.mutate(f.id, {
@@ -80,23 +98,38 @@ function Tables({ items }: { items: Feed[] }) {
   }
   const status = (f: Feed) => (
     <span className="grid gap-0.5">
-      <span><Chip tone={f.status === 'ok' ? 'ok' : f.status === 'error' ? 'danger' : 'off'}>{t(`status.${f.status}`)}</Chip></span>
+      <span><Chip tone={STATE_TONE[f.state]}>{t(`state.${f.state}`)}</Chip></span>
+      {stateNote(f) ? <span className="max-w-64 text-caption text-muted">{stateNote(f)}</span> : null}
       {f.answered_by ? <span className="text-caption text-muted">{t('row.answeredBy', { source: f.answered_by })}</span> : null}
       {f.error ? <span className="max-w-64 text-caption text-muted">{f.error}</span> : null}
       {/* docs/UI.md §0: the missing key is added right here (the same dialog as the row's Settings) */}
       {needsKey(f) ? (admin
         ? <button type="button" className="w-fit max-w-64 text-left text-caption text-accent underline-offset-4 hover:underline" onClick={() => setBuiltin(f)}>{t('row.needsKey')}</button>
         : <span className="max-w-64 text-caption text-muted">{t('row.needsKey')}</span>) : null}
-      {f.status === 'never' && f.enabled && !f.error ? <span className="max-w-64 text-caption text-muted">{t('row.firstFetch')}</span> : null}
     </span>
   )
+  /** What the feed waits for and until when (Feed.state, Feed.next_at), in one line; nothing when the state says it all. */
+  const stateNote = (f: Feed): string | null => {
+    const at = f.next_at ? fmtDateTime(f.next_at) : null
+    switch (f.state) {
+      case 'queued': return t('stateNote.queued')
+      case 'pulling': return f.error ? null : t('stateNote.pulling') // the progress line (error) says more
+      case 'paused': return at ? t('stateNote.paused', { time: at }) : t('stateNote.pausedNoTime')
+      case 'waiting': return at ? t('stateNote.floor', { time: at }) : t('stateNote.setup')
+      case 'retry_wait': return at ? t('stateNote.retry', { time: at }) : null
+      case 'not_needed': return f.error ? null : t('stateNote.notNeeded')
+      case 'ok': case 'error': return at && f.enabled ? t('stateNote.next', { time: at }) : null
+      default: return null
+    }
+  }
   const toggle = (f: Feed) => (
     // id: the place a deep link names (docs/UI.md §0), e.g. Updates to plan's /settings/feeds#feed-epss-all
     <Switch id={`feed-${f.id}`} checked={f.enabled} disabled={!admin || patch.isPending || needsKey(f)} title={reason ?? (needsKey(f) ? t('row.needsKey') : undefined)} aria-label={t(f.enabled ? 'row.disable' : 'row.enable', { name: f.name })}
       onCheckedChange={(v) => patch.mutate({ id: f.id, enabled: v }, { onSuccess: () => toast.success(v ? t('row.nowOn', { name: f.name }) : t('row.nowOff', { name: f.name })) })} />
   )
   const last = (f: Feed) => (f.last_fetch ? <span title={f.last_fetch}>{fmtRelative(f.last_fetch)}</span> : <span className="text-muted">{t('row.never')}</span>)
-  const fetching = (f: Feed) => fetchNow.isPending && fetchNow.variables === f.id
+  // the server's state says a pull runs (this page's Fetch now, Fetch all, the schedule); the mutation covers the moment before it does
+  const fetching = (f: Feed) => f.state === 'pulling' || (fetchNow.isPending && fetchNow.variables === f.id)
   const fetchBtn = (f: Feed) => (
     <Button size="sm" disabled={!admin || !f.enabled} busy={fetching(f)} busyLabel={t('row.fetching')} title={reason ?? (f.enabled ? undefined : t('row.turnOnFirst'))} aria-label={t('row.fetchNamed', { name: f.name })} aria-describedby={`feed-wait-${f.id}`} onClick={() => runFetch(f)}>
       {t('row.fetchNow')}
@@ -142,7 +175,8 @@ function Tables({ items }: { items: Feed[] }) {
 
   return (
     <>
-      <Section id="feeds-builtin" title={t('builtin.title')} description={t('builtin.description')} info={t('builtin.descriptionInfo')} stories={['S-FEED-4']}>
+      <Section id="feeds-builtin" title={t('builtin.title')} description={t('builtin.description')} info={t('builtin.descriptionInfo')} stories={['S-FEED-4']}
+        actions={<Button disabled={!admin} title={reason ?? t('fetchAll.named')} busy={fetchAll.isPending} busyLabel={t('fetchAll.busy')} onClick={runFetchAll}>{t('fetchAll.button')}</Button>}>
         <DataTable<Feed> urlKey="feeds-builtin" caption={t('builtin.caption')} data={builtins} mobileRow={(f) => mobile(f, builtinActions(f))}
           columns={[
             { id: 'name', header: t('col.feed'), accessorKey: 'name', cell: ({ row }: R) => name(row.original) },

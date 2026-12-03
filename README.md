@@ -47,7 +47,7 @@ Each `install.sh` installs the release it comes from. To install one release in 
 
 **2. Open the address it prints**, `https://<address of the machine>:8443`. The certificate is self-signed: accept it once.
 
-**3. Follow the setup wizard:** terms of use, your administrator account (with the one-time setup code the installer printed), your network range, and the modules to turn on; an optional last step adds a VulnCheck key, an AI profile and an alert channel. A few minutes later Vedette is watching.
+**3. Follow the setup wizard:** terms of use, your administrator account (with the one-time setup code the installer printed), your network range, and the modules to turn on; an optional step adds a VulnCheck key, an AI profile and an alert channel. The last step shows the first load of the vulnerability data; a few minutes later Vedette is watching.
 
 <details>
 <summary><b>Check the installer's signature before you run it</b></summary>

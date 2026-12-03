@@ -26,7 +26,8 @@
     "lastGood": "The list shown is from the last good pull, at {{time}}.",
     "neverGood": "No pull has worked yet, so nothing is shown.",
     "never": "{{every}}; the first check has not run yet.",
-    "openFeeds": "Open Settings, Feeds"
+    "openFeeds": "Open Settings, Feeds",
+    "more": "and {{count}} more"
   },
   "hot": {
     "title": "Newly exploited",
@@ -199,7 +200,6 @@
   },
   "row": {
     "never": "Never",
-    "firstFetch": "Fetched at the next scheduled check (every 5 minutes), or now with Fetch now.",
     "answeredBy": "Newest list from {{source}}",
     "records_one": "{{n}} record",
     "records_other": "{{n}} records",
@@ -606,5 +606,71 @@
     "nvdLink": "NVD",
     "recordLink": "CVE record",
     "more": "Affected versions, sources and score"
+  },
+  "state": {
+    "off": "Off",
+    "not_needed": "Not needed",
+    "queued": "Waiting for its turn",
+    "pulling": "Fetching",
+    "paused": "Paused",
+    "waiting": "Waiting",
+    "retry_wait": "Will retry",
+    "ok": "OK",
+    "error": "Error"
+  },
+  "stateNote": {
+    "queued": "Fetched as soon as its turn comes; a large feed ahead of it can take a few minutes.",
+    "pulling": "Fetching from its source now.",
+    "paused": "NVD asked Vedette to wait; the pull goes on at {{time}}.",
+    "pausedNoTime": "NVD asked Vedette to wait; the pull goes on at the next check.",
+    "floor": "Its source allows the next download at {{time}}.",
+    "setup": "Fetched once first-run setup is complete.",
+    "retry": "The last fetch failed; tried again at {{time}}.",
+    "notNeeded": "No device needs it now.",
+    "next": "Next fetch {{time}}."
+  },
+  "fetchAll": {
+    "button": "Fetch all",
+    "busy": "Asking…",
+    "named": "Fetch every feed that is on and not up to date",
+    "done_one": "{{count}} feed will be fetched now.",
+    "done_other": "{{count}} feeds will be fetched now.",
+    "none": "Nothing to fetch: every feed is up to date or waiting for its source.",
+    "skipped": "Skipped: {{list}}.",
+    "reason": {
+      "recent": "up to date",
+      "pulling": "being fetched",
+      "too_soon": "its source allows the next download later",
+      "nvd_waits": "NVD asked to wait",
+      "not_needed": "no device needs it",
+      "setup": "waits for first-run setup"
+    }
+  },
+  "readiness": {
+    "title": "Preparing the vulnerability data",
+    "progress": "{{settled}} of {{total}} sources loaded",
+    "intro": "Vedette is loading the data findings need. Findings shown now may still change.",
+    "waiting": "Waiting for",
+    "background": "Loading in the background (findings do not wait for these)",
+    "recent": "Latest",
+    "failed": "failed",
+    "findingsWait": "Findings are not final yet: the data they need is still loading.",
+    "noFindingsYet": "Nothing to conclude yet",
+    "noFindingsYetBody": "The data findings need is still loading. Vedette checks your devices as soon as it is in.",
+    "backgroundBanner": "CVEs on no exploited list are still loading: {{names}}. Findings about them may still appear.",
+    "openFeeds": "Open Settings, Feeds",
+    "more": "and {{count}} more"
+  },
+  "setupData": {
+    "title": "Load the vulnerability data",
+    "desc": "Vedette fetches the lists of exploited vulnerabilities and the data that tells which versions they affect, directly from each source.",
+    "descInfo": "The first load takes a few minutes; the NVD catalogue of the last 12 months goes on in the background and can take an hour or more. A source that fails is skipped now and tried again on its schedule.",
+    "spamhausOn": "On: each day the box fetches the list from spamhaus.org itself. Its terms of use apply.",
+    "spamhausOff": "Off: the box does not fetch the list.",
+    "spamhausTerms": "Spamhaus DROP terms of use",
+    "start": "Start using Vedette",
+    "startWhy": "Available once the data findings need is loaded.",
+    "skip": "Go in now, keep loading in the background",
+    "loadFailed": "The feed list could not be loaded."
   }
 }

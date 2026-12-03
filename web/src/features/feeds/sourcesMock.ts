@@ -124,6 +124,21 @@ export const feedOn = (id: string) => allFeeds(config.get()).some((f) => f.id ==
 // Like feeds.Store.IOCListed: a switched-on IOC feed has loaded indicators (logs' digest says when nothing can be matched).
 export const iocListed = () => allFeeds(config.get()).some((f) => f.kind === 'ioc' && f.enabled && (f.records ?? 0) > 0)
 const allFeeds = (c: Config): Feed[] => [...DEFS.map((d) => builtinFeed(d, c.builtin[d.id] ?? seedBuiltin(false)[d.id]!)), ...c.custom.map((f) => ({ ...f, state: stateOf(f.enabled, f.status) }))]
+/** The long loads the first load never waits for (modules/feeds backgroundFeeds). */
+const BACKGROUND = new Set(['nvd-recent', 'nvd-fix-history'])
+/** As the box's first load: on a clean box the feeds that never pulled load one after another, one each 2 s a page asks (the box pulls
+ *  them in two lanes, the quick ones in seconds). A seeded box has nothing left to load. */
+let lastStep = 0
+function stepFirstLoad() {
+  if (Date.now() - lastStep < 2000) return
+  const c = config.get()
+  const next = DEFS.find((d) => d.id !== BYOK && c.builtin[d.id]?.enabled && c.builtin[d.id]?.status === 'never')
+  if (!next) return
+  lastStep = Date.now()
+  const now = nowIso()
+  config.update((x) => ({ ...x, builtin: { ...x.builtin, [next.id]: { ...x.builtin[next.id]!, last_fetch: now, last_success: now, records: next.records, status: 'ok', error: HELD[next.id] ?? null } } }))
+}
+
 /** As modules/feeds feedState for a mock that pulls at once: off, never pulled (queued), or the last pull's result. */
 function stateOf(enabled: boolean, status: Feed['status']): Feed['state'] {
   if (!enabled) return 'off'
@@ -190,6 +205,7 @@ export const sourceHandlers = [
 
   http.get(`${API}/feeds/sources`, () => {
     const denied = guard('viewer'); if (denied) return denied
+    stepFirstLoad()
     return HttpResponse.json({ items: allFeeds(config.get()) })
   }),
 
@@ -274,13 +290,20 @@ export const sourceHandlers = [
     return HttpResponse.json({ requested: asked.length, skipped }, { status: 202 })
   }),
 
-  // As modules/feeds Readiness on a box whose first load is complete (the mock's feeds are loaded at once).
+  // As modules/feeds Readiness: every vulnerability feed that is on has loaded once (the background loads aside); on a clean box the
+  // first load runs (stepFirstLoad) and the answer says what it waits for.
   http.get(`${API}/feeds/readiness`, () => {
     const denied = guard('viewer'); if (denied) return denied
-    const vulns = allFeeds(config.get()).filter((f) => f.enabled && f.kind === 'vulnerabilities' && f.id !== 'nvd-recent' && f.id !== 'nvd-fix-history')
-    const recent = allFeeds(config.get()).filter((f) => f.last_fetch).sort((a, b) => b.last_fetch!.localeCompare(a.last_fetch!)).slice(0, 5)
+    stepFirstLoad()
+    const feeds = allFeeds(config.get())
+    const vulns = feeds.filter((f) => f.enabled && f.kind === 'vulnerabilities' && !BACKGROUND.has(f.id))
+    const item = (f: Feed) => ({ id: f.id, name: f.name, state: f.state, note: f.error, next_at: f.next_at })
+    const waiting = vulns.filter((f) => f.status === 'never').map(item)
+    const background = feeds.filter((f) => f.enabled && BACKGROUND.has(f.id) && f.status === 'never').map(item)
+    const recent = feeds.filter((f) => f.last_fetch).sort((a, b) => b.last_fetch!.localeCompare(a.last_fetch!)).slice(0, 5)
       .map((f) => ({ at: f.last_fetch!, feed: f.name, ok: f.status === 'ok', text: f.status === 'ok' ? `${fmtNumber(f.records ?? 0)} records.` : f.error ?? 'Failed.' }))
-    return HttpResponse.json({ ready: true, ready_at: recent.at(-1)?.at ?? nowIso(), total: vulns.length, settled: vulns.length, waiting: [], background: [], recent })
+    const ready = waiting.length === 0
+    return HttpResponse.json({ ready, ready_at: ready ? recent.at(-1)?.at ?? nowIso() : null, total: vulns.length, settled: vulns.length - waiting.length, waiting, background, recent })
   }),
 
   http.post(`${API}/feeds/custom`, async ({ request }) => {

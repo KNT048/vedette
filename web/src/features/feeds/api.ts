@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api'
-import type { CveDetail, TierCve, Feed, FeedInput, FeedPatch, FeedStatus, ParseResult, Parser, FeedKind, HotRow, ReportWindow, SearchResult, WeeklyItem } from './types'
+import type { CveDetail, TierCve, Feed, FeedInput, FeedPatch, FeedStatus, FetchAllResult, ParseResult, Parser, FeedKind, HotRow, Readiness, ReportWindow, SearchResult, WeeklyItem } from './types'
 
 export const useFeedStatus = () => useQuery({ queryKey: ['feeds', 'status'], queryFn: () => api.get<FeedStatus>('/feeds/status') })
 
@@ -27,7 +27,28 @@ export const useSearch = (q: string) =>
   useQuery({ queryKey: ['feeds', 'search', q], queryFn: () => api.get<SearchResult>(`/feeds/search?q=${encodeURIComponent(q)}`), enabled: q.trim().length > 0, retry: false })
 
 // ---------- Feed sources and custom parsing (S-FEED-4, S-FEED-5)
-export const useFeedSources = () => useQuery({ queryKey: ['feeds', 'sources'], queryFn: () => api.get<{ items: Feed[] }>('/feeds/sources') })
+/** The states of a feed whose row changes on its own soon: the list is asked again every few seconds while one is in them. */
+const MOVING: ReadonlySet<Feed['state']> = new Set(['queued', 'pulling', 'paused'])
+export const feedsMoving = (items: Feed[] | undefined) => !!items?.some((f) => MOVING.has(f.state))
+export const useFeedSources = () => useQuery({
+  queryKey: ['feeds', 'sources'], queryFn: () => api.get<{ items: Feed[] }>('/feeds/sources'),
+  refetchInterval: (q) => (feedsMoving(q.state.data?.items) ? 3000 : false),
+})
+
+/** Whether the data findings need is on the box (S-FEED-1): asked every few seconds while the first load or a background load runs. */
+export const useReadiness = (enabled = true) => useQuery({
+  queryKey: ['feeds', 'readiness'], queryFn: () => api.get<Readiness>('/feeds/readiness'), enabled, retry: false,
+  refetchInterval: (q) => (q.state.data && (!q.state.data.ready || q.state.data.background.length > 0) ? 3000 : false),
+})
+
+/** Fetch all (S-FEED-4): every feed that is on and not up to date is asked for; the list and the readiness follow. */
+export function useFetchAll() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: () => api.post<FetchAllResult>('/feeds/fetch-all', {}),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['feeds', 'sources'] }); void qc.invalidateQueries({ queryKey: ['feeds', 'readiness'] }) },
+  })
+}
 
 /** The host of a feed address, for the lists of where the box connects (INV-13, PRIVACY flow 1). Only the host: a path or query can hold a token. */
 export function hostOf(url: string): string {

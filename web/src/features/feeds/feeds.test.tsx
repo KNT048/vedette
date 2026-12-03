@@ -638,12 +638,12 @@ describe('feeds: which address answered the CISA list', () => {
   it('the NVD versions still loading say how far they got, not "fetched at the next check"; Fetch now shows it as progress', async () => {
     const line = 'Loading version ranges from NVD: page 8 of 18. NVD was busy (HTTP 503); trying page 8 again in 30 s.'
     const feed = { id: 'nvd-kev', builtin: true, name: 'NVD affected versions', kind: 'vulnerabilities', format: 'json', url: 'https://services.nvd.nist.gov/rest/json/cves/2.0', default_url: 'https://services.nvd.nist.gov/rest/json/cves/2.0', enabled: true, interval_hours: 24,
-      auth: { type: 'none', header_name: null, username: null, secret_last4: null }, parser: null, last_fetch: null, records: null, status: 'never', error: line, license: null, answered_by: null }
+      auth: { type: 'none', header_name: null, username: null, secret_last4: null }, parser: null, last_fetch: null, records: null, status: 'never', error: line, license: null, answered_by: null, state: 'paused', next_at: null }
     server.use(http.get('*/api/v1/feeds/sources', () => HttpResponse.json({ items: [feed] })))
     server.use(http.post('*/api/v1/feeds/sources/nvd-kev/fetch', () => HttpResponse.json(feed)))
     renderApp('/settings/feeds')
     expect((await screen.findAllByText(line)).length).toBeGreaterThan(0)
-    expect(screen.queryByText(/Fetched at the next scheduled check/)).toBeNull()
+    expect(screen.queryByText(/Fetched as soon as its turn comes/)).toBeNull() // a progress line says more than the state
     await userEvent.click(screen.getAllByRole('button', { name: /Fetch now/ })[0]!)
     expect(await screen.findByText(`NVD affected versions: ${line}`)).toBeInTheDocument()
   })
@@ -840,7 +840,8 @@ describe('feeds: an address Vedette never pulls from is refused when the feed is
     await userEvent.type(within(dlg).getByLabelText('Name'), 'Partner IOC')
     await userEvent.type(within(dlg).getByLabelText('Address'), 'https://feeds.partner.example/ioc.json')
     await add(dlg)
-    expect((await screen.findAllByText('Fetched at the next scheduled check (every 5 minutes), or now with Fetch now.')).length).toBeGreaterThan(0)
+    // a new feed waits for its lane's turn, and the row says so (Feed.state queued)
+    expect((await screen.findAllByText('Fetched as soon as its turn comes; a large feed ahead of it can take a few minutes.')).length).toBeGreaterThan(0)
   })
 })
 

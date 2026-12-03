@@ -150,6 +150,7 @@ describe('setup bundles turn on v1 modules only', () => {
     await u.click(screen.getByRole('radio', { name: /Small business/ }))
     await u.click(screen.getByRole('button', { name: 'Finish setup' }))
     await u.click(await screen.findByRole('button', { name: 'Skip for now' })) // the optional last step
+    await u.click(await screen.findByRole('button', { name: /^Go in now/ })) // Load data: the first load goes on in the background
     expect(await screen.findByRole('heading', { level: 1, name: /^Today/ })).toBeInTheDocument()
     const on = new Set(modulesStore.get().filter((m) => m.enabled).map((m) => m.id))
     expect([...on].sort()).toEqual(['core', 'feeds', 'findings', 'inventory', 'mitigation', 'notify', 'sensor-passive'])

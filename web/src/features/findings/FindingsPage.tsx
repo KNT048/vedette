@@ -9,6 +9,7 @@ import { useTranslation } from 'react-i18next'
 import { PageHeader } from '@/components/common/PageHeader'
 import { PageTabs } from '@/components/common/PageFrame'
 import { RequireModule } from '@/components/common/States'
+import { useStillLoading } from '@/features/feeds/DataReadiness'
 import { useOverview, useReviewTotal } from './api'
 import { ByDevice } from './ByDevice'
 import { ByFix } from './ByFix'
@@ -51,13 +52,14 @@ function Screen() {
   const o = overview.data
   usePossibleCheckWatch() // a check of possible findings runs in the background: its end is said here, whatever the tab
   const proposals = useReviewTotal().data ?? 0
+  const loading = useStillLoading() === true // "No open findings" concludes nothing while the data findings need still loads
   const fixed = newQuery(params)
   if (fixed) return <Navigate replace to={{ search: `?${fixed}`, hash: params.get('tab') === 'input' ? '#possible' : undefined }} />
   return (
     <>
       <PageHeader
         title={t('common:shell.findings')}
-        meta={!o ? null : o.open.findings === 0 ? t('titleNone') : t('page.title', { count: o.open.findings })}
+        meta={!o ? null : o.open.findings === 0 ? t(loading ? 'titleLoading' : 'titleNone') : t('page.title', { count: o.open.findings })}
         stories={['S-MIT-1', 'S-TIER-1']}
         info={<><p>{t('page.info')}</p><p>{t('page.infoStatus')}</p></>}
       />

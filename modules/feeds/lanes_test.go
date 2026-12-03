@@ -175,7 +175,11 @@ func TestDueNow_RequestsAndHolds(t *testing.T) {
 	ctx := t.Context()
 	turnOf := func(id string) turn {
 		t.Helper()
-		return e.svc.dueNow(ctx, e.feed(id), e.clock(), nil, nil)
+		r, err := e.svc.st.source(ctx, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return e.svc.dueNow(ctx, r, e.clock(), nil, nil)
 	}
 
 	// Spamhaus waits for first-run setup, the other feed is due at once

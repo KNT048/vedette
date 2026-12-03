@@ -224,6 +224,11 @@ func withKernel(snaps map[string][]row, kernel string) map[string][]row {
 // "hostname" is not a query's: it records that the enrolment's host name was given to the device once (enrolHostname).
 var answers = []string{"os_version", "system_info", "interfaces", "packages", "os_revision", "services", "hostname"}
 
+// answerCodes is how each answer is stored in intake_osquery_nodes.reported: a short code, so the list of every answer fits the column
+// (at most 64 characters; the answers' names joined are 72).
+var answerCodes = map[string]string{"os_version": "os", "system_info": "sys", "interfaces": "if", "packages": "pkg", "os_revision": "rev",
+	"services": "svc", "hostname": "host"}
+
 // firstReport records which answers of the first report the inventory took from this node (the config stops asking for them every
 // minute), and approves the device in the name of the token's maker once per node, as soon as the inventory has it. mac is the
 // node's card on the hint's address: the inventory approves the row only when it was never seen with another MAC (DHCP reuse).
@@ -231,7 +236,7 @@ func (s *Service) firstReport(ctx context.Context, n nodeRow, hint observe.Asset
 	var list []string
 	for _, a := range answers {
 		if hasAnswer(n.reported, a) || slices.Contains(taken, a) {
-			list = append(list, a)
+			list = append(list, answerCodes[a])
 		}
 	}
 	reported := strings.Join(list, ",")

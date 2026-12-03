@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
@@ -59,4 +60,19 @@ func TestMatchIsNotLostWhenTheWriterIsBusyPastTheBusDeadline(t *testing.T) {
 	if e.count(`SELECT count(*) FROM fnd_finding`) != 1 {
 		t.Fatal("the finding was not created")
 	}
+}
+
+// The writer's deadline bounds the wait for the writer, not the match: a large device whose catalogue read and match take longer than
+// eventWriteTimeout (a PC with hundreds of programs on a small box) is still written. Before, the deadline ran from the start of the
+// match, so such a device failed at "store: begin: context deadline exceeded" at every match and its findings never moved.
+func TestASlowMatchIsWrittenPastTheWritersDeadline(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		e := newEnv(t)
+		e.feeds.onMatchSet = func() { <-time.After(eventWriteTimeout + time.Minute) } // the bubble's fake clock
+		res, err := e.svc.OnMatchChanged(t.Context(), "a-1")
+		if err != nil || len(res.Created) != 1 {
+			t.Fatalf("a match slower than the writer's deadline: %+v, %v", res, err)
+		}
+	})
 }

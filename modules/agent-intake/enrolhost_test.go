@@ -60,7 +60,7 @@ func TestContract_EnrolmentHostNameOncePerNodeAtAnyAge(t *testing.T) {
 		}
 		return out
 	}
-	before := w.count(`SELECT count(*) FROM intake_osquery_nodes WHERE ',' || reported || ',' LIKE '%,hostname,%'`)
+	before := w.count(`SELECT count(*) FROM intake_osquery_nodes WHERE ',' || reported || ',' LIKE '%,host,%'`)
 	first := names()
 	if before != 1 || len(first) != 1 || first[0].Value != "WIN-LAB" {
 		t.Fatalf("hostname answer recorded %d, observations %+v", before, first)
@@ -126,7 +126,7 @@ func TestContract_EnrolmentHostNameRefusedFallsBack(t *testing.T) {
 	}
 	osRow := snap("os_version", map[string]string{"name": "Microsoft Windows Server 2025", "version": "10.0.26100", "build": "26100", "platform": "windows"})
 	marked := func(w *world) int {
-		return w.count(`SELECT count(*) FROM intake_osquery_nodes WHERE ',' || reported || ',' LIKE '%,hostname,%'`)
+		return w.count(`SELECT count(*) FROM intake_osquery_nodes WHERE ',' || reported || ',' LIKE '%,host,%'`)
 	}
 
 	var ref *refuseHostname

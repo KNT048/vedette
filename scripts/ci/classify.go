@@ -122,16 +122,16 @@ type Outputs struct{ Go, Tests, Web, WebAll, Vuln, Audit bool }
 
 // Decide maps the event and the changed paths to job switches. diffOK is false when the diff could not be
 // computed; then everything runs. A pull request is narrowed by its paths, and go-test and web-verify run only the packages
-// and tests the change reaches (Affected, WebAll). A push to main runs the full suite, Go and web (there is
-// no merge queue, so the push run is the first full run of the merged tree), without the vulnerability scans the pull
-// request ran; it also saves main's Go caches (go-test's, go-static's, golangci-lint's), the only caches pull requests can
-// restore. The daily schedule runs everything, uncached and shuffled (ci.yml passes -count=2 -shuffle=on and
+// and tests the change reaches (Affected, WebAll). The merge queue runs the full suite, Go and web, on the tree the PR
+// makes together with main and the PRs queued before it, without the vulnerability scans the pull request ran: nothing
+// reaches main untested on the merged tree. A push to main runs the same full suite again only to save main's Go caches
+// (go-test's, go-static's, golangci-lint's), the only caches pull requests and the merge queue can restore. The daily schedule runs everything, uncached and shuffled (ci.yml passes -count=2 -shuffle=on and
 // -race), plus both vulnerability scans. workflow_dispatch and any unknown event run everything.
 func Decide(event string, changed []string, diffOK bool) Outputs {
 	switch {
 	case event == "schedule":
 		return Outputs{Go: true, Tests: true, Web: true, WebAll: true, Vuln: true, Audit: true}
-	case event == "push":
+	case event == "push" || event == "merge_group":
 		return Outputs{Go: true, Tests: true, Web: true, WebAll: true}
 	case event == "pull_request" && diffOK:
 		c := ClassifyAll(changed)

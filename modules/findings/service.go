@@ -3,6 +3,7 @@ package findings
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"log/slog"
 	"maps"
@@ -105,14 +106,23 @@ func NewService(cfg ServiceConfig) (*Service, error) {
 // publishTimeout bounds the delivery of the events of one committed change.
 const publishTimeout = 5 * time.Second
 
-// eventWriteTimeout bounds how long a handler of an incoming event (OnMatchChanged) waits for the one writer. The bus gives a
-// handler 5 s, but a long write elsewhere (the first KEV pull) holds the writer longer, and an event that failed at "store: begin:
-// context deadline exceeded" is not delivered again. So these handlers run on their own deadline, cut loose from the bus's (a caller
-// that really goes away, on shutdown, is still cut at this bound).
-const eventWriteTimeout = time.Minute
+// eventWriteTimeout bounds how long a handler of an incoming event (OnMatchChanged) waits for the one writer and writes, each write
+// on its own (write). The bus gives a handler 5 s, but a long write elsewhere (the first KEV pull) holds the writer longer, and an
+// event that failed at "store: begin: context deadline exceeded" is not delivered again. So these handlers run cut loose from the
+// bus's deadline. Reading the device and the catalogue and computing the match are not the writer's wait: a large device on a small
+// box takes longer than this, and a deadline counted from the start of the match failed it at every match. They are bounded by
+// eventRunTimeout only (a caller that really goes away, on shutdown, is still cut there).
+const (
+	eventWriteTimeout = time.Minute
+	eventRunTimeout   = 10 * time.Minute
+)
+
+// writeBoundKey marks a context whose writes are each bounded by eventWriteTimeout (write).
+type writeBoundKey struct{}
 
 func eventContext(ctx context.Context) (context.Context, context.CancelFunc) {
-	return context.WithTimeout(context.WithoutCancel(ctx), eventWriteTimeout)
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), eventRunTimeout)
+	return context.WithValue(ctx, writeBoundKey{}, true), cancel
 }
 
 type event struct {
@@ -123,7 +133,13 @@ type event struct {
 // write runs fn in a write transaction, then publishes the events fn collected.
 func (s *Service) write(ctx context.Context, fn func(tx *sql.Tx, now time.Time, emit func(name string, payload any)) error) error {
 	var events []event
-	err := s.cfg.DB.Write(ctx, func(tx *sql.Tx) error {
+	wctx := ctx
+	if ctx.Value(writeBoundKey{}) != nil { // an event's handler: this write waits for the writer and runs within eventWriteTimeout
+		var cancel context.CancelFunc
+		wctx, cancel = context.WithTimeout(ctx, eventWriteTimeout)
+		defer cancel()
+	}
+	err := s.cfg.DB.Write(wctx, func(tx *sql.Tx) error {
 		events = events[:0]
 		defer keepStatements(tx)()
 		return fn(tx, s.now().UTC().Truncate(time.Millisecond), func(name string, payload any) { events = append(events, event{name, payload}) })
@@ -463,10 +479,17 @@ type UpsertResult struct {
 
 // OnMatchChanged handles inventory.match.changed: it reads the device and the exploited list and matches them (PRE-1). An unknown
 // device is ErrUnknownAsset.
-func (s *Service) OnMatchChanged(ctx context.Context, assetID string) (UpsertResult, error) {
+func (s *Service) OnMatchChanged(ctx context.Context, assetID string) (res UpsertResult, err error) {
 	ctx, cancel := eventContext(ctx)
 	defer cancel()
 	defer s.wakeResearch() // a new possible CVE, or a changed record, is researched now
+	ctx, ph := withPhases(ctx)
+	defer func() {
+		if t := ph.total(); t >= slowMatch || err != nil && !errors.Is(err, ErrUnknownAsset) {
+			s.cfg.Log.WarnContext(ctx, "findings: a device's match was slow or failed", "device", assetID, "ms", t.Milliseconds(), "steps", ph.String(),
+				"error", fmt.Sprint(err))
+		}
+	}()
 	a, ok, err := s.cfg.Inventory.MatchInput(ctx, assetID)
 	if err != nil {
 		return UpsertResult{}, fmt.Errorf("findings: reading the device to match: %w", err)
@@ -474,6 +497,7 @@ func (s *Service) OnMatchChanged(ctx context.Context, assetID string) (UpsertRes
 	if !ok {
 		return UpsertResult{}, fmt.Errorf("findings: matching device %q: %w", assetID, ErrUnknownAsset)
 	}
+	ph.mark("device")
 	pinned, err := s.pinnedCVEs(ctx, assetID)
 	if err != nil {
 		return UpsertResult{}, err
@@ -482,14 +506,17 @@ func (s *Service) OnMatchChanged(ctx context.Context, assetID string) (UpsertRes
 	if err != nil {
 		return UpsertResult{}, fmt.Errorf("findings: reading the catalogue: %w", err)
 	}
+	ph.mark("catalogue")
 	closed, err := s.closeOutside(ctx, assetID, outside)
 	if err != nil {
 		return UpsertResult{}, err
 	}
+	ph.mark("close_outside")
 	set := newMatchSet(vulns)
 	dev := set.forDevice(a)
 	a.winList = dev
-	res, err := s.upsert(ctx, a, dev, cveSet(vulns), nil, true)
+	ph.mark("entries")
+	res, err = s.upsert(ctx, a, dev, cveSet(vulns), nil, true)
 	res.Closed += closed
 	if err != nil {
 		return res, err
@@ -498,6 +525,7 @@ func (s *Service) OnMatchChanged(ctx context.Context, assetID string) (UpsertRes
 	if _, err := s.RateUrgency(ctx, assetID); err != nil {
 		return res, err
 	}
+	ph.mark("urgency")
 	return res, nil
 }
 
@@ -555,6 +583,7 @@ func (s *Service) upsertPart(ctx context.Context, a Asset, vulns []Vuln, judged 
 	}
 	// The match is computed before the write, against the findings the device has now, so the writer is held only for the writing;
 	// a finding created meanwhile (a safe check) makes the write compute it again.
+	ph := phasesOf(ctx)
 	before, err := findingsOf(ctx, s.cfg.DB.Reader(), a.ID)
 	if err != nil {
 		return UpsertResult{}, err
@@ -566,8 +595,11 @@ func (s *Service) upsertPart(ctx context.Context, a Asset, vulns []Vuln, judged 
 	} else {
 		matched = MatchAsset(a, vulns, haveBefore, s.now())
 	}
+	ph.mark("match")
 	var res UpsertResult
 	err = s.write(ctx, func(tx *sql.Tx, now time.Time, emit func(string, any)) error {
+		ph.mark("writer_wait")
+		defer ph.mark("write")
 		res = UpsertResult{}
 		// A match read before a person ignored the device writes nothing; asked inside the write.
 		if ig, err := s.cfg.Inventory.IsIgnored(ctx, a.ID); err != nil {

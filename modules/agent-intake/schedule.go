@@ -92,9 +92,11 @@ var firstReport = map[string]string{
 	"listening_ports": "services", "listening_ports_windows": "services",
 }
 
-// hasAnswer says whether the comma-separated list holds the answer.
+// hasAnswer says whether the stored comma-separated list holds the answer: its code (answerCodes), or its name as lists stored before
+// the codes hold it.
 func hasAnswer(reported, answer string) bool {
-	return slices.Contains(strings.Split(reported, ","), answer)
+	list := strings.Split(reported, ",")
+	return slices.Contains(list, answerCodes[answer]) || slices.Contains(list, answer)
 }
 
 // nodeSchedule is the interval of each query for this node at now, asking from src: the first-report interval for an answer still missing

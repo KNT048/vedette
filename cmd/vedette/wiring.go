@@ -1802,8 +1802,11 @@ func alpineWake(d deps) func(ctx context.Context, data any) error {
 			return err
 		}
 		a, ok, err := findingsInventory{d.Inventory}.MatchInput(ctx, ev.AssetID)
-		if err != nil || !ok || !(loading[feeds.DistroAlpine] && findings.StatesAlpine(a) || loading[feeds.DistroRHEL] && findings.StatesRHEL(a)) {
+		if err != nil || !ok {
 			return err
+		}
+		if states := loading[feeds.DistroAlpine] && findings.StatesAlpine(a) || loading[feeds.DistroRHEL] && findings.StatesRHEL(a); !states {
+			return nil
 		}
 		d.Wake("feeds", "pull")
 		return nil

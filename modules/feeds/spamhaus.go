@@ -216,7 +216,11 @@ func networksAround(value string) []any {
 // read away from the box). It is never stored: a stored name stays the plain one.
 func creditName(g IOCSighting, loc *time.Location) string {
 	if b, ok := BuiltinByID(g.SourceID); ok && g.Builtin && b.CreditFetch && !g.FetchedAt.IsZero() {
-		return dropCredit + " (list fetched " + orgtime.StampZone(g.FetchedAt, loc) + ")"
+		name := g.SourceName
+		if g.SourceID == dropFeedID {
+			name = dropCredit
+		}
+		return name + " (list fetched " + orgtime.StampZone(g.FetchedAt, loc) + ")"
 	}
 	return g.SourceName
 }

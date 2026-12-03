@@ -47,6 +47,7 @@ func storedLine(id string) string {
 //
 // shadow: m is a match that recorded the closing gate's shadow; each finding it closes as gone then records the gate's answer too.
 func (s *Service) applyMatch(ctx context.Context, tx *sql.Tx, a Asset, vulns []Vuln, judged map[string]bool, m, qm MatchResult, existing []Finding, now time.Time, emit func(string, any), shadow bool) (UpsertResult, error) {
+	a.memo = &deviceMemo{} // its rows do not change here: the closing gate reads them once for every gone finding (deviceMemo)
 	var res UpsertResult
 	byKey := make(map[string]Finding, len(existing))
 	for _, f := range existing {

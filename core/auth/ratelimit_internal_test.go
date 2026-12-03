@@ -168,7 +168,15 @@ func TestMaxHashingFor(t *testing.T) {
 // it the way it does in the container; the helper reports the gate defaultMaxHashing computes: min(GOMAXPROCS/2, n MiB/4/64 MiB), at least 1.
 // n comes from the golden core unit (the rendered template), not from a second literal here.
 func TestDefaultMaxHashingUnderTheCoreUnitMemoryLimit(t *testing.T) {
-	golden, err := os.ReadFile(filepath.Join("..", "..", "host", "ops", "testdata", "units", "core.container"))
+	// The small unit (hosts under 7 GiB of RAM) and the big one.
+	for _, name := range []string{"core.container", "core.bigmem.container"} {
+		t.Run(name, func(t *testing.T) { checkGateUnderUnit(t, name) })
+	}
+}
+
+func checkGateUnderUnit(t *testing.T, unit string) {
+	t.Helper()
+	golden, err := os.ReadFile(filepath.Join("..", "..", "host", "ops", "testdata", "units", unit)) //nolint:gosec // a golden unit file of this repository, named by the test
 	if err != nil {
 		t.Fatal(err)
 	}

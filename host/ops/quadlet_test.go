@@ -26,11 +26,19 @@ func goldFill(install bool) unitFill {
 // reacts before the cgroup OOM-kills core.
 func TestCoreGoMemLimitIsBelowTheContainerMemory(t *testing.T) {
 	t.Parallel()
-	b, err := renderUnit(api.ServiceCore, goldFill(true))
-	if err != nil {
-		t.Fatal(err)
+	for _, big := range []bool{false, true} {
+		f := goldFill(true)
+		f.BigCore = big
+		b, err := renderUnit(api.ServiceCore, f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		checkGoMemLimitBelowMemory(t, string(b))
 	}
-	text := string(b)
+}
+
+func checkGoMemLimitBelowMemory(t *testing.T, text string) {
+	t.Helper()
 	limit := regexp.MustCompile(`(?m)^Environment=GOMEMLIMIT=(\d+)MiB$`).FindStringSubmatch(text)
 	mem := regexp.MustCompile(`--memory=(\d+)([mg])\b`).FindStringSubmatch(text)
 	if limit == nil || mem == nil {

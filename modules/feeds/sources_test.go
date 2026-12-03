@@ -28,7 +28,7 @@ func TestContract_INV1_BuiltinSourcesAreDeclaredHTTPS(t *testing.T) {
 		"source.android.com":                         true, // Android's monthly security bulletins
 		"www.rapid7.com":                             true, // Rapid7's blog (its RSS feed)
 		"cloudblog.withgoogle.com":                   true, // Google Threat Intelligence's blog (its RSS feed)
-		"www.spamhaus.org":                           true, // Spamhaus DROP (off until an administrator turns it on)
+		"www.spamhaus.org":                           true, // Spamhaus DROP (on by default)
 		"endoflife.date":                             true, // endoflife.date's release lines and support dates (line support only)
 		"www.oracle.com":                             true, // Oracle's CSAF advisories (its RSS feed and each document it lists)
 	}
@@ -98,9 +98,10 @@ func TestBuiltinLookupAndBlockClass(t *testing.T) {
 	if !feodo.BlockClass() || !drop.BlockClass() || ipsum.BlockClass() || kev.BlockClass() {
 		t.Fatal("BlockClass: only CC0 IOC lists and Spamhaus DROP qualify")
 	}
-	for _, b := range BuiltinSources() { // a new box asks a source nothing that it did not choose: only DROP and BYOK feeds start off
-		if b.DefaultOff != (b.ID == dropFeedID) {
-			t.Errorf("%s: off by default %v", b.ID, b.DefaultOff)
+	_, db := newStore(t) // a new box seeds every feed on except the ones that need the customer's own key, Spamhaus DROP included
+	for _, b := range BuiltinSources() {
+		if on := count(t, db, `SELECT enabled FROM feeds_source WHERE id = ?`, b.ID) == 1; on == b.BYOK {
+			t.Errorf("%s: seeded enabled=%v, key needed=%v", b.ID, on, b.BYOK)
 		}
 	}
 	// Mutating the returned slice must not change the registry.

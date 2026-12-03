@@ -69,14 +69,14 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   page and is pulled again at the next check, not a day later; a device's new package or release pulls it again at the next check
   after 6 hours (`distroBehind`). A pull whose rows of a CVE on no exploited list changed runs findings' match pass now
   (`RangesUpdatedEvent.Catalogue`), as does turning a distribution feed on or off. `TestDistroPullRunsAgainWhenTheWindowAppears`.
-- **INV-38** Spamhaus DROP (`spamhaus-drop`) is off on a new box and on a box that updates to a version that adds it
-  (`Source.DefaultOff`): the box asks `www.spamhaus.org` nothing until an administrator turns it on. Once on, it reads Spamhaus's
+- **INV-38** Spamhaus DROP (`spamhaus-drop`) is on on a new box and, by migration 0014, on a box that holds the row off and never
+  attempted a pull; an administrator can turn it off (Settings → Feeds, the first-run setup) and the box then asks `www.spamhaus.org` nothing. While on, it reads Spamhaus's
   `drop_v4.json` once a day by default, conditional on the last file. Spamhaus asks that the list be downloaded at most once a day,
   and automated downloads at least an hour apart (`Source.MinHours` = 24): the feed's schedule cannot be set below 24 hours
   (`sourceLimits`, the schedule's `LimitsOf`: the editor says "Spamhaus DROP asks for at most one download every 24 hours."), and
   neither the pull job nor Fetch now asks it sooner than 24 hours after its last good pull or an hour after any attempt, a failed one
   included (`fetchFloor`); Fetch now then answers 409 `fetch_too_soon` with the time it becomes possible (orgtime, zone named).
-  `TestSpamhausDROPIsOffByDefaultAndMatchesTheAddressesInsideItsNetworks`, `TestSpamhausDROPIsFetchedAtMostOnceADay`.
+  `TestSpamhausDROPIsOnByDefaultAndMatchesTheAddressesInsideItsNetworks`, `TestSpamhausDROPIsFetchedAtMostOnceADay`.
 
 **Parsing**
 - **INV-3** The parser fails closed: an invalid row is dropped and counted by reason, never stored. Feed text is untrusted plain
@@ -412,7 +412,7 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   `TestIOCConfidenceRatesEachFeedAndRisesWithIndependentFeeds`, `TestIOCConfidenceOfIPsumFollowsTheLevelOfItsAddress`,
   `TestIOCConfidenceOfHageziTIFAloneStaysBelowHigh`, `TestIOCEveryBuiltinListIsRated`, `TestSpamhausDROPAndAnAddressListAddUp`.
 - **INV-12c** A listing by a list whose terms ask for credit with a time (`Source.CreditFetch`: Spamhaus DROP) is named, wherever it
-  is shown (logs' hit and incident, Feeds → Look up, the AI), by `CreditName`: "Spamhaus DROP (list fetched 26 Nov 2026, 14:00 +07)", written by `orgtime.StampZone` in the organization's zone with the zone named,
+  is shown (logs' hit and incident, Feeds → Look up, the AI), by `CreditName`: "Spamhaus DROP, (c) The Spamhaus Project (list fetched 26 Nov 2026, 14:00 +07)", written by `orgtime.StampZone` in the organization's zone with the zone named,
   the time of the feed's last good pull (`feeds_source.last_success`, `IOCSighting.FetchedAt`). The credit is never stored: logs
   stores the plain name on a hit and shows the credit from `IOCCredits` when it reads or announces the hit, so one feed is one name
   across the days of a row. Every other listing is named by its feed's name.

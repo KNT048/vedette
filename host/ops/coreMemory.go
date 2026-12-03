@@ -13,10 +13,11 @@ import (
 //	big:   --memory=4g, GOMEMLIMIT=3600MiB   (a host with at least bigCoreMinKiB of RAM)
 //
 // GOMEMLIMIT is about 10% below the container limit, so the Go GC reacts before the cgroup kills core.
-// A machine sold as 8 GB reports about 7 to 7.5 GiB in MemTotal (firmware and kernel take the rest), so the threshold is 7 GiB.
+// A machine sold as 8 GB reports 7 to 7.8 GiB in MemTotal (firmware, an integrated GPU and the kernel take the rest; one N100 box
+// reports 7.0 GiB), one sold as 6 GB about 5.6 GiB, so the threshold is 6.5 GiB.
 // The host reads /proc/meminfo once when it starts; a unit written for the other size stays ours and is rewritten
 // to this host's size by the next start (migrateUnits) or the next command that writes the unit.
-const bigCoreMinKiB = 7 << 20 // 7 GiB, in the kiB unit of /proc/meminfo
+const bigCoreMinKiB = 13 << 19 // 6.5 GiB, in the kiB unit of /proc/meminfo
 
 // bigCoreFor says whether the /proc/meminfo text shows enough RAM for the larger cap. Unreadable text means no.
 func bigCoreFor(meminfo []byte) bool {

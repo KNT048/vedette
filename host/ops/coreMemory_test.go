@@ -20,8 +20,10 @@ func TestBigCoreFollowsTheHostRAM(t *testing.T) {
 		want    bool
 	}{
 		"3.8 GiB":       {gib(3.8), false},
-		"6.9 GiB":       {gib(6.9), false},
-		"exactly 7 GiB": {gib(7), true},
+		"5.6 GiB":       {gib(5.6), false},
+		"6.4 GiB":       {gib(6.4), false},
+		"exactly 6.5":   {gib(6.5), true},
+		"7.0 GiB":       {gib(7), true},
 		"7.4 GiB":       {gib(7.4), true},
 		"15.5 GiB":      {gib(15.5), true},
 		"empty":         {"", false},

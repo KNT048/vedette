@@ -400,6 +400,7 @@
       "feeds.edit_custom": "Change custom feed",
       "feeds.delete_custom": "Delete custom feed",
       "feeds.fetch": "Fetch feed",
+      "feeds.fetch_all": "Fetch all feeds",
       "feeds.update": "Change feed settings",
       "feeds.report_window": "Change which CVEs are reported",
       "feeds.weekly_answer": "Answer weekly device check",

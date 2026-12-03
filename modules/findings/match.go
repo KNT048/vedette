@@ -911,8 +911,8 @@ func newDevMatch(a Asset, vulns []Vuln, now time.Time) *devMatch {
 	var infos []swInfo
 	var keys [][]string
 	if m := a.memo; m != nil && m.rows != nil && sameList(m.rows.winList, winList) {
-		// the same device and list read again (the closing gate, one gone finding at a time): its rows' readings, copied (a match's
-		// own rows below are changed per entry)
+		// the same device and list read again (the closing gate, one gone finding at a time): its rows' readings, copied (the gate
+		// marks its own copy, and an AI key is appended to the outer keys)
 		sws, infos, keys = m.rows.sws, slices.Clone(m.rows.infos), slices.Clone(m.rows.keys)
 	} else {
 		rowsDerived.Add(1)

@@ -153,54 +153,137 @@ func cveMentions(text, cve string) bool {
 	return slices.ContainsFunc(reCVEID.FindAllString(text, -1), func(m string) bool { return strings.EqualFold(m, cve) })
 }
 
-// cveText is what one page says of one CVE. A page that names no other CVE says it all of that CVE (whole). A page that names others
-// too (a vendor's list of every advisory, a product's release notes, a bulletin of several flaws, a quarterly patch table) says of this
-// CVE only its passages that name it and no other CVE (pagetext.Passages: a table row with its header rows and section, a heading with
-// its section, a paragraph with its heading, labels dropped), its blocks that name it and no other, and its sentences that name it: a
-// range written under another CVE ("from 2.4.30 through 2.4.70" of the next entry on a project's list of every flaw) is never read for
-// this one.
+// cveText is what one page says of one CVE. A page that names no other CVE says it all of that CVE (whole). On a page that names
+// others too (a project's list of every flaw, a quarterly patch table, a browser's release notes, a bulletin of several flaws), each
+// block belongs to the CVEs it is written under (blockOwners): a heading's section to the CVEs its heading names, a table row or a
+// paragraph to the CVEs it names, the short label of a list entry ("CVE-2099-0001: ...") to the blocks that follow it up to the next
+// CVE or heading; a block under no CVE (the page's head, an "Affected products" section) is the page's shared text.
+//
+// What the box reads as ranges of this CVE (ranges): its own blocks, and the shared text only when no block under a CVE states a range
+// (a bulletin stating its affected versions once speaks for every CVE it names; a page stating them per CVE speaks per CVE). What a
+// quote of the AI or of the shared feed may stand on (holds): its own blocks and the shared text, never a block under other CVEs only.
+// A range or a sentence written under another CVE ("the fix for CVE-2099-0001 was incomplete; this issue affects versions 3.0.0
+// through 3.2.4" in the entry of CVE-2099-0002) is never this CVE's.
 type cveText struct {
-	cve   string
 	whole string   // the page's text, when it names no other CVE
-	parts []string // else the passages and sentences about this CVE
+	own   []string // else the runs of consecutive blocks under this CVE
+	share []string // and the runs of the page's shared text
+	// perCVE says a block under some CVE states a range: the shared text then says nothing of this one
+	perCVE bool
 }
 
 // cveTextOf cuts what page p says of cve (cveText). A page without blocks is cut into its lines.
 func cveTextOf(p FetchedPage, cve string) cveText {
-	out := cveText{cve: cve}
 	if !namesOtherCVE(p.Text, cve) {
-		out.whole = p.Text
-		return out
+		return cveText{whole: p.Text}
 	}
 	blocks := p.Blocks
 	if len(blocks) == 0 {
 		blocks = pagetext.Plain(p.Text, true)
 	}
-	for _, ps := range pagetext.Passages(blocks, pagetext.IDPattern(cve, nil)) {
-		if t := pagetext.DropLabels(ps.Text); !namesOtherCVE(t, cve) {
-			out.parts = append(out.parts, t)
+	var out cveText
+	owners := blockOwners(blocks)
+	kind := func(i int) int { // 1 own, 2 shared, 0 another CVE's
+		switch {
+		case owners[i] == nil:
+			return 2
+		case slices.ContainsFunc(owners[i], func(c string) bool { return strings.EqualFold(c, cve) }):
+			return 1
+		}
+		return 0
+	}
+	for i := 0; i < len(blocks); {
+		k := kind(i)
+		j := i
+		var lines []string
+		for ; j < len(blocks) && kind(j) == k; j++ {
+			lines = append(lines, blocks[j].Text)
+			if owners[j] != nil && len(textRanges(blocks[j].Text)) > 0 {
+				out.perCVE = true
+			}
+		}
+		switch run := strings.Join(lines, "\n"); k {
+		case 1:
+			out.own = append(out.own, run)
+		case 2:
+			out.share = append(out.share, run)
+		}
+		i = j
+	}
+	return out
+}
+
+// Bounds of the blocks a list entry's short label carries after it.
+const (
+	labelText   = 160  // a block this short that names a CVE is a label whose text follows
+	labelBlocks = 8    // at most this many blocks follow it
+	labelChars  = 2500 // of at most this much text
+)
+
+// blockOwners gives each block the CVEs it is written under (upper case), nil for the page's shared text: a heading naming CVEs owns
+// its section (down to the next heading of its level or higher, whatever the blocks in it name); outside such a section a block naming
+// CVEs is theirs, and a short one (a list entry's label) also owns the blocks after it up to the next block naming a CVE or a heading.
+func blockOwners(blocks []pagetext.Block) [][]string {
+	owners := make([][]string, len(blocks))
+	type section struct {
+		level int
+		ids   []string
+	}
+	var open []section // the headings naming CVEs whose sections are open
+	var label []string
+	left, chars := 0, 0
+	for i, b := range blocks {
+		ids := cveIDs(b.Text)
+		if b.Kind == pagetext.Heading {
+			for len(open) > 0 && open[len(open)-1].level >= b.Level {
+				open = open[:len(open)-1]
+			}
+			label = nil
+			if len(ids) > 0 {
+				open = append(open, section{level: b.Level, ids: ids})
+			}
+		}
+		switch {
+		case len(open) > 0:
+			owners[i] = open[len(open)-1].ids
+		case len(ids) > 0:
+			owners[i], label = ids, nil
+			if b.Kind != pagetext.Row && len(b.Text) < labelText {
+				label, left, chars = ids, labelBlocks, 0
+			}
+		case label != nil && b.Kind != pagetext.Heading && left > 0 && chars+len(b.Text) <= labelChars:
+			owners[i] = label
+			left, chars = left-1, chars+len(b.Text)
+		default:
+			label = nil
 		}
 	}
-	for _, b := range blocks { // a block about this CVE alone, when the context its passage carries names another
-		if cveMentions(b.Text, cve) && !namesOtherCVE(b.Text, cve) {
-			out.parts = append(out.parts, b.Text)
-		}
-	}
-	for _, s := range sentences(p.Text) {
-		if cveMentions(s, cve) {
-			out.parts = append(out.parts, s)
+	return owners
+}
+
+// cveIDs are the CVE ids text names, upper case, each once.
+func cveIDs(text string) []string {
+	var out []string
+	for _, m := range reCVEID.FindAllString(text, -1) {
+		if m = strings.ToUpper(m); !slices.Contains(out, m) {
+			out = append(out, m)
 		}
 	}
 	return out
 }
 
-// ranges are the ranges the page states of the CVE, each once.
+// ranges are the ranges the page states of the CVE, each once: its own blocks, and the shared text of a page that states no range
+// under a CVE.
 func (c cveText) ranges() []textRange {
 	if c.whole != "" {
 		return textRanges(c.whole)
 	}
+	runs := c.own
+	if !c.perCVE {
+		runs = append(slices.Clone(runs), c.share...)
+	}
 	var out []textRange
-	for _, t := range c.parts {
+	for _, t := range runs {
 		for _, r := range textRanges(t) {
 			if !slices.Contains(out, r) {
 				out = append(out, r)
@@ -210,19 +293,21 @@ func (c cveText) ranges() []textRange {
 	return out
 }
 
-// holds says a quote read on the page speaks of the CVE: anything on a page about it alone; on a page of several CVEs, a quote that
-// names it or lies in one of its own passages.
+// holds says a quote read on the page may speak of the CVE: anything on a page about it alone; on a page of several CVEs, a quote in
+// one run of its own blocks or of the shared text (word for word, or as the research's tolerant check reads it), never one under
+// other CVEs only.
 func (c cveText) holds(quote string) bool {
-	if c.whole != "" || cveMentions(quote, c.cve) {
+	if c.whole != "" {
 		return true
 	}
-	return slices.ContainsFunc(c.parts, func(t string) bool { return quoteFound(quote, t) })
+	q := pagetext.DropLabels(quote)
+	return slices.ContainsFunc(append(slices.Clone(c.own), c.share...), func(t string) bool { return quoteFound(q, t) || normQuoteIn(q, t) })
 }
 
-// first is the text an audit keeps of what the page says of the CVE: its first own passage, else the text around the product's word.
+// first is the text an audit keeps of what the page says of the CVE: its first own run, else the text around the product's word.
 func (c cveText) first(text string, id CheckID) string {
-	if len(c.parts) > 0 {
-		return c.parts[0]
+	if len(c.own) > 0 {
+		return c.own[0]
 	}
 	return snippetAround(text, id)
 }
@@ -232,8 +317,8 @@ func namesOtherCVE(text, cve string) bool {
 	return slices.ContainsFunc(reCVEID.FindAllString(text, -1), func(m string) bool { return !strings.EqualFold(m, cve) })
 }
 
-// quoteAboutCVE says a quote the AI read on page p speaks of cve: the page is about the CVE (aboutCVE), and on a page that names other
-// CVEs too, the quote names it or lies in its own passage (cveText.holds).
+// quoteAboutCVE says a quote read on page p speaks of cve: the page is about the CVE (aboutCVE), and on a page that names other CVEs
+// too, the quote is not under other CVEs only (cveText.holds).
 func quoteAboutCVE(p FetchedPage, quote, cve string, refs []RefLink) bool {
 	return aboutCVE(p.Text, cve, refs) && cveTextOf(p, cve).holds(quote)
 }

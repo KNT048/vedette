@@ -207,3 +207,62 @@ func TestReadAdvisory_ASentenceNamingSeveralCVEsSpeaksForEach(t *testing.T) {
 		}
 	}
 }
+
+// The shapes around the rule: a bulletin of several CVEs stating its affected versions once (in a section under no CVE) speaks for each
+// of them, to the box and to the AI; a page about one CVE that mentions another is still read whole; a sentence naming this CVE inside
+// another CVE's entry is that entry's; a list entry's label carries its own "Affects" line after a few paragraphs.
+func TestReadAdvisory_SharedTextAndOtherEntries(t *testing.T) {
+	t.Parallel()
+	page := func(html string) FetchedPage {
+		blocks, _ := pagetext.HTML(html)
+		return FetchedPage{URL: "https://vendor.example/advisory", Status: "ok", Text: pagetext.Text(blocks), Blocks: blocks, Vendor: true}
+	}
+	id := CheckID{Product: "example|example server", Line: "3.2", Version: "3.2.1"}
+	for _, tc := range []struct {
+		name, html, cve, quote string
+		affected, quoteHolds   bool
+	}{
+		{name: "bulletin with one affected section", cve: "CVE-2099-1001", affected: true, quoteHolds: true,
+			quote: "These issues affect Example Server versions 3.0.0 through 3.2.4.",
+			html: `<h1>Security bulletin: Example Server: multiple vulnerabilities</h1><h2>Problem</h2>
+<table><tr><th>CVE</th><th>Summary</th></tr><tr><td>CVE-2099-1001</td><td>Path traversal in the web UI</td></tr>
+<tr><td>CVE-2099-1002</td><td>Missing authentication in the API</td></tr></table>
+<h2>Affected products</h2><p>These issues affect Example Server versions 3.0.0 through 3.2.4.</p>`},
+		{name: "bulletin naming its CVEs in prose", cve: "CVE-2099-1102", quoteHolds: true,
+			quote: "Example Server 3.2 before 3.2.5",
+			html: `<h1>Example Server security bulletin</h1><p>Vulnerabilities have been discovered in Example Server; they are tracked as CVE-2099-1101 and CVE-2099-1102.</p>
+<h2>Affected versions</h2><ul><li>Example Server 3.2 before 3.2.5</li><li>Example Server 3.1 before 3.1.9</li></ul>`},
+		{name: "one CVE's page mentioning another", cve: "CVE-2099-1201", affected: true, quoteHolds: true,
+			quote: "This issue affects Example Server versions 3.0.0 through 3.2.4.",
+			html: `<h1>CVE-2099-1201: request smuggling</h1><p>This issue is a variant of CVE-2099-1200.</p>
+<p>This issue affects Example Server versions 3.0.0 through 3.2.4.</p>`},
+		{name: "this CVE named in another CVE's entry", cve: "CVE-2099-1301",
+			quote: "The fix for CVE-2099-1301 was incomplete, and this issue affects Example Server versions 3.0.0 through 3.2.4.",
+			html: `<h1>Example Server vulnerabilities</h1><h2>CVE-2099-1302</h2>
+<p>The fix for CVE-2099-1301 was incomplete, and this issue affects Example Server versions 3.0.0 through 3.2.4.</p>
+<h2>CVE-2099-1301</h2><p>A flaw in the parser affects Example Server versions 3.0.0 through 3.1.9.</p>`},
+		{name: "label entries with their text after", cve: "CVE-2099-1401", affected: true, quoteHolds: true,
+			quote: "Affects: Example Server versions 3.0.0 to 3.2.4",
+			html: `<h1>Fixed in Example Server 3.2.5</h1><p><strong>Important: request smuggling</strong> CVE-2099-1401</p>
+<p>A client could smuggle a request past the proxy.</p><p>This was reported to the security team on 1 May.</p>
+<p>The issue was made public on 2 June.</p><p>A second paragraph of the description.</p>
+<p>Affects: Example Server versions 3.0.0 to 3.2.4</p>
+<p><strong>Low: denial of service</strong> CVE-2099-1402</p><p>Affects: Example Server versions 2.0.0 to 2.9.9</p>`},
+		{name: "a label does not carry the next entry", cve: "CVE-2099-1402",
+			quote: "Affects: Example Server versions 3.0.0 to 3.2.4",
+			html: `<h1>Fixed in Example Server 3.2.5</h1><p><strong>Important: request smuggling</strong> CVE-2099-1401</p>
+<p>Affects: Example Server versions 3.0.0 to 3.2.4</p>
+<p><strong>Low: denial of service</strong> CVE-2099-1402</p><p>Affects: Example Server versions 2.0.0 to 2.9.9</p>`},
+	} {
+		p := page(tc.html)
+		v, ok, _ := readAdvisory([]FetchedPage{p}, id, tc.cve, nil)
+		if got := ok && v.verdict == VerdictAffected; got != tc.affected {
+			t.Errorf("%s: %s affected %v, want %v (quote %q)", tc.name, tc.cve, got, tc.affected, v.quote)
+		}
+		pv := ProposeVerdict{Status: StatementAffected, Quote: tc.quote, Source: 1, Line: "3.2"}
+		st := readingOfAnswer(tc.cve, id, pv, []FetchedPage{p}, "", nil, ProposeAnswer{}, "system", time.Now())
+		if holds := st.Status == StatementAffected; holds != tc.quoteHolds {
+			t.Errorf("%s: the AI's quote of %s stands %v, want %v (%s)", tc.name, tc.cve, holds, tc.quoteHolds, st.Reason)
+		}
+	}
+}

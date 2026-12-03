@@ -368,8 +368,10 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   record alone never drops a verdict: the last check of the same CVE, product, release line and release (version and stated build) keeps
   applying, either way, until a check of the new key replaces it, and the CVE is checkable again (`checksFor`).
   `TestPossibleCheck_ARecordChangeKeepsTheLastVerdict`. One exception, once: migration 14 drops every `decided_by advisory` check
-  (stored while the reading of a page of several CVEs read other CVEs' ranges, P-4), so the box reads those CVEs again itself, with no
-  AI call (`TestMigration14_DropsTheAdvisoryReadingsToReadThemAgain`).
+  that says affected from a page's text (stored while the reading of a page of several CVEs read other CVEs' ranges, P-4; a CSAF
+  document's reading and every "not affected" stay), so the box reads those CVEs again itself, with no AI call
+  (`TestMigration14_DropsTheAdvisoryReadingsToReadThemAgain`). A finding such a check alone opened is held by the closing gate
+  (`no_proof`) when the new reading does not detect it, like any correction of the match (M-3a).
 - **P-4 The app first.** A check (`POST /findings/possible/check`, operator, one at a time, at most 40 keys, in the background) reads each
   key once (`fnd_possible_check`): the box fetches the CVE's reference pages (https, by the catalogue's tags, never an exploit page;
   through the ai module's guarded fetcher) and reads it itself (`readAdvisory`). A CSAF advisory's product_status or an OpenVEX
@@ -400,13 +402,17 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   `TestReadAdvisory_CSAFRelationshipsAndNamedProducts`, `TestReadAdvisory_OpenVEXStatement`). Ranges read from text (a vendor's phrasing, a CSAF document's
   known_affected versions under a product name) only open: "affected" from any page, never "not affected", whatever page
   (`TestReadAdvisory_TextRangesOnlyFromAPageAboutThisCVE`, `TestPossibleCheck_TextNeverSettlesNotAffected`), and only from what the page
-  says of this CVE (`cveTextOf`): a page that names no other CVE, whole; a page that names others too, only its passages naming this CVE
-  and no other (`pagetext.Passages`: a row with its header rows, a heading's section, a paragraph with its heading), its blocks naming it
-  alone and its sentences naming it. A range written under another CVE (a project's list of every flaw, a quarterly patch table, a
-  browser's release notes, a distribution's notice) is never read for this one, and when every range of the page stands under other
-  CVEs the CVE stays undecided with `ranges_of_other_cves` (`TestReadAdvisory_RangesOfAnotherCVEOnTheSamePageAreNeverRead`, which runs
+  says of this CVE (`cveTextOf`): a page that names no other CVE, whole; on a page that names others too each block belongs to the CVEs
+  it is written under (`blockOwners`: a heading naming CVEs owns its section, a row or paragraph the CVEs it names, a list entry's short
+  label the blocks after it up to the next CVE or heading; a block under no CVE is the page's shared text). The box reads this CVE's own
+  blocks, and the shared text only when no block under a CVE states a range (a bulletin stating its affected versions once speaks for
+  every CVE it names; a page stating them per CVE speaks per CVE). A range or sentence written under another CVE (a project's list of
+  every flaw, a quarterly patch table, a browser's release notes, a distribution's notice, "the fix for CVE-X was incomplete" in CVE-Y's
+  entry) is never read for this one, and when every range of the page stands under other CVEs the CVE stays undecided with
+  `ranges_of_other_cves` (`TestReadAdvisory_RangesOfAnotherCVEOnTheSamePageAreNeverRead`, which runs
   the box's reading, the AI's reading and a shared claim over every range sentence of each page shape;
-  `TestReadAdvisory_OtherCVEsRangesAreTheReason`, `TestReadAdvisory_ASentenceNamingSeveralCVEsSpeaksForEach`). A decision there is the box's own
+  `TestReadAdvisory_OtherCVEsRangesAreTheReason`, `TestReadAdvisory_ASentenceNamingSeveralCVEsSpeaksForEach`,
+  `TestReadAdvisory_SharedTextAndOtherEntries`). A decision there is the box's own
   (`decided_by advisory`, quoted) and the next match applies it like range data (affected: a finding, range origin `advisory`, its basis
   and confirmation from who stated the version; not affected: the question stays, listed as settled). Only the rest goes to the AI
   (P-6: a reading of the release line, researched by the customer's AI, P-12; checks `decided_by ai` stored before P-6 stay proposals, `confident` or `likely`); unsure keeps the
@@ -446,8 +452,8 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   as `affected`, with a quote naming that release, and only while no row of this product names a release of line N
   (`ownRowOnLine`), or as `not_affected` (a proposal for a person like every AI "not affected"), never as `fixed`; a cited page that names neither the CVE nor an advisory
   the CVE record references (the id in a reference's address, `aboutCVE`) makes the reading `unsure`, so it decides nothing either way;
-  so does, on a cited page that names other CVEs too, a quote that neither names the CVE nor lies in what the page says of it alone
-  (`cveText.holds`, P-4's `cveTextOf`). Only the newest reading of a (CVE, product, line) is kept, and an older one that opened a finding while the newer one does not (P-12);
+  so does, on a cited page that names other CVEs too, a quote that lies only under other CVEs, neither in this CVE's own blocks nor in
+  the page's shared text (`cveText.holds`, P-4's `cveTextOf`). Only the newest reading of a (CVE, product, line) is kept, and an older one that opened a finding while the newer one does not (P-12);
   one a person rejected stays, so the same page is never applied again. The match applies it to every device and version on the line, and
   to another line of the product when the quote names a line containing the version (`readingFor`, `coversLine`), by the product's
   scheme or the generic order (`verdictFor`). An inferred reading is decided from its basis, not its quote: it never gives a fix, and when its quote names its stated line only through releases of it ("115.42" for line 115) it speaks for a

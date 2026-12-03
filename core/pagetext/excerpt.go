@@ -183,13 +183,6 @@ func Cut(blocks []Block, ids *IDs, product *regexp.Regexp, dedicated bool) []Pas
 	if dedicated {
 		return cutDedicated(blocks, ids, product)
 	}
-	return Passages(blocks, ids)
-}
-
-// Passages cuts each block naming ids with its context (a table row with its header rows and the heading above the table, a heading with
-// its section, a paragraph with its heading and, for a bare label, the blocks that follow), whatever the page's length: what a page of
-// several flaws says of one of them.
-func Passages(blocks []Block, ids *IDs) []Passage {
 	var out []Passage
 	used := map[int]bool{}
 	chars := 0

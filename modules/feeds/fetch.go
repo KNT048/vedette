@@ -126,12 +126,15 @@ type Fetcher struct {
 
 var versionTokenRE = regexp.MustCompile(`^[0-9A-Za-z.+_-]{1,32}$`)
 
-// UserAgent is the fixed identity of every pull: no box id, no host name (FORBID-2).
+// userAgentContact lets a source reach the project: the project's public address, never a box's.
+const userAgentContact = " (+https://github.com/KNT048/vedette)"
+
+// UserAgent is the fixed identity of every pull: the version and the project's contact address, no box id, no host name (FORBID-2).
 func (f Fetcher) UserAgent() string {
 	if versionTokenRE.MatchString(f.Version) {
-		return "Vedette/" + f.Version
+		return "Vedette/" + f.Version + userAgentContact
 	}
-	return "Vedette/dev"
+	return "Vedette/dev" + userAgentContact
 }
 
 // NewClient returns an http.Client with explicit timeouts (never DefaultClient)

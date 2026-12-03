@@ -73,7 +73,7 @@ Apple's word on exploitation is read from the descriptions of Apple's CVE record
 | abuse.ch Feodo Tracker | `feodotracker.abuse.ch` | 6 hours |
 | Tor exit list | `check.torproject.org` (informational) | 6 hours |
 | hagezi TIF (mini) | `hagezi/dns-blocklists` on GitHub, unmodified | 6 hours |
-| Spamhaus DROP (networks; off by default) | `www.spamhaus.org` (`drop_v4.json`) | 24 hours |
+| Spamhaus DROP (networks; on by default) | `www.spamhaus.org` (`drop_v4.json`) | 24 hours |
 
 Indicators are matched against what the logs and the mirror port see; Vedette alerts and never blocks traffic. Every list names
 addresses or domains exactly, except Spamhaus DROP, which lists networks: an address inside a listed network is listed by it.

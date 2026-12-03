@@ -16,9 +16,9 @@ func TestIOCCreditIsShownNotStored(t *testing.T) {
 	e, src, ff, p := iocEnv(t)
 	const dest = "80.0.2.77"
 	ff.listed["ip:"+dest] = Listing{Feeds: []string{"Spamhaus DROP"}, Confidence: 0.9}
-	ff.credits = map[string]string{"Spamhaus DROP": "Spamhaus DROP (list fetched 2026-11-09 07:00 UTC)"}
+	ff.credits = map[string]string{"Spamhaus DROP": "Spamhaus DROP, (c) The Spamhaus Project (list fetched 2026-11-09 07:00 UTC)"}
 	e.feedAll(src, []string{traffic(lanDevice, dest)})
-	if len(p.bad) != 1 || !strings.Contains(p.bad[0].What, "is listed by Spamhaus DROP (list fetched 2026-11-09 07:00 UTC)") {
+	if len(p.bad) != 1 || !strings.Contains(p.bad[0].What, "is listed by Spamhaus DROP, (c) The Spamhaus Project (list fetched 2026-11-09 07:00 UTC)") {
 		t.Fatalf("incident text: %+v", p.bad)
 	}
 	var stored string
@@ -37,9 +37,9 @@ VALUES ('ih-older', ?, ?, ?, 'ip', 'syslog:FW-HQ', '["Spamhaus DROP"]', 0.9, ?, 
 		t.Fatal(err)
 	}
 	ff.mu.Lock()
-	ff.credits = map[string]string{"Spamhaus DROP": "Spamhaus DROP (list fetched 2026-11-10 07:00 UTC)"}
+	ff.credits = map[string]string{"Spamhaus DROP": "Spamhaus DROP, (c) The Spamhaus Project (list fetched 2026-11-10 07:00 UTC)"}
 	ff.mu.Unlock()
-	want := "Spamhaus DROP (list fetched 2026-11-10 07:00 UTC)"
+	want := "Spamhaus DROP, (c) The Spamhaus Project (list fetched 2026-11-10 07:00 UTC)"
 	pairs, err := e.svc.IocPairs(t.Context(), IocPairQuery{Window: "7d"})
 	if err != nil {
 		t.Fatal(err)

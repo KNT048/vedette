@@ -43,8 +43,6 @@ type Source struct {
 	// BYOK: the customer's own API key is needed. The feed is off until one is saved, and what it loaded goes
 	// when the key is removed or the feed is turned off.
 	BYOK bool
-	// DefaultOff: the feed is off on a new box until an administrator turns it on (Spamhaus DROP); the box contacts its host only then.
-	DefaultOff bool
 
 	// Aggregate: the list is itself a merge of other lists (IPsum, hagezi TIF).
 	// It never reaches block alone, and counts with one of its Upstreams as one source.
@@ -124,7 +122,7 @@ const (
 const winRelNotice = "Facts from Microsoft's public Windows release information pages, Microsoft Terms of Use. Not endorsed by Microsoft."
 
 // dropNotice is the licence line of the Spamhaus DROP feed: the list is free under the Spamhaus DROP terms of use
-// (https://www.spamhaus.org/drop/terms/); the box fetches it from Spamhaus itself when an administrator turns it on, and Vedette
+// (https://www.spamhaus.org/drop/terms/); the box fetches it from Spamhaus itself while the feed is on (an administrator can turn it off), and Vedette
 // ships and redistributes none of it.
 const dropNotice = "Spamhaus DROP, (c) The Spamhaus Project. Free under the DROP terms of use (https://www.spamhaus.org/drop/terms/); fetched by this box from spamhaus.org, never redistributed."
 
@@ -163,7 +161,7 @@ var builtinSources = []Source{
 	{ID: "abusech-feodo", Name: "abuse.ch Feodo Tracker", Kind: KindIOC, Format: FormatLines, URL: "https://feodotracker.abuse.ch/downloads/ipblocklist.txt", License: "CC0", IntervalHours: 6, Decoder: DecoderParser, Parser: linesParser(), Weight: 0.95, C2: true},
 	{ID: "tor-exit", Name: "Tor exit list", Kind: KindIOC, Format: FormatLines, URL: "https://check.torproject.org/torbulkexitlist", License: "Attribution: torproject", IntervalHours: 6, Decoder: DecoderParser, Parser: linesParser(), Informational: true, Weight: 0.2},
 	{ID: "hagezi-tif", Name: "hagezi TIF", Kind: KindIOC, Format: FormatLines, URL: "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/tif.mini-onlydomains.txt", License: "GPL-3.0, unmodified", IntervalHours: 6, Decoder: DecoderParser, Parser: linesParser(), MaxRows: 250_000, Aggregate: true, Subdomains: true, Weight: 0.45},
-	{ID: dropFeedID, Name: "Spamhaus DROP", Kind: KindIOC, Format: FormatJSON, URL: "https://www.spamhaus.org/drop/drop_v4.json", License: dropNotice, IntervalHours: 24, Decoder: DecoderSpamhausDROP, MaxRows: dropMaxRows, DefaultOff: true, Weight: 0.9, DropClass: true, CreditFetch: true, MinHours: 24},
+	{ID: dropFeedID, Name: "Spamhaus DROP", Kind: KindIOC, Format: FormatJSON, URL: "https://www.spamhaus.org/drop/drop_v4.json", License: dropNotice, IntervalHours: 24, Decoder: DecoderSpamhausDROP, MaxRows: dropMaxRows, Weight: 0.9, DropClass: true, CreditFetch: true, MinHours: 24},
 }
 
 // BuiltinSources returns the built-in feeds in display order. The slice is a

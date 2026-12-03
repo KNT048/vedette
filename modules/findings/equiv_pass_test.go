@@ -215,6 +215,9 @@ func TestMatchAsset_SameResultsWithCPEsParsedOnce(t *testing.T) {
 	t.Parallel()
 	assets := equivAssets(t)
 	vulns := equivPassVulns(t, assets)
+	for i := range vulns { // the fixture's entries share their rows with other tests' lists: parse copies of them
+		vulns[i].Affected, vulns[i].VendorLists = slices.Clone(vulns[i].Affected), slices.Clone(vulns[i].VendorLists)
+	}
 	ParseCPEs(vulns)
 	parsed := 0
 	for _, v := range vulns {

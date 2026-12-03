@@ -139,7 +139,7 @@ func TestReadAdvisory_RangesOfAnotherCVEOnTheSamePageAreNeverRead(t *testing.T) 
 				case ok && v.verdict == VerdictAffected && !sp.isOwn(cve, v.quote):
 					wrong++
 					t.Errorf("%s: %s read affected at %s from another CVE's sentence %q", sp.name, cve, version, v.quote)
-				case own && !(ok && v.verdict == VerdictAffected):
+				case own && (!ok || v.verdict != VerdictAffected):
 					t.Errorf("%s: %s not read affected at %s from its own sentence %q", sp.name, cve, version, s)
 				case own:
 					decided++

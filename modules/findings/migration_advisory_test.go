@@ -2,6 +2,7 @@ package findings
 
 import (
 	"database/sql"
+	"strings"
 	"testing"
 
 	"github.com/knt048/vedette/core/store"
@@ -24,28 +25,34 @@ func TestMigration14_DropsTheAdvisoryReadingsToReadThemAgain(t *testing.T) {
 	if err := store.MigrateTo(ctx, db, "findings", Migrations, 13); err != nil {
 		t.Fatal(err)
 	}
-	row := func(key, by, verdict, model, rejected string) string {
-		k := key
-		for len(k) < 64 {
-			k += "0"
+	rows := []struct{ key, by, verdict, model, rejected string }{
+		{"a1", "advisory", "affected", "", ""}, {"a2", "advisory", "not_affected", "", ""},
+		{"b1", "ai", "affected", "model", ""}, {"b2", "ai", "not_affected", "model", "ana@example.com"}, {"c1", "structured", "unsure", "", ""},
+	}
+	nullable := func(s string) any {
+		if s == "" {
+			return nil
 		}
-		m, r, ra := "NULL", "NULL", "NULL"
-		if model != "" {
-			m = "'" + model + "'"
-		}
-		if rejected != "" {
-			r, ra = "'"+rejected+"'", "'2026-11-02T00:00:00.000Z'"
-		}
-		return `('` + k + `', 'CVE-2021-41773', 'apache|http_server', '2.4', '2.4.62', '` + k + `', '` + by + `', '` + verdict + `', ` +
-			map[bool]string{true: "'likely'", false: "NULL"}[by == "ai"] + `, 'reason', 'system', '2026-11-01T00:00:00.000Z', ` + m + `, ` + r + `, ` + ra + `)`
+		return s
 	}
 	if err := db.Write(ctx, func(tx *sql.Tx) error {
-		_, err := tx.ExecContext(ctx, `INSERT INTO fnd_possible_check (check_key, cve, product_key, line, version, evidence_hash, decided_by, verdict,
-			confidence, reason, checked_by, checked_at, model, rejected_by, rejected_at) VALUES `+
-			row("a1", "advisory", "affected", "", "")+`, `+row("a2", "advisory", "not_affected", "", "")+`, `+
-			row("b1", "ai", "affected", "model", "")+`, `+row("b2", "ai", "not_affected", "model", "ana@example.com")+`, `+
-			row("c1", "structured", "unsure", "", ""))
-		return err
+		for _, r := range rows {
+			k := r.key + strings.Repeat("0", 64-len(r.key))
+			var confidence, rejectedAt any
+			if r.by == "ai" {
+				confidence = "likely"
+			}
+			if r.rejected != "" {
+				rejectedAt = "2026-11-02T00:00:00.000Z"
+			}
+			if _, err := tx.ExecContext(ctx, `INSERT INTO fnd_possible_check (check_key, cve, product_key, line, version, evidence_hash, decided_by,
+				verdict, confidence, reason, checked_by, checked_at, model, rejected_by, rejected_at)
+				VALUES (?, 'CVE-2021-41773', 'apache|http_server', '2.4', '2.4.62', ?, ?, ?, ?, 'reason', 'system', '2026-11-01T00:00:00.000Z', ?, ?, ?)`,
+				k, k, r.by, r.verdict, confidence, nullable(r.model), nullable(r.rejected), rejectedAt); err != nil {
+				return err
+			}
+		}
+		return nil
 	}); err != nil {
 		t.Fatal(err)
 	}

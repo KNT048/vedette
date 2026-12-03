@@ -14,7 +14,7 @@ func TestMatchPhases_NamedInOrder(t *testing.T) {
 	if s := p.String(); !strings.HasPrefix(s, "device=") || !strings.Contains(s, " catalogue=") {
 		t.Fatalf("steps %q", s)
 	}
-	var none *matchPhases = phasesOf(t.Context())
+	none := phasesOf(t.Context())
 	none.mark("x")
 	if none != nil || none.String() != "" || none.total() != 0 {
 		t.Fatal("a recorder outside a match")

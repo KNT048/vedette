@@ -29,12 +29,13 @@ podman_oci_push() {
 		"$c" "${args[@]}" || return
 	else
 		mkdir -p "$(dirname "$dest")"
-		# ssh joins its arguments into one command line for the VM's shell: quote each one for that shell (bash, %q)
-		"$c" machine ssh -- "test -d $(printf '%q' "$(dirname "$dest")")" || {
+		# ssh joins its arguments into one command line for the VM's shell: quote each one for that shell (bash, %q). </dev/null: ssh
+		# reads stdin, and a caller whose script comes on stdin (bash -s) would lose the rest of it
+		"$c" machine ssh -- "test -d $(printf '%q' "$(dirname "$dest")")" </dev/null || {
 			echo "podman_oci_push: $(dirname "$dest") is not visible inside the podman machine (it mounts \$HOME at the same path by default): run from a checkout under \$HOME" >&2
 			return 1
 		}
-		"$c" machine ssh -- "$(printf '%q ' podman "${args[@]}")" || return
+		"$c" machine ssh -- "$(printf '%q ' podman "${args[@]}")" </dev/null || return
 	fi
 	[ -f "$dest/index.json" ] || { echo "podman_oci_push: the push succeeded but $dest/index.json is not on this machine" >&2; return 1; }
 }

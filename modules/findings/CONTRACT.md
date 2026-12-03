@@ -934,7 +934,11 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   exploited CVE is a finding with no fixed package yet (fix `none_yet`; Debian's reason when it publishes no security update), and with no word yet NVD's
   upstream ranges still raise a finding, never confirmed, whose evidence says the distribution has not published its answer yet
   (`awaitingDistro`): the distribution's word, when it comes, closes or confirms it. A person's patched mark on a fix only Ubuntu Pro
-  has reopens saying so.
+  has reopens saying so. While the distribution's data for the package is not on the box (`distroWaits`): its first download is still
+  to come (`Vuln.DistroFirstLoad`, at most three hours after the feed was created; a CISA list entry waits for the fixed rows only, never
+  for Ubuntu's "not affected" statements), or, for a CVE that is not a CISA list entry, the stored rows were kept for other packages or
+  releases (`Vuln.DistroKept`, feeds' `DistroKept`), the pair is ruled out without a proof: no finding opens and an open one is not
+  proved gone (`TestDistroWaits_*`, the "first load" rows of `TestDistroPackageFindingScenarios`).
   A vendor's own .deb with a plain revision, and a distribution whose feeds are off, keep NVD's ranges. Who built a dpkg package is
   read from its version alone (`debBuildOf`, Debian policy: the revision is the packager's): a version that carries none of the
   distribution's packaging marks (not the distribution's own revision form, no Ubuntu `ubuntuN`/`buildN`/`+esmN`/`~YY.MM` mark, no

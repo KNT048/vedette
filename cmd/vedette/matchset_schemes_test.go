@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/knt048/vedette/core/selfcheck"
+	"github.com/knt048/vedette/core/store"
 	"github.com/knt048/vedette/modules/feeds"
 	"github.com/knt048/vedette/modules/findings"
 	"github.com/knt048/vedette/modules/findings/findingstest"
@@ -126,7 +127,11 @@ func TestMatchSet_SchemeRowsAndDistributionOnlyCVEs(t *testing.T) {
 		if err := seedNVD(ctx, tx, cve, time.Now().AddDate(0, -1, 0), 0); err != nil {
 			return err
 		}
-		_, err := tx.ExecContext(ctx, `INSERT INTO feeds_distro_fix (source_id, distro, release, package, cve, status, fixed_version) VALUES ('ubuntu-osv', 'ubuntu', '26.04', 'openssh', ?, 'fixed', '1:10.2p1-2ubuntu3.9')`, cve)
+		if _, err := tx.ExecContext(ctx, `INSERT INTO feeds_distro_fix (source_id, distro, release, package, cve, status, fixed_version) VALUES ('ubuntu-osv', 'ubuntu', '26.04', 'openssh', ?, 'fixed', '1:10.2p1-2ubuntu3.9')`, cve); err != nil {
+			return err
+		}
+		// Ubuntu's feeds have both loaded (a first download still to come would hold the package: findings' distroWaits)
+		_, err := tx.ExecContext(ctx, `UPDATE feeds_source SET last_success = ? WHERE id IN ('ubuntu-osv', 'ubuntu-vex')`, store.FormatTS(time.Now()))
 		return err
 	})
 	if err != nil {

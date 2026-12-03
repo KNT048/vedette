@@ -16,10 +16,10 @@ const dropBody = `{"cidr":"80.0.2.0/24","sblid":"SBL000001","rir":"ripencc"}
 {"type":"metadata","timestamp":1795674404,"size":120,"records":2,"copyright":"(c) 2026 The Spamhaus Project SLU","terms":"https://www.spamhaus.org/drop/terms/"}
 `
 
-// Spamhaus DROP is off on a new box: the box asks spamhaus.org nothing until an administrator turns it on. Once on, it lists networks, and
+// Spamhaus DROP is on in a new seed. When an administrator turns it off the box asks spamhaus.org nothing; when on, it lists networks, and
 // an address inside a listed network is a hit (0.9, so high), one outside is not. Wherever the listing is named, Spamhaus DROP is
 // credited with the time the box fetched the list.
-func TestSpamhausDROPIsOffByDefaultAndMatchesTheAddressesInsideItsNetworks(t *testing.T) {
+func TestSpamhausDROPIsOnByDefaultAndMatchesTheAddressesInsideItsNetworks(t *testing.T) {
 	t.Parallel()
 	e, o := pullEnv(t)
 	for _, b := range BuiltinSources() { // every other feed off, so the job could contact only this one
@@ -31,8 +31,11 @@ func TestSpamhausDROPIsOffByDefaultAndMatchesTheAddressesInsideItsNetworks(t *te
 	}
 	e.mirror(dropFeedID, o.url("/drop_v4.json"))
 	o.body("/drop_v4.json", `"d1"`, dropBody)
-	if f := e.feed(dropFeedID); f.Enabled {
-		t.Fatal("Spamhaus DROP is on by default")
+	if f := e.feed(dropFeedID); !f.Enabled {
+		t.Fatal("Spamhaus DROP is off in a new seed")
+	}
+	if c, body := e.put(dropFeedID, `{"enabled":false}`); c != 200 {
+		t.Fatalf("%d %v", c, body)
 	}
 	if err := e.runPull(t.Context()); err != nil {
 		t.Fatal(err)
@@ -50,7 +53,7 @@ func TestSpamhausDROPIsOffByDefaultAndMatchesTheAddressesInsideItsNetworks(t *te
 	if c, b := e.fetch(dropFeedID); c != 200 || at(b, "status") != "ok" || at(b, "records") != 2.0 {
 		t.Fatalf("pull: %d %v", c, b)
 	}
-	fetched := "Spamhaus DROP (list fetched 5 Nov 2026, 12:00 UTC)" // the box's clock; no organization zone in this test: UTC, named
+	fetched := "Spamhaus DROP, (c) The Spamhaus Project (list fetched 5 Nov 2026, 12:00 UTC)" // the box's clock; no organization zone in this test: UTC, named
 	// logs stores the plain name on a hit and shows this credit, from the feed's last good pull
 	if c, err := e.svc.st.IOCCredits(t.Context()); err != nil || len(c) != 1 || c["Spamhaus DROP"] != fetched {
 		t.Errorf("credits: %v %v", c, err)

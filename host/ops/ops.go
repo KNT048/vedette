@@ -144,6 +144,9 @@ type Ops struct {
 	log    *slog.Logger
 	runner *vexec.Runner
 
+	// bigCore: this host has the RAM for core's larger memory cap (coreMemory.go), read once at start.
+	bigCore bool
+
 	installing *atomic.Bool // true while os.install runs (shared with Deps.Installing so a test can raise it)
 	tzMu       sync.Mutex   // one os.timezone.set at a time (it takes no shared write lock)
 	boxAgentMu sync.Mutex   // one box_agent.check at a time (it takes no shared write lock)
@@ -361,6 +364,7 @@ func NewWithDeps(cfg Config, d Deps) (*Ops, error) {
 		return nil, fmt.Errorf("ops: %w", err)
 	}
 	o := &Ops{cfg: cfg, d: d, log: cfg.Logger, runner: runner, installing: d.Installing, gbSem: make(chan struct{}, 1)}
+	o.bigCore = bigCoreHost(filepath.Join(d.Root, "proc/meminfo"))
 	for _, dir := range []string{"os", "backups", "exports", "tmp", "net", "containers", "containers/units", "releases",
 		suDirName, filepath.Join(suDirName, suStagedName), filepath.Join(suDirName, suPackagesName)} {
 		if err := privDir(filepath.Join(cfg.StateDir, dir), cfg.OwnerUID); err != nil {

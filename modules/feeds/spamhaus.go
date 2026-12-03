@@ -15,10 +15,13 @@ import (
 // JSON, one record per network ({"cidr":"…","sblid":"…","rir":"…"}) and a closing metadata record that counts them
 // ({"type":"metadata","timestamp":…,"records":N,…}). Spamhaus recommends the JSON files and marks the older text files (drop.txt:
 // one network per line, comments after ';') for deprecation; the parser reads both, so an administrator's mirror of either works.
-// The list is off by default; each box fetches it from Spamhaus itself and nothing of it is redistributed by the project.
+// The feed is on by default and an administrator can turn it off; each box fetches it from Spamhaus itself and nothing of it is redistributed by the project.
 
 // dropFeedID is the built-in Spamhaus DROP feed.
 const dropFeedID = "spamhaus-drop"
+
+// dropCredit is the credit the DROP terms ask for wherever a listing is shown; creditName adds the time of the fetch.
+const dropCredit = "Spamhaus DROP, (c) The Spamhaus Project"
 
 // The networks a DROP list may hold: an IPv4 network of /8 to /32 or an IPv6 network of /16 to /128 (Spamhaus's widest are far
 // narrower; a wider row would make most of the internet one indicator). A network of one address is stored as the address.
@@ -213,7 +216,7 @@ func networksAround(value string) []any {
 // read away from the box). It is never stored: a stored name stays the plain one.
 func creditName(g IOCSighting, loc *time.Location) string {
 	if b, ok := BuiltinByID(g.SourceID); ok && g.Builtin && b.CreditFetch && !g.FetchedAt.IsZero() {
-		return g.SourceName + " (list fetched " + orgtime.StampZone(g.FetchedAt, loc) + ")"
+		return dropCredit + " (list fetched " + orgtime.StampZone(g.FetchedAt, loc) + ")"
 	}
 	return g.SourceName
 }

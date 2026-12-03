@@ -60,7 +60,7 @@ func TestContract_INV1_OnlyDeclaredSources(t *testing.T) {
 	if got := strings.Join(names, ","); got != "Accept,Accept-Encoding,User-Agent" {
 		t.Errorf("headers sent: %s", got)
 	}
-	if r.header.Get("User-Agent") != "Vedette/1.2.3" {
+	if r.header.Get("User-Agent") != "Vedette/1.2.3 (+https://github.com/KNT048/vedette)" {
 		t.Errorf("User-Agent = %q", r.header.Get("User-Agent"))
 	}
 	// A refused address never reaches the network.
@@ -73,7 +73,7 @@ func TestContract_INV1_OnlyDeclaredSources(t *testing.T) {
 	if count.Load() != before {
 		t.Error("network used for a refused address")
 	}
-	if ua := (Fetcher{Version: "bad version\r\n"}).UserAgent(); ua != "Vedette/dev" {
+	if ua := (Fetcher{Version: "bad version\r\n"}).UserAgent(); ua != "Vedette/dev (+https://github.com/KNT048/vedette)" {
 		t.Errorf("unsafe version leaked into UA: %q", ua)
 	}
 }

@@ -201,7 +201,7 @@ func TestContract_POST1_KEVPullStoresAndPublishesNewCVEsOnce(t *testing.T) {
 	if c != 200 || at(b, "status") != "ok" || at(b, "records") != 3.0 || hits[len(hits)-1].header.Get("If-None-Match") != `"v1"` || len(e.pub.named(EventNewKEV)) != 0 || len(e.pub.named(EventSyncBaseline)) != 1 {
 		t.Errorf("repeat: %d %v %v", c, b, hits[len(hits)-1].header)
 	}
-	if ua := hits[0].header.Get("User-Agent"); ua != "Vedette/test" || hits[0].header.Get("Authorization") != "" {
+	if ua := hits[0].header.Get("User-Agent"); ua != "Vedette/test (+https://github.com/KNT048/vedette)" || hits[0].header.Get("Authorization") != "" {
 		t.Errorf("request identity: %v", hits[0].header)
 	}
 

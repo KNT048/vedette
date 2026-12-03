@@ -224,8 +224,8 @@ func sourceTx(ctx context.Context, tx *sql.Tx, id string) (sourceRow, error) {
 	return r, err
 }
 
-// SeedBuiltins merges BuiltinSources() into feeds_source: new feeds are inserted (on, except a feed that needs the customer's key or
-// is off by default: Source.BYOK, Source.DefaultOff); existing rows keep what
+// SeedBuiltins merges BuiltinSources() into feeds_source: new feeds are inserted (on, except a feed that needs the customer's key:
+// Source.BYOK); existing rows keep what
 // the admin chose (enabled, schedule, a mirror address) while name, format, license and the default address
 // follow the code. A feed whose address is still its old default moves to the new default.
 func (s *Store) SeedBuiltins(ctx context.Context, now time.Time) error {
@@ -235,7 +235,7 @@ func (s *Store) SeedBuiltins(ctx context.Context, now time.Time) error {
 VALUES (?, 1, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT(id) DO UPDATE SET name = excluded.name, kind = excluded.kind, format = excluded.format, license = excluded.license,
   url = CASE WHEN url = default_url THEN excluded.url ELSE url END, default_url = excluded.default_url`,
-				b.ID, b.Name, string(b.Kind), string(b.Format), b.URL, b.URL, boolInt(!b.BYOK && !b.DefaultOff), b.License, store.FormatTS(now))
+				b.ID, b.Name, string(b.Kind), string(b.Format), b.URL, b.URL, boolInt(!b.BYOK), b.License, store.FormatTS(now))
 			if err != nil {
 				return fmt.Errorf("feeds: seed %s: %w", b.ID, err)
 			}

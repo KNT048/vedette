@@ -737,6 +737,43 @@ func ownPackage(in swInfo) (d *distroData, pkg string, ok bool) {
 	return d, pkg, ver != "" && d.own(pkg, ver, false)
 }
 
+// distroWaits says why a package the distribution built has no word of its security data on the box yet, ok false when it has: the
+// distribution's feeds are on and their first download is still to come (Vuln.DistroLoading: Ubuntu's fixed rows can be in while its
+// "not affected" statements are not), or, for a CVE on no exploited list, the rows the feeds keep were kept for other packages or
+// releases than this one and the feed's next pull brings them (Vuln.DistroKept; an exploited CVE's rows are kept whatever the packages).
+// Only the distribution's word decides its own packages: until it is in, no finding opens from NVD's upstream ranges or from part of
+// its data, and none closes. An exploited CVE waits only for the first download, which every box pulls at once (seconds to minutes).
+func distroWaits(in swInfo, v Vuln) (string, bool) {
+	d := in.pkgDistro
+	if d == nil || !in.packaged || in.pkgVer == "" || in.pkgSrc == "" {
+		return "", false
+	}
+	if !d.fixedOnly && !distroDecides(in, v) { // Ubuntu, Debian: a build of the distribution's own, its feeds on
+		return "", false
+	}
+	if v.DistroLoading[d.id] {
+		return fmt.Sprintf("%s's security data is still loading on this box (its first download)", d.name), true
+	}
+	kept, ok := v.DistroKept[d.id]
+	if !ok || v.exploited() {
+		return "", false
+	}
+	if _, has := slices.BinarySearch(kept, d.source(in.pkgSrc)); !has {
+		return fmt.Sprintf("%s's security data for this package comes with the next download (the stored rows were kept for the packages known before)", d.name), true
+	}
+	if rel := in.pkgRel; rel != "" && !d.anyRelease && hasReleaseMarks(kept) {
+		if _, has := slices.BinarySearch(kept, "@"+rel); !has {
+			return fmt.Sprintf("%s's security data for %s %s comes with the next download", d.name, d.name, rel), true
+		}
+	}
+	return "", false
+}
+
+// hasReleaseMarks says whether a kept list names the releases it was kept for ("@26.04").
+func hasReleaseMarks(kept []string) bool {
+	return slices.ContainsFunc(kept, func(k string) bool { return strings.HasPrefix(k, "@") })
+}
+
 // distroLoaded says distribution d's data decides its own packages on the box, as the pass's entry v carries the feeds' state (every
 // entry of a pass carries the same): its feed is on and not waiting for its first pull (Vuln.DistroOn, Vuln.DistroLoading). A
 // distribution whose data lists fixed releases only (Alpine) has no DistroOn: its data is loaded unless its first pull is to come.

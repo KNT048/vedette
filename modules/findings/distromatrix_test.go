@@ -98,6 +98,15 @@ type mxWant struct {
 	reopen   string     // the newest reopened event's note contains this
 }
 
+// loadingUbuntu is the pass's catalogue while Ubuntu's feeds are on and their first download is still to come.
+func loadingUbuntu(vs []Vuln) []Vuln {
+	out := slices.Clone(vs)
+	for i := range out {
+		out[i].DistroLoading = map[string]bool{"ubuntu": true}
+	}
+	return out
+}
+
 func yes() *bool { b := true; return &b }
 func no() *bool  { b := false; return &b }
 
@@ -293,6 +302,16 @@ func TestDistroPackageFindingScenarios(t *testing.T) {
 			mxWant{open: no(), via: ViaDataCorrected}},
 		{"package/exploited/a vendor's own .deb (plain revision): NVD's range decides", "", cveKEV, chrome.ID, []mxStep{mxRead(chromeKEV, chrome)},
 			mxWant{open: yes(), known: "131.0.6778.85-1"}},
+		// a new box: the distribution's data loads after NVD's; nothing opens on part of it, so nothing has to close again
+		{"first load/exploited kernel, Ubuntu's data still loading, then fixed in the installed release: never a finding", "", cveKEV, k43.ID,
+			[]mxStep{mxRead(loadingUbuntu(kevNoWord), k43), mxRead(kevFixed, k43)}, mxWant{none: true}},
+		{"first load/exploited kernel, Ubuntu's data still loading, then no word: NVD's range raises it once loaded", "", cveKEV, k43.ID,
+			[]mxStep{mxRead(loadingUbuntu(kevNoWord), k43), mxRead(kevNoWord, k43)}, mxWant{open: yes(), verified: VerifiedNo}},
+		{"first load/exploited package, Ubuntu's fixed rows in, its not-affected statements still loading, then not affected: never a finding", "",
+			cveKEV, sshKEV.ID, []mxStep{mxRead(loadingUbuntu(sshKEVVuln(DistroFix{Distro: "ubuntu", Release: "26.04", Package: "openssh", Status: "open"})), sshKEV),
+				mxRead(sshKEVVuln(DistroFix{Distro: "ubuntu", Release: "26.04", Package: "openssh", Status: "not_affected"}), sshKEV)}, mxWant{none: true}},
+		{"first load/a finding open before the data loaded stays open while it loads", "", cveKEV, sshKEV.ID,
+			[]mxStep{mxRead(sshKEVVuln(), sshKEV), mxRead(loadingUbuntu(sshKEVVuln()), sshKEV)}, mxWant{open: yes()}},
 	}
 	for _, row := range rows {
 		t.Run(row.name, func(t *testing.T) {

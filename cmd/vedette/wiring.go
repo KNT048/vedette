@@ -689,7 +689,7 @@ func (a findingsFeeds) readVulnsOf(ctx context.Context, only []string) ([]findin
 	if err != nil {
 		return nil, err
 	}
-	kept, err := a.st.DistroKept(ctx) // what the distribution rows were kept for: a package outside it waits for the next pull
+	kept, err := a.st.DistroKept(ctx, time.Now()) // what the distribution rows were kept for: a package outside it waits for the next pull
 	if err != nil {
 		return nil, err
 	}
@@ -1172,7 +1172,7 @@ func (a findingsFeeds) catalogueEntries(ctx context.Context, scope findings.Matc
 	if err != nil {
 		return nil, err
 	}
-	kept, err := a.st.DistroKept(ctx) // what the distribution rows were kept for: a package outside it waits for the next pull
+	kept, err := a.st.DistroKept(ctx, time.Now()) // what the distribution rows were kept for: a package outside it waits for the next pull
 	if err != nil {
 		return nil, err
 	}

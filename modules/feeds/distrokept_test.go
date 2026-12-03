@@ -12,7 +12,7 @@ import (
 func TestDistroKept(t *testing.T) {
 	t.Parallel()
 	e, _ := pullEnv(t)
-	e.only(ubuntuOSVFeedID, ubuntuVEXFeedID, debianTrackerFeedID, alpineOSVFeedID)
+	e.only(ubuntuOSVFeedID, ubuntuVEXFeedID, debianTrackerFeedID, alpineOSVFeedID, recentFeedID, epssAllFeedID)
 	set := func(id string, kept *string, failures int) {
 		t.Helper()
 		if err := e.db.Write(t.Context(), func(tx *sql.Tx) error {
@@ -27,23 +27,27 @@ func TestDistroKept(t *testing.T) {
 	set(ubuntuVEXFeedID, str(`["openssh","@26.04"]`), 0)
 	set(debianTrackerFeedID, nil, 0)                               // no rows narrowed
 	set(alpineOSVFeedID, str(`["busybox"]`), DistroGiveUpFailures) // given up
-	got, err := e.svc.st.DistroKept(t.Context())
+	got, err := e.svc.st.DistroKept(t.Context(), e.clock())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(got) != 2 || !slices.Equal(got[DistroUbuntu], []string{"@26.04", "openssh"}) || got[DistroDebian] == nil || len(got[DistroDebian]) != 0 {
-		t.Fatalf("kept %v", got)
+	if len(got) != 1 || !slices.Equal(got[DistroUbuntu], []string{"@26.04", "openssh"}) {
+		t.Fatalf("kept, the catalogue's window not ready (a list-less pull narrows nothing): %v", got)
+	}
+	seedTierData(t, e, e.clock()) // the window is ready: a list-less good pull with no row off the CISA list was kept for nothing
+	if got, err = e.svc.st.DistroKept(t.Context(), e.clock()); err != nil || len(got) != 2 || got[DistroDebian] == nil || len(got[DistroDebian]) != 0 {
+		t.Fatalf("kept, the window ready: %v %v", got, err)
 	}
 	// Ubuntu's statements with no list and no row narrow nothing (they may hold no row at all)
 	set(ubuntuVEXFeedID, nil, 0)
-	if got, err = e.svc.st.DistroKept(t.Context()); err != nil || !slices.Equal(got[DistroUbuntu], []string{"@26.04", "openssh", "sudo"}) {
+	if got, err = e.svc.st.DistroKept(t.Context(), e.clock()); err != nil || !slices.Equal(got[DistroUbuntu], []string{"@26.04", "openssh", "sudo"}) {
 		t.Fatalf("ubuntu-vex with no list: %v %v", got, err)
 	}
 	set(ubuntuVEXFeedID, str(`["openssh","@26.04"]`), 0)
 	if c, _ := e.put(ubuntuVEXFeedID, `{"enabled":false}`); c != 200 {
 		t.Fatal(c)
 	}
-	if got, err = e.svc.st.DistroKept(t.Context()); err != nil || !slices.Equal(got[DistroUbuntu], []string{"@26.04", "openssh", "sudo"}) {
+	if got, err = e.svc.st.DistroKept(t.Context(), e.clock()); err != nil || !slices.Equal(got[DistroUbuntu], []string{"@26.04", "openssh", "sudo"}) {
 		t.Fatalf("with ubuntu-vex off: %v %v", got, err)
 	}
 }

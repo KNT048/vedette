@@ -488,10 +488,17 @@ AND NOT EXISTS (SELECT 1 FROM feeds_distro_fix d WHERE d.source_id = s.id) AND s
 // DistroKept is, per distribution ("ubuntu", "debian", "alpine"), what the stored rows of CVEs on no CISA list entry were kept for: the
 // source packages and "@release" markers of the last good pull (distroKeep), sorted, and for a distribution of two feeds (Ubuntu) only
 // what both kept. A good pull of the fixed and affected rows that stored no such row at all (the catalogue's window or the devices'
-// packages were not there yet: distroPartial pulls it again) counts as kept for nothing, an empty list. A feed that is off, has no good pull, or was given up after
+// packages were not there yet: distroPartial pulls it again once the window is ready) counts as kept for nothing, an empty list, while
+// the window is ready; before that, nothing narrows. A feed that is off, has no good pull, or was given up after
 // DistroGiveUpFailures failures adds nothing. findings waits for the next pull of a package the list does not hold instead of deciding
 // without its rows (distroWaits); the rows of the CISA list's CVEs are kept whatever the packages.
-func (s *Store) DistroKept(ctx context.Context) (map[string][]string, error) {
+func (s *Store) DistroKept(ctx context.Context, now time.Time) (map[string][]string, error) {
+	// a pull stores no list while the catalogue's window is not ready (buildDistro) and pulls again in full once it is (distroPartial):
+	// only then does "no list, no row" mean the rows were kept for nothing
+	ready, err := s.hasTierCVEs(ctx, now)
+	if err != nil {
+		return nil, err
+	}
 	rows, err := s.db.Reader().QueryContext(ctx, `SELECT s.id, s.distro_packages, EXISTS (SELECT 1 FROM feeds_distro_fix d WHERE d.source_id = s.id
 AND d.cve NOT IN (SELECT cve FROM feeds_kev WHERE list = 'cisa')) FROM feeds_source s WHERE s.enabled = 1 AND s.builtin = 1
 AND s.id IN ('alpine-osv', 'debian-tracker', 'ubuntu-osv', 'ubuntu-vex') AND s.last_success IS NOT NULL AND s.failures < ?`, DistroGiveUpFailures)
@@ -514,7 +521,7 @@ AND s.id IN ('alpine-osv', 'debian-tracker', 'ubuntu-osv', 'ubuntu-vex') AND s.l
 				continue // the CHECK keeps this from happening; unreadable narrows nothing, the next pull rewrites it
 			}
 			slices.Sort(kept)
-		case tier || id == ubuntuVEXFeedID:
+		case tier || id == ubuntuVEXFeedID || !ready:
 			// rows of an older pull that kept every package: nothing narrows them; Ubuntu's statements may hold no row at all, so their
 			// silence never says the rows were kept for nothing
 			continue

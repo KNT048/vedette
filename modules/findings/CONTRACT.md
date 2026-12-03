@@ -1242,7 +1242,11 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
 | `findings.finding.status_changed` (older read model) | notify, response, logs (SIEM export) |
 
 Findings listens to `inventory.match.changed`, `inventory.software.changed` and `inventory.asset.discovered` / `updated` with
-`match=true` (match the device), and to stored intrusion alerts (rate urgency).
+`match=true` (match the device), and to stored intrusion alerts (rate urgency). A device's match runs cut loose from the bus's
+deadline: each of its writes waits for the writer and writes within one minute (`eventWriteTimeout`), while reading the device and
+the catalogue and computing the match are bounded by ten minutes only (`eventRunTimeout`; a large device on a small box takes longer
+than a minute: `TestASlowMatchIsWrittenPastTheWritersDeadline`, `TestMatchIsNotLostWhenTheWriterIsBusyPastTheBusDeadline`). A
+match slower than ten seconds, or failing, is logged with the time of each step (`matchphases.go`).
 
 ## Dependencies
 

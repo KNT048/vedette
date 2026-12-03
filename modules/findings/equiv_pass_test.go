@@ -208,3 +208,37 @@ func TestDevMatch_PartIsMatchAssetOfThePart(t *testing.T) {
 		}
 	}
 }
+
+// A list whose CPEs were parsed once (ParseCPEs, as the binary's catalogue reader does before sharing it) gives the matcher exactly the
+// answers of the golden fixture, every field, on every device.
+func TestMatchAsset_SameResultsWithCPEsParsedOnce(t *testing.T) {
+	t.Parallel()
+	assets := equivAssets(t)
+	vulns := equivPassVulns(t, assets)
+	ParseCPEs(vulns)
+	parsed := 0
+	for _, v := range vulns {
+		for _, af := range v.Affected {
+			if af.parsed != nil {
+				parsed++
+			}
+		}
+	}
+	if parsed == 0 {
+		t.Fatal("no CPE was parsed: the test compares nothing")
+	}
+	set := newMatchSet(vulns)
+	type answers struct {
+		Device                 string
+		Fresh, HasAll, OwnList MatchResult
+	}
+	var got []answers
+	for _, a := range assets {
+		dev := set.forDevice(a)
+		all := cveSet(dev)
+		own := MatchAsset(a, dev[:len(dev)/2], all, t0)
+		a.winList = dev
+		got = append(got, answers{Device: a.ID, Fresh: MatchAsset(a, dev, nil, t0), HasAll: MatchAsset(a, dev, all, t0), OwnList: own})
+	}
+	equivGolden(t, "equiv-matchasset", got)
+}

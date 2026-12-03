@@ -813,7 +813,7 @@ func winBuildMonth(vulns []Vuln, d winDev) winBuild {
 	own, other, otherLow := map[monthKey]int{}, map[monthKey]int{}, map[monthKey]int{}
 	for _, v := range vulns {
 		for _, af := range v.Affected {
-			if af.parsed == nil && !strings.Contains(af.CPE, ":microsoft:windows") {
+			if !strings.Contains(af.CPE, ":microsoft:windows") {
 				continue // not a Windows row: no parse (review r2 #4 of #806: 6x faster on the whole list)
 			}
 			c, err := af.cpe()

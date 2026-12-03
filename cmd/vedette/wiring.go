@@ -598,6 +598,7 @@ func (a findingsFeeds) readShared(ctx context.Context, stamp string, n uint64, c
 	}
 	out, err := a.readVulns(ctx)
 	if err == nil {
+		findings.ParseCPEs(out) // before the list is shared: every match reads it
 		c.mu.Lock()
 		if n > c.vulnsRead { // the stamp was read first: the list is at least as new as it; a later read's list stays
 			c.stamp, c.vulns, c.vulnsRead = stamp, out, n
@@ -881,7 +882,9 @@ func (a findingsFeeds) matchSet(ctx context.Context, scope findings.MatchScope) 
 	var kev []findings.Vuln
 	var err error
 	if scope.PinnedOnly() { // a reader of a few CVEs (findings.Feeds.MatchSet): the list's entries of those alone, read alone
-		kev, err = a.readVulnsOf(ctx, scope.Pinned)
+		if kev, err = a.readVulnsOf(ctx, scope.Pinned); err == nil {
+			findings.ParseCPEs(kev) // read for this call alone
+		}
 	} else {
 		kev, err = a.Vulns(ctx)
 	}
@@ -897,6 +900,7 @@ func (a findingsFeeds) matchSet(ctx context.Context, scope findings.MatchScope) 
 	if err != nil {
 		return nil, err
 	}
+	findings.ParseCPEs(more) // this call's own entries: each CPE parsed once, not once per software line the match compares
 	// the reporting window: a catalogue CVE outside it (old, not exploited, no new exploit) is marked, and findings sets it aside; an
 	// exploited list's entry never is. A reader of pinned CVEs alone matches no device (a fix's target, a CVE's page): it reads their
 	// ranges, not the mark, whose reading of every signal costs more than the rest of its set

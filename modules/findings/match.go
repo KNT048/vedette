@@ -190,6 +190,33 @@ type Affected struct {
 	parsed *CPE
 }
 
+// ParseCPEs parses once the CPE of every entry of a list just built (Affected and VendorLists), entries with the same CPE sharing one
+// parse: the matcher reads an entry's CPE for every software line it compares, and parsing it each time was most of a large device's
+// match. Call it before the list is shared (a cache's list is never written after): a malformed CPE stays unparsed and is read as
+// before (ignored).
+func ParseCPEs(vulns []Vuln) {
+	done := map[string]*CPE{}
+	parse := func(afs []Affected) {
+		for i := range afs {
+			if afs[i].parsed != nil {
+				continue
+			}
+			c, ok := done[afs[i].CPE]
+			if !ok {
+				if p, err := ParseCPE(afs[i].CPE); err == nil {
+					c = &p
+				}
+				done[afs[i].CPE] = c
+			}
+			afs[i].parsed = c
+		}
+	}
+	for i := range vulns {
+		parse(vulns[i].Affected)
+		parse(vulns[i].VendorLists)
+	}
+}
+
 // cpe is the entry's parsed CPE.
 func (af Affected) cpe() (CPE, error) {
 	if af.parsed != nil {
@@ -1763,7 +1790,7 @@ func rowVendors(s Software) []string {
 // cpeVendor is the normalised vendor of an entry's CPE, read without parsing the whole name when it has no escape; "" when it has
 // none.
 func cpeVendor(af Affected) string {
-	if af.parsed == nil && !strings.Contains(af.CPE, `\`) {
+	if !strings.Contains(af.CPE, `\`) { // the raw name's vendor, parsed or not: no allocation of a parse
 		if rest, ok := strings.CutPrefix(af.CPE, "cpe:2.3:"); ok {
 			if _, rest, ok = strings.Cut(rest, ":"); ok {
 				vn, _, _ := strings.Cut(rest, ":")

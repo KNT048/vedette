@@ -62,3 +62,34 @@ func TestPackagedRowKeepsFullVersionAndSource(t *testing.T) {
 		t.Fatalf("a scan row kept a package version: %v", got)
 	}
 }
+
+// An rpm row keeps its full version "epoch:version-release" (a release with "_", as Red Hat's builds name it) and its binary package
+// name, whose case rpm keeps (NetworkManager); an rpm version with no epoch is not the shape agent-intake writes and is not kept.
+func TestPackagedRpmRowKeepsFullVersionAndBinaryName(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	hint := observe.AssetHint{IP: netip.MustParseAddr("192.168.20.51")}
+	sightedBy(t.Context(), t, e.svc, hint, observe.Osquery)
+	err := e.svc.ReplaceSoftware(e.ctx(), hint, observe.Osquery, nil, []observe.Software{
+		{Display: "GNU C Library", Vendor: "GNU", Product: "glibc", Version: "2.34", Confidence: 0.95, Packaged: true, PkgVersion: "0:2.34-60.el9_2.7", PkgSource: "glibc"},
+		{Display: "NetworkManager", Vendor: "NetworkManager", Product: "NetworkManager", Version: "1.42.2", Confidence: 0.95, Packaged: true, PkgVersion: "1:1.42.2-1.el9", PkgSource: "NetworkManager"},
+		{Display: "bash", Vendor: "bash", Product: "bash", Version: "5.1.8", Confidence: 0.95, Packaged: true, PkgVersion: "5.1.8-6.el9_1", PkgSource: "bash"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	d, ok, err := e.svc.MatchInput(e.ctx(), e.idOf("192.168.20.51"))
+	if err != nil || !ok {
+		t.Fatalf("MatchInput: %v %v", ok, err)
+	}
+	got := map[string][2]string{}
+	for _, sw := range d.Software {
+		got[sw.Product] = [2]string{sw.PkgVersion, sw.PkgSource}
+	}
+	want := map[string][2]string{"glibc": {"0:2.34-60.el9_2.7", "glibc"}, "NetworkManager": {"1:1.42.2-1.el9", "NetworkManager"}, "bash": {}}
+	for p, w := range want {
+		if got[p] != w {
+			t.Errorf("%s: %v, want %v (all %v)", p, got[p], w, got)
+		}
+	}
+}

@@ -105,9 +105,17 @@ func debUpstream(v string) string {
 // (windowsRow), first in the list so a list cut at limit keeps it.
 func mapPackages(snaps map[string][]row, limit int) (items []observe.Software, dropped int) {
 	seen := map[string]int{} // key -> index in items
+	rpmRows := false         // the rows being added are rpm's: their full version is rpm's "epoch:version-release", ordered as rpm orders it
 	add := func(display, vendor, product, version string, kev []string, packaged bool, pkgVersion, pkgSource string, conf float64, meta observe.PkgMeta) {
-		if !debver.Valid(pkgVersion) && !apkver.Valid(pkgVersion) || pkgSource == "" {
-			pkgVersion, pkgSource = "", ""
+		if rpmRows {
+			if _, ok := rpmver.Parse(pkgVersion); !ok {
+				pkgSource = ""
+			}
+		} else if !debver.Valid(pkgVersion) && !apkver.Valid(pkgVersion) {
+			pkgSource = ""
+		}
+		if pkgSource == "" {
+			pkgVersion = ""
 		}
 		// The key vendor|product must stay within the inventory's 400 bytes, or it refuses the whole list.
 		if !fits(display) || !fits(vendor) || !fits(product) || len(vendor)+len(product)+1 > maxKeyBytes || utf8.RuneCountInString(version) > maxVersion || len(items) >= limit {
@@ -119,6 +127,12 @@ func mapPackages(snaps map[string][]row, limit int) (items []observe.Software, d
 			items[i].Confidence = max(items[i].Confidence, conf) // a version the machine stated outranks one from its components
 			items[i].Meta = joinMeta(items[i].Meta, meta)
 			if pkgVersion == "" {
+				return
+			}
+			if rpmRows {
+				if c, ok := rpmver.CompareStrings(pkgVersion, items[i].PkgVersion); !ok || c < 0 {
+					items[i].PkgVersion, items[i].PkgSource = pkgVersion, pkgSource
+				}
 				return
 			}
 			if lower, ok := lowerRelease(pkgVersion, items[i].PkgVersion); ok {
@@ -174,6 +188,7 @@ func mapPackages(snaps map[string][]row, limit int) (items []observe.Software, d
 			add(name, name, name, version, nil, true, full, src, softwareConfidence, meta)
 		}
 	}
+	rpmRows = true
 	for _, r := range snaps["rpm_packages"] {
 		name, meta := r["name"], rpmMeta(r, distro)
 		p, ok := linuxProduct(name)
@@ -190,6 +205,7 @@ func mapPackages(snaps map[string][]row, limit int) (items []observe.Software, d
 			add(name, name, name, r["version"], nil, true, evr, pkg, softwareConfidence, meta)
 		}
 	}
+	rpmRows = false
 	for _, r := range snaps["apk_packages"] {
 		if !apkNameRE.MatchString(r["name"]) || !apkver.Valid(r["version"]) {
 			dropped++ // not an Alpine package: never guessed

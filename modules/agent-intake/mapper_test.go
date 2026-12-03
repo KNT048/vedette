@@ -190,6 +190,45 @@ func TestMapDebPackagesKeepsFullVersionAndSource(t *testing.T) {
 	}
 }
 
+// An rpm row carries its full version "epoch:version-release" (epoch 0 when it names none) and its binary package name, the key the
+// distributions' data uses; binaries of one product and version keep the lowest full version in rpm's order. A row with no release, a
+// version rpm never writes or a vendor's own package the catalogue marks upstream carries neither.
+func TestMapRpmPackagesKeepFullVersionAndBinaryName(t *testing.T) {
+	t.Parallel()
+	items, _ := mapPackages(map[string][]row{"rpm_packages": {
+		{"name": "glibc", "version": "2.34", "release": "60.el9_2.7"},
+		{"name": "openssl-libs", "version": "3.0.7", "release": "17.el9_2", "epoch": "1"},
+		{"name": "openssl", "version": "3.0.7", "release": "16.el9_2", "epoch": "1"},
+		{"name": "sudo", "version": "1.9.5p2"},
+		{"name": "bash", "version": "5.1.8", "release": "6 el9"},
+		{"name": "google-chrome-stable", "version": "121.0.6167.85", "release": "1"},
+	}}, 20)
+	got := map[string][2]string{}
+	for _, it := range items {
+		got[it.Display] = [2]string{it.PkgVersion, it.PkgSource}
+	}
+	want := map[string][2]string{
+		"GNU C Library": {"0:2.34-60.el9_2.7", "glibc"},
+		"GNU Bash":      {},
+		"Sudo":          {},
+	}
+	for d, w := range want {
+		if got[d] != w {
+			t.Errorf("%s: %v, want %v (all %v)", d, got[d], w, got)
+		}
+	}
+	for d, g := range got {
+		switch {
+		case strings.Contains(strings.ToLower(d), "openssl"):
+			if g != [2]string{"1:3.0.7-16.el9_2", "openssl"} {
+				t.Errorf("%s: %v, want the lower release of the two binaries", d, g)
+			}
+		case strings.Contains(strings.ToLower(d), "chrome") && g != [2]string{}:
+			t.Errorf("%s: a vendor package carries %v", d, g)
+		}
+	}
+}
+
 // The Kernel row takes the version of the kernel that RUNS (the "kernel" column of the deb rows,
 // osquery kernel_info.version): running 7.0.0-43 with 7.0.0-30 installed gives 43, running 30 with 43 installed (not
 // rebooted yet) gives 30, and an unknown or unlisted running kernel gives the lowest installed image, as every package. The

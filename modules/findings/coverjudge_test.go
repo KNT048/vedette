@@ -22,14 +22,17 @@ func borealisRelay() (devices []Asset, vulns []Vuln) {
 		{ID: "d-1", Name: "relay-02", OS: "Debian GNU/Linux 13 (trixie)", Software: []Software{pkg("d-relay", "4.2.0-3")}},
 		// a PPA's build: the distribution's data never speaks for it, so none of its rows is a pair it misses
 		{ID: "u-2", Name: "relay-03", OS: "Ubuntu 26.04.1 LTS", Software: []Software{pkg("p-relay", "4.2.0-3~ppa1")}},
+		// Red Hat's family: its data states fixed releases only
+		{ID: "r-1", Name: "relay-04", OS: "Rocky Linux release 9.4 (Blue Onyx)", Software: []Software{pkg("r-relay", "0:4.2.0-3.el9")}},
 	}
-	on := map[string]bool{"ubuntu": true, "debian": true}
+	on := map[string]bool{"ubuntu": true, "debian": true, "rhel": true}
 	row := func(distro, release, pkg, status, fixed, reason string) DistroFix {
 		return DistroFix{Distro: distro, Release: release, Package: pkg, Status: status, Fixed: fixed, Reason: reason}
 	}
 	only := func(cve string, rows ...DistroFix) Vuln {
 		return Vuln{CVE: cve, NVDAnswered: true, Origin: RangeNVD, Distro: rows, DistroOn: on}
 	}
+	rFixed := map[int]string{0: "0:4.3.1-1.el9", 1: "0:4.2.0-3.el9", 7: "0:4.1.0-2.el9"} // Red Hat's rows of the fixed statuses
 	for i, st := range []struct{ status, uFixed, dFixed, reason string }{
 		{"fixed", "4.3.1-1ubuntu1", "4.3.1-1", ""},   // above the installed build
 		{"fixed", "4.2.0-3ubuntu1", "4.2.0-3", ""},   // at it
@@ -40,14 +43,19 @@ func borealisRelay() (devices []Asset, vulns []Vuln) {
 		{distroTriage, "", "", ""},                   // being triaged
 		{"fixed", "4.1.0-1ubuntu0.1", "4.1.0-2", ""}, // below the installed build
 	} {
-		vulns = append(vulns, only(cveN(92001+i), row("ubuntu", "26.04", "borealis-relay", st.status, st.uFixed, st.reason),
-			row("debian", "13", "borealis-relay", st.status, st.dFixed, st.reason)))
+		rows := []DistroFix{row("ubuntu", "26.04", "borealis-relay", st.status, st.uFixed, st.reason), row("debian", "13", "borealis-relay", st.status, st.dFixed, st.reason)}
+		if f, ok := rFixed[i]; ok {
+			rows = append(rows, row("rhel", "9", "borealis-relay", "fixed", f, ""))
+		}
+		vulns = append(vulns, only(cveN(92001+i), rows...))
 	}
 	// another release's row only: not about these devices
-	vulns = append(vulns, only("CVE-2026-92101", row("ubuntu", "24.04", "borealis-relay", "fixed", "4.0.1-1ubuntu0.1", ""), row("debian", "12", "borealis-relay", "open", "", "")))
+	vulns = append(vulns, only("CVE-2026-92101", row("ubuntu", "24.04", "borealis-relay", "fixed", "4.0.1-1ubuntu0.1", ""), row("debian", "12", "borealis-relay", "open", "", ""),
+		row("rhel", "8", "borealis-relay", "fixed", "0:4.0.1-1.el8", "")))
 	// the running kernel, and an exploited list's entry the distribution alone states for the package
 	vulns = append(vulns, only("CVE-2026-92102", row("ubuntu", "26.04", "linux", "open", "", "")))
-	listed := only("CVE-2026-92103", row("ubuntu", "26.04", "borealis-relay", "open", "", ""), row("debian", "13", "borealis-relay", "fixed", "4.3.0-1", ""))
+	listed := only("CVE-2026-92103", row("ubuntu", "26.04", "borealis-relay", "open", "", ""), row("debian", "13", "borealis-relay", "fixed", "4.3.0-1", ""),
+		row("rhel", "9", "borealis-relay", "fixed", "0:4.3.0-1.el9", ""))
 	listed.Vendor, listed.Product = "Borealis", "Relay"
 	vulns = append(vulns, listed)
 	return devices, vulns
@@ -83,7 +91,7 @@ func TestCoverage_EveryLoadedDistributionRowIsAPair(t *testing.T) {
 
 	set := newMatchSet(vulns)
 	ji := judgeInputs{set: set}
-	want := map[string]int{"u-1": 10, "d-1": 9, "u-2": 0} // the own build's release rows (and the running kernel's), each CVE once
+	want := map[string]int{"u-1": 10, "d-1": 9, "u-2": 0, "r-1": 4} // the own build's release rows (and the running kernel's), each CVE once
 	for _, a := range devices {
 		rows, err := readDeviceRows(t.Context(), e.db.Reader(), a.ID)
 		if err != nil {
@@ -149,7 +157,8 @@ func TestCoverage_InstallationsNothingCanJudgeByCause(t *testing.T) {
 		native, // the distribution's own native package: no revision to compare
 		{ID: "d-cpe", Display: "Acme Widget", Vendor: "Acme", Product: "Widget", CPE: "cpe:2.3:a:acme:widget:*:*:*:*:*:*:*:*", Source: "scan"}, // product, no version
 	}}
-	rhel := Asset{ID: "r-1", Name: "db-01", OS: "Red Hat Enterprise Linux 9.4", Software: []Software{deb("r-tool", "quillon-tools", "3.0.7", "3.0.7-27.el9")}}
+	// a distribution whose data the box does not read (Red Hat's family is read now: TestCoverage_RedHatFamilyPackagesAreDecidedByTheirData)
+	rhel := Asset{ID: "r-1", Name: "db-01", OS: "openSUSE Leap 15.6", Software: []Software{deb("r-tool", "quillon-tools", "3.0.7", "3.0.7-150600.3.1")}}
 	_, vulns := borealisRelay()
 	listed := Vuln{CVE: "CVE-2026-92201", NVDAnswered: true, Origin: RangeNVD, Vendor: "Zephyrine", Product: "DB Server"}
 	vulns = append(vulns, listed)

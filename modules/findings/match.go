@@ -1851,6 +1851,9 @@ func judge(a Asset, s Software, in swInfo, v Vuln, key []identity, now time.Time
 		}
 		return distroMatch(a, s, in, v, d, now)
 	}
+	if d := in.pkgDistro; d != nil && d.silenceAsks && in.pkgVer != "" && d.own(d.source(in.pkgSrc), in.pkgVer, false) {
+		return Match{}, outNone // its data has no word on its own build: asked (distroSilence), never NVD's
+	}
 	if distroDecides(in, v) { // the distribution built it and has no word yet: NVD's upstream range decides, never confirmed
 		m, out := judgeRanges(a, s, in, v, key, now)
 		m, out = awaitingDistro(a, s, in, v, m, out)

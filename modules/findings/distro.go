@@ -116,6 +116,8 @@ func DistroSource(name string) string {
 		return "Debian Security Tracker"
 	case "Alpine Linux":
 		return "Alpine Linux security database"
+	case "Red Hat Enterprise Linux":
+		return "Red Hat and AlmaLinux security data"
 	}
 	return "Ubuntu security data"
 }
@@ -410,6 +412,9 @@ func debBuildOf(distro, pkg, version string) debBuild {
 func distroDecides(in swInfo, v Vuln) bool {
 	if !in.packaged || in.pkgVer == "" || in.pkgSrc == "" {
 		return false
+	}
+	if in.pkgDistro == rhelData { // Red Hat's family: its own build (the el mark), its feeds on
+		return in.pkgRel != "" && v.DistroOn[DistroRHEL] && rpmOwn(in.pkgVer)
 	}
 	d, rel := distroOf(in)
 	if d == "" || rel == "" || !v.DistroOn[d] {
@@ -799,6 +804,8 @@ func distroSilence(in swInfo, v Vuln) string {
 		return DistroNoData
 	case in.pkgVer == "" || in.pkgSrc == "":
 		return CauseVersionNeeded
+	case d.silenceAsks && !distroLoaded(d, v):
+		return DistroNoData // its feeds are off or hold nothing yet
 	}
 	if a, ok := distroVerdict(in, v); ok {
 		if a.noFix() && !v.exploited() { // decided "affected, no fix yet", with no finding

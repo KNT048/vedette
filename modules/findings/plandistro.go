@@ -19,8 +19,9 @@ import (
 // releases only (Alpine's secdb: each package's "secfixes" list names the CVEs a release fixed, and "0" the ones that never affected
 // it; nothing says a CVE affects a package). For data of fixed releases only, a CVE the data does not list for the package leaves the
 // package at its upstream release, which NVD's upstream ranges judge (upstreamJudges), as Grype's apk matcher keeps an NVD match
-// secdb has no fix for; silence in Ubuntu's or Debian's data never decides. Red Hat, SUSE and the other RPM distributions have no
-// adapter yet: their packages take the fallback.
+// secdb has no fix for; silence in Ubuntu's or Debian's data never decides. Red Hat Enterprise Linux, Rocky Linux and AlmaLinux 8 and
+// 9 read Red Hat's and AlmaLinux's fixed releases (rpmdistro.go: silence decides nothing there either); SUSE and the other RPM
+// distributions have no adapter: their packages are asked (distroUnread).
 
 // distroData is one distribution whose own security data the feeds supply.
 type distroData struct {
@@ -34,8 +35,12 @@ type distroData struct {
 	anyRelease bool
 	// fixedOnly: the data lists fixed releases only (secdb), so a CVE it does not list for a package says nothing about it: the
 	// package is its upstream release, judged by NVD's upstream ranges (upstreamJudges); otherwise silence decides nothing.
-	fixedOnly  bool
-	kernelRule bool // apt keeps older kernels' packages installed: only the running kernel's count (distroRows)
+	fixedOnly bool
+	// silenceAsks: the data lists the fixes of the distribution's own builds only, and leaves out the CVEs the distribution states not
+	// affected or will not fix (Red Hat's OSV records), so its silence is common and says nothing: a pair it has no word on is asked,
+	// never judged by NVD's upstream ranges (awaitingDistro), also while its feeds are off or not loaded (distro_no_data).
+	silenceAsks bool
+	kernelRule  bool // apt keeps older kernels' packages installed: only the running kernel's count (distroRows)
 	// pkgOf is the package release and source package of a row the data may decide: an agent's package row, or a package release a
 	// person gave. ok is false for any other row.
 	pkgOf func(s Software, osName string) (ver, src string, ok bool)
@@ -103,7 +108,7 @@ var (
 		pkgOf: apkPkgOf, release: func(v string) string { _, t := apkRelease(v); return t }, source: func(src string) string { return src },
 		own: func(string, string, bool) bool { return true }, applies: func(string, string, string, string) bool { return true }, compare: apkCompare,
 		choose: chooseAlpine}
-	distroAdapters = []*distroData{ubuntuData, debianData, alpineData}
+	distroAdapters = []*distroData{ubuntuData, debianData, alpineData, rhelData}
 )
 
 // debUpstreamBuild is distroData.upstream of Ubuntu and Debian.

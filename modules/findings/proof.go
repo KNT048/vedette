@@ -113,6 +113,7 @@ const (
 	SchemeGeneric = "generic" // the matcher's own ordering of vendor versions (CompareVersions)
 	SchemeDeb     = "deb"     // dpkg's order (Debian, Ubuntu packages)
 	SchemeAPK     = "apk"     // apk's order (Alpine packages)
+	SchemeRPM     = "rpm"     // rpm's order (Red Hat Enterprise Linux, Rocky Linux, AlmaLinux packages: rpmCompare)
 )
 
 // vendorRelease reads text in a vendor's notation: a bound or release as the vendor writes it (a line's start included), else a release
@@ -500,6 +501,8 @@ func compareIn(scheme, a, b string) (int, bool) {
 			return 0, false
 		}
 		return compareAPK(va, vb), true
+	case SchemeRPM:
+		return rpmCompare(a, b)
 	}
 	return 0, false
 }

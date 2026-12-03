@@ -429,6 +429,12 @@ func fixedBranches(in swInfo, usable []fixedEntry, outside func(string) bool) *F
 
 // distroName is the distribution the device runs ("Ubuntu", "Debian"), "" when it runs none we know.
 func distroName(in swInfo) string {
+	switch in.pkgDistro {
+	case rhelData:
+		return rhelName(in.osName)
+	case alpineData:
+		return alpineData.name
+	}
 	if in.osVer == "" {
 		return ""
 	}

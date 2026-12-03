@@ -34,6 +34,12 @@ func TestDistroKept(t *testing.T) {
 	if len(got) != 2 || !slices.Equal(got[DistroUbuntu], []string{"@26.04", "openssh"}) || got[DistroDebian] == nil || len(got[DistroDebian]) != 0 {
 		t.Fatalf("kept %v", got)
 	}
+	// Ubuntu's statements with no list and no row narrow nothing (they may hold no row at all)
+	set(ubuntuVEXFeedID, nil, 0)
+	if got, err = e.svc.st.DistroKept(t.Context()); err != nil || !slices.Equal(got[DistroUbuntu], []string{"@26.04", "openssh", "sudo"}) {
+		t.Fatalf("ubuntu-vex with no list: %v %v", got, err)
+	}
+	set(ubuntuVEXFeedID, str(`["openssh","@26.04"]`), 0)
 	if c, _ := e.put(ubuntuVEXFeedID, `{"enabled":false}`); c != 200 {
 		t.Fatal(c)
 	}

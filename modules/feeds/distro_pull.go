@@ -487,8 +487,8 @@ AND NOT EXISTS (SELECT 1 FROM feeds_distro_fix d WHERE d.source_id = s.id) AND s
 
 // DistroKept is, per distribution ("ubuntu", "debian", "alpine"), what the stored rows of CVEs on no CISA list entry were kept for: the
 // source packages and "@release" markers of the last good pull (distroKeep), sorted, and for a distribution of two feeds (Ubuntu) only
-// what both kept. A good pull that stored no such row at all (the catalogue's window or the devices' packages were not there yet:
-// distroPartial pulls it again) counts as kept for nothing, an empty list. A feed that is off, has no good pull, or was given up after
+// what both kept. A good pull of the fixed and affected rows that stored no such row at all (the catalogue's window or the devices'
+// packages were not there yet: distroPartial pulls it again) counts as kept for nothing, an empty list. A feed that is off, has no good pull, or was given up after
 // DistroGiveUpFailures failures adds nothing. findings waits for the next pull of a package the list does not hold instead of deciding
 // without its rows (distroWaits); the rows of the CISA list's CVEs are kept whatever the packages.
 func (s *Store) DistroKept(ctx context.Context) (map[string][]string, error) {
@@ -514,8 +514,10 @@ AND s.id IN ('alpine-osv', 'debian-tracker', 'ubuntu-osv', 'ubuntu-vex') AND s.l
 				continue // the CHECK keeps this from happening; unreadable narrows nothing, the next pull rewrites it
 			}
 			slices.Sort(kept)
-		case tier:
-			continue // rows of an older pull that kept every package: nothing narrows them
+		case tier || id == ubuntuVEXFeedID:
+			// rows of an older pull that kept every package: nothing narrows them; Ubuntu's statements may hold no row at all, so their
+			// silence never says the rows were kept for nothing
+			continue
 		}
 		d := distroOfFeed[id]
 		if prev, ok := out[d]; ok {

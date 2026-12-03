@@ -30,6 +30,7 @@ func TestMigration14_DropsTheAdvisoryReadingsToReadThemAgain(t *testing.T) {
 		{"a1", "advisory", "affected", "", "", "This issue affects Apache HTTP Server: from 2.4.30 through 2.4.70."},
 		{"a2", "advisory", "not_affected", "", "", "fixed: Example Server 3.2.5"},
 		{"a3", "advisory", "affected", "", "", "known_affected: Example Server 3.2.1"},
+		{"a4", "advisory", "affected", "", "", "affected: cpe:2.3:a:example:server:3.2.1:*:*:*:*:*:*:*"},
 		{"b1", "ai", "affected", "model", "", ""}, {"b2", "ai", "not_affected", "model", "ana@example.com", ""}, {"c1", "structured", "unsure", "", "", ""},
 	}
 	nullable := func(s string) any {
@@ -66,7 +67,7 @@ func TestMigration14_DropsTheAdvisoryReadingsToReadThemAgain(t *testing.T) {
 	if err := db.Reader().QueryRowContext(ctx, `SELECT group_concat(substr(check_key, 1, 2), ',') FROM (SELECT check_key FROM fnd_possible_check ORDER BY check_key)`).Scan(&left); err != nil {
 		t.Fatal(err)
 	}
-	if left != "a2,a3,b1,b2,c1" {
-		t.Errorf("checks left %q, want a2,a3,b1,b2,c1 (a document's and a not affected, the AI's, a rejected one with them, the structured one)", left)
+	if left != "a2,a3,a4,b1,b2,c1" {
+		t.Errorf("checks left %q, want a2,a3,a4,b1,b2,c1 (a document's and a not affected, the AI's, a rejected one with them, the structured one)", left)
 	}
 }

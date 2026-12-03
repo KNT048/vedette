@@ -253,6 +253,42 @@ func TestReadAdvisory_SharedTextAndOtherEntries(t *testing.T) {
 			html: `<h1>Fixed in Example Server 3.2.5</h1><p><strong>Important: request smuggling</strong> CVE-2099-1401</p>
 <p>Affects: Example Server versions 3.0.0 to 3.2.4</p>
 <p><strong>Low: denial of service</strong> CVE-2099-1402</p><p>Affects: Example Server versions 2.0.0 to 2.9.9</p>`},
+		{name: "a mention inside another label's entry", cve: "CVE-2099-1501",
+			quote: "The fix for CVE-2099-1501 was incomplete; this issue affects Example Server versions 3.0.0 through 3.2.4.",
+			html: `<h1>Fixed in Example Server 3.3.0</h1><p><strong>Important: request smuggling</strong> CVE-2099-1502</p>
+<p>The fix for CVE-2099-1501 was incomplete; this issue affects Example Server versions 3.0.0 through 3.2.4.</p>
+<p><strong>Low: parser flaw</strong> CVE-2099-1501</p><p>A flaw affects Example Server versions 3.0.0 through 3.1.9.</p>`},
+		{name: "a short mention does not open an entry", cve: "CVE-2099-1601",
+			quote: "This issue affects Example Server versions 3.0.0 through 3.2.4.",
+			html: `<h1>Fixed in Example Server 3.3.0</h1><p><strong>Important: request smuggling</strong> CVE-2099-1602</p>
+<p>A follow-up to CVE-2099-1601.</p><p>This issue affects Example Server versions 3.0.0 through 3.2.4.</p>
+<p><strong>Low: parser flaw</strong> CVE-2099-1601</p><p>A flaw affects Example Server versions 3.0.0 through 3.1.9.</p>`},
+		{name: "the owner of that entry keeps it", cve: "CVE-2099-1602", affected: true, quoteHolds: true,
+			quote: "This issue affects Example Server versions 3.0.0 through 3.2.4.",
+			html: `<h1>Fixed in Example Server 3.3.0</h1><p><strong>Important: request smuggling</strong> CVE-2099-1602</p>
+<p>A follow-up to CVE-2099-1601.</p><p>This issue affects Example Server versions 3.0.0 through 3.2.4.</p>
+<p><strong>Low: parser flaw</strong> CVE-2099-1601</p><p>A flaw affects Example Server versions 3.0.0 through 3.1.9.</p>`},
+		{name: "another CVE's paragraph under this CVE's heading", cve: "CVE-2099-1701",
+			quote: "CVE-2099-1702, a different flaw, affects Example Server versions 3.0.0 through 3.2.4.",
+			html: `<h1>CVE-2099-1701: request smuggling</h1><p>This issue affects Example Server versions 3.0.0 through 3.1.9.</p>
+<h2>Related issues</h2><p>CVE-2099-1702, a different flaw, affects Example Server versions 3.0.0 through 3.2.4.</p>`},
+		{name: "a notice's paragraph ending with another CVE", cve: "CVE-2099-1801",
+			quote: "This issue affects versions from 3.0.0 through 3.2.4.",
+			html: `<h1>Notice: Example Server vulnerabilities</h1>
+<p>It was discovered that the fix for CVE-2099-1801 was incomplete. This issue affects versions from 3.0.0 through 3.2.4. (CVE-2099-1802)</p>
+<p>It was discovered that the parser could crash. This issue affects versions from 3.0.0 through 3.1.9. (CVE-2099-1801)</p>`},
+		{name: "an entry longer than a label carries", cve: "CVE-2099-1902",
+			quote: "Affects: Example Server versions 3.0.0 to 3.2.4",
+			html: `<h1>Fixed in Example Server 3.3.0</h1><p><strong>Important: request smuggling</strong> CVE-2099-1901</p><p>` + strings.Repeat("A request could be smuggled past the proxy in some configurations. ", 320) + `</p>
+<p>Affects: Example Server versions 3.0.0 to 3.2.4</p><p><strong>Low: parser flaw</strong> CVE-2099-1902</p><p>No version is affected by default.</p>`},
+		{name: "a list of labels then the affected versions under a title", cve: "CVE-2099-2001", affected: true, quoteHolds: true,
+			quote: "Example Server versions 3.0.0 through 3.2.4 are affected.",
+			html: `<h1>Example Server security bulletin</h1><ul><li>CVE-2099-2001: Sensitive information disclosure</li><li>CVE-2099-2002: Denial of service</li></ul>
+<p><strong>Affected versions</strong></p><p>Example Server versions 3.0.0 through 3.2.4 are affected.</p>`},
+		{name: "a page stating ranges per CVE does not lend its shared text", cve: "CVE-2099-2101", quoteHolds: true,
+			quote: "Releases from 3.0.0 through 3.2.4 received security fixes this year.",
+			html: `<h1>Example Server security fixes</h1><p>Releases from 3.0.0 through 3.2.4 received security fixes this year.</p>
+<p>CVE-2099-2101: denial of service in the cache.</p><p>CVE-2099-2102: request smuggling. Affects Example Server versions 2.0.0 through 2.9.9.</p>`},
 	} {
 		p := page(tc.html)
 		v, ok, _ := readAdvisory([]FetchedPage{p}, id, tc.cve, nil)

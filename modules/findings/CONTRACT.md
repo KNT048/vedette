@@ -403,8 +403,12 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   known_affected versions under a product name) only open: "affected" from any page, never "not affected", whatever page
   (`TestReadAdvisory_TextRangesOnlyFromAPageAboutThisCVE`, `TestPossibleCheck_TextNeverSettlesNotAffected`), and only from what the page
   says of this CVE (`cveTextOf`): a page that names no other CVE, whole; on a page that names others too each block belongs to the CVEs
-  it is written under (`blockOwners`: a heading naming CVEs owns its section, a row or paragraph the CVEs it names, a list entry's short
-  label the blocks after it up to the next CVE or heading; a block under no CVE is the page's shared text). The box reads this CVE's own
+  it is written under (`blockOwners`): a heading naming CVEs owns its section; a row is the CVEs it names; a paragraph naming CVEs as
+  its subject (`labelIDs`: ids that start it, an id followed by a colon, ids in parentheses that end it, the id ending a short label)
+  is theirs, inside another CVE's section too, and carries the blocks after it up to the next such block, a heading or a section's
+  title (at most 40 blocks or 20,000 characters; past that the blocks are no CVE's and not shared); a CVE mentioned inside a sentence
+  ("the fix for CVE-X was incomplete") leaves the block to the entry or section it stands in; a block under no CVE is the page's shared
+  text. The box reads this CVE's own
   blocks, and the shared text only when no block under a CVE states a range (a bulletin stating its affected versions once speaks for
   every CVE it names; a page stating them per CVE speaks per CVE). A range or sentence written under another CVE (a project's list of
   every flaw, a quarterly patch table, a browser's release notes, a distribution's notice, "the fix for CVE-X was incomplete" in CVE-Y's

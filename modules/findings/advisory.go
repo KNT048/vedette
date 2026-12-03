@@ -5,6 +5,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"unicode"
 
 	"github.com/knt048/vedette/core/pagetext"
 	"github.com/knt048/vedette/core/productid"
@@ -213,16 +214,23 @@ func cveTextOf(p FetchedPage, cve string) cveText {
 	return out
 }
 
-// Bounds of the blocks a list entry's short label carries after it.
+// Bounds of a list entry's label (labelIDs) and of the blocks it carries after it.
 const (
-	labelText   = 160  // a block this short that names a CVE is a label whose text follows
-	labelBlocks = 8    // at most this many blocks follow it
-	labelChars  = 2500 // of at most this much text
+	labelText   = 160   // a block this short whose last word is a CVE id is a label ("Important: request smuggling CVE-X")
+	titleText   = 40    // a block this short with no CVE and no sentence's end is a section's title ("Affected versions")
+	labelBlocks = 40    // at most this many blocks follow a label
+	labelChars  = 20000 // of at most this much text; past it the blocks are no CVE's and no page's shared text
 )
 
-// blockOwners gives each block the CVEs it is written under (upper case), nil for the page's shared text: a heading naming CVEs owns
-// its section (down to the next heading of its level or higher, whatever the blocks in it name); outside such a section a block naming
-// CVEs is theirs, and a short one (a list entry's label) also owns the blocks after it up to the next block naming a CVE or a heading.
+// lostOwner marks the blocks past a label's bounds: written under some CVE, which one is not known.
+var lostOwner = []string{"-"}
+
+// blockOwners gives each block the CVEs it is written under (upper case), nil for the page's shared text. A heading naming CVEs owns
+// its section (down to the next heading of its level or higher): the CVEs it names as its subject (labelIDs), else every one it
+// names. A block that names CVEs as its subject (a row: every CVE it names) is theirs, inside a section of another CVE too, and a
+// paragraph doing so (a list entry's label, "CVE-X: ...", "... (CVE-X)") carries the blocks after it up to the next such block, a
+// heading or a section's title. A block that only mentions a CVE inside a sentence ("the fix for CVE-X was incomplete") belongs to the
+// entry or section it stands in.
 func blockOwners(blocks []pagetext.Block) [][]string {
 	owners := make([][]string, len(blocks))
 	type section struct {
@@ -234,31 +242,106 @@ func blockOwners(blocks []pagetext.Block) [][]string {
 	left, chars := 0, 0
 	for i, b := range blocks {
 		ids := cveIDs(b.Text)
+		subject := labelIDs(b.Text)
+		if b.Kind == pagetext.Row {
+			subject = ids
+		}
 		if b.Kind == pagetext.Heading {
 			for len(open) > 0 && open[len(open)-1].level >= b.Level {
 				open = open[:len(open)-1]
 			}
 			label = nil
 			if len(ids) > 0 {
-				open = append(open, section{level: b.Level, ids: ids})
+				open = append(open, section{level: b.Level, ids: cmpSlice(subject, ids)})
 			}
 		}
+		var inSection []string
+		if len(open) > 0 {
+			inSection = open[len(open)-1].ids
+		}
 		switch {
-		case len(open) > 0:
-			owners[i] = open[len(open)-1].ids
-		case len(ids) > 0:
-			owners[i], label = ids, nil
-			if b.Kind != pagetext.Row && len(b.Text) < labelText {
-				label, left, chars = ids, labelBlocks, 0
+		case b.Kind == pagetext.Heading:
+			owners[i], label = inSection, nil
+		case len(subject) > 0:
+			owners[i], label = subject, nil
+			if b.Kind != pagetext.Row {
+				label, left, chars = subject, labelBlocks, 0
 			}
-		case label != nil && b.Kind != pagetext.Heading && left > 0 && chars+len(b.Text) <= labelChars:
+		case label != nil && len(ids) == 0 && len(b.Text) <= titleText && !strings.ContainsAny(b.Text, ".:;!?"):
+			owners[i], label = inSection, nil // a section's title ends the entry
+		case label != nil && left > 0 && chars+len(b.Text) <= labelChars:
 			owners[i] = label
 			left, chars = left-1, chars+len(b.Text)
-		default:
-			label = nil
+		case label != nil:
+			owners[i] = lostOwner
+		case inSection != nil:
+			owners[i] = inSection
+		case len(ids) > 0:
+			owners[i] = ids // a mention under no CVE's entry: the CVEs it names
 		}
 	}
 	return owners
+}
+
+func cmpSlice(a, b []string) []string {
+	if len(a) > 0 {
+		return a
+	}
+	return b
+}
+
+// labelIDs are the CVE ids a block names as its subject (upper case): ids that start it ("CVE-X: ...", "CVE-X and CVE-Y affect ..."),
+// an id followed by a colon ("[$NA][1112] High CVE-X: Type Confusion"), ids in parentheses that end it ("... (CVE-X)", "(CVE-X,
+// CVE-Y)"), and the id that ends a short block with no sentence's end after it ("Important: request smuggling CVE-X"). An id inside a
+// sentence ("The fix for CVE-X was incomplete; ...", "A follow-up to CVE-X.") is a mention, not a subject.
+func labelIDs(text string) []string {
+	ms := reCVEID.FindAllStringIndex(text, -1)
+	if len(ms) == 0 {
+		return nil
+	}
+	sep := func(s string) bool { // only separators of a list of ids
+		s = strings.TrimSpace(s)
+		return s == "" || s == "," || s == "/" || s == "&" || strings.EqualFold(s, "and") || strings.EqualFold(s, ", and") || s == ";"
+	}
+	alnum := func(s string) bool {
+		return strings.IndexFunc(s, func(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) }) >= 0
+	}
+	var out []string
+	add := func(m []int) {
+		if id := strings.ToUpper(text[m[0]:m[1]]); !slices.Contains(out, id) {
+			out = append(out, id)
+		}
+	}
+	// the ids that start the block
+	if !alnum(text[:ms[0][0]]) {
+		add(ms[0])
+		for k := 1; k < len(ms) && sep(text[ms[k-1][1]:ms[k][0]]); k++ {
+			add(ms[k])
+		}
+	}
+	for k, m := range ms {
+		rest := text[m[1]:]
+		if strings.HasPrefix(strings.TrimLeft(rest, " "), ":") { // "CVE-X: ..."
+			add(m)
+		}
+		// the ids in parentheses that end the block
+		if strings.TrimRight(strings.TrimSpace(rest), ".") == ")" {
+			j := k
+			for j > 0 && sep(text[ms[j-1][1]:ms[j][0]]) {
+				j--
+			}
+			if strings.HasSuffix(strings.TrimSpace(text[:ms[j][0]]), "(") {
+				for _, x := range ms[j : k+1] {
+					add(x)
+				}
+			}
+		}
+		// the id that ends a short block with no sentence's end after it
+		if k == len(ms)-1 && len(text) < labelText && strings.Trim(rest, " )]") == "" {
+			add(m)
+		}
+	}
+	return out
 }
 
 // cveIDs are the CVE ids text names, upper case, each once.
@@ -283,9 +366,11 @@ func (c cveText) ranges() []textRange {
 		runs = append(slices.Clone(runs), c.share...)
 	}
 	var out []textRange
+	seen := map[textRange]bool{}
 	for _, t := range runs {
 		for _, r := range textRanges(t) {
-			if !slices.Contains(out, r) {
+			if !seen[r] {
+				seen[r] = true
 				out = append(out, r)
 			}
 		}

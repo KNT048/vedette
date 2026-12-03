@@ -20,6 +20,7 @@ import (
 	"github.com/knt048/vedette/core/apierr"
 	"github.com/knt048/vedette/core/conn"
 	"github.com/knt048/vedette/core/observe"
+	"github.com/knt048/vedette/core/rpmver"
 	coreschedule "github.com/knt048/vedette/core/schedule"
 	"github.com/knt048/vedette/core/secrets"
 	"github.com/knt048/vedette/core/store"
@@ -941,9 +942,22 @@ func wazuhKernel(a wzAgent) string {
 	return k
 }
 
+// wazuhRpm is an rpm package as osquery's rpm_packages gives it: Wazuh writes "[epoch:]version-release" in one field, osquery the
+// version, release and epoch apart, and the rpm Vendor tag the mapper reads who built it from (rpmMeta). A version rpm never writes
+// keeps its upstream part only, with no release (the mapper then keeps no full version).
+func wazuhRpm(name, version, vendor string) row {
+	r := row{"name": name, "version": debUpstream(version), "vendor": vendor}
+	if e, ok := rpmver.Parse(version); ok && e.Release != "" {
+		r["version"], r["release"] = e.Version, e.Release
+		if strings.Contains(version, ":") {
+			r["epoch"] = e.Epoch
+		}
+	}
+	return r
+}
+
 // wazuhSnaps sorts the packages into the osquery tables the mapper knows: deb as deb_packages (the version keeps epoch and revision,
-// the mapper drops them), rpm as rpm_packages with the upstream version (Wazuh writes version-release, osquery only the version), win
-// as programs (vendor is the publisher). Other formats (snap, apk, pacman, macOS) are outside the supported servers (INV-2) and dropped.
+// the mapper drops them), rpm as rpm_packages split as osquery gives it (wazuhRpm), win as programs (vendor is the publisher). Other formats (snap, apk, pacman, macOS) are outside the supported servers (INV-2) and dropped.
 //
 // kernel is the running kernel release of the agent (wazuhKernel), put on every deb row as osquery's query does; "" when unknown.
 func wazuhSnaps(pkgs []wzPackage, kernel string) map[string][]row {
@@ -960,7 +974,7 @@ func wazuhSnaps(pkgs []wzPackage, kernel string) map[string][]row {
 		case "deb":
 			out["deb_packages"] = append(out["deb_packages"], row{"name": name, "version": version, "source": source, "kernel": kernel})
 		case "rpm":
-			out["rpm_packages"] = append(out["rpm_packages"], row{"name": name, "version": debUpstream(version)})
+			out["rpm_packages"] = append(out["rpm_packages"], wazuhRpm(name, version, vendor))
 		case "win":
 			out["programs"] = append(out["programs"], row{"name": name, "version": version, "publisher": vendor})
 		}

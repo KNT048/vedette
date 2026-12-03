@@ -1,6 +1,7 @@
 package agentintake
 
 import (
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -400,5 +401,36 @@ func TestUpstreamDisplay_PreReleaseChannel(t *testing.T) {
 	items, _ := mapPackages(map[string][]row{"pacman_packages": {{"name": "google-chrome-beta", "version": "158.0.7380.5-1"}}}, 10)
 	if len(items) != 1 || items[0].Display != "Chrome Beta" || items[0].Product != "Chrome" || items[0].Version != "158.0.7380.5" {
 		t.Errorf("pacman google-chrome-beta: items %+v", items)
+	}
+}
+
+// A Wazuh rpm package ("[epoch:]version-release" in one field, the rpm Vendor tag apart) gives the same row as osquery's rpm_packages:
+// its full version, its binary package name and who built it.
+func TestWazuhRpmRowsCarryFullVersionAndVendor(t *testing.T) {
+	t.Parallel()
+	snaps := wazuhSnaps([]wzPackage{
+		{Name: "glibc", Version: "2.34-60.el9_2.7", Format: "rpm", Vendor: "Rocky Enterprise Software Foundation"},
+		{Name: "openssl-libs", Version: "1:3.0.7-17.el9_2", Format: "rpm", Vendor: "Rocky Enterprise Software Foundation"},
+		{Name: "nginx", Version: "1.26.2", Format: "rpm", Vendor: "Nginx, Inc."},
+	}, "")
+	want := []row{
+		{"name": "glibc", "version": "2.34", "release": "60.el9_2.7", "vendor": "Rocky Enterprise Software Foundation"},
+		{"name": "openssl-libs", "version": "3.0.7", "release": "17.el9_2", "epoch": "1", "vendor": "Rocky Enterprise Software Foundation"},
+		{"name": "nginx", "version": "1.26.2", "vendor": "Nginx, Inc."},
+	}
+	got := snaps["rpm_packages"]
+	if len(got) != len(want) {
+		t.Fatalf("rows %+v", got)
+	}
+	for i := range want {
+		if !maps.Equal(got[i], want[i]) {
+			t.Errorf("row %d: %v, want %v", i, got[i], want[i])
+		}
+	}
+	items, _ := mapPackages(map[string][]row{"rpm_packages": got[:2]}, 10)
+	for _, it := range items {
+		if it.PkgVersion == "" || it.PkgSource == "" {
+			t.Errorf("%s: no full version from a Wazuh row: %+v", it.Product, it)
+		}
 	}
 }

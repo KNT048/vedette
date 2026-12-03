@@ -120,6 +120,11 @@ func TestMatchAsset_APackageIsConfirmedOnlyByItsDistribution(t *testing.T) {
 			Software: []Software{ssh("8.9p1", "1:8.9p1-3ubuntu0.10", true)}},
 		"a package version without the packaged flag": {ID: "a", Name: "jammy", OS: "Ubuntu 22.04.4 LTS", AgentOS: "Ubuntu 22.04.4 LTS",
 			Software: []Software{ssh("8.9p1", "1:8.9p1-3ubuntu0.10", false)}},
+		// an Ubuntu or Debian name no adapter reads (a person's own OS name, Raspbian) is not a distribution with no data: NVD keeps it
+		"Ubuntu Server 22.04, a person's name": {ID: "a", Name: "jammy", OS: "Ubuntu Server 22.04", AgentOS: "Ubuntu 22.04.4 LTS",
+			Software: []Software{ssh("8.9p1", "1:8.9p1-3ubuntu0.10", true)}},
+		"Raspbian 12": {ID: "a", Name: "pi", OS: "Raspbian GNU/Linux 12 (bookworm)", AgentOS: "Raspbian GNU/Linux 12 (bookworm)",
+			Software: []Software{ssh("9.2p1", "1:9.2p1-2+deb12u3", true)}},
 	} {
 		m, ok := byCVE(MatchAsset(a, []Vuln{v}, nil, t0).New, v.CVE)
 		if !ok || m.Basis != BasisVersion || m.Evidence.Source != "" {

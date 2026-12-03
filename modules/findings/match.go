@@ -1656,7 +1656,11 @@ var linuxKernel = identity{vendor: "linux", product: "linuxkernel"}
 // nothing of it, on an exploited CVE as on any other (Trivy and Grype read only the distribution's data for its packages): the pair is
 // asked, distro_silent with distro_no_data (askRow), until the distribution's data decides it.
 func distroUnread(in swInfo) bool {
-	return in.packaged && in.pkgDistro == nil && in.pkgOrigin != PkgOriginVendor && linuxDistro(in.osName) != ""
+	if !in.packaged || in.pkgDistro != nil || in.pkgOrigin == PkgOriginVendor {
+		return false
+	}
+	d := linuxDistro(in.osName)
+	return d == "rhel" || d == "suse" // an Ubuntu or Debian name no adapter reads ("Ubuntu Server 22.04", "Raspbian") keeps NVD
 }
 
 // distroBuilt says the row may be a distribution's build, whose fixes NVD's upstream ranges do not see: an agent read it from the

@@ -117,7 +117,7 @@ func DistroSource(name string) string {
 	case "Alpine Linux":
 		return "Alpine Linux security database"
 	case "Red Hat Enterprise Linux":
-		return "Red Hat and AlmaLinux security data"
+		return "Red Hat security data (© Red Hat, Inc., CC BY 4.0) and AlmaLinux errata, via OSV.dev" // the attribution CC BY asks for (THIRD_PARTY_NOTICES.md)
 	}
 	return "Ubuntu security data"
 }

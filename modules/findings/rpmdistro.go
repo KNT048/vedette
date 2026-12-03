@@ -64,6 +64,13 @@ func rpmOwn(ver string) bool {
 	return ok && rpmOwnRE.MatchString(e.Release)
 }
 
+// rpmUpstream says the release is another builder's: it reads as rpm's and carries no el mark. A row with no full version, or one rpm's
+// order cannot read, stays the distribution's (asked for it, version_needed), never an upstream build that NVD's ranges judge.
+func rpmUpstream(_, ver string) bool {
+	e, ok := rpmver.Parse(ver)
+	return ok && e.Release != "" && !rpmOwnRE.MatchString(e.Release)
+}
+
 // rpmModule says the release is a module stream's build.
 func rpmModule(ver string) bool { return rpmModuleRE.MatchString(ver) }
 
@@ -128,7 +135,7 @@ var rhelData = &distroData{id: DistroRHEL, name: "Red Hat Enterprise Linux",
 	os: func(a Asset) string { return a.OS }, rel: rhelRelease, silenceAsks: true,
 	pkgOf: rpmPkgOf, release: rpmRelease, source: func(src string) string { return src },
 	own:      func(_, ver string, _ bool) bool { return rpmOwn(ver) },
-	upstream: func(_, ver string) bool { return !rpmOwn(ver) },
+	upstream: rpmUpstream,
 	applies: func(_, _, installed, fixed string) bool {
 		return rpmOwn(installed) && rpmModule(installed) == rpmModule(fixed)
 	},

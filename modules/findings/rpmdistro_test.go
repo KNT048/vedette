@@ -33,7 +33,9 @@ func TestCoverage_RedHatFamilyPackagesAreDecidedByTheirData(t *testing.T) {
 		pkg("s-glibc", "GNU", "glibc", "2.34", "0:2.34-200.el9", "glibc", "")}}
 	r7 := Asset{ID: "r-7", Name: "rhel7", OS: "Red Hat Enterprise Linux Server release 7.9 (Maipo)", Software: []Software{
 		pkg("s-glibc", "GNU", "glibc", "2.17", "0:2.17-326.el7_9", "glibc", "")}}
-	devices := []Asset{r92, r99, a99, cs9, r7}
+	r94 := Asset{ID: "r-94", Name: "rocky94", OS: "Rocky Linux release 9.4 (Blue Onyx)", Software: []Software{
+		pkg("s-glibc", "GNU", "glibc", "2.34", "", "glibc", "")}} // an rpm row with no full version (an agent that sent no release)
+	devices := []Asset{r92, r99, a99, cs9, r7, r94}
 
 	vuln := func(cve, cpe, end string, on bool, rows ...DistroFix) Vuln {
 		v := Vuln{CVE: cve, NVDAnswered: true, Origin: RangeNVD, Affected: []Affected{{CPE: cpe, Range: VersionRange{EndExcl: end}}}, Distro: rows,
@@ -65,6 +67,7 @@ func TestCoverage_RedHatFamilyPackagesAreDecidedByTheirData(t *testing.T) {
 		{name: "the feeds off: asked", device: "r-99", sw: "s-glibc", vuln: off, cause: CauseDistroSilent, detail: DistroNoData},
 		{name: "a module stream's build: the base fix is another build", device: "r-92", sw: "s-node", vuln: module, cause: CauseDistroSilent, detail: DistroOtherBuild},
 		{name: "a vendor's build: NVD's range", device: "r-92", sw: "s-nginx", vuln: vendor, by: RangeNVD, affect: true},
+		{name: "an rpm row with no full version: asked for it, not NVD's range", device: "r-94", sw: "s-glibc", vuln: looney, cause: CauseVersionNeeded, detail: UndecidedPackage},
 		{name: "CentOS Stream: no data", device: "c-9", sw: "s-glibc", vuln: looney, cause: CauseDistroSilent, detail: DistroNoData},
 		{name: "RHEL 7: no data", device: "r-7", sw: "s-glibc", vuln: looney, cause: CauseDistroSilent, detail: DistroNoData},
 	}

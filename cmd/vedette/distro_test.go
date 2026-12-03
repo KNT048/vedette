@@ -273,6 +273,18 @@ func TestFeedsInventoryDistros(t *testing.T) {
 	if got := distros(); got["alpine"] != nil {
 		t.Fatalf("the correction cleared: %v", got)
 	}
+	// Rocky Linux 9: the Red Hat family's feeds are needed for its rpm packages by binary name (case kept) and the major release
+	if _, err := s.d.Inventory.EnsureBox(ctx, inventory.BoxInfo{Hostname: "web-01", OS: "Rocky Linux release 9.4 (Blue Onyx)"}); err != nil {
+		t.Fatal(err)
+	}
+	rpm := inventory.SoftwareItem{Display: "NetworkManager", Vendor: "NetworkManager", Product: "NetworkManager", Version: "1.46.0", Confidence: 0.95,
+		Packaged: true, PkgVersion: "1:1.46.0-8.el9_4", PkgSource: "NetworkManager"}
+	if err := s.d.Inventory.UpsertSoftware(ctx, id, []inventory.SoftwareItem{rpm}, "osquery"); err != nil {
+		t.Fatal(err)
+	}
+	if got := distros(); !reflect.DeepEqual(got, map[string]map[string]bool{"rhel": {"NetworkManager": true}}) || !reflect.DeepEqual(rels["rhel"], map[string]bool{"9": true}) {
+		t.Fatalf("an agent's rpm package on Rocky Linux 9.4: %v %v", got, rels)
+	}
 }
 
 // End to end: alpine-osv's rows reach the matcher through findingsFeeds. gw-alpine (nmap's OpenSSH 10.2 on a device a person says runs

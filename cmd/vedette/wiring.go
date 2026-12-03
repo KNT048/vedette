@@ -134,6 +134,9 @@ func (a feedsInventory) Distros(ctx context.Context) (map[string]feeds.DistroDev
 		if findings.StatesAlpine(fa) { // fetched while a device states Alpine, even with no apk row yet
 			add(findings.DistroAlpine)
 		}
+		if findings.StatesRHEL(fa) { // fetched while a device states Red Hat's family, even with no rpm row yet
+			add(findings.DistroRHEL)
+		}
 		dist, rel, pkgs := findings.DevicePackages(fa)
 		if dist == "" {
 			continue
@@ -1781,8 +1784,9 @@ func catalogueChanged(cves []string, listed map[string]bool) bool {
 }
 
 // alpineWake wakes the feeds pull job when a device whose OS changed states Alpine Linux and alpine-osv is on but not loaded yet
-// (feeds' DistroLoading): the job pulls it at once, the gate (feedsInventory.Distros) now finding the device. Only a change of what the
-// matcher reads of the device (AssetEvent.Match) reads it, so a scan's routine updates cost nothing.
+// (feeds' DistroLoading), or states Red Hat's family (Red Hat Enterprise Linux, Rocky Linux, AlmaLinux) and its feeds are not loaded
+// yet: the job pulls it at once, the gate (feedsInventory.Distros) now finding the device. Only a change of what the matcher reads of
+// the device (AssetEvent.Match) reads it, so a scan's routine updates cost nothing.
 func alpineWake(d deps) func(ctx context.Context, data any) error {
 	return func(ctx context.Context, data any) error {
 		ev, ok := data.(inventory.AssetEvent)
@@ -1794,11 +1798,11 @@ func alpineWake(d deps) func(ctx context.Context, data any) error {
 			return nil
 		}
 		loading, err := st.DistroLoading(ctx)
-		if err != nil || !loading[feeds.DistroAlpine] {
+		if err != nil || !loading[feeds.DistroAlpine] && !loading[feeds.DistroRHEL] {
 			return err
 		}
 		a, ok, err := findingsInventory{d.Inventory}.MatchInput(ctx, ev.AssetID)
-		if err != nil || !ok || !findings.StatesAlpine(a) {
+		if err != nil || !ok || !(loading[feeds.DistroAlpine] && findings.StatesAlpine(a) || loading[feeds.DistroRHEL] && findings.StatesRHEL(a)) {
 			return err
 		}
 		d.Wake("feeds", "pull")

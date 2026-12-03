@@ -19,19 +19,19 @@ func TestBigCoreFollowsTheHostRAM(t *testing.T) {
 		meminfo string
 		want    bool
 	}{
-		"3.8 GiB":       {gib(3.8), false},
-		"5.6 GiB":       {gib(5.6), false},
-		"6.4 GiB":       {gib(6.4), false},
-		"exactly 6.5":   {gib(6.5), true},
-		"7.0 GiB":       {gib(7), true},
-		"7.4 GiB":       {gib(7.4), true},
-		"15.5 GiB":      {gib(15.5), true},
-		"empty":         {"", false},
-		"no MemTotal":   {"MemFree: 99999999 kB\n", false},
-		"not a number":  {"MemTotal: lots kB\n", false},
-		"no unit":       {"MemTotal: 99999999\n", false},
-		"huge garbage":  {"MemTotal: 99999999999999999999999 kB\n", false},
-		"negative":      {"MemTotal: -8388608 kB\n", false},
+		"3.8 GiB":      {gib(3.8), false},
+		"5.6 GiB":      {gib(5.6), false},
+		"6.4 GiB":      {gib(6.4), false},
+		"exactly 6.5":  {gib(6.5), true},
+		"7.0 GiB":      {gib(7), true},
+		"7.4 GiB":      {gib(7.4), true},
+		"15.5 GiB":     {gib(15.5), true},
+		"empty":        {"", false},
+		"no MemTotal":  {"MemFree: 99999999 kB\n", false},
+		"not a number": {"MemTotal: lots kB\n", false},
+		"no unit":      {"MemTotal: 99999999\n", false},
+		"huge garbage": {"MemTotal: 99999999999999999999999 kB\n", false},
+		"negative":     {"MemTotal: -8388608 kB\n", false},
 	} {
 		if got := bigCoreFor([]byte(tc.meminfo)); got != tc.want {
 			t.Errorf("%s: %t, want %t", name, got, tc.want)

@@ -176,7 +176,7 @@ func TestDefaultMaxHashingUnderTheCoreUnitMemoryLimit(t *testing.T) {
 
 func checkGateUnderUnit(t *testing.T, unit string) {
 	t.Helper()
-	golden, err := os.ReadFile(filepath.Join("..", "..", "host", "ops", "testdata", "units", unit))
+	golden, err := os.ReadFile(filepath.Join("..", "..", "host", "ops", "testdata", "units", unit)) //nolint:gosec // a golden unit file of this repository, named by the test
 	if err != nil {
 		t.Fatal(err)
 	}

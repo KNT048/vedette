@@ -67,7 +67,7 @@ func TestContract_FirstReportIsAskedEveryMinute(t *testing.T) {
 		snap("deb_packages", debRow("openssh-server", "1:9.6p1-3ubuntu13.5")), snap("rpm_packages")))
 	wantIntervals(t, "first report complete", w.intervals(key),
 		map[string]float64{"os_version": 3600, "interfaces": 3600, "system_info": 3600, "deb_packages": 3600, "rpm_packages": 3600, "programs": 3600})
-	if n := w.count(`SELECT count(*) FROM intake_osquery_nodes WHERE reported = 'os_version,system_info,interfaces,packages,hostname'`); n != 1 {
+	if n := w.count(`SELECT count(*) FROM intake_osquery_nodes WHERE reported = 'os,sys,if,pkg,host'`); n != 1 {
 		t.Fatalf("reported list not canonical: %d", n) // hostname: the enrolment name went in with the os row, before system_info (N52 W-2)
 	}
 

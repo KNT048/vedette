@@ -380,6 +380,19 @@ type findingsFeeds struct {
 	on    func() bool // whether the feeds module is on (MatchSet reads nothing while it is off); nil: on
 }
 
+// distroFirstLoad is feeds' DistroFirstLoad as findings reads it.
+func distroFirstLoad(ctx context.Context, st *feeds.Store) (map[string]findings.DistroLoad, error) {
+	got, err := st.DistroFirstLoad(ctx, time.Now())
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]findings.DistroLoad, len(got))
+	for d, l := range got {
+		out[d] = findings.DistroLoad{Fixed: l.Fixed, Statements: l.Statements}
+	}
+	return out, nil
+}
+
 // vulnCache keeps the last list for matching with the feeds stamp it was read under (a rematch of every
 // device read the 33k NVD rows once per device and ran out of time).
 type vulnCache struct {
@@ -676,6 +689,14 @@ func (a findingsFeeds) readVulnsOf(ctx context.Context, only []string) ([]findin
 	if err != nil {
 		return nil, err
 	}
+	kept, err := a.st.DistroKept(ctx, time.Now()) // what the distribution rows were kept for: a package outside it waits for the next pull
+	if err != nil {
+		return nil, err
+	}
+	first, err := distroFirstLoad(ctx, a.st) // a distribution whose first download is to come: its packages wait for it
+	if err != nil {
+		return nil, err
+	}
 	ids := make([]string, len(rows))
 	for i, v := range rows {
 		ids[i] = v.CVE
@@ -691,7 +712,7 @@ func (a findingsFeeds) readVulnsOf(ctx context.Context, only []string) ([]findin
 	out := make([]findings.Vuln, len(rows))
 	for i, v := range rows {
 		out[i] = findings.Vuln{CVE: v.CVE, Vendor: v.Vendor, Product: v.Product, Name: v.Name, Ransomware: v.Ransomware, Source: v.SourceID, HasTemplate: v.HasTemplate,
-			DistroLoading: loading, DistroOn: on, Stamp: stamps[v.CVE], UnlistedUnaffected: unaffected[v.CVE],
+			DistroLoading: loading, DistroOn: on, DistroKept: kept, DistroFirstLoad: first, Stamp: stamps[v.CVE], UnlistedUnaffected: unaffected[v.CVE],
 			VendorLists: vendorLists(lists[v.CVE])}
 		_, out[i].NVDAnswered = affected[v.CVE] // KevAffected has an entry, even empty, for every CVE NVD or the CVE record answered for
 		out[i].RangesFrom = rangesFrom(fromCVEOrg[v.CVE])
@@ -1151,6 +1172,14 @@ func (a findingsFeeds) catalogueEntries(ctx context.Context, scope findings.Matc
 	if err != nil {
 		return nil, err
 	}
+	kept, err := a.st.DistroKept(ctx, time.Now()) // what the distribution rows were kept for: a package outside it waits for the next pull
+	if err != nil {
+		return nil, err
+	}
+	first, err := distroFirstLoad(ctx, a.st) // a distribution whose first download is to come: its packages wait for it
+	if err != nil {
+		return nil, err
+	}
 	// any exploitation signal of any age: a distribution's "affected, no fix yet" of such a CVE is a finding, of any other a decided pair
 	signalled, err := a.st.ExploitationSignalled(ctx, cves)
 	if err != nil {
@@ -1163,7 +1192,7 @@ func (a findingsFeeds) catalogueEntries(ctx context.Context, scope findings.Matc
 		if len(rows) == 0 && !inCatalogue {
 			continue // not in the catalogue at all: nothing says anything about it, so it is not judged
 		}
-		v := findings.Vuln{CVE: cve, NVDAnswered: true, HasTemplate: safeCheckFor(cve), DistroLoading: loading, DistroOn: on, Origin: recordOrigin(rows), Stamp: stamps[cve],
+		v := findings.Vuln{CVE: cve, NVDAnswered: true, HasTemplate: safeCheckFor(cve), DistroLoading: loading, DistroOn: on, DistroKept: kept, DistroFirstLoad: first, Origin: recordOrigin(rows), Stamp: stamps[cve],
 			UnlistedUnaffected: unaffected[cve], Signalled: signalled[cve]}
 		complete := true
 		for _, r := range rows {

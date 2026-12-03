@@ -9,9 +9,10 @@
 # go-static, go-lint, go-test (4 shards, weighted by scripts/ci/testtime.tsv) and go-release run in parallel; web-verify runs the web
 # suite. go-static and go-lint each keep a rolling Go cache that only main saves.
 # A pull request tests only what it reaches: go-test the packages holding a changed file, their direct importers and the
-# guard packages whose tests read other packages' source (CHANGED_BASE, scripts/ci Affected, guardPackages), web-verify the vitest tests of the changed files (make verify-web-pr, no build). There is
-# no merge queue: a green PR is squash-merged, and the push to main runs the full suite, Go and web, on the merged
-# tree (main red: revert or fix at once); that run also saves main's Go caches.
+# guard packages whose tests read other packages' source (CHANGED_BASE, scripts/ci Affected, guardPackages), web-verify the vitest tests of the changed files (make verify-web-pr, no build). A
+# green PR enters GitHub's merge queue (auto-merge): the queue runs the full suite, Go and web, on the tree the PR makes with
+# main and the PRs queued before it, and merges only when that run is green, so no branch has to be brought up to date by
+# hand. The push to main runs the full suite again and saves main's Go caches.
 # go-test runs -race in the daily run only: pull requests and pushes to main run without it,
 # and skip the slow and quarantined tests of scripts/ci/skip-tests.txt, which only the daily run runs.
 # The daily schedule runs everything twice, uncached and shuffled (-count=2 -shuffle=on), and its failed tests go to
@@ -22,6 +23,7 @@ name: ci
 
 on:
   pull_request:
+  merge_group: # GitHub's merge queue: the full suite on the merged tree
   push:
     branches: [main]
   schedule:

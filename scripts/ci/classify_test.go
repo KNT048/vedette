@@ -47,7 +47,8 @@ func TestDecide(t *testing.T) {
 		"diff failed":        {"pull_request", nil, false, all},
 		"push docs only":     {"push", []string{"docs/ROADMAP.md"}, true, Outputs{Go: true, Tests: true, Web: true, WebAll: true}}, // main runs the full suite
 		"dispatch":           {"workflow_dispatch", nil, false, all},
-		"unknown event":      {"merge_group", []string{"docs/a.md"}, true, all},
+		"merge queue":        {"merge_group", []string{"docs/a.md"}, true, Outputs{Go: true, Tests: true, Web: true, WebAll: true}}, // the merged tree runs the full suite
+		"unknown event":      {"repository_dispatch", []string{"docs/a.md"}, true, all},
 		"schedule":           {"schedule", []string{"core/a.go"}, true, Outputs{Go: true, Tests: true, Web: true, WebAll: true, Vuln: true, Audit: true}},
 	} {
 		t.Run(name, func(t *testing.T) {

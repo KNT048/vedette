@@ -1,0 +1,6 @@
+The three RHSA-*.json files here are records of OSV.dev's Red Hat ecosystem
+(https://osv-vulnerabilities.storage.googleapis.com/Red%20Hat/all.zip), as served on 2026-12-03, unmodified; only the file names
+have their ':' written as '_' (the archive names them "RHSA-2021:0218.json"), so they can be checked out on every system.
+Red Hat security data, (c) Red Hat, Inc., licensed CC BY 4.0 (https://access.redhat.com/security/data,
+https://creativecommons.org/licenses/by/4.0/), via OSV.dev.
+Used only as a test fixture of modules/feeds (ParseRedHatOSV). See THIRD_PARTY_NOTICES.md.

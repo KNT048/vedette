@@ -11,6 +11,7 @@ import (
 	"io"
 	"net/url"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -18,6 +19,7 @@ import (
 
 	"github.com/knt048/vedette/core/apkver"
 	"github.com/knt048/vedette/core/debver"
+	"github.com/knt048/vedette/core/rpmver"
 )
 
 // Distribution backport data. Ubuntu and Debian fix their packages without changing the upstream version, so a
@@ -36,6 +38,10 @@ import (
 //   - alpine-osv: OSV.dev's Alpine ecosystem (all.zip, one OSV record per CVE converted from Alpine's secdb), every Alpine
 //     branch OSV lists in one file: a "fixed" event is the first fixed apk release of the source package on that branch, "0" not
 //     affected. Pulled only while a device states Alpine (the inventory gate without a first pull).
+//   - redhat-osv and alma-osv: OSV.dev's Red Hat and AlmaLinux ecosystems (all.zip, one OSV record per advisory: RHSA/RHBA/RHEA,
+//     ALSA/ALBA/ALEA), the mainline RHEL 8 and 9 streams and AlmaLinux 8 and 9: a "fixed" event is the binary package's fixed
+//     epoch:version-release in that major release (ParseRedHatOSV). Both answer for the one distribution id DistroRHEL (Red Hat
+//     Enterprise Linux and its rebuilds Rocky Linux and AlmaLinux), and are pulled only while a device states one of them.
 //
 // Each file covers every release, so a pull names none of the releases the customer runs. A row is only ever a status token the
 // source states for that release and source package; silence (no statement) is never read as "not affected".
@@ -43,6 +49,9 @@ const (
 	DistroUbuntu = "ubuntu"
 	DistroDebian = "debian"
 	DistroAlpine = "alpine"
+	// DistroRHEL is Red Hat Enterprise Linux and the rebuilds that ship its packages under the same names and versions (Rocky Linux,
+	// AlmaLinux): rows of release "8" or "9" (the major release), keyed by the binary rpm package name, case kept ("NetworkManager").
+	DistroRHEL = "rhel"
 
 	DistroFixed       = "fixed"
 	DistroNotAffected = "not_affected"
@@ -58,6 +67,8 @@ const (
 	ubuntuVEXFeedID     = "ubuntu-vex"
 	debianTrackerFeedID = "debian-tracker"
 	alpineOSVFeedID     = "alpine-osv"
+	redhatOSVFeedID     = "redhat-osv"
+	almaOSVFeedID       = "alma-osv"
 
 	// distroMaxBytes bounds what a source sends, counted after the transport's gzip decoding: on 2026-11-14 the OSV
 	// archive was 63 MB, the VEX archive 79 MB and the Debian JSON 90 MB (15 MB gzip).
@@ -84,11 +95,35 @@ const (
 	alpineMaxRelease = 100
 )
 
+// zipLimits bounds one zip archive of OSV.dev (eachZipEntry): the archive is read whole into memory (a zip's directory is at its
+// end), so every bound is a few times what the archive held when it was measured.
+type zipLimits struct {
+	maxBytes    int64  // the archive
+	maxFiles    int    // files its end record may list
+	maxDir      int    // bytes of central directory, read from the end record before the zip reader parses it
+	maxEntry    int64  // one file unpacked
+	maxUnpacked int64  // the files read, unpacked together
+	record      string // what a file of the archive is, for the error of an archive with none: "an OSV record of a CVE (ALPINE-CVE-….json)"
+	key         string // what a file name names (submatch 1): "" for a CVE, "advisory"
+}
+
+var (
+	alpineZipLimits = zipLimits{maxBytes: alpineMaxBytes, maxFiles: alpineMaxFiles, maxDir: alpineMaxDir, maxEntry: alpineMaxEntry, maxUnpacked: alpineMaxUnpacked,
+		record: "an OSV record of a CVE (ALPINE-CVE-….json)"}
+	// redhatZipLimits: OSV.dev's Red Hat all.zip on 2026-12-03 was 29 MB, 26,236 files (one per advisory), 297 MB unpacked, the largest file
+	// 1.25 MB. Every file is read (an advisory's file name names no CVE).
+	redhatZipLimits = zipLimits{maxBytes: 64 << 20, maxFiles: 60_000, maxDir: 16 << 20, maxEntry: 4 << 20, maxUnpacked: 640 << 20,
+		record: "an OSV record of a Red Hat advisory (RHSA-….json)", key: "advisory"}
+	// almaZipLimits: OSV.dev's AlmaLinux all.zip on 2026-12-03 was 7.3 MB, 6,915 files, 40 MB unpacked, the largest file 184 KB.
+	almaZipLimits = zipLimits{maxBytes: 32 << 20, maxFiles: 20_000, maxDir: 8 << 20, maxEntry: 1 << 20, maxUnpacked: 128 << 20,
+		record: "an OSV record of an AlmaLinux advisory (ALSA-….json)", key: "advisory"}
+)
+
 // DistroFix is what one distribution says about one CVE in one source package of one release.
 type DistroFix struct {
-	Distro  string // DistroUbuntu, DistroDebian or DistroAlpine
-	Release string // "24.04", "12", "3.23" (an Alpine branch)
-	Package string // the source package
+	Distro  string // DistroUbuntu, DistroDebian, DistroAlpine or DistroRHEL
+	Release string // "24.04", "12", "3.23" (an Alpine branch), "9" (a RHEL major release)
+	Package string // the source package (DistroRHEL: the binary rpm package)
 	CVE     string
 	Status  string // DistroFixed, DistroNotAffected, DistroOpen or DistroTriage
 	Fixed   string // the first fixed version (DistroFixed), "" otherwise
@@ -214,7 +249,24 @@ var (
 	alpineEcosystemRE = regexp.MustCompile(`^Alpine:v([0-9]{1,2}\.[0-9]{1,3})$`)
 	// apkPackageRE is an Alpine (source) package name.
 	apkPackageRE = regexp.MustCompile(`^[a-z0-9][a-z0-9+._-]{0,99}$`)
-	vexEntryRE   = regexp.MustCompile(`^vex/cve/[0-9]{4}/(CVE-[0-9]{4}-[0-9]{4,})\.json$`)
+	// rpmPackageRE is an rpm package name as Red Hat and AlmaLinux write it, case kept ("NetworkManager", "libX11"); the inventory's
+	// rule for an rpm package (inventory's pkgSourceRE).
+	rpmPackageRE = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9+._-]{0,99}$`)
+	// redhatEntryRE is a file of OSV.dev's Red Hat all.zip: one record per advisory, "RHSA-2023:6290.json" (also RHBA, RHEA; the
+	// oldest have three digits: "RHSA-2003:315.json").
+	redhatEntryRE = regexp.MustCompile(`^(RH[SBE]A-[0-9]{4}:[0-9]{3,7})\.json$`)
+	// redhatEcosystemRE is the OSV ecosystem of a mainline stream of RHEL 8 or 9: "Red Hat:enterprise_linux:9::appstream" (baseos, crb,
+	// realtime, …). Extended support streams (EUS, AUS, E4S, TUS: "Red Hat:rhel_eus:9.4::baseos"), RHEL 10 (named by minor release),
+	// older releases and other products are not read.
+	redhatEcosystemRE = regexp.MustCompile(`^Red Hat:enterprise_linux:(8|9)::[a-z_]+$`)
+	// almaEntryRE is a file of OSV.dev's AlmaLinux all.zip: "ALSA-2024:0001.json" (also ALBA, ALEA), and AlmaLinux's own advisories
+	// published before Red Hat's, "ALSA-2026:A001.json".
+	almaEntryRE = regexp.MustCompile(`^(AL[SBE]A-[0-9]{4}:A?[0-9]{3,7})\.json$`)
+	// almaEcosystemRE is the OSV ecosystem of an AlmaLinux major release: "AlmaLinux:9".
+	almaEcosystemRE = regexp.MustCompile(`^AlmaLinux:(8|9)$`)
+	// cveIDRE is a CVE id as feeds_distro_fix stores it.
+	cveIDRE    = regexp.MustCompile(`^CVE-[0-9]{4}-[0-9]{4,20}$`)
+	vexEntryRE = regexp.MustCompile(`^vex/cve/[0-9]{4}/(CVE-[0-9]{4}-[0-9]{4,})\.json$`)
 )
 
 // errNotDistroFile is the error of a body that is not the expected archive or JSON.
@@ -382,27 +434,28 @@ func eachTarEntry(r io.Reader, re *regexp.Regexp, want func(string) bool, tl *ta
 	}
 }
 
-// eachZipEntry reads a zip archive whole (at most alpineMaxBytes; its directory is at its end) and calls fn once for each CVE that has
-// exactly one file whose name matches re and that want accepts (submatch 1), with the CVE and the file (at most alpineMaxEntry bytes;
-// a bigger one is rejected with its CVE). Two files of one CVE reject that CVE. The end record is read first, so
-// a directory of more than alpineMaxFiles files or alpineMaxDir bytes is refused before the zip reader parses it (L2). An archive
-// where no file name matches re fails (L10: a format change never stores nothing), as do a cut or damaged archive, a file whose
-// checksum fails, or files that unpack past alpineMaxUnpacked together: the whole pull fails, never a smaller list.
-func eachZipEntry(r io.Reader, re *regexp.Regexp, want func(string) bool, tl *tally, fn func(cve string, body io.Reader) error) error {
+// eachZipEntry reads a zip archive whole (at most lim.maxBytes; its directory is at its end) and calls fn once for each key that has
+// exactly one file whose name matches re and that want accepts (submatch 1: the CVE of an Alpine record, the advisory of a Red Hat or
+// AlmaLinux one), with the key and the file (at most lim.maxEntry bytes; a bigger one is rejected with its key). Two files of one key
+// reject that key. The end record is read first, so a directory of more than lim.maxFiles files or lim.maxDir bytes is refused
+// before the zip reader parses it (L2). An archive where no file name matches re fails (L10: a format change never stores nothing),
+// as do a cut or damaged archive, a file whose checksum fails, or files that unpack past lim.maxUnpacked together: the whole pull
+// fails, never a smaller list. One file is held unpacked at a time.
+func eachZipEntry(r io.Reader, re *regexp.Regexp, lim zipLimits, want func(string) bool, tl *tally, fn func(key string, body io.Reader) error) error {
 	body := &bodyErr{r: r}
-	data, err := io.ReadAll(io.LimitReader(body, alpineMaxBytes+1))
+	data, err := io.ReadAll(io.LimitReader(body, lim.maxBytes+1))
 	switch {
 	case err != nil:
 		return body.or(err)
-	case len(data) > alpineMaxBytes:
-		return fail(ErrTooLarge, "The archive is larger than %d MiB; Vedette would skip it.", alpineMaxBytes>>20)
+	case int64(len(data)) > lim.maxBytes:
+		return fail(ErrTooLarge, "The archive is larger than %d MiB; Vedette would skip it.", lim.maxBytes>>20)
 	}
 	files, dir, ok := zipEnd(data)
 	switch {
 	case !ok:
 		return body.or(errNotDistroFile("a zip archive"))
-	case files > alpineMaxFiles || dir > alpineMaxDir:
-		return fail(ErrBadSample, "The archive lists %d files in %d bytes; Vedette reads at most %d files in %d MiB.", files, dir, alpineMaxFiles, alpineMaxDir>>20)
+	case files > lim.maxFiles || dir > lim.maxDir:
+		return fail(ErrBadSample, "The archive lists %d files in %d bytes; Vedette reads at most %d files in %d MiB.", files, dir, lim.maxFiles, lim.maxDir>>20)
 	}
 	zr, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
 	if err != nil {
@@ -416,7 +469,7 @@ func eachZipEntry(r io.Reader, re *regexp.Regexp, want func(string) bool, tl *ta
 		}
 	}
 	if named == 0 {
-		return fail(ErrBadSample, "No file of the archive is an OSV record of a CVE (ALPINE-CVE-….json); OSV.dev may have changed its format.")
+		return fail(ErrBadSample, "No file of the archive is %s; OSV.dev may have changed its format.", lim.record)
 	}
 	var unpacked int64
 	for row, f := range zr.File {
@@ -425,28 +478,28 @@ func eachZipEntry(r io.Reader, re *regexp.Regexp, want func(string) bool, tl *ta
 			continue
 		}
 		switch n := count[m[1]]; {
-		case n == 0: // the CVE's second file, already rejected with the first
+		case n == 0: // the key's second file, already rejected with the first
 			continue
 		case n > 1:
-			tl.reject(row+1, "%s: more than one file of the same CVE", m[1])
+			tl.reject(row+1, "%s: more than one file of the same "+cmp.Or(lim.key, "CVE"), m[1])
 			count[m[1]] = 0
 			continue
 		}
-		if f.UncompressedSize64 > alpineMaxEntry {
-			tl.reject(row+1, "%s: larger than 1 MiB", m[1])
+		if f.UncompressedSize64 > uint64(lim.maxEntry) { //nolint:gosec // maxEntry is a positive constant of zipLimits
+			tl.reject(row+1, "%s: larger than "+strconv.FormatInt(lim.maxEntry>>20, 10)+" MiB", m[1])
 			continue
 		}
 		rc, err := f.Open()
 		if err != nil {
 			return errNotDistroFile("a complete zip archive")
 		}
-		b, err := io.ReadAll(io.LimitReader(rc, alpineMaxEntry+1))
+		b, err := io.ReadAll(io.LimitReader(rc, lim.maxEntry+1))
 		_ = rc.Close()
-		if err != nil || len(b) > alpineMaxEntry { // the zip reader checks the size and checksum at the end of the file
+		if err != nil || int64(len(b)) > lim.maxEntry { // the zip reader checks the size and checksum at the end of the file
 			return errNotDistroFile("a complete zip archive")
 		}
-		if unpacked += int64(len(b)); unpacked > alpineMaxUnpacked {
-			return fail(errUnpackedTooLarge, "The archive's records unpack to more than %d MiB; Vedette would skip it.", alpineMaxUnpacked>>20)
+		if unpacked += int64(len(b)); unpacked > lim.maxUnpacked {
+			return fail(errUnpackedTooLarge, "The archive's records unpack to more than %d MiB; Vedette would skip it.", lim.maxUnpacked>>20)
 		}
 		if err := fn(m[1], bytes.NewReader(b)); err != nil {
 			return err
@@ -600,7 +653,7 @@ func ParseAlpineOSV(r io.Reader, want DistroWant) (DistroResult, error) {
 	tl := newTally()
 	var out []DistroFix
 	row := 0
-	err := eachZipEntry(r, alpineEntryRE, want.CVE, tl, func(cve string, body io.Reader) error {
+	err := eachZipEntry(r, alpineEntryRE, alpineZipLimits, want.CVE, tl, func(cve string, body io.Reader) error {
 		row++
 		var rec osvRecord
 		if err := json.NewDecoder(body).Decode(&rec); err != nil || rec.ID != "ALPINE-"+cve {
@@ -677,6 +730,179 @@ func preferAlpine(f, old DistroFix) bool {
 	a, _ := apkver.Parse(f.Fixed)
 	b, _ := apkver.Parse(old.Fixed)
 	return apkver.Compare(a, b) > 0
+}
+
+// rpmOSV is one of OSV.dev's archives of an rpm distribution that answers for DistroRHEL: Red Hat's own advisories, or AlmaLinux's.
+type rpmOSV struct {
+	name      string         // "Red Hat", "AlmaLinux": in the error of an archive that names no package of a kept release
+	entry     *regexp.Regexp // a file of the archive; submatch 1 is the advisory, the record's id
+	ecosystem *regexp.Regexp // a kept ecosystem; submatch 1 is the major release
+	limits    zipLimits
+}
+
+var (
+	redhatOSV = rpmOSV{name: "Red Hat Enterprise Linux", entry: redhatEntryRE, ecosystem: redhatEcosystemRE, limits: redhatZipLimits}
+	almaOSV   = rpmOSV{name: "AlmaLinux", entry: almaEntryRE, ecosystem: almaEcosystemRE, limits: almaZipLimits}
+)
+
+// rpmOSVRecord is what the rpm readers decode of an OSV record of an advisory: its CVEs are in upstream and related.
+type rpmOSVRecord struct {
+	ID        string   `json:"id"`
+	Withdrawn string   `json:"withdrawn"`
+	Upstream  []string `json:"upstream"`
+	Related   []string `json:"related"`
+	Affected  []struct {
+		Package struct {
+			Ecosystem string `json:"ecosystem"`
+			Name      string `json:"name"`
+		} `json:"package"`
+		Ranges []struct {
+			Events []struct {
+				Fixed string `json:"fixed"`
+			} `json:"events"`
+		} `json:"ranges"`
+	} `json:"affected"`
+}
+
+// cves is the record's CVEs, upstream and related together, each once; an id that is not a CVE ("GO-2024-2687") is left out.
+func (rec rpmOSVRecord) cves() []string {
+	var out []string
+	for _, c := range slices.Concat(rec.Upstream, rec.Related) {
+		if cveIDRE.MatchString(c) && !slices.Contains(out, c) {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
+// ParseRedHatOSV reads OSV.dev's Red Hat all.zip (parseRPMOSV): the fixed versions of RHEL 8 and 9's mainline streams.
+func ParseRedHatOSV(r io.Reader, want DistroWant) (DistroResult, error) {
+	return parseRPMOSV(r, want, redhatOSV)
+}
+
+// ParseAlmaOSV reads OSV.dev's AlmaLinux all.zip (parseRPMOSV): the fixed versions of AlmaLinux 8 and 9.
+func ParseAlmaOSV(r io.Reader, want DistroWant) (DistroResult, error) {
+	return parseRPMOSV(r, want, almaOSV)
+}
+
+// parseRPMOSV reads one of OSV.dev's archives of advisories of an rpm distribution (one record per advisory, its CVEs in upstream and
+// related) and keeps, for the CVEs of want (DistroWant.Row: every row of a CVE of the CISA list, and of a tier CVE the rows of the
+// binary packages the devices run in the releases they run), the fixed epoch:version-release of each binary package of each major
+// release (Status DistroFixed, Package the binary rpm name as written, case kept). Only the ecosystems of src.ecosystem are read
+// (RHEL 8 and 9's mainline streams, AlmaLinux 8 and 9): any other is skipped, and a record that lists none is not an error (most of
+// Red Hat's records are about other products or extended support streams). Debug packages (-debuginfo, -debugsource) are skipped:
+// no server runs them. A package name or fixed version rpm would not write (rpmver, with a release; at most 100 characters) drops
+// its row only, counted. A withdrawn record keeps nothing.
+//
+// Several advisories can fix one CVE in one package of one release (a module stream and the plain package, a later rebuild): one
+// row remains per release, package and CVE. A fix of the plain package ("2.34-60.el9_2.7") wins over a module stream's build (a
+// release with "module+el" or "module_el"): a module build is another line of the package, and a device runs the plain package unless
+// it enabled the stream. Of two fixes of the same kind the lower version in rpm order is kept: the first build that has the fix.
+// An archive with no fixed version of a kept release's package for any CVE at all fails the pull (a format change never stores
+// nothing).
+func parseRPMOSV(r io.Reader, want DistroWant, src rpmOSV) (DistroResult, error) {
+	tl := newTally()
+	type key struct{ release, pkg, cve string }
+	got := map[key]DistroFix{}
+	stated, row := 0, 0
+	err := eachZipEntry(r, src.entry, src.limits, func(string) bool { return true }, tl, func(adv string, body io.Reader) error {
+		row++
+		var rec rpmOSVRecord
+		if err := json.NewDecoder(body).Decode(&rec); err != nil || rec.ID != adv {
+			tl.reject(row, "%s: not an OSV record of this advisory", adv)
+			return nil
+		}
+		if rec.Withdrawn != "" { // OSV.dev withdrew it: no claim about any package
+			tl.Accepted++
+			return nil
+		}
+		cves := rec.cves()
+		type pair struct{ release, pkg string }
+		fixes := map[pair]string{}
+		for _, a := range rec.Affected {
+			m := src.ecosystem.FindStringSubmatch(a.Package.Ecosystem)
+			name := a.Package.Name
+			if m == nil || strings.HasSuffix(name, "-debuginfo") || strings.HasSuffix(name, "-debugsource") {
+				continue
+			}
+			for _, rg := range a.Ranges {
+				for _, e := range rg.Events {
+					switch {
+					case e.Fixed == "":
+						continue
+					case !rpmPackageRE.MatchString(name):
+						tl.reject(row, "%s: package %s is not an rpm package name", adv, name)
+						continue
+					case !rpmFixed(e.Fixed):
+						tl.reject(row, "%s: version %s is not an rpm epoch:version-release", adv, e.Fixed)
+						continue
+					}
+					if len(cves) > 0 {
+						stated++
+					}
+					p := pair{m[1], name}
+					if old, ok := fixes[p]; !ok || preferRPM(e.Fixed, old) {
+						fixes[p] = e.Fixed
+					}
+				}
+			}
+		}
+		if len(fixes) > distroMaxRowsPerCVE {
+			tl.reject(row, "%s: more than 20,000 packages", adv)
+			return nil
+		}
+		for _, c := range cves {
+			for p, fixed := range fixes {
+				if !want.Row(c, p.release, p.pkg) {
+					continue
+				}
+				k := key{p.release, p.pkg, c}
+				if old, ok := got[k]; ok && !preferRPM(fixed, old.Fixed) {
+					continue
+				}
+				got[k] = DistroFix{Distro: DistroRHEL, Release: p.release, Package: p.pkg, CVE: c, Status: DistroFixed, Fixed: fixed}
+			}
+		}
+		tl.Accepted++
+		return nil
+	})
+	if err != nil {
+		return DistroResult{}, err
+	}
+	if stated == 0 {
+		return DistroResult{}, fail(ErrBadSample, "No record of the archive gives a fixed version of a %s 8 or 9 package for a CVE; OSV.dev may have changed its format.", src.name)
+	}
+	out := make([]DistroFix, 0, len(got))
+	for _, f := range got {
+		out = append(out, f)
+	}
+	slices.SortFunc(out, func(a, b DistroFix) int {
+		return cmp.Or(cmp.Compare(a.CVE, b.CVE), cmp.Compare(a.Release, b.Release), cmp.Compare(a.Package, b.Package))
+	})
+	return DistroResult{Rows: out, Stats: tl.stats()}, nil
+}
+
+// rpmFixed says whether v is a fixed version a row keeps: an rpm epoch:version-release (the epoch may be left out: AlmaLinux writes
+// none for epoch 0) with a release, at most 100 characters (feeds_distro_fix.fixed_version), as written.
+func rpmFixed(v string) bool {
+	e, ok := rpmver.Parse(v)
+	return ok && e.Release != "" && len(v) <= alpineMaxRelease && strings.TrimSpace(v) == v
+}
+
+// rpmModuleBuild says whether an rpm fixed version is a build of a module stream ("8.0.26-1.module+el8.4.0+10400+…",
+// AlmaLinux "…module_el8.4.0+…").
+func rpmModuleBuild(v string) bool {
+	return strings.Contains(v, "module+el") || strings.Contains(v, "module_el")
+}
+
+// preferRPM says whether fixed version f replaces old for the same release, package and CVE: the plain package's fix over a module
+// stream's, then the lower version in rpm order (both are valid: checked before).
+func preferRPM(f, old string) bool {
+	if fm, om := rpmModuleBuild(f), rpmModuleBuild(old); fm != om {
+		return !fm
+	}
+	c, _ := rpmver.CompareStrings(f, old)
+	return c < 0
 }
 
 // preferFix says whether f replaces old for the same release and package: a public fix over a Pro-only one, then the

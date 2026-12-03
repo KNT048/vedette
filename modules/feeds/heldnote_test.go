@@ -124,7 +124,7 @@ func fillHeld(t *testing.T, db *store.DB) {
 		if _, err := applyAffected(t.Context(), tx, map[string][]AffectedRow{"CVE-2026-0002": {{CPE: "cpe:2.3:a:acme:portal:*:*:*:*:*:*:*:*", EndExcl: "3.0"}}}, false, epoch0); err != nil {
 			return err
 		}
-		for _, id := range []string{ubuntuOSVFeedID, ubuntuVEXFeedID, debianTrackerFeedID, alpineOSVFeedID} {
+		for _, id := range []string{ubuntuOSVFeedID, ubuntuVEXFeedID, debianTrackerFeedID, alpineOSVFeedID, redhatOSVFeedID, almaOSVFeedID} {
 			if _, err := tx.ExecContext(t.Context(), `INSERT INTO feeds_distro_fix (source_id, distro, release, package, cve, status, fixed_version) VALUES
 (?1, 'debian', '12', 'openssh', 'CVE-2026-0001', 'fixed', '1.1'), (?1, 'debian', '13', 'openssh', 'CVE-2026-0001', 'fixed', '1.2'), (?1, 'debian', '12', 'curl', 'CVE-2025-1111', 'fixed', '8.0')`, id); err != nil {
 				return err

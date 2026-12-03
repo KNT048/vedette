@@ -33,11 +33,11 @@ func TestDistroPlanLoading(t *testing.T) {
 		return l
 	}
 	const ok = `last_success = '2026-11-05T11:00:00.000Z', status = 'ok', failures = 0`
-	for _, id := range []string{alpineOSVFeedID, debianTrackerFeedID, ubuntuOSVFeedID, ubuntuVEXFeedID} {
+	for _, id := range []string{alpineOSVFeedID, debianTrackerFeedID, ubuntuOSVFeedID, ubuntuVEXFeedID, redhatOSVFeedID, almaOSVFeedID} {
 		set(id, `enabled = 1`)
 	}
-	// never pulled: all three the plan reads are loading
-	if got := loading(); !maps.Equal(got, map[string]bool{DistroAlpine: true, DistroDebian: true, DistroUbuntu: true}) {
+	// never pulled: every distribution the plan reads is loading
+	if got := loading(); !maps.Equal(got, map[string]bool{DistroAlpine: true, DistroDebian: true, DistroUbuntu: true, DistroRHEL: true}) {
 		t.Fatalf("never pulled: %v", got)
 	}
 	// a pull that completed and stored zero rows: loaded, for good
@@ -105,7 +105,7 @@ func TestDistroOn(t *testing.T) {
 		}
 		return l
 	}
-	for _, id := range []string{alpineOSVFeedID, debianTrackerFeedID, ubuntuOSVFeedID, ubuntuVEXFeedID} {
+	for _, id := range []string{alpineOSVFeedID, debianTrackerFeedID, ubuntuOSVFeedID, ubuntuVEXFeedID, redhatOSVFeedID, almaOSVFeedID} {
 		set(id, `enabled = 0`)
 	}
 	if got := on(); len(got) != 0 {
@@ -119,6 +119,20 @@ func TestDistroOn(t *testing.T) {
 	set(debianTrackerFeedID, `enabled = 1, last_success = NULL, status = 'error', failures = 6`)
 	if got := on(); got[DistroDebian] {
 		t.Fatalf("a Debian feed given up is on: %v", got)
+	}
+	// RHEL decides its packages while one of its two feeds is on and loaded or loading (its silence is a question, not NVD's ranges)
+	set(almaOSVFeedID, `enabled = 1`) // never pulled: loading
+	if got := on(); !got[DistroRHEL] {
+		t.Fatalf("alma-osv loading: %v", got)
+	}
+	set(almaOSVFeedID, `enabled = 1, last_success = NULL, status = 'error', failures = 6`)
+	set(redhatOSVFeedID, `enabled = 1, last_success = '2026-11-05T11:00:00.000Z', status = 'ok', failures = 0`)
+	if got := on(); !got[DistroRHEL] {
+		t.Fatalf("redhat-osv loaded, alma-osv given up: %v", got)
+	}
+	set(redhatOSVFeedID, `enabled = 0`)
+	if got := on(); got[DistroRHEL] {
+		t.Fatalf("redhat-osv off, alma-osv given up: %v", got)
 	}
 }
 
@@ -140,7 +154,7 @@ func TestDistroOnNeedsAFeedThatSaysAffected(t *testing.T) {
 		}
 		return l
 	}
-	for _, id := range []string{alpineOSVFeedID, debianTrackerFeedID, ubuntuOSVFeedID, ubuntuVEXFeedID} {
+	for _, id := range []string{alpineOSVFeedID, debianTrackerFeedID, ubuntuOSVFeedID, ubuntuVEXFeedID, redhatOSVFeedID, almaOSVFeedID} {
 		set(id, `enabled = 0`)
 	}
 	set(ubuntuVEXFeedID, `enabled = 1`) // never pulled: loading

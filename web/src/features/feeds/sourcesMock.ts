@@ -28,6 +28,9 @@ const DEFS: Def[] = [
   { id: 'debian-tracker', name: 'Debian security tracker', kind: 'vulnerabilities', format: 'json', url: 'https://security-tracker.debian.org/tracker/data/json', license: 'Debian Security Tracker data; no licence stated. Attributed, not redistributed.', records: 899 },
   // Alpine says which apk release fixes an exploited CVE, per branch (OSV.dev's conversion of Alpine's secdb); fetched only while a device states Alpine
   { id: 'alpine-osv', name: 'Alpine fixed versions', kind: 'vulnerabilities', format: 'json', url: 'https://osv-vulnerabilities.storage.googleapis.com/Alpine/all.zip', license: 'CC BY-SA 4.0, Alpine Linux security database, converted by OSV.dev.', records: 1472 },
+  // Red Hat and AlmaLinux say which rpm build fixes a CVE, per major release (RHEL 8 and 9, also read for Rocky Linux); fetched only while a device states one of them
+  { id: 'redhat-osv', name: 'Red Hat fixed versions', kind: 'vulnerabilities', format: 'json', url: 'https://osv-vulnerabilities.storage.googleapis.com/Red%20Hat/all.zip', license: 'CC BY 4.0, Red Hat security data (https://access.redhat.com/security/data), converted by OSV.dev.', records: 6904 },
+  { id: 'alma-osv', name: 'AlmaLinux fixed versions', kind: 'vulnerabilities', format: 'json', url: 'https://osv-vulnerabilities.storage.googleapis.com/AlmaLinux/all.zip', license: 'MIT, AlmaLinux errata (https://errata.almalinux.org), converted by OSV.dev.', records: 5321 },
   { id: 'windows-releases', name: 'Windows releases', kind: 'vulnerabilities', format: 'lines', url: 'https://learn.microsoft.com/en-us/windows/release-health/windows11-release-information', license: "Facts from Microsoft's public Windows release information pages, Microsoft Terms of Use. Not endorsed by Microsoft.", records: 6 },
   // Vendor statements per release line (which lines a CVE affects), and release-line support and first release dates (never a CVE verdict on their own)
   { id: 'oracle-cpu-csaf', name: 'Oracle release lines', kind: 'vulnerabilities', format: 'json', url: 'https://www.oracle.com/a/tech/docs/security-alerts/oracle-cpu-csaf-rss.xml', license: 'Oracle Critical Patch Update, Critical Security Patch Update and Security Alert CSAF documents (TLP:WHITE), Oracle Terms of Use. Facts only: CVE ids, release lines and the newest affected release; no text is kept.', records: 348 },
@@ -79,6 +82,8 @@ const HELD: Record<string, string> = {
   'ubuntu-osv': 'Counts one record per package, release and CVE: 312 exploited CVEs and 1,204 other CVEs of the packages your devices run.',
   'ubuntu-vex': 'Counts one record per package, release and CVE: 401 exploited CVEs.',
   'alpine-osv': 'Counts one record per package, release and CVE: 288 exploited CVEs.',
+  'redhat-osv': 'Counts one record per package, release and CVE: 241 exploited CVEs.',
+  'alma-osv': 'Counts one record per package, release and CVE: 236 exploited CVEs.',
   'oracle-cpu-csaf': 'Per release line, 186 catalogue CVEs (1,216 line statements).',
   'nodejs-security-wg': 'Per release line, 160 catalogue CVEs (412 line statements).',
   'endoflife-date': 'Support dates of 23 release lines, to tell which lines a vendor still assesses; first release days of 4,812 release lines named by CPE, one fact of a not-affected proof. Never a CVE verdict on its own.',

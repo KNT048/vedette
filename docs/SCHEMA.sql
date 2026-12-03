@@ -555,18 +555,6 @@ CREATE TABLE feeds_winrel_update (
     PRIMARY KEY (build, server, rev)
 ) WITHOUT ROWID;
 
-CREATE TABLE "feeds_distro_fix" (
-    source_id     TEXT    NOT NULL REFERENCES feeds_source (id) ON DELETE CASCADE,
-    distro        TEXT    NOT NULL CHECK (distro IN ('ubuntu', 'debian', 'alpine')),
-    release       TEXT    NOT NULL CHECK (length(release) BETWEEN 1 AND 8 AND release NOT GLOB '*[^0-9.]*'),
-    package       TEXT    NOT NULL CHECK (length(package) BETWEEN 1 AND 100),
-    cve           TEXT    NOT NULL CHECK (cve GLOB 'CVE-[0-9][0-9][0-9][0-9]-[0-9][0-9][0-9][0-9]*' AND length(cve) <= 32),
-    status        TEXT    NOT NULL CHECK (status IN ('fixed', 'not_affected', 'open')),
-    fixed_version TEXT    CHECK ((status = 'fixed') = (fixed_version IS NOT NULL) AND (fixed_version IS NULL OR length(fixed_version) BETWEEN 1 AND 100)),
-    pro           INTEGER NOT NULL DEFAULT 0 CHECK (pro IN (0, 1)), reason TEXT NOT NULL DEFAULT '',
-    PRIMARY KEY (source_id, distro, release, package, cve)
-);
-
 CREATE UNIQUE INDEX feeds_source_name_uq ON feeds_source (lower(name));
 
 CREATE INDEX feeds_source_kind_idx ON feeds_source (kind, enabled);
@@ -576,10 +564,6 @@ CREATE INDEX feeds_ioc_last_seen_idx ON feeds_ioc (last_seen);
 CREATE INDEX feeds_ioc_source_src_idx ON feeds_ioc_source (source_id);
 
 CREATE INDEX feeds_fetch_log_source_idx ON feeds_fetch_log (source_id, started_at DESC);
-
-CREATE INDEX feeds_distro_fix_cve_idx ON feeds_distro_fix (cve);
-
-CREATE INDEX feeds_distro_fix_package_idx ON feeds_distro_fix (distro, package);
 
 CREATE INDEX feeds_cve_published_idx ON feeds_cve (published);
 
@@ -699,6 +683,23 @@ CREATE TABLE feeds_fix_history_read (
     failed   INTEGER NOT NULL DEFAULT 0 CHECK (failed IN (0, 1)),
     retry_at TEXT CHECK (retry_at IS NULL OR retry_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z')
 ) WITHOUT ROWID;
+
+CREATE TABLE "feeds_distro_fix" (
+    source_id     TEXT    NOT NULL REFERENCES feeds_source (id) ON DELETE CASCADE,
+    distro        TEXT    NOT NULL CHECK (distro IN ('ubuntu', 'debian', 'alpine', 'rhel')),
+    release       TEXT    NOT NULL CHECK (length(release) BETWEEN 1 AND 8 AND release NOT GLOB '*[^0-9.]*'),
+    package       TEXT    NOT NULL CHECK (length(package) BETWEEN 1 AND 100),
+    cve           TEXT    NOT NULL CHECK (cve GLOB 'CVE-[0-9][0-9][0-9][0-9]-[0-9][0-9][0-9][0-9]*' AND length(cve) <= 32),
+    status        TEXT    NOT NULL CHECK (status IN ('fixed', 'not_affected', 'open')),
+    fixed_version TEXT    CHECK ((status = 'fixed') = (fixed_version IS NOT NULL) AND (fixed_version IS NULL OR length(fixed_version) BETWEEN 1 AND 100)),
+    pro           INTEGER NOT NULL DEFAULT 0 CHECK (pro IN (0, 1)),
+    reason        TEXT    NOT NULL DEFAULT '',
+    PRIMARY KEY (source_id, distro, release, package, cve)
+);
+
+CREATE INDEX feeds_distro_fix_cve_idx ON feeds_distro_fix (cve);
+
+CREATE INDEX feeds_distro_fix_package_idx ON feeds_distro_fix (distro, package);
 
 -- module inventory
 

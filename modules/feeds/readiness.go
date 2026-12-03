@@ -269,9 +269,9 @@ func (s *Service) loadedBefore(rows []sourceRow, now time.Time) bool {
 }
 
 // distroNeedSet says, for a distribution feed, whether some device runs its distribution; the inventory is asked once. An inventory
-// that cannot say counts every distribution but Alpine as needed, as distroNeeds does.
+// that cannot say counts every distribution as needed but those of the statedOnly feeds (Alpine, RHEL), as distroNeeds does.
 func (s *Service) distroNeedSet(ctx context.Context) func(id string) bool {
-	unknown := func(id string) bool { return id != alpineOSVFeedID }
+	unknown := func(id string) bool { return !statedOnly[id] }
 	l, ok := s.Inventory.(DistroLister)
 	if !ok || !s.inventoryOn() {
 		return unknown

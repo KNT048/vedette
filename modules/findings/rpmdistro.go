@@ -74,27 +74,88 @@ func rpmUpstream(_, ver string) bool {
 // rpmModule says the release is a module stream's build.
 func rpmModule(ver string) bool { return rpmModuleRE.MatchString(ver) }
 
-// rpmCompare orders two rpm releases, without AlmaLinux's rebuild mark when only one of them carries it (an AlmaLinux fix
-// "2.34-60.el9_2.7.alma.1" is Red Hat's "2.34-60.el9_2.7" for a Rocky or RHEL package).
+// rpmCompare orders two rpm releases as builds of one line: without AlmaLinux's rebuild mark when only one of them carries it (an
+// AlmaLinux package "2.34-60.el9_2.7.alma.1" is Red Hat's "2.34-60.el9_2.7" rebuilt), and, for two module stream builds, without the
+// build id and context hash each builder counts on its own ("…module+el9.8.0+40235+8be1317a.2" from Rocky, "…+24845+a897661e.4" from
+// Red Hat: rpmModuleKey).
 func rpmCompare(a, b string) (int, bool) {
 	ma, mb := almaMarkRE.MatchString(a), almaMarkRE.MatchString(b)
 	if ma != mb {
 		a, b = almaMarkRE.ReplaceAllString(a, ""), almaMarkRE.ReplaceAllString(b, "")
 	}
+	if rpmModule(a) && rpmModule(b) {
+		a, b = rpmModuleKey(a), rpmModuleKey(b)
+	}
 	return rpmver.CompareStrings(a, b)
 }
 
-// chooseRPM is the row that decides an installed rpm release on the device's major release: Red Hat's and AlmaLinux's records each
-// state the first fixed build of an advisory ("introduced 0, fixed F"), and a CVE fixed in several advisories (a later minor release,
-// both feeds) is fixed once the installed build is at or above any fix of its own kind (a module stream's fix speaks for that stream
-// only, rpmModule); otherwise the lowest such fix decides it affected. ok is false when no fix of the release applies.
+// rpmModuleBuildRE is a module stream build's tag: its minor release, then the builder's own build id and context hash.
+var rpmModuleBuildRE = regexp.MustCompile(`(?i)\.module[+_]el([0-9]+(?:\.[0-9]+)*)\+[0-9]+\+[0-9a-f]+`)
+
+// rpmModuleKey is a module build's release without the builder's build id and context hash ("1.26.3-9.module_el9.8.0.2").
+func rpmModuleKey(v string) string { return rpmModuleBuildRE.ReplaceAllString(v, ".module_el$1") }
+
+// rpmElRE is the major release a build's el mark names ("el9" of "60.el9_2.7", of "module+el9.2.0").
+var rpmElRE = regexp.MustCompile(`(?i)(?:^|[._+])el([0-9]+)`)
+
+// rpmLine is how close a fix's build line is to the installed one: the leading version components they share, twice, and one more
+// when the whole version is the same and so is the release's first number (a minor release's z-stream: "60.el9_2.x" is not
+// "83.el9_3.x").
+func rpmLine(installed, fixed rpmver.EVR) int {
+	a, b := strings.Split(installed.Version, "."), strings.Split(fixed.Version, ".")
+	n := 0
+	for n < len(a) && n < len(b) && a[n] == b[n] {
+		n++
+	}
+	score := 2 * n
+	if n == len(a) && n == len(b) {
+		ra, _, _ := strings.Cut(installed.Release, ".")
+		rb, _, _ := strings.Cut(fixed.Release, ".")
+		if ra == rb {
+			score++
+		}
+	}
+	return score
+}
+
+// chooseRPM is the row that decides an installed rpm build on the device's major release. Red Hat's and AlmaLinux's records each state
+// the first fixed build of an advisory ("introduced 0, fixed F"), and one CVE can be fixed on several build lines of one package: a
+// module stream's (nodejs 16, 18, 20), a rebase inside the release (openssh 8.7p1 and 9.9p1 in RHEL 9), a minor release's z-stream.
+// Only the fixes of the installed build's own line decide it (the most leading version components shared, rpmLine): at or above any of
+// them it is fixed, below every one of them it is affected with the lowest; a module stream's build and a plain one are other builds
+// (rpmModule). An AlmaLinux build of its own (the .alma mark) speaks for AlmaLinux's packages only: AlmaLinux sometimes fixes before
+// Red Hat in a build Red Hat never made. A build whose el mark names another major release (an el8 package left on RHEL 9) is not
+// about the release's rows. ok is false when no fix applies.
 func chooseRPM(rows []DistroFix, release, installed string) (DistroFix, bool) {
-	var low *DistroFix
+	inst, ok := rpmver.Parse(rpmModuleKey(almaMarkRE.ReplaceAllString(installed, "")))
+	if !ok {
+		return DistroFix{}, false
+	}
+	if m := rpmElRE.FindStringSubmatch(inst.Release); m != nil && m[1] != release {
+		return DistroFix{}, false
+	}
+	alma := almaMarkRE.MatchString(installed)
+	var cands []*DistroFix
+	best := -1
 	for i := range rows {
 		f := &rows[i]
-		if f.Release != release || f.Status != "fixed" || f.Fixed == "" || rpmModule(f.Fixed) != rpmModule(installed) {
+		if f.Release != release || f.Status != "fixed" || f.Fixed == "" || rpmModule(f.Fixed) != rpmModule(installed) ||
+			!alma && almaMarkRE.MatchString(f.Fixed) {
 			continue
 		}
+		fx, ok := rpmver.Parse(rpmModuleKey(almaMarkRE.ReplaceAllString(f.Fixed, "")))
+		if !ok {
+			continue
+		}
+		switch l := rpmLine(inst, fx); {
+		case l > best:
+			best, cands = l, []*DistroFix{f}
+		case l == best:
+			cands = append(cands, f)
+		}
+	}
+	var low *DistroFix
+	for _, f := range cands {
 		c, ok := rpmCompare(installed, f.Fixed)
 		if !ok {
 			continue

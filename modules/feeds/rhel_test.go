@@ -57,7 +57,11 @@ func rowsByKey(t *testing.T, rows []DistroFix) map[string]string {
 		if r.Distro != DistroRHEL || r.Status != DistroFixed || r.Pro || r.Reason != "" {
 			t.Errorf("row %+v", r)
 		}
-		got[r.Release+" "+r.Package+" "+r.CVE] = r.Fixed
+		k := r.Release + " " + r.Package + " " + r.CVE
+		if got[k] != "" {
+			got[k] += ","
+		}
+		got[k] += r.Fixed // sorted (the parser's order)
 	}
 	return got
 }

@@ -804,14 +804,15 @@ func distroSilence(in swInfo, v Vuln) string {
 		return DistroNoData
 	case in.pkgVer == "" || in.pkgSrc == "":
 		return CauseVersionNeeded
-	case d.silenceAsks && !distroLoaded(d, v):
-		return DistroNoData // its feeds are off or hold nothing yet
 	}
 	if a, ok := distroVerdict(in, v); ok {
 		if a.noFix() && !v.exploited() { // decided "affected, no fix yet", with no finding
 			return DistroNoFixYet
 		}
 		return ""
+	}
+	if d.silenceAsks && !distroLoaded(d, v) {
+		return DistroNoData // no word, and its feeds are off or one of them holds nothing yet
 	}
 	if upstreamJudges(in, v) {
 		return ""

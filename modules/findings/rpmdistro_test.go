@@ -35,7 +35,13 @@ func TestCoverage_RedHatFamilyPackagesAreDecidedByTheirData(t *testing.T) {
 		pkg("s-glibc", "GNU", "glibc", "2.17", "0:2.17-326.el7_9", "glibc", "")}}
 	r94 := Asset{ID: "r-94", Name: "rocky94", OS: "Rocky Linux release 9.4 (Blue Onyx)", Software: []Software{
 		pkg("s-glibc", "GNU", "glibc", "2.34", "", "glibc", "")}} // an rpm row with no full version (an agent that sent no release)
-	devices := []Asset{r92, r99, a99, cs9, r7, r94}
+	r98 := Asset{ID: "r-98", Name: "rocky98", OS: "Rocky Linux release 9.8 (Blue Onyx)", Software: []Software{
+		pkg("s-node", "Node.js", "Node.js", "20.5.1", "1:20.5.1-1.module+el9.8.0+41000+abcdef01", "nodejs", ""),
+		pkg("s-ssh", "OpenBSD", "OpenSSH", "9.9p1", "0:9.9p1-5.el9_8", "openssh-server", ""),
+		pkg("s-nginx", "F5", "nginx", "1.26.3", "2:1.26.3-9.module+el9.8.0+40235+8be1317a.2", "nginx", ""),
+		pkg("s-old", "Acme", "libfoo", "1.2", "0:1.2-30.el8", "libfoo", ""),
+	}}
+	devices := []Asset{r92, r99, a99, cs9, r7, r94, r98}
 
 	vuln := func(cve, cpe, end string, on bool, rows ...DistroFix) Vuln {
 		v := Vuln{CVE: cve, NVDAnswered: true, Origin: RangeNVD, Affected: []Affected{{CPE: cpe, Range: VersionRange{EndExcl: end}}}, Distro: rows,
@@ -56,12 +62,24 @@ func TestCoverage_RedHatFamilyPackagesAreDecidedByTheirData(t *testing.T) {
 	vendor := vuln("CVE-2026-61004", nginx, "1.27.0", true)
 	almaOnly := vuln("CVE-2026-61005", glibc, "2.39", true, fix("9", "glibc", "0:2.34-231.el9_7.2.alma.1"))
 	epoch := vuln("CVE-2026-61006", glibc, "2.39", true, fix("9", "glibc", "1:2.34-1.el9")) // a later epoch: every build of epoch 0 is below it
+	const ssh, foo = "cpe:2.3:a:openbsd:openssh:*:*:*:*:*:*:*:*", "cpe:2.3:a:acme:libfoo:*:*:*:*:*:*:*:*"
+	streams := vuln("CVE-2023-44487", node, "20.8.1", true, fix("9", "nodejs", "1:16.20.2-3.module+el9.3.0+20000+11111111"),
+		fix("9", "nodejs", "1:18.18.2-1.module+el9.3.0+20001+22222222"), fix("9", "nodejs", "1:20.8.1-1.module+el9.3.0+20002+33333333"))
+	rebase := vuln("CVE-2026-61007", ssh, "10.3", true, fix("9", "openssh-server", "0:8.7p1-49.el9_7"), fix("9", "openssh-server", "0:9.9p1-7.el9_8"))
+	moduleIDs := vuln("CVE-2026-61008", nginx, "1.27.0", true, fix("9", "nginx", "2:1.26.3-9.module+el9.8.0+24845+a897661e.4"))
+	leftover := vuln("CVE-2026-61009", foo, "1.3", true, fix("9", "libfoo", "0:1.2-5.el9_2"))
 
 	cases := []distroCase{
 		{name: "below Red Hat's fix: a finding", device: "r-92", sw: "s-glibc", vuln: looney, by: RangeDistro, affect: true},
 		{name: "at or above Red Hat's fix: not affected", device: "r-99", sw: "s-glibc", vuln: looney, by: RangeDistro},
 		{name: "AlmaLinux's own rebuild above the fix", device: "a-99", sw: "s-glibc", vuln: looney, by: RangeDistro},
-		{name: "an AlmaLinux fix with its rebuild mark, on Rocky", device: "r-99", sw: "s-glibc", vuln: almaOnly, by: RangeDistro},
+		// AlmaLinux's own build (ALSA-…:A…, fixed before Red Hat in a build Red Hat never made) is not a Rocky or RHEL build
+		{name: "an AlmaLinux build of its own does not decide a Rocky package", device: "r-99", sw: "s-glibc", vuln: almaOnly, cause: CauseDistroSilent,
+			detail: DistroOtherBuild},
+		{name: "a module stream's own line: the 20 stream below its fix", device: "r-98", sw: "s-node", vuln: streams, by: RangeDistro, affect: true},
+		{name: "a rebase inside the release: the 9.9p1 line below its fix", device: "r-98", sw: "s-ssh", vuln: rebase, by: RangeDistro, affect: true},
+		{name: "Rocky's module build against Red Hat's: build ids set aside", device: "r-98", sw: "s-nginx", vuln: moduleIDs, by: RangeDistro, affect: true},
+		{name: "an el8 package left on Rocky 9: another build", device: "r-98", sw: "s-old", vuln: leftover, cause: CauseDistroSilent, detail: DistroOtherBuild},
 		{name: "a fix of a later epoch", device: "r-99", sw: "s-glibc", vuln: epoch, by: RangeDistro, affect: true},
 		{name: "the data has no word: asked, not NVD's range", device: "r-99", sw: "s-glibc", vuln: silent, cause: CauseDistroSilent, detail: DistroNotListed},
 		{name: "the feeds off: asked", device: "r-99", sw: "s-glibc", vuln: off, cause: CauseDistroSilent, detail: DistroNoData},

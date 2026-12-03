@@ -802,7 +802,7 @@ func ParseAlmaOSV(r io.Reader, want DistroWant) (DistroResult, error) {
 // nothing).
 func parseRPMOSV(r io.Reader, want DistroWant, src rpmOSV) (DistroResult, error) {
 	tl := newTally()
-	type key struct{ release, pkg, cve string }
+	type key struct{ release, pkg, cve, fixed string }
 	got := map[key]DistroFix{}
 	stated, row := 0, 0
 	err := eachZipEntry(r, src.entry, src.limits, func(string) bool { return true }, tl, func(adv string, body io.Reader) error {
@@ -817,8 +817,8 @@ func parseRPMOSV(r io.Reader, want DistroWant, src rpmOSV) (DistroResult, error)
 			return nil
 		}
 		cves := rec.cves()
-		type pair struct{ release, pkg string }
-		fixes := map[pair]string{}
+		type fix struct{ release, pkg, fixed string }
+		fixes := map[fix]bool{}
 		for _, a := range rec.Affected {
 			m := src.ecosystem.FindStringSubmatch(a.Package.Ecosystem)
 			name := a.Package.Name
@@ -840,28 +840,27 @@ func parseRPMOSV(r io.Reader, want DistroWant, src rpmOSV) (DistroResult, error)
 					if len(cves) > 0 {
 						stated++
 					}
-					p := pair{m[1], name}
-					if old, ok := fixes[p]; !ok || preferRPM(e.Fixed, old) {
-						fixes[p] = e.Fixed
-					}
+					fixes[fix{m[1], name, e.Fixed}] = true
 				}
 			}
 		}
-		if len(fixes) > distroMaxRowsPerCVE {
-			tl.reject(row, "%s: more than 20,000 packages", adv)
-			return nil
-		}
+		// the rows this advisory keeps, counted before any is taken: one record names many CVEs and many packages, and its rows are
+		// bounded as one CVE's are (distroMaxRowsPerCVE), whatever the product of the two
+		var keep []DistroFix
 		for _, c := range cves {
-			for p, fixed := range fixes {
-				if !want.Row(c, p.release, p.pkg) {
+			for f := range fixes {
+				if !want.Row(c, f.release, f.pkg) {
 					continue
 				}
-				k := key{p.release, p.pkg, c}
-				if old, ok := got[k]; ok && !preferRPM(fixed, old.Fixed) {
-					continue
+				if len(keep) == distroMaxRowsPerCVE {
+					tl.reject(row, "%s: more than 20,000 rows", adv)
+					return nil
 				}
-				got[k] = DistroFix{Distro: DistroRHEL, Release: p.release, Package: p.pkg, CVE: c, Status: DistroFixed, Fixed: fixed}
+				keep = append(keep, DistroFix{Distro: DistroRHEL, Release: f.release, Package: f.pkg, CVE: c, Status: DistroFixed, Fixed: f.fixed})
 			}
+		}
+		for _, r := range keep { // every fix is kept: one CVE is fixed on several build lines of a package (findings reads the line)
+			got[key{r.Release, r.Package, r.CVE, r.Fixed}] = r
 		}
 		tl.Accepted++
 		return nil
@@ -877,7 +876,7 @@ func parseRPMOSV(r io.Reader, want DistroWant, src rpmOSV) (DistroResult, error)
 		out = append(out, f)
 	}
 	slices.SortFunc(out, func(a, b DistroFix) int {
-		return cmp.Or(cmp.Compare(a.CVE, b.CVE), cmp.Compare(a.Release, b.Release), cmp.Compare(a.Package, b.Package))
+		return cmp.Or(cmp.Compare(a.CVE, b.CVE), cmp.Compare(a.Release, b.Release), cmp.Compare(a.Package, b.Package), cmp.Compare(a.Fixed, b.Fixed))
 	})
 	return DistroResult{Rows: out, Stats: tl.stats()}, nil
 }
@@ -887,22 +886,6 @@ func parseRPMOSV(r io.Reader, want DistroWant, src rpmOSV) (DistroResult, error)
 func rpmFixed(v string) bool {
 	e, ok := rpmver.Parse(v)
 	return ok && e.Release != "" && len(v) <= alpineMaxRelease && strings.TrimSpace(v) == v
-}
-
-// rpmModuleBuild says whether an rpm fixed version is a build of a module stream ("8.0.26-1.module+el8.4.0+10400+…",
-// AlmaLinux "…module_el8.4.0+…").
-func rpmModuleBuild(v string) bool {
-	return strings.Contains(v, "module+el") || strings.Contains(v, "module_el")
-}
-
-// preferRPM says whether fixed version f replaces old for the same release, package and CVE: the plain package's fix over a module
-// stream's, then the lower version in rpm order (both are valid: checked before).
-func preferRPM(f, old string) bool {
-	if fm, om := rpmModuleBuild(f), rpmModuleBuild(old); fm != om {
-		return !fm
-	}
-	c, _ := rpmver.CompareStrings(f, old)
-	return c < 0
 }
 
 // preferFix says whether f replaces old for the same release and package: a public fix over a Pro-only one, then the

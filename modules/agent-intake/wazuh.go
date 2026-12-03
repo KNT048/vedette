@@ -832,7 +832,7 @@ func (s *Service) pullAgent(ctx context.Context, c *wazuhClient, a wzAgent, gene
 	if err := s.wazuhAgentSeen(ctx, a.ID, generation, ip, mac, a.Status, a.LastKeepAlive); err != nil {
 		return 0, err
 	}
-	items, dropped := mapPackages(withWindows(wazuhSnaps(pkgs, wazuhKernel(a)), wazuhWindows(a)), maxRows)
+	items, dropped := wazuhItems(a, pkgs)
 	if dropped > 0 {
 		s.cfg.Log.InfoContext(ctx, "agent-intake: wazuh rows dropped", "agent", a.ID, "rows_not_fitting", dropped)
 	}
@@ -940,6 +940,13 @@ func wazuhKernel(a wzAgent) string {
 		return ""
 	}
 	return k
+}
+
+// wazuhItems is the software list of Wazuh agent a: its packages through the same mapper as osquery's, with the agent's Windows
+// release and its distribution (the OS platform, as osquery's os_version gives it) so a package's builder is read as for osquery (rpmMeta).
+func wazuhItems(a wzAgent, pkgs []wzPackage) ([]observe.Software, int) {
+	platform, _ := cleanValue(a.OS.Platform, maxValue)
+	return mapPackages(withDistro(withWindows(wazuhSnaps(pkgs, wazuhKernel(a)), wazuhWindows(a)), platform), maxRows)
 }
 
 // wazuhRpm is an rpm package as osquery's rpm_packages gives it: Wazuh writes "[epoch:]version-release" in one field, osquery the

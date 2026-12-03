@@ -427,10 +427,21 @@ func TestWazuhRpmRowsCarryFullVersionAndVendor(t *testing.T) {
 			t.Errorf("row %d: %v, want %v", i, got[i], want[i])
 		}
 	}
-	items, _ := mapPackages(map[string][]row{"rpm_packages": got[:2]}, 10)
+	// through the pull's own path: the agent's platform names the distribution, so the builder is read as for osquery
+	var a wzAgent
+	a.OS.Platform, a.OS.Name, a.OS.Version = "rocky", "Rocky Linux", "9.4 (Blue Onyx)"
+	items, _ := wazuhItems(a, []wzPackage{
+		{Name: "glibc", Version: "2.34-60.el9_2.7", Format: "rpm", Vendor: "Rocky Enterprise Software Foundation"},
+		{Name: "nginx", Version: "1:1.26.2-1.el9.ngx", Format: "rpm", Vendor: "Nginx, Inc."},
+	})
+	origin := map[string]string{}
 	for _, it := range items {
 		if it.PkgVersion == "" || it.PkgSource == "" {
 			t.Errorf("%s: no full version from a Wazuh row: %+v", it.Product, it)
 		}
+		origin[it.PkgSource] = it.Meta.Origin
+	}
+	if origin["glibc"] != observe.OriginDistribution || origin["nginx"] != observe.OriginVendor {
+		t.Errorf("origins %v: want glibc the distribution's, nginx a vendor's", origin)
 	}
 }

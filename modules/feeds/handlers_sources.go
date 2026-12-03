@@ -26,9 +26,17 @@ func (h *FeedHandlers) FeedsGetFeedsSources(ctx context.Context) (*oas.FeedsGetF
 	if err != nil {
 		return nil, err
 	}
+	scheds, err := h.s.schedules(ctx)
+	if err != nil {
+		return nil, err
+	}
 	items := make([]feedDTO, 0, len(rows))
 	for _, r := range rows {
-		items = append(items, toFeedDTO(h.s.live(ctx, r)))
+		d, err := h.s.feedDTO(ctx, r, scheds)
+		if err != nil {
+			return nil, err
+		}
+		items = append(items, d)
 	}
 	return convert[oas.FeedsGetFeedsSourcesOK](map[string]any{"items": items})
 }
@@ -149,7 +157,11 @@ func (h *FeedHandlers) FeedsPutFeedsSourcesID(ctx context.Context, req *oas.Feed
 		// (the catalogue's last 12 months) decide in findings' match pass (Catalogue)
 		h.s.publish(ctx, EventRangesUpdated, RangesUpdatedEvent{CVEs: rematch, Catalogue: true})
 	}
-	return convert[oas.FeedsPutFeedsSourcesIDOK](toFeedDTO(h.s.live(ctx, row)))
+	d, err := h.s.feedDTO(ctx, row, nil)
+	if err != nil {
+		return nil, err
+	}
+	return convert[oas.FeedsPutFeedsSourcesIDOK](d)
 }
 
 // isBYOK says whether a built-in feed needs the customer's own API key.
@@ -333,7 +345,11 @@ func (h *FeedHandlers) FeedsPostFeedsCustom(ctx context.Context, req *oas.FeedsP
 	if err != nil {
 		return nil, err
 	}
-	return convert[oas.FeedsPostFeedsCustomCreated](toFeedDTO(row))
+	d, err := h.s.feedDTO(ctx, row, nil)
+	if err != nil {
+		return nil, err
+	}
+	return convert[oas.FeedsPostFeedsCustomCreated](d)
 }
 
 // FeedsPutFeedsCustomID implements PUT /feeds/custom/{id}. Changing the kind removes what the feed loaded.
@@ -388,7 +404,11 @@ func (h *FeedHandlers) FeedsPutFeedsCustomID(ctx context.Context, req *oas.Feeds
 	if err != nil {
 		return nil, err
 	}
-	return convert[oas.FeedsPutFeedsCustomIDOK](toFeedDTO(out))
+	d, err := h.s.feedDTO(ctx, out, nil)
+	if err != nil {
+		return nil, err
+	}
+	return convert[oas.FeedsPutFeedsCustomIDOK](d)
 }
 
 // FeedsDeleteFeedsCustomID implements DELETE /feeds/custom/{id} (INV-4): the feed, its secret and everything it
@@ -486,5 +506,32 @@ func (h *FeedHandlers) FeedsPostFeedsSourcesIDFetch(ctx context.Context, params 
 	case err != nil:
 		return nil, err
 	}
-	return convert[oas.FeedsPostFeedsSourcesIDFetchOK](toFeedDTO(h.s.live(ctx, row)))
+	d, err := h.s.feedDTO(ctx, row, nil)
+	if err != nil {
+		return nil, err
+	}
+	return convert[oas.FeedsPostFeedsSourcesIDFetchOK](d)
+}
+
+// FeedsPostFeedsFetchAll implements POST /feeds/fetch-all (202): every feed that is on and not up to date is asked for; each is pulled
+// at its lane's next turn.
+func (h *FeedHandlers) FeedsPostFeedsFetchAll(ctx context.Context) (*oas.FeedsPostFeedsFetchAllAccepted, error) {
+	p, err := actor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	n, skipped, err := h.s.FetchAll(ctx, p.Email)
+	if err != nil {
+		return nil, err
+	}
+	return convert[oas.FeedsPostFeedsFetchAllAccepted](map[string]any{"requested": n, "skipped": skipped})
+}
+
+// FeedsGetFeedsReadiness implements GET /feeds/readiness: whether the data findings need is on the box yet (Service.Readiness).
+func (h *FeedHandlers) FeedsGetFeedsReadiness(ctx context.Context) (*oas.FeedsGetFeedsReadinessOK, error) {
+	r, err := h.s.Readiness(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return convert[oas.FeedsGetFeedsReadinessOK](r)
 }

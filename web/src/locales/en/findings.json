@@ -1,5 +1,6 @@
 {
   "titleNone": "No open findings",
+  "titleLoading": "Data still loading",
   "emptyDevices": "Open Devices",
   "emptyScan": "Open Settings, Scanning",
   "matched": "Last matched {{time}}",

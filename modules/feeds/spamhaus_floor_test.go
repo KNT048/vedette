@@ -20,6 +20,7 @@ func TestSpamhausDROPIsFetchedAtMostOnceADay(t *testing.T) {
 	e.only(dropFeedID)
 	e.mirror(dropFeedID, o.url("/drop_v4.json"))
 	o.body("/drop_v4.json", `"d1"`, dropBody)
+	e.markSetupDone()
 	start := e.clock()
 
 	// the schedule: 24 hours at least, for this feed only

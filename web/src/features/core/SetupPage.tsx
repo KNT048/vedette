@@ -27,12 +27,14 @@ import type { BundleId, SetupPayload } from './types'
 import { SetupRestore } from './SetupRestore'
 import { TermsText } from './TermsText'
 import { SetupExtras } from './SetupExtras'
+import { SetupData } from './SetupData'
 
 // The last step comes after the box is set up, and every item on it is optional: a VulnCheck key, an AI profile and an alert channel
-// need credentials the admin often lacks at install time, so "Skip for now" goes to Home and Settings keeps each of them.
+// need credentials the admin often lacks at install time, so "Skip for now" goes on and Settings keeps each of them. Then "Load data"
+// (SetupData) shows the first load of the feeds, which began when the box started, and never holds the administrator back.
 // The terms of use come first, before anything is typed, as UniFi OS, Synology DSM and the pfSense installer do; the
 // restore from a backup is offered on the Account step, so it is reached only after the tick too.
-const STEPS = ['terms', 'account', 'network', 'modules', 'extras'] as const
+const STEPS = ['terms', 'account', 'network', 'modules', 'extras', 'data'] as const
 type Step = (typeof STEPS)[number]
 
 interface State {
@@ -220,7 +222,7 @@ export default function SetupPage() {
           <Button onClick={() => setRestoring(true)}>{t('setup.restore.entryButton')}</Button>
         </Card>
       ) : null}
-      {step === 'extras' ? <SetupExtras onDone={() => navigate('/', { replace: true })} /> : (
+      {step === 'extras' ? <SetupExtras onDone={() => setStep('data')} /> : step === 'data' ? <SetupData onDone={() => navigate('/', { replace: true })} /> : (
       <Card>
         <form noValidate onSubmit={(e) => { e.preventDefault(); if (step === 'modules') void finish(); else next() }}>
         <div className="flex items-center gap-1">

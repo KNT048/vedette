@@ -46939,6 +46939,223 @@ func (s FeedsGetFeedsHotWindow) Validate() error {
 	}
 }
 
+func (s *FeedsGetFeedsReadinessOK) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if s.Background == nil {
+			return errors.New("nil is invalid value")
+		}
+		var failures []validate.FieldError
+		for i, elem := range s.Background {
+			if err := func() error {
+				if err := elem.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				failures = append(failures, validate.FieldError{
+					Name:  fmt.Sprintf("[%d]", i),
+					Error: err,
+				})
+			}
+		}
+		if len(failures) > 0 {
+			return &validate.Error{Fields: failures}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "background",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if s.Recent == nil {
+			return errors.New("nil is invalid value")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "recent",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := (validate.Int{
+			MinSet:        true,
+			Min:           0,
+			MaxSet:        true,
+			Max:           9007199254740991,
+			MinExclusive:  false,
+			MaxExclusive:  false,
+			MultipleOfSet: false,
+			MultipleOf:    0,
+			Pattern:       nil,
+		}).Validate(int64(s.Settled)); err != nil {
+			return errors.Wrap(err, "int")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "settled",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := (validate.Int{
+			MinSet:        true,
+			Min:           0,
+			MaxSet:        true,
+			Max:           9007199254740991,
+			MinExclusive:  false,
+			MaxExclusive:  false,
+			MultipleOfSet: false,
+			MultipleOf:    0,
+			Pattern:       nil,
+		}).Validate(int64(s.Total)); err != nil {
+			return errors.Wrap(err, "int")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "total",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if s.Waiting == nil {
+			return errors.New("nil is invalid value")
+		}
+		var failures []validate.FieldError
+		for i, elem := range s.Waiting {
+			if err := func() error {
+				if err := elem.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				failures = append(failures, validate.FieldError{
+					Name:  fmt.Sprintf("[%d]", i),
+					Error: err,
+				})
+			}
+		}
+		if len(failures) > 0 {
+			return &validate.Error{Fields: failures}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "waiting",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s *FeedsGetFeedsReadinessOKBackgroundItem) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := s.State.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "state",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s FeedsGetFeedsReadinessOKBackgroundItemState) Validate() error {
+	switch s {
+	case "off":
+		return nil
+	case "not_needed":
+		return nil
+	case "queued":
+		return nil
+	case "pulling":
+		return nil
+	case "paused":
+		return nil
+	case "waiting":
+		return nil
+	case "retry_wait":
+		return nil
+	case "ok":
+		return nil
+	case "error":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s *FeedsGetFeedsReadinessOKWaitingItem) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := s.State.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "state",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s FeedsGetFeedsReadinessOKWaitingItemState) Validate() error {
+	switch s {
+	case "off":
+		return nil
+	case "not_needed":
+		return nil
+	case "queued":
+		return nil
+	case "pulling":
+		return nil
+	case "paused":
+		return nil
+	case "waiting":
+		return nil
+	case "retry_wait":
+		return nil
+	case "ok":
+		return nil
+	case "error":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
 func (s *FeedsGetFeedsSearch1Cve) Validate() error {
 	if s == nil {
 		return validate.ErrNilPointer
@@ -47553,6 +47770,17 @@ func (s *FeedsGetFeedsSourcesOKItemsItem) Validate() error {
 		})
 	}
 	if err := func() error {
+		if err := s.State.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "state",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if err := s.Status.Validate(); err != nil {
 			return err
 		}
@@ -47832,6 +48060,31 @@ func (s FeedsGetFeedsSourcesOKItemsItemParserFormat) Validate() error {
 	case "stix":
 		return nil
 	case "lines":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s FeedsGetFeedsSourcesOKItemsItemState) Validate() error {
+	switch s {
+	case "off":
+		return nil
+	case "not_needed":
+		return nil
+	case "queued":
+		return nil
+	case "pulling":
+		return nil
+	case "paused":
+		return nil
+	case "waiting":
+		return nil
+	case "retry_wait":
+		return nil
+	case "ok":
+		return nil
+	case "error":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -48271,6 +48524,17 @@ func (s *FeedsPostFeedsCustomCreated) Validate() error {
 		})
 	}
 	if err := func() error {
+		if err := s.State.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "state",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if err := s.Status.Validate(); err != nil {
 			return err
 		}
@@ -48550,6 +48814,31 @@ func (s FeedsPostFeedsCustomCreatedParserFormat) Validate() error {
 	case "stix":
 		return nil
 	case "lines":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s FeedsPostFeedsCustomCreatedState) Validate() error {
+	switch s {
+	case "off":
+		return nil
+	case "not_needed":
+		return nil
+	case "queued":
+		return nil
+	case "pulling":
+		return nil
+	case "paused":
+		return nil
+	case "waiting":
+		return nil
+	case "retry_wait":
+		return nil
+	case "ok":
+		return nil
+	case "error":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -48996,6 +49285,109 @@ func (s FeedsPostFeedsCustomReqParserFormat) Validate() error {
 	case "stix":
 		return nil
 	case "lines":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s *FeedsPostFeedsFetchAllAccepted) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := (validate.Int{
+			MinSet:        true,
+			Min:           0,
+			MaxSet:        true,
+			Max:           9007199254740991,
+			MinExclusive:  false,
+			MaxExclusive:  false,
+			MultipleOfSet: false,
+			MultipleOf:    0,
+			Pattern:       nil,
+		}).Validate(int64(s.Requested)); err != nil {
+			return errors.Wrap(err, "int")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "requested",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if s.Skipped == nil {
+			return errors.New("nil is invalid value")
+		}
+		var failures []validate.FieldError
+		for i, elem := range s.Skipped {
+			if err := func() error {
+				if err := elem.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				failures = append(failures, validate.FieldError{
+					Name:  fmt.Sprintf("[%d]", i),
+					Error: err,
+				})
+			}
+		}
+		if len(failures) > 0 {
+			return &validate.Error{Fields: failures}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "skipped",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s *FeedsPostFeedsFetchAllAcceptedSkippedItem) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := s.Reason.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "reason",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s FeedsPostFeedsFetchAllAcceptedSkippedItemReason) Validate() error {
+	switch s {
+	case "recent":
+		return nil
+	case "pulling":
+		return nil
+	case "too_soon":
+		return nil
+	case "nvd_waits":
+		return nil
+	case "not_needed":
+		return nil
+	case "setup":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -49640,6 +50032,17 @@ func (s *FeedsPostFeedsSourcesIDFetchOK) Validate() error {
 		})
 	}
 	if err := func() error {
+		if err := s.State.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "state",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if err := s.Status.Validate(); err != nil {
 			return err
 		}
@@ -49919,6 +50322,31 @@ func (s FeedsPostFeedsSourcesIDFetchOKParserFormat) Validate() error {
 	case "stix":
 		return nil
 	case "lines":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s FeedsPostFeedsSourcesIDFetchOKState) Validate() error {
+	switch s {
+	case "off":
+		return nil
+	case "not_needed":
+		return nil
+	case "queued":
+		return nil
+	case "pulling":
+		return nil
+	case "paused":
+		return nil
+	case "waiting":
+		return nil
+	case "retry_wait":
+		return nil
+	case "ok":
+		return nil
+	case "error":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -50206,6 +50634,17 @@ func (s *FeedsPutFeedsCustomIDOK) Validate() error {
 		})
 	}
 	if err := func() error {
+		if err := s.State.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "state",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if err := s.Status.Validate(); err != nil {
 			return err
 		}
@@ -50485,6 +50924,31 @@ func (s FeedsPutFeedsCustomIDOKParserFormat) Validate() error {
 	case "stix":
 		return nil
 	case "lines":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s FeedsPutFeedsCustomIDOKState) Validate() error {
+	switch s {
+	case "off":
+		return nil
+	case "not_needed":
+		return nil
+	case "queued":
+		return nil
+	case "pulling":
+		return nil
+	case "paused":
+		return nil
+	case "waiting":
+		return nil
+	case "retry_wait":
+		return nil
+	case "ok":
+		return nil
+	case "error":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -51044,6 +51508,17 @@ func (s *FeedsPutFeedsSourcesIDOK) Validate() error {
 		})
 	}
 	if err := func() error {
+		if err := s.State.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "state",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if err := s.Status.Validate(); err != nil {
 			return err
 		}
@@ -51323,6 +51798,31 @@ func (s FeedsPutFeedsSourcesIDOKParserFormat) Validate() error {
 	case "stix":
 		return nil
 	case "lines":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s FeedsPutFeedsSourcesIDOKState) Validate() error {
+	switch s {
+	case "off":
+		return nil
+	case "not_needed":
+		return nil
+	case "queued":
+		return nil
+	case "pulling":
+		return nil
+	case "paused":
+		return nil
+	case "waiting":
+		return nil
+	case "retry_wait":
+		return nil
+	case "ok":
+		return nil
+	case "error":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)

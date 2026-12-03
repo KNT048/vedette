@@ -400,6 +400,7 @@
       "feeds.edit_custom": "Change custom feed",
       "feeds.delete_custom": "Delete custom feed",
       "feeds.fetch": "Fetch feed",
+      "feeds.fetch_all": "Fetch all feeds",
       "feeds.update": "Change feed settings",
       "feeds.report_window": "Change which CVEs are reported",
       "feeds.weekly_answer": "Answer weekly device check",
@@ -1779,7 +1780,7 @@
       "toNone": "This version has no relay address built in, so nothing is sent until an administrator sets one under Settings → Privacy."
     },
     "title": "First-time Vedette setup",
-    "subtitle": "Four steps and an optional fifth, a few minutes.",
+    "subtitle": "Four steps, an optional fifth, then the first load of the data: a few minutes.",
     "subtitleInfo": "You can change your choices later in Settings. The last step, after the box is set up, offers a VulnCheck key, an AI profile and an alert channel; each can wait, and Settings keeps them.",
     "steps": "Setup steps",
     "step": {
@@ -1787,7 +1788,8 @@
       "account": "Account",
       "network": "Network",
       "modules": "Modules",
-      "extras": "Extras (optional)"
+      "extras": "Extras (optional)",
+      "data": "Load data"
     },
     "extras": {
       "title": "Connect what you already have",
@@ -1796,7 +1798,7 @@
       "added": "Added",
       "change": "Change key",
       "skip": "Skip for now",
-      "done": "Go to Home",
+      "done": "Continue",
       "vulncheck": {
         "title": "VulnCheck key",
         "sub": "More exploited CVEs, often before CISA lists them.",

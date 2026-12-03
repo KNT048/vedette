@@ -2280,6 +2280,19 @@ func encodeFeedsGetFeedsHotResponse(response *FeedsGetFeedsHotOK, w http.Respons
 	return nil
 }
 
+func encodeFeedsGetFeedsReadinessResponse(response *FeedsGetFeedsReadinessOK, w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(200)
+
+	e := new(jx.Encoder)
+	response.Encode(e)
+	if _, err := e.WriteTo(w); err != nil {
+		return errors.Wrap(err, "write")
+	}
+
+	return nil
+}
+
 func encodeFeedsGetFeedsSearchResponse(response FeedsGetFeedsSearchOK, w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(200)
@@ -2348,6 +2361,19 @@ func encodeFeedsGetFeedsWindowResponse(response *FeedsGetFeedsWindowOK, w http.R
 func encodeFeedsPostFeedsCustomResponse(response *FeedsPostFeedsCustomCreated, w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(201)
+
+	e := new(jx.Encoder)
+	response.Encode(e)
+	if _, err := e.WriteTo(w); err != nil {
+		return errors.Wrap(err, "write")
+	}
+
+	return nil
+}
+
+func encodeFeedsPostFeedsFetchAllResponse(response *FeedsPostFeedsFetchAllAccepted, w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(202)
 
 	e := new(jx.Encoder)
 	response.Encode(e)

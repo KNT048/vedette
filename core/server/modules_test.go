@@ -233,6 +233,8 @@ var contractRoutes = map[string][]string{
 		"POST /feeds/custom",
 		"POST /feeds/parse-test",
 		"POST /feeds/sources/{id}/fetch",
+		"POST /feeds/fetch-all",
+		"GET /feeds/readiness",
 		"POST /feeds/weekly/{id}",
 		"PUT /feeds/custom/{id}",
 		"PUT /feeds/sources/{id}",

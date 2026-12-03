@@ -163,7 +163,8 @@ func addSSHDevice(t *testing.T, s *stack, ip string, r sshRows) string {
 // agent's apk/deb/rpm/Wazuh/upstream row, on Alpine, Ubuntu and Rocky devices, written through inventory's entry points and read by
 // findings through MatchInput. Every surface must describe OpenSSH by the strongest source's row (agent > a person > SNMP > banner):
 // the exploited finding, its stored fix (every list), the finding page and the assistant's device context; a distribution's package
-// never gets an upstream "upgrade to 10.6", and an upstream build does.
+// never gets an upstream "upgrade to 10.6", and an upstream build does. An agent's package on Rocky, a distribution whose data the box does
+// not read, is asked instead of found (NVD's upstream ranges do not see its backports).
 func TestStrongestRow_EveryCombination(t *testing.T) {
 	t.Parallel()
 	s := newStack(t)
@@ -178,6 +179,7 @@ func TestStrongestRow_EveryCombination(t *testing.T) {
 	type want struct {
 		name, id, source string
 		pkg              bool // the strongest row is a distribution's package
+		asked            bool // an agent's package of a distribution whose data the box does not read: asked, never NVD's finding
 	}
 	var cases []want
 	n := 0
@@ -208,6 +210,7 @@ func TestStrongestRow_EveryCombination(t *testing.T) {
 						switch {
 						case agent != "":
 							w.source, w.pkg = "agent", agent != "upstream"
+							w.asked = w.pkg && o.name == "rocky"
 						case manual != "":
 							w.source, w.pkg = "manual", manual == "pkg"
 						case snmp:
@@ -247,7 +250,14 @@ func TestStrongestRow_EveryCombination(t *testing.T) {
 				bad = append(bad, "finding on "+m.SoftwareID)
 			}
 		}
-		if len(res.New)+len(res.Existing) != 1 {
+		switch {
+		case w.asked:
+			if len(res.New)+len(res.Existing) != 0 || !slices.ContainsFunc(res.Unchecked, func(u findings.Unchecked) bool {
+				return u.CVE == sshKEVVuln.CVE && u.Reason == findings.UncheckedDistroSilent
+			}) {
+				bad = append(bad, fmt.Sprintf("%d findings, asked %+v: want the pair asked", len(res.New)+len(res.Existing), res.Unchecked))
+			}
+		case len(res.New)+len(res.Existing) != 1:
 			bad = append(bad, fmt.Sprintf("%d findings, want 1", len(res.New)+len(res.Existing)))
 		}
 		wantKind, wantFix, wantPage := findings.FixUpdate, "10.6", "fixed"

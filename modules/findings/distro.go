@@ -752,7 +752,8 @@ func distroWaits(in swInfo, v Vuln) (string, bool) {
 	if !d.fixedOnly && !distroDecides(in, v) { // Ubuntu, Debian: a build of the distribution's own, its feeds on
 		return "", false
 	}
-	if v.DistroFirstLoad[d.id] {
+	// a CISA list entry waits for the fixed rows only: a late "not affected" statement may close it, but it is never held back for one
+	if l := v.DistroFirstLoad[d.id]; l.Fixed || l.Statements && !cisaListed(v) {
 		return fmt.Sprintf("%s's security data is still loading on this box (its first download)", d.name), true
 	}
 	kept, ok := v.DistroKept[d.id]

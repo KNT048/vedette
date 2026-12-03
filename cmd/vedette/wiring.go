@@ -380,6 +380,19 @@ type findingsFeeds struct {
 	on    func() bool // whether the feeds module is on (MatchSet reads nothing while it is off); nil: on
 }
 
+// distroFirstLoad is feeds' DistroFirstLoad as findings reads it.
+func distroFirstLoad(ctx context.Context, st *feeds.Store) (map[string]findings.DistroLoad, error) {
+	got, err := st.DistroFirstLoad(ctx, time.Now())
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]findings.DistroLoad, len(got))
+	for d, l := range got {
+		out[d] = findings.DistroLoad{Fixed: l.Fixed, Statements: l.Statements}
+	}
+	return out, nil
+}
+
 // vulnCache keeps the last list for matching with the feeds stamp it was read under (a rematch of every
 // device read the 33k NVD rows once per device and ran out of time).
 type vulnCache struct {
@@ -680,7 +693,7 @@ func (a findingsFeeds) readVulnsOf(ctx context.Context, only []string) ([]findin
 	if err != nil {
 		return nil, err
 	}
-	first, err := a.st.DistroFirstLoad(ctx, time.Now()) // a distribution whose first download is to come: its packages wait for it
+	first, err := distroFirstLoad(ctx, a.st) // a distribution whose first download is to come: its packages wait for it
 	if err != nil {
 		return nil, err
 	}
@@ -1163,7 +1176,7 @@ func (a findingsFeeds) catalogueEntries(ctx context.Context, scope findings.Matc
 	if err != nil {
 		return nil, err
 	}
-	first, err := a.st.DistroFirstLoad(ctx, time.Now()) // a distribution whose first download is to come: its packages wait for it
+	first, err := distroFirstLoad(ctx, a.st) // a distribution whose first download is to come: its packages wait for it
 	if err != nil {
 		return nil, err
 	}

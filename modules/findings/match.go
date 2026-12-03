@@ -259,9 +259,9 @@ type Vuln struct {
 	// on no exploited list were kept for (feeds' DistroKept), sorted; no entry when nothing narrows them. A package the list does not
 	// hold has no rows of such CVEs yet: the next pull of the feed brings them (distroWaits).
 	DistroKept map[string][]string
-	// DistroFirstLoad: the distributions whose feeds' first download is still to come on the box, within the hours it can take (feeds'
-	// DistroFirstLoad): a package such a distribution built is not judged until its data is in (distroWaits).
-	DistroFirstLoad map[string]bool
+	// DistroFirstLoad: per distribution, which of its feeds still owe their first download on the box, within the hours it can take
+	// (feeds' DistroFirstLoad): a package such a distribution built waits for its data (distroWaits).
+	DistroFirstLoad map[string]DistroLoad
 	// DistroOn: the distributions ("ubuntu", "debian") whose feed of fixed and affected rows is on and loaded or loading (feeds' DistroOn). A
 	// package such a distribution built is judged by its data alone (distroDecides); with its feeds off, NVD's ranges decide as before.
 	DistroOn map[string]bool
@@ -373,6 +373,10 @@ func (v Vuln) rangesBy(first bool) string {
 	}
 	return "the CVE.org record"
 }
+
+// DistroLoad is which of a distribution's feeds still owe their first download: Fixed, its fixed and affected rows; Statements, Ubuntu's
+// "not affected" statements.
+type DistroLoad struct{ Fixed, Statements bool }
 
 // DistroFix is one distribution's word on a CVE for one source package of one release (feeds.DistroFix).
 type DistroFix struct {

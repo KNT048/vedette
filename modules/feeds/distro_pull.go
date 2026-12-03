@@ -530,24 +530,36 @@ AND s.id IN ('alpine-osv', 'debian-tracker', 'ubuntu-osv', 'ubuntu-vex') AND s.l
 // failing, or a pull that never finished (the process stopped mid-download, so no failure was counted), stops holding anything back.
 const DistroFirstLoadWindow = 3 * time.Hour
 
-// DistroFirstLoad lists the distributions whose first download is still to come on the box: a feed of it is on, has never completed a
-// pull, has not failed DistroGiveUpFailures times in a row, the CISA list it waits for can arrive, and the feed was created less than
-// DistroFirstLoadWindow before now (a new box pulls every distribution feed within minutes of its start). findings judges no package such
-// a distribution built until then (distroWaits): its data would close what NVD's ranges opened.
-func (s *Store) DistroFirstLoad(ctx context.Context, now time.Time) (map[string]bool, error) {
+// DistroLoad is which of a distribution's feeds still owe their first download (DistroFirstLoad): Fixed, the feed of fixed and
+// affected rows (ubuntu-osv, debian-tracker, alpine-osv); Statements, Ubuntu's "not affected" statements (ubuntu-vex).
+type DistroLoad struct{ Fixed, Statements bool }
+
+// DistroFirstLoad lists the distributions whose first download is still to come on the box: a feed of it is on, holds no row, has
+// never completed a pull, has not failed DistroGiveUpFailures times in a row, the CISA list it waits for can arrive, and it was created
+// less than DistroFirstLoadWindow before now (a new box pulls every distribution feed within minutes of its start). findings judges no
+// package such a distribution built until then (distroWaits): its data would close what NVD's ranges or part of its data opened.
+func (s *Store) DistroFirstLoad(ctx context.Context, now time.Time) (map[string]DistroLoad, error) {
 	rows, err := s.db.Reader().QueryContext(ctx, `SELECT id FROM feeds_source s WHERE s.enabled = 1 AND s.builtin = 1 AND s.id IN ('alpine-osv', 'debian-tracker', 'ubuntu-osv', 'ubuntu-vex')
-AND s.last_success IS NULL AND s.failures < ? AND s.created_at > ? AND `+kevCanArrive, DistroGiveUpFailures, store.FormatTS(now.Add(-DistroFirstLoadWindow)), DistroGiveUpFailures)
+AND s.last_success IS NULL AND NOT EXISTS (SELECT 1 FROM feeds_distro_fix d WHERE d.source_id = s.id) AND s.failures < ? AND s.created_at > ? AND `+kevCanArrive,
+		DistroGiveUpFailures, store.FormatTS(now.Add(-DistroFirstLoadWindow)), DistroGiveUpFailures)
 	if err != nil {
 		return nil, fmt.Errorf("feeds: distro first load: %w", err)
 	}
 	defer func() { _ = rows.Close() }()
-	out := map[string]bool{}
+	out := map[string]DistroLoad{}
 	for rows.Next() {
 		var id string
 		if err := rows.Scan(&id); err != nil {
 			return nil, fmt.Errorf("feeds: distro first load: %w", err)
 		}
-		out[distroOfFeed[id]] = true
+		d := distroOfFeed[id]
+		l := out[d]
+		if id == ubuntuVEXFeedID {
+			l.Statements = true
+		} else {
+			l.Fixed = true
+		}
+		out[d] = l
 	}
 	return out, rows.Err()
 }

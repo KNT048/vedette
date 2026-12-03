@@ -50,7 +50,7 @@ func TestDistroFirstLoad(t *testing.T) {
 	e.loadKEV()
 	now := e.clock()
 	got, err := e.svc.st.DistroFirstLoad(t.Context(), now)
-	if err != nil || !got[DistroUbuntu] || !got[DistroDebian] || got[DistroAlpine] {
+	if err != nil || got[DistroUbuntu] != (DistroLoad{Fixed: true, Statements: true}) || !got[DistroDebian].Fixed || got[DistroAlpine] != (DistroLoad{}) {
 		t.Fatalf("a new box: %v %v", got, err)
 	}
 	if got, err = e.svc.st.DistroFirstLoad(t.Context(), now.Add(DistroFirstLoadWindow+time.Minute)); err != nil || len(got) != 0 {

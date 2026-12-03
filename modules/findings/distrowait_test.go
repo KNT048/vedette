@@ -36,7 +36,7 @@ func TestDistroWaits_AlpineRowsKeptForOtherPackages(t *testing.T) {
 		t.Fatalf("an exploited CVE does not wait for the next pull: %+v", res)
 	}
 	loading := v
-	loading.Vendor, loading.Product, loading.Source, loading.DistroFirstLoad = "OpenBSD", "OpenSSH", "cisa-kev", map[string]bool{DistroAlpine: true}
+	loading.Vendor, loading.Product, loading.Source, loading.DistroFirstLoad = "OpenBSD", "OpenSSH", "cisa-kev", map[string]DistroLoad{DistroAlpine: {Fixed: true}}
 	res = MatchAsset(a, []Vuln{loading}, nil, t0)
 	if len(res.New) != 0 {
 		t.Fatalf("an exploited CVE waits for the first download: %+v", res)

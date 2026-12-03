@@ -144,12 +144,20 @@ func (e *env) waited() []time.Duration {
 	return slices.Clone(e.waits)
 }
 
-// runPull is one tick of the pull job after the schedules that came due by the test clock have fired.
+// runPull is one tick of the pull jobs after the schedules that came due by the test clock have fired: the light lane, then the heavy one.
 func (e *env) runPull(ctx context.Context) error {
 	if _, err := e.sched.Tick(ctx); err != nil {
 		return err
 	}
-	return e.svc.RunPull(ctx)
+	return runLanes(ctx, e.svc)
+}
+
+// runLanes runs one run of each pull lane, the light one first, as the two jobs do on a box whose lanes take turns.
+func runLanes(ctx context.Context, s *Service) error {
+	if err := s.RunPull(ctx); err != nil {
+		return err
+	}
+	return s.RunPullHeavy(ctx)
 }
 
 // every sets how often a source pulls, as the schedule editor does.

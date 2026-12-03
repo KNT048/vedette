@@ -31,6 +31,7 @@ What else to check when you change part of this module. Signatures and behaviour
 | `feeds.Inventory`, `DistroLister`, `PlatformChecker`, `TxSettler` | the adapter `feedsInventory` in `cmd/vedette/wiring.go`. |
 | Which distribution rows a pull keeps (`DistroWant` and its `EveryRelease`/`Since`, `distroKeep`, `distro_packages`) or when it pulls again (`distroBehind`, `distroPartial`) | findings' verdicts of distribution packages and the causes it names for the rest (`modules/findings/distro.go` `distroVerdict`, `distroSilence`; the coverage of Settings → Diagnostics); the peak memory of the ubuntu-vex and ubuntu-osv pulls (logged with each pull); `TestDistroPullRunsAgainWhenTheWindowAppears`, `TestDistroPullKeepsTierRowsOfTheDevicesPackages`; the rows of other releases are what findings' rule of a release published after every fix reads (`releasedAfterFix`): dropping them leaves such pairs undecided. |
 | Windows release data (`winrel.go`, `LearnWindowsReleases`) | `core/winrel`, which decides Windows patch levels for findings. |
+| The pull lanes or the pull decision (`lanes.go`: `heavyRank`, `dueNow`, requests; `readiness.go`: `feedState`, `FetchAll`, `Readiness`, `mustLoad`, `backgroundFeeds`) | the Feeds page's states and Fetch all, the first-run "Load data" step and the readiness panel of Findings and Home (`web/src/features/feeds`), the job names `pull`/`pull-heavy` that `cmd/vedette` wakes (`alpineWake` in `wiring.go`, `feeds.go`). |
 | The schedule owner `feeds.source` (`feedschedule.go`) | `core/schedule` limits and the shared schedule editor. |
 | `Source.MinHours`, `sourceLimits`, `fetchFloor`, `TooSoonError` | the schedule editor's floor of that feed (`core/schedule` `Owner.LimitsOf`; the web mock `SUBJECT_LIMITS` in `web/src/features/core/schedulesMock.ts`), Fetch now's 409 `fetch_too_soon` (mirrored in `sourcesMock.ts`), the pull job; `TestSpamhausDROPIsFetchedAtMostOnceADay`. |
 | A built-in source (`sources.go`) | `PRIVACY.md` flow 1 and Settings → Privacy, `THIRD_PARTY_NOTICES.md` for a new data source, `TestHeldNotes_EveryBuiltinFeedIsDecided`, `TestContract_INV1_OnlyDeclaredSources`, the web mock list (`web/src/features/feeds/sourcesMock.ts`) and its conformance test. A source removed from the list is deleted at start with its rows. `Source.DefaultOff` is read only when the row is first inserted (`SeedBuiltins`): an administrator's choice is kept after that. |
@@ -39,5 +40,5 @@ What else to check when you change part of this module. Signatures and behaviour
 
 ## Switching the module off
 
-Routes and the pull job stop; tables stay. Findings keep matching against what is stored, with no new exploited entries or ranges.
+Routes and both pull jobs stop; tables stay. Findings keep matching against what is stored, with no new exploited entries or ranges.
 Logs stops getting new indicators. Nothing else fails.

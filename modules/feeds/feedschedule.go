@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"time"
 
 	corerun "github.com/knt048/vedette/core/run"
 	coreschedule "github.com/knt048/vedette/core/schedule"
@@ -73,17 +72,4 @@ func (s *Service) ensureSchedule(ctx context.Context, tx *sql.Tx, id string, hou
 		return nil
 	}
 	return s.Schedules.EnsureTx(ctx, tx, scheduleKey(id), coreschedule.Every(hours*60), by)
-}
-
-// scheduledDue is when each source's schedule last came due, by source id: what the pull job compares with each source's last pull.
-func (s *Service) scheduledDue(ctx context.Context) (map[string]*time.Time, error) {
-	all, err := coreschedule.LookupAll(ctx, s.DB.Reader(), scheduleKeyPrefix)
-	if err != nil {
-		return nil, err
-	}
-	out := make(map[string]*time.Time, len(all))
-	for key, e := range all {
-		out[key[len(scheduleKeyPrefix):]] = e.LastDueAt
-	}
-	return out, nil
 }

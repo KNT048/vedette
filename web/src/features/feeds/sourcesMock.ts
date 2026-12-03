@@ -97,7 +97,7 @@ function seedCustom(): Feed[] {
   const out = parseFeed(sampleFor('ioc', 'csv')!.text, 'ioc', parser)
   return [{
     id: 'cf-watchlist', builtin: false, name: 'Botnet C2 blocklist (partner)', kind: 'ioc', format: 'csv', url: 'https://threat-share.example.net/c2-blocklist.csv', default_url: null, enabled: true, interval_hours: 6,
-    auth: { type: 'bearer', header_name: null, username: null, secret_last4: 'x7Qk' }, parser, last_fetch: ago(2), records: out.accepted, status: 'ok', error: null, license: null, answered_by: null,
+    auth: { type: 'bearer', header_name: null, username: null, secret_last4: 'x7Qk' }, parser, last_fetch: ago(2), records: out.accepted, status: 'ok', error: null, license: null, answered_by: null, state: 'ok', next_at: null,
   }]
 }
 const config = collection<Config>('feeds_config', () => ({ builtin: seedBuiltin(false), custom: seedCustom() }), () => ({ builtin: seedBuiltin(true), custom: [] }))
@@ -105,6 +105,7 @@ const config = collection<Config>('feeds_config', () => ({ builtin: seedBuiltin(
 const builtinFeed = (d: Def, s: BuiltinState): Feed => ({
   id: d.id, builtin: true, name: d.name, kind: d.kind, format: d.format, url: s.url, default_url: d.url, enabled: s.enabled, interval_hours: s.interval_hours,
   auth: { type: s.key_last4 ? 'bearer' : 'none', header_name: null, username: null, secret_last4: s.key_last4 ?? null }, parser: null, last_fetch: s.last_fetch, records: s.records, status: s.status, error: s.error, license: d.license, answered_by: d.id === 'cisa-kev' && s.last_fetch ? 'CISA' : null,
+  state: stateOf(s.enabled, s.status), next_at: null,
 })
 /** What Home needs to know about the CISA list: turned off, loaded at least once, or never loaded (with the last error). */
 /** As modules/feeds FeedsGetFeedsStatus: the state, why the last pull failed (also once loaded), how often, when last asked and loaded. */
@@ -122,7 +123,12 @@ export function kevStatus(): FeedStatus['kev'] {
 export const feedOn = (id: string) => allFeeds(config.get()).some((f) => f.id === id && f.enabled)
 // Like feeds.Store.IOCListed: a switched-on IOC feed has loaded indicators (logs' digest says when nothing can be matched).
 export const iocListed = () => allFeeds(config.get()).some((f) => f.kind === 'ioc' && f.enabled && (f.records ?? 0) > 0)
-const allFeeds = (c: Config): Feed[] => [...DEFS.map((d) => builtinFeed(d, c.builtin[d.id] ?? seedBuiltin(false)[d.id]!)), ...c.custom]
+const allFeeds = (c: Config): Feed[] => [...DEFS.map((d) => builtinFeed(d, c.builtin[d.id] ?? seedBuiltin(false)[d.id]!)), ...c.custom.map((f) => ({ ...f, state: stateOf(f.enabled, f.status) }))]
+/** As modules/feeds feedState for a mock that pulls at once: off, never pulled (queued), or the last pull's result. */
+function stateOf(enabled: boolean, status: Feed['status']): Feed['state'] {
+  if (!enabled) return 'off'
+  return status === 'never' ? 'queued' : status
+}
 const hostOf = (u: string) => { try { return new URL(u).hostname } catch { return '' } }
 // Like modules/feeds mostOften: the most common reason with one of its rows' value shown, not the masked "…".
 const mostOften = (out: ReturnType<typeof parseFeed>) => { const top = out.reasons[0]!.reason; return out.rejects.find((r) => r.reason.replace(/"[^"]*"/g, '"…"') === top)?.reason ?? top }
@@ -158,6 +164,7 @@ function toCustom(i: ReturnType<typeof FeedInputSchema.parse>, prev: Feed | null
     id: prev?.id ?? newId('cf'), builtin: false, name: i.name.trim(), kind: i.kind, format: i.parser.format, url: i.url.trim(), default_url: null, enabled: i.enabled, interval_hours: prev?.interval_hours ?? 6,
     auth: { type: i.auth.type, header_name: i.auth.type === 'header' ? i.auth.header_name : null, username: i.auth.type === 'basic' ? (i.auth.username ?? '').trim() : null, secret_last4: last4 },
     parser: i.parser, last_fetch: prev?.last_fetch ?? null, records: prev?.records ?? null, status: prev?.status ?? 'never', error: prev?.error ?? null, license: null, answered_by: null,
+    state: stateOf(i.enabled, prev?.status ?? 'never'), next_at: null,
   }
 }
 
@@ -255,6 +262,25 @@ export const sourceHandlers = [
     else config.update((x) => ({ ...x, custom: x.custom.map((y) => y.id === id ? { ...y, ...patch } : y) }))
     audit('feeds.fetch', f.name, status === 'ok' ? `${records ?? 0} records` : error ?? 'failed')
     return HttpResponse.json(allFeeds(config.get()).find((x) => x.id === id))
+  }),
+
+  // As modules/feeds FetchAll: every feed that is on and never pulled or failed is asked for; a feed fetched and up to date is skipped.
+  http.post(`${API}/feeds/fetch-all`, () => {
+    const denied = guard('admin'); if (denied) return denied
+    const on = allFeeds(config.get()).filter((f) => f.enabled)
+    const asked = on.filter((f) => f.status !== 'ok')
+    const skipped = on.filter((f) => f.status === 'ok').map((f) => ({ id: f.id, name: f.name, reason: 'recent' as const, at: null }))
+    audit('feeds.fetch_all', 'feeds', `${asked.length} asked, ${skipped.length} skipped`)
+    return HttpResponse.json({ requested: asked.length, skipped }, { status: 202 })
+  }),
+
+  // As modules/feeds Readiness on a box whose first load is complete (the mock's feeds are loaded at once).
+  http.get(`${API}/feeds/readiness`, () => {
+    const denied = guard('viewer'); if (denied) return denied
+    const vulns = allFeeds(config.get()).filter((f) => f.enabled && f.kind === 'vulnerabilities' && f.id !== 'nvd-recent' && f.id !== 'nvd-fix-history')
+    const recent = allFeeds(config.get()).filter((f) => f.last_fetch).sort((a, b) => b.last_fetch!.localeCompare(a.last_fetch!)).slice(0, 5)
+      .map((f) => ({ at: f.last_fetch!, feed: f.name, ok: f.status === 'ok', text: f.status === 'ok' ? `${fmtNumber(f.records ?? 0)} records.` : f.error ?? 'Failed.' }))
+    return HttpResponse.json({ ready: true, ready_at: recent.at(-1)?.at ?? nowIso(), total: vulns.length, settled: vulns.length, waiting: [], background: [], recent })
   }),
 
   http.post(`${API}/feeds/custom`, async ({ request }) => {

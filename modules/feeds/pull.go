@@ -36,71 +36,45 @@ const (
 // ErrFeedDisabled is returned by Fetch for a feed that is turned off (INV-8, FORBID-3).
 var ErrFeedDisabled = errors.New("feeds: the feed is turned off")
 
-// Jobs returns the pull job of the module for the scheduler. The scheduler runs it only while the module is on.
+// Jobs returns the two pull jobs of the module (lanes.go) for the scheduler. The scheduler runs them only while the module is on.
 func (s *Service) Jobs() []jobs.Job {
-	return []jobs.Job{{Module: "feeds", Name: "pull", Every: PullEvery, Run: s.RunPull}}
+	return []jobs.Job{
+		{Module: "feeds", Name: JobPull, Every: PullEvery, Run: s.RunPull},
+		{Module: "feeds", Name: JobPullHeavy, Every: PullEvery, Run: s.RunPullHeavy},
+	}
 }
 
-// RunPull is one tick of the pull job: every enabled feed that is due (INV-8, INV-9: State.Due with the feed's
-// interval and its back-off after errors; nvd-recent with an unfinished pull, only its back-off) is pulled in turn,
-// vulnerabilities first. A failed pull is recorded on
-// the feed and never fails the job; only a cancelled context or a database failure does.
-func (s *Service) RunPull(ctx context.Context) error {
-	now := s.now()
-	rows, err := s.sources(ctx)
-	if err != nil {
-		return err
-	}
-	lastDue, err := s.scheduledDue(ctx) // when each source's schedule last came due
-	if err != nil {
-		return err
-	}
-	pulled := false
+// RunPull is one run of the light lane (lanes.go): every enabled feed outside the heavy lane that is due (INV-8, INV-9: dueNow) is
+// pulled in turn, the CISA list first. A failed pull is recorded on the feed and never fails the job; only a cancelled context or a
+// database failure does.
+func (s *Service) RunPull(ctx context.Context) error { return s.runLane(ctx, false) }
+
+// RunPullHeavy is one run of the heavy lane (lanes.go): the NVD and CVE record pulls, in heavyRank order.
+func (s *Service) RunPullHeavy(ctx context.Context) error { return s.runLane(ctx, true) }
+
+// runLane pulls the lane's due feeds one after another, choosing the next one after each pull (nextPull), so a feed someone asks for
+// meanwhile goes next and each decision reads the feed's row and the clock when its turn comes.
+func (s *Service) runLane(ctx context.Context, heavy bool) error {
+	done := map[string]time.Time{}
 	var kevPulled *sourceRow
-	for _, r := range rows {
+	for {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		if pulled { // an earlier pull of this tick may have filled it (EPSS after the CISA list); a tick that pulled nothing reads no row twice
-			if cur, err := s.st.source(ctx, r.ID); err == nil {
-				r = cur
-			}
+		c, ok, err := s.nextPull(ctx, heavy, done)
+		if err != nil {
+			return err
 		}
-		due := r.state().Due(now, r.IntervalHours, lastDue[r.ID])
-		if r.ID == recentFeedID && r.Enabled { // An unfinished fill or walk goes on now, not a day after the last success
-			owed, err := s.st.recentOwed(ctx, r.URL)
-			if err != nil { // the plain schedule this tick, as the re-read above falls back
-				s.Log.Log(ctx, failLevel(ctx), "reading where the NVD pull of the catalogue stands failed", "error", err)
-			} else if owed {
-				st := r.state()
-				st.LastSuccess = time.Time{} // only the back-off after failures holds it back
-				due = st.Due(now, r.IntervalHours, nil)
-			}
+		if !ok {
+			break
 		}
-		if r.ID == cveOrgFeedID && r.Enabled && r.Failures == 0 { // The whole list is loading: it goes on at the next check
-			if owed, err := s.st.recordsOwed(ctx, r.URL); err != nil {
-				s.Log.Log(ctx, failLevel(ctx), "reading where the CVE records stand failed", "error", err)
-			} else if owed {
-				due = true
-			}
+		r := c.row
+		done[c.key] = s.now()
+		pctx := ctx
+		if c.turn.urgentOnly { // only the records of the new entries, by ID: no download holds the list's alerts back
+			pctx = context.WithValue(ctx, urgentOnlyKey{}, true)
 		}
-		if at, paused := s.nvdResumeAt(); paused && r.ID == nvdFeedID {
-			due = !now.Before(at) // a paused NVD pull goes on when it said it would
-		}
-		if r.ID == recentFeedID && now.Before(s.recentResumeAt()) {
-			due = false // nvd-recent waits out NVD's busy answer as its progress line says (review r2 #6 of #802)
-		}
-		if !due && r.Enabled && distroFeeds[r.ID] && r.Failures == 0 && !s.busy(r.ID) && s.distroBehind(ctx, r) {
-			due = true // A device runs a package its tier rows were not kept for (6 h floor); a failing feed keeps its back-off
-		}
-		if at, floor := r.fetchFloor(); floor && now.Before(at) {
-			due = false // a source that allows fewer downloads (Spamhaus DROP) waits whatever the schedule or the back-off says
-		}
-		if !r.Enabled || !due || s.busy(r.ID) { // busy: a "Fetch now" is pulling it; never a second pull
-			continue
-		}
-		pulled = true
-		row, err := s.pull(ctx, r.ID, "") // pull brings the EPSS scores after a CISA list load
+		row, err := s.pull(pctx, r.ID, "") // pull brings the NVD and CVE records after a CISA list load
 		if r.ID == kevFeedID && err == nil {
 			kevPulled = &row // Only the job's own checks count toward the run of both-failed checks
 		}
@@ -115,14 +89,17 @@ func (s *Service) RunPull(ctx context.Context) error {
 			continue
 		}
 	}
+	if heavy { // the catalogue's pruning runs where the catalogue is written, never beside one of its pulls
+		if err := s.maintain(ctx, s.now()); err != nil && ctx.Err() == nil { // a stop in the middle of it is a shutdown, not a failure
+			s.Log.ErrorContext(ctx, "pruning feed data failed", "error", err)
+		}
+		return nil
+	}
 	if err := s.watchKEV(ctx, kevPulled); err != nil && ctx.Err() == nil { // After the pulls, so a box that was off pulls before it judges
 		s.Log.ErrorContext(ctx, "the stale watch of the CISA list failed", "error", err)
 	}
 	if err := s.reconcileDevices(ctx); err != nil && ctx.Err() == nil {
 		s.Log.ErrorContext(ctx, "adding the devices of \"I have it\" failed", "error", err)
-	}
-	if err := s.maintain(ctx, now); err != nil && ctx.Err() == nil { // a stop in the middle of it is a shutdown, not a failure
-		s.Log.ErrorContext(ctx, "pruning feed data failed", "error", err)
 	}
 	return nil
 }
@@ -495,6 +472,7 @@ const errStoreFailed = "The result could not be stored. Check the disk space and
 // as it is. A failed pull is recorded on the feed; if even that fails to store, a second short transaction records
 // the failure. Only a context error, ErrNotFound, ErrFeedDisabled or a database that cannot record anything is an error.
 func (s *Service) pullOne(ctx context.Context, id, actor string) (sourceRow, int, []events.Event, error) {
+	defer s.clearRequest(id, s.now()) // whatever this pull does, a request made before it started is answered (lanes.go)
 	if err := s.ready(ctx); err != nil {
 		return sourceRow{}, 0, nil, err
 	}
@@ -780,6 +758,18 @@ func (s *Service) pull(ctx context.Context, id, actor string) (sourceRow, error)
 		deps := []string{nvdFeedID, cveOrgFeedID} // CVE.org after NVD: only what NVD left without ranges
 		if id == vulnCheckFeedID {
 			deps = []string{cveOrgFeedID} // VulnCheck's entries get the CNA's ranges at once; NVD's selector answers for the CISA list only
+		}
+		if s.Wake != nil && hasEvent(evs, EventSyncBaseline) {
+			// The list's first load (INV-36: one baseline event, no alert per CVE) pulls nothing more here: on a new box the NVD records
+			// of every entry take minutes, which would hold back every other feed of the light lane. The heavy lane pulls them next,
+			// NVD first (heavyRank). A pull of them already running answers for the list.
+			for _, dep := range deps {
+				if !s.busy(dep) {
+					s.request(dep, dep == cveOrgFeedID)
+				}
+			}
+			s.Wake(JobPullHeavy)
+			deps = nil
 		}
 		for _, dep := range deps {
 			if s.busy(dep) {

@@ -1,6 +1,7 @@
 package feeds
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -9,6 +10,7 @@ import (
 
 	"github.com/knt048/vedette/core/api/apijson"
 	"github.com/knt048/vedette/core/apierr"
+	coreschedule "github.com/knt048/vedette/core/schedule"
 )
 
 // The API types of ogen repeat one shape per operation (five of them describe a Feed). The handlers build one
@@ -84,9 +86,25 @@ type feedDTO struct {
 	Error         *string     `json:"error"`
 	License       *string     `json:"license"`
 	AnsweredBy    *string     `json:"answered_by"`
+	State         string      `json:"state"`
+	NextAt        *time.Time  `json:"next_at"`
 }
 
-// toFeedDTO is the Feed of the API (contract.ts Feed). The secret never leaves core/secrets: only secret_last4.
+// feedDTO is the Feed of the API for stored row r: the row as the Feeds page shows it (live) and where the feed stands now (feedState).
+// sched is the feed's schedule; scheds nil reads it.
+func (s *Service) feedDTO(ctx context.Context, r sourceRow, scheds map[string]*coreschedule.Entry) (feedDTO, error) {
+	if scheds == nil {
+		var err error
+		if scheds, err = s.schedules(ctx); err != nil {
+			return feedDTO{}, err
+		}
+	}
+	d := toFeedDTO(s.live(ctx, r))
+	d.State, d.NextAt = s.feedState(ctx, r, s.now(), scheds[r.ID])
+	return d, nil
+}
+
+// toFeedDTO is the Feed of the API (contract.ts Feed) without its state (feedDTO adds it). The secret never leaves core/secrets: only secret_last4.
 func toFeedDTO(r sourceRow) feedDTO {
 	d := feedDTO{ID: r.ID, Builtin: r.Builtin, Name: r.Name, Kind: r.Kind, Format: r.Format, URL: r.URL, DefaultURL: r.DefaultURL,
 		Enabled: r.Enabled, IntervalHours: r.IntervalHours, LastFetch: r.LastFetch, Records: r.Records, Status: r.Status, Error: r.Error,

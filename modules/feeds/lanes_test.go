@@ -1,0 +1,230 @@
+package feeds
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"slices"
+	"sync"
+	"testing"
+	"time"
+)
+
+// markSetupDone records first-run setup as complete, as the setup wizard's last step does.
+func (e *env) markSetupDone() {
+	e.t.Helper()
+	err := e.db.Write(e.t.Context(), func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(e.t.Context(), `INSERT INTO core_org (id, name, timezone, setup_complete, data_mode, install_id) VALUES (1, 'Acme', 'UTC', 1, 'clean', 'ins-test')
+ON CONFLICT(id) DO UPDATE SET setup_complete = 1`)
+		return err
+	})
+	if err != nil {
+		e.t.Fatal(err)
+	}
+}
+
+// wakes records the pull jobs the module asks the scheduler to start.
+type wakes struct {
+	mu   sync.Mutex
+	jobs []string
+}
+
+func (w *wakes) wake(job string) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.jobs = append(w.jobs, job)
+}
+
+func (w *wakes) all() []string {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return slices.Clone(w.jobs)
+}
+
+func TestHeavyRank(t *testing.T) {
+	t.Parallel()
+	order := []struct {
+		id     string
+		urgent bool
+	}{{nvdFeedID, false}, {cveOrgFeedID, true}, {recentFeedID, false}, {fixHistoryFeedID, false}, {cveOrgFeedID, false}}
+	prev := 0
+	for _, o := range order {
+		r, ok := heavyRank(o.id, o.urgent)
+		if !ok || r <= prev {
+			t.Fatalf("%s (by ID %v): rank %d after %d, heavy %v", o.id, o.urgent, r, prev, ok)
+		}
+		prev = r
+	}
+	for _, id := range []string{kevFeedID, vulnCheckFeedID, ubuntuOSVFeedID, epssAllFeedID, "ipsum", dropFeedID} {
+		if isHeavy(id) {
+			t.Errorf("%s is in the heavy lane", id)
+		}
+	}
+}
+
+// A feed someone fetched while the lane was busy elsewhere is not pulled again when the lane reaches it: each turn reads the feed's
+// row and the clock then, not when the lane started.
+func TestLanes_AFeedFetchedDuringARunIsNotPulledAgain(t *testing.T) {
+	t.Parallel()
+	e, o := pullEnv(t)
+	e.only("et-open", "abusech-feodo")
+	e.mirror("et-open", o.url("/et.txt"))
+	e.mirror("abusech-feodo", o.url("/feodo.txt"))
+	o.body("/feodo.txt", `"f1"`, "45.33.32.156\n")
+	o.serve("/et.txt", func(w http.ResponseWriter, r *http.Request) {
+		e.setNow(e.clock().Add(20 * time.Minute)) // the list takes a while; meanwhile someone presses Fetch now on another feed
+		if err := e.svc.Fetch(context.WithoutCancel(r.Context()), "abusech-feodo"); err != nil {
+			t.Error(err)
+		}
+		_, _ = fmt.Fprint(w, "185.220.101.47\n")
+	})
+	if err := e.runPull(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if n := o.count("/feodo.txt"); n != 1 {
+		t.Fatalf("abusech-feodo asked %d times, want 1 (the Fetch now only)", n)
+	}
+	if n := o.count("/et.txt"); n != 1 {
+		t.Fatalf("et-open asked %d times", n)
+	}
+}
+
+// The first load of the CISA list (a baseline: no alert per CVE) leaves the NVD records of its entries to the heavy lane, so the
+// light lane goes on at once; a later load with a new entry still pulls them itself before its events go out (pull's contract).
+func TestLanes_TheFirstCISALoadHandsTheNVDRecordsToTheHeavyLane(t *testing.T) {
+	t.Parallel()
+	e, o := pullEnv(t)
+	e.only(kevFeedID, nvdFeedID)
+	e.mirror(kevFeedID, o.url("/kev.json"))
+	e.mirror(nvdFeedID, o.url("/nvd"))
+	kev := testFile(t, "kev.json")
+	o.body("/kev.json", `"v1"`, kev)
+	n := &nvdScript{total: 3, plan: map[int][]int{}, asked: map[int]int{}}
+	n.serve(o)
+	w := &wakes{}
+	e.svc.Wake = w.wake
+
+	if err := e.svc.RunPull(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if e.feed(kevFeedID).Status != "ok" || n.count(0) != 0 || !slices.Equal(w.all(), []string{JobPullHeavy}) {
+		t.Fatalf("light lane: CISA %s, NVD asked %d, woke %v", e.feed(kevFeedID).Status, n.count(0), w.all())
+	}
+	if _, asked := e.svc.requestOf(nvdFeedID); !asked {
+		t.Fatal("the NVD records were not asked of the heavy lane")
+	}
+	if err := e.svc.RunPullHeavy(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	heavy := n.count(0)
+	if heavy == 0 || e.feed(nvdFeedID).Status != "ok" {
+		t.Fatalf("heavy lane: NVD asked %d, status %s", heavy, e.feed(nvdFeedID).Status)
+	}
+	if _, asked := e.svc.requestOf(nvdFeedID); asked {
+		t.Fatal("the request outlived the pull")
+	}
+
+	// a new entry later: the light lane's own load brings its NVD records before the list's events (no hand-off)
+	var doc map[string]any
+	if err := json.Unmarshal([]byte(kev), &doc); err != nil {
+		t.Fatal(err)
+	}
+	vulns := doc["vulnerabilities"].([]any)
+	added := map[string]any{}
+	for k, v := range vulns[0].(map[string]any) {
+		added[k] = v
+	}
+	added["cveID"] = "CVE-2026-55555"
+	doc["vulnerabilities"] = append(vulns, added)
+	b, _ := json.Marshal(doc)
+	o.body("/kev.json", `"v2"`, string(b))
+	e.setNow(e.clock().Add(2 * time.Hour))
+	if _, err := e.sched.Tick(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.svc.RunPull(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if n.count(0) <= heavy || len(w.all()) != 1 {
+		t.Fatalf("a new entry: NVD asked %d, woke %v", n.count(0), w.all())
+	}
+}
+
+// dueNow: a request lifts the schedule and the back-off, never a source's floor, a wait NVD asked for or the setup gate.
+func TestDueNow_RequestsAndHolds(t *testing.T) {
+	t.Parallel()
+	e, o := pullEnv(t)
+	e.only("et-open", dropFeedID)
+	e.mirror("et-open", o.url("/et.txt"))
+	e.mirror(dropFeedID, o.url("/drop_v4.json"))
+	o.serve("/et.txt", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusServiceUnavailable) })
+	o.body("/drop_v4.json", `"d1"`, dropBody)
+	ctx := t.Context()
+	turnOf := func(id string) turn {
+		t.Helper()
+		return e.svc.dueNow(ctx, e.feed(id), e.clock(), nil)
+	}
+
+	// Spamhaus waits for first-run setup, the other feed is due at once
+	if tr := turnOf(dropFeedID); tr.due || tr.wait != waitSetup {
+		t.Fatalf("before setup: %+v", tr)
+	}
+	if err := e.runPull(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if o.count("/drop_v4.json") != 0 || o.count("/et.txt") != 1 {
+		t.Fatalf("before setup: DROP asked %d, et-open %d", o.count("/drop_v4.json"), o.count("/et.txt"))
+	}
+	// et-open failed: its back-off holds it, a request lifts it
+	if tr := turnOf("et-open"); tr.due || tr.wait != waitBackoff || !tr.at.Equal(e.clock().Add(BackoffBase)) {
+		t.Fatalf("after a failure: %+v", tr)
+	}
+	e.svc.request("et-open", false)
+	if tr := turnOf("et-open"); !tr.due {
+		t.Fatalf("asked for: %+v", tr)
+	}
+	// after setup, DROP pulls once; a request does not lift its 24-hour floor
+	e.markSetupDone()
+	if tr := turnOf(dropFeedID); !tr.due {
+		t.Fatalf("after setup: %+v", tr)
+	}
+	if err := e.runPull(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if o.count("/drop_v4.json") != 1 || o.count("/et.txt") != 2 {
+		t.Fatalf("after setup: DROP asked %d, et-open %d", o.count("/drop_v4.json"), o.count("/et.txt"))
+	}
+	if _, asked := e.svc.requestOf("et-open"); asked {
+		t.Fatal("the request outlived the pull")
+	}
+	e.svc.request(dropFeedID, false)
+	if tr := turnOf(dropFeedID); tr.due || tr.wait != waitFloor {
+		t.Fatalf("asked within the floor: %+v", tr)
+	}
+}
+
+// A request made while a pull of the feed runs stays for the next pull; one made before it is answered by it.
+func TestClearRequest_KeepsALaterRequest(t *testing.T) {
+	t.Parallel()
+	e, _ := pullEnv(t)
+	start := e.clock()
+	e.svc.request("ipsum", false)
+	e.svc.clearRequest("ipsum", start)
+	if _, asked := e.svc.requestOf("ipsum"); asked {
+		t.Fatal("a request made before the pull started survived it")
+	}
+	e.setNow(start.Add(time.Minute))
+	e.svc.request("ipsum", false)
+	e.svc.clearRequest("ipsum", start)
+	if _, asked := e.svc.requestOf("ipsum"); !asked {
+		t.Fatal("a request made during the pull was dropped")
+	}
+	// a whole pull asked for wins over one for the records by ID only
+	e.svc.request(cveOrgFeedID, false)
+	e.svc.request(cveOrgFeedID, true)
+	if r, _ := e.svc.requestOf(cveOrgFeedID); r.urgentOnly {
+		t.Fatal("the request for the whole pull was narrowed to the records by ID")
+	}
+}

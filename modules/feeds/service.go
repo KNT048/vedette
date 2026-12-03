@@ -109,6 +109,10 @@ type Deps struct {
 	// Schedules saves a source's schedule when it is created (core/schedule Service.EnsureTx). nil: sources have none, so only the
 	// first pull and the retries after a failure pull them (tests).
 	Schedules SchedulePort
+	// Wake starts the named pull job of the module now (JobPull, JobPullHeavy), as core/jobs Scheduler.Wake does: nothing when the job
+	// is running already, which then picks the request up at its next turn (lanes.go). nil: the jobs run on their timers only, and a
+	// CISA list load pulls the NVD and CVE records of its new entries itself (tests).
+	Wake func(job string)
 }
 
 // Service is the module: the pull logic, the jobs and the data the handlers read. Build it with NewService,
@@ -119,6 +123,9 @@ type Service struct {
 
 	mu    sync.Mutex
 	locks map[string]*feedGate // one pull at a time per feed; entries live while a pull holds or waits
+
+	reqMu    sync.Mutex
+	requests map[string]pullRequest // the pulls asked for (Fetch all, a CISA list load), by feed (lanes.go)
 
 	seedMu sync.Mutex
 	seeded bool

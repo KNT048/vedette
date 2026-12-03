@@ -83940,6 +83940,455 @@ func (s *FeedsGetFeedsHotWindow) UnmarshalText(data []byte) error {
 	}
 }
 
+type FeedsGetFeedsReadinessOK struct {
+	// Long loads that go on without holding findings back (the NVD catalogue of the last 12 months, NVD
+	// fix dates, the CVE Program's whole list), while they load.
+	Background []FeedsGetFeedsReadinessOKBackgroundItem `json:"background"`
+	// The data findings need is on the box: the exploited lists, their NVD and CVE records and the
+	// security data of the distributions the devices run are loaded, and every other vulnerability feed
+	// was tried once. Stays true once reached.
+	Ready   bool        `json:"ready"`
+	ReadyAt NilDateTime `json:"ready_at"`
+	// The latest finished pulls, newest first (at most 5).
+	Recent  []FeedsGetFeedsReadinessOKRecentItem `json:"recent"`
+	Settled int                                  `json:"settled"`
+	// Feeds the first load waits for.
+	Total int `json:"total"`
+	// Feeds of the first load not settled yet.
+	Waiting []FeedsGetFeedsReadinessOKWaitingItem `json:"waiting"`
+}
+
+// GetBackground returns the value of Background.
+func (s *FeedsGetFeedsReadinessOK) GetBackground() []FeedsGetFeedsReadinessOKBackgroundItem {
+	return s.Background
+}
+
+// GetReady returns the value of Ready.
+func (s *FeedsGetFeedsReadinessOK) GetReady() bool {
+	return s.Ready
+}
+
+// GetReadyAt returns the value of ReadyAt.
+func (s *FeedsGetFeedsReadinessOK) GetReadyAt() NilDateTime {
+	return s.ReadyAt
+}
+
+// GetRecent returns the value of Recent.
+func (s *FeedsGetFeedsReadinessOK) GetRecent() []FeedsGetFeedsReadinessOKRecentItem {
+	return s.Recent
+}
+
+// GetSettled returns the value of Settled.
+func (s *FeedsGetFeedsReadinessOK) GetSettled() int {
+	return s.Settled
+}
+
+// GetTotal returns the value of Total.
+func (s *FeedsGetFeedsReadinessOK) GetTotal() int {
+	return s.Total
+}
+
+// GetWaiting returns the value of Waiting.
+func (s *FeedsGetFeedsReadinessOK) GetWaiting() []FeedsGetFeedsReadinessOKWaitingItem {
+	return s.Waiting
+}
+
+// SetBackground sets the value of Background.
+func (s *FeedsGetFeedsReadinessOK) SetBackground(val []FeedsGetFeedsReadinessOKBackgroundItem) {
+	s.Background = val
+}
+
+// SetReady sets the value of Ready.
+func (s *FeedsGetFeedsReadinessOK) SetReady(val bool) {
+	s.Ready = val
+}
+
+// SetReadyAt sets the value of ReadyAt.
+func (s *FeedsGetFeedsReadinessOK) SetReadyAt(val NilDateTime) {
+	s.ReadyAt = val
+}
+
+// SetRecent sets the value of Recent.
+func (s *FeedsGetFeedsReadinessOK) SetRecent(val []FeedsGetFeedsReadinessOKRecentItem) {
+	s.Recent = val
+}
+
+// SetSettled sets the value of Settled.
+func (s *FeedsGetFeedsReadinessOK) SetSettled(val int) {
+	s.Settled = val
+}
+
+// SetTotal sets the value of Total.
+func (s *FeedsGetFeedsReadinessOK) SetTotal(val int) {
+	s.Total = val
+}
+
+// SetWaiting sets the value of Waiting.
+func (s *FeedsGetFeedsReadinessOK) SetWaiting(val []FeedsGetFeedsReadinessOKWaitingItem) {
+	s.Waiting = val
+}
+
+type FeedsGetFeedsReadinessOKBackgroundItem struct {
+	ID     string      `json:"id"`
+	Name   string      `json:"name"`
+	NextAt NilDateTime `json:"next_at"`
+	// The feed's progress line or last error, as the Feeds page shows it.
+	Note NilString `json:"note"`
+	// Where the feed stands now: off; not_needed (a distribution feed no device needs); queued (due, waits
+	// for its lane); pulling; paused (NVD asked to wait); waiting (the source allows fewer downloads, or
+	// first-run setup is not complete); retry_wait (the last pull failed); ok or error (the last pull, up
+	// to date otherwise).
+	State FeedsGetFeedsReadinessOKBackgroundItemState `json:"state"`
+}
+
+// GetID returns the value of ID.
+func (s *FeedsGetFeedsReadinessOKBackgroundItem) GetID() string {
+	return s.ID
+}
+
+// GetName returns the value of Name.
+func (s *FeedsGetFeedsReadinessOKBackgroundItem) GetName() string {
+	return s.Name
+}
+
+// GetNextAt returns the value of NextAt.
+func (s *FeedsGetFeedsReadinessOKBackgroundItem) GetNextAt() NilDateTime {
+	return s.NextAt
+}
+
+// GetNote returns the value of Note.
+func (s *FeedsGetFeedsReadinessOKBackgroundItem) GetNote() NilString {
+	return s.Note
+}
+
+// GetState returns the value of State.
+func (s *FeedsGetFeedsReadinessOKBackgroundItem) GetState() FeedsGetFeedsReadinessOKBackgroundItemState {
+	return s.State
+}
+
+// SetID sets the value of ID.
+func (s *FeedsGetFeedsReadinessOKBackgroundItem) SetID(val string) {
+	s.ID = val
+}
+
+// SetName sets the value of Name.
+func (s *FeedsGetFeedsReadinessOKBackgroundItem) SetName(val string) {
+	s.Name = val
+}
+
+// SetNextAt sets the value of NextAt.
+func (s *FeedsGetFeedsReadinessOKBackgroundItem) SetNextAt(val NilDateTime) {
+	s.NextAt = val
+}
+
+// SetNote sets the value of Note.
+func (s *FeedsGetFeedsReadinessOKBackgroundItem) SetNote(val NilString) {
+	s.Note = val
+}
+
+// SetState sets the value of State.
+func (s *FeedsGetFeedsReadinessOKBackgroundItem) SetState(val FeedsGetFeedsReadinessOKBackgroundItemState) {
+	s.State = val
+}
+
+// Where the feed stands now: off; not_needed (a distribution feed no device needs); queued (due, waits
+// for its lane); pulling; paused (NVD asked to wait); waiting (the source allows fewer downloads, or
+// first-run setup is not complete); retry_wait (the last pull failed); ok or error (the last pull, up
+// to date otherwise).
+type FeedsGetFeedsReadinessOKBackgroundItemState string
+
+const (
+	FeedsGetFeedsReadinessOKBackgroundItemStateOff       FeedsGetFeedsReadinessOKBackgroundItemState = "off"
+	FeedsGetFeedsReadinessOKBackgroundItemStateNotNeeded FeedsGetFeedsReadinessOKBackgroundItemState = "not_needed"
+	FeedsGetFeedsReadinessOKBackgroundItemStateQueued    FeedsGetFeedsReadinessOKBackgroundItemState = "queued"
+	FeedsGetFeedsReadinessOKBackgroundItemStatePulling   FeedsGetFeedsReadinessOKBackgroundItemState = "pulling"
+	FeedsGetFeedsReadinessOKBackgroundItemStatePaused    FeedsGetFeedsReadinessOKBackgroundItemState = "paused"
+	FeedsGetFeedsReadinessOKBackgroundItemStateWaiting   FeedsGetFeedsReadinessOKBackgroundItemState = "waiting"
+	FeedsGetFeedsReadinessOKBackgroundItemStateRetryWait FeedsGetFeedsReadinessOKBackgroundItemState = "retry_wait"
+	FeedsGetFeedsReadinessOKBackgroundItemStateOk        FeedsGetFeedsReadinessOKBackgroundItemState = "ok"
+	FeedsGetFeedsReadinessOKBackgroundItemStateError     FeedsGetFeedsReadinessOKBackgroundItemState = "error"
+)
+
+// AllValues returns all FeedsGetFeedsReadinessOKBackgroundItemState values.
+func (FeedsGetFeedsReadinessOKBackgroundItemState) AllValues() []FeedsGetFeedsReadinessOKBackgroundItemState {
+	return []FeedsGetFeedsReadinessOKBackgroundItemState{
+		FeedsGetFeedsReadinessOKBackgroundItemStateOff,
+		FeedsGetFeedsReadinessOKBackgroundItemStateNotNeeded,
+		FeedsGetFeedsReadinessOKBackgroundItemStateQueued,
+		FeedsGetFeedsReadinessOKBackgroundItemStatePulling,
+		FeedsGetFeedsReadinessOKBackgroundItemStatePaused,
+		FeedsGetFeedsReadinessOKBackgroundItemStateWaiting,
+		FeedsGetFeedsReadinessOKBackgroundItemStateRetryWait,
+		FeedsGetFeedsReadinessOKBackgroundItemStateOk,
+		FeedsGetFeedsReadinessOKBackgroundItemStateError,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FeedsGetFeedsReadinessOKBackgroundItemState) MarshalText() ([]byte, error) {
+	switch s {
+	case FeedsGetFeedsReadinessOKBackgroundItemStateOff:
+		return []byte(s), nil
+	case FeedsGetFeedsReadinessOKBackgroundItemStateNotNeeded:
+		return []byte(s), nil
+	case FeedsGetFeedsReadinessOKBackgroundItemStateQueued:
+		return []byte(s), nil
+	case FeedsGetFeedsReadinessOKBackgroundItemStatePulling:
+		return []byte(s), nil
+	case FeedsGetFeedsReadinessOKBackgroundItemStatePaused:
+		return []byte(s), nil
+	case FeedsGetFeedsReadinessOKBackgroundItemStateWaiting:
+		return []byte(s), nil
+	case FeedsGetFeedsReadinessOKBackgroundItemStateRetryWait:
+		return []byte(s), nil
+	case FeedsGetFeedsReadinessOKBackgroundItemStateOk:
+		return []byte(s), nil
+	case FeedsGetFeedsReadinessOKBackgroundItemStateError:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FeedsGetFeedsReadinessOKBackgroundItemState) UnmarshalText(data []byte) error {
+	switch FeedsGetFeedsReadinessOKBackgroundItemState(data) {
+	case FeedsGetFeedsReadinessOKBackgroundItemStateOff:
+		*s = FeedsGetFeedsReadinessOKBackgroundItemStateOff
+		return nil
+	case FeedsGetFeedsReadinessOKBackgroundItemStateNotNeeded:
+		*s = FeedsGetFeedsReadinessOKBackgroundItemStateNotNeeded
+		return nil
+	case FeedsGetFeedsReadinessOKBackgroundItemStateQueued:
+		*s = FeedsGetFeedsReadinessOKBackgroundItemStateQueued
+		return nil
+	case FeedsGetFeedsReadinessOKBackgroundItemStatePulling:
+		*s = FeedsGetFeedsReadinessOKBackgroundItemStatePulling
+		return nil
+	case FeedsGetFeedsReadinessOKBackgroundItemStatePaused:
+		*s = FeedsGetFeedsReadinessOKBackgroundItemStatePaused
+		return nil
+	case FeedsGetFeedsReadinessOKBackgroundItemStateWaiting:
+		*s = FeedsGetFeedsReadinessOKBackgroundItemStateWaiting
+		return nil
+	case FeedsGetFeedsReadinessOKBackgroundItemStateRetryWait:
+		*s = FeedsGetFeedsReadinessOKBackgroundItemStateRetryWait
+		return nil
+	case FeedsGetFeedsReadinessOKBackgroundItemStateOk:
+		*s = FeedsGetFeedsReadinessOKBackgroundItemStateOk
+		return nil
+	case FeedsGetFeedsReadinessOKBackgroundItemStateError:
+		*s = FeedsGetFeedsReadinessOKBackgroundItemStateError
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type FeedsGetFeedsReadinessOKRecentItem struct {
+	At   time.Time `json:"at"`
+	Feed string    `json:"feed"`
+	Ok   bool      `json:"ok"`
+	Text string    `json:"text"`
+}
+
+// GetAt returns the value of At.
+func (s *FeedsGetFeedsReadinessOKRecentItem) GetAt() time.Time {
+	return s.At
+}
+
+// GetFeed returns the value of Feed.
+func (s *FeedsGetFeedsReadinessOKRecentItem) GetFeed() string {
+	return s.Feed
+}
+
+// GetOk returns the value of Ok.
+func (s *FeedsGetFeedsReadinessOKRecentItem) GetOk() bool {
+	return s.Ok
+}
+
+// GetText returns the value of Text.
+func (s *FeedsGetFeedsReadinessOKRecentItem) GetText() string {
+	return s.Text
+}
+
+// SetAt sets the value of At.
+func (s *FeedsGetFeedsReadinessOKRecentItem) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetFeed sets the value of Feed.
+func (s *FeedsGetFeedsReadinessOKRecentItem) SetFeed(val string) {
+	s.Feed = val
+}
+
+// SetOk sets the value of Ok.
+func (s *FeedsGetFeedsReadinessOKRecentItem) SetOk(val bool) {
+	s.Ok = val
+}
+
+// SetText sets the value of Text.
+func (s *FeedsGetFeedsReadinessOKRecentItem) SetText(val string) {
+	s.Text = val
+}
+
+type FeedsGetFeedsReadinessOKWaitingItem struct {
+	ID     string      `json:"id"`
+	Name   string      `json:"name"`
+	NextAt NilDateTime `json:"next_at"`
+	// The feed's progress line or last error, as the Feeds page shows it.
+	Note NilString `json:"note"`
+	// Where the feed stands now: off; not_needed (a distribution feed no device needs); queued (due, waits
+	// for its lane); pulling; paused (NVD asked to wait); waiting (the source allows fewer downloads, or
+	// first-run setup is not complete); retry_wait (the last pull failed); ok or error (the last pull, up
+	// to date otherwise).
+	State FeedsGetFeedsReadinessOKWaitingItemState `json:"state"`
+}
+
+// GetID returns the value of ID.
+func (s *FeedsGetFeedsReadinessOKWaitingItem) GetID() string {
+	return s.ID
+}
+
+// GetName returns the value of Name.
+func (s *FeedsGetFeedsReadinessOKWaitingItem) GetName() string {
+	return s.Name
+}
+
+// GetNextAt returns the value of NextAt.
+func (s *FeedsGetFeedsReadinessOKWaitingItem) GetNextAt() NilDateTime {
+	return s.NextAt
+}
+
+// GetNote returns the value of Note.
+func (s *FeedsGetFeedsReadinessOKWaitingItem) GetNote() NilString {
+	return s.Note
+}
+
+// GetState returns the value of State.
+func (s *FeedsGetFeedsReadinessOKWaitingItem) GetState() FeedsGetFeedsReadinessOKWaitingItemState {
+	return s.State
+}
+
+// SetID sets the value of ID.
+func (s *FeedsGetFeedsReadinessOKWaitingItem) SetID(val string) {
+	s.ID = val
+}
+
+// SetName sets the value of Name.
+func (s *FeedsGetFeedsReadinessOKWaitingItem) SetName(val string) {
+	s.Name = val
+}
+
+// SetNextAt sets the value of NextAt.
+func (s *FeedsGetFeedsReadinessOKWaitingItem) SetNextAt(val NilDateTime) {
+	s.NextAt = val
+}
+
+// SetNote sets the value of Note.
+func (s *FeedsGetFeedsReadinessOKWaitingItem) SetNote(val NilString) {
+	s.Note = val
+}
+
+// SetState sets the value of State.
+func (s *FeedsGetFeedsReadinessOKWaitingItem) SetState(val FeedsGetFeedsReadinessOKWaitingItemState) {
+	s.State = val
+}
+
+// Where the feed stands now: off; not_needed (a distribution feed no device needs); queued (due, waits
+// for its lane); pulling; paused (NVD asked to wait); waiting (the source allows fewer downloads, or
+// first-run setup is not complete); retry_wait (the last pull failed); ok or error (the last pull, up
+// to date otherwise).
+type FeedsGetFeedsReadinessOKWaitingItemState string
+
+const (
+	FeedsGetFeedsReadinessOKWaitingItemStateOff       FeedsGetFeedsReadinessOKWaitingItemState = "off"
+	FeedsGetFeedsReadinessOKWaitingItemStateNotNeeded FeedsGetFeedsReadinessOKWaitingItemState = "not_needed"
+	FeedsGetFeedsReadinessOKWaitingItemStateQueued    FeedsGetFeedsReadinessOKWaitingItemState = "queued"
+	FeedsGetFeedsReadinessOKWaitingItemStatePulling   FeedsGetFeedsReadinessOKWaitingItemState = "pulling"
+	FeedsGetFeedsReadinessOKWaitingItemStatePaused    FeedsGetFeedsReadinessOKWaitingItemState = "paused"
+	FeedsGetFeedsReadinessOKWaitingItemStateWaiting   FeedsGetFeedsReadinessOKWaitingItemState = "waiting"
+	FeedsGetFeedsReadinessOKWaitingItemStateRetryWait FeedsGetFeedsReadinessOKWaitingItemState = "retry_wait"
+	FeedsGetFeedsReadinessOKWaitingItemStateOk        FeedsGetFeedsReadinessOKWaitingItemState = "ok"
+	FeedsGetFeedsReadinessOKWaitingItemStateError     FeedsGetFeedsReadinessOKWaitingItemState = "error"
+)
+
+// AllValues returns all FeedsGetFeedsReadinessOKWaitingItemState values.
+func (FeedsGetFeedsReadinessOKWaitingItemState) AllValues() []FeedsGetFeedsReadinessOKWaitingItemState {
+	return []FeedsGetFeedsReadinessOKWaitingItemState{
+		FeedsGetFeedsReadinessOKWaitingItemStateOff,
+		FeedsGetFeedsReadinessOKWaitingItemStateNotNeeded,
+		FeedsGetFeedsReadinessOKWaitingItemStateQueued,
+		FeedsGetFeedsReadinessOKWaitingItemStatePulling,
+		FeedsGetFeedsReadinessOKWaitingItemStatePaused,
+		FeedsGetFeedsReadinessOKWaitingItemStateWaiting,
+		FeedsGetFeedsReadinessOKWaitingItemStateRetryWait,
+		FeedsGetFeedsReadinessOKWaitingItemStateOk,
+		FeedsGetFeedsReadinessOKWaitingItemStateError,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FeedsGetFeedsReadinessOKWaitingItemState) MarshalText() ([]byte, error) {
+	switch s {
+	case FeedsGetFeedsReadinessOKWaitingItemStateOff:
+		return []byte(s), nil
+	case FeedsGetFeedsReadinessOKWaitingItemStateNotNeeded:
+		return []byte(s), nil
+	case FeedsGetFeedsReadinessOKWaitingItemStateQueued:
+		return []byte(s), nil
+	case FeedsGetFeedsReadinessOKWaitingItemStatePulling:
+		return []byte(s), nil
+	case FeedsGetFeedsReadinessOKWaitingItemStatePaused:
+		return []byte(s), nil
+	case FeedsGetFeedsReadinessOKWaitingItemStateWaiting:
+		return []byte(s), nil
+	case FeedsGetFeedsReadinessOKWaitingItemStateRetryWait:
+		return []byte(s), nil
+	case FeedsGetFeedsReadinessOKWaitingItemStateOk:
+		return []byte(s), nil
+	case FeedsGetFeedsReadinessOKWaitingItemStateError:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FeedsGetFeedsReadinessOKWaitingItemState) UnmarshalText(data []byte) error {
+	switch FeedsGetFeedsReadinessOKWaitingItemState(data) {
+	case FeedsGetFeedsReadinessOKWaitingItemStateOff:
+		*s = FeedsGetFeedsReadinessOKWaitingItemStateOff
+		return nil
+	case FeedsGetFeedsReadinessOKWaitingItemStateNotNeeded:
+		*s = FeedsGetFeedsReadinessOKWaitingItemStateNotNeeded
+		return nil
+	case FeedsGetFeedsReadinessOKWaitingItemStateQueued:
+		*s = FeedsGetFeedsReadinessOKWaitingItemStateQueued
+		return nil
+	case FeedsGetFeedsReadinessOKWaitingItemStatePulling:
+		*s = FeedsGetFeedsReadinessOKWaitingItemStatePulling
+		return nil
+	case FeedsGetFeedsReadinessOKWaitingItemStatePaused:
+		*s = FeedsGetFeedsReadinessOKWaitingItemStatePaused
+		return nil
+	case FeedsGetFeedsReadinessOKWaitingItemStateWaiting:
+		*s = FeedsGetFeedsReadinessOKWaitingItemStateWaiting
+		return nil
+	case FeedsGetFeedsReadinessOKWaitingItemStateRetryWait:
+		*s = FeedsGetFeedsReadinessOKWaitingItemStateRetryWait
+		return nil
+	case FeedsGetFeedsReadinessOKWaitingItemStateOk:
+		*s = FeedsGetFeedsReadinessOKWaitingItemStateOk
+		return nil
+	case FeedsGetFeedsReadinessOKWaitingItemStateError:
+		*s = FeedsGetFeedsReadinessOKWaitingItemStateError
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 // Ref: #/components/schemas/feeds_get_feeds_search_1_cve
 type FeedsGetFeedsSearch1Cve struct {
 	Cve   string `json:"cve"`
@@ -84577,11 +85026,20 @@ type FeedsGetFeedsSourcesOKItemsItem struct {
 	LastFetch     NilDateTime                         `json:"last_fetch"`
 	License       NilString                           `json:"license"`
 	Name          string                              `json:"name"`
+	// When the wait of state ends: the retry after a failure (retry_wait), when NVD lets the paused pull
+	// go on (paused), when the source allows the next download (waiting), or the next scheduled pull (ok,
+	// error); null when not known.
+	NextAt NilDateTime `json:"next_at"`
 	// Null for built-in feeds.
 	Parser  NilFeedsGetFeedsSourcesOKItemsItemParser `json:"parser"`
 	Records NilInt                                   `json:"records"`
-	Status  FeedsGetFeedsSourcesOKItemsItemStatus    `json:"status"`
-	URL     string                                   `json:"url"`
+	// Where the feed stands now: off; not_needed (a distribution feed no device needs); queued (due, waits
+	// for its lane); pulling; paused (NVD asked to wait); waiting (the source allows fewer downloads, or
+	// first-run setup is not complete); retry_wait (the last pull failed); ok or error (the last pull, up
+	// to date otherwise).
+	State  FeedsGetFeedsSourcesOKItemsItemState  `json:"state"`
+	Status FeedsGetFeedsSourcesOKItemsItemStatus `json:"status"`
+	URL    string                                `json:"url"`
 }
 
 // GetAnsweredBy returns the value of AnsweredBy.
@@ -84649,6 +85107,11 @@ func (s *FeedsGetFeedsSourcesOKItemsItem) GetName() string {
 	return s.Name
 }
 
+// GetNextAt returns the value of NextAt.
+func (s *FeedsGetFeedsSourcesOKItemsItem) GetNextAt() NilDateTime {
+	return s.NextAt
+}
+
 // GetParser returns the value of Parser.
 func (s *FeedsGetFeedsSourcesOKItemsItem) GetParser() NilFeedsGetFeedsSourcesOKItemsItemParser {
 	return s.Parser
@@ -84657,6 +85120,11 @@ func (s *FeedsGetFeedsSourcesOKItemsItem) GetParser() NilFeedsGetFeedsSourcesOKI
 // GetRecords returns the value of Records.
 func (s *FeedsGetFeedsSourcesOKItemsItem) GetRecords() NilInt {
 	return s.Records
+}
+
+// GetState returns the value of State.
+func (s *FeedsGetFeedsSourcesOKItemsItem) GetState() FeedsGetFeedsSourcesOKItemsItemState {
+	return s.State
 }
 
 // GetStatus returns the value of Status.
@@ -84734,6 +85202,11 @@ func (s *FeedsGetFeedsSourcesOKItemsItem) SetName(val string) {
 	s.Name = val
 }
 
+// SetNextAt sets the value of NextAt.
+func (s *FeedsGetFeedsSourcesOKItemsItem) SetNextAt(val NilDateTime) {
+	s.NextAt = val
+}
+
 // SetParser sets the value of Parser.
 func (s *FeedsGetFeedsSourcesOKItemsItem) SetParser(val NilFeedsGetFeedsSourcesOKItemsItemParser) {
 	s.Parser = val
@@ -84742,6 +85215,11 @@ func (s *FeedsGetFeedsSourcesOKItemsItem) SetParser(val NilFeedsGetFeedsSourcesO
 // SetRecords sets the value of Records.
 func (s *FeedsGetFeedsSourcesOKItemsItem) SetRecords(val NilInt) {
 	s.Records = val
+}
+
+// SetState sets the value of State.
+func (s *FeedsGetFeedsSourcesOKItemsItem) SetState(val FeedsGetFeedsSourcesOKItemsItemState) {
+	s.State = val
 }
 
 // SetStatus sets the value of Status.
@@ -85205,6 +85683,100 @@ func (s *FeedsGetFeedsSourcesOKItemsItemParserFormat) UnmarshalText(data []byte)
 		return nil
 	case FeedsGetFeedsSourcesOKItemsItemParserFormatLines:
 		*s = FeedsGetFeedsSourcesOKItemsItemParserFormatLines
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Where the feed stands now: off; not_needed (a distribution feed no device needs); queued (due, waits
+// for its lane); pulling; paused (NVD asked to wait); waiting (the source allows fewer downloads, or
+// first-run setup is not complete); retry_wait (the last pull failed); ok or error (the last pull, up
+// to date otherwise).
+type FeedsGetFeedsSourcesOKItemsItemState string
+
+const (
+	FeedsGetFeedsSourcesOKItemsItemStateOff       FeedsGetFeedsSourcesOKItemsItemState = "off"
+	FeedsGetFeedsSourcesOKItemsItemStateNotNeeded FeedsGetFeedsSourcesOKItemsItemState = "not_needed"
+	FeedsGetFeedsSourcesOKItemsItemStateQueued    FeedsGetFeedsSourcesOKItemsItemState = "queued"
+	FeedsGetFeedsSourcesOKItemsItemStatePulling   FeedsGetFeedsSourcesOKItemsItemState = "pulling"
+	FeedsGetFeedsSourcesOKItemsItemStatePaused    FeedsGetFeedsSourcesOKItemsItemState = "paused"
+	FeedsGetFeedsSourcesOKItemsItemStateWaiting   FeedsGetFeedsSourcesOKItemsItemState = "waiting"
+	FeedsGetFeedsSourcesOKItemsItemStateRetryWait FeedsGetFeedsSourcesOKItemsItemState = "retry_wait"
+	FeedsGetFeedsSourcesOKItemsItemStateOk        FeedsGetFeedsSourcesOKItemsItemState = "ok"
+	FeedsGetFeedsSourcesOKItemsItemStateError     FeedsGetFeedsSourcesOKItemsItemState = "error"
+)
+
+// AllValues returns all FeedsGetFeedsSourcesOKItemsItemState values.
+func (FeedsGetFeedsSourcesOKItemsItemState) AllValues() []FeedsGetFeedsSourcesOKItemsItemState {
+	return []FeedsGetFeedsSourcesOKItemsItemState{
+		FeedsGetFeedsSourcesOKItemsItemStateOff,
+		FeedsGetFeedsSourcesOKItemsItemStateNotNeeded,
+		FeedsGetFeedsSourcesOKItemsItemStateQueued,
+		FeedsGetFeedsSourcesOKItemsItemStatePulling,
+		FeedsGetFeedsSourcesOKItemsItemStatePaused,
+		FeedsGetFeedsSourcesOKItemsItemStateWaiting,
+		FeedsGetFeedsSourcesOKItemsItemStateRetryWait,
+		FeedsGetFeedsSourcesOKItemsItemStateOk,
+		FeedsGetFeedsSourcesOKItemsItemStateError,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FeedsGetFeedsSourcesOKItemsItemState) MarshalText() ([]byte, error) {
+	switch s {
+	case FeedsGetFeedsSourcesOKItemsItemStateOff:
+		return []byte(s), nil
+	case FeedsGetFeedsSourcesOKItemsItemStateNotNeeded:
+		return []byte(s), nil
+	case FeedsGetFeedsSourcesOKItemsItemStateQueued:
+		return []byte(s), nil
+	case FeedsGetFeedsSourcesOKItemsItemStatePulling:
+		return []byte(s), nil
+	case FeedsGetFeedsSourcesOKItemsItemStatePaused:
+		return []byte(s), nil
+	case FeedsGetFeedsSourcesOKItemsItemStateWaiting:
+		return []byte(s), nil
+	case FeedsGetFeedsSourcesOKItemsItemStateRetryWait:
+		return []byte(s), nil
+	case FeedsGetFeedsSourcesOKItemsItemStateOk:
+		return []byte(s), nil
+	case FeedsGetFeedsSourcesOKItemsItemStateError:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FeedsGetFeedsSourcesOKItemsItemState) UnmarshalText(data []byte) error {
+	switch FeedsGetFeedsSourcesOKItemsItemState(data) {
+	case FeedsGetFeedsSourcesOKItemsItemStateOff:
+		*s = FeedsGetFeedsSourcesOKItemsItemStateOff
+		return nil
+	case FeedsGetFeedsSourcesOKItemsItemStateNotNeeded:
+		*s = FeedsGetFeedsSourcesOKItemsItemStateNotNeeded
+		return nil
+	case FeedsGetFeedsSourcesOKItemsItemStateQueued:
+		*s = FeedsGetFeedsSourcesOKItemsItemStateQueued
+		return nil
+	case FeedsGetFeedsSourcesOKItemsItemStatePulling:
+		*s = FeedsGetFeedsSourcesOKItemsItemStatePulling
+		return nil
+	case FeedsGetFeedsSourcesOKItemsItemStatePaused:
+		*s = FeedsGetFeedsSourcesOKItemsItemStatePaused
+		return nil
+	case FeedsGetFeedsSourcesOKItemsItemStateWaiting:
+		*s = FeedsGetFeedsSourcesOKItemsItemStateWaiting
+		return nil
+	case FeedsGetFeedsSourcesOKItemsItemStateRetryWait:
+		*s = FeedsGetFeedsSourcesOKItemsItemStateRetryWait
+		return nil
+	case FeedsGetFeedsSourcesOKItemsItemStateOk:
+		*s = FeedsGetFeedsSourcesOKItemsItemStateOk
+		return nil
+	case FeedsGetFeedsSourcesOKItemsItemStateError:
+		*s = FeedsGetFeedsSourcesOKItemsItemStateError
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -85806,11 +86378,20 @@ type FeedsPostFeedsCustomCreated struct {
 	LastFetch     NilDateTime                     `json:"last_fetch"`
 	License       NilString                       `json:"license"`
 	Name          string                          `json:"name"`
+	// When the wait of state ends: the retry after a failure (retry_wait), when NVD lets the paused pull
+	// go on (paused), when the source allows the next download (waiting), or the next scheduled pull (ok,
+	// error); null when not known.
+	NextAt NilDateTime `json:"next_at"`
 	// Null for built-in feeds.
 	Parser  NilFeedsPostFeedsCustomCreatedParser `json:"parser"`
 	Records NilInt                               `json:"records"`
-	Status  FeedsPostFeedsCustomCreatedStatus    `json:"status"`
-	URL     string                               `json:"url"`
+	// Where the feed stands now: off; not_needed (a distribution feed no device needs); queued (due, waits
+	// for its lane); pulling; paused (NVD asked to wait); waiting (the source allows fewer downloads, or
+	// first-run setup is not complete); retry_wait (the last pull failed); ok or error (the last pull, up
+	// to date otherwise).
+	State  FeedsPostFeedsCustomCreatedState  `json:"state"`
+	Status FeedsPostFeedsCustomCreatedStatus `json:"status"`
+	URL    string                            `json:"url"`
 }
 
 // GetAnsweredBy returns the value of AnsweredBy.
@@ -85878,6 +86459,11 @@ func (s *FeedsPostFeedsCustomCreated) GetName() string {
 	return s.Name
 }
 
+// GetNextAt returns the value of NextAt.
+func (s *FeedsPostFeedsCustomCreated) GetNextAt() NilDateTime {
+	return s.NextAt
+}
+
 // GetParser returns the value of Parser.
 func (s *FeedsPostFeedsCustomCreated) GetParser() NilFeedsPostFeedsCustomCreatedParser {
 	return s.Parser
@@ -85886,6 +86472,11 @@ func (s *FeedsPostFeedsCustomCreated) GetParser() NilFeedsPostFeedsCustomCreated
 // GetRecords returns the value of Records.
 func (s *FeedsPostFeedsCustomCreated) GetRecords() NilInt {
 	return s.Records
+}
+
+// GetState returns the value of State.
+func (s *FeedsPostFeedsCustomCreated) GetState() FeedsPostFeedsCustomCreatedState {
+	return s.State
 }
 
 // GetStatus returns the value of Status.
@@ -85963,6 +86554,11 @@ func (s *FeedsPostFeedsCustomCreated) SetName(val string) {
 	s.Name = val
 }
 
+// SetNextAt sets the value of NextAt.
+func (s *FeedsPostFeedsCustomCreated) SetNextAt(val NilDateTime) {
+	s.NextAt = val
+}
+
 // SetParser sets the value of Parser.
 func (s *FeedsPostFeedsCustomCreated) SetParser(val NilFeedsPostFeedsCustomCreatedParser) {
 	s.Parser = val
@@ -85971,6 +86567,11 @@ func (s *FeedsPostFeedsCustomCreated) SetParser(val NilFeedsPostFeedsCustomCreat
 // SetRecords sets the value of Records.
 func (s *FeedsPostFeedsCustomCreated) SetRecords(val NilInt) {
 	s.Records = val
+}
+
+// SetState sets the value of State.
+func (s *FeedsPostFeedsCustomCreated) SetState(val FeedsPostFeedsCustomCreatedState) {
+	s.State = val
 }
 
 // SetStatus sets the value of Status.
@@ -86434,6 +87035,100 @@ func (s *FeedsPostFeedsCustomCreatedParserFormat) UnmarshalText(data []byte) err
 		return nil
 	case FeedsPostFeedsCustomCreatedParserFormatLines:
 		*s = FeedsPostFeedsCustomCreatedParserFormatLines
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Where the feed stands now: off; not_needed (a distribution feed no device needs); queued (due, waits
+// for its lane); pulling; paused (NVD asked to wait); waiting (the source allows fewer downloads, or
+// first-run setup is not complete); retry_wait (the last pull failed); ok or error (the last pull, up
+// to date otherwise).
+type FeedsPostFeedsCustomCreatedState string
+
+const (
+	FeedsPostFeedsCustomCreatedStateOff       FeedsPostFeedsCustomCreatedState = "off"
+	FeedsPostFeedsCustomCreatedStateNotNeeded FeedsPostFeedsCustomCreatedState = "not_needed"
+	FeedsPostFeedsCustomCreatedStateQueued    FeedsPostFeedsCustomCreatedState = "queued"
+	FeedsPostFeedsCustomCreatedStatePulling   FeedsPostFeedsCustomCreatedState = "pulling"
+	FeedsPostFeedsCustomCreatedStatePaused    FeedsPostFeedsCustomCreatedState = "paused"
+	FeedsPostFeedsCustomCreatedStateWaiting   FeedsPostFeedsCustomCreatedState = "waiting"
+	FeedsPostFeedsCustomCreatedStateRetryWait FeedsPostFeedsCustomCreatedState = "retry_wait"
+	FeedsPostFeedsCustomCreatedStateOk        FeedsPostFeedsCustomCreatedState = "ok"
+	FeedsPostFeedsCustomCreatedStateError     FeedsPostFeedsCustomCreatedState = "error"
+)
+
+// AllValues returns all FeedsPostFeedsCustomCreatedState values.
+func (FeedsPostFeedsCustomCreatedState) AllValues() []FeedsPostFeedsCustomCreatedState {
+	return []FeedsPostFeedsCustomCreatedState{
+		FeedsPostFeedsCustomCreatedStateOff,
+		FeedsPostFeedsCustomCreatedStateNotNeeded,
+		FeedsPostFeedsCustomCreatedStateQueued,
+		FeedsPostFeedsCustomCreatedStatePulling,
+		FeedsPostFeedsCustomCreatedStatePaused,
+		FeedsPostFeedsCustomCreatedStateWaiting,
+		FeedsPostFeedsCustomCreatedStateRetryWait,
+		FeedsPostFeedsCustomCreatedStateOk,
+		FeedsPostFeedsCustomCreatedStateError,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FeedsPostFeedsCustomCreatedState) MarshalText() ([]byte, error) {
+	switch s {
+	case FeedsPostFeedsCustomCreatedStateOff:
+		return []byte(s), nil
+	case FeedsPostFeedsCustomCreatedStateNotNeeded:
+		return []byte(s), nil
+	case FeedsPostFeedsCustomCreatedStateQueued:
+		return []byte(s), nil
+	case FeedsPostFeedsCustomCreatedStatePulling:
+		return []byte(s), nil
+	case FeedsPostFeedsCustomCreatedStatePaused:
+		return []byte(s), nil
+	case FeedsPostFeedsCustomCreatedStateWaiting:
+		return []byte(s), nil
+	case FeedsPostFeedsCustomCreatedStateRetryWait:
+		return []byte(s), nil
+	case FeedsPostFeedsCustomCreatedStateOk:
+		return []byte(s), nil
+	case FeedsPostFeedsCustomCreatedStateError:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FeedsPostFeedsCustomCreatedState) UnmarshalText(data []byte) error {
+	switch FeedsPostFeedsCustomCreatedState(data) {
+	case FeedsPostFeedsCustomCreatedStateOff:
+		*s = FeedsPostFeedsCustomCreatedStateOff
+		return nil
+	case FeedsPostFeedsCustomCreatedStateNotNeeded:
+		*s = FeedsPostFeedsCustomCreatedStateNotNeeded
+		return nil
+	case FeedsPostFeedsCustomCreatedStateQueued:
+		*s = FeedsPostFeedsCustomCreatedStateQueued
+		return nil
+	case FeedsPostFeedsCustomCreatedStatePulling:
+		*s = FeedsPostFeedsCustomCreatedStatePulling
+		return nil
+	case FeedsPostFeedsCustomCreatedStatePaused:
+		*s = FeedsPostFeedsCustomCreatedStatePaused
+		return nil
+	case FeedsPostFeedsCustomCreatedStateWaiting:
+		*s = FeedsPostFeedsCustomCreatedStateWaiting
+		return nil
+	case FeedsPostFeedsCustomCreatedStateRetryWait:
+		*s = FeedsPostFeedsCustomCreatedStateRetryWait
+		return nil
+	case FeedsPostFeedsCustomCreatedStateOk:
+		*s = FeedsPostFeedsCustomCreatedStateOk
+		return nil
+	case FeedsPostFeedsCustomCreatedStateError:
+		*s = FeedsPostFeedsCustomCreatedStateError
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -86946,6 +87641,154 @@ func (s *FeedsPostFeedsCustomReqParserFormat) UnmarshalText(data []byte) error {
 		return nil
 	case FeedsPostFeedsCustomReqParserFormatLines:
 		*s = FeedsPostFeedsCustomReqParserFormatLines
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type FeedsPostFeedsFetchAllAccepted struct {
+	// Feeds asked for: each is pulled at its lane's next turn.
+	Requested int                                         `json:"requested"`
+	Skipped   []FeedsPostFeedsFetchAllAcceptedSkippedItem `json:"skipped"`
+}
+
+// GetRequested returns the value of Requested.
+func (s *FeedsPostFeedsFetchAllAccepted) GetRequested() int {
+	return s.Requested
+}
+
+// GetSkipped returns the value of Skipped.
+func (s *FeedsPostFeedsFetchAllAccepted) GetSkipped() []FeedsPostFeedsFetchAllAcceptedSkippedItem {
+	return s.Skipped
+}
+
+// SetRequested sets the value of Requested.
+func (s *FeedsPostFeedsFetchAllAccepted) SetRequested(val int) {
+	s.Requested = val
+}
+
+// SetSkipped sets the value of Skipped.
+func (s *FeedsPostFeedsFetchAllAccepted) SetSkipped(val []FeedsPostFeedsFetchAllAcceptedSkippedItem) {
+	s.Skipped = val
+}
+
+type FeedsPostFeedsFetchAllAcceptedSkippedItem struct {
+	At   NilDateTime `json:"at"`
+	ID   string      `json:"id"`
+	Name string      `json:"name"`
+	// Recent: fetched and up to date; pulling: a pull of it is running; too_soon: the source allows fewer
+	// downloads (at); nvd_waits: NVD asked to wait (at); not_needed: a distribution feed no device needs;
+	// setup: waits for first-run setup.
+	Reason FeedsPostFeedsFetchAllAcceptedSkippedItemReason `json:"reason"`
+}
+
+// GetAt returns the value of At.
+func (s *FeedsPostFeedsFetchAllAcceptedSkippedItem) GetAt() NilDateTime {
+	return s.At
+}
+
+// GetID returns the value of ID.
+func (s *FeedsPostFeedsFetchAllAcceptedSkippedItem) GetID() string {
+	return s.ID
+}
+
+// GetName returns the value of Name.
+func (s *FeedsPostFeedsFetchAllAcceptedSkippedItem) GetName() string {
+	return s.Name
+}
+
+// GetReason returns the value of Reason.
+func (s *FeedsPostFeedsFetchAllAcceptedSkippedItem) GetReason() FeedsPostFeedsFetchAllAcceptedSkippedItemReason {
+	return s.Reason
+}
+
+// SetAt sets the value of At.
+func (s *FeedsPostFeedsFetchAllAcceptedSkippedItem) SetAt(val NilDateTime) {
+	s.At = val
+}
+
+// SetID sets the value of ID.
+func (s *FeedsPostFeedsFetchAllAcceptedSkippedItem) SetID(val string) {
+	s.ID = val
+}
+
+// SetName sets the value of Name.
+func (s *FeedsPostFeedsFetchAllAcceptedSkippedItem) SetName(val string) {
+	s.Name = val
+}
+
+// SetReason sets the value of Reason.
+func (s *FeedsPostFeedsFetchAllAcceptedSkippedItem) SetReason(val FeedsPostFeedsFetchAllAcceptedSkippedItemReason) {
+	s.Reason = val
+}
+
+// Recent: fetched and up to date; pulling: a pull of it is running; too_soon: the source allows fewer
+// downloads (at); nvd_waits: NVD asked to wait (at); not_needed: a distribution feed no device needs;
+// setup: waits for first-run setup.
+type FeedsPostFeedsFetchAllAcceptedSkippedItemReason string
+
+const (
+	FeedsPostFeedsFetchAllAcceptedSkippedItemReasonRecent    FeedsPostFeedsFetchAllAcceptedSkippedItemReason = "recent"
+	FeedsPostFeedsFetchAllAcceptedSkippedItemReasonPulling   FeedsPostFeedsFetchAllAcceptedSkippedItemReason = "pulling"
+	FeedsPostFeedsFetchAllAcceptedSkippedItemReasonTooSoon   FeedsPostFeedsFetchAllAcceptedSkippedItemReason = "too_soon"
+	FeedsPostFeedsFetchAllAcceptedSkippedItemReasonNvdWaits  FeedsPostFeedsFetchAllAcceptedSkippedItemReason = "nvd_waits"
+	FeedsPostFeedsFetchAllAcceptedSkippedItemReasonNotNeeded FeedsPostFeedsFetchAllAcceptedSkippedItemReason = "not_needed"
+	FeedsPostFeedsFetchAllAcceptedSkippedItemReasonSetup     FeedsPostFeedsFetchAllAcceptedSkippedItemReason = "setup"
+)
+
+// AllValues returns all FeedsPostFeedsFetchAllAcceptedSkippedItemReason values.
+func (FeedsPostFeedsFetchAllAcceptedSkippedItemReason) AllValues() []FeedsPostFeedsFetchAllAcceptedSkippedItemReason {
+	return []FeedsPostFeedsFetchAllAcceptedSkippedItemReason{
+		FeedsPostFeedsFetchAllAcceptedSkippedItemReasonRecent,
+		FeedsPostFeedsFetchAllAcceptedSkippedItemReasonPulling,
+		FeedsPostFeedsFetchAllAcceptedSkippedItemReasonTooSoon,
+		FeedsPostFeedsFetchAllAcceptedSkippedItemReasonNvdWaits,
+		FeedsPostFeedsFetchAllAcceptedSkippedItemReasonNotNeeded,
+		FeedsPostFeedsFetchAllAcceptedSkippedItemReasonSetup,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FeedsPostFeedsFetchAllAcceptedSkippedItemReason) MarshalText() ([]byte, error) {
+	switch s {
+	case FeedsPostFeedsFetchAllAcceptedSkippedItemReasonRecent:
+		return []byte(s), nil
+	case FeedsPostFeedsFetchAllAcceptedSkippedItemReasonPulling:
+		return []byte(s), nil
+	case FeedsPostFeedsFetchAllAcceptedSkippedItemReasonTooSoon:
+		return []byte(s), nil
+	case FeedsPostFeedsFetchAllAcceptedSkippedItemReasonNvdWaits:
+		return []byte(s), nil
+	case FeedsPostFeedsFetchAllAcceptedSkippedItemReasonNotNeeded:
+		return []byte(s), nil
+	case FeedsPostFeedsFetchAllAcceptedSkippedItemReasonSetup:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FeedsPostFeedsFetchAllAcceptedSkippedItemReason) UnmarshalText(data []byte) error {
+	switch FeedsPostFeedsFetchAllAcceptedSkippedItemReason(data) {
+	case FeedsPostFeedsFetchAllAcceptedSkippedItemReasonRecent:
+		*s = FeedsPostFeedsFetchAllAcceptedSkippedItemReasonRecent
+		return nil
+	case FeedsPostFeedsFetchAllAcceptedSkippedItemReasonPulling:
+		*s = FeedsPostFeedsFetchAllAcceptedSkippedItemReasonPulling
+		return nil
+	case FeedsPostFeedsFetchAllAcceptedSkippedItemReasonTooSoon:
+		*s = FeedsPostFeedsFetchAllAcceptedSkippedItemReasonTooSoon
+		return nil
+	case FeedsPostFeedsFetchAllAcceptedSkippedItemReasonNvdWaits:
+		*s = FeedsPostFeedsFetchAllAcceptedSkippedItemReasonNvdWaits
+		return nil
+	case FeedsPostFeedsFetchAllAcceptedSkippedItemReasonNotNeeded:
+		*s = FeedsPostFeedsFetchAllAcceptedSkippedItemReasonNotNeeded
+		return nil
+	case FeedsPostFeedsFetchAllAcceptedSkippedItemReasonSetup:
+		*s = FeedsPostFeedsFetchAllAcceptedSkippedItemReasonSetup
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -87564,11 +88407,20 @@ type FeedsPostFeedsSourcesIDFetchOK struct {
 	LastFetch     NilDateTime                        `json:"last_fetch"`
 	License       NilString                          `json:"license"`
 	Name          string                             `json:"name"`
+	// When the wait of state ends: the retry after a failure (retry_wait), when NVD lets the paused pull
+	// go on (paused), when the source allows the next download (waiting), or the next scheduled pull (ok,
+	// error); null when not known.
+	NextAt NilDateTime `json:"next_at"`
 	// Null for built-in feeds.
 	Parser  NilFeedsPostFeedsSourcesIDFetchOKParser `json:"parser"`
 	Records NilInt                                  `json:"records"`
-	Status  FeedsPostFeedsSourcesIDFetchOKStatus    `json:"status"`
-	URL     string                                  `json:"url"`
+	// Where the feed stands now: off; not_needed (a distribution feed no device needs); queued (due, waits
+	// for its lane); pulling; paused (NVD asked to wait); waiting (the source allows fewer downloads, or
+	// first-run setup is not complete); retry_wait (the last pull failed); ok or error (the last pull, up
+	// to date otherwise).
+	State  FeedsPostFeedsSourcesIDFetchOKState  `json:"state"`
+	Status FeedsPostFeedsSourcesIDFetchOKStatus `json:"status"`
+	URL    string                               `json:"url"`
 }
 
 // GetAnsweredBy returns the value of AnsweredBy.
@@ -87636,6 +88488,11 @@ func (s *FeedsPostFeedsSourcesIDFetchOK) GetName() string {
 	return s.Name
 }
 
+// GetNextAt returns the value of NextAt.
+func (s *FeedsPostFeedsSourcesIDFetchOK) GetNextAt() NilDateTime {
+	return s.NextAt
+}
+
 // GetParser returns the value of Parser.
 func (s *FeedsPostFeedsSourcesIDFetchOK) GetParser() NilFeedsPostFeedsSourcesIDFetchOKParser {
 	return s.Parser
@@ -87644,6 +88501,11 @@ func (s *FeedsPostFeedsSourcesIDFetchOK) GetParser() NilFeedsPostFeedsSourcesIDF
 // GetRecords returns the value of Records.
 func (s *FeedsPostFeedsSourcesIDFetchOK) GetRecords() NilInt {
 	return s.Records
+}
+
+// GetState returns the value of State.
+func (s *FeedsPostFeedsSourcesIDFetchOK) GetState() FeedsPostFeedsSourcesIDFetchOKState {
+	return s.State
 }
 
 // GetStatus returns the value of Status.
@@ -87721,6 +88583,11 @@ func (s *FeedsPostFeedsSourcesIDFetchOK) SetName(val string) {
 	s.Name = val
 }
 
+// SetNextAt sets the value of NextAt.
+func (s *FeedsPostFeedsSourcesIDFetchOK) SetNextAt(val NilDateTime) {
+	s.NextAt = val
+}
+
 // SetParser sets the value of Parser.
 func (s *FeedsPostFeedsSourcesIDFetchOK) SetParser(val NilFeedsPostFeedsSourcesIDFetchOKParser) {
 	s.Parser = val
@@ -87729,6 +88596,11 @@ func (s *FeedsPostFeedsSourcesIDFetchOK) SetParser(val NilFeedsPostFeedsSourcesI
 // SetRecords sets the value of Records.
 func (s *FeedsPostFeedsSourcesIDFetchOK) SetRecords(val NilInt) {
 	s.Records = val
+}
+
+// SetState sets the value of State.
+func (s *FeedsPostFeedsSourcesIDFetchOK) SetState(val FeedsPostFeedsSourcesIDFetchOKState) {
+	s.State = val
 }
 
 // SetStatus sets the value of Status.
@@ -88198,6 +89070,100 @@ func (s *FeedsPostFeedsSourcesIDFetchOKParserFormat) UnmarshalText(data []byte) 
 	}
 }
 
+// Where the feed stands now: off; not_needed (a distribution feed no device needs); queued (due, waits
+// for its lane); pulling; paused (NVD asked to wait); waiting (the source allows fewer downloads, or
+// first-run setup is not complete); retry_wait (the last pull failed); ok or error (the last pull, up
+// to date otherwise).
+type FeedsPostFeedsSourcesIDFetchOKState string
+
+const (
+	FeedsPostFeedsSourcesIDFetchOKStateOff       FeedsPostFeedsSourcesIDFetchOKState = "off"
+	FeedsPostFeedsSourcesIDFetchOKStateNotNeeded FeedsPostFeedsSourcesIDFetchOKState = "not_needed"
+	FeedsPostFeedsSourcesIDFetchOKStateQueued    FeedsPostFeedsSourcesIDFetchOKState = "queued"
+	FeedsPostFeedsSourcesIDFetchOKStatePulling   FeedsPostFeedsSourcesIDFetchOKState = "pulling"
+	FeedsPostFeedsSourcesIDFetchOKStatePaused    FeedsPostFeedsSourcesIDFetchOKState = "paused"
+	FeedsPostFeedsSourcesIDFetchOKStateWaiting   FeedsPostFeedsSourcesIDFetchOKState = "waiting"
+	FeedsPostFeedsSourcesIDFetchOKStateRetryWait FeedsPostFeedsSourcesIDFetchOKState = "retry_wait"
+	FeedsPostFeedsSourcesIDFetchOKStateOk        FeedsPostFeedsSourcesIDFetchOKState = "ok"
+	FeedsPostFeedsSourcesIDFetchOKStateError     FeedsPostFeedsSourcesIDFetchOKState = "error"
+)
+
+// AllValues returns all FeedsPostFeedsSourcesIDFetchOKState values.
+func (FeedsPostFeedsSourcesIDFetchOKState) AllValues() []FeedsPostFeedsSourcesIDFetchOKState {
+	return []FeedsPostFeedsSourcesIDFetchOKState{
+		FeedsPostFeedsSourcesIDFetchOKStateOff,
+		FeedsPostFeedsSourcesIDFetchOKStateNotNeeded,
+		FeedsPostFeedsSourcesIDFetchOKStateQueued,
+		FeedsPostFeedsSourcesIDFetchOKStatePulling,
+		FeedsPostFeedsSourcesIDFetchOKStatePaused,
+		FeedsPostFeedsSourcesIDFetchOKStateWaiting,
+		FeedsPostFeedsSourcesIDFetchOKStateRetryWait,
+		FeedsPostFeedsSourcesIDFetchOKStateOk,
+		FeedsPostFeedsSourcesIDFetchOKStateError,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FeedsPostFeedsSourcesIDFetchOKState) MarshalText() ([]byte, error) {
+	switch s {
+	case FeedsPostFeedsSourcesIDFetchOKStateOff:
+		return []byte(s), nil
+	case FeedsPostFeedsSourcesIDFetchOKStateNotNeeded:
+		return []byte(s), nil
+	case FeedsPostFeedsSourcesIDFetchOKStateQueued:
+		return []byte(s), nil
+	case FeedsPostFeedsSourcesIDFetchOKStatePulling:
+		return []byte(s), nil
+	case FeedsPostFeedsSourcesIDFetchOKStatePaused:
+		return []byte(s), nil
+	case FeedsPostFeedsSourcesIDFetchOKStateWaiting:
+		return []byte(s), nil
+	case FeedsPostFeedsSourcesIDFetchOKStateRetryWait:
+		return []byte(s), nil
+	case FeedsPostFeedsSourcesIDFetchOKStateOk:
+		return []byte(s), nil
+	case FeedsPostFeedsSourcesIDFetchOKStateError:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FeedsPostFeedsSourcesIDFetchOKState) UnmarshalText(data []byte) error {
+	switch FeedsPostFeedsSourcesIDFetchOKState(data) {
+	case FeedsPostFeedsSourcesIDFetchOKStateOff:
+		*s = FeedsPostFeedsSourcesIDFetchOKStateOff
+		return nil
+	case FeedsPostFeedsSourcesIDFetchOKStateNotNeeded:
+		*s = FeedsPostFeedsSourcesIDFetchOKStateNotNeeded
+		return nil
+	case FeedsPostFeedsSourcesIDFetchOKStateQueued:
+		*s = FeedsPostFeedsSourcesIDFetchOKStateQueued
+		return nil
+	case FeedsPostFeedsSourcesIDFetchOKStatePulling:
+		*s = FeedsPostFeedsSourcesIDFetchOKStatePulling
+		return nil
+	case FeedsPostFeedsSourcesIDFetchOKStatePaused:
+		*s = FeedsPostFeedsSourcesIDFetchOKStatePaused
+		return nil
+	case FeedsPostFeedsSourcesIDFetchOKStateWaiting:
+		*s = FeedsPostFeedsSourcesIDFetchOKStateWaiting
+		return nil
+	case FeedsPostFeedsSourcesIDFetchOKStateRetryWait:
+		*s = FeedsPostFeedsSourcesIDFetchOKStateRetryWait
+		return nil
+	case FeedsPostFeedsSourcesIDFetchOKStateOk:
+		*s = FeedsPostFeedsSourcesIDFetchOKStateOk
+		return nil
+	case FeedsPostFeedsSourcesIDFetchOKStateError:
+		*s = FeedsPostFeedsSourcesIDFetchOKStateError
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 type FeedsPostFeedsSourcesIDFetchOKStatus string
 
 const (
@@ -88444,11 +89410,20 @@ type FeedsPutFeedsCustomIDOK struct {
 	LastFetch     NilDateTime                 `json:"last_fetch"`
 	License       NilString                   `json:"license"`
 	Name          string                      `json:"name"`
+	// When the wait of state ends: the retry after a failure (retry_wait), when NVD lets the paused pull
+	// go on (paused), when the source allows the next download (waiting), or the next scheduled pull (ok,
+	// error); null when not known.
+	NextAt NilDateTime `json:"next_at"`
 	// Null for built-in feeds.
 	Parser  NilFeedsPutFeedsCustomIDOKParser `json:"parser"`
 	Records NilInt                           `json:"records"`
-	Status  FeedsPutFeedsCustomIDOKStatus    `json:"status"`
-	URL     string                           `json:"url"`
+	// Where the feed stands now: off; not_needed (a distribution feed no device needs); queued (due, waits
+	// for its lane); pulling; paused (NVD asked to wait); waiting (the source allows fewer downloads, or
+	// first-run setup is not complete); retry_wait (the last pull failed); ok or error (the last pull, up
+	// to date otherwise).
+	State  FeedsPutFeedsCustomIDOKState  `json:"state"`
+	Status FeedsPutFeedsCustomIDOKStatus `json:"status"`
+	URL    string                        `json:"url"`
 }
 
 // GetAnsweredBy returns the value of AnsweredBy.
@@ -88516,6 +89491,11 @@ func (s *FeedsPutFeedsCustomIDOK) GetName() string {
 	return s.Name
 }
 
+// GetNextAt returns the value of NextAt.
+func (s *FeedsPutFeedsCustomIDOK) GetNextAt() NilDateTime {
+	return s.NextAt
+}
+
 // GetParser returns the value of Parser.
 func (s *FeedsPutFeedsCustomIDOK) GetParser() NilFeedsPutFeedsCustomIDOKParser {
 	return s.Parser
@@ -88524,6 +89504,11 @@ func (s *FeedsPutFeedsCustomIDOK) GetParser() NilFeedsPutFeedsCustomIDOKParser {
 // GetRecords returns the value of Records.
 func (s *FeedsPutFeedsCustomIDOK) GetRecords() NilInt {
 	return s.Records
+}
+
+// GetState returns the value of State.
+func (s *FeedsPutFeedsCustomIDOK) GetState() FeedsPutFeedsCustomIDOKState {
+	return s.State
 }
 
 // GetStatus returns the value of Status.
@@ -88601,6 +89586,11 @@ func (s *FeedsPutFeedsCustomIDOK) SetName(val string) {
 	s.Name = val
 }
 
+// SetNextAt sets the value of NextAt.
+func (s *FeedsPutFeedsCustomIDOK) SetNextAt(val NilDateTime) {
+	s.NextAt = val
+}
+
 // SetParser sets the value of Parser.
 func (s *FeedsPutFeedsCustomIDOK) SetParser(val NilFeedsPutFeedsCustomIDOKParser) {
 	s.Parser = val
@@ -88609,6 +89599,11 @@ func (s *FeedsPutFeedsCustomIDOK) SetParser(val NilFeedsPutFeedsCustomIDOKParser
 // SetRecords sets the value of Records.
 func (s *FeedsPutFeedsCustomIDOK) SetRecords(val NilInt) {
 	s.Records = val
+}
+
+// SetState sets the value of State.
+func (s *FeedsPutFeedsCustomIDOK) SetState(val FeedsPutFeedsCustomIDOKState) {
+	s.State = val
 }
 
 // SetStatus sets the value of Status.
@@ -89072,6 +90067,100 @@ func (s *FeedsPutFeedsCustomIDOKParserFormat) UnmarshalText(data []byte) error {
 		return nil
 	case FeedsPutFeedsCustomIDOKParserFormatLines:
 		*s = FeedsPutFeedsCustomIDOKParserFormatLines
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Where the feed stands now: off; not_needed (a distribution feed no device needs); queued (due, waits
+// for its lane); pulling; paused (NVD asked to wait); waiting (the source allows fewer downloads, or
+// first-run setup is not complete); retry_wait (the last pull failed); ok or error (the last pull, up
+// to date otherwise).
+type FeedsPutFeedsCustomIDOKState string
+
+const (
+	FeedsPutFeedsCustomIDOKStateOff       FeedsPutFeedsCustomIDOKState = "off"
+	FeedsPutFeedsCustomIDOKStateNotNeeded FeedsPutFeedsCustomIDOKState = "not_needed"
+	FeedsPutFeedsCustomIDOKStateQueued    FeedsPutFeedsCustomIDOKState = "queued"
+	FeedsPutFeedsCustomIDOKStatePulling   FeedsPutFeedsCustomIDOKState = "pulling"
+	FeedsPutFeedsCustomIDOKStatePaused    FeedsPutFeedsCustomIDOKState = "paused"
+	FeedsPutFeedsCustomIDOKStateWaiting   FeedsPutFeedsCustomIDOKState = "waiting"
+	FeedsPutFeedsCustomIDOKStateRetryWait FeedsPutFeedsCustomIDOKState = "retry_wait"
+	FeedsPutFeedsCustomIDOKStateOk        FeedsPutFeedsCustomIDOKState = "ok"
+	FeedsPutFeedsCustomIDOKStateError     FeedsPutFeedsCustomIDOKState = "error"
+)
+
+// AllValues returns all FeedsPutFeedsCustomIDOKState values.
+func (FeedsPutFeedsCustomIDOKState) AllValues() []FeedsPutFeedsCustomIDOKState {
+	return []FeedsPutFeedsCustomIDOKState{
+		FeedsPutFeedsCustomIDOKStateOff,
+		FeedsPutFeedsCustomIDOKStateNotNeeded,
+		FeedsPutFeedsCustomIDOKStateQueued,
+		FeedsPutFeedsCustomIDOKStatePulling,
+		FeedsPutFeedsCustomIDOKStatePaused,
+		FeedsPutFeedsCustomIDOKStateWaiting,
+		FeedsPutFeedsCustomIDOKStateRetryWait,
+		FeedsPutFeedsCustomIDOKStateOk,
+		FeedsPutFeedsCustomIDOKStateError,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FeedsPutFeedsCustomIDOKState) MarshalText() ([]byte, error) {
+	switch s {
+	case FeedsPutFeedsCustomIDOKStateOff:
+		return []byte(s), nil
+	case FeedsPutFeedsCustomIDOKStateNotNeeded:
+		return []byte(s), nil
+	case FeedsPutFeedsCustomIDOKStateQueued:
+		return []byte(s), nil
+	case FeedsPutFeedsCustomIDOKStatePulling:
+		return []byte(s), nil
+	case FeedsPutFeedsCustomIDOKStatePaused:
+		return []byte(s), nil
+	case FeedsPutFeedsCustomIDOKStateWaiting:
+		return []byte(s), nil
+	case FeedsPutFeedsCustomIDOKStateRetryWait:
+		return []byte(s), nil
+	case FeedsPutFeedsCustomIDOKStateOk:
+		return []byte(s), nil
+	case FeedsPutFeedsCustomIDOKStateError:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FeedsPutFeedsCustomIDOKState) UnmarshalText(data []byte) error {
+	switch FeedsPutFeedsCustomIDOKState(data) {
+	case FeedsPutFeedsCustomIDOKStateOff:
+		*s = FeedsPutFeedsCustomIDOKStateOff
+		return nil
+	case FeedsPutFeedsCustomIDOKStateNotNeeded:
+		*s = FeedsPutFeedsCustomIDOKStateNotNeeded
+		return nil
+	case FeedsPutFeedsCustomIDOKStateQueued:
+		*s = FeedsPutFeedsCustomIDOKStateQueued
+		return nil
+	case FeedsPutFeedsCustomIDOKStatePulling:
+		*s = FeedsPutFeedsCustomIDOKStatePulling
+		return nil
+	case FeedsPutFeedsCustomIDOKStatePaused:
+		*s = FeedsPutFeedsCustomIDOKStatePaused
+		return nil
+	case FeedsPutFeedsCustomIDOKStateWaiting:
+		*s = FeedsPutFeedsCustomIDOKStateWaiting
+		return nil
+	case FeedsPutFeedsCustomIDOKStateRetryWait:
+		*s = FeedsPutFeedsCustomIDOKStateRetryWait
+		return nil
+	case FeedsPutFeedsCustomIDOKStateOk:
+		*s = FeedsPutFeedsCustomIDOKStateOk
+		return nil
+	case FeedsPutFeedsCustomIDOKStateError:
+		*s = FeedsPutFeedsCustomIDOKStateError
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -89609,11 +90698,20 @@ type FeedsPutFeedsSourcesIDOK struct {
 	LastFetch     NilDateTime                  `json:"last_fetch"`
 	License       NilString                    `json:"license"`
 	Name          string                       `json:"name"`
+	// When the wait of state ends: the retry after a failure (retry_wait), when NVD lets the paused pull
+	// go on (paused), when the source allows the next download (waiting), or the next scheduled pull (ok,
+	// error); null when not known.
+	NextAt NilDateTime `json:"next_at"`
 	// Null for built-in feeds.
 	Parser  NilFeedsPutFeedsSourcesIDOKParser `json:"parser"`
 	Records NilInt                            `json:"records"`
-	Status  FeedsPutFeedsSourcesIDOKStatus    `json:"status"`
-	URL     string                            `json:"url"`
+	// Where the feed stands now: off; not_needed (a distribution feed no device needs); queued (due, waits
+	// for its lane); pulling; paused (NVD asked to wait); waiting (the source allows fewer downloads, or
+	// first-run setup is not complete); retry_wait (the last pull failed); ok or error (the last pull, up
+	// to date otherwise).
+	State  FeedsPutFeedsSourcesIDOKState  `json:"state"`
+	Status FeedsPutFeedsSourcesIDOKStatus `json:"status"`
+	URL    string                         `json:"url"`
 }
 
 // GetAnsweredBy returns the value of AnsweredBy.
@@ -89681,6 +90779,11 @@ func (s *FeedsPutFeedsSourcesIDOK) GetName() string {
 	return s.Name
 }
 
+// GetNextAt returns the value of NextAt.
+func (s *FeedsPutFeedsSourcesIDOK) GetNextAt() NilDateTime {
+	return s.NextAt
+}
+
 // GetParser returns the value of Parser.
 func (s *FeedsPutFeedsSourcesIDOK) GetParser() NilFeedsPutFeedsSourcesIDOKParser {
 	return s.Parser
@@ -89689,6 +90792,11 @@ func (s *FeedsPutFeedsSourcesIDOK) GetParser() NilFeedsPutFeedsSourcesIDOKParser
 // GetRecords returns the value of Records.
 func (s *FeedsPutFeedsSourcesIDOK) GetRecords() NilInt {
 	return s.Records
+}
+
+// GetState returns the value of State.
+func (s *FeedsPutFeedsSourcesIDOK) GetState() FeedsPutFeedsSourcesIDOKState {
+	return s.State
 }
 
 // GetStatus returns the value of Status.
@@ -89766,6 +90874,11 @@ func (s *FeedsPutFeedsSourcesIDOK) SetName(val string) {
 	s.Name = val
 }
 
+// SetNextAt sets the value of NextAt.
+func (s *FeedsPutFeedsSourcesIDOK) SetNextAt(val NilDateTime) {
+	s.NextAt = val
+}
+
 // SetParser sets the value of Parser.
 func (s *FeedsPutFeedsSourcesIDOK) SetParser(val NilFeedsPutFeedsSourcesIDOKParser) {
 	s.Parser = val
@@ -89774,6 +90887,11 @@ func (s *FeedsPutFeedsSourcesIDOK) SetParser(val NilFeedsPutFeedsSourcesIDOKPars
 // SetRecords sets the value of Records.
 func (s *FeedsPutFeedsSourcesIDOK) SetRecords(val NilInt) {
 	s.Records = val
+}
+
+// SetState sets the value of State.
+func (s *FeedsPutFeedsSourcesIDOK) SetState(val FeedsPutFeedsSourcesIDOKState) {
+	s.State = val
 }
 
 // SetStatus sets the value of Status.
@@ -90237,6 +91355,100 @@ func (s *FeedsPutFeedsSourcesIDOKParserFormat) UnmarshalText(data []byte) error 
 		return nil
 	case FeedsPutFeedsSourcesIDOKParserFormatLines:
 		*s = FeedsPutFeedsSourcesIDOKParserFormatLines
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Where the feed stands now: off; not_needed (a distribution feed no device needs); queued (due, waits
+// for its lane); pulling; paused (NVD asked to wait); waiting (the source allows fewer downloads, or
+// first-run setup is not complete); retry_wait (the last pull failed); ok or error (the last pull, up
+// to date otherwise).
+type FeedsPutFeedsSourcesIDOKState string
+
+const (
+	FeedsPutFeedsSourcesIDOKStateOff       FeedsPutFeedsSourcesIDOKState = "off"
+	FeedsPutFeedsSourcesIDOKStateNotNeeded FeedsPutFeedsSourcesIDOKState = "not_needed"
+	FeedsPutFeedsSourcesIDOKStateQueued    FeedsPutFeedsSourcesIDOKState = "queued"
+	FeedsPutFeedsSourcesIDOKStatePulling   FeedsPutFeedsSourcesIDOKState = "pulling"
+	FeedsPutFeedsSourcesIDOKStatePaused    FeedsPutFeedsSourcesIDOKState = "paused"
+	FeedsPutFeedsSourcesIDOKStateWaiting   FeedsPutFeedsSourcesIDOKState = "waiting"
+	FeedsPutFeedsSourcesIDOKStateRetryWait FeedsPutFeedsSourcesIDOKState = "retry_wait"
+	FeedsPutFeedsSourcesIDOKStateOk        FeedsPutFeedsSourcesIDOKState = "ok"
+	FeedsPutFeedsSourcesIDOKStateError     FeedsPutFeedsSourcesIDOKState = "error"
+)
+
+// AllValues returns all FeedsPutFeedsSourcesIDOKState values.
+func (FeedsPutFeedsSourcesIDOKState) AllValues() []FeedsPutFeedsSourcesIDOKState {
+	return []FeedsPutFeedsSourcesIDOKState{
+		FeedsPutFeedsSourcesIDOKStateOff,
+		FeedsPutFeedsSourcesIDOKStateNotNeeded,
+		FeedsPutFeedsSourcesIDOKStateQueued,
+		FeedsPutFeedsSourcesIDOKStatePulling,
+		FeedsPutFeedsSourcesIDOKStatePaused,
+		FeedsPutFeedsSourcesIDOKStateWaiting,
+		FeedsPutFeedsSourcesIDOKStateRetryWait,
+		FeedsPutFeedsSourcesIDOKStateOk,
+		FeedsPutFeedsSourcesIDOKStateError,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FeedsPutFeedsSourcesIDOKState) MarshalText() ([]byte, error) {
+	switch s {
+	case FeedsPutFeedsSourcesIDOKStateOff:
+		return []byte(s), nil
+	case FeedsPutFeedsSourcesIDOKStateNotNeeded:
+		return []byte(s), nil
+	case FeedsPutFeedsSourcesIDOKStateQueued:
+		return []byte(s), nil
+	case FeedsPutFeedsSourcesIDOKStatePulling:
+		return []byte(s), nil
+	case FeedsPutFeedsSourcesIDOKStatePaused:
+		return []byte(s), nil
+	case FeedsPutFeedsSourcesIDOKStateWaiting:
+		return []byte(s), nil
+	case FeedsPutFeedsSourcesIDOKStateRetryWait:
+		return []byte(s), nil
+	case FeedsPutFeedsSourcesIDOKStateOk:
+		return []byte(s), nil
+	case FeedsPutFeedsSourcesIDOKStateError:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FeedsPutFeedsSourcesIDOKState) UnmarshalText(data []byte) error {
+	switch FeedsPutFeedsSourcesIDOKState(data) {
+	case FeedsPutFeedsSourcesIDOKStateOff:
+		*s = FeedsPutFeedsSourcesIDOKStateOff
+		return nil
+	case FeedsPutFeedsSourcesIDOKStateNotNeeded:
+		*s = FeedsPutFeedsSourcesIDOKStateNotNeeded
+		return nil
+	case FeedsPutFeedsSourcesIDOKStateQueued:
+		*s = FeedsPutFeedsSourcesIDOKStateQueued
+		return nil
+	case FeedsPutFeedsSourcesIDOKStatePulling:
+		*s = FeedsPutFeedsSourcesIDOKStatePulling
+		return nil
+	case FeedsPutFeedsSourcesIDOKStatePaused:
+		*s = FeedsPutFeedsSourcesIDOKStatePaused
+		return nil
+	case FeedsPutFeedsSourcesIDOKStateWaiting:
+		*s = FeedsPutFeedsSourcesIDOKStateWaiting
+		return nil
+	case FeedsPutFeedsSourcesIDOKStateRetryWait:
+		*s = FeedsPutFeedsSourcesIDOKStateRetryWait
+		return nil
+	case FeedsPutFeedsSourcesIDOKStateOk:
+		*s = FeedsPutFeedsSourcesIDOKStateOk
+		return nil
+	case FeedsPutFeedsSourcesIDOKStateError:
+		*s = FeedsPutFeedsSourcesIDOKStateError
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)

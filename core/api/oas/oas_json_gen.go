@@ -161098,6 +161098,803 @@ func (s *FeedsGetFeedsHotOKWindow) UnmarshalJSON(data []byte) error {
 }
 
 // Encode implements json.Marshaler.
+func (s *FeedsGetFeedsReadinessOK) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *FeedsGetFeedsReadinessOK) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("background")
+		e.ArrStart()
+		for _, elem := range s.Background {
+			elem.Encode(e)
+		}
+		e.ArrEnd()
+	}
+	{
+		e.FieldStart("ready")
+		e.Bool(s.Ready)
+	}
+	{
+		e.FieldStart("ready_at")
+		s.ReadyAt.Encode(e, json.EncodeDateTime)
+	}
+	{
+		e.FieldStart("recent")
+		e.ArrStart()
+		for _, elem := range s.Recent {
+			elem.Encode(e)
+		}
+		e.ArrEnd()
+	}
+	{
+		e.FieldStart("settled")
+		e.Int(s.Settled)
+	}
+	{
+		e.FieldStart("total")
+		e.Int(s.Total)
+	}
+	{
+		e.FieldStart("waiting")
+		e.ArrStart()
+		for _, elem := range s.Waiting {
+			elem.Encode(e)
+		}
+		e.ArrEnd()
+	}
+}
+
+var jsonFieldsNameOfFeedsGetFeedsReadinessOK = [7]string{
+	0: "background",
+	1: "ready",
+	2: "ready_at",
+	3: "recent",
+	4: "settled",
+	5: "total",
+	6: "waiting",
+}
+
+// Decode decodes FeedsGetFeedsReadinessOK from json.
+func (s *FeedsGetFeedsReadinessOK) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode FeedsGetFeedsReadinessOK to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "background":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				s.Background = make([]FeedsGetFeedsReadinessOKBackgroundItem, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem FeedsGetFeedsReadinessOKBackgroundItem
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.Background = append(s.Background, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"background\"")
+			}
+		case "ready":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Bool()
+				s.Ready = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"ready\"")
+			}
+		case "ready_at":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				if err := s.ReadyAt.Decode(d, json.DecodeDateTime); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"ready_at\"")
+			}
+		case "recent":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				s.Recent = make([]FeedsGetFeedsReadinessOKRecentItem, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem FeedsGetFeedsReadinessOKRecentItem
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.Recent = append(s.Recent, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"recent\"")
+			}
+		case "settled":
+			requiredBitSet[0] |= 1 << 4
+			if err := func() error {
+				v, err := d.Int()
+				s.Settled = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"settled\"")
+			}
+		case "total":
+			requiredBitSet[0] |= 1 << 5
+			if err := func() error {
+				v, err := d.Int()
+				s.Total = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"total\"")
+			}
+		case "waiting":
+			requiredBitSet[0] |= 1 << 6
+			if err := func() error {
+				s.Waiting = make([]FeedsGetFeedsReadinessOKWaitingItem, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem FeedsGetFeedsReadinessOKWaitingItem
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.Waiting = append(s.Waiting, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"waiting\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode FeedsGetFeedsReadinessOK")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b01111111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfFeedsGetFeedsReadinessOK) {
+					name = jsonFieldsNameOfFeedsGetFeedsReadinessOK[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *FeedsGetFeedsReadinessOK) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *FeedsGetFeedsReadinessOK) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *FeedsGetFeedsReadinessOKBackgroundItem) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *FeedsGetFeedsReadinessOKBackgroundItem) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("id")
+		e.Str(s.ID)
+	}
+	{
+		e.FieldStart("name")
+		e.Str(s.Name)
+	}
+	{
+		e.FieldStart("next_at")
+		s.NextAt.Encode(e, json.EncodeDateTime)
+	}
+	{
+		e.FieldStart("note")
+		s.Note.Encode(e)
+	}
+	{
+		e.FieldStart("state")
+		s.State.Encode(e)
+	}
+}
+
+var jsonFieldsNameOfFeedsGetFeedsReadinessOKBackgroundItem = [5]string{
+	0: "id",
+	1: "name",
+	2: "next_at",
+	3: "note",
+	4: "state",
+}
+
+// Decode decodes FeedsGetFeedsReadinessOKBackgroundItem from json.
+func (s *FeedsGetFeedsReadinessOKBackgroundItem) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode FeedsGetFeedsReadinessOKBackgroundItem to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "id":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.ID = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"id\"")
+			}
+		case "name":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.Name = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"name\"")
+			}
+		case "next_at":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				if err := s.NextAt.Decode(d, json.DecodeDateTime); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"next_at\"")
+			}
+		case "note":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				if err := s.Note.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"note\"")
+			}
+		case "state":
+			requiredBitSet[0] |= 1 << 4
+			if err := func() error {
+				if err := s.State.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"state\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode FeedsGetFeedsReadinessOKBackgroundItem")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00011111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfFeedsGetFeedsReadinessOKBackgroundItem) {
+					name = jsonFieldsNameOfFeedsGetFeedsReadinessOKBackgroundItem[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *FeedsGetFeedsReadinessOKBackgroundItem) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *FeedsGetFeedsReadinessOKBackgroundItem) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes FeedsGetFeedsReadinessOKBackgroundItemState as json.
+func (s FeedsGetFeedsReadinessOKBackgroundItemState) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes FeedsGetFeedsReadinessOKBackgroundItemState from json.
+func (s *FeedsGetFeedsReadinessOKBackgroundItemState) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode FeedsGetFeedsReadinessOKBackgroundItemState to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch FeedsGetFeedsReadinessOKBackgroundItemState(v) {
+	case FeedsGetFeedsReadinessOKBackgroundItemStateOff:
+		*s = FeedsGetFeedsReadinessOKBackgroundItemStateOff
+	case FeedsGetFeedsReadinessOKBackgroundItemStateNotNeeded:
+		*s = FeedsGetFeedsReadinessOKBackgroundItemStateNotNeeded
+	case FeedsGetFeedsReadinessOKBackgroundItemStateQueued:
+		*s = FeedsGetFeedsReadinessOKBackgroundItemStateQueued
+	case FeedsGetFeedsReadinessOKBackgroundItemStatePulling:
+		*s = FeedsGetFeedsReadinessOKBackgroundItemStatePulling
+	case FeedsGetFeedsReadinessOKBackgroundItemStatePaused:
+		*s = FeedsGetFeedsReadinessOKBackgroundItemStatePaused
+	case FeedsGetFeedsReadinessOKBackgroundItemStateWaiting:
+		*s = FeedsGetFeedsReadinessOKBackgroundItemStateWaiting
+	case FeedsGetFeedsReadinessOKBackgroundItemStateRetryWait:
+		*s = FeedsGetFeedsReadinessOKBackgroundItemStateRetryWait
+	case FeedsGetFeedsReadinessOKBackgroundItemStateOk:
+		*s = FeedsGetFeedsReadinessOKBackgroundItemStateOk
+	case FeedsGetFeedsReadinessOKBackgroundItemStateError:
+		*s = FeedsGetFeedsReadinessOKBackgroundItemStateError
+	default:
+		*s = FeedsGetFeedsReadinessOKBackgroundItemState(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s FeedsGetFeedsReadinessOKBackgroundItemState) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *FeedsGetFeedsReadinessOKBackgroundItemState) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *FeedsGetFeedsReadinessOKRecentItem) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *FeedsGetFeedsReadinessOKRecentItem) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("at")
+		json.EncodeDateTime(e, s.At)
+	}
+	{
+		e.FieldStart("feed")
+		e.Str(s.Feed)
+	}
+	{
+		e.FieldStart("ok")
+		e.Bool(s.Ok)
+	}
+	{
+		e.FieldStart("text")
+		e.Str(s.Text)
+	}
+}
+
+var jsonFieldsNameOfFeedsGetFeedsReadinessOKRecentItem = [4]string{
+	0: "at",
+	1: "feed",
+	2: "ok",
+	3: "text",
+}
+
+// Decode decodes FeedsGetFeedsReadinessOKRecentItem from json.
+func (s *FeedsGetFeedsReadinessOKRecentItem) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode FeedsGetFeedsReadinessOKRecentItem to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "at":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := json.DecodeDateTime(d)
+				s.At = v
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"at\"")
+			}
+		case "feed":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.Feed = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"feed\"")
+			}
+		case "ok":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Bool()
+				s.Ok = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"ok\"")
+			}
+		case "text":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				v, err := d.Str()
+				s.Text = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"text\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode FeedsGetFeedsReadinessOKRecentItem")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00001111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfFeedsGetFeedsReadinessOKRecentItem) {
+					name = jsonFieldsNameOfFeedsGetFeedsReadinessOKRecentItem[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *FeedsGetFeedsReadinessOKRecentItem) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *FeedsGetFeedsReadinessOKRecentItem) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *FeedsGetFeedsReadinessOKWaitingItem) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *FeedsGetFeedsReadinessOKWaitingItem) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("id")
+		e.Str(s.ID)
+	}
+	{
+		e.FieldStart("name")
+		e.Str(s.Name)
+	}
+	{
+		e.FieldStart("next_at")
+		s.NextAt.Encode(e, json.EncodeDateTime)
+	}
+	{
+		e.FieldStart("note")
+		s.Note.Encode(e)
+	}
+	{
+		e.FieldStart("state")
+		s.State.Encode(e)
+	}
+}
+
+var jsonFieldsNameOfFeedsGetFeedsReadinessOKWaitingItem = [5]string{
+	0: "id",
+	1: "name",
+	2: "next_at",
+	3: "note",
+	4: "state",
+}
+
+// Decode decodes FeedsGetFeedsReadinessOKWaitingItem from json.
+func (s *FeedsGetFeedsReadinessOKWaitingItem) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode FeedsGetFeedsReadinessOKWaitingItem to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "id":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.ID = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"id\"")
+			}
+		case "name":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.Name = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"name\"")
+			}
+		case "next_at":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				if err := s.NextAt.Decode(d, json.DecodeDateTime); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"next_at\"")
+			}
+		case "note":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				if err := s.Note.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"note\"")
+			}
+		case "state":
+			requiredBitSet[0] |= 1 << 4
+			if err := func() error {
+				if err := s.State.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"state\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode FeedsGetFeedsReadinessOKWaitingItem")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00011111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfFeedsGetFeedsReadinessOKWaitingItem) {
+					name = jsonFieldsNameOfFeedsGetFeedsReadinessOKWaitingItem[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *FeedsGetFeedsReadinessOKWaitingItem) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *FeedsGetFeedsReadinessOKWaitingItem) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes FeedsGetFeedsReadinessOKWaitingItemState as json.
+func (s FeedsGetFeedsReadinessOKWaitingItemState) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes FeedsGetFeedsReadinessOKWaitingItemState from json.
+func (s *FeedsGetFeedsReadinessOKWaitingItemState) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode FeedsGetFeedsReadinessOKWaitingItemState to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch FeedsGetFeedsReadinessOKWaitingItemState(v) {
+	case FeedsGetFeedsReadinessOKWaitingItemStateOff:
+		*s = FeedsGetFeedsReadinessOKWaitingItemStateOff
+	case FeedsGetFeedsReadinessOKWaitingItemStateNotNeeded:
+		*s = FeedsGetFeedsReadinessOKWaitingItemStateNotNeeded
+	case FeedsGetFeedsReadinessOKWaitingItemStateQueued:
+		*s = FeedsGetFeedsReadinessOKWaitingItemStateQueued
+	case FeedsGetFeedsReadinessOKWaitingItemStatePulling:
+		*s = FeedsGetFeedsReadinessOKWaitingItemStatePulling
+	case FeedsGetFeedsReadinessOKWaitingItemStatePaused:
+		*s = FeedsGetFeedsReadinessOKWaitingItemStatePaused
+	case FeedsGetFeedsReadinessOKWaitingItemStateWaiting:
+		*s = FeedsGetFeedsReadinessOKWaitingItemStateWaiting
+	case FeedsGetFeedsReadinessOKWaitingItemStateRetryWait:
+		*s = FeedsGetFeedsReadinessOKWaitingItemStateRetryWait
+	case FeedsGetFeedsReadinessOKWaitingItemStateOk:
+		*s = FeedsGetFeedsReadinessOKWaitingItemStateOk
+	case FeedsGetFeedsReadinessOKWaitingItemStateError:
+		*s = FeedsGetFeedsReadinessOKWaitingItemStateError
+	default:
+		*s = FeedsGetFeedsReadinessOKWaitingItemState(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s FeedsGetFeedsReadinessOKWaitingItemState) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *FeedsGetFeedsReadinessOKWaitingItemState) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
 func (s *FeedsGetFeedsSearch1Cve) Encode(e *jx.Encoder) {
 	e.ObjStart()
 	s.encodeFields(e)
@@ -162501,12 +163298,20 @@ func (s *FeedsGetFeedsSourcesOKItemsItem) encodeFields(e *jx.Encoder) {
 		e.Str(s.Name)
 	}
 	{
+		e.FieldStart("next_at")
+		s.NextAt.Encode(e, json.EncodeDateTime)
+	}
+	{
 		e.FieldStart("parser")
 		s.Parser.Encode(e)
 	}
 	{
 		e.FieldStart("records")
 		s.Records.Encode(e)
+	}
+	{
+		e.FieldStart("state")
+		s.State.Encode(e)
 	}
 	{
 		e.FieldStart("status")
@@ -162518,7 +163323,7 @@ func (s *FeedsGetFeedsSourcesOKItemsItem) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfFeedsGetFeedsSourcesOKItemsItem = [17]string{
+var jsonFieldsNameOfFeedsGetFeedsSourcesOKItemsItem = [19]string{
 	0:  "answered_by",
 	1:  "auth",
 	2:  "builtin",
@@ -162532,10 +163337,12 @@ var jsonFieldsNameOfFeedsGetFeedsSourcesOKItemsItem = [17]string{
 	10: "last_fetch",
 	11: "license",
 	12: "name",
-	13: "parser",
-	14: "records",
-	15: "status",
-	16: "url",
+	13: "next_at",
+	14: "parser",
+	15: "records",
+	16: "state",
+	17: "status",
+	18: "url",
 }
 
 // Decode decodes FeedsGetFeedsSourcesOKItemsItem from json.
@@ -162687,8 +163494,18 @@ func (s *FeedsGetFeedsSourcesOKItemsItem) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"name\"")
 			}
-		case "parser":
+		case "next_at":
 			requiredBitSet[1] |= 1 << 5
+			if err := func() error {
+				if err := s.NextAt.Decode(d, json.DecodeDateTime); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"next_at\"")
+			}
+		case "parser":
+			requiredBitSet[1] |= 1 << 6
 			if err := func() error {
 				if err := s.Parser.Decode(d); err != nil {
 					return err
@@ -162698,7 +163515,7 @@ func (s *FeedsGetFeedsSourcesOKItemsItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"parser\"")
 			}
 		case "records":
-			requiredBitSet[1] |= 1 << 6
+			requiredBitSet[1] |= 1 << 7
 			if err := func() error {
 				if err := s.Records.Decode(d); err != nil {
 					return err
@@ -162707,8 +163524,18 @@ func (s *FeedsGetFeedsSourcesOKItemsItem) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"records\"")
 			}
+		case "state":
+			requiredBitSet[2] |= 1 << 0
+			if err := func() error {
+				if err := s.State.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"state\"")
+			}
 		case "status":
-			requiredBitSet[1] |= 1 << 7
+			requiredBitSet[2] |= 1 << 1
 			if err := func() error {
 				if err := s.Status.Decode(d); err != nil {
 					return err
@@ -162718,7 +163545,7 @@ func (s *FeedsGetFeedsSourcesOKItemsItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"status\"")
 			}
 		case "url":
-			requiredBitSet[2] |= 1 << 0
+			requiredBitSet[2] |= 1 << 2
 			if err := func() error {
 				v, err := d.Str()
 				s.URL = string(v)
@@ -162741,7 +163568,7 @@ func (s *FeedsGetFeedsSourcesOKItemsItem) Decode(d *jx.Decoder) error {
 	for i, mask := range [3]uint8{
 		0b11111111,
 		0b11111111,
-		0b00000001,
+		0b00000111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -163518,6 +164345,60 @@ func (s FeedsGetFeedsSourcesOKItemsItemParserFormat) MarshalJSON() ([]byte, erro
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *FeedsGetFeedsSourcesOKItemsItemParserFormat) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes FeedsGetFeedsSourcesOKItemsItemState as json.
+func (s FeedsGetFeedsSourcesOKItemsItemState) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes FeedsGetFeedsSourcesOKItemsItemState from json.
+func (s *FeedsGetFeedsSourcesOKItemsItemState) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode FeedsGetFeedsSourcesOKItemsItemState to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch FeedsGetFeedsSourcesOKItemsItemState(v) {
+	case FeedsGetFeedsSourcesOKItemsItemStateOff:
+		*s = FeedsGetFeedsSourcesOKItemsItemStateOff
+	case FeedsGetFeedsSourcesOKItemsItemStateNotNeeded:
+		*s = FeedsGetFeedsSourcesOKItemsItemStateNotNeeded
+	case FeedsGetFeedsSourcesOKItemsItemStateQueued:
+		*s = FeedsGetFeedsSourcesOKItemsItemStateQueued
+	case FeedsGetFeedsSourcesOKItemsItemStatePulling:
+		*s = FeedsGetFeedsSourcesOKItemsItemStatePulling
+	case FeedsGetFeedsSourcesOKItemsItemStatePaused:
+		*s = FeedsGetFeedsSourcesOKItemsItemStatePaused
+	case FeedsGetFeedsSourcesOKItemsItemStateWaiting:
+		*s = FeedsGetFeedsSourcesOKItemsItemStateWaiting
+	case FeedsGetFeedsSourcesOKItemsItemStateRetryWait:
+		*s = FeedsGetFeedsSourcesOKItemsItemStateRetryWait
+	case FeedsGetFeedsSourcesOKItemsItemStateOk:
+		*s = FeedsGetFeedsSourcesOKItemsItemStateOk
+	case FeedsGetFeedsSourcesOKItemsItemStateError:
+		*s = FeedsGetFeedsSourcesOKItemsItemStateError
+	default:
+		*s = FeedsGetFeedsSourcesOKItemsItemState(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s FeedsGetFeedsSourcesOKItemsItemState) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *FeedsGetFeedsSourcesOKItemsItemState) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -164851,12 +165732,20 @@ func (s *FeedsPostFeedsCustomCreated) encodeFields(e *jx.Encoder) {
 		e.Str(s.Name)
 	}
 	{
+		e.FieldStart("next_at")
+		s.NextAt.Encode(e, json.EncodeDateTime)
+	}
+	{
 		e.FieldStart("parser")
 		s.Parser.Encode(e)
 	}
 	{
 		e.FieldStart("records")
 		s.Records.Encode(e)
+	}
+	{
+		e.FieldStart("state")
+		s.State.Encode(e)
 	}
 	{
 		e.FieldStart("status")
@@ -164868,7 +165757,7 @@ func (s *FeedsPostFeedsCustomCreated) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfFeedsPostFeedsCustomCreated = [17]string{
+var jsonFieldsNameOfFeedsPostFeedsCustomCreated = [19]string{
 	0:  "answered_by",
 	1:  "auth",
 	2:  "builtin",
@@ -164882,10 +165771,12 @@ var jsonFieldsNameOfFeedsPostFeedsCustomCreated = [17]string{
 	10: "last_fetch",
 	11: "license",
 	12: "name",
-	13: "parser",
-	14: "records",
-	15: "status",
-	16: "url",
+	13: "next_at",
+	14: "parser",
+	15: "records",
+	16: "state",
+	17: "status",
+	18: "url",
 }
 
 // Decode decodes FeedsPostFeedsCustomCreated from json.
@@ -165037,8 +165928,18 @@ func (s *FeedsPostFeedsCustomCreated) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"name\"")
 			}
-		case "parser":
+		case "next_at":
 			requiredBitSet[1] |= 1 << 5
+			if err := func() error {
+				if err := s.NextAt.Decode(d, json.DecodeDateTime); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"next_at\"")
+			}
+		case "parser":
+			requiredBitSet[1] |= 1 << 6
 			if err := func() error {
 				if err := s.Parser.Decode(d); err != nil {
 					return err
@@ -165048,7 +165949,7 @@ func (s *FeedsPostFeedsCustomCreated) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"parser\"")
 			}
 		case "records":
-			requiredBitSet[1] |= 1 << 6
+			requiredBitSet[1] |= 1 << 7
 			if err := func() error {
 				if err := s.Records.Decode(d); err != nil {
 					return err
@@ -165057,8 +165958,18 @@ func (s *FeedsPostFeedsCustomCreated) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"records\"")
 			}
+		case "state":
+			requiredBitSet[2] |= 1 << 0
+			if err := func() error {
+				if err := s.State.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"state\"")
+			}
 		case "status":
-			requiredBitSet[1] |= 1 << 7
+			requiredBitSet[2] |= 1 << 1
 			if err := func() error {
 				if err := s.Status.Decode(d); err != nil {
 					return err
@@ -165068,7 +165979,7 @@ func (s *FeedsPostFeedsCustomCreated) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"status\"")
 			}
 		case "url":
-			requiredBitSet[2] |= 1 << 0
+			requiredBitSet[2] |= 1 << 2
 			if err := func() error {
 				v, err := d.Str()
 				s.URL = string(v)
@@ -165091,7 +166002,7 @@ func (s *FeedsPostFeedsCustomCreated) Decode(d *jx.Decoder) error {
 	for i, mask := range [3]uint8{
 		0b11111111,
 		0b11111111,
-		0b00000001,
+		0b00000111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -165868,6 +166779,60 @@ func (s FeedsPostFeedsCustomCreatedParserFormat) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *FeedsPostFeedsCustomCreatedParserFormat) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes FeedsPostFeedsCustomCreatedState as json.
+func (s FeedsPostFeedsCustomCreatedState) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes FeedsPostFeedsCustomCreatedState from json.
+func (s *FeedsPostFeedsCustomCreatedState) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode FeedsPostFeedsCustomCreatedState to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch FeedsPostFeedsCustomCreatedState(v) {
+	case FeedsPostFeedsCustomCreatedStateOff:
+		*s = FeedsPostFeedsCustomCreatedStateOff
+	case FeedsPostFeedsCustomCreatedStateNotNeeded:
+		*s = FeedsPostFeedsCustomCreatedStateNotNeeded
+	case FeedsPostFeedsCustomCreatedStateQueued:
+		*s = FeedsPostFeedsCustomCreatedStateQueued
+	case FeedsPostFeedsCustomCreatedStatePulling:
+		*s = FeedsPostFeedsCustomCreatedStatePulling
+	case FeedsPostFeedsCustomCreatedStatePaused:
+		*s = FeedsPostFeedsCustomCreatedStatePaused
+	case FeedsPostFeedsCustomCreatedStateWaiting:
+		*s = FeedsPostFeedsCustomCreatedStateWaiting
+	case FeedsPostFeedsCustomCreatedStateRetryWait:
+		*s = FeedsPostFeedsCustomCreatedStateRetryWait
+	case FeedsPostFeedsCustomCreatedStateOk:
+		*s = FeedsPostFeedsCustomCreatedStateOk
+	case FeedsPostFeedsCustomCreatedStateError:
+		*s = FeedsPostFeedsCustomCreatedStateError
+	default:
+		*s = FeedsPostFeedsCustomCreatedState(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s FeedsPostFeedsCustomCreatedState) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *FeedsPostFeedsCustomCreatedState) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -166776,6 +167741,320 @@ func (s FeedsPostFeedsCustomReqParserFormat) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *FeedsPostFeedsCustomReqParserFormat) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *FeedsPostFeedsFetchAllAccepted) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *FeedsPostFeedsFetchAllAccepted) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("requested")
+		e.Int(s.Requested)
+	}
+	{
+		e.FieldStart("skipped")
+		e.ArrStart()
+		for _, elem := range s.Skipped {
+			elem.Encode(e)
+		}
+		e.ArrEnd()
+	}
+}
+
+var jsonFieldsNameOfFeedsPostFeedsFetchAllAccepted = [2]string{
+	0: "requested",
+	1: "skipped",
+}
+
+// Decode decodes FeedsPostFeedsFetchAllAccepted from json.
+func (s *FeedsPostFeedsFetchAllAccepted) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode FeedsPostFeedsFetchAllAccepted to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "requested":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Int()
+				s.Requested = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"requested\"")
+			}
+		case "skipped":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				s.Skipped = make([]FeedsPostFeedsFetchAllAcceptedSkippedItem, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem FeedsPostFeedsFetchAllAcceptedSkippedItem
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.Skipped = append(s.Skipped, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"skipped\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode FeedsPostFeedsFetchAllAccepted")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfFeedsPostFeedsFetchAllAccepted) {
+					name = jsonFieldsNameOfFeedsPostFeedsFetchAllAccepted[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *FeedsPostFeedsFetchAllAccepted) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *FeedsPostFeedsFetchAllAccepted) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *FeedsPostFeedsFetchAllAcceptedSkippedItem) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *FeedsPostFeedsFetchAllAcceptedSkippedItem) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("at")
+		s.At.Encode(e, json.EncodeDateTime)
+	}
+	{
+		e.FieldStart("id")
+		e.Str(s.ID)
+	}
+	{
+		e.FieldStart("name")
+		e.Str(s.Name)
+	}
+	{
+		e.FieldStart("reason")
+		s.Reason.Encode(e)
+	}
+}
+
+var jsonFieldsNameOfFeedsPostFeedsFetchAllAcceptedSkippedItem = [4]string{
+	0: "at",
+	1: "id",
+	2: "name",
+	3: "reason",
+}
+
+// Decode decodes FeedsPostFeedsFetchAllAcceptedSkippedItem from json.
+func (s *FeedsPostFeedsFetchAllAcceptedSkippedItem) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode FeedsPostFeedsFetchAllAcceptedSkippedItem to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "at":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				if err := s.At.Decode(d, json.DecodeDateTime); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"at\"")
+			}
+		case "id":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.ID = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"id\"")
+			}
+		case "name":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Str()
+				s.Name = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"name\"")
+			}
+		case "reason":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				if err := s.Reason.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"reason\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode FeedsPostFeedsFetchAllAcceptedSkippedItem")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00001111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfFeedsPostFeedsFetchAllAcceptedSkippedItem) {
+					name = jsonFieldsNameOfFeedsPostFeedsFetchAllAcceptedSkippedItem[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *FeedsPostFeedsFetchAllAcceptedSkippedItem) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *FeedsPostFeedsFetchAllAcceptedSkippedItem) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes FeedsPostFeedsFetchAllAcceptedSkippedItemReason as json.
+func (s FeedsPostFeedsFetchAllAcceptedSkippedItemReason) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes FeedsPostFeedsFetchAllAcceptedSkippedItemReason from json.
+func (s *FeedsPostFeedsFetchAllAcceptedSkippedItemReason) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode FeedsPostFeedsFetchAllAcceptedSkippedItemReason to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch FeedsPostFeedsFetchAllAcceptedSkippedItemReason(v) {
+	case FeedsPostFeedsFetchAllAcceptedSkippedItemReasonRecent:
+		*s = FeedsPostFeedsFetchAllAcceptedSkippedItemReasonRecent
+	case FeedsPostFeedsFetchAllAcceptedSkippedItemReasonPulling:
+		*s = FeedsPostFeedsFetchAllAcceptedSkippedItemReasonPulling
+	case FeedsPostFeedsFetchAllAcceptedSkippedItemReasonTooSoon:
+		*s = FeedsPostFeedsFetchAllAcceptedSkippedItemReasonTooSoon
+	case FeedsPostFeedsFetchAllAcceptedSkippedItemReasonNvdWaits:
+		*s = FeedsPostFeedsFetchAllAcceptedSkippedItemReasonNvdWaits
+	case FeedsPostFeedsFetchAllAcceptedSkippedItemReasonNotNeeded:
+		*s = FeedsPostFeedsFetchAllAcceptedSkippedItemReasonNotNeeded
+	case FeedsPostFeedsFetchAllAcceptedSkippedItemReasonSetup:
+		*s = FeedsPostFeedsFetchAllAcceptedSkippedItemReasonSetup
+	default:
+		*s = FeedsPostFeedsFetchAllAcceptedSkippedItemReason(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s FeedsPostFeedsFetchAllAcceptedSkippedItemReason) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *FeedsPostFeedsFetchAllAcceptedSkippedItemReason) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -168087,12 +169366,20 @@ func (s *FeedsPostFeedsSourcesIDFetchOK) encodeFields(e *jx.Encoder) {
 		e.Str(s.Name)
 	}
 	{
+		e.FieldStart("next_at")
+		s.NextAt.Encode(e, json.EncodeDateTime)
+	}
+	{
 		e.FieldStart("parser")
 		s.Parser.Encode(e)
 	}
 	{
 		e.FieldStart("records")
 		s.Records.Encode(e)
+	}
+	{
+		e.FieldStart("state")
+		s.State.Encode(e)
 	}
 	{
 		e.FieldStart("status")
@@ -168104,7 +169391,7 @@ func (s *FeedsPostFeedsSourcesIDFetchOK) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfFeedsPostFeedsSourcesIDFetchOK = [17]string{
+var jsonFieldsNameOfFeedsPostFeedsSourcesIDFetchOK = [19]string{
 	0:  "answered_by",
 	1:  "auth",
 	2:  "builtin",
@@ -168118,10 +169405,12 @@ var jsonFieldsNameOfFeedsPostFeedsSourcesIDFetchOK = [17]string{
 	10: "last_fetch",
 	11: "license",
 	12: "name",
-	13: "parser",
-	14: "records",
-	15: "status",
-	16: "url",
+	13: "next_at",
+	14: "parser",
+	15: "records",
+	16: "state",
+	17: "status",
+	18: "url",
 }
 
 // Decode decodes FeedsPostFeedsSourcesIDFetchOK from json.
@@ -168273,8 +169562,18 @@ func (s *FeedsPostFeedsSourcesIDFetchOK) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"name\"")
 			}
-		case "parser":
+		case "next_at":
 			requiredBitSet[1] |= 1 << 5
+			if err := func() error {
+				if err := s.NextAt.Decode(d, json.DecodeDateTime); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"next_at\"")
+			}
+		case "parser":
+			requiredBitSet[1] |= 1 << 6
 			if err := func() error {
 				if err := s.Parser.Decode(d); err != nil {
 					return err
@@ -168284,7 +169583,7 @@ func (s *FeedsPostFeedsSourcesIDFetchOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"parser\"")
 			}
 		case "records":
-			requiredBitSet[1] |= 1 << 6
+			requiredBitSet[1] |= 1 << 7
 			if err := func() error {
 				if err := s.Records.Decode(d); err != nil {
 					return err
@@ -168293,8 +169592,18 @@ func (s *FeedsPostFeedsSourcesIDFetchOK) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"records\"")
 			}
+		case "state":
+			requiredBitSet[2] |= 1 << 0
+			if err := func() error {
+				if err := s.State.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"state\"")
+			}
 		case "status":
-			requiredBitSet[1] |= 1 << 7
+			requiredBitSet[2] |= 1 << 1
 			if err := func() error {
 				if err := s.Status.Decode(d); err != nil {
 					return err
@@ -168304,7 +169613,7 @@ func (s *FeedsPostFeedsSourcesIDFetchOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"status\"")
 			}
 		case "url":
-			requiredBitSet[2] |= 1 << 0
+			requiredBitSet[2] |= 1 << 2
 			if err := func() error {
 				v, err := d.Str()
 				s.URL = string(v)
@@ -168327,7 +169636,7 @@ func (s *FeedsPostFeedsSourcesIDFetchOK) Decode(d *jx.Decoder) error {
 	for i, mask := range [3]uint8{
 		0b11111111,
 		0b11111111,
-		0b00000001,
+		0b00000111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -169108,6 +170417,60 @@ func (s *FeedsPostFeedsSourcesIDFetchOKParserFormat) UnmarshalJSON(data []byte) 
 	return s.Decode(d)
 }
 
+// Encode encodes FeedsPostFeedsSourcesIDFetchOKState as json.
+func (s FeedsPostFeedsSourcesIDFetchOKState) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes FeedsPostFeedsSourcesIDFetchOKState from json.
+func (s *FeedsPostFeedsSourcesIDFetchOKState) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode FeedsPostFeedsSourcesIDFetchOKState to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch FeedsPostFeedsSourcesIDFetchOKState(v) {
+	case FeedsPostFeedsSourcesIDFetchOKStateOff:
+		*s = FeedsPostFeedsSourcesIDFetchOKStateOff
+	case FeedsPostFeedsSourcesIDFetchOKStateNotNeeded:
+		*s = FeedsPostFeedsSourcesIDFetchOKStateNotNeeded
+	case FeedsPostFeedsSourcesIDFetchOKStateQueued:
+		*s = FeedsPostFeedsSourcesIDFetchOKStateQueued
+	case FeedsPostFeedsSourcesIDFetchOKStatePulling:
+		*s = FeedsPostFeedsSourcesIDFetchOKStatePulling
+	case FeedsPostFeedsSourcesIDFetchOKStatePaused:
+		*s = FeedsPostFeedsSourcesIDFetchOKStatePaused
+	case FeedsPostFeedsSourcesIDFetchOKStateWaiting:
+		*s = FeedsPostFeedsSourcesIDFetchOKStateWaiting
+	case FeedsPostFeedsSourcesIDFetchOKStateRetryWait:
+		*s = FeedsPostFeedsSourcesIDFetchOKStateRetryWait
+	case FeedsPostFeedsSourcesIDFetchOKStateOk:
+		*s = FeedsPostFeedsSourcesIDFetchOKStateOk
+	case FeedsPostFeedsSourcesIDFetchOKStateError:
+		*s = FeedsPostFeedsSourcesIDFetchOKStateError
+	default:
+		*s = FeedsPostFeedsSourcesIDFetchOKState(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s FeedsPostFeedsSourcesIDFetchOKState) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *FeedsPostFeedsSourcesIDFetchOKState) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes FeedsPostFeedsSourcesIDFetchOKStatus as json.
 func (s FeedsPostFeedsSourcesIDFetchOKStatus) Encode(e *jx.Encoder) {
 	e.Str(string(s))
@@ -169671,12 +171034,20 @@ func (s *FeedsPutFeedsCustomIDOK) encodeFields(e *jx.Encoder) {
 		e.Str(s.Name)
 	}
 	{
+		e.FieldStart("next_at")
+		s.NextAt.Encode(e, json.EncodeDateTime)
+	}
+	{
 		e.FieldStart("parser")
 		s.Parser.Encode(e)
 	}
 	{
 		e.FieldStart("records")
 		s.Records.Encode(e)
+	}
+	{
+		e.FieldStart("state")
+		s.State.Encode(e)
 	}
 	{
 		e.FieldStart("status")
@@ -169688,7 +171059,7 @@ func (s *FeedsPutFeedsCustomIDOK) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfFeedsPutFeedsCustomIDOK = [17]string{
+var jsonFieldsNameOfFeedsPutFeedsCustomIDOK = [19]string{
 	0:  "answered_by",
 	1:  "auth",
 	2:  "builtin",
@@ -169702,10 +171073,12 @@ var jsonFieldsNameOfFeedsPutFeedsCustomIDOK = [17]string{
 	10: "last_fetch",
 	11: "license",
 	12: "name",
-	13: "parser",
-	14: "records",
-	15: "status",
-	16: "url",
+	13: "next_at",
+	14: "parser",
+	15: "records",
+	16: "state",
+	17: "status",
+	18: "url",
 }
 
 // Decode decodes FeedsPutFeedsCustomIDOK from json.
@@ -169857,8 +171230,18 @@ func (s *FeedsPutFeedsCustomIDOK) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"name\"")
 			}
-		case "parser":
+		case "next_at":
 			requiredBitSet[1] |= 1 << 5
+			if err := func() error {
+				if err := s.NextAt.Decode(d, json.DecodeDateTime); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"next_at\"")
+			}
+		case "parser":
+			requiredBitSet[1] |= 1 << 6
 			if err := func() error {
 				if err := s.Parser.Decode(d); err != nil {
 					return err
@@ -169868,7 +171251,7 @@ func (s *FeedsPutFeedsCustomIDOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"parser\"")
 			}
 		case "records":
-			requiredBitSet[1] |= 1 << 6
+			requiredBitSet[1] |= 1 << 7
 			if err := func() error {
 				if err := s.Records.Decode(d); err != nil {
 					return err
@@ -169877,8 +171260,18 @@ func (s *FeedsPutFeedsCustomIDOK) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"records\"")
 			}
+		case "state":
+			requiredBitSet[2] |= 1 << 0
+			if err := func() error {
+				if err := s.State.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"state\"")
+			}
 		case "status":
-			requiredBitSet[1] |= 1 << 7
+			requiredBitSet[2] |= 1 << 1
 			if err := func() error {
 				if err := s.Status.Decode(d); err != nil {
 					return err
@@ -169888,7 +171281,7 @@ func (s *FeedsPutFeedsCustomIDOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"status\"")
 			}
 		case "url":
-			requiredBitSet[2] |= 1 << 0
+			requiredBitSet[2] |= 1 << 2
 			if err := func() error {
 				v, err := d.Str()
 				s.URL = string(v)
@@ -169911,7 +171304,7 @@ func (s *FeedsPutFeedsCustomIDOK) Decode(d *jx.Decoder) error {
 	for i, mask := range [3]uint8{
 		0b11111111,
 		0b11111111,
-		0b00000001,
+		0b00000111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -170688,6 +172081,60 @@ func (s FeedsPutFeedsCustomIDOKParserFormat) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *FeedsPutFeedsCustomIDOKParserFormat) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes FeedsPutFeedsCustomIDOKState as json.
+func (s FeedsPutFeedsCustomIDOKState) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes FeedsPutFeedsCustomIDOKState from json.
+func (s *FeedsPutFeedsCustomIDOKState) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode FeedsPutFeedsCustomIDOKState to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch FeedsPutFeedsCustomIDOKState(v) {
+	case FeedsPutFeedsCustomIDOKStateOff:
+		*s = FeedsPutFeedsCustomIDOKStateOff
+	case FeedsPutFeedsCustomIDOKStateNotNeeded:
+		*s = FeedsPutFeedsCustomIDOKStateNotNeeded
+	case FeedsPutFeedsCustomIDOKStateQueued:
+		*s = FeedsPutFeedsCustomIDOKStateQueued
+	case FeedsPutFeedsCustomIDOKStatePulling:
+		*s = FeedsPutFeedsCustomIDOKStatePulling
+	case FeedsPutFeedsCustomIDOKStatePaused:
+		*s = FeedsPutFeedsCustomIDOKStatePaused
+	case FeedsPutFeedsCustomIDOKStateWaiting:
+		*s = FeedsPutFeedsCustomIDOKStateWaiting
+	case FeedsPutFeedsCustomIDOKStateRetryWait:
+		*s = FeedsPutFeedsCustomIDOKStateRetryWait
+	case FeedsPutFeedsCustomIDOKStateOk:
+		*s = FeedsPutFeedsCustomIDOKStateOk
+	case FeedsPutFeedsCustomIDOKStateError:
+		*s = FeedsPutFeedsCustomIDOKStateError
+	default:
+		*s = FeedsPutFeedsCustomIDOKState(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s FeedsPutFeedsCustomIDOKState) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *FeedsPutFeedsCustomIDOKState) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -171662,12 +173109,20 @@ func (s *FeedsPutFeedsSourcesIDOK) encodeFields(e *jx.Encoder) {
 		e.Str(s.Name)
 	}
 	{
+		e.FieldStart("next_at")
+		s.NextAt.Encode(e, json.EncodeDateTime)
+	}
+	{
 		e.FieldStart("parser")
 		s.Parser.Encode(e)
 	}
 	{
 		e.FieldStart("records")
 		s.Records.Encode(e)
+	}
+	{
+		e.FieldStart("state")
+		s.State.Encode(e)
 	}
 	{
 		e.FieldStart("status")
@@ -171679,7 +173134,7 @@ func (s *FeedsPutFeedsSourcesIDOK) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfFeedsPutFeedsSourcesIDOK = [17]string{
+var jsonFieldsNameOfFeedsPutFeedsSourcesIDOK = [19]string{
 	0:  "answered_by",
 	1:  "auth",
 	2:  "builtin",
@@ -171693,10 +173148,12 @@ var jsonFieldsNameOfFeedsPutFeedsSourcesIDOK = [17]string{
 	10: "last_fetch",
 	11: "license",
 	12: "name",
-	13: "parser",
-	14: "records",
-	15: "status",
-	16: "url",
+	13: "next_at",
+	14: "parser",
+	15: "records",
+	16: "state",
+	17: "status",
+	18: "url",
 }
 
 // Decode decodes FeedsPutFeedsSourcesIDOK from json.
@@ -171848,8 +173305,18 @@ func (s *FeedsPutFeedsSourcesIDOK) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"name\"")
 			}
-		case "parser":
+		case "next_at":
 			requiredBitSet[1] |= 1 << 5
+			if err := func() error {
+				if err := s.NextAt.Decode(d, json.DecodeDateTime); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"next_at\"")
+			}
+		case "parser":
+			requiredBitSet[1] |= 1 << 6
 			if err := func() error {
 				if err := s.Parser.Decode(d); err != nil {
 					return err
@@ -171859,7 +173326,7 @@ func (s *FeedsPutFeedsSourcesIDOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"parser\"")
 			}
 		case "records":
-			requiredBitSet[1] |= 1 << 6
+			requiredBitSet[1] |= 1 << 7
 			if err := func() error {
 				if err := s.Records.Decode(d); err != nil {
 					return err
@@ -171868,8 +173335,18 @@ func (s *FeedsPutFeedsSourcesIDOK) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"records\"")
 			}
+		case "state":
+			requiredBitSet[2] |= 1 << 0
+			if err := func() error {
+				if err := s.State.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"state\"")
+			}
 		case "status":
-			requiredBitSet[1] |= 1 << 7
+			requiredBitSet[2] |= 1 << 1
 			if err := func() error {
 				if err := s.Status.Decode(d); err != nil {
 					return err
@@ -171879,7 +173356,7 @@ func (s *FeedsPutFeedsSourcesIDOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"status\"")
 			}
 		case "url":
-			requiredBitSet[2] |= 1 << 0
+			requiredBitSet[2] |= 1 << 2
 			if err := func() error {
 				v, err := d.Str()
 				s.URL = string(v)
@@ -171902,7 +173379,7 @@ func (s *FeedsPutFeedsSourcesIDOK) Decode(d *jx.Decoder) error {
 	for i, mask := range [3]uint8{
 		0b11111111,
 		0b11111111,
-		0b00000001,
+		0b00000111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -172679,6 +174156,60 @@ func (s FeedsPutFeedsSourcesIDOKParserFormat) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *FeedsPutFeedsSourcesIDOKParserFormat) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes FeedsPutFeedsSourcesIDOKState as json.
+func (s FeedsPutFeedsSourcesIDOKState) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes FeedsPutFeedsSourcesIDOKState from json.
+func (s *FeedsPutFeedsSourcesIDOKState) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode FeedsPutFeedsSourcesIDOKState to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch FeedsPutFeedsSourcesIDOKState(v) {
+	case FeedsPutFeedsSourcesIDOKStateOff:
+		*s = FeedsPutFeedsSourcesIDOKStateOff
+	case FeedsPutFeedsSourcesIDOKStateNotNeeded:
+		*s = FeedsPutFeedsSourcesIDOKStateNotNeeded
+	case FeedsPutFeedsSourcesIDOKStateQueued:
+		*s = FeedsPutFeedsSourcesIDOKStateQueued
+	case FeedsPutFeedsSourcesIDOKStatePulling:
+		*s = FeedsPutFeedsSourcesIDOKStatePulling
+	case FeedsPutFeedsSourcesIDOKStatePaused:
+		*s = FeedsPutFeedsSourcesIDOKStatePaused
+	case FeedsPutFeedsSourcesIDOKStateWaiting:
+		*s = FeedsPutFeedsSourcesIDOKStateWaiting
+	case FeedsPutFeedsSourcesIDOKStateRetryWait:
+		*s = FeedsPutFeedsSourcesIDOKStateRetryWait
+	case FeedsPutFeedsSourcesIDOKStateOk:
+		*s = FeedsPutFeedsSourcesIDOKStateOk
+	case FeedsPutFeedsSourcesIDOKStateError:
+		*s = FeedsPutFeedsSourcesIDOKStateError
+	default:
+		*s = FeedsPutFeedsSourcesIDOKState(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s FeedsPutFeedsSourcesIDOKState) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *FeedsPutFeedsSourcesIDOKState) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }

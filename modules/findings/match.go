@@ -1623,6 +1623,15 @@ func winNamesWindows(c CPE) bool {
 // linuxKernel is NVD's Linux kernel.
 var linuxKernel = identity{vendor: "linux", product: "linuxkernel"}
 
+// distroUnread says the row is an agent's package row of a Linux distribution whose security data Vedette does not read (Red Hat and
+// its rebuilds, SUSE: pkgrel.Distro names it, distroOfOS has no adapter), built by the distribution itself (not a vendor's own
+// package, PkgOriginVendor). Such a distribution backports fixes under its own package releases, so NVD's upstream ranges judge
+// nothing of it, on an exploited CVE as on any other (Trivy and Grype read only the distribution's data for its packages): the pair is
+// asked, distro_silent with distro_no_data (askRow), until the distribution's data decides it.
+func distroUnread(in swInfo) bool {
+	return in.packaged && in.pkgDistro == nil && in.pkgOrigin != PkgOriginVendor && linuxDistro(in.osName) != ""
+}
+
 // distroBuilt says the row may be a distribution's build, whose fixes NVD's upstream ranges do not see: an agent read it from the
 // package database (Software.Packaged), or it is the Linux kernel (a distribution's kernel keeps its upstream version while it
 // takes the fixes).
@@ -1799,6 +1808,9 @@ func judge(a Asset, s Software, in swInfo, v Vuln, key []identity, now time.Time
 		note := fmt.Sprintf("%s runs %s %s from %s's packages. %s; Vedette decides %s for this package as soon as it is in.",
 			clean(a.Name), softwareName(s.Display, in.pkgVer), clean(in.pkgVer), in.pkgDistro.name, why, v.CVE)
 		return Match{CVE: v.CVE, SoftwareID: s.ID, SoftwareDisplay: clean(s.Display), Evidence: Evidence{Summary: note, CheckedAt: now}, waits: true}, outRuledOut
+	}
+	if distroUnread(in) { // a package its distribution built, of a distribution whose data Vedette does not read: asked, never NVD's
+		return Match{}, outNone
 	}
 	if d, ok := distroVerdict(in, v); ok { // The distribution's own word on its package comes before NVD's upstream ranges
 		if d.noFix() && !v.exploited() {

@@ -12,6 +12,7 @@ import (
 	"github.com/knt048/vedette/core/debver"
 	"github.com/knt048/vedette/core/observe"
 	"github.com/knt048/vedette/core/productid"
+	"github.com/knt048/vedette/core/rpmver"
 	"github.com/knt048/vedette/core/winrel"
 )
 
@@ -55,6 +56,21 @@ const maxKeyBytes = 400 // inventory: a match key is at most 400 bytes
 
 // softwareConfidence is the confidence of a package an agent listed (INV-7; the mock uses the same).
 const softwareConfidence = 0.95
+
+// rpmEVR is an rpm row's full version, "epoch:version-release" (epoch 0 when the package names none), as osquery's rpm_packages and
+// the package reporter give its columns; "" when the row has no release or the version does not parse as rpm's (core/rpmver) or is
+// longer than the inventory keeps (100 bytes).
+func rpmEVR(r row) string {
+	if r["version"] == "" || r["release"] == "" {
+		return ""
+	}
+	ep := cmp.Or(strings.TrimSpace(r["epoch"]), "0")
+	e, ok := rpmver.Parse(ep + ":" + r["version"] + "-" + r["release"])
+	if !ok || e.Version != r["version"] || e.Release != r["release"] || len(e.String()) > 100 {
+		return ""
+	}
+	return e.String()
+}
 
 // debUpstream is the upstream version of a Debian version: no epoch ("1:") and no Debian revision (from the last "-").
 func debUpstream(v string) string {
@@ -161,10 +177,17 @@ func mapPackages(snaps map[string][]row, limit int) (items []observe.Software, d
 	for _, r := range snaps["rpm_packages"] {
 		name, meta := r["name"], rpmMeta(r, distro)
 		p, ok := linuxProduct(name)
-		if ok {
-			addPackage(p, name, r["version"], !p.Upstream, "", "", meta)
-		} else {
-			add(name, name, name, r["version"], nil, true, "", "", softwareConfidence, meta)
+		evr, pkg := rpmEVR(r), name // the distribution's data names a fix by binary package and full version (epoch:version-release)
+		if evr == "" {
+			pkg = ""
+		}
+		switch {
+		case ok && p.Upstream:
+			addPackage(p, name, r["version"], false, "", "", meta)
+		case ok:
+			addPackage(p, name, r["version"], true, evr, pkg, meta)
+		default:
+			add(name, name, name, r["version"], nil, true, evr, pkg, softwareConfidence, meta)
 		}
 	}
 	for _, r := range snaps["apk_packages"] {

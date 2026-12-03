@@ -96,8 +96,9 @@ func TestMatchAsset_SNMPStatedVersionConfirms(t *testing.T) {
 }
 
 // Review H2: an agent's distribution package is confirmed only by the distribution's own fix, never by NVD's upstream range, which
-// ignores backports: a packaged OpenSSH 8.7p1 on Rocky Linux 9.4 (no distribution data), or on Ubuntu 22.04 when the data has no
-// 22.04 row, stays suspected. A row the agent reads that is not a distribution package still confirms by NVD's range.
+// ignores backports: a packaged OpenSSH on Ubuntu 22.04 when the data has no 22.04 row stays suspected. A row the agent reads that is
+// not a distribution package still confirms by NVD's range. A packaged OpenSSH 8.7p1 on Rocky Linux 9.4, a distribution whose data
+// Vedette does not read, is not judged by NVD's range at all: the pair is asked (distroUnread).
 func TestMatchAsset_APackageIsConfirmedOnlyByItsDistribution(t *testing.T) {
 	t.Parallel()
 	v := Vuln{CVE: "CVE-2026-90001", Vendor: "OpenBSD", Product: "OpenSSH",
@@ -107,9 +108,14 @@ func TestMatchAsset_APackageIsConfirmedOnlyByItsDistribution(t *testing.T) {
 		return Software{ID: "s-ssh", Display: "OpenSSH", Vendor: "OpenBSD", Product: "OpenSSH", Version: ver, KevKeys: []string{"openbsd|openssh"},
 			Source: "agent", Packaged: packaged, PkgVersion: full, PkgSource: "openssh"}
 	}
+	rocky := Asset{ID: "a", Name: "rocky", OS: "Rocky Linux 9.4 (Blue Onyx)", AgentOS: "Rocky Linux 9.4 (Blue Onyx)",
+		Software: []Software{ssh("8.7p1", "0:8.7p1-38.el9", true)}}
+	if res := MatchAsset(rocky, []Vuln{v}, nil, t0); len(res.New) != 0 || !slices.ContainsFunc(res.Unchecked, func(u Unchecked) bool {
+		return u.CVE == v.CVE && u.Reason == UncheckedDistroSilent && u.silence == DistroNoData
+	}) {
+		t.Errorf("Rocky Linux 9.4, rpm: findings %+v, asked %+v", res.New, res.Unchecked)
+	}
 	for name, a := range map[string]Asset{
-		"Rocky Linux 9.4, rpm": {ID: "a", Name: "rocky", OS: "Rocky Linux 9.4 (Blue Onyx)", AgentOS: "Rocky Linux 9.4 (Blue Onyx)",
-			Software: []Software{ssh("8.7p1", "", true)}},
 		"Ubuntu 22.04, no 22.04 row": {ID: "a", Name: "jammy", OS: "Ubuntu 22.04.4 LTS", AgentOS: "Ubuntu 22.04.4 LTS",
 			Software: []Software{ssh("8.9p1", "1:8.9p1-3ubuntu0.10", true)}},
 		"a package version without the packaged flag": {ID: "a", Name: "jammy", OS: "Ubuntu 22.04.4 LTS", AgentOS: "Ubuntu 22.04.4 LTS",

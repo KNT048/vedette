@@ -40,7 +40,9 @@ func TestCoverage_EveryDistributionPackagePairIsDecidedOrNamed(t *testing.T) {
 		pkg("s-ssh", "OpenBSD", "OpenSSH", "10.2p1", "", ""), // a package row whose agent gave no release or source
 	}}
 	alpine := Asset{ID: "a-2", Name: "gw-01", OS: "Alpine Linux 3.23.8", Software: []Software{pkg("s-assl", "OpenSSL", "OpenSSL", "3.5.9", "3.5.9-r0", "openssl")}}
-	rhel := Asset{ID: "r-3", Name: "db-01", OS: "Red Hat Enterprise Linux 9.4", Software: []Software{pkg("s-rssl", "OpenSSL", "OpenSSL", "3.0.7", "3.0.7-27.el9", "openssl")}}
+	rssl := pkg("s-rssl", "OpenSSL", "OpenSSL", "3.0.7", "0:3.0.7-27.el9", "openssl")
+	rssl.KevKeys = []string{"openssl|openssl"} // the exploited list's key reaches it, as the catalogue gives it
+	rhel := Asset{ID: "r-3", Name: "db-01", OS: "Red Hat Enterprise Linux 9.4", Software: []Software{rssl}}
 
 	const kernel, ssl, glibc, apache, ssh = "cpe:2.3:o:linux:linux_kernel:*:*:*:*:*:*:*:*", "cpe:2.3:a:openssl:openssl:*:*:*:*:*:*:*:*",
 		"cpe:2.3:a:gnu:glibc:*:*:*:*:*:*:*:*", "cpe:2.3:a:apache:http_server:*:*:*:*:*:*:*:*", "cpe:2.3:a:openbsd:openssh:*:*:*:*:*:*:*:*"
@@ -55,6 +57,8 @@ func TestCoverage_EveryDistributionPackagePairIsDecidedOrNamed(t *testing.T) {
 	old.Published, old.OutsideWindow = now.AddDate(-2, 0, 0), true
 	listed := nvd("CVE-2014-60005", ssl, "1.0.1g", row("ubuntu", "14.04", "openssl", "fixed", "1.0.1f-1ubuntu2.1"))
 	listed.Vendor, listed.Product, listed.Published = "OpenSSL", "OpenSSL", now.AddDate(-12, 0, 0)
+	rhelListed := nvd("CVE-2026-60014", ssl, "3.6") // on the exploited list, inside NVD's upstream range: the distribution's build is not that
+	rhelListed.Vendor, rhelListed.Product, rhelListed.Published = "OpenSSL", "OpenSSL", now.AddDate(0, -2, 0)
 	cases := []distroCase{
 		{name: "Ubuntu's not affected decides its signed kernel", device: "u-1", sw: "s-kernel",
 			vuln: nvd("CVE-2026-60001", kernel, "7.1", row("ubuntu", "26.04", "linux", "not_affected", "")), by: RangeDistro},
@@ -76,6 +80,8 @@ func TestCoverage_EveryDistributionPackagePairIsDecidedOrNamed(t *testing.T) {
 		{name: "Alpine names no fix: the upstream ranges decide", device: "a-2", sw: "s-assl", vuln: nvd("CVE-2026-60011", ssl, "3.5.10"), by: RangeNVD, affect: true},
 		{name: "Alpine names no fix and the upstream release is outside", device: "a-2", sw: "s-assl", vuln: nvd("CVE-2026-60012", ssl, "3.5.2"), by: RangeNVD},
 		{name: "no data of the distribution", device: "r-3", sw: "s-rssl", vuln: nvd("CVE-2026-60013", ssl, "3.6"), cause: CauseDistroSilent, detail: DistroNoData},
+		{name: "an exploited CVE on a package of a distribution with no data", device: "r-3", sw: "s-rssl", vuln: rhelListed, cause: CauseDistroSilent,
+			detail: DistroNoData},
 	}
 	var vulns []Vuln
 	for _, c := range cases {

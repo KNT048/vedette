@@ -213242,6 +213242,8 @@ func (s *FindingsGetFindingsPossibleAuditOKGroupsItemReason) Decode(d *jx.Decode
 		*s = FindingsGetFindingsPossibleAuditOKGroupsItemReasonExactReleasesOnly
 	case FindingsGetFindingsPossibleAuditOKGroupsItemReasonRangesDoNotDecide:
 		*s = FindingsGetFindingsPossibleAuditOKGroupsItemReasonRangesDoNotDecide
+	case FindingsGetFindingsPossibleAuditOKGroupsItemReasonRangesOfOtherCves:
+		*s = FindingsGetFindingsPossibleAuditOKGroupsItemReasonRangesOfOtherCves
 	case FindingsGetFindingsPossibleAuditOKGroupsItemReasonRangesStartAtBranchOnly:
 		*s = FindingsGetFindingsPossibleAuditOKGroupsItemReasonRangesStartAtBranchOnly
 	case FindingsGetFindingsPossibleAuditOKGroupsItemReasonEolLineUnlisted:
@@ -218938,6 +218940,8 @@ func (s *FindingsGetFindingsPossibleOKItemsItemUndecidedReason) Decode(d *jx.Dec
 		*s = FindingsGetFindingsPossibleOKItemsItemUndecidedReasonExactReleasesOnly
 	case FindingsGetFindingsPossibleOKItemsItemUndecidedReasonRangesDoNotDecide:
 		*s = FindingsGetFindingsPossibleOKItemsItemUndecidedReasonRangesDoNotDecide
+	case FindingsGetFindingsPossibleOKItemsItemUndecidedReasonRangesOfOtherCves:
+		*s = FindingsGetFindingsPossibleOKItemsItemUndecidedReasonRangesOfOtherCves
 	case FindingsGetFindingsPossibleOKItemsItemUndecidedReasonRangesStartAtBranchOnly:
 		*s = FindingsGetFindingsPossibleOKItemsItemUndecidedReasonRangesStartAtBranchOnly
 	case FindingsGetFindingsPossibleOKItemsItemUndecidedReasonEolLineUnlisted:
@@ -223698,6 +223702,8 @@ func (s *FindingsGetFindingsReviewOKItemsItemUndecidedReason) Decode(d *jx.Decod
 		*s = FindingsGetFindingsReviewOKItemsItemUndecidedReasonExactReleasesOnly
 	case FindingsGetFindingsReviewOKItemsItemUndecidedReasonRangesDoNotDecide:
 		*s = FindingsGetFindingsReviewOKItemsItemUndecidedReasonRangesDoNotDecide
+	case FindingsGetFindingsReviewOKItemsItemUndecidedReasonRangesOfOtherCves:
+		*s = FindingsGetFindingsReviewOKItemsItemUndecidedReasonRangesOfOtherCves
 	case FindingsGetFindingsReviewOKItemsItemUndecidedReasonRangesStartAtBranchOnly:
 		*s = FindingsGetFindingsReviewOKItemsItemUndecidedReasonRangesStartAtBranchOnly
 	case FindingsGetFindingsReviewOKItemsItemUndecidedReasonEolLineUnlisted:

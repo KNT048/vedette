@@ -498,6 +498,7 @@ const (
 	UndecidedPlatformOnly     = "named_as_platform_only"      // the CVE names this operating system only as the system the affected software runs on
 	UndecidedExactOnly        = "exact_releases_only"         // the rows list exact releases, none of them this one
 	UndecidedRangesDoNotCover = "ranges_do_not_decide"        // ranges are listed, none decides this version
+	UndecidedOtherCVEsRanges  = "ranges_of_other_cves"        // the page states ranges only under other CVEs, none in what it says of this one
 	UndecidedBranchOnly       = "ranges_start_at_branch_only" // the vendor's ranges start at later branches and say nothing about this one
 	UndecidedEOLUnlisted      = "eol_line_unlisted"           // the rows list releases of later lines only; this older line is not listed
 	UndecidedThirdPartyBuild  = "third_party_tested_build"    // a third party lists the exact build it tested; this later release is not one
@@ -516,7 +517,7 @@ var distroSilentReasons = []string{DistroNotListed, DistroTriaging, DistroOtherP
 
 // UndecidedReasons lists every reason.
 var UndecidedReasons = []string{UndecidedNoVersion, UndecidedPlatform, UndecidedPackage, UndecidedAttribute, UndecidedSchemeMismatch, UndecidedNVDPending,
-	UndecidedNoRanges, UndecidedNotNamed, UndecidedPlatformOnly, UndecidedExactOnly, UndecidedRangesDoNotCover, UndecidedBranchOnly, UndecidedEOLUnlisted, UndecidedThirdPartyBuild, UndecidedNoReference, UndecidedFetchFailed,
+	UndecidedNoRanges, UndecidedNotNamed, UndecidedPlatformOnly, UndecidedExactOnly, UndecidedRangesDoNotCover, UndecidedOtherCVEsRanges, UndecidedBranchOnly, UndecidedEOLUnlisted, UndecidedThirdPartyBuild, UndecidedNoReference, UndecidedFetchFailed,
 	UndecidedUnparsedVendor, UndecidedAIUnsure, UndecidedNetworkVersion, DistroNotListed, DistroOtherPackages, DistroOtherReleases, DistroOtherBuild,
 	DistroNoData, DistroTriaging}
 

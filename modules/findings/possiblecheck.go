@@ -1641,6 +1641,9 @@ func readingOfAnswer(cve string, id CheckID, v ProposeVerdict, pages []FetchedPa
 	if cited.url != "" && st.Status != StatementUnsure && !aboutCVE(cited.text, cve, refs) {
 		st.Status = StatementUnsure
 		st.Reason = "The page the AI read names neither " + cve + " nor an advisory the CVE record references, so it decides nothing for this CVE."
+	} else if cited.url != "" && st.Status != StatementUnsure && !cveTextOf(pages[v.Source-1], cve).holds(quote) {
+		st.Status = StatementUnsure
+		st.Reason = "The page the AI read is about several CVEs and the quote is in what it says of another one, so it decides nothing for " + cve + "."
 	}
 	st.Key = st.identity()
 	return st

@@ -119619,11 +119619,12 @@ type FindingsGetFindingsPossibleAuditOKGroupsItem struct {
 	Examples []string `json:"examples"`
 	// Why Vedette could not decide the CVE, machine-readable: an audit groups the undecided cases by it.
 	// version_from_network: only a version read from the network, which a CVE on no exploited list is not
-	// compared with. The distribution's silence on its own package (cause distro_silent):
-	// distro_not_listed (no row of the CVE), distro_triage (the distribution states it is still triaging
-	// the CVE for this package and release), distro_other_packages (rows for other packages only),
-	// distro_other_releases (rows for other releases only), distro_other_build (its row is about another
-	// build), distro_no_data (no security data of that distribution).
+	// compared with. ranges_of_other_cves: the advisory page is about several CVEs and states ranges only
+	// under other CVEs, none in what it says of this one. The distribution's silence on its own package
+	// (cause distro_silent): distro_not_listed (no row of the CVE), distro_triage (the distribution states
+	// it is still triaging the CVE for this package and release), distro_other_packages (rows for other
+	// packages only), distro_other_releases (rows for other releases only), distro_other_build (its row is
+	// about another build), distro_no_data (no security data of that distribution).
 	Reason FindingsGetFindingsPossibleAuditOKGroupsItemReason `json:"reason"`
 }
 
@@ -119659,11 +119660,12 @@ func (s *FindingsGetFindingsPossibleAuditOKGroupsItem) SetReason(val FindingsGet
 
 // Why Vedette could not decide the CVE, machine-readable: an audit groups the undecided cases by it.
 // version_from_network: only a version read from the network, which a CVE on no exploited list is not
-// compared with. The distribution's silence on its own package (cause distro_silent):
-// distro_not_listed (no row of the CVE), distro_triage (the distribution states it is still triaging
-// the CVE for this package and release), distro_other_packages (rows for other packages only),
-// distro_other_releases (rows for other releases only), distro_other_build (its row is about another
-// build), distro_no_data (no security data of that distribution).
+// compared with. ranges_of_other_cves: the advisory page is about several CVEs and states ranges only
+// under other CVEs, none in what it says of this one. The distribution's silence on its own package
+// (cause distro_silent): distro_not_listed (no row of the CVE), distro_triage (the distribution states
+// it is still triaging the CVE for this package and release), distro_other_packages (rows for other
+// packages only), distro_other_releases (rows for other releases only), distro_other_build (its row is
+// about another build), distro_no_data (no security data of that distribution).
 type FindingsGetFindingsPossibleAuditOKGroupsItemReason string
 
 const (
@@ -119678,6 +119680,7 @@ const (
 	FindingsGetFindingsPossibleAuditOKGroupsItemReasonNamedAsPlatformOnly     FindingsGetFindingsPossibleAuditOKGroupsItemReason = "named_as_platform_only"
 	FindingsGetFindingsPossibleAuditOKGroupsItemReasonExactReleasesOnly       FindingsGetFindingsPossibleAuditOKGroupsItemReason = "exact_releases_only"
 	FindingsGetFindingsPossibleAuditOKGroupsItemReasonRangesDoNotDecide       FindingsGetFindingsPossibleAuditOKGroupsItemReason = "ranges_do_not_decide"
+	FindingsGetFindingsPossibleAuditOKGroupsItemReasonRangesOfOtherCves       FindingsGetFindingsPossibleAuditOKGroupsItemReason = "ranges_of_other_cves"
 	FindingsGetFindingsPossibleAuditOKGroupsItemReasonRangesStartAtBranchOnly FindingsGetFindingsPossibleAuditOKGroupsItemReason = "ranges_start_at_branch_only"
 	FindingsGetFindingsPossibleAuditOKGroupsItemReasonEolLineUnlisted         FindingsGetFindingsPossibleAuditOKGroupsItemReason = "eol_line_unlisted"
 	FindingsGetFindingsPossibleAuditOKGroupsItemReasonThirdPartyTestedBuild   FindingsGetFindingsPossibleAuditOKGroupsItemReason = "third_party_tested_build"
@@ -119708,6 +119711,7 @@ func (FindingsGetFindingsPossibleAuditOKGroupsItemReason) AllValues() []Findings
 		FindingsGetFindingsPossibleAuditOKGroupsItemReasonNamedAsPlatformOnly,
 		FindingsGetFindingsPossibleAuditOKGroupsItemReasonExactReleasesOnly,
 		FindingsGetFindingsPossibleAuditOKGroupsItemReasonRangesDoNotDecide,
+		FindingsGetFindingsPossibleAuditOKGroupsItemReasonRangesOfOtherCves,
 		FindingsGetFindingsPossibleAuditOKGroupsItemReasonRangesStartAtBranchOnly,
 		FindingsGetFindingsPossibleAuditOKGroupsItemReasonEolLineUnlisted,
 		FindingsGetFindingsPossibleAuditOKGroupsItemReasonThirdPartyTestedBuild,
@@ -119749,6 +119753,8 @@ func (s FindingsGetFindingsPossibleAuditOKGroupsItemReason) MarshalText() ([]byt
 	case FindingsGetFindingsPossibleAuditOKGroupsItemReasonExactReleasesOnly:
 		return []byte(s), nil
 	case FindingsGetFindingsPossibleAuditOKGroupsItemReasonRangesDoNotDecide:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleAuditOKGroupsItemReasonRangesOfOtherCves:
 		return []byte(s), nil
 	case FindingsGetFindingsPossibleAuditOKGroupsItemReasonRangesStartAtBranchOnly:
 		return []byte(s), nil
@@ -119818,6 +119824,9 @@ func (s *FindingsGetFindingsPossibleAuditOKGroupsItemReason) UnmarshalText(data 
 		return nil
 	case FindingsGetFindingsPossibleAuditOKGroupsItemReasonRangesDoNotDecide:
 		*s = FindingsGetFindingsPossibleAuditOKGroupsItemReasonRangesDoNotDecide
+		return nil
+	case FindingsGetFindingsPossibleAuditOKGroupsItemReasonRangesOfOtherCves:
+		*s = FindingsGetFindingsPossibleAuditOKGroupsItemReasonRangesOfOtherCves
 		return nil
 	case FindingsGetFindingsPossibleAuditOKGroupsItemReasonRangesStartAtBranchOnly:
 		*s = FindingsGetFindingsPossibleAuditOKGroupsItemReasonRangesStartAtBranchOnly
@@ -123657,11 +123666,12 @@ type FindingsGetFindingsPossibleOKItemsItemUndecided struct {
 	Ranges []string `json:"ranges"`
 	// Why Vedette could not decide the CVE, machine-readable: an audit groups the undecided cases by it.
 	// version_from_network: only a version read from the network, which a CVE on no exploited list is not
-	// compared with. The distribution's silence on its own package (cause distro_silent):
-	// distro_not_listed (no row of the CVE), distro_triage (the distribution states it is still triaging
-	// the CVE for this package and release), distro_other_packages (rows for other packages only),
-	// distro_other_releases (rows for other releases only), distro_other_build (its row is about another
-	// build), distro_no_data (no security data of that distribution).
+	// compared with. ranges_of_other_cves: the advisory page is about several CVEs and states ranges only
+	// under other CVEs, none in what it says of this one. The distribution's silence on its own package
+	// (cause distro_silent): distro_not_listed (no row of the CVE), distro_triage (the distribution states
+	// it is still triaging the CVE for this package and release), distro_other_packages (rows for other
+	// packages only), distro_other_releases (rows for other releases only), distro_other_build (its row is
+	// about another build), distro_no_data (no security data of that distribution).
 	Reason FindingsGetFindingsPossibleOKItemsItemUndecidedReason `json:"reason"`
 	// Up to 500 characters of advisory text the box could not read as ranges.
 	Text OptString `json:"text"`
@@ -123711,11 +123721,12 @@ func (s *FindingsGetFindingsPossibleOKItemsItemUndecided) SetURL(val OptString) 
 
 // Why Vedette could not decide the CVE, machine-readable: an audit groups the undecided cases by it.
 // version_from_network: only a version read from the network, which a CVE on no exploited list is not
-// compared with. The distribution's silence on its own package (cause distro_silent):
-// distro_not_listed (no row of the CVE), distro_triage (the distribution states it is still triaging
-// the CVE for this package and release), distro_other_packages (rows for other packages only),
-// distro_other_releases (rows for other releases only), distro_other_build (its row is about another
-// build), distro_no_data (no security data of that distribution).
+// compared with. ranges_of_other_cves: the advisory page is about several CVEs and states ranges only
+// under other CVEs, none in what it says of this one. The distribution's silence on its own package
+// (cause distro_silent): distro_not_listed (no row of the CVE), distro_triage (the distribution states
+// it is still triaging the CVE for this package and release), distro_other_packages (rows for other
+// packages only), distro_other_releases (rows for other releases only), distro_other_build (its row is
+// about another build), distro_no_data (no security data of that distribution).
 type FindingsGetFindingsPossibleOKItemsItemUndecidedReason string
 
 const (
@@ -123730,6 +123741,7 @@ const (
 	FindingsGetFindingsPossibleOKItemsItemUndecidedReasonNamedAsPlatformOnly     FindingsGetFindingsPossibleOKItemsItemUndecidedReason = "named_as_platform_only"
 	FindingsGetFindingsPossibleOKItemsItemUndecidedReasonExactReleasesOnly       FindingsGetFindingsPossibleOKItemsItemUndecidedReason = "exact_releases_only"
 	FindingsGetFindingsPossibleOKItemsItemUndecidedReasonRangesDoNotDecide       FindingsGetFindingsPossibleOKItemsItemUndecidedReason = "ranges_do_not_decide"
+	FindingsGetFindingsPossibleOKItemsItemUndecidedReasonRangesOfOtherCves       FindingsGetFindingsPossibleOKItemsItemUndecidedReason = "ranges_of_other_cves"
 	FindingsGetFindingsPossibleOKItemsItemUndecidedReasonRangesStartAtBranchOnly FindingsGetFindingsPossibleOKItemsItemUndecidedReason = "ranges_start_at_branch_only"
 	FindingsGetFindingsPossibleOKItemsItemUndecidedReasonEolLineUnlisted         FindingsGetFindingsPossibleOKItemsItemUndecidedReason = "eol_line_unlisted"
 	FindingsGetFindingsPossibleOKItemsItemUndecidedReasonThirdPartyTestedBuild   FindingsGetFindingsPossibleOKItemsItemUndecidedReason = "third_party_tested_build"
@@ -123760,6 +123772,7 @@ func (FindingsGetFindingsPossibleOKItemsItemUndecidedReason) AllValues() []Findi
 		FindingsGetFindingsPossibleOKItemsItemUndecidedReasonNamedAsPlatformOnly,
 		FindingsGetFindingsPossibleOKItemsItemUndecidedReasonExactReleasesOnly,
 		FindingsGetFindingsPossibleOKItemsItemUndecidedReasonRangesDoNotDecide,
+		FindingsGetFindingsPossibleOKItemsItemUndecidedReasonRangesOfOtherCves,
 		FindingsGetFindingsPossibleOKItemsItemUndecidedReasonRangesStartAtBranchOnly,
 		FindingsGetFindingsPossibleOKItemsItemUndecidedReasonEolLineUnlisted,
 		FindingsGetFindingsPossibleOKItemsItemUndecidedReasonThirdPartyTestedBuild,
@@ -123801,6 +123814,8 @@ func (s FindingsGetFindingsPossibleOKItemsItemUndecidedReason) MarshalText() ([]
 	case FindingsGetFindingsPossibleOKItemsItemUndecidedReasonExactReleasesOnly:
 		return []byte(s), nil
 	case FindingsGetFindingsPossibleOKItemsItemUndecidedReasonRangesDoNotDecide:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKItemsItemUndecidedReasonRangesOfOtherCves:
 		return []byte(s), nil
 	case FindingsGetFindingsPossibleOKItemsItemUndecidedReasonRangesStartAtBranchOnly:
 		return []byte(s), nil
@@ -123870,6 +123885,9 @@ func (s *FindingsGetFindingsPossibleOKItemsItemUndecidedReason) UnmarshalText(da
 		return nil
 	case FindingsGetFindingsPossibleOKItemsItemUndecidedReasonRangesDoNotDecide:
 		*s = FindingsGetFindingsPossibleOKItemsItemUndecidedReasonRangesDoNotDecide
+		return nil
+	case FindingsGetFindingsPossibleOKItemsItemUndecidedReasonRangesOfOtherCves:
+		*s = FindingsGetFindingsPossibleOKItemsItemUndecidedReasonRangesOfOtherCves
 		return nil
 	case FindingsGetFindingsPossibleOKItemsItemUndecidedReasonRangesStartAtBranchOnly:
 		*s = FindingsGetFindingsPossibleOKItemsItemUndecidedReasonRangesStartAtBranchOnly
@@ -127399,11 +127417,12 @@ type FindingsGetFindingsReviewOKItemsItemUndecided struct {
 	Ranges []string `json:"ranges"`
 	// Why Vedette could not decide the CVE, machine-readable: an audit groups the undecided cases by it.
 	// version_from_network: only a version read from the network, which a CVE on no exploited list is not
-	// compared with. The distribution's silence on its own package (cause distro_silent):
-	// distro_not_listed (no row of the CVE), distro_triage (the distribution states it is still triaging
-	// the CVE for this package and release), distro_other_packages (rows for other packages only),
-	// distro_other_releases (rows for other releases only), distro_other_build (its row is about another
-	// build), distro_no_data (no security data of that distribution).
+	// compared with. ranges_of_other_cves: the advisory page is about several CVEs and states ranges only
+	// under other CVEs, none in what it says of this one. The distribution's silence on its own package
+	// (cause distro_silent): distro_not_listed (no row of the CVE), distro_triage (the distribution states
+	// it is still triaging the CVE for this package and release), distro_other_packages (rows for other
+	// packages only), distro_other_releases (rows for other releases only), distro_other_build (its row is
+	// about another build), distro_no_data (no security data of that distribution).
 	Reason FindingsGetFindingsReviewOKItemsItemUndecidedReason `json:"reason"`
 	// Up to 500 characters of advisory text the box could not read as ranges.
 	Text OptString `json:"text"`
@@ -127453,11 +127472,12 @@ func (s *FindingsGetFindingsReviewOKItemsItemUndecided) SetURL(val OptString) {
 
 // Why Vedette could not decide the CVE, machine-readable: an audit groups the undecided cases by it.
 // version_from_network: only a version read from the network, which a CVE on no exploited list is not
-// compared with. The distribution's silence on its own package (cause distro_silent):
-// distro_not_listed (no row of the CVE), distro_triage (the distribution states it is still triaging
-// the CVE for this package and release), distro_other_packages (rows for other packages only),
-// distro_other_releases (rows for other releases only), distro_other_build (its row is about another
-// build), distro_no_data (no security data of that distribution).
+// compared with. ranges_of_other_cves: the advisory page is about several CVEs and states ranges only
+// under other CVEs, none in what it says of this one. The distribution's silence on its own package
+// (cause distro_silent): distro_not_listed (no row of the CVE), distro_triage (the distribution states
+// it is still triaging the CVE for this package and release), distro_other_packages (rows for other
+// packages only), distro_other_releases (rows for other releases only), distro_other_build (its row is
+// about another build), distro_no_data (no security data of that distribution).
 type FindingsGetFindingsReviewOKItemsItemUndecidedReason string
 
 const (
@@ -127472,6 +127492,7 @@ const (
 	FindingsGetFindingsReviewOKItemsItemUndecidedReasonNamedAsPlatformOnly     FindingsGetFindingsReviewOKItemsItemUndecidedReason = "named_as_platform_only"
 	FindingsGetFindingsReviewOKItemsItemUndecidedReasonExactReleasesOnly       FindingsGetFindingsReviewOKItemsItemUndecidedReason = "exact_releases_only"
 	FindingsGetFindingsReviewOKItemsItemUndecidedReasonRangesDoNotDecide       FindingsGetFindingsReviewOKItemsItemUndecidedReason = "ranges_do_not_decide"
+	FindingsGetFindingsReviewOKItemsItemUndecidedReasonRangesOfOtherCves       FindingsGetFindingsReviewOKItemsItemUndecidedReason = "ranges_of_other_cves"
 	FindingsGetFindingsReviewOKItemsItemUndecidedReasonRangesStartAtBranchOnly FindingsGetFindingsReviewOKItemsItemUndecidedReason = "ranges_start_at_branch_only"
 	FindingsGetFindingsReviewOKItemsItemUndecidedReasonEolLineUnlisted         FindingsGetFindingsReviewOKItemsItemUndecidedReason = "eol_line_unlisted"
 	FindingsGetFindingsReviewOKItemsItemUndecidedReasonThirdPartyTestedBuild   FindingsGetFindingsReviewOKItemsItemUndecidedReason = "third_party_tested_build"
@@ -127502,6 +127523,7 @@ func (FindingsGetFindingsReviewOKItemsItemUndecidedReason) AllValues() []Finding
 		FindingsGetFindingsReviewOKItemsItemUndecidedReasonNamedAsPlatformOnly,
 		FindingsGetFindingsReviewOKItemsItemUndecidedReasonExactReleasesOnly,
 		FindingsGetFindingsReviewOKItemsItemUndecidedReasonRangesDoNotDecide,
+		FindingsGetFindingsReviewOKItemsItemUndecidedReasonRangesOfOtherCves,
 		FindingsGetFindingsReviewOKItemsItemUndecidedReasonRangesStartAtBranchOnly,
 		FindingsGetFindingsReviewOKItemsItemUndecidedReasonEolLineUnlisted,
 		FindingsGetFindingsReviewOKItemsItemUndecidedReasonThirdPartyTestedBuild,
@@ -127543,6 +127565,8 @@ func (s FindingsGetFindingsReviewOKItemsItemUndecidedReason) MarshalText() ([]by
 	case FindingsGetFindingsReviewOKItemsItemUndecidedReasonExactReleasesOnly:
 		return []byte(s), nil
 	case FindingsGetFindingsReviewOKItemsItemUndecidedReasonRangesDoNotDecide:
+		return []byte(s), nil
+	case FindingsGetFindingsReviewOKItemsItemUndecidedReasonRangesOfOtherCves:
 		return []byte(s), nil
 	case FindingsGetFindingsReviewOKItemsItemUndecidedReasonRangesStartAtBranchOnly:
 		return []byte(s), nil
@@ -127612,6 +127636,9 @@ func (s *FindingsGetFindingsReviewOKItemsItemUndecidedReason) UnmarshalText(data
 		return nil
 	case FindingsGetFindingsReviewOKItemsItemUndecidedReasonRangesDoNotDecide:
 		*s = FindingsGetFindingsReviewOKItemsItemUndecidedReasonRangesDoNotDecide
+		return nil
+	case FindingsGetFindingsReviewOKItemsItemUndecidedReasonRangesOfOtherCves:
+		*s = FindingsGetFindingsReviewOKItemsItemUndecidedReasonRangesOfOtherCves
 		return nil
 	case FindingsGetFindingsReviewOKItemsItemUndecidedReasonRangesStartAtBranchOnly:
 		*s = FindingsGetFindingsReviewOKItemsItemUndecidedReasonRangesStartAtBranchOnly

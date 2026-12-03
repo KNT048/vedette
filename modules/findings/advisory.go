@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/knt048/vedette/core/pagetext"
 	"github.com/knt048/vedette/core/productid"
 	"github.com/knt048/vedette/core/versionscheme"
 )
@@ -113,8 +114,14 @@ func readAdvisory(pages []FetchedPage, id CheckID, cve string, vendorDomains []s
 			if v, ok := documentVerdict(p, id, cve, vendorDomains); ok {
 				return v, true, nil
 			}
-		} else if names && mentionsProduct(p.Text, id) { // plain text decides only on a page about this CVE
-			rs = textRanges(p.Text)
+		} else if names && mentionsProduct(p.Text, id) { // plain text decides only on a page about this CVE, from what it says of this CVE
+			own := cveTextOf(p, cve)
+			if rs = own.ranges(); len(rs) == 0 && own.whole == "" && len(textRanges(p.Text)) > 0 {
+				if unparsed == nil { // ranges stand on the page, every one under another CVE
+					unparsed = &Undecided{Reason: UndecidedOtherCVEsRanges, URL: p.URL, Text: clipBytes(own.first(p.Text, id), undecidedText)}
+				}
+				continue
+			}
 		}
 		if len(rs) == 0 {
 			if unparsed == nil && !p.JSON && mentionsProduct(p.Text, id) {
@@ -144,6 +151,91 @@ var reCVEID = regexp.MustCompile(`(?i)\bCVE-[0-9]{4}-[0-9]{4,}\b`)
 // cveMentions says whether text names cve.
 func cveMentions(text, cve string) bool {
 	return slices.ContainsFunc(reCVEID.FindAllString(text, -1), func(m string) bool { return strings.EqualFold(m, cve) })
+}
+
+// cveText is what one page says of one CVE. A page that names no other CVE says it all of that CVE (whole). A page that names others
+// too (a vendor's list of every advisory, a product's release notes, a bulletin of several flaws, a quarterly patch table) says of this
+// CVE only its passages that name it and no other CVE (pagetext.Passages: a table row with its header rows and section, a heading with
+// its section, a paragraph with its heading, labels dropped), its blocks that name it and no other, and its sentences that name it: a
+// range written under another CVE ("from 2.4.30 through 2.4.70" of the next entry on a project's list of every flaw) is never read for
+// this one.
+type cveText struct {
+	cve   string
+	whole string   // the page's text, when it names no other CVE
+	parts []string // else the passages and sentences about this CVE
+}
+
+// cveTextOf cuts what page p says of cve (cveText). A page without blocks is cut into its lines.
+func cveTextOf(p FetchedPage, cve string) cveText {
+	out := cveText{cve: cve}
+	if !namesOtherCVE(p.Text, cve) {
+		out.whole = p.Text
+		return out
+	}
+	blocks := p.Blocks
+	if len(blocks) == 0 {
+		blocks = pagetext.Plain(p.Text, true)
+	}
+	for _, ps := range pagetext.Passages(blocks, pagetext.IDPattern(cve, nil)) {
+		if t := pagetext.DropLabels(ps.Text); !namesOtherCVE(t, cve) {
+			out.parts = append(out.parts, t)
+		}
+	}
+	for _, b := range blocks { // a block about this CVE alone, when the context its passage carries names another
+		if cveMentions(b.Text, cve) && !namesOtherCVE(b.Text, cve) {
+			out.parts = append(out.parts, b.Text)
+		}
+	}
+	for _, s := range sentences(p.Text) {
+		if cveMentions(s, cve) {
+			out.parts = append(out.parts, s)
+		}
+	}
+	return out
+}
+
+// ranges are the ranges the page states of the CVE, each once.
+func (c cveText) ranges() []textRange {
+	if c.whole != "" {
+		return textRanges(c.whole)
+	}
+	var out []textRange
+	for _, t := range c.parts {
+		for _, r := range textRanges(t) {
+			if !slices.Contains(out, r) {
+				out = append(out, r)
+			}
+		}
+	}
+	return out
+}
+
+// holds says a quote read on the page speaks of the CVE: anything on a page about it alone; on a page of several CVEs, a quote that
+// names it or lies in one of its own passages.
+func (c cveText) holds(quote string) bool {
+	if c.whole != "" || cveMentions(quote, c.cve) {
+		return true
+	}
+	return slices.ContainsFunc(c.parts, func(t string) bool { return quoteFound(quote, t) })
+}
+
+// first is the text an audit keeps of what the page says of the CVE: its first own passage, else the text around the product's word.
+func (c cveText) first(text string, id CheckID) string {
+	if len(c.parts) > 0 {
+		return c.parts[0]
+	}
+	return snippetAround(text, id)
+}
+
+// namesOtherCVE says text names a CVE other than cve.
+func namesOtherCVE(text, cve string) bool {
+	return slices.ContainsFunc(reCVEID.FindAllString(text, -1), func(m string) bool { return !strings.EqualFold(m, cve) })
+}
+
+// quoteAboutCVE says a quote the AI read on page p speaks of cve: the page is about the CVE (aboutCVE), and on a page that names other
+// CVEs too, the quote names it or lies in its own passage (cveText.holds).
+func quoteAboutCVE(p FetchedPage, quote, cve string, refs []RefLink) bool {
+	return aboutCVE(p.Text, cve, refs) && cveTextOf(p, cve).holds(quote)
 }
 
 // snippetAround is up to undecidedText bytes of text around the first mention of the product's word.

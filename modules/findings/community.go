@@ -805,26 +805,26 @@ func sharedClaimOf(cve string, id CheckID, c communityfeed.FeedClaim, rec CVERec
 	// the feed checked the quote on its page; unless this box reads that page itself, the claim's own check stands
 	text, reachable, check := "", false, c.QuoteCheck
 	final := "" // the address the page was read from after redirects, when this box read it
+	var page FetchedPage
 	switch {
 	case record:
 		text, reachable, check = recText, recText != "", communityfeed.QuoteDigest
 	default:
 		for _, p := range pages {
 			if p.Status == "ok" && (p.URL == c.URL || httpsForm(p.URL) == c.URL) {
-				text, reachable, final = p.Text, true, p.Final
+				page, text, reachable, final = p, p.Text, true, p.Final
 			}
 		}
 		// fetched only on a site the CVE record itself references: a signed feed never makes the box contact a host its sender chose
 		if !reachable && fetch != nil && referenceHost(rec.Refs, c.URL) {
-			var p FetchedPage
-			p, reachable = fetch(c.URL)
-			text, final = p.Text, p.Final
+			page, reachable = fetch(c.URL)
+			text, final = page.Text, page.Final
 		}
 		if reachable {
 			check = communityfeed.QuoteLive
 		}
 	}
-	if reachable && (!quoteFound(c.Quote, text) || !record && !aboutCVE(text, cve, rec.Refs)) {
+	if reachable && (!quoteFound(c.Quote, text) || !record && !quoteAboutCVE(page, c.Quote, cve, rec.Refs)) {
 		return sharedClaim{}, false // the page as this box reads it now does not say it: the line is researched here
 	}
 	// an affected range reads as a fix (inside: affected; past its fix on the same train: not affected, verdictFor), an unaffected range

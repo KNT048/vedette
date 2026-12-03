@@ -67271,6 +67271,8 @@ func (s FindingsGetFindingsPossibleAuditOKGroupsItemReason) Validate() error {
 		return nil
 	case "ranges_do_not_decide":
 		return nil
+	case "ranges_of_other_cves":
+		return nil
 	case "ranges_start_at_branch_only":
 		return nil
 	case "eol_line_unlisted":
@@ -69656,6 +69658,8 @@ func (s FindingsGetFindingsPossibleOKItemsItemUndecidedReason) Validate() error 
 		return nil
 	case "ranges_do_not_decide":
 		return nil
+	case "ranges_of_other_cves":
+		return nil
 	case "ranges_start_at_branch_only":
 		return nil
 	case "eol_line_unlisted":
@@ -71422,6 +71426,8 @@ func (s FindingsGetFindingsReviewOKItemsItemUndecidedReason) Validate() error {
 	case "exact_releases_only":
 		return nil
 	case "ranges_do_not_decide":
+		return nil
+	case "ranges_of_other_cves":
 		return nil
 	case "ranges_start_at_branch_only":
 		return nil

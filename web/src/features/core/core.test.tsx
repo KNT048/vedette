@@ -58,7 +58,7 @@ describe('core: initial setup', () => {
     const u = user()
     renderApp('/setup', { role: null, setupComplete: false })
     expect(await screen.findByRole('heading', { level: 2, name: 'Terms of use' })).toBeInTheDocument()
-    expect(within(screen.getByRole('list', { name: 'Setup steps' })).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['1Terms of use', '2Account', '3Network', '4Modules', '5Extras (optional)'])
+    expect(within(screen.getByRole('list', { name: 'Setup steps' })).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['1Terms of use', '2Account', '3Network', '4Modules', '5Extras (optional)', '6Load data'])
     const text = screen.getByRole('region', { name: 'Terms of use of Vedette' })
     expect(text).toHaveTextContent(/provided as-is, without warranty/)
     expect(text).toHaveTextContent(/It tests your systems the way an attacker would/)
@@ -141,10 +141,11 @@ describe('core: initial setup', () => {
     expect(screen.getByRole('checkbox', { name: /^Inventory/ })).toBeChecked()
     expect(screen.getByRole('checkbox', { name: /^Vulnerability feeds/ })).toBeChecked()
     // Modules is the last step before the box is set up: Finish, not Continue; the optional extras come after it
-    expect(within(screen.getByRole('list', { name: 'Setup steps' })).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Terms of use', 'Account', 'Network', '4Modules', '5Extras (optional)'])
+    expect(within(screen.getByRole('list', { name: 'Setup steps' })).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Terms of use', 'Account', 'Network', '4Modules', '5Extras (optional)', '6Load data'])
     expect(screen.queryByRole('button', { name: 'Continue' })).toBeNull()
     await u.click(screen.getByRole('button', { name: 'Finish setup' }))
     await u.click(await screen.findByRole('button', { name: 'Skip for now' })) // the optional last step
+    await u.click(await screen.findByRole('button', { name: /^Go in now/ })) // Load data: the first load goes on in the background
     expect(await screen.findByRole('heading', { level: 1, name: /^Today/ })).toBeInTheDocument()
     expect(orgStore.get().setup_complete).toBe(true)
     expect(orgStore.get().name).toBe('ABC Company')
@@ -192,6 +193,7 @@ describe('core: initial setup', () => {
     await u.click(screen.getByRole('button', { name: 'Continue' }))
     await u.click(await screen.findByRole('button', { name: 'Finish setup' }))
     await u.click(await screen.findByRole('button', { name: 'Skip for now' })) // the optional last step
+    await u.click(await screen.findByRole('button', { name: /^Go in now/ })) // Load data: the first load goes on in the background
     expect(await screen.findByRole('heading', { level: 1, name: /^Today/ })).toBeInTheDocument()
     expect(orgStore.get().setup_complete).toBe(true)
     // A new box has no device yet: Home's first-run card holds the reminder as its "Get alerts" step (#825), linked to the channel list.
@@ -234,6 +236,7 @@ describe('core: initial setup', () => {
     await u.click(await screen.findByRole('button', { name: 'Continue' }))
     await u.click(await screen.findByRole('button', { name: 'Finish setup' }))
     await u.click(await screen.findByRole('button', { name: 'Skip for now' })) // the optional last step
+    await u.click(await screen.findByRole('button', { name: /^Go in now/ })) // Load data: the first load goes on in the background
     expect(await screen.findByRole('heading', { level: 1, name: /^Today/ })).toBeInTheDocument()
     expect(orgStore.get().setup_complete).toBe(true)
   })
@@ -266,8 +269,9 @@ describe('core: initial setup', () => {
     await u.click(within(dlg).getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(await within(list).findByText('Added')).toBeInTheDocument()
-    // something was added: the way on is Go to Home, not Skip
-    await u.click(screen.getByRole('button', { name: 'Go to Home' }))
+    // something was added: the way on is Continue, not Skip
+    await u.click(screen.getByRole('button', { name: 'Continue' }))
+    await u.click(await screen.findByRole('button', { name: /^Go in now/ })) // Load data
     expect(await screen.findByRole('heading', { level: 1, name: /^Today/ })).toBeInTheDocument()
   })
 
@@ -296,7 +300,7 @@ describe('core: initial setup', () => {
     expect(within(list).getByRole('button', { name: 'Add alert channel' })).toBeInTheDocument()
   })
 
-  it('with nothing to offer (no VulnCheck source, no AI, no alerts), setup goes straight on to Home', async () => {
+  it('with nothing to offer (no VulnCheck source, no AI, no alerts), setup goes straight on to Load data, then Home', async () => {
     // a box whose feed list has no VulnCheck source, with the AI and the alerts off
     server.use(
       http.get('*/api/v1/feeds/sources', () => HttpResponse.json({ items: [] })),
@@ -304,8 +308,10 @@ describe('core: initial setup', () => {
     )
     const u = user()
     await finishSetup(u)
-    expect(await screen.findByRole('heading', { level: 1, name: /^Today/ })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 2, name: 'Load the vulnerability data' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { level: 2, name: 'Connect what you already have' })).toBeNull()
+    await u.click(screen.getByRole('button', { name: /^Go in now/ }))
+    expect(await screen.findByRole('heading', { level: 1, name: /^Today/ })).toBeInTheDocument()
     expect(orgStore.get().setup_complete).toBe(true)
   })
 
@@ -338,6 +344,7 @@ describe('core: initial setup', () => {
       // a single click finishes; Finish and Back are off while it saves, so it cannot be sent twice
       await u.click(screen.getByRole('button', { name: 'Finish setup' }))
       await u.click(await screen.findByRole('button', { name: 'Skip for now' })) // the optional last step
+      await u.click(await screen.findByRole('button', { name: /^Go in now/ })) // Load data: the first load goes on in the background
       expect(await screen.findByRole('heading', { level: 1, name: /^Today/ })).toBeInTheDocument()
       expect(posts).toBe(1)
     } finally { server.events.removeListener('request:start', seen) }

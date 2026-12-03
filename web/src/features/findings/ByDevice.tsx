@@ -22,6 +22,7 @@ import { AiFoundCount, AiFoundMark } from './FoundByAi'
 import { PossibleLink } from './Possible'
 import { StatusFilter } from './StatusFilter'
 import type { DeviceCard, DeviceRef, FixBlock } from './types'
+import { BackgroundLoadNote, DataReadinessCard, NoFindingsYet, useStillLoading } from '@/features/feeds/DataReadiness'
 
 /** A fix block the vendor has no fix for yet ("No fix known yet") at the least urgent status (update_recommended): nothing in it is
  *  more urgent than the least urgent update, so it waits in a group of its own after the software to update. Any other no-fix block
@@ -134,14 +135,17 @@ export function ByDevice({ status, device, onDevice }: { status: string; device:
   const possible = reviewOn && review === undefined ? 0 : Math.max(0, (possibleCounts?.possible ?? 0) - (review ?? 0))
   const older = possibleCounts?.older_build ?? 0
   const distro = possibleCounts?.distro_pending ?? 0
+  const loading = useStillLoading() === true // the data findings need is still loading: an empty list concludes nothing yet
   return (
     <div className="grid gap-3">
+      <DataReadinessCard />
+      <BackgroundLoadNote />
       <ListToolbar search={{ value: raw.q, onChange: (v) => raw.set({ q: v, page: 0 }), label: t('byDevice.search') }}>
         {device ? <Button size="sm" onClick={() => onDevice('')}><X />{t('byDevice.clearDevice', { device: named ?? t('byDevice.thisDevice') })}</Button> : null}
         <StatusFilter />
       </ListToolbar>
       <QueryState query={q}>
-        {(d) => d.total === 0 && !filtered ? (
+        {(d) => d.total === 0 && !filtered && loading ? <NoFindingsYet /> : d.total === 0 && !filtered ? (
           <EmptyState art="no-findings" title={t('byDevice.empty')}
             action={<span className="flex flex-wrap justify-center gap-x-4 gap-y-2 text-sm">
               <Link to="/devices" className="text-accent underline underline-offset-4">{t('emptyDevices')}</Link>

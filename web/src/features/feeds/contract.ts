@@ -220,6 +220,7 @@ export const FeedAuth = z.object({
   username: z.string().nullable(),
   secret_last4: z.string().nullable().describe('Last 4 characters of the saved secret; the secret is never returned'),
 })
+export const FeedState = z.enum(['off', 'not_needed', 'queued', 'pulling', 'paused', 'waiting', 'retry_wait', 'ok', 'error']).describe('Where the feed stands now: off; not_needed (a distribution feed no device needs); queued (due, waits for its lane); pulling; paused (NVD asked to wait); waiting (the source allows fewer downloads, or first-run setup is not complete); retry_wait (the last pull failed); ok or error (the last pull, up to date otherwise)')
 export const Feed = z.object({
   id: z.string(),
   builtin: z.boolean(),
@@ -238,8 +239,28 @@ export const Feed = z.object({
   error: z.string().nullable(),
   license: z.string().nullable(),
   answered_by: z.string().nullable().describe('The CISA list only: the copy the catalog on the box came from (newest from), "CISA" or "CISA GitHub mirror"; both copies are asked every check; null for every other feed and before the first good pull'),
+  state: FeedState,
+  next_at: z.iso.datetime().nullable().describe('When the wait of state ends: the retry after a failure (retry_wait), when NVD lets the paused pull go on (paused), when the source allows the next download (waiting), or the next scheduled pull (ok, error); null when not known'),
 })
 export const FeedList = z.object({ items: z.array(Feed) })
+export const FetchAllSkip = z.object({
+  id: z.string(),
+  name: z.string(),
+  reason: z.enum(['recent', 'pulling', 'too_soon', 'nvd_waits', 'not_needed', 'setup']).describe('recent: fetched and up to date; pulling: a pull of it is running; too_soon: the source allows fewer downloads (at); nvd_waits: NVD asked to wait (at); not_needed: a distribution feed no device needs; setup: waits for first-run setup'),
+  at: z.iso.datetime().nullable(),
+})
+export const FetchAllResult = z.object({ requested: z.number().int().min(0).describe('Feeds asked for: each is pulled at its lane\'s next turn'), skipped: z.array(FetchAllSkip) })
+export const ReadinessFeed = z.object({ id: z.string(), name: z.string(), state: FeedState, note: z.string().nullable().describe('The feed\'s progress line or last error, as the Feeds page shows it'), next_at: z.iso.datetime().nullable() })
+export const ReadinessLine = z.object({ at: z.iso.datetime(), feed: z.string(), ok: z.boolean(), text: z.string() })
+export const Readiness = z.object({
+  ready: z.boolean().describe('The data findings need is on the box: the exploited lists, their NVD and CVE records and the security data of the distributions the devices run are loaded, and every other vulnerability feed was tried once. Stays true once reached'),
+  ready_at: z.iso.datetime().nullable(),
+  total: z.number().int().min(0).describe('Feeds the first load waits for'),
+  settled: z.number().int().min(0),
+  waiting: z.array(ReadinessFeed).describe('Feeds of the first load not settled yet'),
+  background: z.array(ReadinessFeed).describe('Long loads that go on without holding findings back (the NVD catalogue of the last 12 months, NVD fix dates, the CVE Program\'s whole list), while they load'),
+  recent: z.array(ReadinessLine).describe('The latest finished pulls, newest first (at most 5)'),
+})
 export const FeedPatch = z.object({
   enabled: z.boolean().optional(),
   url: z.string().max(500).optional().describe('Built-in: a mirror address. Empty string resets it to the default'),
@@ -297,6 +318,8 @@ export const endpoints = defineEndpoints([
   { method: 'put', path: '/feeds/sources/{id}', summary: 'Turn a feed on or off, change its schedule, or set a mirror address (built-in feeds cannot be deleted)', stories: ['S-FEED-4'], role: 'admin',
     params: z.object({ id: z.string() }), body: FeedPatch, response: Feed },
   { method: 'post', path: '/feeds/sources/{id}/fetch', summary: 'Fetch a feed now, directly from its source', stories: ['S-FEED-4'], role: 'admin', params: z.object({ id: z.string() }), response: Feed },
+  { method: 'post', path: '/feeds/fetch-all', status: 202, summary: 'Fetch every feed that is on and not up to date: each is pulled at its lane\'s next turn; the answer says which were skipped and why', stories: ['S-FEED-4'], role: 'admin', response: FetchAllResult },
+  { method: 'get', path: '/feeds/readiness', summary: 'Whether the data findings need is on the box yet, what the first load waits for, and the latest pulls', stories: ['S-FEED-1', 'S-FEED-4'], role: 'viewer', response: Readiness },
   { method: 'post', path: '/feeds/custom', status: 201, summary: 'Add your own feed (vulnerabilities or IOC) with its parsing rules', stories: ['S-FEED-4', 'S-FEED-5'], role: 'admin', body: FeedInput, response: Feed },
   { method: 'put', path: '/feeds/custom/{id}', summary: 'Edit your own feed and its parsing rules', stories: ['S-FEED-4', 'S-FEED-5'], role: 'admin', params: z.object({ id: z.string() }), body: FeedInput, response: Feed },
   { method: 'delete', path: '/feeds/custom/{id}', summary: 'Delete your own feed; records already fetched are removed', stories: ['S-FEED-4'], role: 'admin', params: z.object({ id: z.string() }), response: null },

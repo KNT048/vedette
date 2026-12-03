@@ -25,6 +25,7 @@ import { AiFoundCount } from './FoundByAi'
 import { FixLink, SeverityLine, useDeviceRow, useFixTitle } from './parts'
 import { StatusFilter } from './StatusFilter'
 import type { DeviceRef, FixCard, FixDevice, PossibleRow, SoftwareRef } from './types'
+import { BackgroundLoadNote, DataReadinessCard, NoFindingsYet, useStillLoading } from '@/features/feeds/DataReadiness'
 
 type Want = { device: DeviceRef; fix: string; software: string | null }
 type Handling = { device: DeviceRef; rows: HandleRow[]; fix: string; software: string | null; complete: boolean }
@@ -169,13 +170,16 @@ export function ByFix({ status }: { status: string }) {
   const failed = useMemo(() => () => setWant(null), [])
   // a list of cards: the column only names it (the server searches and orders it)
   const columns: ColumnDef<FixCard>[] = [{ id: 'fix', header: t('byFix.col') }]
+  const loading = useStillLoading() === true // the data findings need is still loading: an empty list concludes nothing yet
   return (
     <div className="grid gap-3">
+      <DataReadinessCard />
+      <BackgroundLoadNote />
       <ListToolbar search={{ value: raw.q, onChange: (v) => raw.set({ q: v, page: 0 }), label: t('byFix.search') }}>
         <StatusFilter />
       </ListToolbar>
       <QueryState query={q}>
-        {(d) => d.total === 0 && !filtered ? <EmptyState art="no-findings" title={t('byDevice.empty')}>{t('byDevice.emptyBody')}</EmptyState> : (
+        {(d) => d.total === 0 && !filtered && loading ? <NoFindingsYet /> : d.total === 0 && !filtered ? <EmptyState art="no-findings" title={t('byDevice.empty')}>{t('byDevice.emptyBody')}</EmptyState> : (
           <>
             <DataTable urlKey="by-fix" caption={t('byFix.caption')} data={d.items} columns={columns} pageSize={PAGE_DEFAULT}
               summary={<>{t('byFix.summary', { count: d.findings, fixes: t('byFix.fixes', { count: d.total }) })}<PossibleLink count={filtered ? 0 : possible} older={filtered ? 0 : older} distro={filtered ? 0 : distro} />{d.total > 1 ? <InfoTip topic={t('byFix.orderTopic')}>{t('byFix.order')}</InfoTip> : null}</>}

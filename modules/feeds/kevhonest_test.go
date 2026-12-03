@@ -184,7 +184,7 @@ func (e *env) tick(s *Service, d time.Duration) {
 	if _, err := e.sched.Tick(e.t.Context()); err != nil { // the schedules that came due by now
 		e.t.Fatal(err)
 	}
-	if err := s.RunPull(e.t.Context()); err != nil {
+	if err := runLanes(e.t.Context(), s); err != nil {
 		e.t.Fatal(err)
 	}
 }

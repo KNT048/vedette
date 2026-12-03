@@ -54,6 +54,10 @@ func feedsService(d deps) (*feeds.Service, error) {
 	if d.Schedules != nil { // a nil *schedule.Service inside the field would not compare equal to nil
 		fd.Schedules = d.Schedules
 	}
+	if d.Wake != nil { // Fetch all and a CISA list's first load start the pull lanes now (modules/feeds/lanes.go)
+		wake := d.Wake
+		fd.Wake = func(job string) { wake("feeds", job) }
+	}
 	// The alert of the CISA list (both copies failing at two checks in a row, or six checks old) and its "up to date
 	// again" go to the admins' alert channels through notify's system notice path, as the AI budget and activity-log alerts do
 	// (cmd/vedette/ai.go): an incident-kind notice. The alert is critical (#946 r1: a channel set to critical only carries exactly the

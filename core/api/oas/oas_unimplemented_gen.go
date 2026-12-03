@@ -1891,6 +1891,16 @@ func (UnimplementedHandler) FeedsGetFeedsHot(ctx context.Context, params FeedsGe
 	return r, ht.ErrNotImplemented
 }
 
+// FeedsGetFeedsReadiness implements feeds_get_feeds_readiness operation.
+//
+// Whether the data findings need is on the box yet, what the first load waits for, and the latest
+// pulls.
+//
+// GET /feeds/readiness
+func (UnimplementedHandler) FeedsGetFeedsReadiness(ctx context.Context) (r *FeedsGetFeedsReadinessOK, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // FeedsGetFeedsSearch implements feeds_get_feeds_search operation.
 //
 // Search CVEs, products, IPs or domains in the data on the box.
@@ -1942,6 +1952,16 @@ func (UnimplementedHandler) FeedsGetFeedsWindow(ctx context.Context) (r *FeedsGe
 //
 // POST /feeds/custom
 func (UnimplementedHandler) FeedsPostFeedsCustom(ctx context.Context, req *FeedsPostFeedsCustomReq) (r *FeedsPostFeedsCustomCreated, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// FeedsPostFeedsFetchAll implements feeds_post_feeds_fetch_all operation.
+//
+// Fetch every feed that is on and not up to date: each is pulled at its lane's next turn; the answer
+// says which were skipped and why.
+//
+// POST /feeds/fetch-all
+func (UnimplementedHandler) FeedsPostFeedsFetchAll(ctx context.Context) (r *FeedsPostFeedsFetchAllAccepted, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

@@ -1343,6 +1343,13 @@ type Handler interface {
 	//
 	// GET /feeds/hot
 	FeedsGetFeedsHot(ctx context.Context, params FeedsGetFeedsHotParams) (*FeedsGetFeedsHotOK, error)
+	// FeedsGetFeedsReadiness implements feeds_get_feeds_readiness operation.
+	//
+	// Whether the data findings need is on the box yet, what the first load waits for, and the latest
+	// pulls.
+	//
+	// GET /feeds/readiness
+	FeedsGetFeedsReadiness(ctx context.Context) (*FeedsGetFeedsReadinessOK, error)
 	// FeedsGetFeedsSearch implements feeds_get_feeds_search operation.
 	//
 	// Search CVEs, products, IPs or domains in the data on the box.
@@ -1379,6 +1386,13 @@ type Handler interface {
 	//
 	// POST /feeds/custom
 	FeedsPostFeedsCustom(ctx context.Context, req *FeedsPostFeedsCustomReq) (*FeedsPostFeedsCustomCreated, error)
+	// FeedsPostFeedsFetchAll implements feeds_post_feeds_fetch_all operation.
+	//
+	// Fetch every feed that is on and not up to date: each is pulled at its lane's next turn; the answer
+	// says which were skipped and why.
+	//
+	// POST /feeds/fetch-all
+	FeedsPostFeedsFetchAll(ctx context.Context) (*FeedsPostFeedsFetchAllAccepted, error)
 	// FeedsPostFeedsParseTest implements feeds_post_feeds_parse_test operation.
 	//
 	// Try parsing rules on a sample and preview the normalised records, accepted and rejected rows.

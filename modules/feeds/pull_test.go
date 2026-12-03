@@ -482,12 +482,17 @@ func TestJobsRunOnlyThroughTheScheduler(t *testing.T) {
 	t.Parallel()
 	e, _ := pullEnv(t)
 	js := e.svc.Jobs()
-	if len(js) != 1 || js[0].Module != "feeds" || js[0].Name != "pull" || js[0].Every != PullEvery || js[0].Run == nil {
+	if len(js) != 2 || js[0].Name != JobPull || js[1].Name != JobPullHeavy {
 		t.Fatalf("jobs: %+v", js)
 	}
 	sched := jobs.New(slog.New(slog.DiscardHandler), e.gate, nil)
-	if err := sched.Add(js[0]); err != nil {
-		t.Fatal(err)
+	for _, j := range js {
+		if j.Module != "feeds" || j.Every != PullEvery || j.Run == nil {
+			t.Fatalf("job: %+v", j)
+		}
+		if err := sched.Add(j); err != nil {
+			t.Fatal(err)
+		}
 	}
 }
 

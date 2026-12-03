@@ -15,6 +15,7 @@ import (
 	"github.com/knt048/vedette/core/debver"
 	"github.com/knt048/vedette/core/lifecycle"
 	"github.com/knt048/vedette/core/observe"
+	"github.com/knt048/vedette/core/rpmver"
 )
 
 // hintConfidence is the confidence of the MAC an agent gave to find its device.
@@ -85,7 +86,7 @@ func checkItem(i int, it SoftwareItem) (SoftwareItem, error) {
 		if it.Confidence < 0 || it.Confidence > 1 || it.Confidence != it.Confidence {
 			return it, invalid("software %d: confidence must be between 0 and 1", i)
 		}
-		if !debver.Valid(it.PkgVersion) && !apkver.Valid(it.PkgVersion) || !pkgSourceRE.MatchString(it.PkgSource) || !it.Packaged {
+		if !fullVersion(it.PkgVersion) || !pkgSourceRE.MatchString(it.PkgSource) || !it.Packaged {
 			it.PkgVersion, it.PkgSource = "", "" // Only a well-formed pair of a package database row is kept
 		}
 		it.Meta = it.Meta.Clean() // evidence of who built it: a field that does not fit is dropped, the item stays
@@ -111,7 +112,18 @@ func checkItem(i int, it SoftwareItem) (SoftwareItem, error) {
 }
 
 // pkgSourceRE is a Debian source package name (Policy §5.6.1).
-var pkgSourceRE = regexp.MustCompile(`^[a-z0-9][a-z0-9+._-]{0,99}$`)
+// pkgSourceRE is a package name: a Debian source package (lowercase), an Alpine origin or an rpm binary package (NetworkManager).
+var pkgSourceRE = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9+._-]{0,99}$`)
+
+// fullVersion says v is a package database's full version: Debian's or Alpine's, or rpm's "epoch:version-release" as agent-intake
+// writes it (the epoch always named, so a version with no ':' is never read as rpm's).
+func fullVersion(v string) bool {
+	if debver.Valid(v) || apkver.Valid(v) {
+		return true
+	}
+	e, ok := rpmver.Parse(v)
+	return ok && e.Release != "" && strings.HasPrefix(v, e.Epoch+":")
+}
 
 // deviceKeys lists the distinct match keys of the software of a device that counts for matching (matchedLine): present, not a guess
 // the device does not show.

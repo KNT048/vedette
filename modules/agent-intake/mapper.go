@@ -12,6 +12,7 @@ import (
 	"github.com/knt048/vedette/core/debver"
 	"github.com/knt048/vedette/core/observe"
 	"github.com/knt048/vedette/core/productid"
+	"github.com/knt048/vedette/core/rpmver"
 	"github.com/knt048/vedette/core/winrel"
 )
 
@@ -56,6 +57,21 @@ const maxKeyBytes = 400 // inventory: a match key is at most 400 bytes
 // softwareConfidence is the confidence of a package an agent listed (INV-7; the mock uses the same).
 const softwareConfidence = 0.95
 
+// rpmEVR is an rpm row's full version, "epoch:version-release" (epoch 0 when the package names none), as osquery's rpm_packages and
+// the package reporter give its columns; "" when the row has no release or the version does not parse as rpm's (core/rpmver) or is
+// longer than the inventory keeps (100 bytes).
+func rpmEVR(r row) string {
+	if r["version"] == "" || r["release"] == "" {
+		return ""
+	}
+	ep := cmp.Or(strings.TrimSpace(r["epoch"]), "0")
+	e, ok := rpmver.Parse(ep + ":" + r["version"] + "-" + r["release"])
+	if !ok || e.Version != r["version"] || e.Release != r["release"] || len(e.String()) > 100 {
+		return ""
+	}
+	return e.String()
+}
+
 // debUpstream is the upstream version of a Debian version: no epoch ("1:") and no Debian revision (from the last "-").
 func debUpstream(v string) string {
 	if i := strings.IndexByte(v, ':'); i > 0 && strings.Trim(v[:i], "0123456789") == "" {
@@ -89,9 +105,17 @@ func debUpstream(v string) string {
 // (windowsRow), first in the list so a list cut at limit keeps it.
 func mapPackages(snaps map[string][]row, limit int) (items []observe.Software, dropped int) {
 	seen := map[string]int{} // key -> index in items
+	rpmRows := false         // the rows being added are rpm's: their full version is rpm's "epoch:version-release", ordered as rpm orders it
 	add := func(display, vendor, product, version string, kev []string, packaged bool, pkgVersion, pkgSource string, conf float64, meta observe.PkgMeta) {
-		if !debver.Valid(pkgVersion) && !apkver.Valid(pkgVersion) || pkgSource == "" {
-			pkgVersion, pkgSource = "", ""
+		if rpmRows {
+			if _, ok := rpmver.Parse(pkgVersion); !ok {
+				pkgSource = ""
+			}
+		} else if !debver.Valid(pkgVersion) && !apkver.Valid(pkgVersion) {
+			pkgSource = ""
+		}
+		if pkgSource == "" {
+			pkgVersion = ""
 		}
 		// The key vendor|product must stay within the inventory's 400 bytes, or it refuses the whole list.
 		if !fits(display) || !fits(vendor) || !fits(product) || len(vendor)+len(product)+1 > maxKeyBytes || utf8.RuneCountInString(version) > maxVersion || len(items) >= limit {
@@ -103,6 +127,12 @@ func mapPackages(snaps map[string][]row, limit int) (items []observe.Software, d
 			items[i].Confidence = max(items[i].Confidence, conf) // a version the machine stated outranks one from its components
 			items[i].Meta = joinMeta(items[i].Meta, meta)
 			if pkgVersion == "" {
+				return
+			}
+			if rpmRows {
+				if c, ok := rpmver.CompareStrings(pkgVersion, items[i].PkgVersion); !ok || c < 0 {
+					items[i].PkgVersion, items[i].PkgSource = pkgVersion, pkgSource
+				}
 				return
 			}
 			if lower, ok := lowerRelease(pkgVersion, items[i].PkgVersion); ok {
@@ -158,15 +188,24 @@ func mapPackages(snaps map[string][]row, limit int) (items []observe.Software, d
 			add(name, name, name, version, nil, true, full, src, softwareConfidence, meta)
 		}
 	}
+	rpmRows = true
 	for _, r := range snaps["rpm_packages"] {
 		name, meta := r["name"], rpmMeta(r, distro)
 		p, ok := linuxProduct(name)
-		if ok {
-			addPackage(p, name, r["version"], !p.Upstream, "", "", meta)
-		} else {
-			add(name, name, name, r["version"], nil, true, "", "", softwareConfidence, meta)
+		evr, pkg := rpmEVR(r), name // the distribution's data names a fix by binary package and full version (epoch:version-release)
+		if evr == "" {
+			pkg = ""
+		}
+		switch {
+		case ok && p.Upstream:
+			addPackage(p, name, r["version"], false, "", "", meta)
+		case ok:
+			addPackage(p, name, r["version"], true, evr, pkg, meta)
+		default:
+			add(name, name, name, r["version"], nil, true, evr, pkg, softwareConfidence, meta)
 		}
 	}
+	rpmRows = false
 	for _, r := range snaps["apk_packages"] {
 		if !apkNameRE.MatchString(r["name"]) || !apkver.Valid(r["version"]) {
 			dropped++ // not an Alpine package: never guessed

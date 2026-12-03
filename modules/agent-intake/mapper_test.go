@@ -1,6 +1,7 @@
 package agentintake
 
 import (
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -190,6 +191,45 @@ func TestMapDebPackagesKeepsFullVersionAndSource(t *testing.T) {
 	}
 }
 
+// An rpm row carries its full version "epoch:version-release" (epoch 0 when it names none) and its binary package name, the key the
+// distributions' data uses; binaries of one product and version keep the lowest full version in rpm's order. A row with no release, a
+// version rpm never writes or a vendor's own package the catalogue marks upstream carries neither.
+func TestMapRpmPackagesKeepFullVersionAndBinaryName(t *testing.T) {
+	t.Parallel()
+	items, _ := mapPackages(map[string][]row{"rpm_packages": {
+		{"name": "glibc", "version": "2.34", "release": "60.el9_2.7"},
+		{"name": "openssl-libs", "version": "3.0.7", "release": "17.el9_2", "epoch": "1"},
+		{"name": "openssl", "version": "3.0.7", "release": "16.el9_2", "epoch": "1"},
+		{"name": "sudo", "version": "1.9.5p2"},
+		{"name": "bash", "version": "5.1.8", "release": "6 el9"},
+		{"name": "google-chrome-stable", "version": "121.0.6167.85", "release": "1"},
+	}}, 20)
+	got := map[string][2]string{}
+	for _, it := range items {
+		got[it.Display] = [2]string{it.PkgVersion, it.PkgSource}
+	}
+	want := map[string][2]string{
+		"GNU C Library": {"0:2.34-60.el9_2.7", "glibc"},
+		"GNU Bash":      {},
+		"Sudo":          {},
+	}
+	for d, w := range want {
+		if got[d] != w {
+			t.Errorf("%s: %v, want %v (all %v)", d, got[d], w, got)
+		}
+	}
+	for d, g := range got {
+		switch {
+		case strings.Contains(strings.ToLower(d), "openssl"):
+			if g != [2]string{"1:3.0.7-16.el9_2", "openssl"} {
+				t.Errorf("%s: %v, want the lower release of the two binaries", d, g)
+			}
+		case strings.Contains(strings.ToLower(d), "chrome") && g != [2]string{}:
+			t.Errorf("%s: a vendor package carries %v", d, g)
+		}
+	}
+}
+
 // The Kernel row takes the version of the kernel that RUNS (the "kernel" column of the deb rows,
 // osquery kernel_info.version): running 7.0.0-43 with 7.0.0-30 installed gives 43, running 30 with 43 installed (not
 // rebooted yet) gives 30, and an unknown or unlisted running kernel gives the lowest installed image, as every package. The
@@ -361,5 +401,47 @@ func TestUpstreamDisplay_PreReleaseChannel(t *testing.T) {
 	items, _ := mapPackages(map[string][]row{"pacman_packages": {{"name": "google-chrome-beta", "version": "158.0.7380.5-1"}}}, 10)
 	if len(items) != 1 || items[0].Display != "Chrome Beta" || items[0].Product != "Chrome" || items[0].Version != "158.0.7380.5" {
 		t.Errorf("pacman google-chrome-beta: items %+v", items)
+	}
+}
+
+// A Wazuh rpm package ("[epoch:]version-release" in one field, the rpm Vendor tag apart) gives the same row as osquery's rpm_packages:
+// its full version, its binary package name and who built it.
+func TestWazuhRpmRowsCarryFullVersionAndVendor(t *testing.T) {
+	t.Parallel()
+	snaps := wazuhSnaps([]wzPackage{
+		{Name: "glibc", Version: "2.34-60.el9_2.7", Format: "rpm", Vendor: "Rocky Enterprise Software Foundation"},
+		{Name: "openssl-libs", Version: "1:3.0.7-17.el9_2", Format: "rpm", Vendor: "Rocky Enterprise Software Foundation"},
+		{Name: "nginx", Version: "1.26.2", Format: "rpm", Vendor: "Nginx, Inc."},
+	}, "")
+	want := []row{
+		{"name": "glibc", "version": "2.34", "release": "60.el9_2.7", "vendor": "Rocky Enterprise Software Foundation"},
+		{"name": "openssl-libs", "version": "3.0.7", "release": "17.el9_2", "epoch": "1", "vendor": "Rocky Enterprise Software Foundation"},
+		{"name": "nginx", "version": "1.26.2", "vendor": "Nginx, Inc."},
+	}
+	got := snaps["rpm_packages"]
+	if len(got) != len(want) {
+		t.Fatalf("rows %+v", got)
+	}
+	for i := range want {
+		if !maps.Equal(got[i], want[i]) {
+			t.Errorf("row %d: %v, want %v", i, got[i], want[i])
+		}
+	}
+	// through the pull's own path: the agent's platform names the distribution, so the builder is read as for osquery
+	var a wzAgent
+	a.OS.Platform, a.OS.Name, a.OS.Version = "rocky", "Rocky Linux", "9.4 (Blue Onyx)"
+	items, _ := wazuhItems(a, []wzPackage{
+		{Name: "glibc", Version: "2.34-60.el9_2.7", Format: "rpm", Vendor: "Rocky Enterprise Software Foundation"},
+		{Name: "nginx", Version: "1:1.26.2-1.el9.ngx", Format: "rpm", Vendor: "Nginx, Inc."},
+	})
+	origin := map[string]string{}
+	for _, it := range items {
+		if it.PkgVersion == "" || it.PkgSource == "" {
+			t.Errorf("%s: no full version from a Wazuh row: %+v", it.Product, it)
+		}
+		origin[it.PkgSource] = it.Meta.Origin
+	}
+	if origin["glibc"] != observe.OriginDistribution || origin["nginx"] != observe.OriginVendor {
+		t.Errorf("origins %v: want glibc the distribution's, nginx a vendor's", origin)
 	}
 }

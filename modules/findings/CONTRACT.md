@@ -924,7 +924,10 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   `distro_triage` when the distribution states it is still triaging the CVE for the package and release, `distro_other_packages`,
   `distro_other_releases`, `distro_other_build`, `distro_no_data`; an agent's package row without its release or
   source asks for it, `package_unknown`), which no check of the vendor's advisory reads (`checkable`: the vendor does not speak for the
-  distribution's build); `TestCoverage_EveryRelatedPairIsDecidedOrAsked`. Every CVE the distribution's data states anything about for the
+  distribution's build); `TestCoverage_EveryRelatedPairIsDecidedOrAsked`. A distribution's own package on a Linux distribution whose
+  data the box does not read (Red Hat Enterprise Linux and its rebuilds, SUSE: `distroUnread`, a row not marked a vendor's build) is
+  never judged by NVD's upstream ranges either: they do not see the fixes it backports (glibc 2.34-60.el9_2.7 carries fixes NVD names
+  for 2.39), so the pair is asked with `distro_no_data`, also for an exploited CVE; `TestCoverage_EveryDistributionPackagePairIsDecidedOrNamed`. Every CVE the distribution's data states anything about for the
   distribution's own build of a device's package, whatever the status, is a pair of that line, whether or not a CVE record or NVD names
   the product (feeds' `DistroCVEs` brings it to the pass, and the pass gives it to every device that has the package whatever vendor
   the CVE's rows name: `matchSet.byPkg`; `distroSpeaks`): fixed decides it (a finding below the fix, a proof at or

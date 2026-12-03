@@ -51,41 +51,62 @@ func isHeavy(id string) bool {
 }
 
 // pullRequest is a pull someone asked for: it goes at the lane's next turn whatever the feed's schedule or back-off says (never
-// sooner than a source allows, nor while NVD asked to wait). urgentOnly: cve-org's records of the new entries by ID only.
-type pullRequest struct {
-	at         time.Time
-	urgentOnly bool
+// sooner than a source allows, nor while NVD asked to wait).
+type pullRequest struct{ at time.Time }
+
+// requestKey names a request: the feed's id, or for cve-org's records of the new entries by ID, the id with byIDSuffix (it keeps its
+// place right after nvd-kev even when the whole pull is asked for too).
+func requestKey(id string, urgentOnly bool) string {
+	if urgentOnly {
+		return id + byIDSuffix
+	}
+	return id
 }
 
-// request asks for a pull of feed id at the lane's next turn. A request for the whole pull wins over one for the records by ID only.
+const byIDSuffix = "#by-id"
+
+// request asks for a pull of feed id at the lane's next turn; urgentOnly: cve-org's records of the new entries by ID only.
 func (s *Service) request(id string, urgentOnly bool) {
 	s.reqMu.Lock()
 	defer s.reqMu.Unlock()
 	if s.requests == nil {
 		s.requests = map[string]pullRequest{}
 	}
-	if prev, ok := s.requests[id]; ok && !prev.urgentOnly {
-		urgentOnly = false
-	}
-	s.requests[id] = pullRequest{at: s.now(), urgentOnly: urgentOnly}
+	s.requests[requestKey(id, urgentOnly)] = pullRequest{at: s.now()}
 }
 
-// requestOf is the pull asked for feed id, if any.
-func (s *Service) requestOf(id string) (pullRequest, bool) {
+// requestFor is the request named key (requestKey), if any.
+func (s *Service) requestFor(key string) (pullRequest, bool) {
 	s.reqMu.Lock()
 	defer s.reqMu.Unlock()
-	r, ok := s.requests[id]
+	r, ok := s.requests[key]
 	return r, ok
 }
 
-// clearRequest forgets the request of feed id once a pull that started at started is over, whatever it did (pulled, failed, waited
-// for NVD or the distribution's devices, was refused as too soon): a request made after that pull started stays for the next one.
-func (s *Service) clearRequest(id string, started time.Time) {
+// clearRequest forgets the requests of feed id once a pull that started at started is over, whatever it did (pulled, failed, waited
+// for NVD or the distribution's devices, was refused as too soon): a request made after that pull started stays for the next one. A
+// pull of the records by ID answers only a request for them; a whole pull answers both.
+func (s *Service) clearRequest(id string, started time.Time, urgentOnly bool) {
 	s.reqMu.Lock()
 	defer s.reqMu.Unlock()
-	if r, ok := s.requests[id]; ok && !r.at.After(started) {
-		delete(s.requests, id)
+	keys := []string{requestKey(id, true)}
+	if !urgentOnly {
+		keys = append(keys, id)
 	}
+	for _, k := range keys {
+		if r, ok := s.requests[k]; ok && !r.at.After(started) {
+			delete(s.requests, k)
+		}
+	}
+}
+
+// waitPull waits until no pull of feed id runs (a pull that holds its lock ends, or none ran).
+func (s *Service) waitPull(ctx context.Context, id string) error {
+	release, _, err := s.lockFeed(ctx, id)
+	if release != nil {
+		release()
+	}
+	return err
 }
 
 // Why a feed is not pulled at this check (turn.wait).
@@ -108,8 +129,9 @@ type turn struct {
 }
 
 // dueNow decides whether feed r is pulled now: the one place the pull lanes and the Feeds page read it from. sched is the feed's
-// schedule (feeds.source:<id>), nil when it has none.
-func (s *Service) dueNow(ctx context.Context, r sourceRow, now time.Time, sched *coreschedule.Entry) turn {
+// schedule (feeds.source:<id>), nil when it has none. behind memoizes distroBehind (which asks the inventory for every device) for a
+// lane's run; nil skips it, for the readers that only show the decision (a distribution feed it would make due shows as up to date).
+func (s *Service) dueNow(ctx context.Context, r sourceRow, now time.Time, sched *coreschedule.Entry, behind map[string]bool) turn {
 	if !r.Enabled {
 		return turn{wait: waitOff}
 	}
@@ -138,10 +160,18 @@ func (s *Service) dueNow(ctx context.Context, r sourceRow, now time.Time, sched 
 			due = true
 		}
 	}
-	if !due && distroFeeds[r.ID] && r.Failures == 0 && s.distroBehind(ctx, r) {
-		due = true // A device runs a package its tier rows were not kept for (6 h floor); a failing feed keeps its back-off
+	if !due && distroFeeds[r.ID] && r.Failures == 0 && behind != nil {
+		b, seen := behind[r.ID]
+		if !seen {
+			b = s.distroBehind(ctx, r)
+			behind[r.ID] = b
+		}
+		due = b // A device runs a package its tier rows were not kept for (6 h floor); a failing feed keeps its back-off
 	}
-	req, asked := s.requestOf(r.ID) // a request still here was made after the feed's last pull started (clearRequest)
+	// a request still here was made after the feed's last pull started (clearRequest); the records by ID go first
+	_, byID := s.requestFor(requestKey(r.ID, true))
+	_, whole := s.requestFor(r.ID)
+	asked := byID || whole
 	if asked {
 		due = true // asked for: its schedule and back-off do not hold it back
 	}
@@ -163,7 +193,7 @@ func (s *Service) dueNow(ctx context.Context, r sourceRow, now time.Time, sched 
 		return turn{wait: waitSetup} // the box contacts Spamhaus only once its administrator has finished first-run setup
 	}
 	if due {
-		return turn{due: true, urgentOnly: asked && req.urgentOnly}
+		return turn{due: true, urgentOnly: byID}
 	}
 	if st.Failures > 0 {
 		return turn{wait: waitBackoff, at: st.RetryAt(r.IntervalHours)}
@@ -192,7 +222,7 @@ type candidate struct {
 
 // nextPull picks the feed lane heavy pulls next, ok false when none is due. done is what this run of the lane has pulled, by key, and
 // when: each feed once a run, unless someone asked for it again after that pull started.
-func (s *Service) nextPull(ctx context.Context, heavy bool, done map[string]time.Time) (candidate, bool, error) {
+func (s *Service) nextPull(ctx context.Context, heavy bool, done map[string]time.Time, behind map[string]bool) (candidate, bool, error) {
 	rows, err := s.sources(ctx)
 	if err != nil {
 		return candidate{}, false, err
@@ -210,16 +240,13 @@ func (s *Service) nextPull(ctx context.Context, heavy bool, done map[string]time
 		if e, ok := scheds[scheduleKey(r.ID)]; ok {
 			sched = &e
 		}
-		t := s.dueNow(ctx, r, s.now(), sched)
+		t := s.dueNow(ctx, r, s.now(), sched, behind)
 		if !t.due {
 			continue
 		}
-		key := r.ID
-		if t.urgentOnly {
-			key += "#by-id"
-		}
+		key := requestKey(r.ID, t.urgentOnly)
 		if at, pulled := done[key]; pulled {
-			if req, asked := s.requestOf(r.ID); !asked || !req.at.After(at) {
+			if req, asked := s.requestFor(key); !asked || !req.at.After(at) {
 				continue
 			}
 		}
@@ -227,7 +254,7 @@ func (s *Service) nextPull(ctx context.Context, heavy bool, done map[string]time
 		if heavy {
 			c.rank, _ = heavyRank(r.ID, t.urgentOnly)
 		} else {
-			switch _, asked := s.requestOf(r.ID); {
+			switch _, asked := s.requestFor(r.ID); {
 			case r.ID == kevFeedID:
 				c.rank = 0 // the distribution feeds and the exploited-list hand-off wait for the CISA list
 			case asked:

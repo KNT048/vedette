@@ -38,7 +38,7 @@ func TestFetchAll_AsksForWhatIsNotUpToDate(t *testing.T) {
 	if len(reasons) != 2 || reasons["abusech-feodo"] != SkipRecent || reasons[dropFeedID] != SkipSetup {
 		t.Fatalf("skipped: %v", reasons)
 	}
-	if _, asked := e.svc.requestOf("et-open"); !asked {
+	if _, asked := e.svc.requestFor("et-open"); !asked {
 		t.Fatal("et-open was not asked for")
 	}
 	if got := w.all(); !slices.Equal(got, []string{JobPull, JobPullHeavy}) {
@@ -121,4 +121,24 @@ func countRows(t *testing.T, e *env, q string) int {
 		t.Fatal(err)
 	}
 	return n
+}
+
+// A distribution feed no device needs is not waited for (a new box still pulls it once).
+func TestReadiness_SkipsADistributionNoDeviceNeeds(t *testing.T) {
+	t.Parallel()
+	e, _ := pullEnv(t)
+	e.only(kevFeedID, debianTrackerFeedID, ubuntuOSVFeedID)
+	e.svc.Inventory = &distroInv{got: map[string]map[string]bool{DistroUbuntu: {"sudo": true}}}
+	r, err := e.svc.Readiness(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ids []string
+	for _, f := range r.Waiting {
+		ids = append(ids, f.ID)
+	}
+	slices.Sort(ids)
+	if !slices.Equal(ids, []string{kevFeedID, ubuntuOSVFeedID}) || r.Total != 2 {
+		t.Fatalf("waiting %v of %d", ids, r.Total)
+	}
 }

@@ -156,11 +156,11 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   (`state`, `next_at`) read the same decision. A request (`POST /feeds/fetch-all`, a CISA list's first load) lifts a feed's schedule and
   back-off for one pull, never Spamhaus DROP's floor (INV-38), a wait NVD asked for, or the setup gate; Fetch all skips a feed fetched
   and up to date. The CISA list's first load (one `feeds.sync.baseline`, INV-36) leaves nvd-kev and cve-org to the heavy lane; every
-  later load still pulls them before its events (pull). Spamhaus DROP is never asked before first-run setup is complete
+  later load still pulls them before its events (pull), waiting for a pull of them the heavy lane is running and then asking again. Spamhaus DROP is never asked before first-run setup is complete
   (`core_org.setup_complete`). `TestLanes_*`, `TestDueNow_RequestsAndHolds`, `TestFetchAll_AsksForWhatIsNotUpToDate`.
 - **INV-45** `GET /feeds/readiness` is ready once every feed of the first load is settled: the CISA list, nvd-kev, cve-org (its
   records by ID), VulnCheck KEV when on, and the distribution feeds some device needs (or given up after `DistroGiveUpFailures`) by a good
-  pull; every other vulnerability feed that is on by one finished pull, good or not. The first time is stored once
+  pull; every other vulnerability feed that is on by one finished pull, good or not. A distribution feed no device needs is not waited for. The first time is stored once
   (`core_setting` `feeds.first_load_done_at`) and the answer stays ready after it. nvd-recent, nvd-fix-history and cve-org's whole
   list are background loads: listed while they load, never waited for. `TestReadiness_FirstLoad`.
 - **INV-15** The CISA list is asked at cisa.gov and at CISA's GitHub copy on every check; the newer plausible catalogue wins and

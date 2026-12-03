@@ -32,7 +32,7 @@ const (
 
 // feedState is where feed r stands now and when its wait ends (nil: not known). r is the stored row, not the one live() rewrites.
 func (s *Service) feedState(ctx context.Context, r sourceRow, now time.Time, sched *coreschedule.Entry) (string, *time.Time) {
-	t := s.dueNow(ctx, r, now, sched)
+	t := s.dueNow(ctx, r, now, sched, nil)
 	at := func() *time.Time {
 		if t.at.IsZero() {
 			return nil
@@ -112,7 +112,7 @@ func (s *Service) FetchAll(ctx context.Context, actor string) (int, []FetchAllSk
 		if !r.Enabled {
 			continue
 		}
-		t := s.dueNow(ctx, r, now, scheds[r.ID])
+		t := s.dueNow(ctx, r, now, scheds[r.ID], nil)
 		skip := func(reason string) {
 			k := FetchAllSkip{ID: r.ID, Name: r.Name, Reason: reason}
 			if !t.at.IsZero() {
@@ -207,15 +207,13 @@ func (s *Service) Readiness(ctx context.Context) (Readiness, error) {
 		return Readiness{}, err
 	}
 	now := s.now()
+	needs := s.distroNeedSet(ctx)
 	out := Readiness{Waiting: []ReadinessFeed{}, Background: []ReadinessFeed{}, Recent: []ReadinessLine{}}
 	for _, r := range rows {
-		if !r.Enabled || r.Kind != KindVulnerabilities {
-			continue
+		if !r.Enabled || r.Kind != KindVulnerabilities || distroFeeds[r.ID] && !needs(r.ID) {
+			continue // a distribution feed no device needs decides nothing yet (it is still pulled once on a new box)
 		}
 		state, next := s.feedState(ctx, r, now, scheds[r.ID])
-		if state == StateNotNeeded {
-			continue
-		}
 		item := func() ReadinessFeed {
 			return ReadinessFeed{ID: r.ID, Name: r.Name, State: state, Note: s.live(ctx, r).Error, NextAt: next}
 		}
@@ -246,7 +244,7 @@ func (s *Service) Readiness(ctx context.Context) (Readiness, error) {
 	if err != nil {
 		return Readiness{}, err
 	}
-	if at == nil && len(out.Waiting) == 0 {
+	if at == nil && (len(out.Waiting) == 0 || s.loadedBefore(rows, now)) {
 		if at, err = s.markFirstLoad(ctx, now); err != nil {
 			return Readiness{}, err
 		}
@@ -256,6 +254,33 @@ func (s *Service) Readiness(ctx context.Context) (Readiness, error) {
 		return Readiness{}, err
 	}
 	return out, nil
+}
+
+// loadedBefore says whether the box held the exploited list and its NVD records a day ago already: a box that ran an earlier release,
+// whose first load was long done before this answer existed.
+func (s *Service) loadedBefore(rows []sourceRow, now time.Time) bool {
+	held := 0
+	for _, r := range rows {
+		if (r.ID == kevFeedID || r.ID == nvdFeedID) && r.LastSuccess != nil && r.CreatedAt.Before(now.Add(-24*time.Hour)) {
+			held++
+		}
+	}
+	return held == 2
+}
+
+// distroNeedSet says, for a distribution feed, whether some device runs its distribution; the inventory is asked once. An inventory
+// that cannot say counts every distribution but Alpine as needed, as distroNeeds does.
+func (s *Service) distroNeedSet(ctx context.Context) func(id string) bool {
+	unknown := func(id string) bool { return id != alpineOSVFeedID }
+	l, ok := s.Inventory.(DistroLister)
+	if !ok || !s.inventoryOn() {
+		return unknown
+	}
+	got, err := l.Distros(ctx)
+	if err != nil {
+		return unknown
+	}
+	return func(id string) bool { _, need := got[distroOfFeed[id]]; return need }
 }
 
 // loading says whether a background load of r is unfinished: nvd-recent's fill or walk, or the CVE Program's whole list.

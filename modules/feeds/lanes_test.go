@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"runtime"
 	"slices"
 	"sync"
 	"testing"
@@ -23,6 +24,16 @@ ON CONFLICT(id) DO UPDATE SET setup_complete = 1`)
 	if err != nil {
 		e.t.Fatal(err)
 	}
+}
+
+// waiters is how many pulls hold or wait for the lock of feed id.
+func (s *Service) waiters(id string) int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if g := s.locks[id]; g != nil {
+		return g.refs
+	}
+	return 0
 }
 
 // wakes records the pull jobs the module asks the scheduler to start.
@@ -112,7 +123,7 @@ func TestLanes_TheFirstCISALoadHandsTheNVDRecordsToTheHeavyLane(t *testing.T) {
 	if e.feed(kevFeedID).Status != "ok" || n.count(0) != 0 || !slices.Equal(w.all(), []string{JobPullHeavy}) {
 		t.Fatalf("light lane: CISA %s, NVD asked %d, woke %v", e.feed(kevFeedID).Status, n.count(0), w.all())
 	}
-	if _, asked := e.svc.requestOf(nvdFeedID); !asked {
+	if _, asked := e.svc.requestFor(nvdFeedID); !asked {
 		t.Fatal("the NVD records were not asked of the heavy lane")
 	}
 	if err := e.svc.RunPullHeavy(t.Context()); err != nil {
@@ -122,7 +133,7 @@ func TestLanes_TheFirstCISALoadHandsTheNVDRecordsToTheHeavyLane(t *testing.T) {
 	if heavy == 0 || e.feed(nvdFeedID).Status != "ok" {
 		t.Fatalf("heavy lane: NVD asked %d, status %s", heavy, e.feed(nvdFeedID).Status)
 	}
-	if _, asked := e.svc.requestOf(nvdFeedID); asked {
+	if _, asked := e.svc.requestFor(nvdFeedID); asked {
 		t.Fatal("the request outlived the pull")
 	}
 
@@ -164,7 +175,7 @@ func TestDueNow_RequestsAndHolds(t *testing.T) {
 	ctx := t.Context()
 	turnOf := func(id string) turn {
 		t.Helper()
-		return e.svc.dueNow(ctx, e.feed(id), e.clock(), nil)
+		return e.svc.dueNow(ctx, e.feed(id), e.clock(), nil, nil)
 	}
 
 	// Spamhaus waits for first-run setup, the other feed is due at once
@@ -196,7 +207,7 @@ func TestDueNow_RequestsAndHolds(t *testing.T) {
 	if o.count("/drop_v4.json") != 1 || o.count("/et.txt") != 2 {
 		t.Fatalf("after setup: DROP asked %d, et-open %d", o.count("/drop_v4.json"), o.count("/et.txt"))
 	}
-	if _, asked := e.svc.requestOf("et-open"); asked {
+	if _, asked := e.svc.requestFor("et-open"); asked {
 		t.Fatal("the request outlived the pull")
 	}
 	e.svc.request(dropFeedID, false)
@@ -211,20 +222,91 @@ func TestClearRequest_KeepsALaterRequest(t *testing.T) {
 	e, _ := pullEnv(t)
 	start := e.clock()
 	e.svc.request("ipsum", false)
-	e.svc.clearRequest("ipsum", start)
-	if _, asked := e.svc.requestOf("ipsum"); asked {
+	e.svc.clearRequest("ipsum", start, false)
+	if _, asked := e.svc.requestFor("ipsum"); asked {
 		t.Fatal("a request made before the pull started survived it")
 	}
 	e.setNow(start.Add(time.Minute))
 	e.svc.request("ipsum", false)
-	e.svc.clearRequest("ipsum", start)
-	if _, asked := e.svc.requestOf("ipsum"); !asked {
+	e.svc.clearRequest("ipsum", start, false)
+	if _, asked := e.svc.requestFor("ipsum"); !asked {
 		t.Fatal("a request made during the pull was dropped")
 	}
-	// a whole pull asked for wins over one for the records by ID only
+	// cve-org's records by ID keep their own request (and their place right after nvd-kev) beside a request for the whole pull; a pull
+	// of the records by ID answers only theirs, a whole pull both
 	e.svc.request(cveOrgFeedID, false)
 	e.svc.request(cveOrgFeedID, true)
-	if r, _ := e.svc.requestOf(cveOrgFeedID); r.urgentOnly {
-		t.Fatal("the request for the whole pull was narrowed to the records by ID")
+	if tr := e.svc.dueNow(t.Context(), e.feed(cveOrgFeedID), e.clock(), nil, nil); !tr.urgentOnly {
+		t.Fatalf("the records by ID lost their place: %+v", tr)
+	}
+	e.setNow(start.Add(2 * time.Minute))
+	e.svc.clearRequest(cveOrgFeedID, e.clock(), true)
+	if _, whole := e.svc.requestFor(cveOrgFeedID); !whole {
+		t.Fatal("a pull of the records by ID answered the request for the whole pull")
+	}
+	if _, byID := e.svc.requestFor(cveOrgFeedID + byIDSuffix); byID {
+		t.Fatal("the request for the records by ID survived their pull")
+	}
+	e.svc.request(cveOrgFeedID, true)
+	e.setNow(start.Add(3 * time.Minute))
+	e.svc.clearRequest(cveOrgFeedID, e.clock(), false)
+	if _, whole := e.svc.requestFor(cveOrgFeedID); whole {
+		t.Fatal("a whole pull left its request")
+	}
+	if _, byID := e.svc.requestFor(cveOrgFeedID + byIDSuffix); byID {
+		t.Fatal("a whole pull left the request for the records by ID")
+	}
+}
+
+// A later CISA load whose NVD dependency is being pulled by the heavy lane waits for that pull and asks again, so its events still
+// follow their versions (the running pull may have read NVD before the new entry was committed).
+func TestLanes_ALaterCISALoadWaitsForABusyDependency(t *testing.T) {
+	t.Parallel()
+	e, o := pullEnv(t)
+	e.only(kevFeedID, nvdFeedID)
+	e.mirror(kevFeedID, o.url("/kev.json"))
+	e.mirror(nvdFeedID, o.url("/nvd"))
+	kev := testFile(t, "kev.json")
+	o.body("/kev.json", `"v1"`, kev)
+	n := &nvdScript{total: 3, plan: map[int][]int{}, asked: map[int]int{}}
+	n.serve(o)
+	if err := runLanes(t.Context(), e.svc); err != nil { // the first load, its NVD records inline (no Wake)
+		t.Fatal(err)
+	}
+	before := n.count(0)
+	var doc map[string]any
+	if err := json.Unmarshal([]byte(kev), &doc); err != nil {
+		t.Fatal(err)
+	}
+	vulns := doc["vulnerabilities"].([]any)
+	added := map[string]any{}
+	for k, v := range vulns[0].(map[string]any) {
+		added[k] = v
+	}
+	added["cveID"] = "CVE-2026-55556"
+	doc["vulnerabilities"] = append(vulns, added)
+	b, _ := json.Marshal(doc)
+	o.body("/kev.json", `"v2"`, string(b))
+
+	release, joined, err := e.svc.lockFeed(t.Context(), nvdFeedID) // the heavy lane's pull of nvd-kev, running
+	if err != nil || joined {
+		t.Fatal(err, joined)
+	}
+	got := make(chan error, 1)
+	go func() { got <- e.svc.Fetch(context.WithoutCancel(t.Context()), kevFeedID) }()
+	for e.svc.waiters(nvdFeedID) < 2 { // the load reached its dependency and waits on it
+		select {
+		case err := <-got:
+			t.Fatalf("the load did not wait for the busy NVD pull: %v", err)
+		default:
+			runtime.Gosched()
+		}
+	}
+	release()
+	if err := <-got; err != nil {
+		t.Fatal(err)
+	}
+	if n.count(0) <= before {
+		t.Fatalf("NVD asked %d times, %d before: the busy pull was taken as the answer", n.count(0), before)
 	}
 }

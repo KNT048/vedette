@@ -56,12 +56,26 @@ func (s *Service) RunPullHeavy(ctx context.Context) error { return s.runLane(ctx
 // meanwhile goes next and each decision reads the feed's row and the clock when its turn comes.
 func (s *Service) runLane(ctx context.Context, heavy bool) error {
 	done := map[string]time.Time{}
+	behind := map[string]bool{} // distroBehind asks the inventory: once a run per feed
+	for {
+		if err := s.runTurns(ctx, heavy, done, behind); err != nil {
+			return err
+		}
+		// a request that came while the lane did its closing work (Wake does nothing while a job runs) goes now, not 5 minutes later
+		if _, more, err := s.nextPull(ctx, heavy, done, behind); err != nil || !more {
+			return err
+		}
+	}
+}
+
+// runTurns pulls the lane's due feeds one after another, then does the lane's closing work.
+func (s *Service) runTurns(ctx context.Context, heavy bool, done map[string]time.Time, behind map[string]bool) error {
 	var kevPulled *sourceRow
 	for {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		c, ok, err := s.nextPull(ctx, heavy, done)
+		c, ok, err := s.nextPull(ctx, heavy, done, behind)
 		if err != nil {
 			return err
 		}
@@ -472,7 +486,7 @@ const errStoreFailed = "The result could not be stored. Check the disk space and
 // as it is. A failed pull is recorded on the feed; if even that fails to store, a second short transaction records
 // the failure. Only a context error, ErrNotFound, ErrFeedDisabled or a database that cannot record anything is an error.
 func (s *Service) pullOne(ctx context.Context, id, actor string) (sourceRow, int, []events.Event, error) {
-	defer s.clearRequest(id, s.now()) // whatever this pull does, a request made before it started is answered (lanes.go)
+	defer s.clearRequest(id, s.now(), urgentOnly(ctx)) // whatever this pull does, a request made before it started is answered (lanes.go)
 	if err := s.ready(ctx); err != nil {
 		return sourceRow{}, 0, nil, err
 	}
@@ -764,7 +778,7 @@ func (s *Service) pull(ctx context.Context, id, actor string) (sourceRow, error)
 			// of every entry take minutes, which would hold back every other feed of the light lane. The heavy lane pulls them next,
 			// NVD first (heavyRank). A pull of them already running answers for the list.
 			for _, dep := range deps {
-				if !s.busy(dep) {
+				if e, err := s.st.source(ctx, dep); err == nil && e.Enabled && !s.busy(dep) {
 					s.request(dep, dep == cveOrgFeedID)
 				}
 			}
@@ -773,7 +787,11 @@ func (s *Service) pull(ctx context.Context, id, actor string) (sourceRow, error)
 		}
 		for _, dep := range deps {
 			if s.busy(dep) {
-				continue // already being pulled (a person's "Fetch now"): never a second pull of it
+				// The heavy lane (or a person's "Fetch now") is pulling it, and that pull may have read the records before this load
+				// committed its new entries: wait for it to end, then ask again, so the list's events still follow their versions.
+				if err := s.waitPull(ctx, dep); err != nil {
+					break
+				}
 			}
 			e, err := s.st.source(ctx, dep)
 			if err != nil || !e.Enabled || (fresh == 0 && e.Records != nil && *e.Records > 0) {

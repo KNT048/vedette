@@ -102,7 +102,7 @@ type mxWant struct {
 func loadingUbuntu(vs []Vuln) []Vuln {
 	out := slices.Clone(vs)
 	for i := range out {
-		out[i].DistroLoading = map[string]bool{"ubuntu": true}
+		out[i].DistroLoading, out[i].DistroFirstLoad = map[string]bool{"ubuntu": true}, map[string]bool{"ubuntu": true}
 	}
 	return out
 }

@@ -259,6 +259,9 @@ type Vuln struct {
 	// on no exploited list were kept for (feeds' DistroKept), sorted; no entry when nothing narrows them. A package the list does not
 	// hold has no rows of such CVEs yet: the next pull of the feed brings them (distroWaits).
 	DistroKept map[string][]string
+	// DistroFirstLoad: the distributions whose feeds' first download is still to come on the box, within the hours it can take (feeds'
+	// DistroFirstLoad): a package such a distribution built is not judged until its data is in (distroWaits).
+	DistroFirstLoad map[string]bool
 	// DistroOn: the distributions ("ubuntu", "debian") whose feed of fixed and affected rows is on and loaded or loading (feeds' DistroOn). A
 	// package such a distribution built is judged by its data alone (distroDecides); with its feeds off, NVD's ranges decide as before.
 	DistroOn map[string]bool
@@ -493,6 +496,8 @@ type Match struct {
 	// lineUnlisted: a "no proof" whose version is on a release line the rows do not speak for (unlistedLine): undecided, asked about
 	// with ranges_start_at_branch_only, never a finding and never closed on it.
 	lineUnlisted bool
+	// waits: the distribution's security data for the package is not on the box yet (distroWaits): no finding, none proved gone.
+	waits bool
 	// agreed: the verdict rests on every reading of the record giving it (everyReading); the sentence names them. "" otherwise.
 	agreed string
 	// others: a product match whose NVD list names only other products than the row (#904, nvdOthersOnly): those products ("app
@@ -1533,6 +1538,9 @@ func viaNVD(a Asset, s Software, in swInfo, v Vuln, now time.Time) (Match, outco
 			return Match{}, outNone // reached only by a record row that says "affected" alone: its "outside" proves nothing
 		}
 	}
+	if m.waits { // the distribution's data for the package is not in yet: no finding, and an open one is not proved gone
+		return m, out
+	}
 	if out == outRuledOut && m.lineUnlisted { // no proof and no finding: the row is asked about (uncheckedRow)
 		return Match{lineUnlisted: true}, outNone
 	}
@@ -1786,7 +1794,7 @@ func judge(a Asset, s Software, in swInfo, v Vuln, key []identity, now time.Time
 	if why, wait := distroWaits(in, v); wait { // its data for this package is not on the box yet: nothing opens or closes until it is
 		note := fmt.Sprintf("%s runs %s %s from %s's packages. %s; Vedette decides %s for this package as soon as it is in.",
 			clean(a.Name), softwareName(s.Display, in.pkgVer), clean(in.pkgVer), in.pkgDistro.name, why, v.CVE)
-		return Match{CVE: v.CVE, SoftwareID: s.ID, SoftwareDisplay: clean(s.Display), Evidence: Evidence{Summary: note, CheckedAt: now}}, outRuledOut
+		return Match{CVE: v.CVE, SoftwareID: s.ID, SoftwareDisplay: clean(s.Display), Evidence: Evidence{Summary: note, CheckedAt: now}, waits: true}, outRuledOut
 	}
 	if d, ok := distroVerdict(in, v); ok { // The distribution's own word on its package comes before NVD's upstream ranges
 		if d.noFix() && !v.exploited() {

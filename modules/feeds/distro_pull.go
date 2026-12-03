@@ -12,6 +12,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/knt048/vedette/core/store"
 )
 
 // distroFetchTimeout bounds one download and parse of a distribution file: the VEX archive took 47 s to unpack
@@ -483,34 +485,69 @@ AND NOT EXISTS (SELECT 1 FROM feeds_distro_fix d WHERE d.source_id = s.id) AND s
 	return out, rows.Err()
 }
 
-// DistroKept is, per distribution ("ubuntu", "debian", "alpine"), what the stored rows of CVEs on no exploited list were kept for: the
+// DistroKept is, per distribution ("ubuntu", "debian", "alpine"), what the stored rows of CVEs on no CISA list entry were kept for: the
 // source packages and "@release" markers of the last good pull (distroKeep), sorted, and for a distribution of two feeds (Ubuntu) only
-// what both kept. A feed that is off, kept no such rows (nil: no list narrows them), or was given up after DistroGiveUpFailures failures
-// adds nothing. findings waits for the next pull of a package the list does not hold instead of deciding without its rows
-// (distroWaits); the rows of exploited CVEs are kept whatever the packages.
+// what both kept. A good pull that stored no such row at all (the catalogue's window or the devices' packages were not there yet:
+// distroPartial pulls it again) counts as kept for nothing, an empty list. A feed that is off, has no good pull, or was given up after
+// DistroGiveUpFailures failures adds nothing. findings waits for the next pull of a package the list does not hold instead of deciding
+// without its rows (distroWaits); the rows of the CISA list's CVEs are kept whatever the packages.
 func (s *Store) DistroKept(ctx context.Context) (map[string][]string, error) {
-	rows, err := s.db.Reader().QueryContext(ctx, `SELECT id, distro_packages FROM feeds_source WHERE enabled = 1 AND builtin = 1
-AND id IN ('alpine-osv', 'debian-tracker', 'ubuntu-osv', 'ubuntu-vex') AND distro_packages IS NOT NULL AND failures < ?`, DistroGiveUpFailures)
+	rows, err := s.db.Reader().QueryContext(ctx, `SELECT s.id, s.distro_packages, EXISTS (SELECT 1 FROM feeds_distro_fix d WHERE d.source_id = s.id
+AND d.cve NOT IN (SELECT cve FROM feeds_kev WHERE list = 'cisa')) FROM feeds_source s WHERE s.enabled = 1 AND s.builtin = 1
+AND s.id IN ('alpine-osv', 'debian-tracker', 'ubuntu-osv', 'ubuntu-vex') AND s.last_success IS NOT NULL AND s.failures < ?`, DistroGiveUpFailures)
 	if err != nil {
 		return nil, fmt.Errorf("feeds: distro kept: %w", err)
 	}
 	defer func() { _ = rows.Close() }()
 	out := map[string][]string{}
 	for rows.Next() {
-		var id, raw string
-		if err := rows.Scan(&id, &raw); err != nil {
+		var id string
+		var raw sql.NullString
+		var tier bool
+		if err := rows.Scan(&id, &raw, &tier); err != nil {
 			return nil, fmt.Errorf("feeds: distro kept: %w", err)
 		}
-		var kept []string
-		if err := json.Unmarshal([]byte(raw), &kept); err != nil {
-			continue // the CHECK keeps this from happening; unreadable narrows nothing, the next pull rewrites it
+		kept := []string{}
+		switch {
+		case raw.Valid:
+			if err := json.Unmarshal([]byte(raw.String), &kept); err != nil {
+				continue // the CHECK keeps this from happening; unreadable narrows nothing, the next pull rewrites it
+			}
+			slices.Sort(kept)
+		case tier:
+			continue // rows of an older pull that kept every package: nothing narrows them
 		}
-		slices.Sort(kept)
 		d := distroOfFeed[id]
 		if prev, ok := out[d]; ok {
 			kept = slices.DeleteFunc(kept, func(k string) bool { _, has := slices.BinarySearch(prev, k); return !has })
 		}
 		out[d] = kept
+	}
+	return out, rows.Err()
+}
+
+// DistroFirstLoadWindow bounds how long findings waits for a distribution's first download (DistroFirstLoad): a feed that keeps
+// failing, or a pull that never finished (the process stopped mid-download, so no failure was counted), stops holding anything back.
+const DistroFirstLoadWindow = 3 * time.Hour
+
+// DistroFirstLoad lists the distributions whose first download is still to come on the box: a feed of it is on, has never completed a
+// pull, has not failed DistroGiveUpFailures times in a row, the CISA list it waits for can arrive, and the feed was created less than
+// DistroFirstLoadWindow before now (a new box pulls every distribution feed within minutes of its start). findings judges no package such
+// a distribution built until then (distroWaits): its data would close what NVD's ranges opened.
+func (s *Store) DistroFirstLoad(ctx context.Context, now time.Time) (map[string]bool, error) {
+	rows, err := s.db.Reader().QueryContext(ctx, `SELECT id FROM feeds_source s WHERE s.enabled = 1 AND s.builtin = 1 AND s.id IN ('alpine-osv', 'debian-tracker', 'ubuntu-osv', 'ubuntu-vex')
+AND s.last_success IS NULL AND s.failures < ? AND s.created_at > ? AND `+kevCanArrive, DistroGiveUpFailures, store.FormatTS(now.Add(-DistroFirstLoadWindow)), DistroGiveUpFailures)
+	if err != nil {
+		return nil, fmt.Errorf("feeds: distro first load: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	out := map[string]bool{}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, fmt.Errorf("feeds: distro first load: %w", err)
+		}
+		out[distroOfFeed[id]] = true
 	}
 	return out, rows.Err()
 }

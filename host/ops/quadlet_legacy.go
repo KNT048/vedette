@@ -104,10 +104,14 @@ func (o *Ops) ownTemplate(service string, text []byte, digest string, had, insta
 	if !ok {
 		return nil, errNoTemplate
 	}
-	f := o.fillFor(digest, had)
-	for _, t := range append([]*template.Template{s.tmpl}, legacyTemplates[service]...) {
-		if b, err := s.render(t, f); err == nil && bytes.Equal(b, text) {
-			return s.render(t, o.fillFor(digest, install))
+	for _, big := range []bool{o.bigCore, !o.bigCore} { // the unit keeps the memory cap it has: a stop never resizes it
+		f := o.fillFor(digest, had)
+		f.BigCore = big
+		for _, t := range append([]*template.Template{s.tmpl}, legacyTemplates[service]...) {
+			if b, err := s.render(t, f); err == nil && bytes.Equal(b, text) {
+				f.Install = install
+				return s.render(t, f)
+			}
 		}
 	}
 	return nil, errUnitNotOurs

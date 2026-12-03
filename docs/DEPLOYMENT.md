@@ -127,7 +127,7 @@ Each integrated tool runs only the part Vedette uses (LEAN-1/2/3). **The rule fo
 
 | Container | CPU | RAM | PIDs | Notes |
 |---|---|---|---|---|
-| `core` | 2 | 2 GiB | 512 | SQLite + RAG FTS5 |
+| `core` | 2 | 2 GiB; 4 GiB when the host has at least 6.5 GiB of RAM (MemTotal, read when vedette-host starts) | 512 | SQLite + RAG FTS5; GOMEMLIMIT ~10 % below the cap |
 | `sensor` | 1 | 512 MiB | 256 | the cap is adjustable in Box network; target ≤5% of one core at 100 Mbps |
 | `honeypot` | 0.5 | 256 MiB | 128 | one container for all decoys |
 | `scan` | 2, low `CPUWeight` | 1 GiB | 512 | bursts per job; time window + rate (S-SCAN-4) |
@@ -294,7 +294,7 @@ Volume=/run/vedette-greenbone:/run/vedette-greenbone:ro
 Volume=vedette-creds-passive.volume:/var/lib/vedette-creds/passive
 Volume=vedette-creds-active.volume:/var/lib/vedette-creds/active
 ReadOnly=true
-# a 64 MiB-capped tmpfs: a runaway temporary file cannot eat the container's whole 2 GiB of memory
+# a 64 MiB-capped tmpfs: a runaway temporary file cannot eat the container's whole memory (2 GiB, 4 GiB on a host with 6.5 GiB of RAM or more)
 Tmpfs=/tmp:size=64m
 NoNewPrivileges=true
 # apparmor_profile = "vedette-container": the .deb package's AppArmor profile replaces Podman's containers-default, so processes in the container can signal each other when crun stacks labels (NoNewPrivileges); every unit has this line
@@ -304,8 +304,9 @@ DropCapability=ALL
 User=<core_uid>:<core_gid>
 LogDriver=journald
 # a constant --group-add, core's only supplementary group: Quadlet 4.9 has no GroupAdd=; so core can chown the 0640 key-bundle file to the role directory's sensor_gid group (only a member of the group may)
+# the memory cap follows the host's RAM (MemTotal of /proc/meminfo, read once when vedette-host starts): hosts with at least 6.5 GiB (a machine sold as 8 GB reports about 7 to 7.8 GiB) get --memory=4g and GOMEMLIMIT=3600MiB, smaller hosts (4 GB is the minimum) keep --memory=2g and GOMEMLIMIT=1800MiB; the unit below shows the small size
 PodmanArgs=--memory=2g --memory-swap=2g --cpus=2 --pids-limit=512 --group-add=<sensor_gid>
-# Go's memory limit ~10 % below --memory=2g: the GC cleans up before the cgroup OOM-kills; core's argon2 gate reads this value: min(max(1, GOMAXPROCS/2), 1800 MiB/4/64 MiB = 7); with `--cpus=2` Go sets GOMAXPROCS = 2 so exactly 1 argon2 run at a time (64 MiB) remains, the number 7 is only the memory ceiling
+# Go's memory limit ~10 % below --memory: the GC cleans up before the cgroup OOM-kills; core's argon2 gate reads this value: min(max(1, GOMAXPROCS/2), 1800 MiB/4/64 MiB = 7, or 3600 MiB/4/64 MiB = 14 on the big size); with `--cpus=2` Go sets GOMAXPROCS = 2 so exactly 1 argon2 run at a time (64 MiB) remains, the number 7 (14) is only the memory ceiling
 Environment=GOMEMLIMIT=1800MiB
 HealthCmd=["/vedette","healthcheck"]
 HealthInterval=30s

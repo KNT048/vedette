@@ -145,6 +145,10 @@ func (s *Service) write(ctx context.Context, fn func(tx *sql.Tx, now time.Time, 
 		return fn(tx, s.now().UTC().Truncate(time.Millisecond), func(name string, payload any) { events = append(events, event{name, payload}) })
 	})
 	if err != nil {
+		if werr := wctx.Err(); werr != nil && !errors.Is(err, werr) {
+			// the deadline ended the transaction mid-way: its statements then fail as "closed"; say what ended it
+			return fmt.Errorf("%w (%v)", werr, err)
+		}
 		return err
 	}
 	s.changed(ctx)

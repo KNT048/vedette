@@ -138,7 +138,30 @@ func archOfName(display string) string {
 // deviceArch is the architecture of the device's own operating system, as its agent reports it on the Windows release row
 // ("cpe:2.3:o:microsoft:windows_11_26h2:…:x64:*", agent-intake), "" when no row says.
 func deviceArch(a Asset) string {
+	if m := a.memo; m != nil {
+		m.derive(a)
+		return m.arch
+	}
+	return rowsArch(a.Software)
+}
+
+// derive reads the device's architectures once (deviceArch, agentArch).
+func (m *deviceMemo) derive(a Asset) {
+	if m.archDone {
+		return
+	}
+	var own []Software
 	for _, s := range a.Software {
+		if s.Source == "agent" {
+			own = append(own, s)
+		}
+	}
+	m.arch, m.agentArch, m.archDone = rowsArch(a.Software), rowsArch(own), true
+}
+
+// rowsArch is the architecture an operating system row of the list names (deviceArch).
+func rowsArch(sws []Software) string {
+	for _, s := range sws {
 		c, err := ParseCPE(s.CPE)
 		if err != nil || c.Part.Value != "o" {
 			continue
@@ -244,13 +267,17 @@ func installOf(s Software, a Asset) installAttrs {
 
 // agentArch is deviceArch read from the rows the device's agent reported alone.
 func agentArch(a Asset) string {
-	var own Asset
+	if m := a.memo; m != nil {
+		m.derive(a)
+		return m.agentArch
+	}
+	var own []Software
 	for _, s := range a.Software {
 		if s.Source == "agent" {
-			own.Software = append(own.Software, s)
+			own = append(own, s)
 		}
 	}
-	return deviceArch(own)
+	return rowsArch(own)
 }
 
 // atLeastMajor says whether the first number of ver is at least floor for a build (16.0.1000.6), or at least floorYear for a release

@@ -20,8 +20,8 @@ import (
 // dropFeedID is the built-in Spamhaus DROP feed.
 const dropFeedID = "spamhaus-drop"
 
-// dropCredit is the credit the DROP terms ask for wherever a listing is shown; creditName adds the time of the fetch.
-const dropCredit = "Spamhaus DROP, (c) The Spamhaus Project"
+// dropAttribution is the credit the DROP terms ask for wherever a listing is shown; creditName adds the time of the fetch.
+const dropAttribution = "Spamhaus DROP, (c) The Spamhaus Project"
 
 // The networks a DROP list may hold: an IPv4 network of /8 to /32 or an IPv6 network of /16 to /128 (Spamhaus's widest are far
 // narrower; a wider row would make most of the internet one indicator). A network of one address is stored as the address.
@@ -218,7 +218,7 @@ func creditName(g IOCSighting, loc *time.Location) string {
 	if b, ok := BuiltinByID(g.SourceID); ok && g.Builtin && b.CreditFetch && !g.FetchedAt.IsZero() {
 		name := g.SourceName
 		if g.SourceID == dropFeedID {
-			name = dropCredit
+			name = dropAttribution
 		}
 		return name + " (list fetched " + orgtime.StampZone(g.FetchedAt, loc) + ")"
 	}

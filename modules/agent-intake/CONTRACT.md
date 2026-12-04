@@ -31,7 +31,8 @@
   (`MailDomain`, `URLHost`, `Clean`). Origin, against the device's distribution (the request's `os_version.platform`, else the node's
   enrolment platform, `withDistro`): the archive label, else the rpm Vendor, names the distribution (its first word is the ID, or it
   begins with a mark of the distribution's row and not with a mark of a build service the distribution runs for others) → `distribution`,
-  another → `vendor`; anything else → unknown. An apt Origin label is self-declared by whoever publishes the archive, so a label that
+  another → `vendor`; osquery names every Red Hat family distribution `rhel` (Rocky Linux and AlmaLinux too), so the `rhel` row's marks are
+  the family's builders (Red Hat, Rocky Enterprise Software Foundation, AlmaLinux, CentOS), never EPEL's Fedora Project; anything else → unknown. An apt Origin label is self-declared by whoever publishes the archive, so a label that
   names the distribution counts only when the archive's host (`Repo`) is one of the distribution's own (`archiveHosts`, one row per
   distribution: Ubuntu's archive.ubuntu.com and its country/cloud mirrors under it, security.ubuntu.com, ports.ubuntu.com and under it,
   esm.ubuntu.com, old-releases.ubuntu.com; Debian's deb.debian.org and under it, security.debian.org, ftp.debian.org,

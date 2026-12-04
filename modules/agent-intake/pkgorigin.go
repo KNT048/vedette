@@ -44,7 +44,9 @@ var distroBuilders = map[string]distroMarks{
 	"ubuntu": {vendors: []string{"ubuntu"}},
 	// Fedora's COPR builds anyone's packages ("Fedora Project COPR (owner/project)").
 	"fedora": {others: []string{"fedoraprojectcopr"}},
-	"rhel":   {vendors: []string{"redhat"}},
+	// osquery names every distribution of the Red Hat family "rhel" (os_version.platform on Rocky Linux and AlmaLinux too), so the family's
+	// rebuilds are its builders: Rocky's "Rocky Enterprise Software Foundation", "AlmaLinux", CentOS's "CentOS".
+	"rhel": {vendors: []string{"redhat", "rocky", "almalinux", "centos"}},
 	// Oracle Linux's own Vendor; Oracle's other product lines ("Oracle Corporation", "Oracle and/or its affiliates") are not its builds.
 	"ol":                  {vendors: []string{"oracleamerica"}},
 	"amzn":                {vendors: []string{"amazon"}},

@@ -62,6 +62,13 @@ type coreTree struct {
 	uid  int              // owner every file must have: core_uid
 	gid  int              // group restored files get: core_gid
 	now  func() time.Time // the host's clock (Deps.Now), which names quarantined entries
+	step func(string)     // Deps.Step (tests only): a boundary after each file moved, copied or put back
+}
+
+func (t *coreTree) stepDone(name string) {
+	if t.step != nil {
+		t.step(name)
+	}
 }
 
 // fdPath is the path through which a process opens one of its own descriptors.
@@ -131,7 +138,7 @@ func (o *Ops) openCore() (*coreTree, error) {
 		_ = root.Close()
 		return nil, refuse412(api.CodeDBUnreadable, "Core's data directory changed while it was being opened.")
 	}
-	return &coreTree{root: root, uid: o.cfg.CoreUID, gid: o.cfg.CoreGID, now: o.d.Now}, nil
+	return &coreTree{root: root, uid: o.cfg.CoreUID, gid: o.cfg.CoreGID, now: o.d.Now, step: o.d.Step}, nil
 }
 
 // checkChain validates core_data and its parents and returns the path to open (parents resolved)
@@ -613,6 +620,7 @@ func (t *coreTree) moveAside(names []string, sfx string) error {
 		if err := t.root.Rename(name, name+sfx); err != nil {
 			return fmt.Errorf("ops: move %s aside: %w", name, err)
 		}
+		t.stepDone("moved aside " + name)
 	}
 	t.syncDir()
 	return nil
@@ -640,6 +648,7 @@ func (t *coreTree) copyAside(names []string) error {
 		if err != nil {
 			return err
 		}
+		t.stepDone("copied " + name)
 	}
 	t.syncDir()
 	return nil
@@ -691,6 +700,7 @@ func (t *coreTree) putAsideBack(names []string, sfx string) error {
 		if err := t.root.Rename(name+sfx, name); err != nil {
 			return fmt.Errorf("%w: put %s back: %w", errUnrecoverable, name, err)
 		}
+		t.stepDone("put back " + name)
 	}
 	t.syncDir()
 	return nil

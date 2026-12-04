@@ -1089,6 +1089,9 @@ func (o *Ops) AfterReady(ctx context.Context, l Locker) {
 
 // anyJournal says whether any service has a journal that is not given up on.
 func (o *Ops) anyJournal() bool {
+	if o.restorePutBackPending() {
+		return true
+	}
 	for _, svc := range unitServices {
 		if t, st, _ := o.loadJournal(svc); st == jOK && !t.Unrecoverable {
 			return true
@@ -1100,6 +1103,7 @@ func (o *Ops) anyJournal() bool {
 // recoverAndFinish is one try of the loops: put back the bytes of a journal that is still "pending", then
 // the state and the database of what waits. It runs under the write lock.
 func (o *Ops) recoverAndFinish(ctx context.Context) {
+	o.retryRestorePutBack(ctx) // a restore whose files were not put back: first, it is core's data
 	o.recoverTransitions(ctx, false)
 	o.finishRestores(ctx)
 }
@@ -1171,6 +1175,9 @@ func (o *Ops) restoreLoop(ctx context.Context, l Locker, body func(context.Conte
 // or the files moved aside) and can still be retried. Until it is back, the commands that touch core
 // (container.* of core, backup.*) are refused with transition_pending (coreFree); the others run.
 func (o *Ops) dbRevertPending() bool {
+	if o.restorePutBackPending() {
+		return true
+	}
 	t, st, _ := o.loadJournal(api.ServiceCore)
 	return st == jOK && t.DBRevert != "" && t.Phase != phaseVerified && !t.Unrecoverable
 }

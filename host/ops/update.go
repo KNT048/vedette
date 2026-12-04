@@ -331,6 +331,13 @@ func (o *Ops) runSwitch(ctx context.Context, rc *server.RunContext, a api.Contai
 	// copied first, so that a failed start puts back exactly what the old release was stopped with. Every refusal of that
 	// step is made before core is stopped.
 	keep := svc == api.ServiceCore && !p.man.Rollback.Safe
+	// The volume units the new unit needs are checked and written now, while the running release still runs: a
+	// refusal there (credential volumes made for other ids, an unsafe unit directory) never costs a stop and a copy.
+	// After the stop only the bytes of the unit are written.
+	if err := o.prepareUnitForStart(ctx, svc); err != nil {
+		o.removeJournal(svc)
+		return nil, unitWriteFailure(err)
+	}
 	if keep {
 		if err := o.copyRoom(); err != nil {
 			o.removeJournal(svc)
@@ -340,16 +347,19 @@ func (o *Ops) runSwitch(ctx context.Context, rc *server.RunContext, a api.Contai
 			return nil, err
 		}
 	}
-	if err := o.writeUnitForStart(ctx, svc, want); err != nil {
+	if err := o.writeUnit(svc, want, true); err != nil { // the old bytes go to .prev, like every unit change that is not a revert
 		if keep {
 			o.undoCopy(ctx, tr)
 		}
 		o.removeJournal(svc)
 		return nil, unitWriteFailure(err)
 	}
+	o.step("switch wrote the unit")
 	rcLog(rc, "unit written with the digest of "+ver+", reloading systemd and restarting "+unitOf(svc))
 	ok := o.sctl(ctx, reloadLimit, "daemon-reload") && o.sctl(ctx, restartLimitFor(svc), "restart", unitOf(svc))
+	o.step("switch restarted")
 	if ok && o.waitHealthy(ctx, rc, svc, rec.Digest, o.d.HealthWait) {
+		o.step("switch healthy")
 		if err := o.finishApplied(tr); err != nil {
 			return nil, &server.Failure{Code: api.CodeUnitUnwritable, Message: "The new version runs, but the host could not record it, so it will put the previous unit back at its next start.", Result: res}
 		}
@@ -362,6 +372,7 @@ func (o *Ops) runSwitch(ctx context.Context, rc *server.RunContext, a api.Contai
 	if tr.DBRevert != "" {
 		rctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), o.dbRevertLimit())
 		if rerr = o.revertDatabase(rctx, tr); rerr == nil {
+			o.step("switch put the database back")
 			rerr = o.putUnitBack(rctx, rc, svc, p.oldUnit, p.oldDigest)
 		}
 		cancel()
@@ -412,6 +423,7 @@ func (o *Ops) stopAndCopy(ctx context.Context, rc *server.RunContext, tr *transi
 		o.removeJournal(tr.Service)
 		return fail(api.CodeUnitFailed, "Core could not be stopped; nothing was changed.")
 	}
+	o.step("switch stopped core")
 	t, err := o.openCore()
 	if err == nil {
 		defer t.close()
@@ -421,6 +433,7 @@ func (o *Ops) stopAndCopy(ctx context.Context, rc *server.RunContext, tr *transi
 			next.DBRevert, next.Aside = dbAside, names
 			if err = o.saveJournal(next); err == nil {
 				*tr = next
+				o.step("switch journaled the copies")
 				rcLog(rc, "copying core's database")
 				err = t.copyAside(names)
 			}

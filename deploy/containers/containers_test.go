@@ -812,7 +812,7 @@ func TestSecurityDebRefusesBeforeDownloading(t *testing.T) {
 	if err != nil {
 		t.Fatalf("empty lock: %v: %s", err, b)
 	}
-	if got, _ := os.ReadFile(filepath.Join(out, "var/lib/dpkg/status")); string(got) != base {
+	if got, _ := os.ReadFile(filepath.Join(out, "var/lib/dpkg/status")); string(got) != base { //nolint:gosec // test: the temp folder the test made
 		t.Errorf("empty lock: the status is %q, want the base's", got)
 	}
 	// the refusal of a fixed base names every place to clean up: the lock line and the notices

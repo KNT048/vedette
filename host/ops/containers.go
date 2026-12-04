@@ -81,6 +81,12 @@ func rcLog(rc *server.RunContext, line string) {
 	}
 }
 
+func rcProgress(rc *server.RunContext, percent int) {
+	if rc != nil {
+		rc.Progress(percent)
+	}
+}
+
 func rcID(rc *server.RunContext) string {
 	if rc != nil {
 		return rc.RunID
@@ -624,7 +630,7 @@ func (o *Ops) settleVerified(t transition) {
 	o.completeTransition(t)
 	if t.DBRevert == dbAside {
 		if tree, err := o.openCore(); err == nil {
-			if err := tree.dropAside(t.Aside); err != nil {
+			if err := tree.dropAside(t.Aside, asideSuffix); err != nil {
 				o.log.Warn("could not drop the files a rollback moved aside; they are left", "error", err.Error())
 			}
 			tree.close()
@@ -1071,6 +1077,7 @@ func (o *Ops) AfterReady(ctx context.Context, l Locker) {
 	o.mu.Lock()
 	o.afterCtx, o.afterL = ctx, l
 	o.mu.Unlock()
+	o.finishRestoreAfterReady(ctx, l) // a restore the host died in: core started again, or its pre_restore backup packed
 	// Nothing to do when no journal waits. This reads the disk, not restorePending: that is written under the
 	// write lock by the loops, so reading it here would race. It also covers a run that failed
 	// before this was called and so could not start a retry itself (kickRestore).

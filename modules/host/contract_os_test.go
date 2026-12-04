@@ -1910,7 +1910,8 @@ func TestContract_Restore_UnhealthyCoreIsRevertedToTheStateBefore(t *testing.T) 
 
 	r := e.final(t, "backup.restore", api.BackupRestoreArgs{Snapshot: e.snap(), BackupID: b1.BackupID}, api.StatusReverted, "restore_health_failed")
 	res := result[api.BackupRestoreResult](t, r)
-	if res.PreRestoreBackupID == "" || len(res.Health) != 1 || res.Health[0].OK {
+	// Nothing is packed for a restore that was undone: the files core was stopped with are back in place.
+	if res.PreRestoreBackupID != "" || len(res.Health) != 1 || res.Health[0].OK {
 		t.Fatalf("result = %+v", res)
 	}
 	if got := e.m.DB(); got != "db: first, later" {
@@ -1922,8 +1923,38 @@ func TestContract_Restore_UnhealthyCoreIsRevertedToTheStateBefore(t *testing.T) 
 	if v := systemctlVerbs(e); strings.Count(strings.Join(v, ","), "start") != 2 {
 		t.Errorf("verbs = %v", v)
 	}
+	if ents, _ := os.ReadDir(e.m.CoreData); len(ents) != 3 { // vedette.db, vedette.key, snapshots: nothing left aside
+		t.Errorf("core data has %d entries: %v", len(ents), ents)
+	}
+	if bl, _ := e.h.Client.StateBackups(context.Background()); len(bl.Backups) != 1 {
+		t.Errorf("a backup was packed for a restore that was undone: %+v", bl)
+	}
 	if audit := audit(t, e.h); audit[len(audit)-1].Result != "reverted" {
 		t.Errorf("the last audit line is %+v, want result reverted", audit[len(audit)-1])
+	}
+}
+
+// Core keeps running between the snapshot it hands to backup.restore and the moment the host stops it (the host unpacks and checks
+// the backup, then packs the pre_restore copy: minutes on a large database), so it keeps writing (an alert sent, a person's decision,
+// a sensor's devices). When the restore fails, what is put back is the state core was stopped in, not the older snapshot.
+func TestContract_Restore_UnhealthyCoreGetsBackWhatItWroteAfterTheSnapshot(t *testing.T) {
+	t.Parallel()
+	e := startSys(t, func(_ *ops.Config, d *ops.Deps) { d.CoreWait = 300 * time.Millisecond })
+	e.m.Rule("systemctl", "stop", "", 0, "", "stopped")
+	e.m.Rule("systemctl", "start", "", 0, "!firststart", "firststart")
+	e.m.Rule("systemctl", "start", "", 0, "firststart", "secondstart")
+	e.m.Rule("systemctl", "is-active", "active.txt", 0, "secondstart", "")
+	e.m.Rule("systemctl", "is-active", "inactive.txt", 3, "firststart", "")
+	e.m.Rule("systemctl", "is-active", "inactive.txt", 3, "stopped", "")
+	e.m.Rule("systemctl", "is-active", "active.txt", 0, "", "")
+	b1 := result[api.BackupResult](t, e.ok(t, "backup.create", api.BackupCreateArgs{Snapshot: e.snap(), Kind: "manual", IncludeSecrets: true}))
+	e.m.WriteDB("db: at the snapshot")
+	snap := e.snap()
+	e.m.WriteDB("db: at the snapshot, then an alert sent") // core still runs until the host stops it
+
+	e.final(t, "backup.restore", api.BackupRestoreArgs{Snapshot: snap, BackupID: b1.BackupID}, api.StatusReverted, "restore_health_failed")
+	if got := e.m.DB(); got != "db: at the snapshot, then an alert sent" {
+		t.Fatalf("after the revert the database is %q, want the state core was stopped in", got)
 	}
 }
 

@@ -238,12 +238,12 @@ func TestTimeLimitsAreConsistent(t *testing.T) {
 	if recoverLimit < reloadLimit+fileSlack {
 		t.Errorf("recoverLimit %v is under one reload plus the file work", recoverLimit)
 	}
-	// The commands' timeouts cover the worst run: a core start makes the backup, restarts, waits for
-	// the health and then restores the database and starts the old release again; a core rollback unpacks the
-	// backup, moves files, restarts, waits, and puts the database and the old release back.
+	// The commands' timeouts cover the worst run: a core start makes the backup, stops core and copies its
+	// database, restarts, waits for the health and then puts the database back and starts the old release again; a
+	// core rollback unpacks the backup, moves files, restarts, waits, and puts the database and the old release back.
 	o := &Ops{d: Deps{CoreWait: 2 * time.Minute, HealthWait: 2 * time.Minute}}
 	wait := o.d.HealthWait + probeLimit
-	worstStart := backupLimit + reloadLimit + restartLimitFor(api.ServiceCore) + wait + o.dbRevertLimit()
+	worstStart := backupLimit + o.d.CoreWait + dbWork + reloadLimit + restartLimitFor(api.ServiceCore) + wait + o.dbRevertLimit()
 	if worstStart > startTimeout {
 		t.Errorf("a core start can take %v, over the %v of the command", worstStart, startTimeout)
 	}

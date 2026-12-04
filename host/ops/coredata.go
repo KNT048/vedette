@@ -489,6 +489,21 @@ func (t *coreTree) checkAsidable() error {
 	return nil
 }
 
+// checkAsideNames refuses (errCoreDataInvalid) when an aside name of sfx exists and is not a regular file:
+// planAside clears only regular files, so a restore checks this before core is stopped.
+func (t *coreTree) checkAsideNames(sfx string) error {
+	for _, name := range asideCandidates(true) {
+		st, err := t.root.Lstat(name + sfx)
+		if errors.Is(err, os.ErrNotExist) {
+			continue
+		}
+		if err != nil || !st.Mode().IsRegular() {
+			return errCoreDataInvalid
+		}
+	}
+	return nil
+}
+
 func (t *coreTree) syncDir() {
 	if d, err := t.root.Open("."); err == nil {
 		_ = d.Sync()
@@ -521,8 +536,14 @@ func (t *coreTree) sweepRestoreTemps() {
 	}
 }
 
-// asideSuffix names the files a rollback moves out of the way while it restores a backup.
+// asideSuffix names the files a unit change keeps of core's data while it runs: a rollback moves them out of
+// the way while it restores a backup, a version change copies them before the new release may migrate them.
 const asideSuffix = ".rollback"
+
+// preRestoreSuffix names the files backup.restore moves out of the way: the state core was stopped in, which a
+// failed restore renames back and a successful one packs into the pre_restore backup. A suffix of its own, so a
+// restore (the way out of core_data_unrecoverable) never clears the .rollback copies an interrupted change left.
+const preRestoreSuffix = ".pre-restore"
 
 // asideCandidates are the files of core's tree that a rollback moves aside: the database and its
 // sidecars, and the key when the backup brings one.
@@ -562,12 +583,13 @@ func (t *coreTree) removeRegular(name string) error {
 }
 
 // planAside clears every stale aside file of an earlier run (all candidates, so none can be mistaken
-// for this run's) and returns the names that exist now and will be moved: the database and its sidecars,
-// and the key when withKey. The caller journals them before moveAside, so that a crash is undone for
-// exactly these names and no others. Core is stopped while this runs.
-func (t *coreTree) planAside(withKey bool) ([]string, error) {
+// for this run's) and returns the names that exist now and will be moved (or copied): the database and its
+// sidecars, and the key when withKey. The caller journals them before moveAside or copyAside, so that a crash
+// is undone for exactly these names and no others. Core is stopped while this runs. sfx is the suffix of the
+// aside names (asideSuffix for a unit change, preRestoreSuffix for backup.restore).
+func (t *coreTree) planAside(withKey bool, sfx string) ([]string, error) {
 	for _, name := range asideCandidates(true) {
-		if err := t.removeRegular(name + asideSuffix); err != nil {
+		if err := t.removeRegular(name + sfx); err != nil {
 			return nil, err
 		}
 	}
@@ -581,14 +603,14 @@ func (t *coreTree) planAside(withKey bool) ([]string, error) {
 	return names, nil
 }
 
-// moveAside renames each name to name+asideSuffix, so that the files a failed rollback must bring back
+// moveAside renames each name to name+sfx, so that the files a failed rollback or restore must bring back
 // are never copies: one rename each, inside the root handle.
-func (t *coreTree) moveAside(names []string) error {
+func (t *coreTree) moveAside(names []string, sfx string) error {
 	for _, name := range names {
 		if !isAsideName(name) {
 			return fmt.Errorf("ops: %q is not a file a rollback moves", name)
 		}
-		if err := t.root.Rename(name, name+asideSuffix); err != nil {
+		if err := t.root.Rename(name, name+sfx); err != nil {
 			return fmt.Errorf("ops: move %s aside: %w", name, err)
 		}
 	}
@@ -596,12 +618,50 @@ func (t *coreTree) moveAside(names []string) error {
 	return nil
 }
 
-// putAsideBack undoes moveAside for the journaled names that still have an aside copy: the copy replaces
-// the live file (rename), and the sidecars of a database that was installed meanwhile go (a stale WAL
-// must not meet the old database). Nothing else is touched.
-func (t *coreTree) putAsideBack(names []string) error {
+// copyAside copies each name to name+asideSuffix (a temp name made with O_EXCL, fsynced, then renamed, so an
+// aside name only ever holds a whole copy) and leaves the live files as they are. A version change uses it: the
+// new release opens the live files and may migrate them in place, so what a failed change puts back must be a
+// copy of the bytes core was stopped with. Core is stopped while this runs; the caller journaled the names.
+func (t *coreTree) copyAside(names []string) error {
+	for _, name := range names {
+		if !isAsideName(name) {
+			return fmt.Errorf("ops: %q is not a file a version change copies", name)
+		}
+		limit := int64(maxDBBytes)
+		if name == coreKeyFile {
+			limit = maxKeyBytes
+		}
+		f, size, err := t.openFile(name, limit)
+		if err != nil {
+			return fmt.Errorf("ops: copy %s: %w", name, err)
+		}
+		err = t.install(io.LimitReader(f, size), name+asideSuffix)
+		_ = f.Close()
+		if err != nil {
+			return err
+		}
+	}
+	t.syncDir()
+	return nil
+}
+
+// sizeOf is the total size of the names that are regular files in core's tree (Lstat, nothing followed).
+func (t *coreTree) sizeOf(names []string) int64 {
+	var n int64
+	for _, name := range names {
+		if st, err := t.root.Lstat(name); err == nil && st.Mode().IsRegular() {
+			n += st.Size()
+		}
+	}
+	return n
+}
+
+// putAsideBack undoes moveAside (or copyAside) for the journaled names that still have an aside copy: the
+// copy replaces the live file (rename), and the sidecars of a database that was installed meanwhile go (a
+// stale WAL must not meet the old database). Nothing else is touched.
+func (t *coreTree) putAsideBack(names []string, sfx string) error {
 	if slices.Contains(names, coreDBFile) {
-		if _, err := t.root.Lstat(coreDBFile + asideSuffix); err == nil {
+		if _, err := t.root.Lstat(coreDBFile + sfx); err == nil {
 			for _, sfx := range sidecars {
 				if !slices.Contains(names, coreDBFile+sfx) { // a sidecar that was moved is restored below
 					if err := t.removeOrQuarantine(coreDBFile + sfx); err != nil {
@@ -615,20 +675,20 @@ func (t *coreTree) putAsideBack(names []string) error {
 		if !isAsideName(name) {
 			return fmt.Errorf("ops: %q is not a file a rollback moves", name)
 		}
-		st, err := t.root.Lstat(name + asideSuffix)
+		st, err := t.root.Lstat(name + sfx)
 		if errors.Is(err, os.ErrNotExist) {
 			continue
 		}
 		if err != nil || !st.Mode().IsRegular() {
 			// The copy the host kept is gone or swapped for something else: nothing can bring the file back.
-			_ = t.quarantineIfNotRegular(name + asideSuffix)
+			_ = t.quarantineIfNotRegular(name + sfx)
 			return fmt.Errorf("%w: the aside copy of %s is not usable", errUnrecoverable, name)
 		}
 		// Whatever core put at the live name meanwhile (a directory) is renamed away, not walked, and the put-back goes on.
 		if err := t.quarantineIfNotRegular(name); err != nil {
 			return err
 		}
-		if err := t.root.Rename(name+asideSuffix, name); err != nil {
+		if err := t.root.Rename(name+sfx, name); err != nil {
 			return fmt.Errorf("%w: put %s back: %w", errUnrecoverable, name, err)
 		}
 	}
@@ -636,15 +696,15 @@ func (t *coreTree) putAsideBack(names []string) error {
 	return nil
 }
 
-// dropAside removes the aside files of the journaled names once the rollback took effect. Only regular
-// files go; anything else is left (and the caller logs the error).
-func (t *coreTree) dropAside(names []string) error {
+// dropAside removes the aside files of the journaled names once the change took effect (or was given up
+// before it touched the live files). Only regular files go; anything else is left (and the caller logs the error).
+func (t *coreTree) dropAside(names []string, sfx string) error {
 	var first error
 	for _, name := range names {
 		if !isAsideName(name) {
 			continue
 		}
-		if err := t.removeRegular(name + asideSuffix); err != nil && first == nil {
+		if err := t.removeRegular(name + sfx); err != nil && first == nil {
 			first = err
 		}
 	}

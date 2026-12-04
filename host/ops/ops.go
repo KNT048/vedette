@@ -189,6 +189,11 @@ type Ops struct {
 	// restores; Start sets it before the server listens, AfterReady reads it afterwards.
 	restorePending []string
 
+	// restorePack and restoreStart are what recoverRestore (at Start) leaves to AfterReady for a restore the host
+	// died in (guarded by mu): the pre_restore backup to pack, core to start.
+	restorePack  *restoreMarker
+	restoreStart bool
+
 	// afterCtx and afterL are what AfterReady was given (guarded by mu): a run that fails to put core's data
 	// back restarts the retry loop with them once it has released the write lock. kicking keeps it
 	// to one loop; recNote is when each service last audited a recovery failure (guarded by mu), so a loop

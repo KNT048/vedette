@@ -224,9 +224,10 @@ func (o *Ops) putUnitBack(ctx context.Context, rc *server.RunContext, service st
 	return nil
 }
 
-// revertDatabase stops core and puts its database back as the change found it: "backup" restores the
-// pre_update backup of the change, "aside" brings back the files the change moved aside. It is the same
-// descriptor path as backup.restore (extract, swap).
+// revertDatabase stops core and puts its database back as the change found it: "aside" brings back the files the
+// change moved (a rollback) or copied (a version change) aside, which are the bytes core was stopped with; "backup"
+// restores the pre_update backup of the change (the journals of an earlier host release, which made no copy) by the
+// same descriptor path as backup.restore (extract, swap).
 func (o *Ops) revertDatabase(ctx context.Context, t transition) error {
 	var ex extracted
 	if t.DBRevert == dbBackup {
@@ -266,7 +267,7 @@ func (o *Ops) revertDatabase(ctx context.Context, t transition) error {
 			return err
 		}
 		defer tree.close()
-		return tree.putAsideBack(t.Aside)
+		return tree.putAsideBack(t.Aside, asideSuffix)
 	case dbBackup:
 		if err := o.swap(ex); err != nil {
 			return err
@@ -313,9 +314,6 @@ func (o *Ops) runSwitch(ctx context.Context, rc *server.RunContext, a api.Contai
 		}
 		o.note(api.CmdBackupCreate, "pre_update_backup_made", map[string]any{"backup_id": bk.BackupID, "for_version": ver, "run_id": rcID(rc)})
 		tr.BackupID = bk.BackupID
-		if !p.man.Rollback.Safe {
-			tr.DBRevert = dbBackup // the new release may migrate the database for good: a failed start restores the backup
-		}
 		if err := o.saveJournal(tr); err != nil {
 			o.removeJournal(svc)
 			return nil, fail(api.CodeUnitUnwritable, "The host could not write its journal.")
@@ -329,7 +327,23 @@ func (o *Ops) runSwitch(ctx context.Context, rc *server.RunContext, a api.Contai
 		o.removeJournal(svc)
 		return nil, err
 	}
+	// The new release may migrate core's database for good (rollback.safe=false): then core is stopped and its files are
+	// copied first, so that a failed start puts back exactly what the old release was stopped with. Every refusal of that
+	// step is made before core is stopped.
+	keep := svc == api.ServiceCore && !p.man.Rollback.Safe
+	if keep {
+		if err := o.copyRoom(); err != nil {
+			o.removeJournal(svc)
+			return nil, err
+		}
+		if err := o.stopAndCopy(ctx, rc, &tr); err != nil {
+			return nil, err
+		}
+	}
 	if err := o.writeUnitForStart(ctx, svc, want); err != nil {
+		if keep {
+			o.undoCopy(ctx, tr)
+		}
 		o.removeJournal(svc)
 		return nil, unitWriteFailure(err)
 	}
@@ -345,7 +359,7 @@ func (o *Ops) runSwitch(ctx context.Context, rc *server.RunContext, a api.Contai
 	rcLog(rc, "the new version did not become healthy; putting the previous unit back")
 	res.Healthy = false
 	var rerr error
-	if tr.DBRevert == dbBackup {
+	if tr.DBRevert != "" {
 		rctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), o.dbRevertLimit())
 		if rerr = o.revertDatabase(rctx, tr); rerr == nil {
 			rerr = o.putUnitBack(rctx, rc, svc, p.oldUnit, p.oldDigest)
@@ -363,6 +377,74 @@ func (o *Ops) runSwitch(ctx context.Context, rc *server.RunContext, a api.Contai
 	}
 	o.finishJournal(tr)
 	return nil, &server.Reverted{Code: api.CodeUnitFailed, Message: "The new version did not become healthy; the previous release was put back.", Result: res}
+}
+
+// copyRoom is the refusal of stopAndCopy, made while core still runs: every file it copies must be a regular file and
+// no leftover at a .rollback name may be anything else (core_data_invalid), and core's filesystem must hold a copy of
+// them (low_disk). The files may still grow until core stops; a copy that then does not fit fails and core is
+// started again on its untouched files.
+func (o *Ops) copyRoom() error {
+	t, err := o.openCore()
+	if err != nil {
+		return err
+	}
+	defer t.close()
+	if err := t.checkAsidable(); err != nil {
+		return refuse412(api.CodeCoreDataInvalid, "Core's data directory holds something that is not a regular file where the database, its key or a leftover of an earlier change belongs. An operator must look at it; nothing was changed.")
+	}
+	free, err := t.freeBytes()
+	if err != nil {
+		return err
+	}
+	if float64(free) < float64(t.sizeOf(asideCandidates(true)))*restoreSpaceFactor {
+		return refuse412(api.CodeLowDisk, "There is not enough free space next to core's database for a copy of it, which the update keeps until the new version runs.")
+	}
+	return nil
+}
+
+// stopAndCopy stops core and copies its database files (with the WAL, the key) to <name>.rollback: the journal names
+// them, with db_revert "aside", before the first copy, so that a host that dies from here puts them back and starts the
+// old release. On failure it starts core again on its untouched files, removes the journal and says so.
+func (o *Ops) stopAndCopy(ctx context.Context, rc *server.RunContext, tr *transition) error {
+	rcLog(rc, "stopping core to copy its database before the switch")
+	if err := o.stopCore(ctx); err != nil {
+		o.startCoreBestEffort(ctx)
+		o.removeJournal(tr.Service)
+		return fail(api.CodeUnitFailed, "Core could not be stopped; nothing was changed.")
+	}
+	t, err := o.openCore()
+	if err == nil {
+		defer t.close()
+		var names []string
+		if names, err = t.planAside(true, asideSuffix); err == nil {
+			next := *tr
+			next.DBRevert, next.Aside = dbAside, names
+			if err = o.saveJournal(next); err == nil {
+				*tr = next
+				rcLog(rc, "copying core's database")
+				err = t.copyAside(names)
+			}
+		}
+	}
+	if err != nil {
+		o.log.ErrorContext(ctx, "could not copy core's database before the switch; starting the running release again", "error", err.Error())
+		o.undoCopy(ctx, *tr)
+		o.removeJournal(tr.Service)
+		return fail(api.CodeUnitFailed, "Core's database could not be copied before the switch; the running version was started again and nothing was changed.")
+	}
+	return nil
+}
+
+// undoCopy drops the copies stopAndCopy made (the live files were never touched) and starts core again, before the
+// caller removes the journal. Best effort: a copy left behind is cleared by the next change.
+func (o *Ops) undoCopy(ctx context.Context, tr transition) {
+	if t, err := o.openCore(); err == nil {
+		if err := t.dropAside(tr.Aside, asideSuffix); err != nil {
+			o.log.WarnContext(ctx, "could not drop the copies of core's database", "error", err.Error())
+		}
+		t.close()
+	}
+	o.startCoreBestEffort(ctx)
 }
 
 // ---- container.rollback --------------------------------------------------------------------------
@@ -557,7 +639,7 @@ func (o *Ops) rollbackSteps(ctx context.Context, rc *server.RunContext, p *rollb
 		defer tree.close()
 		// Clear the stale asides, journal exactly the names about to move, and only then move them: a
 		// crash is undone for these names and no others.
-		names, err := tree.planAside(ex.HasKey)
+		names, err := tree.planAside(ex.HasKey, asideSuffix)
 		if err != nil {
 			return err
 		}
@@ -565,7 +647,7 @@ func (o *Ops) rollbackSteps(ctx context.Context, rc *server.RunContext, p *rollb
 		if err := o.saveJournal(*tr); err != nil {
 			return err
 		}
-		if err := tree.moveAside(names); err != nil {
+		if err := tree.moveAside(names, asideSuffix); err != nil {
 			return err
 		}
 		rcLog(rc, "restoring the backup into core's data")

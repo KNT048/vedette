@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"syscall"
 	"time"
 
@@ -39,6 +40,9 @@ func (o *Ops) cmdBackupRestore() server.Command {
 		Check: func(_ context.Context, a api.BackupRestoreArgs) error {
 			if err := o.coreFreeForRestore(); err != nil {
 				return err
+			}
+			if o.restoreMarked() {
+				return refuse412(api.CodeTransitionPending, "An earlier restore is still to be put back or finished; the host does that at its start. Try again later.")
 			}
 			if _, ok, err := o.lookupBackup(a.BackupID); err != nil {
 				return refuse412(api.CodeRestoreFailed, "The backup index cannot be read.")
@@ -162,13 +166,67 @@ func writeNew(path string, r io.Reader, n int64) error {
 	return nil
 }
 
+// restore.json says how far a restore got, so that a host that dies in the middle finishes it at its next start.
+// The phases, in order:
+//   - stopping: written before core is stopped; nothing of core's data has been touched.
+//   - swapping: Aside lists exactly the names about to be renamed to <name>.pre-restore (written before the first
+//     rename); from here the backup may be (partly) installed. Not seen through, so it is undone: those files come back.
+//   - packing: core is healthy on the restored data; the files set aside become the pre_restore backup.
 type restoreMarker struct {
-	PreRestoreID string    `json:"pre_restore_backup_id"`
-	BackupID     string    `json:"backup_id"`
-	StartedAt    time.Time `json:"started_at"`
+	BackupID  string    `json:"backup_id"`
+	StartedAt time.Time `json:"started_at"`
+	Phase     string    `json:"phase"`
+	Aside     []string  `json:"aside,omitempty"`
+	KeyIn     bool      `json:"key_in,omitempty"`    // the backup brings a key, installed at vedette.key
+	Schema    string    `json:"db_schema,omitempty"` // of the state set aside, as core's snapshot said, for the pre_restore manifest
+	RunID     string    `json:"run_id,omitempty"`
+}
+
+const (
+	restoreStopping = "stopping"
+	restoreSwapping = "swapping"
+	restorePacking  = "packing"
+)
+
+// valid checks a marker read back from the state directory: the names it lists are acted on by rename.
+func (m restoreMarker) valid() bool {
+	return (m.Phase == restoreStopping || m.Phase == restoreSwapping || m.Phase == restorePacking) && hexIDRE.MatchString(m.BackupID) &&
+		len(m.Aside) <= 8 && !slices.ContainsFunc(m.Aside, func(n string) bool { return !isAsideName(n) }) &&
+		(m.Schema == "" || validSchema(m.Schema)) && (m.RunID == "" || runIDRE.MatchString(m.RunID))
 }
 
 func (o *Ops) markerPath() string { return o.stateFile("restore.json") }
+
+func (o *Ops) saveMarker(m restoreMarker) error { return writeJSONAtomic(o.markerPath(), m) }
+
+func (o *Ops) removeMarker() {
+	_ = removeIfThere(o.markerPath())
+	syncDir(o.stateFile())
+}
+
+// loadMarker reads restore.json. ok is false when there is none; one that cannot be used is removed (and logged).
+func (o *Ops) loadMarker(ctx context.Context) (restoreMarker, bool) {
+	var m restoreMarker
+	if err := readJSONFile(o.markerPath(), &m); err != nil {
+		if !errors.Is(err, os.ErrNotExist) {
+			o.log.WarnContext(ctx, "restore marker is unreadable; removing it")
+			o.removeMarker()
+		}
+		return m, false
+	}
+	if !m.valid() {
+		o.log.WarnContext(ctx, "restore marker is not valid; removing it")
+		o.removeMarker()
+		return m, false
+	}
+	return m, true
+}
+
+// restoreMarked says whether a restore is still to be finished or put back (restore.json exists).
+func (o *Ops) restoreMarked() bool {
+	_, err := os.Lstat(o.markerPath())
+	return err == nil
+}
 
 // declaredSize is the sum of the member sizes the archive headers declare (already capped per
 // member by readArchive). The members are read and thrown away.
@@ -201,9 +259,12 @@ func lowSpace(free uint64, declared int64) error {
 	return nil
 }
 
-// restore is backup.restore: check, take pre_restore, stop core, swap, start, health; on failure
-// put the pre_restore copy back (status reverted). snapshot is core's snapshot of its state right
-// now, which becomes the pre_restore backup.
+// restore is backup.restore: check everything, stop core, set its files aside (rename), install the backup, start,
+// health. On failure the files set aside are renamed back (status reverted): what comes back is exactly what core
+// was stopped with, whatever it wrote after the snapshot it handed over. On success they become the pre_restore
+// backup, packed while core already runs again (no downtime for it). snapshot is core's snapshot of its state right
+// now: its schema is the early warning below, and it is the pre_restore backup's source when the files core was
+// stopped with cannot be packed as they are (packPreRestore).
 func (o *Ops) restore(ctx context.Context, rc *server.RunContext, id, snapshot string) (any, error) {
 	rec, ok, err := o.lookupBackup(id)
 	if err != nil {
@@ -224,14 +285,28 @@ func (o *Ops) restore(ctx context.Context, rc *server.RunContext, id, snapshot s
 	if err != nil {
 		return nil, err
 	}
+	return o.restoreExtracted(ctx, rc, rec, ex, snapshot, recovering)
+}
+
+// restoreExtracted is the part of restore that works on core's tree, once the backup is unpacked and checked in the
+// host's private temp directory (ex).
+func (o *Ops) restoreExtracted(ctx context.Context, rc *server.RunContext, rec backupRecord, ex extracted, snapshot string, recovering bool) (any, error) {
+	id := rec.ID
 	// The host never opens the database inside the archive or core's live one: it only compares
 	// the schema strings (the manifest the host wrote, and what core reported in its snapshot) as an
 	// early warning. Core validates the database when it starts; a refusal there fails the health
-	// check below and the previous state is put back.
-	cur, err := o.snapshotMeta(snapshot)
+	// check below and the previous state is put back. The snapshot stays open for the whole run.
+	tree, err := o.openCore()
 	if err != nil {
 		return nil, err
 	}
+	defer tree.close()
+	snap, err := o.openSnapshot(tree, snapshot, true)
+	if err != nil {
+		return nil, err
+	}
+	defer snap.close()
+	cur := snap.meta
 	if schemaNewer(ex.Manifest.DBSchema, cur.DBSchema) {
 		return nil, refuse409(api.CodeSchemaNewer, "The backup comes from a newer version of Vedette than the one running.")
 	}
@@ -240,30 +315,27 @@ func (o *Ops) restore(ctx context.Context, rc *server.RunContext, id, snapshot s
 		// archive nor this box has the key that would open them.
 		return nil, refuse412(api.CodeSecretsMissing, "The backup has no key and this box has none either.")
 	}
-	rc.Progress(15)
-
-	rc.Log("Backing up the current state first")
-	pre, err := o.createBackup(ctx, rc, "pre_restore", true, "before restore", snapshot)
-	if err != nil {
+	if err := o.restoreRoom(tree, ex, snap); err != nil {
 		return nil, err
 	}
 	rc.Progress(30)
 
-	if err := writeJSONAtomic(o.markerPath(), restoreMarker{PreRestoreID: pre.BackupID, BackupID: id, StartedAt: o.d.Now().UTC()}); err != nil {
+	m := restoreMarker{BackupID: id, StartedAt: o.d.Now().UTC(), Phase: restoreStopping, KeyIn: ex.HasKey, Schema: cur.DBSchema, RunID: rc.RunID}
+	if err := o.saveMarker(m); err != nil {
 		return nil, fail(api.CodeRestoreFailed, "The restore could not record that it started, so core was not touched.")
 	}
-	defer func() { _ = os.Remove(o.markerPath()) }()
 
 	// From here core is stopped, which is the only place the host does that (spec 6.9, 6.12). The
 	// context of the run may end meanwhile; the put-back below must still happen, so it gets its own.
 	rc.Log("Stopping core")
 	if err := o.stopCore(ctx); err != nil {
 		o.startCoreBestEffort(ctx)
+		o.removeMarker()
 		return nil, fail(api.CodeRestoreFailed, "Core could not be stopped; nothing was changed.")
 	}
 	rc.Progress(45)
-	rc.Log("Replacing the database")
-	swapErr := o.swap(ex)
+	rc.Log("Setting the current database aside and putting the backup in place")
+	swapErr := o.setAsideAndSwap(tree, &m, ex)
 	if swapErr == nil {
 		rc.Log("Starting core")
 		swapErr = o.startCoreHealthy(ctx)
@@ -272,15 +344,30 @@ func (o *Ops) restore(ctx context.Context, rc *server.RunContext, id, snapshot s
 	if swapErr != nil {
 		o.log.WarnContext(ctx, "restore failed; putting the previous state back", "error", swapErr.Error())
 		rc.Log("The restore did not work: putting the previous state back")
-		if err := o.putBack(ctx, pre.BackupID); err != nil {
+		if back, err := o.putBack(ctx, m); err != nil {
 			o.log.ErrorContext(ctx, "could not put the previous state back", "error", err.Error())
-			return nil, &server.Failure{Code: "restore_revert_failed", Message: "The restore failed and the previous state could not be put back. Core is stopped; backup " + pre.BackupID + " holds the previous state."}
+			if back { // the files are back; only core did not start on them
+				o.removeMarker()
+				return nil, &server.Failure{Code: "restore_revert_failed", Message: "The restore failed; the previous state was put back but core did not start on it."}
+			}
+			o.afterFailedPutBack(m, err)
+			return nil, &server.Failure{Code: "restore_revert_failed", Message: "The restore failed and the previous state could not be put back. Core is stopped; the previous state is in core's data directory as <name>" + preRestoreSuffix + ", and the host tries again at its next start."}
 		}
+		o.removeMarker()
 		return nil, &server.Reverted{
 			Code: api.CodeRestoreHealthFailed, Message: "The restored database did not work; the previous state was put back.",
-			Result: api.BackupRestoreResult{RestoredBackupID: id, PreRestoreBackupID: pre.BackupID, Version: rec.Version, Health: health},
+			Result: api.BackupRestoreResult{RestoredBackupID: id, Version: rec.Version, Health: health},
 		}
 	}
+	// Core runs on the restored data. A host that dies from here packs at its next start; nothing is undone.
+	m.Phase = restorePacking
+	if err := o.saveMarker(m); err != nil {
+		o.log.WarnContext(ctx, "could not record that the restore took effect", "error", err.Error())
+	}
+	rc.Progress(70)
+	rc.Log("Saving the state from before the restore as a backup")
+	preID := o.packPreRestore(ctx, rc, m, snap)
+	o.removeMarker()
 	if recovering {
 		// The way out of core_data_unrecoverable: core's data is now a backup's and core is
 		// healthy on it, so the journal that kept core's commands refused has nothing left to guard, provided the
@@ -289,14 +376,68 @@ func (o *Ops) restore(ctx context.Context, rc *server.RunContext, id, snapshot s
 		if o.reconcileCoreVersion() {
 			o.removeJournal(api.ServiceCore)
 			o.forgetRecoveryNotes(api.ServiceCore)
-			o.note(api.CmdBackupRestore, "core_data_recovered", map[string]any{"run_id": rc.RunID, "restored_backup_id": id, "pre_restore_backup_id": pre.BackupID})
+			o.note(api.CmdBackupRestore, "core_data_recovered", map[string]any{"run_id": rc.RunID, "restored_backup_id": id, "pre_restore_backup_id": preID})
 			rc.Log("The journal of the unrecoverable change was removed")
 		} else {
 			rc.Log("The unit of core pins a release that the recorded versions do not explain; the journal was kept")
 		}
 	}
 	rc.Progress(100)
-	return api.BackupRestoreResult{RestoredBackupID: id, PreRestoreBackupID: pre.BackupID, Version: ex.Manifest.Version, Health: health}, nil
+	return api.BackupRestoreResult{RestoredBackupID: id, PreRestoreBackupID: preID, Version: ex.Manifest.Version, Health: health}, nil
+}
+
+// restoreRoom is every space and shape check of a restore that can refuse, made before core is stopped: the
+// installed backup needs its size (times restoreSpaceFactor) next to the files set aside in core's tree, the
+// pre_restore backup needs twice the database in the backup directory (as backup.create), and a leftover at a
+// <name>.pre-restore name that is not a regular file is not cleared by the host (core_data_invalid).
+func (o *Ops) restoreRoom(tree *coreTree, ex extracted, snap *coreSnapshot) error {
+	if err := tree.checkAsideNames(preRestoreSuffix); err != nil {
+		return refuse412(api.CodeCoreDataInvalid, "Core's data directory holds something that is not a regular file where a leftover of an earlier restore belongs. An operator must look at it; nothing was changed.")
+	}
+	free, err := tree.freeBytes()
+	if err != nil {
+		return err
+	}
+	if err := lowSpace(free, dirSize(ex)); err != nil {
+		return err
+	}
+	db := max(snap.dbSize, tree.sizeOf([]string{coreDBFile}))
+	bfree, err := o.d.FreeBytes(o.backupDir())
+	if err != nil {
+		return err
+	}
+	if bfree < 2*uint64(db) { //nolint:gosec // a file size, never negative
+		return refuse412(api.CodeLowDisk, "There is less free space than twice the size of the database.")
+	}
+	return nil
+}
+
+// setAsideAndSwap is the file work of a restore, core stopped: what is not a regular file at a name the restore
+// replaces is cleared as the swap always did (a link removed, anything else renamed *.quarantine-*); the names
+// that are regular files are recorded in the marker and only then renamed to <name>.pre-restore; the backup is
+// installed. m.Phase says afterwards whether anything was moved (swapping) or not (stopping).
+func (o *Ops) setAsideAndSwap(t *coreTree, m *restoreMarker, ex extracted) error {
+	for _, name := range asideCandidates(ex.HasKey) {
+		if st, err := t.root.Lstat(name); err == nil && !st.Mode().IsRegular() {
+			if err := t.removeOrQuarantine(name); err != nil {
+				return err
+			}
+		}
+	}
+	names, err := t.planAside(ex.HasKey, preRestoreSuffix)
+	if err != nil {
+		return err
+	}
+	next := *m
+	next.Phase, next.Aside = restoreSwapping, names
+	if err := o.saveMarker(next); err != nil {
+		return fmt.Errorf("ops: record the names set aside: %w", err)
+	}
+	*m = next
+	if err := t.moveAside(names, preRestoreSuffix); err != nil {
+		return err
+	}
+	return o.swap(ex)
 }
 
 // coreFreeForRestore is coreFree for backup.restore: the one journal it lets through is core's own when it
@@ -358,21 +499,6 @@ func (o *Ops) coreUnrecoverable() bool {
 	return st == jOK && t.Unrecoverable
 }
 
-// snapshotMeta opens core's tree and the snapshot just long enough to read its metadata.
-func (o *Ops) snapshotMeta(snapshot string) (snapshotMeta, error) {
-	t, err := o.openCore()
-	if err != nil {
-		return snapshotMeta{}, err
-	}
-	defer t.close()
-	snap, err := o.openSnapshot(t, snapshot, false)
-	if err != nil {
-		return snapshotMeta{}, err
-	}
-	defer snap.close()
-	return snap.meta, nil
-}
-
 // swap puts the extracted database (and key, when the backup has one) in core's data directory,
 // through the root handle: files go in as core_uid:core_gid mode 0600, stale sidecars go out.
 // Core is stopped while this runs.
@@ -425,34 +551,139 @@ func dirSize(ex extracted) int64 {
 	return n
 }
 
-// putBack restores the pre_restore backup over core's data and starts core. It uses its own
-// context: the run's may already be over.
-func (o *Ops) putBack(ctx context.Context, preID string) error {
-	rec, ok, err := o.lookupBackup(preID)
-	if err != nil {
-		return fmt.Errorf("read backup index: %w", err)
-	}
-	if !ok {
-		return errors.New("pre_restore backup is not in the index")
-	}
+// putBack brings back the state core was stopped in and starts core; back says the files are in place (the error
+// is then only core's start). It uses its own context: the run's may already be over.
+func (o *Ops) putBack(ctx context.Context, m restoreMarker) (back bool, err error) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), o.d.CoreWait*2+time.Minute)
 	defer cancel()
-	tmp, err := os.MkdirTemp(o.stateFile("tmp"), "rb-")
-	if err != nil {
-		return err
-	}
-	defer func() { _ = os.RemoveAll(tmp) }()
-	ex, err := o.extract(rec, tmp)
-	if err != nil {
-		return err
-	}
 	if err := o.stopCore(ctx); err != nil {
+		return false, err
+	}
+	if err := o.putAsideFilesBack(m); err != nil {
+		return false, err
+	}
+	return true, o.startCoreHealthy(ctx)
+}
+
+// putAsideFilesBack is the file work of a put-back, core stopped. Nothing to do before anything was set aside
+// (phase stopping). Else every name the restore may have installed that was not there when core stopped goes
+// (the backup's key on a box that had none, the restored database's WAL), and each file set aside is renamed
+// back (putAsideBack). Every step can be repeated: a put-back cut short is finished by the next one.
+func (o *Ops) putAsideFilesBack(m restoreMarker) error {
+	if m.Phase != restoreSwapping {
+		return nil
+	}
+	t, err := o.openCore()
+	if err != nil {
 		return err
 	}
-	if err := o.swap(ex); err != nil {
-		return err
+	defer t.close()
+	for _, name := range asideCandidates(m.KeyIn) {
+		if !slices.Contains(m.Aside, name) {
+			if err := t.removeOrQuarantine(name); err != nil {
+				return err
+			}
+		}
 	}
-	return o.startCoreHealthy(ctx)
+	return t.putAsideBack(m.Aside, preRestoreSuffix)
+}
+
+// afterFailedPutBack keeps the marker (the next start of the host tries again) unless no retry can cure the
+// failure (a file set aside is gone or was swapped for something else): then it goes, and an audit line names the
+// files, so that a restore (the way out) is not refused for ever.
+func (o *Ops) afterFailedPutBack(m restoreMarker, err error) {
+	detail := map[string]any{"backup_id": m.BackupID, "run_id": m.RunID, "aside": m.Aside}
+	if errors.Is(err, errUnrecoverable) {
+		o.removeMarker()
+		detail["action"] = "given_up"
+	} else {
+		detail["action"] = "retry_at_start"
+	}
+	o.note(api.CmdBackupRestore, "restore_revert_failed", detail)
+}
+
+// packPreRestore turns the files the restore set aside into the pre_restore backup and then drops them. They are
+// the bytes core was stopped with; when core left a write-ahead log with content (it was killed rather than closed),
+// the database file alone is not that state, and the host never opens SQLite to merge them, so the backup is packed
+// from core's snapshot of this restore instead (snap; nil after a crash, when there is none: no backup then). Any
+// failure leaves the files where they are (the next restore clears them), is logged and audited, and gives no id:
+// the restore itself worked.
+func (o *Ops) packPreRestore(ctx context.Context, rc *server.RunContext, m restoreMarker, snap *coreSnapshot) string {
+	t, err := o.openCore()
+	if err != nil {
+		o.notPacked(ctx, m, err)
+		return ""
+	}
+	defer t.close()
+	src, closeSrc, exact, err := asideSource(t, m)
+	if err != nil {
+		o.notPacked(ctx, m, err)
+		return ""
+	}
+	defer closeSrc()
+	if !exact {
+		if snap == nil {
+			o.notPacked(ctx, m, errors.New("core left a write-ahead log with content and no snapshot of the restore is at hand"))
+			return ""
+		}
+		o.log.WarnContext(ctx, "core left a write-ahead log with content when it stopped; the pre_restore backup is packed from its snapshot of the restore")
+		rcLog(rc, "Core was not closed cleanly, so the backup of the previous state is made from its snapshot of the restore")
+		src = snap.source()
+	}
+	bk, err := o.packBackup(ctx, rc, "pre_restore", true, "before restore", src)
+	if err != nil {
+		o.notPacked(ctx, m, err)
+		return ""
+	}
+	if err := t.dropAside(m.Aside, preRestoreSuffix); err != nil {
+		o.log.WarnContext(ctx, "could not drop the files a restore set aside; they are left", "error", err.Error())
+	}
+	return bk.BackupID
+}
+
+func (o *Ops) notPacked(ctx context.Context, m restoreMarker, err error) {
+	o.log.ErrorContext(ctx, "the pre_restore backup could not be made; the files set aside are kept in core's data directory", "error", err.Error())
+	o.note(api.CmdBackupRestore, "pre_restore_not_saved", map[string]any{"backup_id": m.BackupID, "run_id": m.RunID, "aside": m.Aside})
+}
+
+// asideSource opens the files a restore set aside as a backup source: the database, and the key it was used with
+// (the one set aside when the backup brought its own, else the live one, which the restore did not touch). exact is
+// false, and nothing is opened, when the database was not set aside or a write-ahead log with content was.
+func asideSource(t *coreTree, m restoreMarker) (src backupSource, closeSrc func(), exact bool, err error) {
+	closeSrc = func() {}
+	if !slices.Contains(m.Aside, coreDBFile) {
+		return src, closeSrc, false, nil
+	}
+	if slices.Contains(m.Aside, coreDBFile+"-wal") {
+		if st, err := t.root.Lstat(coreDBFile + "-wal" + preRestoreSuffix); err != nil || st.Size() > 0 {
+			return src, closeSrc, false, nil
+		}
+	}
+	db, size, err := t.openFile(coreDBFile+preRestoreSuffix, maxDBBytes)
+	if err != nil {
+		return src, closeSrc, false, err
+	}
+	src = backupSource{schema: m.Schema, db: db, dbSize: size}
+	closeSrc = func() { _ = db.Close() }
+	keyName := coreKeyFile
+	if m.KeyIn {
+		keyName = ""
+		if slices.Contains(m.Aside, coreKeyFile) {
+			keyName = coreKeyFile + preRestoreSuffix
+		}
+	}
+	if keyName != "" {
+		key, ksize, err := t.openFile(keyName, maxKeyBytes)
+		switch {
+		case err == nil:
+			src.key, src.keySize = key, ksize
+			closeSrc = func() { _ = db.Close(); _ = key.Close() }
+		case !errors.Is(err, errNotFound):
+			closeSrc()
+			return backupSource{}, func() {}, false, err
+		}
+	}
+	return src, closeSrc, true, nil
 }
 
 // stopCore stops core's unit and waits until it is not active.
@@ -502,29 +733,96 @@ func (o *Ops) startCoreBestEffort(ctx context.Context) {
 	_, _, _ = o.exec(ctx, binSystemctl, "start", o.cfg.CoreUnit)
 }
 
-// recoverRestore runs at host start-up. A marker file means a restore was cut short (the host
-// died between stopping core and finishing): if core is not running, the pre_restore backup is put
-// back and core started; if it is running, the marker is only cleared. Both are audited.
+// recoverRestore runs at host start-up, before READY. restore.json means a restore was cut short (the host died):
+//   - stopping: nothing of core's data was touched; core is started after READY.
+//   - swapping: the restore was not seen through, so it is undone: core is stopped and the files set aside are
+//     renamed back now (file work only; a failure keeps the marker for the next start), core is started after READY.
+//   - packing: core runs (or will run) on the restored data; the pre_restore backup is packed after READY.
+//
+// Core's unit is After=vedette-host, so it is never started from here (a synchronous start would wait for this very
+// start); stopping it does not wait. Every outcome is audited.
 func (o *Ops) recoverRestore(ctx context.Context) {
-	var m restoreMarker
-	if err := readJSONFile(o.markerPath(), &m); err != nil {
-		if !errors.Is(err, os.ErrNotExist) {
-			o.log.WarnContext(ctx, "restore marker is unreadable; removing it")
-			_ = os.Remove(o.markerPath())
+	m, ok := o.loadMarker(ctx)
+	if !ok {
+		return
+	}
+	if o.cfg.CoreUnit == "" {
+		o.removeMarker()
+		return
+	}
+	detail := map[string]any{"backup_id": m.BackupID, "run_id": m.RunID, "phase": m.Phase}
+	switch m.Phase {
+	case restorePacking:
+		o.setRestoreAfterReady(&m, false)
+		return
+	case restoreSwapping:
+		rctx, cancel := context.WithTimeout(ctx, o.d.CoreWait+time.Minute)
+		err := o.stopCore(rctx)
+		cancel()
+		if err == nil {
+			err = o.putAsideFilesBack(m)
 		}
+		if err != nil {
+			o.log.ErrorContext(ctx, "could not recover an interrupted restore", "error", err.Error())
+			detail["aside"] = m.Aside
+			o.note(api.CmdBackupRestore, "restore_recovery_failed", detail)
+			if errors.Is(err, errUnrecoverable) {
+				o.removeMarker()
+			}
+			return
+		}
+		detail["action"] = "reverted"
+	default:
+		detail["action"] = "none"
+	}
+	o.removeMarker()
+	o.setRestoreAfterReady(nil, true)
+	o.note(api.CmdBackupRestore, "restore_interrupted", detail)
+}
+
+// setRestoreAfterReady leaves to AfterReady what a restore the host died in still needs: core started, or the
+// pre_restore backup packed (the marker stays until it is).
+func (o *Ops) setRestoreAfterReady(pack *restoreMarker, start bool) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.restorePack, o.restoreStart = pack, start
+}
+
+// finishRestoreAfterReady is the part of recoverRestore that needs the host READY, under the write lock like a run
+// (retried while a command holds it): start core, or pack the pre_restore backup and remove the marker.
+func (o *Ops) finishRestoreAfterReady(ctx context.Context, l Locker) {
+	o.mu.Lock()
+	pack, start := o.restorePack, o.restoreStart
+	o.restorePack, o.restoreStart = nil, false
+	o.mu.Unlock()
+	if pack == nil && !start {
 		return
 	}
-	defer func() { _ = os.Remove(o.markerPath()) }()
-	rctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
-	defer cancel()
-	if o.cfg.CoreUnit == "" || o.coreActive(rctx) {
-		o.note(api.CmdBackupRestore, "restore_interrupted", map[string]any{"action": "none", "backup_id": m.BackupID})
-		return
+	give := time.Now().Add(afterReadyGiveUp)
+	for ctx.Err() == nil {
+		err := l.WithWriteLock(ctx, func(ctx context.Context) {
+			if start {
+				sctx, cancel := context.WithTimeout(ctx, o.d.CoreWait+o.d.HealthSettle+time.Minute)
+				if err := o.startCoreHealthy(sctx); err != nil {
+					o.log.ErrorContext(ctx, "core did not start again after an interrupted restore", "error", err.Error())
+					o.note(api.CmdBackupRestore, "restore_recovery_failed", map[string]any{"action": "start_core"})
+				}
+				cancel()
+			}
+			if pack != nil {
+				id := o.packPreRestore(ctx, nil, *pack, nil)
+				o.removeMarker()
+				o.note(api.CmdBackupRestore, "restore_interrupted", map[string]any{"backup_id": pack.BackupID, "run_id": pack.RunID, "phase": pack.Phase, "action": "packed", "pre_restore_backup_id": id})
+			}
+		})
+		if !errors.Is(err, server.ErrWriteBusy) {
+			if err != nil {
+				o.log.ErrorContext(ctx, "could not take the write lock to finish an interrupted restore", "error", err.Error())
+			}
+			return
+		}
+		if time.Now().After(give) || !o.d.Sleep(ctx, afterReadyRetry) {
+			return
+		}
 	}
-	if err := o.putBack(ctx, m.PreRestoreID); err != nil {
-		o.log.ErrorContext(ctx, "could not recover an interrupted restore", "error", err.Error())
-		o.note(api.CmdBackupRestore, "restore_recovery_failed", map[string]any{"backup_id": m.BackupID, "pre_restore_backup_id": m.PreRestoreID})
-		return
-	}
-	o.note(api.CmdBackupRestore, "restore_interrupted", map[string]any{"action": "reverted", "backup_id": m.BackupID, "pre_restore_backup_id": m.PreRestoreID})
 }

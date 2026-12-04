@@ -55,7 +55,8 @@ var (
 	coreFileRE        = `(vedette\.db(-wal|-shm|-journal)?|vedette\.key)`
 	rollbackFileRE    = regexp.MustCompile(`^` + coreFileRE + `\.rollback$`)
 	replacedFileRE    = regexp.MustCompile(`^` + coreFileRE + `\.replaced-[0-9]+$`)
-	quarantineEntryRE = regexp.MustCompile(`^` + coreFileRE + `(\.rollback)?\.quarantine-[0-9]+$`)
+	preRestoreFileRE  = regexp.MustCompile(`^` + coreFileRE + `\.pre-restore$`) // what a restore set aside and could not put back or pack
+	quarantineEntryRE = regexp.MustCompile(`^` + coreFileRE + `(\.rollback|\.pre-restore)?\.quarantine-[0-9]+$`)
 )
 
 // recoverState is the progress of -use rollback, kept in the (root-owned) journal of core before the first rename.
@@ -354,7 +355,7 @@ func (t *coreTree) listing(aside []string) (others []recoverEntry, note string) 
 	for _, e := range ents {
 		n := e.Name()
 		isRB := rollbackFileRE.MatchString(n) && !slices.Contains(aside, strings.TrimSuffix(n, asideSuffix))
-		if !isRB && !quarantineEntryRE.MatchString(n) && !replacedFileRE.MatchString(n) {
+		if !isRB && !quarantineEntryRE.MatchString(n) && !replacedFileRE.MatchString(n) && !preRestoreFileRE.MatchString(n) {
 			continue
 		}
 		st, lerr := t.root.Lstat(n)

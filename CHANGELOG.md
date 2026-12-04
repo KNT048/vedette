@@ -4,13 +4,13 @@ All notable changes to Vedette are recorded here. Format: [Keep a Changelog](htt
 
 ## [Unreleased]
 
-## [1.1.0] - 2026-12-04
+## [1.1.1] - 2026-12-04
 
-Published on the stable channel. Boxes on 1.0.0 update in place from Settings → Updates.
+Published on the stable channel. Boxes on 1.0.0 update in place from Settings → Updates. 1.1.0 was tagged but never published: its build stopped at the vulnerability check of the release images, so 1.1.1 is the first release of the 1.1 line and carries everything below.
 
 ### Upgrade notes
-- Boxes on 1.0.0 are offered 1.1.0 under Settings → Updates. Boxes on 0.1.1 to 0.1.10 that follow the beta channel move to Stable first (Settings → Updates → Settings → Software channel → Stable) and then update straight to 1.1.0.
-- Rolling back from 1.1.0 to the previous release restores the database backup taken just before the update: what changed after the update is lost.
+- Boxes on 1.0.0 are offered 1.1.1 under Settings → Updates. Boxes on 0.1.1 to 0.1.10 that follow the beta channel move to Stable first (Settings → Updates → Settings → Software channel → Stable) and then update straight to 1.1.1.
+- Rolling back from 1.1.1 to the previous release restores the database backup taken just before the update: what changed after the update is lost.
 - Spamhaus DROP is now on by default. On a box where it was never turned on and never fetched, the update turns it on: the box then fetches the list from spamhaus.org once a day. Turn it off under Settings → Feeds.
 - Checks that read "affected" from the text of an advisory page are dropped once at the update and read again, by the box alone, with the reading that keeps to what the page says of that CVE (see Fixed). Some findings and Not decided CVEs can change after the first match.
 
@@ -34,6 +34,9 @@ Published on the stable channel. Boxes on 1.0.0 update in place from Settings �
 - A Windows machine's first report through the agent is stored whole; before, the device approval was asked again at each request during its first hour.
 - The match of a large device (hundreds of programs, more than a thousand open findings) no longer runs out of time.
 - A device that has to close thousands of findings in one match (for example after its running kernel was first reported) closes them instead of failing at every try.
+
+### Security
+- The scan and honeypot images carry OpenSSL 3.5.10 (Debian 3.5.10-1~deb13u1), which fixes CVE-2026-107494 and CVE-2026-124709. The Debian base image the release is built on did not carry it yet, so the update is laid over the base, checked by version and SHA-256.
 
 ## [1.0.0] - 2026-12-02
 
@@ -238,8 +241,8 @@ First public beta, for testing on a lab or spare box, not for production. Instal
 - SPAN capture and the offline update bundle are not in this beta.
 - Zalo personal is experimental.
 
-[Unreleased]: https://github.com/KNT048/vedette/compare/v1.1.0...HEAD
-[1.1.0]: https://github.com/KNT048/vedette/releases/tag/v1.1.0
+[Unreleased]: https://github.com/KNT048/vedette/compare/v1.1.1...HEAD
+[1.1.1]: https://github.com/KNT048/vedette/releases/tag/v1.1.1
 [1.0.0]: https://github.com/KNT048/vedette/releases/tag/v1.0.0
 [0.1.10]: https://github.com/KNT048/vedette/releases/tag/v0.1.10
 [0.1.9]: https://github.com/KNT048/vedette/releases/tag/v0.1.9

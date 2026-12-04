@@ -43,7 +43,7 @@ curl -fsSLO https://github.com/KNT048/vedette/releases/latest/download/install.s
 sudo sh install.sh
 ```
 
-Each `install.sh` installs the release it comes from. To install one release in particular, use its own address, for example `https://github.com/KNT048/vedette/releases/download/v1.1.0/install.sh`.
+Each `install.sh` installs the release it comes from. To install one release in particular, use its own address, for example `https://github.com/KNT048/vedette/releases/download/v1.1.1/install.sh`.
 
 **2. Open the address it prints**, `https://<address of the machine>:8443`. The certificate is self-signed: accept it once.
 
@@ -59,7 +59,7 @@ curl -fsSLO https://github.com/KNT048/vedette/releases/latest/download/install.s
 minisign -Vm install.sh -P RWTQSA1VTnZ4e4eM2iBmUKE1/t5l9pmrScK2+wR/EohjSfFEZQ8VwT/m
 ```
 
-It must print `Trusted comment: file:install.sh version:` followed by the release you meant to install (for example `version:1.1.0`). The script itself carries the checksum of the package it installs, and the container images are checked against signing keys built into Vedette before anything starts.
+It must print `Trusted comment: file:install.sh version:` followed by the release you meant to install (for example `version:1.1.1`). The script itself carries the checksum of the package it installs, and the container images are checked against signing keys built into Vedette before anything starts.
 </details>
 
 <details>

@@ -37,7 +37,7 @@ func TestScanningOffDuringDrainKeepsTheQueue(t *testing.T) {
 				},
 				ScopeConfirmed: true,
 			})
-			s.idle() // the module has read the new settings before its next device
+			s.idleWithin(ctx) // the module has read the new settings before its next device
 			return err
 		}
 		return nil

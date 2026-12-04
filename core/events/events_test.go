@@ -55,10 +55,16 @@ func (e *env) idle() {
 	}
 }
 
-func (e *env) count(q string, args ...any) int {
+// advance moves a synctest bubble's clock by d and lets every goroutine run until it waits again.
+func advance(d time.Duration) {
+	<-time.After(d)
+	synctest.Wait()
+}
+
+func (e *env) count(q string) int {
 	e.t.Helper()
 	var n int
-	if err := e.db.Reader().QueryRowContext(e.t.Context(), q, args...).Scan(&n); err != nil {
+	if err := e.db.Reader().QueryRowContext(e.t.Context(), q).Scan(&n); err != nil {
 		e.t.Fatal(err)
 	}
 	return n
@@ -354,7 +360,7 @@ func TestTheLogIsCleanedUpToTheSlowestLiveSubscriber(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		time.Sleep(2 * time.Minute) // the bubble's clock: past one cleanup period
+		advance(2 * time.Minute) // the bubble's clock: past one cleanup period
 		if err := e.change(ev("honeypot.hit.created", "wake")); err != nil {
 			t.Fatal(err)
 		}
@@ -362,17 +368,17 @@ func TestTheLogIsCleanedUpToTheSlowestLiveSubscriber(t *testing.T) {
 		if n := e.count(`SELECT min(seq) FROM core_event_log`); n != 2 {
 			t.Fatalf("the oldest row kept is %d, want 2 (the slow subscriber's first unfinished one)", n)
 		}
-		time.Sleep(25 * time.Hour) // the stuck row is given up
+		advance(25 * time.Hour) // the stuck row is given up
 		if err := e.change(ev("honeypot.hit.created", "later")); err != nil {
 			t.Fatal(err)
 		}
 		e.idle()
-		time.Sleep(2 * time.Minute)
+		advance(2 * time.Minute)
 		if err := e.change(ev("honeypot.hit.created", "last")); err != nil {
 			t.Fatal(err)
 		}
 		e.idle()
-		time.Sleep(2 * time.Minute)
+		advance(2 * time.Minute)
 		synctest.Wait()
 		if n := e.count(`SELECT count(*) FROM core_event_log`); n > 1 {
 			t.Fatalf("%d rows left in the log once every subscriber passed them, want at most the last", n)

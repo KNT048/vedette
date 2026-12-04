@@ -28,7 +28,7 @@ func notifyTables(e *env) string {
 	_ = rows.Close()
 	var b strings.Builder
 	for _, tb := range tables {
-		r, err := e.db.Reader().QueryContext(e.ctx(), `SELECT * FROM `+tb+` ORDER BY 1`) //nolint:gosec // a table name read from the schema above
+		r, err := e.db.Reader().QueryContext(e.ctx(), `SELECT * FROM `+tb+` ORDER BY 1`)
 		if err != nil {
 			e.t.Fatal(err)
 		}

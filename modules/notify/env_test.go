@@ -196,13 +196,19 @@ func (b *testBus) Publish(ctx context.Context, evs ...events.Event) error {
 	if err := b.Bus.Publish(ctx, evs...); err != nil {
 		return err
 	}
-	b.idle()
+	b.idleWithin(ctx)
 	return nil
 }
 
 func (b *testBus) idle() {
 	b.t.Helper()
-	ctx, cancel := context.WithTimeout(store.Detach(b.t.Context()), 30*time.Second)
+	b.idleWithin(b.t.Context())
+}
+
+// idleWithin waits until every subscriber handled what was written, at most 30 seconds or until ctx ends.
+func (b *testBus) idleWithin(ctx context.Context) {
+	b.t.Helper()
+	ctx, cancel := context.WithTimeout(store.Detach(ctx), 30*time.Second)
 	defer cancel()
 	if err := b.Idle(ctx); err != nil {
 		b.t.Fatal(err)
@@ -210,9 +216,9 @@ func (b *testBus) idle() {
 }
 
 // on subscribes fn to names as a test's own reader (a hint).
-func (b *testBus) on(names []string, fn events.Handler) func() {
+func (b *testBus) on(names []string, fn events.Handler) {
 	b.next++
-	return b.Subscribe(events.Subscriber{Name: fmt.Sprintf("test.%d", b.next), Events: names, ReconciledBy: events.AtStart, Handle: fn})
+	b.Subscribe(events.Subscriber{Name: fmt.Sprintf("test.%d", b.next), Events: names, ReconciledBy: events.AtStart, Handle: fn})
 }
 
 func newEnv(t *testing.T, opts ...func(*notify.Config)) *env {

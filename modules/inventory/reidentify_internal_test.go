@@ -63,15 +63,19 @@ func newBoxStart(t *testing.T) *boxStart {
 
 // AddTx records e once tx commits (the event log's rule).
 func (b *boxStart) AddTx(_ context.Context, tx *sql.Tx, e Event) error {
-	b.db.AfterCommit(tx, func() { _ = b.Publish(context.Background(), e) })
+	b.db.AfterCommit(tx, func() { b.record(e) })
 	return nil
 }
 
 func (b *boxStart) Publish(_ context.Context, evs ...Event) error {
+	b.record(evs...)
+	return nil
+}
+
+func (b *boxStart) record(evs ...Event) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	b.events = append(b.events, evs...)
-	return nil
 }
 
 // start is a start of a build: old is the older catalogue (identifyOld), else this build's.

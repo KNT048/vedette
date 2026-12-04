@@ -187,17 +187,16 @@ func TestWiringDurableReadersHandleAnEventTwiceAsOnce(t *testing.T) {
 func TestEventLogWritesPerAction(t *testing.T) {
 	t.Parallel()
 	s := newStack(t)
-	ctx := t.Context()
 	s.idle()
-	measure := func(what string, max int64, act func()) {
+	measure := func(what string, most int64, act func()) {
 		t.Helper()
 		before := s.d.Bus.Writes()
 		act()
 		s.idle()
 		n := s.d.Bus.Writes() - before
 		t.Logf("%s: %d transactions of the event log", what, n)
-		if n > max {
-			t.Errorf("%s: %d transactions of the event log, want at most %d", what, n, max)
+		if n > most {
+			t.Errorf("%s: %d transactions of the event log, want at most %d", what, n, most)
 		}
 	}
 	var id string
@@ -210,13 +209,13 @@ func TestEventLogWritesPerAction(t *testing.T) {
 	measure("an agent's software list", 1, func() {
 		items := []inventory.SoftwareItem{{Vendor: "Fortinet", Product: "FortiOS", Version: "7.2.5", Confidence: 0.9, KevKeys: []string{"Fortinet|FortiOS"}},
 			{Vendor: "OpenBSD", Product: "OpenSSH", Version: "9.6", Confidence: 0.9}}
-		if err := s.d.Inventory.UpsertSoftware(ctx, id, items, "osquery"); err != nil {
+		if err := s.d.Inventory.UpsertSoftware(t.Context(), id, items, "osquery"); err != nil {
 			t.Fatal(err)
 		}
 	})
 	measure("a KEV entry of a feeds pull", 4, func() {
 		s.kev("CVE-2026-4201", "Fortinet", "FortiOS")
-		if err := s.publish(ctx, events.Event{Name: feeds.EventNewKEV, Data: feeds.NewKEVEvent{CVE: "CVE-2026-4201", Vendor: "Fortinet", Product: "FortiOS"}}); err != nil {
+		if err := s.publish(t.Context(), events.Event{Name: feeds.EventNewKEV, Data: feeds.NewKEVEvent{CVE: "CVE-2026-4201", Vendor: "Fortinet", Product: "FortiOS"}}); err != nil {
 			t.Fatal(err)
 		}
 	})

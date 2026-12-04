@@ -1570,7 +1570,7 @@ func buildServices(ctx context.Context, d *deps) error {
 	}
 	registerLogSources(d)
 	registerLifecycle(d, notifySvc, fs)
-	subscribe(*d)
+	subscribe(*d) //nolint:contextcheck // the readers live as long as the bus (main's context, given to events.NewBus), not this build
 	return nil
 }
 

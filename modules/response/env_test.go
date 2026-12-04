@@ -567,7 +567,7 @@ func (b *testBus) send(ctx context.Context, evs ...events.Event) error {
 	if err := b.Bus.Publish(ctx, evs...); err != nil {
 		return err
 	}
-	wctx, cancel := context.WithTimeout(store.Detach(b.t.Context()), 30*time.Second)
+	wctx, cancel := context.WithTimeout(store.Detach(ctx), 30*time.Second)
 	defer cancel()
 	return b.Idle(wctx)
 }

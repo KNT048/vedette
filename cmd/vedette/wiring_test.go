@@ -46,16 +46,16 @@ type stack struct {
 // idle waits until every reader of the event log handled what was written (a request's events are handled after it answered).
 func (s *stack) idle() {
 	s.t.Helper()
-	idleBus(s.t, s.d.Bus)
+	s.idleWithin(s.t.Context())
 }
 
-// idleBus waits until every reader of bus handled what was written.
-func idleBus(t *testing.T, bus *events.Bus) {
-	t.Helper()
-	ctx, cancel := context.WithTimeout(store.Detach(t.Context()), time.Minute)
+// idleWithin is idle for code that has a context of its own (a handler, a request): the wait is bounded by it and by a minute.
+func (s *stack) idleWithin(ctx context.Context) {
+	s.t.Helper()
+	ctx, cancel := context.WithTimeout(store.Detach(ctx), time.Minute)
 	defer cancel()
-	if err := bus.Idle(ctx); err != nil {
-		t.Fatal(err)
+	if err := s.d.Bus.Idle(ctx); err != nil {
+		s.t.Fatal(err)
 	}
 }
 
@@ -64,7 +64,7 @@ func (s *stack) publish(ctx context.Context, evs ...events.Event) error {
 	if err := s.d.Bus.Publish(ctx, evs...); err != nil {
 		return err
 	}
-	s.idle()
+	s.idleWithin(ctx)
 	return nil
 }
 

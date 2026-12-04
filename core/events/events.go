@@ -45,13 +45,13 @@ const DefaultTimeout = time.Minute
 const AtStart = "start"
 
 const (
-	pageSize   = 200
-	maxData    = 256 << 10 // bytes of one event's JSON
-	saveEvery  = time.Minute
-	skipAfter  = 24 * time.Hour
-	backoffMin = time.Second
-	backoffMax = 5 * time.Minute
-	stopWait   = 10 * time.Second
+	pageSize       = 200
+	maxData        = 256 << 10 // bytes of one event's JSON
+	saveEvery      = time.Minute
+	skipAfter      = 24 * time.Hour
+	backoffFirst   = time.Second
+	backoffLongest = 5 * time.Minute
+	stopWait       = 10 * time.Second
 )
 
 // ErrInvalid is wrapped by Publish and AddTx when the event name is malformed or its data cannot be stored.
@@ -139,11 +139,11 @@ func WithClock(now func() time.Time) Option {
 	}
 }
 
-// SettleAfterCommit makes a transaction that wrote events wait, once it committed, until every subscriber handled them (at most max),
+// SettleAfterCommit makes a transaction that wrote events wait, once it committed, until every subscriber handled them (at most limit),
 // unless it is a handler's own: the effects of a change are then there when the code that made it goes on. For tests that read those
 // effects right after; the box never waits.
-func SettleAfterCommit(max time.Duration) Option {
-	return func(b *Bus) { b.settle = max }
+func SettleAfterCommit(limit time.Duration) Option {
+	return func(b *Bus) { b.settle = limit }
 }
 
 // Bus writes events to the log and runs the subscribers.
@@ -362,7 +362,7 @@ func (b *Bus) AddTx(ctx context.Context, tx *sql.Tx, e Event) error {
 			sctx, cancel := context.WithTimeout(store.Detach(ctx), b.settle)
 			defer cancel()
 			if err := b.handled(sctx, e.Name, seq); err != nil {
-				b.log.Warn("events: the subscribers did not settle", "event", e.Name, "error", err)
+				b.log.WarnContext(sctx, "events: the subscribers did not settle", "event", e.Name, "error", err)
 			}
 		})
 	}
@@ -522,20 +522,20 @@ func (b *Bus) Redeliver(name string) {
 // longer holds rows in the log. main calls it once the wiring is done.
 func (b *Bus) Retire(ctx context.Context) error {
 	b.mu.Lock()
-	var keep []any
+	keep := []string{} // "[]", not "null": no subscriber now drops every stored place
 	for _, s := range b.subs {
 		if s.Durable {
 			keep = append(keep, s.Name)
 		}
 	}
 	b.mu.Unlock()
-	q := `DELETE FROM core_event_cursor`
-	if len(keep) > 0 {
-		q += ` WHERE subscriber NOT IN (?` + strings.Repeat(", ?", len(keep)-1) + `)`
+	names, err := json.Marshal(keep)
+	if err != nil {
+		return fmt.Errorf("events: retire old subscribers: %w", err)
 	}
 	b.writes.Add(1)
 	return b.db.Write(ctx, func(tx *sql.Tx) error {
-		res, err := tx.ExecContext(ctx, q, keep...)
+		res, err := tx.ExecContext(ctx, `DELETE FROM core_event_cursor WHERE subscriber NOT IN (SELECT value FROM json_each(?))`, string(names))
 		if err != nil {
 			return fmt.Errorf("events: retire old subscribers: %w", err)
 		}
@@ -604,7 +604,7 @@ func Claim(ctx context.Context, tx *sql.Tx) (bool, error) {
 func (b *Bus) run(ctx context.Context, s *sub) {
 	defer b.wg.Done()
 	defer close(s.done)
-	defer b.final(s)
+	defer b.final(ctx, s)
 	for ctx.Err() == nil {
 		if s.Durable && s.saved.Load() < 0 {
 			if err := b.load(ctx, s); err != nil {
@@ -659,7 +659,7 @@ func (b *Bus) wait(ctx context.Context, s *sub) bool {
 
 // pause waits the backoff after a failure; false when ctx ended.
 func (b *Bus) pause(ctx context.Context, s *sub, err error) bool {
-	s.backoff = min(max(2*s.backoff, backoffMin), backoffMax)
+	s.backoff = min(max(2*s.backoff, backoffFirst), backoffLongest)
 	b.log.WarnContext(ctx, "event subscriber failed, trying again", "subscriber", s.Name, "error", err, "retry_in", s.backoff)
 	t := time.NewTimer(s.backoff)
 	defer t.Stop()
@@ -686,20 +686,15 @@ func (b *Bus) load(ctx context.Context, s *sub) error {
 	return nil
 }
 
-type row struct {
-	Delivery
-	wanted bool
-}
-
-func (b *Bus) page(ctx context.Context, after int64) ([]row, error) {
+func (b *Bus) page(ctx context.Context, after int64) ([]Delivery, error) {
 	rows, err := b.db.Reader().QueryContext(ctx, `SELECT seq, name, at, baseline, data FROM core_event_log WHERE seq > ? ORDER BY seq LIMIT ?`, after, pageSize)
 	if err != nil {
 		return nil, fmt.Errorf("events: read the log: %w", err)
 	}
 	defer func() { _ = rows.Close() }()
-	var out []row
+	var out []Delivery
 	for rows.Next() {
-		var r row
+		var r Delivery
 		var at, data string
 		if err := rows.Scan(&r.Seq, &r.Name, &at, &r.Baseline, &data); err != nil {
 			return nil, fmt.Errorf("events: read the log: %w", err)
@@ -726,7 +721,7 @@ func (b *Bus) step(ctx context.Context, s *sub) (more bool, err error) {
 	var wanted []Delivery
 	for _, r := range rows {
 		if s.names[r.Name] {
-			wanted = append(wanted, r.Delivery)
+			wanted = append(wanted, r)
 		}
 	}
 	end := rows[len(rows)-1].Seq
@@ -953,14 +948,14 @@ func (b *Bus) pruneDue(ctx context.Context) error {
 }
 
 // final stores a durable subscriber's place once it stops, with a short budget of its own (the bus's context has ended).
-func (b *Bus) final(s *sub) {
+func (b *Bus) final(ctx context.Context, s *sub) {
 	if !s.Durable || s.saved.Load() < 0 || s.pos.Load() <= s.saved.Load() {
 		return
 	}
-	ctx, cancel := context.WithTimeout(store.Detach(b.ctx), 2*time.Second)
+	fctx, cancel := context.WithTimeout(store.Detach(ctx), 2*time.Second)
 	defer cancel()
-	if err := b.store(ctx, s, s.pos.Load(), b.now()); err != nil {
-		b.log.WarnContext(ctx, "events: storing a subscriber's place at stop failed; it reads its last events again at the next start",
+	if err := b.store(fctx, s, s.pos.Load(), b.now()); err != nil {
+		b.log.WarnContext(fctx, "events: storing a subscriber's place at stop failed; it reads its last events again at the next start",
 			"subscriber", s.Name, "error", err)
 	}
 }

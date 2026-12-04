@@ -26,17 +26,22 @@ type recorder struct {
 
 func (r *recorder) AddTx(_ context.Context, tx *sql.Tx, e inventory.Event) error {
 	if r.db == nil {
-		return r.Publish(context.Background(), e)
+		r.record(e)
+		return nil
 	}
-	r.db.AfterCommit(tx, func() { _ = r.Publish(context.Background(), e) })
+	r.db.AfterCommit(tx, func() { r.record(e) })
 	return nil
 }
 
 func (r *recorder) Publish(_ context.Context, evs ...inventory.Event) error {
+	r.record(evs...)
+	return nil
+}
+
+func (r *recorder) record(evs ...inventory.Event) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.events = append(r.events, evs...)
-	return nil
 }
 
 func (r *recorder) named(name string) []inventory.Event {

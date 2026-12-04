@@ -182,9 +182,9 @@ type pubs struct {
 	list []honeypot.Event
 }
 
-func (p *pubs) Publish(_ context.Context, e honeypot.Event) error {
+func (p *pubs) Publish(_ context.Context, evs ...honeypot.Event) error {
 	p.mu.Lock()
-	p.list = append(p.list, e)
+	p.list = append(p.list, evs...)
 	p.mu.Unlock()
 	return nil
 }
@@ -438,9 +438,11 @@ type fakeBus struct {
 	fns   []events.Handler
 }
 
-func (b *fakeBus) Subscribe(name string, fn events.Handler) func() {
-	b.names = append(b.names, name)
-	b.fns = append(b.fns, fn)
+func (b *fakeBus) Subscribe(s events.Subscriber) func() {
+	for _, name := range s.Events {
+		b.names = append(b.names, name)
+		b.fns = append(b.fns, s.Handle)
+	}
 	return func() {}
 }
 

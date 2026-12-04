@@ -18,16 +18,17 @@ import (
 
 const hour = time.Hour
 
-// effects are the things to do after a transaction committed: events on the bus and notices to the alert channels.
+// effects are the things to do after a transaction committed: events for the event log and notices to the alert channels.
 type effects struct {
-	ob    events.Outbox
+	evs   []events.Event
 	after []func(ctx context.Context)
 }
 
+func (e *effects) add(ev events.Event)               { e.evs = append(e.evs, ev) }
 func (e *effects) later(f func(ctx context.Context)) { e.after = append(e.after, f) }
 
 func (s *Service) run(ctx context.Context, e *effects) {
-	s.flush(ctx, &e.ob)
+	s.announce(ctx, e.evs)
 	for _, f := range e.after {
 		f(context.WithoutCancel(ctx))
 	}
@@ -308,7 +309,7 @@ func (s *Service) checkBreaker(ctx context.Context, tx *sql.Tx, st *Settings, ad
 	if err := s.step(ctx, tx, "response.breaker", "response", LogBreaker, detail, "system"); err != nil {
 		return false, err
 	}
-	fx.ob.Add(events.Event{Name: EventBreakerTripped, Data: BreakerEvent{MaxPerHour: st.BreakerMaxPerHour, TrippedAt: *st.BreakerTrippedAt}})
+	fx.add(events.Event{Name: EventBreakerTripped, Data: BreakerEvent{MaxPerHour: st.BreakerMaxPerHour, TrippedAt: *st.BreakerTrippedAt}})
 	fx.later(func(ctx context.Context) { s.message(ctx, "brk-"+*st.BreakerTrippedAt, "Response paused", detail) })
 	return true, nil
 }

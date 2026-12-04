@@ -21,12 +21,21 @@ import (
 type recorder struct {
 	mu     sync.Mutex
 	events []inventory.Event
+	db     *store.DB // set: an event of a write is kept once the write commits, as the event log announces it
 }
 
-func (r *recorder) Publish(_ context.Context, e inventory.Event) error {
+func (r *recorder) AddTx(_ context.Context, tx *sql.Tx, e inventory.Event) error {
+	if r.db == nil {
+		return r.Publish(context.Background(), e)
+	}
+	r.db.AfterCommit(tx, func() { _ = r.Publish(context.Background(), e) })
+	return nil
+}
+
+func (r *recorder) Publish(_ context.Context, evs ...inventory.Event) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.events = append(r.events, e)
+	r.events = append(r.events, evs...)
 	return nil
 }
 
@@ -89,7 +98,7 @@ func withBox(b inventory.BoxPackages) opt { return func(c *inventory.Config) { c
 func newEnv(t *testing.T, opts ...opt) *env {
 	t.Helper()
 	db := storetest.Migrated(t, storetest.Migration{Module: "core", FS: core.Migrations}, storetest.Migration{Module: "inventory", FS: inventory.Migrations})
-	e := &env{t: t, db: db, ev: &recorder{}, now: time.Date(2026, 11, 9, 10, 0, 0, 0, time.UTC), findg: fakeFindings{}}
+	e := &env{t: t, db: db, ev: &recorder{db: db}, now: time.Date(2026, 11, 9, 10, 0, 0, 0, time.UTC), findg: fakeFindings{}}
 	cfg := inventory.Config{DB: db, Audit: audit.New(nil), Events: e.ev, Findings: e.findg, Clock: func() time.Time { return e.now }}
 	for _, o := range opts {
 		o(&cfg)

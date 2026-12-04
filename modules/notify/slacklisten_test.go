@@ -318,8 +318,9 @@ func newSLEnv(t *testing.T, opts ...func(*notify.Config)) *slEnv {
 	sl, dec := newFakeSlack(t), &recDecisions{res: notify.DecisionResult{Status: "approved", Message: "Approved. Block 203.0.113.9 is being run."}}
 	opts = append([]func(*notify.Config){func(c *notify.Config) { c.HTTPClient = sl.client(); c.Decisions = dec }}, opts...)
 	se := &slEnv{env: newEnv(t, opts...), sl: sl, dec: dec, decided: make(chan map[string]string, 16)}
-	se.bus.Subscribe("notify.approval.decided", func(_ context.Context, ev events.Event) error {
-		m, _ := ev.Data.(map[string]string)
+	se.bus.on([]string{"notify.approval.decided"}, func(_ context.Context, ev events.Event) error {
+		var m map[string]string
+		_ = events.Decode(ev.Data, &m)
 		se.decided <- m
 		return nil
 	})

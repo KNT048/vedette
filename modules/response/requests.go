@@ -64,7 +64,7 @@ func (s *Service) createRequest(ctx context.Context, tx *sql.Tx, st Settings, in
 	if err := s.step(ctx, tx, "response.request", a.ID, LogRequest, detail, actor); err != nil {
 		return request{}, err
 	}
-	fx.ob.Add(events.Event{Name: EventRequestCreated, Data: RequestEvent{RequestID: a.ID, Source: a.Source, Title: a.Title, Risk: string(a.Risk), Items: len(in.Recs), ExpiresAt: a.ExpiresAt, Approvals: need}})
+	fx.add(events.Event{Name: EventRequestCreated, Data: RequestEvent{RequestID: a.ID, Source: a.Source, Title: a.Title, Risk: string(a.Risk), Items: len(in.Recs), ExpiresAt: a.ExpiresAt, Approvals: need}})
 	if !in.Quiet { // POST-5: tell the approvers once the request is committed, never inside this transaction
 		fx.later(func(ctx context.Context) { s.queueSend(ctx, a.ID) })
 	}
@@ -213,9 +213,9 @@ func (s *Service) approve(ctx context.Context, who Actor, id string, pick []stri
 					}
 				}
 				chosen = idsOf(chosenRecs)
-				fx.ob.Add(events.Event{Name: EventDecisionMade, Data: DecisionEvent{RequestID: a.ID, Decision: "approved", By: who.Email, Final: true}})
+				fx.add(events.Event{Name: EventDecisionMade, Data: DecisionEvent{RequestID: a.ID, Decision: "approved", By: who.Email, Final: true}})
 			} else {
-				fx.ob.Add(events.Event{Name: EventDecisionMade, Data: DecisionEvent{RequestID: a.ID, Decision: "approved", By: who.Email}})
+				fx.add(events.Event{Name: EventDecisionMade, Data: DecisionEvent{RequestID: a.ID, Decision: "approved", By: who.Email}})
 			}
 			if err := updateReq(ctx, tx, r); err != nil {
 				return err
@@ -889,7 +889,7 @@ func (s *Service) finishItem(ctx context.Context, reqID, itemID string, o itemOu
 					return err
 				}
 			}
-			fx.ob.Add(events.Event{Name: EventActionExecuted, Data: ExecutedEvent{RequestID: r.ID, ItemID: it.ID, ActionID: it.ActionID, Device: it.ConnectorID != nil}})
+			fx.add(events.Event{Name: EventActionExecuted, Data: ExecutedEvent{RequestID: r.ID, ItemID: it.ID, ActionID: it.ActionID, Device: it.ConnectorID != nil}})
 		}
 		if (r.Status == StatusApproved || corrects) && !slices.ContainsFunc(r.recs, func(i itemRec) bool { return i.Status == ItemPending }) {
 			r.Status = StatusFailed
@@ -1038,7 +1038,7 @@ func (s *Service) reject(ctx context.Context, who Actor, id, reason, remember st
 			for i := range r.recs {
 				r.recs[i].Status = ItemSkipped
 			}
-			fx.ob.Add(events.Event{Name: EventDecisionMade, Data: DecisionEvent{RequestID: r.ID, Decision: "rejected", By: who.Email, Final: true}})
+			fx.add(events.Event{Name: EventDecisionMade, Data: DecisionEvent{RequestID: r.ID, Decision: "rejected", By: who.Email, Final: true}})
 			if err := updateReq(ctx, tx, r); err != nil {
 				return err
 			}
@@ -1074,7 +1074,7 @@ func (s *Service) expire(ctx context.Context, tx *sql.Tx, r *request, fx *effect
 	for i := range r.recs {
 		r.recs[i].Status = ItemSkipped
 	}
-	fx.ob.Add(events.Event{Name: EventDecisionMade, Data: DecisionEvent{RequestID: r.ID, Decision: "expired", By: "system", Final: true}})
+	fx.add(events.Event{Name: EventDecisionMade, Data: DecisionEvent{RequestID: r.ID, Decision: "expired", By: "system", Final: true}})
 	title := r.Title
 	fx.later(func(ctx context.Context) {
 		s.message(ctx, "exp-"+r.ID, "Response request expired", "No decision was made in time, so nothing was changed: "+title)
@@ -1379,7 +1379,7 @@ func (s *Service) undoItem(ctx context.Context, reqID, itemID string, auto bool,
 		if err != nil {
 			return err
 		}
-		fx.ob.Add(events.Event{Name: EventActionRolledBack, Data: RolledBackEvent{RequestID: cur.ID, ItemID: x.ID, ActionID: x.ActionID, Auto: auto}})
+		fx.add(events.Event{Name: EventActionRolledBack, Data: RolledBackEvent{RequestID: cur.ID, ItemID: x.ID, ActionID: x.ActionID, Auto: auto}})
 		if !slices.ContainsFunc(cur.recs, func(i itemRec) bool { return undoable(i.RequestItem) }) {
 			cur.Status = StatusRolledBack
 			if auto {
@@ -1432,7 +1432,7 @@ func (s *Service) EmergencyStop(ctx context.Context, who Actor) (int, error) {
 			if err := updateReq(ctx, tx, r); err != nil {
 				return err
 			}
-			fx.ob.Add(events.Event{Name: EventDecisionMade, Data: DecisionEvent{RequestID: r.ID, Decision: "cancelled", By: who.Email, Final: true}})
+			fx.add(events.Event{Name: EventDecisionMade, Data: DecisionEvent{RequestID: r.ID, Decision: "cancelled", By: who.Email, Final: true}})
 		}
 		cancelled = len(pending)
 		return s.step(ctx, tx, "response.emergency_stop", "response", LogEmergencyStop, who.Email+" stopped execution and opened the circuit breaker (only an admin can resume); "+itoa(cancelled)+" pending request"+plural(cancelled)+" cancelled", who.Email)

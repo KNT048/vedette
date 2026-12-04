@@ -128,7 +128,7 @@ func TestScanningSafetyIsOneStore(t *testing.T) {
 	s.module("scan", true)
 	s.saveScope(t)
 	var changed int
-	s.d.Bus.Subscribe(inventory.EventSettingsChanged, func(context.Context, events.Event) error { changed++; return nil })
+	s.onFirst(inventory.EventSettingsChanged, func(context.Context, events.Event) error { changed++; return nil })
 
 	in := `{"scope":{"lan_ranges":["192.168.10.0/24"],"confirmed":true},"window":{"days":[1,2,3,4,5],"from":"21:00","to":"04:00"},
 		"speed":{"packets_per_s":80,"requests_per_s":8},"exclusions":["192.168.10.99","192.168.10.64/28"],"fragile":{"kinds":["printer"],"regular_scan_kinds":[]},
@@ -482,7 +482,7 @@ func TestScanningInlineAdds(t *testing.T) {
 	s.module("scan", true)
 	s.saveScope(t)
 	var changed atomic.Int32
-	s.d.Bus.Subscribe(inventory.EventSettingsChanged, func(context.Context, events.Event) error { changed.Add(1); return nil })
+	s.onFirst(inventory.EventSettingsChanged, func(context.Context, events.Event) error { changed.Add(1); return nil })
 	opened := s.safetyVersion() // a Settings › Scanning page and a /scans/config page load now
 	conf := s.shownConfirmedAt()
 	_, oldCfg := s.do("GET", "/scans/config", "admin", "")

@@ -93,6 +93,7 @@ func (o *listOrigin) serve(feed string, entries ...string) {
 // noticesOf counts the queued notices that name cve.
 func (s *stack) noticesOf(cve string) int {
 	s.t.Helper()
+	s.idle() // the readers of the event log handled what was written
 	n := 0
 	for _, x := range s.queuedNotices() {
 		if slices.Contains(x.CVEs, cve) {

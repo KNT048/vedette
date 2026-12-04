@@ -71,6 +71,7 @@ turns finding events into notices. Every mutation by a person or the system writ
 | `core_connection`, `core_connection_tool` | Connections to devices and services that the AI and response modules use, with their allowed tools. |
 | `core_sensor_cert` | Serials of the issued sensor certificates (the CA key is a `core_secret`). |
 | `core_job_run` | Internal housekeeping ticks (`core/jobs`): the last 200 runs per job. Not shown as runs. |
+| `core_event_log`, `core_event_cursor` | The event log (`core/events`): every event written with the change it announces, and the place of each durable reader in it. |
 | `core_run`, `core_run_step`, `core_run_item`, `core_run_log` | Every user-visible piece of scanning work (section 5.7). |
 | `core_schedule` | Every schedule a person can set (section 5.7). |
 | `core_schema_epoch`, `core_schema_file` | The schema generation, and the SHA-256 of every migration file the database applied (section 6). |
@@ -428,6 +429,7 @@ The tables that grow with the network or with time, and what bounds them:
 | `ai_activity` | the configured retention (default 365 days, minimum 90) |
 | `core_run` and children | ended runs 400 days; log lines 30 days, at most 2,000 per run |
 | `core_job_run` | the last 200 runs per job |
+| `core_event_log` | until every reader passed the row (cleaned at most once a minute); a row a durable reader keeps failing on is given up after 24 hours |
 | `sa_probe` | 365 days |
 | `scan_probe` | 90 days |
 | `scan_event` | 365 days |

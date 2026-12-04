@@ -228,9 +228,7 @@ func (s *Service) sendSummary(ctx context.Context, id, dueAt string) (string, er
 			told = listed[:min(len(listed), channel.Listed(t, msg))]
 		}
 		wctx, stop := detached(ctx)
-		ob := &events.Outbox{}
 		err = s.cfg.DB.Write(wctx, func(tx *sql.Tx) error {
-			ob = &events.Outbox{}
 			if err := insertSend(wctx, tx, rec, "vuln", id, msg.Title, link, "", msg); err != nil {
 				return err
 			}
@@ -245,12 +243,11 @@ func (s *Service) sendSummary(ctx context.Context, id, dueAt string) (string, er
 			if !rec.OK {
 				name = "notify.message.failed"
 			}
-			ob.Add(events.Event{Name: name, Data: map[string]string{"id": rec.ID, "channel": string(rec.Channel)}})
+			if err := s.announce(wctx, tx, events.Event{Name: name, Data: map[string]string{"id": rec.ID, "channel": string(rec.Channel)}}); err != nil {
+				return err
+			}
 			return nil
 		})
-		if err == nil {
-			s.flush(wctx, ob)
-		}
 		stop()
 		if err != nil {
 			return "", err

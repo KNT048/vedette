@@ -114,7 +114,7 @@ func TestResponseHoneypotHitFiresTheRule(t *testing.T) {
 	}
 	ctx := t.Context()
 	hit := honeypot.HitEventData{ID: "hit-1", TS: "2026-11-11T10:00:00.000Z", Kind: honeypot.KindService, Service: "ssh", Port: 22, SrcIP: "185.220.101.47", Label: "SSH", Decoy: "FILESRV-OLD"}
-	if err := s.d.Bus.Publish(ctx, events.Event{Name: honeypot.EventHitCreated, Data: hit}); err != nil {
+	if err := s.publish(ctx, events.Event{Name: honeypot.EventHitCreated, Data: hit}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.d.Response.Evaluate(ctx); err != nil {

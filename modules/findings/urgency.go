@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/knt048/vedette/core/events"
 	"github.com/knt048/vedette/core/productid"
 )
 
@@ -432,7 +433,7 @@ func (s *Service) RateUrgency(ctx context.Context, assetID string) (UrgencyResul
 	}
 	apply := func(wctx context.Context, ids []string, marked bool) error {
 		for chunk := range slices.Chunk(ids, urgencyChunk) {
-			// the first-run summaries of this write go out as soon as it commits: a later write that fails leaves none of its rises untold
+			// the first-run summaries of this write are written with it: a later write that fails leaves none of its rises untold
 			var summaries map[string]*FirstRunEvent
 			var devices map[string]map[string]bool
 			if err := s.write(wctx, func(tx *sql.Tx, now time.Time, emit func(string, any)) error {
@@ -459,7 +460,12 @@ func (s *Service) RateUrgency(ctx context.Context, assetID string) (UrgencyResul
 					if r.Layer == f.Urgency {
 						continue
 					}
-					g, _, err := s.step(ctx, tx, f, false, Trigger{Kind: TrUrgency, At: now, Layer: r.Layer}, emit)
+					t, key := Tell(f, r, now, in.loads)
+					tell := ""
+					if r.Layer < f.Urgency { // a rise: how it is told stays in its history (the selfcheck compares news with the notices)
+						tell = tellName(t, marked || events.IsBaseline(wctx))
+					}
+					g, _, err := s.step(ctx, tx, f, false, Trigger{Kind: TrUrgency, At: now, Layer: r.Layer, Tell: tell}, emit)
 					if err != nil {
 						return fmt.Errorf("findings: urgency of %s on %s: %w", f.CVE, f.AssetID, err)
 					}
@@ -478,7 +484,6 @@ func (s *Service) RateUrgency(ctx context.Context, assetID string) (UrgencyResul
 					// Every rise is one urgency_raised (the response rules, the SIEM export and To review act on it); only news is an alert
 					// of its own: the others go out under the Backlog mark, which notify only counts.
 					emit(EventUrgencyRaised, raisedEvent(f, g, band))
-					t, key := Tell(g, r, now, in.loads)
 					switch {
 					case !marked:
 						res.Announced++
@@ -492,11 +497,10 @@ func (s *Service) RateUrgency(ctx context.Context, assetID string) (UrgencyResul
 						sum.add(g, devices[key])
 					}
 				}
-				return nil
+				return s.addFirstRun(ctx, tx, summaries)
 			}); err != nil {
 				return err
 			}
-			s.publishFirstRun(ctx, summaries)
 		}
 		return nil
 	}
@@ -534,18 +538,29 @@ func (e *FirstRunEvent) add(f Finding, devices map[string]bool) {
 	}
 }
 
-// publishFirstRun sends the first-run summaries of one write, one event each, after it committed.
-func (s *Service) publishFirstRun(ctx context.Context, sums map[string]*FirstRunEvent) {
-	if s.cfg.Publisher == nil || len(sums) == 0 {
-		return
+// addFirstRun writes the first-run summaries of one write, one event each, in its transaction. They are told: they carry the mark of
+// the pass's context (ctx), not the Backlog mark their rises were written under.
+func (s *Service) addFirstRun(ctx context.Context, tx *sql.Tx, sums map[string]*FirstRunEvent) error {
+	if s.cfg.Publisher == nil {
+		return nil
 	}
-	pctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), publishTimeout)
-	defer cancel()
 	for _, key := range slices.Sorted(maps.Keys(sums)) {
-		if err := s.cfg.Publisher.Publish(pctx, EventFirstRun, *sums[key]); err != nil {
-			s.cfg.Log.ErrorContext(pctx, "publishing a findings event failed", "event", EventFirstRun, "error", err)
+		if err := s.cfg.Publisher.AddTx(ctx, tx, EventFirstRun, *sums[key]); err != nil {
+			return fmt.Errorf("findings: announce %s: %w", EventFirstRun, err)
 		}
 	}
+	return nil
+}
+
+// tellName is how a rise is told, as its history keeps it (EventDetail.Tell): news only when it is not under the Backlog mark.
+func tellName(t Telling, marked bool) string {
+	switch {
+	case t == TellFirstRun:
+		return "first_run"
+	case t == TellNews && !marked:
+		return "news"
+	}
+	return "backlog"
 }
 
 // urgencyInputs is what one pass rates findings with, read once.

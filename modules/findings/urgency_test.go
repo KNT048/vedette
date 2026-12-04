@@ -2,6 +2,7 @@ package findings
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"os"
@@ -11,6 +12,7 @@ import (
 	"time"
 
 	"github.com/knt048/vedette/core/productid"
+	"github.com/knt048/vedette/core/store"
 )
 
 // The rule of each layer, one case per edge.
@@ -188,6 +190,7 @@ func TestUrgency_TheFourSampleCVEs(t *testing.T) {
 type markedPub struct {
 	mu     sync.Mutex
 	events []markedEvent
+	db     *store.DB // set: an event is recorded once its transaction commits, as the event log announces it
 }
 
 type markedEvent struct {
@@ -198,11 +201,23 @@ type markedEvent struct {
 
 type backlogKey struct{}
 
-func (p *markedPub) Publish(ctx context.Context, name string, payload any) error {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	p.events = append(p.events, markedEvent{name, payload, ctx.Value(backlogKey{}) != nil})
+func (p *markedPub) AddTx(ctx context.Context, tx *sql.Tx, name string, payload any) error {
+	e := markedEvent{name, payload, ctx.Value(backlogKey{}) != nil}
+	committed(p.db, tx, func() {
+		p.mu.Lock()
+		defer p.mu.Unlock()
+		p.events = append(p.events, e)
+	})
 	return nil
+}
+
+// committed runs fn once tx commits (db set), or at once.
+func committed(db *store.DB, tx *sql.Tx, fn func()) {
+	if db == nil {
+		fn()
+		return
+	}
+	db.AfterCommit(tx, fn)
 }
 
 func (p *markedPub) take() []markedEvent {
@@ -249,7 +264,8 @@ const offList = "CVE-2026-100001"
 
 func newUrgencyEnv(t *testing.T) *urgencyEnv {
 	t.Helper()
-	e := &urgencyEnv{env: newEnv(t), pub: &markedPub{}, facts: map[string]CVEFacts{}}
+	e := &urgencyEnv{env: newEnv(t), facts: map[string]CVEFacts{}}
+	e.pub = &markedPub{db: e.db}
 	e.inv.match = map[string]Asset{"a-1": fortigate()}
 	e.inv.assets["a-1"] = AssetView{ID: "a-1", Name: "fw01", IP: "192.0.2.1", Kind: "firewall"}
 	e.feeds.vulns = []Vuln{catalogueOnly(offList, "cpe:2.3:o:fortinet:fortios:*:*:*:*:*:*:*:*", "7.2.0", "7.2.9")}
@@ -610,11 +626,11 @@ type cancelOnRise struct {
 	cancel context.CancelFunc
 }
 
-func (p cancelOnRise) Publish(ctx context.Context, name string, payload any) error {
+func (p cancelOnRise) AddTx(ctx context.Context, tx *sql.Tx, name string, payload any) error {
 	if name == EventUrgencyRaised {
-		p.cancel()
+		committed(p.db, tx, p.cancel)
 	}
-	return p.markedPub.Publish(ctx, name, payload)
+	return p.markedPub.AddTx(ctx, tx, name, payload)
 }
 
 // Each write's first-run summary goes out as soon as that write commits: when a later write of the same pass fails, the rises the earlier

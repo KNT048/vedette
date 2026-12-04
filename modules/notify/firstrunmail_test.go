@@ -394,8 +394,14 @@ func TestFirstRunPassesToldAtOnceAreOneMessage(t *testing.T) {
 	live.at("f-2", 2, finding("nginx", "CVE-2026-123007", "web-01", notify.Critical))
 	first := firstRun(e, "f-1")
 	e.clock.Add(time.Second)
-	dir.hook = func() { pub(firstRun(e, "f-2")) }
+	// a second pass of the same load is told while the first one is handled: it joins the summary the first one wrote
+	dir.hook = func() {
+		if err := e.bus.Bus.Publish(e.ctx(), eventOf(notify.EventFirstRun, firstRun(e, "f-2"))); err != nil {
+			t.Error(err)
+		}
+	}
 	pub(first)
+	e.bus.idle()
 	e.clock.Add(3 * time.Minute)
 	e.flush()
 	if got := summaries(e); len(got) != 1 || len(got[0].Items) != 2 {

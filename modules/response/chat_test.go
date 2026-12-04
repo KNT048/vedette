@@ -775,7 +775,7 @@ func TestChat_ADecisionIsPublishedAfterCommit(t *testing.T) {
 	a := c.twoPerson()
 	var mu sync.Mutex
 	var got []response.DecisionEvent
-	c.bus.Subscribe(response.EventDecisionMade, func(_ context.Context, ev events.Event) error {
+	c.bus.sync(response.EventDecisionMade, func(_ context.Context, ev events.Event) error {
 		raw, _ := json.Marshal(ev.Data)
 		var d response.DecisionEvent
 		if err := json.Unmarshal(raw, &d); err == nil {

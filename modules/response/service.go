@@ -42,8 +42,8 @@ type ModuleGate interface{ Enabled(id string) bool }
 
 // Bus is the event bus as this module needs it (core/events.Bus satisfies it).
 type Bus interface {
-	Flush(ctx context.Context, o *events.Outbox)
-	Subscribe(name string, fn events.Handler) (unsubscribe func())
+	Publish(ctx context.Context, evs ...events.Event) error
+	Subscribe(s events.Subscriber) (unsubscribe func())
 }
 
 // User is an account as this module needs it.
@@ -467,9 +467,13 @@ func (s *Service) ts() string { return store.FormatTS(s.now()) }
 // callers that are neither (events).
 func (s *Service) on() bool { return s.cfg.Modules == nil || s.cfg.Modules.Enabled(ModuleID) }
 
-func (s *Service) flush(ctx context.Context, ob *events.Outbox) {
-	if s.cfg.Bus != nil {
-		s.cfg.Bus.Flush(ctx, ob)
+// announce writes the events of a committed change to the event log, in one write (core/events); a failure is logged.
+func (s *Service) announce(ctx context.Context, evs []events.Event) {
+	if s.cfg.Bus == nil || len(evs) == 0 {
+		return
+	}
+	if err := s.cfg.Bus.Publish(context.WithoutCancel(ctx), evs...); err != nil {
+		s.cfg.Log.ErrorContext(ctx, "response: announcing events failed", "count", len(evs), "error", err)
 	}
 }
 

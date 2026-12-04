@@ -18,6 +18,7 @@ import (
 	"regexp"
 	"runtime"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -34,6 +35,9 @@ type DB struct {
 	// frozen makes every later Write fail: the factory reset sets it inside its own transaction, so nothing (a job, a request) can
 	// write between the wipe and the process stopping. It is not a lock for normal use.
 	frozen atomic.Bool
+
+	hookMu sync.Mutex
+	hooks  map[*sql.Tx][]func() // AfterCommit: run once the transaction committed, dropped when it rolls back
 }
 
 // ErrFrozen is what Write answers while the database is frozen.
@@ -316,7 +320,13 @@ func (db *DB) Write(ctx context.Context, fn func(tx *sql.Tx) error) error {
 		return err
 	}
 	start := time.Now()
-	defer func() { // runs last: after the commit or the rollback below, also on a panic
+	var after []func() // AfterCommit's functions of a committed transaction: run once the writer is back in the pool
+	defer func() {
+		for _, f := range after {
+			f()
+		}
+	}()
+	defer func() { // runs after the commit or the rollback below, also on a panic
 		_ = conn.Close() // back to the pool
 		if held := time.Since(start); held > SlowWrite {
 			mod, fn := caller()
@@ -331,6 +341,7 @@ func (db *DB) Write(ctx context.Context, fn func(tx *sql.Tx) error) error {
 		db.rollback(ctx, tx)
 		return ErrFrozen
 	}
+	defer db.takeHooks(tx) // a rolled-back transaction drops what AfterCommit registered
 	committed := false
 	defer func() {
 		if committed {
@@ -349,7 +360,28 @@ func (db *DB) Write(ctx context.Context, fn func(tx *sql.Tx) error) error {
 		return fmt.Errorf("store: commit: %w", err)
 	}
 	committed = true
+	after = db.takeHooks(tx)
 	return nil
+}
+
+// AfterCommit registers fn to run once tx, a transaction of Write on db, has committed; when it rolls back fn never runs. fn runs on
+// Write's goroutine before Write returns, after the writer is back in the pool (core/events wakes its subscribers with it).
+func (db *DB) AfterCommit(tx *sql.Tx, fn func()) {
+	db.hookMu.Lock()
+	defer db.hookMu.Unlock()
+	if db.hooks == nil {
+		db.hooks = map[*sql.Tx][]func(){}
+	}
+	db.hooks[tx] = append(db.hooks[tx], fn)
+}
+
+// takeHooks removes and returns the AfterCommit functions of tx.
+func (db *DB) takeHooks(tx *sql.Tx) []func() {
+	db.hookMu.Lock()
+	defer db.hookMu.Unlock()
+	fns := db.hooks[tx]
+	delete(db.hooks, tx)
+	return fns
 }
 
 // rollback ends a transaction that is not committed. A rollback that finds no transaction is not a failure: SQLite has already rolled
@@ -668,6 +700,33 @@ func IsUniqueViolation(err error) bool {
 		return false
 	}
 	return se.Code() == sqliteConstraintUnique || se.Code() == sqliteConstraintPrimaryKey
+}
+
+// SQLite primary result codes of a write that may succeed when tried again: the database busy or locked, the disk full, an I/O error,
+// no memory.
+const (
+	sqliteBusy   = 5
+	sqliteLocked = 6
+	sqliteNoMem  = 7
+	sqliteIOErr  = 10
+	sqliteFull   = 13
+)
+
+// IsTransient reports whether err may go away when the same work is tried again: a deadline or a cancellation, the writer busy or
+// frozen, or SQLite's busy, locked, full, I/O or out-of-memory errors. Any other error (bad data, a missing row, a bug) comes back.
+func IsTransient(err error) bool {
+	if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) || errors.Is(err, ErrBusy) || errors.Is(err, ErrFrozen) {
+		return true
+	}
+	var se *sqlite.Error
+	if !errors.As(err, &se) {
+		return false
+	}
+	switch se.Code() & 0xff {
+	case sqliteBusy, sqliteLocked, sqliteNoMem, sqliteIOErr, sqliteFull:
+		return true
+	}
+	return false
 }
 
 // ModuleSince is when the module's tables were first made in this database: the time of its first migration (goose's own stamp,

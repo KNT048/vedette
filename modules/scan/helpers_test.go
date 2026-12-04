@@ -72,12 +72,6 @@ func (f *fakeInventory) SaveChecks(_ context.Context, tx *sql.Tx, _ string, c Ch
 	return nil
 }
 
-func (f *fakeInventory) Settle(_ context.Context, _ *sql.Tx, committed bool) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.settled = append(f.settled, committed)
-}
-
 func (f *fakeInventory) Scope(context.Context) (Scope, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()

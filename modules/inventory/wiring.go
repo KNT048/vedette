@@ -869,41 +869,10 @@ func (s *Service) AddManualDevice(ctx context.Context, tx *sql.Tx, actor string,
 	if err := s.auditTx(ctx, tx, actor, "inventory.add_manual", a.entry.display, ""); err != nil {
 		return "", err
 	}
-	s.keep(tx, &o)
+	if err := s.announceTx(ctx, tx, &o); err != nil { // in the caller's transaction: announced when it commits, never when it rolls back
+		return "", err
+	}
 	return id, nil
-}
-
-// keep holds o's events until Settle(tx) (AddManualDevice, SetupScope); a second call in the same transaction adds to the first.
-func (s *Service) keep(tx *sql.Tx, o *outbox) {
-	s.pendMu.Lock()
-	defer s.pendMu.Unlock()
-	if s.pending == nil {
-		s.pending = map[*sql.Tx]*outbox{}
-	}
-	if p := s.pending[tx]; p != nil {
-		p.events = append(p.events, o.events...)
-		p.after = append(p.after, o.after...)
-		return
-	}
-	s.pending[tx] = o
-}
-
-// Settle ends AddManualDevice and SetupScope for tx: when the caller's transaction committed the events go out, when it rolled
-// back they are dropped. The caller must call it once it knows which; a transaction with no pending events is
-// a no-op.
-func (s *Service) Settle(ctx context.Context, tx *sql.Tx, committed bool) {
-	s.pendMu.Lock()
-	o := s.pending[tx]
-	delete(s.pending, tx)
-	s.pendMu.Unlock()
-	if o == nil || !committed {
-		return
-	}
-	events := o.events
-	for _, f := range o.after {
-		events = append(events, f(ctx)...)
-	}
-	s.publish(ctx, events)
 }
 
 // RematchAll announces inventory.match.changed once for every device with software keyed to a CISA entry (after
@@ -934,16 +903,18 @@ func (s *Service) RematchAll(ctx context.Context) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	n := 0
+	var evs []Event
 	for _, id := range order {
 		cves := lookup(keys[id])
 		if len(cves) == 0 {
 			continue
 		}
-		s.publish(ctx, []Event{{Name: EventMatchChanged, Data: MatchEvent{AssetID: id, CVE: slices.Min(cves), Basis: "product"}}})
-		n++
+		evs = append(evs, Event{Name: EventMatchChanged, Data: MatchEvent{AssetID: id, CVE: slices.Min(cves), Basis: "product"}})
 	}
-	return n, nil
+	if err := s.publish(ctx, evs); err != nil {
+		return 0, err
+	}
+	return len(evs), nil
 }
 
 // KevRef names a CISA entry by its CVE and its vendor and product.
@@ -972,8 +943,12 @@ func (s *Service) RematchMany(ctx context.Context, refs []KevRef) (int, error) {
 			}
 		}
 	}
+	evs := make([]Event, 0, len(order))
 	for _, id := range order {
-		s.publish(ctx, []Event{{Name: EventMatchChanged, Data: MatchEvent{AssetID: id, CVE: first[id], Basis: "product"}}})
+		evs = append(evs, Event{Name: EventMatchChanged, Data: MatchEvent{AssetID: id, CVE: first[id], Basis: "product"}})
+	}
+	if err := s.publish(ctx, evs); err != nil {
+		return 0, err
 	}
 	return len(order), nil
 }
@@ -1019,21 +994,23 @@ func (s *Service) RematchCVEExcept(ctx context.Context, cve, vendor, product str
 	if err != nil {
 		return 0, err
 	}
-	n := 0
+	var evs []Event
 	for _, id := range ids {
 		if known != nil {
 			has, err := known(ctx, id, cve)
 			if err != nil {
-				return n, err
+				return 0, err
 			}
 			if has {
 				continue
 			}
 		}
-		s.publish(ctx, []Event{{Name: EventMatchChanged, Data: MatchEvent{AssetID: id, CVE: cve, Basis: "product"}}})
-		n++
+		evs = append(evs, Event{Name: EventMatchChanged, Data: MatchEvent{AssetID: id, CVE: cve, Basis: "product"}})
 	}
-	return n, nil
+	if err := s.publish(ctx, evs); err != nil {
+		return 0, err
+	}
+	return len(evs), nil
 }
 
 // LineRef is a software line as a list of findings names it: its device, display name, the version it runs now and its product.

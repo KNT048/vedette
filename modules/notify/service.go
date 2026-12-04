@@ -216,11 +216,12 @@ func (s *Service) boxAddrs() (out []netip.Addr, known bool) {
 	return s.cfg.BoxAddrs()
 }
 
-// flush publishes the events of a committed transaction.
-func (s *Service) flush(ctx context.Context, ob *events.Outbox) {
-	if s.cfg.Bus != nil {
-		s.cfg.Bus.Flush(ctx, ob)
+// announce writes e to the event log in tx, the transaction of the change it announces (core/events).
+func (s *Service) announce(ctx context.Context, tx *sql.Tx, e events.Event) error {
+	if s.cfg.Bus == nil {
+		return nil
 	}
+	return s.cfg.Bus.AddTx(ctx, tx, e)
 }
 
 // dbtx is what *sql.DB and *sql.Tx share.

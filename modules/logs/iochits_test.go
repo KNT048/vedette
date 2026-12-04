@@ -94,7 +94,16 @@ type iocPubs struct {
 	onPublish func(ctx context.Context, name, id string)
 }
 
-func (p *iocPubs) Publish(ctx context.Context, e events.Event) error {
+func (p *iocPubs) Publish(ctx context.Context, evs ...events.Event) error {
+	for _, e := range evs {
+		if err := p.publishOne(ctx, e); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (p *iocPubs) publishOne(ctx context.Context, e events.Event) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	switch e.Name {
@@ -863,7 +872,7 @@ func TestIOCPublishFailureKeepsTheHit(t *testing.T) {
 
 type failingPublisher struct{}
 
-func (failingPublisher) Publish(context.Context, events.Event) error {
+func (failingPublisher) Publish(context.Context, ...events.Event) error {
 	return errors.New("bus is down")
 }
 
@@ -871,7 +880,7 @@ func (failingPublisher) Publish(context.Context, events.Event) error {
 // left out of the alerts, and the other incidents are not.
 func TestSiemSendsABadConnectionOnce(t *testing.T) {
 	e := newSiemEnv(t)
-	bus := events.NewBus(slog.New(slog.DiscardHandler))
+	bus := newTestBus(t, e.cfg)
 	e.svc.Subscribe(bus)
 	queued := func() []siemRecord { r, _ := e.svc.siemQ.peek(100); return r }
 	arm := func(evs ...string) {
@@ -974,7 +983,16 @@ type cancelAfterCommit struct {
 	cancel context.CancelFunc
 }
 
-func (c cancelAfterCommit) Publish(ctx context.Context, e events.Event) error {
+func (c cancelAfterCommit) Publish(ctx context.Context, evs ...events.Event) error {
+	for _, e := range evs {
+		if err := c.publishOne(ctx, e); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (c cancelAfterCommit) publishOne(ctx context.Context, e events.Event) error {
 	c.cancel() // the caller's context is gone before the first event; the publisher must have its own
 	if ctx.Err() != nil {
 		return ctx.Err()

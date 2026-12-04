@@ -91,7 +91,7 @@ type Incidents interface {
 
 // Publisher publishes events after a commit.
 type Publisher interface {
-	Publish(ctx context.Context, e events.Event) error
+	Publish(ctx context.Context, evs ...events.Event) error
 }
 
 // Modules says whether a module is on.
@@ -492,9 +492,13 @@ func (s *Service) announce(ctx context.Context, rows []stored) {
 		s.annSumRank, s.annSumAt = severityRank[leftSev], now
 	}
 	s.annMu.Unlock()
-	for _, ev := range send {
-		if err := s.cfg.Events.Publish(ctx, events.Event{Name: EventAlertDetected, Data: ev}); err != nil {
-			s.cfg.Log.WarnContext(ctx, "ids: announcing an alert", "err", err)
+	if len(send) > 0 { // one write of the event log for the alerts of the pass (budgeted: AlertEventsPerHour)
+		evs := make([]events.Event, len(send))
+		for i, ev := range send {
+			evs[i] = events.Event{Name: EventAlertDetected, Data: ev}
+		}
+		if err := s.cfg.Events.Publish(ctx, evs...); err != nil {
+			s.cfg.Log.WarnContext(ctx, "ids: announcing alerts", "err", err)
 		}
 	}
 	if left == 0 {

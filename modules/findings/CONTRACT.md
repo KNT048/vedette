@@ -177,8 +177,9 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   the last 14 days named the CVE of a flaw exploitable over the network (an AV:L or AV:P flaw is never under attack from network
   traffic); 2 a qualifying exploited signal; 3 a qualifying public-exploit signal; 4 CVSS ≥ 9, network, no
   privileges, automatable, on an edge product class; 5 the rest. Only the urgency pass stores it. Each rise of an open finding into
-  layers 1–4 is one `findings.finding.urgency_raised`, told once by `Tell` (news, a first-run summary line, or backlog). A device a
-  person ignored is not rated. A finding above layer 2 is never called exploited.
+  layers 1–4 is one `findings.finding.urgency_raised`, told once by `Tell` (news, a first-run summary line, or backlog); the rise's
+  `urgency_changed` event keeps how it is told (`detail.tell`: `news` only when it is not under the Backlog mark), and the selfcheck
+  `notify.rises_told` counts a rise told as news that has no notice. A device a person ignored is not rated. A finding above layer 2 is never called exploited.
 - **M-10 Vendor rows and distribution fixes.** A vendor's own version notation is read through the product's version scheme
   (`core/versionscheme`); when it places the line's version, the vendor's verdict decides before NVD's ranges. The vendor's
   statements that only support "not affected" (`SchemedRange.Unaffected`: a range it states unaffected for every device, feeds INV-35;
@@ -1247,8 +1248,14 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
 
 **Consistency**
 - **INV-7** Deleting a device deletes its findings and questions inside inventory's transaction (M-6).
-- **INV-9** The event bus is best-effort, so the `reconcile` job (at start, then hourly) matches every device again and removes the
-  findings of devices that are gone. An event handler writes under its own one-minute timeout.
+- **INV-9** The events findings reads come through the event log (core/events): the `findings.match` reader is durable, so an event a
+  busy writer or a restart interrupted is handed again. The `reconcile` job (at start, then hourly) still matches every device again
+  and removes the findings of devices that are gone (a feeds event, read as a hint, can be missed). Each write of a match waits for
+  the writer and writes within one minute (`eventWriteTimeout`).
+- **INV-10** Every event of a change is written to the event log in the change's own transaction (`write`, `Publisher.AddTx`): a
+  committed change is always announced, a rolled-back one never is, and a write never waits for a subscriber. An event under the
+  Backlog mark (`Config.Backlog`, the binary's `events.WithBaseline`) carries it in the log; a first-run summary carries the mark of
+  the pass, not the backlog's.
 
 ## Preconditions and postconditions
 
@@ -1292,8 +1299,10 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
 | `findings.finding.status_changed` (older read model) | notify, response, logs (SIEM export) |
 
 Findings listens to `inventory.match.changed`, `inventory.software.changed` and `inventory.asset.discovered` / `updated` with
-`match=true` (match the device), and to stored intrusion alerts (rate urgency). A device's match runs cut loose from the bus's
-deadline: each of its writes waits for the writer and writes within one minute (`eventWriteTimeout`), while reading the device and
+`match=true` (match the device: the durable reader `findings.match` of `cmd/vedette` matches each device once for the events of a page
+of the log, under the old-news mark of its events), and to stored intrusion alerts (rate urgency, a hint the `urgency` job reconciles).
+The payloads (`CreatedEvent`, `UrgencyRaisedEvent`, `FirstRunEvent`, `StatusChangedEvent`) are JSON; their field names are the contract.
+A device's match runs cut loose from its caller's deadline: each of its writes waits for the writer and writes within one minute (`eventWriteTimeout`), while reading the device and
 the catalogue and computing the match are bounded by ten minutes only (`eventRunTimeout`; a large device on a small box takes longer
 than a minute: `TestASlowMatchIsWrittenPastTheWritersDeadline`, `TestMatchIsNotLostWhenTheWriterIsBusyPastTheBusDeadline`). A
 match slower than ten seconds, or failing, is logged with the time of each step (`matchphases.go`). The closing gate derives the

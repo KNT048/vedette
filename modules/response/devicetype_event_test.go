@@ -18,7 +18,7 @@ func TestUnknownDeviceKindFieldHonoursNoAutoIsolate(t *testing.T) {
 	unsub := e.svc.Subscribe(e.bus)
 	defer unsub()
 	for _, id := range []string{"a-phone", "a-pbx"} {
-		e.must(e.bus.Publish(context.Background(), events.Event{Name: "inventory.asset.discovered", Data: map[string]any{"asset_id": id}}))
+		e.must(e.bus.send(context.Background(), events.Event{Name: "inventory.asset.discovered", Data: map[string]any{"asset_id": id}}))
 	}
 	for id, want := range map[string]string{"a-phone": "iot", "a-pbx": "unknown"} {
 		if n := e.count(`SELECT COUNT(*) FROM resp_events WHERE asset_id = ? AND json_extract(fields, '$.kind') = ?`, id, want); n != 1 {

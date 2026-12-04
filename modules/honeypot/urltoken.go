@@ -153,11 +153,13 @@ func (s *Service) OpenURLToken(ctx context.Context, o URLTokenOpen) error {
 	// A fresh budget, not what the write left: notify's incident write may queue behind a busy writer.
 	pctx, pcancel := context.WithTimeout(ctx, urlTokenPublishWait)
 	defer pcancel()
-	for _, e := range env.newHits {
+	evs := make([]Event, len(env.newHits))
+	for i, e := range env.newHits {
 		e.SrcIP = shown
-		if err := s.cfg.Events.Publish(pctx, Event{Name: EventHitCreated, Data: e}); err != nil {
-			s.cfg.Log.WarnContext(ctx, "honeypot: publish hit", "error", err)
-		}
+		evs[i] = Event{Name: EventHitCreated, Data: e}
+	}
+	if err := s.cfg.Events.Publish(pctx, evs...); err != nil {
+		s.cfg.Log.WarnContext(ctx, "honeypot: publish hit", "error", err)
 	}
 	return nil
 }

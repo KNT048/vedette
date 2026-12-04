@@ -15,12 +15,10 @@ import (
 	"github.com/knt048/vedette/modules/inventory"
 )
 
-// manual runs AddManualDevice in a caller transaction and settles it like feeds does.
+// manual runs AddManualDevice in a caller transaction, as feeds does.
 func (e *env) manual(d inventory.ManualDevice, fail bool) error {
 	e.t.Helper()
-	var txp *sql.Tx
 	err := e.db.Write(e.ctx(), func(tx *sql.Tx) error {
-		txp = tx
 		if _, err := e.svc.AddManualDevice(e.ctx(), tx, "admin@acme.example", d); err != nil {
 			return err
 		}
@@ -29,7 +27,6 @@ func (e *env) manual(d inventory.ManualDevice, fail bool) error {
 		}
 		return nil
 	})
-	e.svc.Settle(e.ctx(), txp, err == nil)
 	return err
 }
 
@@ -52,8 +49,8 @@ func TestAddManualDeviceCommitsWithTheCallerAndAnnouncesAfterIt(t *testing.T) {
 	if !slices.Contains(e.auditActions(), "inventory.add_manual") {
 		t.Errorf("audit %v", e.auditActions())
 	}
-	if n, m := len(e.ev.named(inventory.EventAssetUpdated)), e.ev.named(inventory.EventMatchChanged); n != 1 || len(m) != 1 || m[0].Data.(inventory.MatchEvent).CVE != "CVE-2024-0001" {
-		t.Errorf("events: updated %d, match %v", n, m)
+	if n, m := len(e.ev.named(inventory.EventAssetUpdated)), e.ev.named(inventory.EventSoftwareChanged); n != 1 || len(m) != 1 || m[0].Data.(inventory.AssetEvent).AssetID != dev.ID {
+		t.Errorf("events: updated %d, software changed %v", n, m)
 	}
 }
 
@@ -70,7 +67,6 @@ func TestAddManualDeviceRollsBackWithTheCaller(t *testing.T) {
 	if len(e.ev.events) != 0 {
 		t.Errorf("events of a rolled-back change: %v", e.ev.events)
 	}
-	e.svc.Settle(e.ctx(), nil, true) // settling twice or for an unknown transaction is harmless
 }
 
 // The same checks as the normal add: a bad key, a bad kind hint, a name with markup, a long typed name.
@@ -637,9 +633,7 @@ func TestUpsertSoftwareDropsOnlyTheItemWithAnInvisibleCharacter(t *testing.T) {
 // setupScope runs SetupScope in a caller transaction like core's first-run setup does, and settles it.
 func (e *env) setupScope(ranges []string, confirmed, fail bool) error {
 	e.t.Helper()
-	var txp *sql.Tx
 	err := e.db.Write(e.ctx(), func(tx *sql.Tx) error {
-		txp = tx
 		if err := e.svc.SetupScope(e.ctx(), tx, "ann@acme.example", ranges, confirmed); err != nil {
 			return err
 		}
@@ -648,7 +642,6 @@ func (e *env) setupScope(ranges []string, confirmed, fail bool) error {
 		}
 		return nil
 	})
-	e.svc.Settle(e.ctx(), txp, err == nil)
 	return err
 }
 
@@ -716,19 +709,16 @@ func TestSetupScopeRefusesWhatTheScopePageRefusesAndRollsBackWithTheCaller(t *te
 	}
 }
 
-// Two in-transaction calls of one caller transaction keep both sets of events for Settle (keep merges, it does not overwrite).
-func TestSettleSendsTheEventsOfEveryCallInTheTransaction(t *testing.T) {
+// Two in-transaction calls of one caller transaction both announce their events when it commits.
+func TestEveryCallInTheCallersTransactionAnnouncesItsEvents(t *testing.T) {
 	e := newEnv(t, withKEV(fakeKEV{cves: map[string][]string{"fortinet|fortios": {"CVE-2024-0001"}}}))
-	var txp *sql.Tx
 	err := e.db.Write(e.ctx(), func(tx *sql.Tx) error {
-		txp = tx
 		if err := e.svc.SetupScope(e.ctx(), tx, "ann@acme.example", []string{"192.168.10.0/24"}, true); err != nil {
 			return err
 		}
 		_, err := e.svc.AddManualDevice(e.ctx(), tx, "ann@acme.example", inventory.ManualDevice{Vendor: "Fortinet", Product: "FortiOS", Key: "fortinet|fortios"})
 		return err
 	})
-	e.svc.Settle(e.ctx(), txp, err == nil)
 	if err != nil {
 		t.Fatal(err)
 	}

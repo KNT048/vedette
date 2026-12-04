@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/knt048/vedette/core/audit"
-	"github.com/knt048/vedette/core/events"
 	"github.com/knt048/vedette/core/observe"
 	sensoractive "github.com/knt048/vedette/modules/sensor-active"
 )
@@ -25,7 +24,7 @@ func TestScanningHistoryReadsTheOSThePageShows(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = db.Close() })
-	d := deps{Log: log, DB: db, Audit: audit.New(nil), Clock: time.Now, Bus: events.NewBus(log)}
+	d := deps{Log: log, DB: db, Audit: audit.New(nil), Clock: time.Now, Bus: newTestBus(t, db, log)}
 	d.Inventory = newInventory(&d)
 	hint := observe.AssetHint{IP: netip.MustParseAddr("192.168.10.47")}
 	record := func(source observe.Source, value string, conf float64) {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -11,6 +12,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -33,10 +35,69 @@ import (
 // built by buildServices, behind the generated server. Only sessions are the test stand-in. No network: the
 // CISA list is stored with SQL (what a pull would have written), and the pull job never runs.
 type stack struct {
-	t   *testing.T
-	d   *deps
-	h   http.Handler
-	got map[string]int // events seen on the bus, by name
+	t     *testing.T
+	d     *deps
+	h     http.Handler
+	gotMu sync.Mutex
+	got   map[string]int // events seen on the bus, by name
+	subs  int
+}
+
+// idle waits until every reader of the event log handled what was written (a request's events are handled after it answered).
+func (s *stack) idle() {
+	s.t.Helper()
+	idleBus(s.t, s.d.Bus)
+}
+
+// idleBus waits until every reader of bus handled what was written.
+func idleBus(t *testing.T, bus *events.Bus) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(t.Context()), time.Minute)
+	defer cancel()
+	if err := bus.Idle(ctx); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// publish writes evs to the event log, as a module that changes nothing itself does, and waits until they are handled.
+func (s *stack) publish(ctx context.Context, evs ...events.Event) error {
+	if err := s.d.Bus.Publish(ctx, evs...); err != nil {
+		return err
+	}
+	s.idle()
+	return nil
+}
+
+// on subscribes fn to names as a test's own reader (a hint).
+func (s *stack) on(fn events.Handler, names ...string) {
+	s.subs++
+	s.d.Bus.Subscribe(events.Subscriber{Name: fmt.Sprintf("test.%d", s.subs), Events: names, ReconciledBy: events.AtStart, Handle: fn})
+}
+
+// decodeAs reads an event's data as a T (the log hands it as JSON).
+func decodeAs[T any](e events.Event) T {
+	var v T
+	_ = events.Decode(e.Data, &v)
+	return v
+}
+
+// onFirst is on for one event name.
+func (s *stack) onFirst(name string, fn events.Handler) { s.on(fn, name) }
+
+// events is how many events of name the stack's own reader saw.
+func (s *stack) events(name string) int {
+	s.idle()
+	s.gotMu.Lock()
+	defer s.gotMu.Unlock()
+	return s.got[name]
+}
+
+// newTestBus is the event log of a test's deps over db, stopped before the database closes. A write waits for the readers of its events
+// (SettleAfterCommit), as the tests read the effects of a change right after it.
+func newTestBus(t *testing.T, db *store.DB, log *slog.Logger) *events.Bus {
+	bus := events.NewBus(t.Context(), log, db, events.SettleAfterCommit(30*time.Second))
+	t.Cleanup(bus.Stop)
+	return bus
 }
 
 func newStack(t *testing.T) *stack { return newStackWith(t, nil) }
@@ -68,7 +129,7 @@ func stackOn(t *testing.T, db *store.DB, log *slog.Logger, tune func(*deps)) *st
 	if err != nil {
 		t.Fatal(err)
 	}
-	d := &deps{Log: log, DB: db, LogsDB: logsDB, Reg: reg, Secrets: sec, Audit: aud, Clock: time.Now, Bus: events.NewBus(log), Argon2: authtest.Cheap}
+	d := &deps{Log: log, DB: db, LogsDB: logsDB, Reg: reg, Secrets: sec, Audit: aud, Clock: time.Now, Bus: newTestBus(t, db, log), Argon2: authtest.Cheap}
 	if tune != nil {
 		tune(d)
 	}
@@ -80,9 +141,12 @@ func stackOn(t *testing.T, db *store.DB, log *slog.Logger, tune func(*deps)) *st
 		t.Fatal(err)
 	}
 	s := &stack{t: t, d: d, h: api, got: map[string]int{}}
-	for _, name := range []string{inventory.EventAssetUpdated, inventory.EventMatchChanged, "findings.finding.created"} {
-		d.Bus.Subscribe(name, func(_ context.Context, e events.Event) error { s.got[e.Name]++; return nil })
-	}
+	s.on(func(_ context.Context, e events.Event) error {
+		s.gotMu.Lock()
+		defer s.gotMu.Unlock()
+		s.got[e.Name]++
+		return nil
+	}, inventory.EventAssetUpdated, inventory.EventMatchChanged, inventory.EventSoftwareChanged, "findings.finding.created")
 	fs, err := feedsService(*d)
 	if err != nil {
 		t.Fatal(err)
@@ -104,7 +168,9 @@ func (s *stack) do(method, path, user, body string) (int, map[string]any) {
 	r.AddCookie(&http.Cookie{Name: servertest.CookieName, Value: user, Secure: true, HttpOnly: true, SameSite: http.SameSiteStrictMode})
 	r.Header.Set(servertest.CSRFHeader, servertest.CSRFValue)
 	w := httptest.NewRecorder()
+	s.idle() // what the test wrote before is handled before the request reads it
 	s.h.ServeHTTP(w, r)
+	s.idle() // what the request wrote is handled by the readers of its events before the test reads on
 	var out map[string]any
 	if w.Body.Len() > 0 {
 		if err := json.Unmarshal(w.Body.Bytes(), &out); err != nil {
@@ -128,6 +194,7 @@ func (s *stack) kev(cve, vendor, product string) {
 
 func (s *stack) count(query string, args ...any) int {
 	s.t.Helper()
+	s.idle() // the readers of the event log handled what was written
 	var n int
 	if err := s.d.DB.Reader().QueryRowContext(s.t.Context(), query, args...).Scan(&n); err != nil {
 		s.t.Fatalf("%s: %v", query, err)
@@ -138,6 +205,7 @@ func (s *stack) count(query string, args ...any) int {
 // nf counts the findings of a device and CVE (either may be empty for any), read through findings' own API.
 func (s *stack) nf(assetID, cve string) int {
 	s.t.Helper()
+	s.idle() // the readers of the event log handled what was written
 	recs, err := s.d.Findings.List(s.t.Context(), assetID)
 	if err != nil {
 		s.t.Fatal(err)
@@ -191,6 +259,7 @@ func (s *stack) addFortiGate() string {
 	if err != nil {
 		s.t.Fatal(err)
 	}
+	s.idle() // its findings are matched
 	return r.ID
 }
 
@@ -207,7 +276,7 @@ func TestWiringDeviceMatchesKEVAndDeleteRemovesTheFinding(t *testing.T) {
 	if c, b := s.do("GET", "/findings?asset="+id, "viewer", ""); c != 200 || len(at(b, "items").([]any)) != 2 {
 		t.Fatalf("GET /findings: %d %v", c, b)
 	}
-	if n := s.nf(id, ""); n != 2 || s.got["findings.finding.created"] != 2 || s.got[inventory.EventMatchChanged] != 2 {
+	if n := s.nf(id, ""); n != 2 || s.events("findings.finding.created") != 2 || s.events(inventory.EventSoftwareChanged) != 1 {
 		t.Fatalf("findings %d, events %v", n, s.got)
 	}
 	_, list := s.do("GET", "/findings?asset="+id, "viewer", "")
@@ -246,14 +315,14 @@ func TestWiringFeedEventsRematchTheInventory(t *testing.T) {
 	s.kev("CVE-2026-2001", "Fortinet", "FortiOS")
 	s.kev("CVE-2026-2002", "Fortinet", "FortiOS")
 	s.kev("CVE-2026-2003", "Mikrotik", "RouterOS")
-	if err := s.d.Bus.Publish(t.Context(), events.Event{Name: feeds.EventSyncBaseline, Data: feeds.SyncBaselineEvent{Source: "cisa-kev", Count: 3}}); err != nil {
+	if err := s.publish(t.Context(), events.Event{Name: feeds.EventSyncBaseline, Data: feeds.SyncBaselineEvent{Source: "cisa-kev", Count: 3}}); err != nil {
 		t.Fatal(err)
 	}
 	if n := s.nf(id, ""); n != 2 {
 		t.Fatalf("after the baseline: %d findings, want 2", n)
 	}
 	s.kev("CVE-2026-2004", "Fortinet", "FortiOS")
-	if err := s.d.Bus.Publish(t.Context(), events.Event{Name: feeds.EventNewKEV, Data: feeds.NewKEVEvent{CVE: "CVE-2026-2004", Vendor: "Fortinet", Product: "FortiOS"}}); err != nil {
+	if err := s.publish(t.Context(), events.Event{Name: feeds.EventNewKEV, Data: feeds.NewKEVEvent{CVE: "CVE-2026-2004", Vendor: "Fortinet", Product: "FortiOS"}}); err != nil {
 		t.Fatal(err)
 	}
 	if n := s.nf(id, "CVE-2026-2004"); n != 1 {
@@ -261,7 +330,7 @@ func TestWiringFeedEventsRematchTheInventory(t *testing.T) {
 	}
 	// a CVE of a product no device runs creates nothing
 	s.kev("CVE-2026-2005", "Synology", "DiskStation Manager")
-	_ = s.d.Bus.Publish(t.Context(), events.Event{Name: feeds.EventNewKEV, Data: feeds.NewKEVEvent{CVE: "CVE-2026-2005", Vendor: "Synology", Product: "DiskStation Manager"}})
+	_ = s.publish(t.Context(), events.Event{Name: feeds.EventNewKEV, Data: feeds.NewKEVEvent{CVE: "CVE-2026-2005", Vendor: "Synology", Product: "DiskStation Manager"}})
 	if n := s.nf("", ""); n != 3 {
 		t.Errorf("%d findings, want 3", n)
 	}
@@ -275,9 +344,9 @@ func TestWiringModuleOffNoReaction(t *testing.T) {
 	s.kev("CVE-2026-3001", "Fortinet", "FortiOS")
 	s.setModule("mitigation", false)
 	s.setModule("findings", false)
-	id := s.addFortiGate() // inventory announces the match; findings is off and ignores it
-	if s.got[inventory.EventMatchChanged] != 1 || s.nf("", "") != 0 || s.got["findings.finding.created"] != 0 {
-		t.Fatalf("findings off: match events %d, findings %d", s.got[inventory.EventMatchChanged], s.nf("", ""))
+	id := s.addFortiGate() // inventory announces the device's software; findings is off and ignores it
+	if s.events(inventory.EventSoftwareChanged) != 1 || s.nf("", "") != 0 || s.events("findings.finding.created") != 0 {
+		t.Fatalf("findings off: software events %d, findings %d", s.events(inventory.EventSoftwareChanged), s.nf("", ""))
 	}
 	if c, _ := s.do("GET", "/findings?asset="+id, "viewer", ""); c != 404 {
 		t.Errorf("GET /findings with findings off: %d", c)
@@ -285,7 +354,7 @@ func TestWiringModuleOffNoReaction(t *testing.T) {
 	// findings back on: the next match is handled (the matcher reads everything, so the missed one comes too)
 	s.setModule("findings", true)
 	s.kev("CVE-2026-3002", "Fortinet", "FortiOS")
-	_ = s.d.Bus.Publish(t.Context(), events.Event{Name: inventory.EventMatchChanged, Data: inventory.MatchEvent{AssetID: id, CVE: "CVE-2026-3002", Basis: "product"}})
+	_ = s.publish(t.Context(), events.Event{Name: inventory.EventMatchChanged, Data: inventory.MatchEvent{AssetID: id, CVE: "CVE-2026-3002", Basis: "product"}})
 	if n := s.nf("", ""); n != 2 {
 		t.Errorf("findings back on: %d findings, want 2", n)
 	}
@@ -302,12 +371,12 @@ func TestWiringModuleOffNoReaction(t *testing.T) {
 
 	// inventory off: a new CVE on the bus makes no re-match
 	s.setModule("inventory", false)
-	before := s.got[inventory.EventMatchChanged]
+	before := s.events(inventory.EventMatchChanged)
 	s.kev("CVE-2026-3003", "Fortinet", "FortiOS")
-	_ = s.d.Bus.Publish(t.Context(), events.Event{Name: feeds.EventNewKEV, Data: feeds.NewKEVEvent{CVE: "CVE-2026-3003", Vendor: "Fortinet", Product: "FortiOS"}})
-	_ = s.d.Bus.Publish(t.Context(), events.Event{Name: feeds.EventSyncBaseline, Data: feeds.SyncBaselineEvent{Source: "cisa-kev", Count: 1}})
-	if s.got[inventory.EventMatchChanged] != before {
-		t.Errorf("inventory off: %d match events published", s.got[inventory.EventMatchChanged]-before)
+	_ = s.publish(t.Context(), events.Event{Name: feeds.EventNewKEV, Data: feeds.NewKEVEvent{CVE: "CVE-2026-3003", Vendor: "Fortinet", Product: "FortiOS"}})
+	_ = s.publish(t.Context(), events.Event{Name: feeds.EventSyncBaseline, Data: feeds.SyncBaselineEvent{Source: "cisa-kev", Count: 1}})
+	if s.events(inventory.EventMatchChanged) != before {
+		t.Errorf("inventory off: %d match events published", s.events(inventory.EventMatchChanged)-before)
 	}
 }
 
@@ -348,7 +417,7 @@ func TestWiringFeedsYouHaveAndIHaveItAreAtomic(t *testing.T) {
 		return len(l.Items)
 	}
 	before := devices()
-	updated := s.got[inventory.EventAssetUpdated]
+	updated := s.events(inventory.EventAssetUpdated)
 	manualAudit := func() int { return s.count(`SELECT count(*) FROM core_audit WHERE action = 'inventory.add_manual'`) }
 	audited := manualAudit()
 	// the answer cannot be stored: the whole transaction goes, including the device the inventory added in it
@@ -362,7 +431,7 @@ func TestWiringFeedsYouHaveAndIHaveItAreAtomic(t *testing.T) {
 	if c, _ := s.do("POST", "/feeds/weekly/"+key, "operator", `{"answer":"have"}`); c != 500 {
 		t.Fatalf("a failed answer: %d, want 500", c)
 	}
-	if devices() != before || manualAudit() != audited || s.got[inventory.EventAssetUpdated] != updated {
+	if devices() != before || manualAudit() != audited || s.events(inventory.EventAssetUpdated) != updated {
 		t.Errorf("rollback left traces: %d devices (was %d), events %v", devices(), before, s.got)
 	}
 	if err := s.d.DB.Write(t.Context(), func(tx *sql.Tx) error {
@@ -377,7 +446,7 @@ func TestWiringFeedsYouHaveAndIHaveItAreAtomic(t *testing.T) {
 		t.Fatalf("answer: %d %v", c, b)
 	}
 	if devices() != before+1 || s.count(`SELECT count(*) FROM feeds_weekly_answer WHERE key = 'synology|diskstation manager' AND device_added = 1`) != 1 ||
-		manualAudit() != audited+1 || s.got[inventory.EventAssetUpdated] != updated+1 {
+		manualAudit() != audited+1 || s.events(inventory.EventAssetUpdated) != updated+1 {
 		t.Errorf("commit: %d devices (was %d), events %v", devices(), before, s.got)
 	}
 	// and the hot board now says yes for it; a second click adds no second device
@@ -465,11 +534,11 @@ func TestWiringRangesUpdateRematchesOnlyItsDevices(t *testing.T) {
 	s.kev("CVE-2026-2003", "Mikrotik", "RouterOS")
 	publish := func(ev feeds.RangesUpdatedEvent) int {
 		t.Helper()
-		s.got[inventory.EventMatchChanged] = 0
-		if err := s.d.Bus.Publish(t.Context(), events.Event{Name: feeds.EventRangesUpdated, Data: ev}); err != nil {
+		before := s.events(inventory.EventMatchChanged)
+		if err := s.publish(t.Context(), events.Event{Name: feeds.EventRangesUpdated, Data: ev}); err != nil {
 			t.Fatal(err)
 		}
-		return s.got[inventory.EventMatchChanged]
+		return s.events(inventory.EventMatchChanged) - before
 	}
 	if n := publish(feeds.RangesUpdatedEvent{CVEs: []string{"CVE-2026-2001", "CVE-2026-2002", "CVE-2026-2003"}, First: true}); n != 1 {
 		t.Fatalf("first fill: %d match events, want 1 (one device)", n)

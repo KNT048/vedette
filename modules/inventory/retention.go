@@ -106,10 +106,6 @@ func (s *Service) pruneAgentSoftware(ctx context.Context, cut string) (int64, er
 			return total, ctx.Err()
 		}
 		err := s.write(ctx, func(tx *sql.Tx, o *outbox) error {
-			before, err := deviceKeys(ctx, tx, id)
-			if err != nil {
-				return err
-			}
 			lines, err := candidates(ctx, tx, `SELECT DISTINCT r.software_id FROM inv_software_reading r JOIN inv_software w ON w.id = r.software_id
 				WHERE w.asset_id = ? AND r.source IN ('osquery', 'wazuh') AND r.seen_at < ?`, id, cut)
 			if err != nil {
@@ -141,12 +137,7 @@ func (s *Service) pruneAgentSoftware(ctx context.Context, cut string) (int64, er
 			if err := s.auditTx(ctx, tx, systemActor, "inventory.software_expired", deviceName(ctx, tx, id), fmt.Sprintf("agent: %d items not reported for 30 days", n)); err != nil {
 				return err
 			}
-			after, err := deviceKeys(ctx, tx, id)
-			if err != nil {
-				return err
-			}
 			o.add(EventSoftwareChanged, AssetEvent{AssetID: id})
-			o.after = append(o.after, s.matchEvents(id, before, after))
 			return nil
 		})
 		if err != nil {

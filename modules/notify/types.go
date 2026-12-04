@@ -2,6 +2,7 @@ package notify
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"regexp"
 	"time"
@@ -332,9 +333,9 @@ type ModuleGate interface{ Enabled(id string) bool }
 
 // Bus is the part of core/events.Bus notify uses. A nil Bus drops events.
 type Bus interface {
-	Publish(ctx context.Context, e events.Event) error
-	Subscribe(name string, fn events.Handler) (unsubscribe func())
-	Flush(ctx context.Context, o *events.Outbox)
+	Publish(ctx context.Context, evs ...events.Event) error
+	AddTx(ctx context.Context, tx *sql.Tx, e events.Event) error
+	Subscribe(s events.Subscriber) (unsubscribe func())
 }
 
 // FindingInfo describes a finding for a notice, as findings.View shows it now: the status and its words come from findings (one wording

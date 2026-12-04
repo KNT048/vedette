@@ -2,6 +2,7 @@ package findings
 
 import (
 	"context"
+	"database/sql"
 )
 
 // Event names published by this module (CONTRACT, Events).
@@ -84,11 +85,10 @@ const ReasonMatchesAgain = "matches_again"
 // of the device still shows the flaw.
 const ReasonStillDetected = "still_detected"
 
-// Publisher is the event bus as this module needs it. core/events is not built yet; the real bus
-// satisfies this by adapting its Publish. Events go out after the transaction commits, and a failed
-// publish is logged, never rolled back into the change.
+// Publisher is the event log as this module needs it (core/events Bus.AddTx): an event is written in the transaction of the change
+// it announces, so it goes out exactly when the change commits. An error rolls the change back.
 type Publisher interface {
-	Publish(ctx context.Context, name string, payload any) error
+	AddTx(ctx context.Context, tx *sql.Tx, name string, payload any) error
 }
 
 // AssetView is the device a finding is about, as the finding list and page show it (FindingAsset).

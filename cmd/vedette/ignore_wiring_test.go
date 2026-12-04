@@ -30,7 +30,7 @@ func TestWiringIgnoredDeviceKeepsItsFindingsAsTheyAre(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	svc.Subscribe(s.d.Bus)
+	// the wiring's notify reads the events (its finding directory is the real one); svc only saves the channel
 	if _, err := svc.SaveChannel(ctx, "admin@acme.example", channel.Telegram, notify.ChannelInput{Enabled: true, Fields: map[string]string{"chat_id": "-1002145678901"},
 		Secret: "123456789:AAHexampleExampleExample0123456789ab", MinSeverity: notify.Low}); err != nil { // not a real token
 		t.Fatal(err)
@@ -128,7 +128,7 @@ func TestWiringIgnoredDeviceClosesItsIncidentButATrapHitStillAlerts(t *testing.T
 			id = d.ID
 		}
 	}
-	if err := s.d.Bus.Publish(ctx, events.Event{Name: inventory.EventAssetDiscovered, Data: inventory.AssetEvent{AssetID: id, Notify: true}}); err != nil {
+	if err := s.publish(ctx, events.Event{Name: inventory.EventAssetDiscovered, Data: inventory.AssetEvent{AssetID: id, Notify: true}}); err != nil {
 		t.Fatal(err)
 	}
 	svc := newNotify(s.d)
@@ -155,7 +155,7 @@ func TestWiringIgnoredDeviceClosesItsIncidentButATrapHitStillAlerts(t *testing.T
 	if open := openFor(notify.IncidentUnknownDevice); len(open) != 0 {
 		t.Fatalf("the new-device incident stays open for an ignored device: %+v", open)
 	}
-	if err := s.d.Bus.Publish(ctx, events.Event{Name: notify.EventHoneypotHit, Data: map[string]any{
+	if err := s.publish(ctx, events.Event{Name: notify.EventHoneypotHit, Data: map[string]any{
 		"id": "h-1", "kind": "touch", "service": "smb", "src_ip": "10.142.0.129", "label": "File share", "src_asset_id": id, "src_name": "iPhone",
 	}}); err != nil {
 		t.Fatal(err)
@@ -229,8 +229,8 @@ func TestWiringAnIntrusionAlertFromAnIgnoredDeviceStillAlerts(t *testing.T) {
 		t.Fatal(err)
 	}
 	var got []logs.BadAddressEvent
-	s.d.Bus.Subscribe(logs.EventBadAddress, func(_ context.Context, e events.Event) error {
-		got = append(got, e.Data.(logs.BadAddressEvent))
+	s.onFirst(logs.EventBadAddress, func(_ context.Context, e events.Event) error {
+		got = append(got, decodeAs[logs.BadAddressEvent](e))
 		return nil
 	})
 	svc := logsService(*s.d)

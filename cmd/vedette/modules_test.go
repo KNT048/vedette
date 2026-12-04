@@ -120,16 +120,16 @@ func TestInventoryEventsReachTheBus(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = db.Close() })
-	d := deps{Log: log, DB: db, Audit: audit.New(nil), Clock: time.Now, Bus: events.NewBus(log)}
+	d := deps{Log: log, DB: db, Audit: audit.New(nil), Clock: time.Now, Bus: newTestBus(t, db, log)}
 	d.Inventory = newInventory(&d)
 	got := make(chan events.Event, 1)
-	d.Bus.Subscribe(inventory.EventAssetUpdated, func(_ context.Context, e events.Event) error {
+	d.Bus.Subscribe(events.Subscriber{Name: "test.updated", Events: []string{inventory.EventAssetUpdated}, ReconciledBy: events.AtStart, Handle: func(_ context.Context, e events.Event) error {
 		select {
 		case got <- e:
 		default:
 		}
 		return nil
-	})
+	}})
 	if _, err := d.Inventory.EnsureBox(ctx, inventory.BoxInfo{Hostname: "box"}); err != nil {
 		t.Fatal(err)
 	}
@@ -173,7 +173,7 @@ func TestNewHandlerSetsEveryModule(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	d := deps{Log: log, DB: db, LogsDB: logsDB, Reg: reg, Secrets: sec, Audit: aud, Clock: time.Now, Bus: events.NewBus(log), Argon2: authtest.Cheap}
+	d := deps{Log: log, DB: db, LogsDB: logsDB, Reg: reg, Secrets: sec, Audit: aud, Clock: time.Now, Bus: newTestBus(t, db, log), Argon2: authtest.Cheap}
 	if err := buildServices(t.Context(), &d); err != nil {
 		t.Fatal(err)
 	}

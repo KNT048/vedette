@@ -21,6 +21,7 @@ import (
 	"github.com/knt048/vedette/core/logexport"
 	"github.com/knt048/vedette/core/productid"
 	"github.com/knt048/vedette/core/server"
+	"github.com/knt048/vedette/core/store"
 	"github.com/knt048/vedette/core/versionscheme"
 	hostclient "github.com/knt048/vedette/host/client"
 	agentintake "github.com/knt048/vedette/modules/agent-intake"
@@ -98,10 +99,6 @@ func (a feedsInventory) NotAffected(ctx context.Context, cve, vendor, product st
 // "I have this" scope of findings (INV-11) covers that one device.
 func (a feedsInventory) AddManualDevice(ctx context.Context, tx *sql.Tx, actor string, d feeds.ManualDevice) (string, error) {
 	return a.inv.AddManualDevice(ctx, tx, actor, inventory.ManualDevice{Kind: d.Kind, Vendor: d.Vendor, Product: d.Product, Display: d.Display, Key: d.Key})
-}
-
-func (a feedsInventory) Settle(ctx context.Context, tx *sql.Tx, committed bool) {
-	a.inv.Settle(ctx, tx, committed)
 }
 
 // Distros implements feeds.DistroLister: the distributions of the devices whose packages the distributions' data names, as
@@ -1386,11 +1383,11 @@ func findingsHave(st *feeds.Store) func(ctx context.Context) (map[string]finding
 	}
 }
 
-// findingsPublisher puts findings events on the bus.
+// findingsPublisher writes findings' events to the event log, in the transaction of the change they announce.
 type findingsPublisher struct{ bus *events.Bus }
 
-func (p findingsPublisher) Publish(ctx context.Context, name string, payload any) error {
-	return p.bus.Publish(ctx, events.Event{Name: name, Data: payload})
+func (p findingsPublisher) AddTx(ctx context.Context, tx *sql.Tx, name string, payload any) error {
+	return p.bus.AddTx(ctx, tx, events.Event{Name: name, Data: payload})
 }
 
 // ---- inventory -> mitigation (mitigation.Vendors) ----
@@ -1504,7 +1501,7 @@ func buildServices(ctx context.Context, d *deps) error {
 		feed.on = func() bool { return d.Reg.Enabled("feeds") }
 	}
 	// Backlog: findings the reconcile job creates for old KEV entries are backlog, silent for notify (findings does not import notify).
-	cfg := findings.ServiceConfig{DB: d.DB, Audit: d.Audit, Inventory: inv, Feeds: feed, Log: d.Log, Clock: d.Clock, Zone: orgTimeZone(d), Backlog: notify.WithBaseline,
+	cfg := findings.ServiceConfig{DB: d.DB, Audit: d.Audit, Inventory: inv, Feeds: feed, Log: d.Log, Clock: d.Clock, Zone: orgTimeZone(d), Backlog: events.WithBaseline,
 		HaveSince: findingsHave(fs.Store()), // "I have this" on Home scopes the one device it declared
 		Applied:   mitigationApplied,        // a merge keeps the finding a person marked a mitigation item applied on
 		Lifecycle: d.Lifecycle,              // a merge that folds two findings tells mitigation and response (registerLifecycle)
@@ -1577,155 +1574,228 @@ func buildServices(ctx context.Context, d *deps) error {
 	return nil
 }
 
-// rematchTimeout bounds the work of a baseline re-match: the bus gives a handler 5 seconds, a baseline can mean
-// many devices and CVEs. It runs in the publisher's goroutine, so it holds the pull job meanwhile.
+// rematchTimeout bounds the work of a baseline re-match: a baseline can mean many devices and CVEs. It runs on the goroutine of the
+// inventory.rematch reader, so it holds only that reader meanwhile.
 const rematchTimeout = 2 * time.Minute
 
-// subscribe wires the events between modules on d.Bus. A subscription acts only while the subscribing module
-// is on (SYS-5); a handler error is logged by the bus and never reaches the publisher.
+// Names of the readers of the event log subscribe wires (core/events): a durable one's place is stored under its name.
+const (
+	subFindingsMatch = "findings.match"
+	subInventoryHint = "inventory.rematch"
+)
+
+// subscribe wires the events between modules on d.Bus (core/events). Each reader says how it may miss events: a durable one is handed
+// every event until it succeeds (its effect is stored and nothing else would bring it back), a hint names the job that rebuilds what it
+// keeps (TestEveryEventReaderSaysHowItMayMissEvents). A reader acts only while its module is on (SYS-5).
 // scan.finding.confirmed -> findings.ConfirmFromScan stays unwired until the scan module exists (deferred).
 func subscribe(d deps) {
 	if d.Bus == nil {
 		return
 	}
-	on := func(module string, fn func(ctx context.Context, data any) error) events.Handler {
-		return func(ctx context.Context, e events.Event) error {
+	on := func(module string, fn func(ctx context.Context, data any) error) func(ctx context.Context, data any) error {
+		return func(ctx context.Context, data any) error {
 			if d.Reg != nil && !d.Reg.Enabled(module) {
 				return nil
 			}
-			return fn(ctx, e.Data)
+			return fn(ctx, data)
 		}
 	}
-	d.Bus.Subscribe(idsmodule.EventAlertDetected, urgencyOnAlerts(&d)) // an attack here is layer 1 at once
-	d.Bus.Subscribe(inventory.EventMatchChanged, on("findings", func(ctx context.Context, data any) error {
-		ev, ok := data.(inventory.MatchEvent)
-		if !ok {
-			return fmt.Errorf("unexpected payload %T", data)
-		}
-		_, err := d.Findings.OnMatchChanged(ctx, ev.AssetID)
-		if errors.Is(err, findings.ErrUnknownAsset) {
-			return nil // the device was deleted after the event went out
-		}
-		return err
-	}))
-	// A device's OS or model can decide its findings by itself (an LLDP switch stating "JUNOS 15.1R7.9" has no
-	// software row), so a device whose OS or model is new or changed is matched again, as a software change does. Other
-	// field changes (hostname, kind, last seen) do not match it again (#703).
-	for _, name := range []string{inventory.EventAssetDiscovered, inventory.EventAssetUpdated} {
-		d.Bus.Subscribe(name, on("findings", func(ctx context.Context, data any) error {
-			ev, ok := data.(inventory.AssetEvent)
-			if !ok {
-				return fmt.Errorf("unexpected payload %T", data)
-			}
-			if !ev.Match {
-				return nil
-			}
-			_, err := d.Findings.OnMatchChanged(ctx, ev.AssetID)
-			if errors.Is(err, findings.ErrUnknownAsset) {
-				return nil // the device was deleted after the event went out
-			}
-			return err
-		}))
+	// by event name, in one reader: its events are handled in the order they were written
+	byName := func(m map[string]func(ctx context.Context, data any) error) (names []string, h events.Handler) {
+		return slices.Sorted(maps.Keys(m)), func(ctx context.Context, e events.Event) error { return m[e.Name](ctx, e.Data) }
 	}
+	// An attack here is layer 1 at once: the urgency pass runs now; its own job runs it every few minutes anyway.
+	d.Bus.Subscribe(events.Subscriber{Name: "findings.urgency-alerts", Events: []string{idsmodule.EventAlertDetected}, ReconciledBy: "findings/urgency",
+		Handle: urgencyOnAlerts(&d)})
+	// A device whose software, OS or model changed is matched again (a device's OS or model can decide its findings by itself: an LLDP
+	// switch stating "JUNOS 15.1R7.9" has no software row), once per device for the events of a page (matchDevices). Other field
+	// changes (hostname, kind, last seen) do not match it again (#703). The findings it makes are announced from this reader's work:
+	// the reader is durable, so a busy writer or a restart cannot lose a finding's first alert.
+	d.Bus.Subscribe(events.Subscriber{Name: subFindingsMatch, Events: []string{inventory.EventMatchChanged, inventory.EventAssetDiscovered,
+		inventory.EventAssetUpdated, inventory.EventSoftwareChanged}, Durable: true, Timeout: matchBatchTimeout, Batch: matchDevices(&d)})
 	// The findings lists show devices (their names, whether they are added, ignored): a change of a device has the kept lists computed
-	// again, once such changes are quiet, though no finding changed.
-	for _, name := range []string{inventory.EventAssetDiscovered, inventory.EventAssetUpdated, inventory.EventAssetDeleted, inventory.EventAssetApproved,
-		inventory.EventAssetIgnored, inventory.EventAssetUnignored, inventory.EventSoftwareChanged} {
-		d.Bus.Subscribe(name, on("findings", func(ctx context.Context, _ any) error {
-			d.FindingHandlers.DevicesChanged(ctx)
-			return nil
-		}))
-	}
-	// #910, #920: a software change that keeps the exploited-list keys (an agent's version upgrade, a removed row)
-	// sends no match.changed, so the device's "add the version" items and "could not be checked" rows would name the old row until
-	// the hourly reconcile: match it again now.
-	d.Bus.Subscribe(inventory.EventSoftwareChanged, on("findings", func(ctx context.Context, data any) error {
-		ev, ok := data.(inventory.AssetEvent)
-		if !ok {
-			return fmt.Errorf("unexpected payload %T", data)
-		}
-		_, err := d.Findings.OnMatchChanged(ctx, ev.AssetID)
-		if errors.Is(err, findings.ErrUnknownAsset) {
-			return nil // the device was deleted after the event went out
-		}
-		return err
-	}))
+	// again, once such changes are quiet, though no finding changed. They are computed at every start.
+	d.Bus.Subscribe(events.Subscriber{Name: "findings.kept-lists", Events: []string{inventory.EventAssetDiscovered, inventory.EventAssetUpdated,
+		inventory.EventAssetDeleted, inventory.EventAssetApproved, inventory.EventAssetIgnored, inventory.EventAssetUnignored, inventory.EventSoftwareChanged},
+		ReconciledBy: events.AtStart, Handle: func(ctx context.Context, e events.Event) error {
+			return on("findings", func(ctx context.Context, _ any) error { d.FindingHandlers.DevicesChanged(ctx); return nil })(ctx, e.Data)
+		}})
 	// An ignored device's findings stay as they are: ignoring is an attribute of the device, and every list leaves its findings out
 	// (while it is ignored nothing new is made: MatchInput says it is not there, AssetIDs leaves it out). It is silent too: the urgency
 	// pass does not rate its findings, so no rise of them reaches notify, response, the SIEM export or To review. Stop ignoring sends
-	// inventory.asset.updated with match, so OnMatchChanged matches and rates the device again at once: a rise that happened while it
-	// was ignored is told then, by the one Tell rule.
+	// inventory.asset.updated with match, so the device is matched and rated again at once: a rise that happened while it was ignored
+	// is told then, by the one Tell rule.
 	// A finding on a device, or a honeypot hit from it, is a reason to look at a private-address device that was held out of To review:
-	// it joins To review with its one new-device notice (inventory INV-49).
-	d.Bus.Subscribe(findings.EventCreated, on("inventory", func(ctx context.Context, data any) error {
-		var ev struct {
-			AssetID string `json:"asset_id"`
-		}
-		if err := eventInto(data, &ev); err != nil {
+	// it joins To review with its one new-device notice (inventory INV-49). EarnReview is idempotent (the device earns it once), and
+	// nothing else would bring the device to To review: durable.
+	reviewNames, review := byName(map[string]func(ctx context.Context, data any) error{
+		findings.EventCreated: on("inventory", func(ctx context.Context, data any) error {
+			var ev struct {
+				AssetID string `json:"asset_id"`
+			}
+			if err := eventInto(data, &ev); err != nil {
+				return err
+			}
+			return d.Inventory.EarnReview(ctx, ev.AssetID)
+		}),
+		// so is a finding that becomes exploited or under attack here (its CVE joined an exploited list)
+		findings.EventUrgencyRaised: on("inventory", func(ctx context.Context, data any) error {
+			var ev struct {
+				AssetID string `json:"asset_id"`
+				To      int    `json:"to"`
+			}
+			if err := eventInto(data, &ev); err != nil {
+				return err
+			}
+			if ev.To < findings.UrgencyUnderAttack || ev.To > findings.UrgencyExploited {
+				return nil
+			}
+			return d.Inventory.EarnReview(ctx, ev.AssetID)
+		}),
+		honeypot.EventHitCreated: on("inventory", func(ctx context.Context, data any) error {
+			var ev struct {
+				SrcAssetID string `json:"src_asset_id"`
+			}
+			if err := eventInto(data, &ev); err != nil {
+				return err
+			}
+			if ev.SrcAssetID == "" {
+				return nil
+			}
+			return d.Inventory.EarnReview(ctx, ev.SrcAssetID)
+		}),
+	})
+	d.Bus.Subscribe(events.Subscriber{Name: "inventory.review", Events: reviewNames, Durable: true, Handle: review})
+	// The feeds' news decides devices again: inventory announces the devices to match (inventory.match.changed, read by findings.match).
+	// A missed one is caught by findings' hourly match pass (reconcile), which also matches every device again after a lost baseline.
+	rematchNames, rematch := byName(map[string]func(ctx context.Context, data any) error{
+		feeds.EventNewKEV:        newKEV(&d, on),
+		feeds.EventVulnUpdated:   on("inventory", rematchUpdated(d)), // a CVE whose vendor or product changed
+		feeds.EventRangesUpdated: on("inventory", rangesUpdated(&d)), // new NVD affected versions: the first fill is backlog
+		feeds.EventSyncBaseline: on("inventory", func(ctx context.Context, _ any) error {
+			ctx, cancel := context.WithTimeout(ctx, rematchTimeout)
+			defer cancel()
+			_, err := d.Inventory.RematchAll(events.WithBaseline(ctx))
 			return err
+		}),
+	})
+	d.Bus.Subscribe(events.Subscriber{Name: subInventoryHint, Events: rematchNames, ReconciledBy: "findings/reconcile", Timeout: newKEVTimeout, Handle: rematch})
+	// A device whose network scan was turned off (or that may no longer be scanned) stops being scanned now; the scan job reads the
+	// devices' settings again at every run.
+	d.Bus.Subscribe(events.Subscriber{Name: "scan.devices", Events: []string{inventory.EventAssetUpdated}, ReconciledBy: "scan/rescan",
+		Handle: func(ctx context.Context, e events.Event) error {
+			return on("scan", func(ctx context.Context, data any) error {
+				var ev inventory.AssetEvent
+				if err := eventInto(data, &ev); err != nil {
+					return err
+				}
+				return scanService(d).DeviceChanged(ctx, ev.AssetID)
+			})(ctx, e.Data)
+		}})
+	// The first device that states Alpine Linux (its SNMP answer, its agent, a person's OS) pulls alpine-osv now, not at the next feeds
+	// check: until it is loaded that device's Alpine-only CVEs stay questions.
+	d.Bus.Subscribe(events.Subscriber{Name: "feeds.distro-wake", Events: []string{inventory.EventAssetDiscovered, inventory.EventAssetUpdated},
+		ReconciledBy: "feeds/pull", Handle: func(ctx context.Context, e events.Event) error { return on("feeds", alpineWake(d))(ctx, e.Data) }})
+	// new_port, the one reader of a new port: response records it as a trigger keyed by the port and the scan's day, so one handed
+	// again is recorded once.
+	d.Bus.Subscribe(events.Subscriber{Name: "response.ports", Events: []string{exposure.EventScanWritten}, Durable: true,
+		Handle: func(ctx context.Context, e events.Event) error {
+			return on("response", exposurePortsOpened(d))(ctx, e.Data)
+		}})
+}
+
+// matchBatchTimeout bounds one call of the findings.match reader: a page of events can name several large devices (a device of 1,245
+// findings takes seconds on a small box); each device's match has its own bounds (findings' eventRunTimeout).
+const matchBatchTimeout = 30 * time.Minute
+
+// matchDevices is the findings.match reader: the devices a page of events names are matched once each (matchGroups). A device deleted
+// after its event went out is done. A match that failed for a reason that passes (the writer busy, a deadline: store.IsTransient) is
+// handed again; any other failure is logged and the reader goes on, so one device cannot hold the matches of every other one: the
+// hourly match pass (reconcile) matches it again.
+func matchDevices(d *deps) events.BatchHandler {
+	return func(ctx context.Context, ds []events.Delivery) (int, error) {
+		if d.Reg != nil && !d.Reg.Enabled("findings") {
+			return len(ds), nil
 		}
-		return d.Inventory.EarnReview(ctx, ev.AssetID)
-	}))
-	// so is a finding that becomes exploited or under attack here (its CVE joined an exploited list)
-	d.Bus.Subscribe(findings.EventUrgencyRaised, on("inventory", func(ctx context.Context, data any) error {
-		var ev struct {
-			AssetID string `json:"asset_id"`
-			To      int    `json:"to"`
+		for _, g := range matchGroups(ds) {
+			mctx := ctx
+			if g.baseline {
+				mctx = events.WithBaseline(ctx)
+			}
+			_, err := d.Findings.OnMatchChanged(mctx, g.asset)
+			switch {
+			case err == nil, errors.Is(err, findings.ErrUnknownAsset):
+			case store.IsTransient(err):
+				return g.first, err // the events before this device's first one are done; from it on they are handed again
+			default: // it would fail again and hold every device behind it: the hourly match pass (reconcile) matches it again
+				d.Log.WarnContext(ctx, "findings: matching a device failed; the hourly match pass matches it again", "asset", g.asset, "error", err)
+			}
 		}
-		if err := eventInto(data, &ev); err != nil {
-			return err
-		}
-		if ev.To < findings.UrgencyUnderAttack || ev.To > findings.UrgencyExploited {
-			return nil
-		}
-		return d.Inventory.EarnReview(ctx, ev.AssetID)
-	}))
-	d.Bus.Subscribe(honeypot.EventHitCreated, on("inventory", func(ctx context.Context, data any) error {
-		var ev struct {
-			SrcAssetID string `json:"src_asset_id"`
-		}
-		if err := eventInto(data, &ev); err != nil {
-			return err
-		}
-		if ev.SrcAssetID == "" {
-			return nil
-		}
-		return d.Inventory.EarnReview(ctx, ev.SrcAssetID)
-	}))
-	d.Bus.Subscribe(feeds.EventNewKEV, on("inventory", func(ctx context.Context, data any) error {
-		ev, ok := data.(feeds.NewKEVEvent)
-		if !ok {
-			return fmt.Errorf("unexpected payload %T", data)
-		}
-		_, err := d.Inventory.RematchCVE(ctx, ev.CVE, ev.Vendor, ev.Product)
-		return err
-	}))
-	d.Bus.Subscribe(feeds.EventNewKEV, on("scan", onNewKEVForScan(d))) // after inventory's: the findings of the new entry exist when the job looks
-	// A device whose network scan was turned off (or that may no longer be scanned) stops being scanned now.
-	d.Bus.Subscribe(inventory.EventAssetUpdated, on("scan", func(ctx context.Context, data any) error {
-		ev, ok := data.(inventory.AssetEvent)
-		if !ok {
-			return fmt.Errorf("unexpected payload %T", data)
-		}
-		return scanService(d).DeviceChanged(ctx, ev.AssetID)
-	}))
-	d.Bus.Subscribe(feeds.EventVulnUpdated, on("inventory", rematchUpdated(d))) // A CVE whose vendor or product changed
-	// The first device that states Alpine Linux (its SNMP answer, its agent, a person's OS) pulls alpine-osv
-	// now, not at the next feeds check: until it is loaded that device's Alpine-only CVEs stay questions.
-	for _, name := range []string{inventory.EventAssetDiscovered, inventory.EventAssetUpdated} {
-		d.Bus.Subscribe(name, on("feeds", alpineWake(d)))
+		return len(ds), nil
 	}
-	// New NVD affected versions decide findings again for every device; the first fill is backlog.
-	// One event per device; after a later update only the devices of the changed CVEs.
-	d.Bus.Subscribe(feeds.EventRangesUpdated, on("inventory", rangesUpdated(&d)))
-	d.Bus.Subscribe(feeds.EventSyncBaseline, on("inventory", func(ctx context.Context, _ any) error {
-		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), rematchTimeout)
-		defer cancel()
-		ctx = notify.WithBaseline(ctx)
-		_, err := d.Inventory.RematchAll(ctx)
-		return err
-	}))
-	d.Bus.Subscribe(exposure.EventScanWritten, on("response", exposurePortsOpened(d))) // new_port, the one reader of a new port
+}
+
+// matchGroup is one match of a device for a page of events: under the old-news mark or not, and the index of its first event.
+type matchGroup struct {
+	asset    string
+	baseline bool
+	first    int
+}
+
+// matchGroups is the matches a page of events asks for, in the order their devices first appear: one per device and old-news mark
+// (events.WithBaseline). A device named both with and without the mark is matched twice, so a baseline never silences news and news
+// never alerts a baseline. A device's discovered or updated event asks for a match only when what the matcher reads of it changed
+// (AssetEvent.Match); its software changes and inventory.match.changed always do.
+func matchGroups(ds []events.Delivery) []matchGroup {
+	var out []matchGroup
+	seen := map[matchGroup]bool{}
+	for i, dl := range ds {
+		var ev struct {
+			AssetID string `json:"asset_id"`
+			Match   bool   `json:"match"`
+		}
+		if err := dl.Decode(&ev); err != nil || ev.AssetID == "" {
+			continue // not a device's event: nothing to match
+		}
+		if (dl.Name == inventory.EventAssetDiscovered || dl.Name == inventory.EventAssetUpdated) && !ev.Match {
+			continue // the device changed, but nothing the matcher reads of it
+		}
+		k := matchGroup{asset: ev.AssetID, baseline: dl.Baseline}
+		if !seen[k] {
+			seen[k] = true
+			k.first = i
+			out = append(out, k)
+		}
+	}
+	return out
+}
+
+// newKEVTimeout bounds the inventory.rematch reader's work for one event, a new KEV entry included: its devices are announced, then it
+// waits for findings to have matched them before the scan module records the entry.
+const newKEVTimeout = 10 * time.Minute
+
+// newKEV handles feeds.vuln.new_kev: inventory announces the devices of the entry's product, then, once findings matched them (the
+// findings.match reader passed the announcements), the scan module records the entry: its rescan job looks for the entry's findings
+// and closes an entry that has none, so it must not look before they exist.
+func newKEV(d *deps, on func(module string, fn func(ctx context.Context, data any) error) func(ctx context.Context, data any) error) func(ctx context.Context, data any) error {
+	return func(ctx context.Context, data any) error {
+		var ev feeds.NewKEVEvent
+		if err := eventInto(data, &ev); err != nil {
+			return err
+		}
+		if err := on("inventory", func(ctx context.Context, _ any) error {
+			if _, err := d.Inventory.RematchCVE(ctx, ev.CVE, ev.Vendor, ev.Product); err != nil {
+				return err
+			}
+			if err := d.Bus.WaitFor(ctx, subFindingsMatch); err != nil {
+				d.Log.WarnContext(ctx, "the findings of a new KEV entry were not matched in time; the scan module records it all the same", "cve", ev.CVE, "error", err)
+			}
+			return nil
+		})(ctx, data); err != nil {
+			return err
+		}
+		return on("scan", onNewKEVForScan(*d))(ctx, data)
+	}
 }
 
 // rangesUpdated is the subscriber of feeds.ranges.updated: new affected versions decide findings again. The first fill rematches every
@@ -1734,8 +1804,11 @@ func subscribe(d deps) {
 // reader of those CVEs.
 func rangesUpdated(d *deps) func(ctx context.Context, data any) error {
 	return func(ctx context.Context, data any) error {
-		ev, _ := data.(feeds.RangesUpdatedEvent)
-		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), rematchTimeout)
+		var ev feeds.RangesUpdatedEvent
+		if err := eventInto(data, &ev); err != nil {
+			return err
+		}
+		ctx, cancel := context.WithTimeout(ctx, rematchTimeout)
 		defer cancel()
 		wake := func() {
 			if d.Wake != nil {
@@ -1754,7 +1827,7 @@ func rangesUpdated(d *deps) func(ctx context.Context, data any) error {
 				wake()
 			}
 			if ev.First {
-				ctx = notify.WithBaseline(ctx)
+				ctx = events.WithBaseline(ctx)
 			}
 			_, err := d.Inventory.RematchAll(ctx)
 			return err
@@ -1789,9 +1862,9 @@ func catalogueChanged(cves []string, listed map[string]bool) bool {
 // the device (AssetEvent.Match) reads it, so a scan's routine updates cost nothing.
 func alpineWake(d deps) func(ctx context.Context, data any) error {
 	return func(ctx context.Context, data any) error {
-		ev, ok := data.(inventory.AssetEvent)
-		if !ok || !ev.Match || d.Wake == nil {
-			return nil
+		var ev inventory.AssetEvent
+		if err := eventInto(data, &ev); err != nil || !ev.Match || d.Wake == nil {
+			return err
 		}
 		st, ok := feedsKEV{&d}.store()
 		if !ok {
@@ -1822,15 +1895,15 @@ func alpineWake(d deps) func(ctx context.Context, data any) error {
 // matcher only adds (its INV-6), and a person or a scan closes a finding. With findings off nothing is left out (its own subscription is off too).
 func rematchUpdated(d deps) func(ctx context.Context, data any) error {
 	return func(ctx context.Context, data any) error {
-		ev, ok := data.(feeds.VulnUpdatedEvent)
-		if !ok {
-			return fmt.Errorf("unexpected payload %T", data)
+		var ev feeds.VulnUpdatedEvent
+		if err := eventInto(data, &ev); err != nil {
+			return err
 		}
 		st, ok := feedsKEV{&d}.store()
 		if !ok || len(ev.CVEs) == 0 {
 			return nil
 		}
-		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), rematchTimeout)
+		ctx, cancel := context.WithTimeout(ctx, rematchTimeout)
 		defer cancel()
 		rows, err := st.KevVulnsByCVE(ctx, ev.CVEs)
 		if err != nil {
@@ -2127,13 +2200,7 @@ func scanReach(d *deps) findings.ScanReach {
 }
 
 // eventInto reads an event's data, whatever type the publisher gave it, through its JSON form.
-func eventInto(data, into any) error {
-	raw, err := json.Marshal(data)
-	if err != nil {
-		return fmt.Errorf("read event data: %w", err)
-	}
-	return json.Unmarshal(raw, into)
-}
+func eventInto(data, into any) error { return events.Decode(data, into) }
 
 // vendorLists is findings' Vuln.VendorLists of a CVE: the rows of the lists whose product's own CNA states every unlisted version
 // unaffected (feeds UnlistedUnaffected).

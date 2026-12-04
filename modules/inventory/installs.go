@@ -447,10 +447,6 @@ func (s *Service) splitStoredInstalls(ctx context.Context) error {
 			continue // most devices: read, nothing to write
 		}
 		err = s.write(ctx, func(tx *sql.Tx, o *outbox) error {
-			before, err := deviceKeys(ctx, tx, id)
-			if err != nil {
-				return err
-			}
 			now := s.now()
 			touched, err := s.splitInstalls(ctx, tx, id, nil)
 			if err != nil || len(touched) == 0 {
@@ -465,7 +461,7 @@ func (s *Service) splitStoredInstalls(ctx context.Context) error {
 				fmt.Sprintf("installations told apart: %d software lines", len(touched))); err != nil {
 				return err
 			}
-			return s.announceSoftware(ctx, tx, o, id, before, true)
+			return s.announceSoftware(ctx, tx, o, id)
 		})
 		if err != nil {
 			s.log.ErrorContext(ctx, "inventory: a device's software installations could not be told apart", "asset", id, "error", err)

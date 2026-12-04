@@ -303,6 +303,13 @@ func (i scanIdentify) Identify(ctx context.Context, assetID string) (scan.Identi
 	case err != nil:
 		return scan.Identification{}, err
 	}
+	// INV-13: findings matched what the identification recorded (the findings.match reader of the event log passed its events) before
+	// scan reads the device's findings
+	if i.d.Bus != nil {
+		if werr := i.d.Bus.WaitFor(ctx, subFindingsMatch); werr != nil && ctx.Err() == nil {
+			i.d.Log.WarnContext(ctx, "scan: the device's findings were not matched before its check", "asset", assetID, "error", werr)
+		}
+	}
 	return scan.Identification{Found: got.Found, Why: got.Why}, nil
 }
 
@@ -331,9 +338,9 @@ func scanJobs(d deps) []jobs.Job { return scan.Jobs(scanService(d)) }
 // onNewKEVForScan queues the rescan of a new KEV entry that has a scan template (scan INV-9); the job does the scan.
 func onNewKEVForScan(d deps) func(ctx context.Context, data any) error {
 	return func(ctx context.Context, data any) error {
-		ev, ok := data.(feeds.NewKEVEvent)
-		if !ok {
-			return fmt.Errorf("unexpected payload %T", data)
+		var ev feeds.NewKEVEvent
+		if err := eventInto(data, &ev); err != nil {
+			return err
 		}
 		return scanService(d).OnNewKEV(ctx, scan.NewKEV{CVE: ev.CVE, Vendor: ev.Vendor, Product: ev.Product, HasTemplate: ev.HasTemplate})
 	}

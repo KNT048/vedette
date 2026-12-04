@@ -88,8 +88,8 @@ func TestURLTokenOpenFiresThroughTheRouter(t *testing.T) {
 	t.Parallel()
 	s, path := urlTokenStack(t)
 	var got []honeypot.HitEventData
-	s.d.Bus.Subscribe(honeypot.EventHitCreated, func(_ context.Context, e events.Event) error {
-		got = append(got, e.Data.(honeypot.HitEventData))
+	s.onFirst(honeypot.EventHitCreated, func(_ context.Context, e events.Event) error {
+		got = append(got, decodeAs[honeypot.HitEventData](e))
 		return nil
 	})
 	h := tokenRouter(s, honeyTokenPerMinute)
@@ -256,7 +256,7 @@ func TestURLTokenOpenOutlivesTheRequest(t *testing.T) {
 	t.Parallel()
 	s, path := urlTokenStack(t)
 	var pubErr error
-	s.d.Bus.Subscribe(honeypot.EventHitCreated, func(ctx context.Context, _ events.Event) error {
+	s.onFirst(honeypot.EventHitCreated, func(ctx context.Context, _ events.Event) error {
 		pubErr = ctx.Err()
 		return nil
 	})

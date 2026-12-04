@@ -39,8 +39,8 @@ func TestWiringLLDPJunosSwitchGetsItsFindings(t *testing.T) {
 		}
 	}
 	var updates []inventory.AssetEvent // asset.updated as findings receives it
-	s.d.Bus.Subscribe(inventory.EventAssetUpdated, func(_ context.Context, e events.Event) error {
-		ev, _ := e.Data.(inventory.AssetEvent)
+	s.onFirst(inventory.EventAssetUpdated, func(_ context.Context, e events.Event) error {
+		ev := decodeAs[inventory.AssetEvent](e)
 		updates = append(updates, ev)
 		return nil
 	})
@@ -169,7 +169,7 @@ func TestWiringJoinedSwitchKeepsItsFindings(t *testing.T) {
 		t.Fatal(err)
 	}
 	created := 0
-	s.d.Bus.Subscribe(findings.EventCreated, func(context.Context, events.Event) error { created++; return nil })
+	s.onFirst(findings.EventCreated, func(context.Context, events.Event) error { created++; return nil })
 	lldp()
 	list, err := s.d.Inventory.Devices(ctx)
 	if err != nil {

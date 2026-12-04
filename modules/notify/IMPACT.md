@@ -260,3 +260,7 @@ The only caller in every item is `response` (through the adapter in `cmd/vedette
 - `enqueue` is the only place the rule is read: every incident and vulnerability notice goes through it, so a new producer needs nothing. A new incident kind sends until it is added to `defaultTriggers` (with a name in `triggerNames` and a label in the web's alert settings) and to `AlertTriggerId` in `contract.ts`.
 - `trigger_off` is a new value of the open `unsent` vocabulary (no table change); the web's `NotSentFix` (`shared.tsx`) links it to the Settings tab of Alert channels. Feeds' first-run card does not read it: the vulnerability first-run summary is told by the `vulnerability` trigger, which is on by default.
 - Migration 0005 rebuilds `notify_setting` (four columns, rows copied) so its key may be `triggers`; `modules/core/export_policy.go` already classifies the table, `docs/SCHEMA.sql` is regenerated (`make schema`).
+
+## Modifying: the module's events (core/events, the event log)
+
+- `Bus` is the event log (`AddTx`, `Publish`, `Subscribe(events.Subscriber)`); `Service.Subscriber` is the durable reader `notify`. A handler must stay safe to run twice: a new handler that counts or appends calls `events.Claim` in its one write; a dated notice id takes the event's time (`eventTime`). The selfcheck `notify.rises_told` (cmd/vedette) reads `notify_notice_finding`.

@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"slices"
 	"strconv"
 	"sync"
@@ -38,7 +39,7 @@ const (
 
 // SiemBus is the part of the event bus the forwarder needs; *events.Bus satisfies it.
 type SiemBus interface {
-	Subscribe(name string, fn events.Handler) (unsubscribe func())
+	Subscribe(s events.Subscriber) (unsubscribe func())
 }
 
 // siemQueue is a bounded FIFO. push never blocks and never waits for the network: when full it drops the oldest and counts it, so a
@@ -139,12 +140,13 @@ func (s *Service) siemChanged() {
 
 // Subscribe registers the event handlers on bus and returns a function that removes them. A handler only builds a record and puts it
 // in the queue; it does so only while the forwarder job runs (the module is on, SYS-5) and the saved configuration is enabled for
-// the class of the event (FORBID-3). Events are not persisted on the bus: a record not yet sent when the process stops is lost, as
-// for notify.
+// the class of the event (FORBID-3). The reader is durable ("logs.siem"): an event the process stopped before it was queued is queued
+// after the restart. The queue itself is in memory: a record queued and not yet sent when the process stops is lost, and one queued
+// again after a restart can reach the SIEM twice (at least once, as syslog forwarding is).
 func (s *Service) Subscribe(bus SiemBus) (unsubscribe func()) {
-	var undo []func()
+	handlers := map[string]events.Handler{}
 	on := func(name, class string, build func(m map[string]any) siemRecord) {
-		undo = append(undo, bus.Subscribe(name, func(_ context.Context, e events.Event) error {
+		handlers[name] = (func(_ context.Context, e events.Event) error {
 			if !s.siemRunning.Load() {
 				return nil
 			}
@@ -174,7 +176,7 @@ func (s *Service) Subscribe(bus SiemBus) (unsubscribe func()) {
 			}
 			s.siemQ.push(build(m), gen)
 			return nil
-		}))
+		})
 	}
 	now := s.now
 	on(siemEventFindingCreated, "findings", func(m map[string]any) siemRecord {
@@ -215,11 +217,8 @@ func (s *Service) Subscribe(bus SiemBus) (unsubscribe func()) {
 			siemField{Key: "blocked", CEF: "act", Val: strconv.FormatBool(m["blocked"] == true)}, // an event without the key is "false"
 			siemField{Key: "listed_as", Val: str(m, "listed_as")})                                // The listed parent name, "" when a feed lists dest itself
 	})
-	return func() {
-		for _, u := range undo {
-			u()
-		}
-	}
+	return bus.Subscribe(events.Subscriber{Name: "logs.siem", Events: slices.Sorted(maps.Keys(handlers)), Durable: true,
+		Handle: func(ctx context.Context, e events.Event) error { return handlers[e.Name](ctx, e) }})
 }
 
 // str reads a scalar of another module's payload as text; anything else is "".

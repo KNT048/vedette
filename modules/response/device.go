@@ -456,7 +456,7 @@ func (s *Service) resolveItem(ctx context.Context, reqID, itemID string) error {
 		if err := s.step(ctx, tx, "response.execute", cur.ID, LogExecuted, detail, "system"); err != nil {
 			return err
 		}
-		fx.ob.Add(events.Event{Name: EventActionExecuted, Data: ExecutedEvent{RequestID: cur.ID, ItemID: x.ID, ActionID: x.ActionID, Device: true}})
+		fx.add(events.Event{Name: EventActionExecuted, Data: ExecutedEvent{RequestID: cur.ID, ItemID: x.ID, ActionID: x.ActionID, Device: true}})
 		return updateReq(ctx, tx, cur)
 	})
 	if err != nil {

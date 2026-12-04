@@ -27,7 +27,7 @@ func TestScanningOffDuringDrainKeepsTheQueue(t *testing.T) {
 		ids = append(ids, s.seen(t, ip, "aa:bb:cc:00:02:2"+string(rune('0'+i)), "server"))
 	}
 	turnedOff := false
-	pub := sensoractive.PublisherFunc(func(ctx context.Context, e sensoractive.Event) error {
+	pub := publishFunc(func(ctx context.Context, e sensoractive.Event) error {
 		if e.Name == sensoractive.EventScanFinished && !turnedOff { // the first device scan just finished
 			turnedOff = true
 			_, err := s.d.Inventory.SaveSettings(ctx, "admin@acme.example", inventory.SettingsInput{
@@ -37,6 +37,7 @@ func TestScanningOffDuringDrainKeepsTheQueue(t *testing.T) {
 				},
 				ScopeConfirmed: true,
 			})
+			s.idle() // the module has read the new settings before its next device
 			return err
 		}
 		return nil
@@ -46,7 +47,7 @@ func TestScanningOffDuringDrainKeepsTheQueue(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s.d.Bus.Subscribe(inventory.EventSettingsChanged, func(ctx context.Context, _ events.Event) error { return svc.SettingsChanged(ctx) })
+	s.onFirst(inventory.EventSettingsChanged, func(ctx context.Context, _ events.Event) error { return svc.SettingsChanged(ctx) })
 	for _, id := range ids {
 		if err := svc.Enqueue(t.Context(), id, "discovered"); err != nil {
 			t.Fatal(err)
@@ -72,4 +73,16 @@ func TestScanningOffDuringDrainKeepsTheQueue(t *testing.T) {
 	if n != 2 {
 		t.Errorf("scanning was turned off after the first device scan: %d devices left in the queue, want the 2 not yet scanned kept for the next window (device scans run: %d)", n, len(nm.calls(t)))
 	}
+}
+
+// publishFunc is a module's event publisher made of a function, called for each event.
+type publishFunc func(ctx context.Context, e events.Event) error
+
+func (f publishFunc) Publish(ctx context.Context, evs ...events.Event) error {
+	for _, e := range evs {
+		if err := f(ctx, e); err != nil {
+			return err
+		}
+	}
+	return nil
 }

@@ -841,27 +841,20 @@ func (s *Service) EnsureOff(ctx context.Context) error {
 
 // Bus is the part of core/events the module subscribes through.
 type Bus interface {
-	Subscribe(name string, fn events.Handler) (unsubscribe func())
+	Subscribe(s events.Subscriber) (unsubscribe func())
 }
 
 // Subscribe registers the reactions: a device that appears or changes may now sit on a Trap IP, so the
-// state is applied again (INV-6: the trap becomes conflict and stops listening). Events are hints; the run loop also
+// state is applied again (INV-6: the trap becomes conflict and stops listening). Events are hints; the run job's loop also
 // applies every minute.
 func (s *Service) Subscribe(bus Bus) (unsubscribe func()) {
-	var undo []func()
-	for _, name := range []string{"inventory.asset.discovered", "inventory.asset.updated"} {
-		undo = append(undo, bus.Subscribe(name, func(context.Context, events.Event) error {
+	return bus.Subscribe(events.Subscriber{Name: "honeypot.apply", Events: []string{"inventory.asset.discovered", "inventory.asset.updated"},
+		ReconciledBy: "honeypot/run", Handle: func(context.Context, events.Event) error {
 			if s.on() {
 				s.hint()
 			}
 			return nil
-		}))
-	}
-	return func() {
-		for _, u := range undo {
-			u()
-		}
-	}
+		}})
 }
 
 // applyEvery is how often the state is applied again whatever happened.

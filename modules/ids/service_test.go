@@ -103,7 +103,16 @@ type recorder struct {
 	got []AlertEvent
 }
 
-func (r *recorder) Publish(_ context.Context, e events.Event) error {
+func (r *recorder) Publish(ctx context.Context, evs ...events.Event) error {
+	for _, e := range evs {
+		if err := r.publishOne(ctx, e); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (r *recorder) publishOne(_ context.Context, e events.Event) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if e.Name == EventAlertDetected {

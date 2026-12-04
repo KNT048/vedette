@@ -25,7 +25,7 @@ func TestExposureScanOpensNewPorts(t *testing.T) {
 			n, _ := strconv.Atoi(port)
 			ev.Opened = append(ev.Opened, exposure.OpenedService{TargetID: "xt-1", PortRow: exposure.PortRow{IP: ip, Port: n, Service: "svc-" + port}})
 		}
-		if err := s.d.Bus.Publish(ctx, events.Event{Name: exposure.EventScanWritten, Data: ev}); err != nil {
+		if err := s.publish(ctx, events.Event{Name: exposure.EventScanWritten, Data: ev}); err != nil {
 			t.Fatal(err)
 		}
 	}

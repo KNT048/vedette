@@ -1280,7 +1280,7 @@ func TestPropose_ModuleOffRefusesAndWritesNothing(t *testing.T) {
 func TestPropose_EventsGoOutWithTheLockReleased(t *testing.T) {
 	t.Parallel()
 	e, _, _ := propEnv(t, true)
-	e.bus.Subscribe(response.EventRequestCreated, func(ctx context.Context, _ events.Event) error {
+	e.bus.sync(response.EventRequestCreated, func(ctx context.Context, _ events.Event) error {
 		_, err := e.svc.ResumeAI(ctx, admin) // takes the service lock
 		return err
 	})

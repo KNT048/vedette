@@ -49,13 +49,13 @@ func TestPackagedRowKeepsFullVersionAndSource(t *testing.T) {
 	if got := read(); got["OpenSSH/agent"][0] != "1:9.6p1-3ubuntu13.14" {
 		t.Fatalf("after the update %v", got)
 	}
-	if n := len(e.ev.named(inventory.EventMatchChanged)); n != 1 {
-		t.Fatalf("%d match events after a package update, want 1", n)
+	if n := len(e.ev.named(inventory.EventSoftwareChanged)); n != 1 {
+		t.Fatalf("%d software events after a package update, want 1 (findings matches the device again on it)", n)
 	}
 	e.ev.reset()
 	sync(observe.Osquery, "1:9.6p1-3ubuntu13.14") // the same list again: nothing to tell
-	if n := len(e.ev.named(inventory.EventMatchChanged)); n != 0 {
-		t.Fatalf("%d match events for an unchanged list", n)
+	if n := len(e.ev.named(inventory.EventSoftwareChanged)); n != 0 {
+		t.Fatalf("%d software events for an unchanged list", n)
 	}
 	sync(observe.Scan, "1:9.6p1-3ubuntu13.14") // only an agent reads a package database
 	if got := read(); got["OpenSSH/scan"] != [2]string{} {

@@ -143,9 +143,7 @@ func TestContract_INV32_ScanWritesThrough(t *testing.T) {
 	e.confirmScope("10.142.0.0/24")
 	write := func(in inventory.ChecksInput, commit bool) error {
 		var serr error
-		var tx *sql.Tx
-		err := e.db.Write(e.ctx(), func(wtx *sql.Tx) error {
-			tx = wtx
+		_ = e.db.Write(e.ctx(), func(wtx *sql.Tx) error {
 			if serr = e.svc.SaveChecks(e.ctx(), wtx, "admin@acme.example", in); serr != nil {
 				return serr
 			}
@@ -154,9 +152,6 @@ func TestContract_INV32_ScanWritesThrough(t *testing.T) {
 			}
 			return nil
 		})
-		if tx != nil {
-			e.svc.Settle(e.ctx(), tx, err == nil)
-		}
 		return serr
 	}
 	e.ev.reset()
@@ -238,12 +233,9 @@ func TestContract_INV32_LongListsAndTheStoredSwitch(t *testing.T) {
 	safety.Exclusions = append(slices.Clone(long), "10.142.0.77")
 	_, err = e.saveSafety(safety)
 	wantAPIError(t, err, 400, "too_many_exclusions")
-	var tx *sql.Tx
 	werr := e.db.Write(e.ctx(), func(w *sql.Tx) error {
-		tx = w
 		return e.svc.SaveChecks(e.ctx(), w, "admin@acme.example", inventory.ChecksInput{Days: []int{1}, From: "20:00", To: "02:00", CheckRate: 3, Exclusions: long})
 	})
-	e.svc.Settle(e.ctx(), tx, werr == nil)
 	if werr != nil {
 		t.Fatalf("the scan module's save of the same long list: %v", werr)
 	}
@@ -401,12 +393,9 @@ func TestContract_INV32_FullSavesNeverDropAnInlineAdd(t *testing.T) {
 	old.ScopeConfirmed, old.Active.Enabled, old.Version = true, true, opened
 	_, err = e.svc.SaveSettings(e.ctx(), "admin@acme.example", old)
 	wantAPIError(t, err, 409, "safety_changed")
-	var tx *sql.Tx
 	werr := e.db.Write(e.ctx(), func(w *sql.Tx) error {
-		tx = w
 		return e.svc.SaveChecks(e.ctx(), w, "admin@acme.example", inventory.ChecksInput{Days: []int{1}, From: "20:00", To: "02:00", CheckRate: 3, Exclusions: []string{}, Version: opened})
 	})
-	e.svc.Settle(e.ctx(), tx, werr == nil)
 	wantAPIError(t, werr, 409, "safety_changed")
 	if st, _ := e.svc.Settings(e.ctx()); !slices.Equal(st.Active.Exclusions, []string{"10.142.0.40"}) || st.Active.From != "23:00" {
 		t.Fatalf("a refused save stored something: %+v", st.Active)

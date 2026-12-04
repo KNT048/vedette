@@ -613,7 +613,6 @@ type fakeScope struct {
 	actor     string
 	lan       []string
 	confirmed bool
-	settled   []bool
 	sameTx    bool
 }
 
@@ -632,14 +631,8 @@ func (f *fakeScope) SetupScope(ctx context.Context, tx *sql.Tx, actor string, la
 	return nil
 }
 
-func (f *fakeScope) Settle(_ context.Context, _ *sql.Tx, committed bool) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.settled = append(f.settled, committed)
-}
-
 // #350: the LAN ranges and the commitment of the wizard reach the inventory port inside the setup's one transaction, with the
-// administrator as the one who confirmed, and the port is settled once with the commit.
+// administrator as the one who confirmed.
 func TestContract_INV15_SetupGivesTheRangesToTheInventory(t *testing.T) {
 	t.Parallel()
 	f := &fakeScope{}
@@ -650,16 +643,13 @@ func TestContract_INV15_SetupGivesTheRangesToTheInventory(t *testing.T) {
 	if f.actor != "admin@acme.example" || !slices.Equal(f.lan, []string{"192.168.10.0/24", "10.1.0.0/16"}) || !f.confirmed || !f.sameTx {
 		t.Fatalf("port got actor %q lan %v confirmed %v in the setup transaction %v", f.actor, f.lan, f.confirmed, f.sameTx)
 	}
-	if !slices.Equal(f.settled, []bool{true}) {
-		t.Fatalf("settled %v, want one commit", f.settled)
-	}
 	if n := w.env.Count(t, "SELECT count(*) FROM core_setting WHERE key = 'test.scope'"); n != 1 {
 		t.Fatal("the port's write did not commit with the setup")
 	}
 }
 
 // The inventory refuses the ranges (INV-6 of inventory, for example an overlap): the whole setup is refused with its code, nothing
-// of the setup is kept, the setup code still works, and the port is settled as rolled back.
+// of the setup is kept (the port's write and its event roll back with it), and the setup code still works.
 func TestContract_INV15_SetupFailsWhenTheInventoryRefusesTheRanges(t *testing.T) {
 	t.Parallel()
 	f := &fakeScope{refuse: apierr.New(400, "overlap_range", "Range 192.168.10.0/24 overlaps 192.168.0.0/16.")}
@@ -677,12 +667,8 @@ func TestContract_INV15_SetupFailsWhenTheInventoryRefusesTheRanges(t *testing.T)
 		}
 	}
 	f.mu.Lock()
-	settled := slices.Clone(f.settled)
 	f.refuse = nil
 	f.mu.Unlock()
-	if !slices.Equal(settled, []bool{false}) {
-		t.Fatalf("settled %v, want one rollback", settled)
-	}
 	wantOK(t, c.post("/core/setup", setupBody(code)), 200) // the code was not used up
 }
 
@@ -697,7 +683,7 @@ func TestContract_INV15_SetupRefusesOverlappingRangesUpFront(t *testing.T) {
 	b["lan"], b["bundle"], b["modules"] = []string{"192.168.0.0/16", "192.168.10.0/24"}, "custom", []string{"scan"} // scan alone lacks its dependencies
 	wantStatus(t, w.client().post("/core/setup", b), 400, "overlap_range")
 	f.mu.Lock()
-	called := f.actor != "" || len(f.settled) != 0
+	called := f.actor != ""
 	f.mu.Unlock()
 	if called {
 		t.Fatal("the inventory port was reached for ranges the field checks refuse")

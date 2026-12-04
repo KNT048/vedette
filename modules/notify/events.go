@@ -4,9 +4,9 @@ import (
 	"cmp"
 	"context"
 	"database/sql"
-	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -42,51 +42,54 @@ const (
 	EventIntrusion       = "ids.alert.detected" // {alert_id, source, target, title, what, action, severity, link, at, devices}
 )
 
-// decode reads event data, whatever Go type the producer used, through its JSON form: notify does not
-// import the producing modules, only the field names they document.
+// decode reads event data, whatever Go value holds it (json.RawMessage from the event log), through its JSON form: notify does not
+// import the producing modules, only the field names they document. Data that does not decode is never handled (events.Permanent).
 func decode(data any, into any) error {
-	raw, err := json.Marshal(data)
-	if err != nil {
-		return fmt.Errorf("notify: read event data: %w", err)
-	}
-	if err := json.Unmarshal(raw, into); err != nil {
-		return fmt.Errorf("notify: read event data: %w", err)
+	if err := events.Decode(data, into); err != nil {
+		return fmt.Errorf("notify: %w", err)
 	}
 	return nil
 }
 
-// Subscribe registers the event handlers on bus and returns a function that removes them all. Handlers
-// only record and queue (a database write); sending is the job's work, so a handler never holds the
-// publisher on the network. Events are not persisted: a missed one is not replayed.
-func (s *Service) Subscribe(bus Bus) (unsubscribe func()) {
-	var undo []func()
-	on := func(name string, fn func(ctx context.Context, data any) error) {
-		undo = append(undo, bus.Subscribe(name, func(ctx context.Context, e events.Event) error {
+// Subscriber is notify's one reader of the event log ("notify", durable): every event below is handed to it in order until its handler
+// succeeds, also across a restart, so a busy writer or a stop cannot lose a notice. A handler is safe to run twice for one event: a
+// notice's id is the finding's and the event's (dated by the event's time, events.At), stored once; the handlers that count (a
+// first-run summary, the devices a new-device message told, an incident's count) claim the event in their write (events.Claim).
+// While the module is off the events pass unhandled.
+func (s *Service) Subscriber() events.Subscriber {
+	handlers := map[string]func(ctx context.Context, data any) error{
+		EventFindingCreated:       s.findingCreated,
+		EventFindingStatusChanged: s.findingStatus,
+		EventUrgencyRaised:        s.urgencyRaised,
+		EventFirstRun:             s.urgencyFirstRun,
+		EventAssetDiscovered:      s.assetEvent,
+		EventAssetApproved:        s.assetApproved,
+		EventAssetIgnored:         s.assetIgnored,
+		EventAssetUpdated:         s.assetUpdated,
+		EventHoneypotHit:          s.hitEvent,
+		EventLogAnomaly:           func(ctx context.Context, d any) error { return s.openFrom(ctx, EventLogAnomaly, d) },
+		EventLogBadAddress:        func(ctx context.Context, d any) error { return s.openFrom(ctx, EventLogBadAddress, d) },
+		EventIntrusion:            s.intrusionEvent,
+		EventDecisionMade:         s.decisionEvent,
+	}
+	return events.Subscriber{Name: ModuleID, Events: slices.Sorted(maps.Keys(handlers)), Durable: true,
+		Handle: func(ctx context.Context, e events.Event) error {
 			if !s.on() {
 				return nil
 			}
-			return fn(ctx, e.Data)
-		}))
-	}
-	on(EventFindingCreated, s.findingCreated)
-	on(EventFindingStatusChanged, s.findingStatus)
-	on(EventUrgencyRaised, s.urgencyRaised)
-	on(EventFirstRun, s.urgencyFirstRun)
-	on(EventAssetDiscovered, s.assetEvent)
-	on(EventAssetApproved, s.assetApproved)
-	on(EventAssetIgnored, s.assetIgnored)
-	on(EventAssetUpdated, s.assetUpdated)
-	on(EventHoneypotHit, s.hitEvent)
-	on(EventLogAnomaly, func(ctx context.Context, d any) error { return s.openFrom(ctx, EventLogAnomaly, d) })
-	on(EventLogBadAddress, func(ctx context.Context, d any) error { return s.openFrom(ctx, EventLogBadAddress, d) })
-	on(EventIntrusion, s.intrusionEvent)
-	on(EventDecisionMade, s.decisionEvent)
-	return func() {
-		for _, u := range undo {
-			u()
-		}
-	}
+			err := handlers[e.Name](ctx, e.Data)
+			switch {
+			case errors.Is(err, ErrModuleOff): // turned off meanwhile: the event passes, as every event while it is off
+				return nil
+			case errors.Is(err, ErrInvalidNotice): // the event breaks the notice's rules: handing it again cannot help
+				return events.Permanent(err)
+			}
+			return err
+		}}
 }
+
+// Subscribe registers Subscriber on bus and returns a function that removes it.
+func (s *Service) Subscribe(bus Bus) (unsubscribe func()) { return bus.Subscribe(s.Subscriber()) }
 
 // The finding events a vulnerability notice tells (Notice.Event, notify_notice.event): the kinds of the findings module's own history that
 // a person has to know, and the summary of a first load. An open vocabulary.
@@ -121,7 +124,7 @@ func (s *Service) findingCreated(ctx context.Context, data any) error {
 	if e.FindingID == "" {
 		return nil
 	}
-	if IsBaseline(ctx) { // the re-match after the first CISA pull: nothing is queued, so nothing can leak later
+	if events.IsBaseline(ctx) { // the re-match after the first CISA pull: nothing is queued, so nothing can leak later
 		s.cfg.Log.DebugContext(ctx, "finding event ignored: it belongs to the first CISA pull", "finding", e.FindingID)
 		return nil
 	}
@@ -143,7 +146,7 @@ func (s *Service) findingStatus(ctx context.Context, data any) error {
 	if err := decode(data, &e); err != nil {
 		return err
 	}
-	if e.FindingID == "" || IsBaseline(ctx) {
+	if e.FindingID == "" || events.IsBaseline(ctx) {
 		return nil
 	}
 	switch e.Reason {
@@ -185,7 +188,7 @@ func (s *Service) urgencyRaised(ctx context.Context, data any) error {
 	if err := decode(data, &e); err != nil {
 		return err
 	}
-	if e.FindingID == "" || e.To < 1 || e.To >= layerUpdate || IsBaseline(ctx) {
+	if e.FindingID == "" || e.To < 1 || e.To >= layerUpdate || events.IsBaseline(ctx) {
 		return nil
 	}
 	return s.findingNotice(ctx, e.FindingID, e.CVE, Severity(e.Severity), NoticeUrgencyChanged, func(f FindingInfo, cve string, n *Notice) {
@@ -217,7 +220,7 @@ func (s *Service) findingNotice(ctx context.Context, id, eventCVE string, eventS
 	}
 	cve := cmp.Or(f.CVE, eventCVE)
 	n := Notice{ID: "nt-" + id + "-" + string(event), Event: event, Kind: KindVuln, Severity: AlertSeverity(sev, f.Exploited), Product: f.Product, FindingIDs: []string{id},
-		Devices: f.Devices, Title: titleOf(f, cve, ""), What: whatOf(f), Action: f.Action, Reasons: f.Reasons, Status: f.Status, Verification: f.Verification, Layer: f.Layer, Exploited: f.Exploited, Link: s.link("/findings/" + id), At: s.now()}
+		Devices: f.Devices, Title: titleOf(f, cve, ""), What: whatOf(f), Action: f.Action, Reasons: f.Reasons, Status: f.Status, Verification: f.Verification, Layer: f.Layer, Exploited: f.Exploited, Link: s.link("/findings/" + id), At: s.eventTime(ctx)}
 	if cve != "" {
 		n.CVEs = []string{cve}
 	}
@@ -225,6 +228,15 @@ func (s *Service) findingNotice(ctx context.Context, id, eventCVE string, eventS
 		frame(f, cve, &n)
 	}
 	return s.Publish(ctx, n)
+}
+
+// eventTime is the time of the event an event handler runs for (events.At: when the change it tells was written), so that a notice
+// handed again later keeps its id and its date; s.now() outside a handler.
+func (s *Service) eventTime(ctx context.Context) time.Time {
+	if at, ok := events.At(ctx); ok && !at.IsZero() {
+		return at
+	}
+	return s.now()
 }
 
 // AlertSeverity is the severity a channel judges a finding's notice at (its min_severity, quiet hours): the finding's CVSS band raised to

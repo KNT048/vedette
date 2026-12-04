@@ -38,7 +38,7 @@ type TargetVerifiedEvent struct {
 // Publisher is the event bus as this module needs it; *events.Bus satisfies it. Events go out after
 // the transaction commits and a failed publish is logged, never rolled back into the change.
 type Publisher interface {
-	Publish(ctx context.Context, e events.Event) error
+	Publish(ctx context.Context, evs ...events.Event) error
 }
 
 // Resolver looks up TXT records; *net.Resolver satisfies it. Tests pass a fake: no test asks real DNS.

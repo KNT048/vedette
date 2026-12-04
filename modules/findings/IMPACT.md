@@ -68,3 +68,7 @@ What else to check when you change part of this module. Signatures and behaviour
 Routes and jobs stop; tables stay. Mitigation depends on findings and is reported affected. Notify sends no vulnerability alerts;
 inventory shows no badges; reports lose the vulnerability section. When it is switched on again, the `reconcile` job matches
 every device again.
+
+## Modifying: the module's events (core/events, the event log)
+
+- `Publisher.AddTx` writes the events of a change in its transaction (`write`); a first-run summary is written in the write of its rises, with the pass's mark. `EventDetail.Tell` keeps how a rise is told: the selfcheck `notify.rises_told` (cmd/vedette) reads `detail.tell` and `detail.layer` of `urgency_changed`; renaming them breaks it.

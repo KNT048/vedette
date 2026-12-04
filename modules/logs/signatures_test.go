@@ -392,7 +392,16 @@ type pubs struct {
 	got []AnomalyEvent
 }
 
-func (p *pubs) Publish(_ context.Context, e events.Event) error {
+func (p *pubs) Publish(ctx context.Context, evs ...events.Event) error {
+	for _, e := range evs {
+		if err := p.publishOne(ctx, e); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (p *pubs) publishOne(_ context.Context, e events.Event) error {
 	if e.Name != EventAnomalyDetected {
 		return fmt.Errorf("unexpected event %s", e.Name)
 	}

@@ -339,16 +339,9 @@ func TestContract_POST2_UpsertSoftwareReplacesBySource(t *testing.T) {
 	if n := len(e.detail(id).Asset.Software); n != 3 { // the manual Windows row stays
 		t.Fatalf("%d software rows", n)
 	}
-	// the device is announced to the matcher by the match events of its new key, no software.changed beside them
-	if n, m := len(e.ev.named(inventory.EventSoftwareChanged)), len(e.ev.named(inventory.EventMatchChanged)); n != 0 || m == 0 {
+	// the device is announced to the matcher once, with the change (findings matches the whole device on it)
+	if n, m := len(e.ev.named(inventory.EventSoftwareChanged)), len(e.ev.named(inventory.EventMatchChanged)); n != 1 || m != 0 {
 		t.Fatalf("%d software.changed, %d match.changed", n, m)
-	}
-	got := map[string]bool{}
-	for _, ev := range e.ev.named(inventory.EventMatchChanged) {
-		got[ev.Data.(inventory.MatchEvent).CVE] = true
-	}
-	if !got["CVE-2024-1111"] || !got["CVE-2024-2222"] || len(got) != 2 {
-		t.Fatalf("match events = %v", got)
 	}
 	// the same list again changes nothing and announces nothing
 	e.ev.reset()

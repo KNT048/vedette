@@ -103,7 +103,7 @@ func TestContract_SetSoftwareVersion(t *testing.T) {
 	wantAPIError(t, e.svc.SetSoftwareVersion(e.ctx(), "it@acme.example", "a-nope", manualSW, "7.4.8"), 404, "not_found")
 	wantAPIError(t, e.svc.SetSoftwareVersion(e.ctx(), "it@acme.example", id, "s-nope", "7.4.8"), 404, "not_found")
 
-	before := len(e.ev.named(inventory.EventMatchChanged))
+	before := len(e.ev.named(inventory.EventSoftwareChanged))
 	if err := e.svc.SetSoftwareVersion(e.ctx(), "it@acme.example", id, manualSW, " 7.4.8 "); err != nil {
 		t.Fatal(err)
 	}
@@ -112,8 +112,8 @@ func TestContract_SetSoftwareVersion(t *testing.T) {
 			t.Fatalf("version = %v", s.Version)
 		}
 	}
-	if got := len(e.ev.named(inventory.EventMatchChanged)); got != before+1 {
-		t.Fatalf("%d match events after the change, want %d", got, before+1)
+	if got := len(e.ev.named(inventory.EventSoftwareChanged)); got != before+1 {
+		t.Fatalf("%d software events after the change, want %d", got, before+1)
 	}
 	audits := e.count(`SELECT count(*) FROM core_audit WHERE action = 'inventory.set_software_version' AND detail = '7.2.5 → 7.4.8'`)
 	if audits != 1 {

@@ -6,7 +6,6 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"slices"
 	"strings"
 	"time"
 
@@ -293,10 +292,6 @@ func (s *Service) markNotInstalledTx(ctx context.Context, tx *sql.Tx, o *outbox,
 	if l.state == stateNotInstalled {
 		return nil
 	}
-	before, err := deviceKeys(ctx, tx, l.assetID)
-	if err != nil {
-		return err
-	}
 	now := s.now()
 	if _, err := tx.ExecContext(ctx, `UPDATE inv_software SET state = 'not_installed', not_installed_at = ?, not_installed_by = ? WHERE id = ?`, now, nullStr(actor), l.id); err != nil {
 		return fmt.Errorf("inventory: mark not installed: %w", err)
@@ -304,7 +299,7 @@ func (s *Service) markNotInstalledTx(ctx context.Context, tx *sql.Tx, o *outbox,
 	if err := softwareEvent(ctx, tx, l.assetID, l.id, l.productKey, l.display, now, "marked_not_installed", l.version, "", "", actor); err != nil {
 		return err
 	}
-	if err := s.settled(ctx, tx, o, l.assetID, before, l.id); err != nil {
+	if err := s.settled(ctx, tx, o, l.assetID, l.id); err != nil {
 		return err
 	}
 	from := swText(det.Display, det.Version, det.PkgVersion) + " (" + sourceClass(det.Source) + ")"
@@ -313,20 +308,19 @@ func (s *Service) markNotInstalledTx(ctx context.Context, tx *sql.Tx, o *outbox,
 
 // settled settles the lines a person's change touched and announces it: the device's software changed, and its findings are
 // matched again (a match event even when the keys stay: the version moved).
-func (s *Service) settled(ctx context.Context, tx *sql.Tx, o *outbox, assetID string, before []string, lines ...string) error {
+func (s *Service) settled(ctx context.Context, tx *sql.Tx, o *outbox, assetID string, lines ...string) error {
 	now := s.now()
 	for _, id := range lines {
 		if _, err := s.settleLine(ctx, tx, id, now, nil); err != nil {
 			return err
 		}
 	}
-	return s.announceSoftware(ctx, tx, o, assetID, before, true)
+	return s.announceSoftware(ctx, tx, o, assetID)
 }
 
 // announceSoftware ends a change of a device's software lines: the device's fields are folded again, and findings is told to match
-// the device again (inventory.software.changed, and after the commit a match event per CVE the device's keys gained). With rematch, or
-// when the keys stay (a version or train moved), one more match event names the device's first CVE (matchAfter).
-func (s *Service) announceSoftware(ctx context.Context, tx *sql.Tx, o *outbox, assetID string, before []string, rematch bool) error {
+// the whole device again (inventory.software.changed, written with the change).
+func (s *Service) announceSoftware(ctx context.Context, tx *sql.Tx, o *outbox, assetID string) error {
 	moved, err := s.RecomputeAsset(ctx, tx, assetID) // a declared OS row may now be (or no longer be) the device's OS
 	if err != nil {
 		return err
@@ -334,12 +328,7 @@ func (s *Service) announceSoftware(ctx context.Context, tx *sql.Tx, o *outbox, a
 	if moved {
 		o.add(EventAssetUpdated, AssetEvent{AssetID: assetID})
 	}
-	after, err := deviceKeys(ctx, tx, assetID)
-	if err != nil {
-		return err
-	}
 	o.add(EventSoftwareChanged, AssetEvent{AssetID: assetID}) // findings matches the device again on it (#910)
-	o.after = append(o.after, s.matchAfter(assetID, before, after, rematch || slices.Equal(before, after)))
 	return nil
 }
 
@@ -406,10 +395,6 @@ func (s *Service) editEntryTx(ctx context.Context, tx *sql.Tx, o *outbox, actor 
 	if same && target.productKey == l.productKey && target.line == l.line && l.state == statePresent {
 		return false, nil // nothing changes: no audit row, no rematch
 	}
-	before, err := deviceKeys(ctx, tx, l.assetID)
-	if err != nil {
-		return false, err
-	}
 	now := s.now()
 	next.FirstSeen, next.SeenAt = now, now
 	lines := []string{l.id}
@@ -461,7 +446,7 @@ func (s *Service) editEntryTx(ctx context.Context, tx *sql.Tx, o *outbox, actor 
 			lines = append(lines, id)
 		}
 	}
-	if err := s.settled(ctx, tx, o, l.assetID, before, lines...); err != nil {
+	if err := s.settled(ctx, tx, o, l.assetID, lines...); err != nil {
 		return false, err
 	}
 	if versionOnly {
@@ -553,10 +538,6 @@ func (s *Service) RemoveSoftware(ctx context.Context, actor, assetID, softwareID
 		if entry == nil && l.state != stateNotInstalled {
 			return badRequest("not_manual", "Only manually declared software can be removed. Software seen by a sensor or agent updates on the next scan.")
 		}
-		before, err := deviceKeys(ctx, tx, assetID)
-		if err != nil {
-			return err
-		}
 		now := s.now()
 		if l.state == stateNotInstalled { // clearing "not installed": the line is what its sources read again
 			if _, err := tx.ExecContext(ctx, `UPDATE inv_software SET state = 'present', not_installed_at = NULL, not_installed_by = NULL WHERE id = ?`, l.id); err != nil {
@@ -573,7 +554,7 @@ func (s *Service) RemoveSoftware(ctx context.Context, actor, assetID, softwareID
 				return err
 			}
 		}
-		if err := s.settled(ctx, tx, o, assetID, before, l.id); err != nil {
+		if err := s.settled(ctx, tx, o, assetID, l.id); err != nil {
 			return err
 		}
 		if l.state == stateNotInstalled || detectedOf(rs) != nil { // clearing a correction (INV-41): the device is back to what its sources report

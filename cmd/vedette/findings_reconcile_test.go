@@ -88,7 +88,7 @@ func TestWiringReconcileAfterALostBaselineIsSilentForBacklogAndAnnouncesRecentNe
 	if err != nil {
 		t.Fatal(err)
 	}
-	svc.Subscribe(s.d.Bus)
+	// the wiring's notify reads the events (its finding directory is the real one); svc only saves the channel
 	if _, err := svc.SaveChannel(t.Context(), "admin@acme.example", channel.Telegram, notify.ChannelInput{Enabled: true, Fields: map[string]string{"chat_id": "-1002145678901"},
 		Secret: "123456789:AAHexampleExampleExample0123456789ab", MinSeverity: notify.Low}); err != nil { // not a real token
 		t.Fatal(err)
@@ -99,7 +99,7 @@ func TestWiringReconcileAfterALostBaselineIsSilentForBacklogAndAnnouncesRecentNe
 		s.kevAdded(fmt.Sprintf("CVE-2020-%04d", 5000+i), "Fortinet", "FortiOS", time.Now().AddDate(-3, 0, 0))
 	}
 	s.kevAdded("CVE-2026-7001", "Fortinet", "FortiOS", time.Now().AddDate(0, 0, -2))
-	if err := s.d.Bus.Publish(t.Context(), events.Event{Name: feeds.EventSyncBaseline, Data: feeds.SyncBaselineEvent{Source: "cisa-kev", Count: 6}}); err != nil {
+	if err := s.publish(t.Context(), events.Event{Name: feeds.EventSyncBaseline, Data: feeds.SyncBaselineEvent{Source: "cisa-kev", Count: 6}}); err != nil {
 		t.Fatal(err)
 	}
 	if n := s.nf("", ""); n != 0 {

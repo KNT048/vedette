@@ -38,14 +38,14 @@ func TestContract_INV16_SharedWindowRateAndExclusions(t *testing.T) {
 		t.Fatal("scan_setting still has a copy of the shared values")
 	}
 
-	// a save of the shared fields goes to the inventory, in the same transaction, and settles committed
+	// a save of the shared fields goes to the inventory, in the same transaction
 	from, rate := "20:00", 9
 	if _, err := e.svc.SaveConfig(e.ctx(), "admin@acme.example", Patch{From: &from, Rate: &rate, Exclusions: []string{"192.168.10.0/28"}}); err != nil {
 		t.Fatal(err)
 	}
 	if len(inv.saved) != 1 || inv.saved[0].Window.From != "20:00" || inv.saved[0].Window.To != "06:00" || inv.saved[0].Rate != 9 ||
-		!slices.Equal(inv.saved[0].Exclusions, []string{"192.168.10.0/28"}) || !slices.Equal(inv.settled, []bool{true}) {
-		t.Fatalf("saved %+v, settled %v", inv.saved, inv.settled)
+		!slices.Equal(inv.saved[0].Exclusions, []string{"192.168.10.0/28"}) {
+		t.Fatalf("saved %+v", inv.saved)
 	}
 	if cv, _ := e.svc.Config(e.ctx()); cv.Config.Rate != 9 || cv.Config.Window.From != "20:00" {
 		t.Fatalf("read back %+v", cv.Config)
@@ -59,13 +59,10 @@ func TestContract_INV16_SharedWindowRateAndExclusions(t *testing.T) {
 		t.Fatalf("a scan-only save changed the shared values: %+v", inv.saved) // it writes them back unchanged (review #857 M1)
 	}
 
-	// the inventory refuses: nothing is stored and its events are dropped
+	// the inventory refuses: nothing is stored (its events, written in the same transaction, roll back with it)
 	inv.refuse = errors.New("refused")
 	if _, err := e.svc.SaveConfig(e.ctx(), "admin@acme.example", Patch{Rate: &rate}); err == nil {
 		t.Fatal("a refused shared save succeeded")
-	}
-	if inv.settled[len(inv.settled)-1] {
-		t.Fatalf("settled %v after a failed save", inv.settled)
 	}
 }
 

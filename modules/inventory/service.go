@@ -131,9 +131,6 @@ type Service struct {
 	ident  identifier
 	catRev string
 
-	pendMu  sync.Mutex
-	pending map[*sql.Tx]*outbox // events of AddManualDevice calls whose caller transaction is still open
-
 	retMu sync.Mutex
 	ret   retention // the prune job's unbroken-run state (retention.go)
 
@@ -366,9 +363,8 @@ type outbox struct {
 	// (readdressedEvents): a job holding the old address (an SNMP batch, an nmap run) stops when
 	// its device leaves it, so a device that took the address mid-run is never sent a credential.
 	readdressed []string
-	// after run once the transaction has committed, to compute events that need data from other modules
-	// (the CVEs feeds knows) which must not be read while the write transaction holds the database.
-	after []func(ctx context.Context) []Event
+	// after run once the transaction has committed: the lifecycle hooks of a merge or a delete (in-memory state only, quick).
+	after []func(ctx context.Context)
 }
 
 func (o *outbox) add(name string, data any) {
@@ -399,47 +395,36 @@ func (o *outbox) readdressedEvents() []Event {
 	return out
 }
 
-// write runs fn in one write transaction and announces its events after the commit.
+// write runs fn in one write transaction and writes its events to the event log in the same transaction (announceTx).
 func (s *Service) write(ctx context.Context, fn func(tx *sql.Tx, o *outbox) error) error {
-	var o outbox
-	if err := s.db.Write(ctx, func(tx *sql.Tx) error {
+	return s.db.Write(ctx, func(tx *sql.Tx) error {
+		var o outbox
 		if err := fn(tx, &o); err != nil {
 			return err
 		}
-		return markAddressless(ctx, tx, o.events)
-	}); err != nil {
-		return err
-	}
-	s.publish(ctx, o.readdressedEvents()) // first, before the post-commit reads (review r2 L1 of #881): a job holding the old address stops now
-	events := o.events
-	for _, f := range o.after {
-		events = append(events, f(ctx)...)
-	}
-	s.publish(ctx, oneMatchPerDevice(events))
-	return nil
+		return s.announceTx(ctx, tx, &o)
+	})
 }
 
-// oneMatchPerDevice leaves out an inventory.software.changed of a device that the same write also announces in an
-// inventory.match.changed: findings matches the whole device on either, so both made it match the device twice (on a device of 500
-// software lines, seconds a person waits for after saving a version).
-func oneMatchPerDevice(events []Event) []Event {
-	matched := map[string]bool{}
-	for _, e := range events {
-		if m, ok := e.Data.(MatchEvent); ok && e.Name == EventMatchChanged {
-			matched[m.AssetID] = true
+// announceTx writes o's events in tx, the transaction of the change they announce: they go out exactly when it commits. A device
+// that lost or changed its address is announced first (review r2 L1 of #881): a job holding the old address stops before the
+// subscribers of the newcomer act.
+func (s *Service) announceTx(ctx context.Context, tx *sql.Tx, o *outbox) error {
+	if err := markAddressless(ctx, tx, o.events); err != nil {
+		return err
+	}
+	for _, f := range o.after {
+		s.db.AfterCommit(tx, func() { f(context.WithoutCancel(ctx)) })
+	}
+	if s.events == nil {
+		return nil
+	}
+	for _, e := range append(o.readdressedEvents(), o.events...) {
+		if err := s.events.AddTx(ctx, tx, e); err != nil {
+			return fmt.Errorf("inventory: announce %s: %w", e.Name, err)
 		}
 	}
-	if len(matched) == 0 {
-		return events
-	}
-	out := events[:0:0]
-	for _, e := range events {
-		if a, ok := e.Data.(AssetEvent); ok && e.Name == EventSoftwareChanged && matched[a.AssetID] {
-			continue
-		}
-		out = append(out, e)
-	}
-	return out
+	return nil
 }
 
 // markAddressless sets NoAddress on every inventory.asset.discovered of the write whose device has no IPv4 address as the write
@@ -464,15 +449,15 @@ func markAddressless(ctx context.Context, tx *sql.Tx, events []Event) error {
 	return nil
 }
 
-func (s *Service) publish(ctx context.Context, events []Event) {
-	if s.events == nil {
-		return
+// publish announces events of work that changes nothing in the database itself (RematchAll), in one write of the event log.
+func (s *Service) publish(ctx context.Context, events []Event) error {
+	if s.events == nil || len(events) == 0 {
+		return nil
 	}
-	for _, e := range events {
-		if err := s.events.Publish(ctx, e); err != nil {
-			s.log.WarnContext(ctx, "inventory: publishing an event failed", "event", e.Name, "error", err)
-		}
+	if err := s.events.Publish(ctx, events...); err != nil {
+		return fmt.Errorf("inventory: announce %d events: %w", len(events), err)
 	}
+	return nil
 }
 
 func (s *Service) auditTx(ctx context.Context, tx *sql.Tx, actor, action, target, detail string) error {

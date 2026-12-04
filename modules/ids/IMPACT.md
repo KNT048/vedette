@@ -38,3 +38,7 @@
 
 ## Modifying: `fold` / `keyOf` (one list row per alert across hours)
 - `List`, `Summarize` and `Get` fold the per-hour rows of one alert into one. The overview's "Firewall IPS events" count (`cmd/vedette/detection.go` `ips`, `Summary.Alerts`) is the number of list rows: change both together, or the count and the list disagree. The table keeps one row per hour (INV-3): the announcement budget and the incident key read the stored rows, not the folded ones. `TestOneAlertPerSignatureSourceDestinationAndHour`.
+
+## Modifying: the module's events (core/events, the event log)
+
+- `Publisher` is `Publish(ctx, ...events.Event)`: the alerts of a pass are one write of the event log.

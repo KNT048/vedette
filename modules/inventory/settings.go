@@ -473,8 +473,7 @@ func (s *Service) SetupScope(ctx context.Context, tx *sql.Tx, actor string, rang
 	}
 	var o outbox
 	o.add(EventSettingsChanged, SettingsEvent{Scope: "scan"})
-	s.keep(tx, &o)
-	return nil
+	return s.announceTx(ctx, tx, &o) // in the caller's transaction: announced when it commits
 }
 
 func sortedCopy(in []string) []string {

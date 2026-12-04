@@ -161,6 +161,7 @@ func (s *stack) seen(t *testing.T, ip, mac string, kind string) string {
 	if err := s.d.Inventory.Record(t.Context(), obs); err != nil {
 		t.Fatal(err)
 	}
+	s.idle()
 	return s.idByIP(t, ip)
 }
 

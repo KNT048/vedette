@@ -790,3 +790,60 @@ func TestReaderPoolServesNestedReadsWithoutACap(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// AfterCommit runs once the transaction committed, never for one that rolled back.
+func TestAfterCommitRunsOnlyOnceTheTransactionCommitted(t *testing.T) {
+	t.Parallel()
+	db := storetest.New(t)
+	var ran []string
+	boom := errors.New("boom")
+	if err := db.Write(t.Context(), func(tx *sql.Tx) error {
+		db.AfterCommit(tx, func() { ran = append(ran, "rolled back") })
+		return boom
+	}); !errors.Is(err, boom) {
+		t.Fatal(err)
+	}
+	if err := db.Write(t.Context(), func(tx *sql.Tx) error {
+		db.AfterCommit(tx, func() {
+			ran = append(ran, "committed")
+			// the writer is free again: a hook may write (a test's bus waits there for its readers, which write)
+			if err := db.Write(t.Context(), func(*sql.Tx) error { return nil }); err != nil {
+				t.Errorf("a write from the hook: %v", err)
+			}
+		})
+		if len(ran) != 0 {
+			t.Error("a hook ran before the commit")
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if len(ran) != 1 || ran[0] != "committed" {
+		t.Fatalf("hooks that ran: %v", ran)
+	}
+}
+
+// A busy writer, a deadline or a frozen database may pass; a constraint or a missing row comes back.
+func TestIsTransient(t *testing.T) {
+	t.Parallel()
+	db := storetest.New(t)
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	for _, err := range []error{context.DeadlineExceeded, fmt.Errorf("store: begin: %w", context.Canceled), store.ErrBusy, store.ErrFrozen, db.Write(ctx, func(*sql.Tx) error { return nil })} {
+		if !store.IsTransient(err) {
+			t.Errorf("%v is not transient", err)
+		}
+	}
+	err := db.Write(t.Context(), func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(t.Context(), `CREATE TABLE u (k TEXT PRIMARY KEY)`); err != nil {
+			return err
+		}
+		_, err := tx.ExecContext(t.Context(), `INSERT INTO u VALUES ('a'), ('a')`)
+		return err
+	})
+	for _, e := range []error{err, sql.ErrNoRows, errors.New("feeds: not found")} {
+		if store.IsTransient(e) {
+			t.Errorf("%v is transient", e)
+		}
+	}
+}

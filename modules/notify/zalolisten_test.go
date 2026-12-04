@@ -59,10 +59,11 @@ func newZaloListenEnv(t *testing.T, res notify.DecisionResult, decideErr error) 
 		}
 		return l.inbox, nil
 	})
-	l.bus.Subscribe(notify.EventApprovalDecided, func(_ context.Context, ev events.Event) error {
+	l.bus.on([]string{notify.EventApprovalDecided}, func(_ context.Context, ev events.Event) error {
 		l.mu.Lock()
 		defer l.mu.Unlock()
-		d, _ := ev.Data.(map[string]string)
+		var d map[string]string
+		_ = events.Decode(ev.Data, &d)
 		l.events = append(l.events, d)
 		return nil
 	})
@@ -98,6 +99,7 @@ func TestContract_PRE8_ZaloReplyCodeIsDecidedAndAnsweredPrivately(t *testing.T) 
 	if len(sent) != 1 || sent[0].to != zaloAdmin || sent[0].msg.Kind != channel.KindReply || sent[0].msg.Title != "Approved. The action is being run; see Vedette for the result." {
 		t.Fatalf("answers = %+v", sent)
 	}
+	l.bus.idle()
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if len(l.events) != 2 { // both were "recorded" by the fake: each publishes the decision with the request the code named

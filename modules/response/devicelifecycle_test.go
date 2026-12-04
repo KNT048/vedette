@@ -160,7 +160,7 @@ func TestFindingMovedWhileTheRulesRunUsesTheMovedEvent(t *testing.T) {
 		('ev-f1','finding','2026-11-09T09:00:00.000Z','s','{"device":"nas-01","ip":"192.0.2.10","cve":"CVE-2024-0001"}','a-old','f1','CVE-2024-0001',0)`)
 	// the split lands after the first event's request is made and before the finding's event is handled
 	moved := false
-	e.bus.Subscribe(response.EventRequestCreated, func(ctx context.Context, _ events.Event) error {
+	e.bus.sync(response.EventRequestCreated, func(ctx context.Context, _ events.Event) error {
 		if moved {
 			return nil
 		}

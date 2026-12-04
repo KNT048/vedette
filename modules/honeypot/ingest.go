@@ -287,11 +287,13 @@ func (s *Service) afterBatch(ctx context.Context, env *ingestEnv) {
 	if env.st.Suppressed > 0 && s.due("hits-suppressed") {
 		s.cfg.Log.WarnContext(ctx, "honeypot: too many new hits; some were counted but not stored", "suppressed", env.st.Suppressed, "max_per_poll", maxNewPerPoll, "max_per_hour", maxNewPerHour)
 	}
-	if s.cfg.Events != nil {
-		for _, e := range created {
-			if err := s.cfg.Events.Publish(ctx, Event{Name: EventHitCreated, Data: e}); err != nil {
-				s.cfg.Log.WarnContext(ctx, "honeypot: publish hit", "error", err)
-			}
+	if s.cfg.Events != nil && len(created) > 0 {
+		evs := make([]Event, len(created))
+		for i, e := range created {
+			evs[i] = Event{Name: EventHitCreated, Data: e}
+		}
+		if err := s.cfg.Events.Publish(ctx, evs...); err != nil { // one write for the batch; budgeted by maxNewPerPoll and maxNewPerHour
+			s.cfg.Log.WarnContext(ctx, "honeypot: publish hits", "error", err)
 		}
 	}
 }

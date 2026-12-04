@@ -28,6 +28,7 @@ func (s *stack) telegramOn() {
 
 func (s *stack) queuedNotices() []notify.Notice {
 	s.t.Helper()
+	s.idle() // the readers of the event log handled what was written
 	rows, err := s.d.DB.Reader().QueryContext(s.t.Context(), `SELECT notice FROM notify_pending ORDER BY created_at`)
 	if err != nil {
 		s.t.Fatal(err)
@@ -131,7 +132,7 @@ func TestWiringMissingFindingIsSkipped(t *testing.T) {
 	if err != nil || ok || info.CVE != "" {
 		t.Fatalf("Finding of a deleted finding: %+v %v %v", info, ok, err)
 	}
-	if err := s.d.Bus.Publish(context.Background(), events.Event{Name: "findings.finding.created",
+	if err := s.publish(context.Background(), events.Event{Name: "findings.finding.created",
 		Data: map[string]any{"finding_id": "fnd-gone", "asset_id": "a-gone", "cve": "CVE-2026-4003", "severity": "high", "basis": "product"}}); err != nil {
 		t.Fatal(err)
 	}

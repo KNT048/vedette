@@ -215,11 +215,11 @@ func TestWiringLogsIocHitsFromTheFeedsModule(t *testing.T) {
 	}
 	var got []logs.BadAddressEvent
 	var ioc []logs.IocHit
-	s.d.Bus.Subscribe(logs.EventBadAddress, func(_ context.Context, e events.Event) error {
-		got = append(got, e.Data.(logs.BadAddressEvent))
+	s.onFirst(logs.EventBadAddress, func(_ context.Context, e events.Event) error {
+		got = append(got, decodeAs[logs.BadAddressEvent](e))
 		return nil
 	})
-	s.d.Bus.Subscribe(logs.EventIocHit, func(_ context.Context, e events.Event) error { ioc = append(ioc, e.Data.(logs.IocHit)); return nil })
+	s.onFirst(logs.EventIocHit, func(_ context.Context, e events.Event) error { ioc = append(ioc, decodeAs[logs.IocHit](e)); return nil })
 
 	svc := logsService(*s.d)
 	src, err := svc.AddSource(ctx, "admin@acme.example", logs.Input{Kind: "fortigate", Name: "FW-HQ", SenderIP: "192.168.30.1", Proto: "udp", Port: 514})

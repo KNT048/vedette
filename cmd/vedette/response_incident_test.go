@@ -34,7 +34,7 @@ func TestResponseIncidentRespondReadsTheTrapSource(t *testing.T) {
 				VALUES (?, ?, ?, ?, 'SSH', ?, ?, ?, '', '10.142.0.240', 'FILESRV-OLD', '[]')`, id, ts, kind, svc, port, src, store == "test")
 		}
 		ev := honeypot.HitEventData{ID: id, TS: ts, Kind: honeypot.HitKind(kind), Service: "ssh", Port: 22, SrcIP: src, Label: "SSH", Decoy: "FILESRV-OLD"}
-		if err := s.d.Bus.Publish(ctx, events.Event{Name: honeypot.EventHitCreated, Data: ev}); err != nil {
+		if err := s.publish(ctx, events.Event{Name: honeypot.EventHitCreated, Data: ev}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -87,7 +87,7 @@ func TestResponseIncidentRespondReadsTheTrapSource(t *testing.T) {
 	// it does not confirm a scan of the same source. A TCP connection of that source near it confirms both.
 	exec(`INSERT INTO hp_hits (id, ts, kind, service, label, port, src_ip, is_test, excerpt, trap_ip, trap_hostname, events, handshake)
 		VALUES ('hit-udp', '2026-11-13T08:00:00.000Z', 'service', 'tftp', 'TFTP', 69, '203.0.113.20', 0, '', '10.142.0.241', 'NAS', '[]', 0)`)
-	if err := s.d.Bus.Publish(ctx, events.Event{Name: honeypot.EventHitCreated, Data: honeypot.HitEventData{ID: "hit-udp", TS: "2026-11-13T08:00:00.000Z",
+	if err := s.publish(ctx, events.Event{Name: honeypot.EventHitCreated, Data: honeypot.HitEventData{ID: "hit-udp", TS: "2026-11-13T08:00:00.000Z",
 		Kind: honeypot.KindService, Service: "tftp", Port: 69, SrcIP: "203.0.113.20", Label: "TFTP", Decoy: "NAS", Unconfirmed: true}}); err != nil {
 		t.Fatal(err)
 	}

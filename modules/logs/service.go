@@ -31,7 +31,7 @@ import (
 // Publisher puts a module event on the bus: *events.Bus satisfies it, so wiring passes the real bus; nil drops events (the
 // anomaly job then does nothing).
 type Publisher interface {
-	Publish(ctx context.Context, e events.Event) error
+	Publish(ctx context.Context, evs ...events.Event) error
 }
 
 // Config is what NewService needs. Config is the main database (configuration, audit), Volume is logs.db (lines and

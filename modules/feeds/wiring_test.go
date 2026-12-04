@@ -1,64 +1,10 @@
 package feeds
 
 import (
-	"context"
-	"database/sql"
-	"errors"
 	"slices"
 	"testing"
 	"time"
 )
-
-// settleInv is a fake inventory that also settles transactions, like the real one.
-type settleInv struct {
-	*fakeInv
-	fail    error
-	settled []bool
-}
-
-func (s *settleInv) AddManualDevice(ctx context.Context, tx *sql.Tx, actor string, d ManualDevice) (string, error) {
-	if s.fail != nil {
-		return "", s.fail
-	}
-	return s.fakeInv.AddManualDevice(ctx, tx, actor, d)
-}
-
-func (s *settleInv) Settle(_ context.Context, tx *sql.Tx, committed bool) {
-	if tx == nil {
-		panic("Settle without a transaction")
-	}
-	s.settled = append(s.settled, committed)
-}
-
-// The inventory is told how the transaction of "I have it" ended: committed once, or rolled back (issue #39).
-func TestIHaveItSettlesTheInventoryTransaction(t *testing.T) {
-	t.Parallel()
-	e := newEnv(t)
-	e.loadKEV()
-	si := &settleInv{fakeInv: e.inv}
-	e.svc.Inventory = si
-	id := "synology%7Cdiskstation%20manager"
-	if c, b, _ := e.do("POST", "/feeds/weekly/"+id, "operator", `{"answer":"have"}`); c != 200 {
-		t.Fatalf("%d %v", c, b)
-	}
-	if !slices.Equal(si.settled, []bool{true}) {
-		t.Fatalf("after a commit: settled %v", si.settled)
-	}
-	// the second click creates no device, so there is nothing to settle for the inventory but the transaction ran
-	e.do("POST", "/feeds/weekly/"+id, "operator", `{"answer":"have"}`)
-	if len(e.inv.added) != 1 {
-		t.Fatalf("%d devices", len(e.inv.added))
-	}
-	// a failing inventory rolls the answer back and the inventory hears it
-	si.fail = errors.New("inventory refused")
-	c, _, _ := e.do("POST", "/feeds/weekly/"+"fortinet%7Cfortios", "operator", `{"answer":"have"}`)
-	if c != 500 || si.settled[len(si.settled)-1] {
-		t.Errorf("after a failure: %d, settled %v", c, si.settled)
-	}
-	if n := count(t, e.db, `SELECT count(*) FROM feeds_weekly_answer WHERE key = 'fortinet|fortios'`); n != 0 {
-		t.Errorf("the answer of a failed declaration was stored")
-	}
-}
 
 // A custom feed's rows do not make the first pull of the CISA list a normal one.
 func TestBaselineIsAboutTheCISAListOnly(t *testing.T) {

@@ -94,7 +94,12 @@ func (s *Service) Publish(ctx context.Context, n Notice) error {
 	if !s.on() {
 		return ErrModuleOff
 	}
-	return s.cfg.DB.Write(ctx, func(tx *sql.Tx) error { return s.enqueue(ctx, tx, n) })
+	return s.cfg.DB.Write(ctx, func(tx *sql.Tx) error {
+		if first, err := events.Claim(ctx, tx); err != nil || !first { // from an event handler: its place is stored with the notice
+			return err
+		}
+		return s.enqueue(ctx, tx, n)
+	})
 }
 
 // tellsUrgency says whether a notice of this finding event tells the urgency of its findings: the ones a finding is told only once at.
@@ -692,9 +697,7 @@ func (s *Service) deliver(ctx context.Context, cl claim) error {
 	kind, ref, link := refOf(first)
 	wctx, stop := detached(ctx) // the attempt is over: its record is written even if the run was cancelled
 	defer stop()
-	ob := &events.Outbox{}
 	err = s.cfg.DB.Write(wctx, func(tx *sql.Tx) error {
-		ob = &events.Outbox{}
 		if err := insertSend(wctx, tx, rec, kind, ref, msg.Title, link, "", msg); err != nil {
 			return err
 		}
@@ -718,13 +721,14 @@ func (s *Service) deliver(ctx context.Context, cl claim) error {
 		if !rec.OK {
 			name = "notify.message.failed"
 		}
-		ob.Add(events.Event{Name: name, Data: map[string]string{"id": rec.ID, "channel": string(rec.Channel)}})
+		if err := s.announce(wctx, tx, events.Event{Name: name, Data: map[string]string{"id": rec.ID, "channel": string(rec.Channel)}}); err != nil {
+			return err
+		}
 		return nil
 	})
 	if err != nil {
 		return err
 	}
-	s.flush(wctx, ob)
 	return nil
 }
 

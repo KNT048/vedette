@@ -143,10 +143,6 @@ func (s *Service) settleStaleLines(ctx context.Context) error {
 			return err
 		}
 		err := s.write(ctx, func(tx *sql.Tx, o *outbox) error {
-			before, err := deviceKeys(ctx, tx, asset)
-			if err != nil {
-				return err
-			}
 			now := s.now()
 			for _, id := range stale[asset] {
 				st, err := s.settleLine(ctx, tx, id, now, nil)
@@ -164,7 +160,7 @@ func (s *Service) settleStaleLines(ctx context.Context) error {
 					}
 				}
 			}
-			return s.announceSoftware(ctx, tx, o, asset, before, true)
+			return s.announceSoftware(ctx, tx, o, asset)
 		})
 		if err != nil {
 			s.log.ErrorContext(ctx, "inventory: a device's software lines could not be settled again", "asset", asset, "error", err)
@@ -580,10 +576,6 @@ func (s *Service) reidentifyDeviceTx(ctx context.Context, tx *sql.Tx, o *outbox,
 	if !plan.changes() {
 		return nil
 	}
-	before, err := deviceKeys(ctx, tx, assetID)
-	if err != nil {
-		return err
-	}
 	n, err := s.applyIdentities(ctx, tx, assetID, lines, plan)
 	if err != nil {
 		return err
@@ -592,7 +584,7 @@ func (s *Service) reidentifyDeviceTx(ctx context.Context, tx *sql.Tx, o *outbox,
 		fmt.Sprintf("product catalogue update: %d software lines identified again", n)); err != nil {
 		return err
 	}
-	return s.announceSoftware(ctx, tx, o, assetID, before, false) // as a source's read: a match event per CVE gained, or one when the keys stay
+	return s.announceSoftware(ctx, tx, o, assetID)
 }
 
 // applyIdentities writes a device's plan through the write path's steps and settles every line it touched; it returns how many.

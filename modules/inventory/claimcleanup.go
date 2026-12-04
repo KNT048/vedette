@@ -71,10 +71,6 @@ func (s *Service) cleanDeviceClaims(ctx context.Context, assetID string, lineIDs
 		} else if err != nil {
 			return fmt.Errorf("inventory: read device: %w", err)
 		}
-		before, err := deviceKeys(ctx, tx, assetID)
-		if err != nil {
-			return err
-		}
 		var touched []string
 		for _, id := range lineIDs {
 			l, err := readLine(ctx, tx, id)
@@ -125,6 +121,6 @@ func (s *Service) cleanDeviceClaims(ctx context.Context, assetID string, lineIDs
 		if len(touched) == 0 {
 			return nil
 		}
-		return s.settled(ctx, tx, o, assetID, before, touched...)
+		return s.settled(ctx, tx, o, assetID, touched...)
 	})
 }

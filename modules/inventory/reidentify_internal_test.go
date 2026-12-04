@@ -61,16 +61,23 @@ func newBoxStart(t *testing.T) *boxStart {
 	return &boxStart{t: t, db: db, now: time.Date(2026, 11, 20, 8, 0, 0, 0, time.UTC)}
 }
 
+// AddTx records e once tx commits (the event log's rule).
+func (b *boxStart) AddTx(_ context.Context, tx *sql.Tx, e Event) error {
+	b.db.AfterCommit(tx, func() { _ = b.Publish(context.Background(), e) })
+	return nil
+}
+
+func (b *boxStart) Publish(_ context.Context, evs ...Event) error {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.events = append(b.events, evs...)
+	return nil
+}
+
 // start is a start of a build: old is the older catalogue (identifyOld), else this build's.
 func (b *boxStart) start(old bool) *Service {
 	b.t.Helper()
-	pub := PublisherFunc(func(_ context.Context, e Event) error {
-		b.mu.Lock()
-		defer b.mu.Unlock()
-		b.events = append(b.events, e)
-		return nil
-	})
-	svc, err := New(Config{DB: b.db, Audit: audit.New(nil), Events: pub, KEV: kevOf{}, Clock: func() time.Time {
+	svc, err := New(Config{DB: b.db, Audit: audit.New(nil), Events: b, KEV: kevOf{}, Clock: func() time.Time {
 		b.now = b.now.Add(time.Second)
 		return b.now
 	}})
@@ -253,7 +260,7 @@ func TestReidentify_StoredLinesFollowTheCatalogueAfterAnUpdate(t *testing.T) {
 		t.Errorf("an install alone on its train needs no release in its instance: %d of 2 readings without", n)
 	}
 	want := []string{
-		EventMatchChanged + " " + st.server + " CVE-2024-38475", // the key the scan's line gained: the device is matched again on it alone
+		EventSoftwareChanged + " " + st.server, // the key the scan's line gained: the device is matched again
 		EventSoftwareChanged + " " + st.desk,
 	}
 	slices.Sort(want)

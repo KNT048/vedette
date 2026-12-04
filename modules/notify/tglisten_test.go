@@ -255,8 +255,9 @@ func newTGEnv(t *testing.T, opts ...func(*notify.Config)) *tgEnv {
 	tg, dec := newFakeTelegram(), &recDecisions{res: notify.DecisionResult{Status: "approved", Message: "Approved. Block 203.0.113.9 is being run."}}
 	opts = append([]func(*notify.Config){func(c *notify.Config) { c.HTTPClient = &http.Client{Transport: tg}; c.Decisions = dec }}, opts...)
 	te := &tgEnv{env: newEnv(t, opts...), tg: tg, dec: dec, decided: make(chan map[string]string, 16)}
-	te.bus.Subscribe("notify.approval.decided", func(_ context.Context, ev events.Event) error {
-		m, _ := ev.Data.(map[string]string)
+	te.bus.on([]string{"notify.approval.decided"}, func(_ context.Context, ev events.Event) error {
+		var m map[string]string
+		_ = events.Decode(ev.Data, &m)
 		te.decided <- m
 		return nil
 	})

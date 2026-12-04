@@ -241,7 +241,16 @@ func TestContract_NVDRangesPull(t *testing.T) {
 
 type publishFunc func(events.Event)
 
-func (f publishFunc) Publish(_ context.Context, e events.Event) error { f(e); return nil }
+func (f publishFunc) Publish(ctx context.Context, evs ...events.Event) error {
+	for _, e := range evs {
+		if err := f.publishOne(ctx, e); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (f publishFunc) publishOne(_ context.Context, e events.Event) error { f(e); return nil }
 
 // A pull that changes the ranges of a CVE on no exploited list says so (RangesUpdatedEvent.Catalogue): findings' match pass, the one
 // reader of those CVEs, runs again. The listed CVEs it changed are named as before; a pull that changes only a catalogue CVE sends

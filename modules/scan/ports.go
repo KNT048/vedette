@@ -93,7 +93,7 @@ type Findings interface {
 
 // Publisher is the event bus as this module needs it; *events.Bus satisfies it.
 type Publisher interface {
-	Publish(ctx context.Context, e events.Event) error
+	Publish(ctx context.Context, evs ...events.Event) error
 }
 
 // KEVFeed is feeds' record of the KEV entries it announced (feeds.vuln.new_kev), read by the catch-up of the rescan

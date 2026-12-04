@@ -129,7 +129,7 @@
   "hits": {
     "title": "Trap hits",
     "description": "Trap connections, honey token use and port scans, newest first.",
-    "descriptionInfo": "Port scans are sweeps across the Trap IPs. Select a time to see the hour of events around the hit.",
+    "descriptionInfo": "Port scans are sweeps across the Trap IPs. Select a time to see the hour of events around the hit. Hits are kept for 365 days (test hits for 7), also while the honeypot is off.",
     "caption": "Trap hits",
     "filter": "Filter by service, IP or device",
     "col": {

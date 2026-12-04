@@ -201,7 +201,7 @@ detail is in its doc comment.
 - **INV-49** A device with only private Wi-Fi addresses that shows nothing to look at (state seen) is in To review's collapsed Seen
   briefly group, outside the To review count and with no new-device notice; once it shows a reason, its review is sticky
   (`review_earned_at`).
-- **INV-59** A device a person removed stays removed (`DeleteDevice`, `removed.go`): its row goes with everything known about it,
+- **INV-59** A device a person removed stays removed (`DeleteDevice`, `removed.go`): its row goes with everything known about it (the history of its software, `inv_software_event`, included: `TestContract_DeleteDeviceRemovesItsSoftwareHistory`),
   and what identified it stays (`inv_removed`, `inv_removed_id`): its MACs that are no private (rotating) one; for a device with no MAC
   at all, its addresses. One admission check (`admit`) decides every way a sighting reaches a device: `resolve` calls it first for
   every observation and list (passive, scans, SNMP, Wazuh, software and services lists), and again where a found device would be made

@@ -765,6 +765,10 @@ func (s *Service) deleteDeviceTx(ctx context.Context, tx *sql.Tx, o *outbox, d l
 	if err := s.lifecycle.DeviceDeleted(ctx, tx, d); err != nil {
 		return err
 	}
+	// The history of the device's software has no foreign key (a merge moves it, join.go), so it goes here, with the device.
+	if _, err := tx.ExecContext(ctx, `DELETE FROM inv_software_event WHERE asset_id = ?`, d.Device); err != nil {
+		return fmt.Errorf("inventory: delete the software history of a device: %w", err)
+	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM inv_asset WHERE id = ?`, d.Device); err != nil {
 		return fmt.Errorf("inventory: delete device: %w", err)
 	}

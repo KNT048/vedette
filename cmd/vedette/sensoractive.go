@@ -190,7 +190,7 @@ func sensorActiveJobs(d deps) []jobs.Job {
 	}
 	return []jobs.Job{
 		{Module: "sensor-active", Name: "window-tick", Every: time.Minute, Run: svc.Tick},
-		{Module: "sensor-active", Name: "prune-probes", Every: 24 * time.Hour, Run: func(ctx context.Context) error {
+		{Module: "sensor-active", Name: "prune-probes", Every: 24 * time.Hour, Housekeeping: true, Run: func(ctx context.Context) error {
 			_, err := svc.Prune(ctx)
 			return err
 		}},

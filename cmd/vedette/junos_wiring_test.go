@@ -59,7 +59,7 @@ func TestWiringLLDPJunosSwitchGetsItsFindings(t *testing.T) {
 		t.Helper()
 		var out []string
 		seen := map[string]bool{}
-		for _, f := range s.boxFindings("") {
+		for _, f := range s.boxFindings(ctx, "") {
 			if seen[f.AssetID] {
 				continue
 			}
@@ -163,7 +163,7 @@ func TestWiringJoinedSwitchKeepsItsFindings(t *testing.T) {
 	ctx := t.Context()
 	const mgmt, ip = "3c:8a:b0:9c:85:ff", "10.142.0.47"
 	lldp()
-	recs := s.boxFindings("")
+	recs := s.boxFindings(ctx, "")
 	if len(recs) != len(cves) {
 		t.Fatalf("findings of the LLDP row: %d", len(recs))
 	}
@@ -214,7 +214,7 @@ func TestWiringAFailedMoveKeepsTheFindings(t *testing.T) {
 	s, cves, lldp := junosSwitch(t)
 	ctx := t.Context()
 	lldp()
-	recs := s.boxFindings("")
+	recs := s.boxFindings(ctx, "")
 	if len(recs) != len(cves) {
 		t.Fatalf("findings of the LLDP row: %d", len(recs))
 	}

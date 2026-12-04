@@ -207,7 +207,7 @@ func (s *stack) nf(assetID, cve string) int {
 	s.t.Helper()
 	s.idle() // the readers of the event log handled what was written
 	n := 0
-	for _, r := range s.boxFindings(assetID) {
+	for _, r := range s.boxFindings(s.t.Context(), assetID) {
 		if cve == "" || r.CVE == cve {
 			n++
 		}
@@ -220,9 +220,9 @@ type boxFinding struct{ ID, AssetID, CVE string }
 
 // boxFindings reads the findings of a device, or of every device when assetID is empty, straight from the table: the findings
 // service has no read of the whole box, and a test that counts everything asks the database.
-func (s *stack) boxFindings(assetID string) []boxFinding {
+func (s *stack) boxFindings(ctx context.Context, assetID string) []boxFinding {
 	s.t.Helper()
-	rows, err := s.d.DB.Reader().QueryContext(s.t.Context(), `SELECT id, asset_id, cve FROM fnd_finding WHERE ?1 = '' OR asset_id = ?1 ORDER BY first_seen DESC, rowid`, assetID)
+	rows, err := s.d.DB.Reader().QueryContext(ctx, `SELECT id, asset_id, cve FROM fnd_finding WHERE ?1 = '' OR asset_id = ?1 ORDER BY first_seen DESC, rowid`, assetID)
 	if err != nil {
 		s.t.Fatal(err)
 	}

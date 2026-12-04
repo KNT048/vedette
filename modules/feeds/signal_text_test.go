@@ -539,37 +539,63 @@ func TestSeed_TheReleaseSeedAndTheMerge(t *testing.T) {
 }
 
 // The hostile shapes of the review, at the bounds: each was minutes of CPU (tags × size, or quadratic joins) and must now be one
-// pass. The bound is generous (each takes milliseconds), so it fails only on a return of the old cost.
+// pass. A pass is linear, so the shape at its full size costs about 8 times the shape at an eighth of it, on any machine; the old cost
+// grew with the square (64 times). The check compares the two sizes on the same machine, never a wall-clock bound, so a slow or
+// loaded runner (-race) does not fail it.
 func TestProseParsers_HostileShapesStayLinear(t *testing.T) { //nolint:paralleltest // times its own work
-	const limit = 3 * time.Second
-	timed := func(name string, f func()) {
+	const (
+		scale    = 8
+		maxRatio = 24 // linear gives about 8, quadratic about 64
+		floor    = time.Millisecond
+	)
+	// best of three runs: a pause of the runner adds time to one run, never takes any away
+	best := func(f func()) time.Duration {
+		d := time.Duration(1 << 62)
+		for range 3 {
+			start := time.Now()
+			f()
+			d = min(d, time.Since(start))
+		}
+		return d
+	}
+	linear := func(name string, shape func(n int) func()) {
 		t.Helper()
-		start := time.Now()
-		f()
-		if d := time.Since(start); d > limit {
-			t.Errorf("%s took %v", name, d)
+		full, part := best(shape(scale)), best(shape(1))
+		if full > maxRatio*max(part, floor) {
+			t.Errorf("%s: %v at full size, %v at 1/%d: grows faster than the input", name, full, part, scale)
 		}
 	}
-	for name, body := range map[string]string{
-		"script tags":       strings.Repeat("<script></script>", textMaxPost/17),
-		"style tags, upper": strings.Repeat("<STYLE>x</Style >", textMaxPost/17),
-		"open brackets":     strings.Repeat("<", textMaxPost),
-		"far brackets":      strings.Repeat("<"+strings.Repeat("a", 3000), textMaxPost/3001) + ">",
-		"script never shut": strings.Repeat("<script>", textMaxPost/8),
+	// n is the size in eighths of the bound
+	for name, body := range map[string]func(n int) string{
+		"script tags":       func(n int) string { return strings.Repeat("<script></script>", textMaxPost/17*n/scale) },
+		"style tags, upper": func(n int) string { return strings.Repeat("<STYLE>x</Style >", textMaxPost/17*n/scale) },
+		"open brackets":     func(n int) string { return strings.Repeat("<", textMaxPost*n/scale) },
+		"far brackets": func(n int) string {
+			return strings.Repeat("<"+strings.Repeat("a", 3000), textMaxPost/3001*n/scale) + ">"
+		},
+		"script never shut": func(n int) string { return strings.Repeat("<script>", textMaxPost/8*n/scale) },
 	} {
-		timed(name, func() { _ = proseText(body) })
+		linear(name, func(n int) func() {
+			in := body(n)
+			return func() { _ = proseText(in) }
+		})
 	}
-	split := `<rss><channel><item><link>https://example.com/a</link><description>` + strings.Repeat("a<!---->", textFeedMaxBytes/8) + `</description></item></channel></rss>`
-	timed("text split by comments", func() {
-		posts, err := parsePostFeed(strings.NewReader(split), "x")
-		if err != nil || len(posts) != 1 || len(posts[0].Body) != min(textMaxPost, textFeedMaxBytes/8) {
-			t.Errorf("%v %d", err, len(posts))
+	linear("text split by comments", func(n int) func() {
+		k := textFeedMaxBytes / 8 * n / scale
+		split := `<rss><channel><item><link>https://example.com/a</link><description>` + strings.Repeat("a<!---->", k) + `</description></item></channel></rss>`
+		return func() {
+			posts, err := parsePostFeed(strings.NewReader(split), "x")
+			if err != nil || len(posts) != 1 || len(posts[0].Body) != min(textMaxPost, k) {
+				t.Errorf("%v %d", err, len(posts))
+			}
 		}
 	})
-	deep := `<rss><channel>` + strings.Repeat("<a>", textFeedMaxBytes/3)
-	timed("nested tags", func() {
-		if _, err := parsePostFeed(strings.NewReader(deep), "x"); err == nil || !strings.Contains(err.Error(), "nested more than 64") {
-			t.Errorf("%v", err)
+	linear("nested tags", func(n int) func() {
+		deep := `<rss><channel>` + strings.Repeat("<a>", textFeedMaxBytes/3*n/scale)
+		return func() {
+			if _, err := parsePostFeed(strings.NewReader(deep), "x"); err == nil || !strings.Contains(err.Error(), "nested more than 64") {
+				t.Errorf("%v", err)
+			}
 		}
 	})
 	if _, err := parsePostFeed(strings.NewReader(`<rss><channel>`+strings.Repeat("<a>", textMaxDepth-2)+strings.Repeat("</a>", textMaxDepth-2)+`</channel></rss>`), "x"); err != nil {

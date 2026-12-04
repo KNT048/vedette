@@ -4,6 +4,37 @@ All notable changes to Vedette are recorded here. Format: [Keep a Changelog](htt
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-04
+
+Published on the stable channel. Boxes on 1.0.0 update in place from Settings → Updates.
+
+### Upgrade notes
+- Boxes on 1.0.0 are offered 1.1.0 under Settings → Updates. Boxes on 0.1.1 to 0.1.10 that follow the beta channel move to Stable first (Settings → Updates → Settings → Software channel → Stable) and then update straight to 1.1.0.
+- Rolling back from 1.1.0 to the previous release restores the database backup taken just before the update: what changed after the update is lost.
+- Spamhaus DROP is now on by default. On a box where it was never turned on and never fetched, the update turns it on: the box then fetches the list from spamhaus.org once a day. Turn it off under Settings → Feeds.
+- Checks that read "affected" from the text of an advisory page are dropped once at the update and read again, by the box alone, with the reading that keeps to what the page says of that CVE (see Fixed). Some findings and Not decided CVEs can change after the first match.
+
+### Added
+- Red Hat Enterprise Linux, Rocky Linux and AlmaLinux 8 and 9 devices reporting through the agent have their rpm packages judged by the distribution's own data (Red Hat's records and AlmaLinux's errata, read from OSV.dev, only while such a device is enrolled) instead of NVD version ranges, which do not see the fixes Red Hat backports. When that data says nothing about a package, the device gets a question, never a finding from NVD's ranges.
+- First-run setup ends with a Load data step that shows the first load of the vulnerability data as it runs, and Home and Findings show the same panel until the data findings need is in.
+- Settings → Feeds: Fetch all, and the state of each feed (waiting, fetching, next pull).
+
+### Changed
+- Feeds are pulled in two lanes: the large sources (NVD, the CVE Program archive) no longer hold back the other feeds, which on a fresh install now arrive within minutes instead of half an hour.
+- A package that a distribution built waits for that distribution's security data: no finding opens from upstream ranges before it is loaded, and an open finding is not closed for lack of it.
+- rpm packages keep their full version (for example `2.34-60.el9_2.7`) and, on an rpm distribution whose data the box does not read, are asked about instead of judged by upstream ranges.
+- The core service's memory limit follows the machine's memory: 4 GB on machines with at least 6.5 GB of memory, 2 GB below that (appliance install).
+- Feed requests carry the project's address in their User-Agent, so a source can contact the project; every place a Spamhaus DROP listing is shown credits it with the fetch time.
+- An agent's software list is never built with a guessed running kernel: it waits for the machine's own report. A new kernel after a restart or a monthly Windows update now asks the machine for its list again, instead of waiting for the next hourly list.
+- A new list that changes anything findings reads of a package (who built it, its source package, CPE, display name or confidence) matches the device again.
+
+### Fixed
+- A CVE no longer takes the version range another CVE has on the same advisory page (a project's list of every vulnerability, a quarterly patch table, release notes). The same applies to the quote an AI answer or the shared feed relies on.
+- Rocky Linux and AlmaLinux packages are recorded as the distribution's builds, not third-party software.
+- A Windows machine's first report through the agent is stored whole; before, the device approval was asked again at each request during its first hour.
+- The match of a large device (hundreds of programs, more than a thousand open findings) no longer runs out of time.
+- A device that has to close thousands of findings in one match (for example after its running kernel was first reported) closes them instead of failing at every try.
+
 ## [1.0.0] - 2026-12-02
 
 First stable release, published on the stable channel. Install on Ubuntu 24.04, Ubuntu 26.04 or Debian 13 (amd64 or arm64) with the `install.sh` of the release; a box installed from it follows the stable channel.
@@ -207,7 +238,8 @@ First public beta, for testing on a lab or spare box, not for production. Instal
 - SPAN capture and the offline update bundle are not in this beta.
 - Zalo personal is experimental.
 
-[Unreleased]: https://github.com/KNT048/vedette/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/KNT048/vedette/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/KNT048/vedette/releases/tag/v1.1.0
 [1.0.0]: https://github.com/KNT048/vedette/releases/tag/v1.0.0
 [0.1.10]: https://github.com/KNT048/vedette/releases/tag/v0.1.10
 [0.1.9]: https://github.com/KNT048/vedette/releases/tag/v0.1.9

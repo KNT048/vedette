@@ -43,7 +43,7 @@ curl -fsSLO https://github.com/KNT048/vedette/releases/latest/download/install.s
 sudo sh install.sh
 ```
 
-Each `install.sh` installs the release it comes from. To install one release in particular, use its own address, for example `https://github.com/KNT048/vedette/releases/download/v1.0.0/install.sh`.
+Each `install.sh` installs the release it comes from. To install one release in particular, use its own address, for example `https://github.com/KNT048/vedette/releases/download/v1.1.0/install.sh`.
 
 **2. Open the address it prints**, `https://<address of the machine>:8443`. The certificate is self-signed: accept it once.
 
@@ -59,7 +59,7 @@ curl -fsSLO https://github.com/KNT048/vedette/releases/latest/download/install.s
 minisign -Vm install.sh -P RWTQSA1VTnZ4e4eM2iBmUKE1/t5l9pmrScK2+wR/EohjSfFEZQ8VwT/m
 ```
 
-It must print `Trusted comment: file:install.sh version:` followed by the release you meant to install (for example `version:1.0.0`). The script itself carries the checksum of the package it installs, and the container images are checked against signing keys built into Vedette before anything starts.
+It must print `Trusted comment: file:install.sh version:` followed by the release you meant to install (for example `version:1.1.0`). The script itself carries the checksum of the package it installs, and the container images are checked against signing keys built into Vedette before anything starts.
 </details>
 
 <details>
@@ -80,9 +80,9 @@ Small machine, or you would rather set it up yourself on Docker or Podman? [Inst
 
 ## Status
 
-**Vedette 1.0 is the first stable release**, for everyday use in a real office. A new install follows the stable channel and updates in place from **Settings › Updates**: every release is signed, and you can roll back to the previous version from the same page. What changed in each release is in the [changelog](CHANGELOG.md); please [open an issue](https://github.com/KNT048/vedette/issues) for anything that looks wrong.
+**Vedette 1.1 is the newest stable release** (1.0, the first, came out on 2026-12-02), for everyday use in a real office. 1.1 adds Red Hat Enterprise Linux, Rocky Linux and AlmaLinux devices judged by their distribution's own security data, and a faster first load of the vulnerability data. A new install follows the stable channel and updates in place from **Settings › Updates**: every release is signed, and you can roll back to the previous version from the same page. What changed in each release is in the [changelog](CHANGELOG.md); please [open an issue](https://github.com/KNT048/vedette/issues) for anything that looks wrong.
 
-A machine on a 0.1.x release (0.1.1 or later) that follows the beta channel is not offered 1.0 until you move it to stable: under **Settings › Updates**, open the Settings tab and set **Software channel** to **Stable**, then press **Check for Vedette releases** on the Vedette tab and install 1.0.0 (on 0.1.1 to 0.1.8 the page has no tabs: **Software channel** is under Channel and update method). Rolling back from 1.0.0 to the beta release restores the database backup taken just before the update, so anything changed after the update is lost.
+A machine on a 0.1.x release (0.1.1 or later) that follows the beta channel is not offered 1.x until you move it to stable: under **Settings › Updates**, open the Settings tab and set **Software channel** to **Stable**, then press **Check for Vedette releases** on the Vedette tab and install the newest release (on 0.1.1 to 0.1.8 the page has no tabs: **Software channel** is under Channel and update method). Rolling back from a 1.x release to the release before it restores the database backup taken just before the update, so anything changed after the update is lost.
 
 ## What leaves your machine
 

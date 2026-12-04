@@ -570,7 +570,9 @@ func TestProseParsers_HostileShapesStayLinear(t *testing.T) { //nolint:parallelt
 		"script tags":       func(n int) string { return strings.Repeat("<script></script>", textMaxPost/17*n/scale) },
 		"style tags, upper": func(n int) string { return strings.Repeat("<STYLE>x</Style >", textMaxPost/17*n/scale) },
 		"open brackets":     func(n int) string { return strings.Repeat("<", textMaxPost*n/scale) },
-		"far brackets":      func(n int) string { return strings.Repeat("<"+strings.Repeat("a", 3000), textMaxPost/3001*n/scale) + ">" },
+		"far brackets": func(n int) string {
+			return strings.Repeat("<"+strings.Repeat("a", 3000), textMaxPost/3001*n/scale) + ">"
+		},
 		"script never shut": func(n int) string { return strings.Repeat("<script>", textMaxPost/8*n/scale) },
 	} {
 		linear(name, func(n int) func() {

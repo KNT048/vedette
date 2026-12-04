@@ -1284,7 +1284,11 @@ Findings listens to `inventory.match.changed`, `inventory.software.changed` and 
 deadline: each of its writes waits for the writer and writes within one minute (`eventWriteTimeout`), while reading the device and
 the catalogue and computing the match are bounded by ten minutes only (`eventRunTimeout`; a large device on a small box takes longer
 than a minute: `TestASlowMatchIsWrittenPastTheWritersDeadline`, `TestMatchIsNotLostWhenTheWriterIsBusyPastTheBusDeadline`). A
-match slower than ten seconds, or failing, is logged with the time of each step (`matchphases.go`).
+match slower than ten seconds, or failing, is logged with the time of each step (`matchphases.go`). The closing gate derives the
+device's rows once per match instead of once per gone finding (`deviceMemo`, set by `applyMatch`; a kernel row closing 5,000
+findings at once, after its running release came, wrote past the deadline on every retry), and each gone finding still reads its
+entry against every row: `TestGate_ManyGoneFindingsReadTheRowsOnce`. A write the deadline ends says so (the deadline's
+error, not the closed statements it leaves).
 
 ## Dependencies
 

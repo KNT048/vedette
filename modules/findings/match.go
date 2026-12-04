@@ -6,6 +6,7 @@ import (
 	"maps"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"time"
 	"unicode"
 
@@ -160,6 +161,36 @@ type Asset struct {
 	// winList is the whole stored exploited list a Windows release row's build month is read from when
 	// the match gets only a part of it (Reconcile's backlog and recent writes); nil: the match's own list.
 	winList []Vuln
+	// memo keeps what is derived from the device's whole row list once while the list stays the same (deviceMemo); nil: derived at
+	// each use.
+	memo *deviceMemo
+}
+
+// deviceMemo is what a device's rows give whatever CVE is read, kept for one use of an unchanged Asset: its architecture (deviceArch,
+// agentArch: each reads every row) and its rows' readings (newDevMatch). The closing gate reads each gone finding through its own
+// devMatch, so a device closing thousands of findings at once (a kernel row whose running release arrived after its first list)
+// derived them thousands of times inside the write transaction; set by applyMatch for its Asset and by newDevMatch for its own
+// construction, never stored past them.
+type deviceMemo struct {
+	archDone        bool
+	arch, agentArch string
+	rows            *memoRows
+}
+
+// memoRows is newDevMatch's reading of the device's rows for one Windows list (winList, compared by identity: one pass's list).
+type memoRows struct {
+	winList []Vuln
+	sws     []Software
+	infos   []swInfo
+	keys    [][]string
+}
+
+// rowsDerived counts newDevMatch's derivations of a device's rows (TestGate_ManyGoneFindingsReadTheRowsOnce).
+var rowsDerived atomic.Int64
+
+// sameList says x and y are the same list of one pass (the same backing array and length).
+func sameList(x, y []Vuln) bool {
+	return len(x) == len(y) && (len(x) == 0 || &x[0] == &y[0])
 }
 
 // Affected is one NVD cpeMatch entry (vulnerable=true) of a CVE.
@@ -872,24 +903,41 @@ type entryRead struct {
 }
 
 func newDevMatch(a Asset, vulns []Vuln, now time.Time) *devMatch {
-	sws := deviceSoftware(a) // its rows, and the network OS it states with its version
 	winList := a.winList
 	if winList == nil {
 		winList = vulns
 	}
-	infos := make([]swInfo, len(sws))
-	keys := make([][]string, len(sws))
-	for i, s := range sws {
-		infos[i] = rowInfo(s, a)
-		if d, ok := winDevice(infos[i]); ok {
-			infos[i].winNamed = winNamed(winList, d.rel.Product) // the whole list, so both Reconcile writes agree
-			infos[i].winBuild = winBuildMonth(winList, d)        // From the whole list, never a part of it
+	var sws []Software
+	var infos []swInfo
+	var keys [][]string
+	if m := a.memo; m != nil && m.rows != nil && sameList(m.rows.winList, winList) {
+		// the same device and list read again (the closing gate, one gone finding at a time): its rows' readings, copied (the gate
+		// marks its own copy, and an AI key is appended to the outer keys)
+		sws, infos, keys = m.rows.sws, slices.Clone(m.rows.infos), slices.Clone(m.rows.keys)
+	} else {
+		rowsDerived.Add(1)
+		ra := a // the rows' derivation reads the whole list once (deviceArch), not once per row
+		if ra.memo == nil {
+			ra.memo = &deviceMemo{}
 		}
-		keys[i] = rowKeys(s)
-	}
-	host := edgeHostOf(a, infos) // Whether Edge Legacy may still be on the device's Windows
-	for i := range infos {
-		infos[i].edgeHost = host
+		sws = deviceSoftware(a) // its rows, and the network OS it states with its version
+		infos = make([]swInfo, len(sws))
+		keys = make([][]string, len(sws))
+		for i, s := range sws {
+			infos[i] = rowInfo(s, ra)
+			if d, ok := winDevice(infos[i]); ok {
+				infos[i].winNamed = winNamed(winList, d.rel.Product) // the whole list, so both Reconcile writes agree
+				infos[i].winBuild = winBuildMonth(winList, d)        // From the whole list, never a part of it
+			}
+			keys[i] = rowKeys(s)
+		}
+		host := edgeHostOf(a, infos) // Whether Edge Legacy may still be on the device's Windows
+		for i := range infos {
+			infos[i].edgeHost = host
+		}
+		if m := a.memo; m != nil {
+			m.rows = &memoRows{winList: winList, sws: sws, infos: slices.Clone(infos), keys: slices.Clone(keys)}
+		}
 	}
 	named := nvdCandidates(sws, vulns)
 	distroCandidates(infos, vulns, named)

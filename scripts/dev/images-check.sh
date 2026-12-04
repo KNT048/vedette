@@ -47,15 +47,16 @@ bad=$($c run --rm --entrypoint sh "localhost/vedette-scan-base:$tag" -c 'find /u
 ok "scan-base: pack index present, $n template files, only plain files and folders"
 if $c run --rm --entrypoint sh "localhost/vedette-scan-base:$tag" -c 'command -v nmap' >/dev/null 2>&1; then fail "scan-base holds nmap"; fi
 ok "scan-base: no nmap (command -v nmap finds nothing)"
-# The pinned Debian security update over the base: dpkg names exactly the pinned version and its files are the package's
-# (skipped once the update is retired and LIBZSTD1_VERSION is gone from pins.env).
-if [ -n "${LIBZSTD1_VERSION:-}" ]; then
+# The pinned Debian security updates over the base (deploy/containers/security-debs.lock): dpkg names exactly the pinned version of
+# each and its files are the package's.
+while read -r pkg _ pver _; do
+	case $pkg in '' | '#'*) continue ;; esac
 	# shellcheck disable=SC2016 # dpkg-query's own format
-	zl=$($c run --rm --entrypoint dpkg-query "localhost/vedette-scan-base:$tag" -W -f '${Version}' libzstd1)
-	[ "$zl" = "$LIBZSTD1_VERSION" ] || fail "scan-base: libzstd1 is '$zl', pinned $LIBZSTD1_VERSION (security-deb.sh)"
-	$c run --rm --entrypoint dpkg "localhost/vedette-scan-base:$tag" --verify libzstd1 || fail "scan-base: dpkg --verify libzstd1 reports changed or missing files"
-	ok "scan-base: libzstd1 $zl, and dpkg --verify finds its files intact"
-fi
+	got=$($c run --rm --entrypoint dpkg-query "localhost/vedette-scan-base:$tag" -W -f '${Version}' "$pkg" </dev/null)
+	[ "$got" = "$pver" ] || fail "scan-base: $pkg is '$got', pinned $pver (security-debs.lock)"
+	$c run --rm --entrypoint dpkg "localhost/vedette-scan-base:$tag" --verify "$pkg" </dev/null || fail "scan-base: dpkg --verify $pkg reports changed or missing files"
+	ok "scan-base: $pkg $got, and dpkg --verify finds its files intact"
+done <deploy/containers/security-debs.lock
 # The licences of the modules linked into nuclei, with the one recorded exception (censys-sdk-go, MIT per its README).
 for f in /usr/local/share/vedette/licenses/nuclei-third-party-licenses /usr/share/doc/vedette/nuclei-third-party-licenses; do
 	$c run --rm --entrypoint grep "localhost/vedette-scan-base:$tag" -q '^== github.com/projectdiscovery/nuclei/v3 (LICENSE.md)$' "$f" || fail "$f does not carry nuclei's own licence"

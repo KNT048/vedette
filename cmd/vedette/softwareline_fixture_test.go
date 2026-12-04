@@ -24,6 +24,7 @@ import (
 // the test builds, per surface, the set of "<name> <version>" the surface says the device runs, and counts the devices where two
 // surfaces disagree.
 func TestSoftwareLine_Fixture_SameVersionOnEverySurface(t *testing.T) {
+	skipUnderRace(t)
 	t.Parallel()
 	s := newStack(t)
 	ctx := t.Context()

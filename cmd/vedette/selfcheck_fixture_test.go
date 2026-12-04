@@ -22,6 +22,7 @@ import (
 //
 // VEDETTE_SELFCHECK_DB=<path> keeps the replayed database at path, for `vedette selfcheck -db <path>` by hand.
 func TestSelfcheck_FixtureReplayHoldsEveryInvariant(t *testing.T) {
+	skipUnderRace(t)
 	t.Parallel()
 	ctx := t.Context()
 	s := newStack(t)

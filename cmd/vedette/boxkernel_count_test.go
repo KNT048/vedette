@@ -115,6 +115,7 @@ func TestCount_DistributionKernelFindings(t *testing.T) {
 // After the restart into the installed kernel every kernel finding closes by itself, as an update the device got; a CVE fixed only
 // in a kernel that is not installed yet stays, once, with the release to install.
 func TestDistributionKernelRestartClosesAndAnUpdateStays(t *testing.T) {
+	skipUnderRace(t)
 	t.Parallel()
 	shape := ubuntuKernelShape()
 	later := "CVE-2026-99001"

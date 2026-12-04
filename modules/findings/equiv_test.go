@@ -182,7 +182,14 @@ func equivVulns(t *testing.T, assets []Asset) []Vuln {
 				Affected: []Affected{{CPE: cpe, Range: VersionRange{EndIncl: p.version + ".5"}}}},
 		)
 	}
-	return append(out, syntheticCatalogue(assets, 3000)...)
+	out = append(out, syntheticCatalogue(assets, 3000)...)
+	// The package-level fixtures (cve62215 and the others) share their rows with every test that reads them. Each caller gets rows of
+	// its own, so a test that writes them (ParseCPEs fills Affected.parsed) never races a parallel test that reads the same fixture.
+	for i := range out {
+		out[i].Affected = slices.Clone(out[i].Affected)
+		out[i].VendorLists = slices.Clone(out[i].VendorLists)
+	}
+	return out
 }
 
 // equivGolden compares got (as indented JSON) with testdata/<name>.json.gz, or writes it there with VEDETTE_UPDATE_GOLDEN=1.

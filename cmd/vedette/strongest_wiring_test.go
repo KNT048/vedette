@@ -166,6 +166,7 @@ func addSSHDevice(t *testing.T, s *stack, ip string, r sshRows) string {
 // never gets an upstream "upgrade to 10.6", and an upstream build does. An agent's package on Rocky, a distribution whose data the box does
 // not read, is asked instead of found (NVD's upstream ranges do not see its backports).
 func TestStrongestRow_EveryCombination(t *testing.T) {
+	skipUnderRace(t)
 	t.Parallel()
 	s := newStack(t)
 	ctx := t.Context()

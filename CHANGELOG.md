@@ -34,6 +34,7 @@ Published on the stable channel. Boxes on 1.0.0 update in place from Settings â†
 - A Windows machine's first report through the agent is stored whole; before, the device approval was asked again at each request during its first hour.
 - The match of a large device (hundreds of programs, more than a thousand open findings) no longer runs out of time.
 - A device that has to close thousands of findings in one match (for example after its running kernel was first reported) closes them instead of failing at every try.
+- The scan and honeypot images carry the Debian OpenSSL security update (3.5.10).
 
 ## [1.0.0] - 2026-12-02
 

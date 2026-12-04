@@ -86,18 +86,6 @@ func TestPinsAreExact(t *testing.T) {
 	if !regexp.MustCompile(`^[0-9]+\.[0-9]+$`).MatchString(p["NMAP_MIN_VERSION"]) {
 		t.Errorf("NMAP_MIN_VERSION=%q is the floor, major.minor, of the nmap the box installs", p["NMAP_MIN_VERSION"])
 	}
-	// A Debian security update laid over the base: an exact Debian version, a debian-security snapshot time, a hash per architecture
-	if !regexp.MustCompile(`^([0-9]+:)?[A-Za-z0-9.+~-]+$`).MatchString(p["LIBZSTD1_VERSION"]) {
-		t.Errorf("LIBZSTD1_VERSION=%q must be the exact Debian version, epoch included if it has one", p["LIBZSTD1_VERSION"])
-	}
-	if !regexp.MustCompile(`^[0-9]{8}T[0-9]{6}Z$`).MatchString(p["LIBZSTD1_SNAPSHOT"]) {
-		t.Errorf("LIBZSTD1_SNAPSHOT=%q must be a snapshot.debian.org timestamp (yyyymmddThhmmssZ)", p["LIBZSTD1_SNAPSHOT"])
-	}
-	for _, k := range []string{"LIBZSTD1_SHA256_AMD64", "LIBZSTD1_SHA256_ARM64"} {
-		if !sha256RE.MatchString(p[k]) {
-			t.Errorf("%s=%q must be a lower-case SHA-256", k, p[k])
-		}
-	}
 	if _, has := p["NMAP_VERSION"]; has {
 		t.Error("nmap is not pinned to an exact version: security fixes must flow in")
 	}
@@ -645,21 +633,91 @@ func TestDevComposePassesEveryBuildArg(t *testing.T) {
 	}
 }
 
-// The two published images on DEBIAN_IMAGE (scan-base, honeypot) lay the pinned libzstd1 security update over the base, on the
-// build machine (security-deb.sh checks the hash and writes the dpkg status), with every pin of pins.env passed by make, and scan-base's
-// final stage copies the result; the build context lets the script in.
-func TestDebianImagesTakeThePinnedSecurityUpdate(t *testing.T) {
+type securityDeb struct{ pkg, src, version, snapshot, sha256AMD64, sha256ARM64 string }
+
+// securityDebs parses deploy/containers/security-debs.lock and checks every line: six fields, each of its shape, a package once.
+func securityDebs(t *testing.T) []securityDeb {
+	t.Helper()
+	name := regexp.MustCompile(`^[a-z0-9][a-z0-9.+-]*$`)
+	version := regexp.MustCompile(`^([0-9]+:)?[A-Za-z0-9.+~-]+$`)
+	snapshot := regexp.MustCompile(`^[0-9]{8}T[0-9]{6}Z$`)
+	var out []securityDeb
+	seen := map[string]bool{}
+	for i, l := range strings.Split(read(t, "security-debs.lock"), "\n") {
+		if l == "" || strings.HasPrefix(l, "#") {
+			continue
+		}
+		f := strings.Fields(l)
+		if len(f) != 6 {
+			t.Errorf("security-debs.lock line %d: want 6 fields (package source version snapshot sha256-amd64 sha256-arm64), got %q", i+1, l)
+			continue
+		}
+		d := securityDeb{f[0], f[1], f[2], f[3], f[4], f[5]}
+		if !name.MatchString(d.pkg) || !name.MatchString(d.src) || !version.MatchString(d.version) || !snapshot.MatchString(d.snapshot) ||
+			!sha256RE.MatchString(d.sha256AMD64) || !sha256RE.MatchString(d.sha256ARM64) {
+			t.Errorf("security-debs.lock line %d: %q: a field is not a Debian package/source name, an exact version (epoch included if it has one), "+
+				"a snapshot.debian.org timestamp (yyyymmddThhmmssZ) or a lower-case SHA-256", i+1, l)
+		}
+		if d.sha256AMD64 == d.sha256ARM64 {
+			t.Errorf("security-debs.lock line %d: the amd64 and arm64 hashes are the same", i+1)
+		}
+		if seen[d.pkg] {
+			t.Errorf("security-debs.lock line %d: %s is in the lock twice", i+1, d.pkg)
+		}
+		seen[d.pkg] = true
+		out = append(out, d)
+	}
+	return out
+}
+
+// Every line of the lock is well formed, and every package it lays over the base is named in the two Debian rows of
+// THIRD_PARTY_NOTICES.md (the only other place a package of the lock is written).
+func TestSecurityDebsLockIsWellFormed(t *testing.T) {
 	t.Parallel()
-	call := `sh /usr/local/bin/security-deb.sh libzstd1 libzstd "${LIBZSTD1_VERSION}" "${LIBZSTD1_SNAPSHOT}" "$z" "${TARGETARCH}" /target/status `
+	notices := read(t, "../../THIRD_PARTY_NOTICES.md")
+	var rows []string
+	for _, l := range strings.Split(notices, "\n") {
+		if strings.HasPrefix(l, "| Base images: Debian 13") || strings.HasPrefix(l, `| Debian 13 "trixie" slim |`) {
+			rows = append(rows, l)
+		}
+	}
+	if len(rows) != 2 {
+		t.Fatalf("THIRD_PARTY_NOTICES.md: want the base-images row and the honeypot Debian row, found %d", len(rows))
+	}
+	for _, d := range securityDebs(t) {
+		for _, r := range rows {
+			if !strings.Contains(r, "`"+d.pkg+"`") {
+				t.Errorf("THIRD_PARTY_NOTICES.md: the row %.40q... does not name `%s` (security-debs.lock)", r, d.pkg)
+			}
+		}
+	}
+	if strings.Contains(read(t, "pins.env"), "_SHA256_ARM64") {
+		t.Error("pins.env: a Debian security update is pinned in security-debs.lock, not by variables")
+	}
+}
+
+// The two published images on DEBIAN_IMAGE (scan-base, honeypot) lay the security updates of the lock over the base, on the build
+// machine (security-deb.sh checks every hash and writes the dpkg status), and scan-base's final stage copies the result; the build
+// context lets the script and the lock in. No build argument carries a package of the lock: the lock file is the one place.
+func TestDebianImagesTakeThePinnedSecurityUpdates(t *testing.T) {
+	t.Parallel()
+	call := `sh /usr/local/bin/security-deb.sh /target/security-debs.lock "${TARGETARCH}" /target/status `
 	for _, f := range []string{"scan-base/Containerfile", "honeypot/Containerfile"} {
 		text := read(t, f)
 		for _, want := range []string{
-			"ARG LIBZSTD1_VERSION\n", "ARG LIBZSTD1_SNAPSHOT\n", "ARG LIBZSTD1_SHA256_AMD64\n", "ARG LIBZSTD1_SHA256_ARM64\n",
-			`amd64) z="${LIBZSTD1_SHA256_AMD64}" ;; arm64) z="${LIBZSTD1_SHA256_ARM64}" ;;`, call,
-			"COPY deploy/containers/security-deb.sh /usr/local/bin/security-deb.sh\n", "COPY --from=base /var/lib/dpkg/status /target/status\n",
+			call, "COPY deploy/containers/security-deb.sh /usr/local/bin/security-deb.sh\n",
+			"COPY deploy/containers/security-debs.lock /target/security-debs.lock\n", "COPY --from=base /var/lib/dpkg/status /target/status\n",
 		} {
 			if !strings.Contains(text, want) {
 				t.Errorf("%s: missing %q", f, want)
+			}
+		}
+		if strings.Count(text, "security-deb.sh /target/security-debs.lock") != 1 {
+			t.Errorf("%s: security-deb.sh must run once, over the whole lock", f)
+		}
+		for _, d := range securityDebs(t) {
+			if strings.Contains(text, d.version) || strings.Contains(text, d.sha256AMD64) {
+				t.Errorf("%s: names %s's pin, which belongs in security-debs.lock only", f, d.pkg)
 			}
 		}
 	}
@@ -667,68 +725,100 @@ func TestDebianImagesTakeThePinnedSecurityUpdate(t *testing.T) {
 	if final := stages[len(stages)-1]; final.from != "FROM base" || !strings.Contains(final.body, "COPY --from=security /overlay/ /\n") {
 		t.Errorf("scan-base: the final stage must be FROM base and copy the security overlay, got %q", final.from)
 	}
+	if !strings.Contains(read(t, "scan-base/Containerfile"), call+"/overlay\n") {
+		t.Error("scan-base: the security stage must write /overlay")
+	}
 	hp := read(t, "honeypot/Containerfile")
 	if !strings.Contains(hp, call+"/rootfs; \\\n    cp /rootfs/var/lib/dpkg/status /target/updated-status; \\\n") ||
 		!strings.Contains(hp, "-o Dir::State::status=/target/updated-status ") || !strings.Contains(hp, "assemble.py debs /dl /target/updated-status /rootfs") {
 		t.Error("honeypot: apt and assemble.py must work from the updated status, /target/status stays the base's (for the inventory)")
 	}
-	mk := read(t, "../../Makefile")
-	for _, k := range []string{"LIBZSTD1_VERSION", "LIBZSTD1_SNAPSHOT", "LIBZSTD1_SHA256_AMD64", "LIBZSTD1_SHA256_ARM64"} {
-		if !regexp.MustCompile(`(?m)^PIN_ARGS := .* ` + k + `[ ,]`).MatchString(mk) {
-			t.Errorf("Makefile PIN_ARGS does not pass %s", k)
+	di := read(t, "../../.dockerignore")
+	for _, f := range []string{"security-deb.sh", "security-debs.lock"} {
+		if !strings.Contains(di, "\n!deploy/containers/"+f+"\n") {
+			t.Errorf(".dockerignore must let deploy/containers/%s into the build context", f)
 		}
 	}
-	if !strings.Contains(read(t, "../../.dockerignore"), "\n!deploy/containers/security-deb.sh\n") {
-		t.Error(".dockerignore must let deploy/containers/security-deb.sh into the build context")
+	for _, f := range []string{"../../scripts/dev/images-check.sh", "../../scripts/dev/honeypot-check.sh"} {
+		if !strings.Contains(read(t, f), "done <deploy/containers/security-debs.lock\n") {
+			t.Errorf("%s must check every package of security-debs.lock in the built image", f)
+		}
 	}
 }
 
-// security-deb.sh refuses, before any download and without creating its output, a base that already has the pinned version or a
-// newer one (the overlay must be retired, never downgrade the base), a base of another architecture, a package the base lacks, and an
-// argument with a newline. Offline: every case fails before the network is reached. Needs dpkg (--compare-versions), as on CI's Ubuntu.
+// security-deb.sh refuses, before any download and without creating its output, a malformed lock and a base that already has a pinned
+// version or a newer one (the line must be retired, never downgrade the base), a base of another architecture, a package the base
+// lacks and a package of the base built from a locked source that the lock leaves out. An empty lock gives the base's status as it
+// is. Offline: every case ends before the network is reached. Needs dpkg (--compare-versions), as on CI's Ubuntu.
 func TestSecurityDebRefusesBeforeDownloading(t *testing.T) {
 	t.Parallel()
 	if _, err := exec.LookPath("dpkg"); err != nil {
 		t.Skip("dpkg is not installed (Debian/Ubuntu only)")
 	}
-	p := pins(t)
-	ver, sha := p["LIBZSTD1_VERSION"], p["LIBZSTD1_SHA256_AMD64"]
-	stanza := func(pkg, arch, v string) string {
-		return "Package: " + pkg + "\nStatus: install ok installed\nArchitecture: " + arch + "\nVersion: " + v + "\n\n"
+	debs := securityDebs(t)
+	if len(debs) == 0 {
+		t.Skip("security-debs.lock is empty")
 	}
-	for _, c := range []struct{ name, status, version, want string }{
-		{"base at the pinned version", stanza("libzstd-dev", "amd64", "1:1.0") + stanza("libzstd1", "amd64", ver), ver, "DEBIAN_IMAGE carries the fix"},
-		{"base newer than the pin", stanza("libzstd1", "amd64", strings.Replace(ver, "deb13u1", "deb13u2", 1)), ver, "DEBIAN_IMAGE carries the fix"},
-		{"base of another architecture", stanza("libzstd1", "arm64", "1:1.0"), ver, "is not for amd64"},
-		{"package matched as text, not as a regex", stanza("libzstd1X", "amd64", "1:1.0"), ver, "not in the base image's dpkg status"},
-		{"newline in an argument", stanza("libzstd1", "amd64", "1:1.0"), ver + "\nx", "holds a newline"},
-	} {
+	d := debs[0]
+	line := func(pkg, src, ver string) string {
+		return strings.Join([]string{pkg, src, ver, d.snapshot, d.sha256AMD64, d.sha256ARM64}, " ") + "\n"
+	}
+	ok := "# a comment\n\n" + line("libfoo1", "foo", "1.2-1+deb13u1")
+	stanza := func(pkg, arch, v, extra string) string {
+		return "Package: " + pkg + "\nStatus: install ok installed\n" + extra + "Architecture: " + arch + "\nVersion: " + v + "\n\n"
+	}
+	run := func(lock, status string) (string, string, error) {
 		dir := t.TempDir()
-		status, out := filepath.Join(dir, "status"), filepath.Join(dir, "out")
-		if err := os.WriteFile(status, []byte(c.status), 0o600); err != nil {
+		lf, sf, out := filepath.Join(dir, "lock"), filepath.Join(dir, "status"), filepath.Join(dir, "out")
+		if err := os.WriteFile(lf, []byte(lock), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(sf, []byte(status), 0o600); err != nil {
 			t.Fatal(err)
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-		//nolint:gosec // fixed argv: the repository's script, the pins and paths this test made
-		cmd := exec.CommandContext(ctx, "sh", "security-deb.sh", "libzstd1", "libzstd", c.version, p["LIBZSTD1_SNAPSHOT"], sha, "amd64", status, out)
-		b, err := cmd.CombinedOutput()
-		cancel()
+		defer cancel()
+		//nolint:gosec // fixed argv: the repository's script and paths this test made
+		b, err := exec.CommandContext(ctx, "sh", "security-deb.sh", lf, "amd64", sf, out).CombinedOutput()
+		return string(b), out, err
+	}
+	for _, c := range []struct{ name, lock, status, want string }{
+		{"base at the pinned version", ok, stanza("libfoo-dev", "amd64", "1:1.0", "") + stanza("libfoo1", "amd64", "1.2-1+deb13u1", ""), "DEBIAN_IMAGE carries the fix"},
+		{"base newer than the pin", ok, stanza("libfoo1", "amd64", "1.2-1+deb13u2", ""), "DEBIAN_IMAGE carries the fix"},
+		{"a later line at the pinned version", ok + line("bar", "bar", "2.0-1"), stanza("libfoo1", "amd64", "1.0", "") + stanza("bar", "amd64", "2.0-1", ""), "DEBIAN_IMAGE carries the fix"},
+		{"base of another architecture", ok, stanza("libfoo1", "arm64", "1.0", ""), "is not for amd64"},
+		{"package matched as text, not as a regex", ok, stanza("libfoo1X", "amd64", "1.0", ""), "not in the base image's dpkg status"},
+		{"a package of the same source left out", ok, stanza("libfoo1", "amd64", "1.0", "Source: foo\n") + stanza("foo-legacy", "amd64", "1.0", "Source: foo (1.0)\n"), "foo-legacy, built from foo"},
+		{"five fields", "libfoo1 foo 1.2-1 " + d.snapshot + " " + d.sha256AMD64 + "\n", stanza("libfoo1", "amd64", "1.0", ""), "want 6 fields"},
+		{"bad version", line("libfoo1", "foo", "1.2_1"), stanza("libfoo1", "amd64", "1.0", ""), "bad version"},
+		{"bad hash", strings.Replace(ok, d.sha256AMD64, strings.ToUpper(d.sha256AMD64), 1), stanza("libfoo1", "amd64", "1.0", ""), "bad amd64 SHA-256"},
+		{"a package twice", ok + line("libfoo1", "foo", "1.3-1"), stanza("libfoo1", "amd64", "1.0", ""), "in the lock twice"},
+	} {
+		b, out, err := run(c.lock, c.status)
 		var ee *exec.ExitError
-		if !errors.As(err, &ee) || ee.ExitCode() != 1 || !strings.Contains(string(b), c.want) {
+		if !errors.As(err, &ee) || ee.ExitCode() != 1 || !strings.Contains(b, c.want) {
 			t.Errorf("%s: want exit 1 and %q, got %v: %s", c.name, c.want, err, b)
 		}
-		if strings.Contains(string(b), "http://") {
+		if strings.Contains(b, "http://") {
 			t.Errorf("%s: tried a download: %s", c.name, b)
 		}
 		if _, err := os.Stat(out); !os.IsNotExist(err) {
 			t.Errorf("%s: the output folder exists (%v)", c.name, err)
 		}
 	}
-	// the refusal of a fixed base names every place to clean up: the nine of pins.env's comment
-	for _, place := range []string{"(1) deploy/containers/pins.env", "(2) scan-base/Containerfile", "(3) honeypot/Containerfile", "(4) Makefile PIN_ARGS",
-		"(5) deploy/compose/compose.yaml", "(6) .dockerignore", "(7) deploy/containers/containers_test.go", "(8) scripts/dev/images-check.sh", "(9) THIRD_PARTY_NOTICES.md"} {
-		if !strings.Contains(read(t, "security-deb.sh"), place) || !strings.Contains(read(t, "pins.env"), place) {
-			t.Errorf("security-deb.sh's refusal and the pins.env comment must both name %q", place)
+	// an empty lock (every update retired): the base's status, unchanged, and nothing else
+	base := stanza("libfoo1", "amd64", "1.0", "")
+	b, out, err := run("# nothing pinned\n", base)
+	if err != nil {
+		t.Fatalf("empty lock: %v: %s", err, b)
+	}
+	if got, _ := os.ReadFile(filepath.Join(out, "var/lib/dpkg/status")); string(got) != base {
+		t.Errorf("empty lock: the status is %q, want the base's", got)
+	}
+	// the refusal of a fixed base names every place to clean up: the lock line and the notices
+	for _, place := range []string{"(1) deploy/containers/security-debs.lock", "(2) THIRD_PARTY_NOTICES.md"} {
+		if !strings.Contains(read(t, "security-deb.sh"), place) {
+			t.Errorf("security-deb.sh's refusal must name %q", place)
 		}
 	}
 }

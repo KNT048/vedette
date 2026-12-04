@@ -1,11 +1,12 @@
 package agentintake_test
 
 import (
+	"strings"
 	"testing"
 	"time"
 )
 
-// rows is the device's software rows: vendor|product -> full version (else the version).
+// rows is the device's software rows: product -> full version (else the version).
 func (w *world) rows() map[string]string {
 	w.t.Helper()
 	d, ok := w.device(peerA)
@@ -18,9 +19,9 @@ func (w *world) rows() map[string]string {
 	}
 	out := map[string]string{}
 	for _, s := range in.Software {
-		out[s.Vendor+"|"+s.Product] = s.PkgVersion
+		out[s.Product] = s.PkgVersion
 		if s.PkgVersion == "" {
-			out[s.Vendor+"|"+s.Product] = s.Version
+			out[s.Product] = s.Version
 		}
 	}
 	return out
@@ -119,7 +120,7 @@ func TestContract_SoftwareFollowsItsFactsInAnyOrder(t *testing.T) {
 		progs := snap("programs", map[string]string{"name": "7-Zip 24.08 (x64)", "version": "24.08", "publisher": "Igor Pavlov"})
 		w.post("/intake/osquery/log", peerA, logBody(key, iface(), osv, progs))
 		for k := range w.rows() {
-			if len(k) > 18 && k[:18] == "microsoft|Windows " {
+			if strings.HasPrefix(k, "Windows ") {
 				t.Fatalf("a Windows row without its revision: %v", w.rows())
 			}
 		}

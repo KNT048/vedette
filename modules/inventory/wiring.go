@@ -344,23 +344,33 @@ func osFromAt(ctx context.Context, q querier, id, source string) (v, at string, 
 	return v, at, nil
 }
 
-// matchView is what the findings matcher reads of a device besides its software: folded OS, model, stated OS, the agent's and
-// SNMP's OS, and the MAC at its address.
-func matchView(ctx context.Context, q querier, id string) (string, error) {
+// deviceView is what the findings matcher reads of a device besides its software (MatchDevice): the folded OS, model, stated OS, the
+// agent's and SNMP's OS, the OS a person set, and the MAC at its address. A write that changes any of it matches the device again
+// (TestDeviceViewCoversTheMatchInput keeps it in step with MatchDevice).
+type deviceView struct {
+	os, model, stated, agent, snmp, manual, mac string
+}
+
+// matchView reads the device's deviceView; the zero view when the device does not exist.
+func matchView(ctx context.Context, q querier, id string) (deviceView, error) {
 	var osName, model, mac sql.NullString
 	if err := q.QueryRowContext(ctx, `SELECT os, model, CASE WHEN ip IS NOT NULL THEN mac END FROM inv_asset WHERE id = ?`, id).Scan(&osName, &model, &mac); err != nil && !errors.Is(err, sql.ErrNoRows) {
-		return "", fmt.Errorf("inventory: read device OS: %w", err)
+		return deviceView{}, fmt.Errorf("inventory: read device OS: %w", err)
 	}
 	stated, err := statedOS(ctx, q, id)
 	if err != nil {
-		return "", err
+		return deviceView{}, err
 	}
 	agent, err := osFrom(ctx, q, id, "agent")
 	if err != nil {
-		return "", err
+		return deviceView{}, err
 	}
 	snmp, err := osFrom(ctx, q, id, "snmp")
-	return osName.String + "\x00" + model.String + "\x00" + stated + "\x00" + agent + "\x00" + snmp + "\x00" + mac.String, err
+	if err != nil {
+		return deviceView{}, err
+	}
+	manual, _, _, _, err := manualOS(ctx, q, id) // a newer reading lapses it (INV-52), even one that leaves the shown OS as it was
+	return deviceView{os: osName.String, model: model.String, stated: stated, agent: agent, snmp: snmp, manual: manual, mac: mac.String}, err
 }
 
 // HasDevice reports whether the inventory has a device of one of these kinds whose vendor (the device's own

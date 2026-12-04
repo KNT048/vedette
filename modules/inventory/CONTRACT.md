@@ -147,7 +147,7 @@ detail is in its doc comment.
   `distribution`, `vendor` or "" when not known) and the metadata as kept (`MatchSoftware.Meta`, cleaned again when read).
   A source's list that changes anything findings reads of a reading is a change of the device's software, as a new release is
   (`inventory.software.changed` and the device matched again): `readView` holds those fields (display, versions, source package, CPE,
-  packaged, who set it, the whole pkg_meta, and the confidence that decides which reading wins), and ReplaceSoftware compares each
+  packaged, who set it, the whole pkg_meta; never the confidence, which a scan's score moves and no verdict reads), and ReplaceSoftware compares each
   reading's view before and after; the same release with another builder alone matches the device again (findings judges a
   distribution's build by its data and a third party's by its upstream ranges). `TestReadViewCoversTheMatchInput` fails when a
   MatchSoftware field is placed nowhere. `TestReadingKeepsWhoBuiltThePackage`, `TestMatchInputCarriesWhoBuiltThePackage`,

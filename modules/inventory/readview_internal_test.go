@@ -30,7 +30,4 @@ func TestReadViewCoversTheMatchInput(t *testing.T) {
 			t.Errorf("MatchSoftware.%s is not placed: add it to readView (a reading's field) or to the line's fields here", f.Name)
 		}
 	}
-	if _, ok := view.FieldByName("confidence"); !ok {
-		t.Error("readView has no confidence: which reading of a line wins (Resolve) would change unseen")
-	}
 }

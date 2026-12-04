@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, ApiError } from '@/lib/api'
-import type { EngineId, HistoryRun, Run, RunDetail, RunList, RunStatus, RunningJob, SafetyInput, SafetySaved, Scanning, ScopeCost, ScopeCostInput } from './types'
+import type { EngineId, HistoryRun, Run, RunDetail, RunList, RunStatus, RunningJob, Safety, SafetyInput, SafetySaved, Scanning, ScopeCost, ScopeCostInput } from './types'
 import type { z } from 'zod'
 import type { RangeAdd } from './contract'
 
@@ -68,6 +68,17 @@ export function useAddRange() {
     mutationFn: (b: z.infer<typeof RangeAdd>) => api.post<SafetySaved>('/scanning/safety/ranges', b),
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['scanning'] }); refresh() },
     onError: (e) => { if (e instanceof ApiError && e.code === 'scope_changed') void qc.invalidateQueries({ queryKey: ['scanning'] }) },
+  })
+}
+
+/** POST /scanning/safety/exclusions: one exclusion added in one transaction on the server, never a read-modify-write of the block;
+ *  the answer is the whole block with its new version (an entry that is already covered leaves it unchanged). */
+export function useAddExclusion() {
+  const qc = useQueryClient()
+  const refresh = useRefresh()
+  return useMutation({
+    mutationFn: (entry: string) => api.post<Safety>('/scanning/safety/exclusions', { entry }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['scanning'] }); refresh() },
   })
 }
 

@@ -232,7 +232,7 @@ func (m *Manager) Recover(ctx context.Context) error {
 			}
 			ls = append(ls, l)
 		}
-		if err := rows.Close(); err != nil {
+		if err := rows.Err(); err != nil {
 			return err
 		}
 		now := m.now()
@@ -330,11 +330,17 @@ func (m *Manager) stopModule(ctx context.Context, id string) {
 	var ids []string
 	for rows.Next() {
 		var rid string
-		if rows.Scan(&rid) == nil {
-			ids = append(ids, rid)
+		if err := rows.Scan(&rid); err != nil {
+			_ = rows.Close()
+			m.cfg.Log.ErrorContext(ctx, "runs: could not read the runs of a module turned off", "module", id, "error", err)
+			return
 		}
+		ids = append(ids, rid)
 	}
-	_ = rows.Close()
+	if err := rows.Err(); err != nil {
+		m.cfg.Log.ErrorContext(ctx, "runs: could not read the runs of a module turned off", "module", id, "error", err)
+		return
+	}
 	for _, rid := range ids {
 		if m.moduleOn(id) {
 			return // turned on again meanwhile: its runs go on
@@ -426,7 +432,7 @@ func (m *Manager) SubjectGoneTx(ctx context.Context, tx *sql.Tx, module, subject
 		}
 		ids = append(ids, id)
 	}
-	if err := rows.Close(); err != nil {
+	if err := rows.Err(); err != nil {
 		return err
 	}
 	now := m.now()

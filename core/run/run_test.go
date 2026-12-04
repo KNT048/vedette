@@ -1,15 +1,18 @@
 package run_test
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"errors"
 	"fmt"
+	"log/slog"
 	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/knt048/vedette/core/audit"
@@ -1027,4 +1030,156 @@ func TestAPanicInEndedIsLogged(t *testing.T) {
 		g.release <- run.Result{Status: run.Done}
 		p.waitEnded(t, id)
 	}
+}
+
+// A run whose end cannot be recorded (the database refused the write: a full disk, a freeze) keeps its execution, which writes its
+// end again with the result the work returned. Once the database takes writes again, the run ends with that result within one look
+// of the dispatcher at the queue, and the lane is free for the next run.
+func TestARunWhoseEndWasNotRecordedFreesItsLaneOnceTheDatabaseRecovers(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		b := newBox(t)
+		g := newGated()
+		p := b.process(nil, g.kind("sensor-active", "lan_sweep", "nmap", false))
+		p.start(t)
+		first := create(t, p, spec("sensor-active", "lan_sweep", "LAN sweep of 192.0.2.0/24"))
+		g.waitStarted(t)
+
+		b.db.Freeze()
+		g.release <- run.Result{Status: run.Partial, Error: "2 of 3 ranges answered"}
+		synctest.Wait() // the work has ended and the write of its end was refused
+		if d := b.get(p, first); d.Status != run.Running {
+			t.Fatalf("while the database refuses writes the run is %s, want running", d.Status)
+		}
+		b.db.Unfreeze()
+
+		second := create(t, p, spec("sensor-active", "lan_sweep", "LAN sweep of 198.51.100.0/24"))
+		time.Sleep(run.RetryEvery + time.Second) //nolint:forbidigo // the bubble's fake clock: one look of the dispatcher at the queue
+		synctest.Wait()
+
+		if d := b.get(p, first); d.Status != run.Partial || d.Error == nil || *d.Error != "2 of 3 ranges answered" {
+			t.Errorf("the run whose end was refused is %s (%v), want the result its work returned: partial, 2 of 3 ranges answered", d.Status, d.Error)
+		}
+		p.waitEnded(t, first)
+		select {
+		case x := <-g.started:
+			if x.ID() != second {
+				t.Errorf("lane nmap started %s, want %s", x.ID(), second)
+			}
+			g.release <- run.Result{}
+			p.waitEnded(t, second)
+		default:
+			t.Errorf("the next run of the lane is still %s: the lane stays held by a run nothing executes", b.get(p, second).Status)
+		}
+		b.invariantsHold()
+	})
+}
+
+// Close does not wait for a database that refuses the end of a run: the run is left running, as for any shutdown, and the next start
+// records it.
+func TestCloseLeavesARunWhoseEndIsRefusedToTheNextStart(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		b := newBox(t)
+		g := newGated()
+		k := g.kind("scan", "probe", "nmap", false)
+		p := b.process(nil, k)
+		p.start(t)
+		id := create(t, p, spec("scan", "probe", "x"))
+		g.waitStarted(t)
+
+		b.db.Freeze()
+		g.release <- run.Result{}
+		synctest.Wait()
+		p.Close() // returns: the execution stops trying when Vedette stops
+		b.db.Unfreeze()
+
+		p2 := b.process(nil, k)
+		if err := p2.Recover(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		if d := b.get(p2, id); d.Status != run.Stopped || d.StopReason == nil || *d.StopReason != run.RestartReason {
+			t.Errorf("after the restart the run is %s (%v), want stopped: %s", d.Status, d.StopReason, run.RestartReason)
+		}
+		b.invariantsHold()
+	})
+}
+
+// syncBuffer is a log sink the runs and the test share.
+type syncBuffer struct {
+	mu sync.Mutex
+	b  bytes.Buffer
+}
+
+func (s *syncBuffer) Write(p []byte) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.b.Write(p)
+}
+
+func (s *syncBuffer) String() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.b.String()
+}
+
+// A row that says running while nothing in the process executes it breaks the rule the lanes rely on; the dispatcher reports it,
+// once, after it has stayed so for a while, and never reports a run that is executing however long it takes.
+func TestARunningRowThatNothingExecutesIsReportedOnce(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		b := newBox(t)
+		logs := &syncBuffer{}
+		m, err := run.New(run.Config{DB: b.db, Clock: b.clock.Now, Gate: &gate{off: map[string]bool{"zap": true}}, Log: slog.New(slog.NewTextHandler(logs, nil))})
+		if err != nil {
+			t.Fatal(err)
+		}
+		g := newGated()
+		for _, k := range []run.Kind{g.kind("scan", "probe", "nmap", false), g.kind("zap", "web_scan", "zap", false)} {
+			if err := m.Register(k); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := m.Start(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(m.Close)
+		executing, err := m.Create(t.Context(), spec("scan", "probe", "a long probe"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		g.waitStarted(t)
+		orphan, err := m.Create(t.Context(), spec("zap", "web_scan", "a web scan")) // its module is off: it stays queued
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := b.db.Write(t.Context(), func(tx *sql.Tx) error { // the break: a row says running that no execution holds
+			_, err := tx.ExecContext(t.Context(), `UPDATE core_run SET status = 'running', started_at = queued_at WHERE id = ?`, orphan)
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+
+		time.Sleep(run.OrphanAfter) //nolint:forbidigo // the bubble's fake clock
+		synctest.Wait()
+		if strings.Contains(logs.String(), "nothing executes it") {
+			t.Fatalf("reported before the run stayed so for %s:\n%s", run.OrphanAfter, logs.String())
+		}
+		time.Sleep(run.OrphanAfter + 2*run.RetryEvery) //nolint:forbidigo // the bubble's fake clock
+		synctest.Wait()
+		out := logs.String()
+		n := 0
+		for line := range strings.Lines(out) {
+			if strings.Contains(line, "nothing executes it") && strings.Contains(line, "run="+orphan) {
+				n++
+			}
+		}
+		if n != 1 {
+			t.Errorf("the run nothing executes was reported %d times, want once:\n%s", n, out)
+		}
+		if strings.Contains(out, "run="+executing) {
+			t.Errorf("the run that is executing was reported:\n%s", out)
+		}
+		g.release <- run.Result{}
+	})
 }

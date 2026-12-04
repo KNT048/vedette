@@ -177,15 +177,19 @@ func (g *gate) Enabled(id string) bool {
 }
 func (g *gate) turnOff() { g.mu.Lock(); g.off = true; g.mu.Unlock() }
 
+// pubs records the events of committed writes, as the event log announces them.
 type pubs struct {
 	mu   sync.Mutex
+	db   *store.DB
 	list []honeypot.Event
 }
 
-func (p *pubs) Publish(_ context.Context, evs ...honeypot.Event) error {
-	p.mu.Lock()
-	p.list = append(p.list, evs...)
-	p.mu.Unlock()
+func (p *pubs) AddTx(_ context.Context, tx *sql.Tx, e honeypot.Event) error {
+	p.db.AfterCommit(tx, func() {
+		p.mu.Lock()
+		p.list = append(p.list, e)
+		p.mu.Unlock()
+	})
 	return nil
 }
 
@@ -229,7 +233,7 @@ func newEnv(t *testing.T, opts ...option) *env {
 	if err != nil {
 		t.Fatal(err)
 	}
-	e := &env{t: t, db: db, host: newHost(true), pub: &pubs{}, gate: &gate{}, dir: t.TempDir(), now: t0,
+	e := &env{t: t, db: db, host: newHost(true), pub: &pubs{db: db}, gate: &gate{}, dir: t.TempDir(), now: t0,
 		inv: &fakeInv{ranges: []netip.Prefix{netip.MustParsePrefix("192.168.10.0/24")}, box: honeypot.Box{IP: addr("192.168.10.2"), Name: "vedette-hq"},
 			devices: []honeypot.Device{
 				{ID: "a-box", IP: addr("192.168.10.2"), Name: "vedette-hq", Hostname: "vedette-hq", Kind: "server", IsBox: true, Approved: true},

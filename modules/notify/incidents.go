@@ -97,6 +97,12 @@ type opened struct {
 }
 
 func (s *Service) openIncident(ctx context.Context, in IncidentInput) (r opened, err error) {
+	return s.openIncidentThen(ctx, in, nil)
+}
+
+// openIncidentThen is openIncident with then run in the same write when the input counted on an open incident (r.id set): what a repeat
+// does besides counting commits with the count, so an event handed again finds it done (the count's Claim) and never half done.
+func (s *Service) openIncidentThen(ctx context.Context, in IncidentInput, then func(tx *sql.Tx, r opened) error) (r opened, err error) {
 	if !s.on() {
 		return r, ErrModuleOff // nothing is recorded or queued while the module is off
 	}
@@ -167,6 +173,10 @@ func (s *Service) openIncident(ctx context.Context, in IncidentInput) (r opened,
 					return fmt.Errorf("notify: raise a trap session: %w", err)
 				}
 				r.raisedFrom = Severity(cur)
+			}
+			if then != nil {
+				r.id = id
+				return then(tx, r)
 			}
 			return nil
 		case !errors.Is(err, sql.ErrNoRows):

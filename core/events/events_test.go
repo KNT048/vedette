@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -29,6 +30,14 @@ type env struct {
 
 func newEnv(t *testing.T, opts ...events.Option) *env {
 	t.Helper()
+	e := newUnstarted(t, opts...)
+	e.bus.Start() // the tests' subscribers run from their Subscribe on
+	return e
+}
+
+// newUnstarted is newEnv before the bus is started, as main has it while it builds the services.
+func newUnstarted(t *testing.T, opts ...events.Option) *env {
+	t.Helper()
 	db := storetest.New(t)
 	if err := store.Migrate(t.Context(), db, "core", os.DirFS(coreMigrations)); err != nil {
 		t.Fatal(err)
@@ -44,6 +53,7 @@ func (e *env) restart(opts ...events.Option) {
 	e.bus.Stop()
 	e.bus = events.NewBus(e.t.Context(), slog.New(slog.DiscardHandler), e.db, opts...)
 	e.t.Cleanup(e.bus.Stop)
+	e.bus.Start()
 }
 
 func (e *env) idle() {
@@ -182,7 +192,7 @@ func TestOnlyACommittedChangeIsAnnouncedInOrder(t *testing.T) {
 	if err := e.change(ev("core.module.enabled", "feeds"), ev("core.module.disabled", "scan")); err != nil {
 		t.Fatal(err)
 	}
-	if err := e.bus.Publish(t.Context(), ev("core.module.enabled", "logs"), ev("core.unread.event", "nobody reads it")); err != nil {
+	if err := e.change(ev("core.module.enabled", "logs"), ev("core.unread.event", "nobody reads it")); err != nil {
 		t.Fatal(err)
 	}
 	e.idle()
@@ -331,6 +341,118 @@ func TestAnEventThatCannotBeHandledIsGivenUpAndCounted(t *testing.T) {
 		}
 		if n := e.count(`SELECT skipped FROM core_event_cursor WHERE subscriber = 'd' AND skipped_at IS NOT NULL AND failing_since IS NULL`); n != 2 {
 			t.Fatalf("%d events counted as given up, want 2", n)
+		}
+	})
+}
+
+// Nothing is delivered before Start: main subscribes the readers while it builds the services, and a durable handler run before the
+// services it uses exist would pass its event as done. An event written before Start waits for its readers.
+func TestNothingIsDeliveredBeforeStart(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		e := newUnstarted(t)
+		var durable, hint seen
+		e.bus.Subscribe(events.Subscriber{Name: "d", Events: []string{"core.module.enabled"}, Durable: true, Handle: durable.handle})
+		e.bus.Subscribe(events.Subscriber{Name: "h", Events: []string{"core.module.enabled"}, ReconciledBy: events.AtStart, Handle: hint.handle})
+		if err := e.change(ev("core.module.enabled", "left from before")); err != nil {
+			t.Fatal(err)
+		}
+		synctest.Wait()
+		if len(durable.list())+len(hint.list()) != 0 {
+			t.Fatalf("handed before Start: %v %v", durable.list(), hint.list())
+		}
+		e.bus.Start()
+		e.bus.Start() // a second call changes nothing
+		e.idle()
+		if want := []string{"core.module.enabled:left from before"}; !slices.Equal(durable.list(), want) || !slices.Equal(hint.list(), want) {
+			t.Fatalf("after Start: %v %v, want %v for both", durable.list(), hint.list(), want)
+		}
+	})
+}
+
+// An event a durable subscriber reads cannot be published on its own: it is written with AddTx in the transaction of the change it
+// announces, so the change cannot commit without it, or relayed (Relay) by a module whose change is in another database. Events only
+// hints read are published as before.
+func TestPublishRefusesAnEventADurableSubscriberReads(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	e.bus.Subscribe(events.Subscriber{Name: "d", Events: []string{"core.module.enabled"}, Durable: true, Handle: func(context.Context, events.Event) error { return nil }})
+	e.bus.Subscribe(events.Subscriber{Name: "h", Events: []string{"core.module.disabled"}, ReconciledBy: events.AtStart, Handle: func(context.Context, events.Event) error { return nil }})
+	err := e.bus.Publish(t.Context(), ev("core.module.disabled", "x"), ev("core.module.enabled", "x"))
+	if !errors.Is(err, events.ErrDurable) || !errors.Is(err, events.ErrInvalid) {
+		t.Fatalf("publishing an event a durable subscriber reads: %v, want ErrDurable", err)
+	}
+	if n := e.count(`SELECT count(*) FROM core_event_log`); n != 0 {
+		t.Fatalf("%d rows written by a refused publish, want 0", n)
+	}
+	if err := e.bus.Publish(t.Context(), ev("core.module.disabled", "x")); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.change(ev("core.module.enabled", "x")); err != nil {
+		t.Fatal(err)
+	}
+	if n := e.count(`SELECT count(*) FROM core_event_log`); n != 2 {
+		t.Fatalf("%d rows, want the hint's published event and the durable one written in its change", n)
+	}
+	// a change of another database relays its event, at least once
+	if err := e.bus.Relay(t.Context(), ev("core.module.enabled", "from logs.db")); err != nil {
+		t.Fatal(err)
+	}
+	if n := e.count(`SELECT count(*) FROM core_event_log`); n != 3 {
+		t.Fatalf("%d rows, want the relayed one too", n)
+	}
+}
+
+// A reader that fails on every event holds the log for a day, not a day per event: once it has failed for a day it gives up each
+// event it fails on at once, until one succeeds, so the log is cleaned behind it; its place says since when it fails and what it gave up.
+func TestABrokenReaderHoldsTheLogForADayNotADayPerEvent(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		e := newEnv(t)
+		var got seen
+		var broken atomic.Bool
+		broken.Store(true)
+		e.bus.Subscribe(events.Subscriber{Name: "d", Events: []string{"core.module.enabled"}, Durable: true, Handle: func(ctx context.Context, ev events.Event) error {
+			if broken.Load() {
+				return errors.New("a bug")
+			}
+			return got.handle(ctx, ev)
+		}})
+		start := time.Now()
+		if err := e.change(ev("core.module.enabled", "a")); err != nil {
+			t.Fatal(err)
+		}
+		advance(time.Hour)
+		if n := e.count(`SELECT count(*) FROM core_event_cursor WHERE subscriber = 'd' AND failing_since IS NOT NULL AND skipped = 0`); n != 1 {
+			t.Fatal("an hour of failures is not on the reader's place")
+		}
+		e.idle() // a is given up after a day
+		if took := time.Since(start); took < 24*time.Hour || took > 25*time.Hour {
+			t.Fatalf("the first event held the reader for %v, want a day", took)
+		}
+		later := time.Now()
+		for _, v := range []string{"b", "c", "d"} {
+			if err := e.change(ev("core.module.enabled", v)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		e.idle()
+		if took := time.Since(later); took > 10*time.Minute {
+			t.Fatalf("the next events held the reader for %v: each waited again", took)
+		}
+		if n := e.count(`SELECT skipped FROM core_event_cursor WHERE subscriber = 'd' AND failing_since IS NOT NULL`); n != 4 {
+			t.Fatalf("%d events given up while it fails, want 4", n)
+		}
+		broken.Store(false)
+		if err := e.change(ev("core.module.enabled", "e")); err != nil {
+			t.Fatal(err)
+		}
+		e.idle()
+		if want := []string{"core.module.enabled:e"}; !slices.Equal(got.list(), want) {
+			t.Fatalf("got %v, want %v", got.list(), want)
+		}
+		if n := e.count(`SELECT count(*) FROM core_event_cursor WHERE subscriber = 'd' AND failing_since IS NULL`); n != 1 {
+			t.Fatal("a success does not end the failure on the reader's place")
 		}
 	})
 }

@@ -1299,8 +1299,11 @@ func (s *Service) auditFailedScan(ctx context.Context, user string, t Target, ca
 	s.auditScanRow(ctx, user, t.Value, failedDetail(cause))
 }
 
+// auditWriteTimeout bounds the write of a scan's audit row, on a context detached from the caller's.
+const auditWriteTimeout = 5 * time.Second
+
 func (s *Service) auditScanRow(ctx context.Context, user, target, detail string) {
-	actx, cancel := context.WithTimeout(store.Detach(ctx), publishTimeout)
+	actx, cancel := context.WithTimeout(store.Detach(ctx), auditWriteTimeout)
 	defer cancel()
 	err := s.write(actx, func(tx *sql.Tx, _ func(string, any)) error {
 		return s.audit(actx, tx, user, "exposure.scan", target, detail)

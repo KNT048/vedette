@@ -98,26 +98,21 @@ func (f *fakeIncidents) resolve(source, target string, at time.Time) {
 	f.resolved[[2]string{source, target}] = at
 }
 
+// recorder keeps the alerts announced by committed writes, as the event log announces them.
 type recorder struct {
 	mu  sync.Mutex
+	db  *store.DB
 	got []AlertEvent
 }
 
-func (r *recorder) Publish(ctx context.Context, evs ...events.Event) error {
-	for _, e := range evs {
-		if err := r.publishOne(ctx, e); err != nil {
-			return err
+func (r *recorder) AddTx(_ context.Context, tx *sql.Tx, e events.Event) error {
+	r.db.AfterCommit(tx, func() {
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		if e.Name == EventAlertDetected {
+			r.got = append(r.got, e.Data.(AlertEvent))
 		}
-	}
-	return nil
-}
-
-func (r *recorder) publishOne(_ context.Context, e events.Event) error {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if e.Name == EventAlertDetected {
-		r.got = append(r.got, e.Data.(AlertEvent))
-	}
+	})
 	return nil
 }
 
@@ -139,7 +134,7 @@ func newEnv(t *testing.T) *env {
 	t.Helper()
 	db := storetest.Migrated(t, storetest.Migration{Module: "core", FS: core.Migrations}, storetest.Migration{Module: "inventory", FS: inventory.Migrations},
 		storetest.Migration{Module: "ids", FS: Migrations})
-	e := &env{t: t, db: db, now: time.Date(2026, 11, 20, 10, 30, 0, 0, time.UTC), ev: &recorder{}, mods: &switchModules{}, inc: &fakeIncidents{}}
+	e := &env{t: t, db: db, now: time.Date(2026, 11, 20, 10, 30, 0, 0, time.UTC), ev: &recorder{db: db}, mods: &switchModules{}, inc: &fakeIncidents{}}
 	ts := store.FormatTS(e.now.Add(-48 * time.Hour))
 	for ip, d := range testDevices {
 		e.exec(`INSERT INTO inv_asset (id, ip, kind, origin, first_seen, last_seen) VALUES (?, ?, 'server', 'manual', ?, ?)`, d.id, ip, ts, ts)

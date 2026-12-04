@@ -7,7 +7,11 @@
 //     a committed change is always announced, a rolled-back one never is. Work that changes nothing in the database announces with
 //     Publish, which writes the rows in one short transaction of their own.
 //   - Every subscriber reads the log in order on its own goroutine, woken when a transaction that wrote events commits. The
-//     publisher never waits for a subscriber, and a slow subscriber delays only itself.
+//     publisher never waits for a subscriber, and a slow subscriber delays only itself. Nothing is delivered before Start: main
+//     subscribes the readers while it builds the services and starts the bus once every service a handler uses exists.
+//   - An event a durable subscriber reads is written in the transaction of the change it announces (AddTx); Publish refuses it, so
+//     no change can commit without its event. A change of another database announces from a record of its own that is cleared only
+//     once the event is written (at least once).
 //   - A subscriber declares how it may miss events. Durable: its place in the log is stored (core_event_cursor), and a row it failed
 //     on is handed to it again, after a backoff or a restart, until it succeeds (at least once). A row that can never be read
 //     (Permanent) or that keeps failing for skipAfter is given up with an ERROR and counted (the selfcheck shows it). Hint
@@ -56,6 +60,10 @@ const (
 
 // ErrInvalid is wrapped by Publish and AddTx when the event name is malformed or its data cannot be stored.
 var ErrInvalid = errors.New("events: invalid event")
+
+// ErrDurable is wrapped by Publish for an event a durable subscriber reads: such an event is written with AddTx in the transaction of
+// the change it announces, so the change and its event commit together.
+var ErrDurable = fmt.Errorf("%w: a durable subscriber reads it; write it with AddTx in the transaction of its change", ErrInvalid)
 
 var nameRE = regexp.MustCompile(`^[a-z][a-z0-9-]{0,31}\.[a-z][a-z0-9_]{0,31}\.[a-z][a-z0-9_]{0,31}$`)
 
@@ -161,6 +169,8 @@ type Bus struct {
 	subs      []*sub
 	byName    map[string]*sub
 	counts    map[string]int // event name -> subscribers reading it
+	durable   map[string]int // event name -> durable subscribers reading it (Publish refuses those names)
+	started   bool           // Start was called: a subscriber runs from its Subscribe on
 	progress  chan struct{}  // closed and replaced whenever a subscriber moves (Idle)
 	lastPrune time.Time
 
@@ -172,17 +182,19 @@ type sub struct {
 	names    map[string]bool
 	namesCol string
 	wake     chan struct{}
+	ctx      context.Context // the subscriber's own life, ended by unsubscribe or the bus's end
 	cancel   context.CancelFunc
 	done     chan struct{}
 	unsub    func()
+	running  bool // its goroutine was started (b.mu)
 
 	pos     atomic.Int64 // the last row this subscriber is done with
 	parked  atomic.Bool  // waiting to be woken: nothing in hand (Idle)
 	saved   atomic.Int64 // the stored place (durable); -1 until it is read
 	savedAt time.Time
 
-	failSeq   int64
-	failSince time.Time
+	failSeq   int64     // the row it fails on now, 0 when none
+	failSince time.Time // since when every call failed: set by a failure, cleared by a success only (a reader that fails on every row is bounded by time, not per row)
 	failNoted bool
 	lastErr   string
 	backoff   time.Duration
@@ -194,7 +206,7 @@ func NewBus(ctx context.Context, log *slog.Logger, db *store.DB, opts ...Option)
 	if log == nil || db == nil {
 		panic("events: NewBus: nil logger or database")
 	}
-	b := &Bus{log: log, db: db, now: time.Now, byName: map[string]*sub{}, counts: map[string]int{}, progress: make(chan struct{})}
+	b := &Bus{log: log, db: db, now: time.Now, byName: map[string]*sub{}, counts: map[string]int{}, durable: map[string]int{}, progress: make(chan struct{})}
 	for _, o := range opts {
 		o(b)
 	}
@@ -218,8 +230,9 @@ func (b *Bus) Stop() {
 	}
 }
 
-// Subscribe starts s. A malformed subscriber is a programming error and panics. The returned function stops it (safe to call more
-// than once); a durable subscriber's place stays stored.
+// Subscribe registers s: from then on the events s reads are written to the log, and s runs once the bus is started (at once after
+// Start). A malformed subscriber is a programming error and panics. The returned function stops it (safe to call more than once); a
+// durable subscriber's place stays stored.
 func (b *Bus) Subscribe(s Subscriber) (unsubscribe func()) {
 	if err := check(s); err != nil {
 		panic("events: Subscribe: " + err.Error())
@@ -254,19 +267,26 @@ func (b *Bus) Subscribe(s Subscriber) (unsubscribe func()) {
 	b.subs = append(b.subs, n)
 	for e := range n.names {
 		b.counts[e]++
+		if s.Durable {
+			b.durable[e]++
+		}
 	}
-	var ctx context.Context
-	ctx, n.cancel = context.WithCancel(b.ctx)
-	b.wg.Add(1)
+	n.ctx, n.cancel = context.WithCancel(b.ctx)
+	if b.started {
+		b.launch(n)
+	}
 	b.mu.Unlock()
-	go b.run(ctx, n)
-	n.wake <- struct{}{}
 
 	var once sync.Once
 	n.unsub = func() {
 		once.Do(func() {
 			n.cancel()
-			<-n.done
+			b.mu.Lock()
+			running := n.running
+			b.mu.Unlock()
+			if running {
+				<-n.done
+			}
 			b.mu.Lock()
 			defer b.mu.Unlock()
 			delete(b.byName, s.Name)
@@ -275,11 +295,41 @@ func (b *Bus) Subscribe(s Subscriber) (unsubscribe func()) {
 				if b.counts[e]--; b.counts[e] == 0 {
 					delete(b.counts, e)
 				}
+				if s.Durable {
+					if b.durable[e]--; b.durable[e] == 0 {
+						delete(b.durable, e)
+					}
+				}
 			}
 			b.moved()
 		})
 	}
 	return n.unsub
+}
+
+// Start runs every subscriber registered so far, and any later one from its Subscribe. main calls it once, after every service the
+// handlers use is built: a durable handler that ran before would find what it needs missing and pass its event as done.
+func (b *Bus) Start() {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.started {
+		return
+	}
+	b.started = true
+	for _, n := range b.subs {
+		b.launch(n)
+	}
+}
+
+// launch starts n's goroutine. b.mu is held.
+func (b *Bus) launch(n *sub) {
+	n.running = true
+	b.wg.Add(1)
+	go b.run(n.ctx, n)
+	select {
+	case n.wake <- struct{}{}:
+	default: // already woken
+	}
 }
 
 // Replace subscribes s in the place of the subscriber of the same name, if one is subscribed (a module's service built again on the
@@ -391,15 +441,29 @@ func (b *Bus) handled(ctx context.Context, name string, seq int64) error {
 	}
 }
 
-// Publish writes evs to the log in one transaction of its own, for work that changes nothing in the database itself. It returns the
-// error of the write: the events are not announced then.
-func (b *Bus) Publish(ctx context.Context, evs ...Event) error {
+// Publish writes evs to the log in one transaction of its own, for work that changes nothing in the database itself and events no
+// durable subscriber reads (a hint's reconciler covers a lost one). It returns the error of the write: the events are not announced
+// then. An event a durable subscriber reads is refused (ErrDurable): write it with AddTx in the transaction of its change.
+func (b *Bus) Publish(ctx context.Context, evs ...Event) error { return b.publish(ctx, false, evs) }
+
+// Relay writes evs to the log in one transaction of its own for a change committed in another database (logs.db), where AddTx cannot
+// reach: the caller keeps what it has not relayed and calls again until Relay returns nil (at least once; a durable reader may be
+// handed the event twice). Events durable subscribers read are taken.
+func (b *Bus) Relay(ctx context.Context, evs ...Event) error { return b.publish(ctx, true, evs) }
+
+func (b *Bus) publish(ctx context.Context, relay bool, evs []Event) error {
 	var keep []Event
 	for _, e := range evs {
 		if !ValidName(e.Name) {
 			return fmt.Errorf("%w: name %q is not <module>.<object>.<verb>", ErrInvalid, e.Name)
 		}
-		if b.read(e.Name) {
+		b.mu.Lock()
+		read, durable := b.counts[e.Name] > 0, b.durable[e.Name] > 0
+		b.mu.Unlock()
+		if durable && !relay {
+			return fmt.Errorf("%w: %s", ErrDurable, e.Name)
+		}
+		if read {
 			keep = append(keep, e)
 		}
 	}
@@ -478,12 +542,18 @@ func (b *Bus) Idle(ctx context.Context) error {
 }
 
 // WaitFor returns once subscriber name is done with every event written before the call. A reader that must act on the effects of
-// another one (the scan module records a new KEV entry once findings matched its devices) waits on it; ctx bounds the wait.
+// another one (the scan module records a new KEV entry once findings matched its devices) waits on it; ctx bounds the wait: give it
+// a deadline of its own, as the other reader may be failing.
 func (b *Bus) WaitFor(ctx context.Context, name string) error {
 	var head int64
 	if err := b.db.Reader().QueryRowContext(ctx, `SELECT coalesce(max(seq), 0) FROM core_event_log`).Scan(&head); err != nil {
 		return fmt.Errorf("events: read the log: %w", err)
 	}
+	return b.WaitPast(ctx, name, head)
+}
+
+// WaitPast returns once subscriber name is done with every event up to seq (Seq of a handler's context: the event it runs for).
+func (b *Bus) WaitPast(ctx context.Context, name string, head int64) error {
 	for {
 		b.mu.Lock()
 		s, ch := b.byName[name], b.progress
@@ -569,6 +639,15 @@ type delivery struct {
 	seq     int64
 	at      time.Time
 	claimed atomic.Bool
+}
+
+// Seq returns the place in the log of the event the handler of ctx runs for; ok is false outside a handler.
+func Seq(ctx context.Context) (seq int64, ok bool) {
+	d, ok := ctx.Value(deliveryKey{}).(*delivery)
+	if !ok {
+		return 0, false
+	}
+	return d.seq, true
 }
 
 // At returns the time of the event the handler of ctx runs for (when its publisher's transaction ran); ok is false outside a handler.
@@ -673,12 +752,16 @@ func (b *Bus) pause(ctx context.Context, s *sub, err error) bool {
 
 func (b *Bus) load(ctx context.Context, s *sub) error {
 	var seq int64
-	err := b.db.Reader().QueryRowContext(ctx, `SELECT seq FROM core_event_cursor WHERE subscriber = ?`, s.Name).Scan(&seq)
+	var since sql.NullString
+	err := b.db.Reader().QueryRowContext(ctx, `SELECT seq, failing_since FROM core_event_cursor WHERE subscriber = ?`, s.Name).Scan(&seq, &since)
 	if errors.Is(err, sql.ErrNoRows) {
 		seq, err = 0, nil
 	}
 	if err != nil {
 		return fmt.Errorf("events: read the place of %s: %w", s.Name, err)
+	}
+	if t, perr := time.Parse(time.RFC3339Nano, since.String); since.Valid && perr == nil {
+		s.failSince = t // a failure goes on across a restart: the time bound counts from its start
 	}
 	s.saved.Store(seq)
 	s.savedAt = b.now()
@@ -760,16 +843,19 @@ func (b *Bus) step(ctx context.Context, s *sub) (more bool, err error) {
 	return len(rows) == pageSize, b.save(ctx, s, handled)
 }
 
-// succeeded moves the subscriber past seq, which its handler finished, and ends a failure at or before it.
+// succeeded moves the subscriber past seq, which its handler finished, and ends its failure.
 func (b *Bus) succeeded(s *sub, seq int64) {
 	if s.failSeq != 0 && s.failSeq <= seq {
 		s.failSeq = 0
 	}
+	s.failSince = time.Time{}
 	b.advance(s, seq)
 }
 
 // failed decides about a row a handler failed on: true when it is given up (the subscriber moves past it), false when it is to be
-// handed again. A hint gives every failed row up.
+// handed again. A hint gives every failed row up. A durable subscriber that has failed on every call for skipAfter gives the row up,
+// and every next row it fails on at once, until a call succeeds: a reader broken for good holds the log for skipAfter, not a row per
+// skipAfter.
 func (b *Bus) failed(ctx context.Context, s *sub, d Delivery, err error) bool {
 	if ctx.Err() != nil {
 		return false
@@ -780,8 +866,11 @@ func (b *Bus) failed(ctx context.Context, s *sub, d Delivery, err error) bool {
 		return true
 	}
 	now := b.now()
+	if s.failSince.IsZero() {
+		s.failSince = now
+	}
 	if s.failSeq != d.Seq {
-		s.failSeq, s.failSince, s.failNoted = d.Seq, now, false
+		s.failSeq, s.failNoted = d.Seq, false
 	}
 	var p permanent
 	if !errors.As(err, &p) && now.Sub(s.failSince) < skipAfter {
@@ -840,8 +929,8 @@ func (b *Bus) save(ctx context.Context, s *sub, handled bool) error {
 	ahead := pos > s.saved.Load()
 	switch {
 	case s.skips > 0, // a row given up is recorded at once
-		s.failSeq != 0 && !s.failNoted, // so is the start of a failure
-		s.failSeq == 0 && s.failNoted,  // and its end
+		!s.failSince.IsZero() && !s.failNoted, // so is the start of a failure
+		s.failSince.IsZero() && s.failNoted,   // and its end
 		ahead && (handled || now.Sub(s.savedAt) >= saveEvery):
 		return b.store(ctx, s, pos, now)
 	case ahead:
@@ -852,7 +941,7 @@ func (b *Bus) save(ctx context.Context, s *sub, handled bool) error {
 
 func (b *Bus) store(ctx context.Context, s *sub, pos int64, now time.Time) error {
 	var since, lastErr any
-	if s.failSeq != 0 {
+	if !s.failSince.IsZero() {
 		msg := s.lastErr
 		if len(msg) > 500 {
 			msg = msg[:500]
@@ -894,7 +983,7 @@ func (b *Bus) store(ctx context.Context, s *sub, pos int64, now time.Time) error
 		s.saved.Store(pos)
 	}
 	s.savedAt, s.skips = now, s.skips-skips
-	s.failNoted = s.failSeq != 0
+	s.failNoted = !s.failSince.IsZero()
 	return nil
 }
 

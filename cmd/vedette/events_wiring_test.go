@@ -3,12 +3,15 @@ package main
 import (
 	"context"
 	"fmt"
+	"log/slog"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/knt048/vedette/core/events"
+	"github.com/knt048/vedette/core/store"
 	"github.com/knt048/vedette/modules/feeds"
 	"github.com/knt048/vedette/modules/inventory"
 )
@@ -219,4 +222,51 @@ func TestEventLogWritesPerAction(t *testing.T) {
 			t.Fatal(err)
 		}
 	})
+}
+
+// An event left in the log by the process before (a rise the notify reader had not handled when it stopped) is handled once the box is
+// up again, with every service its handler uses: the bus starts after buildServices, so notify finds the finding and sends the notice
+// instead of passing the event as done.
+func TestWiringAnEventLeftBeforeARestartIsHandled(t *testing.T) {
+	t.Parallel()
+	log := slog.New(slog.DiscardHandler)
+	path := filepath.Join(t.TempDir(), "v.db")
+	db, err := openMigrated(t.Context(), path, log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := stackOn(t, db, log, nil)
+	s.telegramOn()
+	s.exec(`UPDATE notify_box SET first_run_at = ?`, time.Now().AddDate(0, 0, -3).UTC().Format("2006-01-02T15:04:05.000Z")) // past the first run
+	seedUrgencyCatalogue(t, s)
+	id := s.addFortiGate()
+	s.exec(`INSERT INTO feeds_signal (cve, kind, source, first_seen, stored_at, last_seen, qualifies) VALUES ('CVE-2026-50002', 'exploited', 'rapid7-blog', ?1, ?1, ?1, 1)`,
+		time.Now().Add(-time.Hour).UTC().Format("2006-01-02T15:04:05.000Z"))
+	if err := urgencyJob(t, s).Run(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	s.idle()
+	const told = `SELECT count(*) FROM notify_notice_finding WHERE layer = 2 AND finding_id IN (SELECT id FROM fnd_finding WHERE asset_id = ? AND cve = 'CVE-2026-50002')`
+	if n := s.count(told, id); n != 1 {
+		t.Fatalf("%d notices of the rise, want 1", n)
+	}
+	// the process stops before notify handled the rise: no notice yet, notify's place just before the rise
+	s.d.Bus.Stop()
+	for _, q := range []string{`DELETE FROM notify_pending WHERE notice_id IN (SELECT notice_id FROM notify_notice_finding WHERE layer = 2)`,
+		`DELETE FROM notify_notice WHERE id IN (SELECT notice_id FROM notify_notice_finding WHERE layer = 2)`,
+		`UPDATE core_event_cursor SET seq = (SELECT max(seq) FROM core_event_log WHERE name = 'findings.finding.urgency_raised') - 1 WHERE subscriber = 'notify'`} {
+		s.exec(q)
+	}
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	db2, err := store.Open(t.Context(), path, log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := stackOn(t, db2, log, nil) // the restart: every service built again, then the readers start
+	r.idle()
+	if n := r.count(told, id); n != 1 {
+		t.Fatalf("after the restart: %d notices of the rise, want 1 (the event left in the log was passed as done)", n)
+	}
 }

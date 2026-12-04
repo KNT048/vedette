@@ -1570,7 +1570,7 @@ func buildServices(ctx context.Context, d *deps) error {
 	}
 	registerLogSources(d)
 	registerLifecycle(d, notifySvc, fs)
-	subscribe(*d) //nolint:contextcheck // the readers live as long as the bus (main's context, given to events.NewBus), not this build
+	subscribe(*d)
 	return nil
 }
 
@@ -1582,6 +1582,7 @@ const rematchTimeout = 2 * time.Minute
 const (
 	subFindingsMatch = "findings.match"
 	subInventoryHint = "inventory.rematch"
+	subScanNewKEV    = "scan.new-kev"
 )
 
 // subscribe wires the events between modules on d.Bus (core/events). Each reader says how it may miss events: a durable one is handed
@@ -1679,7 +1680,12 @@ func subscribe(d deps) {
 			return err
 		}),
 	})
-	d.Bus.Subscribe(events.Subscriber{Name: subInventoryHint, Events: rematchNames, ReconciledBy: "findings/reconcile", Timeout: newKEVTimeout, Handle: rematch})
+	d.Bus.Subscribe(events.Subscriber{Name: subInventoryHint, Events: rematchNames, ReconciledBy: "findings/reconcile", Timeout: rematchTimeout, Handle: rematch})
+	// The scan module records a new KEV entry for its rescan job once findings matched the entry's devices (newKEVForScan), in a reader
+	// of its own so a wait holds no other work. A missed one is recorded by the rescan job's catch-up, which reads the entries feeds
+	// recorded as announced in the list's own transaction (feeds_kev.announced_at).
+	d.Bus.Subscribe(events.Subscriber{Name: subScanNewKEV, Events: []string{feeds.EventNewKEV}, ReconciledBy: "scan/rescan", Timeout: newKEVTimeout,
+		Handle: func(ctx context.Context, e events.Event) error { return on("scan", newKEVForScan(&d))(ctx, e.Data) }})
 	// A device whose network scan was turned off (or that may no longer be scanned) stops being scanned now; the scan job reads the
 	// devices' settings again at every run.
 	d.Bus.Subscribe(events.Subscriber{Name: "scan.devices", Events: []string{inventory.EventAssetUpdated}, ReconciledBy: "scan/rescan",
@@ -1709,9 +1715,10 @@ func subscribe(d deps) {
 const matchBatchTimeout = 30 * time.Minute
 
 // matchDevices is the findings.match reader: the devices a page of events names are matched once each (matchGroups). A device deleted
-// after its event went out is done. A match that failed for a reason that passes (the writer busy, a deadline: store.IsTransient) is
-// handed again; any other failure is logged and the reader goes on, so one device cannot hold the matches of every other one: the
-// hourly match pass (reconcile) matches it again.
+// after its event went out is done. A match that failed for a reason that passes (the writer busy or locked, the disk full:
+// store.IsTransient), or because the reader's own call ended, is handed again; any other failure, the device's own match deadline
+// included, is logged and the reader goes on, so one device cannot hold the matches of every other one: the hourly match pass
+// (reconcile) matches it again.
 func matchDevices(d *deps) events.BatchHandler {
 	return func(ctx context.Context, ds []events.Delivery) (int, error) {
 		if d.Reg != nil && !d.Reg.Enabled("findings") {
@@ -1725,6 +1732,11 @@ func matchDevices(d *deps) events.BatchHandler {
 			_, err := d.Findings.OnMatchChanged(mctx, g.asset)
 			switch {
 			case err == nil, errors.Is(err, findings.ErrUnknownAsset):
+			case ctx.Err() != nil: // the reader's own call ended (its timeout, the stop): from this device on, handed again
+				return g.first, err
+			case errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled):
+				// the device's own match deadline (findings' eventRunTimeout): it would run out again and hold every device behind it
+				d.Log.WarnContext(ctx, "findings: matching a device ran out of time; the hourly match pass matches it again", "asset", g.asset, "error", err)
 			case store.IsTransient(err):
 				return g.first, err // the events before this device's first one are done; from it on they are handed again
 			default: // it would fail again and hold every device behind it: the hourly match pass (reconcile) matches it again
@@ -1770,31 +1782,44 @@ func matchGroups(ds []events.Delivery) []matchGroup {
 	return out
 }
 
-// newKEVTimeout bounds the inventory.rematch reader's work for one event, a new KEV entry included: its devices are announced, then it
-// waits for findings to have matched them before the scan module records the entry.
-const newKEVTimeout = 10 * time.Minute
+// newKEVTimeout bounds one call of the scan.new-kev reader: its waits for the other readers (matchWait each), then one write.
+const newKEVTimeout = 5 * time.Minute
 
-// newKEV handles feeds.vuln.new_kev: inventory announces the devices of the entry's product, then, once findings matched them (the
-// findings.match reader passed the announcements), the scan module records the entry: its rescan job looks for the entry's findings
-// and closes an entry that has none, so it must not look before they exist.
+// matchWait bounds one wait of a reader for another one (WaitFor): the other may be failing or working through a long backlog, and
+// the waiting reader holds its own events meanwhile.
+const matchWait = 2 * time.Minute
+
+// newKEV handles feeds.vuln.new_kev for inventory: the devices of the entry's product are announced, for findings.match.
 func newKEV(d *deps, on func(module string, fn func(ctx context.Context, data any) error) func(ctx context.Context, data any) error) func(ctx context.Context, data any) error {
-	return func(ctx context.Context, data any) error {
+	return on("inventory", func(ctx context.Context, data any) error {
 		var ev feeds.NewKEVEvent
 		if err := eventInto(data, &ev); err != nil {
 			return err
 		}
-		if err := on("inventory", func(ctx context.Context, _ any) error {
-			if _, err := d.Inventory.RematchCVE(ctx, ev.CVE, ev.Vendor, ev.Product); err != nil {
-				return err
-			}
-			if err := d.Bus.WaitFor(ctx, subFindingsMatch); err != nil {
-				d.Log.WarnContext(ctx, "the findings of a new KEV entry were not matched in time; the scan module records it all the same", "cve", ev.CVE, "error", err)
-			}
-			return nil
-		})(ctx, data); err != nil {
-			return err
+		_, err := d.Inventory.RematchCVE(ctx, ev.CVE, ev.Vendor, ev.Product)
+		return err
+	})
+}
+
+// newKEVForScan is the scan.new-kev reader: the scan module records a new KEV entry once findings matched its devices (inventory.rematch
+// passed the event, so the devices are announced, and findings.match passed the announcements): its rescan job looks for the entry's
+// findings and closes an entry that has none, so it should not look before they exist. The wait is bounded (matchWait: findings.match
+// may be failing or working through a long backlog); past it the entry is recorded all the same, never dropped, and the rescan job
+// still lets it settle a minute (scan's rescanSettle) before it looks.
+func newKEVForScan(d *deps) func(ctx context.Context, data any) error {
+	record := onNewKEVForScan(*d)
+	return func(ctx context.Context, data any) error {
+		seq, _ := events.Seq(ctx)
+		wctx, cancel := context.WithTimeout(ctx, matchWait)
+		err := d.Bus.WaitPast(wctx, subInventoryHint, seq)
+		if err == nil {
+			err = d.Bus.WaitFor(wctx, subFindingsMatch)
 		}
-		return on("scan", onNewKEVForScan(*d))(ctx, data)
+		cancel()
+		if err != nil {
+			d.Log.WarnContext(ctx, "scan: the findings of a new KEV entry were not matched in time; the entry is recorded all the same", "error", err)
+		}
+		return record(ctx, data)
 	}
 }
 

@@ -414,8 +414,7 @@ func (s *Service) resolveItem(ctx context.Context, reqID, itemID string) error {
 		return nil
 	}
 	var fx effects
-	err = s.cfg.DB.Write(ctx, func(tx *sql.Tx) error {
-		fx = effects{}
+	err = s.writeFx(ctx, &fx, func(tx *sql.Tx) error {
 		cur, ok, err := loadReq(ctx, tx, reqID)
 		if err != nil || !ok {
 			return err

@@ -33,13 +33,9 @@ func ValidURLTokenID(id string) bool {
 	return true
 }
 
-// Budgets of OpenURLToken. Each step has its own, on a context detached from the caller's (a visitor who hangs up does not
-// cancel the record), and the publish never shares the write's: under a busy writer the hit may take most of its budget, and
-// the incident must still be opened.
-const (
-	urlTokenWriteWait   = 5 * time.Second
-	urlTokenPublishWait = 30 * time.Second
-)
+// urlTokenWriteWait is the budget of OpenURLToken's write, on a context detached from the caller's (a visitor who hangs up does not
+// cancel the record). The hit's event is written in it: the incident is opened by notify's reader, however busy the writer is then.
+const urlTokenWriteWait = 5 * time.Second
 
 // UnknownSource is what a URL token hit names as its source when the address the box saw is not the visitor's: on a
 // container-only install the published port reaches core through a port proxy, so every visitor arrives from the proxy's
@@ -132,7 +128,10 @@ func (s *Service) OpenURLToken(ctx context.Context, o URLTokenOpen) error {
 	defer cancel()
 	err = s.db.Write(wctx, func(tx *sql.Tx) error {
 		env.newHits, env.st, env.asked, env.shownSrc = nil, Stats{}, nil, shown
-		return s.upsert(wctx, tx, env, h, line, "")
+		if err := s.upsert(wctx, tx, env, h, line, ""); err != nil {
+			return err
+		}
+		return s.announceTx(wctx, tx, env.newHits, shown) // with the hit: a stored hit is always announced
 	})
 	if err != nil {
 		return err
@@ -146,20 +145,6 @@ func (s *Service) OpenURLToken(ctx context.Context, o URLTokenOpen) error {
 	s.mu.Unlock()
 	if env.st.Suppressed > 0 && s.due("hits-suppressed") {
 		s.cfg.Log.WarnContext(ctx, "honeypot: too many new hits; some were counted but not stored", "suppressed", env.st.Suppressed, "max_per_poll", maxNewPerPoll, "max_per_hour", maxNewPerHour)
-	}
-	if s.cfg.Events == nil || len(env.newHits) == 0 {
-		return nil
-	}
-	// A fresh budget, not what the write left: notify's incident write may queue behind a busy writer.
-	pctx, pcancel := context.WithTimeout(ctx, urlTokenPublishWait)
-	defer pcancel()
-	evs := make([]Event, len(env.newHits))
-	for i, e := range env.newHits {
-		e.SrcIP = shown
-		evs[i] = Event{Name: EventHitCreated, Data: e}
-	}
-	if err := s.cfg.Events.Publish(pctx, evs...); err != nil {
-		s.cfg.Log.WarnContext(ctx, "honeypot: publish hit", "error", err)
 	}
 	return nil
 }

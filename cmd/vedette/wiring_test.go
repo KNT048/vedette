@@ -59,9 +59,10 @@ func (s *stack) idleWithin(ctx context.Context) {
 	}
 }
 
-// publish writes evs to the event log, as a module that changes nothing itself does, and waits until they are handled.
+// publish writes evs to the event log in a write of their own, as the change of the module that announces them does (Relay: the events
+// of durable readers too), and waits until they are handled.
 func (s *stack) publish(ctx context.Context, evs ...events.Event) error {
-	if err := s.d.Bus.Publish(ctx, evs...); err != nil {
+	if err := s.d.Bus.Relay(ctx, evs...); err != nil {
 		return err
 	}
 	s.idleWithin(ctx)
@@ -92,9 +93,16 @@ func (s *stack) events(name string) int {
 	return s.got[name]
 }
 
-// newTestBus is the event log of a test's deps over db, stopped before the database closes. A write waits for the readers of its events
-// (SettleAfterCommit), as the tests read the effects of a change right after it.
+// newTestBus is the event log of a test's deps over db, started, stopped before the database closes. A write waits for the readers of
+// its events (SettleAfterCommit), as the tests read the effects of a change right after it.
 func newTestBus(t *testing.T, db *store.DB, log *slog.Logger) *events.Bus {
+	bus := newUnstartedBus(t, db, log)
+	bus.Start()
+	return bus
+}
+
+// newUnstartedBus is newTestBus before Start, as main has it while it builds the services (stackOn starts it after).
+func newUnstartedBus(t *testing.T, db *store.DB, log *slog.Logger) *events.Bus {
 	bus := events.NewBus(t.Context(), log, db, events.SettleAfterCommit(30*time.Second))
 	t.Cleanup(bus.Stop)
 	return bus
@@ -129,13 +137,14 @@ func stackOn(t *testing.T, db *store.DB, log *slog.Logger, tune func(*deps)) *st
 	if err != nil {
 		t.Fatal(err)
 	}
-	d := &deps{Log: log, DB: db, LogsDB: logsDB, Reg: reg, Secrets: sec, Audit: aud, Clock: time.Now, Bus: newTestBus(t, db, log), Argon2: authtest.Cheap}
+	d := &deps{Log: log, DB: db, LogsDB: logsDB, Reg: reg, Secrets: sec, Audit: aud, Clock: time.Now, Bus: newUnstartedBus(t, db, log), Argon2: authtest.Cheap}
 	if tune != nil {
 		tune(d)
 	}
 	if err := buildServices(t.Context(), d); err != nil {
 		t.Fatal(err)
 	}
+	d.Bus.Start() // as main: the readers run once the services are built
 	api, err := server.New(server.Config{API: newHandler(t.Context(), *d), Auth: &servertest.Auth{Users: servertest.StandardUsers()}, Modules: reg, Log: log})
 	if err != nil {
 		t.Fatal(err)

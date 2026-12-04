@@ -113,4 +113,4 @@
 
 ## Modifying: the module's events (core/events, the event log)
 
-- `Publisher` is `Publish(ctx, ...events.Event)` on the main database's event log; `Subscribe` registers the durable reader `logs.siem` (its queue is still in memory: a record queued again after a restart can reach the SIEM twice).
+- `Publisher` is `Relay(ctx, ...events.Event)` on the main database's event log (logs.db is another database, so the module relays and keeps what it has not relayed: an anomaly is recorded as sent only after its relay, a failed-login incident is found again by the next pass, a bad connection is kept in memory and relayed with the next batch or the purge pass, up to `maxIOCRetry`; a stop in between still loses it); `Config.ModuleOn` lets a SIEM event that comes before the forwarder job runs (the box starting) wait for it; `Subscribe` registers the durable reader `logs.siem` (its queue is still in memory: a record queued again after a restart can reach the SIEM twice).

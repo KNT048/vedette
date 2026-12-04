@@ -33,11 +33,6 @@ func (r *recorder) AddTx(_ context.Context, tx *sql.Tx, e inventory.Event) error
 	return nil
 }
 
-func (r *recorder) Publish(_ context.Context, evs ...inventory.Event) error {
-	r.record(evs...)
-	return nil
-}
-
 func (r *recorder) record(evs ...inventory.Event) {
 	r.mu.Lock()
 	defer r.mu.Unlock()

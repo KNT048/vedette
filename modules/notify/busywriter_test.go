@@ -43,7 +43,7 @@ func TestAnUrgencyRiseIsToldWhenTheWriterWasBusyPastTheHandlersDeadline(t *testi
 		e.bus.Subscribe(sub)
 		released := make(chan func(), 1)
 		dir.hook = func() { released <- e.holdWriter() } // the writer is taken while the handler reads the finding
-		if err := e.bus.Bus.Publish(e.ctx(), events.Event{Name: notify.EventUrgencyRaised, Data: rise("f-1", 4, 2, e.clock.Now())}); err != nil {
+		if err := e.bus.Relay(e.ctx(), events.Event{Name: notify.EventUrgencyRaised, Data: rise("f-1", 4, 2, e.clock.Now())}); err != nil {
 			t.Fatal(err)
 		}
 		release := <-released

@@ -188,12 +188,15 @@ type testBus struct {
 
 func newTestBus(t *testing.T, db *store.DB, now func() time.Time) *testBus {
 	b := &testBus{Bus: events.NewBus(t.Context(), slog.New(slog.DiscardHandler), db, events.WithClock(now)), t: t}
+	b.Start()
 	t.Cleanup(b.Stop) // before the database closes
 	return b
 }
 
+// Publish writes evs as the change of another module does (Relay: one write of their own, also the events notify, a durable reader,
+// reads) and waits for the readers.
 func (b *testBus) Publish(ctx context.Context, evs ...events.Event) error {
-	if err := b.Bus.Publish(ctx, evs...); err != nil {
+	if err := b.Relay(ctx, evs...); err != nil {
 		return err
 	}
 	b.idleWithin(ctx)

@@ -42,7 +42,7 @@ type ModuleGate interface{ Enabled(id string) bool }
 
 // Bus is the event bus as this module needs it (core/events.Bus satisfies it).
 type Bus interface {
-	Publish(ctx context.Context, evs ...events.Event) error
+	AddTx(ctx context.Context, tx *sql.Tx, e events.Event) error // in the transaction of the change it announces
 	Subscribe(s events.Subscriber) (unsubscribe func())
 }
 
@@ -466,16 +466,6 @@ func (s *Service) ts() string { return store.FormatTS(s.now()) }
 // on reports whether the module is on: the HTTP layer and the scheduler already gate by module, this is for the
 // callers that are neither (events).
 func (s *Service) on() bool { return s.cfg.Modules == nil || s.cfg.Modules.Enabled(ModuleID) }
-
-// announce writes the events of a committed change to the event log, in one write (core/events); a failure is logged.
-func (s *Service) announce(ctx context.Context, evs []events.Event) {
-	if s.cfg.Bus == nil || len(evs) == 0 {
-		return
-	}
-	if err := s.cfg.Bus.Publish(store.Detach(ctx), evs...); err != nil {
-		s.cfg.Log.ErrorContext(ctx, "response: announcing events failed", "count", len(evs), "error", err)
-	}
-}
 
 // boxAddrs lists this box's own addresses: its interfaces (read at every call) and Config.BoxAddrs.
 func (s *Service) boxAddrs() ([]netip.Addr, error) {

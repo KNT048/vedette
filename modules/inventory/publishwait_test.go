@@ -24,6 +24,7 @@ func TestRecordDoesNotWaitForTheSubscribersOfItsEvents(t *testing.T) {
 		var bus *events.Bus
 		e := newEnv(t, func(c *inventory.Config) {
 			bus = events.NewBus(t.Context(), slog.New(slog.DiscardHandler), c.DB)
+			bus.Start()
 			c.Events = bus
 		})
 		t.Cleanup(bus.Stop)

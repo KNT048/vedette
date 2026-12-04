@@ -94,7 +94,7 @@ type iocPubs struct {
 	onPublish func(ctx context.Context, name, id string)
 }
 
-func (p *iocPubs) Publish(ctx context.Context, evs ...events.Event) error {
+func (p *iocPubs) Relay(ctx context.Context, evs ...events.Event) error {
 	for _, e := range evs {
 		if err := p.publishOne(ctx, e); err != nil {
 			return err
@@ -854,25 +854,31 @@ func TestIOCEventTextIsPlainAndBounded(t *testing.T) {
 	}
 }
 
-// A bus that fails to take an event does not fail the batch or lose the hit.
-func TestIOCPublishFailureKeepsTheHit(t *testing.T) {
+// A bus that fails to take an event does not fail the batch or lose the hit, nor its alert: the events of the hit are relayed again
+// with the next batch (at least once), so a busy main database delays the alert only.
+func TestIOCPublishFailureKeepsTheHitAndAnnouncesItLater(t *testing.T) {
 	t.Parallel()
-	e, src, _, _ := iocEnv(t)
+	e, src, _, p := iocEnv(t)
 	e.svc.cfg.Events = failingPublisher{}
 	res, err := e.svc.Ingest(t.Context(), lines(src.ID, e.svc.now(), traffic(lanDevice, badIP)))
 	if err != nil || res.Stored != 1 || hitCount(t, e) != 1 {
 		t.Fatalf("%+v %v %d", res, err, hitCount(t, e))
 	}
-	e.svc.cfg.Events = nil // no bus: nothing is sent and nothing fails
+	e.svc.cfg.Events = p // the main database takes writes again
 	e.feedAll(src, []string{traffic("192.168.10.9", badIP)})
-	if hitCount(t, e) != 2 {
+	if hitCount(t, e) != 2 || len(p.bad) != 2 {
+		t.Fatalf("%d hits, %d announced, want both hits announced", hitCount(t, e), len(p.bad))
+	}
+	e.svc.cfg.Events = nil // no bus: nothing is sent and nothing fails
+	e.feedAll(src, []string{traffic("192.168.10.10", badIP)})
+	if hitCount(t, e) != 3 {
 		t.Fatal("no bus lost a hit")
 	}
 }
 
 type failingPublisher struct{}
 
-func (failingPublisher) Publish(context.Context, ...events.Event) error {
+func (failingPublisher) Relay(context.Context, ...events.Event) error {
 	return errors.New("bus is down")
 }
 
@@ -983,7 +989,7 @@ type cancelAfterCommit struct {
 	cancel context.CancelFunc
 }
 
-func (c cancelAfterCommit) Publish(ctx context.Context, evs ...events.Event) error {
+func (c cancelAfterCommit) Relay(ctx context.Context, evs ...events.Event) error {
 	for _, e := range evs {
 		if err := c.publishOne(ctx, e); err != nil {
 			return err
@@ -997,7 +1003,7 @@ func (c cancelAfterCommit) publishOne(ctx context.Context, e events.Event) error
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
-	return c.iocPubs.Publish(ctx, e)
+	return c.iocPubs.Relay(ctx, e)
 }
 
 // A hit past the hourly budget is said once per hour in the log.

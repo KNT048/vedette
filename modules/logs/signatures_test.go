@@ -392,7 +392,7 @@ type pubs struct {
 	got []AnomalyEvent
 }
 
-func (p *pubs) Publish(ctx context.Context, evs ...events.Event) error {
+func (p *pubs) Relay(ctx context.Context, evs ...events.Event) error {
 	for _, e := range evs {
 		if err := p.publishOne(ctx, e); err != nil {
 			return err

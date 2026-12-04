@@ -3,6 +3,7 @@ package response
 import (
 	"context"
 	"database/sql"
+	"fmt"
 	"net/http"
 	"net/netip"
 	"slices"
@@ -19,7 +20,8 @@ import (
 
 const hour = time.Hour
 
-// effects are the things to do after a transaction committed: events for the event log and notices to the alert channels.
+// effects are what a change causes: its events, written to the event log in the change's own transaction (writeFx), and the things to
+// do once it committed (notices to the alert channels: run).
 type effects struct {
 	evs   []events.Event
 	after []func(ctx context.Context)
@@ -28,8 +30,28 @@ type effects struct {
 func (e *effects) add(ev events.Event)               { e.evs = append(e.evs, ev) }
 func (e *effects) later(f func(ctx context.Context)) { e.after = append(e.after, f) }
 
+// writeFx runs fn in one write with fx emptied first (a write tried again starts over) and writes the events fn added to the event log
+// in the same transaction: the change and its events commit together (response.decision.made, read by notify, and the others).
+func (s *Service) writeFx(ctx context.Context, fx *effects, fn func(tx *sql.Tx) error) error {
+	return s.cfg.DB.Write(ctx, func(tx *sql.Tx) error {
+		*fx = effects{}
+		if err := fn(tx); err != nil {
+			return err
+		}
+		if s.cfg.Bus == nil {
+			return nil
+		}
+		for _, ev := range fx.evs {
+			if err := s.cfg.Bus.AddTx(ctx, tx, ev); err != nil {
+				return fmt.Errorf("response: announce %s: %w", ev.Name, err)
+			}
+		}
+		return nil
+	})
+}
+
+// run does what a committed change left to do after its commit.
 func (s *Service) run(ctx context.Context, e *effects) {
-	s.announce(ctx, e.evs)
 	for _, f := range e.after {
 		f(store.Detach(ctx))
 	}
@@ -599,8 +621,7 @@ func (s *Service) evaluateOne(ctx context.Context, ev Det, sum *RunSummary) erro
 		var fx effects
 		handled := false
 		s.mu.Lock()
-		err := s.cfg.DB.Write(ctx, func(tx *sql.Tx) error {
-			fx = effects{}
+		err := s.writeFx(ctx, &fx, func(tx *sql.Tx) error {
 			var err error
 			pre, handled, err = s.handleInTx(ctx, tx, rule.ID, ev, all, sum, &fx)
 			return err
@@ -789,7 +810,7 @@ func (s *Service) RunManual(ctx context.Context, who Actor, ruleID, assetID stri
 	var pre string
 	var fx effects
 	s.mu.Lock()
-	err = s.cfg.DB.Write(ctx, func(tx *sql.Tx) error {
+	err = s.writeFx(ctx, &fx, func(tx *sql.Tx) error {
 		pre, err = s.fire(ctx, tx, rule, ev, &sum, &fx)
 		return err
 	})

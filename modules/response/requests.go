@@ -124,7 +124,7 @@ func (s *Service) approve(ctx context.Context, who Actor, id string, pick []stri
 	var chosen []string
 	var fx effects
 	err = s.locked(ctx, lk, &refusal, func() error {
-		return s.cfg.DB.Write(ctx, func(tx *sql.Tx) error {
+		return s.writeFx(ctx, &fx, func(tx *sql.Tx) error {
 			refusal, final, chosen = nil, false, nil
 			r, ok, err := loadReq(ctx, tx, id)
 			if err != nil {
@@ -823,8 +823,7 @@ func (s *Service) finishItem(ctx context.Context, reqID, itemID string, o itemOu
 		}
 	}
 	var fx effects
-	err := s.cfg.DB.Write(ctx, func(tx *sql.Tx) error {
-		fx = effects{}
+	err := s.writeFx(ctx, &fx, func(tx *sql.Tx) error {
 		r, ok, err := loadReq(ctx, tx, reqID)
 		if err != nil || !ok {
 			return err
@@ -984,7 +983,7 @@ func (s *Service) reject(ctx context.Context, who Actor, id, reason, remember st
 	var refusal error
 	var fx effects
 	err := s.locked(ctx, lk, &refusal, func() error {
-		return s.cfg.DB.Write(ctx, func(tx *sql.Tx) error {
+		return s.writeFx(ctx, &fx, func(tx *sql.Tx) error {
 			refusal = nil
 			r, ok, err := loadReq(ctx, tx, id)
 			if err != nil {
@@ -1167,7 +1166,7 @@ func (s *Service) sweepExpired(ctx context.Context) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var fx effects
-	err = s.cfg.DB.Write(ctx, func(tx *sql.Tx) error {
+	err = s.writeFx(ctx, &fx, func(tx *sql.Tx) error {
 		for _, d := range due {
 			r, ok, err := loadReq(ctx, tx, d.ID)
 			if err != nil {
@@ -1327,8 +1326,7 @@ func (s *Service) undoItem(ctx context.Context, reqID, itemID string, auto bool,
 		}
 	}
 	var fx effects
-	err = s.cfg.DB.Write(ctx, func(tx *sql.Tx) error {
-		fx = effects{}
+	err = s.writeFx(ctx, &fx, func(tx *sql.Tx) error {
 		cur, ok, err := loadReq(ctx, tx, reqID)
 		if err != nil || !ok {
 			return err
@@ -1406,7 +1404,7 @@ func (s *Service) undoItem(ctx context.Context, reqID, itemID string, auto bool,
 func (s *Service) EmergencyStop(ctx context.Context, who Actor) (int, error) {
 	cancelled := 0
 	var fx effects
-	err := s.cfg.DB.Write(ctx, func(tx *sql.Tx) error {
+	err := s.writeFx(ctx, &fx, func(tx *sql.Tx) error {
 		st, err := loadSettings(ctx, tx)
 		if err != nil {
 			return err

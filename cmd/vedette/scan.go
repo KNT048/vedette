@@ -304,9 +304,12 @@ func (i scanIdentify) Identify(ctx context.Context, assetID string) (scan.Identi
 		return scan.Identification{}, err
 	}
 	// INV-13: findings matched what the identification recorded (the findings.match reader of the event log passed its events) before
-	// scan reads the device's findings
+	// scan reads the device's findings; at most matchWait, so a failing or busy reader cannot hold the run
 	if i.d.Bus != nil {
-		if werr := i.d.Bus.WaitFor(ctx, subFindingsMatch); werr != nil && ctx.Err() == nil {
+		wctx, cancel := context.WithTimeout(ctx, matchWait)
+		werr := i.d.Bus.WaitFor(wctx, subFindingsMatch)
+		cancel()
+		if werr != nil && ctx.Err() == nil {
 			i.d.Log.WarnContext(ctx, "scan: the device's findings were not matched before its check", "asset", assetID, "error", werr)
 		}
 	}

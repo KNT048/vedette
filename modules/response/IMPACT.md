@@ -155,4 +155,4 @@
 
 ## Modifying: the module's events (core/events, the event log)
 
-- `Bus` is `Publish(ctx, ...events.Event)` + `Subscribe(events.Subscriber)`: the module's events go out in one write after the change commits (`effects.add`, `announce`); `Service.Subscriber` is the durable reader `response` (its triggers are keyed by the event, so one handed twice is recorded once).
+- `Bus` is `AddTx(ctx, tx, events.Event)` + `Subscribe(events.Subscriber)`: the module's events are written in the transaction of the change (`effects.add` inside `writeFx`; `response.decision.made` has a durable reader, notify); `Service.Subscriber` is the durable reader `response` (its triggers are keyed by the event, so one handed twice is recorded once).

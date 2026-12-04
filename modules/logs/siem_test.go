@@ -547,12 +547,15 @@ type testBus struct {
 
 func newTestBus(t *testing.T, db *store.DB) *testBus {
 	b := &testBus{Bus: events.NewBus(t.Context(), slog.New(slog.DiscardHandler), db), t: t}
+	b.Start()
 	t.Cleanup(b.Stop) // before the database closes
 	return b
 }
 
+// Publish writes evs as the modules that announce them do (Relay takes the events of a durable reader, logs.siem) and waits for the
+// readers.
 func (b *testBus) Publish(ctx context.Context, evs ...events.Event) error {
-	if err := b.Bus.Publish(ctx, evs...); err != nil {
+	if err := b.Relay(ctx, evs...); err != nil {
 		return err
 	}
 	b.idleWithin(ctx)
@@ -782,7 +785,7 @@ func TestSiemSlowDestinationNeverSlowsThePublisher(t *testing.T) {
 				for i := from; i < from+1000; i++ {
 					evs = append(evs, events.Event{Name: siemEventHoneypot, Data: map[string]any{"id": fmt.Sprint(i), "service": "ssh"}})
 				}
-				if err := bus.Bus.Publish(t.Context(), evs...); err != nil {
+				if err := bus.Relay(t.Context(), evs...); err != nil {
 					t.Error(err) // not Fatal: this is not the test's goroutine
 					break
 				}
@@ -992,5 +995,28 @@ func TestSiemForwardsAFindingThatBecomesExploited(t *testing.T) {
 	if len(r) != 2 || r[0].Name != "finding.urgency_raised" || r[0].Fields[0].Val != "f-2" || r[0].Severity != "high" ||
 		r[1].Fields[0].Val != "f-1" || r[1].Severity != "critical" {
 		t.Fatalf("records: %+v", r)
+	}
+}
+
+// A SIEM event that comes while the forwarder job does not run yet (the box is starting: the readers of the event log run before the
+// jobs) waits for it when the module is on and the saved configuration sends its class: the reader hands it again, nothing is lost.
+// The module off, or the class not sent, still queues nothing.
+func TestSiemEventBeforeTheForwarderRunsWaitsForIt(t *testing.T) {
+	e := newSiemEnv(t)
+	on := true
+	e.svc.cfg.ModuleOn = func() bool { return on }
+	if err := e.svc.siemNotRunning(t.Context(), "findings"); err != nil {
+		t.Fatalf("no SIEM configured: %v, want the event passed", err)
+	}
+	e.saveSiem(SiemInput{Enabled: true, Format: "syslog", Host: "192.168.10.50", Port: 514, Proto: "udp", Events: []string{"findings"}})
+	if err := e.svc.siemNotRunning(t.Context(), "findings"); !errors.Is(err, errSiemStarting) {
+		t.Fatalf("a class the SIEM sends: %v, want it handed again", err)
+	}
+	if err := e.svc.siemNotRunning(t.Context(), "honeypot"); err != nil {
+		t.Fatalf("a class the SIEM does not send: %v, want it passed", err)
+	}
+	on = false
+	if err := e.svc.siemNotRunning(t.Context(), "findings"); err != nil {
+		t.Fatalf("the module off: %v, want it passed", err)
 	}
 }

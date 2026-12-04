@@ -313,6 +313,9 @@ func (s *Service) pass(ctx context.Context) {
 	if _, err := s.Purge(ctx); err != nil && ctx.Err() == nil {
 		s.cfg.Log.WarnContext(ctx, "logs: the purge failed", "err", err)
 	}
+	if s.cfg.Events != nil {
+		s.retryIOC(ctx) // bad connections whose announcement failed, when no new batch came to carry them
+	}
 }
 
 func (s *Service) passed(ran bool) {

@@ -305,7 +305,8 @@ func newEnv(t *testing.T, opts ...func(*response.Config)) *env {
 			"u-op2":    {ID: "u-op2", Name: "IT Operator Two", Email: "it2@acme.example", Role: "operator", TwoStep: true},
 		}}}
 	log := slog.New(slog.DiscardHandler)
-	e.bus = &testBus{Bus: events.NewBus(t.Context(), log, db, events.WithClock(e.clock.Now)), t: t, hooks: map[string][]events.Handler{}}
+	e.bus = &testBus{Bus: events.NewBus(t.Context(), log, db, events.WithClock(e.clock.Now)), t: t, db: db, hooks: map[string][]events.Handler{}}
+	e.bus.Start()
 	t.Cleanup(e.bus.Stop) // before the database closes
 	for _, n := range []string{response.EventRequestCreated, response.EventDecisionMade, response.EventActionExecuted, response.EventActionRolledBack, response.EventBreakerTripped} {
 		e.bus.sync(n, func(_ context.Context, ev events.Event) error {
@@ -536,6 +537,7 @@ func (e *env) linkAll() {
 type testBus struct {
 	*events.Bus
 	t     *testing.T
+	db    *store.DB
 	mu    sync.Mutex
 	hooks map[string][]events.Handler
 }
@@ -546,25 +548,34 @@ func (b *testBus) sync(name string, fn events.Handler) {
 	b.hooks[name] = append(b.hooks[name], fn)
 }
 
-func (b *testBus) Publish(ctx context.Context, evs ...events.Event) error {
-	b.mu.Lock()
-	hooks := map[string][]events.Handler{}
-	for k, v := range b.hooks {
-		hooks[k] = v
+// AddTx writes ev as the bus does and runs the test's hooks of its name once tx commits, on the publisher's goroutine.
+func (b *testBus) AddTx(ctx context.Context, tx *sql.Tx, ev events.Event) error {
+	if err := b.Bus.AddTx(ctx, tx, ev); err != nil {
+		return err
 	}
+	b.mu.Lock()
+	hooks := slices.Clone(b.hooks[ev.Name])
 	b.mu.Unlock()
-	for _, ev := range evs {
-		for _, fn := range hooks[ev.Name] {
-			if err := fn(ctx, ev); err != nil {
+	b.db.AfterCommit(tx, func() {
+		for _, fn := range hooks {
+			if err := fn(store.Detach(ctx), ev); err != nil {
 				b.t.Logf("hook of %s: %v", ev.Name, err)
 			}
 		}
-	}
-	return b.Bus.Publish(ctx, evs...)
+	})
+	return nil
 }
 
+// send writes evs as the change of another module does (in a transaction of its own) and returns once every subscriber handled them.
 func (b *testBus) send(ctx context.Context, evs ...events.Event) error {
-	if err := b.Bus.Publish(ctx, evs...); err != nil {
+	if err := b.db.Write(ctx, func(tx *sql.Tx) error {
+		for _, ev := range evs {
+			if err := b.Bus.AddTx(ctx, tx, ev); err != nil {
+				return err
+			}
+		}
+		return nil
+	}); err != nil {
 		return err
 	}
 	wctx, cancel := context.WithTimeout(store.Detach(ctx), 30*time.Second)

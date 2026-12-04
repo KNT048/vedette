@@ -418,6 +418,9 @@ func serve(ctx context.Context, log *slog.Logger, o options) error {
 	if err := bus.Retire(ctx); err != nil { // every reader is subscribed now: a reader an older release had no longer holds the log
 		log.WarnContext(ctx, "events: dropping the place of old readers failed", "error", err)
 	}
+	// The readers run from here on, once every service their handlers use is built: one run before would find findings or the SIEM
+	// forwarder missing and pass an event left from before the restart as done (TestWiringAnEventLeftBeforeARestartIsHandled).
+	bus.Start()
 	// Runs: the ones a previous process left are recorded (stopped by the restart, the resumable queued again), then the queue
 	// starts. Closed before the module services above, so a run's work ends before the service it uses.
 	if err := d.Runs.Start(ctx); err != nil {

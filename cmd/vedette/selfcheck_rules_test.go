@@ -100,11 +100,18 @@ var validColumns = map[string]map[string]any{
 // tsRecent is a time inside the last week of the clock: the rules of recent rows read it.
 var tsRecent = time.Now().UTC().Add(-time.Hour).Format("2006-01-02T15:04:05.000Z")
 
+// tsMinuteAgo is a time a minute before the clock: a failure that young is not a broken reader yet.
+var tsMinuteAgo = time.Now().UTC().Add(-time.Minute).Format("2006-01-02T15:04:05.000Z")
+
 var selfcheckCases = map[string]selfcheckCase{
 	"events.delivery_stalled": {rule: "a durable reader passed every event of its names written more than ten minutes ago",
 		holds:    []row{{"core_event_log", nil}, {"core_event_cursor", nil}},
 		breaks:   []edit{{1: {"seq": 0}}},
 		alsoHold: []edit{{1: {"seq": 0, "names": ",core.module.disabled,"}}, {1: nil}}},
+	"events.reader_failing": {rule: "no durable reader has failed on every call for more than an hour",
+		holds:    []row{{"core_event_cursor", nil}},
+		breaks:   []edit{{0: {"failing_since": tsA}}},
+		alsoHold: []edit{{0: {"failing_since": tsMinuteAgo}}}},
 	"events.given_up": {rule: "no reader gave an event up in the last week",
 		holds:    []row{{"core_event_cursor", nil}},
 		breaks:   []edit{{0: {"skipped": 2, "skipped_at": tsRecent}}},

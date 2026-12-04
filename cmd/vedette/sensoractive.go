@@ -129,7 +129,7 @@ func newSensorActive(ctx context.Context, d deps, prober sensoractive.Prober, ru
 		return svc, nil
 	}
 	// one reader per bus: a service built again (a test's own) takes its place
-	d.Bus.Replace(sensorActiveSubscriber(d, svc)) //nolint:contextcheck // the reader lives as long as the bus (main's context, given to events.NewBus)
+	d.Bus.Replace(sensorActiveSubscriber(d, svc))
 	return svc, nil
 }
 

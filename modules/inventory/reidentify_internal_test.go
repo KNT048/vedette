@@ -67,11 +67,6 @@ func (b *boxStart) AddTx(_ context.Context, tx *sql.Tx, e Event) error {
 	return nil
 }
 
-func (b *boxStart) Publish(_ context.Context, evs ...Event) error {
-	b.record(evs...)
-	return nil
-}
-
 func (b *boxStart) record(evs ...Event) {
 	b.mu.Lock()
 	defer b.mu.Unlock()

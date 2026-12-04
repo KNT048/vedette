@@ -449,12 +449,21 @@ func markAddressless(ctx context.Context, tx *sql.Tx, events []Event) error {
 	return nil
 }
 
-// publish announces events of work that changes nothing in the database itself (RematchAll), in one write of the event log.
+// publish announces events of work that changes nothing in the database itself (RematchAll), in one write of its own: the event log
+// takes the events of durable readers (findings.match reads inventory.match.changed) only in a write.
 func (s *Service) publish(ctx context.Context, events []Event) error {
 	if s.events == nil || len(events) == 0 {
 		return nil
 	}
-	if err := s.events.Publish(ctx, events...); err != nil {
+	err := s.db.Write(ctx, func(tx *sql.Tx) error {
+		for _, e := range events {
+			if err := s.events.AddTx(ctx, tx, e); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
 		return fmt.Errorf("inventory: announce %d events: %w", len(events), err)
 	}
 	return nil

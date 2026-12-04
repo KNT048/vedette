@@ -396,7 +396,7 @@ func TestFirstRunPassesToldAtOnceAreOneMessage(t *testing.T) {
 	e.clock.Add(time.Second)
 	// a second pass of the same load is told while the first one is handled: it joins the summary the first one wrote
 	dir.hook = func() {
-		if err := e.bus.Bus.Publish(e.ctx(), eventOf(notify.EventFirstRun, firstRun(e, "f-2"))); err != nil {
+		if err := e.bus.Relay(e.ctx(), eventOf(notify.EventFirstRun, firstRun(e, "f-2"))); err != nil {
 			t.Error(err)
 		}
 	}

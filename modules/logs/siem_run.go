@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
 	"slices"
@@ -139,20 +140,20 @@ func (s *Service) siemChanged() {
 }
 
 // Subscribe registers the event handlers on bus and returns a function that removes them. A handler only builds a record and puts it
-// in the queue; it does so only while the forwarder job runs (the module is on, SYS-5) and the saved configuration is enabled for
-// the class of the event (FORBID-3). The reader is durable ("logs.siem"): an event the process stopped before it was queued is queued
+// in the queue, when the saved configuration is enabled for the class of the event (FORBID-3) and the module is on (SYS-5); while the
+// forwarder job does not run yet (the box is starting) such an event is handed again until it does. The reader is durable ("logs.siem"): an event the process stopped before it was queued is queued
 // after the restart. The queue itself is in memory: a record queued and not yet sent when the process stops is lost, and one queued
 // again after a restart can reach the SIEM twice (at least once, as syslog forwarding is).
 func (s *Service) Subscribe(bus SiemBus) (unsubscribe func()) {
 	handlers := map[string]events.Handler{}
 	on := func(name, class string, build func(m map[string]any) siemRecord) {
-		handlers[name] = (func(_ context.Context, e events.Event) error {
-			if !s.siemRunning.Load() {
-				return nil
-			}
+		handlers[name] = (func(ctx context.Context, e events.Event) error {
 			gen := s.siemQ.generation() // before the configuration: a save in between makes the push refuse
 			cfg := s.siemCache.Load()
-			if cfg == nil || !cfg.Enabled || cfg.stopped() || !slices.Contains(cfg.Events, class) { // stopped: nothing could be sent (#847)
+			if !s.siemRunning.Load() || cfg == nil {
+				return s.siemNotRunning(ctx, class)
+			}
+			if !cfg.Enabled || cfg.stopped() || !slices.Contains(cfg.Events, class) { // stopped: nothing could be sent (#847)
 				return nil
 			}
 			raw, err := json.Marshal(e.Data)
@@ -219,6 +220,26 @@ func (s *Service) Subscribe(bus SiemBus) (unsubscribe func()) {
 	})
 	return bus.Subscribe(events.Subscriber{Name: "logs.siem", Events: slices.Sorted(maps.Keys(handlers)), Durable: true,
 		Handle: func(ctx context.Context, e events.Event) error { return handlers[e.Name](ctx, e) }})
+}
+
+// errSiemStarting is the answer of a SIEM handler while the forwarder is not running yet (the box is starting, the configuration is
+// being read again) and the saved configuration wants the event: the reader hands the event again, it is not dropped.
+var errSiemStarting = errors.New("logs: the SIEM forwarder is not running yet")
+
+// siemNotRunning decides about an event of class while the forwarder does not run: nothing is queued while the module is off (SYS-5)
+// or the saved configuration does not send the class; otherwise the event waits for the forwarder (errSiemStarting).
+func (s *Service) siemNotRunning(ctx context.Context, class string) error {
+	if s.cfg.ModuleOn == nil || !s.cfg.ModuleOn() {
+		return nil
+	}
+	cfg, err := s.loadSiem(ctx, s.cfg.Config.Reader(), false)
+	if err != nil {
+		return err
+	}
+	if !cfg.Enabled || !slices.Contains(cfg.Events, class) {
+		return nil
+	}
+	return errSiemStarting
 }
 
 // str reads a scalar of another module's payload as text; anything else is "".

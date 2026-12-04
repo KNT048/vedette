@@ -2,6 +2,7 @@ package honeypot
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"net/netip"
 	"time"
@@ -426,9 +427,10 @@ type Logs interface {
 // Event is an event handed to the Publisher (name <module>.<object>.<verb>), as the event log (core/events) stores it.
 type Event = events.Event
 
-// Publisher writes events to the event log (core/events.Bus), all of one call in one write, after the hits are stored.
+// Publisher writes events to the event log (core/events.Bus) in the transaction that stores the hits they announce.
 type Publisher interface {
-	Publish(ctx context.Context, evs ...Event) error
+	// AddTx writes e in tx, the transaction that stores what it announces (core/events: honeypot.hit.created has durable readers).
+	AddTx(ctx context.Context, tx *sql.Tx, e Event) error
 }
 
 // TestAlerter sends, for a test hit, the alert a real hit would send, marked Test, and says what each alert channel did (notify, wired

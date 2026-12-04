@@ -873,11 +873,13 @@ func (s *Service) openFrom(ctx context.Context, event string, data any) error {
 	if err != nil || !ok {
 		return err
 	}
-	r, err := s.openIncident(ctx, in)
-	if err != nil || r.created || in.Session == 0 {
+	if in.Session == 0 {
+		_, err := s.openIncident(ctx, in)
 		return err
 	}
-	return s.tellSession(ctx, r, in)
+	title, what := s.sessionWordsOf(ctx, in) // before the write: the honeypot's hits are read outside it
+	_, err = s.openIncidentThen(ctx, in, func(tx *sql.Tx, r opened) error { return s.tellSession(ctx, tx, r, in, title, what) })
+	return err
 }
 
 // incidentOf is the incident a producer's event opens or counts on: honeypot.hit.created, logs.anomaly.detected,

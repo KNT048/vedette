@@ -2,6 +2,7 @@ package exposure
 
 import (
 	"context"
+	"database/sql"
 	"net/netip"
 	"regexp"
 
@@ -35,10 +36,10 @@ type TargetVerifiedEvent struct {
 	TargetID string `json:"target_id"`
 }
 
-// Publisher is the event bus as this module needs it; *events.Bus satisfies it. Events go out after
-// the transaction commits and a failed publish is logged, never rolled back into the change.
+// Publisher is the event bus as this module needs it; *events.Bus satisfies it. Events are written in the transaction of the change
+// they announce: a change commits with its events or not at all.
 type Publisher interface {
-	Publish(ctx context.Context, evs ...events.Event) error
+	AddTx(ctx context.Context, tx *sql.Tx, e events.Event) error // in the transaction of the change it announces
 }
 
 // Resolver looks up TXT records; *net.Resolver satisfies it. Tests pass a fake: no test asks real DNS.

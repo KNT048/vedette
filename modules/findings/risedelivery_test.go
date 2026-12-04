@@ -46,6 +46,7 @@ func TestRateUrgency_EveryRiseOfOneWriteIsToldWhenSubscribersAreSlow(t *testing.
 
 		bus := events.NewBus(t.Context(), slog.New(slog.DiscardHandler), e.db)
 		t.Cleanup(bus.Stop)
+		bus.Start()
 		var mu sync.Mutex
 		var told []string
 		bus.Subscribe(events.Subscriber{Name: "slow", Events: []string{EventUrgencyRaised}, Durable: true, Timeout: 5 * time.Second,

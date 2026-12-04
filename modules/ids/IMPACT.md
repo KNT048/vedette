@@ -41,4 +41,4 @@
 
 ## Modifying: the module's events (core/events, the event log)
 
-- `Publisher` is `Publish(ctx, ...events.Event)`: the alerts of a pass are one write of the event log.
+- `Publisher` is `AddTx(ctx, tx, events.Event)`: the alerts of a flush are announced in the flush's own write (a stored alert is always announced; `ids.alert.detected` has a durable reader, notify), and the hourly budget the announcements spent is kept only once that write committed.

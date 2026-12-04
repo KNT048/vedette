@@ -344,8 +344,7 @@ func (s *Service) Propose(ctx context.Context, in ProposeBody) (ProposeResult, e
 	var out ProposeResult
 	var fx effects
 	s.mu.Lock()
-	err = s.cfg.DB.Write(ctx, func(tx *sql.Tx) (err error) {
-		fx = effects{}
+	err = s.writeFx(ctx, &fx, func(tx *sql.Tx) (err error) {
 		out, refusal, err = s.proposeInTx(ctx, tx, b, ev, &fx)
 		return err
 	})

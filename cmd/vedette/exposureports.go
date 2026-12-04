@@ -3,6 +3,7 @@ package main
 import (
 	"cmp"
 	"context"
+	"database/sql"
 	"strings"
 	"time"
 
@@ -51,7 +52,18 @@ func exposurePortsOpened(d deps) func(ctx context.Context, data any) error {
 				Label: shortLabel(exposure.ServiceLabel(r.PortRow)), Identified: r.Ident}
 			evs = append(evs, events.Event{Name: response.EventPortOpened, Data: p})
 		}
-		return d.Bus.Publish(ctx, evs...) // one write of the event log for the ports of the scan
+		// one write: the reader's place moves with the events it writes (Claim), so a scan handed again announces its ports once
+		return d.DB.Write(ctx, func(tx *sql.Tx) error {
+			if ok, err := events.Claim(ctx, tx); err != nil || !ok {
+				return err
+			}
+			for _, e := range evs {
+				if err := d.Bus.AddTx(ctx, tx, e); err != nil {
+					return err
+				}
+			}
+			return nil
+		})
 	}
 }
 

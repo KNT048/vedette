@@ -1275,22 +1275,28 @@ func TestPropose_ModuleOffRefusesAndWritesNothing(t *testing.T) {
 
 // ---- the lock ----
 
-// A subscriber of the request-created event calls back into the service (it takes the service lock). The events go out with the lock
-// released, so this must finish.
-func TestPropose_EventsGoOutWithTheLockReleased(t *testing.T) {
+// A reader of the request-created event calls back into the service (it takes the service lock). The event is written with the
+// request, under the lock, and read on the reader's own goroutine once the write committed: the reader waits for the lock, never the
+// other way round, so this must finish.
+func TestPropose_AReaderThatTakesTheLockDoesNotDeadlock(t *testing.T) {
 	t.Parallel()
 	e, _, _ := propEnv(t, true)
-	e.bus.sync(response.EventRequestCreated, func(ctx context.Context, _ events.Event) error {
-		_, err := e.svc.ResumeAI(ctx, admin) // takes the service lock
-		return err
-	})
+	called := make(chan error, 1)
+	e.bus.Subscribe(events.Subscriber{Name: "test.lock", Events: []string{response.EventRequestCreated}, ReconciledBy: events.AtStart,
+		Handle: func(ctx context.Context, _ events.Event) error {
+			_, err := e.svc.ResumeAI(ctx, admin) // takes the service lock
+			called <- err
+			return err
+		}})
 	done := make(chan error, 1)
 	go func() { _, err := e.propose(lowBody()); done <- err }()
-	select {
-	case err := <-done:
-		e.must(err)
-	case <-time.After(20 * time.Second):
-		t.Fatal("deadlock: Propose published its events while holding the service lock")
+	for _, ch := range []chan error{done, called} {
+		select {
+		case err := <-ch:
+			e.must(err)
+		case <-time.After(20 * time.Second):
+			t.Fatal("deadlock: the request's write and a reader of its event wait for each other")
+		}
 	}
 }
 

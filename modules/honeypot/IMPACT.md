@@ -95,4 +95,4 @@
 
 ## Modifying: the module's events (core/events, the event log)
 
-- `Publisher` is `Publish(ctx, ...Event)` (the event log, one write per batch of hits); `Event` is `events.Event`. `Subscribe` registers the hint `honeypot.apply` (reconciled by the job `honeypot/run`).
+- `Publisher` is `AddTx(ctx, tx, Event)` (the event log: `honeypot.hit.created` is written in the transaction that stores the hit and moves the read position, as is a URL token's hit; it has durable readers); `Event` is `events.Event`. `Subscribe` registers the hint `honeypot.apply` (reconciled by the job `honeypot/run`).

@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -89,9 +90,10 @@ type Incidents interface {
 	ResolvedSince(ctx context.Context, ev AlertEvent, since time.Time) (bool, error)
 }
 
-// Publisher publishes events after a commit.
+// Publisher writes events to the event log (core/events).
 type Publisher interface {
-	Publish(ctx context.Context, evs ...events.Event) error
+	// AddTx writes e in tx, the flush's write that stores the alerts it announces (ids.alert.detected has durable readers).
+	AddTx(ctx context.Context, tx *sql.Tx, e events.Event) error
 }
 
 // Modules says whether a module is on.
@@ -130,13 +132,8 @@ type Service struct {
 	// The hourly announcement budget, read and written by the flush job only (one run at a time) under annMu: the clock hour, how many
 	// were announced in it, the severity each incident key was last announced with in it and when (a repeat at the same or a lower
 	// severity is not announced again while its incident is open; a rise is), and the summary of the hour.
-	annMu      sync.Mutex
-	annHour    int64
-	annSent    int
-	annTold    map[string]told
-	annLeft    int       // alerts of the hour not announced one by one
-	annSumRank int       // the severity the hour's summary was announced with; -1 = none yet
-	annSumAt   time.Time // when it was
+	annMu sync.Mutex
+	ann   annState
 }
 
 // told is the last announcement of an incident key in the hour: its severity rank and the time.
@@ -156,7 +153,7 @@ func NewService(cfg Config) (*Service, error) {
 	if cfg.Clock == nil {
 		cfg.Clock = time.Now
 	}
-	return &Service{cfg: cfg, buf: map[string]*pending{}, annSumRank: -1}, nil
+	return &Service{cfg: cfg, buf: map[string]*pending{}, ann: annState{sumRank: -1}}, nil
 }
 
 func (s *Service) on() bool { return s.cfg.Modules == nil || s.cfg.Modules.Enabled(ModuleID) }
@@ -279,6 +276,7 @@ func (s *Service) Flush(ctx context.Context) error {
 		}
 	}
 	var out []stored
+	var budget annState
 	err := s.cfg.DB.Write(ctx, func(tx *sql.Tx) error {
 		out = out[:0]
 		for _, p := range batch {
@@ -288,14 +286,32 @@ func (s *Service) Flush(ctx context.Context) error {
 			}
 			out = append(out, st)
 		}
-		return trim(ctx, tx, s.now())
+		if err := trim(ctx, tx, s.now()); err != nil {
+			return err
+		}
+		var err error
+		budget, err = s.announce(ctx, tx, out) // with the alerts: a stored alert's announcement commits with it
+		return err
 	})
 	if err != nil {
 		s.requeue(batch) // the next flush tries again, within MaxPending
 		return err
 	}
-	s.announce(ctx, out)
+	s.annMu.Lock()
+	s.ann = budget // the budget the committed announcements spent
+	s.annMu.Unlock()
 	return nil
+}
+
+// annState is the hourly announcement budget: the clock hour, how many alerts were announced in it, the severity and time each key
+// was announced with, how many were left out, and the severity and time of the hour's summary (sumRank -1: none yet).
+type annState struct {
+	hour    int64
+	sent    int
+	told    map[string]told
+	left    int
+	sumRank int
+	sumAt   time.Time
 }
 
 // requeue puts back the alerts of a flush whose write failed, merged with what arrived since, within MaxPending (the rest are counted
@@ -423,27 +439,30 @@ var severityRank = map[string]int{"info": 0, "low": 1, "medium": 2, "high": 3, "
 // hour is appended, so each hour that overflows is its own incident.
 const summaryTarget = "more intrusion alerts"
 
-// announce publishes ids.alert.detected for the alerts a flush stored, in a fixed order: the most severe first (critical: the attacked
-// device is affected by a CVE the alert names), then the newest, then by source address, incident target and alert. An incident key already announced in this clock hour with
-// the same or a higher severity is not announced again while its incident is open (its alert row counts the events); once a person or
-// Vedette resolved that incident, the repeat is a new incident and is announced again. One whose severity rose is, so notify raises
-// the incident. At most AlertEventsPerHour announcements a clock hour; past it, one summary incident for the hour with the highest
-// severity left out.
-func (s *Service) announce(ctx context.Context, rows []stored) {
+// announce writes ids.alert.detected in tx, the flush's write, for the alerts it stored, in a fixed order: the most severe first
+// (critical: the attacked device is affected by a CVE the alert names), then the newest, then by source address, incident target and
+// alert. An incident key already announced in this clock hour with the same or a higher severity is not announced again while its
+// incident is open (its alert row counts the events); once a person or Vedette resolved that incident, the repeat is a new incident and
+// is announced again. One whose severity rose is, so notify raises the incident. At most AlertEventsPerHour announcements a clock hour;
+// past it, one summary incident for the hour with the highest severity left out. It returns the budget as it is once tx commits; the
+// budget kept in the service changes only then (a write tried again announces the same).
+func (s *Service) announce(ctx context.Context, tx *sql.Tx, rows []stored) (annState, error) {
+	s.annMu.Lock()
+	st := s.ann
+	s.annMu.Unlock()
+	st.told = maps.Clone(st.told)
 	if s.cfg.Events == nil || len(rows) == 0 {
-		return
+		return st, nil
 	}
-	ctx = store.Detach(ctx)
 	evs := s.alertEvents(ctx, rows)
 	slices.SortFunc(evs, func(a, b AlertEvent) int {
 		return cmp.Or(cmp.Compare(severityRank[b.Severity], severityRank[a.Severity]), b.At.Compare(a.At), strings.Compare(a.Source, b.Source),
 			strings.Compare(a.Target, b.Target), strings.Compare(a.Link, b.Link))
 	})
-	s.annMu.Lock()
 	now := s.now()
 	hour := now.Unix() / 3600
-	if hour != s.annHour {
-		s.annHour, s.annSent, s.annTold, s.annLeft, s.annSumRank = hour, 0, map[string]told{}, 0, -1
+	if hour != st.hour || st.told == nil {
+		st = annState{hour: hour, told: map[string]told{}, sumRank: -1}
 	}
 	var send []AlertEvent
 	left, leftSev := 0, "info"
@@ -452,7 +471,7 @@ func (s *Service) announce(ctx context.Context, rows []stored) {
 	for _, ev := range evs {
 		key := ev.Source + "\x00" + ev.Target
 		rank := severityRank[ev.Severity]
-		if t, ok := s.annTold[key]; ok && t.rank >= rank {
+		if t, ok := st.told[key]; ok && t.rank >= rank {
 			// A repeat waits while its incident is open; once the incident was resolved since the announcement, the repeat is a new
 			// incident and is announced again (within the budget below). A key announced in this flush is not asked again.
 			if sent[key] {
@@ -467,15 +486,15 @@ func (s *Service) announce(ctx context.Context, rows []stored) {
 				continue
 			}
 		}
-		if s.annSent >= AlertEventsPerHour {
+		if st.sent >= AlertEventsPerHour {
 			left++
 			if rank > severityRank[leftSev] {
 				leftSev = ev.Severity
 			}
 			continue
 		}
-		s.annSent++
-		s.annTold[key], sent[key] = told{rank, now}, true
+		st.sent++
+		st.told[key], sent[key] = told{rank, now}, true
 		send = append(send, ev)
 	}
 	if severityRank[leftSev] < severityRank["medium"] {
@@ -484,33 +503,22 @@ func (s *Service) announce(ctx context.Context, rows []stored) {
 	// The hour's summary goes out once, and again whenever what was left out is more severe than it said (an attack on an affected
 	// device after the budget ran out): notify raises the summary incident and sends that raise.
 	// A summary a person resolved while the flood goes on is announced again, once per resolve, like any other repeat.
-	s.annLeft += left
-	total := s.annLeft
-	sum := s.summaryEvent(hour, total, leftSev)
-	summary := left > 0 && (severityRank[leftSev] > s.annSumRank || s.annSumRank >= 0 && s.resolvedSince(ctx, sum, s.annSumAt))
+	st.left += left
+	sum := s.summaryEvent(hour, st.left, leftSev)
+	summary := left > 0 && (severityRank[leftSev] > st.sumRank || st.sumRank >= 0 && s.resolvedSince(ctx, sum, st.sumAt))
 	if summary { // after a resolve the summary is a new incident: it says the severity of what was left out since
-		s.annSumRank, s.annSumAt = severityRank[leftSev], now
+		st.sumRank, st.sumAt = severityRank[leftSev], now
+		send = append(send, sum)
 	}
-	s.annMu.Unlock()
-	if len(send) > 0 { // one write of the event log for the alerts of the pass (budgeted: AlertEventsPerHour)
-		evs := make([]events.Event, len(send))
-		for i, ev := range send {
-			evs[i] = events.Event{Name: EventAlertDetected, Data: ev}
-		}
-		if err := s.cfg.Events.Publish(ctx, evs...); err != nil {
-			s.cfg.Log.WarnContext(ctx, "ids: announcing alerts", "err", err)
+	for _, ev := range send { // budgeted: AlertEventsPerHour and one summary
+		if err := s.cfg.Events.AddTx(ctx, tx, events.Event{Name: EventAlertDetected, Data: ev}); err != nil {
+			return st, fmt.Errorf("ids: announcing alerts: %w", err)
 		}
 	}
-	if left == 0 {
-		return
+	if left > 0 {
+		s.cfg.Log.WarnContext(ctx, "ids: more intrusion alerts than the hourly limit of announcements; they are stored and shown on the Intrusion detection page", "not_announced", left, "limit", AlertEventsPerHour)
 	}
-	s.cfg.Log.WarnContext(ctx, "ids: more intrusion alerts than the hourly limit of announcements; they are stored and shown on the Intrusion detection page", "not_announced", left, "limit", AlertEventsPerHour)
-	if !summary {
-		return
-	}
-	if err := s.cfg.Events.Publish(ctx, events.Event{Name: EventAlertDetected, Data: sum}); err != nil {
-		s.cfg.Log.WarnContext(ctx, "ids: announcing the summary of the alerts not announced", "err", err)
-	}
+	return st, nil
 }
 
 // summaryEvent is the summary incident of an hour in which total alerts were not announced one by one, at severity sev.

@@ -38,11 +38,10 @@ var ErrInvalid = errors.New("inventory: invalid input")
 // Event is an event of the inventory, as the event log (core/events) stores it.
 type Event = events.Event
 
-// Publisher is the event log (core/events.Bus): AddTx writes an event in the transaction of the change it announces, Publish writes
-// events of work that changes nothing itself (RematchAll) in one write of their own. A nil Publisher drops events.
+// Publisher is the event log (core/events.Bus): AddTx writes an event in the transaction of the change it announces (work that changes
+// nothing itself, RematchAll, writes its events in a write of their own). A nil Publisher drops events.
 type Publisher interface {
 	AddTx(ctx context.Context, tx *sql.Tx, e Event) error
-	Publish(ctx context.Context, evs ...Event) error
 }
 
 // Event names (CONTRACT "Events").

@@ -192,6 +192,16 @@ func hexVal(c byte) (byte, bool) {
 
 func (e *Engine) drop(why string) { e.counters[why]++ }
 
+// setCounter sets a counter whose total is kept elsewhere (the kernel's drop count), instead of counting up one by one.
+func (e *Engine) setCounter(why string, total uint64) {
+	e.mu.Lock()
+	e.counters[why] = total
+	e.mu.Unlock()
+}
+
+// NoteKernelDrops records the running total of frames the system dropped before the sensor read them.
+func (e *Engine) NoteKernelDrops(total uint64) { e.setCounter("kernel_dropped", total) }
+
 // Counters returns how many packets were dropped or ignored, by reason ("malformed_arp", "excluded", ...).
 func (e *Engine) Counters() map[string]uint64 {
 	e.mu.Lock()

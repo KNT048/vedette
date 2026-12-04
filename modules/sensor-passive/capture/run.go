@@ -450,6 +450,13 @@ func (r *Runner) capture(ctx context.Context, src Source, eng *Engine) error {
 	now := r.clock()
 	lastFlush, lastSummary := now, now
 	var logged map[string]uint64
+	kd, _ := src.(KernelDropper)
+	noteKernel := func() {
+		if kd != nil {
+			eng.NoteKernelDrops(kd.KernelDrops())
+		}
+	}
+	defer noteKernel() // the total of this session reaches the counters kept after it ends
 	for ctx.Err() == nil {
 		p, err := src.Next(ctx)
 		switch {
@@ -465,6 +472,7 @@ func (r *Runner) capture(ctx context.Context, src Source, eng *Engine) error {
 		}
 		now = r.clock()
 		if eng.Pending() >= maxSubmitBatch || now.Sub(lastFlush) >= r.flushEvery {
+			noteKernel()
 			r.flush(ctx, eng, false)
 			lastFlush = now
 		}

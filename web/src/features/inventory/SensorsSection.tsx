@@ -29,6 +29,7 @@ function Hearing({ sensor }: { sensor: Sensor }) {
   return (
     <dl className="grid gap-3 text-sm sm:grid-cols-2">
       {sensor.capture_error ? <div className="sm:col-span-2"><dt className="text-meta text-muted">{t('sensors.capture.label')}</dt><dd className="text-warn">{t('sensors.capture.notCapturing')}: {t(`sensors.capture.${sensor.capture_error}`)}</dd></div> : null}
+      {sensor.kernel_dropped > 0 ? <div className="sm:col-span-2"><dt className="text-meta text-muted">{t('sensors.kernelDropped.label')}</dt><dd className="text-warn">{t('sensors.kernelDropped.value', { count: sensor.kernel_dropped })}</dd></div> : null}
       <div><dt className="text-meta text-muted">{t('sensors.interface')}</dt><dd className="font-medium">{sensor.interface ?? '–'}{sensor.span ? <span className="ml-2 text-caption font-normal text-muted">{t('sensors.spanOn')}</span> : null}</dd></div>
       {SPAN_IN_UI || sensor.span ? (
         <div>

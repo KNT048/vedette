@@ -702,6 +702,11 @@
       "filters_invalid": "The capture filters cannot be read, so it captures nothing until they change.",
       "capture_failed": "The capture keeps failing and is retried; the sensor's log says why."
     },
+    "kernelDropped": {
+      "label": "Packets lost",
+      "value_one": "{{count}} packet was dropped before the sensor could read it. The sensor cannot keep up with the traffic on this card; if the number keeps growing, give it a less busy card.",
+      "value_other": "{{count}} packets were dropped before the sensor could read them. The sensor cannot keep up with the traffic on this card; if the number keeps growing, give it a less busy card."
+    },
     "card": {
       "body": "Choose the card the sensor listens on.",
       "bodyInfo": "Pick among the cards it reported, and say whether it is a SPAN card that receives mirrored traffic. This machine's network is yours: Vedette does not change the card.",

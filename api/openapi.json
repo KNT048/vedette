@@ -77115,6 +77115,12 @@
                               }
                             ],
                             "description": "Why the sensor, online, does not capture on its card (from its heartbeat): no_permission = no CAP_NET_RAW (rootless container), no_interface = the card is not on that machine, filters_invalid = the capture filters cannot be read, capture_failed = anything else (the sensor log says what); null while it captures, has no card, or is not online"
+                          },
+                          "kernel_dropped": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "How many packets the sensor's operating system dropped before the sensor could read them (its capture buffer was full), counted since the sensor started and read from its heartbeat; 0 while it is not online. A number that keeps growing means the sensor cannot keep up with the traffic it is given"
                           }
                         },
                         "required": [
@@ -77129,7 +77135,8 @@
                           "last_seen",
                           "version",
                           "devices_seen",
-                          "capture_error"
+                          "capture_error",
+                          "kernel_dropped"
                         ],
                         "additionalProperties": false
                       }
@@ -77327,6 +77334,12 @@
                         }
                       ],
                       "description": "Why the sensor, online, does not capture on its card (from its heartbeat): no_permission = no CAP_NET_RAW (rootless container), no_interface = the card is not on that machine, filters_invalid = the capture filters cannot be read, capture_failed = anything else (the sensor log says what); null while it captures, has no card, or is not online"
+                    },
+                    "kernel_dropped": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "How many packets the sensor's operating system dropped before the sensor could read them (its capture buffer was full), counted since the sensor started and read from its heartbeat; 0 while it is not online. A number that keeps growing means the sensor cannot keep up with the traffic it is given"
                     }
                   },
                   "required": [
@@ -77341,7 +77354,8 @@
                     "last_seen",
                     "version",
                     "devices_seen",
-                    "capture_error"
+                    "capture_error",
+                    "kernel_dropped"
                   ],
                   "additionalProperties": false
                 }

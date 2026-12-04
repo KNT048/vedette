@@ -339,6 +339,7 @@ export const Sensor = z.object({
   span_status: z.object({ verdict: z.enum(['off', 'ok', 'own_only', 'no_traffic', 'no_link']), packets_per_s: z.number().int(), other_macs: z.number().int() }).describe('Live mirrored-traffic health, the same as Settings → Box network'),
   status: SensorStatus, last_seen: dt.nullable(), version: z.string().nullable(), devices_seen: z.number().int(),
   capture_error: z.enum(['no_permission', 'no_interface', 'filters_invalid', 'capture_failed']).nullable().describe('Why the sensor, online, does not capture on its card (from its heartbeat): no_permission = no CAP_NET_RAW (rootless container), no_interface = the card is not on that machine, filters_invalid = the capture filters cannot be read, capture_failed = anything else (the sensor log says what); null while it captures, has no card, or is not online'),
+  kernel_dropped: z.number().int().describe('How many packets the sensor\'s operating system dropped before the sensor could read them (its capture buffer was full), counted since the sensor started and read from its heartbeat; 0 while it is not online. A number that keeps growing means the sensor cannot keep up with the traffic it is given'),
 })
 export const SensorsResponse = z.object({ sensors: z.array(Sensor) })
 export const SensorPatch = z.object({

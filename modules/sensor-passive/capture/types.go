@@ -33,6 +33,22 @@ type Source interface {
 	Close() error
 }
 
+// KernelDropper is implemented by a Source that can say how many frames the system dropped before the sensor read them (the
+// socket buffer was full). KernelDrops is the running total since the source was opened and only grows. The capture loop reads it
+// from the goroutine that calls Next.
+type KernelDropper interface {
+	KernelDrops() uint64
+}
+
+// dropTally turns a counter that the kernel resets on every read into a running total.
+type dropTally struct{ total uint64 }
+
+// add adds one reading and returns the new total.
+func (d *dropTally) add(read uint32) uint64 {
+	d.total += uint64(read)
+	return d.total
+}
+
 // Extract says which SPAN metadata is read. Discovery (ARP, DHCP, mDNS, SSDP, LLDP) does not depend on it.
 type Extract struct {
 	DNS      bool

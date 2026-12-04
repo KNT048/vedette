@@ -294674,6 +294674,10 @@ func (s *InventoryGetInventorySensorsOKSensorsItem) encodeFields(e *jx.Encoder) 
 		e.ArrEnd()
 	}
 	{
+		e.FieldStart("kernel_dropped")
+		e.Int(s.KernelDropped)
+	}
+	{
 		e.FieldStart("last_seen")
 		s.LastSeen.Encode(e, json.EncodeDateTime)
 	}
@@ -294699,19 +294703,20 @@ func (s *InventoryGetInventorySensorsOKSensorsItem) encodeFields(e *jx.Encoder) 
 	}
 }
 
-var jsonFieldsNameOfInventoryGetInventorySensorsOKSensorsItem = [12]string{
+var jsonFieldsNameOfInventoryGetInventorySensorsOKSensorsItem = [13]string{
 	0:  "capture_error",
 	1:  "chosen",
 	2:  "devices_seen",
 	3:  "id",
 	4:  "interface",
 	5:  "interfaces",
-	6:  "last_seen",
-	7:  "name",
-	8:  "span",
-	9:  "span_status",
-	10: "status",
-	11: "version",
+	6:  "kernel_dropped",
+	7:  "last_seen",
+	8:  "name",
+	9:  "span",
+	10: "span_status",
+	11: "status",
+	12: "version",
 }
 
 // Decode decodes InventoryGetInventorySensorsOKSensorsItem from json.
@@ -294799,8 +294804,20 @@ func (s *InventoryGetInventorySensorsOKSensorsItem) Decode(d *jx.Decoder) error 
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"interfaces\"")
 			}
-		case "last_seen":
+		case "kernel_dropped":
 			requiredBitSet[0] |= 1 << 6
+			if err := func() error {
+				v, err := d.Int()
+				s.KernelDropped = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"kernel_dropped\"")
+			}
+		case "last_seen":
+			requiredBitSet[0] |= 1 << 7
 			if err := func() error {
 				if err := s.LastSeen.Decode(d, json.DecodeDateTime); err != nil {
 					return err
@@ -294810,7 +294827,7 @@ func (s *InventoryGetInventorySensorsOKSensorsItem) Decode(d *jx.Decoder) error 
 				return errors.Wrap(err, "decode field \"last_seen\"")
 			}
 		case "name":
-			requiredBitSet[0] |= 1 << 7
+			requiredBitSet[1] |= 1 << 0
 			if err := func() error {
 				v, err := d.Str()
 				s.Name = string(v)
@@ -294822,7 +294839,7 @@ func (s *InventoryGetInventorySensorsOKSensorsItem) Decode(d *jx.Decoder) error 
 				return errors.Wrap(err, "decode field \"name\"")
 			}
 		case "span":
-			requiredBitSet[1] |= 1 << 0
+			requiredBitSet[1] |= 1 << 1
 			if err := func() error {
 				v, err := d.Bool()
 				s.Span = bool(v)
@@ -294834,7 +294851,7 @@ func (s *InventoryGetInventorySensorsOKSensorsItem) Decode(d *jx.Decoder) error 
 				return errors.Wrap(err, "decode field \"span\"")
 			}
 		case "span_status":
-			requiredBitSet[1] |= 1 << 1
+			requiredBitSet[1] |= 1 << 2
 			if err := func() error {
 				if err := s.SpanStatus.Decode(d); err != nil {
 					return err
@@ -294844,7 +294861,7 @@ func (s *InventoryGetInventorySensorsOKSensorsItem) Decode(d *jx.Decoder) error 
 				return errors.Wrap(err, "decode field \"span_status\"")
 			}
 		case "status":
-			requiredBitSet[1] |= 1 << 2
+			requiredBitSet[1] |= 1 << 3
 			if err := func() error {
 				if err := s.Status.Decode(d); err != nil {
 					return err
@@ -294854,7 +294871,7 @@ func (s *InventoryGetInventorySensorsOKSensorsItem) Decode(d *jx.Decoder) error 
 				return errors.Wrap(err, "decode field \"status\"")
 			}
 		case "version":
-			requiredBitSet[1] |= 1 << 3
+			requiredBitSet[1] |= 1 << 4
 			if err := func() error {
 				if err := s.Version.Decode(d); err != nil {
 					return err
@@ -294874,7 +294891,7 @@ func (s *InventoryGetInventorySensorsOKSensorsItem) Decode(d *jx.Decoder) error 
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
 		0b11111111,
-		0b00001111,
+		0b00011111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -298421,6 +298438,10 @@ func (s *InventoryPatchInventorySensorsIDOK) encodeFields(e *jx.Encoder) {
 		e.ArrEnd()
 	}
 	{
+		e.FieldStart("kernel_dropped")
+		e.Int(s.KernelDropped)
+	}
+	{
 		e.FieldStart("last_seen")
 		s.LastSeen.Encode(e, json.EncodeDateTime)
 	}
@@ -298446,19 +298467,20 @@ func (s *InventoryPatchInventorySensorsIDOK) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfInventoryPatchInventorySensorsIDOK = [12]string{
+var jsonFieldsNameOfInventoryPatchInventorySensorsIDOK = [13]string{
 	0:  "capture_error",
 	1:  "chosen",
 	2:  "devices_seen",
 	3:  "id",
 	4:  "interface",
 	5:  "interfaces",
-	6:  "last_seen",
-	7:  "name",
-	8:  "span",
-	9:  "span_status",
-	10: "status",
-	11: "version",
+	6:  "kernel_dropped",
+	7:  "last_seen",
+	8:  "name",
+	9:  "span",
+	10: "span_status",
+	11: "status",
+	12: "version",
 }
 
 // Decode decodes InventoryPatchInventorySensorsIDOK from json.
@@ -298546,8 +298568,20 @@ func (s *InventoryPatchInventorySensorsIDOK) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"interfaces\"")
 			}
-		case "last_seen":
+		case "kernel_dropped":
 			requiredBitSet[0] |= 1 << 6
+			if err := func() error {
+				v, err := d.Int()
+				s.KernelDropped = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"kernel_dropped\"")
+			}
+		case "last_seen":
+			requiredBitSet[0] |= 1 << 7
 			if err := func() error {
 				if err := s.LastSeen.Decode(d, json.DecodeDateTime); err != nil {
 					return err
@@ -298557,7 +298591,7 @@ func (s *InventoryPatchInventorySensorsIDOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"last_seen\"")
 			}
 		case "name":
-			requiredBitSet[0] |= 1 << 7
+			requiredBitSet[1] |= 1 << 0
 			if err := func() error {
 				v, err := d.Str()
 				s.Name = string(v)
@@ -298569,7 +298603,7 @@ func (s *InventoryPatchInventorySensorsIDOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"name\"")
 			}
 		case "span":
-			requiredBitSet[1] |= 1 << 0
+			requiredBitSet[1] |= 1 << 1
 			if err := func() error {
 				v, err := d.Bool()
 				s.Span = bool(v)
@@ -298581,7 +298615,7 @@ func (s *InventoryPatchInventorySensorsIDOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"span\"")
 			}
 		case "span_status":
-			requiredBitSet[1] |= 1 << 1
+			requiredBitSet[1] |= 1 << 2
 			if err := func() error {
 				if err := s.SpanStatus.Decode(d); err != nil {
 					return err
@@ -298591,7 +298625,7 @@ func (s *InventoryPatchInventorySensorsIDOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"span_status\"")
 			}
 		case "status":
-			requiredBitSet[1] |= 1 << 2
+			requiredBitSet[1] |= 1 << 3
 			if err := func() error {
 				if err := s.Status.Decode(d); err != nil {
 					return err
@@ -298601,7 +298635,7 @@ func (s *InventoryPatchInventorySensorsIDOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"status\"")
 			}
 		case "version":
-			requiredBitSet[1] |= 1 << 3
+			requiredBitSet[1] |= 1 << 4
 			if err := func() error {
 				if err := s.Version.Decode(d); err != nil {
 					return err
@@ -298621,7 +298655,7 @@ func (s *InventoryPatchInventorySensorsIDOK) Decode(d *jx.Decoder) error {
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
 		0b11111111,
-		0b00001111,
+		0b00011111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

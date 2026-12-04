@@ -177699,10 +177699,15 @@ type InventoryGetInventorySensorsOKSensorsItem struct {
 	// with PATCH /inventory/sensors/{id}.
 	Interface NilString `json:"interface"`
 	// The cards the sensor reported in its last heartbeat.
-	Interfaces []string    `json:"interfaces"`
-	LastSeen   NilDateTime `json:"last_seen"`
-	Name       string      `json:"name"`
-	Span       bool        `json:"span"`
+	Interfaces []string `json:"interfaces"`
+	// How many packets the sensor's operating system dropped before the sensor could read them (its
+	// capture buffer was full), counted since the sensor started and read from its heartbeat; 0 while it
+	// is not online. A number that keeps growing means the sensor cannot keep up with the traffic it is
+	// given.
+	KernelDropped int         `json:"kernel_dropped"`
+	LastSeen      NilDateTime `json:"last_seen"`
+	Name          string      `json:"name"`
+	Span          bool        `json:"span"`
 	// Live mirrored-traffic health, the same as Settings → Box network.
 	SpanStatus InventoryGetInventorySensorsOKSensorsItemSpanStatus `json:"span_status"`
 	// Online: a heartbeat in the last 90 s; offline: it reported before, then nothing for 90 s;
@@ -177742,6 +177747,11 @@ func (s *InventoryGetInventorySensorsOKSensorsItem) GetInterface() NilString {
 // GetInterfaces returns the value of Interfaces.
 func (s *InventoryGetInventorySensorsOKSensorsItem) GetInterfaces() []string {
 	return s.Interfaces
+}
+
+// GetKernelDropped returns the value of KernelDropped.
+func (s *InventoryGetInventorySensorsOKSensorsItem) GetKernelDropped() int {
+	return s.KernelDropped
 }
 
 // GetLastSeen returns the value of LastSeen.
@@ -177802,6 +177812,11 @@ func (s *InventoryGetInventorySensorsOKSensorsItem) SetInterface(val NilString) 
 // SetInterfaces sets the value of Interfaces.
 func (s *InventoryGetInventorySensorsOKSensorsItem) SetInterfaces(val []string) {
 	s.Interfaces = val
+}
+
+// SetKernelDropped sets the value of KernelDropped.
+func (s *InventoryGetInventorySensorsOKSensorsItem) SetKernelDropped(val int) {
+	s.KernelDropped = val
 }
 
 // SetLastSeen sets the value of LastSeen.
@@ -180779,10 +180794,15 @@ type InventoryPatchInventorySensorsIDOK struct {
 	// with PATCH /inventory/sensors/{id}.
 	Interface NilString `json:"interface"`
 	// The cards the sensor reported in its last heartbeat.
-	Interfaces []string    `json:"interfaces"`
-	LastSeen   NilDateTime `json:"last_seen"`
-	Name       string      `json:"name"`
-	Span       bool        `json:"span"`
+	Interfaces []string `json:"interfaces"`
+	// How many packets the sensor's operating system dropped before the sensor could read them (its
+	// capture buffer was full), counted since the sensor started and read from its heartbeat; 0 while it
+	// is not online. A number that keeps growing means the sensor cannot keep up with the traffic it is
+	// given.
+	KernelDropped int         `json:"kernel_dropped"`
+	LastSeen      NilDateTime `json:"last_seen"`
+	Name          string      `json:"name"`
+	Span          bool        `json:"span"`
 	// Live mirrored-traffic health, the same as Settings → Box network.
 	SpanStatus InventoryPatchInventorySensorsIDOKSpanStatus `json:"span_status"`
 	// Online: a heartbeat in the last 90 s; offline: it reported before, then nothing for 90 s;
@@ -180822,6 +180842,11 @@ func (s *InventoryPatchInventorySensorsIDOK) GetInterface() NilString {
 // GetInterfaces returns the value of Interfaces.
 func (s *InventoryPatchInventorySensorsIDOK) GetInterfaces() []string {
 	return s.Interfaces
+}
+
+// GetKernelDropped returns the value of KernelDropped.
+func (s *InventoryPatchInventorySensorsIDOK) GetKernelDropped() int {
+	return s.KernelDropped
 }
 
 // GetLastSeen returns the value of LastSeen.
@@ -180882,6 +180907,11 @@ func (s *InventoryPatchInventorySensorsIDOK) SetInterface(val NilString) {
 // SetInterfaces sets the value of Interfaces.
 func (s *InventoryPatchInventorySensorsIDOK) SetInterfaces(val []string) {
 	s.Interfaces = val
+}
+
+// SetKernelDropped sets the value of KernelDropped.
+func (s *InventoryPatchInventorySensorsIDOK) SetKernelDropped(val int) {
+	s.KernelDropped = val
 }
 
 // SetLastSeen sets the value of LastSeen.

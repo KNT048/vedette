@@ -981,6 +981,10 @@ func writeIssues(ctx context.Context, tx *sql.Tx, target, runID, at string, host
 				gone = append(gone, id)
 			}
 		}
+		if err := rows.Err(); err != nil {
+			_ = rows.Close()
+			return nil, nil, err
+		}
 		if err := rows.Close(); err != nil {
 			return nil, nil, err
 		}

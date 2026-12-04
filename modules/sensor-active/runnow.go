@@ -773,6 +773,10 @@ func (s *Service) jobHeads(ctx context.Context, where string, args ...any) ([]Jo
 		}
 		out = append(out, r)
 	}
+	if err := rows.Err(); err != nil {
+		_ = rows.Close()
+		return nil, fmt.Errorf("sensoractive: list jobs: %w", err)
+	}
 	if err := rows.Close(); err != nil {
 		return nil, fmt.Errorf("sensoractive: list jobs: %w", err)
 	}
@@ -818,6 +822,10 @@ func (s *Service) jobProbes(ctx context.Context, out []JobRow) error {
 			if i, ok := at[id]; ok {
 				out[i].Probes = append(out[i].Probes, p)
 			}
+		}
+		if err := rows.Err(); err != nil {
+			_ = rows.Close()
+			return fmt.Errorf("sensoractive: list job probes: %w", err)
 		}
 		if err := rows.Close(); err != nil {
 			return fmt.Errorf("sensoractive: list job probes: %w", err)

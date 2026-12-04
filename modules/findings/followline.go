@@ -68,6 +68,10 @@ func (s *Service) followLines(ctx context.Context, tx *sql.Tx, a Asset) error {
 			m.to = a.ID
 			found = append(found, m)
 		}
+		if err := rows.Err(); err != nil {
+			_ = rows.Close()
+			return fmt.Errorf("findings: reading the findings of a device's lines: %w", err)
+		}
 		if err := rows.Close(); err != nil {
 			return fmt.Errorf("findings: reading the findings of a device's lines: %w", err)
 		}
@@ -97,6 +101,10 @@ func (s *Service) followLines(ctx context.Context, tx *sql.Tx, a Asset) error {
 		if !mine[id] {
 			gone = append(gone, id)
 		}
+	}
+	if err := rows.Err(); err != nil {
+		_ = rows.Close()
+		return fmt.Errorf("findings: reading the lines of a device's findings: %w", err)
 	}
 	if err := rows.Close(); err != nil {
 		return fmt.Errorf("findings: reading the lines of a device's findings: %w", err)

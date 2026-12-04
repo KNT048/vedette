@@ -331,6 +331,10 @@ func (s *Service) earlierFound(ctx context.Context, assetID, runID string) ([]De
 		}
 		ids = append(ids, id)
 	}
+	if err := rows.Err(); err != nil {
+		_ = rows.Close()
+		return nil, fmt.Errorf("sensoractive: reading the earlier checks of a device: %w", err)
+	}
 	if err := rows.Close(); err != nil {
 		return nil, err
 	}

@@ -125,6 +125,10 @@ func (s *Service) lapseOS(ctx context.Context, tx *sql.Tx, assetID string) (bool
 			newest, from = v, src
 		}
 	}
+	if err := rows.Err(); err != nil {
+		_ = rows.Close()
+		return false, err
+	}
 	if err := rows.Close(); err != nil {
 		return false, err
 	}

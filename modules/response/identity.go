@@ -226,6 +226,10 @@ func (s *Service) mine(ctx context.Context, u User) ([]Identity, error) {
 		}
 		waiting[ch] = addr
 	}
+	if err := rows.Err(); err != nil {
+		_ = rows.Close()
+		return nil, fmt.Errorf("response: read link codes: %w", err)
+	}
 	if err := rows.Close(); err != nil {
 		return nil, fmt.Errorf("response: read link codes: %w", err)
 	}

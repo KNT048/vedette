@@ -317,6 +317,10 @@ WHERE k.source_id IN ('cisa-kev', 'vulncheck-kev')`+filter+`
 			nvd[cve] = true
 		}
 	}
+	if err := rows.Err(); err != nil {
+		_ = rows.Close()
+		return nil, nil, nil, fmt.Errorf("feeds: read record ranges: %w", err)
+	}
 	if err := rows.Close(); err != nil {
 		return nil, nil, nil, fmt.Errorf("feeds: read record ranges: %w", err)
 	}

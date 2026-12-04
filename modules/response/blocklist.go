@@ -172,6 +172,10 @@ func (s *Service) dropUnpublishable(ctx context.Context, tx *sql.Tx) error {
 			bad = append(bad, v)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		_ = rows.Close()
+		return err
+	}
 	if err := rows.Close(); err != nil {
 		return err
 	}

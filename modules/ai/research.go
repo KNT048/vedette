@@ -1262,6 +1262,9 @@ func (s *Service) ResearchEstimates(ctx context.Context) map[string]ResearchEsti
 			}
 		}
 	}
+	if rows.Err() != nil {
+		return out
+	}
 	avg := func(xs []int) int {
 		t := 0
 		for _, x := range xs {

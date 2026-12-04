@@ -19,6 +19,7 @@ linters:
     - noctx
     - nolintlint
     - revive
+    - rowserrcheck
     - sloglint
     - unparam
   settings:
@@ -66,6 +67,9 @@ linters:
       - path: _test\.go
         linters: [forbidigo]
         text: "SetNewsNetwork"
+      # A test reads its own fixture rows to assert on them; a cut-short read there fails the assertion, it is never taken as complete.
+      - path: _test\.go
+        linters: [rowserrcheck]
 
 formatters:
   enable:

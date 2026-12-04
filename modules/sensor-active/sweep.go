@@ -480,9 +480,15 @@ func (s *Service) resumeChildren(ctx context.Context, parent string) {
 	var ids []string
 	for rows.Next() {
 		var id string
-		if rows.Scan(&id) == nil {
-			ids = append(ids, id)
+		if err := rows.Scan(&id); err != nil {
+			_ = rows.Close()
+			return
 		}
+		ids = append(ids, id)
+	}
+	if rows.Err() != nil { // queue none rather than part of them
+		_ = rows.Close()
+		return
 	}
 	_ = rows.Close()
 	for _, id := range ids {

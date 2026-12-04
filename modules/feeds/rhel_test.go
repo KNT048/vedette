@@ -524,3 +524,50 @@ func TestParseRedHatOSV_AnAdvisorysRowsAreBounded(t *testing.T) {
 		t.Errorf("rows %v, rejected %d %v", got, res.Rejected, res.Reasons)
 	}
 }
+
+// A pull stores every fix of one package and CVE (the parser keeps them all) and findings reads them all: AlmaLinux 8's kernel fix of
+// CVE-2026-31431 comes from AlmaLinux's own advisory (553.121.1, marked AlmaOwn: a build of AlmaLinux's alone) and from its rebuild of
+// Red Hat's (553.123.1). The same rows pulled again change nothing.
+func TestRHELPullKeepsEveryFixOfAPackageAndCVE(t *testing.T) {
+	t.Parallel()
+	e, o := pullEnv(t)
+	e.only(almaOSVFeedID)
+	e.mirror(almaOSVFeedID, o.url("/AlmaLinux/all.zip"))
+	o.body("/AlmaLinux/all.zip", `"a1"`, string(almaRecords(t)))
+	e.loadKEV()
+	applyV(t, e.db, e.clock(), "cisa-kev", []Vuln{vuln("CVE-2026-31431", "Linux", "Kernel", "2026-11-06")}, false)
+	e.svc.Inventory = &distroInv{got: map[string]map[string]bool{DistroRHEL: {"kernel": true}}, rel: map[string]map[string]bool{DistroRHEL: {"8": true}}}
+	if err := e.svc.Fetch(t.Context(), almaOSVFeedID); err != nil {
+		t.Fatal(err)
+	}
+	fixes, err := e.svc.st.DistroFixes(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var kernel []DistroFix
+	for _, f := range fixes["CVE-2026-31431"] {
+		if f.Package == "kernel" {
+			kernel = append(kernel, f)
+		}
+	}
+	want := []DistroFix{
+		{Distro: DistroRHEL, Release: "8", Package: "kernel", CVE: "CVE-2026-31431", Status: DistroFixed, Fixed: "4.18.0-553.121.1.el8_10", AlmaOwn: true},
+		{Distro: DistroRHEL, Release: "8", Package: "kernel", CVE: "CVE-2026-31431", Status: DistroFixed, Fixed: "4.18.0-553.123.1.el8_10"},
+	}
+	if !slices.Equal(kernel, want) {
+		t.Fatalf("findings reads %+v, want %+v", kernel, want)
+	}
+	rows := rowsOf(t, e.db, "feeds_distro_fix")
+	res, err := ParseAlmaOSV(bytes.NewReader(almaRecords(t)), DistroWant{KEV: map[string]bool{"CVE-2026-31431": true}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var changed []string
+	write(t, e.db, func(tx *sql.Tx) error {
+		changed, _, err = applyDistro(t.Context(), tx, almaOSVFeedID, res.Rows)
+		return err
+	})
+	if len(changed) != 0 || rowsOf(t, e.db, "feeds_distro_fix") != rows || rows != len(res.Rows) {
+		t.Fatalf("the same rows again: changed %v, %d rows of %d", changed, rowsOf(t, e.db, "feeds_distro_fix"), len(res.Rows))
+	}
+}

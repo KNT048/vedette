@@ -80,7 +80,7 @@ func (a feedsInventory) NotAffected(ctx context.Context, cve, vendor, product st
 	now := time.Now()
 	fixes := make([]findings.DistroFix, len(distro)) // the release a person gave is read against the distribution's feed
 	for i, d := range distro {
-		fixes[i] = findings.DistroFix{Distro: d.Distro, Release: d.Release, Package: d.Package, Status: d.Status, Fixed: d.Fixed, Pro: d.Pro, Reason: d.Reason}
+		fixes[i] = findings.DistroFix{Distro: d.Distro, Release: d.Release, Package: d.Package, Status: d.Status, Fixed: d.Fixed, Pro: d.Pro, Reason: d.Reason, AlmaOwn: d.AlmaOwn}
 	}
 	for _, id := range ids {
 		d, ok, err := findingsInventory(a).MatchInput(ctx, id)
@@ -516,7 +516,7 @@ func (a findingsFeeds) ListedDistro(ctx context.Context, cves []string) (map[str
 	out := make(map[string][]findings.DistroFix, len(got))
 	for cve, ds := range got {
 		for _, d := range ds {
-			out[cve] = append(out[cve], findings.DistroFix{Distro: d.Distro, Release: d.Release, Package: d.Package, Status: d.Status, Fixed: d.Fixed, Pro: d.Pro, Reason: d.Reason})
+			out[cve] = append(out[cve], findings.DistroFix{Distro: d.Distro, Release: d.Release, Package: d.Package, Status: d.Status, Fixed: d.Fixed, Pro: d.Pro, Reason: d.Reason, AlmaOwn: d.AlmaOwn})
 		}
 	}
 	return out, nil
@@ -725,7 +725,7 @@ func (a findingsFeeds) readVulnsOf(ctx context.Context, only []string) ([]findin
 				Platforms: r.Platforms, Range: findings.VersionRange{StartIncl: r.StartIncl, StartExcl: r.StartExcl, EndIncl: r.EndIncl, EndExcl: r.EndExcl}})
 		}
 		for _, d := range distro[v.CVE] {
-			out[i].Distro = append(out[i].Distro, findings.DistroFix{Distro: d.Distro, Release: d.Release, Package: d.Package, Status: d.Status, Fixed: d.Fixed, Pro: d.Pro, Reason: d.Reason})
+			out[i].Distro = append(out[i].Distro, findings.DistroFix{Distro: d.Distro, Release: d.Release, Package: d.Package, Status: d.Status, Fixed: d.Fixed, Pro: d.Pro, Reason: d.Reason, AlmaOwn: d.AlmaOwn})
 		}
 		if t, err := time.Parse(time.DateOnly, v.DateAdded); err == nil { // an unreadable date stays zero: backlog, never news
 			out[i].DateAdded = t
@@ -1230,7 +1230,7 @@ func (a findingsFeeds) catalogueEntries(ctx context.Context, scope findings.Matc
 			v.EPSS = *e.EPSS
 		}
 		for _, d := range distro[cve] {
-			v.Distro = append(v.Distro, findings.DistroFix{Distro: d.Distro, Release: d.Release, Package: d.Package, Status: d.Status, Fixed: d.Fixed, Pro: d.Pro, Reason: d.Reason})
+			v.Distro = append(v.Distro, findings.DistroFix{Distro: d.Distro, Release: d.Release, Package: d.Package, Status: d.Status, Fixed: d.Fixed, Pro: d.Pro, Reason: d.Reason, AlmaOwn: d.AlmaOwn})
 		}
 		if len(v.Affected) > 0 || len(v.Distro) > 0 || pinSet[cve] || reached[cve] {
 			out = append(out, v)

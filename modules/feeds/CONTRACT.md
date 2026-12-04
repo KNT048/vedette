@@ -67,7 +67,11 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   skipped, and a package name or version rpm would not write (`rpmver`, with a release) drops that row only. Several advisories that
   fix one CVE in one package of one release leave a row each (a row is one fixed version: the unique index
   `feeds_distro_fix_uq` includes it): one CVE is fixed on several build lines of a package (module streams, a rebase inside the
-  release) and findings reads the installed build's own line. An advisory's kept rows are bounded as one CVE's are (20,000). An archive with no fixed version of a RHEL 8 or 9 package for any CVE fails the
+  release) and findings reads the installed build's own line; a pull stores, compares and replaces each of them (`distroKeyOf`: the
+  fixed version is part of a Red Hat family row's key, `TestRHELPullKeepsEveryFixOfAPackageAndCVE`). A fix of AlmaLinux's own advisory
+  (`ALSA-YYYY:A…`, also ALBA and ALEA: a build AlmaLinux made itself, often before Red Hat and with no `.alma` mark) is marked
+  (`DistroFix.AlmaOwn`, `feeds_distro_fix.alma_own`) unless one of AlmaLinux's rebuilds of Red Hat's advisories states the same build;
+  findings reads a marked row for AlmaLinux devices only (findings INV-14). An advisory's kept rows are bounded as one CVE's are (20,000). An archive with no fixed version of a RHEL 8 or 9 package for any CVE fails the
   pull (`TestParseRPMOSVFailsClosed`). Debian's open entries it will not fix in a security update (no DSA,
   postponed, ignored, unimportant, end-of-life) are kept with that reason (`feeds_distro_fix.reason`, `DistroReasons`), and so is
   Ubuntu's negligible, its lowest priority, read from the OSV record's own Ubuntu severity for a release's package with no fixed event

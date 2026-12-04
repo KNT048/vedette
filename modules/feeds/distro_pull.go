@@ -384,11 +384,21 @@ INTERSECT `+exploitedCVEsSQL+` ORDER BY cve`, sourceID)
 	return out, rows.Err()
 }
 
-type distroKey struct{ distro, release, pkg, cve string }
+// distroKey is one stored row of a distribution feed. A Red Hat family row is one fixed version (one CVE is fixed on several build lines
+// of one rpm package: module streams, a rebase inside the release, AlmaLinux's own build beside Red Hat's), so its key holds the fixed
+// version; the other distributions' parsers give one row per release, package and CVE, and their key holds none (fixed "").
+type distroKey struct{ distro, release, pkg, cve, fixed string }
+
+func distroKeyOf(distro, release, pkg, cve, fixed string) distroKey {
+	if distro != DistroRHEL {
+		fixed = ""
+	}
+	return distroKey{distro, release, pkg, cve, fixed}
+}
 
 type distroVal struct {
 	status, fixed, reason string
-	pro                   bool
+	pro, almaOwn          bool
 }
 
 // applyDistro replaces the rows of one distribution feed. changed lists the CVEs whose rows differ (added, removed or
@@ -396,19 +406,19 @@ type distroVal struct {
 // baseline: findings it closes or raises send no alert).
 func applyDistro(ctx context.Context, tx *sql.Tx, sourceID string, rows []DistroFix) (changed []string, first bool, err error) {
 	old := map[distroKey]distroVal{}
-	q, err := tx.QueryContext(ctx, `SELECT distro, release, package, cve, status, COALESCE(fixed_version, ''), pro, reason FROM feeds_distro_fix WHERE source_id = ?1
-UNION ALL SELECT distro, release, package, cve, '`+DistroTriage+`', '', 0, '' FROM feeds_distro_triage WHERE source_id = ?1`, sourceID)
+	q, err := tx.QueryContext(ctx, `SELECT distro, release, package, cve, status, COALESCE(fixed_version, ''), pro, reason, alma_own FROM feeds_distro_fix WHERE source_id = ?1
+UNION ALL SELECT distro, release, package, cve, '`+DistroTriage+`', '', 0, '', 0 FROM feeds_distro_triage WHERE source_id = ?1`, sourceID)
 	if err != nil {
 		return nil, false, fmt.Errorf("feeds: distro: %w", err)
 	}
 	for q.Next() {
 		var k distroKey
 		var v distroVal
-		if err := q.Scan(&k.distro, &k.release, &k.pkg, &k.cve, &v.status, &v.fixed, &v.pro, &v.reason); err != nil {
+		if err := q.Scan(&k.distro, &k.release, &k.pkg, &k.cve, &v.status, &v.fixed, &v.pro, &v.reason, &v.almaOwn); err != nil {
 			_ = q.Close()
 			return nil, false, fmt.Errorf("feeds: distro: %w", err)
 		}
-		old[k] = v
+		old[distroKeyOf(k.distro, k.release, k.pkg, k.cve, v.fixed)] = v
 	}
 	if err := errors.Join(q.Err(), q.Close()); err != nil {
 		return nil, false, fmt.Errorf("feeds: distro: %w", err)
@@ -421,12 +431,12 @@ UNION ALL SELECT distro, release, package, cve, '`+DistroTriage+`', '', 0, '' FR
 		}
 	}
 	for _, r := range rows {
-		k := distroKey{r.Distro, r.Release, r.Package, r.CVE}
+		k := distroKeyOf(r.Distro, r.Release, r.Package, r.CVE, r.Fixed)
 		if seen[k] { // the parsers give one row per key; a second is dropped rather than failing the pull
 			continue
 		}
 		seen[k] = true
-		v := distroVal{r.Status, r.Fixed, r.Reason, r.Pro}
+		v := distroVal{r.Status, r.Fixed, r.Reason, r.Pro, r.AlmaOwn}
 		if r.Status == DistroTriage { // its own table (a release rolled back never reads it): no fix, reason or channel kept
 			v = distroVal{status: DistroTriage}
 		}
@@ -444,8 +454,8 @@ UNION ALL SELECT distro, release, package, cve, '`+DistroTriage+`', '', 0, '' FR
 		if r.Status == DistroFixed {
 			fixed = r.Fixed
 		}
-		if _, err := tx.ExecContext(ctx, `INSERT INTO feeds_distro_fix (source_id, distro, release, package, cve, status, fixed_version, pro, reason) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-			sourceID, r.Distro, r.Release, r.Package, r.CVE, r.Status, fixed, r.Pro, r.Reason); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO feeds_distro_fix (source_id, distro, release, package, cve, status, fixed_version, pro, reason, alma_own) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			sourceID, r.Distro, r.Release, r.Package, r.CVE, r.Status, fixed, r.Pro, r.Reason, r.AlmaOwn); err != nil {
 			return nil, false, fmt.Errorf("feeds: distro: %w", err)
 		}
 	}
@@ -664,15 +674,15 @@ func (s *Store) DistroFixesFor(ctx context.Context, cves []string) (map[string][
 		if err != nil {
 			return nil, fmt.Errorf("feeds: read distro: %w", err)
 		}
-		rows, err := s.db.Reader().QueryContext(ctx, `SELECT d.distro, d.release, d.package, d.cve, d.status, d.fixed, d.pro, d.reason
+		rows, err := s.db.Reader().QueryContext(ctx, `SELECT d.distro, d.release, d.package, d.cve, d.status, d.fixed, d.pro, d.reason, d.alma_own
 FROM (`+distroRowsSQL+`) d JOIN feeds_source s ON s.id = d.source_id WHERE s.enabled = 1
-AND d.cve IN (SELECT value FROM json_each(?)) ORDER BY d.cve, d.distro, d.release, d.package, d.source_id`, string(part))
+AND d.cve IN (SELECT value FROM json_each(?)) ORDER BY d.cve, d.distro, d.release, d.package, d.source_id, d.fixed`, string(part))
 		if err != nil {
 			return nil, fmt.Errorf("feeds: read distro: %w", err)
 		}
 		for rows.Next() {
 			var f DistroFix
-			if err := rows.Scan(&f.Distro, &f.Release, &f.Package, &f.CVE, &f.Status, &f.Fixed, &f.Pro, &f.Reason); err != nil {
+			if err := rows.Scan(&f.Distro, &f.Release, &f.Package, &f.CVE, &f.Status, &f.Fixed, &f.Pro, &f.Reason, &f.AlmaOwn); err != nil {
 				_ = rows.Close()
 				return nil, fmt.Errorf("feeds: read distro: %w", err)
 			}
@@ -755,16 +765,16 @@ JOIN feeds_source s ON s.id = d.source_id WHERE s.enabled = 1`)
 
 // distroRowsSQL is every stored word of the distribution feeds as one row shape: feeds_distro_fix's statuses this release reads, and
 // feeds_distro_triage's rows as the status DistroTriage.
-const distroRowsSQL = `SELECT source_id, distro, release, package, cve, status, COALESCE(fixed_version, '') AS fixed, pro, reason FROM feeds_distro_fix
+const distroRowsSQL = `SELECT source_id, distro, release, package, cve, status, COALESCE(fixed_version, '') AS fixed, pro, reason, alma_own FROM feeds_distro_fix
 WHERE status IN ('fixed', 'not_affected', 'open')
-UNION ALL SELECT source_id, distro, release, package, cve, '` + DistroTriage + `', '', 0, '' FROM feeds_distro_triage`
+UNION ALL SELECT source_id, distro, release, package, cve, '` + DistroTriage + `', '', 0, '', 0 FROM feeds_distro_triage`
 
 // distroFixes reads DistroFixes, of one CVE when cve is not "".
 func (s *Store) distroFixes(ctx context.Context, cve string, only ...string) (map[string][]DistroFix, error) {
 	filter, args := onlyCVEs("d.cve", only)
-	rows, err := s.db.Reader().QueryContext(ctx, `SELECT d.distro, d.release, d.package, d.cve, d.status, d.fixed, d.pro, d.reason
+	rows, err := s.db.Reader().QueryContext(ctx, `SELECT d.distro, d.release, d.package, d.cve, d.status, d.fixed, d.pro, d.reason, d.alma_own
 FROM (`+distroRowsSQL+`) d JOIN feeds_source s ON s.id = d.source_id WHERE s.enabled = 1 AND d.cve IN (`+exploitedCVEsSQL+`)
-AND (? = '' OR d.cve = ?)`+filter+` ORDER BY d.cve, d.distro, d.release, d.package, d.source_id`, append([]any{cve, cve}, args...)...)
+AND (? = '' OR d.cve = ?)`+filter+` ORDER BY d.cve, d.distro, d.release, d.package, d.source_id, d.fixed`, append([]any{cve, cve}, args...)...)
 	if err != nil {
 		return nil, fmt.Errorf("feeds: read distro: %w", err)
 	}
@@ -772,7 +782,7 @@ AND (? = '' OR d.cve = ?)`+filter+` ORDER BY d.cve, d.distro, d.release, d.packa
 	out := map[string][]DistroFix{}
 	for rows.Next() {
 		var f DistroFix
-		if err := rows.Scan(&f.Distro, &f.Release, &f.Package, &f.CVE, &f.Status, &f.Fixed, &f.Pro, &f.Reason); err != nil {
+		if err := rows.Scan(&f.Distro, &f.Release, &f.Package, &f.CVE, &f.Status, &f.Fixed, &f.Pro, &f.Reason, &f.AlmaOwn); err != nil {
 			return nil, fmt.Errorf("feeds: read distro: %w", err)
 		}
 		out[f.CVE] = append(out[f.CVE], f)

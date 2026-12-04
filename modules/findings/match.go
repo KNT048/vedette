@@ -447,6 +447,9 @@ type DistroFix struct {
 	// the package for the release only in an Ubuntu Pro pocket, so its fix would come through Ubuntu Pro (status open)
 	Pro    bool
 	Reason string // status open from Debian: why no security update comes (feeds.DistroReason*), "" otherwise
+	// AlmaOwn: a fix of AlmaLinux's own advisory (feeds.DistroFix.AlmaOwn), a build AlmaLinux made itself: it decides AlmaLinux devices
+	// only, never a Red Hat Enterprise Linux or Rocky Linux package (chooseRPM)
+	AlmaOwn bool
 }
 
 // distroTriage is the status of a distribution's word "this CVE is being triaged for this package" (feeds.DistroTriage: Ubuntu's

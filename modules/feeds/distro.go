@@ -131,6 +131,11 @@ type DistroFix struct {
 	// tracks for the release only in an Ubuntu Pro pocket (esm-apps, esm-infra), whose fix would come through Ubuntu Pro (DistroOpen)
 	Pro    bool
 	Reason string // DistroOpen: why no security update comes (DistroReason*: Debian's reasons, Ubuntu's negligible), "" when one is expected
+	// AlmaOwn: the fix comes from AlmaLinux's own advisory ("ALSA-2026:A001", also ALBA and ALEA: an "A" before the number), a build
+	// AlmaLinux made before or beside Red Hat's (often with the same release form and no .alma mark): it is about AlmaLinux's packages
+	// alone, never a Red Hat Enterprise Linux or Rocky Linux build. AlmaLinux's rebuilds of Red Hat's advisories carry Red Hat's builds
+	// and are not marked.
+	AlmaOwn bool
 }
 
 // Why Debian publishes no security update for an entry it lists as affected (DistroFix.Reason, feeds_distro_fix.reason).
@@ -262,6 +267,8 @@ var (
 	// almaEntryRE is a file of OSV.dev's AlmaLinux all.zip: "ALSA-2024:0001.json" (also ALBA, ALEA), and AlmaLinux's own advisories
 	// published before Red Hat's, "ALSA-2026:A001.json".
 	almaEntryRE = regexp.MustCompile(`^(AL[SBE]A-[0-9]{4}:A?[0-9]{3,7})\.json$`)
+	// almaOwnRE is the id of an advisory of AlmaLinux's own (DistroFix.AlmaOwn): "ALSA-2026:A001".
+	almaOwnRE = regexp.MustCompile(`^AL[SBE]A-[0-9]{4}:A[0-9]`)
 	// almaEcosystemRE is the OSV ecosystem of an AlmaLinux major release: "AlmaLinux:9".
 	almaEcosystemRE = regexp.MustCompile(`^AlmaLinux:(8|9)$`)
 	// cveIDRE is a CVE id as feeds_distro_fix stores it.
@@ -737,12 +744,13 @@ type rpmOSV struct {
 	name      string         // "Red Hat", "AlmaLinux": in the error of an archive that names no package of a kept release
 	entry     *regexp.Regexp // a file of the archive; submatch 1 is the advisory, the record's id
 	ecosystem *regexp.Regexp // a kept ecosystem; submatch 1 is the major release
+	own       *regexp.Regexp // an advisory of the distribution's own builds (DistroFix.AlmaOwn); nil for Red Hat
 	limits    zipLimits
 }
 
 var (
 	redhatOSV = rpmOSV{name: "Red Hat Enterprise Linux", entry: redhatEntryRE, ecosystem: redhatEcosystemRE, limits: redhatZipLimits}
-	almaOSV   = rpmOSV{name: "AlmaLinux", entry: almaEntryRE, ecosystem: almaEcosystemRE, limits: almaZipLimits}
+	almaOSV   = rpmOSV{name: "AlmaLinux", entry: almaEntryRE, ecosystem: almaEcosystemRE, own: almaOwnRE, limits: almaZipLimits}
 )
 
 // rpmOSVRecord is what the rpm readers decode of an OSV record of an advisory: its CVEs are in upstream and related.
@@ -764,11 +772,14 @@ type rpmOSVRecord struct {
 	} `json:"affected"`
 }
 
-// cves is the record's CVEs, upstream and related together, each once; an id that is not a CVE ("GO-2024-2687") is left out.
+// cves is the record's CVEs, upstream and related together, each once, in their first order; an id that is not a CVE ("GO-2024-2687")
+// is left out.
 func (rec rpmOSVRecord) cves() []string {
 	var out []string
+	seen := map[string]bool{}
 	for _, c := range slices.Concat(rec.Upstream, rec.Related) {
-		if cveIDRE.MatchString(c) && !slices.Contains(out, c) {
+		if cveIDRE.MatchString(c) && !seen[c] {
+			seen[c] = true
 			out = append(out, c)
 		}
 	}
@@ -796,7 +807,8 @@ func ParseAlmaOSV(r io.Reader, want DistroWant) (DistroResult, error) {
 //
 // Several advisories can fix one CVE in one package of one release (module streams nodejs 16, 18 and 20; a rebase inside the release,
 // openssh 8.7p1 and 9.9p1 in RHEL 9; a later rebuild): each fix is a row, and findings reads the installed build's own line
-// (chooseRPM). An advisory's kept rows are bounded as one CVE's are (distroMaxRowsPerCVE).
+// (chooseRPM). An advisory's kept rows are bounded as one CVE's are (distroMaxRowsPerCVE). A row of AlmaLinux's own advisory is marked
+// (DistroFix.AlmaOwn) unless one of AlmaLinux's rebuilds of Red Hat's advisories states the same fix: then the build is Red Hat's.
 // An archive with no fixed version of a kept release's package for any CVE at all fails the pull (a format change never stores
 // nothing).
 func parseRPMOSV(r io.Reader, want DistroWant, src rpmOSV) (DistroResult, error) {
@@ -816,6 +828,7 @@ func parseRPMOSV(r io.Reader, want DistroWant, src rpmOSV) (DistroResult, error)
 			return nil
 		}
 		cves := rec.cves()
+		own := src.own != nil && src.own.MatchString(rec.ID)
 		type fix struct{ release, pkg, fixed string }
 		fixes := map[fix]bool{}
 		for _, a := range rec.Affected {
@@ -855,11 +868,16 @@ func parseRPMOSV(r io.Reader, want DistroWant, src rpmOSV) (DistroResult, error)
 					tl.reject(row, "%s: more than 20,000 rows", adv)
 					return nil
 				}
-				keep = append(keep, DistroFix{Distro: DistroRHEL, Release: f.release, Package: f.pkg, CVE: c, Status: DistroFixed, Fixed: f.fixed})
+				keep = append(keep, DistroFix{Distro: DistroRHEL, Release: f.release, Package: f.pkg, CVE: c, Status: DistroFixed, Fixed: f.fixed,
+					AlmaOwn: own})
 			}
 		}
 		for _, r := range keep { // every fix is kept: one CVE is fixed on several build lines of a package (findings reads the line)
-			got[key{r.Release, r.Package, r.CVE, r.Fixed}] = r
+			k := key{r.Release, r.Package, r.CVE, r.Fixed}
+			if old, ok := got[k]; ok && !old.AlmaOwn {
+				continue // a rebuild of Red Hat's advisory states this build: it is Red Hat's, whatever AlmaLinux's own advisory says
+			}
+			got[k] = r
 		}
 		tl.Accepted++
 		return nil

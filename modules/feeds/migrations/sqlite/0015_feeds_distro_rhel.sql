@@ -4,8 +4,10 @@
 -- SQLite rebuild (same columns, foreign key and CHECKs; no trigger, view or foreign key refers to it) and its two indexes are made
 -- again. One CVE can be fixed on several build lines of one rpm package (module streams, a rebase inside the release), so a row is
 -- one fixed version: the primary key becomes a unique index with the fixed version (no fixed version for a status that names none).
+-- alma_own marks a fix of AlmaLinux's own advisory (ALSA-YYYY:A...), a build AlmaLinux made itself: it speaks for AlmaLinux devices
+-- only, never for Red Hat Enterprise Linux or Rocky Linux ones; every other row keeps the default 0.
 -- Widening only: the previous release writes only values the new CHECK accepts, one row per release, package and CVE, with plain
--- INSERTs, so it still runs on this schema. Forward-only: there is no Down section.
+-- INSERTs naming their columns (alma_own takes its default), so it still runs on this schema. Forward-only: there is no Down section.
 CREATE TABLE feeds_distro_fix_new (
     source_id     TEXT    NOT NULL REFERENCES feeds_source (id) ON DELETE CASCADE,
     distro        TEXT    NOT NULL CHECK (distro IN ('ubuntu', 'debian', 'alpine', 'rhel')),
@@ -15,7 +17,8 @@ CREATE TABLE feeds_distro_fix_new (
     status        TEXT    NOT NULL CHECK (status IN ('fixed', 'not_affected', 'open')),
     fixed_version TEXT    CHECK ((status = 'fixed') = (fixed_version IS NOT NULL) AND (fixed_version IS NULL OR length(fixed_version) BETWEEN 1 AND 100)),
     pro           INTEGER NOT NULL DEFAULT 0 CHECK (pro IN (0, 1)),
-    reason        TEXT    NOT NULL DEFAULT ''
+    reason        TEXT    NOT NULL DEFAULT '',
+    alma_own      INTEGER NOT NULL DEFAULT 0 CHECK (alma_own IN (0, 1))
 );
 INSERT INTO feeds_distro_fix_new (source_id, distro, release, package, cve, status, fixed_version, pro, reason)
 SELECT source_id, distro, release, package, cve, status, fixed_version, pro, reason FROM feeds_distro_fix;

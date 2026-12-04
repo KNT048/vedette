@@ -50,58 +50,68 @@ func measure(fn func()) (time.Duration, uint64, uint64) {
 
 // A read of every finding with its history grows with all history ever written, not with what a caller needs. The service has no
 // such read: List and Findings need a device, and scan's questions (one CVE, a count) have narrow reads whose cost follows the
-// answer. The test seeds a box with a long history and fails when a narrow read allocates more than 2 MiB.
-func TestNarrowReadsDoNotReadTheWholeHistory(t *testing.T) {
-	for _, c := range []struct{ n, events int }{{6_700, 3}, {50_000, 5}} {
-		t.Run(fmt.Sprint(c.n), func(t *testing.T) {
-			e := newEnv(t)
-			seedHistory(t, e, c.n, c.events)
-			ctx := context.Background()
-			if _, err := e.svc.List(ctx, ""); err == nil {
-				t.Error("List with no device read the whole history")
-			}
-			if _, err := e.svc.Findings(ctx, ""); err == nil {
-				t.Error("Findings with no device read the whole history")
-			}
-			// seeded findings are all handled: nothing is open, one CVE has c.n/25 of them
-			reads := map[string]func() error{
-				"OpenFindingsOfCVE": func() error {
-					fs, err := e.svc.OpenFindingsOfCVE(ctx, "CVE-2024-01000")
-					if err == nil && len(fs) != 0 {
-						err = fmt.Errorf("%d open findings, want 0", len(fs))
-					}
-					return err
-				},
-				"FindingIDsOfCVE": func() error {
-					ids, err := e.svc.FindingIDsOfCVE(ctx, "CVE-2024-01000")
-					if err == nil && len(ids) != c.n/25 {
-						err = fmt.Errorf("%d ids, want %d", len(ids), c.n/25)
-					}
-					return err
-				},
-				"CheckCounts": func() error {
-					rows, open, err := e.svc.CheckCounts(ctx)
-					if err == nil && (len(rows) != 0 || len(open) != 0) {
-						err = fmt.Errorf("%d rows, %d devices with open findings, want none", len(rows), len(open))
-					}
-					return err
-				},
-			}
-			for name, read := range reads {
-				var rerr error
-				d, bytes, allocs := measure(func() { rerr = read() })
-				if rerr != nil {
-					t.Fatalf("%s: %v", name, rerr)
+// answer. The test seeds a box with a small and a five times larger history of closed findings and checks that what the narrow
+// reads allocate does not grow with the history: OpenFindingsOfCVE and CheckCounts answer "none open" in the same number of
+// allocations, and FindingIDsOfCVE allocates in proportion to the ids it returns, never to the events.
+func TestNarrowReadsDoNotGrowWithHistory(t *testing.T) {
+	const small, large, events = 100, 500, 2
+	allocs := map[string][2]uint64{}
+	for i, n := range []int{small, large} {
+		e := newEnv(t)
+		seedHistory(t, e, n, events)
+		ctx := context.Background()
+		if _, err := e.svc.List(ctx, ""); err == nil {
+			t.Error("List with no device read the whole history")
+		}
+		if _, err := e.svc.Findings(ctx, ""); err == nil {
+			t.Error("Findings with no device read the whole history")
+		}
+		// the seeded findings are all handled: nothing is open, and one CVE has n/25 of them
+		reads := map[string]func() error{
+			"OpenFindingsOfCVE": func() error {
+				fs, err := e.svc.OpenFindingsOfCVE(ctx, "CVE-2024-01000")
+				if err == nil && len(fs) != 0 {
+					err = fmt.Errorf("%d open findings, want 0", len(fs))
 				}
-				t.Logf("%s over %d findings x %d events: %v, %.2f MiB, %d allocs", name, c.n, c.events, d, float64(bytes)/(1<<20), allocs)
-				limit := uint64(2 << 20)
-				if name == "FindingIDsOfCVE" { // answers with c.n/25 ids
-					limit = 4 << 20
+				return err
+			},
+			"FindingIDsOfCVE": func() error {
+				ids, err := e.svc.FindingIDsOfCVE(ctx, "CVE-2024-01000")
+				if err == nil && len(ids) != n/25 {
+					err = fmt.Errorf("%d ids, want %d", len(ids), n/25)
 				}
-				if bytes > limit {
-					t.Errorf("%s allocated %.1f MiB", name, float64(bytes)/(1<<20))
+				return err
+			},
+			"CheckCounts": func() error {
+				rows, open, err := e.svc.CheckCounts(ctx)
+				if err == nil && (len(rows) != 0 || len(open) != 0) {
+					err = fmt.Errorf("%d rows, %d devices with open findings, want none", len(rows), len(open))
 				}
+				return err
+			},
+		}
+		for name, read := range reads {
+			var rerr error
+			_, _, mallocs := measure(func() { rerr = read() })
+			if rerr != nil {
+				t.Fatalf("%s: %v", name, rerr)
 			}
-		})
+			a := allocs[name]
+			a[i] = mallocs
+			allocs[name] = a
+		}
+	}
+	for _, name := range []string{"OpenFindingsOfCVE", "CheckCounts"} {
+		a := allocs[name]
+		t.Logf("%s: %d allocations at %d findings, %d at %d", name, a[0], small, a[1], large)
+		if a[1] > a[0]+20 {
+			t.Errorf("%s allocates %d at %d findings and %d at %d: it grows with the history", name, a[0], small, a[1], large)
+		}
+	}
+	// a few allocations per id at most, plus a fixed part: the events (3 per finding) are not read
+	a := allocs["FindingIDsOfCVE"]
+	t.Logf("FindingIDsOfCVE: %d allocations at %d findings, %d at %d", a[0], small, a[1], large)
+	if limit := uint64(4*(large/25) + 100); a[1] > limit {
+		t.Errorf("FindingIDsOfCVE allocates %d for %d ids (limit %d)", a[1], large/25, limit)
 	}
 }

@@ -12,7 +12,7 @@ import (
 // inv_asset with ON DELETE CASCADE, as "table.column": the reason it survives or the lifecycle hook that removes it. A person
 // who deletes a device expects what the box kept about it to go too, so a new device-keyed column fails this test until its
 // owner is named here, in review.
-var deviceColumnOwners = map[string]string{
+var deviceColumnOwners = map[string]string{ //nolint:gosec // G101 false positive: table.column names and prose, one of the tables is intake_agent_tokens
 	"core_connection.asset_id":        "the connection stays and is unlinked by conn's DeviceDeleted hook (set to NULL)",
 	"feeds_weekly_answer.device_id":   "the answer stays and is unlinked by feeds' DeviceDeleted hook (set to NULL)",
 	"ids_alert.dst_asset_id":          "an alert is evidence of what crossed the network and is kept; the foreign key ON DELETE SET NULL unlinks it",

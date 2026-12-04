@@ -390,3 +390,41 @@ func TestZapActive_APassWithoutTheDisruptiveRulesClosesNoIssueOfThem(t *testing.
 		t.Fatalf("%d issues of 40014 gone after a disruptive pass no longer found them, want 3", n)
 	}
 }
+
+// A CVE-specific active rule of ZAP (here 40045, Spring4Shell) makes an issue that carries its CVE, so the exploited check sees it: with
+// that CVE on the exploited list the scan that finds it alerts, and a passive alert of the same id carries no CVE.
+func TestZapActive_ACVERuleCarriesItsCVEAndAlerts(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	log := &alertLog{}
+	e.svc.cfg.Alert = log.send
+	e.svc.cfg.Exploited = onlyExploited("CVE-2022-22965")
+	w := e.wireActive(emptyReport)
+	id := e.committedIP(ipA).ID
+	e.acceptTerms(id, true)
+	if _, err := e.svc.Scan(e.ctx(), "admin@acme.example", id); err != nil { // the baseline: no alert
+		t.Fatal(err)
+	}
+	if len(log.all()) != 0 {
+		t.Fatalf("the baseline alerted: %+v", log.all())
+	}
+	w.active = func(page string) []byte {
+		return []byte(fmt.Sprintf(`{"site":[{"@name":%q,"alerts":[{"pluginid":"40045","alert":"Spring4Shell","riskcode":"3","confidence":"2","cweid":"94","instances":[{"uri":%q}]}]}]}`,
+			strings.TrimSuffix(page, "/"), page))
+	}
+	e.advance(ScanEvery)
+	if _, err := e.svc.Scan(e.ctx(), "admin@acme.example", id); err != nil {
+		t.Fatal(err)
+	}
+	if n := e.count(`SELECT count(*) FROM exp_issue WHERE engine = 'zap' AND key LIKE '40045@%' AND state = 'open' AND cves = '["CVE-2022-22965"]'`); n != 3 {
+		t.Fatalf("%d open issues of 40045 carry CVE-2022-22965, want one per page", n)
+	}
+	got := log.all()
+	if len(got) != 1 || got[0].Severity != AlertCritical || !strings.Contains(got[0].Text, "CVE-2022-22965") {
+		t.Fatalf("alerts: %+v", got)
+	}
+	// a passive alert is not an active rule's: no CVE
+	if rows := zapIssues([]WebFindingRow{{Site: "https://" + ipA, PluginID: "40045", Name: "x", Risk: "high", Pass: "passive"}}); len(rows) != 1 || len(rows[0].cves) != 0 {
+		t.Fatalf("passive: %+v", rows)
+	}
+}

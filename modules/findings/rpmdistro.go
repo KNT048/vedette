@@ -235,8 +235,9 @@ func chooseRPM(rows []DistroFix, osName, release, installed string) (DistroFix, 
 }
 
 // extendedSupport says a Red Hat Enterprise Linux box below every fix of its line may be pinned to an extended support minor release
-// (chooseRPM): the OS names its minor release, the installed build's el mark names one, and every fix's el mark names a later one than
-// both.
+// (chooseRPM): the OS names its minor release, the installed build's el mark names one (a z-stream build of that minor), and every fix
+// is of a later minor than both: its el mark names a later one, or it names none — a plain "elN" build above the installed z-stream build
+// is a later minor release's own build (a minor's z-stream builds carry everything up to that minor's release), not a fix of its stream.
 func extendedSupport(osName string, inst rpmver.EVR, fixes []*DistroFix) bool {
 	osMinor, ok1 := rhelMinor(osName)
 	m := rpmElMinorRE.FindStringSubmatch(inst.Release)
@@ -251,7 +252,7 @@ func extendedSupport(osName string, inst rpmver.EVR, fixes []*DistroFix) bool {
 		}
 		fm := rpmElMinorRE.FindStringSubmatch(fx.Release)
 		if fm == nil {
-			return false
+			continue // a later minor release's build
 		}
 		if n, _ := strconv.Atoi(fm[1]); n <= osMinor || n <= instMinor {
 			return false

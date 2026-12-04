@@ -408,6 +408,51 @@ func TestUpstreamDisplay_PreReleaseChannel(t *testing.T) {
 // architecture): dnf keeps several kernels installed, and every other kernel-core build is listed under its own name with its own full
 // version. An unknown running kernel, or one no installed build is, gives the lowest build, as every package. Wazuh's rpm rows (no arch
 // column) carry the agent's kernel too.
+// The Red Hat family's kernel flavours: the running flavour's running build is the Kernel row, whatever other flavours are installed.
+func TestMapRpmPackagesKernelFollowsTheRunningFlavour(t *testing.T) {
+	t.Parallel()
+	pkg := func(name, release, arch string) row {
+		return row{"name": name, "version": "5.14.0", "release": release, "arch": arch}
+	}
+	for _, c := range []struct {
+		name, running    string
+		rows             []row
+		wantPkg, wantVer string
+	}{
+		{"64k on aarch64", "5.14.0-427.13.1.el9_4.aarch64+64k",
+			[]row{pkg("kernel-64k-core", "427.13.1.el9_4", "aarch64"), pkg("kernel-core", "427.13.1.el9_4", "aarch64")}, "kernel-64k-core", "0:5.14.0-427.13.1.el9_4"},
+		{"real-time on RHEL 9", "5.14.0-427.13.1.el9_4.x86_64+rt",
+			[]row{pkg("kernel-core", "427.13.1.el9_4", "x86_64"), pkg("kernel-rt-core", "427.13.1.el9_4", "x86_64"), pkg("kernel-rt-core", "362.8.1.el9_3", "x86_64")}, "kernel-rt-core", "0:5.14.0-427.13.1.el9_4"},
+		{"real-time on RHEL 8: the flavour in the release", "4.18.0-553.22.1.rt7.363.el8_10.x86_64",
+			[]row{{"name": "kernel-core", "version": "4.18.0", "release": "553.16.1.el8_10", "arch": "x86_64"}, {"name": "kernel-rt-core", "version": "4.18.0", "release": "553.22.1.rt7.363.el8_10", "arch": "x86_64"}},
+			"kernel-rt-core", "0:4.18.0-553.22.1.rt7.363.el8_10"},
+		{"debug", "5.14.0-570.12.1.el9_6.x86_64+debug",
+			[]row{pkg("kernel-core", "570.12.1.el9_6", "x86_64"), pkg("kernel-debug-core", "570.12.1.el9_6", "x86_64")}, "kernel-debug-core", "0:5.14.0-570.12.1.el9_6"},
+		{"a unified kernel image", "5.14.0-570.12.1.el9_6.x86_64",
+			[]row{pkg("kernel-uki-virt", "570.12.1.el9_6", "x86_64"), pkg("kernel-core", "503.11.1.el9_5", "x86_64")}, "kernel-uki-virt", "0:5.14.0-570.12.1.el9_6"},
+		{"the plain flavour while a real-time build is installed", "5.14.0-427.13.1.el9_4.x86_64",
+			[]row{pkg("kernel-core", "427.13.1.el9_4", "x86_64"), pkg("kernel-rt-core", "427.13.1.el9_4", "x86_64")}, "kernel-core", "0:5.14.0-427.13.1.el9_4"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			rows := make([]row, len(c.rows))
+			for i, r := range c.rows {
+				rows[i] = maps.Clone(r)
+				rows[i]["kernel"] = c.running
+			}
+			items, _ := mapPackages(map[string][]row{"rpm_packages": rows}, 10)
+			var kernels []observe.Software
+			for _, it := range items {
+				if it.Product == "Kernel" {
+					kernels = append(kernels, it)
+				}
+			}
+			if len(kernels) != 1 || kernels[0].PkgSource != c.wantPkg || kernels[0].PkgVersion != c.wantVer {
+				t.Fatalf("%+v, want one Kernel row %s %s", items, c.wantPkg, c.wantVer)
+			}
+		})
+	}
+}
+
 func TestMapRpmPackagesKernelFollowsTheRunningKernel(t *testing.T) {
 	t.Parallel()
 	list := func(running string, order ...int) []row {

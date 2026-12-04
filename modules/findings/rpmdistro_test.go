@@ -97,6 +97,8 @@ func TestCoverage_RedHatFamilyPackagesAreDecidedByTheirData(t *testing.T) {
 	php81 := vuln("CVE-2026-61014", php, "8.3.0", true, fix("9", "php", "0:8.2.13-1.module+el9.4.0+20500+66666666"),
 		fix("9", "php", "0:8.1.27-1.module+el9.4.0+20501+77777777"))
 	mainline := vuln("CVE-2026-61015", linux, "6.20", true, fix("9", "kernel-core", "0:5.14.0-427.13.1.el9_4"))
+	plainMainline := vuln("CVE-2026-61016", linux, "6.20", true, fix("9", "kernel-core", "0:5.14.0-427.el9")) // a later minor's own build, no minor mark
+	ownMinor := vuln("CVE-2026-61017", linux, "6.20", true, fix("9", "kernel-core", "0:5.14.0-284.80.1.el9_2"), fix("9", "kernel-core", "0:5.14.0-427.el9"))
 
 	cases := []distroCase{
 		{name: "below Red Hat's fix: a finding", device: "r-92", sw: "s-glibc", vuln: looney, by: RangeDistro, affect: true},
@@ -127,6 +129,9 @@ func TestCoverage_RedHatFamilyPackagesAreDecidedByTheirData(t *testing.T) {
 		{name: "php 8.1's own fix decides php 8.1", device: "r-98", sw: "s-php", vuln: php81, by: RangeDistro, affect: true},
 		{name: "RHEL pinned to 9.2: a later minor's mainline fix gives no word", device: "h-92", sw: "s-kernel", vuln: mainline, cause: CauseDistroSilent,
 			detail: DistroOtherBuild},
+		{name: "RHEL pinned to 9.2: a later minor's plain build gives no word", device: "h-92", sw: "s-kernel", vuln: plainMainline, cause: CauseDistroSilent,
+			detail: DistroOtherBuild},
+		{name: "RHEL pinned to 9.2: a fix of its own minor decides", device: "h-92", sw: "s-kernel", vuln: ownMinor, by: RangeDistro, affect: true},
 		{name: "RHEL 9.4 with a 9.2 kernel: the mainline fix decides", device: "h-94", sw: "s-kernel", vuln: mainline, by: RangeDistro, affect: true},
 		{name: "Rocky 9.2: the mainline fix decides", device: "r-92k", sw: "s-kernel", vuln: mainline, by: RangeDistro, affect: true},
 	}

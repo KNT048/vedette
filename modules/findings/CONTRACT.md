@@ -941,9 +941,10 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   AlmaLinux build of its own (a row of AlmaLinux's own advisory, `DistroFix.AlmaOwn`, or a fix with the `.alma` mark) speaks for
   devices whose OS names AlmaLinux only (`rhelName`), never a Red Hat Enterprise Linux or Rocky Linux package. On Red Hat Enterprise
   Linux a pair whose OS minor release and installed build's el mark (`el9_2`) are both below every fix of its line (each of a later
-  minor's mainline stream) is `distro_other_build`, not a finding: the box may be pinned to an EUS/AUS stream the feeds do not read
+  minor's mainline stream: its el mark names a later minor, or none — a plain `el9` build above the installed z-stream build is a later
+  minor release's own build) is `distro_other_build`, not a finding: the box may be pinned to an EUS/AUS stream the feeds do not read
   (`extendedSupport`; a mainline box that stopped updating at that minor release is asked too); Rocky Linux and AlmaLinux are judged by
-  the mainline fixes. A kernel counts by its Kernel row alone (`distroData.kernelRule`, intake's running kernel-core build): every other
+  the mainline fixes. A kernel counts by its Kernel row alone (`distroData.kernelRule`, intake's running build of the running flavour's core package: kernel-core, kernel-rt-core, kernel-64k-core, kernel-debug-core, kernel-uki-virt, …): every other
   package of the kernel's source (kernel, kernel-*, perf, bpftool and the kernel's other tools: `rpmKernelPart`) is a part, never
   matched, as on Ubuntu and Debian (whose rule reads source packages, `kernelSource`, so Debian's kernel-wedge is no part); no restart
   hint is given on rpm (`installedKernel` reads Ubuntu's and Debian's images only); `TestRHELKernelOnceOnTheRunningKernel`. A build

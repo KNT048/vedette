@@ -1,7 +1,10 @@
 package findings
 
 import (
+	"slices"
+	"strings"
 	"testing"
+	"time"
 )
 
 // The class of Red Hat family packages, through the whole pass: an agent's rpm row on Red Hat Enterprise Linux, Rocky Linux or
@@ -41,7 +44,21 @@ func TestCoverage_RedHatFamilyPackagesAreDecidedByTheirData(t *testing.T) {
 		pkg("s-nginx", "F5", "nginx", "1.26.3", "2:1.26.3-9.module+el9.8.0+40235+8be1317a.2", "nginx", ""),
 		pkg("s-old", "Acme", "libfoo", "1.2", "0:1.2-30.el8", "libfoo", ""),
 	}}
-	devices := []Asset{r92, r99, a99, cs9, r7, r94, r98}
+	r98.Software = append(r98.Software, pkg("s-php", "PHP", "PHP", "8.1.14", "0:8.1.14-1.module+el9.2.0+15000+abcdef02", "php", ""))
+	kernel := func(full string) Software {
+		return Software{ID: "s-kernel", Display: "Kernel", Vendor: "Linux", Product: "Kernel", Version: "5.14.0", Source: "agent", Packaged: true,
+			PkgVersion: full, PkgSource: "kernel-core"}
+	}
+	kernel8 := kernel("0:4.18.0-553.121.1.el8_10")
+	kernel8.Version = "4.18.0"
+	rocky8 := Asset{ID: "r-8", Name: "rocky8", OS: "Rocky Linux release 8.10 (Green Obsidian)", Software: []Software{kernel8}}
+	alma8 := Asset{ID: "a-8", Name: "alma8", OS: "AlmaLinux release 8.10 (Cerulean Leopard)", Software: []Software{kernel8}}
+	rhel8 := Asset{ID: "h-8", Name: "rhel8", OS: "Red Hat Enterprise Linux release 8.10 (Ootpa)", Software: []Software{kernel8}}
+	eus := kernel("0:5.14.0-284.70.1.el9_2")
+	rhel92 := Asset{ID: "h-92", Name: "rhel92", OS: "Red Hat Enterprise Linux release 9.2 (Plow)", Software: []Software{eus}}
+	rhel94 := Asset{ID: "h-94", Name: "rhel94", OS: "Red Hat Enterprise Linux release 9.4 (Plow)", Software: []Software{eus}}
+	rocky92 := Asset{ID: "r-92k", Name: "rocky92k", OS: "Rocky Linux release 9.2 (Blue Onyx)", Software: []Software{eus}}
+	devices := []Asset{r92, r99, a99, cs9, r7, r94, r98, rocky8, alma8, rhel8, rhel92, rhel94, rocky92}
 
 	vuln := func(cve, cpe, end string, on bool, rows ...DistroFix) Vuln {
 		v := Vuln{CVE: cve, NVDAnswered: true, Origin: RangeNVD, Affected: []Affected{{CPE: cpe, Range: VersionRange{EndExcl: end}}}, Distro: rows,
@@ -68,6 +85,18 @@ func TestCoverage_RedHatFamilyPackagesAreDecidedByTheirData(t *testing.T) {
 	rebase := vuln("CVE-2026-61007", ssh, "10.3", true, fix("9", "openssh-server", "0:8.7p1-49.el9_7"), fix("9", "openssh-server", "0:9.9p1-7.el9_8"))
 	moduleIDs := vuln("CVE-2026-61008", nginx, "1.27.0", true, fix("9", "nginx", "2:1.26.3-9.module+el9.8.0+24845+a897661e.4"))
 	leftover := vuln("CVE-2026-61009", foo, "1.3", true, fix("9", "libfoo", "0:1.2-5.el9_2"))
+	const linux, php = "cpe:2.3:o:linux:linux_kernel:*:*:*:*:*:*:*:*", "cpe:2.3:a:php:php:*:*:*:*:*:*:*:*"
+	// AlmaLinux's own kernel fix (ALSA-2026:A001: no .alma mark) before Red Hat's 553.123.1
+	almaFirst := fix("8", "kernel-core", "4.18.0-553.121.1.el8_10")
+	almaFirst.AlmaOwn = true
+	almaOwn := vuln("CVE-2026-31431", linux, "6.20", true, almaFirst, fix("8", "kernel-core", "4.18.0-553.123.1.el8_10"))
+	almaOwnOnly := vuln("CVE-2026-61010", linux, "6.20", true, almaFirst)
+	stream18 := vuln("CVE-2026-61011", node, "22.0.0", true, fix("9", "nodejs", "1:18.20.4-1.module+el9.4.0+21000+44444444"))
+	stream22 := vuln("CVE-2026-61012", node, "23.0.0", true, fix("9", "nodejs", "1:22.11.0-1.module+el9.5.0+22000+55555555"))
+	php82 := vuln("CVE-2026-61013", php, "8.3.0", true, fix("9", "php", "0:8.2.13-1.module+el9.4.0+20500+66666666"))
+	php81 := vuln("CVE-2026-61014", php, "8.3.0", true, fix("9", "php", "0:8.2.13-1.module+el9.4.0+20500+66666666"),
+		fix("9", "php", "0:8.1.27-1.module+el9.4.0+20501+77777777"))
+	mainline := vuln("CVE-2026-61015", linux, "6.20", true, fix("9", "kernel-core", "0:5.14.0-427.13.1.el9_4"))
 
 	cases := []distroCase{
 		{name: "below Red Hat's fix: a finding", device: "r-92", sw: "s-glibc", vuln: looney, by: RangeDistro, affect: true},
@@ -88,6 +117,18 @@ func TestCoverage_RedHatFamilyPackagesAreDecidedByTheirData(t *testing.T) {
 		{name: "an rpm row with no full version: asked for it, not NVD's range", device: "r-94", sw: "s-glibc", vuln: looney, cause: CauseVersionNeeded, detail: UndecidedPackage},
 		{name: "CentOS Stream: no data", device: "c-9", sw: "s-glibc", vuln: looney, cause: CauseDistroSilent, detail: DistroNoData},
 		{name: "RHEL 7: no data", device: "r-7", sw: "s-glibc", vuln: looney, cause: CauseDistroSilent, detail: DistroNoData},
+		{name: "AlmaLinux's own earlier fix never decides a Rocky kernel", device: "r-8", sw: "s-kernel", vuln: almaOwn, by: RangeDistro, affect: true},
+		{name: "AlmaLinux's own earlier fix never decides a RHEL kernel", device: "h-8", sw: "s-kernel", vuln: almaOwn, by: RangeDistro, affect: true},
+		{name: "AlmaLinux's own earlier fix decides an AlmaLinux kernel", device: "a-8", sw: "s-kernel", vuln: almaOwn, by: RangeDistro},
+		{name: "only AlmaLinux's own fix: no word on Rocky", device: "r-8", sw: "s-kernel", vuln: almaOwnOnly, cause: CauseDistroSilent, detail: DistroOtherBuild},
+		{name: "the 18 stream's fix never fixes a 20 stream build", device: "r-98", sw: "s-node", vuln: stream18, cause: CauseDistroSilent, detail: DistroOtherBuild},
+		{name: "the 22 stream's fix never opens on an 18 stream build", device: "r-92", sw: "s-node", vuln: stream22, cause: CauseDistroSilent, detail: DistroOtherBuild},
+		{name: "php 8.2's fix never opens on php 8.1", device: "r-98", sw: "s-php", vuln: php82, cause: CauseDistroSilent, detail: DistroOtherBuild},
+		{name: "php 8.1's own fix decides php 8.1", device: "r-98", sw: "s-php", vuln: php81, by: RangeDistro, affect: true},
+		{name: "RHEL pinned to 9.2: a later minor's mainline fix gives no word", device: "h-92", sw: "s-kernel", vuln: mainline, cause: CauseDistroSilent,
+			detail: DistroOtherBuild},
+		{name: "RHEL 9.4 with a 9.2 kernel: the mainline fix decides", device: "h-94", sw: "s-kernel", vuln: mainline, by: RangeDistro, affect: true},
+		{name: "Rocky 9.2: the mainline fix decides", device: "r-92k", sw: "s-kernel", vuln: mainline, by: RangeDistro, affect: true},
 	}
 	seen := map[string]bool{}
 	var vulns []Vuln
@@ -157,10 +198,65 @@ func TestRPMDistro_Reads(t *testing.T) {
 	for _, c := range []struct {
 		a, b string
 		want int
-	}{{"0:2.34-60.el9_2.7", "2.34-60.el9_2.7.alma.1", 0}, {"0:2.34-60.el9_2.7.alma.1", "0:2.34-60.el9_2.7.alma.2", -1},
+	}{{"0:2.34-60.el9_2.7.alma.1", "2.34-60.el9_2.7", 0}, {"0:2.34-60.el9_2.7", "2.34-60.el9_2.7.alma.1", -1},
+		{"0:2.34-60.el9_2.7.alma.1", "0:2.34-60.el9_2.7.alma.2", -1},
 		{"0:2.34-60.el9", "0:2.34-60.el9_2.7", -1}, {"0:2.34-231.el9_7.2", "0:2.34-60.el9_2.7", 1}} {
 		if got, ok := rpmCompare(c.a, c.b); !ok || got != c.want {
 			t.Errorf("%s vs %s: %d %v, want %d", c.a, c.b, got, ok, c.want)
 		}
+	}
+}
+
+// A Red Hat family kernel is judged once per CVE, on its Kernel row (intake makes it the running kernel's kernel-core build): dnf keeps
+// three kernels installed, each as kernel, kernel-core, kernel-modules and kernel-modules-core of its own build, and every kernel
+// advisory lists tens of binary packages of the kernel's source under the one fix, so every package of the kernel's source but the
+// Kernel row is a part of a kernel, never matched on its own. A Debian package named kernel-* is not a part.
+func TestRHELKernelOnceOnTheRunningKernel(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	const osName = "Rocky Linux release 9.6 (Blue Onyx)"
+	const running, kept = "0:5.14.0-570.12.1.el9_6", "0:5.14.0-503.11.1.el9_5"
+	pkg := func(name, full string) Software {
+		return Software{ID: "s-" + name, Display: name, Vendor: name, Product: name, Version: "5.14.0", Source: "agent", Packaged: true, PkgVersion: full, PkgSource: name}
+	}
+	kernel := Software{ID: "s-kernel", Display: "Kernel", Vendor: "Linux", Product: "Kernel", Version: "5.14.0", Source: "agent", Packaged: true,
+		PkgVersion: running, PkgSource: "kernel-core", KevKeys: []string{"linux|kernel"}}
+	a := Asset{ID: "a", Name: "rocky96", OS: osName, AgentOS: osName, Software: []Software{kernel,
+		pkg("kernel-core", kept), pkg("kernel", kept), pkg("kernel-modules", kept), pkg("kernel-modules-core", kept),
+		pkg("kernel-tools", running), pkg("kernel-tools-libs", running), pkg("perf", running), pkg("bpftool", "0:7.5.0-570.12.1.el9_6"),
+		pkg("glibc", "0:2.34-168.el9_6.14"),
+	}}
+	vuln := func(cve, fixed string) Vuln {
+		v := Vuln{CVE: cve, Vendor: "Linux", Product: "Kernel", NVDAnswered: true, DistroOn: map[string]bool{DistroRHEL: true}}
+		for _, p := range []string{"kernel", "kernel-core", "kernel-modules", "kernel-modules-core", "kernel-tools", "kernel-tools-libs", "perf"} {
+			v.Distro = append(v.Distro, DistroFix{Distro: DistroRHEL, Release: "9", Package: p, Status: "fixed", Fixed: fixed})
+		}
+		v.Distro = append(v.Distro, DistroFix{Distro: DistroRHEL, Release: "9", Package: "bpftool", Status: "fixed", Fixed: "0:7.5.0-" + strings.SplitN(fixed, "-", 2)[1]})
+		return v
+	}
+
+	// fixed in a build below the running one: nothing, whatever the older kernels kept
+	below := vuln("CVE-2026-90011", "0:5.14.0-570.5.1.el9_6")
+	if res := MatchAsset(a, []Vuln{below}, nil, now); len(res.New)+len(res.Existing) != 0 {
+		t.Fatalf("fixed below the running kernel: new %+v", res.New)
+	}
+	// fixed only above the running build: one finding, on the Kernel row, an update to install (no restart hint on rpm)
+	above := vuln("CVE-2026-90012", "0:5.14.0-570.17.1.el9_6")
+	m := onlyMatch(t, "fixed above the running kernel", MatchAsset(a, []Vuln{above}, nil, now))
+	if m.SoftwareID != kernel.ID {
+		t.Fatalf("fixed above the running kernel: on %s", m.SoftwareID)
+	}
+	if f := FixOf(a, kernel, above); f.Kind != FixDistroUpdate || f.Version != "0:5.14.0-570.17.1.el9_6" {
+		t.Fatalf("fix %+v", f)
+	}
+	if d, rel, pkgs := DevicePackages(a); d != DistroRHEL || rel != "9" || !slices.Equal(pkgs, []string{"glibc", "kernel-core"}) {
+		t.Fatalf("device packages %s %s %v", d, rel, pkgs)
+	}
+	// Debian's kernel-wedge is no part of a kernel
+	deb := Asset{ID: "d", Name: "deb", OS: "Debian GNU/Linux 13 (trixie)", AgentOS: "Debian GNU/Linux 13 (trixie)", Software: []Software{
+		{ID: "s-kw", Display: "kernel-wedge", Vendor: "kernel-wedge", Product: "kernel-wedge", Version: "2.105", Source: "agent", Packaged: true,
+			PkgVersion: "2.105", PkgSource: "kernel-wedge"}}}
+	if sws := deviceSoftware(deb); len(sws) != 1 {
+		t.Fatalf("Debian kernel-wedge: %+v", sws)
 	}
 }

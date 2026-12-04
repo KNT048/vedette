@@ -3,6 +3,8 @@ package findings
 import (
 	"cmp"
 	"regexp"
+	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/knt048/vedette/core/rpmver"
@@ -19,6 +21,7 @@ const DistroRHEL = "rhel"
 var (
 	rhelFamilyRE = regexp.MustCompile(`(?i)\b(red ?hat enterprise linux|rhel|rocky ?linux|almalinux)\b`)
 	rhelMajorRE  = regexp.MustCompile(`(?i)\b(?:red ?hat enterprise linux|rhel|rocky ?linux|almalinux)\b\D{0,40}?\b([0-9]{1,2})(?:\.[0-9]+)*\b`)
+	rhelMinorRE  = regexp.MustCompile(`(?i)\b(?:red ?hat enterprise linux|rhel|rocky ?linux|almalinux)\b\D{0,40}?\b[0-9]{1,2}\.([0-9]{1,2})\b`)
 	// rpmOwnRE is the mark the distribution's own builds carry in their release ("60.el9_2.7", "1.module+el9.2.0+1234+abcd", "3.el8");
 	// a release without it is another builder's package, judged as its upstream product.
 	rpmOwnRE = regexp.MustCompile(`(?i)(^|[._+])el[0-9]+([._+]|$)`)
@@ -35,6 +38,17 @@ func rhelRelease(osName string) string {
 		return ""
 	}
 	return m[1]
+}
+
+// rhelMinor is the minor release of a Red Hat family OS name ("2" of "Red Hat Enterprise Linux release 9.2 (Plow)"); ok is false when
+// the name gives none.
+func rhelMinor(osName string) (int, bool) {
+	m := rhelMinorRE.FindStringSubmatch(osName)
+	if m == nil {
+		return 0, false
+	}
+	n, err := strconv.Atoi(m[1])
+	return n, err == nil
 }
 
 // rpmRelease is an rpm package's full version "epoch:version-release" as the data compares it; "" when it is none.
@@ -74,14 +88,14 @@ func rpmUpstream(_, ver string) bool {
 // rpmModule says the release is a module stream's build.
 func rpmModule(ver string) bool { return rpmModuleRE.MatchString(ver) }
 
-// rpmCompare orders two rpm releases as builds of one line: without AlmaLinux's rebuild mark when only one of them carries it (an
-// AlmaLinux package "2.34-60.el9_2.7.alma.1" is Red Hat's "2.34-60.el9_2.7" rebuilt), and, for two module stream builds, without the
-// build id and context hash each builder counts on its own ("…module+el9.8.0+40235+8be1317a.2" from Rocky, "…+24845+a897661e.4" from
-// Red Hat: rpmModuleKey).
+// rpmCompare orders an installed rpm release a against a fixed one b, as builds of one line: AlmaLinux's rebuild mark compared away when
+// only a carries it (an AlmaLinux package "2.34-60.el9_2.7.alma.1" is Red Hat's fix "2.34-60.el9_2.7" rebuilt), and, for two module
+// stream builds, without the build id and context hash each builder counts on its own ("…module+el9.8.0+40235+8be1317a.2" from Rocky,
+// "…+24845+a897661e.4" from Red Hat: rpmModuleKey). A fix only b's mark names is AlmaLinux's own build on top of the plain one
+// ("2.34-60.el9_2.7.alma.1" can patch what "2.34-60.el9_2.7" lacks), so the two compare in rpm's order: the plain build is below it.
 func rpmCompare(a, b string) (int, bool) {
-	ma, mb := almaMarkRE.MatchString(a), almaMarkRE.MatchString(b)
-	if ma != mb {
-		a, b = almaMarkRE.ReplaceAllString(a, ""), almaMarkRE.ReplaceAllString(b, "")
+	if almaMarkRE.MatchString(a) && !almaMarkRE.MatchString(b) {
+		a = almaMarkRE.ReplaceAllString(a, "")
 	}
 	if rpmModule(a) && rpmModule(b) {
 		a, b = rpmModuleKey(a), rpmModuleKey(b)
@@ -97,6 +111,10 @@ func rpmModuleKey(v string) string { return rpmModuleBuildRE.ReplaceAllString(v,
 
 // rpmElRE is the major release a build's el mark names ("el9" of "60.el9_2.7", of "module+el9.2.0").
 var rpmElRE = regexp.MustCompile(`(?i)(?:^|[._+])el([0-9]+)`)
+
+// rpmElMinorRE is the minor release a build's el mark names ("2" of "284.70.1.el9_2", of "1.module+el9.2.0+1234+abcd"; "10" of
+// "553.el8_10"); a plain "3.el9" names none.
+var rpmElMinorRE = regexp.MustCompile(`(?i)(?:^|[._+])el[0-9]+[._]([0-9]+)`)
 
 // rpmLine is how close a fix's build line is to the installed one: the leading version components they share, twice, and one more
 // when the whole version is the same and so is the release's first number (a minor release's z-stream: "60.el9_2.x" is not
@@ -118,15 +136,46 @@ func rpmLine(installed, fixed rpmver.EVR) int {
 	return score
 }
 
-// chooseRPM is the row that decides an installed rpm build on the device's major release. Red Hat's and AlmaLinux's records each state
-// the first fixed build of an advisory ("introduced 0, fixed F"), and one CVE can be fixed on several build lines of one package: a
-// module stream's (nodejs 16, 18, 20), a rebase inside the release (openssh 8.7p1 and 9.9p1 in RHEL 9), a minor release's z-stream.
-// Only the fixes of the installed build's own line decide it (the most leading version components shared, rpmLine): at or above any of
-// them it is fixed, below every one of them it is affected with the lowest; a module stream's build and a plain one are other builds
-// (rpmModule). An AlmaLinux build of its own (the .alma mark) speaks for AlmaLinux's packages only: AlmaLinux sometimes fixes before
-// Red Hat in a build Red Hat never made. A build whose el mark names another major release (an el8 package left on RHEL 9) is not
-// about the release's rows. ok is false when no fix applies.
-func chooseRPM(rows []DistroFix, release, installed string) (DistroFix, bool) {
+// rpmMajorStreams are the packages whose module streams are named by the major version alone (nodejs:18 ships 18.14 to 18.20,
+// postgresql:13 13.x, redis:6 6.0 and 6.2), by the binary package name or its prefix before a hyphen (nodejs-devel, postgresql-server).
+// Every other module's stream is the major.minor its builds carry (php:8.1, ruby:3.1, nginx:1.22, mariadb:10.5, mysql:8.0, perl:5.32;
+// postgresql 9.6's stream is 9.6).
+var rpmMajorStreams = map[string]bool{"nodejs": true, "postgresql": true, "redis": true}
+
+// rpmStream is the module stream an installed module build of package pkg belongs to, as its version's leading components: the major
+// for rpmMajorStreams (but postgresql below 10, whose streams were major.minor), else major.minor. A stream that rolls to newer
+// versions (container-tools:rhel8) has no such number: its builds of another minor are another stream here, so a fix on them gives no
+// word (a question), never a verdict.
+func rpmStream(pkg string, v rpmver.EVR) []string {
+	parts := strings.Split(v.Version, ".")
+	n := 2
+	base, _, _ := strings.Cut(strings.ToLower(pkg), "-")
+	if rpmMajorStreams[base] {
+		n = 1
+		if base == "postgresql" && len(parts[0]) < 2 {
+			n = 2
+		}
+	}
+	return parts[:min(n, len(parts))]
+}
+
+// chooseRPM is the row that decides an installed rpm build on the device's major release (osName is the device's OS). Red Hat's and
+// AlmaLinux's records each state the first fixed build of an advisory ("introduced 0, fixed F"), and one CVE can be fixed on several
+// build lines of one package: a module stream's (nodejs 16, 18, 20), a rebase inside the release (openssh 8.7p1 and 9.9p1 in RHEL 9),
+// a minor release's z-stream. Only the fixes of the installed build's own line decide it (the most leading version components
+// shared, rpmLine): at or above any of them it is fixed, below every one of them it is affected with the lowest. A module stream's
+// build and a plain one are other builds (rpmModule), and a module build is decided by the fixes of its own stream only (rpmStream):
+// nodejs 20's build is never fixed by the 18 stream's fix, nor affected by the 22 stream's; no fix of the stream is no word.
+// AlmaLinux's own builds (a row of AlmaLinux's own advisory, DistroFix.AlmaOwn, or a fix with the .alma mark) speak for AlmaLinux
+// devices only, by the device's OS: AlmaLinux sometimes fixes before Red Hat in a build Red Hat never made, often with no .alma mark
+// ("4.18.0-553.121.1.el8_10" before Red Hat's 553.123.1), which a Rocky Linux or Red Hat Enterprise Linux kernel at 553.121.1 does not
+// carry. A build whose el mark names another major release (an el8 package left on RHEL 9) is not about the release's rows. On Red Hat
+// Enterprise Linux a box pinned to an extended support minor release (EUS, AUS: "release 9.2", kernel "284.70.1.el9_2") is served by
+// streams the feeds do not read, so when the OS's minor release and the installed build's both lie below every fix of its line (each
+// of a later minor's mainline stream, "427.x.el9_4"), there is no word (a question), never a finding of the mainline fix: the cost is
+// that a mainline box which stopped updating at that minor release is asked about too instead of given a finding. Rocky Linux and
+// AlmaLinux have no such streams on their mainline repositories. ok is false when no fix applies.
+func chooseRPM(rows []DistroFix, osName, release, installed string) (DistroFix, bool) {
 	inst, ok := rpmver.Parse(rpmModuleKey(almaMarkRE.ReplaceAllString(installed, "")))
 	if !ok {
 		return DistroFix{}, false
@@ -134,18 +183,28 @@ func chooseRPM(rows []DistroFix, release, installed string) (DistroFix, bool) {
 	if m := rpmElRE.FindStringSubmatch(inst.Release); m != nil && m[1] != release {
 		return DistroFix{}, false
 	}
-	alma := almaMarkRE.MatchString(installed)
+	name := rhelName(osName)
+	module := rpmModule(installed)
+	var stream []string
 	var cands []*DistroFix
 	best := -1
 	for i := range rows {
 		f := &rows[i]
-		if f.Release != release || f.Status != "fixed" || f.Fixed == "" || rpmModule(f.Fixed) != rpmModule(installed) ||
-			!alma && almaMarkRE.MatchString(f.Fixed) {
+		if f.Release != release || f.Status != "fixed" || f.Fixed == "" || rpmModule(f.Fixed) != module ||
+			name != "AlmaLinux" && (f.AlmaOwn || almaMarkRE.MatchString(f.Fixed)) {
 			continue
 		}
 		fx, ok := rpmver.Parse(rpmModuleKey(almaMarkRE.ReplaceAllString(f.Fixed, "")))
 		if !ok {
 			continue
+		}
+		if module {
+			if stream == nil {
+				stream = rpmStream(f.Package, inst)
+			}
+			if fs := strings.Split(fx.Version, "."); len(fs) < len(stream) || !slices.Equal(fs[:len(stream)], stream) {
+				continue // another stream's fix
+			}
 		}
 		switch l := rpmLine(inst, fx); {
 		case l > best:
@@ -169,10 +228,36 @@ func chooseRPM(rows []DistroFix, release, installed string) (DistroFix, bool) {
 			low = f
 		}
 	}
-	if low == nil {
+	if low == nil || name == "Red Hat Enterprise Linux" && extendedSupport(osName, inst, cands) {
 		return DistroFix{}, false
 	}
 	return *low, true
+}
+
+// extendedSupport says a Red Hat Enterprise Linux box below every fix of its line may be pinned to an extended support minor release
+// (chooseRPM): the OS names its minor release, the installed build's el mark names one, and every fix's el mark names a later one than
+// both.
+func extendedSupport(osName string, inst rpmver.EVR, fixes []*DistroFix) bool {
+	osMinor, ok1 := rhelMinor(osName)
+	m := rpmElMinorRE.FindStringSubmatch(inst.Release)
+	if !ok1 || m == nil {
+		return false
+	}
+	instMinor, _ := strconv.Atoi(m[1])
+	for _, f := range fixes {
+		fx, ok := rpmver.Parse(f.Fixed)
+		if !ok {
+			return false
+		}
+		fm := rpmElMinorRE.FindStringSubmatch(fx.Release)
+		if fm == nil {
+			return false
+		}
+		if n, _ := strconv.Atoi(fm[1]); n <= osMinor || n <= instMinor {
+			return false
+		}
+	}
+	return len(fixes) > 0
 }
 
 // rhelName is how a finding names the device's distribution ("Rocky Linux", "AlmaLinux", "Red Hat Enterprise Linux").
@@ -189,11 +274,24 @@ func rhelName(osName string) string {
 	return ""
 }
 
+// rpmKernelTools are the binary packages of a Red Hat kernel's source that are not named kernel-*: its userspace tools and libraries,
+// listed in every kernel advisory under the kernel's fix.
+var rpmKernelTools = map[string]bool{"bpftool": true, "perf": true, "python3-perf": true, "libperf": true, "libperf-devel": true, "rtla": true,
+	"rv": true}
+
+// rpmKernelPart says a binary rpm package (as agent-intake writes PkgSource on rpm: the package's own name) is built from the kernel's
+// source: kernel, kernel-* (core, modules, modules-core, modules-extra, tools, tools-libs, headers, devel, …) and rpmKernelTools. On a
+// device of the Red Hat family every such row but the Kernel row is a part of a kernel (distroData.kernelPart). kernel-firmware is not
+// built by Red Hat's kernel source (linux-firmware ships it).
+func rpmKernelPart(pkg string) bool {
+	return pkg == "kernel" || strings.HasPrefix(pkg, "kernel-") && pkg != "kernel-firmware" || rpmKernelTools[pkg]
+}
+
 var rhelData = &distroData{id: DistroRHEL, name: "Red Hat Enterprise Linux",
 	is: func(o string) bool {
 		return linuxDistro(o) == DistroRHEL && rhelFamilyRE.MatchString(o) && rhelRelease(o) != ""
 	},
-	os: func(a Asset) string { return a.OS }, rel: rhelRelease, silenceAsks: true,
+	os: func(a Asset) string { return a.OS }, rel: rhelRelease, silenceAsks: true, kernelRule: true,
 	pkgOf: rpmPkgOf, release: rpmRelease, source: func(src string) string { return src },
 	own:      func(_, ver string, _ bool) bool { return rpmOwn(ver) },
 	upstream: rpmUpstream,

@@ -275,7 +275,7 @@ func TestDistroNoFix_TheReasonOfEitherFileIsKept(t *testing.T) {
 	osv := vex
 	osv.Reason = "negligible"
 	for _, rows := range [][]DistroFix{{osv, vex}, {vex, osv}} {
-		if f, ok := chooseInRelease(rows, "26.04", "2.1.0-1ubuntu2"); !ok || f.Reason != "negligible" {
+		if f, ok := chooseInRelease(rows, "", "26.04", "2.1.0-1ubuntu2"); !ok || f.Reason != "negligible" {
 			t.Errorf("%+v: chose %+v", rows, f)
 		}
 	}

@@ -40,7 +40,7 @@ type distroData struct {
 	// affected or will not fix (Red Hat's OSV records), so its silence is common and says nothing: a pair it has no word on is asked,
 	// never judged by NVD's upstream ranges (awaitingDistro), also while its feeds are off or not loaded (distro_no_data).
 	silenceAsks bool
-	kernelRule  bool // apt keeps older kernels' packages installed: only the running kernel's count (distroRows)
+	kernelRule  bool // apt and dnf keep older kernels' packages installed: only the running kernel's count (distroRows, kernelPart)
 	// pkgOf is the package release and source package of a row the data may decide: an agent's package row, or a package release a
 	// person gave. ok is false for any other row.
 	pkgOf func(s Software, osName string) (ver, src string, ok bool)
@@ -60,9 +60,9 @@ type distroData struct {
 	applies func(pkg, release, installed, fixed string) bool
 	// compare orders two releases; ok is false when either cannot be read.
 	compare func(a, b string) (int, bool)
-	// choose is the row of a CVE (among its rows of the package) that decides the installed release on the device's release; ok is
-	// false when the data has no word on it there.
-	choose func(rows []DistroFix, release, installed string) (DistroFix, bool)
+	// choose is the row of a CVE (among its rows of the package) that decides the installed release on the device's release (osName:
+	// the device's OS, as os gives it); ok is false when the data has no word on it there.
+	choose func(rows []DistroFix, osName, release, installed string) (DistroFix, bool)
 }
 
 func debCompare(a, b string) (int, bool) {
@@ -262,7 +262,7 @@ func apkPkgOf(s Software, _ string) (string, string, bool) {
 // else "being triaged", else "open" (no fix yet). A stated triage outranks "open": Ubuntu's OSV file writes a release with no fixed
 // event for "needed", "deferred" and "needs triage" alike, while its VEX file names the triage, and Debian never states both. A "not
 // affected" stated only for an Ubuntu Pro pocket never outranks the public release's own "open": the two differ, so it stays affected.
-func chooseInRelease(rows []DistroFix, release, _ string) (DistroFix, bool) {
+func chooseInRelease(rows []DistroFix, _, release, _ string) (DistroFix, bool) {
 	var fix, na, triage, open *DistroFix
 	for i := range rows {
 		f := &rows[i]
@@ -304,7 +304,7 @@ func chooseInRelease(rows []DistroFix, release, _ string) (DistroFix, bool) {
 // A package release ("-rN") counts within its branch only: another branch's fix is chosen only when the release's upstream version is
 // older than the fix's (it is below it), so it never proves the package fixed; with no row of the device's branch that decides, Alpine
 // has no word on it and NVD's upstream ranges judge it (upstreamJudges).
-func chooseAlpine(rows []DistroFix, osBranch, installed string) (DistroFix, bool) {
+func chooseAlpine(rows []DistroFix, _, osBranch, installed string) (DistroFix, bool) {
 	releases := map[string]string{}
 	fixed, na := map[string]DistroFix{}, map[string]DistroFix{}
 	for _, f := range rows {

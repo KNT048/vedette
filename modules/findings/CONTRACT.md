@@ -931,13 +931,23 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   `TestCoverage_EveryDistributionPackagePairIsDecidedOrNamed`. The Red Hat family (`rpmdistro.go`, distro id `rhel`, release the
   major "8" or "9") reads Red Hat's and AlmaLinux's fixed releases (feeds `redhat-osv`, `alma-osv`) for an agent's rpm row (its full
   version `epoch:version-release` and binary package name), compared in rpm's order (`core/rpmver`; AlmaLinux's rebuild mark
-  `.alma[.N]` compared away when only the installed build carries it; two module builds without the build id and context hash each
-  builder counts on its own, `rpmModuleKey`). One CVE can be fixed on several build lines of a package (module streams, a rebase
-  inside the release, a minor release's z-stream): only the fixes of the installed build's own line decide it (`chooseRPM`,
-  `rpmLine`: the most leading version components shared, then the release's first number): at or above any of them is not affected,
-  below every one is a finding naming the lowest. A module stream's build and a plain one are other builds; an AlmaLinux build of its
-  own (`.alma`) speaks for AlmaLinux's packages only; a build whose el mark names another major release (an el8 package left on RHEL
-  9) is not about the release's rows; a release without the distribution's el mark is another builder's, judged as its upstream product. Its data lists fixes only and
+  `.alma[.N]` compared away when only the installed build carries it, while a fix only the mark names is above the plain build:
+  `rpmCompare`; two module builds without the build id and context hash each builder counts on its own, `rpmModuleKey`). One CVE can
+  be fixed on several build lines of a package (module streams, a rebase inside the release, a minor release's z-stream): only the
+  fixes of the installed build's own line decide it (`chooseRPM`, `rpmLine`: the most leading version components shared, then the
+  release's first number): at or above any of them is not affected, below every one is a finding naming the lowest. A module stream's
+  build and a plain one are other builds, and a module build is decided by its own stream's fixes only (`rpmStream`: the major for
+  nodejs, postgresql 10 and later and redis, else major.minor: php 8.1, ruby 3.1); no fix of its stream is `distro_other_build`. An
+  AlmaLinux build of its own (a row of AlmaLinux's own advisory, `DistroFix.AlmaOwn`, or a fix with the `.alma` mark) speaks for
+  devices whose OS names AlmaLinux only (`rhelName`), never a Red Hat Enterprise Linux or Rocky Linux package. On Red Hat Enterprise
+  Linux a pair whose OS minor release and installed build's el mark (`el9_2`) are both below every fix of its line (each of a later
+  minor's mainline stream) is `distro_other_build`, not a finding: the box may be pinned to an EUS/AUS stream the feeds do not read
+  (`extendedSupport`; a mainline box that stopped updating at that minor release is asked too); Rocky Linux and AlmaLinux are judged by
+  the mainline fixes. A kernel counts by its Kernel row alone (`distroData.kernelRule`, intake's running kernel-core build): every other
+  package of the kernel's source (kernel, kernel-*, perf, bpftool and the kernel's other tools: `rpmKernelPart`) is a part, never
+  matched, as on Ubuntu and Debian (whose rule reads source packages, `kernelSource`, so Debian's kernel-wedge is no part); no restart
+  hint is given on rpm (`installedKernel` reads Ubuntu's and Debian's images only); `TestRHELKernelOnceOnTheRunningKernel`. A build
+  whose el mark names another major release (an el8 package left on RHEL 9) is not about the release's rows; a release without the distribution's el mark is another builder's, judged as its upstream product. Its data lists fixes only and
   leaves out what Red Hat states not affected or will not fix, so its silence decides nothing (`distroData.silenceAsks`): such a pair
   is asked (`distro_not_listed`, `distro_other_build`; `distro_no_data` while its feeds are off or empty), never NVD's suspected
   finding (`awaitingDistro`) as on Ubuntu and Debian; `TestCoverage_RedHatFamilyPackagesAreDecidedByTheirData`. The closing gate reads

@@ -102,14 +102,14 @@ var exportPolicy = map[string]tablePolicy{
 	"feeds_fix_history":      {skipAll: true, skip: "cve vendor product fix stated_at"},                                                                                                                                               // Public days NVD first stated each fix, pulled again
 	"feeds_fix_history_read": {skipAll: true, skip: "cve read_at fixes covers failed retry_at"},                                                                                                                                       // When each CVE's NVD change history was read
 	"feeds_kev":              {export: "cve list source_id vendor product name description required_action date_added due_date ransomware announced_at updated_at", json: "links"},
-	"feeds_nvd_cursor":       {skipAll: true, skip: "selector url mode win_from win_to until next_index total"},        // Where an unfinished pull goes on
-	"feeds_signal":           {export: "cve kind source first_seen stored_at last_seen qualifies url", json: "detail"}, // Why a CVE is urgent and since when: the box's own first sightings
-	"feeds_distro_fix":       {export: "source_id distro release package cve status fixed_version pro reason"},         // Public Ubuntu/Debian data
-	"feeds_distro_triage":    {export: "source_id distro release package cve"},                                         // Public Ubuntu/Debian data: a CVE still being triaged
-	"feeds_epss":             {skipAll: true, skip: "cve epss percentile gen"},                                         // FIRST's public scores of every CVE (400,000 rows), pulled again daily
-	"feeds_epss_baseline":    {skipAll: true, skip: "id url count score_date"},                                         // The yardstick of the next EPSS file and FIRST's day of the scores
-	"feeds_winrel":           {export: "build server product display line ga ga_rev"},                                  // The Windows releases Microsoft lists; kept so a restore reads the same builds
-	"feeds_winrel_update":    {export: "build server rev kb day hotpatch"},                                             // The monthly Windows updates Microsoft lists; kept so a restore names the same target builds
+	"feeds_nvd_cursor":       {skipAll: true, skip: "selector url mode win_from win_to until next_index total"},         // Where an unfinished pull goes on
+	"feeds_signal":           {export: "cve kind source first_seen stored_at last_seen qualifies url", json: "detail"},  // Why a CVE is urgent and since when: the box's own first sightings
+	"feeds_distro_fix":       {export: "source_id distro release package cve status fixed_version pro reason alma_own"}, // Public distribution data
+	"feeds_distro_triage":    {export: "source_id distro release package cve"},                                          // Public Ubuntu/Debian data: a CVE still being triaged
+	"feeds_epss":             {skipAll: true, skip: "cve epss percentile gen"},                                          // FIRST's public scores of every CVE (400,000 rows), pulled again daily
+	"feeds_epss_baseline":    {skipAll: true, skip: "id url count score_date"},                                          // The yardstick of the next EPSS file and FIRST's day of the scores
+	"feeds_winrel":           {export: "build server product display line ga ga_rev"},                                   // The Windows releases Microsoft lists; kept so a restore reads the same builds
+	"feeds_winrel_update":    {export: "build server rev kb day hotpatch"},                                              // The monthly Windows updates Microsoft lists; kept so a restore names the same target builds
 	"feeds_fetch_log":        {export: "id source_id started_at finished_at status records_accepted records_rejected error bytes etag last_modified", json: "reject_reasons"},
 	"feeds_ioc":              {skipAll: true, skip: "id type value first_seen last_seen"},         // Indicator lists the box pulls again (a third party's list, such as Spamhaus DROP, is never redistributed)
 	"feeds_ioc_source":       {skipAll: true, skip: "ioc_id source_id last_seen confidence seen"}, // Which feed lists which indicator: pulled again with the lists

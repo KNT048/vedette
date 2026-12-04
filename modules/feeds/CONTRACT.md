@@ -37,13 +37,15 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   ignored cursor, an empty page, fewer entries than `total_documents`, more than 500 pages) fails the pull and keeps the rows
   loaded before. A refused key (401, 403), a rate limit (429, with VulnCheck's `Retry-After`) and a plan without the list (402)
   each say so in the feed's error.
-- **INV-22** After its first fill, a distribution feed is pulled only while a device runs that distribution (Alpine: only with an
-  Alpine device at all).
+- **INV-22** After its first fill, a distribution feed is pulled only while a device runs that distribution. alpine-osv, redhat-osv
+  and alma-osv (`statedOnly`) are pulled only while a device's agent, SNMP answer or a person states the distribution (Alpine;
+  Red Hat Enterprise Linux, Rocky Linux or AlmaLinux for the two rpm feeds), with no first fill, and never when the inventory cannot
+  be read (`TestAlpinePullOnlyWhileADeviceStatesAlpine`, `TestRHELPullOnlyWhileADeviceStatesRHEL`).
 - **INV-22a** A distribution feed keeps, for every CVE of the CISA list, the distribution's stated word fixed, not affected, "affected, no
   fix yet" (`open`) and "being triaged" (`under_investigation`: Ubuntu VEX's under_investigation, Debian's undetermined), and for the
   catalogue's CVEs the match pass reads (the tier CVEs: every CVE of the catalogue the reporting window does not set aside, `tierCVEs`,
   `TestDistroTierCVEsAreTheCVEsTheMatcherReads`) the same words for the source packages and releases the devices run (`DistroWant`,
-  `DistroLister`: Alpine every branch); ubuntu-osv and debian-tracker keep those packages' rows of every release
+  `DistroLister`: Alpine every branch; RHEL the binary rpm packages, case kept, of the devices' major releases); ubuntu-osv and debian-tracker keep those packages' rows of every release
   (`DistroWant.EveryRelease`) and ubuntu-vex of the devices' releases and every newer one (`DistroWant.Since`), with its affected and under-investigation words of every release (`DistroWant.Unfixed`, `TestParseUbuntuVEXKeepsEveryReleasesUnfixedWord`), so findings sees every
   release the data lists for a CVE and package (findings INV-14r, `TestDistroWant_KeepsEveryReleaseOfTheDevicesPackages`). ubuntu-vex reads its statements through one table of OpenVEX statuses (`vexStatuses`; another
   status rejects the CVE file), of a plain release and of the release's Ubuntu Pro pockets esm-apps and esm-infra (`Pro` set: the word
@@ -56,8 +58,21 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   "not affected". Every CVE a feed that is on states anything about for a device's package, whatever the status (fixed, not affected,
   open, being triaged), reaches findings' match pass (`DistroCVEs`, `TestDistroCVEs_EveryStatedStatusReachesTheMatchPass`): a CVE only
   the distribution lists for the package is a pair all the same. Findings reads them all (`DistroFixes`, `DistroFixesFor`) and judges a package the
-  distribution built by that word alone while the distribution's feed of fixed and affected rows (debian-tracker, ubuntu-osv; never
-  ubuntu-vex) is on (`DistroOn`: on and loaded, or loading). Debian's open entries it will not fix in a security update (no DSA,
+  distribution built by that word alone while the distribution's feed of fixed and affected rows (debian-tracker, ubuntu-osv,
+  redhat-osv or alma-osv; never ubuntu-vex or alpine-osv) is on (`DistroOn`: on and loaded, or loading). redhat-osv and alma-osv
+  read OSV.dev's archives of advisories (one record per RHSA/RHBA/RHEA or ALSA/ALBA/ALEA, its CVEs in `upstream` and `related`) and
+  keep, under distro `rhel` and the major release ("8", "9"), each binary package's fixed epoch:version-release as written
+  (`ParseRedHatOSV`, `ParseAlmaOSV`): only the mainline streams of RHEL 8 and 9 (`Red Hat:enterprise_linux:<8|9>::<stream>`) and
+  AlmaLinux 8 and 9 are read (extended support streams, RHEL 10 and other products are skipped, not rejected), debug packages are
+  skipped, and a package name or version rpm would not write (`rpmver`, with a release) drops that row only. Several advisories that
+  fix one CVE in one package of one release leave a row each (a row is one fixed version: the unique index
+  `feeds_distro_fix_uq` includes it): one CVE is fixed on several build lines of a package (module streams, a rebase inside the
+  release) and findings reads the installed build's own line; a pull stores, compares and replaces each of them (`distroKeyOf`: the
+  fixed version is part of a Red Hat family row's key, `TestRHELPullKeepsEveryFixOfAPackageAndCVE`). A fix of AlmaLinux's own advisory
+  (`ALSA-YYYY:A…`, also ALBA and ALEA: a build AlmaLinux made itself, often before Red Hat and with no `.alma` mark) is marked
+  (`DistroFix.AlmaOwn`, `feeds_distro_fix.alma_own`) unless one of AlmaLinux's rebuilds of Red Hat's advisories states the same build;
+  findings reads a marked row for AlmaLinux devices only (findings INV-14). An advisory's kept rows are bounded as one CVE's are (20,000). An archive with no fixed version of a RHEL 8 or 9 package for any CVE fails the
+  pull (`TestParseRPMOSVFailsClosed`). Debian's open entries it will not fix in a security update (no DSA,
   postponed, ignored, unimportant, end-of-life) are kept with that reason (`feeds_distro_fix.reason`, `DistroReasons`), and so is
   Ubuntu's negligible, its lowest priority, read from the OSV record's own Ubuntu severity for a release's package with no fixed event
   (`TestParseUbuntuOSV_NegligibleIsTheReasonOfAPackageWithNoFix`). The readers of the exploited lists' entries (`DistroFixes`,
@@ -467,7 +482,8 @@ IDs are stable (code comments cite them); a retired ID is not reused.
 | `feeds.ranges.updated` | affected versions, distribution fixes or Windows releases changed | inventory (findings match pass for the CVEs named; every device on the first fill) |
 | `feeds.sync.baseline` | the first fill of an exploited list | inventory (re-match every device as a baseline, so notify does not alert per CVE) |
 
-Feeds listens to inventory's device discovered/updated events only to wake the Alpine feed for the first Alpine device.
+Feeds listens to inventory's device discovered/updated events only to wake the feeds fetched only while a device states their
+distribution (`statedOnly`: alpine-osv; redhat-osv and alma-osv) for the first such device.
 
 ## Dependencies
 

@@ -404,6 +404,118 @@ func TestUpstreamDisplay_PreReleaseChannel(t *testing.T) {
 	}
 }
 
+// On the Red Hat family the Kernel row is the running kernel's kernel-core build (column "kernel": uname's release, with or without the
+// architecture): dnf keeps several kernels installed, and every other kernel-core build is listed under its own name with its own full
+// version. An unknown running kernel, or one no installed build is, gives the lowest build, as every package. Wazuh's rpm rows (no arch
+// column) carry the agent's kernel too.
+// The Red Hat family's kernel flavours: the running flavour's running build is the Kernel row, whatever other flavours are installed.
+func TestMapRpmPackagesKernelFollowsTheRunningFlavour(t *testing.T) {
+	t.Parallel()
+	pkg := func(name, release, arch string) row {
+		return row{"name": name, "version": "5.14.0", "release": release, "arch": arch}
+	}
+	for _, c := range []struct {
+		name, running    string
+		rows             []row
+		wantPkg, wantVer string
+	}{
+		{"64k on aarch64", "5.14.0-427.13.1.el9_4.aarch64+64k",
+			[]row{pkg("kernel-64k-core", "427.13.1.el9_4", "aarch64"), pkg("kernel-core", "427.13.1.el9_4", "aarch64")}, "kernel-64k-core", "0:5.14.0-427.13.1.el9_4"},
+		{"real-time on RHEL 9", "5.14.0-427.13.1.el9_4.x86_64+rt",
+			[]row{pkg("kernel-core", "427.13.1.el9_4", "x86_64"), pkg("kernel-rt-core", "427.13.1.el9_4", "x86_64"), pkg("kernel-rt-core", "362.8.1.el9_3", "x86_64")}, "kernel-rt-core", "0:5.14.0-427.13.1.el9_4"},
+		{"real-time on RHEL 8: the flavour in the release", "4.18.0-553.22.1.rt7.363.el8_10.x86_64",
+			[]row{{"name": "kernel-core", "version": "4.18.0", "release": "553.16.1.el8_10", "arch": "x86_64"}, {"name": "kernel-rt-core", "version": "4.18.0", "release": "553.22.1.rt7.363.el8_10", "arch": "x86_64"}},
+			"kernel-rt-core", "0:4.18.0-553.22.1.rt7.363.el8_10"},
+		{"debug", "5.14.0-570.12.1.el9_6.x86_64+debug",
+			[]row{pkg("kernel-core", "570.12.1.el9_6", "x86_64"), pkg("kernel-debug-core", "570.12.1.el9_6", "x86_64")}, "kernel-debug-core", "0:5.14.0-570.12.1.el9_6"},
+		{"a unified kernel image", "5.14.0-570.12.1.el9_6.x86_64",
+			[]row{pkg("kernel-uki-virt", "570.12.1.el9_6", "x86_64"), pkg("kernel-core", "503.11.1.el9_5", "x86_64")}, "kernel-uki-virt", "0:5.14.0-570.12.1.el9_6"},
+		{"the plain flavour while a real-time build is installed", "5.14.0-427.13.1.el9_4.x86_64",
+			[]row{pkg("kernel-core", "427.13.1.el9_4", "x86_64"), pkg("kernel-rt-core", "427.13.1.el9_4", "x86_64")}, "kernel-core", "0:5.14.0-427.13.1.el9_4"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			rows := make([]row, len(c.rows))
+			for i, r := range c.rows {
+				rows[i] = maps.Clone(r)
+				rows[i]["kernel"] = c.running
+			}
+			items, _ := mapPackages(map[string][]row{"rpm_packages": rows}, 10)
+			var kernels []observe.Software
+			for _, it := range items {
+				if it.Product == "Kernel" {
+					kernels = append(kernels, it)
+				}
+			}
+			if len(kernels) != 1 || kernels[0].PkgSource != c.wantPkg || kernels[0].PkgVersion != c.wantVer {
+				t.Fatalf("%+v, want one Kernel row %s %s", items, c.wantPkg, c.wantVer)
+			}
+		})
+	}
+}
+
+func TestMapRpmPackagesKernelFollowsTheRunningKernel(t *testing.T) {
+	t.Parallel()
+	list := func(running string, order ...int) []row {
+		all := []row{
+			{"name": "kernel-core", "version": "5.14.0", "release": "503.11.1.el9_5", "arch": "x86_64"},
+			{"name": "kernel-core", "version": "5.14.0", "release": "570.12.1.el9_6", "arch": "x86_64"},
+		}
+		var out []row
+		for _, i := range order {
+			r := maps.Clone(all[i])
+			if running != "" {
+				r["kernel"] = running
+			}
+			out = append(out, r)
+		}
+		return out
+	}
+	for _, c := range []struct {
+		running, want, other string
+	}{
+		{"5.14.0-570.12.1.el9_6.x86_64", "0:5.14.0-570.12.1.el9_6", "0:5.14.0-503.11.1.el9_5"},
+		{"5.14.0-503.11.1.el9_5.x86_64", "0:5.14.0-503.11.1.el9_5", "0:5.14.0-570.12.1.el9_6"},
+		{"5.14.0-570.12.1.el9_6", "0:5.14.0-570.12.1.el9_6", "0:5.14.0-503.11.1.el9_5"},
+		{"5.14.0-570.12.1.el9_6.aarch64", "0:5.14.0-503.11.1.el9_5", ""}, // another architecture's build: not installed, the lowest
+		{"", "0:5.14.0-503.11.1.el9_5", ""},                              // not known: the lowest
+		{"5.14.0-611.5.1.el9_7.x86_64", "0:5.14.0-503.11.1.el9_5", ""},   // a kernel no installed build is: the lowest
+	} {
+		for _, order := range [][]int{{0, 1}, {1, 0}} {
+			items, _ := mapPackages(map[string][]row{"rpm_packages": list(c.running, order...)}, 10)
+			var kernels, own []observe.Software
+			for _, it := range items {
+				if it.Product == "Kernel" {
+					kernels = append(kernels, it)
+				} else {
+					own = append(own, it)
+				}
+			}
+			if len(kernels) != 1 || kernels[0].PkgVersion != c.want || kernels[0].PkgSource != "kernel-core" {
+				t.Fatalf("running %q, order %v: %+v, want one Kernel row at %s", c.running, order, items, c.want)
+			}
+			if c.other == "" && len(own) != 0 || c.other != "" && (len(own) != 1 || own[0].Product != "kernel-core" || own[0].PkgVersion != c.other ||
+				own[0].PkgSource != "kernel-core" || !own[0].Packaged) {
+				t.Fatalf("running %q, order %v: the other build %+v, want kernel-core at %q", c.running, order, own, c.other)
+			}
+		}
+	}
+	snaps := wazuhSnaps([]wzPackage{{Name: "kernel-core", Version: "5.14.0-503.11.1.el9_5", Format: "rpm"},
+		{Name: "kernel-core", Version: "5.14.0-570.12.1.el9_6", Format: "rpm"}}, "5.14.0-570.12.1.el9_6.x86_64")
+	items, _ := mapPackages(snaps, 10)
+	if i := slices.IndexFunc(items, func(s observe.Software) bool { return s.Product == "Kernel" }); len(items) != 2 || i < 0 ||
+		items[i].PkgVersion != "0:5.14.0-570.12.1.el9_6" {
+		t.Fatalf("wazuh rows: %+v", items)
+	}
+	if snaps := wazuhSnaps([]wzPackage{{Name: "glibc", Version: "2.34-60.el9_2.7", Format: "rpm"}}, ""); snaps["rpm_packages"][0]["kernel"] != "" {
+		t.Fatalf("an unknown kernel is no column: %+v", snaps)
+	}
+	// osquery: ingest puts the node's running kernel on the rpm rows as on the deb rows
+	in := map[string][]row{"rpm_packages": {{"name": "kernel-core", "version": "5.14.0", "release": "570.12.1.el9_6"}}}
+	if out := withKernel(in, "5.14.0-570.12.1.el9_6.x86_64"); out["rpm_packages"][0]["kernel"] != "5.14.0-570.12.1.el9_6.x86_64" || in["rpm_packages"][0]["kernel"] != "" {
+		t.Fatalf("withKernel: %+v (input %+v)", out, in)
+	}
+}
+
 // A Wazuh rpm package ("[epoch:]version-release" in one field, the rpm Vendor tag apart) gives the same row as osquery's rpm_packages:
 // its full version, its binary package name and who built it.
 func TestWazuhRpmRowsCarryFullVersionAndVendor(t *testing.T) {

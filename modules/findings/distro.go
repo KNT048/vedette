@@ -116,6 +116,8 @@ func DistroSource(name string) string {
 		return "Debian Security Tracker"
 	case "Alpine Linux":
 		return "Alpine Linux security database"
+	case "Red Hat Enterprise Linux":
+		return "Red Hat security data (© Red Hat, Inc., CC BY 4.0) and AlmaLinux errata, via OSV.dev" // the attribution CC BY asks for (THIRD_PARTY_NOTICES.md)
 	}
 	return "Ubuntu security data"
 }
@@ -169,7 +171,7 @@ func distroRows(a Asset) (d *distroData, release string, pkgs []string) {
 	}
 	for _, s := range a.Software {
 		_, src, ok := d.pkgOf(s, osName)
-		if !ok || d.kernelRule && kernelPart(s) {
+		if !ok || d.kernelPart(s) {
 			continue
 		}
 		pkgs = append(pkgs, d.source(src))
@@ -191,6 +193,12 @@ func distroRows(a Asset) (d *distroData, release string, pkgs []string) {
 //
 // Ubuntu's own OVAL checks of kernel CVEs compare the running kernel (uname), not the installed packages; listing a CVE once per ABI
 // package multiplies one flaw by every package of every installed kernel.
+//
+// The Red Hat family does the same under one name per package: dnf keeps three kernels installed (installonly_limit), each as
+// kernel, kernel-core, kernel-modules, kernel-modules-core and kernel-modules-extra of its own build, and every kernel advisory lists
+// 30 to 56 binary packages of the kernel's source (kernel-tools, kernel-headers, perf, bpftool, …) under the one fix. Intake makes the
+// Kernel row the running kernel's kernel-core build; every other package of the kernel's source is a part (rpmKernelPart). No restart
+// hint is given there: installedKernel reads Ubuntu's and Debian's image names only.
 
 // isKernelRow says the row is the Linux kernel itself (the catalogue's Kernel product, NVD's linux_kernel).
 func isKernelRow(s Software) bool {
@@ -198,24 +206,34 @@ func isKernelRow(s Software) bool {
 	return productid.Norm(s.Vendor) == "linux" && (p == "kernel" || p == "linuxkernel")
 }
 
-// kernelPart says an agent's package row is built from a Linux kernel's source package and is not the Kernel row: a part of a kernel
-// (headers, modules, tools, an image that does not run, a metapackage, linux-libc-dev), never matched on its own.
-func kernelPart(s Software) bool {
-	return s.Packaged && s.builtBy() == "agent" && !isKernelRow(s) && kernelSource(strings.ToLower(strings.TrimSpace(s.PkgSource)))
+// kernelPart says an agent's package row is, on distribution d, built from a Linux kernel's source package and is not the Kernel row: a
+// part of a kernel (headers, modules, tools, an image that does not run, a metapackage, linux-libc-dev), never matched on its own. Only
+// a distribution that keeps several kernels' packages installed has parts (distroData.kernelRule); each names them its own way: Ubuntu
+// and Debian by the source package (debKernelPart), the Red Hat family by the binary rpm name (rpmKernelPart).
+func (d *distroData) kernelPart(s Software) bool {
+	if d == nil || !d.kernelRule || !s.Packaged || s.builtBy() != "agent" || isKernelRow(s) {
+		return false
+	}
+	src := strings.ToLower(strings.TrimSpace(s.PkgSource))
+	if d.id == DistroRHEL {
+		return rpmKernelPart(src)
+	}
+	return kernelSource(src)
 }
+
+// debKernelPart is kernelPart on Ubuntu or Debian.
+func debKernelPart(s Software) bool { return debianData.kernelPart(s) }
 
 // withoutKernelParts is rows without the kernel parts (kernelPart) on a device whose distribution keeps several kernels' packages
 // installed (distroData.kernelRule); rows itself when there is none to leave out.
 func withoutKernelParts(a Asset, rows []Software) []Software {
-	if !slices.ContainsFunc(rows, kernelPart) {
-		return rows
-	}
-	if d := distroOfDevice(a); d == nil || !d.kernelRule {
+	d := distroOfDevice(a)
+	if d == nil || !d.kernelRule || !slices.ContainsFunc(rows, d.kernelPart) {
 		return rows
 	}
 	out := make([]Software, 0, len(rows))
 	for _, s := range rows {
-		if !kernelPart(s) {
+		if !d.kernelPart(s) {
 			out = append(out, s)
 		}
 	}
@@ -242,7 +260,7 @@ func installedKernel(a Asset, k Software) (string, bool) {
 	best := k.PkgVersion
 	for _, s := range a.Software {
 		name := strings.ToLower(strings.TrimSpace(s.Product))
-		if !kernelPart(s) || !kernelImageRE.MatchString(name) || securitySource(d, strings.ToLower(s.PkgSource)) != src || !ownBuild(d, src, s.PkgVersion, false) {
+		if !debKernelPart(s) || !kernelImageRE.MatchString(name) || securitySource(d, strings.ToLower(s.PkgSource)) != src || !ownBuild(d, src, s.PkgVersion, false) {
 			continue
 		}
 		if c, err := debver.Compare(s.PkgVersion, best); err == nil && c > 0 {
@@ -411,6 +429,9 @@ func distroDecides(in swInfo, v Vuln) bool {
 	if !in.packaged || in.pkgVer == "" || in.pkgSrc == "" {
 		return false
 	}
+	if in.pkgDistro == rhelData { // Red Hat's family: its own build (the el mark), its feeds on
+		return in.pkgRel != "" && v.DistroOn[DistroRHEL] && rpmOwn(in.pkgVer)
+	}
 	d, rel := distroOf(in)
 	if d == "" || rel == "" || !v.DistroOn[d] {
 		return false
@@ -445,7 +466,7 @@ func distroVerdict(in swInfo, v Vuln) (distroAnswer, bool) {
 			rows = append(rows, f)
 		}
 	}
-	f, ok := d.choose(rows, in.pkgRel, ver)
+	f, ok := d.choose(rows, in.osName, in.pkgRel, ver)
 	if !ok { // no word on the device's release: it may be one published after every fix the data lists
 		return distroReleasedAfterFix(in, v, d, pkg, ver, rows)
 	}
@@ -483,7 +504,7 @@ func distroVerdict(in swInfo, v Vuln) (distroAnswer, bool) {
 			// the release's own "affected, no fix yet" that does apply to it (Ubuntu's OSV record beside its VEX statement): the
 			// cautious word stands
 			rest := slices.DeleteFunc(slices.Clone(rows), func(r DistroFix) bool { return r.Status == "not_affected" })
-			if g, ok := d.choose(rest, in.pkgRel, ver); ok && g.Status == "open" && d.own(pkg, ver, false) {
+			if g, ok := d.choose(rest, in.osName, in.pkgRel, ver); ok && g.Status == "open" && d.own(pkg, ver, false) {
 				a.kind, a.reason, a.pro = distroNeeded, g.Reason, g.Pro
 				return a, true
 			}
@@ -805,6 +826,9 @@ func distroSilence(in swInfo, v Vuln) string {
 			return DistroNoFixYet
 		}
 		return ""
+	}
+	if d.silenceAsks && !distroLoaded(d, v) {
+		return DistroNoData // no word, and its feeds are off or one of them holds nothing yet
 	}
 	if upstreamJudges(in, v) {
 		return ""

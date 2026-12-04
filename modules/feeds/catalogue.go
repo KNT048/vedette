@@ -1285,8 +1285,8 @@ func (s *Store) rangesFromCVEOrg(ctx context.Context, only ...string) (map[strin
 // CVE Program's CNA list (whose word a record's rows carry: trustRow), the distributions' data, EPSS, the scan templates, the
 // public-exploit indexes and the vendors' exploitation claims (their signals change no match yet, but the urgency read of the
 // findings keys on the same stamp).
-const matchStampFeeds = `'alpine-osv', 'cisa-kev', 'cisco-psirt', 'cve-cna-list', 'cve-org', 'debian-tracker', 'epss-all', 'exploit-db', 'fortinet-psirt', 'metasploit',
-'msrc', 'nuclei-templates', 'nvd-kev', 'nvd-recent', 'poc-in-github', 'ubuntu-osv', 'ubuntu-vex', 'vulncheck-kev'`
+const matchStampFeeds = `'alma-osv', 'alpine-osv', 'cisa-kev', 'cisco-psirt', 'cve-cna-list', 'cve-org', 'debian-tracker', 'epss-all', 'exploit-db', 'fortinet-psirt', 'metasploit',
+'msrc', 'nuclei-templates', 'nvd-kev', 'nvd-recent', 'poc-in-github', 'redhat-osv', 'ubuntu-osv', 'ubuntu-vex', 'vulncheck-kev'`
 
 // MatchStamp changes whenever what KevVulns, KevAffected and DistroFixes return may have changed: the last pull time and
 // rev (turned on or off) of the feeds that write them (each written in the pull's own transaction), and the count and newest change

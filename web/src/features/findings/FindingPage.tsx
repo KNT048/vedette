@@ -36,11 +36,22 @@ import { HandleDialog } from './HandleDialog'
 import { CveBriefCard } from './CveBrief'
 import { isCommunity } from './research'
 
+/** The distribution's own security data, by the name a finding gives the device's distribution. */
+const DISTRO_SOURCE: Record<string, string> = {
+  Ubuntu: 'ubuntu-security',
+  Debian: 'debian-tracker',
+  'Alpine Linux': 'alpine-secdb',
+  'Red Hat Enterprise Linux': 'redhat-data',
+  'Rocky Linux': 'redhat-data',
+  AlmaLinux: 'redhat-data',
+}
+
 /** What decided the finding: a scan, the distribution's own security data when it compared the device's package release (Ubuntu's,
- *  Debian's tracker), else the exploited list the CVE is on, else NVD's data. */
+ *  Debian's tracker, Alpine's database, Red Hat's and AlmaLinux's data), else the exploited list the CVE is on, else NVD's data. */
 function evidenceSource(f: FindingDetail): string {
   if (f.basis === 'scan') return 'scan'
-  if (f.fixed_in?.kind === 'distro' && f.fixed_in.distro_fixed) return f.fixed_in.distro === 'Debian' ? 'debian-tracker' : 'ubuntu-security'
+  const distro = f.fixed_in?.kind === 'distro' && f.fixed_in.distro_fixed ? DISTRO_SOURCE[f.fixed_in.distro ?? ''] : undefined
+  if (distro) return distro
   return f.kev?.source === 'vulncheck-kev' ? 'vulncheck-kev' : f.kev ? 'kev' : 'catalogue'
 }
 

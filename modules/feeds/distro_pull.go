@@ -1,6 +1,7 @@
 package feeds
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -31,15 +32,22 @@ var errDistroWaits = errors.New("feeds: the distribution feeds wait for the CISA
 var errDistroNoDevice = errors.New("feeds: no device needs this distribution feed")
 
 // distroOfFeed is the distribution each distribution feed answers for.
-var distroOfFeed = map[string]string{ubuntuOSVFeedID: DistroUbuntu, ubuntuVEXFeedID: DistroUbuntu, debianTrackerFeedID: DistroDebian, alpineOSVFeedID: DistroAlpine}
+var distroOfFeed = map[string]string{ubuntuOSVFeedID: DistroUbuntu, ubuntuVEXFeedID: DistroUbuntu, debianTrackerFeedID: DistroDebian, alpineOSVFeedID: DistroAlpine,
+	redhatOSVFeedID: DistroRHEL, almaOSVFeedID: DistroRHEL}
+
+// statedOnly are the distribution feeds fetched only while the inventory says a device states their distribution, never on a guess
+// and with no first fill (PRIVACY flow 1 says "never"): OSV.dev's Alpine, Red Hat and AlmaLinux files.
+var statedOnly = map[string]bool{alpineOSVFeedID: true, redhatOSVFeedID: true, almaOSVFeedID: true}
 
 // distroNeeds says whether some device needs the distribution of feed id, with the source packages and releases those devices run as
 // the security data names them. No lister, the inventory module off, or a read error: pull as before (a missed fix
-// costs more than a download), with no package known, so the pull keeps no tier row (DistroWant). Except alpine-osv: it is fetched only when the inventory says a device states Alpine, never on a guess (PRIVACY flow 1 says "never").
+// costs more than a download), with no package known, so the pull keeps no tier row (DistroWant). Except the statedOnly feeds (alpine-osv,
+// redhat-osv, alma-osv): they are fetched only when the inventory says a device states their distribution, never on a guess (PRIVACY
+// flow 1 says "never").
 // ponytail: asks the inventory on each tick while a distribution feed is due (every PullEvery while no device needs it);
 // upgrade: an inventory event that says a device's OS changed.
 func (s *Service) distroNeeds(ctx context.Context, id string) (need bool, dev DistroDevices) {
-	unknown := id != alpineOSVFeedID // what an unknown inventory means: pull, except alpine-osv
+	unknown := !statedOnly[id] // what an unknown inventory means: pull, except the statedOnly feeds
 	l, ok := s.Inventory.(DistroLister)
 	if !ok || !s.inventoryOn() {
 		return unknown, DistroDevices{}
@@ -71,13 +79,13 @@ const distroBehindFloor = 6 * time.Hour
 // distroReleaseRE is a release as the distribution feeds name it ("26.04", "12", "3.23"): a marker of distroKeep.
 var distroReleaseRE = regexp.MustCompile(`^[0-9]{1,4}(\.[0-9]{1,4})?$`)
 
-// distroKeep is the sorted list of what a pull keeps tier rows for: the packages, only names a Debian or Alpine source package can
-// have (the inventory's names come from agents: untrusted), and each release as "@<release>" (DistroDevices.Releases); nil when no
-// package is known (no tier row is kept then).
-func distroKeep(dev DistroDevices) []string {
+// distroKeep is the sorted list of what a pull of a feed of distro keeps tier rows for: the packages, only names a Debian or Alpine
+// source package can have, or an rpm package for DistroRHEL (case kept: "NetworkManager"; the inventory's names come from agents:
+// untrusted), and each release as "@<release>" (DistroDevices.Releases); nil when no package is known (no tier row is kept then).
+func distroKeep(dev DistroDevices, distro string) []string {
 	var out []string
 	for p := range dev.Packages {
-		if debPackageRE.MatchString(p) || apkPackageRE.MatchString(p) {
+		if debPackageRE.MatchString(p) || apkPackageRE.MatchString(p) || distro == DistroRHEL && rpmPackageRE.MatchString(p) {
 			out = append(out, p)
 		}
 	}
@@ -195,7 +203,7 @@ func (s *Service) distroTierInputs(ctx context.Context, id string) ([]string, bo
 		return nil, false
 	}
 	need, dev := s.distroNeeds(ctx, id)
-	keep := distroKeep(dev)
+	keep := distroKeep(dev, distroOfFeed[id])
 	return keep, need && keep != nil
 }
 
@@ -239,6 +247,8 @@ func (s *Service) distroNote(id string) string {
 		return "Not updated: no Debian device now. Vedette updates it on the next check after an agent reports the packages of a Debian device."
 	case DistroAlpine: // never fetched until then
 		return "Not updated: no Alpine Linux device now. Vedette fetches it on the next check after a device's agent or SNMP answer, or a person, says it runs Alpine Linux."
+	case DistroRHEL: // never fetched until then
+		return "Not updated: no Red Hat Enterprise Linux, Rocky Linux or AlmaLinux device now. Vedette fetches it on the next check after a device's agent or SNMP answer, or a person, says it runs one of them."
 	}
 	return "Not updated: no Ubuntu device now. Vedette updates it on the next check after an agent reports the packages of an Ubuntu device."
 }
@@ -248,7 +258,13 @@ var distroParsers = map[Decoder]func(io.Reader, DistroWant) (DistroResult, error
 	DecoderUbuntuVEX:     ParseUbuntuVEX,
 	DecoderDebianTracker: ParseDebianTracker,
 	DecoderAlpineOSV:     ParseAlpineOSV,
+	DecoderRedHatOSV:     ParseRedHatOSV,
+	DecoderAlmaOSV:       ParseAlmaOSV,
 }
+
+// distroZipBytes is the byte cap of the request of a distribution feed read as a zip archive (its zipLimits); the others are
+// read as a stream under distroMaxBytes.
+var distroZipBytes = map[Decoder]int64{DecoderAlpineOSV: alpineZipLimits.maxBytes, DecoderRedHatOSV: redhatZipLimits.maxBytes, DecoderAlmaOSV: almaZipLimits.maxBytes}
 
 // buildDistro pulls one distribution file as a stream, conditional on the validators of the last good pull, and
 // keeps the rows of the CVEs of the CISA list and of the tier CVEs (the catalogue's last 12 months) for the source packages and
@@ -266,9 +282,10 @@ func (s *Service) buildDistro(ctx context.Context, src sourceRow, p pullPlan, de
 		return p, errDistroWaits
 	}
 	need, dev := s.distroNeeds(ctx, src.ID)
-	// a feed that never filled is pulled whatever the inventory says (review H1), except alpine-osv: without its rows findings
-	// asks or keeps the finding (no Alpine word is no proof either way), so a box with no Alpine device never contacts OSV.dev
-	if src.LastSuccess != nil || src.ID == alpineOSVFeedID {
+	// a feed that never filled is pulled whatever the inventory says (review H1), except the statedOnly feeds: without their rows
+	// findings asks or keeps the finding (no word of the distribution is no proof either way), so a box with no device of that
+	// distribution never contacts OSV.dev
+	if src.LastSuccess != nil || statedOnly[src.ID] {
 		s.setDistroIdle(src.ID, !need)
 		if !need {
 			return p, errDistroNoDevice
@@ -284,8 +301,8 @@ func (s *Service) buildDistro(ctx context.Context, src sourceRow, p pullPlan, de
 	// ubuntu-vex keeps the devices' releases and the newer ones (Since), and the affected and triage words of every release (Unfixed):
 	// the not-affected statements of every release cost
 	// 561,161 rows and 485 MB of peak RSS on 2026-11-15.
-	keep := distroKeep(dev) // the packages and releases the tier rows are kept for, stored with them
-	ready := true           // nvd-recent is loaded: the stored record of what the tier rows were kept for is complete
+	keep := distroKeep(dev, distroOfFeed[src.ID]) // the packages and releases the tier rows are kept for, stored with them
+	ready := true                                 // nvd-recent is loaded: the stored record of what the tier rows were kept for is complete
 	if keep != nil {
 		if want.Tier, ready, err = s.st.tierCVEs(ctx, s.now()); err != nil {
 			return p, err
@@ -308,10 +325,7 @@ func (s *Service) buildDistro(ctx context.Context, src sourceRow, p pullPlan, de
 	}
 	parse := distroParsers[dec]
 	var res DistroResult
-	maxBytes := int64(distroMaxBytes)
-	if dec == DecoderAlpineOSV {
-		maxBytes = alpineMaxBytes
-	}
+	maxBytes := cmp.Or(distroZipBytes[dec], distroMaxBytes)
 	req := Request{URL: src.URL, MaxBytes: maxBytes, Stream: func(r io.Reader) error {
 		var err error
 		res, err = parse(r, want)
@@ -347,7 +361,8 @@ func (s *Service) buildDistro(ctx context.Context, src sourceRow, p pullPlan, de
 }
 
 // distroFeeds are the feeds whose rows DistroFixes reads.
-var distroFeeds = map[string]bool{ubuntuOSVFeedID: true, ubuntuVEXFeedID: true, debianTrackerFeedID: true, alpineOSVFeedID: true}
+var distroFeeds = map[string]bool{ubuntuOSVFeedID: true, ubuntuVEXFeedID: true, debianTrackerFeedID: true, alpineOSVFeedID: true, redhatOSVFeedID: true,
+	almaOSVFeedID: true}
 
 // distroCVEs lists the CVEs of the exploited lists (exploitedCVEsSQL) a distribution feed has rows for, sorted: the entries whose
 // pairs turning the feed on or off changes now (the catalogue's are read again by the whole pass, RangesUpdatedEvent.Catalogue).
@@ -369,11 +384,21 @@ INTERSECT `+exploitedCVEsSQL+` ORDER BY cve`, sourceID)
 	return out, rows.Err()
 }
 
-type distroKey struct{ distro, release, pkg, cve string }
+// distroKey is one stored row of a distribution feed. A Red Hat family row is one fixed version (one CVE is fixed on several build lines
+// of one rpm package: module streams, a rebase inside the release, AlmaLinux's own build beside Red Hat's), so its key holds the fixed
+// version; the other distributions' parsers give one row per release, package and CVE, and their key holds none (fixed "").
+type distroKey struct{ distro, release, pkg, cve, fixed string }
+
+func distroKeyOf(distro, release, pkg, cve, fixed string) distroKey {
+	if distro != DistroRHEL {
+		fixed = ""
+	}
+	return distroKey{distro, release, pkg, cve, fixed}
+}
 
 type distroVal struct {
 	status, fixed, reason string
-	pro                   bool
+	pro, almaOwn          bool
 }
 
 // applyDistro replaces the rows of one distribution feed. changed lists the CVEs whose rows differ (added, removed or
@@ -381,19 +406,19 @@ type distroVal struct {
 // baseline: findings it closes or raises send no alert).
 func applyDistro(ctx context.Context, tx *sql.Tx, sourceID string, rows []DistroFix) (changed []string, first bool, err error) {
 	old := map[distroKey]distroVal{}
-	q, err := tx.QueryContext(ctx, `SELECT distro, release, package, cve, status, COALESCE(fixed_version, ''), pro, reason FROM feeds_distro_fix WHERE source_id = ?1
-UNION ALL SELECT distro, release, package, cve, '`+DistroTriage+`', '', 0, '' FROM feeds_distro_triage WHERE source_id = ?1`, sourceID)
+	q, err := tx.QueryContext(ctx, `SELECT distro, release, package, cve, status, COALESCE(fixed_version, ''), pro, reason, alma_own FROM feeds_distro_fix WHERE source_id = ?1
+UNION ALL SELECT distro, release, package, cve, '`+DistroTriage+`', '', 0, '', 0 FROM feeds_distro_triage WHERE source_id = ?1`, sourceID)
 	if err != nil {
 		return nil, false, fmt.Errorf("feeds: distro: %w", err)
 	}
 	for q.Next() {
 		var k distroKey
 		var v distroVal
-		if err := q.Scan(&k.distro, &k.release, &k.pkg, &k.cve, &v.status, &v.fixed, &v.pro, &v.reason); err != nil {
+		if err := q.Scan(&k.distro, &k.release, &k.pkg, &k.cve, &v.status, &v.fixed, &v.pro, &v.reason, &v.almaOwn); err != nil {
 			_ = q.Close()
 			return nil, false, fmt.Errorf("feeds: distro: %w", err)
 		}
-		old[k] = v
+		old[distroKeyOf(k.distro, k.release, k.pkg, k.cve, v.fixed)] = v
 	}
 	if err := errors.Join(q.Err(), q.Close()); err != nil {
 		return nil, false, fmt.Errorf("feeds: distro: %w", err)
@@ -406,12 +431,12 @@ UNION ALL SELECT distro, release, package, cve, '`+DistroTriage+`', '', 0, '' FR
 		}
 	}
 	for _, r := range rows {
-		k := distroKey{r.Distro, r.Release, r.Package, r.CVE}
+		k := distroKeyOf(r.Distro, r.Release, r.Package, r.CVE, r.Fixed)
 		if seen[k] { // the parsers give one row per key; a second is dropped rather than failing the pull
 			continue
 		}
 		seen[k] = true
-		v := distroVal{r.Status, r.Fixed, r.Reason, r.Pro}
+		v := distroVal{r.Status, r.Fixed, r.Reason, r.Pro, r.AlmaOwn}
 		if r.Status == DistroTriage { // its own table (a release rolled back never reads it): no fix, reason or channel kept
 			v = distroVal{status: DistroTriage}
 		}
@@ -429,8 +454,8 @@ UNION ALL SELECT distro, release, package, cve, '`+DistroTriage+`', '', 0, '' FR
 		if r.Status == DistroFixed {
 			fixed = r.Fixed
 		}
-		if _, err := tx.ExecContext(ctx, `INSERT INTO feeds_distro_fix (source_id, distro, release, package, cve, status, fixed_version, pro, reason) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-			sourceID, r.Distro, r.Release, r.Package, r.CVE, r.Status, fixed, r.Pro, r.Reason); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO feeds_distro_fix (source_id, distro, release, package, cve, status, fixed_version, pro, reason, alma_own) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			sourceID, r.Distro, r.Release, r.Package, r.CVE, r.Status, fixed, r.Pro, r.Reason, r.AlmaOwn); err != nil {
 			return nil, false, fmt.Errorf("feeds: distro: %w", err)
 		}
 	}
@@ -465,10 +490,11 @@ func (s *Store) KevDistroFixesOf(ctx context.Context, cves []string) (map[string
 
 // DistroLoading lists the distributions one of whose feeds is on but holds no row while a first pull can still come: never
 // completed, not yet failed DistroGiveUpFailures times in a row, and the CISA list it waits for on the box or still coming
-// (kevCanArrive). findings then keeps an Alpine CVE of the platform list a question ("not loaded yet") instead of letting NVD decide; a
-// feed that is off is not loading (its distribution falls back to NVD), and one with rows from an earlier good pull decides with them.
+// (kevCanArrive). findings then keeps an Alpine CVE of the platform list, or a RHEL package's CVE, a question ("not loaded yet")
+// instead of letting NVD decide; a feed that is off is not loading (its distribution falls back to NVD), and one with rows from an
+// earlier good pull decides with them.
 func (s *Store) DistroLoading(ctx context.Context) (map[string]bool, error) {
-	rows, err := s.db.Reader().QueryContext(ctx, `SELECT id FROM feeds_source s WHERE s.enabled = 1 AND s.builtin = 1 AND s.id IN ('alpine-osv', 'debian-tracker', 'ubuntu-osv', 'ubuntu-vex')
+	rows, err := s.db.Reader().QueryContext(ctx, `SELECT id FROM feeds_source s WHERE s.enabled = 1 AND s.builtin = 1 AND s.id IN ('alma-osv', 'alpine-osv', 'debian-tracker', 'redhat-osv', 'ubuntu-osv', 'ubuntu-vex')
 AND NOT EXISTS (SELECT 1 FROM feeds_distro_fix d WHERE d.source_id = s.id) AND s.last_success IS NULL AND s.failures < ? AND `+kevCanArrive, DistroGiveUpFailures, DistroGiveUpFailures)
 	if err != nil {
 		return nil, fmt.Errorf("feeds: distro loading: %w", err)
@@ -485,8 +511,8 @@ AND NOT EXISTS (SELECT 1 FROM feeds_distro_fix d WHERE d.source_id = s.id) AND s
 	return out, rows.Err()
 }
 
-// DistroKept is, per distribution ("ubuntu", "debian", "alpine"), what the stored rows of CVEs on no CISA list entry were kept for: the
-// source packages and "@release" markers of the last good pull (distroKeep), sorted, and for a distribution of two feeds (Ubuntu) only
+// DistroKept is, per distribution ("ubuntu", "debian", "alpine", "rhel"), what the stored rows of CVEs on no CISA list entry were kept for:
+// the source packages and "@release" markers of the last good pull (distroKeep), sorted, and for a distribution of two feeds (Ubuntu, RHEL) only
 // what both kept. A good pull of the fixed and affected rows that stored no such row at all (the catalogue's window or the devices'
 // packages were not there yet: distroPartial pulls it again once the window is ready) counts as kept for nothing, an empty list, while
 // the window is ready; before that, nothing narrows. A feed that is off, has no good pull, or was given up after
@@ -501,7 +527,7 @@ func (s *Store) DistroKept(ctx context.Context, now time.Time) (map[string][]str
 	}
 	rows, err := s.db.Reader().QueryContext(ctx, `SELECT s.id, s.distro_packages, EXISTS (SELECT 1 FROM feeds_distro_fix d WHERE d.source_id = s.id
 AND d.cve NOT IN (SELECT cve FROM feeds_kev WHERE list = 'cisa')) FROM feeds_source s WHERE s.enabled = 1 AND s.builtin = 1
-AND s.id IN ('alpine-osv', 'debian-tracker', 'ubuntu-osv', 'ubuntu-vex') AND s.last_success IS NOT NULL AND s.failures < ?`, DistroGiveUpFailures)
+AND s.id IN ('alma-osv', 'alpine-osv', 'debian-tracker', 'redhat-osv', 'ubuntu-osv', 'ubuntu-vex') AND s.last_success IS NOT NULL AND s.failures < ?`, DistroGiveUpFailures)
 	if err != nil {
 		return nil, fmt.Errorf("feeds: distro kept: %w", err)
 	}
@@ -540,7 +566,7 @@ AND s.id IN ('alpine-osv', 'debian-tracker', 'ubuntu-osv', 'ubuntu-vex') AND s.l
 const DistroFirstLoadWindow = 3 * time.Hour
 
 // DistroLoad is which of a distribution's feeds still owe their first download (DistroFirstLoad): Fixed, the feed of fixed and
-// affected rows (ubuntu-osv, debian-tracker, alpine-osv); Statements, Ubuntu's "not affected" statements (ubuntu-vex).
+// affected rows (ubuntu-osv, debian-tracker, alpine-osv, redhat-osv, alma-osv); Statements, Ubuntu's "not affected" statements (ubuntu-vex).
 type DistroLoad struct{ Fixed, Statements bool }
 
 // DistroFirstLoad lists the distributions whose first download is still to come on the box: a feed of it is on, holds no row, has
@@ -548,7 +574,7 @@ type DistroLoad struct{ Fixed, Statements bool }
 // less than DistroFirstLoadWindow before now (a new box pulls every distribution feed within minutes of its start). findings judges no
 // package such a distribution built until then (distroWaits): its data would close what NVD's ranges or part of its data opened.
 func (s *Store) DistroFirstLoad(ctx context.Context, now time.Time) (map[string]DistroLoad, error) {
-	rows, err := s.db.Reader().QueryContext(ctx, `SELECT id FROM feeds_source s WHERE s.enabled = 1 AND s.builtin = 1 AND s.id IN ('alpine-osv', 'debian-tracker', 'ubuntu-osv', 'ubuntu-vex')
+	rows, err := s.db.Reader().QueryContext(ctx, `SELECT id FROM feeds_source s WHERE s.enabled = 1 AND s.builtin = 1 AND s.id IN ('alma-osv', 'alpine-osv', 'debian-tracker', 'redhat-osv', 'ubuntu-osv', 'ubuntu-vex')
 AND s.last_success IS NULL AND NOT EXISTS (SELECT 1 FROM feeds_distro_fix d WHERE d.source_id = s.id) AND s.failures < ? AND s.created_at > ? AND `+kevCanArrive,
 		DistroGiveUpFailures, store.FormatTS(now.Add(-DistroFirstLoadWindow)), DistroGiveUpFailures)
 	if err != nil {
@@ -573,13 +599,15 @@ AND s.last_success IS NULL AND NOT EXISTS (SELECT 1 FROM feeds_distro_fix d WHER
 	return out, rows.Err()
 }
 
-// DistroOn lists the distributions ("ubuntu", "debian") whose security data decides their own packages: the feed that says which
-// packages are affected and fixed (debian-tracker, ubuntu-osv) is on and has rows or a completed pull, or is loading (as DistroLoading
-// counts it). findings judges a package such a distribution built by its word alone; a distribution whose feeds are off, or were given
-// up after failing, falls back to NVD's ranges. ubuntu-vex does not count: it never gives a fixed version, so with ubuntu-osv off no row
-// could ever say an Ubuntu package is fixed.
+// DistroOn lists the distributions ("ubuntu", "debian", "rhel") whose security data decides their own packages: a feed that says which
+// packages are affected or fixed (debian-tracker, ubuntu-osv; redhat-osv or alma-osv for "rhel") is on and has rows or a completed
+// pull, or is loading (as DistroLoading counts it). findings judges a package such a distribution built by its word alone (for "rhel":
+// a fix it lists, and its silence a question); a distribution whose feeds are off, or were given up after failing, falls back to NVD's
+// ranges (an rpm distribution's package then stays a question: findings never judges a backported rpm build by NVD's ranges).
+// ubuntu-vex does not count: it never gives a fixed version, so with ubuntu-osv off no row could ever say an Ubuntu package is fixed.
+// alpine-osv does not either: Alpine's word only ever adds to NVD's ranges (findings' fixed-only rule).
 func (s *Store) DistroOn(ctx context.Context) (map[string]bool, error) {
-	rows, err := s.db.Reader().QueryContext(ctx, `SELECT id FROM feeds_source s WHERE s.enabled = 1 AND s.builtin = 1 AND s.id IN ('debian-tracker', 'ubuntu-osv')
+	rows, err := s.db.Reader().QueryContext(ctx, `SELECT id FROM feeds_source s WHERE s.enabled = 1 AND s.builtin = 1 AND s.id IN ('alma-osv', 'debian-tracker', 'redhat-osv', 'ubuntu-osv')
 AND (s.last_success IS NOT NULL OR EXISTS (SELECT 1 FROM feeds_distro_fix d WHERE d.source_id = s.id) OR s.failures < ? AND `+kevCanArrive+`)`,
 		DistroGiveUpFailures, DistroGiveUpFailures)
 	if err != nil {
@@ -608,12 +636,13 @@ AND k.enabled = 1 AND k.last_success IS NULL AND k.failures < ?))`
 // distribution feed (KEVStaleChecks: the same count of checks after which the exploited list is called stale).
 const DistroGiveUpFailures = KEVStaleChecks
 
-// DistroPlanLoading lists the distributions the plan still waits for: a feed the plan reads (alpine-osv, debian-tracker, ubuntu-osv;
-// ubuntu-vex is not read by the plan) is on, has never completed a pull and has not failed DistroGiveUpFailures times in a row. A pull
+// DistroPlanLoading lists the distributions the plan still waits for: a feed the plan reads (alpine-osv, debian-tracker, ubuntu-osv,
+// redhat-osv, alma-osv; ubuntu-vex is not read by the plan) is on, has never completed a pull and has not failed DistroGiveUpFailures
+// times in a row. A pull
 // that completed is loaded even if it stored no row; a feed that keeps failing is given up, so the plan falls back to "Check <distro>'s
 // security updates" for its devices instead of leaving them unchecked for good.
 func (s *Store) DistroPlanLoading(ctx context.Context) (map[string]bool, error) {
-	rows, err := s.db.Reader().QueryContext(ctx, `SELECT id FROM feeds_source WHERE enabled = 1 AND builtin = 1 AND id IN ('alpine-osv', 'debian-tracker', 'ubuntu-osv')
+	rows, err := s.db.Reader().QueryContext(ctx, `SELECT id FROM feeds_source WHERE enabled = 1 AND builtin = 1 AND id IN ('alma-osv', 'alpine-osv', 'debian-tracker', 'redhat-osv', 'ubuntu-osv')
 AND last_success IS NULL AND failures < ? AND `+kevCanArrive, DistroGiveUpFailures, DistroGiveUpFailures)
 	if err != nil {
 		return nil, fmt.Errorf("feeds: distro plan loading: %w", err)
@@ -645,15 +674,15 @@ func (s *Store) DistroFixesFor(ctx context.Context, cves []string) (map[string][
 		if err != nil {
 			return nil, fmt.Errorf("feeds: read distro: %w", err)
 		}
-		rows, err := s.db.Reader().QueryContext(ctx, `SELECT d.distro, d.release, d.package, d.cve, d.status, d.fixed, d.pro, d.reason
+		rows, err := s.db.Reader().QueryContext(ctx, `SELECT d.distro, d.release, d.package, d.cve, d.status, d.fixed, d.pro, d.reason, d.alma_own
 FROM (`+distroRowsSQL+`) d JOIN feeds_source s ON s.id = d.source_id WHERE s.enabled = 1
-AND d.cve IN (SELECT value FROM json_each(?)) ORDER BY d.cve, d.distro, d.release, d.package, d.source_id`, string(part))
+AND d.cve IN (SELECT value FROM json_each(?)) ORDER BY d.cve, d.distro, d.release, d.package, d.source_id, d.fixed`, string(part))
 		if err != nil {
 			return nil, fmt.Errorf("feeds: read distro: %w", err)
 		}
 		for rows.Next() {
 			var f DistroFix
-			if err := rows.Scan(&f.Distro, &f.Release, &f.Package, &f.CVE, &f.Status, &f.Fixed, &f.Pro, &f.Reason); err != nil {
+			if err := rows.Scan(&f.Distro, &f.Release, &f.Package, &f.CVE, &f.Status, &f.Fixed, &f.Pro, &f.Reason, &f.AlmaOwn); err != nil {
 				_ = rows.Close()
 				return nil, fmt.Errorf("feeds: read distro: %w", err)
 			}
@@ -736,16 +765,16 @@ JOIN feeds_source s ON s.id = d.source_id WHERE s.enabled = 1`)
 
 // distroRowsSQL is every stored word of the distribution feeds as one row shape: feeds_distro_fix's statuses this release reads, and
 // feeds_distro_triage's rows as the status DistroTriage.
-const distroRowsSQL = `SELECT source_id, distro, release, package, cve, status, COALESCE(fixed_version, '') AS fixed, pro, reason FROM feeds_distro_fix
+const distroRowsSQL = `SELECT source_id, distro, release, package, cve, status, COALESCE(fixed_version, '') AS fixed, pro, reason, alma_own FROM feeds_distro_fix
 WHERE status IN ('fixed', 'not_affected', 'open')
-UNION ALL SELECT source_id, distro, release, package, cve, '` + DistroTriage + `', '', 0, '' FROM feeds_distro_triage`
+UNION ALL SELECT source_id, distro, release, package, cve, '` + DistroTriage + `', '', 0, '', 0 FROM feeds_distro_triage`
 
 // distroFixes reads DistroFixes, of one CVE when cve is not "".
 func (s *Store) distroFixes(ctx context.Context, cve string, only ...string) (map[string][]DistroFix, error) {
 	filter, args := onlyCVEs("d.cve", only)
-	rows, err := s.db.Reader().QueryContext(ctx, `SELECT d.distro, d.release, d.package, d.cve, d.status, d.fixed, d.pro, d.reason
+	rows, err := s.db.Reader().QueryContext(ctx, `SELECT d.distro, d.release, d.package, d.cve, d.status, d.fixed, d.pro, d.reason, d.alma_own
 FROM (`+distroRowsSQL+`) d JOIN feeds_source s ON s.id = d.source_id WHERE s.enabled = 1 AND d.cve IN (`+exploitedCVEsSQL+`)
-AND (? = '' OR d.cve = ?)`+filter+` ORDER BY d.cve, d.distro, d.release, d.package, d.source_id`, append([]any{cve, cve}, args...)...)
+AND (? = '' OR d.cve = ?)`+filter+` ORDER BY d.cve, d.distro, d.release, d.package, d.source_id, d.fixed`, append([]any{cve, cve}, args...)...)
 	if err != nil {
 		return nil, fmt.Errorf("feeds: read distro: %w", err)
 	}
@@ -753,7 +782,7 @@ AND (? = '' OR d.cve = ?)`+filter+` ORDER BY d.cve, d.distro, d.release, d.packa
 	out := map[string][]DistroFix{}
 	for rows.Next() {
 		var f DistroFix
-		if err := rows.Scan(&f.Distro, &f.Release, &f.Package, &f.CVE, &f.Status, &f.Fixed, &f.Pro, &f.Reason); err != nil {
+		if err := rows.Scan(&f.Distro, &f.Release, &f.Package, &f.CVE, &f.Status, &f.Fixed, &f.Pro, &f.Reason, &f.AlmaOwn); err != nil {
 			return nil, fmt.Errorf("feeds: read distro: %w", err)
 		}
 		out[f.CVE] = append(out[f.CVE], f)

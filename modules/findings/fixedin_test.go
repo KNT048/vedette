@@ -217,8 +217,11 @@ func TestFixedIn_PackagedAgentRow(t *testing.T) {
 	if f := on("Ubuntu 22.04.4 LTS", pkg); f == nil || f.Kind != "distro" || f.Fixed != "3.0.7" || f.Distro != "Ubuntu" || f.Version != "3.0.2" {
 		t.Errorf("packaged agent row on Ubuntu: %+v, want distro Ubuntu with upstream 3.0.7", f)
 	}
-	if f := on("Rocky Linux 9.4", pkg); f == nil || f.Kind != "distro" || f.Fixed != "3.0.7" || f.Distro != "" {
+	if f := on("openSUSE Leap 15.6", pkg); f == nil || f.Kind != "distro" || f.Fixed != "3.0.7" || f.Distro != "" {
 		t.Errorf("packaged agent row on a distribution Vedette does not name: %+v, want distro with no name", f)
+	}
+	if f := on("Rocky Linux 9.4", pkg); f == nil || f.Kind != "distro" || f.Distro != "Rocky Linux" {
+		t.Errorf("packaged agent row on Rocky Linux, read with Red Hat's data: %+v, want distro Rocky Linux", f)
 	}
 	manual := ssl
 	manual.Source = "manual"

@@ -81,8 +81,8 @@ func TestContract_INV1_BuiltinSourcesAreDeclaredHTTPS(t *testing.T) {
 			t.Errorf("%s: dedicated decoder must not carry a parser", s.ID)
 		}
 	}
-	if len(seenID) != 33 {
-		t.Fatalf("expected the 33 built-ins of sourcesMock.ts, got %d", len(seenID))
+	if len(seenID) != 35 {
+		t.Fatalf("expected the 35 built-ins of sourcesMock.ts, got %d", len(seenID))
 	}
 }
 

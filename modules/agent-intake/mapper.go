@@ -189,9 +189,13 @@ func mapPackages(snaps map[string][]row, limit int) (items []observe.Software, d
 		}
 	}
 	rpmRows = true
+	runName, runVR := runningRPMKernel(snaps["rpm_packages"])
 	for _, r := range snaps["rpm_packages"] {
 		name, meta := r["name"], rpmMeta(r, distro)
 		p, ok := linuxProduct(name)
+		if _, core := rpmKernelCores[strings.ToLower(name)]; ok && core && runName != "" && (strings.ToLower(name) != runName || r["version"]+"-"+r["release"] != runVR) {
+			ok = false // an installed kernel that does not run (dnf keeps three; another flavour): listed under its own name, never the Kernel row
+		}
 		evr, pkg := rpmEVR(r), name // the distribution's data names a fix by binary package and full version (epoch:version-release)
 		if evr == "" {
 			pkg = ""
@@ -347,6 +351,57 @@ func runningImages(rows []row) map[string]bool {
 		}
 	}
 	return nil
+}
+
+// rpmKernelCores are the packages of the kernel itself on the Red Hat family (RHEL 8 and later), one per kernel flavour, with the
+// flavour uname's release ends with ("5.14.0-427.13.1.el9_4.aarch64+64k", "…x86_64+rt", "…+debug"); the running flavour's running build
+// is the Kernel row. RHEL 8's real-time kernel names its flavour in the release instead ("4.18.0-553.22.1.rt7.363.el8_10.x86_64"), and a
+// unified kernel image (kernel-uki-virt) runs under the plain release.
+var rpmKernelCores = map[string]string{
+	"kernel-core": "", "kernel-uki-virt": "", "kernel-rt-core": "rt", "kernel-64k-core": "64k",
+	"kernel-debug-core": "debug", "kernel-rt-debug-core": "rt-debug", "kernel-64k-debug-core": "64k-debug",
+}
+
+// rpmArchRE is the architecture uname's release ends with on the Red Hat family ("x86_64" of "5.14.0-570.12.1.el9_6.x86_64").
+var rpmArchRE = regexp.MustCompile(`^[a-z0-9_]{1,20}$`)
+
+// runningRPMKernel is the package (one of rpmKernelCores) and "version-release" of the running kernel's build when the rows say which
+// kernel runs (column "kernel": uname's release, "5.14.0-570.12.1.el9_6.x86_64", with its flavour after a "+") and that build is installed;
+// "" when not known, and every kernel build is then the Kernel row, the lowest giving it its version, as for every package. A row without
+// the arch column (the Wazuh path) matches the release with any architecture after it. A plain release with no installed plain-flavour
+// build is a real-time one (RHEL 8 names it in the release).
+func runningRPMKernel(rows []row) (name, vr string) {
+	var rel string
+	for _, r := range rows {
+		if k := strings.ToLower(r["kernel"]); k != "" {
+			rel = k
+			break
+		}
+	}
+	if !kernelReleaseRE.MatchString(rel) {
+		return "", ""
+	}
+	base, flavour, _ := strings.Cut(rel, "+")
+	match := func(want func(string) bool) (string, string) {
+		for _, r := range rows {
+			n := strings.ToLower(r["name"])
+			fl, core := rpmKernelCores[n]
+			if !core || !want(fl) || r["version"] == "" || r["release"] == "" {
+				continue
+			}
+			v := r["version"] + "-" + r["release"]
+			lvr := strings.ToLower(v)
+			arch, ok := strings.CutPrefix(base, lvr+".")
+			if base == lvr || ok && (r["arch"] == "" && rpmArchRE.MatchString(arch) || arch == strings.ToLower(r["arch"])) {
+				return n, v
+			}
+		}
+		return "", ""
+	}
+	if name, vr = match(func(fl string) bool { return fl == flavour }); name != "" || flavour != "" {
+		return name, vr
+	}
+	return match(func(fl string) bool { return fl == "rt" })
 }
 
 // sameSourceRelease reports whether a deb row's Source column, "name" or "name (version)", is the release the binary was

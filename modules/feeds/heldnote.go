@@ -28,6 +28,8 @@ var heldNotes = map[string]func(context.Context, *sql.Tx) (string, error){
 	ubuntuVEXFeedID:     heldDistro(ubuntuVEXFeedID),
 	debianTrackerFeedID: heldDistro(debianTrackerFeedID),
 	alpineOSVFeedID:     heldDistro(alpineOSVFeedID),
+	redhatOSVFeedID:     heldDistro(redhatOSVFeedID),
+	almaOSVFeedID:       heldDistro(almaOSVFeedID),
 	winRelFeedID:        heldWinRel,
 	pocGitHubFeedID:     heldPoC,
 	nodeLineFeedID:      func(ctx context.Context, tx *sql.Tx) (string, error) { return lineHeld(ctx, tx, nodeLineFeedID) },
@@ -46,6 +48,8 @@ var heldFrom = map[string][]string{
 	ubuntuVEXFeedID:     {ubuntuVEXFeedID, kevFeedID, vulnCheckFeedID},
 	debianTrackerFeedID: {debianTrackerFeedID, kevFeedID, vulnCheckFeedID},
 	alpineOSVFeedID:     {alpineOSVFeedID, kevFeedID, vulnCheckFeedID},
+	redhatOSVFeedID:     {redhatOSVFeedID, kevFeedID, vulnCheckFeedID},
+	almaOSVFeedID:       {almaOSVFeedID, kevFeedID, vulnCheckFeedID},
 	winRelFeedID:        {winRelFeedID},
 	pocGitHubFeedID:     {pocGitHubFeedID},
 	nodeLineFeedID:      {nodeLineFeedID, nvdFeedID, recentFeedID, cveOrgFeedID}, // the catalogue's pruning drops statements of CVEs it no longer keeps

@@ -133,8 +133,11 @@ func distroID(in swInfo) (string, string) {
 }
 
 func distroScheme(distro string) string {
-	if distro == "alpine" {
+	switch distro {
+	case "alpine":
 		return SchemeAPK
+	case DistroRHEL:
+		return SchemeRPM
 	}
 	return SchemeDeb
 }

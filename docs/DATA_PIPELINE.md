@@ -43,6 +43,8 @@ The list is `builtinSources` in [`modules/feeds/sources.go`](../modules/feeds/so
 | Ubuntu fixed versions, Ubuntu not affected | Canonical's OSV and VEX files | daily | fixed package versions per Ubuntu release (backports) |
 | Debian security tracker | `security-tracker.debian.org` | daily | fixed package versions per Debian release |
 | Alpine fixed versions | OSV.dev's Alpine file, only while a device states Alpine Linux | daily | fixed package releases per Alpine release |
+| Red Hat fixed versions | OSV.dev's Red Hat file, only while a device states Red Hat Enterprise Linux, Rocky Linux or AlmaLinux | daily | fixed rpm builds per binary package of RHEL 8 and 9 |
+| AlmaLinux fixed versions | OSV.dev's AlmaLinux file, under the same condition | daily | fixed rpm builds per binary package of AlmaLinux 8 and 9 |
 | Windows releases | Microsoft's Windows release information pages | daily | builds, dates and monthly security updates of Windows 10, 11 and Server |
 | Oracle release lines | Oracle's CSAF feed of its Critical Patch Update and Security Alert documents, and each document it lists | 6 hours | which Java release lines each CVE affects |
 | Node.js release lines | the Node.js security working group's vulnerability index on GitHub | daily | which Node.js release lines each CVE affects and which release fixes it |
@@ -91,7 +93,8 @@ tested on a sample before saving (`POST /feeds/parse-test` writes nothing and ca
 - Affected ranges are kept per origin (NVD, the CNA, ADP); NVD's rows win when read, and a vendor row that no version scheme can order
   is shown, never matched.
 - A distribution's own fixed version (Ubuntu, Debian, Alpine) decides a package on that distribution; without it the upstream ranges
-  apply.
+  apply. On Red Hat Enterprise Linux and its rebuilds, an rpm package is decided by Red Hat's or AlmaLinux's fixed build only: the
+  upstream ranges never judge a backported build, so a package their data does not list stays a question.
 - Urgency comes from these facts: under attack (an IDS hit on the device), exploited (on an exploited list or a vendor's claim),
   public exploit, critical on an edge device, then update recommended. See `modules/findings/CONTRACT.md`.
 - **Display names**: a vendor and product pair of the exploited list is shown by the name a person recognises ("Synology NAS (DSM)"),

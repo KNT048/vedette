@@ -16,6 +16,8 @@ const (
 	DecoderUbuntuVEX     Decoder = "ubuntu-vex"
 	DecoderDebianTracker Decoder = "debian-tracker"
 	DecoderAlpineOSV     Decoder = "alpine-osv" // ParseAlpineOSV: OSV.dev's Alpine all.zip
+	DecoderRedHatOSV     Decoder = "redhat-osv" // ParseRedHatOSV: OSV.dev's Red Hat all.zip
+	DecoderAlmaOSV       Decoder = "alma-osv"   // ParseAlmaOSV: OSV.dev's AlmaLinux all.zip
 	// The data of CVE tiers 2 and 3.
 	DecoderEPSSAll   Decoder = "epss-all"   // ParseEPSSCSV: FIRST's daily file of every EPSS score
 	DecoderNVDRecent Decoder = "nvd-recent" // RecentPageURL, WalkPageURL and ParseNVD: the catalogue's NVD records
@@ -114,6 +116,11 @@ const (
 	// alpineNotice: OSV.dev converts Alpine's secdb, CC BY-SA 4.0 (secdb.alpinelinux.org/license.txt; OSV.dev's data
 	// sources page lists the same licence for it).
 	alpineNotice = "CC BY-SA 4.0, Alpine Linux security database, converted by OSV.dev."
+	// redhatNotice: Red Hat publishes its security data (CSAF/VEX, OSV) under CC BY 4.0 (https://access.redhat.com/security/data);
+	// attribution: "Red Hat security data, © Red Hat, Inc., CC BY 4.0, via OSV.dev" (THIRD_PARTY_NOTICES.md).
+	redhatNotice = "CC BY 4.0, Red Hat security data (https://access.redhat.com/security/data), converted by OSV.dev."
+	// almaNotice: AlmaLinux publishes its errata and OSV database under the MIT licence (github.com/AlmaLinux/osv-database).
+	almaNotice = "MIT, AlmaLinux errata (https://errata.almalinux.org), converted by OSV.dev."
 )
 
 // winRelNotice is the licence line of the Windows releases feed: the box reads Microsoft's public release information pages
@@ -139,6 +146,8 @@ var builtinSources = []Source{
 	{ID: ubuntuVEXFeedID, Name: "Ubuntu not affected", Kind: KindVulnerabilities, Format: FormatJSON, URL: "https://security-metadata.canonical.com/vex/vex-all.tar.xz", License: canonicalNotice, IntervalHours: 24, Decoder: DecoderUbuntuVEX},
 	{ID: debianTrackerFeedID, Name: "Debian security tracker", Kind: KindVulnerabilities, Format: FormatJSON, URL: "https://security-tracker.debian.org/tracker/data/json", License: debianNotice, IntervalHours: 24, Decoder: DecoderDebianTracker},
 	{ID: alpineOSVFeedID, Name: "Alpine fixed versions", Kind: KindVulnerabilities, Format: FormatJSON, URL: "https://osv-vulnerabilities.storage.googleapis.com/Alpine/all.zip", License: alpineNotice, IntervalHours: 24, Decoder: DecoderAlpineOSV},
+	{ID: redhatOSVFeedID, Name: "Red Hat fixed versions", Kind: KindVulnerabilities, Format: FormatJSON, URL: "https://osv-vulnerabilities.storage.googleapis.com/Red%20Hat/all.zip", License: redhatNotice, IntervalHours: 24, Decoder: DecoderRedHatOSV},
+	{ID: almaOSVFeedID, Name: "AlmaLinux fixed versions", Kind: KindVulnerabilities, Format: FormatJSON, URL: "https://osv-vulnerabilities.storage.googleapis.com/AlmaLinux/all.zip", License: almaNotice, IntervalHours: 24, Decoder: DecoderAlmaOSV},
 	{ID: winRelFeedID, Name: "Windows releases", Kind: KindVulnerabilities, Format: FormatLines, URL: "https://learn.microsoft.com/en-us/windows/release-health/windows11-release-information", License: winRelNotice, IntervalHours: 24, Decoder: DecoderWinRel},
 	{ID: oracleLineFeedID, Name: "Oracle release lines", Kind: KindVulnerabilities, Format: FormatJSON, URL: "https://www.oracle.com/a/tech/docs/security-alerts/oracle-cpu-csaf-rss.xml", License: oracleNotice, IntervalHours: 6, Decoder: DecoderOracleCSAF},
 	{ID: nodeLineFeedID, Name: "Node.js release lines", Kind: KindVulnerabilities, Format: FormatJSON, URL: "https://raw.githubusercontent.com/nodejs/security-wg/main/vuln/core/index.json", License: nodeLineNotice, IntervalHours: 24, Decoder: DecoderNodeLines},

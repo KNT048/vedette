@@ -149,7 +149,7 @@ type pullPlan struct {
 	iocs    []iocInput
 	hasIOCs bool
 
-	distro     []DistroFix     // ubuntu-osv, ubuntu-vex, debian-tracker, alpine-osv: the feed's rows, replaced whole
+	distro     []DistroFix     // the distribution feeds (distroFeeds): the feed's rows, replaced whole
 	distroKEV  map[string]bool // the CISA list's CVEs: only their changed rows are news for findings
 	distroKeep []string        // the packages and releases the tier rows were kept for (distroKeep); nil: no tier row
 	hasDistro  bool
@@ -315,7 +315,7 @@ func (s *Service) build(ctx context.Context, src sourceRow) (pullPlan, error) {
 		return s.buildCVERecords(ctx, src, p)
 	case DecoderVulnCheck:
 		return s.buildVulnCheck(ctx, src, p)
-	case DecoderUbuntuOSV, DecoderUbuntuVEX, DecoderDebianTracker, DecoderAlpineOSV:
+	case DecoderUbuntuOSV, DecoderUbuntuVEX, DecoderDebianTracker, DecoderAlpineOSV, DecoderRedHatOSV, DecoderAlmaOSV:
 		return s.buildDistro(ctx, src, p, dec)
 	case DecoderEPSSAll:
 		return s.buildEPSSAll(ctx, src, p)

@@ -904,7 +904,7 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
 - **INV-6c** A line a person marked not installed is not matched; its findings close as `not_relevant` via `not_installed` under
   that person's name.
 - **INV-11** "I have this" on a versionless product matches, on exactly the declared device, only entries added since its start date.
-- **INV-14** A packaged agent line on Ubuntu, Debian or Alpine Linux is judged by the distribution's fix data before NVD's ranges, one
+- **INV-14** A packaged agent line on Ubuntu, Debian, Alpine Linux or the Red Hat family (Red Hat Enterprise Linux, Rocky Linux, AlmaLinux 8 and 9) is judged by the distribution's fix data before NVD's ranges, one
   path for every distribution the feeds supply (`distroVerdict` through the distribution's adapter `distroData`: its release, release
   order, own builds and which row decides). A fixed release compares with the distribution's own build of the same upstream release, or
   of a later one (never a kernel's), and with the distribution's own build below it of any upstream release of the same epoch, which is
@@ -925,9 +925,34 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   `distro_other_releases`, `distro_other_build`, `distro_no_data`; an agent's package row without its release or
   source asks for it, `package_unknown`), which no check of the vendor's advisory reads (`checkable`: the vendor does not speak for the
   distribution's build); `TestCoverage_EveryRelatedPairIsDecidedOrAsked`. A distribution's own package on a Linux distribution whose
-  data the box does not read (Red Hat Enterprise Linux and its rebuilds, SUSE: `distroUnread`, a row not marked a vendor's build) is
-  never judged by NVD's upstream ranges either: they do not see the fixes it backports (glibc 2.34-60.el9_2.7 carries fixes NVD names
-  for 2.39), so the pair is asked with `distro_no_data`, also for an exploited CVE; `TestCoverage_EveryDistributionPackagePairIsDecidedOrNamed`. Every CVE the distribution's data states anything about for the
+  data the box does not read (SUSE, CentOS, Oracle Linux, Fedora, Amazon Linux, Red Hat Enterprise Linux 7 or 10: `distroUnread`, a
+  row not marked a vendor's build) is never judged by NVD's upstream ranges either: they do not see the fixes it backports (glibc
+  2.34-60.el9_2.7 carries fixes NVD names for 2.39), so the pair is asked with `distro_no_data`, also for an exploited CVE;
+  `TestCoverage_EveryDistributionPackagePairIsDecidedOrNamed`. The Red Hat family (`rpmdistro.go`, distro id `rhel`, release the
+  major "8" or "9") reads Red Hat's and AlmaLinux's fixed releases (feeds `redhat-osv`, `alma-osv`) for an agent's rpm row (its full
+  version `epoch:version-release` and binary package name), compared in rpm's order (`core/rpmver`; AlmaLinux's rebuild mark
+  `.alma[.N]` compared away when only the installed build carries it, while a fix only the mark names is above the plain build:
+  `rpmCompare`; two module builds without the build id and context hash each builder counts on its own, `rpmModuleKey`). One CVE can
+  be fixed on several build lines of a package (module streams, a rebase inside the release, a minor release's z-stream): only the
+  fixes of the installed build's own line decide it (`chooseRPM`, `rpmLine`: the most leading version components shared, then the
+  release's first number): at or above any of them is not affected, below every one is a finding naming the lowest. A module stream's
+  build and a plain one are other builds, and a module build is decided by its own stream's fixes only (`rpmStream`: the major for
+  nodejs, postgresql 10 and later and redis, else major.minor: php 8.1, ruby 3.1); no fix of its stream is `distro_other_build`. An
+  AlmaLinux build of its own (a row of AlmaLinux's own advisory, `DistroFix.AlmaOwn`, or a fix with the `.alma` mark) speaks for
+  devices whose OS names AlmaLinux only (`rhelName`), never a Red Hat Enterprise Linux or Rocky Linux package. On Red Hat Enterprise
+  Linux a pair whose OS minor release and installed build's el mark (`el9_2`) are both below every fix of its line (each of a later
+  minor's mainline stream: its el mark names a later minor, or none — a plain `el9` build above the installed z-stream build is a later
+  minor release's own build) is `distro_other_build`, not a finding: the box may be pinned to an EUS/AUS stream the feeds do not read
+  (`extendedSupport`; a mainline box that stopped updating at that minor release is asked too); Rocky Linux and AlmaLinux are judged by
+  the mainline fixes. A kernel counts by its Kernel row alone (`distroData.kernelRule`, intake's running build of the running flavour's core package: kernel-core, kernel-rt-core, kernel-64k-core, kernel-debug-core, kernel-uki-virt, …): every other
+  package of the kernel's source (kernel, kernel-*, perf, bpftool and the kernel's other tools: `rpmKernelPart`) is a part, never
+  matched, as on Ubuntu and Debian (whose rule reads source packages, `kernelSource`, so Debian's kernel-wedge is no part); no restart
+  hint is given on rpm (`installedKernel` reads Ubuntu's and Debian's images only); `TestRHELKernelOnceOnTheRunningKernel`. A build
+  whose el mark names another major release (an el8 package left on RHEL 9) is not about the release's rows; a release without the distribution's el mark is another builder's, judged as its upstream product. Its data lists fixes only and
+  leaves out what Red Hat states not affected or will not fix, so its silence decides nothing (`distroData.silenceAsks`): such a pair
+  is asked (`distro_not_listed`, `distro_other_build`; `distro_no_data` while its feeds are off or empty), never NVD's suspected
+  finding (`awaitingDistro`) as on Ubuntu and Debian; `TestCoverage_RedHatFamilyPackagesAreDecidedByTheirData`. The closing gate reads
+  its versions in `SchemeRPM`. Every CVE the distribution's data states anything about for the
   distribution's own build of a device's package, whatever the status, is a pair of that line, whether or not a CVE record or NVD names
   the product (feeds' `DistroCVEs` brings it to the pass, and the pass gives it to every device that has the package whatever vendor
   the CVE's rows name: `matchSet.byPkg`; `distroSpeaks`): fixed decides it (a finding below the fix, a proof at or

@@ -447,6 +447,9 @@ type DistroFix struct {
 	// the package for the release only in an Ubuntu Pro pocket, so its fix would come through Ubuntu Pro (status open)
 	Pro    bool
 	Reason string // status open from Debian: why no security update comes (feeds.DistroReason*), "" otherwise
+	// AlmaOwn: a fix of AlmaLinux's own advisory (feeds.DistroFix.AlmaOwn), a build AlmaLinux made itself: it decides AlmaLinux devices
+	// only, never a Red Hat Enterprise Linux or Rocky Linux package (chooseRPM)
+	AlmaOwn bool
 }
 
 // distroTriage is the status of a distribution's word "this CVE is being triaged for this package" (feeds.DistroTriage: Ubuntu's
@@ -1898,6 +1901,11 @@ func judge(a Asset, s Software, in swInfo, v Vuln, key []identity, now time.Time
 			return Match{}, outNone
 		}
 		return distroMatch(a, s, in, v, d, now)
+	}
+	if d := in.pkgDistro; d != nil && d.silenceAsks && (in.pkgVer == "" || in.pkgSrc == "" || d.own(d.source(in.pkgSrc), in.pkgVer, false)) {
+		// its data has no word on its own build, or the row lacks the full version its data compares (version_needed): asked
+		// (distroSilence), never NVD's; a release without its mark was made an upstream build already (newSWInfo)
+		return Match{}, outNone
 	}
 	if distroDecides(in, v) { // the distribution built it and has no word yet: NVD's upstream range decides, never confirmed
 		m, out := judgeRanges(a, s, in, v, key, now)

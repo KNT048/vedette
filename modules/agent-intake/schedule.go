@@ -110,9 +110,12 @@ func nodeSchedule(n nodeRow, now time.Time, src netip.Addr) map[string]int {
 	src = src.Unmap().WithZone("")
 	moved := n.boundIP.IsValid() && src.Is4() && src != n.boundIP
 	asked := askOpen(n, now)
+	refresh := refreshOpen(n, now) // the fact came: only the lists are asked again
 	for _, q := range schedule {
 		out[q.name] = q.interval
-		if young && !hasAnswer(n.reported, firstReport[q.name]) || moved && q.name == "interfaces" || asked && slices.Contains(reportQueries, q.name) {
+		// a young node's kernel_info until it came: the Kernel row of a list that keeps several kernels waits for it (kernelComing)
+		if young && (!hasAnswer(n.reported, firstReport[q.name]) || q.name == "kernel_info" && n.kernel == "") || moved && q.name == "interfaces" ||
+			refresh && slices.Contains(listQueries, q.name) || asked && slices.Contains(reportQueries, q.name) {
 			out[q.name] = firstReportInterval
 		}
 	}

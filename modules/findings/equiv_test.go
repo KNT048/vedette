@@ -154,7 +154,12 @@ func equivVulns(t *testing.T, assets []Asset) []Vuln {
 		"testdata/kev-nvd-winlab01-n55.json", "testdata/kev-nvd-snmp-os.json", "testdata/kev-nvd-sqlserver-n100.json"} {
 		out = append(out, loadGolden(t, f)...)
 	}
-	out = append(out, cve62215, cve29824, cve36884, cve0367, cve0210)
+	// The package-level entries are shared by tests that run in parallel, and ParseCPEs writes into an entry's lists: each caller gets
+	// its own copy of them.
+	for _, v := range []Vuln{cve62215, cve29824, cve36884, cve0367, cve0210} {
+		v.Affected, v.VendorLists = slices.Clone(v.Affected), slices.Clone(v.VendorLists)
+		out = append(out, v)
+	}
 	for i, p := range equivPackages {
 		cpe := "cpe:2.3:a:" + productid.Norm(p.vendor) + ":" + productid.Norm(p.product) + ":*:*:*:*:*:*:*:*"
 		aff := []Affected{{CPE: cpe, Range: VersionRange{EndExcl: p.version + ".9"}}}

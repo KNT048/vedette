@@ -18,7 +18,7 @@ var deviceColumnOwners = map[string]string{ //nolint:gosec // G101 false positiv
 	"ids_alert.dst_asset_id":          "an alert is evidence of what crossed the network and is kept; the foreign key ON DELETE SET NULL unlinks it",
 	"ids_alert.src_asset_id":          "an alert is evidence of what crossed the network and is kept; the foreign key ON DELETE SET NULL unlinks it",
 	"intake_agent_tokens.device_id":   "the token is released by its foreign key (ON DELETE SET NULL); agent-intake's DeviceDeleted hook revokes it when the person chose to stop the agent",
-	"inv_merged_reading.asset_id":     "composite foreign key to inv_merged_from(asset_id, from_id), which cascades from inv_asset",
+	"inv_merged_reading.asset_id":     "composite foreign key to inv_merged_from(asset_id, from_id), which cascades with its device (inv_asset)",
 	"inv_software_event.asset_id":     "inventory's deleteDeviceTx deletes the rows with the device (the history of its software is personal data of the device)",
 	"notify_incident_device.asset_id": "incident history: the incident keeps the device name it was sent with; notify's DeviceDeleted hook closes the open incidents",
 	"resp_actions.asset_id":           "response records are the audit trail of what was done; they keep the id and the name they were made with",
@@ -69,7 +69,7 @@ func TestDeviceColumnsHaveADeleteOwner(t *testing.T) {
 		seen[key] = true
 		switch {
 		case cascades && listed:
-			t.Errorf("%s now cascades from inv_asset: remove it from deviceColumnOwners", key)
+			t.Errorf("%s now cascades with inv_asset: remove it from deviceColumnOwners", key)
 		case !cascades && !listed:
 			missing = append(missing, key)
 		}

@@ -102,7 +102,7 @@ func TestWiringFindingDirectoryClipsHostileFeedText(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.addFortiGate()
-	recs, err := s.d.Findings.List(t.Context(), "")
+	recs, err := s.d.Findings.OpenFindingsOfCVE(t.Context(), "CVE-2026-4002")
 	if err != nil || len(recs) != 1 {
 		t.Fatalf("findings: %v %v", recs, err)
 	}

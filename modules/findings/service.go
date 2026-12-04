@@ -373,14 +373,20 @@ func (s *Service) Get(ctx context.Context, id string) (Record, error) {
 	return recs[0], nil
 }
 
-// List returns the findings of one device, or of every device when assetID is empty, newest first, in the older read model.
+// errNoDevice is the error of a read that names no device: there is no read of every finding of the box with its history.
+var errNoDevice = errors.New("findings: a read of findings names a device")
+
+// List returns the findings of one device, newest first, in the older read model.
 func (s *Service) List(ctx context.Context, assetID string) ([]Record, error) {
+	if assetID == "" {
+		return nil, errNoDevice
+	}
 	q := s.cfg.DB.Reader()
 	fs, err := findingsOf(ctx, q, assetID)
 	if err != nil {
 		return nil, err
 	}
-	return s.records(ctx, q, fs, eqOrAll("f.asset_id", "?1", assetID), assetID)
+	return s.records(ctx, q, fs, "f.asset_id = ?1", assetID)
 }
 
 // Finding returns one finding, or an error wrapping ErrNotFound.
@@ -388,8 +394,11 @@ func (s *Service) Finding(ctx context.Context, id string) (Finding, error) {
 	return loadFinding(ctx, s.cfg.DB.Reader(), id)
 }
 
-// Findings returns the findings of one device, or of every device when assetID is "", newest first.
+// Findings returns the findings of one device, newest first.
 func (s *Service) Findings(ctx context.Context, assetID string) ([]Finding, error) {
+	if assetID == "" {
+		return nil, errNoDevice
+	}
 	return findingsOf(ctx, s.cfg.DB.Reader(), assetID)
 }
 

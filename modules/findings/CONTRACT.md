@@ -1280,6 +1280,9 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
 - **FORBID-4** Claiming affected or not affected when the version cannot be compared.
 - **FORBID-5** Another module writing `fnd_*`; others read through findings' Go API.
 - **FORBID-6** A second closing path: deciding "not affected" or closing a finding on data anywhere but the closing gate (M-3b).
+- **FORBID-7** A read of every finding of the box, or of every event, for a caller that needs one device, one CVE or a count:
+  `Service.List` and `Service.Findings` need a device; scan reads `OpenFindingsOfCVE`, `FindingIDsOfCVE` and `CheckCounts`; a
+  finding's history is read for that finding. The only whole-table readers are named in `TestWholeTableReadsAreNamed`.
 
 ## Events
 

@@ -59,6 +59,12 @@ type FindingRef struct {
 	Basis   string // how it was matched: scan, version, product ("" = unknown)
 }
 
+// CheckRow is one CVE of a device that a check could act on; Suspected is false for a confirmed or mitigated finding.
+type CheckRow struct {
+	AssetID, CVE string
+	Suspected    bool
+}
+
 // Evidence is what a confirming scan hands the findings module (S-SCAN-3): cleaned and capped already.
 type Evidence struct {
 	Summary   string // one sentence plus how to check it yourself
@@ -71,7 +77,15 @@ type Evidence struct {
 // Findings is the findings module as scan needs it. Nil: results stay in the run, nothing is confirmed
 // (CONTRACT, behaviour when findings is off).
 type Findings interface {
+	// List returns the findings of one device (a device is always named: there is no read of the whole box).
 	List(ctx context.Context, assetID string) ([]FindingRef, error)
+	// OpenFindingsOfCVE returns the open (suspected or confirmed) findings of one CVE on every device, newest first.
+	OpenFindingsOfCVE(ctx context.Context, cve string) ([]FindingRef, error)
+	// FindingIDsOfCVE returns the ids of the findings of one CVE in every state.
+	FindingIDsOfCVE(ctx context.Context, cve string) ([]string, error)
+	// CheckCounts returns the number of open findings per device and one row per (device, CVE) among the findings that are open
+	// or mitigated (the newest finding of the pair decides Suspected).
+	CheckCounts(ctx context.Context) ([]CheckRow, map[string]int, error)
 	// ConfirmFromScan records a match and returns the id of the finding (INV-8). It is the only call: a scan without a
 	// match is "no match reported" and never touches a finding.
 	ConfirmFromScan(ctx context.Context, assetID, cve string, ev Evidence) (string, error)

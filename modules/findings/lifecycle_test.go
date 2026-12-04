@@ -33,7 +33,7 @@ func TestDeviceMerged_FindingsFollowAFoldedLine(t *testing.T) {
 		t.Fatal(err)
 	}
 	e.mergeDevices(t, lifecycle.Merge{From: "a-1", Into: "a-2", Software: map[string]string{"s-gone": "s-kept"}})
-	fs, err := e.svc.Findings(t.Context(), "")
+	fs, err := allFindings(t.Context(), e.db.Reader())
 	if err != nil {
 		t.Fatal(err)
 	}

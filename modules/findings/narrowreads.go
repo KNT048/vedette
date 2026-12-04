@@ -1,0 +1,100 @@
+package findings
+
+import (
+	"context"
+	"fmt"
+)
+
+// Ref is a finding as the readers that only need to know which finding it is, on which device, for which CVE and in what state read
+// it: no history, no CVSS score.
+type Ref struct {
+	ID, AssetID, CVE string
+	Status           Status
+	Basis            Basis
+}
+
+func refOf(f Finding) Ref {
+	return Ref{ID: f.ID, AssetID: f.AssetID, CVE: f.CVE, Status: LegacyStatus(f), Basis: record(f, nil, "").Basis}
+}
+
+// OpenFindingsOfCVE returns the open findings (suspected or confirmed) of one CVE on every device, newest first. It reads the
+// CVE's index entries, never the history of findings that are closed.
+func (s *Service) OpenFindingsOfCVE(ctx context.Context, cve string) ([]Ref, error) {
+	fs, err := queryFindings(ctx, s.cfg.DB.Reader(), `cve = ? AND state = 'open'`, cve)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Ref, len(fs))
+	for i, f := range fs {
+		out[i] = refOf(f)
+	}
+	return out, nil
+}
+
+// FindingIDsOfCVE returns the ids of the findings of one CVE in every state.
+func (s *Service) FindingIDsOfCVE(ctx context.Context, cve string) ([]string, error) {
+	rows, err := s.cfg.DB.Reader().QueryContext(ctx, `SELECT id FROM fnd_finding WHERE cve = ?`, cve)
+	if err != nil {
+		return nil, fmt.Errorf("findings: reading the findings of %s: %w", cve, err)
+	}
+	defer func() { _ = rows.Close() }()
+	var out []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, fmt.Errorf("findings: reading the findings of %s: %w", cve, err)
+		}
+		out = append(out, id)
+	}
+	return out, rows.Err()
+}
+
+// CheckRow is one CVE of one device that a safe check could still act on: its finding is open or mitigated, and Suspected says
+// whether it is not confirmed yet. When a device holds the CVE on several lines, the newest finding decides.
+type CheckRow struct {
+	AssetID, CVE string
+	Suspected    bool
+}
+
+// CheckCounts returns what the scan target list counts: the number of open findings per device (one GROUP BY), and one row per
+// (device, CVE) among the findings that are open or mitigated, so the reader never sees a finding that is closed or its history.
+func (s *Service) CheckCounts(ctx context.Context) (rows []CheckRow, open map[string]int, err error) {
+	q := s.cfg.DB.Reader()
+	open = map[string]int{}
+	counts, err := q.QueryContext(ctx, `SELECT asset_id, count(*) FROM fnd_finding WHERE state = 'open' GROUP BY asset_id`)
+	if err != nil {
+		return nil, nil, fmt.Errorf("findings: counting open findings: %w", err)
+	}
+	defer func() { _ = counts.Close() }()
+	for counts.Next() {
+		var id string
+		var n int
+		if err := counts.Scan(&id, &n); err != nil {
+			return nil, nil, fmt.Errorf("findings: counting open findings: %w", err)
+		}
+		open[id] = n
+	}
+	if err := counts.Err(); err != nil {
+		return nil, nil, fmt.Errorf("findings: counting open findings: %w", err)
+	}
+	live, err := q.QueryContext(ctx, `SELECT asset_id, cve, state = 'open' AND ifnull(verified, '') IN ('', ?) FROM fnd_finding
+		WHERE state = 'open' OR (state = 'handled' AND resolution = ?) ORDER BY first_seen DESC, rowid ASC`, string(VerifiedNo), string(ResolutionMitigated))
+	if err != nil {
+		return nil, nil, fmt.Errorf("findings: reading the findings a check can act on: %w", err)
+	}
+	defer func() { _ = live.Close() }()
+	seen := map[[2]string]bool{}
+	for live.Next() {
+		var r CheckRow
+		if err := live.Scan(&r.AssetID, &r.CVE, &r.Suspected); err != nil {
+			return nil, nil, fmt.Errorf("findings: reading the findings a check can act on: %w", err)
+		}
+		k := [2]string{r.AssetID, r.CVE}
+		if seen[k] {
+			continue
+		}
+		seen[k] = true
+		rows = append(rows, r)
+	}
+	return rows, open, live.Err()
+}

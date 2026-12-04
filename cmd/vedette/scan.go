@@ -246,6 +246,34 @@ func (f scanFindings) List(ctx context.Context, assetID string) ([]scan.FindingR
 	return out, nil
 }
 
+func (f scanFindings) OpenFindingsOfCVE(ctx context.Context, cve string) ([]scan.FindingRef, error) {
+	rs, err := f.svc.OpenFindingsOfCVE(ctx, cve)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]scan.FindingRef, 0, len(rs))
+	for _, r := range rs {
+		out = append(out, scan.FindingRef{ID: r.ID, AssetID: r.AssetID, CVE: r.CVE, Status: string(r.Status), Basis: string(r.Basis)})
+	}
+	return out, nil
+}
+
+func (f scanFindings) FindingIDsOfCVE(ctx context.Context, cve string) ([]string, error) {
+	return f.svc.FindingIDsOfCVE(ctx, cve)
+}
+
+func (f scanFindings) CheckCounts(ctx context.Context) ([]scan.CheckRow, map[string]int, error) {
+	rs, open, err := f.svc.CheckCounts(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	out := make([]scan.CheckRow, len(rs))
+	for i, r := range rs {
+		out[i] = scan.CheckRow(r)
+	}
+	return out, open, nil
+}
+
 func (f scanFindings) ConfirmFromScan(ctx context.Context, assetID, cve string, ev scan.Evidence) (string, error) {
 	r, err := f.svc.ConfirmFromScan(ctx, assetID, cve, findings.Evidence{Summary: ev.Summary, Template: ev.Template, Request: ev.Request, Response: ev.Response, CheckedAt: ev.CheckedAt})
 	return r.ID, err

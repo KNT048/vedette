@@ -105,7 +105,7 @@ func TestCoverage_APassThatMissesADeviceKeepsTheLastCompleteCoverage(t *testing.
 	if err != nil || full.Devices != 2 {
 		t.Fatalf("the complete pass counted %d devices (%v)", full.Devices, err)
 	}
-	fs, err := e.svc.Findings(t.Context(), "")
+	fs, err := allFindings(t.Context(), e.db.Reader())
 	if err != nil || len(fs) != 2 {
 		t.Fatalf("findings %v %v", fs, err)
 	}
@@ -128,7 +128,7 @@ func TestCoverage_APassThatMissesADeviceKeepsTheLastCompleteCoverage(t *testing.
 	if n := closesAndReopens(e); n != before {
 		t.Errorf("the partial pass closed or reopened %d findings", n-before)
 	}
-	after, err := e.svc.Findings(t.Context(), "")
+	after, err := allFindings(t.Context(), e.db.Reader())
 	if err != nil || len(after) != 2 {
 		t.Fatalf("findings after the partial pass %v %v", after, err)
 	}

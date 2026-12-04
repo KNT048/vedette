@@ -98,6 +98,24 @@ func (*s5Findings) List(_ context.Context, assetID string) ([]scan.FindingRef, e
 	return []scan.FindingRef{{ID: "f-1", AssetID: s5Device.ID, CVE: "CVE-2024-0001", Status: "suspected"}}, nil
 }
 
+func (*s5Findings) OpenFindingsOfCVE(_ context.Context, cve string) ([]scan.FindingRef, error) {
+	if cve != "CVE-2024-0001" {
+		return nil, nil
+	}
+	return []scan.FindingRef{{ID: "f-1", AssetID: s5Device.ID, CVE: cve, Status: "suspected"}}, nil
+}
+
+func (*s5Findings) FindingIDsOfCVE(_ context.Context, cve string) ([]string, error) {
+	if cve != "CVE-2024-0001" {
+		return nil, nil
+	}
+	return []string{"f-1"}, nil
+}
+
+func (*s5Findings) CheckCounts(context.Context) ([]scan.CheckRow, map[string]int, error) {
+	return []scan.CheckRow{{AssetID: s5Device.ID, CVE: "CVE-2024-0001", Suspected: true}}, map[string]int{s5Device.ID: 1}, nil
+}
+
 func (f *s5Findings) ConfirmFromScan(_ context.Context, assetID, cve string, _ scan.Evidence) (string, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()

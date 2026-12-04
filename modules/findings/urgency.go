@@ -394,7 +394,13 @@ func (s *Service) RateUrgency(ctx context.Context, assetID string) (UrgencyResul
 	if !s.rates() {
 		return res, nil
 	}
-	fs, err := findingsOf(ctx, s.cfg.DB.Reader(), assetID)
+	var fs []Finding
+	var err error
+	if assetID == "" {
+		fs, err = allFindings(ctx, s.cfg.DB.Reader())
+	} else {
+		fs, err = findingsOf(ctx, s.cfg.DB.Reader(), assetID)
+	}
 	if err != nil || len(fs) == 0 {
 		return res, err
 	}

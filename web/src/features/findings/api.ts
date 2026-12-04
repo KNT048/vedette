@@ -167,8 +167,6 @@ export const useStartPossibleCheck = () => {
   })
 }
 export const useConfirmProposal = () => useModelWrite((v: { id: string }) => api.post<{ finding: string | null }>(`/findings/possible/${encodeURIComponent(v.id)}/confirm`, {}))
-export const useConfirmProposals = () => useModelWrite((v: { verdict: 'affected' | 'not_affected'; confidence: 'confident' | 'likely'; device?: string }) =>
-  api.post<{ confirmed: number }>('/findings/possible/confirm', v))
 export const useRejectProposal = () => useModelWrite((v: { key: string }) => api.post<{ ok: true }>(`/findings/possible/checks/${encodeURIComponent(v.key)}/reject`, {}))
 /** Not this product: the AI's identification of a finding's software was wrong (every device with the software, audited). */
 export const useRejectIdentity = () => useModelWrite((v: { id: string }) => api.post<{ ok: true }>(`/findings/${encodeURIComponent(v.id)}/identity/reject`, {}))

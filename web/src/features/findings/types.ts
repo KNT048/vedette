@@ -68,7 +68,6 @@ export type InputQuestionItem = z.infer<typeof C.InputQuestion>
 export type InputUncheckedItem = z.infer<typeof C.InputUnchecked>
 export type InputUnconfirmedItem = z.infer<typeof C.InputUnconfirmed>
 export type InputGroupItem = z.infer<typeof C.InputSoftwareGroup>
-export type InputList = z.infer<typeof C.InputList>
 export type PossibleList = z.infer<typeof C.PossibleList>
 export type ReviewList = z.infer<typeof C.ReviewList>
 export type ReviewConfirmed = z.infer<typeof C.ReviewConfirmed>
@@ -93,5 +92,4 @@ export type View = z.infer<typeof C.View>
 export type FirstItem = z.infer<typeof C.FirstItem>
 /** Home at a glance. */
 export type Overview = z.infer<typeof C.Overview>
-export type FirstRunSummary = z.infer<typeof C.FirstRunSummary>
 export type Coverage = z.infer<typeof C.Coverage>

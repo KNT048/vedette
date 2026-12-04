@@ -1827,18 +1827,6 @@ func encodeExposureDeleteExposureBoxIPIgnoredIPResponse(response *ExposureDelete
 	return nil
 }
 
-func encodeExposureDeleteExposureTargetsIDResponse(response *ExposureDeleteExposureTargetsIDNoContent, w http.ResponseWriter) error {
-	w.WriteHeader(204)
-
-	return nil
-}
-
-func encodeExposureDeleteExposureTargetsIDQueueResponse(response *ExposureDeleteExposureTargetsIDQueueNoContent, w http.ResponseWriter) error {
-	w.WriteHeader(204)
-
-	return nil
-}
-
 func encodeExposureDeleteExposureTreeIDResponse(response *ExposureDeleteExposureTreeIDNoContent, w http.ResponseWriter) error {
 	w.WriteHeader(204)
 
@@ -1858,85 +1846,7 @@ func encodeExposureGetExposureGreenboneResponse(response *ExposureGetExposureGre
 	return nil
 }
 
-func encodeExposureGetExposureScanResponse(response NilExposureGetExposureScanOK, w http.ResponseWriter) error {
-	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	w.WriteHeader(200)
-
-	e := new(jx.Encoder)
-	response.Encode(e)
-	if _, err := e.WriteTo(w); err != nil {
-		return errors.Wrap(err, "write")
-	}
-
-	return nil
-}
-
 func encodeExposureGetExposureScansRunIDReportResponse(response *ExposureGetExposureScansRunIDReportOK, w http.ResponseWriter) error {
-	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	w.WriteHeader(200)
-
-	e := new(jx.Encoder)
-	response.Encode(e)
-	if _, err := e.WriteTo(w); err != nil {
-		return errors.Wrap(err, "write")
-	}
-
-	return nil
-}
-
-func encodeExposureGetExposureTargetsResponse(response *ExposureGetExposureTargetsOK, w http.ResponseWriter) error {
-	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	w.WriteHeader(200)
-
-	e := new(jx.Encoder)
-	response.Encode(e)
-	if _, err := e.WriteTo(w); err != nil {
-		return errors.Wrap(err, "write")
-	}
-
-	return nil
-}
-
-func encodeExposureGetExposureTargetsIDResponse(response *ExposureGetExposureTargetsIDOK, w http.ResponseWriter) error {
-	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	w.WriteHeader(200)
-
-	e := new(jx.Encoder)
-	response.Encode(e)
-	if _, err := e.WriteTo(w); err != nil {
-		return errors.Wrap(err, "write")
-	}
-
-	return nil
-}
-
-func encodeExposureGetExposureTargetsIDDiffResponse(response *ExposureGetExposureTargetsIDDiffOK, w http.ResponseWriter) error {
-	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	w.WriteHeader(200)
-
-	e := new(jx.Encoder)
-	response.Encode(e)
-	if _, err := e.WriteTo(w); err != nil {
-		return errors.Wrap(err, "write")
-	}
-
-	return nil
-}
-
-func encodeExposureGetExposureTargetsIDSnapshotsResponse(response *ExposureGetExposureTargetsIDSnapshotsOK, w http.ResponseWriter) error {
-	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	w.WriteHeader(200)
-
-	e := new(jx.Encoder)
-	response.Encode(e)
-	if _, err := e.WriteTo(w); err != nil {
-		return errors.Wrap(err, "write")
-	}
-
-	return nil
-}
-
-func encodeExposureGetExposureTargetsIDSnapshotsDateResponse(response *ExposureGetExposureTargetsIDSnapshotsDateOK, w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(200)
 
@@ -2080,71 +1990,6 @@ func encodeExposurePostExposureIssuesHandleResponse(response *ExposurePostExposu
 }
 
 func encodeExposurePostExposureIssuesReopenResponse(response *ExposurePostExposureIssuesReopenOK, w http.ResponseWriter) error {
-	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	w.WriteHeader(200)
-
-	e := new(jx.Encoder)
-	response.Encode(e)
-	if _, err := e.WriteTo(w); err != nil {
-		return errors.Wrap(err, "write")
-	}
-
-	return nil
-}
-
-func encodeExposurePostExposureScanStopResponse(response *ExposurePostExposureScanStopOK, w http.ResponseWriter) error {
-	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	w.WriteHeader(200)
-
-	e := new(jx.Encoder)
-	response.Encode(e)
-	if _, err := e.WriteTo(w); err != nil {
-		return errors.Wrap(err, "write")
-	}
-
-	return nil
-}
-
-func encodeExposurePostExposureTargetsResponse(response *ExposurePostExposureTargetsCreated, w http.ResponseWriter) error {
-	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	w.WriteHeader(201)
-
-	e := new(jx.Encoder)
-	response.Encode(e)
-	if _, err := e.WriteTo(w); err != nil {
-		return errors.Wrap(err, "write")
-	}
-
-	return nil
-}
-
-func encodeExposurePostExposureTargetsIDOpenvasResponse(response *ExposurePostExposureTargetsIDOpenvasAccepted, w http.ResponseWriter) error {
-	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	w.WriteHeader(202)
-
-	e := new(jx.Encoder)
-	response.Encode(e)
-	if _, err := e.WriteTo(w); err != nil {
-		return errors.Wrap(err, "write")
-	}
-
-	return nil
-}
-
-func encodeExposurePostExposureTargetsIDScanResponse(response *ExposurePostExposureTargetsIDScanAccepted, w http.ResponseWriter) error {
-	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	w.WriteHeader(202)
-
-	e := new(jx.Encoder)
-	response.Encode(e)
-	if _, err := e.WriteTo(w); err != nil {
-		return errors.Wrap(err, "write")
-	}
-
-	return nil
-}
-
-func encodeExposurePostExposureTargetsIDVerifyResponse(response *ExposurePostExposureTargetsIDVerifyOK, w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(200)
 
@@ -2566,19 +2411,6 @@ func encodeFindingsGetFindingsIDViewResponse(response *FindingsGetFindingsIDView
 	return nil
 }
 
-func encodeFindingsGetFindingsInputResponse(response *FindingsGetFindingsInputOK, w http.ResponseWriter) error {
-	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	w.WriteHeader(200)
-
-	e := new(jx.Encoder)
-	response.Encode(e)
-	if _, err := e.WriteTo(w); err != nil {
-		return errors.Wrap(err, "write")
-	}
-
-	return nil
-}
-
 func encodeFindingsGetFindingsOverviewResponse(response *FindingsGetFindingsOverviewOK, w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(200)
@@ -2775,19 +2607,6 @@ func encodeFindingsPostFindingsPossibleCheckResponse(response *FindingsPostFindi
 }
 
 func encodeFindingsPostFindingsPossibleChecksKeyRejectResponse(response *FindingsPostFindingsPossibleChecksKeyRejectOK, w http.ResponseWriter) error {
-	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	w.WriteHeader(200)
-
-	e := new(jx.Encoder)
-	response.Encode(e)
-	if _, err := e.WriteTo(w); err != nil {
-		return errors.Wrap(err, "write")
-	}
-
-	return nil
-}
-
-func encodeFindingsPostFindingsPossibleConfirmResponse(response *FindingsPostFindingsPossibleConfirmOK, w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(200)
 

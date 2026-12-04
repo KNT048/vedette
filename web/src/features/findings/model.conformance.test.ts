@@ -11,8 +11,8 @@ import type { ZodType } from 'zod'
 import { server } from '@/test/server'
 import { sessionStore } from '@/mocks/stores'
 import type { Role } from '@/lib/session'
-import { DeviceCards, FindingDetail, FIRST_TOP, FixCards, HandledList, InputList, Overview, PAGE_DEFAULT, TREND_DAYS, View } from './contract'
-import type { DeviceCards as Cards, FixCards as Fixes, InputList as Input } from './types'
+import { DeviceCards, FindingDetail, FIRST_TOP, FixCards, HandledList, Overview, PAGE_DEFAULT, TREND_DAYS, View } from './contract'
+import type { DeviceCards as Cards, FixCards as Fixes } from './types'
 
 const REAL = import.meta.env.VITE_FINDINGS_REAL_URL as string | undefined
 const USER: Record<Role, string> = { admin: 'u-admin', operator: 'u-op', viewer: 'u-view' }
@@ -150,17 +150,16 @@ const steps: Step[] = [
   { name: 'one device', role: 'viewer', method: 'GET', path: (c) => `/findings/devices?device=${encodeURIComponent(c.device!)}`, status: 200, schema: DeviceCards,
     check: (b: Cards, c) => { expect(b.items.map((d) => d.device.id)).toEqual([c.device]); expect(b.total).toBe(1) } },
   { name: 'search by CVE', role: 'viewer', method: 'GET', path: '/findings/devices?q=CVE-0000-0000', status: 200, schema: DeviceCards, check: (b: Cards) => { expect(b.items).toEqual([]); expect(b.findings).toBe(0) } },
-  { name: 'needs your input', role: 'viewer', method: 'GET', path: '/findings/input?limit=100', status: 200, schema: InputList,
-    check: (b: Input, c) => {
-      expect(b.items).toHaveLength(b.total)
-      const entries = b.items.flatMap((i) => (i.kind === 'device_needs' ? i.entries : []))
-      const questions = entries.flatMap((e) => (e.kind === 'software_group' ? e.questions : []))
-      const unconfirmed = entries.find((e) => e.kind === 'unconfirmed')
+  { name: 'the open findings that are not confirmed yet, and the possible CVEs a person can answer', role: 'viewer', method: 'GET', path: '/findings/devices?limit=100', status: 200, schema: DeviceCards,
+    check: (b: Cards, c) => {
+      const urgent: readonly string[] = ['under_attack', 'exploited', 'public_exploit', 'critical_edge']
+      const unconfirmed = b.items.flatMap((d) => d.blocks.flatMap((x) => x.findings)).find((f) => f.verified === 'no' && urgent.includes(f.status))
       if (unconfirmed) c.unconfirmed = unconfirmed.id
-      const several = questions.find((i) => i.cve === null)
-      if (several) c.severalCves = several.id
-      const oneCve = questions.find((i) => i.cve !== null)
-      if (oneCve) c.oneCve = oneCve.id
+    } },
+  { name: 'possible CVEs', role: 'viewer', method: 'GET', path: '/findings/possible?limit=100', status: 200,
+    check: (b: { items: { id: string; state: string }[] }, c) => {
+      const open = b.items.find((r) => r.state === 'possible')
+      if (open) c.oneCve = open.id
     } },
   { name: 'handled', role: 'viewer', method: 'GET', path: '/findings/handled', status: 200, schema: HandledList,
     check: (b) => { for (let i = 1; i < b.items.length; i++) expect(b.items[i - 1].handled.at >= b.items[i].handled.at).toBe(true) } },
@@ -225,9 +224,6 @@ const steps: Step[] = [
   { name: 'confirm vulnerability', role: 'admin', method: 'POST', path: (c) => `/findings/${c.unconfirmed}/verify`, body: { note: 'I checked the version on the device' }, status: 200, schema: View, mockOnly: true,
     check: (b) => expect(b.verification).toMatchObject({ verified: 'person', by: who('admin') }) },
   { name: 'confirm it again', role: 'admin', method: 'POST', path: (c) => `/findings/${c.unconfirmed}/verify`, body: { note: 'I checked the version on the device' }, status: 409, code: 'already_verified', mockOnly: true },
-  { name: 'it left Needs your input', role: 'viewer', method: 'GET', path: '/findings/input?limit=100', status: 200, schema: InputList, mockOnly: true,
-    check: (b: Input, c) => expect(b.items.map((i) => i.id)).not.toContain(c.unconfirmed) },
-  { name: 'a question about several CVEs is answered on the device', role: 'operator', method: 'POST', path: (c) => `/findings/questions/${c.severalCves}/answer`, body: { answer: 'not_affected', note: 'not installed' }, status: 409, code: 'not_one_cve', mockOnly: true },
   { name: 'not affected needs a note', role: 'operator', method: 'POST', path: (c) => `/findings/questions/${c.oneCve}/answer`, body: { answer: 'not_affected', note: '' }, status: 400, code: 'note_required', mockOnly: true },
   { name: 'an operator cannot answer affected', role: 'operator', method: 'POST', path: (c) => `/findings/questions/${c.oneCve}/answer`, body: { answer: 'affected', note: 'the advisory lists this build' }, status: 403, code: 'forbidden', mockOnly: true },
   { name: 'affected: a finding confirmed by the person', role: 'admin', method: 'POST', path: (c) => `/findings/questions/${c.oneCve}/answer`, body: { answer: 'affected', note: 'the advisory lists this build' }, status: 200, mockOnly: true,

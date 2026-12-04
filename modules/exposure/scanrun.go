@@ -79,7 +79,7 @@ const (
 	PhaseDone      = "done"
 )
 
-// ScanRun is a scan as GET /exposure/scan shows it (contract.ts ScanRun), read from its shared run.
+// ScanRun is a scan as the run list shows it (contract.ts ScanRun), read from its shared run.
 type ScanRun struct {
 	ID          string    `json:"id"`
 	TargetID    string    `json:"target_id"`
@@ -1143,7 +1143,7 @@ func (s *Service) CurrentScan(ctx context.Context) *ScanRun {
 	return &v
 }
 
-// StopScan stops the scan that runs now (POST /exposure/scan/stop), as by; false when none runs.
+// StopScan stops the scan that runs now (POST /runs/{id}/stop), as by; false when none runs.
 func (s *Service) StopScan(ctx context.Context, by string) (ScanRun, bool) {
 	var id string
 	if err := s.cfg.DB.Reader().QueryRowContext(ctx, `SELECT r.id FROM exp_scan x JOIN core_run r ON r.id = x.run_id WHERE r.status IN ('running', 'stopping') LIMIT 1`).Scan(&id); err != nil || s.cfg.Runs == nil {
@@ -1155,24 +1155,6 @@ func (s *Service) StopScan(ctx context.Context, by string) (ScanRun, bool) {
 	}
 	v, ok, err := s.runOf(ctx, id)
 	return v, ok && err == nil
-}
-
-// Unqueue takes the queued scan of target id out of the queue (DELETE /exposure/targets/{id}/queue): 409 not_queued when none waits.
-func (s *Service) Unqueue(ctx context.Context, by, id string) error {
-	t, err := loadTarget(ctx, s.cfg.DB.Reader(), id)
-	if err != nil {
-		return fmt.Errorf("exposure: unqueueing: %w", err)
-	}
-	var runID string
-	err = s.cfg.DB.Reader().QueryRowContext(ctx, `SELECT r.id FROM exp_scan x JOIN core_run r ON r.id = x.run_id WHERE x.target_id = ? AND r.status = 'queued' LIMIT 1`, id).Scan(&runID)
-	if err != nil || s.cfg.Runs == nil {
-		return apiErr(409, "not_queued", "No scan of %s waits in the queue.", t.Value)
-	}
-	if err := s.cfg.Runs.Stop(ctx, runID, by, "taken out of the queue"); err != nil {
-		return fmt.Errorf("exposure: unqueueing: %w", err)
-	}
-	s.auditScanRow(ctx, by, t.Value, "taken out of the queue before it started")
-	return nil
 }
 
 // ModuleSwitched is the Registry subscriber of the module's switch (SYS-5): off makes new scans refused until it is on again (the run

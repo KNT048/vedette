@@ -102,7 +102,7 @@ func TestHandlers_GatewayInTargetList(t *testing.T) {
 	e := newHTTPEnv(t)
 	e.svc.cfg.Gateway = &fakeGateway{g: GatewayDevice{IP: netip.MustParseAddr("10.142.0.1"), DeviceID: "d1", Name: "fortigate-hq", OpenExploited: 2}}
 	e.svc.SetRunner(&fakeRunner{content: sampleContent()})
-	if code, b := e.call("GET", "/exposure/targets", "viewer", ""); code != 200 || b["gateway"] != nil {
+	if code, b := e.call("GET", "/exposure/tree", "viewer", ""); code != 200 || b["gateway"] != nil {
 		t.Fatalf("before any scan: %d %v", code, b)
 	}
 	ips := e.detect(ipA)
@@ -112,7 +112,7 @@ func TestHandlers_GatewayInTargetList(t *testing.T) {
 	if _, err := e.svc.Scan(e.ctx(), "admin@acme.example", ips[0].ID); err != nil {
 		t.Fatal(err)
 	}
-	code, b := e.call("GET", "/exposure/targets", "viewer", "")
+	code, b := e.call("GET", "/exposure/tree", "viewer", "")
 	g, _ := b["gateway"].(map[string]any)
 	if code != 200 || g["ip"] != "10.142.0.1" || g["device_id"] != "d1" || g["name"] != "fortigate-hq" || g["open_exploited"] != float64(2) {
 		t.Fatalf("after a scan: %d %v", code, b)

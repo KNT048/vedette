@@ -142,7 +142,6 @@ func TestModelAPI_EveryAnswerFitsTheContract(t *testing.T) {
 	conform[oas.FindingsGetFindingsDevicesOK](t, e, "GET", "/findings/devices?ignored=true", "viewer", "")
 	conform[oas.FindingsGetFindingsDevicesOK](t, e, "GET", "/findings/devices?device=a-fw&status=critical_edge,update_recommended", "viewer", "")
 	conform[oas.FindingsGetFindingsFixesOK](t, e, "GET", "/findings/fixes?limit=2&offset=1", "viewer", "")
-	in := conform[oas.FindingsGetFindingsInputOK](t, e, "GET", "/findings/input", "viewer", "")
 	conform[oas.FindingsGetFindingsHandledOK](t, e, "GET", "/findings/handled?resolution=patched,accepted", "viewer", "")
 	conform[oas.FindingsGetFindingsOverviewOK](t, e, "GET", "/findings/overview", "viewer", "")
 	for _, id := range []string{"f-n1", "f-f2", "f-h1", "f-h2", "f-p1"} {
@@ -154,8 +153,8 @@ func TestModelAPI_EveryAnswerFitsTheContract(t *testing.T) {
 	if code, b := e.call("POST", "/findings/questions/q-1/answer", "operator", `{"answer":"not_affected","note":""}`); code != 200 || b["finding"] != nil {
 		t.Errorf("answer not affected: %d %v", code, b)
 	}
-	if in.Total != len(in.Items) || in.Total == 0 {
-		t.Errorf("input: total %d, items %d", in.Total, len(in.Items))
+	if l := readInput(t, e, "?limit=200"); int(l["total"].(float64)) != len(l["items"].([]any)) || len(l["items"].([]any)) == 0 {
+		t.Errorf("input: total %v, items %d", l["total"], len(l["items"].([]any)))
 	}
 	for _, c := range []struct{ path, code string }{{"/findings/devices?status=nope", "bad_filter"}, {"/findings/handled?resolution=fixed", "bad_filter"}, {"/findings/f-none/view", "not_found"}} {
 		code, b := e.call("GET", c.path, "viewer", "")
@@ -426,19 +425,21 @@ func TestModelAPI_NeedsYourInputReadsSearchTermsOnlyForASearch(t *testing.T) {
 		e.inv.asked = nil
 		return found
 	}
-	all := conform[oas.FindingsGetFindingsInputOK](t, e, "GET", "/findings/input", "viewer", "")
+	all := readInput(t, e, "")
+	allTotal := int(all["total"].(float64))
 	if asked() {
 		t.Error("the queue without search text read the software of a device's update-recommended finding")
 	}
-	if ov := conform[oas.FindingsGetFindingsOverviewOK](t, e, "GET", "/findings/overview", "viewer", ""); ov.Input != all.Total {
-		t.Errorf("overview counts %d items needing input, the queue %d", ov.Input, all.Total)
+	if ov := conform[oas.FindingsGetFindingsOverviewOK](t, e, "GET", "/findings/overview", "viewer", ""); int(ov.Input) != allTotal {
+		t.Errorf("overview counts %d items needing input, the queue %d", ov.Input, allTotal)
 	}
 	asked() // the overview reads lines for its own blocks
 	if ids, total := queueIDs(t, e, "?q=lprng"); total != 1 || ids[0] != "device:a-new" {
 		t.Fatalf("q=lprng: %v, want the device not added that has it", ids)
 	}
-	if all.Total == 0 || all.Items[0].FindingsGetFindingsInput2DeviceNotAdded.Findings != 2 {
-		t.Fatalf("the queue: %d items, first %+v; want the device not added first with its 2 open findings", all.Total, all.Items[0])
+	first, _ := all["items"].([]any)[0].(map[string]any)
+	if allTotal == 0 || first["findings"] != float64(2) {
+		t.Fatalf("the queue: %d items, first %+v; want the device not added first with its 2 open findings", allTotal, first)
 	}
 }
 
@@ -456,8 +457,10 @@ func TestModelAPI_NotAddedWithoutFindingsIsOneGroupCard(t *testing.T) {
 	// overview: also read Home's count (kept until something changes, so read once, after the devices are there)
 	read := func(path string, overview bool) (items []item, total, home int) {
 		t.Helper()
-		conform[oas.FindingsGetFindingsInputOK](t, e, "GET", path, "viewer", "")
-		_, b := e.raw("GET", path, "viewer", "")
+		b, err := json.Marshal(readInput(t, e, strings.TrimPrefix(path, "/findings/input")))
+		if err != nil {
+			t.Fatal(err)
+		}
 		var l struct {
 			Items []item `json:"items"`
 			Total int    `json:"total"`
@@ -533,13 +536,11 @@ func TestModelAPI_NotAddedWithoutFindingsIsOneGroupCard(t *testing.T) {
 	}
 }
 
-// queueIDs reads Needs your input and lists what it names, flat: a device not added by its item id, a device's card by what it holds
-// (an unconfirmed finding by its id, a software line as "sw:<line>"); total is the queue's own count (cards). The reply must match the
-// contract.
+// queueIDs reads the queue of items waiting for an answer and lists what it names, flat: a device not added by its item id, a device's card by what it holds
+// (an unconfirmed finding by its id, a software line as "sw:<line>"); total is the queue's own count (cards).
 func queueIDs(t *testing.T, e *httpEnv, query string) (ids []string, total int) {
 	t.Helper()
-	_ = conform[oas.FindingsGetFindingsInputOK](t, e, "GET", "/findings/input"+query, "viewer", "")
-	_, b := e.call("GET", "/findings/input"+query, "viewer", "")
+	b := readInput(t, e, query)
 	total = int(b["total"].(float64))
 	for _, raw := range b["items"].([]any) {
 		it := raw.(map[string]any)
@@ -555,4 +556,33 @@ func queueIDs(t *testing.T, e *httpEnv, query string) (ids []string, total int) 
 		}
 	}
 	return ids, total
+}
+
+// readInput reads the queue of items waiting for an answer (the engine behind the overview's input count) as the JSON the queue
+// marshals to: query is "?device=..&q=..&offset=..&limit=..".
+func readInput(t *testing.T, e *httpEnv, query string) map[string]any {
+	t.Helper()
+	v, err := url.ParseQuery(strings.TrimPrefix(query, "?"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	l, err := e.svc.Input(t.Context(), v.Get("device"), v.Get("q"), ParsePage(v.Get("offset"), v.Get("limit")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := json.Marshal(l)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out map[string]any
+	if err := json.Unmarshal(raw, &out); err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+// inputTotal is the length of the queue.
+func inputTotal(t *testing.T, e *httpEnv) int {
+	t.Helper()
+	return int(readInput(t, e, "")["total"].(float64))
 }

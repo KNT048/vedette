@@ -184,22 +184,22 @@ func TestHandlers_IgnoredList(t *testing.T) {
 	e.detect(ipA, ipB)
 	id := e.idOfIP(ipB)
 
-	// the list comes with GET /exposure/targets, newest first, empty (not null) at the start
-	code, b := e.call("GET", "/exposure/targets", "viewer", "")
+	// the list comes with GET /exposure/tree, newest first, empty (not null) at the start
+	code, b := e.call("GET", "/exposure/tree", "viewer", "")
 	if code != 200 || b["ignored"] == nil || len(list(b, "ignored")) != 0 {
 		t.Fatalf("start: %d %v", code, b["ignored"])
 	}
 	// ?ignore=true needs an admin; the operator is refused before anything changes
-	if code, _ := e.call("DELETE", "/exposure/targets/"+id+"?ignore=true", "operator", ""); code != 403 {
+	if code, _ := e.call("DELETE", "/exposure/tree/"+id+"?ignore=true", "operator", ""); code != 403 {
 		t.Fatalf("operator: %d", code)
 	}
-	if code, _ := e.call("DELETE", "/exposure/targets/"+id+"?ignore=maybe", "admin", ""); code != 400 {
+	if code, _ := e.call("DELETE", "/exposure/tree/"+id+"?ignore=maybe", "admin", ""); code != 400 {
 		t.Fatalf("a value that is not true or false: %d", code)
 	}
-	if code, _ := e.call("DELETE", "/exposure/targets/"+id+"?ignore=true", "admin", ""); code != 204 {
+	if code, _ := e.call("DELETE", "/exposure/tree/"+id+"?ignore=true", "admin", ""); code != 204 {
 		t.Fatalf("remove and ignore: %d", code)
 	}
-	_, b = e.call("GET", "/exposure/targets", "viewer", "")
+	_, b = e.call("GET", "/exposure/tree", "viewer", "")
 	got := list(b, "ignored")
 	if len(got) != 1 {
 		t.Fatalf("ignored = %v", got)
@@ -223,7 +223,7 @@ func TestHandlers_IgnoredList(t *testing.T) {
 	if code, _ := e.call("DELETE", "/exposure/box-ip/ignored/"+ipB, "admin", ""); code != 204 {
 		t.Fatalf("restore: %d", code)
 	}
-	if _, b = e.call("GET", "/exposure/targets", "viewer", ""); len(list(b, "ignored")) != 0 {
+	if _, b = e.call("GET", "/exposure/tree", "viewer", ""); len(list(b, "ignored")) != 0 {
 		t.Fatal("still ignored after restore")
 	}
 	// the module is off: no routes

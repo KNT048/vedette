@@ -92,14 +92,8 @@ func TestContract_PRE4_Roles(t *testing.T) {
 		method, path, body string
 		min                string // the lowest role that gets through
 	}{
-		{"GET", "/exposure/targets", "", "viewer"},
-		{"GET", "/exposure/targets/" + d.ID, "", "viewer"},
-		{"GET", "/exposure/targets/" + d.ID + "/snapshots", "", "viewer"},
-		{"POST", "/exposure/targets/" + d.ID + "/verify", "", "operator"},
-		{"POST", "/exposure/targets/" + d.ID + "/scan", "", "operator"},
-		{"GET", "/exposure/scan", "", "viewer"},
-		{"POST", "/exposure/scan/stop", "", "operator"},
-		{"POST", "/exposure/targets", `{"value":"new.example"}`, "admin"},
+		{"POST", "/exposure/tree/" + d.ID + "/scan", "", "operator"},
+		{"POST", "/exposure/tree", `{"value":"new.example"}`, "admin"},
 		{"POST", "/exposure/box-ip/verify", "", "admin"},
 		{"PUT", "/exposure/box-ip/settings", `{"auto":true,"interval_min":60}`, "admin"},
 		{"DELETE", "/exposure/box-ip/ignored/" + ipC, "", "admin"},
@@ -109,11 +103,10 @@ func TestContract_PRE4_Roles(t *testing.T) {
 		{"POST", "/exposure/tree/" + d.ID + "/verify", "", "operator"},
 		{"POST", "/exposure/issues/handle", `{"ids":["xi-1"],"resolution":"patched","note":""}`, "operator"},
 		{"POST", "/exposure/issues/reopen", `{"ids":["xi-1"]}`, "operator"},
-		{"DELETE", "/exposure/targets/" + d.ID + "/queue", "", "operator"},
-		{"DELETE", "/exposure/targets/" + d.ID, "", "admin"},
+		{"DELETE", "/exposure/tree/" + d.ID, "", "admin"},
 	}
 	rank := map[string]int{"viewer": 0, "operator": 1, "admin": 2}
-	if code, _ := e.call("GET", "/exposure/targets", "", ""); code != 401 {
+	if code, _ := e.call("GET", "/exposure/tree", "", ""); code != 401 {
 		t.Fatalf("no session: %d", code)
 	}
 	for _, c := range cases {
@@ -134,13 +127,13 @@ func TestHandlers_ModuleOffIs404(t *testing.T) {
 	t.Parallel()
 	e := newHTTPEnv(t)
 	e.gate.Set(ModuleID, false)
-	for _, p := range [][2]string{{"GET", "/exposure/targets"}, {"POST", "/exposure/box-ip/verify"}, {"PUT", "/exposure/box-ip/settings"}} {
+	for _, p := range [][2]string{{"GET", "/exposure/tree"}, {"POST", "/exposure/box-ip/verify"}, {"PUT", "/exposure/box-ip/settings"}} {
 		if code, _ := e.call(p[0], p[1], "admin", `{"auto":true,"interval_min":60}`); code != 404 {
 			t.Errorf("%s %s with the module off: %d", p[0], p[1], code)
 		}
 	}
 	e.gate.Set(ModuleID, true)
-	if code, _ := e.call("GET", "/exposure/targets", "admin", ""); code != 200 {
+	if code, _ := e.call("GET", "/exposure/tree", "admin", ""); code != 200 {
 		t.Fatal(code)
 	}
 }
@@ -151,70 +144,68 @@ func TestHandlers_FlowAndShapes(t *testing.T) {
 	run := &fakeRunner{content: sampleContent()}
 	e.svc.SetRunner(run)
 
-	code, b := e.call("GET", "/exposure/targets", "viewer", "")
+	code, b := e.call("GET", "/exposure/tree", "viewer", "")
 	if code != 200 || len(list(b, "items")) != 0 {
-		t.Fatalf("empty list: %d %v", code, b)
+		t.Fatalf("empty tree: %d %v", code, b)
 	}
 	box, _ := b["box_ip"].(map[string]any)
 	if box["auto"] != true || box["interval_min"] != float64(60) || box["last_run"] != nil {
 		t.Fatalf("box_ip = %v", box)
 	}
 
-	code, b = e.call("POST", "/exposure/targets", "admin", `{"value":"Acme.Example"}`)
-	if code != 201 || b["value"] != "acme.example" || b["status"] != "unverified" || b["blocked_reason"] != "unverified" || b["scannable"] != false || b["expires_at"] != nil || b["latest"] != nil {
+	code, b = e.call("POST", "/exposure/tree", "admin", `{"value":"Acme.Example"}`)
+	proof, _ := b["proof"].(map[string]any)
+	if code != 201 || b["value"] != "acme.example" || proof["state"] != ProofMissing || b["blocked"] != NodeProof || proof["expires_at"] != nil || b["last_scan"] != nil {
 		t.Fatalf("add: %d %v", code, b)
 	}
 	id, _ := b["id"].(string)
-	token, _ := b["token"].(string)
-	if len(token) != 16 || !strings.HasPrefix(id, "xt-") {
-		t.Fatalf("id %q token %q", id, token)
+	dns, _ := proof["dns"].(map[string]any)
+	record, _ := dns["value"].(string)
+	if !strings.HasPrefix(record, "vedette-verify=") || len(record) != len("vedette-verify=")+16 || !strings.HasPrefix(id, "xt-") {
+		t.Fatalf("id %q proof record %q", id, record)
 	}
-	if code, b = e.call("POST", "/exposure/targets", "admin", `{"value":"8.8.8.8","kind":"domain"}`); code != 400 || errCode(b) != "ip_not_allowed" {
+	if code, b = e.call("POST", "/exposure/tree", "admin", `{"value":"8.8.8.8","kind":"domain"}`); code != 400 || errCode(b) != "ip_not_allowed" {
 		t.Fatalf("an IP typed as a domain: %d %v", code, b)
 	}
-	if code, b = e.call("POST", "/exposure/targets", "admin", `{"value":"10.0.0.1","kind":"ip"}`); code != 400 || errCode(b) != "ip_not_allowed" {
+	if code, b = e.call("POST", "/exposure/tree", "admin", `{"value":"10.0.0.1","kind":"ip"}`); code != 400 || errCode(b) != "ip_not_allowed" {
 		t.Fatalf("a private IP: %d %v", code, b)
 	}
-	if code, b = e.call("POST", "/exposure/targets", "admin", `{"value":"acme.example"}`); code != 409 || errCode(b) != "duplicate" {
+	if code, b = e.call("POST", "/exposure/tree", "admin", `{"value":"acme.example"}`); code != 409 || errCode(b) != "duplicate" {
 		t.Fatalf("duplicate: %d %v", code, b)
 	}
 
 	// verify: not found first (a normal answer), then found
-	code, b = e.call("POST", "/exposure/targets/"+id+"/verify", "operator", "")
+	code, b = e.call("POST", "/exposure/tree/"+id+"/verify", "operator", "")
 	if code != 200 || b["verified"] != false {
 		t.Fatalf("verify not found: %d %v", code, b)
 	}
-	e.dns.put("acme.example", "vedette-verify="+token)
+	e.dns.put("acme.example", record)
 	e.advance(DomainCheckEvery)
-	if code, b = e.call("POST", "/exposure/targets/"+id+"/verify", "operator", ""); code != 200 || b["verified"] != true {
+	if code, b = e.call("POST", "/exposure/tree/"+id+"/verify", "operator", ""); code != 200 || b["verified"] != true {
 		t.Fatalf("verify: %d %v", code, b)
 	}
 	// the scan gate, in the API
-	if code, b = e.call("POST", "/exposure/targets/"+id+"/scan", "operator", ""); code != 400 || errCode(b) != "commitment_required" {
+	if code, b = e.call("POST", "/exposure/tree/"+id+"/scan", "operator", ""); code != 400 || errCode(b) != "commitment_required" {
 		t.Fatalf("scan without commitment: %d %v", code, b)
 	}
 	// an administrator's first Scan now is the confirmation: needs two-step sign-in and the version of the sentence
 	e.svc.cfg.TwoStep = func(context.Context, string) (string, error) { return "app", nil }
-	code, b = e.call("POST", "/exposure/targets/"+id+"/scan", "admin", `{"notice_version":"`+NoticeVersion+`"}`)
-	if code != 202 || (b["status"] != "queued" && b["status"] != "running") || b["target_id"] != id || b["by"] != "admin@acme.example" {
+	code, b = e.call("POST", "/exposure/tree/"+id+"/scan", "admin", `{"notice_version":"`+NoticeVersion+`"}`)
+	if code != 202 || (b["status"] != "queued" && b["status"] != "running") || b["target_id"] != id || b["requested_by"] != "admin@acme.example" {
 		t.Fatalf("first scan by an administrator: %d %v", code, b)
 	}
 	e.waitScan()
-	code, b = e.call("GET", "/exposure/scan", "viewer", "")
-	if code != 200 || b["status"] != "done" || b["phase"] != "done" || b["error"] != nil {
+	code, b = e.call("GET", "/exposure/tree/"+id+"/scans", "viewer", "")
+	if scans := list(b, "items"); code != 200 || len(scans) != 1 || scans[0].(map[string]any)["ended_at"] == nil || scans[0].(map[string]any)["target_id"] != id {
 		t.Fatalf("the run after it ended: %d %v", code, b)
 	}
 	if code, b = e.call("GET", "/exposure/tree/"+id+"/hosts", "viewer", ""); code != 200 || len(list(b, "items")) != 3 {
 		t.Fatalf("names: %d %v", code, b)
 	}
-	code, tb := e.call("GET", "/exposure/targets/"+id, "viewer", "")
+	code, tb := e.call("GET", "/exposure/tree/"+id, "viewer", "")
 	c, _ := tb["commitment"].(map[string]any)
-	if code != 200 || c["by"] != "admin@acme.example" || c["version"] != NoticeVersion || c["sentence"] != noticeFor("acme.example").Text || tb["commitment_notice"] != nil {
+	if code != 200 || c["by"] != "admin@acme.example" || c["version"] != NoticeVersion || c["text"] != noticeFor("acme.example").Text || tb["commitment_notice"] != nil {
 		t.Fatalf("committed target: %d %v", code, tb)
-	}
-	latest, _ := tb["latest"].(map[string]any)
-	if latest["subdomains"] != float64(3) || latest["certs_expiring"] != float64(1) {
-		t.Fatalf("latest = %v", latest)
 	}
 	// the record disappears: the check says so, and inside the 90 days of its last pass the target stays scannable
 	e.dns.put("acme.example")
@@ -222,14 +213,14 @@ func TestHandlers_FlowAndShapes(t *testing.T) {
 	if code, b = e.call("POST", "/exposure/tree/"+id+"/verify", "operator", ""); code != 200 || b["verified"] != false {
 		t.Fatalf("check without the record: %d %v", code, b)
 	}
-	if code, b = e.call("GET", "/exposure/targets/"+id, "viewer", ""); code != 200 || b["scannable"] != true || b["blocked_reason"] != nil {
+	if code, b = e.call("GET", "/exposure/tree/"+id, "viewer", ""); code != 200 || b["blocked"] != nil {
 		t.Fatalf("target without the record: %d %v", code, b)
 	}
-	e.dns.put("acme.example", "vedette-verify="+token)
+	e.dns.put("acme.example", record)
 
 	// results
 	e.advance(day)
-	if code, _ = e.call("POST", "/exposure/targets/"+id+"/scan", "operator", ""); code != 202 {
+	if code, _ = e.call("POST", "/exposure/tree/"+id+"/scan", "operator", ""); code != 202 {
 		t.Fatal(code)
 	}
 	e.waitScan()
@@ -241,18 +232,15 @@ func TestHandlers_FlowAndShapes(t *testing.T) {
 			t.Fatalf("%s: %d %v", p, code, b)
 		}
 	}
-	if code, b = e.call("GET", "/exposure/targets/"+id+"/snapshots", "viewer", ""); code != 501 || errCode(b) != "not_implemented" {
-		t.Fatalf("snapshots: %d %v", code, b)
-	}
 
 	// delete is also how an IP leaves the list
-	if code, _ = e.call("DELETE", "/exposure/targets/"+id, "admin", ""); code != 204 {
+	if code, _ = e.call("DELETE", "/exposure/tree/"+id, "admin", ""); code != 204 {
 		t.Fatal(code)
 	}
-	if code, b = e.call("GET", "/exposure/targets/"+id, "viewer", ""); code != 404 || errCode(b) != "not_found" {
+	if code, b = e.call("GET", "/exposure/tree/"+id, "viewer", ""); code != 404 || errCode(b) != "not_found" {
 		t.Fatalf("after delete: %d %v", code, b)
 	}
-	if code, b = e.call("DELETE", "/exposure/targets/"+id, "admin", ""); code != 404 {
+	if code, b = e.call("DELETE", "/exposure/tree/"+id, "admin", ""); code != 404 {
 		t.Fatalf("second delete: %d %v", code, b)
 	}
 }
@@ -262,7 +250,7 @@ func TestHandlers_ScanWithoutRunnerIs501(t *testing.T) {
 	t.Parallel()
 	e := newHTTPEnv(t)
 	d := e.committedDomain()
-	if code, b := e.call("POST", "/exposure/targets/"+d.ID+"/scan", "operator", ""); code != 501 || errCode(b) != "not_implemented" {
+	if code, b := e.call("POST", "/exposure/tree/"+d.ID+"/scan", "operator", ""); code != 501 || errCode(b) != "not_implemented" {
 		t.Fatalf("%d %v", code, b)
 	}
 }
@@ -284,7 +272,7 @@ func TestHandlers_DetectNowAndSettings(t *testing.T) {
 	if code, b = e.call("POST", "/exposure/box-ip/verify", "admin", ""); code != 200 || len(list(b, "items")) != 2 {
 		t.Fatalf("detect again: %d %v", code, b)
 	}
-	if _, b = e.call("GET", "/exposure/targets", "viewer", ""); len(list(b, "items")) != 2 {
+	if _, b = e.call("GET", "/exposure/tree", "viewer", ""); len(list(b, "items")) != 2 {
 		t.Fatalf("list: %v", b)
 	}
 	// errors of a detection
@@ -300,7 +288,7 @@ func TestHandlers_DetectNowAndSettings(t *testing.T) {
 	if code, b = e.call("POST", "/exposure/box-ip/verify", "admin", ""); code != 502 || errCode(b) != "unreachable" || !strings.Contains(b["error"].(map[string]any)["message"].(string), "did not agree") {
 		t.Fatalf("disagree: %d %v", code, b)
 	}
-	_, b = e.call("GET", "/exposure/targets", "viewer", "")
+	_, b = e.call("GET", "/exposure/tree", "viewer", "")
 	if run, _ := b["box_ip"].(map[string]any)["last_run"].(map[string]any); run["ok"] != false {
 		t.Fatalf("last_run = %v", run)
 	}
@@ -321,7 +309,7 @@ func TestHandlers_DetectNowAndSettings(t *testing.T) {
 		}
 	}
 	// the list is kept when auto-detect is off
-	if _, b = e.call("GET", "/exposure/targets", "viewer", ""); len(list(b, "items")) != 2 || b["box_ip"].(map[string]any)["auto"] != false {
+	if _, b = e.call("GET", "/exposure/tree", "viewer", ""); len(list(b, "items")) != 2 || b["box_ip"].(map[string]any)["auto"] != false {
 		t.Fatalf("after switching off: %v", b)
 	}
 }
@@ -360,23 +348,24 @@ func (e *httpEnv) waitScan() {
 	e.env.waitScan(run.ID)
 }
 
-// Add target takes a public IP over the API: it is in the list at once, unproved, with where its proof goes; the list row says what it is.
+// Add target takes a public IP over the API: it is in the tree at once, unproved, with where its proof goes.
 func TestHandlers_AddTargetTakesAPublicIP(t *testing.T) {
 	t.Parallel()
 	e := newHTTPEnv(t)
-	code, b := e.call("POST", "/exposure/targets", "admin", `{"value":"9.9.9.9","kind":"ip"}`)
-	if code != 201 || b["kind"] != "ip" || b["origin"] != "person" || b["scan_state"] != "unproved" || b["blocked_reason"] != "unverified" || b["open_exposures"] != float64(0) {
+	code, b := e.call("POST", "/exposure/tree", "admin", `{"value":"9.9.9.9","kind":"ip"}`)
+	proof, _ := b["proof"].(map[string]any)
+	if code != 201 || b["kind"] != "ip" || b["origin"] != "person" || proof["state"] != ProofMissing || b["blocked"] != NodeProof {
 		t.Fatalf("add a public IP: %d %v", code, b)
 	}
-	hint, _ := b["ip_proof"].(map[string]any)
-	if hint["content"] != b["token"] || hint["path"] != "/.well-known/vedette-verify.txt" {
+	hint, _ := proof["file"].(map[string]any)
+	if urls, _ := hint["urls"].([]any); hint["content"] == "" || len(urls) == 0 || !strings.HasSuffix(urls[0].(string), "/.well-known/vedette-verify.txt") {
 		t.Fatalf("where the proof goes: %v", hint)
 	}
-	if code, b = e.call("POST", "/exposure/targets", "operator", `{"value":"1.1.1.1","kind":"ip"}`); code != 403 {
+	if code, b = e.call("POST", "/exposure/tree", "operator", `{"value":"1.1.1.1","kind":"ip"}`); code != 403 {
 		t.Fatalf("an operator adds nothing: %d %v", code, b)
 	}
-	if code, b = e.call("GET", "/exposure/targets", "viewer", ""); code != 200 || len(list(b, "items")) != 1 {
-		t.Fatalf("the list: %d %v", code, b)
+	if code, b = e.call("GET", "/exposure/tree", "viewer", ""); code != 200 || len(list(b, "items")) != 1 {
+		t.Fatalf("the tree: %d %v", code, b)
 	}
 }
 

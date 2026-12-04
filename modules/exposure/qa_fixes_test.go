@@ -123,15 +123,11 @@ func TestContract_INV13_MovedIPAndRetryOverHTTP(t *testing.T) {
 	e.advance(time.Minute)
 	e.detect(ipB)
 
-	code, one := e.call("GET", "/exposure/targets/"+a.ID, "viewer", "")
-	if code != 200 || one["blocked_reason"] != nil || one["scannable"] != true || one["status"] != "verified" {
-		t.Fatalf("GET target: %d %v", code, one)
-	}
 	code, node := e.call("GET", "/exposure/tree/"+a.ID, "viewer", "")
 	if proof, _ := node["proof"].(map[string]any); code != 200 || proof["state"] != ProofProven || node["blocked"] != nil {
 		t.Fatalf("GET node: %d %v", code, node)
 	}
-	code, all := e.call("GET", "/exposure/targets", "viewer", "")
+	code, all := e.call("GET", "/exposure/tree", "viewer", "")
 	if code != 200 {
 		t.Fatalf("GET list: %d %v", code, all)
 	}
@@ -144,7 +140,7 @@ func TestContract_INV13_MovedIPAndRetryOverHTTP(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	_, all = e.call("GET", "/exposure/targets", "viewer", "")
+	_, all = e.call("GET", "/exposure/tree", "viewer", "")
 	if box, _ := all["box_ip"].(map[string]any); box["retry_in_min"] != float64(60) {
 		t.Fatalf("retry_in_min = %v", box["retry_in_min"])
 	}

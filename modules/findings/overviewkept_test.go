@@ -216,15 +216,14 @@ func TestOverview_NotifyOffHidesTheKeptNotifyData(t *testing.T) {
 		e := newHTTPEnv(t)
 		e.seed()
 		e.fh.SetHome(HomeSources{
-			Alerts:   func(context.Context, time.Time) (int, int, error) { return 3, 0, nil },
-			FirstRun: func(context.Context, time.Time) (*FirstRunSummary, error) { return &FirstRunSummary{}, nil },
+			Alerts: func(context.Context, time.Time) (int, int, error) { return 3, 0, nil },
 		})
-		if o, err := e.fh.Overview(t.Context()); err != nil || o.Alerts == nil || o.FirstRun == nil {
+		if o, err := e.fh.Overview(t.Context()); err != nil || o.Alerts == nil {
 			t.Fatalf("with notify on: %+v %v", o, err)
 		}
 		e.gate.Set(NotifyModule, false)
-		if o, err := e.fh.Overview(t.Context()); err != nil || o.Alerts != nil || o.FirstRun != nil {
-			t.Fatalf("notify off, the kept answer: alerts %v first run %v (%v), want none", o.Alerts, o.FirstRun, err)
+		if o, err := e.fh.Overview(t.Context()); err != nil || o.Alerts != nil {
+			t.Fatalf("notify off, the kept answer: alerts %v (%v), want none", o.Alerts, err)
 		}
 		synctest.Wait()
 	})

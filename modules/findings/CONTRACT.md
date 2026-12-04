@@ -11,7 +11,7 @@ the product reads findings from.
 
 | Route | Minimum role |
 |---|---|
-| `GET /findings/devices`, `/findings/fixes`, `/findings/input`, `/findings/answered`, `/findings/handled`, `/findings/overview`, `/findings/{id}/view` | viewer |
+| `GET /findings/devices`, `/findings/fixes`, `/findings/answered`, `/findings/handled`, `/findings/overview`, `/findings/{id}/view` | viewer |
 | `GET /findings?asset=` (one device), `GET /findings/{id}` (the finding page's evidence and "What to do", filled by mitigation) | viewer |
 | `POST /findings/{id}/identity/reject` (Not this product, P-9) | operator |
 | `POST /findings/{id}/identity/confirm`, `POST /findings/{id}/identity/unconfirm` (Confirm product and its Undo, P-9m) | operator |
@@ -20,7 +20,7 @@ the product reads findings from.
 | `POST /findings/handle`, `POST /findings/{id}/reopen`, `POST /findings/questions/{id}/answer`, `POST /findings/questions/{id}/unanswer`, `POST /findings/questions/ignore`, `POST /findings/questions/accept-risk` | operator |
 | `POST /findings/{id}/verify`, `POST /findings/{id}/unverify`, `GET /findings/coverage` | admin |
 
-Needs your input (`GET /findings/input`) is one card per added device (`device_needs`), collapsed by default: its entries are what runs
+The queue of items waiting for an answer (no endpoint of its own since the Needs your input tab was removed: the number is `GET /findings/overview` `input`, and the questions are listed by `GET /findings/possible`) is one card per added device (`device_needs`), collapsed by default: its entries are what runs
 there (`device_unchecked`), urgent findings not confirmed yet (`unconfirmed`) and its questions grouped by software line (`software_group`,
 one entry per line with the CVEs counted once, the line's `fnd_question` rows inside, the one whose action fixes the most first). A device
 nobody added keeps its own `device_not_added` card and is that one item (its urgent findings and questions are not listed again
@@ -431,7 +431,7 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
 - **P-5 A person decides proposals.** Confirm one (`POST /findings/possible/{id}/confirm`; affected needs an admin) records the finding
   (range origin `ai_confirmed`, kept by the match while the answer applies; its confirmation from the version's source, never from the AI;
   its view carries the AI's check as `ai_check`: pages, quote, model) or answers not affected (the Answered list carries the check as
-  `check`, `TestAIChecked_ViewAndAnsweredCarryTheCheck`); confirm a class at once (`POST /findings/possible/confirm`), never an exploited CVE proposed not affected (an
+  `check`, `TestAIChecked_ViewAndAnsweredCarryTheCheck`); an exploited CVE proposed not affected is confirmed one by one only (the bulk confirm of Review AI answers refuses it, and an
   exploited list that cannot be read confirms nothing); reject
   (`POST /findings/possible/checks/{key}/reject`) makes it possible again and is not checked again for the same evidence. An exploited CVE
   never vanishes: `TestPossibleCheck_Count_ExploitedNeverVanish`.
@@ -1230,9 +1230,7 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
 - **INV-23** `GET /findings/overview` is Home in one read; its totals equal By device's whenever `stale` is false (a stale answer is the
   one of `generated_at`, kept while a newer one is counted: overview.go, `fnd_overview_kept`). `devices.affected` counts every device with an
   open finding (the Vedette box included, with its badge like any device: one rule on Devices, By device and Home); the trend starts at `trend_start`, the day this box began keeping
-  findings when that is inside the 30 days. `first_run_summary` is notify's first-run summary of the newest load made in the last 7
-  days (`HomeSources.FirstRun`, a notice, never an incident): shown on Home even when no channel took it; `null` when there is none or
-  notify is off (a kept answer counted while notify was on included). A request never waits for the counting once one answer exists:
+  findings when that is inside the 30 days. A request never waits for the counting once one answer exists:
   the last one is kept across a restart and served at once; after a change of the findings it is `stale` while the next is counted in
   the background (only while Home was asked for in the last 5 minutes); after 3 failed countings in a row a request gets the error.
 - **INV-45** The Findings page's first lists (`GET /findings/devices` and `/fixes` first page with no filter, `/possible` and `/review`

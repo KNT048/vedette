@@ -250,15 +250,6 @@ export const possibleHandlers = [
     audit('findings.possible_checked', b.device || 'all', `checking ${keys.length} possible findings`)
     return HttpResponse.json(runView())
   }),
-  http.post(`${API}/findings/possible/confirm`, async ({ request }) => {
-    const denied = guard('operator'); if (denied) return denied
-    const b = await body<{ verdict: string; confidence: string; device: string }>(request)
-    if ((b.verdict !== 'affected' && b.verdict !== 'not_affected') || (b.confidence !== 'confident' && b.confidence !== 'likely')) return fail(400, 'invalid', 'Name the class: verdict affected or not_affected, confidence confident or likely.')
-    if (b.verdict === 'affected') { const admin = guard('admin'); if (admin) return admin }
-    const hit = items(b.device || null).filter((it) => it.state === 'proposal' && row(it).bulk && it.check!.verdict === b.verdict && it.check!.confidence === b.confidence).slice(0, 500)
-    for (const it of hit) confirmOne(it)
-    return HttpResponse.json({ confirmed: hit.length })
-  }),
   http.post(`${API}/findings/possible/:id/confirm`, ({ params }) => {
     const denied = guard('operator'); if (denied) return denied
     const it = items().find((x) => x.q.id === String(params.id) && x.state === 'proposal')

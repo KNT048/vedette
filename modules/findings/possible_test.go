@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
-	"errors"
 	"slices"
 	"strings"
 	"sync"
@@ -370,9 +369,6 @@ func TestPossibleCheck_ProposalsAreConfirmedOrRejectedByAPerson(t *testing.T) {
 	if prop.Bulk() {
 		t.Error("an exploited CVE proposed not affected is offered for bulk confirmation")
 	}
-	if n, err := e.svc.ConfirmProposals(t.Context(), "", VerdictNotAffected, ConfidenceLikely, "ana@example.com", true); err != nil || n != 0 {
-		t.Errorf("bulk confirm of exploited not-affected proposals: %d, %v; want 0", n, err)
-	}
 	if err := e.svc.RejectProposal(t.Context(), prop.Check.Key, "ana@example.com"); err != nil {
 		t.Fatal(err)
 	}
@@ -682,34 +678,6 @@ func TestPossibleCheck_ARecordChangeKeepsTheLastVerdict(t *testing.T) {
 	}
 	if e.count(open) != 1 {
 		t.Error("the new check closed the finding")
-	}
-}
-
-// Confirming proposals in bulk fails closed: when the exploited list cannot be read, nothing is confirmed (an exploited CVE proposed
-// not affected is confirmed one by one only).
-func TestConfirmProposals_FailClosedWhenTheExploitedListCannotBeRead(t *testing.T) {
-	t.Parallel()
-	e, _ := possibleWorld(t)
-	e.feeds.unlisted = map[string]bool{"CVE-2026-82002": true}
-	seedProposal(t, e, "CVE-2026-82002", VerdictNotAffected)
-	it := possibleByCVE(t, e)["CVE-2026-82002"]
-	if !it.Bulk() {
-		t.Fatalf("82002 (on no exploited list) is not offered in bulk: %+v", it)
-	}
-	reads := 0
-	e.feeds.vulnsErr = func() error {
-		reads++
-		if reads > 1 {
-			return errors.New("the catalogue is locked")
-		}
-		return nil
-	}
-	n, err := e.svc.ConfirmProposals(t.Context(), "", VerdictNotAffected, ConfidenceLikely, "ana@example.com", true)
-	if err == nil || n != 0 {
-		t.Errorf("bulk confirm with the exploited list unreadable: %d confirmed, error %v; want none and an error", n, err)
-	}
-	if c := e.count(`SELECT count(*) FROM fnd_question WHERE id = '` + it.Question.ID + `' AND answer IS NOT NULL`); c != 0 {
-		t.Error("the proposal was confirmed while the exploited list could not be read")
 	}
 }
 

@@ -61,7 +61,7 @@ func probeFailure(err error) string {
 	return msgOffline
 }
 
-// Settings returns the auto-detect state of the box (GET /exposure/targets, box_ip).
+// Settings returns the auto-detect state of the box (GET /exposure/tree, box_ip).
 func (s *Service) Settings(ctx context.Context) (BoxIP, error) {
 	db := s.cfg.DB.Reader()
 	b, err := loadBoxIP(ctx, db)

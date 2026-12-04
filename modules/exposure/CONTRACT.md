@@ -10,10 +10,9 @@ are gates.
 
 | Route | Minimum role |
 |---|---|
-| `GET /exposure/targets`, `/exposure/targets/{id}`, `/exposure/tree`, `/exposure/tree/{id}`, `/exposure/tree/{id}/hosts`, `…/addresses`, `…/services`, `…/issues`, `…/scans`, `/exposure/scan`, `/exposure/greenbone` | viewer |
-| `GET /exposure/targets/{id}/snapshots`, `…/snapshots/{date}`, `…/diff` | viewer (answer 501: results are rows, INV-8) |
-| `POST /exposure/targets/{id}/verify`, `…/scan`, `…/openvas`, `DELETE /exposure/targets/{id}/queue`, `POST /exposure/tree/{id}/verify`, `…/scan`, `POST /exposure/scan/stop`, `POST /exposure/issues/handle`, `…/reopen` | operator |
-| `POST /exposure/targets`, `DELETE /exposure/targets/{id}`, `POST /exposure/tree`, `PATCH`/`DELETE /exposure/tree/{id}`, `PUT /exposure/tree/{id}/deep-settings`, `POST /exposure/box-ip/verify`, `PUT /exposure/box-ip/settings`, `DELETE /exposure/box-ip/ignored/{ip}`, `PUT /exposure/greenbone` | admin |
+| `/exposure/tree`, `/exposure/tree/{id}`, `/exposure/tree/{id}/hosts`, `…/addresses`, `…/services`, `…/issues`, `…/scans`, `/exposure/greenbone` | viewer |
+| `POST /exposure/tree/{id}/verify`, `…/scan`, `POST /exposure/issues/handle`, `…/reopen` | operator |
+| `POST /exposure/tree`, `PATCH`/`DELETE /exposure/tree/{id}`, `PUT /exposure/tree/{id}/deep-settings`, `POST /exposure/box-ip/verify`, `PUT /exposure/box-ip/settings`, `DELETE /exposure/box-ip/ignored/{ip}`, `PUT /exposure/greenbone` | admin |
 
 Shapes: `web/src/features/exposure/contract.ts`.
 
@@ -95,7 +94,7 @@ IDs are stable (code comments cite them); a retired ID is not reused.
 - **INV-18** Scan now returns 202 after the gate; the gate's errors stay synchronous.
 - **INV-37** Results are rows (`exp_host`, `exp_address`, `exp_service`, `exp_issue`), never a document per scan. What changed is
   read from `first_seen`, `last_seen` and `state`.
-- **INV-8** The old per-day snapshot and diff endpoints answer 501.
+- **INV-8** (retired) The per-day snapshot and diff endpoints are gone; see INV-37.
 - **INV-22** A stored port is opened, kept, closed or retired only from the verdict this scan gave it (INV-45), never from one
   probe: "No longer seen" keeps first and last seen. `open` opens or keeps it. `closed` (missed while the address answered, no sign
   of the network) closes it at once when two probes of this run missed it (the runner's connect and a trusted sweep of every TCP

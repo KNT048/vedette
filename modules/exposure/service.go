@@ -379,7 +379,7 @@ func liveStates(ctx context.Context, q querier) (map[string]string, error) {
 	return out, rows.Err()
 }
 
-// Targets returns every target, oldest first (GET /exposure/targets). The scan module reads the
+// Targets returns every target, oldest first. The scan module reads the
 // scannable ones from here.
 func (s *Service) Targets(ctx context.Context) ([]TargetView, error) {
 	db := s.cfg.DB.Reader()
@@ -467,7 +467,7 @@ func addChecks(ctx context.Context, q querier, value string) error {
 	return nil
 }
 
-// AddTarget adds a target to prove (POST /exposure/targets, PRE-4): a domain, or a public IP typed in (INV-35). An empty kind is
+// AddTarget adds a target to prove (PRE-4): a domain, or a public IP typed in (INV-35). An empty kind is
 // taken from the value: an IPv4 address is an IP, anything else a domain. A typed IP is accepted into the list at once and is never
 // scanned until it is proved (token file or reverse DNS); the box does not look for the proof here, the person places it first.
 func (s *Service) AddTarget(ctx context.Context, user string, kind Kind, raw string) (TargetView, error) {
@@ -665,7 +665,7 @@ func (s *Service) Remove(ctx context.Context, user, id string, ignore bool) erro
 	return nil
 }
 
-// Ignored returns the Ignored list, newest first (GET /exposure/targets, ignored).
+// Ignored returns the Ignored list, newest first (GET /exposure/tree, ignored).
 func (s *Service) Ignored(ctx context.Context) ([]IgnoredIP, error) {
 	l, err := loadIgnored(ctx, s.cfg.DB.Reader())
 	if err != nil {

@@ -58,7 +58,7 @@ const RISKY = new Map<string, Risk>(Object.entries({
 /** The reason a service is commonly attacked; null when it is not, or when nothing identified it. */
 export const riskOf = (s: Pick<Service, 'name' | 'ident'>) => (s.ident === 'none' || unnamed(s.name) ? null : RISKY.get(s.name) ?? RISKY.get(s.name.replace(/^ssl\//, '')) ?? null)
 
-// The snapshot model of the older /exposure/targets API, which the sample data of the mock still serves.
+// The snapshot model of the older per-target API, which the sample data of the mock still serves.
 type Ident = 'probed' | 'port' | 'none' | undefined
 const identOf = (p: { service: string; ident?: Ident }): Ident => (p.ident ?? (unnamed(p.service) ? 'none' : undefined))
 /** A port's service in a sentence, as the older "What changed" said it. */

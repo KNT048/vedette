@@ -302,11 +302,19 @@ func (o *Ops) checkContainerStop(_ context.Context, a api.ContainerStopArgs) err
 func (o *Ops) sctl(ctx context.Context, limit time.Duration, args ...string) (ok bool) {
 	cctx, cancel := context.WithTimeout(ctx, limit)
 	defer cancel()
-	if len(args) == 2 && (args[0] == "restart" || args[0] == "start") {
-		o.clearStartLimit(cctx, args[1])
+	if verb, unit, ok := startArgs(args); ok && (verb == "restart" || verb == "start") {
+		o.clearStartLimit(cctx, unit)
 	}
 	_, code, err := o.exec(cctx, binSystemctl, args...)
 	return err == nil && code == 0
+}
+
+// startArgs splits a two-word systemctl call (a verb and one unit); ok is false for any other shape.
+func startArgs(args []string) (verb, unit string, ok bool) {
+	if len(args) != 2 {
+		return "", "", false
+	}
+	return args[0], args[1], true
 }
 
 // clearStartLimit is systemctl reset-failed of a unit before the host starts or restarts it. A unit that crash-looped

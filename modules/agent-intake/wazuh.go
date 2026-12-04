@@ -966,7 +966,8 @@ func wazuhRpm(name, version, vendor string) row {
 // wazuhSnaps sorts the packages into the osquery tables the mapper knows: deb as deb_packages (the version keeps epoch and revision,
 // the mapper drops them), rpm as rpm_packages split as osquery gives it (wazuhRpm), win as programs (vendor is the publisher). Other formats (snap, apk, pacman, macOS) are outside the supported servers (INV-2) and dropped.
 //
-// kernel is the running kernel release of the agent (wazuhKernel), put on every deb row as osquery's query does; "" when unknown.
+// kernel is the running kernel release of the agent (wazuhKernel), put on every deb and rpm row as ingest does for osquery; "" when
+// unknown.
 func wazuhSnaps(pkgs []wzPackage, kernel string) map[string][]row {
 	out := map[string][]row{}
 	for _, p := range pkgs {
@@ -981,7 +982,11 @@ func wazuhSnaps(pkgs []wzPackage, kernel string) map[string][]row {
 		case "deb":
 			out["deb_packages"] = append(out["deb_packages"], row{"name": name, "version": version, "source": source, "kernel": kernel})
 		case "rpm":
-			out["rpm_packages"] = append(out["rpm_packages"], wazuhRpm(name, version, vendor))
+			r := wazuhRpm(name, version, vendor)
+			if kernel != "" {
+				r["kernel"] = kernel
+			}
+			out["rpm_packages"] = append(out["rpm_packages"], r)
 		case "win":
 			out["programs"] = append(out["programs"], row{"name": name, "version": version, "publisher": vendor})
 		}

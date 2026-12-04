@@ -189,9 +189,13 @@ func mapPackages(snaps map[string][]row, limit int) (items []observe.Software, d
 		}
 	}
 	rpmRows = true
+	runningRPM := runningRPMKernel(snaps["rpm_packages"])
 	for _, r := range snaps["rpm_packages"] {
 		name, meta := r["name"], rpmMeta(r, distro)
 		p, ok := linuxProduct(name)
+		if ok && strings.ToLower(name) == rpmKernelPkg && runningRPM != "" && r["version"]+"-"+r["release"] != runningRPM {
+			ok = false // an installed kernel that does not run (dnf keeps three): listed under its own name, never the Kernel row
+		}
 		evr, pkg := rpmEVR(r), name // the distribution's data names a fix by binary package and full version (epoch:version-release)
 		if evr == "" {
 			pkg = ""
@@ -347,6 +351,41 @@ func runningImages(rows []row) map[string]bool {
 		}
 	}
 	return nil
+}
+
+// rpmKernelPkg is the package of the kernel itself on the Red Hat family (RHEL 8 and later): the running kernel's build is the Kernel row.
+const rpmKernelPkg = "kernel-core"
+
+// rpmArchRE is the architecture uname's release ends with on the Red Hat family ("x86_64" of "5.14.0-570.12.1.el9_6.x86_64").
+var rpmArchRE = regexp.MustCompile(`^[a-z0-9_]{1,20}$`)
+
+// runningRPMKernel is the "version-release" of the running kernel's kernel-core build when the rows say which kernel runs (column
+// "kernel": uname's release, "5.14.0-570.12.1.el9_6.x86_64") and that build is installed; "" when not known, and every kernel-core build
+// is then the Kernel row, the lowest giving it its version, as for every package. A row without the arch column (the Wazuh path)
+// matches the release with any architecture after it.
+func runningRPMKernel(rows []row) string {
+	var rel string
+	for _, r := range rows {
+		if k := strings.ToLower(r["kernel"]); k != "" {
+			rel = k
+			break
+		}
+	}
+	if !kernelReleaseRE.MatchString(rel) {
+		return ""
+	}
+	for _, r := range rows {
+		if strings.ToLower(r["name"]) != rpmKernelPkg || r["version"] == "" || r["release"] == "" {
+			continue
+		}
+		vr := r["version"] + "-" + r["release"]
+		lvr := strings.ToLower(vr)
+		arch, ok := strings.CutPrefix(rel, lvr+".")
+		if rel == lvr || ok && (r["arch"] == "" && rpmArchRE.MatchString(arch) || arch == strings.ToLower(r["arch"])) {
+			return vr
+		}
+	}
+	return ""
 }
 
 // sameSourceRelease reports whether a deb row's Source column, "name" or "name (version)", is the release the binary was

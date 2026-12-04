@@ -196,27 +196,31 @@ func (s *Service) nodeWindows(ctx context.Context, n nodeRow, in logIn) (winOS, 
 	return w, nil
 }
 
-// withKernel puts the running kernel release on every deb_packages row (column "kernel", as the Wazuh path does), on a copy: the
-// mapper reads it to give the Kernel row the running kernel's image. "" leaves the snapshots as they are.
+// withKernel puts the running kernel release on every deb_packages and rpm_packages row (column "kernel", as the Wazuh path does), on a
+// copy: the mapper reads it to give the Kernel row the running kernel's package. "" leaves the snapshots as they are.
 func withKernel(snaps map[string][]row, kernel string) map[string][]row {
-	debs := snaps["deb_packages"]
-	if kernel == "" || len(debs) == 0 {
+	if kernel == "" || len(snaps["deb_packages"])+len(snaps["rpm_packages"]) == 0 {
 		return snaps
 	}
 	out := make(map[string][]row, len(snaps))
 	for k, v := range snaps {
 		out[k] = v
 	}
-	rows := make([]row, len(debs))
-	for i, r := range debs {
-		c := make(row, len(r)+1)
-		for k, v := range r {
-			c[k] = v
+	for _, table := range []string{"deb_packages", "rpm_packages"} {
+		if len(snaps[table]) == 0 {
+			continue
 		}
-		c["kernel"] = kernel
-		rows[i] = c
+		rows := make([]row, len(snaps[table]))
+		for i, r := range snaps[table] {
+			c := make(row, len(r)+1)
+			for k, v := range r {
+				c[k] = v
+			}
+			c["kernel"] = kernel
+			rows[i] = c
+		}
+		out[table] = rows
 	}
-	out["deb_packages"] = rows
 	return out
 }
 

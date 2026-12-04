@@ -388,21 +388,22 @@ type nodeRow struct {
 	softwareAt  time.Time // when the inventory last took a software list from it that closed an ask (report.go), zero when never
 	osAt        time.Time // when its own OS answer (kernel_info, os_revision) last came while an ask was open (report.go), zero when never
 	platform    string    // osquery's platform at enrolment ("windows", "ubuntu", ...), "" when not given
+	refreshAt   time.Time // when a fact its software list is built from changed without a list (report.go refreshOpen), zero when none
 }
 
 // nodeByKey finds the node whose key hashes to the hash of key; errNodeInvalid when there is none.
 func (s *Service) nodeByKey(ctx context.Context, key string) (nodeRow, error) {
 	want := hashHex(key)
 	var n nodeRow
-	var got, seen, enrolled, asked, taken, osTaken, call, result string
+	var got, seen, enrolled, asked, taken, osTaken, call, result, refresh string
 	var every, gap, report int64
 	var ip, mac sql.NullString
 	err := s.db.Reader().QueryRowContext(ctx, `SELECT id, token_id, node_key_hash, last_seen, enrolled_at, bound_ip, bound_mac, reported, approved_at IS NOT NULL, kernel,
 		win_name, win_version, win_target, ifnull(hostname, ''), host_identifier, ifnull(report_asked_at, ''), ifnull(software_taken_at, ''),
-		ifnull(os_taken_at, ''), ifnull(platform, ''), ifnull(last_call_at, last_seen), call_every_s, ifnull(call_gap_s, 0), report_every_s, ifnull(last_result_at, '')
+		ifnull(os_taken_at, ''), ifnull(platform, ''), ifnull(last_call_at, last_seen), call_every_s, ifnull(call_gap_s, 0), report_every_s, ifnull(last_result_at, ''), ifnull(refresh_at, '')
 		FROM intake_osquery_nodes WHERE node_key_hash = ?`, want).Scan(&n.id, &n.tokenID, &got, &seen, &enrolled, &ip, &mac,
 		&n.reported, &n.approved, &n.kernel, &n.win.name, &n.win.version, &n.win.target, &n.hostname, &n.hostID, &asked, &taken, &osTaken, &n.platform,
-		&call, &every, &gap, &report, &result)
+		&call, &every, &gap, &report, &result, &refresh)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nodeRow{}, errNodeInvalid
 	}
@@ -417,6 +418,7 @@ func (s *Service) nodeByKey(ctx context.Context, key string) (nodeRow, error) {
 	n.askedAt, _ = time.Parse(time.RFC3339Nano, asked)
 	n.softwareAt, _ = time.Parse(time.RFC3339Nano, taken)
 	n.osAt, _ = time.Parse(time.RFC3339Nano, osTaken)
+	n.refreshAt, _ = time.Parse(time.RFC3339Nano, refresh)
 	n.lastCall, _ = time.Parse(time.RFC3339Nano, call)
 	n.lastResult, _ = time.Parse(time.RFC3339Nano, result)
 	n.callEvery, n.callGap, n.reportEvery = time.Duration(every)*time.Second, time.Duration(gap)*time.Second, time.Duration(report)*time.Second

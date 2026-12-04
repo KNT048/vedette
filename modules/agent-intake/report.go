@@ -31,12 +31,48 @@ const (
 // (an OS update changes these two after its restart). Never the others.
 var reportQueries = []string{"deb_packages", "rpm_packages", "programs", "kernel_info", "os_revision"}
 
+// listQueries are the software lists a refresh asks for again (refreshOpen): never the facts that opened it.
+var listQueries = []string{"deb_packages", "rpm_packages", "programs"}
+
 // askOpen says a person's ask of this node is open at now: younger than reportWindow and no software list taken since.
 func askOpen(n nodeRow, now time.Time) bool {
 	if n.askedAt.IsZero() || now.Before(n.askedAt) || now.Sub(n.askedAt) >= reportWindow {
 		return false
 	}
 	return n.softwareAt.Before(n.askedAt)
+}
+
+// refreshOpen says a refresh of this node's software list is open at now (nodeKernel, nodeWindows): a fact the list is built from (the
+// running kernel, the Windows release or update revision) came without a list, so the list the device has was built without it — the
+// first kernel after a list that came before it, a restart into another kernel, a monthly update. Config then asks for the software
+// queries every minute, as for a person's ask, until a list is taken (refresh) or reportWindow passed. Nothing is sent to the node
+// but the same schedule.
+func refreshOpen(n nodeRow, now time.Time) bool {
+	return !n.refreshAt.IsZero() && !now.Before(n.refreshAt) && now.Sub(n.refreshAt) < reportWindow
+}
+
+// refresh keeps the node's refresh after a request: a fact that changed in it (newFact) opens one unless the inventory took this request's
+// list (built with it); a list taken ends an open one, since facts are stored before a list is built. A list the source window dropped
+// takes nothing, so a refresh opens or stays open.
+func (s *Service) refresh(ctx context.Context, n nodeRow, newFact bool, taken []string) error {
+	took := slices.Contains(taken, "packages")
+	switch {
+	case newFact && !took:
+		return s.db.Write(ctx, func(tx *sql.Tx) error {
+			if _, err := tx.ExecContext(ctx, `UPDATE intake_osquery_nodes SET refresh_at = ? WHERE id = ?`, store.FormatTS(s.now()), n.id); err != nil {
+				return fmt.Errorf("agentintake: open a refresh: %w", err)
+			}
+			return nil
+		})
+	case took && !n.refreshAt.IsZero():
+		return s.db.Write(ctx, func(tx *sql.Tx) error {
+			if _, err := tx.ExecContext(ctx, `UPDATE intake_osquery_nodes SET refresh_at = NULL WHERE id = ? AND refresh_at = ?`, n.id, store.FormatTS(n.refreshAt)); err != nil {
+				return fmt.Errorf("agentintake: end the refresh: %w", err)
+			}
+			return nil
+		})
+	}
+	return nil
 }
 
 // osAnswer says whether an ask of this node waits for its own operating-system answer, and whether this request carries it: a usable

@@ -7,8 +7,8 @@ import (
 
 // osquery's kernel_info is its own one-row query, so it may arrive in another request than the
 // package list. The node keeps the last kernel it reported; the package list then gives the Kernel row the running kernel's
-// image (7.0.0-43 running with 7.0.0-30 installed → 43; after a "reboot" into 30 → 30). A node that never reported a kernel
-// gets the lowest installed image.
+// image (7.0.0-43 running with 7.0.0-30 installed → 43; after a "reboot" into 30 → 30). A node that never reported a kernel by the
+// end of its first report gets the lowest installed image.
 func TestContract_KernelOfAnotherRequest(t *testing.T) {
 	w := newWorld(t)
 	_, secret := w.token("srv", 7)
@@ -35,7 +35,9 @@ func TestContract_KernelOfAnotherRequest(t *testing.T) {
 		t.Fatalf("no Kernel row: %+v", in.Software)
 		return ""
 	}
-	// no kernel reported yet: the lowest image
+	// no kernel reported yet: within the first report the list waits for it (kernelfirst_test.go); after it, the lowest image
+	w.post("/intake/osquery/log", peerA, logBody(key, snap("interfaces", ifaceRow(macA, peerA)), images))
+	w.clock.Advance(61 * time.Minute)
 	w.post("/intake/osquery/log", peerA, logBody(key, snap("interfaces", ifaceRow(macA, peerA)), images))
 	if got := kernelRow(); got != "7.0.0-30.30" {
 		t.Fatalf("no running kernel known: %s, want the lowest", got)

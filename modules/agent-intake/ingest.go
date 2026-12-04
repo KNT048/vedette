@@ -60,19 +60,30 @@ func (s *Service) Log(ctx context.Context, src netip.Addr, in logIn) error {
 	// A key-only report stores nothing on the node (review r1 H1 of #872: a copied key must not set its kernel); its own kernel_info goes
 	// with its own list only (r2 L-new-2: a machine that rebooted and moved), and the inventory takes that list only from the device's address.
 	kernel, win := reqKernel(n, in), n.win
+	var newFact bool // a fact the software list is built from changed in this request (INV-30)
 	if ip.IsValid() {
 		var err error
-		if kernel, err = s.nodeKernel(ctx, n, in); err != nil {
+		var kNew, wNew bool
+		if kernel, kNew, err = s.nodeKernel(ctx, n, in); err != nil {
 			return err
 		}
-		if win, err = s.nodeWindows(ctx, n, in); err != nil {
+		if win, wNew, err = s.nodeWindows(ctx, n, in); err != nil {
 			return err
 		}
+		newFact = kNew || wNew
+	}
+	// A young node's package list that keeps several kernels waits for the node's running kernel instead of guessing it (kernelComing).
+	if kernel == "" && s.kernelComing(n) && kernelChoices(in.snaps) > 1 {
+		s.cfg.Log.InfoContext(ctx, "agent-intake: the package list waits for the node's running kernel", "node", n.id)
+		in.snaps = withoutPackages(in.snaps)
 	}
 	// The distribution the node enrolled on tells who built its packages when the request has no os_version row (pkgorigin.go).
 	in.snaps = withDistro(withWindows(withKernel(in.snaps, kernel), win), n.platform)
 	taken, err := s.deliver(ctx, src.Unmap().WithZone(""), hint, mac, n.id, in)
 	if err != nil || !ip.IsValid() { // the enrolment's name, the first report and the approval need the address the node declared
+		return err
+	}
+	if err := s.refresh(ctx, n, newFact, taken); err != nil {
 		return err
 	}
 	if err := s.answeredAsk(ctx, n, in, taken); err != nil {
@@ -157,43 +168,45 @@ func reqKernel(n nodeRow, in logIn) string {
 }
 
 // nodeKernel is the running kernel release of the node: the one this request's kernel_info snapshot gives, stored on the node
-// when it changed, else the one stored. "" when the node never gave a usable one.
-func (s *Service) nodeKernel(ctx context.Context, n nodeRow, in logIn) (string, error) {
+// when it changed, else the one stored. "" when the node never gave a usable one. changed says a new kernel came (the first one, or a
+// restart into another): a refresh opens unless this request's list was taken with it (refresh).
+func (s *Service) nodeKernel(ctx context.Context, n nodeRow, in logIn) (string, bool, error) {
 	k := reqKernel(n, in)
 	if k == n.kernel {
-		return k, nil
+		return k, false, nil
 	}
 	err := s.db.Write(ctx, func(tx *sql.Tx) error {
 		_, err := tx.ExecContext(ctx, `UPDATE intake_osquery_nodes SET kernel = ? WHERE id = ?`, k, n.id)
 		return err
 	})
 	if err != nil {
-		return "", fmt.Errorf("agentintake: store the kernel: %w", err)
+		return "", false, fmt.Errorf("agentintake: store the kernel: %w", err)
 	}
-	return k, nil
+	return k, k != "", nil
 }
 
 // nodeWindows is the Windows release and update revision of the node: the one this request's os_revision snapshot gives,
 // stored on the node when it changed, else the one stored. Zero when the node never gave a usable one (Linux, an osquery older than
 // 5.12, a revision that is not a positive integer). A request whose os_version row is of another build than the stored one and that
 // gives no usable revision clears the stored one: the machine took a feature update, and its old release must
-// not stay its operating-system row until the next revision report; the device then has no Windows row for that while.
-func (s *Service) nodeWindows(ctx context.Context, n nodeRow, in logIn) (winOS, error) {
+// not stay its operating-system row until the next revision report; the device then has no Windows row for that while. changed says a
+// new usable release or revision came: a refresh opens unless this request's list was taken with it (refresh), as for a new kernel.
+func (s *Service) nodeWindows(ctx context.Context, n nodeRow, in logIn) (winOS, bool, error) {
 	w, ok := parseWinOS(in.snaps["os_revision"])
 	if !ok && n.win.version != "" && !sameWinBuild(in.snaps, n.win) {
 		w, ok = winOS{}, true
 	}
 	if !ok || w == n.win {
-		return n.win, nil
+		return n.win, false, nil
 	}
 	err := s.db.Write(ctx, func(tx *sql.Tx) error {
 		_, err := tx.ExecContext(ctx, `UPDATE intake_osquery_nodes SET win_name = ?, win_version = ?, win_target = ? WHERE id = ?`, w.name, w.version, w.target, n.id)
 		return err
 	})
 	if err != nil {
-		return winOS{}, fmt.Errorf("agentintake: store the windows release: %w", err)
+		return winOS{}, false, fmt.Errorf("agentintake: store the windows release: %w", err)
 	}
-	return w, nil
+	return w, w.version != "", nil
 }
 
 // withKernel puts the running kernel release on every deb_packages and rpm_packages row (column "kernel", as the Wazuh path does), on a
@@ -220,6 +233,51 @@ func withKernel(snaps map[string][]row, kernel string) map[string][]row {
 			rows[i] = c
 		}
 		out[table] = rows
+	}
+	return out
+}
+
+// kernelComing says an osquery node that has not reported its running kernel yet will soon: it is within its first report
+// (firstReportWindow), when config asks for kernel_info every minute until it comes (nodeSchedule). Its package list that keeps several
+// kernels waits for it rather than guessing which one runs: the list is not handed to the inventory (withoutPackages), so a new device gets
+// no Kernel row of the lowest kernel and a device whose agent enrolled again keeps the rows it has, until the list built with the kernel
+// comes a minute or two later. The package reporter (it enrols without an osquery version, reporterEvery) sends no kernel_info, and a node
+// that still gave none after the window (an osquery whose kernel_info never answers) is judged by the lowest installed kernel, as before:
+// an answer that never comes is not waited for.
+func (s *Service) kernelComing(n nodeRow) bool {
+	return n.platform != "windows" && n.callEvery != reporterEvery && !n.enrolledAt.IsZero() && s.now().Sub(n.enrolledAt) < firstReportWindow
+}
+
+// kernelChoices is the number of installed kernels the package lists name: Debian and Ubuntu kernel images (linux-image-<release>,
+// kernelImageRE, an -unsigned- twin counted once) and the builds of each rpm kernel flavour's core package (rpmKernelCores).
+func kernelChoices(snaps map[string][]row) int {
+	seen := map[string]bool{}
+	for _, r := range snaps["deb_packages"] {
+		if n := strings.ToLower(r["name"]); kernelImageRE.MatchString(n) {
+			seen[strings.TrimPrefix(strings.TrimPrefix(n, "linux-image-"), "unsigned-")] = true
+		}
+	}
+	for _, r := range snaps["rpm_packages"] {
+		if n := strings.ToLower(r["name"]); isRPMKernelCore(n) {
+			seen["rpm "+n+" "+r["version"]+"-"+r["release"]] = true
+		}
+	}
+	return len(seen)
+}
+
+// isRPMKernelCore says the rpm package is a kernel flavour's core package (rpmKernelCores).
+func isRPMKernelCore(name string) bool {
+	_, ok := rpmKernelCores[name]
+	return ok
+}
+
+// withoutPackages is snaps without the package lists, on a copy.
+func withoutPackages(snaps map[string][]row) map[string][]row {
+	out := make(map[string][]row, len(snaps))
+	for k, v := range snaps {
+		if k != "deb_packages" && k != "rpm_packages" {
+			out[k] = v
+		}
 	}
 	return out
 }

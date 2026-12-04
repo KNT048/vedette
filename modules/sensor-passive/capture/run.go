@@ -446,11 +446,19 @@ func (r *Runner) nextSeq() uint64 {
 	return r.seq
 }
 
+// degradedOnce makes the log line about a source that works below its best appear once per process, not once per capture session.
+var degradedOnce sync.Once
+
 func (r *Runner) capture(ctx context.Context, src Source, eng *Engine) error {
 	now := r.clock()
 	lastFlush, lastSummary := now, now
 	var logged map[string]uint64
 	kd, _ := src.(KernelDropper)
+	if dg, ok := src.(Degrader); ok {
+		if err := dg.Degraded(); err != nil {
+			degradedOnce.Do(func() { r.log.WarnContext(ctx, "sensor-passive: capture works without an optimisation", "error", err) })
+		}
+	}
 	noteKernel := func() {
 		if kd != nil {
 			eng.NoteKernelDrops(kd.KernelDrops())

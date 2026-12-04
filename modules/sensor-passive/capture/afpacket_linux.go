@@ -6,10 +6,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log/slog"
 	"math"
 	"net"
-	"sync"
 	"syscall"
 	"time"
 
@@ -29,11 +27,9 @@ type liveSource struct {
 	fd    int
 	buf   []byte
 	drops dropTally // read only from the capture goroutine, like Next
+	// degraded is why the kernel does not skip the box's own outgoing frames (nil when it does); the runner logs it.
+	degraded error
 }
-
-// ignoreOutgoingOnce makes the log line about a kernel without PACKET_IGNORE_OUTGOING appear once per process, not once per
-// capture session.
-var ignoreOutgoingOnce sync.Once
 
 // OpenLive opens a receive-only capture on the named interface (INV-1, INV-2). Verified by effect on the lab
 // VM only (deferred): unit tests cannot open a raw socket without privileges and must not touch a real card.
@@ -64,17 +60,16 @@ func OpenLive(iface string) (Source, error) {
 	// Frames the box itself sends are discarded by the engine anyway (its own address is never recorded), so the kernel need not
 	// copy them to user space: on a busy download that copy was most of the CPU the sensor used. The option needs Linux 4.20; an
 	// older kernel refuses and the engine's own filter still does the job.
+	var degraded error
 	if err := unix.SetsockoptInt(fd, unix.SOL_PACKET, unix.PACKET_IGNORE_OUTGOING, 1); err != nil {
-		ignoreOutgoingOnce.Do(func() {
-			slog.Warn("sensor-passive: the kernel does not skip the box's own outgoing frames (needs Linux 4.20); they are filtered in the sensor instead", "error", err)
-		})
+		degraded = fmt.Errorf("the kernel does not skip the box's own outgoing frames (needs Linux 4.20); they are filtered in the sensor instead: %w", err)
 	}
 	// Wake up every second so the loop can flush and see a stop request while the line is quiet.
 	tv := syscall.NsecToTimeval(int64(time.Second))
 	if err := syscall.SetsockoptTimeval(fd, syscall.SOL_SOCKET, syscall.SO_RCVTIMEO, &tv); err != nil {
 		return fail("receive timeout", err)
 	}
-	return &liveSource{fd: fd, buf: make([]byte, 65536)}, nil
+	return &liveSource{fd: fd, buf: make([]byte, 65536), degraded: degraded}, nil
 }
 
 func htons(v uint16) uint16 { return v<<8 | v>>8 }
@@ -107,3 +102,6 @@ func (s *liveSource) KernelDrops() uint64 {
 	}
 	return s.drops.add(st.Drops)
 }
+
+// Degraded says why the source works below its best (nil when it does not): see liveSource.degraded.
+func (s *liveSource) Degraded() error { return s.degraded }

@@ -457,6 +457,49 @@ func TestABrokenReaderHoldsTheLogForADayNotADayPerEvent(t *testing.T) {
 	})
 }
 
+// A row that cannot be read is the row's fault, not the reader's: giving it up leaves no failure on the reader's place (no
+// events.reader_failing an hour later), and a day later, across a restart, the next row's passing error is retried, not given up.
+func TestAnUnreadableRowLeavesNoFailureBehind(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		e := newEnv(t)
+		var got seen
+		var busy atomic.Int32
+		sub := events.Subscriber{Name: "d", Events: []string{"core.module.enabled"}, Durable: true, Handle: func(ctx context.Context, ev events.Event) error {
+			var v string
+			if err := events.Decode(ev.Data, &v); err != nil {
+				return err // Decode's error is Permanent
+			}
+			if busy.Add(-1) >= 0 {
+				return errors.New("the writer is busy")
+			}
+			return got.handle(ctx, ev)
+		}}
+		e.bus.Subscribe(sub)
+		if err := e.change(events.Event{Name: "core.module.enabled", Data: 42}); err != nil {
+			t.Fatal(err)
+		}
+		e.idle()
+		if n := e.count(`SELECT count(*) FROM core_event_cursor WHERE subscriber = 'd' AND skipped = 1 AND failing_since IS NULL`); n != 1 {
+			t.Fatal("the unreadable row left a failure on the reader's place, or was not counted")
+		}
+		advance(25 * time.Hour)
+		e.restart()
+		e.bus.Subscribe(sub)
+		busy.Store(1)
+		if err := e.change(ev("core.module.enabled", "next")); err != nil {
+			t.Fatal(err)
+		}
+		e.idle()
+		if want := []string{"core.module.enabled:next"}; !slices.Equal(got.list(), want) {
+			t.Fatalf("got %v, want %v: a passing error was given up", got.list(), want)
+		}
+		if n := e.count(`SELECT skipped FROM core_event_cursor WHERE subscriber = 'd' AND failing_since IS NULL`); n != 1 {
+			t.Fatalf("%d rows given up, want only the unreadable one", n)
+		}
+	})
+}
+
 // Events an attacker can cause (a trap hit, an intrusion alert) must not grow the log without bound while a durable subscriber is
 // stuck: the log is cleaned up to the slowest live subscriber, and a stuck one stops holding it once it gives the event up (a day).
 func TestTheLogIsCleanedUpToTheSlowestLiveSubscriber(t *testing.T) {

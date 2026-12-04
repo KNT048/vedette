@@ -49,7 +49,7 @@ func exposurePortsOpened(d deps) func(ctx context.Context, data any) error {
 			// rules compare nmap's name (service); the summary reads the person's name, "probably SIP" for a port-number guess
 			// the target that holds the port now: a port the scan of a domain found on a name its child target took over is the child's
 			p := response.PortOpenedEvent{TargetID: cmp.Or(r.TargetID, ev.TargetID), Date: day, IP: r.IP, Port: r.Port, Service: r.Service,
-				Label: shortLabel(exposure.ServiceLabel(r.PortRow)), Identified: r.Ident}
+				Label: shortLabel(exposure.ServiceLabel(exposure.PortRow{Service: r.Service, Ident: r.Ident})), Identified: r.Ident}
 			evs = append(evs, events.Event{Name: response.EventPortOpened, Data: p})
 		}
 		// one write: the reader's place moves with the events it writes (Claim), so a scan handed again announces its ports once

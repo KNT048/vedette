@@ -158,7 +158,8 @@ type Service struct {
 	allowLoopback bool
 	// IOC matching (iochits.go): the failure last logged (so that a run of the same one is said once), and how many hits were announced in the clock hour iocHour.
 	iocWarned    atomic.Pointer[string]
-	iocRetry     []iocRow // stored hits whose events could not be relayed yet (iocMu); relayed again by the next batch and the purge pass
+	relayMu      sync.Mutex
+	relayKeep    [][]events.Event // announcements of logs.db changes not relayed yet (relayOrKeep)
 	iocMu        sync.Mutex
 	iocHour      int64
 	iocTimeout   time.Duration // iocLookupTimeout; a field so that a test can lower it

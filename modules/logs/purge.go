@@ -314,7 +314,7 @@ func (s *Service) pass(ctx context.Context) {
 		s.cfg.Log.WarnContext(ctx, "logs: the purge failed", "err", err)
 	}
 	if s.cfg.Events != nil {
-		s.retryIOC(ctx) // bad connections whose announcement failed, when no new batch came to carry them
+		s.relayKept(ctx) // announcements that failed, when no new batch came to carry them
 	}
 }
 

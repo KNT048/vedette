@@ -838,7 +838,7 @@ func (s *Service) save(ctx context.Context, runID, user string, t Target, c Cont
 		}
 		m.NotChecked = append(lineRows(out.retireLines), m.NotChecked...) // first, as in the summary
 		out.final, out.first, out.verdicts, out.lines = m, w.first, vs, append(slices.Clone(out.retireLines), lines...)
-		emit(EventScanWritten, ScanWrittenEvent{TargetID: t.ID, RunID: runID, At: store.FormatTS(at), First: w.first, Counts: out.counts, Opened: nz(out.openedAt), NewIssues: nz(out.newAt)})
+		emit(EventScanWritten, scanWrittenEvent(t.ID, runID, store.FormatTS(at), w.first, out.counts, out.openedAt, out.newAt))
 		return nil
 	})
 	return out, err

@@ -363,10 +363,7 @@ func (s *Service) announceAuth(ctx context.Context, obs []authObs, names map[str
 		if a.addr.Is4() && a.addr.IsPrivate() {
 			devices = append(devices, s.devicesAt(ctx, a.addr.String(), devices)...)
 		}
-		if err := s.cfg.Events.Relay(ctx, events.Event{Name: EventAnomalyDetected, Data: authEvent(a, names[a.source], devices)}); err != nil {
-			s.cfg.Log.WarnContext(ctx, "logs: announcing failed logins failed; the next pass tries again", "err", err)
-			s.authUnmark(a) // not told: the next pass finds it again (at least once)
-		}
+		s.relayOrKeep(ctx, "failed logins", []events.Event{{Name: EventAnomalyDetected, Data: authEvent(a, names[a.source], devices)}}) // kept and relayed again when it fails
 	}
 }
 

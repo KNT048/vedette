@@ -853,9 +853,10 @@ func (b *Bus) succeeded(s *sub, seq int64) {
 }
 
 // failed decides about a row a handler failed on: true when it is given up (the subscriber moves past it), false when it is to be
-// handed again. A hint gives every failed row up. A durable subscriber that has failed on every call for skipAfter gives the row up,
-// and every next row it fails on at once, until a call succeeds: a reader broken for good holds the log for skipAfter, not a row per
-// skipAfter.
+// handed again. A hint gives every failed row up. A row a durable subscriber cannot read (Permanent) is given up at once and ends its
+// failure: the row is broken, not the reader. A durable subscriber that has failed on every other call for skipAfter gives the row up,
+// and every next row it fails on at once, until a call succeeds or a row is given up as unreadable: a reader broken for good holds the
+// log for skipAfter, not a row per skipAfter.
 func (b *Bus) failed(ctx context.Context, s *sub, d Delivery, err error) bool {
 	if ctx.Err() != nil {
 		return false
@@ -866,14 +867,21 @@ func (b *Bus) failed(ctx context.Context, s *sub, d Delivery, err error) bool {
 		return true
 	}
 	now := b.now()
+	var p permanent
+	if errors.As(err, &p) { // the event cannot be read: the reader is not failing, the row is. Given up at once, the reader's failure ends.
+		b.log.ErrorContext(ctx, "event given up: the subscriber cannot read it", "subscriber", s.Name, "event", d.Name, "seq", d.Seq, "error", err)
+		s.skips++
+		s.failSeq, s.failSince = 0, time.Time{}
+		b.advance(s, d.Seq)
+		return true
+	}
 	if s.failSince.IsZero() {
 		s.failSince = now
 	}
 	if s.failSeq != d.Seq {
 		s.failSeq, s.failNoted = d.Seq, false
 	}
-	var p permanent
-	if !errors.As(err, &p) && now.Sub(s.failSince) < skipAfter {
+	if now.Sub(s.failSince) < skipAfter {
 		s.lastErr = err.Error()
 		return false
 	}

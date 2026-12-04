@@ -54,4 +54,4 @@ Routes, detection and scans stop; tables stay. The scan module gets no external 
 
 ## Modifying: the module's events (core/events, the event log)
 
-- `Publisher` is `AddTx(ctx, tx, events.Event)`: `write` writes the events a change emits in its own transaction (`exposure.scan.written` has a durable reader); `cmd/vedette` `exposurePortsOpened` (the durable reader `response.ports`) writes the ports of a scan in one write with its `Claim`.
+- `Publisher` is `AddTx(ctx, tx, events.Event)`: `write` writes the events a change emits in its own transaction (`exposure.scan.written` has a durable reader), so an event over the event log's cap would roll the scan back: `ScanWrittenEvent` carries the counts and at most `MaxEventRows` slim rows per list (`OpenedPort`, `NewIssue`); raising it or adding a field with unbounded data is checked by `TestScanWrittenEventStaysSmallWithTheMostAScanCanOpen`; `cmd/vedette` `exposurePortsOpened` (the durable reader `response.ports`) writes the ports of a scan in one write with its `Claim`.

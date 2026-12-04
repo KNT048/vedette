@@ -270,3 +270,48 @@ func TestWiringAnEventLeftBeforeARestartIsHandled(t *testing.T) {
 		t.Fatalf("after the restart: %d notices of the rise, want 1 (the event left in the log was passed as done)", n)
 	}
 }
+
+// boundedPayloads says, for every event a durable reader reads, why its data stays far below the event log's cap (256 KiB): such an
+// event is written in its change's transaction, so one over the cap would roll the change back, every time. An event carries
+// references and counts, not the rows of an unbounded list; a list it carries is cut to a constant the publisher declares.
+var boundedPayloads = map[string]string{
+	"exposure.scan.written":           "the scan's counts and at most exposure.MaxEventRows slim rows per list (TestScanWrittenEventStaysSmallWithTheMostAScanCanOpen)",
+	"exposure.port.opened":            "one port of a scan, at most maxPortsPerScan events per scan",
+	"findings.finding.created":        "one finding's ids, CVE and basis",
+	"findings.finding.status_changed": "one finding's ids and states",
+	"findings.finding.urgency_raised": "one finding's ids and layers",
+	"findings.urgency.first_run":      "the counts of one urgency pass",
+	"honeypot.hit.created":            "one hit, its texts clipped by the honeypot",
+	"ids.alert.detected":              "one alert, its texts clipped by ids and the devices of its two addresses",
+	"inventory.asset.approved":        "one device id",
+	"inventory.asset.discovered":      "one device's id and fields",
+	"inventory.asset.ignored":         "one device id",
+	"inventory.asset.updated":         "one device's id and fields",
+	"inventory.asset.deleted":         "one device id",
+	"inventory.match.changed":         "one device id, one CVE",
+	"inventory.software.changed":      "one device id",
+	"inventory.settings.changed":      "the scope's ranges, bounded by the inventory's limit on ranges",
+	"logs.anomaly.detected":           "one anomaly, its items cut by the logs module",
+	"logs.bad_address.detected":       "one hit and the lists that name it",
+	"logs.ioc_hit.detected":           "one hit and the lists that name it",
+	"notify.incident.created":         "one incident's id, kind and severity",
+	"response.decision.made":          "one request's id and decision",
+}
+
+// Every event a durable reader reads says why its data is bounded (boundedPayloads): a new durable reader of an event, or a new event
+// for one, is a decision about the size of its data.
+func TestEveryDurableEventSaysWhyItsDataIsBounded(t *testing.T) {
+	t.Parallel()
+	s := newStack(t)
+	subs := append(s.d.Bus.Subscribers(), sensorActiveSubscriber(*s.d, nil))
+	for _, sub := range subs {
+		if !sub.Durable {
+			continue
+		}
+		for _, name := range sub.Events {
+			if boundedPayloads[name] == "" {
+				t.Errorf("%s (read by the durable reader %s) does not say why its data stays below the event log's cap: add it to boundedPayloads", name, sub.Name)
+			}
+		}
+	}
+}

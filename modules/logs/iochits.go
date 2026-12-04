@@ -493,12 +493,7 @@ func (s *Service) noteBudgetOut(ctx context.Context, n int, hour int64) {
 	if s.cfg.Events == nil {
 		return
 	}
-	if err := s.cfg.Events.Relay(ctx, events.Event{Name: EventAnomalyDetected, Data: ev}); err != nil {
-		s.cfg.Log.WarnContext(ctx, "logs: announcing the bad connections summary failed; the next batch over the limit tries again", "err", err)
-		s.iocMu.Lock()
-		s.iocCapLogged = 0 // not told: the next batch over the limit announces it again
-		s.iocMu.Unlock()
-	}
+	s.relayOrKeep(ctx, "the bad connections summary", []events.Event{{Name: EventAnomalyDetected, Data: ev}})
 }
 
 // iocBudget says how many of n new hits may be announced now: at most IocEventsPerHour in a clock hour, and which hour that is (one
@@ -520,14 +515,14 @@ func (s *Service) iocBudget(n int) (int, int64) {
 
 // announceIOC relays the events of the new hits of a committed batch to the event log of the main database (logs.db is another
 // database: never inside the batch's transaction, and a rolled-back batch announces nothing). Without a bus nothing is sent. A hit whose
-// events cannot be relayed is kept and relayed again with the next batch and by the purge pass (retryIOC), so a busy main database
+// events cannot be relayed is kept and relayed again with the next batch and by the purge pass (relayOrKeep), so a busy main database
 // delays the alert, never loses it; the hit is stored and shown in the digest either way.
 func (s *Service) announceIOC(ctx context.Context, fresh []iocRow) {
 	if s.cfg.Events == nil {
 		return
 	}
 	if len(fresh) == 0 {
-		s.retryIOC(ctx)
+		s.relayKept(ctx)
 		return
 	}
 	// The batch is stored: announcing must not depend on the caller's context (a listener that is stopping cancels it, and the hit would never be
@@ -545,58 +540,16 @@ func (s *Service) announceIOC(ctx context.Context, fresh []iocRow) {
 	for i, r := range fresh {
 		ips[i] = r.src
 	}
-	s.relayIOC(ctx, append(s.takeIOCRetry(), fresh...))
-}
-
-// maxIOCRetry bounds the hits kept for another relay: past it the oldest are dropped with a WARN (the main database refused writes for
-// that long; the hits stay in the digest).
-const maxIOCRetry = 2 * IocEventsPerHour
-
-// retryIOC relays the hits kept by an earlier relay that failed.
-func (s *Service) retryIOC(ctx context.Context) {
-	if rows := s.takeIOCRetry(); len(rows) > 0 {
-		ctx, cancel := context.WithTimeout(store.Detach(ctx), iocAnnounceTimeout)
-		defer cancel()
-		s.relayIOC(ctx, rows)
-	}
-}
-
-func (s *Service) takeIOCRetry() []iocRow {
-	s.iocMu.Lock()
-	defer s.iocMu.Unlock()
-	rows := s.iocRetry
-	s.iocRetry = nil
-	return rows
-}
-
-// relayIOC relays the two events of each hit, the hit's pair in one write; the hits from the first one that failed on are kept.
-func (s *Service) relayIOC(ctx context.Context, rows []iocRow) {
-	ips := make([]string, len(rows))
-	for i, r := range rows {
-		ips[i] = r.src
-	}
 	devices := s.assetsFor(ctx, ips)
 	c := s.credits(ctx)
-	for i, r := range rows {
+	units := make([][]events.Event, len(fresh))
+	for i, r := range fresh {
 		hit := r.hit(devices)
 		shown := hit // the incident text credits a list as it is shown
 		shown.Feeds = credited(hit.Feeds, c)
-		if err := s.cfg.Events.Relay(ctx, events.Event{Name: EventIocHit, Data: hit}, events.Event{Name: EventBadAddress, Data: badAddressEvent(shown, r.sev)}); err != nil {
-			s.cfg.Log.WarnContext(ctx, "logs: announcing a bad connection failed; it is tried again", "err", err, "waiting", len(rows)-i)
-			s.keepIOCRetry(ctx, rows[i:])
-			return
-		}
+		units[i] = []events.Event{{Name: EventIocHit, Data: hit}, {Name: EventBadAddress, Data: badAddressEvent(shown, r.sev)}}
 	}
-}
-
-func (s *Service) keepIOCRetry(ctx context.Context, rows []iocRow) {
-	s.iocMu.Lock()
-	defer s.iocMu.Unlock()
-	s.iocRetry = append(rows, s.iocRetry...)
-	if over := len(s.iocRetry) - maxIOCRetry; over > 0 {
-		s.cfg.Log.WarnContext(ctx, "logs: too many bad connections wait to be announced; the oldest are only in the digest", "dropped", over)
-		s.iocRetry = s.iocRetry[over:]
-	}
+	s.relayOrKeep(ctx, "bad connections", units...)
 }
 
 // hit is the API form of a stored row, with the device that has the address (devices: by address; nil or missing = unknown).

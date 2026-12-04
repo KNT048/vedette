@@ -326,3 +326,23 @@ func TestAuthFail_AcceptedBeforeTheThresholdIsTitledAccepted(t *testing.T) {
 		t.Fatalf("failures only = %+v", ev)
 	}
 }
+
+// A successful login after guessing whose announcement the main database refused is kept and announced with the next batch, once.
+func TestAuthFail_AnAcceptedLoginNotRelayedIsAnnouncedLaterOnce(t *testing.T) {
+	t.Parallel()
+	e, src, p := authEnv(t)
+	for range 5 {
+		e.ingest(src, failedPassword("root", attacker))
+	}
+	if len(p.summaries) != 1 {
+		t.Fatalf("the guessing: %+v", p.summaries)
+	}
+	e.svc.cfg.Events = failingPublisher{} // the main database is busy
+	e.ingest(src, "Nov  9 10:01:00 web1 sshd[9]: Accepted password for root from "+attacker+" port 5 ssh2")
+	e.svc.cfg.Events = p
+	e.ingest(src, "Nov  9 10:02:00 web1 cron[1]: a line that alerts nothing")
+	e.ingest(src, "Nov  9 10:03:00 web1 cron[1]: another one")
+	if len(p.summaries) != 2 || !strings.Contains(p.summaries[1].Title, "ACCEPTED") {
+		t.Fatalf("after the main database is back: %+v, want the accepted login once", p.summaries)
+	}
+}

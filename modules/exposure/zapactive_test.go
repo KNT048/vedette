@@ -423,8 +423,41 @@ func TestZapActive_ACVERuleCarriesItsCVEAndAlerts(t *testing.T) {
 	if len(got) != 1 || got[0].Severity != AlertCritical || !strings.Contains(got[0].Text, "CVE-2022-22965") {
 		t.Fatalf("alerts: %+v", got)
 	}
+	// a low-confidence alert of the same rule keeps the issue but names no CVE
+	if rows := zapIssues([]WebFindingRow{{Site: "https://" + ipA, PluginID: "40045", Name: "x", Risk: "high", Confidence: "low", Pass: passActive}}); len(rows) != 1 || len(rows[0].cves) != 0 {
+		t.Fatalf("low confidence: %+v", rows)
+	}
 	// a passive alert is not an active rule's: no CVE
 	if rows := zapIssues([]WebFindingRow{{Site: "https://" + ipA, PluginID: "40045", Name: "x", Risk: "high", Pass: "passive"}}); len(rows) != 1 || len(rows[0].cves) != 0 {
 		t.Fatalf("passive: %+v", rows)
+	}
+}
+
+// The same alert at low confidence (a heuristic hit) is an issue without the CVE: no exploited alert.
+func TestZapActive_ALowConfidenceCVERuleNamesNoCVE(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	log := &alertLog{}
+	e.svc.cfg.Alert = log.send
+	e.svc.cfg.Exploited = onlyExploited("CVE-2022-22965")
+	w := e.wireActive(emptyReport)
+	id := e.committedIP(ipA).ID
+	e.acceptTerms(id, true)
+	if _, err := e.svc.Scan(e.ctx(), "admin@acme.example", id); err != nil {
+		t.Fatal(err)
+	}
+	w.active = func(page string) []byte {
+		return []byte(fmt.Sprintf(`{"site":[{"@name":%q,"alerts":[{"pluginid":"40045","alert":"Spring4Shell","riskcode":"3","confidence":"1","cweid":"94","instances":[{"uri":%q}]}]}]}`,
+			strings.TrimSuffix(page, "/"), page))
+	}
+	e.advance(ScanEvery)
+	if _, err := e.svc.Scan(e.ctx(), "admin@acme.example", id); err != nil {
+		t.Fatal(err)
+	}
+	if n := e.count(`SELECT count(*) FROM exp_issue WHERE engine = 'zap' AND key LIKE '40045@%' AND state = 'open' AND cves = '[]'`); n != 3 {
+		t.Fatalf("%d open issues of 40045 without a CVE, want one per page", n)
+	}
+	if got := log.all(); len(got) != 0 {
+		t.Fatalf("a low-confidence alert raised: %+v", got)
 	}
 }

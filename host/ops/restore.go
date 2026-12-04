@@ -805,6 +805,7 @@ func (o *Ops) stopCore(ctx context.Context) error {
 
 // startCoreHealthy starts core's unit and waits until it is active and stays active for the settle time.
 func (o *Ops) startCoreHealthy(ctx context.Context) error {
+	o.clearStartLimit(ctx, o.cfg.CoreUnit)
 	if _, code, err := o.exec(ctx, binSystemctl, "start", o.cfg.CoreUnit); err != nil {
 		return fmt.Errorf("ops: systemctl start: %w", err)
 	} else if code != 0 {
@@ -826,6 +827,7 @@ func (o *Ops) startCoreHealthy(ctx context.Context) error {
 func (o *Ops) startCoreBestEffort(ctx context.Context) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
 	defer cancel()
+	o.clearStartLimit(ctx, o.cfg.CoreUnit)
 	_, _, _ = o.exec(ctx, binSystemctl, "start", o.cfg.CoreUnit)
 }
 

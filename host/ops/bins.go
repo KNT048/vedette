@@ -160,17 +160,17 @@ func isServiceUnit(u string) bool {
 }
 
 // validateSystemctl accepts the few verbs the OS and container commands need, on fixed units only:
-// the core unit from host.conf (stop/start/is-active, for restores and health), the two apt timers,
-// reboot, daemon-reload, restart/stop/is-active of the five vedette-<service>.service units, and
+// the core unit from host.conf (stop/start/is-active/reset-failed, for restores and health), the two apt timers,
+// reboot, daemon-reload, restart/stop/is-active/reset-failed of the five vedette-<service>.service units, and
 // is-active of the self-update's transient unit. Never anything of vedette-host.service itself (INV-27).
 func validateSystemctl(coreUnit string) func([]string) error {
 	return func(args []string) error {
 		switch {
 		case slices.Equal(args, []string{"reboot"}), slices.Equal(args, []string{"daemon-reload"}):
 			return nil
-		case len(args) == 2 && (args[0] == "restart" || args[0] == "stop" || args[0] == "is-active") && isServiceUnit(args[1]):
+		case len(args) == 2 && (args[0] == "restart" || args[0] == "stop" || args[0] == "is-active" || args[0] == "reset-failed") && isServiceUnit(args[1]):
 			return nil
-		case len(args) == 2 && coreUnit != "" && args[1] == coreUnit && args[1] != hostUnit && (args[0] == "stop" || args[0] == "start" || args[0] == "is-active"):
+		case len(args) == 2 && coreUnit != "" && args[1] == coreUnit && args[1] != hostUnit && (args[0] == "stop" || args[0] == "start" || args[0] == "is-active" || args[0] == "reset-failed"):
 			return nil
 		case slices.Equal(args, argsDisableOsqueryd), slices.Equal(args, argsShowOsqueryd): // box_agent.check: the two fixed calls on a unit that is not Vedette's
 			return nil

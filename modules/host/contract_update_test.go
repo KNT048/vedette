@@ -148,7 +148,7 @@ func (e *updEnv) render(t *testing.T, svc, digest string) string {
 func (e *updEnv) ctl() []string {
 	var out []string
 	for _, c := range e.m.Calls("systemctl") {
-		if c[0] != "is-active" {
+		if c[0] != "is-active" && c[0] != "reset-failed" { // looks and the start-limit clear before a start: not changes
 			out = append(out, strings.TrimSpace(strings.Join(c, " ")))
 		}
 	}

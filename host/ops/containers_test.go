@@ -18,7 +18,7 @@ func TestSystemctlGrammarForTheContainerCommands(t *testing.T) {
 	ok = append(ok, []string{"daemon-reload"})
 	for _, s := range api.Services {
 		u := "vedette-" + s + ".service"
-		ok = append(ok, []string{"restart", u}, []string{"stop", u}, []string{"is-active", u})
+		ok = append(ok, []string{"restart", u}, []string{"stop", u}, []string{"is-active", u}, []string{"reset-failed", u})
 	}
 	for _, a := range ok {
 		if err := v(a); err != nil {
@@ -34,6 +34,7 @@ func TestSystemctlGrammarForTheContainerCommands(t *testing.T) {
 		{"mask", "vedette-core.service"}, {"is-active", "vedette-core.service", "x"}, {"kill", "vedette-core.service"},
 		{"--user", "restart", "vedette-core.service"}, {"-H", "x", "restart", "vedette-core.service"}, {"daemon-reload", "vedette-core.service"},
 		{"RESTART", "vedette-core.service"}, {"restart", "vedette-core.service;id"}, {"restart", "vedette-core.service\x00"},
+		{"reset-failed"}, {"reset-failed", "vedette-host.service"}, {"reset-failed", "sshd.service"}, {"reset-failed", "vedette-core.service", "x"},
 	} {
 		if err := v(a); err == nil {
 			t.Errorf("%q was accepted", a)
@@ -70,7 +71,7 @@ func FuzzValidateSystemctlContainers(f *testing.F) {
 	f.Add(uint8(2), uint8(4), ".x", uint8(1))
 	f.Add(uint8(3), uint8(1), "\n", uint8(2))
 	f.Add(uint8(1), uint8(3), "-", uint8(3))
-	verbs := []string{"daemon-reload", "restart", "stop", "is-active"}
+	verbs := []string{"daemon-reload", "restart", "stop", "is-active", "reset-failed"}
 	f.Fuzz(func(t *testing.T, vi, si uint8, junk string, mode uint8) {
 		verb := verbs[int(vi)%len(verbs)]
 		unit := "vedette-" + api.Services[int(si)%len(api.Services)] + ".service"

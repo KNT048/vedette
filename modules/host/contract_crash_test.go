@@ -286,3 +286,45 @@ func TestCrash_ACoreSwitchIsRefusedForItsVolumeUnitsBeforeCoreStops(t *testing.T
 		t.Fatalf("core was stopped or copied before the refusal: %v", e.ctl())
 	}
 }
+
+// A core that dies at once (a restored database it refuses, a new release that crashes) is restarted by systemd until
+// the unit hits its start rate limit; every start is then refused for the rest of the interval. The host clears that
+// limit before it starts core on the state it puts back, so the put-back starts core instead of leaving it failed.
+func TestCrash_ThePutBackStartsCoreAfterACrashLoopHitTheStartLimit(t *testing.T) {
+	t.Parallel()
+	t.Run("restore", func(t *testing.T) {
+		t.Parallel()
+		hook := &cutter{at: map[string]func(){}}
+		e := startUpd(t, func(_ *ops.Config, d *ops.Deps) { d.Step = hook.step })
+		e.adopt(t, "core", rel1(d1, d1))
+		act := crashCases()["a restore whose database does not run"].setup(t, e)
+		hook.at["put-back stopped core"] = func() { e.m.Mark("start-limit-hit", true) }
+		act(t, e)
+		checkWhole(t, e, crashCase{})
+		everyStartClearsTheLimit(t, e)
+	})
+	t.Run("core switch", func(t *testing.T) {
+		t.Parallel()
+		hook := &cutter{at: map[string]func(){}}
+		e := startUpd(t, func(_ *ops.Config, d *ops.Deps) { d.Step = hook.step })
+		e.adopt(t, "core", rel1(d1, d1))
+		act := crashCases()["a core switch whose release is bad"].setup(t, e)
+		hook.at["switch restarted"] = func() { e.m.Mark("start-limit-hit", true) }
+		act(t, e)
+		checkWhole(t, e, crashCase{})
+		everyStartClearsTheLimit(t, e)
+	})
+}
+
+// everyStartClearsTheLimit: each start or restart the host ran came right after a reset-failed of the same unit.
+func everyStartClearsTheLimit(t *testing.T, e *updEnv) {
+	t.Helper()
+	calls := e.m.Calls("systemctl")
+	for i, c := range calls {
+		if len(c) == 2 && (c[0] == "start" || c[0] == "restart") {
+			if i == 0 || !slices.Equal(calls[i-1], []string{"reset-failed", c[1]}) {
+				t.Errorf("call %d %v is not preceded by reset-failed of its unit", i, c)
+			}
+		}
+	}
+}

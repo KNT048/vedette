@@ -302,8 +302,20 @@ func (o *Ops) checkContainerStop(_ context.Context, a api.ContainerStopArgs) err
 func (o *Ops) sctl(ctx context.Context, limit time.Duration, args ...string) (ok bool) {
 	cctx, cancel := context.WithTimeout(ctx, limit)
 	defer cancel()
+	if len(args) == 2 && (args[0] == "restart" || args[0] == "start") {
+		o.clearStartLimit(cctx, args[1])
+	}
 	_, code, err := o.exec(cctx, binSystemctl, args...)
 	return err == nil && code == 0
+}
+
+// clearStartLimit is systemctl reset-failed of a unit before the host starts or restarts it. A unit that crash-looped
+// (a restored database core refuses, a new release that dies at once) hits systemd's start rate limit (StartLimitBurst
+// in StartLimitIntervalSec), and every start then fails with "start request repeated too quickly" for the rest of
+// the interval: the start that puts the previous state back would fail exactly when it is needed. Harmless on a unit
+// that is running or never failed; its result is not looked at (the start that follows says what happened).
+func (o *Ops) clearStartLimit(ctx context.Context, unit string) {
+	_, _, _ = o.exec(ctx, binSystemctl, "reset-failed", unit)
 }
 
 // ClassifyActive turns the output of "systemctl is-active" into one of api.Unit*. The words are

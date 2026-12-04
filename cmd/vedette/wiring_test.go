@@ -206,17 +206,39 @@ func (s *stack) count(query string, args ...any) int {
 func (s *stack) nf(assetID, cve string) int {
 	s.t.Helper()
 	s.idle() // the readers of the event log handled what was written
-	recs, err := s.d.Findings.List(s.t.Context(), assetID)
-	if err != nil {
-		s.t.Fatal(err)
-	}
 	n := 0
-	for _, r := range recs {
+	for _, r := range s.boxFindings(assetID) {
 		if cve == "" || r.CVE == cve {
 			n++
 		}
 	}
 	return n
+}
+
+// boxFinding is a finding row as a test asserts on it.
+type boxFinding struct{ ID, AssetID, CVE string }
+
+// boxFindings reads the findings of a device, or of every device when assetID is empty, straight from the table: the findings
+// service has no read of the whole box, and a test that counts everything asks the database.
+func (s *stack) boxFindings(assetID string) []boxFinding {
+	s.t.Helper()
+	rows, err := s.d.DB.Reader().QueryContext(s.t.Context(), `SELECT id, asset_id, cve FROM fnd_finding WHERE ?1 = '' OR asset_id = ?1 ORDER BY first_seen DESC, rowid`, assetID)
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	defer func() { _ = rows.Close() }()
+	var out []boxFinding
+	for rows.Next() {
+		var f boxFinding
+		if err := rows.Scan(&f.ID, &f.AssetID, &f.CVE); err != nil {
+			s.t.Fatal(err)
+		}
+		out = append(out, f)
+	}
+	if err := rows.Err(); err != nil {
+		s.t.Fatal(err)
+	}
+	return out
 }
 
 func (s *stack) setModule(id string, on bool) {

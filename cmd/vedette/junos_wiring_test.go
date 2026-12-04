@@ -57,15 +57,22 @@ func TestWiringLLDPJunosSwitchGetsItsFindings(t *testing.T) {
 	}
 	cves := func() []string {
 		t.Helper()
-		recs, err := s.d.Findings.List(ctx, "")
-		if err != nil {
-			t.Fatal(err)
-		}
 		var out []string
-		for _, r := range recs {
-			out = append(out, r.CVE)
-			if r.Basis != "version" {
-				t.Errorf("%s: basis %s", r.CVE, r.Basis)
+		seen := map[string]bool{}
+		for _, f := range s.boxFindings("") {
+			if seen[f.AssetID] {
+				continue
+			}
+			seen[f.AssetID] = true
+			recs, err := s.d.Findings.List(ctx, f.AssetID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, r := range recs {
+				out = append(out, r.CVE)
+				if r.Basis != "version" {
+					t.Errorf("%s: basis %s", r.CVE, r.Basis)
+				}
 			}
 		}
 		return out
@@ -156,9 +163,9 @@ func TestWiringJoinedSwitchKeepsItsFindings(t *testing.T) {
 	ctx := t.Context()
 	const mgmt, ip = "3c:8a:b0:9c:85:ff", "10.142.0.47"
 	lldp()
-	recs, err := s.d.Findings.List(ctx, "")
-	if err != nil || len(recs) != len(cves) {
-		t.Fatalf("findings of the LLDP row: %d (%v)", len(recs), err)
+	recs := s.boxFindings("")
+	if len(recs) != len(cves) {
+		t.Fatalf("findings of the LLDP row: %d", len(recs))
 	}
 	fp := recs[0]
 	if _, _, err := s.d.Findings.Handle(ctx, []string{fp.ID}, findings.ResolutionFalsePositive, "J-Web is off on this switch", time.Time{}, "anna"); err != nil {
@@ -207,9 +214,9 @@ func TestWiringAFailedMoveKeepsTheFindings(t *testing.T) {
 	s, cves, lldp := junosSwitch(t)
 	ctx := t.Context()
 	lldp()
-	recs, err := s.d.Findings.List(ctx, "")
-	if err != nil || len(recs) != len(cves) {
-		t.Fatalf("findings of the LLDP row: %d (%v)", len(recs), err)
+	recs := s.boxFindings("")
+	if len(recs) != len(cves) {
+		t.Fatalf("findings of the LLDP row: %d", len(recs))
 	}
 	lldpID := recs[0].AssetID
 	h := observe.AssetHint{MAC: "3c:8a:b0:9c:85:ff", IP: netip.MustParseAddr("10.142.0.47")}

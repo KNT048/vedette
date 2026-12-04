@@ -69,6 +69,23 @@ type Reading struct {
 	pkgMeta observe.PkgMeta
 }
 
+// readView is what findings reads of one reading: the reading fields of MatchInput's row (MatchSoftware: display, versions, source
+// package, CPE, packaged, who set it, who built the package — its whole pkg_meta) and what decides which reading of a line wins
+// (Resolve: confidence). A list that changes any of it changes the device's software for findings, whatever its version did, so the
+// device is matched again (ReplaceSoftware); TestReadViewCoversTheMatchInput keeps it in step with MatchSoftware.
+type readView struct {
+	display, version, pkgVersion, pkgSource, cpe, setBy string
+	packaged                                            bool
+	confidence                                          float64
+	meta                                                observe.PkgMeta
+}
+
+// view is r as findings reads it, with meta its kept pkg_meta (metaOf), the display cut as the store keeps it.
+func (r Reading) view(meta observe.PkgMeta) readView {
+	return readView{display: clip(r.Display, maxSwField), version: r.Version, pkgVersion: r.PkgVersion, pkgSource: r.PkgSource, cpe: r.CPE,
+		setBy: r.SetBy, packaged: r.Packaged, confidence: r.Confidence, meta: meta}
+}
+
 // entry says whether the reading is a person's entry.
 func (r Reading) entry() bool { return r.Source == sourceManual }
 

@@ -345,8 +345,10 @@ func (s *Service) replaceSoftwareTx(ctx context.Context, tx *sql.Tx, o *outbox, 
 	}
 	type have struct {
 		line, version, pkg, first, build string
+		view                             readView // what findings read of it (Reading.view)
 	}
 	rows, err := tx.QueryContext(ctx, `SELECT r.software_id, r.instance, ifnull(r.version, ''), ifnull(r.pkg_version, ''), r.first_seen, r.packaged, ifnull(r.pkg_source, ''),
+		r.display, ifnull(r.cpe, ''), ifnull(r.set_by, ''), r.confidence,
 		`+evidenceCols+` FROM inv_software_reading r JOIN inv_software s ON s.id = r.software_id WHERE s.asset_id = ? AND r.source = ? AND r.addr_id = ?`, assetID, source, addr)
 	if err != nil {
 		return fmt.Errorf("inventory: read software: %w", err)
@@ -356,13 +358,18 @@ func (s *Service) replaceSoftwareTx(ctx context.Context, tx *sql.Tx, o *outbox, 
 		var h have
 		var inst, pkgSource string
 		var packaged bool
+		var r Reading
 		evDst, ev := evidenceDest()
-		if err := rows.Scan(append([]any{&h.line, &inst, &h.version, &h.pkg, &h.first, &packaged, &pkgSource}, evDst...)...); err != nil {
+		if err := rows.Scan(append([]any{&h.line, &inst, &h.version, &h.pkg, &h.first, &packaged, &pkgSource, &r.Display, &r.CPE, &r.SetBy, &r.Confidence},
+			evDst...)...); err != nil {
 			_ = rows.Close()
 			return fmt.Errorf("inventory: read software: %w", err)
 		}
+		e := ev()
+		r.Version, r.PkgVersion, r.PkgSource, r.Packaged = h.version, h.pkg, pkgSource, packaged
+		h.view = r.view(metaOf(e.meta))
 		if agent {
-			h.build = buildKey(packaged, pkgSource, ev())
+			h.build = buildKey(packaged, pkgSource, e)
 		}
 		old[[2]string{h.line, inst}] = h
 	}
@@ -439,10 +446,16 @@ func (s *Service) replaceSoftwareTx(ctx context.Context, tx *sql.Tx, o *outbox, 
 				l.reading.FirstSeen = first
 			}
 		}
+		var meta string // the pkg_meta putReading keeps: only with the item's evidence
+		if l.ev.ok {
+			meta = l.ev.meta
+		}
 		switch {
 		case !had:
 			changed = true
-		case h.version != l.reading.Version || h.pkg != l.reading.PkgVersion:
+		case h.view != l.reading.view(metaOf(meta)):
+			// a new release, or the same one read otherwise: another builder (findings judges a vendor's build by its upstream ranges,
+			// INV-29), source package, CPE or rank. The keys did not change, so the device is matched again (matchAfter)
 			released = true
 		}
 		if err := putReading(ctx, tx, lineID, l.reading, l.ev); err != nil {

@@ -37,3 +37,9 @@ What else to check when you change part of this module. Signatures and behaviour
 
 Routes stop; tables stay. Sensors and agent-intake depend on inventory and stop with it. Findings keeps its rows but gets no new
 matches; scan has no internal targets; feeds answers `you_have: null`.
+
+## Modifying: what a list's change is (`software.go` ReplaceSoftware, `resolve.go` `readView`)
+- **findings**: a list whose readings differ only in a field findings reads (MatchSoftware) matches the device again through
+  `inventory.software.changed`. A field added to MatchSoftware from the reading must be added to `readView`
+  (`TestReadViewCoversTheMatchInput`), or a change of it alone leaves the device's findings stale until something else changes.
+  A field that moves at every list (seen_at) must never be in it, or every list rematches every device.

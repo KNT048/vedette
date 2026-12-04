@@ -312,9 +312,9 @@ func (s *Service) Record(ctx context.Context, batch []observe.Observation) error
 		created := map[string]string{}   // device → the source whose observation created it
 		ownAt := map[netip.Addr]string{} // address → the device of its own an agent's report there resolved to (handClaims)
 		touched := []string{}
-		evidence := map[string]bool{}  // devices an observation found by its MAC, address or agent: only those run the join rules
-		before := map[string]string{}  // what the findings matcher reads of each device (matchView), before the batch
-		binds := map[string]cleanObs{} // device → an observation of the agent that reported on it
+		evidence := map[string]bool{}     // devices an observation found by its MAC, address or agent: only those run the join rules
+		before := map[string]deviceView{} // what the findings matcher reads of each device (matchView), before the batch
+		binds := map[string]cleanObs{}    // device → an observation of the agent that reported on it
 		for _, c := range clean {
 			if c.source != string(observe.Agent) {
 				about, err := aboutBox(ctx, tx, c)

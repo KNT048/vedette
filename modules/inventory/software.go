@@ -714,7 +714,7 @@ func (s *Service) settle(ctx context.Context, tx *sql.Tx, o *outbox, id string, 
 	if err != nil {
 		return "", err
 	}
-	before := map[string]string{id: view}
+	before := map[string]deviceView{id: view}
 	created := map[string]string{}
 	if isNew {
 		created[id] = "list"

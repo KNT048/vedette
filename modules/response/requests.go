@@ -16,6 +16,7 @@ import (
 
 	"github.com/knt048/vedette/core/apierr"
 	"github.com/knt048/vedette/core/events"
+	"github.com/knt048/vedette/core/store"
 )
 
 // Requests and approvals in the app (INV-1, INV-2, INV-3, INV-5, INV-6, INV-9, INV-13).
@@ -238,12 +239,12 @@ func (s *Service) approve(ctx context.Context, who Actor, id string, pick []stri
 	}
 	if final && lk != nil && lk.detach {
 		s.runDetached(ctx, id, chosen)
-		return s.get(context.WithoutCancel(ctx), id)
+		return s.get(store.Detach(ctx), id)
 	}
 	if final {
 		// The approval is committed: the items run to the end whether or not the approver is still connected (a closed
 		// browser or a proxy timeout must not leave a bundle half run).
-		dctx := context.WithoutCancel(ctx)
+		dctx := store.Detach(ctx)
 		for _, itemID := range chosen {
 			if err := s.runItem(dctx, id, itemID); err != nil {
 				return ActionRequest{}, err
@@ -574,7 +575,7 @@ const (
 // Whatever the caller's context says, the item runs on its own: the approval was committed and a half-run bundle is worse
 // than a slow one. Before a step is sent the item is marked running with a log line, so a step is never unrecorded.
 func (s *Service) runItem(ctx context.Context, reqID, itemID string) error {
-	ctx = context.WithoutCancel(ctx)
+	ctx = store.Detach(ctx)
 	if err := s.ensureSeeded(ctx); err != nil {
 		return err
 	}
@@ -811,7 +812,7 @@ func (s *Service) execute(ctx context.Context, step DeviceStep) (DeviceResult, e
 // finishItem records what happened to an item in one transaction: the item, the block list entry, the request status, the log.
 // The write and every query in it use one context that the caller's cancellation cannot reach.
 func (s *Service) finishItem(ctx context.Context, reqID, itemID string, o itemOutcome) error {
-	ctx = context.WithoutCancel(ctx)
+	ctx = store.Detach(ctx)
 	// A device step that returns after its connection is gone (deleted or restored away while it ran: core/conn refuses a delete while
 	// a step is in flight, but other ways exist): the result is still recorded, the item leaves the sweep, and one line says so.
 	var cs conns
@@ -1276,7 +1277,7 @@ func (s *Service) Rollback(ctx context.Context, who Actor, id string) (ActionReq
 // undoItem sends the rollback step of one executed item and records the result. auto is the sweep (ttl_removed). Like
 // runItem it runs on its own context (a disconnected caller must not abort an undo half way).
 func (s *Service) undoItem(ctx context.Context, reqID, itemID string, auto bool, actor string) error {
-	ctx = context.WithoutCancel(ctx)
+	ctx = store.Detach(ctx)
 	if err := s.ensureSeeded(ctx); err != nil {
 		return err
 	}

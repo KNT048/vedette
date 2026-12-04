@@ -339,7 +339,7 @@ func (s *Service) replySlack(ctx context.Context, bot *channel.SlackBot, respons
 	if responseURL == "" {
 		return
 	}
-	actx, stop := context.WithTimeout(context.WithoutCancel(ctx), answerWait)
+	actx, stop := context.WithTimeout(store.Detach(ctx), answerWait)
 	defer stop()
 	if err := bot.Respond(actx, responseURL, text); err != nil {
 		s.cfg.Log.DebugContext(ctx, "notify: slack: a button press could not be answered", "error", err.Error())

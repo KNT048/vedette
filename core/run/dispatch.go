@@ -274,7 +274,7 @@ func (m *Manager) launch(s starting) {
 		}
 		leave()
 		if s.kind.Ended != nil {
-			m.callEnded(context.WithoutCancel(ctx), s.kind, s.id)
+			m.callEnded(store.Detach(ctx), s.kind, s.id)
 		}
 		if m.ended != nil {
 			m.ended(s.id)
@@ -292,7 +292,7 @@ const recordEndFirstRetry = time.Second
 // until it is recorded or Vedette stops (false). It never gives up on its own: a run whose row says running keeps an execution in
 // the live map, so its lane is freed exactly when its real end is recorded.
 func (m *Manager) recordEnd(ctx context.Context, id string, res Result, runErr error, stopAsked bool) bool {
-	wctx := context.WithoutCancel(ctx) // a stop asked now must not cut the write of an end that is already known
+	wctx := store.Detach(ctx) // a stop asked now must not cut the write of an end that is already known
 	wait := recordEndFirstRetry
 	for tries := 1; ; tries++ {
 		err := m.finish(wctx, id, res, runErr, stopAsked)

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/knt048/vedette/content/adminpages"
+	"github.com/knt048/vedette/core/store"
 )
 
 // S-EXP-1, INV-33: the admin or VPN page of a network appliance (a firewall, a VPN gateway, a router), a server's management
@@ -243,7 +244,7 @@ func (s *Service) familyDevices(ctx context.Context) map[string]ApplianceMatch {
 	for _, f := range fams {
 		qs = append(qs, ApplianceQuery{Family: f.ID, KevKeys: f.KevKeys, Device: f.Device, Kinds: f.Kinds})
 	}
-	rctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), applianceReadTimeout)
+	rctx, cancel := context.WithTimeout(store.Detach(ctx), applianceReadTimeout)
 	got, err := s.cfg.Appliances.ApplianceDevices(rctx, qs)
 	cancel()
 

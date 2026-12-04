@@ -111,7 +111,7 @@ func (s *Service) alertNews(ctx context.Context, scanned Target, runID, step str
 	if len(opened) == 0 && len(issues) == 0 {
 		return
 	}
-	actx, cancel := context.WithTimeout(context.WithoutCancel(ctx), saveTimeout)
+	actx, cancel := context.WithTimeout(store.Detach(ctx), saveTimeout)
 	defer cancel()
 	if first {
 		var hit []string

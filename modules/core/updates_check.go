@@ -27,6 +27,7 @@ import (
 	"github.com/knt048/vedette/core/apierr"
 	"github.com/knt048/vedette/core/audit"
 	"github.com/knt048/vedette/core/orgtime"
+	"github.com/knt048/vedette/core/store"
 	"github.com/knt048/vedette/core/store/coredb"
 	"github.com/knt048/vedette/host/api"
 	"github.com/knt048/vedette/internal/release"
@@ -673,14 +674,14 @@ func (h *OSHandlers) check(ctx context.Context, c caller) error {
 			code = ae.Code
 			// Kept for the page and for the automatic mode after a restart; a cancelled request is not a
 			// failure of the source and leaves the record as it was. Not written = the in-memory flag still holds.
-			if err := h.putCheckError(context.WithoutCancel(ctx), c.Email, &checkErrorView{At: h.now().UTC(), Code: ae.Code, Message: ae.Message}); err != nil {
+			if err := h.putCheckError(store.Detach(ctx), c.Email, &checkErrorView{At: h.now().UTC(), Code: ae.Code, Message: ae.Message}); err != nil {
 				h.log.ErrorContext(ctx, "core: the failed update check could not be recorded", "error", err)
 			}
 		}
 		detail = "failed: " + code
 	}
 	// One row per check, after it (§5.3: who, when, version, sha256); the row of a cancelled request is still written.
-	if err := h.record(context.WithoutCancel(ctx), c, false, "update.check", "updates", detail); err != nil {
+	if err := h.record(store.Detach(ctx), c, false, "update.check", "updates", detail); err != nil {
 		return err
 	}
 	return cerr
@@ -710,7 +711,7 @@ func (h *OSHandlers) runCheck(ctx context.Context, by string) (string, error) {
 		// the automatic mode installs nothing): a 404 once an index was stored (a withdrawn source or a proxy must not
 		// freshen an old offer), a 404 for the index's signature alone, a 404 on a manifest the index names.
 		h.log.InfoContext(ctx, "core: update check: no release information is published at the source", "error", err)
-		wctx := context.WithoutCancel(ctx)
+		wctx := store.Detach(ctx)
 		if err := h.db.Write(wctx, func(tx *sql.Tx) error {
 			cur, err := updSettingsTx(wctx, tx)
 			if err != nil {
@@ -754,8 +755,8 @@ func (h *OSHandlers) runCheck(ctx context.Context, by string) (string, error) {
 	if oerr == nil && !fetchedRunning && runningFrom(trust, st, idx, h.upd.version) == nil {
 		st.Running = h.fetchRunning(ctx, trust, idx)
 	}
-	wctx := context.WithoutCancel(ctx) // what was verified is kept even when the caller left
-	settled := false                   // the channel of the release was stored (no person chose one during the check)
+	wctx := store.Detach(ctx) // what was verified is kept even when the caller left
+	settled := false          // the channel of the release was stored (no person chose one during the check)
 	err = h.db.Write(wctx, func(tx *sql.Tx) error {
 		settled = false
 		if err := h.putSetting(wctx, tx, keyUpdateRelease, st, by); err != nil {

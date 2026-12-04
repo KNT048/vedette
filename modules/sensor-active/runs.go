@@ -11,6 +11,7 @@ import (
 	"github.com/knt048/vedette/core/orgtime"
 	"github.com/knt048/vedette/core/progress"
 	"github.com/knt048/vedette/core/run"
+	"github.com/knt048/vedette/core/store"
 )
 
 // Every piece of work of the module is a run of core/run (DB-DESIGN core_run): the run is its record (the Runs tab, the run page,
@@ -131,7 +132,7 @@ func (s *Service) runOf(self workFunc) func(ctx context.Context, x *run.Exec) (r
 
 // stopForModuleOff records the stop of run id by its module turned off, before its work returns: core/run then ends it stopped.
 func (s *Service) stopForModuleOff(ctx context.Context, id string) {
-	if err := s.runs.Stop(context.WithoutCancel(ctx), id, run.System, run.ModuleOffReason); err != nil && !errors.Is(err, run.ErrEnded) {
+	if err := s.runs.Stop(store.Detach(ctx), id, run.System, run.ModuleOffReason); err != nil && !errors.Is(err, run.ErrEnded) {
 		s.log.WarnContext(ctx, "sensoractive: recording the stop of a run of a module turned off failed", "run", id, "error", err)
 	}
 }
@@ -228,7 +229,7 @@ func (s *Service) submitTx(ctx context.Context, tx *sql.Tx, spec run.Spec, work 
 	}
 	if work != nil { // before the commit: the dispatcher cannot start the run before it, and then finds its work and its caller
 		s.mu.Lock()
-		s.pend[id] = &pending{values: context.WithoutCancel(ctx), work: work}
+		s.pend[id] = &pending{values: store.Detach(ctx), work: work}
 		s.mu.Unlock()
 		s.expect(id)
 	}
@@ -259,7 +260,7 @@ func (s *Service) await(ctx context.Context, id string, startWithin time.Duratio
 	}
 	poll := time.NewTicker(250 * time.Millisecond) // a run stopped while queued never runs: only its row says so
 	defer poll.Stop()
-	bg := context.WithoutCancel(ctx)
+	bg := store.Detach(ctx)
 	for {
 		r, err = s.runs.Read(bg, id)
 		if err != nil {

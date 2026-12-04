@@ -798,7 +798,7 @@ func (s *Service) save(ctx context.Context, runID, user string, t Target, c Cont
 	c = unresolvedLine(sanitize(c))
 	c.Answered = answered
 	c.AdminPanels = applianceAdmins(c.AdminPanels, c.Ports, c.Services) // an appliance's admin page on any port
-	wctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), saveTimeout)
+	wctx, cancel := context.WithTimeout(store.Detach(ctx), saveTimeout)
 	defer cancel()
 	prevOpen, err := servicesOf(wctx, s.cfg.DB.Reader(), t.ID, true)
 	if err != nil {
@@ -910,7 +910,7 @@ func (s *Service) openVASStep(ctx context.Context, x *corerun.Exec, ex *scanExec
 	if o.state == GBRunStopped {
 		ex.gbRun.Stop = o.stop
 	}
-	wctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), saveTimeout)
+	wctx, cancel := context.WithTimeout(store.Detach(ctx), saveTimeout)
 	defer cancel()
 	o.rows = sanitizeGreenbone(o.rows)
 	ex.content.Greenbone = append(ex.content.Greenbone, o.rows...)
@@ -1300,7 +1300,7 @@ func (s *Service) auditFailedScan(ctx context.Context, user string, t Target, ca
 }
 
 func (s *Service) auditScanRow(ctx context.Context, user, target, detail string) {
-	actx, cancel := context.WithTimeout(context.WithoutCancel(ctx), publishTimeout)
+	actx, cancel := context.WithTimeout(store.Detach(ctx), publishTimeout)
 	defer cancel()
 	err := s.write(actx, func(tx *sql.Tx, _ func(string, any)) error {
 		return s.audit(actx, tx, user, "exposure.scan", target, detail)

@@ -296,7 +296,7 @@ func (s *Service) AddDoc(ctx context.Context, who string, in KnowledgeUpload) (K
 	}
 	// The indexer outlives the request: the file is in memory only, and a restart before it ends marks the document unread (New).
 	s.indexing.Add(1)
-	go s.index(context.WithoutCancel(ctx), id, name, kind, data)
+	go s.index(store.Detach(ctx), id, name, kind, data)
 	return KnowledgeDoc{ID: id, Name: name, Size: in.Size, Status: "uploading", Jobs: jobs, UploadedAt: now}, nil
 }
 

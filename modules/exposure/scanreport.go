@@ -156,7 +156,7 @@ func riskOf(name, ident string, port int) (riskyService, bool) {
 // finishReport builds the report of a scan that ended, keeps it with the scan and emails it when the target asks for it. It never fails
 // the scan: a failure is logged and the run page says the scan has no report.
 func (s *Service) finishReport(ctx context.Context, runID, targetID string, closed []string, outcome, why string) {
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), saveTimeout)
+	ctx, cancel := context.WithTimeout(store.Detach(ctx), saveTimeout)
 	defer cancel()
 	t, err := loadTarget(ctx, s.cfg.DB.Reader(), targetID)
 	if err != nil {
@@ -178,7 +178,7 @@ func (s *Service) finishReport(ctx context.Context, runID, targetID string, clos
 	if !t.Deep.ReportEmail || s.cfg.ReportMail == nil {
 		return
 	}
-	mctx, stop := context.WithTimeout(context.WithoutCancel(ctx), reportMailTimeout)
+	mctx, stop := context.WithTimeout(store.Detach(ctx), reportMailTimeout)
 	n, err := s.cfg.ReportMail(mctx, reportMail(r, s.loc()))
 	stop()
 	e := ReportEmailed{At: store.FormatTS(s.clock()), OK: err == nil}
@@ -188,7 +188,7 @@ func (s *Service) finishReport(ctx context.Context, runID, targetID string, clos
 		detail = fmt.Sprintf("the report of scan %s was not mailed: %s", runID, e.Error)
 		s.cfg.Log.WarnContext(ctx, "exposure: emailing the scan report failed", "run", runID, "error", err)
 	}
-	wctx, done := context.WithTimeout(context.WithoutCancel(ctx), saveTimeout)
+	wctx, done := context.WithTimeout(store.Detach(ctx), saveTimeout)
 	defer done()
 	if err := s.write(wctx, func(tx *sql.Tx, _ func(string, any)) error { // data that left the box: audited (INV-48)
 		if err := updateSummary(wctx, tx, runID, func(sum *scanSummary) {

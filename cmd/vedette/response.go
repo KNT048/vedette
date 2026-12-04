@@ -14,6 +14,7 @@ import (
 	"github.com/knt048/vedette/core/conn/write"
 	"github.com/knt048/vedette/core/jobs"
 	"github.com/knt048/vedette/core/modreg"
+	"github.com/knt048/vedette/core/store"
 	hostclient "github.com/knt048/vedette/host/client"
 	"github.com/knt048/vedette/modules/findings"
 	"github.com/knt048/vedette/modules/honeypot"
@@ -124,7 +125,7 @@ func (r responseNotifier) RequestApproval(ctx context.Context, m response.Approv
 		sev = notify.Low
 	}
 	labels := map[string]string{} // read before the send: the budget may end while it runs, and a label read after would find nothing
-	if v, err := r.n.Channels(context.WithoutCancel(ctx)); err == nil {
+	if v, err := r.n.Channels(store.Detach(ctx)); err == nil {
 		for _, c := range v.Channels {
 			labels[string(c.Type)] = channelLabel(c)
 		}

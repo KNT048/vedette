@@ -70,7 +70,7 @@ func (s *Service) Purge(ctx context.Context) (res PurgeResult, err error) {
 			s.afterStart()
 		}
 		defer func() {
-			actx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+			actx, cancel := context.WithTimeout(store.Detach(ctx), 10*time.Second)
 			defer cancel()
 			aerr := s.cfg.Config.Write(actx, func(tx *sql.Tx) error {
 				return s.cfg.Audit.Append(actx, tx, audit.Entry{User: "system", Action: "logs.purge", Target: "logs",

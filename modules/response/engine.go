@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/knt048/vedette/core/events"
+	"github.com/knt048/vedette/core/store"
 )
 
 // The rule engine: events with typed fields -> WHEN/IF/THEN -> planned actions -> one bundled request. Trigger data is
@@ -30,7 +31,7 @@ func (e *effects) later(f func(ctx context.Context)) { e.after = append(e.after,
 func (s *Service) run(ctx context.Context, e *effects) {
 	s.announce(ctx, e.evs)
 	for _, f := range e.after {
-		f(context.WithoutCancel(ctx))
+		f(store.Detach(ctx))
 	}
 }
 

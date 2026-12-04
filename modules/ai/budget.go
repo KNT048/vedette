@@ -15,6 +15,7 @@ import (
 	"github.com/knt048/vedette/core/apierr"
 	"github.com/knt048/vedette/core/jobs"
 	"github.com/knt048/vedette/core/orgtime"
+	"github.com/knt048/vedette/core/store"
 )
 
 // The monthly AI budget. There is no daily cap and no per-job quota: the box spends up to the budget the
@@ -175,7 +176,7 @@ func (s *Service) checkFuse(ctx context.Context, job Job) error {
 	if note {
 		s.cfg.Log.WarnContext(ctx, "ai: the runaway fuse stopped a job", "job", string(job), "calls_per_minute", fuseCalls)
 		detail := fmt.Sprintf("More than %d calls of %s in one minute: the rest of the minute is refused (runaway fuse).", fuseCalls, job)
-		wctx := context.WithoutCancel(ctx) // the caller may be gone; the trip is still recorded
+		wctx := store.Detach(ctx) // the caller may be gone; the trip is still recorded
 		if err := s.cfg.DB.Write(wctx, func(tx *sql.Tx) error {
 			return s.auditTx(wctx, tx, "system", "ai.fuse", string(job), detail)
 		}); err != nil {

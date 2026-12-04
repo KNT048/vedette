@@ -567,9 +567,9 @@ func (a findingsFeeds) Vulns(ctx context.Context) ([]findings.Vuln, error) {
 // database after the service stopped is cancelled.
 func sharedReadCtx(ctx, base context.Context) context.Context {
 	if base == nil {
-		return context.WithoutCancel(ctx)
+		return store.Detach(ctx)
 	}
-	return serviceLife{Context: context.WithoutCancel(ctx), base: base}
+	return serviceLife{Context: store.Detach(ctx), base: base}
 }
 
 // serviceLife has the values of its Context and the deadline, done channel and error of base.

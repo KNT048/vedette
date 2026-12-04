@@ -28,6 +28,7 @@ import (
 	"github.com/knt048/vedette/core/conn/internal/cred"
 	"github.com/knt048/vedette/core/conn/internal/transport"
 	"github.com/knt048/vedette/core/secrets"
+	"github.com/knt048/vedette/core/store"
 )
 
 // The phases of an action's steps. precheck and verify only read; run and rollback change the device.
@@ -449,7 +450,7 @@ func (w *Writer) mcp(ctx context.Context, cl *transport.Client, auth transport.A
 		return res(StatusNotSent, "the arguments of the tool are not a JSON object")
 	}
 	m := transport.NewMCP(cl, c.Target, auth)
-	defer m.Close(context.WithoutCancel(ctx))
+	defer m.Close(store.Detach(ctx))
 	if err := m.Initialize(ctx); err != nil {
 		return failure(err, false, false, c, redact) // nothing was called yet
 	}

@@ -1,7 +1,6 @@
 package main
 
 import (
-	"context"
 	"log/slog"
 	"net/netip"
 	"path/filepath"
@@ -10,6 +9,7 @@ import (
 
 	"github.com/knt048/vedette/core/audit"
 	"github.com/knt048/vedette/core/observe"
+	"github.com/knt048/vedette/core/store"
 	sensoractive "github.com/knt048/vedette/modules/sensor-active"
 )
 
@@ -29,7 +29,7 @@ func TestScanningHistoryReadsTheOSThePageShows(t *testing.T) {
 	hint := observe.AssetHint{IP: netip.MustParseAddr("192.168.10.47")}
 	record := func(source observe.Source, value string, conf float64) {
 		t.Helper()
-		if err := d.Inventory.Record(context.WithoutCancel(ctx), []observe.Observation{{AssetHint: hint, Field: observe.OS, Value: value, Source: source, Confidence: conf}}); err != nil {
+		if err := d.Inventory.Record(store.Detach(ctx), []observe.Observation{{AssetHint: hint, Field: observe.OS, Value: value, Source: source, Confidence: conf}}); err != nil {
 			t.Fatal(err)
 		}
 	}

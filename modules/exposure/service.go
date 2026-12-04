@@ -163,7 +163,7 @@ func (s *Service) write(ctx context.Context, fn func(tx *sql.Tx, emit func(name 
 		return nil
 	}
 	// The change is committed: the events go out even if the caller has hung up, within a short deadline.
-	pctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), publishTimeout)
+	pctx, cancel := context.WithTimeout(store.Detach(ctx), publishTimeout)
 	defer cancel()
 	for _, e := range evs {
 		if err := s.cfg.Publisher.Publish(pctx, events.Event{Name: e.name, Data: e.payload}); err != nil {

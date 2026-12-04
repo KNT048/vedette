@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/knt048/vedette/core/events"
+	"github.com/knt048/vedette/core/store"
 	"github.com/knt048/vedette/modules/logs/listen"
 )
 
@@ -334,7 +335,7 @@ func (s *Service) announceAuth(ctx context.Context, obs []authObs, names map[str
 		}
 		return
 	}
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), iocAnnounceTimeout)
+	ctx, cancel := context.WithTimeout(store.Detach(ctx), iocAnnounceTimeout)
 	defer cancel()
 	slices.SortStableFunc(alerts, func(a, b authAlert) int { return flag(b.accepted) - flag(a.accepted) }) // accepted logins first
 	medium := 0

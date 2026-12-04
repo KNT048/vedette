@@ -222,12 +222,12 @@ func (c *EmailCodes) send(ctx context.Context, userID, email, domain string, reu
 	if res.code == "" {
 		return res.sent, nil
 	}
-	mctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), mailSendDeadline)
+	mctx, cancel := context.WithTimeout(store.Detach(ctx), mailSendDeadline)
 	defer cancel()
 	if err := deliver(mctx, email, res.code); err != nil {
 		// Never log the code or the address; the mailer's error text is its own business.
 		c.log.WarnContext(ctx, "two-step email code could not be sent", "user_id", userID, "error", err)
-		undo := c.db.Write(context.WithoutCancel(ctx), func(tx *sql.Tx) error {
+		undo := c.db.Write(store.Detach(ctx), func(tx *sql.Tx) error {
 			q := coredb.New(tx)
 			if err := q.DeleteEmailCodeIfHash(ctx, coredb.DeleteEmailCodeIfHashParams{UserID: userID, CodeHash: res.hash}); err != nil {
 				return err

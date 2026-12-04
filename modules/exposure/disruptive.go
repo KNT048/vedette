@@ -198,7 +198,7 @@ func (s *Service) disruptiveStep(ctx context.Context, x *corerun.Exec, ex *scanE
 // writeDisruptive writes the issues of the disruptive scripts of a scan whose other rows are written: what they confirmed, and, on the
 // addresses where they finished, the earlier findings of these scripts they no longer confirm are gone.
 func (s *Service) writeDisruptive(ctx context.Context, t Target, runID string, rows []ScriptRow, finished map[string]bool) ([]NewIssue, error) {
-	wctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), saveTimeout)
+	wctx, cancel := context.WithTimeout(store.Detach(ctx), saveTimeout)
 	defer cancel()
 	issues := scriptIssues(rows, keyScriptDisruptive)
 	covered := func(x issueWhere) bool {

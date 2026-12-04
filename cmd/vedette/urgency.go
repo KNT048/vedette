@@ -91,7 +91,7 @@ func urgencyOnAlerts(d *deps) events.Handler {
 		if d.Findings == nil || d.Reg != nil && (!d.Reg.Enabled("findings") || !d.Reg.Enabled(idsmodule.ModuleID)) {
 			return nil
 		}
-		base := context.WithoutCancel(ctx) // the pass outlives the publisher's call
+		base := store.Detach(ctx) // the pass outlives the publisher's call
 		go func() {
 			ctx, cancel := context.WithTimeout(base, time.Minute)
 			defer cancel()

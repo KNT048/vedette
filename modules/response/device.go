@@ -13,6 +13,7 @@ import (
 
 	"github.com/knt048/vedette/core/apierr"
 	"github.com/knt048/vedette/core/events"
+	"github.com/knt048/vedette/core/store"
 )
 
 // The steps of an item on a device (INV-22) and what is recorded for how they ended: the check before, the run, the read-back; the
@@ -63,7 +64,7 @@ func (s *Service) execMatches(cat catRow, it itemRec, conn ConnectionInfo) bool 
 // undo is the safe direction: the execution switch and the breaker do not stop it; the emergency stop does.
 func (s *Service) recheck(ctx context.Context, undo bool, actionID string) *apierr.Error {
 	orig := ctx
-	ctx = context.WithoutCancel(ctx) // the emergency stop cancels the step's context; the answer "the stop is on" must still be read
+	ctx = store.Detach(ctx) // the emergency stop cancels the step's context; the answer "the stop is on" must still be read
 	rdb := s.cfg.DB.Reader()
 	st, err := loadSettings(ctx, rdb)
 	if err != nil {
@@ -158,7 +159,7 @@ func (s *Service) carryOutDevice(ctx context.Context, r request, it itemRec, cat
 // path took since gets no write. "" when stored, otherwise why the step was not sent.
 func (s *Service) keepBefore(ctx context.Context, reqID string, it itemRec, before bool) string {
 	stored := false
-	ctx = context.WithoutCancel(ctx) // a short write; the stop is read again right after it (recheck)
+	ctx = store.Detach(ctx) // a short write; the stop is read again right after it (recheck)
 	err := s.cfg.DB.Write(ctx, func(tx *sql.Tx) error {
 		stored = false
 		cur, ok, err := loadReq(ctx, tx, reqID)
@@ -382,7 +383,7 @@ func (s *Service) resolveUnknown(ctx context.Context) error {
 }
 
 func (s *Service) resolveItem(ctx context.Context, reqID, itemID string) error {
-	ctx = context.WithoutCancel(ctx)
+	ctx = store.Detach(ctx)
 	if err := s.ensureSeeded(ctx); err != nil {
 		return err
 	}

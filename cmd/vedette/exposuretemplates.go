@@ -128,7 +128,7 @@ func (a exposureTemplateScan) send(ctx context.Context, ip netip.Addr, ix *pack.
 		for i := range rows {
 			rows[i].Result = scan.ProbeRefused
 		}
-		if perr := a.probes(context.WithoutCancel(ctx), rows); perr != nil {
+		if perr := a.probes(store.Detach(ctx), rows); perr != nil {
 			a.log.WarnContext(ctx, "exposure: completing the probe log of the safe templates failed", "ip", ip.String(), "error", perr)
 		}
 	}
@@ -172,7 +172,7 @@ func (a exposureTemplateScan) send(ctx context.Context, ip netip.Addr, ix *pack.
 	if len(silent) > 0 {
 		a.log.WarnContext(ctx, "exposure: nuclei printed nothing for templates of a finished run, so they did not run", "ip", ip.String(), "port", r.port, "not_run", len(silent), "of", len(rows))
 	}
-	if err := a.probes(context.WithoutCancel(ctx), rows); err != nil { // the rows stay "sent, no answer": the results still count
+	if err := a.probes(store.Detach(ctx), rows); err != nil { // the rows stay "sent, no answer": the results still count
 		a.log.WarnContext(ctx, "exposure: completing the probe log of the safe templates failed", "ip", ip.String(), "error", err)
 	}
 	return res, got, silent, nil

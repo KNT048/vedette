@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/knt048/vedette/core/apierr"
+	"github.com/knt048/vedette/core/store"
 )
 
 // Decisions from chat (INV-3, slice 13b-8, docs/specs/approval-tokens.md 5 to 7).
@@ -132,7 +133,7 @@ func errChatNotListed() *apierr.Error {
 // ends them; an item cut short that way is marked unknown by the same rules as one that timed out. The caller's cancellation does not
 // reach them (an approval that was committed runs to the end).
 func (s *Service) runDetached(ctx context.Context, id string, items []string) {
-	dctx, stop := context.WithCancel(context.WithoutCancel(ctx))
+	dctx, stop := context.WithCancel(store.Detach(ctx))
 	s.sendWG.Add(1)
 	go func() {
 		defer s.sendWG.Done()

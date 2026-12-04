@@ -214,7 +214,7 @@ func (s *Sessions) touch(ctx context.Context, id string, now time.Time) {
 	go func() {
 		defer close(done)
 		defer s.touching.Store(false)
-		bctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), touchDeadline)
+		bctx, cancel := context.WithTimeout(store.Detach(ctx), touchDeadline)
 		defer cancel()
 		err := s.db.Write(bctx, func(tx *sql.Tx) error {
 			return coredb.New(tx).TouchSession(bctx, coredb.TouchSessionParams{LastSeen: store.FormatTS(now), ID: id})

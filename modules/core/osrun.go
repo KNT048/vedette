@@ -327,7 +327,7 @@ func (h *OSHandlers) settle(parent context.Context, rs *osRunState, r api.Run) {
 	}
 	meta.Audited, meta.Snapshot = true, ""
 	// The process may be shutting down: the write still gets its own short deadline.
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(parent), 10*time.Second)
+	ctx, cancel := context.WithTimeout(store.Detach(parent), 10*time.Second)
 	defer cancel()
 	err := h.db.Write(ctx, func(tx *sql.Tx) error {
 		if err := h.audit.Append(ctx, tx, audit.Entry{User: meta.User, Action: "os.install_done", Target: meta.Scope, Detail: cutAtRune(detail, auditMaxDetail)}); err != nil {

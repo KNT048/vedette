@@ -43,6 +43,7 @@ import (
 	"time"
 
 	"github.com/knt048/vedette/content/wordlist"
+	"github.com/knt048/vedette/core/store"
 )
 
 // Bounds of one scan. Nothing is cut: a domain has at most maxNames names (more is ErrTooManyNames), so at most
@@ -524,7 +525,7 @@ func (s *Scanner) record(ctx context.Context, ps []Probe, done bool) error {
 		return nil
 	}
 	if done {
-		ctx = context.WithoutCancel(ctx)
+		ctx = store.Detach(ctx)
 	}
 	if err := s.probes.Record(ctx, ps); err != nil {
 		return fmt.Errorf("surface: writing the probe log: %w", err)

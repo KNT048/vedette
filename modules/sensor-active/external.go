@@ -15,6 +15,7 @@ import (
 	"github.com/knt048/vedette/core/exec"
 	"github.com/knt048/vedette/core/observe"
 	"github.com/knt048/vedette/core/run"
+	"github.com/knt048/vedette/core/store"
 	"github.com/knt048/vedette/modules/scan/commonports"
 	"github.com/knt048/vedette/modules/sensor-active/nmapargv"
 )
@@ -721,7 +722,7 @@ func (s *Service) notStarted(ctx context.Context, jobID string, ip netip.Addr, p
 		return
 	}
 	note := probeNote{label: label}
-	id, err := s.insertProbeFlags(context.WithoutCancel(ctx), jobID, nmapargv.External, nmapargv.ExternalRate, []netip.Addr{ip}, note, flags)
+	id, err := s.insertProbeFlags(store.Detach(ctx), jobID, nmapargv.External, nmapargv.ExternalRate, []netip.Addr{ip}, note, flags)
 	if err == nil {
 		s.finishProbe(ctx, id, note.with("not started: "+why+"; the next scan starts with these ports"))
 	}

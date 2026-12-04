@@ -14,6 +14,7 @@ import (
 
 	"github.com/knt048/vedette/core/apierr"
 	"github.com/knt048/vedette/core/secrets"
+	"github.com/knt048/vedette/core/store"
 	"github.com/knt048/vedette/modules/notify/channel"
 )
 
@@ -267,7 +268,7 @@ func (s *Service) forgetSignin(id string) {
 // Service has no stop hook: a write cut short when the process ends is lost the same way, and the saved token is still valid.
 func (s *Service) rotateEmailSecret(ctx context.Context, old, next secrets.Value) error {
 	s.rotations.Add(1)
-	ctx = context.WithoutCancel(ctx) // the send that rotated may end before the write
+	ctx = store.Detach(ctx) // the send that rotated may end before the write
 	go func() {
 		defer s.rotations.Done()
 		ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
@@ -315,7 +316,7 @@ func (s *Service) rotateZaloSecret(ctx context.Context, _, next secrets.Value) e
 		s.zaloGrant = next
 	}
 	s.mu.Unlock()
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+	ctx, cancel := context.WithTimeout(store.Detach(ctx), 10*time.Second)
 	defer cancel()
 	err := s.cfg.DB.Write(ctx, func(tx *sql.Tx) error {
 		if s.zaloSaveFault != nil {

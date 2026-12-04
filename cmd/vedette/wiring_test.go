@@ -52,7 +52,7 @@ func (s *stack) idle() {
 // idleBus waits until every reader of bus handled what was written.
 func idleBus(t *testing.T, bus *events.Bus) {
 	t.Helper()
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(t.Context()), time.Minute)
+	ctx, cancel := context.WithTimeout(store.Detach(t.Context()), time.Minute)
 	defer cancel()
 	if err := bus.Idle(ctx); err != nil {
 		t.Fatal(err)

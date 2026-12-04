@@ -71,7 +71,7 @@ type URLTokenOpen struct {
 // names no URL token (INV-10: a deleted token never fires), the source is the box itself (loopback, or the box's address as the
 // inventory knows it, INV-3) or no address, or a repeat open is over the limit (RepeatOK).
 func (s *Service) OpenURLToken(ctx context.Context, o URLTokenOpen) error {
-	ctx = store.LimitWriteWait(context.WithoutCancel(ctx), 0) // detached, and no request's write wait limit (review M2)
+	ctx = store.LimitWriteWait(store.Detach(ctx), 0) // detached, and no request's write wait limit (review M2)
 	ip := o.Src.Addr().Unmap().WithZone("")
 	if !s.on() || !ValidURLTokenID(o.ID) || !ip.IsValid() || ip.IsLoopback() || ip.IsUnspecified() {
 		return nil

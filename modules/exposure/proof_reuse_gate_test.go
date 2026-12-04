@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/knt048/vedette/core/store"
 )
 
 // reuseWorld is git.example.com proved by its token on example.com, with example.com, www.example.com and a.b.example.com added after it
@@ -190,7 +192,7 @@ func TestReuse_ADonorRemovedDuringTheCheckProvesNothing(t *testing.T) {
 	d.onTXT = func(name string) {
 		if name == "example.com" {
 			d.onTXT = nil
-			if err := e.svc.Delete(context.WithoutCancel(e.ctx()), "admin@acme.example", git.ID); err != nil {
+			if err := e.svc.Delete(store.Detach(e.ctx()), "admin@acme.example", git.ID); err != nil {
 				t.Error(err)
 			}
 		}

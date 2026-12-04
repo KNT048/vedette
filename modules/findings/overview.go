@@ -229,7 +229,7 @@ func (h *FindingHandlers) wakeRefresher(ctx context.Context, afterWrite bool) {
 	wait := h.svc.now().Before(h.retryAt)
 	h.mu.RUnlock()
 	if !wait && h.refreshing.CompareAndSwap(false, true) {
-		go h.refresher(context.WithoutCancel(ctx), afterWrite)
+		go h.refresher(store.Detach(ctx), afterWrite)
 	}
 }
 

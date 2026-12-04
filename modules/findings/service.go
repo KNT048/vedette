@@ -118,7 +118,7 @@ const (
 type writeBoundKey struct{}
 
 func eventContext(ctx context.Context) (context.Context, context.CancelFunc) {
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), eventRunTimeout)
+	ctx, cancel := context.WithTimeout(store.Detach(ctx), eventRunTimeout)
 	return context.WithValue(ctx, writeBoundKey{}, true), cancel
 }
 

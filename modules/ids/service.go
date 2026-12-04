@@ -433,7 +433,7 @@ func (s *Service) announce(ctx context.Context, rows []stored) {
 	if s.cfg.Events == nil || len(rows) == 0 {
 		return
 	}
-	ctx = context.WithoutCancel(ctx)
+	ctx = store.Detach(ctx)
 	evs := s.alertEvents(ctx, rows)
 	slices.SortFunc(evs, func(a, b AlertEvent) int {
 		return cmp.Or(cmp.Compare(severityRank[b.Severity], severityRank[a.Severity]), b.At.Compare(a.At), strings.Compare(a.Source, b.Source),

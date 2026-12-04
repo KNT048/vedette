@@ -13,6 +13,7 @@ import (
 
 	"github.com/knt048/vedette/core/progress"
 	"github.com/knt048/vedette/core/run"
+	"github.com/knt048/vedette/core/store"
 	sa "github.com/knt048/vedette/modules/sensor-active"
 )
 
@@ -54,7 +55,7 @@ func TestTruthAPersonsCheckOfADeviceThatMovedIsCheckedAtItsNewAddress(t *testing
 				e.inv.mu.Lock()
 				e.inv.assets["a-web"] = moved
 				e.inv.mu.Unlock()
-				if err := e.svc.AssetChanged(context.WithoutCancel(ctx), "a-web"); err != nil {
+				if err := e.svc.AssetChanged(store.Detach(ctx), "a-web"); err != nil {
 					t.Error(err)
 				}
 			})
@@ -94,7 +95,7 @@ func TestTruthAPersonsCheckStoppedByTheDevicesRulesSaysWhy(t *testing.T) {
 		e.inv.mu.Lock()
 		e.inv.decision["a-web"] = sa.Decision{Reason: "regular_scan_never", Never: true}
 		e.inv.mu.Unlock()
-		if err := e.svc.AssetChanged(context.WithoutCancel(ctx), "a-web"); err != nil {
+		if err := e.svc.AssetChanged(store.Detach(ctx), "a-web"); err != nil {
 			t.Error(err)
 		}
 		<-ctx.Done()
@@ -275,7 +276,7 @@ func TestTruthAPersonsStopBetweenTheReadAndTheResumeHolds(t *testing.T) {
 			return
 		}
 		stopped = true
-		if err := e.svc.Runs().Stop(context.WithoutCancel(e.ctx()), id, "ann@example.com", ""); err != nil {
+		if err := e.svc.Runs().Stop(store.Detach(e.ctx()), id, "ann@example.com", ""); err != nil {
 			t.Error(err)
 		}
 	})
@@ -405,7 +406,7 @@ func TestTruthAPersonsCheckOfADeviceThatKeepsMovingSaysCheckedAgainOnlyWhenItIs(
 		e.inv.mu.Lock()
 		e.inv.assets["a-web"] = addr
 		e.inv.mu.Unlock()
-		if err := e.svc.AssetChanged(context.WithoutCancel(ctx), "a-web"); err != nil {
+		if err := e.svc.AssetChanged(store.Detach(ctx), "a-web"); err != nil {
 			t.Error(err)
 		}
 		<-ctx.Done()
@@ -445,7 +446,7 @@ func TestTruthACheckThatStartsAgainShowsTheProgressOfTheNewTry(t *testing.T) {
 			e.inv.mu.Lock()
 			e.inv.assets["a-web"] = moved
 			e.inv.mu.Unlock()
-			if err := e.svc.AssetChanged(context.WithoutCancel(ctx), "a-web"); err != nil {
+			if err := e.svc.AssetChanged(store.Detach(ctx), "a-web"); err != nil {
 				t.Error(err)
 			}
 			<-ctx.Done()

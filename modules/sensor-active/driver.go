@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/knt048/vedette/core/run"
+	"github.com/knt048/vedette/core/store"
 )
 
 // ---- the window's driver: Tick, the queue of device checks, the sweep of the window ----
@@ -711,7 +712,7 @@ func (s *Service) scanResult(ctx context.Context, err error) run.Result {
 		return run.Result{Status: run.Waiting, WaitingFor: waitWorkerBack}
 	case errors.Is(err, ErrOutsideWindow), errors.Is(err, errDeadline):
 		before := errors.Is(err, ErrOutsideWindow) && !errors.Is(err, errDeadline) // refused before nmap, not cut by the window's end
-		if st, serr := s.inv.Settings(context.WithoutCancel(ctx)); serr == nil {
+		if st, serr := s.inv.Settings(store.Detach(ctx)); serr == nil {
 			return run.Result{Status: run.Waiting, WaitingFor: s.windowWait(st), NotBegun: before}
 		}
 		return run.Result{Status: run.Waiting, WaitingFor: "the scan window", NotBegun: before}
@@ -719,7 +720,7 @@ func (s *Service) scanResult(ctx context.Context, err error) run.Result {
 		if ctx.Err() != nil {
 			return run.Result{Status: run.Partial, Error: "stopped"}
 		}
-		if w := s.sweepWait(context.WithoutCancel(ctx)); w.Status == run.Waiting { // scanning turned off, the window closed
+		if w := s.sweepWait(store.Detach(ctx)); w.Status == run.Waiting { // scanning turned off, the window closed
 			return w
 		}
 		return run.Result{Status: run.Partial, Error: "Stopped: the device or the settings changed while it was checked"}

@@ -138,7 +138,7 @@ func (s *Service) Start(ctx context.Context) error {
 		IdleTimeout:       60 * time.Second,
 		MaxHeaderBytes:    16 << 10,
 		ErrorLog:          slog.NewLogLogger(s.log.Handler(), slog.LevelWarn),
-		BaseContext:       func(net.Listener) context.Context { return context.WithoutCancel(ctx) },
+		BaseContext:       func(net.Listener) context.Context { return store.Detach(ctx) },
 	}
 	s.srv = srv
 	s.bound = netip.MustParseAddrPort(ln.Addr().String())
@@ -160,7 +160,7 @@ func (s *Service) Stop(ctx context.Context) {
 	if srv == nil {
 		return
 	}
-	sctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	sctx, cancel := context.WithTimeout(store.Detach(ctx), 5*time.Second)
 	defer cancel()
 	if err := srv.Shutdown(sctx); err != nil {
 		_ = srv.Close()

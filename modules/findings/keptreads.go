@@ -174,9 +174,9 @@ type keptReads struct {
 // person leaving the page ends nothing and the service stopping ends it at once.
 func (k *keptReads) life(ctx context.Context) context.Context {
 	if k.base == nil {
-		return context.WithoutCancel(ctx)
+		return store.Detach(ctx)
 	}
-	return serviceLife{Context: context.WithoutCancel(ctx), base: k.base}
+	return serviceLife{Context: store.Detach(ctx), base: k.base}
 }
 
 // serviceLife has the values of its Context and the deadline, done channel and error of base.

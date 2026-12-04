@@ -260,5 +260,5 @@ const recordTimeout = 10 * time.Second
 
 // detached returns a context that keeps the values of ctx but ignores its cancellation, with a short deadline.
 func detached(ctx context.Context) (context.Context, context.CancelFunc) {
-	return context.WithTimeout(context.WithoutCancel(ctx), recordTimeout)
+	return context.WithTimeout(store.Detach(ctx), recordTimeout)
 }

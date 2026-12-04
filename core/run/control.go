@@ -59,7 +59,7 @@ func (m *Manager) Stop(ctx context.Context, id, by, reason string) error {
 			continue
 		}
 		// Nothing in this process executes it (its kind is not registered here): it ends now.
-		if err := m.finish(context.WithoutCancel(ctx), rid, Result{}, nil, true); err != nil {
+		if err := m.finish(store.Detach(ctx), rid, Result{}, nil, true); err != nil {
 			return err
 		}
 	}

@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/knt048/vedette/core/events"
+	"github.com/knt048/vedette/core/store"
 )
 
 // hostCache is what the last Apply learned: Apply is the only writer, Overview reads it (INV-7: a trap listens only
@@ -684,7 +685,7 @@ func (s *Service) syncIPs(ctx context.Context, want []netip.Addr, specs map[neti
 		if slices.Equal(saved, now) {
 			return
 		}
-		wctx := context.WithoutCancel(ctx)
+		wctx := store.Detach(ctx)
 		if err := s.db.Write(wctx, func(tx *sql.Tx) error { return s.saveJSON(wctx, tx, "applied", now) }); err != nil {
 			errs = append(errs, err)
 			return
@@ -871,7 +872,7 @@ func (s *Service) Run(ctx context.Context) error {
 		if s.on() { // the process is stopping or the loop failed: the module is still on, the traps stay as they are
 			return
 		}
-		dctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
+		dctx, cancel := context.WithTimeout(store.Detach(ctx), 30*time.Second)
 		defer cancel()
 		if err := s.Disable(dctx); err != nil {
 			s.cfg.Log.WarnContext(dctx, "honeypot: switching off", "error", err)

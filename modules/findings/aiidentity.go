@@ -451,7 +451,7 @@ func (s *Service) AutoIdentify(ctx context.Context) bool {
 			s.ident.running = false
 			s.ident.mu.Unlock()
 		}()
-		bg, cancel := context.WithTimeout(context.WithoutCancel(ctx), identityRunTimeout)
+		bg, cancel := context.WithTimeout(store.Detach(ctx), identityRunTimeout)
 		defer cancel()
 		if _, err := s.identify(bg, asks, devices); err != nil {
 			s.cfg.Log.WarnContext(bg, "findings: the identification of software failed", "error", err)

@@ -166,7 +166,7 @@ func (s *Service) StartZaloLogin(ctx context.Context, who string) (ZaloLogin, er
 	if st.cur != nil && st.cur.stop != nil {
 		st.cur.stop()
 	}
-	base, stop := context.WithCancel(context.WithoutCancel(ctx))
+	base, stop := context.WithCancel(store.Detach(ctx))
 	run := &zaloLoginRun{owner: who, state: "starting", ends: time.Now().Add(zaloLoginStart), stop: stop}
 	st.cur = run
 	st.mu.Unlock()
@@ -591,7 +591,7 @@ func (s *Service) deliverLink(ctx context.Context, c channelRow, a Approver, lin
 	if err == nil {
 		var d channel.Sender
 		if d, err = s.zaloTo(snd, a.Address); err == nil {
-			sctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), zaloCodeSendWait)
+			sctx, cancel := context.WithTimeout(store.Detach(ctx), zaloCodeSendWait)
 			who := clip(name, 64)
 			text := "Vedette: open this link and sign in to Vedette as " + who + " to link this Zalo account to " + who + ": " + link +
 				" It works once, within 10 minutes. If you are not " + who + ", ignore this message."
@@ -630,7 +630,7 @@ func (s *Service) sendLinkCodesLater(ctx context.Context, actor string, c channe
 	for _, a := range list {
 		s.markCode(channel.ZaloPersonal, a, zaloCodeSent{address: a.Address, sending: true})
 	}
-	bg := context.WithoutCancel(ctx)
+	bg := store.Detach(ctx)
 	s.zalo.bg.Go(func() {
 		for _, a := range list {
 			if s.isUser(bg, a.UserID, actor) && s.isBoxAccount(bg, c, a.Address) { // the box's own account: they confirm in their session

@@ -578,7 +578,7 @@ func serveUntilDone(ctx context.Context, log *slog.Logger, srv *http.Server, ln 
 	if link != nil {
 		_ = link.close()
 	}
-	sctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), shutdownTimeout)
+	sctx, cancel := context.WithTimeout(store.Detach(ctx), shutdownTimeout)
 	defer cancel()
 	shutdownErr := srv.Shutdown(sctx)
 	// Shutdown closes only the listeners Serve has registered: when the other listener failed at once, the Serve goroutine may not

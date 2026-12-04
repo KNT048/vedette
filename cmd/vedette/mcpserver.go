@@ -14,6 +14,7 @@ import (
 
 	"github.com/knt048/vedette/core/api/oas"
 	"github.com/knt048/vedette/core/modreg"
+	"github.com/knt048/vedette/core/store"
 	"github.com/knt048/vedette/modules/feeds"
 	"github.com/knt048/vedette/modules/findings"
 	"github.com/knt048/vedette/modules/inventory"
@@ -351,7 +352,7 @@ func startMCP(ctx context.Context, d deps) error {
 	s.Follow(ctx, d.Reg.OnChange)
 	go func() {
 		<-ctx.Done()
-		stop, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		stop, cancel := context.WithTimeout(store.Detach(ctx), 5*time.Second)
 		defer cancel()
 		s.Stop(stop)
 	}()

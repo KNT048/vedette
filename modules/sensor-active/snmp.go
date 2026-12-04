@@ -977,7 +977,7 @@ func (s *Service) CheckSNMP(ctx context.Context, actor, id string) (SNMPCheckRes
 	}
 	res.Message = snmpMessage(res.Reason, deviceName(a), a.IP, *row, res.Message)
 	res.OK = res.Reason == SNMPOK
-	wctx := context.WithoutCancel(ctx) // the check happened: its audit row is written even when the caller has gone
+	wctx := store.Detach(ctx) // the check happened: its audit row is written even when the caller has gone
 	werr := s.db.Write(wctx, func(tx *sql.Tx) error {
 		return s.auditTx(wctx, tx, actor, "inventory.snmp_check", deviceName(a), row.ReadFrom.String()+": "+res.Reason)
 	})
@@ -1434,7 +1434,7 @@ func (s *Service) insertSNMPProbe(ctx context.Context, jobID string, rate int, t
 // never by the read address), and the state of each device's last read. An observation the inventory refuses (a value it does
 // not take) is dropped and the rest of the device's are written.
 func (s *Service) recordSNMP(ctx context.Context, targets []snmpTarget, answers []sensorlink.SNMPAnswer) error {
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), finishTimeout)
+	ctx, cancel := context.WithTimeout(store.Detach(ctx), finishTimeout)
 	defer cancel()
 	var errs []error
 	for _, a := range answers {
@@ -1607,7 +1607,7 @@ func (s *Service) roundResult(ctx context.Context, err error, silent []string, t
 	}
 	names := make([]string, 0, 3)
 	for _, id := range silent[:min(3, len(silent))] {
-		names = append(names, s.deviceLabel(context.WithoutCancel(ctx), id))
+		names = append(names, s.deviceLabel(store.Detach(ctx), id))
 	}
 	who := strings.Join(names, ", ")
 	if more := len(silent) - len(names); more > 0 {

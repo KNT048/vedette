@@ -472,7 +472,7 @@ func (s *Service) announce(ctx context.Context, evs []events.Event) {
 	if s.cfg.Bus == nil || len(evs) == 0 {
 		return
 	}
-	if err := s.cfg.Bus.Publish(context.WithoutCancel(ctx), evs...); err != nil {
+	if err := s.cfg.Bus.Publish(store.Detach(ctx), evs...); err != nil {
 		s.cfg.Log.ErrorContext(ctx, "response: announcing events failed", "count", len(evs), "error", err)
 	}
 }
@@ -645,7 +645,7 @@ func (s *Service) refuse(ctx context.Context, e error, target, actor string) err
 	if !ok {
 		return e
 	}
-	wctx := context.WithoutCancel(ctx) // the write and every query in it use one context: a disconnected caller must not cancel the record of a refusal
+	wctx := store.Detach(ctx) // the write and every query in it use one context: a disconnected caller must not cancel the record of a refusal
 	if err := s.cfg.DB.Write(wctx, func(tx *sql.Tx) error {
 		return s.step(wctx, tx, "response.refused", target, LogRefused, ae.Code+": "+ae.Message, actor)
 	}); err != nil {

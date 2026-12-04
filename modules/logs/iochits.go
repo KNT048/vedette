@@ -524,7 +524,7 @@ func (s *Service) announceIOC(ctx context.Context, fresh []iocRow) {
 	}
 	// The batch is stored: announcing must not depend on the caller's context (a listener that is stopping cancels it, and the hit would never be
 	// announced while the dedupe hides it for 24 hours), so it runs on its own bounded context.
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), iocAnnounceTimeout)
+	ctx, cancel := context.WithTimeout(store.Detach(ctx), iocAnnounceTimeout)
 	defer cancel()
 	if n, hour := s.iocBudget(len(fresh)); n < len(fresh) {
 		s.noteBudgetOut(ctx, len(fresh)-n, hour)

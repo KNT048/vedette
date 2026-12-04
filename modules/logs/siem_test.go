@@ -561,7 +561,7 @@ func (b *testBus) Publish(ctx context.Context, evs ...events.Event) error {
 
 func (b *testBus) idle() {
 	b.t.Helper()
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(b.t.Context()), 30*time.Second)
+	ctx, cancel := context.WithTimeout(store.Detach(b.t.Context()), 30*time.Second)
 	defer cancel()
 	if err := b.Idle(ctx); err != nil {
 		b.t.Fatal(err)

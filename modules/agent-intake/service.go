@@ -355,7 +355,7 @@ func (s *Service) releaseNodes(ctx context.Context, ids []string) {
 	for i, id := range ids {
 		keys[i] = nodeAgent(id)
 	}
-	if err := r.ReleaseAgents(context.WithoutCancel(ctx), keys); err != nil {
+	if err := r.ReleaseAgents(store.Detach(ctx), keys); err != nil {
 		s.cfg.Log.WarnContext(ctx, "agent-intake: the inventory did not release deleted nodes", "nodes", len(ids), "error", err.Error())
 	}
 }

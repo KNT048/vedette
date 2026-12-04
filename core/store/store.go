@@ -218,9 +218,8 @@ type waitLimit struct {
 }
 
 // LimitWriteWait returns ctx with a limit of d on the time a Write waits for the writer connection; past it Write answers
-// ErrBusy. The limit binds only while the request behind ctx is live and only on contexts that still end with it: a context
-// detached with context.WithoutCancel (whose Done is nil: "this write must happen even if the caller leaves") waits on its own,
-// and so does any write once the request has ended, also one that was already waiting.
+// ErrBusy. The limit binds only while the request behind ctx is live: a context made with Detach waits on its own (its own
+// deadline, if it has one), and so does any write once the request has ended, also one that was already waiting.
 func LimitWriteWait(ctx context.Context, d time.Duration) context.Context {
 	return context.WithValue(ctx, waitKey{}, waitLimit{d: d, done: ctx.Done()})
 }
@@ -231,15 +230,20 @@ func writeWait(ctx context.Context) (waitLimit, bool) {
 	if !ok || l.d <= 0 {
 		return waitLimit{}, false
 	}
-	if ctx.Done() == nil && l.done != nil { // detached from a cancellable request with WithoutCancel
-		return waitLimit{}, false
-	}
 	select {
 	case <-l.done: // nil (never closes) for a request context that cannot be cancelled: the limit stays
 		return waitLimit{}, false
 	default:
 		return l, true
 	}
+}
+
+// Detach returns a context that keeps the values of ctx but is not cancelled by it and carries no write wait limit: work that
+// must happen even if the caller leaves (a record to keep, a background job) waits for the writer on its own deadline, never on
+// the short limit of the request that started it. Use it instead of context.WithoutCancel in any code that writes through the
+// store (forbidigo enforces this); wrap it with context.WithTimeout for a deadline of its own.
+func Detach(ctx context.Context) context.Context {
+	return LimitWriteWait(context.WithoutCancel(ctx), 0)
 }
 
 var errWaitLimit = errors.New("store: write wait limit")

@@ -477,7 +477,7 @@ func (s *Service) SetGreenbone(ctx context.Context, user string, enabled bool) (
 	g.off, g.upErr, g.upAt, g.probeAt = true, "", time.Time{}, time.Time{}
 	g.mu.Unlock()
 	s.waitSync(syncDone)
-	dctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), gbDownTimeout)
+	dctx, cancel := context.WithTimeout(store.Detach(ctx), gbDownTimeout)
 	defer cancel()
 	if err := s.cfg.Greenbone.Down(dctx); err != nil {
 		s.cfg.Log.ErrorContext(ctx, "exposure: stopping Greenbone failed", "error", err)
@@ -668,7 +668,7 @@ func (s *Service) gbStartUp(ctx context.Context) {
 		g.mu.Unlock()
 		return
 	}
-	uctx, cancel := context.WithCancel(context.WithoutCancel(ctx))
+	uctx, cancel := context.WithCancel(store.Detach(ctx))
 	g.upping, g.upCancel, g.upErr, g.probeAt = true, cancel, "", time.Time{}
 	fixed := g.upRetry
 	g.upWG.Add(1)
@@ -1308,7 +1308,7 @@ func (s *Service) gbProbeDone(ctx context.Context, plog GreenboneProbeLog, p Gre
 		return
 	}
 	p.Result = result
-	wctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), gbProbeWrite)
+	wctx, cancel := context.WithTimeout(store.Detach(ctx), gbProbeWrite)
 	defer cancel()
 	if err := plog.RecordGreenboneProbe(wctx, p); err != nil {
 		s.cfg.Log.WarnContext(ctx, "exposure: completing the Greenbone probe log row failed", "ip", p.IP, "error", err)
@@ -1474,7 +1474,7 @@ func (s *Service) gbReadReport(ctx context.Context, report string, ip netip.Addr
 // context: the scan's session may be cut in the middle of an answer (a stop, the cap), and gvmd must not keep scanning. Every failure
 // is logged and returned; a task that is left is removed by the next scan before it starts.
 func (s *Service) gbCleanup(ctx context.Context, task, target, ports string, running bool) []string {
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
+	ctx, cancel := context.WithTimeout(store.Detach(ctx), 30*time.Second)
 	defer cancel()
 	fail := func(err error) []string {
 		s.cfg.Log.ErrorContext(ctx, "exposure: cleaning up after Greenbone failed", "task", task, "target", target, "error", err)
@@ -1742,7 +1742,7 @@ func (s *Service) RunGreenboneSync(ctx context.Context) error {
 // recordSync writes the outcome of one feed update on the setting with its audit row, in one transaction, on its own context (a stop
 // still records it).
 func (s *Service) recordSync(ctx context.Context, ok bool, note string) error {
-	wctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), saveTimeout)
+	wctx, cancel := context.WithTimeout(store.Detach(ctx), saveTimeout)
 	defer cancel()
 	return s.write(wctx, func(tx *sql.Tx, _ func(string, any)) error {
 		v := 0

@@ -935,7 +935,7 @@ func (s *Service) runPossibleCheck(ctx context.Context, units []checkUnit, actor
 		failed, checks, readings := res.failed, res.checks, res.readings
 		if len(checks) > 0 || len(readings) > 0 || len(res.seen) > 0 || len(res.rehash) > 0 || len(res.promote) > 0 {
 			// stored even when the box is shutting down: the answer was paid for
-			wctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), eventWriteTimeout)
+			wctx, cancel := context.WithTimeout(store.Detach(ctx), eventWriteTimeout)
 			err := s.storeChecks(wctx, checks, readings, res.seen, res.rehash, res.promote)
 			cancel()
 			if err != nil {
@@ -1049,7 +1049,7 @@ func (s *Service) runPossibleCheck(ctx context.Context, units []checkUnit, actor
 	if stopped != "" {
 		detail += "; stopped: " + stopped
 	}
-	wctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), eventWriteTimeout)
+	wctx, cancel := context.WithTimeout(store.Detach(ctx), eventWriteTimeout)
 	defer cancel()
 	if err := s.cfg.DB.Write(wctx, func(tx *sql.Tx) error {
 		return s.cfg.Audit.Append(wctx, tx, audit.Entry{User: actor, Action: "findings.possible_checked", Target: "possible", Detail: clipBytes(detail, 500)})

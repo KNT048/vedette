@@ -414,7 +414,7 @@ func (s *Service) announceTx(ctx context.Context, tx *sql.Tx, o *outbox) error {
 		return err
 	}
 	for _, f := range o.after {
-		s.db.AfterCommit(tx, func() { f(context.WithoutCancel(ctx)) })
+		s.db.AfterCommit(tx, func() { f(store.Detach(ctx)) })
 	}
 	if s.events == nil {
 		return nil

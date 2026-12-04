@@ -169,7 +169,7 @@ func sensorActiveSubscriber(d deps, svc *sensoractive.Service) events.Subscriber
 // end (the service outlives the caller that built it), each with its own 2 s budget. parent is held for the life of the process:
 // never a request's context (see sensorActiveService).
 func orgLocation(parent context.Context, d deps) func() *time.Location {
-	base, zone := context.WithoutCancel(parent), orgTimeZone(&d)
+	base, zone := store.Detach(parent), orgTimeZone(&d)
 	return func() *time.Location { return zone(base) }
 }
 

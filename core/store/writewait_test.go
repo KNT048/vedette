@@ -156,7 +156,7 @@ func TestWriteLimitEndsWithTheRequest(t *testing.T) {
 	db, _ := openLogged(t)
 	release := holdWriter(t, db)
 	reqCtx, endRequest := context.WithCancel(t.Context())
-	detached := context.WithoutCancel(store.LimitWriteWait(reqCtx, 50*time.Millisecond))
+	detached := store.Detach(store.LimitWriteWait(reqCtx, 50*time.Millisecond))
 	endRequest()
 	time.AfterFunc(300*time.Millisecond, release)
 	if err := insert(detached, db, "after"); err != nil {
@@ -164,16 +164,34 @@ func TestWriteLimitEndsWithTheRequest(t *testing.T) {
 	}
 }
 
-// A write detached with WithoutCancel ("must happen even if the caller leaves") waits on its own while the request is still live.
+// A write detached with Detach ("must happen even if the caller leaves") waits on its own while the request is still live.
 func TestWriteDetachedWaitsWhileTheRequestIsLive(t *testing.T) {
 	db, _ := openLogged(t)
 	release := holdWriter(t, db)
 	reqCtx, endRequest := context.WithCancel(t.Context())
 	defer endRequest()
-	detached := context.WithoutCancel(store.LimitWriteWait(reqCtx, 50*time.Millisecond))
+	detached := store.Detach(store.LimitWriteWait(reqCtx, 50*time.Millisecond))
 	time.AfterFunc(300*time.Millisecond, release)
 	if err := insert(detached, db, "record"); err != nil {
 		t.Fatalf("detached write during the request: %v", err)
+	}
+}
+
+// A write detached from a live request and given its own, longer deadline ("must happen, within a minute") waits up to that
+// deadline, not up to the request's limit.
+func TestWriteDetachedWithItsOwnDeadlineWaitsWhileTheRequestIsLive(t *testing.T) {
+	db, _ := openLogged(t)
+	release := holdWriter(t, db)
+	reqCtx, endRequest := context.WithCancel(t.Context())
+	defer endRequest()
+	detached, cancel := context.WithTimeout(store.Detach(store.LimitWriteWait(reqCtx, 50*time.Millisecond)), 10*time.Second)
+	defer cancel()
+	time.AfterFunc(300*time.Millisecond, release)
+	if err := insert(detached, db, "record"); err != nil {
+		t.Fatalf("detached write with its own deadline during the request: %v", err)
+	}
+	if n := count(t, db, "record"); n != 1 {
+		t.Errorf("rows = %d, want 1", n)
 	}
 }
 
@@ -182,7 +200,7 @@ func TestWriteLimitLiftsWhenTheRequestEndsDuringTheWait(t *testing.T) {
 	db, _ := openLogged(t)
 	release := holdWriter(t, db)
 	reqCtx, endRequest := context.WithCancel(t.Context())
-	// a background write started by the request, still bound to its life by a value-only link (not WithoutCancel)
+	// a background write started by the request, still bound to its life by a value-only link (not Detach)
 	bg := &valueOnly{Context: store.LimitWriteWait(reqCtx, 200*time.Millisecond), base: t.Context()}
 	time.AfterFunc(50*time.Millisecond, endRequest)
 	time.AfterFunc(500*time.Millisecond, release)

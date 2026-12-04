@@ -12,6 +12,7 @@ import (
 
 	"github.com/knt048/vedette/core/audit"
 	"github.com/knt048/vedette/core/orgtime"
+	"github.com/knt048/vedette/core/store"
 	"github.com/knt048/vedette/host/api"
 	"github.com/knt048/vedette/host/client"
 )
@@ -151,7 +152,7 @@ func (h *OSHandlers) alignZoneOnce(ctx context.Context, actor string) osZoneSync
 			from = "an unknown zone"
 		}
 		detail := fmt.Sprintf("from %s to %s", from, want)
-		wctx := context.WithoutCancel(ctx)
+		wctx := store.Detach(ctx)
 		err := h.db.Write(wctx, func(tx *sql.Tx) error {
 			return h.audit.Append(wctx, tx, audit.Entry{User: actor, Action: "core.os_time_zone", Target: want, Detail: detail})
 		})

@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/knt048/vedette/core/run"
+	"github.com/knt048/vedette/core/store"
 
 	"github.com/knt048/vedette/core/observe"
 	"github.com/knt048/vedette/modules/sensor-active/nmapargv"
@@ -359,7 +360,7 @@ func (s *Service) saveFound(ctx context.Context, assetID string, ip netip.Addr, 
 	if x == nil {
 		return
 	}
-	if err := x.AddItems(context.WithoutCancel(ctx), foundItems(assetID, ip, f)...); err != nil && !errors.Is(err, run.ErrNotLive) {
+	if err := x.AddItems(store.Detach(ctx), foundItems(assetID, ip, f)...); err != nil && !errors.Is(err, run.ErrNotLive) {
 		s.log.WarnContext(ctx, "sensoractive: keeping what a device check found failed", "run", x.ID(), "error", err)
 	}
 }

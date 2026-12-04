@@ -359,7 +359,7 @@ func (b *Bus) AddTx(ctx context.Context, tx *sql.Tx, e Event) error {
 	if _, handler := ctx.Value(deliveryKey{}).(*delivery); b.settle > 0 && !handler {
 		seq, _ := res.LastInsertId()
 		b.db.AfterCommit(tx, func() {
-			sctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), b.settle)
+			sctx, cancel := context.WithTimeout(store.Detach(ctx), b.settle)
 			defer cancel()
 			if err := b.handled(sctx, e.Name, seq); err != nil {
 				b.log.Warn("events: the subscribers did not settle", "event", e.Name, "error", err)
@@ -957,7 +957,7 @@ func (b *Bus) final(s *sub) {
 	if !s.Durable || s.saved.Load() < 0 || s.pos.Load() <= s.saved.Load() {
 		return
 	}
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(b.ctx), 2*time.Second)
+	ctx, cancel := context.WithTimeout(store.Detach(b.ctx), 2*time.Second)
 	defer cancel()
 	if err := b.store(ctx, s, s.pos.Load(), b.now()); err != nil {
 		b.log.WarnContext(ctx, "events: storing a subscriber's place at stop failed; it reads its last events again at the next start",

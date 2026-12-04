@@ -436,10 +436,10 @@ func (s *Service) execute(ctx context.Context, x *run.Exec, sp runSpec) run.Resu
 			break
 		}
 		seq := i + 1
-		s.step(ctx, "start", x.StartStep(context.WithoutCancel(ctx), seq))
+		s.step(ctx, "start", x.StartStep(store.Detach(ctx), seq))
 		got, ident, end := s.scanTarget(ctx, x.ID(), id, sp)
 		rec(got, ident)
-		fctx := context.WithoutCancel(ctx)
+		fctx := store.Detach(ctx)
 		switch end {
 		case "":
 			s.step(ctx, "progress", x.Progress(fctx, seq, 1, 1))
@@ -455,7 +455,7 @@ func (s *Service) execute(ctx context.Context, x *run.Exec, sp runSpec) run.Resu
 		next = i + 1
 		break
 	}
-	fctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), finishTimeout)
+	fctx, cancel := context.WithTimeout(store.Detach(ctx), finishTimeout)
 	defer cancel()
 	devs, _ := s.devicesByID(fctx) // for the labels of the rows below; a failed read leaves dashes
 	for i := next; i < len(ids); i++ {
@@ -1133,7 +1133,7 @@ func (s *Service) noteSkipped(ctx context.Context, runID string, d Device, rows 
 	}
 	s.cfg.Log.WarnContext(ctx, "scan: nuclei printed lines that cannot be a result of the job; skipped, the run is kept", "asset", d.ID, "run", runID,
 		"lines", sk.Lines, "matched", sk.Matched, "template", sk.Template, "host", sk.Host, "port", sk.Port)
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), finishTimeout)
+	ctx, cancel := context.WithTimeout(store.Detach(ctx), finishTimeout)
 	defer cancel()
 	err := s.cfg.DB.Write(ctx, func(tx *sql.Tx) error {
 		for _, r := range rows {
@@ -1153,7 +1153,7 @@ func (s *Service) noteSkipped(ctx context.Context, runID string, d Device, rows 
 
 // closeProbes fills in the results; it runs even when the run was stopped (INV-7).
 func (s *Service) closeProbes(ctx context.Context, rows []probeRow, result func(template string) string) {
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), finishTimeout)
+	ctx, cancel := context.WithTimeout(store.Detach(ctx), finishTimeout)
 	defer cancel()
 	err := s.cfg.DB.Write(ctx, func(tx *sql.Tx) error {
 		for _, r := range rows {

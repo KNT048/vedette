@@ -13,6 +13,8 @@ import (
 	"slices"
 	"time"
 
+	"github.com/knt048/vedette/core/store"
+
 	"github.com/knt048/vedette"
 	"github.com/knt048/vedette/core/api/oas"
 	"github.com/knt048/vedette/core/apierr"
@@ -286,7 +288,7 @@ func (h *OSHandlers) startRestore(ctx context.Context, c caller, admin bool, b a
 		h.log.ErrorContext(ctx, "core: could not leave the pending-restore marker", "run", run.RunID, "error", err)
 	}
 	h.dropRestoreRuns()
-	if err := h.storeStarted(context.WithoutCancel(ctx), rec); err != nil {
+	if err := h.storeStarted(store.Detach(ctx), rec); err != nil {
 		h.log.ErrorContext(ctx, "core: could not store the restore run", "run", run.RunID, "error", err) // the host holds the record
 	}
 	h.wg.Add(1)

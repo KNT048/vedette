@@ -209,7 +209,7 @@ func TestSNMPAShorterWindowStopsTheBatch(t *testing.T) {
 	r.answer = func(ctx context.Context, _ sensorlink.SNMPJob) ([]sensorlink.SNMPAnswer, error) {
 		if !cancelled {
 			inv.set(func(s *sa.Settings) { s.To = "02:30" }) // it is 02:00: still inside, but the batch had until 03:00
-			go func() { _ = svc.SettingsChanged(context.WithoutCancel(ctx)) }()
+			go func() { _ = svc.SettingsChanged(store.Detach(ctx)) }()
 			select {
 			case <-ctx.Done():
 				cancelled = true

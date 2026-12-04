@@ -157,7 +157,7 @@ func (s *Service) allPortsResult(ctx context.Context, id string, err error) run.
 // (outcome retry) waits for the next week.
 func (s *Service) weeklyRetry(ctx context.Context, id string) string {
 	var outcome string
-	_ = s.db.Reader().QueryRowContext(context.WithoutCancel(ctx), `SELECT coalesce(outcome, '') FROM sa_all_ports WHERE asset_id = ?`, id).Scan(&outcome)
+	_ = s.db.Reader().QueryRowContext(store.Detach(ctx), `SELECT coalesce(outcome, '') FROM sa_all_ports WHERE asset_id = ?`, id).Scan(&outcome)
 	if outcome == allPortsRetry {
 		return weeklyRetryWeek
 	}
@@ -304,7 +304,7 @@ func cmpStr(a, b string) int {
 // markAllPorts records the end of a device's weekly scan (or that it was not eligible): it is due again allPortsEvery later. The
 // ports of a done run were written to the inventory by recordDevice.
 func (s *Service) markAllPorts(ctx context.Context, id, outcome string) error {
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), finishTimeout)
+	ctx, cancel := context.WithTimeout(store.Detach(ctx), finishTimeout)
 	defer cancel()
 	err := s.db.Write(ctx, func(tx *sql.Tx) error {
 		_, err := tx.ExecContext(ctx, `INSERT INTO sa_all_ports (asset_id, last_at, outcome) VALUES (?, ?, ?)

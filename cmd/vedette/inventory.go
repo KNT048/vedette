@@ -9,7 +9,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/knt048/vedette/core/events"
 	"github.com/knt048/vedette/core/jobs"
 	"github.com/knt048/vedette/core/lifecycle"
 	"github.com/knt048/vedette/core/observe"
@@ -29,9 +28,7 @@ import (
 func newInventory(d *deps) *inventory.Service {
 	var pub inventory.Publisher
 	if d.Bus != nil {
-		pub = inventory.PublisherFunc(func(ctx context.Context, e inventory.Event) error {
-			return d.Bus.Publish(ctx, events.Event{Name: e.Name, Data: e.Data})
-		})
+		pub = d.Bus
 	}
 	// The decoy addresses of the honeypot are the box, not devices (honeypot CONTRACT, open question 2). The honeypot is built
 	// after the inventory, so the list is looked up when asked.

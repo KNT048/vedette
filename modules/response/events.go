@@ -5,8 +5,10 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"math"
 	"net/netip"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -117,31 +119,30 @@ func decode(data any, into any) error {
 	return nil
 }
 
-// Subscribe registers the event handlers on bus and returns a function that removes them. A handler only records the
-// event (a database write); the rules run in the evaluate job, so a handler never holds the publisher while it works.
-func (s *Service) Subscribe(bus Bus) (unsubscribe func()) {
-	var undo []func()
-	on := func(name string, fn func(ctx context.Context, data any) error) {
-		undo = append(undo, bus.Subscribe(name, func(ctx context.Context, e events.Event) error {
+// Subscriber is the module's one reader of the event log ("response", durable): every event below is handed until its handler
+// succeeds, also across a restart. A handler only records the event (a database write keyed by the event: a finding's id and its rise,
+// a hit's id), so one handed twice is recorded once; the rules run in the evaluate job. While the module is off the events pass.
+func (s *Service) Subscriber() events.Subscriber {
+	handlers := map[string]func(ctx context.Context, data any) error{
+		EventFindingCreated:       func(ctx context.Context, d any) error { return s.findingEvent(ctx, d, false) },
+		EventFindingStatusChanged: func(ctx context.Context, d any) error { return s.findingEvent(ctx, d, true) },
+		EventFindingUrgency:       s.urgencyEvent,
+		EventAssetDiscovered:      s.assetEvent,
+		EventHoneypotHit:          s.honeypotEvent,
+		EventIocHit:               s.iocEvent,
+		EventPortOpened:           s.portEvent,
+	}
+	return events.Subscriber{Name: ModuleID, Events: slices.Sorted(maps.Keys(handlers)), Durable: true,
+		Handle: func(ctx context.Context, e events.Event) error {
 			if !s.on() {
 				return nil
 			}
-			return fn(ctx, e.Data)
-		}))
-	}
-	on(EventFindingCreated, func(ctx context.Context, d any) error { return s.findingEvent(ctx, d, false) })
-	on(EventFindingStatusChanged, func(ctx context.Context, d any) error { return s.findingEvent(ctx, d, true) })
-	on(EventFindingUrgency, s.urgencyEvent)
-	on(EventAssetDiscovered, s.assetEvent)
-	on(EventHoneypotHit, s.honeypotEvent)
-	on(EventIocHit, s.iocEvent)
-	on(EventPortOpened, s.portEvent)
-	return func() {
-		for _, u := range undo {
-			u()
-		}
-	}
+			return handlers[e.Name](ctx, e.Data)
+		}}
 }
+
+// Subscribe registers Subscriber on bus and returns a function that removes it.
+func (s *Service) Subscribe(bus Bus) (unsubscribe func()) { return bus.Subscribe(s.Subscriber()) }
 
 func openStatus(st string) bool { return st == "confirmed" || st == "suspected" }
 

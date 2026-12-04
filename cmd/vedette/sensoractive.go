@@ -94,9 +94,7 @@ func newSensorActive(ctx context.Context, d deps, prober sensoractive.Prober, ru
 		cfg.Runs = runs
 	}
 	if d.Bus != nil {
-		cfg.Events = sensoractive.PublisherFunc(func(ctx context.Context, e sensoractive.Event) error {
-			return d.Bus.Publish(ctx, events.Event{Name: e.Name, Data: e.Data})
-		})
+		cfg.Events = d.Bus
 	}
 	svc, err := sensoractive.New(cfg) //nolint:contextcheck // a run manager of the service's own (tests) lives as long as the service, not a request
 	if err != nil {
@@ -130,44 +128,40 @@ func newSensorActive(ctx context.Context, d deps, prober sensoractive.Prober, ru
 	if d.Bus == nil {
 		return svc, nil
 	}
-	on := func(fn func(ctx context.Context, data any) error) events.Handler {
-		return func(ctx context.Context, e events.Event) error {
-			if d.Reg != nil && !d.Reg.Enabled("sensor-active") {
-				return nil
-			}
-			return fn(ctx, e.Data)
-		}
-	}
-	// A device another sensor saw first waits in the queue for the next window; the queue survives a restart.
-	d.Bus.Subscribe(inventory.EventAssetDiscovered, on(func(ctx context.Context, data any) error {
-		ev, ok := data.(inventory.AssetEvent)
-		if !ok {
-			return fmt.Errorf("unexpected payload %T", data)
-		}
-		return svc.Enqueue(ctx, ev.AssetID, "discovered")
-	}))
-	// A change to the device being scanned right now (marked fragile, regular scan never, deleted...) stops the run.
-	for _, name := range []string{inventory.EventAssetUpdated, inventory.EventAssetDeleted} {
-		d.Bus.Subscribe(name, on(func(ctx context.Context, data any) error {
-			ev, ok := data.(inventory.AssetEvent)
-			if !ok {
-				return fmt.Errorf("unexpected payload %T", data)
-			}
-			// A person turned the device's network scan on: it waits in the queue for the next window, as a new device does.
-			if ev.ScanOn {
-				if err := svc.Enqueue(ctx, ev.AssetID, "scan_on"); err != nil {
-					return err
-				}
-			}
-			return svc.AssetChanged(ctx, ev.AssetID)
-		}))
-	}
-	// The SNMP settings and checks of a device move with a merged one and go with a deleted one inside the inventory's write
-	// (sensorActiveParticipant, #829 C4); the bus only stops a run that holds the device (above).
-	d.Bus.Subscribe(inventory.EventSettingsChanged, on(func(ctx context.Context, _ any) error {
-		return svc.SettingsChanged(ctx)
-	}))
+	// one reader per bus: a service built again (a test's own) takes its place
+	d.Bus.Replace(sensorActiveSubscriber(d, svc))
 	return svc, nil
+}
+
+// sensorActiveSubscriber is the module's reader of the event log ("sensor-active", durable: a device queued for its first check has no
+// other way into the queue but the start's catch-up). Queuing is idempotent (one queue row per device), stopping a run and reading the
+// settings again are too, so an event handed twice does what it does once. Events pass while the module is off.
+func sensorActiveSubscriber(d deps, svc *sensoractive.Service) events.Subscriber {
+	return events.Subscriber{Name: "sensor-active", Events: []string{inventory.EventAssetDiscovered, inventory.EventAssetUpdated, inventory.EventAssetDeleted,
+		inventory.EventSettingsChanged}, Durable: true, Handle: func(ctx context.Context, e events.Event) error {
+		if d.Reg != nil && !d.Reg.Enabled("sensor-active") {
+			return nil
+		}
+		if e.Name == inventory.EventSettingsChanged {
+			// The SNMP settings and checks of a device move with a merged one and go with a deleted one inside the inventory's write
+			// (sensorActiveParticipant, #829 C4); the event only stops a run that holds the device (below).
+			return svc.SettingsChanged(ctx)
+		}
+		var ev inventory.AssetEvent
+		if err := eventInto(e.Data, &ev); err != nil {
+			return err
+		}
+		switch {
+		case e.Name == inventory.EventAssetDiscovered: // a device another sensor saw first waits in the queue for the next window
+			return svc.Enqueue(ctx, ev.AssetID, "discovered")
+		case ev.ScanOn: // a person turned the device's network scan on: it waits in the queue for the next window, as a new device does
+			if err := svc.Enqueue(ctx, ev.AssetID, "scan_on"); err != nil {
+				return err
+			}
+		}
+		// A change to the device being scanned right now (marked fragile, regular scan never, deleted...) stops the run.
+		return svc.AssetChanged(ctx, ev.AssetID)
+	}}
 }
 
 // orgLocation is sensor-active's Config.Location: the organization time zone of core's general settings, read at
@@ -176,7 +170,7 @@ func newSensorActive(ctx context.Context, d deps, prober sensoractive.Prober, ru
 // end (the service outlives the caller that built it), each with its own 2 s budget. parent is held for the life of the process:
 // never a request's context (see sensorActiveService).
 func orgLocation(parent context.Context, d deps) func() *time.Location {
-	base, zone := context.WithoutCancel(parent), orgTimeZone(&d)
+	base, zone := store.Detach(parent), orgTimeZone(&d)
 	return func() *time.Location { return zone(base) }
 }
 
@@ -190,7 +184,7 @@ func sensorActiveJobs(d deps) []jobs.Job {
 	}
 	return []jobs.Job{
 		{Module: "sensor-active", Name: "window-tick", Every: time.Minute, Run: svc.Tick},
-		{Module: "sensor-active", Name: "prune-probes", Every: 24 * time.Hour, Run: func(ctx context.Context) error {
+		{Module: "sensor-active", Name: "prune-probes", Every: 24 * time.Hour, Housekeeping: true, Run: func(ctx context.Context) error {
 			_, err := svc.Prune(ctx)
 			return err
 		}},

@@ -97,3 +97,7 @@
 - **core/run** owns the status, the queue, the stop and the restart recovery; this module owns what a run is for. A run's rows are `core_run_item`s of four kinds (`device`, `finding`, `identification`, `identified`): the web reads them back as `RunView.results` and `identification`, and the KEV rescan decides matched/clear from them (`matchedCVE`), so changing the kinds changes both. The `finding` item must stay right after its `device` item.
 - A run's picks, CVEs and window end live in `Service.pending` (this process only): a restart ends a running check as stopped and a queued one as failed (`noteLost`). Making the kind resumable needs those stored first.
 - **cmd/vedette** registers the kind by building the service before the run manager starts (`scanService`); the lane `nuclei` is the one live check.
+
+## Modifying: the module's events (core/events, the event log)
+
+- `Publisher` is `Publish(ctx, ...events.Event)`. `SharedChecks.Settle` is gone: the inventory writes its event in `SaveConfig`'s transaction. `cmd/vedette` records a new KEV entry for scan after findings matched its devices (`Bus.WaitFor`), and `scanIdentify` waits for findings the same way (INV-13).

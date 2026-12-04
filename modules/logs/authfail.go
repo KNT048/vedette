@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/knt048/vedette/core/events"
+	"github.com/knt048/vedette/core/store"
 	"github.com/knt048/vedette/modules/logs/listen"
 )
 
@@ -334,7 +335,7 @@ func (s *Service) announceAuth(ctx context.Context, obs []authObs, names map[str
 		}
 		return
 	}
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), iocAnnounceTimeout)
+	ctx, cancel := context.WithTimeout(store.Detach(ctx), iocAnnounceTimeout)
 	defer cancel()
 	slices.SortStableFunc(alerts, func(a, b authAlert) int { return flag(b.accepted) - flag(a.accepted) }) // accepted logins first
 	medium := 0
@@ -362,9 +363,7 @@ func (s *Service) announceAuth(ctx context.Context, obs []authObs, names map[str
 		if a.addr.Is4() && a.addr.IsPrivate() {
 			devices = append(devices, s.devicesAt(ctx, a.addr.String(), devices)...)
 		}
-		if err := s.cfg.Events.Publish(ctx, events.Event{Name: EventAnomalyDetected, Data: authEvent(a, names[a.source], devices)}); err != nil {
-			s.cfg.Log.WarnContext(ctx, "logs: announcing failed logins failed", "err", err)
-		}
+		s.relayOrKeep(ctx, "failed logins", []events.Event{{Name: EventAnomalyDetected, Data: authEvent(a, names[a.source], devices)}}) // kept and relayed again when it fails
 	}
 }
 

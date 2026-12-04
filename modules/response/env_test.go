@@ -256,7 +256,7 @@ type env struct {
 	conns *fakeConns
 	exec  *fakeExecutor
 	hooks *fakeWebhooks
-	bus   *events.Bus
+	bus   *testBus
 	seen  *seenEvents
 }
 
@@ -305,9 +305,11 @@ func newEnv(t *testing.T, opts ...func(*response.Config)) *env {
 			"u-op2":    {ID: "u-op2", Name: "IT Operator Two", Email: "it2@acme.example", Role: "operator", TwoStep: true},
 		}}}
 	log := slog.New(slog.DiscardHandler)
-	e.bus = events.NewBus(log)
+	e.bus = &testBus{Bus: events.NewBus(t.Context(), log, db, events.WithClock(e.clock.Now)), t: t, db: db, hooks: map[string][]events.Handler{}}
+	e.bus.Start()
+	t.Cleanup(e.bus.Stop) // before the database closes
 	for _, n := range []string{response.EventRequestCreated, response.EventDecisionMade, response.EventActionExecuted, response.EventActionRolledBack, response.EventBreakerTripped} {
-		e.bus.Subscribe(n, func(_ context.Context, ev events.Event) error {
+		e.bus.sync(n, func(_ context.Context, ev events.Event) error {
 			e.seen.mu.Lock()
 			e.seen.names = append(e.seen.names, ev.Name)
 			e.seen.mu.Unlock()
@@ -527,4 +529,56 @@ func (e *env) linkAll() {
 			}
 		}
 	}
+}
+
+// testBus is the event log of a test. The module announces its own events with Publish once a change committed: a hook (sync) sees
+// them right then, on the caller's goroutine, as a test needs to act in the middle of a run. send publishes an event to the module
+// and returns once every subscriber handled it.
+type testBus struct {
+	*events.Bus
+	t     *testing.T
+	db    *store.DB
+	mu    sync.Mutex
+	hooks map[string][]events.Handler
+}
+
+func (b *testBus) sync(name string, fn events.Handler) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.hooks[name] = append(b.hooks[name], fn)
+}
+
+// AddTx writes ev as the bus does and runs the test's hooks of its name once tx commits, on the publisher's goroutine.
+func (b *testBus) AddTx(ctx context.Context, tx *sql.Tx, ev events.Event) error {
+	if err := b.Bus.AddTx(ctx, tx, ev); err != nil {
+		return err
+	}
+	b.mu.Lock()
+	hooks := slices.Clone(b.hooks[ev.Name])
+	b.mu.Unlock()
+	b.db.AfterCommit(tx, func() {
+		for _, fn := range hooks {
+			if err := fn(store.Detach(ctx), ev); err != nil {
+				b.t.Logf("hook of %s: %v", ev.Name, err)
+			}
+		}
+	})
+	return nil
+}
+
+// send writes evs as the change of another module does (in a transaction of its own) and returns once every subscriber handled them.
+func (b *testBus) send(ctx context.Context, evs ...events.Event) error {
+	if err := b.db.Write(ctx, func(tx *sql.Tx) error {
+		for _, ev := range evs {
+			if err := b.Bus.AddTx(ctx, tx, ev); err != nil {
+				return err
+			}
+		}
+		return nil
+	}); err != nil {
+		return err
+	}
+	wctx, cancel := context.WithTimeout(store.Detach(ctx), 30*time.Second)
+	defer cancel()
+	return b.Idle(wctx)
 }

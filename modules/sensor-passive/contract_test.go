@@ -104,8 +104,10 @@ func checkNeverTransmits(t *testing.T) {
 	}
 	allowedSyscall := []string{"AF_PACKET", "SOCK_RAW", "SOCK_CLOEXEC", "ETH_P_ALL", "Socket", "Bind", "SockaddrLinklayer",
 		"SOL_SOCKET", "SO_RCVTIMEO", "NsecToTimeval", "SetsockoptTimeval", "Recvfrom", "EAGAIN", "EINTR", "Close"}
-	// x/sys/unix only for the promiscuous membership (a receive-side socket option), so no unsafe pointer is needed
-	allowedUnix := []string{"PacketMreq", "PACKET_MR_PROMISC", "SetsockoptPacketMreq", "SOL_PACKET", "PACKET_ADD_MEMBERSHIP"}
+	// x/sys/unix only for receive-side socket options (promiscuous membership, skipping the box's own outgoing frames, reading the
+	// kernel's drop statistics), so no unsafe pointer is needed
+	allowedUnix := []string{"PacketMreq", "PACKET_MR_PROMISC", "SetsockoptPacketMreq", "SOL_PACKET", "PACKET_ADD_MEMBERSHIP",
+		"SetsockoptInt", "PACKET_IGNORE_OUTGOING", "GetsockoptTpacketStats", "PACKET_STATISTICS"}
 	for name, af := range sources(t) {
 		for _, imp := range af.Imports {
 			switch path := strings.Trim(imp.Path.Value, `"`); path {

@@ -559,7 +559,7 @@ func (s *Service) TestProfile(ctx context.Context, who string, in ProfileInput) 
 	}
 	// The key may already have left the box, so the audit row is written whatever happened to the request.
 	var next *snapshot
-	actx, acancel := context.WithTimeout(context.WithoutCancel(ctx), auditTimeout)
+	actx, acancel := context.WithTimeout(store.Detach(ctx), auditTimeout)
 	defer acancel()
 	if err := s.cfg.DB.Write(actx, func(tx *sql.Tx) error {
 		// The test is a call to the provider like any other: it is in the activity log and so in the day's usage after a restart.
@@ -649,7 +649,7 @@ func (s *Service) ListModels(ctx context.Context, who string, in ProfileInput) (
 		outcome = "failed"
 	}
 	// The key may already have left the box, so the audit row is written whatever happened to the request.
-	actx, acancel := context.WithTimeout(context.WithoutCancel(ctx), auditTimeout)
+	actx, acancel := context.WithTimeout(store.Detach(ctx), auditTimeout)
 	defer acancel()
 	if err := s.cfg.DB.Write(actx, func(tx *sql.Tx) error {
 		return s.auditTx(actx, tx, who, "ai.models", target, "result="+outcome)

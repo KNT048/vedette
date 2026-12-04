@@ -4,6 +4,7 @@ import { Pencil, Plus, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter } from '@/components/ui/dialog'
 import { Field, Input } from '@/components/ui/input'
+import { ApiError } from '@/lib/api'
 import { cidrRange, CIDR_RE_UI, hasHostBits, IPV4_RE_UI, normalizeRange, rangeProblem } from '@/features/inventory/validate'
 
 // The ranges and the exclusions of the scan scope: a list with Edit and Remove on each row, and Add / Edit in a dialog over the page
@@ -26,20 +27,26 @@ export function useSettled<T>(value: T, ms = 300): T {
  *  the field with the text as typed (the cost of a range). */
 function EntryDialog({ title, label, hint, info, initial, placeholder, submitLabel, check, onSave, onClose, below, blocked }: {
   title: string; label: string; hint: string; info?: string; initial: string; placeholder: string; submitLabel: string
-  check: (raw: string) => Checked; onSave: (value: string, note?: string) => void; onClose: () => void; below?: (draft: string) => ReactNode
+  /** A save that returns a promise (the entry is stored by the box at once) keeps the dialog open, busy, until it ends; the box's refusal is shown under the field. */
+  check: (raw: string) => Checked; onSave: (value: string, note?: string) => void | Promise<unknown>; onClose: () => void; below?: (draft: string) => ReactNode
   /** Why the entry cannot be added as it is (the scope would be refused on save): the submit button is off and says why. */
   blocked?: string | null
 }) {
   const { t } = useTranslation()
   const [draft, setDraft] = useState(initial)
   const [error, setError] = useState<string | undefined>()
-  function submit(e: React.FormEvent) {
+  const [busy, setBusy] = useState(false)
+  async function submit(e: React.FormEvent) {
     e.preventDefault()
     e.stopPropagation()
-    if (blocked) return
+    if (blocked || busy) return
     const r = check(draft.trim())
     if ('error' in r) { setError(r.error); return }
-    onSave(r.value, r.note)
+    const saving = onSave(r.value, r.note)
+    if (saving) {
+      setBusy(true)
+      try { await saving } catch (err) { setError(err instanceof ApiError ? err.message : String(err)); return } finally { setBusy(false) }
+    }
     onClose()
   }
   return (
@@ -53,7 +60,7 @@ function EntryDialog({ title, label, hint, info, initial, placeholder, submitLab
         {blocked ? <p id="entry-blocked" className="sr-only">{blocked}</p> : null}
         <DialogFooter>
           <Button type="button" onClick={onClose}>{t('common:cancel')}</Button>
-          <Button type="submit" variant="primary" disabled={!!blocked} title={blocked ?? undefined} aria-describedby={blocked ? 'entry-blocked' : undefined}>{submitLabel}</Button>
+          <Button type="submit" variant="primary" busy={busy} busyLabel={t('common:busy.adding')} disabled={!!blocked} title={blocked ?? undefined} aria-describedby={blocked ? 'entry-blocked' : undefined}>{submitLabel}</Button>
         </DialogFooter>
       </form>
     </DialogContent>
@@ -146,13 +153,20 @@ function DraftCost({ ranges, cost, onRefused }: { ranges: string[] | null; cost:
   return settled ? <>{cost(settled, onRefused)}</> : null
 }
 
-/** IPv4 addresses or ranges no engine touches: chips with Remove, and Add in a dialog. */
-export function ExclusionList({ items, onChange, disabled }: { items: string[]; onChange: (v: string[]) => void; disabled: boolean }) {
+/** The most exclusions the box stores (POST /scanning/safety/exclusions answers too_many_exclusions past it). */
+const MAX_EXCLUSIONS = 200
+
+/**
+ * IPv4 addresses or ranges no engine touches: chips with Remove, and Add in a dialog. With `onAdd` the entry is stored by the box at
+ * once (POST /scanning/safety/exclusions: read, append and save in one transaction, so it never overwrites another edit) and the
+ * dialog stays open with the box's refusal until it is stored; without it the entry only joins the form.
+ */
+export function ExclusionList({ items, onChange, onAdd, disabled }: { items: string[]; onChange: (v: string[]) => void; onAdd?: (entry: string) => Promise<unknown>; disabled: boolean }) {
   const { t } = useTranslation('scanning')
   const [open, setOpen] = useState(false)
   return (
     <div className="grid gap-2">
-      <div><Button id="excl" disabled={disabled} onClick={() => setOpen(true)}><Plus />{t('safety.excl.add')}</Button></div>
+      <div><Button id="excl" disabled={disabled || items.length >= MAX_EXCLUSIONS} onClick={() => setOpen(true)}><Plus />{t('safety.excl.add')}</Button></div>
       {items.length ? (
         <ul className="flex flex-wrap gap-2" aria-label={t('safety.excl.list')}>
           {items.map((it) => (
@@ -172,7 +186,7 @@ export function ExclusionList({ items, onChange, disabled }: { items: string[]; 
               if (!(IPV4_RE_UI.test(v) || (CIDR_RE_UI.test(v) && !hasHostBits(v)))) return { error: t('safety.excl.bad') }
               return items.includes(v) ? { error: t('safety.range.duplicate', { value: v }) } : { value: v }
             }}
-            onSave={(v) => onChange([...items, v])} />
+            onSave={(v) => (onAdd ? onAdd(v) : onChange([...items, v]))} />
         ) : null}
       </Dialog>
     </div>

@@ -373,6 +373,10 @@ func (s *Service) ApproveBound(ctx context.Context) error {
 		}
 		list = append(list, b)
 	}
+	if err := rows.Err(); err != nil {
+		_ = rows.Close()
+		return fmt.Errorf("agentintake: read bound nodes: %w", err)
+	}
 	if err := rows.Close(); err != nil {
 		return fmt.Errorf("agentintake: read bound nodes: %w", err)
 	}

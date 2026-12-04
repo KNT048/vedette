@@ -396,6 +396,7 @@ type EventDetail struct {
 	Why           string     `json:"why,omitempty"`        // reopened: WhyStillDetected, WhyDetectedAgain, WhyAcceptanceExpired, WhyPerson; held: the gate's cause
 	ReadingAt     string     `json:"reading_at,omitempty"` // reopened still_detected: the time of the reading that still detects it
 	Layer         int        `json:"layer,omitempty"`      // urgency_changed: the new layer
+	Tell          string     `json:"tell,omitempty"`       // urgency_changed by the urgency pass, a rise: news, first_run or backlog (Trigger.Tell)
 	From          string     `json:"from,omitempty"`       // confirmed, unconfirmed: the verification before; fix_changed: the fix key before
 	To            string     `json:"to,omitempty"`         // confirmed, unconfirmed: the verification after; fix_changed: the fix key after
 	By            string     `json:"by,omitempty"`         // reopened detected_again, or confirmed by Vedette: the person whose version entry made it so

@@ -118,10 +118,10 @@ const (
 	// used about 2 GB of swap for the first feed load, so a box under 8 GB without that much swap would run out of memory.
 	GreenboneSwapBelow = 8_000_000_000
 	GreenboneMinSwap   = 2_000_000_000
-	// GreenboneMinDisk is the least free space of the box data directory's filesystem: images 9 GB + feed volumes 41 GB measured, plus
-	// room for the reports and updates. ponytail: statfs of the data dir, since podman keeps its volumes on the same filesystem by
+	// GreenboneMinDisk is the least free space of the box data directory's filesystem: images about 7 GB + feed volumes measured, plus
+	// room for the reports, and a second image set kept for a while when an image update runs. ponytail: statfs of the data dir, since podman keeps its volumes on the same filesystem by
 	// default; upgrade: the host measures podman's own storage (graphroot) and reports it.
-	GreenboneMinDisk = 60_000_000_000
+	GreenboneMinDisk = 30_000_000_000
 	// GreenboneTimeout bounds one Greenbone scan (the trial's Full and fast run on one Ubuntu host took 3 min 22 s).
 	GreenboneTimeout = 90 * time.Minute
 	// GreenboneStartGrace is how long after Up the socket may still be missing before the page calls it an error.
@@ -132,8 +132,8 @@ const (
 	gbDialTimeout    = 15 * time.Second
 	gbProbeBudget    = 2 * time.Minute // the GMP commands of one readiness check, apart from the dial
 	// GreenboneLoadGrace: a slow gvmd within this time after Up, or after it last said it was loading, reads as "loading".
-	GreenboneLoadGrace = 4 * time.Hour
-	gbUpTimeout        = 60 * time.Minute // the first Up pulls about 9 GB of images (25 minutes on a test box)
+	GreenboneLoadGrace = 45 * time.Minute
+	gbUpTimeout        = 60 * time.Minute // the first Up pulls about 7 GB of images (25 minutes on a test box)
 	// gbUpRetryFirst and gbUpRetryLongest bound the wait before an Up the host refused for now (HostBusy) is sent again: doubling from the
 	// first to the second, never shorter than the host's own Retry-After and never longer than the second. The host's limit is per minute, so the first retry
 	// usually runs.
@@ -163,7 +163,7 @@ const (
 	// nothing could use it yet, so its images, feed and memory are not taken (gbWanted).
 	GBWaiting  = "waiting"
 	GBStarting = "starting"
-	GBLoading  = "loading" // the feed loads (the first time 1 to 3 hours): a phase, not a hang
+	GBLoading  = "loading" // the feed loads (the first time about 15 minutes): a phase, not a hang
 	GBReady    = "ready"
 	GBError    = "error"
 )
@@ -173,16 +173,16 @@ const (
 	NotAvailableGreenbone = "OpenVAS is not available on this box."
 	notGBOff              = "Optional deep scan with OpenVAS is off. An administrator can turn it on under Settings on the External exposure page."
 	// gbWaitingReason is the page's line while OpenVAS is on by default and nothing could use it yet (GBWaiting).
-	gbWaitingReason = "OpenVAS is on by default and starts once a target is proven. Its first start downloads about 9 GB and loads its feed for 1 to 3 hours."
+	gbWaitingReason = "OpenVAS is on by default and starts once a target is proven. Its first start downloads about 7 GB and loads its feed for about 15 minutes."
 	// gbFirstDownload is what OpenVAS's first start brings, in the audit row and the page's line of a start nobody asked for.
-	gbFirstDownload = "about 9 GB of images and a 41 GB feed download, then 1 to 3 hours to load the feed"
+	gbFirstDownload = "about 7 GB of images and the feed download, then about 15 minutes to load the feed"
 	// gbDefaultStarting is the page's line while OpenVAS, on by default, starts by itself.
 	gbDefaultStarting = "OpenVAS starts now, on by default because a target is proven: " + gbFirstDownload + "."
 	notGBSettings     = "OpenVAS: " + NotBySettings
 	// notGBNoDeep: a domain with accepted terms whose deep scan reached no address this run.
 	notGBNoDeep      = "OpenVAS did not scan: no address of this domain's names got the deep scan this run."
 	notGBStarting    = "OpenVAS did not scan: it is still starting (its images may still be downloading); it will run in the next scan."
-	notGBLoading     = "OpenVAS did not scan: it is loading its feed (the first time takes 1 to 3 hours); it will run in the next scan once it is ready."
+	notGBLoading     = "OpenVAS did not scan: it is loading its feed (the first time takes about 15 minutes); it will run in the next scan once it is ready."
 	notGBGone        = "OpenVAS did not scan: this target could not be read (it may have been removed while the scan ran), so nothing was sent."
 	notGBNoLog       = "OpenVAS did not scan: the probe log is not available, and nothing is sent without it."
 	notGBFactsUnread = "OpenVAS's configuration facts (password logins, TRACE, certificate and key exchange notes) could not be read this time; its other results are shown."
@@ -204,7 +204,7 @@ const (
 	notGBFail         = "OpenVAS failed, so its results are not shown. The box log has the error."
 	notGBUnread       = "OpenVAS returned an answer that could not be read, so its results are not shown."
 	notGBNotCompared  = "The CVEs OpenVAS named were not compared with the list of exploited vulnerabilities: that comparison is not set up on this box yet."
-	gbLoadingReason   = "OpenVAS is loading its feed (first time takes 1 to 3 hours)"
+	gbLoadingReason   = "OpenVAS is loading its feed (first time takes about 15 minutes)"
 	gbNotAnswering    = "OpenVAS does not answer on its socket. Turn it off and on again to restart it."
 	gbAuthFailed      = "Vedette could not sign in to OpenVAS (GMP): it refused the login the box set for it. If OpenVAS has finished loading its feed, turn it off and on again so the box sets the login again."
 	gbUnreadable      = "OpenVAS answered in a way Vedette could not read."
@@ -477,7 +477,7 @@ func (s *Service) SetGreenbone(ctx context.Context, user string, enabled bool) (
 	g.off, g.upErr, g.upAt, g.probeAt = true, "", time.Time{}, time.Time{}
 	g.mu.Unlock()
 	s.waitSync(syncDone)
-	dctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), gbDownTimeout)
+	dctx, cancel := context.WithTimeout(store.Detach(ctx), gbDownTimeout)
 	defer cancel()
 	if err := s.cfg.Greenbone.Down(dctx); err != nil {
 		s.cfg.Log.ErrorContext(ctx, "exposure: stopping Greenbone failed", "error", err)
@@ -534,7 +534,7 @@ func loadGreenbone(ctx context.Context, q querier) (on bool, by, at *string, err
 
 // gbWanted says whether OpenVAS should run now, and when it should not although it is on, the line that says why: it is on, and
 // either an administrator turned it on (they asked for it: it starts at once) or, on by default, the box passes the preflight and a
-// target is proven (OpenVAS scans only proven targets, so before that it would take about 9 GB of images, a 41 GB
+// target is proven (OpenVAS scans only proven targets, so before that it would take about 7 GB of images, the
 // feed and 2 GB of memory for nothing). on is the setting as loadGreenbone reads it.
 func (s *Service) gbWanted(ctx context.Context) (want, on bool, why string, err error) {
 	on, by, _, err := loadGreenbone(ctx, s.cfg.DB.Reader())
@@ -668,7 +668,7 @@ func (s *Service) gbStartUp(ctx context.Context) {
 		g.mu.Unlock()
 		return
 	}
-	uctx, cancel := context.WithCancel(context.WithoutCancel(ctx))
+	uctx, cancel := context.WithCancel(store.Detach(ctx))
 	g.upping, g.upCancel, g.upErr, g.probeAt = true, cancel, "", time.Time{}
 	fixed := g.upRetry
 	g.upWG.Add(1)
@@ -1308,7 +1308,7 @@ func (s *Service) gbProbeDone(ctx context.Context, plog GreenboneProbeLog, p Gre
 		return
 	}
 	p.Result = result
-	wctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), gbProbeWrite)
+	wctx, cancel := context.WithTimeout(store.Detach(ctx), gbProbeWrite)
 	defer cancel()
 	if err := plog.RecordGreenboneProbe(wctx, p); err != nil {
 		s.cfg.Log.WarnContext(ctx, "exposure: completing the Greenbone probe log row failed", "ip", p.IP, "error", err)
@@ -1474,7 +1474,7 @@ func (s *Service) gbReadReport(ctx context.Context, report string, ip netip.Addr
 // context: the scan's session may be cut in the middle of an answer (a stop, the cap), and gvmd must not keep scanning. Every failure
 // is logged and returned; a task that is left is removed by the next scan before it starts.
 func (s *Service) gbCleanup(ctx context.Context, task, target, ports string, running bool) []string {
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
+	ctx, cancel := context.WithTimeout(store.Detach(ctx), 30*time.Second)
 	defer cancel()
 	fail := func(err error) []string {
 		s.cfg.Log.ErrorContext(ctx, "exposure: cleaning up after Greenbone failed", "task", task, "target", target, "error", err)
@@ -1655,7 +1655,7 @@ func nextSync(enabledAt string, f GreenboneFeedSync) (time.Time, bool) {
 }
 
 // RunGreenboneSync is the body of the weekly feed-update job. While Greenbone is enabled and ready, once the update is
-// due, it takes the box's one scan slot (it never runs during a scan, and no scan starts while it runs), refuses below the 60 GB free
+// due, it takes the box's one scan slot (it never runs during a scan, and no scan starts while it runs), refuses below the 30 GB free
 // check and says why, and asks the host to pull and restart Greenbone's feed data images (SyncFeed); the setting reads "loading" while
 // it runs, and gvmd's own loading of the new data reads "loading" after it. Each update tried writes its outcome on the setting and
 // one exposure.greenbone_sync audit row. Not due, not ready, or a scan running: nothing happens and the next tick asks again.
@@ -1742,7 +1742,7 @@ func (s *Service) RunGreenboneSync(ctx context.Context) error {
 // recordSync writes the outcome of one feed update on the setting with its audit row, in one transaction, on its own context (a stop
 // still records it).
 func (s *Service) recordSync(ctx context.Context, ok bool, note string) error {
-	wctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), saveTimeout)
+	wctx, cancel := context.WithTimeout(store.Detach(ctx), saveTimeout)
 	defer cancel()
 	return s.write(wctx, func(tx *sql.Tx, _ func(string, any)) error {
 		v := 0

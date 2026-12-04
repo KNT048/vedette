@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/knt048/vedette/core/store"
 	"github.com/knt048/vedette/host/api"
 	hostclient "github.com/knt048/vedette/host/client"
 	"github.com/knt048/vedette/modules/exposure"
@@ -325,7 +326,7 @@ func (w exposureWebScan) stop(ctx context.Context, runID, actor string) {
 	if err != nil {
 		return
 	}
-	sctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), zapStopWait)
+	sctx, cancel := context.WithTimeout(store.Detach(ctx), zapStopWait)
 	defer cancel()
 	_, _ = w.host.ZapStop(sctx, api.ZapStopArgs{RequestID: runID}, id, actor)
 }

@@ -131,8 +131,8 @@ detail is in its doc comment.
   reading keeps the item its source sent (`inv_software_reading.item_*`); when a start finds another catalogue revision than the
   one the lines were identified under (`inv_catalogue_pass`), the job `catalogue-reidentify` identifies every reading again in the
   background and moves it through the write path (`reidentify.go`): a line whose readings all moved is renamed in place (its id
-  stays), every touched line is settled, and each changed device gets `inventory.software.changed` and the match events of a
-  source's read. A reading that keeps no item follows its line. The pass is resumable and changes nothing when nothing moved.
+  stays), every touched line is settled, and each changed device gets `inventory.software.changed` (findings matches the whole
+  device on it). A reading that keeps no item follows its line. The pass is resumable and changes nothing when nothing moved.
 - **INV-50** `SoftwareLine` is the one read model of a device's software: the device page reads it, and other modules get it
   through `cmd/vedette/wiring.go`, never from the readings.
 - **INV-24** Agent readings (osquery, Wazuh) not reported again for 30 days are deleted (the job counts only while inventory and
@@ -201,7 +201,7 @@ detail is in its doc comment.
 - **INV-49** A device with only private Wi-Fi addresses that shows nothing to look at (state seen) is in To review's collapsed Seen
   briefly group, outside the To review count and with no new-device notice; once it shows a reason, its review is sticky
   (`review_earned_at`).
-- **INV-59** A device a person removed stays removed (`DeleteDevice`, `removed.go`): its row goes with everything known about it,
+- **INV-59** A device a person removed stays removed (`DeleteDevice`, `removed.go`): its row goes with everything known about it (the history of its software, `inv_software_event`, included: `TestContract_DeleteDeviceRemovesItsSoftwareHistory`),
   and what identified it stays (`inv_removed`, `inv_removed_id`): its MACs that are no private (rotating) one; for a device with no MAC
   at all, its addresses. One admission check (`admit`) decides every way a sighting reaches a device: `resolve` calls it first for
   every observation and list (passive, scans, SNMP, Wazuh, software and services lists), and again where a found device would be made
@@ -257,7 +257,8 @@ detail is in its doc comment.
   typed by hand is the exact exploited-list pair, else the curated or catalogue product of that name, else its own key: never every
   product of its vendor.
 - **INV-13** CSV import: at most 200 KB and 500 rows; bad rows are reported by number and valid rows still added.
-- **INV-14** `AddManualDevice` runs inside the caller's transaction (feeds); its event waits for `Settle` after the commit.
+- **INV-14** `AddManualDevice` runs inside the caller's transaction (feeds); its events are written in that transaction (the event
+  log, core/events): announced when it commits, never when it rolls back. So are `SetupScope`'s (core's setup) and `SaveChecks`'s (scan).
 - **INV-18, INV-19, INV-21** Readers that other modules use to decide (`DevicesOfKind`, `AssetIDs`, `AddressInUse`, `AddressMap`,
   `KnownMACs`, `AllDevices`, `BoxName`) read every row with no list limit, and return an error, never a short list.
 - **INV-33** The device list and the CSV export take the same filters; a list row carries counts, never the software lines.
@@ -290,13 +291,18 @@ detail is in its doc comment.
 
 ## Events
 
+Every event is written to the event log (core/events) in the transaction of the change it announces (`write` → `announceTx`; a device
+whose address moved is announced first); `RematchAll`, `RematchMany` and `RematchCVEExcept` change nothing themselves and write their
+`inventory.match.changed` events in one transaction of their own (`Publisher.Publish`). No write waits for a subscriber: each reads the
+log on its own goroutine. The payloads are JSON (`AssetEvent`, `MatchEvent`, `SettingsEvent`): their field names are the contract.
+
 | Event | Subscribers |
 |---|---|
 | `inventory.asset.discovered` | notify (new-device incident), sensor-active (first light scan; `no_address` is published for it to skip a device with no IPv4 address), findings and feeds (`wiring.go`) |
 | `inventory.asset.updated` | notify, scan (stop scanning a device no longer allowed), sensor-active, findings, feeds |
 | `inventory.asset.deleted` | sensor-active |
 | `inventory.asset.approved`, `inventory.asset.ignored` | notify |
-| `inventory.software.changed`, `inventory.match.changed` | findings (match pass for the device); a write that sends a device's `match.changed` sends no `software.changed` for it, so the device is matched once |
+| `inventory.software.changed`, `inventory.match.changed` | findings (`findings.match`, durable: the device is matched again, once for all its events of a page of the log); a software write sends `software.changed` only, `match.changed` comes from a re-match |
 | `inventory.settings.changed` | sensor-active, the module container wiring |
 | `inventory.asset.unignored` | none today |
 

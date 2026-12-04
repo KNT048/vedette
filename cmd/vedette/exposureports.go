@@ -3,7 +3,7 @@ package main
 import (
 	"cmp"
 	"context"
-	"fmt"
+	"database/sql"
 	"strings"
 	"time"
 
@@ -29,16 +29,17 @@ const portsOpenedTimeout = 30 * time.Second
 // port that opened then is not announced later (SYS-5).
 func exposurePortsOpened(d deps) func(ctx context.Context, data any) error {
 	return func(ctx context.Context, data any) error {
-		ev, ok := data.(exposure.ScanWrittenEvent)
-		if !ok {
-			return fmt.Errorf("unexpected payload %T", data)
+		var ev exposure.ScanWrittenEvent
+		if err := eventInto(data, &ev); err != nil {
+			return err
 		}
 		if ev.First || (d.Reg != nil && !d.Reg.Enabled(exposure.ModuleID)) {
 			return nil
 		}
-		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), portsOpenedTimeout)
+		ctx, cancel := context.WithTimeout(ctx, portsOpenedTimeout)
 		defer cancel()
 		day := ev.At[:min(len(ev.At), len(time.DateOnly))] // the scan's day, the key of response's event
+		var evs []events.Event
 		for i, r := range ev.Opened {
 			if i == maxPortsPerScan {
 				d.Log.WarnContext(ctx, "exposure: more new open ports than one scan announces; the rest are on the Exposure page only",
@@ -48,12 +49,21 @@ func exposurePortsOpened(d deps) func(ctx context.Context, data any) error {
 			// rules compare nmap's name (service); the summary reads the person's name, "probably SIP" for a port-number guess
 			// the target that holds the port now: a port the scan of a domain found on a name its child target took over is the child's
 			p := response.PortOpenedEvent{TargetID: cmp.Or(r.TargetID, ev.TargetID), Date: day, IP: r.IP, Port: r.Port, Service: r.Service,
-				Label: shortLabel(exposure.ServiceLabel(r.PortRow)), Identified: r.Ident}
-			if err := d.Bus.Publish(ctx, events.Event{Name: response.EventPortOpened, Data: p}); err != nil {
+				Label: shortLabel(exposure.ServiceLabel(exposure.PortRow{Service: r.Service, Ident: r.Ident})), Identified: r.Ident}
+			evs = append(evs, events.Event{Name: response.EventPortOpened, Data: p})
+		}
+		// one write: the reader's place moves with the events it writes (Claim), so a scan handed again announces its ports once
+		return d.DB.Write(ctx, func(tx *sql.Tx) error {
+			if ok, err := events.Claim(ctx, tx); err != nil || !ok {
 				return err
 			}
-		}
-		return nil
+			for _, e := range evs {
+				if err := d.Bus.AddTx(ctx, tx, e); err != nil {
+					return err
+				}
+			}
+			return nil
+		})
 	}
 }
 

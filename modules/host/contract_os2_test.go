@@ -18,6 +18,7 @@ import (
 	vexec "github.com/knt048/vedette/core/exec"
 	"github.com/knt048/vedette/host/api"
 	"github.com/knt048/vedette/host/ops"
+	"github.com/knt048/vedette/host/ops/opstest"
 	"github.com/knt048/vedette/host/server"
 )
 
@@ -150,45 +151,158 @@ func (n *noteRecorder) text() string {
 	return strings.Join(n.notes, "\n")
 }
 
-func TestContract_Restore_ACutShortRestoreIsPutBackAtStart(t *testing.T) {
+// A host that dies in the middle of backup.restore finishes it at its next start, by the phase restore.json records.
+// Core's own unit is After=vedette-host, so Start only stops core and moves files; core is started after READY.
+func TestContract_Restore_ACutShortRestoreIsFinishedAtStartByItsPhase(t *testing.T) {
 	t.Parallel()
-	for _, coreRunning := range []bool{false, true} {
-		name := map[bool]string{false: "core stopped: previous state is put back", true: "core running: nothing is touched"}[coreRunning]
+	aside := func(name string) string { return name + ".pre-restore" }
+	type tc struct {
+		phase       string
+		coreRunning bool
+		seed        func(t *testing.T, e *sysEnv) // core's data as the host left it
+		check       func(t *testing.T, e *sysEnv, notes string)
+	}
+	write := func(t *testing.T, e *sysEnv, name, content string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(e.m.CoreData, name), []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	there := func(e *sysEnv, name string) bool {
+		_, err := os.Lstat(filepath.Join(e.m.CoreData, name))
+		return err == nil
+	}
+	cases := map[string]tc{
+		"stopped before anything moved: core is started on its own files": {
+			phase: "stopping",
+			seed:  func(_ *testing.T, e *sysEnv) { e.m.WriteDB("db: as core was stopped") },
+			check: func(t *testing.T, e *sysEnv, notes string) {
+				if e.m.DB() != "db: as core was stopped" || !strings.Contains(notes, `"action":"none"`) {
+					t.Fatalf("database %q, audit %s", e.m.DB(), notes)
+				}
+			},
+		},
+		"half swapped while core runs the restored data: the files set aside come back": {
+			phase: "swapping", coreRunning: true,
+			seed: func(t *testing.T, e *sysEnv) {
+				write(t, e, aside("vedette.db"), "db: as core was stopped, with what it wrote after the snapshot")
+				write(t, e, aside("vedette.db-wal"), "the log core was stopped with")
+				e.m.WriteDB("db: half-restored")
+				write(t, e, "vedette.db-shm", "an index of the restored data")
+			},
+			check: func(t *testing.T, e *sysEnv, notes string) {
+				if e.m.DB() != "db: as core was stopped, with what it wrote after the snapshot" || !strings.Contains(notes, `"action":"reverted"`) {
+					t.Fatalf("database %q, audit %s", e.m.DB(), notes)
+				}
+				if b, _ := os.ReadFile(filepath.Join(e.m.CoreData, "vedette.db-wal")); string(b) != "the log core was stopped with" {
+					t.Errorf("wal %q", b)
+				}
+				if there(e, "vedette.db-shm") || there(e, aside("vedette.db")) || there(e, aside("vedette.db-wal")) {
+					t.Error("a file of the restored data or a file set aside is left")
+				}
+			},
+		},
+		"core healthy on the restored data: the files set aside become the pre_restore backup": {
+			phase: "packing", coreRunning: true,
+			seed: func(t *testing.T, e *sysEnv) {
+				write(t, e, aside("vedette.db"), "db: as core was stopped")
+				e.m.WriteDB("db: restored")
+			},
+			check: func(t *testing.T, e *sysEnv, notes string) {
+				if e.m.DB() != "db: restored" || there(e, aside("vedette.db")) || !strings.Contains(notes, `"action":"packed"`) {
+					t.Fatalf("database %q, audit %s", e.m.DB(), notes)
+				}
+				bl, _ := e.h.Client.StateBackups(context.Background())
+				if len(bl.Backups) != 1 || bl.Backups[0].Kind != "pre_restore" {
+					t.Fatalf("backups %+v", bl)
+				}
+				if got := readBackupFiles(t, e, bl.Backups[0].BackupID); string(got["vedette.db"]) != "db: as core was stopped" || string(got["vedette.key"]) != opstest.Key {
+					t.Fatalf("pre_restore holds %q / %q", got["vedette.db"], got["vedette.key"])
+				}
+			},
+		},
+		"core was killed and left a log with content: no backup is packed from the database alone": {
+			phase: "packing", coreRunning: true,
+			seed: func(t *testing.T, e *sysEnv) {
+				write(t, e, aside("vedette.db"), "db: as core was stopped")
+				write(t, e, aside("vedette.db-wal"), "frames not yet in the database")
+				e.m.WriteDB("db: restored")
+			},
+			check: func(t *testing.T, e *sysEnv, notes string) {
+				if bl, _ := e.h.Client.StateBackups(context.Background()); len(bl.Backups) != 0 {
+					t.Fatalf("a backup was packed without the log: %+v", bl)
+				}
+				if !there(e, aside("vedette.db")) || !there(e, aside("vedette.db-wal")) || !strings.Contains(notes, "pre_restore_not_saved") {
+					t.Fatalf("the files set aside were dropped, or no audit line: %s", notes)
+				}
+			},
+		},
+	}
+	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			e := startSys(t)
 			e.restoreRules()
-			// The state the host was in before it died: pre_restore holds "first", the live database is half replaced.
-			pre := result[api.BackupResult](t, e.ok(t, "backup.create", api.BackupCreateArgs{Snapshot: e.snap(), Kind: "pre_restore", IncludeSecrets: true}))
-			e.m.WriteDB("db: half-restored")
-			marker, _ := json.Marshal(map[string]any{"pre_restore_backup_id": pre.BackupID, "backup_id": strings.Repeat("a", 32), "started_at": e.clock.Now()})
+			c.seed(t, e)
+			var names []string
+			for _, n := range []string{"vedette.db", "vedette.db-wal"} {
+				if there(e, aside(n)) {
+					names = append(names, n)
+				}
+			}
+			marker, _ := json.Marshal(map[string]any{"backup_id": strings.Repeat("a", 32), "started_at": e.clock.Now(), "phase": c.phase, "aside": names, "db_schema": opstest.Schema, "run_id": "rn_0123456789abcdef"})
 			if err := os.WriteFile(filepath.Join(e.m.State, "restore.json"), marker, 0o600); err != nil {
 				t.Fatal(err)
 			}
-			if !coreRunning {
+			if !c.coreRunning {
 				e.m.Mark("stopped", true) // is-active answers inactive until a start
 			}
 			rec := &noteRecorder{}
 			o2 := e.m.Ops(e.clock.Now, func(_ *ops.Config, d *ops.Deps) { d.AfterFunc = (&fakeTimers{}).after })
 			o2.Start(context.Background(), rec)
 			defer o2.Close()
+			if slices.Contains(systemctlVerbs(e), "start") {
+				t.Fatal("core was started before READY: its unit waits for the host")
+			}
+			if c.phase == "swapping" && !slices.Contains(systemctlVerbs(e), "stop") {
+				t.Fatal("the files were put back while core was not stopped")
+			}
+			o2.AfterReady(context.Background(), e.h.Server)
 			if _, err := os.Stat(filepath.Join(e.m.State, "restore.json")); err == nil {
 				t.Error("the marker is still there")
 			}
-			notes := e.m.DB()
-			if coreRunning {
-				if notes != "db: half-restored" || !strings.Contains(rec.text(), `"action":"none"`) {
-					t.Fatalf("database %q, audit %s", notes, rec.text())
-				}
-				return
+			if started := slices.Contains(systemctlVerbs(e), "start"); started != (c.phase != "packing") {
+				t.Errorf("core started after READY: %t (verbs %v)", started, systemctlVerbs(e))
 			}
-			if notes != "db: first" || !strings.Contains(rec.text(), "restore_interrupted") || !strings.Contains(rec.text(), `"action":"reverted"`) {
-				t.Fatalf("database %q, audit %s", notes, rec.text())
-			}
-			if !slices.Contains(systemctlVerbs(e), "start") {
-				t.Error("core was not started again")
-			}
+			c.check(t, e, rec.text())
 		})
+	}
+}
+
+// A put-back cut short by a second crash is finished by the next start: every step can be repeated.
+func TestContract_Restore_APutBackCutShortIsFinishedByTheNextStart(t *testing.T) {
+	t.Parallel()
+	e := startSys(t)
+	e.restoreRules()
+	// The database was already renamed back by the first recovery; its log was not.
+	e.m.WriteDB("db: as core was stopped")
+	if err := os.WriteFile(filepath.Join(e.m.CoreData, "vedette.db-wal.pre-restore"), []byte("its log"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(e.m.CoreData, "vedette.db-wal"), []byte("the restored data's log"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	marker, _ := json.Marshal(map[string]any{"backup_id": strings.Repeat("a", 32), "started_at": e.clock.Now(), "phase": "swapping", "aside": []string{"vedette.db", "vedette.db-wal"}})
+	if err := os.WriteFile(filepath.Join(e.m.State, "restore.json"), marker, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	e.m.Mark("stopped", true)
+	o2 := e.m.Ops(e.clock.Now, func(_ *ops.Config, d *ops.Deps) { d.AfterFunc = (&fakeTimers{}).after })
+	o2.Start(context.Background(), &noteRecorder{})
+	defer o2.Close()
+	o2.AfterReady(context.Background(), e.h.Server)
+	if b, _ := os.ReadFile(filepath.Join(e.m.CoreData, "vedette.db-wal")); e.m.DB() != "db: as core was stopped" || string(b) != "its log" {
+		t.Fatalf("db %q wal %q", e.m.DB(), b)
 	}
 }
 

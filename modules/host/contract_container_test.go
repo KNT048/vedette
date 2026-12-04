@@ -71,7 +71,7 @@ func startCtr(t *testing.T, muts ...mut) *ctrEnv {
 func (e *ctrEnv) ctl() []string {
 	var out []string
 	for _, c := range e.m.Calls("systemctl") {
-		if c[0] == "is-active" {
+		if c[0] == "is-active" || c[0] == "reset-failed" { // looks and the start-limit clear before a start: not changes
 			continue
 		}
 		out = append(out, strings.TrimSpace(strings.Join(c, " ")))
@@ -160,7 +160,7 @@ func TestContract_Container_StartWritesTheUnitReloadsRestartsAndWaitsForHealth(t
 		t.Error("the journal was left behind")
 	}
 	// The journal existed while systemd was reloaded and restarted.
-	if j := e.m.CallsWithJournal(); !slices.Equal(j, []string{"daemon-reload", "restart vedette-honeypot.service"}) {
+	if j := e.m.CallsWithJournal(); !slices.Equal(j, []string{"daemon-reload", "reset-failed vedette-honeypot.service", "restart vedette-honeypot.service"}) {
 		t.Errorf("calls made while the journal existed: %v", j)
 	}
 	if !e.m.IsRunning(api.ServiceHoneypot) {

@@ -3,7 +3,7 @@ package notify_test
 import (
 	"context"
 	"fmt"
-	"log/slog"
+	"sync"
 	"testing"
 	"time"
 
@@ -42,7 +42,7 @@ func created(id, cve string) findings.CreatedEvent {
 // so nothing can leak after a restart, a quiet-hours end or a slow job. The same event without the marker is one notice.
 func TestBaselineContextSendsNothingAndQueuesNothing(t *testing.T) {
 	e, pub := baselineEnv(t)
-	marked := notify.WithBaseline(e.ctx())
+	marked := events.WithBaseline(e.ctx())
 	for i := range 5 {
 		pub(marked, notify.EventFindingCreated, created(fmt.Sprintf("f-%d", i), fmt.Sprintf("CVE-2026-50%d", i)))
 	}
@@ -72,7 +72,7 @@ func TestFindingCreatedWithoutTheMarkerIsOneNotice(t *testing.T) {
 func TestBaselineThenARealFinding(t *testing.T) {
 	e, pub := baselineEnv(t)
 	pub(e.ctx(), feeds.EventSyncBaseline, feeds.SyncBaselineEvent{Source: "cisa-kev", Count: 1200}) // notify may see it directly
-	pub(notify.WithBaseline(e.ctx()), notify.EventFindingCreated, created("f-0", "CVE-2026-500"))
+	pub(events.WithBaseline(e.ctx()), notify.EventFindingCreated, created("f-0", "CVE-2026-500"))
 	e.flush()
 	if e.net.total() != 0 || e.count(`SELECT COUNT(*) FROM notify_pending`) != 0 {
 		t.Fatalf("the baseline sent %d messages", e.net.total())
@@ -84,43 +84,29 @@ func TestBaselineThenARealFinding(t *testing.T) {
 	}
 }
 
-func TestIsBaseline(t *testing.T) {
-	ctx := t.Context()
-	if notify.IsBaseline(ctx) {
-		t.Fatal("a plain context is not a baseline")
-	}
-	m := notify.WithBaseline(ctx)
-	type k struct{}
-	derived, cancel := context.WithTimeout(context.WithValue(context.WithoutCancel(m), k{}, 1), time.Minute)
-	defer cancel()
-	if !notify.IsBaseline(m) || !notify.IsBaseline(derived) {
-		t.Fatal("the marker must survive the contexts the chain derives")
-	}
-	if notify.IsBaseline(context.WithValue(ctx, k{}, 1)) {
-		t.Fatal("an unrelated value is not the marker")
-	}
-}
-
-// The marker reaches every handler of an event, whichever subscribed first, and an unmarked publish reaches none.
-func TestIsBaselineInEitherHandlerOrder(t *testing.T) {
-	bus := events.NewBus(slog.New(slog.DiscardHandler))
+// The marker travels in the event log to every subscriber of the event, and an unmarked publish reaches none marked.
+func TestIsBaselineInEveryHandler(t *testing.T) {
+	var mu sync.Mutex
 	var before, after []bool
-	bus.Subscribe("findings.finding.created", func(ctx context.Context, _ events.Event) error {
-		before = append(before, notify.IsBaseline(ctx))
-		return nil
-	})
-	// the notify handler sits in the middle
-	e := newEnv(t, func(c *notify.Config) { c.Bus = bus })
-	e.svc.Subscribe(bus)
-	bus.Subscribe("findings.finding.created", func(ctx context.Context, _ events.Event) error {
-		after = append(after, notify.IsBaseline(ctx))
-		return nil
-	})
-	for _, c := range []context.Context{notify.WithBaseline(t.Context()), t.Context()} {
-		if err := bus.Publish(c, events.Event{Name: "findings.finding.created", Data: created("f-x", "CVE-2026-1")}); err != nil {
+	rec := func(into *[]bool) events.Handler {
+		return func(ctx context.Context, _ events.Event) error {
+			mu.Lock()
+			defer mu.Unlock()
+			*into = append(*into, events.IsBaseline(ctx))
+			return nil
+		}
+	}
+	e := newEnv(t)
+	e.bus.on([]string{"findings.finding.created"}, rec(&before))
+	e.svc.Subscribe(e.bus)
+	e.bus.on([]string{"findings.finding.created"}, rec(&after))
+	for _, c := range []context.Context{events.WithBaseline(t.Context()), t.Context()} {
+		if err := e.bus.Publish(c, events.Event{Name: "findings.finding.created", Data: created("f-x", "CVE-2026-1")}); err != nil {
 			t.Fatal(err)
 		}
 	}
+	mu.Lock()
+	defer mu.Unlock()
 	if fmt.Sprint(before) != "[true false]" || fmt.Sprint(after) != "[true false]" {
 		t.Fatalf("before %v, after %v", before, after)
 	}

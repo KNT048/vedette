@@ -222,7 +222,7 @@ func (m *Manager) Start(ctx context.Context) error {
 		return errors.New("run: Start called twice or after Close")
 	}
 	m.started = true
-	m.base, m.stop = context.WithCancelCause(context.WithoutCancel(ctx))
+	m.base, m.stop = context.WithCancelCause(store.Detach(ctx))
 	m.mu.Unlock()
 	if err := m.Recover(ctx); err != nil {
 		return err

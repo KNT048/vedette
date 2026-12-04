@@ -155,6 +155,52 @@ func (f *fakeFindings) List(_ context.Context, assetID string) ([]FindingRef, er
 	return out, nil
 }
 
+func (f *fakeFindings) OpenFindingsOfCVE(_ context.Context, cve string) ([]FindingRef, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.lists++
+	var out []FindingRef
+	for _, r := range f.list {
+		if r.CVE == cve && (r.Status == "suspected" || r.Status == "confirmed") {
+			out = append(out, r)
+		}
+	}
+	return out, nil
+}
+
+func (f *fakeFindings) FindingIDsOfCVE(_ context.Context, cve string) ([]string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.lists++
+	var out []string
+	for _, r := range f.list {
+		if r.CVE == cve {
+			out = append(out, r.ID)
+		}
+	}
+	return out, nil
+}
+
+func (f *fakeFindings) CheckCounts(context.Context) ([]CheckRow, map[string]int, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.lists++
+	open := map[string]int{}
+	seen := map[string]bool{}
+	var out []CheckRow
+	for _, r := range f.list {
+		if r.Status == "confirmed" || r.Status == "suspected" {
+			open[r.AssetID]++
+		}
+		if dismissed(r.Status) || seen[r.AssetID+"|"+r.CVE] {
+			continue
+		}
+		seen[r.AssetID+"|"+r.CVE] = true
+		out = append(out, CheckRow{AssetID: r.AssetID, CVE: r.CVE, Suspected: r.Status == "suspected"})
+	}
+	return out, open, nil
+}
+
 func (f *fakeFindings) ConfirmFromScan(_ context.Context, assetID, cve string, ev Evidence) (string, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()

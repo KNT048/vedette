@@ -82,15 +82,15 @@ func TestKEVReads_DetailAndAgentReportReadTheListOnce(t *testing.T) {
 	e.ev.reset()
 	list = append(list, pkg(n, "1.0")) // a new package with an exploited CVE
 	added := report(list)
-	if got := matchedCVEs(e); !slices.Equal(got, []string{"CVE-2026-0600"}) {
-		t.Fatalf("match events after a new package: %v", got)
+	if got := len(e.ev.named(inventory.EventSoftwareChanged)); got != 1 {
+		t.Fatalf("%d software events after a new package, want 1", got)
 	}
 
 	e.ev.reset()
 	list[n-1] = pkg(n-1, "1.1") // a version update only: the keys stay, the device is matched again
 	updated := report(list)
-	if got := matchedCVEs(e); len(got) != 1 {
-		t.Fatalf("match events after a version update: %v", got)
+	if got := len(e.ev.named(inventory.EventSoftwareChanged)); got != 1 {
+		t.Fatalf("%d software events after a version update, want 1 (the keys stay, the device is matched again)", got)
 	}
 
 	t.Logf("exploited-list reads with %d lines: first report %d, device page %d, report with a new package %d, version update %d",
@@ -99,14 +99,4 @@ func TestKEVReads_DetailAndAgentReportReadTheListOnce(t *testing.T) {
 		t.Errorf("the exploited list was read per line or per key set: first report %d, device page %d, new package %d, version update %d (want at most 1 each)",
 			first, detailReads, added, updated)
 	}
-}
-
-// matchedCVEs lists the CVEs of the match events published since the last reset.
-func matchedCVEs(e *env) []string {
-	var out []string
-	for _, ev := range e.ev.named(inventory.EventMatchChanged) {
-		out = append(out, ev.Data.(inventory.MatchEvent).CVE)
-	}
-	slices.Sort(out)
-	return out
 }

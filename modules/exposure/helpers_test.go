@@ -2,6 +2,7 @@ package exposure
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"log/slog"
 	"net/netip"
@@ -124,15 +125,19 @@ func (r *fakeRunner) Scan(_ context.Context, st ScanTarget) (Content, error) {
 	return r.content, r.err
 }
 
+// fakePub keeps the events of committed writes, as the event log announces them.
 type fakePub struct {
 	mu  sync.Mutex
+	db  *store.DB
 	got []events.Event
 }
 
-func (p *fakePub) Publish(_ context.Context, e events.Event) error {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	p.got = append(p.got, e)
+func (p *fakePub) AddTx(_ context.Context, tx *sql.Tx, e events.Event) error {
+	p.db.AfterCommit(tx, func() {
+		p.mu.Lock()
+		defer p.mu.Unlock()
+		p.got = append(p.got, e)
+	})
 	return nil
 }
 
@@ -162,7 +167,7 @@ type env struct {
 func newEnv(t *testing.T) *env {
 	t.Helper()
 	db := newDB(t)
-	e := &env{t: t, db: db, clock: &fakeClock{now: t0}, prober: &fakeProber{ips: []string{ipA}}, dns: &fakeResolver{txt: map[string][]string{}}, pub: &fakePub{}}
+	e := &env{t: t, db: db, clock: &fakeClock{now: t0}, prober: &fakeProber{ips: []string{ipA}}, dns: &fakeResolver{txt: map[string][]string{}}, pub: &fakePub{db: db}}
 	sched, err := schedule.New(schedule.Config{DB: db, Clock: e.clock.Now})
 	if err != nil {
 		t.Fatal(err)

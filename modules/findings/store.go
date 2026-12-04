@@ -251,9 +251,18 @@ func selectFindings(ctx context.Context, q querier, whereOrder string, args ...a
 	return out, nil
 }
 
-// findingsOf returns the findings of one device, or of every device when assetID is "".
+// findingsOf returns the findings of one device.
 func findingsOf(ctx context.Context, q querier, assetID string) ([]Finding, error) {
-	return queryFindings(ctx, q, eqOrAll("asset_id", "?1", assetID), assetID)
+	if assetID == "" {
+		return nil, errNoDevice
+	}
+	return queryFindings(ctx, q, "asset_id = ?1", assetID)
+}
+
+// allFindings returns every finding of the box, every state. Only the passes that rate or judge every device read it
+// (TestWholeTableReadsAreNamed lists them); a reader that needs one CVE or a count has a narrow read in narrowreads.go.
+func allFindings(ctx context.Context, q querier) ([]Finding, error) {
+	return queryFindings(ctx, q, "1 = 1")
 }
 
 // eqOrAll is the condition "col = param" when v is set, else one that holds for every row ("param = ”", which keeps the parameter

@@ -293,7 +293,7 @@ func (h *OSHandlers) act(ctx context.Context, c caller, admin bool, action, targ
 		if ae, ok := apierr.As(err); ok {
 			code = ae.Code
 		}
-		fctx := context.WithoutCancel(ctx) // the failure of a cancelled request is still worth its row
+		fctx := store.Detach(ctx) // the failure of a cancelled request is still worth its row
 		if rerr := h.record(fctx, c, false, action+"_failed", target, code); rerr != nil {
 			h.log.ErrorContext(ctx, "core: could not audit a failed host call", "action", action, "error", rerr)
 		}
@@ -596,7 +596,7 @@ func (h *OSHandlers) CorePostCoreUpdatesOsInstall(ctx context.Context, req *oas.
 		meta:    osRunMeta{RunID: run.RunID, Scope: scope, User: c.Email, Snapshot: snap.ID},
 		started: run.StartedAt, status: run.Status, lines: []string{},
 	}
-	wctx := context.WithoutCancel(ctx) // the run is going: its record is written even when the caller left
+	wctx := store.Detach(ctx) // the run is going: its record is written even when the caller left
 	if err := h.db.Write(wctx, func(tx *sql.Tx) error { return h.putSetting(wctx, tx, keyOSRun, rs.meta, c.Email) }); err != nil {
 		h.log.ErrorContext(ctx, "core: could not store the install run", "run", run.RunID, "error", err) // the run goes on; the host holds the record
 	}
@@ -920,7 +920,7 @@ func (h *OSHandlers) downloadBackup(ctx context.Context, password string) (io.Re
 	}
 	// From here the backup exists on the box: a failure to hand it over is its own audit row.
 	failed := func(code string, err error) (io.Reader, error) {
-		if rerr := h.record(context.WithoutCancel(ctx), c, false, "data.backup_failed", "backup", code); rerr != nil {
+		if rerr := h.record(store.Detach(ctx), c, false, "data.backup_failed", "backup", code); rerr != nil {
 			h.log.ErrorContext(ctx, "core: could not audit a failed download", "error", rerr)
 		}
 		return nil, err
@@ -1071,7 +1071,7 @@ func (h *OSHandlers) recoverRun(ctx context.Context, err error, command, request
 	if errors.As(err, &he) || errors.Is(err, client.ErrDenied) || errors.Is(err, fs.ErrNotExist) {
 		return api.Run{}, false, true // an answer, or no socket at all: the command was not taken
 	}
-	lctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
+	lctx, cancel := context.WithTimeout(store.Detach(ctx), 30*time.Second)
 	defer cancel()
 	runs, lerr := h.host.ListRuns(lctx, listRunsWindow)
 	if lerr != nil {

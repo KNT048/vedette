@@ -125,27 +125,6 @@ func fullVersion(v string) bool {
 	return ok && e.Release != "" && strings.HasPrefix(v, e.Epoch+":")
 }
 
-// deviceKeys lists the distinct match keys of the software of a device that counts for matching (matchedLine): present, not a guess
-// the device does not show.
-func deviceKeys(ctx context.Context, q querier, assetID string) ([]string, error) {
-	rows, err := q.QueryContext(ctx, `SELECT DISTINCT s.product_key, `+guessLine+` FROM inv_software s WHERE s.asset_id = ? AND `+liveSW, assetID)
-	if err != nil {
-		return nil, fmt.Errorf("inventory: read match keys: %w", err)
-	}
-	defer func() { _ = rows.Close() }()
-	var keys []string
-	for rows.Next() {
-		var k string
-		var guess bool
-		if err := rows.Scan(&k, &guess); err != nil {
-			return nil, fmt.Errorf("inventory: read match keys: %w", err)
-		}
-		keys = append(keys, matchKeys(k, guess)...)
-	}
-	slices.Sort(keys)
-	return slices.Compact(keys), rows.Err()
-}
-
 // packaged is the stored flag of a reading (MK-2): only an agent reads a package database; a sensor's claim is not stored.
 func packaged(it SoftwareItem, source string) bool {
 	return it.Packaged && agentSource(source)
@@ -157,43 +136,6 @@ func pkgOf(it SoftwareItem, source string) (version, src string) {
 		return "", ""
 	}
 	return it.PkgVersion, it.PkgSource
-}
-
-// matchEvents is run after the commit: the CVEs of the keys after the change that were not matched before
-// become inventory.match.changed events, basis "product" (KEV has no affected ranges, and only a scan confirms).
-func (s *Service) matchEvents(assetID string, before, after []string) func(context.Context) []Event {
-	return s.matchAfter(assetID, before, after, false)
-}
-
-// matchAfter is matchEvents; with rematch it adds one match event naming the device's first CVE after the change, for a device whose
-// versions changed (a package update, a person's version): findings matches the whole device again on it. The exploited lists are
-// read once for both.
-func (s *Service) matchAfter(assetID string, before, after []string, rematch bool) func(context.Context) []Event {
-	return func(ctx context.Context) []Event {
-		changed := !slices.Equal(before, after)
-		if s.kev == nil || !changed && !rematch {
-			return nil
-		}
-		cves, err := s.kevIndex(ctx)
-		if err != nil {
-			s.log.WarnContext(ctx, "inventory: KEV match failed", "asset", assetID, "error", err)
-			return nil
-		}
-		now := cves(after)
-		var out []Event
-		if changed {
-			was := cves(before)
-			for _, cve := range slices.Compact(slices.Sorted(slices.Values(now))) {
-				if !slices.Contains(was, cve) {
-					out = append(out, Event{Name: EventMatchChanged, Data: MatchEvent{AssetID: assetID, CVE: cve, Basis: "product"}})
-				}
-			}
-		}
-		if rematch && len(now) > 0 {
-			out = append(out, Event{Name: EventMatchChanged, Data: MatchEvent{AssetID: assetID, CVE: slices.Min(now), Basis: "product"}})
-		}
-		return out
-	}
 }
 
 // listed is one item of a list as it lands: its line, its reading and what the source sent of it; for an agent's list, its build
@@ -327,10 +269,6 @@ func installInstance(inst string, r Reading) string {
 // change touched is settled. Readings of other sources are not touched, nor those the source read at another address of the device
 // (addr: "" for the main address, else the id of the other address a scan read, INV-57).
 func (s *Service) replaceSoftwareTx(ctx context.Context, tx *sql.Tx, o *outbox, assetID string, items []SoftwareItem, source string, scope []string, seenAt, addr string) error {
-	before, err := deviceKeys(ctx, tx, assetID)
-	if err != nil {
-		return err
-	}
 	touched := map[string]bool{}
 	agent := agentSource(source)
 	changed, released := false, false
@@ -537,13 +475,8 @@ func (s *Service) replaceSoftwareTx(ctx context.Context, tx *sql.Tx, o *outbox, 
 	if moved {
 		o.add(EventAssetUpdated, AssetEvent{AssetID: assetID})
 	}
-	after, err := deviceKeys(ctx, tx, assetID)
-	if err != nil {
-		return err
-	}
 	o.add(EventSoftwareChanged, AssetEvent{AssetID: assetID})
 	// the keys did not change but a version did: matchEvents says nothing, so the device is matched again
-	o.after = append(o.after, s.matchAfter(assetID, before, after, released && slices.Equal(before, after)))
 	return nil
 }
 

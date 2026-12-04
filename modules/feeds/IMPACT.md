@@ -28,7 +28,7 @@ What else to check when you change part of this module. Signatures and behaviour
 | Indicator confidence (`Source.Weight`, `LevelInURL`, `C2`, `IOCConfidence`, the rating in `IOCLookup`) | the severity of logs' bad-address incidents and of the SIEM `ioc.hit` record (`cmd/vedette/logsioc.go` `listingOf` → `logs.Listing.Severity`: critical for C2, high from 0.5, medium below) and so which ones the default alert triggers send; response rules and templates on the hit's `confidence` (`gte 0.8`, `gte 0.9`); the search `score`. `TestBadAddressSeverityOverTheBuiltinLists` (cmd/vedette) holds the severity distribution over the built-in lists. |
 | How VulnCheck KEV is read (`VulnCheckPageURL`, `buildVulnCheck`, `vulnCheckMaxPage`) | `PRIVACY.md` flow 1 and `THIRD_PARTY_NOTICES.md` (both name the request); `TestVulnCheckPull_ReadsAListOfMoreThanSixtyPages`, `TestVulnCheckPull_FailsClosedWhenTheListIsNotComplete`. |
 | `KevVulns`, `IsStale`, `DisplayOf` | the weekly report (`cmd/vedette/reports.go`). |
-| `feeds.Inventory`, `DistroLister`, `PlatformChecker`, `TxSettler` | the adapter `feedsInventory` in `cmd/vedette/wiring.go`. |
+| `feeds.Inventory`, `DistroLister`, `PlatformChecker` (the inventory writes the event of a declared device in feeds' transaction) | the adapter `feedsInventory` in `cmd/vedette/wiring.go`. |
 | Which distribution rows a pull keeps (`DistroWant` and its `EveryRelease`/`Since`, `distroKeep`, `distro_packages`) or when it pulls again (`distroBehind`, `distroPartial`) | findings' verdicts of distribution packages and the causes it names for the rest (`modules/findings/distro.go` `distroVerdict`, `distroSilence`; the coverage of Settings → Diagnostics); the peak memory of the ubuntu-vex and ubuntu-osv pulls (logged with each pull); `TestDistroPullRunsAgainWhenTheWindowAppears`, `TestDistroPullKeepsTierRowsOfTheDevicesPackages`; the rows of other releases are what findings' rule of a release published after every fix reads (`releasedAfterFix`): dropping them leaves such pairs undecided. |
 | Windows release data (`winrel.go`, `LearnWindowsReleases`) | `core/winrel`, which decides Windows patch levels for findings. |
 | The pull lanes or the pull decision (`lanes.go`: `heavyRank`, `dueNow`, requests; `readiness.go`: `feedState`, `FetchAll`, `Readiness`, `mustLoad`, `backgroundFeeds`) | the Feeds page's states and Fetch all, the first-run "Load data" step and the readiness panel of Findings and Home (`web/src/features/feeds`), the job names `pull`/`pull-heavy` that `cmd/vedette` wakes (`alpineWake` in `wiring.go` for the statedOnly feeds, `feeds.go`). |
@@ -45,3 +45,7 @@ What else to check when you change part of this module. Signatures and behaviour
 
 Routes and both pull jobs stop; tables stay. Findings keep matching against what is stored, with no new exploited entries or ranges.
 Logs stops getting new indicators. Nothing else fails.
+
+## Modifying: the module's events (core/events, the event log)
+
+- `Publisher` is `Publish(ctx, ...events.Event)` (the event log). `TxSettler` is gone: the inventory writes the event of a declared device in feeds' transaction. The feeds events are read as hints (`inventory.rematch`, reconciled by `findings/reconcile`).

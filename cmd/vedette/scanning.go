@@ -176,7 +176,6 @@ func (s scanningSafety) AddExclusion(ctx context.Context, actor, entry string) (
 // scanChecksInv is the inventory's writer of the shared checks (inventory.Service).
 type scanChecksInv interface {
 	SaveChecks(ctx context.Context, tx *sql.Tx, actor string, in inventory.ChecksInput) error
-	Settle(ctx context.Context, tx *sql.Tx, committed bool)
 }
 
 // Checks implements scan.SharedChecks.
@@ -200,13 +199,6 @@ func (s scanInventory) SaveChecks(ctx context.Context, tx *sql.Tx, user string, 
 	}
 	in := inventory.ChecksInput{Days: c.Window.Days, From: c.Window.From, To: c.Window.To, CheckRate: c.Rate, Exclusions: c.Exclusions, Version: c.Version}
 	return w.SaveChecks(ctx, tx, user, in)
-}
-
-// Settle implements scan.SharedChecks.
-func (s scanInventory) Settle(ctx context.Context, tx *sql.Tx, committed bool) {
-	if w, ok := s.inv.(scanChecksInv); ok {
-		w.Settle(ctx, tx, committed)
-	}
 }
 
 // ---- the engines ----

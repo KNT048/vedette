@@ -70,7 +70,7 @@ func (s *Service) Purge(ctx context.Context) (res PurgeResult, err error) {
 			s.afterStart()
 		}
 		defer func() {
-			actx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+			actx, cancel := context.WithTimeout(store.Detach(ctx), 10*time.Second)
 			defer cancel()
 			aerr := s.cfg.Config.Write(actx, func(tx *sql.Tx) error {
 				return s.cfg.Audit.Append(actx, tx, audit.Entry{User: "system", Action: "logs.purge", Target: "logs",
@@ -312,6 +312,9 @@ func (s *Service) pass(ctx context.Context) {
 	s.lastStart = s.now() // a failed pass counts too: a failing disk is not retried more than once a purgeGap
 	if _, err := s.Purge(ctx); err != nil && ctx.Err() == nil {
 		s.cfg.Log.WarnContext(ctx, "logs: the purge failed", "err", err)
+	}
+	if s.cfg.Events != nil {
+		s.relayKept(ctx) // announcements that failed, when no new batch came to carry them
 	}
 }
 

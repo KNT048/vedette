@@ -13,6 +13,7 @@ import (
 
 	"github.com/knt048/vedette/core/progress"
 	corerun "github.com/knt048/vedette/core/run"
+	"github.com/knt048/vedette/core/store"
 )
 
 // The steps of a scan as its run page lists them (INV-29, INV-30). Every step of the plan is added queued as soon as the plan is
@@ -230,7 +231,7 @@ func runStepsOf(ctx context.Context) *runSteps {
 
 // wctx is a context for one write that outlives a stop of the run: the step must say how it ended.
 func wctx(ctx context.Context) (context.Context, context.CancelFunc) {
-	return context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+	return context.WithTimeout(store.Detach(ctx), 10*time.Second)
 }
 
 func (rs *runSteps) warn(ctx context.Context, what string, err error) {

@@ -347,15 +347,13 @@ func (s *Service) matchedCVE(ctx context.Context, v RunView, cve string) (bool, 
 	if s.cfg.Findings == nil {
 		return v.Matched > 0, nil
 	}
-	fs, err := s.cfg.Findings.List(ctx, "")
+	ids, err := s.cfg.Findings.FindingIDsOfCVE(ctx, cve)
 	if err != nil {
 		return false, fmt.Errorf("scan: reading the findings: %w", err)
 	}
 	of := map[string]bool{}
-	for _, f := range fs {
-		if f.CVE == cve {
-			of[f.ID] = true
-		}
+	for _, id := range ids {
+		of[id] = true
 	}
 	return slices.ContainsFunc(v.Results, func(r RunRow) bool {
 		return r.Result == "matched" && r.FindingID != nil && of[*r.FindingID]
@@ -376,7 +374,7 @@ func (s *Service) affected(ctx context.Context, st Settings, cve string) (ids, n
 	if s.cfg.Findings == nil {
 		return nil, nil, nil, Current{}, nil
 	}
-	fs, err := s.cfg.Findings.List(ctx, "")
+	fs, err := s.cfg.Findings.OpenFindingsOfCVE(ctx, cve)
 	if err != nil {
 		return nil, nil, nil, Current{}, fmt.Errorf("scan: reading the findings: %w", err)
 	}
@@ -387,7 +385,7 @@ func (s *Service) affected(ctx context.Context, st Settings, cve string) (ids, n
 	var cands []Device // in the order of the findings, each device once
 	seen := map[string]bool{}
 	for _, f := range fs {
-		if f.CVE != cve || (f.Status != "suspected" && f.Status != "confirmed") || seen[f.AssetID] {
+		if f.CVE != cve || (f.Status != "suspected" && f.Status != "confirmed") || seen[f.AssetID] { // the read is narrow already; kept as a guard
 			continue
 		}
 		if d, ok := devs[f.AssetID]; ok {

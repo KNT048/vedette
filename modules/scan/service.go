@@ -35,10 +35,8 @@ type Inventory interface {
 	VulnScanPolicies(ctx context.Context, assetIDs []string, explicit bool) (map[string]Decision, error)
 	// Checks reads the shared window, check rate and exclusions, the inventory's (INV-16, inventory INV-32): the one home of them.
 	Checks(ctx context.Context) (Checks, error)
-	// SaveChecks writes them inside tx, the transaction of PUT /scans/config; Settle is called once tx is over, with whether it
-	// committed (the inventory announces inventory.settings.changed then).
+	// SaveChecks writes them inside tx, the transaction of PUT /scans/config (the inventory announces inventory.settings.changed in it).
 	SaveChecks(ctx context.Context, tx *sql.Tx, user string, c Checks) error
-	Settle(ctx context.Context, tx *sql.Tx, committed bool)
 }
 
 // Config is what NewService needs. Only DB, Audit, Inventory and Log are required.
@@ -190,9 +188,7 @@ func (s *Service) SaveConfig(ctx context.Context, user string, p Patch) (ConfigV
 	if p.DangerousChecks != nil && *p.DangerousChecks {
 		return ConfigView{}, fmt.Errorf("scan: saving the settings: %w", ErrDangerousLocked)
 	}
-	var wtx *sql.Tx // the write transaction, for the inventory's Settle
 	err := s.cfg.DB.Write(ctx, func(tx *sql.Tx) error {
-		wtx = tx
 		cur, err := s.settings(ctx, tx)
 		if err != nil {
 			return err
@@ -220,9 +216,6 @@ func (s *Service) SaveConfig(ctx context.Context, user string, p Patch) (ConfigV
 		}
 		return s.cfg.Audit.Append(ctx, tx, audit.Entry{User: user, Action: "scan.config", Target: "scan", Detail: string(detail)})
 	})
-	if wtx != nil {
-		s.cfg.Inventory.Settle(ctx, wtx, err == nil)
-	}
 	if err != nil {
 		return ConfigView{}, fmt.Errorf("scan: saving the settings: %w", err)
 	}

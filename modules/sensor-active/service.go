@@ -453,7 +453,7 @@ func (s *Service) finishJob(ctx context.Context, id, status string, targets, new
 	if run.ShuttingDown(ctx) {
 		errText = "" // Vedette is stopping: the next start says the restart stopped it ("Stopped: Vedette restarted")
 	}
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), finishTimeout)
+	ctx, cancel := context.WithTimeout(store.Detach(ctx), finishTimeout)
 	defer cancel()
 	if x := execOf(ctx); x != nil && errText != "" {
 		lvl := run.Warn
@@ -778,7 +778,7 @@ func (s *Service) insertProbeFlags(ctx context.Context, runID string, kind nmapa
 }
 
 func (s *Service) finishProbe(ctx context.Context, id int64, result string) {
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), finishTimeout)
+	ctx, cancel := context.WithTimeout(store.Detach(ctx), finishTimeout)
 	defer cancel()
 	result = clipRunes(result, maxProbeResult) // a result never fails its own CHECK and leaves the row "started"
 	err := s.db.Write(ctx, func(tx *sql.Tx) error {
@@ -869,7 +869,7 @@ func (s *Service) knownMACs(ctx context.Context) (map[string]bool, error) {
 // an IP the inventory already has. Only the first entry for a target counts: one result can carry many for one address. known is the
 // MACs of the inventory and gains the MACs recorded here.
 func (s *Service) recordSweep(ctx context.Context, hosts []host, batch []netip.Addr, known map[string]bool) (map[netip.Addr]bool, error) {
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), finishTimeout)
+	ctx, cancel := context.WithTimeout(store.Detach(ctx), finishTimeout)
 	defer cancel()
 	var obs []observe.Observation
 	var claims []capture.Claim // the MACs new to the inventory
@@ -1113,7 +1113,7 @@ func (s *Service) scanDevice(ctx context.Context, assetID, reason string, all bo
 		// nmap finished: the gentle scan happened, whatever becomes of recording its results
 		var markErr error
 		if dec.FirstGentle {
-			markErr = s.inv.MarkFirstScan(context.WithoutCancel(ctx), assetID)
+			markErr = s.inv.MarkFirstScan(store.Detach(ctx), assetID)
 		}
 		err = errors.Join(markErr, s.recordDevice(ctx, id, assetID, asset.IP, hosts, recKind, extraFailed))
 	}
@@ -1163,7 +1163,7 @@ func weeklyAnswered(hosts []host, ip netip.Addr) error {
 // and the software of the ports its -sV follow-up read; a gentle scan (top 100, no -sV) and an Extra run that alone saw the device only add ports,
 // and never wipe what a normal scan found.
 func (s *Service) recordDevice(ctx context.Context, jobID, assetID string, ip netip.Addr, hosts []host, kind nmapargv.Kind, extraFailed bool) error {
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), finishTimeout)
+	ctx, cancel := context.WithTimeout(store.Detach(ctx), finishTimeout)
 	defer cancel()
 	i := slices.IndexFunc(hosts, func(h host) bool { return h.addr == ip })
 	if i < 0 {
@@ -1636,7 +1636,7 @@ func (s *Service) identifyOnce(ctx context.Context, assetID string, more bool) (
 	if err == nil {
 		var markErr error
 		if dec.FirstGentle && kind.IsGentle() {
-			markErr = s.inv.MarkFirstScan(context.WithoutCancel(ctx), assetID)
+			markErr = s.inv.MarkFirstScan(store.Detach(ctx), assetID)
 		}
 		err = errors.Join(markErr, s.recordDevice(ctx, id, assetID, asset.IP, hosts, recKind, extraFailed))
 	}
@@ -1845,7 +1845,7 @@ func (s *Service) dropRefused(ctx context.Context, assetID string) {
 	if err != nil && !errors.Is(err, ErrNotFound) {
 		return
 	}
-	s.dropWaiting(context.WithoutCancel(ctx), assetID, refusedWords(dec, err))
+	s.dropWaiting(store.Detach(ctx), assetID, refusedWords(dec, err))
 }
 
 // refusedWords is the stop reason of a waiting check whose device may no longer be checked: the rule that refuses it, in words, so the

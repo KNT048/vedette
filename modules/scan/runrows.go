@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/knt048/vedette/core/run"
+	"github.com/knt048/vedette/core/store"
 )
 
 // A vulnerability check keeps what it found as the items of its core_run (DB-DESIGN core_run_item). Four kinds of item, all
@@ -58,7 +59,7 @@ func splitLabel(label string) (name, ip string) {
 
 // record writes the rows of one device as items. The run may be stopping, so the write does not depend on the run's context.
 func (s *Service) record(ctx context.Context, x *run.Exec, rows []RunRow, ident *IdentRow) {
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), recordWriteTimeout)
+	ctx, cancel := context.WithTimeout(store.Detach(ctx), recordWriteTimeout)
 	defer cancel()
 	add := func(its ...run.Item) {
 		if err := x.AddItems(ctx, its...); err != nil {

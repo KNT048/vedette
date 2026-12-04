@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/knt048/vedette/core/run"
+	"github.com/knt048/vedette/core/store"
 )
 
 // ---- the window's driver: Tick, the queue of device checks, the sweep of the window ----
@@ -95,9 +96,17 @@ func (s *Service) refreshWaits(ctx context.Context, st Settings) {
 	var ids []string
 	for rows.Next() {
 		var id, w string
-		if rows.Scan(&id, &w) == nil && (w == waitTurn || w == waitWorker || w == waitWorkerBack || strings.HasPrefix(w, "the scan window")) {
+		if err := rows.Scan(&id, &w); err != nil {
+			_ = rows.Close()
+			return // the next tick reads the queue again
+		}
+		if w == waitTurn || w == waitWorker || w == waitWorkerBack || strings.HasPrefix(w, "the scan window") {
 			ids = append(ids, id)
 		}
+	}
+	if rows.Err() != nil { // a cut-short read is not the whole queue
+		_ = rows.Close()
+		return
 	}
 	if rows.Close() != nil || len(ids) == 0 {
 		return
@@ -236,10 +245,16 @@ func (s *Service) resumePersonsChecks(ctx context.Context) {
 	for rows.Next() {
 		var w waiting
 		var at string
-		if rows.Scan(&w.id, &at) == nil {
-			w.since, _ = time.Parse(time.RFC3339Nano, at)
-			ws = append(ws, w)
+		if err := rows.Scan(&w.id, &at); err != nil {
+			_ = rows.Close()
+			return // the next tick reads the queue again
 		}
+		w.since, _ = time.Parse(time.RFC3339Nano, at)
+		ws = append(ws, w)
+	}
+	if rows.Err() != nil { // a cut-short read is not every waiting check
+		_ = rows.Close()
+		return
 	}
 	if rows.Close() != nil || len(ws) == 0 {
 		return
@@ -282,9 +297,15 @@ func (s *Service) dropWaiting(ctx context.Context, assetID, reason string) {
 	var ids []string
 	for rows.Next() {
 		var id string
-		if rows.Scan(&id) == nil {
-			ids = append(ids, id)
+		if err := rows.Scan(&id); err != nil {
+			_ = rows.Close()
+			return
 		}
+		ids = append(ids, id)
+	}
+	if rows.Err() != nil { // stop none rather than part of them: the window's next tick drops the rest
+		_ = rows.Close()
+		return
 	}
 	_ = rows.Close()
 	for _, id := range ids {
@@ -406,6 +427,13 @@ func (s *Service) drainQueue(ctx context.Context, first bool, limit int, until t
 			return err
 		}
 		ids = append(ids, id)
+	}
+	if err := rows.Err(); err != nil {
+		_ = rows.Close()
+		if ctx.Err() != nil {
+			return nil // the tick ended
+		}
+		return fmt.Errorf("sensoractive: read the queue: %w", err)
 	}
 	if err := rows.Close(); err != nil {
 		return err
@@ -684,7 +712,7 @@ func (s *Service) scanResult(ctx context.Context, err error) run.Result {
 		return run.Result{Status: run.Waiting, WaitingFor: waitWorkerBack}
 	case errors.Is(err, ErrOutsideWindow), errors.Is(err, errDeadline):
 		before := errors.Is(err, ErrOutsideWindow) && !errors.Is(err, errDeadline) // refused before nmap, not cut by the window's end
-		if st, serr := s.inv.Settings(context.WithoutCancel(ctx)); serr == nil {
+		if st, serr := s.inv.Settings(store.Detach(ctx)); serr == nil {
 			return run.Result{Status: run.Waiting, WaitingFor: s.windowWait(st), NotBegun: before}
 		}
 		return run.Result{Status: run.Waiting, WaitingFor: "the scan window", NotBegun: before}
@@ -692,7 +720,7 @@ func (s *Service) scanResult(ctx context.Context, err error) run.Result {
 		if ctx.Err() != nil {
 			return run.Result{Status: run.Partial, Error: "stopped"}
 		}
-		if w := s.sweepWait(context.WithoutCancel(ctx)); w.Status == run.Waiting { // scanning turned off, the window closed
+		if w := s.sweepWait(store.Detach(ctx)); w.Status == run.Waiting { // scanning turned off, the window closed
 			return w
 		}
 		return run.Result{Status: run.Partial, Error: "Stopped: the device or the settings changed while it was checked"}

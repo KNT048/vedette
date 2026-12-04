@@ -246,6 +246,34 @@ func (f scanFindings) List(ctx context.Context, assetID string) ([]scan.FindingR
 	return out, nil
 }
 
+func (f scanFindings) OpenFindingsOfCVE(ctx context.Context, cve string) ([]scan.FindingRef, error) {
+	rs, err := f.svc.OpenFindingsOfCVE(ctx, cve)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]scan.FindingRef, 0, len(rs))
+	for _, r := range rs {
+		out = append(out, scan.FindingRef{ID: r.ID, AssetID: r.AssetID, CVE: r.CVE, Status: string(r.Status), Basis: string(r.Basis)})
+	}
+	return out, nil
+}
+
+func (f scanFindings) FindingIDsOfCVE(ctx context.Context, cve string) ([]string, error) {
+	return f.svc.FindingIDsOfCVE(ctx, cve)
+}
+
+func (f scanFindings) CheckCounts(ctx context.Context) ([]scan.CheckRow, map[string]int, error) {
+	rs, open, err := f.svc.CheckCounts(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	out := make([]scan.CheckRow, len(rs))
+	for i, r := range rs {
+		out[i] = scan.CheckRow(r)
+	}
+	return out, open, nil
+}
+
 func (f scanFindings) ConfirmFromScan(ctx context.Context, assetID, cve string, ev scan.Evidence) (string, error) {
 	r, err := f.svc.ConfirmFromScan(ctx, assetID, cve, findings.Evidence{Summary: ev.Summary, Template: ev.Template, Request: ev.Request, Response: ev.Response, CheckedAt: ev.CheckedAt})
 	return r.ID, err
@@ -275,6 +303,16 @@ func (i scanIdentify) Identify(ctx context.Context, assetID string) (scan.Identi
 	case err != nil:
 		return scan.Identification{}, err
 	}
+	// INV-13: findings matched what the identification recorded (the findings.match reader of the event log passed its events) before
+	// scan reads the device's findings; at most matchWait, so a failing or busy reader cannot hold the run
+	if i.d.Bus != nil {
+		wctx, cancel := context.WithTimeout(ctx, matchWait)
+		werr := i.d.Bus.WaitFor(wctx, subFindingsMatch)
+		cancel()
+		if werr != nil && ctx.Err() == nil {
+			i.d.Log.WarnContext(ctx, "scan: the device's findings were not matched before its check", "asset", assetID, "error", werr)
+		}
+	}
 	return scan.Identification{Found: got.Found, Why: got.Why}, nil
 }
 
@@ -303,9 +341,9 @@ func scanJobs(d deps) []jobs.Job { return scan.Jobs(scanService(d)) }
 // onNewKEVForScan queues the rescan of a new KEV entry that has a scan template (scan INV-9); the job does the scan.
 func onNewKEVForScan(d deps) func(ctx context.Context, data any) error {
 	return func(ctx context.Context, data any) error {
-		ev, ok := data.(feeds.NewKEVEvent)
-		if !ok {
-			return fmt.Errorf("unexpected payload %T", data)
+		var ev feeds.NewKEVEvent
+		if err := eventInto(data, &ev); err != nil {
+			return err
 		}
 		return scanService(d).OnNewKEV(ctx, scan.NewKEV{CVE: ev.CVE, Vendor: ev.Vendor, Product: ev.Product, HasTemplate: ev.HasTemplate})
 	}

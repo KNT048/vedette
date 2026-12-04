@@ -1,7 +1,6 @@
 package feeds
 
 import (
-	"context"
 	"database/sql"
 	"encoding/json"
 	"fmt"
@@ -11,6 +10,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/knt048/vedette/core/store"
 )
 
 // markSetupDone records first-run setup as complete, as the setup wizard's last step does.
@@ -86,7 +87,7 @@ func TestLanes_AFeedFetchedDuringARunIsNotPulledAgain(t *testing.T) {
 	o.body("/feodo.txt", `"f1"`, "45.33.32.156\n")
 	o.serve("/et.txt", func(w http.ResponseWriter, r *http.Request) {
 		e.setNow(e.clock().Add(20 * time.Minute)) // the list takes a while; meanwhile someone presses Fetch now on another feed
-		if err := e.svc.Fetch(context.WithoutCancel(r.Context()), "abusech-feodo"); err != nil {
+		if err := e.svc.Fetch(store.Detach(r.Context()), "abusech-feodo"); err != nil {
 			t.Error(err)
 		}
 		_, _ = fmt.Fprint(w, "185.220.101.47\n")
@@ -297,7 +298,7 @@ func TestLanes_ALaterCISALoadWaitsForABusyDependency(t *testing.T) {
 		t.Fatal(err, joined)
 	}
 	got := make(chan error, 1)
-	go func() { got <- e.svc.Fetch(context.WithoutCancel(t.Context()), kevFeedID) }()
+	go func() { got <- e.svc.Fetch(store.Detach(t.Context()), kevFeedID) }()
 	for e.svc.waiters(nvdFeedID) < 2 { // the load reached its dependency and waits on it
 		select {
 		case err := <-got:

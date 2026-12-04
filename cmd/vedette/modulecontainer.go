@@ -377,11 +377,12 @@ func addContainerGuards(on, off *modreg.OffGuard, d deps, setupDone func(context
 		on.Add(id, c.ensureOn)
 	}
 	if len(all) > 0 && d.Bus != nil {
-		d.Bus.Subscribe(inventory.EventSettingsChanged, func(context.Context, events.Event) error {
-			for id := range all {
-				on.ModuleChanged(id, true) //nolint:contextcheck // the run lives on the guard's own context; the event's ends with the publish. It reads the registry itself: an off module is left alone
-			}
-			return nil
-		})
+		d.Bus.Subscribe(events.Subscriber{Name: "core.containers", Events: []string{inventory.EventSettingsChanged}, ReconciledBy: events.AtStart,
+			Handle: func(context.Context, events.Event) error {
+				for id := range all {
+					on.ModuleChanged(id, true) //nolint:contextcheck // the run lives on the guard's own context. It reads the registry itself: an off module is left alone
+				}
+				return nil
+			}})
 	}
 }

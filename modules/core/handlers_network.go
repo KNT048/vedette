@@ -313,7 +313,7 @@ func (h *NetworkHandlers) state(ctx context.Context, fresh bool) (api.NetState, 
 	h.cache.Unlock()
 
 	// One call for everybody: it must not die with the first caller's context.
-	rctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), netReadTimeout)
+	rctx, cancel := context.WithTimeout(store.Detach(ctx), netReadTimeout)
 	st, err := h.host.StateNet(rctx)
 	cancel()
 	if err != nil {
@@ -746,7 +746,7 @@ func (h *NetworkHandlers) settle(ctx context.Context, st api.NetState) (rec *pen
 	default:
 		return nil, false, nil
 	}
-	wctx := context.WithoutCancel(ctx)
+	wctx := store.Detach(ctx)
 	err = h.db.Write(wctx, func(tx *sql.Tx) error {
 		if _, err := tx.ExecContext(wctx, `DELETE FROM core_setting WHERE key = ?`, keyNetPending); err != nil {
 			return fmt.Errorf("core: drop the pending network change: %w", err)
@@ -881,7 +881,7 @@ func (h *NetworkHandlers) act(ctx context.Context, c caller, action, target, det
 		return err
 	}
 	// The host goes on with a command whose caller left: its end is recorded and its result stored whatever the request does.
-	wctx := context.WithoutCancel(ctx)
+	wctx := store.Detach(ctx)
 	if err := fn(wctx, id, actorLabel(c.Email, c.ID)); err != nil {
 		code := "error"
 		if ae, ok := apierr.As(err); ok {
@@ -1698,7 +1698,7 @@ func (h *NetworkHandlers) ManagementLAN(ctx context.Context) (netip.Prefix, bool
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		st, err := h.state(context.WithoutCancel(ctx), false)
+		st, err := h.state(store.Detach(ctx), false)
 		var p netip.Prefix
 		ok := false
 		if err == nil {

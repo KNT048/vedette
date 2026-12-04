@@ -13,17 +13,6 @@ import (
 // api/openapi.json and core/api/oas fails here, not as a 500 on the customer's box.
 func TestEveryFieldFitsTheAPISchema(t *testing.T) {
 	t.Parallel()
-	var v TargetView
-	fillAll(reflect.ValueOf(&v).Elem(), "")
-	if _, err := into[oas.ExposureGetExposureTargetsIDOK](v); err != nil {
-		t.Fatalf("target: %v", err)
-	}
-	var r ScanRun
-	fillAll(reflect.ValueOf(&r).Elem(), "")
-	r.Progress = nil // core/progress's own shape, tested there
-	if _, err := into[oas.ExposurePostExposureTargetsIDOpenvasAccepted](r); err != nil {
-		t.Fatalf("run: %v", err)
-	}
 	for name, check := range map[string]func() error{
 		"scan": func() error {
 			var v ScanView

@@ -557,7 +557,6 @@ func (s *Service) SaveChannel(ctx context.Context, actor string, t channel.Type,
 	}
 	var out Channel
 	var before []Approver
-	ob := &events.Outbox{}
 	var releaseSignin func() // a sign-in this save took: given back if the save fails
 	err = s.cfg.DB.Write(ctx, func(tx *sql.Tx) error {
 		cur, err := loadChannel(ctx, tx, t)
@@ -757,7 +756,9 @@ func (s *Service) SaveChannel(ctx context.Context, actor string, t channel.Type,
 				return err
 			}
 		}
-		ob.Add(events.Event{Name: "notify.channel.changed", Data: map[string]string{"type": string(t)}})
+		if err := s.announce(ctx, tx, events.Event{Name: "notify.channel.changed", Data: map[string]string{"type": string(t)}}); err != nil {
+			return err
+		}
 		out = next.view(approvers)
 		return nil
 	})
@@ -774,7 +775,6 @@ func (s *Service) SaveChannel(ctx context.Context, actor string, t channel.Type,
 			s.forgetSignin(in.Signin)
 		}
 	}
-	s.flush(ctx, ob)
 	if t == channel.ZaloPersonal && login != nil {
 		s.dropLogin(login)
 	}
@@ -873,7 +873,6 @@ func (s *Service) DeleteChannel(ctx context.Context, actor string, t channel.Typ
 	if err != nil {
 		return err
 	}
-	ob := &events.Outbox{}
 	err = s.cfg.DB.Write(ctx, func(tx *sql.Tx) error {
 		cur, err := loadChannel(ctx, tx, t)
 		if err != nil {
@@ -906,7 +905,9 @@ func (s *Service) DeleteChannel(ctx context.Context, actor string, t channel.Typ
 		if err := s.record(ctx, tx, actor, "notify.channel_remove", string(t), "configuration and saved key deleted"); err != nil {
 			return err
 		}
-		ob.Add(events.Event{Name: "notify.channel.changed", Data: map[string]string{"type": string(t)}})
+		if err := s.announce(ctx, tx, events.Event{Name: "notify.channel.changed", Data: map[string]string{"type": string(t)}}); err != nil {
+			return err
+		}
 		return nil
 	})
 	if err != nil {
@@ -916,7 +917,6 @@ func (s *Service) DeleteChannel(ctx context.Context, actor string, t channel.Typ
 	if t == channel.Email {
 		s.tokens.Clear()
 	}
-	s.flush(ctx, ob)
 	// A recreated channel listing the same addresses must not show them linked without a new proof.
 	for _, a := range before {
 		if s.cfg.LinkCodes == nil {

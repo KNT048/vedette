@@ -28,7 +28,7 @@ test('turn a module off: the page says so, its routes answer 404, its data is ke
   test.setTimeout(120_000)
   const errors = collectErrors(page)
   const admin = await request.newContext({ baseURL: box().base_url, storageState: authFile('admin') })
-  const original = (await api<{ box_ip: { auto: boolean; interval_min: number } }>(admin, 'GET', '/exposure/targets')).body.box_ip
+  const original = (await api<{ box_ip: { auto: boolean; interval_min: number } }>(admin, 'GET', '/exposure/tree')).body.box_ip
   try {
     expect(await state(admin, 'exposure'), 'exposure is on (mid-size bundle)').toBe(true)
     const keep = await api(admin, 'PUT', '/exposure/box-ip/settings', { auto: false, interval_min: 37 })
@@ -52,7 +52,7 @@ test('turn a module off: the page says so, its routes answer 404, its data is ke
     expect(await state(admin, 'exposure')).toBe(false)
 
     // the routes of the module answer as if they did not exist; the other modules are untouched
-    for (const [method, path] of [['GET', '/exposure/targets'], ['POST', '/exposure/box-ip/verify'], ['PUT', '/exposure/box-ip/settings']] as const) {
+    for (const [method, path] of [['GET', '/exposure/tree'], ['POST', '/exposure/box-ip/verify'], ['PUT', '/exposure/box-ip/settings']] as const) {
       const r = await api<{ error: { code: string } }>(admin, method, path, method === 'PUT' ? { auto: false, interval_min: 37 } : undefined)
       expect(r.status, `${method} ${path} while the module is off`).toBe(404)
       expect(r.body).toMatchObject({ error: { code: 'not_found' } })
@@ -73,7 +73,7 @@ test('turn a module off: the page says so, its routes answer 404, its data is ke
     await toast(page, /External exposure is on/)
     await expect(sw(page, 'External exposure')).toBeChecked()
     expect(await state(admin, 'exposure')).toBe(true)
-    const back = await api<{ box_ip: { auto: boolean; interval_min: number } }>(admin, 'GET', '/exposure/targets')
+    const back = await api<{ box_ip: { auto: boolean; interval_min: number } }>(admin, 'GET', '/exposure/tree')
     expect(back.status).toBe(200)
     expect(back.body.box_ip).toMatchObject({ auto: false, interval_min: 37 })
     await page.goto('/exposure')

@@ -231,7 +231,7 @@ func (s *Service) startPause(ctx context.Context, job Job, used, limit int) (*pa
 	if err != nil {
 		return nil, fmt.Errorf("ai: encode the pause: %w", err)
 	}
-	wctx := context.WithoutCancel(ctx)
+	wctx := store.Detach(ctx)
 	first := false
 	if err := s.cfg.DB.Write(wctx, func(tx *sql.Tx) error {
 		r, err := tx.ExecContext(wctx, `INSERT INTO ai_setting (key, value, updated_at, updated_by) VALUES ('ai_pause', ?, ?, 'system') ON CONFLICT (key) DO NOTHING`,

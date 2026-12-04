@@ -1444,29 +1444,6 @@ func (UnimplementedHandler) ExposureDeleteExposureBoxIPIgnoredIP(ctx context.Con
 	return ht.ErrNotImplemented
 }
 
-// ExposureDeleteExposureTargetsID implements exposure_delete_exposure_targets_id operation.
-//
-// Delete a target with its snapshots and commitment. For a public IP this removes it from the list;
-// with ignore=true it also goes on the Ignored list and is never added again or scanned (ignore is
-// only for IPs, else 400 bad_value); without it, auto-detect brings it back (as a new target) the next
-// time the box sees it.
-//
-// DELETE /exposure/targets/{id}
-func (UnimplementedHandler) ExposureDeleteExposureTargetsID(ctx context.Context, params ExposureDeleteExposureTargetsIDParams) error {
-	return ht.ErrNotImplemented
-}
-
-// ExposureDeleteExposureTargetsIDQueue implements exposure_delete_exposure_targets_id_queue operation.
-//
-// Take the scan of this target that waits in the queue out of it (a Scan now or a scheduled scan). 409
-// not_queued when none waits, or its checks have started (stop it once it runs). Audited as
-// exposure.scan.
-//
-// DELETE /exposure/targets/{id}/queue
-func (UnimplementedHandler) ExposureDeleteExposureTargetsIDQueue(ctx context.Context, params ExposureDeleteExposureTargetsIDQueueParams) error {
-	return ht.ErrNotImplemented
-}
-
 // ExposureDeleteExposureTreeID implements exposure_delete_exposure_tree_id operation.
 //
 // Delete a target with its rows, consent and runs. Its children move up to its parent (or the top) and
@@ -1489,17 +1466,6 @@ func (UnimplementedHandler) ExposureGetExposureGreenbone(ctx context.Context) (r
 	return r, ht.ErrNotImplemented
 }
 
-// ExposureGetExposureScan implements exposure_get_exposure_scan operation.
-//
-// The scan that runs now, or the last one (status done, failed or stopped, with its error or
-// snapshot_id), with the scans that wait (queue); null when no scan has run since the box started (the
-// run and the queue are kept in memory only).
-//
-// GET /exposure/scan
-func (UnimplementedHandler) ExposureGetExposureScan(ctx context.Context) (r NilExposureGetExposureScanOK, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
 // ExposureGetExposureScansRunIDReport implements exposure_get_exposure_scans_run_id_report operation.
 //
 // The report of one external scan, kept with it when it ended: what opened and closed since the
@@ -1509,52 +1475,6 @@ func (UnimplementedHandler) ExposureGetExposureScan(ctx context.Context) (r NilE
 //
 // GET /exposure/scans/{run_id}/report
 func (UnimplementedHandler) ExposureGetExposureScansRunIDReport(ctx context.Context, params ExposureGetExposureScansRunIDReportParams) (r *ExposureGetExposureScansRunIDReportOK, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// ExposureGetExposureTargets implements exposure_get_exposure_targets operation.
-//
-// Domains and verified public IPs with ownership status, expiry, commitment and latest result, plus
-// the box-IP auto-detect settings.
-//
-// GET /exposure/targets
-func (UnimplementedHandler) ExposureGetExposureTargets(ctx context.Context) (r *ExposureGetExposureTargetsOK, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// ExposureGetExposureTargetsID implements exposure_get_exposure_targets_id operation.
-//
-// One external-exposure target.
-//
-// GET /exposure/targets/{id}
-func (UnimplementedHandler) ExposureGetExposureTargetsID(ctx context.Context, params ExposureGetExposureTargetsIDParams) (r *ExposureGetExposureTargetsIDOK, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// ExposureGetExposureTargetsIDDiff implements exposure_get_exposure_targets_id_diff operation.
-//
-// Compare two scan days: newly exposed, gone, changed.
-//
-// GET /exposure/targets/{id}/diff
-func (UnimplementedHandler) ExposureGetExposureTargetsIDDiff(ctx context.Context, params ExposureGetExposureTargetsIDDiffParams) (r *ExposureGetExposureTargetsIDDiffOK, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// ExposureGetExposureTargetsIDSnapshots implements exposure_get_exposure_targets_id_snapshots operation.
-//
-// Scan days of a target, newest first.
-//
-// GET /exposure/targets/{id}/snapshots
-func (UnimplementedHandler) ExposureGetExposureTargetsIDSnapshots(ctx context.Context, params ExposureGetExposureTargetsIDSnapshotsParams) (r *ExposureGetExposureTargetsIDSnapshotsOK, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// ExposureGetExposureTargetsIDSnapshotsDate implements exposure_get_exposure_targets_id_snapshots_date operation.
-//
-// Scan result of one day.
-//
-// GET /exposure/targets/{id}/snapshots/{date}
-func (UnimplementedHandler) ExposureGetExposureTargetsIDSnapshotsDate(ctx context.Context, params ExposureGetExposureTargetsIDSnapshotsDateParams) (r *ExposureGetExposureTargetsIDSnapshotsDateOK, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -1671,109 +1591,6 @@ func (UnimplementedHandler) ExposurePostExposureIssuesReopen(ctx context.Context
 	return r, ht.ErrNotImplemented
 }
 
-// ExposurePostExposureScanStop implements exposure_post_exposure_scan_stop operation.
-//
-// Stop the scan that runs now (status stopped, nothing is saved; audited). 409 not_running when no
-// scan runs.
-//
-// POST /exposure/scan/stop
-func (UnimplementedHandler) ExposurePostExposureScanStop(ctx context.Context) (r *ExposurePostExposureScanStopOK, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// ExposurePostExposureTargets implements exposure_post_exposure_targets operation.
-//
-// Add a target (changes scan scope): a domain, or a public IPv4 address typed in. kind is domain or
-// ip; left out, an IPv4 address is an IP and anything else a domain. A typed IP is accepted into the
-// list at once and is never scanned until it is proved: a token file at
-// /.well-known/vedette-verify.txt on the IP (http or https, no redirect off the IP, the ACME HTTP-01
-// model), or forward-confirmed reverse DNS (its PTR is a name under a domain this box has proved, and
-// that name resolves back to the IP). An A record of a proved domain pointing at the IP is not proof.
-// The proof lasts 90 days from its last pass and the box checks it again by itself (expires_at,
-// next_check_at). 400 ip_not_allowed for a private, reserved or IPv6 address, 400 bad_value for an
-// address on the Ignored list. The IP the box finds as its own egress address is added by detection,
-// not here.
-//
-// POST /exposure/targets
-func (UnimplementedHandler) ExposurePostExposureTargets(ctx context.Context, req *ExposurePostExposureTargetsReq) (r *ExposurePostExposureTargetsCreated, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// ExposurePostExposureTargetsIDOpenvas implements exposure_post_exposure_targets_id_openvas operation.
-//
-// Run OpenVAS again, on its own, for the newest scan of a public IP of this box, started less than 24
-// hours ago, whose OpenVAS step started and did not finish (stopped, cut by a restart, failed, or
-// ended by OpenVAS before it found anything: findings it had are kept until a new deep scan). It
-// checks the open TCP ports that scan found, and its outcome replaces that step in the same snapshot;
-// the other results are kept. Answers at once with 202 and the run (openvas_only, phase greenbone);
-// the page polls GET /exposure/scan and can stop it. The same refusals as Scan now come first (409
-// not_verified, expired; 400 commitment_required when the target has no current commitment; 400
-// out_of_scope; 409 busy, also while OpenVAS runs; 429 rate_limited), then 400 bad_value for a domain
-// (run its deep scan again), 409 nothing_to_rerun when the newest scan has no such step or started
-// more than 24 hours ago, 503 scanner_unavailable when OpenVAS cannot scan now (off, starting, loading
-// its feed, testing terms not accepted). Every attempt is audited as exposure.scan.
-//
-// POST /exposure/targets/{id}/openvas
-func (UnimplementedHandler) ExposurePostExposureTargetsIDOpenvas(ctx context.Context, params ExposurePostExposureTargetsIDOpenvasParams) (r *ExposurePostExposureTargetsIDOpenvasAccepted, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// ExposurePostExposureTargetsIDScan implements exposure_post_exposure_targets_id_scan operation.
-//
-// Scan now. Answers at once with 202 and the run (ScanRun, status running): the scan itself goes on in
-// the background and the page polls GET /exposure/scan. The checks below still answer synchronously.
-// 409 not_verified when never proved or the proof was withdrawn, 409 expired when the proof has not
-// passed for 90 days. This is the only ownership check at scan time: the stored proof must have passed
-// within 90 days; nothing looks for the record, file or egress address again; 400 commitment_required
-// when the commitment is missing and the caller is an operator (an administrator must run the first
-// scan). For an administrator that first scan IS the confirmation: it needs two-step sign-in on the
-// account (403 twofa_required otherwise) and `notice_version` of the sentence shown next to the button
-// (400 commitment_required when left out, 409 notice_changed when it is not the current one); the
-// commitment is then recorded with who, when and that exact sentence, and the scan goes on. A target
-// whose commitment is of the current sentence records nothing again; one of an older sentence is asked
-// again once: it counts as missing (operators get 400 commitment_required "the confirmation text
-// changed"), a request without notice_version gets 409 notice_changed, and the administrator's press
-// replaces it. After those checks the scan module's runner does the scan (it follows this module's
-// switch, so the Vulnerability scans module may be off): an IP target's ports and pages are scanned; a
-// domain's names from certificate transparency, its MX and NS records and a list of common names
-// (looked up through the box's DNS resolver) are listed with the kind of each address (INV-27) and get
-// one GET of / by name on ports 80 and 443; the deep steps run on every public address of the target,
-// with no further ownership check. 409 module_off while the External exposure module is off. While
-// another scan runs on the box (or others wait) the scan waits in the box's queue: 202 with status
-// queued and the queue, the checks above run again right before it starts, and GET /exposure/scan
-// lists it until then (409 busy only for the target whose scan runs now). 429 rate_limited within 10
-// minutes of the target's last scan. Failures that come while the scan runs (400 too_many when the
-// domain has more than 300 names in the logs; 502 unreachable when the certificate-transparency search
-// (crt.sh) does not answer, the scan does not finish within 5 minutes, or nothing of the target
-// answered while the box could not reach the public IP services either (the box's own network failed:
-// the run is incomplete and the target keeps the results of its last complete scan); module_off when
-// the module is switched off meanwhile) end the run as status failed with that code and text, and
-// nothing is saved. Every attempt is audited.
-//
-// POST /exposure/targets/{id}/scan
-func (UnimplementedHandler) ExposurePostExposureTargetsIDScan(ctx context.Context, req OptExposurePostExposureTargetsIDScanReq, params ExposurePostExposureTargetsIDScanParams) (r *ExposurePostExposureTargetsIDScanAccepted, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// ExposurePostExposureTargetsIDVerify implements exposure_post_exposure_targets_id_verify operation.
-//
-// Re-check ownership: domain = DNS TXT record; typed IP = its token file, then reverse DNS (a pass
-// renews it for 90 days; once every 30 seconds per target, and inside the box-wide bound of domain
-// checks); IP the box found = the box must currently egress through this same IP (renews it for 90
-// days). A domain's record found renews it for 90 days too. Not found is a normal answer
-// (verified:false) and, inside the 90 days of the last pass, a warning only. Rate limited: a domain
-// once every 30 seconds per target, and a box-wide burst of 20 domain checks then one more every 10
-// seconds, the check of a name just added included (429 rate_limited says in how many seconds the next
-// check is allowed), an IP within the 10 attempts an hour of the box. A domain already covered by the
-// proof of another target of the box (a TXT record on its registered domain covers that name and the
-// names under it) is verified with the message "Ownership already proven by the TXT record at
-// example.com (checked 18 Nov 2026, 10:00)".
-//
-// POST /exposure/targets/{id}/verify
-func (UnimplementedHandler) ExposurePostExposureTargetsIDVerify(ctx context.Context, params ExposurePostExposureTargetsIDVerifyParams) (r *ExposurePostExposureTargetsIDVerifyOK, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
 // ExposurePostExposureTree implements exposure_post_exposure_tree operation.
 //
 // Add a target: a domain, or a public IPv4 address typed in (kind left out: an IPv4 address is an IP,
@@ -1827,9 +1644,9 @@ func (UnimplementedHandler) ExposurePutExposureBoxIPSettings(ctx context.Context
 // ExposurePutExposureGreenbone implements exposure_put_exposure_greenbone operation.
 //
 // Turn the optional deep scan with OpenVAS on or off (off by default). On: refused with 409 low_memory
-// or low_disk and the measured numbers below 6 GB of memory or 60 GB free; else OpenVAS starts in the
-// background (starting, then loading while it loads its feed, 1 to 3 hours the first time). Off: no
-// scan uses it, its containers stop and its data is kept (502 host_error when they could not be
+// or low_disk and the measured numbers below 6 GB of memory or 30 GB free; else OpenVAS starts in the
+// background (starting, then loading while it loads its feed, about 15 minutes the first time). Off:
+// no scan uses it, its containers stop and its data is kept (502 host_error when they could not be
 // stopped). 501 not_implemented when OpenVAS is not available on this box. A scan uses it only on a
 // target whose testing terms are accepted. Audited.
 //
@@ -2107,16 +1924,6 @@ func (UnimplementedHandler) FindingsGetFindingsIDView(ctx context.Context, param
 	return r, ht.ErrNotImplemented
 }
 
-// FindingsGetFindingsInput implements findings_get_findings_input operation.
-//
-// Needs your input: devices not added yet that have findings, urgent findings not confirmed yet, and
-// questions only a person can answer; one queue.
-//
-// GET /findings/input
-func (UnimplementedHandler) FindingsGetFindingsInput(ctx context.Context, params FindingsGetFindingsInputParams) (r *FindingsGetFindingsInputOK, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
 // FindingsGetFindingsOverview implements findings_get_findings_overview operation.
 //
 // Home: open findings and devices by status, the queue length, the fixes to do first and the 30-day
@@ -2299,16 +2106,6 @@ func (UnimplementedHandler) FindingsPostFindingsPossibleCheck(ctx context.Contex
 //
 // POST /findings/possible/checks/{key}/reject
 func (UnimplementedHandler) FindingsPostFindingsPossibleChecksKeyReject(ctx context.Context, params FindingsPostFindingsPossibleChecksKeyRejectParams) (r *FindingsPostFindingsPossibleChecksKeyRejectOK, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// FindingsPostFindingsPossibleConfirm implements findings_post_findings_possible_confirm operation.
-//
-// Confirm every AI proposal of one class (verdict and confidence) at once, of one device or all, at
-// most 500; an exploited CVE proposed not affected is never among them. affected needs an admin.
-//
-// POST /findings/possible/confirm
-func (UnimplementedHandler) FindingsPostFindingsPossibleConfirm(ctx context.Context, req *FindingsPostFindingsPossibleConfirmReq) (r *FindingsPostFindingsPossibleConfirmOK, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

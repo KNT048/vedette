@@ -567,7 +567,7 @@ func (p *sourcePass) bounded(ctx context.Context, waiting []anomaly) error {
 // backlog announces the backlog summary of the hour: how many bounded events are waiting, and the rarest of those no summary has named.
 func (p *sourcePass) backlog(ctx context.Context, fresh []anomaly, waiting int) error {
 	ev, named := backlogEvent(p.src, p.hour, fresh, waiting, p.base())
-	if err := p.s.cfg.Events.Publish(ctx, events.Event{Name: EventAnomalyDetected, Data: ev}); err != nil {
+	if err := p.s.cfg.Events.Relay(ctx, events.Event{Name: EventAnomalyDetected, Data: ev}); err != nil {
 		return fmt.Errorf("logs: announcing a backlog: %w", err)
 	}
 	return p.s.cfg.Volume.Write(ctx, func(tx *sql.Tx) error {
@@ -654,7 +654,7 @@ func (p *sourcePass) mined(ctx context.Context, waiting []anomaly) error {
 // summary announces the flood summary of the hour and covers what it carries.
 func (p *sourcePass) summary(ctx context.Context, all []anomaly, det map[string]detail) error {
 	ev, target := summaryEvent(p.src, p.hour, all, det, p.base(), orgtime.At(ctx, p.s.cfg.Zone))
-	if err := p.s.cfg.Events.Publish(ctx, events.Event{Name: EventAnomalyDetected, Data: ev}); err != nil {
+	if err := p.s.cfg.Events.Relay(ctx, events.Event{Name: EventAnomalyDetected, Data: ev}); err != nil {
 		return fmt.Errorf("logs: announcing a flood: %w", err)
 	}
 	return p.s.cfg.Volume.Write(ctx, func(tx *sql.Tx) error {
@@ -737,7 +737,7 @@ func (s *Service) groupsOf(ctx context.Context, src sourceRow, now time.Time, it
 
 // announce publishes the event of a group and, when that worked, records its signatures as announced.
 func (s *Service) announce(ctx context.Context, src sourceRow, now time.Time, ref func(anomaly) string, g *group, ev AnomalyEvent, bounded bool) error {
-	if err := s.cfg.Events.Publish(ctx, events.Event{Name: EventAnomalyDetected, Data: ev}); err != nil {
+	if err := s.cfg.Events.Relay(ctx, events.Event{Name: EventAnomalyDetected, Data: ev}); err != nil {
 		return fmt.Errorf("logs: announcing an anomaly: %w", err) // not recorded: the next pass tries again
 	}
 	return s.cfg.Volume.Write(ctx, func(tx *sql.Tx) error {

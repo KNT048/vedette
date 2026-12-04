@@ -137,6 +137,9 @@ func (m *Manager) queuedAhead(ctx context.Context, r Run) []Run {
 		}
 		out = append(out, a)
 	}
+	if rows.Err() != nil {
+		return nil
+	}
 	return out
 }
 

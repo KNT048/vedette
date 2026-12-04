@@ -150,7 +150,7 @@ type env struct {
 	clock  *fakeClock
 	net    *fakeNet
 	users  *fakeUsers
-	bus    *events.Bus
+	bus    *testBus
 	tokens *fakeTokens
 	sec    *secrets.Store
 	seen   *seenEvents
@@ -159,9 +159,12 @@ type env struct {
 type seenEvents struct {
 	mu    sync.Mutex
 	names []string
+	bus   *testBus
 }
 
+// count waits until the bus delivered what was written, then counts.
 func (s *seenEvents) count(name string) int {
+	s.bus.idle()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	n := 0
@@ -174,6 +177,52 @@ func (s *seenEvents) count(name string) int {
 }
 
 func (e *env) ctx() context.Context { return e.t.Context() }
+
+// testBus is the event bus of a test over its database: Publish returns once every subscriber handled what is in the log (Idle), as
+// the tests read the effects right after.
+type testBus struct {
+	*events.Bus
+	t    *testing.T
+	next int
+}
+
+func newTestBus(t *testing.T, db *store.DB, now func() time.Time) *testBus {
+	b := &testBus{Bus: events.NewBus(t.Context(), slog.New(slog.DiscardHandler), db, events.WithClock(now)), t: t}
+	b.Start()
+	t.Cleanup(b.Stop) // before the database closes
+	return b
+}
+
+// Publish writes evs as the change of another module does (Relay: one write of their own, also the events notify, a durable reader,
+// reads) and waits for the readers.
+func (b *testBus) Publish(ctx context.Context, evs ...events.Event) error {
+	if err := b.Relay(ctx, evs...); err != nil {
+		return err
+	}
+	b.idleWithin(ctx)
+	return nil
+}
+
+func (b *testBus) idle() {
+	b.t.Helper()
+	b.idleWithin(b.t.Context())
+}
+
+// idleWithin waits until every subscriber handled what was written, at most 30 seconds or until ctx ends.
+func (b *testBus) idleWithin(ctx context.Context) {
+	b.t.Helper()
+	ctx, cancel := context.WithTimeout(store.Detach(ctx), 30*time.Second)
+	defer cancel()
+	if err := b.Idle(ctx); err != nil {
+		b.t.Fatal(err)
+	}
+}
+
+// on subscribes fn to names as a test's own reader (a hint).
+func (b *testBus) on(names []string, fn events.Handler) {
+	b.next++
+	b.Subscribe(events.Subscriber{Name: fmt.Sprintf("test.%d", b.next), Events: names, ReconciledBy: events.AtStart, Handle: fn})
+}
 
 func newEnv(t *testing.T, opts ...func(*notify.Config)) *env {
 	t.Helper()
@@ -197,16 +246,16 @@ func newEnv(t *testing.T, opts ...func(*notify.Config)) *env {
 			"u-off":   {ID: "u-off", Email: "gone@acme.example", Role: "operator", Active: false},
 		}}}
 	log := slog.New(slog.DiscardHandler)
-	e.bus = events.NewBus(log)
-	for _, n := range []string{"notify.incident.created", "notify.message.sent", "notify.message.failed", "notify.channel.changed", "notify.approval.requested"} {
-		e.bus.Subscribe(n, func(_ context.Context, ev events.Event) error {
+	e.bus = newTestBus(t, db, e.clock.Now)
+	e.seen.bus = e.bus
+	e.bus.on([]string{"notify.incident.created", "notify.message.sent", "notify.message.failed", "notify.channel.changed", "notify.approval.requested"},
+		func(_ context.Context, ev events.Event) error {
 			e.seen.mu.Lock()
 			e.seen.names = append(e.seen.names, ev.Name)
 			e.seen.mu.Unlock()
 			return nil
 		})
-	}
-	cfg := notify.Config{DB: db, Secrets: sec, Audit: audit.New(e.clock.Now), Users: e.users, Log: log, Bus: e.bus, Clock: e.clock.Now, Location: time.UTC,
+	cfg := notify.Config{DB: db, Secrets: sec, Audit: audit.New(e.clock.Now), Users: e.users, Log: log, Bus: e.bus.Bus, Clock: e.clock.Now, Location: time.UTC,
 		BaseURL: func() string { return "https://box.example:8443" }, HTTPClient: &http.Client{Transport: e.net}, Tokens: e.tokens, SMTPLoopback: true} // the fake SMTP servers listen on 127.0.0.1
 	for _, o := range opts {
 		o(&cfg)

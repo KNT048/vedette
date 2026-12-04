@@ -19,6 +19,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/knt048/vedette/core/store"
 	"github.com/knt048/vedette/host/api"
 	"github.com/knt048/vedette/internal/release"
 )
@@ -302,7 +303,7 @@ func (h *OSHandlers) hostUpdated(ctx context.Context, rec *updateRunRec, run api
 	if json.Unmarshal(run.Result, &res) == nil && res.To != "" {
 		from, to, changed = res.From, res.To, res.Changed
 	}
-	wctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+	wctx, cancel := context.WithTimeout(store.Detach(ctx), 10*time.Second)
 	defer cancel()
 	var hist []updateHistoryView
 	if err := h.loadJSON(wctx, keyUpdateHistory, &hist); err != nil {

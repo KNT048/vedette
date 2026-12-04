@@ -18,6 +18,7 @@ import (
 // openOn counts the open findings of a device, from the findings rows.
 func (s *stack) openOn(assetID string) int {
 	s.t.Helper()
+	s.idle() // the readers of the event log handled what was written
 	return s.count(`SELECT count(*) FROM fnd_finding WHERE asset_id = ? AND state = 'open'`, assetID)
 }
 
@@ -72,6 +73,7 @@ func TestWiringSplitMovesTheFindingWithItsLine(t *testing.T) {
 		t.Fatal(err)
 	}
 	fw := r.ID
+	s.idle()
 	var id string
 	if err := s.d.DB.Reader().QueryRowContext(ctx, `SELECT id FROM fnd_finding WHERE asset_id = ? AND cve = 'CVE-2026-1001'`, fw).Scan(&id); err != nil {
 		t.Fatalf("the test needs the hand-added device's finding: %v", err)
@@ -166,6 +168,7 @@ func TestWiringSplitMovesTheFindingToTheNewLineOfItsReadings(t *testing.T) {
 	if err := s.d.Inventory.Merge(ctx, "it@acme.example", kept, gone); err != nil {
 		t.Fatal(err)
 	}
+	s.idle()
 	var id, line string
 	if err := s.d.DB.Reader().QueryRowContext(ctx, `SELECT id, software_id FROM fnd_finding WHERE asset_id = ? AND cve = ?`, kept, cve).Scan(&id, &line); err != nil {
 		t.Fatalf("the test needs the merged device's finding: %v", err)

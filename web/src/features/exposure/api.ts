@@ -114,11 +114,11 @@ export function useSaveBoxIpSettings() {
   return useMutation({ mutationFn: (s: Pick<BoxIpSettings, 'auto' | 'interval_min'>) => api.put<BoxIpSettings>('/exposure/box-ip/settings', s), onSuccess: inv })
 }
 
-/** The optional deep scan with Greenbone. Asks again every 30 s while it starts or loads its feed (1 to 3 hours the first time). */
+/** The optional deep scan with Greenbone. Asks again every 30 s while it starts or loads its feed (about 15 minutes the first time). */
 export const useGreenbone = () => useQuery({
   queryKey: ['exposure', 'greenbone'], queryFn: () => api.get<Greenbone>('/exposure/greenbone'),
   refetchInterval: (q) => (q.state.data?.state === 'starting' || q.state.data?.state === 'loading' ? 30_000 : false) })
-/** Turn Greenbone on (refused with the measured numbers below 6 GB of memory, under 8 GB without 2 GB of swap, or below 60 GB free) or off (admin). */
+/** Turn Greenbone on (refused with the measured numbers below 6 GB of memory, under 8 GB without 2 GB of swap, or below 30 GB free) or off (admin). */
 export function useSetGreenbone() {
   const inv = useInvalidate()
   return useMutation({ mutationFn: (enabled: boolean) => api.put<Greenbone>('/exposure/greenbone', { enabled }), onSuccess: inv, onError: inv })

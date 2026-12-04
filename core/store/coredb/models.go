@@ -74,6 +74,25 @@ type CoreEmailCodeSend struct {
 	Kind   string
 }
 
+type CoreEventCursor struct {
+	Subscriber   string
+	Seq          int64
+	Names        string
+	FailingSince *string
+	LastError    *string
+	Skipped      int64
+	SkippedAt    *string
+	UpdatedAt    string
+}
+
+type CoreEventLog struct {
+	Seq      int64
+	Name     string
+	At       string
+	Baseline int64
+	Data     string
+}
+
 type CoreJobRun struct {
 	ID         string
 	Module     string

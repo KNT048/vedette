@@ -39,8 +39,8 @@ func TestWiringLLDPJunosSwitchGetsItsFindings(t *testing.T) {
 		}
 	}
 	var updates []inventory.AssetEvent // asset.updated as findings receives it
-	s.d.Bus.Subscribe(inventory.EventAssetUpdated, func(_ context.Context, e events.Event) error {
-		ev, _ := e.Data.(inventory.AssetEvent)
+	s.onFirst(inventory.EventAssetUpdated, func(_ context.Context, e events.Event) error {
+		ev := decodeAs[inventory.AssetEvent](e)
 		updates = append(updates, ev)
 		return nil
 	})
@@ -57,15 +57,22 @@ func TestWiringLLDPJunosSwitchGetsItsFindings(t *testing.T) {
 	}
 	cves := func() []string {
 		t.Helper()
-		recs, err := s.d.Findings.List(ctx, "")
-		if err != nil {
-			t.Fatal(err)
-		}
 		var out []string
-		for _, r := range recs {
-			out = append(out, r.CVE)
-			if r.Basis != "version" {
-				t.Errorf("%s: basis %s", r.CVE, r.Basis)
+		seen := map[string]bool{}
+		for _, f := range s.boxFindings(ctx, "") {
+			if seen[f.AssetID] {
+				continue
+			}
+			seen[f.AssetID] = true
+			recs, err := s.d.Findings.List(ctx, f.AssetID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, r := range recs {
+				out = append(out, r.CVE)
+				if r.Basis != "version" {
+					t.Errorf("%s: basis %s", r.CVE, r.Basis)
+				}
 			}
 		}
 		return out
@@ -156,9 +163,9 @@ func TestWiringJoinedSwitchKeepsItsFindings(t *testing.T) {
 	ctx := t.Context()
 	const mgmt, ip = "3c:8a:b0:9c:85:ff", "10.142.0.47"
 	lldp()
-	recs, err := s.d.Findings.List(ctx, "")
-	if err != nil || len(recs) != len(cves) {
-		t.Fatalf("findings of the LLDP row: %d (%v)", len(recs), err)
+	recs := s.boxFindings(ctx, "")
+	if len(recs) != len(cves) {
+		t.Fatalf("findings of the LLDP row: %d", len(recs))
 	}
 	fp := recs[0]
 	if _, _, err := s.d.Findings.Handle(ctx, []string{fp.ID}, findings.ResolutionFalsePositive, "J-Web is off on this switch", time.Time{}, "anna"); err != nil {
@@ -169,7 +176,7 @@ func TestWiringJoinedSwitchKeepsItsFindings(t *testing.T) {
 		t.Fatal(err)
 	}
 	created := 0
-	s.d.Bus.Subscribe(findings.EventCreated, func(context.Context, events.Event) error { created++; return nil })
+	s.onFirst(findings.EventCreated, func(context.Context, events.Event) error { created++; return nil })
 	lldp()
 	list, err := s.d.Inventory.Devices(ctx)
 	if err != nil {
@@ -207,9 +214,9 @@ func TestWiringAFailedMoveKeepsTheFindings(t *testing.T) {
 	s, cves, lldp := junosSwitch(t)
 	ctx := t.Context()
 	lldp()
-	recs, err := s.d.Findings.List(ctx, "")
-	if err != nil || len(recs) != len(cves) {
-		t.Fatalf("findings of the LLDP row: %d (%v)", len(recs), err)
+	recs := s.boxFindings(ctx, "")
+	if len(recs) != len(cves) {
+		t.Fatalf("findings of the LLDP row: %d", len(recs))
 	}
 	lldpID := recs[0].AssetID
 	h := observe.AssetHint{MAC: "3c:8a:b0:9c:85:ff", IP: netip.MustParseAddr("10.142.0.47")}

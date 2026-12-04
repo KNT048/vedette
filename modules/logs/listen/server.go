@@ -19,6 +19,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/knt048/vedette/core/store"
 )
 
 // Limits are the bounds of the listener (S-LOG-1, SYS-6; measured on a lab box, ponytail). A zero field takes its default.
@@ -248,7 +250,7 @@ func (s *Server) Run(ctx context.Context) error {
 	// is never given a context that quit cancels (a batch being stored is finished, not cut): see batcher.
 	quit := make(chan struct{})
 	batchDone := make(chan struct{})
-	go func() { defer close(batchDone); s.batcher(context.WithoutCancel(ctx), quit) }()
+	go func() { defer close(batchDone); s.batcher(store.Detach(ctx), quit) }()
 	<-ctx.Done()
 	s.mu.Lock()
 	s.running = false

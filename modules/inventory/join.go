@@ -293,7 +293,7 @@ func (s *Service) joinAs(ctx context.Context, tx *sql.Tx, o *outbox, from, into,
 		return "", err
 	}
 	if o != nil {
-		o.after = append(o.after, func(ctx context.Context) []Event { s.lifecycle.MergeCommitted(ctx, m); return nil })
+		o.after = append(o.after, func(ctx context.Context) { s.lifecycle.MergeCommitted(ctx, m) })
 	}
 	for _, q := range []string{
 		`UPDATE inv_asset SET agent_key = NULL, agent_ip = NULL WHERE id = ?2`, // the key is unique: free it before into takes it

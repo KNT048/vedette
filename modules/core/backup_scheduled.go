@@ -10,6 +10,7 @@ import (
 	corerun "github.com/knt048/vedette/core/run"
 	"github.com/knt048/vedette/core/schedule"
 	"github.com/knt048/vedette/core/server"
+	"github.com/knt048/vedette/core/store"
 	"github.com/knt048/vedette/host/api"
 )
 
@@ -220,7 +221,7 @@ func (h *OSHandlers) sendAlert(ctx context.Context, id, title, text string) {
 	if h.alert == nil {
 		return
 	}
-	if err := h.alert(context.WithoutCancel(ctx), id, title, text); err != nil {
+	if err := h.alert(store.Detach(ctx), id, title, text); err != nil {
 		h.log.WarnContext(ctx, "core: the notice about scheduled backups was not sent", "notice", id, "error", err)
 	}
 }

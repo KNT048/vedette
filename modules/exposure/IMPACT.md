@@ -52,3 +52,6 @@ Routes, detection and scans stop; tables stay. The scan module gets no external 
 - **notify** (`SendReportToChannel`): the email channel's own recipients; the message is not in the alert history.
 - **PRIVACY flow 5** and Settings › Privacy name the report mail; a change of what it carries changes both.
 
+## Modifying: the module's events (core/events, the event log)
+
+- `Publisher` is `AddTx(ctx, tx, events.Event)`: `write` writes the events a change emits in its own transaction (`exposure.scan.written` has a durable reader), so an event over the event log's cap would roll the scan back: `ScanWrittenEvent` carries the counts and at most `MaxEventRows` slim rows per list (`OpenedPort`, `NewIssue`); raising it or adding a field with unbounded data is checked by `TestScanWrittenEventStaysSmallWithTheMostAScanCanOpen`; `cmd/vedette` `exposurePortsOpened` (the durable reader `response.ports`) writes the ports of a scan in one write with its `Claim`.

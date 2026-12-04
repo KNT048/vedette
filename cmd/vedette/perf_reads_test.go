@@ -18,7 +18,6 @@ import (
 
 	"github.com/knt048/vedette/core/api/oas"
 	"github.com/knt048/vedette/core/audit"
-	"github.com/knt048/vedette/core/events"
 	"github.com/knt048/vedette/core/modreg"
 	"github.com/knt048/vedette/core/secrets"
 	"github.com/knt048/vedette/core/store"
@@ -54,7 +53,7 @@ func TestPerfReads(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	d := deps{Log: log, DB: db, Reg: reg, Secrets: sec, Audit: aud, Clock: time.Now, Bus: events.NewBus(log)}
+	d := deps{Log: log, DB: db, Reg: reg, Secrets: sec, Audit: aud, Clock: time.Now, Bus: newTestBus(t, db, log)}
 	d.HostSocket = os.Getenv("VEDETTE_PERF_HOST") // on a box: the host helper's socket, so the box-only adapters are wired too
 	d.Inventory = newInventory(&d)
 	if d.HostSocket != "" {
@@ -233,7 +232,7 @@ func TestPerfKeptReads(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	d := deps{Log: log, DB: db, Reg: reg, Secrets: sec, Audit: aud, Clock: time.Now, Bus: events.NewBus(log)}
+	d := deps{Log: log, DB: db, Reg: reg, Secrets: sec, Audit: aud, Clock: time.Now, Bus: newTestBus(t, db, log)}
 	d.Inventory = newInventory(&d)
 	fs, err := feedsService(d)
 	if err != nil {

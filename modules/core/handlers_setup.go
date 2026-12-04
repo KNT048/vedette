@@ -327,7 +327,6 @@ func (h *APIHandlers) CorePostCoreSetup(ctx context.Context, req *oas.CorePostCo
 	var (
 		sess    auth.Issued
 		changes []modreg.Change
-		scopeTx *sql.Tx // the transaction the inventory wrote the scope in, settled once it is over
 	)
 	err = h.db.Write(ctx, func(tx *sql.Tx) error {
 		q := coredb.New(tx)
@@ -385,7 +384,6 @@ func (h *APIHandlers) CorePostCoreSetup(ctx context.Context, req *oas.CorePostCo
 		}
 		// The ranges and the commitment are the inventory's scope (Settings › Scanning › Safety) from now on, in this same commit (#350).
 		if h.scope != nil {
-			scopeTx = tx
 			if err := h.scope.SetupScope(ctx, tx, email, lan, req.Commitment.Or(false)); err != nil {
 				return err
 			}
@@ -417,18 +415,12 @@ func (h *APIHandlers) CorePostCoreSetup(ctx context.Context, req *oas.CorePostCo
 		return h.dropSetupCode(ctx, tx)
 	})
 	if err != nil {
-		if scopeTx != nil {
-			h.scope.Settle(context.WithoutCancel(ctx), scopeTx, false)
-		}
 		return nil, err
 	}
 	for _, ch := range changes {
 		h.reg.Publish(ch)
 	}
-	// After the modules of the bundle are on, so that their listeners of inventory.settings.changed take it.
-	if scopeTx != nil {
-		h.scope.Settle(context.WithoutCancel(ctx), scopeTx, true)
-	}
+	// inventory.settings.changed was written with the setup; a module the bundle turned on reads the settings itself when it starts.
 	if h.dropUploads != nil {
 		h.dropUploads() // a backup someone uploaded and did not restore is not kept on a box that is set up
 	}

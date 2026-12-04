@@ -39,12 +39,10 @@ type fakeInventory struct {
 	mu    sync.Mutex
 	scope Scope
 	err   error
-	// the shared window, check rate and exclusions, the inventory's (INV-16): what SaveChecks stored, what it was given, and
-	// whether each transaction settled committed
-	checks  Checks
-	saved   []Checks
-	settled []bool
-	refuse  error
+	// the shared window, check rate and exclusions, the inventory's (INV-16): what SaveChecks stored and what it was given
+	checks Checks
+	saved  []Checks
+	refuse error
 }
 
 // defaultChecks are the shared values of a fresh box: every day 22:00 to 05:00, 5 requests per second, nothing excluded.
@@ -70,12 +68,6 @@ func (f *fakeInventory) SaveChecks(_ context.Context, tx *sql.Tx, _ string, c Ch
 	f.saved = append(f.saved, c)
 	f.checks = c
 	return nil
-}
-
-func (f *fakeInventory) Settle(_ context.Context, _ *sql.Tx, committed bool) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.settled = append(f.settled, committed)
 }
 
 func (f *fakeInventory) Scope(context.Context) (Scope, error) {

@@ -2,9 +2,12 @@ package honeypot
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"net/netip"
 	"time"
+
+	"github.com/knt048/vedette/core/events"
 )
 
 // ServiceName is one of the trap services of INV-2.
@@ -421,15 +424,13 @@ type Logs interface {
 	Around(ctx context.Context, at time.Time, window time.Duration, src netip.Addr) ([]LogEvent, error)
 }
 
-// Event is an event handed to the Publisher (name <module>.<object>.<verb>).
-type Event struct {
-	Name string
-	Data any
-}
+// Event is an event handed to the Publisher (name <module>.<object>.<verb>), as the event log (core/events) stores it.
+type Event = events.Event
 
-// Publisher sends events on the bus, after the transaction committed.
+// Publisher writes events to the event log (core/events.Bus) in the transaction that stores the hits they announce.
 type Publisher interface {
-	Publish(ctx context.Context, e Event) error
+	// AddTx writes e in tx, the transaction that stores what it announces (core/events: honeypot.hit.created has durable readers).
+	AddTx(ctx context.Context, tx *sql.Tx, e Event) error
 }
 
 // TestAlerter sends, for a test hit, the alert a real hit would send, marked Test, and says what each alert channel did (notify, wired
@@ -452,12 +453,6 @@ type TestAlertResult struct {
 	Skipped bool   `json:"skipped"`
 	Detail  string `json:"detail"`
 }
-
-// PublisherFunc adapts a function to Publisher.
-type PublisherFunc func(ctx context.Context, e Event) error
-
-// Publish implements Publisher.
-func (f PublisherFunc) Publish(ctx context.Context, e Event) error { return f(ctx, e) }
 
 // ModuleGate says whether a module is on (modreg.Registry implements it).
 type ModuleGate interface{ Enabled(id string) bool }

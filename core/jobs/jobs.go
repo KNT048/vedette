@@ -14,6 +14,8 @@ import (
 	"runtime/debug"
 	"sync"
 	"time"
+
+	"github.com/knt048/vedette/core/store"
 )
 
 var (
@@ -295,7 +297,7 @@ func (s *Scheduler) runOnce(parent context.Context, jb *job) {
 	if parent.Err() != nil {
 		wait = recordWaitStopping
 	}
-	rctx, rcancel := context.WithTimeout(context.WithoutCancel(parent), wait)
+	rctx, rcancel := context.WithTimeout(store.Detach(parent), wait)
 	defer rcancel()
 	if wait > recordWaitStopping { // a shutdown that begins while the row waits shortens the wait too
 		sctx, scancel := context.WithCancel(rctx)

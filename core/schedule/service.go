@@ -256,7 +256,7 @@ func (s *Service) Start(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	base, stop := context.WithCancel(context.WithoutCancel(ctx))
+	base, stop := context.WithCancel(store.Detach(ctx))
 	s.mu.Lock()
 	s.stop = stop
 	s.mu.Unlock()

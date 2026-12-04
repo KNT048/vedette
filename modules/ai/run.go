@@ -214,7 +214,7 @@ const writeTimeout = 10 * time.Second
 // detached returns a context that outlives the request but not by long. Once the request has reached the provider, the device
 // data has left the box and the tokens are spent, so the activity row (INV-17) is written whether or not anybody still waits.
 func detached(ctx context.Context) (context.Context, context.CancelFunc) {
-	return context.WithTimeout(context.WithoutCancel(ctx), writeTimeout)
+	return context.WithTimeout(store.Detach(ctx), writeTimeout)
 }
 
 // guard runs the before_ai hooks on the question and on every data block, separately, so a mask never touches the markers around
@@ -416,7 +416,7 @@ func (s *Service) RunJob(ctx context.Context, spec JobSpec) (JobResult, error) {
 	var after HookResult
 	var herr error
 	if !cut {
-		hctx, hcancel := context.WithTimeout(context.WithoutCancel(ctx), s.hookTimeout())
+		hctx, hcancel := context.WithTimeout(store.Detach(ctx), s.hookTimeout())
 		structured := spec.Schema != nil && spec.Check != nil && spec.Check(res.Response.Text) == nil // the format is checked first; a bad answer is refused below
 		after, herr = afterHooks(hctx, hooks, structured, res.Response.Text)
 		hcancel()

@@ -15,7 +15,7 @@ import { fmtDate } from '@/lib/format'
 import { useCan } from '@/lib/session'
 import { ApiError } from '@/lib/api'
 import { rangeProblem } from '@/features/inventory/validate'
-import { useSaveSafety, useScopeCost } from './api'
+import { useAddExclusion, useSaveSafety, useScopeCost } from './api'
 import { ExclusionList, RangeList, useSettled } from './ScopeLists'
 import type { Safety, SafetyInput, ScopeCost } from './types'
 
@@ -67,14 +67,16 @@ function merge(read: Safety, typed: Vals, stored: Safety): Merge {
  * network discovery, version scans, SNMP and the vulnerability checks on the LAN obey it; scans of public targets follow their own
  * testing terms and are not covered by it in this version (review r1 H4). The ranges and the commitment are edited here too (§0).
  */
-function Form({ s, start, merged, devices, onSaved, onChanged }: {
+function Form({ s, start, merged, devices, onSaved, onChanged, onAdded }: {
   s: Safety; /** The values to start from: the block, or after a 409 the block with the person's own edits kept (#877 r1 M4). */ start: Vals
   merged: Merge | null; devices: number; onSaved: (r: Safety) => void
+  /** An exclusion the box stored at once: the form is built again on the stored block with what was typed kept. */ onAdded: (stored: Safety, typed: Vals) => void
   /** 409 safety_changed: the block stored now (null: read it again) and what was typed, to build the form again on both (#860). */ onChanged: (current: Safety | null, typed: Vals) => void
 }) {
   const { t } = useTranslation(['scanning', 'inventory', 'scan'])
   const admin = useCan('admin')
   const save = useSaveSafety()
+  const addExcl = useAddExclusion()
   const [ranges, setRanges] = useState(start.ranges)
   const [confirmed, setConfirmed] = useState(start.confirmed)
   const [days, setDays] = useState<number[]>(start.days)
@@ -169,7 +171,12 @@ function Form({ s, start, merged, devices, onSaved, onChanged }: {
       </Section>
 
       <Section id="exclusions" title={t('safety.exclTitle')} description={t('safety.exclDescription')}>
-        <ExclusionList items={lines(excl)} disabled={dis} onChange={(v) => setExcl(v.join('\n'))} />
+        <ExclusionList items={lines(excl)} disabled={dis} onChange={(v) => setExcl(v.join('\n'))}
+          onAdd={(entry) => addExcl.mutateAsync(entry).then((stored) => {
+            const withEntry = lines(excl).includes(entry) ? excl : [...lines(excl), entry].join('\n')
+            onAdded(stored, { ranges, confirmed, days, from, to, pps, rps, excl: withEntry, kinds, regular })
+            toast.success(t('safety.excl.added', { value: entry }))
+          })} />
       </Section>
 
       <Section id="fragile" title={t('safety.fragileTitle')} description={t('safety.fragileDescription')} info={t('safety.fragileInfo')}>
@@ -303,5 +310,7 @@ export function SafetyTab({ s }: { s: Safety }) {
   const [typed, setTyped] = useState<Vals | null>(null)
   const rebase = (n: Safety, mine: Vals) => setBase((b) => { const m = merge(b.s, mine, n); return { v: b.v + 1, s: n, start: m.start, merged: m } })
   if (typed && s.version !== base.s.version) { setTyped(null); rebase(s, typed) }
-  return <Form key={base.v} s={base.s} start={base.start} merged={base.merged} devices={s.fragile.devices} onSaved={reset} onChanged={(cur, mine) => (cur ? rebase(cur, mine) : setTyped(mine))} />
+  // an exclusion added through its own call (POST /scanning/safety/exclusions) moved the block's version: the form follows it, keeping what was typed, with no "changed elsewhere" notice
+  const added = (n: Safety, mine: Vals) => setBase((b) => ({ v: b.v + 1, s: n, start: merge(b.s, mine, n).start, merged: null }))
+  return <Form key={base.v} s={base.s} start={base.start} merged={base.merged} devices={s.fragile.devices} onSaved={reset} onAdded={added} onChanged={(cur, mine) => (cur ? rebase(cur, mine) : setTyped(mine))} />
 }

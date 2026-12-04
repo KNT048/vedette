@@ -34,6 +34,7 @@ import (
 	"github.com/knt048/vedette/core/conn/internal/cred"
 	"github.com/knt048/vedette/core/conn/internal/transport"
 	"github.com/knt048/vedette/core/secrets"
+	"github.com/knt048/vedette/core/store"
 )
 
 // Limits of one call.
@@ -309,7 +310,7 @@ func (r *Reader) fetch(ctx context.Context, c conn.Connection) map[string]liveTo
 
 // closeMCP ends a session within what is left of the call's budget, and at least closeFloor (closeDeadline).
 func (r *Reader) closeMCP(ctx context.Context, m *transport.MCP) {
-	c, cancel := context.WithDeadline(context.WithoutCancel(ctx), closeDeadline(ctx))
+	c, cancel := context.WithDeadline(store.Detach(ctx), closeDeadline(ctx))
 	defer cancel()
 	if r.onClose != nil {
 		r.onClose(ctx, c)

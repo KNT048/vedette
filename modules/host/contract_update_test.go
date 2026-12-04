@@ -148,7 +148,7 @@ func (e *updEnv) render(t *testing.T, svc, digest string) string {
 func (e *updEnv) ctl() []string {
 	var out []string
 	for _, c := range e.m.Calls("systemctl") {
-		if c[0] != "is-active" {
+		if c[0] != "is-active" && c[0] != "reset-failed" { // looks and the start-limit clear before a start: not changes
 			out = append(out, strings.TrimSpace(strings.Join(c, " ")))
 		}
 	}
@@ -583,23 +583,45 @@ func TestContract_Update_AnUnhealthyCoreThatSaysRollbackIsUnsafeGetsTheBackupBac
 	if e.m.DB() != "db: first" {
 		t.Fatalf("the new release's migration was not undone: %q", e.m.DB())
 	}
-	// The order: the new release started on the first database, and the old one only after the backup was restored.
+	// The order: the new release started on the first database, and the old one only after the copy was put back.
 	if at := e.m.AtRestart(); !slices.Equal(at, []string{"core backups=1 db=db: first digest=" + d2, "core backups=1 db=db: first digest=" + d1}) {
 		t.Fatalf("at restart: %v", at)
 	}
 	if e.unit(t, "core") != old || e.journal("core") {
 		t.Fatal("the unit or the journal")
 	}
-	if n := e.notes(t, "backup_restored"); len(n) != 1 || n[0]["backup_id"] != *res.BackupID {
+	// The copy made with core stopped came back by rename: no backup was unpacked, no copy is left.
+	if n := e.notes(t, "backup_restored"); len(n) != 0 {
 		t.Fatalf("notes %v", n)
+	}
+	if a := asides(t, e); len(a) != 0 {
+		t.Fatalf("copies left: %v", a)
 	}
 	if v, _ := e.versions(t, "core"); v != v1 {
 		t.Fatalf("version %q", v)
 	}
-	// stop before the swap of the database, then the restart.
+	// core is stopped (and its database copied) before the restart onto the new release, and again before the put-back.
 	ctl := e.ctl()
-	if i, j := slices.Index(ctl, "stop vedette-core.service"), slices.Index(ctl, "restart vedette-core.service"); i < 0 || j < 0 {
+	if i, j := slices.Index(ctl, "stop vedette-core.service"), slices.Index(ctl, "restart vedette-core.service"); i < 0 || j < i {
 		t.Fatalf("%v", ctl)
+	}
+}
+
+// The old release keeps running between the snapshot it hands to container.start and the restart onto the new release (the host packs
+// the pre_update backup meanwhile: minutes on a large database), so it keeps writing. When the new release does not become healthy and
+// its database has to be put back, what comes back is the state the old release left, not the older snapshot.
+func TestContract_Update_AnUnhealthyUnsafeCoreGetsBackWhatTheOldReleaseWroteAfterTheSnapshot(t *testing.T) {
+	t.Parallel()
+	e := startUpd(t)
+	e.adopt(t, "core", rel1(d1, d1))
+	e.pullRel(t, "core", relSpec{version: v2, core: d2, sensor: d2, unsafe: true})
+	e.m.MigratesDatabaseOn(d2)
+	e.m.BadImage(d2)
+	args := e.startArgs("core", v2)
+	e.m.WriteDB("db: first, then an alert sent") // the old release still runs until the host restarts it
+	e.final(t, api.CmdContainerStart, args, api.StatusReverted, api.CodeUnitFailed)
+	if got := e.m.DB(); got != "db: first, then an alert sent" {
+		t.Fatalf("after the revert the database is %q, want the state the old release left", got)
 	}
 }
 
@@ -1312,6 +1334,109 @@ func TestContract_Update_AHostThatDiedAfterANewCoreReleaseMayHaveMigratedItsData
 			}
 		})
 	}
+}
+
+// A switch of core to a release that may migrate its database stops core and copies its files to <name>.rollback before
+// the unit changes. A host that dies anywhere from there puts the copies back by rename (the bytes core was stopped
+// with) and starts the old release, whether the new release ran or not, and whether the copy was whole or not.
+func TestContract_Update_AHostThatDiedAfterStoppingCoreForTheCopyPutsTheStoppedStateBack(t *testing.T) {
+	t.Parallel()
+	type tc struct {
+		unitWritten bool
+		copied      []string // the copies that exist (a copy is whole or absent: temp name, then rename)
+		live        string   // the live database at the crash
+		want        string
+	}
+	for name, c := range map[string]tc{
+		"died during the copy, the log not yet copied": {copied: []string{"vedette.db"}, live: "db: stopped", want: "db: stopped"},
+		"died before the unit was written":             {copied: []string{"vedette.db", "vedette.db-wal"}, live: "db: stopped", want: "db: stopped"},
+		"the new release ran and migrated":             {unitWritten: true, copied: []string{"vedette.db", "vedette.db-wal"}, live: "db: migrated", want: "db: stopped"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			e := startUpd(t)
+			e.adopt(t, "core", rel1(d1, d1))
+			e.pullRel(t, "core", relSpec{version: v2, core: d2, sensor: d2, unsafe: true})
+			bk := result[api.BackupResult](t, e.ok(t, api.CmdBackupCreate, api.BackupCreateArgs{Kind: "pre_update", Snapshot: e.snap(), IncludeSecrets: true}))
+			oldText, newText := e.unit(t, "core"), e.render(t, "core", d2)
+			on := oldText
+			if c.unitWritten {
+				on = newText
+			}
+			live := filepath.Join(e.m.CoreData, "vedette.db")
+			write := func(p, content string) {
+				if err := os.WriteFile(p, []byte(content), 0o600); err != nil { //nolint:gosec // test: a file of the fake core directory
+					t.Fatal(err)
+				}
+			}
+			for _, n := range c.copied {
+				write(filepath.Join(e.m.CoreData, n+".rollback"), map[string]string{"vedette.db": "db: stopped", "vedette.db-wal": "log: stopped"}[n])
+			}
+			write(live, c.live)
+			walLive := "log: stopped"
+			if c.unitWritten {
+				walLive = "log: the new release's"
+			}
+			write(live+"-wal", walLive)
+			e.seedCrash(t, crashSeed{op: "start", svc: "core", phase: "pending", oldText: oldText, newText: newText, onDisk: on, version: v2, fromDigest: d1, toDigest: d2, backupID: bk.BackupID, dbRevert: "aside", aside: []string{"vedette.db", "vedette.db-wal"}})
+			e.reboot(t)
+			if e.m.DB() != c.want {
+				t.Fatalf("db %q, want %q", e.m.DB(), c.want)
+			}
+			if b, _ := os.ReadFile(live + "-wal"); string(b) != "log: stopped" { //nolint:gosec // test: the fake core's log
+				t.Fatalf("the log is %q: it must be the one the database was stopped with", b)
+			}
+			if a := asides(t, e); len(a) != 0 || e.journal("core") || e.unit(t, "core") != oldText {
+				t.Fatalf("aside %v journal %t", a, e.journal("core"))
+			}
+			if st := e.state(t)["core"]; st.Digest == nil || *st.Digest != d1 {
+				t.Fatalf("%+v", st)
+			}
+			if v, _ := e.versions(t, "core"); v != v1 {
+				t.Fatalf("version %q", v)
+			}
+		})
+	}
+}
+
+// What can refuse the copy is decided while core still runs; a copy that fails once core is stopped starts the
+// running release again on its untouched files.
+func TestContract_Update_TheCopyOfCoresDatabaseRefusesBeforeCoreStopsOrChangesNothing(t *testing.T) {
+	t.Parallel()
+	t.Run("a directory at a copy's name: refused, core never stopped", func(t *testing.T) {
+		t.Parallel()
+		e := startUpd(t)
+		e.adopt(t, "core", rel1(d1, d1))
+		e.pullRel(t, "core", relSpec{version: v2, core: d2, sensor: d2, unsafe: true})
+		if err := os.Mkdir(filepath.Join(e.m.CoreData, "vedette.db.rollback"), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		e.final(t, api.CmdContainerStart, e.startArgs("core", v2), api.StatusRefused, api.CodeCoreDataInvalid)
+		if slices.Contains(e.ctl(), "stop vedette-core.service") || e.journal("core") {
+			t.Fatalf("core was stopped or the journal stayed: %v", e.ctl())
+		}
+	})
+	t.Run("a database the host may not copy (a second link): core runs again, nothing changed", func(t *testing.T) {
+		t.Parallel()
+		e := startUpd(t)
+		e.adopt(t, "core", rel1(d1, d1))
+		e.pullRel(t, "core", relSpec{version: v2, core: d2, sensor: d2, unsafe: true})
+		old := e.unit(t, "core")
+		if err := os.Link(filepath.Join(e.m.CoreData, "vedette.db"), filepath.Join(t.TempDir(), "second-link")); err != nil {
+			t.Skip(err)
+		}
+		e.final(t, api.CmdContainerStart, e.startArgs("core", v2), api.StatusFailed, api.CodeUnitFailed)
+		ctl := e.ctl()
+		if i := slices.Index(ctl, "stop vedette-core.service"); i < 0 || !slices.Contains(ctl[i:], "start vedette-core.service") {
+			t.Fatalf("core was not started again after the stop: %v", ctl)
+		}
+		if a := asides(t, e); len(a) != 0 || e.journal("core") || e.unit(t, "core") != old || e.m.DB() != "db: first" {
+			t.Fatalf("aside %v journal %t db %q", a, e.journal("core"), e.m.DB())
+		}
+		if !e.m.IsRunning("core") {
+			t.Fatal("core is not running")
+		}
+	})
 }
 
 func TestContract_Update_AHostThatDiedInTheMiddleOfACoreRollbackBringsTheFilesMovedAsideBack(t *testing.T) {

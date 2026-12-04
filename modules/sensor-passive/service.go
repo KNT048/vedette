@@ -210,6 +210,9 @@ type Sensor struct {
 	// CaptureError is why the sensor, online, does not capture on its card (sensorlink.CaptureErrors); nil while it captures, has
 	// no card, or is not online (an old heartbeat says nothing about now).
 	CaptureError *string `json:"capture_error"`
+	// KernelDropped is how many frames the system dropped before the sensor read them (its socket buffer was full), summed since the
+	// sensor process started; 0 when it is not online.
+	KernelDropped int64 `json:"kernel_dropped"`
 }
 
 // SpanStatus is Sensor.span_status.
@@ -313,6 +316,9 @@ func (s *Service) Status(ctx context.Context) ([]Sensor, error) {
 		if hb := s.lastBeat(); hb != nil && hb.captureErr != "" {
 			e := hb.captureErr
 			out.CaptureError = &e
+		}
+		if hb := s.lastBeat(); hb != nil {
+			out.KernelDropped = hb.drops["kernel_dropped"]
 		}
 	case s.starting != nil && s.starting(): // the host is still starting its container: not a failure yet
 		out.Status = "starting"

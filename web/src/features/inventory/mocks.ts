@@ -65,7 +65,7 @@ const settingsStore = collection<StoredSettings>('inv_settings', () => ({
   scope_confirmed_at: null, scope_confirmed_by: null,
 }))
 // Only the sensor of this box itself (multiple sites are not supported yet).
-type StoredSensor = Omit<Sensor, 'interface' | 'interfaces' | 'span' | 'chosen' | 'span_status' | 'capture_error'>
+type StoredSensor = Omit<Sensor, 'interface' | 'interfaces' | 'span' | 'chosen' | 'span_status' | 'capture_error' | 'kernel_dropped'>
 export const sensorsStore = collection<StoredSensor[]>('sp_sensor', () => [
   { id: 'sn-local', name: 'vedette-hq', status: 'online', last_seen: nowIso(), version: '0.1.0', devices_seen: 30 },
 ], () => [
@@ -76,7 +76,7 @@ export const sensorsStore = collection<StoredSensor[]>('sp_sensor', () => [
  *  chose (null: the default card), SPAN or not. A clean install has not started the sensor yet (compose.sensors.yaml): no heartbeat, no card. */
 type ReportedCard = { name: string; ipv4: string | null; link: boolean }
 /** capture_error: what the sensor's heartbeat says about its capture; unset = it captures. A rootless container reports no_permission. */
-export const containerSensorStore = collection<{ connected: boolean; cards: ReportedCard[]; chosen: string | null; span: boolean; capture_error?: Sensor['capture_error'] }>('sp_container', () => ({
+export const containerSensorStore = collection<{ connected: boolean; cards: ReportedCard[]; chosen: string | null; span: boolean; capture_error?: Sensor['capture_error']; kernel_dropped?: number }>('sp_container', () => ({
   connected: true, chosen: null, span: false,
   cards: [{ name: 'eno1', ipv4: '192.168.10.20/24', link: true }, { name: 'eno2', ipv4: null, link: true }, { name: 'wlp2s0', ipv4: null, link: false }, { name: 'docker0', ipv4: '172.17.0.1/16', link: true }, { name: 'lo', ipv4: '127.0.0.1/8', link: true }],
 }), () => ({ connected: false, cards: [], chosen: null, span: false }))
@@ -97,6 +97,7 @@ function containerSensors() {
     interface: c.chosen ?? dflt, interfaces: cards.map((x) => x.name).sort(), span: c.span, chosen: c.chosen !== null,
     span_status: c.span ? { verdict: 'ok' as const, packets_per_s: 140, other_macs: 12 } : { verdict: 'off' as const, packets_per_s: 0, other_macs: 0 },
     capture_error: c.connected ? (c.capture_error ?? null) : null, // only an online sensor's heartbeat says anything about now
+    kernel_dropped: c.connected ? (c.kernel_dropped ?? 0) : 0,
   }))
 }
 const agentsStore = collection<AgentToken[]>('intake_agent_tokens', () => [
@@ -1595,7 +1596,7 @@ export const handlers = [
     const st = spanStatusOf(net)
     const spanOn = net.span.enabled && !!net.span.interface
     const mgmt = net.ifaces.find((i) => i.role === 'management')?.name ?? null
-    return HttpResponse.json({ sensors: sensorsStore.get().map((s) => ({ ...s, interface: spanOn ? net.span.interface : mgmt, interfaces: net.ifaces.map((i) => i.name), span: spanOn, chosen: spanOn, span_status: { verdict: st.verdict, packets_per_s: st.packets_per_s, other_macs: st.other_macs }, capture_error: null })) })
+    return HttpResponse.json({ sensors: sensorsStore.get().map((s) => ({ ...s, interface: spanOn ? net.span.interface : mgmt, interfaces: net.ifaces.map((i) => i.name), span: spanOn, chosen: spanOn, span_status: { verdict: st.verdict, packets_per_s: st.packets_per_s, other_macs: st.other_macs }, capture_error: null, kernel_dropped: 0 })) })
   }),
 
   // Only a container-only install chooses the card here; an appliance sets it in Settings → Box network.

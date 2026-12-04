@@ -10,6 +10,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/knt048/vedette/core/store"
+
 	"github.com/coreos/go-oidc/v3/oidc"
 	"golang.org/x/oauth2"
 )
@@ -104,7 +106,7 @@ func (s *Service) discover(ctx context.Context, c Config, fresh bool) (*idp, err
 	// The provider keeps this context for its key set, so it must not end with this request: WithoutCancel. Only the client in it
 	// is used; its timeout bounds every call.
 	client := s.clientFor(c.CAPEM)
-	pctx := oidc.ClientContext(context.WithoutCancel(ctx), client)
+	pctx := oidc.ClientContext(store.Detach(ctx), client)
 	done := make(chan struct{})
 	var p *oidc.Provider
 	var err error

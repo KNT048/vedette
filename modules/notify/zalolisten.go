@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/knt048/vedette/core/store"
 	"github.com/knt048/vedette/modules/notify/channel"
 )
 
@@ -183,7 +184,7 @@ func (s *Service) answerZalo(ctx context.Context, snd channel.Sender, to, text, 
 	if err != nil {
 		return
 	}
-	actx, stop := context.WithTimeout(context.WithoutCancel(ctx), zaloAnswerWait)
+	actx, stop := context.WithTimeout(store.Detach(ctx), zaloAnswerWait)
 	defer stop()
 	if _, err := d.Send(actx, channel.Message{Kind: channel.KindReply, Severity: "info", Title: text}); err != nil {
 		s.cfg.Log.DebugContext(ctx, "notify: zalo-personal: a reply could not be answered", "error", err.Error())

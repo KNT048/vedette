@@ -16,6 +16,7 @@ import (
 	"github.com/knt048/vedette/core/api/oas"
 	"github.com/knt048/vedette/core/apierr"
 	"github.com/knt048/vedette/core/audit"
+	"github.com/knt048/vedette/core/store"
 	"github.com/knt048/vedette/host/api"
 	"github.com/knt048/vedette/host/client"
 	"github.com/knt048/vedette/internal/release"
@@ -153,7 +154,7 @@ func (h *OSHandlers) loadUpdateRun(ctx context.Context) (*updateRunRec, error) {
 
 // saveUpdateRun stores the run; it gets its own short deadline, so a step is written down even while core stops.
 func (h *OSHandlers) saveUpdateRun(parent context.Context, rec *updateRunRec) error {
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(parent), 10*time.Second)
+	ctx, cancel := context.WithTimeout(store.Detach(parent), 10*time.Second)
 	defer cancel()
 	return h.db.Write(ctx, func(tx *sql.Tx) error { return h.putSetting(ctx, tx, keyUpdateRun, rec, rec.User) })
 }
@@ -1219,7 +1220,7 @@ func (f *updFollower) rolledBackSince(ctx context.Context, rec *updateRunRec) (*
 // written after the update it undid, as its own history entry, audit row and the run shown, and the mode
 // becomes manual again (the restore took that back too).
 func (h *OSHandlers) settleUpdate(parent context.Context, rec *updateRunRec, status, why string, rb *api.Run) error {
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(parent), 10*time.Second)
+	ctx, cancel := context.WithTimeout(store.Detach(parent), 10*time.Second)
 	defer cancel()
 	fin := h.now()
 	rec.Status, rec.Step, rec.FinishedAt, rec.Error = status, nil, &fin, nil

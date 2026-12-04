@@ -11,7 +11,7 @@ the product reads findings from.
 
 | Route | Minimum role |
 |---|---|
-| `GET /findings/devices`, `/findings/fixes`, `/findings/input`, `/findings/answered`, `/findings/handled`, `/findings/overview`, `/findings/{id}/view` | viewer |
+| `GET /findings/devices`, `/findings/fixes`, `/findings/answered`, `/findings/handled`, `/findings/overview`, `/findings/{id}/view` | viewer |
 | `GET /findings?asset=` (one device), `GET /findings/{id}` (the finding page's evidence and "What to do", filled by mitigation) | viewer |
 | `POST /findings/{id}/identity/reject` (Not this product, P-9) | operator |
 | `POST /findings/{id}/identity/confirm`, `POST /findings/{id}/identity/unconfirm` (Confirm product and its Undo, P-9m) | operator |
@@ -20,7 +20,7 @@ the product reads findings from.
 | `POST /findings/handle`, `POST /findings/{id}/reopen`, `POST /findings/questions/{id}/answer`, `POST /findings/questions/{id}/unanswer`, `POST /findings/questions/ignore`, `POST /findings/questions/accept-risk` | operator |
 | `POST /findings/{id}/verify`, `POST /findings/{id}/unverify`, `GET /findings/coverage` | admin |
 
-Needs your input (`GET /findings/input`) is one card per added device (`device_needs`), collapsed by default: its entries are what runs
+The queue of items waiting for an answer (no endpoint of its own since the Needs your input tab was removed: the number is `GET /findings/overview` `input`, and the questions are listed by `GET /findings/possible`) is one card per added device (`device_needs`), collapsed by default: its entries are what runs
 there (`device_unchecked`), urgent findings not confirmed yet (`unconfirmed`) and its questions grouped by software line (`software_group`,
 one entry per line with the CVEs counted once, the line's `fnd_question` rows inside, the one whose action fixes the most first). A device
 nobody added keeps its own `device_not_added` card and is that one item (its urgent findings and questions are not listed again
@@ -177,8 +177,9 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   the last 14 days named the CVE of a flaw exploitable over the network (an AV:L or AV:P flaw is never under attack from network
   traffic); 2 a qualifying exploited signal; 3 a qualifying public-exploit signal; 4 CVSS ≥ 9, network, no
   privileges, automatable, on an edge product class; 5 the rest. Only the urgency pass stores it. Each rise of an open finding into
-  layers 1–4 is one `findings.finding.urgency_raised`, told once by `Tell` (news, a first-run summary line, or backlog). A device a
-  person ignored is not rated. A finding above layer 2 is never called exploited.
+  layers 1–4 is one `findings.finding.urgency_raised`, told once by `Tell` (news, a first-run summary line, or backlog); the rise's
+  `urgency_changed` event keeps how it is told (`detail.tell`: `news` only when it is not under the Backlog mark), and the selfcheck
+  `notify.rises_told` counts a rise told as news that has no notice. A device a person ignored is not rated. A finding above layer 2 is never called exploited.
 - **M-10 Vendor rows and distribution fixes.** A vendor's own version notation is read through the product's version scheme
   (`core/versionscheme`); when it places the line's version, the vendor's verdict decides before NVD's ranges. The vendor's
   statements that only support "not affected" (`SchemedRange.Unaffected`: a range it states unaffected for every device, feeds INV-35;
@@ -431,7 +432,7 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
 - **P-5 A person decides proposals.** Confirm one (`POST /findings/possible/{id}/confirm`; affected needs an admin) records the finding
   (range origin `ai_confirmed`, kept by the match while the answer applies; its confirmation from the version's source, never from the AI;
   its view carries the AI's check as `ai_check`: pages, quote, model) or answers not affected (the Answered list carries the check as
-  `check`, `TestAIChecked_ViewAndAnsweredCarryTheCheck`); confirm a class at once (`POST /findings/possible/confirm`), never an exploited CVE proposed not affected (an
+  `check`, `TestAIChecked_ViewAndAnsweredCarryTheCheck`); an exploited CVE proposed not affected is confirmed one by one only (the bulk confirm of Review AI answers refuses it, and an
   exploited list that cannot be read confirms nothing); reject
   (`POST /findings/possible/checks/{key}/reject`) makes it possible again and is not checked again for the same evidence. An exploited CVE
   never vanishes: `TestPossibleCheck_Count_ExploitedNeverVanish`.
@@ -1230,9 +1231,7 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
 - **INV-23** `GET /findings/overview` is Home in one read; its totals equal By device's whenever `stale` is false (a stale answer is the
   one of `generated_at`, kept while a newer one is counted: overview.go, `fnd_overview_kept`). `devices.affected` counts every device with an
   open finding (the Vedette box included, with its badge like any device: one rule on Devices, By device and Home); the trend starts at `trend_start`, the day this box began keeping
-  findings when that is inside the 30 days. `first_run_summary` is notify's first-run summary of the newest load made in the last 7
-  days (`HomeSources.FirstRun`, a notice, never an incident): shown on Home even when no channel took it; `null` when there is none or
-  notify is off (a kept answer counted while notify was on included). A request never waits for the counting once one answer exists:
+  findings when that is inside the 30 days. A request never waits for the counting once one answer exists:
   the last one is kept across a restart and served at once; after a change of the findings it is `stale` while the next is counted in
   the background (only while Home was asked for in the last 5 minutes); after 3 failed countings in a row a request gets the error.
 - **INV-45** The Findings page's first lists (`GET /findings/devices` and `/fixes` first page with no filter, `/possible` and `/review`
@@ -1249,8 +1248,14 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
 
 **Consistency**
 - **INV-7** Deleting a device deletes its findings and questions inside inventory's transaction (M-6).
-- **INV-9** The event bus is best-effort, so the `reconcile` job (at start, then hourly) matches every device again and removes the
-  findings of devices that are gone. An event handler writes under its own one-minute timeout.
+- **INV-9** The events findings reads come through the event log (core/events): the `findings.match` reader is durable, so an event a
+  busy writer or a restart interrupted is handed again. The `reconcile` job (at start, then hourly) still matches every device again
+  and removes the findings of devices that are gone (a feeds event, read as a hint, can be missed). Each write of a match waits for
+  the writer and writes within one minute (`eventWriteTimeout`).
+- **INV-10** Every event of a change is written to the event log in the change's own transaction (`write`, `Publisher.AddTx`): a
+  committed change is always announced, a rolled-back one never is, and a write never waits for a subscriber. An event under the
+  Backlog mark (`Config.Backlog`, the binary's `events.WithBaseline`) carries it in the log; a first-run summary carries the mark of
+  the pass, not the backlog's.
 
 ## Preconditions and postconditions
 
@@ -1280,6 +1285,9 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
 - **FORBID-4** Claiming affected or not affected when the version cannot be compared.
 - **FORBID-5** Another module writing `fnd_*`; others read through findings' Go API.
 - **FORBID-6** A second closing path: deciding "not affected" or closing a finding on data anywhere but the closing gate (M-3b).
+- **FORBID-7** A read of every finding of the box, or of every event, for a caller that needs one device, one CVE or a count:
+  `Service.List` and `Service.Findings` need a device; scan reads `OpenFindingsOfCVE`, `FindingIDsOfCVE` and `CheckCounts`; a
+  finding's history is read for that finding. The only whole-table readers are named in `TestWholeTableReadsAreNamed`.
 
 ## Events
 
@@ -1291,8 +1299,10 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
 | `findings.finding.status_changed` (older read model) | notify, response, logs (SIEM export) |
 
 Findings listens to `inventory.match.changed`, `inventory.software.changed` and `inventory.asset.discovered` / `updated` with
-`match=true` (match the device), and to stored intrusion alerts (rate urgency). A device's match runs cut loose from the bus's
-deadline: each of its writes waits for the writer and writes within one minute (`eventWriteTimeout`), while reading the device and
+`match=true` (match the device: the durable reader `findings.match` of `cmd/vedette` matches each device once for the events of a page
+of the log, under the old-news mark of its events), and to stored intrusion alerts (rate urgency, a hint the `urgency` job reconciles).
+The payloads (`CreatedEvent`, `UrgencyRaisedEvent`, `FirstRunEvent`, `StatusChangedEvent`) are JSON; their field names are the contract.
+A device's match runs cut loose from its caller's deadline: each of its writes waits for the writer and writes within one minute (`eventWriteTimeout`), while reading the device and
 the catalogue and computing the match are bounded by ten minutes only (`eventRunTimeout`; a large device on a small box takes longer
 than a minute: `TestASlowMatchIsWrittenPastTheWritersDeadline`, `TestMatchIsNotLostWhenTheWriterIsBusyPastTheBusDeadline`). A
 match slower than ten seconds, or failing, is logged with the time of each step (`matchphases.go`). The closing gate derives the

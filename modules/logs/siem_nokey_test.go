@@ -11,7 +11,6 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/knt048/vedette/core/events"
 	"github.com/knt048/vedette/core/secrets"
 )
 
@@ -133,7 +132,7 @@ func TestSiemForwarderStopsOnALostKeyAndResumesOnSave(t *testing.T) {
 		e := newSiemEnv(t)
 		w := &warnCounter{}
 		e.svc.cfg.Log = slog.New(w)
-		bus := events.NewBus(slog.New(slog.DiscardHandler))
+		bus := newTestBus(t, e.cfg)
 		e.svc.Subscribe(bus)
 		e.saveSiem(webhookInput())
 		e.resealSiemKey()
@@ -179,7 +178,7 @@ func TestSiemForwarderSendsSyslogWithALostWebhookKey(t *testing.T) {
 		e := newSiemEnv(t)
 		w := &warnCounter{}
 		e.svc.cfg.Log = slog.New(w)
-		bus := events.NewBus(slog.New(slog.DiscardHandler))
+		bus := newTestBus(t, e.cfg)
 		e.svc.Subscribe(bus)
 		e.saveSiem(webhookInput())
 		e.saveSiem(syslogInput("192.168.10.50", 514, "udp")) // the key stays saved

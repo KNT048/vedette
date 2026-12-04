@@ -17,7 +17,7 @@ func TestNewPortEvent(t *testing.T) {
 	e.svc.Subscribe(e.bus)
 	pub := func(ev response.PortOpenedEvent) {
 		t.Helper()
-		e.must(e.bus.Publish(context.Background(), events.Event{Name: response.EventPortOpened, Data: ev}))
+		e.must(e.bus.send(context.Background(), events.Event{Name: response.EventPortOpened, Data: ev}))
 	}
 	ok := response.PortOpenedEvent{TargetID: "xt-abc", Date: "2026-11-12", IP: "203.0.113.10", Port: 8080, Service: "http-alt\u202e"}
 	pub(ok)
@@ -72,7 +72,7 @@ func TestNewPortPreApprovalNeverActsOnTheAddress(t *testing.T) {
 		func(in *response.RuleInput) { in.PreApproved = true })
 	e.rule("Block another", "new_port", []response.RuleAction{{ActionID: "blocklist_add", Params: map[string]string{"ip": "198.51.100.9"}, TTLMin: intp(60)}},
 		func(in *response.RuleInput) { in.PreApproved = true })
-	e.must(e.bus.Publish(context.Background(), events.Event{Name: response.EventPortOpened,
+	e.must(e.bus.send(context.Background(), events.Event{Name: response.EventPortOpened,
 		Data: response.PortOpenedEvent{TargetID: "xt-abc", Date: "2026-11-12", IP: "203.0.113.10", Port: 8080, Service: "http-alt"}}))
 	_, err := e.svc.Evaluate(e.ctx())
 	e.must(err)
@@ -100,9 +100,9 @@ func TestNewPortLabelInSummaryNameInFields(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
 	e.svc.Subscribe(e.bus)
-	e.must(e.bus.Publish(context.Background(), events.Event{Name: response.EventPortOpened,
+	e.must(e.bus.send(context.Background(), events.Event{Name: response.EventPortOpened,
 		Data: response.PortOpenedEvent{TargetID: "xt-abc", Date: "2026-11-16", IP: "203.0.113.10", Port: 5060, Service: "sip", Label: "probably SIP", Identified: "port"}}))
-	e.must(e.bus.Publish(context.Background(), events.Event{Name: response.EventPortOpened,
+	e.must(e.bus.send(context.Background(), events.Event{Name: response.EventPortOpened,
 		Data: response.PortOpenedEvent{TargetID: "xt-abc", Date: "2026-11-16", IP: "203.0.113.10", Port: 3389, Service: "ms-wbt-server", Label: "RDP", Identified: "bogus"}}))
 	if n := e.count(`SELECT COUNT(*) FROM resp_events WHERE summary = 'New open port 5060 on public IP 203.0.113.10 (probably SIP)'
 		AND fields LIKE '%"service":"sip"%' AND fields LIKE '%"identified":"port"%'`); n != 1 {

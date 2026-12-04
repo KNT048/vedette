@@ -16,6 +16,7 @@ import (
 
 	"github.com/knt048/vedette/core/apierr"
 	"github.com/knt048/vedette/core/events"
+	"github.com/knt048/vedette/core/store"
 )
 
 // Requests and approvals in the app (INV-1, INV-2, INV-3, INV-5, INV-6, INV-9, INV-13).
@@ -64,7 +65,7 @@ func (s *Service) createRequest(ctx context.Context, tx *sql.Tx, st Settings, in
 	if err := s.step(ctx, tx, "response.request", a.ID, LogRequest, detail, actor); err != nil {
 		return request{}, err
 	}
-	fx.ob.Add(events.Event{Name: EventRequestCreated, Data: RequestEvent{RequestID: a.ID, Source: a.Source, Title: a.Title, Risk: string(a.Risk), Items: len(in.Recs), ExpiresAt: a.ExpiresAt, Approvals: need}})
+	fx.add(events.Event{Name: EventRequestCreated, Data: RequestEvent{RequestID: a.ID, Source: a.Source, Title: a.Title, Risk: string(a.Risk), Items: len(in.Recs), ExpiresAt: a.ExpiresAt, Approvals: need}})
 	if !in.Quiet { // POST-5: tell the approvers once the request is committed, never inside this transaction
 		fx.later(func(ctx context.Context) { s.queueSend(ctx, a.ID) })
 	}
@@ -123,7 +124,7 @@ func (s *Service) approve(ctx context.Context, who Actor, id string, pick []stri
 	var chosen []string
 	var fx effects
 	err = s.locked(ctx, lk, &refusal, func() error {
-		return s.cfg.DB.Write(ctx, func(tx *sql.Tx) error {
+		return s.writeFx(ctx, &fx, func(tx *sql.Tx) error {
 			refusal, final, chosen = nil, false, nil
 			r, ok, err := loadReq(ctx, tx, id)
 			if err != nil {
@@ -213,9 +214,9 @@ func (s *Service) approve(ctx context.Context, who Actor, id string, pick []stri
 					}
 				}
 				chosen = idsOf(chosenRecs)
-				fx.ob.Add(events.Event{Name: EventDecisionMade, Data: DecisionEvent{RequestID: a.ID, Decision: "approved", By: who.Email, Final: true}})
+				fx.add(events.Event{Name: EventDecisionMade, Data: DecisionEvent{RequestID: a.ID, Decision: "approved", By: who.Email, Final: true}})
 			} else {
-				fx.ob.Add(events.Event{Name: EventDecisionMade, Data: DecisionEvent{RequestID: a.ID, Decision: "approved", By: who.Email}})
+				fx.add(events.Event{Name: EventDecisionMade, Data: DecisionEvent{RequestID: a.ID, Decision: "approved", By: who.Email}})
 			}
 			if err := updateReq(ctx, tx, r); err != nil {
 				return err
@@ -238,12 +239,12 @@ func (s *Service) approve(ctx context.Context, who Actor, id string, pick []stri
 	}
 	if final && lk != nil && lk.detach {
 		s.runDetached(ctx, id, chosen)
-		return s.get(context.WithoutCancel(ctx), id)
+		return s.get(store.Detach(ctx), id)
 	}
 	if final {
 		// The approval is committed: the items run to the end whether or not the approver is still connected (a closed
 		// browser or a proxy timeout must not leave a bundle half run).
-		dctx := context.WithoutCancel(ctx)
+		dctx := store.Detach(ctx)
 		for _, itemID := range chosen {
 			if err := s.runItem(dctx, id, itemID); err != nil {
 				return ActionRequest{}, err
@@ -574,7 +575,7 @@ const (
 // Whatever the caller's context says, the item runs on its own: the approval was committed and a half-run bundle is worse
 // than a slow one. Before a step is sent the item is marked running with a log line, so a step is never unrecorded.
 func (s *Service) runItem(ctx context.Context, reqID, itemID string) error {
-	ctx = context.WithoutCancel(ctx)
+	ctx = store.Detach(ctx)
 	if err := s.ensureSeeded(ctx); err != nil {
 		return err
 	}
@@ -811,7 +812,7 @@ func (s *Service) execute(ctx context.Context, step DeviceStep) (DeviceResult, e
 // finishItem records what happened to an item in one transaction: the item, the block list entry, the request status, the log.
 // The write and every query in it use one context that the caller's cancellation cannot reach.
 func (s *Service) finishItem(ctx context.Context, reqID, itemID string, o itemOutcome) error {
-	ctx = context.WithoutCancel(ctx)
+	ctx = store.Detach(ctx)
 	// A device step that returns after its connection is gone (deleted or restored away while it ran: core/conn refuses a delete while
 	// a step is in flight, but other ways exist): the result is still recorded, the item leaves the sweep, and one line says so.
 	var cs conns
@@ -822,8 +823,7 @@ func (s *Service) finishItem(ctx context.Context, reqID, itemID string, o itemOu
 		}
 	}
 	var fx effects
-	err := s.cfg.DB.Write(ctx, func(tx *sql.Tx) error {
-		fx = effects{}
+	err := s.writeFx(ctx, &fx, func(tx *sql.Tx) error {
 		r, ok, err := loadReq(ctx, tx, reqID)
 		if err != nil || !ok {
 			return err
@@ -889,7 +889,7 @@ func (s *Service) finishItem(ctx context.Context, reqID, itemID string, o itemOu
 					return err
 				}
 			}
-			fx.ob.Add(events.Event{Name: EventActionExecuted, Data: ExecutedEvent{RequestID: r.ID, ItemID: it.ID, ActionID: it.ActionID, Device: it.ConnectorID != nil}})
+			fx.add(events.Event{Name: EventActionExecuted, Data: ExecutedEvent{RequestID: r.ID, ItemID: it.ID, ActionID: it.ActionID, Device: it.ConnectorID != nil}})
 		}
 		if (r.Status == StatusApproved || corrects) && !slices.ContainsFunc(r.recs, func(i itemRec) bool { return i.Status == ItemPending }) {
 			r.Status = StatusFailed
@@ -983,7 +983,7 @@ func (s *Service) reject(ctx context.Context, who Actor, id, reason, remember st
 	var refusal error
 	var fx effects
 	err := s.locked(ctx, lk, &refusal, func() error {
-		return s.cfg.DB.Write(ctx, func(tx *sql.Tx) error {
+		return s.writeFx(ctx, &fx, func(tx *sql.Tx) error {
 			refusal = nil
 			r, ok, err := loadReq(ctx, tx, id)
 			if err != nil {
@@ -1038,7 +1038,7 @@ func (s *Service) reject(ctx context.Context, who Actor, id, reason, remember st
 			for i := range r.recs {
 				r.recs[i].Status = ItemSkipped
 			}
-			fx.ob.Add(events.Event{Name: EventDecisionMade, Data: DecisionEvent{RequestID: r.ID, Decision: "rejected", By: who.Email, Final: true}})
+			fx.add(events.Event{Name: EventDecisionMade, Data: DecisionEvent{RequestID: r.ID, Decision: "rejected", By: who.Email, Final: true}})
 			if err := updateReq(ctx, tx, r); err != nil {
 				return err
 			}
@@ -1074,7 +1074,7 @@ func (s *Service) expire(ctx context.Context, tx *sql.Tx, r *request, fx *effect
 	for i := range r.recs {
 		r.recs[i].Status = ItemSkipped
 	}
-	fx.ob.Add(events.Event{Name: EventDecisionMade, Data: DecisionEvent{RequestID: r.ID, Decision: "expired", By: "system", Final: true}})
+	fx.add(events.Event{Name: EventDecisionMade, Data: DecisionEvent{RequestID: r.ID, Decision: "expired", By: "system", Final: true}})
 	title := r.Title
 	fx.later(func(ctx context.Context) {
 		s.message(ctx, "exp-"+r.ID, "Response request expired", "No decision was made in time, so nothing was changed: "+title)
@@ -1166,7 +1166,7 @@ func (s *Service) sweepExpired(ctx context.Context) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var fx effects
-	err = s.cfg.DB.Write(ctx, func(tx *sql.Tx) error {
+	err = s.writeFx(ctx, &fx, func(tx *sql.Tx) error {
 		for _, d := range due {
 			r, ok, err := loadReq(ctx, tx, d.ID)
 			if err != nil {
@@ -1276,7 +1276,7 @@ func (s *Service) Rollback(ctx context.Context, who Actor, id string) (ActionReq
 // undoItem sends the rollback step of one executed item and records the result. auto is the sweep (ttl_removed). Like
 // runItem it runs on its own context (a disconnected caller must not abort an undo half way).
 func (s *Service) undoItem(ctx context.Context, reqID, itemID string, auto bool, actor string) error {
-	ctx = context.WithoutCancel(ctx)
+	ctx = store.Detach(ctx)
 	if err := s.ensureSeeded(ctx); err != nil {
 		return err
 	}
@@ -1326,8 +1326,7 @@ func (s *Service) undoItem(ctx context.Context, reqID, itemID string, auto bool,
 		}
 	}
 	var fx effects
-	err = s.cfg.DB.Write(ctx, func(tx *sql.Tx) error {
-		fx = effects{}
+	err = s.writeFx(ctx, &fx, func(tx *sql.Tx) error {
 		cur, ok, err := loadReq(ctx, tx, reqID)
 		if err != nil || !ok {
 			return err
@@ -1379,7 +1378,7 @@ func (s *Service) undoItem(ctx context.Context, reqID, itemID string, auto bool,
 		if err != nil {
 			return err
 		}
-		fx.ob.Add(events.Event{Name: EventActionRolledBack, Data: RolledBackEvent{RequestID: cur.ID, ItemID: x.ID, ActionID: x.ActionID, Auto: auto}})
+		fx.add(events.Event{Name: EventActionRolledBack, Data: RolledBackEvent{RequestID: cur.ID, ItemID: x.ID, ActionID: x.ActionID, Auto: auto}})
 		if !slices.ContainsFunc(cur.recs, func(i itemRec) bool { return undoable(i.RequestItem) }) {
 			cur.Status = StatusRolledBack
 			if auto {
@@ -1405,7 +1404,7 @@ func (s *Service) undoItem(ctx context.Context, reqID, itemID string, auto bool,
 func (s *Service) EmergencyStop(ctx context.Context, who Actor) (int, error) {
 	cancelled := 0
 	var fx effects
-	err := s.cfg.DB.Write(ctx, func(tx *sql.Tx) error {
+	err := s.writeFx(ctx, &fx, func(tx *sql.Tx) error {
 		st, err := loadSettings(ctx, tx)
 		if err != nil {
 			return err
@@ -1432,7 +1431,7 @@ func (s *Service) EmergencyStop(ctx context.Context, who Actor) (int, error) {
 			if err := updateReq(ctx, tx, r); err != nil {
 				return err
 			}
-			fx.ob.Add(events.Event{Name: EventDecisionMade, Data: DecisionEvent{RequestID: r.ID, Decision: "cancelled", By: who.Email, Final: true}})
+			fx.add(events.Event{Name: EventDecisionMade, Data: DecisionEvent{RequestID: r.ID, Decision: "cancelled", By: who.Email, Final: true}})
 		}
 		cancelled = len(pending)
 		return s.step(ctx, tx, "response.emergency_stop", "response", LogEmergencyStop, who.Email+" stopped execution and opened the circuit breaker (only an admin can resume); "+itoa(cancelled)+" pending request"+plural(cancelled)+" cancelled", who.Email)

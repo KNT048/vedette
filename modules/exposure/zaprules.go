@@ -36,6 +36,19 @@ const (
 	webGroupHardening = "hardening" // a WARN rule, or an unlisted rule ZAP rates low or info
 )
 
+// zapActiveCVEs maps the active rules of ZAP that test one named CVE to that CVE, so an alert of such a rule is an issue that carries
+// it and goes through the same exploited-in-the-wild check (and alert) as a template's or a match's. The one table: add a rule here
+// when ZAP gets a new CVE-specific active rule. 20015 (Heartbleed) only runs with the disruptive rules; 40043 (Log4Shell) never runs
+// (it needs an out-of-band callback). Other active rules find a class of flaw in the customer's own code and name no CVE.
+var zapActiveCVEs = map[string][]string{
+	"10048": {"CVE-2014-6271", "CVE-2014-6278"}, // Shellshock
+	"20017": {"CVE-2012-1823"},                  // PHP-CGI source disclosure
+	"20018": {"CVE-2012-1823"},                  // PHP-CGI remote code execution
+	"40045": {"CVE-2022-22965"},                 // Spring4Shell
+	"40048": {"CVE-2025-55182"},                 // React2Shell
+	"20015": {"CVE-2014-0160"},                  // Heartbleed
+}
+
 const (
 	ruleJSLibrary    = "10003"
 	ruleServerHeader = "10036"

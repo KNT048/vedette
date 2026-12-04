@@ -10,10 +10,9 @@ are gates.
 
 | Route | Minimum role |
 |---|---|
-| `GET /exposure/targets`, `/exposure/targets/{id}`, `/exposure/tree`, `/exposure/tree/{id}`, `/exposure/tree/{id}/hosts`, `…/addresses`, `…/services`, `…/issues`, `…/scans`, `/exposure/scan`, `/exposure/greenbone` | viewer |
-| `GET /exposure/targets/{id}/snapshots`, `…/snapshots/{date}`, `…/diff` | viewer (answer 501: results are rows, INV-8) |
-| `POST /exposure/targets/{id}/verify`, `…/scan`, `…/openvas`, `DELETE /exposure/targets/{id}/queue`, `POST /exposure/tree/{id}/verify`, `…/scan`, `POST /exposure/scan/stop`, `POST /exposure/issues/handle`, `…/reopen` | operator |
-| `POST /exposure/targets`, `DELETE /exposure/targets/{id}`, `POST /exposure/tree`, `PATCH`/`DELETE /exposure/tree/{id}`, `PUT /exposure/tree/{id}/deep-settings`, `POST /exposure/box-ip/verify`, `PUT /exposure/box-ip/settings`, `DELETE /exposure/box-ip/ignored/{ip}`, `PUT /exposure/greenbone` | admin |
+| `/exposure/tree`, `/exposure/tree/{id}`, `/exposure/tree/{id}/hosts`, `…/addresses`, `…/services`, `…/issues`, `…/scans`, `/exposure/greenbone` | viewer |
+| `POST /exposure/tree/{id}/verify`, `…/scan`, `POST /exposure/issues/handle`, `…/reopen` | operator |
+| `POST /exposure/tree`, `PATCH`/`DELETE /exposure/tree/{id}`, `PUT /exposure/tree/{id}/deep-settings`, `POST /exposure/box-ip/verify`, `PUT /exposure/box-ip/settings`, `DELETE /exposure/box-ip/ignored/{ip}`, `PUT /exposure/greenbone` | admin |
 
 Shapes: `web/src/features/exposure/contract.ts`.
 
@@ -95,7 +94,7 @@ IDs are stable (code comments cite them); a retired ID is not reused.
 - **INV-18** Scan now returns 202 after the gate; the gate's errors stay synchronous.
 - **INV-37** Results are rows (`exp_host`, `exp_address`, `exp_service`, `exp_issue`), never a document per scan. What changed is
   read from `first_seen`, `last_seen` and `state`.
-- **INV-8** The old per-day snapshot and diff endpoints answer 501.
+- **INV-8** (retired) The per-day snapshot and diff endpoints are gone; see INV-37.
 - **INV-22** A stored port is opened, kept, closed or retired only from the verdict this scan gave it (INV-45), never from one
   probe: "No longer seen" keeps first and last seen. `open` opens or keeps it. `closed` (missed while the address answered, no sign
   of the network) closes it at once when two probes of this run missed it (the runner's connect and a trusted sweep of every TCP
@@ -344,7 +343,8 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   active pass of a scan (a page starts only while a whole page still fits; the rest are named as not attacked). Every page is in
   the probe log before ZAP attacks it. A page that reached the 12 minutes keeps what it found and says it was cut short. A
   stopped scan stops ZAP on the host (`zap.stop`: the container removed and proven gone before it answers). Active alerts are
-  issues of the `zap` engine apart from the exploited CVEs, one per alert and site (an alert both passes report is one issue), with
+  issues of the `zap` engine apart from the exploited CVEs (except the active rules that test one named CVE, `zapActiveCVEs` in `zaprules.go`, the
+  one table: an alert of 10048, 20017, 20018, 40045, 40048 or 20015 carries its CVE, so the exploited check and the alert see it, but only at medium, high or confirmed confidence: a low-confidence alert stays an issue without the CVE; `TestZapActive_ACVERuleCarriesItsCVEAndAlerts`), one per alert and site (an alert both passes report is one issue), with
   ZAP's risk, confidence and pass in `detail.zap`; an active alert goes "gone" only when the active scan finished on its page again
   (a page cut short does not close one), never because a scheduled scan read the page; an alert of a rule the host runs only
   with the disruptive rules (`ZapActiveResult.disruptive_rules`), found by a pass that ran them, carries `detail.zap.disruptive`
@@ -371,7 +371,8 @@ IDs are stable (code comments cite them); a retired ID is not reused.
 - **INV-25** Greenbone (OpenVAS) is optional and on by default: until an administrator turns it on or off (`exp_setting.greenbone_by`
   stays NULL), it counts as on, and it starts only once it has something to scan (`gbWanted`): a proven target (a verification that passed, or a
   box IP the detection saw) and
-  the box at or above the preflight floors (memory, swap, disk). Before that the setting reads `waiting` (or `off` with the preflight's
+  the box at or above the preflight floors (`GreenboneMinMemory` 6 GB, swap 2 GB below 8 GB, `GreenboneMinDisk` 30 GB free: about 7 GB of images, a
+  second image set kept while an update runs, and the feed; first start measured at about 10 minutes to load the feed). Before that the setting reads `waiting` (or `off` with the preflight's
   reason on a box below a floor), nothing is downloaded and no memory is taken; reading the setting never starts it; the first proof of a target
   starts it; an administrator's choice wins either way (turning it on starts it at once, turning it off keeps it off)
   (`TestGreenboneIsOnByDefaultAndWaitsForTerms`, `TestGreenboneOnByDefaultStaysOffOnASmallBox`). It runs as its own unmodified project beside Vedette and is

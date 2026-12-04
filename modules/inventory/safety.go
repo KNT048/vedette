@@ -325,8 +325,7 @@ func (s *Service) SaveChecks(ctx context.Context, tx *sql.Tx, actor string, in C
 	}
 	var o outbox
 	o.add(EventSettingsChanged, SettingsEvent{Scope: "scan"})
-	s.keep(tx, &o)
-	return nil
+	return s.announceTx(ctx, tx, &o) // in the caller's transaction: announced when it commits
 }
 
 // normalExclusion is an exclusion as the inventory stores it: an IPv4 address, or an IPv4 range without host bits.

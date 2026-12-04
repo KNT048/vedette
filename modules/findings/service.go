@@ -29,11 +29,11 @@ type ServiceConfig struct {
 	Feeds     Feeds
 	Log       *slog.Logger
 	Clock     func() time.Time // nil: time.Now
-	Zone      orgtime.Source   // the organization's time zone, the days of instants the API sends are in it (orgtime); nil: UTC
 	// Backlog marks the context of work whose findings are backlog, not news: Reconcile writes findings of KEV entries
-	// older than RecentKEV under it, and the binary makes the bus carry it to notify (backlog is silent).
-	// nil: nothing is marked. findings does not know notify; the binary supplies notify.WithBaseline.
+	// older than RecentKEV under it, and the events written under the mark carry it in the event log (backlog is silent for notify).
+	// nil: nothing is marked. The binary supplies core/events' WithBaseline.
 	Backlog func(ctx context.Context) context.Context
+	Zone    orgtime.Source // the organization's time zone, the days of instants the API sends are in it (orgtime); nil: UTC
 	// HaveSince maps the id of each device "I have this" on Home declared (feeds, S-FEED-2) to the product the customer
 	// answered and the CISA date from which that version-less product is matched on that device (INV-11). Only
 	// that one device is scoped, never the same product on other devices. nil: no such scope.
@@ -103,9 +103,6 @@ func NewService(cfg ServiceConfig) (*Service, error) {
 	return svc, nil
 }
 
-// publishTimeout bounds the delivery of the events of one committed change.
-const publishTimeout = 5 * time.Second
-
 // eventWriteTimeout bounds how long a handler of an incoming event (OnMatchChanged) waits for the one writer and writes, each write
 // on its own (write). The bus gives a handler 5 s, but a long write elsewhere (the first KEV pull) holds the writer longer, and an
 // event that failed at "store: begin: context deadline exceeded" is not delivered again. So these handlers run cut loose from the
@@ -121,7 +118,7 @@ const (
 type writeBoundKey struct{}
 
 func eventContext(ctx context.Context) (context.Context, context.CancelFunc) {
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), eventRunTimeout)
+	ctx, cancel := context.WithTimeout(store.Detach(ctx), eventRunTimeout)
 	return context.WithValue(ctx, writeBoundKey{}, true), cancel
 }
 
@@ -130,7 +127,8 @@ type event struct {
 	payload any
 }
 
-// write runs fn in a write transaction, then publishes the events fn collected.
+// write runs fn in a write transaction and writes the events fn emitted in the same transaction (core/events): they go out exactly
+// when the change commits, whatever happens to the process after. Under the backlog mark (events.WithBaseline) they carry it.
 func (s *Service) write(ctx context.Context, fn func(tx *sql.Tx, now time.Time, emit func(name string, payload any)) error) error {
 	var events []event
 	wctx := ctx
@@ -142,7 +140,18 @@ func (s *Service) write(ctx context.Context, fn func(tx *sql.Tx, now time.Time, 
 	err := s.cfg.DB.Write(wctx, func(tx *sql.Tx) error {
 		events = events[:0]
 		defer keepStatements(tx)()
-		return fn(tx, s.now().UTC().Truncate(time.Millisecond), func(name string, payload any) { events = append(events, event{name, payload}) })
+		if err := fn(tx, s.now().UTC().Truncate(time.Millisecond), func(name string, payload any) { events = append(events, event{name, payload}) }); err != nil {
+			return err
+		}
+		if s.cfg.Publisher == nil {
+			return nil
+		}
+		for _, e := range events {
+			if err := s.cfg.Publisher.AddTx(wctx, tx, e.name, e.payload); err != nil {
+				return fmt.Errorf("findings: announce %s: %w", e.name, err)
+			}
+		}
+		return nil
 	})
 	if err != nil {
 		if werr := wctx.Err(); werr != nil && !errors.Is(err, werr) {
@@ -152,17 +161,6 @@ func (s *Service) write(ctx context.Context, fn func(tx *sql.Tx, now time.Time, 
 		return err
 	}
 	s.changed(ctx)
-	if s.cfg.Publisher == nil {
-		return nil
-	}
-	// The change is committed: the events go out even if the caller has hung up, within a short deadline.
-	pctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), publishTimeout)
-	defer cancel()
-	for _, e := range events {
-		if err := s.cfg.Publisher.Publish(pctx, e.name, e.payload); err != nil {
-			s.cfg.Log.ErrorContext(pctx, "publishing a findings event failed", "event", e.name, "error", err)
-		}
-	}
 	return nil
 }
 
@@ -373,14 +371,20 @@ func (s *Service) Get(ctx context.Context, id string) (Record, error) {
 	return recs[0], nil
 }
 
-// List returns the findings of one device, or of every device when assetID is empty, newest first, in the older read model.
+// errNoDevice is the error of a read that names no device: there is no read of every finding of the box with its history.
+var errNoDevice = errors.New("findings: a read of findings names a device")
+
+// List returns the findings of one device, newest first, in the older read model.
 func (s *Service) List(ctx context.Context, assetID string) ([]Record, error) {
+	if assetID == "" {
+		return nil, errNoDevice
+	}
 	q := s.cfg.DB.Reader()
 	fs, err := findingsOf(ctx, q, assetID)
 	if err != nil {
 		return nil, err
 	}
-	return s.records(ctx, q, fs, eqOrAll("f.asset_id", "?1", assetID), assetID)
+	return s.records(ctx, q, fs, "f.asset_id = ?1", assetID)
 }
 
 // Finding returns one finding, or an error wrapping ErrNotFound.
@@ -388,8 +392,11 @@ func (s *Service) Finding(ctx context.Context, id string) (Finding, error) {
 	return loadFinding(ctx, s.cfg.DB.Reader(), id)
 }
 
-// Findings returns the findings of one device, or of every device when assetID is "", newest first.
+// Findings returns the findings of one device, newest first.
 func (s *Service) Findings(ctx context.Context, assetID string) ([]Finding, error) {
+	if assetID == "" {
+		return nil, errNoDevice
+	}
 	return findingsOf(ctx, s.cfg.DB.Reader(), assetID)
 }
 

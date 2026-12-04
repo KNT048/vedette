@@ -321,7 +321,7 @@ func (s *Service) decidePress(ctx context.Context, bot *channel.TelegramBot, p c
 // answerPress answers a press; it still runs when ctx ended (the module was turned off after the press was taken). Its deadline is
 // short (answerWait): answers made on the receive loop run one after the other, and one Telegram does not answer must not hold the next.
 func (s *Service) answerPress(ctx context.Context, bot *channel.TelegramBot, queryID, text string) {
-	actx, stop := context.WithTimeout(context.WithoutCancel(ctx), answerWait)
+	actx, stop := context.WithTimeout(store.Detach(ctx), answerWait)
 	defer stop()
 	if err := bot.Answer(actx, queryID, text); err != nil {
 		s.cfg.Log.DebugContext(ctx, "notify: telegram: a button press could not be answered", "error", err.Error())

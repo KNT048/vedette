@@ -157,7 +157,7 @@ func (o *Ops) backupPreflight(snapshot string, withKey, keyMayBeAbsent bool) err
 	return nil
 }
 
-// createBackup is the work of backup.create, also called by os.install and backup.restore inside
+// createBackup is the work of backup.create, also called by os.install and container.start inside
 // their own run (the write lock is already held by that run). It reads the snapshot core wrote
 // through descriptors and streams it into the archive: no SQLite, no path of core's tree walked.
 func (o *Ops) createBackup(ctx context.Context, rc *server.RunContext, kind string, withSecrets bool, label, snapshot string) (api.BackupResult, error) {
@@ -174,11 +174,39 @@ func (o *Ops) createBackup(ctx context.Context, rc *server.RunContext, kind stri
 		return api.BackupResult{}, err
 	}
 	defer snap.close()
+	return o.packBackup(ctx, rc, kind, withSecrets, label, snap.source())
+}
+
+// backupSource is what one backup is packed from: core's snapshot (createBackup), or the files backup.restore set
+// aside when it stopped core (the pre_restore backup). Descriptors the host already checked, never a path.
+type backupSource struct {
+	schema  string
+	db      io.Reader
+	dbSize  int64
+	key     io.Reader // nil when there is no key
+	keySize int64
+}
+
+func (s *coreSnapshot) source() backupSource {
+	src := backupSource{schema: s.meta.DBSchema, db: s.db, dbSize: s.dbSize}
+	if s.key != nil {
+		src.key, src.keySize = s.key, s.keySize
+	}
+	return src
+}
+
+// packBackup writes src into a new archive of the index: the free space check, the archive, the commit. A kind
+// kept on the box always carries the key when there is one.
+func (o *Ops) packBackup(ctx context.Context, rc *server.RunContext, kind string, withSecrets bool, label string, src backupSource) (api.BackupResult, error) {
+	if keptOnBox(kind) {
+		withSecrets = true
+	}
 	var key []byte
 	if withSecrets {
+		var err error
 		switch {
-		case snap.key != nil:
-			if key, err = io.ReadAll(io.LimitReader(snap.key, snap.keySize)); err != nil || int64(len(key)) != snap.keySize {
+		case src.key != nil:
+			if key, err = io.ReadAll(io.LimitReader(src.key, src.keySize)); err != nil || int64(len(key)) != src.keySize {
 				return api.BackupResult{}, refuse412("key_unreadable", "Core's secrets key cannot be read, so a backup with secrets cannot be made.")
 			}
 		case keptOnBox(kind):
@@ -191,7 +219,7 @@ func (o *Ops) createBackup(ctx context.Context, rc *server.RunContext, kind stri
 	if err != nil {
 		return api.BackupResult{}, err
 	}
-	if free < 2*uint64(snap.dbSize) { //nolint:gosec // a file size, never negative
+	if free < 2*uint64(src.dbSize) { //nolint:gosec // a file size, never negative
 		return api.BackupResult{}, refuse412(api.CodeLowDisk, "There is less free space than twice the size of the database.")
 	}
 	id, err := randomHex(16)
@@ -205,15 +233,15 @@ func (o *Ops) createBackup(ctx context.Context, rc *server.RunContext, kind stri
 	defer cleanup()
 
 	now := o.d.Now().UTC().Truncate(time.Second)
-	man := Manifest{Version: manifestVersion, DBSchema: snap.meta.DBSchema, CreatedAt: now.Format(time.RFC3339), IncludesSecrets: withSecrets}
+	man := Manifest{Version: manifestVersion, DBSchema: src.schema, CreatedAt: now.Format(time.RFC3339), IncludesSecrets: withSecrets}
 	files := []archiveFile{
 		{Name: memberManifest, Data: mustJSON(man)},
-		{Name: memberDB, Src: ctxReader{ctx: ctx, r: snap.db}, Size: snap.dbSize},
+		{Name: memberDB, Src: ctxReader{ctx: ctx, r: src.db}, Size: src.dbSize},
 	}
 	if withSecrets {
 		files = append(files, archiveFile{Name: memberKey, Data: key})
 	}
-	rc.Log("Writing the archive")
+	rcLog(rc, "Writing the archive")
 	archive := filepath.Join(tmp, "archive.tar.gz")
 	out, err := createNew(archive)
 	if err != nil {
@@ -230,19 +258,19 @@ func (o *Ops) createBackup(ctx context.Context, rc *server.RunContext, kind stri
 		o.log.WarnContext(ctx, "could not write the backup archive", "error", werr.Error())
 		return api.BackupResult{}, fail("backup_failed", "The archive could not be written.")
 	}
-	rc.Progress(80)
+	rcProgress(rc, 80)
 	if err := ctx.Err(); err != nil {
 		return api.BackupResult{}, err
 	}
 	rec := backupRecord{
 		ID: id, Kind: kind, Label: label, CreatedAt: now, Size: size, SHA256: sum,
-		Version: manifestVersion, DBSchema: snap.meta.DBSchema, IncludesSecrets: withSecrets,
+		Version: manifestVersion, DBSchema: src.schema, IncludesSecrets: withSecrets,
 	}
 	if err := o.commitBackup(archive, rec); err != nil {
 		o.log.WarnContext(ctx, "could not store the backup", "error", err.Error())
 		return api.BackupResult{}, fail("backup_failed", "The backup could not be stored.")
 	}
-	rc.Progress(100)
+	rcProgress(rc, 100)
 	return api.BackupResult{BackupID: id, Size: size, SHA256: sum}, nil
 }
 

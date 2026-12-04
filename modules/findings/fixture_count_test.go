@@ -120,7 +120,7 @@ func TestFixture_ExportMapsToOneRowPerLine(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	fs, err := e.svc.Findings(t.Context(), "")
+	fs, err := allFindings(t.Context(), e.db.Reader())
 	if err != nil {
 		t.Fatal(err)
 	}

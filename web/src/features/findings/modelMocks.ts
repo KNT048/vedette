@@ -19,7 +19,7 @@ import { OPEN_FINDING_STATUSES as OPEN_STATUSES, FINDING_RESOLUTIONS } from '@/l
 import { FIRST_TOP, MAX_HANDLE, PAGE_DEFAULT, PAGE_MAX, TREND_DAYS } from './contract'
 import type {
   Coverage, CveRow, CveSeverity, DeviceCard, DeviceCards, DeviceRef, DeviceStatus, FixBlock, FixCard, FixCards, FixDevice, HandledList, HandledRow, HeldCause,
-  AnsweredList, AnsweredQuestion, InputGroupItem, InputItem, InputList, InputQuestionItem, InputUncheckedItem, InputUnconfirmedItem, OpenStatus, Overview, Resolution, SeverityCounts, StatusCode, StatusCounts, View, PossibleCheckState, PossibleList,
+  AnsweredList, AnsweredQuestion, InputGroupItem, InputItem, InputQuestionItem, InputUncheckedItem, InputUnconfirmedItem, OpenStatus, Overview, Resolution, SeverityCounts, StatusCode, StatusCounts, View, PossibleCheckState, PossibleList,
 } from './types'
 
 export const records = collection<FindingRecord[]>('fnd_finding_model', seedFindingRecords, () => [])
@@ -312,7 +312,6 @@ export function overview(): Overview {
     first, trend, trend_start: dayOf(new Date(Date.now() - (TREND_DAYS - 1) * 864e5).toISOString()),
     alerts: notifyOn ? { ...sentSince(new Date(Date.now() - 7 * 864e5).toISOString()), days: 7 } : null,
     incidents: notifyOn ? openIncidents() : null,
-    first_run_summary: null, // the sample box has sent no first-run summary
     generated_at: nowIso(),
     stale: false,
   }
@@ -332,22 +331,6 @@ interface HandleBody { ids: string[]; device: string; fix: string; software?: st
 export const modelHandlers = [
   http.get(`${API}/findings/devices`, ({ request }) => read(() => deviceCards(query(request)))),
   http.get(`${API}/findings/fixes`, ({ request }) => read(() => fixCards(query(request)))),
-  http.get(`${API}/findings/input`, ({ request }) => read(() => {
-    const p = query(request)
-    const slice = page(p)
-    const device = p.get('device')
-    const q = (p.get('q') ?? '').trim().toLowerCase()
-    // the server's search: the device's name or address, the software's name or the CVE id contains q
-    const has = (v?: string | null) => !!v && v.toLowerCase().includes(q)
-    // the grouped card names no device: not in a queue of one device or a search
-    const inside = (item: object): boolean => {
-      const e = item as { software?: { name: string } | null; cve?: string | null; questions?: object[]; entries?: object[] }
-      return has(e.software?.name) || has(e.cve) || !!e.questions?.some(inside) || !!e.entries?.some(inside)
-    }
-    const items = inputItems().filter((i) => i.kind === 'devices_not_added' ? !device && !q : (!device || i.device.id === device)
-      && (!q || has(i.device.name) || has(i.device.ip) || inside(i)))
-    return { items: slice(items), total: items.length } satisfies InputList
-  })),
   http.get(`${API}/findings/handled`, ({ request }) => read(() => handledList(query(request)))),
   http.get(`${API}/findings/overview`, () => read(overview)),
   // possible findings: the sample box has none yet, and no AI profile to check them with
@@ -372,7 +355,6 @@ export const modelHandlers = [
   } satisfies Coverage)),
   http.get(`${API}/findings/possible/check`, () => read(() => ({ ready: false, reason: 'The preview has no AI profile to check possible findings with.', run: null }) satisfies PossibleCheckState)),
   http.post(`${API}/findings/possible/check`, () => guard('operator') ?? fail(409, 'ai_unavailable', 'The preview has no AI profile to check possible findings with.')),
-  http.post(`${API}/findings/possible/confirm`, () => guard('operator') ?? HttpResponse.json({ confirmed: 0 })),
   http.post(`${API}/findings/possible/:id/confirm`, () => guard('operator') ?? fail(404, 'not_found', 'No such proposal: it was answered, rejected or the evidence changed.')),
   http.post(`${API}/findings/possible/checks/:key/reject`, () => guard('operator') ?? fail(404, 'not_found', 'No such proposal: it was answered, rejected or the evidence changed.')),
   http.get(`${API}/findings/:id/view`, ({ params }) => {

@@ -935,7 +935,7 @@ func (s *Service) runPossibleCheck(ctx context.Context, units []checkUnit, actor
 		failed, checks, readings := res.failed, res.checks, res.readings
 		if len(checks) > 0 || len(readings) > 0 || len(res.seen) > 0 || len(res.rehash) > 0 || len(res.promote) > 0 {
 			// stored even when the box is shutting down: the answer was paid for
-			wctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), eventWriteTimeout)
+			wctx, cancel := context.WithTimeout(store.Detach(ctx), eventWriteTimeout)
 			err := s.storeChecks(wctx, checks, readings, res.seen, res.rehash, res.promote)
 			cancel()
 			if err != nil {
@@ -1049,7 +1049,7 @@ func (s *Service) runPossibleCheck(ctx context.Context, units []checkUnit, actor
 	if stopped != "" {
 		detail += "; stopped: " + stopped
 	}
-	wctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), eventWriteTimeout)
+	wctx, cancel := context.WithTimeout(store.Detach(ctx), eventWriteTimeout)
 	defer cancel()
 	if err := s.cfg.DB.Write(wctx, func(tx *sql.Tx) error {
 		return s.cfg.Audit.Append(wctx, tx, audit.Entry{User: actor, Action: "findings.possible_checked", Target: "possible", Detail: clipBytes(detail, 500)})
@@ -1892,54 +1892,6 @@ func (s *Service) ConfirmProposal(ctx context.Context, questionID, user string, 
 		return err
 	})
 	return found, err
-}
-
-// ConfirmProposals confirms every proposal of one class at once (of one device when device is set): verdict and confidence say the
-// class. An exploited CVE proposed "not affected" is never among them (confirmed one by one). It answers how many it confirmed.
-func (s *Service) ConfirmProposals(ctx context.Context, device, verdict, confidence, user string, admin bool) (int, error) {
-	if err := ValidUser(user); err != nil {
-		return 0, err
-	}
-	if verdict != VerdictAffected && verdict != VerdictNotAffected || confidence != ConfidenceConfident && confidence != ConfidenceLikely {
-		return 0, &APIError{"invalid", 400, "Name the class: verdict affected or not_affected, confidence confident or likely."}
-	}
-	if verdict == VerdictAffected && !admin {
-		return 0, ErrNeedsAdmin
-	}
-	items, err := s.possibleItems(ctx, device)
-	if err != nil {
-		return 0, err
-	}
-	var ids []string
-	for _, it := range items {
-		if it.Bulk() && it.Check.Verdict == verdict && it.Check.Confidence == confidence {
-			ids = append(ids, it.Question.ID)
-		}
-	}
-	if len(ids) > MaxBulk {
-		ids = ids[:MaxBulk]
-	}
-	// read once, and fail closed: an exploited CVE proposed not affected is never confirmed in bulk, so a list that cannot be read
-	// confirms nothing
-	exploited, err := s.exploitedSet(ctx)
-	if err != nil {
-		return 0, err
-	}
-	n := 0
-	err = s.write(ctx, func(tx *sql.Tx, now time.Time, emit func(string, any)) error {
-		n = 0
-		for _, id := range ids {
-			if _, err := s.confirmOne(ctx, tx, id, user, now, emit, exploited, admin); err != nil {
-				if errors.Is(err, ErrNoProposal) {
-					continue
-				}
-				return err
-			}
-			n++
-		}
-		return nil
-	})
-	return n, err
 }
 
 // confirmOne confirms the proposal of one question inside a write. exploited is set when the confirmation is one of a bulk: an

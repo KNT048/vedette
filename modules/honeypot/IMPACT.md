@@ -92,3 +92,7 @@
 
 ## Modifying: `Config.Incidents`, `upsert`'s window, `resolvedAfter`, `eventOf`
 - `cmd/vedette` (`honeypot.go`) wires `incidentResolvedSince` (notify `ResolvedSince` for `honeypot.hit.created`, false while notify is off). `upsert` asks it once a batch per window (`ingestEnv.asked`) before folding a connection into the window's hit; true → the old hit's `conn_key` becomes `connKey(<key>, <old id>)` and the connection is stored as a new hit. The key notify checks is `trapIncident` of the event (`src_ip`, `label`, `service`, or `scan`): `eventOf` must build the same data the published event carries, and a URL token sets `ingestEnv.shownSrc` because its event carries the address shown, not the one stored. `TestAConnectionAfterTheHitsIncidentWasResolvedIsANewHit`.
+
+## Modifying: the module's events (core/events, the event log)
+
+- `Publisher` is `AddTx(ctx, tx, Event)` (the event log: `honeypot.hit.created` is written in the transaction that stores the hit and moves the read position, as is a URL token's hit; it has durable readers); `Event` is `events.Event`. `Subscribe` registers the hint `honeypot.apply` (reconciled by the job `honeypot/run`).

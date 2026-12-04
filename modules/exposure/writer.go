@@ -790,6 +790,9 @@ func zapIssues(rows []WebFindingRow) []issueIn {
 		}
 		in := issueIn{engine: EngineZAP, key: r.PluginID + "@" + r.Site, severity: sev, title: clipText(firstOf(r.Name, "ZAP alert "+r.PluginID), 300),
 			detail: IssueDetail{Description: r.Description, Solution: r.Solution, Evidence: nz(r.URLs), ZAP: &IssueZAP{Risk: r.Risk, Confidence: r.Confidence, Pass: pass, Disruptive: pass == passActive && r.Disruptive}}}
+		if pass == passActive && slices.Contains(zapConfidences[2:], r.Confidence) { // a low-confidence hit is a guess: no CVE, so no exploited alert
+			in.cves = slices.Clone(zapActiveCVEs[r.PluginID])
+		}
 		if u, err := url.Parse(r.Site); err == nil && u.Hostname() != "" {
 			port := 80
 			if u.Scheme == "https" {
@@ -980,6 +983,10 @@ func writeIssues(ctx context.Context, tx *sql.Tx, target, runID, at string, host
 			if !reported[id] && covered(w) {
 				gone = append(gone, id)
 			}
+		}
+		if err := rows.Err(); err != nil {
+			_ = rows.Close()
+			return nil, nil, err
 		}
 		if err := rows.Close(); err != nil {
 			return nil, nil, err

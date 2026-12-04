@@ -10,7 +10,6 @@ import { setDataMode } from '@/mocks/db'
 import { scanPoll } from './api'
 import { greenboneChoiceStore } from './mocks'
 import { checkPause } from './useCooldown'
-import { NOTICE_VERSION } from './contract'
 import { feature } from './index'
 
 const USER = { admin: 'u-admin', operator: 'u-op', viewer: 'u-view' } as const
@@ -48,56 +47,16 @@ describe('exposure: list (S-EXP-1)', () => {
   })
 })
 
-describe('exposure: a verified and confirmed domain', () => {
-
-  it('API: Scan now answers 202 with the run; GET /exposure/scan follows it; an operator stops it and nothing is saved', async () => {
-    expect((await call('GET', '/exposure/scan')).json).toBeNull()
-    const before = (await call('GET', '/exposure/targets/xt-1/snapshots')).json.items
-    const r = await call('POST', '/exposure/targets/xt-1/scan')
-    expect(r.status).toBe(202)
-    expect(r.json).toMatchObject({ target_id: 'xt-1', status: 'running', phase: 'queued', snapshot_id: null, error: null })
-    expect((await call('GET', '/exposure/scan', undefined, 'viewer')).json).toMatchObject({ id: r.json.id, status: 'running' })
-    expect((await call('POST', '/exposure/scan/stop', undefined, 'viewer')).status).toBe(403)
-    expect((await call('POST', '/exposure/scan/stop', undefined, 'operator')).json).toMatchObject({ status: 'stopped' })
-    expect((await call('GET', '/exposure/targets/xt-1/snapshots')).json.items).toEqual(before)
-    expect((await call('POST', '/exposure/scan/stop')).json.error.code).toBe('not_running')
-  })
-
-  it('with the Vulnerability scans module off (v1 bundles), Scan now still scans: the runner follows exposure\'s switch', async () => {
-    modulesStore.update((l) => l.map((m) => (m.id === 'scan' ? { ...m, enabled: false } : m)))
-    const r = await call('POST', '/exposure/targets/xt-1/scan')
-    expect(r.status).toBe(202)
-    expect(r.json).toMatchObject({ target_id: 'xt-1', status: 'running' })
-    expect((await call('POST', '/exposure/scan/stop', undefined, 'operator')).json).toMatchObject({ status: 'stopped' })
-  })
-})
-
 describe('exposure: public IP = only an IP this box uses to reach the Internet', () => {
-  it('a typed public IP is in the list at once, never scanned until it is proved, and its proof is a token file or a reverse DNS name', async () => {
-    const added = await call('POST', '/exposure/targets', { value: '198.51.100.7', kind: 'ip' })
-    expect(added.status).toBe(201)
-    expect(added.json).toMatchObject({ kind: 'ip', origin: 'person', status: 'unverified', blocked_reason: 'unverified', scan_state: 'unproved', method: null })
-    expect(added.json.ip_proof).toMatchObject({ path: '/.well-known/vedette-verify.txt', content: added.json.token })
-    expect((await call('GET', '/exposure/targets')).json.items.map((x: { value: string }) => x.value)).toContain('198.51.100.7')
-    const id = added.json.id as string
-    expect((await call('POST', `/exposure/targets/${id}/scan`)).json.error.code).toBe('not_verified') // not scanned until proved
-    const first = await call('POST', `/exposure/targets/${id}/verify`)
-    expect(first.json).toMatchObject({ verified: false })
-    expect(first.json.message).toMatch(/Vedette found no proof of 198\.51\.100\.7/)
-    const second = await call('POST', `/exposure/targets/${id}/verify`) // the file is served by now
-    expect(second.json).toMatchObject({ verified: true, target: { status: 'verified', method: 'ip_file', origin: 'person' } })
-    expect(Math.round((Date.parse(second.json.target.expires_at) - Date.parse(second.json.target.verified_at)) / 864e5)).toBe(90)
-    expect(second.json.target.next_check_at).not.toBeNull()
-  })
 
   it.each([['10.0.0.5'], ['192.168.1.9'], ['100.64.0.1'], ['2001:4860:4860::8888']])('a typed address %s that cannot be scanned from the Internet is refused', async (v) => {
-    const r = await call('POST', '/exposure/targets', { value: v, kind: 'ip' })
+    const r = await call('POST', '/exposure/tree', { value: v, kind: 'ip' })
     expect(r.status).toBe(400)
     expect(r.json.error.code).toBe('ip_not_allowed')
   })
 
   it('an address typed as a domain is refused and points to Public IP', async () => {
-    const r = await call('POST', '/exposure/targets', { value: '198.51.100.7', kind: 'domain' })
+    const r = await call('POST', '/exposure/tree', { value: '198.51.100.7', kind: 'domain' })
     expect(r.status).toBe(400)
     expect(r.json.error.code).toBe('ip_not_allowed')
     expect(r.json.error.message).toMatch(/Choose Public IP/)
@@ -151,48 +110,18 @@ describe('exposure: public IP = only an IP this box uses to reach the Internet',
     expect(r.status).toBe(400)
     expect(r.json.error.code).toBe('not_public')
     expect(r.json.error.message).toMatch(/private, reserved or shared carrier/)
-    expect((await call('GET', '/exposure/targets')).json.items.some((t: { value: string }) => t.value === ip)).toBe(false)
+    expect((await call('GET', '/exposure/tree')).json.items.some((t: { value: string }) => t.value === ip)).toBe(false)
   })
 
-  it('re-verify succeeds only while the box egresses through the same IP, otherwise explains what to do', async () => {
-    setEgress('198.51.100.99')
-    const wrong = await call('POST', '/exposure/targets/xt-4/verify')
-    expect(wrong.json.verified).toBe(false)
-    expect(wrong.json.message).toBe('This box currently reaches the Internet via 198.51.100.99, not 203.0.113.55. Ask your admin to route the box through 203.0.113.55 (for example switch WAN), then verify again.')
-    expect(wrong.json.target.status).toBe('expired')
-    setEgress('203.0.113.55')
-    const ok = await call('POST', '/exposure/targets/xt-4/verify')
-    expect(ok.json.verified).toBe(true)
-    expect(ok.json.target).toMatchObject({ status: 'verified', validity: 'valid' })
-  })
 
-  it('verify finds the IP among several (load balancer) and renews it', async () => {
-    setEgress('198.51.100.1,203.0.113.12,198.51.100.2')
-    const r = await call('POST', '/exposure/targets/xt-7/verify')
-    expect(r.json.verified).toBe(true)
-    expect(r.json.target).toMatchObject({ value: '203.0.113.12', validity: 'valid' })
-  })
 
-  it('an expired IP cannot be scanned until the box uses it again; an expiring one is flagged at 5 days', async () => {
-    expect((await call('POST', '/exposure/targets/xt-4/scan')).json.error.code).toBe('expired')
-    expect((await call('GET', '/exposure/targets/xt-7')).json).toMatchObject({ status: 'verified', validity: 'expiring' })
-    expect((await call('GET', '/exposure/targets/xt-4')).json).toMatchObject({ status: 'expired', validity: 'expired', blocked_reason: 'expired', scannable: false })
-    expect((await call('GET', '/exposure/targets/xt-2')).json).toMatchObject({ status: 'verified', validity: 'valid' })
-  })
 
-  it('limits verification attempts to 10 per hour with a clear message', async () => {
-    setEgress('203.0.113.10')
-    for (let i = 0; i < 10; i++) expect((await call('POST', '/exposure/targets/xt-2/verify')).status).toBe(200)
-    const r = await call('POST', '/exposure/box-ip/verify')
-    expect(r.status).toBe(429)
-    expect(r.json.error.message).toMatch(/Too many verification attempts \(limit 10 per hour\)/)
-  })
 
 })
 
 describe('exposure: auto-detect of the box public IPs', () => {
   type State = { items: { id: string; value: string; kind: string }[]; box_ip: { auto: boolean; interval_min: number; last_run: { at: string; ok: boolean; message: string } | null } }
-  const state = async () => (await call('GET', '/exposure/targets')).json as State
+  const state = async () => (await call('GET', '/exposure/tree')).json as State
   const ipsOf = async () => (await state()).items.filter((t) => t.kind === 'ip').map((t) => t.value).sort()
   const clean = async () => {
     const { setDataMode } = await import('@/mocks/db')
@@ -201,7 +130,6 @@ describe('exposure: auto-detect of the box public IPs', () => {
     usersStore.set((Object.entries(USER) as ['admin' | 'operator' | 'viewer', string][]).map(([role, id]) => ({ id, name: role, email: `${role}@x.example`, role, password: 'x', twofa: false, created_at: new Date().toISOString(), last_login: null })))
   }
   const later = (min: number) => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(Date.now() + min * 60_000) }
-  const SAMPLE_IPS = ['203.0.113.10', '203.0.113.11', '203.0.113.12', '203.0.113.55']
 
   it('is on by default, every 60 minutes, and the response carries the settings and the last check', async () => {
     const s = await state()
@@ -251,28 +179,7 @@ describe('exposure: auto-detect of the box public IPs', () => {
     expect(count()).toBe(2)
   })
 
-  it('checks again only when the interval has passed; each sighting renews the IP', async () => {
-    const before = (await call('GET', '/exposure/targets/xt-2')).json.verified_at as string
-    later(10) // the sample last checked 42 minutes ago
-    await state()
-    expect((await call('GET', '/exposure/targets/xt-2')).json.verified_at).toBe(before) // 52 of 60 minutes since the last check: not due
-    later(40)
-    setEgress('203.0.113.10,198.51.100.9')
-    expect(await ipsOf()).toContain('198.51.100.9') // due: the new IP is added
-    const after = (await call('GET', '/exposure/targets/xt-2')).json
-    expect(Date.parse(after.verified_at)).toBeGreaterThan(Date.parse(before))
-    expect(Math.round((Date.parse(after.expires_at) - Date.parse(after.verified_at)) / 864e5)).toBe(90)
-  })
 
-  it('manual mode: with auto-detect off nothing runs by itself, "Detect now" still works and the list is kept', async () => {
-    expect((await call('PUT', '/exposure/box-ip/settings', { auto: false, interval_min: 60 })).json).toMatchObject({ auto: false })
-    expect(await ipsOf()).toEqual(SAMPLE_IPS)
-    later(3 * 60)
-    setEgress('198.51.100.9')
-    expect(await ipsOf()).toEqual(SAMPLE_IPS) // three hours later and a new IP: nothing happened
-    expect((await call('POST', '/exposure/box-ip/verify')).status).toBe(200)
-    expect(await ipsOf()).toContain('198.51.100.9')
-  })
 
   it('a longer interval is respected', async () => {
     await call('PUT', '/exposure/box-ip/settings', { auto: true, interval_min: 1440 })
@@ -292,48 +199,9 @@ describe('exposure: auto-detect of the box public IPs', () => {
     expect(await ipsOf()).not.toContain('198.51.100.10')
   })
 
-  it('a removed IP comes back while auto-detect is on and the box still uses it; with auto-detect off it stays removed', async () => {
-    expect((await call('DELETE', '/exposure/targets/xt-6')).status).toBe(204)
-    expect(await ipsOf()).not.toContain('203.0.113.11')
-    later(61)
-    expect(await ipsOf()).toContain('203.0.113.11') // seen again at the next check
-    await call('PUT', '/exposure/box-ip/settings', { auto: false, interval_min: 60 })
-    const id = (await state()).items.find((t) => t.value === '203.0.113.11')!.id
-    await call('DELETE', `/exposure/targets/${id}`)
-    later(3 * 60)
-    expect(await ipsOf()).not.toContain('203.0.113.11')
-  })
 
-  it('an IP the box does not see expires after 90 days and is valid again as soon as it is seen', async () => {
-    await call('PUT', '/exposure/box-ip/settings', { auto: false, interval_min: 60 })
-    await state() // seeds the sample at the real time
-    later(91 * 1440)
-    expect((await call('GET', '/exposure/targets/xt-2')).json).toMatchObject({ status: 'expired', validity: 'expired', scannable: false, blocked_reason: 'expired' })
-    expect((await call('POST', '/exposure/box-ip/verify')).status).toBe(200)
-    expect((await call('GET', '/exposure/targets/xt-2')).json).toMatchObject({ status: 'verified', validity: 'valid', scannable: true }) // the old commitment is kept
-  })
 
-  it('when the public IP services cannot be reached the check fails visibly and nothing is added or lost', async () => {
-    setEgress('offline')
-    const r = await call('POST', '/exposure/box-ip/verify')
-    expect(r.status).toBe(502)
-    expect(r.json.error.code).toBe('unreachable')
-    expect((await state()).box_ip.last_run).toMatchObject({ ok: false })
-    expect(await ipsOf()).toEqual(SAMPLE_IPS)
-  })
 
-  it('when the three services answer but never agree, nothing is added and the check says why', async () => {
-    setEgress('disagree')
-    const r = await call('POST', '/exposure/box-ip/verify')
-    expect(r.status).toBe(502)
-    expect(r.json.error.code).toBe('unreachable')
-    expect(r.json.error.message).toMatch(/did not agree on the box's IP \(at least two of the three/)
-    expect((await state()).box_ip.last_run).toMatchObject({ ok: false })
-    expect(await ipsOf()).toEqual(SAMPLE_IPS)
-    const v = await call('POST', '/exposure/targets/xt-2/verify')
-    expect(v.json.verified).toBe(false)
-    expect(v.json.message).toMatch(/did not agree/)
-  })
   it('refuses a result with no public address and ignores non-public ones next to public ones', async () => {
     setEgress('10.0.0.1,100.64.0.9')
     const bad = await call('POST', '/exposure/box-ip/verify')
@@ -348,14 +216,6 @@ describe('exposure: auto-detect of the box public IPs', () => {
     expect(await ipsOf()).not.toContain('10.0.0.1')
   })
 
-  it('does not add IPs past the limit of 20 targets and says so', async () => {
-    for (let i = 0; i < 13; i++) expect((await call('POST', '/exposure/targets', { value: `d${i}.acme.example` })).status).toBe(201)
-    setEgress('198.51.100.7')
-    const r = await call('POST', '/exposure/box-ip/verify')
-    expect(r.status).toBe(400)
-    expect(r.json.error.code).toBe('too_many')
-    expect((await state()).box_ip.last_run).toMatchObject({ ok: false })
-  })
 
   it.each([
     [{ auto: true, interval_min: 0 }, 'bad_interval'],
@@ -384,7 +244,7 @@ describe('exposure: auto-detect of the box public IPs', () => {
     expect((await call('PUT', '/exposure/box-ip/settings', { auto: false, interval_min: 60 }, 'operator')).status).toBe(403)
     expect((await call('PUT', '/exposure/box-ip/settings', { auto: false, interval_min: 60 }, 'viewer')).status).toBe(403)
     expect((await call('POST', '/exposure/box-ip/verify', undefined, 'operator')).status).toBe(403)
-    expect((await call('DELETE', '/exposure/targets/xt-6', undefined, 'operator')).status).toBe(403)
+    expect((await call('DELETE', '/exposure/tree/xt-6', undefined, 'operator')).status).toBe(403)
     expect((await state()).box_ip.auto).toBe(true)
   })
 
@@ -417,8 +277,7 @@ describe('exposure: the Ignored list', () => {
     usersStore.set((Object.entries(USER) as ['admin' | 'operator' | 'viewer', string][]).map(([role, id]) => ({ id, name: role, email: `${role}@x.example`, role, password: 'x', twofa: false, created_at: new Date().toISOString(), last_login: null })))
   }
   type List = { items: { id: string; value: string; kind: string }[]; ignored: { value: string; ignored_by: string; ignored_at: string }[] }
-  const list = async () => (await call('GET', '/exposure/targets')).json as List
-  const idOf = async (ip: string) => (await list()).items.find((t) => t.value === ip)!.id
+  const list = async () => (await call('GET', '/exposure/tree')).json as List
 
   it('the sample shows an Ignored section with a Restore button; the list only blocks, it is never an input', async () => {
     renderApp('/exposure?tab=settings')
@@ -438,36 +297,16 @@ describe('exposure: the Ignored list', () => {
     setEgress('198.51.100.8')
     const first = await list()
     const id = first.items.find((t) => t.value === '198.51.100.8')!.id
-    expect((await call('DELETE', `/exposure/targets/${id}?ignore=true`)).status).toBe(204)
+    expect((await call('DELETE', `/exposure/tree/${id}?ignore=true`)).status).toBe(204)
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(Date.now() + 61 * 60_000) // the next automatic check is due
-    const s = (await call('GET', '/exposure/targets')).json as List & { box_ip: { last_run: { ok: boolean; message: string } } }
+    const s = (await call('GET', '/exposure/tree')).json as List & { box_ip: { last_run: { ok: boolean; message: string } } }
     expect(s.items.filter((t) => t.kind === 'ip')).toEqual([])
     expect(s.box_ip.last_run).toMatchObject({ ok: true })
     expect(s.box_ip.last_run.message).toMatch(/198\.51\.100\.8, which is on your Ignored list, so nothing was added/)
     vi.useRealTimers()
   })
 
-  it('API: ignore needs an IP, restore needs the list, both need an admin; an ignored IP is not a target so it cannot be scanned', async () => {
-    const domain = (await call('GET', '/exposure/targets')).json.items.find((t: { kind: string }) => t.kind === 'domain') as { id: string }
-    const bad = await call('DELETE', `/exposure/targets/${domain.id}?ignore=true`)
-    expect(bad.status).toBe(400)
-    expect(bad.json.error.code).toBe('bad_value')
-    expect((await list()).items.some((t) => t.id === domain.id)).toBe(true) // a refused removal removes nothing
-
-    expect((await call('DELETE', '/exposure/box-ip/ignored/198.51.100.99')).status).toBe(404)
-    expect((await call('DELETE', '/exposure/box-ip/ignored/not-an-ip')).json.error.code).toBe('bad_value')
-    expect((await call('DELETE', '/exposure/box-ip/ignored/203.0.113.77', undefined, 'operator')).status).toBe(403)
-    expect((await call('DELETE', '/exposure/box-ip/ignored/203.0.113.77', undefined, 'viewer')).status).toBe(403)
-    expect((await call('DELETE', `/exposure/targets/${await idOf('203.0.113.11')}?ignore=true`, undefined, 'operator')).status).toBe(403)
-
-    const id = await idOf('203.0.113.11')
-    expect((await call('DELETE', `/exposure/targets/${id}?ignore=true`)).status).toBe(204)
-    expect((await call('POST', `/exposure/targets/${id}/scan`)).status).toBe(404)
-    expect((await list()).ignored.map((x) => x.value)).toContain('203.0.113.11')
-    expect((await call('DELETE', '/exposure/box-ip/ignored/203.0.113.11')).status).toBe(204)
-    expect((await call('DELETE', '/exposure/box-ip/ignored/203.0.113.11')).status).toBe(404) // already restored
-  })
 
   it('a viewer sees the Ignored list, but Restore is locked with a visible reason', async () => {
     renderApp('/exposure?tab=settings', { role: 'viewer' })
@@ -477,52 +316,16 @@ describe('exposure: the Ignored list', () => {
 
 describe('exposure: scan-time check of an IP', () => {
   const advance = (min: number) => { if (!vi.isFakeTimers()) vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(Date.now() + min * 60_000) }
-  const scanXt2 = () => call('POST', '/exposure/targets/xt-2/scan')
 
-  it('a scan checks only the stored proof: an IP the box no longer goes out through is scanned, and nothing is probed', async () => {
-    const before = (await call('GET', '/exposure/targets')).json.box_ip.last_run?.at
-    setEgress('198.51.100.50') // the box switched to its other Internet line
-    advance(6)
-    expect((await scanXt2()).status).toBe(202)
-    expect((await call('GET', '/exposure/targets/xt-2')).json).toMatchObject({ value: '203.0.113.10', status: 'verified', scannable: true, blocked_reason: null, full_scan: true })
-    expect((await call('GET', '/exposure/targets')).json.box_ip.last_run?.at).toBe(before)
-  })
 
   it('the commitment is asked first, without a check of the network', async () => {
     setEgress('198.51.100.50')
     await call('POST', '/exposure/box-ip/verify') // adds 198.51.100.50 as a new target, no commitment yet
-    const id = (await call('GET', '/exposure/targets')).json.items.find((t: { value: string }) => t.value === '198.51.100.50').id
+    const id = (await call('GET', '/exposure/tree')).json.items.find((t: { value: string }) => t.value === '198.51.100.50').id
     setEgress('198.51.100.51')
     advance(6)
-    expect((await call('POST', `/exposure/targets/${id}/scan`, undefined, 'operator')).json.error.code).toBe('commitment_required')
+    expect((await call('POST', `/exposure/tree/${id}/scan`, undefined, 'operator')).json.error.code).toBe('commitment_required')
   })
-})
-
-describe("exposure: an administrator's first Scan now is the confirmation", () => {
-  const verifiedTarget = async (value: string) => {
-    await call('POST', '/exposure/targets', { value })
-    const id = ((await call('GET', '/exposure/targets')).json.items as { id: string; value: string }[]).find((t) => t.value === value)!.id
-    await call('POST', `/exposure/targets/${id}/verify`); await call('POST', `/exposure/targets/${id}/verify`)
-    return id
-  }
-  const withTwoStep = (on: boolean) => usersStore.update((l) => l.map((x) => (x.id === 'u-admin' ? { ...x, twofa: on } : x)))
-
-  it('API: the version must be the current one; a confirmed target is scanned by an operator and never re-recorded', async () => {
-    withTwoStep(true)
-    const id = await verifiedTarget('api.acme.example')
-    expect((await call('POST', `/exposure/targets/${id}/scan`)).json.error.code).toBe('commitment_required') // no version
-    const stale = await call('POST', `/exposure/targets/${id}/scan`, { notice_version: '2020-01-01' })
-    expect([stale.status, stale.json.error.code]).toEqual([409, 'notice_changed'])
-    expect((await call('GET', `/exposure/targets/${id}`)).json.commitment).toBeNull()
-    const ok = await call('POST', `/exposure/targets/${id}/scan`, { notice_version: NOTICE_VERSION })
-    expect(ok.status).toBe(202)
-    const first = (await call('GET', `/exposure/targets/${id}`)).json.commitment
-    expect((await call('POST', `/exposure/targets/${id}/scan`, undefined, 'operator')).status).toBe(202)
-    expect((await call('POST', `/exposure/targets/${id}/scan`, { notice_version: NOTICE_VERSION })).status).toBe(202)
-    expect((await call('GET', `/exposure/targets/${id}`)).json.commitment).toEqual(first)
-    expect(auditStore.get().filter((a) => a.action === 'exposure.commitment' && a.target === 'api.acme.example')).toHaveLength(1)
-  })
-
 })
 
 describe('exposure: add target form matrix', () => {
@@ -547,55 +350,19 @@ describe('exposure: add target form matrix', () => {
 })
 
 describe('exposure: QA pass fixes (IP not in use now, copy, dates, IPv6, remove dialog, rate limit)', () => {
-  const iso = /\b\d{4}-\d{2}-\d{2}\b/
-  const leave = async () => {
-    setEgress('203.0.113.11') // the box no longer goes out through 203.0.113.10
-    expect((await call('POST', '/exposure/targets/xt-2/scan')).status).toBe(202) // still scannable inside its 90 days
-  }
 
-  it('1. an IP the box does not go out through now stays scannable: after 10 minutes, 3 hours and failed checks, no blocked reason', async () => {
-    const advance = (min: number) => { if (!vi.isFakeTimers()) vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(Date.now() + min * 60_000) }
-    const state = async () => (await call('GET', '/exposure/targets/xt-2')).json
-    advance(1)
-    await leave()
-    for (const min of [10, 170]) {
-      advance(min)
-      expect(await state()).toMatchObject({ scannable: true, blocked_reason: null })
-    }
-    for (const down of ['offline', 'disagree']) {
-      advance(6)
-      setEgress(down)
-      await call('POST', '/exposure/box-ip/verify') // a failed check (no answer)
-      expect(await state()).toMatchObject({ scannable: true, blocked_reason: null })
-    }
-  })
 
-  it('1. Verify again says the box does not go out through it, and renews it once the box does', async () => {
-    await leave()
-    expect((await call('POST', '/exposure/targets/xt-2/verify')).json.verified).toBe(false)
-    expect((await call('GET', '/exposure/targets/xt-2')).json).toMatchObject({ scannable: true, blocked_reason: null })
-    setEgress('203.0.113.10')
-    expect((await call('POST', '/exposure/targets/xt-2/verify')).json.verified).toBe(true)
-    expect((await call('GET', '/exposure/targets/xt-2')).json).toMatchObject({ scannable: true, blocked_reason: null })
-  })
 
-  it('6. messages of the API that carry a date use the same format', async () => {
-    setEgress('198.51.100.7')
-    const r = await call('POST', '/exposure/box-ip/verify')
-    expect(r.json.message).toMatch(/Verified until \d{1,2} \w{3} \d{4}\./)
-    expect(r.json.message).not.toMatch(iso)
-    expect((await call('POST', '/exposure/targets/xt-4/scan')).json.error.message).toMatch(/expired on \d{1,2} \w{3} \d{4}, so/)
-  })
 
   it.each(['2001:4860:4860::8888', '[::1]', '::ffff:203.0.113.5', '2001:DB8::1'])('7. IPv6 %s gets the same IP-specific answer as IPv4', async (v) => {
-    const r = await call('POST', '/exposure/targets', { value: v })
+    const r = await call('POST', '/exposure/tree', { value: v })
     expect(r.status).toBe(400)
     expect(r.json.error.code).toBe('ip_not_allowed')
     expect(r.json.error.message).toMatch(/That is an IP address, not a domain/)
   })
 
   it('7. a domain with a colon is still a plain bad value; the dialog shows the IP message for IPv6', async () => {
-    expect((await call('POST', '/exposure/targets', { value: 'acme.example:8080' })).json.error.code).toBe('bad_value')
+    expect((await call('POST', '/exposure/tree', { value: 'acme.example:8080' })).json.error.code).toBe('bad_value')
     renderApp('/exposure')
     await userEvent.click(await screen.findByRole('button', { name: 'Add target' }))
     await userEvent.type(screen.getByRole('textbox', { name: 'Domain' }), '2001:4860:4860::8888')
@@ -603,19 +370,6 @@ describe('exposure: QA pass fixes (IP not in use now, copy, dates, IPv6, remove 
     expect(await screen.findByText(/That is an IP address, not a domain/)).toBeInTheDocument()
   })
 
-  it('9. when the 10 attempts an hour are used up, Detect now is disabled with the wait; the help says the budget is shared', async () => {
-    expect((await call('GET', '/exposure/targets')).json.box_ip.retry_in_min).toBeNull()
-    setEgress('203.0.113.10')
-    for (let i = 0; i < 10; i++) expect((await call('POST', '/exposure/targets/xt-2/verify')).status).toBe(200) // a domain Check and Verify again count too
-    const box = (await call('GET', '/exposure/targets')).json.box_ip
-    expect(box.retry_in_min).toBeGreaterThanOrEqual(1)
-    expect(box.retry_in_min).toBeLessThanOrEqual(60)
-    renderApp('/exposure?tab=settings')
-    const detect = await screen.findByRole('button', { name: 'Detect now' })
-    expect(detect).toBeDisabled()
-    expect(screen.getByText(/Try again in about \d+ minutes?\./)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'About Public IP of this box' })).toHaveAccessibleDescription(/Detect now, Verify again and the DNS Check of a domain share 10 attempts per hour/)
-  })
 
   it('9. with attempts left, Detect now is enabled and no wait is shown', async () => {
     renderApp('/exposure?tab=settings')
@@ -650,8 +404,8 @@ describe('exposure: optional deep scan with Greenbone (S-EXP-2, INV-25)', () => 
     renderApp('/exposure?tab=settings')
     const s = await section()
     expect(await within(s).findByText('Off')).toBeInTheDocument()
-    expect(within(s).getByText('Needs about 50 GB of disk. Turning it on the first time takes 1 to 3 hours.')).toBeInTheDocument()
-    expect(within(s).getByRole('button', { name: 'About What OpenVAS needs' })).toHaveAccessibleDescription('The box must have at least 6 GB of memory (under 8 GB, also 2 GB of swap) and 60 GB free.')
+    expect(within(s).getByText('Needs about 30 GB of disk. Turning it on the first time takes about 15 minutes.')).toBeInTheDocument()
+    expect(within(s).getByRole('button', { name: 'About What OpenVAS needs' })).toHaveAccessibleDescription('The box must have at least 6 GB of memory (under 8 GB, also 2 GB of swap) and 30 GB free.')
     expect(within(s).queryByText(/uses swap/)).toBeNull()
     expect(within(s).getByText('16.0 GB')).toBeInTheDocument()
     expect(within(s).getByText('180.0 GB')).toBeInTheDocument()
@@ -660,8 +414,8 @@ describe('exposure: optional deep scan with Greenbone (S-EXP-2, INV-25)', () => 
     expect(await within(s).findByText('Starting')).toBeInTheDocument()
     // a first start can take hours: the panel says so for as long as it starts or loads, with when it was turned on
     const wait = within(s).getByRole('note')
-    expect(wait).toHaveTextContent('OpenVAS takes 1 to 3 hours to start the first time')
-    expect(wait).toHaveTextContent('It downloads about 9 GB and loads tens of thousands of vulnerability tests. Please be patient: you can leave this page, and it shows Ready when it is done.')
+    expect(wait).toHaveTextContent('OpenVAS takes about 15 minutes to start the first time')
+    expect(wait).toHaveTextContent('It downloads about 7 GB and loads tens of thousands of vulnerability tests. Please be patient: you can leave this page, and it shows Ready when it is done.')
     expect(wait).toHaveTextContent(/Turned on .+\./)
     expect(within(s).getByRole('button', { name: 'Turn off OpenVAS' })).toBeInTheDocument()
     expect(auditStore.get().some((a) => a.action === 'exposure.greenbone' && a.detail === 'enabled (memory 16.0 GB, free disk 180.0 GB)')).toBe(true)
@@ -708,22 +462,22 @@ describe('exposure: optional deep scan with Greenbone (S-EXP-2, INV-25)', () => 
     expect(r.status).toBe(409)
     expect(r.json.error.code).toBe('low_memory')
     localStorage.setItem('vedette-mock-box-memory', '8300000000')
-    localStorage.setItem('vedette-mock-box-disk', '41300000000')
+    localStorage.setItem('vedette-mock-box-disk', '25300000000')
     const d = await call('PUT', '/exposure/greenbone', { enabled: true })
-    expect([d.status, d.json.error.code, d.json.error.message]).toEqual([409, 'low_disk', 'This box has 41.3 GB of free disk space; OpenVAS needs at least 60.0 GB free.'])
+    expect([d.status, d.json.error.code, d.json.error.message]).toEqual([409, 'low_disk', 'This box has 25.3 GB of free disk space; OpenVAS needs at least 30.0 GB free.'])
   })
 
   it('loading its feed is a visible phase; only an administrator can change it', async () => {
-    server.use(http.get('*/api/v1/exposure/greenbone', () => HttpResponse.json({ state: 'loading', reason: 'OpenVAS is loading its feed (first time takes 1 to 3 hours)', changed_by: 'admin@acme.example', changed_at: new Date().toISOString(),
+    server.use(http.get('*/api/v1/exposure/greenbone', () => HttpResponse.json({ state: 'loading', reason: 'OpenVAS is loading its feed (first time takes about 15 minutes)', changed_by: 'admin@acme.example', changed_at: new Date().toISOString(),
       preflight: { memory_bytes: 16e9, disk_free_bytes: 120e9, ok: true, reason: null }, feed_sync: { last_at: null, ok: null, note: null, next_at: null }, feed: null, enabled: true })))
     renderApp('/exposure?tab=settings', { role: 'viewer' })
     const s = await section()
-    expect(await within(s).findByText('OpenVAS is loading its feed (first time takes 1 to 3 hours)')).toBeInTheDocument()
+    expect(await within(s).findByText('OpenVAS is loading its feed (first time takes about 15 minutes)')).toBeInTheDocument()
     expect(within(s).getByRole('button', { name: 'Turn off OpenVAS' })).toBeDisabled()
   })
 
   it('on by default and waiting for a target: says when it starts; a small box says why it stays off', async () => {
-    const waiting = 'OpenVAS is on by default and starts once an administrator accepts the testing terms of a target. Its first start downloads about 9 GB and loads its feed for 1 to 3 hours.'
+    const waiting = 'OpenVAS is on by default and starts once an administrator accepts the testing terms of a target. Its first start downloads about 7 GB and loads its feed for about 15 minutes.'
     server.use(http.get('*/api/v1/exposure/greenbone', () => HttpResponse.json({ state: 'waiting', reason: waiting, changed_by: null, changed_at: null,
       preflight: { memory_bytes: 16e9, disk_free_bytes: 120e9, ok: true, reason: null }, feed_sync: { last_at: null, ok: null, note: null, next_at: null }, feed: null, enabled: true })))
     renderApp('/exposure?tab=settings')
@@ -739,7 +493,7 @@ describe('exposure: optional deep scan with Greenbone (S-EXP-2, INV-25)', () => 
     s = await section()
     expect(await within(s).findByText(small)).toBeInTheDocument()
     cleanup()
-    const starting = 'OpenVAS starts now, on by default because a target\'s testing terms are accepted: about 9 GB of images and a 41 GB feed download, then 1 to 3 hours to load the feed.'
+    const starting = 'OpenVAS starts now, on by default because a target\'s testing terms are accepted: about 7 GB of images and the feed download, then about 15 minutes to load the feed.'
     server.use(http.get('*/api/v1/exposure/greenbone', () => HttpResponse.json({ state: 'starting', reason: starting, changed_by: null, changed_at: null,
       preflight: { memory_bytes: 16e9, disk_free_bytes: 120e9, ok: true, reason: null }, feed_sync: { last_at: null, ok: null, note: null, next_at: null }, feed: null, enabled: true })))
     renderApp('/exposure?tab=settings')

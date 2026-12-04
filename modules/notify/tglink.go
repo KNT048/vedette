@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/knt048/vedette/core/apierr"
+	"github.com/knt048/vedette/core/store"
 	"github.com/knt048/vedette/modules/notify/channel"
 )
 
@@ -131,7 +132,7 @@ func (s *Service) deliverTelegramLink(ctx context.Context, c channelRow, a Appro
 	m := channel.Message{Kind: channel.KindReply, Severity: "info", Title: who + ": open this link to link your Telegram account to Vedette.",
 		What: "Sign in to Vedette as " + who + ", then press Confirm. It works once, within 10 minutes. If you are not " + who + ", ignore this message.",
 		Link: link}
-	sctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), tgLinkSendWait)
+	sctx, cancel := context.WithTimeout(store.Detach(ctx), tgLinkSendWait)
 	defer cancel()
 	snd, err := s.savedSender(sctx, c, []string{a.Address})
 	if err == nil {
@@ -181,7 +182,7 @@ func (s *Service) sendTelegramLinksLater(ctx context.Context, actor string, c ch
 	for _, a := range list {
 		s.markCode(channel.Telegram, a, zaloCodeSent{address: a.Address, sending: true})
 	}
-	bg := context.WithoutCancel(ctx)
+	bg := store.Detach(ctx)
 	s.zalo.bg.Go(func() {
 		for _, a := range list {
 			if err := s.sendTelegramLink(bg, actor, c, a); err != nil {

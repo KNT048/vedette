@@ -75,7 +75,8 @@ func (m *Machine) Deadlocked() []string {
 // inspect vedette-<svc>" prints the JSON of a container with the digest of that record, running, and
 // the health word from SetHealth (default healthy), or "unhealthy" when the digest is one BadImage
 // named. Rules added with Rule fire first and can make a call fail or lie. Markers: "restart-fails"
-// makes every restart exit 1 without starting anything; "reload-fails" does the same for daemon-reload;
+// makes every restart exit 1 without starting anything; "start-limit-hit" models systemd's start rate limit after a crash
+// loop: every start and restart fails until a reset-failed of the unit; "reload-fails" does the same for daemon-reload;
 // "host-starting" models the host's own start job still pending: a restart of a unit that is After=
 // vedette-host.service fails (a real one would wait for the job forever) and is listed by Deadlocked.
 func (m *Machine) StatefulContainers() {
@@ -87,8 +88,12 @@ case "$1" in
   daemon-reload)
     [ -e "$REC/mark.reload-fails" ] && exit 1
     ;;
+  reset-failed)
+    rm -f "$REC/mark.start-limit-hit"
+    ;;
   restart)
     [ -e "$REC/mark.restart-fails" ] && exit 1
+    [ -e "$REC/mark.start-limit-hit" ] && exit 1
     # While the host's own start job is pending, a synchronous restart of a unit ordered After= the host waits
     # for that job: it can never finish. The fake fails it at once and says so.
     if [ -e "$REC/mark.host-starting" ] && grep -q '^After=.*vedette-host.service' "$ROOT/etc/containers/systemd/vedette-$svc.container" 2>/dev/null; then
@@ -109,6 +114,7 @@ case "$1" in
   start)
     # backup.restore stops core and starts it again (a unit change restarts instead)
     [ -e "$REC/mark.start-fails" ] && exit 1
+    [ -e "$REC/mark.start-limit-hit" ] && exit 1
     cp "$ROOT/etc/containers/systemd/vedette-$svc.container" "$S/$svc.unit" 2>/dev/null
     : > "$S/$svc.running"; : > "$S/$svc.active"
     readone "$S/$svc.gen" 0; echo $((one + 1)) > "$S/$svc.gen"

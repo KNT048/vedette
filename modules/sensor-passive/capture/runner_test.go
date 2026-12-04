@@ -518,11 +518,14 @@ func TestEveryCounterIsInTheClosedSetOfTheProtocol(t *testing.T) {
 			wrapper := isFunc && fd.Name.Name == "CountDrop" // the one function that passes a counter on: its own callers are checked
 			ast.Inspect(decl, func(n ast.Node) bool {
 				call, ok := n.(*ast.CallExpr)
-				if !ok || len(call.Args) != 1 {
+				if !ok || len(call.Args) == 0 {
 					return true
 				}
 				sel, ok := call.Fun.(*ast.SelectorExpr)
-				if !ok || (sel.Sel.Name != "drop" && sel.Sel.Name != "CountDrop" && sel.Sel.Name != "count") {
+				if ok && len(call.Args) != 1 && sel.Sel.Name != "setCounter" { // setCounter(key, total): the key is the first argument
+					return true
+				}
+				if !ok || (sel.Sel.Name != "drop" && sel.Sel.Name != "CountDrop" && sel.Sel.Name != "count" && sel.Sel.Name != "setCounter") {
 					return true
 				}
 				lit, ok := call.Args[0].(*ast.BasicLit)

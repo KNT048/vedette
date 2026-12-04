@@ -19,16 +19,87 @@ func (m *Manager) dispatchLoop() {
 	defer m.loop.Done()
 	tick := time.NewTicker(retryEvery) // a dispatch that failed (a busy or failed write) is tried again without waiting for a kick
 	defer tick.Stop()
+	orphans := map[string]*orphan{}
 	for {
 		select {
 		case <-m.base.Done():
 			return
 		case <-tick.C:
+			m.reportOrphans(m.base, orphans)
 			m.Kick()
 		case <-m.kick:
 			if err := m.dispatch(m.base); err != nil && m.base.Err() == nil {
 				m.cfg.Log.Error("runs: could not start the queued runs", "error", err)
 			}
+		}
+	}
+}
+
+// orphanAfter is how long a run's row may say running or stopping while this process executes nothing for it before it is reported.
+const orphanAfter = 2 * time.Minute
+
+// orphan is a run seen running or stopping with no execution in this process.
+type orphan struct {
+	since    time.Time
+	reported bool
+}
+
+// reportOrphans logs, once each, the runs whose row has said running or stopping for orphanAfter while this process executes none
+// of them: such a row holds its lane with nothing that will ever end it. That cannot happen by design (dispatch hands every run it
+// starts to launch, an execution leaves the live map only once its end is recorded, and Recover ends what a previous process
+// left), so this finds a break of that rule and repairs nothing: a stop ends the run, a restart recovers it. It runs on the
+// dispatcher's goroutine, the one that starts runs and launches them, so a run between its start and its launch is never seen;
+// after Close it looks at nothing (launch leaves the runs of a closing process running on purpose). seen is the dispatcher's own
+// memory of the runs found so far.
+func (m *Manager) reportOrphans(ctx context.Context, seen map[string]*orphan) {
+	m.mu.Lock()
+	if m.closed {
+		m.mu.Unlock()
+		return
+	}
+	live := make(map[string]bool, len(m.live))
+	for id := range m.live { // read before the rows: a run that leaves the map after this has its end recorded first
+		live[id] = true
+	}
+	m.mu.Unlock()
+	rows, err := m.cfg.DB.Reader().QueryContext(ctx, `SELECT id, module, kind FROM core_run WHERE status IN (?, ?)`, string(Running), string(Stopping))
+	if err != nil {
+		return // read again at the next look
+	}
+	type row struct{ id, module, kind string }
+	var rs []row
+	for rows.Next() {
+		var r row
+		if err := rows.Scan(&r.id, &r.module, &r.kind); err != nil {
+			_ = rows.Close()
+			return
+		}
+		rs = append(rs, r)
+	}
+	if rows.Err() != nil {
+		return
+	}
+	now := time.Now()
+	still := make(map[string]bool, len(rs))
+	for _, r := range rs {
+		if live[r.id] {
+			continue
+		}
+		still[r.id] = true
+		o, ok := seen[r.id]
+		if !ok {
+			seen[r.id] = &orphan{since: now}
+			continue
+		}
+		if !o.reported && now.Sub(o.since) >= orphanAfter {
+			o.reported = true
+			m.cfg.Log.ErrorContext(ctx, "runs: a run says it is running but nothing executes it; it holds its lane until it is stopped or Vedette restarts",
+				"run", r.id, "module", r.module, "kind", r.kind, "for", now.Sub(o.since).Round(time.Second))
+		}
+	}
+	for id := range seen {
+		if !still[id] {
+			delete(seen, id)
 		}
 	}
 }
@@ -84,7 +155,7 @@ func (m *Manager) dispatch(ctx context.Context) error {
 				holders[lane] = holder{id: id, kind: k}
 			}
 		}
-		if err := rows.Close(); err != nil {
+		if err := rows.Err(); err != nil {
 			return err
 		}
 		type queued struct {
@@ -104,7 +175,7 @@ func (m *Manager) dispatch(ctx context.Context) error {
 			}
 			qs = append(qs, q)
 		}
-		if err := rows.Close(); err != nil {
+		if err := rows.Err(); err != nil {
 			return err
 		}
 		now := m.now()
@@ -196,19 +267,53 @@ func (m *Manager) launch(s starting) {
 			return // left running on purpose: Recover records it at the next start
 		}
 		// The executor leaves the live map only once its end is recorded: a stop in between finds it (and its stopping row is
-		// then ended by finish) instead of recording a stop over work that finished.
-		ferr := m.finish(context.WithoutCancel(ctx), s.id, res, err, errors.Is(context.Cause(ctx), errStopAsked))
+		// then ended by finish) instead of recording a stop over work that finished, and the run's lane is held by this execution
+		// rather than by a row that nothing executes.
+		if !m.recordEnd(ctx, s.id, res, err, errors.Is(context.Cause(ctx), errStopAsked)) {
+			return // Vedette is stopping before the end could be recorded: Recover records it at the next start
+		}
 		leave()
-		if ferr != nil {
-			m.cfg.Log.Error("runs: could not record the end of a run", "run", s.id, "error", ferr)
-		} else if s.kind.Ended != nil {
-			m.callEnded(context.WithoutCancel(ctx), s.kind, s.id)
+		if s.kind.Ended != nil {
+			m.callEnded(store.Detach(ctx), s.kind, s.id)
 		}
 		if m.ended != nil {
 			m.ended(s.id)
 		}
 		m.Kick()
 	}()
+}
+
+// recordEndFirstRetry is how long recordEnd waits before it tries a refused write again; each later wait is twice the one before,
+// up to retryEvery.
+const recordEndFirstRetry = time.Second
+
+// recordEnd records how the execution of run id ended (finish) and reports whether it did. A write the database refuses (a full
+// disk, a writer held past its wait, the freeze of a factory reset) is tried again with the same result, the one the work returned,
+// until it is recorded or Vedette stops (false). It never gives up on its own: a run whose row says running keeps an execution in
+// the live map, so its lane is freed exactly when its real end is recorded.
+func (m *Manager) recordEnd(ctx context.Context, id string, res Result, runErr error, stopAsked bool) bool {
+	wctx := store.Detach(ctx) // a stop asked now must not cut the write of an end that is already known
+	wait := recordEndFirstRetry
+	for tries := 1; ; tries++ {
+		err := m.finish(wctx, id, res, runErr, stopAsked)
+		if err == nil {
+			if tries > 1 {
+				m.cfg.Log.InfoContext(wctx, "runs: recorded the end of a run once the database took the write", "run", id, "tries", tries)
+			}
+			return true
+		}
+		if tries == 1 {
+			m.cfg.Log.ErrorContext(wctx, "runs: could not record the end of a run; trying again until it is recorded", "run", id, "error", err)
+		}
+		t := time.NewTimer(wait)
+		select {
+		case <-m.base.Done():
+			t.Stop()
+			return false
+		case <-t.C:
+		}
+		wait = min(2*wait, retryEvery)
+	}
 }
 
 // executor is one execution of a run in this process, as the live map holds it.

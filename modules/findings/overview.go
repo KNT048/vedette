@@ -92,7 +92,6 @@ type Overview struct {
 	TrendStart  string            `json:"trend_start"`
 	Alerts      *SummaryAlerts    `json:"alerts"`
 	Incidents   *SummaryIncidents `json:"incidents"`
-	FirstRun    *FirstRunSummary  `json:"first_run_summary"`
 	GeneratedAt string            `json:"generated_at"`
 	Stale       bool              `json:"stale"` // the findings changed since GeneratedAt: a newer answer is being computed
 }
@@ -152,7 +151,7 @@ func (h *FindingHandlers) Overview(ctx context.Context) (*Overview, error) {
 		h.wakeRefresher(ctx, false)
 	}
 	if !notifyOn { // a kept answer counted while notify was on carries its data: never shown once notify is off (INV-23)
-		o.Alerts, o.FirstRun = nil, nil
+		o.Alerts = nil
 	}
 	if src.Incidents != nil && notifyOn {
 		open, urgent, err := src.Incidents(ctx)
@@ -230,7 +229,7 @@ func (h *FindingHandlers) wakeRefresher(ctx context.Context, afterWrite bool) {
 	wait := h.svc.now().Before(h.retryAt)
 	h.mu.RUnlock()
 	if !wait && h.refreshing.CompareAndSwap(false, true) {
-		go h.refresher(context.WithoutCancel(ctx), afterWrite)
+		go h.refresher(store.Detach(ctx), afterWrite)
 	}
 }
 
@@ -439,16 +438,6 @@ func (h *FindingHandlers) overviewIn(ctx context.Context, src HomeSources, notif
 			return nil, fmt.Errorf("findings: overview: counting alerts: %w", err)
 		}
 		o.Alerts = &SummaryAlerts{Sent: sent, Failed: failed, Days: alertDays}
-	}
-	if src.FirstRun != nil && notifyOn {
-		f, err := src.FirstRun(ctx, now.Add(-firstRunDays*24*time.Hour))
-		if err != nil {
-			return nil, fmt.Errorf("findings: overview: reading the first-run summary: %w", err)
-		}
-		if f != nil && f.Channels == nil {
-			f.Channels = []string{}
-		}
-		o.FirstRun = f
 	}
 	return o, nil
 }

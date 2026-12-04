@@ -178,13 +178,12 @@ func TestModelAPI_HomeCountsTheBoxAndStartsTheTrendAtInstall(t *testing.T) {
 // Needs your input. An "affected" answer is not taken back here (it made a finding).
 func TestModelAPI_ANotAffectedAnswerCanBeTakenBack(t *testing.T) {
 	e := modelEnv(t)
-	in := conform[oas.FindingsGetFindingsInputOK](t, e, "GET", "/findings/input", "viewer", "")
-	before := in.Total
+	before := inputTotal(t, e)
 	if code, b := e.call("POST", "/findings/questions/q-1/answer", "operator", `{"answer":"not_affected","note":"not on this build"}`); code != 200 {
 		t.Fatalf("answer: %d %v", code, b)
 	}
-	if in := conform[oas.FindingsGetFindingsInputOK](t, e, "GET", "/findings/input", "viewer", ""); in.Total != before-1 {
-		t.Fatalf("queue after the answer %d, want %d", in.Total, before-1)
+	if got := inputTotal(t, e); got != before-1 {
+		t.Fatalf("queue after the answer %d, want %d", got, before-1)
 	}
 	ans := conform[oas.FindingsGetFindingsAnsweredOK](t, e, "GET", "/findings/answered", "viewer", "")
 	if ans.Total != 1 || ans.Items[0].ID != "q-1" || ans.Items[0].By == "" || ans.Items[0].Device.Name != "nas01" {
@@ -196,8 +195,8 @@ func TestModelAPI_ANotAffectedAnswerCanBeTakenBack(t *testing.T) {
 	if code, b := e.call("POST", "/findings/questions/q-1/unanswer", "operator", ""); code != 200 || b["id"] != "q-1" {
 		t.Fatalf("take back: %d %v", code, b)
 	}
-	if in := conform[oas.FindingsGetFindingsInputOK](t, e, "GET", "/findings/input", "viewer", ""); in.Total != before {
-		t.Errorf("queue after taking it back %d, want %d", in.Total, before)
+	if got := inputTotal(t, e); got != before {
+		t.Errorf("queue after taking it back %d, want %d", got, before)
 	}
 	if ans := conform[oas.FindingsGetFindingsAnsweredOK](t, e, "GET", "/findings/answered", "viewer", ""); ans.Total != 0 {
 		t.Errorf("answered after taking it back: %+v", ans)

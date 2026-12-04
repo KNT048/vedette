@@ -31,7 +31,9 @@ import (
 // Publisher puts a module event on the bus: *events.Bus satisfies it, so wiring passes the real bus; nil drops events (the
 // anomaly job then does nothing).
 type Publisher interface {
-	Publish(ctx context.Context, e events.Event) error
+	// Relay writes events to the event log of the main database for a change committed in logs.db: the module keeps what it has
+	// not relayed and relays it again until it succeeds (at least once).
+	Relay(ctx context.Context, evs ...events.Event) error
 }
 
 // Config is what NewService needs. Config is the main database (configuration, audit), Volume is logs.db (lines and
@@ -56,6 +58,9 @@ type Config struct {
 	Syslog SyslogConfig
 	// Events receives logs.anomaly.detected (see AnomalyEvent). Nil: no event is sent.
 	Events Publisher
+	// ModuleOn says whether the module is on: an event for the SIEM that comes while the forwarder job does not run yet waits for it
+	// only while the module is on. Nil: off (the event is not queued).
+	ModuleOn func() bool
 	// NeverCount lists the addresses that the address counters (TopAddresses) never count: the box's own addresses, its gateway and the
 	// honeypot's decoys, whatever an untrusted line says. Wiring passes the sources the box already has for "is this the box"
 	// (cmd/vedette). It is asked at most every 30 seconds with a short timeout. An error (a set that is not known yet, an unreadable decoy
@@ -153,6 +158,8 @@ type Service struct {
 	allowLoopback bool
 	// IOC matching (iochits.go): the failure last logged (so that a run of the same one is said once), and how many hits were announced in the clock hour iocHour.
 	iocWarned    atomic.Pointer[string]
+	relayMu      sync.Mutex
+	relayKeep    [][]events.Event // announcements of logs.db changes not relayed yet (relayOrKeep)
 	iocMu        sync.Mutex
 	iocHour      int64
 	iocTimeout   time.Duration // iocLookupTimeout; a field so that a test can lower it

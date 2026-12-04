@@ -17,7 +17,7 @@ import (
 
 func pubIoc(e *env, data map[string]any) {
 	e.t.Helper()
-	e.must(e.bus.Publish(context.Background(), events.Event{Name: response.EventIocHit, Data: data}))
+	e.must(e.bus.send(context.Background(), events.Event{Name: response.EventIocHit, Data: data}))
 }
 
 func iocHit(id, src, dest, kind string) map[string]any {

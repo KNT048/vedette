@@ -18,6 +18,7 @@ import (
 
 	"github.com/knt048/vedette/core/apierr"
 	"github.com/knt048/vedette/core/secrets"
+	"github.com/knt048/vedette/core/store"
 )
 
 // Approval links and sending approval requests (INV-3, INV-4, POST-5; slice 13b-7, docs/specs/approval-tokens.md).
@@ -587,7 +588,7 @@ func (s *Service) queueSend(ctx context.Context, id string) {
 	if s.cfg.Notifier == nil {
 		return
 	}
-	ctx, stop := context.WithTimeout(context.WithoutCancel(ctx), s.budget) // the caller's request may end at once; the box shutting down ends this
+	ctx, stop := context.WithTimeout(store.Detach(ctx), s.budget) // the caller's request may end at once; the box shutting down ends this
 	s.sendWG.Add(1)
 	go func() {
 		defer s.sendWG.Done()
@@ -612,7 +613,7 @@ func (s *Service) queueSend(ctx context.Context, id string) {
 
 // noteSend records where a request went: sent_to (when anything went) and one log line.
 func (s *Service) noteSend(ctx context.Context, id string, sent []string, detail string) {
-	wctx := context.WithoutCancel(ctx) // the messages left: the record of where is written even if the budget ended
+	wctx := store.Detach(ctx) // the messages left: the record of where is written even if the budget ended
 	if err := s.cfg.DB.Write(wctx, func(tx *sql.Tx) error {
 		var title string
 		if err := tx.QueryRowContext(wctx, `SELECT title FROM resp_actions WHERE id = ?`, id).Scan(&title); err != nil {

@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/knt048/vedette/core/events"
 	"github.com/knt048/vedette/core/orgtime"
 	"github.com/knt048/vedette/modules/notify/channel"
 )
@@ -131,7 +132,7 @@ func (s *Service) urgencyFirstRun(ctx context.Context, data any) error {
 	if err := decode(data, &e); err != nil {
 		return err
 	}
-	if e.Findings <= 0 || IsBaseline(ctx) {
+	if e.Findings <= 0 || events.IsBaseline(ctx) {
 		return nil
 	}
 	if s.cfg.Findings == nil {
@@ -196,6 +197,10 @@ func (s *Service) firstRunPass(ctx context.Context, key, prefix string, at time.
 		}
 	}
 	return s.cfg.DB.Write(ctx, func(tx *sql.Tx) error {
+		// the event is counted into the summary once: handed again (a restart, a retry), it finds itself claimed
+		if first, err := events.Claim(ctx, tx); err != nil || !first {
+			return err
+		}
 		// a finding a quiet notice already told at its layer is not told again (it would be in two daily summaries)
 		var fresh []string
 		for _, id := range quietIDs {

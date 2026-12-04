@@ -142,35 +142,24 @@ func (s *Service) scanRunner() Runner {
 // clock returns the time of a change, in UTC at the precision the database stores.
 func (s *Service) clock() time.Time { return s.now().UTC().Truncate(time.Millisecond) }
 
-const publishTimeout = 5 * time.Second
-
-type pending struct {
-	name    string
-	payload any
-}
-
-// write runs fn in a write transaction, then publishes the events fn collected.
+// write runs fn in a write transaction and writes the events fn emits to the event log in the same transaction: a change and its
+// events commit together (exposure.scan.written has a durable reader, the new-port trigger of response).
 func (s *Service) write(ctx context.Context, fn func(tx *sql.Tx, emit func(name string, payload any)) error) error {
-	var evs []pending
-	err := s.cfg.DB.Write(ctx, func(tx *sql.Tx) error {
-		evs = evs[:0]
-		return fn(tx, func(name string, payload any) { evs = append(evs, pending{name, payload}) })
-	})
-	if err != nil {
-		return err
-	}
-	if s.cfg.Publisher == nil || len(evs) == 0 {
-		return nil
-	}
-	// The change is committed: the events go out even if the caller has hung up, within a short deadline.
-	pctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), publishTimeout)
-	defer cancel()
-	for _, e := range evs {
-		if err := s.cfg.Publisher.Publish(pctx, events.Event{Name: e.name, Data: e.payload}); err != nil {
-			s.cfg.Log.ErrorContext(pctx, "publishing an exposure event failed", "event", e.name, "error", err)
+	return s.cfg.DB.Write(ctx, func(tx *sql.Tx) error {
+		var evs []events.Event
+		if err := fn(tx, func(name string, payload any) { evs = append(evs, events.Event{Name: name, Data: payload}) }); err != nil {
+			return err
 		}
-	}
-	return nil
+		if s.cfg.Publisher == nil {
+			return nil
+		}
+		for _, e := range evs {
+			if err := s.cfg.Publisher.AddTx(ctx, tx, e); err != nil {
+				return fmt.Errorf("exposure: announce %s: %w", e.Name, err)
+			}
+		}
+		return nil
+	})
 }
 
 func (s *Service) audit(ctx context.Context, tx *sql.Tx, user, action, target, detail string) error {
@@ -379,7 +368,7 @@ func liveStates(ctx context.Context, q querier) (map[string]string, error) {
 	return out, rows.Err()
 }
 
-// Targets returns every target, oldest first (GET /exposure/targets). The scan module reads the
+// Targets returns every target, oldest first. The scan module reads the
 // scannable ones from here.
 func (s *Service) Targets(ctx context.Context) ([]TargetView, error) {
 	db := s.cfg.DB.Reader()
@@ -467,7 +456,7 @@ func addChecks(ctx context.Context, q querier, value string) error {
 	return nil
 }
 
-// AddTarget adds a target to prove (POST /exposure/targets, PRE-4): a domain, or a public IP typed in (INV-35). An empty kind is
+// AddTarget adds a target to prove (PRE-4): a domain, or a public IP typed in (INV-35). An empty kind is
 // taken from the value: an IPv4 address is an IP, anything else a domain. A typed IP is accepted into the list at once and is never
 // scanned until it is proved (token file or reverse DNS); the box does not look for the proof here, the person places it first.
 func (s *Service) AddTarget(ctx context.Context, user string, kind Kind, raw string) (TargetView, error) {
@@ -665,7 +654,7 @@ func (s *Service) Remove(ctx context.Context, user, id string, ignore bool) erro
 	return nil
 }
 
-// Ignored returns the Ignored list, newest first (GET /exposure/targets, ignored).
+// Ignored returns the Ignored list, newest first (GET /exposure/tree, ignored).
 func (s *Service) Ignored(ctx context.Context) ([]IgnoredIP, error) {
 	l, err := loadIgnored(ctx, s.cfg.DB.Reader())
 	if err != nil {

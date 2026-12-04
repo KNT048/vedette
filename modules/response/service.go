@@ -42,8 +42,8 @@ type ModuleGate interface{ Enabled(id string) bool }
 
 // Bus is the event bus as this module needs it (core/events.Bus satisfies it).
 type Bus interface {
-	Flush(ctx context.Context, o *events.Outbox)
-	Subscribe(name string, fn events.Handler) (unsubscribe func())
+	AddTx(ctx context.Context, tx *sql.Tx, e events.Event) error // in the transaction of the change it announces
+	Subscribe(s events.Subscriber) (unsubscribe func())
 }
 
 // User is an account as this module needs it.
@@ -467,12 +467,6 @@ func (s *Service) ts() string { return store.FormatTS(s.now()) }
 // callers that are neither (events).
 func (s *Service) on() bool { return s.cfg.Modules == nil || s.cfg.Modules.Enabled(ModuleID) }
 
-func (s *Service) flush(ctx context.Context, ob *events.Outbox) {
-	if s.cfg.Bus != nil {
-		s.cfg.Bus.Flush(ctx, ob)
-	}
-}
-
 // boxAddrs lists this box's own addresses: its interfaces (read at every call) and Config.BoxAddrs.
 func (s *Service) boxAddrs() ([]netip.Addr, error) {
 	var out []netip.Addr
@@ -641,7 +635,7 @@ func (s *Service) refuse(ctx context.Context, e error, target, actor string) err
 	if !ok {
 		return e
 	}
-	wctx := context.WithoutCancel(ctx) // the write and every query in it use one context: a disconnected caller must not cancel the record of a refusal
+	wctx := store.Detach(ctx) // the write and every query in it use one context: a disconnected caller must not cancel the record of a refusal
 	if err := s.cfg.DB.Write(wctx, func(tx *sql.Tx) error {
 		return s.step(wctx, tx, "response.refused", target, LogRefused, ae.Code+": "+ae.Message, actor)
 	}); err != nil {

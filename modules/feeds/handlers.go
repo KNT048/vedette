@@ -405,7 +405,7 @@ func (h *FeedHandlers) FeedsPostFeedsWeeklyID(ctx context.Context, req *oas.Feed
 		return nil, apierr.New(http.StatusNotFound, apierr.CodeNotFound, "No such item.")
 	}
 	item, v := items[i], vulns[i]
-	err = h.s.writeDeclaring(ctx, func(tx *sql.Tx) error {
+	err = writeDB(ctx, h.s.DB, func(tx *sql.Tx) error { // the inventory announces a declared device in this transaction
 		var prev string
 		var added int
 		switch err := tx.QueryRowContext(ctx, `SELECT answer, device_added FROM feeds_weekly_answer WHERE key = ?`, item.Key).Scan(&prev, &added); err {

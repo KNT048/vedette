@@ -270,6 +270,9 @@ func (s *Service) checkTimes(ctx context.Context, cond string, n int, args ...an
 			took = append(took, min(b.Sub(a), typicalMax))
 		}
 	}
+	if rows.Err() != nil {
+		return nil // a cut-short read is not the recent checks: the time is worked out from the rate instead
+	}
 	slices.Sort(took)
 	return took
 }

@@ -19,6 +19,7 @@ linters:
     - noctx
     - nolintlint
     - revive
+    - rowserrcheck
     - sloglint
     - unparam
   settings:
@@ -50,6 +51,8 @@ linters:
           msg: "use an http.Client with timeouts"
         - pattern: ^http\.(Get|Head|Post|PostForm)$
           msg: "use an http.Client with timeouts and a context"
+        - pattern: ^context\.WithoutCancel$
+          msg: "use store.Detach: it also drops the request's write wait limit (host/, cmd/vedette-host/, scripts/ and core/store are excluded)"
         - pattern: ^time\.Sleep$
           msg: "wait on a timer with a context; in tests use testing/synctest"
     nolintlint:
@@ -63,9 +66,16 @@ linters:
 
   exclusions:
     rules:
+      # These do not write through core/store: the host helper, its command and release scripts, and store itself.
+      - path: ^(host|cmd/vedette-host|scripts|core/store)/
+        linters: [forbidigo]
+        text: "WithoutCancel"
       - path: _test\.go
         linters: [forbidigo]
         text: "SetNewsNetwork"
+      # A test reads its own fixture rows to assert on them; a cut-short read there fails the assertion, it is never taken as complete.
+      - path: _test\.go
+        linters: [rowserrcheck]
 
 formatters:
   enable:

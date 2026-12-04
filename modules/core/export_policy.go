@@ -62,6 +62,8 @@ var exportPolicy = map[string]tablePolicy{
 	"core_connection_tool":   {export: "connection_id name pos access description enabled ident"},
 	"core_email_code":        {skipAll: true, skip: "user_id code_hash expires_at tries sent_at"},
 	"core_email_code_send":   {skipAll: true, skip: "user_id sent_at kind"},
+	"core_event_cursor":      {skipAll: true, skip: "subscriber seq names failing_since last_error skipped skipped_at updated_at"}, // the readers' places in the event log: the box's own state
+	"core_event_log":         {skipAll: true, skip: "seq name at baseline data"},                                                   // events not yet handled by every reader: their effects are exported, not the messages
 	"core_job_run":           {export: "id module job started_at finished_at status error"},
 	"core_module":            {export: "id enabled enabled_at disabled_at version"},
 	"core_org":               {export: "id name timezone setup_complete data_mode install_id"},

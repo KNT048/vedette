@@ -18,13 +18,13 @@ func TestVulnUpdatedRematchesAChangedProduct(t *testing.T) {
 	t.Parallel()
 	s := newStack(t)
 	var announced atomic.Int64
-	s.d.Bus.Subscribe(inventory.EventMatchChanged, func(context.Context, events.Event) error { announced.Add(1); return nil })
+	s.onFirst(inventory.EventMatchChanged, func(context.Context, events.Event) error { announced.Add(1); return nil })
 	fw := s.addFortiGate()
 	const cve = "CVE-2026-8101"
 	s.kevAdded(cve, "Acme", "Widget", time.Now().AddDate(0, 0, -30)) // first listed under another product: no device runs it
 	publish := func() {
 		t.Helper()
-		if err := s.d.Bus.Publish(t.Context(), events.Event{Name: feeds.EventVulnUpdated, Data: feeds.VulnUpdatedEvent{CVEs: []string{cve}}}); err != nil {
+		if err := s.publish(t.Context(), events.Event{Name: feeds.EventVulnUpdated, Data: feeds.VulnUpdatedEvent{CVEs: []string{cve}}}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -57,7 +57,7 @@ func TestVulnUpdatedAnnouncesEachDeviceOncePerEvent(t *testing.T) {
 	t.Parallel()
 	s := newStack(t)
 	var announced atomic.Int64
-	s.d.Bus.Subscribe(inventory.EventMatchChanged, func(context.Context, events.Event) error { announced.Add(1); return nil })
+	s.onFirst(inventory.EventMatchChanged, func(context.Context, events.Event) error { announced.Add(1); return nil })
 	fw := s.addFortiGate()
 	cves := []string{"CVE-2026-8201", "CVE-2026-8202", "CVE-2026-8203"}
 	for _, c := range cves {
@@ -65,7 +65,7 @@ func TestVulnUpdatedAnnouncesEachDeviceOncePerEvent(t *testing.T) {
 	}
 	publish := func(list ...string) {
 		t.Helper()
-		if err := s.d.Bus.Publish(t.Context(), events.Event{Name: feeds.EventVulnUpdated, Data: feeds.VulnUpdatedEvent{CVEs: list}}); err != nil {
+		if err := s.publish(t.Context(), events.Event{Name: feeds.EventVulnUpdated, Data: feeds.VulnUpdatedEvent{CVEs: list}}); err != nil {
 			t.Fatal(err)
 		}
 	}

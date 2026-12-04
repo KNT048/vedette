@@ -2,6 +2,7 @@ package findings
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"log/slog"
 	"strconv"
@@ -214,7 +215,7 @@ type markPub struct {
 	marked map[string]bool // cve -> marked
 }
 
-func (p *markPub) Publish(ctx context.Context, name string, payload any) error {
+func (p *markPub) AddTx(ctx context.Context, _ *sql.Tx, name string, payload any) error {
 	if name != EventCreated {
 		return nil
 	}

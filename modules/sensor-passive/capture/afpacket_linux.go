@@ -24,8 +24,11 @@ var ErrNoLiveCapture = errors.New("capture: live capture needs Linux (AF_PACKET)
 // Promiscuous mode is a receive filter of the card, not a transmission: a SPAN port delivers frames
 // addressed to other hosts and the card drops them unless it is promiscuous.
 type liveSource struct {
-	fd  int
-	buf []byte
+	fd    int
+	buf   []byte
+	drops dropTally // read only from the capture goroutine, like Next
+	// degraded is why the kernel does not skip the box's own outgoing frames (nil when it does); the runner logs it.
+	degraded error
 }
 
 // OpenLive opens a receive-only capture on the named interface (INV-1, INV-2). Verified by effect on the lab
@@ -54,12 +57,19 @@ func OpenLive(iface string) (Source, error) {
 	if err := unix.SetsockoptPacketMreq(fd, unix.SOL_PACKET, unix.PACKET_ADD_MEMBERSHIP, &mreq); err != nil {
 		return fail("promiscuous membership", err)
 	}
+	// Frames the box itself sends are discarded by the engine anyway (its own address is never recorded), so the kernel need not
+	// copy them to user space: on a busy download that copy was most of the CPU the sensor used. The option needs Linux 4.20; an
+	// older kernel refuses and the engine's own filter still does the job.
+	var degraded error
+	if err := unix.SetsockoptInt(fd, unix.SOL_PACKET, unix.PACKET_IGNORE_OUTGOING, 1); err != nil {
+		degraded = fmt.Errorf("the kernel does not skip the box's own outgoing frames (needs Linux 4.20); they are filtered in the sensor instead: %w", err)
+	}
 	// Wake up every second so the loop can flush and see a stop request while the line is quiet.
 	tv := syscall.NsecToTimeval(int64(time.Second))
 	if err := syscall.SetsockoptTimeval(fd, syscall.SOL_SOCKET, syscall.SO_RCVTIMEO, &tv); err != nil {
 		return fail("receive timeout", err)
 	}
-	return &liveSource{fd: fd, buf: make([]byte, 65536)}, nil
+	return &liveSource{fd: fd, buf: make([]byte, 65536), degraded: degraded}, nil
 }
 
 func htons(v uint16) uint16 { return v<<8 | v>>8 }
@@ -82,3 +92,16 @@ func (s *liveSource) Next(ctx context.Context) (Packet, error) {
 
 // Close implements Source.
 func (s *liveSource) Close() error { return syscall.Close(s.fd) }
+
+// KernelDrops implements KernelDropper. PACKET_STATISTICS counts the frames the kernel dropped because the socket buffer was
+// full, and the kernel resets it on every read, so each read is added to a running total.
+func (s *liveSource) KernelDrops() uint64 {
+	st, err := unix.GetsockoptTpacketStats(s.fd, unix.SOL_PACKET, unix.PACKET_STATISTICS)
+	if err != nil {
+		return s.drops.total
+	}
+	return s.drops.add(st.Drops)
+}
+
+// Degraded says why the source works below its best (nil when it does not): see liveSource.degraded.
+func (s *liveSource) Degraded() error { return s.degraded }

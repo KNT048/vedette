@@ -247,12 +247,15 @@ type published struct {
 type fakePub struct {
 	mu     sync.Mutex
 	events []published
+	db     *store.DB // set: recorded once the transaction commits
 }
 
-func (p *fakePub) Publish(_ context.Context, name string, payload any) error {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	p.events = append(p.events, published{name, payload})
+func (p *fakePub) AddTx(_ context.Context, tx *sql.Tx, name string, payload any) error {
+	committed(p.db, tx, func() {
+		p.mu.Lock()
+		defer p.mu.Unlock()
+		p.events = append(p.events, published{name, payload})
+	})
 	return nil
 }
 
@@ -278,7 +281,7 @@ type env struct {
 func newEnv(t testing.TB) *env {
 	t.Helper()
 	db := migratedWithInventory(t)
-	e := &env{t: t, db: db, pub: &fakePub{}, clock: new(time.Time)}
+	e := &env{t: t, db: db, pub: &fakePub{db: db}, clock: new(time.Time)}
 	*e.clock = t0
 	e.inv = &fakeInv{
 		assets: map[string]AssetView{"a-1": {ID: "a-1", Hostname: ptr("nas01"), IP: "192.168.10.21", Kind: "nas", Display: "Photo Station"}},
@@ -675,29 +678,32 @@ func TestMigrationsUsePrefix(t *testing.T) {
 	storetest.AssertMigrationsUsePrefix(t, "findings", Migrations, "fnd_", storetest.Migration{Module: "core", FS: core.Migrations})
 }
 
-// ctxPub cancels the caller's context when the first event goes out, like a client that hangs up
-// right after the commit, and records the state of the context each event arrived with.
+// ctxPub records the events of a write once it commits, and cancels the caller's context at the commit, like a client that hangs up
+// right after it.
 type ctxPub struct {
+	db     *store.DB
 	cancel context.CancelFunc
+	mu     sync.Mutex
 	names  []string
-	errs   []error
 }
 
-func (p *ctxPub) Publish(ctx context.Context, name string, _ any) error {
-	p.names = append(p.names, name)
-	p.errs = append(p.errs, ctx.Err())
-	if len(p.names) == 1 {
+func (p *ctxPub) AddTx(_ context.Context, tx *sql.Tx, name string, _ any) error {
+	p.db.AfterCommit(tx, func() {
 		p.cancel()
-	}
+		p.mu.Lock()
+		defer p.mu.Unlock()
+		p.names = append(p.names, name)
+	})
 	return nil
 }
 
+// The events of a change are written in its transaction: a caller that hangs up once it committed cannot lose any of them.
 func TestContract_POST1_EventsSurviveACancelledContextAfterCommit(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
-	pub := &ctxPub{cancel: cancel}
+	pub := &ctxPub{db: e.db, cancel: cancel}
 	e.svc.cfg.Publisher = pub
 	vulns := []Vuln{qnapScanned(), {CVE: "CVE-2021-0001", Vendor: "QNAP", Product: "Photo Station", HasTemplate: true}}
 	res, err := e.svc.UpsertFromMatch(ctx, nas("6.1.1"), vulns)
@@ -706,11 +712,6 @@ func TestContract_POST1_EventsSurviveACancelledContextAfterCommit(t *testing.T) 
 	}
 	if len(pub.names) != 2 {
 		t.Fatalf("published %v: an event was lost after the commit", pub.names)
-	}
-	for i, err := range pub.errs {
-		if err != nil {
-			t.Errorf("event %d got a cancelled context: %v", i, err)
-		}
 	}
 }
 

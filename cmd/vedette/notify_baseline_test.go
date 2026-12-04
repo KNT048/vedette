@@ -30,7 +30,7 @@ func TestWiringBaselinePullQueuesNoNotice(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	svc.Subscribe(s.d.Bus) // beside the service newHandler built, which has no finding directory and so queues nothing
+	// the wiring's notify reads the events (its finding directory is the real one); svc only saves the channel
 	if _, err := svc.SaveChannel(t.Context(), "admin@acme.example", channel.Telegram, notify.ChannelInput{Enabled: true, Fields: map[string]string{"chat_id": "-1002145678901"},
 		Secret: "123456789:AAHexampleExampleExample0123456789ab", MinSeverity: notify.Low}); err != nil { // not a real token
 		t.Fatal(err)
@@ -38,7 +38,7 @@ func TestWiringBaselinePullQueuesNoNotice(t *testing.T) {
 	s.addFortiGate()
 	s.kev("CVE-2026-3001", "Fortinet", "FortiOS")
 	s.kev("CVE-2026-3002", "Fortinet", "FortiOS")
-	if err := s.d.Bus.Publish(t.Context(), events.Event{Name: feeds.EventSyncBaseline, Data: feeds.SyncBaselineEvent{Source: "cisa-kev", Count: 2}}); err != nil {
+	if err := s.publish(t.Context(), events.Event{Name: feeds.EventSyncBaseline, Data: feeds.SyncBaselineEvent{Source: "cisa-kev", Count: 2}}); err != nil {
 		t.Fatal(err)
 	}
 	if n := s.nf("", ""); n != 2 {
@@ -49,7 +49,7 @@ func TestWiringBaselinePullQueuesNoNotice(t *testing.T) {
 	}
 
 	s.kev("CVE-2026-3003", "Fortinet", "FortiOS")
-	if err := s.d.Bus.Publish(t.Context(), events.Event{Name: feeds.EventNewKEV, Data: feeds.NewKEVEvent{CVE: "CVE-2026-3003", Vendor: "Fortinet", Product: "FortiOS"}}); err != nil {
+	if err := s.publish(t.Context(), events.Event{Name: feeds.EventNewKEV, Data: feeds.NewKEVEvent{CVE: "CVE-2026-3003", Vendor: "Fortinet", Product: "FortiOS"}}); err != nil {
 		t.Fatal(err)
 	}
 	if n := pendingNotices(s); n != 1 {
@@ -59,6 +59,7 @@ func TestWiringBaselinePullQueuesNoNotice(t *testing.T) {
 
 func pendingNotices(s *stack) int {
 	s.t.Helper()
+	s.idle() // the readers of the event log handled what was written
 	var n int
 	if err := s.d.DB.Reader().QueryRowContext(s.t.Context(), `SELECT COUNT(*) FROM notify_pending`).Scan(&n); err != nil {
 		s.t.Fatal(err)

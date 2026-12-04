@@ -331,7 +331,7 @@ func (m *Manager) Get(ctx context.Context, id string) (Detail, error) {
 		}
 		d.Steps = append(d.Steps, s)
 	}
-	if err := rows.Close(); err != nil {
+	if err := rows.Err(); err != nil {
 		return Detail{}, err
 	}
 	if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM core_run_item WHERE run_id = ?`, id).Scan(&d.ItemsTotal); err != nil {
@@ -349,7 +349,7 @@ func (m *Manager) Get(ctx context.Context, id string) (Detail, error) {
 		}
 		d.Items = append(d.Items, it)
 	}
-	if err := rows.Close(); err != nil {
+	if err := rows.Err(); err != nil {
 		return Detail{}, err
 	}
 	rows, err = tx.QueryContext(ctx, `SELECT ts, level, text FROM (SELECT id, ts, level, text FROM core_run_log WHERE run_id = ? ORDER BY id DESC LIMIT ?) ORDER BY id`, id, DetailLog)
@@ -364,7 +364,7 @@ func (m *Manager) Get(ctx context.Context, id string) (Detail, error) {
 		}
 		d.Log = append(d.Log, l)
 	}
-	if err := rows.Close(); err != nil {
+	if err := rows.Err(); err != nil {
 		return Detail{}, err
 	}
 	d.Children, err = m.readRuns(ctx, tx, `SELECT `+runCols+` FROM core_run r WHERE r.parent_id = ? ORDER BY r.queued_at, r.rowid LIMIT ?`, id, MaxPage)

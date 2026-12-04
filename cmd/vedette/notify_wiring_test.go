@@ -340,7 +340,7 @@ func TestWiringDeviceNoticeNamesTheDeviceFromInventory(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.d.Bus.Publish(t.Context(), events.Event{Name: inventory.EventAssetDiscovered, Data: inventory.AssetEvent{AssetID: r.ID, Notify: true}}); err != nil {
+	if err := s.publish(t.Context(), events.Event{Name: inventory.EventAssetDiscovered, Data: inventory.AssetEvent{AssetID: r.ID, Notify: true}}); err != nil {
 		t.Fatal(err)
 	}
 	list, err := newNotify(s.d).Incidents(t.Context())
@@ -412,7 +412,7 @@ func TestWiringApproveInDevicesClosesTheNewDeviceIncident(t *testing.T) {
 			id = d.ID
 		}
 	}
-	if err := s.d.Bus.Publish(ctx, events.Event{Name: inventory.EventAssetDiscovered, Data: inventory.AssetEvent{AssetID: id, Notify: true}}); err != nil {
+	if err := s.publish(ctx, events.Event{Name: inventory.EventAssetDiscovered, Data: inventory.AssetEvent{AssetID: id, Notify: true}}); err != nil {
 		t.Fatal(err)
 	}
 	svc := newNotify(s.d)

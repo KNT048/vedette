@@ -241,6 +241,10 @@ func (s *Service) RunAcceptExpiry(ctx context.Context) error {
 			}
 			list = append(list, d)
 		}
+		if err := rows.Err(); err != nil {
+			_ = rows.Close()
+			return fmt.Errorf("accepted issues: %w", err)
+		}
 		if err := rows.Close(); err != nil {
 			return fmt.Errorf("accepted issues: %w", err)
 		}

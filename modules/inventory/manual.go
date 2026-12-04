@@ -156,12 +156,7 @@ func (s *Service) createManual(ctx context.Context, tx *sql.Tx, o *outbox, actor
 		if _, _, err := s.addEntryTx(ctx, tx, actor, id, sw); err != nil {
 			return "", err
 		}
-		after, err := deviceKeys(ctx, tx, id)
-		if err != nil {
-			return "", err
-		}
 		o.add(EventSoftwareChanged, AssetEvent{AssetID: id})
-		o.after = append(o.after, s.matchEvents(id, nil, after))
 	}
 	o.add(EventAssetUpdated, AssetEvent{AssetID: id})
 	return id, nil
@@ -259,10 +254,6 @@ func (s *Service) AddSoftware(ctx context.Context, actor, assetID string, in Add
 		if !ok {
 			return notFoundDevice()
 		}
-		before, err := deviceKeys(ctx, tx, assetID)
-		if err != nil {
-			return err
-		}
 		sw := SoftwareItem{Display: a.entry.display, Vendor: a.entry.vendor, Product: a.entry.product, Version: a.version, KevKeys: a.entry.kev, Confidence: 1}
 		dup, moved, err := s.addEntryTx(ctx, tx, actor, assetID, sw)
 		if err != nil {
@@ -271,16 +262,11 @@ func (s *Service) AddSoftware(ctx context.Context, actor, assetID string, in Add
 		if dup != "" {
 			return duplicateSoftware(ctx, tx, dup, a.entry.display)
 		}
-		after, err := deviceKeys(ctx, tx, assetID)
-		if err != nil {
-			return err
-		}
 		kevCVEs = a.entry.kevCount
 		if moved {
 			o.add(EventAssetUpdated, AssetEvent{AssetID: assetID})
 		}
 		o.add(EventSoftwareChanged, AssetEvent{AssetID: assetID})
-		o.after = append(o.after, s.matchEvents(assetID, before, after))
 		return s.auditTx(ctx, tx, actor, "inventory.add_software", deviceName(ctx, tx, assetID)+": "+a.entry.display, "")
 	})
 	return kevCVEs, err
@@ -544,10 +530,6 @@ func agentRefused(ctx context.Context, tx *sql.Tx, id string) (bool, error) {
 // they touched are settled again (with their history), and so do the agents' open ports and their observations of the device (OS,
 // name, card, kind), whose fields are chosen again from what the other sources read. What other sources read stays.
 func (s *Service) dropAgentData(ctx context.Context, tx *sql.Tx, o *outbox, id string) error {
-	before, err := deviceKeys(ctx, tx, id)
-	if err != nil {
-		return err
-	}
 	touched, err := candidates(ctx, tx, `SELECT DISTINCT r.software_id FROM inv_software_reading r JOIN inv_software w ON w.id = r.software_id
 		WHERE w.asset_id = ? AND r.source IN ('osquery', 'wazuh') ORDER BY r.software_id`, id)
 	if err != nil {
@@ -577,12 +559,7 @@ func (s *Service) dropAgentData(ctx context.Context, tx *sql.Tx, o *outbox, id s
 	if len(touched) == 0 {
 		return nil
 	}
-	after, err := deviceKeys(ctx, tx, id)
-	if err != nil {
-		return err
-	}
 	o.add(EventSoftwareChanged, AssetEvent{AssetID: id})
-	o.after = append(o.after, s.matchEvents(id, before, after))
 	return nil
 }
 
@@ -765,9 +742,13 @@ func (s *Service) deleteDeviceTx(ctx context.Context, tx *sql.Tx, o *outbox, d l
 	if err := s.lifecycle.DeviceDeleted(ctx, tx, d); err != nil {
 		return err
 	}
+	// The history of the device's software has no foreign key (a merge moves it, join.go), so it goes here, with the device.
+	if _, err := tx.ExecContext(ctx, `DELETE FROM inv_software_event WHERE asset_id = ?`, d.Device); err != nil {
+		return fmt.Errorf("inventory: delete the software history of a device: %w", err)
+	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM inv_asset WHERE id = ?`, d.Device); err != nil {
 		return fmt.Errorf("inventory: delete device: %w", err)
 	}
-	o.after = append(o.after, func(ctx context.Context) []Event { s.lifecycle.DeleteCommitted(ctx, d); return nil })
+	o.after = append(o.after, func(ctx context.Context) { s.lifecycle.DeleteCommitted(ctx, d) })
 	return nil
 }

@@ -13,6 +13,8 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/knt048/vedette/core/store"
+
 	"github.com/coder/websocket"
 
 	"github.com/knt048/vedette/core/secrets"
@@ -212,7 +214,7 @@ func (c *SlackConn) Ack(ctx context.Context, envelopeID string) error {
 	if !slackEnvelopeRE.MatchString(envelopeID) {
 		return nil
 	}
-	actx, cancel := context.WithTimeout(context.WithoutCancel(ctx), slackAckWait)
+	actx, cancel := context.WithTimeout(store.Detach(ctx), slackAckWait)
 	defer cancel()
 	b, _ := json.Marshal(map[string]string{"envelope_id": envelopeID})
 	if err := c.c.Write(actx, websocket.MessageText, b); err != nil {

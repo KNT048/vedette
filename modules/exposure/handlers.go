@@ -47,41 +47,6 @@ func actor(ctx context.Context) (string, error) {
 	return p.Email, nil
 }
 
-// ExposureGetExposureTargets implements exposure_get_exposure_targets: every target and the auto-detect state.
-func (h *ExposureHandlers) ExposureGetExposureTargets(ctx context.Context) (*oas.ExposureGetExposureTargetsOK, error) {
-	items, err := h.svc.Targets(ctx)
-	if err != nil {
-		return nil, err
-	}
-	box, err := h.svc.Settings(ctx)
-	if err != nil {
-		return nil, err
-	}
-	ignored, err := h.svc.Ignored(ctx)
-	if err != nil {
-		return nil, err
-	}
-	return into[oas.ExposureGetExposureTargetsOK](struct {
-		Items   []TargetView `json:"items"`
-		BoxIP   BoxIP        `json:"box_ip"`
-		Ignored []IgnoredIP  `json:"ignored"`
-		Gateway *GatewayView `json:"gateway"`
-	}{items, box, ignored, h.svc.GatewayNote(ctx, items)})
-}
-
-// ExposurePostExposureTargets implements exposure_post_exposure_targets: add a domain or a public IP (admin).
-func (h *ExposureHandlers) ExposurePostExposureTargets(ctx context.Context, req *oas.ExposurePostExposureTargetsReq) (*oas.ExposurePostExposureTargetsCreated, error) {
-	user, err := actor(ctx)
-	if err != nil {
-		return nil, err
-	}
-	v, err := h.svc.AddTarget(ctx, user, Kind(req.Kind.Value), req.Value)
-	if err != nil {
-		return nil, ToAPIError(err)
-	}
-	return into[oas.ExposurePostExposureTargetsCreated](v)
-}
-
 // ExposurePostExposureBoxIPVerify implements exposure_post_exposure_box_ip_verify: "Detect now" (admin).
 func (h *ExposureHandlers) ExposurePostExposureBoxIPVerify(ctx context.Context) (*oas.ExposurePostExposureBoxIPVerifyOK, error) {
 	user, err := actor(ctx)
@@ -112,27 +77,6 @@ func (h *ExposureHandlers) ExposurePutExposureBoxIPSettings(ctx context.Context,
 	return into[oas.ExposurePutExposureBoxIPSettingsOK](b)
 }
 
-// ExposureGetExposureTargetsID implements exposure_get_exposure_targets_id.
-func (h *ExposureHandlers) ExposureGetExposureTargetsID(ctx context.Context, params oas.ExposureGetExposureTargetsIDParams) (*oas.ExposureGetExposureTargetsIDOK, error) {
-	v, err := h.svc.Target(ctx, params.ID)
-	if err != nil {
-		return nil, ToAPIError(err)
-	}
-	return into[oas.ExposureGetExposureTargetsIDOK](v)
-}
-
-// ExposureDeleteExposureTargetsID implements exposure_delete_exposure_targets_id (admin). It is also how an
-// IP leaves the inventory.
-// With ?ignore=true an IP also goes on the Ignored list.
-func (h *ExposureHandlers) ExposureDeleteExposureTargetsID(ctx context.Context, params oas.ExposureDeleteExposureTargetsIDParams) error {
-	user, err := actor(ctx)
-	if err != nil {
-		return err
-	}
-	ignore := params.Ignore.Set && params.Ignore.Value == oas.ExposureDeleteExposureTargetsIDIgnoreTrue
-	return ToAPIError(h.svc.Remove(ctx, user, params.ID, ignore))
-}
-
 // ExposureDeleteExposureBoxIPIgnoredIP implements exposure_delete_exposure_box_ip_ignored_ip: Restore (admin). It only
 // lets detection add the IP again.
 func (h *ExposureHandlers) ExposureDeleteExposureBoxIPIgnoredIP(ctx context.Context, params oas.ExposureDeleteExposureBoxIPIgnoredIPParams) error {
@@ -141,94 +85,6 @@ func (h *ExposureHandlers) ExposureDeleteExposureBoxIPIgnoredIP(ctx context.Cont
 		return err
 	}
 	return ToAPIError(h.svc.Restore(ctx, user, params.IP))
-}
-
-// ExposurePostExposureTargetsIDVerify implements exposure_post_exposure_targets_id_verify (operator).
-func (h *ExposureHandlers) ExposurePostExposureTargetsIDVerify(ctx context.Context, params oas.ExposurePostExposureTargetsIDVerifyParams) (*oas.ExposurePostExposureTargetsIDVerifyOK, error) {
-	user, err := actor(ctx)
-	if err != nil {
-		return nil, err
-	}
-	r, err := h.svc.Verify(ctx, user, params.ID)
-	if err != nil {
-		return nil, ToAPIError(err)
-	}
-	return into[oas.ExposurePostExposureTargetsIDVerifyOK](r)
-}
-
-// ExposurePostExposureTargetsIDScan implements exposure_post_exposure_targets_id_scan (operator): the gate answers synchronously as always,
-// then the scan starts in the background and the answer is 202 with the run (INV-18). For the first scan of a target an
-// administrator's press is the commitment confirmation: the body carries the notice version the page showed.
-func (h *ExposureHandlers) ExposurePostExposureTargetsIDScan(ctx context.Context, req oas.OptExposurePostExposureTargetsIDScanReq, params oas.ExposurePostExposureTargetsIDScanParams) (*oas.ExposurePostExposureTargetsIDScanAccepted, error) {
-	p, ok := server.PrincipalFrom(ctx)
-	if !ok {
-		return nil, apierr.Unauthenticated()
-	}
-	who := Actor{ID: p.ID, Email: p.Email, Admin: p.Role == routes.Admin}
-	run, err := h.svc.StartScan(ctx, who, params.ID, req.Value.NoticeVersion.Value)
-	if err != nil {
-		return nil, ToAPIError(err)
-	}
-	return into[oas.ExposurePostExposureTargetsIDScanAccepted](run)
-}
-
-// ExposurePostExposureTargetsIDOpenvas implements exposure_post_exposure_targets_id_openvas: OpenVAS on its own is not a kind of
-// run yet, so it answers 501 not_implemented.
-func (h *ExposureHandlers) ExposurePostExposureTargetsIDOpenvas(context.Context, oas.ExposurePostExposureTargetsIDOpenvasParams) (*oas.ExposurePostExposureTargetsIDOpenvasAccepted, error) {
-	return nil, ToAPIError(ErrNotImplemented)
-}
-
-// ExposureDeleteExposureTargetsIDQueue implements exposure_delete_exposure_targets_id_queue (operator): the scan of the target that
-// waits in the queue leaves it (INV-36).
-func (h *ExposureHandlers) ExposureDeleteExposureTargetsIDQueue(ctx context.Context, params oas.ExposureDeleteExposureTargetsIDQueueParams) error {
-	user, err := actor(ctx)
-	if err != nil {
-		return err
-	}
-	return ToAPIError(h.svc.Unqueue(ctx, user, params.ID))
-}
-
-// ExposureGetExposureScan implements exposure_get_exposure_scan (viewer): the run that runs now or the last one, null before the first.
-func (h *ExposureHandlers) ExposureGetExposureScan(ctx context.Context) (oas.NilExposureGetExposureScanOK, error) {
-	run := h.svc.CurrentScan(ctx)
-	if run == nil {
-		return oas.NilExposureGetExposureScanOK{Null: true}, nil
-	}
-	out, err := into[oas.ExposureGetExposureScanOK](*run)
-	if err != nil {
-		return oas.NilExposureGetExposureScanOK{}, err
-	}
-	return oas.NewNilExposureGetExposureScanOK(*out), nil
-}
-
-// ExposurePostExposureScanStop implements exposure_post_exposure_scan_stop (operator): cancels the run that runs now; 409 not_running when none does.
-func (h *ExposureHandlers) ExposurePostExposureScanStop(ctx context.Context) (*oas.ExposurePostExposureScanStopOK, error) {
-	user, err := actor(ctx)
-	if err != nil {
-		return nil, err
-	}
-	run, ok := h.svc.StopScan(ctx, user)
-	if !ok {
-		return nil, ToAPIError(ErrNotRunning)
-	}
-	return into[oas.ExposurePostExposureScanStopOK](run)
-}
-
-// ExposureGetExposureTargetsIDSnapshots implements exposure_get_exposure_targets_id_snapshots: results are rows now
-// (GET /exposure/tree/{id}/services, issues, hosts, addresses, scans), so the snapshots answer 501 not_implemented.
-func (h *ExposureHandlers) ExposureGetExposureTargetsIDSnapshots(context.Context, oas.ExposureGetExposureTargetsIDSnapshotsParams) (*oas.ExposureGetExposureTargetsIDSnapshotsOK, error) {
-	return nil, ToAPIError(ErrNotImplemented)
-}
-
-// ExposureGetExposureTargetsIDSnapshotsDate implements exposure_get_exposure_targets_id_snapshots_date: 501, see the snapshots.
-func (h *ExposureHandlers) ExposureGetExposureTargetsIDSnapshotsDate(context.Context, oas.ExposureGetExposureTargetsIDSnapshotsDateParams) (*oas.ExposureGetExposureTargetsIDSnapshotsDateOK, error) {
-	return nil, ToAPIError(ErrNotImplemented)
-}
-
-// ExposureGetExposureTargetsIDDiff implements exposure_get_exposure_targets_id_diff: what changed is first and last seen and the
-// state of each row, so the diff of two days answers 501 not_implemented.
-func (h *ExposureHandlers) ExposureGetExposureTargetsIDDiff(context.Context, oas.ExposureGetExposureTargetsIDDiffParams) (*oas.ExposureGetExposureTargetsIDDiffOK, error) {
-	return nil, ToAPIError(ErrNotImplemented)
 }
 
 // ExposureGetExposureGreenbone implements exposure_get_exposure_greenbone: the optional deep scan's state and this box's preflight.
@@ -315,7 +171,7 @@ func (h *ExposureHandlers) ExposureGetExposureTreeIDIssues(ctx context.Context, 
 }
 
 // ExposurePostExposureTreeIDScan implements exposure_post_exposure_tree_id_scan (operator): Scan now queues a run of the node; 202 with
-// the scan. The refusals are those of POST /exposure/targets/{id}/scan.
+// the scan. The refusals are the scan gate's (proof, consent, switches).
 func (h *ExposureHandlers) ExposurePostExposureTreeIDScan(ctx context.Context, req oas.OptExposurePostExposureTreeIDScanReq, params oas.ExposurePostExposureTreeIDScanParams) (*oas.ExposurePostExposureTreeIDScanAccepted, error) {
 	p, ok := server.PrincipalFrom(ctx)
 	if !ok {

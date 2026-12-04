@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/knt048/vedette/core/run"
+	"github.com/knt048/vedette/core/store"
 	sa "github.com/knt048/vedette/modules/sensor-active"
 )
 
@@ -91,7 +92,7 @@ func TestRunsARestartMidSweepGoesOnFromTheCursor(t *testing.T) {
 	held := newHeld(2)
 	e.withProber(held)
 	errc := make(chan error, 1)
-	go func() { _, err := e.svc.DiscoverRanges(context.WithoutCancel(e.ctx())); errc <- err }()
+	go func() { _, err := e.svc.DiscoverRanges(store.Detach(e.ctx())); errc <- err }()
 	held.wait(t, 2) // the first batch is recorded; the second one is in nmap
 	before := sweepRuns(e)
 	if len(before) != 1 || before[0].Done != 64 {
@@ -270,7 +271,7 @@ func TestRunsAPersonsSweepGoesOnAfterTheWorkItGaveWayTo(t *testing.T) {
 			return
 		}
 		resumes.Add(1)
-		if r := e.svc.Manual(context.WithoutCancel(e.ctx())); r == nil || r.ID != m.ID {
+		if r := e.svc.Manual(store.Detach(e.ctx())); r == nil || r.ID != m.ID {
 			unseen.Add(1)
 		}
 	})

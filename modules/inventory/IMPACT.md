@@ -24,7 +24,7 @@ What else to check when you change part of this module. Signatures and behaviour
 | Per-device sources (`scan_source`, `snmp_source`, `agent_source`, `devicesources.go`) | sensor-active and scan policies, agent-intake's refusal of agent data, the Sources card. |
 | Ignore, approve, quiet devices, the state rule (`SetIgnored`, `ApproveEnrolled`, `quiet.go` `stateSQL`, `DeviceState`) | notify's new-device incidents, findings' lists of ignored devices, the To review count; the Devices page's lists by `state` (`web/src/features/inventory/DevicesPage.tsx`, `PendingPanel.tsx` Seen briefly); `TestContract_DeviceLifecycleMatrix`. |
 | Removals (`removed.go` `admit`, `inv_removed`, `inv_removed_id`, `DeleteDevice`'s agent choice, `cleanObs.claims`) | every sensor and agent that reports (a sighting naming a kept card reaches nothing); `KnownMACs` (sensor-active's new-device budget); Home's devices tile (`DeviceCounts`, `web/src/features/feeds/homeSummary.ts`); agent-intake's enrolment (`RemovedAgent`) and its `DeviceDeleted` participant (`lifecycle.Delete.StopAgent`); the delete dialog and the Removed group (`DeleteDialog.tsx`, `PendingPanel.tsx`); `TestContract_INV59_ARemovalKeepsTheDeviceOut`, agent-intake `TestContract_RemovingADeviceWithAnAgent`. |
-| `AddManualDevice`, `Settle`, `DevicesRunning` | feeds "I have this" and the hot table (`cmd/vedette/wiring.go`). |
+| `AddManualDevice` (its events written in the caller's transaction), `DevicesRunning` | feeds "I have this" and the hot table (`cmd/vedette/wiring.go`). |
 | `SetupScope` | core's first-run setup (`modules/core/handlers_setup.go`). |
 | Device kinds (`content/devicetypes/types.json`, `rules.json`) | fragility, scanning templates, the kind picker in the web UI. |
 | Catalogue (`content/catalog/curated.json`, `kev-products.json`, `Catalog.Curated`, `custom`) | the Add software picker (a KEV pair a curated product covers is that product's entry; a typed product is never every product of its vendor), the reach audit (`cmd/vedette/reach.go`), `web/src/features/inventory/catalog.ts` and `content/catalog/search-golden.json`. |
@@ -43,3 +43,7 @@ matches; scan has no internal targets; feeds answers `you_have: null`.
   `inventory.software.changed`. A field added to MatchSoftware from the reading must be added to `readView`
   (`TestReadViewCoversTheMatchInput`), or a change of it alone leaves the device's findings stale until something else changes.
   A field that moves at every list (seen_at) must never be in it, or every list rematches every device.
+
+## Modifying: the module's events (core/events, the event log)
+
+- `Publisher` is the event log (`AddTx` in the write, `Publish` for the re-matches); `Event` is `events.Event`. A software write announces `inventory.software.changed` only (the post-commit match events and `Settle` are gone): findings matches the whole device on it, once per device and page (`cmd/vedette` `matchGroups`). Changing an event's JSON fields changes its readers (notify, findings.match, sensor-active, response, the SIEM export).

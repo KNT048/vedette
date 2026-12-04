@@ -2,6 +2,7 @@ package exposure
 
 import (
 	"context"
+	"database/sql"
 	"net/netip"
 	"regexp"
 
@@ -14,19 +15,42 @@ const (
 	EventTargetVerified = "exposure.target.verified"
 )
 
-// ScanWrittenEvent is the payload of exposure.scan.written: a scan wrote its rows. Opened are the services that are open now and
-// were not before this scan (new, or open again after a scan had closed them); First says the target had no rows before, so
-// everything it found is new and nothing is a change (the baseline).
+// ScanWrittenEvent is the payload of exposure.scan.written: a scan wrote its rows. It is written in the scan's own transaction, so its
+// size is bounded whatever the scan found (a firewall that answers on every port opens thousands): Opened and NewIssues hold at most
+// MaxEventRows each, in the scan's order, and Counts says how many there are in all (NewServices, NewIssues); the rest are on the
+// Exposure page. Opened and NewIssues name the target that holds each row once the tree settled: a port this scan found on a name
+// its child target took over while it ran is the child's.
 type ScanWrittenEvent struct {
-	TargetID string     `json:"target_id"`
-	RunID    string     `json:"run_id"`
-	At       string     `json:"at"` // when the rows were written (RFC 3339 UTC, milliseconds)
-	First    bool       `json:"first"`
-	Counts   ScanCounts `json:"counts"`
-	// Opened and NewIssues name the target that holds each row once the tree settled: a port this scan found on a name its child target
-	// took over while it ran is the child's.
-	Opened    []OpenedService `json:"opened"`
-	NewIssues []NewIssue      `json:"new_issues"` // the issues that are open now and were not before this scan
+	TargetID  string       `json:"target_id"`
+	RunID     string       `json:"run_id"`
+	At        string       `json:"at"` // when the rows were written (RFC 3339 UTC, milliseconds)
+	First     bool         `json:"first"`
+	Counts    ScanCounts   `json:"counts"`
+	Opened    []OpenedPort `json:"opened"`
+	NewIssues []NewIssue   `json:"new_issues"` // the issues that are open now and were not before this scan
+}
+
+// MaxEventRows bounds the rows of each list of ScanWrittenEvent.
+const MaxEventRows = 50
+
+// OpenedPort is a service a scan found open that was not before, as exposure.scan.written names it: the port and how it was named
+// (ServiceLabel reads Service and Ident).
+type OpenedPort struct {
+	TargetID string `json:"target_id"`
+	IP       string `json:"ip"`
+	Port     int    `json:"port"`
+	Service  string `json:"service"`
+	Ident    string `json:"ident,omitempty"`
+}
+
+// scanWrittenEvent is the event of a written scan, its lists cut to MaxEventRows.
+func scanWrittenEvent(targetID, runID, at string, first bool, counts ScanCounts, opened []OpenedService, fresh []NewIssue) ScanWrittenEvent {
+	ev := ScanWrittenEvent{TargetID: targetID, RunID: runID, At: at, First: first, Counts: counts, Opened: []OpenedPort{}, NewIssues: []NewIssue{}}
+	for _, o := range opened[:min(len(opened), MaxEventRows)] {
+		ev.Opened = append(ev.Opened, OpenedPort{TargetID: o.TargetID, IP: o.IP, Port: o.Port, Service: clipText(o.Service, 64), Ident: clipText(o.Ident, 16)})
+	}
+	ev.NewIssues = append(ev.NewIssues, fresh[:min(len(fresh), MaxEventRows)]...)
+	return ev
 }
 
 // TargetVerifiedEvent is the payload of exposure.target.verified: a domain proved, an IP found for the
@@ -35,10 +59,10 @@ type TargetVerifiedEvent struct {
 	TargetID string `json:"target_id"`
 }
 
-// Publisher is the event bus as this module needs it; *events.Bus satisfies it. Events go out after
-// the transaction commits and a failed publish is logged, never rolled back into the change.
+// Publisher is the event bus as this module needs it; *events.Bus satisfies it. Events are written in the transaction of the change
+// they announce: a change commits with its events or not at all.
 type Publisher interface {
-	Publish(ctx context.Context, e events.Event) error
+	AddTx(ctx context.Context, tx *sql.Tx, e events.Event) error // in the transaction of the change it announces
 }
 
 // Resolver looks up TXT records; *net.Resolver satisfies it. Tests pass a fake: no test asks real DNS.

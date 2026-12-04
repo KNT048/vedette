@@ -275,8 +275,8 @@ func (s *Service) RequestFromIncident(ctx context.Context, who Actor, id, action
 	err = func() error {
 		s.mu.Lock()
 		defer s.mu.Unlock()
-		return s.cfg.DB.Write(ctx, func(tx *sql.Tx) error {
-			refusal, fx = nil, effects{}
+		return s.writeFx(ctx, &fx, func(tx *sql.Tx) error {
+			refusal = nil
 			no := func(e error) error { refusal = e; return nil }
 			cats, err := s.cats(ctx, tx)
 			if err != nil {

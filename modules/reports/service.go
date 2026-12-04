@@ -259,7 +259,7 @@ func (s *Service) send(ctx context.Context, trigger, by string) (SentItem, error
 	if actor == "" {
 		actor = "system"
 	}
-	wctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second) // the mail may be gone already: the row is written
+	wctx, cancel := context.WithTimeout(store.Detach(ctx), 10*time.Second) // the mail may be gone already: the row is written
 	defer cancel()
 	err = s.cfg.DB.Write(wctx, func(tx *sql.Tx) error {
 		if _, err := tx.ExecContext(wctx, `INSERT INTO rep_history (id, definition_id, ts, title, period_from, period_to, trigger, recipients, status, error, sent_by, document)

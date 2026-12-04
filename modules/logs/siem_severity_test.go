@@ -1,10 +1,7 @@
 package logs
 
 import (
-	"log/slog"
 	"testing"
-
-	"github.com/knt048/vedette/core/events"
 )
 
 // The bad_conn record carries the severity of the hit, the same one notify gives the bad-address incident (Listing.Severity, normalised
@@ -12,7 +9,7 @@ import (
 // severity, or with one a bad-address incident never has, is medium, as badAddressEvent would make it.
 func TestSiemBadConnCarriesTheSeverityOfTheHit(t *testing.T) {
 	e := newSiemEnv(t)
-	bus := events.NewBus(slog.New(slog.DiscardHandler))
+	bus := newTestBus(t, e.cfg)
 	e.svc.Subscribe(bus)
 	e.saveSiem(SiemInput{Enabled: true, Format: "cef", Host: "192.168.10.50", Port: 514, Proto: "udp", Events: []string{"bad_conn"}})
 	e.svc.siemRunning.Store(true)

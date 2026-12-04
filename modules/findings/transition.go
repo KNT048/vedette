@@ -63,6 +63,9 @@ type Trigger struct {
 	Until      time.Time  // TrHandle accepted: the last day
 
 	Layer int // TrUrgency
+	// Tell (TrUrgency, a rise): how the rise is told, TellingNames of Tell ("news": an alert of its own); kept in the event's detail so
+	// that a rise told as news can be checked against the notices (the selfcheck).
+	Tell string
 
 	Cause GateCause // TrHeld: why the closing gate does not close it; TrRecheck: the same, "" when it proves the finding gone
 }
@@ -145,7 +148,7 @@ func Transition(f Finding, t Trigger) (Finding, []Event, error) {
 	case TrTick:
 		tr.tick()
 	case TrUrgency:
-		err = tr.urgency(t.Layer)
+		err = tr.urgency(t.Layer, t.Tell)
 	case TrHeld:
 		err = tr.held(t.Cause, t.Note)
 	case TrRecheck:
@@ -592,7 +595,7 @@ func (t *transition) tick() {
 	t.holdOpen(CauseNoProof, "")
 }
 
-func (t *transition) urgency(layer int) error {
+func (t *transition) urgency(layer int, tell string) error {
 	if layer < 1 || layer > 5 {
 		return fmt.Errorf("findings: urgency layer %d outside 1..5", layer)
 	}
@@ -600,7 +603,7 @@ func (t *transition) urgency(layer int) error {
 		return nil
 	}
 	t.f.Urgency, t.f.UrgencyAt = layer, t.now
-	t.emit(SystemUser, EvUrgencyChanged, EventDetail{Layer: layer})
+	t.emit(SystemUser, EvUrgencyChanged, EventDetail{Layer: layer, Tell: tell})
 	return nil
 }
 

@@ -79,7 +79,7 @@ const (
 	PhaseDone      = "done"
 )
 
-// ScanRun is a scan as GET /exposure/scan shows it (contract.ts ScanRun), read from its shared run.
+// ScanRun is a scan as the run list shows it (contract.ts ScanRun), read from its shared run.
 type ScanRun struct {
 	ID          string    `json:"id"`
 	TargetID    string    `json:"target_id"`
@@ -798,7 +798,7 @@ func (s *Service) save(ctx context.Context, runID, user string, t Target, c Cont
 	c = unresolvedLine(sanitize(c))
 	c.Answered = answered
 	c.AdminPanels = applianceAdmins(c.AdminPanels, c.Ports, c.Services) // an appliance's admin page on any port
-	wctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), saveTimeout)
+	wctx, cancel := context.WithTimeout(store.Detach(ctx), saveTimeout)
 	defer cancel()
 	prevOpen, err := servicesOf(wctx, s.cfg.DB.Reader(), t.ID, true)
 	if err != nil {
@@ -838,7 +838,7 @@ func (s *Service) save(ctx context.Context, runID, user string, t Target, c Cont
 		}
 		m.NotChecked = append(lineRows(out.retireLines), m.NotChecked...) // first, as in the summary
 		out.final, out.first, out.verdicts, out.lines = m, w.first, vs, append(slices.Clone(out.retireLines), lines...)
-		emit(EventScanWritten, ScanWrittenEvent{TargetID: t.ID, RunID: runID, At: store.FormatTS(at), First: w.first, Counts: out.counts, Opened: nz(out.openedAt), NewIssues: nz(out.newAt)})
+		emit(EventScanWritten, scanWrittenEvent(t.ID, runID, store.FormatTS(at), w.first, out.counts, out.openedAt, out.newAt))
 		return nil
 	})
 	return out, err
@@ -910,7 +910,7 @@ func (s *Service) openVASStep(ctx context.Context, x *corerun.Exec, ex *scanExec
 	if o.state == GBRunStopped {
 		ex.gbRun.Stop = o.stop
 	}
-	wctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), saveTimeout)
+	wctx, cancel := context.WithTimeout(store.Detach(ctx), saveTimeout)
 	defer cancel()
 	o.rows = sanitizeGreenbone(o.rows)
 	ex.content.Greenbone = append(ex.content.Greenbone, o.rows...)
@@ -1143,7 +1143,7 @@ func (s *Service) CurrentScan(ctx context.Context) *ScanRun {
 	return &v
 }
 
-// StopScan stops the scan that runs now (POST /exposure/scan/stop), as by; false when none runs.
+// StopScan stops the scan that runs now (POST /runs/{id}/stop), as by; false when none runs.
 func (s *Service) StopScan(ctx context.Context, by string) (ScanRun, bool) {
 	var id string
 	if err := s.cfg.DB.Reader().QueryRowContext(ctx, `SELECT r.id FROM exp_scan x JOIN core_run r ON r.id = x.run_id WHERE r.status IN ('running', 'stopping') LIMIT 1`).Scan(&id); err != nil || s.cfg.Runs == nil {
@@ -1155,24 +1155,6 @@ func (s *Service) StopScan(ctx context.Context, by string) (ScanRun, bool) {
 	}
 	v, ok, err := s.runOf(ctx, id)
 	return v, ok && err == nil
-}
-
-// Unqueue takes the queued scan of target id out of the queue (DELETE /exposure/targets/{id}/queue): 409 not_queued when none waits.
-func (s *Service) Unqueue(ctx context.Context, by, id string) error {
-	t, err := loadTarget(ctx, s.cfg.DB.Reader(), id)
-	if err != nil {
-		return fmt.Errorf("exposure: unqueueing: %w", err)
-	}
-	var runID string
-	err = s.cfg.DB.Reader().QueryRowContext(ctx, `SELECT r.id FROM exp_scan x JOIN core_run r ON r.id = x.run_id WHERE x.target_id = ? AND r.status = 'queued' LIMIT 1`, id).Scan(&runID)
-	if err != nil || s.cfg.Runs == nil {
-		return apiErr(409, "not_queued", "No scan of %s waits in the queue.", t.Value)
-	}
-	if err := s.cfg.Runs.Stop(ctx, runID, by, "taken out of the queue"); err != nil {
-		return fmt.Errorf("exposure: unqueueing: %w", err)
-	}
-	s.auditScanRow(ctx, by, t.Value, "taken out of the queue before it started")
-	return nil
 }
 
 // ModuleSwitched is the Registry subscriber of the module's switch (SYS-5): off makes new scans refused until it is on again (the run
@@ -1317,8 +1299,11 @@ func (s *Service) auditFailedScan(ctx context.Context, user string, t Target, ca
 	s.auditScanRow(ctx, user, t.Value, failedDetail(cause))
 }
 
+// auditWriteTimeout bounds the write of a scan's audit row, on a context detached from the caller's.
+const auditWriteTimeout = 5 * time.Second
+
 func (s *Service) auditScanRow(ctx context.Context, user, target, detail string) {
-	actx, cancel := context.WithTimeout(context.WithoutCancel(ctx), publishTimeout)
+	actx, cancel := context.WithTimeout(store.Detach(ctx), auditWriteTimeout)
 	defer cancel()
 	err := s.write(actx, func(tx *sql.Tx, _ func(string, any)) error {
 		return s.audit(actx, tx, user, "exposure.scan", target, detail)

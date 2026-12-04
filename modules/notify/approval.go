@@ -223,10 +223,8 @@ func (s *Service) SendApprovalRequest(ctx context.Context, req ApprovalRequest) 
 	wctx, stop := detached(ctx) // the messages went out (or failed): the records are written even if the request ended
 	defer stop()
 	var out []SendView
-	ob := &events.Outbox{}
 	err = s.cfg.DB.Write(wctx, func(tx *sql.Tx) error {
 		out = nil
-		ob = &events.Outbox{}
 		for _, k := range skips {
 			if err := s.record(wctx, tx, systemUser, "notify.approval_skipped", clip(k.user, 128), clip(req.ID+": "+k.reason, 400)); err != nil {
 				return err
@@ -256,13 +254,14 @@ func (s *Service) SendApprovalRequest(ctx context.Context, req ApprovalRequest) 
 				return err
 			}
 		}
-		ob.Add(events.Event{Name: "notify.approval.requested", Data: map[string]string{"request_id": req.ID}})
+		if err := s.announce(wctx, tx, events.Event{Name: "notify.approval.requested", Data: map[string]string{"request_id": req.ID}}); err != nil {
+			return err
+		}
 		return s.record(wctx, tx, systemUser, "notify.approval_request", clip(req.Title, 400), fmt.Sprintf("%d message(s)", len(recs)))
 	})
 	if err != nil {
 		return nil, err
 	}
-	s.flush(wctx, ob)
 	for _, k := range skips {
 		s.cfg.Log.WarnContext(ctx, "approval request: approver skipped", "user", k.user, "reason", k.reason)
 	}

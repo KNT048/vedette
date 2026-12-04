@@ -97,6 +97,12 @@ type opened struct {
 }
 
 func (s *Service) openIncident(ctx context.Context, in IncidentInput) (r opened, err error) {
+	return s.openIncidentThen(ctx, in, nil)
+}
+
+// openIncidentThen is openIncident with then run in the same write when the input counted on an open incident (r.id set): what a repeat
+// does besides counting commits with the count, so an event handed again finds it done (the count's Claim) and never half done.
+func (s *Service) openIncidentThen(ctx context.Context, in IncidentInput, then func(tx *sql.Tx, r opened) error) (r opened, err error) {
 	if !s.on() {
 		return r, ErrModuleOff // nothing is recorded or queued while the module is off
 	}
@@ -118,14 +124,24 @@ func (s *Service) openIncident(ctx context.Context, in IncidentInput) (r opened,
 			return r, err
 		}
 	}
-	ob := &events.Outbox{}
 	err = s.cfg.DB.Write(ctx, func(tx *sql.Tx) error {
-		ob = &events.Outbox{}
 		var wasHeld bool
 		var cur, lastSeen string
 		r = opened{}
-		err := tx.QueryRowContext(ctx, `SELECT id, first_run, severity, first_seen, last_seen FROM notify_incident WHERE dedupe_key IN (?, ?) AND status <> 'resolved' ORDER BY dedupe_key = ? DESC LIMIT 1`,
+		// From an event handler the event is counted once: handed again (its next write failed, a restart), the incident it opened or
+		// counted is only read.
+		claimed, err := events.Claim(ctx, tx)
+		if err != nil {
+			return err
+		}
+		err = tx.QueryRowContext(ctx, `SELECT id, first_run, severity, first_seen, last_seen FROM notify_incident WHERE dedupe_key IN (?, ?) AND status <> 'resolved' ORDER BY dedupe_key = ? DESC LIMIT 1`,
 			first, key, first).Scan(&id, &wasHeld, &cur, &r.firstSeen, &lastSeen)
+		if !claimed {
+			if errors.Is(err, sql.ErrNoRows) {
+				return nil
+			}
+			return err
+		}
 		if err == nil && in.Session > 0 {
 			if last, perr := time.Parse(time.RFC3339Nano, lastSeen); perr == nil && at.Sub(last) > in.Session {
 				// A new session: the open incident keeps its hits and leaves the key to the incident this hit opens (the key is
@@ -157,6 +173,10 @@ func (s *Service) openIncident(ctx context.Context, in IncidentInput) (r opened,
 					return fmt.Errorf("notify: raise a trap session: %w", err)
 				}
 				r.raisedFrom = Severity(cur)
+			}
+			if then != nil {
+				r.id = id
+				return then(tx, r)
 			}
 			return nil
 		case !errors.Is(err, sql.ErrNoRows):
@@ -193,13 +213,14 @@ func (s *Service) openIncident(ctx context.Context, in IncidentInput) (r opened,
 				return err
 			}
 		}
-		ob.Add(events.Event{Name: "notify.incident.created", Data: map[string]string{"id": id, "kind": string(in.Kind), "severity": string(in.Severity)}})
+		if err := s.announce(ctx, tx, events.Event{Name: "notify.incident.created", Data: map[string]string{"id": id, "kind": string(in.Kind), "severity": string(in.Severity)}}); err != nil {
+			return err
+		}
 		return nil
 	})
 	if err != nil {
 		return opened{}, err
 	}
-	s.flush(ctx, ob)
 	r.id, r.created = id, created
 	return r, nil
 }
@@ -738,7 +759,6 @@ func (s *Service) Resend(ctx context.Context, actor, id string) (HistoryItem, er
 	}
 	ctx, stop := detached(ctx) // the message may have gone out: its record is written even if the request ended
 	defer stop()
-	ob := &events.Outbox{}
 	err = s.cfg.DB.Write(ctx, func(tx *sql.Tx) error {
 		if err := insertSend(ctx, tx, rec, old.kind, old.ref, old.what, old.link, old.recipient.String, msg); err != nil {
 			return err
@@ -753,13 +773,14 @@ func (s *Service) Resend(ctx context.Context, actor, id string) (HistoryItem, er
 		if !rec.OK {
 			name = "notify.message.failed"
 		}
-		ob.Add(events.Event{Name: name, Data: map[string]string{"id": rec.ID, "channel": string(rec.Channel)}})
+		if err := s.announce(ctx, tx, events.Event{Name: name, Data: map[string]string{"id": rec.ID, "channel": string(rec.Channel)}}); err != nil {
+			return err
+		}
 		return s.record(ctx, tx, actor, "notify.resend", clip(old.what, 400), string(old.ch))
 	})
 	if err != nil {
 		return HistoryItem{}, err
 	}
-	s.flush(ctx, ob)
 	return HistoryItem{SendView: SendView{ID: rec.ID, Channel: rec.Channel, To: rec.To, At: store.FormatTS(rec.At), OK: rec.OK, Error: clip(rec.Error, 1000)},
 		Kind: old.kind, What: old.what, Link: old.link, Resent: true}, nil
 }

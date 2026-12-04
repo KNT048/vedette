@@ -144,8 +144,8 @@ func TestHoneypotReadsTheLogOfTheContainer(t *testing.T) {
 	s.saveScope(t)
 	s.seen(t, "192.168.10.107", "aa:bb:cc:00:00:07", "pc")
 	var got []honeypot.HitEventData
-	s.d.Bus.Subscribe("honeypot.hit.created", func(_ context.Context, e events.Event) error {
-		got = append(got, e.Data.(honeypot.HitEventData))
+	s.onFirst("honeypot.hit.created", func(_ context.Context, e events.Event) error {
+		got = append(got, decodeAs[honeypot.HitEventData](e))
 		return nil
 	})
 	s.setModule("honeypot", true)

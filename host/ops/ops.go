@@ -122,6 +122,9 @@ type Deps struct {
 	// phase about to be written, and a non-nil answer makes that write fail (a test seam for the durability of
 	// the verified phase). Nil in production.
 	JournalFault func(service, phase string) error
+	// Step, when set, is called at every step boundary of backup.restore and of a core switch that copies core's
+	// database, with the name of the step just done (a test seam: a crash test stops the host there). Nil in production.
+	Step func(name string)
 	// Arch is the architecture container.pull asks the manifest for, as in "linux/<Arch>" (default
 	// runtime.GOARCH).
 	Arch string
@@ -188,6 +191,13 @@ type Ops struct {
 	// restorePending lists the services whose unit bytes Start put back and whose state AfterReady still
 	// restores; Start sets it before the server listens, AfterReady reads it afterwards.
 	restorePending []string
+
+	// restorePack and restoreStart are what recoverRestore (at Start) leaves to AfterReady for a restore the host
+	// died in (guarded by mu): the pre_restore backup to pack, core to start.
+	restorePack  *restoreMarker
+	restoreStart bool
+	// restoreRunning is true while backup.restore runs (it holds the write lock; the gate then leaves busy to the server).
+	restoreRunning atomic.Bool
 
 	// afterCtx and afterL are what AfterReady was given (guarded by mu): a run that fails to put core's data
 	// back restarts the retry loop with them once it has released the write lock. kicking keeps it
@@ -514,6 +524,13 @@ func (o *Ops) Start(ctx context.Context, n Notifier) {
 	o.watchOff = cancel
 	o.mu.Unlock()
 	go o.watchCore(wctx) // the first look is one CoreWatch from now: a host start runs no program of its own for this
+}
+
+// step reports a step boundary to Deps.Step (tests only).
+func (o *Ops) step(name string) {
+	if o.d.Step != nil {
+		o.d.Step(name)
+	}
 }
 
 // Close stops the timers (the host is shutting down).

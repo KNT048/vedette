@@ -237,8 +237,8 @@ func (s *Service) newIngest(ctx context.Context) (*ingestEnv, error) {
 	return env, nil
 }
 
-// ingestBatch stores one batch and the read position after it in a single transaction, then publishes the events of the
-// hits it made (core/events: after the commit, a rolled-back hit is never announced).
+// ingestBatch stores one batch, the events of the hits it made (core/events) and the read position after it in a single transaction:
+// a stored hit is always announced, a rolled-back one never is.
 func (s *Service) ingestBatch(ctx context.Context, env *ingestEnv, batch []tailItem, pos tailPos) error {
 	err := s.db.Write(ctx, func(tx *sql.Tx) error {
 		env.newHits, env.ignored, env.st, env.batchUDP, env.asked = nil, 0, Stats{}, 0, nil
@@ -253,6 +253,9 @@ func (s *Service) ingestBatch(ctx context.Context, env *ingestEnv, batch []tailI
 				return fmt.Errorf("honeypot: count ignored: %w", err)
 			}
 		}
+		if err := s.announceTx(ctx, tx, env.newHits, ""); err != nil { // budgeted by maxNewPerPoll and maxNewPerHour
+			return err
+		}
 		return s.saveJSON(ctx, tx, "tail", pos)
 	})
 	if err != nil {
@@ -262,7 +265,7 @@ func (s *Service) ingestBatch(ctx context.Context, env *ingestEnv, batch []tailI
 	return nil
 }
 
-// afterBatch counts and publishes what a committed batch made (core/events: after the commit, a rolled-back hit is never announced).
+// afterBatch counts what a committed batch made.
 func (s *Service) afterBatch(ctx context.Context, env *ingestEnv) {
 	created := env.newHits
 	listener := len(created) - env.batchUDP
@@ -287,13 +290,23 @@ func (s *Service) afterBatch(ctx context.Context, env *ingestEnv) {
 	if env.st.Suppressed > 0 && s.due("hits-suppressed") {
 		s.cfg.Log.WarnContext(ctx, "honeypot: too many new hits; some were counted but not stored", "suppressed", env.st.Suppressed, "max_per_poll", maxNewPerPoll, "max_per_hour", maxNewPerHour)
 	}
-	if s.cfg.Events != nil {
-		for _, e := range created {
-			if err := s.cfg.Events.Publish(ctx, Event{Name: EventHitCreated, Data: e}); err != nil {
-				s.cfg.Log.WarnContext(ctx, "honeypot: publish hit", "error", err)
-			}
+}
+
+// announceTx writes honeypot.hit.created for each new hit in tx, the transaction that stores them; shown, when set, is the source
+// address the event names (a URL token's hit: the address as shown).
+func (s *Service) announceTx(ctx context.Context, tx *sql.Tx, hits []HitEventData, shown string) error {
+	if s.cfg.Events == nil {
+		return nil
+	}
+	for _, e := range hits {
+		if shown != "" {
+			e.SrcIP = shown
+		}
+		if err := s.cfg.Events.AddTx(ctx, tx, Event{Name: EventHitCreated, Data: e}); err != nil {
+			return fmt.Errorf("honeypot: announce a hit: %w", err)
 		}
 	}
+	return nil
 }
 
 // classify maps an OpenCanary line to the service (or scan) it belongs to: by logtype, and for the web lines by port (the HTTPS
@@ -978,7 +991,7 @@ func (s *Service) PollTouches(ctx context.Context) error {
 				return err
 			}
 		}
-		return nil
+		return s.announceTx(ctx, tx, env.newHits, "") // with the hits: a stored hit is always announced
 	})
 	if err != nil {
 		for _, t := range fresh { // not stored: feed them again next time

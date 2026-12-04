@@ -95,8 +95,6 @@ type Service struct {
 	signIns   signInSet           // user sign-ins of the email channel under way
 	rotations sync.WaitGroup      // saves of rotated refresh tokens (rotateEmailSecret)
 	lastPrune time.Time
-	// firstLook is the last headline firstLookTitle counted (homecard.go).
-	firstLook firstLookMemo
 	// zaloGrant is the last rotation of the Zalo OA grant: a refresh token works once, so a rotation whose save failed lives
 	// here until a save succeeds, and a sender built meanwhile, or a save of the channel, starts from it (NewerZaloGrant).
 	zaloGrant secrets.Value
@@ -218,11 +216,12 @@ func (s *Service) boxAddrs() (out []netip.Addr, known bool) {
 	return s.cfg.BoxAddrs()
 }
 
-// flush publishes the events of a committed transaction.
-func (s *Service) flush(ctx context.Context, ob *events.Outbox) {
-	if s.cfg.Bus != nil {
-		s.cfg.Bus.Flush(ctx, ob)
+// announce writes e to the event log in tx, the transaction of the change it announces (core/events).
+func (s *Service) announce(ctx context.Context, tx *sql.Tx, e events.Event) error {
+	if s.cfg.Bus == nil {
+		return nil
 	}
+	return s.cfg.Bus.AddTx(ctx, tx, e)
 }
 
 // dbtx is what *sql.DB and *sql.Tx share.
@@ -261,5 +260,5 @@ const recordTimeout = 10 * time.Second
 
 // detached returns a context that keeps the values of ctx but ignores its cancellation, with a short deadline.
 func detached(ctx context.Context) (context.Context, context.CancelFunc) {
-	return context.WithTimeout(context.WithoutCancel(ctx), recordTimeout)
+	return context.WithTimeout(store.Detach(ctx), recordTimeout)
 }

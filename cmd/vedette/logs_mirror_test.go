@@ -39,8 +39,8 @@ func TestWiringMirrorMetadataRaisesABadAddressIncidentWithoutASyslogSource(t *te
 		t.Fatal(err)
 	}
 	var got []logs.BadAddressEvent
-	s.d.Bus.Subscribe(logs.EventBadAddress, func(_ context.Context, e events.Event) error {
-		got = append(got, e.Data.(logs.BadAddressEvent))
+	s.onFirst(logs.EventBadAddress, func(_ context.Context, e events.Event) error {
+		got = append(got, decodeAs[logs.BadAddressEvent](e))
 		return nil
 	})
 	svc := logsService(*s.d)

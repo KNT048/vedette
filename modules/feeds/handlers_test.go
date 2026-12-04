@@ -89,7 +89,16 @@ type fakePub struct {
 	events []published
 }
 
-func (f *fakePub) Publish(_ context.Context, e events.Event) error {
+func (f *fakePub) Publish(ctx context.Context, evs ...events.Event) error {
+	for _, e := range evs {
+		if err := f.publishOne(ctx, e); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (f *fakePub) publishOne(_ context.Context, e events.Event) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.events = append(f.events, published{e.Name, e.Data})

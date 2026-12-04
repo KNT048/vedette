@@ -6,7 +6,7 @@
 // Auto-detect: on by default; the box asks three public "what is my IP" services (checkip.amazonaws.com, icanhazip.com, ifconfig.me/ip),
 // accepts an IP only when at least two agree in a round, over several rounds of new connections, at first start and then
 // every interval_min minutes (default 60, 1 to 1440), and adds or renews (30 days from the sighting) every distinct public IP that passed, except those on the Ignored list. The mock runs
-// the check when GET /exposure/targets finds it due. Removing an IP is DELETE; the person decides whether it goes on the Ignored list (?ignore=true: never added again, never scanned;
+// the check when GET /exposure/tree finds it due. Removing an IP is DELETE; the person decides whether it goes on the Ignored list (?ignore=true: never added again, never scanned;
 // Restore lets detection add it again); otherwise, while auto-detect is on, an IP the box still uses comes back. An IP the box no longer goes out through stays proven until its 90 days run out.
 // DNS simulation: the first TXT check of a new domain says "not found" (DNS not updated yet), from the second check it is found.
 // Box egress simulation: localStorage key "vedette-mock-egress" holds the public IPs the box currently egresses through, comma separated
@@ -16,14 +16,13 @@ import { API, audit, body, currentUser, DOMAIN_RE, fail, guard, IPV4_RE } from '
 import { auditStore } from '@/mocks/stores'
 import { canonHash, GENESIS } from '@/lib/chain'
 import { collection, newId, nowIso, type Collection } from '@/mocks/db'
-import { BOX_EGRESS_IP, BOX_EGRESS_IP_2, boxGreenbone, DEFAULT_INTERVAL, EXPIRING_DAYS, makeSnapshot, MAX_INTERVAL, MIN_INTERVAL, randomToken, scanContent, seedBoxIp, seedIgnored, seedSnapshots, seedTargets, VERIFY_DAYS, withDeep, type Content, type StoredTarget } from './data'
-import { serviceLabel } from './services'
+import { BOX_EGRESS_IP, BOX_EGRESS_IP_2, DEFAULT_INTERVAL, EXPIRING_DAYS, MAX_INTERVAL, MIN_INTERVAL, randomToken, seedBoxIp, seedIgnored, seedSnapshots, seedTargets, VERIFY_DAYS, type StoredTarget } from './data'
 import { seedTree, seedTreeRows, type StoredNode, type TreeRows } from './treeSeed'
-import { MAX_ISSUE_IDS, MAX_SELECTED, MAX_SKIP_PATHS, MAX_SKIP_PORTS, SELECTED_LIMIT_WHY, NOTICE_TEMPLATE, Resolution as ResolutionEnum, NOTICE_VERSION, PORT_NOT_SEEN, TERMS_TEMPLATE, TERMS_TEMPLATE_DOMAIN, TERMS_VERSION, VERSION_NOT_READ } from './contract'
+import { MAX_ISSUE_IDS, MAX_SELECTED, MAX_SKIP_PATHS, MAX_SKIP_PORTS, SELECTED_LIMIT_WHY, NOTICE_TEMPLATE, Resolution as ResolutionEnum, NOTICE_VERSION, TERMS_TEMPLATE, TERMS_TEMPLATE_DOMAIN, TERMS_VERSION } from './contract'
 import { mockDeviceProgress } from '@/lib/progress'
 import { scheduleSubjects } from '@/features/core/schedulesMock'
 import type { DeepSettings, Proof, ProofState, ReportService, Resolution, RunStatus, Scan, ScanReport, ScopeMode, Severity, TargetKind, TargetNode } from './types'
-import type { BoxIpSettings, Commitment, Diff, DiffChange, DiffItem, Greenbone, IgnoredIp, ScanRun, Snapshot, Target } from './types'
+import type { BoxIpSettings, Commitment, Greenbone, IgnoredIp, ScanRun, Snapshot, Target } from './types'
 import { fmtDate } from '@/lib/format'
 
 const targets = collection<StoredTarget[]>('exp_targets', seedTargets, () => [])
@@ -53,7 +52,7 @@ const probe = collection<{ deep_at: string | null; full_ok_at?: string | null }>
 
 /** The optional deep scan with Greenbone, on by default: until an administrator chooses it waits for the first proven target. The mock box has 16 GB of memory and 180 GB free; localStorage keys
  * "vedette-mock-box-memory", "vedette-mock-box-swap" (default 4 GB) and "vedette-mock-box-disk" (bytes) play a smaller box. After Enable it is "starting" for 3 seconds, then "loading"
- * its feed until 15 seconds (1 to 3 hours on a real box), then ready. */
+ * its feed until 15 seconds (about 15 minutes on a real box), then ready. */
 const greenbone = collection<{ enabled: boolean; changed_by: string | null; changed_at: string | null }>('exp_greenbone', () => ({ enabled: false, changed_by: null, changed_at: null }), () => ({ enabled: false, changed_by: null, changed_at: null }))
 const measured = (key: string, fallback: number) => { const v = Number(localStorage.getItem(key)); return Number.isFinite(v) && v > 0 ? v : fallback }
 const gbText = (n: number) => `${(Math.floor(n / 1e8) / 10).toFixed(1)} GB`
@@ -63,12 +62,12 @@ function greenboneView(): Greenbone {
   const mem = measured('vedette-mock-box-memory', 16e9), disk = measured('vedette-mock-box-disk', 180e9)
   const swap = localStorage.getItem('vedette-mock-box-swap') === null ? 4e9 : Math.max(0, Number(localStorage.getItem('vedette-mock-box-swap')) || 0)
   const reason = mem < 6e9 ? `This box has ${gbText(mem)} of memory; OpenVAS needs at least 6.0 GB.`
-    : mem < 8e9 && swap < 2e9 ? `This box has ${gbText(mem)} of memory and ${gbText(swap)} of swap; with less than 8.0 GB of memory OpenVAS needs at least 2.0 GB of swap for its first feed load.` : disk < 60e9 ? `This box has ${gbText(disk)} of free disk space; OpenVAS needs at least 60.0 GB free.` : null
+    : mem < 8e9 && swap < 2e9 ? `This box has ${gbText(mem)} of memory and ${gbText(swap)} of swap; with less than 8.0 GB of memory OpenVAS needs at least 2.0 GB of swap for its first feed load.` : disk < 30e9 ? `This box has ${gbText(disk)} of free disk space; OpenVAS needs at least 30.0 GB free.` : null
   const since = g.changed_at ? Date.now() - Date.parse(g.changed_at) : 0
   if (g.changed_by === null) { // nobody chose: on by default, started by the first proven target on a box that passes the preflight
     const anyProven = targets.get().some((t) => view(t).status === 'verified') || tree.get().some((n) => nodeProof(n, tree.get()).state !== 'missing' && nodeProof(n, tree.get()).state !== 'expired')
     const why = reason !== null ? `OpenVAS is on by default but cannot run on this box: ${reason}` : anyProven ? null
-      : 'OpenVAS is on by default and starts once the first target is proven. Its first start downloads about 9 GB and loads its feed for 1 to 3 hours.'
+      : 'OpenVAS is on by default and starts once the first target is proven. Its first start downloads about 7 GB and loads its feed for about 15 minutes.'
     return { state: reason !== null ? 'off' : anyProven ? 'ready' : 'waiting', reason: why, changed_by: null, changed_at: null,
       preflight: { memory_bytes: mem, disk_free_bytes: disk, ok: reason === null, reason }, feed_sync: { last_at: null, ok: null, note: null, next_at: null },
       feed: anyProven && reason === null ? { nvt_version: '202611141200', nvt_date: '2026-11-14T12:00:00.000Z', checked_at: new Date().toISOString() } : null, enabled: true }
@@ -76,21 +75,13 @@ function greenboneView(): Greenbone {
   const state = !g.enabled ? 'off' : since < 3000 ? 'starting' : since < 15000 ? 'loading' : 'ready'
   // The first weekly feed update is due a week after Enable (the mock never runs it)
   const next = g.enabled && g.changed_at ? new Date(Date.parse(g.changed_at) + WEEK_MS).toISOString() : null
-  return { state, reason: state === 'loading' ? 'OpenVAS is loading its feed (first time takes 1 to 3 hours)' : null, changed_by: g.changed_by, changed_at: g.changed_at,
+  return { state, reason: state === 'loading' ? 'OpenVAS is loading its feed (first time takes about 15 minutes)' : null, changed_by: g.changed_by, changed_at: g.changed_at,
     preflight: { memory_bytes: mem, disk_free_bytes: disk, ok: reason === null, reason }, feed_sync: { last_at: null, ok: null, note: null, next_at: next },
     // T10: the feed OpenVAS reports, read once it answers (the mock's feed of 14 Nov 2026, 12:00 UTC; midday so every time zone shows 14 Nov)
     feed: state === 'loading' || state === 'ready' ? { nvt_version: '202611141200', nvt_date: '2026-11-14T12:00:00.000Z', checked_at: new Date().toISOString() } : null, enabled: g.enabled }
 }
-/** What a scan of an IP gets from Greenbone in the mock: its results on the box's own IP when ready, else the line that says why not. */
-function greenboneFor(ip: string): Pick<Content, 'greenbone' | 'greenboneNote'> {
-  const v = greenboneView()
-  if (v.state === 'ready') return { greenbone: ip === BOX_EGRESS_IP ? boxGreenbone() : [] }
-  if (v.state === 'off') return {}
-  return { greenboneNote: v.state === 'loading' ? 'OpenVAS did not scan: it is loading its feed (the first time takes 1 to 3 hours); it will run in the next scan once it is ready.' : 'OpenVAS did not scan: it is still starting (its images may still be downloading); it will run in the next scan.' }
-}
 
 const MAX_TARGETS = 20
-const MAX_IGNORED = 200
 const MAX_ATTEMPTS_PER_HOUR = 10
 /** Turning auto-detect on checks straight away, unless it checked within the last 5 minutes (no probe spam by toggling). */
 const MIN_GAP_MS = 5 * 60_000
@@ -230,45 +221,8 @@ function view(t: StoredTarget): Target {
   }
 }
 
-const find = (id: unknown) => targets.get().find((t) => t.id === id)
-const notFound = () => fail(404, 'not_found', 'No such target. It may have been deleted.')
 const plus = (iso: string, d: number) => new Date(Date.parse(iso) + d * 864e5).toISOString()
 const fmt = fmtDate
-
-// ---------- diff ----------
-type Entry = DiffItem & { exp?: string; product?: string; version?: string; lastSeen?: string; missed?: boolean }
-// INV-20: the same product with a version before and none now: the version was not read, nothing changed and no CVE is gone.
-const versionUnread = (o?: Entry, v?: Entry) => !!o?.product && o.product === v?.product && !!o.version && !v.version
-function items(s: Snapshot): Map<string, Entry> {
-  const m = new Map<string, Entry>()
-  for (const h of s.hosts) m.set(`h:${h.name}`, { kind: 'subdomain', key: `h:${h.name}`, label: h.name, detail: h.ip })
-  for (const p of s.ports) m.set(`p:${p.ip}:${p.port}`, { kind: 'port', key: `p:${p.ip}:${p.port}`, label: `${p.ip}:${p.port}`, detail: [serviceLabel(p), p.product].filter(Boolean).join(', '), lastSeen: p.last_seen, missed: (p.misses ?? 0) > 0 })
-  for (const a of s.admin_panels) m.set(`a:${a.url}`, { kind: 'admin', key: `a:${a.url}`, label: a.url, detail: a.product })
-  for (const c of s.certs) m.set(`c:${c.host}`, { kind: 'cert', key: `c:${c.host}`, label: c.host, detail: c.issuer, exp: c.expires_at })
-  for (const x of s.services) m.set(`s:${x.ip}:${x.port}`, { kind: 'service', key: `s:${x.ip}:${x.port}`, label: `${x.ip}:${x.port}`, detail: x.product ? `${x.product} ${x.version}`.trim() : x.name, product: x.product, version: x.version })
-  for (const v of s.vulns.filter((x) => x.basis !== 'greenbone')) m.set(`v:${v.ip}:${v.port}:${v.cve}`, { kind: 'vuln', key: `v:${v.ip}:${v.port}:${v.cve}`, label: `${v.cve} on ${v.ip}:${v.port}`, detail: v.name })
-  return m
-}
-function diff(a: Snapshot, b: Snapshot): Diff {
-  const A = items(a), B = items(b)
-  const added: DiffItem[] = [], removed: DiffItem[] = [], changed: DiffChange[] = []
-  for (const [k, v] of B) {
-    const o = A.get(k)
-    if (!o) added.push({ kind: v.kind, key: k, label: v.label, detail: v.detail })
-    else if (v.kind === 'port' && !o.missed && v.missed) changed.push({ kind: 'port', key: k, label: v.label, detail: v.detail, from: o.detail, to: PORT_NOT_SEEN })
-    else if (v.kind === 'cert' && o.exp !== v.exp) changed.push({ kind: 'cert', key: k, label: v.label, detail: v.detail, from: o.exp!, to: v.exp! })
-    else if (v.kind === 'service' && versionUnread(o, v)) changed.push({ kind: 'service', key: k, label: v.label, detail: v.detail, from: o.detail, to: VERSION_NOT_READ })
-    else if (v.kind === 'service' && o.product === v.product && !o.version) { /* a version read now that was not before: no change */ }
-    else if (v.kind === 'service' && o.detail !== v.detail) changed.push({ kind: 'service', key: k, label: v.label, detail: v.detail, from: o.detail, to: v.detail })
-  }
-  for (const [k, v] of A) {
-    if (B.has(k)) continue
-    const at = v.kind === 'vuln' ? k.split(':').slice(1, 3).join(':') : ''
-    if (at && versionUnread(A.get(`s:${at}`), B.get(`s:${at}`))) continue
-    removed.push({ kind: v.kind, key: k, label: v.label, detail: v.kind === 'port' && v.missed ? `${v.detail} (closed: missed by two scans in a row, last seen ${v.lastSeen})` : v.detail })
-  }
-  return { from: a.date, to: b.date, added, removed, changed }
-}
 
 // ---------- detecting the box's public IPs ----------
 const OFFLINE = 'The box could not reach the public IP services (checkip.amazonaws.com, icanhazip.com, ifconfig.me/ip). Check that this box can make outgoing HTTPS connections, then try again.'
@@ -835,15 +789,6 @@ function issueIdsOf(v: unknown): Set<string> | null {
 }
 
 export const handlers = [
-  http.get(`${API}/exposure/targets`, () => {
-    const denied = guard('viewer'); if (denied) return denied
-    autoDetectIfDue()
-    const items = targets.get().map(view)
-    // The sample gateway is an unnamed FortiGate with two exploited findings; the box answers "who answers" only for its own IPs.
-    const gateway = items.some((x) => x.kind === 'ip' && (x.open_ports?.length ?? 0) > 0) ? { ip: '192.168.1.1', device_id: 'dev-gateway', name: 'fortigate-hq', open_exploited: 2 } : null
-    return HttpResponse.json({ items, box_ip: boxView(), ignored: ignored.get().slice().sort((a, b) => b.ignored_at.localeCompare(a.ignored_at)), gateway })
-  }),
-
   // Auto-detect on or off and the interval. Turning it on checks at once (not when it checked in the last 5 minutes). Never takes an IP.
   http.put(`${API}/exposure/box-ip/settings`, async ({ request }) => {
     const denied = guard('admin'); if (denied) return denied
@@ -856,35 +801,6 @@ export const handlers = [
     audit('exposure.box_ip_settings', 'box', `auto-detect ${b.auto ? 'on' : 'off'}, every ${n} minutes`)
     if (b.auto && !before.auto && (!before.last_run || Date.now() - Date.parse(before.last_run.at) >= MIN_GAP_MS)) detect('user')
     return HttpResponse.json(boxView())
-  }),
-
-  // Adding a target changes the scan scope, so admin: a domain, or a public IPv4 typed in (accepted at once, never scanned until proved).
-  http.post(`${API}/exposure/targets`, async ({ request }) => {
-    const denied = guard('admin'); if (denied) return denied
-    const b = await body<{ value: string; kind?: 'domain' | 'ip' }>(request)
-    const value = String(b.value ?? '').trim().toLowerCase()
-    if (!value) return fail(400, 'empty', b.kind === 'ip' ? 'Enter a public IPv4 address, for example 203.0.113.10.' : 'Enter a domain, for example example.com.')
-    const kind = b.kind ?? (IPV4_RE.test(value) ? 'ip' : 'domain')
-    if (targets.get().some((t) => t.value === value)) return fail(409, 'duplicate', `${value} is already in the list.`)
-    if (targets.get().length >= MAX_TARGETS) return fail(400, 'too_many', `At most ${MAX_TARGETS} targets. Delete ones you no longer use.`)
-    if (kind === 'ip') {
-      if (isIPv6Text(value) || (IPV4_RE.test(value) && !isPublicIp(value))) return fail(400, 'ip_not_allowed', IP_NOT_PUBLIC)
-      if (!IPV4_RE.test(value)) return fail(400, 'bad_value', 'Not an IP address. Example: 203.0.113.10.')
-      if (ignored.get().some((x) => x.value === value)) return fail(400, 'bad_value', `${value} is on your Ignored list. Restore it in Settings first.`)
-    }
-    let t: StoredTarget
-    if (kind === 'ip') {
-      t = { id: newId('xt'), kind: 'ip', typed: true, value, token: randomToken(), method: null, verified_at: null, expires_at: null, txt_ok: false, checks: 0, last_check: null, created_at: nowIso(), last_scan_at: null }
-      audit('exposure.target_add', value, 'public IP, typed in; not scanned until proved')
-    } else {
-      if (isIPv6Text(value) || IPV4_RE.test(value)) return fail(400, 'ip_not_allowed', IP_NOT_A_DOMAIN)
-      if (/[/:@\s]/.test(value)) return fail(400, 'bad_value', 'Enter only a domain name, without http://, a path, a port or spaces. Example: example.com.')
-      if (!DOMAIN_RE.test(value)) return fail(400, 'bad_value', 'Not a valid domain. Example: example.com.')
-      t = { id: newId('xt'), kind: 'domain', value, token: randomToken(), method: 'dns_txt', verified_at: null, expires_at: null, txt_ok: false, checks: 0, last_check: null, created_at: nowIso(), last_scan_at: null }
-      audit('exposure.target_add', value)
-    }
-    targets.update((l) => [...l, t])
-    return HttpResponse.json(view(t), { status: 201 })
   }),
 
   // "Detect now": the same check the box runs by itself (several rounds over the three public IP services, an IP counts when two agree).
@@ -911,160 +827,6 @@ export const handlers = [
     return new HttpResponse(null, { status: 204 })
   }),
 
-  http.get(`${API}/exposure/targets/:id`, ({ params }) => {
-    const denied = guard('viewer'); if (denied) return denied
-    const t = find(params.id)
-    return t ? HttpResponse.json(view(t)) : notFound()
-  }),
-
-  // Removing a target. For an IP, ?ignore=true also puts it on the Ignored list: detection never adds it again and it is never scanned.
-  http.delete(`${API}/exposure/targets/:id`, ({ params, request }) => {
-    const denied = guard('admin'); if (denied) return denied
-    const t = find(params.id)
-    if (!t) return notFound()
-    const ignore = new URL(request.url).searchParams.get('ignore') === 'true'
-    if (ignore && t.kind !== 'ip') return fail(400, 'bad_value', 'Only a public IP can go on the Ignored list.')
-    if (ignore && ignored.get().length >= MAX_IGNORED) return fail(400, 'too_many', `At most ${MAX_IGNORED} ignored IPs. Restore the ones you no longer need to block.`)
-    targets.update((l) => l.filter((x) => x.id !== t.id))
-    snapshots.update((m) => { const { [t.id]: _gone, ...rest } = m; void _gone; return rest })
-    commitments.update((m) => { const { [t.id]: _gone, ...rest } = m; void _gone; return rest })
-    audit('exposure.target_delete', t.value)
-    if (ignore) {
-      ignored.update((l) => [{ value: t.value, ignored_by: currentUser()?.email ?? 'system', ignored_at: nowIso() }, ...l.filter((x) => x.value !== t.value)])
-      audit('exposure.ip_ignore', t.value, 'removed; detection will not add it again and it will not be scanned')
-    }
-    return new HttpResponse(null, { status: 204 })
-  }),
-
-  // Re-check ownership. "Not found" is a normal answer (200, verified:false), not an error.
-  http.post(`${API}/exposure/targets/:id/verify`, ({ params }) => {
-    const denied = guard('operator'); if (denied) return denied
-    const t = find(params.id)
-    if (!t) return notFound()
-    const limited = t.kind === 'ip' && !t.typed ? rateLimit() : null; if (limited) return limited
-    const at = nowIso()
-    const checks = t.checks + 1
-    let ok: boolean
-    let message: string
-    let next: StoredTarget
-    if (t.kind === 'domain') {
-      const cover = proofOf(t)?.covered_by
-      ok = t.txt_ok || checks >= 2 || !!cover
-      message = ok
-        ? (cover ? `Found the TXT record of ${cover} on ${cover}: it proves ${cover} and every name under it, ${t.value} included.` : `Found the TXT record vedette-verify=${t.token} on ${t.value}.`)
-        : `No TXT record vedette-verify=${t.token} was found. Vedette asked ${t.value}, _vedette-verify.${t.value}. ${t.value}: no TXT record. _vedette-verify.${t.value}: no TXT record. DNS usually updates within minutes and can take up to 72 hours, and a resolver may keep an older answer until the record's TTL runs out (often an hour). Check again later. If it still fails, make sure the Name field is the host shown (some providers append the domain automatically) and the value is exactly the one shown.`
-      next = { ...t, checks, txt_ok: ok, last_check: { at, ok, message }, verified_at: ok ? (t.verified_at ?? at) : t.verified_at }
-    } else if (t.typed) {
-      // A typed IP: the token file, then reverse DNS. The mock finds the file from the second check on (the person has to place it first).
-      ok = t.txt_ok || checks >= 2
-      message = ok
-        ? `Found the token file at http://${t.value}/.well-known/vedette-verify.txt. Verified until ${fmt(plus(at, VERIFY_DAYS))}.`
-        : `Vedette found no proof of ${t.value}. Token file: put the token ${t.token} as the only content of /.well-known/vedette-verify.txt on that address, over http or https. http://${t.value}/.well-known/vedette-verify.txt: answered 404. https://${t.value}/.well-known/vedette-verify.txt: connection refused. Reverse DNS: ${t.value} has no reverse DNS (PTR) name.`
-      next = { ...t, checks, txt_ok: ok, method: ok ? 'ip_file' : t.method, last_check: { at, ok, message }, verified_at: ok ? at : t.verified_at, expires_at: ok ? plus(at, VERIFY_DAYS) : t.expires_at }
-    } else {
-      // One check = three probes: the IP is verified when the box leaves through it now (any of several IPs behind a load balancer). It renews for 30 days.
-      const observed = egressIps()
-      ok = Array.isArray(observed) && observed.includes(t.value) && isPublicIp(t.value)
-      message = ok
-        ? `The box reaches the Internet via ${t.value}. Verified until ${fmt(plus(at, VERIFY_DAYS))}.`
-        : !Array.isArray(observed)
-          ? (observed === 'offline' ? OFFLINE : DISAGREE)
-          : `This box currently reaches the Internet via ${list(observed)}, not ${t.value}. Ask your admin to route the box through ${t.value} (for example switch WAN), then verify again.`
-      next = { ...t, checks, last_check: { at, ok, message }, verified_at: ok ? at : t.verified_at, expires_at: ok ? plus(at, VERIFY_DAYS) : t.expires_at }
-    }
-    targets.update((l) => l.map((x) => (x.id === t.id ? next : x)))
-    audit(ok ? 'exposure.verify_ok' : 'exposure.verify_fail', t.value, t.kind === 'domain' ? 'dns_txt' : t.typed ? 'ip proof' : 'box_egress')
-    return HttpResponse.json({ verified: ok, message, target: view(next) })
-  }),
-
-  http.post(`${API}/exposure/targets/:id/scan`, async ({ params, request }) => {
-    const denied = guard('operator'); if (denied) return denied
-    const t = find(params.id)
-    if (!t) return notFound()
-    const v = view(t)
-    if (v.status === 'unverified') return fail(409, 'not_verified', `${t.value} has no ownership proof, so it cannot be scanned. Finish verification first.`)
-    if (v.status === 'expired') return fail(409, 'expired', `Verification of ${t.value} expired on ${fmt(t.expires_at!)}, so it cannot be scanned. Verify it again first.`)
-    // Re-check the TXT record right before the scan; a missing record is a warning on the target, and the scan goes on (INV-4).
-    if (t.kind === 'domain' && !t.txt_ok) {
-      targets.update((l) => l.map((x) => (x.id === t.id ? { ...x, last_check: { at: nowIso(), ok: false, message: `The TXT record vedette-verify=${t.token} was not found on ${t.value}. The proof found earlier stays valid for ${VERIFY_DAYS} days from its last pass, so scans go on until then.` } } : x)))
-    }
-    if (v.commitment?.version !== NOTICE_VERSION) {
-      // An administrator's first Scan now is the confirmation; an operator cannot scan an unconfirmed target.
-      const me = currentUser()
-      if (me?.role !== 'admin' && v.commitment) return fail(400, 'commitment_required', `The confirmation text changed, so ${t.value} must be confirmed again. An administrator confirms once with the next Scan now.`)
-      if (me?.role !== 'admin') return fail(400, 'commitment_required', `${t.value} has not been confirmed yet. An administrator must run the first scan: it records that your company owns ${t.value} and that the scan is authorized.`)
-      if (!me.twofa && !me.sso) return fail(403, 'twofa_required', 'Turn on two-step sign-in for your account first (My account), then run the first scan again. The first scan records your confirmation that your company owns the target and that you are authorized to scan it.')
-      const sent = await body<{ notice_version?: string }>(request)
-      if (!sent.notice_version && v.commitment) return fail(409, 'notice_changed', 'The confirmation text changed since this page loaded. Read it again, then press Scan now again.')
-      if (!sent.notice_version) return fail(400, 'commitment_required', `The first scan of ${t.value} records a confirmation, so the request must carry notice_version of the sentence shown next to Scan now.`)
-      if (sent.notice_version !== NOTICE_VERSION) return fail(409, 'notice_changed', 'The confirmation text changed since this page loaded. Read it again, then press Scan now again.')
-      const sentence = NOTICE_TEMPLATE.replace('{value}', t.value)
-      commitments.update((m) => ({ ...m, [t.id]: { by: me.email, at: nowIso(), version: NOTICE_VERSION, sentence } }))
-      audit('exposure.commitment', t.value, `${v.commitment ? `re-confirmed under the new sentence (replaces notice ${v.commitment.version ?? 'recorded before versions'}, confirmed by ${v.commitment.by} at ${v.commitment.at})` : 'confirmed by the first Scan now'} (notice ${NOTICE_VERSION}): ${sentence}`)
-    }
-    // The scan module's runner does the scan behind this module's own switch: the Vulnerability scans module may be off.
-    // Like the box: 202 with the run at once, and the phases move on while the page polls GET /exposure/scan. The mock has no one-at-a-time or 10-minute limit
-    // (its tests scan an IP several times in a row). The result is stored when the run is done.
-    const at = nowIso()
-    // A domain gets the deep scan of its names' addresses, in turn by when each was last deep-scanned.
-    const lastDeep: Record<string, string> = {}
-    for (const sn of snapshots.get()[t.id] ?? []) for (const h of sn.hosts) for (const a of h.ips ?? []) if (a.last_deep && a.last_deep > (lastDeep[a.ip] ?? '')) lastDeep[a.ip] = a.last_deep
-    const content = t.kind === 'ip' ? { ...scanContent(t), ...greenboneFor(t.value) } : withDeep(scanContent(t), at, lastDeep)
-    const snap = makeSnapshot(newId('sn'), at, content, t.kind === 'ip' ? t.value : undefined)
-    const run: ScanRun = { id: newId('sr'), target_id: t.id, target_value: t.value, by: currentUser()?.email ?? '', started_at: at, finished_at: null, status: 'running', phase: 'queued', snapshot_id: null, error: null, progress: null }
-    mockRunStore.set({ run, startedMs: Date.now(), snap })
-    return HttpResponse.json(run, { status: 202 })
-  }),
-
-  // The mock starts every scan at once (no queue), so nothing ever waits to be taken out.
-  http.delete(`${API}/exposure/targets/:id/queue`, ({ params }) => {
-    const denied = guard('operator'); if (denied) return denied
-    const t = find(params.id)
-    if (!t) return notFound()
-    return fail(409, 'not_queued', `${t.value} is not waiting in the scan queue.`)
-  }),
-
-  // The run that runs now or the last one; null before the first. In the mock it lives in memory only, as on the box.
-  http.get(`${API}/exposure/scan`, () => {
-    const denied = guard('viewer'); if (denied) return denied
-    return HttpResponse.json(settledRun())
-  }),
-
-  http.post(`${API}/exposure/scan/stop`, () => {
-    const denied = guard('operator'); if (denied) return denied
-    const r = settledRun()
-    const m = mockRunStore.get()
-    if (!m || !r || r.status !== 'running') return fail(409, 'not_running', 'No scan is running now.')
-    const stopped: ScanRun = { ...r, status: 'stopped', finished_at: nowIso(), progress: null }
-    mockRunStore.set({ ...m, run: stopped })
-    audit('exposure.scan', r.target_value, `stopped by ${currentUser()?.email ?? ''}`)
-    return HttpResponse.json(stopped)
-  }),
-
-  // OpenVAS again for the newest scan of a public IP whose OpenVAS step did not finish (operator). The box runs it in the background;
-  // the mock finishes it at once with what a deep scan's OpenVAS finds, in the same snapshot, and keeps the other results as they are.
-  http.post(`${API}/exposure/targets/:id/openvas`, ({ params }) => {
-    const denied = guard('operator'); if (denied) return denied
-    const t = find(params.id)
-    if (!t) return notFound()
-    if (t.kind !== 'ip') return fail(400, 'bad_value', 'OpenVAS runs again on its own only on a public IP of this box. For a domain, run its deep scan again.')
-    if (settledRun()?.status === 'running') return fail(409, 'busy', 'Another external scan is running on this box. Wait for it to finish, then try again.')
-    const last = (snapshots.get()[t.id] ?? []).slice().sort((a, b) => b.date.localeCompare(a.date))[0]
-    if (!last || !['stopped', 'failed', 'ended'].includes(last.greenbone_run.state)) return fail(409, 'nothing_to_rerun', 'The newest scan of this target has no OpenVAS step that was stopped or did not finish, so there is nothing to run again. Run a deep scan instead.')
-    const fresh = makeSnapshot(last.id, last.scanned_at, { ...scanContent(t), ...greenboneFor(t.value) }, t.value)
-    if (fresh.greenbone_run.state !== 'done') return fail(503, 'scanner_unavailable', `OpenVAS cannot run now. ${fresh.not_checked.find((n) => n.kind === 'greenbone')?.text ?? ''}`.trim())
-    const at = nowIso()
-    const snap: Snapshot = { ...last, greenbone: fresh.greenbone, vulns: fresh.vulns, finished_at: at,
-      checks: [...last.checks.filter((c) => c.kind !== 'greenbone'), ...fresh.checks.filter((c) => c.kind === 'greenbone')],
-      not_checked: last.not_checked.filter((n) => n.kind !== 'greenbone'),
-      greenbone_run: { state: 'done', started_at: at, ended_at: at, addresses: [], again: true } }
-    snapshots.update((all) => ({ ...all, [t.id]: (all[t.id] ?? []).map((x) => (x.id === last.id ? snap : x)) }))
-    audit('exposure.scan', t.value, `OpenVAS again, on the open ports the scan of ${last.date} found`)
-    const run: ScanRun = { id: newId('sr'), target_id: t.id, target_value: t.value, by: currentUser()?.email ?? '', started_at: at, finished_at: at, status: 'done', phase: 'done', snapshot_id: snap.id, error: null, progress: null, openvas_only: true }
-    mockRunStore.set({ run, startedMs: Date.now(), snap })
-    return HttpResponse.json(run, { status: 202 })
-  }),
-
   http.get(`${API}/exposure/greenbone`, () => {
     const denied = guard('viewer'); if (denied) return denied
     return HttpResponse.json(greenboneView())
@@ -1083,29 +845,6 @@ export const handlers = [
     return HttpResponse.json(greenboneView())
   }),
 
-  http.get(`${API}/exposure/targets/:id/snapshots`, ({ params }) => {
-    const denied = guard('viewer'); if (denied) return denied
-    if (!find(params.id)) return notFound()
-    const l = (snapshots.get()[String(params.id)] ?? []).slice().sort((a, b) => b.date.localeCompare(a.date))
-    return HttpResponse.json({ items: l.map((s) => ({ id: s.id, date: s.date, scanned_at: s.scanned_at, started_at: s.started_at ?? s.scanned_at, finished_at: s.finished_at ?? null, counts: s.counts })) })
-  }),
-
-  http.get(`${API}/exposure/targets/:id/snapshots/:date`, ({ params }) => {
-    const denied = guard('viewer'); if (denied) return denied
-    const s = (snapshots.get()[String(params.id)] ?? []).find((x) => x.date === params.date)
-    // a snapshot this browser stored before scans kept their start and end reads as the box reads one: its start is its store time
-    return s ? HttpResponse.json({ ...s, started_at: s.started_at ?? s.scanned_at, finished_at: s.finished_at ?? null }) : fail(404, 'not_found', 'No snapshot for this day.')
-  }),
-
-  http.get(`${API}/exposure/targets/:id/diff`, ({ params, request }) => {
-    const denied = guard('viewer'); if (denied) return denied
-    const q = new URL(request.url).searchParams
-    const list = snapshots.get()[String(params.id)] ?? []
-    const a = list.find((s) => s.date === q.get('from')), b = list.find((s) => s.date === q.get('to'))
-    if (!a || !b) return fail(404, 'not_found', 'There is no snapshot for one of the two selected days.')
-    if (a.date === b.date) return fail(400, 'same_date', 'Pick two different days to compare.')
-    return HttpResponse.json(a.date < b.date ? diff(a, b) : diff(b, a))
-  }),
   ...treeHandlers,
 ]
 

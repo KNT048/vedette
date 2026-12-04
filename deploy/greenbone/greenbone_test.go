@@ -166,14 +166,15 @@ type override struct {
 // copy files, and all of them together far below what the box needs for core and the sensors. A service over its limit is killed
 // by the kernel and Greenbone's restart policy starts it again.
 var memLimits = map[string]string{
-	"gvmd": "2g", "pg-gvm": "1536m", "ospd-openvas": "2g", "redis-server": "1g", "openvasd": "512m",
+	"gvmd": "3584m", "pg-gvm": "1536m", "ospd-openvas": "2g", "redis-server": "1g", "openvasd": "512m",
 	"pg-gvm-migrator": "512m", "configure-openvas": "128m", "gpg-data": "128m",
 	"vulnerability-tests": "512m", "notus-data": "512m", "data-objects": "512m", "report-formats": "512m",
 }
 
-// memBudget is the most the limits of the services that run may add up to: about half of a 16 GB box. The preflight asks for 6 GB
-// of memory before OpenVAS may be enabled, and the trial measured about 4 GB used at the peak of the first feed load.
-const memBudget = 10 << 30
+// memBudget is the most the limits of the services that run may add up to (they are ceilings, not a reservation). gvmd has 3584m because at 2g it was killed
+// for memory once in two tries while reloading the vulnerability tests and swapped 1.95 GB; at 3584m it finished in 228 s. The preflight asks for 6 GB
+// of memory before OpenVAS may be enabled; the whole project used about 4 GB at the peak of the first feed load.
+const memBudget = 12 << 30
 
 func memBytes(t *testing.T, v string) int64 {
 	t.Helper()

@@ -201,8 +201,8 @@ func (s *Service) RequestProposal(ctx context.Context, who Actor, pid string) (A
 	err := func() error {
 		s.mu.Lock()
 		defer s.mu.Unlock() // released when the write ends, a panic included; sending the request waits for that
-		return s.cfg.DB.Write(ctx, func(tx *sql.Tx) error {
-			refusal, fx = nil, effects{}
+		return s.writeFx(ctx, &fx, func(tx *sql.Tx) error {
+			refusal = nil
 			plans, err := loadPlans(ctx, tx, "")
 			if err != nil {
 				return err

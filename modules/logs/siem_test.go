@@ -25,6 +25,7 @@ import (
 
 	"github.com/knt048/vedette/core/events"
 	"github.com/knt048/vedette/core/secrets"
+	"github.com/knt048/vedette/core/store"
 )
 
 const siemKey = "0123456789abcdef-key" // built from parts at run time elsewhere would be needed for a token shape; this is not one
@@ -538,7 +539,45 @@ func TestSiemQueueDropsTheOldestAndCounts(t *testing.T) {
 
 // ---- events, FORBID-3, a slow SIEM ----
 
-func publish(t *testing.T, bus *events.Bus, name string, data any) {
+// testBus is the event log of a test: Publish returns once the subscribers handled what is in the log (Idle).
+type testBus struct {
+	*events.Bus
+	t *testing.T
+}
+
+func newTestBus(t *testing.T, db *store.DB) *testBus {
+	b := &testBus{Bus: events.NewBus(t.Context(), slog.New(slog.DiscardHandler), db), t: t}
+	b.Start()
+	t.Cleanup(b.Stop) // before the database closes
+	return b
+}
+
+// Publish writes evs as the modules that announce them do (Relay takes the events of a durable reader, logs.siem) and waits for the
+// readers.
+func (b *testBus) Publish(ctx context.Context, evs ...events.Event) error {
+	if err := b.Relay(ctx, evs...); err != nil {
+		return err
+	}
+	b.idleWithin(ctx)
+	return nil
+}
+
+func (b *testBus) idle() {
+	b.t.Helper()
+	b.idleWithin(b.t.Context())
+}
+
+// idleWithin waits until every subscriber handled what was written, at most 30 seconds or until ctx ends.
+func (b *testBus) idleWithin(ctx context.Context) {
+	b.t.Helper()
+	ctx, cancel := context.WithTimeout(store.Detach(ctx), 30*time.Second)
+	defer cancel()
+	if err := b.Idle(ctx); err != nil {
+		b.t.Fatal(err)
+	}
+}
+
+func publish(t *testing.T, bus *testBus, name string, data any) {
 	t.Helper()
 	if err := bus.Publish(t.Context(), events.Event{Name: name, Data: data}); err != nil {
 		t.Fatal(err)
@@ -547,7 +586,7 @@ func publish(t *testing.T, bus *events.Bus, name string, data any) {
 
 func TestSiemQueuesOnlyWhatIsEnabledAndOnlyWhileTheJobRuns(t *testing.T) {
 	e := newSiemEnv(t)
-	bus := events.NewBus(slog.New(slog.DiscardHandler))
+	bus := newTestBus(t, e.cfg)
 	e.svc.Subscribe(bus)
 	finding := map[string]any{"finding_id": "f-1", "asset_id": "a-1", "cve": "CVE-2022-27593", "severity": "critical", "basis": "kev"}
 	hit := map[string]any{"id": "h-1", "kind": "ssh", "service": "ssh", "port": 22, "src_ip": "10.0.0.9", "decoy": "trap\n1"}
@@ -642,7 +681,7 @@ func waitFor(t *testing.T, ok func() bool) {
 // The text of an event that came from the network never reaches the queue raw.
 func TestSiemRecordsFromEventsAreClean(t *testing.T) {
 	e := newSiemEnv(t)
-	bus := events.NewBus(slog.New(slog.DiscardHandler))
+	bus := newTestBus(t, e.cfg)
 	e.svc.Subscribe(bus)
 	e.saveSiem(SiemInput{Enabled: true, Format: "syslog", Host: "192.168.10.50", Port: 514, Proto: "udp", Events: SiemEvents})
 	e.svc.siemRunning.Store(true)
@@ -671,7 +710,7 @@ func TestSiemRecordsFromEventsAreClean(t *testing.T) {
 // through, or an event without the key, is blocked="false" and has no act.
 func TestSiemBadConnCarriesBlocked(t *testing.T) {
 	e := newSiemEnv(t)
-	bus := events.NewBus(slog.New(slog.DiscardHandler))
+	bus := newTestBus(t, e.cfg)
 	e.svc.Subscribe(bus)
 	e.saveSiem(SiemInput{Enabled: true, Format: "cef", Host: "192.168.10.50", Port: 514, Proto: "udp", Events: []string{"bad_conn"}})
 	e.svc.siemRunning.Store(true)
@@ -710,7 +749,7 @@ func TestSiemBadConnCarriesBlocked(t *testing.T) {
 func TestSiemSlowDestinationNeverSlowsThePublisher(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		e := newSiemEnv(t)
-		bus := events.NewBus(slog.New(slog.DiscardHandler))
+		bus := newTestBus(t, e.cfg)
 		e.svc.Subscribe(bus)
 		e.saveSiem(syslogInput("192.168.10.50", 514, "tcp"))
 		block := make(chan struct{})
@@ -741,8 +780,12 @@ func TestSiemSlowDestinationNeverSlowsThePublisher(t *testing.T) {
 		published := make(chan time.Duration, 1)
 		go func() {
 			start := time.Now()
-			for i := range 20000 {
-				if err := bus.Publish(t.Context(), events.Event{Name: siemEventHoneypot, Data: map[string]any{"id": fmt.Sprint(i), "service": "ssh"}}); err != nil {
+			for from := 0; from < 20000; from += 1000 { // written to the log in batches; each publish returns once written
+				evs := make([]events.Event, 0, 1000)
+				for i := from; i < from+1000; i++ {
+					evs = append(evs, events.Event{Name: siemEventHoneypot, Data: map[string]any{"id": fmt.Sprint(i), "service": "ssh"}})
+				}
+				if err := bus.Relay(t.Context(), evs...); err != nil {
 					t.Error(err) // not Fatal: this is not the test's goroutine
 					break
 				}
@@ -757,6 +800,7 @@ func TestSiemSlowDestinationNeverSlowsThePublisher(t *testing.T) {
 		case <-time.After(time.Hour):
 			t.Fatal("a publish waited on the blocked SIEM")
 		}
+		bus.idle() // the forwarder's reader queued every record
 		if n := sends.Load(); n != 1 {
 			t.Fatalf("sends = %d: the first send was supposed to be still blocked", n)
 		}
@@ -774,7 +818,7 @@ func TestSiemSlowDestinationNeverSlowsThePublisher(t *testing.T) {
 func TestSiemRetriesWithBackoff(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		e := newSiemEnv(t)
-		bus := events.NewBus(slog.New(slog.DiscardHandler))
+		bus := newTestBus(t, e.cfg)
 		e.svc.Subscribe(bus)
 		e.saveSiem(syslogInput("192.168.10.50", 514, "tcp"))
 		var attempts []time.Time
@@ -814,7 +858,7 @@ func TestSiemRetriesWithBackoff(t *testing.T) {
 // The runner holds no database writer while it sends: a configuration write goes through while a send is blocked.
 func TestSiemSendingDoesNotHoldTheWriter(t *testing.T) {
 	e := newSiemEnv(t)
-	bus := events.NewBus(slog.New(slog.DiscardHandler))
+	bus := newTestBus(t, e.cfg)
 	e.svc.Subscribe(bus)
 	e.saveSiem(syslogInput("192.168.10.50", 514, "tcp"))
 	inSend, release := make(chan struct{}, 1), make(chan struct{})
@@ -933,7 +977,7 @@ func TestOwnAddress_SiemSelfOnEveryPort(t *testing.T) {
 // a rise to a public exploit or a critical flaw on an edge device is not a finding record of its own.
 func TestSiemForwardsAFindingThatBecomesExploited(t *testing.T) {
 	e := newSiemEnv(t)
-	bus := events.NewBus(slog.New(slog.DiscardHandler))
+	bus := newTestBus(t, e.cfg)
 	e.svc.Subscribe(bus)
 	e.saveSiem(SiemInput{Enabled: true, Format: "syslog", Host: "192.168.10.50", Port: 514, Proto: "udp", Events: []string{"findings"}})
 	e.svc.siemRunning.Store(true)
@@ -951,5 +995,28 @@ func TestSiemForwardsAFindingThatBecomesExploited(t *testing.T) {
 	if len(r) != 2 || r[0].Name != "finding.urgency_raised" || r[0].Fields[0].Val != "f-2" || r[0].Severity != "high" ||
 		r[1].Fields[0].Val != "f-1" || r[1].Severity != "critical" {
 		t.Fatalf("records: %+v", r)
+	}
+}
+
+// A SIEM event that comes while the forwarder job does not run yet (the box is starting: the readers of the event log run before the
+// jobs) waits for it when the module is on and the saved configuration sends its class: the reader hands it again, nothing is lost.
+// The module off, or the class not sent, still queues nothing.
+func TestSiemEventBeforeTheForwarderRunsWaitsForIt(t *testing.T) {
+	e := newSiemEnv(t)
+	on := true
+	e.svc.cfg.ModuleOn = func() bool { return on }
+	if err := e.svc.siemNotRunning(t.Context(), "findings"); err != nil {
+		t.Fatalf("no SIEM configured: %v, want the event passed", err)
+	}
+	e.saveSiem(SiemInput{Enabled: true, Format: "syslog", Host: "192.168.10.50", Port: 514, Proto: "udp", Events: []string{"findings"}})
+	if err := e.svc.siemNotRunning(t.Context(), "findings"); !errors.Is(err, errSiemStarting) {
+		t.Fatalf("a class the SIEM sends: %v, want it handed again", err)
+	}
+	if err := e.svc.siemNotRunning(t.Context(), "honeypot"); err != nil {
+		t.Fatalf("a class the SIEM does not send: %v, want it passed", err)
+	}
+	on = false
+	if err := e.svc.siemNotRunning(t.Context(), "findings"); err != nil {
+		t.Fatalf("the module off: %v, want it passed", err)
 	}
 }

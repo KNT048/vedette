@@ -81,6 +81,12 @@ func rcLog(rc *server.RunContext, line string) {
 	}
 }
 
+func rcProgress(rc *server.RunContext, percent int) {
+	if rc != nil {
+		rc.Progress(percent)
+	}
+}
+
 func rcID(rc *server.RunContext) string {
 	if rc != nil {
 		return rc.RunID
@@ -296,8 +302,28 @@ func (o *Ops) checkContainerStop(_ context.Context, a api.ContainerStopArgs) err
 func (o *Ops) sctl(ctx context.Context, limit time.Duration, args ...string) (ok bool) {
 	cctx, cancel := context.WithTimeout(ctx, limit)
 	defer cancel()
+	if verb, unit, ok := startArgs(args); ok && (verb == "restart" || verb == "start") {
+		o.clearStartLimit(cctx, unit)
+	}
 	_, code, err := o.exec(cctx, binSystemctl, args...)
 	return err == nil && code == 0
+}
+
+// startArgs splits a two-word systemctl call (a verb and one unit); ok is false for any other shape.
+func startArgs(args []string) (verb, unit string, ok bool) {
+	if len(args) != 2 {
+		return "", "", false
+	}
+	return args[0], args[1], true
+}
+
+// clearStartLimit is systemctl reset-failed of a unit before the host starts or restarts it. A unit that crash-looped
+// (a restored database core refuses, a new release that dies at once) hits systemd's start rate limit (StartLimitBurst
+// in StartLimitIntervalSec), and every start then fails with "start request repeated too quickly" for the rest of
+// the interval: the start that puts the previous state back would fail exactly when it is needed. Harmless on a unit
+// that is running or never failed; its result is not looked at (the start that follows says what happened).
+func (o *Ops) clearStartLimit(ctx context.Context, unit string) {
+	_, _, _ = o.exec(ctx, binSystemctl, "reset-failed", unit)
 }
 
 // ClassifyActive turns the output of "systemctl is-active" into one of api.Unit*. The words are
@@ -624,7 +650,7 @@ func (o *Ops) settleVerified(t transition) {
 	o.completeTransition(t)
 	if t.DBRevert == dbAside {
 		if tree, err := o.openCore(); err == nil {
-			if err := tree.dropAside(t.Aside); err != nil {
+			if err := tree.dropAside(t.Aside, asideSuffix); err != nil {
 				o.log.Warn("could not drop the files a rollback moved aside; they are left", "error", err.Error())
 			}
 			tree.close()
@@ -1071,6 +1097,7 @@ func (o *Ops) AfterReady(ctx context.Context, l Locker) {
 	o.mu.Lock()
 	o.afterCtx, o.afterL = ctx, l
 	o.mu.Unlock()
+	o.finishRestoreAfterReady(ctx, l) // a restore the host died in: core started again, or its pre_restore backup packed
 	// Nothing to do when no journal waits. This reads the disk, not restorePending: that is written under the
 	// write lock by the loops, so reading it here would race. It also covers a run that failed
 	// before this was called and so could not start a retry itself (kickRestore).
@@ -1082,6 +1109,9 @@ func (o *Ops) AfterReady(ctx context.Context, l Locker) {
 
 // anyJournal says whether any service has a journal that is not given up on.
 func (o *Ops) anyJournal() bool {
+	if o.restorePutBackPending() {
+		return true
+	}
 	for _, svc := range unitServices {
 		if t, st, _ := o.loadJournal(svc); st == jOK && !t.Unrecoverable {
 			return true
@@ -1093,6 +1123,7 @@ func (o *Ops) anyJournal() bool {
 // recoverAndFinish is one try of the loops: put back the bytes of a journal that is still "pending", then
 // the state and the database of what waits. It runs under the write lock.
 func (o *Ops) recoverAndFinish(ctx context.Context) {
+	o.retryRestorePutBack(ctx) // a restore whose files were not put back: first, it is core's data
 	o.recoverTransitions(ctx, false)
 	o.finishRestores(ctx)
 }
@@ -1164,6 +1195,9 @@ func (o *Ops) restoreLoop(ctx context.Context, l Locker, body func(context.Conte
 // or the files moved aside) and can still be retried. Until it is back, the commands that touch core
 // (container.* of core, backup.*) are refused with transition_pending (coreFree); the others run.
 func (o *Ops) dbRevertPending() bool {
+	if o.restorePutBackPending() {
+		return true
+	}
 	t, st, _ := o.loadJournal(api.ServiceCore)
 	return st == jOK && t.DBRevert != "" && t.Phase != phaseVerified && !t.Unrecoverable
 }

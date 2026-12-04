@@ -95,6 +95,7 @@ func urgencyJob(t *testing.T, s *stack) jobs.Job {
 // layersOf is the stored urgency of each finding of a device, by CVE.
 func layersOf(t *testing.T, s *stack, id string) map[string]int {
 	t.Helper()
+	s.idle()
 	fs, err := s.d.Findings.Findings(t.Context(), id)
 	if err != nil {
 		t.Fatal(err)

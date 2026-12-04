@@ -152,3 +152,7 @@
   `TestEveryEndedRequestAnswersItsButtonsTheSameWay`. notify relays the code and message as the chat reply (`responseDecisions`).
 
 - `FindingInfo.KEV` is "exploited in the wild" (findings' layer 1 or 2), set by `cmd/vedette/response.go`; `PlanTarget.Urgency` carries the status code of the finding's layer into the plan job's data.
+
+## Modifying: the module's events (core/events, the event log)
+
+- `Bus` is `AddTx(ctx, tx, events.Event)` + `Subscribe(events.Subscriber)`: the module's events are written in the transaction of the change (`effects.add` inside `writeFx`; `response.decision.made` has a durable reader, notify); `Service.Subscriber` is the durable reader `response` (its triggers are keyed by the event, so one handed twice is recorded once).

@@ -371,7 +371,11 @@ func serve(ctx context.Context, log *slog.Logger, o options) error {
 		return err
 	}
 	sched := jobs.New(log, reg, nil, jobs.WithRecorder(jobs.NewHistory(db))) // before the services: deps.Wake hands them sched.Wake
-	d := deps{Log: log, DB: db, LogsDB: logsDB, Reg: reg, Secrets: sec, Audit: aud, Clock: time.Now, Bus: events.NewBus(log), Hosts: hosts, CertKick: func() { renew.Kick(); warner.Kick() }, Wake: sched.Wake,
+	// The event log's readers (core/events) live until the end of run: stopped before the database closes (defers run last in, first
+	// out); an event a reader had not finished is handed to it again after the next start.
+	bus := events.NewBus(ctx, log, db)
+	defer bus.Stop()
+	d := deps{Log: log, DB: db, LogsDB: logsDB, Reg: reg, Secrets: sec, Audit: aud, Clock: time.Now, Bus: bus, Hosts: hosts, CertKick: func() { renew.Kick(); warner.Kick() }, Wake: sched.Wake,
 		HostSocket: o.hostSocket, HostNet: newHostNetCache(hostSocketNet(o.hostSocket, log), time.Now), BoxName: boxName, DataDir: filepath.Dir(o.db), KeyPath: o.key, HoneypotDir: o.honeypotDir,
 		Restart: func() {
 			log.InfoContext(ctx, "the data was purged: stopping so the supervisor starts a fresh box")
@@ -411,6 +415,12 @@ func serve(ctx context.Context, log *slog.Logger, o options) error {
 			log.WarnContext(ctx, "sensor-active: the module cannot start", "error", err)
 		}
 	}
+	if err := bus.Retire(ctx); err != nil { // every reader is subscribed now: a reader an older release had no longer holds the log
+		log.WarnContext(ctx, "events: dropping the place of old readers failed", "error", err)
+	}
+	// The readers run from here on, once every service their handlers use is built: one run before would find findings or the SIEM
+	// forwarder missing and pass an event left from before the restart as done (TestWiringAnEventLeftBeforeARestartIsHandled).
+	bus.Start()
 	// Runs: the ones a previous process left are recorded (stopped by the restart, the resumable queued again), then the queue
 	// starts. Closed before the module services above, so a run's work ends before the service it uses.
 	if err := d.Runs.Start(ctx); err != nil {
@@ -571,7 +581,7 @@ func serveUntilDone(ctx context.Context, log *slog.Logger, srv *http.Server, ln 
 	if link != nil {
 		_ = link.close()
 	}
-	sctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), shutdownTimeout)
+	sctx, cancel := context.WithTimeout(store.Detach(ctx), shutdownTimeout)
 	defer cancel()
 	shutdownErr := srv.Shutdown(sctx)
 	// Shutdown closes only the listeners Serve has registered: when the other listener failed at once, the Serve goroutine may not

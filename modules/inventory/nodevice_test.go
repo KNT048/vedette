@@ -22,14 +22,11 @@ func TestContract_AProductWithNoDeviceHasNoDeviceType(t *testing.T) {
 		return d.Kind
 	}
 	var fed string
-	var txp *sql.Tx
 	err := e.db.Write(e.ctx(), func(tx *sql.Tx) error {
 		var err error
-		txp = tx
 		fed, err = e.svc.AddManualDevice(e.ctx(), tx, "anna", inventory.ManualDevice{Kind: "pc", Vendor: "Microsoft", Product: "Office", Display: "Microsoft Office", Key: "microsoft|office"})
 		return err
 	})
-	e.svc.Settle(e.ctx(), txp, err == nil)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -6,6 +6,7 @@ import (
 	"net/netip"
 	"time"
 
+	"github.com/knt048/vedette/core/events"
 	"github.com/knt048/vedette/core/observe"
 )
 
@@ -88,22 +89,13 @@ type PendingGentle interface {
 	PendingGentleScans(ctx context.Context) ([]string, error)
 }
 
-// Event is what Service publishes after a transaction commits; cmd/vedette adapts it to core/events.
-type Event struct {
-	Name string
-	Data any
-}
+// Event is an event of the module, as the event log (core/events) stores it.
+type Event = events.Event
 
-// Publisher announces events. A nil Publisher drops them.
+// Publisher writes events to the event log (core/events.Bus). A nil Publisher drops them.
 type Publisher interface {
-	Publish(ctx context.Context, e Event) error
+	Publish(ctx context.Context, evs ...Event) error
 }
-
-// PublisherFunc adapts a function to Publisher.
-type PublisherFunc func(ctx context.Context, e Event) error
-
-// Publish implements Publisher.
-func (f PublisherFunc) Publish(ctx context.Context, e Event) error { return f(ctx, e) }
 
 // Event names (CONTRACT "Events").
 const (

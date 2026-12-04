@@ -141,11 +141,10 @@ type HandlersConfig struct {
 	BoxLAN func(context.Context) (netip.Prefix, bool)
 }
 
-// SetupScope is the inventory port of POST /core/setup (INV-15). SetupScope writes inside the setup's transaction tx and may refuse the
-// ranges with an *apierr.Error (the whole setup is then refused); Settle is called once that transaction is over, with whether it committed.
+// SetupScope is the inventory port of POST /core/setup (INV-15). SetupScope writes inside the setup's transaction tx (its event too) and
+// may refuse the ranges with an *apierr.Error (the whole setup is then refused).
 type SetupScope interface {
 	SetupScope(ctx context.Context, tx *sql.Tx, actor string, lan []string, confirmed bool) error
-	Settle(ctx context.Context, tx *sql.Tx, committed bool)
 }
 
 // NewAPIHandlers returns the handlers.

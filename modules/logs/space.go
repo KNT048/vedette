@@ -373,7 +373,7 @@ func (s *Service) tellDisk(ctx context.Context, l limits, used int64, cutByDisk,
 		}
 		text := "The disk of the box was nearly full, so Vedette deleted the oldest logs to keep " + roundGB(l.floor) + " free. " +
 			"Free some disk space, or set a lower storage limit for logs (Logs, Retention)."
-		if err := s.cfg.Alert(context.WithoutCancel(ctx), "logs-disk-floor-"+strconv.FormatInt(s.now().Unix(), 10), "Old logs were deleted: the disk is nearly full", text, RetentionLink); err != nil {
+		if err := s.cfg.Alert(store.Detach(ctx), "logs-disk-floor-"+strconv.FormatInt(s.now().Unix(), 10), "Old logs were deleted: the disk is nearly full", text, RetentionLink); err != nil {
 			s.cfg.Log.WarnContext(ctx, "logs: the alert about the full disk was not sent", "error", err)
 		}
 	case marked && !cutByDisk && ((l.max > 0 && l.max <= l.room) || used <= l.room/10*8):
@@ -445,7 +445,7 @@ func (s *Service) tellPause(ctx context.Context, l limits) (started bool, err er
 	}
 	text := "The disk of the box is nearly full for reasons other than logs. Vedette keeps the newest " + roundGB(l.keepMin) + " of logs and stopped storing new log lines until disk space is freed; detection from the logs goes on. " +
 		"Free some disk space on the box: storing starts again by itself."
-	if err := s.cfg.Alert(context.WithoutCancel(ctx), "logs-store-paused-"+strconv.FormatInt(s.now().Unix(), 10), "New logs are not stored: the disk is nearly full", text, RetentionLink); err != nil {
+	if err := s.cfg.Alert(store.Detach(ctx), "logs-store-paused-"+strconv.FormatInt(s.now().Unix(), 10), "New logs are not stored: the disk is nearly full", text, RetentionLink); err != nil {
 		s.cfg.Log.WarnContext(ctx, "logs: the alert about the paused logs was not sent", "error", err)
 	}
 	return true, nil

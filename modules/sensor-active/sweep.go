@@ -13,6 +13,7 @@ import (
 
 	"github.com/knt048/vedette/core/progress"
 	"github.com/knt048/vedette/core/run"
+	"github.com/knt048/vedette/core/store"
 	"github.com/knt048/vedette/modules/sensor-active/nmapargv"
 )
 
@@ -222,7 +223,7 @@ func (s *Service) runSweep(ctx context.Context, x *run.Exec) (run.Result, error)
 			status = StatusFailed
 		}
 		done := d.Done
-		if cur, err := x.Run(context.WithoutCancel(ctx)); err == nil {
+		if cur, err := x.Run(store.Detach(ctx)); err == nil {
 			done = cur.Done
 		}
 		// a pass that waits before it walked any address (the window closed, the worker away) has not started: core/run keeps it so
@@ -292,7 +293,7 @@ func (s *Service) runSweep(ctx context.Context, x *run.Exec) (run.Result, error)
 						if retries++; retries > 3 {
 							return finish(run.Result{Status: run.Waiting, WaitingFor: "the next window (every try of a batch was stopped: " + stopWords(why) + ")"})
 						}
-						s.runWrite(ctx, "log", x.Log(context.WithoutCancel(ctx), run.Warn, "A batch was stopped because "+stopWords(why)+"; it is swept again"))
+						s.runWrite(ctx, "log", x.Log(store.Detach(ctx), run.Warn, "A batch was stopped because "+stopWords(why)+"; it is swept again"))
 						cursor = newCursor(sp, walked)
 						continue
 					case errors.Is(err, ErrUnavailable):
@@ -328,7 +329,7 @@ func (s *Service) runSweep(ctx context.Context, x *run.Exec) (run.Result, error)
 			return finish(run.Result{Status: run.Partial, Error: "reading the settings failed"})
 		}
 	}
-	s.resumeChildren(context.WithoutCancel(ctx), x.ID())
+	s.resumeChildren(store.Detach(ctx), x.ID())
 	if failed > 0 {
 		return finish(run.Result{Status: run.Failed, Error: fmt.Sprintf("%d batches failed; first: %s", failed, firstErr)})
 	}
@@ -366,7 +367,7 @@ func (s *Service) addNewRanges(ctx context.Context, x *run.Exec) ([]run.Step, er
 	for _, r := range mergePrefixes(prefixes(st.LANRanges)) {
 		for _, p := range without(r, have) {
 			sp := sweepStep{block: p, rng: r}
-			seq, err := x.AddStep(context.WithoutCancel(ctx), p.String(), stepSize(sp))
+			seq, err := x.AddStep(store.Detach(ctx), p.String(), stepSize(sp))
 			if err != nil {
 				return nil, err
 			}
@@ -465,7 +466,7 @@ func (s *Service) sweepItems(ctx context.Context, hosts []host, batch []netip.Ad
 		}
 		its = append(its, hostItem(h.addr, addrs[h.addr], outcome))
 	}
-	if err := x.AddItems(context.WithoutCancel(ctx), its...); err != nil && !errors.Is(err, run.ErrNotLive) {
+	if err := x.AddItems(store.Detach(ctx), its...); err != nil && !errors.Is(err, run.ErrNotLive) {
 		s.log.WarnContext(ctx, "sensoractive: recording the hosts a sweep found failed", "run", x.ID(), "error", err)
 	}
 }
@@ -480,9 +481,15 @@ func (s *Service) resumeChildren(ctx context.Context, parent string) {
 	var ids []string
 	for rows.Next() {
 		var id string
-		if rows.Scan(&id) == nil {
-			ids = append(ids, id)
+		if err := rows.Scan(&id); err != nil {
+			_ = rows.Close()
+			return
 		}
+		ids = append(ids, id)
+	}
+	if rows.Err() != nil { // queue none rather than part of them
+		_ = rows.Close()
+		return
 	}
 	_ = rows.Close()
 	for _, id := range ids {
@@ -493,15 +500,15 @@ func (s *Service) resumeChildren(ctx context.Context, parent string) {
 }
 
 func (s *Service) stepStart(ctx context.Context, x *run.Exec, seq int) {
-	s.runWrite(ctx, "start a step", x.StartStep(context.WithoutCancel(ctx), seq))
+	s.runWrite(ctx, "start a step", x.StartStep(store.Detach(ctx), seq))
 }
 
 func (s *Service) stepProgress(ctx context.Context, x *run.Exec, seq, done, total int) {
-	s.runWrite(ctx, "progress", x.Progress(context.WithoutCancel(ctx), seq, min(done, total), total))
+	s.runWrite(ctx, "progress", x.Progress(store.Detach(ctx), seq, min(done, total), total))
 }
 
 func (s *Service) stepEnd(ctx context.Context, x *run.Exec, seq int, st run.Status, note string) {
-	s.runWrite(ctx, "end a step", x.EndStep(context.WithoutCancel(ctx), seq, st, note))
+	s.runWrite(ctx, "end a step", x.EndStep(store.Detach(ctx), seq, st, note))
 }
 
 // runWrite logs a failed write of a run's progress: the work goes on, its probes are the record.

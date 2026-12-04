@@ -12,7 +12,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/knt048/vedette/core/events"
 	"github.com/knt048/vedette/core/jobs"
 	"github.com/knt048/vedette/core/modreg"
 	"github.com/knt048/vedette/core/orgtime"
@@ -51,9 +50,7 @@ func newHoneypot(d *deps) (*honeypot.Service, error) {
 	}
 	cfg.TestAlert = honeypotTestAlerts{d}
 	if d.Bus != nil {
-		cfg.Events = honeypot.PublisherFunc(func(ctx context.Context, e honeypot.Event) error {
-			return d.Bus.Publish(ctx, events.Event{Name: e.Name, Data: e.Data})
-		})
+		cfg.Events = d.Bus
 	}
 	svc, err := honeypot.New(cfg)
 	if err != nil {
@@ -74,7 +71,7 @@ func honeypotJobs(d deps) []jobs.Job {
 	}
 	return []jobs.Job{
 		{Module: "honeypot", Name: "run", Every: 15 * time.Second, Run: d.Honeypot.Run},
-		{Module: "honeypot", Name: "prune", Every: 24 * time.Hour, Run: func(ctx context.Context) error {
+		{Module: "honeypot", Name: "prune", Every: 24 * time.Hour, Housekeeping: true, Run: func(ctx context.Context) error {
 			_, err := d.Honeypot.Prune(ctx)
 			return err
 		}},

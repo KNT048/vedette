@@ -600,7 +600,7 @@ func TestSensorContainersStartWhenFirstRunSetupCommits(t *testing.T) {
 			t.Fatalf("%s is not on by default; this test is about default-on modules", c.module)
 		}
 	}
-	bus := events.NewBus(slog.New(slog.DiscardHandler))
+	bus := newTestBus(t, db, slog.New(slog.DiscardHandler))
 	var done atomic.Bool
 	gctx, cancel := context.WithCancel(ctx)
 	on, off := modreg.NewOnGuard(gctx, reg, slog.New(slog.DiscardHandler), nil), modreg.NewOffGuard(gctx, reg, slog.New(slog.DiscardHandler), nil)

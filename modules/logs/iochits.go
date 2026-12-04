@@ -493,9 +493,7 @@ func (s *Service) noteBudgetOut(ctx context.Context, n int, hour int64) {
 	if s.cfg.Events == nil {
 		return
 	}
-	if err := s.cfg.Events.Publish(ctx, events.Event{Name: EventAnomalyDetected, Data: ev}); err != nil {
-		s.cfg.Log.WarnContext(ctx, "logs: announcing the bad connections summary failed", "err", err)
-	}
+	s.relayOrKeep(ctx, "the bad connections summary", []events.Event{{Name: EventAnomalyDetected, Data: ev}})
 }
 
 // iocBudget says how many of n new hits may be announced now: at most IocEventsPerHour in a clock hour, and which hour that is (one
@@ -515,16 +513,21 @@ func (s *Service) iocBudget(n int) (int, int64) {
 	return n, h
 }
 
-// announceIOC publishes the events of the new hits of a committed batch (never inside the transaction: a handler may write, and a
-// rolled-back batch must announce nothing). Without a bus nothing is sent. An event that cannot be published is logged; the hit is stored
-// and shown in the digest either way.
+// announceIOC relays the events of the new hits of a committed batch to the event log of the main database (logs.db is another
+// database: never inside the batch's transaction, and a rolled-back batch announces nothing). Without a bus nothing is sent. A hit whose
+// events cannot be relayed is kept and relayed again with the next batch and by the purge pass (relayOrKeep), so a busy main database
+// delays the alert, never loses it; the hit is stored and shown in the digest either way.
 func (s *Service) announceIOC(ctx context.Context, fresh []iocRow) {
-	if s.cfg.Events == nil || len(fresh) == 0 {
+	if s.cfg.Events == nil {
+		return
+	}
+	if len(fresh) == 0 {
+		s.relayKept(ctx)
 		return
 	}
 	// The batch is stored: announcing must not depend on the caller's context (a listener that is stopping cancels it, and the hit would never be
 	// announced while the dedupe hides it for 24 hours), so it runs on its own bounded context.
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), iocAnnounceTimeout)
+	ctx, cancel := context.WithTimeout(store.Detach(ctx), iocAnnounceTimeout)
 	defer cancel()
 	if n, hour := s.iocBudget(len(fresh)); n < len(fresh) {
 		s.noteBudgetOut(ctx, len(fresh)-n, hour)
@@ -539,17 +542,14 @@ func (s *Service) announceIOC(ctx context.Context, fresh []iocRow) {
 	}
 	devices := s.assetsFor(ctx, ips)
 	c := s.credits(ctx)
-	for _, r := range fresh {
+	units := make([][]events.Event, len(fresh))
+	for i, r := range fresh {
 		hit := r.hit(devices)
-		if err := s.cfg.Events.Publish(ctx, events.Event{Name: EventIocHit, Data: hit}); err != nil {
-			s.cfg.Log.WarnContext(ctx, "logs: announcing a bad connection failed", "err", err)
-		}
 		shown := hit // the incident text credits a list as it is shown
 		shown.Feeds = credited(hit.Feeds, c)
-		if err := s.cfg.Events.Publish(ctx, events.Event{Name: EventBadAddress, Data: badAddressEvent(shown, r.sev)}); err != nil {
-			s.cfg.Log.WarnContext(ctx, "logs: announcing a bad connection failed", "err", err)
-		}
+		units[i] = []events.Event{{Name: EventIocHit, Data: hit}, {Name: EventBadAddress, Data: badAddressEvent(shown, r.sev)}}
 	}
+	s.relayOrKeep(ctx, "bad connections", units...)
 }
 
 // hit is the API form of a stored row, with the device that has the address (devices: by address; nil or missing = unknown).

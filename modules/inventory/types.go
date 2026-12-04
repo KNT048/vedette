@@ -2,10 +2,12 @@ package inventory
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 
 	"github.com/knt048/vedette/content/devicetypes"
+	"github.com/knt048/vedette/core/events"
 	"github.com/knt048/vedette/core/observe"
 )
 
@@ -33,23 +35,14 @@ var ErrNotFound = errors.New("inventory: not found")
 // person typed are *apierr.Error with their own code.
 var ErrInvalid = errors.New("inventory: invalid input")
 
-// Event is what Service publishes after a transaction commits. core/events.Bus takes the same two fields;
-// cmd/vedette adapts (see Publisher).
-type Event struct {
-	Name string
-	Data any
-}
+// Event is an event of the inventory, as the event log (core/events) stores it.
+type Event = events.Event
 
-// Publisher announces events. The real implementation is core/events.Bus; a nil Publisher drops events.
+// Publisher is the event log (core/events.Bus): AddTx writes an event in the transaction of the change it announces (work that changes
+// nothing itself, RematchAll, writes its events in a write of their own). A nil Publisher drops events.
 type Publisher interface {
-	Publish(ctx context.Context, e Event) error
+	AddTx(ctx context.Context, tx *sql.Tx, e Event) error
 }
-
-// PublisherFunc adapts a function to Publisher.
-type PublisherFunc func(ctx context.Context, e Event) error
-
-// Publish implements Publisher.
-func (f PublisherFunc) Publish(ctx context.Context, e Event) error { return f(ctx, e) }
 
 // Event names (CONTRACT "Events").
 const (

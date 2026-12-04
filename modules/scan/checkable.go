@@ -24,31 +24,23 @@ func (s *Service) templatesOf(f FindingRef) []pack.Template {
 	return s.cfg.Pack.ForCVE(f.CVE)
 }
 
-// checkCounts counts, for every device with findings, what a check of it can do (one read of every finding), and the number of open
+// checkCounts counts, for every device with findings, what a check of it can do (one count per device and one row per device and CVE), and the number of open
 // (suspected or confirmed) findings the target list shows.
 func (s *Service) checkCounts(ctx context.Context) (counts map[string]checkCount, open map[string]int, err error) {
 	counts, open = map[string]checkCount{}, map[string]int{}
 	if s.cfg.Findings == nil {
 		return counts, open, nil
 	}
-	all, err := s.cfg.Findings.List(ctx, "")
+	rows, open, err := s.cfg.Findings.CheckCounts(ctx)
 	if err != nil {
 		return nil, nil, fmt.Errorf("scan: reading the findings: %w", err)
 	}
-	seen := map[string]bool{}
-	for _, f := range all {
-		if f.Status == "confirmed" || f.Status == "suspected" {
-			open[f.AssetID]++
-		}
-		// as plan does: a closed finding is passed over, each CVE of a device counts once
-		if dismissed(f.Status) || seen[f.AssetID+"|"+f.CVE] {
-			continue
-		}
-		seen[f.AssetID+"|"+f.CVE] = true
-		c := counts[f.AssetID]
-		has := len(s.templatesOf(f)) > 0
+	counts = map[string]checkCount{}
+	for _, r := range rows {
+		c := counts[r.AssetID]
+		has := len(s.templatesOf(FindingRef{CVE: r.CVE, Status: statusOf(r.Suspected)})) > 0
 		switch {
-		case f.Status == "suspected":
+		case r.Suspected:
 			c.Suspected++
 			if has {
 				c.Checkable++
@@ -56,7 +48,7 @@ func (s *Service) checkCounts(ctx context.Context) (counts map[string]checkCount
 		case has:
 			c.Again++
 		}
-		counts[f.AssetID] = c
+		counts[r.AssetID] = c
 	}
 	return counts, open, nil
 }
@@ -68,4 +60,11 @@ func errNothingToCheck(labels []string) error {
 		what, its = clip(labels[0], 80), "its"
 	}
 	return apiErr(400, "nothing_to_check", "Nothing to check on %s: no safe check exists for %s findings yet, so no vulnerability check started.", what, its)
+}
+
+func statusOf(suspected bool) string {
+	if suspected {
+		return "suspected"
+	}
+	return "confirmed"
 }

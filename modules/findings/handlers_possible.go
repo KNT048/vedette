@@ -97,19 +97,6 @@ func (h *FindingHandlers) FindingsPostFindingsPossibleIDConfirm(ctx context.Cont
 	return out, nil
 }
 
-// FindingsPostFindingsPossibleConfirm implements findings_post_findings_possible_confirm: every proposal of one class at once.
-func (h *FindingHandlers) FindingsPostFindingsPossibleConfirm(ctx context.Context, req *oas.FindingsPostFindingsPossibleConfirmReq) (*oas.FindingsPostFindingsPossibleConfirmOK, error) {
-	p, ok := server.PrincipalFrom(ctx)
-	if !ok {
-		return nil, apierr.Unauthenticated()
-	}
-	n, err := h.svc.ConfirmProposals(ctx, req.Device.Or(""), string(req.Verdict), string(req.Confidence), p.Email, p.Role == routes.Admin)
-	if err != nil {
-		return nil, ToAPIError(err)
-	}
-	return &oas.FindingsPostFindingsPossibleConfirmOK{Confirmed: n}, nil
-}
-
 // FindingsPostFindingsPossibleChecksKeyReject implements findings_post_findings_possible_checks_key_reject: a person rejects a proposal.
 func (h *FindingHandlers) FindingsPostFindingsPossibleChecksKeyReject(ctx context.Context, params oas.FindingsPostFindingsPossibleChecksKeyRejectParams) (*oas.FindingsPostFindingsPossibleChecksKeyRejectOK, error) {
 	p, ok := server.PrincipalFrom(ctx)

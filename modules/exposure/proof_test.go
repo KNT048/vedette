@@ -200,7 +200,7 @@ func TestProof_ParentRemovedDuringTheCheck(t *testing.T) {
 	d.onTXT = func(name string) {
 		if name == "example.org" {
 			once.Do(func() {
-				if err := e.svc.Delete(context.WithoutCancel(e.ctx()), "admin@acme.example", parent.ID); err != nil {
+				if err := e.svc.Delete(store.Detach(e.ctx()), "admin@acme.example", parent.ID); err != nil {
 					t.Error(err)
 				}
 			})

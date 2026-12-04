@@ -212,6 +212,8 @@ var checksInvRows = map[string]bool{
 	"../../modules/findings/selfcheck.go":         true,
 	"../../cmd/vedette/winrel_onedecider_test.go": true, // reads a seeded device's id back; writes go through the inventory service
 	"../../cmd/vedette/installsource_test.go":     true, // counts lines and readings; writes go through the inventory service
+	"../../cmd/vedette/risestold.go":              true, // leaves out the rises of a device a person ignored
+	"../../cmd/vedette/events_wiring_test.go":     true, // counts the devices in To review after the events are handed again
 }
 
 func TestContract_INV2_OnlyTheServiceWritesInvTables(t *testing.T) {
@@ -451,27 +453,15 @@ func TestContract_INV10_KEVMatchIsByProductNeverConfirmed(t *testing.T) {
 	kev := fakeKEV{cves: map[string][]string{"fortinet|fortios": {"CVE-2024-0001", "CVE-2024-0002"}, "fortinet|multiple products": {"CVE-2023-0009"}}}
 	e := newEnv(t, withKEV(kev))
 	id := e.addDevice(inventory.AddInput{CatalogID: "fortigate", Version: "7.2.5", IP: "192.168.30.1"})
-	got := map[string]string{}
-	for _, ev := range e.ev.named(inventory.EventMatchChanged) {
-		m := ev.Data.(inventory.MatchEvent)
-		if m.AssetID != id {
-			t.Fatalf("match for %s, want %s", m.AssetID, id)
-		}
-		got[m.CVE] = m.Basis
-	}
-	if len(got) != 3 || got["CVE-2024-0001"] != "product" || got["CVE-2023-0009"] != "product" {
-		t.Fatalf("match events = %v, want 3 CVEs with basis product", got)
-	}
-	for cve, basis := range got {
-		if basis != "product" && basis != "version" {
-			t.Fatalf("%s has basis %q: only product or version, never confirmed", cve, basis)
-		}
+	// the matcher is told to match the device (findings decides product or version, never confirmed: CONTRACT findings)
+	if sw := e.ev.named(inventory.EventSoftwareChanged); len(sw) != 1 || sw[0].Data.(inventory.AssetEvent).AssetID != id {
+		t.Fatalf("software events = %v, want one for %s", sw, id)
 	}
 	// the detail lists the CVEs of the software
 	if cves := e.detail(id).Asset.Software[0].KevCVEs; len(cves) != 3 {
 		t.Fatalf("kev_cves = %v", cves)
 	}
-	// adding more software announces only what is new
+	// adding more software announces the change, and no match event
 	e.ev.reset()
 	if _, err := e.svc.AddSoftware(e.ctx(), "it@acme.example", id, inventory.AddInput{CatalogID: "openvpn-access-server"}); err != nil {
 		t.Fatal(err)

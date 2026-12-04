@@ -17,6 +17,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	corerun "github.com/knt048/vedette/core/run"
 	"github.com/knt048/vedette/core/schedule"
@@ -87,13 +88,36 @@ var validColumns = map[string]map[string]any{
 		"removed_at": nil},
 	"inv_software_reading": {"addr_id": "", "instance": "", "version": nil, "pkg_version": nil, "packaged": 0, "pkg_meta": nil, "set_by": nil,
 		"first_seen": tsA, "seen_at": tsA},
-	"inv_service":  {"addr_id": ""},
-	"feeds_cve":    {"published": nil},
+	"inv_service":    {"addr_id": ""},
+	"feeds_cve":      {"published": nil},
+	"core_event_log": {"seq": 1, "name": "core.module.enabled", "at": tsA, "baseline": 0, "data": "{}"},
+	"core_event_cursor": {"subscriber": "notify", "seq": 1, "names": ",core.module.enabled,", "failing_since": nil, "last_error": nil, "skipped": 0,
+		"skipped_at": nil, "updated_at": tsA},
 	"feeds_signal": {"qualifies": 1},
 }
 
 // selfcheckCases has a case for every registered invariant (TestSelfcheck_EveryInvariantHasACase).
+// tsRecent is a time inside the last week of the clock: the rules of recent rows read it.
+var tsRecent = time.Now().UTC().Add(-time.Hour).Format("2006-01-02T15:04:05.000Z")
+
+// tsMinuteAgo is a time a minute before the clock: a failure that young is not a broken reader yet.
+var tsMinuteAgo = time.Now().UTC().Add(-time.Minute).Format("2006-01-02T15:04:05.000Z")
+
 var selfcheckCases = map[string]selfcheckCase{
+	"events.delivery_stalled": {rule: "a durable reader passed every event of its names written more than ten minutes ago",
+		holds:    []row{{"core_event_log", nil}, {"core_event_cursor", nil}},
+		breaks:   []edit{{1: {"seq": 0}}},
+		alsoHold: []edit{{1: {"seq": 0, "names": ",core.module.disabled,"}}, {1: nil}}},
+	"events.reader_failing": {rule: "no durable reader has failed on every call for more than an hour",
+		holds:    []row{{"core_event_cursor", nil}},
+		breaks:   []edit{{0: {"failing_since": tsA}}},
+		alsoHold: []edit{{0: {"failing_since": tsMinuteAgo}}}},
+	"events.given_up": {rule: "no reader gave an event up in the last week",
+		holds:    []row{{"core_event_cursor", nil}},
+		breaks:   []edit{{0: {"skipped": 2, "skipped_at": tsRecent}}},
+		alsoHold: []edit{{0: {"skipped": 2, "skipped_at": tsA}}}},
+	"notify.rises_told": {rule: "a rise told as news has a notice of its finding at that layer or a more urgent one",
+		provedBy: "cmd/vedette/events_wiring_test.go:TestRisesToldInvariant", counts: "risesUntoldAt"},
 	"sqlite.foreign_key_violations": {rule: "every reference has its row (a finding, a question, a reading, a run step of a run that exists)", noFK: true,
 		holds:  []row{{"fnd_finding", map[string]any{"asset_id": "a1"}}},
 		breaks: []edit{{0: {"asset_id": danglingRef("gone")}}}},

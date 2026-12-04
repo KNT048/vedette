@@ -295,6 +295,7 @@
     "excl": {
       "add": "Add exclusion",
       "addTitle": "Add an exclusion",
+      "added": "{{value}} is excluded from scanning.",
       "label": "IP address or network",
       "list": "Exclusions",
       "removeNamed": "Remove exclusion {{value}}",

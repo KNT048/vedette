@@ -31,9 +31,12 @@ const (
 // feeds are read through deps at call time: notify is built before them (see buildServices).
 type notifyFindings struct{ d *deps }
 
+// errFindingsNotBuilt is the answer about a finding before the findings service exists.
+var errFindingsNotBuilt = errors.New("vedette: the findings service is not built yet")
+
 func (n notifyFindings) Finding(ctx context.Context, id string) (notify.FindingInfo, bool, error) {
-	if n.d.Findings == nil {
-		return notify.FindingInfo{}, false, nil
+	if n.d.Findings == nil { // not built yet: an error, so the event is handed again, never "no such finding" (the bus starts after buildServices)
+		return notify.FindingInfo{}, false, errFindingsNotBuilt
 	}
 	v, err := n.d.Findings.View(ctx, id)
 	if errors.Is(err, findings.ErrNotFound) { // deleted between the event and now (the device went away)

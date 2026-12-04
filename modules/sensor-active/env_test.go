@@ -462,10 +462,10 @@ type events struct {
 	got []sa.Event
 }
 
-func (e *events) Publish(_ context.Context, ev sa.Event) error {
+func (e *events) Publish(_ context.Context, evs ...sa.Event) error {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	e.got = append(e.got, ev)
+	e.got = append(e.got, evs...)
 	return nil
 }
 

@@ -59,15 +59,6 @@ func (h *FindingHandlers) FindingsGetFindingsFixes(ctx context.Context, p oas.Fi
 	return out, err
 }
 
-// FindingsGetFindingsInput implements findings_get_findings_input (Needs your input).
-func (h *FindingHandlers) FindingsGetFindingsInput(ctx context.Context, p oas.FindingsGetFindingsInputParams) (*oas.FindingsGetFindingsInputOK, error) {
-	out, err := h.svc.Input(ctx, p.Device.Or(""), p.Q.Or(""), ParsePage(p.Offset.Or(""), p.Limit.Or("")))
-	if err != nil {
-		return nil, ToAPIError(err)
-	}
-	return Into[oas.FindingsGetFindingsInputOK](out)
-}
-
 // FindingsGetFindingsHandled implements findings_get_findings_handled (Handled).
 func (h *FindingHandlers) FindingsGetFindingsHandled(ctx context.Context, p oas.FindingsGetFindingsHandledParams) (*oas.FindingsGetFindingsHandledOK, error) {
 	rs, err := parseResolutions(p.Resolution.Or(""))

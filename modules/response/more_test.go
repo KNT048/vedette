@@ -226,7 +226,7 @@ func TestEventIntakeFromTheBus(t *testing.T) {
 	})
 	e.rule("Unknown", "unknown_device", []response.RuleAction{{ActionID: "msg_send", Params: map[string]string{"text": "Unknown device {{trigger.mac}}"}}}, nil)
 	pub := func(name string, data any) {
-		e.must(e.bus.Publish(context.Background(), events.Event{Name: name, Data: data}))
+		e.must(e.bus.send(context.Background(), events.Event{Name: name, Data: data}))
 	}
 	pub("findings.finding.created", map[string]any{"finding_id": "f1", "asset_id": "a-nas", "cve": "CVE-2024-3400", "severity": "critical"})
 	pub("findings.finding.created", map[string]any{"finding_id": "f1"}) // twice: one event
@@ -272,7 +272,7 @@ func TestEventIntakeFromTheBus(t *testing.T) {
 	e2 := newEnv(t, func(c *response.Config) { c.Modules = off })
 	e2.dir.devices["a-unk"] = e.dir.devices["a-unk"]
 	e2.svc.Subscribe(e2.bus)
-	e2.must(e2.bus.Publish(context.Background(), events.Event{Name: "inventory.asset.discovered", Data: map[string]any{"asset_id": "a-unk"}}))
+	e2.must(e2.bus.send(context.Background(), events.Event{Name: "inventory.asset.discovered", Data: map[string]any{"asset_id": "a-unk"}}))
 	if e2.count(`SELECT COUNT(*) FROM resp_events`) != 0 {
 		t.Fatal("an event was recorded while the module is off")
 	}
@@ -289,7 +289,7 @@ func TestHoneypotHitEvent(t *testing.T) {
 		in.Conditions = []response.Condition{{Field: "kind", Op: "eq", Value: "service"}}
 	})
 	pub := func(data map[string]any) {
-		e.must(e.bus.Publish(context.Background(), events.Event{Name: "honeypot.hit.created", Data: data}))
+		e.must(e.bus.send(context.Background(), events.Event{Name: "honeypot.hit.created", Data: data}))
 	}
 	pub(map[string]any{"id": "hit-1", "ts": "2026-11-11T10:00:00.250Z", "kind": "service", "service": "ssh", "port": 22, "src_ip": "192.168.10.107", "label": "SSH", "decoy": "FILESRV-OLD", "src_asset_id": "a-pc"})
 	pub(map[string]any{"id": "hit-1", "kind": "service", "src_ip": "192.168.10.107"})                              // the same hit again: one event
@@ -329,7 +329,7 @@ func TestHoneypotScanNeverPreApprovedAndHourlyCap(t *testing.T) {
 	e.rule("Trap", "honeypot", []response.RuleAction{{ActionID: "blocklist_add", Params: map[string]string{"ip": "{{trigger.source_ip}}"}, TTLMin: intp(60)}},
 		func(in *response.RuleInput) { in.PreApproved = true })
 	pub := func(id, kind, ip string) {
-		e.must(e.bus.Publish(context.Background(), events.Event{Name: "honeypot.hit.created", Data: map[string]any{"id": id, "kind": kind, "src_ip": ip}}))
+		e.must(e.bus.send(context.Background(), events.Event{Name: "honeypot.hit.created", Data: map[string]any{"id": id, "kind": kind, "src_ip": ip}}))
 	}
 	pub("hit-scan", "scan", "185.220.101.47")
 	pub("hit-svc", "service", "185.220.101.48")
@@ -371,8 +371,8 @@ func TestHoneypotUnconfirmedHitNeverPreApproved(t *testing.T) {
 	e.svc.Subscribe(e.bus)
 	e.rule("Trap", "honeypot", []response.RuleAction{{ActionID: "blocklist_add", Params: map[string]string{"ip": "{{trigger.source_ip}}"}, TTLMin: intp(60)}},
 		func(in *response.RuleInput) { in.PreApproved = true })
-	e.must(e.bus.Publish(context.Background(), events.Event{Name: "honeypot.hit.created", Data: map[string]any{"id": "hit-udp", "kind": "service", "src_ip": "185.220.101.47", "unconfirmed": true}}))
-	e.must(e.bus.Publish(context.Background(), events.Event{Name: "honeypot.hit.created", Data: map[string]any{"id": "hit-tcp", "kind": "service", "src_ip": "185.220.101.48"}}))
+	e.must(e.bus.send(context.Background(), events.Event{Name: "honeypot.hit.created", Data: map[string]any{"id": "hit-udp", "kind": "service", "src_ip": "185.220.101.47", "unconfirmed": true}}))
+	e.must(e.bus.send(context.Background(), events.Event{Name: "honeypot.hit.created", Data: map[string]any{"id": "hit-tcp", "kind": "service", "src_ip": "185.220.101.48"}}))
 	_, err := e.svc.Evaluate(e.ctx())
 	e.must(err)
 	got := map[string]response.ActionRequest{}
@@ -389,7 +389,7 @@ func TestHoneypotUnconfirmedHitNeverPreApproved(t *testing.T) {
 		}
 	}
 	for i := 0; i < 70; i++ {
-		e.must(e.bus.Publish(context.Background(), events.Event{Name: "honeypot.hit.created", Data: map[string]any{"id": "udp-" + strconv.Itoa(i), "kind": "service", "src_ip": "185.220.102." + strconv.Itoa(i), "unconfirmed": true}}))
+		e.must(e.bus.send(context.Background(), events.Event{Name: "honeypot.hit.created", Data: map[string]any{"id": "udp-" + strconv.Itoa(i), "kind": "service", "src_ip": "185.220.102." + strconv.Itoa(i), "unconfirmed": true}}))
 	}
 	if n := e.count(`SELECT COUNT(*) FROM resp_events WHERE trigger = 'honeypot' AND fields LIKE '%"unconfirmed":"1"%'`); n != 60 {
 		t.Errorf("%d unconfirmed events stored this hour, want the scan cap of 60", n)

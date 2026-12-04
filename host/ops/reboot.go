@@ -40,6 +40,9 @@ func (o *Ops) WriteGate() *server.Refusal {
 	if r := o.selfUpdateGate(); r != nil {
 		return r
 	}
+	if r := o.restoreGate(); r != nil {
+		return r
+	}
 	g := o.gate.Load()
 	if g == nil {
 		return nil

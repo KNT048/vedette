@@ -29,7 +29,7 @@ type ModuleGate interface {
 
 // Publisher puts a module event on the bus: *events.Bus satisfies it, so wiring passes the real bus; nil drops events.
 type Publisher interface {
-	Publish(ctx context.Context, e events.Event) error
+	Publish(ctx context.Context, evs ...events.Event) error
 }
 
 // Event names and payloads (CONTRACT "Events"). Consumers: inventory, scan, notify.
@@ -320,26 +320,6 @@ func (s *Service) sources(ctx context.Context) ([]sourceRow, error) {
 	return s.st.sources(ctx)
 }
 
-// TxSettler is optional on Inventory: AddManualDevice may leave work for after the caller's transaction (the
-// inventory events), and Settle(ctx, tx, committed) tells it whether that transaction committed or rolled back.
-type TxSettler interface {
-	Settle(ctx context.Context, tx *sql.Tx, committed bool)
-}
-
-// writeDeclaring is DB.Write for a transaction that may call declareDevice: whatever the inventory kept for it is
-// settled once the transaction is over, whether it committed or not.
-func (s *Service) writeDeclaring(ctx context.Context, fn func(tx *sql.Tx) error) error {
-	var declared *sql.Tx
-	err := writeDB(ctx, s.DB, func(tx *sql.Tx) error {
-		declared = tx
-		return fn(tx)
-	})
-	if st, ok := s.Inventory.(TxSettler); ok && declared != nil {
-		st.Settle(context.WithoutCancel(ctx), declared, err == nil)
-	}
-	return err
-}
-
 // declareDevice asks the inventory for the manual device of "I have it" (S-FEED-2, INV-14) inside tx and records the
 // device's id on the answer, once (the "I have this" scope is that device's only).
 func (s *Service) declareDevice(ctx context.Context, tx *sql.Tx, actor, key string, v VulnRow) error {
@@ -381,7 +361,7 @@ func (s *Service) reconcileDevices(ctx context.Context) error {
 			continue
 		}
 		v := vs[i]
-		err = s.writeDeclaring(ctx, func(tx *sql.Tx) error {
+		err = writeDB(ctx, s.DB, func(tx *sql.Tx) error { // the inventory announces a declared device in this transaction
 			var added int
 			if err := tx.QueryRowContext(ctx, `SELECT device_added FROM feeds_weekly_answer WHERE key = ? AND answer = 'have'`, k).Scan(&added); err != nil || added != 0 {
 				return nil // changed meanwhile

@@ -650,8 +650,8 @@ describe('exposure: optional deep scan with Greenbone (S-EXP-2, INV-25)', () => 
     renderApp('/exposure?tab=settings')
     const s = await section()
     expect(await within(s).findByText('Off')).toBeInTheDocument()
-    expect(within(s).getByText('Needs about 50 GB of disk. Turning it on the first time takes 1 to 3 hours.')).toBeInTheDocument()
-    expect(within(s).getByRole('button', { name: 'About What OpenVAS needs' })).toHaveAccessibleDescription('The box must have at least 6 GB of memory (under 8 GB, also 2 GB of swap) and 60 GB free.')
+    expect(within(s).getByText('Needs about 30 GB of disk. Turning it on the first time takes about 15 minutes.')).toBeInTheDocument()
+    expect(within(s).getByRole('button', { name: 'About What OpenVAS needs' })).toHaveAccessibleDescription('The box must have at least 6 GB of memory (under 8 GB, also 2 GB of swap) and 30 GB free.')
     expect(within(s).queryByText(/uses swap/)).toBeNull()
     expect(within(s).getByText('16.0 GB')).toBeInTheDocument()
     expect(within(s).getByText('180.0 GB')).toBeInTheDocument()
@@ -660,8 +660,8 @@ describe('exposure: optional deep scan with Greenbone (S-EXP-2, INV-25)', () => 
     expect(await within(s).findByText('Starting')).toBeInTheDocument()
     // a first start can take hours: the panel says so for as long as it starts or loads, with when it was turned on
     const wait = within(s).getByRole('note')
-    expect(wait).toHaveTextContent('OpenVAS takes 1 to 3 hours to start the first time')
-    expect(wait).toHaveTextContent('It downloads about 9 GB and loads tens of thousands of vulnerability tests. Please be patient: you can leave this page, and it shows Ready when it is done.')
+    expect(wait).toHaveTextContent('OpenVAS takes about 15 minutes to start the first time')
+    expect(wait).toHaveTextContent('It downloads about 7 GB and loads tens of thousands of vulnerability tests. Please be patient: you can leave this page, and it shows Ready when it is done.')
     expect(wait).toHaveTextContent(/Turned on .+\./)
     expect(within(s).getByRole('button', { name: 'Turn off OpenVAS' })).toBeInTheDocument()
     expect(auditStore.get().some((a) => a.action === 'exposure.greenbone' && a.detail === 'enabled (memory 16.0 GB, free disk 180.0 GB)')).toBe(true)
@@ -708,22 +708,22 @@ describe('exposure: optional deep scan with Greenbone (S-EXP-2, INV-25)', () => 
     expect(r.status).toBe(409)
     expect(r.json.error.code).toBe('low_memory')
     localStorage.setItem('vedette-mock-box-memory', '8300000000')
-    localStorage.setItem('vedette-mock-box-disk', '41300000000')
+    localStorage.setItem('vedette-mock-box-disk', '25300000000')
     const d = await call('PUT', '/exposure/greenbone', { enabled: true })
-    expect([d.status, d.json.error.code, d.json.error.message]).toEqual([409, 'low_disk', 'This box has 41.3 GB of free disk space; OpenVAS needs at least 60.0 GB free.'])
+    expect([d.status, d.json.error.code, d.json.error.message]).toEqual([409, 'low_disk', 'This box has 25.3 GB of free disk space; OpenVAS needs at least 30.0 GB free.'])
   })
 
   it('loading its feed is a visible phase; only an administrator can change it', async () => {
-    server.use(http.get('*/api/v1/exposure/greenbone', () => HttpResponse.json({ state: 'loading', reason: 'OpenVAS is loading its feed (first time takes 1 to 3 hours)', changed_by: 'admin@acme.example', changed_at: new Date().toISOString(),
+    server.use(http.get('*/api/v1/exposure/greenbone', () => HttpResponse.json({ state: 'loading', reason: 'OpenVAS is loading its feed (first time takes about 15 minutes)', changed_by: 'admin@acme.example', changed_at: new Date().toISOString(),
       preflight: { memory_bytes: 16e9, disk_free_bytes: 120e9, ok: true, reason: null }, feed_sync: { last_at: null, ok: null, note: null, next_at: null }, feed: null, enabled: true })))
     renderApp('/exposure?tab=settings', { role: 'viewer' })
     const s = await section()
-    expect(await within(s).findByText('OpenVAS is loading its feed (first time takes 1 to 3 hours)')).toBeInTheDocument()
+    expect(await within(s).findByText('OpenVAS is loading its feed (first time takes about 15 minutes)')).toBeInTheDocument()
     expect(within(s).getByRole('button', { name: 'Turn off OpenVAS' })).toBeDisabled()
   })
 
   it('on by default and waiting for a target: says when it starts; a small box says why it stays off', async () => {
-    const waiting = 'OpenVAS is on by default and starts once an administrator accepts the testing terms of a target. Its first start downloads about 9 GB and loads its feed for 1 to 3 hours.'
+    const waiting = 'OpenVAS is on by default and starts once an administrator accepts the testing terms of a target. Its first start downloads about 7 GB and loads its feed for about 15 minutes.'
     server.use(http.get('*/api/v1/exposure/greenbone', () => HttpResponse.json({ state: 'waiting', reason: waiting, changed_by: null, changed_at: null,
       preflight: { memory_bytes: 16e9, disk_free_bytes: 120e9, ok: true, reason: null }, feed_sync: { last_at: null, ok: null, note: null, next_at: null }, feed: null, enabled: true })))
     renderApp('/exposure?tab=settings')
@@ -739,7 +739,7 @@ describe('exposure: optional deep scan with Greenbone (S-EXP-2, INV-25)', () => 
     s = await section()
     expect(await within(s).findByText(small)).toBeInTheDocument()
     cleanup()
-    const starting = 'OpenVAS starts now, on by default because a target\'s testing terms are accepted: about 9 GB of images and a 41 GB feed download, then 1 to 3 hours to load the feed.'
+    const starting = 'OpenVAS starts now, on by default because a target\'s testing terms are accepted: about 7 GB of images and the feed download, then about 15 minutes to load the feed.'
     server.use(http.get('*/api/v1/exposure/greenbone', () => HttpResponse.json({ state: 'starting', reason: starting, changed_by: null, changed_at: null,
       preflight: { memory_bytes: 16e9, disk_free_bytes: 120e9, ok: true, reason: null }, feed_sync: { last_at: null, ok: null, note: null, next_at: null }, feed: null, enabled: true })))
     renderApp('/exposure?tab=settings')

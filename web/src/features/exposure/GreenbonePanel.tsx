@@ -20,7 +20,7 @@ const gb = (n: number | null) => (n === null ? null : `${(Math.floor(n / 1e8) / 
 
 /**
  * S-EXP-2 (INV-25): the optional deep scan with Greenbone (OpenVAS), on by default (it starts with the first accepted testing terms), admin only. The box measures its memory and
- * free disk first and refuses with the numbers; the first start loads Greenbone's feed for 1 to 3 hours, shown as a phase.
+ * free disk first and refuses with the numbers; the first start loads Greenbone's feed for about 15 minutes, shown as a phase.
  */
 export function GreenboneSetting({ embedded = false }: { embedded?: boolean }) {
   const { t } = useTranslation('exposure')

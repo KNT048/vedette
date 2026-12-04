@@ -6,7 +6,7 @@ package api
 // Names of the commands.
 const (
 	// CmdGreenboneUp makes sure the compose provider is installed and the podman API socket runs, starts the project (the first time it
-	// pulls about 9 GB of images and the feed) with the GMP login for gvmd, and checks that gvmd, ospd-openvas, pg-gvm and redis run.
+	// pulls about 7 GB of images and the feed) with the GMP login for gvmd, and checks that gvmd, ospd-openvas, pg-gvm and redis run.
 	CmdGreenboneUp = "greenbone.up"
 	// CmdGreenboneDown stops the project and keeps its volumes; it first cancels an up or a feed update that runs.
 	CmdGreenboneDown = "greenbone.down"

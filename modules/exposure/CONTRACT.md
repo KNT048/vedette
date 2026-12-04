@@ -371,7 +371,8 @@ IDs are stable (code comments cite them); a retired ID is not reused.
 - **INV-25** Greenbone (OpenVAS) is optional and on by default: until an administrator turns it on or off (`exp_setting.greenbone_by`
   stays NULL), it counts as on, and it starts only once it has something to scan (`gbWanted`): a proven target (a verification that passed, or a
   box IP the detection saw) and
-  the box at or above the preflight floors (memory, swap, disk). Before that the setting reads `waiting` (or `off` with the preflight's
+  the box at or above the preflight floors (`GreenboneMinMemory` 6 GB, swap 2 GB below 8 GB, `GreenboneMinDisk` 30 GB free: about 7 GB of images, a
+  second image set kept while an update runs, and the feed; first start measured at about 10 minutes to load the feed). Before that the setting reads `waiting` (or `off` with the preflight's
   reason on a box below a floor), nothing is downloaded and no memory is taken; reading the setting never starts it; the first proof of a target
   starts it; an administrator's choice wins either way (turning it on starts it at once, turning it off keeps it off)
   (`TestGreenboneIsOnByDefaultAndWaitsForTerms`, `TestGreenboneOnByDefaultStaysOffOnASmallBox`). It runs as its own unmodified project beside Vedette and is

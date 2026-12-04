@@ -50606,7 +50606,7 @@ type ExposureGetExposureGreenboneOK struct {
 	// The feed OpenVAS itself has loaded (T10): there from the first feed load at enable on; null while it
 	// is off or unavailable, and until Vedette has read it since the box started.
 	Feed NilExposureGetExposureGreenboneOKFeed `json:"feed"`
-	// The weekly update of Greenbone's feed while it is enabled: never during a scan, refused below 60 GB
+	// The weekly update of Greenbone's feed while it is enabled: never during a scan, refused below 30 GB
 	// free, audited.
 	FeedSync  ExposureGetExposureGreenboneOKFeedSync  `json:"feed_sync"`
 	Preflight ExposureGetExposureGreenboneOKPreflight `json:"preflight"`
@@ -50615,7 +50615,7 @@ type ExposureGetExposureGreenboneOK struct {
 	// Unavailable: not set up on this box; off: an administrator turned it off, or, on by default, this
 	// box is too small for it (reason says why); waiting: on by default and not started until an
 	// administrator accepts the testing terms of a target (reason says so); loading: Greenbone is loading
-	// its feed (the first time takes 1 to 3 hours) or its weekly feed update, a phase and not a hang.
+	// its feed (the first time takes about 15 minutes) or its weekly feed update, a phase and not a hang.
 	State ExposureGetExposureGreenboneOKState `json:"state"`
 }
 
@@ -50740,7 +50740,7 @@ func (s *ExposureGetExposureGreenboneOKFeed) SetNvtVersion(val NilString) {
 	s.NvtVersion = val
 }
 
-// The weekly update of Greenbone's feed while it is enabled: never during a scan, refused below 60 GB
+// The weekly update of Greenbone's feed while it is enabled: never during a scan, refused below 30 GB
 // free, audited.
 type ExposureGetExposureGreenboneOKFeedSync struct {
 	// When the weekly feed update was last tried; null before the first.
@@ -50748,8 +50748,8 @@ type ExposureGetExposureGreenboneOKFeedSync struct {
 	// When the next one is due: a week after the last that worked (or after enabling), a day after one
 	// that did not; null while Greenbone is off or unavailable.
 	NextAt NilDateTime `json:"next_at"`
-	// What happened, e.g. "Not updated: this box has 41.3 GB of free disk space; OpenVAS needs at least
-	// 60.0 GB free.".
+	// What happened, e.g. "Not updated: this box has 25.3 GB of free disk space; OpenVAS needs at least
+	// 30.0 GB free.".
 	Note NilString `json:"note"`
 	// Whether it worked; null before the first.
 	Ok NilBool `json:"ok"`
@@ -50800,7 +50800,7 @@ type ExposureGetExposureGreenboneOKPreflight struct {
 	DiskFreeBytes NilInt `json:"disk_free_bytes"`
 	// MemTotal of the box; null when it could not be read.
 	MemoryBytes NilInt `json:"memory_bytes"`
-	// Both meet the thresholds: 6 GB (decimal) of memory (under 8 GB, also 2 GB of swap) and 60 GB free.
+	// Both meet the thresholds: 6 GB (decimal) of memory (under 8 GB, also 2 GB of swap) and 30 GB free.
 	Ok bool `json:"ok"`
 	// Why it cannot be enabled, with the measured number, e.g. "This box has 5.9 GB of memory; OpenVAS
 	// needs at least 6.0 GB.".
@@ -50850,7 +50850,7 @@ func (s *ExposureGetExposureGreenboneOKPreflight) SetReason(val NilString) {
 // Unavailable: not set up on this box; off: an administrator turned it off, or, on by default, this
 // box is too small for it (reason says why); waiting: on by default and not started until an
 // administrator accepts the testing terms of a target (reason says so); loading: Greenbone is loading
-// its feed (the first time takes 1 to 3 hours) or its weekly feed update, a phase and not a hang.
+// its feed (the first time takes about 15 minutes) or its weekly feed update, a phase and not a hang.
 type ExposureGetExposureGreenboneOKState string
 
 const (
@@ -78311,7 +78311,7 @@ type ExposurePutExposureGreenboneOK struct {
 	// The feed OpenVAS itself has loaded (T10): there from the first feed load at enable on; null while it
 	// is off or unavailable, and until Vedette has read it since the box started.
 	Feed NilExposurePutExposureGreenboneOKFeed `json:"feed"`
-	// The weekly update of Greenbone's feed while it is enabled: never during a scan, refused below 60 GB
+	// The weekly update of Greenbone's feed while it is enabled: never during a scan, refused below 30 GB
 	// free, audited.
 	FeedSync  ExposurePutExposureGreenboneOKFeedSync  `json:"feed_sync"`
 	Preflight ExposurePutExposureGreenboneOKPreflight `json:"preflight"`
@@ -78320,7 +78320,7 @@ type ExposurePutExposureGreenboneOK struct {
 	// Unavailable: not set up on this box; off: an administrator turned it off, or, on by default, this
 	// box is too small for it (reason says why); waiting: on by default and not started until an
 	// administrator accepts the testing terms of a target (reason says so); loading: Greenbone is loading
-	// its feed (the first time takes 1 to 3 hours) or its weekly feed update, a phase and not a hang.
+	// its feed (the first time takes about 15 minutes) or its weekly feed update, a phase and not a hang.
 	State ExposurePutExposureGreenboneOKState `json:"state"`
 }
 
@@ -78445,7 +78445,7 @@ func (s *ExposurePutExposureGreenboneOKFeed) SetNvtVersion(val NilString) {
 	s.NvtVersion = val
 }
 
-// The weekly update of Greenbone's feed while it is enabled: never during a scan, refused below 60 GB
+// The weekly update of Greenbone's feed while it is enabled: never during a scan, refused below 30 GB
 // free, audited.
 type ExposurePutExposureGreenboneOKFeedSync struct {
 	// When the weekly feed update was last tried; null before the first.
@@ -78453,8 +78453,8 @@ type ExposurePutExposureGreenboneOKFeedSync struct {
 	// When the next one is due: a week after the last that worked (or after enabling), a day after one
 	// that did not; null while Greenbone is off or unavailable.
 	NextAt NilDateTime `json:"next_at"`
-	// What happened, e.g. "Not updated: this box has 41.3 GB of free disk space; OpenVAS needs at least
-	// 60.0 GB free.".
+	// What happened, e.g. "Not updated: this box has 25.3 GB of free disk space; OpenVAS needs at least
+	// 30.0 GB free.".
 	Note NilString `json:"note"`
 	// Whether it worked; null before the first.
 	Ok NilBool `json:"ok"`
@@ -78505,7 +78505,7 @@ type ExposurePutExposureGreenboneOKPreflight struct {
 	DiskFreeBytes NilInt `json:"disk_free_bytes"`
 	// MemTotal of the box; null when it could not be read.
 	MemoryBytes NilInt `json:"memory_bytes"`
-	// Both meet the thresholds: 6 GB (decimal) of memory (under 8 GB, also 2 GB of swap) and 60 GB free.
+	// Both meet the thresholds: 6 GB (decimal) of memory (under 8 GB, also 2 GB of swap) and 30 GB free.
 	Ok bool `json:"ok"`
 	// Why it cannot be enabled, with the measured number, e.g. "This box has 5.9 GB of memory; OpenVAS
 	// needs at least 6.0 GB.".
@@ -78555,7 +78555,7 @@ func (s *ExposurePutExposureGreenboneOKPreflight) SetReason(val NilString) {
 // Unavailable: not set up on this box; off: an administrator turned it off, or, on by default, this
 // box is too small for it (reason says why); waiting: on by default and not started until an
 // administrator accepts the testing terms of a target (reason says so); loading: Greenbone is loading
-// its feed (the first time takes 1 to 3 hours) or its weekly feed update, a phase and not a hang.
+// its feed (the first time takes about 15 minutes) or its weekly feed update, a phase and not a hang.
 type ExposurePutExposureGreenboneOKState string
 
 const (

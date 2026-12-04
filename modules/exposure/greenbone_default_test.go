@@ -48,7 +48,7 @@ func TestGreenboneIsOnByDefaultAndWaitsForTerms(t *testing.T) {
 		}
 	}
 	if len(rows) != 1 || rows[0].User != SystemUser || !strings.Contains(rows[0].Detail, "started by default ("+dom.Value+" was proven)") ||
-		!strings.Contains(rows[0].Detail, "41 GB feed") {
+		!strings.Contains(rows[0].Detail, "feed download") {
 		t.Fatalf("audit = %+v", rows)
 	}
 	e.svc.GreenboneAtStart(e.ctx()) // a later start (the box restarts) adds no row

@@ -53,7 +53,7 @@ const probe = collection<{ deep_at: string | null; full_ok_at?: string | null }>
 
 /** The optional deep scan with Greenbone, on by default: until an administrator chooses it waits for the first proven target. The mock box has 16 GB of memory and 180 GB free; localStorage keys
  * "vedette-mock-box-memory", "vedette-mock-box-swap" (default 4 GB) and "vedette-mock-box-disk" (bytes) play a smaller box. After Enable it is "starting" for 3 seconds, then "loading"
- * its feed until 15 seconds (1 to 3 hours on a real box), then ready. */
+ * its feed until 15 seconds (about 15 minutes on a real box), then ready. */
 const greenbone = collection<{ enabled: boolean; changed_by: string | null; changed_at: string | null }>('exp_greenbone', () => ({ enabled: false, changed_by: null, changed_at: null }), () => ({ enabled: false, changed_by: null, changed_at: null }))
 const measured = (key: string, fallback: number) => { const v = Number(localStorage.getItem(key)); return Number.isFinite(v) && v > 0 ? v : fallback }
 const gbText = (n: number) => `${(Math.floor(n / 1e8) / 10).toFixed(1)} GB`
@@ -63,12 +63,12 @@ function greenboneView(): Greenbone {
   const mem = measured('vedette-mock-box-memory', 16e9), disk = measured('vedette-mock-box-disk', 180e9)
   const swap = localStorage.getItem('vedette-mock-box-swap') === null ? 4e9 : Math.max(0, Number(localStorage.getItem('vedette-mock-box-swap')) || 0)
   const reason = mem < 6e9 ? `This box has ${gbText(mem)} of memory; OpenVAS needs at least 6.0 GB.`
-    : mem < 8e9 && swap < 2e9 ? `This box has ${gbText(mem)} of memory and ${gbText(swap)} of swap; with less than 8.0 GB of memory OpenVAS needs at least 2.0 GB of swap for its first feed load.` : disk < 60e9 ? `This box has ${gbText(disk)} of free disk space; OpenVAS needs at least 60.0 GB free.` : null
+    : mem < 8e9 && swap < 2e9 ? `This box has ${gbText(mem)} of memory and ${gbText(swap)} of swap; with less than 8.0 GB of memory OpenVAS needs at least 2.0 GB of swap for its first feed load.` : disk < 30e9 ? `This box has ${gbText(disk)} of free disk space; OpenVAS needs at least 30.0 GB free.` : null
   const since = g.changed_at ? Date.now() - Date.parse(g.changed_at) : 0
   if (g.changed_by === null) { // nobody chose: on by default, started by the first proven target on a box that passes the preflight
     const anyProven = targets.get().some((t) => view(t).status === 'verified') || tree.get().some((n) => nodeProof(n, tree.get()).state !== 'missing' && nodeProof(n, tree.get()).state !== 'expired')
     const why = reason !== null ? `OpenVAS is on by default but cannot run on this box: ${reason}` : anyProven ? null
-      : 'OpenVAS is on by default and starts once the first target is proven. Its first start downloads about 9 GB and loads its feed for 1 to 3 hours.'
+      : 'OpenVAS is on by default and starts once the first target is proven. Its first start downloads about 7 GB and loads its feed for about 15 minutes.'
     return { state: reason !== null ? 'off' : anyProven ? 'ready' : 'waiting', reason: why, changed_by: null, changed_at: null,
       preflight: { memory_bytes: mem, disk_free_bytes: disk, ok: reason === null, reason }, feed_sync: { last_at: null, ok: null, note: null, next_at: null },
       feed: anyProven && reason === null ? { nvt_version: '202611141200', nvt_date: '2026-11-14T12:00:00.000Z', checked_at: new Date().toISOString() } : null, enabled: true }
@@ -76,7 +76,7 @@ function greenboneView(): Greenbone {
   const state = !g.enabled ? 'off' : since < 3000 ? 'starting' : since < 15000 ? 'loading' : 'ready'
   // The first weekly feed update is due a week after Enable (the mock never runs it)
   const next = g.enabled && g.changed_at ? new Date(Date.parse(g.changed_at) + WEEK_MS).toISOString() : null
-  return { state, reason: state === 'loading' ? 'OpenVAS is loading its feed (first time takes 1 to 3 hours)' : null, changed_by: g.changed_by, changed_at: g.changed_at,
+  return { state, reason: state === 'loading' ? 'OpenVAS is loading its feed (first time takes about 15 minutes)' : null, changed_by: g.changed_by, changed_at: g.changed_at,
     preflight: { memory_bytes: mem, disk_free_bytes: disk, ok: reason === null, reason }, feed_sync: { last_at: null, ok: null, note: null, next_at: next },
     // T10: the feed OpenVAS reports, read once it answers (the mock's feed of 14 Nov 2026, 12:00 UTC; midday so every time zone shows 14 Nov)
     feed: state === 'loading' || state === 'ready' ? { nvt_version: '202611141200', nvt_date: '2026-11-14T12:00:00.000Z', checked_at: new Date().toISOString() } : null, enabled: g.enabled }
@@ -86,7 +86,7 @@ function greenboneFor(ip: string): Pick<Content, 'greenbone' | 'greenboneNote'> 
   const v = greenboneView()
   if (v.state === 'ready') return { greenbone: ip === BOX_EGRESS_IP ? boxGreenbone() : [] }
   if (v.state === 'off') return {}
-  return { greenboneNote: v.state === 'loading' ? 'OpenVAS did not scan: it is loading its feed (the first time takes 1 to 3 hours); it will run in the next scan once it is ready.' : 'OpenVAS did not scan: it is still starting (its images may still be downloading); it will run in the next scan.' }
+  return { greenboneNote: v.state === 'loading' ? 'OpenVAS did not scan: it is loading its feed (the first time takes about 15 minutes); it will run in the next scan once it is ready.' : 'OpenVAS did not scan: it is still starting (its images may still be downloading); it will run in the next scan.' }
 }
 
 const MAX_TARGETS = 20

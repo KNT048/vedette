@@ -23894,9 +23894,9 @@ func (s *Server) handleExposurePutExposureBoxIPSettingsRequest(args [0]string, a
 // handleExposurePutExposureGreenboneRequest handles exposure_put_exposure_greenbone operation.
 //
 // Turn the optional deep scan with OpenVAS on or off (off by default). On: refused with 409 low_memory
-// or low_disk and the measured numbers below 6 GB of memory or 60 GB free; else OpenVAS starts in the
-// background (starting, then loading while it loads its feed, 1 to 3 hours the first time). Off: no
-// scan uses it, its containers stop and its data is kept (502 host_error when they could not be
+// or low_disk and the measured numbers below 6 GB of memory or 30 GB free; else OpenVAS starts in the
+// background (starting, then loading while it loads its feed, about 15 minutes the first time). Off:
+// no scan uses it, its containers stop and its data is kept (502 host_error when they could not be
 // stopped). 501 not_implemented when OpenVAS is not available on this box. A scan uses it only on a
 // target whose testing terms are accepted. Audited.
 //
@@ -23982,7 +23982,7 @@ func (s *Server) handleExposurePutExposureGreenboneRequest(args [0]string, argsE
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    ExposurePutExposureGreenboneOperation,
-			OperationSummary: "Turn the optional deep scan with OpenVAS on or off (off by default). On: refused with 409 low_memory or low_disk and the measured numbers below 6 GB of memory or 60 GB free; else OpenVAS starts in the background (starting, then loading while it loads its feed, 1 to 3 hours the first time). Off: no scan uses it, its containers stop and its data is kept (502 host_error when they could not be stopped). 501 not_implemented when OpenVAS is not available on this box. A scan uses it only on a target whose testing terms are accepted. Audited",
+			OperationSummary: "Turn the optional deep scan with OpenVAS on or off (off by default). On: refused with 409 low_memory or low_disk and the measured numbers below 6 GB of memory or 30 GB free; else OpenVAS starts in the background (starting, then loading while it loads its feed, about 15 minutes the first time). Off: no scan uses it, its containers stop and its data is kept (502 host_error when they could not be stopped). 501 not_implemented when OpenVAS is not available on this box. A scan uses it only on a target whose testing terms are accepted. Audited",
 			OperationID:      "exposure_put_exposure_greenbone",
 			Body:             request,
 			RawBody:          rawBody,

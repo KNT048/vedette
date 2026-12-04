@@ -723,7 +723,7 @@ func FuzzDecodeGMPReport(f *testing.F) {
 
 // ---- the setting ----
 
-// INV-25: the preflight refuses below 6 GB (decimal) of memory or 60 GB free, with the measured number in plain English, and accepts
+// INV-25: the preflight refuses below 6 GB (decimal) of memory or 30 GB free, with the measured number in plain English, and accepts
 // the 7 GB box of the trial.
 func TestContract_INV25_Preflight(t *testing.T) {
 	t.Parallel()
@@ -735,12 +735,12 @@ func TestContract_INV25_Preflight(t *testing.T) {
 	}{
 		{"5.9 GB of memory", 5_900_000_000, 4e9, 200e9, "low_memory", "This box has 5.9 GB of memory; OpenVAS needs at least 6.0 GB."},
 		{"just under 6 GB reads 5.9", 5_999_999_999, 4e9, 200e9, "low_memory", "This box has 5.9 GB of memory; OpenVAS needs at least 6.0 GB."},
-		{"low disk", 16 * gib, 0, 41_300_000_000, "low_disk", "This box has 41.3 GB of free disk space; OpenVAS needs at least 60.0 GB free."},
-		{"7.1 GB of memory, no swap", 7_100_000_000, 0, 60e9, "low_memory", "This box has 7.1 GB of memory and 0.0 GB of swap; with less than 8.0 GB of memory OpenVAS needs at least 2.0 GB of swap for its first feed load."},
-		{"7.1 GB of memory, 1.9 GB of swap", 7_100_000_000, 1_999_999_999, 60e9, "low_memory", "This box has 7.1 GB of memory and 1.9 GB of swap; with less than 8.0 GB of memory OpenVAS needs at least 2.0 GB of swap for its first feed load."},
-		{"exactly 6 GB with 2 GB of swap", 6_000_000_000, 2e9, 60e9, "", ""},
-		{"7.1 GB of memory with swap", 7_100_000_000, 4e9, 60e9, "", ""},
-		{"exactly 8 GB needs no swap", 8_000_000_000, 0, 60e9, "", ""},
+		{"low disk", 16 * gib, 0, 25_300_000_000, "low_disk", "This box has 25.3 GB of free disk space; OpenVAS needs at least 30.0 GB free."},
+		{"7.1 GB of memory, no swap", 7_100_000_000, 0, 30e9, "low_memory", "This box has 7.1 GB of memory and 0.0 GB of swap; with less than 8.0 GB of memory OpenVAS needs at least 2.0 GB of swap for its first feed load."},
+		{"7.1 GB of memory, 1.9 GB of swap", 7_100_000_000, 1_999_999_999, 30e9, "low_memory", "This box has 7.1 GB of memory and 1.9 GB of swap; with less than 8.0 GB of memory OpenVAS needs at least 2.0 GB of swap for its first feed load."},
+		{"exactly 6 GB with 2 GB of swap", 6_000_000_000, 2e9, 30e9, "", ""},
+		{"7.1 GB of memory with swap", 7_100_000_000, 4e9, 30e9, "", ""},
+		{"exactly 8 GB needs no swap", 8_000_000_000, 0, 30e9, "", ""},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -807,7 +807,7 @@ func TestContract_INV25_StateMachine(t *testing.T) {
 	close(gate)
 	e.svc.gb().upWG.Wait()
 	h.gvm.with(func(g *fakeGVM) { g.syncing = true })
-	if v := e.gbState(); v.State != GBLoading || str(v.Reason) != "OpenVAS is loading its feed (first time takes 1 to 3 hours)" {
+	if v := e.gbState(); v.State != GBLoading || str(v.Reason) != "OpenVAS is loading its feed (first time takes about 15 minutes)" {
 		t.Fatalf("syncing = %+v", v)
 	}
 	h.gvm.with(func(g *fakeGVM) { g.syncing, g.noFAF = false, true })
@@ -1560,7 +1560,7 @@ func TestContract_INV25_LowIsAHardeningNote(t *testing.T) {
 }
 
 // The feed is updated a week after Greenbone was enabled, then weekly; never while a scan holds the slot, and no scan starts
-// while it runs; the state is "loading" meanwhile; below 60 GB free it is refused and says why, and tried again a day later; each
+// while it runs; the state is "loading" meanwhile; below 30 GB free it is refused and says why, and tried again a day later; each
 // update tried is one audit row, and the setting shows the last and the next.
 func TestContract_INV25_WeeklyFeedUpdate(t *testing.T) {
 	t.Parallel()
@@ -1622,11 +1622,11 @@ func TestContract_INV25_WeeklyFeedUpdate(t *testing.T) {
 		t.Fatalf("next = %s, last %s", *v.FeedSync.NextAt, *v.FeedSync.LastAt)
 	}
 	h.with(func(h *fakeGB) { h.onSync = nil })
-	e.svc.gb().diskFree = func(string) (int64, error) { return 41_300_000_000, nil }
+	e.svc.gb().diskFree = func(string) (int64, error) { return 25_300_000_000, nil }
 	e.advance(GreenboneSyncEvery)
 	run()
 	v = e.gbState()
-	if h.syncCount() != 1 || v.FeedSync.OK == nil || *v.FeedSync.OK || str(v.FeedSync.Note) != "Not updated: this box has 41.3 GB of free disk space; OpenVAS needs at least 60.0 GB free." {
+	if h.syncCount() != 1 || v.FeedSync.OK == nil || *v.FeedSync.OK || str(v.FeedSync.Note) != "Not updated: this box has 25.3 GB of free disk space; OpenVAS needs at least 30.0 GB free." {
 		t.Fatalf("syncs %d, feed sync = %+v", h.syncCount(), v.FeedSync)
 	}
 	e.svc.gb().diskFree = func(string) (int64, error) { return 200e9, nil }
@@ -1638,7 +1638,7 @@ func TestContract_INV25_WeeklyFeedUpdate(t *testing.T) {
 			notes = append(notes, a.Detail)
 		}
 	}
-	if h.syncCount() != 2 || len(notes) != 3 || !strings.HasPrefix(notes[0], "Updated") || !strings.HasPrefix(notes[1], "Not updated: this box has 41.3 GB") {
+	if h.syncCount() != 2 || len(notes) != 3 || !strings.HasPrefix(notes[0], "Updated") || !strings.HasPrefix(notes[1], "Not updated: this box has 25.3 GB") {
 		t.Fatalf("syncs %d, audit %q", h.syncCount(), notes)
 	}
 }

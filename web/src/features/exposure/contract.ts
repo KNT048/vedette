@@ -277,21 +277,21 @@ export const ScanRun = z.object({
 /** The optional deep scan with Greenbone (OpenVAS), off by default. Greenbone runs as its own containers next to Vedette. */
 export const GreenboneState = z.enum(['unavailable', 'off', 'waiting', 'starting', 'loading', 'ready', 'error'])
 export const Greenbone = z.object({
-  state: GreenboneState.describe('unavailable: not set up on this box; off: an administrator turned it off, or, on by default, this box is too small for it (reason says why); waiting: on by default and not started until an administrator accepts the testing terms of a target (reason says so); loading: Greenbone is loading its feed (the first time takes 1 to 3 hours) or its weekly feed update, a phase and not a hang'),
+  state: GreenboneState.describe('unavailable: not set up on this box; off: an administrator turned it off, or, on by default, this box is too small for it (reason says why); waiting: on by default and not started until an administrator accepts the testing terms of a target (reason says so); loading: Greenbone is loading its feed (the first time takes about 15 minutes) or its weekly feed update, a phase and not a hang'),
   reason: z.string().nullable().describe('Why, for unavailable and error; the feed sentence for loading; null otherwise'),
   changed_by: z.string().nullable().describe('Who last turned it on or off'), changed_at: z.iso.datetime().nullable(),
   preflight: z.object({
     memory_bytes: z.number().int().nullable().describe('MemTotal of the box; null when it could not be read'),
     disk_free_bytes: z.number().int().nullable().describe('Free space of the box data directory\'s filesystem; null when it could not be read'),
-    ok: z.boolean().describe('Both meet the thresholds: 6 GB (decimal) of memory (under 8 GB, also 2 GB of swap) and 60 GB free'),
+    ok: z.boolean().describe('Both meet the thresholds: 6 GB (decimal) of memory (under 8 GB, also 2 GB of swap) and 30 GB free'),
     reason: z.string().nullable().describe('Why it cannot be enabled, with the measured number, e.g. "This box has 5.9 GB of memory; OpenVAS needs at least 6.0 GB."'),
   }),
   feed_sync: z.object({
     last_at: z.iso.datetime().nullable().describe('When the weekly feed update was last tried; null before the first'),
     ok: z.boolean().nullable().describe('Whether it worked; null before the first'),
-    note: z.string().nullable().describe('What happened, e.g. "Not updated: this box has 41.3 GB of free disk space; OpenVAS needs at least 60.0 GB free."'),
+    note: z.string().nullable().describe('What happened, e.g. "Not updated: this box has 25.3 GB of free disk space; OpenVAS needs at least 30.0 GB free."'),
     next_at: z.iso.datetime().nullable().describe('When the next one is due: a week after the last that worked (or after enabling), a day after one that did not; null while Greenbone is off or unavailable'),
-  }).describe('The weekly update of Greenbone\'s feed while it is enabled: never during a scan, refused below 60 GB free, audited'),
+  }).describe('The weekly update of Greenbone\'s feed while it is enabled: never during a scan, refused below 30 GB free, audited'),
   feed: z.object({
     nvt_version: z.string().nullable().describe('Version of the vulnerability tests (NVT feed) OpenVAS reports in GMP get_feeds, e.g. "202611140611"; null when it gave none or one Vedette does not show'),
     nvt_date: z.iso.datetime().nullable().describe('When that feed was built (UTC), read from its version; null when the version is not of the form YYYYMMDDhhmm'),
@@ -532,7 +532,7 @@ export const endpoints = defineEndpoints([
   { method: 'delete', path: '/exposure/targets/{id}/queue', summary: 'Take the scan of this target that waits in the queue out of it (a Scan now or a scheduled scan). 409 not_queued when none waits, or its checks have started (stop it once it runs). Audited as exposure.scan', stories: ['S-EXP-1'], role: 'operator', params: id, response: null },
   { method: 'post', path: '/exposure/scan/stop', summary: 'Stop the scan that runs now (status stopped, nothing is saved; audited). 409 not_running when no scan runs', stories: ['S-EXP-1'], role: 'operator', response: ScanRun },
   { method: 'get', path: '/exposure/greenbone', summary: 'The optional deep scan with OpenVAS (Greenbone Community Edition): its state and this box\'s memory and free disk against the thresholds. Reading may ask OpenVAS whether it is ready; it never starts a scan', stories: ['S-EXP-2'], role: 'viewer', response: Greenbone },
-  { method: 'put', path: '/exposure/greenbone', summary: 'Turn the optional deep scan with OpenVAS on or off (off by default). On: refused with 409 low_memory or low_disk and the measured numbers below 6 GB of memory or 60 GB free; else OpenVAS starts in the background (starting, then loading while it loads its feed, 1 to 3 hours the first time). Off: no scan uses it, its containers stop and its data is kept (502 host_error when they could not be stopped). 501 not_implemented when OpenVAS is not available on this box. A scan uses it only on a target whose testing terms are accepted. Audited', stories: ['S-EXP-2'], role: 'admin', body: z.object({ enabled: z.boolean() }), response: Greenbone },
+  { method: 'put', path: '/exposure/greenbone', summary: 'Turn the optional deep scan with OpenVAS on or off (off by default). On: refused with 409 low_memory or low_disk and the measured numbers below 6 GB of memory or 30 GB free; else OpenVAS starts in the background (starting, then loading while it loads its feed, about 15 minutes the first time). Off: no scan uses it, its containers stop and its data is kept (502 host_error when they could not be stopped). 501 not_implemented when OpenVAS is not available on this box. A scan uses it only on a target whose testing terms are accepted. Audited', stories: ['S-EXP-2'], role: 'admin', body: z.object({ enabled: z.boolean() }), response: Greenbone },
   { method: 'get', path: '/exposure/targets/{id}/snapshots', summary: 'Scan days of a target, newest first', stories: ['S-EXP-1'], role: 'viewer', params: id, response: z.object({ items: z.array(SnapshotMeta) }), example: idEx },
   { method: 'get', path: '/exposure/targets/{id}/snapshots/{date}', summary: 'Scan result of one day', stories: ['S-EXP-1', 'S-EXP-2'], role: 'viewer', params: z.object({ id: z.string(), date: isoDate }), response: Snapshot, example: { params: { id: 'xt-1', date: day(1) } } },
   { method: 'get', path: '/exposure/targets/{id}/diff', summary: 'Compare two scan days: newly exposed, gone, changed', stories: ['S-EXP-1', 'S-EXP-2'], role: 'viewer', params: id, query: z.object({ from: isoDate, to: isoDate }), response: Diff, example: { params: { id: 'xt-1' }, query: { from: day(7), to: day(1) } } },

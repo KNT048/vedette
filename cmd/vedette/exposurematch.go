@@ -71,7 +71,7 @@ func (c *catalogueMemo) get(stamp, products string, read func() ([]findings.Vuln
 // exposureFeeds reads the exploited list (exposureMatcher.vulns) and the catalogue (exposureMatcher.catalogue) through the cached
 // reader findings uses (findingsFeeds). The feeds module off is a reason the page shows; nothing is then read.
 func exposureFeeds(d deps) (vulns func(context.Context) ([]findings.Vuln, error), catalogue func(context.Context, findings.MatchScope) ([]findings.Vuln, error), stamp func(context.Context) (string, error)) {
-	cache := &vulnCache{}
+	cache := vulnCacheOf(d.DB) // findings' own: one kept list and one set of kept entries per box
 	feedsOf := func() (findingsFeeds, error) {
 		if d.Reg != nil && !d.Reg.Enabled("feeds") {
 			return findingsFeeds{}, &exposure.Unavailable{Reason: "the Feeds module is off, so the list of exploited vulnerabilities is not kept. An admin can turn it on in Settings, Modules."}

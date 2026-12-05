@@ -44,6 +44,7 @@ type readWarmer struct {
 }
 
 func (w *readWarmer) run(ctx context.Context, feed findingsFeeds, checker *possibleChecker, lists *findings.FindingHandlers) error {
+	feed.cache.dropIdleMatch(feed.cache.clock()) // the match entries of a quiet box give their memory back
 	if feed.on != nil && !feed.on() {
 		return nil
 	}

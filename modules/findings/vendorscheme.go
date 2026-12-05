@@ -170,9 +170,21 @@ func vendorRowsOf(a Asset, s Software, in swInfo, v Vuln) (*versionscheme.Scheme
 	return scheme, spans, rows, origin, p, st
 }
 
-// oracleNamed says an NVD row of v names Oracle's Java SE (cpe:2.3:a:oracle:jdk or jre), read without parsing the whole name.
+// oracleNamed says an NVD row of v names Oracle's Java SE (cpe:2.3:a:oracle:jdk or jre), read without parsing the whole name: as
+// ParseCPEs read it while v's rows are the ones it read.
 func oracleNamed(v Vuln) bool {
-	return slices.ContainsFunc(v.Affected, func(af Affected) bool {
+	if len(v.Affected) == 0 {
+		return false
+	}
+	if len(v.oracleRows) == len(v.Affected) && &v.oracleRows[0] == &v.Affected[0] {
+		return v.oracle
+	}
+	return oracleScan(v.Affected)
+}
+
+// oracleScan is oracleNamed of rows, read from their names.
+func oracleScan(rows []Affected) bool {
+	return slices.ContainsFunc(rows, func(af Affected) bool {
 		return strings.Contains(af.CPE, ":oracle:jdk:") || strings.Contains(af.CPE, ":oracle:jre:")
 	})
 }

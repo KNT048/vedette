@@ -222,8 +222,8 @@ type Affected struct {
 }
 
 // ParseCPEs parses once the CPE of every entry of a list just built (Affected and VendorLists), entries with the same CPE sharing one
-// parse: the matcher reads an entry's CPE for every software line it compares, and parsing it each time was most of a large device's
-// match. Call it before the list is shared (a cache's list is never written after): a malformed CPE stays unparsed and is read as
+// parse, with its normalised names, and reads once whether an entry's rows name Oracle's Java SE (oracleNamed): the matcher reads an
+// entry's CPE for every software line it compares, and parsing it each time was most of a large device's match. Call it before the list is shared (a cache's list is never written after): a malformed CPE stays unparsed and is read as
 // before (ignored).
 func ParseCPEs(vulns []Vuln) {
 	done := map[string]*CPE{}
@@ -235,6 +235,7 @@ func ParseCPEs(vulns []Vuln) {
 			c, ok := done[afs[i].CPE]
 			if !ok {
 				if p, err := ParseCPE(afs[i].CPE); err == nil {
+					p = p.withNames()
 					c = &p
 				}
 				done[afs[i].CPE] = c
@@ -245,6 +246,7 @@ func ParseCPEs(vulns []Vuln) {
 	for i := range vulns {
 		parse(vulns[i].Affected)
 		parse(vulns[i].VendorLists)
+		vulns[i].oracle, vulns[i].oracleRows = oracleScan(vulns[i].Affected), vulns[i].Affected
 	}
 }
 
@@ -259,6 +261,9 @@ func (af Affected) cpe() (CPE, error) {
 // Vuln is a KEV entry with the optional NVD affected configurations.
 type Vuln struct {
 	CVE string
+	// oracle: oracleNamed of oracleRows, read once by ParseCPEs; an entry whose Affected is no longer those rows reads them again
+	oracle     bool
+	oracleRows []Affected
 	// Stamp changes whenever the CVE's record may say something new (feeds RecordStamps): a check of its advisories is keyed on it.
 	Stamp      string
 	Vendor     string // KEV vendorProject
@@ -2983,12 +2988,10 @@ func appliesTo(c, sw CPE, hasSW bool, ids []identity) (match, known bool) {
 	if hasSW && c.SameProduct(sw) {
 		return true, true
 	}
-	cv, okV := c.Vendor.Literal()
-	cp, okP := c.Product.Literal()
-	if !okV || !okP {
+	cv, cp, ok := c.normNames()
+	if !ok {
 		return false, false
 	}
-	cv, cp = productid.Norm(cv), productid.Norm(cp)
 	for _, i := range ids {
 		if i.record && c.Part.Kind != Any {
 			continue

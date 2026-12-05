@@ -10,6 +10,8 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+
+	"github.com/knt048/vedette/core/productid"
 )
 
 // ErrInvalidCPE is returned (wrapped) for a CPE 2.3 formatted string that is
@@ -45,6 +47,38 @@ type Attr struct {
 type CPE struct {
 	Part, Vendor, Product, Version, Update, Edition Attr
 	Language, SWEdition, TargetSW, TargetHW, Other  Attr
+	// names: the normalised vendor and product, read once for a list's CPEs (ParseCPEs); nil: read when asked (normNames)
+	names *normedNames
+}
+
+// normedNames are productid.Norm of a CPE's vendor and product literals, with the attributes they were read from: a CPE whose vendor or
+// product changed since reads them again.
+type normedNames struct {
+	of              [2]Attr
+	vendor, product string
+}
+
+// withNames is c with its normalised names kept (normNames reads them for every software line the matcher compares c with).
+func (c CPE) withNames() CPE {
+	v, okV := c.Vendor.Literal()
+	p, okP := c.Product.Literal()
+	if okV && okP {
+		c.names = &normedNames{of: [2]Attr{c.Vendor, c.Product}, vendor: productid.Norm(v), product: productid.Norm(p)}
+	}
+	return c
+}
+
+// normNames is productid.Norm of c's vendor and product literals; false when either is not a literal (ANY, NA, a wildcard).
+func (c CPE) normNames() (vendor, product string, ok bool) {
+	if n := c.names; n != nil && n.of == [2]Attr{c.Vendor, c.Product} {
+		return n.vendor, n.product, true
+	}
+	v, okV := c.Vendor.Literal()
+	p, okP := c.Product.Literal()
+	if !okV || !okP {
+		return "", "", false
+	}
+	return productid.Norm(v), productid.Norm(p), true
 }
 
 func (c *CPE) fields() [11]*Attr {

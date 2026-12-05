@@ -415,7 +415,7 @@ type vulnCache struct {
 	base context.Context
 	// testRead and testWait, in tests only: called when a read of the list starts and when a reader starts waiting for one
 	testRead, testWait func()
-	// productsStamp and products: feeds' RangeProducts as read under that stamp
+	// productsStamp and products: feeds' RangeProducts as read under those stamps (feedsStamps)
 	productsStamp string
 	products      []feeds.RangeProduct
 	// pinned: the entries of a few CVEs (a reader of pinned CVEs alone: the release of a fix block, a CVE's page, the lines of possible
@@ -1389,12 +1389,13 @@ func recordOrigin(rows []feeds.Range) string {
 	return origin
 }
 
-// rangeProducts is feeds' RangeProducts, read once per match stamp (the stamp moves with every pull that writes ranges).
+// rangeProducts is feeds' RangeProducts, read once per feeds state (feedsStamps: MatchStamp follows the exploited list alone, and a
+// pull that writes the first range of a product moves PullStamp).
 func (a findingsFeeds) rangeProducts(ctx context.Context) ([]feeds.RangeProduct, error) {
 	if a.cache == nil {
 		return a.st.RangeProducts(ctx)
 	}
-	stamp, err := a.st.MatchStamp(ctx)
+	stamp, err := feedsStamps(ctx, a.st)
 	if err != nil {
 		return nil, err
 	}

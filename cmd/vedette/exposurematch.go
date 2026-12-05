@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"slices"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/knt048/vedette/core/orgtime"
@@ -28,49 +27,16 @@ import (
 // is set: inventory's curated CPE to KEV keys (inventory.Service.KevKeysByCPE). Catalog keys count only when some entry of the list carries them, so a service is never "compared" against a product the list does not have (INV-20).
 type exposureMatcher struct {
 	vulns func(ctx context.Context) ([]findings.Vuln, error)
-	// catalogue is findings' Feeds.MatchSet: what the services are compared with. nil: the exploited list (vulns) alone. It is read
-	// through memo, under the feeds' match stamp (stamp), so a page read costs what it did before the catalogue was read.
+	// catalogue is findings' Feeds.MatchSet: what the services are compared with, read at every Match (the entries are kept per
+	// feeds state by findingsFeeds, what the clock changes is read for each set). nil: the exploited list (vulns) alone.
 	catalogue func(ctx context.Context, scope findings.MatchScope) ([]findings.Vuln, error)
-	stamp     func(ctx context.Context) (string, error)
-	memo      *catalogueMemo                                      // nil: read every time
 	catalog   func(ctx context.Context) func(cpe string) []string // inventory.Service.KevKeysByCPE, read once per Match; nil: the list's own CPEs only
 	now       func() time.Time
 }
 
-// catalogueMemo keeps the catalogue sets read under the current match stamp, by the products they were read for: an exposure read
-// (a snapshot, a comparison of two) asks again and again for the same services, and the set changes only when a feed does.
-type catalogueMemo struct {
-	mu    sync.Mutex
-	stamp string
-	sets  map[string][]findings.Vuln // read only once stored: the matcher never changes it
-}
-
-// get returns the set stored for products under stamp, else the one read gives (and keeps it).
-func (c *catalogueMemo) get(stamp, products string, read func() ([]findings.Vuln, error)) ([]findings.Vuln, error) {
-	c.mu.Lock()
-	if c.stamp == stamp {
-		if v, ok := c.sets[products]; ok {
-			c.mu.Unlock()
-			return v, nil
-		}
-	}
-	c.mu.Unlock()
-	v, err := read()
-	if err != nil {
-		return nil, err
-	}
-	c.mu.Lock()
-	if c.stamp != stamp || c.sets == nil {
-		c.stamp, c.sets = stamp, map[string][]findings.Vuln{}
-	}
-	c.sets[products] = v
-	c.mu.Unlock()
-	return v, nil
-}
-
 // exposureFeeds reads the exploited list (exposureMatcher.vulns) and the catalogue (exposureMatcher.catalogue) through the cached
 // reader findings uses (findingsFeeds). The feeds module off is a reason the page shows; nothing is then read.
-func exposureFeeds(d deps) (vulns func(context.Context) ([]findings.Vuln, error), catalogue func(context.Context, findings.MatchScope) ([]findings.Vuln, error), stamp func(context.Context) (string, error)) {
+func exposureFeeds(d deps) (vulns func(context.Context) ([]findings.Vuln, error), catalogue func(context.Context, findings.MatchScope) ([]findings.Vuln, error)) {
 	cache := vulnCacheOf(d.DB) // findings' own: one kept list and one set of kept entries per box
 	feedsOf := func() (findingsFeeds, error) {
 		if d.Reg != nil && !d.Reg.Enabled("feeds") {
@@ -96,14 +62,7 @@ func exposureFeeds(d deps) (vulns func(context.Context) ([]findings.Vuln, error)
 		}
 		return f.MatchSet(ctx, scope)
 	}
-	stamp = func(ctx context.Context) (string, error) {
-		f, err := feedsOf()
-		if err != nil {
-			return "", err
-		}
-		return f.st.MatchStamp(ctx)
-	}
-	return vulns, catalogue, stamp
+	return vulns, catalogue
 }
 
 func (m exposureMatcher) Match(ctx context.Context, svcs []exposure.ServiceRow) (exposure.Matches, error) {
@@ -191,16 +150,7 @@ func (m exposureMatcher) match(ctx context.Context, svcs []exposure.ServiceRow) 
 		for _, ip := range order {
 			all = append(all, *assets[ip])
 		}
-		read := func() ([]findings.Vuln, error) { return m.catalogue(ctx, findings.NewMatchScope(all, nil)) }
-		if m.memo == nil || m.stamp == nil {
-			list, err = read()
-		} else {
-			var stamp string
-			if stamp, err = m.stamp(ctx); err == nil {
-				list, err = m.memo.get(stamp, productsOf(all), read)
-			}
-		}
-		if err != nil {
+		if list, err = m.catalogue(ctx, findings.NewMatchScope(all, nil)); err != nil {
 			return exposure.Matches{}, nil, err
 		}
 		// a CVE outside the reporting window is set aside here as findings' matcher sets it aside on a device
@@ -277,19 +227,6 @@ func (m exposureMatcher) match(ctx context.Context, svcs []exposure.ServiceRow) 
 		}
 		return findings.FixOf(*assets[s.IP], l, *v)
 	}, nil
-}
-
-// productsOf names the products of the assets' software (CPE vendor and product, the version left out), sorted: what a catalogue set
-// is kept under.
-func productsOf(assets []findings.Asset) string {
-	var l []string
-	for _, a := range assets {
-		for _, s := range a.Software {
-			l = append(l, cpeBase(s.CPE))
-		}
-	}
-	slices.Sort(l)
-	return strings.Join(slices.Compact(l), ",")
 }
 
 // Exploited is exposure's ExploitedLookup: the CVE ids among cves that today's list carries, with their name, date and

@@ -411,11 +411,11 @@ type vulnCache struct {
 	// used: the pinned CVEs a read other than the warm-reads job's asked for since the job last read the entries again: only those
 	// are read again (refreshPinned), so the kept set follows what is read
 	used map[string]bool
-	// base ends the shared read of the list when the service stops (nil: it runs to its end)
+	// base ends the shared reads when the service stops (nil: they run to their end); read under mu
 	base context.Context
 	// testRead and testWait, in tests only: called when a read of the list starts and when a reader starts waiting for one
 	testRead, testWait func()
-	// productsStamp and products: feeds' RangeProducts as read under that stamp
+	// productsStamp and products: feeds' RangeProducts as read under those stamps (feedsStamps)
 	productsStamp string
 	products      []feeds.RangeProduct
 	// pinned: the entries of a few CVEs (a reader of pinned CVEs alone: the release of a fix block, a CVE's page, the lines of possible
@@ -425,6 +425,29 @@ type vulnCache struct {
 	pinnedAt    time.Time
 	pinned      map[string]*findings.Vuln
 	now         func() time.Time // the clock of pinnedTTL; nil: time.Now
+	// match: the entries every device's match set is put together from, under the current feeds state (matchkept.go); testBuilt and
+	// testAwait, in tests only (set before any read): called when a build of them starts and when a set waits for another's (the CVEs
+	// built or asked for; nil: the exploited lists' entries)
+	match     *matchKept
+	testBuilt func(cves []string)
+	testAwait func(cves []string)
+}
+
+// vulnCaches holds the one vulnCache of each database (vulnCacheOf): findings' port, exposure's matcher and the warm-reads job read
+// and drop the same kept data, and no reader builds again what another one keeps.
+var vulnCaches sync.Map // *store.DB -> *vulnCache
+
+// vulnCacheOf is db's vulnCache, the only one the wiring makes (TestWiringOneVulnCachePerDatabase).
+func vulnCacheOf(db *store.DB) *vulnCache {
+	v, _ := vulnCaches.LoadOrStore(db, &vulnCache{})
+	return v.(*vulnCache)
+}
+
+// endWith has the reads c's callers share end with base, the service's life.
+func (c *vulnCache) endWith(base context.Context) {
+	c.mu.Lock()
+	c.base = base
+	c.mu.Unlock()
 }
 
 // clipVuln caps each slice of an entry at its length, so a caller's append makes a copy and never writes into an array a kept entry
@@ -555,10 +578,10 @@ func (a findingsFeeds) Vulns(ctx context.Context) ([]findings.Vuln, error) {
 		ch := make(chan struct{})
 		c.reads++
 		c.reading, c.readingStamp = ch, stamp
-		n, hook := c.reads, c.testRead
+		n, hook, base := c.reads, c.testRead, c.base
 		c.mu.Unlock()
 		// the others wait for it: the first caller leaving ends nothing, the service stopping does
-		return a.readShared(sharedReadCtx(ctx, c.base), stamp, n, ch, hook)
+		return a.readShared(sharedReadCtx(ctx, base), stamp, n, ch, hook)
 	}
 }
 
@@ -682,19 +705,7 @@ func (a findingsFeeds) readVulnsOf(ctx context.Context, only []string) ([]findin
 		}
 	}
 	rows, affected, fromCVEOrg, distro, published := r.rows, r.affected, r.fromCVEOrg, r.distro, r.published
-	loading, err := a.st.DistroLoading(ctx) // a feed on but not loaded keeps Alpine's questions (NVD would raise a false finding)
-	if err != nil {
-		return nil, err
-	}
-	on, err := a.st.DistroOn(ctx) // a package Ubuntu or Debian built is judged by its data alone while its feeds are on
-	if err != nil {
-		return nil, err
-	}
-	kept, err := a.st.DistroKept(ctx, time.Now()) // what the distribution rows were kept for: a package outside it waits for the next pull
-	if err != nil {
-		return nil, err
-	}
-	first, err := distroFirstLoad(ctx, a.st) // a distribution whose first download is to come: its packages wait for it
+	ds, err := a.distroState(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -713,8 +724,8 @@ func (a findingsFeeds) readVulnsOf(ctx context.Context, only []string) ([]findin
 	out := make([]findings.Vuln, len(rows))
 	for i, v := range rows {
 		out[i] = findings.Vuln{CVE: v.CVE, Vendor: v.Vendor, Product: v.Product, Name: v.Name, Ransomware: v.Ransomware, Source: v.SourceID, HasTemplate: v.HasTemplate,
-			DistroLoading: loading, DistroOn: on, DistroKept: kept, DistroFirstLoad: first, Stamp: stamps[v.CVE], UnlistedUnaffected: unaffected[v.CVE],
-			VendorLists: vendorLists(lists[v.CVE])}
+			Stamp: stamps[v.CVE], UnlistedUnaffected: unaffected[v.CVE], VendorLists: vendorLists(lists[v.CVE])}
+		ds.set(&out[i])
 		_, out[i].NVDAnswered = affected[v.CVE] // KevAffected has an entry, even empty, for every CVE NVD or the CVE record answered for
 		out[i].RangesFrom = rangesFrom(fromCVEOrg[v.CVE])
 		for _, r := range affected[v.CVE] {
@@ -877,8 +888,12 @@ func feedsStamps(ctx context.Context, st *feeds.Store) (string, error) {
 	return ms + "\x00" + ps, nil
 }
 
-// matchSet reads the match set of scope from the catalogue (MatchSet without the kept pinned entries).
+// matchSet reads the match set of scope from the catalogue (MatchSet without the kept pinned entries): from the kept entries with a
+// cache (keptMatchSet), else all read for this call.
 func (a findingsFeeds) matchSet(ctx context.Context, scope findings.MatchScope) ([]findings.Vuln, error) {
+	if a.cache != nil && !scope.PinnedOnly() {
+		return a.keptMatchSet(ctx, scope)
+	}
 	var kev []findings.Vuln
 	var err error
 	if scope.PinnedOnly() { // a reader of a few CVEs (findings.Feeds.MatchSet): the list's entries of those alone, read alone
@@ -1121,9 +1136,35 @@ func (a findingsFeeds) reachedCVEs(ctx context.Context, scope findings.MatchScop
 
 // catalogueEntries is MatchSet's part beyond the exploited lists (listed): the catalogue CVEs the scope reaches, each once.
 func (a findingsFeeds) catalogueEntries(ctx context.Context, scope findings.MatchScope, listed map[string]bool) ([]findings.Vuln, error) {
-	named, reached, err := a.reachedCVEs(ctx, scope)
+	cves, keep, err := a.scopeCVEs(ctx, scope, listed)
+	if err != nil || len(cves) == 0 {
+		return nil, err
+	}
+	built, err := a.entriesOf(ctx, cves)
 	if err != nil {
 		return nil, err
+	}
+	ds, err := a.distroState(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var out []findings.Vuln
+	for _, v := range built {
+		if keep(v) {
+			ds.set(&v)
+			out = append(out, v)
+		}
+	}
+	return out, nil
+}
+
+// scopeCVEs are the catalogue CVEs the scope reaches beyond the exploited lists (listed), sorted, and which of their entries the match
+// set holds (keep): an entry with rows or a distribution's word, and any entry of a pinned CVE or of one a vendor's, a distribution's
+// or a line source's word reaches.
+func (a findingsFeeds) scopeCVEs(ctx context.Context, scope findings.MatchScope, listed map[string]bool) ([]string, func(findings.Vuln) bool, error) {
+	named, reached, err := a.reachedCVEs(ctx, scope)
+	if err != nil {
+		return nil, nil, err
 	}
 	// Every CVE the scope reaches (a range of its products, a finding's pin, a vendor's or a distribution's word) carries every range of
 	// it, as an exploited list's entry does: the rows of a CVE never depend on which devices one pass matches or which findings they
@@ -1138,10 +1179,44 @@ func (a findingsFeeds) catalogueEntries(ctx context.Context, scope findings.Matc
 			want[c] = true
 		}
 	}
-	cves := slices.Sorted(maps.Keys(want)) // a pinned CVE whose ranges are all gone (rejected) is still judged: its findings go away
-	if len(cves) == 0 {
-		return nil, nil
+	keep := func(v findings.Vuln) bool {
+		return len(v.Affected) > 0 || len(v.Distro) > 0 || pinSet[v.CVE] || reached[v.CVE]
 	}
+	return slices.Sorted(maps.Keys(want)), keep, nil // a pinned CVE whose ranges are all gone (rejected) is still judged: its findings go away
+}
+
+// distroState is the distributions' state every entry carries, read at one time (feeds' DistroLoading, DistroOn, DistroKept and
+// DistroFirstLoad): what the distribution rows were kept for and which first downloads are due depend on the clock.
+type distroState struct {
+	loading, on map[string]bool
+	kept        map[string][]string
+	first       map[string]findings.DistroLoad
+}
+
+func (a findingsFeeds) distroState(ctx context.Context) (distroState, error) {
+	var d distroState
+	var err error
+	if d.loading, err = a.st.DistroLoading(ctx); err != nil { // a feed on but not loaded keeps Alpine's questions (NVD would raise a false finding)
+		return d, err
+	}
+	if d.on, err = a.st.DistroOn(ctx); err != nil { // a package Ubuntu or Debian built is judged by its data alone while its feeds are on
+		return d, err
+	}
+	if d.kept, err = a.st.DistroKept(ctx, time.Now()); err != nil { // what the distribution rows were kept for: a package outside it waits for the next pull
+		return d, err
+	}
+	d.first, err = distroFirstLoad(ctx, a.st) // a distribution whose first download is to come: its packages wait for it
+	return d, err
+}
+
+// set puts d on v.
+func (d distroState) set(v *findings.Vuln) {
+	v.DistroLoading, v.DistroOn, v.DistroKept, v.DistroFirstLoad = d.loading, d.on, d.kept, d.first
+}
+
+// entriesOf is the catalogue entry of each of cves that the catalogue holds (a range or a record), in cves' order, every range of it
+// read for matching, without the distributions' state (distroState) and the reporting window: the same entry for every device.
+func (a findingsFeeds) entriesOf(ctx context.Context, cves []string) ([]findings.Vuln, error) {
 	all, err := a.st.RangesOf(ctx, cves)
 	if err != nil {
 		return nil, err
@@ -1168,35 +1243,19 @@ func (a findingsFeeds) catalogueEntries(ctx context.Context, scope findings.Matc
 	if err != nil {
 		return nil, err
 	}
-	loading, err := a.st.DistroLoading(ctx)
-	if err != nil {
-		return nil, err
-	}
-	on, err := a.st.DistroOn(ctx)
-	if err != nil {
-		return nil, err
-	}
-	kept, err := a.st.DistroKept(ctx, time.Now()) // what the distribution rows were kept for: a package outside it waits for the next pull
-	if err != nil {
-		return nil, err
-	}
-	first, err := distroFirstLoad(ctx, a.st) // a distribution whose first download is to come: its packages wait for it
-	if err != nil {
-		return nil, err
-	}
 	// any exploitation signal of any age: a distribution's "affected, no fix yet" of such a CVE is a finding, of any other a decided pair
 	signalled, err := a.st.ExploitationSignalled(ctx, cves)
 	if err != nil {
 		return nil, err
 	}
-	var out []findings.Vuln
+	out := make([]findings.Vuln, 0, len(cves))
 	for _, cve := range cves {
 		e, inCatalogue := cat[cve]
 		rows := feeds.CutCatchAll(byCVE[cve]) // a record's "every later version" row stops at the trains it names fixes for
 		if len(rows) == 0 && !inCatalogue {
 			continue // not in the catalogue at all: nothing says anything about it, so it is not judged
 		}
-		v := findings.Vuln{CVE: cve, NVDAnswered: true, HasTemplate: safeCheckFor(cve), DistroLoading: loading, DistroOn: on, DistroKept: kept, DistroFirstLoad: first, Origin: recordOrigin(rows), Stamp: stamps[cve],
+		v := findings.Vuln{CVE: cve, NVDAnswered: true, HasTemplate: safeCheckFor(cve), Origin: recordOrigin(rows), Stamp: stamps[cve],
 			UnlistedUnaffected: unaffected[cve], Signalled: signalled[cve]}
 		complete := true
 		for _, r := range rows {
@@ -1229,9 +1288,7 @@ func (a findingsFeeds) catalogueEntries(ctx context.Context, scope findings.Matc
 		for _, d := range distro[cve] {
 			v.Distro = append(v.Distro, findings.DistroFix{Distro: d.Distro, Release: d.Release, Package: d.Package, Status: d.Status, Fixed: d.Fixed, Pro: d.Pro, Reason: d.Reason, AlmaOwn: d.AlmaOwn})
 		}
-		if len(v.Affected) > 0 || len(v.Distro) > 0 || pinSet[cve] || reached[cve] {
-			out = append(out, v)
-		}
+		out = append(out, v)
 	}
 	return out, nil
 }
@@ -1332,12 +1389,13 @@ func recordOrigin(rows []feeds.Range) string {
 	return origin
 }
 
-// rangeProducts is feeds' RangeProducts, read once per match stamp (the stamp moves with every pull that writes ranges).
+// rangeProducts is feeds' RangeProducts, read once per feeds state (feedsStamps: MatchStamp follows the exploited list alone, and a
+// pull that writes the first range of a product moves PullStamp).
 func (a findingsFeeds) rangeProducts(ctx context.Context) ([]feeds.RangeProduct, error) {
 	if a.cache == nil {
 		return a.st.RangeProducts(ctx)
 	}
-	stamp, err := a.st.MatchStamp(ctx)
+	stamp, err := feedsStamps(ctx, a.st)
 	if err != nil {
 		return nil, err
 	}
@@ -1496,7 +1554,9 @@ func buildServices(ctx context.Context, d *deps) error {
 	// resumes, a sensor's report) ever reads a build with the hand table alone and decides it differently from the next one.
 	learnWindowsReleases(ctx, *d)
 	inv := findingsInventory{d.Inventory}
-	feed := findingsFeeds{st: fs.Store(), cache: &vulnCache{base: ctx}}
+	cache := vulnCacheOf(d.DB)
+	cache.endWith(ctx)
+	feed := findingsFeeds{st: fs.Store(), cache: cache}
 	if d.Reg != nil {
 		feed.on = func() bool { return d.Reg.Enabled("feeds") }
 	}

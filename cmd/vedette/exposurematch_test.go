@@ -459,38 +459,79 @@ func TestExposureMatcher_SameCVEsAndFixAsADevice(t *testing.T) {
 	}
 }
 
-// Two reads of the same services under an unchanged match stamp read the catalogue once; a new stamp reads it again; another set of
-// products is another set.
-func TestExposureMatcher_CatalogueIsReadOncePerStamp(t *testing.T) {
+// Exposure compares the services with the catalogue as it is now: a pull that writes the first range of a product moves only the pull
+// stamp (the exploited list is unchanged), and the next comparison reads the new CVE; every read of the services reads the catalogue's
+// set again.
+func TestExposureCatalogueFollowsAPull(t *testing.T) {
 	t.Parallel()
-	vulns := exposureGolden(t)
-	reads, stamp := 0, "a"
+	s := newStack(t)
+	ctx := t.Context()
+	const cve = "CVE-2026-93101"
+	err := s.d.DB.Write(ctx, func(tx *sql.Tx) error { // the catalogue holds another product's range: the products it names are kept
+		for _, c := range []string{cve, "CVE-2026-93102"} {
+			if err := seedNVD(ctx, tx, c, time.Now().AddDate(0, -1, 0), 7.5); err != nil {
+				return err
+			}
+		}
+		return seedRange(ctx, tx, "CVE-2026-93102", "cpe:2.3:o:acme:router_os:*:*:*:*:*:*:*:*", "", "", "", "5.4.0")
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	reads := 0
+	_, catalogue := exposureFeeds(*s.d)
 	m := exposureMatcher{
-		vulns:     func(context.Context) ([]findings.Vuln, error) { return vulns, nil },
-		catalogue: func(context.Context, findings.MatchScope) ([]findings.Vuln, error) { reads++; return vulns, nil },
-		stamp:     func(context.Context) (string, error) { return stamp, nil },
-		memo:      &catalogueMemo{},
-		now:       time.Now,
+		vulns: func(context.Context) ([]findings.Vuln, error) { return exposureGolden(t), nil },
+		catalogue: func(ctx context.Context, scope findings.MatchScope) ([]findings.Vuln, error) {
+			reads++
+			return catalogue(ctx, scope)
+		},
+		now: time.Now,
+	}
+	portal := findings.Asset{ID: exposure.ScanIDPrefix + "203.0.113.10", Software: []findings.Software{{ID: "203.0.113.10:18443", Display: "Globex Edge Portal",
+		Version: "3.1.0", CPE: "cpe:2.3:a:globex:edge_portal:3.1.0:*:*:*:*:*:*:*", Source: "scan"}}}
+	has := func() bool {
+		t.Helper()
+		vs, err := catalogue(ctx, findings.NewMatchScope([]findings.Asset{portal}, nil))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return slices.ContainsFunc(vs, func(v findings.Vuln) bool { return v.CVE == cve })
+	}
+	if has() {
+		t.Fatalf("%s has no range yet, but exposure's set holds it", cve)
+	}
+	fs, err := feedsService(*s.d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	before, err := fs.Store().MatchStamp(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = s.d.DB.Write(ctx, func(tx *sql.Tx) error {
+		if err := seedRange(ctx, tx, cve, "cpe:2.3:a:globex:edge_portal:*:*:*:*:*:*:*:*", "3.0.0", "", "", "3.2.0"); err != nil {
+			return err
+		}
+		_, err := tx.ExecContext(ctx, `UPDATE feeds_source SET last_fetch = ? WHERE id = 'chrome-releases'`, store.FormatTS(time.Now()))
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if after, err := fs.Store().MatchStamp(ctx); err != nil || after != before {
+		t.Fatalf("the match stamp moved (%v): this pull must move the pull stamp alone", err)
+	}
+	if !has() {
+		t.Fatalf("after a pull wrote its range, exposure's set does not hold %s", cve)
 	}
 	for range 2 {
-		if _, err := m.Match(t.Context(), exposureFixtureServices); err != nil {
+		if _, err := m.Match(ctx, exposureFixtureServices); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if reads != 1 {
-		t.Fatalf("catalogue read %d times by two Match calls under one stamp", reads)
-	}
-	// the same product at another version is the same set
-	other := []exposure.ServiceRow{{IP: "203.0.113.10", Port: 18443, Name: "http", Product: "Apache httpd", Version: "2.4.50", CPE: "cpe:/a:apache:http_server:2.4.50"}}
-	if _, err := m.Match(t.Context(), other); err != nil || reads != 2 {
-		t.Fatalf("another product set: %d reads, %v", reads, err)
-	}
-	if _, err := m.Match(t.Context(), other); err != nil || reads != 2 {
-		t.Fatalf("a repeat: %d reads, %v", reads, err)
-	}
-	stamp = "b"
-	if _, err := m.Match(t.Context(), other); err != nil || reads != 3 {
-		t.Fatalf("a new stamp: %d reads, %v", reads, err)
+	if reads != 2 {
+		t.Errorf("two comparisons read the catalogue %d times, want once each", reads)
 	}
 }
 

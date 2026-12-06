@@ -1,0 +1,357 @@
+package main
+
+import (
+	"database/sql"
+	"io/fs"
+	"os"
+	"reflect"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/knt048/vedette/core/store"
+	"github.com/knt048/vedette/modules/findings"
+)
+
+// keptCatalogue seeds an exploited-list entry of Acme RouterOS and two catalogue CVEs, one of RouterOS and one of Globex Switch
+// Manager, and returns a router and a switch that run them.
+func keptCatalogue(t *testing.T, s *stack) (router, switcher findings.Asset) {
+	t.Helper()
+	seedListed(t, s, "CVE-2026-93001")
+	ctx := t.Context()
+	err := s.d.DB.Write(ctx, func(tx *sql.Tx) error {
+		for _, r := range []struct{ cve, cpe, end string }{
+			{"CVE-2026-93002", "cpe:2.3:o:acme:router_os:*:*:*:*:*:*:*:*", "5.4.0"},
+			{"CVE-2026-93003", "cpe:2.3:a:globex:switch_manager:*:*:*:*:*:*:*:*", "2.0.0"},
+		} {
+			if err := seedNVD(ctx, tx, r.cve, time.Now().AddDate(0, -2, 0), 7.5); err != nil {
+				return err
+			}
+			if err := seedRange(ctx, tx, r.cve, r.cpe, "", "", "", r.end); err != nil {
+				return err
+			}
+		}
+		return seedRange(ctx, tx, "CVE-2026-93001", "cpe:2.3:o:acme:router_os:*:*:*:*:*:*:*:*", "", "", "", "5.5.0")
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	router = findings.Asset{ID: "a-router", Software: []findings.Software{{ID: "s-1", Display: "Router OS", Vendor: "acme", Product: "router_os", Version: "5.3.0",
+		CPE: "cpe:2.3:o:acme:router_os:5.3.0:*:*:*:*:*:*:*", Source: "agent"}}}
+	switcher = findings.Asset{ID: "a-switch", Software: []findings.Software{{ID: "s-2", Display: "Switch Manager", Vendor: "globex", Product: "switch_manager",
+		Version: "1.0.0", CPE: "cpe:2.3:a:globex:switch_manager:1.0.0:*:*:*:*:*:*:*", Source: "agent"}}}
+	return router, switcher
+}
+
+// readSet is f's match set of scope, sorted by CVE, with every list's CPEs parsed (a list read without a cache is parsed by the matcher
+// when it reads it, a kept one before it is shared).
+func readSet(t *testing.T, f findingsFeeds, scope findings.MatchScope) []findings.Vuln {
+	t.Helper()
+	vs, err := f.MatchSet(t.Context(), scope)
+	if err != nil {
+		t.Fatal(err)
+	}
+	vs = slices.Clone(vs)
+	findings.ParseCPEs(vs)
+	slices.SortStableFunc(vs, func(a, b findings.Vuln) int { return strings.Compare(a.CVE, b.CVE) })
+	return vs
+}
+
+func cvesOf(vs []findings.Vuln) []string {
+	out := make([]string, len(vs))
+	for i, v := range vs {
+		out[i] = v.CVE
+	}
+	return out
+}
+
+// A device's match set put together from the kept entries is the set read from the catalogue for it alone, for the first device that
+// asks, for the next one (whose entries are kept already), and for the same device again.
+func TestWiringKeptMatchSetIsTheCataloguesSet(t *testing.T) {
+	t.Parallel()
+	s := newStack(t)
+	router, switcher := keptCatalogue(t, s)
+	fs, err := feedsService(*s.d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	kept := findingsFeeds{st: fs.Store(), cache: &vulnCache{}}
+	plain := findingsFeeds{st: fs.Store()}
+	for _, c := range []struct {
+		name  string
+		scope findings.MatchScope
+	}{
+		{"the router", findings.NewMatchScope([]findings.Asset{router}, nil)},
+		{"the switch", findings.NewMatchScope([]findings.Asset{switcher}, nil)},
+		{"the router again", findings.NewMatchScope([]findings.Asset{router}, nil)},
+		{"the router holding a finding of the switch's CVE", findings.NewMatchScope([]findings.Asset{router}, []string{"CVE-2026-93003"})},
+		{"both", findings.NewMatchScope([]findings.Asset{router, switcher}, nil)},
+	} {
+		want := readSet(t, plain, c.scope)
+		got := readSet(t, kept, c.scope)
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("%s: the kept set %v differs from the catalogue's %v", c.name, cvesOf(got), cvesOf(want))
+		}
+	}
+	if got := cvesOf(readSet(t, kept, findings.NewMatchScope([]findings.Asset{switcher}, nil))); !slices.Contains(got, "CVE-2026-93003") || slices.Contains(got, "CVE-2026-93002") {
+		t.Errorf("the switch's set is %v, want its own catalogue CVE and not the router's", got)
+	}
+}
+
+// A pull that changes a kept entry moves the feeds' stamps: the next set reads the entry again. A write no feeds write makes (only a
+// test makes one) moves no stamp: the kept entry is read again once pinnedTTL has passed.
+func TestWiringKeptMatchEntriesFollowThePulls(t *testing.T) {
+	t.Parallel()
+	s := newStack(t)
+	router, _ := keptCatalogue(t, s)
+	ctx := t.Context()
+	fs, err := feedsService(*s.d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Date(2026, 11, 20, 9, 0, 0, 0, time.UTC)
+	kept := findingsFeeds{st: fs.Store(), cache: &vulnCache{now: func() time.Time { return now }}}
+	scope := findings.NewMatchScope([]findings.Asset{router}, nil)
+	rows := func(cve string) int {
+		t.Helper()
+		for _, v := range readSet(t, kept, scope) {
+			if v.CVE == cve {
+				return len(v.Affected)
+			}
+		}
+		return 0
+	}
+	if n := rows("CVE-2026-93002"); n != 1 {
+		t.Fatalf("CVE-2026-93002 has %d rows, want 1", n)
+	}
+	addRow := func(end string, pull bool) {
+		t.Helper()
+		now = now.Add(time.Minute)
+		err := s.d.DB.Write(ctx, func(tx *sql.Tx) error {
+			if err := seedRange(ctx, tx, "CVE-2026-93002", "cpe:2.3:o:acme:router_os:*:*:*:*:*:*:*:*", "6.0.0", "", "", end); err != nil {
+				return err
+			}
+			if !pull {
+				return nil
+			}
+			_, err := tx.ExecContext(ctx, `UPDATE feeds_source SET last_fetch = ? WHERE id = 'chrome-releases'`, store.FormatTS(now))
+			return err
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	addRow("6.2.0", true)
+	if n := rows("CVE-2026-93002"); n != 2 {
+		t.Fatalf("after a pull added a row CVE-2026-93002 has %d rows, want 2", n)
+	}
+	addRow("6.3.0", false)
+	if n := rows("CVE-2026-93002"); n != 2 {
+		t.Fatalf("a write that moved no stamp was read within pinnedTTL: %d rows", n)
+	}
+	now = now.Add(pinnedTTL - time.Minute) // pinnedTTL after the entries were read again
+	if n := rows("CVE-2026-93002"); n != 3 {
+		t.Fatalf("after pinnedTTL CVE-2026-93002 has %d rows, want 3", n)
+	}
+}
+
+// Matches that ask at once share one build: the exploited lists' entries are built once, each catalogue entry once, and every
+// match gets the same set.
+func TestWiringKeptMatchEntriesAreBuiltOnceForMatchesAtOnce(t *testing.T) {
+	t.Parallel()
+	s := newStack(t)
+	router, _ := keptCatalogue(t, s)
+	fs, err := feedsService(*s.d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const n = 6
+	var mu sync.Mutex
+	cond := sync.NewCond(&mu)
+	awaits, lists := 0, 0
+	built := map[string]int{}
+	c := &vulnCache{}
+	c.testAwait = func([]string) {
+		mu.Lock()
+		awaits++
+		cond.Broadcast()
+		mu.Unlock()
+	}
+	c.testBuilt = func(cves []string) {
+		mu.Lock()
+		defer mu.Unlock()
+		if cves == nil {
+			lists++
+			for awaits < n-1 { // every other match waits for this build of the list
+				cond.Wait()
+			}
+			return
+		}
+		for _, cve := range cves {
+			built[cve]++
+		}
+		for awaits < 2*(n-1) { // and for this build of the entries
+			cond.Wait()
+		}
+	}
+	kept := findingsFeeds{st: fs.Store(), cache: c}
+	scope := findings.NewMatchScope([]findings.Asset{router}, nil)
+	sets := make([][]findings.Vuln, n)
+	errs := make([]error, n)
+	var wg sync.WaitGroup
+	for i := range n {
+		wg.Go(func() { sets[i], errs[i] = kept.MatchSet(t.Context(), scope) })
+	}
+	wg.Wait()
+	for i := range n {
+		if errs[i] != nil {
+			t.Fatal(errs[i])
+		}
+		if !reflect.DeepEqual(sets[i], sets[0]) {
+			t.Errorf("match %d got %v, match 0 %v", i, cvesOf(sets[i]), cvesOf(sets[0]))
+		}
+	}
+	if lists != 1 {
+		t.Errorf("the exploited lists' entries were built %d times, want once", lists)
+	}
+	if want := map[string]int{"CVE-2026-93002": 1}; !reflect.DeepEqual(built, want) {
+		t.Errorf("the catalogue entries were built %v, want %v", built, want)
+	}
+}
+
+// The warm-reads job drops the kept entries once nobody asked for them in matchKeepIdle.
+func TestWiringKeptMatchEntriesOfAQuietBoxAreDropped(t *testing.T) {
+	t.Parallel()
+	s := newStack(t)
+	router, _ := keptCatalogue(t, s)
+	fs, err := feedsService(*s.d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Date(2026, 11, 20, 9, 0, 0, 0, time.UTC)
+	c := &vulnCache{now: func() time.Time { return now }}
+	kept := findingsFeeds{st: fs.Store(), cache: c}
+	readSet(t, kept, findings.NewMatchScope([]findings.Asset{router}, nil))
+	c.dropIdleMatch(now.Add(matchKeepIdle - time.Second))
+	if c.match == nil {
+		t.Fatal("entries asked for within matchKeepIdle were dropped")
+	}
+	c.dropIdleMatch(now.Add(matchKeepIdle))
+	if c.match != nil {
+		t.Fatal("entries nobody asked for in matchKeepIdle are still kept")
+	}
+}
+
+// A match waiting for another's build that ended without an answer (a failure, a panic) builds the entries itself, as a reader of the
+// exploited list does: one build gone wrong fails its own match alone.
+func TestWiringKeptMatchWaiterBuildsAgainAfterAFailedBuild(t *testing.T) {
+	t.Parallel()
+	for _, failList := range []bool{true, false} {
+		name := "the entries"
+		if failList {
+			name = "the exploited lists' entries"
+		}
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			s := newStack(t)
+			router, _ := keptCatalogue(t, s)
+			fs, err := feedsService(*s.d)
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := readSet(t, findingsFeeds{st: fs.Store()}, findings.NewMatchScope([]findings.Asset{router}, nil))
+			waiting := make(chan struct{}, 4)
+			var mu sync.Mutex
+			builds := 0
+			c := &vulnCache{}
+			c.testAwait = func(cves []string) {
+				if (cves == nil) == failList {
+					waiting <- struct{}{}
+				}
+			}
+			c.testBuilt = func(cves []string) {
+				if (cves == nil) != failList {
+					return
+				}
+				mu.Lock()
+				builds++
+				first := builds == 1
+				mu.Unlock()
+				if first {
+					<-waiting // the other match waits for this very build
+					panic("the build goes wrong")
+				}
+			}
+			kept := findingsFeeds{st: fs.Store(), cache: c}
+			scope := findings.NewMatchScope([]findings.Asset{router}, nil)
+			var got [2][]findings.Vuln
+			var errs [2]error
+			var panicked [2]bool
+			var wg sync.WaitGroup
+			for i := range 2 {
+				wg.Go(func() {
+					defer func() { panicked[i] = recover() != nil }()
+					got[i], errs[i] = kept.MatchSet(t.Context(), scope)
+				})
+			}
+			wg.Wait()
+			if panicked[0] == panicked[1] {
+				t.Fatalf("panicked %v: want the failed build's own match alone", panicked)
+			}
+			waiter := 0
+			if panicked[0] {
+				waiter = 1
+			}
+			if errs[waiter] != nil {
+				t.Fatalf("the waiting match failed with its builder: %v", errs[waiter])
+			}
+			vs := slices.Clone(got[waiter])
+			findings.ParseCPEs(vs)
+			slices.SortStableFunc(vs, func(a, b findings.Vuln) int { return strings.Compare(a.CVE, b.CVE) })
+			if !reflect.DeepEqual(vs, want) {
+				t.Errorf("the waiting match got %v, want %v", cvesOf(vs), cvesOf(want))
+			}
+			if builds != 2 {
+				t.Errorf("%d builds, want the failed one and the waiter's own", builds)
+			}
+		})
+	}
+}
+
+// One vulnCache per database: findings' port, exposure's matcher and the warm-reads job share it (vulnCacheOf), so the idle drop and
+// every stamp move reach all the kept data and no reader builds again what another keeps. A cache made anywhere else would be missed.
+func TestWiringOneVulnCachePerDatabase(t *testing.T) {
+	t.Parallel()
+	src := os.DirFS(".")
+	files, err := fs.Glob(src, "*.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	made := 0
+	for _, f := range files {
+		if strings.HasSuffix(f, "_test.go") {
+			continue
+		}
+		b, err := fs.ReadFile(src, f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for i, line := range strings.Split(string(b), "\n") {
+			if strings.Contains(line, "vulnCache{") {
+				made++
+				if !strings.Contains(line, "vulnCaches.LoadOrStore(db, &vulnCache{})") {
+					t.Errorf("%s:%d makes a vulnCache outside vulnCacheOf: %s", f, i+1, strings.TrimSpace(line))
+				}
+			}
+		}
+	}
+	if made != 1 {
+		t.Errorf("%d places make a vulnCache, want vulnCacheOf alone", made)
+	}
+	s := newStack(t)
+	if s.d.FindingsFeeds == nil || s.d.FindingsFeeds.cache != vulnCacheOf(s.d.DB) {
+		t.Error("findings' port does not read the database's vulnCache")
+	}
+}

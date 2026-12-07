@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io"
 	"net/netip"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -193,13 +194,19 @@ func TestContract_INV13_CSVImportAndExport(t *testing.T) {
 	})
 }
 
-// An export imported on another box (a reinstall, a new box) adds back every device, with the product and version a person declared;
-// a device the network found and no one named (only an IP) is a row like any other, and no row is an error.
+// An export imported on another box (a reinstall, a new box) adds back every device, with every product and version a person declared;
+// a device the network found and no one named (only an IP) is a row like any other; a typed product the product list does not have
+// leaves its device added with a note; and the same file again doubles nothing, a device that is only a product included.
 func TestCSVImport_AnExportImportsBackOnANewBox(t *testing.T) {
 	t.Parallel()
 	from := newEnv(t)
-	from.addDevice(inventory.AddInput{CatalogID: "fortigate", Version: "7.2.5", Name: "branch-fw", IP: "192.168.30.1"})
+	fw := from.addDevice(inventory.AddInput{CatalogID: "fortigate", Version: "7.2.5", Name: "branch-fw", IP: "192.168.30.1"})
+	if _, err := from.svc.AddSoftware(from.ctx(), "it@acme.example", fw, inventory.AddInput{CatalogID: "wordpress"}); err != nil {
+		t.Fatal(err)
+	}
 	from.addDevice(inventory.AddInput{CatalogID: "wordpress", Version: "6.5.2", Name: "website"})
+	from.addDevice(inventory.AddInput{CatalogID: "synology-nas-dsm", Version: "7.2"}) // only a product: no name, no IP
+	from.addDevice(inventory.AddInput{Vendor: "Acme", Product: "Widget Server", Version: "3.1", Name: "widget", IP: "192.168.30.9"})
 	from.importCSV("name,ip\nplain,192.168.30.7\n") // a device added by hand with no product: only a CSV adds one
 	from.record(obs(netip.MustParseAddr("192.168.30.20"), macA, observe.Vendor, "Acme", observe.Passive, 0.6))
 	from.record(obs(netip.MustParseAddr("192.168.30.21"), macB, observe.Hostname, "cam01", observe.Passive, 0.6))
@@ -211,10 +218,10 @@ func TestCSVImport_AnExportImportsBackOnANewBox(t *testing.T) {
 
 	to := newEnv(t)
 	r := to.importCSV(string(b))
-	if r.Created != 5 || r.Skipped != 0 || len(r.Errors) != 0 || len(r.Notes) != 0 {
+	if r.Created != 7 || r.Skipped != 0 || len(r.Errors) != 0 || len(r.Notes) != 1 || !strings.Contains(r.Notes[0].Message, `Added without "Acme Widget Server": it is not in the product list`) {
 		t.Fatalf("result = %+v\n%s", r, b)
 	}
-	want := map[string]string{"branch-fw": "FortiGate 7.2.5", "website": "WordPress 6.5.2", "plain": "", "cam01": "", "": ""}
+	want := map[string]string{"branch-fw": "FortiGate 7.2.5 + WordPress", "website": "WordPress 6.5.2", "plain": "", "cam01": "", "": "", "widget": ""}
 	l, _ := to.svc.Devices(to.ctx())
 	for _, d := range l.Items {
 		if d.IsBox {
@@ -224,19 +231,28 @@ func TestCSVImport_AnExportImportsBackOnANewBox(t *testing.T) {
 		if d.Hostname != nil {
 			name = *d.Hostname
 		}
+		if name == "" && len(d.Software) > 0 { // the device that is only a product
+			if len(d.Software) != 1 || d.Software[0].Version == nil || *d.Software[0].Version != "7.2" || d.Software[0].Vendor != "Synology" {
+				t.Errorf("only a product: %+v", d.Software)
+			}
+			continue
+		}
 		w, ok := want[name]
 		if !ok {
 			t.Errorf("unexpected device %q", name)
 			continue
 		}
 		delete(want, name)
-		got := ""
+		var got []string
 		for _, x := range d.Software {
+			g := x.Display
 			if x.Version != nil {
-				got = x.Display + " " + *x.Version
+				g += " " + *x.Version
 			}
+			got = append(got, g)
 		}
-		if w != "" && !strings.EqualFold(got, w) {
+		slices.Sort(got)
+		if w != "" && !strings.EqualFold(strings.Join(got, " + "), w) {
 			t.Errorf("%s: software %q, want %q (%+v)", name, got, w, d.Software)
 		}
 	}
@@ -244,7 +260,7 @@ func TestCSVImport_AnExportImportsBackOnANewBox(t *testing.T) {
 		t.Errorf("not imported: %v", want)
 	}
 	// the same file again doubles nothing
-	if r := to.importCSV(string(b)); r.Created != 0 || r.Skipped != 5 { // each one is in the list: by its IP, or by its name when it has none
+	if r := to.importCSV(string(b)); r.Created != 0 || r.Skipped != 7 { // each one is in the list: by its IP, else its name, else its product
 		t.Fatalf("again = %+v", r)
 	}
 }

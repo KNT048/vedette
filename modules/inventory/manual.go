@@ -40,6 +40,13 @@ type addChecked struct {
 	name     string
 	ip       string
 	userName string
+	also     []alsoEntry // more products declared beside entry: only an import of an export has them
+}
+
+// alsoEntry is one more product a person declared on a device, with its version.
+type alsoEntry struct {
+	entry   *catEntry
+	version string
 }
 
 func notFoundDevice() *apierr.Error {
@@ -152,9 +159,11 @@ func (s *Service) createManual(ctx context.Context, tx *sql.Tx, o *outbox, actor
 		return "", err
 	}
 	if a.entry != nil {
-		sw := SoftwareItem{Display: a.entry.display, Vendor: a.entry.vendor, Product: a.entry.product, Version: a.version, KevKeys: a.entry.kev, Confidence: 1}
-		if _, _, err := s.addEntryTx(ctx, tx, actor, id, sw); err != nil {
-			return "", err
+		for _, e := range append([]alsoEntry{{entry: a.entry, version: a.version}}, a.also...) {
+			sw := SoftwareItem{Display: e.entry.display, Vendor: e.entry.vendor, Product: e.entry.product, Version: e.version, KevKeys: e.entry.kev, Confidence: 1}
+			if _, _, err := s.addEntryTx(ctx, tx, actor, id, sw); err != nil {
+				return "", err
+			}
 		}
 		o.add(EventSoftwareChanged, AssetEvent{AssetID: id})
 	}

@@ -852,9 +852,16 @@ describe('inventory: CSV (S-INV-2)', () => {
     expect(r).toMatchObject({ created: 2, skipped: 0, errors: [] })
     expect(r.notes.map((n: { line: number; message: string }) => [n.line, n.message.slice(0, 26)])).toContainEqual([3, 'Added without its product:'])
     expect(assetsStore.get().find((x) => x.ip === '192.168.77.2')?.software).toEqual([])
-    const fresh = `${head},product,version\nfw78,192.168.78.1,,firewall,,,,FortiOS 7.2.5,yes,no,manual,manual,1.00,2026-11-18T09:00:00.000Z,,,Fortinet FortiOS,7.2.5\n`
-    expect((await call('POST', '/import', { text: fresh })).json).toMatchObject({ created: 1, errors: [] })
-    expect(assetsStore.get().find((x) => x.ip === '192.168.78.1')?.software.map((x) => x.version)).toEqual(['7.2.5'])
+    // several declared products, a version only where the person gave one, a product the list does not have
+    const fresh = `${head},product,version\nfw78,192.168.78.1,,firewall,,,,FortiOS 7.2.5,yes,no,manual,manual,1.00,2026-11-18T09:00:00.000Z,,,Fortinet FortiOS; WordPress WordPress Core; Acme Widget,7.2.5; ; 3.1\n`
+    const f = (await call('POST', '/import', { text: fresh })).json!
+    expect(f).toMatchObject({ created: 1, errors: [] })
+    expect(f.notes.map((n: { message: string }) => n.message)).toContain('Added without "Acme Widget": it is not in the product list. Add it on the device page.')
+    expect(assetsStore.get().find((x) => x.ip === '192.168.78.1')?.software.map((x) => x.version)).toEqual(['7.2.5', null])
+    // a device that is only a product is not doubled by the same file again
+    const only = `${head},product,version\n,,,unknown,,,,,yes,no,manual,manual,1.00,2026-11-18T09:00:00.000Z,,,WordPress WordPress Core,6.5\n`
+    expect((await call('POST', '/import', { text: only })).json).toMatchObject({ created: 1, errors: [] })
+    expect((await call('POST', '/import', { text: only })).json).toMatchObject({ created: 0, skipped: 1 })
     // a row of an export with only an IP is a device; in a person's own file it still needs a name or a product
     expect((await call('POST', '/import', { text: `${head}\n,192.168.77.9,,unknown,,,,,no,no,discovered,nmap,0.50,2026-11-18T09:00:00.000Z,,\n` })).json).toMatchObject({ created: 1, errors: [] })
     expect((await call('POST', '/import', { text: 'name,ip,product\n,192.168.77.10,\n' })).json!.errors).toHaveLength(1)

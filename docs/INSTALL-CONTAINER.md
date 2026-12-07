@@ -49,12 +49,12 @@ KTprVWOY3EIHh6AAysr2ncwvWLztYFqP1hoFK19WWSnT+svtyjSBL+2HZA==
 EOF
 ```
 
-Then download the release into the same folder and check it. Put the version you install in place of `1.1.1` on both lines. `minisign -VQm` prints only the signed comment, which must be exactly `file:<that file> version:<version>`: a signed file of another release, or a signature of another file, prints FAILED. Every line must say `ok`; at the first FAILED or `download failed`, stop.
+Then download the release into the same folder and check it. Put the version you install in place of `1.1.2` on both lines. `minisign -VQm` prints only the signed comment, which must be exactly `file:<that file> version:<version>`: a signed file of another release, or a signature of another file, prints FAILED. Every line must say `ok`; at the first FAILED or `download failed`, stop.
 
 ```sh
-u=https://github.com/KNT048/vedette/releases/download/v1.1.1
+u=https://github.com/KNT048/vedette/releases/download/v1.1.2
 for f in vedette.env compose.yaml compose.sensors.yaml compose.syslog.yaml; do curl -fsSLO "$u/$f" && curl -fsSLO "$u/$f.minisig" || { echo "download failed: $f"; break; }; done
-for f in vedette.env compose.yaml compose.sensors.yaml compose.syslog.yaml; do [ "$(minisign -VQm "$f" -p vedette.pub)" = "file:$f version:1.1.1" ] && echo "$f ok" || { echo "$f FAILED: stop"; break; }; done
+for f in vedette.env compose.yaml compose.sensors.yaml compose.syslog.yaml; do [ "$(minisign -VQm "$f" -p vedette.pub)" = "file:$f version:1.1.2" ] && echo "$f ok" || { echo "$f FAILED: stop"; break; }; done
 for s in core sensor scan; do cosign verify --key cosign.pub --insecure-ignore-tlog=true "$(sed -n "s/^VEDETTE_$(echo $s | tr a-z A-Z)_IMAGE=//p" vedette.env)" >/dev/null && echo "$s ok" || { echo "$s FAILED: stop"; break; }; done
 ```
 

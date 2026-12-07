@@ -12,7 +12,7 @@ The account of a Keychain entry is the maintainer's macOS user name (`$USER`). E
 
 ## Public keys
 
-These are the minisign public keys compiled into Vedette 1.0.0 and 1.1.1. Use the key in use to check a file you downloaded from a release
+These are the minisign public keys compiled into Vedette 1.0.0, 1.1.1 and 1.1.2. Use the key in use to check a file you downloaded from a release
 (`minisign -Vm <file> -P <key>`); the README shows it for `install.sh`.
 
 | Key | ID | Public key |

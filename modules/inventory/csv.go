@@ -202,11 +202,11 @@ func (s *Service) Import(ctx context.Context, actor, filename, text string) (Imp
 	// Everything that costs CPU (parsing, the catalog search) happens here, before the write transaction: the
 	// single writer must never wait on a hostile file (SYS-6).
 	type row struct {
-		line       int
-		err        string // "" = the row passed the checks that need no database
-		a          addChecked
-		kind       string
-		note       string // a word on a row that is added
+		line int
+		err  string // "" = the row passed the checks that need no database
+		a    addChecked
+		kind string
+		note string // a word on a row that is added
 	}
 	rows := make([]row, 0, len(data))
 	for i, cells := range data {

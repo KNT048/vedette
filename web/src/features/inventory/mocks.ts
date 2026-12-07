@@ -606,7 +606,7 @@ function createManual(entry: CatalogEntry | null, o: { version?: string; name?: 
 /** The products and versions a person declared on the device, for the export's last two columns ("; " between several; versions only when one is given). */
 const declaredOf = (a: Asset): [string, string] => {
   const s = a.software.filter((x) => x.source === 'manual' && !x.not_installed)
-  return [s.map((x) => `${x.vendor} ${x.product}`.trim()).join('; '), s.some((x) => x.version) ? s.map((x) => x.version ?? '').join('; ') : '']
+  return [s.map((x) => `${x.vendor} ${x.product}`.trim().replaceAll(';', ',')).join('; '), s.some((x) => x.version) ? s.map((x) => x.version ?? '').join('; ') : '']
 }
 /** As exportProducts in Go: the first product the catalog finds is the device's, the others are added beside it; one it does not find, or a bad version, is left out with a note. */
 function exportProducts(productCell: string, versionCell: string) {
@@ -621,8 +621,8 @@ function exportProducts(productCell: string, versionCell: string) {
     const e = [...p].length <= 64 ? findCatalog(p) : undefined
     if (!e) notes.push(`Added without "${p.slice(0, 40)}": it is not in the product list. Add it on the device page.`)
     else if (v && !VERSION_RE.test(v)) notes.push(`Added without "${p.slice(0, 40)}": its version "${v.slice(0, 20)}" is not a version. Add it on the device page.`)
-    else if (seen.has(e.id)) return
-    else if (!main) { main = p; mainVersion = v; seen.add(e.id) } else { also.push({ entry: e, version: v }); seen.add(e.id) }
+    else if (seen.has(`${e.id}|${v}`)) return
+    else if (!main) { main = p; mainVersion = v; seen.add(`${e.id}|${v}`) } else { also.push({ entry: e, version: v }); seen.add(`${e.id}|${v}`) }
   })
   return { main, mainVersion, also, notes }
 }
@@ -1525,6 +1525,7 @@ export const handlers = [
     const seenIps = new Set<string>()
     // as noIPKey in Go: a device without an IP is told apart by its host name, else the name a person gave it, else its product
     const seenNoIp = new Set<string>()
+    let declaredCount = 0
     const noIp = new Set(allAssets().filter((a) => !hasIp(a)).flatMap((a) => a.hostname ? [`name:${a.hostname.toLowerCase()}`] : a.name ? [`user:${a.name.toLowerCase()}`] : a.software.map((x) => `product:${`${x.vendor}|${x.product}`.toLowerCase()}`)))
     data.forEach((cells, i) => {
       const line = hi + i + 2
@@ -1536,6 +1537,12 @@ export const handlers = [
       if (shape) return err(shape)
       const cell = (k: string) => (cells[header.indexOf(k)] ?? '').trim().replace(/^'(?=[=+\-@])/, '')
       const declared = isExport && header.includes('product') ? exportProducts(cell('product'), cell('version')) : null
+      if (declared) {
+        const room = Math.max(MAX_IMPORT_ROWS * 2 - declaredCount, 0)
+        if (declared.also.length > room) { declared.also = declared.also.slice(0, room); declared.notes.push('Added with only some of its products: the file declares too many. Add the others on the device page.') }
+        declaredCount += declared.also.length
+        if (!declared.main && declared.notes.length && !cell('name') && !cell('name_in_vedette') && !cell('ip')) return err(declared.notes[0]!.replace('Added without', 'Not added:'))
+      }
       const get = (k: string) => declared && k === 'product' ? declared.main : declared && k === 'version' ? declared.mainVersion : cell(k)
       const notes = declared?.notes ?? []
       // an export made before it had a product column: the product a person declared is only in the software column

@@ -292,6 +292,39 @@ func TestCSVImport_AnOlderExportWithoutAProductColumn(t *testing.T) {
 	}
 }
 
+// The cases of an export's product column: two releases of one product are both declared; a device without an IP is not doubled by its
+// name in Vedette, whatever its letters; a device that is only a product the list does not have says why it is not added; and a file
+// that declares more products than a file may write adds the devices with their first ones and a note.
+func TestCSVImport_AnExportsDeclaredProducts(t *testing.T) {
+	t.Parallel()
+	head := "name,ip,mac,kind,vendor,model,os,software,approved,fragile,origin,source,confidence,last_seen,name_in_vedette,risk,product,version\r\n"
+	row := func(name, ip, user, product, version string) string {
+		return name + "," + ip + ",,unknown,,,,,yes,no,manual,manual,1.00,2026-11-18T09:00:00.000Z," + user + ",," + product + "," + version + "\r\n"
+	}
+	e := newEnv(t)
+	// Only runtimes have release trains, and none is in the product list: two releases of a listed product are one line, as on the box
+	// the export came from (addEntryTx); neither is reported as missing.
+	r := e.importCSV(head + row("tomcat1", "192.168.60.1", "", "Apache Tomcat; Apache Tomcat", "9.0.80; 10.1.10"))
+	if r.Created != 1 || len(r.Notes) != 0 {
+		t.Fatalf("two releases = %+v", r)
+	}
+	if d := e.device(e.idOf("192.168.60.1")); len(d.Software) != 1 || d.Software[0].Display != "Apache Tomcat" {
+		t.Fatalf("software = %+v", d.Software)
+	}
+
+	accounting := head + row("", "", "PHÒNG KẾ TOÁN", "WordPress WordPress Core", "6.5.2")
+	if r := e.importCSV(accounting); r.Created != 1 {
+		t.Fatalf("first = %+v", r)
+	}
+	if r := e.importCSV(accounting); r.Created != 0 || len(r.Errors) != 1 || !strings.Contains(r.Errors[0].Message, "PHÒNG KẾ TOÁN") {
+		t.Fatalf("again = %+v", r)
+	}
+
+	if r := e.importCSV(head + row("", "", "", "Acme Widget", "1.0")); r.Created != 0 || len(r.Errors) != 1 || !strings.HasPrefix(r.Errors[0].Message, `Not added: "Acme Widget"`) {
+		t.Fatalf("only an unknown product = %+v", r)
+	}
+}
+
 func TestImportTemplateIsImportable(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)

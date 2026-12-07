@@ -139,8 +139,12 @@ var exportOnly = []string{"origin", "last_seen"}
 // declaredSep separates the products a person declared on a device in the export's product and version columns.
 const declaredSep = "; "
 
-// maxDeclared caps the declared products read from one row of an export: each costs a catalog search.
-const maxDeclared = 20
+// maxDeclared caps the declared products read from one row of an export (each costs a catalog search), maxDeclaredFile those added
+// from one file (each is a write in the single write transaction, SYS-6: twice the devices a file may hold).
+const (
+	maxDeclared     = 20
+	maxDeclaredFile = 2 * MaxImportRows
+)
 
 // exportProducts reads the product and version columns of an export row: the first product the catalog finds is the device's (main,
 // for prepareRow), the others are added beside it (also). A product the catalog does not find, or a version that is not one, is
@@ -152,7 +156,11 @@ func exportProducts(cat *Catalog, productCell, versionCell string) (main, mainVe
 		notes = append(notes, fmt.Sprintf("Added with its first %d products only. Add the others on the device page.", maxDeclared))
 		products = products[:maxDeclared]
 	}
-	seen := map[*catEntry]bool{}
+	type key struct {
+		e *catEntry
+		v string
+	}
+	seen := map[key]bool{} // a product twice is two of its releases (PHP 8.2 and 7.4): only the same release twice is one
 	for i, p := range products {
 		p = strings.TrimSpace(p)
 		v := ""
@@ -171,11 +179,11 @@ func exportProducts(cat *Catalog, productCell, versionCell string) (main, mainVe
 			notes = append(notes, fmt.Sprintf(`Added without "%s": it is not in the product list. Add it on the device page.`, clip(p, 40)))
 		case v != "" && !versionRE.MatchString(v):
 			notes = append(notes, fmt.Sprintf(`Added without "%s": its version "%s" is not a version. Add it on the device page.`, clip(p, 40), clip(v, 20)))
-		case seen[e]:
+		case seen[key{e, v}]:
 		case main == "":
-			main, mainVersion, seen[e] = p, v, true
+			main, mainVersion, seen[key{e, v}] = p, v, true
 		default:
-			also, seen[e] = append(also, alsoEntry{entry: e, version: v}), true
+			also, seen[key{e, v}] = append(also, alsoEntry{entry: e, version: v}), true
 		}
 	}
 	return main, mainVersion, also, notes
@@ -257,6 +265,7 @@ func (s *Service) Import(ctx context.Context, actor, filename, text string) (Imp
 		notes []string // words on a row that is added
 	}
 	rows := make([]row, 0, len(data))
+	declared := 0 // the declared products of an export added beside a device's first, across the file (maxDeclaredFile)
 	for i, cells := range data {
 		if problems[hi+1+i] == "" && !anyText(cells) {
 			continue
@@ -288,7 +297,18 @@ func (s *Service) Import(ctx context.Context, actor, filename, text string) (Imp
 		var also []alsoEntry
 		if export && hasProduct {
 			main, mainVersion, more, notes := exportProducts(cat, get("product"), get("version"))
+			if room := maxDeclaredFile - declared; len(more) > room {
+				more = more[:max(room, 0)]
+				notes = append(notes, "Added with only some of its products: the file declares too many. Add the others on the device page.")
+			}
+			declared += len(more)
 			also, r.notes = more, notes
+			if main == "" && len(notes) > 0 && get("name") == "" && get("name_in_vedette") == "" && get("ip") == "" {
+				// a device that is only a product the list does not have: there is nothing to add, and the note says why
+				r.err = strings.Replace(notes[0], "Added without", "Not added:", 1)
+				rows = append(rows, r)
+				continue
+			}
 			cell := get
 			get = func(k string) string {
 				switch k {
@@ -480,10 +500,12 @@ func noIPKey(a addChecked) (key, what string) {
 	return "", ""
 }
 
+// devicesWithoutIP keys the devices without an IP as noIPKey does. SQLite's lower() folds ASCII only ("PHÒNG" stays "phÒng"): the
+// values are lowered here, as noIPKey lowers the file's.
 func devicesWithoutIP(ctx context.Context, q querier) (map[string]bool, error) {
-	rows, err := q.QueryContext(ctx, `SELECT 'name:' || lower(hostname) FROM inv_asset WHERE ip IS NULL AND hostname IS NOT NULL
-		UNION SELECT 'user:' || lower(user_name) FROM inv_asset WHERE ip IS NULL AND hostname IS NULL AND user_name IS NOT NULL
-		UNION SELECT 'product:' || lower(s.vendor || '|' || s.product) FROM inv_software s JOIN inv_asset a ON a.id = s.asset_id
+	rows, err := q.QueryContext(ctx, `SELECT 'name:' || hostname FROM inv_asset WHERE ip IS NULL AND hostname IS NOT NULL
+		UNION SELECT 'user:' || user_name FROM inv_asset WHERE ip IS NULL AND hostname IS NULL AND user_name IS NOT NULL
+		UNION SELECT 'product:' || s.vendor || '|' || s.product FROM inv_software s JOIN inv_asset a ON a.id = s.asset_id
 			WHERE a.ip IS NULL AND a.hostname IS NULL AND a.user_name IS NULL`)
 	if err != nil {
 		return nil, fmt.Errorf("inventory: read names: %w", err)
@@ -495,7 +517,7 @@ func devicesWithoutIP(ctx context.Context, q querier) (map[string]bool, error) {
 		if err := rows.Scan(&n); err != nil {
 			return nil, fmt.Errorf("inventory: read names: %w", err)
 		}
-		out[n] = true
+		out[strings.ToLower(n)] = true
 	}
 	return out, rows.Err()
 }
@@ -532,7 +554,8 @@ func (s *Service) ExportCSV(ctx context.Context, actor string, f DeviceFilter) (
 		anyVersion := false
 		for _, x := range d.Software {
 			if x.live && !x.NotInstalled { // a person's line in use; its version only when it is the person's (a source may read the release)
-				products = append(products, strings.TrimSpace(x.Vendor+" "+x.Product))
+				// a typed name may hold ";", which separates the products: it would shift every version after it
+				products = append(products, strings.ReplaceAll(strings.TrimSpace(x.Vendor+" "+x.Product), ";", ","))
 				v := ""
 				if x.Source == sourceManual && x.Version != nil {
 					v, anyVersion = *x.Version, true

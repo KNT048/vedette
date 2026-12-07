@@ -27,9 +27,10 @@ wherever it comes from; TLS only protects the transfer.
   channel of the release it was installed from until an administrator chooses one; after that it never changes channel by itself.
 - **From 0.1.x to 1.x**: a box on 0.1.1 or later that follows `beta` is not offered the 1.x releases. An administrator sets Settings → Updates
   → Settings → Software channel to Stable, then presses Check for Vedette releases on the Vedette tab (Check and install new releases
-  in automatic mode) and installs the newest stable release (1.1.1 since 2026-12-04). On 0.1.1 to 0.1.8 the page has no tabs: Software channel is under Channel and update
+  in automatic mode) and installs the newest stable release (1.1.2 since 2026-12-07). On 0.1.1 to 0.1.8 the page has no tabs: Software channel is under Channel and update
   method.
   1.0.0 and 1.1.1 are marked `rollback.safe=false`: rolling it back restores the database backup taken just before the update (see Rollback).
+  1.1.2 is marked `rollback.safe=true` from 1.1.1: it only adds tables, so a rollback to 1.1.1 keeps the data written after the update.
 - **Rollout**: each channel of the index names a rollout percentage; a box is offered the release, by hand or automatically, only when
   its cohort is inside it. Until then the Updates page says the box is not in the rollout yet.
 - **Mode**: manual (the default: the page offers the release and asks before it starts) or automatic (installs inside the maintenance

@@ -4,6 +4,32 @@ All notable changes to Vedette are recorded here. Format: [Keep a Changelog](htt
 
 ## [Unreleased]
 
+## [1.1.2] - 2026-12-07
+
+Published on the stable channel. A reliability and speed release: no new screens. Boxes on 1.0.0 or 1.1.1 update in place from Settings → Updates.
+
+### Upgrade notes
+- Boxes on 1.0.0 and 1.1.1 are offered 1.1.2 under Settings → Updates. Boxes that follow the beta channel move to Stable first (Settings → Updates → Settings → Software channel → Stable).
+- The update only adds tables to the database. Rolling back from 1.1.2 to 1.1.1 keeps the data written after the update; a rollback to 1.0.0 restores the database backup taken just before the update.
+
+### Changed
+- Events that have a lasting effect (an exploited-vulnerability alert, a To review item, a device match, a response trigger, a SIEM record) are written to the database with the change that caused them, and each reader works through them from its own saved place. A busy database, a slow reader or a stop at the wrong moment no longer loses an alert, and a restart does not send a notice twice.
+- Matching a device reuses the vulnerability data it shares with every other device instead of reading it again for each device. On a 54-device box the full match after a feed refresh went from about 106 s to 33 s, and the full match at startup from 67 s to 46 s.
+- OpenVAS is sized from measurements: it asks for 30 GB of free disk, allows about 45 minutes for its first test load, and gvmd's memory limit is 3.5 GB (at 2 GB it was stopped for lack of memory while reloading its tests).
+- ZAP findings from a rule written for one CVE carry that CVE when ZAP's confidence is medium or higher, so they raise the exploited-vulnerability alert.
+- The Sensors page shows packets the kernel dropped before the passive sensor read them, and the sensor no longer copies the box's own outgoing traffic.
+- Deleting a device deletes its software history as well.
+
+### Removed
+- API routes the web interface no longer used: 13 older exposure target and scan routes, `GET /findings/input` and `POST /findings/possible/confirm`.
+
+### Fixed
+- A failed restore or a failed core update puts back the exact database core was stopped with. Before, a copy taken minutes earlier could be put back, losing the writes made since and sending alerts again.
+- A run (scan, feed pull, match) always records how it really ended, so a lane is never left held by a run that nothing executes.
+- A scan exclusion added in its dialog is stored at once.
+- The comparison of the box's public services with the vulnerability data always uses the current data; before, it could use data from before the last feed refresh.
+- A product's first version range from a feed refresh is seen at once; before, it was missed until the exploited-vulnerability list next changed.
+
 ## [1.1.1] - 2026-12-04
 
 Published on the stable channel. Boxes on 1.0.0 update in place from Settings → Updates. 1.1.0 was tagged but never published: its build stopped at the vulnerability check of the release images, so 1.1.1 is the first release of the 1.1 line and carries everything below.

@@ -256,7 +256,7 @@ detail is in its doc comment.
   `kev:<vendor>:<product>`. An exploited-list name a curated product covers is that product's entry (its id still finds it). A product
   typed by hand is the exact exploited-list pair, else the curated or catalogue product of that name, else its own key: never every
   product of its vendor.
-- **INV-13** CSV import: at most 200 KB and 500 rows; bad rows are reported by number and valid rows still added.
+- **INV-13** CSV import: at most 200 KB and 500 rows; bad rows are reported by number and valid rows still added. A Vedette export (a header with origin and last_seen) imports back whole: its product and version columns are the products a person declared on the device (`; ` between several), each added again; one the product list does not have leaves the device added with a note; its software column (what the sources read) is never read as a product; a row of it with only an IP is a device. A device without an IP is not doubled by importing the same file again: it is told apart by its host name, else the name a person gave it, else its product.
 - **INV-14** `AddManualDevice` runs inside the caller's transaction (feeds); its events are written in that transaction (the event
   log, core/events): announced when it commits, never when it rolls back. So are `SetupScope`'s (core's setup) and `SaveChecks`'s (scan).
 - **INV-18, INV-19, INV-21** Readers that other modules use to decide (`DevicesOfKind`, `AssetIDs`, `AddressInUse`, `AddressMap`,

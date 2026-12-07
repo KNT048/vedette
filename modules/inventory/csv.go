@@ -13,6 +13,7 @@ import (
 
 	"github.com/knt048/vedette/content/devicetypes"
 	"github.com/knt048/vedette/core/localnet"
+	"github.com/knt048/vedette/core/productid"
 )
 
 // ImportError is one rejected row, by row number (INV-13).
@@ -26,7 +27,8 @@ type ImportResult struct {
 	Created int           `json:"created"`
 	Skipped int           `json:"skipped"`
 	Errors  []ImportError `json:"errors"`
-	// Notes are rows that were added but need a word: a public IP, or an IP outside the saved network ranges.
+	// Notes are rows that were added but need a word: a public IP, an IP outside the saved network ranges, or a device added by hand
+	// that an older export lists without its product.
 	Notes []ImportError `json:"notes"`
 }
 
@@ -129,6 +131,65 @@ var headerAlias = map[string]string{
 	"ip_address": "ip", "address": "ip", "product_name": "product", "ver": "version", "type": "kind", "device_type": "kind",
 }
 
+// exportOnly are columns only Vedette's own export writes (ExportCSV): a header with all of them is an export. Its software column
+// lists what the sources read (hundreds of packages on an agent's machine, read again when the sources read the device), never the
+// product a person declared (its product and version columns, declaredSep between several); and a row of it with only an IP is a
+// device the network found and no one named.
+var exportOnly = []string{"origin", "last_seen"}
+
+// declaredSep separates the products a person declared on a device in the export's product and version columns.
+const declaredSep = "; "
+
+// maxDeclared caps the declared products read from one row of an export (each costs a catalog search), maxDeclaredFile those added
+// from one file (each is a write in the single write transaction, SYS-6: twice the devices a file may hold).
+const (
+	maxDeclared     = 20
+	maxDeclaredFile = 2 * MaxImportRows
+)
+
+// exportProducts reads the product and version columns of an export row: the first product the catalog finds is the device's (main,
+// for prepareRow), the others are added beside it (also). A product the catalog does not find, or a version that is not one, is
+// left out with a note: the device is still added, as the export holds it.
+func exportProducts(cat *Catalog, productCell, versionCell string) (main, mainVersion string, also []alsoEntry, notes []string) {
+	// split at ";" (a cell's trailing spaces are trimmed, so the last separator of "7.2.5; " is ";")
+	products, versions := strings.Split(productCell, ";"), strings.Split(versionCell, ";")
+	if len(products) > maxDeclared {
+		notes = append(notes, fmt.Sprintf("Added with its first %d products only. Add the others on the device page.", maxDeclared))
+		products = products[:maxDeclared]
+	}
+	type key struct {
+		e *catEntry
+		v string
+	}
+	seen := map[key]bool{} // a product twice is two of its releases (PHP 8.2 and 7.4): only the same release twice is one
+	for i, p := range products {
+		p = strings.TrimSpace(p)
+		v := ""
+		if i < len(versions) {
+			v = strings.TrimSpace(versions[i])
+		}
+		if p == "" {
+			continue
+		}
+		var e *catEntry
+		if utf8.RuneCountInString(p) <= maxLabel {
+			e = cat.find(p)
+		}
+		switch {
+		case e == nil:
+			notes = append(notes, fmt.Sprintf(`Added without "%s": it is not in the product list. Add it on the device page.`, clip(p, 40)))
+		case v != "" && !versionRE.MatchString(v):
+			notes = append(notes, fmt.Sprintf(`Added without "%s": its version "%s" is not a version. Add it on the device page.`, clip(p, 40), clip(v, 20)))
+		case seen[key{e, v}]:
+		case main == "":
+			main, mainVersion, seen[key{e, v}] = p, v, true
+		default:
+			also, seen[key{e, v}] = append(also, alsoEntry{entry: e, version: v}), true
+		}
+	}
+	return main, mainVersion, also, notes
+}
+
 // parseKind reads a type the way a person writes it: its id, the label the interface shows ("Wi-Fi (AP)", "IP phone") or one of its
 // aliases ("camera_recorder", "notebook"), without case or accents. "" when it is none.
 func parseKind(text string) string {
@@ -163,9 +224,13 @@ func (s *Service) Import(ctx context.Context, actor, filename, text string) (Imp
 	}
 	header := make([]string, len(table[hi]))
 	hasName, hasProduct := false, false
+	export := true
+	for _, k := range exportOnly {
+		export = export && slices.ContainsFunc(table[hi], func(h string) bool { return foldKey(h) == k })
+	}
 	for i, h := range table[hi] {
 		k := foldKey(h)
-		if a, ok := headerAlias[k]; ok {
+		if a, ok := headerAlias[k]; ok && (!export || k != "software") {
 			k = a
 		}
 		header[i] = k
@@ -194,12 +259,14 @@ func (s *Service) Import(ctx context.Context, actor, filename, text string) (Imp
 	// Everything that costs CPU (parsing, the catalog search) happens here, before the write transaction: the
 	// single writer must never wait on a hostile file (SYS-6).
 	type row struct {
-		line int
-		err  string // "" = the row passed the checks that need no database
-		a    addChecked
-		kind string
+		line  int
+		err   string // "" = the row passed the checks that need no database
+		a     addChecked
+		kind  string
+		notes []string // words on a row that is added
 	}
 	rows := make([]row, 0, len(data))
+	declared := 0 // the declared products of an export added beside a device's first, across the file (maxDeclaredFile)
 	for i, cells := range data {
 		if problems[hi+1+i] == "" && !anyText(cells) {
 			continue
@@ -228,18 +295,50 @@ func (s *Service) Import(ctx context.Context, actor, filename, text string) (Imp
 			}
 			return ""
 		}
-		r.err, r.a, r.kind = prepareRow(cat, get)
+		var also []alsoEntry
+		if export && hasProduct {
+			main, mainVersion, more, notes := exportProducts(cat, get("product"), get("version"))
+			if room := maxDeclaredFile - declared; len(more) > room {
+				more = more[:max(room, 0)]
+				notes = append(notes, "Added with only some of its products: the file declares too many. Add the others on the device page.")
+			}
+			declared += len(more)
+			also, r.notes = more, notes
+			if main == "" && len(notes) > 0 && get("name") == "" && get("name_in_vedette") == "" && get("ip") == "" {
+				// a device that is only a product the list does not have: there is nothing to add, and the note says why
+				r.err = strings.Replace(notes[0], "Added without", "Not added:", 1)
+				rows = append(rows, r)
+				continue
+			}
+			cell := get
+			get = func(k string) string {
+				switch k {
+				case "product":
+					return main
+				case "version":
+					return mainVersion
+				}
+				return cell(k)
+			}
+		}
+		if export && !hasProduct && get("origin") == "manual" && get("software") != "" {
+			// an export made before it had a product column: the product a person declared is only in the software column, among
+			// what the sources read
+			r.notes = append(r.notes, "Added without its product: this export has no product column. Add the product on the device page.")
+		}
+		r.err, r.a, r.kind = prepareRow(cat, get, export)
+		r.a.also = also
 		rows = append(rows, r)
 	}
 
 	res := ImportResult{Errors: []ImportError{}, Notes: []ImportError{}}
 	err = s.write(ctx, func(tx *sql.Tx, o *outbox) error {
 		res = ImportResult{Errors: []ImportError{}, Notes: []ImportError{}} // the transaction body must be safe to start from scratch
-		noIPNames, err := namesWithoutIP(ctx, tx)
+		noIP, err := devicesWithoutIP(ctx, tx)
 		if err != nil {
 			return err
 		}
-		seenIPs, seenNames := map[string]bool{}, map[string]bool{}
+		seenIPs, seenNoIP := map[string]bool{}, map[string]bool{}
 		for _, r := range rows {
 			rowErr := func(msg string) {
 				res.Errors = append(res.Errors, ImportError{Line: r.line, Message: msg})
@@ -262,19 +361,22 @@ func (s *Service) Import(ctx context.Context, actor, filename, text string) (Imp
 					rowErr(fmt.Sprintf("IP %s is already in the list (%s). Open that device instead of adding a new one.", a.ip, owner))
 					continue
 				}
-			} else if a.name != "" {
-				// Importing a file just exported: a device without an IP must not be doubled.
-				key := strings.ToLower(a.name)
-				if noIPNames[key] || seenNames[key] {
-					rowErr(fmt.Sprintf(`A device named "%s" (no IP yet) is already in the list. Add an IP to this row if it is a different device.`, clip(a.name, 40)))
+			} else if key, what := noIPKey(a); key != "" {
+				// Importing a file just exported: a device without an IP must not be doubled (by its host name, else the name a person
+				// gave it, else its product when it is only a product).
+				if noIP[key] || seenNoIP[key] {
+					rowErr(fmt.Sprintf(`A device %s (no IP yet) is already in the list. Add an IP to this row if it is a different device.`, what))
 					continue
 				}
-				seenNames[key] = true
+				seenNoIP[key] = true
 			}
 			if _, err := s.createManual(ctx, tx, o, actor, a, r.kind); err != nil {
 				return err
 			}
 			res.Created++
+			for _, n := range r.notes {
+				res.Notes = append(res.Notes, ImportError{Line: r.line, Message: n})
+			}
 			if note := ipNote(st, a.ip); note != "" {
 				res.Notes = append(res.Notes, ImportError{Line: r.line, Message: note})
 			}
@@ -294,7 +396,7 @@ func (s *Service) Import(ctx context.Context, actor, filename, text string) (Imp
 // prepareRow runs the checks of one CSV row that need no database. It returns the message of the first problem,
 // or the declaration to create. A product cell longer than a label (64 characters) is refused before the
 // catalog is searched (INV-4 limit; the search costs time in proportion to the words).
-func prepareRow(cat *Catalog, get func(string) string) (msg string, a addChecked, kind string) {
+func prepareRow(cat *Catalog, get func(string) string, export bool) (msg string, a addChecked, kind string) {
 	productText := get("product")
 	var entry *catEntry
 	if productText != "" {
@@ -309,7 +411,7 @@ func prepareRow(cat *Catalog, get func(string) string) (msg string, a addChecked
 			return fmt.Sprintf(`Product "%s" not recognised. Use a name from the product list of "Add device", for example FortiGate, Synology, WordPress.`, clip(productText, 40)), a, ""
 		}
 	}
-	if productText == "" && get("name") == "" && get("name_in_vedette") == "" {
+	if productText == "" && get("name") == "" && get("name_in_vedette") == "" && (!export || get("ip") == "") {
 		return "This row has neither name nor product. At least one is needed.", a, ""
 	}
 	if kindText := get("kind"); kindText != "" {
@@ -385,8 +487,27 @@ func anyText(cells []string) bool {
 	return false
 }
 
-func namesWithoutIP(ctx context.Context, q querier) (map[string]bool, error) {
-	rows, err := q.QueryContext(ctx, `SELECT lower(hostname) FROM inv_asset WHERE ip IS NULL AND hostname IS NOT NULL`)
+// noIPKey is what tells a device without an IP apart, as devicesWithoutIP keys it: its host name, else the name a person gave it, else
+// its product when it is only a product; and how a message names it. "" when the row has none of them.
+func noIPKey(a addChecked) (key, what string) {
+	switch {
+	case a.name != "":
+		return "name:" + strings.ToLower(a.name), fmt.Sprintf(`named "%s"`, clip(a.name, 40))
+	case a.userName != "":
+		return "user:" + strings.ToLower(a.userName), fmt.Sprintf(`named "%s"`, clip(a.userName, 40))
+	case a.entry != nil:
+		return "product:" + productid.Key(a.entry.vendor, a.entry.product), fmt.Sprintf(`with only "%s"`, clip(a.entry.display, 40))
+	}
+	return "", ""
+}
+
+// devicesWithoutIP keys the devices without an IP as noIPKey does. SQLite's lower() folds ASCII only ("PHÒNG" stays "phÒng"): the
+// values are lowered here, as noIPKey lowers the file's.
+func devicesWithoutIP(ctx context.Context, q querier) (map[string]bool, error) {
+	rows, err := q.QueryContext(ctx, `SELECT 'name:' || hostname FROM inv_asset WHERE ip IS NULL AND hostname IS NOT NULL
+		UNION SELECT 'user:' || user_name FROM inv_asset WHERE ip IS NULL AND hostname IS NULL AND user_name IS NOT NULL
+		UNION SELECT 'product:' || s.product_key FROM inv_software s JOIN inv_asset a ON a.id = s.asset_id
+			WHERE a.ip IS NULL AND a.hostname IS NULL AND a.user_name IS NULL`)
 	if err != nil {
 		return nil, fmt.Errorf("inventory: read names: %w", err)
 	}
@@ -397,7 +518,7 @@ func namesWithoutIP(ctx context.Context, q querier) (map[string]bool, error) {
 		if err := rows.Scan(&n); err != nil {
 			return nil, fmt.Errorf("inventory: read names: %w", err)
 		}
-		out[n] = true
+		out[strings.ToLower(n)] = true
 	}
 	return out, rows.Err()
 }
@@ -423,13 +544,25 @@ func (s *Service) ExportCSV(ctx context.Context, actor string, f DeviceFilter) (
 	var b strings.Builder
 	b.WriteString(bom)
 	// name is the host name (seen on the network, or typed when the device was added); name_in_vedette the name a person gave it.
-	// Import reads both back the same way.
-	b.WriteString("name,ip,mac,kind,vendor,model,os,software,approved,fragile,origin,source,confidence,last_seen,name_in_vedette,risk\r\n")
+	// Import reads both back the same way. product and version are the products a person declared on the device (its lines in use
+	// that are a person's, declaredSep between them; a version only where it is the person's): what an import adds again; software
+	// is everything read, for people.
+	b.WriteString("name,ip,mac,kind,vendor,model,os,software,approved,fragile,origin,source,confidence,last_seen,name_in_vedette,risk,product,version\r\n")
 	for i := range items {
 		d := &items[i]
 		sum := d.Summary
-		var sw []string
+		var sw, products, versions []string
+		anyVersion := false
 		for _, x := range d.Software {
+			if x.live && !x.NotInstalled { // a person's line in use; its version only when it is the person's (a source may read the release)
+				// a typed name may hold ";", which separates the products: it would shift every version after it
+				products = append(products, strings.ReplaceAll(strings.TrimSpace(x.Vendor+" "+x.Product), ";", ","))
+				v := ""
+				if x.Source == sourceManual && x.Version != nil {
+					v, anyVersion = *x.Version, true
+				}
+				versions = append(versions, v)
+			}
 			t := x.Display
 			if x.Version != nil {
 				t += " " + *x.Version
@@ -447,7 +580,11 @@ func (s *Service) ExportCSV(ctx context.Context, actor string, f DeviceFilter) (
 		if sum != nil {
 			src, conf = sum.Source, strconv.FormatFloat(sum.Confidence, 'f', 2, 64)
 		}
-		cells := []string{deref(d.Hostname), ip, deref(d.MAC), d.Kind, obsValue(d.Vendor), obsValue(d.Model), obsValue(d.OS), strings.Join(sw, "; "), yesNo(d.Approved), yesNo(d.Fragile), d.Origin, src, conf, d.LastSeen, deref(d.UserName), riskWords(d.Risk)}
+		product, version := strings.Join(products, declaredSep), ""
+		if anyVersion {
+			version = strings.Join(versions, declaredSep)
+		}
+		cells := []string{deref(d.Hostname), ip, deref(d.MAC), d.Kind, obsValue(d.Vendor), obsValue(d.Model), obsValue(d.OS), strings.Join(sw, "; "), yesNo(d.Approved), yesNo(d.Fragile), d.Origin, src, conf, d.LastSeen, deref(d.UserName), riskWords(d.Risk), product, version}
 		for j, c := range cells {
 			if j > 0 {
 				b.WriteByte(',')

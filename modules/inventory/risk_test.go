@@ -229,10 +229,10 @@ func TestContract_TheCSVHasTheRisk(t *testing.T) {
 	}
 	raw, _ := io.ReadAll(rd)
 	lines := strings.Split(strings.TrimPrefix(string(raw), "\ufeff"), "\r\n")
-	if !strings.HasSuffix(lines[0], ",risk") {
+	if !strings.HasSuffix(lines[0], ",risk,product,version") {
 		t.Fatalf("header = %q", lines[0])
 	}
-	want := map[string]string{"10.142.0.10": ",2 exploited", "10.142.0.11": ",Update recommended", "10.142.0.12": ","}
+	want := map[string]string{"10.142.0.10": ",2 exploited,,", "10.142.0.11": ",Update recommended,,", "10.142.0.12": ",,,"}
 	for _, l := range lines[1:] {
 		for ip, end := range want {
 			if strings.Contains(l, ","+ip+",") && !strings.HasSuffix(l, end) {

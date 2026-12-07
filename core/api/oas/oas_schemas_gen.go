@@ -165800,7 +165800,8 @@ func (s *InventoryPostInventoryDevicesReq) SetVersion(val OptString) {
 type InventoryPostInventoryImportOK struct {
 	Created int                                        `json:"created"`
 	Errors  []InventoryPostInventoryImportOKErrorsItem `json:"errors"`
-	// Rows that were added but need a word: a public IP, or an IP outside the saved network ranges.
+	// Rows that were added but need a word: a public IP, an IP outside the saved network ranges, or a
+	// device added by hand that an older export lists without its product.
 	Notes   []InventoryPostInventoryImportOKNotesItem `json:"notes"`
 	Skipped int                                       `json:"skipped"`
 }

@@ -588,7 +588,7 @@ function mergeRefusal(into: string, from: string[], request: Request) {
 }
 const notFound = (_request?: Request) => fail(404, 'not_found', 'No such device. It may have been removed; go back to the list to see the remaining devices.')
 
-function createManual(entry: CatalogEntry | null, o: { version?: string; name?: string; ip?: string; kind?: AssetKind; userName?: string }): Asset {
+function createManual(entry: CatalogEntry | null, o: { version?: string; name?: string; ip?: string; kind?: AssetKind; userName?: string; also?: { entry: CatalogEntry; version: string }[] }): Asset {
   const now = nowIso()
   const suggested = o.kind ?? entry?.kind ?? 'unknown'
   // A product with neither an IP nor a name is only a product ("(no device)"): no computer type for it; an appliance keeps its type.
@@ -597,11 +597,34 @@ function createManual(entry: CatalogEntry | null, o: { version?: string; name?: 
     id: newId('a'), site: 'hq', ip: o.ip || '—', mac: null, hostname: o.name || null, name: o.userName || null, kind,
     vendor: entry ? { value: entry.vendor, source: 'manual', confidence: 1, seen_at: now } : null,
     model: null, os: null, services: [], first_seen: now, last_seen: now, approved: true, fragile: policyFragile(kind), origin: 'manual',
-    software: entry ? [{ ...softwareOf(entry, o.version), set_at: now }] : [],
+    software: entry ? [{ entry, version: o.version }, ...(o.also ?? [])].map((x) => ({ ...softwareOf(x.entry, x.version), set_at: now })) : [],
   }
   assetsStore.update((l) => [a, ...l])
   matchAssetToKev(a.id)
   return a
+}
+/** The products and versions a person declared on the device, for the export's last two columns ("; " between several; versions only when one is given). */
+const declaredOf = (a: Asset): [string, string] => {
+  const s = a.software.filter((x) => x.source === 'manual' && !x.not_installed)
+  return [s.map((x) => `${x.vendor} ${x.product}`.trim().replaceAll(';', ',')).join('; '), s.some((x) => x.version) ? s.map((x) => x.version ?? '').join('; ') : '']
+}
+/** As exportProducts in Go: the first product the catalog finds is the device's, the others are added beside it; one it does not find, or a bad version, is left out with a note. */
+function exportProducts(productCell: string, versionCell: string) {
+  const products = productCell.split(';').slice(0, 20), versions = versionCell.split(';')
+  const notes: string[] = productCell.split(';').length > 20 ? ['Added with its first 20 products only. Add the others on the device page.'] : []
+  let main = '', mainVersion = ''
+  const also: { entry: CatalogEntry; version: string }[] = []
+  const seen = new Set<string>()
+  products.forEach((raw, i) => {
+    const p = raw.trim(), v = (versions[i] ?? '').trim()
+    if (!p) return
+    const e = [...p].length <= 64 ? findCatalog(p) : undefined
+    if (!e) notes.push(`Added without "${p.slice(0, 40)}": it is not in the product list. Add it on the device page.`)
+    else if (v && !VERSION_RE.test(v)) notes.push(`Added without "${p.slice(0, 40)}": its version "${v.slice(0, 20)}" is not a version. Add it on the device page.`)
+    else if (seen.has(`${e.id}|${v}`)) return
+    else if (!main) { main = p; mainVersion = v; seen.add(`${e.id}|${v}`) } else { also.push({ entry: e, version: v }); seen.add(`${e.id}|${v}`) }
+  })
+  return { main, mainVersion, also, notes }
 }
 const softwareOf = (e: CatalogEntry, version?: string): Software => ({ id: newId('s'), display: e.display, vendor: e.vendor, product: e.product, version: version || null, kev: e.kev, source: 'manual', confidence: 1 })
 
@@ -673,6 +696,8 @@ const HEADER_ALIAS: Record<string, string> = {
   device: 'name', device_name: 'name', hostname: 'name', host_name: 'name', ip_address: 'ip', address: 'ip', software: 'product', application: 'product',
   product_name: 'product', ver: 'version', type: 'kind', device_type: 'kind',
 }
+/** Columns only the export writes (exportOnly in Go): a file with one is an export, whose software column is what the sources read, never a product, and whose row with only an IP is a device. */
+const EXPORT_ONLY = ['origin', 'last_seen']
 // The type as a person types it: id, UI label ("Wi-Fi (AP)", "IP phone") or alias (camera_recorder, notebook), like devicetypes.Lookup in Go.
 const parseKind = (text: string): AssetKind | undefined => lookupType(text)
 /** As rowShapeProblem in Go: more cells with text than columns, or a single cell holding the whole row separated by a character other than the header's; a short row is accepted. */
@@ -1463,10 +1488,11 @@ export const handlers = [
     const keep = deviceFilter(request.url)
     if (keep instanceof Response) return keep
     // name is the host name; name_in_vedette the name a person gave the device (#929): import reads both back
-    const head = ['name', 'ip', 'mac', 'kind', 'vendor', 'model', 'os', 'software', 'approved', 'fragile', 'origin', 'source', 'confidence', 'last_seen', 'name_in_vedette', 'risk']
+    // product and version: the product a person declared (the first line whose value is a person's), what an import adds again
+    const head = ['name', 'ip', 'mac', 'kind', 'vendor', 'model', 'os', 'software', 'approved', 'fragile', 'origin', 'source', 'confidence', 'last_seen', 'name_in_vedette', 'risk', 'product', 'version']
     const lines = allAssets().filter((a) => keep(toRow(a))).map((a) => {
       const s = summaryOf(a)
-      return [a.hostname ?? '', hasIp(a) ? a.ip : '', a.mac ?? '', a.kind, a.vendor?.value, a.model?.value, a.os?.value, a.software.map((x) => `${x.display}${x.version ? ` ${x.version}` : ''}`).join('; '), a.approved ? 'yes' : 'no', a.fragile ? 'yes' : 'no', a.origin, s?.source, s ? s.confidence.toFixed(2) : '', a.last_seen, a.name ?? '', csvRisk(toRow(a).risk)].map(csvCell).join(',')
+      return [a.hostname ?? '', hasIp(a) ? a.ip : '', a.mac ?? '', a.kind, a.vendor?.value, a.model?.value, a.os?.value, a.software.map((x) => `${x.display}${x.version ? ` ${x.version}` : ''}`).join('; '), a.approved ? 'yes' : 'no', a.fragile ? 'yes' : 'no', a.origin, s?.source, s ? s.confidence.toFixed(2) : '', a.last_seen, a.name ?? '', csvRisk(toRow(a).risk), ...declaredOf(a)].map(csvCell).join(',')
     })
     audit('inventory.export', 'devices.csv', `${lines.length} rows`)
     return new HttpResponse(`﻿${[head.join(','), ...lines].join('\r\n')}\r\n`, { headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename=vedette-devices.csv' } })
@@ -1488,7 +1514,8 @@ export const handlers = [
     const { rows: table, problems } = parseCsv(csvText)
     const hi = table.findIndex((r) => r.some((c) => c.trim())) // skip the empty lines at the top of the file
     if (problems.has(hi)) return fail(400, 'bad_header', problems.get(hi)!)
-    const header = (table[hi] ?? []).map((h) => { const k = fold(h); return HEADER_ALIAS[k] ?? k })
+    const isExport = EXPORT_ONLY.every((k) => (table[hi] ?? []).some((h) => fold(h) === k))
+    const header = (table[hi] ?? []).map((h) => { const k = fold(h); return isExport && k === 'software' ? k : HEADER_ALIAS[k] ?? k })
     if (!header.includes('name') && !header.includes('name_in_vedette') && !header.includes('product')) return fail(400, 'bad_header', 'The first row must be column headers with at least a name or product column. Download the template to see the format.')
     const data = table.slice(hi + 1)
     if (!problems.size && !data.some((r) => r.some((c) => c.trim()))) return fail(400, 'no_rows', 'No device rows were found below the column headers. Add at least one row and choose the file again.')
@@ -1496,8 +1523,10 @@ export const handlers = [
     const res: ImportResult = { created: 0, skipped: 0, errors: [], notes: [] }
     const ranges = loadSettings().lan_ranges
     const seenIps = new Set<string>()
-    const seenNames = new Set<string>()
-    const noIpNames = new Set(allAssets().filter((a) => !hasIp(a) && a.hostname).map((a) => a.hostname!.toLowerCase()))
+    // as noIPKey in Go: a device without an IP is told apart by its host name, else the name a person gave it, else its product
+    const seenNoIp = new Set<string>()
+    let declaredCount = 0
+    const noIp = new Set(allAssets().filter((a) => !hasIp(a)).flatMap((a) => a.hostname ? [`name:${a.hostname.toLowerCase()}`] : a.name ? [`user:${a.name.toLowerCase()}`] : a.software.map((x) => `product:${`${x.vendor}|${x.product}`.toLowerCase()}`)))
     data.forEach((cells, i) => {
       const line = hi + i + 2
       if (!problems.has(hi + 1 + i) && cells.every((c) => !c.trim())) return
@@ -1506,7 +1535,18 @@ export const handlers = [
       if (problems.has(hi + 1 + i)) return err(problems.get(hi + 1 + i)!)
       const shape = rowShapeProblem(cells, header.length, delim)
       if (shape) return err(shape)
-      const get = (k: string) => (cells[header.indexOf(k)] ?? '').trim().replace(/^'(?=[=+\-@])/, '')
+      const cell = (k: string) => (cells[header.indexOf(k)] ?? '').trim().replace(/^'(?=[=+\-@])/, '')
+      const declared = isExport && header.includes('product') ? exportProducts(cell('product'), cell('version')) : null
+      if (declared) {
+        const room = Math.max(MAX_IMPORT_ROWS * 2 - declaredCount, 0)
+        if (declared.also.length > room) { declared.also = declared.also.slice(0, room); declared.notes.push('Added with only some of its products: the file declares too many. Add the others on the device page.') }
+        declaredCount += declared.also.length
+        if (!declared.main && declared.notes.length && !cell('name') && !cell('name_in_vedette') && !cell('ip')) return err(declared.notes[0]!.replace('Added without', 'Not added:'))
+      }
+      const get = (k: string) => declared && k === 'product' ? declared.main : declared && k === 'version' ? declared.mainVersion : cell(k)
+      const notes = declared?.notes ?? []
+      // an export made before it had a product column: the product a person declared is only in the software column
+      if (isExport && !header.includes('product') && get('origin') === 'manual' && get('software') !== '') notes.push('Added without its product: this export has no product column. Add the product on the device page.')
       const productText = get('product')
       const entry = productText ? findCatalog(productText) : undefined
       const systems = productText && !entry ? operatingSystemsOf(productText) : []
@@ -1514,21 +1554,23 @@ export const handlers = [
       if (productText && !entry) return err(`Product "${productText.slice(0, 40)}" not recognised. Use a name from the product list of "Add device", for example FortiGate, Synology, WordPress.`)
       const userName = get('name_in_vedette')
       if (badUserName(userName)) return err('The name is at most 64 characters and cannot contain < or >, control characters or invisible characters.')
-      if (!productText && !get('name') && !userName) return err('This row has neither name nor product. At least one is needed.')
+      if (!productText && !get('name') && !userName && !(isExport && get('ip'))) return err('This row has neither name nor product. At least one is needed.')
       const kindText = get('kind')
       const kind = kindText ? parseKind(kindText) : undefined
       if (kindText && !kind) return err(`Type "${kindText.slice(0, 20)}" is not a device type. Use a type the device page lists, for example router, switch, server, laptop, printer, camera, ip_phone or unknown.`)
       const v = validateAdd(request, { catalog_id: entry?.id, version: get('version'), name: get('name'), ip: get('ip') }, false)
       if (v.err) return err(v.err.message)
       if (v.ip) { if (seenIps.has(v.ip)) return err(`IP ${v.ip} appears twice in the file.`); seenIps.add(v.ip) }
-      else if (v.name) {
+      else {
         // Importing a file that was just exported: a device without an IP must not be duplicated.
-        const key = v.name.toLowerCase()
-        if (noIpNames.has(key) || seenNames.has(key)) return err(`A device named "${v.name.slice(0, 40)}" (no IP yet) is already in the list. Add an IP to this row if it is a different device.`)
-        seenNames.add(key)
+        const [key, what] = v.name ? [`name:${v.name.toLowerCase()}`, `named "${v.name.slice(0, 40)}"`] : userName ? [`user:${userName.toLowerCase()}`, `named "${userName.slice(0, 40)}"`]
+          : entry ? [`product:${`${entry.vendor}|${entry.product}`.toLowerCase()}`, `with only "${entry.display.slice(0, 40)}"`] : ['', '']
+        if (key && (noIp.has(key) || seenNoIp.has(key))) return err(`A device ${what} (no IP yet) is already in the list. Add an IP to this row if it is a different device.`)
+        if (key) seenNoIp.add(key)
       }
-      createManual(entry ?? null, { version: v.version, name: v.name, ip: v.ip, kind, userName })
+      createManual(entry ?? null, { version: v.version, name: v.name, ip: v.ip, kind, userName, also: declared?.also })
       res.created++
+      for (const message of notes) res.notes.push({ line, message })
       const note = v.ip ? ipNote(v.ip, ranges) : ''
       if (note) res.notes.push({ line, message: note })
     })

@@ -318,9 +318,14 @@ func TestKeptLists_AListNeverKeptThatFailsSaysSo(t *testing.T) {
 func TestKeptLists_APersonsActionRightAfterARestart(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		e, fh := keptListsEnv(t)
+		// the service's life: stopping it ends the refreshers, which would otherwise outlive the test's bubble
+		service, stop := context.WithCancel(t.Context())
+		defer func() { stop(); synctest.Wait() }()
+		fh.SetServiceContext(service)
 		fh.StartKept(t.Context())
 		synctest.Wait()
 		restarted := NewFindingHandlers(e.svc, e.inv, e.feeds, nil)
+		restarted.SetServiceContext(service)
 		restarted.StartKept(t.Context()) // reads the kept answers back
 		ignoreSeeded(e)
 		e.svc.changed(personCtx(t))

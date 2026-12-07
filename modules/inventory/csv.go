@@ -412,6 +412,11 @@ func prepareRow(cat *Catalog, get func(string) string, export bool) (msg string,
 		}
 	}
 	if productText == "" && get("name") == "" && get("name_in_vedette") == "" && (!export || get("ip") == "") {
+		if export && get("mac") != "" {
+			// a device the network found whose address moved on: an import cannot add a device by its card alone (that would let a
+			// file decide which card sightings join); the network adds it again when it sees it with an address
+			return onlyMAC, a, ""
+		}
 		return "This row has neither name nor product. At least one is needed.", a, ""
 	}
 	if kindText := get("kind"); kindText != "" {
@@ -428,6 +433,9 @@ func prepareRow(cat *Catalog, get func(string) string, export bool) (msg string,
 	a.entry = entry
 	return "", a, kind
 }
+
+// onlyMAC is the answer to a row of an export that names a device by its MAC alone.
+const onlyMAC = "This device has only a MAC address (no IP, name or product), which an import cannot add. Vedette adds it again when the network sees it."
 
 // rowShapeProblem catches a row that does not fit the header: more filled cells than columns, or a single cell
 // holding what looks like a whole row with another separator (a file whose header says ";" and whose rows say

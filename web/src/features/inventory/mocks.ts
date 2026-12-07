@@ -1554,7 +1554,11 @@ export const handlers = [
       if (productText && !entry) return err(`Product "${productText.slice(0, 40)}" not recognised. Use a name from the product list of "Add device", for example FortiGate, Synology, WordPress.`)
       const userName = get('name_in_vedette')
       if (badUserName(userName)) return err('The name is at most 64 characters and cannot contain < or >, control characters or invisible characters.')
-      if (!productText && !get('name') && !userName && !(isExport && get('ip'))) return err('This row has neither name nor product. At least one is needed.')
+      if (!productText && !get('name') && !userName && !(isExport && get('ip'))) {
+        // as onlyMAC in Go: an import cannot add a device by its card alone; the network adds it again when it sees it
+        if (isExport && get('mac')) return err('This device has only a MAC address (no IP, name or product), which an import cannot add. Vedette adds it again when the network sees it.')
+        return err('This row has neither name nor product. At least one is needed.')
+      }
       const kindText = get('kind')
       const kind = kindText ? parseKind(kindText) : undefined
       if (kindText && !kind) return err(`Type "${kindText.slice(0, 20)}" is not a device type. Use a type the device page lists, for example router, switch, server, laptop, printer, camera, ip_phone or unknown.`)

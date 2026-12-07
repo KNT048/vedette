@@ -865,6 +865,9 @@ describe('inventory: CSV (S-INV-2)', () => {
     // a row of an export with only an IP is a device; in a person's own file it still needs a name or a product
     expect((await call('POST', '/import', { text: `${head}\n,192.168.77.9,,unknown,,,,,no,no,discovered,nmap,0.50,2026-11-18T09:00:00.000Z,,\n` })).json).toMatchObject({ created: 1, errors: [] })
     expect((await call('POST', '/import', { text: 'name,ip,product\n,192.168.77.10,\n' })).json!.errors).toHaveLength(1)
+    // a device known by its MAC alone is refused with the reason (like import_test.go)
+    const mac = (await call('POST', '/import', { text: `${head}\n,,aa:bb:cc:00:00:09,unknown,,,,,yes,no,discovered,nmap,0.60,2026-11-18T09:00:00.000Z,,\n` })).json!
+    expect(mac.errors[0].message).toMatch(/^This device has only a MAC address/)
   })
 
   it('an oversized file is blocked in the browser and never sent', async () => {

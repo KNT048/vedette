@@ -320,6 +320,13 @@ func TestCSVImport_AnExportsDeclaredProducts(t *testing.T) {
 		t.Fatalf("again = %+v", r)
 	}
 
+	// a device the network found whose address moved on is in an export by its MAC alone: refused with the reason, never a device
+	// added by its card (a file must not decide which card sightings join)
+	onlyMAC := head + ",,aa:bb:cc:00:00:09,unknown,Hon Hai Precision Ind.,,,,yes,no,discovered,nmap,0.60,2026-12-07T03:37:35.703Z,,,,\r\n"
+	if r := e.importCSV(onlyMAC); r.Created != 0 || len(r.Errors) != 1 || !strings.HasPrefix(r.Errors[0].Message, "This device has only a MAC address") {
+		t.Fatalf("only a MAC = %+v", r)
+	}
+
 	if r := e.importCSV(head + row("", "", "", "Acme Widget", "1.0")); r.Created != 0 || len(r.Errors) != 1 || !strings.HasPrefix(r.Errors[0].Message, `Not added: "Acme Widget"`) {
 		t.Fatalf("only an unknown product = %+v", r)
 	}

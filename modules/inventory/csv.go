@@ -13,6 +13,7 @@ import (
 
 	"github.com/knt048/vedette/content/devicetypes"
 	"github.com/knt048/vedette/core/localnet"
+	"github.com/knt048/vedette/core/productid"
 )
 
 // ImportError is one rejected row, by row number (INV-13).
@@ -495,7 +496,7 @@ func noIPKey(a addChecked) (key, what string) {
 	case a.userName != "":
 		return "user:" + strings.ToLower(a.userName), fmt.Sprintf(`named "%s"`, clip(a.userName, 40))
 	case a.entry != nil:
-		return "product:" + strings.ToLower(a.entry.vendor+"|"+a.entry.product), fmt.Sprintf(`with only "%s"`, clip(a.entry.display, 40))
+		return "product:" + productid.Key(a.entry.vendor, a.entry.product), fmt.Sprintf(`with only "%s"`, clip(a.entry.display, 40))
 	}
 	return "", ""
 }
@@ -505,7 +506,7 @@ func noIPKey(a addChecked) (key, what string) {
 func devicesWithoutIP(ctx context.Context, q querier) (map[string]bool, error) {
 	rows, err := q.QueryContext(ctx, `SELECT 'name:' || hostname FROM inv_asset WHERE ip IS NULL AND hostname IS NOT NULL
 		UNION SELECT 'user:' || user_name FROM inv_asset WHERE ip IS NULL AND hostname IS NULL AND user_name IS NOT NULL
-		UNION SELECT 'product:' || s.vendor || '|' || s.product FROM inv_software s JOIN inv_asset a ON a.id = s.asset_id
+		UNION SELECT 'product:' || s.product_key FROM inv_software s JOIN inv_asset a ON a.id = s.asset_id
 			WHERE a.ip IS NULL AND a.hostname IS NULL AND a.user_name IS NULL`)
 	if err != nil {
 		return nil, fmt.Errorf("inventory: read names: %w", err)

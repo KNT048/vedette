@@ -271,11 +271,11 @@ func TestCSVImport_AnOlderExportWithoutAProductColumn(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
 	text := "\ufeffname,ip,mac,kind,vendor,model,os,software,approved,fragile,origin,source,confidence,last_seen,name_in_vedette,risk\r\n" +
-		"server1,192.168.18.146,60:be:b4:23:70:ca,server,Vedette,Box,Ubuntu 26.04,3cpio 0.14.0; GNU Bash 5.3; GNU C Library 2.43; Kernel 7.0.0; OpenSSH 10.2p1,no,no,discovered,agent,0.90,2026-11-18T09:00:00.000Z,,\r\n" +
-		",192.168.18.47,3c:8a:b0:9c:85:ff,router,Juniper Networks,EX4200-48T,JUNOS 15.1R7.9,Embedthis-Appweb 3.2.3 3.2.3; OpenSSH 6.9 6.9,no,no,discovered,nmap,0.80,2026-11-18T09:00:00.000Z,,\r\n" +
-		",192.168.18.251,70:4c:a5:fc:2f:50,unknown,Fortinet,,,,no,no,discovered,nmap,0.50,2026-11-18T09:00:00.000Z,,\r\n" +
-		"FG500E_Active,100.65.254.1,,firewall,Fortinet,FortiGate-500E,FortiOS 7.2.13,Unbound,yes,no,manual,manual,1.00,2026-11-18T09:00:00.000Z,,\r\n" +
-		"ThanhPhap,192.168.18.133,a0:59:50:75:0d:91,pc,Intel Corporate,,Microsoft Windows 11 21H2,Microsoft Windows 11 21H2,no,no,discovered,nmap,0.70,2026-11-18T09:00:00.000Z,,\r\n"
+		"server1,10.18.0.146,60:be:b4:23:70:ca,server,Vedette,Box,Ubuntu 26.04,3cpio 0.14.0; GNU Bash 5.3; GNU C Library 2.43; Kernel 7.0.0; OpenSSH 10.2p1,no,no,discovered,agent,0.90,2026-11-18T09:00:00.000Z,,\r\n" +
+		",10.18.0.47,3c:8a:b0:9c:85:ff,router,Juniper Networks,EX4200-48T,JUNOS 15.1R7.9,Embedthis-Appweb 3.2.3 3.2.3; OpenSSH 6.9 6.9,no,no,discovered,nmap,0.80,2026-11-18T09:00:00.000Z,,\r\n" +
+		",10.18.0.251,70:4c:a5:fc:2f:50,unknown,Fortinet,,,,no,no,discovered,nmap,0.50,2026-11-18T09:00:00.000Z,,\r\n" +
+		"FG500E_Active,10.65.254.1,,firewall,Fortinet,FortiGate-500E,FortiOS 7.2.13,Unbound,yes,no,manual,manual,1.00,2026-11-18T09:00:00.000Z,,\r\n" +
+		"ThanhPhap,10.18.0.133,a0:59:50:75:0d:91,pc,Intel Corporate,,Microsoft Windows 11 21H2,Microsoft Windows 11 21H2,no,no,discovered,nmap,0.70,2026-11-18T09:00:00.000Z,,\r\n"
 	r := e.importCSV(text)
 	if r.Created != 5 || r.Skipped != 0 || len(r.Errors) != 0 {
 		t.Fatalf("result = %+v", r)

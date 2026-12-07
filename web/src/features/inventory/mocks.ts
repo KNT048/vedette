@@ -603,6 +603,11 @@ function createManual(entry: CatalogEntry | null, o: { version?: string; name?: 
   matchAssetToKev(a.id)
   return a
 }
+/** The product and version a person declared on the device, for the export's last two columns. */
+const declaredOf = (a: Asset): [string, string] => {
+  const s = a.software.find((x) => x.source === 'manual' && !x.not_installed)
+  return s ? [`${s.vendor} ${s.product}`.trim(), s.version ?? ''] : ['', '']
+}
 const softwareOf = (e: CatalogEntry, version?: string): Software => ({ id: newId('s'), display: e.display, vendor: e.vendor, product: e.product, version: version || null, kev: e.kev, source: 'manual', confidence: 1 })
 
 const bad = (status: number, code: string, message: string) => ({ status, code, message })
@@ -673,6 +678,8 @@ const HEADER_ALIAS: Record<string, string> = {
   device: 'name', device_name: 'name', hostname: 'name', host_name: 'name', ip_address: 'ip', address: 'ip', software: 'product', application: 'product',
   product_name: 'product', ver: 'version', type: 'kind', device_type: 'kind',
 }
+/** Columns only the export writes (exportOnly in Go): a file with one is an export, whose software column is what the sources read, never a product, and whose row with only an IP is a device. */
+const EXPORT_ONLY = ['origin', 'last_seen']
 // The type as a person types it: id, UI label ("Wi-Fi (AP)", "IP phone") or alias (camera_recorder, notebook), like devicetypes.Lookup in Go.
 const parseKind = (text: string): AssetKind | undefined => lookupType(text)
 /** As rowShapeProblem in Go: more cells with text than columns, or a single cell holding the whole row separated by a character other than the header's; a short row is accepted. */
@@ -1463,10 +1470,11 @@ export const handlers = [
     const keep = deviceFilter(request.url)
     if (keep instanceof Response) return keep
     // name is the host name; name_in_vedette the name a person gave the device (#929): import reads both back
-    const head = ['name', 'ip', 'mac', 'kind', 'vendor', 'model', 'os', 'software', 'approved', 'fragile', 'origin', 'source', 'confidence', 'last_seen', 'name_in_vedette', 'risk']
+    // product and version: the product a person declared (the first line whose value is a person's), what an import adds again
+    const head = ['name', 'ip', 'mac', 'kind', 'vendor', 'model', 'os', 'software', 'approved', 'fragile', 'origin', 'source', 'confidence', 'last_seen', 'name_in_vedette', 'risk', 'product', 'version']
     const lines = allAssets().filter((a) => keep(toRow(a))).map((a) => {
       const s = summaryOf(a)
-      return [a.hostname ?? '', hasIp(a) ? a.ip : '', a.mac ?? '', a.kind, a.vendor?.value, a.model?.value, a.os?.value, a.software.map((x) => `${x.display}${x.version ? ` ${x.version}` : ''}`).join('; '), a.approved ? 'yes' : 'no', a.fragile ? 'yes' : 'no', a.origin, s?.source, s ? s.confidence.toFixed(2) : '', a.last_seen, a.name ?? '', csvRisk(toRow(a).risk)].map(csvCell).join(',')
+      return [a.hostname ?? '', hasIp(a) ? a.ip : '', a.mac ?? '', a.kind, a.vendor?.value, a.model?.value, a.os?.value, a.software.map((x) => `${x.display}${x.version ? ` ${x.version}` : ''}`).join('; '), a.approved ? 'yes' : 'no', a.fragile ? 'yes' : 'no', a.origin, s?.source, s ? s.confidence.toFixed(2) : '', a.last_seen, a.name ?? '', csvRisk(toRow(a).risk), ...declaredOf(a)].map(csvCell).join(',')
     })
     audit('inventory.export', 'devices.csv', `${lines.length} rows`)
     return new HttpResponse(`﻿${[head.join(','), ...lines].join('\r\n')}\r\n`, { headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename=vedette-devices.csv' } })
@@ -1488,7 +1496,8 @@ export const handlers = [
     const { rows: table, problems } = parseCsv(csvText)
     const hi = table.findIndex((r) => r.some((c) => c.trim())) // skip the empty lines at the top of the file
     if (problems.has(hi)) return fail(400, 'bad_header', problems.get(hi)!)
-    const header = (table[hi] ?? []).map((h) => { const k = fold(h); return HEADER_ALIAS[k] ?? k })
+    const isExport = (table[hi] ?? []).some((h) => EXPORT_ONLY.includes(fold(h)))
+    const header = (table[hi] ?? []).map((h) => { const k = fold(h); return isExport && k === 'software' ? k : HEADER_ALIAS[k] ?? k })
     if (!header.includes('name') && !header.includes('name_in_vedette') && !header.includes('product')) return fail(400, 'bad_header', 'The first row must be column headers with at least a name or product column. Download the template to see the format.')
     const data = table.slice(hi + 1)
     if (!problems.size && !data.some((r) => r.some((c) => c.trim()))) return fail(400, 'no_rows', 'No device rows were found below the column headers. Add at least one row and choose the file again.')
@@ -1507,6 +1516,8 @@ export const handlers = [
       const shape = rowShapeProblem(cells, header.length, delim)
       if (shape) return err(shape)
       const get = (k: string) => (cells[header.indexOf(k)] ?? '').trim().replace(/^'(?=[=+\-@])/, '')
+      // an export made before it had a product column: the product a person declared is only in the software column
+      const olderExport = isExport && !header.includes('product') && get('origin') === 'manual' && get('software') !== ''
       const productText = get('product')
       const entry = productText ? findCatalog(productText) : undefined
       const systems = productText && !entry ? operatingSystemsOf(productText) : []
@@ -1514,7 +1525,7 @@ export const handlers = [
       if (productText && !entry) return err(`Product "${productText.slice(0, 40)}" not recognised. Use a name from the product list of "Add device", for example FortiGate, Synology, WordPress.`)
       const userName = get('name_in_vedette')
       if (badUserName(userName)) return err('The name is at most 64 characters and cannot contain < or >, control characters or invisible characters.')
-      if (!productText && !get('name') && !userName) return err('This row has neither name nor product. At least one is needed.')
+      if (!productText && !get('name') && !userName && !(isExport && get('ip'))) return err('This row has neither name nor product. At least one is needed.')
       const kindText = get('kind')
       const kind = kindText ? parseKind(kindText) : undefined
       if (kindText && !kind) return err(`Type "${kindText.slice(0, 20)}" is not a device type. Use a type the device page lists, for example router, switch, server, laptop, printer, camera, ip_phone or unknown.`)
@@ -1529,6 +1540,7 @@ export const handlers = [
       }
       createManual(entry ?? null, { version: v.version, name: v.name, ip: v.ip, kind, userName })
       res.created++
+      if (olderExport) res.notes.push({ line, message: 'Added without its product: this export has no product column. Add the product on the device page.' })
       const note = v.ip ? ipNote(v.ip, ranges) : ''
       if (note) res.notes.push({ line, message: note })
     })

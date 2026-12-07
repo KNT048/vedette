@@ -26,7 +26,8 @@ type ImportResult struct {
 	Created int           `json:"created"`
 	Skipped int           `json:"skipped"`
 	Errors  []ImportError `json:"errors"`
-	// Notes are rows that were added but need a word: a public IP, or an IP outside the saved network ranges.
+	// Notes are rows that were added but need a word: a public IP, an IP outside the saved network ranges, or a device added by hand
+	// that an older export lists without its product.
 	Notes []ImportError `json:"notes"`
 }
 
@@ -129,6 +130,12 @@ var headerAlias = map[string]string{
 	"ip_address": "ip", "address": "ip", "product_name": "product", "ver": "version", "type": "kind", "device_type": "kind",
 }
 
+// exportOnly are the columns only Vedette's own export writes (ExportCSV): a header with one of them is an export. Its software column
+// lists what the sources read (hundreds of packages on an agent's machine, read again when the sources read the device), never the
+// product a person declared (its product and version columns); and a row of it with only an IP is a device the network found and
+// no one named.
+var exportOnly = []string{"origin", "last_seen"}
+
 // parseKind reads a type the way a person writes it: its id, the label the interface shows ("Wi-Fi (AP)", "IP phone") or one of its
 // aliases ("camera_recorder", "notebook"), without case or accents. "" when it is none.
 func parseKind(text string) string {
@@ -163,9 +170,10 @@ func (s *Service) Import(ctx context.Context, actor, filename, text string) (Imp
 	}
 	header := make([]string, len(table[hi]))
 	hasName, hasProduct := false, false
+	export := slices.ContainsFunc(table[hi], func(h string) bool { return slices.Contains(exportOnly, foldKey(h)) })
 	for i, h := range table[hi] {
 		k := foldKey(h)
-		if a, ok := headerAlias[k]; ok {
+		if a, ok := headerAlias[k]; ok && (!export || k != "software") {
 			k = a
 		}
 		header[i] = k
@@ -194,10 +202,11 @@ func (s *Service) Import(ctx context.Context, actor, filename, text string) (Imp
 	// Everything that costs CPU (parsing, the catalog search) happens here, before the write transaction: the
 	// single writer must never wait on a hostile file (SYS-6).
 	type row struct {
-		line int
-		err  string // "" = the row passed the checks that need no database
-		a    addChecked
-		kind string
+		line       int
+		err        string // "" = the row passed the checks that need no database
+		a          addChecked
+		kind       string
+		note       string // a word on a row that is added
 	}
 	rows := make([]row, 0, len(data))
 	for i, cells := range data {
@@ -228,7 +237,12 @@ func (s *Service) Import(ctx context.Context, actor, filename, text string) (Imp
 			}
 			return ""
 		}
-		r.err, r.a, r.kind = prepareRow(cat, get)
+		if export && !hasProduct && get("origin") == "manual" && get("software") != "" {
+			// an export made before it had a product column: the product a person declared is only in the software column, among
+			// what the sources read
+			r.note = "Added without its product: this export has no product column. Add the product on the device page."
+		}
+		r.err, r.a, r.kind = prepareRow(cat, get, export)
 		rows = append(rows, r)
 	}
 
@@ -275,6 +289,9 @@ func (s *Service) Import(ctx context.Context, actor, filename, text string) (Imp
 				return err
 			}
 			res.Created++
+			if r.note != "" {
+				res.Notes = append(res.Notes, ImportError{Line: r.line, Message: r.note})
+			}
 			if note := ipNote(st, a.ip); note != "" {
 				res.Notes = append(res.Notes, ImportError{Line: r.line, Message: note})
 			}
@@ -294,7 +311,7 @@ func (s *Service) Import(ctx context.Context, actor, filename, text string) (Imp
 // prepareRow runs the checks of one CSV row that need no database. It returns the message of the first problem,
 // or the declaration to create. A product cell longer than a label (64 characters) is refused before the
 // catalog is searched (INV-4 limit; the search costs time in proportion to the words).
-func prepareRow(cat *Catalog, get func(string) string) (msg string, a addChecked, kind string) {
+func prepareRow(cat *Catalog, get func(string) string, export bool) (msg string, a addChecked, kind string) {
 	productText := get("product")
 	var entry *catEntry
 	if productText != "" {
@@ -309,7 +326,7 @@ func prepareRow(cat *Catalog, get func(string) string) (msg string, a addChecked
 			return fmt.Sprintf(`Product "%s" not recognised. Use a name from the product list of "Add device", for example FortiGate, Synology, WordPress.`, clip(productText, 40)), a, ""
 		}
 	}
-	if productText == "" && get("name") == "" && get("name_in_vedette") == "" {
+	if productText == "" && get("name") == "" && get("name_in_vedette") == "" && (!export || get("ip") == "") {
 		return "This row has neither name nor product. At least one is needed.", a, ""
 	}
 	if kindText := get("kind"); kindText != "" {
@@ -423,13 +440,21 @@ func (s *Service) ExportCSV(ctx context.Context, actor string, f DeviceFilter) (
 	var b strings.Builder
 	b.WriteString(bom)
 	// name is the host name (seen on the network, or typed when the device was added); name_in_vedette the name a person gave it.
-	// Import reads both back the same way.
-	b.WriteString("name,ip,mac,kind,vendor,model,os,software,approved,fragile,origin,source,confidence,last_seen,name_in_vedette,risk\r\n")
+	// Import reads both back the same way. product and version are the product a person declared on the device (its first line
+	// whose value is a person's): what an import adds again; software is everything read, for people.
+	b.WriteString("name,ip,mac,kind,vendor,model,os,software,approved,fragile,origin,source,confidence,last_seen,name_in_vedette,risk,product,version\r\n")
 	for i := range items {
 		d := &items[i]
 		sum := d.Summary
 		var sw []string
+		product, version := "", ""
 		for _, x := range d.Software {
+			if product == "" && x.Source == sourceManual && !x.NotInstalled {
+				product = strings.TrimSpace(x.Vendor + " " + x.Product)
+				if x.Version != nil {
+					version = *x.Version
+				}
+			}
 			t := x.Display
 			if x.Version != nil {
 				t += " " + *x.Version
@@ -447,7 +472,7 @@ func (s *Service) ExportCSV(ctx context.Context, actor string, f DeviceFilter) (
 		if sum != nil {
 			src, conf = sum.Source, strconv.FormatFloat(sum.Confidence, 'f', 2, 64)
 		}
-		cells := []string{deref(d.Hostname), ip, deref(d.MAC), d.Kind, obsValue(d.Vendor), obsValue(d.Model), obsValue(d.OS), strings.Join(sw, "; "), yesNo(d.Approved), yesNo(d.Fragile), d.Origin, src, conf, d.LastSeen, deref(d.UserName), riskWords(d.Risk)}
+		cells := []string{deref(d.Hostname), ip, deref(d.MAC), d.Kind, obsValue(d.Vendor), obsValue(d.Model), obsValue(d.OS), strings.Join(sw, "; "), yesNo(d.Approved), yesNo(d.Fragile), d.Origin, src, conf, d.LastSeen, deref(d.UserName), riskWords(d.Risk), product, version}
 		for j, c := range cells {
 			if j > 0 {
 				b.WriteByte(',')

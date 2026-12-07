@@ -82,8 +82,8 @@ describe('inventory: risk marker', () => {
   it('the CSV export has a risk column in the marker\'s words', async () => {
     const red = (await rows()).find((d) => d.risk?.code === 'exploited')!
     const csv = await (await fetch(`${location.origin}/api/v1/inventory/export.csv`)).text()
-    expect(csv).toContain('name_in_vedette,risk\r\n')
-    expect(csv).toContain(`,${red.risk!.count} exploited\r\n`)
+    expect(csv).toContain('name_in_vedette,risk,product,version\r\n')
+    expect(csv).toMatch(new RegExp(`,${red.risk!.count} exploited,[^,\r]*,[^,\r]*\r\n`))
   })
 
   it('the Vedette box is marked by the rule of every device: no open finding, no marker (risk=none)', async () => {

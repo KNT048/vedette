@@ -844,6 +844,22 @@ describe('inventory: CSV (S-INV-2)', () => {
     expect(c.notes[1].message).toContain('public address')
   })
 
+  it('a file exported from Devices imports back whole, with the product a person declared (like import_test.go)', async () => {
+    asAdmin()
+    const head = 'name,ip,mac,kind,vendor,model,os,software,approved,fragile,origin,source,confidence,last_seen,name_in_vedette,risk'
+    const older = `${head}\nsrv,192.168.77.2,aa:bb:cc:00:77:02,server,Dell,,Ubuntu,GNU Bash 5.3; OpenSSH 10.2p1; Kernel 7.0.0,no,no,discovered,agent,0.90,2026-11-18T09:00:00.000Z,,\nfw77,192.168.77.1,,firewall,Fortinet,,,Unbound,yes,no,manual,manual,1.00,2026-11-18T09:00:00.000Z,,\n`
+    const r = (await call('POST', '/import', { text: older })).json!
+    expect(r).toMatchObject({ created: 2, skipped: 0, errors: [] })
+    expect(r.notes.map((n: { line: number; message: string }) => [n.line, n.message.slice(0, 26)])).toContainEqual([3, 'Added without its product:'])
+    expect(assetsStore.get().find((x) => x.ip === '192.168.77.2')?.software).toEqual([])
+    const fresh = `${head},product,version\nfw78,192.168.78.1,,firewall,,,,FortiOS 7.2.5,yes,no,manual,manual,1.00,2026-11-18T09:00:00.000Z,,,Fortinet FortiOS,7.2.5\n`
+    expect((await call('POST', '/import', { text: fresh })).json).toMatchObject({ created: 1, errors: [] })
+    expect(assetsStore.get().find((x) => x.ip === '192.168.78.1')?.software.map((x) => x.version)).toEqual(['7.2.5'])
+    // a row of an export with only an IP is a device; in a person's own file it still needs a name or a product
+    expect((await call('POST', '/import', { text: `${head}\n,192.168.77.9,,unknown,,,,,no,no,discovered,nmap,0.50,2026-11-18T09:00:00.000Z,,\n` })).json).toMatchObject({ created: 1, errors: [] })
+    expect((await call('POST', '/import', { text: 'name,ip,product\n,192.168.77.10,\n' })).json!.errors).toHaveLength(1)
+  })
+
   it('an oversized file is blocked in the browser and never sent', async () => {
     const user = userEvent.setup()
     const called = vi.fn()
@@ -2430,7 +2446,7 @@ describe('inventory: rename a device (S-INV-1)', () => {
     expect((await call('PATCH', '/devices/a-nas02', { name: 'Photo NAS' })).status).toBe(200)
     const csv = (await call('GET', '/export.csv')).text
     expect(csv).toContain('last_seen,name_in_vedette')
-    expect(csv).toMatch(/\r\nNAS-PHOTOS,[^\r]*,Photo NAS,[^,\r]*\r\n/)
+    expect(csv).toMatch(/\r\nNAS-PHOTOS,[^\r]*,Photo NAS,[^,\r]*,[^,\r]*,[^,\r]*\r\n/)
     const r = await call('POST', '/import', { filename: 'x.csv', size: 1, sha256: 'x', text: 'name,ip,name_in_vedette\nfw-core,192.168.77.1,Office firewall\n' })
     expect(r.json!.created).toBe(1)
     const a = assetsStore.get().find((x) => x.ip === '192.168.77.1')!

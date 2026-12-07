@@ -91,7 +91,7 @@ func TestContract_INV13_CSVImportAndExport(t *testing.T) {
 		}
 		b, _ := io.ReadAll(rd)
 		s := string(b)
-		if !strings.HasPrefix(s, "\xef\xbb\xbfname,ip,mac,kind,vendor,model,os,software,approved,fragile,origin,source,confidence,last_seen,name_in_vedette,risk\r\n") {
+		if !strings.HasPrefix(s, "\xef\xbb\xbfname,ip,mac,kind,vendor,model,os,software,approved,fragile,origin,source,confidence,last_seen,name_in_vedette,risk,product,version\r\n") {
 			t.Fatalf("header = %q", s[:80])
 		}
 		if !strings.Contains(s, `'=HYPERLINK("http://evil")`) && !strings.Contains(s, `"'=HYPERLINK(""http://evil"")"`) {
@@ -191,6 +191,89 @@ func TestContract_INV13_CSVImportAndExport(t *testing.T) {
 			t.Fatalf("500 rows: %+v", r)
 		}
 	})
+}
+
+// An export imported on another box (a reinstall, a new box) adds back every device, with the product and version a person declared;
+// a device the network found and no one named (only an IP) is a row like any other, and no row is an error.
+func TestCSVImport_AnExportImportsBackOnANewBox(t *testing.T) {
+	t.Parallel()
+	from := newEnv(t)
+	from.addDevice(inventory.AddInput{CatalogID: "fortigate", Version: "7.2.5", Name: "branch-fw", IP: "192.168.30.1"})
+	from.addDevice(inventory.AddInput{CatalogID: "wordpress", Version: "6.5.2", Name: "website"})
+	from.importCSV("name,ip\nplain,192.168.30.7\n") // a device added by hand with no product: only a CSV adds one
+	from.record(obs(netip.MustParseAddr("192.168.30.20"), macA, observe.Vendor, "Acme", observe.Passive, 0.6))
+	from.record(obs(netip.MustParseAddr("192.168.30.21"), macB, observe.Hostname, "cam01", observe.Passive, 0.6))
+	rd, err := from.svc.ExportCSV(from.ctx(), "it@acme.example", inventory.DeviceFilter{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := io.ReadAll(rd)
+
+	to := newEnv(t)
+	r := to.importCSV(string(b))
+	if r.Created != 5 || r.Skipped != 0 || len(r.Errors) != 0 || len(r.Notes) != 0 {
+		t.Fatalf("result = %+v\n%s", r, b)
+	}
+	want := map[string]string{"branch-fw": "FortiGate 7.2.5", "website": "WordPress 6.5.2", "plain": "", "cam01": "", "": ""}
+	l, _ := to.svc.Devices(to.ctx())
+	for _, d := range l.Items {
+		if d.IsBox {
+			continue
+		}
+		name := ""
+		if d.Hostname != nil {
+			name = *d.Hostname
+		}
+		w, ok := want[name]
+		if !ok {
+			t.Errorf("unexpected device %q", name)
+			continue
+		}
+		delete(want, name)
+		got := ""
+		for _, x := range d.Software {
+			if x.Version != nil {
+				got = x.Display + " " + *x.Version
+			}
+		}
+		if w != "" && !strings.EqualFold(got, w) {
+			t.Errorf("%s: software %q, want %q (%+v)", name, got, w, d.Software)
+		}
+	}
+	if len(want) != 0 {
+		t.Errorf("not imported: %v", want)
+	}
+	// the same file again doubles nothing
+	if r := to.importCSV(string(b)); r.Created != 0 || r.Skipped != 5 { // each one is in the list: by its IP, or by its name when it has none
+		t.Fatalf("again = %+v", r)
+	}
+}
+
+// An export made before it had a product column: the software column lists what the sources read (hundreds of packages on an agent's
+// machine, separated by "; "), never one product: every row is added, and the one added by hand, whose product is lost, with a note.
+func TestCSVImport_AnOlderExportWithoutAProductColumn(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	text := "\ufeffname,ip,mac,kind,vendor,model,os,software,approved,fragile,origin,source,confidence,last_seen,name_in_vedette,risk\r\n" +
+		"server1,192.168.18.146,60:be:b4:23:70:ca,server,Vedette,Box,Ubuntu 26.04,3cpio 0.14.0; GNU Bash 5.3; GNU C Library 2.43; Kernel 7.0.0; OpenSSH 10.2p1,no,no,discovered,agent,0.90,2026-11-18T09:00:00.000Z,,\r\n" +
+		",192.168.18.47,3c:8a:b0:9c:85:ff,router,Juniper Networks,EX4200-48T,JUNOS 15.1R7.9,Embedthis-Appweb 3.2.3 3.2.3; OpenSSH 6.9 6.9,no,no,discovered,nmap,0.80,2026-11-18T09:00:00.000Z,,\r\n" +
+		",192.168.18.251,70:4c:a5:fc:2f:50,unknown,Fortinet,,,,no,no,discovered,nmap,0.50,2026-11-18T09:00:00.000Z,,\r\n" +
+		"FG500E_Active,100.65.254.1,,firewall,Fortinet,FortiGate-500E,FortiOS 7.2.13,Unbound,yes,no,manual,manual,1.00,2026-11-18T09:00:00.000Z,,\r\n" +
+		"ThanhPhap,192.168.18.133,a0:59:50:75:0d:91,pc,Intel Corporate,,Microsoft Windows 11 21H2,Microsoft Windows 11 21H2,no,no,discovered,nmap,0.70,2026-11-18T09:00:00.000Z,,\r\n"
+	r := e.importCSV(text)
+	if r.Created != 5 || r.Skipped != 0 || len(r.Errors) != 0 {
+		t.Fatalf("result = %+v", r)
+	}
+	if len(r.Notes) != 1 || r.Notes[0].Line != 5 || !strings.Contains(r.Notes[0].Message, "Added without its product") {
+		t.Fatalf("notes = %+v", r.Notes)
+	}
+	if e.devices() != 5 {
+		t.Fatalf("%d devices, want 5", e.devices())
+	}
+	// a person's own file still needs a name or a product next to an IP
+	if r := e.importCSV("name,ip,product\n,192.168.40.20,\n"); r.Created != 0 || len(r.Errors) != 1 {
+		t.Fatalf("IP only, person's file = %+v", r)
+	}
 }
 
 func TestImportTemplateIsImportable(t *testing.T) {

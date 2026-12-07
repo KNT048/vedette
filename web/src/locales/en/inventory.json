@@ -326,7 +326,7 @@
     "open": "Import CSV",
     "title": "Import devices from CSV",
     "body": "Import a list of devices from a CSV file, for example from Excel.",
-    "bodyInfo": "The first row must be column titles: name, ip, product, version, kind. At least name or product is needed. Wrong rows are reported by line number; correct rows are still added.",
+    "bodyInfo": "The first row must be column titles: name, ip, product, version, kind. At least name or product is needed. A file exported from Devices can be imported too. Wrong rows are reported by line number; correct rows are still added.",
     "template": "Download sample file",
     "file": "Choose a CSV file",
     "fileHint": "Up to {{kb}} KB and 500 rows.",

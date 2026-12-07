@@ -15,7 +15,7 @@ func TestPrepareRowRefusesALongProductBeforeTheSearch(t *testing.T) {
 				return product
 			}
 			return ""
-		})
+		}, false)
 		if !strings.Contains(msg, "too long") {
 			t.Fatalf("a %d-byte product: %q, want it refused as too long", len(product), msg)
 		}

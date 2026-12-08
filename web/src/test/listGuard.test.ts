@@ -24,6 +24,8 @@ const OWN_PAGING: { name: string; re: RegExp }[] = [
 
 /** Lists of the box's records drawn as a <ul> of their own that may stay so, with the reason (an entry that no longer matches fails). */
 const OWN_LIST_ALLOWED: { file: string; why: string }[] = [
+  { file: 'features/core/SettingsLayout.tsx', why: 'the settings index on a phone: one link per settings section, grouped, with the page\'s own settings search; not records of the box' },
+  { file: 'features/scanning/Overview.tsx', why: 'the latest few runs on the Scans overview, each a link to its run; the full list with its search and pager is Runs' },
   { file: 'features/ai/LogsPanel.tsx', why: 'the findings inside one AI answer, part of the answer text' },
   { file: 'features/scanning/ScopeLists.tsx', why: 'the at most 16 ranges of the scan scope, edited in the form and saved together' },
   { file: 'features/honeypot/DevicePanel.tsx', why: 'the latest few hits of one device on its page, each a link to the hit; the full list is Internal traps › Hits' },

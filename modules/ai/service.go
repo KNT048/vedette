@@ -341,7 +341,7 @@ func New(ctx context.Context, cfg Config) (*Service, error) {
 			s.harness.Store(h)
 			if !sn.cfg.RedactPII && h.builtin[HookBlockPII] {
 				// Before the switch existed, redact_pii=false was saved but nothing enforced it, so migration 0003 starts the switch on.
-				cfg.Log.InfoContext(ctx, "ai: the saved redact_pii setting is off, but it was never enforced before; Block personal data is on. Turn it off in Settings, AI assistant, if you want that")
+				cfg.Log.InfoContext(ctx, "ai: the saved redact_pii setting is off, but it was never enforced before; Block personal data is on. Turn it off in Settings, AI, if you want that")
 			}
 		} else {
 			err = fmt.Errorf("load rules and hooks: %w", err)

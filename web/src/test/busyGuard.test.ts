@@ -43,6 +43,9 @@ type Rule = keyof typeof RULES
 
 /** The named exceptions: file, a piece of the tag's text, how many tags it covers (a second identical tag fails), and why. */
 const ALLOWED: { file: string; text: string; count: number; why: string }[] = [
+  { file: 'features/findings/Decide.tsx', text: 'onSelect={rejectReading}', count: 1, why: "the menu's trigger, \"Reject\", shows the busy state while the rejection runs" },
+  { file: 'features/findings/Decide.tsx', text: 'onSelect={rejectProduct}', count: 1, why: "the menu's trigger, \"Reject\", shows the busy state while the rejection runs" },
+  { file: 'features/exposure/TargetPage.tsx', text: 'disabled={!admin || edit.isPending}', count: 1, why: "Turn off / Turn on in the target's More menu: the menu's trigger shows the busy state while the change saves" },
   { file: 'components/ui/button.tsx', text: '<button className', count: 1, why: 'the Button itself: its native button is the one that draws the busy state' },
   { file: 'features/core/SetupPage.tsx', text: 'key="next"', count: 1, why: 'Continue only moves to the next step of the wizard; Finish (busy) is the step that calls the server' },
   { file: 'features/inventory/DevicePage.tsx', text: "remove(sw, 'software.correctionUndone')", count: 1, why: 'Undo correction in a software line\'s menu: the line\'s More button shows the wait' },

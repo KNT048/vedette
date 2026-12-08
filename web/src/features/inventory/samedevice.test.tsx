@@ -102,7 +102,7 @@ describe('Device page: possibly the same device', () => {
     const user = userEvent.setup()
     renderApp('/devices/a-ph1', { role: 'admin' })
     const box = await notice()
-    expect(box).toHaveTextContent(/iPhone is not added yet, last seen/)
+    expect(box).toHaveTextContent(/iPhone isn't added, last seen/)
     // #876: one click by mistake must not split the phone for good
     await user.click(within(box).getByRole('button', { name: 'Keep separate' }))
     let dialog = await screen.findByRole('dialog', { name: 'Keep iPhone.lan and iPhone separate?' }, T)
@@ -166,11 +166,11 @@ describe('Devices › To review: the possibly-same hint', () => {
     renderApp('/devices?tab=review', { role: 'viewer' })
     const hint = await screen.findByRole('link', { name: 'Possibly the same device as iPhone.lan' }, T)
     expect(hint).toHaveAttribute('href', '/devices/a-ph2#possible-same')
-    const pending = screen.getByRole('list', { name: /new devices? not added yet/ })
+    const pending = screen.getByRole('list', { name: /new devices? not added/ })
     expect(within(pending).getAllByRole('link', { name: /^Possibly the same/ })).toHaveLength(1)
     await toggleFilter(user, /^Possibly the same 1/)
     await waitFor(() => expect(screen.getByRole('combobox', { name: 'Search devices' })).toHaveValue('possible:same'), T)
-    await waitFor(() => expect(within(screen.getByRole('list', { name: /new devices? not added yet/ })).getAllByRole('listitem')).toHaveLength(1), T)
+    await waitFor(() => expect(within(screen.getByRole('list', { name: /new devices? not added/ })).getAllByRole('listitem')).toHaveLength(1), T)
   })
 })
 

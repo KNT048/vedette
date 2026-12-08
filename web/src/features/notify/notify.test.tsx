@@ -32,7 +32,16 @@ const renderHistory = (role: Role = 'admin', query = '') => renderApp(`/settings
 const getJson = async (path: string) => (await fetch(`${location.origin}/api/v1${path}`)).json() as Promise<Record<string, unknown>>
 /** Button is disabled until the role is known: wait until it is enabled, then press. */
 async function press(name: string | RegExp) {
-  await waitFor(() => expect(screen.getByRole('button', { name })).toBeEnabled())
+  // a channel's rarer actions (Send test, Remove channel) are in its row's "…" menu
+  const m = typeof name === 'string' ? /^(Send test|Remove channel) (.+)$/.exec(name) : null
+  if (m) {
+    const more = `More actions for ${m[2]}`
+    await waitFor(() => expect(screen.getByRole('button', { name: more })).toBeEnabled(), { timeout: 5000 })
+    await userEvent.click(screen.getByRole('button', { name: more }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: m[1] }))
+    return
+  }
+  await waitFor(() => expect(screen.getByRole('button', { name })).toBeEnabled(), { timeout: 5000 })
   await userEvent.click(screen.getByRole('button', { name }))
 }
 const TOKEN = '8123456789:AAHnewTokenForVedette_1234567890abcdefXY7z'
@@ -43,9 +52,10 @@ describe('notify: incidents (S-ALERT-3)', () => {
   it('a long title without spaces (an IPS rule name) wraps inside its column instead of running over the next ones', async () => {
     renderApp('/incidents')
     const table = await screen.findByRole('table', { name: 'Incidents' })
+    // one line per row: the title is cut to its column (the whole title is its hover text and the drawer's heading)
     const title = within(table).getByRole('link', { name: 'PC-HR-01 touched the SMB trap on FILESRV-OLD' })
-    expect(title.className).toContain('[overflow-wrap:anywhere]')
-    expect(title.parentElement?.className).toContain('min-w-0')
+    expect(title.className).toContain('truncate')
+    expect(title).toHaveAttribute('title', 'PC-HR-01 touched the SMB trap on FILESRV-OLD')
   })
 
   it('the heading counts new incidents; the list has trap, bad address and log anomaly, no vulnerabilities; no a11y violations', async () => {
@@ -53,46 +63,49 @@ describe('notify: incidents (S-ALERT-3)', () => {
     expect(await screen.findByText('3 new incidents')).toBeInTheDocument()
     const table = await screen.findByRole('table', { name: 'Incidents' })
     expect(within(table).getAllByRole('row')).toHaveLength(4)
-    expect(within(table).getByRole('link', { name: 'PC-HR-01 touched the SMB trap on FILESRV-OLD' })).toHaveAttribute('href', '/incidents/al-4')
-    expect(within(table).getByRole('link', { name: 'PC-HR-01' })).toHaveAttribute('href', '/devices/a-pc07')
-    expect(within(table).getByText('Internal trap touched')).toBeInTheDocument()
-    expect(within(table).getByText('Connection to a known-bad address')).toBeInTheDocument()
-    expect(within(table).getByText('Log anomaly')).toBeInTheDocument()
-    expect(within(table).getByText('14×')).toBeInTheDocument()
+    // the title opens the incident beside the list (?incident=), the device is named, the kind is a filter chip with its count
+    expect(within(table).getByRole('link', { name: 'PC-HR-01 touched the SMB trap on FILESRV-OLD' })).toHaveAttribute('href', '/incidents?incident=al-4')
+    expect(within(table).getAllByText('PC-HR-01').length).toBeGreaterThan(0)
+    expect(screen.getByRole('radio', { name: 'Trap touches 1' })).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: 'Bad addresses 1' })).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: 'Log anomalies 1' })).toBeInTheDocument()
+    expect(within(table).getByText('14')).toBeInTheDocument()
     expect(within(table).getByText('Email failed')).toBeInTheDocument()
-    expect(within(table).getAllByText(/^Telegram \d\d:\d\d$/).length).toBeGreaterThan(0)
+    expect(within(table).getAllByText('Sent').length).toBeGreaterThan(0)
     expect(screen.queryByText('QNAP Photo Station')).not.toBeInTheDocument()
     expect(within(table).queryByText(/Vulnerabilit/)).not.toBeInTheDocument()
     await expectNoA11yViolations()
   })
 
-  it('every row has a Respond link carrying the incident id', async () => {
+  it('an incident opens beside the list, with Respond carrying the incident id and the way to its full page', async () => {
     renderApp('/incidents')
     const table = await screen.findByRole('table', { name: 'Incidents' })
-    expect(within(table).getByRole('link', { name: 'Respond to PC-HR-01 touched the SMB trap on FILESRV-OLD' })).toHaveAttribute('href', '/response?incident=al-4')
+    await userEvent.click(within(table).getByRole('link', { name: 'PC-HR-01 touched the SMB trap on FILESRV-OLD' }))
+    const drawer = await screen.findByRole('dialog', { name: 'Trap touched' })
+    expect(await within(drawer).findByRole('link', { name: 'Respond' })).toHaveAttribute('href', '/response?incident=al-4')
+    expect(within(drawer).getAllByRole('link', { name: 'Open the full page' })[0]).toHaveAttribute('href', '/incidents/al-4')
+    expect(within(drawer).getByRole('link', { name: 'PC-HR-01' })).toHaveAttribute('href', '/devices/a-pc07')
+    expect(within(drawer).getByRole('button', { name: 'Resolve' })).toBeInTheDocument()
   })
 
-  it('Open holds new and acknowledged, Resolved the closed ones (?tab=); the kind filter narrows; the KPI cells link to the lists', async () => {
+  it('Open holds new and acknowledged, Resolved the closed ones (?tab=); the kind filter narrows; the summary links to the lists', async () => {
     renderApp('/incidents')
-    const strip = await screen.findByRole('list', { name: 'Incidents at a glance' })
-    // A 0 opens nothing, so "0 Open, not sent" is plain text, not a link to an empty list
-    // and the Open count is the tab already shown: plain text, not a link to the page you are on
-    expect(within(strip).getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['/incidents?tab=open&severity=urgent'])
-    expect(strip).toHaveTextContent(/0\s*Open, not sent/)
-    expect(within(within(strip).getByRole('link', { name: /High and critical open/ })).getByText('2')).toBeInTheDocument()
+    // the line under the title links each count that narrows the list; a 0 is not said
+    expect(await screen.findByRole('link', { name: '2 high or critical' })).toHaveAttribute('href', '/incidents?tab=open&severity=urgent')
+    expect(screen.queryByRole('link', { name: /not sent/ })).toBeNull()
     await screen.findByRole('table', { name: 'Incidents' })
     // All kinds leaves new devices out by default; their own filter lists them, and an acknowledged one stays in Open
     expect(screen.queryByText('A new unknown device appeared: 192.168.10.157')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: '1 not in All kinds' })).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Unknown devices' }))
+    await userEvent.click(screen.getByRole('radio', { name: /^Unknown devices/ }))
     expect(screen.getByText('A new unknown device appeared: 192.168.10.157')).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'All kinds' }))
+    await userEvent.click(screen.getByRole('radio', { name: /^All kinds/ }))
     expect(screen.queryByText(/192\.168\.10\.157 touched/)).not.toBeInTheDocument()
-    await userEvent.click(screen.getByRole('tab', { name: 'Resolved' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Resolved' }))
     expect(await screen.findByText('192.168.10.157 touched the RDP trap on FILESRV-OLD')).toBeInTheDocument()
     expect(screen.queryByText('A new unknown device appeared: 192.168.10.157')).not.toBeInTheDocument()
     expect(screen.queryByRole('checkbox', { name: /Select all/ })).not.toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Trap touches' }))
+    await userEvent.click(screen.getByRole('radio', { name: /^Trap touches/ }))
     expect(within(screen.getByRole('table', { name: 'Incidents' })).getAllByRole('row')).toHaveLength(2)
   })
 
@@ -108,7 +121,7 @@ describe('notify: incidents (S-ALERT-3)', () => {
     await userEvent.click(within(menu).getByRole('menuitemcheckbox', { name: 'Log anomalies' }))
     await userEvent.keyboard('{Escape}')
     await waitFor(() => expect(screen.getByText('A new unknown device appeared: 192.168.10.157')).toBeInTheDocument())
-    expect(screen.queryByText('Log anomaly', { selector: 'span' })).not.toBeInTheDocument()
+    expect(screen.queryByText('WEB01 logged far more failed sign-ins than usual')).not.toBeInTheDocument()
     expect(JSON.parse(localStorage.getItem('vedette.incidents.allKindsHidden') ?? '')).toEqual(['log_anomaly'])
     await expectNoA11yViolations()
   })
@@ -126,7 +139,7 @@ describe('notify: incidents (S-ALERT-3)', () => {
     renderApp('/incidents?kind=log_anomaly')
     const table = await screen.findByRole('table', { name: 'Incidents' })
     expect(within(table).getAllByRole('row')).toHaveLength(2)
-    expect(within(table).getByText('Log anomaly')).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: /^Log anomalies/ })).toHaveAttribute('aria-checked', 'true')
   })
 
   it('a kind left out of All kinds after rows were selected is never acted on: the bar and the dialog count what is shown', async () => {
@@ -157,8 +170,8 @@ describe('notify: incidents (S-ALERT-3)', () => {
   it('an incident Vedette closed by itself says why on the list and the detail', async () => {
     renderApp('/incidents')
     await screen.findByRole('table', { name: 'Incidents' })
-    await userEvent.click(screen.getByRole('tab', { name: 'Resolved' }))
-    expect(await screen.findByText(/^Closed by Vedette: no new activity for 7 days\. /)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Resolved' }))
+    expect(await screen.findByTitle(/^Closed by Vedette: no new activity for 7 days\./)).toBeInTheDocument()
     renderApp('/incidents/in-10')
     expect(await screen.findByText(/Closed by Vedette: no new activity for 7 days\. Resolved at /)).toBeInTheDocument()
   })
@@ -170,11 +183,12 @@ describe('notify: incidents (S-ALERT-3)', () => {
       http.get('*/api/v1/notify/incidents/in-a', () => HttpResponse.json({ incident: one, previews: [] })))
     renderApp('/incidents')
     const table = await screen.findByRole('table', { name: 'Incidents' })
-    expect(within(table).getByText('Attempt to reach a known-bad address')).toBeInTheDocument()
-    expect(within(table).queryByText('Connection to a known-bad address')).toBeNull()
     await userEvent.click(within(table).getByRole('link', { name: one.title }))
+    const drawer = await screen.findByRole('dialog', { name: 'Attempt to reach a known-bad address' })
+    expect(within(drawer).queryByText('Connection to a known-bad address')).toBeNull()
+    renderApp('/incidents/in-a')
     expect(await screen.findByRole('heading', { level: 1, name: one.title })).toBeInTheDocument()
-    expect(screen.getByText('Attempt to reach a known-bad address')).toBeInTheDocument()
+    expect(screen.getAllByText('Attempt to reach a known-bad address').length).toBeGreaterThan(0)
   })
 
   it('container-only: no "Trap touches" filter, since the honeypot cannot run on this install', async () => {
@@ -182,8 +196,8 @@ describe('notify: incidents (S-ALERT-3)', () => {
     try {
       renderApp('/incidents')
       await screen.findByRole('table', { name: 'Incidents' })
-      expect(await screen.findByRole('button', { name: 'Bad addresses' })).toBeInTheDocument()
-      await waitFor(() => expect(screen.queryByRole('button', { name: 'Trap touches' })).toBeNull())
+      expect(await screen.findByRole('radio', { name: /^Bad addresses/ })).toBeInTheDocument()
+      await waitFor(() => expect(screen.queryByRole('radio', { name: /^Trap touches/ })).toBeNull())
     } finally { installStore.set({ kind: 'appliance' }) }
   })
 
@@ -198,13 +212,14 @@ describe('notify: incidents (S-ALERT-3)', () => {
     expect(screen.getByRole('link', { name: 'PC-HR-01' })).toHaveAttribute('href', '/devices/a-pc07')
     expect(screen.getByText('Times seen')).toBeInTheDocument()
     expect(screen.getByText('3×')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /Show the .*message/ }))
     const tg = await screen.findByRole('figure', { name: 'Telegram' })
     expect(tg).toHaveTextContent('Critical: PC-HR-01 touched the SMB trap on FILESRV-OLD')
     expect(tg).toHaveTextContent('Device: PC-HR-01 (192.168.10.107)')
     expect(tg).toHaveTextContent('What to do first: Take the machine off the network')
     expect(tg).toHaveTextContent('https://192.168.10.250/incidents/al-4')
     expect(screen.queryByText('Vulnerability IDs')).not.toBeInTheDocument()
-    const delivery = within(screen.getByRole('table', { name: 'Delivery log of the incident' }))
+    const delivery = within(screen.getByRole('list', { name: 'Delivery log' }))
     expect(delivery.getAllByText('Sent')).toHaveLength(1)
     // A rate-limited send is Delayed (sent again by itself), as in History, never Failed
     expect(delivery.getByText('Delayed')).toBeInTheDocument()
@@ -215,8 +230,8 @@ describe('notify: incidents (S-ALERT-3)', () => {
   it('bad-address detail shows the failed email with the reason', async () => {
     renderApp('/incidents/al-6')
     expect(await screen.findByRole('link', { name: 'Open related logs' })).toHaveAttribute('href', '/logs')
-    expect(within(screen.getByRole('table', { name: 'Delivery log of the incident' })).getByText(/The SMTP server rejected the login/)).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('tab', { name: 'Email' }))
+    expect(within(screen.getByRole('list', { name: 'Delivery log' })).getByText(/The SMTP server rejected the login/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /Show the .*message/ }))
     expect(await screen.findByRole('figure', { name: 'Email' })).toHaveTextContent('Subject: [Vedette] High: PC-SALES-02 connected to 185.220.101.47')
   })
 
@@ -265,7 +280,12 @@ describe('notify: incidents (S-ALERT-3)', () => {
     const channels = (enabled: boolean) => http.get('*/api/v1/notify/channels', () => HttpResponse.json({ channels: [{ type: 'webhook', configured: enabled, enabled, fields: {}, secret_last4: null, min_severity: 'high', last_test: null, approvals: false, approvers: [], approval_last4: { app_token: null, bot_token: null } }], quiet: { enabled: false, from: '22:00', to: '07:00', allow_critical: true }, email_code_users: 0 }))
     server.use(http.get('*/api/v1/notify/incidents', () => HttpResponse.json({ incidents: [] })), channels(false))
     const view = renderApp('/incidents')
-    expect(await screen.findByText('No new incidents')).toBeInTheDocument()
+    // nothing open is one calm empty state: said once, with no table, count line or zero chips
+    expect(await screen.findByText('No open incidents')).toBeInTheDocument()
+    expect(screen.queryByText('No new incidents')).toBeNull()
+    expect(screen.queryByRole('table', { name: 'Incidents' })).toBeNull()
+    expect(screen.queryByRole('radio', { name: /^All kinds/ })).toBeNull()
+    expect(screen.getByRole('link', { name: 'See resolved incidents' })).toHaveAttribute('href', '/incidents?tab=resolved')
     // docs/UI.md §0: the channel is set up right here: the one channel not set up opens its form at once
     await userEvent.click(await screen.findByRole('button', { name: 'Set up alert channels' }))
     expect(await screen.findByRole('dialog', { name: /Webhook/ })).toBeInTheDocument()
@@ -275,7 +295,7 @@ describe('notify: incidents (S-ALERT-3)', () => {
     view.unmount()
     server.use(channels(true))
     renderApp('/incidents')
-    expect(await screen.findByText('No new incidents')).toBeInTheDocument()
+    expect(await screen.findByText('No open incidents')).toBeInTheDocument()
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Set up alert channels' })).toBeNull())
   })
 
@@ -396,45 +416,43 @@ describe('notify: delivery history (S-NOT-1)', () => {
     renderHistory()
     expect(await screen.findByText('In the last 7 days, no new vulnerability was left out for matching none of your devices.')).toBeInTheDocument()
     expect(screen.getByText('Every vulnerability alert of the last 7 days was delivered.')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'About Alert history' })).toHaveAccessibleDescription(/^Vedette only alerts for products you own.*The first download of the vulnerability lists is not counted\./)
+    expect(screen.getByRole('button', { name: 'About Delivery history' })).toHaveAccessibleDescription(/^Vedette only alerts for products you own.*The first download of the vulnerability lists is not counted\./)
     expect(screen.queryByText(/already has a notice/)).toBeNull()
   })
 })
 
-describe('notify: Alert channels tabs and the History page', () => {
-  it('Channels is the first tab; Settings holds quiet hours, in the URL; no history table on the page', async () => {
+describe('notify: Alert channels page and the Delivery history page', () => {
+  it('one page: the channels, then what sends an alert, quiet hours and the daily summary; no history table on the page', async () => {
     renderApp('/settings/channels')
     const main = await screen.findByRole('main')
-    expect(await within(main).findByRole('table', { name: 'Alert channels' })).toBeInTheDocument()
-    expect(within(main).getByRole('tab', { name: 'Channels' })).toHaveAttribute('aria-selected', 'true')
-    expect(within(main).queryByRole('button', { name: 'Save quiet hours' })).toBeNull()
-    expect(within(main).queryByRole('table', { name: 'Sent messages' })).toBeNull()
-    await userEvent.click(within(main).getByRole('tab', { name: 'Settings' }))
-    expect(await within(main).findByRole('button', { name: 'Save quiet hours' })).toBeInTheDocument()
+    expect(await within(main).findByRole('list', { name: 'Alert channels' })).toBeInTheDocument()
+    expect(within(main).queryByRole('tab')).toBeNull()
     expect(within(main).getByRole('heading', { name: 'When alerts go out' })).toBeInTheDocument()
-    expect(within(main).queryByRole('table', { name: 'Alert channels' })).toBeNull()
+    expect(within(main).getByRole('region', { name: 'Quiet hours' })).toBeInTheDocument()
+    expect(within(main).getByRole('region', { name: 'Daily summary' })).toBeInTheDocument()
+    // the save bar shows only once something changed
+    expect(within(main).queryByRole('button', { name: 'Save changes' })).toBeNull()
+    expect(within(main).queryByRole('table', { name: 'Sent messages' })).toBeNull()
   })
 
-  it('?tab=settings opens the Settings tab; an old #quiet-hours link opens it too', async () => {
-    const view = renderApp('/settings/channels?tab=settings')
-    expect(await screen.findByRole('button', { name: 'Save quiet hours' })).toBeInTheDocument()
-    expect(screen.getByRole('tab', { name: 'Settings' })).toHaveAttribute('aria-selected', 'true')
+  it('an old ?tab=settings or #quiet-hours link still lands on quiet hours', async () => {
+    const view = renderApp('/settings/channels?tab=settings#quiet-hours')
+    expect(await screen.findByRole('region', { name: 'Quiet hours' })).toBeInTheDocument()
     view.unmount()
     renderApp('/settings/channels#quiet-hours')
-    expect(await screen.findByRole('button', { name: 'Save quiet hours' })).toBeInTheDocument()
-    expect(screen.getByRole('tab', { name: 'Settings' })).toHaveAttribute('aria-selected', 'true')
+    expect(await screen.findByRole('switch', { name: 'Turn on quiet hours' })).toBeInTheDocument()
   })
 
-  it('the History link of the header opens the History page, which links back to Alert channels; an old #history link lands there', async () => {
+  it('the Delivery history link of the header opens the history page, which links back to Alert channels; an old #history link lands there', async () => {
     const view = renderApp('/settings/channels')
     const main = await screen.findByRole('main')
-    await userEvent.click(await within(main).findByRole('link', { name: 'History' }))
-    expect(await screen.findByRole('heading', { level: 1, name: 'Alert history' })).toBeInTheDocument()
+    await userEvent.click(await within(main).findByRole('link', { name: 'Delivery history' }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Delivery history' })).toBeInTheDocument()
     expect(await screen.findByRole('table', { name: 'Sent messages' })).toBeInTheDocument()
     expect(within(screen.getByRole('main')).getByRole('link', { name: 'Alert channels' })).toHaveAttribute('href', '/settings/channels')
     view.unmount()
     renderApp('/settings/channels#history')
-    expect(await screen.findByRole('heading', { level: 1, name: 'Alert history' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Delivery history' })).toBeInTheDocument()
   })
 
   it('the filters narrow the sent messages by result, channel and kind, keep them in the URL, and Clear filters shows every row again', async () => {
@@ -482,7 +500,7 @@ describe('notify: Alert channels tabs and the History page', () => {
 
   it('an operator gets the same answer as for the Alert channels section: an administrator page', async () => {
     renderHistory('operator')
-    expect(await screen.findByText('Alert history needs a higher role')).toBeInTheDocument()
+    expect(await screen.findByText('Delivery history needs a higher role')).toBeInTheDocument()
     expect(screen.queryByRole('table', { name: 'Sent messages' })).toBeNull()
   })
 })
@@ -537,7 +555,7 @@ describe('notify: why not sent, bulk acknowledge and resolve (S-ALERT-3)', () =>
   it('"Not sent" says why, with the fix link for an admin only; the detail says the same', async () => {
     const view = renderApp('/incidents')
     await screen.findByRole('table', { name: 'Incidents' })
-    await userEvent.click(screen.getByRole('tab', { name: 'Resolved' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Resolved' }))
     const row = (await screen.findByText('NAS-BACKUP logged a configuration change at night')).closest('tr')!
     // The row says "Not sent" and keeps the box's sentence on hover (title) and for screen readers (sr-only)
     const sentence = 'Not sent: this incident is low, and your channels only send medium and above.'
@@ -545,9 +563,11 @@ describe('notify: why not sent, bulk acknowledge and resolve (S-ALERT-3)', () =>
     expect(row.querySelector(`[title="${sentence}"]`)).not.toBeNull()
     expect(within(row).getByText(`: ${sentence}`)).toHaveClass('sr-only')
     expect(within(row).queryByText(sentence)).toBeNull()
-    // docs/UI.md §0: the link lands on the channel named (its Edit button), not on the page
-    expect(within(row).getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/settings/channels#channel-telegram')
     view.unmount()
+    // docs/UI.md §0: for an admin, the incident's fix link lands on the channel named (its Edit button), not on the page
+    const admin = renderApp('/incidents/in-9')
+    expect(await screen.findByRole('link', { name: 'Change the minimum severity' })).toHaveAttribute('href', '/settings/channels#channel-telegram')
+    admin.unmount()
     renderApp('/incidents/in-9', { role: 'viewer' })
     expect(await screen.findByText('Not sent: this incident is low, and your channels only send medium and above.')).toBeInTheDocument()
     expect(screen.queryByText(/No channel was on when this incident was raised/)).toBeNull()
@@ -561,7 +581,7 @@ describe('notify: why not sent, bulk acknowledge and resolve (S-ALERT-3)', () =>
     server.use(http.get('*/api/v1/notify/incidents', () => HttpResponse.json(body)), http.get('*/api/v1/notify/channels', () => HttpResponse.json({ channels: [{ type: 'webhook', configured: false, enabled: false, fields: {} }], quiet: {}, email_code_users: 0 })))
     renderApp('/incidents')
     await screen.findByRole('table', { name: 'Incidents' })
-    expect(screen.getByRole('tab', { name: new RegExp(`Open ${open.length} open`) })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: `Open ${open.length}` })).toBeInTheDocument()
     expect(await screen.findAllByText('No alert channel is set up, so incidents are not sent.')).toHaveLength(1)
     expect(screen.queryByText('Not sent: no alert channel is set up.')).toBeNull()
     expect(screen.getAllByText('Not sent').length).toBe(open.length)
@@ -576,7 +596,7 @@ describe('notify: why not sent, bulk acknowledge and resolve (S-ALERT-3)', () =>
     renderApp('/incidents')
     await screen.findByRole('table', { name: 'Incidents' })
     // The nav badge counts the open high and critical incidents (GET /findings/overview)
-    expect(await mainNavLink(/^Incidents \d+ high or critical open$/)).toBeInTheDocument()
+    expect(await mainNavLink(/^Incidents \d+ high or critical$/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('checkbox', { name: 'Select all 4 incidents on this page' }))
     const bar = screen.getByRole('region', { name: 'Selected incidents' })
     expect(within(bar).getByText('4 incidents selected')).toBeInTheDocument()
@@ -585,7 +605,7 @@ describe('notify: why not sent, bulk acknowledge and resolve (S-ALERT-3)', () =>
     await userEvent.type(within(dlg).getByLabelText('Note (optional)'), 'Pentest by the vendor')
     await userEvent.click(within(dlg).getByRole('button', { name: 'Resolve 4 incidents' }))
     expect(await screen.findByText('4 incidents resolved')).toBeInTheDocument()
-    expect(await screen.findByText('No new incidents')).toBeInTheDocument()
+    expect(await screen.findByText('No open incidents')).toBeInTheDocument()
     // Every incident resolved, the badge goes at once, not after the summary's next minute
     await waitFor(() => expect(within(screen.getByRole('navigation', { name: 'Main navigation' })).getByRole('link', { name: /^Incidents/ })).toHaveAccessibleName('Incidents'))
     expect(auditStore.get().filter((a) => a.action === 'notify.incident_status')).toHaveLength(4)
@@ -604,9 +624,9 @@ describe('notify: why not sent, bulk acknowledge and resolve (S-ALERT-3)', () =>
     const bar = screen.getByRole('region', { name: 'Selected incidents' })
     expect(within(bar).getByText('50 incidents selected')).toBeInTheDocument()
     expect(within(bar).getByText('All 50 incidents on this page are selected.')).toBeInTheDocument()
-    await userEvent.click(screen.getAllByRole('button', { name: 'Next' })[0]!) // another page (the pager above the list): no banner about the old one
+    await userEvent.click(screen.getByRole('button', { name: 'Next page' })) // another page: no banner about the old one
     await waitFor(() => expect(within(bar).queryByText('All 50 incidents on this page are selected.')).toBeNull())
-    await userEvent.click(screen.getAllByRole('button', { name: 'Previous' })[0]!)
+    await userEvent.click(screen.getByRole('button', { name: 'Previous page' }))
     await userEvent.click(screen.getByRole('checkbox', { name: 'Select all 50 incidents on this page' })) // all selected: unselect the page
     await userEvent.click(screen.getByRole('checkbox', { name: 'Select all 50 incidents on this page' }))
     expect(within(screen.getByRole('region', { name: 'Selected incidents' })).getByText('All 50 incidents on this page are selected.')).toBeInTheDocument()
@@ -635,17 +655,22 @@ describe('notify: why not sent, bulk acknowledge and resolve (S-ALERT-3)', () =>
 describe('notify: alert channels (S-NOT-1)', () => {
   it('lists 4 channels (Zalo is hidden) with their status, no a11y violations', async () => {
     renderChannels()
-    const table = await screen.findByRole('table', { name: 'Alert channels' })
-    expect(within(table).getAllByRole('row')).toHaveLength(5)
-    expect(within(table).getAllByText('On')).toHaveLength(3)
-    expect(within(table).getAllByText('Not set up')).toHaveLength(1)
-    expect(screen.getByText(/leaves the box only to the channels you turn on here/)).toBeInTheDocument()
+    const list = await screen.findByRole('list', { name: 'Alert channels' })
+    expect(within(list).getAllByRole('listitem')).toHaveLength(4)
+    // the switch says on or off; the state speaks only when something is wrong (the mock's email channel: its newest message failed)
+    await waitFor(() => expect(within(list).getAllByRole('switch', { checked: true })).toHaveLength(3))
+    expect(await within(list).findByText(/^Last send failed /)).toBeInTheDocument()
+    expect(within(list).queryByText('On')).toBeNull()
+    expect(within(list).getByRole('button', { name: 'Set up Webhook' })).toBeInTheDocument()
+    // the privacy line, its detail behind the ⓘ
+    expect(screen.getByText('Alert content leaves the box only through channels you turn on.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'About Channels' })).toHaveAccessibleDescription(/leaves the box only to the channels you turn on here/)
     await expectNoA11yViolations()
   })
 
   it('the API never returns a secret, not even its last characters: a saved one reads as a mark', async () => {
     renderChannels()
-    await screen.findByRole('table', { name: 'Alert channels' })
+    await screen.findByRole('list', { name: 'Alert channels' })
     const res = await getJson('/notify/channels')
     const tg = (res.channels as { type: string; secret_last4: string }[]).find((c) => c.type === 'telegram')!
     expect(tg.secret_last4).toBe('••••')
@@ -671,7 +696,7 @@ describe('notify: alert channels (S-NOT-1)', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     const tg = ((await getJson('/notify/channels')).channels as { type: string; secret_last4: string }[]).find((c) => c.type === 'telegram')!
     expect(tg.secret_last4).toBe('••••')
-    await userEvent.click(screen.getByRole('button', { name: 'Send test Telegram' }))
+    await press('Send test Telegram')
     expect((await screen.findAllByText(/Telegram received the test message/)).length).toBeGreaterThan(0)
     expect(auditStore.get().some((e) => e.action === 'notify.channel_test' && e.target === 'telegram')).toBe(true)
   })
@@ -721,7 +746,7 @@ describe('notify: alert channels (S-NOT-1)', () => {
     const dlg = await screen.findByRole('dialog', { name: 'Channel Telegram' })
     const pick = within(dlg).getByLabelText('Minimum level for incidents and system notices')
     expect(within(pick).getAllByRole('option').map((o) => o.textContent)).toEqual(['Critical only', 'High and above', 'Medium and above (recommended)', 'Every level'])
-    expect(pick).toHaveAccessibleDescription(/Findings exploited in the wild are always sent, whatever this level/)
+    expect(pick).toHaveAccessibleDescription(/Exploited findings are always sent, whatever this level/)
     await userEvent.selectOptions(pick, 'critical')
     expect(pick).toHaveAccessibleDescription(/Incidents and system notices: Critical only/)
     await userEvent.selectOptions(pick, 'medium')
@@ -847,7 +872,9 @@ describe('notify: alert channels (S-NOT-1)', () => {
     await userEvent.click(within(dlg).getByRole('button', { name: 'Save and send test' }))
     expect((await screen.findAllByText(/Could not connect to hooks\.khong-co\.invalid/)).length).toBeGreaterThan(0)
     await press('Send test Webhook')
-    expect(await screen.findByText(/Tested .*: failed/)).toBeInTheDocument()
+    expect((await screen.findAllByText('Last test failed')).length).toBeGreaterThan(0)
+    await press('Edit Webhook')
+    expect(within(await screen.findByRole('dialog', { name: 'Channel Webhook' })).getByText(/Tested .*: failed/)).toBeInTheDocument()
   })
 
   it('webhook: the help names both signed headers; a bad URL and a short key show at once, each under its field, before anything is sent', async () => {
@@ -920,10 +947,9 @@ describe('notify: alert channels (S-NOT-1)', () => {
     }))
     renderChannels()
     await press('Send test Telegram')
-    const table = screen.getByRole('table', { name: 'Alert channels' })
-    expect(await within(table).findByText(/Sending a test message… this can take up to 45 seconds/)).toBeInTheDocument()
-    // The pressed button shows the shared busy state
-    expect(within(table).getByRole('button', { name: 'Sending…' })).toHaveAttribute('aria-busy', 'true')
+    const list = screen.getByRole('list', { name: 'Alert channels' })
+    expect(await within(list).findByText(/Sending a test message… this can take up to 45 seconds/)).toBeInTheDocument()
+    expect(within(list).getByText('Sending a test…')).toBeInTheDocument()
     answer()
     await waitFor(() => expect(screen.queryByText(/Sending a test message/)).toBeNull())
   })
@@ -935,23 +961,34 @@ describe('notify: alert channels (S-NOT-1)', () => {
     await userEvent.type(within(dlg).getByLabelText('Webhook URL'), 'https://hooks.khong-co.invalid/vedette')
     await userEvent.click(within(dlg).getByRole('button', { name: 'Generate random' }))
     await userEvent.click(within(dlg).getByRole('button', { name: 'Save and send test' }))
-    const table = screen.getByRole('table', { name: 'Alert channels' })
-    expect(await within(table).findByText(/Could not connect to hooks\.khong-co\.invalid/)).toBeVisible()
-    expect(within(table).getByText('Alerts may not arrive: fix the settings and test again.')).toBeInTheDocument()
+    const list = screen.getByRole('list', { name: 'Alert channels' })
+    expect(await within(list).findByText(/Could not connect to hooks\.khong-co\.invalid/)).toBeVisible()
+    expect(within(list).getByText('Last test failed')).toBeInTheDocument()
+    // its drawer says it in full, with the "on but failed" hint
+    await press('Edit Webhook')
+    expect(within(await screen.findByRole('dialog', { name: 'Channel Webhook' })).getByText('Alerts may not arrive: fix the settings and test again.')).toBeInTheDocument()
   })
 
-  it('narrow screen: each channel is a card with its Set up / Edit / Send test / Remove buttons in it', async () => {
-    vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('max-width'), media: q, addEventListener: () => {}, removeEventListener: () => {} }))
-    try {
-      renderChannels()
-      const list = await screen.findByRole('list', { name: 'Alert channels' })
-      expect(screen.queryByRole('table', { name: 'Alert channels' })).toBeNull()
-      expect(within(list).getByRole('button', { name: 'Set up Webhook' })).toBeInTheDocument()
-      expect(within(list).getByRole('button', { name: 'Send test Telegram' })).toBeInTheDocument()
-      expect(within(list).getByRole('button', { name: 'Remove channel Telegram' })).toBeInTheDocument()
-    } finally {
-      vi.unstubAllGlobals()
-    }
+  it('each channel row holds its Set up, or its Edit, switch and "…" (Send test, Edit, Remove channel), at every width', async () => {
+    renderChannels()
+    const list = await screen.findByRole('list', { name: 'Alert channels' })
+    expect(within(list).getByRole('button', { name: 'Set up Webhook' })).toBeInTheDocument()
+    expect(await within(list).findByRole('button', { name: 'Edit Telegram' })).toBeInTheDocument() // the row opens its drawer once the role is known (admin)
+    expect(within(list).getByRole('switch', { name: 'Turn Telegram on or off' })).toBeChecked()
+    await userEvent.click(within(list).getByRole('button', { name: 'More actions for Telegram' }))
+    expect((await screen.findAllByRole('menuitem')).map((i) => i.textContent)).toEqual(['Send test', 'Edit', 'Remove channel'])
+  })
+
+  it('the row switch turns a channel off and on at once, keeping its settings and secret', async () => {
+    renderChannels()
+    const sw = await screen.findByRole('switch', { name: 'Turn Telegram on or off' })
+    await waitFor(() => expect(sw).toBeEnabled())
+    await userEvent.click(sw)
+    await waitFor(async () => expect(((await getJson('/notify/channels')).channels as { type: string; enabled: boolean }[]).find((c) => c.type === 'telegram')!.enabled).toBe(false))
+    const tg = ((await getJson('/notify/channels')).channels as { type: string; secret_last4: string; fields: Record<string, string> }[]).find((c) => c.type === 'telegram')!
+    expect(tg.secret_last4).toBe('••••')
+    expect(tg.fields.chat_id).toBe('-1002145678901')
+    await waitFor(() => expect(screen.getByRole('switch', { name: 'Turn Telegram on or off' })).not.toBeChecked())
   })
 
   it('a refused Remove channel says why inside the dialog, which stays open; reopened, it starts clean', async () => {
@@ -971,7 +1008,7 @@ describe('notify: alert channels (S-NOT-1)', () => {
 
   it('webhook URL is a secret (SYS-4): only scheme://host/… comes back, and an empty URL keeps it', async () => {
     const first = renderChannels()
-    await screen.findByRole('table')
+    await screen.findByRole('list', { name: 'Alert channels' })
     const put = (b: unknown) => fetch(`${location.origin}/api/v1/notify/channels/webhook`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) })
     const token = ['tok', 'path', '7f3a9c'].join('-')
     const base = { enabled: true, min_severity: 'low', secret: 'abcdefgh-1234567890' }
@@ -1017,7 +1054,7 @@ describe('notify: alert channels (S-NOT-1)', () => {
     await userEvent.click(within(dlg).getByRole('button', { name: /^Save$/ }))
     const warn = await screen.findByRole('dialog', { name: 'Turn off the email channel?' })
     expect(within(warn).getByText('2 users sign in with email codes and will be locked out.')).toBeInTheDocument()
-    expect(within(warn).getByRole('button', { name: 'About Turn off the email channel?' })).toHaveAccessibleDescription('They will not be able to sign in until this channel is back on or an administrator resets their two-step sign-in.')
+    expect(within(warn).getByRole('button', { name: 'About Turn off the email channel?' })).toHaveAccessibleDescription('They will not be able to sign in until this channel is back on or an admin resets their two-step sign-in.')
     await userEvent.click(within(warn).getByRole('button', { name: 'Keep editing' }))
     expect(((await getJson('/notify/channels')).channels as { type: string; enabled: boolean }[]).find((c) => c.type === 'email')!.enabled).toBe(true)
     await userEvent.click(within(dlg).getByRole('button', { name: /^Save$/ }))
@@ -1039,23 +1076,22 @@ describe('notify: alert channels (S-NOT-1)', () => {
     const dlg = await screen.findByRole('dialog', { name: 'Remove channel Email?' })
     const alert = within(dlg).getByRole('alert')
     expect(within(alert).getByText('1 user signs in with email codes and will be locked out.')).toBeInTheDocument()
-    expect(within(alert).getByRole('button', { name: 'More about this' })).toHaveAccessibleDescription('They will not be able to sign in until this channel is back on or an administrator resets their two-step sign-in.')
+    expect(within(alert).getByRole('button', { name: 'More about this' })).toHaveAccessibleDescription('They will not be able to sign in until this channel is back on or an admin resets their two-step sign-in.')
   })
 
   it('save quiet hours; identical times are refused; there is no grouping setting any more', async () => {
     renderChannels()
-    await screen.findByRole('table', { name: 'Alert channels' })
-    await userEvent.click(screen.getByRole('tab', { name: 'Settings' }))
+    await screen.findByRole('list', { name: 'Alert channels' })
     await waitFor(() => expect(screen.getByLabelText('Until')).toBeEnabled())
     const to = screen.getByLabelText('Until')
     await userEvent.clear(to)
     await userEvent.type(to, '22:00')
-    await userEvent.click(screen.getByRole('button', { name: 'Save quiet hours' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('The start and end times must not be the same')
     await userEvent.clear(to)
     await userEvent.type(to, '07:00')
     expect(screen.queryByLabelText('Grouping window')).toBeNull()
-    await userEvent.click(screen.getByRole('button', { name: 'Save quiet hours' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
     expect((await screen.findAllByText('Quiet hours saved.')).length).toBeGreaterThan(0)
     const res = await getJson('/notify/channels')
     expect(res.quiet).toMatchObject({ from: '22:00', to: '07:00', allow_critical: true })
@@ -1103,7 +1139,7 @@ describe('notify: channel form matrix', () => {
 
   it('each channel type shows only its own fields, and approvals only where the channel can take them', async () => {
     renderChannels()
-    await screen.findByRole('table')
+    await screen.findByRole('list', { name: 'Alert channels' })
     const open = async (type: string) => {
       const prev = screen.queryByRole('dialog')
       if (prev) { await userEvent.click(within(prev).getByRole('button', { name: 'Cancel' })); await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull()) }
@@ -1121,7 +1157,7 @@ describe('notify: channel form matrix', () => {
 
   it('Slack: the channel ID and app tokens appear only with approvals; turning approvals off sends none of them', async () => {
     renderChannels()
-    await screen.findByRole('table')
+    await screen.findByRole('list', { name: 'Alert channels' })
     await press(/^Edit Slack$/)
     const dlg = await screen.findByRole('dialog')
     expect(within(dlg).getByLabelText('Channel ID')).toHaveValue('C04VEDETTE1')
@@ -1137,7 +1173,7 @@ describe('notify: channel form matrix', () => {
 
   it('the server refuses approvals on a channel that only sends a link, and a viewer as approver', async () => {
     renderChannels()
-    await screen.findByRole('table')
+    await screen.findByRole('list', { name: 'Alert channels' })
     const put = (type: string, b: unknown) => fetch(`${location.origin}/api/v1/notify/channels/${type}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) })
     const base = { enabled: true, min_severity: 'high', approvals: true, approvers: [{ user_id: 'u-admin', address: 'x' }] }
     expect((await put('webhook', { ...base, fields: { url: 'https://hooks.example.com/x' }, secret: 'abcdefgh-1234' })).status).toBe(400)
@@ -1147,7 +1183,7 @@ describe('notify: channel form matrix', () => {
 
   it('Zalo personal: an approver is a Zalo user ID, never a phone number, and one address is one approver (S-NOT-1)', async () => {
     renderChannels()
-    await screen.findByRole('table')
+    await screen.findByRole('list', { name: 'Alert channels' })
     const put = (approvers: unknown) => fetch(`${location.origin}/api/v1/notify/channels/zalo-personal`, { method: 'PUT', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ enabled: true, min_severity: 'high', fields: { user_id: '8412345678901' }, secret: 'zl-session', approvals: true, approvers }) })
     for (const phone of ['0912345678', '84912345678', '+84912345678']) {
@@ -1166,7 +1202,7 @@ describe('notify: channel form matrix', () => {
 
   it('Telegram: approvals need a numeric chat ID; a public @name is refused and the message says why (S-NOT-1)', async () => {
     renderChannels()
-    await screen.findByRole('table')
+    await screen.findByRole('list', { name: 'Alert channels' })
     const put = (b: unknown) => fetch(`${location.origin}/api/v1/notify/channels/telegram`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) })
     const base = { enabled: true, min_severity: 'high', approvals: true, approvers: [{ user_id: 'u-admin', address: '123456789' }] }
     const res = await put({ ...base, fields: { chat_id: '@vedette_alerts' } })
@@ -1180,7 +1216,7 @@ describe('notify: channel form matrix', () => {
 
   it.skip('Zalo personal: a real QR sign-in, the recipient picked from the groups, approvers by friend or phone, Waiting then Linked (S-NOT-1, S-RESP-2)', async () => {
     renderChannels()
-    await screen.findByRole('table')
+    await screen.findByRole('list', { name: 'Alert channels' })
     await press(/^Set up Zalo personal$/)
     const dlg = await screen.findByRole('dialog')
     expect(within(dlg).getByRole('note')).toHaveTextContent('Unofficial channel: Zalo may lock this account. Use a separate account, not yours.')
@@ -1242,7 +1278,7 @@ describe('notify: channel form matrix', () => {
 
   it('the confirm link: a GET never links, another signed-in user is refused and the link stays good, then the right user confirms; a used link is refused (S-RESP-2)', async () => {
     renderChannels()
-    await screen.findByRole('table')
+    await screen.findByRole('list', { name: 'Alert channels' })
     const put = await fetch(`${location.origin}/api/v1/notify/channels/zalo-personal`, { method: 'PUT', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ enabled: true, min_severity: 'high', fields: { user_id: '8000000002', group: 'true' }, secret: 'zl-session', approvals: true, approvers: [{ user_id: 'u-op', address: '3847561029384756102', name: 'Lan Pham' }] }) })
     expect(put.status).toBe(200)
@@ -1261,7 +1297,7 @@ describe('notify: channel form matrix', () => {
     renderApp(path, { role: 'operator' })
     expect(await screen.findByText(/^Link Zalo account 3847561029384756102 to your Vedette user /)).toBeInTheDocument()
     expect(await screen.findByText('3847561029384756102')).toHaveClass('font-mono')
-    expect(screen.getByText('Named "Lan Pham" by your administrator.')).toBeInTheDocument()
+    expect(screen.getByText('Named "Lan Pham" by your admin.')).toBeInTheDocument()
     expect(screen.getByText(/Confirm only if this Zalo account is yours/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Confirm ownership' }))
     expect(await screen.findByText(/Linked\. Zalo ID 3847561029384756102 now counts as you/)).toBeInTheDocument()
@@ -1292,7 +1328,7 @@ describe('notify: channel form matrix', () => {
 
   it('Zalo personal: saving with a sign-in that ended is refused, and finding needs a session (S-NOT-1)', async () => {
     renderChannels()
-    await screen.findByRole('table')
+    await screen.findByRole('list', { name: 'Alert channels' })
     const res = await fetch(`${location.origin}/api/v1/notify/channels/zalo-personal`, { method: 'PUT', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ enabled: true, min_severity: 'high', fields: { user_id: '8000000002' }, zalo_login: true }) })
     expect(res.status).toBe(400)
@@ -1626,49 +1662,47 @@ describe('incident kinds', () => {
 })
 
 describe('notify: alert triggers', () => {
-  it('the Settings tab lists each trigger with its default; a change is saved, audited and shown against its default', async () => {
+  it('What sends an alert lists each trigger with its default; a change is saved, audited and shown against its default', async () => {
     renderApp('/settings/channels?tab=settings#triggers')
     const main = await screen.findByRole('main')
-    const form = await within(main).findByRole('form', { name: 'Alert triggers' })
+    const form = await within(main).findByRole('region', { name: 'What sends an alert' })
     expect(within(form).getByRole('switch', { name: 'Decoy touched' })).toBeChecked()
-    // the vulnerability trigger is on or off only: a finding alerts only when exploited in the wild, always Critical
-    expect(within(form).getByRole('switch', { name: 'Vulnerability exploited in the wild on a device' })).toBeChecked()
+    // the vulnerability trigger is on or off only: a finding alerts only when exploited, always Critical
+    expect(within(form).getByRole('switch', { name: 'Exploited vulnerability on a device' })).toBeChecked()
     expect(within(form).queryByRole('combobox', { name: /Vulnerability exploited/ })).toBeNull()
     expect(within(form).getByText('Always Critical')).toBeInTheDocument()
     const device = within(form).getByRole('switch', { name: 'New device seen' })
     expect(device).not.toBeChecked()
-    expect(within(form).getByText(/busy office sees many new devices a day/)).toBeInTheDocument()
+    expect(within(form).getByText(/Phones use random addresses/)).toBeInTheDocument()
     expect(within(form).getByRole('combobox', { name: 'Lowest severity that sends for Intrusion alert (IPS/IDS)' })).toHaveValue('high')
     const minimum = within(form).getByRole('combobox', { name: 'Lowest severity that sends for New device seen' })
     expect(minimum).toBeDisabled()
-    const save = within(form).getByRole('button', { name: 'Save alert triggers' })
-    expect(save).toBeDisabled()
+    expect(within(main).queryByRole('button', { name: 'Save changes' })).toBeNull() // the save bar shows once something changed
     expect(within(form).getByRole('button', { name: 'Back to defaults' })).toBeDisabled()
 
     await userEvent.click(device)
     await userEvent.selectOptions(minimum, 'high')
     expect(within(form).getByText('Default: off')).toBeInTheDocument()
-    await userEvent.click(save)
+    await userEvent.click(within(main).getByRole('button', { name: 'Save changes' }))
     await waitFor(() => expect(auditStore.get().some((a) => a.action === 'notify.triggers_save' && a.detail === 'new device seen: off -> on from high')).toBe(true))
     await waitFor(() => expect(within(form).getByRole('switch', { name: 'New device seen' })).toBeChecked())
   })
 
-  it('a link to one trigger (the fix link of a held-back alert) opens the Settings tab', async () => {
+  it('a link to one trigger (the fix link of a held-back alert) lands on it', async () => {
     renderApp('/settings/channels?tab=settings#trigger-unknown_device')
     const main = await screen.findByRole('main')
-    expect(await within(main).findByRole('form', { name: 'Alert triggers' })).toBeInTheDocument()
-    expect(screen.getByRole('tab', { name: 'Settings' })).toHaveAttribute('aria-selected', 'true')
+    expect(await within(main).findByRole('region', { name: 'What sends an alert' })).toBeInTheDocument()
+    expect(document.getElementById('trigger-unknown_device')).not.toBeNull()
   })
 })
 
 describe('notify: daily summary (only exploited findings alert)', () => {
-  it('the Settings tab says that only findings exploited in the wild alert, and sets the daily summary: off by default, on at a time', async () => {
+  it('the daily summary says that only exploited findings alert, and sets its schedule: off by default, on at a time', async () => {
     const puts: string[] = []
     server.events.on('request:start', ({ request }) => { if (request.method === 'PUT') puts.push(new URL(request.url).pathname) })
     renderApp('/settings/channels?tab=settings#daily-summary', { role: 'admin' })
     const main = await screen.findByRole('main')
-    expect(await within(main).findByText('Only findings exploited in the wild send an alert; the rest is in the daily summary.')).toBeInTheDocument()
-    expect(screen.getByRole('tab', { name: 'Settings' })).toHaveAttribute('aria-selected', 'true')
+    expect(await within(main).findByText('Only exploited findings send an alert; the rest is in the daily summary.')).toBeInTheDocument()
     const change = await within(main).findByRole('button', { name: 'Change the schedule of the daily summary' })
     await waitFor(() => expect(change).toBeEnabled())
     await userEvent.click(change)

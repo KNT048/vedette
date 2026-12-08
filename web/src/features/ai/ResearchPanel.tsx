@@ -66,7 +66,7 @@ function LineCard({ l }: { l: Line }) {
         {c.quote ? <blockquote lang="en" className="border-l-2 border-rule pl-3 text-sm">{c.quote}</blockquote> : <p className="text-sm text-muted">{t('cve.research.noQuote')}</p>}
         <p className={`text-meta ${res.quote_check === 'not_found' ? 'text-warn' : 'text-muted'}`}>{t(`cve.research.quoteCheck.${res.quote_check}`)}</p>
         <p className="text-meta">
-          {href ? <a href={href} target="_blank" rel="noopener noreferrer" className="text-accent underline-offset-4 hover:underline">{t('cve.research.source', { host: r.host ?? new URL(href).host })}</a>
+          {href ? <a href={href} target="_blank" rel="noopener noreferrer" className="link">{t('cve.research.source', { host: r.host ?? new URL(href).host })}</a>
             : <span className="text-muted">{t('cve.research.sourceRecord')}</span>}
         </p>
       </div>
@@ -85,7 +85,7 @@ function LineCard({ l }: { l: Line }) {
           ))}
         </ol>
         <p className="mt-2 text-caption text-muted">{t('cve.research.pages')}</p>
-        {pages.length ? <ul className="ml-5 list-disc">{pages.map((p) => { const u = safeUrl(p); return <li key={p} className="break-all">{u ? <a href={u} target="_blank" rel="noopener noreferrer" className="text-accent underline-offset-4 hover:underline">{p}</a> : p}</li> })}</ul> : <p className="text-muted">{t('cve.research.noPages')}</p>}
+        {pages.length ? <ul className="ml-5 list-disc">{pages.map((p) => { const u = safeUrl(p); return <li key={p} className="break-all">{u ? <a href={u} target="_blank" rel="noopener noreferrer" className="link">{p}</a> : p}</li> })}</ul> : <p className="text-muted">{t('cve.research.noPages')}</p>}
         {d.note ? <p className="mt-2 text-meta text-warn">{t('cve.research.note')}: {d.note}</p> : null}
       </details>
     </Card>

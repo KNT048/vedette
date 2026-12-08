@@ -1,7 +1,7 @@
 import { useEffect, useSyncExternalStore } from 'react'
 
 // Where a page belongs in the menu when its path does not say it: a run's page (/runs/<id>) belongs to what the run is about, so a
-// public scan's run keeps External exposure lit, a device check's run Devices, and a run opened from Settings › Scanning Settings.
+// public scan's run keeps External exposure lit, a device check's run Devices, and a run opened from Scans Settings.
 // One page at a time sets it (the page shown), and it is cleared when that page goes.
 
 let place: string | null = null
@@ -13,7 +13,7 @@ function set(to: string | null) {
   listeners.forEach((l) => l())
 }
 
-/** The page shown belongs to the menu entry of `to` (a path such as "/exposure" or "/settings/scanning"); null: by its own path. */
+/** The page shown belongs to the menu entry of `to` (a path such as "/exposure" or "/scans"); null: by its own path. */
 export function useNavPlace(to: string | null) {
   useEffect(() => {
     set(to)

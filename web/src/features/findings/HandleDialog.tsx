@@ -1,6 +1,9 @@
-// "Mark as handled…": the one dialog of the Findings screen, for one finding, a fix block or a device of a fix. It always acts on
-// findings of one device (accepting a risk on device A never touches device B) and says on how many findings and CVEs it acts.
-// One request (POST /findings/handle), one note; the box writes one history and audit row per finding.
+// "Close…": the one dialog that closes findings on the Findings screen and the finding page, for one finding, a fix block or a device
+// of a fix. Its choices, grouped by what the person knows: it is fixed (Patched, Mitigated), it does not apply (Not relevant, False
+// positive), or live with it until a day (Accept risk). Confirming a finding is not a way to close it: "Confirm affected" is its own
+// button (Confirm.tsx). The handlings always act on findings of one device (accepting a risk on device A never touches device B), say
+// on how many findings and CVEs they act, and send one request (POST /findings/handle) with one note; the box writes one history and
+// audit row per finding.
 import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -31,15 +34,25 @@ export const NOTE_NEEDED: readonly Resolution[] = ['accepted', 'not_relevant', '
  * box handles exactly that fix's open findings there); otherwise it names the ids. `resolutions` narrows the choices ("Not
  * affected…" offers Not relevant and False positive only).
  */
-export function HandleDialog({ device, rows, fix, software, complete = false, resolutions = FINDING_RESOLUTIONS, title, onClose }: {
-  device: DeviceRef; rows: HandleRow[]; fix?: string; software?: string | null; complete?: boolean; resolutions?: readonly Resolution[]; title?: string; onClose: () => void
+/** The choices in their groups, in the order the dialog offers them. */
+const GROUPS: { id: string; choices: readonly Resolution[] }[] = [
+  { id: 'fixed', choices: ['patched', 'mitigated'] },
+  { id: 'notAffected', choices: ['not_relevant', 'false_positive'] },
+  { id: 'live', choices: ['accepted'] },
+]
+
+/** `decide`: one finding (its drawer and page): the dialog speaks of that finding, not of a count. */
+export function HandleDialog({ device, rows, fix, software, complete = false, resolutions = FINDING_RESOLUTIONS, title, decide = false, onClose }: {
+  device: DeviceRef; rows: HandleRow[]; fix?: string; software?: string | null; complete?: boolean; resolutions?: readonly Resolution[]; title?: string
+  decide?: boolean; onClose: () => void
 }) {
   const { t } = useTranslation('findings')
   const handle = useHandle()
   const id = useId()
   const label = useStatusLabel()
+  const offered: Resolution[] = [...resolutions]
   // nothing is chosen for the person: "Patched" ticked in advance on findings with no fix was a claim nobody made
-  const [resolution, setResolution] = useState<Resolution | null>(resolutions.length === 1 ? resolutions[0]! : null)
+  const [resolution, setResolution] = useState<Resolution | null>(offered.length === 1 ? offered[0]! : null)
   const [howError, setHowError] = useState<string | undefined>()
   const [picked, setPicked] = useState<ReadonlySet<string>>(() => new Set(rows.map((r) => r.id)))
   const [note, setNote] = useState('')
@@ -67,14 +80,14 @@ export function HandleDialog({ device, rows, fix, software, complete = false, re
     setHowError(resolution ? undefined : t('handle.pickHow'))
     // The first field to fix gets the focus, so the reason is in view however long the dialog is (a Save that seems to do nothing
     // was a field error below the fold).
-    const first = noPick || tooMany ? `${id}-${rows[0]!.id}` : !resolution ? `${id}-r-${resolutions[0]}` : badUntil ? `${id}-until` : badNote ? `${id}-note` : null
+    const first = noPick || tooMany ? `${id}-${rows[0]!.id}` : !resolution ? `${id}-r-${offered[0]}` : badUntil ? `${id}-until` : badNote ? `${id}-note` : null
     if (first) document.getElementById(first)?.focus()
     if (first || !resolution) return
     const target = fix && complete && all ? { device: device.id, fix, ...(software ? { software } : {}) } : { ids: chosen.map((r) => r.id) }
     const body: HandleInput = { ...target, resolution, note: note.trim(), ...(accept ? { until } : {}), ...(confirm ? { confirm: true } : {}) }
     handle.mutate(body, {
       onSuccess: (r) => {
-        // the status as its badge says it: "Risk accepted until 31 Dec 2026", not the option's "Accept the risk until…"
+        // the status in a sentence: "Risk accepted until 31 Dec 2026", not the option's "Accept risk"
         const done = t('handle.done', { count: r.handled, status: label(resolution, { until: accept ? until : null }) })
         toast.success(r.skipped > 0 ? `${done} ${t('handle.skipped', { count: r.skipped })}` : done)
         onClose()
@@ -85,7 +98,7 @@ export function HandleDialog({ device, rows, fix, software, complete = false, re
 
   return (
     <Dialog open onOpenChange={(v) => { if (!v) onClose() }}>
-      <DialogContent title={title ?? t('handle.title')} description={t('handle.scope', { count: chosen.length, cves, device: device.name })}>
+      <DialogContent title={title ?? t('handle.title')} description={decide ? t('decide.on', { device: device.name }) : t('handle.scope', { count: chosen.length, cves, device: device.name })}>
         {rows.length > 1 ? (
           <fieldset className="grid gap-1.5">
             <legend className="mb-1 text-sm font-medium">{t('handle.which')}</legend>
@@ -103,17 +116,26 @@ export function HandleDialog({ device, rows, fix, software, complete = false, re
             {pickError ? <p role="alert" className="text-meta text-danger">{pickError}</p> : null}
           </fieldset>
         ) : null}
-        <RadioGroup value={resolution ?? ''} aria-label={t('handle.how')} aria-invalid={!!howError}
+        <RadioGroup value={resolution ?? ''} aria-label={t('handle.how')} aria-invalid={!!howError} className="gap-4"
           onValueChange={(v) => { setResolution(v as Resolution); setError(undefined); setUntilError(undefined); setHowError(undefined); setStill(undefined) }}>
-          {resolutions.map((r) => (
-            <div key={r} className="flex items-start gap-2.5">
-              <RadioItem id={`${id}-r-${r}`} value={r} className="mt-1" />
-              <label htmlFor={`${id}-r-${r}`} className="grid text-sm">
-                <span className="font-medium">{t(`handle.option.${r}`)}</span>
-                <span className="text-meta text-muted">{t(`handle.hint.${r}`)}</span>
-              </label>
-            </div>
-          ))}
+          {GROUPS.map((g) => {
+            const choices = g.choices.filter((c) => offered.includes(c))
+            if (!choices.length) return null
+            return (
+              <div key={g.id} role="group" aria-labelledby={`${id}-g-${g.id}`} className="grid gap-2">
+                {offered.length > 1 ? <p id={`${id}-g-${g.id}`} className="text-caption font-medium text-faint">{t(`handle.group.${g.id}`)}</p> : null}
+                {choices.map((r) => (
+                  <div key={r} className="flex items-start gap-2.5">
+                    <RadioItem id={`${id}-r-${r}`} value={r} className="mt-1" />
+                    <label htmlFor={`${id}-r-${r}`} className="grid text-sm">
+                      <span className="font-medium">{t(`handle.option.${r}`)}</span>
+                      <span className="text-meta text-muted">{t(`handle.hint.${r}`)}</span>
+                    </label>
+                  </div>
+                ))}
+              </div>
+            )
+          })}
         </RadioGroup>
         {howError ? <p role="alert" className="text-meta text-danger">{howError}</p> : null}
         {accept ? <AcceptUntil id={`${id}-until`} value={until} onChange={(v) => { setUntil(v); setUntilError(undefined) }} error={untilError} /> : null}
@@ -127,7 +149,9 @@ export function HandleDialog({ device, rows, fix, software, complete = false, re
         ) : null}
         <DialogFooter>
           <Button onClick={onClose}>{t('common:cancel')}</Button>
-          <Button variant="primary" disabled={chosen.length === 0} busy={handle.isPending} busyLabel={t('common:busy.saving')} onClick={() => submit()}>{t('handle.submit', { count: chosen.length })}</Button>
+          <Button variant="primary" disabled={chosen.length === 0} busy={handle.isPending} busyLabel={t('common:busy.saving')} onClick={() => submit()}>
+            {decide ? t('decide.submit') : t('handle.submit', { count: chosen.length })}
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

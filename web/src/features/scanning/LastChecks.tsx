@@ -21,13 +21,16 @@ import { hasSnmpCard, hasSourcesCard } from '@/features/inventory/nameOf'
 import { DeviceActions, ScanOffSeeSources } from './DeviceActions'
 import { useVulnCheckable, vulnLabel } from '@/features/scan/vulnCount'
 
-const link = 'text-accent underline-offset-4 hover:underline'
+const link = 'link'
 const outcomeTone = { ok: 'ok', partial: 'warn', failed: 'danger', stopped: 'warn', running: 'accent' } as const
 
 /** A LAN run's outcome: the chip and the sentence the box wrote from what the run stored. */
 function HistoryOutcome({ r }: { r: HistoryRun }) {
   const { t } = useTranslation('scanning')
-  return <div className="grid justify-items-start gap-1 text-meta"><Chip tone={outcomeTone[r.outcome]}>{t(`history.outcome.${r.outcome}`)}</Chip><span>{r.text}</span></div>
+  // the state once: the chip says it, so the box's sentence loses a leading "Failed: " that repeats the chip
+  const word = t(`history.outcome.${r.outcome}`)
+  const text = r.text.toLowerCase().startsWith(`${word.toLowerCase()}: `) ? r.text.slice(word.length + 2).replace(/^./, (c) => c.toUpperCase()) : r.text
+  return <div className="grid justify-items-start gap-1 text-meta"><Chip tone={outcomeTone[r.outcome]}>{word}</Chip>{text ? <span>{text}</span> : null}</div>
 }
 
 /** The vulnerability check run of this device, as History counts it but with only this device's rows, so the shared sentence
@@ -43,7 +46,8 @@ function Row({ title, when, children, href }: { title: string; when: string | nu
     <div role="group" aria-labelledby={id} className="grid gap-1.5 py-3 first:pt-0 last:pb-0 sm:grid-cols-[minmax(0,14rem)_minmax(0,1fr)] sm:gap-4">
       <div className="grid content-start gap-0.5">
         <h3 id={id} className="text-sm font-medium">{title}</h3>
-        {when ? <span className="text-meta text-muted" title={fmtDateTime(when)}>{t('lastChecks.when', { time: fmtDateTime(when), ago: fmtRelative(when) })}</span> : null}
+        {/* how long ago; the date and time on hover */}
+        {when ? <time dateTime={when} className="text-meta text-muted" title={fmtDateTime(when)}>{fmtRelative(when)}</time> : null}
       </div>
       <div className="grid justify-items-start gap-1 text-meta">
         {children}
@@ -151,7 +155,7 @@ export function LastChecks(props: Record<string, unknown>) {
               </Row>
               <Row title={t('lastChecks.kind.vuln')} when={vuln?.started_at ?? null} href={vuln ? runHref(vuln.id) : undefined}>
                 {vuln ? <><RunStatusChip run={vuln} /><span>{runOutcome(vuln, ts)}</span></>
-                  : scanOn === false ? <><span className="inline-flex items-center gap-1"><Chip tone="off">{t('lastChecks.off')}</Chip><InfoTip topic={t('lastChecks.off')}>{t('lastChecks.vulnOff')}</InfoTip></span><Link to="/settings/scanning?tab=engines#engine-nuclei-switch" className={link}>{t('lastChecks.vulnOffLink')}</Link></>
+                  : scanOn === false ? <><span className="inline-flex items-center gap-1"><Chip tone="off">{t('lastChecks.off')}</Chip><InfoTip topic={t('lastChecks.off')}>{t('lastChecks.vulnOff')}</InfoTip></span><Link to="/scans?tab=engines#engine-nuclei-switch" className={link}>{t('lastChecks.vulnOffLink')}</Link></>
                   : runs.isError ? <ErrorState error={runs.error} onRetry={() => void runs.refetch()} />
                   : neverVuln}
               </Row>

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { collectErrors, expectAccessible, shot, turnOnModules } from '../helpers'
+import { collectErrors, expectAccessible, shot, turnOnModules, finishSetup } from '../helpers'
 
 // QA as a real user for the logs module (S-LOG-1..3). English-only UI. Each test builds its own data and does not depend on order.
 // The dev machine is shared (HMR may reload the page mid-test): allow one retry.
@@ -36,7 +36,7 @@ async function cleanInstall(page: Page, lan = '192.168.10.0/24') {
   await page.getByRole('button', { name: 'Continue' }).click()
   await page.getByLabel('Setup code', { exact: true }).fill('setup-code-demo') // The code the mock accepts
   await page.getByLabel('Organization name', { exact: true }).fill('Test Company')
-  await page.getByLabel('Administrator name', { exact: true }).fill('Test Admin')
+  await page.getByLabel('Admin name', { exact: true }).fill('Test Admin')
   await page.getByLabel('Sign-in email', { exact: true }).fill('admin@test-company.example')
   await page.getByLabel('Password', { exact: true }).fill('a-long-test-password-123')
   await page.getByLabel('Repeat password', { exact: true }).fill('a-long-test-password-123')
@@ -44,7 +44,7 @@ async function cleanInstall(page: Page, lan = '192.168.10.0/24') {
   await page.getByRole('textbox', { name: 'Range 1' }).fill(lan)
   await page.getByRole('button', { name: 'Continue' }).click()
   await page.getByRole('radio', { name: /Mid-size business/ }).click()
-  await page.getByRole('button', { name: 'Finish setup' }).click()
+  await finishSetup(page)
   await expect(page).not.toHaveURL(/\/setup/)
   await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible()
   await turnOnModules(page, ['Logs']) // A bundle turns on v1 modules only

@@ -15,7 +15,7 @@
 //  - a detail page goes back with breadcrumbs (PageHeader `breadcrumbs`), not a "Back to …" arrow link;
 //  - a page title is the short noun of the page's sidebar entry or settings menu entry ("Findings", "Devices", "Logs", "Updates"), never a
 //    sentence or a count: those go in the header's `meta` line under it (see PAGE_TITLES);
-//  - the "Sample data" label is PageHeader's (right of the header, before the page's actions), never a chip inside a page's `meta`;
+//  - the "Sample data" label is the shell's (once, in the top bar), never a chip inside a page's header, `meta` or actions;
 //  - a list with a search says how many rows it holds: every DataTable of the SUMMARY_LISTS files passes `summary` (its count line);
 //  - the pages of an incident, an intrusion alert and a trap hit hold no form of their own: a note is asked in a dialog opened from
 //    the header's actions, and their rows are ListRows, not an <li> with padding of its own (NO_INLINE_FORM);
@@ -124,8 +124,8 @@ const handRows = (t: string) => count(t, /<li\b[^>]*className="[^"]*(?:\bjustify
 
 const RULES: Rule[] = [
   {
-    id: 'sample-label', why: 'the "Sample data" label is drawn by PageHeader, on the right of the header: a page does not place it in its meta or actions',
-    owners: ['components/common/PageHeader.tsx', 'components/common/SampleDataNote.tsx'], hits: (t) => count(t, /<SampleDataNote\b/g),
+    id: 'sample-label', why: 'the "Sample data" label is drawn once by the shell, in its top bar: a page does not place it in its header, meta or actions',
+    owners: ['app/Layout.tsx', 'components/common/SampleDataNote.tsx'], hits: (t) => count(t, /<SampleDataNote\b/g),
   },
   {
     id: 'private-tabs', why: 'tabs are PageTabs (panels) or UnderlineNav (links): components/ui/tabs is private to PageTabs',
@@ -145,8 +145,8 @@ const RULES: Rule[] = [
     hits: (t) => (/<DataTable\b/.test(t) ? countLines(t) : 0),
   },
   {
-    id: 'expand-toggle', why: 'a disclosure chevron of its own (aria-expanded with a Chevron icon): use ExpandToggle',
-    owners: ['components/common/ListParts.tsx'],
+    id: 'expand-toggle', why: 'a disclosure chevron of its own (aria-expanded with a Chevron icon): use ExpandToggle, or FixRow in a hairline list',
+    owners: ['components/common/ListParts.tsx', 'components/common/ListTable.tsx'],
     hits: (t) => (/\bChevron(?:Down|Right|Up)\b/.test(t) ? count(t, /aria-expanded=/g) : 0),
   },
   {
@@ -170,10 +170,13 @@ const RULES: Rule[] = [
 /** Exceptions that stay, with the reason; each must still match exactly `hits` times. */
 const ALLOWED: { rule: string; file: string; hits: number; why: string }[] = [
   { rule: 'expand-toggle', file: 'app/Sidebar.tsx', hits: 1, why: 'a navigation group of the shell: its header is the whole row, with the group name and its badge' },
+  { rule: 'expand-toggle', file: 'components/ui/combobox.tsx', hits: 1, why: 'the combobox field: aria-expanded says its list is open (ARIA combobox), the chevron opens the list' },
   { rule: 'count-line', file: 'features/feeds/ParserEditor.tsx', hits: 1, why: 'the result of one parser test run (accepted and rejected chips), not the count of a list' },
   { rule: 'hand-row', file: 'features/feeds/HomeDashboard.tsx', hits: 1, why: 'the first-run checklist: each step leads with its done or to-do mark, a checklist, not a list of records' },
-  { rule: 'hand-row', file: 'features/feeds/HomePage.tsx', hits: 1, why: 'the weekly brief: each item is a written sentence to read and answer, the sentence is the content' },
   { rule: 'hand-row', file: 'features/inventory/DeviceSources.tsx', hits: 1, why: 'the device\'s data sources: one fixed status row per source (state dot, switch, deep-link anchor), a status panel' },
+  { rule: 'hand-row', file: 'features/core/AccountPage.tsx', hits: 2, why: 'the two ways to receive a two-step code, inside the Two-step settings row: a choice of methods, not a list of records' },
+  { rule: 'hand-row', file: 'features/core/SetupPage.tsx', hits: 2, why: 'the other ways to start the first-run setup (sample data, restore a backup): a choice, not a list of records' },
+  { rule: 'hand-row', file: 'features/scanning/SafetyTab.tsx', hits: 1, why: 'the fragile device types of the scan policy form: a checkbox per type with its regular-scans switch, saved together, not a list of records' },
   { rule: 'hand-row', file: 'features/core/NetworkSection.tsx', hits: 1, why: 'the box\'s earlier addresses inside the Box address form, each a sentence with Forget' },
   { rule: 'hand-row', file: 'features/logs/LogsPage.tsx', hits: 1, why: 'the unknown senders inside a warning notice, each a sentence with its one fix' },
   { rule: 'hand-row', file: 'features/response/NeverTouch.tsx', hits: 1, why: 'the rows of one settings form being edited, saved together' },
@@ -216,9 +219,10 @@ function tabHeadings(file: string, text: string): string[] {
 }
 
 const TAB_HEADING_ALLOWED: { file: string; key: string; why: string }[] = [
+  { file: 'features/ai/ResearchPanel.tsx', key: 'cve.research.title', why: 'a panel of the CVE page, not the Research tab of Settings › AI' },
+  { file: 'features/ai/AiSettings.tsx', key: 'profiles.title', why: 'the second of three blocks of the Profiles tab (where data goes, the AI profiles, task routing), each with its own heading' },
   { file: 'features/exposure/ExposurePage.tsx', key: 'settings.scanTitle', why: 'one of three blocks of the Settings tab, each with its own heading' },
   { file: 'features/honeypot/DevicePanel.tsx', key: 'device.title', why: 'a block of the device page, not of the trap page\'s Hits tab' },
-  { file: 'features/inventory/DeclaredSoftwareSection.tsx', key: 'declaredPage.title', why: 'a settings page of its own, not the device page\'s Software tab' },
   { file: 'features/reports/PdplTab.tsx', key: 'pdpl.report.title', why: 'one block of the assessment tab, not the Report tab' },
   { file: 'features/response/MetricsTab.tsx', key: 'ai.title', why: 'one of several blocks of the metrics tab, not the Requests tab' },
   { file: 'features/response/MetricsTab.tsx', key: 'metrics.rejectedTitle', why: 'one of several blocks of the metrics tab, not the Requests tab' },
@@ -230,6 +234,7 @@ const TAB_HEADING_ALLOWED: { file: string; key: string; why: string }[] = [
  *  TITLE_EXEMPT) or the test below fails. */
 const PAGE_TITLES: { entry: string; file: string; key: string }[] = [
   { entry: 'common:shell.findings', file: 'features/findings/FindingsPage.tsx', key: 'common:shell.findings' },
+  { entry: 'core:settings.system', file: 'features/core/SystemSection.tsx', key: 'settings.system' },
   { entry: 'common:shell.devices', file: 'features/inventory/DevicesPage.tsx', key: 'common:shell.devices' },
   { entry: 'common:shell.exposure', file: 'features/exposure/ExposurePage.tsx', key: 'common:shell.exposure' },
   { entry: 'common:shell.logs', file: 'features/logs/LogsPage.tsx', key: 'common:shell.logs' },
@@ -240,7 +245,7 @@ const PAGE_TITLES: { entry: string; file: string; key: string }[] = [
   { entry: 'common:shell.detection', file: 'features/detection/DetectionPage.tsx', key: 'common:shell.detection' },
   { entry: 'common:shell.response', file: 'features/response/ResponsePage.tsx', key: 'common:shell.response' },
   { entry: 'common:shell.lookup', file: 'features/feeds/LookupPage.tsx', key: 'common:shell.lookup' },
-  { entry: 'common:shell.scanning', file: 'features/scanning/ScanningPage.tsx', key: 'common:shell.scanning' },
+  { entry: 'common:shell.scans', file: 'features/scanning/ScanningPage.tsx', key: 'common:shell.scans' },
   { entry: 'common:shell.siem', file: 'features/logs/SiemSettings.tsx', key: 'common:shell.siem' },
   { entry: 'common:shell.aiSettings', file: 'features/ai/AiSettings.tsx', key: 'common:shell.aiSettings' },
   { entry: 'common:shell.feedsSettings', file: 'features/feeds/FeedsSettings.tsx', key: 'common:shell.feedsSettings' },
@@ -257,7 +262,6 @@ const PAGE_TITLES: { entry: string; file: string; key: string }[] = [
   { entry: 'core:settings.privacy', file: 'features/core/PrivacySection.tsx', key: 'settings.privacy' },
   { entry: 'core:settings.mcp', file: 'features/core/McpSection.tsx', key: 'settings.mcp' },
   { entry: 'core:settings.data', file: 'features/core/DataSection.tsx', key: 'settings.data' },
-  { entry: 'core:settings.myAccount', file: 'features/core/AccountPage.tsx', key: 'settings.myAccount' },
 ]
 
 /** Entries whose page keeps a heading of its own, with why. */
@@ -268,8 +272,8 @@ const TITLE_EXEMPT: { entry: string; why: string }[] = [
 
 /** Files whose every DataTable has a count line (`summary`): the lists a person searches and filters. */
 const SUMMARY_LISTS = [
-  'features/notify/IncidentsPage.tsx', 'features/notify/History.tsx', 'features/notify/ChannelsSettings.tsx', 'features/notify/IncidentDetailPage.tsx',
-  'features/reports/HistoryTab.tsx', 'features/exposure/BoxIpPanel.tsx', 'features/findings/Possible.tsx', 'features/detection/DetectionPage.tsx',
+  'features/notify/IncidentsPage.tsx', 'features/notify/History.tsx',
+  'features/reports/HistoryTab.tsx', 'features/exposure/BoxIpPanel.tsx', 'features/detection/DetectionPage.tsx',
   'features/scanning/RunsTab.tsx',
 ]
 

@@ -54,21 +54,13 @@ func reportReasons(rs []reports.Reason) string {
 	return v.ReasonsLine()
 }
 
-// reportVerification is the second line under the status on every screen, in findings' words (View.VerificationLine, BasisWords).
+// reportVerification is the second line under the status on every screen, in findings' words (findings.VerificationWords).
 func reportVerification(v reports.Verification) string {
-	switch v.Verified {
-	case "scan":
-		return "Confirmed by a safe check"
-	case "device":
-		return "Confirmed: the device reports this version"
-	case "person":
-		if v.By != nil && *v.By != "" {
-			return "Confirmed by " + *v.By
-		}
-		return "Confirmed by a person"
+	by := ""
+	if v.By != nil {
+		by = *v.By
 	}
-	// findings' own words: a basis that is empty or unknown is read as a scan banner, as the finding's view (and so every screen) reads it
-	return "Not confirmed yet: based on " + findings.BasisWords(findings.DetectionBasis(v.Basis))
+	return findings.VerificationWords(findings.Verified(v.Verified), findings.DetectionBasis(v.Basis), by, false)
 }
 
 func reportSeverity(c *reports.CveSeverity) string {

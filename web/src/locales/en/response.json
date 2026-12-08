@@ -15,7 +15,7 @@
     "breakerTitle": "Circuit breaker is open: all response is paused",
     "breakerBody": "More than {{max}} actions were requested in one hour.",
     "breakerBodyInfo": "Rules and AI requests are paused and your channels were told.",
-    "stoppedBody": "Emergency stop was pressed: nothing runs until an administrator resumes.",
+    "stoppedBody": "Emergency stop was pressed: nothing runs until an admin resumes.",
     "stoppedBodyInfo": "Rules and AI requests are paused and no device step runs, an undo included.",
     "onBodyInfo": "Actions that change your network devices can run after a person approves them."
   },
@@ -26,8 +26,13 @@
     "empty": "No plans yet",
     "emptyBody": "The AI drafts a plan when a device has an unresolved critical finding.",
     "noAi": "The AI is not set up for response plans",
-    "noAiBody": "Assign an AI profile to the Response plan job to get plans.",
-    "toAi": "Open AI settings"
+    "noAiBody": "Set an AI model for the Response plan task to get plans.",
+    "toAi": "Open AI settings",
+    "openOne": "Plan for {{cve}} on {{device}}",
+    "steps_one": "{{count}} step",
+    "steps_other": "{{count}} steps",
+    "asks_one": "{{count}} proposed action to approve",
+    "asks_other": "{{count}} proposed actions to approve"
   },
   "proposal": {
     "label": "Proposed action",
@@ -38,8 +43,8 @@
     "exact": "Exact change and rollback"
   },
   "blocked": {
-    "execution_off": "Execution is off. Turn it on in Settings, AI response (high risk).",
-    "tool_not_allowed": "This action is not enabled. Enable it in Settings, AI response (high risk).",
+    "execution_off": "Execution is off. Turn it on in Settings, AI response.",
+    "tool_not_allowed": "This action is not enabled. Enable it in Settings, AI response.",
     "tool_unavailable": "The connection or its write tool is turned off in Settings → Connections.",
     "not_publishable": "The block list never publishes private or reserved addresses, so this does nothing.",
     "not_publishableInfo": "Use a device action to stop a device on your LAN.",
@@ -53,18 +58,18 @@
     "descriptionInfo": "Each says what it changes and on which device, why, the evidence, the exact change, how it is undone and when it expires. Approve or reject; a high-risk request needs two different people, each with their two-step code. A request expires after 15 to 30 minutes with nothing done.",
     "empty": "Nothing in the history",
     "emptyBody": "Requests appear here when a rule matches or the AI sends one.",
-    "emptyPending": "Nothing is waiting for a decision",
+    "emptyPending": "Nothing needs review",
     "view": "Which requests",
     "source": "Where from",
     "pending": "Pending ({{count}})",
     "history": "History",
-    "all": "All",
     "rules": "Rules",
     "ai": "AI",
     "people": "People",
     "risk": "Risk",
     "anyRisk": "Any risk",
-    "emptyFiltered": "No request matches these filters."
+    "emptyFiltered": "No request matches these filters.",
+    "anySource": "Every source"
   },
   "status": {
     "pending": "Pending",
@@ -141,7 +146,7 @@
     "open": "Open Response"
   },
   "settings": {
-    "title": "AI response (high risk)",
+    "title": "AI response",
     "description": "Let Vedette change your network devices, only after the right people approve.",
     "descriptionInfo": "Actions that change only this box (block list, messages) do not need the switch; actions that change another device do. Execution is off by default.",
     "switch": "Let the AI carry out actions I approve",
@@ -174,19 +179,16 @@
     "approverCount_one": "{{count}} approver",
     "approverCount_other": "{{count}} approvers",
     "byLink": "approves through a one-time link",
-    "approversRule": "A decision counts only if the sender is on that channel's approver list, is an operator or admin in Vedette, and proved that address themselves: email by a code in My account, Telegram and Zalo by confirming, signed in to Vedette, the link sent to that account. No administrator can link an address for someone else. Several approvers are allowed; the first valid decision wins.",
+    "approversRule": "A decision counts only if the sender is on that channel's approver list, is an operator or admin in Vedette, and proved that address themselves: email by a code in My account, Telegram and Zalo by confirming, signed in to Vedette, the link sent to that account. No admin can link an address for someone else. Several approvers are allowed; the first valid decision wins.",
     "linkedCount": "{{linked}} of {{count}} linked",
     "notLinkedYet": "Not linked yet: {{names}}. Their buttons and links do not count until they link in My account."
   },
   "tabs": {
     "label": "Sections of the Response page",
-    "pending": "waiting for a decision",
+    "pending": "need review",
     "rules": "Rules",
     "requests": "Requests",
-    "blocklist": "Block list",
     "log": "Log",
-    "metrics": "Metrics",
-    "actions": "Actions",
     "settings": "Settings"
   },
   "plan": {
@@ -312,7 +314,6 @@
     "description": "What the triggers watch for.",
     "descriptionInfo": "What the triggers watch for: honeypot touches, known-bad connections, findings, unknown devices, log thresholds and new ports.",
     "run": "Check now",
-    "ran": "{{matched}} new match(es): {{dry_run}} dry run, {{requests}} request(s), {{executed}} done by pre-approval, {{deduped}} merged, {{refused}} refused.",
     "time": "Time",
     "what": "What happened",
     "handled": "Handled by",
@@ -320,7 +321,8 @@
     "previewNote": "Preview build: events are sample data.",
     "previewNoteInfo": "You press Check now. On a real box the rules run continuously.",
     "empty": "Nothing matched yet.",
-    "descriptionNoTrapsInfo": "What the triggers watch for: known-bad connections, findings, unknown devices, log thresholds and new ports."
+    "descriptionNoTrapsInfo": "What the triggers watch for: known-bad connections, findings, unknown devices, log thresholds and new ports.",
+    "ran": "{{matched}} new matches: {{dry_run}} dry run, {{requests}} requests, {{executed}} done by pre-approval, {{deduped}} merged, {{refused}} refused."
   },
   "allow": {
     "title": "Never-touch list",
@@ -355,7 +357,7 @@
     "emptyWhat": "Only approved \"block\" actions add addresses here: a rule or an AI request that adds an address to the block list, once a person approves it or a pre-approved rule runs.",
     "emptyPublic": "Only public addresses are published. A block on a private or reserved address (192.168.x, 10.x, 100.64.x and the like) is refused when it is planned, and the Response log says why.",
     "emptyTemplate": "The ready-made rule \"Known-bad connection: add the destination to the block list\" ships switched off.",
-    "emptyLink": "Turn it on: Rules, Template gallery",
+    "emptyLink": "Turn it on: Rules, Templates",
     "ipOnly": "The list holds public IP addresses only, one per line.",
     "ipOnlyInfo": "Its first three lines start with # and name only the list, the time and the number of entries. Expired entries drop out by themselves.",
     "setupTitle": "Set up your firewall",
@@ -385,7 +387,7 @@
     "hash": "Hash",
     "kinds": {
       "rule_fired": "Rule matched",
-      "proposal": "AI proposal",
+      "proposal": "AI suggestion",
       "request": "Request",
       "approved": "Approved",
       "rejected": "Rejected",
@@ -544,7 +546,7 @@
     "code": "Two-step code",
     "codeInfo": "High-risk AI requests are approved in the app only.",
     "codeHint": "The 6-digit code from your two-step sign-in.",
-    "confidence": "confidence {{n}}",
+    "confidence": "Confidence {{n}}",
     "secondCheck": "Second check",
     "inAppOnly": "High risk: only an in-app approval with your two-step code counts.",
     "inAppOnlyInfo": "A tap in chat or an emailed link is refused.",
@@ -552,7 +554,14 @@
       "finding": "Finding",
       "ioc_hit": "Known-bad connection",
       "config_read": "Configuration read"
-    }
+    },
+    "expiresIn": "Expires {{when}}",
+    "requestedAgo": "Requested {{when}}",
+    "ruleNamed": "Rule “{{name}}”",
+    "proposed_one": "Proposed action",
+    "proposed_other": "Proposed actions ({{count}})",
+    "details": "Details",
+    "detailsOf": "Details of {{title}}"
   },
   "item": {
     "pending": "Waiting",
@@ -672,14 +681,14 @@
     "approvals_other": "A live run would need {{count}} different approvers."
   },
   "templates": {
-    "title": "Template gallery",
+    "title": "Rule templates",
     "description": "Ready-made rules, switched off and in dry run.",
     "descriptionInfo": "Clone one, then edit it to fit your network.",
     "clone": "Clone",
     "cloning": "Cloning…",
     "cloneFor": "Clone {{name}}",
     "cloned": "Cloned: switched off, in dry run",
-    "notHere": "Not available on this install: it needs internal traps, which this install cannot run."
+    "notHere": "Not available on this install: it needs traps, which this install cannot run."
   },
   "safety": {
     "title": "Safety envelope",
@@ -774,24 +783,24 @@
     "why": "Why",
     "send": "Send the request",
     "outcome": {
-      "request": "Request sent for approval",
-      "suggestion": "Saved as a suggestion note",
-      "digest": "Added to the digest"
+      "request": "Sent for approval",
+      "suggestion": "Saved as note",
+      "digest": "In digest"
     }
   },
   "identity": {
     "title": "Approval channels",
     "desc": "Prove that each approval address saved for you is yours.",
-    "descInfo": "Buttons and email links from an approval channel count as you only after you prove that the address or ID an administrator saved for you is yours. Approving in the app always works.",
+    "descInfo": "Buttons and email links from an approval channel count as you only after you prove that the address or ID an admin saved for you is yours. Approving in the app always works.",
     "none": "You are not an approver on any channel.",
     "linked": "Linked",
     "notLinked": "Not linked",
     "linkedAt": "Linked {{at}}. Buttons and links from this address count as you.",
     "unlink": "Unlink",
     "howEmail": "Send a code to this address and enter it here.",
-    "howEmailInfo": "It is your sign-in email; if it is wrong, ask an administrator to correct it.",
+    "howEmailInfo": "It is your sign-in email; if it is wrong, ask an admin to correct it.",
     "howSend": "Open the confirm link sent to this {{channel}} account, signed in as yourself.",
-    "howSendInfo": "Your administrator listed this {{channel}} account as yours. Vedette sends it a confirm link when they save it. Link expired or lost? Press Send again.",
+    "howSendInfo": "Your admin listed this {{channel}} account as yours. Vedette sends it a confirm link when they save it. Link expired or lost? Press Send again.",
     "sent": "Code sent to {{to}}. It expires in 10 minutes.",
     "send": "Send code",
     "sendCodeWaiting": "Sending the code by email… this can take up to 30 seconds.",
@@ -830,9 +839,9 @@
     "questionNoId": "Link this {{name}} account to your Vedette user {{who}}?",
     "explain": {
       "telegram": "Confirm only if this Telegram account is yours: its Approve and Reject presses will then count as you.",
-      "telegramInfo": "An administrator listed this Telegram account as yours for approving actions, and Vedette sent you this link.",
+      "telegramInfo": "An admin listed this Telegram account as yours for approving actions, and Vedette sent you this link.",
       "zalo": "Confirm only if this Zalo account is yours: approval replies from it will then count as you.",
-      "zaloInfo": "An administrator listed this Zalo account as yours for approving actions, and Vedette sent you this link."
+      "zaloInfo": "An admin listed this Zalo account as yours for approving actions, and Vedette sent you this link."
     },
     "confirm": "Confirm ownership",
     "linked": {
@@ -841,7 +850,7 @@
     },
     "already": "{{account}} is already linked to your account.",
     "toAccount": "Open My account",
-    "namedBy": "Named \"{{name}}\" by your administrator."
+    "namedBy": "Named \"{{name}}\" by your admin."
   },
   "incident": {
     "heading": "Respond to this incident",
@@ -861,7 +870,7 @@
     "sentToast": "Request sent for approval",
     "toRequests": "Open Requests",
     "lanNothing": "Vedette cannot cut this machine off for you yet.",
-    "askAdmin": "To let Vedette block it next time, ask an administrator to connect your firewall or switch and turn on a trap rule.",
+    "askAdmin": "To let Vedette block it next time, ask an admin to connect your firewall or switch and turn on a trap rule.",
     "doNow": "Do this now:",
     "letVedette": "To let Vedette block it next time: connect your firewall or switch in",
     "toConnections": "Settings, Connections",
@@ -870,9 +879,9 @@
     "thenRule": ", and turn on a trap rule from",
     "noBlocklist": "The block list only carries public addresses, so it cannot hold {{ip}}: it is on your network.",
     "offNothing": "The response module is off, so Vedette cannot ask for any block here. Handle it manually.",
-    "offNext": "An administrator can set Vedette up to block it next time.",
+    "offNext": "An admin can set Vedette up to block it next time.",
     "offNextTopic": "Blocking next time",
-    "offNextInfo": "To let Vedette block a source next time: an administrator turns on the response module in Settings, Modules, connects your firewall or switch in Settings, Connections, and turns on a trap rule."
+    "offNextInfo": "To let Vedette block a source next time: an admin turns on the response module in Settings, Modules, connects your firewall or switch in Settings, Connections, and turns on a trap rule."
   },
   "setup": {
     "title": "Let the AI propose actions",
@@ -882,24 +891,24 @@
     "done": "Done",
     "todo": "To do",
     "optional": "Optional",
-    "unknown": "Ask an administrator",
+    "unknown": "Ask an admin",
     "leaves": "What leaves the box:",
-    "adminDoes": "An administrator does this step.",
+    "adminDoes": "An admin does this step.",
     "toModules": "Open Settings, Modules",
     "profile": {
-      "title": "Pick the AI profile for response plans (this starts the AI)",
-      "body": "No profile is chosen for this job by default: the plans run on their own, so an administrator picks the AI that writes them. Do this last: the AI writes one plan per finding when it first sees it, and sends its actions to this inbox only if steps 1, 2 and 4 are done at that moment. A plan written earlier stays in the plan list below, where you ask for approval yourself.",
-      "label": "AI profile for Response plans",
+      "title": "Pick the AI model for response plans (this starts the AI)",
+      "body": "No AI model is chosen for this job by default: the plans run on their own, so an admin picks the AI that writes them. Do this last: the AI writes one plan per finding when it first sees it, and sends its actions to this inbox only if steps 1, 2 and 4 are done at that moment. A plan written earlier stays in the plan list below, where you ask for approval yourself.",
+      "label": "AI model for response plans",
       "noneChosen": "None (no plans)",
-      "cloudBlocked": "not allowed: internal data goes to internal profiles only",
-      "none": "There is no working AI profile yet.",
-      "toAi": "Open Settings, AI assistant",
-      "aiOff": "The AI assistant module is off.",
-      "saved": "AI profile for response plans saved",
-      "leaves": "Finding and device details go to the provider of the profile you pick.",
-      "leavesInfo": "For each open critical finding: the CVE and its public exploited-list entry, the device name, IP address and kind, the actions the AI may propose (names and parameter names, never commands or credentials) and the box's own records of reads it made (never what they returned). They are sent with your key; with a profile that runs inside your network nothing leaves it (Privacy, row 3).",
+      "cloudBlocked": "not allowed: internal data goes to internal AI models only",
+      "none": "There's no working AI model yet.",
+      "toAi": "Open Settings, AI",
+      "aiOff": "The AI module is off.",
+      "saved": "AI model for response plans saved",
+      "leaves": "Finding and device details go to the provider of the AI model you pick.",
+      "leavesInfo": "For each open critical finding: the CVE and its public exploited-list entry, the device name, IP address and kind, the actions the AI may propose (names and parameter names, never commands or credentials) and the box's own records of reads it made (never what they returned). They are sent with your key; with an AI model that runs inside your network nothing leaves it (Privacy, row 3).",
       "wait": "Finish steps 1, 2 and 4 first: an earlier plan never reaches this inbox.",
-      "waitInfo": "Settings, AI assistant can still set the profile before then."
+      "waitInfo": "Settings, AI can still set the model before then."
     },
     "connect": {
       "title": "Connect a firewall or switch",
@@ -928,7 +937,7 @@
     },
     "approvers": {
       "title": "Approvers and the channel",
-      "body": "Without a channel, operators and administrators approve in Vedette. With one, the request is also sent to the approvers of that channel, who approve from there.",
+      "body": "Without a channel, operators and admins approve in Vedette. With one, the request is also sent to the approvers of that channel, who approve from there.",
       "chosen": "Requests go to: {{channels}}.",
       "none": "No channel is chosen: approvals happen in Vedette only.",
       "toSettings": "Choose channels in Settings",
@@ -947,8 +956,8 @@
     "title": "Why is nothing waiting?",
     "notYet": "The AI has not looked yet since the box started. It looks every 5 minutes.",
     "blocked": {
-      "no_ai": "At {{time}} the AI was not asked: no AI profile is set for Response plans, or the AI assistant module is off (step 5).",
-      "ai_paused": "At {{time}} the AI was not asked: AI proposals are paused because people rejected too many. An administrator resumes them in the Log tab."
+      "no_ai": "At {{time}} the AI was not asked: no AI model is set for Response plans, or the AI module is off (step 5).",
+      "ai_paused": "At {{time}} the AI was not asked: AI suggestions are paused because people rejected too many. An admin resumes them in the Log tab."
     },
     "looked_one": "At {{time}} the box looked at {{count}} open critical finding, asked the AI about {{asked}}, and {{proposed}} of its proposals reached this inbox as requests.",
     "looked_other": "At {{time}} the box looked at {{count}} open critical findings, asked the AI about {{asked}}, and {{proposed}} of its proposals reached this inbox as requests.",
@@ -983,7 +992,7 @@
     "title": "Turn off AI response?",
     "body": "Rules, requests and the log are kept. This build does not offer AI response, so it cannot be turned on again here.",
     "done": "AI response is off",
-    "needAdmin": "Only an administrator can turn it off.",
+    "needAdmin": "Only an admin can turn it off.",
     "nothing": "Nothing it did is still in force.",
     "inForce_one": "{{count}} change stays in force, because turning off undoes nothing:",
     "inForce_other": "{{count}} changes stay in force, because turning off undoes nothing:",
@@ -1014,5 +1023,11 @@
     "linkFrozen": "This build does not offer AI response, so no new approver link is confirmed here."
   },
   "resuming": "Resuming…",
-  "simulating": "Simulating…"
+  "simulating": "Simulating…",
+  "browse": {
+    "templates": "Templates",
+    "events": "Recent events",
+    "actions": "Actions",
+    "actionsTitle": "Actions, never-touch list and block list"
+  }
 }

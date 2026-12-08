@@ -1,6 +1,6 @@
 # Send a weekly security report
 
-**Goal:** a short report of what is open, what was handled and what to do first, emailed every week or every month.
+**Goal:** a short report of what is open, what was closed and what to do first, emailed every week or every month.
 
 **Time:** 5 minutes.
 
@@ -11,7 +11,7 @@
 
 ## Steps
 
-1. **Open Assistant and reports → Reports.** The **Report** tab shows the current report: the summary, what changed, **Do these first**, what was handled in the period (by whom and why) and what is still open.
+1. **Open AI and reports → Reports.** The **Report** tab shows the current report: the summary, what changed, **Do these first**, what was closed in the period (by whom and why) and what is still open.
 
    ![The Report tab](images/07-report.webp)
 

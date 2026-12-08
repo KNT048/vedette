@@ -4,7 +4,8 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { PageHeader, Section } from '@/components/common/PageHeader'
 import { DataTable, type ColumnDef } from '@/components/common/DataTable'
-import { Chip } from '@/components/common/StatusChip'
+import { StateDot } from '@/components/common/StateDot'
+import { ChevronRight } from 'lucide-react'
 import { QueryState } from '@/components/common/States'
 import { InfoTip } from '@/components/common/InfoTip'
 import { Switch } from '@/components/ui/switch'
@@ -58,35 +59,36 @@ function Body({ d }: { d: PrivacyState }) {
   async function set(v: { update_check?: boolean }) {
     try { await save.mutateAsync(v); toast.success(t('common:saved')) } catch (e) { toast.error(errMsg(e, t)) }
   }  // Flow 2 is never sent: ignore the state the API reports for it.
-  const stateChip = (f: PrivacyFlow) => (f.id === 2 ? <Chip tone="off">{t('privacy.state.notSent')}</Chip> : f.state === 'on' ? <Chip tone="ok">{t('privacy.state.on')}</Chip> : f.state === 'off' ? <Chip tone="off">{t('privacy.state.off')}</Chip> : <Chip tone="off">{t('privacy.state.conditional')}</Chip>)
+  // A dot and words: running is the one state that sends now; the rest are quiet.
+  const stateChip = (f: PrivacyFlow) => (f.id === 2 ? <StateDot tone="off">{t('privacy.state.notSent')}</StateDot> : f.state === 'on' ? <StateDot tone="ok">{t('privacy.state.on')}</StateDot> : f.state === 'off' ? <StateDot tone="off">{t('privacy.state.off')}</StateDot> : <StateDot tone="off" className="whitespace-normal">{t('privacy.state.conditional')}</StateDot>)
   const control = (f: PrivacyFlow) => {
       if (f.id === 6) return (
         <div className="flex items-center gap-2">
-          <Switch id="privacy-update-check" checked={d.update_check} disabled={gate.disabled || save.isPending} title={gate.title} aria-label={t('privacy.flow.6.switch')} onCheckedChange={(v) => void set({ update_check: v })} />
-          <span className="max-w-[220px] text-meta text-muted">{brief(6, 'control', txt(6, 'control'))}</span>
+          <Switch id="privacy-update-check" checked={d.update_check} disabled={gate.disabled} pending={save.isPending} failed={save.isError} title={gate.title} aria-label={t('privacy.flow.6.switch')} onCheckedChange={(v) => void set({ update_check: v })} />
+          <span className="max-w-56 text-meta text-muted">{brief(6, 'control', txt(6, 'control'))}</span>
         </div>
       )
       return (
-        <span className="block max-w-[240px] text-meta text-muted">
+        <span className="block max-w-60 text-meta text-muted">
           {brief(f.id, 'control', txt(f.id, 'control'))}{' '}
-          {f.id === 3 ? <Link className="text-accent underline-offset-4 hover:underline" to="/settings/ai">{t('privacy.flow.3.link')}</Link> : null}
-          {f.id === 5 ? <Link className="text-accent underline-offset-4 hover:underline" to="/settings/channels">{t('privacy.flow.5.link')}</Link> : null}
-          {f.id === 7 ? <Link className="text-accent underline-offset-4 hover:underline" to="/settings/siem">{t('privacy.flow.7.link')}</Link> : null}
-          {f.id === 8 || f.id === 9 ? <Link className="text-accent underline-offset-4 hover:underline" to={`/settings/modules#module-${f.id === 8 ? 'ai' : 'exposure'}`}>{t(`privacy.flow.${f.id}.link`)}</Link> : null}
-          {f.id === 12 ? <Link className="text-accent underline-offset-4 hover:underline" to="/settings/connections">{t('privacy.flow.12.link')}</Link> : null}
-          {f.id === 13 && mcpShown ? <Link className="text-accent underline-offset-4 hover:underline" to="/settings/mcp">{t('privacy.flow.13.link')}</Link> : null}
-          {f.id === 11 && oidcShown ? <Link className="text-accent underline-offset-4 hover:underline" to="/settings/modules#module-auth-oidc">{t('privacy.flow.11.link')}</Link> : null}
-          {f.id === 10 && !container ? <Link className="text-accent underline-offset-4 hover:underline" to="/settings/network?tab=time#ntp-mode">{t('privacy.flow.10.link')}</Link> : null}
-          {f.id === 1 ? <Link className="text-accent underline-offset-4 hover:underline" to="/settings/feeds">{t('privacy.flow.1.link')}</Link> : null}
-          {f.id === 16 ? <Link className="text-accent underline-offset-4 hover:underline" to="/exposure?tab=settings#greenbone">{t('privacy.flow.16.link')}</Link> : null}
-          {f.id === 17 ? <a className="text-accent underline-offset-4 hover:underline" href="#community">{t('privacy.flow.17.link')}</a> : null}
+          {f.id === 3 ? <Link className="link" to="/settings/ai">{t('privacy.flow.3.link')}</Link> : null}
+          {f.id === 5 ? <Link className="link" to="/settings/channels">{t('privacy.flow.5.link')}</Link> : null}
+          {f.id === 7 ? <Link className="link" to="/settings/siem">{t('privacy.flow.7.link')}</Link> : null}
+          {f.id === 8 || f.id === 9 ? <Link className="link" to={`/settings/modules#module-${f.id === 8 ? 'ai' : 'exposure'}`}>{t(`privacy.flow.${f.id}.link`)}</Link> : null}
+          {f.id === 12 ? <Link className="link" to="/settings/connections">{t('privacy.flow.12.link')}</Link> : null}
+          {f.id === 13 && mcpShown ? <Link className="link" to="/settings/mcp">{t('privacy.flow.13.link')}</Link> : null}
+          {f.id === 11 && oidcShown ? <Link className="link" to="/settings/modules#module-auth-oidc">{t('privacy.flow.11.link')}</Link> : null}
+          {f.id === 10 && !container ? <Link className="link" to="/settings/network?tab=time#ntp-mode">{t('privacy.flow.10.link')}</Link> : null}
+          {f.id === 1 ? <Link className="link" to="/settings/feeds">{t('privacy.flow.1.link')}</Link> : null}
+          {f.id === 16 ? <Link className="link" to="/exposure?tab=settings#greenbone">{t('privacy.flow.16.link')}</Link> : null}
+          {f.id === 17 ? <a className="link" href="#community">{t('privacy.flow.17.link')}</a> : null}
         </span>
       )
   }
   const columns: ColumnDef<PrivacyFlow>[] = [
     { id: 'flow', header: t('privacy.col.flow'), accessorFn: (f) => f.id, cell: ({ row }) => <span id={`flow-${row.original.id}`} className="font-medium">{row.original.id}. {t(`privacy.flow.${row.original.id}.name`)}</span> },
     { id: 'what', header: t('privacy.col.what'), enableSorting: false, accessorFn: (f) => f.id, cell: ({ row }) => <div className="max-w-sm text-meta">{whatCell(row.original)}</div> },
-    { id: 'to', header: t('privacy.col.to'), enableSorting: false, accessorFn: (f) => f.id, cell: ({ row }) => <span className="block max-w-[200px] text-meta">{toCell(row.original)}</span> },
+    { id: 'to', header: t('privacy.col.to'), enableSorting: false, accessorFn: (f) => f.id, cell: ({ row }) => <span className="block max-w-52 text-meta">{toCell(row.original)}</span> },
     { id: 'state', header: t('privacy.col.state'), accessorFn: (f) => f.state, cell: ({ row }) => stateChip(row.original) },
     { id: 'control', header: t('privacy.col.control'), enableSorting: false, accessorFn: (f) => f.id, cell: ({ row }) => control(row.original) },
   ]
@@ -94,7 +96,7 @@ function Body({ d }: { d: PrivacyState }) {
     <>
       <ReadOnlyNote role="admin" />
       <Section id="flows" title={t('privacy.flows')} description={t('privacy.flowsDesc')} info={t('privacy.flowsInfo')}>
-        <DataTable urlKey="privacy-flows" data={d.flows} columns={columns} caption={t('privacy.flows')} pageSize={20} mobileRow={(f) => (
+        <DataTable urlKey="privacy-flows" data={d.flows} search={d.flows.length > 12} columns={columns} caption={t('privacy.flows')} pageSize={20} mobileRow={(f) => (
           <div className="grid gap-1.5">
             <div className="flex flex-wrap items-center justify-between gap-2"><span id={`flow-${f.id}`} className="font-medium">{f.id}. {t(`privacy.flow.${f.id}.name`)}</span>{stateChip(f)}</div>
             <div className="text-meta">{whatCell(f)}</div>
@@ -107,9 +109,9 @@ function Body({ d }: { d: PrivacyState }) {
       <CommunitySection c={d.community} />
 
       {/* The statements without a switch share one folded line instead of headings that only explain. */}
-      <details id="telemetry" className="max-w-3xl rounded-md border border-rule p-3">
-        <summary className="cursor-pointer text-sm font-medium">{t('privacy.more.title')}</summary>
-        <div className="mt-3 grid gap-2 text-sm">
+      <details id="telemetry" className="group rounded-lg border border-rule bg-surface">
+        <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 text-sm font-medium [&::-webkit-details-marker]:hidden"><ChevronRight aria-hidden className="size-4 text-faint transition-transform duration-(--motion-fast) group-open:rotate-90" />{t('privacy.more.title')}</summary>
+        <div className="grid gap-2.5 border-t border-rule px-4 py-3 text-sm">
           {([
             ['bugNote', 'privacy.bugNote.body', 'privacy.bugNote.bodyInfo'],
             ['mirrorNote', 'privacy.mirrorNote.body', 'privacy.mirrorNote.bodyInfo'],

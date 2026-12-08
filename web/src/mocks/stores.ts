@@ -77,13 +77,13 @@ export function audit(action: string, target: string, detail?: string) {
   })
 }
 
-// BYOK AI (S-AI-1/4): the shared configuration and token gauge; the ai module owns the UI/endpoints; other modules read it to know whether "Ask my AI" is usable.
+// BYOK AI (S-AI-1/4): the shared configuration and token gauge; the ai module owns the UI/endpoints; other modules read it to know whether "Ask AI" is usable.
 export interface AiConfig { configured: boolean; provider: 'anthropic' | 'openai' | 'gemini' | 'openai-compatible'; base_url: string; model: string; key_last4: string | null; tier: 'min' | 'med' | 'max'; /** null = unlimited */ monthly_budget: number | null; redact_pii: boolean }
 export const aiConfigStore = collection<AiConfig>('ai_config', () => ({ configured: true, provider: 'anthropic', base_url: 'https://api.anthropic.com', model: 'claude-haiku-5-5', key_last4: '7Qk2', tier: 'med', monthly_budget: 1_800_000, redact_pii: true }),
   () => ({ configured: false, provider: 'anthropic', base_url: 'https://api.anthropic.com', model: '', key_last4: null, tier: 'min', monthly_budget: 300_000, redact_pii: true }))
 export interface AiRun { id: string; ts: string; skill: string; model: string; tokens_in: number; tokens_out: number; status: 'ok' | 'schema_error' | 'capped' | 'failed'; target?: string; /** The name of the AI profile that answered (added later, optional) */ profile?: string; /** true when the primary profile failed, was over its cap or was not allowed, so the fallback profile ran */ fallback?: boolean }
 export const aiRunsStore = collection<AiRun[]>('ai_runs', () => [], () => [])
-// ---- Several AI profiles + job assignments. Added at the end; the old fields of aiConfigStore still work:
+// ---- Several AI models + job assignments. Added at the end; the old fields of aiConfigStore still work:
 // `configured` = at least one usable profile (the ai module updates it whenever a profile changes); provider/model/key_last4 mirror the first usable profile.
 export type AiJob = 'explain-finding' | 'mitigation-config' | 'cve-news' | 'log-digest' | 'log-investigate' | 'ask-my-data' | 'weekly-report' | 'pdpl-assessment' | 'translate-advisory' | 'response-plan' | 'research-cves'
 /** `data`: internal = sends the customer's logs/devices; public = public data only (CVEs, advisories). */
@@ -142,7 +142,7 @@ export function recordAiRun(skill: string, tokens_in: number, tokens_out: number
   aiRunsStore.update((l) => [run, ...l].slice(0, 500))
   return run
 }
-/** "Ask my AI" shows only when the ai module is on, there is a usable profile, and (if a job is named) that job has an allowed profile. */
+/** "Ask AI" shows only when the ai module is on, there is a usable profile, and (if a job is named) that job has an allowed profile. */
 export const aiAvailable = (job?: AiJob) => {
   if (!isOn('ai') || !aiConfigStore.get().configured) return false
   return job ? aiCandidates(job).length > 0 : AI_JOBS.some((j) => aiCandidates(j.id).length > 0)
@@ -151,7 +151,7 @@ export const aiAvailable = (job?: AiJob) => {
 /**
  * The Vedette box's own network (the mock stands in for real network card information).
  * Sample data: 192.168.10.250 in 192.168.10.0/24. A clean install: derived from the first LAN range the user declares
- * (Settings › Scanning › Safety), taking the .250 address of a /24 (or the address near the end of a smaller range); null when none is declared yet.
+ * (Scans › Scan policy), taking the .250 address of a /24 (or the address near the end of a smaller range); null when none is declared yet.
  */
 export interface BoxInfo { hostname: string; ip: string | null; lan: string | null; iface: string }
 export function boxInfo(): BoxInfo {

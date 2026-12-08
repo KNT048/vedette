@@ -160,7 +160,7 @@ describe('Devices list: select rows and merge them', () => {
     // the toast's Split leads to the kept device's addresses, where the merged one can be split off again
     fireEvent.click(screen.getByRole('button', { name: 'Split' })) // no pointer events: sonner's swipe handler needs setPointerCapture, which jsdom lacks
     const section = await screen.findByRole('region', { name: 'Addresses' }, T)
-    expect(within(section).getByRole('button', { name: 'Split 192.0.2.254 off' })).toBeEnabled()
+    expect(within(section).getByRole('button', { name: 'Split off 192.0.2.254' })).toBeEnabled()
   })
 
   it('the preview\'s refusal is shown plainly and Merge is not offered: two agents say two machines', async () => {
@@ -186,9 +186,11 @@ describe('Devices list: select rows and merge them', () => {
 describe('Device page: Merge with… and the Addresses section', () => {
   it('the picker offers the similar rows first, searches by MAC, and Back keeps the picks', async () => {
     const user = userEvent.setup()
-    renderApp('/devices/a-dm-fw', { role: 'admin' })
+    renderApp('/devices/a-dm-fw?tab=observations', { role: 'admin' })
     const section = await screen.findByRole('region', { name: 'Addresses' }, T)
-    await user.click(within(section).getByRole('button', { name: 'Merge with…' }))
+    // Merge with… is in the page's More menu (it acts on the whole device), Split off per address in Addresses
+    await user.click(screen.getByRole('button', { name: 'More' }))
+    await user.click(await screen.findByRole('menuitem', { name: 'Merge with…' }, T))
     const dialog = await screen.findByRole('dialog', { name: 'Merge fw-edge with…' }, T)
     const list = await within(dialog).findByTestId('merge-candidates', undefined, T)
     const similar = within(list).getByRole('region', { name: 'Similar devices' })
@@ -222,21 +224,21 @@ describe('Device page: Merge with… and the Addresses section', () => {
 
   it('Split off is disabled with its reason for the only address and the agent\'s; another address splits off after a confirm', async () => {
     const user = userEvent.setup()
-    const { unmount } = renderApp('/devices/a-dm-srv', { role: 'admin' })
+    const { unmount } = renderApp('/devices/a-dm-srv?tab=observations', { role: 'admin' })
     let section = await screen.findByRole('region', { name: 'Addresses' }, T)
-    expect(within(section).getByRole('button', { name: 'Split 192.0.2.10 off' })).toBeDisabled()
+    expect(within(section).getByRole('button', { name: 'Split off 192.0.2.10' })).toBeDisabled()
     expect(section).toHaveTextContent('The only address of this device.')
     unmount()
 
     // the firewall's second interface joins the server (nothing refuses it), then goes again
     sessionStore.set({ userId: 'u-admin' })
     expect((await fetch(`${BASE}/devices/a-dm-srv/merge`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ from: ['a-dm-if2'] }) })).ok).toBe(true)
-    renderApp('/devices/a-dm-srv', { role: 'admin' })
+    renderApp('/devices/a-dm-srv?tab=observations', { role: 'admin' })
     section = await screen.findByRole('region', { name: 'Addresses' }, T)
-    const agentRow = within(section).getByRole('button', { name: 'Split 192.0.2.10 off' })
+    const agentRow = within(section).getByRole('button', { name: 'Split off 192.0.2.10' })
     expect(agentRow).toBeDisabled()
     expect(agentRow).toHaveAccessibleDescription("The agent reports from this address: it stays with the agent's machine.")
-    await user.click(within(section).getByRole('button', { name: 'Split 192.0.2.254 off' }))
+    await user.click(within(section).getByRole('button', { name: 'Split off 192.0.2.254' }))
     const dialog = await screen.findByRole('dialog', { name: 'Split 192.0.2.254 off srv-app?' }, T)
     expect(dialog).toHaveTextContent('becomes a device of its own')
     await user.click(within(dialog).getByRole('button', { name: 'Split off' }))
@@ -246,9 +248,9 @@ describe('Device page: Merge with… and the Addresses section', () => {
   })
 
   it('the box keeps Split off and Merge with… on its page, off, each with its reason', async () => {
-    renderApp('/devices/a-box', { role: 'admin' })
+    renderApp('/devices/a-box?tab=observations', { role: 'admin' })
     const section = await screen.findByRole('region', { name: 'Addresses' }, T)
-    const split = within(section).getAllByRole('button', { name: /^Split .* off$/ })
+    const split = within(section).getAllByRole('button', { name: /^Split off / })
     expect(split.length).toBeGreaterThan(0)
     for (const b of split) {
       expect(b).toBeDisabled()

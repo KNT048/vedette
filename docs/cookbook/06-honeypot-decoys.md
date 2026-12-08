@@ -6,15 +6,15 @@
 
 ## Before you start
 
-- **Settings → Modules → Internal traps** is on (a Preview module; no setup bundle turns it on).
+- **Settings → Modules → Traps** is on (a Preview module; no setup bundle turns it on).
 - One free IP address per decoy machine, outside your DHCP pool.
 - An alert channel works ([recipe 04](04-alerts-email-telegram-zalo.md)).
 
 ## Steps
 
-1. **Open Intrusion detection → Internal traps.** The overview shows how many decoy machines (Trap IPs) listen and the hits today and in 7 days. Connections from the Vedette box itself are always ignored.
+1. **Open Intrusion detection → Traps.** The overview shows how many decoy machines (Trap IPs) listen and the hits today and in 7 days. Connections from the Vedette box itself are always ignored.
 
-   ![The Internal traps overview](images/06-honeypot.webp)
+   ![The Traps overview](images/06-honeypot.webp)
 
    ① the counters ② the tabs: Overview, Trap IPs, Bait tokens, Services, Hits
 

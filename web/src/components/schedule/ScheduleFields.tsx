@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Field, Input, Label, Select } from '@/components/ui/input'
+import { DateField } from '@/components/ui/date-field'
 import { Switch } from '@/components/ui/switch'
 import { ApiError } from '@/lib/api'
 import { displayTimeZone, fmtWeekdayDateTimeIn } from '@/lib/format'
@@ -148,7 +149,7 @@ export function ScheduleFields({ schedule: s, draft: d, onChange, error, idPrefi
                     </Select>
                   </Field>
                 ) : null}
-                {d.window === 'global' ? <Link to="/settings/scanning?tab=safety#window" className="w-fit text-meta text-accent underline-offset-4 hover:underline">{t('fields.scanWindowLink')}</Link> : null}
+                {d.window === 'global' ? <Link to="/scans?tab=policy#window" className="w-fit text-meta link">{t('fields.scanWindowLink')}</Link> : null}
                 {d.window === 'custom' ? (
                   <div className="grid gap-1.5">
                     <WindowFields idPrefix={id('win')} disabled={disabled} value={{ days: d.windowDays, from: d.windowFrom, to: d.windowTo }}
@@ -157,7 +158,7 @@ export function ScheduleFields({ schedule: s, draft: d, onChange, error, idPrefi
                   </div>
                 ) : null}
                 <Field label={t('fields.resumeOn')} htmlFor={id('resume')} hint={t('fields.resumeOnHint')} error={at('paused_until')} className="w-48">
-                  <Input id={id('resume')} type="date" value={d.resumeOn} disabled={disabled} onChange={(e) => set({ resumeOn: e.target.value })} />
+                  <DateField id={id('resume')} className="w-full" value={d.resumeOn} disabled={disabled} onChange={(v) => set({ resumeOn: v })} />
                 </Field>
               </div>
             ) : null}

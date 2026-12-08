@@ -12,46 +12,47 @@ import { CveList, FindingStatusLines, HandledLine, HeldLine, ReasonsLine, Reopen
 const inRouter = (ui: ReactNode) => render(<MemoryRouter>{ui}</MemoryRouter>)
 
 describe('StatusBadge', () => {
-  it('every finding status has its own words, icon and meaning, and only "Under attack here" is filled', () => {
+  it('every finding status has its own words, icon and meaning, and only "Active attack" is the filled crimson marker', () => {
     const labels = new Set<string>()
     for (const code of FINDING_STATUSES) {
       const { container, unmount } = render(<StatusBadge code={code} />)
       const badge = container.querySelector(`[data-status="${code}"]`)!
       expect(badge.querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
       expect(badge.getAttribute('title')).toMatch(/\w/)
-      expect(badge.className.includes('bg-danger ')).toBe(code === 'under_attack')
+      expect(badge.className.includes('bg-exploited-deep')).toBe(code === 'under_attack')
       labels.add(badge.textContent!)
       unmount()
     }
     expect(labels.size).toBe(FINDING_STATUSES.length)
     render(<StatusBadge code="exploited" />)
-    expect(screen.getByText('Exploited in the wild')).toBeInTheDocument()
+    expect(screen.getByText('Exploited')).toBeInTheDocument()
   })
 
   it('a device badge counts its CVEs, and links to that device\'s findings with that status', () => {
     inRouter(<><StatusBadge code="exploited" count={2} to="/findings?tab=device&device=d1&status=exploited" /><StatusBadge code="update_recommended" count={5} /><StatusBadge code="possible" count={1} /></>)
     expect(screen.getByRole('link', { name: '2 exploited' })).toHaveAttribute('href', '/findings?tab=device&device=d1&status=exploited')
-    expect(screen.getByText('Update recommended')).toBeInTheDocument()
-    expect(screen.getByText('1 not decided')).toBeInTheDocument()
+    expect(screen.getByText('No known exploit')).toBeInTheDocument()
+    expect(screen.getByText('1 maybe affected')).toBeInTheDocument()
   })
 
-  it('an accepted risk says until when', () => {
+  it('an accepted risk says until when, beside a short chip', () => {
     render(<StatusBadge code="accepted" until="2027-03-03" />)
-    expect(screen.getByText(/^Risk accepted until .*2027$/)).toBeInTheDocument()
+    expect(screen.getByText('Risk accepted', { selector: '[data-status]' })).toBeInTheDocument()
+    expect(screen.getByText(/^until .*2027$/)).toBeInTheDocument()
   })
 })
 
 describe('SeverityBadge', () => {
-  it('the band and the score, with a level meter of its own; no score is "Not scored yet", never 0', () => {
+  it('a dot in the band\'s colour, the band and the score; no score is "No score", never 0', () => {
     const { container } = render(<><SeverityBadge severity={{ band: 'critical', score: 9.8, version: '3.1', vector: 'CVSS:3.1/AV:N' }} /><SeverityBadge severity="high" /><SeverityBadge severity={null} /></>)
     const [crit, high, none] = [...container.querySelectorAll('[data-band]')]
     expect(crit!.textContent).toBe('Critical9.8')
-    expect(crit!.querySelector('svg')!.getAttribute('data-level')).toBe('4')
+    expect(crit!.querySelector('[data-level]')!.getAttribute('data-level')).toBe('4')
     expect(crit!.getAttribute('title')).toContain('CVSS:3.1/AV:N')
     expect(high!.textContent).toBe('High')
-    expect(high!.querySelector('svg')!.getAttribute('data-level')).toBe('3')
-    expect(none!.textContent).toBe('Not scored yet')
-    expect(crit!.className).not.toContain('bg-danger ') // never the filled "Under attack here"
+    expect(high!.querySelector('[data-level]')!.getAttribute('data-level')).toBe('3')
+    expect(none!.textContent).toBe('No score')
+    expect(crit!.className).not.toContain('bg-exploited-deep') // never the filled "Active attack"
   })
 
   it('FIRST bands, and NVD\'s three for CVSS 2.0', () => {
@@ -70,7 +71,7 @@ describe('VerificationLine', () => {
       <VerificationLine verified="no" basis="banner_version" />
       <VerificationLine verified="no" />
     </>)
-    for (const s of ['Confirmed by a safe check', 'Confirmed: the device reports this version', 'Confirmed by ana', 'Confirmed: the version bo entered', 'Not confirmed yet: based on a scan banner', 'Not confirmed yet']) {
+    for (const s of ['Confirmed · safe check', 'Confirmed · device reports version', 'Confirmed · by ana', 'Confirmed · version bo entered', 'Unconfirmed · network banner', 'Unconfirmed']) {
       expect(screen.getByText(s)).toBeInTheDocument()
     }
   })
@@ -103,7 +104,7 @@ describe('a version a person changed', () => {
     expect(screen.getByText('Patched by qa@example.com: version changed 1.30.5 → 1.30.6 (24 Nov 2026)')).toBeInTheDocument()
     expect(screen.getByText('Reopened: the version was set back to 1.30.5 by qa@example.com (24 Nov 2026)')).toBeInTheDocument()
     expect(screen.getByText('Reopened: Vedette detects it again (24 Nov 2026)')).toBeInTheDocument()
-    expect(screen.getByText('Reopened: the accepted risk ended (24 Nov 2026)')).toBeInTheDocument()
+    expect(screen.getByText('Reopened: the risk acceptance ended (24 Nov 2026)')).toBeInTheDocument()
   })
 })
 
@@ -111,7 +112,7 @@ describe('HandledLine under its badge', () => {
   it('does not say the status the badge beside it says', () => {
     const h = { by: 'ana', at: '2026-11-18T08:00:00Z', note: 'isolated segment', accepted_until: '2026-12-24', from_version: null, to_version: null, resolution: 'accepted', via: 'person' } as const
     const { container } = render(<FindingStatusLines value={{ status: 'accepted', handled: h }} />)
-    expect(container.textContent).toMatch(/^Risk accepted until 24 Dec 2026By ana \(18 Nov 2026\): isolated segment$/)
+    expect(container.textContent).toMatch(/^Risk accepteduntil 24 Dec 2026By ana \(18 Nov 2026\): isolated segment$/)
     expect(container.textContent!.match(/Risk accepted/g)).toHaveLength(1)
   })
 })
@@ -122,12 +123,12 @@ describe('FindingStatusLines', () => {
   it('the badge, why it has that status and how Vedette knows: one finding, one set of words', () => {
     const { container } = render(<FindingStatusLines value={{ status: 'exploited', urgency, verification }} />)
     expect(container.querySelector('[data-status="exploited"]')).not.toBeNull()
-    expect(screen.getByTestId('reasons-line')).toHaveTextContent('Exploited in the wild: CISA KEV (4 Mar 2025); fix by 25 Mar 2025')
-    expect(screen.getByText('Not confirmed yet: based on a version someone entered')).toBeInTheDocument()
+    expect(screen.getByTestId('reasons-line')).toHaveTextContent('Exploited: CISA KEV (4 Mar 2025); fix by 25 Mar 2025')
+    expect(screen.getByText('Unconfirmed · entered version')).toBeInTheDocument()
   })
   it('an open finding the data no longer detects says why Vedette holds it open, a handled one never does; every cause has its words', () => {
     const { rerender } = render(<FindingStatusLines value={{ status: 'exploited', urgency, verification, held: { cause: 'line_not_stated', at: '2026-11-24T04:08:00Z' } }} />)
-    expect(screen.getByTestId('held-line')).toHaveTextContent('Held open: Vedette no longer detects it, but no fix is stated for this release line (24 Nov 2026)')
+    expect(screen.getByTestId('held-line')).toHaveTextContent('Kept open: no longer seen, but no fix is stated for this release line (24 Nov 2026)')
     rerender(<FindingStatusLines value={{ status: 'patched', held: { cause: 'no_proof', at: '2026-11-24T04:08:00Z' },
       handled: { resolution: 'patched', via: 'person', by: 'qa@example.com', at: '2026-11-25T04:08:00Z', note: null, accepted_until: null, from_version: null, to_version: null } }} />)
     expect(screen.queryByTestId('held-line')).toBeNull()
@@ -141,7 +142,7 @@ describe('FindingStatusLines', () => {
     const { container } = render(<FindingStatusLines badge={false} value={{ status: 'update_recommended', urgency: { internet: null, reasons: [] }, verification: { verified: 'device', basis: 'device_version', by: null, at: null } }} />)
     expect(container.querySelector('[data-status]')).toBeNull()
     expect(screen.queryByTestId('reasons-line')).toBeNull()
-    expect(container).toHaveTextContent('Confirmed: the device reports this version')
+    expect(container).toHaveTextContent('Confirmed · device reports version')
   })
 })
 
@@ -150,12 +151,12 @@ describe('ReasonsLine', () => {
     ({ layer, source, name, date, url: extra.url ?? null, detail: extra.detail ?? null, due: extra.due ?? null })
   it('every layer that applies, with sources, date and link; a layer 2 without CISA KEV says so', () => {
     const { container } = render(<ReasonsLine urgency={{ internet: null, reasons: [r(2, 'rapid7', 'Rapid7', '2026-11-19'), r(2, 'gti', 'Mandiant', '2026-11-20'), r(3, 'github-poc', 'GitHub', '2026-11-18', { detail: '244 stars', url: 'https://github.com/example/poc' })] }} />)
-    expect(container.textContent).toBe('Exploited in the wild: Rapid7, Mandiant (19 Nov 2026); not yet in CISA KEV · Public exploit available: GitHub, 244 stars (18 Nov 2026)')
+    expect(container.textContent).toBe('Exploited: Rapid7, Mandiant (19 Nov 2026); not yet in CISA KEV · Public exploit: GitHub, 244 stars (18 Nov 2026)')
     expect(screen.getByRole('link', { name: 'GitHub, 244 stars' })).toHaveAttribute('href', 'https://github.com/example/poc')
   })
   it('CISA KEV with its due date; nothing for an update that is only recommended', () => {
     const { container } = render(<ReasonsLine urgency={{ internet: null, reasons: [r(2, 'cisa-kev', 'CISA KEV', '2026-11-10', { due: '2026-12-01' })] }} />)
-    expect(container.textContent).toMatch(/^Exploited in the wild: CISA KEV \(10 Nov 2026\); fix by 1 Dec 2026$/)
+    expect(container.textContent).toMatch(/^Exploited: CISA KEV \(10 Nov 2026\); fix by 1 Dec 2026$/)
     expect(render(<ReasonsLine urgency={{ internet: null, reasons: [] }} />).container).toBeEmptyDOMElement()
   })
 })
@@ -173,7 +174,7 @@ describe('CveList', () => {
   it('most severe first, each with its severity, a count line, and Critical and High shown with the rest one click away', async () => {
     const u = userEvent.setup()
     inRouter(<CveList items={items} label="CVEs fixed by this update" />)
-    expect(screen.getByText('1 Critical · 1 High · 1 Medium · 1 Low · 1 not scored yet')).toBeInTheDocument()
+    expect(screen.getByText('1 Critical · 1 High · 1 Medium · 1 Low · 1 with no score')).toBeInTheDocument()
     const list = screen.getByRole('list', { name: 'CVEs fixed by this update' })
     expect(within(list).getAllByRole('link').map((a) => a.textContent)).toEqual(['CVE-2024-0001', 'CVE-2024-0002'])
     expect(within(list).getByRole('link', { name: 'CVE-2024-0001' })).toHaveAttribute('href', '/findings/f1')
@@ -200,7 +201,7 @@ describe('CveList', () => {
     expect(screen.getByRole('button', { name: '+4 High' })).toBeInTheDocument()
     unmount()
     inRouter(<CveList first={0} items={items} label="CVEs of the fix" />)
-    expect(screen.getByText('1 Critical · 1 High · 1 Medium · 1 Low · 1 not scored yet')).toBeInTheDocument()
+    expect(screen.getByText('1 Critical · 1 High · 1 Medium · 1 Low · 1 with no score')).toBeInTheDocument()
     expect(screen.queryByRole('list')).toBeNull()
     await u.click(screen.getByRole('button', { name: 'Show 5 CVEs' }))
     const list = screen.getByRole('list', { name: 'CVEs of the fix' })
@@ -211,7 +212,7 @@ describe('CveList', () => {
   it('rows with the status and an action of each CVE; all of them on paper', () => {
     inRouter(<CveList rows showStatus all label="CVEs" items={[{ cve: 'CVE-2024-0009', id: 'f9', status: 'exploited', severity: sev('low', 3) }]}
       action={(i) => <button type="button">Mark {i.id} as handled</button>} />)
-    expect(screen.getByText('Exploited in the wild')).toBeInTheDocument()
+    expect(screen.getByText('Exploited')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Mark f9 as handled' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /more/ })).toBeNull()
   })

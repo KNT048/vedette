@@ -1,4 +1,5 @@
 import { useContext, useEffect, useRef, type ReactNode, type Ref } from 'react'
+import { CircleAlert, CircleMinus, Info, TriangleAlert } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { InfoTip } from './InfoTip'
 import { StoryTag } from './StoryTag'
@@ -7,40 +8,42 @@ import { PageModule } from '@/lib/v1'
 import { Breadcrumbs, type Crumb } from './Breadcrumbs'
 import { HelpLink } from './HelpLink'
 import { CardLevel } from './Card'
-import { SampleDataNote } from './SampleDataNote'
 
-/** The first line of each page answers the persona's question (FRONTEND §3, information hierarchy).
- *  Page frame: a ~20 px heading and a short description on one line (the description wraps when there is not enough room); then KpiStrip, PageTabs (`PageFrame.tsx`). */
-/*  `meta` is one short line (never two: a timestamp or a long figure goes into `info`); the "Sample data" label is drawn by the header itself, on the right before the page's actions (about 12 words); longer explanation goes into `info` (ⓘ next to the heading, #824). */
-/*  `breadcrumbs`: the parents of a detail page (docs/UI.md §3), drawn above the title. */
-/** `titleAction` sits right after the title, outside the heading (a Rename button that opens a dialog: a title is never edited in
- *  place, as no item is). */
-/*  The header names the page: title, breadcrumbs, one meta line. An action sits next to what it acts on (a list's toolbar, a section's
-    `actions`, the notice it answers); a rare or destructive one on the whole page goes to `PageEnd`. `actions` is left for a page that
-    has nothing else to put it next to (a print preview's Print). */
-export function PageHeader({ title, meta, info, actions, stories, breadcrumbs, titleAction }: { title: ReactNode; meta?: ReactNode; info?: ReactNode; actions?: ReactNode; stories?: string[]; breadcrumbs?: Crumb[]; titleAction?: ReactNode }) {
+/** The one page header: the title, one line that says what the page holds (`meta`, the summary), and the page's actions and view
+ *  switch on the right. A detail page names its parents with `breadcrumbs` above the title; `lead` is a short line above it (a
+ *  status marker and why). `info` puts a longer explanation behind an ⓘ next to the title. `titleAction` sits right after the title
+ *  (a Rename button that opens a dialog: a title is never edited in place). The "Sample data" label is the shell's, not the page's.
+ *  An action sits next to what it acts on (a list's toolbar, a section's `actions`); `actions` is for the page as a whole (Export,
+ *  the view switch). A rare or destructive one on the whole page goes to `PageEnd`. */
+export function PageHeader({ title, meta, summary, lead, info, actions, stories, breadcrumbs, titleAction }: {
+  title: ReactNode; meta?: ReactNode; summary?: ReactNode; lead?: ReactNode; info?: ReactNode; actions?: ReactNode; stories?: string[]; breadcrumbs?: Crumb[]; titleAction?: ReactNode
+}) {
   const mod = useContext(PageModule) // A preview or leaving module's page says so under its title (#818, #819)
+  const line = summary ?? meta
+  // A detail page (breadcrumbs, a lead line) puts its actions on the title's first line, so the primary one sits beside the title
+  // whatever the lines under it; a list page keeps them level with its summary line.
+  const detail = !!breadcrumbs?.length || !!lead
   return (
-    <header className="mb-5 flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
-      <div className="grid min-w-0 max-w-4xl gap-1">
-        {breadcrumbs?.length ? <Breadcrumbs items={breadcrumbs} /> : null}
-        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+    <header className="mb-6 grid gap-1">
+      {breadcrumbs?.length ? <Breadcrumbs items={breadcrumbs} /> : null}
+      {lead ? <div className="mb-1 flex flex-wrap items-center gap-2.5 text-meta text-muted">{lead}</div> : null}
+      <div className={cn('flex flex-wrap justify-between gap-x-6 gap-y-3', detail ? 'items-start' : 'items-end')}>
+        <div className="grid min-w-0 max-w-4xl flex-1 basis-96 gap-1">
           <div className="flex flex-wrap items-center gap-1">
             <h1 className="page-title">{title}</h1>
             {titleAction}
             {info ? <InfoTip topic={typeof title === 'string' ? title : undefined}>{info}</InfoTip> : null}
             {mod ? <ModuleBadge id={mod} className="ml-1.5 self-center" /> : null}
           </div>
-          {meta ? <div className="text-meta text-muted">{meta}</div> : null}
+          {line ? <div className="text-sm text-muted">{line}</div> : null}
+          {mod ? <ModuleLine id={mod} turnOff /> : null}
+          {stories ? <StoryTag ids={stories} /> : null}
         </div>
-        {mod ? <ModuleLine id={mod} turnOff /> : null}
-        {stories ? <StoryTag ids={stories} /> : null}
-      </div>
-      {/* A main screen links to its guide (docs/cookbook) on the right of its header, after the page's own actions. */}
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 empty:hidden">
-        <SampleDataNote />
-        {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
-        <HelpLink />
+        {/* A main screen links to its guide (docs/cookbook) after the page's own actions. */}
+        <div className={cn('flex flex-wrap items-center gap-x-3 gap-y-2 empty:hidden', detail && 'sm:pt-0.5')}>
+          {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
+          <HelpLink />
+        </div>
       </div>
     </header>
   )
@@ -77,7 +80,7 @@ export function Section({ title, label, description, info, actions, children, id
       <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
         <div className="grid gap-0.5">
           <div className="flex items-center gap-1">
-            <h2 className="text-base font-semibold" id={id ? `${id}-title` : undefined}>{title}</h2>
+            <h2 className="text-base font-semibold tracking-tight" id={id ? `${id}-title` : undefined}>{title}</h2>
             {info ? <InfoTip topic={typeof title === 'string' ? title : undefined}>{info}</InfoTip> : null}
           </div>
           {description ? <p className="max-w-3xl text-meta text-muted">{description}</p> : null}
@@ -92,17 +95,18 @@ export function Section({ title, label, description, info, actions, children, id
 
 /** The end of a page: the rare or destructive actions on the whole page (turn a module off), below its content, never in the header. */
 export function PageEnd({ children }: { children: ReactNode }) {
-  return <div data-testid="page-end" className="mt-10 flex flex-wrap items-center gap-3 border-t border-rule pt-4">{children}</div>
+  return <div data-testid="page-end" className="mt-12 flex flex-wrap items-center gap-3 border-t border-rule pt-5">{children}</div>
 }
 
 const NOTICE = {
-  danger: 'border-danger/40 bg-danger-soft',
-  warn: 'border-warn/50 bg-warn-soft',
-  accent: 'border-accent/40 bg-accent-soft',
-  off: 'border-rule bg-off-soft',
+  danger: { box: 'bg-danger-soft ring-exploited-line', icon: 'text-danger', Icon: CircleAlert },
+  warn: { box: 'bg-warn-soft ring-warn/30', icon: 'text-warn', Icon: TriangleAlert },
+  accent: { box: 'bg-surface ring-rule', icon: 'text-accent', Icon: Info },
+  off: { box: 'bg-surface ring-rule', icon: 'text-faint', Icon: CircleMinus },
 } as const
 
-/** A frame that reports one state of the page (one style for the whole app): a heading, one explanatory paragraph, an action button on the right (wraps on a phone).
+/** A slim frame that reports one state of the page (one style for the whole app): the tone's icon, a heading, one explanatory line,
+ *  an action on the right (wraps on a phone).
  *  `tone` has the fixed meaning of FRONTEND §3: danger = broken/urgent, warn = needs a person's attention, accent = product information, off = off/none. */
 /*  `className` wins over the default classes (cn), for example `mb-0` for an error inside a form that has a `gap`. */
 /*  Warnings, errors and status always show (#824): `title` + at most one `children` line; detail goes into `info`. */
@@ -115,33 +119,35 @@ export function Notice({ tone, title, children, info, actions, role, className, 
     const el = own.current
     if (role === 'alert' && el?.closest('[role="dialog"]')) el.scrollIntoView?.({ block: 'nearest' })
   }, [role, title])
+  const Icon = NOTICE[tone].Icon
   return (
-    <div ref={(el) => { own.current = el; if (typeof ref === 'function') ref(el); else if (ref) (ref as { current: HTMLDivElement | null }).current = el }} id={id} role={role} data-testid={rest['data-testid']} className={cn('mb-5 grid gap-3 rounded-md border px-4 py-3 text-sm md:grid-cols-[minmax(0,1fr)_auto] md:items-center', NOTICE[tone], className)}>
-      <div className="grid min-w-0 gap-1">
+    <div ref={(el) => { own.current = el; if (typeof ref === 'function') ref(el); else if (ref) (ref as { current: HTMLDivElement | null }).current = el }} id={id} role={role} data-testid={rest['data-testid']} className={cn('mb-5 grid grid-cols-[auto_minmax(0,1fr)] gap-x-2.5 gap-y-2.5 rounded-lg px-3.5 py-2.5 text-sm ring-1 ring-inset md:grid-cols-[auto_minmax(0,1fr)_auto] md:items-center', NOTICE[tone].box, className)}>
+      <Icon aria-hidden className={cn('mt-0.5 size-4 self-start', NOTICE[tone].icon)} />
+      <div className="grid min-w-0 gap-0.5">
         <div className="flex items-center gap-1">
-          <p className={tone === 'danger' ? 'font-medium text-danger' : 'font-medium'}>{title}</p>
+          <p className={tone === 'danger' ? 'font-medium text-danger' : 'font-medium text-ink'}>{title}</p>
           {info ? <InfoTip topic={typeof title === 'string' ? title : undefined}>{info}</InfoTip> : null}
         </div>
         {children ? <div className="max-w-3xl text-muted">{children}</div> : null}
       </div>
-      {actions ? <div className="flex flex-wrap gap-2">{actions}</div> : null}
+      {actions ? <div className="col-start-2 flex flex-wrap gap-2 md:col-start-3">{actions}</div> : null}
     </div>
   )
 }
 
 /** Deprecated by Card (docs/UI.md §5): kept, without padding, until its pages migrate. */
 export function Panel({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return <div className={cn('rounded-md border border-rule bg-surface', className)}>{children}</div>
+  return <div className={cn('rounded-lg border border-rule bg-surface', className)}>{children}</div>
 }
 
 /** A list of labels: values, for detail pages. */
 export function KeyValue({ items }: { items: { label: string; value: ReactNode }[] }) {
   return (
-    <dl className="grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-[minmax(140px,max-content)_1fr]">
+    <dl className="grid grid-cols-1 gap-x-6 gap-y-1 sm:grid-cols-[minmax(136px,max-content)_1fr] sm:gap-y-2.5">
       {items.map((it) => (
         <div key={it.label} className="contents">
-          <dt className="text-meta text-muted">{it.label}</dt>
-          <dd className="text-sm">{it.value}</dd>
+          <dt className="text-sm text-faint">{it.label}</dt>
+          <dd className="mb-2 min-w-0 text-sm text-ink sm:mb-0">{it.value}</dd>
         </div>
       ))}
     </dl>

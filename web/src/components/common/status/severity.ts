@@ -21,7 +21,7 @@ export function bandOf(score: number, version?: string | null): Exclude<Band, 'i
   return 'critical'
 }
 
-/** A CVSS score as the contracts carry it; null stays null ("Not scored yet", never 0). */
+/** A CVSS score as the contracts carry it; null stays null ("No score", never 0). */
 export function fromCvss(c: { score: number; version?: string | null; vector?: string | null } | null | undefined): SeverityValue | null {
   return c ? { band: bandOf(c.score, c.version), score: c.score, version: c.version ?? null, vector: c.vector ?? null } : null
 }

@@ -93,13 +93,13 @@ func (s *Service) view(p stored) ProfileView {
 // profileKeyLost is the answer of Test, Edit and the model list of a saved profile whose key this box cannot open (#847) when no new key
 // was typed: the key cannot be used or kept, so nothing is sent and nothing is saved.
 func profileKeyLost(name string) error {
-	return apierr.New(http.StatusConflict, read.CodeSecretLost, fmt.Sprintf("The saved API key of the AI profile %q was not restored (the backup was restored without its decryption key, or the box key changed). Open Edit, enter the key again and save, then test it. Nothing was sent.", name))
+	return apierr.New(http.StatusConflict, read.CodeSecretLost, fmt.Sprintf("The saved API key of the AI model %q was not restored (the backup was restored without its decryption key, or the box key changed). Open Edit, enter the key again and save, then test it. Nothing was sent.", name))
 }
 
 // profileKeyLostFor is the refusal to give a profile whose key is lost something new to do (what: "Explain a finding", "the knowledge
 // index"): it could not do it. Nothing is saved.
 func profileKeyLostFor(name, what string) error {
-	return apierr.New(http.StatusConflict, read.CodeSecretLost, fmt.Sprintf("The saved API key of the AI profile %q was not restored (the backup was restored without its decryption key, or the box key changed), so it cannot take %s. Open Edit on the profile and enter the key again first. Nothing was saved.", name, what))
+	return apierr.New(http.StatusConflict, read.CodeSecretLost, fmt.Sprintf("The saved API key of the AI model %q was not restored (the backup was restored without its decryption key, or the box key changed), so it cannot take %s. Open Edit on the profile and enter the key again first. Nothing was saved.", name, what))
 }
 
 // Profiles lists the profiles in the order they were added.
@@ -186,7 +186,7 @@ func saveTests(ctx context.Context, tx *sql.Tx, sn *snapshot, now time.Time, who
 }
 
 func profileNotFound() error {
-	return apierr.New(http.StatusNotFound, "not_found", "This AI profile no longer exists.")
+	return apierr.New(http.StatusNotFound, "not_found", "This AI model no longer exists.")
 }
 
 func duplicateName() error {
@@ -236,7 +236,7 @@ func (s *Service) AddProfile(ctx context.Context, who string, in ProfileInput) (
 		return ProfileView{}, mapErr(err)
 	}
 	if len(cur.profiles) >= MaxProfiles {
-		return ProfileView{}, apierr.New(http.StatusBadRequest, "too_many", fmt.Sprintf("A box holds up to %d AI profiles. Remove one you no longer use.", MaxProfiles))
+		return ProfileView{}, apierr.New(http.StatusBadRequest, "too_many", fmt.Sprintf("A box holds up to %d AI models. Remove one you no longer use.", MaxProfiles))
 	}
 	if cur.nameTaken(p.Name, "") {
 		return ProfileView{}, duplicateName()

@@ -288,14 +288,14 @@ func (s *Service) Ask(ctx context.Context, actor, question, conversation string)
 				spent = satAdd(spent, t.Tokens.Input+t.Tokens.Output)
 			}
 			if spent >= limit {
-				return AskResult{}, apierr.New(http.StatusConflict, "conversation_limit", fmt.Sprintf("This conversation used %s tokens, and one conversation may use at most %s. Start a new conversation; the earlier ones stay in the list. An administrator can change the limit in Settings, AI assistant, Safety limits.", number(spent), number(limit)))
+				return AskResult{}, apierr.New(http.StatusConflict, "conversation_limit", fmt.Sprintf("This conversation used %s tokens, and one conversation may use at most %s. Start a new conversation; the earlier ones stay in the list. An administrator can change the limit in Settings, AI, Safety limits.", number(spent), number(limit)))
 			}
 			left := limit - spent
 			if run := s.snap.Load().cfg.RunLimit; run > 0 && run < left {
 				left = run
 			} else {
 				convStop = func(used int) error { // what is left of the conversation is what stops the question: say that, not the run limit
-					return apierr.New(http.StatusConflict, "conversation_limit", fmt.Sprintf("The AI did not finish: this conversation reached its limit of %s tokens partway through this question, which used %s. Start a new conversation; the earlier ones stay in the list. An administrator can change the limit in Settings, AI assistant, Safety limits.",
+					return apierr.New(http.StatusConflict, "conversation_limit", fmt.Sprintf("The AI did not finish: this conversation reached its limit of %s tokens partway through this question, which used %s. Start a new conversation; the earlier ones stay in the list. An administrator can change the limit in Settings, AI, Safety limits.",
 						number(limit), number(used)))
 				}
 			}

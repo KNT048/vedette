@@ -23,7 +23,7 @@ func TestRunsTellAProfileCapAndANotSentCallFromAProviderFailure(t *testing.T) {
 	if a.fake.total() != calls {
 		t.Fatal("the capped profile was asked")
 	}
-	if msg := m["error"].(map[string]any)["message"].(string); !strings.HasPrefix(msg, "The AI profile Claude has used its own monthly limit of 1,000 tokens and no other profile could take explaining findings, so nothing was sent.") {
+	if msg := m["error"].(map[string]any)["message"].(string); !strings.HasPrefix(msg, "The AI model Claude has used its own monthly limit of 1,000 tokens and no other model could take explaining findings, so nothing was sent.") {
 		t.Fatalf("message = %q", msg)
 	}
 	runs := a.want("GET", "/ai/runs", "viewer", "", 200, "")["items"].([]any)
@@ -47,7 +47,7 @@ func TestRunsTellAProfileCapAndANotSentCallFromAProviderFailure(t *testing.T) {
 	if st := runs[0].(map[string]any)["status"]; st != "failed" {
 		t.Fatalf("a call nothing was sent for reads %v, want failed", st)
 	}
-	if rows := b.activity(); len(rows) != 1 || !strings.HasPrefix(rows[0].Summary, "Not sent: no AI profile could take the call: Claude: ") {
+	if rows := b.activity(); len(rows) != 1 || !strings.HasPrefix(rows[0].Summary, "Not sent: no AI model could take the call: Claude: ") {
 		t.Fatalf("activity = %+v", rows)
 	}
 	if got := b.outcomes(); got != "not_sent" {

@@ -13,10 +13,10 @@ import { historyStore, markReached } from './mocks'
 // A person could not tell what the device page's two check buttons do, nor whether a check had run.
 const T = { timeout: 5000 }
 const IDENT = 'Device check: ports, services, software'
-const VULN = 'Vulnerability check: does a known exploit work'
+const VULN = 'Safe check: does a known exploit work'
 const SNMP = 'SNMP read: model and firmware'
-/** The vulnerability check button: named by what it checks ("Check 1 suspected finding"), or the general words before the count. */
-const VULN_BUTTON = /^(Run vulnerability checks now|Check \d+ (suspected|confirmed))/
+/** The vulnerability check button: named by what it checks ("Check 1 unconfirmed finding"), or the general words before the count. */
+const VULN_BUTTON = /^(Run safe checks now|Check \d+ (unconfirmed|confirmed))/
 const run = (over: Partial<ScanRun>): ScanRun => ({
   id: 'run-nas', trigger: 'manual', trigger_note: null, started_at: '2026-11-17T03:18:00.000Z', started_by: 'admin@acme.example', ended_at: '2026-11-17T03:25:00.000Z',
   status: 'done', total: 1, done: 1, current: null, progress: null, results: [], matched: 0, stop_reason: null, identification: [], ...over,
@@ -36,9 +36,9 @@ const result = (target: string, cve: string) => ({ target_id: target, label: tar
 describe('the device page says what each check does and when each last ran', () => {
   it('each check button says what it does, what it does not and how long behind its info icon, and as its description', async () => {
     sessionStore.set({ userId: 'u-admin' })
-    renderApp('/devices/a-nas02')
+    renderApp('/devices/a-nas02?tab=checks')
     const identify = await screen.findByRole('button', { name: 'Check this device now' }, T)
-    expect(identify).toHaveAccessibleDescription(/open ports, services, operating system and software versions\. Does not test whether a flaw can be exploited\. Usually 1 to 5 minutes\./)
+    expect(identify).toHaveAccessibleDescription(/open ports, services, operating system and software versions\. Does not test whether a vulnerability can be exploited\. Usually 1 to 5 minutes\./)
     const vuln = await screen.findByRole('button', { name: 'Check 1 confirmed finding again' }, T)
     expect(vuln).toHaveAccessibleDescription(/patches nothing\. Usually 5 to 15 minutes\./)
     // not on the page by default: the words are only in the info icons and the descriptions
@@ -51,12 +51,12 @@ describe('the device page says what each check does and when each last ran', () 
     server.use(http.get('*/api/v1/scans/runs', ({ request }) => new URL(request.url).searchParams.get('asset') === 'a-nas02'
       ? HttpResponse.json({ engine_busy: false, items: [run({ total: 2, results: [result('a-nas02', 'CVE-2026-1001'), result('a-other', 'CVE-2026-1002'), result('a-other', 'CVE-2026-1003')] })] })
       : HttpResponse.json({ engine_busy: false, items: Array.from({ length: 100 }, (_, i) => run({ id: `run-other-${i}`, results: [result('a-other', 'CVE-2026-1002')] })) })))
-    renderApp('/devices/a-nas02')
+    renderApp('/devices/a-nas02?tab=checks')
     const ident = await screen.findByRole('group', { name: IDENT }, T)
     expect(within(ident).getByText('Scanned 192.168.10.21: 3 open ports (22 ssh, 80 http, 445 microsoft-ds); OS guess Linux 5.4 - 5.15; nothing changed since the previous check')).toBeInTheDocument()
     expect(within(ident).getByText('Done')).toBeInTheDocument()
     const vuln = screen.getByRole('group', { name: VULN })
-    expect(within(vuln).getByText('Checked 1 CVE: 1 no check exists (still suspected)')).toBeInTheDocument()
+    expect(within(vuln).getByText('Checked 1 CVE: 1 no safe check')).toBeInTheDocument()
     expect(within(vuln).getByRole('link', { name: 'Open the run' })).toHaveAttribute('href', '/runs/run-nas')
     // an SNMP read asked its address, but SNMP is not set up on it: that read is not its own, so its SNMP card and this row agree
     const snmp = screen.getByRole('group', { name: SNMP })
@@ -66,7 +66,7 @@ describe('the device page says what each check does and when each last ran', () 
 
   it('a device with SNMP set up shows the SNMP reads of its read address', async () => {
     server.use(http.get('*/api/v1/scans/runs', () => HttpResponse.json({ engine_busy: false, items: [] })))
-    renderApp('/devices/a-fw01')
+    renderApp('/devices/a-fw01?tab=checks')
     const snmp = await screen.findByRole('group', { name: SNMP }, T)
     expect(await within(snmp).findByText('2 of 3 devices answered over SNMP', {}, T)).toBeInTheDocument()
     expect(within(snmp).getByText('Partly done')).toBeInTheDocument()
@@ -76,7 +76,7 @@ describe('the device page says what each check does and when each last ran', () 
   it('a kind that never ran says "Never" and what runs it; the checks module off says so', async () => {
     server.use(http.get('*/api/v1/scans/runs', () => HttpResponse.json({ engine_busy: false, items: [] })))
     checkableOn('a-nas01')
-    renderApp('/devices/a-nas01')
+    renderApp('/devices/a-nas01?tab=checks')
     const ident = await screen.findByRole('group', { name: IDENT }, T)
     // the hints name the two buttons, which this device's page shows
     expect(screen.getAllByRole('button', { name: 'Check this device now' }).length).toBeGreaterThan(0)
@@ -99,7 +99,7 @@ describe('the device page says what each check does and when each last ran', () 
       { source: 'snmp', state: 'off', dot: 'grey', last_at: null, switch: 'off', action: 'check_now', agent: null, token: null },
       { source: 'agent', state: 'never_reported', dot: 'amber', last_at: null, switch: null, action: 'create_token', agent: 'none', token: null },
     ] })))
-    renderApp('/devices/a-nas01')
+    renderApp('/devices/a-nas01?tab=checks')
     const snmp = await screen.findByRole('group', { name: SNMP }, T)
     expect(await within(snmp).findByText('Never', {}, T)).toBeInTheDocument()
     await new Promise((r) => setTimeout(r, 300))
@@ -109,7 +109,7 @@ describe('the device page says what each check does and when each last ran', () 
   it('SNMP set up and not read yet: the row follows the set-up ("Not read yet"), never "Set it up in Sources"', async () => {
     server.use(http.get('*/api/v1/scans/runs', () => HttpResponse.json({ engine_busy: false, items: [] })))
     server.use(http.get('*/api/v1/inventory/snmp/devices/a-nas01', () => HttpResponse.json({ device_id: 'a-nas01', state: 'waiting' })))
-    renderApp('/devices/a-nas01')
+    renderApp('/devices/a-nas01?tab=checks')
     const snmp = await screen.findByRole('group', { name: SNMP }, T)
     expect(await within(snmp).findByText('Not read yet', {}, T)).toBeInTheDocument()
     expect(within(snmp).queryByText('Never')).toBeNull()
@@ -118,7 +118,7 @@ describe('the device page says what each check does and when each last ran', () 
 
   it('a viewer gets no link to the SNMP card, which only an admin sees', async () => {
     server.use(http.get('*/api/v1/scans/runs', () => HttpResponse.json({ engine_busy: false, items: [] })))
-    renderApp('/devices/a-nas01', { role: 'viewer' })
+    renderApp('/devices/a-nas01?tab=checks', { role: 'viewer' })
     const snmp = await screen.findByRole('group', { name: SNMP }, T)
     expect(within(snmp).getByText(/once SNMP is set up on this device/)).toBeInTheDocument()
     expect(within(snmp).queryByRole('link', { name: 'Set it up in Sources' })).toBeNull()
@@ -126,20 +126,20 @@ describe('the device page says what each check does and when each last ran', () 
 
   it('the vulnerability checks module off: "Off", with where to turn it on', async () => {
     modulesStore.update((l) => l.map((m) => (m.id === 'scan' ? { ...m, enabled: false } : m)))
-    renderApp('/devices/a-nas01')
+    renderApp('/devices/a-nas01?tab=checks')
     const vuln = await screen.findByRole('group', { name: VULN }, T)
     expect(within(vuln).getByText('Off')).toBeInTheDocument()
-    expect(within(vuln).getByRole('link', { name: 'Turn them on: Settings, Scanning, Engines' })).toBeInTheDocument()
+    expect(within(vuln).getByRole('link', { name: 'Turn them on: Scans, Advanced' })).toBeInTheDocument()
   })
 
   it('a failed device check says Failed and why; its link opens that run\'s page, and "All runs of this device" lists its runs', async () => {
     historyStore.set([{ id: 'saj-fail', kind: 'device', engine: 'nmap-versions', trigger: 'person', label: '192.168.10.21', target_id: null, started_at: new Date().toISOString(), ended_at: new Date().toISOString(), outcome: 'failed', text: 'Failed: nmap gave up.' }, ...historyStore.get()])
     markReached('saj-fail', ['192.168.10.21'])
-    const view = renderApp('/devices/a-nas02')
+    const view = renderApp('/devices/a-nas02?tab=checks')
     const ident = await screen.findByRole('group', { name: IDENT }, T)
     expect(within(ident).getByText('Failed')).toBeInTheDocument()
-    expect(within(ident).getByText('Failed: nmap gave up.')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'All runs of this device' })).toHaveAttribute('href', '/settings/scanning?tab=runs&runs.device=a-nas02')
+    expect(within(ident).getByText('Nmap gave up.')).toBeInTheDocument() // the state once: the chip says Failed
+    expect(screen.getByRole('link', { name: 'All runs of this device' })).toHaveAttribute('href', '/scans?tab=runs&runs.device=a-nas02')
     const link = within(ident).getByRole('link', { name: 'Open the run' })
     expect(link).toHaveAttribute('href', '/runs/saj-fail')
     await userEvent.click(link)
@@ -147,17 +147,17 @@ describe('the device page says what each check does and when each last ran', () 
     expect(screen.getAllByText('Failed: nmap gave up.').length).toBeGreaterThan(0)
     view.unmount()
     // the device's runs: those about it (its checks), never another device's
-    renderApp('/settings/scanning?tab=runs&runs.device=a-nas02')
+    renderApp('/scans?tab=runs&runs.device=a-nas02')
     const table = await screen.findByRole('table', { name: 'Runs of every engine' }, T)
-    expect(within(table).getByRole('link', { name: 'Check NAS-PHOTOS' })).toHaveAttribute('href', '/runs/run-m2?from=settings')
+    expect(within(table).getByRole('link', { name: 'Check NAS-PHOTOS' })).toHaveAttribute('href', '/runs/run-m2?from=scans')
     expect(within(table).queryByRole('link', { name: 'Check WEB01' })).toBeNull()
-    expect(screen.getByRole('combobox', { name: 'Device' })).toHaveValue('a-nas02')
+    expect(screen.getByRole('combobox', { name: 'Device' })).toHaveValue('NAS-PHOTOS (192.168.10.21)') // the device filter names the device
   })
 
   // #965: a read that failed or has not answered is never shown as "Never"
   it('History failing shows the error with Try again, never "Never"', async () => {
     server.use(http.get('*/api/v1/scanning/history', () => HttpResponse.json({ error: { code: 'internal', message: 'The box could not read its runs.' } }, { status: 500 })))
-    renderApp('/devices/a-nas02')
+    renderApp('/devices/a-nas02?tab=checks')
     const section = await screen.findByRole('region', { name: 'Last checks' }, T)
     expect(await within(section).findByRole('alert', {}, T)).toHaveTextContent('The box could not read its runs.')
     expect(within(section).getByRole('button', { name: 'Try again' })).toBeInTheDocument()
@@ -166,7 +166,7 @@ describe('the device page says what each check does and when each last ran', () 
 
   it('only the vulnerability checks failing: that row shows the error, the others still answer', async () => {
     server.use(http.get('*/api/v1/scans/runs', () => HttpResponse.json({ error: { code: 'internal', message: 'The scan list did not answer.' } }, { status: 500 })))
-    renderApp('/devices/a-nas01')
+    renderApp('/devices/a-nas01?tab=checks')
     const vuln = await screen.findByRole('group', { name: VULN }, T)
     expect(await within(vuln).findByRole('alert', {}, T)).toHaveTextContent('The scan list did not answer.')
     expect(within(vuln).queryByText('Never')).toBeNull()
@@ -186,7 +186,7 @@ describe('Last checks never points at a button the device page does not show', (
   it('a device added by hand: neither button, and the hints point at Sources, where its network scan is turned on', async () => {
     noRuns()
     addDevice({ origin: 'manual' })
-    renderApp('/devices/a-man1')
+    renderApp('/devices/a-man1?tab=checks')
     const section = await lastChecks()
     const ident = await within(section).findByRole('group', { name: IDENT }, T)
     await vi.waitFor(() => expect(ident).toHaveTextContent('Network scan off: see Sources'), T)
@@ -213,9 +213,9 @@ describe('Last checks never points at a button the device page does not show', (
   it('a device without an address: one note says the cause once and what it blocks; the rows only say nothing ran', async () => {
     noRuns()
     addDevice({ ip: '—', hostname: null })
-    renderApp('/devices/a-man1')
+    renderApp('/devices/a-man1?tab=checks')
     const section = await lastChecks()
-    expect(await within(section).findByText(/can neither identify this device nor run vulnerability checks/, undefined, T)).toBeInTheDocument()
+    expect(await within(section).findByText(/can neither identify this device nor run safe checks/, undefined, T)).toBeInTheDocument()
     expect(within(section).getAllByText(/No IP address yet/)).toHaveLength(1)
     expect(within(screen.getByRole('group', { name: IDENT })).getByText('Never')).toBeInTheDocument()
     expect(within(screen.getByRole('group', { name: VULN })).getByText('Never')).toBeInTheDocument()
@@ -224,7 +224,7 @@ describe('Last checks never points at a button the device page does not show', (
   it('a product declared without an address: no button, no SNMP card link', async () => {
     noRuns()
     addDevice({ origin: 'manual', ip: '—', hostname: null })
-    renderApp('/devices/a-man1')
+    renderApp('/devices/a-man1?tab=checks')
     const section = await lastChecks()
     await within(section).findByRole('group', { name: VULN }, T)
     expect(within(screen.getByRole('group', { name: IDENT })).getByText('Never')).toBeInTheDocument()
@@ -239,10 +239,10 @@ describe('Last checks never points at a button the device page does not show', (
     noRuns()
     addDevice({ ip: '192.168.10.241' })
     suspect(['CVE-2024-27834', 'CVE-2026-97229'])
-    renderApp('/devices/a-man1')
+    renderApp('/devices/a-man1?tab=checks')
     const section = await lastChecks()
     const vuln = await within(section).findByRole('group', { name: VULN }, T)
-    expect(await within(vuln).findByRole('button', { name: 'About Never' }, T)).toHaveAccessibleDescription(/^No suspected finding on this device has a safe check: none exists for these 2 suspected CVEs/)
+    expect(await within(vuln).findByRole('button', { name: 'About Never' }, T)).toHaveAccessibleDescription(/^No unconfirmed finding on this device has a safe check: none exists for these 2 unconfirmed CVEs/)
     expect(within(section).queryByRole('button', { name: VULN_BUTTON })).toBeNull()
   })
 
@@ -250,18 +250,18 @@ describe('Last checks never points at a button the device page does not show', (
     noRuns()
     addDevice({ ip: '192.168.10.241' })
     suspect(['CVE-2024-27834', CHECKABLE])
-    renderApp('/devices/a-man1')
+    renderApp('/devices/a-man1?tab=checks')
     const section = await lastChecks()
-    expect(await within(section).findByRole('button', { name: 'Check 1 suspected finding' }, T)).toHaveAccessibleDescription(/^Runs the safe check of 1 of the 2 suspected findings, to confirm or rule it out\./)
+    expect(await within(section).findByRole('button', { name: 'Check 1 unconfirmed finding' }, T)).toHaveAccessibleDescription(/^Runs the safe check of 1 of the 2 unconfirmed findings, to confirm or rule it out\./)
   })
 
   it('every finding confirmed and none with a safe check: no run is offered, the note says why, the row never names the button', async () => {
     noRuns()
     addDevice({ ip: '192.168.10.241' })
     suspect(['CVE-2024-27834', 'CVE-2026-97229'], 'device')
-    renderApp('/devices/a-man1')
+    renderApp('/devices/a-man1?tab=checks')
     const section = await lastChecks()
-    expect(await within(section).findByText(/No suspected finding on this device has a safe check: nothing on it is suspected/, undefined, T)).toBeInTheDocument()
+    expect(await within(section).findByText(/No unconfirmed finding on this device has a safe check: nothing on it is unconfirmed/, undefined, T)).toBeInTheDocument()
     expect(within(section).queryByRole('button', { name: VULN_BUTTON })).toBeNull()
     expect(within(await within(section).findByRole('group', { name: VULN }, T)).getByText('Never')).toBeInTheDocument()
   })
@@ -270,7 +270,7 @@ describe('Last checks never points at a button the device page does not show', (
     noRuns()
     addDevice({ ip: '192.168.10.241' })
     suspect([CHECKABLE], 'device')
-    renderApp('/devices/a-man1')
+    renderApp('/devices/a-man1?tab=checks')
     const section = await lastChecks()
     expect(await within(section).findByRole('button', { name: 'Check 1 confirmed finding again' }, T)).toHaveAccessibleDescription(/Runs the safe check of 1 confirmed finding again, to see whether a fix holds\./)
   })
@@ -282,10 +282,10 @@ describe('Last checks never points at a button the device page does not show', (
     suspect([CHECKABLE], 'device')
     openOn('a-man1', 'CVE-2024-27834', 5)
     openOn('a-man1', 'CVE-2026-97229', 6)
-    renderApp('/devices/a-man1')
+    renderApp('/devices/a-man1?tab=checks')
     const section = await lastChecks()
     const button = await within(section).findByRole('button', { name: 'Check 1 confirmed finding again' }, T)
-    expect(button).toHaveAccessibleDescription(/^Runs the safe check of 1 confirmed finding again, to see whether a fix holds\. None of the 2 suspected findings has a safe check\. Identifies the device first; patches nothing\. Usually 5 to 15 minutes\.$/)
+    expect(button).toHaveAccessibleDescription(/^Runs the safe check of 1 confirmed finding again, to see whether a fix holds\. None of the 2 unconfirmed findings has a safe check\. Identifies the device first; patches nothing\. Usually 5 to 15 minutes\.$/)
     expect(button).not.toHaveAccessibleDescription(/rule them out/)
   })
 
@@ -293,16 +293,16 @@ describe('Last checks never points at a button the device page does not show', (
     noRuns()
     addDevice({ ip: '192.168.10.241' })
     suspect([CHECKABLE])
-    renderApp('/devices/a-man1')
+    renderApp('/devices/a-man1?tab=checks')
     const section = await lastChecks()
-    expect(await within(section).findByRole('button', { name: 'Check 1 suspected finding' }, T))
-      .toHaveAccessibleDescription(/^Runs the safe check of the suspected finding, to confirm or rule it out\. Identifies the device first; patches nothing\. Usually 5 to 15 minutes\.$/)
+    expect(await within(section).findByRole('button', { name: 'Check 1 unconfirmed finding' }, T))
+      .toHaveAccessibleDescription(/^Runs the safe check of the unconfirmed finding, to confirm or rule it out\. Identifies the device first; patches nothing\. Usually 5 to 15 minutes\.$/)
   })
 
   it('a device not approved yet: the device check button is there and named, the vulnerability check says to approve it', async () => {
     noRuns()
     addDevice({ approved: false })
-    renderApp('/devices/a-man1')
+    renderApp('/devices/a-man1?tab=checks')
     const section = await lastChecks()
     await within(section).findByRole('group', { name: VULN }, T)
     expect(await within(section).findAllByText('Not approved in the inventory, so not scanned', undefined, T)).toHaveLength(1)
@@ -314,7 +314,7 @@ describe('Last checks never points at a button the device page does not show', (
   it('a viewer sees both buttons disabled: the hints say who can run them', async () => {
     noRuns()
     checkableOn('a-nas01')
-    renderApp('/devices/a-nas01', { role: 'viewer' })
+    renderApp('/devices/a-nas01?tab=checks', { role: 'viewer' })
     const section = await lastChecks()
     const ident = await within(section).findByRole('group', { name: IDENT }, T)
     expect(within(ident).getByText(/^An admin can run it with “Check this device now” above\./)).toBeInTheDocument()
@@ -324,7 +324,7 @@ describe('Last checks never points at a button the device page does not show', (
   it('an operator runs the vulnerability checks, an admin the device check', async () => {
     noRuns()
     checkableOn('a-nas01')
-    renderApp('/devices/a-nas01', { role: 'operator' })
+    renderApp('/devices/a-nas01?tab=checks', { role: 'operator' })
     const section = await lastChecks()
     const ident = await within(section).findByRole('group', { name: IDENT }, T)
     expect(within(ident).getByText(/^An admin can run it with “Check this device now” above\./)).toBeInTheDocument()
@@ -334,7 +334,7 @@ describe('Last checks never points at a button the device page does not show', (
   it('the scanner not available: the vulnerability row says why, as the button does, not that the button runs it', async () => {
     noRuns()
     scannerStore.set({ available: false })
-    renderApp('/devices/a-nas01')
+    renderApp('/devices/a-nas01?tab=checks')
     const vuln = await screen.findByRole('group', { name: VULN }, T)
     expect(await within(vuln).findByText(/^The vulnerability scanner is not available/, {}, T)).toBeInTheDocument()
     expect(within(vuln).queryByText(/above runs it/)).toBeNull()

@@ -10,7 +10,7 @@ function tokens(block: string): Record<string, string> {
   return Object.fromEntries([...block.matchAll(/--([a-z-]+):\s*(#[0-9a-f]{6})/g)].map((m) => [m[1]!, m[2]!]))
 }
 const THEMES = {
-  light: tokens(/:root\s*\{([^}]*)\}/.exec(css)![1]!),
+  light: tokens(/:root, \[data-theme="light"\]\s*\{([^}]*)\}/.exec(css)![1]!),
   dark: tokens(/\[data-theme="dark"\]\s*\{([^}]*)\}/.exec(css)![1]!),
   'dark by system': tokens(/:root:not\(\[data-theme="light"\]\)\s*\{([^}]*)\}/.exec(css)![1]!),
 }
@@ -24,11 +24,13 @@ const ratio = (a: string, b: string) => {
   return (hi! + 0.05) / (lo! + 0.05)
 }
 
-// [foreground, background, minimum]; '#fff' is the literal white of solid chips in the light theme.
+// [foreground, background, minimum]; '#fff' is the literal white of solid chips in the light theme. Severity dots and the vivid
+// accent are decoration beside words, so they carry no minimum.
 const TEXT = 4.5
 const UI = 3
 const PAIRS: [string, string, number][] = [
-  ...['paper', 'surface', 'sunken'].flatMap((bg) => [['ink', bg, TEXT], ['muted', bg, TEXT]] as [string, string, number][]),
+  ...['paper', 'surface', 'subtle', 'sunken', 'side'].flatMap((bg) => [['ink', bg, TEXT], ['muted', bg, TEXT], ['faint', bg, TEXT]] as [string, string, number][]),
+  ['ink', 'selected', TEXT], ['on-exploited', 'exploited-deep', TEXT], ['accent-ink', 'accent-hover', TEXT],
   ['accent', 'surface', TEXT], ['accent', 'paper', TEXT], ['accent-ink', 'accent', TEXT],
   ['ink', 'accent-soft', TEXT], ['accent', 'accent-soft', TEXT],
   ...['danger', 'warn', 'ok', 'off', 'accent'].flatMap((t) => [['muted', `${t}-soft`, TEXT], [t, `${t}-soft`, TEXT], [t, 'surface', TEXT]] as [string, string, number][]),

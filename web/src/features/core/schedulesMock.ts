@@ -127,7 +127,7 @@ function next(r: Rule, after: number): number | null {
   return regular !== null && windowOpen(r, regular, tz) === regular && regular - open < 24 * 36e5 ? regular : open
 }
 
-/** The scan window of Settings › Scanning › Safety, in the organization's zone. */
+/** The scan window of Scans › Scan policy, in the organization's zone. */
 function scanWindowOpen(t: number): number {
   const a = inventorySettingsStore.get().active
   return windowOpen({ ...base, window: 'custom', window_days: a.days, window_from: a.from, window_to: a.to }, t, orgZone())

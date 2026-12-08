@@ -493,7 +493,7 @@ func (s *Service) summaryMessage(ctx context.Context, id string, m summaryOf) (m
 		what = append(what, fmt.Sprintf("%s exploited in the wild: vulnerability alerts are turned off in the alert settings.", plural(m.heldOff, "finding is", "findings are")))
 	}
 	if n := len(m.ids) - m.heldOff; n > 0 {
-		what = append(what, fmt.Sprintf("%s with a public exploit or critical on an edge device, not exploited yet.", plural(n, "finding is", "findings are")))
+		what = append(what, fmt.Sprintf("%s with a public exploit or critical on edge, not exploited yet.", plural(n, "finding is", "findings are")))
 	}
 	if m.heldN > 0 {
 		what = append(what, fmt.Sprintf("Your alert settings held back %s: %s. See Incidents.", plural(m.heldN, "open incident", "open incidents"), heldKinds(m.heldBy)))

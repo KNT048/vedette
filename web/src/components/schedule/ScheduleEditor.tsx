@@ -73,7 +73,7 @@ function Summary({ s, name, runNow, blocked }: { s: Schedule; name: string; runN
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <span className="inline-flex min-w-0 items-center gap-2 text-sm">
           <CalendarClock className="size-4 shrink-0 text-muted" aria-hidden />
-          <span><span className="sr-only">{t('srName', { name })} </span><ScheduleText schedule={s} /></span>
+          <span><span className="sr-only">{t('srName', { name })} </span><ScheduleText schedule={s} />{next && !(blocked && s.enabled) ? <><span aria-hidden className="text-faint"> · </span><span className="text-muted">{next}</span></> : null}</span>
         </span>
         <span className="flex flex-wrap gap-2">
           <Button size="sm" disabled={!can} title={locked} aria-label={t('change', { name })} onClick={() => setEditing(true)}>{t('changeShort')}</Button>
@@ -81,7 +81,8 @@ function Summary({ s, name, runNow, blocked }: { s: Schedule; name: string; runN
           {runNow ? <Button size="sm" disabled={!can} title={locked} busy={run.isPending} busyLabel={t('common:busy.starting')} aria-label={t('run.label', { name })} onClick={startNow}><Play />{t('run.short')}</Button> : null}
         </span>
       </div>
-      {next ? <p className={blocked && s.enabled ? 'text-meta text-warn' : 'text-meta text-muted'}>{next}</p> : null}
+      {/* the next start sits on the schedule's own line; a blocked schedule says why on a line of its own */}
+      {next && blocked && s.enabled ? <p className="text-meta text-warn">{next}</p> : null}
       {s.last_skip_reason ? <p className="text-meta text-warn">{t('skipped', { time: s.last_skip_at ? when(s.last_skip_at) : '', reason: s.last_skip_reason })}</p> : null}
       {s.upcoming.length > 1 || s.last_run_id || s.updated_by ? (
         <div className="grid gap-1.5">
@@ -94,7 +95,7 @@ function Summary({ s, name, runNow, blocked }: { s: Schedule; name: string; runN
                   <ol className="grid gap-0.5">{s.upcoming.map((u) => <li key={u}>{when(u)}</li>)}</ol>
                 </div>
               ) : null}
-              {s.last_run_id ? <p>{s.last_due_at ? t('lastStart', { time: when(s.last_due_at) }) : null} <Link to={`/runs/${s.last_run_id}`} className="text-accent underline-offset-4 hover:underline">{t('run.openLast')}</Link></p> : null}
+              {s.last_run_id ? <p>{s.last_due_at ? t('lastStart', { time: when(s.last_due_at) }) : null} <Link to={`/runs/${s.last_run_id}`} className="link">{t('run.openLast')}</Link></p> : null}
               {s.updated_by && s.updated_at ? <p className="text-meta text-muted">{t('changedBy', { who: s.updated_by, time: when(s.updated_at) })}</p> : null}
             </div>
           ) : null}

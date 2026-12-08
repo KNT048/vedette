@@ -8,7 +8,11 @@ import { collection } from '@/mocks/db'
 import type { Token, TrapIP } from './types'
 
 const year = new Date().getFullYear()
-const group = (name: string) => screen.findByRole('list', { name })
+// the ready-made decoys are the catalogue of the "Add a bait token" drawer
+const group = async (name: string) => {
+  if (!screen.queryByRole('dialog', { name: 'Add a bait token' })) await userEvent.click(await screen.findByRole('button', { name: 'Add a bait token' }))
+  return screen.findByRole('list', { name })
+}
 const rowOf = (sw: HTMLElement) => sw.closest('li')!
 type StoredTrap = Pick<TrapIP, 'id' | 'name' | 'ip' | 'preset' | 'vendor' | 'services' | 'enabled' | 'created_at'>
 const setTraps = (l: StoredTrap[]) => collection<StoredTrap[]>('hp_trap_ips', () => []).set(l)
@@ -26,11 +30,14 @@ describe('honey tokens: ready-made decoys', () => {
     await userEvent.click(sw)
     await waitFor(() => expect(sw).toBeChecked())
     await waitFor(() => expect(rowOf(sw).textContent).toContain(`Payroll-${year}.xlsx is on \\\\FILESRV-OLD.`))
-    // the full list carries it too, with Test
+    // the list under the drawer carries it too, with Test
+    await userEvent.keyboard('{Escape}')
     expect(await screen.findByRole('button', { name: `Test token Payroll-${year}` })).toBeInTheDocument()
-    await userEvent.click(sw)
-    await waitFor(() => expect(sw).not.toBeChecked())
-    expect(screen.queryByRole('dialog')).toBeNull()
+    const again = within(await group("Files on the decoy's share")).getByRole('switch', { name: 'Payroll spreadsheet (.xlsx)' })
+    await userEvent.click(again)
+    await waitFor(() => expect(again).not.toBeChecked())
+    expect(screen.queryByRole('dialog', { name: /^Turn off/ })).toBeNull()
+    await userEvent.keyboard('{Escape}')
     await waitFor(() => expect(screen.queryByRole('button', { name: `Test token Payroll-${year}` })).toBeNull())
   })
 
@@ -59,11 +66,11 @@ describe('honey tokens: ready-made decoys', () => {
     expect(dlg.textContent).toContain("The file leaves the decoy's share.")
     expect(dlg.textContent).toContain('It fired 2 times. Those hits stay in Hits.')
     await userEvent.click(within(dlg).getByRole('button', { name: 'Cancel' }))
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: /^Turn off/ })).toBeNull())
     expect(deleted).toEqual([])
     expect(sw).toBeChecked()
     await userEvent.click(sw)
-    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Turn off' }))
+    await userEvent.click(within(await screen.findByRole('dialog', { name: /^Turn off/ })).getByRole('button', { name: 'Turn off' }))
     await waitFor(() => expect(deleted).toEqual(['tok-pw']))
     await waitFor(() => expect(sw).not.toBeChecked())
   })
@@ -113,13 +120,13 @@ describe('honey tokens: ready-made decoys', () => {
   it('no Trap IP at all: both groups say why, with a link to add one; a viewer is told to ask an administrator', async () => {
     setTraps([])
     const { unmount } = renderApp('/honeypot?tab=tokens', { role: 'admin' })
-    expect(await screen.findByRole('link', { name: 'Add a file server Trap IP' })).toHaveAttribute('href', '/honeypot?tab=trap-ips&add=file_server#trap-ips')
-    expect(screen.getByRole('link', { name: 'Add a Linux server Trap IP' })).toHaveAttribute('href', '/honeypot?tab=trap-ips&add=linux#trap-ips')
+    expect(await screen.findByRole('link', { name: 'Add a file server Trap IP' })).toHaveAttribute('href', '/honeypot?tab=traps&add=file_server')
+    expect(screen.getByRole('link', { name: 'Add a Linux server Trap IP' })).toHaveAttribute('href', '/honeypot?tab=traps&add=linux')
     unmount()
     setTraps([trap({ enabled: false, services: ['smb', 'ssh'] })])
     renderApp('/honeypot?tab=tokens', { role: 'viewer' })
     expect(await screen.findByText('No Trap IP has SMB on, so these files are on no share yet.')).toBeInTheDocument()
-    expect(screen.getAllByText('An administrator can turn it on.').length).toBe(2)
+    expect(screen.getAllByText('An admin can turn it on.').length).toBe(2)
     expect(screen.queryByRole('button', { name: 'Turn on BUILD-SRV-02' })).toBeNull()
     expect(within(await group('Links')).getByRole('switch', { name: 'Internal wiki bookmark' })).toBeDisabled()
   })

@@ -1,10 +1,10 @@
-// Review AI answers, Not decided and the AI's findings in the lists: what the customer's AI researched about CVEs Vedette could not decide,
+// AI suggestions, maybe-affected CVEs and the AI's findings in the lists: what the customer's AI researched about CVEs Vedette could not decide,
 // and the person's quick, safe way to confirm or reject its "not affected" answers. Tokens are counted, never money.
 import { describe, expect, it } from 'vitest'
 import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderApp } from '@/test/render'
-import { http, HttpResponse } from 'msw'
+import { cveRows, drawerOf, openAll, review, rowOf, suggestions } from './reviewKit'
 import { server } from '@/test/server'
 import { questions, records } from './modelMocks'
 import { reviewCount } from './possibleMocks'
@@ -12,130 +12,138 @@ import { API } from '@/mocks/http'
 
 const T = { timeout: 8000 }
 const answered = (cve: string) => !!questions.get().find((q) => q.cve === cve)?.answered
-const rows = () => screen.findAllByTestId('review-row', {}, T)
-const rowOf = async (cve: string) => (await rows()).find((r) => r.textContent?.includes(cve))!
-
-async function selectAll() {
-  await rows()
-  await userEvent.click(screen.getByRole('checkbox', { name: /^Select all \d+$/ }))
+/** The AI suggestions, every device and line open, once the row of `cve` is there. */
+const ready = async (cve = 'CVE-2026-250201') => {
+  renderApp('/findings?tab=review&show=confirm')
+  const s = await suggestions()
+  await waitFor(() => expect(rowOf(s, cve)).toBeDefined(), T)
+  return s
 }
-const bar = () => screen.getByTestId('review-bar')
-const confirmSelected = async () => {
-  await userEvent.click(within(bar()).getByRole('button', { name: /^Confirm \d+$/ }))
-  const dlg = await screen.findByRole('dialog', {}, T)
-  await userEvent.click(within(dlg).getByRole('button', { name: /^Confirm \d+$/ }))
+/** The evidence line of a suggestion, in its drawer under "How it decided". */
+const evidenceOf = async (s: HTMLElement, cve: string) => {
+  const d = await drawerOf(s, cve)
+  const line = within(d).queryByTestId('review-evidence')
+  await userEvent.keyboard('{Escape}')
+  return line
 }
+const close = () => userEvent.keyboard('{Escape}')
 
-describe('Review AI answers', () => {
-  it('lists the AI\'s not-affected answers with one evidence line: pages read, quote checked, tokens, model', async () => {
-    renderApp('/findings?tab=review')
-    const row = await rowOf('CVE-2026-250201')
-    expect(within(row).getByTestId('review-evidence')).toHaveTextContent('1 page read · quote checked · 8,200 tokens · qwen3:8b')
-    // a row with no quote says so; one whose quote the box did not find says that
-    expect(within(await rowOf('CVE-2026-250208')).getByTestId('review-evidence')).toHaveTextContent('no quote')
-    expect(within(await rowOf('CVE-2026-250205')).getByTestId('review-evidence')).toHaveTextContent('quote not found on the page')
-    // plurals: one page, many pages
-    expect(within(await rowOf('CVE-2026-250202')).getByTestId('review-evidence')).toHaveTextContent('2 pages read')
+describe('AI suggestions', () => {
+  it('lists the AI\'s not-affected answers; the evidence line (pages read, quote checked, tokens, model) is in the drawer', async () => {
+    const s = await ready()
+    expect(within(rowOf(s, 'CVE-2026-250201')!).queryByTestId('review-evidence')).toBeNull()
+    expect(await evidenceOf(s, 'CVE-2026-250201')).toHaveTextContent('1 page read · quote checked · 8,200 tokens · qwen3:8b')
+    // a suggestion with no quote says so; one whose quote the box did not find says that
+    let d = await drawerOf(s, 'CVE-2026-250208')
+    expect(d).toHaveTextContent('no quote')
+    await close()
+    d = await drawerOf(s, 'CVE-2026-250205')
+    expect(d).toHaveTextContent('quote not found on the page')
+    await close()
+    expect(await evidenceOf(s, 'CVE-2026-250202')).toHaveTextContent('2 pages read')
   })
 
-  it('"How it decided" opens the steps and pages behind one click', async () => {
-    renderApp('/findings?tab=review')
-    const row = await rowOf('CVE-2026-250206')
-    await userEvent.click(within(row).getByRole('button', { name: 'Show how the AI decided CVE-2026-250206' }))
-    expect(within(row).getByRole('list', { name: 'Steps of the research' })).toHaveTextContent('Step 2: strong profile, claude-sonnet-5')
-    expect(within(row).getAllByRole('link', { name: /^https:\/\// }).length).toBeGreaterThan(1)
+  it('"How it decided" shows the steps and pages in the drawer', async () => {
+    const s = await ready('CVE-2026-250206')
+    const d = await drawerOf(s, 'CVE-2026-250206')
+    expect(within(d).getByRole('list', { name: 'Steps of the research' })).toHaveTextContent('Step 2: Strong model, claude-sonnet-5')
+    expect(within(d).getAllByRole('link', { name: /^https:\/\// }).length).toBeGreaterThan(1)
   })
 
   it('"How it decided" says in one muted line which addresses the box refused to open', async () => {
-    renderApp('/findings?tab=review')
-    const row = await rowOf('CVE-2026-240107')
-    await userEvent.click(within(row).getByRole('button', { name: 'Show how the AI decided CVE-2026-240107' }))
-    expect(within(row).getByTestId('review-refused')).toHaveTextContent("Not opened (not in this CVE's data): cdn.example.net/mirror/routeros-advisory.html, paste.example.org/raw/7f3a")
-    // an answer that refused nothing has no such line
-    const other = await rowOf('CVE-2026-250206')
-    await userEvent.click(within(other).getByRole('button', { name: 'Show how the AI decided CVE-2026-250206' }))
-    expect(within(other).queryByTestId('review-refused')).toBeNull()
+    const s = await ready('CVE-2026-240107')
+    const d = await drawerOf(s, 'CVE-2026-240107')
+    expect(within(d).getByTestId('review-refused')).toHaveTextContent("Not opened (not in this CVE's data): cdn.example.net/mirror/routeros-advisory.html, paste.example.org/raw/7f3a")
+    await close()
+    expect(within(await drawerOf(s, 'CVE-2026-250206')).queryByTestId('review-refused')).toBeNull()
   })
 
-  it('a row whose answer is inferred from a product sharing its code says "inferred"', async () => {
-    renderApp('/findings?tab=review')
-    const inferred = await rowOf('CVE-2026-250207')
-    expect(within(inferred).getByText('inferred')).toBeInTheDocument()
-    expect(within(await rowOf('CVE-2026-250201')).queryByText('inferred')).toBeNull()
+  it('a suggestion inferred from a product sharing its code says "inferred"', async () => {
+    const s = await ready('CVE-2026-250207')
+    expect(within(await drawerOf(s, 'CVE-2026-250207')).getByText('Inferred')).toBeInTheDocument()
+    await close()
+    expect(within(await drawerOf(s, 'CVE-2026-250201')).queryByText('Inferred')).toBeNull()
   })
 
-  it('a row shared by other boxes says "From the community"; the box\'s own answers do not', async () => {
-    renderApp('/findings?tab=review')
-    expect(within(await rowOf('CVE-2026-250210')).getByText('From the community')).toBeInTheDocument()
-    expect(within(await rowOf('CVE-2026-250201')).queryByText('From the community')).toBeNull()
+  it('a suggestion shared by other boxes says "Community"; the box\'s own do not', async () => {
+    const s = await ready('CVE-2026-250210')
+    expect(within(await drawerOf(s, 'CVE-2026-250210')).getByText('Community')).toBeInTheDocument()
+    await close()
+    expect(within(await drawerOf(s, 'CVE-2026-250201')).queryByText('Community')).toBeNull()
   })
 
   it('a line released after every fix says why in plain words, with the vendor\'s quote, the dated sentence and both pages', async () => {
-    renderApp('/findings?tab=review')
-    const row = await rowOf('CVE-2026-250211')
-    expect(within(row).getByTestId('review-later')).toHaveTextContent('Java SE 21 was first released on 19 Sep 2023, as the release sentence below says: after this CVE was published on 16 Oct 2018')
-    expect(within(row).getByText('line released after the CVE')).toBeInTheDocument()
-    expect(within(row).queryByText('inferred')).toBeNull()
-    expect(within(row).getByText('“Java SE 8u181, 10.0.2 and earlier are affected; fixed in 8u191 and 11.0.1.”')).toBeInTheDocument()
-    expect(within(row).getByText('“Java SE 21 (LTS) | General availability: 19 September 2023”')).toBeInTheDocument()
-    expect(within(row).getByRole('link', { name: 'Release date page' })).toHaveAttribute('href', 'https://vendor.example.com/java/release-history')
-    expect(within(row).getByRole('link', { name: 'Source page' })).toBeInTheDocument()
-    // an exploited CVE: the sentence dating the vendor's fix, with its page
-    expect(within(row).getByTestId('review-later')).toHaveTextContent('after the fix shipped on 16 Oct 2018')
-    expect(within(row).getByText('“Java SE 11.0.1 and 8u191 were released on October 16, 2018 with the October Critical Patch Update.”')).toBeInTheDocument()
-    expect(within(row).getByRole('link', { name: 'Fix date page' })).toHaveAttribute('href', 'https://vendor.example.com/security-alerts/cpuoct2018')
-    await userEvent.click(within(row).getByRole('button', { name: 'Show how the AI decided CVE-2026-250211' }))
-    expect(within(row).getByText(/inferred from the day the line was first released/)).toBeInTheDocument()
+    const s = await ready('CVE-2026-250211')
+    const d = await drawerOf(s, 'CVE-2026-250211')
+    expect(within(d).getByTestId('review-later')).toHaveTextContent('Java SE 21 was first released on 19 Sep 2023, as the release sentence below says: after this CVE was published on 16 Oct 2018')
+    expect(within(d).getByText('Newer line')).toBeInTheDocument()
+    expect(within(d).queryByText('Inferred')).toBeNull()
+    expect(within(d).getByText('“Java SE 8u181, 10.0.2 and earlier are affected; fixed in 8u191 and 11.0.1.”')).toBeInTheDocument()
+    expect(within(d).getByText('“Java SE 21 (LTS) | General availability: 19 September 2023”')).toBeInTheDocument()
+    expect(within(d).getByRole('link', { name: 'Release date page' })).toHaveAttribute('href', 'https://vendor.example.com/java/release-history')
+    expect(within(d).getByRole('link', { name: 'Source page' })).toBeInTheDocument()
+    expect(within(d).getByTestId('review-later')).toHaveTextContent('after the fix shipped on 16 Oct 2018')
+    expect(within(d).getByText('“Java SE 11.0.1 and 8u191 were released on October 16, 2018 with the October Critical Patch Update.”')).toBeInTheDocument()
+    expect(within(d).getByRole('link', { name: 'Fix date page' })).toHaveAttribute('href', 'https://vendor.example.com/security-alerts/cpuoct2018')
+    expect(within(d).getByText(/inferred from the day the line was first released/)).toBeInTheDocument()
   })
 
-  it('nothing is selected by default: the bar offers "Select all N" and Confirm waits for a selection', async () => {
-    renderApp('/findings?tab=review')
-    await rows()
-    expect(within(bar()).getByRole('checkbox', { name: /^Select all \d+$/ })).not.toBeChecked()
-    for (const c of screen.getAllByRole('checkbox', { name: /^Select CVE-/ })) expect(c).not.toBeChecked()
-    expect(within(bar()).getByRole('button', { name: 'Confirm 0' })).toBeDisabled()
-  })
-
-  it('exploited rows stay unticked and locked until "Include N exploited" is ticked, so a bulk confirmation leaves them out', async () => {
-    renderApp('/findings?tab=review')
-    await selectAll()
-    const include = await within(bar()).findByRole('checkbox', { name: /^Include \d+ exploited$/ }, T)
-    expect(include).not.toBeChecked()
-    const exploitedBox = screen.getByRole('checkbox', { name: /^Select CVE-2026-250218 on/ })
-    expect(exploitedBox).toBeDisabled()
-    expect(exploitedBox).not.toBeChecked()
-    // the button counts only what it will confirm, and the selected rows are those
-    const plain = screen.getByRole('checkbox', { name: /^Select CVE-2026-250201 on/ })
-    expect(plain).toBeChecked()
-    await confirmSelected()
+  it('"Accept all" leaves the exploited suggestions out unless the person ticks that they checked them', async () => {
+    const s = await ready()
+    await userEvent.click(screen.getByRole('button', { name: /^Accept all \d+ suggestions$/ }))
+    const dlg = await screen.findByRole('dialog', {}, T)
+    const box = within(dlg).getByRole('checkbox')
+    expect(box).not.toBeChecked()
+    await userEvent.click(within(dlg).getByRole('button', { name: /^Accept \d+$/ }))
     await waitFor(() => expect(answered('CVE-2026-250201')).toBe(true), T)
     expect(answered('CVE-2026-250218')).toBe(false)
     expect(answered('CVE-2026-250219')).toBe(false)
     expect(answered('CVE-2026-240107')).toBe(false)
+    void s
   })
 
-  it('ticking "Include N exploited" unlocks and selects the exploited rows, and the dialog says so', async () => {
-    renderApp('/findings?tab=review')
-    await selectAll()
-    await userEvent.click(await within(bar()).findByRole('checkbox', { name: /^Include \d+ exploited$/ }, T))
-    const box = screen.getByRole('checkbox', { name: /^Select CVE-2026-250218 on/ })
-    expect(box).toBeEnabled()
-    expect(box).toBeChecked()
-    await userEvent.click(within(bar()).getByRole('button', { name: /^Confirm \d+$/ }))
+  it('a viewer sees the suggestions but cannot accept them: "Accept all" and each device\'s Accept are disabled and say the role needed', async () => {
+    renderApp('/findings?tab=review&show=confirm', { role: 'viewer' })
+    const s = await suggestions()
+    await waitFor(() => expect(rowOf(s, 'CVE-2026-250201')).toBeDefined(), T)
+    const all = screen.getByRole('button', { name: /^Accept all \d+ suggestions$/ })
+    expect(all).toBeDisabled()
+    expect(all).toHaveAttribute('title', 'Requires Operator role')
+    const rows = await within(s).findAllByTestId('device-row', {}, T)
+    for (const b of rows.flatMap((r) => within(r).queryAllByRole('button', { name: /^Accept \d+ suggestions?$/ }))) expect(b).toBeDisabled()
+  })
+
+  it('ticking "I checked the evidence myself" accepts the exploited ones too', async () => {
+    await ready()
+    await userEvent.click(screen.getByRole('button', { name: /^Accept all \d+ suggestions$/ }))
     const dlg = await screen.findByRole('dialog', {}, T)
-    expect(dlg).toHaveTextContent(/of them are on an exploited list/)
-    await userEvent.click(within(dlg).getByRole('button', { name: /^Confirm \d+$/ }))
+    const before = within(dlg).getByRole('button', { name: /^Accept \d+$/ }).textContent
+    await userEvent.click(within(dlg).getByRole('checkbox'))
+    expect(within(dlg).getByRole('button', { name: /^Accept \d+$/ }).textContent).not.toBe(before)
+    await userEvent.click(within(dlg).getByRole('button', { name: /^Accept \d+$/ }))
     await waitFor(() => expect(answered('CVE-2026-250218')).toBe(true), T)
     expect(answered('CVE-2026-250219')).toBe(true)
   })
 
-  it('an exploited row confirmed on its own needs the extra tick: "I checked the evidence myself"', async () => {
-    renderApp('/findings?tab=review')
-    const row = await rowOf('CVE-2026-250218')
-    await userEvent.click(within(row).getByRole('button', { name: 'Confirm: CVE-2026-250218 does not affect PC-ACCOUNTS-01' }))
+  it('a device accepts its own suggestions at once', async () => {
+    renderApp('/findings?tab=review&show=confirm')
+    const s = await review()
+    const rows = await within(s).findAllByTestId('device-row', {}, T)
+    const rt = rows.find((r) => within(r).queryByRole('link', { name: 'RT-BACKUP' }))!
+    await userEvent.click(within(rt).getByRole('button', { name: /^Accept \d+ suggestions?$/ }))
     const dlg = await screen.findByRole('dialog', {}, T)
-    const submit = within(dlg).getByRole('button', { name: 'Confirm 1' })
-    expect(dlg).toHaveTextContent('This CVE is exploited in the wild. I checked the evidence myself.')
+    await userEvent.click(within(dlg).getByRole('checkbox'))
+    await userEvent.click(within(dlg).getByRole('button', { name: /^Accept \d+$/ }))
+    await waitFor(() => expect(answered('CVE-2026-240102')).toBe(true), T)
+    expect(answered('CVE-2026-250201')).toBe(false) // another device's
+  })
+
+  it('an exploited suggestion accepted on its own needs the extra tick: "I checked the evidence myself"', async () => {
+    const s = await ready('CVE-2026-250218')
+    await userEvent.click(within(rowOf(s, 'CVE-2026-250218')!).getByRole('button', { name: "Accept: CVE-2026-250218 doesn't affect PC-ACCOUNTS-01" }))
+    const dlg = await screen.findByRole('dialog', {}, T)
+    const submit = within(dlg).getByRole('button', { name: 'Accept 1' })
+    expect(dlg).toHaveTextContent('Attackers are using this CVE in real attacks. I checked the evidence myself.')
     expect(submit).toBeDisabled()
     await userEvent.click(within(dlg).getByRole('checkbox'))
     expect(submit).toBeEnabled()
@@ -143,142 +151,138 @@ describe('Review AI answers', () => {
     await waitFor(() => expect(answered('CVE-2026-250218')).toBe(true), T)
   })
 
-  it('a CVE that is not exploited is confirmed without the extra tick', async () => {
-    renderApp('/findings?tab=review')
-    await userEvent.click(within(await rowOf('CVE-2026-250202')).getByRole('button', { name: /^Confirm: CVE-2026-250202/ }))
+  it('a CVE that is not exploited is accepted without the extra tick', async () => {
+    const s = await ready('CVE-2026-250202')
+    await userEvent.click(within(rowOf(s, 'CVE-2026-250202')!).getByRole('button', { name: /^Accept: CVE-2026-250202/ }))
     const dlg = await screen.findByRole('dialog', {}, T)
     expect(within(dlg).queryByRole('checkbox')).toBeNull()
-    await userEvent.click(within(dlg).getByRole('button', { name: 'Confirm 1' }))
+    await userEvent.click(within(dlg).getByRole('button', { name: 'Accept 1' }))
     await waitFor(() => expect(answered('CVE-2026-250202')).toBe(true), T)
   })
 
-  it('a confirmed answer is listed under Handled, where it can be asked again', async () => {
-    renderApp('/findings?tab=review')
-    const row = await rowOf('CVE-2026-250201')
-    await userEvent.click(within(row).getByRole('button', { name: /^Confirm: CVE-2026-250201/ }))
-    await userEvent.click(within(await screen.findByRole('dialog', {}, T)).getByRole('button', { name: 'Confirm 1' }))
+  it('Reject makes the CVE undecided again', async () => {
+    const s = await ready('CVE-2026-250202')
+    await userEvent.click(within(rowOf(s, 'CVE-2026-250202')!).getByRole('button', { name: /^Reject: CVE-2026-250202|Reject the AI/ }))
+    await waitFor(() => expect(rowOf(s, 'CVE-2026-250202')).toBeUndefined(), T)
+    expect(answered('CVE-2026-250202')).toBe(false)
+  })
+
+  it('an accepted suggestion is listed under Closed, where it can be asked again', async () => {
+    const s = await ready()
+    await userEvent.click(within(rowOf(s, 'CVE-2026-250201')!).getByRole('button', { name: /^Accept: CVE-2026-250201/ }))
+    await userEvent.click(within(await screen.findByRole('dialog', {}, T)).getByRole('button', { name: 'Accept 1' }))
     await waitFor(() => expect(answered('CVE-2026-250201')).toBe(true), T)
     renderApp('/findings?tab=handled')
-    await userEvent.click(await screen.findByRole('button', { name: /^Answered not affected: \d+$/ }, T))
+    await userEvent.click(await screen.findByRole('button', { name: /^Marked not affected: \d+$/ }, T))
     expect(await screen.findByRole('button', { name: /^Ask again: CVE-2026-250201/ }, T)).toBeInTheDocument()
   })
 
-  it('filters by confidence and by whether the box found the quote', async () => {
-    renderApp('/findings?tab=review')
-    await rows()
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Evidence' }), 'unchecked')
-    await waitFor(async () => { expect((await rows()).every((r) => /quote not found|no quote|No research recorded/.test(r.textContent ?? ''))).toBe(true) }, T)
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Evidence' }), '')
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Confidence' }), 'low')
-    await waitFor(async () => { expect((await rows()).every((r) => r.textContent?.includes('Low confidence'))).toBe(true) }, T)
+  it('the search reads the confidence: "low" narrows to the low-confidence suggestions', async () => {
+    const s = await ready()
+    const before = cveRows(s).length
+    await userEvent.type(screen.getByRole('searchbox', { name: 'CVE, device or software' }), 'low')
+    await waitFor(() => expect(cveRows(s).length).toBeLessThan(before), T)
+    expect(cveRows(s).length).toBeGreaterThan(0)
   })
 })
 
-describe('Not decided', () => {
+describe('Maybe affected, by state', () => {
   it('says what the AI tried, offers no button to research a CVE again, and shows no money', async () => {
-    renderApp('/findings?tab=possible')
-    const section = await screen.findByRole('region', { name: 'Not decided' }, T)
-    await userEvent.click(await within(section).findByRole('button', { name: /^Show or hide the not decided CVEs of RT-BACKUP/ }, T))
-    await userEvent.click(await within(section).findByRole('button', { name: 'Show all 28 CVEs' }, T))
-    const tried = (await within(section).findAllByTestId('possible-tried', {}, T)).find((e) => e.closest('li')?.textContent?.includes('CVE-2026-240109'))!
-    expect(tried).toHaveTextContent('Your AI read 3 pages and could not tell (15,200 tokens).')
-    // a CVE the box cannot decide stays Not decided for a person: no button asks the AI to research it again
-    expect(within(section).queryAllByRole('button', { name: /deeper/i })).toHaveLength(0)
+    renderApp('/findings?tab=review&show=waiting')
+    const s = await suggestions()
+    await waitFor(() => expect(rowOf(s, 'CVE-2026-240109')).toBeDefined(), T)
+    expect(rowOf(s, 'CVE-2026-240109')).toHaveTextContent(/couldn't tell/)
+    const d = await drawerOf(s, 'CVE-2026-240109')
+    expect(d).toHaveTextContent(/Step 1|pages? read/)
+    expect(within(s).queryAllByRole('button', { name: /deeper/i })).toHaveLength(0)
     expect(document.body.textContent).not.toMatch(/Research deeper/)
     expect(document.body.textContent).not.toMatch(/[$€£¥₫]|\b(USD|EUR|GBP|VND)\b/)
   })
 
-  it('keeps AI answers that wait for review out of its list, and the older-build group closed with its count', async () => {
-    renderApp('/findings?tab=possible')
-    const section = await screen.findByRole('region', { name: 'Not decided' }, T)
-    await userEvent.click(await within(section).findByRole('button', { name: /^Show or hide the not decided CVEs of PC-ACCOUNTS-01/ }, T))
-    expect(within(section).queryByText('CVE-2026-250201')).toBeNull()
-    const older = await within(section).findByTestId('older-builds', {}, T)
-    expect(within(older).getByRole('button')).toHaveAttribute('aria-expanded', 'false')
-    expect(older).toHaveTextContent(/Reported only for an older build: \d+ CVEs?/)
+  it('keeps AI suggestions out of the other states', async () => {
+    renderApp('/findings?tab=review&show=you')
+    const s = await suggestions()
+    expect(rowOf(s, 'CVE-2026-250201')).toBeUndefined()
+    await userEvent.click(screen.getByRole('radio', { name: /^Waiting for data/ }))
+    await openAll(s)
+    expect(rowOf(s, 'CVE-2026-250201')).toBeUndefined()
   })
 })
 
 describe('Findings the AI opened, in the lists', () => {
-  it('a closed fix block and the By fix card say how many findings the AI found before they are opened', async () => {
-    // the block of the release the AI's reading names also lists a finding the AI did not find
+  /** The device page's open findings, All, with the JDK 21 fix rows opened; `row(cve)` finds a CVE row. */
+  async function deviceJdkRows() {
+    renderApp('/devices/a-pc01?tab=findings&status=all')
+    const list = await screen.findByRole('region', { name: 'Open findings by device' }, T)
+    for (const b of await within(list).findAllByRole('button', { name: /Update Eclipse Temurin JDK 21/, expanded: false }, T)) await userEvent.click(b)
+    return { list, row: (cve: string) => within(list).queryAllByRole('button').find((b) => b.textContent?.startsWith(cve)) }
+  }
+
+  it('a fix of the device page and of the Open list say how many findings the AI found; the rows say which', async () => {
+    // the fix the AI's reading names also lists a finding the AI did not find
     const ai = records.get().find((r) => r.id === 'fv-pc01-ai-15')!
     const plain = records.get().find((r) => r.id === 'fv-pc01-java21-2')!
     records.update((all) => [...all, { ...plain, id: 'fv-pc01-plain-1', cve: 'CVE-2026-990010', fix: ai.fix, ai_check: undefined }])
-    renderApp('/devices/a-pc01?tab=findings')
-    const toggles = await screen.findAllByRole('button', { name: /^Show or hide the CVEs of Update Eclipse Temurin JDK 21/ }, T)
-    const block = toggles.map((b) => b.closest('article')!).find((a) => within(a).queryByText(/^Found by your AI$/) && /fixes 2 CVEs/.test(a.textContent ?? ''))!
-    const toggle = within(block).getAllByRole('button', { name: /^Show or hide the CVEs of/ })[0]!
-    const chip = within(block).getByText(/^(Found by your AI|\d+ found by your AI)$/)
-    const counted = Number(/^\d+/.exec(chip.textContent ?? '')?.[0] ?? 1)
-    expect(within(block).queryByTestId('found-by-ai')).toBeNull() // the rows' marks come with the opened block
-    const views: string[] = [] // the findings whose own view the opened block reads: only the AI's
+    const views: string[] = [] // a finding's own view is read only when its drawer opens
     const seen = ({ request }: { request: Request }) => { const u = new URL(request.url); if (request.method === 'GET' && /^\/api\/v1\/findings\/[^/]+\/view$/.test(u.pathname)) views.push(decodeURIComponent(u.pathname.split('/')[4]!)) }
     server.events.on('request:start', seen)
-    await userEvent.click(toggle)
-    const rows = await within(block).findAllByRole('link', { name: /^CVE-/ }, T)
-    expect(rows.length).toBeGreaterThan(counted) // a mixed block
-    // the marks of loaded views: the source and "Not right?", as many as the chip counts
-    await waitFor(() => expect(within(block).getAllByRole('button', { name: /^Not right: / })).toHaveLength(counted), T)
-    expect(within(block).getAllByTestId('found-by-ai')).toHaveLength(counted)
-    expect([...new Set(views)].sort()).toEqual(['fv-pc01-ai-15'])
+    const { list, row } = await deviceJdkRows()
+    await waitFor(() => { if (!row('CVE-2026-990010') || !row('CVE-2026-250215')) throw new Error('rows') }, T)
+    expect(row('CVE-2026-250215')).toHaveTextContent('Found by AI')
+    expect(row('CVE-2026-990010')).not.toHaveTextContent('Found by AI') // a mixed fix
+    const fix = within(list).getByRole('group', { name: 'Update Eclipse Temurin JDK 21 to 21.0.9' })
+    expect(within(fix).getAllByText(/^(Found by AI|\d+ found by AI)$/).length).toBeGreaterThanOrEqual(2) // the row's tag and the fix's count
+    expect(views).toEqual([])
     server.events.removeListener('request:start', seen)
     cleanup()
-    renderApp('/findings?tab=fix')
-    const cards = await screen.findAllByRole('article', { name: /Update Eclipse Temurin JDK 21/ }, T)
-    expect(cards.some((c) => within(c).queryByText(/^(Found by your AI|\d+ found by your AI)$/))).toBe(true)
+    renderApp('/findings?status=all')
+    const table = await screen.findByRole('region', { name: 'Open findings by fix' }, T)
+    for (const b of await within(table).findAllByRole('button', { name: /Update Eclipse Temurin JDK 21/ }, T)) if (b.getAttribute('aria-expanded') === 'false') await userEvent.click(b)
+    const groups = await within(table).findAllByRole('group', { name: /Update Eclipse Temurin JDK 21/ }, T)
+    // the fix's own count, under its rows, before any CVE's view is read
+    await waitFor(() => expect(groups.some((g) => within(g).queryByText(/^(Found by AI|\d+ found by AI)$/, { selector: '.lt-more *' }))).toBe(true), T)
   })
 
-  it('a reading no longer stored still marks the row; a rejected one marks nothing while the finding closes', async () => {
-    server.use(
-      http.get(`${API}/findings/fv-pc01-ai-15/view`, () => HttpResponse.json({ id: 'fv-pc01-ai-15', ai_check: { rejected: false, reading: null } })),
-      http.get(`${API}/findings/fv-pc01-ai-16/view`, () => HttpResponse.json({ id: 'fv-pc01-ai-16', ai_check: { rejected: true, reading: null } })),
-    )
-    renderApp('/devices/a-pc01?tab=findings')
-    for (const b of await screen.findAllByRole('button', { name: /^Show or hide the CVEs of Update Eclipse Temurin JDK 21/ }, T)) await userEvent.click(b)
-    await waitFor(() => expect(screen.getAllByTestId('found-by-ai')).toHaveLength(1), T)
-    const mark = screen.getByTestId('found-by-ai')
-    expect(within(mark).getByText('Found by your AI').closest('[title]')).toHaveAttribute('title', expect.stringMatching(/^Your AI read the vendor's statement/))
-    expect(screen.queryByRole('button', { name: /^Not right: / })).toBeNull()
+  it('a reading no longer stored or rejected: the drawer still opens and offers no Reject', async () => {
+    const check = (id: string) => records.get().find((r) => r.id === id)!.ai_check!
+    records.update((all) => all.map((r) => r.id === 'fv-pc01-ai-15' ? { ...r, ai_check: { ...check('fv-pc01-ai-15'), reading: null } }
+      : r.id === 'fv-pc01-ai-16' ? { ...r, ai_check: { ...check('fv-pc01-ai-16'), rejected: true, reading: null } } : r))
+    const { row } = await deviceJdkRows()
+    await waitFor(() => { if (!row('CVE-2026-250216')) throw new Error('rows') }, T)
+    await userEvent.click(row('CVE-2026-250216')!)
+    const dlg = await screen.findByRole('dialog', {}, T)
+    await within(dlg).findByText('CVE-2026-250216', {}, T)
+    await waitFor(() => expect(within(dlg).queryByRole('button', { name: /^Reject/ })).toBeNull(), T)
   })
 
-  it('By device says "Found by your AI", marks an inferred one, links the page and offers "Not right?"', async () => {
-    renderApp('/devices/a-pc01?tab=findings')
-    // a fix block is closed on the device page: open the ones that name the AI's findings
-    for (const b of await screen.findAllByRole('button', { name: /^Show or hide the CVEs of Update Eclipse Temurin JDK 21/ }, T)) await userEvent.click(b)
-    const marks = await screen.findAllByTestId('found-by-ai', {}, T)
-    expect(marks.length).toBeGreaterThanOrEqual(2)
-    for (const m of marks) {
-      expect(m).toHaveTextContent('Found by your AI')
-      expect(within(m).getByRole('link', { name: /Source page/ })).toHaveAttribute('href', expect.stringMatching(/^https:/))
-      expect(within(m).getByRole('button', { name: /^Not right: CVE-/ })).toBeInTheDocument()
-    }
-    expect(marks.filter((m) => /inferred/.test(m.textContent ?? ''))).toHaveLength(1)
+  it('By device says "Found by AI" on the rows; the drawer links the page the AI read and offers "Reject"', async () => {
+    const { row } = await deviceJdkRows()
+    await waitFor(() => { if (!row('CVE-2026-250215') || !row('CVE-2026-250216')) throw new Error('rows') }, T)
+    for (const cve of ['CVE-2026-250215', 'CVE-2026-250216']) expect(row(cve)).toHaveTextContent('Found by AI')
+    await userEvent.click(row('CVE-2026-250215')!)
+    const dlg = await screen.findByRole('dialog', {}, T)
+    expect(await within(dlg).findByRole('button', { name: /^Reject what your AI read on / }, T)).toHaveAttribute('title', expect.stringMatching(/^Rejects what your AI read/))
+    expect(within(dlg).getByText('AI read mikrotik.example.com')).toBeInTheDocument() // the page the AI read
+    expect(dlg.querySelector('a[href^="https://mikrotik.example.com"]')).not.toBeNull()
   })
 
   it('By fix groups an AI finding under the fix its quote names, or "to a fixed release" when it names none', async () => {
-    renderApp('/findings?tab=fix')
-    const named = await screen.findByRole('article', { name: /Update Eclipse Temurin JDK 21 21\.0\.7 → 21\.0\.9$/ }, T)
-    expect(named).toBeInTheDocument()
-    expect(await screen.findByRole('article', { name: /Update Eclipse Temurin JDK 21 to a fixed release$/ }, T)).toBeInTheDocument()
+    renderApp('/findings?status=all')
+    const table = await screen.findByRole('region', { name: 'Open findings by fix' }, T)
+    expect(await within(table).findByRole('button', { name: /Update Eclipse Temurin JDK 21 to 21\.0\.9/ }, T)).toBeInTheDocument()
+    expect(await within(table).findByRole('button', { name: /Update Eclipse Temurin JDK 21 to a fixed release/ }, T)).toBeInTheDocument()
   })
 })
 
 describe('Home', () => {
-  it('says three numbers: decided by Vedette, researched by your AI and waiting for you, still unknown', async () => {
+  it('Needs review says the AI suggestions to review and the maybe-affected CVEs, each leading to its list', async () => {
     renderApp('/')
-    const line = await screen.findByTestId('home-undecided', {}, T)
-    await waitFor(() => expect(line).toHaveTextContent(/[\d,]+ decided by Vedette/), T)
-    // Vedette decides most CVEs: its figure is far above what is still unknown
-    const nums = (line.textContent ?? '').match(/[\d,]+(?= decided by Vedette)|[\d,]+(?= still unknown)/g)!.map((x) => Number(x.replace(/,/g, '')))
-    expect(nums[0]).toBeGreaterThan(nums[1]! * 10)
-    // the unknown figure is the Not decided tab's own headline, and the AI figure counts every verdict, not only the proposals
+    const waiting = await screen.findByRole('list', { name: 'Needs review' }, T)
     const overview = await (await fetch(`${API}/findings/overview`)).json() as { possible: { possible: number; proposals: number; researched: number } }
-    expect(nums[1]).toBe(overview.possible.possible - reviewCount()) // the Not decided tab's headline
-    expect(overview.possible.researched).toBeGreaterThan(overview.possible.proposals)
-    expect(line).toHaveTextContent(new RegExp(`${overview.possible.proposals} wait for you`))
-    await waitFor(() => expect(within(line).getByRole('link', { name: /^[\d,]+ researched by your AI, [1-9]\d* wait for you$/ })).toBeInTheDocument(), T)
-    expect(within(line).getByRole('link', { name: /^[\d,]+ researched by your AI, \d+ wait for you$/ })).toHaveAttribute('href', '/findings?tab=review')
-    expect(within(line).getByRole('link', { name: /^[\d,]+ still unknown$/ })).toHaveAttribute('href', '/findings?tab=possible')
+    // the AI figure is the proposals a person still has to confirm
+    expect(within(waiting).getByRole('link', { name: `${overview.possible.proposals} AI suggestions to review` })).toHaveAttribute('href', '/findings?tab=review&show=confirm')
+    // the unknown figure is the Maybe affected list's own headline
+    const unknown = overview.possible.possible - reviewCount()
+    expect(await within(waiting).findByRole('link', { name: `${unknown} maybe-affected CVEs` }, T)).toHaveAttribute('href', '/findings?tab=possible')
   })
 })

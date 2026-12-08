@@ -11,11 +11,13 @@ const PAGES = [
   '/settings/audit', '/settings/updates', '/settings/privacy', ...(POST_V1_IN_UI ? ['/settings/mcp'] : []), '/settings/data', '/account', '/honeypot/hits/hit-seed-1', '/incidents/al-4',
 ]
 
-test('first open: set up with sample data, then the home page', async ({ page, isMobile }) => {
+test('first open: set up with sample data, then the home page', async ({ page }) => {
   const errors = collectErrors(page)
   await startWithSample(page)
-  // Phones get a list instead of a table (DataTable mobileRow)
-  await expect(page.getByRole(isMobile ? 'list' : 'table', { name: 'Newly exploited' })).toBeVisible()
+  // Home's Newly exploited: on your devices, then the products to answer ("Do you run these?"), as lists on every screen size
+  const hot = page.getByRole('region', { name: 'Newly exploited' })
+  await expect(hot).toBeVisible()
+  await expect(hot.getByRole('list', { name: 'Do you run these?' })).toBeVisible()
   expect(errors).toEqual([])
 })
 
@@ -39,16 +41,16 @@ test('every page opens without errors and is accessible', async ({ page }) => {
 test('a user works in the GUI: declares a device, handles a finding, signs out and back in', async ({ page, isMobile }) => {
   test.skip(isMobile, 'the account menu on a phone is checked by a separate test')
   await startWithSample(page)
-  // "I have" from the "This week" table adds a hand-declared device
+  // "I have this" on a newly exploited product adds a hand-declared device
   await page.getByRole('button', { name: 'I have this' }).first().click()
-  await expect(page.getByText(/^Done\. This flaw is now a finding/).first()).toBeVisible() // feeds weekly.addedToast
+  await expect(page.getByText(/^Done\. This vulnerability is now a finding/).first()).toBeVisible() // feeds weekly.addedToast
   // A confirmed finding shows the confirmed-finding guidance and the FortiGate config snippet
   await page.goto('/findings/f-1')
-  await expect(page.getByText('Confirmed by scan', { exact: true }).first()).toBeVisible()
+  await expect(page.getByText('Confirmed · safe check', { exact: true }).first()).toBeVisible()
   await expect(page.getByText(/192\.168\.10\.21/).first()).toBeVisible()
   // data is still there after a page reload
   await page.reload()
-  await expect(page.getByText('Confirmed by scan', { exact: true }).first()).toBeVisible()
+  await expect(page.getByText('Confirmed · safe check', { exact: true }).first()).toBeVisible()
   // sign out, sign in with a view-only account
   await page.goto('/')
   await page.getByRole('button', { name: /Account/ }).first().click()

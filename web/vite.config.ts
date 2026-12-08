@@ -82,7 +82,11 @@ export default defineConfig({
   // Playwright screenshots/results written inside web/ must not trigger HMR (it reloads the CSS continuously during E2E).
   // `make dev-api`: /api goes to the Go backend for the modules in VITE_API_REAL (the others are answered by MSW in the browser, so never reach here).
   // changeOrigin false keeps Host = localhost:5173 = the browser's Origin, which the backend's Origin check (core/server checkOrigin) compares to Host.
-  server: { proxy: { '/api': { target: 'http://127.0.0.1:8080', changeOrigin: false } }, watch: { ignored: ['**/qa-shots/**', '**/test-results/**', '**/playwright-report/**'] } },
+  // VEDETTE_DEV_API points the proxy at another backend, e.g. a test box (https://host:8443, self-signed certificate).
+  server: { proxy: { '/api': { target: process.env.VEDETTE_DEV_API ?? 'http://127.0.0.1:8080', changeOrigin: false, secure: false,
+    // A TLS backend compares Origin with https://<Host>; the dev page is plain http, so its own Origin (and only its own: another
+    // site's request keeps its Origin and is refused) is rewritten to match.
+    configure: (proxy) => { if (process.env.VEDETTE_DEV_API?.startsWith('https:')) proxy.on('proxyReq', (req) => { const h = String(req.getHeader('host') ?? ''); if (h && req.getHeader('origin') === `http://${h}`) req.setHeader('origin', `https://${h}`) }) } } }, watch: { ignored: ['**/qa-shots/**', '**/test-results/**', '**/playwright-report/**'] } },
   test: {
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],

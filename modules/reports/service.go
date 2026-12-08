@@ -343,7 +343,7 @@ func (s *Service) Sent(ctx context.Context, id string) (SentReport, error) {
 func (s *Service) aiOn(job string) bool { return s.cfg.AI != nil && s.cfg.AI.Available(job) }
 
 func errAIUnavailable() *apierr.Error {
-	return apierr.New(409, "ai_unavailable", "The AI assistant is off or no AI profile is assigned to this task. An administrator can turn it on or assign one in Settings, AI assistant.")
+	return apierr.New(409, "ai_unavailable", "The AI assistant is off or no AI model is assigned to this task. An administrator can turn it on or assign one in Settings, AI.")
 }
 
 func summaryOfAI(r Summary, at time.Time) AiSummary {

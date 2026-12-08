@@ -77,7 +77,7 @@ export function useDeleteCustomFeed() {
 }
 export const useParseTest = () => useMutation({ mutationFn: (b: { kind: FeedKind; parser: Parser; sample?: string }) => api.post<ParseResult>('/feeds/parse-test', b) })
 
-// ---------- The reporting window (S-FEED-4): the last 12 months and older CVEs exploited in the wild, or every age
+// ---------- The reporting window (S-FEED-4): the last 12 months and older CVEs exploited, or every age
 export const useReportWindow = () => useQuery({ queryKey: ['feeds', 'window'], queryFn: () => api.get<ReportWindow>('/feeds/window') })
 export function useSetReportWindow() {
   const qc = useQueryClient()

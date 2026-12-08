@@ -22,6 +22,7 @@ import { InfoTip } from '@/components/common/InfoTip'
 import { InfoLine } from '@/components/common/InfoLine'
 import { ListRow, ListSummary, RowList } from '@/components/common/ListParts'
 import { SameHint } from './SameDevice'
+import { TextAction } from '@/components/common/TextLink'
 import { RiskMarker } from './RiskMarker'
 
 function PendingItem({ d, sameAs }: { d: DeviceRow; sameAs: string[] }) {
@@ -44,10 +45,10 @@ function PendingItem({ d, sameAs }: { d: DeviceRow; sameAs: string[] }) {
       ]}
       // mutateAsync: the row leaves this list when the list reloads, which would drop a mutate() callback and its toast (the toast links the device).
       actions={<>
-        <Button size="sm" variant="primary" disabled={!can || busy} busy={act.approve.isPending} busyLabel={t('inventory:pending.adding')} title={title ?? t('pending.approveLabel', { name })}
+        <Button size="sm" disabled={!can || busy} busy={act.approve.isPending} busyLabel={t('inventory:pending.adding')} title={title ?? t('pending.approveLabel', { name })}
           aria-label={t('pending.approveLabel', { name })} onClick={() => void act.approve.mutateAsync().then(() => toast.success(t('pending.approved', { name }), { description: t('pending.findLater'), action: { label: t('add.openDevice'), onClick: () => void navigate(`/devices/${d.id}`) } }), fail)}>{t('pending.approve')}</Button>
         {/* Ignore replaces "Remove unknown mark" here; marking stays on the device page. */}
-        <Button size="sm" disabled={!can || busy} busy={act.ignore.isPending} busyLabel={t('common:busy.saving')} title={title} onClick={() => setIgn(true)}>{t('pending.ignore')}</Button>
+        <Button size="sm" variant="ghost" disabled={!can || busy} busy={act.ignore.isPending} busyLabel={t('common:busy.saving')} title={title} onClick={() => setIgn(true)}>{t('pending.ignore')}</Button>
       </>} />
       {/* mutateAsync: the row leaves this list when the list reloads (as Approve) */}
       <IgnoreDialog open={ign} onOpenChange={setIgn} name={name} mac={d.mac} findings={d.findings_count} pending={act.ignore.isPending} error={act.ignore}
@@ -135,10 +136,10 @@ export function PendingPanel({ items, seen = [], total, notifyNew, notifyAvailab
       {total ? search : null}
       <ListSummary id="review" actions={
         <>
-          {ready.length > 1 ? <Button size="sm" variant="primary" disabled={!can || approveAll.isPending} busy={approveAll.isPending} busyLabel={t('inventory:pending.adding')}
+          {ready.length > 1 ? <Button size="sm" disabled={!can || approveAll.isPending} busy={approveAll.isPending} busyLabel={t('inventory:pending.adding')}
             title={can ? undefined : t('common:needRole', { role: t('common:role.operator') })} onClick={() => setConfirmAll(true)}>{t('pending.approveAll', { count: ready.length })}</Button> : null}
           <span className="inline-flex items-center gap-2">
-            <Switch id="notify-new" checked={notifyNew} disabled={!can || notify.isPending} title={can ? undefined : t('common:needRole', { role: t('common:role.operator') })}
+            <Switch id="notify-new" checked={notifyNew} disabled={!can} pending={notify.isPending} failed={notify.isError} title={can ? undefined : t('common:needRole', { role: t('common:role.operator') })}
               onCheckedChange={(v) => notify.mutate(v, { onSuccess: () => toast.success(v ? t('pending.notifyOn') : t('pending.notifyOff')), onError: (e) => toast.error(errMsg(e)) })} />
             <label htmlFor="notify-new" className="text-sm">{t('pending.notify')}</label>
           </span>
@@ -159,8 +160,8 @@ export function PendingPanel({ items, seen = [], total, notifyNew, notifyAvailab
         </DialogContent>
       </Dialog>
       {notifyNew && !notifyAvailable ? <TurnOnModule id="notify" reason={t('pending.notifyOff2')} /> : null}
-      {/* The channels page is an administrator's: others get the sentence without a link they cannot open */}
-      {notifyNew && notifyAvailable ? <p className="text-meta text-muted">{t('pending.notifyVia')}{admin ? <> <Link className="text-accent underline-offset-4 hover:underline" to="/settings/channels">{t('pending.openChannels')}</Link></> : null}</p> : null}
+      {/* The channels page is an admin's: others get the sentence without a link they cannot open */}
+      {notifyNew && notifyAvailable ? <p className="text-meta text-muted">{t('pending.notifyVia')}{admin ? <> <Link className="link" to="/settings/channels">{t('pending.openChannels')}</Link></> : null}</p> : null}
       {pending.length ? (
         <Card flush>
           <RowList flush label={t('pending.title', { count: pending.length })}>
@@ -169,7 +170,7 @@ export function PendingPanel({ items, seen = [], total, notifyNew, notifyAvailab
         </Card>
       ) : filtered && !seen.length ? (
         <Card className="py-6 text-center text-muted">
-          <span className="inline-flex flex-wrap items-center justify-center gap-x-2">{none ?? t('search.none')}{onClear ? <Button size="sm" variant="link" onClick={onClear}>{t('search.clear')}</Button> : null}</span>
+          <span className="inline-flex flex-wrap items-center justify-center gap-x-2">{none ?? t('search.none')}{onClear ? <TextAction onClick={onClear}>{t('search.clear')}</TextAction> : null}</span>
         </Card>
       ) : null}
       <SeenBriefly items={seen} sameAs={sameAs} />

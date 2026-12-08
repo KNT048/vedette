@@ -21,7 +21,7 @@ export function BudgetUse({ used, budget, of = 'profile' }: { used: number; budg
   return <span className={tone(pct)}>{t('budget.use', { used: fmtNumber(used), budget: fmtNumber(budget), pct })}</span>
 }
 
-/** Where an administrator lifts a profile's own limit: its Edit dialog, opened on the limit field (Settings, AI assistant). */
+/** Where an administrator lifts a profile's own limit: its Edit dialog, opened on the limit field (Settings, AI). */
 export const profileLimitLink = (id: string) => `/settings/ai?profile=${encodeURIComponent(id)}#ai-profiles`
 
 type Line = { key: string; title: string; body: string; info: string; stop: boolean; to: string; action: string; ask: string }

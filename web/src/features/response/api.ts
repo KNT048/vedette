@@ -50,7 +50,7 @@ export const useDecideByLink = () => useInvalidating((v: { token: string; decisi
 export const usePropose = () => useInvalidating((v: Record<string, unknown>) => api.post<ProposeResult>('/response/ai/proposals', v))
 export const useResumeAi = () => useInvalidating(() => api.post<AiState>('/response/ai/resume'))
 
-// The ai module's own API (Settings, AI assistant writes the same): read only while the module is on, when its routes exist (S-CORE-9).
+// The ai module's own API (Settings, AI writes the same): read only while the module is on, when its routes exist (S-CORE-9).
 export const useAiAssignments = (enabled: boolean) => useQuery({ queryKey: ['ai', 'assignments'], queryFn: () => api.get<Assignments>('/ai/assignments'), enabled })
 
 export const errText = (e: unknown) => (e instanceof ApiError ? e.message : e instanceof Error ? e.message : String(e))

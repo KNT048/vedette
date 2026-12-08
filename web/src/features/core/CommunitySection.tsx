@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { Section } from '@/components/common/PageHeader'
 import { InfoLine } from '@/components/common/InfoLine'
-import { Chip } from '@/components/common/StatusChip'
+import { Tag } from '@/components/common/Tag'
+import { SettingsGroup, SettingsGroups } from '@/components/common/SettingsLayout'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter } from '@/components/ui/dialog'
 import { Field, Input } from '@/components/ui/input'
@@ -61,20 +61,22 @@ export function CommunitySection({ c }: { c: Community }) {
   }
   const last = c.last_submission
   return (
-    <Section id="community" title={t('privacy.community.title')} description={t('privacy.community.desc')} info={t('privacy.community.info')}>
-      <div className="grid max-w-3xl gap-3 text-sm">
-        <label className="flex items-start gap-2">
-          <Switch id="community-share" checked={c.share} disabled={gate.disabled || save.isPending} title={gate.title} onCheckedChange={(v) => void set({ community_share: v })} />
+    <SettingsGroups className="my-8">
+    <SettingsGroup id="community" title={t('privacy.community.title')} description={t('privacy.community.desc')} info={t('privacy.community.info')}>
+      <div className="grid gap-3 text-sm">
+        {/* A switch row: what it does on the left, the switch on the right (it saves at once). */}
+        <label className="flex items-start justify-between gap-4">
           <span><span className="font-medium">{t('privacy.community.share')}</span><span className="block text-meta text-muted">{t('privacy.community.shareHint')}</span></span>
+          <Switch id="community-share" checked={c.share} disabled={gate.disabled} pending={save.isPending} failed={save.isError} title={gate.title} onCheckedChange={(v) => void set({ community_share: v })} />
         </label>
-        <label className="flex items-start gap-2">
-          <Switch id="community-feed" checked={c.feed} disabled={gate.disabled || save.isPending} title={gate.title} onCheckedChange={(v) => void set({ community_feed: v })} />
+        <label className="flex items-start justify-between gap-4 border-t border-rule pt-3">
           <span><span className="font-medium">{t('privacy.community.feed')}</span><span className="block text-meta text-muted">{t('privacy.community.feedHint')}</span></span>
+          <Switch id="community-feed" checked={c.feed} disabled={gate.disabled} pending={save.isPending} failed={save.isError} title={gate.title} onCheckedChange={(v) => void set({ community_feed: v })} />
         </label>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 border-t border-rule pt-3">
           <span className="font-medium">{t('privacy.community.relay')}:</span>
           {c.relay_url ? <span className="font-mono text-meta" data-testid="community-relay">{c.relay_url}</span> : <span className="text-meta text-muted" data-testid="community-relay">{t('privacy.community.noRelay')}</span>}
-          {c.relay_url ? <span data-testid="community-relay-origin"><Chip tone="off">{t(c.relay_default ? 'privacy.community.relayBuiltIn' : 'privacy.community.relayByAdmin')}</Chip></span> : null}
+          {c.relay_url ? <span data-testid="community-relay-origin"><Tag>{t(c.relay_default ? 'privacy.community.relayBuiltIn' : 'privacy.community.relayByAdmin')}</Tag></span> : null}
           <Button size="sm" disabled={gate.disabled} title={gate.title} onClick={() => { setRelay(c.relay_default ? '' : c.relay_url); setErr(null); setEditing(true) }}>
             {t(!c.relay_default ? 'privacy.community.changeRelay' : c.relay_url ? 'privacy.community.otherRelay' : 'privacy.community.setRelay')}
           </Button>
@@ -108,6 +110,7 @@ export function CommunitySection({ c }: { c: Community }) {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </Section>
+    </SettingsGroup>
+    </SettingsGroups>
   )
 }

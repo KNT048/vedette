@@ -43,7 +43,7 @@ describe('the shared research relay address', () => {
     await u.type(within(dialog).getByLabelText('Relay address'), 'https://relay.example.org')
     await u.click(within(dialog).getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(within(section).getByTestId('community-relay')).toHaveTextContent('https://relay.example.org'))
-    expect(within(section).getByTestId('community-relay-origin')).toHaveTextContent('Set by an administrator')
+    expect(within(section).getByTestId('community-relay-origin')).toHaveTextContent('Set by an admin')
 
     await u.click(within(section).getByRole('button', { name: 'Change' }))
     dialog = await screen.findByRole('dialog')
@@ -72,7 +72,7 @@ describe('the shared research relay address', () => {
       await u.click(await screen.findByRole('checkbox', { name: 'I have read, understood and agree to the terms of use' }))
       await u.click(screen.getByRole('button', { name: 'Continue' }))
       await u.type(await screen.findByLabelText('Organization name'), 'ABC Company')
-      await u.type(screen.getByLabelText('Administrator name'), 'Lan')
+      await u.type(screen.getByLabelText('Admin name'), 'Lan')
       await u.type(screen.getByLabelText('Sign-in email'), 'lan@abc.vn')
       await u.type(screen.getByLabelText('Password'), 'mot-cau-mat-khau-dai')
       await u.type(screen.getByLabelText('Repeat password'), 'mot-cau-mat-khau-dai')
@@ -84,7 +84,7 @@ describe('the shared research relay address', () => {
       expect(await screen.findByRole('checkbox', { name: /Share what my AI researches about products/ })).toBeChecked()
       expect(await screen.findByTestId('setup-share-to')).toHaveTextContent(url
         ? `Sent at most once a day to the Vedette project's relay, ${url}, which publishes it publicly in github.com/KNT048/vedette-feed. Untick the box and nothing is sent.`
-        : 'This version has no relay address built in, so nothing is sent until an administrator sets one under Settings → Privacy.')
+        : 'This version has no relay address built in, so nothing is sent until an admin sets one under Settings → Privacy.')
       unmount()
     }
   })
@@ -96,7 +96,7 @@ describe('the shared research relay address', () => {
     await u.click(await screen.findByRole('checkbox', { name: 'I have read, understood and agree to the terms of use' }))
     await u.click(screen.getByRole('button', { name: 'Continue' }))
     await u.type(await screen.findByLabelText('Organization name'), 'ABC Company')
-    await u.type(screen.getByLabelText('Administrator name'), 'Lan')
+    await u.type(screen.getByLabelText('Admin name'), 'Lan')
     await u.type(screen.getByLabelText('Sign-in email'), 'lan@abc.vn')
     await u.type(screen.getByLabelText('Password'), 'mot-cau-mat-khau-dai')
     await u.type(screen.getByLabelText('Repeat password'), 'mot-cau-mat-khau-dai')

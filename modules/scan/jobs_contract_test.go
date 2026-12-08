@@ -67,7 +67,7 @@ func TestContract_INV9_RescanAfterANewKEV(t *testing.T) {
 		t.Fatalf("event: %+v", evs)
 	}
 	run := r.run(*evs[0].RunID)
-	if run.Trigger != "new_kev" || run.TriggerNote == nil || *run.TriggerNote != "New KEV entry with a scan template: CVE-2024-3400" || run.StartedBy != "system" {
+	if run.Trigger != "new_kev" || run.TriggerNote == nil || *run.TriggerNote != "New KEV entry with a safe check: CVE-2024-3400" || run.StartedBy != "system" {
 		t.Fatalf("run: %+v", run)
 	}
 	if !slices.ContainsFunc(r.inv.calls, func(c policyCall) bool { return c.id == "a-web01" && !c.explicit }) {

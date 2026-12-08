@@ -73,7 +73,7 @@ func (s *Service) renewDay() string { return orgtime.Day(s.meter.Renews(), s.loc
 
 // budgetStop is the sentence for the shared budget being used up; it starts with a lower-case letter so it can follow a clause.
 func (s *Service) budgetStop() string {
-	return fmt.Sprintf("this month's AI budget of %s tokens is used up, so AI jobs are stopped until it renews on %s. An administrator can raise the budget in Settings, AI assistant.",
+	return fmt.Sprintf("this month's AI budget of %s tokens is used up, so AI jobs are stopped until it renews on %s. An administrator can raise the budget in Settings, AI.",
 		number(s.snap.Load().cfg.MonthlyBudget), s.renewDay())
 }
 
@@ -102,7 +102,7 @@ func (s *Service) scheduledPause(ctx context.Context, job Job) error {
 	case s.meter.UsedUp():
 		msg, why = capitalize(s.budgetStop()), "used up"
 	case s.meter.Reached(scheduledPausePct):
-		msg, why = fmt.Sprintf("Scheduled AI jobs such as response plans pause at %d %% of this month's AI budget, so questions and explanations keep the rest. They start again when the budget renews on %s or an administrator raises it in Settings, AI assistant.",
+		msg, why = fmt.Sprintf("Scheduled AI jobs such as response plans pause at %d %% of this month's AI budget, so questions and explanations keep the rest. They start again when the budget renews on %s or an administrator raises it in Settings, AI.",
 			scheduledPausePct, s.renewDay()), "paused"
 	default:
 		return nil
@@ -302,7 +302,7 @@ func (s *Service) watchBudget(ctx context.Context) error {
 func budgetNotice(b BudgetView, th int, renew string) (title, text string) {
 	what := "The box's monthly AI budget"
 	if b.Scope == "profile" {
-		what = fmt.Sprintf("The own monthly limit of the AI profile %q", clipRunes(b.Name, 60))
+		what = fmt.Sprintf("The own monthly limit of the AI model %q", clipRunes(b.Name, 60))
 	}
 	use := fmt.Sprintf("%s of %s tokens used this month (%d %%)", number(b.Used), number(b.Budget), b.pct())
 	if th >= 100 {
@@ -310,14 +310,14 @@ func budgetNotice(b BudgetView, th int, renew string) (title, text string) {
 		if b.Scope == "profile" {
 			stop = "Jobs of this profile go to their fallback profile, or stop when they have none"
 		}
-		how := "An administrator can raise it in Settings, AI assistant."
+		how := "An administrator can raise it in Settings, AI."
 		if b.Scope == "profile" {
-			how = "This is the profile's own limit, not the box's monthly AI budget: an administrator can raise or remove it in Settings, AI assistant, AI profiles (Edit)."
+			how = "This is the model's own limit, not the box's monthly AI budget: an administrator can raise or remove it in Settings, AI, AI models (Edit)."
 		}
 		return what + " is used up", fmt.Sprintf("%s is used up: %s. %s until the %s renews on %s. %s", what, use, stop, map[bool]string{true: "limit", false: "budget"}[b.Scope == "profile"], renew, how)
 	}
 	if b.Scope == "box" {
-		return what + " is at 80 %", fmt.Sprintf("%s is nearly used up: %s. Response plans are paused, so questions and explanations keep the rest; at 100 %% every AI job stops until the budget renews on %s. An administrator can raise it in Settings, AI assistant.", what, use, renew)
+		return what + " is at 80 %", fmt.Sprintf("%s is nearly used up: %s. Response plans are paused, so questions and explanations keep the rest; at 100 %% every AI job stops until the budget renews on %s. An administrator can raise it in Settings, AI.", what, use, renew)
 	}
-	return what + " is at 80 %", fmt.Sprintf("%s is nearly used up: %s. At 100 %% its jobs go to their fallback profile, or stop when they have none, until it renews on %s. An administrator can raise or remove this limit in Settings, AI assistant, AI profiles (Edit).", what, use, renew)
+	return what + " is at 80 %", fmt.Sprintf("%s is nearly used up: %s. At 100 %% its jobs go to their fallback model, or stop when they have none, until it renews on %s. An administrator can raise or remove this limit in Settings, AI, AI models (Edit).", what, use, renew)
 }

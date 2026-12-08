@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import { renderApp } from '@/test/render'
 import { assetsStore } from '@/mocks/stores'
-import { fmtDateTime } from '@/lib/format'
+import { fmtDate, fmtDateTime, fmtRelative } from '@/lib/format'
 import type { Asset } from '@/lib/types'
 import { ensureBox } from './mocks'
 import { neverSeen } from './nameOf'
@@ -58,10 +58,10 @@ describe('Device page and list: what a person entered, what the network saw', ()
     const o = await overview()
     expect(o.get('Host name (entered by hand)')).toMatch(/^fw-edge-01/)
     expect(o.has('Host name (seen on the network)')).toBe(false)
-    expect(o.get('Added by hand')).toBe(fmtDateTime(ADDED))
+    expect(o.get('Added by hand')).toMatch(/^(yesterday|1 day ago)$/) // relative while recent, the exact time on hover
     expect(o.has('First seen')).toBe(false)
-    expect(o.get('Last seen')).toBe('Never seen on the network')
-    expect(screen.getByText(/^Firewall, added by hand (yesterday|1 day ago), never seen on the network$/)).toBeInTheDocument()
+    expect(o.has('Last seen')).toBe(false) // said once, in the header
+    expect(screen.getByText(/^added by hand (yesterday|1 day ago), never seen on the network$/)).toBeInTheDocument() // the header's line, after the type and address
     expect(screen.queryByText(/last seen/)).toBeNull()
     cleanup()
 
@@ -76,15 +76,16 @@ describe('Device page and list: what a person entered, what the network saw', ()
     const o = await overview()
     expect(o.get('Host name (seen on the network)')).toMatch(/^NAS-PHOTOS/)
     expect(o.has('Host name (entered by hand)')).toBe(false)
-    expect(o.get('First seen')).toBe(fmtDateTime(nas.first_seen))
-    expect(o.get('Last seen')).toContain(fmtDateTime(nas.last_seen))
+    expect([fmtDate(nas.first_seen), fmtRelative(nas.first_seen)]).toContain(o.get('First seen')) // a date after two weeks
+    expect(o.has('Last seen')).toBe(false) // said once, in the header
     expect(o.has('Added by hand')).toBe(false)
-    expect(screen.getByText(/^NAS, last seen/)).toBeInTheDocument()
+    expect(screen.getByText(/^last seen /)).toBeInTheDocument()
     cleanup()
 
-    const cell = await listSeen('NAS-PHOTOS')
-    expect(cell).not.toHaveTextContent('Never')
-    expect(within(cell).getByText(/ago|now/)).toHaveAttribute('title', fmtDateTime(nas.last_seen))
+    // seen in the last hour: the list says it once, in its count line, and the row's Last seen is quiet (no "now" on every row)
+    renderApp('/devices')
+    expect(await screen.findByText(/seen in the last hour/, undefined, T)).toBeInTheDocument()
+    expect(nas.last_seen).toBeTruthy()
   })
 
   it('a hand-added device a scan saw later: still added by hand and entered, last seen is the scan', async () => {
@@ -93,9 +94,9 @@ describe('Device page and list: what a person entered, what the network saw', ()
     renderApp('/devices/a-hand-seen')
     const o = await overview()
     expect(o.get('Host name (entered by hand)')).toMatch(/^fw-edge-01/)
-    expect(o.get('Added by hand')).toBe(fmtDateTime(ADDED))
-    expect(o.get('Last seen')).toBe(`${fmtDateTime(scan)} (2 hours ago)`)
-    expect(screen.getByText('Firewall, last seen 2 hours ago')).toBeInTheDocument()
+    expect(o.get('Added by hand')).toMatch(/^(yesterday|1 day ago)$/)
+    expect(o.has('Last seen')).toBe(false) // how long ago in the header, the exact time on its hover
+    expect(screen.getByText('last seen 2 hours ago')).toBeInTheDocument()
     cleanup()
 
     const cell = await listSeen('fw-edge-01')
@@ -108,9 +109,9 @@ describe('Device page and list: what a person entered, what the network saw', ()
     try {
       addFirewall('a-hand-live', '192.168.10.83', ago(2))
       renderApp('/devices/a-hand-live')
-      expect(await screen.findByText('Firewall, last seen 2 hours ago', undefined, T)).toBeInTheDocument()
+      expect(await screen.findByText('last seen 2 hours ago', undefined, T)).toBeInTheDocument()
       assetsStore.update((l) => l.map((a) => (a.id === 'a-hand-live' ? { ...a, last_seen: new Date().toISOString() } : a))) // an agent report
-      expect(await screen.findByText(/^Firewall, last seen (now|less than a minute ago|\d+ seconds? ago)$/, undefined, T)).toBeInTheDocument()
+      expect(await screen.findByText(/^last seen (now|less than a minute ago|\d+ seconds? ago)$/, undefined, T)).toBeInTheDocument()
     } finally { devicePoll.ms = 60_000 }
   })
 
@@ -123,7 +124,7 @@ describe('Device page and list: what a person entered, what the network saw', ()
       expect(await within(table).findByText('fw-edge-01', undefined, T)).toBeInTheDocument()
       assetsStore.update((l) => l.map((a) => (a.id === 'a-moved' ? { ...a, approved: false, origin: 'discovered' as const } : a))) // no longer added
       await waitFor(() => expect(within(table).queryByText('fw-edge-01')).toBeNull(), T)
-      expect(screen.getByRole('tab', { name: /To review/ })).toHaveTextContent(/\d+ not added yet/)
+      expect(screen.getByRole('tab', { name: /^Not added/ })).toHaveTextContent(/\d+ devices/)
     } finally { devicePoll.ms = 60_000 }
   })
 })

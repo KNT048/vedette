@@ -18,13 +18,13 @@ export function DialogContent({ className, children, title, description, info, w
   const [opener] = useState(() => (typeof document !== 'undefined' ? (document.activeElement as HTMLElement | null) : null))
   return (
     <DialogPrimitive.Portal>
-      <DialogPrimitive.Overlay className="fixed inset-0 z-40 bg-ink/40" />
+      <DialogPrimitive.Overlay className="fixed inset-0 z-40 bg-scrim animate-fade data-[state=closed]:animate-fade-out" />
       <DialogPrimitive.Content
         onCloseAutoFocus={(e) => {
           onCloseAutoFocus?.(e)
           if (!e.defaultPrevented && opener && opener !== document.body && document.contains(opener)) { e.preventDefault(); opener.focus() }
         }}
-        className={cn('fixed left-1/2 top-1/2 z-50 grid max-h-[90vh] w-[calc(100vw-32px)] -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto rounded-lg border border-rule bg-surface p-6 shadow-lg', wide ? 'max-w-3xl' : 'max-w-lg', className)}
+        className={cn('fixed left-1/2 top-1/2 z-50 grid max-h-[90vh] w-[calc(100vw-32px)] -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto rounded-xl bg-surface p-5 shadow-lg animate-dialog-in data-[state=closed]:animate-dialog-out sm:p-6', wide ? 'max-w-3xl' : 'max-w-lg', className)}
         // No description: say so to Radix instead of repeating the title as hidden text, which a screen reader then reads
         // twice and which copies into the page text twice.
         {...(description ? {} : { 'aria-describedby': undefined })}
@@ -32,13 +32,13 @@ export function DialogContent({ className, children, title, description, info, w
       >
         <div className="grid gap-1 pr-10">
           <div className="flex items-center gap-1">
-            <DialogPrimitive.Title className="text-base font-semibold">{title}</DialogPrimitive.Title>
+            <DialogPrimitive.Title className="text-lg font-semibold">{title}</DialogPrimitive.Title>
             {info ? <InfoTip topic={title}>{info}</InfoTip> : null}
           </div>
           {description ? <DialogPrimitive.Description className="text-sm text-muted">{description}</DialogPrimitive.Description> : null}
         </div>
         {children}
-        <DialogPrimitive.Close className="absolute right-2 top-2 grid size-10 place-items-center rounded-md text-muted hover:bg-sunken hover:text-ink sm:right-3 sm:top-3 sm:size-8" aria-label={t('close')}>
+        <DialogPrimitive.Close className="absolute right-2 top-2 grid size-10 place-items-center rounded-md text-faint hover:bg-sunken hover:text-ink sm:right-3 sm:top-3 sm:size-8" aria-label={t('close')}>
           <X className="size-4" />
         </DialogPrimitive.Close>
       </DialogPrimitive.Content>
@@ -65,7 +65,7 @@ export function DialogFooter({ className, error, children, ...props }: Component
   const message = !failed ? null : typeof failed.error === 'string' ? failed.error
     : failed.error instanceof ApiError && failed.error.message ? failed.error.message : t('error.unknown')
   return (
-    <div className={cn('flex flex-wrap justify-end gap-2 pt-2', className)} {...props}>
+    <div className={cn('flex flex-wrap justify-end gap-2 pt-1', className)} {...props}>
       {message ? <p role="alert" className="basis-full text-meta text-danger">{message}</p> : null}
       {children}
     </div>
@@ -78,16 +78,16 @@ export function DrawerContent({ className, children, title, returnFocus, ...prop
   const { t } = useTranslation()
   return (
     <DialogPrimitive.Portal>
-      <DialogPrimitive.Overlay className="fixed inset-0 z-40 bg-ink/40" />
+      <DialogPrimitive.Overlay className="fixed inset-0 z-40 bg-scrim animate-fade data-[state=closed]:animate-fade-out" />
       <DialogPrimitive.Content
         onCloseAutoFocus={(e) => { if (!returnFocus()) e.preventDefault() }}
         aria-describedby={undefined}
-        className={cn('fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] flex-col gap-4 overflow-y-auto border-r border-rule bg-surface px-3 py-4 shadow-lg', className)}
+        className={cn('fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] flex-col gap-4 overflow-y-auto border-r border-rule bg-surface px-3 py-4 shadow-lg animate-sheet-left-in data-[state=closed]:animate-sheet-left-out', className)}
         {...props}
       >
         <DialogPrimitive.Title className="sr-only">{title}</DialogPrimitive.Title>
         {children}
-        <DialogPrimitive.Close className="absolute right-2 top-2 grid size-10 place-items-center rounded-md text-muted hover:bg-sunken hover:text-ink" aria-label={t('close')}>
+        <DialogPrimitive.Close className="absolute right-2 top-2.5 grid size-9 place-items-center rounded-md text-faint hover:bg-sunken hover:text-ink" aria-label={t('close')}>
           <X className="size-4" />
         </DialogPrimitive.Close>
       </DialogPrimitive.Content>

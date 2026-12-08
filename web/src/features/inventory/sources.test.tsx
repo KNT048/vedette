@@ -29,7 +29,7 @@ describe('Device page: Sources, three rows from the server', () => {
   it('network scan, SNMP and agent, each with its state and one button; passive listening is not a row; no a11y violations', async () => {
     enableModule('agent-intake', true)
     const user = userEvent.setup()
-    const { container } = renderApp('/devices/a-srvad', { role: 'admin' })
+    const { container } = renderApp('/devices/a-srvad?tab=checks', { role: 'admin' })
     const list = await sources()
     expect(await row('scan')).toHaveTextContent('Working')
     expect(await row('scan')).toHaveTextContent(/last report/)
@@ -49,10 +49,10 @@ describe('Device page: Sources, three rows from the server', () => {
 
   it('the box\'s own agent is a row like any agent: reporting, its last and next report, and Check now reads it at once', async () => {
     const user = userEvent.setup()
-    renderApp('/devices/a-box', { role: 'operator' })
+    renderApp('/devices/a-box?tab=checks', { role: 'operator' })
     await sources()
-    expect(await row('scan')).toHaveTextContent('Not scanned: the box lists its own open ports')
-    expect(await row('snmp')).toHaveTextContent('Not needed: the box reads itself')
+    expect(await row('scan')).toHaveTextContent('Not needed')
+    expect(await row('snmp')).toHaveTextContent('Not needed')
     const agent = await row('agent')
     expect(agent).toHaveTextContent('Reporting (this box)')
     expect(agent).toHaveTextContent(/last report 20 minutes ago/)
@@ -71,27 +71,28 @@ describe('Device page: Sources, three rows from the server', () => {
       { ...grey, source: 'scan', state: 'off' }, { ...grey, source: 'snmp', state: 'not_set_up' },
       { ...grey, source: 'agent', state: 'cert_changed', dot: 'red', agent: 'none', action: 'create_token', refused: { since, last: new Date().toISOString(), count: 412 } },
     ] })))
-    renderApp('/devices/a-srvad', { role: 'admin' })
+    renderApp('/devices/a-srvad?tab=checks', { role: 'admin' })
     const agent = await row('agent')
     await waitFor(() => expect(agent).toHaveAttribute('data-state', 'cert_changed'), T)
-    expect(agent).toHaveTextContent(/Cannot connect: the box's certificate changed \(a reinstall or a data purge\) and this agent still trusts the old one; 412 refused connections, the first 3 hours ago\. Install it again\./)
+    expect(agent).toHaveTextContent('Re-enrol needed')
+    expect(within(agent).getByText('Re-enrol needed')).toHaveAttribute('title', expect.stringMatching(/^Can't connect: the box's certificate changed \(a reinstall or a data purge\) and this agent still trusts the old one; 412 refused connections, the first 3 hours ago\. Install it again\.$/))
     await user.click(within(agent).getByRole('button', { name: 'Create agent token' }))
     expect(await screen.findByRole('dialog', { name: 'Install osquery on SRV-AD' }, T)).toBeInTheDocument()
   })
 
   it('a module that is off: the row says so and offers to turn it on; a person who is not an administrator is told who can', async () => {
     enableModule('agent-intake', false)
-    renderApp('/devices/a-nas02', { role: 'admin' })
+    renderApp('/devices/a-nas02?tab=checks', { role: 'admin' })
     const agent = await row('agent')
     await vi.waitFor(() => expect(agent).toHaveAttribute('data-state', 'module_off'), T)
     expect(agent).toHaveTextContent('Module off')
     expect(agent).not.toHaveTextContent(/last report/)
-    expect(within(agent).getByRole('button', { name: 'Turn on Agent intake' })).toBeInTheDocument()
+    expect(within(agent).getByRole('button', { name: 'Turn on Agents' })).toBeInTheDocument()
     cleanup()
-    renderApp('/devices/a-nas02', { role: 'operator' })
+    renderApp('/devices/a-nas02?tab=checks', { role: 'operator' })
     const snmp = await row('snmp')
     expect(within(snmp).getByRole('button', { name: 'Set up' })).toBeDisabled()
-    expect(within(await row('agent')).queryByRole('button', { name: 'Turn on Agent intake' })).toBeNull()
+    expect(within(await row('agent')).queryByRole('button', { name: 'Turn on Agents' })).toBeNull()
   })
 
   it('a product declared with no address or name is shown as declared software, not as a device without an IP', async () => {
@@ -99,7 +100,7 @@ describe('Device page: Sources, three rows from the server', () => {
     const res = await fetch(`${location.origin}/api/v1/inventory/devices`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ catalog_id: 'microsoft-office-desktop' }) })
     expect(res.status).toBe(201)
     const { id } = (await res.json()) as { id: string }
-    renderApp(`/devices/${id}`, { role: 'admin' })
+    renderApp(`/devices/${id}?tab=checks`, { role: 'admin' })
     expect(await screen.findByText('Declared software, no device', undefined, T)).toBeInTheDocument()
     expect(screen.queryByRole('list', { name: 'Sources' })).toBeNull()
   })
@@ -117,17 +118,17 @@ describe('Device page: Sources switches', () => {
   it('a device added by hand starts silent: scan off, SNMP not set up, one line "Added by hand"; setting SNMP up turns that source on only', async () => {
     enableModule('agent-intake', true)
     const id = await addByHand('192.168.10.77')
-    renderApp(`/devices/${id}`, { role: 'admin' })
+    renderApp(`/devices/${id}?tab=checks`, { role: 'admin' })
     const scan = await row('scan')
     expect(sw(scan)).not.toBeChecked()
     expect(scan).toHaveTextContent('Off')
     expect(within(await row('snmp')).queryByRole('switch')).toBeNull()
-    expect(await screen.findByTestId('sources-only', {}, T)).toHaveTextContent(/^Added by hand/)
+    expect(await screen.findByTestId('sources-only', {}, T)).toHaveTextContent(/^Manual/)
     cleanup()
 
     // with settings of its own, the switch is drawn, on (saving them was the consent)
     expect((await api('PUT', `/snmp/devices/${id}`, { version: 'v2c', community: 'ro-community-1' })).status).toBe(200)
-    renderApp(`/devices/${id}`, { role: 'admin' })
+    renderApp(`/devices/${id}?tab=checks`, { role: 'admin' })
     await vi.waitFor(async () => expect(sw(await row('snmp'))).toBeChecked(), T)
     expect(await row('snmp')).not.toHaveTextContent('Not set up')
     expect(sw(await row('scan'))).not.toBeChecked() // that source only
@@ -139,7 +140,7 @@ describe('Device page: Sources switches', () => {
     const user = userEvent.setup()
     expect((await api('PUT', '/snmp/devices/a-nas02', { version: 'v2c', community: 'ro-community-2' })).status).toBe(200)
     expect((await api('PUT', '/devices/a-nas02/sources', { snmp: 'off' })).status).toBe(200)
-    renderApp('/devices/a-nas02', { role: 'admin' })
+    renderApp('/devices/a-nas02?tab=checks', { role: 'admin' })
     await vi.waitFor(async () => expect(sw(await row('snmp'))).not.toBeChecked(), T)
     expect(await row('snmp')).toHaveTextContent('Off')
     await user.click(sw(await row('snmp')))
@@ -148,7 +149,7 @@ describe('Device page: Sources switches', () => {
 
   it('turns the network scan of a discovered device off and on again', async () => {
     const user = userEvent.setup()
-    renderApp('/devices/a-nas02', { role: 'admin' })
+    renderApp('/devices/a-nas02?tab=checks', { role: 'admin' })
     expect(sw(await row('scan'))).toBeChecked()
     expect(sw(await row('scan'))).toHaveAttribute('title', expect.stringMatching(/^On: scanned in the scan window/))
     await user.click(sw(await row('scan')))
@@ -161,7 +162,7 @@ describe('Device page: Sources switches', () => {
   it('the agent switch: off refuses the device\'s agent data (the row reads Off), on takes it again', async () => {
     enableModule('agent-intake', true)
     const user = userEvent.setup()
-    renderApp('/devices/a-fw01', { role: 'admin' })
+    renderApp('/devices/a-fw01?tab=checks', { role: 'admin' })
     await vi.waitFor(async () => expect(sw(await row('agent'))).toBeChecked(), T)
     await user.click(sw(await row('agent')))
     await vi.waitFor(async () => expect(await row('agent')).toHaveAttribute('data-state', 'off'), T)
@@ -172,7 +173,7 @@ describe('Device page: Sources switches', () => {
   })
 
   it('a viewer sees the switches locked and no SNMP settings', async () => {
-    renderApp('/devices/a-nas02', { role: 'viewer' })
+    renderApp('/devices/a-nas02?tab=checks', { role: 'viewer' })
     expect(sw(await row('scan'))).toBeDisabled()
     expect(within(await row('snmp')).queryByRole('switch')).toBeNull()
     expect(within(await row('snmp')).getByRole('button', { name: 'Set up' })).toBeDisabled()

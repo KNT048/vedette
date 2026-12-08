@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router'
@@ -15,7 +15,15 @@ import DevicePanel from './DevicePanel'
 import TrapIpsTab from './TrapIps'
 import { feature } from './index'
 
-const addToken = async () => userEvent.click(await screen.findByRole('button', { name: 'Create custom token' }))
+// a custom token is made from the "Add a bait token" drawer
+const addToken = async () => {
+  await userEvent.click(await screen.findByRole('button', { name: 'Add a bait token' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Create custom token' }))
+}
+/** Opens every token's "how to plant" part (value, triggers, where). */
+const openTokens = async () => { for (const b of await screen.findAllByRole('button', { name: /^How to plant / })) if (b.getAttribute('aria-expanded') === 'false') await userEvent.click(b) }
+/** Picks a look of the Trap IP form (a list of radios: the suggested ones first). */
+const pickLook = (name: string) => userEvent.click(screen.getByRole('radio', { name: new RegExp(`^${name.replace(/[()]/g, '\\$&')}`) }))
 
 // Respond opens the response module, which this build does not offer; this file runs it as offered, and
 // features/core/v1Scope.test.tsx runs the build's own view.
@@ -23,9 +31,13 @@ const postV1 = vi.hoisted(() => ({ POST_V1_IN_UI: true }))
 vi.mock('@/lib/postV1', () => postV1)
 
 // The page is the shared page frame with tabs in ?tab= (overview, trap-ips, services, tokens, hits).
-const svcRow = (name: RegExp) => within(screen.getByRole('table', { name: 'Services and their status' })).getByRole('row', { name })
+const svcRow = (name: RegExp) => within(screen.getByRole('table', { name: 'Services that answer' })).getAllByRole('row').find((tr) => name.test(tr.textContent ?? ''))!
 const trapIpList = () => screen.findByRole('list', { name: 'Trap IPs' })
-const details = (name: string) => screen.getByLabelText(`Details of Trap IP ${name}`)
+const details = (name: string) => {
+  const open = screen.queryByRole('button', { name: `Show details of ${name}` })
+  if (open?.getAttribute('aria-expanded') === 'false') fireEvent.click(open)
+  return screen.getByLabelText(`Details of Trap IP ${name}`)
+}
 const itemOf = (name: string) => details(name).closest('li')!
 
 describe('honeypot: main page (S-HP-1)', () => {
@@ -44,17 +56,14 @@ describe('honeypot: main page (S-HP-1)', () => {
   })
 
   it('shows each service state and the excluded Vedette scanner', async () => {
+    // an old ?tab=services link lands on Traps; only the services a Trap IP that is on answers are listed (the rest are choices in the form)
     renderApp('/honeypot?tab=services')
-    const traps = await screen.findByRole('table', { name: 'Services and their status' })
-    expect(within(traps).getAllByRole('row')).toHaveLength(19) // every service on one page (18)
+    const traps = await screen.findByRole('table', { name: 'Services that answer' })
+    expect(within(traps).getAllByRole('row')).toHaveLength(4) // the header, SMB, RDP and HTTP; scan detection is its own row under it
     expect(within(svcRow(/SMB/)).getByText('Listening')).toBeInTheDocument()
     expect(within(svcRow(/SMB/)).getByText('FILESRV-OLD, NAS-ARCHIVE')).toBeInTheDocument()
-    expect(within(svcRow(/MSSQL/)).getByText('On no Trap IP')).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('tab', { name: /Overview/ }))
-    expect(await screen.findByRole('heading', { name: /Vedette's own scanner does not count as a trap hit/ })).toBeInTheDocument()
-    expect(screen.getByText(/vedette-hq \(192\.168\.10\.250\)/)).toBeInTheDocument()
-    expect(screen.getByText('Always excluded')).toBeInTheDocument()
-    expect(screen.getByText('Ignored 14 connections from the box')).toBeInTheDocument()
+    expect(svcRow(/MSSQL/)).toBeUndefined()
+    expect(screen.getByText(/vedette-hq \(192\.168\.10\.250\), is always ignored: 14 connections ignored in 7 days/)).toBeInTheDocument()
   })
 
   it('"Test trap" creates a hit labelled as a test and does not count it in the statistics', async () => {
@@ -84,11 +93,10 @@ describe('honeypot: main page (S-HP-1)', () => {
     expect(await screen.findByText('Test alert sent by Email.')).toBeInTheDocument()
   })
 
-  it('cannot test a service no Trap IP that is on has', async () => {
-    renderApp('/honeypot?tab=services')
-    const b = await screen.findByRole('button', { name: 'Test trap MSSQL (SQL Server)' })
-    expect(b).toBeDisabled()
-    expect(b).toHaveAttribute('title', 'No Trap IP that is on has this service. Add it to a Trap IP first.')
+  it('offers no test for a service no Trap IP that is on has', async () => {
+    renderApp('/honeypot?tab=traps')
+    expect(await screen.findByRole('button', { name: 'Test trap SMB (file sharing)' })).toBeEnabled()
+    expect(screen.queryByRole('button', { name: 'Test trap MSSQL (SQL Server)' })).toBeNull()
   })
 })
 
@@ -120,7 +128,7 @@ describe('honeypot: Trap IPs (S-HP-1, S-HP-2)', () => {
     await trapIpList()
     expect(within(itemOf('PRN-FLOOR2')).getByText('Error: IP clashes with a device')).toBeInTheDocument()
     expect(within(details('PRN-FLOOR2')).getByRole('link', { name: /NEW-PC has this address/ })).toHaveAttribute('href', '/devices/a-clash')
-    expect(screen.getByRole('tab', { name: /Trap IPs 2 need attention/ })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: /Traps 2 need review/ })).toBeInTheDocument()
   })
 
   it('scan detection names the Trap IPs the last scan touched', async () => {
@@ -133,13 +141,14 @@ describe('honeypot: Trap IPs (S-HP-1, S-HP-2)', () => {
     renderApp('/honeypot?tab=trap-ips')
     await userEvent.click(await screen.findByRole('button', { name: 'Add a Trap IP' }))
     const form = screen.getByLabelText('Looks like').closest('form')!
+    const drawer = within(screen.getByRole('dialog', { name: 'Add a Trap IP' }))
     // the name starts as a free name of the look and follows the look until the person types one
     expect(within(form).getByLabelText('Name')).toHaveValue('FILESRV-OLD-2')
-    await userEvent.selectOptions(within(form).getByLabelText('Looks like'), 'linux')
+    await pickLook('Linux server')
     expect(within(form).getByLabelText('Name')).toHaveValue('BUILD-SRV-03')
-    await userEvent.selectOptions(within(form).getByLabelText('Looks like'), 'file_server')
+    await pickLook('Windows file server')
     await userEvent.clear(within(form).getByLabelText('Name'))
-    await userEvent.click(within(form).getByRole('button', { name: 'Add Trap IP' }))
+    await userEvent.click(drawer.getByRole('button', { name: 'Add Trap IP' }))
     expect(await within(form).findByText('Enter a name, for example FILESRV-OLD.')).toBeInTheDocument()
     expect(within(form).getByText('Enter an address for the Trap IP.')).toBeInTheDocument()
     expect(within(form).getByLabelText('Name')).toHaveFocus()
@@ -148,23 +157,23 @@ describe('honeypot: Trap IPs (S-HP-1, S-HP-2)', () => {
       const ip = within(form).getByLabelText('Address')
       await userEvent.clear(ip)
       await userEvent.type(ip, value)
-      await userEvent.click(within(form).getByRole('button', { name: 'Add Trap IP' }))
+      await userEvent.click(drawer.getByRole('button', { name: 'Add Trap IP' }))
       expect(await within(form).findByText(msg)).toBeInTheDocument()
       expect(ip).toBeInvalid()
     }
     const ip = within(form).getByLabelText('Address')
     await userEvent.clear(ip)
     await userEvent.type(ip, '192.168.10.248')
-    await userEvent.click(within(form).getByRole('button', { name: 'Add Trap IP' }))
+    await userEvent.click(drawer.getByRole('button', { name: 'Add Trap IP' }))
     expect(await screen.findByText('Trap IP FILESRV-02 added')).toBeInTheDocument()
     expect(auditStore.get().some((a) => a.action === 'honeypot.trap_ip_add' && a.target === '192.168.10.248')).toBe(true)
-    expect(await screen.findByLabelText('Details of Trap IP FILESRV-02')).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Show details of FILESRV-02' })).toBeInTheDocument()
   })
 
   it('a link with ?add= opens the Add dialog on the look it names', async () => {
     renderApp('/honeypot?tab=trap-ips&add=linux')
     const form = (await screen.findByLabelText('Looks like')).closest('form')!
-    expect(within(form).getByLabelText('Looks like')).toHaveValue('linux')
+    expect(within(form).getByRole('radio', { name: /^Linux server/ })).toBeChecked()
     expect(within(form).getByRole('checkbox', { name: /SSH/ })).toBeChecked()
   })
 
@@ -190,13 +199,14 @@ describe('honeypot: what the box reports (S-HP-1)', () => {
     renderApp('/honeypot?tab=services')
     expect(await screen.findByText(/A Trap IP is on, but the box could not set it up/)).toBeInTheDocument()
     expect(screen.getByRole('alert')).toHaveTextContent('Reason from the box: the honeypot container did not start.')
+    await screen.findByRole('table', { name: 'Services that answer' })
     expect(within(svcRow(/SSH/)).getByText('Error: not set up')).toBeInTheDocument()
   })
 
   it('Trap IPs that are coming up show Starting', async () => {
     server.use(http.get('*/api/v1/honeypot', () => HttpResponse.json(overview('starting', null))))
     renderApp('/honeypot?tab=services')
-    await screen.findByRole('table', { name: 'Services and their status' })
+    await screen.findByRole('table', { name: 'Services that answer' })
     expect(within(svcRow(/SSH/)).getByText('Starting')).toBeInTheDocument()
     expect(screen.getByText(/Trap IPs are starting. Nothing is listening yet./)).toBeInTheDocument()
   })
@@ -226,7 +236,6 @@ describe('honeypot: roles', () => {
     expect(sw).toHaveAttribute('title', 'Requires Admin role')
     expect(screen.getByRole('button', { name: 'Add a Trap IP' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Test scan' })).toBeDisabled()
-    await userEvent.click(screen.getByRole('tab', { name: /Services/ }))
     expect(await screen.findByRole('button', { name: 'Test trap SMB (file sharing)' })).toBeDisabled()
   })
 
@@ -235,7 +244,6 @@ describe('honeypot: roles', () => {
     await trapIpList()
     expect(screen.getByRole('switch', { name: 'Trap IP FILESRV-OLD' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Add a Trap IP' })).toBeDisabled()
-    await userEvent.click(screen.getByRole('tab', { name: /Services/ }))
     expect(await screen.findByRole('button', { name: 'Test trap SMB (file sharing)' })).not.toBeDisabled()
   })
 
@@ -264,13 +272,13 @@ describe('honeypot: hit detail', () => {
 
   it('an unapproved unknown device is labelled', async () => {
     renderApp('/honeypot/hits/hit-seed-2')
-    expect(await screen.findByText('Not added yet')).toBeInTheDocument()
+    expect(await screen.findByText('Not added')).toBeInTheDocument()
   })
 
   it('a missing hit is reported with a way back', async () => {
     renderApp('/honeypot/hits/khong-co')
     expect(await screen.findByText(/No such trap hit/)).toBeInTheDocument()
-    expect(within(screen.getByRole('navigation', { name: 'Breadcrumb' })).getByRole('link', { name: 'Internal traps' })).toHaveAttribute('href', '/honeypot')
+    expect(within(screen.getByRole('navigation', { name: 'Breadcrumb' })).getByRole('link', { name: 'Traps' })).toHaveAttribute('href', '/honeypot?tab=hits')
   })
 
   it('an opened test hit is labelled as a test and has no "What to do" section', async () => {
@@ -279,9 +287,11 @@ describe('honeypot: hit detail', () => {
     await screen.findByText(/^Recorded a test hit on the RDP \(remote desktop\) trap\./)
     await userEvent.click(screen.getByRole('tab', { name: /Hits/ }))
     const row = (await waitFor(() => within(screen.getByRole('table', { name: 'Trap hits' })).getByText('Test'))).closest('tr')!
+    // the hit opens beside the list
     await userEvent.click(within(row).getAllByRole('link')[0]!)
-    expect(await screen.findByRole('heading', { level: 1, name: /Test hit on the RDP/ })).toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: 'What to do' })).not.toBeInTheDocument()
+    const drawer = await screen.findByRole('dialog', { name: 'RDP (remote desktop)' })
+    expect(await within(drawer).findByText(/Test hit on the RDP/)).toBeInTheDocument()
+    expect(within(drawer).queryByRole('heading', { name: 'What to do' })).not.toBeInTheDocument()
   })
 })
 
@@ -296,7 +306,7 @@ describe('honeypot: error state and module', () => {
   it('module off says where to turn it on', async () => {
     modulesStore.update((l) => l.map((m) => (m.id === 'honeypot' ? { ...m, enabled: false } : m)))
     renderApp('/honeypot')
-    expect(await screen.findByText('Internal traps module is off')).toBeInTheDocument()
+    expect(await screen.findByText('Traps module is off')).toBeInTheDocument()
   })
 
   it('registers the sidebar entry and the device.panels slot', () => {
@@ -337,12 +347,14 @@ describe('honeypot: S-HP-2 suggestions, tokens, respond', () => {
     const { unmount } = renderApp('/honeypot?tab=tokens', { role: 'viewer' })
     const list = await screen.findByRole('list', { name: 'Honey tokens' })
     await within(list).findByText('svc-backup-old')
+    await openTokens()
     expect(list.textContent).toContain('••••••••-Lr9')
     expect(list.textContent).not.toContain('Bk!7mQ2xv')
     unmount()
     renderApp('/honeypot?tab=tokens', { role: 'admin' })
     const full = await screen.findByRole('list', { name: 'Honey tokens' })
     await within(full).findByText('svc-backup-old')
+    await openTokens()
     expect(full.textContent).toContain('Bk!7mQ2xv-Lr9')
   })
 
@@ -350,6 +362,7 @@ describe('honeypot: S-HP-2 suggestions, tokens, respond', () => {
     renderApp('/honeypot?tab=tokens', { role: 'admin' })
     const list = await screen.findByRole('list', { name: 'Honey tokens' })
     await within(list).findByText('Payroll-2026-Q4')
+    await openTokens()
     await waitFor(() => expect(list.textContent).toMatch(/opens it on the decoy's file share \(\\\\\S+\)/))
     expect(list.textContent).toContain('nothing to copy')
     expect(list.textContent).not.toMatch(/Word or Excel|hidden image|Download /)
@@ -357,8 +370,8 @@ describe('honeypot: S-HP-2 suggestions, tokens, respond', () => {
 
   it('suggests Trap IP types from the inventory, lists tokens with last triggered, links Respond; the tabs keep Bait tokens next to Trap IPs', async () => {
     renderApp('/honeypot?tab=trap-ips')
-    expect(await screen.findByText(/You have \d+ Synology or QNAP NAS/)).toBeInTheDocument()
-    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Overview', 'Trap IPs', 'Bait tokens', 'Services', 'Hits'].map((n) => expect.stringMatching(new RegExp(`^${n}\\b`))))
+    expect(await screen.findByTestId('trap-suggestions')).toHaveTextContent(/Synology or QNAP NAS/)
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Traps', 'Bait tokens', 'Hits'].map((n) => expect.stringMatching(new RegExp(`^${n}\\b`))))
     await userEvent.click(screen.getByRole('tab', { name: /Bait tokens/ }))
     const tokens = await screen.findByRole('list', { name: 'Honey tokens' })
     expect(within(tokens).getByText('svc-backup-old')).toBeInTheDocument()
@@ -366,10 +379,10 @@ describe('honeypot: S-HP-2 suggestions, tokens, respond', () => {
     await userEvent.click(screen.getByRole('tab', { name: /Hits/ }))
     const hits = await screen.findByRole('table', { name: 'Trap hits' })
     expect(within(hits).getAllByText('Credential token svc-backup-old').length).toBeGreaterThan(0)
-    expect(within(hits).getAllByRole('link', { name: /^Respond to the hit/ })[0]).toHaveAttribute('href', '/response?tab=rules') // rules for trap hits live there; the inbox opens first
-    // the overview has no coverage checklist: what each trap and token sees is said on its own tab
-    await userEvent.click(screen.getByRole('tab', { name: /Overview/ }))
-    expect(await screen.findByRole('tabpanel')).toBeInTheDocument()
+    // Respond is on the hit (its drawer and page): rules for trap hits live in the response module
+    await userEvent.click(within(hits).getAllByRole('link', { name: 'Credential token svc-backup-old' })[0]!)
+    const drawer = await screen.findByRole('dialog', { name: 'Credential token svc-backup-old' })
+    expect(await within(drawer).findByRole('link', { name: /^Respond to the hit/ })).toHaveAttribute('href', '/response?tab=rules')
     expect(screen.queryByRole('list', { name: 'Coverage by attacker move' })).toBeNull()
   })
 
@@ -387,7 +400,7 @@ describe('honeypot: S-HP-2 suggestions, tokens, respond', () => {
 })
 
 describe('honeypot: Trap IP and honey token form matrix', () => {
-  const pick = (label: string) => async (o: string) => { const s = screen.getByLabelText(label); await userEvent.selectOptions(s, within(s).getByRole('option', { name: o })) }
+  const pick = (label: string) => async (o: string) => { if (label === 'Looks like') { await pickLook(o); return } const s = screen.getByLabelText(label); await userEvent.selectOptions(s, within(s).getByRole('option', { name: o })) }
   const formOf = (label: string) => screen.getByLabelText(label).closest('form')!
 
   it('honey token: each type has its own name label, hints and file type; switching drops the name and place typed for the previous type', async () => {
@@ -462,6 +475,7 @@ describe('honeypot: Trap IP and honey token form matrix', () => {
     expect(screen.getByLabelText('Label')).toHaveValue('Old admin account')
     await userEvent.click(screen.getByRole('button', { name: 'Create token' }))
     const item = (await screen.findByRole('button', { name: 'Test token Old admin account' })).closest('li')!
+    await userEvent.click(within(item).getByRole('button', { name: /^How to plant / }))
     expect(item.textContent).toMatch(/user: svc_[a-z]{6}\b/)
     expect(item.textContent).not.toMatch(/user: old/i)
   })
@@ -510,7 +524,7 @@ describe('honeypot: Trap IP and honey token form matrix', () => {
     await userEvent.click(checked(/^FTP/))
     await userEvent.type(within(form).getByLabelText('Name'), 'TRAP-9')
     await userEvent.type(within(form).getByLabelText('Address'), '192.168.10.248')
-    await userEvent.click(within(form).getByRole('button', { name: 'Add Trap IP' }))
+    await userEvent.click(within(screen.getByRole('dialog', { name: 'Add a Trap IP' })).getByRole('button', { name: 'Add Trap IP' }))
     expect(await within(form).findByText('Pick at least one service.')).toBeInTheDocument()
   })
 })
@@ -520,12 +534,12 @@ describe('honeypot: the LAN range is not known yet (#875)', () => {
     for (const [userId, admin] of [['u-op', false], ['u-admin', true]] as const) {
       sessionStore.set({ userId })
       const qc = makeQueryClient()
-      const v = render(<QueryClientProvider client={qc}><MemoryRouter><TrapIpsTab hits={[]} lan="" lanKnown={false} smbName={null} /></MemoryRouter></QueryClientProvider>)
+      const v = render(<QueryClientProvider client={qc}><MemoryRouter><TrapIpsTab hits={[]} lan="" lanKnown={false} /></MemoryRouter></QueryClientProvider>)
       await waitFor(() => expect(qc.getQueryData(['me'])).toBeTruthy())
       if (admin) {
-        expect(await screen.findByRole('link', { name: 'Add your LAN range in Settings, Scanning, Safety' })).toHaveAttribute('href', '/settings/scanning?tab=safety#range-input')
+        expect(await screen.findByRole('link', { name: 'Add your LAN range in Scans, Scan policy' })).toHaveAttribute('href', '/scans?tab=policy#range-input')
       } else {
-        expect(await screen.findByText(/Ask an administrator to add it in Settings, Scanning, Safety\./)).toBeInTheDocument()
+        expect(await screen.findByText(/Ask an admin to add it in Scans, Scan policy\./)).toBeInTheDocument()
         expect(screen.queryByRole('link', { name: /LAN range/ })).toBeNull()
       }
       v.unmount()

@@ -235,7 +235,7 @@ func TestUrgencyWiring_ARiseIsOneAlertWithItsReasons(t *testing.T) {
 	// a public exploit is not exploited in the wild: the rise is recorded for the daily summary, never queued as an alert
 	var title string
 	if err := s.d.DB.Reader().QueryRowContext(t.Context(), `SELECT title FROM notify_notice WHERE id = ? AND unsent = 'not_exploited'`,
-		"nt-"+fid+"-urgency_changed-3").Scan(&title); err != nil || !strings.Contains(title, "public exploit available") || len(byID("nt-"+fid+"-urgency_changed-3")) != 0 {
+		"nt-"+fid+"-urgency_changed-3").Scan(&title); err != nil || !strings.Contains(title, "public exploit") || len(byID("nt-"+fid+"-urgency_changed-3")) != 0 {
 		t.Fatalf("the public-exploit rise: %q, %v", title, err)
 	}
 	s.exec(`INSERT INTO feeds_signal (cve, kind, source, first_seen, stored_at, last_seen, qualifies) VALUES ('CVE-2019-0002', 'exploited', 'rapid7-blog', ?1, ?2, ?2, 1)`,
@@ -246,7 +246,7 @@ func TestUrgencyWiring_ARiseIsOneAlertWithItsReasons(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := byID("nt-" + fid + "-urgency_changed-2")
-	if len(got) != 1 || !strings.Contains(got[0].What, "Why: Exploited in the wild: Rapid7") || !strings.Contains(got[0].What, "not yet in CISA KEV") ||
+	if len(got) != 1 || !strings.Contains(got[0].What, "Why: Exploited: Rapid7") || !strings.Contains(got[0].What, "not yet in CISA KEV") ||
 		strings.Contains(got[0].What, "rapid7-blog") {
 		t.Fatalf("the exploited rise: %+v", got)
 	}
@@ -286,9 +286,9 @@ func TestUrgencyWiring_TheFirstRunIsOneSummaryNotice(t *testing.T) {
 		t.Fatalf("after a second device: %+v", sums)
 	}
 	// each line says why and how Vedette knows, as the finding page does: the person who added the device gave its version, so the
-	// match on it is that person's word
+	// match on it is confirmed on the version that person entered
 	for _, l := range sums[0].Lines {
-		if !strings.Contains(l, " — ") || !strings.Contains(l, "Confirmed by it@acme.example") {
+		if !strings.Contains(l, " — ") || !strings.Contains(l, "Confirmed · version it@acme.example entered") {
 			t.Errorf("summary line %q", l)
 		}
 	}

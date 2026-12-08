@@ -15,7 +15,8 @@ export const feature: Feature = {
   ],
   nav: [
     { to: '/', label: 'common:shell.home', icon: House, module: 'feeds', group: 'pinned', order: 10, end: true },
-    { to: '/lookup', label: 'common:shell.lookup', icon: Search, module: 'feeds', group: 'assist', order: 40 },
+    // Search is the top bar's search (⌘K) on every page, so the sidebar does not repeat it; the page keeps its title and module.
+    { to: '/lookup', label: 'common:shell.lookup', icon: Search, module: 'feeds', group: 'assist', order: 40, hidden: true },
   ],
-  settings: [{ id: 'feeds', label: 'common:shell.feedsSettings', module: 'feeds', minRole: 'viewer', order: 25, element: <Suspense fallback={<Loading />}><FeedsSettings /></Suspense> }],
+  settings: [{ id: 'feeds', label: 'common:shell.feedsSettings', group: 'detection', module: 'feeds', minRole: 'viewer', order: 20, element: <Suspense fallback={<Loading />}><FeedsSettings /></Suspense> }],
 }

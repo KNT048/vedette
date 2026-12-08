@@ -6,7 +6,7 @@
 
 ## Before you start
 
-- An administrator account.
+- An admin account.
 - For a restore: your password (and your two-step code if you use two-step sign-in).
 
 ## Part A: updates
@@ -71,7 +71,7 @@ When the **Logs** module (a Preview module) receives syslog from your devices, s
 
 1. **Keep logs for** sets the retention period. Under it, **Storage limit** is for all log sources together: 2 to 32 GB, a custom size, or **No limit**. Press **Change**, pick one and **Save** (a smaller limit says how much of the oldest logs it deletes and asks first).
 2. The tab says how many days of logs are really kept and what limits them: the retention period, the storage limit or free disk space.
-3. Whatever you choose, the logs leave part of the disk free (10%, at least 5 GB, at most 20 GB): past that the oldest lines are deleted and the administrators get one alert. If the disk fills for other reasons, the box keeps the newest 0.5 GB of logs and stops storing new lines until space is freed, and says so on the tab.
+3. Whatever you choose, the logs leave part of the disk free (10%, at least 5 GB, at most 20 GB): past that the oldest lines are deleted and the admins get one alert. If the disk fills for other reasons, the box keeps the newest 0.5 GB of logs and stops storing new lines until space is freed, and says so on the tab.
 
 ## Check that it worked
 

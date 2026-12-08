@@ -67,7 +67,7 @@ const (
 	noteStoppedMid    = "Stopped while this device was being scanned: no result. The requests on their way are in the probe log as stopped."
 	noteRecheckFailed = "The device changed and Vedette could not check it again, so it was stopped to be safe: no result. The requests on their way are in the probe log as stopped."
 	noteTurnedOff     = "Its network scan was turned off (or it may no longer be scanned) while it was being checked: stopped at once, no result. The requests on their way are in the probe log as stopped."
-	noteNoApply       = "No scan template applies to the software on this device."
+	noteNoApply       = "No safe check applies to the software on this device."
 	noteEngine        = "The scanner could not finish this device, so nothing was concluded. Try again later."
 	noteWaited        = "The scanner did not get to this device in 4 hours of other scans, so nothing was sent to it. Scan it again."
 	noteJobStopped    = "The scanner's job for this device was stopped before it finished (on the runs page, or the device or the scan settings changed): no result. Scan it again."
@@ -830,7 +830,7 @@ func (s *Service) plan(ctx context.Context, d Device, onlyCVEs []string) (checks
 		seen[f.CVE] = true
 		tpls := s.templatesOf(f)
 		if len(tpls) == 0 {
-			rows = append(rows, RunRow{TargetID: d.ID, Label: d.Label, IP: d.IP, Result: "no_template", FindingID: ptr(f.ID), Note: f.CVE + ": no safe scan template yet, " + suspectedNote(f.Basis)})
+			rows = append(rows, RunRow{TargetID: d.ID, Label: d.Label, IP: d.IP, Result: "no_template", FindingID: ptr(f.ID), Note: f.CVE + ": no safe check yet, " + suspectedNote(f.Basis)})
 			continue
 		}
 		if n+len(tpls) > nucleiargv.MaxTemplates {
@@ -1137,12 +1137,12 @@ func (s *Service) conclude(ctx context.Context, d Device, c check, res []nucleio
 	case hit != nil:
 		tpl := c.tpls[slices.IndexFunc(c.tpls, func(t pack.Template) bool { return t.ID == hit.Template })]
 		row.Template = ptr(tpl.Path)
-		row.Result, row.Note = "matched", cve+": the scan template matches, the flaw is still there."
+		row.Result, row.Note = "matched", cve+": the safe check matches, the flaw is still there."
 		input := recheckInput(targets, hit.Target)
 		ev := Evidence{
 			// Review M3: only validated parts: the pack path, the address that passed the argv grammar and the job's input.
 			// The device name comes from the network (DHCP, mDNS) and could plant a fake command; it is never in here.
-			Summary:  fmt.Sprintf("Safe scan template %s matched on %s. To check it yourself, run: nuclei -t %s -u %s", tpl.Path, d.IP, tpl.Path, input),
+			Summary:  fmt.Sprintf("Safe check %s matched on %s. To check it yourself, run: nuclei -t %s -u %s", tpl.Path, d.IP, tpl.Path, input),
 			Template: tpl.Path, Request: hit.Request, Response: hit.Response, CheckedAt: s.now().UTC(),
 		}
 		if id, err := s.cfg.Findings.ConfirmFromScan(ctx, d.ID, cve, ev); err != nil {
@@ -1156,7 +1156,7 @@ func (s *Service) conclude(ctx context.Context, d Device, c check, res []nucleio
 	default:
 		// A not-matched line is "no match reported", never "not vulnerable". It never
 		// resolves, downgrades or marks the finding: nothing is sent to the findings module.
-		row.Result, row.Note = "not_matched", cve+": no match reported by the scan template."
+		row.Result, row.Note = "not_matched", cve+": no match reported by the safe check."
 	}
 	return row
 }

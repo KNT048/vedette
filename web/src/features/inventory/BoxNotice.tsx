@@ -5,7 +5,7 @@ import { useInstallKind } from '@/lib/modules'
 import { useOsState } from '@/features/core/api'
 import { useDeviceFindingCounts } from '@/features/findings/notRelevant'
 
-const link = 'text-accent underline-offset-4 hover:underline'
+const link = 'link'
 
 /**
  * The box is the first device; its findings are fixed by updating the operating system, not by a device vendor.
@@ -41,7 +41,7 @@ export function BoxNotice({ assetId }: { assetId: string }) {
           ? <Link to="/settings/updates#os" className={link}>{t('box.restartFix', { findings: t('box.fixFindings', { count: restart }), version: counts?.restartTo ?? '' })}</Link>
           : null}
         {open > 0 && fixed === 0 && restart === 0 ? <span>{t('box.noFix')}</span> : null}
-        {open > 0 ? <Link to={findingsLink} className="text-accent underline-offset-4 hover:underline">{t('box.findings', { count: open })}</Link> : null}
+        {open > 0 ? <Link to={findingsLink} className="link">{t('box.findings', { count: open })}</Link> : null}
         <span className="text-meta text-muted">{t('box.noDelete')}</span>
       </p>
     </Notice>

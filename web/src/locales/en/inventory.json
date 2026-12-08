@@ -4,10 +4,10 @@
     "body": "Turn on the Inventory module to view, declare and add devices. Existing data is kept."
   },
   "chip": {
-    "pending": "Not added yet",
+    "pending": "Not added",
     "suspicious": "Marked unknown",
     "fragile": "Fragile",
-    "fragileHint": "Passive listening only, never actively scanned, so it does not hang.",
+    "fragileHint": "Listened to only (after one gentle scan), so it does not hang.",
     "privateMac": "Private address",
     "privateMacHint": "Its MAC is a private (randomised) address the device picks for itself and changes, so it may show up again under a new one.",
     "declared": "Declared software",
@@ -19,7 +19,7 @@
   },
   "sources": {
     "title": "Sources",
-    "info": "What tells Vedette about this device. Several can feed it at once: an agent's values come first, then SNMP, then scans, then passive listening. Values you enter win over all of them.",
+    "info": "What tells Vedette about this device. Several can feed it at once: an agent's values come first, then SNMP, then network scans, then listening. Values you enter win over all of them.",
     "lastAt": "last report {{when}}",
     "nextAt": "next report {{when}}",
     "boxChecked": "The box read its packages and open ports again.",
@@ -29,7 +29,7 @@
       "agent": "Agent"
     },
     "what": {
-      "scan": "The box's active scan, in the scan window you set: open ports, services and a guess of the operating system.",
+      "scan": "Vedette's network scan, in the scan window you set: open ports, services and a guess of the operating system.",
       "snmp": "Read-only questions to the device, with the community or v3 user set up on it here: maker, model and firmware version, as the device states them. For switches, routers, printers and firewalls.",
       "agent": "osquery on the machine (or Wazuh) sends its installed software with exact versions. For PCs and servers; on network gear SNMP reads the firmware version. When the machine gets a new address, its reports stay on this device."
     },
@@ -40,16 +40,16 @@
     },
     "state": {
       "module_off": "Module off",
-      "no_address": "Needs an IP address",
+      "no_address": "Needs an IP",
       "off": "Off",
-      "offByHand": "Off · Added by hand: nothing is sent to it until you turn this on",
+      "offByHand": "Off",
       "waiting": {
-        "scan": "On, not checked yet",
-        "snmp": "Waiting for the first read",
-        "agent": "Waiting for the agent to enroll"
+        "scan": "Not run yet",
+        "snmp": "No read yet",
+        "agent": "Agent not enrolled"
       },
       "working": "Working",
-      "not_approved": "Device not added yet",
+      "not_approved": "Not added",
       "not_set_up": "Not set up",
       "not_answering": "Not answering",
       "none": "No agent",
@@ -57,26 +57,28 @@
       "reportingBy": "Reporting ({{agent}})",
       "quiet": "Quiet since {{when}}",
       "quietUnknown": "Quiet",
-      "never_reported": "Enrolled, never reported",
-      "replaced": "Replaced by a newer enrolment",
-      "cert_changed": "Cannot connect: the box's certificate changed (a reinstall or a data purge) and this agent still trusts the old one. Install it again.",
-      "certChangedSince": "Cannot connect: the box's certificate changed (a reinstall or a data purge) and this agent still trusts the old one; {{count}} refused connections, the first {{when}}. Install it again.",
+      "never_reported": "Never reported",
+      "replaced": "Replaced",
+      "cert_changed": "Re-enrol needed",
+      "certChangedSince": "Can't connect: the box's certificate changed (a reinstall or a data purge) and this agent still trusts the old one; {{count}} refused connections, the first {{when}}. Install it again.",
       "unavailable": "Not known just now",
-      "box": "Read by the box itself",
+      "box": "This box",
       "boxRow": {
-        "scan": "Not scanned: the box lists its own open ports",
-        "snmp": "Not needed: the box reads itself",
-        "agent": "Read by the box itself"
+        "scan": "Not needed",
+        "snmp": "Not needed",
+        "agent": "This box"
       },
-      "ignored": "Not read: the device is ignored"
+      "ignored": "Device ignored",
+      "offByHandHint": "Added by hand: nothing is sent to it until you turn this on.",
+      "certChangedHint": "Can't connect: the box's certificate changed (a reinstall or a data purge) and this agent still trusts the old one. Install it again."
     },
     "only": {
-      "passive": "Seen passively",
-      "manual": "Added by hand"
+      "passive": "Listening",
+      "manual": "Manual"
     },
     "moduleOff": {
-      "scan": "Active discovery is off.",
-      "snmp": "Active discovery is off.",
+      "scan": "Network scanning is off.",
+      "snmp": "Network scanning is off.",
       "agent": "The Agents module is off."
     },
     "action": {
@@ -100,7 +102,7 @@
       "firstNext": "On · first check in the next scan window",
       "checked": "On · last check {{when}}: nothing answered yet",
       "waiting": {
-        "off": "On · first check waits: active discovery is off",
+        "off": "On · first check waits: network scanning is off",
         "scope": "On · first check waits: the scan ranges are not confirmed",
         "outside": "On · first check waits: the device is outside the scan ranges"
       }
@@ -140,13 +142,15 @@
     }
   },
   "list": {
-    "title_one": "{{count}} device, {{pending}} not added yet",
-    "title_other": "{{count}} devices, {{pending}} not added yet",
+    "title_one": "{{count}} device, {{pending}} not added",
+    "title_other": "{{count}} devices, {{pending}} not added",
     "titleAllApproved_one": "{{count}} device, added",
     "titleAllApproved_other": "{{count}} devices, all added",
     "meta": "Open a device for each value's source and confidence.",
     "metaInfo": "New values are added; old values are never overwritten.",
-    "all": "All devices"
+    "all": "All devices",
+    "recent_one": "{{count}} seen in the last hour",
+    "recent_other": "{{count}} seen in the last hour"
   },
   "uncheckable": {
     "title": "Vedette cannot check this device yet",
@@ -164,8 +168,8 @@
   "tabs": {
     "label": "Device lists",
     "devices": "Devices",
-    "review": "To review",
-    "reviewBadge": "not added yet",
+    "review": "Not added",
+    "reviewBadge": "devices",
     "ignoredCount_one": "Ignored ({{count}})",
     "ignoredCount_other": "Ignored ({{count}})"
   },
@@ -182,11 +186,12 @@
     "neverSeenAdded": "Never seen on the network, added by hand {{when}}",
     "sources": "Sources",
     "device": "Make, model and OS",
-    "matched": "Matched software"
+    "matched": "Matched software",
+    "recent": "Seen in the last hour"
   },
   "table": {
     "caption": "Device list",
-    "emptyApproved": "No devices added yet. New devices wait under To review."
+    "emptyApproved": "No devices added yet. New devices wait under Not added."
   },
   "empty": {
     "title": "No devices yet",
@@ -202,8 +207,8 @@
   },
   "export": "Export CSV",
   "pending": {
-    "title_one": "{{count}} new device not added yet",
-    "title_other": "{{count}} new devices not added yet",
+    "title_one": "{{count}} new device not added",
+    "title_other": "{{count}} new devices not added",
     "titleNone": "No new devices waiting",
     "seenTitle_one": "Seen briefly: {{count}} device",
     "seenTitle_other": "Seen briefly: {{count}} devices",
@@ -244,7 +249,7 @@
   "delete": {
     "title": "Remove {{name}} from the list?",
     "body": "This removes it from Vedette's list only, not the real device.",
-    "comesBack": "Discovery keeps it out from now on: it is listed under Removed in To review, where you can let it come back.",
+    "comesBack": "Discovery keeps it out from now on: it is listed under Removed in Not added, where you can let it come back.",
     "comesBackPrivate": "It uses a private Wi-Fi address, which changes, so Vedette cannot recognise it: it shows up again as a new device.",
     "bodyInfo": "Vedette keeps what identified the device (its network card, or its address when it has no card), so no scan, network listener or Wazuh report adds it again. Installing an osquery agent on it brings it back; for a device known only by its address, so does adding a device by hand at that address. Ignore keeps a device in the list as known and not watched instead.",
     "agentTitle": "Its osquery agent still reports",
@@ -252,7 +257,7 @@
     "agentStopBody": "The agent's record goes, so its next report is refused and the device stays out. Its token is revoked too when it was made for this device alone; a token other machines use stays, and this machine cannot enrol with it again. To bring it back, run the install command on it again with a new token.",
     "agentKeep": "Remove only",
     "agentKeepBody": "The agent keeps running and adds the device back on its next report, within minutes.",
-    "agentStopAdmin": "Stopping an agent needs an administrator.",
+    "agentStopAdmin": "Stopping an agent needs an admin.",
     "confirm": "Remove from list",
     "done": "Removed {{name}}.",
     "findings_one": "This device has {{count}} finding; removing the device removes it too.",
@@ -262,13 +267,13 @@
   "removed": {
     "title_one": "Removed: {{count}} device kept out",
     "title_other": "Removed: {{count}} devices kept out",
-    "body": "Discovery keeps these out. Forget one to let it come back under To review when seen again.",
+    "body": "Discovery keeps these out. Forget one to let it come back under Not added when seen again.",
     "meta": "Removed {{when}} by {{by}}",
     "metaStopped": "Removed {{when}} by {{by}}, its agent stopped",
     "col": "Device",
     "forget": "Forget",
     "forgetLabel": "Forget the removal of {{name}}",
-    "forgetHint": "Let it come back under To review the next time Vedette sees it",
+    "forgetHint": "Let it come back under Not added the next time Vedette sees it",
     "forgotten": "{{name}} can come back now."
   },
   "add": {
@@ -387,15 +392,13 @@
     "model": "Model",
     "os": "OS or firmware",
     "notKnown": "Not known yet",
-    "overview": "General information",
     "kind": "Device type",
     "kindSaved": "Type changed to {{kind}}.",
-    "fragile": "Fragile device",
+    "fragile": "Fragile (one gentle scan only)",
     "fragileOn": "Marked as fragile.",
     "fragileOff": "Fragile mark removed.",
     "fragileOnHint": "Scanned gently once, then only listened to.",
     "fragileInfo": "Vedette scans a fragile device gently once when it first sees it, then only listens (unless regular scans are allowed below).",
-    "fragileOffHint": "Vedette may scan this device during the scan window.",
     "ip": "IP address",
     "mac": "MAC address",
     "firstSeen": "First seen",
@@ -423,18 +426,26 @@
       "services": "Services",
       "observations": "Observations",
       "softwareCount": "software",
-      "servicesCount": "open services"
+      "servicesCount": "open services",
+      "checks": "Sources and checks"
     },
-    "metaLine": "{{kind}}, last seen {{when}}",
-    "metaLineNeverSeen": "{{kind}}, added by hand {{when}}, never seen on the network"
+    "about": "About this device",
+    "scanTitle": "How Vedette scans it",
+    "firstFix_one": "First: {{fix}} · clears {{count}} CVE",
+    "firstFix_other": "First: {{fix}} · clears {{count}} CVEs",
+    "openFix": "Open the fix",
+    "summarySeen": "last seen {{when}}",
+    "summaryNeverSeen": "added by hand {{when}}, never seen on the network",
+    "noFindingsBody": "Nothing waits to be fixed on this device.",
+    "backToList": "Back to Devices"
   },
   "approval": {
-    "pending": "This device is not added yet",
+    "pending": "This device isn't added",
     "suspicious": "This device is marked unknown",
     "body": "Add it to your devices if you recognise it.",
     "bodyInfo": "Until then it is still tracked but stays in the waiting list.",
-    "quiet": "This device uses a private address and is not added yet",
-    "quietBody": "Phones and laptops change their private address, so this one waits under Seen briefly in To review while it shows nothing to look at. It moves up into To review if it opens a service or keeps coming back for more than a day. Add it to your devices if you recognise it."
+    "quiet": "This device uses a private address and isn't added",
+    "quietBody": "Phones and laptops change their private address, so this one waits under Seen briefly in Not added while it shows nothing to look at. It moves up into Not added if it opens a service or keeps coming back for more than a day. Add it to your devices if you recognise it."
   },
   "privateMac": {
     "note": "This device uses a private (randomised) MAC address.",
@@ -478,8 +489,8 @@
     "product": "Product",
     "version": "Version",
     "empty": "No open port seen yet",
-    "emptyBody": "The active sensor has not scanned this device yet.",
-    "emptyBodyInfo": "Check the scan window in Settings, Scanning, Safety, or press Check this device now under Last checks on the Overview tab to identify it at once.",
+    "emptyBody": "The network scanner hasn't scanned this device yet.",
+    "emptyBodyInfo": "Check the scan window in Scans, Scan policy, or press Check this device now under Last checks on the Overview tab to identify it at once.",
     "emptyFragile": "Fragile device: scanned gently once, then only listened to.",
     "emptyFragileInfo": "Set Regular scans on the Overview tab to allow them if you want it checked again.",
     "emptyBox": "The box lists the ports it listens on itself, every hour; none has come yet.",
@@ -567,19 +578,40 @@
     "scopeLink": "Scan scope",
     "forbiddenTitle": "Sensor and agents",
     "forbidden": "You do not have access to this page",
-    "forbiddenBody": "The {{role}} role is needed to change the sensor and agent tokens. Ask an administrator for access or to do it for you.",
+    "forbiddenBody": "The {{role}} role is needed to change the sensor and agent tokens. Ask an admin for access or to do it for you.",
     "tabs": {
       "label": "Parts of the setup",
       "sensor": "Sensor",
       "snmp": "SNMP",
       "agents": "Agents",
       "wazuh": "Wazuh"
+    },
+    "card": {
+      "off": "Off",
+      "sensor_one": "Listens on {{iface}}, {{count}} device seen",
+      "sensor_other": "Listens on {{iface}}, {{count}} devices seen",
+      "noInterface": "no card yet",
+      "sensorHint": "Learns devices by listening, without scanning.",
+      "reporting": "Reporting",
+      "quiet_one": "{{count}} quiet",
+      "quiet_other": "{{count}} quiet",
+      "notSetUp": "Not set up",
+      "agents_one": "{{count}} server enrolled",
+      "agents_other": "{{count}} servers enrolled",
+      "agentsHint": "Exact software of a server, from an agent on it.",
+      "wazuh": {
+        "never": "Connected",
+        "connected": "Connected",
+        "error": "Sync failed"
+      },
+      "notConnected": "Not connected",
+      "wazuhHint": "Agents and packages from your Wazuh server."
     }
   },
   "network": {
     "title": "LAN ranges",
     "description": "Internal network ranges Vedette may actively scan.",
-    "descriptionInfo": "The passive sensor still hears everything it can see.",
+    "descriptionInfo": "The network listener still hears everything it can see.",
     "rangeLabel": "Add a network range",
     "rangeHint": "CIDR with prefix length, for example 192.168.10.0/24.",
     "rangeHintInfo": "Internal addresses only: 10.x, 172.16 to 172.31, 192.168.x, 100.64 to 100.127. Other prefix lengths work too, for example 192.168.10.0/25.",
@@ -612,11 +644,11 @@
     "rangeList": "Ranges added"
   },
   "active": {
-    "title": "Active scanning",
+    "title": "Network scan",
     "description": "A light scan for open ports and versions, only in the ranges above.",
-    "descriptionInfo": "Automatic scans run inside the time window below; the first pass after active scanning is turned on runs at once, and Check this device now on a device identifies the devices you pick at once.",
-    "off": "Active scanning is off, so Vedette only listens passively. Turn on the Active sensor module to learn open ports and versions.",
-    "enabled": "Turn on active scanning",
+    "descriptionInfo": "Automatic scans run inside the time window below; the first pass after network scanning is turned on runs at once, and Check this device now on a device identifies the devices you pick at once.",
+    "off": "Network scanning is off, so Vedette only listens. Turn on the Network scanner module to learn open ports and versions.",
+    "enabled": "Turn on network scanning",
     "days": "Days it may scan",
     "day": {
       "1": "Monday",
@@ -647,7 +679,7 @@
     "removeExclusion": "Remove exclusion {{value}}",
     "noExclusions": "No exclusions.",
     "badExclusion": "Enter one IP (192.168.10.10) or a valid range (192.168.10.0/28, where the address part is the first address of the range).",
-    "safety": "Active scanning only probes ports and reads versions. No exploitation, no denial of service.",
+    "safety": "Network scans only check ports and read versions. No exploitation, no denial of service.",
     "exclusionsList": "Excluded devices and ranges"
   },
   "fragile": {
@@ -662,7 +694,7 @@
     "title": "Confirm the scope",
     "confirm": "I confirm these network ranges belong to my company and I am allowed to scan them.",
     "confirmedAt": "Confirmed by {{who}} on {{when}}.",
-    "notConfirmed": "Not confirmed yet. Active scanning can only be saved after you confirm the ranges.",
+    "notConfirmed": "Not confirmed yet. Network scanning can only be saved after you confirm the ranges.",
     "asIs": "Vedette is provided as is. Its authors are not responsible for how you use it, including scanning.",
     "rangesChanged": "You added or changed ranges. Tick to confirm before saving.",
     "willConfirm": "Will be recorded as confirmed by you when you save."
@@ -674,7 +706,7 @@
     "descriptionNoSpanInfo": "It hears DHCP, ARP, mDNS, SSDP and LLDP. It listens on the box's management port, set in Settings → Box network.",
     "descriptionContainerNoSpanInfo": "It hears DHCP, ARP, mDNS, SSDP and LLDP. On this container-only install you choose the card it listens on here with Configure.",
     "descriptionContainerInfo": "It hears DHCP, ARP, mDNS, SSDP and LLDP. On this container-only install you choose the card it listens on, and the SPAN card, here with Configure.",
-    "off": "The passive sensor is off, so Vedette does not discover new devices by itself. Devices you add manually still work.",
+    "off": "The network listener is off, so Vedette doesn't discover new devices by itself. Devices you add manually still work.",
     "caption": "Sensors on this box",
     "col": {
       "name": "Sensor",
@@ -693,7 +725,7 @@
     "startHint": "Start it with compose.sensors.yaml on this machine.",
     "startingHint": "The box is starting the sensor (after setup or after you turned it on). This can take a few minutes; the row updates by itself.",
     "notStartedHint": "The box could not get the sensor running.",
-    "notStartedHintInfo": "Turn Passive sensor off and on in Settings → Modules to try again now; on the box, journalctl -u vedette-sensor and journalctl -u vedette-core say why.",
+    "notStartedHintInfo": "Turn Network listener off and on in Settings → Modules to try again now; on the box, journalctl -u vedette-sensor and journalctl -u vedette-core say why.",
     "capture": {
       "label": "Capture",
       "notCapturing": "Reporting, not capturing",
@@ -776,7 +808,7 @@
       "reporting": "Reporting",
       "quiet": "Quiet",
       "never_reported": "Never reported",
-      "replaced": "Replaced by a newer agent"
+      "replaced": "Replaced"
     },
     "machines": {
       "title": "Machines with an agent",
@@ -836,7 +868,7 @@
     },
     "title": "Agents on servers",
     "description": "An agent tells Vedette exactly which software runs on a server.",
-    "descriptionInfo": "With an agent, alerts say \"confirmed\" instead of \"suspected\".",
+    "descriptionInfo": "With an agent, findings are confirmed instead of unconfirmed.",
     "recommendation": "Use osquery on your Linux and Windows PCs and servers. Already run Wazuh? Connect its API instead.",
     "serverOnly": "Vedette supports Linux and Windows, on PCs and servers. macOS is not supported yet.",
     "boxAddress": {
@@ -845,7 +877,7 @@
       "container": "It is the first name in VEDETTE_HOSTS.",
       "otherHost": "You opened Vedette at {{here}}, but agents will use {{box}}."
     },
-    "off": "Agent intake is off. Turn this module on to create osquery tokens and connect Wazuh.",
+    "off": "Agents is off. Turn this module on to create osquery tokens and connect Wazuh.",
     "osquery": {
       "introInfo": "Each machine reports its operating system and installed packages (and Windows hotfixes). osquery changes nothing on the machine."
     },
@@ -936,7 +968,7 @@
       "linux": "Linux",
       "windows": "Windows",
       "detected": "Operating system: {{os}}, as this device reports it.",
-      "change": "Not right? Choose another",
+      "change": "Choose another platform",
       "pick": "Choose the operating system of the machine to get its install command."
     },
     "install": {
@@ -966,7 +998,7 @@
       "queriesBodyInfo": "Packages differ per distribution, so each machine runs only the ones that fit it. The interfaces query reports the machine's IPv4 addresses and MAC addresses so Vedette can match it to the right device. In its first hour after enrolling, a machine runs every minute each query whose answer Vedette has not received yet, so its operating system and packages show within a few minutes; it then follows the intervals below.",
       "queriesBodyInfo2": "Vedette adds the machine to your devices, because whoever made the token vouched for it, and sets its type from its operating system (Windows Server and Linux: Server; other Windows and macOS: PC) unless a person has chosen one.",
       "linuxUninstallLabel": "Linux: remove osquery (run as root)",
-      "windowsUninstallLabel": "Windows: remove osquery (PowerShell as administrator)"
+      "windowsUninstallLabel": "Windows: remove osquery (PowerShell as Administrator)"
     },
     "download": {
       "title": "Or download the package",
@@ -1005,7 +1037,7 @@
         "service": "Install and start the osqueryd service"
       }
     },
-    "fingerprint": "The downloads in the manual steps use -k, because the box certificate is not trusted yet: the package is installed only when its SHA-256 matches the value on this page, and the certificate step prints its fingerprint for you to compare with the one from your Vedette administrator. osquery verifies the certificate on every later request.",
+    "fingerprint": "The downloads in the manual steps use -k, because the box certificate is not trusted yet: the package is installed only when its SHA-256 matches the value on this page, and the certificate step prints its fingerprint for you to compare with the one from your Vedette admin. osquery verifies the certificate on every later request.",
     "ownPaths": "The /api/v1/install/… and /api/v1/intake/… paths are Vedette's own. Everything else follows the osquery and Wazuh documentation.",
     "wazuh": {
       "title": "Wazuh",
@@ -1020,7 +1052,7 @@
       "disconnected": "Wazuh disconnected.",
       "statusLabel": "Status",
       "status": {
-        "never": "Connected, waiting for the first sync",
+        "never": "Connected",
         "connected": "Connected",
         "error": "Last sync failed"
       },
@@ -1119,7 +1151,7 @@
   },
   "addDialog": {
     "body": "Pick how Vedette learns about the device.",
-    "bodyInfo": "Use several at once on the same device: an agent's values win over SNMP, SNMP over a scan, a scan over passive listening. Devices on your LAN are also found by themselves and wait under To review.",
+    "bodyInfo": "Use several at once on the same device: an agent's values win over SNMP, SNMP over a network scan, a scan over listening. Devices on your LAN are also found by themselves and wait under Not added.",
     "method": "How to add it",
     "adminOnly": "Admin only",
     "name": {
@@ -1146,7 +1178,7 @@
     "info": {
       "manual": "Name the device by its IP address or host name and pick the product it runs, in three clicks. Vedette alerts you when an actively exploited vulnerability matches it. A device you add yourself is never scanned.",
       "snmp": "Vedette reads a device's maker, model and firmware with read-only SNMP questions in every scan window. Enter its address and its community or v3 user here; the device is added with SNMP on. You can change them later on the device's own page.",
-      "osquery": "Create a token, then run one command on the server. osquery reports installed software with exact versions, so alerts say confirmed instead of suspected.",
+      "osquery": "Create a token, then run one command on the server. osquery reports installed software with exact versions, so findings are confirmed instead of unconfirmed.",
       "wazuh": "Vedette reads the agents and packages of your Wazuh server through its read-only API. Nothing is installed on the machines.",
       "csv": "Columns name, ip, product, version and kind; up to 500 rows. Wrong rows are reported by line, correct rows are still added."
     },
@@ -1180,9 +1212,9 @@
     },
     "moduleOff": "Module is off: turn it on here",
     "needs": {
-      "snmp": "SNMP reads run in the Active sensor module, which is off.",
-      "osquery": "osquery reports arrive through the Agent intake module, which is off.",
-      "wazuh": "Wazuh is read through the Agent intake module, which is off."
+      "snmp": "SNMP reads run in the Network scanner module, which is off.",
+      "osquery": "osquery reports arrive through the Agents module, which is off.",
+      "wazuh": "Wazuh is read through the Agents module, which is off."
     }
   },
   "search": {
@@ -1197,11 +1229,11 @@
       "findings": "Has findings",
       "same": "Possibly the same",
       "exploited": "Exploited",
-      "update": "Update recommended"
+      "update": "No known exploit"
     },
     "shownOf_one": "{{shown}} of {{count}} device shown",
     "shownOf_other": "{{shown}} of {{count}} devices shown",
-    "pending": "{{count}} not added yet",
+    "pending": "{{count}} not added",
     "clear": "Clear filters",
     "none": "No devices match.",
     "softwareWaiting": "Looking for this software…",
@@ -1214,7 +1246,7 @@
       "suspicious": "Marked unknown",
       "approved": "Added recently",
       "possible": "Possibly the same device",
-      "risk": "Risk: exploited findings or an update recommended"
+      "risk": "Risk: exploited findings or no known exploit"
     },
     "source": {
       "snmp": "SNMP",
@@ -1248,7 +1280,7 @@
     },
     "risk": {
       "exploited": "Exploited findings",
-      "update": "Update recommended",
+      "update": "No known exploit",
       "none": "No risk mark"
     }
   },
@@ -1297,15 +1329,15 @@
     "edit": "Edit {{name}}",
     "approve": "Add {{ip}} and read it",
     "approved": "Added {{ip}}. Reading it now.",
-    "scopeWhy": "An administrator adds it to the scan scope.",
+    "scopeWhy": "An admin adds it to the scan scope.",
     "scope": "Open the scan scope",
     "confirmScope": "Confirm the scan scope",
-    "scanningWhy": "Active scanning is off, so the box sends nothing to devices.",
-    "scanning": "Turn on active scanning in Scope",
+    "scanningWhy": "Network scanning is off, so the box sends nothing to devices.",
+    "scanning": "Turn on network scanning in Scope",
     "neverWhy": "This device is set to Never scan.",
     "never": "Change it on the device page",
-    "notListedWhy": "Vedette has not found this address yet. The next scan or the sensor finds it; add it under To review, then read it here.",
-    "notListed": "Open To review",
+    "notListedWhy": "Vedette hasn't found this address yet. The next scan or the listener finds it; add it under Not added, then read it here.",
+    "notListed": "Open Not added",
     "publicWhy": "{{ip}} is a public address: Vedette only reads devices inside your own network.",
     "excluded": "Change the exclusions in Scope",
     "turnSnmpOn": "Turn SNMP on for {{ip}} and read it",
@@ -1341,7 +1373,7 @@
     "keepHint": "Picked for you: the one with an agent, the one you added, a name or the most findings.",
     "suggested": "Suggested",
     "approved": "Added",
-    "pending": "Not added yet",
+    "pending": "Not added",
     "ignored": "Ignored",
     "agent": "Agent",
     "addressMore_one": "and {{count}} more address",
@@ -1444,7 +1476,7 @@
     "none": "No address known",
     "noneBody": "Nothing has seen this device on the network yet.",
     "split": "Split off",
-    "splitLabel": "Split {{address}} off",
+    "splitLabel": "Split off {{address}}",
     "blockAgent": "The agent reports from this address: it stays with the agent's machine.",
     "blockOnly": "The only address of this device.",
     "blockBox": "The Vedette box's own address: the box is always its own device.",
@@ -1464,7 +1496,7 @@
     "titleMany_other": "Possibly the same device as one of {{count}} other devices",
     "info": "Vedette could not be sure these rows are one machine: phones and laptops change their private Wi-Fi address, and many share a name such as \"iPhone\". Merge keeps one device with its approval, notes and findings, and moves the other one's addresses, software and findings to it. Keep separate means Vedette will not ask again for these two. Two machines that agents or hardware MAC addresses tell apart are never offered.",
     "stateApproved": "{{name}} is added, last seen {{when}}",
-    "statePending": "{{name}} is not added yet, last seen {{when}}",
+    "statePending": "{{name}} isn't added, last seen {{when}}",
     "stateNeverSeen": "{{name}} was added by hand {{when}} and never seen on the network",
     "merge": "Merge",
     "mergeWith": "Merge with {{name}}",
@@ -1488,25 +1520,26 @@
   },
   "risk": {
     "findingsAria": "open its findings with this status",
-    "inputAria": "Vedette cannot decide some CVEs of this device: open its CVEs not decided",
+    "inputAria": "Vedette can't decide some CVEs of this device: open its maybe-affected CVEs",
     "column": "Risk",
     "chipExploited": "Exploited",
-    "chipUpdate": "Update recommended",
+    "chipUpdate": "No known exploit",
     "info": "Red: the device has open findings, CVEs that are being exploited. Amber: none of those, but a recommended update fixes a CVE likely to be exploited (EPSS 10% or more) or of high or critical severity (CVSS 7 or more). No mark: neither.",
     "unavailable": "Risk marks could not be read just now, so none are shown and the risk filter is not applied. Findings still lists what to fix.",
-    "unavailableOne": "Risk mark not available right now."
+    "unavailableOne": "Risk mark not available right now.",
+    "none": "Nothing open"
   },
   "ignore": {
     "title": "Ignore {{name}}?",
     "body": "For a device that needs no watching, such as a staff phone. Vedette stops watching it:",
-    "bodyInfo": "Vedette keeps it in its list, so it is the same device when it is seen again. Stop ignoring it and it comes back to To review, and the findings Ignore closed reopen.",
-    "review": "It leaves To review and sends no new-device alert.",
+    "bodyInfo": "Vedette keeps it in its list, so it is the same device when it is seen again. Stop ignoring it and it comes back to Not added, and the findings Ignore closed reopen.",
+    "review": "It leaves Not added and sends no new-device alert.",
     "scans": "Vedette stops scanning it and reading it over SNMP.",
     "findings": "Its open findings are closed as not relevant, with the reason \"device ignored\", and it is no longer checked for exploited vulnerabilities. Findings you already settled keep their status.",
     "noFindings": "It is no longer checked for exploited vulnerabilities.",
     "stillTitle": "You are still alerted",
     "still": "when it touches a trap or the intrusion detection reports it: a staff phone probing your network is exactly what you need to hear about.",
-    "privateMac": "It uses a private Wi-Fi address ({{mac}}): when that changes, it comes back in To review as a new device you can ignore again.",
+    "privateMac": "It uses a private Wi-Fi address ({{mac}}): when that changes, it comes back in Not added as a new device you can ignore again.",
     "undo": "You can stop ignoring it at any time under Devices → Ignored or on its page.",
     "confirm": "Ignore device"
   },
@@ -1514,7 +1547,7 @@
     "title": "This device is ignored",
     "body": "Ignored {{when}}. Vedette does not scan it, read it over SNMP, alert about it as a new device or check it for exploited vulnerabilities; its open findings were closed. A trap hit or an intrusion alert from it still reaches you.",
     "stop": "Stop ignoring",
-    "undone": "{{name}} is back in To review.",
+    "undone": "{{name}} is back in Not added.",
     "since": "Ignored {{when}}.",
     "listTitle": "Ignored devices",
     "description": "Devices you said need no watching, such as staff phones.",
@@ -1531,7 +1564,7 @@
     "state": {
       "working": "Working",
       "not_answering": "Not answering",
-      "waiting": "Waiting for the first read",
+      "waiting": "No read yet",
       "not_set_up": "Not set up"
     },
     "notSetUpBody": "Set up SNMP to read this device's maker, model, serial number and firmware. Switches, routers, firewalls, printers and UPS usually answer.",
@@ -1600,7 +1633,7 @@
         "secret_lost": "Enter it again",
         "turnOn": "Turn SNMP on",
         "approve": "Add device",
-        "scanning": "Open Settings, Scanning"
+        "scanning": "Open Scans"
       }
     },
     "removeTitle": "Remove SNMP from {{name}}?",

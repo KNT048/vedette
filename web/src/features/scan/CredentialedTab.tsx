@@ -12,7 +12,8 @@ import { Chip } from '@/components/common/StatusChip'
 import { BusyNote } from '@/components/common/BusyNote'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter } from '@/components/ui/dialog'
-import { Field, Input, Select, Textarea } from '@/components/ui/input'
+import { Field, Input, Textarea } from '@/components/ui/input'
+import { Combobox } from '@/components/ui/combobox'
 import { fmtDateTime } from '@/lib/format'
 import { useCan } from '@/lib/session'
 import { useAddCred, useCreds, useDelCred, useTargets, useTestCred } from './api'
@@ -74,10 +75,8 @@ function AddForm({ options, onDone }: { options: ScanTarget[]; onDone: () => voi
     <form onSubmit={submit} className="grid gap-4" noValidate>
       <div className="grid gap-4 sm:grid-cols-[1fr_100px]">
         <Field htmlFor="cr-host" label={t('cred.host')}>
-          <Select id="cr-host" value={asset} onChange={(e) => setAsset(e.target.value)} disabled={!can}>
-            <option value="">{t('cred.hostPlaceholder')}</option>
-            {options.map((o) => <option key={o.id} value={o.id}>{o.label} ({o.ip})</option>)}
-          </Select>
+          <Combobox id="cr-host" value={asset} onChange={setAsset} disabled={!can} placeholder={t('cred.hostPlaceholder')} listLabel={t('common:combobox.servers')}
+            options={options.map((o) => ({ value: o.id, label: o.label, hint: o.ip }))} />
         </Field>
         <Field htmlFor="cr-port" label={t('cred.port')}><Input id="cr-port" inputMode="numeric" value={port} onChange={(e) => setPort(e.target.value)} disabled={!can} /></Field>
         <Field htmlFor="cr-user" label={t('cred.user')}><Input id="cr-user" value={user} onChange={(e) => setUser(e.target.value)} disabled={!can} autoComplete="off" spellCheck={false} /></Field>

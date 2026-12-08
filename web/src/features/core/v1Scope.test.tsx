@@ -12,13 +12,13 @@ const setModule = (id: string, enabled: boolean) => modulesStore.update((l) => l
 const mainNav = () => screen.getByRole('navigation', { name: 'Main navigation' })
 const settingsNav = () => screen.getByRole('navigation', { name: 'Settings sections' })
 const LEAVING = 'This feature is not part of this release. Its settings are kept and shown read-only.'
-const BADGE = 'Not in this release'
+const BADGE = 'Not in release' // the chip is short everywhere; the full sentence is its hover text
 const NAV_BADGE = 'Not in release' // the sidebar shows the short form; the full text is its tooltip
 
 describe('preview modules (#818)', () => {
   it('a preview module that is on has a Preview badge on its Settings → Modules row only, none in the nav or its page header; a v1 module has none', async () => {
     renderApp('/honeypot')
-    const traps = await within(await screen.findByRole('navigation', { name: 'Main navigation' })).findByRole('link', { name: 'Internal traps' })
+    const traps = await within(await screen.findByRole('navigation', { name: 'Main navigation' })).findByRole('link', { name: 'Traps' })
     expect(within(traps).queryByText('Preview')).toBeNull() // the menus carry no Preview word
     expect(await mainNavLink(/^Devices( \d+ to review)?$/)).toBeInTheDocument() // v1: no Preview badge in its name (a count may follow)
     const header = (await screen.findByRole('heading', { level: 1 })).closest('header')!
@@ -28,12 +28,12 @@ describe('preview modules (#818)', () => {
 
   it('Settings → Modules: the preview row has the badge, a v1 row has none', async () => {
     renderApp('/settings/modules')
-    const traps = (await screen.findByRole('switch', { name: 'Turn off module Internal traps' })).closest('tr')!
+    const traps = (await screen.findByRole('switch', { name: 'Turn off module Traps' })).closest('li')!
     expect(within(traps).getByText('Preview')).toBeInTheDocument()
     expect(within(traps).queryByText(/v1/)).toBeNull()
-    const devices = screen.getByRole('switch', { name: 'Turn off module Inventory' }).closest('tr')!
+    const devices = screen.getByRole('switch', { name: 'Turn off module Inventory' }).closest('li')!
     expect(within(devices).queryByText('Preview')).toBeNull()
-    expect(within(screen.getByRole('switch', { name: /module Vulnerability scan$/ }).closest('tr')!).getByText('Preview')).toBeInTheDocument()
+    expect(within(screen.getByRole('switch', { name: /module Safe checks$/ }).closest('li')!).getByText('Preview')).toBeInTheDocument()
     await expectNoA11yViolations()
   })
 })
@@ -43,7 +43,7 @@ describe('modules that are not part of this release', () => {
     setModule('response', false) // mcp-server, auth-oidc and scan-credentialed are off in the mock already
     const u = userEvent.setup()
     renderApp('/settings/modules')
-    await screen.findByRole('switch', { name: 'Turn off module Internal traps' })
+    await screen.findByRole('switch', { name: 'Turn off module Traps' })
     for (const n of ['AI response', 'MCP server', 'SSO sign-in', 'Credentialed scan']) expect(screen.queryByText(n)).toBeNull()
     expect(within(mainNav()).queryByRole('link', { name: /Response/ })).toBeNull()
     expect(within(settingsNav()).queryByRole('link', { name: /AI response/ })).toBeNull()
@@ -75,12 +75,12 @@ describe('modules that are not part of this release', () => {
   it('on (a box that turned it on earlier): shown read-only with its note; the only action is turning it off, then it is gone', async () => {
     const u = userEvent.setup()
     renderApp('/settings/modules') // response is on in the mock
-    const row = (await screen.findByRole('switch', { name: 'Turn off module AI response' })).closest('tr')!
+    const row = (await screen.findByRole('switch', { name: 'Turn off module AI response' })).closest('li')!
     expect(within(row).getByText(BADGE)).toBeInTheDocument()
     expect(within(row).getByText(LEAVING)).toBeInTheDocument()
     const nav = await mainNavLink(`Response ${NAV_BADGE}`)
     expect(nav).toHaveAttribute('href', '/response')
-    expect(within(settingsNav()).getByRole('link', { name: 'AI response (high risk)' })).toBeInTheDocument()
+    expect(within(settingsNav()).getByRole('link', { name: 'AI response' })).toBeInTheDocument()
 
     await u.click(within(row).getByRole('switch', { name: 'Turn off module AI response' }))
     const dlg = await screen.findByRole('dialog', { name: 'Turn off AI response?' })
@@ -130,7 +130,7 @@ describe('setup bundles turn on v1 modules only', () => {
     await u.click(screen.getByRole('button', { name: 'Continue' }))
     await u.type(await screen.findByLabelText('Setup code'), MOCK_SETUP_CODE)
     await u.type(screen.getByLabelText('Organization name'), 'ABC Company')
-    await u.type(screen.getByLabelText('Administrator name'), 'Lan')
+    await u.type(screen.getByLabelText('Admin name'), 'Lan')
     await u.type(screen.getByLabelText('Sign-in email'), 'lan@abc.example')
     await u.type(screen.getByLabelText('Password'), 'a long enough sentence')
     await u.type(screen.getByLabelText('Repeat password'), 'a long enough sentence')
@@ -142,10 +142,10 @@ describe('setup bundles turn on v1 modules only', () => {
     await u.click(screen.getByRole('button', { name: 'Continue' }))
     const small = (await screen.findByRole('radio', { name: /Small business/ })).closest('div')!
     const mid = screen.getByRole('radio', { name: /Mid-size business/ }).closest('div')!
-    for (const box of [small, mid]) for (const name of [/Internal traps/, /Reports/, /Vulnerability scan/, /Logs/, /AI assistant/]) expect(within(box).queryByText(name)).toBeNull()
+    for (const box of [small, mid]) for (const name of [/Traps/, /Reports/, /Safe checks/, /Logs/, /\bAI\b/]) expect(within(box).queryByText(name)).toBeNull()
     expect(within(mid).getByText(/External exposure/)).toBeInTheDocument()
     await u.click(screen.getByRole('radio', { name: /Custom/ }))
-    expect(await screen.findByRole('checkbox', { name: /^Internal traps Preview/ })).not.toBeChecked()
+    expect(await screen.findByRole('checkbox', { name: /^Traps Preview/ })).not.toBeChecked()
     for (const hidden of [/AI response/, /MCP server/, /SSO sign-in/, /Credentialed scan/]) expect(screen.queryByRole('checkbox', { name: hidden })).toBeNull()
     await u.click(screen.getByRole('radio', { name: /Small business/ }))
     await u.click(screen.getByRole('button', { name: 'Finish setup' }))
@@ -250,8 +250,8 @@ describe('every entry point is gone, and old links land on a plain page', () => 
     setModule('response', false)
     renderApp('/settings/ai')
     const table = await screen.findByRole('table', { name: 'AI job routing' })
-    expect(within(table).getByLabelText('Primary profile for Log summaries')).toBeInTheDocument()
-    expect(within(table).queryByLabelText('Primary profile for Response plans')).toBeNull()
+    expect(within(table).getByLabelText('Primary model for Log summaries')).toBeInTheDocument()
+    expect(within(table).queryByLabelText('Primary model for Response plans')).toBeNull()
   })
 
   it('off: the log download has no response log', async () => {
@@ -276,9 +276,9 @@ describe('every entry point is gone, and old links land on a plain page', () => 
     expect(screen.queryByRole('region', { name: 'Respond to this incident' })).toBeNull()
   })
 
-  it('the credentialed scan has no tab; its old link opens the first tab', async () => {
-    renderApp('/settings/scanning?tab=credentialed')
-    expect(await screen.findByRole('tab', { name: 'Engines', selected: true })).toBeInTheDocument()
+  it('the credentialed scan has no tab; its old link opens the engines (Advanced)', async () => {
+    renderApp('/scans?tab=credentialed')
+    expect(await screen.findByRole('tab', { name: 'Advanced', selected: true })).toBeInTheDocument()
     expect(screen.queryByRole('tab', { name: 'Credentialed scan' })).toBeNull()
   })
 

@@ -111,19 +111,19 @@ function LanButton({ targets, label, variant = 'primary', size, className, showP
             {/* a sweep that waits says for what (the box's own line: the run in its way and when it starts) */}
             {sweeping?.queued && sweeping.progress?.message ? <span>{sweeping.progress.message}</span> : null}
             {admin && needsScope ? <ScopeButton /> : null}
-            {admin && !needsScope && disc && !disc.enabled ? <Link to="/settings/scanning?tab=engines#engine-nmap-discovery-switch" className="text-accent underline underline-offset-4">{t('scanNow.turnOnDiscovery')}</Link> : null}
+            {admin && !needsScope && disc && !disc.enabled ? <Link to="/scans?tab=engines#engine-nmap-discovery-switch" className="text-accent underline underline-offset-4">{t('scanNow.turnOnDiscovery')}</Link> : null}
             {/* the run in the way opens from the button's own place; a row of a list (showProgress off) leaves it to the page, so a
                 list never repeats the same link on every row */}
-            {sweeping && showProgress ? <Link to={runHref(sweeping.id)} className="text-accent underline-offset-4 hover:underline">{t('scanNow.openRun')}</Link> : null}
+            {sweeping && showProgress ? <Link to={runHref(sweeping.id)} className="link">{t('scanNow.openRun')}</Link> : null}
           </span>
         ) : null}
       </div>
-      {finished ? <p role="status" className="text-meta text-muted">{t('scanNow.finished')} <Link to={targets === 'lan' || ids.length !== 1 ? '/devices' : `/devices/${encodeURIComponent(ids[0]!)}`} className="text-accent underline-offset-4 hover:underline">{t(targets === 'lan' || ids.length !== 1 ? 'scanNow.seeDevices' : 'scanNow.seeDevice')}</Link></p> : null}
+      {finished ? <p role="status" className="text-meta text-muted">{t('scanNow.finished')} <Link to={targets === 'lan' || ids.length !== 1 ? '/devices' : `/devices/${encodeURIComponent(ids[0]!)}`} className="link">{t(targets === 'lan' || ids.length !== 1 ? 'scanNow.seeDevices' : 'scanNow.seeDevice')}</Link></p> : null}
       {ours && showProgress ? (
         <Card className="grid gap-2">
           <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
             <span className="font-medium">{ours.label}</span>
-            <Link to={runHref(ours.id)} className="text-meta text-accent underline-offset-4 hover:underline">{t('scanNow.openRun')}</Link>
+            <Link to={runHref(ours.id)} className="text-meta link">{t('scanNow.openRun')}</Link>
           </div>
           {/* not started yet: the line of what it waits for and when it starts, no step, bar, clock or last report */}
           {ours.queued ? <p className="text-meta text-muted">{ours.progress?.message ?? t('scanNow.queued')}</p> : <JobProgress progress={ours.progress} />}

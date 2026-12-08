@@ -8,7 +8,8 @@ import { QueryState } from '@/components/common/States'
 import { Chip, type Tone } from '@/components/common/StatusChip'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
-import { Field, Select, Input } from '@/components/ui/input'
+import { Field, Select } from '@/components/ui/input'
+import { DateField } from '@/components/ui/date-field'
 import { fmtDateTime, fmtNumber } from '@/lib/format'
 import { useCan } from '@/lib/session'
 import { useScope } from '@/lib/v1'
@@ -26,7 +27,7 @@ export default function ActivityPanel() {
   const { t } = useTranslation('ai')
   const [f, setF] = useState<ActivityFilter>({ job: '', result: '', from: '', to: '' })
   const [open, setOpen] = useState<ActivityEntry | null>(null)
-  const admin = useCan('admin') // the retention is set in Settings, AI assistant (administrators)
+  const admin = useCan('admin') // the retention is set in Settings, AI (admins)
   const list = useActivity(f)
   const verify = useVerifyChain()
   const v = verify.data
@@ -58,8 +59,8 @@ export default function ActivityPanel() {
               {RESULTS.map((r) => <option key={r} value={r}>{t(`activity.result.${r}`)}</option>)}
             </Select>
           </Field>
-          <Field label={t('activity.filter.from')} htmlFor="act-from"><Input id="act-from" type="date" value={f.from} onChange={(e) => setF({ ...f, from: e.target.value })} /></Field>
-          <Field label={t('activity.filter.to')} htmlFor="act-to"><Input id="act-to" type="date" value={f.to} onChange={(e) => setF({ ...f, to: e.target.value })} /></Field>
+          <Field label={t('activity.filter.from')} htmlFor="act-from"><DateField id="act-from" className="w-full" placeholder={t('activity.filter.anyDay')} value={f.from ?? ''} max={f.to || undefined} onChange={(v) => setF({ ...f, from: v })} /></Field>
+          <Field label={t('activity.filter.to')} htmlFor="act-to"><DateField id="act-to" className="w-full" placeholder={t('activity.filter.anyDay')} value={f.to ?? ''} min={f.from || undefined} onChange={(v) => setF({ ...f, to: v })} /></Field>
         </div>
         <QueryState query={list}>
           {(r) => <DataTable<ActivityEntry> urlKey="ai-activity" caption={t('activity.caption')} data={r.items} columns={cols} initialSort={[{ id: 'ts', desc: true }]} empty={t('activity.empty')} pageSize={20}
@@ -77,7 +78,7 @@ export default function ActivityPanel() {
 function Detail({ e, job }: { e: ActivityEntry; job: string }) {
   const { t } = useTranslation('ai')
   const respond = useScope('response') !== 'hidden' // No link into a module this build does not offer
-  const admin = useCan('admin') // Settings, Data (the log download) is the administrator's
+  const admin = useCan('admin') // Settings, Data (the log download) is the admin's
   const row = (k: string, v: React.ReactNode) => <div className="grid gap-0.5 sm:grid-cols-[9rem_minmax(0,1fr)]"><dt className="text-muted">{k}</dt><dd className="min-w-0 break-words">{v}</dd></div>
   const mono = (s: string) => <code className="break-all font-mono text-caption">{s}</code>
   return (

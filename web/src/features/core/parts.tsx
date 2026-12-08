@@ -1,5 +1,8 @@
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
+import type { ReactNode } from 'react'
+import { SaveBar } from '@/components/common/SettingsLayout'
+import { Button } from '@/components/ui/button'
 import { Notice } from '@/components/common/PageHeader'
 import { InfoTip } from '@/components/common/InfoTip'
 import { ApiError } from '@/lib/api'
@@ -44,5 +47,21 @@ export function Band({ n, title, desc, info, actions, id }: { n?: string; title:
       </div>
       {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
     </div>
+  )
+}
+
+/** The save bar of a settings form: it appears only while the form has changes, sticks to the bottom of the view, and holds Discard
+ *  and Save (a submit button of the form around it). `blocked` says why Save cannot run yet. */
+export function FormSaveBar({ dirty, busy, onDiscard, blocked, saveLabel, disabled, title }: {
+  dirty: boolean; busy: boolean; onDiscard: () => void; blocked?: ReactNode; saveLabel?: string; disabled?: boolean; title?: string
+}) {
+  const { t } = useTranslation('core')
+  if (!dirty) return null
+  return (
+    <SaveBar dirty status={blocked ? <span className="text-danger">{blocked}</span> : t('form.unsaved')}
+      actions={<>
+        <Button onClick={onDiscard}>{t('form.discard')}</Button>
+        <Button type="submit" variant="primary" disabled={disabled || !!blocked} title={title} busy={busy} busyLabel={t('common:busy.saving')}>{saveLabel ?? t('common:save')}</Button>
+      </>} />
   )
 }

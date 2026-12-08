@@ -339,7 +339,7 @@ func TestResearchWorker_ATimedOutLineBacksOff(t *testing.T) {
 func TestResearchWorker_ARaisedBudgetResumesAtOnce(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		e, fc, cves := manyQuill(t, 4)
-		fc.stop = &CheckStop{Reason: "The monthly budget of the AI profile Quick is used up."}
+		fc.stop = &CheckStop{Reason: "The monthly budget of the AI model Quick is used up."}
 		stop := startWorker(t, e)
 		defer stop()
 		synctest.Wait()

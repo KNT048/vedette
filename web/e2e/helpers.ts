@@ -64,10 +64,18 @@ export async function startClean(page: Page, org = 'Acme Test Ltd') {
   await page.getByRole('button', { name: 'Continue' }).click()
   await page.getByLabel('Setup code', { exact: true }).fill('setup-code-demo') // The code the mock accepts
   await page.getByLabel('Organization name', { exact: true }).fill(org)
-  await page.getByLabel('Administrator name', { exact: true }).fill('Alex Admin')
+  await page.getByLabel('Admin name', { exact: true }).fill('Alex Admin')
   await page.getByLabel('Sign-in email', { exact: true }).fill('admin@acme.example')
   await page.getByLabel('Password', { exact: true }).fill('a-long-password-123')
   await page.getByLabel('Repeat password', { exact: true }).fill('a-long-password-123')
+}
+
+/** The last steps of the first-run setup: Finish setup on the Modules step, skip the optional extras, go in while the first load
+ *  of the threat data runs in the background. Lands on Home. */
+export async function finishSetup(page: Page) {
+  await page.getByRole('button', { name: 'Finish setup' }).click()
+  await page.getByRole('button', { name: 'Skip for now' }).click()
+  await page.getByRole('button', { name: /^Go in now/ }).click()
 }
 
 /** Take a screenshot to look at by eye; the qa-shots/ folder is not committed. */
@@ -76,7 +84,7 @@ export async function shot(page: Page, mod: string, name: string) {
 }
 
 /** A setup bundle turns on v1 modules only. A spec that needs a preview module turns it on as a
- *  customer does, from its own row in Settings → Modules (names as listed there, e.g. 'Vulnerability scan', 'Internal traps',
+ *  customer does, from its own row in Settings → Modules (names as listed there, e.g. 'Safe checks', 'Traps',
  *  'Logs', 'AI assistant', 'Reports'); a dependency dialog is accepted. */
 export async function turnOnModules(page: Page, names: string[]) {
   await page.goto('/settings/modules')
@@ -92,4 +100,4 @@ export async function turnOnModules(page: Page, names: string[]) {
 }
 
 /** Every preview module (scan, honeypot, logs, ai, reports): what the mid-size bundle used to turn on. */
-export const PREVIEW_NAMES = ['Vulnerability scan', 'Internal traps', 'Logs', 'AI assistant', 'Reports']
+export const PREVIEW_NAMES = ['Safe checks', 'Traps', 'Logs', 'AI', 'Reports']

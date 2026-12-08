@@ -70,7 +70,7 @@ function ChatLink() {
               <div><Button variant="primary" busy={confirm.isPending} busyLabel={t('common:busy.linking')} onClick={() => confirm.mutate(undefined, { onSuccess: setDone })}>{t('chatLink.confirm')}</Button></div>
             </>
           )}
-        <p className="text-meta"><Link className="text-accent underline underline-offset-4" to="/settings/account?tab=approvers">{t('chatLink.toAccount')}</Link></p>
+        <p className="text-meta"><Link className="link" to="/account#approver-identities">{t('chatLink.toAccount')}</Link></p>
       </Card>
     </div>
   )

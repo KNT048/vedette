@@ -8,17 +8,18 @@ import { AiCost } from '@/components/common/AiCost'
 
 const buttonVariants = cva(
   // A busy button keeps its full colour (it is working, not unavailable): only a disabled one that is not busy fades
-  'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md font-medium no-underline transition-colors disabled:pointer-events-none [&:disabled:not([aria-busy=true])]:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0',
+  'inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md font-medium no-underline transition-[background-color,box-shadow,color] duration-100 disabled:pointer-events-none [&:disabled:not([aria-busy=true])]:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0',
   {
     variants: {
       variant: {
-        primary: 'bg-accent text-accent-ink hover:bg-accent/90',
-        secondary: 'border border-rule bg-surface text-ink hover:bg-sunken',
-        ghost: 'text-ink hover:bg-sunken',
-        danger: 'bg-danger text-paper hover:bg-danger/90',
-        link: 'text-accent underline-offset-4 hover:underline px-0 h-auto',
+        primary: 'bg-accent font-semibold text-accent-ink hover:bg-accent-hover',
+        secondary: 'bg-surface text-ink ring-1 ring-inset ring-rule-strong hover:bg-sunken',
+        ghost: 'text-muted hover:bg-sunken hover:text-ink aria-expanded:bg-sunken aria-expanded:text-ink',
+        danger: 'bg-exploited-deep font-semibold text-on-exploited hover:bg-exploited',
+        link: 'h-auto px-0 text-accent underline-offset-3 hover:underline',
       },
-      size: { sm: 'h-9 px-3 text-meta sm:h-8', md: 'h-10 px-4 text-sm sm:h-9', icon: 'size-10 sm:size-9' },
+      // 36 px on a phone (a finger), 32 px from sm; sm is 32/28, icon is square
+      size: { sm: 'h-8 px-2.5 text-meta sm:h-7 [&_svg]:size-3.5', md: 'h-9 px-3.5 text-sm sm:h-8', lg: 'h-10 px-4 text-sm', icon: 'size-9 sm:size-8' },
     },
     defaultVariants: { variant: 'secondary', size: 'md' },
   },

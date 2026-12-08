@@ -5,6 +5,7 @@ import { DataTable, type ColumnDef } from '@/components/common/DataTable'
 import { useListParams } from '@/components/common/listParams'
 import { QueryState } from '@/components/common/States'
 import { Select } from '@/components/ui/input'
+import { Combobox } from '@/components/ui/combobox'
 import { fmtDateTime } from '@/lib/format'
 import { RUN_STATUSES } from '@/lib/statusCodes'
 import { useDevices } from '@/features/inventory/api'
@@ -15,7 +16,7 @@ import { RunBar, RunStateChip, useKindLabel, useStartedBy } from './RunParts'
 import type { Run } from './types'
 import { ListToolbar } from '@/components/common/ListParts'
 
-const link = 'text-accent underline-offset-4 hover:underline [overflow-wrap:anywhere]'
+const link = 'link [overflow-wrap:anywhere]'
 const PAGE = 25
 /** The kinds the engines (and the box's scheduled backup) register today (the list is open: a kind not named here is still listed, under its own name). */
 const KINDS = ['lan_sweep', 'device_check', 'snmp_read', 'all_ports', 'vuln_check', 'exposure_scan', 'backup']
@@ -27,14 +28,15 @@ function State({ r }: { r: Run }) {
   return (
     <div className="grid min-w-0 justify-items-start gap-1 text-meta">
       <RunStateChip status={r.status} />
-      <span className="text-muted [overflow-wrap:anywhere]">{r.summary}</span>
+      {/* a done run's line counts the work the box marked done, a step that never ran included: the run page says what really ran */}
+      {r.status === 'done' ? null : <span className="text-muted [overflow-wrap:anywhere]">{r.summary}</span>}
       {showBar ? <span className="grid w-full max-w-56 gap-1"><RunBar done={r.done} total={r.total} label={t('runs.progressOf', { title: r.title })} /></span> : null}
     </div>
   )
 }
 
 /**
- * Settings › Scanning › Runs: every run of every engine (LAN sweeps, device checks, SNMP reads, all-ports scans, vulnerability
+ * Scans › Runs: every run of every engine (LAN sweeps, device checks, SNMP reads, all-ports scans, vulnerability
  * checks, public scans and their engine steps), newest first by the time it started (the Started column), paged, searched and
  * filtered by the box (GET /runs): by kind, by state and by device. The search, the filters and the page live in the URL (`runs.*`),
  * so a refresh, a poll or a link back keeps them. Each run opens its own page.
@@ -67,7 +69,7 @@ export function RunsTab() {
   const columns = useMemo<ColumnDef<Run>[]>(() => [
     { id: 'what', header: t('runs.col.what'), cell: ({ row: { original: r } }) => (
       <div className="grid min-w-0 text-meta">
-        <Link to={runHref(r.id, 'settings')} className={link}>{r.title}</Link>
+        <Link to={runHref(r.id, 'scans')} className={link}>{r.title}</Link>
         <span className="text-muted">{kindLabel(r.kind)} · {startedBy(r)}</span>
       </div>
     ) },
@@ -95,10 +97,8 @@ export function RunsTab() {
           <option value="">{t('runs.anyState')}</option>
           {RUN_STATUSES.map((s) => <option key={s} value={s}>{t(`runs.status.${s}`)}</option>)}
         </Select>
-        <Select className="w-full sm:w-52" aria-label={t('runs.deviceFilter')} value={device} onChange={(e) => setFilter('device', e.target.value)}>
-          <option value="">{t('runs.anyDevice')}</option>
-          {deviceOptions.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
-        </Select>
+        <Combobox className="w-full sm:w-52" aria-label={t('runs.deviceFilter')} listLabel={t('common:combobox.devices')} value={device} onChange={(v) => setFilter('device', v)}
+          options={[{ value: '', label: t('runs.anyDevice') }, ...deviceOptions.map((o) => ({ value: o.id, label: o.label }))]} />
       </ListToolbar>
       <QueryState query={q}>
         {(d) => (
@@ -106,7 +106,7 @@ export function RunsTab() {
             summary={d.total ? t('runs.summary', { count: d.total }) : null} filtered={filtered} onClearFilters={clear} empty={t('runs.empty')}
             mobileRow={(r) => (
               <div className="grid gap-1.5">
-                <Link to={runHref(r.id, 'settings')} className={link}>{r.title}</Link>
+                <Link to={runHref(r.id, 'scans')} className={link}>{r.title}</Link>
                 <span className="text-meta text-muted">{whenOf(r)} · {kindLabel(r.kind)} · {startedBy(r)}</span>
                 <State r={r} />
               </div>

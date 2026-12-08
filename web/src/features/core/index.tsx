@@ -1,8 +1,9 @@
 import { lazy, Suspense, type ComponentType } from 'react'
 import type { Feature } from '@/app/feature'
 import { Loading } from '@/components/common/States'
+import { AccountMoved, SettingsIndex, SettingsLayout, SettingsRoute } from './SettingsLayout'
 
-// The core module: the Settings frame, initial setup, account (S-CORE-1..4, S-MCP-1). Settings sections load lazily so the main bundle does not grow.
+// The core module: the Settings frame, initial setup, the account page (S-CORE-1..4, S-MCP-1). Settings sections load lazily so the main bundle does not grow.
 const section = (load: () => Promise<{ default: ComponentType }>) => {
   const C = lazy(load)
   return <Suspense fallback={<Loading />}><C /></Suspense>
@@ -13,27 +14,31 @@ export const feature: Feature = {
   id: 'core',
   publicRoutes: [{ path: 'setup', lazy: page(() => import('./SetupPage')) }, { path: 'change-password', lazy: page(() => import('./ChangePasswordPage')) }, { path: 'sso/callback', lazy: page(() => import('./SsoCallbackPage')) }],
   routes: [
+    // The frame is in the main bundle (it is small): the settings nav is drawn at once, and only the section's own content waits
+    // for its chunk, inside the frame (each `element` below has its Suspense).
     {
       path: 'settings',
-      lazy: () => import('./SettingsLayout').then((m) => ({ Component: m.SettingsLayout })),
+      Component: SettingsLayout,
       children: [
-        { index: true, lazy: () => import('./SettingsLayout').then((m) => ({ Component: m.SettingsIndex })) },
-        { path: ':section', lazy: () => import('./SettingsLayout').then((m) => ({ Component: m.SettingsRoute })) },
+        { index: true, Component: SettingsIndex },
+        // My account left Settings for the user menu: old links (two-step prompts, chat link page, SSO `next`) land on /account.
+        { path: 'account', Component: AccountMoved },
+        { path: ':section', Component: SettingsRoute },
       ],
     },
-    { path: 'account', lazy: () => import('./SettingsLayout').then((m) => ({ Component: m.AccountMoved })) },
+    { path: 'account', lazy: page(() => import('./AccountPage')) },
   ],
   settings: [
-    { id: 'general', label: 'core:settings.general', module: 'core', minRole: 'viewer', order: 10, element: section(() => import('./GeneralSection')) },
-    { id: 'modules', label: 'core:settings.modules', module: 'core', minRole: 'viewer', order: 20, element: section(() => import('./ModulesSection')) },
-    { id: 'users', label: 'core:settings.users', module: 'core', minRole: 'admin', order: 60, element: section(() => import('./UsersSection')) },
-    { id: 'connections', label: 'core:settings.connections', module: 'core', minRole: 'admin', order: 65, element: section(() => import('./ConnectionsSection')) },
-    { id: 'audit', label: 'core:settings.audit', module: 'core', minRole: 'admin', order: 70, element: section(() => import('./AuditSection')) },
-    { id: 'updates', label: 'core:settings.updates', module: 'core', minRole: 'viewer', order: 80, element: section(() => import('./UpdatesSection')) },
-    { id: 'network', label: 'core:settings.network', module: 'core', minRole: 'viewer', order: 75, element: section(() => import('./NetworkSection')) },
-    { id: 'privacy', label: 'core:settings.privacy', module: 'core', minRole: 'viewer', order: 90, element: section(() => import('./PrivacySection')) },
-    { id: 'mcp', label: 'core:settings.mcp', module: 'core', switchOf: 'mcp-server', minRole: 'admin', order: 100, element: section(() => import('./McpSection')) },
-    { id: 'data', label: 'core:settings.data', module: 'core', minRole: 'admin', order: 110, element: section(() => import('./DataSection')) },
-    { id: 'account', label: 'core:settings.myAccount', module: 'core', minRole: 'viewer', order: 1000, element: section(() => import('./AccountPage')) }, // last, where the My account link was (S-CORE-3)
+    { id: 'general', label: 'core:settings.general', group: 'organization', module: 'core', minRole: 'viewer', order: 10, element: section(() => import('./GeneralSection')) },
+    { id: 'users', label: 'core:settings.users', group: 'organization', module: 'core', minRole: 'admin', order: 20, element: section(() => import('./UsersSection')) },
+    { id: 'audit', label: 'core:settings.audit', group: 'organization', module: 'core', minRole: 'admin', order: 30, element: section(() => import('./AuditSection')) },
+    { id: 'connections', label: 'core:settings.connections', group: 'integrations', module: 'core', minRole: 'admin', order: 20, element: section(() => import('./ConnectionsSection')) },
+    { id: 'mcp', label: 'core:settings.mcp', group: 'integrations', module: 'core', switchOf: 'mcp-server', minRole: 'admin', order: 30, element: section(() => import('./McpSection')) },
+    { id: 'system', label: 'core:settings.system', group: 'system', module: 'core', minRole: 'viewer', order: 10, element: section(() => import('./SystemSection')) },
+    { id: 'network', label: 'core:settings.network', group: 'system', module: 'core', minRole: 'viewer', order: 20, element: section(() => import('./NetworkSection')) },
+    { id: 'updates', label: 'core:settings.updates', group: 'system', module: 'core', minRole: 'viewer', order: 30, element: section(() => import('./UpdatesSection')) },
+    { id: 'data', label: 'core:settings.data', group: 'system', module: 'core', minRole: 'admin', order: 40, element: section(() => import('./DataSection')) },
+    { id: 'privacy', label: 'core:settings.privacy', group: 'system', module: 'core', minRole: 'viewer', order: 50, element: section(() => import('./PrivacySection')) },
+    { id: 'modules', label: 'core:settings.modules', group: 'system', module: 'core', minRole: 'viewer', order: 60, element: section(() => import('./ModulesSection')) },
   ],
 }

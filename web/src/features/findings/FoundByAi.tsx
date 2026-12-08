@@ -1,5 +1,5 @@
 // A finding a reading opened (the vendor's statement for the release line, its quote in the page): in every list of findings it says so
-// with one chip, a link to the page it rests on and "Not right?", which rejects the reading in one click (the finding closes on every
+// with one chip, a link to the page it rests on and "Reject", which rejects the reading in one click (the finding closes on every
 // device of the line and the CVE is possible again). The chip says who read it: "Found by your AI" (plus "inferred" when the answer comes
 // from a product that shares code) for this box's own research, "From the community" for research other Vedette boxes shared, never
 // both. A finding no reading opened shows nothing.
@@ -14,7 +14,7 @@ import { Chip, CommunityChip } from './Possible'
 import { evidenceUrl, isCommunity, isInferred } from './research'
 import type { PossibleCheck } from './types'
 
-/** The chip, the evidence link and "Not right?" of one reading. */
+/** The chip, the evidence link and "Reject" of one reading. */
 export function FoundByAi({ check, cve }: { check: PossibleCheck; cve: string }) {
   const { t } = useTranslation('findings')
   const operator = useCan('operator')
@@ -24,11 +24,11 @@ export function FoundByAi({ check, cve }: { check: PossibleCheck; cve: string })
   return (
     <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1" data-testid="found-by-ai">
       {community ? <CommunityChip />
-        : <Chip tone="accent" icon={Bot} title={check.model ? t('possible.chip.model', { model: check.model }) : undefined}>{t('foundByAi.chip')}</Chip>}
+        : <Chip tone="accent" icon={Bot} title={t('foundByAi.chipTitle')}>{t('foundByAi.chip')}</Chip>}
       {!community && isInferred(check) ? <Chip tone="off" title={t('review.inferredTitle')}>{t('review.inferred')}</Chip> : null}
       {url ? (
         <a href={url} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}
-          className="inline-flex items-center gap-1 text-meta text-accent underline-offset-4 hover:underline">{t('review.source')}<ExternalLink aria-hidden className="size-3" /></a>
+          className="inline-flex items-center gap-1 text-meta link">{t('review.source')}<ExternalLink aria-hidden className="size-3" /></a>
       ) : null}
       <Button size="sm" variant="ghost" className="h-7" disabled={!operator} busy={reject.isPending} busyLabel={t('common:busy.saving')}
         title={operator ? t(community ? 'foundByAi.communityNotRightHow' : 'foundByAi.notRightHow') : t('common:needRole', { role: t('common:role.operator') })}
@@ -40,9 +40,9 @@ export function FoundByAi({ check, cve }: { check: PossibleCheck; cve: string })
   )
 }
 
-/** The mark of one finding of a list a reading opened (CveRow.ai): reads the finding's view for the reading, its source and "Not right?".
+/** The mark of one finding of a list a reading opened (CveRow.ai): reads the finding's view for the reading, its source and "Reject".
  *  While the view loads, or when the reading behind it is no longer stored, the row still shows its chip, the community's when the row
- *  says so (CveRow.community), so the block's counts and its marks agree. Once a person said "Not right?" the finding is closing: no
+ *  says so (CveRow.community), so the block's counts and its marks agree. Once a person said "Reject" the finding is closing: no
  *  mark, until the list drops it. */
 export function AiFoundMark({ id, cve, community = false }: { id: string; cve: string; community?: boolean }) {
   const { t } = useTranslation('findings')

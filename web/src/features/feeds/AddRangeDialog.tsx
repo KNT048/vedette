@@ -15,17 +15,17 @@ import type { Safety, SafetySaved } from '@/features/scanning/contract'
 import { fmtDateTime } from '@/lib/format'
 
 /** The one editor of the scan scope. */
-const SCOPE_EDITOR = '/settings/scanning?tab=safety#scope'
+const SCOPE_EDITOR = '/scans?tab=policy#scope'
 
 type Scope = z.infer<typeof Safety>['scope']
 type Saved = z.infer<typeof SafetySaved>
 
 /**
  * Home's first-run "Set the network range", done where the customer is (docs/UI.md §0.1, #825, #860): one range and the scope
- * commitment (the same words as the scope editor of Settings › Scanning › Safety), sent with `POST /scanning/safety/ranges`. The dialog shows the ranges already in
+ * commitment (the same words as the scope editor of Scans › Scan policy), sent with `POST /scanning/safety/ranges`. The dialog shows the ranges already in
  * the scope and whether they are confirmed, and sends both back: the tick confirms exactly those and the new one. Read only when
  * opened (or by the step, for an administrator), under the step's key. The toast says when the range is scanned: the step then offers
- * "Scan the LAN now". The whole scope (every range, the window, the exclusions) has one editor, Settings › Scanning › Safety: the
+ * "Scan the LAN now". The whole scope (every range, the window, the exclusions) has one editor, Scans › Scan policy: the
  * dialog links to it.
  */
 export function AddRangeDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {

@@ -6,6 +6,8 @@ import { DIACRITICS, finishClean, sampleStart, setEgress } from './clean'
 // QA module exposure (S-EXP-1): one list of targets (domains and public IPs; a name under a domain sits under it). A domain is
 // proven by a DNS TXT record; this box's own public IPs are found by the box and proven by its going out through them.
 // An administrator's first Scan now (two-step sign-in on) records the confirmation; no tick box, no consent documents.
+/** A target's Delete is in its page's More menu (with Turn off / Turn on and Deep scan settings). */
+const openDelete = async (page: Page) => { await page.getByRole('button', { name: 'More actions' }).click(); await page.getByRole('menuitem', { name: 'Delete' }).click() }
 const api = (page: Page, method: string, path: string, body?: unknown) =>
   page.evaluate(async ([m, p, b]) => {
     const r = await fetch(`/api/v1${p as string}`, { method: m as string, headers: { 'Content-Type': 'application/json' }, body: b ? JSON.stringify(b) : undefined })
@@ -130,12 +132,12 @@ test('clean install: no sample targets, the box finds its two IPs by itself; a d
 
   // Delete: the confirmation says what is lost, Cancel keeps it, Delete removes it.
   await page.goto(url)
-  await page.getByRole('button', { name: 'Delete', exact: true }).click()
+  await openDelete(page)
   const del = page.getByRole('dialog', { name: 'Delete shop-test.example?' })
   await expect(del).toContainText('This cannot be undone.')
   await del.getByRole('button', { name: 'Cancel' }).click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
-  await page.getByRole('button', { name: 'Delete', exact: true }).click()
+  await openDelete(page)
   await del.getByRole('button', { name: 'Delete', exact: true }).click()
   await expect(page).toHaveURL(/\/exposure(\?|$)/)
   await expect(link(page, 'shop-test.example')).toHaveCount(0)
@@ -186,7 +188,7 @@ test('clean install, two public IPs behind a load balancer: auto-detect finds bo
   // Remove one IP from its own page: the confirmation offers "Don't add it again if detected" (ticked) and says what happens; Cancel keeps the IP.
   const KEEP_OFF = "Don't add it again if detected"
   const dialog = page.getByRole('dialog', { name: 'Delete 198.51.100.8?' })
-  const removeIp = async () => { await list(); await link(page, '198.51.100.8').click(); await page.getByRole('button', { name: 'Delete', exact: true }).click(); await expect(dialog).toBeVisible() }
+  const removeIp = async () => { await list(); await link(page, '198.51.100.8').click(); await openDelete(page); await expect(dialog).toBeVisible() }
   await removeIp()
   await expect(dialog.getByRole('checkbox', { name: KEEP_OFF })).toBeChecked()
   await expect(dialog).toContainText('Vedette will never add this IP back and never scan it.')
@@ -377,7 +379,7 @@ test('viewer: results are visible, every action is locked with a visible reason'
   await page.goto('/exposure/xt-14')
   await expect(tableOrList(page, 'Issues of 198.51.100.2')).toBeVisible()
   await expect(page.getByRole('button', { name: /^(Deep scan|Scan) now$/ })).toBeDisabled()
-  await expect(page.getByRole('button', { name: 'Delete', exact: true })).toBeDisabled()
+  await page.getByRole('button', { name: 'More actions' }).click(); await expect(page.getByRole('menuitem', { name: 'Delete' })).toBeDisabled(); await page.keyboard.press('Escape')
   await expect(page.getByRole('button', { name: 'Edit', exact: true })).toBeDisabled()
   await expect(page.getByText(/You have view-only access|Requires (Operator|Admin) role/).first()).toBeVisible()
   await page.goto('/exposure')
@@ -440,7 +442,7 @@ test('clean install: an IPv6 address is refused like a private one, an IP page o
   await page.getByRole('tab', { name: /^Ownership/ }).click()
   await expect(page.getByText(/proved because (this|the) box reaches the Internet through it/i)).toHaveCount(1)
   await expect(page.getByRole('button', { name: 'About Verify again' })).toHaveAccessibleDescription(/.+/) // the details are behind the ⓘ
-  await page.getByRole('button', { name: 'Delete', exact: true }).click()
+  await openDelete(page)
   const del = page.getByRole('dialog', { name: 'Delete 203.0.113.10?' })
   await expect(del.getByRole('checkbox', { name: "Don't add it again if detected" })).toBeChecked()
   await shot(page, 'exposure', `ip-remove-dialog-${isMobile ? 'mobile' : 'desktop'}`)

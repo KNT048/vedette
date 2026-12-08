@@ -12,7 +12,7 @@ export function NotFound() {
     <div className="max-w-xl">
       <h1 className="text-xl font-semibold">{t('notFound.title')}</h1>
       <p className="mt-2 text-sm text-muted">{t('notFound.body')}</p>
-      <Link to="/" className="mt-4 inline-block text-accent underline-offset-4 hover:underline">{t('notFound.home')}</Link>
+      <Link to="/" className="mt-4 inline-block link">{t('notFound.home')}</Link>
     </div>
   )
 }
@@ -30,7 +30,7 @@ export function RouteError() {
         <p className="text-sm text-muted">{t('routeError.body')}</p>
         <pre className="overflow-x-auto rounded-md bg-sunken p-3 font-mono text-caption">{msg}</pre>
         <div className="flex flex-wrap items-center gap-4">
-          <a href="/" className="text-accent underline-offset-4 hover:underline">{t('notFound.home')}</a>
+          <a href="/" className="link">{t('notFound.home')}</a>
           <Button onClick={() => setBug(true)}>{t('routeError.report')}</Button>
         </div>
       </div>

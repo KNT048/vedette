@@ -41,12 +41,12 @@ export function SetupData({ onDone }: { onDone: () => void }) {
       <div className="mt-4">{readiness ? <ReadinessBody readiness={readiness} /> : <p className="text-sm text-muted" role="status">{t('row.fetching')}</p>}</div>
       {drop ? (
         <div className="mt-4 flex items-start gap-3 rounded-md border border-rule p-3 text-sm">
-          <Switch id="setup-drop" checked={drop.enabled} disabled={patch.isPending} aria-label={t(drop.enabled ? 'row.disable' : 'row.enable', { name: drop.name })}
-            onCheckedChange={(v) => patch.mutate({ id: DROP, enabled: v }, { onSuccess: () => toast.success(v ? t('row.nowOn', { name: drop.name }) : t('row.nowOff', { name: drop.name })) })} />
+          <Switch id="setup-drop" checked={drop.enabled} pending={patch.isPending} failed={patch.isError} aria-label={t(drop.enabled ? 'row.disable' : 'row.enable', { name: drop.name })}
+            onCheckedChange={(v) => patch.mutate({ id: DROP, enabled: v }, { onSuccess: () => toast.success(v ? t('row.nowOn', { name: drop.name }) : t('row.nowOff', { name: drop.name })), onError: (e) => toast.error(e instanceof Error ? e.message : String(e)) })} />
           <span className="grid gap-0.5">
             <label htmlFor="setup-drop" className="font-medium">{drop.name}</label>
             <span className="text-meta text-muted">{t(drop.enabled ? 'setupData.spamhausOn' : 'setupData.spamhausOff')}</span>
-            <a className="w-fit text-meta text-accent underline-offset-4 hover:underline" href="https://www.spamhaus.org/drop/terms/" target="_blank" rel="noreferrer">{t('setupData.spamhausTerms')}</a>
+            <a className="w-fit text-meta link" href="https://www.spamhaus.org/drop/terms/" target="_blank" rel="noreferrer">{t('setupData.spamhausTerms')}</a>
           </span>
         </div>
       ) : sources.isError ? <p className="mt-4 text-meta text-danger">{t('setupData.loadFailed')}</p> : null}

@@ -71,11 +71,42 @@ type FirstItem struct {
 	Block  FixBlockJS  `json:"block"`
 }
 
+// OverviewFixes is Overview.fixes: the cards of By fix with no filter (FixCards.total), and those whose status is under attack or
+// exploited.
+type OverviewFixes struct {
+	Total     int `json:"total"`
+	Exploited int `json:"exploited"`
+}
+
+// SourceCount is one source of Overview.exploited.by_source: the open findings under attack or exploited whose reasons name it.
+type SourceCount struct {
+	Name     string `json:"name"`
+	Findings int    `json:"findings"`
+}
+
+// NewestSignal is Overview.exploited.newest: the newest reason of layer 1 or 2 among the open findings, and its finding.
+type NewestSignal struct {
+	FindingID string      `json:"finding_id"`
+	CVE       string      `json:"cve"`
+	Device    deviceRefJS `json:"device"`
+	Source    string      `json:"source"` // the reason's name, as the finding's reasons line says it ("CISA KEV", "Intrusion alert")
+	Date      string      `json:"date"`   // the reason's date (YYYY-MM-DD), as the reasons line gives it
+}
+
+// ExploitedEvidence is Overview.exploited: the open findings under attack or exploited and the evidence behind them, read from the
+// reasons their rows show (urgencyOf), each source counted once per finding.
+type ExploitedEvidence struct {
+	Findings int           `json:"findings"`
+	BySource []SourceCount `json:"by_source"` // the most findings first, then the name in any case
+	Newest   *NewestSignal `json:"newest"`    // nil when no such finding has a dated reason
+}
+
 // Overview is contract.ts Overview.
 type Overview struct {
 	Open struct {
-		Findings int          `json:"findings"`
-		ByStatus StatusCounts `json:"by_status"`
+		Findings   int            `json:"findings"`
+		ByStatus   StatusCounts   `json:"by_status"`
+		BySeverity SeverityCounts `json:"by_severity"` // the bands add up to Findings
 	} `json:"open"`
 	Devices struct {
 		Total    int                `json:"total"`
@@ -84,6 +115,8 @@ type Overview struct {
 		// Affected: devices with an open finding by their most urgent status, the Vedette box included like any device.
 		Affected StatusCounts `json:"affected"`
 	} `json:"devices"`
+	Fixes       OverviewFixes     `json:"fixes"`
+	Exploited   ExploitedEvidence `json:"exploited"`
 	Input       int               `json:"input"`
 	Possible    PossibleCounts    `json:"possible"` // possible CVEs counted apart from the open findings
 	Held        []HeldCount       `json:"held"`     // of the open findings, those held open by the closing gate, by cause
@@ -375,6 +408,13 @@ func (h *FindingHandlers) overviewIn(ctx context.Context, src HomeSources, notif
 	if err := s.openByLayer(ctx, &o.Open.ByStatus); err != nil {
 		return nil, err
 	}
+	if o.Open.BySeverity, err = s.openBySeverity(ctx); err != nil {
+		return nil, err
+	}
+	o.Fixes = fixTotals(gs)
+	if o.Exploited, err = s.exploitedEvidence(ctx); err != nil {
+		return nil, err
+	}
 	if o.Held, err = s.heldCounts(ctx); err != nil {
 		return nil, err
 	}
@@ -461,6 +501,126 @@ func (s *Service) openByLayer(ctx context.Context, c *StatusCounts) error {
 		c.add(l, n)
 	}
 	return errors.Join(r.Err(), r.Close())
+}
+
+// openBySeverity counts the open findings of devices nobody ignored by the band of their CVE's score, as By fix counts each card
+// (SeverityCounts.add): one count per CVE and one read of the scores, no view of each finding.
+func (s *Service) openBySeverity(ctx context.Context) (SeverityCounts, error) {
+	var c SeverityCounts
+	rows, args, _, _, err := s.where(ctx, StateOpen, ListFilter{})
+	if err != nil {
+		return c, err
+	}
+	r, err := s.rd(ctx).QueryContext(ctx, `SELECT cve, count(*) FROM fnd_finding WHERE `+rows+` GROUP BY cve ORDER BY cve`, args...)
+	if err != nil {
+		return c, fmt.Errorf("findings: overview: counting open findings by severity: %w", err)
+	}
+	n := map[string]int{}
+	var cves []string
+	for r.Next() {
+		var cve string
+		var k int
+		if err := r.Scan(&cve, &k); err != nil {
+			_ = r.Close()
+			return c, fmt.Errorf("findings: overview: counting open findings by severity: %w", err)
+		}
+		n[cve] += k
+		cves = append(cves, cve)
+	}
+	if err := errors.Join(r.Err(), r.Close()); err != nil {
+		return c, fmt.Errorf("findings: overview: counting open findings by severity: %w", err)
+	}
+	if len(cves) == 0 {
+		return c, nil
+	}
+	scores, err := s.cfg.Feeds.CVSS(ctx, cves)
+	if err != nil {
+		return c, fmt.Errorf("findings: overview: reading CVSS scores: %w", err)
+	}
+	for _, cve := range cves {
+		var sc *CVSS
+		if v, ok := scores[cve]; ok {
+			sc = &v
+		}
+		c.addN(sc, n[cve])
+	}
+	return c, nil
+}
+
+// fixTotals counts the cards of By fix with no filter from its line groups: one per combined fix with open findings, exploited when its
+// most urgent finding is under attack or exploited (the card's status, byFix).
+func fixTotals(gs []lineGroup) OverviewFixes {
+	urgency := map[string]int{}
+	for _, g := range gs {
+		if g.All == 0 {
+			continue
+		}
+		if u, ok := urgency[g.Block]; !ok || g.Urgency < u {
+			urgency[g.Block] = g.Urgency
+		}
+	}
+	out := OverviewFixes{Total: len(urgency)}
+	for _, u := range urgency {
+		if u <= UrgencyExploited {
+			out.Exploited++
+		}
+	}
+	return out
+}
+
+// exploitedEvidence reads the open findings under attack or exploited on devices nobody ignored, with the reasons of layer 1 or 2 their
+// rows show: how many name each source (once per finding, the most first, then the name in any case) and the newest such reason.
+func (s *Service) exploitedEvidence(ctx context.Context) (ExploitedEvidence, error) {
+	out := ExploitedEvidence{BySource: []SourceCount{}}
+	rows, args, _, _, err := s.where(ctx, StateOpen, ListFilter{})
+	if err != nil {
+		return out, err
+	}
+	fs, err := selectFindings(ctx, s.rd(ctx), rows+` AND urgency <= ? ORDER BY id`, append(args, UrgencyExploited)...)
+	if err != nil {
+		return out, fmt.Errorf("findings: overview: reading the exploited findings: %w", err)
+	}
+	out.Findings = len(fs)
+	if len(fs) == 0 {
+		return out, nil
+	}
+	rs, err := s.reasonsOf(ctx, fs)
+	if err != nil { // never kept as "no source": the computation fails and is tried again like any count
+		return out, fmt.Errorf("findings: overview: reading the reasons of the exploited findings: %w", err)
+	}
+	by := map[string]int{}
+	var newest *Finding
+	var reason ViewReason
+	for i, f := range fs {
+		seen := map[string]bool{}
+		for _, r := range rs[f.ID] {
+			if _, shown := shownSource(r); !shown || r.Layer > UrgencyExploited {
+				continue // not on the row's reasons line (urgencyOf), or a less urgent layer's
+			}
+			if !seen[r.Name] {
+				seen[r.Name] = true
+				by[r.Name]++
+			}
+			if newest == nil || r.Since.After(reason.Since) {
+				newest, reason = &fs[i], r
+			}
+		}
+	}
+	for name, n := range by {
+		out.BySource = append(out.BySource, SourceCount{Name: name, Findings: n})
+	}
+	slices.SortFunc(out.BySource, func(a, b SourceCount) int {
+		return cmp.Or(b.Findings-a.Findings, cmp.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)), cmp.Compare(a.Name, b.Name))
+	})
+	if newest != nil {
+		as, err := s.cfg.Inventory.Assets(ctx, []string{newest.AssetID})
+		if err != nil {
+			return out, fmt.Errorf("findings: overview: reading the device of the newest signal: %w", err)
+		}
+		out.Newest = &NewestSignal{FindingID: newest.ID, CVE: newest.CVE, Device: deviceRef(refs{assets: as}.device(newest.AssetID)),
+			Source: reason.Name, Date: reason.Since.UTC().Format(time.DateOnly)}
+	}
+	return out, nil
 }
 
 // heldCounts counts the open findings of devices nobody ignored that the closing gate holds open, by cause (heldCause), the most first.

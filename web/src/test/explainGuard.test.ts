@@ -40,6 +40,7 @@ const HOLDS_TEXT = new Set(['InfoTip', 'DialogContent', 'details', 'Notice', 'Em
 /** Long paragraphs in the page that predate this rule: each moves behind an info icon in its own change; a fixed one must leave. */
 const LONG_KNOWN: string[] = [
   'features/reports/PdplDocument.tsx long: doc.pdpl.regimeNote', // a printed document: its text is the content
+  'features/notify/ChannelsSettings.tsx long: channels.f.zalo.guideWho', // the Zalo OA set-up guide inside the channel's drawer: the steps are the content
 ]
 const LOCALES = join(SRC, 'locales/en')
 const words: Record<string, unknown> = Object.fromEntries(readdirSync(LOCALES).map((f) => [f.replace(/\.json$/, ''), JSON.parse(readFileSync(join(LOCALES, f), 'utf8'))]))

@@ -124,7 +124,7 @@ func (s *Service) skillOff(job Job) error {
 	off := *s.skillsOff.Load()
 	for _, d := range skillDefs {
 		if off[d.id] && slices.Contains(d.jobs, job) {
-			return apierr.New(409, "ai_unavailable", fmt.Sprintf("The skill %q is turned off. An administrator turns it on in Settings, AI assistant, Skills.", d.name))
+			return apierr.New(409, "ai_unavailable", fmt.Sprintf("The skill %q is turned off. An administrator turns it on in Settings, AI, Skills.", d.name))
 		}
 	}
 	return nil

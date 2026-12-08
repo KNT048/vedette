@@ -10,10 +10,10 @@ export function Breadcrumbs({ items }: { items: Crumb[] }) {
   if (!items.length) return null
   return (
     <nav aria-label={t('layout.breadcrumb')} className="mb-1.5">
-      <ol className="flex flex-wrap items-center gap-1 text-meta text-muted">
+      <ol className="flex flex-wrap items-center gap-1 text-meta text-faint">
         {items.map((c) => (
           <li key={c.to} className="inline-flex items-center gap-1">
-            <Link to={c.to} className="no-underline hover:text-ink hover:underline">{c.label}</Link>
+            <Link to={c.to} className="text-muted no-underline hover:text-ink hover:underline">{c.label}</Link>
             <ChevronRight aria-hidden className="size-3.5" />
           </li>
         ))}

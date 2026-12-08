@@ -1,40 +1,39 @@
-import { useRef, useState, type ReactNode } from 'react'
-import { Link, useParams } from 'react-router'
+import { useParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
-import { toast } from 'sonner'
-import { ExternalLink, ScanSearch } from 'lucide-react'
-import { PageHeader, Section, KeyValue, Notice } from '@/components/common/PageHeader'
+import { ExternalLink } from 'lucide-react'
+import { PageHeader, Section, Notice } from '@/components/common/PageHeader'
 import { Breadcrumbs } from '@/components/common/Breadcrumbs'
 import { Card } from '@/components/common/Card'
+import { DrawerFacts } from '@/components/common/Drawer'
 import { EmptyState, QueryState, RequireModule } from '@/components/common/States'
-import { Chip } from '@/components/common/StatusChip'
 import { SourceBadge } from '@/components/common/SourceBadge'
 import { InfoTip } from '@/components/common/InfoTip'
 import { CodeBlock } from '@/components/common/CodeBlock'
 import { Slot } from '@/components/common/Slot'
-import { Button } from '@/components/ui/button'
+import { Tag } from '@/components/common/Tag'
+import { ReopenedLine, SeverityChip, StatusBadge, UrgencyMarker } from '@/components/common/status'
 import { fmtDate, fmtDateTime, fmtPercent } from '@/lib/format'
-import { useCan } from '@/lib/session'
 import { useModuleEnabled } from '@/lib/modules'
-import { FindingStatus, legacySeverity } from './legacyStatus'
-import { overdue } from './accept'
-import { useFinding, useReopen, useView } from './api'
-import { AiCheckedBadge, AiIdentityBadge, AiIdentityConfirm, AiIdentityReject, AiReadReject } from './Possible'
-import { useFindingAgentGone } from './agentNow'
-import { basisLabel, deviceName, hasIp, isOpen, unverified } from './basis'
-import { errMsg } from './errors'
-import { canConfirm, canUndo, ConfirmButton, ConfirmDialog, ConfirmWays, UndoButton } from './Confirm'
-import { AskAi, PackView } from './Recommendation'
-import { FixGuide, FixLineOf } from './WhatToDo'
+import { OPEN_FINDING_STATUSES, type OpenFindingStatus } from '@/lib/statusCodes'
 import { useCve } from '@/features/feeds/api'
+import { briefSentence } from '@/features/feeds/brief'
+import { AffectedAll, BriefFacts, BriefSources } from '@/features/feeds/BriefParts'
+import type { CveBrief } from '@/features/feeds/types'
+import { FindingStatus, legacySeverity } from './legacyStatus'
+import { useFinding, useView } from './api'
+import { useFindingAgentGone } from './agentNow'
+import { AskMyAi } from './AskMyAi'
+import { basisLabel, deviceName, hasIp, isOpen, unverified } from './basis'
+import { canConfirm, canUndo, ConfirmWays } from './Confirm'
+import { AiDecision, DecideAction, UndoConfirm } from './Decide'
+import { useWalls } from './firewall'
+import { PackView } from './Recommendation'
+import { FixGuide, FixLineOf } from './WhatToDo'
 import { GeneralChecks } from './Hardening'
-import { FindingStatusLines, ReopenedLine, SeverityBadge } from '@/components/common/status'
-import type { FindingDetail, PossibleCheck } from './types'
-import { IUpdatedFinding } from './Updated'
-import { NotAdded } from './NotAdded'
-import { HandleDialog } from './HandleDialog'
-import { CveBriefCard } from './CveBrief'
+import { FindingUpdate } from './Updated'
 import { isCommunity } from './research'
+import { DeviceFacts, EvidenceFacts, HistoryList, ReasonsTimeline, References, WhyFacts } from './sections'
+import type { DeviceRef, FindingDetail, PossibleCheck, View } from './types'
 
 /** The distribution's own security data, by the name a finding gives the device's distribution. */
 const DISTRO_SOURCE: Record<string, string> = {
@@ -74,46 +73,41 @@ function AiReadSource({ check, at }: { check: PossibleCheck; at?: string }) {
   )
 }
 
-function Evidence({ f, confirm, aiCheck }: { f: FindingDetail; confirm?: ReactNode; aiCheck?: PossibleCheck | null }) {
-  // #850 r2 N4: with the vulnerability checks on, the device page re-runs them; off, it only identifies the device again (said so)
-  const scanOn = useModuleEnabled('scan') === true
+function Evidence({ f, aiCheck, view }: { f: FindingDetail; aiCheck?: PossibleCheck | null; view: View | undefined }) {
   const { t } = useTranslation('findings')
-  const admin = useCan('admin') // only an admin can confirm: the sentence offers it to no one else
   const ev = f.evidence
   return (
     <Section id="evidence" title={t('evidence.title')} description={t('evidence.description')} stories={['S-SCAN-3']}>
       <Card className="grid gap-4">
-        {f.suspected_why ? <p className="max-w-3xl text-sm text-muted" data-testid="suspected-why">{admin && canConfirm(f) ? `${f.suspected_why} ${t('evidence.confirmYourself')}` : f.suspected_why}</p> : null}
+        <EvidenceFacts view={view} detail={f} />
+        {view?.ai_check || view?.identity || canUndo(f) ? (
+          <div className="flex flex-wrap items-center gap-3">
+            <AiDecision f={f} view={view} />
+            <UndoConfirm f={f} />
+          </div>
+        ) : null}
         {canConfirm(f) && f.asset ? (
-          <ConfirmWays assetId={f.asset.id} deviceStated={f.known_version?.source === 'snmp' || f.known_version?.source === 'agent'} checkable={!!f.kev?.has_template && hasIp(f.asset)}>
-            {confirm}
-          </ConfirmWays>
+          <ConfirmWays assetId={f.asset.id} deviceStated={f.known_version?.source === 'snmp' || f.known_version?.source === 'agent'} checkable={!!f.kev?.has_template && hasIp(f.asset)} />
         ) : null}
         {ev ? (
-          <>
-            <p className="max-w-3xl text-sm">{ev.summary}</p>
-            <KeyValue items={[
-              { label: t('evidence.basis'), value: t(basisLabel(f)) },
-              { label: t('evidence.confidence'), value: fmtPercent(f.confidence, 0) },
-              { label: t('evidence.template'), value: ev.template ?? <span className="text-muted">{f.kev?.has_template ? t('evidence.noTemplateRun') : t('evidence.noTemplate')}</span> },
-              { label: t('evidence.source'), value: aiCheck?.reading ? <AiReadSource check={aiCheck} at={ev.checked_at} /> : <SourceBadge source={evidenceSource(f)} confidence={f.confidence} at={ev.checked_at} /> },
-            ]} />
-            {ev.request ? <CodeBlock code={ev.request} label={t('evidence.request')} /> : null}
-            {ev.response ? <CodeBlock code={ev.response} label={t('evidence.response')} /> : null}
-          </>
-        ) : <p className="text-sm text-muted">{t('evidence.none')}</p>}
+          <details className="border-t border-rule pt-3">
+            <summary className="w-fit cursor-pointer text-sm text-accent">{t('evidence.more')}</summary>
+            <div className="mt-3 grid gap-3">
+              <DrawerFacts items={[
+                { label: t('evidence.basis'), value: t(basisLabel(f)) },
+                { label: t('evidence.confidence'), value: <span className="tabular-nums">{fmtPercent(f.confidence, 0)}</span> },
+                { label: t('evidence.template'), value: ev.template ?? <span className="text-muted">{f.kev?.has_template ? t('evidence.noTemplateRun') : t('evidence.noTemplate')}</span> },
+                { label: t('evidence.source'), value: aiCheck?.reading ? <AiReadSource check={aiCheck} at={ev.checked_at} /> : <SourceBadge source={evidenceSource(f)} confidence={f.confidence} at={ev.checked_at} /> },
+              ]} />
+              {ev.request ? <CodeBlock code={ev.request} label={t('evidence.request')} /> : null}
+              {ev.response ? <CodeBlock code={ev.response} label={t('evidence.response')} /> : null}
+            </div>
+          </details>
+        ) : null}
         <div className="grid gap-2 border-t border-rule pt-3">
           <h3 className="text-sm font-semibold">{t('evidence.recheck')}</h3>
           <ol className="grid list-decimal gap-1 pl-5 text-sm">{f.recheck.steps.map((s) => <li key={s}>{s}</li>)}</ol>
           {f.recheck.code ? <CodeBlock code={f.recheck.code} label={t('evidence.recheckCode')} wrapOnPhone /> : null}
-          {f.asset && hasIp(f.asset) ? (
-            <Button asChild className="w-fit"><Link to={`/devices/${encodeURIComponent(f.asset.id)}`}><ScanSearch />{t(scanOn ? 'evidence.rescan' : 'evidence.rescanIdentify')}</Link></Button>
-          ) : f.asset ? (
-            <div className="flex flex-wrap items-center gap-x-1 text-meta text-muted">
-              <span className="inline-flex items-center gap-1">{t('evidence.noIpScan')}<InfoTip topic={t('evidence.recheck')}>{t('evidence.noIpScanInfo')}</InfoTip></span>
-              <Link to={`/devices/${f.asset.id}`} className="text-accent underline underline-offset-4">{t('evidence.openDevice')}</Link>
-            </div>
-          ) : null}
         </div>
       </Card>
     </Section>
@@ -138,7 +132,7 @@ function AttackReports({ f }: { f: FindingDetail }) {
       <p className="max-w-3xl text-sm">{t(urls.length ? 'compromise.reports' : 'compromise.noReports', { cve: f.cve })}</p>
       {urls.length ? (
         <ul className="grid gap-0.5 text-sm">
-          {urls.map((u) => <li key={u}><a href={u} target="_blank" rel="noopener noreferrer" className="break-all text-accent underline-offset-4 hover:underline">{u}</a></li>)}
+          {urls.map((u) => <li key={u}><a href={u} target="_blank" rel="noopener noreferrer" className="break-all link">{u}</a></li>)}
         </ul>
       ) : null}
     </div>
@@ -176,145 +170,123 @@ function Compromise({ f }: { f: FindingDetail }) {
   )
 }
 
-function Aside({ f }: { f: FindingDetail }) {
-  const { t } = useTranslation('findings')
-  const label = (a: string) => (a.startsWith('applied:') ? t('history.applied', { item: t(`history.item.${a.slice(8)}`, { defaultValue: a.slice(8) }) }) : t(`history.${a}`, { defaultValue: a }))
-  return (
-    <div className="grid content-start gap-6">
-      <section aria-labelledby="dev-title" className="grid gap-2">
-        <h2 id="dev-title" className="text-base font-semibold">{t('aside.device')}</h2>
-        {f.asset ? (
-          <Card className="grid gap-1 text-sm">
-            <Link to={`/devices/${f.asset.id}`} title={deviceName(f.asset, t('removedDevice'))} className="w-fit text-accent underline-offset-4 [overflow-wrap:anywhere] hover:underline">{deviceName(f.asset, t('removedDevice'))}</Link>
-            <span className="text-muted">{hasIp(f.asset) ? f.asset.ip : t('noIp')}</span>
-            <span>{f.asset.display}</span>
-          </Card>
-        ) : <p className="text-sm text-muted">{t('aside.noDevice')}</p>}
-        {f.kev ? <p className="text-meta text-muted">{f.kev.name}</p> : null}
-      </section>
-      <section aria-labelledby="hist-title" className="grid gap-2">
-        <h2 id="hist-title" className="text-base font-semibold">{t('history.title')}</h2>
-        <ol className="grid gap-3 border-l border-rule pl-4">
-          {[...f.history].reverse().map((h, i) => (
-            <li key={`${h.ts}-${i}`} className="grid text-sm">
-              <span className="font-medium">{label(h.action)}</span>
-              <span className="text-caption text-muted">{fmtDateTime(h.ts)}, {h.user === 'system' ? t('history.system') : h.user}</span>
-              {h.note ? <span className="text-meta">{h.note}</span> : null}
-            </li>
-          ))}
-        </ol>
-      </section>
-    </div>
-  )
-}
-
-/** S-MIT-1: a closed finding opens with why it was closed (GitHub's dismissed-alert banner, Snyk's ignore reason): who or what closed it, when, the reason, and the one action that undoes it. */
-function ClosedNotice({ f, reopen }: { f: FindingDetail; reopen: ReactNode }) {
+/** S-MIT-1: a closed finding says why it was closed (GitHub's dismissed-alert banner, Snyk's ignore reason): who or what closed it,
+ *  when and the reason. Its way back, Reopen, is the page's primary action. */
+function ClosedNotice({ f }: { f: FindingDetail }) {
   const { t } = useTranslation('findings')
   const system = f.resolved_by === 'system'
   const who = system ? t('closed.vedette') : f.resolved_by
   const when = f.resolved_at ? fmtDate(f.resolved_at) : ''
   const key = f.status === 'risk_accepted' ? 'risk_accepted' : system && f.status === 'not_relevant' ? 'systemNotRelevant' : f.status
   return (
-    <Notice tone={f.status === 'risk_accepted' ? 'accent' : 'off'} role="status" data-testid="closed-notice" actions={reopen}
+    <Notice tone={f.status === 'risk_accepted' ? 'accent' : 'off'} role="status" data-testid="closed-notice"
       title={t(`closed.${key}`, { date: fmtDate(f.accepted_until), who: who ? t('closed.by', { who }) : '', when: when ? t('closed.on', { when }) : '' })}>
       {f.resolution_note ? <p className="[overflow-wrap:anywhere]">{f.resolution_note}</p> : null}
     </Notice>
   )
 }
 
+const isOpenStatus = (s: string): s is OpenFindingStatus => (OPEN_FINDING_STATUSES as readonly string[]).includes(s)
+
+/** The page of one finding: what to do first, then why it matters, the evidence, Ask AI and Have I been hit?; beside them the
+ *  device, the history and the references. The header holds the status, the severity and the two actions: "I updated it" (the one
+ *  way to say "check again", chosen by how Vedette reads the software) and Decide (Reopen once closed). */
 function Detail({ f, crumbs }: { f: FindingDetail; crumbs: { label: string; to: string }[] }) {
   const { t } = useTranslation('findings')
-  const can = useCan('operator')
-  const reopen = useReopen()
   const view = useView(f.id)
-  const [open, setOpen] = useState(false)
-  const [confirming, setConfirming] = useState(false)
-  const opener = useRef<HTMLButtonElement>(null)
-  const confirmOpener = useRef<HTMLButtonElement>(null)
+  const v = view.data
+  const walls = useWalls(f)
+  const feedsOn = useModuleEnabled('feeds') !== false
+  const brief = useCve(feedsOn ? f.cve : '').data
   const name = deviceName(f.asset, t('removedDevice'))
   // the agent's build is a detection; once no agent reports the device it is the last list one sent
   const agentHeadline = (f.status === 'suspected' || f.status === 'confirmed') && f.basis === 'version' && !!f.evidence?.agent
   const agentGone = useFindingAgentGone(f)
-  const needRole = can ? undefined : t('common:needRole', { role: t('common:role.operator') })
-  const reopenButton = (
-    <Button disabled={!can} busy={reopen.isPending} busyLabel={t('status.reopening')} title={needRole} onClick={() => reopen.mutate({ id: f.id, note: '' }, { onSuccess: () => toast.success(t('status.reopened')), onError: (e) => toast.error(errMsg(e)) })}>{t('status.reopen')}</Button>
-  )
-  const open_ = isOpen(f.status)
-  const body = (
-    <>
-      <Evidence f={f} aiCheck={view.data?.ai_check} confirm={<ConfirmButton f={f} buttonRef={confirmOpener} onClick={() => setConfirming(true)} />} />
-      <Section id="mitigation" title={t('rec.title')} description={t('rec.description')} info={t('rec.descriptionInfo')} stories={['S-MIT-1']}>
-        {f.pack ? <RequireModule module="mitigation"><PackView finding={f} fix={<FixLineOf f={f} />} /></RequireModule> : <FixGuide f={f} />}
-      </Section>
-      <Compromise f={f} />
-    </>
-  )
+  const open = isOpen(f.status)
+  const device: DeviceRef | null = v?.device ?? (f.asset ? { id: f.asset.id, name, ip: hasIp(f.asset) ? f.asset.ip : null, kind: f.asset.kind, added: f.asset.approved, ignored: f.asset.ignored } : null)
+  const todo = f.pack ? <RequireModule module="mitigation"><PackView finding={f} fix={<FixLineOf f={f} />} /></RequireModule> : <FixGuide f={f} walls={walls} />
+  const evidence = <Evidence f={f} aiCheck={v?.ai_check} view={v} />
   return (
     <>
+      <FindingUpdate f={f}>{(update) => (
       <PageHeader
-        breadcrumbs={crumbs}
-        title={<span className="[overflow-wrap:anywhere]">{t(`headline.${agentHeadline ? (agentGone ? 'agentLast' : 'agent') : f.status === 'confirmed' ? `confirmed_${f.urgency}` : f.status === 'suspected' && f.urgency === 1 ? 'suspected_1' : f.status === 'suspected' && !canConfirm(f) ? 'suspected_update' : f.status}`, { device: name, cve: f.cve, date: fmtDate(f.accepted_until) })}</span>}
-        stories={['S-MIT-1', 'S-MIT-3', 'S-SCAN-3', 'S-AI-2']}
-        meta={
-          <span className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
-            {/* the status lines every list says for this finding (its View); the older row's badge only until the view has loaded */}
-            {view.data ? <FindingStatusLines value={{ status: view.data.status, urgency: view.data.urgency, verification: view.data.verification, held: view.data.held }} /> : <FindingStatus f={f} />}
-            {/* open again after a handling: why, and who when a person's version change did it */}
-            {view.data?.reopened ? <ReopenedLine reopened={view.data.reopened} version={view.data.software?.version} proOnly={view.data.fix.channel === 'ubuntu_pro'} /> : null}
-            {/* confirmed by a person from an AI proposal: the check it rests on, behind the info icon */}
-            {view.data?.ai_check ? <AiCheckedBadge check={view.data.ai_check} /> : null}
-            {/* the software is named by no standard data: the customer's AI chose its product, behind the info icon why */}
-            {view.data?.identity ? <AiIdentityBadge identity={view.data.identity} /> : null}
-            <SeverityBadge severity={legacySeverity(f)} detail />
-            {unverified(f) ? <span className="inline-flex items-center gap-1 text-muted">{t('risk.unverifiedLine')}<InfoTip topic={t('risk.unverifiedLine')}>{t('risk.unverifiedLineInfo')}</InfoTip></span> : null}
-            {f.kev?.ransomware ? <Chip tone="danger">{t('meta.ransomware')}</Chip> : null}
-            <span className="inline-flex items-center gap-1">{t('meta.seen', { first: fmtDate(f.first_seen), last: fmtDateTime(f.last_seen) })}<InfoTip topic={t('col.lastSeen')}>{t('matchedInfo')}</InfoTip></span>
-            {f.known_version?.seen_at ? <span>{t(`meta.version.${f.known_version.source === 'agent' && agentGone ? 'agentLast' : f.known_version.source}`, { software: f.known_version.software, version: f.known_version.version, date: fmtDateTime(f.known_version.seen_at) })}</span> : null}
-            {/* the reasons line says "fix by"; a deadline that passed is said once more, as an alarm */}
-            {f.kev?.due_date && isOpen(f.status) && (overdue(f.kev.due_date) || !view.data) ? <span>{t(overdue(f.kev.due_date) ? 'meta.duePassed' : 'meta.due', { date: fmtDate(f.kev.due_date) })}</span> : null}
-            {/* an accepted risk: the notice under the title says until when, by whom and why (once) */}
-          </span>
-        }
-        actions={
-          <>
-            <IUpdatedFinding f={f} />
-            {view.data?.ai_check ? <AiReadReject check={view.data.ai_check} /> : null}
-            {/* a confirmed product outlives the finding (it is the line's): Undo and Not this product stay offered once it closed */}
-            {view.data?.identity && (open_ || view.data.identity.confirmed) ? <AiIdentityConfirm findingId={f.id} identity={view.data.identity} /> : null}
-            {view.data?.identity && (open_ || view.data.identity.confirmed) ? <AiIdentityReject findingId={f.id} identity={view.data.identity} /> : null}
-            {canConfirm(f) && !f.asset ? <ConfirmButton f={f} buttonRef={confirmOpener} onClick={() => setConfirming(true)} /> : null}
-            {canUndo(f) ? <UndoButton f={f} /> : null}
-            {open_ ? <Button ref={opener} variant="primary" disabled={!can} title={needRole} onClick={() => setOpen(true)}>{t('status.mark')}</Button> : null}
-          </>
-        }
-      />
-      {f.asset && !f.asset.approved && !f.asset.ignored ? (
-        <Notice tone="warn" title={t('notAdded.mark')} actions={<NotAdded asset={f.asset} />}>{t('notAdded.body')}</Notice>
-      ) : null}
-      {open_ ? null : <ClosedNotice f={f} reopen={reopenButton} />}
-      <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_320px]">
-        <div>
-          <CveBriefCard f={f} />
-          {open_ ? body : (
-            <details className="group" data-testid="before-closed">
-              <summary className="mb-3 w-fit cursor-pointer text-base font-semibold">{t('closed.before')}</summary>
-              {body}
+          breadcrumbs={crumbs}
+          lead={
+            <>
+              {v ? (isOpenStatus(v.status) ? <UrgencyMarker status={v.status} /> : <StatusBadge code={v.status} until={f.accepted_until} />) : <FindingStatus f={f} />}
+              <SeverityChip severity={v ? v.severity : legacySeverity(f)} detail />
+              {f.kev?.ransomware ? <Tag tone="danger">{t('meta.ransomware')}</Tag> : null}
+              {unverified(f) ? <span className="inline-flex items-center gap-1">{t('risk.unverifiedLine')}<InfoTip topic={t('risk.unverifiedLine')}>{t('risk.unverifiedLineInfo')}</InfoTip></span> : null}
+            </>
+          }
+          title={<span className="[overflow-wrap:anywhere]">{t(`headline.${agentHeadline ? (agentGone ? 'agentLast' : 'agent') : f.status === 'confirmed' ? `confirmed_${f.urgency}` : f.status === 'suspected' && f.urgency === 1 ? 'suspected_1' : f.status === 'suspected' && !canConfirm(f) ? 'suspected_update' : f.status}`, { device: name, cve: f.cve, date: fmtDate(f.accepted_until) })}</span>}
+          summary={v?.reopened || update.note ? (
+            <div className="grid max-w-3xl gap-1">
+              {v?.reopened ? <ReopenedLine reopened={v.reopened} version={v.software?.version} proOnly={v.fix.channel === 'ubuntu_pro'} /> : null}
+              {update.note ? <div data-testid="update-note" className="grid gap-1 text-meta">{update.note}</div> : null}
+            </div>
+          ) : null}
+          stories={['S-MIT-1', 'S-MIT-3', 'S-SCAN-3', 'S-AI-2']}
+          actions={<>{update.action}<DecideAction f={f} /></>}
+        />
+      )}</FindingUpdate>
+      {open ? null : <ClosedNotice f={f} />}
+      <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="min-w-0">
+          {open ? <Section id="mitigation" title={t('rec.title')} info={t('rec.descriptionInfo')} stories={['S-MIT-1']}><Card>{todo}</Card></Section> : null}
+          <Section id="why" title={t('why.title')}>
+            <Card className="grid gap-4">
+              {brief ? <BriefLine b={brief} known={f.known_version?.software || v?.software?.name || v?.fix.product || null} /> : null}
+              {v ? <ReasonsTimeline urgency={v.urgency} /> : null}
+              <WhyFacts view={v} detail={f} epss={brief?.epss?.score} />
+              {brief ? (
+                <details className="border-t border-rule pt-3">
+                  <summary className="w-fit cursor-pointer text-sm text-accent">{t('brief.more')}</summary>
+                  <div className="mt-3 grid gap-4">
+                    <AffectedAll b={brief} />
+                    <BriefFacts b={brief} />
+                    <BriefSources b={brief} />
+                  </div>
+                </details>
+              ) : null}
+            </Card>
+          </Section>
+          {open ? evidence : null}
+          <Section id="ask-ai" title={t('askAi.title')} description={t('askAi.description')} stories={['S-AI-2']}>
+            <AskMyAi f={f} />
+          </Section>
+          {open ? <Compromise f={f} /> : (
+            // a closed finding keeps what was there before it closed, behind one click
+            <details className="mb-8" data-testid="before-closed">
+              <summary className="mb-4 w-fit cursor-pointer text-sm text-accent">{t('closed.before')}</summary>
+              <Section id="mitigation" title={t('rec.title')} info={t('rec.descriptionInfo')} stories={['S-MIT-1']}><Card>{todo}</Card></Section>
+              {evidence}
+              <Compromise f={f} />
             </details>
           )}
           <Slot name="finding.panels" props={{ findingId: f.id }} />
-          <Section id="explain" title={t('explain.title')} description={t('explain.description')} stories={['S-AI-2']}>
-            <AskAi finding={f} skill="explain" result={f.ai.explain} label={t('explain.button')} />
-          </Section>
         </div>
-        <Aside f={f} />
+        <aside aria-label={t('aside.label')} className="grid content-start gap-4">
+          <Card title={t('affected.title')} level={2}>
+            {device ? <DeviceFacts device={device} view={v} /> : <p className="text-sm text-muted">{t('aside.noDevice')}</p>}
+          </Card>
+          <Card title={t('history.title')} level={2}><HistoryList f={f} /></Card>
+          <Card title={t('refs.title')} level={2}><References cve={f.cve} view={v} detail={f} /></Card>
+        </aside>
       </div>
-      {open ? (
-        <HandleDialog onClose={() => { setOpen(false); opener.current?.focus() }} rows={[{ id: f.id, cve: f.cve }]}
-          device={{ id: f.asset?.id ?? f.asset_id, name, ip: f.asset && hasIp(f.asset) ? f.asset.ip : null, kind: f.asset?.kind ?? 'unknown', added: f.asset?.approved ?? true, ignored: f.asset?.ignored ?? false }} />
-      ) : null}
-      {confirming ? <ConfirmDialog f={f} onClose={() => setConfirming(false)} opener={confirmOpener} /> : null}
     </>
+  )
+}
+
+/** The CVE in one sentence and its weakness, from the CVE brief (no AI). */
+function BriefLine({ b, known }: { b: CveBrief; known: string | null }) {
+  const { t: tf } = useTranslation('feeds')
+  const cwe = b.cwe[0]
+  return (
+    <div className="grid gap-1" data-testid="brief-sentence-wrap">
+      <p className="max-w-[72ch] text-base leading-relaxed" data-testid="brief-sentence">{briefSentence(tf, b, known)}</p>
+      {cwe ? <p className="text-meta text-faint">{cwe.name ? `${cwe.id}: ${cwe.name}` : cwe.id}</p> : null}
+    </div>
   )
 }
 

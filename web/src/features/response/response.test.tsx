@@ -581,8 +581,7 @@ describe('response: approvers prove their channel identity (S-RESP-2)', () => {
 
   it('My account: no card for a viewer', async () => {
     renderApp('/settings/account?tab=approvers', { role: 'viewer' })
-    await screen.findByRole('tab', { name: 'Sessions' }) // The tab is left out, so ?tab=approvers opens Profile
-    expect(screen.getByRole('tab', { name: 'Profile' })).toHaveAttribute('aria-selected', 'true')
+    await screen.findByRole('heading', { name: 'Where you are signed in' }) // the part is left out; the rest of the page shows
     expect(screen.queryByText('Approval channels')).toBeNull()
   })
 })
@@ -1404,18 +1403,19 @@ describe('response: screens', () => {
     expect(screen.getByRole('region', { name: 'This box' })).toBeInTheDocument() // built-in groups are translated, library packs show the name the library gives them
   })
 
-  it('Response opens on the inbox; the tabs are Requests, Rules, Actions, Log, Settings; Rules shows rules and the template gallery', async () => {
+  it('Response opens on the inbox; the tabs are Requests, Rules, Log, Settings; Rules shows rules and browses the templates', async () => {
     renderApp('/response')
     expect(await screen.findByRole('heading', { level: 1, name: 'Response' })).toBeInTheDocument()
-    expect(screen.getAllByRole('tab').map((x) => x.textContent?.replace(/\d+.*$/, '').trim())).toEqual(['Requests', 'Rules', 'Actions', 'Log', 'Settings'])
+    expect(screen.getAllByRole('tab').map((x) => x.textContent?.replace(/\d+.*$/, '').trim())).toEqual(['Requests', 'Rules', 'Log', 'Settings'])
     expect(screen.getByRole('tab', { name: /^Requests/ })).toHaveAttribute('aria-selected', 'true')
     expect(await screen.findByRole('region', { name: 'Inbox' })).toBeInTheDocument()
     await userEvent.click(screen.getByRole('tab', { name: 'Rules' }))
     expect(await screen.findByText('Block destinations of known-bad connections')).toBeInTheDocument()
-    expect(await screen.findByText('Template gallery')).toBeInTheDocument()
-    expect(await screen.findByText('Trap touched: block the source on FortiGate for 24 hours')).toBeInTheDocument()
     expect(screen.getAllByText('Dry run').length).toBeGreaterThan(0)
     expect(screen.getAllByText('Pre-approved, no person').length).toBeGreaterThan(0)
+    await userEvent.click(screen.getByRole('button', { name: 'Templates' }))
+    const drawer = await screen.findByRole('dialog', { name: 'Rule templates' })
+    expect(await within(drawer).findByText('Trap touched: block the source on FortiGate for 24 hours')).toBeInTheDocument()
   })
 
   it('the high-risk banner counts the waiting requests in words, never a raw {{count}}', async () => {
@@ -1442,8 +1442,10 @@ describe('response: screens', () => {
     expect(screen.getByRole('button', { name: 'Approve all' })).toBeInTheDocument()
     expect((await screen.findAllByText(/PC-FIN-02 connected to 45.148.10.95/)).length).toBeGreaterThan(0)
     expect(document.querySelector('[data-ai="true"]')).toBeTruthy()
+    // the AI plans of critical findings are folded to one row each: opened, the plan
+    await userEvent.click(await screen.findByRole('button', { name: /^Plan for CVE-2022-27593 on NAS-PHOTOS/ }))
     expect(await screen.findByText(/NAS-PHOTOS is reachable from the Internet through FortiGate virtual IP NAS-PHOTO-443/)).toBeInTheDocument()
-    expect(screen.getAllByText('Execution is off. Turn it on in Settings, AI response (high risk).').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Execution is off. Turn it on in Settings, AI response.').length).toBeGreaterThan(0)
     expect(screen.getByRole('button', { name: 'Request approval' })).toBeDisabled()
     await userEvent.click(screen.getByRole('button', { name: /History/ }))
     expect((await screen.findAllByText('Add 203.0.113.77 to the block list')).length).toBeGreaterThan(0)
@@ -1461,7 +1463,7 @@ describe('response: screens', () => {
     const log = at('/response?incident=al-4#log')
     expect(await screen.findByRole('tab', { name: 'Log' })).toHaveAttribute('aria-selected', 'true')
     expect(log.where()).toBe('/response?incident=al-4&tab=log')
-    expect(screen.getByRole('tab', { name: /^Requests \d+ waiting for a decision$/ })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: /^Requests \d+ need review$/ })).toBeInTheDocument()
     log.view.unmount()
     const ai = at('/response#ai')
     expect(await screen.findByRole('tab', { name: /^Requests/ })).toHaveAttribute('aria-selected', 'true')
@@ -1472,13 +1474,15 @@ describe('response: screens', () => {
     expect(await screen.findByRole('tab', { name: 'Log' })).toHaveAttribute('aria-selected', 'true')
     expect(skip.where()).toBe('/response?tab=log#main')
     skip.view.unmount()
+    // the old Block list and Actions tabs open the actions drawer of Rules
     const bl = at('/response#blocklist')
-    expect(await screen.findByRole('tab', { name: 'Actions' })).toHaveAttribute('aria-selected', 'true')
-    expect(bl.where()).toBe('/response?tab=actions')
+    expect(await screen.findByRole('dialog', { name: 'Actions, never-touch list and block list' })).toBeInTheDocument()
+    expect(bl.where()).toBe('/response?tab=rules&browse=actions')
     bl.view.unmount()
     renderApp('/response?tab=actions', { role: 'viewer' })
-    expect(await screen.findByRole('tab', { name: /^Requests/ })).toHaveAttribute('aria-selected', 'true')
-    expect(screen.queryByRole('tab', { name: 'Actions' })).toBeNull()
+    expect(await screen.findByRole('tab', { name: 'Rules' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.queryByRole('button', { name: 'Actions' })).toBeNull() // an administrator's catalogue
+    expect(screen.queryByRole('dialog')).toBeNull()
     expect(screen.queryByRole('tab', { name: 'Settings' })).toBeNull()
   })
 
@@ -1495,6 +1499,8 @@ describe('response: screens', () => {
     expect((await screen.findAllByText(/:8443\/api\/v1\/response\/blocklist\//)).length).toBeGreaterThan(0)
     expect(screen.getByText('FortiGate: External Block List (threat feed)')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Regenerate token' })).toBeInTheDocument()
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     await userEvent.click(screen.getByRole('tab', { name: 'Log' }))
     expect(await screen.findByText('Chain verified')).toBeInTheDocument()
   })
@@ -1507,9 +1513,10 @@ describe('response: screens', () => {
     expect(screen.getByText(/^Only public addresses are published\. A block on a private or reserved address/)).toBeInTheDocument()
     expect(screen.getByText(/"Known-bad connection: add the destination to the block list" ships switched off/)).toBeInTheDocument()
     expect((await screen.findAllByText(/:8443\/api\/v1\/response\/blocklist\//)).length).toBeGreaterThan(0) // the address row stays, so the firewall can be set up first
-    await userEvent.click(screen.getByRole('link', { name: 'Turn it on: Rules, Template gallery' }))
-    expect(await screen.findByRole('heading', { name: 'Template gallery' })).toBeInTheDocument()
-    expect(screen.getByRole('tab', { name: 'Rules', selected: true })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('link', { name: 'Turn it on: Rules, Templates' }))
+    expect(await screen.findByRole('dialog', { name: 'Rule templates' })).toBeInTheDocument()
+    await userEvent.keyboard('{Escape}')
+    expect(await screen.findByRole('tab', { name: 'Rules', selected: true })).toBeInTheDocument()
   })
 
   it('finding page shows the response plan through the slot', async () => {
@@ -1850,7 +1857,8 @@ describe('response: rule editor form matrix', () => {
     await userEvent.click(within(await screen.findByRole('dialog', { name: `Delete rule ${name}?` })).getByRole('button', { name: 'Delete' }))
     expect(await screen.findByText('Rule deleted')).toBeInTheDocument()
     expect((await list<Rule>('admin', '/response/rules')).some((r) => r.name === name)).toBe(false)
-    await userEvent.click(screen.getAllByRole('button', { name: /^Clone / }).find((b) => !(b as HTMLButtonElement).disabled)!)
+    await userEvent.click(screen.getByRole('button', { name: 'Templates' }))
+    await userEvent.click((await screen.findAllByRole('button', { name: /^Clone / })).find((b) => !(b as HTMLButtonElement).disabled)!)
     expect(await screen.findByText('Cloned: switched off, in dry run')).toBeInTheDocument()
   })
 })
@@ -1876,7 +1884,7 @@ describe('response: inbox and guided setup (item 20)', () => {
     actionsDb.set([])
     renderApp('/response')
     const setup = await screen.findByRole('region', { name: 'Let the AI propose actions' })
-    for (const step of ['1. Connect a firewall or switch', '2. Choose what the AI may propose', '3. Approvers and the channel', '4. Turn on execution (high risk)', '5. Pick the AI profile for response plans (this starts the AI)'])
+    for (const step of ['1. Connect a firewall or switch', '2. Choose what the AI may propose', '3. Approvers and the channel', '4. Turn on execution (high risk)', '5. Pick the AI model for response plans (this starts the AI)'])
       expect(within(setup).getByRole('heading', { name: step })).toBeInTheDocument()
     expect(within(setup).getAllByText('What leaves the box:')).toHaveLength(5)
     expect(within(setup).getByText(/of 4 required steps done/)).toBeInTheDocument()
@@ -1908,7 +1916,7 @@ describe('response: inbox and guided setup (item 20)', () => {
     actionsDb.set([])
     renderApp('/response', { role: 'viewer' })
     const setup = await screen.findByRole('region', { name: 'Let the AI propose actions' })
-    expect(within(setup).getAllByText('An administrator does this step.').length).toBeGreaterThan(0)
+    expect(within(setup).getAllByText('An admin does this step.').length).toBeGreaterThan(0)
     expect(within(setup).queryByRole('button', { name: 'Turn on execution…' })).toBeNull()
     expect(within(setup).getByRole('checkbox', { name: /Critical findings/ })).toBeDisabled()
   })
@@ -1928,18 +1936,18 @@ describe('response: inbox and guided setup (item 20)', () => {
   it('the AI profile waits for steps 1, 2 and 4, with the reason; a plan written before them is never sent', async () => {
     actionsDb.set([])
     renderApp('/response')
-    const select = await screen.findByRole('combobox', { name: 'AI profile for Response plans' })
+    const select = await screen.findByRole('combobox', { name: 'AI model for response plans' })
     expect(select).toBeDisabled() // execution is off in the sample
     expect(screen.getByText(/^Finish steps 1, 2 and 4 first/)).toBeInTheDocument()
     expect(select).toHaveAccessibleDescription(/Finish steps 1, 2 and 4 first/)
   })
 
-  it('a non-admin sees "Ask an administrator" for step 1 when no device action is ready', async () => {
+  it('a non-admin sees "Ask an admin" for step 1 when no device action is ready', async () => {
     actionsDb.set([])
     catalogStore.update((l) => l.map((c) => (c.kind === 'device' ? { ...c, connection_id: null } : c)))
     renderApp('/response', { role: 'operator' })
     const setup = await screen.findByRole('region', { name: 'Let the AI propose actions' })
-    expect(within(within(setup).getByRole('heading', { name: '1. Connect a firewall or switch' }).parentElement!).getByText('Ask an administrator')).toBeInTheDocument()
+    expect(within(within(setup).getByRole('heading', { name: '1. Connect a firewall or switch' }).parentElement!).getByText('Ask an admin')).toBeInTheDocument()
   })
 
   it('a viewer gets the planner counts and outcome codes, not the sentences of the operator log', async () => {
@@ -1970,12 +1978,12 @@ describe('response: inbox and guided setup (item 20)', () => {
     const one = pending[0]!
     expect((await screen.findAllByText(one.title)).length).toBeGreaterThan(0)
     const other = (['high', 'medium', 'low'] as const).find((r) => r !== one.risk)!
-    await userEvent.click(within(screen.getByRole('group', { name: 'Risk' })).getByRole('button', { name: `${other[0]!.toUpperCase()}${other.slice(1)} risk` }))
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Risk' }), `${other[0]!.toUpperCase()}${other.slice(1)} risk`)
     const shown = pending.filter((a) => a.risk === other)
     if (!shown.some((a) => a.title === one.title)) await waitFor(() => expect(screen.queryByRole('heading', { name: one.title, level: 2 })).toBeNull())
     if (!shown.length) expect(screen.getByText(/No request matches these filters/)).toBeInTheDocument()
-    await userEvent.click(within(screen.getByRole('group', { name: 'Where from' })).getByRole('button', { name: 'People' }))
-    expect(within(screen.getByRole('group', { name: 'Where from' })).getByRole('button', { name: 'People' })).toHaveAttribute('aria-pressed', 'true')
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Where from' }), 'People')
+    expect(screen.getByRole('combobox', { name: 'Where from' })).toHaveValue('person')
   })
 })
 
@@ -1996,7 +2004,7 @@ describe('response: Respond from an incident (S-RESP-3)', () => {
     expect(p.source).toMatchObject({ ip: '192.168.10.107', scope: 'lan' })
     expect(p.options.map((o) => o.action_id)).not.toContain('blocklist_add')
     const fgt = p.options.find((o) => o.action_id === 'fgt_addrgrp_add')!
-    expect(fgt).toMatchObject({ ready: false, why: 'Execution is off. Turn it on in Settings, AI response (high risk).', ttl_min: 1440 })
+    expect(fgt).toMatchObject({ ready: false, why: 'Execution is off. Turn it on in Settings, AI response.', ttl_min: 1440 })
     expect((await call('operator', 'POST', '/response/incidents/al-4/request', { action_id: 'fgt_addrgrp_add' })).code).toBe('execution_off')
     expect((await call('operator', 'POST', '/response/incidents/al-4/request', { action_id: 'blocklist_add' })).code).toBe('tool_not_allowed')
     await turnOn()
@@ -2025,7 +2033,7 @@ describe('response: Respond from an incident (S-RESP-3)', () => {
     expect(within(panel).getByText('On your network')).toBeInTheDocument()
     expect(within(panel).getByText('Vedette cannot cut this machine off for you yet.')).toBeInTheDocument()
     // Settings, Connections and the Actions tab are the administrator's: an operator is told to ask one, not sent there (#875)
-    expect(within(panel).getByText(/ask an administrator to connect your firewall or switch and turn on a trap rule/)).toBeInTheDocument()
+    expect(within(panel).getByText(/ask an admin to connect your firewall or switch and turn on a trap rule/)).toBeInTheDocument()
     expect(within(panel).queryByRole('link', { name: 'Settings, Connections' })).toBeNull()
     expect(within(panel).getByText(/The block list only carries public addresses, so it cannot hold 192.168.10.107/)).toBeInTheDocument()
     for (const b of within(panel).getAllByRole('button', { name: 'Ask for approval' })) expect(b).toBeDisabled()
@@ -2035,7 +2043,7 @@ describe('response: Respond from an incident (S-RESP-3)', () => {
     renderApp('/response?incident=al-4', { role: 'admin' })
     const panel = await screen.findByRole('region', { name: 'Respond to this incident' })
     expect(await within(panel).findByRole('link', { name: 'Settings, Connections' })).toHaveAttribute('href', '/settings/connections#connections-add')
-    expect(within(panel).getByRole('link', { name: 'the action catalog' })).toHaveAttribute('href', '/response?tab=actions#catalog')
+    expect(within(panel).getByRole('link', { name: 'the action catalog' })).toHaveAttribute('href', '/response?tab=rules&browse=actions#catalog')
   })
 
   it('the response module off (the default): Respond still shows what to do by hand and how to let Vedette help', async () => {

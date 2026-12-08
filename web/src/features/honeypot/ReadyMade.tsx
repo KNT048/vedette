@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { InfoTip } from '@/components/common/InfoTip'
 import { ListRow, RowList } from '@/components/common/ListParts'
-import { Card } from '@/components/common/Card'
 import { Notice } from '@/components/common/PageHeader'
 import { CodeBlock } from '@/components/common/CodeBlock'
 import { Button } from '@/components/ui/button'
@@ -14,7 +13,7 @@ import { fmtRelative } from '@/lib/format'
 import { useCan } from '@/lib/session'
 import { useAddToken, useDeleteToken, useEditTrapIp, useOverview, useToggleTrapIp, useTrapIps } from './api'
 import { LOGIN_SERVICES, LOGIN_TO_ADD, SMB_LOOKS, TOKEN_PRESETS, presetToken, tokenPresetName, type TokenPresetDef } from './presets'
-import { HP_SERVICES, TOKEN_TYPES, type HpService, type OfferedTokenType, type Token, type TrapIP } from './types'
+import { HP_SERVICES, TOKEN_TYPES, type HpOverview, type HpService, type OfferedTokenType, type Token, type TrapIP } from './types'
 
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
@@ -22,20 +21,29 @@ const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e))
  *  or, when either needs choices (no Trap IP yet), the Trap IPs tab with the Add dialog open on a look that has it. */
 type Fix = { kind: 'enable'; trap: TrapIP } | { kind: 'add'; trap: TrapIP; service: HpService } | { kind: 'link'; to: string; label: string }
 
-function fixFor(type: OfferedTokenType, traps: TrapIP[] | undefined): Fix {
+export function fixFor(type: OfferedTokenType, traps: TrapIP[] | undefined): Fix {
   const l = traps ?? []
   if (type === 'file') {
     const off = l.find((x) => !x.enabled && x.services.includes('smb'))
     if (off) return { kind: 'enable', trap: off }
     const on = l.find((x) => x.enabled && SMB_LOOKS.includes(x.preset))
     if (on) return { kind: 'add', trap: on, service: 'smb' }
-    return { kind: 'link', to: '?tab=trap-ips&add=file_server#trap-ips', label: 'addFileServer' }
+    return { kind: 'link', to: '?tab=traps&add=file_server', label: 'addFileServer' }
   }
   const off = l.find((x) => !x.enabled && x.services.some((s) => LOGIN_SERVICES.includes(s)))
   if (off) return { kind: 'enable', trap: off }
   const on = l.find((x) => x.enabled)
   if (on) return { kind: 'add', trap: on, service: LOGIN_TO_ADD[on.preset] }
-  return { kind: 'link', to: '?tab=trap-ips&add=linux#trap-ips', label: 'addLoginServer' }
+  return { kind: 'link', to: '?tab=traps&add=linux', label: 'addLoginServer' }
+}
+
+/** The groups whose decoys nothing can touch yet (no SMB share, no login service). Unknown while the overview loads: nothing is claimed. */
+export function blockedTypes(ov: HpOverview | undefined): Record<OfferedTokenType, boolean> {
+  return {
+    file: !!ov && !ov.smb_name,
+    credential: !!ov && !ov.traps.some((x) => x.enabled && LOGIN_SERVICES.includes(x.service)),
+    url: false,
+  }
 }
 
 /** The file a file preset puts on the share, as the box names it (mutate.go AddToken: spaces become hyphens, then the extension). */
@@ -58,12 +66,7 @@ export default function ReadyMade({ items }: { items: Token[] }) {
   const needAdmin = admin ? undefined : t('common:needRole', { role: t('common:role.admin') })
   const label = (p: TokenPresetDef) => t(`token.preset.${p.id}.label`)
 
-  // Blocked: the decoys of the group exist but nothing can touch them yet. Unknown while the overview loads: then nothing is claimed.
-  const blocked: Record<OfferedTokenType, boolean> = {
-    file: !!ov && !ov.smb_name,
-    credential: !!ov && !ov.traps.some((x) => x.enabled && LOGIN_SERVICES.includes(x.service)),
-    url: false,
-  }
+  const blocked = blockedTypes(ov)
 
   function turnOn(p: TokenPresetDef) {
     setPending(p.id)
@@ -88,7 +91,7 @@ export default function ReadyMade({ items }: { items: Token[] }) {
   const askFirst = (tok: Token) => tok.triggers > 0 || tok.type !== 'file'
 
   return (
-    <Card>
+    <>
       <div id="ready-decoys" className="grid gap-6">
         {TOKEN_TYPES.map((type) => (
           <section key={type} aria-labelledby={`ready-${type}`} className="grid gap-2">
@@ -109,7 +112,7 @@ export default function ReadyMade({ items }: { items: Token[] }) {
                       tok ? onLine(t, tok, ov?.smb_name ?? null) : offLine(t, p),
                       tok ? (tok.last_triggered_at ? t('token.lastTriggered', { when: fmtRelative(tok.last_triggered_at), count: tok.triggers }) : t('token.never')) : null,
                     ]}
-                    actions={<Switch checked={!!tok} disabled={!admin || pending !== null} title={needAdmin} aria-label={label(p)}
+                    actions={<Switch checked={!!tok} disabled={!admin} pending={pending !== null} failed={add.isError || del.isError} title={needAdmin} aria-label={label(p)}
                       onCheckedChange={(v) => { if (v) turnOn(p); else if (tok) { if (askFirst(tok)) setAsking({ p, tok }); else turnOff(p, tok, (e) => toast.error(errMsg(e))) } }} />}>
                     {tok && tok.type === 'url' ? <CodeBlock code={tok.value} label={t('token.ready.pasteIn', { where: tok.plant_at })} wrapOnPhone /> : null}
                     {tok && tok.type === 'credential' && operator ? <CodeBlock code={`user: ${tok.value}\npassword: ${tok.password ?? ''}`} label={t('token.ready.putIn', { where: tok.plant_at })} /> : null}
@@ -134,7 +137,7 @@ export default function ReadyMade({ items }: { items: Token[] }) {
           </DialogContent>
         ) : null}
       </Dialog>
-    </Card>
+    </>
   )
 }
 
@@ -151,7 +154,7 @@ function onLine(t: T, tok: Token, smbName: string | null) {
 }
 
 /** Why a group's decoys cannot fire yet, with the one action that fixes it (administrators only). */
-function Blocked({ type, fix, admin }: { type: OfferedTokenType; fix: Fix; admin: boolean }) {
+export function Blocked({ type, fix, admin }: { type: OfferedTokenType; fix: Fix; admin: boolean }) {
   const { t } = useTranslation('honeypot')
   const toggle = useToggleTrapIp()
   const edit = useEditTrapIp()
@@ -168,7 +171,7 @@ function Blocked({ type, fix, admin }: { type: OfferedTokenType; fix: Fix; admin
     }
   }
   const action = !admin ? null
-    : fix.kind === 'link' ? <Link to={fix.to} className="text-meta font-medium text-accent underline underline-offset-4">{t(`token.ready.fix.${fix.label}`)}</Link>
+    : fix.kind === 'link' ? <Link to={fix.to} className="link text-meta font-medium">{t(`token.ready.fix.${fix.label}`)}</Link>
       : (
         <Button size="sm" busy={busy} busyLabel={t('common:busy.saving')} onClick={run}>
           {fix.kind === 'enable' ? t('token.ready.fix.enable', { name: fix.trap.name }) : t('token.ready.fix.add', { service: short(fix.service), name: fix.trap.name })}

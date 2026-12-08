@@ -2,8 +2,8 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Notice, PageHeader } from '@/components/common/PageHeader'
-import { DataTable, type ColumnDef } from '@/components/common/DataTable'
-import { Chip } from '@/components/common/StatusChip'
+import { ResourceList, ResourceRow } from '@/components/common/ResourceList'
+import { StateDot } from '@/components/common/StateDot'
 import { InfoTip } from '@/components/common/InfoTip'
 import { QueryState } from '@/components/common/States'
 import { Button } from '@/components/ui/button'
@@ -62,37 +62,41 @@ export default function ModulesSection() {
 
   return (
     <>
-      <PageHeader title={t('settings.modules')} meta={listed ? `${t('modules.title', { on: listed.filter((m) => m.enabled).length, total: listed.length })}. ${t('modules.meta')}` : t('modules.meta')} info={t('modules.metaInfo')} stories={['S-CORE-1']} />
+      <PageHeader title={t('settings.modules')} meta={listed ? t('modules.title', { on: listed.filter((m) => m.enabled).length, total: listed.length }) : undefined} info={t('modules.metaInfo')} stories={['S-CORE-1']} />
       <ReadOnlyNote role="admin" />
       <QueryState query={q}>
         {(d) => {
           const modules = d.modules.filter((m) => scopeOf(m.id, m.enabled) !== 'hidden')
-          const about = (m: ModuleState) => (
-            <div className="grid max-w-md"><div className="flex items-center gap-1 font-medium">{name(m.id)}{i18n.exists(`modules.${m.id}.summaryInfo`, { ns: 'common' }) ? <InfoTip topic={name(m.id)}>{t(`modules.${m.id}.summaryInfo`, { ns: 'common' })}</InfoTip> : null}{' '}<ScopeBadge scope={scopeOf(m.id, m.enabled)} className="ml-1.5" /></div><span className="text-meta text-muted">{t(`modules.${m.id}.${m.id === 'sensor-active' && install === 'container' ? 'summaryContainer' : 'summary'}`, { ns: 'common' })}</span>{m.available ? null : <span className="text-meta text-warn">{t('modules.notHereWhy')}</span>}<ScopeLine scope={scopeOf(m.id, m.enabled)} /></div>
-          )
-          const state = (m: ModuleState) => !m.available ? <Chip tone="off">{t('modules.notHere')}</Chip>
-            : m.enabled ? <Chip tone="ok">{m.tier === 'core' ? t('modules.always') : t('modules.on')}</Chip> : <Chip tone="off">{t('modules.off')}</Chip>
           // #842 §0: `module-<id>` is the deep-link target of every "turn on <module>" link (/settings/modules#module-<id>): it lands on the switch.
           const toggleOf = (m: ModuleState) => {
             const locked = m.tier === 'core'
             const notHere = !m.available && !m.enabled // A module this install cannot run cannot be turned on; one left on can be turned off
-            return <Switch id={`module-${m.id}`} checked={m.enabled} disabled={locked || notHere || gate.disabled || toggle.isPending} title={locked ? t('modules.coreLocked') : notHere ? t('modules.notHereWhy') : gate.title} aria-label={t(m.enabled ? 'modules.toggleOff' : 'modules.toggle', { name: name(m.id) })} onCheckedChange={(v) => onSwitch(modules, m, v)} />
+            return <Switch id={`module-${m.id}`} checked={m.enabled} disabled={locked || notHere || gate.disabled}
+              pending={toggle.isPending && toggle.variables?.id === m.id} failed={toggle.isError || toggle.data?.kind === 'missing'}
+              pendingLabel={t(m.enabled ? 'common:busy.turningOff' : 'common:busy.turningOn')} title={locked ? t('modules.coreLocked') : notHere ? t('modules.notHereWhy') : gate.title} aria-label={t(m.enabled ? 'modules.toggleOff' : 'modules.toggle', { name: name(m.id) })} onCheckedChange={(v) => onSwitch(modules, m, v)} />
           }
-          const columns: ColumnDef<ModuleState>[] = [
-            { id: 'name', header: t('modules.col.module'), accessorFn: (m) => name(m.id), cell: ({ row }) => about(row.original) },
-            { id: 'depends', header: t('modules.col.needs'), enableSorting: false, accessorFn: (m) => m.depends.join(','), cell: ({ row }) => (row.original.depends.length ? <span className="text-meta">{row.original.depends.map(name).join(', ')}</span> : <span className="text-muted">–</span>) },
-            { id: 'state', header: t('modules.col.state'), accessorFn: (m) => Number(m.enabled), cell: ({ row }) => state(row.original) },
-            { id: 'since', header: t('modules.col.since'), accessorFn: (m) => m.enabled_at ?? '', cell: ({ row }) => fmtDate(row.original.enabled_at) },
-            { id: 'switch', header: t('modules.col.switch'), enableSorting: false, accessorFn: () => '', cell: ({ row }) => toggleOf(row.original) },
-          ]
-          // Phones (UI.md §5: over 3 columns): the module, what it needs, its state and its switch in one row.
-          const mobileRow = (m: ModuleState) => (
-            <div className="grid gap-2">
-              <div className="flex items-start justify-between gap-3">{about(m)}<div className="shrink-0 pt-0.5">{toggleOf(m)}</div></div>
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-meta text-muted">{state(m)}{m.depends.length ? <span>{t('modules.col.needs')}: {m.depends.map(name).join(', ')}</span> : null}</div>
-            </div>
+          // The switch says on or off; the row's state only says what is unusual (always on, not on this install).
+          const state = (m: ModuleState) => !m.available ? <StateDot tone="off" title={t('modules.notHereWhy')}>{t('modules.notHere')}</StateDot>
+            : m.tier === 'core' ? <StateDot tone="ok">{t('modules.always')}</StateDot> : null
+          const needs = (m: ModuleState) => m.depends.filter((x) => x !== 'core')
+          // "On since" only says something when the dates differ; the same date on every row is one fact, said once by none of them.
+          const sinceDays = new Set(modules.filter((m) => m.enabled && m.enabled_at && m.tier !== 'core').map((m) => fmtDate(m.enabled_at)))
+          const showSince = sinceDays.size > 1
+          return (
+            <ResourceList label={t('modules.caption')}>
+              {modules.map((m) => {
+                const info = [i18n.exists(`modules.${m.id}.summaryInfo`, { ns: 'common' }) ? t(`modules.${m.id}.summaryInfo`, { ns: 'common' }) : null, needs(m).length ? t('modules.needs', { list: needs(m).map(name).join(', ') }) : null].filter(Boolean)
+                return (
+                  <ResourceRow key={m.id} off={!m.enabled}
+                    title={<span className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-1">{name(m.id)}{info.length ? <InfoTip topic={name(m.id)}>{info.map((x) => <p key={x}>{x}</p>)}</InfoTip> : null}<ScopeBadge scope={scopeOf(m.id, m.enabled)} /></span>}
+                    sub={<>{t(`modules.${m.id}.${m.id === 'sensor-active' && install === 'container' ? 'summaryContainer' : 'summary'}`, { ns: 'common' })}<ScopeLine scope={scopeOf(m.id, m.enabled)} /></>}
+                    state={state(m)}
+                    value={showSince && m.enabled && m.enabled_at && m.tier !== 'core' ? t('modules.since', { date: fmtDate(m.enabled_at) }) : null}
+                    control={m.tier === 'core' ? null : toggleOf(m)} />
+                )
+              })}
+            </ResourceList>
           )
-          return <DataTable urlKey="modules" data={modules} columns={columns} mobileRow={mobileRow} caption={t('modules.caption')} pageSize={30} filterPlaceholder={t('modules.filter')} />
         }}
       </QueryState>
 

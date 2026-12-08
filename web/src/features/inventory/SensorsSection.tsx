@@ -51,7 +51,7 @@ function StatusDialog({ sensor, onClose }: { sensor: Sensor; onClose: () => void
         info={SPAN_IN_UI || sensor.span ? t('sensors.spanHint') : undefined}>
         <div className="grid gap-4">
           <Hearing sensor={sensor} />
-          <Link to="/settings/network" className="text-sm text-accent underline-offset-4 hover:underline" onClick={onClose}>{t(SPAN_IN_UI ? 'sensors.spanLink' : 'sensors.networkLink')}</Link>
+          <Link to="/settings/network" className="text-sm link" onClick={onClose}>{t(SPAN_IN_UI ? 'sensors.spanLink' : 'sensors.networkLink')}</Link>
           <DialogFooter><DialogClose asChild><Button>{t('common:close')}</Button></DialogClose></DialogFooter>
         </div>
       </DialogContent>
@@ -162,7 +162,7 @@ export function SensorsSection() {
       info={install ? t(`sensors.${install === 'container' ? 'descriptionContainer' : 'description'}${SPAN_IN_UI || q.data?.sensors.some((x) => x.span) ? '' : 'NoSpan'}Info`) : undefined} stories={['S-INV-1', 'S-CORE-8']}>
       <RequireModule module="sensor-passive" fallback={<ModuleOff module="sensor-passive">{t('sensors.off')}</ModuleOff>}>
         <QueryState query={q}>
-          {(d) => <DataTable urlKey="sensors" caption={t('sensors.caption')} data={d.sensors} columns={columns} />}
+          {(d) => <DataTable urlKey="sensors" caption={t('sensors.caption')} data={d.sensors} columns={columns} search={d.sensors.length > 5} />}
         </QueryState>
       </RequireModule>
       {config ? (install === 'container'

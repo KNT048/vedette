@@ -1,28 +1,17 @@
-// By device (the screen's default tab): one card per device with open findings, the most urgent first; inside, one block per fix
-// ("Update OpenSSH 10.2p1 → 10.6: fixes 3 CVEs") with its CVEs, the most severe first, each one click from its finding. A device
-// with a finding and no known fix is listed too ("No fix known yet"). The server groups, orders and pages (GET /findings/devices).
-// After them, the possible findings by device (Possible.tsx): counted apart, the count line says how many ("· 16 possible").
-import { useMemo, useState } from 'react'
-import { Link } from 'react-router'
+// A device's open findings as a card (the device page's Findings tab): one block per fix ("Update OpenSSH 10.2p1 → 10.6: fixes 3
+// CVEs") with its CVEs, the most severe first, each one click from its finding; the lines no release fixes yet wait in a group of
+// their own. The Findings screen draws the same data in its own rows (OpenList.tsx).
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { X } from 'lucide-react'
-import { DataTable, type ColumnDef } from '@/components/common/DataTable'
-import { ListRow, ListSummary, ListToolbar, RowList } from '@/components/common/ListParts'
-import { useListParams } from '@/components/common/listParams'
-import { EmptyState, QueryState } from '@/components/common/States'
+import { ListRow, ListSummary, RowList } from '@/components/common/ListParts'
 import { CveList, StatusBadge } from '@/components/common/status'
 import { Button } from '@/components/ui/button'
 import { useCan } from '@/lib/session'
-import { useDeviceCards, usePossibleCounts, useReviewTotal } from './api'
-import { PAGE_DEFAULT, PAGE_MAX } from './contract'
-import { HandleDialog, type HandleRow } from './HandleDialog'
+import type { HandleRow } from './HandleDialog'
 import { NotAdded } from './NotAdded'
 import { asAsset, FixLink, useDeviceRow, useFixTitle } from './parts'
 import { AiFoundCount, AiFoundMark } from './FoundByAi'
-import { PossibleLink } from './Possible'
-import { StatusFilter } from './StatusFilter'
 import type { DeviceCard, DeviceRef, FixBlock } from './types'
-import { BackgroundLoadNote, DataReadinessCard, NoFindingsYet, useStillLoading } from '@/features/feeds/DataReadiness'
 
 /** A fix block the vendor has no fix for yet ("No fix known yet") at the least urgent status (update_recommended): nothing in it is
  *  more urgent than the least urgent update, so it waits in a group of its own after the software to update. Any other no-fix block
@@ -111,59 +100,3 @@ export function DeviceCardView({ card, rank, narrowed, onHandle, own = false }: 
     </ListRow>
   )
 }
-
-export function ByDevice({ status, device, onDevice }: { status: string; device: string; onDevice: (id: string) => void }) {
-  const { t } = useTranslation('findings')
-  const raw = useListParams('by-device')
-  const list = useMemo(() => ({ ...raw, size: raw.size === undefined ? undefined : Math.min(raw.size, PAGE_MAX) }), [raw])
-  const size = list.size ?? PAGE_DEFAULT
-  const q = useDeviceCards({ q: raw.q, status, device }, { offset: list.page * size, limit: size })
-  const [handling, setHandling] = useState<Handling | null>(null)
-  const narrowed = !!(raw.q || status)
-  const filtered = narrowed || !!device
-  const clear = () => { raw.set({ q: '', page: 0 }); onDevice('') }
-  // a list of cards: the column only names it (the server searches and orders it)
-  const columns: ColumnDef<DeviceCard>[] = [{ id: 'device', header: t('byDevice.col') }]
-  const offset = list.page * size
-  const named = q.data?.items.find((c) => c.device.id === device)?.device.name
-  // the possible findings are not searched or filtered by status here: their count is said only with the whole list
-  const possibleCounts = usePossibleCounts(device || undefined, !narrowed).data
-  // AI answers that wait for review are listed in Review AI answers, not in Not decided
-  const reviewOn = !device && !narrowed
-  const review = useReviewTotal(reviewOn).data
-  // no count until both are there (a box preparing its findings): never the possible count with the review answers not taken out
-  const possible = reviewOn && review === undefined ? 0 : Math.max(0, (possibleCounts?.possible ?? 0) - (review ?? 0))
-  const older = possibleCounts?.older_build ?? 0
-  const distro = possibleCounts?.distro_pending ?? 0
-  const loading = useStillLoading() === true // the data findings need is still loading: an empty list concludes nothing yet
-  return (
-    <div className="grid gap-3">
-      <DataReadinessCard />
-      <BackgroundLoadNote />
-      <ListToolbar search={{ value: raw.q, onChange: (v) => raw.set({ q: v, page: 0 }), label: t('byDevice.search') }}>
-        {device ? <Button size="sm" onClick={() => onDevice('')}><X />{t('byDevice.clearDevice', { device: named ?? t('byDevice.thisDevice') })}</Button> : null}
-        <StatusFilter />
-      </ListToolbar>
-      <QueryState query={q}>
-        {(d) => d.total === 0 && !filtered && loading ? <NoFindingsYet /> : d.total === 0 && !filtered ? (
-          <EmptyState art="no-findings" title={t('byDevice.empty')}
-            action={<span className="flex flex-wrap justify-center gap-x-4 gap-y-2 text-sm">
-              <Link to="/devices" className="text-accent underline underline-offset-4">{t('emptyDevices')}</Link>
-              <Link to="/settings/scanning" className="text-accent underline underline-offset-4">{t('emptyScan')}</Link>
-            </span>}>
-            {t('byDevice.emptyBody')}
-          </EmptyState>
-        ) : (
-          <>
-            <DataTable urlKey="by-device" caption={t('byDevice.caption')} data={d.items} columns={columns} pageSize={PAGE_DEFAULT}
-              summary={<>{t('byDevice.summary', { count: d.findings, devices: t('byDevice.devices', { count: d.total }) })}<PossibleLink count={narrowed ? 0 : possible} older={narrowed ? 0 : older} distro={narrowed ? 0 : distro} /></>}
-              server={{ total: d.total, list, max: PAGE_MAX }} filtered={filtered} onClearFilters={clear} resetPageOn={`${status}|${device}`}
-              list={(c) => <DeviceCardView card={c} rank={offset + d.items.indexOf(c) + 1} narrowed={narrowed} onHandle={setHandling} />} />
-          </>
-        )}
-      </QueryState>
-      {handling ? <HandleDialog {...handling} onClose={() => setHandling(null)} /> : null}
-    </div>
-  )
-}
-

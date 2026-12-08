@@ -1,12 +1,13 @@
-// The sidebar of docs/UI.md §2 (#842): an always-visible block, collapsible groups that remember their state per user, an icon rail
-// from lg, the same list in the phone drawer, badges from the one overview read. Lives in app/ (one caller: Layout).
+// The lean sidebar (docs/UI.md §2): the brand, an always-visible block, groups that open and close and remember it per user, then
+// Settings and Help, and the account at the foot. An icon rail from lg, the same list in the phone drawer. Every number lives once,
+// on its page: an entry with work waiting shows a dot (crimson when something is exploited or under attack) and says the count to a
+// screen reader and on hover. Lives in app/ (one caller: Layout).
 import { useState, type ComponentProps, type ReactNode } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { useQueryClient } from '@tanstack/react-query'
-import { Bug, ChevronDown, CircleHelp, LogOut, PanelLeftClose, PanelLeftOpen, Settings, UserCog, UserRound } from 'lucide-react'
+import { Bug, ChevronRight, ChevronsUpDown, CircleHelp, LogOut, Settings, Tag as TagIcon, UserCog } from 'lucide-react'
 import { BugReportDialog } from '@/features/core/BugReportDialog'
-import { RunningVersion } from '@/features/core/UpdateSignals'
 import { useUpdatesBanner } from '@/features/core/api'
 import { navItems, type NavItem } from './feature'
 import { GROUPS, badgeOf, navItemOf, useNavSummary, type NavBadge, type NavState, type NavSummary, type ShellGroup } from './nav'
@@ -14,12 +15,9 @@ import { useModules } from '@/lib/modules'
 import { useCurrentNavPlace } from '@/lib/navPlace'
 import { scopeOf, type Scope } from '@/lib/v1'
 import { ScopeBadge } from '@/components/common/V1Scope'
-import { Counter } from '@/components/common/Counter'
-import { Slot } from '@/components/common/Slot'
 import { useMe } from '@/lib/session'
 import { api } from '@/lib/api'
 import { setTheme, useTheme, type ThemePref } from '@/lib/theme'
-import { Button } from '@/components/ui/button'
 import { Logo } from '@/components/brand/Logo'
 import { Tooltip } from '@/components/ui/tooltip'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
@@ -33,17 +31,17 @@ function useEntries(): { pinned: Entry[]; groups: { id: ShellGroup; entries: Ent
   const summary: NavSummary | undefined = useNavSummary(!!data && enabled.has('findings'))
   // A module left out of v1 has no entry unless this box has it on (#819); while loading, it is not shown either.
   const scope = (n: NavItem) => scopeOf(n.module, data ? enabled.has(n.module) : undefined)
-  const all = navItems.filter((n) => (!data || enabled.has(n.module)) && scope(n) !== 'hidden').map((item) => ({ item, scope: scope(item), badge: badgeOf(item.to, summary) }))
+  const all = navItems.filter((n) => !n.hidden && (!data || enabled.has(n.module)) && scope(n) !== 'hidden').map((item) => ({ item, scope: scope(item), badge: badgeOf(item.to, summary) }))
   const pinned = all.filter((e) => e.item.group === 'pinned')
   return { pinned, ready: !!data, groups: GROUPS.map((id) => ({ id, entries: all.filter((e) => e.item.group === id) })) }
 }
 
 const itemClass = (rail: boolean, drawer: boolean) => ({ isActive }: { isActive: boolean }) => cn(
   // -outline-offset-2: the ring is drawn inside, so a group's overflow (its open/close animation) never clips it (as PageTabs).
-  'relative flex items-center rounded-md text-meta text-muted hover:bg-sunken hover:text-ink focus-visible:-outline-offset-2 [&_svg]:size-4 [&_svg]:shrink-0',
-  rail ? 'size-10 justify-center' : cn('gap-2.5 px-2.5 py-1.5', drawer ? 'min-h-10' : 'min-h-9'),
-  // UI.md §1: the fill alone is 1.2:1, so the current entry also has a 3 px accent bar (8:1) and aria-current (NavLink).
-  isActive && 'nav-current bg-accent-soft font-medium text-ink [&_svg]:text-accent',
+  'relative flex items-center rounded-md text-sm font-medium text-muted transition-colors duration-100 hover:bg-sunken hover:text-ink focus-visible:-outline-offset-2 [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-faint',
+  rail ? 'size-9 justify-center' : cn('gap-2.5 px-2', drawer ? 'min-h-10' : 'min-h-7.5'),
+  // The current entry: the surface lifted from the sidebar, a vivid bar at its edge (nav-current) and aria-current (NavLink).
+  isActive && 'nav-current bg-surface text-ink hover:bg-surface dark:bg-sunken [&_svg]:text-accent',
 )
 
 /** The class of an entry that is current by its path, or because the page shown belongs to it (`here`, useNavPlace: a run's page). */
@@ -55,26 +53,34 @@ function RailLink({ to, end, here = false, children, ...rest }: Omit<ComponentPr
   return <NavLink to={to} end={end} {...rest} className={entryClass(true, false, here)}>{children}</NavLink>
 }
 
+/** Work waiting behind an entry, drawn as a dot on its icon: crimson when something is exploited or under attack (or a high or
+ *  critical incident is open), ink when other urgent work waits; nothing for work that can wait. The count is in the words. */
+function BadgeDot({ badge }: { badge: NavBadge }) {
+  if (!badge.urgent) return null
+  return <i aria-hidden className={cn('absolute -top-0.5 -right-0.75 size-1.75 rounded-full ring-2 ring-side', badge.hot ? 'bg-exploited' : 'bg-muted')} />
+}
+
 function EntryLink({ e, rail, drawer, onNavigate, here = false }: { e: Entry; rail: boolean; drawer: boolean; onNavigate?: () => void; here?: boolean }) {
   const { t } = useTranslation()
   const label = t(e.item.label)
-  const words = e.badge ? t(e.badge.key) : null
+  const words = e.badge ? `${e.badge.count} ${t(e.badge.key)}` : null
   const preview = e.scope === 'leaving' ? t(`scope.${e.scope}`) : null
-  const counter = e.badge ? <Counter count={e.badge.count} label={words ?? undefined} tone={e.badge.urgent ? 'danger' : 'off'} className={rail ? 'absolute -right-1 -top-1 h-4 min-w-4 px-1' : 'ml-auto'} /> : null
+  // The name is the visible label, then the count and its meaning ("Findings 9 devices to handle", WCAG 2.5.3)
+  const sr = words ? <>{' '}<span className="sr-only">{words}</span></> : null
+  const icon = <span className="relative grid shrink-0 place-items-center"><e.item.icon aria-hidden />{e.badge ? <BadgeDot badge={e.badge} /> : null}</span>
   if (rail) {
     return (
-      <Tooltip describe={false} content={[label, e.badge ? `${e.badge.count} ${words}` : null, preview].filter(Boolean).join(', ')}>
+      <Tooltip describe={false} content={[label, words, preview].filter(Boolean).join(', ')}>
         <RailLink to={e.item.to} end={e.item.end} here={here} onClick={onNavigate}>
-          <e.item.icon aria-hidden /><span className="sr-only">{label}{preview ? ` ${preview}` : ''}</span>{counter ? <>{' '}{counter}</> : null}
+          {icon}<span className="sr-only">{label}{preview ? ` ${preview}` : ''}</span>{sr}
         </RailLink>
       </Tooltip>
     )
   }
   return (
-    <NavLink to={e.item.to} end={e.item.end} onClick={onNavigate} className={entryClass(false, drawer, here)}>
-      <e.item.icon aria-hidden /><span className="shrink-0">{label}</span>{' '}
-      {counter ?? <ScopeBadge short scope={e.scope === 'preview' ? 'v1' : e.scope} className="-mr-1 ml-auto h-5 shrink-0 px-1.5 text-caption" />}
-      {counter && preview ? <ScopeBadge short scope={e.scope === 'preview' ? 'v1' : e.scope} className="-mr-1 h-5 shrink-0 px-1.5 text-caption" /> : null}
+    <NavLink to={e.item.to} end={e.item.end} onClick={onNavigate} title={words ?? undefined} className={entryClass(false, drawer, here)}>
+      {icon}<span className="min-w-0 truncate">{label}</span>{sr}
+      {/* the space keeps the badge a word of the link's name ("Response Not in release") */}{e.scope === 'leaving' ? ' ' : null}<ScopeBadge short scope={e.scope === 'preview' ? 'v1' : e.scope} className="-mr-0.5 ml-auto h-5 shrink-0 px-1.5" />
     </NavLink>
   )
 }
@@ -97,12 +103,12 @@ function Group({ id, entries, nav, current, drawer, onNavigate, here }: { id: Sh
         // The group holding the current page stays open (closing it would hide where you are), so its header says so and does nothing.
         aria-disabled={current || undefined}
         onClick={() => { if (!current) { setMoved(true); nav.toggle(id, !open) } }}
-        className={cn('flex h-8 items-center gap-1.5 rounded-md px-2.5 text-left text-caption font-medium text-muted hover:text-ink', current && 'cursor-default hover:text-muted')}
+        className={cn('group/g flex h-7 items-center gap-1.5 rounded-md px-2 text-left text-caption font-medium text-faint transition-colors duration-100 hover:text-ink', current && 'cursor-default hover:text-faint')}
       >
         <span className="min-w-0 flex-1 truncate">{name}{current ? <span className="sr-only">, {t('layout.groupHere')}</span> : null}</span>
         {/* No aria-label: the name is the visible text (WCAG 2.5.3) plus sr-only words after it: "Assets 2 waiting: Devices 2 to review". */}
-        {!open && total ? <>{' '}<Counter count={total} tone="danger" label={t('layout.groupWaiting', { parts })} /></> : null}
-        <ChevronDown aria-hidden className={cn('size-3.5 shrink-0 transition-transform duration-150', open ? 'rotate-0' : '-rotate-90')} />
+        {!open && total ? <><i aria-hidden className={cn('size-1.75 rounded-full', urgent.some((e) => e.badge!.hot) ? 'bg-exploited' : 'bg-muted')} />{' '}<span className="sr-only">{total} {t('layout.groupWaiting', { parts })}</span></> : null}
+        <ChevronRight aria-hidden className={cn('size-3.5 shrink-0 transition-[transform,opacity] duration-(--motion-base)', open ? 'rotate-90 opacity-0 group-hover/g:opacity-100 group-focus-visible/g:opacity-100' : 'rotate-0', current && 'invisible')} />
       </button>
       {/* Closed: `hidden` (display none), so its links leave the tab order, the accessibility tree and every role query; inert alone
           left them listed as present but unclickable. Height eases over 150 ms both ways once the header was pressed: `starting:` gives
@@ -110,11 +116,12 @@ function Group({ id, entries, nav, current, drawer, onNavigate, here }: { id: Sh
           so a group open on load or in a freshly opened drawer is simply there. */}
       <div
         id={region}
+        data-collapse=""
         hidden={!open}
-        className={cn('grid ease-out', moved && 'transition-[grid-template-rows,display] transition-discrete duration-150', open ? cn('grid-rows-[1fr]', moved && 'starting:grid-rows-[0fr]') : 'grid-rows-[0fr]')}
+        className={cn('grid ease-out', moved && 'transition-[grid-template-rows,display] transition-discrete duration-(--motion-base)', open ? cn('grid-rows-[1fr]', moved && 'starting:grid-rows-[0fr]') : 'grid-rows-[0fr]')}
       >
         {/* div, not ul: many page tests query the one list or listitem of their page (getByRole('list')). */}
-        <div role="group" aria-label={name} className="grid min-h-0 grid-cols-[minmax(0,1fr)] gap-0.5 overflow-hidden">
+        <div role="group" aria-label={name} className="grid min-h-0 grid-cols-[minmax(0,1fr)] gap-px overflow-hidden">
           {entries.map((e) => <EntryLink key={e.item.to} e={e} rail={false} drawer={drawer} onNavigate={onNavigate} here={here === e.item.to} />)}
         </div>
       </div>
@@ -122,7 +129,7 @@ function Group({ id, entries, nav, current, drawer, onNavigate, here }: { id: Sh
   )
 }
 
-/** The list: pinned entries, then each group (one visible entry: a plain item; none: nothing), then Settings. */
+/** The list: pinned entries, then each group (one visible entry: a plain item; none: nothing), then Settings and Help at the foot. */
 export function NavList({ nav, rail = false, drawer = false, onNavigate }: { nav: NavState; rail?: boolean; drawer?: boolean; onNavigate?: () => void }) {
   const { t } = useTranslation()
   const { pathname } = useLocation()
@@ -133,22 +140,22 @@ export function NavList({ nav, rail = false, drawer = false, onNavigate }: { nav
   const placed = place ? here?.to : undefined
   const inSettings = !!place?.startsWith('/settings')
   const list = (entries: Entry[], label?: string) => (
-    <div role={label ? 'group' : undefined} aria-label={label} className={cn('grid gap-0.5', rail ? 'justify-items-center' : 'grid-cols-[minmax(0,1fr)]')}>
+    <div role={label ? 'group' : undefined} aria-label={label} className={cn('grid gap-px', rail ? 'justify-items-center' : 'grid-cols-[minmax(0,1fr)]')}>
       {entries.map((e) => <EntryLink key={e.item.to} e={e} rail={rail} drawer={drawer} onNavigate={onNavigate} here={placed === e.item.to} />)}
     </div>
   )
   return (
-    <nav aria-label={t('layout.nav')} className={cn('grid gap-3', !rail && 'grid-cols-[minmax(0,1fr)]')}>
+    <nav aria-label={t('layout.nav')} className="flex min-h-full flex-col gap-3">
       {list(pinned)}
       {/* The groups wait for /modules: before it, every entry would show and a one-entry group would flip from header to item. */}
       {(ready ? groups : []).filter((g) => g.entries.length).map((g) => (
-        <div key={g.id} className={cn(rail && 'border-t border-rule pt-3')}>
+        <div key={g.id} className={cn(rail && 'mx-1.5 border-t border-rule pt-3')}>
           {rail || g.entries.length === 1
             ? list(g.entries, rail ? t(`layout.group.${g.id}`) : undefined)
             : <Group id={g.id} entries={g.entries} nav={nav} current={hereGroup === g.id} drawer={drawer} onNavigate={onNavigate} here={placed} />}
         </div>
       ))}
-      <div className={cn('grid gap-0.5 border-t border-rule pt-3', rail && 'justify-items-center')}>
+      <div className={cn('mt-auto grid gap-px pt-2', rail ? 'justify-items-center' : 'grid-cols-[minmax(0,1fr)]')}>
         {rail ? (
           <>
             <Tooltip describe={false} content={t('layout.settings')}>
@@ -170,7 +177,10 @@ export function NavList({ nav, rail = false, drawer = false, onNavigate }: { nav
   )
 }
 
-/** `onNavigate`: the drawer closes when an entry leaves the page. */
+const initials = (n: string | undefined) => (n ?? '').split(/[\s@.]+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('') || '·'
+
+/** The account at the foot of the sidebar: initials, name and role; a menu with the email, the theme, My account, Report a problem,
+ *  the running version (it leads to Updates) and Sign out. `onNavigate`: the drawer closes when an entry leaves the page. */
 export function UserMenu({ rail = false, onNavigate }: { rail?: boolean; onNavigate?: () => void }) {
   const { t } = useTranslation()
   const { data: me } = useMe()
@@ -184,25 +194,27 @@ export function UserMenu({ rail = false, onNavigate }: { rail?: boolean; onNavig
     qc.clear()
     navigate('/login')
   }
+  const avatar = <span aria-hidden className="grid size-6.5 shrink-0 place-items-center rounded-full bg-selected text-caption font-semibold text-muted ring-1 ring-inset ring-rule-strong">{initials(me?.name)}</span>
   const trigger = rail ? (
-    <Button variant="ghost" size="icon" aria-label={`${t('layout.account')}: ${me?.name ?? ''}`}><UserRound className="text-muted" aria-hidden /></Button>
+    <button type="button" aria-label={`${t('layout.account')}: ${me?.name ?? ''}`} className="grid size-9 place-items-center rounded-md hover:bg-sunken">{avatar}</button>
   ) : (
-    <Button variant="ghost" className="h-auto w-full justify-start gap-2.5 px-2.5 py-2 text-left">
-      <UserRound className="text-muted" aria-hidden />
+    <button type="button" className="flex w-full items-center gap-2.5 rounded-md px-1.5 py-1.5 text-left hover:bg-sunken aria-expanded:bg-sunken">
+      {avatar}
       <span className="sr-only">{t('layout.account')}:</span>{' '}
-      <span className="grid min-w-0">
-        <span className="truncate text-sm">{me?.name}</span>
-        <span className="truncate text-caption text-muted">{me ? t(`role.${me.role}`) : ''}</span>
+      <span className="grid min-w-0 flex-1 leading-4">
+        <span className="truncate text-sm font-medium text-ink">{me?.name}</span>
+        <span className="truncate text-caption text-faint">{me ? t(`role.${me.role}`) : ''}</span>
       </span>
-    </Button>
+      <ChevronsUpDown aria-hidden className="size-3.5 shrink-0 text-faint" />
+    </button>
   )
   return (
     <>
       <BugReportDialog open={bug} onOpenChange={setBug} />
       <DropdownMenu>
         {rail ? <Tooltip describe={false} content={me?.name ?? t('layout.account')}><DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger></Tooltip> : <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>}
-        <DropdownMenuContent align="start" side={rail ? 'right' : undefined} className="w-60">
-          <DropdownMenuLabel>{me?.email}</DropdownMenuLabel>
+        <DropdownMenuContent align="start" side={rail ? 'right' : 'top'} className="w-60">
+          <DropdownMenuLabel className="truncate">{me?.email}</DropdownMenuLabel>
           <DropdownMenuSeparator />
           <DropdownMenuLabel>{t('layout.theme')}</DropdownMenuLabel>
           <DropdownMenuRadioGroup value={theme} onValueChange={(v) => setTheme(v as ThemePref)}>
@@ -211,48 +223,41 @@ export function UserMenu({ rail = false, onNavigate }: { rail?: boolean; onNavig
             <DropdownMenuRadioItem value="dark">{t('layout.themeDark')}</DropdownMenuRadioItem>
           </DropdownMenuRadioGroup>
           <DropdownMenuSeparator />
-          <DropdownMenuItem onSelect={() => { onNavigate?.(); navigate('/settings/account') }}><UserCog />{t('layout.myAccount')}</DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => { onNavigate?.(); navigate('/account') }}><UserCog />{t('layout.myAccount')}</DropdownMenuItem>
           {/* Not onNavigate: the bug dialog lives in this menu, so closing the drawer would close it too; it opens over the drawer. */}
           <DropdownMenuItem onSelect={() => setBug(true)}><Bug />{t('layout.reportProblem')}</DropdownMenuItem>
+          {/* The running version: one entry here, leading to Updates (as Grafana and Home Assistant show theirs). */}
+          {version ? <DropdownMenuItem onSelect={() => { onNavigate?.(); navigate('/settings/updates') }}><TagIcon />{t('core:updates.footerVersion', { version })}</DropdownMenuItem> : null}
+          <DropdownMenuSeparator />
           <DropdownMenuItem onSelect={() => { onNavigate?.(); void logout() }}><LogOut />{t('layout.logout')}</DropdownMenuItem>
-          {/* In the rail the version has no footer line of its own (UI.md §2): it is the last entry here. */}
-          {rail && version ? <><DropdownMenuSeparator /><DropdownMenuItem onSelect={() => { onNavigate?.(); navigate('/settings/updates') }}>{t('core:updates.footerVersion', { version })}</DropdownMenuItem></> : null}
         </DropdownMenuContent>
       </DropdownMenu>
     </>
   )
 }
 
+/** The product's logo, and the organisation this box watches. */
 export function Brand({ rail = false }: { rail?: boolean }) {
   const { data: me } = useMe()
-  if (rail) return <div className="grid justify-items-center"><Logo variant="mark" className="h-6" /></div>
+  if (rail) return <div className="grid h-9 justify-items-center content-center"><Logo variant="mark" className="h-5.5" /></div>
+  // The logo, never the name typed out (docs/brand); the organisation this box watches under it.
   return (
-    <div className="grid gap-2 px-2.5">
-      <Logo className="h-6" />
-      <span className="truncate text-caption text-muted">{me?.org}</span>
+    <div className="grid h-9 min-w-0 content-center gap-1 px-2">
+      <Logo className="h-5" />
+      <span className="truncate text-caption leading-none text-faint">{me?.org}</span>
     </div>
   )
 }
 
-/** The desktop column (from lg): brand, list, status slot, user menu, version, "Collapse menu". */
+/** The desktop column (from lg): brand, the list, and the account at the foot. The rail toggle sits in the top bar. */
 export function Sidebar({ nav }: { nav: NavState }) {
-  const { t } = useTranslation()
   const rail = nav.rail
-  // The name says what a press does ("Collapse menu" / "Expand menu") and equals the rail tooltip (WCAG 2.5.3).
-  const collapse = (
-    <Button variant="ghost" size={rail ? 'icon' : 'sm'} aria-label={rail ? t('layout.expand') : t('layout.collapse')} onClick={() => nav.setRail(!rail)} className={cn('text-muted', !rail && 'justify-start gap-2.5 px-2.5')}>
-      {rail ? <PanelLeftOpen aria-hidden /> : <PanelLeftClose aria-hidden />}{rail ? null : <span>{t('layout.collapse')}</span>}
-    </Button>
-  )
   return (
-    <div className={cn('sticky top-0 flex h-dvh flex-col gap-6 overflow-y-auto py-5', rail ? 'items-center px-2' : 'px-3')}>
+    <div className={cn('sticky top-0 flex h-dvh flex-col gap-4 py-3', rail ? 'items-center px-1.5' : 'px-2.5')}>
       <Brand rail={rail} />
-      <div className="flex-1"><NavList nav={nav} rail={rail} /></div>
-      <div className={cn('grid gap-1', rail && 'justify-items-center')}>
-        <Slot name="shell.status" props={{ compact: rail }} />
+      <div className={cn('min-h-0 flex-1 overflow-y-auto', rail ? 'w-full' : '-mx-2.5 px-2.5')}><NavList nav={nav} rail={rail} /></div>
+      <div className={cn('border-t border-rule pt-2', rail ? 'grid w-full justify-items-center' : '')}>
         <UserMenu rail={rail} />
-        {rail ? null : <RunningVersion />}
-        {rail ? <Tooltip describe={false} content={t('layout.expand')}>{collapse}</Tooltip> : collapse}
       </div>
     </div>
   )

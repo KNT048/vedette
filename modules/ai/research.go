@@ -392,7 +392,7 @@ func (s *Service) Research(ctx context.Context, actor string, req ResearchReques
 	ans := ResearchAnswer{Mode: mode}
 	if before, at := s.ResearchBoxOnlyBefore(), publishedOrIDYear(req.CVE, req.Published); !before.IsZero() && !at.IsZero() && at.Before(before) {
 		req.boxOnly = true
-		ans.Note = "The CVE was published more than 24 months ago, so it was researched from the box's own data only, with no web search or fetch (Settings, AI assistant)."
+		ans.Note = "The CVE was published more than 24 months ago, so it was researched from the box's own data only, with no web search or fetch (Settings, AI)."
 	}
 	_, hasStrong := s.router.SlotProfile(JobResearchCVEs, true)
 	first := LayerQuick
@@ -400,7 +400,7 @@ func (s *Service) Research(ctx context.Context, actor string, req ResearchReques
 		first = LayerStrong
 		if !hasStrong {
 			first = LayerQuick
-			ans.Note = strings.TrimSpace(ans.Note + " " + "The strong layer needs a second AI profile in Job routing (Research CVEs); the first profile answered.")
+			ans.Note = strings.TrimSpace(ans.Note + " " + "The strong layer needs a second AI model in Task routing (Research CVEs); the first model answered.")
 		}
 	}
 	v, step, text, err := s.researchLayers(ctx, actor, req, mode, first, &ans)
@@ -410,7 +410,7 @@ func (s *Service) Research(ctx context.Context, actor string, req ResearchReques
 	ans.take(v, step, text)
 	if mode == ResearchBalanced && needsStrong(v, step.QuoteCheck, step.ReleaseCheck) {
 		if !hasStrong {
-			ans.Note = strings.TrimSpace(ans.Note + " " + "The quick answer was not good enough to stand alone; escalating to a strong model needs a second AI profile in Job routing (Research CVEs).")
+			ans.Note = strings.TrimSpace(ans.Note + " " + "The quick answer was not good enough to stand alone; escalating to a strong model needs a second AI model in Task routing (Research CVEs).")
 			return ans, nil
 		}
 		v2, step2, text2, err := s.researchLayers(ctx, actor, req, mode, LayerStrong, &ans)
@@ -488,7 +488,7 @@ func (s *Service) researchLayer(ctx context.Context, actor string, req ResearchR
 		if err := s.Ready(JobResearchCVEs); err != nil {
 			return v, step, "", err
 		}
-		return v, step, "", apiUnavailable("No AI profile can take the " + layer + " layer of researching CVEs. An administrator sets it in Settings, AI assistant, Job routing.")
+		return v, step, "", apiUnavailable("No AI model can take the " + layer + " layer of researching CVEs. An administrator sets it in Settings, AI, Task routing.")
 	}
 	if actor == "system" {
 		if err := s.autoResearchAllowed(ctx); err != nil {
@@ -1102,7 +1102,7 @@ func (s *Service) autoResearchAllowed(ctx context.Context) error {
 	}
 	st := s.AutoReadState(ctx)
 	if !st.Auto {
-		return apierr.New(http.StatusConflict, "ai_unavailable", "The automatic research of CVEs is switched off in Settings, AI assistant.")
+		return apierr.New(http.StatusConflict, "ai_unavailable", "The automatic research of CVEs is switched off in Settings, AI.")
 	}
 	if st.Left <= 0 {
 		return s.dailyReadsReached()
@@ -1115,7 +1115,7 @@ func (s *Service) autoResearchAllowed(ctx context.Context) error {
 	// An unlimited box has no share to take: the automatic research is held by its daily number of calls (daily_reads) only.
 	if share := cfg.MonthlyBudget * cfg.researchShare() / 100; !cfg.Unlimited() && used >= share {
 		wait := max(int(s.meter.Renews().Sub(s.cfg.Clock()).Seconds()), 1)
-		return apierr.New(http.StatusTooManyRequests, "budget_reached", fmt.Sprintf("The research share of this month's AI budget (%s of %s tokens) is used up; the automatic research goes on when the budget renews on %s. An administrator can change the share in Settings, AI assistant.",
+		return apierr.New(http.StatusTooManyRequests, "budget_reached", fmt.Sprintf("The research share of this month's AI budget (%s of %s tokens) is used up; the automatic research goes on when the budget renews on %s. An administrator can change the share in Settings, AI.",
 			number(share), number(cfg.MonthlyBudget), s.renewDay())).With("retry_after", wait)
 	}
 	return nil

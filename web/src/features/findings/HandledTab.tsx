@@ -1,5 +1,5 @@
-// Handled: what was done about each finding, the newest first, with who and how ("Patched by Vedette: version moved 6.24 → 7.23",
-// "Mitigated by ana: firewall rule"). Accepted risks are a filter here, with the day they end. The screen a person shows their
+// Closed: what was done about each finding, the newest first, with who and how ("Patched by Vedette: version moved 6.24 → 7.23",
+// "Mitigated by ana: firewall rule"). The resolution (accepted risks, with the day they end, among them) is the Closed tab's filter chips. The screen a person shows their
 // manager; the weekly report reads the same rows (GET /findings/handled).
 import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router'
@@ -8,10 +8,9 @@ import { DataTable, type ColumnDef } from '@/components/common/DataTable'
 import { ListRow, ListToolbar, RowTitle } from '@/components/common/ListParts'
 import { useListParams } from '@/components/common/listParams'
 import { QueryState } from '@/components/common/States'
-import { FindingStatusLines, HandledLine, SeverityBadge, StatusBadge, useStatusLabel } from '@/components/common/status'
+import { FindingStatusLines, HandledLine, SeverityBadge, StatusBadge } from '@/components/common/status'
 import { Button } from '@/components/ui/button'
 import { Select } from '@/components/ui/input'
-import { Segmented } from '@/components/ui/segmented'
 import { FINDING_RESOLUTIONS } from '@/lib/statusCodes'
 import { useCan } from '@/lib/session'
 import { useHandledList, useReopen } from './api'
@@ -19,7 +18,7 @@ import { AskDialog } from './AskDialog'
 import { PAGE_DEFAULT, PAGE_MAX } from './contract'
 import { Answered } from './Possible'
 import { DeviceLine } from './parts'
-import type { HandledRow, Resolution } from './types'
+import type { HandledRow } from './types'
 
 const PERIODS = ['7', '30', '90'] as const
 /** The start of the day `days` ago, in UTC: one value all day long, so the list's cache key holds still. */
@@ -47,7 +46,6 @@ function Reopen({ r }: { r: HandledRow }) {
 export function HandledTab({ device }: { device: string }) {
   const { t } = useTranslation('findings')
   const [params, setParams] = useSearchParams()
-  const label = useStatusLabel()
   const raw = useListParams('handled')
   const list = useMemo(() => ({ ...raw, size: raw.size === undefined ? undefined : Math.min(raw.size, PAGE_MAX) }), [raw])
   const size = list.size ?? PAGE_DEFAULT
@@ -84,10 +82,6 @@ export function HandledTab({ device }: { device: string }) {
   return (
     <div className="grid gap-3">
       <ListToolbar search={{ value: raw.q, onChange: (v) => raw.set({ q: v, page: 0 }), label: t('handledTab.search') }}>
-        <div className="max-w-full overflow-x-auto">
-          <Segmented<Resolution | ''> label={t('handledTab.resolution')} value={resolution} onChange={(v) => set('resolution', v)}
-            options={[{ value: '', label: t('handledTab.all') }, ...FINDING_RESOLUTIONS.map((r) => ({ value: r, label: label(r) }))]} />
-        </div>
         <Select className="w-full sm:w-auto" aria-label={t('handledTab.period')} value={period} onChange={(e) => set('period', e.target.value)}>
           <option value="">{t('handledTab.anyTime')}</option>
           {PERIODS.map((p) => <option key={p} value={p}>{t('handledTab.lastDays', { count: Number(p) })}</option>)}

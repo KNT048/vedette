@@ -13,21 +13,21 @@ describe('the CVE brief, read for the screens', () => {
   it('words the attack conditions of the CVSS reading; a CVE with no signal is only an update', () => {
     const b: CveBrief = { ...esxiBrief, display: 'Acme Widget', lists: [], signals: [], cwe: [{ id: 'CWE-78', name: 'OS Command Injection' }],
       cvss: { ...esxiBrief.cvss!, reading: { ...esxiBrief.cvss!.reading!, attack_vector: 'network', privileges_required: 'none', user_interaction: 'required' } } }
-    expect(briefSentence(t, b)).toBe('Acme Widget has a flaw of type “OS Command Injection” (CWE-78) that an attacker can use over the network, without logging in and when a user takes an action.')
+    expect(briefSentence(t, b)).toBe('Acme Widget has a vulnerability of type “OS Command Injection” (CWE-78) that an attacker can use over the network, without logging in and when a user takes an action.')
     expect(briefStatus(b)).toBeNull() // no list and no signal: no status without a device
   })
 
   it('a CVSS 2.0 reading has no user interaction: the clause is left out, no raw key', () => {
     const b: CveBrief = { ...esxiBrief, display: 'Acme Widget', lists: [], signals: [], cwe: [],
       cvss: { ...esxiBrief.cvss!, version: '2.0', reading: { ...esxiBrief.cvss!.reading!, attack_vector: 'network', privileges_required: 'none', user_interaction: null, scope: null } } }
-    expect(briefSentence(t, b)).toBe('Acme Widget has a flaw that an attacker can use over the network and without logging in.')
+    expect(briefSentence(t, b)).toBe('Acme Widget has a vulnerability that an attacker can use over the network and without logging in.')
   })
 
   it('a CVE with no score or weakness still gets a sentence; a public exploit alone is layer 3', () => {
     const b = briefOfVuln({ ...vuln, has_template: true }, null)
     const exploitOnly: CveBrief = { ...b, lists: [], signals: b.signals.filter((s) => s.kind === 'public_exploit') }
     expect(briefStatus(exploitOnly)).toBe('public_exploit')
-    expect(briefSentence(t, exploitOnly)).toBe('Acme Widget has a flaw; working exploit code is public.')
+    expect(briefSentence(t, exploitOnly)).toBe('Acme Widget has a vulnerability; working exploit code is public.')
     expect(briefStatus(b)).toBe('exploited')
   })
 

@@ -82,16 +82,17 @@ describe('ask your data applies hooks', () => {
   })
 })
 
-describe('Settings, AI assistant tabs', () => {
+describe('Settings, AI tabs', () => {
   function renderAt(url: string) {
     asAdmin()
     const qc = makeQueryClient()
     return render(<QueryClientProvider client={qc}><MemoryRouter initialEntries={[url]}><AiSettings /></MemoryRouter><Toaster /></QueryClientProvider>)
   }
-  it('opens a tab from ?tab= and shows built-in rules read-only plus a custom rule', async () => {
+  it('an old ?tab=rules opens Advanced; built-in rules are read-only, one click away, beside a custom rule', async () => {
     renderAt('/settings/ai?tab=rules')
+    await userEvent.click(await screen.findByRole('button', { name: /^\d+ built-in rules$/ }, { timeout: 5000 }))
     expect(await screen.findByText("Only help with the security of this company's network.")).toBeInTheDocument()
-    expect(screen.getByRole('tab', { name: 'Rules' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('tab', { name: 'Advanced' })).toHaveAttribute('aria-selected', 'true') // Rules is a group of Advanced now
     expect(await screen.findByText(/Name every device by its hostname/)).toBeInTheDocument()
   })
   it('a refused delete says why inside its dialog, which stays open; reopened, the old error is gone', async () => {
@@ -121,6 +122,7 @@ describe('Settings, AI assistant tabs', () => {
     const locked = await screen.findByRole('switch', { name: 'Hook enabled: Write tools need approval' })
     expect(locked).toBeDisabled()
     expect(locked).toBeChecked()
+    await userEvent.click(screen.getByRole('button', { name: 'Try the hooks' }))
     await userEvent.type(screen.getByLabelText('Sample text'), 'mail me at an@example.com')
     await userEvent.click(screen.getByRole('button', { name: 'Test' }))
     expect(await screen.findByText('Masked')).toBeInTheDocument()
@@ -128,13 +130,13 @@ describe('Settings, AI assistant tabs', () => {
   })
   it('knowledge tab says that building the index sends nothing to the cloud profile that is chosen', async () => {
     renderAt('/settings/ai?tab=knowledge')
-    const sel = await screen.findByLabelText('AI profile for the index')
+    const sel = await screen.findByLabelText('AI model for the index')
     await userEvent.selectOptions(sel, 'p-haiku')
     expect(await screen.findByText(/Building the index sends nothing to api\.anthropic\.com/)).toBeInTheDocument()
   })
   it('knowledge tab: a PDF is picked and uploaded; another type is refused on the page (S-AI-7, INV-10)', async () => {
     renderAt('/settings/ai?tab=knowledge')
-    await userEvent.selectOptions(await screen.findByLabelText('AI profile for the index'), 'p-haiku')
+    await userEvent.selectOptions(await screen.findByLabelText('AI model for the index'), 'p-haiku')
     await waitFor(() => expect(screen.getByRole('button', { name: 'Upload document' })).toBeEnabled())
     const input = screen.getByTestId('kb-file')
     await userEvent.upload(input, new File(['%PDF-1.4\n%fake but named right\n'], 'runbook.pdf', { type: 'application/pdf' }), { applyAccept: false })
@@ -151,7 +153,7 @@ describe('Settings, AI assistant tabs', () => {
     const input = screen.getByTestId('kb-file')
     await userEvent.upload(input, new File(['%PDF-1.4\n'], 'runbook.pdf', { type: 'application/pdf' }), { applyAccept: false })
     expect(await screen.findByText('Choose an AI profile for the index before adding documents.')).toBeInTheDocument()
-    await userEvent.selectOptions(screen.getByLabelText('AI profile for the index'), 'p-haiku')
+    await userEvent.selectOptions(screen.getByLabelText('AI model for the index'), 'p-haiku')
     await waitFor(() => expect(screen.queryByText('Choose an AI profile for the index before adding documents.')).toBeNull())
     await userEvent.upload(input, new File([new Uint8Array([0x13, 0x99, 0x00, 0xfe, 0x42])], 'broken.pdf', { type: 'application/pdf' }), { applyAccept: false })
     expect(await screen.findByText('broken.pdf is not a PDF file. Only PDF, MD, TXT and DOCX files can be added.')).toBeInTheDocument()

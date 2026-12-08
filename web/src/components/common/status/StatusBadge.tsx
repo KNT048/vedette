@@ -1,34 +1,36 @@
 import type { MouseEvent } from 'react'
 import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
-import { ArrowUpCircle, CircleCheck, CircleHelp, CircleMinus, CircleX, Clock, FileCode2, Flame, Router, ShieldCheck, Siren, type LucideIcon } from 'lucide-react'
+import { ArrowUpCircle, CircleCheck, CircleHelp, CircleMinus, CircleX, Clock, Code, Crosshair, ShieldCheck, Zap, type LucideIcon } from 'lucide-react'
 import { fmtDate } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { DEVICE_STATUSES, type DeviceStatusCode, type FindingStatusCode } from '@/lib/statusCodes'
+import { TAG_BASE, TAG_TONE } from '../Tag'
+import { UNDER_ATTACK } from './Urgency'
 
-/** A finding's status, or a device's badge (its most urgent open status, else "Needs your input"). */
+/** A finding's status, or a device's badge (its most urgent open status, else "Maybe affected"). */
 export type BadgeCode = FindingStatusCode | DeviceStatusCode
 
 /**
- * One look per status, most urgent first. Colour is never alone: each status has its own icon and words. Only "Under attack
- * here" is filled; the outline marks a status that is a rule rather than a signal (critical on an edge device) or a workaround
- * rather than a fix (mitigated).
+ * One look per status, most urgent first, in the system's three registers: the crimson exploited marker (active attack is the same
+ * marker filled), neutral tags for the other open layers and the closed statuses, and the ok and accent tones for a finding that is
+ * handled or waits for a decision. Colour is never alone: each status has its own icon and words.
  */
 const LOOK: Record<BadgeCode, { cls: string; Icon: LucideIcon }> = {
-  under_attack: { cls: 'border-danger bg-danger text-paper', Icon: Siren },
-  exploited: { cls: 'border-danger/40 bg-danger-soft text-danger', Icon: Flame },
-  public_exploit: { cls: 'border-warn bg-warn-soft text-warn', Icon: FileCode2 },
-  critical_edge: { cls: 'border-warn bg-transparent text-warn', Icon: Router },
-  update_recommended: { cls: 'border-warn/50 bg-warn-soft text-warn', Icon: ArrowUpCircle },
-  patched: { cls: 'border-ok/40 bg-ok-soft text-ok', Icon: CircleCheck },
-  mitigated: { cls: 'border-ok bg-transparent text-ok', Icon: ShieldCheck },
-  accepted: { cls: 'border-rule bg-off-soft text-off', Icon: Clock },
-  not_relevant: { cls: 'border-rule bg-off-soft text-off', Icon: CircleMinus },
-  false_positive: { cls: 'border-rule bg-off-soft text-off', Icon: CircleX },
-  possible: { cls: 'border-accent/40 bg-accent-soft text-accent', Icon: CircleHelp },
+  under_attack: { cls: UNDER_ATTACK, Icon: Crosshair },
+  exploited: { cls: TAG_TONE.danger, Icon: Crosshair },
+  public_exploit: { cls: TAG_TONE.neutral, Icon: Code },
+  critical_edge: { cls: TAG_TONE.neutral, Icon: Zap },
+  update_recommended: { cls: 'text-faint ring-1 ring-inset ring-rule [&_svg]:text-faint', Icon: ArrowUpCircle },
+  patched: { cls: TAG_TONE.ok, Icon: CircleCheck },
+  mitigated: { cls: TAG_TONE.ok, Icon: ShieldCheck },
+  accepted: { cls: TAG_TONE.neutral, Icon: Clock },
+  not_relevant: { cls: TAG_TONE.neutral, Icon: CircleMinus },
+  false_positive: { cls: TAG_TONE.neutral, Icon: CircleX },
+  possible: { cls: TAG_TONE.accent, Icon: CircleHelp },
 }
 
-/** The words of a status: "Exploited in the wild"; with a count, a device's badge ("2 exploited"); "Risk accepted until 3 Mar 2027". */
+/** The words of a status: "Exploited"; with a count, a device's badge ("2 exploited"); in a sentence, "Risk accepted until 3 Mar 2027". */
 export function useStatusLabel() {
   const { t } = useTranslation()
   return (code: BadgeCode, opts: { count?: number; until?: string | null } = {}) => {
@@ -50,21 +52,28 @@ export function StatusBadge({ code, count, older, until, to, className }: {
   const { t } = useTranslation()
   const words = useStatusLabel()
   const main = code === 'possible' && older && count !== undefined ? count - older : null
-  const label = main === null ? words(code, { count, until })
+  // the chip stays short ("Risk accepted"); the day it ends is a meta line beside it ("until 12 Jan 2027")
+  const label = main === null ? words(code, { count })
     : main > 0 ? `${words(code, { count: main })} · ${t('olderBuildCount', { count: older })}` : t('olderBuildCount', { count: older })
   const { cls, Icon } = LOOK[code]
-  const badge = (
+  const chip = (
     <span data-status={code} title={t(`findingStatus.meaning.${code}`)}
-      className={cn('inline-flex h-6 w-fit shrink-0 items-center gap-1.5 whitespace-nowrap rounded-sm border px-2 text-caption font-medium leading-none', cls, !to && className)}>
-      <Icon aria-hidden className="size-3.5 shrink-0" />
+      className={cn(TAG_BASE, code === 'under_attack' || code === 'exploited' ? 'pl-1.5' : null, cls, !to && !until && className)}>
+      <Icon aria-hidden strokeWidth={2.2} />
       {label}
     </span>
   )
+  const badge = code === 'accepted' && until ? (
+    <span className={cn('inline-flex flex-wrap items-center gap-x-1.5', !to && className)}>
+      {chip}
+      <span className="text-meta text-muted" data-testid="accepted-until">{t('findingStatus.untilMeta', { date: fmtDate(until) })}</span>
+    </span>
+  ) : chip
   if (!to) return badge
   // a badge inside a clickable row opens its own target, not the row's
   return (
     <Link to={to} onClick={(e: MouseEvent) => e.stopPropagation()}
-      className={cn('inline-flex w-fit shrink-0 rounded-sm no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent', className)}>
+      className={cn('inline-flex w-fit shrink-0 rounded-sm no-underline transition-opacity hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus', className)}>
       {badge}
     </Link>
   )

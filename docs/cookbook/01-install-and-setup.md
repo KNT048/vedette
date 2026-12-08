@@ -1,6 +1,6 @@
 # Install Vedette and finish the setup wizard
 
-**Goal:** a running Vedette box that watches your network, with you as its first administrator.
+**Goal:** a running Vedette box that watches your network, with you as its first admin.
 
 **Time:** about 15 minutes: 5 to 10 for the install, a few for the wizard.
 
@@ -37,15 +37,15 @@
 
    ① **Use sample data** opens a demo box with made-up devices instead (nothing is scanned) ② **Restore from a backup** brings back the data of an old box (recipe 08) ③ the setup code: lost it? run `journalctl -u vedette-core | grep setup_code` on the box ④ the time zone ⑤ the password
 
-5. **Network** (step 3). Row 1 is already the box's own network. Add other private ranges your devices live in. Tick the confirmation only if Vedette may scan these ranges. With active scanning in your bundle (Mid-size business, or Active sensor under Custom), a first pass then starts right away; Small business only listens either way, and so does Vedette without the tick.
+5. **Network** (step 3). Row 1 is already the box's own network. Add other private ranges your devices live in. Tick the confirmation only if Vedette may scan these ranges. With network scanning in your bundle (Mid-size business, or Active sensor under Custom), a first pass then starts right away; Small business only listens either way, and so does Vedette without the tick.
 
    ![The Network step with the range list and the scan confirmation](images/01-setup-network.webp)
 
    ① the box's own network ② Add range ③ the confirmation and the line that says what it does now
 
-6. **Modules** (step 4). Pick **Small business** (your devices, the exploited vulnerabilities that match them, alerts and fixes), **Mid-size business** (adds active scanning and your Internet exposure) or **Custom** (tick each module yourself; a module that needs another ticks it too).
+6. **Modules** (step 4). Pick **Small business** (your devices, the exploited vulnerabilities that match them, alerts and fixes), **Mid-size business** (adds network scanning and your Internet exposure) or **Custom** (tick each module yourself; a module that needs another ticks it too).
 
-   Under the bundles, **Share what my AI researches about products with other Vedette boxes, and use what they share** is ticked. It controls **sending**: once you add an AI profile, the box sends what its own AI research settled about products, at most once a day, to the relay named under the box. Per claim that is the CVE, the product's standard ID, the versions a public page states as affected or not, the page's address and a short quote found on it, plus the model family (never your model's own name), the dates of the research and of the CVE record, the Vedette version and a random contributor ID that changes every month. Never your devices, addresses, users, organization, installed versions, keys or prompts. **Example of what is sent** shows one submission. Untick it to send nothing.
+   Under the bundles, **Share what my AI researches about products with other Vedette boxes, and use what they share** is ticked. It controls **sending**: once you add an AI model, the box sends what its own AI research settled about products, at most once a day, to the relay named under the box. Per claim that is the CVE, the product's standard ID, the versions a public page states as affected or not, the page's address and a short quote found on it, plus the model family (never your model's own name), the dates of the research and of the CVE record, the Vedette version and a random contributor ID that changes every month. Never your devices, addresses, users, organization, installed versions, keys or prompts. **Example of what is sent** shows one submission. Untick it to send nothing.
 
    Unticking does not stop **receiving**: every 6 hours the box still downloads the signed shared feed from GitHub (which sees the box's IP address), and that feed can still open a finding marked "From the community". To stop the download too, turn off **Use the shared feed** under **Settings → Privacy**, where the sharing switch also is. Press **Finish setup**.
 
@@ -53,9 +53,9 @@
 
    ① the bundles ② sharing of researched product facts ③ Finish setup
 
-   Vulnerability scan, Internal traps, Logs, Intrusion detection, AI assistant and Reports are Preview modules: the two bundles leave them off. Pick them under **Custom**, or turn each on later from its row in **Settings → Modules**.
+   Safe checks, Traps, Logs, Intrusion detection, AI and Reports are Preview modules: the two bundles leave them off. Pick them under **Custom**, or turn each on later from its row in **Settings → Modules**.
 
-7. **Extras (optional)**. The box is set up and you are signed in. Connect what you already have: a **VulnCheck key** (more exploited CVEs, often before CISA lists them; the community key is free), an **AI profile** (offered when the AI assistant module is on) and an **alert channel**. Each opens the same form as its page in **Settings**, and shows **Added** once it is saved. Press **Go to Home** when you are done, or **Skip for now**: Settings keeps each of them, and Home reminds you of the alert channel until one is on.
+7. **Extras (optional)**. The box is set up and you are signed in. Connect what you already have: a **VulnCheck key** (more exploited CVEs, often before CISA lists them; the community key is free), an **AI model** (offered when the AI assistant module is on) and an **alert channel**. Each opens the same form as its page in **Settings**, and shows **Added** once it is saved. Press **Go to Home** when you are done, or **Skip for now**: Settings keeps each of them, and Home reminds you of the alert channel until one is on.
 
    ![The optional Extras step](images/01-setup-extras.webp)
 
@@ -67,9 +67,9 @@ You land on **Home**. **Today at a glance** answers the first question: how many
 
 ![Home after setup](images/01-home.webp)
 
-① today at a glance: open findings, devices watched, alerts sent, open incidents ② how many CVEs Vedette decided, how many your AI researched, how many are still unknown ③ Fix first ④ when the exploited list was last checked
+① today at a glance: open findings, devices watched, alerts sent, open incidents ② how many CVEs Vedette decided, how many your AI checked, how many are maybe affected ③ Fix first ④ when the exploited list was last checked
 
-Within the first hour **Devices** starts to fill with what the sensor hears. **Settings → General** shows when the terms of use were accepted. Home also asks you to turn on two-step sign-in for your administrator account: do it, an external scan needs it ([recipe 05](05-external-exposure-scan.md)).
+Within the first hour **Devices** starts to fill with what the sensor hears. **Settings → General** shows when the terms of use were accepted. Home also asks you to turn on two-step sign-in for your admin account: do it, an external scan needs it ([recipe 05](05-external-exposure-scan.md)).
 
 ## Next
 

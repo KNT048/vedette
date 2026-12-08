@@ -16,11 +16,11 @@ const CHIP_FILE = 'components/common/StatusChip.tsx'
 
 /** The ideas, by the words a chip shows (placeholders removed). */
 const CONCEPTS: { name: string; re: RegExp }[] = [
-  { name: 'finding status', re: /\b(?:exploited|under attack|public exploit|update recommended|in (?:cisa |vulncheck )?kev)\b/i },
+  { name: 'finding status', re: /\b(?:exploited|under attack|active attack|public exploit|update recommended|no known exploit|in (?:cisa |vulncheck )?kev)\b/i },
   { name: 'handled status', re: /^\s*(?:patched|mitigated|false positive|not relevant|risk accepted)\b/i },
-  { name: 'verification', re: /\b(?:confirmed|suspected|unverified|not proved|detected by the agent|needs your check)\b/i },
+  { name: 'verification', re: /\b(?:confirmed|unconfirmed|suspected|unverified|not proved|detected by the agent|needs your check)\b/i },
   { name: 'severity', re: /^\s*(?:critical|high|medium|low|info)\s*$/i },
-  { name: 'device not added', re: /\bnot (?:added yet|approved)\b/i },
+  { name: 'device not added', re: /\bnot (?:added|approved)\b/i },
 ]
 
 /** Components that drew one of these ideas their own way before the status components, by the module they come from (another
@@ -35,13 +35,10 @@ const LEGACY: { name: string; from: RegExp }[] = [
 
 /** Named exceptions: the file, the locale key (or the text) of the chip, and why it stays. */
 const ALLOWED: { file: string; key: string; why: string }[] = [
-  { file: 'features/findings/NotAdded.tsx', key: 'notAdded.chip', why: '"Not added yet" has one component, this one, used wherever a device nobody added is named' },
-  { file: 'features/findings/Recommendation.tsx', key: 'rec.confirmedChip', why: 'a mitigation pack the maintainers reviewed, not a vulnerability' },
-  { file: 'features/feeds/TierCvePage.tsx', key: 'tierCve.tier.', why: 'the EPSS likelihood tier ("Likely to be exploited"), a forecast and not a status' },
+  { file: 'features/findings/NotAdded.tsx', key: 'notAdded.chip', why: '"Not added" has one component, this one, used wherever a device nobody added is named' },
 ]
 
 const ALLOWED_RUNS: { file: string; text: string; why: string }[] = [
-  { file: 'features/feeds/LookupPage.tsx', text: 'vulns.map((v) => (', why: 'search results: one row per CVE with its product and the day it was listed' },
 ]
 
 type Source = { file: string; text: string }

@@ -7,7 +7,6 @@ import { InfoTip } from '@/components/common/InfoTip'
 import { Card } from '@/components/common/Card'
 import { Notice } from '@/components/common/PageHeader'
 import { StandalonePage } from '@/components/common/StandalonePage'
-import { Illustration } from '@/components/common/Illustration'
 import { Button } from '@/components/ui/button'
 import { Checkbox, RadioGroup, RadioItem } from '@/components/ui/checkbox'
 import { CommunityExample, ShareDestination } from './CommunitySection'
@@ -22,7 +21,8 @@ import { BUNDLES, closure, without } from './bundles'
 import { notOffered, scopeOf } from '@/lib/v1'
 import { ScopeBadge } from '@/components/common/V1Scope'
 import { errMsg } from './parts'
-import { browserTimeZone, EMAIL_RE, isBareIp, isPrivateCidr, MIN_PASSWORD, normaliseCidr, TIMEZONES, validTimeZone } from './util'
+import { browserTimeZone, EMAIL_RE, isBareIp, isPrivateCidr, MIN_PASSWORD, normaliseCidr, timeZoneOptions, validTimeZone } from './util'
+import { Combobox } from '@/components/ui/combobox'
 import type { BundleId, SetupPayload } from './types'
 import { SetupRestore } from './SetupRestore'
 import { TermsText } from './TermsText'
@@ -172,7 +172,8 @@ export default function SetupPage() {
 
   if (restoring) {
     return (
-      <StandalonePage size="lg" title={t('setup.title')}>
+      <StandalonePage size="lg" title={t('setup.title')} aside={<SetupSteps idx={1} restoring />} asideFoot={t('setup.asideFoot')}>
+        <StepBar idx={1} />
         <Card>
           <div className="flex items-center gap-1">
             <h2 id="restore-title" className="text-base font-semibold">{t('setup.restore.title')}</h2>
@@ -186,40 +187,37 @@ export default function SetupPage() {
   }
 
   return (
-    // UI.md §3: a standalone page (outside the shell), the welcome drawing on the first step.
-    <StandalonePage size="lg" title={t('setup.title')} subtitle={<span className="inline-flex items-center gap-1">{t('setup.subtitle')}<InfoTip topic={t('setup.title')}>{t('setup.subtitleInfo')}</InfoTip></span>}>
-      {step === 'terms' ? <Illustration name="welcome" className="mx-auto" /> : null}
-      <ol aria-label={t('setup.steps')} className="flex flex-wrap justify-center gap-x-5 gap-y-2 text-sm">
-        {STEPS.map((k, i) => (
-          <li key={k} aria-current={i === idx ? 'step' : undefined} className={cn('flex items-center gap-1.5', i === idx ? 'font-medium text-ink' : 'text-muted')}>
-            <span className={cn('grid size-5 place-items-center rounded-full border text-caption', i < idx ? 'border-ok bg-ok-soft text-ok' : i === idx ? 'border-accent bg-accent text-accent-ink' : 'border-rule')}>{i < idx ? <Check className="size-3" aria-hidden /> : i + 1}</span>
-            {t(`setup.step.${k}`)}
-          </li>
-        ))}
-      </ol>
-
-      {step === 'account' && import.meta.env.VITE_API_MOCK !== 'off' ? (
-        <Card className="flex flex-wrap items-center justify-between gap-3">
-          <div className="grid max-w-md gap-0.5">
-            <div className="flex items-center gap-1">
-              <h2 id="sample-title" className="text-sm font-semibold">{t('setup.sample.title')}</h2>
-              <InfoTip topic={t('setup.sample.title')}>{t('setup.sample.descInfo')}</InfoTip>
-            </div>
-            <p className="text-meta text-muted">{t('setup.sample.desc')}</p>
-          </div>
-          <Button onClick={() => void startWithSample()} busy={submit.isPending} busyLabel={t('common:busy.starting')}>{t('setup.sample.button')}</Button>
-        </Card>
-      ) : null}
+    // UI.md §3: a standalone page (outside the shell). From lg the steps run down the brand panel; on a phone a "Step n of 6" bar.
+    <StandalonePage size="lg" title={t('setup.title')} subtitle={<span className="inline-flex items-center gap-1">{t('setup.subtitle')}<InfoTip topic={t('setup.title')}>{t('setup.subtitleInfo')}</InfoTip></span>}
+      aside={<SetupSteps idx={idx} />} asideFoot={t('setup.asideFoot')}>
+      <StepBar idx={idx} />
       {step === 'account' ? (
-        <Card className="flex flex-wrap items-center justify-between gap-3">
-          <div className="grid max-w-md gap-0.5">
-            <div className="flex items-center gap-1">
-              <h2 id="restore-entry" className="text-sm font-semibold">{t('setup.restore.entryTitle')}</h2>
-              <InfoTip topic={t('setup.restore.entryTitle')}>{t('setup.restore.entryInfo')}</InfoTip>
-            </div>
-            <p className="text-meta text-muted">{t('setup.restore.entryDesc')}</p>
-          </div>
-          <Button onClick={() => setRestoring(true)}>{t('setup.restore.entryButton')}</Button>
+        // Other ways to start than a new organization: look around with sample data (preview build), or bring a backup over.
+        <Card flush>
+          <ul aria-label={t('setup.other.label')} className="grid divide-y divide-rule">
+            {import.meta.env.VITE_API_MOCK !== 'off' ? (
+              <li className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-5">
+                <div className="grid max-w-md gap-0.5">
+                  <div className="flex items-center gap-1">
+                    <h2 id="sample-title" className="text-sm font-semibold">{t('setup.sample.title')}</h2>
+                    <InfoTip topic={t('setup.sample.title')}>{t('setup.sample.descInfo')}</InfoTip>
+                  </div>
+                  <p className="text-meta text-muted">{t('setup.sample.desc')}</p>
+                </div>
+                <Button onClick={() => void startWithSample()} busy={submit.isPending} busyLabel={t('common:busy.starting')}>{t('setup.sample.button')}</Button>
+              </li>
+            ) : null}
+            <li className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-5">
+              <div className="grid max-w-md gap-0.5">
+                <div className="flex items-center gap-1">
+                  <h2 id="restore-entry" className="text-sm font-semibold">{t('setup.restore.entryTitle')}</h2>
+                  <InfoTip topic={t('setup.restore.entryTitle')}>{t('setup.restore.entryInfo')}</InfoTip>
+                </div>
+                <p className="text-meta text-muted">{t('setup.restore.entryDesc')}</p>
+              </div>
+              <Button onClick={() => setRestoring(true)}>{t('setup.restore.entryButton')}</Button>
+            </li>
+          </ul>
         </Card>
       ) : null}
       {step === 'extras' ? <SetupExtras onDone={() => setStep('data')} /> : step === 'data' ? <SetupData onDone={() => navigate('/', { replace: true })} /> : (
@@ -246,17 +244,24 @@ export default function SetupPage() {
         ) : null}
 
         {step === 'account' ? (
-          <div className="mt-4 grid gap-4">
-            <Field label={t('setup.account.code')} hint={t('setup.account.codeHint')} info={t(install === 'container' ? 'setup.account.codeInfoContainer' : install === 'appliance' ? 'setup.account.codeInfoAppliance' : 'setup.account.codeInfo')} htmlFor="s-code" error={errors.code}><Input id="s-code" autoComplete="off" spellCheck={false} value={s.code} aria-invalid={!!errors.code} onChange={(e) => set({ code: e.target.value })} /></Field>
-            <Field label={t('setup.account.org')} htmlFor="s-org" error={errors.org}><Input id="s-org" autoComplete="organization" value={s.org} aria-invalid={!!errors.org} onChange={(e) => set({ org: e.target.value })} /></Field>
-            <Field label={t('setup.account.timezone')} hint={t('setup.account.timezoneHint')} htmlFor="s-tz" error={errors.timezone}>
-              <Input id="s-tz" list="s-tz-list" autoComplete="off" spellCheck={false} value={s.timezone} aria-invalid={!!errors.timezone} onChange={(e) => set({ timezone: e.target.value })} />
-              <datalist id="s-tz-list">{TIMEZONES.map((z) => <option key={z} value={z} />)}</datalist>
-            </Field>
-            <Field label={t('setup.account.name')} htmlFor="s-name" error={errors.name}><Input id="s-name" autoComplete="name" value={s.name} aria-invalid={!!errors.name} onChange={(e) => set({ name: e.target.value })} /></Field>
-            <Field label={t('setup.account.email')} htmlFor="s-email" error={errors.email}><Input id="s-email" type="email" autoComplete="username" value={s.email} aria-invalid={!!errors.email} onChange={(e) => set({ email: e.target.value })} /></Field>
-            <Field label={t('setup.account.password')} hint={t('setup.account.passwordHint', { min: MIN_PASSWORD })} info={t('setup.account.passwordInfo')} htmlFor="s-pw" error={errors.password}><Input id="s-pw" type="password" autoComplete="new-password" value={s.password} aria-invalid={!!errors.password} onChange={(e) => set({ password: e.target.value })} /></Field>
-            <Field label={t('setup.account.again')} htmlFor="s-again" error={errors.again}><Input id="s-again" type="password" autoComplete="new-password" value={s.again} aria-invalid={!!errors.again} onChange={(e) => set({ again: e.target.value })} /></Field>
+          <div className="mt-5 grid gap-6">
+            <section aria-labelledby="s-org-group" className="grid gap-4">
+              <h3 id="s-org-group" className="text-caption font-medium text-faint">{t('setup.account.orgGroup')}</h3>
+              <Field label={t('setup.account.code')} hint={t('setup.account.codeHint')} info={t(install === 'container' ? 'setup.account.codeInfoContainer' : install === 'appliance' ? 'setup.account.codeInfoAppliance' : 'setup.account.codeInfo')} htmlFor="s-code" error={errors.code}><Input id="s-code" autoComplete="off" spellCheck={false} value={s.code} aria-invalid={!!errors.code} onChange={(e) => set({ code: e.target.value })} className="font-mono sm:max-w-xs" /></Field>
+              <Field label={t('setup.account.org')} htmlFor="s-org" error={errors.org}><Input id="s-org" autoComplete="organization" value={s.org} aria-invalid={!!errors.org} onChange={(e) => set({ org: e.target.value })} /></Field>
+              <Field label={t('setup.account.timezone')} hint={t('setup.account.timezoneHint')} htmlFor="s-tz" error={errors.timezone}>
+                <Combobox id="s-tz" allowCustom options={timeZoneOptions()} listLabel={t('common:combobox.zones')} value={s.timezone} aria-invalid={!!errors.timezone} onChange={(z) => set({ timezone: z })} />
+              </Field>
+            </section>
+            <section aria-labelledby="s-admin-group" className="grid gap-4 border-t border-rule pt-5">
+              <h3 id="s-admin-group" className="text-caption font-medium text-faint">{t('setup.account.adminGroup')}</h3>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label={t('setup.account.name')} htmlFor="s-name" error={errors.name}><Input id="s-name" autoComplete="name" value={s.name} aria-invalid={!!errors.name} onChange={(e) => set({ name: e.target.value })} /></Field>
+                <Field label={t('setup.account.email')} htmlFor="s-email" error={errors.email}><Input id="s-email" type="email" autoComplete="username" value={s.email} aria-invalid={!!errors.email} onChange={(e) => set({ email: e.target.value })} /></Field>
+                <Field label={t('setup.account.password')} hint={t('setup.account.passwordHint', { min: MIN_PASSWORD })} info={t('setup.account.passwordInfo')} htmlFor="s-pw" error={errors.password}><Input id="s-pw" type="password" autoComplete="new-password" value={s.password} aria-invalid={!!errors.password} onChange={(e) => set({ password: e.target.value })} /></Field>
+                <Field label={t('setup.account.again')} htmlFor="s-again" error={errors.again}><Input id="s-again" type="password" autoComplete="new-password" value={s.again} aria-invalid={!!errors.again} onChange={(e) => set({ again: e.target.value })} /></Field>
+              </div>
+            </section>
           </div>
         ) : null}
 
@@ -378,6 +383,56 @@ function ModulesStep({ s, set, error }: { s: State; set: (p: Partial<State>) => 
         </fieldset>
       ) : null}
       {error ? <p role="alert" className="text-meta text-danger">{error}</p> : null}
+    </div>
+  )
+}
+
+const STEP_COUNT = STEPS.length
+
+/** The steps down the brand panel (from lg): done ones ticked, the current one ringed, each with its one line. */
+function SetupSteps({ idx, restoring = false }: { idx: number; restoring?: boolean }) {
+  const { t } = useTranslation('core')
+  return (
+    <div className="grid gap-8 pt-16">
+      <p className="max-w-xs text-lg font-semibold text-ink">{t(restoring ? 'setup.restore.title' : 'setup.asideTitle')}</p>
+      <ol aria-label={t('setup.steps')} className="grid">
+        {STEPS.map((k, i) => {
+          const done = i < idx
+          const now = i === idx
+          return (
+            <li key={k} aria-current={now ? 'step' : undefined} className="relative grid grid-cols-[1.5rem_minmax(0,1fr)] gap-x-3 pb-6 last:pb-0">
+              {/* the line to the next step: accent once this step is done */}
+              {i < STEP_COUNT - 1 ? <span aria-hidden className={cn('absolute top-7 bottom-1 left-2.75 w-px', done ? 'bg-accent' : 'bg-rule-strong')} /> : null}
+              <span className={cn('relative grid size-6 place-items-center rounded-full text-caption font-semibold tabular-nums',
+                done ? 'bg-accent text-accent-ink' : now ? 'bg-surface text-accent ring-2 ring-accent' : 'bg-surface text-faint ring-1 ring-rule-strong')}>
+                {done ? <Check aria-hidden className="size-3.5" strokeWidth={3} /> : i + 1}
+                {done ? <span className="sr-only">{t('setup.stepDone')}</span> : null}
+              </span>
+              <span className="grid gap-0.5 pt-0.5">
+                <span className={cn('text-sm', now ? 'font-semibold text-ink' : done ? 'font-medium text-muted' : 'font-medium text-faint')}>{t(`setup.step.${k}`)}</span>
+                {now ? <span className="text-meta text-muted">{t(`setup.stepLine.${k}`)}</span> : null}
+              </span>
+            </li>
+          )
+        })}
+      </ol>
+    </div>
+  )
+}
+
+/** Below lg: "Step 2 of 6 · Account" and a thin bar of the steps. */
+function StepBar({ idx }: { idx: number }) {
+  const { t } = useTranslation('core')
+  const k = STEPS[idx] ?? STEPS[0]
+  return (
+    <div className="grid gap-2 lg:hidden">
+      <p className="flex items-baseline justify-between gap-3 text-meta">
+        <span className="font-medium text-ink">{t(`setup.step.${k}`)}</span>
+        <span className="tabular-nums text-muted">{t('setup.stepOf', { n: idx + 1, total: STEP_COUNT })}</span>
+      </p>
+      <div role="progressbar" aria-label={t('setup.steps')} aria-valuemin={1} aria-valuemax={STEP_COUNT} aria-valuenow={idx + 1} className="grid grid-flow-col gap-1">
+        {STEPS.map((x, i) => <i key={x} className={cn('h-1 rounded-full', i <= idx ? 'bg-accent' : 'bg-rule-strong')} />)}
+      </div>
     </div>
   )
 }

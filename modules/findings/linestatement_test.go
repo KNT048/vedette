@@ -338,7 +338,7 @@ func possibleItemDue(t *testing.T, e *env) bool {
 func TestLineReading_CauseWithoutAIAndWithTheBudgetUsedUp(t *testing.T) {
 	t.Parallel()
 	e, fc := lineWorld(t)
-	fc.ready = errors.New("no AI profile")
+	fc.ready = errors.New("no AI model")
 	if c := possibleCauseOf(t, e, "CVE-2026-82002"); c != CauseNeedsReading {
 		t.Errorf("no AI: cause %q, want %s", c, CauseNeedsReading)
 	}

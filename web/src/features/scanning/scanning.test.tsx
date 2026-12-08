@@ -39,12 +39,12 @@ function renderHere(node: React.ReactNode, role: 'admin' | 'operator' | 'viewer'
   return render(<QueryClientProvider client={makeQueryClient()}><RouterProvider router={router} /></QueryClientProvider>)
 }
 
-describe('Settings › Scanning: every engine on one page', () => {
+describe('Scans: every engine on one page', () => {
   it('groups the engines by what they do; each card has its state, memory, runs; Preview engines say so; no a11y errors', async () => {
     greenboneChoiceStore.set({ enabled: false, changed_by: 'admin@acme.example', changed_at: '2026-11-01T00:00:00.000Z' }) // OpenVAS turned off: the box's line fits
-    renderApp('/settings/scanning')
+    renderApp('/scans?tab=engines')
     for (const g of ['Discover', 'Identify', 'Check vulnerabilities', 'Traps']) expect(await screen.findByRole('heading', { level: 2, name: g }, { timeout: 4000 })).toBeInTheDocument()
-    const nuclei = await card(/Vulnerability checks \(Nuclei\)/)
+    const nuclei = await card(/Safe checks \(Nuclei\)/)
     expect(within(nuclei).getByText('Preview')).toBeInTheDocument()
     expect(within(nuclei).getByText(/up to 1.1 GB while on \(shared scan container\)/)).toBeInTheDocument()
     expect(within(await card(/Decoys \(honeypot\)/)).getByText('Preview')).toBeInTheDocument()
@@ -56,17 +56,18 @@ describe('Settings › Scanning: every engine on one page', () => {
 
   it('answers with the scan module off (GET /scanning is core\'s): discovery and OpenVAS are still there; Runs lists every run and says what the checks need', async () => {
     modulesStore.update((l) => l.map((m) => (m.id === 'scan' ? { ...m, enabled: false } : m)))
-    renderApp('/settings/scanning')
+    renderApp('/scans?tab=engines')
     expect(await card(/Network discovery \(nmap\)/)).toBeInTheDocument()
     expect(within(await card(/OpenVAS deep scan/)).getByRole('switch')).toBeInTheDocument()
-    expect(within(await card(/Vulnerability checks \(Nuclei\)/)).getByRole('switch')).not.toBeChecked()
+    expect(within(await card(/Safe checks \(Nuclei\)/)).getByRole('switch')).not.toBeChecked()
+    // the rescan log and the request log are the checks' own, under Advanced: with the module off they say what they need
+    expect(await screen.findByRole('link', { name: 'Turn them on: Advanced, Safe checks' })).toHaveAttribute('href', '/scans?tab=engines#engine-nuclei-switch')
     await userEvent.click(screen.getByRole('tab', { name: 'Runs' }))
-    expect(await screen.findByRole('link', { name: 'Turn them on: Engines, Vulnerability checks' })).toHaveAttribute('href', '/settings/scanning?tab=engines#engine-nuclei-switch')
     expect(await screen.findByRole('table', { name: 'Runs of every engine' })).toBeInTheDocument()
   })
 
   it('turning off an engine names what stops with it, then moves the switch through PATCH /scanning/engines (audited by that switch)', async () => {
-    renderApp('/settings/scanning')
+    renderApp('/scans?tab=engines')
     const row = await card(/Network discovery \(nmap\)/)
     await userEvent.click(within(row).getByRole('switch'))
     const dlg = await screen.findByRole('dialog', { name: 'Turn off Network discovery (nmap)?' })
@@ -79,7 +80,7 @@ describe('Settings › Scanning: every engine on one page', () => {
 
   it('OpenVAS: the card switch is the OpenVAS flag of External exposure (PUT /exposure/greenbone behind PATCH openvas)', async () => {
     greenboneChoiceStore.set({ enabled: false, changed_by: 'admin@acme.example', changed_at: '2026-11-01T00:00:00.000Z' }) // an administrator turned it off
-    renderApp('/settings/scanning#openvas')
+    renderApp('/scans#openvas')
     const row = await card(/OpenVAS deep scan/)
     await userEvent.click(within(row).getByRole('switch'))
     await waitFor(() => expect(within(row).getByRole('switch')).toBeChecked())
@@ -89,7 +90,7 @@ describe('Settings › Scanning: every engine on one page', () => {
 
   it('an engine that needs the scope commitment fixes it where it is: the dialog saves the ranges and the commitment (§0)', async () => {
     unconfirm()
-    renderApp('/settings/scanning')
+    renderApp('/scans?tab=engines')
     const row = await card(/Network discovery \(nmap\)/)
     expect(within(row).getByText('Needs setup')).toBeInTheDocument()
     await userEvent.click(within(row).getByRole('button', { name: 'Set the network ranges' }))
@@ -102,26 +103,26 @@ describe('Settings › Scanning: every engine on one page', () => {
   })
 
   it('a deep link lands on the engine\'s card; SNMP keeps no credentials here (set up per device)', async () => {
-    renderApp('/settings/scanning#snmp')
+    renderApp('/scans#snmp')
     const row = await card(/SNMP reading/)
     expect(within(row).queryByRole('heading', { name: 'SNMP credentials' })).toBeNull()
   })
 
   it('Safety: one block for the LAN engines through PUT /scanning/safety; it says what it covers and what not', async () => {
     inventorySettingsStore.update((st) => ({ ...st, active: { ...st.active, exclusions: [] } }))
-    renderApp('/settings/scanning?tab=safety')
+    renderApp('/scans?tab=policy')
     // what the block covers and what not is said behind the info icon of "Where the box may scan"
     expect(await screen.findByRole('button', { name: /Where the box may scan/ }, T)).toBeInTheDocument()
     expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual(expect.arrayContaining([expect.stringContaining('192.168.10.0/24'), expect.stringContaining('192.168.20.0/24')]))
     await userEvent.selectOptions(screen.getByLabelText('Discovery and SNMP'), '100')
     await addExclusion('192.168.10.250')
     await userEvent.click(screen.getByRole('button', { name: 'Save settings' }))
-    expect(await screen.findByText('Safety settings saved')).toBeInTheDocument()
+    expect(await screen.findByText('Scan policy saved')).toBeInTheDocument()
     expect(inventorySettingsStore.get().active).toMatchObject({ rate: 100, exclusions: ['192.168.10.250'] })
   })
 
   it('Safety: the form shows what one pass of the scope as typed costs, and says before saving that a scope too large for a week is refused', async () => {
-    renderApp('/settings/scanning?tab=safety')
+    renderApp('/scans?tab=policy')
     expect(await screen.findByText(/^One pass: [0-9,]+ addresses, at least/, {}, T)).toBeInTheDocument()
     await addRange('10.0.0.0/8') // about 16.7 million addresses: weeks of windows at 10 packets/s
     await userEvent.selectOptions(screen.getByLabelText('Discovery and SNMP'), '10')
@@ -137,7 +138,7 @@ describe('Settings › Scanning: every engine on one page', () => {
   })
 
   it('Safety: changing the ranges asks for the commitment again; the server refuses a save without it while discovery is on', async () => {
-    renderApp('/settings/scanning?tab=safety')
+    renderApp('/scans?tab=policy')
     await addRange('10.20.0.0/24')
     expect(screen.getByRole('checkbox', { name: /I confirm these network ranges/ })).not.toBeChecked()
     expect(screen.getByText('The ranges changed: tick the confirmation again to save.')).toBeInTheDocument()
@@ -146,15 +147,17 @@ describe('Settings › Scanning: every engine on one page', () => {
   })
 
   it('a viewer reads the engines and the block; switches and save are locked with one line', async () => {
-    renderApp('/settings/scanning', { role: 'viewer' })
-    expect(await screen.findByText('Only an administrator can turn engines on or off.')).toBeInTheDocument()
+    renderApp('/scans?tab=engines', { role: 'viewer' })
+    expect(await screen.findByText('Only an admin can turn engines on or off.')).toBeInTheDocument()
     expect(within(await card(/Network discovery \(nmap\)/)).getByRole('switch')).toBeDisabled()
     as('u-view')
     expect((await fetch(`${base()}/scanning/engines/passive`, json('PATCH', { enabled: false }))).status).toBe(403)
   })
 
   it('the old Vulnerability scans links land on their new place; ?target= lands on the device page with its buttons', async () => {
-    for (const [from, want] of [['/scans', 'Engines'], ['/scans?tab=safety', 'Safety'], ['/scans?tab=probes', 'Probe log'], ['/scans?tab=auto', 'Runs']] as const) {
+    for (const [from, want] of [['/scans', 'Overview'], ['/scans?tab=safety', 'Scan policy'], ['/scans?tab=probes', 'Advanced'], ['/scans?tab=auto', 'Runs'],
+      // Scans was Scans: its old links, with their tab, land on the same place
+      ['/settings/scanning', 'Overview'], ['/settings/scanning?tab=safety', 'Scan policy'], ['/settings/scanning?tab=runs', 'Runs'], ['/settings/scanning?tab=engines', 'Advanced']] as const) {
       const view = renderApp(from)
       expect(await screen.findByRole('tab', { name: want, selected: true })).toBeInTheDocument()
       view.unmount()
@@ -179,14 +182,14 @@ describe('Scan now in context: ScanNowButton and ScansRunningIndicator (#850)', 
     expect(auditStore.get().length).toBeGreaterThanOrEqual(0)
   })
 
-  it('"Scan the LAN now" sends no targets (the server sweeps the confirmed scope); a check asked while it runs is queued behind it and says so', async () => {
+  it('"Scan network now" sends no targets (the server sweeps the confirmed scope); a check asked while it runs is queued behind it and says so', async () => {
     let sent: unknown = null
     const { server } = await import('@/test/server')
     server.events.on('request:start', async ({ request }) => {
       if (request.method === 'POST' && request.url.endsWith('/scanning/engines/nmap-discovery/run')) sent = await request.clone().json()
     })
     renderHere(<><ScanNowButton targets="lan" /><ScanNowButton targets={['a-web01', 'a-srvad']} /></>)
-    await userEvent.click(await screen.findByRole('button', { name: 'Scan the LAN now' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Scan network now' }))
     await waitFor(() => expect(sent).toEqual({}))
     server.events.removeAllListeners()
     // a busy scanner never locks a person's ask: the check is accepted and waits behind the sweep, saying so
@@ -197,32 +200,32 @@ describe('Scan now in context: ScanNowButton and ScansRunningIndicator (#850)', 
     expect(screen.queryByText('Another scan is running.')).toBeNull()
   })
 
-  it('a second "Scan the LAN now" while a LAN sweep goes on points at that sweep instead', async () => {
+  it('a second "Scan network now" while a LAN sweep goes on points at that sweep instead', async () => {
     renderHere(<ScanNowButton targets="lan" />)
-    await userEvent.click(await screen.findByRole('button', { name: 'Scan the LAN now' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Scan network now' }))
     await screen.findByRole('progressbar')
     const view = renderHere(<ScanNowButton targets="lan" />)
-    expect(await within(view.container).findByText('A LAN scan is going on now.')).toBeInTheDocument()
+    expect(await within(view.container).findByText('A network scan is going on now.')).toBeInTheDocument()
     expect(within(view.container).getByRole('link', { name: 'Open the run' })).toHaveAttribute('href', expect.stringMatching(/^\/runs\/sar-/))
   })
 
-  it('while the LAN sweep is only queued, another "Scan the LAN now" says it is queued and what it waits for, not that it is going on', async () => {
+  it('while the LAN sweep is only queued, another "Scan network now" says it is queued and what it waits for, not that it is going on', async () => {
     renderHere(<ScanNowButton targets={['a-nas02']} />)
     await userEvent.click(await screen.findByRole('button', { name: 'Check this device now' }))
     await screen.findByRole('progressbar')
     renderHere(<ScanNowButton targets="lan" />)
-    await userEvent.click(await screen.findByRole('button', { name: 'Scan the LAN now' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Scan network now' }))
     const view = renderHere(<ScanNowButton targets="lan" />)
-    expect(await within(view.container).findByText('A LAN scan is queued.')).toBeInTheDocument()
+    expect(await within(view.container).findByText('A network scan is queued.')).toBeInTheDocument()
     expect(within(view.container).getByText(/^Queued behind “/)).toBeInTheDocument()
-    expect(within(view.container).queryByText('A LAN scan is going on now.')).toBeNull()
+    expect(within(view.container).queryByText('A network scan is going on now.')).toBeNull()
   })
 
   it('what it needs, where it is (§0): no commitment opens the scope dialog; an operator is told it needs an admin', async () => {
     unconfirm()
     const view = renderHere(<ScanNowButton targets="lan" />)
     expect(await screen.findByText('The network ranges are not confirmed yet.')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Scan the LAN now' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Scan network now' })).toBeDisabled()
     await userEvent.click(screen.getByRole('button', { name: 'Set the network ranges' }))
     expect(await screen.findByRole('dialog', { name: 'Network ranges you may scan' })).toBeInTheDocument()
     view.unmount()
@@ -256,7 +259,7 @@ describe('Scan now in context: ScanNowButton and ScansRunningIndicator (#850)', 
     renderHere(<ScanNowButton targets={['a-nas02']} />)
     await userEvent.click(await screen.findByRole('button', { name: 'Check this device now' }))
     expect(await screen.findByText(/^Queued behind “Check 192\.168\.10\.\d+”; it starts in about \d+ minutes$/)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Queued…/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Queued/ })).toBeInTheDocument()
     // it has not started: no step, bar or elapsed time of a run going on
     expect(screen.queryByRole('progressbar')).toBeNull()
     expect(screen.queryByText(/elapsed/)).toBeNull()
@@ -267,7 +270,7 @@ describe('#850: dead ends and the buttons of the Devices pages', () => {
   it('N1: turning on Network discovery with the scope not confirmed opens the scope dialog, and the switch is tried again on save', async () => {
     unconfirm()
     inventorySettingsStore.update((s) => ({ ...s, active: { ...s.active, enabled: false } }))
-    renderApp('/settings/scanning')
+    renderApp('/scans?tab=engines')
     const row = await card(/Network discovery \(nmap\)/)
     await userEvent.click(within(row).getByRole('switch'))
     const dlg = await screen.findByRole('dialog', { name: 'Network ranges you may scan' })
@@ -286,7 +289,7 @@ describe('#850: dead ends and the buttons of the Devices pages', () => {
       return HttpResponse.json({ ...v, box: { memory_mb: 7200, reserved_mb: 7800 },
         engines: v.engines.map((e) => (e.id === 'openvas' ? { ...e, enabled: true, can_toggle: true, cost: { ...e.cost, ram_mb: 4000, while: 'on' } } : e)) })
     }))
-    renderApp('/settings/scanning')
+    renderApp('/scans?tab=engines')
     expect(await screen.findByText('The engines\' memory limits add up to more than this box has', undefined, { timeout: 4000 })).toBeInTheDocument()
     expect(screen.getByText(/they would need 8.2 GB; this box has 7.5 GB\. The limits are upper bounds/)).toBeInTheDocument()
     expect(screen.getByText(/OpenVAS deep scan holds the most while it is on: up to 4.2 GB\./)).toBeInTheDocument()
@@ -302,15 +305,15 @@ describe('#850: dead ends and the buttons of the Devices pages', () => {
       const v = scanningView()
       return HttpResponse.json({ ...v, engines: v.engines.map((e) => (e.id === 'nuclei' ? { ...e, state: 'unavailable', reason: 'The scanner is missing.' } : e)) })
     }))
-    renderApp('/settings/scanning')
-    const row = await card(/Vulnerability checks \(Nuclei\)/)
+    renderApp('/scans?tab=engines')
+    const row = await card(/Safe checks \(Nuclei\)/)
     expect(within(row).getByRole('switch')).toBeChecked()
     expect(within(row).getByRole('switch')).toBeEnabled()
   })
 
-  it('the Devices list carries "Scan the LAN now" and, with a selection, "Scan selected (N)" (slot devices.actions)', async () => {
+  it('the Devices list carries "Scan network now" and, with a selection, "Scan selected (N)" (slot devices.actions)', async () => {
     renderApp('/devices')
-    expect(await screen.findByRole('button', { name: 'Scan the LAN now' }, { timeout: 4000 })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Scan network now' }, { timeout: 4000 })).toBeInTheDocument()
     await userEvent.click(await screen.findByRole('checkbox', { name: 'Select FW-HQ' }))
     expect(await screen.findByRole('button', { name: 'Scan selected (1)' })).toBeEnabled()
     await userEvent.click(screen.getByRole('checkbox', { name: 'Select WEB01' }))
@@ -331,7 +334,7 @@ describe('#850: dead ends and the buttons of the Devices pages', () => {
       const v = scanningView()
       return HttpResponse.json({ ...v, engines: v.engines.map((e) => (e.id === 'osquery' ? { ...e, enabled: true, state: 'needs_setup', reason: 'No osquery token yet.' } : e)) })
     }))
-    renderApp('/settings/scanning')
+    renderApp('/scans?tab=engines')
     const row = await card(/osquery agents/)
     await userEvent.click(within(row).getByRole('button', { name: 'Create an osquery token' }))
     expect(await screen.findByRole('dialog', { name: 'Install osquery on a server' })).toBeInTheDocument()
@@ -340,8 +343,8 @@ describe('#850: dead ends and the buttons of the Devices pages', () => {
 
 describe('#850: an alert channel for the matches, made where it is needed (§0)', () => {
   it('the Nuclei card names the channels that are on and opens notify\'s channel form for a new one; the channels page has the #channels place', async () => {
-    renderApp('/settings/scanning')
-    const row = await card(/Vulnerability checks \(Nuclei\)/)
+    renderApp('/scans?tab=engines')
+    const row = await card(/Safe checks \(Nuclei\)/)
     expect(await within(row).findByText(/^(Matches alert you through: .+\.|No alert channel is on: matches only show on the pages\.)$/)).toBeInTheDocument()
     await userEvent.click(await within(row).findByRole('button', { name: 'New channel' }))
     const choose = await screen.findByRole('dialog', { name: 'New alert channel' })
@@ -353,7 +356,7 @@ describe('#850: an alert channel for the matches, made where it is needed (§0)'
 
   it('the channels page has the place deep links name (#channels)', async () => {
     const { container } = renderApp('/settings/channels')
-    await screen.findByRole('table', { name: /./ }, { timeout: 4000 })
+    await screen.findByRole('list', { name: 'Alert channels' }, { timeout: 4000 })
     expect(container.querySelector('#channels')).not.toBeNull()
   })
 })
@@ -445,17 +448,17 @@ describe('#877', () => {
     renderApp('/devices')
     await userEvent.click(await screen.findByRole('checkbox', { name: 'Select WEB01' }, { timeout: 4000 }))
     await userEvent.click(screen.getByRole('checkbox', { name: 'Select NAS-PHOTOS' }))
-    expect(await screen.findByRole('button', { name: 'Check 1 suspected and 1 confirmed findings on 1 device' })).toBeEnabled()
+    expect(await screen.findByRole('button', { name: 'Check 1 unconfirmed and 1 confirmed findings on 1 device' })).toBeEnabled()
     const pick = screen.getByRole('group', { name: /1 selected device is checked only if you tick it here/ })
     await userEvent.click(within(pick).getByRole('checkbox', { name: 'NAS-PHOTOS' }))
-    await userEvent.click(await screen.findByRole('button', { name: 'Check 1 suspected and 2 confirmed findings on 2 devices' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Check 1 unconfirmed and 2 confirmed findings on 2 devices' }))
     await waitFor(() => expect(cap.sent).toHaveLength(1))
     cap.stop()
     expect(cap.sent[0]!.body).toEqual({ targets: ['a-web01', 'a-nas02'] })
   })
 
   it('L6: the box\'s own page says why it is not checked instead of a button that always fails', async () => {
-    renderApp('/devices/a-box')
+    renderApp('/devices/a-box?tab=checks') // the device's checks and their buttons
     // The device page's fragile line reads the same rule and says the same (#944)
     expect((await screen.findAllByText('The Vedette box itself is never part of a network scan.', {}, { timeout: 4000 })).length).toBeGreaterThan(0)
     expect(screen.queryByRole('button', { name: 'Check this device now' })).toBeNull()
@@ -463,7 +466,7 @@ describe('#877', () => {
 
   it('M4: a 409 keeps what was typed, takes the other admin\'s change, says what it was, and the second save stores both', async () => {
     inventorySettingsStore.update((st) => ({ ...st, active: { ...st.active, exclusions: [] } }))
-    renderApp('/settings/scanning?tab=safety')
+    renderApp('/scans?tab=policy')
     await addExclusion('192.168.10.250')
     inventorySettingsStore.update((st) => ({ ...st, active: { ...st.active, from: '21:00' } })) // another admin, meanwhile
     await userEvent.click(screen.getByRole('button', { name: 'Save settings' }))
@@ -480,7 +483,7 @@ describe('#877', () => {
     greenboneChoiceStore.set({ enabled: false, changed_by: null, changed_at: null }) // nobody chose: on by default
     exposureTargetsStore.set([]) // no proven target
     exposureTreeStore.set([])
-    renderApp('/settings/scanning#openvas')
+    renderApp('/scans#openvas')
     const row = await card(/OpenVAS deep scan/)
     expect(within(row).getByRole('switch')).toBeChecked()
     expect(await within(row).findByText(/starts once the first target is proven/)).toBeInTheDocument()

@@ -8,18 +8,19 @@ import { Card } from '@/components/common/Card'
 import { DependencyLink } from '@/components/common/DependencyLink'
 import { InfoTip } from '@/components/common/InfoTip'
 import { Notice, PageHeader, Section } from '@/components/common/PageHeader'
-import { KpiStrip, PageTabs } from '@/components/common/PageFrame'
 import { DataTable, type ColumnDef } from '@/components/common/DataTable'
-import { useListParams } from '@/components/common/listParams'
+import { useKeepListParams, useListParams } from '@/components/common/listParams'
 import { EmptyState, QueryState, RequireModule } from '@/components/common/States'
-import { Chip } from '@/components/common/StatusChip'
+import { Tag } from '@/components/common/Tag'
+import { StateDot } from '@/components/common/StateDot'
+import { FilterChips } from '@/components/common/FilterChips'
 import { Slot } from '@/components/common/Slot'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter } from '@/components/ui/dialog'
 import { Field, Select } from '@/components/ui/input'
 import { Segmented } from '@/components/ui/segmented'
 import { ApiError } from '@/lib/api'
-import { fmtDateTime, fmtNumber, fmtRelative } from '@/lib/format'
+import { fmtAgo, fmtDateTime, fmtNumber, fmtRelative } from '@/lib/format'
 import { useModuleEnabled } from '@/lib/modules'
 import { SPAN_IN_UI } from '@/lib/span'
 import { useCan } from '@/lib/session'
@@ -55,7 +56,7 @@ function UnknownSenders({ data, isAdmin, onAdd, onEdit }: { data: SourcesRespons
   const need = isAdmin ? undefined : t('common:needRole', { role: t('common:role.admin') })
   const container = !data.box.ip && !!data.box.lan
   return (
-    <section aria-labelledby="unknown-senders-title" className="mt-3">
+    <section aria-labelledby="unknown-senders-title">
     <Notice tone="warn" title={<span id="unknown-senders-title">{t('unknown.title')}</span>} info={<>
       <p>{t('unknown.notSourceInfo')} {t('unknown.otherProtoInfo')}</p>
       {container ? <p>{t('unknown.container')}</p> : null}
@@ -130,7 +131,7 @@ function SourcesSection() {
                   <span className="text-caption text-muted">
                     {t('sources.matchesSeveral')}{' '}
                     {r.asset_matches.map((m, i) => (
-                      <span key={m.id}>{i > 0 && ', '}<Link to={`/devices/${m.id}`} className="text-accent underline-offset-4 hover:underline">{m.name}</Link></span>
+                      <span key={m.id}>{i > 0 && ', '}<Link to={`/devices/${m.id}`} className="link">{m.name}</Link></span>
                     ))}
                   </span>
                 )}
@@ -138,9 +139,9 @@ function SourcesSection() {
             ) },
             { id: 'ip', header: t('sources.col.ip'), accessorFn: (r) => r.sender_ip, cell: ({ row }) => <span className="whitespace-nowrap">{row.original.sender_ip}</span> },
             { id: 'proto', header: t('sources.col.proto'), accessorFn: (r) => r.proto, cell: ({ row }) => <span className="whitespace-nowrap">{protoLabel(row.original)} {row.original.port}</span> },
-            { id: 'state', header: t('sources.col.state'), accessorFn: (r) => r.state, cell: ({ row }) => <Chip tone={STATE_TONE[row.original.state]}>{t(`sources.state.${row.original.state}`)}</Chip> },
-            { id: 'last', header: t('sources.col.last'), accessorFn: (r) => r.last_received ?? '', cell: ({ row }) => (row.original.last_received ? <span title={fmtDateTime(row.original.last_received)}>{fmtRelative(row.original.last_received)}</span> : <span className="text-muted">{t('sources.never')}</span>) },
-            { id: 'rate', header: t('sources.col.rate'), accessorFn: (r) => r.lines_per_hour, cell: ({ row }) => fmtNumber(row.original.lines_per_hour) },
+            { id: 'state', header: t('sources.col.state'), accessorFn: (r) => r.state, cell: ({ row }) => <StateDot tone={STATE_TONE[row.original.state]}>{t(`sources.state.${row.original.state}`)}</StateDot> },
+            { id: 'last', header: t('sources.col.last'), accessorFn: (r) => r.last_received ?? '', cell: ({ row }) => (row.original.last_received ? <span title={fmtDateTime(row.original.last_received)}>{fmtAgo(row.original.last_received)}</span> : <span className="text-muted">{t('sources.never')}</span>) },
+            { id: 'rate', header: () => <span className="block text-right">{t('sources.col.rate')}</span>, accessorFn: (r) => r.lines_per_hour, cell: ({ row }) => <span className="block text-right tabular-nums">{fmtNumber(row.original.lines_per_hour)}</span> },
             { id: 'actions', header: t('sources.col.actions'), enableSorting: false, cell: ({ row: { original: r } }) => (
               <div className="flex gap-1">
                 <Button size="sm" onClick={() => setGuide(r)} aria-label={t('sources.guideFor', { name: r.name })}>{t('sources.guide')}</Button>
@@ -153,9 +154,10 @@ function SourcesSection() {
           return (
             <>
               {/* docs/UI.md §0: the missing LAN range is one link away, on its field */}
-              {/* /devices/setup is the administrator's: anyone else is told who can add it, not sent to a forbidden page (#875 r1) */}
+              {/* /devices/setup is the admin's: anyone else is told who can add it, not sent to a forbidden page (#875 r1) */}
               {!d.box.ip && !d.box.lan ? (isAdmin ? <DependencyLink className="mb-3" reason={t('sources.noIpReason')} to={LAN_RANGE} label={t('sources.noIpLink')} />
                 : <p className="mb-3 text-meta text-muted">{t('sources.noIpReason')} {t('sources.noIpAskAdmin')}</p>) : null}
+              <UnknownSenders data={d} isAdmin={isAdmin} onAdd={(u) => { setAddFrom(u); setAdding(true) }} onEdit={setEditing} />
                 <DataTable urlKey="log-sources" caption={t('sources.caption')} data={d.sources} columns={columns} rowTone={(r) => (r.state === 'silent' ? 'warn' : undefined)}
                   empty={<EmptyState title={t('sources.emptyTitle')} info={t('sources.emptyBodyInfo')}>{t('sources.emptyBody')}</EmptyState>}
                   mobileRow={(r) => (
@@ -165,7 +167,7 @@ function SourcesSection() {
                           <RowTitle to={r.asset_id ? `/devices/${r.asset_id}` : undefined}>{r.name}</RowTitle>
                           <span className="text-caption text-muted">{CATALOG[r.kind].name}</span>
                         </div>
-                        <Chip tone={STATE_TONE[r.state]}>{t(`sources.state.${r.state}`)}</Chip>
+                        <StateDot tone={STATE_TONE[r.state]}>{t(`sources.state.${r.state}`)}</StateDot>
                       </div>
                       <p className="text-meta text-muted">{r.sender_ip}, {protoLabel(r)} {r.port}, {r.last_received ? fmtRelative(r.last_received) : t('sources.never')}</p>
                       <div className="flex flex-wrap gap-1">
@@ -181,7 +183,6 @@ function SourcesSection() {
                 </ul>
               ) : null}
               {d.box.tls ? <BoxCertificate tls={d.box.tls} /> : null}
-              <UnknownSenders data={d} isAdmin={isAdmin} onAdd={(u) => { setAddFrom(u); setAdding(true) }} onEdit={setEditing} />
               {adding ? <SourceFormDialog open sender={addFrom ?? undefined} onOpenChange={(o) => { if (!o) { setAdding(false); setAddFrom(null) } }} onAdded={setGuide} /> : null}
               {editing ? <SourceFormDialog key={editing.id} open source={editing} onOpenChange={(o) => { if (!o) setEditing(null) }} /> : null}
               <DeleteDialog source={deleting} onClose={() => setDeleting(null)} />
@@ -196,21 +197,14 @@ function SourcesSection() {
 
 const sampleLine = (s: string) => <span className="mt-0.5 block max-w-[60ch] truncate font-mono text-caption text-muted" title={s}>{s}</span>
 
-// A link to /logs#bad (or #new, #spikes) lands on the Digest tab and scrolls to that block once the digest has loaded.
-function ScrollToHash() {
-  const { hash } = useLocation()
-  useEffect(() => { if (hash.length > 1) document.getElementById(hash.slice(1))?.scrollIntoView() }, [hash])
-  return null
-}
-
 /** The smallest time range of the Events tab that reaches back to `first` (the newest line is now or before). */
 export function eventsWindowFor(first: string, now = Date.now()): EventWindow {
   const age = now - new Date(first).getTime()
   return age <= 3600e3 ? '1h' : age <= 86400e3 ? '24h' : '7d'
 }
 
-/** The Events tab with the keyword set to a destination and the range from its first hit to now: the log lines of the connection. */
-export const eventsLinkFor = (r: Pick<IocPair, 'dest' | 'first_seen'>) => `?${new URLSearchParams({ tab: 'events', 'events.q': r.dest, 'events.window': eventsWindowFor(r.first_seen) })}`
+/** All lines with the keyword set to a destination and the range from its first hit to now: the log lines of the connection. */
+export const eventsLinkFor = (r: Pick<IocPair, 'dest' | 'first_seen'>) => `?${new URLSearchParams({ view: 'events', 'events.q': r.dest, 'events.window': eventsWindowFor(r.first_seen) })}`
 
 /**
  * Connections to bad IPs or domains (S-LOG-2, S-LOG-4): one row per device and destination over the range, grouped, searched, ordered and
@@ -235,26 +229,27 @@ function BadConnections({ feedsOn }: { feedsOn: boolean | undefined }) {
   const clear = () => list.set({ q: '', page: 0 })
   const columns: ColumnDef<IocPair>[] = [
     { id: 'device', header: t('digest.bad.col.device'), cell: ({ row: { original: r } }) => (
-      <div className="grid">
+      // one line: the device's name (its address on hover), or the address of a machine not in the inventory (said on hover)
+      <span className="block whitespace-nowrap tabular-nums" title={r.asset_id ? r.src_ip : t('sources.notInInventory')}>
         <RowTitle to={r.asset_id ? `/devices/${r.asset_id}` : undefined}>{r.asset_id ? r.asset_name : r.src_ip}</RowTitle>
-        <span className="text-caption text-muted">{r.asset_id ? r.src_ip : t('sources.notInInventory')}</span>
-      </div>
+        {r.asset_id ? null : <span className="sr-only">, {t('sources.notInInventory')}</span>}
+      </span>
     ) },
     { id: 'dst', header: t('digest.bad.col.dst'), cell: ({ row: { original: r } }) => (
       <div className="grid gap-0.5">
-        <Link to={eventsLinkFor(r)} className="text-accent underline-offset-4 [overflow-wrap:anywhere] hover:underline" aria-label={t('digest.bad.showLogs', { dst: r.dest })} title={t('digest.bad.showLogs', { dst: r.dest })}>{r.dest}</Link>
+        <Link to={eventsLinkFor(r)} className={r.dest_kind === 'ip' ? 'link whitespace-nowrap tabular-nums' : 'link [overflow-wrap:anywhere]'} aria-label={t('digest.bad.showLogs', { dst: r.dest })} title={t('digest.bad.showLogs', { dst: r.dest })}>{r.dest}</Link>
         {r.listed_as ? <span className="flex items-center gap-1 text-caption text-muted">{t('digest.bad.listedAs', { name: r.listed_as })}<InfoTip topic={t('digest.bad.listedAs', { name: r.listed_as })}>{t('digest.bad.listedAsHint')}</InfoTip></span> : null}
         {r.other_devices > 0 ? <span className="text-caption text-muted">{t('digest.bad.otherDevices', { count: r.other_devices })}</span> : null}
-        {r.blocked > 0 ? <span className="flex items-center gap-1"><Chip tone="warn">{r.blocked === r.hits ? t('digest.bad.blocked') : t('digest.bad.blockedSome', { count: r.blocked, hits: r.hits })}</Chip><InfoTip topic={t('digest.bad.blocked')}>{t('digest.bad.blockedHint')}</InfoTip></span> : null}
+        {r.blocked > 0 ? <span className="flex items-center gap-1"><Tag tone="warn">{r.blocked === r.hits ? t('digest.bad.blocked') : t('digest.bad.blockedSome', { count: r.blocked, hits: r.hits })}</Tag><InfoTip topic={t('digest.bad.blocked')}>{t('digest.bad.blockedHint')}</InfoTip></span> : null}
       </div>
     ) },
-    { id: 'hits', header: t('digest.bad.col.hits'), cell: ({ row }) => <span className="tabular-nums">{fmtNumber(row.original.hits)}</span> },
+    { id: 'hits', header: () => <span className="block text-right">{t('digest.bad.col.hits')}</span>, cell: ({ row }) => <span className="block text-right tabular-nums">{fmtNumber(row.original.hits)}</span> },
     { id: 'seen', header: t('digest.bad.col.seen'), cell: ({ row: { original: r } }) => (
-      <span className="grid whitespace-nowrap text-meta"><span>{fmtDateTime(r.last_seen)}</span>{r.hits > 1 ? <span className="text-caption text-muted">{t('digest.bad.firstSeen', { time: fmtDateTime(r.first_seen) })}</span> : null}</span>
+      <span className="grid whitespace-nowrap text-meta"><span title={fmtDateTime(r.last_seen)}>{fmtAgo(r.last_seen)}</span>{r.hits > 1 ? <span className="text-caption text-faint">{t('digest.bad.firstSeen', { time: fmtAgo(r.first_seen) })}</span> : null}</span>
     ) },
-    { id: 'via', header: t('digest.bad.col.via'), cell: ({ row }) => <span className="grid text-meta">{row.original.seen_via.map((v) => <span key={v}>{via(v)}</span>)}</span> },
-    { id: 'feed', header: t('digest.bad.col.feed'), cell: ({ row }) => <span className="text-meta text-muted">{row.original.feeds.join(', ')}</span> },
-    { id: 'confidence', header: t('digest.bad.col.confidence'), cell: ({ row }) => <span className="tabular-nums">{Math.round(row.original.confidence * 100)}%</span> },
+    { id: 'via', header: t('digest.bad.col.via'), cell: ({ row }) => <span className="grid whitespace-nowrap text-meta">{row.original.seen_via.map((v) => <span key={v}>{via(v)}</span>)}</span> },
+    { id: 'feed', header: t('digest.bad.col.feed'), cell: ({ row }) => <span className="text-meta text-muted" title={row.original.feeds.join('\n')}>{[...new Set(row.original.feeds.map((f) => feedParts(f).name))].join(', ')}</span> },
+    { id: 'confidence', header: () => <span className="block text-right">{t('digest.bad.col.confidence')}</span>, cell: ({ row }) => <span className="block text-right tabular-nums">{Math.round(row.original.confidence * 100)}%</span> },
   ]
   return (
     <div className="grid gap-3">
@@ -271,23 +266,38 @@ function BadConnections({ feedsOn }: { feedsOn: boolean | undefined }) {
             : d.ioc_matching ? <EmptyState title={t(win === '24h' ? 'digest.bad.empty' : 'digest.bad.empty7d')} />
               : <EmptyState title={t('digest.bad.emptyNoIoc')}><DependencyLink reason={t('digest.bad.emptyNoIocAction')} to="/settings/feeds#feeds-builtin" label={t('digest.bad.openFeeds')} /></EmptyState>
         ) : (
-          <DataTable caption={t('digest.bad.caption')} data={d.items} columns={columns} rowTone={() => 'danger'} pageSize={25} urlKey="bad"
+          <DataTable caption={t('digest.bad.caption')} data={d.items} columns={columns} pageSize={25} urlKey="bad"
             server={{ total: d.total, list }} filtered={!!list.q} onClearFilters={clear}
             mobileRow={(r) => (
               <div className="grid gap-1">
-                <Link to={eventsLinkFor(r)} className="text-accent underline-offset-4 [overflow-wrap:anywhere] hover:underline" aria-label={t('digest.bad.showLogs', { dst: r.dest })}>{r.dest}</Link>
+                <Link to={eventsLinkFor(r)} className={r.dest_kind === 'ip' ? 'link whitespace-nowrap tabular-nums' : 'link [overflow-wrap:anywhere]'} aria-label={t('digest.bad.showLogs', { dst: r.dest })}>{r.dest}</Link>
                 <span className="text-meta">{r.asset_name ?? r.src_ip}{r.asset_name ? ` (${r.src_ip})` : ''}</span>
-                <span className="text-caption text-muted">{t('digest.bad.mobileLine', { count: r.hits, time: fmtDateTime(r.last_seen), confidence: Math.round(r.confidence * 100) })}</span>
+                <span className="text-caption text-muted">{t('digest.bad.mobileLine', { count: r.hits, time: fmtAgo(r.last_seen), confidence: Math.round(r.confidence * 100) })}</span>
                 {r.other_devices > 0 ? <span className="text-caption text-muted">{t('digest.bad.otherDevices', { count: r.other_devices })}</span> : null}
               </div>
             )} />
         )}
       </QueryState>
+      {/* the feeds' licence lines (legal text): said once under the list, not on every row */}
+      {credits(q.data?.items ?? []).length ? <p className="text-caption text-faint">{t('digest.bad.credits', { credits: credits(q.data?.items ?? []).join('; ') })}</p> : null}
     </div>
   )
 }
 
-function DigestSections() {
+/** A feed as the box names it ("Spamhaus DROP, (c) The Spamhaus Project (list fetched 8 Dec 2026, 10:45 +07)"): its name for the
+ *  row, its licence line for the note under the list. */
+export function feedParts(f: string): { name: string; credit: string | null } {
+  const withoutFetch = f.replace(/\s*\(list fetched [^)]*\)\s*$/, '')
+  const m = /^(.*?),\s*((?:\(c\)|©|Copyright)\s.*)$/i.exec(withoutFetch)
+  return m ? { name: m[1]!.trim(), credit: m[2]!.trim() } : { name: withoutFetch.trim(), credit: null }
+}
+const credits = (rows: IocPair[]) => [...new Set(rows.flatMap((r) => r.feeds.map((f) => feedParts(f).credit).filter((c): c is string => !!c)))]
+
+export type LogView = 'bad' | 'new' | 'spikes' | 'events'
+export const LOG_VIEWS: LogView[] = ['bad', 'new', 'spikes', 'events']
+
+/** One of the digest's lists: bad connections, new log types or spikes (the saved filters of the explorer). */
+function DigestView({ view }: { view: Exclude<LogView, 'events'> }) {
   const { t } = useTranslation('logs')
   const q = useDigest()
   const feedsOn = useModuleEnabled('feeds')
@@ -299,31 +309,32 @@ function DigestSections() {
         const fresh: ColumnDef<NewItem>[] = [
           { id: 'signature', header: t('digest.new.col.signature'), accessorFn: (r) => r.signature, cell: ({ row: { original: r } }) => <div><span className="font-medium">{r.signature}</span>{sampleLine(r.sample)}</div> },
           { id: 'source', header: t('digest.new.col.source'), accessorFn: (r) => r.source_name },
-          { id: 'count', header: t('digest.new.col.count'), accessorFn: (r) => r.count },
-          { id: 'first', header: t('digest.new.col.first'), accessorFn: (r) => r.first_seen, cell: ({ row }) => <span className="whitespace-nowrap">{fmtDateTime(row.original.first_seen)}</span> },
+          { id: 'count', header: () => <span className="block text-right">{t('digest.new.col.count')}</span>, accessorFn: (r) => r.count, cell: ({ row }) => <span className="block text-right tabular-nums">{fmtNumber(row.original.count)}</span> },
+          { id: 'first', header: t('digest.new.col.first'), accessorFn: (r) => r.first_seen, cell: ({ row }) => <span className="whitespace-nowrap text-meta text-muted" title={fmtDateTime(row.original.first_seen)}>{fmtAgo(row.original.first_seen)}</span> },
         ]
         const spanRows = SPAN_IN_UI || d.bad_connections.some((h) => h.seen_via.startsWith('span_'))
         const spikes: ColumnDef<SpikeItem>[] = [
           { id: 'signature', header: t('digest.spikes.col.signature'), accessorFn: (r) => r.signature, cell: ({ row: { original: r } }) => <div><span className="font-medium">{r.signature}</span>{sampleLine(r.sample)}</div> },
           { id: 'source', header: t('digest.spikes.col.source'), accessorFn: (r) => r.source_name },
-          { id: 'count', header: t('digest.spikes.col.count'), accessorFn: (r) => r.count, cell: ({ row }) => fmtNumber(row.original.count) },
-          { id: 'baseline', header: t('digest.spikes.col.baseline'), accessorFn: (r) => r.baseline_per_day },
-          { id: 'ratio', header: t('digest.spikes.col.ratio'), accessorFn: (r) => r.count / Math.max(r.baseline_per_day, 1), cell: ({ row }) => <span className="font-medium text-warn">{t('digest.spikes.ratio', { x: Math.round(row.original.count / Math.max(row.original.baseline_per_day, 1)) })}</span> },
+          { id: 'count', header: () => <span className="block text-right">{t('digest.spikes.col.count')}</span>, accessorFn: (r) => r.count, cell: ({ row }) => <span className="block text-right tabular-nums">{fmtNumber(row.original.count)}</span> },
+          { id: 'baseline', header: () => <span className="block text-right">{t('digest.spikes.col.baseline')}</span>, accessorFn: (r) => r.baseline_per_day, cell: ({ row }) => <span className="block text-right tabular-nums">{fmtNumber(row.original.baseline_per_day)}</span> },
+          { id: 'ratio', header: () => <span className="block text-right">{t('digest.spikes.col.ratio')}</span>, accessorFn: (r) => r.count / Math.max(r.baseline_per_day, 1), cell: ({ row }) => <span className="block text-right font-medium text-warn tabular-nums">{t('digest.spikes.ratio', { x: Math.round(row.original.count / Math.max(row.original.baseline_per_day, 1)) })}</span> },
         ]
+        if (view === 'bad') return (
+          <Section id="bad" label={t('digest.bad.title')} description={t(spanRows ? 'digest.bad.description' : 'digest.bad.descriptionNoSpan')}
+            info={<><p>{t(spanRows ? 'digest.bad.descriptionInfo' : 'digest.bad.descriptionNoSpanInfo')}</p>{SPAN_IN_UI ? <p>{t('digest.bad.note')}</p> : spanRows ? <p>{t('digest.bad.noteKept')}</p> : null}</>} stories={['S-LOG-2', 'S-LOG-4']}>
+            <BadConnections feedsOn={feedsOn} />
+          </Section>
+        )
+        if (view === 'new') return (
+          <Section id="new" label={learning ? t('digest.new.titleLearning') : t('digest.new.title', { days })} description={learning ? t('digest.new.titleLearning') : t('digest.new.title', { days })} info={<><p>{t('digest.new.description')}</p><p>{t('digest.new.descriptionInfo')}</p></>} stories={['S-LOG-1']}>
+            <DataTable urlKey="digest-new" caption={t('digest.new.caption')} data={d.new} columns={fresh} empty={<EmptyState title={learning ? t('digest.new.emptyLearning', { n: d.history_days, days }) : t('digest.new.empty', { days })} />} />
+          </Section>
+        )
         return (
-          <>
-            <ScrollToHash />
-            <Section id="bad" title={t('digest.bad.title')} description={t(spanRows ? 'digest.bad.description' : 'digest.bad.descriptionNoSpan')}
-              info={<><p>{t(spanRows ? 'digest.bad.descriptionInfo' : 'digest.bad.descriptionNoSpanInfo')}</p>{SPAN_IN_UI ? <p>{t('digest.bad.note')}</p> : spanRows ? <p>{t('digest.bad.noteKept')}</p> : null}</>} stories={['S-LOG-2', 'S-LOG-4']}>
-              <BadConnections feedsOn={feedsOn} />
-            </Section>
-            <Section id="new" title={learning ? t('digest.new.titleLearning') : t('digest.new.title', { days })} description={t('digest.new.description')} info={t('digest.new.descriptionInfo')} stories={['S-LOG-1']}>
-              <DataTable urlKey="digest-new" caption={t('digest.new.caption')} data={d.new} columns={fresh} empty={<EmptyState title={learning ? t('digest.new.emptyLearning', { n: d.history_days, days }) : t('digest.new.empty', { days })} />} />
-            </Section>
-            <Section id="spikes" title={t('digest.spikes.title')} description={t('digest.spikes.description', { days })}>
-              <DataTable urlKey="digest-spikes" caption={t('digest.spikes.caption')} data={d.spikes} columns={spikes} empty={<EmptyState title={t('digest.spikes.empty')} />} />
-            </Section>
-          </>
+          <Section id="spikes" label={t('digest.spikes.title')} description={t('digest.spikes.description', { days })}>
+            <DataTable urlKey="digest-spikes" caption={t('digest.spikes.caption')} data={d.spikes} columns={spikes} empty={<EmptyState title={t('digest.spikes.empty')} />} />
+          </Section>
         )
       }}
     </QueryState>
@@ -365,12 +376,12 @@ function EventsSection({ sources }: { sources: LogSource[] }) {
   // One URL change for both (two in a row would each start from the same URL and the second would undo the first)
   const clearFilters = () => setParams((prev) => { const p = new URLSearchParams(prev); for (const k of ['events.q', 'events.page', 'events.source']) p.delete(k); return p }, { replace: true, preventScrollReset: true })
   const columns: ColumnDef<LogEvent>[] = [
-    { id: 'time', header: t('events.col.time'), accessorFn: (r) => r.ts, cell: ({ row }) => <span className="whitespace-nowrap">{fmtDateTime(row.original.ts)}</span> },
+    { id: 'time', header: t('events.col.time'), accessorFn: (r) => r.ts, cell: ({ row }) => <span className="whitespace-nowrap font-mono text-caption tabular-nums text-muted">{fmtDateTime(row.original.ts)}</span> },
     { id: 'source', header: t('events.col.source'), accessorFn: (r) => r.source_name, cell: ({ row }) => <span className="grid">{row.original.source_name}{row.original.host && row.original.host !== row.original.source_name ? <span className="text-caption text-muted">{row.original.host}</span> : null}</span> },
     { id: 'line', header: t('events.col.message'), accessorFn: (r) => r.message, enableSorting: false, cell: ({ row }) => <Message e={row.original} /> },
   ]
   return (
-    <Section id="events" label={t('events.title')} description={t('events.description')}>
+    <Section id="events" label={t('events.title')} description={t('events.description')} stories={['S-LOG-1']}>
       <ListToolbar className="mb-3" search={{ value: kw, onChange: (v) => list.set({ q: v, page: 0 }), label: t('events.q'), placeholder: t('events.qPlaceholder') }}>
         <Segmented label={t('events.window')} value={win} onChange={setWin} options={[{ value: '1h', label: t('events.w1h') }, { value: '24h', label: t('events.w24h') }, { value: '7d', label: t('events.w7d') }]} />
         <Select className="w-full sm:w-auto" aria-label={t('events.source')} value={source} onChange={(e) => setSource(e.target.value)}><option value="">{t('events.allSources')}</option>{sources.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</Select>
@@ -463,14 +474,25 @@ function RetentionSection({ s, linesPerHour }: { s: SourcesResponse; linesPerHou
   )
 }
 
-// Old #anchor → tab (before the tabs these were the six blocks of one page).
-const ANCHOR_TAB: Record<string, string> = { sources: 'sources', bad: 'digest', new: 'digest', spikes: 'digest', events: 'events', retention: 'retention' }
+// Old links: #anchors of the one-page layout, and the tabs of the layout before this one (?tab=digest|events), land on their view.
+const ANCHOR: Record<string, { tab?: string; view?: LogView }> = { sources: { tab: 'sources' }, retention: { tab: 'retention' }, bad: { view: 'bad' }, new: { view: 'new' }, spikes: { view: 'spikes' }, events: { view: 'events' } }
 
+/**
+ * Logs is one explorer: the headline (what today's logs say), the saved filters with their counts (bad destinations, new log types,
+ * spikes, all lines), the one list they choose, then the AI digest. Log sources and storage are one level down (`?tab=sources`,
+ * `?tab=retention`), each a page of its own with the way back.
+ */
 function Content() {
   const { t } = useTranslation('logs')
   const sources = useSources()
   const digest = useDigest()
   const feedsOn = useModuleEnabled('feeds')
+  const [params, setParams] = useSearchParams()
+  const { hash, search } = useLocation()
+  const keep = useKeepListParams()
+  // the Bad destinations list's range and order (its URL keys), so the headline counts what the list shows
+  const badWin = params.get('bad.window') === '24h' ? '24h' : '7d'
+  const badList = useBadConnections({ window: badWin, q: '', sort: params.get('bad.sort') === 'hits' ? 'hits' : 'last', offset: 0, limit: 25 })
   let status: string | null = null
   const noSources = sources.data?.sources.length === 0
   const noLogs = !noSources && digest.data !== undefined && digest.data.lines_24h === 0
@@ -479,58 +501,85 @@ function Content() {
   else if (noLogs) status = t('titleNoLogs')
   else if (digest.data) {
     const { bad_connections: b, new: n, spikes: s } = digest.data
+    // The bad part counts what the Bad destinations list shows, over the same range (its first page is the same read, so shared):
+    // the list's rows, a row the logging device blocked every time being an attempt, counted apart from the connections.
+    const listed = badList.data
+    const total = listed?.total ?? 0
     // No count of bad connections when none can be matched (Feeds off, or no IOC feed lists anything): "0" would read as "none happened".
-    const unmatched = b.length === 0 && (feedsOn === false || !digest.data.ioc_matching)
-    if (b.length + n.length + s.length === 0) status = learning ? t('titleLearning', { n: digest.data.history_days, days: digest.data.baseline_days }) : t('titleQuiet')
+    const unmatched = total === 0 && b.length === 0 && (feedsOn === false || !digest.data.ioc_matching)
+    if (total + n.length + s.length === 0) status = learning ? t('titleLearning', { n: digest.data.history_days, days: digest.data.baseline_days }) : t('titleQuiet')
     else {
-      // A hit the logging device blocked is an attempt, counted apart from the connections that went through.
-      const attempts = b.filter((h) => h.blocked).length
-      const connections = b.length - attempts
+      const all = !!listed && listed.items.length >= total
+      const attempts = all ? listed.items.filter((r) => r.blocked > 0 && r.blocked === r.hits).length : 0
+      const connections = total - attempts
       const bad = connections && attempts
         ? t('headline.badBoth', { connections: t('headline.connections', { count: connections }), attempts: t('headline.attempts', { count: attempts }) })
         : t('headline.bad', { what: attempts ? t('headline.attempts', { count: attempts }) : t('headline.connections', { count: connections }) })
       const rest = { fresh: t('headline.fresh', { count: n.length }), spikes: t('headline.spikes', { count: s.length }) }
-      status = unmatched ? t('titleNoIoc', rest) : t('title', { bad, ...rest })
+      status = unmatched || total === 0 ? t('titleNoIoc', rest) : t('titleRange', { bad, range: t(`headline.range.${badWin}`), ...rest })
     }
   }
   const sourceList = sources.data?.sources ?? []
-  const { hash, search } = useLocation()
-  // Links from before the tabs (/logs#sources, #bad, #new, #spikes, #events, #retention) land on the right tab; the Digest blocks keep their
-  // hash so the page scrolls to them. Any other hash (the skip link's #main) stays as it is.
-  const anchorTab = ANCHOR_TAB[hash.slice(1)]
-  if (anchorTab && new URLSearchParams(search).get('tab') !== anchorTab) {
+  const old = ANCHOR[hash.slice(1)]
+  const oldTab = params.get('tab')
+  if (old || oldTab === 'digest' || oldTab === 'events') {
     const p = new URLSearchParams(search)
-    p.set('tab', anchorTab)
-    return <Navigate replace to={{ search: `?${p}`, hash: anchorTab === 'digest' ? hash : '' }} />
+    p.delete('tab')
+    if (old?.tab) p.set('tab', old.tab)
+    const view = old?.view ?? (oldTab === 'events' ? 'events' : undefined)
+    if (view) p.set('view', view)
+    return <Navigate replace to={{ search: `?${p}`, hash: '' }} />
   }
+  const tab = params.get('tab')
+  const linesPerHour = sourceList.reduce((n, x) => n + x.lines_per_hour, 0)
+  const crumbs = [{ label: t('common:shell.logs'), to: '/logs' }]
+  if (tab === 'sources') return (
+    <>
+      <PageHeader breadcrumbs={crumbs} title={t('sources.title')} stories={['S-LOG-1']} summary={sources.data ? t('sources.summary', { count: sourceList.filter((x) => x.state === 'receiving').length, total: sourceList.length, lines: fmtNumber(linesPerHour) }) : null} />
+      <SourcesSection />
+    </>
+  )
+  if (tab === 'retention' && !sources.data) return <><PageHeader breadcrumbs={crumbs} title={t('retention.title')} /><QueryState query={sources}>{() => null}</QueryState></>
+  if (tab === 'retention' && sources.data) return (
+    <>
+      <PageHeader breadcrumbs={crumbs} title={t('retention.title')} />
+      <RetentionSection s={sources.data} linesPerHour={linesPerHour} />
+    </>
+  )
   const d = digest.data
   const receiving = sourceList.filter((x) => x.state === 'receiving').length
   const bad = d?.bad_connections ?? []
   // No count of bad connections when none can be matched (Feeds off, or no IOC feed lists anything): "0" would read as "none happened".
   const matchable = bad.length > 0 || (feedsOn !== false && !!d?.ioc_matching)
-  const kpis = sources.data && d && !noSources ? [
-    { value: matchable ? fmtNumber(bad.length) : '–', label: t('kpi.bad'), to: '?tab=digest' },
-    { value: fmtNumber(d.new.length), label: t('kpi.new'), to: '?tab=digest' },
-    { value: `${receiving} / ${sourceList.length}`, label: t('kpi.sources'), to: '?tab=sources' },
-    { value: fmtNumber(sourceList.reduce((n, x) => n + x.lines_per_hour, 0)), label: t('kpi.lines'), to: '?tab=events' },
-  ] : []
-  const retention = sources.data ? [{ id: 'retention', label: t('tabs.retention'), panel: <RetentionSection s={sources.data} linesPerHour={sourceList.reduce((n, x) => n + x.lines_per_hour, 0)} /> }] : []
-  const sourcesTab = { id: 'sources', label: t('tabs.sources'), panel: <SourcesSection /> }
+  const view: LogView = LOG_VIEWS.find((v) => v === params.get('view')) ?? 'bad'
+  const setView = (v: LogView) => setParams((prev) => { const p = new URLSearchParams(prev); if (v === 'bad') p.delete('view'); else p.set('view', v); return p }, { replace: true, preventScrollReset: true })
   return (
     <>
       <PageHeader title={t('common:shell.logs')} stories={['S-LOG-1', 'S-LOG-2', 'S-LOG-4']}
-        info={<><p>{t('pageInfo')}</p>{digest.data && !noSources && !noLogs ? <p>{t(learning ? 'metaLearning' : 'meta', { lines: fmtNumber(digest.data.lines_24h), days: digest.data.baseline_days })} {t('updated', { time: fmtDateTime(digest.data.generated_at) })}</p> : null}</>}
-        meta={status} />
-      {kpis.length ? <KpiStrip label={t('kpi.label')} items={kpis} /> : null}
-      <PageTabs label={t('tabs.label')} tabs={noSources ? [sourcesTab, ...retention] : [
-        { id: 'digest', label: t('tabs.digest'), panel: <>
-          {noLogs ? <EmptyState title={t('digest.none.title')} info={t('digest.none.bodyInfo')}>{t('digest.none.body')}</EmptyState> : <DigestSections />}
+        info={<><p>{t('pageInfo')}</p>{d && !noSources && !noLogs ? <p>{t(learning ? 'metaLearning' : 'meta', { lines: fmtNumber(d.lines_24h), days: d.baseline_days })} {t('updated', { time: fmtDateTime(d.generated_at) })}</p> : null}</>}
+        summary={status}
+        actions={sources.data ? <>
+          {noSources ? null : <Button asChild><Link to={keep('?tab=sources')}>{t('sources.button', { sending: receiving, total: sourceList.length })}</Link></Button>}
+          <Button asChild variant="ghost"><Link to={keep('?tab=retention')}>{t('retention.button', { count: sources.data.retention_days })}</Link></Button>
+        </> : null} />
+      {sources.data && !noSources ? <PausedNotice s={sources.data} /> : null}
+      {noSources ? (
+        // the first step is right here: the sources list with its Add, and any sender the box already drops
+        <SourcesSection />
+      ) : noLogs ? (
+        <EmptyState title={t('digest.none.title')} info={t('digest.none.bodyInfo')} action={<Button asChild><Link to={keep('?tab=sources')}>{t('sources.check')}</Link></Button>}>{t('digest.none.body')}</EmptyState>
+      ) : (
+        <>
+          <FilterChips required label={t('views.label')} value={view} onChange={setView} className="mb-4" options={[
+            { value: 'bad', label: t('views.bad'), exploited: matchable && bad.length > 0, title: t('views.badTitle') },
+            { value: 'new', label: t('views.new'), count: d?.new.length, title: t('views.newTitle') },
+            { value: 'spikes', label: t('views.spikes'), count: d?.spikes.length, title: t('views.spikesTitle') },
+            { value: 'events', label: t('views.events'), title: t('views.eventsTitle', { lines: fmtNumber(linesPerHour) }) },
+          ]} />
+          {view === 'events' ? <EventsSection sources={sourceList} /> : <DigestView view={view} />}
           <Slot name="logs.panels" props={{}} />
-        </> },
-        { id: 'events', label: t('tabs.events'), panel: <EventsSection sources={sourceList} /> },
-        sourcesTab,
-        ...retention,
-      ]} />
+        </>
+      )}
     </>
   )
 }

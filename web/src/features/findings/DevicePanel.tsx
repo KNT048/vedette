@@ -1,6 +1,6 @@
 // The findings of one device, on its page: the badge and the counts per status (Overview's summary line and the Findings tab's
 // count) and the Findings tab itself, which is this device's By device card: the same component and the same answer as the
-// Findings screen (fix blocks, the most urgent first, each CVE one click from its finding, Mark as handled… in place), then the
+// Findings screen (fix blocks, the most urgent first, each CVE one click from its finding, Close… in place), then the
 // device's possible findings (CVEs Vedette cannot decide), what a check settled not affected, and the answers given.
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
@@ -68,15 +68,15 @@ export function DeviceFindingsLine({ summary }: { summary: DeviceFindingsSummary
       <span className="text-sm font-medium">{summary.open ? t('device.open', { count: summary.open }) : t('device.noOpen')}</span>
       {/* the counts per status; the title's badge already leads to the most urgent ones, View findings to all */}
       {statuses.map((s) => <StatusBadge key={s} code={s} count={summary.counts![s]} />)}
-      {summary.open ? <Link to={keep('?tab=findings')} className="text-sm text-accent underline-offset-4 hover:underline">{t('device.view')}</Link> : null}
-      {summary.possible ? <Link to={`${keep('?tab=findings')}#possible`} className="text-sm text-accent underline-offset-4 hover:underline">{t('possible.countLink', { count: summary.possible })}</Link> : null}
-      {summary.distroPending ? <Link to={`${keep('?tab=findings')}#possible`} className="text-sm text-accent underline-offset-4 hover:underline">{t('possible.countLinkDistro', { count: summary.distroPending })}</Link> : null}
-      {summary.olderBuild ? <Link to={`${keep('?tab=findings')}#possible`} className="text-sm text-accent underline-offset-4 hover:underline">{t('possible.countLinkOlder', { count: summary.olderBuild })}</Link> : null}
+      {summary.open ? <Link to={keep('?tab=findings')} className="text-sm link">{t('device.view')}</Link> : null}
+      {summary.possible ? <Link to={`${keep('?tab=findings')}#possible`} className="text-sm link">{t('possible.countLink', { count: summary.possible })}</Link> : null}
+      {summary.distroPending ? <Link to={`${keep('?tab=findings')}#possible`} className="text-sm link">{t('possible.countLinkDistro', { count: summary.distroPending })}</Link> : null}
+      {summary.olderBuild ? <Link to={`${keep('?tab=findings')}#possible`} className="text-sm link">{t('possible.countLinkOlder', { count: summary.olderBuild })}</Link> : null}
     </div>
   )
 }
 
-/** The Findings tab: the device's card (filtered by the status toggles above it), Mark as handled… in place, the device's possible
+/** The Findings tab: the device's card (filtered by the status toggles above it), Close… in place, the device's possible
  *  findings, and the way to what was handled. */
 export function DeviceFindings({ assetId, summary }: { assetId: string; summary: DeviceFindingsSummary | undefined }) {
   const { t } = useTranslation('findings')
@@ -112,7 +112,7 @@ export function DeviceFindings({ assetId, summary }: { assetId: string; summary:
         <DevicePossible assetId={assetId} />
         {done ? (
           <p className="text-sm">
-            <Link to={`/findings?tab=handled&device=${id}`} className="text-accent underline-offset-4 hover:underline">{t('device.handled', { count: done })}</Link>
+            <Link to={`/findings?tab=handled&device=${id}`} className="link">{t('device.handled', { count: done })}</Link>
           </p>
         ) : null}
       </div>

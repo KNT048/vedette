@@ -729,7 +729,26 @@ export const Overview = z.object({
   open: z.object({
     findings: z.number().int().min(0).describe('Open findings on devices that are not ignored'),
     by_status: StatusCounts,
+    by_severity: SeverityCounts.optional().describe('The same open findings by the band of their CVE\'s score, as By fix counts each card; the bands add up to findings'),
   }),
+  fixes: z.object({
+    total: z.number().int().min(0).describe('Cards of By fix with no filter (FixCards.total): one per fix with open findings'),
+    exploited: z.number().int().min(0).describe('Of them, the cards whose status is under_attack or exploited'),
+  }).optional().describe('The fixes that clear the open findings'),
+  exploited: z.object({
+    findings: z.number().int().min(0).describe('Open findings under attack or exploited (by_status.under_attack + exploited)'),
+    by_source: z.array(z.object({
+      name: z.string().describe('The source as the reasons line names it ("CISA KEV", "Intrusion alert")'),
+      findings: z.number().int().min(1).describe('Of those findings, how many the source names: each source counts once per finding'),
+    })).describe('The sources of their reasons of layer 1 or 2, as their rows show them, the most findings first, then the name in any case'),
+    newest: z.object({
+      finding_id: findingId,
+      cve,
+      device: DeviceRef,
+      source: z.string().describe('The reason\'s name, as by_source names it'),
+      date: z.iso.date().describe('The reason\'s date, as the reasons line gives it'),
+    }).nullable().describe('The newest reason of layer 1 or 2 among those findings, and its finding; null when none has one'),
+  }).optional().describe('The evidence behind the open findings under attack or exploited (devices not ignored)'),
   devices: z.object({
     total: z.number().int().min(0).describe('Devices on the Devices page'),
     not_added: z.number().int().min(0).describe('Devices nobody added yet'),

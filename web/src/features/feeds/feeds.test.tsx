@@ -11,44 +11,58 @@ import { assetsStore, modulesStore, sessionStore } from '@/mocks/stores'
 import { records as modelRecords } from '@/features/findings/modelMocks'
 import { inventorySettingsStore } from '@/features/inventory/mocks'
 
+/** Settings → Feeds: opens a feed's drawer from its row (the row's name is its button) and returns the drawer. */
+async function openFeed(name: string) {
+  await userEvent.click(await screen.findByRole('button', { name: `Open ${name}` }, { timeout: 5000 }))
+  return screen.findByRole('dialog', { name })
+}
+
 describe('feeds: home (S-FEED-1, S-FEED-2)', () => {
   // The first-run card remembers per user in this browser (#825): each test starts as a new visitor.
   afterEach(() => { for (const k of Object.keys(localStorage)) if (k.startsWith('vedette.home.')) localStorage.removeItem(k) })
 
   it('shows the answer line and the hot board from real KEV data, a11y clean', async () => {
     renderApp('/')
-    expect(await screen.findByRole('heading', { level: 1, name: 'Today' })).toBeInTheDocument()
+    // the headline is the next action; its name starts with "Today" for a screen reader
+    expect(await screen.findByRole('heading', { level: 1, name: /^Today: / })).toBeInTheDocument()
     expect(screen.queryByRole('textbox', { name: 'CVE, product, IP or domain' })).toBeNull() // Home has no search box; Lookup has
-    const table = await screen.findByRole('table', { name: 'Newly exploited' })
-    expect(within(table).getAllByRole('row').length).toBeGreaterThan(1)
+    const hot = await screen.findByRole('region', { name: 'Newly exploited' })
+    expect((await within(hot).findAllByRole('listitem')).length).toBeGreaterThan(1)
     await expectNoA11yViolations()
   })
 
-  it('Home at a glance comes from one read: tiles link to the lists they count, Fix first lists the most urgent fixes with their CVEs', async () => {
+  it('Home at a glance comes from one read: the next fix is the headline, the posture counts once, the fixes after it open onto their CVEs, the queue links to its lists', async () => {
     const seen: string[] = []
     server.events.on('request:start', ({ request }) => { seen.push(new URL(request.url).pathname) })
     renderApp('/')
-    const strip = await screen.findByRole('list', { name: 'Today at a glance' })
-    const tiles = within(strip).getAllByRole('listitem')
-    expect(tiles).toHaveLength(4)
-    expect(within(tiles[0]!).getByRole('link', { name: /^\d+ open findings? on \d+ devices?$/ })).toHaveAttribute('href', '/findings?tab=device')
-    // the status split is the Findings screen's: each status badge opens that list
-    expect(within(tiles[0]!).getAllByRole('link').some((l) => l.getAttribute('href') === '/findings?tab=device&status=exploited')).toBe(true)
-    expect(within(tiles[0]!).getByRole('img', { name: /^Open findings over 30 days: \d+ then, \d+ now$/ })).toBeInTheDocument()
-    expect(within(tiles[1]!).getByRole('link', { name: /devices? watched$/ })).toHaveAttribute('href', '/devices')
-    expect(within(tiles[2]!).getByRole('link', { name: /alerts? sent, last 7 days$/ })).toHaveAttribute('href', '/settings/channels/history')
-    expect(within(tiles[3]!).getByRole('link', { name: /open incidents?$/ })).toHaveAttribute('href', '/incidents?tab=open&kind=every') // every kind: the count is every open incident
-    const fix = await screen.findByRole('region', { name: 'Fix first' })
-    const rows = within(fix).getAllByRole('listitem').filter((li) => li.parentElement?.getAttribute('aria-label') === 'Fix first')
-    expect(rows.length).toBeGreaterThan(0)
-    expect(rows.length).toBeLessThanOrEqual(5)
-    expect(within(rows[0]!).getAllByRole('link')[0]).toHaveAttribute('href', expect.stringMatching(/^\/findings\?tab=device&device=/))
-    // the one status badge; the CVEs are one click away ("Show N CVEs"), then each with its severity band through the shared list
-    expect(rows[0]!.querySelector('[data-status]')).not.toBeNull()
-    expect(rows[0]!.querySelector('[data-band]')).toBeNull()
-    await userEvent.click(within(rows[0]!).getByRole('button', { name: /^Show \d+ CVEs?$/ }))
-    expect(rows[0]!.querySelector('[data-band]')).not.toBeNull()
-    expect(within(fix).queryByText(/^0\.0$/)).toBeNull()
+    // the headline: the first fix, on its device, and the one primary action that opens it
+    const h1 = await screen.findByRole('heading', { level: 1, name: /^Today: .+ on .+$/ })
+    expect(within(h1).getByRole('link')).toHaveAttribute('href', expect.stringMatching(/^\/devices\//))
+    expect(screen.getByRole('link', { name: 'Open the fix' })).toHaveAttribute('href', expect.stringMatching(/^\/findings\/.+/))
+    // the posture: open findings with the trend and the urgency split (each part filters Findings), severity, devices
+    const posture = await screen.findByRole('region', { name: 'Your posture' })
+    expect(within(posture).getByRole('img', { name: /^Open findings over 30 days: \d+ then, \d+ now$/ })).toBeInTheDocument()
+    expect(within(posture).getByRole('img', { name: /^Open findings by urgency: / })).toBeInTheDocument()
+    expect(within(posture).getByRole('button', { name: /^Exploited ?\d+$/ })).toBeInTheDocument()
+    expect(within(posture).getByRole('link', { name: /^of \d+ devices?$/ })).toHaveAttribute('href', '/devices')
+    expect(await within(posture).findByRole('img', { name: /^Open findings by severity: \d+ Critical/ })).toBeInTheDocument()
+    // the queue: each kind of work leads to the list that holds it
+    const waiting = screen.getByRole('list', { name: 'Needs review' })
+    expect(within(waiting).getByRole('link', { name: /open incidents?$/ })).toHaveAttribute('href', '/incidents?tab=open&kind=every') // every kind: the count is every open incident
+    expect(within(waiting).getByRole('link', { name: /high or critical$/ })).toHaveAttribute('href', '/incidents?tab=open&severity=urgent&kind=every')
+    expect(within(waiting).getByRole('link', { name: /alerts? not delivered/ })).toHaveAttribute('href', '/settings/channels/history')
+    expect(within(waiting).getByRole('link', { name: /devices? found, not added$/ })).toHaveAttribute('href', '/devices?tab=review')
+    // After that: the fixes after the headline's, in the shared rows; a row opens onto its CVEs, each with its severity
+    const after = screen.getByRole('region', { name: 'After that' })
+    const fixes = within(within(after).getByRole('region', { name: 'The next fixes' })).getAllByRole('button', { expanded: false })
+    expect(fixes.length).toBeGreaterThan(0)
+    expect(fixes.length).toBeLessThanOrEqual(4)
+    await userEvent.click(fixes[0]!)
+    const cves = within(after).getByRole('group')
+    expect(cves.querySelector('[data-band]')).not.toBeNull()
+    expect(within(cves).getByRole('link', { name: /in Findings$/ })).toHaveAttribute('href', expect.stringMatching(/^\/findings\?tab=device&device=/))
+    expect(within(after).getByRole('link', { name: /^All \d+ open findings?$/ })).toHaveAttribute('href', '/findings?tab=device&status=all')
+    expect(within(after).queryByText(/^0\.0$/)).toBeNull()
     // Home reads the overview once; the shell's badges share the same read, and nothing lists every finding just to count them.
     expect(seen.filter((p) => p === '/api/v1/findings/overview')).toHaveLength(1)
     expect(seen).not.toContain('/api/v1/findings/summary')
@@ -66,10 +80,11 @@ describe('feeds: home (S-FEED-1, S-FEED-2)', () => {
       held: [{ cause: 'line_not_stated', count: 2 }, { cause: 'no_proof', count: 1 }] })))
     renderApp('/')
     const line = await screen.findByTestId('home-held')
-    expect(within(line).getByRole('link', { name: '3 findings held open: Vedette no longer detects them, but nothing proves them fixed' }))
-      .toHaveAttribute('href', '/findings?tab=device')
-    expect(line).toHaveTextContent('2: no fix is stated for this release line')
-    expect(line).toHaveTextContent('1: nothing states this version is not affected')
+    // one line; the causes are the row's hover text
+    const link = within(line).getByRole('link', { name: '3 findings kept open' })
+    expect(link).toHaveAttribute('href', '/findings?tab=device&status=all')
+    expect(link).toHaveAttribute('title', expect.stringContaining('2: no fix is stated for this release line'))
+    expect(link).toHaveAttribute('title', expect.stringContaining('1: nothing states this version is not affected'))
   })
 
   it('the trend line says the change since the first day', async () => {
@@ -79,7 +94,7 @@ describe('feeds: home (S-FEED-1, S-FEED-2)', () => {
       return HttpResponse.json({ ...v, trend: v.trend.map((_, i) => (i === v.trend.length - 1 ? 49 : 0)) })
     }))
     renderApp('/')
-    expect(await screen.findByText(/^Up 49 since \d{1,2} [A-Z][a-z]{2} \d{4} \(was 0\)$/)).toBeInTheDocument()
+    expect(await screen.findByText(/^\+49 since \d{1,2} [A-Z][a-z]{2,3}$/)).toHaveAttribute('title', '0 open then')
     expect(screen.queryByText(/more than 30 days ago/)).toBeNull()
   })
 
@@ -97,7 +112,7 @@ describe('feeds: home (S-FEED-1, S-FEED-2)', () => {
     expect(screen.queryByRole('img', { name: /^Open findings over/ })).toBeNull()
   })
 
-  it('the open findings tile counts the box: 3 findings on the box are "on 1 device", never "on 0 devices"', async () => {
+  it('the devices count counts the box: 3 findings on the box are on 1 device, never on 0 devices', async () => {
     const { overview } = await import('@/features/findings/modelMocks')
     server.use(http.get('*/api/v1/findings/overview', () => {
       const v = overview()
@@ -106,7 +121,8 @@ describe('feeds: home (S-FEED-1, S-FEED-2)', () => {
         devices: { ...v.devices, by_status: { ...none, possible: 0 }, affected: { ...none, critical_edge: 1 } } })
     }))
     renderApp('/')
-    expect(await screen.findByText('open findings on 1 device')).toBeInTheDocument()
+    const posture = await screen.findByRole('region', { name: 'Your posture' })
+    expect(posture.textContent).toMatch(/Devices affected1of \d+ devices/)
   })
 
   it('the trend reads day by day from the keyboard (#825)', async () => {
@@ -118,20 +134,20 @@ describe('feeds: home (S-FEED-1, S-FEED-2)', () => {
     expect(screen.getByText(/^\d{1,2} [A-Z][a-z]{2}: \d+ open$/)).toBeInTheDocument()
   })
 
-  it('with Notifications off there is no alert or incident tile, never a 0 that means "unknown" (#825)', async () => {
+  it('with Notifications off there is no alert or incident line, never a 0 that means "unknown" (#825)', async () => {
     modulesStore.update((l) => l.map((m) => (m.id === 'notify' ? { ...m, enabled: false } : m)))
     renderApp('/')
-    const strip = await screen.findByRole('list', { name: 'Today at a glance' })
-    expect(within(strip).getAllByRole('listitem')).toHaveLength(2)
-    expect(within(strip).queryByText(/alerts? sent/)).toBeNull()
-    expect(within(strip).queryByText(/incidents?/)).toBeNull()
+    await screen.findByRole('region', { name: 'Your posture' })
+    const waiting = screen.getByRole('region', { name: 'Needs review' })
+    expect(within(waiting).queryByRole('link', { name: /alerts? (not delivered|sent)/ })).toBeNull()
+    expect(within(waiting).queryByRole('link', { name: /incidents?/ })).toBeNull()
   })
 
-  it('nothing open: the good-news state, no Fix first list (#825)', async () => {
+  it('nothing open: the good-news headline, no list of fixes (#825)', async () => {
     modelRecords.set([])
     renderApp('/')
-    expect(await screen.findByText('No open findings')).toBeInTheDocument()
-    expect(screen.queryByRole('region', { name: 'Fix first' })).toBeNull()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Today: No open findings' })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'After that' })).toBeNull()
   })
 
   it('first run: the steps instead of tiles of zeros; a device is added right on Home; done steps say so (#825, docs/UI.md §0)', async () => {
@@ -139,18 +155,21 @@ describe('feeds: home (S-FEED-1, S-FEED-2)', () => {
     assetsStore.set([])
     renderApp('/')
     const card = await screen.findByRole('region', { name: 'Get started' })
-    expect(screen.queryByRole('list', { name: 'Today at a glance' })).toBeNull()
-    // No device known yet: "In your network?" cannot say No, it says why it does not know.
-    const hot = await screen.findByRole('table', { name: 'Newly exploited' })
-    expect((await within(hot).findAllByText('No devices yet')).length).toBeGreaterThan(0)
+    expect(screen.queryByRole('region', { name: 'Your posture' })).toBeNull()
+    // No device known yet: Newly exploited never claims a product is not on your devices; it says why it cannot tell.
+    const hot = await screen.findByRole('region', { name: 'Newly exploited' })
+    await within(hot).findAllByRole('listitem')
+    expect(within(hot).queryByRole('region', { name: 'Not on your devices' })).toBeNull()
     expect(within(hot).queryByText('No', { exact: true })).toBeNull()
     expect(within(card).getByText('Find your devices')).toBeInTheDocument()
     expect(await within(card).findByText('Get alerts')).toBeInTheDocument()
-    expect(await within(card).findByText('Turn on two-step sign-in')).toBeInTheDocument()
+    // Two-step sign-in is asked once, in the top bar on every page, so the card does not list it again.
+    expect(await screen.findByRole('button', { name: 'Turn on two-step sign-in' })).toBeInTheDocument()
+    expect(within(card).queryByText('Turn on two-step sign-in')).toBeNull()
     // A step not done yet links to its exact place; a done one says so instead.
-    const twofa = within(card).getByText('Turn on two-step sign-in').closest('li')!
-    expect(within(twofa).queryByRole('link', { name: 'Turn on two-step' }) ?? within(twofa).getByText('Two-step sign-in is on.')).toBeInTheDocument()
-    // The card holds the alert and two-step steps, so their notices are not shown twice.
+    const alerts = within(card).getByText('Get alerts').closest('li')!
+    expect(within(alerts).queryByRole('link', { name: 'Set up alerts' }) ?? within(alerts).getByText('An alert channel is on.')).toBeInTheDocument()
+    // The card holds the alert step, so its notice is not shown twice.
     expect(screen.queryByRole('link', { name: 'Set up an alert channel' })).toBeNull()
     await userEvent.click(within(card).getByRole('button', { name: 'Add a device' }))
     expect(await screen.findByRole('dialog', { name: /Add a device/ })).toBeInTheDocument()
@@ -174,7 +193,7 @@ describe('feeds: home (S-FEED-1, S-FEED-2)', () => {
     const dlg = await screen.findByRole('dialog', { name: 'Set the network range' })
     const input = await within(dlg).findByLabelText('Network range')
     // the whole scope has one editor: the dialog links to it
-    expect(within(dlg).getByRole('link', { name: 'Edit every range, the scan window and exclusions' })).toHaveAttribute('href', '/settings/scanning?tab=safety#scope')
+    expect(within(dlg).getByRole('link', { name: 'Edit every range, the scan window and exclusions' })).toHaveAttribute('href', '/scans?tab=policy#scope')
     await userEvent.click(within(dlg).getByRole('button', { name: 'Add range' }))
     expect(await within(dlg).findByText('Write the range, for example 192.168.1.0/24.')).toBeInTheDocument()
     await userEvent.type(input, '192.168.77.9/24')
@@ -187,26 +206,26 @@ describe('feeds: home (S-FEED-1, S-FEED-2)', () => {
     expect(await screen.findByText('192.168.77.0/24 added. Scan it now from Get started, or Vedette scans it in its next window.')).toBeInTheDocument()
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Set the network range' })).toBeNull())
     expect(sent).toEqual([expect.objectContaining({ range: '192.168.77.9/24', confirm: true, shown_ranges: expect.any(Array) })])
-    // The toast's promise holds: the step names the new range and "Scan the LAN now" starts the sweep (#850), whatever the window.
+    // The toast's promise holds: the step names the new range and "Scan network now" starts the sweep (#850), whatever the window.
     expect(await within(card).findByText(/^Range set: .*192\.168\.77\.0\/24\. Next scan/)).toBeInTheDocument()
     expect(runs).toHaveLength(0)
-    await userEvent.click(within(card).getByRole('button', { name: 'Scan the LAN now' }))
+    await userEvent.click(within(card).getByRole('button', { name: 'Scan network now' }))
     expect(await screen.findByText('Scan started. Devices appear on Home and under Devices as they are found.')).toBeInTheDocument()
     expect(runs).toEqual(['{}'])
     expect(await within(card).findByText(/^Scanning .*192\.168\.77\.0\/24 now\. Devices appear here as they are found\.$/)).toBeInTheDocument()
-    expect(within(card).queryByRole('button', { name: 'Scan the LAN now' })).toBeNull()
+    expect(within(card).queryByRole('button', { name: 'Scan network now' })).toBeNull()
     server.events.removeAllListeners()
   })
 
-  it('first run: ranges not confirmed yet lead straight to the one scope editor, Settings › Scanning › Safety', async () => {
+  it('first run: ranges not confirmed yet lead straight to the one scope editor, Scans › Scan policy', async () => {
     modelRecords.set([])
     assetsStore.set([])
     inventorySettingsStore.update((st) => ({ ...st, scope_confirmed_at: null }))
     renderApp('/')
     const card = await screen.findByRole('region', { name: 'Get started' })
     const link = await within(card).findByRole('link', { name: 'Confirm the scope' }, { timeout: 5000 })
-    expect(link).toHaveAttribute('href', '/settings/scanning?tab=safety#scope-confirm')
-    expect(link.closest('p')).toHaveTextContent(/^In Settings, Scanning: Confirm the scope$/)
+    expect(link).toHaveAttribute('href', '/scans?tab=policy#scope-confirm')
+    expect(link.closest('p')).toHaveTextContent(/^On Scans: Confirm the scope$/)
   })
 
   it('first run: a public range is refused at the field, nothing added (#825, #860)', async () => {
@@ -232,7 +251,7 @@ describe('feeds: home (S-FEED-1, S-FEED-2)', () => {
     // The reason is on the page, not only in a tooltip touch and keyboard cannot reach.
     expect(within(card).getByText('Requires Operator role')).toBeInTheDocument()
     expect(within(card).queryByRole('button', { name: 'Set the network range' })).toBeNull()
-    expect(within(card).queryByRole('button', { name: 'Scan the LAN now' })).toBeNull()
+    expect(within(card).queryByRole('button', { name: 'Scan network now' })).toBeNull()
   })
 
   it('first run: a box with no range keeps "Set the network range" (#825)', async () => {
@@ -252,9 +271,13 @@ describe('feeds: home (S-FEED-1, S-FEED-2)', () => {
     try {
       renderApp('/')
       await screen.findByRole('region', { name: 'Get started' })
-      const hot = await screen.findByRole('list', { name: 'Newly exploited' })
-      expect((await within(hot).findAllByText('No devices yet')).length).toBeGreaterThan(0)
-      expect(within(hot).queryByText('No', { exact: true })).toBeNull()
+      const hot = await screen.findByRole('region', { name: 'Newly exploited' })
+      await userEvent.click(await within(hot).findByRole('button', { name: /^See (all|the) \d+ newly exploited products?$/ }))
+      const drawer = await screen.findByRole('dialog', { name: 'Newly exploited' })
+      // nothing is called "not on your devices" while Vedette knows no device; what it cannot tell says why
+      expect(within(drawer).queryByRole('region', { name: 'Not on your devices' })).toBeNull()
+      const unchecked = within(drawer).queryByRole('region', { name: 'Not checked' })
+      if (unchecked) expect(unchecked).toHaveTextContent('Vedette knows no device yet, so it cannot find these.')
     } finally {
       vi.unstubAllGlobals()
     }
@@ -264,7 +287,7 @@ describe('feeds: home (S-FEED-1, S-FEED-2)', () => {
     modelRecords.set([])
     server.use(http.get('*/api/v1/feeds/status', () => HttpResponse.json({ generated_at: '1970-01-01T00:00:00Z', kev_catalog_version: '', sources: [], inventory_on: true })))
     renderApp('/')
-    const glance = await screen.findByRole('list', { name: 'Today at a glance' })
+    const glance = await screen.findByRole('region', { name: 'Your posture' })
     expect(await screen.findByText(/No exploited list has been fetched yet, so Vedette cannot say whether anything you run is exploited\./)).toBeInTheDocument()
     expect(screen.queryByText('No open findings')).toBeNull()
     expect(glance.querySelector('.text-ok, .bg-ok')).toBeNull()
@@ -279,15 +302,15 @@ describe('feeds: home (S-FEED-1, S-FEED-2)', () => {
     expect(await within(card).findByText('Get alerts')).toBeInTheDocument()
     expect(within(card).queryByRole('button', { name: 'Hide' })).toBeNull()
     cleanup()
-    // Devices found: the card stays for the person who saw it with steps to do, until Hide.
+    // Devices found: the card stays for the person who saw it with steps to do, until Hide (every step done here: it says so).
     assetsStore.set(devices)
     renderApp('/')
-    const after = await screen.findByRole('region', { name: 'Get started' })
+    const after = await screen.findByRole('region', { name: /^(Get started|You're set up)$/ })
     await userEvent.click(within(after).getByRole('button', { name: 'Hide' }))
-    await waitFor(() => expect(screen.queryByRole('region', { name: 'Get started' })).toBeNull())
+    await waitFor(() => expect(screen.queryByRole('region', { name: /^(Get started|You're set up)$/ })).toBeNull())
     cleanup()
     renderApp('/')
-    await screen.findByRole('list', { name: 'Today at a glance' })
+    await screen.findByRole('region', { name: 'Your posture' })
     expect(screen.queryByRole('region', { name: 'Get started' })).toBeNull()
   })
 
@@ -295,7 +318,7 @@ describe('feeds: home (S-FEED-1, S-FEED-2)', () => {
     server.use(http.get('*/api/v1/findings/overview', () => HttpResponse.json({ error: { code: 'x', message: 'The overview is not available.' } }, { status: 503 })))
     renderApp('/')
     expect(await screen.findByText('The overview is not available.')).toBeInTheDocument()
-    expect(await screen.findByRole('table', { name: 'Newly exploited' })).toBeInTheDocument()
+    expect(await screen.findByRole('region', { name: 'Newly exploited' })).toBeInTheDocument()
   })
 
   it('"I have this" adds a manual device', async () => {
@@ -314,10 +337,17 @@ describe('feeds: home (S-FEED-1, S-FEED-2)', () => {
     expect(buttons[0]).toBeDisabled()
   })
 
-  it('with inventory off the "In your network?" column says why (S-CORE-1)', async () => {
+  it('with inventory off Newly exploited says why it cannot tell (S-CORE-1)', async () => {
     modulesStore.update((l) => l.map((m) => (m.id === 'inventory' ? { ...m, enabled: false } : m)))
     renderApp('/')
-    expect((await screen.findAllByText('Inventory is off')).length).toBeGreaterThan(0)
+    const hot = await screen.findByRole('region', { name: 'Newly exploited' })
+    await userEvent.click(await within(hot).findByRole('button', { name: /^See (all|the) \d+ newly exploited products?$/ }))
+    const drawer = await screen.findByRole('dialog', { name: 'Newly exploited' })
+    // with the inventory off nothing is claimed found or not found: the products are questions, or not checked, saying why
+    expect(within(drawer).queryByRole('region', { name: 'On your devices' })).toBeNull()
+    expect(within(drawer).queryByRole('region', { name: 'Not on your devices' })).toBeNull()
+    const unchecked = within(drawer).queryByRole('region', { name: 'Not checked' })
+    if (unchecked) expect(unchecked).toHaveTextContent('The device inventory is off, so Vedette cannot tell whether you run these.')
   })
 
   it('a server error shows the message and a retry button', async () => {
@@ -327,9 +357,37 @@ describe('feeds: home (S-FEED-1, S-FEED-2)', () => {
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
   })
 
+  it('Newly exploited is grouped by what Vedette knows: found (with its finding), asked (with the two answers), not on your devices (closed)', async () => {
+    const cve = (n: number) => ({ cve: `CVE-2026-7000${n}`, date_added: '2026-12-05', ransomware: false, epss: 0.1, has_template: false })
+    const row = (n: number, display: string, you: 'yes' | 'maybe' | 'no') => ({ key: `v|p${n}`, vendor: 'v', product: `p${n}`, display, cves: [cve(n)], max_epss: 0.1, max_epss_delta: null, has_template: false, ransomware: false, you_have: you, matched_assets: you === 'no' ? [] : ['a-fw01'] })
+    const rows = [row(1, 'Found Server', 'yes'), row(2, 'Asked Plugin', 'no'), row(3, 'Absent Mail', 'no'), row(4, 'Absent Two', 'no'), row(5, 'Absent Three', 'no'), row(6, 'Absent Four', 'no'), row(7, 'Absent Five', 'no')]
+    server.use(
+      http.get('*/api/v1/feeds/hot', () => HttpResponse.json({ window: '7d', rows, latest: null })),
+      http.get('*/api/v1/feeds/weekly', () => HttpResponse.json({ items: [{ id: 'v|p2', key: 'v|p2', text: 'Asked Plugin has a vulnerability', date_added: '2026-12-05', cve: 'CVE-2026-70002', answer: null }] })),
+    )
+    renderApp('/')
+    const hot = await screen.findByRole('region', { name: 'Newly exploited' })
+    const yours = await within(hot).findByRole('region', { name: 'On your devices' })
+    expect(within(yours).getByRole('link', { name: 'Open finding' })).toHaveAttribute('href', '/findings?q=CVE-2026-70001')
+    expect(within(yours).queryByRole('button', { name: 'I have this' })).toBeNull()
+    const asks = within(hot).getByRole('region', { name: 'Do you run these?' })
+    expect(asks).toHaveTextContent('Scans and agents cannot see every web app, plugin or appliance.')
+    expect(within(asks).getByRole('button', { name: 'I have this' })).toBeInTheDocument()
+    expect(within(asks).getByRole('button', { name: 'Not relevant' })).toBeInTheDocument()
+    // the products not on your devices are not on Home; "See all" names what it counts and lists them closed
+    expect(within(hot).queryByText('Absent Mail')).toBeNull()
+    await userEvent.click(within(hot).getByRole('button', { name: 'See all 7 newly exploited products' }))
+    const drawer = await screen.findByRole('dialog', { name: 'Newly exploited' })
+    const absent = within(drawer).getByRole('region', { name: 'Not on your devices' })
+    expect(within(absent).queryByText('Absent Mail')).toBeNull()
+    await userEvent.click(within(absent).getByRole('button', { name: /Not on your devices/ }))
+    expect(within(absent).getByText('Absent Mail')).toBeInTheDocument()
+    expect(within(drawer).getAllByRole('button', { name: 'I have this' })).toHaveLength(1) // the answers live only in Do you run these?
+  })
+
   it('no Vietnamese text on the page', async () => {
     renderApp('/')
-    await screen.findByRole('table', { name: 'Newly exploited' })
+    await screen.findByRole('region', { name: 'Newly exploited' })
     expect(document.body.textContent).not.toMatch(/[ăâđêôơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ]/i)
   })
 })
@@ -473,8 +531,8 @@ describe('feeds: what the real backend needs from the GUI (mock → real)', () =
     server.use(http.get('*/api/v1/feeds/hot', () => HttpResponse.json({ window: '7d', rows: [], latest: null })))
     status({ state: 'never_loaded', error: 'cisa.gov answered HTTP 403' })
     renderApp('/')
-    const notice = (await screen.findAllByText(/The CISA list could not be fetched yet: cisa\.gov answered HTTP 403\./))[0]!.closest('p')!
-    expect(within(notice).getByRole('link', { name: 'See Settings → Feeds.' })).toHaveAttribute('href', '/settings/feeds')
+    const notice = (await screen.findAllByText(/The CISA list could not be fetched yet: cisa\.gov answered HTTP 403\./))[0]!.parentElement!
+    expect(within(notice).getByRole('link', { name: 'See Settings → Threat data.' })).toHaveAttribute('href', '/settings/feeds')
     expect(notice.textContent).not.toMatch(/\b0 vulnerabilit/)
   })
 
@@ -487,7 +545,7 @@ describe('feeds: what the real backend needs from the GUI (mock → real)', () =
     server.use(http.get('*/api/v1/feeds/status', () => HttpResponse.json({ generated_at: '2026-11-09T10:00:00Z', kev_catalog_version: '', sources: [], inventory_on: true, kev: { state: 'loaded', error: null } })))
     renderApp('/')
     // Loaded: no CISA notice anywhere, the dashboard shows the answer from the findings overview.
-    await screen.findByRole('list', { name: 'Today at a glance' })
+    await screen.findByRole('region', { name: 'Your posture' })
     expect(screen.queryByText(/The CISA list is turned off/)).toBeNull()
   })
 
@@ -498,7 +556,7 @@ describe('feeds: what the real backend needs from the GUI (mock → real)', () =
     await waitFor(() => expect(document.getElementById('hot')).not.toBeNull())
     const hot = within(document.getElementById('hot')!)
     expect(await hot.findByText(/The CISA list could not be fetched yet: cisa\.gov answered HTTP 403\./)).toBeInTheDocument()
-    expect(hot.getByRole('link', { name: 'See Settings → Feeds.' })).toHaveAttribute('href', '/settings/feeds')
+    expect(hot.getByRole('link', { name: 'See Settings → Threat data.' })).toHaveAttribute('href', '/settings/feeds')
     expect(hot.queryByText(/No newly exploited/)).toBeNull()
   })
 
@@ -509,7 +567,7 @@ describe('feeds: what the real backend needs from the GUI (mock → real)', () =
     await waitFor(() => expect(document.getElementById('hot')).not.toBeNull())
     const hot = within(document.getElementById('hot')!)
     expect(await hot.findByText(/The CISA list is turned off\./)).toBeInTheDocument()
-    expect(hot.getByRole('link', { name: 'See Settings → Feeds.' })).toHaveAttribute('href', '/settings/feeds')
+    expect(hot.getByRole('link', { name: 'See Settings → Threat data.' })).toHaveAttribute('href', '/settings/feeds')
     expect(hot.queryByText(/No newly exploited/)).toBeNull()
     first.unmount()
     server.use(http.get('*/api/v1/feeds/status', () => HttpResponse.json({ generated_at: '2026-11-09T10:00:00Z', kev_catalog_version: '', sources: [], inventory_on: true, kev: { state: 'loaded', error: null } })))
@@ -529,7 +587,9 @@ describe('feeds: CVE links (contract.ts: http(s) only)', () => {
     brief.lists[0]!.links = ['https://example.com/CHANGELOG.md#563', 'javascript:alert(1)', 'data:text/html,x']
     server.use(http.get('*/api/v1/feeds/cve/:id', () => HttpResponse.json({ ...brief, matched: null, not_affected: 0 })))
     renderApp('/cve/CVE-2026-20001')
-    const ok = await screen.findByRole('link', { name: 'https://example.com/CHANGELOG.md#563' })
+    // a reference reads as its site and page, the full address on hover
+    const ok = await screen.findByRole('link', { name: 'example.com › CHANGELOG.md' })
+    expect(ok).toHaveAttribute('title', 'https://example.com/CHANGELOG.md#563')
     expect(ok).toHaveAttribute('href', 'https://example.com/CHANGELOG.md#563')
     expect(document.querySelectorAll('a[href^="javascript:"], a[href^="data:"]')).toHaveLength(0)
   })
@@ -581,11 +641,26 @@ describe('feeds: after a refused submit the first wrong field takes focus (phone
   })
 })
 
+describe('feeds: Lookup asks the box which devices match (S-FEED-3)', () => {
+  it('a name, a type or a product: the box matches the devices (q=, type=, software=); the page never loads the whole device list', async () => {
+    const asked: string[] = []
+    const seen = ({ request }: { request: Request }) => { const u = new URL(request.url); if (u.pathname === '/api/v1/inventory/devices') asked.push(u.search) }
+    server.events.on('request:start', seen)
+    try {
+      renderApp('/lookup?q=firewall')
+      const devices = await screen.findByRole('list', { name: /firewall/i })
+      expect(within(devices).getAllByRole('listitem').length).toBeGreaterThan(0)
+      expect(asked.length).toBeGreaterThan(0)
+      expect(asked.filter((q) => !/[?&](q|type|software)=/.test(q))).toEqual([])
+    } finally { server.events.removeListener('request:start', seen) }
+  })
+})
+
 describe('feeds: Lookup keeps a long query inside the page', () => {
   it('a 200-character string without spaces is allowed to break anywhere', async () => {
     const q = 'a'.repeat(200)
     renderApp(`/lookup?q=${q}`)
-    const title = await screen.findByText(`No exploited vulnerability matches "${q}"`)
+    const title = await screen.findByText(`Nothing on this box matches “${q}”`)
     // jsdom has no layout: the rule is inherited from the wrapper that holds the result
     expect(title.closest('[class*="overflow-wrap:anywhere"]')).not.toBeNull()
   })
@@ -594,7 +669,8 @@ describe('feeds: Lookup keeps a long query inside the page', () => {
 describe('feeds: a button\'s accessible name contains its visible text (WCAG 2.5.3)', () => {
   it('Settings -> Feeds: no label-content-name-mismatch on any button', async () => {
     renderApp('/settings/feeds')
-    await screen.findByRole('button', { name: /^Fetch now: CISA KEV$|^Fetch CISA KEV now$/ })
+    await screen.findByRole('button', { name: 'Open CISA KEV' })
+    await openFeed('CISA KEV') // the drawer's buttons too
     // axe's own rule needs a real layout engine; this is the same rule: the label must contain what is written on the button
     const bad = [...document.querySelectorAll('button[aria-label]')].filter((b) => {
       const visible = (b.textContent ?? '').trim().toLowerCase()
@@ -618,7 +694,7 @@ describe('feeds: plain words for what is not a CVE, and dates that mean one thin
 
   it('dates are written with the month in letters', async () => {
     renderApp('/cve/CVE-2024-27834')
-    expect(await screen.findByText(/Added to exploited list 4 Nov 2026/)).toBeInTheDocument()
+    expect(await screen.findByText('on 4 Nov 2026')).toBeInTheDocument()
     expect(document.body.textContent).not.toMatch(/\b\d{2}\/\d{2}\/20\d\d\b/)
   })
 })
@@ -626,13 +702,15 @@ describe('feeds: plain words for what is not a CVE, and dates that mean one thin
 describe('feeds: which address answered the CISA list', () => {
   it('Settings -> Feeds says who answered; the CISA GitHub mirror is named as such', async () => {
     renderApp('/settings/feeds')
-    expect(await screen.findAllByText('Newest list from CISA')).toHaveLength(1) // the mock's own list: only the CISA list has an answer
+    expect(within(await openFeed('CISA KEV')).getByText('Newest list from').nextSibling).toHaveTextContent(/^CISA$/) // the mock's own list
+    await userEvent.keyboard('{Escape}')
+    expect(within(await openFeed('EPSS, every CVE')).queryByText('Newest list from')).toBeNull() // only the CISA list has an answer
     const feed = { id: 'cisa-kev', builtin: true, name: 'CISA KEV', kind: 'vulnerabilities', format: 'json', url: 'https://www.cisa.gov/x.json', default_url: 'https://www.cisa.gov/x.json', enabled: true, interval_hours: 24,
       auth: { type: 'none', header_name: null, username: null, secret_last4: null }, parser: null, last_fetch: '2026-11-09T10:00:00Z', records: 1769, status: 'ok', error: null, license: 'CC0', answered_by: 'CISA GitHub mirror' }
     server.use(http.get('*/api/v1/feeds/sources', () => HttpResponse.json({ items: [feed] })))
     cleanup()
     renderApp('/settings/feeds')
-    expect(await screen.findByText('Newest list from CISA GitHub mirror')).toBeInTheDocument()
+    expect(within(await openFeed('CISA KEV')).getByText('CISA GitHub mirror')).toBeInTheDocument()
   })
 
   it('the NVD versions still loading say how far they got, not "fetched at the next check"; Fetch now shows it as progress', async () => {
@@ -644,7 +722,9 @@ describe('feeds: which address answered the CISA list', () => {
     renderApp('/settings/feeds')
     expect((await screen.findAllByText(line)).length).toBeGreaterThan(0)
     expect(screen.queryByText(/Fetched as soon as its turn comes/)).toBeNull() // a progress line says more than the state
-    await userEvent.click(screen.getAllByRole('button', { name: /Fetch now/ })[0]!)
+    const drawer = await openFeed('NVD affected versions')
+    expect(within(drawer).getAllByText(line).length).toBeGreaterThan(0)
+    await userEvent.click(within(drawer).getByRole('button', { name: /Fetch now/ }))
     expect(await screen.findByText(`NVD affected versions: ${line}`)).toBeInTheDocument()
   })
 })
@@ -653,9 +733,12 @@ describe('feeds: a distribution feed no device needs is not pulled (LEAN)', () =
   it('the Debian tracker says why it is not pulled, Fetch now fetches nothing and shows the same note, the Ubuntu feeds are pulled', async () => {
     const note = 'Not updated: no Debian device now. Vedette updates it on the next check after an agent reports the packages of a Debian device.'
     renderApp('/settings/feeds')
-    expect((await screen.findAllByText(note)).length).toBeGreaterThan(0)
+    expect(await within(await openFeed('Ubuntu fixed versions')).findByText('Status')).toBeInTheDocument()
     expect(screen.queryByText(/no Ubuntu device now/)).toBeNull()
-    await userEvent.click(screen.getByRole('button', { name: /^Fetch now: Debian security tracker$|^Fetch Debian security tracker now$/ }))
+    await userEvent.keyboard('{Escape}')
+    const drawer = await openFeed('Debian security tracker')
+    expect(within(drawer).getByText(note)).toBeInTheDocument()
+    await userEvent.click(within(drawer).getByRole('button', { name: /^Fetch now: Debian security tracker$/ }))
     expect(await screen.findByText(`Debian security tracker: ${note}`)).toBeInTheDocument()
   })
 })
@@ -664,8 +747,9 @@ describe('feeds: a feed whose count needs words says what it holds', () => {
   it('CVE records shows its note, and Fetch now confirms the pull with that note under it', async () => {
     const note = /catalogue CVEs have their record read; .* Exploited: 77 without affected versions from NVD, 41 of them with versions from the record/
     renderApp('/settings/feeds')
-    expect((await screen.findAllByText(note)).length).toBeGreaterThan(0)
-    await userEvent.click(screen.getByRole('button', { name: /^Fetch now: CVE records$|^Fetch CVE records now$/ }))
+    const drawer = await openFeed('CVE records')
+    expect(within(drawer).getByText(note)).toBeInTheDocument()
+    await userEvent.click(within(drawer).getByRole('button', { name: /^Fetch now: CVE records$/ }))
     expect(await screen.findByText(/^Fetched CVE records: 107,?276 records$/)).toBeInTheDocument()
   })
 })
@@ -704,7 +788,9 @@ describe('feeds: Settings -> Feeds lists every host the box pulls from (INV-13, 
     ]
     server.use(http.get('*/api/v1/feeds/sources', () => HttpResponse.json({ items: list })))
     renderApp('/settings/feeds')
-    const sec = (await screen.findByRole('heading', { name: 'Where this box connects' })).closest('section')!
+    const fold = await screen.findByRole('button', { name: 'Where this box connects' })
+    await userEvent.click(fold) // folded: a privacy fact one click away
+    const sec = fold.closest('section')!
     expect(within(sec).getByText('www.cisa.gov')).toBeInTheDocument()
     expect(within(sec).getByText(/raw\.githubusercontent\.com, CISA.s GitHub copy: both are asked every time/)).toBeInTheDocument()
     expect(within(sec).getByText('intel.partner.example')).toBeInTheDocument()
@@ -737,8 +823,8 @@ describe('feeds: Settings -> Feeds (S-FEED-4)', () => {
   it('the header names GitHub-hosted lists, and the schedule of a feed is the shared one, limited by what sources allow', async () => {
     renderApp('/settings/feeds')
     expect(await screen.findByText(/Some sources publish their lists on GitHub, so those come from raw\.githubusercontent\.com/)).toBeInTheDocument()
-    await userEvent.click((await screen.findAllByRole('button', { name: /^Settings for / }))[0]!)
-    const dlg = await screen.findByRole('dialog')
+    await userEvent.click(within(await openFeed('CISA KEV')).getByRole('button', { name: 'Settings' }))
+    const dlg = await screen.findByRole('dialog', { name: 'CISA KEV settings' })
     const fs = within(await within(dlg).findByRole('group', { name: 'Fetch schedule' }))
     expect(await fs.findByText('Sources ask clients not to poll more often.')).toBeInTheDocument()
     expect(within(fs.getByLabelText('Unit')).getAllByRole('option').map((o) => (o as HTMLOptionElement).value)).toEqual(['hours', 'days'])
@@ -746,8 +832,8 @@ describe('feeds: Settings -> Feeds (S-FEED-4)', () => {
     await userEvent.type(fs.getByLabelText('Every'), '2')
     await userEvent.selectOptions(fs.getByLabelText('Unit'), 'days')
     await userEvent.click(within(dlg).getByRole('button', { name: 'Save' }))
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    expect((await screen.findAllByText('Every 2 days')).length).toBeGreaterThan(0)
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'CISA KEV settings' })).toBeNull())
+    expect((await screen.findAllByText('Every 2 days')).length).toBeGreaterThan(0) // the feed's drawer shows the shared schedule
   })
 })
 
@@ -840,26 +926,28 @@ describe('feeds: an address Vedette never pulls from is refused when the feed is
     await userEvent.type(within(dlg).getByLabelText('Name'), 'Partner IOC')
     await userEvent.type(within(dlg).getByLabelText('Address'), 'https://feeds.partner.example/ioc.json')
     await add(dlg)
-    // a new feed waits for its lane's turn, and the row says so (Feed.state queued)
-    expect((await screen.findAllByText('Fetched as soon as its turn comes; a large feed ahead of it can take a few minutes.')).length).toBeGreaterThan(0)
+    // a new feed waits for its lane's turn: its row's state and its drawer say so (Feed.state queued)
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Add a feed' })).toBeNull())
+    expect(within(await openFeed('Partner IOC')).getByText('Fetched as soon as its turn comes; a large feed ahead of it can take a few minutes.')).toBeInTheDocument()
   })
 })
 
 describe('feeds: Fetch now shows the shared busy state while the pull runs', () => {
-  it('the row\'s button is busy and the row says a large feed can take minutes', async () => {
+  it('the drawer\'s Fetch now is busy, and the row and the drawer say a large feed can take minutes', async () => {
     let release!: () => void
     const gate = new Promise<void>((r) => { release = r })
     // waits, then falls through to the mock's own handler
     server.use(http.post('*/api/v1/feeds/sources/cisa-kev/fetch', async () => { await gate }))
     renderApp('/settings/feeds')
-    const btn = await screen.findByRole('button', { name: /^Fetch now: CISA KEV$/ })
+    const drawer = await openFeed('CISA KEV')
+    const btn = within(drawer).getByRole('button', { name: /^Fetch now: CISA KEV$/ })
     await waitFor(() => expect(btn).toBeEnabled())
     await userEvent.click(btn)
     // the table renders its cells again: ask for the button each time
     const fetchBtn = () => screen.getByRole('button', { name: /^(?:Fetching… )?Fetch now: CISA KEV$/ })
     // WCAG 2.5.3: while busy the name starts with the visible busy label
     await waitFor(() => expect(screen.getByRole('button', { name: /^Fetching… Fetch now: CISA KEV$/ })).toHaveAttribute('aria-busy', 'true'))
-    expect(screen.getByText(/Fetching CISA KEV from its source… a large feed can take several minutes\./)).toBeInTheDocument()
+    expect(screen.getAllByText(/Fetching CISA KEV from its source… a large feed can take several minutes\./).length).toBeGreaterThan(0)
     release()
     await waitFor(() => expect(fetchBtn()).not.toHaveAttribute('aria-busy'))
   })

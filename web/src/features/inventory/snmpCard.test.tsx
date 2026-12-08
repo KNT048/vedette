@@ -33,7 +33,7 @@ const addByHand = async (ip: string) => {
 describe('Device page: SNMP card states', () => {
   it('working: the row says so; Check now shows the read address, secrets by their last 4 characters, the times and what answered', async () => {
     const user = userEvent.setup()
-    const { container } = renderApp('/devices/a-fw01', { role: 'admin' })
+    const { container } = renderApp('/devices/a-fw01?tab=checks', { role: 'admin' })
     expect(await within(await card()).findByText('Working', undefined, T)).toBeInTheDocument()
     expect(await card()).not.toHaveTextContent('Read from') // the settings are behind Check now
     await expectNoA11yViolations(container)
@@ -53,7 +53,7 @@ describe('Device page: SNMP card states', () => {
   })
 
   it('not set up: says so and offers Set up SNMP', async () => {
-    renderApp('/devices/a-sw01', { role: 'admin' })
+    renderApp('/devices/a-sw01?tab=checks', { role: 'admin' })
     const c = await card()
     expect(await within(c).findByText('Not set up', undefined, T)).toBeInTheDocument()
     expect(within(c).getByRole('button', { name: 'Set up' })).toBeInTheDocument()
@@ -61,7 +61,7 @@ describe('Device page: SNMP card states', () => {
   })
 
   it('a computer (server) says SNMP gives no software list and links the osquery install', async () => {
-    renderApp('/devices/a-web01', { role: 'admin' })
+    renderApp('/devices/a-web01?tab=checks', { role: 'admin' })
     const user = userEvent.setup()
     await user.click(await within(await card()).findByRole('button', { name: 'Set up' }, T))
     const dlg = await dialog()
@@ -73,9 +73,9 @@ describe('Device page: SNMP card states', () => {
     // saved while the device was at another address, left to the device's IP: it moved
     snmpStore.update((l) => l.map((x) => (x.device_id === 'a-fw01' ? { ...x, read_from: '192.168.10.99', last_reason: null, last_checked_at: null, last_answer_at: null, answer: null } : x)))
     const user = userEvent.setup()
-    renderApp('/devices/a-fw01', { role: 'admin' })
+    renderApp('/devices/a-fw01?tab=checks', { role: 'admin' })
     const c = await card()
-    expect(await within(c).findByText('Waiting for the first read', undefined, T)).toBeInTheDocument()
+    expect(await within(c).findByText('No read yet', undefined, T)).toBeInTheDocument()
     // why nothing is sent is said under the row, with its fix
     const notice = (await screen.findByText('Moved: the device\'s IP changed; set the read address again', undefined, T)).closest('[role="status"]') as HTMLElement
     expect(notice).toHaveTextContent('is now at 192.168.10.1')
@@ -93,7 +93,7 @@ describe('Device page: SNMP card states', () => {
 
   it('a viewer and an operator see no SNMP card', async () => {
     for (const role of ['viewer', 'operator'] as const) {
-      const { unmount } = renderApp('/devices/a-fw01', { role })
+      const { unmount } = renderApp('/devices/a-fw01?tab=checks', { role })
       await screen.findByRole('list', { name: 'Sources' }, T)
       expect(screen.queryByRole('heading', { name: 'SNMP', level: 2 })).toBeNull()
       unmount()
@@ -102,7 +102,7 @@ describe('Device page: SNMP card states', () => {
 
   it('no card while active discovery is off', async () => {
     enableModule('sensor-active', false)
-    renderApp('/devices/a-fw01', { role: 'admin' })
+    renderApp('/devices/a-fw01?tab=checks', { role: 'admin' })
     await screen.findByRole('list', { name: 'Sources' }, T)
     expect(screen.queryByRole('heading', { name: 'SNMP', level: 2 })).toBeNull()
   })
@@ -112,7 +112,7 @@ describe('Device page: SNMP card edit', () => {
   it('sets up v2c; the consent line says saving turns SNMP on for a device added by hand', async () => {
     const id = await addByHand('192.168.10.77')
     const user = userEvent.setup()
-    renderApp(`/devices/${id}`, { role: 'admin' })
+    renderApp(`/devices/${id}?tab=checks`, { role: 'admin' })
     const c = await card()
     await user.click(await within(c).findByRole('button', { name: 'Set up' }, T))
     const dlg = await dialog()
@@ -124,7 +124,7 @@ describe('Device page: SNMP card edit', () => {
     await user.click(within(dlg).getByRole('button', { name: 'Set up SNMP' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull(), T)
     expect(await screen.findByText('SNMP is now on for this device.', undefined, T)).toBeInTheDocument()
-    expect(await within(await card()).findByText('Waiting for the first read', undefined, T)).toBeInTheDocument()
+    expect(await within(await card()).findByText('No read yet', undefined, T)).toBeInTheDocument()
     // the Sources switch is on now
     const sources = screen.getByRole('list', { name: 'Sources' })
     await waitFor(() => expect(within(sources).getByRole('switch', { name: 'SNMP reads of this device' })).toBeChecked(), T)
@@ -135,7 +135,7 @@ describe('Device page: SNMP card edit', () => {
 
   it('sets up v3 with a management address and another port', async () => {
     const user = userEvent.setup()
-    renderApp('/devices/a-sw01', { role: 'admin' })
+    renderApp('/devices/a-sw01?tab=checks', { role: 'admin' })
     const c = await card()
     await user.click(await within(c).findByRole('button', { name: 'Set up' }, T))
     const dlg = await dialog()
@@ -159,7 +159,7 @@ describe('Device page: SNMP card edit', () => {
 
   it('each read-address mistake is said at Read from, before or after the server', async () => {
     const user = userEvent.setup()
-    renderApp('/devices/a-sw01', { role: 'admin' })
+    renderApp('/devices/a-sw01?tab=checks', { role: 'admin' })
     const c = await card()
     await user.click(await within(c).findByRole('button', { name: 'Set up' }, T))
     const dlg = await dialog()
@@ -207,7 +207,7 @@ describe('Device page: SNMP card edit', () => {
   it.each(MATRIX)('%s is said at %s (%s, copy %s)', async (code, label, version, copy) => {
     server.use(http.put(API, () => HttpResponse.json({ error: { code, message: `Refused: ${code}.` } }, { status: 400 })))
     const user = userEvent.setup()
-    renderApp('/devices/a-sw01', { role: 'admin' })
+    renderApp('/devices/a-sw01?tab=checks', { role: 'admin' })
     const c = await card()
     await user.click(await within(c).findByRole('button', { name: 'Set up' }, T))
     const dlg = await dialog()
@@ -226,7 +226,7 @@ describe('Device page: SNMP card edit', () => {
   it('a refusal with no field (the device is ignored) is said above the buttons', async () => {
     server.use(http.put(API, () => HttpResponse.json({ error: { code: 'device_ignored', message: 'This device is ignored.' } }, { status: 409 })))
     const user = userEvent.setup()
-    renderApp('/devices/a-sw01', { role: 'admin' })
+    renderApp('/devices/a-sw01?tab=checks', { role: 'admin' })
     const c = await card()
     await user.click(await within(c).findByRole('button', { name: 'Set up' }, T))
     const dlg = await dialog()
@@ -237,7 +237,7 @@ describe('Device page: SNMP card edit', () => {
 
   it('an edit keeps a blank secret, and asks for it again when Read from changes', async () => {
     const user = userEvent.setup()
-    renderApp('/devices/a-fw01', { role: 'admin' })
+    renderApp('/devices/a-fw01?tab=checks', { role: 'admin' })
     await user.click(within(await checkNow(user)).getByRole('button', { name: 'Edit' }))
     const dlg = await screen.findByRole('dialog', { name: 'Edit SNMP of FW-HQ' }, T)
     const pw = within(dlg).getByLabelText('Authentication password')
@@ -257,7 +257,7 @@ describe('Device page: SNMP copy from another device', () => {
     const user = userEvent.setup()
     const bodies: unknown[] = []
     server.events.on('request:start', async ({ request }) => { if (request.method === 'PUT' && request.url.includes('/inventory/snmp/devices/')) bodies.push(await request.clone().json()) })
-    renderApp('/devices/a-sw01', { role: 'admin' })
+    renderApp('/devices/a-sw01?tab=checks', { role: 'admin' })
     const c = await card()
     await user.click(await within(c).findByRole('button', { name: 'Set up' }, T))
     const dlg = await dialog()
@@ -279,7 +279,7 @@ describe('Device page: SNMP copy from another device', () => {
     const user = userEvent.setup()
     let puts = 0
     server.events.on('request:start', ({ request }) => { if (request.method === 'PUT') puts++ })
-    renderApp('/devices/a-sw01', { role: 'admin' })
+    renderApp('/devices/a-sw01?tab=checks', { role: 'admin' })
     const c = await card()
     await user.click(await within(c).findByRole('button', { name: 'Set up' }, T))
     const dlg = await dialog()
@@ -294,7 +294,7 @@ describe('Device page: SNMP copy from another device', () => {
   it('offers no Copy from when no other device has SNMP', async () => {
     snmpStore.set([])
     const user = userEvent.setup()
-    renderApp('/devices/a-sw01', { role: 'admin' })
+    renderApp('/devices/a-sw01?tab=checks', { role: 'admin' })
     const c = await card()
     await user.click(await within(c).findByRole('button', { name: 'Set up' }, T))
     const dlg = await dialog()
@@ -310,9 +310,9 @@ describe('Device page: SNMP Check now and Remove', () => {
     server.use(http.post(`${API}/check`, async () => { await gate }, { once: true }))
     snmpStore.update((l) => l.map((x) => (x.device_id === 'a-fw01' ? { ...x, last_reason: null, last_checked_at: null, last_answer_at: null, answer: null } : x)))
     const user = userEvent.setup()
-    renderApp('/devices/a-fw01', { role: 'admin' })
+    renderApp('/devices/a-fw01?tab=checks', { role: 'admin' })
     const c = await card()
-    expect(await within(c).findByText('Waiting for the first read', undefined, T)).toBeInTheDocument()
+    expect(await within(c).findByText('No read yet', undefined, T)).toBeInTheDocument()
     await user.click(within(c).getByRole('button', { name: 'Check now' }))
     const dlg = await screen.findByRole('dialog', { name: 'SNMP of FW-HQ' }, T)
     const busy = await within(dlg).findByRole('button', { name: /Checking/ }, T)
@@ -328,7 +328,7 @@ describe('Device page: SNMP Check now and Remove', () => {
   it('a device that does not answer: the state says why', async () => {
     snmpStore.update((l) => l.map((x) => (x.device_id === 'a-fw01' ? { ...x, version: 'v2c', username: null, auth: null, priv: null, community: 'wrong-community', auth_password: undefined, priv_password: undefined } : x)))
     const user = userEvent.setup()
-    renderApp('/devices/a-fw01', { role: 'admin' })
+    renderApp('/devices/a-fw01?tab=checks', { role: 'admin' })
     const c = await checkNow(user)
     expect(await within(c).findByText('Not answering', undefined, T)).toBeInTheDocument()
     expect(c).toHaveTextContent('No answer from 192.168.10.1')
@@ -340,7 +340,7 @@ describe('Device page: SNMP Check now and Remove', () => {
   it('a check refused before anything is sent says why', async () => {
     server.use(http.post(`${API}/check`, () => HttpResponse.json({ error: { code: 'stopped', message: 'Scanning was turned off.' } }, { status: 409 })))
     const user = userEvent.setup()
-    renderApp('/devices/a-fw01', { role: 'admin' })
+    renderApp('/devices/a-fw01?tab=checks', { role: 'admin' })
     const c = await checkNow(user)
     const alert = await within(c).findByRole('alert', undefined, T)
     expect(alert).toHaveTextContent('Nothing was sent')
@@ -349,7 +349,7 @@ describe('Device page: SNMP Check now and Remove', () => {
 
   it('Remove asks first, then the device has no SNMP', async () => {
     const user = userEvent.setup()
-    renderApp('/devices/a-fw01', { role: 'admin' })
+    renderApp('/devices/a-fw01?tab=checks', { role: 'admin' })
     await user.click(within(await checkNow(user)).getByRole('button', { name: 'Remove' }))
     const dlg = await screen.findByRole('dialog', { name: 'Remove SNMP from FW-HQ?' }, T)
     expect(dlg).toHaveTextContent('Remove SNMP from FW-HQ?')
@@ -376,8 +376,8 @@ describe('SNMP notices and the Scanning card', () => {
     expect(screen.queryByText('Vedette changed an SNMP setting by itself')).toBeNull()
   })
 
-  it('Settings › Scanning lists the devices with SNMP, each a link to its card', async () => {
-    renderApp('/settings/scanning?tab=engines', { role: 'admin' })
+  it('Scans lists the devices with SNMP, each a link to its card', async () => {
+    renderApp('/scans?tab=engines', { role: 'admin' })
     const list = await screen.findByRole('list', { name: 'Devices with SNMP set up' }, T)
     expect(within(list).getByRole('link', { name: 'FW-HQ' })).toHaveAttribute('href', '/devices/a-fw01#device-snmp')
     expect(within(list).getByText('Working')).toBeInTheDocument()

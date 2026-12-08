@@ -1,4 +1,4 @@
-// Types of Settings › Scanning, from the contract (contract.ts, #857).
+// Types of Scans, from the contract (contract.ts, #857).
 import type { z } from 'zod'
 import type * as C from './contract'
 

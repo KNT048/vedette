@@ -47,19 +47,19 @@ func TestReasonsLine(t *testing.T) {
 		{Reason: Reason{Layer: UrgencyExploited, Source: "mandiant", Since: day(19)}, Name: "Mandiant"},
 		{Reason: Reason{Layer: UrgencyPublicExploit, Source: "github-poc", Since: day(18)}, Name: "GitHub", Detail: "244 stars"},
 	}}
-	want := "Exploited in the wild: Rapid7, Mandiant (19 Nov 2026); not yet in CISA KEV · Public exploit available: GitHub, 244 stars (18 Nov 2026)"
+	want := "Exploited: Rapid7, Mandiant (19 Nov 2026); not yet in CISA KEV · Public exploit: GitHub, 244 stars (18 Nov 2026)"
 	if got := v.ReasonsLine(); got != want {
 		t.Errorf("reasons line = %q, want %q", got, want)
 	}
 	v.Reasons = []ViewReason{{Reason: Reason{Layer: UrgencyExploited, Source: "cisa-kev", Since: day(19)}, Name: "CISA KEV", Due: "2026-12-03"}}
-	if got := v.ReasonsLine(); got != "Exploited in the wild: CISA KEV (19 Nov 2026); fix by 3 Dec 2026" {
+	if got := v.ReasonsLine(); got != "Exploited: CISA KEV (19 Nov 2026); fix by 3 Dec 2026" {
 		t.Errorf("listed: %q", got)
 	}
 	if got := (View{}).ReasonsLine(); got != "" {
 		t.Errorf("no reasons: %q", got)
 	}
-	if !strings.Contains(StatusName(0), "Update") {
-		t.Error("an unknown layer reads as update recommended")
+	if StatusName(0) != StatusName(UrgencyUpdate) {
+		t.Error("an unknown layer reads as the lowest open status")
 	}
 }
 
@@ -78,7 +78,7 @@ func TestReasonsWordsMatchTheWeb(t *testing.T) {
 	}
 	day := time.Date(2026, 11, 19, 8, 0, 0, 0, time.UTC)
 	got := View{Reasons: []ViewReason{{Reason: Reason{Layer: UrgencyExploited, Source: "rapid7-blog", Since: day}, Name: "Rapid7", Due: "2026-12-03"}}}.ReasonsLine()
-	want := "Exploited in the wild: Rapid7 (19 Nov 2026); " + loc.Reasons["notInKev"] + "; " + strings.Replace(loc.Reasons["due"], "{{date}}", "3 Dec 2026", 1)
+	want := StatusName(UrgencyExploited) + ": Rapid7 (19 Nov 2026); " + loc.Reasons["notInKev"] + "; " + strings.Replace(loc.Reasons["due"], "{{date}}", "3 Dec 2026", 1)
 	if got != want {
 		t.Errorf("reasons line = %q, the page's words give %q", got, want)
 	}

@@ -21,7 +21,7 @@
   },
   "run": {
     "short": "Run now",
-    "label": "Run {{name}} now",
+    "label": "Run now: {{name}}",
     "started": "{{name}} started.",
     "open": "Open the run",
     "openLast": "Open the last run"

@@ -39,7 +39,7 @@ export function DataReadinessCard({ className }: { className?: string }) {
           <p className="text-sm text-muted">{t('readiness.intro')}</p>
         </div>
         <ReadinessBody readiness={readiness} />
-        <p className="text-meta"><Link className="text-accent underline-offset-4 hover:underline" to="/settings/feeds">{t('readiness.openFeeds')}</Link></p>
+        <p className="text-meta"><Link className="link" to="/settings/feeds">{t('readiness.openFeeds')}</Link></p>
       </section>
     </Card>
   )

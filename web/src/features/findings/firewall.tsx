@@ -110,7 +110,7 @@ export function WallPicker({ f, w }: { f: FindingDetail; w: WallsState }) {
             ) : (
               <span id={`fw-pick-${f.id}`} className="text-sm">{label(w.walls[0]!)}</span>
             )}
-            {w.chosen ? <Link to={`/devices/${encodeURIComponent(w.chosen.id)}`} className="text-sm text-accent underline-offset-4 hover:underline">{t('fw.open')}</Link> : null}
+            {w.chosen ? <Link to={`/devices/${encodeURIComponent(w.chosen.id)}`} className="text-sm link">{t('fw.open')}</Link> : null}
             <Button size="sm" variant="secondary" disabled={!can} title={needRole} onClick={() => setAdding(true)}>{t('fw.addAnother')}</Button>
           </div>
           {w.chosen?.likely ? (

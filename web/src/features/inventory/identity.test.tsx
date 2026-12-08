@@ -19,7 +19,7 @@ const overviewRow = async (label: string) => {
 describe('Device page: maker, model and OS with their source', () => {
   it('General information lists Maker, Model and OS or firmware; a scan OS reads as a guess, never as a confidence level', async () => {
     const { container } = renderApp('/devices/a-srvad')
-    expect(await overviewRow('Maker')).toHaveTextContent(/^Dell\s*Passive\s*\(high confidence\)$/)
+    expect(await overviewRow('Maker')).toHaveTextContent(/^Dell\s*Listening\s*\(high confidence\)$/)
     expect(await overviewRow('Model')).toHaveTextContent(/^PowerEdge T140\s*SNMP\s*\(high confidence\)$/)
     const os = await overviewRow('OS or firmware')
     expect(os).toHaveTextContent('Windows Server 2016')

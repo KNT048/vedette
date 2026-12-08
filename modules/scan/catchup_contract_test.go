@@ -84,7 +84,7 @@ func TestContract_INV9_CatchUpRecordsAMissedKEV(t *testing.T) {
 		t.Fatalf("events: %+v", evs)
 	}
 	if r.count(`SELECT count(*) FROM scan_event WHERE cve = 'CVE-2020-0001'`) != 0 {
-		t.Fatal("an entry without a scan template was queued")
+		t.Fatal("an entry without a safe check was queued")
 	}
 	if r.count(`SELECT count(*) FROM scan_event WHERE cve = 'CVE-2023-46805'`) != 0 {
 		t.Fatal("an entry announced 8 days ago was queued")
@@ -169,7 +169,7 @@ func TestContract_INV9_ABacklogIsScannedInOneRun(t *testing.T) {
 	if err := r.db.Reader().QueryRowContext(r.ctx(), `SELECT trigger_note FROM core_run`).Scan(&note); err != nil {
 		t.Fatal(err)
 	}
-	if note != "New KEV entries with a scan template: CVE-2024-3400, CVE-2023-46805" {
+	if note != "New KEV entries with a safe check: CVE-2024-3400, CVE-2023-46805" {
 		t.Errorf("note %q", note)
 	}
 	r.tick()

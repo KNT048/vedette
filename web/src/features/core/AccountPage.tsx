@@ -1,25 +1,26 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router'
+import { ChevronRight } from 'lucide-react'
+import { Link, useLocation, useSearchParams } from 'react-router'
 import { ApiError } from '@/lib/api'
 import { useCan } from '@/lib/session'
 import { useInstallKind, useModuleEnabled } from '@/lib/modules'
 import { ApproverIdentities } from '@/features/response/ApproverIdentities'
 import { toast } from 'sonner'
-import { PageHeader, Section, KeyValue, Notice } from '@/components/common/PageHeader'
+import { PageHeader, Section, KeyValue } from '@/components/common/PageHeader'
+import { SettingsGroup, SettingsGroups } from '@/components/common/SettingsLayout'
+import { StateDot } from '@/components/common/StateDot'
+import { Tag } from '@/components/common/Tag'
 import { DataTable, type ColumnDef } from '@/components/common/DataTable'
-import { OldHashToTab, PageTabs } from '@/components/common/PageFrame'
-import { Card } from '@/components/common/Card'
 import { CodeBlock } from '@/components/common/CodeBlock'
 import { InfoTip } from '@/components/common/InfoTip'
-import { Chip } from '@/components/common/StatusChip'
 import { QueryState } from '@/components/common/States'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter } from '@/components/ui/dialog'
 import { Field, Input } from '@/components/ui/input'
-import { fmtDateTime, fmtRelative } from '@/lib/format'
+import { fmtAgo, fmtDateTime } from '@/lib/format'
 import { useAccount, useAccountMutations } from './api'
-import { PreviewCode, errMsg } from './parts'
+import { FormSaveBar, PreviewCode, errMsg } from './parts'
 import { useCountdown } from './useCountdown'
 import { QrCode } from '@/components/common/QrCode'
 import { deviceLabel, MIN_PASSWORD, shellQuote } from './util'
@@ -37,13 +38,13 @@ function Profile({ a }: { a: Account }) {
     try { await m.rename.mutateAsync(name.trim()); toast.success(t('common:saved')) } catch (err) { setError(errMsg(err, t)) }
   }
   return (
-    <Section label={t('account.profile.title')}>
-      <Card className="max-w-xl"><form onSubmit={(e) => void save(e)} className="grid gap-4" noValidate>
-        <Field label={t('account.profile.name')} htmlFor="acc-name" error={error ?? undefined}><Input id="acc-name" value={name} maxLength={80} aria-invalid={!!error} onChange={(e) => setName(e.target.value)} /></Field>
-        <KeyValue items={[{ label: t('account.profile.email'), value: a.user.email }, { label: t('account.profile.role'), value: t(`common:role.${a.user.role}`) }, { label: t('account.profile.lastLogin'), value: fmtDateTime(a.user.last_login) }]} />
-        <div><Button type="submit" variant="primary" disabled={name.trim() === a.user.name} busy={m.rename.isPending} busyLabel={t('common:busy.saving')}>{t('common:save')}</Button></div>
-      </form></Card>
-    </Section>
+    <SettingsGroup id="profile" title={t('account.profile.title')} description={t('account.profile.desc')}>
+      <form onSubmit={(e) => void save(e)} className="grid gap-4" noValidate>
+        <Field label={t('account.profile.name')} htmlFor="acc-name" error={error ?? undefined}><Input id="acc-name" value={name} maxLength={80} aria-invalid={!!error} onChange={(e) => setName(e.target.value)} className="max-w-sm" /></Field>
+        <KeyValue items={[{ label: t('account.profile.email'), value: a.user.email }, { label: t('account.profile.role'), value: t(`common:role.${a.user.role}`) }, { label: t('account.profile.lastLogin'), value: a.user.last_login ? <span title={fmtDateTime(a.user.last_login)}>{fmtAgo(a.user.last_login)}</span> : t('account.profile.never') }]} />
+        <FormSaveBar dirty={name !== a.user.name} busy={m.rename.isPending} onDiscard={() => { setName(a.user.name); setError(null) }} />
+      </form>
+    </SettingsGroup>
   )
 }
 
@@ -52,33 +53,45 @@ function Password() {
   const m = useAccountMutations()
   const [v, setV] = useState({ current: '', next: '', again: '' })
   const [err, setErr] = useState<{ current?: string; next?: string; again?: string }>({})
-  async function save(e: React.FormEvent) {
+  async function save(e: React.FormEvent): Promise<boolean> {
     e.preventDefault()
     const n: typeof err = {}
     if (!v.current) n.current = t('account.password.currentError')
     if (v.next.length < MIN_PASSWORD) n.next = t('account.password.shortError', { min: MIN_PASSWORD })
     else if (v.next !== v.again) n.again = t('account.password.mismatch')
     setErr(n)
-    if (n.current || n.next || n.again) return
+    if (n.current || n.next || n.again) return false
     try {
       await m.password.mutateAsync({ current: v.current, next: v.next })
-      setV({ current: '', next: '', again: '' })
       toast.success(t('account.password.done'))
+      return true
     } catch (e2) {
       // A refused new password belongs under the new password, not under the current one.
       if (e2 instanceof ApiError && (e2.code === 'weak_password' || e2.code === 'same_password')) setErr({ next: errMsg(e2, t) })
       else setErr({ current: errMsg(e2, t) })
+      return false
     }
   }
+  const [open, setOpen] = useState(false)
+  const close = (o: boolean) => { setOpen(o); if (!o) { setV({ current: '', next: '', again: '' }); setErr({}) } }
   return (
-    <Section title={t('account.password.title')} description={t('account.password.desc', { min: MIN_PASSWORD })} info={t('account.password.descInfo')}>
-      <Card className="max-w-xl"><form onSubmit={(e) => void save(e)} className="grid gap-4" noValidate>
-        <Field label={t('account.password.current')} htmlFor="pw-current" error={err.current}><Input id="pw-current" type="password" autoComplete="current-password" value={v.current} aria-invalid={!!err.current} onChange={(e) => setV({ ...v, current: e.target.value })} /></Field>
-        <Field label={t('account.password.next')} htmlFor="pw-next" error={err.next}><Input id="pw-next" type="password" autoComplete="new-password" value={v.next} aria-invalid={!!err.next} onChange={(e) => setV({ ...v, next: e.target.value })} /></Field>
-        <Field label={t('account.password.again')} htmlFor="pw-again" error={err.again}><Input id="pw-again" type="password" autoComplete="new-password" value={v.again} aria-invalid={!!err.again} onChange={(e) => setV({ ...v, again: e.target.value })} /></Field>
-        <div><Button type="submit" variant="primary" busy={m.password.isPending} busyLabel={t('common:busy.saving')}>{t('account.password.submit')}</Button></div>
-      </form></Card>
-    </Section>
+    <SettingsGroup id="password" title={t('account.password.title')} description={t('account.password.desc', { min: MIN_PASSWORD })} info={t('account.password.descInfo')}>
+      {/* An edit form opens in a dialog, never inline: the row holds the one button. */}
+      <div><Button onClick={() => setOpen(true)}>{t('account.password.submit')}</Button></div>
+      <Dialog open={open} onOpenChange={close}>
+        <DialogContent title={t('account.password.submit')} description={t('account.password.desc', { min: MIN_PASSWORD })}>
+          <form id="pw-form" onSubmit={(e) => void save(e).then((ok) => ok && close(false))} className="grid gap-4" noValidate>
+            <Field label={t('account.password.current')} htmlFor="pw-current" error={err.current}><Input id="pw-current" type="password" autoComplete="current-password" autoFocus value={v.current} aria-invalid={!!err.current} onChange={(e) => setV({ ...v, current: e.target.value })} /></Field>
+            <Field label={t('account.password.next')} htmlFor="pw-next" error={err.next}><Input id="pw-next" type="password" autoComplete="new-password" value={v.next} aria-invalid={!!err.next} onChange={(e) => setV({ ...v, next: e.target.value })} /></Field>
+            <Field label={t('account.password.again')} htmlFor="pw-again" error={err.again}><Input id="pw-again" type="password" autoComplete="new-password" value={v.again} aria-invalid={!!err.again} onChange={(e) => setV({ ...v, again: e.target.value })} /></Field>
+          </form>
+          <DialogFooter>
+            <Button onClick={() => close(false)}>{t('common:cancel')}</Button>
+            <Button type="submit" form="pw-form" variant="primary" busy={m.password.isPending} busyLabel={t('common:busy.saving')}>{t('account.password.submit')}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </SettingsGroup>
   )
 }
 
@@ -102,11 +115,15 @@ function TwoFactor({ a }: { a: Account }) {
   const method = a.user.twofa_method
   const email = a.twofa_email
 
+  /** Both ways start with the current password: a click without it says so under the field. */
+  const needPw = () => { if (startPw) return false; setStartPwErr(t('account.twofa.startPasswordNeeded')); document.getElementById('twofa-start-pw')?.focus(); return true }
   async function startApp() {
+    if (needPw()) return
     setStartPwErr(null)
     try { setSetup({ kind: 'app', start: await m.start2fa.mutateAsync(startPw) }); setCode(''); setCodeErr(null) } catch (e) { setStartPwErr(errMsg(e, t)) }
   }
   async function sendEmail() {
+    if (!setup && needPw()) return
     try {
       setStartPwErr(null)
       const r = await m.startEmail2fa.mutateAsync(startPw)
@@ -133,27 +150,32 @@ function TwoFactor({ a }: { a: Account }) {
   const busy = m.confirm2fa.isPending || m.confirmEmail2fa.isPending
   const reason = email.reason === 'module_off' ? t('account.twofa.email.moduleOff') : t('account.twofa.email.notReady')
   return (
-    <Section id="two-step" title={t('account.twofa.title')} description={t('account.twofa.desc')} info={t('account.twofa.descInfo')} actions={method ? <Chip tone="ok">{t('account.twofa.onWith', { method: t(`account.twofa.method.${method}`) })}</Chip> : <Chip tone="off">{t('account.twofa.off')}</Chip>}>
+    <SettingsGroup id="two-step" title={t('account.twofa.title')} description={t('account.twofa.desc')} info={t('account.twofa.descInfo')}
+      aside={method ? <StateDot tone="ok">{t('account.twofa.onWith', { method: t(`account.twofa.method.${method}`) })}</StateDot> : <StateDot tone="warn">{t('account.twofa.off')}</StateDot>}>
       {method ? (
-        <Card className="grid max-w-xl gap-4">
+        <div className="grid gap-4">
           <p className="text-sm">{method === 'email' ? t('account.twofa.emailActive', { to: email.sent_to }) : t('account.twofa.appActive')}</p>
-          {/* The way back in without the phone or mailbox; for the sole administrator, the box console. */}
+          {/* The way back in without the phone or mailbox; for the sole admin, the box console. */}
           {isAdmin ? (
-            <div className="grid gap-2">
-              <div className="flex items-center gap-1">
-                <p className="text-meta text-muted">{t('account.twofa.lostAdmin')}</p>
-                <InfoTip topic={t('account.twofa.lostAdminCommand')}>{t('account.twofa.lostAdminInfo')}</InfoTip>
+            // Folded: the way back in without the phone or mailbox; for the sole admin, the box console.
+            <details className="group text-meta">
+              <summary className="flex w-fit cursor-pointer list-none items-center gap-1 text-muted hover:text-ink [&::-webkit-details-marker]:hidden"><ChevronRight aria-hidden className="size-3.5 transition-transform duration-(--motion-fast) group-open:rotate-90" />{t('account.twofa.lostTitle')}</summary>
+              <div className="mt-2 grid gap-2">
+                <div className="flex items-center gap-1">
+                  <p className="text-muted">{t('account.twofa.lostAdmin')}</p>
+                  <InfoTip topic={t('account.twofa.lostAdminCommand')}>{t('account.twofa.lostAdminInfo')}</InfoTip>
+                </div>
+                {installKind ? (
+                  <CodeBlock label={t('account.twofa.lostAdminCommand')} code={`${installKind === 'container' ? 'docker' : 'sudo podman'} exec vedette-core /vedette reset-admin ${shellQuote(a.user.email)}`} wrapOnPhone />
+                ) : null}
+                {installKind === 'container' ? <p className="text-muted">{t('account.twofa.lostAdminPodman')}</p> : null}
               </div>
-              {installKind ? (
-                <CodeBlock label={t('account.twofa.lostAdminCommand')} code={`${installKind === 'container' ? 'docker' : 'sudo podman'} exec vedette-core /vedette reset-admin ${shellQuote(a.user.email)}`} wrapOnPhone />
-              ) : null}
-              {installKind === 'container' ? <p className="text-meta text-muted">{t('account.twofa.lostAdminPodman')}</p> : null}
-            </div>
+            </details>
           ) : <p className="text-meta text-muted">{t('account.twofa.lostUser')}</p>}
-          <div><Button variant="danger" onClick={() => { setPw(''); setPwErr(null); setAskOff(true) }}>{t('account.twofa.turnOff')}</Button></div>
-        </Card>
+          <div><Button className="text-danger" onClick={() => { setPw(''); setPwErr(null); setAskOff(true) }}>{t('account.twofa.turnOff')}</Button></div>
+        </div>
       ) : setup ? (
-        <Card className="max-w-xl"><form onSubmit={(e) => void confirm(e)} className="grid gap-4" noValidate>
+        <form onSubmit={(e) => void confirm(e)} className="grid gap-4" noValidate>
           {setup.kind === 'app' ? (
             <>
               <p className="text-sm">{t('account.twofa.app.scan')}</p>
@@ -180,30 +202,37 @@ function TwoFactor({ a }: { a: Account }) {
             {setup.kind === 'email' ? <Button disabled={cooldown.left > 0} busy={m.startEmail2fa.isPending} busyLabel={t('common:busy.sending')} onClick={() => void sendEmail()}>{cooldown.left > 0 ? t('account.twofa.email.resendIn', { s: cooldown.left }) : t('account.twofa.email.resend')}</Button> : null}
             <Button onClick={() => setSetup(null)}>{t('common:cancel')}</Button>
           </div>
-        </form></Card>
+        </form>
       ) : (
         <div className="grid gap-4">
           <Field label={t('account.twofa.startPassword')} hint={t('account.twofa.startPasswordHint')} htmlFor="twofa-start-pw" error={startPwErr ?? undefined}>
             <Input id="twofa-start-pw" type="password" autoComplete="current-password" value={startPw} aria-invalid={!!startPwErr} onChange={(e) => { setStartPw(e.target.value); setStartPwErr(null) }} className="max-w-sm" />
           </Field>
-          <div className="grid gap-4 md:grid-cols-2">
-          <Card level={3} title={t('account.twofa.method.app')} className="grid content-start gap-3">
-            <p className="text-meta text-muted">{t('account.twofa.app.desc')}</p>
-            <div><Button variant="primary" onClick={() => void startApp()} disabled={!startPw} busy={m.start2fa.isPending} busyLabel={t('common:busy.starting')}>{t('account.twofa.app.setup')}</Button></div>
-          </Card>
-          <Card level={3} title={t('account.twofa.method.email')} className="grid content-start gap-3">
-            <p className="text-meta text-muted">{t('account.twofa.email.desc', { to: email.sent_to })}</p>
-            {email.available ? null : (
-              <p id="twofa-email-why" className="text-meta">
-                {reason}{' '}
-                {isAdmin
-                  ? <Link className="text-accent underline-offset-4 hover:underline" to={email.reason === 'module_off' ? '/settings/modules#module-notify' : '/settings/channels'}>{email.reason === 'module_off' ? t('account.twofa.email.openModules') : t('account.twofa.email.openChannels')}</Link>
-                  : t('account.twofa.email.askAdmin')}
-              </p>
-            )}
-            <div><Button variant="primary" disabled={!startPw || !email.available} busy={m.startEmail2fa.isPending} busyLabel={t('common:busy.sending')} aria-describedby={email.available ? undefined : 'twofa-email-why'} onClick={() => void sendEmail()}>{t('account.twofa.email.setup')}</Button></div>
-          </Card>
-          </div>
+          {/* Two ways, one row each: what it is on the left, its button on the right. */}
+          <ul aria-label={t('account.twofa.methods')} className="grid divide-y divide-rule border-y border-rule">
+            <li className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 py-3.5">
+              <div className="grid max-w-md gap-0.5">
+                <h3 className="text-sm font-medium">{t('account.twofa.method.app')}</h3>
+                <p className="text-meta text-muted">{t('account.twofa.app.desc')}</p>
+              </div>
+              <Button variant="primary" onClick={() => void startApp()} busy={m.start2fa.isPending} busyLabel={t('common:busy.starting')}>{t('account.twofa.app.setup')}</Button>
+            </li>
+            <li className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 py-3.5">
+              <div className="grid max-w-md gap-0.5">
+                <h3 className="text-sm font-medium">{t('account.twofa.method.email')}</h3>
+                <p className="text-meta text-muted">{t('account.twofa.email.desc', { to: email.sent_to })}</p>
+                {email.available ? null : (
+                  <p id="twofa-email-why" className="text-meta text-warn">
+                    {reason}{' '}
+                    {isAdmin
+                      ? <Link className="link" to={email.reason === 'module_off' ? '/settings/modules#module-notify' : '/settings/channels'}>{email.reason === 'module_off' ? t('account.twofa.email.openModules') : t('account.twofa.email.openChannels')}</Link>
+                      : t('account.twofa.email.askAdmin')}
+                  </p>
+                )}
+              </div>
+              <Button disabled={!email.available} busy={m.startEmail2fa.isPending} busyLabel={t('common:busy.sending')} aria-describedby={email.available ? undefined : 'twofa-email-why'} onClick={() => void sendEmail()}>{t('account.twofa.email.setup')}</Button>
+            </li>
+          </ul>
         </div>
       )}
       <Dialog open={askOff} onOpenChange={setAskOff}>
@@ -212,7 +241,7 @@ function TwoFactor({ a }: { a: Account }) {
           <DialogFooter><Button onClick={() => setAskOff(false)}>{t('common:cancel')}</Button><Button variant="danger" disabled={!pw} busy={m.disable2fa.isPending} busyLabel={t('common:busy.turningOff')} onClick={() => void off()}>{t('account.twofa.offAsk.confirm')}</Button></DialogFooter>
         </DialogContent>
       </Dialog>
-    </Section>
+    </SettingsGroup>
   )
 }
 
@@ -222,7 +251,7 @@ const STORE = { ios: 'https://apps.apple.com/app/google-authenticator/id38849760
 /** Three steps under the QR code (S-CORE-3): install, + then Scan a QR code, type the 6-digit code. */
 function AuthenticatorGuide() {
   const { t } = useTranslation('core')
-  const store = (href: string, label: string) => <a className="text-accent underline-offset-4 hover:underline" href={href} target="_blank" rel="noreferrer">{label}</a>
+  const store = (href: string, label: string) => <a className="link" href={href} target="_blank" rel="noreferrer">{label}</a>
   return (
     <div className="grid gap-1.5 border-y border-rule py-3">
       <div className="flex items-center gap-1">
@@ -242,7 +271,9 @@ function AuthenticatorGuide() {
 function SsoNote() {
   const { t } = useTranslation('core')
   return (
-    <Notice tone="accent" role="note" title={t('account.sso.body')} info={t('account.sso.bodyInfo')} />
+    <SettingsGroup id="password" title={t('account.signIn')} description={t('account.sso.body')} info={t('account.sso.bodyInfo')}>
+      <p className="text-sm text-muted">{t('account.sso.where')}</p>
+    </SettingsGroup>
   )
 }
 
@@ -252,25 +283,45 @@ function Sessions({ a }: { a: Account }) {
   const columns: ColumnDef<AccountSession>[] = [
     // The stored User-Agent is long and unreadable: a short "Browser on OS", the raw text in the tooltip, the badge apart from it.
     { id: 'device', header: t('account.sessions.device'), accessorFn: (s) => deviceLabel(s.device), cell: ({ row }) => (
-      <span className="flex flex-wrap items-center gap-x-2 gap-y-1"><span className="font-medium" title={row.original.device}>{deviceLabel(row.original.device) || '–'}</span>{row.original.current ? <Chip tone="accent">{t('account.sessions.current')}</Chip> : null}</span>
+      <span className="flex flex-wrap items-center gap-x-2 gap-y-1"><span className="font-medium" title={row.original.device}>{deviceLabel(row.original.device) || '–'}</span>{row.original.current ? <Tag tone="accent">{t('account.sessions.current')}</Tag> : null}</span>
     ) },
     { id: 'ip', header: t('account.sessions.ip'), accessorFn: (s) => s.ip },
-    { id: 'started', header: t('account.sessions.started'), accessorFn: (s) => s.started_at, cell: ({ row }) => fmtDateTime(row.original.started_at) },
-    { id: 'last', header: t('account.sessions.last'), accessorFn: (s) => s.last_seen, cell: ({ row }) => fmtRelative(row.original.last_seen) },
+    { id: 'started', header: t('account.sessions.started'), accessorFn: (s) => s.started_at, cell: ({ row }) => <span title={fmtDateTime(row.original.started_at)}>{fmtAgo(row.original.started_at)}</span> },
+    { id: 'last', header: t('account.sessions.last'), accessorFn: (s) => s.last_seen, cell: ({ row }) => <span title={fmtDateTime(row.original.last_seen)}>{fmtAgo(row.original.last_seen)}</span> },
     { id: 'end', header: t('account.sessions.end'), enableSorting: false, accessorFn: () => '', cell: ({ row }) => (row.original.current ? <span className="text-muted">–</span> : (
       <Button size="sm" aria-label={t('account.sessions.endOf', { device: deviceLabel(row.original.device), ip: row.original.ip })} disabled={m.revoke.isPending} busy={m.revoke.isPending && m.revoke.variables === row.original.id} busyLabel={t('account.sessions.ending')} onClick={() => void m.revoke.mutateAsync(row.original.id).then(() => toast.success(t('account.sessions.ended'))).catch((e) => toast.error(errMsg(e, t)))}>{t('account.sessions.endBtn')}</Button>
     )) },
   ]
   const others = a.sessions.filter((s) => !s.current).length
   return (
-    <Section title={t('account.sessions.title')} description={t('account.sessions.desc')} actions={others ? <Button busy={m.revokeOthers.isPending} busyLabel={t('account.sessions.ending')} onClick={() => void m.revokeOthers.mutateAsync().then(() => toast.success(t('account.sessions.endedAll'))).catch((e) => toast.error(errMsg(e, t)))}>{t('account.sessions.endOthers')}</Button> : undefined}>
-      <DataTable urlKey="sessions" data={a.sessions} columns={columns} caption={t('account.sessions.title')} />
+    <Section id="sessions" title={t('account.sessions.title')} description={t('account.sessions.desc')} actions={others ? <Button busy={m.revokeOthers.isPending} busyLabel={t('account.sessions.ending')} onClick={() => void m.revokeOthers.mutateAsync().then(() => toast.success(t('account.sessions.endedAll'))).catch((e) => toast.error(errMsg(e, t)))}>{t('account.sessions.endOthers')}</Button> : undefined}>
+      <DataTable urlKey="sessions" data={a.sessions} columns={columns} caption={t('account.sessions.title')} search={a.sessions.length > 8}
+        mobileRow={(x) => (
+          <div className="flex items-start justify-between gap-3">
+            <div className="grid min-w-0 gap-0.5">
+              <span className="flex flex-wrap items-center gap-2 font-medium" title={x.device}>{deviceLabel(x.device) || '–'}{x.current ? <Tag tone="accent">{t('account.sessions.current')}</Tag> : null}</span>
+              <span className="text-meta text-muted" title={fmtDateTime(x.last_seen)}>{x.ip} · {fmtAgo(x.last_seen)}</span>
+            </div>
+            {x.current ? null : <Button size="sm" aria-label={t('account.sessions.endOf', { device: deviceLabel(x.device), ip: x.ip })} disabled={m.revoke.isPending} busy={m.revoke.isPending && m.revoke.variables === x.id} busyLabel={t('account.sessions.ending')} onClick={() => void m.revoke.mutateAsync(x.id).then(() => toast.success(t('account.sessions.ended'))).catch((e) => toast.error(errMsg(e, t)))}>{t('account.sessions.endBtn')}</Button>}
+          </div>
+        )} />
     </Section>
   )
 }
 
-// Anchors from before the tabs (`/account#two-step` from the two-step prompt, `#approver-identities` from the chat link page) open their tab.
-const OLD_HASH: Record<string, string> = { 'two-step': 'sign-in', 'approver-identities': 'approvers' }
+// The page was four tabs; it is one page now. An old `?tab=` scrolls to its part; an old anchor (`#two-step` from the two-step prompt,
+// `#approver-identities` from the chat link page, `#twofa-start-pw`) is an id on this page, so the shell's deep link finds it.
+const TAB_TO_PART: Record<string, string> = { profile: 'profile', 'sign-in': 'password', sessions: 'sessions', approvers: 'approver-identities' }
+
+function useOldTab(ready: boolean) {
+  const [params] = useSearchParams()
+  const { hash } = useLocation()
+  const tab = params.get('tab')
+  useEffect(() => {
+    if (!ready || !tab || hash) return
+    document.getElementById(TAB_TO_PART[tab] ?? '')?.scrollIntoView({ block: 'start' })
+  }, [ready, tab, hash])
+}
 
 export default function AccountPage() {
   const { t } = useTranslation('core')
@@ -278,20 +329,22 @@ export default function AccountPage() {
   const operator = useCan('operator')
   const responseOn = useModuleEnabled('response') === true
   const approver = operator && responseOn // S-RESP-2: approvers prove their approval channel addresses
+  useOldTab(!!q.data)
   return (
-    <>
+    <div className="mx-auto max-w-4xl">
       <PageHeader title={t('settings.myAccount')} meta={t('account.meta')} stories={['S-CORE-3']} />
-      <OldHashToTab map={OLD_HASH} />
-      {/* Profile, how I sign in, where I am signed in, and (approvers) my approval channels are separate areas, as GitHub's
-          Public profile / Password and authentication / Sessions pages are; a tab the person cannot use is left out. */}
+      {/* As GitHub's account settings: profile and how I sign in as rows, then where I am signed in, then (approvers) my approval
+          channels; a part the person cannot use is left out. */}
       <QueryState query={q}>{(a) => (
-        <PageTabs label={t('account.tabs.label')} tabs={[
-          { id: 'profile', label: t('account.tabs.profile'), panel: <Profile a={a} /> },
-          { id: 'sign-in', label: t('account.tabs.signIn'), panel: a.user.sso ? <SsoNote /> : <><Password /><TwoFactor a={a} /></> },
-          { id: 'sessions', label: t('account.tabs.sessions'), panel: <Sessions a={a} /> },
-          ...(approver ? [{ id: 'approvers', label: t('account.tabs.approvers'), panel: <ApproverIdentities /> }] : []),
-        ]} />
+        <div className="grid gap-8">
+          <SettingsGroups>
+            <Profile a={a} />
+            {a.user.sso ? <SsoNote /> : <><Password /><TwoFactor a={a} /></>}
+          </SettingsGroups>
+          <Sessions a={a} />
+          {approver ? <ApproverIdentities /> : null}
+        </div>
       )}</QueryState>
-    </>
+    </div>
   )
 }

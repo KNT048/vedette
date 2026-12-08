@@ -54,10 +54,10 @@ export function answerQuestion(question: string): Answer {
     return { answer, table: rows.length ? assetTable(rows, { col: 'How the port was found', of: (a) => { const s = a.services.find((x) => x.port === 3389)!; return `${s.source}, confidence ${Math.round(s.confidence * 100)}%` } }) : null, tool_calls: [tc('search_assets', '{"port": 3389}', rows)], citations: rows.length ? [inv, { title: 'Open services from active and passive sensors' }] : [inv] }
   }
 
-  if (has(q, ['unapproved', 'not approved', 'new device', 'unknown device', 'pending', 'awaiting approval'])) {
+  if (has(q, ['unapproved', 'not approved', 'not added', 'new device', 'unknown device', 'pending', 'awaiting approval'])) {
     const rows = assets.filter((a) => !a.approved)
     return {
-      answer: rows.length ? [`${plural(rows.length, 'device')} ${rows.length === 1 ? 'is' : 'are'} not approved yet: ${list(rows.map(name))}.`, 'Open Devices to approve, mark as unknown or delete. A device using a random MAC address is often a phone; still ask its owner.'] : ['No device is waiting for approval.'],
+      answer: rows.length ? [`${plural(rows.length, 'device')} ${rows.length === 1 ? 'is' : 'are'} not added yet: ${list(rows.map(name))}.`, 'Open Devices to add, mark as unknown or delete. A device using a random MAC address is often a phone; still ask its owner.'] : ['No device is waiting to be added.'],
       table: rows.length ? assetTable(rows, { col: 'First seen', of: (a) => fmtDate(a.first_seen) }) : null,
       tool_calls: [tc('search_assets', '{"approved": false}', rows)], citations: [inv],
     }

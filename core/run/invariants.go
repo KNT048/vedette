@@ -22,9 +22,15 @@ func quoted(ss ...Status) string {
 // proved by its tests: a database read while the box runs has live runs by design.
 var Invariants = []Invariant{
 	{
-		Name:  "runs.one_live_per_lane",
-		Rule:  "at most one run is running or stopping in each lane",
-		Query: `SELECT count(*) FROM (SELECT lane FROM core_run WHERE status IN (` + quoted(Running, Stopping) + `) GROUP BY lane HAVING count(*) > 1)`,
+		Name: "runs.one_live_per_slot",
+		Rule: "at most one run is running or stopping in each slot of a lane (a run without a slot is in slot 0)",
+		Query: `SELECT count(*) FROM (SELECT lane FROM core_run WHERE status IN (` + quoted(Running, Stopping) + `)
+			GROUP BY lane, COALESCE(slot, 0) HAVING count(*) > 1)`,
+	},
+	{
+		Name:  "runs.person_slot_only_for_people",
+		Rule:  "only a person's run holds the person slot of a lane",
+		Query: `SELECT count(*) FROM core_run WHERE status IN (` + quoted(Running, Stopping) + `) AND slot = 1 AND priority <> 0`,
 	},
 	{
 		Name:  "runs.ended_have_ended_at",

@@ -18,9 +18,9 @@ func (m *Manager) Stop(ctx context.Context, id, by, reason string) error {
 	if reason == "" {
 		reason = "Stopped by " + by
 	}
-	var cancel []string
+	var cancel, stopped []string
 	err := m.cfg.DB.Write(ctx, func(tx *sql.Tx) error {
-		cancel = cancel[:0]
+		cancel, stopped = cancel[:0], stopped[:0]
 		st, title, err := statusOf(ctx, tx, id)
 		if err != nil {
 			return err
@@ -33,6 +33,7 @@ func (m *Manager) Stop(ctx context.Context, id, by, reason string) error {
 			return err
 		}
 		now := m.now()
+		stopped = ids
 		for _, rid := range ids {
 			c, err := m.stopTx(ctx, tx, rid, reason, now)
 			if err != nil {
@@ -50,6 +51,11 @@ func (m *Manager) Stop(ctx context.Context, id, by, reason string) error {
 	if err != nil {
 		return err
 	}
+	m.mu.Lock()
+	for _, rid := range stopped {
+		delete(m.why, rid) // a run that is not queued any more waits for no admission
+	}
+	m.mu.Unlock()
 	for _, rid := range cancel {
 		m.mu.Lock()
 		c, ok := m.live[rid]
@@ -220,7 +226,7 @@ func raise(ctx context.Context, tx *sql.Tx, id string) error {
 // requeue puts a run back in the queue; its steps that are not done start again (stopped, failed and waiting steps queue).
 func (m *Manager) requeue(ctx context.Context, tx *sql.Tx, id, now string) error {
 	_, err := tx.ExecContext(ctx, `UPDATE core_run SET status = ?, waiting_for = NULL, stop_reason = NULL, error = NULL, ended_at = NULL,
-		updated_at = ? WHERE id = ?`, string(Queued), now, id)
+		slot = NULL, updated_at = ? WHERE id = ?`, string(Queued), now, id)
 	if err != nil {
 		return err
 	}
@@ -266,7 +272,7 @@ func (m *Manager) Recover(ctx context.Context) error {
 			if l.st == Stopping {
 				reason = "" // keep the person's
 			}
-			_, err := tx.ExecContext(ctx, `UPDATE core_run SET status = ?, stop_reason = COALESCE(?, stop_reason, ?), ended_at = ?, updated_at = ? WHERE id = ?`,
+			_, err := tx.ExecContext(ctx, `UPDATE core_run SET status = ?, stop_reason = COALESCE(?, stop_reason, ?), ended_at = ?, updated_at = ?, slot = NULL WHERE id = ?`,
 				string(Stopped), nullable(reason, 500), RestartReason, now, now, l.id)
 			if err != nil {
 				return fmt.Errorf("run: recover %s: %w", l.id, err)

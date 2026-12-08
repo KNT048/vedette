@@ -24,7 +24,10 @@ func (m *Manager) summary(ctx context.Context, r Run) string {
 	}
 	switch r.Status {
 	case Queued:
+		why := m.whyQueued(r.ID)
 		switch {
+		case why != "": // its lane's Admit keeps it queued: the module's words say why
+			return why
 		case r.BlockedBy != nil:
 			return m.queuedBehind(ctx, r)
 		case m.cfg.Gate != nil && !m.cfg.Gate.Enabled(r.Module):

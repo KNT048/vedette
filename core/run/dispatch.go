@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"runtime/debug"
+	"slices"
 	"time"
 
 	"github.com/knt048/vedette/core/store"
@@ -122,105 +123,157 @@ type starting struct {
 	id      string
 	kind    Kind
 	resumed bool
+	slot    int
 }
 
-// holder is the running run that holds a lane, for its kind's GiveWay.
+// holder is the running run that holds a slot, for its kind's GiveWay.
 type holder struct {
 	id   string
 	kind Kind
 }
 
-// dispatch starts the first queued run (by priority, then the oldest) of every free lane whose module is on and whose kind is
-// registered, and tells the running run of a lane whose kind gives way (Kind.GiveWay) that a run of another kind is queued behind it.
+// slotOf is the slot a live run holds; a row without one (written before slots) holds slot 0, as core_run_live counts it.
+func slotOf(r Run) int {
+	if r.Slot == nil {
+		return 0
+	}
+	return *r.Slot
+}
+
+// laneState is a lane as one dispatch sees it: the runs live in it, by slot, and those of them whose kind gives way.
+type laneState struct {
+	spec    LaneSpec
+	live    []Run
+	held    [2]bool
+	holders [2]*holder
+}
+
+// freeSlot is the lowest slot of the lane run r may use that is free, or -1: slot 0 takes any run, slot 1 (a lane with a person slot)
+// only a person's run.
+func (l *laneState) freeSlot(r Run) int {
+	if !l.held[0] {
+		return 0
+	}
+	if l.spec.PersonSlot && r.Priority == Person && !l.held[1] {
+		return 1
+	}
+	return -1
+}
+
+// inTheWay are the holders of the slots run r could use whose kind gives way and is not r's own.
+func (l *laneState) inTheWay(r Run, k Kind, giveWay map[string]holder) {
+	for s, h := range l.holders {
+		if h == nil || h.kind.key() == k.key() || (s == 1 && (!l.spec.PersonSlot || r.Priority != Person)) {
+			continue
+		}
+		giveWay[h.id] = *h // told after the commit, so every check the holder makes sees this run
+	}
+}
+
+// dispatch starts the queued runs that can start: in the order of the queue (by priority, then the oldest), each in the lowest free
+// slot of its lane it may use, when its module is on, its kind is registered and its lane's Admit takes it. It tells the running run
+// whose kind gives way (Kind.GiveWay) that a run of another kind is queued behind it and cannot start.
+//
+// The live and queued runs are read in a transaction of the writer, so the read comes after every transaction that queued a run and
+// kicked the dispatcher (Kick inside it is safe). What may start is decided after that transaction, so a lane's Admit is never called
+// while the writer is held; the start itself is the conditional update of a second transaction, which the unique index core_run_live
+// and the priority check make right whatever changed in between. Only this goroutine starts runs: a run that ended in between frees a
+// slot the next dispatch sees (its end kicks the dispatcher).
 func (m *Manager) dispatch(ctx context.Context) error {
-	var start []starting
-	var giveWay map[string]holder
+	var live, queued []Run
 	err := m.cfg.DB.Write(ctx, func(tx *sql.Tx) error {
-		start, giveWay = start[:0], map[string]holder{}
-		busy := map[string]bool{}
-		holders := map[string]holder{} // by lane: the running run whose kind gives way
-		rows, err := tx.QueryContext(ctx, `SELECT id, module, kind, lane, status FROM core_run WHERE status IN (?, ?)`, string(Running), string(Stopping))
-		if err != nil {
+		var err error
+		if live, err = m.readBare(ctx, tx, `SELECT `+runCols+` FROM core_run r WHERE r.status IN (?, ?)`, string(Running), string(Stopping)); err != nil {
 			return err
 		}
-		for rows.Next() {
-			var id, module, kind, lane string
-			var st Status
-			if err := rows.Scan(&id, &module, &kind, &lane, &st); err != nil {
-				_ = rows.Close()
-				return err
-			}
-			busy[lane] = true
-			if k, ok := m.kind(module, kind); ok && k.GiveWay != nil && st == Running {
-				holders[lane] = holder{id: id, kind: k}
-			}
+		queued, err = m.readBare(ctx, tx, `SELECT `+runCols+` FROM core_run r WHERE r.status = ? ORDER BY r.priority, r.queued_at, r.rowid`, string(Queued))
+		return err
+	})
+	if err != nil {
+		return err
+	}
+	lanes := map[string]*laneState{}
+	laneOf := func(name string) *laneState {
+		l, ok := lanes[name]
+		if !ok {
+			spec, _ := m.lane(name)
+			l = &laneState{spec: spec}
+			lanes[name] = l
 		}
-		if err := rows.Err(); err != nil {
-			return err
+		return l
+	}
+	for _, r := range live {
+		l, s := laneOf(r.Lane), min(max(slotOf(r), 0), 1)
+		l.live, l.held[s] = append(l.live, r), true
+		if k, ok := m.kind(r.Module, r.Kind); ok && k.GiveWay != nil && r.Status == Running {
+			l.holders[s] = &holder{id: r.ID, kind: k}
 		}
-		type queued struct {
-			id, module, kind, lane string
-			resumed                bool
+	}
+	var plan []starting
+	giveWay, why := map[string]holder{}, map[string]string{}
+	for _, q := range queued {
+		k, ok := m.kind(q.Module, q.Kind)
+		if !ok || (m.cfg.Gate != nil && !m.cfg.Gate.Enabled(q.Module)) {
+			continue // it waits in the queue for its module
 		}
-		var qs []queued
-		rows, err = tx.QueryContext(ctx, `SELECT id, module, kind, lane, started_at IS NOT NULL FROM core_run WHERE status = ? ORDER BY priority, queued_at, rowid`, string(Queued))
-		if err != nil {
-			return err
+		l := laneOf(q.Lane)
+		slot := l.freeSlot(q)
+		if slot < 0 {
+			l.inTheWay(q, k, giveWay)
+			continue
 		}
-		for rows.Next() {
-			var q queued
-			if err := rows.Scan(&q.id, &q.module, &q.kind, &q.lane, &q.resumed); err != nil {
-				_ = rows.Close()
-				return err
-			}
-			qs = append(qs, q)
-		}
-		if err := rows.Err(); err != nil {
-			return err
-		}
-		now := m.now()
-		for _, q := range qs {
-			k, ok := m.kind(q.module, q.kind)
-			if !ok || (m.cfg.Gate != nil && !m.cfg.Gate.Enabled(q.module)) {
-				continue // it waits in the queue for its module
-			}
-			if busy[q.lane] {
-				if h, ok := holders[q.lane]; ok && h.kind.key() != k.key() {
-					giveWay[h.id] = h // told after the commit, so every check the holder makes sees this run
+		if l.spec.Admit != nil {
+			if a := m.admit(ctx, l.spec, q, l.live); !a.OK {
+				why[q.ID] = clip(a.Why, 200)
+				if why[q.ID] == "" {
+					why[q.ID] = lineAdmitDefault
 				}
+				l.inTheWay(q, k, giveWay)
 				continue
 			}
-			res, err := tx.ExecContext(ctx, `UPDATE core_run SET status = ?, started_at = COALESCE(started_at, ?), updated_at = ?,
-				waiting_for = NULL, stop_reason = NULL, error = NULL, ended_at = NULL WHERE id = ? AND status = ?`,
-				string(Running), now, now, q.id, string(Queued))
-			if store.IsUniqueViolation(err) { // another run holds the lane: the database says so, whatever this map believed
-				busy[q.lane] = true
-				continue
+		}
+		started := q
+		started.Status, started.Slot = Running, &slot
+		l.live, l.held[slot] = append(l.live, started), true
+		if k.GiveWay != nil {
+			l.holders[slot] = &holder{id: q.ID, kind: k}
+		}
+		plan = append(plan, starting{id: q.ID, kind: k, resumed: q.StartedAt != nil, slot: slot})
+	}
+	var start []starting
+	err = m.cfg.DB.Write(ctx, func(tx *sql.Tx) error {
+		start = start[:0]
+		now := m.now()
+		for _, s := range plan {
+			res, err := tx.ExecContext(ctx, `UPDATE core_run SET status = ?, slot = ?, started_at = COALESCE(started_at, ?), updated_at = ?,
+				waiting_for = NULL, stop_reason = NULL, error = NULL, ended_at = NULL WHERE id = ? AND status = ? AND (? = 0 OR priority = ?)`,
+				string(Running), s.slot, now, now, s.id, string(Queued), s.slot, int(Person))
+			if store.IsUniqueViolation(err) {
+				continue // the slot is held: the database says so, whatever the read before believed
 			}
 			if err != nil {
-				return fmt.Errorf("start %s: %w", q.id, err)
+				return fmt.Errorf("start %s: %w", s.id, err)
 			}
 			if n, _ := res.RowsAffected(); n == 0 {
-				continue
-			}
-			busy[q.lane] = true
-			if k.GiveWay != nil {
-				holders[q.lane] = holder{id: q.id, kind: k}
+				continue // stopped since the read
 			}
 			text := LineStarted
-			if q.resumed {
+			if s.resumed {
 				text = LineResumed
 			}
-			if err := logTx(ctx, tx, q.id, now, Info, text); err != nil {
+			if err := logTx(ctx, tx, s.id, now, Info, text); err != nil {
 				return err
 			}
-			start = append(start, starting{id: q.id, kind: k, resumed: q.resumed})
+			start = append(start, s)
 		}
 		return nil
 	})
 	if err != nil {
 		return err
 	}
+	m.mu.Lock()
+	m.why = why
+	m.mu.Unlock()
 	for _, s := range start {
 		m.launch(s) //nolint:contextcheck // a run outlives this dispatch call: it runs under the manager's own base context
 	}
@@ -228,6 +281,17 @@ func (m *Manager) dispatch(ctx context.Context) error {
 		h.kind.GiveWay(m.base, id) //nolint:contextcheck // the holder runs under the manager's own base context
 	}
 	return nil
+}
+
+// admit asks a lane's Admit about queued run cand; a panic refuses it and is logged.
+func (m *Manager) admit(ctx context.Context, l LaneSpec, cand Run, live []Run) (a Admission) {
+	defer func() {
+		if p := recover(); p != nil {
+			m.cfg.Log.ErrorContext(ctx, "runs: the admission of a lane panicked", "run", cand.ID, "lane", cand.Lane, "panic", p, "stack", string(debug.Stack()))
+			a = Admission{}
+		}
+	}()
+	return l.Admit(ctx, cand, slices.Clone(live))
 }
 
 // launch executes a run that dispatch moved to running.
@@ -368,7 +432,7 @@ func (m *Manager) finish(ctx context.Context, id string, res Result, runErr erro
 		if st.Ended() {
 			ended = now
 		}
-		up, err := tx.ExecContext(ctx, `UPDATE core_run SET status = ?, waiting_for = ?, error = ?, ended_at = ?, updated_at = ?,
+		up, err := tx.ExecContext(ctx, `UPDATE core_run SET status = ?, waiting_for = ?, error = ?, ended_at = ?, updated_at = ?, slot = NULL,
 			stop_reason = CASE WHEN ? THEN stop_reason ELSE NULL END
 			WHERE id = ? AND status IN (?, ?)`,
 			string(st), nullable(waitingFor, 200), nullable(errText, 1000), ended, now, st == Stopped, id, string(Running), string(Stopping))

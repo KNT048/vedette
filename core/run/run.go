@@ -2,9 +2,10 @@
 // vulnerability checks, an exposure scan and its engine steps. A run is a core_run row with its steps (the cursor a resumed run
 // continues from), the devices it touched (items) and a capped log.
 //
-// The queue is the rows in status queued, so it survives a restart. Each run occupies a lane (nmap, nuclei, exposure, ...) and
-// the database holds one live run per lane: the partial unique index core_run_live refuses a second running row, so two starts
-// in one lane cannot both succeed whatever the code does. The Manager starts the first queued run of every free lane (a person's
+// The queue is the rows in status queued, so it survives a restart. Each run occupies a slot of a lane (nmap, nuclei, exposure, ...)
+// and the database holds one live run per slot: the partial unique index core_run_live refuses a second running row in a slot, so two
+// starts in one slot cannot both succeed whatever the code does. A lane has one slot, or two when its module registers a person slot
+// for it (RegisterLane): slot 1 takes only a person's run, so it never waits behind background work. The Manager starts the first queued run of every free lane (a person's
 // before a scheduled one before background work, then the oldest: Priority), gives it to the Run function its module registered,
 // and records how it ended.
 //
@@ -71,6 +72,31 @@ var (
 type Gate interface {
 	Enabled(id string) bool
 }
+
+// LaneSpec is how a lane runs more than one run at once, registered by the module that owns the engine behind it (RegisterLane). A
+// lane nobody registers has one slot: one live run at a time.
+type LaneSpec struct {
+	// PersonSlot gives the lane a second slot, slot 1, for a person's run (Priority Person) only: work a person asks for starts beside
+	// the background work that holds slot 0 instead of waiting for it. Slot 0 takes a run of any priority; a run takes the lowest
+	// slot it may use that is free.
+	PersonSlot bool
+	// Admit, when set, is asked before a queued run starts in a free slot of the lane, with the runs live in the lane (those the same
+	// dispatch starts first included): the owning module refuses what its engine cannot take beside them (the same device, a scan
+	// worker with one slot), with why in words for the run's summary. A refused run stays queued in its place and is asked again at
+	// every dispatch. It is called on the dispatcher's goroutine outside any transaction, on rows read just before, and the start is
+	// then decided by the database (a conditional update and the unique index core_run_live): it must be quick and must not read the
+	// database. A panic in it refuses the run and is logged.
+	Admit func(ctx context.Context, cand Run, live []Run) Admission
+}
+
+// Admission is a lane's answer to a queued run that could start (LaneSpec.Admit).
+type Admission struct {
+	OK  bool
+	Why string // with !OK: why it cannot start now, in words ("Waiting for “Check of printer”: it is checking the same device")
+}
+
+// lineAdmitDefault is the summary of a run a lane's Admit refused without saying why.
+const lineAdmitDefault = "Queued; its engine cannot take it beside the work it runs now"
 
 // Kind is a kind of run a module registers: where it runs (Lane) and what does the work (Run).
 type Kind struct {
@@ -210,6 +236,8 @@ type Manager struct {
 
 	mu      sync.Mutex
 	kinds   map[string]Kind
+	lanes   map[string]LaneSpec  // the lanes registered with RegisterLane
+	why     map[string]string    // the queued runs a lane's Admit refused at the latest dispatch: why, by run id
 	live    map[string]*executor // the runs this process executes, by id
 	started bool
 	closed  bool
@@ -233,7 +261,8 @@ func New(cfg Config) (*Manager, error) {
 	if cfg.Clock == nil {
 		cfg.Clock = time.Now
 	}
-	return &Manager{cfg: cfg, kinds: map[string]Kind{}, live: map[string]*executor{}, kick: make(chan struct{}, 1)}, nil
+	return &Manager{cfg: cfg, kinds: map[string]Kind{}, lanes: map[string]LaneSpec{}, why: map[string]string{}, live: map[string]*executor{},
+		kick: make(chan struct{}, 1)}, nil
 }
 
 // Register adds a kind of run. Call it before Start: the restart recovery resumes only the kinds it knows.
@@ -248,6 +277,39 @@ func (m *Manager) Register(k Kind) error {
 	}
 	m.kinds[k.key()] = k
 	return nil
+}
+
+// RegisterLane says how lane name runs more than one run at once (LaneSpec). Call it before Start, once per lane; a lane that is not
+// registered runs one run at a time.
+func (m *Manager) RegisterLane(name string, l LaneSpec) error {
+	if !wordRE.MatchString(name) {
+		return fmt.Errorf("%w: lane %q needs a name of [a-z0-9_]{1,40}", ErrInvalid, name)
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.started || m.closed {
+		return fmt.Errorf("%w: lane %s registered after Start", ErrInvalid, name)
+	}
+	if _, ok := m.lanes[name]; ok {
+		return fmt.Errorf("%w: lane %s registered twice", ErrInvalid, name)
+	}
+	m.lanes[name] = l
+	return nil
+}
+
+// lane is the spec of a lane; the zero LaneSpec (one slot, no Admit) for a lane nobody registered.
+func (m *Manager) lane(name string) (LaneSpec, bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	l, ok := m.lanes[name]
+	return l, ok
+}
+
+// whyQueued is why a lane's Admit kept queued run id at the latest dispatch; "" when it did not.
+func (m *Manager) whyQueued(id string) string {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.why[id]
 }
 
 func (m *Manager) kind(module, name string) (Kind, bool) {

@@ -39,8 +39,12 @@ type Run struct {
 	// Summary is the run's state in one line of words, made by the box (summary.go): what it waits for, how far it got, why it
 	// stopped. Every page shows this line rather than building its own.
 	Summary string `json:"summary"`
-	// BlockedBy is the run that holds the lane a queued run waits for; nil when the run is not queued or its lane is free.
+	// BlockedBy is the run that holds the slot a queued run waits for: the run in slot 0 of its lane, or for a person's run while slot
+	// 0 is free, the run in the person slot. nil when the run is not queued or no slot it may use is held (a lane's Admit may still
+	// keep it queued: its summary says why).
 	BlockedBy *Ref `json:"blocked_by"`
+	// Slot is the slot of its lane a running or stopping run holds (0, or 1 the person slot); nil otherwise.
+	Slot *int `json:"-"`
 	// RunningSince is when the current turn of a running (or stopping) run began: the latest start of the dispatcher, so a run resumed
 	// after a restart or a wait counts its elapsed time and its estimates from then, not from its first start. nil otherwise.
 	RunningSince *string `json:"-"`
@@ -109,11 +113,16 @@ type Filter struct {
 	Limit        int // 1 to MaxPage; 0 or more than MaxPage means MaxPage
 }
 
+// blocker is the run in the way of queued run r: the one in slot 0 of its lane, else (for a person's run) the one in the person slot.
+// A live row without a slot (written before slots) is in slot 0, as core_run_live counts it.
+const blocker = ` FROM core_run h WHERE r.status = 'queued' AND h.lane = r.lane AND h.status IN ('running', 'stopping') AND h.id <> r.id
+	AND (COALESCE(h.slot, 0) = 0 OR r.priority = 0) ORDER BY COALESCE(h.slot, 0) LIMIT 1`
+
 const runCols = `r.id, r.module, r.kind, r.lane, r.title, r.trigger, r.trigger_note, r.requested_by, r.schedule_id, r.subject_kind,
 	r.subject_id, r.subject_label, r.parent_id, r.status, r.waiting_for, r.stop_reason, r.error, r.total, r.done, r.queued_at,
-	r.started_at, r.ended_at, r.updated_at, r.priority,
-	(SELECT h.id FROM core_run h WHERE r.status = 'queued' AND h.lane = r.lane AND h.status IN ('running', 'stopping') AND h.id <> r.id LIMIT 1),
-	(SELECT h.title FROM core_run h WHERE r.status = 'queued' AND h.lane = r.lane AND h.status IN ('running', 'stopping') AND h.id <> r.id LIMIT 1),
+	r.started_at, r.ended_at, r.updated_at, r.priority, CASE WHEN r.status IN ('running', 'stopping') THEN COALESCE(r.slot, 0) END,
+	(SELECT h.id` + blocker + `),
+	(SELECT h.title` + blocker + `),
 	(NOT EXISTS (SELECT 1 FROM core_run_step s WHERE s.run_id = r.id)
 	 OR EXISTS (SELECT 1 FROM core_run_step s WHERE s.run_id = r.id AND s.status NOT IN ('done', 'skipped'))),
 	CASE WHEN r.status IN ('running', 'stopping') THEN (SELECT l.ts FROM core_run_log l WHERE l.run_id = r.id
@@ -142,7 +151,7 @@ func (m *Manager) scanBare(s scanner) (Run, error) {
 	var workLeft bool
 	err := s.Scan(&r.ID, &r.Module, &r.Kind, &r.Lane, &r.Title, &r.Trigger, &r.TriggerNote, &r.RequestedBy, &r.ScheduleID, &subKind,
 		&subID, &subLabel, &r.ParentID, &r.Status, &r.WaitingFor, &r.StopReason, &r.Error, &r.Total, &r.Done, &r.QueuedAt,
-		&r.StartedAt, &r.EndedAt, &r.UpdatedAt, &r.Priority, &blockID, &blockTitle, &workLeft, &r.RunningSince)
+		&r.StartedAt, &r.EndedAt, &r.UpdatedAt, &r.Priority, &r.Slot, &blockID, &blockTitle, &workLeft, &r.RunningSince)
 	if err != nil {
 		return Run{}, err
 	}
@@ -219,6 +228,24 @@ func (m *Manager) List(ctx context.Context, f Filter) ([]Run, int, error) {
 		return nil, 0, err
 	}
 	return runs, total, nil
+}
+
+// readBare is readRuns without the summaries (the dispatcher's read of the queue).
+func (m *Manager) readBare(ctx context.Context, q querier, query string, args ...any) ([]Run, error) {
+	rows, err := q.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, fmt.Errorf("run: list: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	var out []Run
+	for rows.Next() {
+		r, err := m.scanBare(rows)
+		if err != nil {
+			return nil, fmt.Errorf("run: list: %w", err)
+		}
+		out = append(out, r)
+	}
+	return out, rows.Err()
 }
 
 func (m *Manager) readRuns(ctx context.Context, q querier, query string, args ...any) ([]Run, error) {

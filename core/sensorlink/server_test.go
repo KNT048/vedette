@@ -123,12 +123,12 @@ func TestForbiddenRouteBeforeTheBody(t *testing.T) {
 }
 
 // No X-Vedette-Proto, or one that is neither core's nor the one before it, is 426; it is checked before the
-// route. 6 is a sensor newer than core (never taken), 3 one two protocols behind.
+// route. 7 is a sensor newer than core (never taken), 4 one two protocols behind.
 func TestProtoHeader(t *testing.T) {
 	t.Parallel()
 	r := newRig(t, rigOpt{})
 	p := r.good(t)
-	for _, v := range []string{"", "0", "1", "2", "3", "6", "1.0", "11", "04", "5,4"} {
+	for _, v := range []string{"", "0", "1", "2", "3", "4", "7", "1.0", "11", "05", "6,5"} {
 		hdr := map[string]string{sensorlink.ProtoHeader: v}
 		if v == "" {
 			hdr[sensorlink.ProtoHeader] = "" // removes it
@@ -173,6 +173,40 @@ func TestProtoPreviousIsServed(t *testing.T) {
 	}
 	if calls := r.be.Calls(); !slices.Contains(calls, "heartbeat.passive") || !slices.Contains(calls, "result") {
 		t.Errorf("backend calls = %v", calls)
+	}
+}
+
+// A scan worker of protocol 5 (the release before two jobs per engine) is served while the box updates: its heartbeat has no
+// slots and reaches the Backend without them, and its poll names up to three jobs. One of protocol 4 is two behind and refused.
+func TestAVersion5PeerStillWorks(t *testing.T) {
+	t.Parallel()
+	r := newRig(t, rigOpt{})
+	act := r.goodActive(t)
+	beats := make(chan *sensorlink.ActiveHeartbeat, 4)
+	r.be.mu.Lock()
+	r.be.beat = func(hb *sensorlink.ActiveHeartbeat) { beats <- hb }
+	r.be.mu.Unlock()
+	v5 := map[string]string{sensorlink.ProtoHeader: "5"}
+	if got := mustCall(t, act, r.url(), "POST", "/sensor/v1/heartbeat", []byte(hbActive), v5); got.status != 200 {
+		t.Fatalf("heartbeat at protocol 5: %d %s", got.status, got.body)
+	}
+	if hb := <-beats; hb.Slots != nil {
+		t.Errorf("a heartbeat of protocol 5 has slots %+v", hb.Slots)
+	}
+	three := strings.Join([]string{strings.Repeat("a", 32), strings.Repeat("b", 32), strings.Repeat("c", 32)}, ",")
+	if got := mustCall(t, act, r.url(), "GET", "/sensor/v1/jobs?wait=0&running="+three, nil, v5); got.status != 200 {
+		t.Errorf("a poll of protocol 5 naming three jobs: %d %s", got.status, got.body)
+	}
+	v6 := map[string]string{sensorlink.ProtoHeader: sensorlink.ProtoVersion}
+	withSlots := strings.TrimSuffix(hbActive, "}") + `,"slots":{"nmap":2,"nuclei":2}}`
+	if got := mustCall(t, act, r.url(), "POST", "/sensor/v1/heartbeat", []byte(withSlots), v6); got.status != 200 {
+		t.Fatalf("heartbeat at protocol %s: %d %s", sensorlink.ProtoVersion, got.status, got.body)
+	}
+	if hb := <-beats; hb.Slots == nil || hb.Slots.Nmap != 2 || hb.Slots.Nuclei != 2 {
+		t.Errorf("slots = %+v", hb.Slots)
+	}
+	if got := mustCall(t, act, r.url(), "POST", "/sensor/v1/heartbeat", []byte(hbActive), map[string]string{sensorlink.ProtoHeader: "4"}); got.status != 426 {
+		t.Errorf("heartbeat at protocol 4: %d, want 426", got.status)
 	}
 }
 

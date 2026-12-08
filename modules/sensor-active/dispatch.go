@@ -105,8 +105,8 @@ func (d *Dispatcher) slots() [numSlots]*slot {
 	return [numSlots]*slot{d.nmapSlot, d.nucSlot, d.snmpSlot}
 }
 
-// numSlots is the kinds of job the worker runs at once (sensorlink.MaxRunning).
-const numSlots = sensorlink.MaxRunning
+// numSlots is the kinds of job the worker runs at once: nmap, nuclei and snmp.
+const numSlots = 3
 
 type djob struct {
 	spec      sensorlink.Job

@@ -44,7 +44,8 @@ type Backend interface {
 	PassiveHeartbeat(ctx context.Context, hb *PassiveHeartbeat) (instance string, err error)
 	ActiveHeartbeat(ctx context.Context, hb *ActiveHeartbeat) (instance string, err error)
 	// Jobs holds the request open up to wait until there is a job or a cancel; running holds the jobs the worker says it runs:
-	// none, one, or two (one nmap and one nuclei), distinct ids of the form of a job id.
+	// none up to MaxRunning (protocol 6: two nmap, two nuclei and one snmp; protocol 5: one of each kind), distinct ids of the
+	// form of a job id.
 	Jobs(ctx context.Context, wait time.Duration, running []string) (JobsReply, error)
 	// JobRunning says whether id is the job this core handed to the active role and has not finished. It is asked before the
 	// body of a result is read, so a result for any other job costs nothing (404 unknown_job without reading).

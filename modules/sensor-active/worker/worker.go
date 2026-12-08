@@ -1,5 +1,5 @@
 // Package worker is the worker of the scan container (`vedette-sensor active`, sensor-protocol.md section 6.4). It
-// long-polls core for jobs, at most one nmap job, one nuclei job and one snmp job at a time (three slots; the
+// long-polls core for jobs, at most two nmap jobs, two nuclei jobs and one snmp job at a time (process slots by kind; the
 // snmp job is read-only GETs through gosnmp in this process, snmp.go), builds the command line
 // itself from the job's fields (nmapargv for nmap; nucleiargv, the pack index and the pinned nuclei for nuclei: the same code
 // core used before it handed the job over), runs the program through core/exec in its own process group and posts the
@@ -21,6 +21,7 @@ import (
 	"net/http"
 	"net/netip"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -118,21 +119,28 @@ type Worker struct {
 	progressEvery time.Duration
 
 	mu     sync.Mutex
-	lastOK time.Time            // the latest successful poll
-	cur    [numSlots]*activeJob // the job in hand of each kind, from the poll that delivered it until its result is posted or dropped
-	wg     sync.WaitGroup
+	lastOK time.Time // the latest successful poll
+	// cur holds the jobs in hand of each kind, one per process slot of the kind, from the poll that delivered a job until its
+	// result is posted or dropped.
+	cur [numKinds][]*activeJob
+	wg  sync.WaitGroup
 }
 
-// The slots of the worker: one job of each kind at a time.
+// The kinds of job the worker runs.
 const (
-	slotNmap = iota
-	slotNuclei
-	slotSNMP
-	numSlots
+	kindNmap = iota
+	kindNuclei
+	kindSNMP
+	numKinds
 )
 
+// slotsOf is how many jobs of each kind run at once: what the heartbeat says (sensorlink.HeartbeatSlots). A job takes any free
+// process slot of its kind; one that finds them all taken is refused as busy.
+var slotsOf = [numKinds]int{kindNmap: sensorlink.MaxNmapJobs, kindNuclei: sensorlink.MaxNucleiJobs, kindSNMP: sensorlink.MaxSNMPJobs}
+
 type activeJob struct {
-	slot     int
+	kind     int
+	slot     int // the process slot of its kind: a nuclei job's HOME and allowlist entry
 	job      sensorlink.Job
 	instance string
 	kill     context.CancelCauseFunc // ends the job's context with a cause; the context itself is passed around
@@ -146,6 +154,9 @@ func New(c Config) (*Worker, error) {
 		return nil, errors.New("worker: a Link is required")
 	}
 	w := &Worker{link: c.Link, nmapPath: c.NmapPath, snmpDial: c.SNMPDial, snmpWait: cmp.Or(c.SNMPTimeout, SNMPTimeout), version: c.Version, log: c.Log, now: c.Now, sleep: c.Sleep, wait: c.Wait, heartbeat: c.Heartbeat, tick: c.Tick}
+	for k, n := range slotsOf {
+		w.cur[k] = make([]*activeJob, n)
+	}
 	if w.log == nil {
 		w.log = slog.New(slog.DiscardHandler)
 	}
@@ -263,9 +274,11 @@ func (w *Worker) current() []*activeJob {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	var out []*activeJob
-	for _, c := range w.cur {
-		if c != nil {
-			out = append(out, c)
+	for _, kind := range w.cur {
+		for _, c := range kind {
+			if c != nil {
+				out = append(out, c)
+			}
 		}
 	}
 	return out
@@ -319,25 +332,26 @@ func (w *Worker) apply(ctx context.Context, rep sensorlink.JobsReply) {
 			w.log.ErrorContext(ctx, "sensor_active_job_with_a_bad_id_ignored")
 			continue
 		}
-		if i >= numSlots {
-			w.log.ErrorContext(ctx, "sensor_active_extra_job_ignored", "id", job.ID) // the protocol carries at most one job of each kind
+		if i >= sensorlink.MaxRunning {
+			w.log.ErrorContext(ctx, "sensor_active_extra_job_ignored", "id", job.ID) // the protocol carries at most the slots of every kind
 			continue
 		}
-		slot, ok := slotOf(job.Kind)
+		kind, ok := kindOf(job.Kind)
 		if !ok {
 			w.log.ErrorContext(ctx, "sensor_active_job_refused", "id", job.ID, "error", "unknown kind") // a core newer than this worker, or not what it should be
 			w.post(ctx, job.ID, &sensorlink.JobResult{Status: "refused", Reason: "invalid_job", ExitCode: -1})
 			continue
 		}
 		w.mu.Lock()
-		if w.cur[slot] != nil {
+		slot := slices.Index(w.cur[kind], nil)
+		if slot < 0 {
 			w.mu.Unlock()
 			w.post(ctx, job.ID, &sensorlink.JobResult{Status: "refused", Reason: "busy", ExitCode: -1})
 			continue
 		}
 		jctx, kill := context.WithCancelCause(ctx)
-		cur := &activeJob{slot: slot, job: job, instance: rep.Instance, kill: kill, postDone: make(chan struct{})}
-		w.cur[slot] = cur
+		cur := &activeJob{kind: kind, slot: slot, job: job, instance: rep.Instance, kill: kill, postDone: make(chan struct{})}
+		w.cur[kind][slot] = cur
 		w.mu.Unlock()
 		if cancelled[job.ID] {
 			kill(errCancelled) // cancel racing start: the cancel came in the same reply
@@ -381,29 +395,29 @@ func (w *Worker) run(ctx, jctx context.Context, cur *activeJob) {
 		w.post(ctx, cur.job.ID, res)
 	}
 	w.mu.Lock()
-	w.cur[cur.slot] = nil
+	w.cur[cur.kind][cur.slot] = nil
 	w.mu.Unlock()
 }
 
-// slotOf says which slot runs a kind of job: a job without a kind is nmap's (a core of protocol 1 sent none).
-func slotOf(kind string) (int, bool) {
+// kindOf says which kind of job the wire's kind is: a job without a kind is nmap's (a core of protocol 1 sent none).
+func kindOf(kind string) (int, bool) {
 	switch kind {
 	case "", sensorlink.KindNmap:
-		return slotNmap, true
+		return kindNmap, true
 	case sensorlink.KindNuclei:
-		return slotNuclei, true
+		return kindNuclei, true
 	case sensorlink.KindSNMP:
-		return slotSNMP, true
+		return kindSNMP, true
 	}
 	return 0, false
 }
 
 // execute re-checks the job and runs it and returns the result to post.
 func (w *Worker) execute(ctx, jctx context.Context, cur *activeJob) *sensorlink.JobResult {
-	switch cur.slot {
-	case slotNuclei:
+	switch cur.kind {
+	case kindNuclei:
 		return w.executeNuclei(ctx, jctx, cur)
-	case slotSNMP:
+	case kindSNMP:
 		return w.executeSNMP(ctx, jctx, cur)
 	}
 	argv, err := argvOf(cur.job)
@@ -581,7 +595,8 @@ func (w *Worker) beat(ctx context.Context) {
 	// nmapargv's; they are advertised only with the nmap version their script lists were reviewed against (review r2 LOW-3). Which
 	// public address may be scanned is core's decision, made once when the scan starts: the worker checks no ownership itself.
 	full := present && ver == nmapargv.ReviewedNmapVersion
-	hb := &sensorlink.ActiveHeartbeat{Version: w.version, Nmap: sensorlink.HeartbeatNmap{Present: present, Version: ver, Full: full, Ports: true, Narrow: full, FullPorts: full}, Nuclei: w.nucleiStatus(ctx), SNMP: true}
+	hb := &sensorlink.ActiveHeartbeat{Version: w.version, Nmap: sensorlink.HeartbeatNmap{Present: present, Version: ver, Full: full, Ports: true, Narrow: full, FullPorts: full}, Nuclei: w.nucleiStatus(ctx), SNMP: true,
+		Slots: &sensorlink.HeartbeatSlots{Nmap: slotsOf[kindNmap], Nuclei: slotsOf[kindNuclei]}}
 	inst, err := w.link.ActiveHeartbeat(ctx, hb)
 	if err != nil {
 		if ctx.Err() == nil {

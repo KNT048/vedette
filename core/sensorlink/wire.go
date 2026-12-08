@@ -153,6 +153,15 @@ type ActiveHeartbeat struct {
 	// SNMP (protocol 5) says the worker runs snmp jobs. A worker of protocol 4 leaves it out: core then never sends it one,
 	// so the jobs reply such a worker gets keeps the shape of protocol 4.
 	SNMP bool `json:"snmp,omitempty"`
+	// Slots (protocol 6) says how many nmap and nuclei jobs the worker runs at once. A worker of protocol 5 leaves it out: core
+	// then hands it one job of each kind at a time, so the jobs reply it gets keeps the shape of protocol 5.
+	Slots *HeartbeatSlots `json:"slots,omitempty"`
+}
+
+// HeartbeatSlots is how many jobs of each kind the worker runs at once (1..MaxRunning each; snmp is always one).
+type HeartbeatSlots struct {
+	Nmap   int `json:"nmap"`
+	Nuclei int `json:"nuclei"`
 }
 
 // HeartbeatNmap says whether the worker can run nmap.
@@ -789,6 +798,9 @@ func decodeActiveHeartbeat(raw []byte) (*ActiveHeartbeat, error) {
 	}
 	if p := h.Nuclei.Pack; p.Version != "" && !packVerRE.MatchString(p.Version) || p.SHA256 != "" && !sha256RE.MatchString(p.SHA256) || (p.Version == "") != (p.SHA256 == "") {
 		return nil, invalid("nuclei pack")
+	}
+	if sl := h.Slots; sl != nil && (sl.Nmap < 1 || sl.Nmap > MaxRunning || sl.Nuclei < 1 || sl.Nuclei > MaxRunning) {
+		return nil, invalid("slots")
 	}
 	return &h, nil
 }

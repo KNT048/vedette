@@ -11,7 +11,7 @@ import (
 // Limits of the protocol (sensor-protocol.md section 9). They are starting points to measure again, not measurements.
 const (
 	ProtoHeader  = "X-Vedette-Proto"
-	ProtoVersion = "5" // 5: snmp jobs, snmp in the active heartbeat and the result, and (before 5 was first released) the scope of a nuclei job and own_ip in the nuclei heartbeat; 4: capture_error in the passive heartbeat; 3: host_errors on a nuclei result; 2: nuclei jobs
+	ProtoVersion = "6" // 6: two nmap and two nuclei jobs at once, slots in the active heartbeat; 5: snmp jobs, snmp in the active heartbeat and the result, and (before 5 was first released) the scope of a nuclei job and own_ip in the nuclei heartbeat; 4: capture_error in the passive heartbeat; 3: host_errors on a nuclei result; 2: nuclei jobs
 	// ProtoPrevious is the one older protocol core still takes: a sensor or scan worker one protocol behind core, while
 	// an update runs (core switches first) and after a sensor's switch that went back by itself. Never a newer one, never two
 	// behind. A bump sets it to the old ProtoVersion (TestProtoPreviousIsOneBelow) and must keep core able to serve that peer:
@@ -20,12 +20,13 @@ const (
 	// ProtoPrevious peer, with a test. 4 over 3 only added capture_error to a request, so nothing differs in core's replies. 5 over 4
 	// adds a job kind to a reply, but core sends an snmp job only to a worker whose heartbeat said snmp (a field of protocol 5), so a
 	// worker of protocol 4 gets the replies of protocol 4 (sensoractive TestSNMPNeverGoesToAWorkerOfProtocol4). The same holds for
-	// what own_ip added to 5 before its first release (no new number: the latest release, v0.1.0-beta.1, speaks 4, and a 6 would
-	// leave it no update path): own_ip in the nuclei heartbeat is optional (absent = false), core leaves the scope out of a
-	// LAN job and sends an own_ip job only to a worker whose heartbeat said own_ip (sensoractive
-	// TestOwnIPNucleiNeverGoesToAWorkerWithoutOwnIP). POST /metadata of the passive role was added to 5 the same way: a new route a sensor of
-	// protocol 4 never calls, and core answers it with no reply body.
-	ProtoPrevious = "4"
+	// what own_ip added to 5 before its first release: own_ip in the nuclei heartbeat is optional (absent = false), core leaves the
+	// scope out of a LAN job and sends an own_ip job only to a worker whose heartbeat said own_ip (sensoractive
+	// TestOwnIPNucleiNeverGoesToAWorkerWithoutOwnIP). POST /metadata of the passive role was added to 5 the same way: a new route a
+	// sensor of protocol 4 never calls, and core answers it with no reply body. 6 over 5 lets a reply carry a second job of a kind
+	// while one runs, but core hands a worker no more jobs of a kind than its heartbeat's slots say (a field of protocol 6; absent =
+	// one), so a worker of protocol 5 gets the replies of protocol 5 (sensoractive TestAnOldWorkerGetsOneSlot).
+	ProtoPrevious = "5"
 	PathPrefix    = "/sensor/v1"
 
 	MaxObservationsBody = 1 << 20
@@ -45,7 +46,13 @@ const (
 	MaxResultJSONL = 4 << 20 // the cap of a nuclei run's stdout (nucleiargv.MaxOutput; a test in sensoractive checks they agree)
 	MaxHostErrors  = 16      // entries of host_errors on a nuclei result: one per target (nucleiargv.MaxTargets; a test in the worker checks they agree)
 	MaxItems       = 500
-	MaxRunning     = 3 // jobs a worker runs at once: one nmap, one nuclei and one snmp
+	// MaxNmapJobs, MaxNucleiJobs and MaxSNMPJobs are the jobs of each kind a worker of protocol 6 runs at once (two nmap and two
+	// nuclei together peaked at 360 MB of the scan container's 1 GB), MaxRunning all of them: the most ids a poll may name. A
+	// worker of protocol 5 runs one of each kind.
+	MaxNmapJobs   = 2
+	MaxNucleiJobs = 2
+	MaxSNMPJobs   = 1
+	MaxRunning    = MaxNmapJobs + MaxNucleiJobs + MaxSNMPJobs
 
 	// What a sensor reads back from core.
 	MaxConfigReply = 64 << 10
@@ -56,7 +63,8 @@ const (
 	DefaultWait = 25 * time.Second
 
 	// MaxBodiesPerRole is how many request bodies core holds in memory at once for one role, MaxResultBodies how many of them
-	// may be a job result (up to 11 MiB; a worker runs one job at a time). A request that cannot get a slot is 503 store_busy
+	// may be a job result (up to 11 MiB; the results of jobs that end together are read one after another, the worker sending
+	// a refused one again after Retry-After, within its lease). A request that cannot get a slot is 503 store_busy
 	// with Retry-After: 1, before its body is read. MaxConns caps the connections of the whole listener: the pending pool plus
 	// the two role shares.
 	MaxBodiesPerRole = 2
@@ -69,7 +77,7 @@ const (
 	HandshakeDeadline = 3 * time.Second
 	// MaxConnsPassive and MaxConnsActive are the shares of the roles: a connection is charged to its role at the TLS
 	// handshake (the verified certificate tells which), and a handshake over the share fails, so a passive sensor can never hold the
-	// slots the scan worker needs (the worker keeps one long poll, one or two result uploads and a heartbeat: well under 16).
+	// slots the scan worker needs (the worker keeps one long poll, up to MaxRunning result uploads and a heartbeat: under 16).
 	MaxConnsPassive = 32
 	MaxConnsActive  = 16
 

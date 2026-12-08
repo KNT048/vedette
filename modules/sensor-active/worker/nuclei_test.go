@@ -123,6 +123,39 @@ func TestNucleiEnvironmentIsClean(t *testing.T) {
 	}
 }
 
+// Two nuclei jobs run at once, each with a HOME of its own that is empty at its start; a third is refused as busy.
+func TestTwoNucleiJobsRunAtOnceEachWithItsOwnHome(t *testing.T) {
+	t.Parallel()
+	r := startNuclei(t, `echo "$HOME" >> "$DIR/homes.log"
+while [ ! -f "$DIR/release" ]; do sleep 0.02; done
+`+printJSONL)
+	r.core.mu.Lock()
+	r.core.pushBusy = true
+	r.core.mu.Unlock()
+	r.core.push(r.job(id1))
+	r.core.push(r.job(id2))
+	homes := func() []string {
+		b, _ := os.ReadFile(filepath.Join(r.nu.Dir, "homes.log"))
+		return strings.Fields(string(b))
+	}
+	waitFor(t, "both nuclei to start", func() bool { return len(homes()) == 2 })
+	if h := homes(); h[0] == h[1] || !strings.HasPrefix(h[0], r.home) || !strings.HasPrefix(h[1], r.home) {
+		t.Fatalf("homes = %v", h)
+	}
+	r.core.push(r.job(id3))
+	if got := r.core.next(t); got.id != id3 || got.res.Status != "refused" || got.res.Reason != "busy" {
+		t.Fatalf("result = %+v", got)
+	}
+	if err := os.WriteFile(filepath.Join(r.nu.Dir, "release"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if got := r.core.next(t); got.res.Status != "done" {
+			t.Fatalf("result = %+v", got)
+		}
+	}
+}
+
 // The worker refuses what the grammar forbids, with the reason, and nuclei never starts.
 func TestNucleiRefusesWhatTheGrammarForbids(t *testing.T) {
 	t.Parallel()

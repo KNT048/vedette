@@ -421,6 +421,9 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   module.
 - **INV-36** Every target has a schedule `exposure.target:<id>` (default weekly, Monday 02:30 in the scan window; at most every 6
   hours; admin only), created and deleted in the same write as the target. What a scan finds new is announced once.
+  `ScheduledTargets` lists the targets that schedule would scan now (switched on, not blocked, readable deep-scan settings) and
+  whether their scheduled scan keeps OpenVAS (`runMode` of the system user); Settings › Scanning reads it for the next run of the
+  zap and openvas cards (core INV-40).
 
 **Targets and issues**
 - **INV-14** Removing an IP can put it on the ignore list (at most 200), in the same transaction.
@@ -483,7 +486,7 @@ New findings of a scan are announced through `Config.Alert`, which `cmd/vedette`
   (`cmd/vedette/exposure*.go`): the scan module's runner and probe log, findings' matcher, nuclei templates, ZAP, Greenbone through
   `vedette-host`, notify for alerts.
 - **Used by**: the scan module (`CheckScannable`, `ScannableIP`), response (`exposure.scan.written`), reports (the exposure
-  section).
+  section), Settings › Scanning (`EngineRuns`, `ScheduledTargets`).
 
 ## When off
 

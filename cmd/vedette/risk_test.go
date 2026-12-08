@@ -148,8 +148,14 @@ func TestMergePreviewCountsExploitedFindings(t *testing.T) {
 	// FortiOS 7.2.5 has both exploited CVEs on each device; fw-a's first is under attack there, so its badge says "1 under attack" and
 	// no longer shows its exploited finding
 	if err := s.d.DB.Write(ctx, func(tx *sql.Tx) error {
-		_, err := tx.ExecContext(ctx, `UPDATE fnd_finding SET urgency = 1 WHERE asset_id = ? AND cve = 'CVE-2024-21762'`, a)
-		return err
+		r, err := tx.ExecContext(ctx, `UPDATE fnd_finding SET urgency = 1 WHERE asset_id = ? AND cve = 'CVE-2024-21762'`, a)
+		if err != nil {
+			return err
+		}
+		if n, _ := r.RowsAffected(); n != 1 {
+			t.Fatalf("fw-a has %d findings of CVE-2024-21762, want 1", n)
+		}
+		return nil
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -159,5 +165,9 @@ func TestMergePreviewCountsExploitedFindings(t *testing.T) {
 	}
 	if p.Moves.Exploited != 4 {
 		t.Errorf("exploited findings moved = %d, want 4 (fw-a: 1 under attack + 1 exploited, fw-b: 2 exploited)", p.Moves.Exploited)
+	}
+	s.setModule("findings", false)
+	if p, err := s.d.Inventory.MergePreview(ctx, into, []string{a, b}); err != nil || p.Moves.Exploited != 0 {
+		t.Errorf("findings off: exploited %d, %v; want 0", p.Moves.Exploited, err)
 	}
 }

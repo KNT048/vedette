@@ -344,6 +344,16 @@ func TestDeviceStatuses_CountFindingsNotCVEs(t *testing.T) {
 	if got["a-nas"] != (DeviceStatus{Code: CodeExploited, Count: 3}) {
 		t.Errorf("nas01: %+v, want 3 exploited findings (CVE-2026-1001 on two lines, CVE-2026-1004)", got["a-nas"])
 	}
+	// the same at the top layer: CVE-2026-1001 under attack on both its lines is two findings under attack
+	if err := e.db.Write(ctx, func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(ctx, `UPDATE fnd_finding SET urgency = 1 WHERE asset_id = 'a-nas' AND cve = 'CVE-2026-1001'`)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ = e.svc.DeviceStatuses(ctx); got["a-nas"] != (DeviceStatus{Code: CodeUnderAttack, Count: 2}) {
+		t.Errorf("nas01 under attack: %+v, want 2 findings", got["a-nas"])
+	}
 }
 
 // Two lines of one product can share a fix key (no fix known yet on both Java 8 and Java 21): handling one line's block never touches

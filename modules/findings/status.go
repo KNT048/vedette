@@ -72,7 +72,7 @@ func parseResolutions(s string) ([]Resolution, error) {
 	return out, nil
 }
 
-// DeviceStatus is the badge of a device: a status code and its count (distinct CVEs at an open status; the possible CVEs for possible).
+// DeviceStatus is the badge of a device: a status code and its count (open findings at an open status; the possible CVEs for possible).
 type DeviceStatus struct {
 	Code  string `json:"code"`
 	Count int    `json:"count"`

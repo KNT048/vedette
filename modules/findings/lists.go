@@ -1088,7 +1088,8 @@ func (s *Service) DeviceStatuses(ctx context.Context) (map[string]DeviceStatus, 
 }
 
 // ExploitedFindings is how many open findings of the devices assets are exploited or under attack (layers 1 and 2), ignored devices
-// included: the number a merge of those devices carries over, in the unit of the badge and the lists.
+// included: the number a merge of those devices carries over, in the unit of the badge and the lists. Its rows are deviceCounts'
+// (open, layers 1 and 2): keep the two conditions alike.
 func (s *Service) ExploitedFindings(ctx context.Context, assets []string) (int, error) {
 	ids, _ := json.Marshal(nonNilStrings(assets))
 	var n int

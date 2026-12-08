@@ -156,7 +156,7 @@ var RiskLevels = []string{RiskUnderAttack, RiskExploited, RiskPublicExploit, Ris
 // Risk is the badge of a device in every list (contract.ts DeviceBadge): nil when it has none.
 type Risk struct {
 	Code  string `json:"code"`  // one of RiskLevels but none
-	Count int    `json:"count"` // distinct CVEs at that status; for possible the CVEs Vedette cannot decide
+	Count int    `json:"count"` // open findings at that status; for possible the CVEs Vedette cannot decide
 }
 
 // riskWords is the badge's text, as the pages show it (also the CSV's risk column): "2 exploited", "Update recommended", "" when none.

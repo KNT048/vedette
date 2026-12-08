@@ -90,7 +90,7 @@ func (a exposureTemplateScan) scanFull(ctx context.Context, t exposure.ScanTarge
 		switch {
 		case len(out.Sent) == 0 || errors.Is(ctx.Err(), context.Canceled): // nothing sent yet, or the scan was stopped: exposure says why
 			return exposure.TemplateScan{}, err
-		case ctx.Err() != nil: // the step's bound ran out: keep what earlier runs found
+		case errors.Is(err, context.DeadlineExceeded): // the step's bound ran out: keep what earlier runs found
 			var left []string
 			for _, q := range ports[i:] {
 				left = append(left, fmt.Sprintf("port %d", q.port))

@@ -265,7 +265,7 @@ func (s *Service) rescan(ctx context.Context, ev pendingEvent, room int) (*ready
 		if err != nil {
 			return nil, err
 		}
-		if v.Status == "running" || v.Status == "stopping" {
+		if liveStatus(v.Status) {
 			return nil, nil
 		}
 		// "clear" means only that no match was reported, never "not affected"; it changes no finding. A run

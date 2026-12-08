@@ -291,10 +291,20 @@ function finalize(r: StoredRun, status: ScanRun['status'], reason: string | null
   return done
 }
 
-/** Compute progress from the real-time clock. */
+const live = (r: ScanRun) => r.status === 'queued' || r.status === 'running' || r.status === 'stopping'
+
+/** Compute progress from the real-time clock. A queued run starts once no run before it is live and the scanner is free. */
 function advance(r: StoredRun): StoredRun {
   if (r.status === 'done' || r.status === 'stopped' || r.status === 'auto_stopped') return r
   const now = Date.now()
+  if (r.status === 'queued') {
+    const before = runs.get().filter((x) => x.id !== r.id && Date.parse(x.started_at) <= Date.parse(r.started_at))
+    if (engineBusy() || before.some((x) => live(x))) return r
+    const t0 = targets().find((x) => x.id === r.target_ids[0])
+    const started: StoredRun = { ...r, status: 'running', started_at: nowIso(), current: t0 ? { label: t0.label, ip: t0.ip } : null }
+    saveRun(started)
+    return started
+  }
   if (r.status === 'stopping') {
     return now - Date.parse(r.stop_requested_at ?? r.started_at) >= timing.stopMs ? finalize(r, 'stopped', STOP_NOW) : r
   }
@@ -317,19 +327,21 @@ function advance(r: StoredRun): StoredRun {
   return next
 }
 
+/** Starts a run, or queues it behind the run going on (or the scanner still finishing a stopped one): the box never refuses it. */
 function startRun(ids: string[], trigger: ScanRun['trigger'], note: string | null, user: string): StoredRun {
   const all = targets()
-  const r: StoredRun = { id: newId('run'), trigger, trigger_note: note, started_at: nowIso(), started_by: user, ended_at: null, status: 'running', total: ids.length, done: 0, current: null, progress: null, results: [], matched: 0, stop_reason: null, target_ids: ids, stop_requested_at: null, identification: [] }
+  const queued = engineBusy() || allRuns().some(live)
+  const r: StoredRun = { id: newId('run'), trigger, trigger_note: note, started_at: nowIso(), started_by: user, ended_at: null, status: queued ? 'queued' : 'running', total: ids.length, done: 0, current: null, progress: null, results: [], matched: 0, stop_reason: null, target_ids: ids, stop_requested_at: null, identification: [] }
   const t0 = all.find((x) => x.id === ids[0])
-  r.current = t0 ? { label: t0.label, ip: t0.ip } : null
+  r.current = t0 && !queued ? { label: t0.label, ip: t0.ip } : null
   runs.update((l) => [r, ...l].slice(0, 100))
   return r
 }
 
 const allRuns = () => runs.get().map(advance)
 /** #850: the LAN vulnerability checks going on now, for GET /scanning running[] (features/scanning/mocks.ts). */
-export const liveScanRuns = () => allRuns().filter((r) => r.status === 'running' || r.status === 'stopping').map(strip)
-export const lastScanRun = () => allRuns().find((r) => r.status !== 'running' && r.status !== 'stopping')
+export const liveScanRuns = () => allRuns().filter(live).map(strip)
+export const lastScanRun = () => allRuns().find((r) => !live(r))
 
 
 // ---- validate the configuration ----
@@ -406,7 +418,6 @@ export const handlers = [
     const b = await body<{ targets: string[] }>(request)
     if (!Array.isArray(b.targets) || !b.targets.length) return fail(400, 'no_targets', 'Choose at least one device to scan.')
     if (b.targets.length > 200) return fail(400, 'too_many', 'A scan can include at most 200 devices.')
-    if (engineBusy() || allRuns().some((r) => r.status === 'running' || r.status === 'stopping')) return fail(409, 'already_running', 'A scan is already running. Wait for it to finish or press Stop now.')
     const all = targets()
     const picked = [...new Set(b.targets.map(String))]
     for (const id of picked) {
@@ -432,9 +443,12 @@ export const handlers = [
     const d = guard('operator'); if (d) return d
     const cur = allRuns().find((x) => x.id === params.id)
     if (!cur) return NOT_FOUND()
-    if (cur.status !== 'running' && cur.status !== 'stopping') return fail(409, 'not_running', 'This scan has already ended, so there is nothing to stop.')
+    if (!live(cur)) return fail(409, 'not_running', 'This scan has already ended, so there is nothing to stop.')
     const stored = runs.get().find((x) => x.id === cur.id)!
-    if (stored.status === 'running') {
+    if (stored.status === 'queued') { // never started: it ends stopped at once, nothing was sent
+      saveRun({ ...stored, status: 'stopped', ended_at: nowIso(), current: null, stop_reason: STOP_NOW })
+      audit('scanning.run_stop', stored.id, 'stopped while queued')
+    } else if (stored.status === 'running') {
       saveRun({ ...stored, status: 'stopping', stop_requested_at: nowIso() })
       audit('scanning.run_stop', stored.id, `scanned ${stored.done}/${stored.total}`)
     }

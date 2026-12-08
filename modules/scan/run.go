@@ -69,7 +69,10 @@ const (
 	noteTurnedOff     = "Its network scan was turned off (or it may no longer be scanned) while it was being checked: stopped at once, no result. The requests on their way are in the probe log as stopped."
 	noteNoApply       = "No scan template applies to the software on this device."
 	noteEngine        = "The scanner could not finish this device, so nothing was concluded. Try again later."
-	stopNow           = "You pressed Stop now."
+	noteWaited        = "The scanner did not get to this device in 4 hours of other scans, so nothing was sent to it. Scan it again."
+	// endWaited is scanTarget's end of a device whose job never reached the scanner (ErrWaitedTooLong).
+	endWaited = "waited"
+	stopNow   = "You pressed Stop now."
 )
 
 // RunRow is contract.ts RunResultRow.
@@ -414,7 +417,7 @@ func (s *Service) StopRun(ctx context.Context, user, id string) (RunView, error)
 	if err != nil {
 		return RunView{}, err
 	}
-	if v.Status != "running" && v.Status != "stopping" {
+	if !liveStatus(v.Status) {
 		return RunView{}, errNotRunning
 	}
 	if err := s.cfg.Runs.Stop(ctx, id, user, stopNow); err != nil && !errors.Is(err, run.ErrEnded) {
@@ -473,15 +476,22 @@ func (s *Service) execute(ctx context.Context, x *run.Exec, sp runSpec) run.Resu
 		}
 		seq := i + 1
 		s.step(ctx, "start", x.StartStep(store.Detach(ctx), seq))
-		got, ident, end := s.scanTarget(ctx, x.ID(), id, sp)
+		got, ident, end := s.scanTarget(withDeviceStep(ctx, x, seq), x.ID(), id, sp)
 		rec(got, ident)
 		fctx := store.Detach(ctx)
-		switch end {
-		case "":
+		switch {
+		case end == endWaited: // its job never reached the scanner: the step did not run, the run goes on and ends partly done
+			s.step(ctx, "end", x.SkipStepFor(fctx, seq, run.CauseWaitedTooLong, noteWaited))
+			continue
+		case end == "" && ident != nil && ident.Note == noteIdentWaited: // checked, but not identified first
+			s.step(ctx, "progress", x.Progress(fctx, seq, 1, 1))
+			s.step(ctx, "end", x.EndStepFor(fctx, seq, run.Partial, run.CauseWaitedTooLong, noteIdentWaited))
+			continue
+		case end == "":
 			s.step(ctx, "progress", x.Progress(fctx, seq, 1, 1))
 			s.step(ctx, "end", x.EndStep(fctx, seq, run.Done, ""))
 			continue
-		case "stopped":
+		case end == "stopped":
 			s.step(ctx, "end", x.EndStep(fctx, seq, run.Stopped, ""))
 			res, event = s.interrupted(ctx)
 		default:
@@ -905,6 +915,10 @@ func (s *Service) scanDevice(ctx context.Context, runID string, d Device, st Set
 		s.closeProbes(ctx, probes, func(string) string { return "stopped" })
 		return append(rows, RunRow{TargetID: d.ID, Label: d.Label, IP: d.IP, Result: "skipped", Note: noteStoppedMid}), "stopped"
 	}
+	if errors.Is(err, ErrWaitedTooLong) { // never reached the scanner: nothing was sent, the device step says so and the run goes on
+		s.closeProbes(ctx, probes, func(string) string { return ProbeNotRun })
+		return append(rows, RunRow{TargetID: d.ID, Label: d.Label, IP: d.IP, Result: "skipped", Note: noteWaited}), endWaited
+	}
 	if errors.Is(err, ErrEngineDown) { // the scanner cannot run any job now: stop with its own words, not device by device
 		s.cfg.Log.ErrorContext(ctx, "scan: the scanner cannot run jobs", "asset", d.ID, "run", runID, "error", err)
 		s.closeProbes(ctx, probes, func(string) string { return "no_response" })
@@ -990,9 +1004,11 @@ func recheckInput(ts []nucleiargv.Target, hostPort string) string {
 	return ts[0].Input() // unreachable: nucleiout returns only the job's targets
 }
 
-// runJob runs the job on the engine, bounded by the device timeout; after Stop now it waits at most stopGrace.
+// runJob runs the job on the engine, bounded by the device timeout from when the scanner starts it (Job.Timeout: its wait in the
+// scanner's queue never counts); after Stop now it waits at most stopGrace.
 func (s *Service) runJob(ctx context.Context, job Job) (nucleiout.Outcome, error) {
-	jctx, cancel := context.WithTimeout(ctx, deviceTimeout)
+	job.Timeout = deviceTimeout
+	jctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	type result struct {
 		out nucleiout.Outcome

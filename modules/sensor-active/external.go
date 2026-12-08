@@ -43,10 +43,6 @@ const KindExternal = "external"
 // device, not services, so they are discarded. Only the full shapes return it: the External shape still reads the fixed list with
 // -sV and keeps the ports that named a service (External.AnswersEverywhere).
 var (
-	// ErrBusy was what a scan got when another nmap run kept the one slot.
-	//
-	// Deprecated: no longer returned; a scan waits for its turn in the nmap lane.
-	ErrBusy              = errors.New("sensoractive: the scan container's nmap is busy with another scan")
 	ErrNoTime            = errors.New("sensoractive: too little time was left for service identification")
 	ErrHostTimedOut      = errors.New("sensoractive: nmap gave up on the address before it finished")
 	ErrAnswersEverywhere = errors.New("sensoractive: the address answers on almost every port")
@@ -199,8 +195,8 @@ func (s *Service) ScanExternal(ctx context.Context, ip netip.Addr, kind nmapargv
 // scan starts at once in the person slot; nothing gives up on a timer), and its time starts only when it is granted. Order: the
 // module off → ErrStopped (nothing queued); the run waits its turn (a Stop or the end of ctx stops it: ErrStopped; 4 hours in the
 // queue under a live run: ErrWaitedTooLong); the worker must be there (ErrUnavailable); a job row; less than the need left of bound
-// → ErrNoTime; the probe row; then the job. bound 0: the shape's own bound (boundsOf). The stop of the module (Stop) or of ctx ends
-// it with ErrStopped. The shapes that run on open ports take ScanExternalOnWithin.
+// → ErrNoTime; the probe row; then the job. bound 0: the shape's own bound (boundsOf); a job bound ended once it ran is
+// ErrBoundEnded (it wraps context.DeadlineExceeded). The stop of the module (Stop) or of ctx ends it with ErrStopped. The shapes that run on open ports take ScanExternalOnWithin.
 func (s *Service) ScanExternalWithin(ctx context.Context, ip netip.Addr, kind nmapargv.Kind, own DeepSettings, bound time.Duration) (External, error) {
 	if kind == nmapargv.ExternalDisruptive {
 		return External{}, errors.New("sensoractive: the disruptive scripts run on the open ports of a full run (ScanExternalOnWithin)")
@@ -345,17 +341,21 @@ func (s *Service) scanExternal(ctx context.Context, ip netip.Addr, kind nmapargv
 		func(ctx context.Context) error {
 			res, err := s.serviceScan(ctx, ip, kind, ports, st)
 			got <- res
-			return err
+			return boundEnded(ctx, err)
 		}, func(ctx context.Context, err error) run.Result {
 			switch {
 			case err == nil:
 				return run.Result{}
+			case errors.Is(err, ErrBoundEnded):
+				return run.Result{Status: run.Partial, Error: boundEndedNote}
 			case errors.Is(err, ErrStopped) && ctx.Err() != nil:
 				return run.Result{Status: run.Partial, Error: "stopped"}
 			}
 			return run.Result{Status: run.Failed, Error: err.Error()}
 		}, workOpts{targets: []string{addressTarget(ip.String())}, bound: bound})
 	switch {
+	case errors.Is(err, ErrBoundEnded):
+		return External{}, err
 	case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
 		return External{}, ErrStopped
 	}

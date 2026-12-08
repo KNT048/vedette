@@ -8,8 +8,11 @@ import (
 	"net/netip"
 	"slices"
 	"strings"
+	"sync"
+	"time"
 
 	"github.com/knt048/vedette/content/nucleipack"
+	corerun "github.com/knt048/vedette/core/run"
 	"github.com/knt048/vedette/core/store"
 	"github.com/knt048/vedette/modules/exposure"
 	"github.com/knt048/vedette/modules/scan"
@@ -20,9 +23,10 @@ import (
 )
 
 // exposureTemplateScan is exposure's TemplateScanner (S-EXP-2, exposure INV-23): the safe nuclei templates of the
-// exploited CVEs matched on a port of the public address of the target, run by the scan container's worker through sensor-active's
-// Dispatcher with scope own_ip. exposureService sets it as cfg.Templates; the commitment sentence of NoticeVersion 2026-11-14 (K-4)
-// names "safe checks for known exploited vulnerabilities", and PRIVACY flow 9 says what is sent.
+// exploited CVEs matched on a port of the public address of the target, run by the scan container's worker through sensor-active
+// (Service.RunNuclei: each job a template_scan run of the nuclei lane, which waits its turn there) with scope own_ip.
+// exposureService sets it as cfg.Templates; the commitment sentence of NoticeVersion 2026-11-14 (K-4) names "safe checks for known
+// exploited vulnerabilities", and PRIVACY flow 9 says what is sent.
 //
 // The worker's grammar is the fence: nucleiargv's own_ip grammar (one public IPv4, the job's port, 5 requests a second) and the
 // own_ip mark of each template in its own index and its own read of each template file (pack.OwnIPText). Ownership is checked once,
@@ -39,14 +43,46 @@ type exposureTemplateScan struct {
 	run    func(ctx context.Context, r sensoractive.NucleiRequest) (nucleiout.Outcome, error)
 	probes func(ctx context.Context, ps []scan.ExternalProbe) error // the scan module's probe log
 	log    *slog.Logger
+	budget *stepBudget // the step's bound, shared by its jobs (set by ScanTemplates)
 }
 
-// The reasons exposure shows after "Safe templates for exploited vulnerabilities did not run: ". templatesBusy is for sensor-active's
-// ErrNucleiBusy only, which it no longer returns once its scans wait in nuclei's queue.
+// stepBudget is the bound of a template step shared by its nuclei jobs: each job gets what the jobs before it left, as its
+// NucleiRequest.Timeout, and uses it up from when nuclei is granted to it (never its wait in the queue).
+type stepBudget struct {
+	mu   sync.Mutex
+	left time.Duration
+}
+
+// share is the bound of the next job (0 or less: none is left) and ctx for it; done, once the job returned, takes the time it ran
+// from the budget.
+func (b *stepBudget) share(ctx context.Context) (jctx context.Context, left time.Duration, done func()) {
+	b.mu.Lock()
+	left = b.left
+	b.mu.Unlock()
+	var mu sync.Mutex
+	var at time.Time
+	jctx = withEngineWait(ctx, func() {
+		mu.Lock()
+		at = time.Now()
+		mu.Unlock()
+	})
+	return jctx, left, func() {
+		mu.Lock()
+		defer mu.Unlock()
+		if !at.IsZero() {
+			b.mu.Lock()
+			b.left -= time.Since(at)
+			b.mu.Unlock()
+		}
+	}
+}
+
+// The reasons exposure shows after "Safe templates for exploited vulnerabilities did not run: ".
 const (
 	templatesOff     = "the Active discovery module is off, so the scan container does not run them. An admin can turn it on in Settings, Modules."
 	templatesNoWork  = "the scan container is not available (it has not reported, or it has no nuclei or template pack). Settings, Sensors says why."
-	templatesBusy    = "the scan container's nuclei was busy with a vulnerability scan of the network. Scan again later."
+	templatesWaited  = "the scan container's nuclei did not get to them in 4 hours of other scans. Scan again later."
+	templatesStopped = "the scan was stopped: the Active discovery module was turned off."
 	templatesOld     = "the scan container is older than the rest of Vedette and cannot run them on a public IP. Update the box, then scan again."
 	templatesRefused = "the scan container refused the job; it may be older than the rest of Vedette. Update the box, then scan again."
 	templatesPack    = "the scan container holds another template pack than this version of Vedette. Update the box, then scan again."
@@ -70,8 +106,9 @@ type templateRun struct {
 	gentle     bool // a full run at the gentle speed of the target's settings (nucleiargv.GentleFullRate)
 }
 
-// ScanTemplates runs the jobs within the step's bound (exposure.StepBound, else exposure.TemplatesTimeout); exposure gives no
-// deadline of its own, and the bound ending the run is context.DeadlineExceeded.
+// ScanTemplates runs the jobs within the step's bound (exposure.StepBound, else exposure.TemplatesTimeout), shared by its nuclei jobs
+// and counted only while nuclei runs them (stepBudget): the wait in nuclei's queue never counts, and the step's note shows the job's
+// place in line while it waits. The bound ending the run is context.DeadlineExceeded (sensoractive.ErrBoundEnded).
 func (a exposureTemplateScan) ScanTemplates(ctx context.Context, t exposure.ScanTarget, ip netip.Addr, jobs []exposure.TemplateJob) (exposure.TemplateScan, error) {
 	if a.on != nil && !a.on() {
 		return exposure.TemplateScan{}, &exposure.NotNeeded{Reason: templatesOff}
@@ -83,8 +120,7 @@ func (a exposureTemplateScan) ScanTemplates(ctx context.Context, t exposure.Scan
 	if b, ok := exposure.StepBound(ctx); ok {
 		bound = b
 	}
-	ctx, cancel := context.WithTimeout(ctx, bound)
-	defer cancel()
+	a.budget = &stepBudget{left: bound}
 	ix, err := a.pack()
 	if err != nil {
 		return exposure.TemplateScan{}, err
@@ -105,6 +141,12 @@ func namesOf(ids []string) string {
 func (a exposureTemplateScan) send(ctx context.Context, ip netip.Addr, ix *pack.Index, r templateRun) (res []exposure.TemplateResult, got nucleiout.Outcome, silent []string, err error) {
 	if ctx.Err() != nil {
 		return nil, nucleiout.Outcome{}, nil, ctx.Err()
+	}
+	jctx, left, done := ctx, time.Duration(0), func() {}
+	if a.budget != nil {
+		if jctx, left, done = a.budget.share(ctx); left <= 0 { // the jobs before it used the step's bound: nothing is logged or sent
+			return nil, nucleiout.Outcome{}, nil, sensoractive.ErrBoundEnded
+		}
 	}
 	rate, depth, what := nucleiargv.FullRate, nucleiargv.DepthFull, "own IP, deep scan, testing terms accepted"
 	if r.gentle {
@@ -130,9 +172,10 @@ func (a exposureTemplateScan) send(ctx context.Context, ip netip.Addr, ix *pack.
 		a.log.ErrorContext(ctx, "exposure: writing the probe log of the safe templates failed", "ip", ip.String(), "error", err)
 		return nil, nucleiout.Outcome{}, nil, &exposure.NotRun{Reason: templatesNoLog}
 	}
-	got, err = a.run(ctx, sensoractive.NucleiRequest{PackVersion: ix.Version, PackSHA256: ix.SHA256, Templates: ids,
+	got, err = a.run(jctx, sensoractive.NucleiRequest{PackVersion: ix.Version, PackSHA256: ix.SHA256, Templates: ids,
 		Targets: []nucleiargv.Target{r.target}, Rate: rate, MaxHostErrors: nucleiargv.HostErrors(depth, rate), Scope: nucleiargv.ScopeOwnIP,
-		Depth: depth, Disruptive: r.disruptive})
+		Depth: depth, Disruptive: r.disruptive, Timeout: left})
+	done()
 	if err != nil && ctx.Err() == nil && refusedBeforeSending(err) { // kf-scan item 5: nothing was sent; the rows say refused
 		for i := range rows {
 			rows[i].Result = scan.ProbeRefused
@@ -232,18 +275,22 @@ func outcomes(r templateRun, o nucleiout.Outcome) []exposure.TemplateResult {
 	return out
 }
 
-// templatesErr maps what the Dispatcher said to what exposure shows: each listed reason is work that should have run (*NotRun). A
-// stop by ctx (the step's bound included) stays a context error; everything not listed is a failure exposure logs and shows without
-// its text.
+// templatesErr maps what sensor-active said to what exposure shows: each listed reason is work that should have run (*NotRun), the
+// module turned off under the job is not needed any more. A stop by ctx stays a context error and the step's bound
+// (sensoractive.ErrBoundEnded) a context.DeadlineExceeded; everything not listed is a failure exposure logs and shows without its text.
 func templatesErr(ctx context.Context, err error) error {
-	reason := ""
+	reason, cause := "", corerun.CauseEngineUnavailable
 	switch {
 	case ctx.Err() != nil:
 		return ctx.Err()
+	case errors.Is(err, sensoractive.ErrBoundEnded):
+		return err
+	case errors.Is(err, sensoractive.ErrStopped):
+		return &exposure.NotNeeded{Reason: templatesStopped}
+	case errors.Is(err, sensoractive.ErrWaitedTooLong):
+		reason, cause = templatesWaited, corerun.CauseWaitedTooLong
 	case errors.Is(err, sensoractive.ErrOwnIPUnsupported), errors.Is(err, sensoractive.ErrNucleiFullUnsupported): // A worker without full gets no full job
 		reason = templatesOld
-	case errors.Is(err, sensoractive.ErrNucleiBusy): // no longer returned once sensor-active's scans wait in nuclei's queue
-		reason = templatesBusy
 	case errors.Is(err, sensoractive.ErrPackMismatch):
 		reason = templatesPack
 	case errors.Is(err, sensoractive.ErrPackInvalid):
@@ -255,7 +302,7 @@ func templatesErr(ctx context.Context, err error) error {
 	default:
 		return err
 	}
-	return &exposure.NotRun{Reason: reason}
+	return &exposure.NotRun{Reason: reason, Cause: cause}
 }
 
 // probeRequestMax is what scan_probe.request keeps (modules/scan/external.go clips the request there).
@@ -274,8 +321,14 @@ func exposureTemplatesFor(d deps) exposureTemplateScan {
 	if a.log == nil {
 		a.log = slog.New(slog.DiscardHandler)
 	}
-	if d.SensorDispatcher != nil {
-		a.run = d.SensorDispatcher.RunNuclei
+	if d.SensorDispatcher != nil { // each job waits its turn in sensor-active's nuclei lane
+		a.run = func(ctx context.Context, r sensoractive.NucleiRequest) (nucleiout.Outcome, error) {
+			svc, err := sensorActiveService(ctx, d) // built once per database; it keeps ctx's values, never its end
+			if err != nil {
+				return nucleiout.Outcome{}, err
+			}
+			return svc.RunNuclei(ctx, r)
+		}
 	}
 	return a
 }

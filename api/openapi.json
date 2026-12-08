@@ -70533,8 +70533,7 @@
                                       "no_ip",
                                       "moved",
                                       "secret_lost",
-                                      "unavailable",
-                                      "busy"
+                                      "unavailable"
                                     ],
                                     "description": "ok, no_answer, auth_failed, unknown_user, error: what the device did. The others: why nothing was sent (the device or the box refuses it now)"
                                   },
@@ -70850,8 +70849,7 @@
                             "no_ip",
                             "moved",
                             "secret_lost",
-                            "unavailable",
-                            "busy"
+                            "unavailable"
                           ],
                           "description": "ok, no_answer, auth_failed, unknown_user, error: what the device did. The others: why nothing was sent (the device or the box refuses it now)"
                         },
@@ -70954,8 +70952,7 @@
                                 "no_ip",
                                 "moved",
                                 "secret_lost",
-                                "unavailable",
-                                "busy"
+                                "unavailable"
                               ],
                               "description": "ok, no_answer, auth_failed, unknown_user, error: what the device did. The others: why nothing was sent (the device or the box refuses it now)"
                             },
@@ -71287,8 +71284,7 @@
                             "no_ip",
                             "moved",
                             "secret_lost",
-                            "unavailable",
-                            "busy"
+                            "unavailable"
                           ],
                           "description": "ok, no_answer, auth_failed, unknown_user, error: what the device did. The others: why nothing was sent (the device or the box refuses it now)"
                         },
@@ -71391,8 +71387,7 @@
                                 "no_ip",
                                 "moved",
                                 "secret_lost",
-                                "unavailable",
-                                "busy"
+                                "unavailable"
                               ],
                               "description": "ok, no_answer, auth_failed, unknown_user, error: what the device did. The others: why nothing was sent (the device or the box refuses it now)"
                             },
@@ -71519,8 +71514,7 @@
                         "no_ip",
                         "moved",
                         "secret_lost",
-                        "unavailable",
-                        "busy"
+                        "unavailable"
                       ],
                       "description": "ok, no_answer, auth_failed, unknown_user, error: what the device did. The others: why nothing was sent (the device or the box refuses it now)"
                     },
@@ -71750,8 +71744,7 @@
                                 "no_ip",
                                 "moved",
                                 "secret_lost",
-                                "unavailable",
-                                "busy"
+                                "unavailable"
                               ],
                               "description": "ok, no_answer, auth_failed, unknown_user, error: what the device did. The others: why nothing was sent (the device or the box refuses it now)"
                             },
@@ -71854,8 +71847,7 @@
                                     "no_ip",
                                     "moved",
                                     "secret_lost",
-                                    "unavailable",
-                                    "busy"
+                                    "unavailable"
                                   ],
                                   "description": "ok, no_answer, auth_failed, unknown_user, error: what the device did. The others: why nothing was sent (the device or the box refuses it now)"
                                 },
@@ -106546,12 +106538,14 @@
                           "status": {
                             "type": "string",
                             "enum": [
+                              "queued",
                               "running",
                               "stopping",
                               "done",
                               "stopped",
                               "auto_stopped"
-                            ]
+                            ],
+                            "description": "queued: waits for the scan before it to end (a second Scan now queues behind it, never refused); running; stopping: Stop now was asked and the scan is ending; done; stopped; auto_stopped: ended early (a window that closed, an unresponsive device)"
                           },
                           "total": {
                             "type": "integer",
@@ -107001,12 +106995,14 @@
                     "status": {
                       "type": "string",
                       "enum": [
+                        "queued",
                         "running",
                         "stopping",
                         "done",
                         "stopped",
                         "auto_stopped"
-                      ]
+                      ],
+                      "description": "queued: waits for the scan before it to end (a second Scan now queues behind it, never refused); running; stopping: Stop now was asked and the scan is ending; done; stopped; auto_stopped: ended early (a window that closed, an unresponsive device)"
                     },
                     "total": {
                       "type": "integer",
@@ -107432,12 +107428,14 @@
                     "status": {
                       "type": "string",
                       "enum": [
+                        "queued",
                         "running",
                         "stopping",
                         "done",
                         "stopped",
                         "auto_stopped"
-                      ]
+                      ],
+                      "description": "queued: waits for the scan before it to end (a second Scan now queues behind it, never refused); running; stopping: Stop now was asked and the scan is ending; done; stopped; auto_stopped: ended early (a window that closed, an unresponsive device)"
                     },
                     "total": {
                       "type": "integer",

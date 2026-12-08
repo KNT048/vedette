@@ -137,6 +137,7 @@ func (s *Service) runOf(self workFunc) func(ctx context.Context, x *run.Exec) (r
 			s.setBoundEnd(x.ID(), s.clock().Add(bound))
 			defer s.setBoundEnd(x.ID(), time.Time{})
 		}
+		Granted(ctx) // its caller's grant note (WithGrantNote): the engine is the run's from now
 		res, err = work(context.WithValue(s.withSlotOf(ctx, x.ID()), execKey{}, x), x)
 		if ctx.Err() != nil && err == nil && (res.Status == "" || res.Status == run.Done) {
 			// stopped while it worked: what it read cannot be told from a run cut short, so it ends stopped, never done

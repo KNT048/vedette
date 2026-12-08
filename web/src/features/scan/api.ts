@@ -5,7 +5,7 @@ import { toast } from 'sonner'
 import { api, ApiError } from '@/lib/api'
 import type { CredTarget, ProbeEntry, RescanEvent, ScanConfig, ScanConfigResponse, ScanRun, ScanTarget } from './types'
 
-export const isLive = (r: ScanRun) => r.status === 'running' || r.status === 'stopping'
+export const isLive = (r: ScanRun) => r.status === 'queued' || r.status === 'running' || r.status === 'stopping'
 
 export const useScanConfig = (enabled = true) => useQuery({ queryKey: ['scan', 'config'], queryFn: () => api.get<ScanConfigResponse>('/scans/config'), enabled })
 export const useTargets = (enabled = true) => useQuery({ queryKey: ['scan', 'targets'], queryFn: () => api.get<{ items: ScanTarget[] }>('/scans/targets'), enabled })

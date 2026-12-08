@@ -45,7 +45,7 @@ export const ScanConfigResponse = z.object({
   version: z.string().describe('Version of the shared safety block (window, rate, exclusions live in inventory INV-32; the same as GET /scanning safety.version); "" when this module keeps its own copy'),
 })
 
-export const RunStatus = z.enum(['running', 'stopping', 'done', 'stopped', 'auto_stopped'])
+export const RunStatus = z.enum(['queued', 'running', 'stopping', 'done', 'stopped', 'auto_stopped']).describe('queued: waits for the scan before it to end (a second Scan now queues behind it, never refused); running; stopping: Stop now was asked and the scan is ending; done; stopped; auto_stopped: ended early (a window that closed, an unresponsive device)')
 export const RunResultKind = z.enum(['matched', 'not_matched', 'not_applicable', 'no_template', 'no_response', 'skipped'])
 export const RunResultRow = z.object({
   target_id: z.string(), label: z.string(), ip: z.string(), template: z.string().nullable(), result: RunResultKind, finding_id: z.string().nullable(), note: z.string(),

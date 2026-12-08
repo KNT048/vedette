@@ -462,7 +462,7 @@ func TestAllPortsGivesWayToScanNow(t *testing.T) {
 	waitClosed(t, b.started, "the weekly run")
 	start := time.Now()
 	got, err := e.svc.IdentifyDevice(e.ctx(), "a-web")
-	if err != nil || got.Why == sa.WhyBusy || time.Since(start) > 30*time.Second {
+	if err != nil || got.Why == "busy" || time.Since(start) > 30*time.Second {
 		t.Fatalf("identification = %+v, %v after %s", got, err, time.Since(start))
 	}
 	if err := <-b.ended; !errors.Is(err, context.Canceled) {
@@ -687,7 +687,7 @@ func TestAllPortsStoppedDuringTheFollowUpRecordsNothing(t *testing.T) {
 	}))
 	tick := runTick(e)
 	waitClosed(t, started, "the follow-up")
-	if got, err := e.svc.IdentifyDevice(e.ctx(), "a-web"); err != nil || got.Why == sa.WhyBusy {
+	if got, err := e.svc.IdentifyDevice(e.ctx(), "a-web"); err != nil || got.Why == "busy" {
 		t.Fatalf("identification = %+v, %v", got, err)
 	}
 	if err := <-tick; err != nil {

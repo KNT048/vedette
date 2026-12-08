@@ -31,7 +31,7 @@ runsPoll.runningMs = 1000 // the page reads every 5 s while a scan runs (#830); 
 afterEach(() => { timing.stepMs = 2000; timing.stopMs = 1000; timing.engineMs = 0; vi.useRealTimers(); localStorage.removeItem('vedette-mock-egress') })
 
 describe('scan: the API never scans outside the scope (LEGAL §3)', () => {
-  it('refuses an unapproved device, an unverified domain, an unknown entry, an empty list, and an overlapping scan', async () => {
+  it('refuses an unapproved device, an unverified domain, an unknown entry and an empty list; an overlapping scan is queued', async () => {
     renderApp('/settings/scanning?tab=history')
     await screen.findByRole('table', { name: 'Auto rescan event log' }, { timeout: 4000 }) // the first test loads the page's code
     as('u-op')
@@ -50,8 +50,8 @@ describe('scan: the API never scans outside the scope (LEGAL §3)', () => {
     timing.stepMs = 60_000
     expect((await postRun(['a-nas02'])).status).toBe(201)
     const again = await postRun(['a-web01'])
-    expect(again.status).toBe(409)
-    expect((await again.json()).error.code).toBe('already_running')
+    expect(again.status).toBe(201)
+    expect((await again.json()).status).toBe('queued')
   })
 
   it('a verified external target is not scanned in this build yet: 400 out_of_scope says so plainly, no run starts', async () => {
@@ -445,17 +445,19 @@ describe('scan: rescans itself when a new KEV appears (S-SCAN-2)', () => {
     expect(await within(table).findByText('Not scanned for 7 days: the scan template never arrived')).toBeInTheDocument()
   })
 
-  it('after Stop now, while the scanner is still busy, Scan now is locked with the reason and a start is refused', async () => {
+  it('after Stop now, while the scanner is still busy, a start is queued and runs once the scanner is free', async () => {
     engineStore.set({ busyUntil: Date.now() + 60_000 })
     as('u-admin')
     expect((await (await fetch(`${base()}/scans/runs`)).json()).engine_busy).toBe(true)
     as('u-op')
     const res = await postRun(['a-nas02'])
-    expect(res.status).toBe(409)
-    expect((await res.json()).error.code).toBe('already_running')
+    expect(res.status).toBe(201)
+    const queued = (await res.json()) as ScanRun
+    expect(queued.status).toBe('queued')
     engineStore.set({ busyUntil: 0 })
-    expect((await (await fetch(`${base()}/scans/runs`)).json()).engine_busy).toBe(false)
-    expect((await postRun(['a-nas02'])).status).toBe(201)
+    const after = (await (await fetch(`${base()}/scans/runs`)).json()) as { items: ScanRun[]; engine_busy: boolean }
+    expect(after.engine_busy).toBe(false)
+    expect(after.items.find((r) => r.id === queued.id)!.status).toBe('running')
   })
 
   it('an admin can turn it off, with an explanatory note; an operator cannot', async () => {

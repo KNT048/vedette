@@ -87253,8 +87253,6 @@ func (s InventoryGetInventorySnmpDevicesIDOKBlockedReason) Validate() error {
 		return nil
 	case "unavailable":
 		return nil
-	case "busy":
-		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -87299,8 +87297,6 @@ func (s InventoryGetInventorySnmpDevicesIDOKLastReason) Validate() error {
 	case "secret_lost":
 		return nil
 	case "unavailable":
-		return nil
-	case "busy":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -87547,8 +87543,6 @@ func (s InventoryGetInventorySnmpOKDevicesItemBlockedReason) Validate() error {
 	case "secret_lost":
 		return nil
 	case "unavailable":
-		return nil
-	case "busy":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -90852,8 +90846,6 @@ func (s InventoryPostInventorySnmpDevicesIDCheckOKReason) Validate() error {
 		return nil
 	case "unavailable":
 		return nil
-	case "busy":
-		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -91074,8 +91066,6 @@ func (s InventoryPostInventorySnmpDevicesIDCheckOKSnmpBlockedReason) Validate() 
 		return nil
 	case "unavailable":
 		return nil
-	case "busy":
-		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -91120,8 +91110,6 @@ func (s InventoryPostInventorySnmpDevicesIDCheckOKSnmpLastReason) Validate() err
 	case "secret_lost":
 		return nil
 	case "unavailable":
-		return nil
-	case "busy":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -92390,8 +92378,6 @@ func (s InventoryPutInventorySnmpDevicesIDOKBlockedReason) Validate() error {
 		return nil
 	case "unavailable":
 		return nil
-	case "busy":
-		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -92436,8 +92422,6 @@ func (s InventoryPutInventorySnmpDevicesIDOKLastReason) Validate() error {
 	case "secret_lost":
 		return nil
 	case "unavailable":
-		return nil
-	case "busy":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -134784,6 +134768,8 @@ func (s ScanGetScansRunsOKItemsItemResultsItemResult) Validate() error {
 
 func (s ScanGetScansRunsOKItemsItemStatus) Validate() error {
 	switch s {
+	case "queued":
+		return nil
 	case "running":
 		return nil
 	case "stopping":
@@ -135859,6 +135845,8 @@ func (s ScanPostScansRunsCreatedResultsItemResult) Validate() error {
 
 func (s ScanPostScansRunsCreatedStatus) Validate() error {
 	switch s {
+	case "queued":
+		return nil
 	case "running":
 		return nil
 	case "stopping":
@@ -136387,6 +136375,8 @@ func (s ScanPostScansRunsIDStopOKResultsItemResult) Validate() error {
 
 func (s ScanPostScansRunsIDStopOKStatus) Validate() error {
 	switch s {
+	case "queued":
+		return nil
 	case "running":
 		return nil
 	case "stopping":

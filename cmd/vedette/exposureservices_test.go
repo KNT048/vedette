@@ -220,8 +220,8 @@ func TestExposureServiceScanEndToEndWithAFakeWorker(t *testing.T) {
 func TestExposureServiceScanReasons(t *testing.T) {
 	t.Parallel()
 	ip := ownPublicIP
-	scanErr := func(err error) func(context.Context, netip.Addr, nmapargv.Kind, sensoractive.DeepSettings) (sensoractive.External, error) {
-		return func(context.Context, netip.Addr, nmapargv.Kind, sensoractive.DeepSettings) (sensoractive.External, error) {
+	scanErr := func(err error) func(context.Context, netip.Addr, nmapargv.Kind, sensoractive.DeepSettings, time.Duration) (sensoractive.External, error) {
+		return func(context.Context, netip.Addr, nmapargv.Kind, sensoractive.DeepSettings, time.Duration) (sensoractive.External, error) {
 			return sensoractive.External{}, err
 		}
 	}
@@ -230,10 +230,10 @@ func TestExposureServiceScanReasons(t *testing.T) {
 		want  string
 		cause corerun.Cause
 	}{
-		"module off": {exposureServiceScan{on: func() bool { return false }, scan: func(context.Context, netip.Addr, nmapargv.Kind, sensoractive.DeepSettings) (sensoractive.External, error) {
+		"module off": {exposureServiceScan{on: func() bool { return false }, scan: func(context.Context, netip.Addr, nmapargv.Kind, sensoractive.DeepSettings, time.Duration) (sensoractive.External, error) {
 			panic("scanned while the module is off")
 		}}, "Active discovery module is off", corerun.CauseNotNeeded},
-		"busy":             {exposureServiceScan{scan: scanErr(sensoractive.ErrBusy)}, "busy with another scan", corerun.CauseEngineUnavailable},
+		"waited 4 hours":   {exposureServiceScan{scan: scanErr(sensoractive.ErrWaitedTooLong)}, "did not get to it in 4 hours", corerun.CauseWaitedTooLong},
 		"no time left":     {exposureServiceScan{scan: scanErr(sensoractive.ErrNoTime)}, "too little of the 8 minutes", corerun.CauseNoTime},
 		"stopped":          {exposureServiceScan{scan: scanErr(sensoractive.ErrStopped)}, "module was turned off", corerun.CauseNotNeeded},
 		"no worker":        {exposureServiceScan{scan: scanErr(sensoractive.ErrWorkerUnavailable)}, "scan container is not available", corerun.CauseEngineUnavailable},
@@ -279,9 +279,11 @@ func TestExposureServiceShapeFollowsTheMode(t *testing.T) {
 	} {
 		var kind nmapargv.Kind
 		var given time.Duration
-		sc := exposureServiceScan{scan: func(ctx context.Context, _ netip.Addr, k nmapargv.Kind, _ sensoractive.DeepSettings) (sensoractive.External, error) {
-			d, _ := ctx.Deadline()
-			kind, given = k, time.Until(d)
+		sc := exposureServiceScan{scan: func(ctx context.Context, _ netip.Addr, k nmapargv.Kind, _ sensoractive.DeepSettings, bound time.Duration) (sensoractive.External, error) {
+			if _, has := ctx.Deadline(); has { // the bound goes to sensor-active, which counts it from when nmap is granted
+				t.Errorf("%s: the run has a deadline", name)
+			}
+			kind, given = k, bound
 			return sensoractive.External{}, nil
 		}}
 		if _, err := sc.ScanServices(t.Context(), exposure.ScanTarget{Mode: c.mode}, ownPublicIP); err != nil || kind != c.kind || given > c.bound || given < c.bound-time.Minute {
@@ -310,9 +312,11 @@ func TestExposureDisruptiveScriptsRunOnTheOpenPorts(t *testing.T) {
 	t.Parallel()
 	var ports []int
 	var given time.Duration
-	sc := exposureServiceScan{scanDisruptive: func(ctx context.Context, _ netip.Addr, p []int, _ sensoractive.DeepSettings) (sensoractive.External, error) {
-		d, _ := ctx.Deadline()
-		ports, given = p, time.Until(d)
+	sc := exposureServiceScan{scanDisruptive: func(ctx context.Context, _ netip.Addr, p []int, _ sensoractive.DeepSettings, bound time.Duration) (sensoractive.External, error) {
+		if _, has := ctx.Deadline(); has { // the bound goes to sensor-active, which counts it from when nmap is granted
+			t.Error("the disruptive run has a deadline")
+		}
+		ports, given = p, bound
 		return sensoractive.External{Ports: len(p), Probed: p, Scripts: []sensoractive.ExternalScript{{Port: 22, ID: "ssh-brute", Output: "Output not stored: it can hold credentials."}}}, nil
 	}}
 	st := exposure.ScanTarget{ID: "t1", User: "admin@acme.example", Mode: modeAllGroups}

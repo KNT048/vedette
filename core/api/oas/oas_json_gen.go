@@ -267838,8 +267838,6 @@ func (s *InventoryGetInventorySnmpDevicesIDOKBlockedReason) Decode(d *jx.Decoder
 		*s = InventoryGetInventorySnmpDevicesIDOKBlockedReasonSecretLost
 	case InventoryGetInventorySnmpDevicesIDOKBlockedReasonUnavailable:
 		*s = InventoryGetInventorySnmpDevicesIDOKBlockedReasonUnavailable
-	case InventoryGetInventorySnmpDevicesIDOKBlockedReasonBusy:
-		*s = InventoryGetInventorySnmpDevicesIDOKBlockedReasonBusy
 	default:
 		*s = InventoryGetInventorySnmpDevicesIDOKBlockedReason(v)
 	}
@@ -267914,8 +267912,6 @@ func (s *InventoryGetInventorySnmpDevicesIDOKLastReason) Decode(d *jx.Decoder) e
 		*s = InventoryGetInventorySnmpDevicesIDOKLastReasonSecretLost
 	case InventoryGetInventorySnmpDevicesIDOKLastReasonUnavailable:
 		*s = InventoryGetInventorySnmpDevicesIDOKLastReasonUnavailable
-	case InventoryGetInventorySnmpDevicesIDOKLastReasonBusy:
-		*s = InventoryGetInventorySnmpDevicesIDOKLastReasonBusy
 	default:
 		*s = InventoryGetInventorySnmpDevicesIDOKLastReason(v)
 	}
@@ -268628,8 +268624,6 @@ func (s *InventoryGetInventorySnmpOKDevicesItemBlockedReason) Decode(d *jx.Decod
 		*s = InventoryGetInventorySnmpOKDevicesItemBlockedReasonSecretLost
 	case InventoryGetInventorySnmpOKDevicesItemBlockedReasonUnavailable:
 		*s = InventoryGetInventorySnmpOKDevicesItemBlockedReasonUnavailable
-	case InventoryGetInventorySnmpOKDevicesItemBlockedReasonBusy:
-		*s = InventoryGetInventorySnmpOKDevicesItemBlockedReasonBusy
 	default:
 		*s = InventoryGetInventorySnmpOKDevicesItemBlockedReason(v)
 	}
@@ -277676,8 +277670,6 @@ func (s *InventoryPostInventorySnmpDevicesIDCheckOKReason) Decode(d *jx.Decoder)
 		*s = InventoryPostInventorySnmpDevicesIDCheckOKReasonSecretLost
 	case InventoryPostInventorySnmpDevicesIDCheckOKReasonUnavailable:
 		*s = InventoryPostInventorySnmpDevicesIDCheckOKReasonUnavailable
-	case InventoryPostInventorySnmpDevicesIDCheckOKReasonBusy:
-		*s = InventoryPostInventorySnmpDevicesIDCheckOKReasonBusy
 	default:
 		*s = InventoryPostInventorySnmpDevicesIDCheckOKReason(v)
 	}
@@ -278544,8 +278536,6 @@ func (s *InventoryPostInventorySnmpDevicesIDCheckOKSnmpBlockedReason) Decode(d *
 		*s = InventoryPostInventorySnmpDevicesIDCheckOKSnmpBlockedReasonSecretLost
 	case InventoryPostInventorySnmpDevicesIDCheckOKSnmpBlockedReasonUnavailable:
 		*s = InventoryPostInventorySnmpDevicesIDCheckOKSnmpBlockedReasonUnavailable
-	case InventoryPostInventorySnmpDevicesIDCheckOKSnmpBlockedReasonBusy:
-		*s = InventoryPostInventorySnmpDevicesIDCheckOKSnmpBlockedReasonBusy
 	default:
 		*s = InventoryPostInventorySnmpDevicesIDCheckOKSnmpBlockedReason(v)
 	}
@@ -278620,8 +278610,6 @@ func (s *InventoryPostInventorySnmpDevicesIDCheckOKSnmpLastReason) Decode(d *jx.
 		*s = InventoryPostInventorySnmpDevicesIDCheckOKSnmpLastReasonSecretLost
 	case InventoryPostInventorySnmpDevicesIDCheckOKSnmpLastReasonUnavailable:
 		*s = InventoryPostInventorySnmpDevicesIDCheckOKSnmpLastReasonUnavailable
-	case InventoryPostInventorySnmpDevicesIDCheckOKSnmpLastReasonBusy:
-		*s = InventoryPostInventorySnmpDevicesIDCheckOKSnmpLastReasonBusy
 	default:
 		*s = InventoryPostInventorySnmpDevicesIDCheckOKSnmpLastReason(v)
 	}
@@ -282040,8 +282028,6 @@ func (s *InventoryPutInventorySnmpDevicesIDOKBlockedReason) Decode(d *jx.Decoder
 		*s = InventoryPutInventorySnmpDevicesIDOKBlockedReasonSecretLost
 	case InventoryPutInventorySnmpDevicesIDOKBlockedReasonUnavailable:
 		*s = InventoryPutInventorySnmpDevicesIDOKBlockedReasonUnavailable
-	case InventoryPutInventorySnmpDevicesIDOKBlockedReasonBusy:
-		*s = InventoryPutInventorySnmpDevicesIDOKBlockedReasonBusy
 	default:
 		*s = InventoryPutInventorySnmpDevicesIDOKBlockedReason(v)
 	}
@@ -282116,8 +282102,6 @@ func (s *InventoryPutInventorySnmpDevicesIDOKLastReason) Decode(d *jx.Decoder) e
 		*s = InventoryPutInventorySnmpDevicesIDOKLastReasonSecretLost
 	case InventoryPutInventorySnmpDevicesIDOKLastReasonUnavailable:
 		*s = InventoryPutInventorySnmpDevicesIDOKLastReasonUnavailable
-	case InventoryPutInventorySnmpDevicesIDOKLastReasonBusy:
-		*s = InventoryPutInventorySnmpDevicesIDOKLastReasonBusy
 	default:
 		*s = InventoryPutInventorySnmpDevicesIDOKLastReason(v)
 	}
@@ -432092,6 +432076,8 @@ func (s *ScanGetScansRunsOKItemsItemStatus) Decode(d *jx.Decoder) error {
 	}
 	// Try to use constant string.
 	switch ScanGetScansRunsOKItemsItemStatus(v) {
+	case ScanGetScansRunsOKItemsItemStatusQueued:
+		*s = ScanGetScansRunsOKItemsItemStatusQueued
 	case ScanGetScansRunsOKItemsItemStatusRunning:
 		*s = ScanGetScansRunsOKItemsItemStatusRunning
 	case ScanGetScansRunsOKItemsItemStatusStopping:
@@ -435140,6 +435126,8 @@ func (s *ScanPostScansRunsCreatedStatus) Decode(d *jx.Decoder) error {
 	}
 	// Try to use constant string.
 	switch ScanPostScansRunsCreatedStatus(v) {
+	case ScanPostScansRunsCreatedStatusQueued:
+		*s = ScanPostScansRunsCreatedStatusQueued
 	case ScanPostScansRunsCreatedStatusRunning:
 		*s = ScanPostScansRunsCreatedStatusRunning
 	case ScanPostScansRunsCreatedStatusStopping:
@@ -436532,6 +436520,8 @@ func (s *ScanPostScansRunsIDStopOKStatus) Decode(d *jx.Decoder) error {
 	}
 	// Try to use constant string.
 	switch ScanPostScansRunsIDStopOKStatus(v) {
+	case ScanPostScansRunsIDStopOKStatusQueued:
+		*s = ScanPostScansRunsIDStopOKStatusQueued
 	case ScanPostScansRunsIDStopOKStatusRunning:
 		*s = ScanPostScansRunsIDStopOKStatusRunning
 	case ScanPostScansRunsIDStopOKStatusStopping:

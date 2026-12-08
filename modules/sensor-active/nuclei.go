@@ -39,10 +39,6 @@ var (
 	// ErrOwnIPUnsupported: the worker's latest heartbeat does not say own_ip (an older worker, while an update runs): an own_ip
 	// job is never sent to it. Nothing was sent.
 	ErrOwnIPUnsupported = errors.New("sensoractive: the scan container's worker is older and runs no own-IP nuclei job")
-	// ErrNucleiBusy was what an own_ip job got when the nuclei slot held another job.
-	//
-	// Deprecated: RunNuclei never returns it; an own_ip job waits for its slot like any other job.
-	ErrNucleiBusy = errors.New("sensoractive: the scan container's nuclei is busy with another scan")
 	// ErrNucleiFullUnsupported: the worker's latest heartbeat does not say nuclei.full: a job of depth full is never sent to it.
 	// Nothing was sent.
 	ErrNucleiFullUnsupported = errors.New("sensoractive: the scan container's worker is older and runs no deep nuclei job")
@@ -280,8 +276,9 @@ func (d *Dispatcher) nucleiOutcome(j *djob) ([]byte, error) {
 // check, exposure's scan): it waits its turn in the lane as long as it takes (a person's job starts at once in the person slot; no
 // two jobs check one host at once), then goes to the scan worker in the slot of its run, its Timeout counted from then. Nothing
 // gives up on a timer: a stop, the end of ctx or the module turned off end the wait (ErrStopped), and 4 hours in the queue under a
-// live run end it with ErrWaitedTooLong. Without a scan worker that runs nuclei (no Dispatcher) it is ErrScanWorkerUnavailable.
-// The job, its checks and its outcome are the Dispatcher's (Scanner.RunNuclei).
+// live run end it with ErrWaitedTooLong. A job its Timeout ended once it ran is ErrBoundEnded (it wraps context.DeadlineExceeded).
+// Without a scan worker that runs nuclei (no Dispatcher) it is ErrScanWorkerUnavailable. The job, its checks and its outcome are the
+// Dispatcher's (Scanner.RunNuclei).
 func (s *Service) RunNuclei(ctx context.Context, r NucleiRequest) (nucleiout.Outcome, error) {
 	sc, ok := s.prober.(Scanner)
 	if !ok {
@@ -318,11 +315,13 @@ func (s *Service) RunNuclei(ctx context.Context, r NucleiRequest) (nucleiout.Out
 		job.Slot, job.Timeout = slotFrom(ctx), 0 // its bound is the run's, from its start (runOf)
 		out, err := sc.RunNuclei(ctx, job)
 		got <- out
-		return err
+		return boundEnded(ctx, err)
 	}, func(ctx context.Context, err error) run.Result {
 		switch {
 		case err == nil:
 			return run.Result{}
+		case errors.Is(err, ErrBoundEnded):
+			return run.Result{Status: run.Partial, Error: boundEndedNote}
 		case ctx.Err() != nil || errors.Is(err, ErrStopped):
 			return run.Result{Status: run.Partial, Error: "stopped"}
 		}

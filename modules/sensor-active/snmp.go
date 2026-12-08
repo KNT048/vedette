@@ -66,13 +66,9 @@ const (
 	SNMPNotSetUp    = "not_set_up"
 	SNMPNotApproved = "not_approved"
 	SNMPUnavailable = "unavailable"
-	// SNMPBusy was the answer of a Check now that met the window's round.
-	//
-	// Deprecated: no longer returned; a Check now waits for its turn in the snmp lane (a person's read goes ahead of the round's).
-	SNMPBusy       = "busy"
-	SNMPMoved      = "moved"
-	SNMPSecretLost = "secret_lost"
-	SNMPNoIP       = "no_ip"
+	SNMPMoved       = "moved"
+	SNMPSecretLost  = "secret_lost"
+	SNMPNoIP        = "no_ip"
 )
 
 // The states of a device's SNMP (SnmpState in contract.ts).
@@ -1827,8 +1823,6 @@ func snmpMessage(reason, name string, ip netip.Addr, r snmpRow, extra string) st
 		return snmpLostText
 	case SNMPUnavailable:
 		return "SNMP reads cannot run now: " + extra + "."
-	case SNMPBusy:
-		return "SNMP reads are running for the scan window right now. Try again in a minute."
 	}
 	return reason
 }

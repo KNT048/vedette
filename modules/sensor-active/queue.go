@@ -25,10 +25,26 @@ import (
 // going on, and core's safety net failed it ("Waited 4 hours for the nmap scanner"). Nothing was sent.
 var ErrWaitedTooLong = errors.New("sensoractive: the scanner's queue did not reach the job in 4 hours")
 
+// ErrBoundEnded says the bound its caller gave an engine job (ScanExternalWithin, ScanExternalOnWithin, NucleiRequest.Timeout of
+// Service.RunNuclei) ended it after it had started: counted from when the engine was granted, never the time it waited in the queue.
+// It wraps context.DeadlineExceeded, so a caller that reads "the bound ran out" from it needs no other case.
+var ErrBoundEnded = fmt.Errorf("sensoractive: the job ran past the time its caller gave it: %w", context.DeadlineExceeded)
+
+// boundEnded is err as the caller of a job sees it: a job its bound ended (ctx is the job's run context, whose only deadline is that
+// bound) is ErrBoundEnded, whatever the job said.
+func boundEnded(ctx context.Context, err error) error {
+	if err != nil && errors.Is(ctx.Err(), context.DeadlineExceeded) {
+		return ErrBoundEnded
+	}
+	return err
+}
+
 // Lines of a run the lane keeps queued (admit).
 const (
-	whyOneSlot     = "The scan worker runs one job at a time; update Vedette's scan container to run a second"
-	whySameDevice  = "Waiting for “%s”: it is checking the same device"
+	whyOneSlot    = "The scan worker runs one job at a time; update Vedette's scan container to run a second"
+	whySameDevice = "Waiting for “%s”: it is checking the same device"
+	// boundEndedNote ends a job its caller's bound cut (ErrBoundEnded).
+	boundEndedNote = "Did not finish within the time the scan that asked for it gave it"
 	targetDevice   = "device:"
 	targetAddress  = "address:"
 	slotsLocalNmap = 2 // nmap on this box (no scan worker): each job is a process of its own
@@ -328,6 +344,23 @@ type queueNoteKey struct{}
 // checking the same device"), each time it changes. The caller shows it as the note of its own step that waits. note must be quick.
 func WithQueueNote(ctx context.Context, note func(line string)) context.Context {
 	return context.WithValue(ctx, queueNoteKey{}, note)
+}
+
+type grantNoteKey struct{}
+
+// WithGrantNote makes every engine job sensor-active queues for ctx's work call granted once its engine is granted to it (its run
+// starts, before anything is sent). A caller that shares one bound among several jobs counts each job's share from there, never the
+// time it waited in the queue. granted must be quick; it is called on the job's own goroutine.
+func WithGrantNote(ctx context.Context, granted func()) context.Context {
+	return context.WithValue(ctx, grantNoteKey{}, granted)
+}
+
+// Granted tells the note WithGrantNote set on ctx, if any, that the engine was granted to ctx's job. sensor-active calls it when a
+// queued job's run starts; a fake engine of a caller's test calls it the same way.
+func Granted(ctx context.Context) {
+	if fn, _ := ctx.Value(grantNoteKey{}).(func()); fn != nil {
+		fn()
+	}
 }
 
 // queueNoteOf is the note WithQueueNote set on ctx; nil when none.

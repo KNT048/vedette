@@ -379,19 +379,22 @@ func TestScanningRunNow(t *testing.T) {
 	if e := s.engine(page, "nmap-discovery"); e["state"] != "running" {
 		t.Fatalf("nmap-discovery state = %v", e["state"])
 	}
-	// a second run while the check goes on is queued behind it and says so (never refused); both are listed
+	// a second run a person asks for while the check goes on is never refused nor held behind it: it starts beside the check in the
+	// nmap lane's person slot, and both are listed as going on
 	code, again := run("admin", `{}`)
-	if prog, _ := again["progress"].(map[string]any); code != http.StatusAccepted || prog == nil || !strings.HasPrefix(fmt.Sprint(prog["message"]), "Queued behind “Check of ") ||
-		again["queued"] != true {
+	if code != http.StatusAccepted || again["id"] == nil {
 		t.Fatalf("a second run: %d %v", code, again)
 	}
+	eventually(t, "the sweep runs beside the check", func() bool {
+		return s.count(`SELECT count(DISTINCT slot) FROM core_run WHERE id IN (?, ?) AND status = 'running' AND slot IS NOT NULL`, out["id"], again["id"]) == 2
+	})
 	_, page = s.do("GET", "/scanning", "viewer", "")
 	queued := map[any]any{} // running[] says which runs go on and which wait
 	for _, x := range page["running"].([]any) {
 		queued[x.(map[string]any)["id"]] = x.(map[string]any)["queued"]
 	}
-	if len(queued) != 2 || queued[again["id"]] != true || queued[out["id"]] != false {
-		t.Fatalf("running with a queued sweep = %v, want the check going and the sweep queued", page["running"])
+	if len(queued) != 2 || queued[again["id"]] != false || queued[out["id"]] != false {
+		t.Fatalf("running with a person's sweep beside the check = %v, want both going", page["running"])
 	}
 	if s.count(`SELECT count(*) FROM core_audit WHERE action = 'scanning.run' AND target = ? AND detail LIKE 'check 192.168.10.20 (`+web+`) now%' AND user = 'admin@acme.example'`, out["id"]) != 1 {
 		t.Fatal("the run is not audited")
@@ -410,6 +413,9 @@ func TestScanningRunNow(t *testing.T) {
 		t.Fatal("the check the module's switch stopped went on")
 	}
 
+	// the sweep that ran beside the check started a moment ago; the gap between two sweeps a person starts (sensor-active INV-21) is
+	// not what the rest of this test is about
+	s.exec(`UPDATE core_run SET started_at = '2026-01-01T00:00:00.000Z' WHERE id = ?`, again["id"])
 	nm := newFakeNmap(t)
 	svc = inject(nm.path)
 	// Scan the LAN now: a sweep outside the window

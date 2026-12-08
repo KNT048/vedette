@@ -428,7 +428,7 @@ export const SnmpState = z.enum(['working', 'not_answering', 'waiting', 'not_set
   'working: the last read got an answer. not_answering: the last read got none, or an error (error says why). waiting: set up, not read yet (the next scan window reads it, or Check now). not_set_up: no SNMP settings on this device')
 export const SnmpReason = z.enum([
   'ok', 'no_answer', 'auth_failed', 'unknown_user', 'error',
-  'not_set_up', 'not_approved', 'out_of_scope', 'scanning_off', 'scope_not_confirmed', 'declared_by_hand', 'box', 'regular_scan_never', 'snmp_off', 'excluded', 'no_ip', 'moved', 'secret_lost', 'unavailable', 'busy',
+  'not_set_up', 'not_approved', 'out_of_scope', 'scanning_off', 'scope_not_confirmed', 'declared_by_hand', 'box', 'regular_scan_never', 'snmp_off', 'excluded', 'no_ip', 'moved', 'secret_lost', 'unavailable',
 ]).describe('ok, no_answer, auth_failed, unknown_user, error: what the device did. The others: why nothing was sent (the device or the box refuses it now)')
 export const SnmpAnswer = z.object({
   sys_descr: z.string(), sys_object_id: z.string(), sys_name: z.string().describe('What the device said, cleaned; empty when it has none'),

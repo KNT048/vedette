@@ -105,7 +105,8 @@ IDs are stable (code comments cite them); a retired ID is not reused.
 - **INV-29b** Exposure's step bounds (service identification `ServicesTimeout`/`FullServicesTimeout`, the templates, nmap's
   disruptive scripts `DisruptiveTimeout`) never count the wait in an engine's queue: the bound goes with the call (`StepBound` of
   its context) and the scanner counts it from when its engine is granted to the call; a call its bound ended is
-  `context.DeadlineExceeded` ("did not finish within ..."). OpenVAS's 90-minute cap starts once an earlier task of Vedette's has
+  `context.DeadlineExceeded` ("did not finish within ..."). While the call waits for its engine, the step that makes it shows the
+  queued job's line as its note ("Queued behind … (2nd in line)", `EngineWait`), cleared once the engine is granted. OpenVAS's 90-minute cap starts once an earlier task of Vedette's has
   let go (`runGreenbone`). `TestExposureDeadlinesStartWhenTheScannerIsGranted`.
 - **INV-18** Scan now returns 202 after the gate; the gate's errors stay synchronous.
 - **INV-37** Results are rows (`exp_host`, `exp_address`, `exp_service`, `exp_issue`), never a document per scan. What changed is

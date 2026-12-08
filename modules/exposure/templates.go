@@ -294,7 +294,7 @@ func (s *Service) runTemplates(ctx context.Context, st ScanTarget, ip netip.Addr
 	steps := stepsOf(ctx) // INV-30: each address the templates run on is a call of the nuclei step
 	steps.begin(StepNuclei, st.Mode.Full)
 	// The step's bound goes with the call: the scanner counts it from when nuclei is granted to it, never the wait in its queue.
-	res, err := s.cfg.Templates.ScanTemplates(withStepBound(ctx, bound), st, ip, jobs)
+	res, err := s.cfg.Templates.ScanTemplates(withStepBound(ctx, stepKeyNuclei, bound), st, ip, jobs)
 	reason, cause, notRan := whyNot(err)
 	switch {
 	case err == nil:

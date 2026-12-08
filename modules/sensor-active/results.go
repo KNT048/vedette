@@ -447,18 +447,14 @@ const (
 	// WhyFiltered: answered, but no port it was asked about did (every port "filtered": no response, or an ICMP error). nmap cannot
 	// tell a firewall that drops from a device or link that rate-limits or loses the probes, so the customer reads "scan incomplete
 	// (the device or a firewall dropped or slowed the probes)", never "filtered" as what the device does (kf-scan item 3).
-	WhyFiltered   = "filtered"
-	WhyNoVersion  = "no_version"        // open ports, but no service named its product and version, and no usable OS guess
-	WhyOSGuess    = "os_unconfirmed"    // only nmap's OS guess: recorded and shown, never matched until a person adds it
-	WhyOSUnsure   = "os_low_confidence" // as no_version, and nmap's OS guess was below minOSAccuracy
-	WhyOSNoPatch  = "os_no_patch_level" // the device named its Windows release (NTLM), not its monthly update level
-	WhyGentleOnly = "gentle_only"       // fragile: only the gentle scan ran (no -sV, no -O), which never records software
-	WhyTimedOut   = "timed_out"         // nmap's host timeout ended the scan before it printed ports
-	// WhyBusy was the answer when other nmap work kept the one slot.
-	//
-	// Deprecated: no longer returned; the identification waits for its turn in the nmap lane.
-	WhyBusy        = "busy"
-	WhyUnavailable = "unavailable" // nmap is not available (the worker in the scan container)
+	WhyFiltered    = "filtered"
+	WhyNoVersion   = "no_version"        // open ports, but no service named its product and version, and no usable OS guess
+	WhyOSGuess     = "os_unconfirmed"    // only nmap's OS guess: recorded and shown, never matched until a person adds it
+	WhyOSUnsure    = "os_low_confidence" // as no_version, and nmap's OS guess was below minOSAccuracy
+	WhyOSNoPatch   = "os_no_patch_level" // the device named its Windows release (NTLM), not its monthly update level
+	WhyGentleOnly  = "gentle_only"       // fragile: only the gentle scan ran (no -sV, no -O), which never records software
+	WhyTimedOut    = "timed_out"         // nmap's host timeout ended the scan before it printed ports
+	WhyUnavailable = "unavailable"       // nmap is not available (the worker in the scan container)
 )
 
 // maxFound bounds the lines of Identification.Found.

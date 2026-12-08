@@ -180,3 +180,43 @@ func TestFeedSyncMakesTheScanWaitNotRefuse(t *testing.T) {
 		}
 	})
 }
+
+// linedServices is a ServiceScanner whose call waits in nmap's queue as sensor-active's lane does: it shows the line of its queued job
+// (EngineWait), then is granted; read is the note of the port step at each of the two moments.
+type linedServices struct {
+	fakeServices
+	e            *env
+	line         string
+	queued, gone string
+}
+
+func (q *linedServices) ScanServices(ctx context.Context, t ScanTarget, ip netip.Addr) (ServiceScan, error) {
+	note := func() string { return noteOf(stepOf(q.e.t, q.e.runDetail(q.e.ctx(), RunIDOf(ctx)), stepNamePortsDeep)) }
+	queued, granted := EngineWait(ctx)
+	queued(q.line)
+	time.Sleep(2 * liveEvery)
+	q.queued = note()
+	granted()
+	time.Sleep(2 * liveEvery)
+	q.gone = note()
+	return q.fakeServices.ScanServices(ctx, t, ip)
+}
+
+// While an engine call waits in its engine's queue, the step that makes it shows the queued job's line (its place in line), and the
+// line goes once the engine is granted (testing/synctest).
+func TestAWaitingEngineCallShowsItsPlaceInLineOnItsStep(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		e := stepsEnv(t)
+		if _, err := e.svc.SetGreenbone(e.ctx(), "admin@acme.example", false); err != nil {
+			t.Fatal(err)
+		}
+		line := "Queued behind “LAN sweep of 10.20.0.0/24” and 1 run queued before it (2nd in line); it starts in about 4 minutes"
+		sv := &linedServices{fakeServices: *e.svc.cfg.Services.(*fakeServices), e: e, line: line}
+		e.svc.cfg.Services = sv
+		e.scanIP(gbOpen())
+		if sv.queued != line || sv.gone == line {
+			t.Fatalf("the port step's note while queued %q, once granted %q", sv.queued, sv.gone)
+		}
+	})
+}

@@ -74,7 +74,7 @@ func scanService(d deps) *scan.Service {
 	}
 	cfg.KEV = scanKEV{feedsKEV{&d}} // the catch-up of new_kev the bus did not bring (S4b)
 	if d.SensorDispatcher != nil {  // S5: the worker in the scan container, over the sensor link, against the pack of its image
-		cfg.Engine, cfg.Pack = scanEngine{d.SensorDispatcher}, safePack()
+		cfg.Engine, cfg.Pack = scanEngine{ready: d.SensorDispatcher, run: queuedNuclei(d)}, safePack()
 		cfg.Identify = scanIdentify{d} // Scan now identifies each device with sensor-active's nmap scan first
 	}
 	svc, err := scan.NewService(cfg)
@@ -292,7 +292,8 @@ func (i scanIdentify) Identify(ctx context.Context, assetID string) (scan.Identi
 	if err != nil {
 		return scan.Identification{}, err
 	}
-	got, err := svc.IdentifyDevice(ctx, assetID)
+	queued, granted := scan.EngineWait(ctx) // the device step shows the identification's place in nmap's queue
+	got, err := svc.IdentifyDevice(sensoractive.WithGrantNote(sensoractive.WithQueueNote(ctx, queued), granted), assetID)
 	switch {
 	case errors.Is(err, sensoractive.ErrStopped) && ctx.Err() != nil: // the run's context: the person's Stop now, or the run's end
 		return scan.Identification{}, scan.ErrIdentifyStopped
@@ -300,6 +301,8 @@ func (i scanIdentify) Identify(ctx context.Context, assetID string) (scan.Identi
 		return scan.Identification{}, scan.ErrIdentifyInterrupted
 	case errors.Is(err, sensoractive.ErrNotFound):
 		return scan.Identification{Why: scan.ReasonGone}, nil
+	case errors.Is(err, sensoractive.ErrWaitedTooLong):
+		return scan.Identification{}, fmt.Errorf("%w: %w", scan.ErrWaitedTooLong, err)
 	case err != nil:
 		return scan.Identification{}, err
 	}
@@ -369,22 +372,49 @@ func (k scanKEV) NewKEVSince(ctx context.Context, at time.Time, cve string, limi
 	return out, nil
 }
 
-// scanEngine is the scan container's worker as scan sees it (scan.Engine, S5): the Dispatcher of sensor-active, over the
-// sensor protocol. A run goes out as template ids of the pack core planned with; the Dispatcher checks the
-// grammar again, refuses a job planned for another pack before anything is sent, and parses nuclei's lines
-// fail closed. "Cannot run any job now" (the worker gone or not ready, another pack, a pack that failed its integrity
-// check) is handed to scan as scan.ErrEngineDown, so the run stops with the Dispatcher's message.
-type scanEngine struct{ d sensoractive.Scanner }
+// scanEngine is the scan container's worker as scan sees it (scan.Engine, S5): sensor-active's Service.RunNuclei, whose job is a
+// template_scan run of the nuclei lane that waits its turn there (behind a person's scans, never refused) before the Dispatcher
+// hands it to the worker over the sensor protocol; the job's Timeout (scan's device timeout) counts from then, and the device step's
+// note shows the job's place in line while it waits (scan.EngineWait). A run goes out as template ids of the pack core planned with;
+// the Dispatcher checks the grammar again, refuses a job planned for another pack before anything is sent, and parses nuclei's lines
+// fail closed. "Cannot run any job now" (the worker gone or not ready, another pack, a pack that failed its integrity check, Active
+// discovery turned off) is handed to scan as scan.ErrEngineDown, so the run stops with that message; a job that waited 4 hours is
+// scan.ErrWaitedTooLong.
+type scanEngine struct {
+	ready interface {
+		Ready(ctx context.Context) error
+	}
+	run func(ctx context.Context, r sensoractive.NucleiRequest) (nucleiout.Outcome, error)
+}
 
-func (e scanEngine) Ready(ctx context.Context) error { return e.d.Ready(ctx) }
+func (e scanEngine) Ready(ctx context.Context) error { return e.ready.Ready(ctx) }
 
 func (e scanEngine) Run(ctx context.Context, j scan.Job) (nucleiout.Outcome, error) {
-	res, err := e.d.RunNuclei(ctx, sensoractive.NucleiRequest{PackVersion: j.PackVersion, PackSHA256: j.PackSHA256, Templates: j.IDs,
-		Targets: j.Targets, Rate: j.Rate, MaxHostErrors: j.MaxHostErrors})
-	if errors.Is(err, sensoractive.ErrScannerUnavailable) || errors.Is(err, sensoractive.ErrPackMismatch) || errors.Is(err, sensoractive.ErrPackInvalid) {
+	queued, granted := scan.EngineWait(ctx)
+	ctx = sensoractive.WithGrantNote(sensoractive.WithQueueNote(ctx, queued), granted)
+	res, err := e.run(ctx, sensoractive.NucleiRequest{PackVersion: j.PackVersion, PackSHA256: j.PackSHA256, Templates: j.IDs,
+		Targets: j.Targets, Rate: j.Rate, MaxHostErrors: j.MaxHostErrors, Timeout: j.Timeout})
+	switch {
+	case err == nil, ctx.Err() != nil:
+	case errors.Is(err, sensoractive.ErrWaitedTooLong):
+		return nucleiout.Outcome{}, fmt.Errorf("%w: %w", scan.ErrWaitedTooLong, err)
+	case errors.Is(err, sensoractive.ErrScannerUnavailable), errors.Is(err, sensoractive.ErrPackMismatch), errors.Is(err, sensoractive.ErrPackInvalid),
+		errors.Is(err, sensoractive.ErrStopped):
 		return nucleiout.Outcome{}, fmt.Errorf("%w: %w", scan.ErrEngineDown, err)
 	}
 	return res, err
+}
+
+// queuedNuclei is sensor-active's Service.RunNuclei, looked up at each call: scanService and sensorActiveService are built in either
+// order.
+func queuedNuclei(d deps) func(ctx context.Context, r sensoractive.NucleiRequest) (nucleiout.Outcome, error) {
+	return func(ctx context.Context, r sensoractive.NucleiRequest) (nucleiout.Outcome, error) {
+		svc, err := sensorActiveService(ctx, d) // built once per database; it keeps ctx's values, never its end
+		if err != nil {
+			return nucleiout.Outcome{}, err
+		}
+		return svc.RunNuclei(ctx, r)
+	}
 }
 
 // scanRunner is the scan module's exposure.Runner (exposure INV-12, scan INV-12): the surface scan of modules/scan/surface,

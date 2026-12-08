@@ -144,7 +144,7 @@ func (s *Service) disruptiveStep(ctx context.Context, x *corerun.Exec, ex *scanE
 			continue
 		}
 		// The step's bound goes with the call: the scanner counts it from when nmap is granted to it, never the wait in its queue.
-		res, err := ds.ScanDisruptive(withStepBound(ctx, DisruptiveTimeout), a.st, a.ip, ports)
+		res, err := ds.ScanDisruptive(withStepBound(ctx, stepKeyDisruptive, DisruptiveTimeout), a.st, a.ip, ports)
 		slow := errors.Is(err, context.DeadlineExceeded)
 		reason, cause, notRan := whyNot(err)
 		switch {

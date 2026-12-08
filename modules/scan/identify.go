@@ -99,7 +99,8 @@ func (s *Service) withShownOS(ctx context.Context, runs []RunView) {
 // maxFoundLines bounds IdentRow.Found (contract.ts: at most 20).
 const maxFoundLines = 20
 
-// identNote is the note of each reason (contract.ts IdentReason), and of a device that was identified ("").
+// identNote is the note of each reason (contract.ts IdentReason), and of a device that was identified (""). busy is only in runs made
+// before identification waited for its turn in nmap's queue: it is never given now.
 var identNote = map[string]string{
 	"":                    "Recorded on the device page. Software with a version is compared with the CISA list of exploited flaws; an operating system nmap only guessed is not, until you add it with its version there.",
 	"os_unconfirmed":      "nmap only guessed the operating system and no service gave a version, so nothing is compared with the CISA list yet: a guess would flag every flaw of that system. Add the operating system and its version on the device page to check it.",
@@ -143,6 +144,7 @@ func identReason(why string) string {
 const (
 	noteIdentStopped     = "Stopped while this device was being identified: nothing new was recorded."
 	noteIdentInterrupted = "The device, the discovery settings or Active discovery changed while it was being identified, so it was stopped and this device was not checked in this scan. Scan it again."
+	noteIdentWaited      = "The network scanner did not get to this device in 4 hours of other scans, so it was not identified; what was already known was checked. Scan it again."
 )
 
 // identRow is the row of d for a reason ("" when software was recorded).
@@ -189,6 +191,10 @@ func (s *Service) identify(ctx context.Context, d Device) (row IdentRow, end str
 		r := identRow(d, nil, "not_scanned")
 		r.Note = noteIdentInterrupted
 		return r, "skip"
+	case errors.Is(err, ErrWaitedTooLong): // nmap never got to it: what is known is checked, and the device's step says so
+		r := identRow(d, nil, "not_scanned")
+		r.Note = noteIdentWaited
+		return r, ""
 	case err != nil:
 		s.cfg.Log.ErrorContext(ctx, "scan: identifying a device failed", "asset", d.ID, "error", err)
 		return identRow(d, nil, "unavailable"), ""

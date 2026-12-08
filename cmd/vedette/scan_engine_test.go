@@ -203,7 +203,7 @@ func startS5(t *testing.T, body string, corePack func([]byte) []byte) *s5Env {
 		t.Fatal(err)
 	}
 	svc, err := scan.NewService(scan.Config{DB: db, Audit: audit.New(nil), Inventory: inv, Findings: fs, Log: log, Pack: ix, Runs: runs,
-		Engine: orderEngine{Engine: scanEngine{d}, t: t, db: db, inv: inv}})
+		Engine: orderEngine{Engine: scanEngine{ready: d, run: d.RunNuclei}, t: t, db: db, inv: inv}}) // the wire; the queue is sensor-active's
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -245,7 +245,7 @@ func (e *s5Env) scanToEnd(t *testing.T) scan.RunView {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got.Status != "running" && got.Status != "stopping" {
+		if got.Status != "queued" && got.Status != "running" && got.Status != "stopping" {
 			return got
 		}
 		if time.Now().After(deadline) {

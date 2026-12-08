@@ -254,14 +254,40 @@ const (
 	FullListLimit       = 30 * time.Minute
 )
 
-// stepBoundKey carries the bound of an engine call (withStepBound).
-type stepBoundKey struct{}
+// stepBoundKey carries the bound of an engine call (withStepBound); engineStepKey the step that makes it.
+type (
+	stepBoundKey  struct{}
+	engineStepKey struct{}
+)
 
-// withStepBound gives the engine calls made with ctx the bound of their step, d. The scanner applies it from the moment its engine is
-// granted to the call: a wait in the engine's queue behind other scans does not count, so exposure never cuts the call itself. A call
-// its bound ended returns context.DeadlineExceeded while ctx goes on.
-func withStepBound(ctx context.Context, d time.Duration) context.Context {
-	return context.WithValue(ctx, stepBoundKey{}, d)
+// withStepBound gives the engine calls made with ctx the bound of their step key, d. The scanner applies it from the moment its engine
+// is granted to the call: a wait in the engine's queue behind other scans does not count, so exposure never cuts the call itself. A
+// call its bound ended returns context.DeadlineExceeded while ctx goes on. While the call waits for its engine, the step shows why
+// (EngineWait).
+func withStepBound(ctx context.Context, key string, d time.Duration) context.Context {
+	return context.WithValue(context.WithValue(ctx, stepBoundKey{}, d), engineStepKey{}, key)
+}
+
+// EngineWait is how an engine call made with ctx shows its wait for its engine on the step that makes it: queued sets the step's
+// note to the line of the queued job (its place in line, or what keeps it), granted clears it once the engine runs the job (its
+// own progress reports take over from there). Both are quick, and do nothing outside a scan's step.
+func EngineWait(ctx context.Context) (queued func(line string), granted func()) {
+	say := func(string) {}
+	if rs := runStepsOf(ctx); rs != nil {
+		key, _ := ctx.Value(engineStepKey{}).(string)
+		if key != "" {
+			say = func(note string) {
+				k := key
+				if k == stepKeyPorts && rs.state(stepKeyServices) == corerun.Running { // the deep scan's run on open ports
+					k = stepKeyServices
+				}
+				rs.say(k, note)
+			}
+		}
+	} else if a, ok := ctx.Value(addressStepKey{}).(addressSink); ok { // the step of one of a domain's addresses
+		say = func(note string) { a.rs.say(a.key, note) }
+	}
+	return say, func() { say("") }
 }
 
 // StepBound is the bound of the engine call ctx carries (withStepBound), counted from when the engine is granted to the call; ok
@@ -421,7 +447,7 @@ func (s *Service) identifyIP(ctx context.Context, st ScanTarget, ip netip.Addr, 
 	}
 	rs.start(ctx, stepKeyPorts)
 	// The step's bound goes with the call: the scanner counts it from when nmap is granted to it, never the wait in nmap's queue.
-	res, split, err := s.scanServices(withStepBound(ctx, limit), st, ip, c.Ports)
+	res, split, err := s.scanServices(withStepBound(ctx, stepKeyPorts, limit), st, ip, c.Ports)
 	if split {
 		gaveUp = fmt.Sprintf(notDeepGaveUpSplit, int(FullPortsLimit/time.Minute), int(FullListLimit/time.Minute))
 	}

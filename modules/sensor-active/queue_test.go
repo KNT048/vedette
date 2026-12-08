@@ -2,6 +2,7 @@ package sensoractive_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/netip"
 	"os"
@@ -228,7 +229,7 @@ func TestASecondCheckOfTheSameDeviceWaits(t *testing.T) {
 	if err := <-bg; err != nil {
 		t.Fatalf("the background check: %v", err)
 	}
-	if r := <-ident; r.err != nil || r.got.Why == sa.WhyBusy {
+	if r := <-ident; r.err != nil || r.got.Why == "busy" {
 		t.Fatalf("the person's identification: %+v, %v", r.got, r.err)
 	}
 	if r := waitRun(t, e, person.ID, run.Done, run.Partial, run.Failed, run.Stopped); r.Status != run.Done {
@@ -332,7 +333,7 @@ func TestIdentifyDeviceNeverAnswersBusy(t *testing.T) {
 		}
 		close(p.release)
 		r := <-ident
-		if r.err != nil || r.got.Why == sa.WhyBusy || time.Since(start) < 10*time.Minute {
+		if r.err != nil || r.got.Why == "busy" || time.Since(start) < 10*time.Minute {
 			t.Fatalf("the identification: %+v, %v after %s", r.got, r.err, time.Since(start))
 		}
 		if err := <-bg; err != nil {
@@ -516,7 +517,7 @@ func TestSNMPCheckNowWaitsForTheRound(t *testing.T) {
 	})
 	close(goOn)
 	c := <-check
-	if c.err != nil || !c.res.OK || c.res.Reason == sa.SNMPBusy {
+	if c.err != nil || !c.res.OK || c.res.Reason == "busy" {
 		t.Fatalf("the Check now: %+v, %v", c.res, c.err)
 	}
 	if err := <-tick; err != nil {
@@ -687,4 +688,36 @@ func settled(t *testing.T, m *run.Manager, id string) run.Run {
 	}
 	r, _ := m.Read(t.Context(), id)
 	return r
+}
+
+// The bound a caller gives an engine job counts from when the engine is granted to it (its grant note says when), and a job the
+// bound ends says so as a deadline (ErrBoundEnded, a context.DeadlineExceeded), never as a stop of the module, so the caller can
+// say "did not finish within ..." (testing/synctest).
+func TestABoundThatEndsAJobIsADeadlineFromTheGrant(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		p := probeFunc(func(ctx context.Context, _ []string) (sa.Output, error) {
+			<-ctx.Done() // a run that never finishes by itself
+			return sa.Output{}, ctx.Err()
+		})
+		bound := nmapargv.FullHostTimeout + 5*time.Minute
+		type result struct {
+			err     error
+			granted int
+			ran     time.Duration
+		}
+		got := make(chan result, 1)
+		_, m := queueEnv(t, p, 0, func(ctx context.Context, svc *sa.Service) error {
+			var at time.Time
+			n := 0
+			ctx = sa.WithGrantNote(ctx, func() { at, n = time.Now(), n+1 })
+			_, err := svc.ScanExternalWithin(ctx, boxIP, nmapargv.ExternalFull, sa.WideSettings(), bound)
+			got <- result{err, n, time.Since(at)}
+			return nil
+		})
+		personsScan(t, m)
+		r := <-got
+		if !errors.Is(r.err, sa.ErrBoundEnded) || !errors.Is(r.err, context.DeadlineExceeded) || r.granted != 1 || r.ran > bound+time.Second { // the second: the hand-over of its end
+			t.Fatalf("err %v, granted %d times, ran %s of its %s", r.err, r.granted, r.ran, bound)
+		}
+	})
 }

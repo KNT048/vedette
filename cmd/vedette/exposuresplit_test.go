@@ -25,9 +25,11 @@ func TestExposureDeepScanRunsInTwoRuns(t *testing.T) {
 	}
 	var calls []call
 	answer := sensoractive.External{Services: []sensoractive.ExternalService{{Port: 22}, {Port: 443}}, Ports: 65534, Refused: true}
-	sc := exposureServiceScan{scanOn: func(ctx context.Context, _ netip.Addr, k nmapargv.Kind, ports []int, set sensoractive.DeepSettings) (sensoractive.External, error) {
-		d, _ := ctx.Deadline()
-		calls = append(calls, call{k, slices.Clone(ports), set, time.Until(d)})
+	sc := exposureServiceScan{scanOn: func(ctx context.Context, _ netip.Addr, k nmapargv.Kind, ports []int, set sensoractive.DeepSettings, bound time.Duration) (sensoractive.External, error) {
+		if _, has := ctx.Deadline(); has { // the bound goes to sensor-active, which counts it from when nmap is granted
+			t.Errorf("run %s with a deadline", k.Name())
+		}
+		calls = append(calls, call{k, slices.Clone(ports), set, bound})
 		return answer, nil
 	}}
 	target := exposure.ScanTarget{Mode: exposure.ScanMode{Full: true}, SkipPorts: []int{25}, Gentle: true}
@@ -50,7 +52,7 @@ func TestExposureDeepScanRunsInTwoRuns(t *testing.T) {
 		sc exposureServiceScan
 		t  exposure.ScanTarget
 	}{
-		"a worker that runs one run": {exposureServiceScan{scanOn: func(context.Context, netip.Addr, nmapargv.Kind, []int, sensoractive.DeepSettings) (sensoractive.External, error) {
+		"a worker that runs one run": {exposureServiceScan{scanOn: func(context.Context, netip.Addr, nmapargv.Kind, []int, sensoractive.DeepSettings, time.Duration) (sensoractive.External, error) {
 			return sensoractive.External{}, sensoractive.ErrFullPortsUnsupported
 		}}, target},
 		"no two-run scanner": {exposureServiceScan{}, target},

@@ -160318,7 +160318,6 @@ const (
 	InventoryGetInventorySnmpDevicesIDOKBlockedReasonMoved             InventoryGetInventorySnmpDevicesIDOKBlockedReason = "moved"
 	InventoryGetInventorySnmpDevicesIDOKBlockedReasonSecretLost        InventoryGetInventorySnmpDevicesIDOKBlockedReason = "secret_lost"
 	InventoryGetInventorySnmpDevicesIDOKBlockedReasonUnavailable       InventoryGetInventorySnmpDevicesIDOKBlockedReason = "unavailable"
-	InventoryGetInventorySnmpDevicesIDOKBlockedReasonBusy              InventoryGetInventorySnmpDevicesIDOKBlockedReason = "busy"
 )
 
 // AllValues returns all InventoryGetInventorySnmpDevicesIDOKBlockedReason values.
@@ -160343,7 +160342,6 @@ func (InventoryGetInventorySnmpDevicesIDOKBlockedReason) AllValues() []Inventory
 		InventoryGetInventorySnmpDevicesIDOKBlockedReasonMoved,
 		InventoryGetInventorySnmpDevicesIDOKBlockedReasonSecretLost,
 		InventoryGetInventorySnmpDevicesIDOKBlockedReasonUnavailable,
-		InventoryGetInventorySnmpDevicesIDOKBlockedReasonBusy,
 	}
 }
 
@@ -160387,8 +160385,6 @@ func (s InventoryGetInventorySnmpDevicesIDOKBlockedReason) MarshalText() ([]byte
 	case InventoryGetInventorySnmpDevicesIDOKBlockedReasonSecretLost:
 		return []byte(s), nil
 	case InventoryGetInventorySnmpDevicesIDOKBlockedReasonUnavailable:
-		return []byte(s), nil
-	case InventoryGetInventorySnmpDevicesIDOKBlockedReasonBusy:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -160455,9 +160451,6 @@ func (s *InventoryGetInventorySnmpDevicesIDOKBlockedReason) UnmarshalText(data [
 	case InventoryGetInventorySnmpDevicesIDOKBlockedReasonUnavailable:
 		*s = InventoryGetInventorySnmpDevicesIDOKBlockedReasonUnavailable
 		return nil
-	case InventoryGetInventorySnmpDevicesIDOKBlockedReasonBusy:
-		*s = InventoryGetInventorySnmpDevicesIDOKBlockedReasonBusy
-		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
@@ -160487,7 +160480,6 @@ const (
 	InventoryGetInventorySnmpDevicesIDOKLastReasonMoved             InventoryGetInventorySnmpDevicesIDOKLastReason = "moved"
 	InventoryGetInventorySnmpDevicesIDOKLastReasonSecretLost        InventoryGetInventorySnmpDevicesIDOKLastReason = "secret_lost"
 	InventoryGetInventorySnmpDevicesIDOKLastReasonUnavailable       InventoryGetInventorySnmpDevicesIDOKLastReason = "unavailable"
-	InventoryGetInventorySnmpDevicesIDOKLastReasonBusy              InventoryGetInventorySnmpDevicesIDOKLastReason = "busy"
 )
 
 // AllValues returns all InventoryGetInventorySnmpDevicesIDOKLastReason values.
@@ -160512,7 +160504,6 @@ func (InventoryGetInventorySnmpDevicesIDOKLastReason) AllValues() []InventoryGet
 		InventoryGetInventorySnmpDevicesIDOKLastReasonMoved,
 		InventoryGetInventorySnmpDevicesIDOKLastReasonSecretLost,
 		InventoryGetInventorySnmpDevicesIDOKLastReasonUnavailable,
-		InventoryGetInventorySnmpDevicesIDOKLastReasonBusy,
 	}
 }
 
@@ -160556,8 +160547,6 @@ func (s InventoryGetInventorySnmpDevicesIDOKLastReason) MarshalText() ([]byte, e
 	case InventoryGetInventorySnmpDevicesIDOKLastReasonSecretLost:
 		return []byte(s), nil
 	case InventoryGetInventorySnmpDevicesIDOKLastReasonUnavailable:
-		return []byte(s), nil
-	case InventoryGetInventorySnmpDevicesIDOKLastReasonBusy:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -160623,9 +160612,6 @@ func (s *InventoryGetInventorySnmpDevicesIDOKLastReason) UnmarshalText(data []by
 		return nil
 	case InventoryGetInventorySnmpDevicesIDOKLastReasonUnavailable:
 		*s = InventoryGetInventorySnmpDevicesIDOKLastReasonUnavailable
-		return nil
-	case InventoryGetInventorySnmpDevicesIDOKLastReasonBusy:
-		*s = InventoryGetInventorySnmpDevicesIDOKLastReasonBusy
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -160995,7 +160981,6 @@ const (
 	InventoryGetInventorySnmpOKDevicesItemBlockedReasonMoved             InventoryGetInventorySnmpOKDevicesItemBlockedReason = "moved"
 	InventoryGetInventorySnmpOKDevicesItemBlockedReasonSecretLost        InventoryGetInventorySnmpOKDevicesItemBlockedReason = "secret_lost"
 	InventoryGetInventorySnmpOKDevicesItemBlockedReasonUnavailable       InventoryGetInventorySnmpOKDevicesItemBlockedReason = "unavailable"
-	InventoryGetInventorySnmpOKDevicesItemBlockedReasonBusy              InventoryGetInventorySnmpOKDevicesItemBlockedReason = "busy"
 )
 
 // AllValues returns all InventoryGetInventorySnmpOKDevicesItemBlockedReason values.
@@ -161020,7 +161005,6 @@ func (InventoryGetInventorySnmpOKDevicesItemBlockedReason) AllValues() []Invento
 		InventoryGetInventorySnmpOKDevicesItemBlockedReasonMoved,
 		InventoryGetInventorySnmpOKDevicesItemBlockedReasonSecretLost,
 		InventoryGetInventorySnmpOKDevicesItemBlockedReasonUnavailable,
-		InventoryGetInventorySnmpOKDevicesItemBlockedReasonBusy,
 	}
 }
 
@@ -161064,8 +161048,6 @@ func (s InventoryGetInventorySnmpOKDevicesItemBlockedReason) MarshalText() ([]by
 	case InventoryGetInventorySnmpOKDevicesItemBlockedReasonSecretLost:
 		return []byte(s), nil
 	case InventoryGetInventorySnmpOKDevicesItemBlockedReasonUnavailable:
-		return []byte(s), nil
-	case InventoryGetInventorySnmpOKDevicesItemBlockedReasonBusy:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -161131,9 +161113,6 @@ func (s *InventoryGetInventorySnmpOKDevicesItemBlockedReason) UnmarshalText(data
 		return nil
 	case InventoryGetInventorySnmpOKDevicesItemBlockedReasonUnavailable:
 		*s = InventoryGetInventorySnmpOKDevicesItemBlockedReasonUnavailable
-		return nil
-	case InventoryGetInventorySnmpOKDevicesItemBlockedReasonBusy:
-		*s = InventoryGetInventorySnmpOKDevicesItemBlockedReasonBusy
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -166149,7 +166128,6 @@ const (
 	InventoryPostInventorySnmpDevicesIDCheckOKReasonMoved             InventoryPostInventorySnmpDevicesIDCheckOKReason = "moved"
 	InventoryPostInventorySnmpDevicesIDCheckOKReasonSecretLost        InventoryPostInventorySnmpDevicesIDCheckOKReason = "secret_lost"
 	InventoryPostInventorySnmpDevicesIDCheckOKReasonUnavailable       InventoryPostInventorySnmpDevicesIDCheckOKReason = "unavailable"
-	InventoryPostInventorySnmpDevicesIDCheckOKReasonBusy              InventoryPostInventorySnmpDevicesIDCheckOKReason = "busy"
 )
 
 // AllValues returns all InventoryPostInventorySnmpDevicesIDCheckOKReason values.
@@ -166174,7 +166152,6 @@ func (InventoryPostInventorySnmpDevicesIDCheckOKReason) AllValues() []InventoryP
 		InventoryPostInventorySnmpDevicesIDCheckOKReasonMoved,
 		InventoryPostInventorySnmpDevicesIDCheckOKReasonSecretLost,
 		InventoryPostInventorySnmpDevicesIDCheckOKReasonUnavailable,
-		InventoryPostInventorySnmpDevicesIDCheckOKReasonBusy,
 	}
 }
 
@@ -166218,8 +166195,6 @@ func (s InventoryPostInventorySnmpDevicesIDCheckOKReason) MarshalText() ([]byte,
 	case InventoryPostInventorySnmpDevicesIDCheckOKReasonSecretLost:
 		return []byte(s), nil
 	case InventoryPostInventorySnmpDevicesIDCheckOKReasonUnavailable:
-		return []byte(s), nil
-	case InventoryPostInventorySnmpDevicesIDCheckOKReasonBusy:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -166285,9 +166260,6 @@ func (s *InventoryPostInventorySnmpDevicesIDCheckOKReason) UnmarshalText(data []
 		return nil
 	case InventoryPostInventorySnmpDevicesIDCheckOKReasonUnavailable:
 		*s = InventoryPostInventorySnmpDevicesIDCheckOKReasonUnavailable
-		return nil
-	case InventoryPostInventorySnmpDevicesIDCheckOKReasonBusy:
-		*s = InventoryPostInventorySnmpDevicesIDCheckOKReasonBusy
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -166758,7 +166730,6 @@ const (
 	InventoryPostInventorySnmpDevicesIDCheckOKSnmpBlockedReasonMoved             InventoryPostInventorySnmpDevicesIDCheckOKSnmpBlockedReason = "moved"
 	InventoryPostInventorySnmpDevicesIDCheckOKSnmpBlockedReasonSecretLost        InventoryPostInventorySnmpDevicesIDCheckOKSnmpBlockedReason = "secret_lost"
 	InventoryPostInventorySnmpDevicesIDCheckOKSnmpBlockedReasonUnavailable       InventoryPostInventorySnmpDevicesIDCheckOKSnmpBlockedReason = "unavailable"
-	InventoryPostInventorySnmpDevicesIDCheckOKSnmpBlockedReasonBusy              InventoryPostInventorySnmpDevicesIDCheckOKSnmpBlockedReason = "busy"
 )
 
 // AllValues returns all InventoryPostInventorySnmpDevicesIDCheckOKSnmpBlockedReason values.
@@ -166783,7 +166754,6 @@ func (InventoryPostInventorySnmpDevicesIDCheckOKSnmpBlockedReason) AllValues() [
 		InventoryPostInventorySnmpDevicesIDCheckOKSnmpBlockedReasonMoved,
 		InventoryPostInventorySnmpDevicesIDCheckOKSnmpBlockedReasonSecretLost,
 		InventoryPostInventorySnmpDevicesIDCheckOKSnmpBlockedReasonUnavailable,
-		InventoryPostInventorySnmpDevicesIDCheckOKSnmpBlockedReasonBusy,
 	}
 }
 
@@ -166827,8 +166797,6 @@ func (s InventoryPostInventorySnmpDevicesIDCheckOKSnmpBlockedReason) MarshalText
 	case InventoryPostInventorySnmpDevicesIDCheckOKSnmpBlockedReasonSecretLost:
 		return []byte(s), nil
 	case InventoryPostInventorySnmpDevicesIDCheckOKSnmpBlockedReasonUnavailable:
-		return []byte(s), nil
-	case InventoryPostInventorySnmpDevicesIDCheckOKSnmpBlockedReasonBusy:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -166895,9 +166863,6 @@ func (s *InventoryPostInventorySnmpDevicesIDCheckOKSnmpBlockedReason) UnmarshalT
 	case InventoryPostInventorySnmpDevicesIDCheckOKSnmpBlockedReasonUnavailable:
 		*s = InventoryPostInventorySnmpDevicesIDCheckOKSnmpBlockedReasonUnavailable
 		return nil
-	case InventoryPostInventorySnmpDevicesIDCheckOKSnmpBlockedReasonBusy:
-		*s = InventoryPostInventorySnmpDevicesIDCheckOKSnmpBlockedReasonBusy
-		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
@@ -166927,7 +166892,6 @@ const (
 	InventoryPostInventorySnmpDevicesIDCheckOKSnmpLastReasonMoved             InventoryPostInventorySnmpDevicesIDCheckOKSnmpLastReason = "moved"
 	InventoryPostInventorySnmpDevicesIDCheckOKSnmpLastReasonSecretLost        InventoryPostInventorySnmpDevicesIDCheckOKSnmpLastReason = "secret_lost"
 	InventoryPostInventorySnmpDevicesIDCheckOKSnmpLastReasonUnavailable       InventoryPostInventorySnmpDevicesIDCheckOKSnmpLastReason = "unavailable"
-	InventoryPostInventorySnmpDevicesIDCheckOKSnmpLastReasonBusy              InventoryPostInventorySnmpDevicesIDCheckOKSnmpLastReason = "busy"
 )
 
 // AllValues returns all InventoryPostInventorySnmpDevicesIDCheckOKSnmpLastReason values.
@@ -166952,7 +166916,6 @@ func (InventoryPostInventorySnmpDevicesIDCheckOKSnmpLastReason) AllValues() []In
 		InventoryPostInventorySnmpDevicesIDCheckOKSnmpLastReasonMoved,
 		InventoryPostInventorySnmpDevicesIDCheckOKSnmpLastReasonSecretLost,
 		InventoryPostInventorySnmpDevicesIDCheckOKSnmpLastReasonUnavailable,
-		InventoryPostInventorySnmpDevicesIDCheckOKSnmpLastReasonBusy,
 	}
 }
 
@@ -166996,8 +166959,6 @@ func (s InventoryPostInventorySnmpDevicesIDCheckOKSnmpLastReason) MarshalText() 
 	case InventoryPostInventorySnmpDevicesIDCheckOKSnmpLastReasonSecretLost:
 		return []byte(s), nil
 	case InventoryPostInventorySnmpDevicesIDCheckOKSnmpLastReasonUnavailable:
-		return []byte(s), nil
-	case InventoryPostInventorySnmpDevicesIDCheckOKSnmpLastReasonBusy:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -167063,9 +167024,6 @@ func (s *InventoryPostInventorySnmpDevicesIDCheckOKSnmpLastReason) UnmarshalText
 		return nil
 	case InventoryPostInventorySnmpDevicesIDCheckOKSnmpLastReasonUnavailable:
 		*s = InventoryPostInventorySnmpDevicesIDCheckOKSnmpLastReasonUnavailable
-		return nil
-	case InventoryPostInventorySnmpDevicesIDCheckOKSnmpLastReasonBusy:
-		*s = InventoryPostInventorySnmpDevicesIDCheckOKSnmpLastReasonBusy
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -169089,7 +169047,6 @@ const (
 	InventoryPutInventorySnmpDevicesIDOKBlockedReasonMoved             InventoryPutInventorySnmpDevicesIDOKBlockedReason = "moved"
 	InventoryPutInventorySnmpDevicesIDOKBlockedReasonSecretLost        InventoryPutInventorySnmpDevicesIDOKBlockedReason = "secret_lost"
 	InventoryPutInventorySnmpDevicesIDOKBlockedReasonUnavailable       InventoryPutInventorySnmpDevicesIDOKBlockedReason = "unavailable"
-	InventoryPutInventorySnmpDevicesIDOKBlockedReasonBusy              InventoryPutInventorySnmpDevicesIDOKBlockedReason = "busy"
 )
 
 // AllValues returns all InventoryPutInventorySnmpDevicesIDOKBlockedReason values.
@@ -169114,7 +169071,6 @@ func (InventoryPutInventorySnmpDevicesIDOKBlockedReason) AllValues() []Inventory
 		InventoryPutInventorySnmpDevicesIDOKBlockedReasonMoved,
 		InventoryPutInventorySnmpDevicesIDOKBlockedReasonSecretLost,
 		InventoryPutInventorySnmpDevicesIDOKBlockedReasonUnavailable,
-		InventoryPutInventorySnmpDevicesIDOKBlockedReasonBusy,
 	}
 }
 
@@ -169158,8 +169114,6 @@ func (s InventoryPutInventorySnmpDevicesIDOKBlockedReason) MarshalText() ([]byte
 	case InventoryPutInventorySnmpDevicesIDOKBlockedReasonSecretLost:
 		return []byte(s), nil
 	case InventoryPutInventorySnmpDevicesIDOKBlockedReasonUnavailable:
-		return []byte(s), nil
-	case InventoryPutInventorySnmpDevicesIDOKBlockedReasonBusy:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -169226,9 +169180,6 @@ func (s *InventoryPutInventorySnmpDevicesIDOKBlockedReason) UnmarshalText(data [
 	case InventoryPutInventorySnmpDevicesIDOKBlockedReasonUnavailable:
 		*s = InventoryPutInventorySnmpDevicesIDOKBlockedReasonUnavailable
 		return nil
-	case InventoryPutInventorySnmpDevicesIDOKBlockedReasonBusy:
-		*s = InventoryPutInventorySnmpDevicesIDOKBlockedReasonBusy
-		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
@@ -169258,7 +169209,6 @@ const (
 	InventoryPutInventorySnmpDevicesIDOKLastReasonMoved             InventoryPutInventorySnmpDevicesIDOKLastReason = "moved"
 	InventoryPutInventorySnmpDevicesIDOKLastReasonSecretLost        InventoryPutInventorySnmpDevicesIDOKLastReason = "secret_lost"
 	InventoryPutInventorySnmpDevicesIDOKLastReasonUnavailable       InventoryPutInventorySnmpDevicesIDOKLastReason = "unavailable"
-	InventoryPutInventorySnmpDevicesIDOKLastReasonBusy              InventoryPutInventorySnmpDevicesIDOKLastReason = "busy"
 )
 
 // AllValues returns all InventoryPutInventorySnmpDevicesIDOKLastReason values.
@@ -169283,7 +169233,6 @@ func (InventoryPutInventorySnmpDevicesIDOKLastReason) AllValues() []InventoryPut
 		InventoryPutInventorySnmpDevicesIDOKLastReasonMoved,
 		InventoryPutInventorySnmpDevicesIDOKLastReasonSecretLost,
 		InventoryPutInventorySnmpDevicesIDOKLastReasonUnavailable,
-		InventoryPutInventorySnmpDevicesIDOKLastReasonBusy,
 	}
 }
 
@@ -169327,8 +169276,6 @@ func (s InventoryPutInventorySnmpDevicesIDOKLastReason) MarshalText() ([]byte, e
 	case InventoryPutInventorySnmpDevicesIDOKLastReasonSecretLost:
 		return []byte(s), nil
 	case InventoryPutInventorySnmpDevicesIDOKLastReasonUnavailable:
-		return []byte(s), nil
-	case InventoryPutInventorySnmpDevicesIDOKLastReasonBusy:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -169394,9 +169341,6 @@ func (s *InventoryPutInventorySnmpDevicesIDOKLastReason) UnmarshalText(data []by
 		return nil
 	case InventoryPutInventorySnmpDevicesIDOKLastReasonUnavailable:
 		*s = InventoryPutInventorySnmpDevicesIDOKLastReasonUnavailable
-		return nil
-	case InventoryPutInventorySnmpDevicesIDOKLastReasonBusy:
-		*s = InventoryPutInventorySnmpDevicesIDOKLastReasonBusy
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -268789,15 +268733,18 @@ type ScanGetScansRunsOKItemsItem struct {
 	Matched        int                                             `json:"matched"`
 	// How far the current device is (#830): its phase, how far into it, an estimate of its end. Set while
 	// the run is running or stopping in this process; null otherwise.
-	Progress    NilScanGetScansRunsOKItemsItemProgress   `json:"progress"`
-	Results     []ScanGetScansRunsOKItemsItemResultsItem `json:"results"`
-	StartedAt   time.Time                                `json:"started_at"`
-	StartedBy   string                                   `json:"started_by"`
-	Status      ScanGetScansRunsOKItemsItemStatus        `json:"status"`
-	StopReason  NilString                                `json:"stop_reason"`
-	Total       int                                      `json:"total"`
-	Trigger     ScanGetScansRunsOKItemsItemTrigger       `json:"trigger"`
-	TriggerNote NilString                                `json:"trigger_note"`
+	Progress  NilScanGetScansRunsOKItemsItemProgress   `json:"progress"`
+	Results   []ScanGetScansRunsOKItemsItemResultsItem `json:"results"`
+	StartedAt time.Time                                `json:"started_at"`
+	StartedBy string                                   `json:"started_by"`
+	// Queued: waits for the scan before it to end (a second Scan now queues behind it, never refused);
+	// running; stopping: Stop now was asked and the scan is ending; done; stopped; auto_stopped: ended
+	// early (a window that closed, an unresponsive device).
+	Status      ScanGetScansRunsOKItemsItemStatus  `json:"status"`
+	StopReason  NilString                          `json:"stop_reason"`
+	Total       int                                `json:"total"`
+	Trigger     ScanGetScansRunsOKItemsItemTrigger `json:"trigger"`
+	TriggerNote NilString                          `json:"trigger_note"`
 }
 
 // GetCurrent returns the value of Current.
@@ -269647,9 +269594,13 @@ func (s *ScanGetScansRunsOKItemsItemResultsItemResult) UnmarshalText(data []byte
 	}
 }
 
+// Queued: waits for the scan before it to end (a second Scan now queues behind it, never refused);
+// running; stopping: Stop now was asked and the scan is ending; done; stopped; auto_stopped: ended
+// early (a window that closed, an unresponsive device).
 type ScanGetScansRunsOKItemsItemStatus string
 
 const (
+	ScanGetScansRunsOKItemsItemStatusQueued      ScanGetScansRunsOKItemsItemStatus = "queued"
 	ScanGetScansRunsOKItemsItemStatusRunning     ScanGetScansRunsOKItemsItemStatus = "running"
 	ScanGetScansRunsOKItemsItemStatusStopping    ScanGetScansRunsOKItemsItemStatus = "stopping"
 	ScanGetScansRunsOKItemsItemStatusDone        ScanGetScansRunsOKItemsItemStatus = "done"
@@ -269660,6 +269611,7 @@ const (
 // AllValues returns all ScanGetScansRunsOKItemsItemStatus values.
 func (ScanGetScansRunsOKItemsItemStatus) AllValues() []ScanGetScansRunsOKItemsItemStatus {
 	return []ScanGetScansRunsOKItemsItemStatus{
+		ScanGetScansRunsOKItemsItemStatusQueued,
 		ScanGetScansRunsOKItemsItemStatusRunning,
 		ScanGetScansRunsOKItemsItemStatusStopping,
 		ScanGetScansRunsOKItemsItemStatusDone,
@@ -269671,6 +269623,8 @@ func (ScanGetScansRunsOKItemsItemStatus) AllValues() []ScanGetScansRunsOKItemsIt
 // MarshalText implements encoding.TextMarshaler.
 func (s ScanGetScansRunsOKItemsItemStatus) MarshalText() ([]byte, error) {
 	switch s {
+	case ScanGetScansRunsOKItemsItemStatusQueued:
+		return []byte(s), nil
 	case ScanGetScansRunsOKItemsItemStatusRunning:
 		return []byte(s), nil
 	case ScanGetScansRunsOKItemsItemStatusStopping:
@@ -269689,6 +269643,9 @@ func (s ScanGetScansRunsOKItemsItemStatus) MarshalText() ([]byte, error) {
 // UnmarshalText implements encoding.TextUnmarshaler.
 func (s *ScanGetScansRunsOKItemsItemStatus) UnmarshalText(data []byte) error {
 	switch ScanGetScansRunsOKItemsItemStatus(data) {
+	case ScanGetScansRunsOKItemsItemStatusQueued:
+		*s = ScanGetScansRunsOKItemsItemStatusQueued
+		return nil
 	case ScanGetScansRunsOKItemsItemStatusRunning:
 		*s = ScanGetScansRunsOKItemsItemStatusRunning
 		return nil
@@ -271107,15 +271064,18 @@ type ScanPostScansRunsCreated struct {
 	Matched        int                                          `json:"matched"`
 	// How far the current device is (#830): its phase, how far into it, an estimate of its end. Set while
 	// the run is running or stopping in this process; null otherwise.
-	Progress    NilScanPostScansRunsCreatedProgress   `json:"progress"`
-	Results     []ScanPostScansRunsCreatedResultsItem `json:"results"`
-	StartedAt   time.Time                             `json:"started_at"`
-	StartedBy   string                                `json:"started_by"`
-	Status      ScanPostScansRunsCreatedStatus        `json:"status"`
-	StopReason  NilString                             `json:"stop_reason"`
-	Total       int                                   `json:"total"`
-	Trigger     ScanPostScansRunsCreatedTrigger       `json:"trigger"`
-	TriggerNote NilString                             `json:"trigger_note"`
+	Progress  NilScanPostScansRunsCreatedProgress   `json:"progress"`
+	Results   []ScanPostScansRunsCreatedResultsItem `json:"results"`
+	StartedAt time.Time                             `json:"started_at"`
+	StartedBy string                                `json:"started_by"`
+	// Queued: waits for the scan before it to end (a second Scan now queues behind it, never refused);
+	// running; stopping: Stop now was asked and the scan is ending; done; stopped; auto_stopped: ended
+	// early (a window that closed, an unresponsive device).
+	Status      ScanPostScansRunsCreatedStatus  `json:"status"`
+	StopReason  NilString                       `json:"stop_reason"`
+	Total       int                             `json:"total"`
+	Trigger     ScanPostScansRunsCreatedTrigger `json:"trigger"`
+	TriggerNote NilString                       `json:"trigger_note"`
 }
 
 // GetCurrent returns the value of Current.
@@ -271965,9 +271925,13 @@ func (s *ScanPostScansRunsCreatedResultsItemResult) UnmarshalText(data []byte) e
 	}
 }
 
+// Queued: waits for the scan before it to end (a second Scan now queues behind it, never refused);
+// running; stopping: Stop now was asked and the scan is ending; done; stopped; auto_stopped: ended
+// early (a window that closed, an unresponsive device).
 type ScanPostScansRunsCreatedStatus string
 
 const (
+	ScanPostScansRunsCreatedStatusQueued      ScanPostScansRunsCreatedStatus = "queued"
 	ScanPostScansRunsCreatedStatusRunning     ScanPostScansRunsCreatedStatus = "running"
 	ScanPostScansRunsCreatedStatusStopping    ScanPostScansRunsCreatedStatus = "stopping"
 	ScanPostScansRunsCreatedStatusDone        ScanPostScansRunsCreatedStatus = "done"
@@ -271978,6 +271942,7 @@ const (
 // AllValues returns all ScanPostScansRunsCreatedStatus values.
 func (ScanPostScansRunsCreatedStatus) AllValues() []ScanPostScansRunsCreatedStatus {
 	return []ScanPostScansRunsCreatedStatus{
+		ScanPostScansRunsCreatedStatusQueued,
 		ScanPostScansRunsCreatedStatusRunning,
 		ScanPostScansRunsCreatedStatusStopping,
 		ScanPostScansRunsCreatedStatusDone,
@@ -271989,6 +271954,8 @@ func (ScanPostScansRunsCreatedStatus) AllValues() []ScanPostScansRunsCreatedStat
 // MarshalText implements encoding.TextMarshaler.
 func (s ScanPostScansRunsCreatedStatus) MarshalText() ([]byte, error) {
 	switch s {
+	case ScanPostScansRunsCreatedStatusQueued:
+		return []byte(s), nil
 	case ScanPostScansRunsCreatedStatusRunning:
 		return []byte(s), nil
 	case ScanPostScansRunsCreatedStatusStopping:
@@ -272007,6 +271974,9 @@ func (s ScanPostScansRunsCreatedStatus) MarshalText() ([]byte, error) {
 // UnmarshalText implements encoding.TextUnmarshaler.
 func (s *ScanPostScansRunsCreatedStatus) UnmarshalText(data []byte) error {
 	switch ScanPostScansRunsCreatedStatus(data) {
+	case ScanPostScansRunsCreatedStatusQueued:
+		*s = ScanPostScansRunsCreatedStatusQueued
+		return nil
 	case ScanPostScansRunsCreatedStatusRunning:
 		*s = ScanPostScansRunsCreatedStatusRunning
 		return nil
@@ -272086,15 +272056,18 @@ type ScanPostScansRunsIDStopOK struct {
 	Matched        int                                           `json:"matched"`
 	// How far the current device is (#830): its phase, how far into it, an estimate of its end. Set while
 	// the run is running or stopping in this process; null otherwise.
-	Progress    NilScanPostScansRunsIDStopOKProgress   `json:"progress"`
-	Results     []ScanPostScansRunsIDStopOKResultsItem `json:"results"`
-	StartedAt   time.Time                              `json:"started_at"`
-	StartedBy   string                                 `json:"started_by"`
-	Status      ScanPostScansRunsIDStopOKStatus        `json:"status"`
-	StopReason  NilString                              `json:"stop_reason"`
-	Total       int                                    `json:"total"`
-	Trigger     ScanPostScansRunsIDStopOKTrigger       `json:"trigger"`
-	TriggerNote NilString                              `json:"trigger_note"`
+	Progress  NilScanPostScansRunsIDStopOKProgress   `json:"progress"`
+	Results   []ScanPostScansRunsIDStopOKResultsItem `json:"results"`
+	StartedAt time.Time                              `json:"started_at"`
+	StartedBy string                                 `json:"started_by"`
+	// Queued: waits for the scan before it to end (a second Scan now queues behind it, never refused);
+	// running; stopping: Stop now was asked and the scan is ending; done; stopped; auto_stopped: ended
+	// early (a window that closed, an unresponsive device).
+	Status      ScanPostScansRunsIDStopOKStatus  `json:"status"`
+	StopReason  NilString                        `json:"stop_reason"`
+	Total       int                              `json:"total"`
+	Trigger     ScanPostScansRunsIDStopOKTrigger `json:"trigger"`
+	TriggerNote NilString                        `json:"trigger_note"`
 }
 
 // GetCurrent returns the value of Current.
@@ -272944,9 +272917,13 @@ func (s *ScanPostScansRunsIDStopOKResultsItemResult) UnmarshalText(data []byte) 
 	}
 }
 
+// Queued: waits for the scan before it to end (a second Scan now queues behind it, never refused);
+// running; stopping: Stop now was asked and the scan is ending; done; stopped; auto_stopped: ended
+// early (a window that closed, an unresponsive device).
 type ScanPostScansRunsIDStopOKStatus string
 
 const (
+	ScanPostScansRunsIDStopOKStatusQueued      ScanPostScansRunsIDStopOKStatus = "queued"
 	ScanPostScansRunsIDStopOKStatusRunning     ScanPostScansRunsIDStopOKStatus = "running"
 	ScanPostScansRunsIDStopOKStatusStopping    ScanPostScansRunsIDStopOKStatus = "stopping"
 	ScanPostScansRunsIDStopOKStatusDone        ScanPostScansRunsIDStopOKStatus = "done"
@@ -272957,6 +272934,7 @@ const (
 // AllValues returns all ScanPostScansRunsIDStopOKStatus values.
 func (ScanPostScansRunsIDStopOKStatus) AllValues() []ScanPostScansRunsIDStopOKStatus {
 	return []ScanPostScansRunsIDStopOKStatus{
+		ScanPostScansRunsIDStopOKStatusQueued,
 		ScanPostScansRunsIDStopOKStatusRunning,
 		ScanPostScansRunsIDStopOKStatusStopping,
 		ScanPostScansRunsIDStopOKStatusDone,
@@ -272968,6 +272946,8 @@ func (ScanPostScansRunsIDStopOKStatus) AllValues() []ScanPostScansRunsIDStopOKSt
 // MarshalText implements encoding.TextMarshaler.
 func (s ScanPostScansRunsIDStopOKStatus) MarshalText() ([]byte, error) {
 	switch s {
+	case ScanPostScansRunsIDStopOKStatusQueued:
+		return []byte(s), nil
 	case ScanPostScansRunsIDStopOKStatusRunning:
 		return []byte(s), nil
 	case ScanPostScansRunsIDStopOKStatusStopping:
@@ -272986,6 +272966,9 @@ func (s ScanPostScansRunsIDStopOKStatus) MarshalText() ([]byte, error) {
 // UnmarshalText implements encoding.TextUnmarshaler.
 func (s *ScanPostScansRunsIDStopOKStatus) UnmarshalText(data []byte) error {
 	switch ScanPostScansRunsIDStopOKStatus(data) {
+	case ScanPostScansRunsIDStopOKStatusQueued:
+		*s = ScanPostScansRunsIDStopOKStatusQueued
+		return nil
 	case ScanPostScansRunsIDStopOKStatusRunning:
 		*s = ScanPostScansRunsIDStopOKStatusRunning
 		return nil

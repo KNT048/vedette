@@ -63863,7 +63863,7 @@
             "in": "query",
             "required": false,
             "schema": {
-              "description": "Free text, case-insensitive, matched in the name (the name in Vedette, the host name, or the product of a device added manually), IP, MAC (any notation: aa:bb, aa-bb, aabb), vendor and model",
+              "description": "Free text, case-insensitive, matched in the name (the name in Vedette, the host name, or the product of a device added manually), IP, MAC (any notation: aa:bb, aa-bb, aabb), vendor, model and OS",
               "type": "string",
               "maxLength": 80
             }
@@ -68976,7 +68976,7 @@
             "in": "query",
             "required": false,
             "schema": {
-              "description": "Free text, case-insensitive, matched in the name (the name in Vedette, the host name, or the product of a device added manually), IP, MAC (any notation: aa:bb, aa-bb, aabb), vendor and model",
+              "description": "Free text, case-insensitive, matched in the name (the name in Vedette, the host name, or the product of a device added manually), IP, MAC (any notation: aa:bb, aa-bb, aabb), vendor, model and OS",
               "type": "string",
               "maxLength": 80
             }

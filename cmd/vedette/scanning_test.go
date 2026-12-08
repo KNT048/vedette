@@ -887,11 +887,7 @@ func TestScanningExternalNextRunIsTheSchedulesNextStart(t *testing.T) {
 	}
 	openvasNext := func() *time.Time { // the openvas card's read: this stack has no OpenVAS, so its card itself stays null
 		t.Helper()
-		at, err := scanningEngines{d: *s.d}.externalNext(ctx, true)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return at
+		return scanningEngines{d: *s.d}.externalNext(ctx, true)
 	}
 	same := func(a, b *time.Time) bool { return (a == nil) == (b == nil) && (a == nil || a.Equal(*b)) }
 	check := func(when string, zap, openvas *time.Time) {

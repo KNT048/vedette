@@ -1,6 +1,6 @@
 # features/scanning
 
-Settings › Scanning. Story: S-SCAN-4 (one safety block, one engine list), S-INV-1 (scope, Scan the LAN now, Check this
+Scans (`/scans`, in the main menu under Assets; it was Settings › Scanning, whose links forward here). Story: S-SCAN-4 (one safety block, one engine list), S-INV-1 (scope, Scan the LAN now, Check this
 device now), S-CORE-1 (engine switches).
 
 - API (core, always on): `GET /scanning`, `PATCH /scanning/engines/{id}`, `PUT /scanning/safety`, `POST /scanning/engines/nmap-discovery/run`,
@@ -15,6 +15,6 @@ device now), S-CORE-1 (engine switches).
   for another job) and `ScansRunningIndicator` (shell slot `shell.status`); `Fixes.tsx` `ScopeDialog`/`ScopeButton` (ranges + commitment)
   and `TurnOnModule`; `places.ts` `runHref` (every run opens on `/runs/<id>`, `RunPage.tsx`), `runsHref` (the Runs tab, filtered) and
   `isHere` (a link to the page being shown is said as text).
-- Tabs: `?tab=engines|safety|runs|probes`; `#<engine id>` opens that card's settings; `#engine-<id>-switch` focuses its switch.
+- Tabs: `?tab=overview|policy|runs|engines` (Overview, Scan policy, Runs, Advanced); the old `safety`, `probes`, `history`, `auto` forward; `#<engine id>` opens that card's settings; `#engine-<id>-switch` focuses its switch.
   Runs (`RunsTab.tsx`, `runs.q|kind|status|device|page` in the URL) lists every run; under it the vulnerability checks' results and
   rescans and the probe log are the scan module's (features/scan). The old `?tab=history` links land on Runs (`job=`/`run=` on the run).

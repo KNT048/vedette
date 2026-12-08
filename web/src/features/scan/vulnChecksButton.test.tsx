@@ -26,7 +26,7 @@ function renderButton(node: React.ReactNode, items: ScanTarget[]) {
     return HttpResponse.json({ id: 'run-x', trigger: 'manual', trigger_note: null, started_at: '2026-11-24T03:00:00.000Z', started_by: 'op@acme.example', ended_at: null,
       status: 'running', total: 1, done: 0, current: null, progress: null, results: [], matched: 0, stop_reason: null, identification: [] }, { status: 201 })
   }))
-  const router = createMemoryRouter([{ path: '*', element: node }], { initialEntries: ['/settings/scanning'] })
+  const router = createMemoryRouter([{ path: '*', element: node }], { initialEntries: ['/scans'] })
   render(<QueryClientProvider client={makeQueryClient()}><RouterProvider router={router} /></QueryClientProvider>)
   return sent
 }
@@ -39,7 +39,7 @@ describe('the vulnerability check button follows the count', () => {
       target('a-3', { suspected: 4 }), // no safe check for any of its findings
       target('a-4', { suspected: 1, checkable: 1, pick_only: true }), // only a person's own pick: never in the LAN run
     ])
-    const button = await screen.findByRole('button', { name: 'Check 3 suspected findings on 2 devices' }, { timeout: 4000 })
+    const button = await screen.findByRole('button', { name: 'Check 3 unconfirmed findings on 2 devices' }, { timeout: 4000 })
     expect(screen.getByText('1 device with nothing to check is left out.')).toBeInTheDocument()
     await waitFor(() => expect(button).toBeEnabled())
     await userEvent.click(button)
@@ -69,6 +69,6 @@ describe('the vulnerability check button follows the count', () => {
 
   it('one device on its own page', async () => {
     renderButton(<VulnChecksButton targets={['a-1']} here />, [target('a-1', { suspected: 3, checkable: 1, again: 1 })])
-    expect(await screen.findByRole('button', { name: 'Check 1 suspected and 1 confirmed findings' }, { timeout: 4000 })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Check 1 unconfirmed and 1 confirmed findings' }, { timeout: 4000 })).toBeInTheDocument()
   })
 })

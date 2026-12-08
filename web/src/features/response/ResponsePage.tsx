@@ -24,9 +24,11 @@ function ActionsTab() {
   return <div className="grid grid-cols-[minmax(0,1fr)] gap-8"><CatalogEditor /><NeverTouch /><BlocklistTab /></div>
 }
 
-// Old tabs: Block list moved into Actions, Metrics into Log.
+// Old tabs: Metrics moved into Log; Block list and Actions (the action catalogue, never-touch list and block list) are browsed in a
+// drawer of the Rules tab (?browse=actions).
 const OLD_HASH = ['rules', 'requests', 'blocklist', 'log', 'metrics']
-const MOVED: Record<string, string> = { blocklist: 'actions', metrics: 'log' }
+const MOVED: Record<string, string> = { blocklist: 'rules', actions: 'rules', metrics: 'log' }
+const BROWSE: Record<string, string> = { blocklist: 'actions', actions: 'actions' }
 
 function Content() {
   const { t } = useTranslation('response')
@@ -43,12 +45,14 @@ function Content() {
   if (OLD_HASH.includes(old)) {
     const p = new URLSearchParams(search)
     p.set('tab', MOVED[old] ?? old)
+    if (BROWSE[old]) p.set('browse', BROWSE[old]!)
     return <Navigate replace to={{ search: `?${p}`, hash: '' }} />
   }
   const tab = new URLSearchParams(search).get('tab') ?? ''
   if (MOVED[tab]) {
     const p = new URLSearchParams(search)
     p.set('tab', MOVED[tab]!)
+    if (BROWSE[tab]) p.set('browse', BROWSE[tab]!)
     return <Navigate replace to={{ search: `?${p}`, hash }} />
   }
   if (plans.isPending || actions.isPending) return <Loading />
@@ -78,8 +82,7 @@ function Content() {
       {/* The inbox first, then how requests are made (Rules, Actions), what happened (Log), and the switch and limits (Settings). */}
       <PageTabs label={t('tabs.label')} tabs={[
         { id: 'requests', label: t('tabs.requests'), panel: <RequestsTab />, badge: { count: pending, label: t('tabs.pending') } },
-        { id: 'rules', label: t('tabs.rules'), panel: <RulesTab /> },
-        ...(admin ? [{ id: 'actions', label: t('tabs.actions'), panel: <Frozen on={leaving}><ActionsTab /></Frozen> }] : []),
+        { id: 'rules', label: t('tabs.rules'), panel: <RulesTab actions={admin ? <Frozen on={leaving}><ActionsTab /></Frozen> : undefined} /> },
         { id: 'log', label: t('tabs.log'), panel: <>{operator ? <LogTab /> : null}<Frozen on={leaving}><MetricsTab /></Frozen></> },
         ...(admin ? [{ id: 'settings', label: t('tabs.settings'), panel: <ResponseSettings embedded /> }] : []),
       ]} />

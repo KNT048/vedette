@@ -165,7 +165,7 @@ export default function ResponseSettings({ embedded = false }: { embedded?: bool
           <Notice tone="danger" className="mb-0" title={t('risk.banner')} info={t('risk.bannerInfo')} />
           <Card className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
-              <Switch id="resp-exec" checked={s.execution} disabled={set.isPending || (leaving && !s.execution)} title={leaving && !s.execution ? t('leaving.frozen') : undefined}
+              <Switch id="resp-exec" checked={s.execution} disabled={leaving && !s.execution} pending={set.isPending} failed={set.isError} title={leaving && !s.execution ? t('leaving.frozen') : undefined}
                 onCheckedChange={(v) => (v ? setOpen(true) : leaving ? setAskOff(true) : off((e) => toast.error(errText(e))))} />
               <label htmlFor="resp-exec" className="grid text-sm"><span className="font-medium">{t('settings.switch')}</span>
                 <span className="text-meta text-muted">{s.execution ? t('settings.on', { who: s.accepted_by ?? '', time: fmtDateTime(s.accepted_at) }) : t('settings.off')}</span></label>

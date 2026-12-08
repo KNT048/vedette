@@ -32,7 +32,7 @@ afterEach(() => { timing.stepMs = 2000; timing.stopMs = 1000; timing.engineMs = 
 
 describe('scan: the API never scans outside the scope (LEGAL §3)', () => {
   it('refuses an unapproved device, an unverified domain, an unknown entry, an empty list, and an overlapping scan', async () => {
-    renderApp('/settings/scanning?tab=history')
+    renderApp('/scans?tab=engines#auto')
     await screen.findByRole('table', { name: 'Auto rescan event log' }, { timeout: 4000 }) // the first test loads the page's code
     as('u-op')
     const bad = await postRun(['a-unk01'])
@@ -55,7 +55,7 @@ describe('scan: the API never scans outside the scope (LEGAL §3)', () => {
   })
 
   it('a verified external target is not scanned in this build yet: 400 out_of_scope says so plainly, no run starts', async () => {
-    renderApp('/settings/scanning?tab=history')
+    renderApp('/scans?tab=engines#auto')
     await screen.findByRole('table', { name: 'Auto rescan event log' })
     as('u-op')
     const targets = (await (await fetch(`${base()}/scans/targets`)).json()).items as { id: string; kind: string; selectable: boolean; reason: string | null }[]
@@ -112,8 +112,8 @@ describe('scan: the API never scans outside the scope (LEGAL §3)', () => {
   it('no run history: the Nuclei schedule note blames the real reason, not always the commitment', async () => {
     runs.set([])
     scannerStore.set({ available: false })
-    renderApp('/settings/scanning?tab=engines#nuclei')
-    const card = await screen.findByRole('listitem', { name: /Vulnerability checks \(Nuclei\)/ })
+    renderApp('/scans?tab=engines#nuclei')
+    const card = await screen.findByRole('listitem', { name: /Safe checks \(Nuclei\)/ })
     expect(await within(card).findByText(/nothing runs while the vulnerability scanner is not available/)).toBeInTheDocument()
     expect(screen.queryByText(/until the scan scope commitment is ticked/)).not.toBeInTheDocument()
   })
@@ -122,13 +122,13 @@ describe('scan: the API never scans outside the scope (LEGAL §3)', () => {
     const { inventorySettingsStore } = await import('@/features/inventory/mocks')
     inventorySettingsStore.update((s) => ({ ...s, scope_confirmed_at: null, scope_confirmed_by: null }))
     runs.set([])
-    renderApp('/settings/scanning?tab=engines#nuclei')
-    const card = await screen.findByRole('listitem', { name: /Vulnerability checks \(Nuclei\)/ })
+    renderApp('/scans?tab=engines#nuclei')
+    const card = await screen.findByRole('listitem', { name: /Safe checks \(Nuclei\)/ })
     expect(await within(card).findByText(/nothing runs until the scan scope commitment is ticked/)).toBeInTheDocument()
   })
 
   it('a device in the exclusions is also refused when the API is called directly', async () => {
-    renderApp('/settings/scanning?tab=history')
+    renderApp('/scans?tab=engines#auto')
     await screen.findByRole('table', { name: 'Auto rescan event log' })
     as('u-admin')
     await fetch(`${base()}/scans/config`, json('PUT', { exclusions: ['192.168.10.0/24'] }))
@@ -185,7 +185,7 @@ describe('scan: scan now, progress, stop now (S-SCAN-4)', () => {
     const run = (await getRuns())[0]!
     expect(run.stop_reason).toBe('You pressed Stop now.')
     expect(run.results.every((r) => r.result === 'skipped')).toBe(true)
-    // the device being scanned when Stop now came: its requests on the way are in the probe log as stopped; the others have none
+    // the device being scanned when Stop now came: its requests on the way are in the request log as stopped; the others have none
     const probes = ((await (await fetch(`${base()}/scans/probes`)).json()).items as { run_id: string | null; result: string }[]).filter((p) => p.run_id === run.id)
     expect(probes.length).toBeGreaterThan(0)
     expect(probes.every((p) => p.result === 'stopped')).toBe(true)
@@ -194,7 +194,7 @@ describe('scan: scan now, progress, stop now (S-SCAN-4)', () => {
   })
 
   it('stopping a finished scan reports a clear error; stopping twice is not an error', async () => {
-    renderApp('/settings/scanning?tab=history')
+    renderApp('/scans?tab=engines#auto')
     await screen.findByRole('table', { name: 'Auto rescan event log' })
     as('u-op')
     const seeded = (await getRuns())[0]!
@@ -212,7 +212,7 @@ describe('scan: scan now, progress, stop now (S-SCAN-4)', () => {
 
   it('a device that does not answer: with auto-stop on it stops with a reason; off, it is skipped and the scan continues', async () => {
     timing.stepMs = 30
-    renderApp('/settings/scanning?tab=history')
+    renderApp('/scans?tab=engines#auto')
     await screen.findByRole('table', { name: 'Auto rescan event log' })
     as('u-op')
     for (const id of ['a-web01', 'a-cam03', 'a-nas02']) giveCheck(id)
@@ -239,7 +239,7 @@ describe('scan: scan now, progress, stop now (S-SCAN-4)', () => {
   })
 
   it('the seeded scheduled and KEV runs, and the seeded rescan matches, never touch a device that needs a hand pick', async () => {
-    renderApp('/settings/scanning?tab=history')
+    renderApp('/scans?tab=engines#auto')
     await screen.findByRole('table', { name: 'Auto rescan event log' })
     const targets = (await (await fetch(`${base()}/scans/targets`)).json()).items as { id: string; label: string; pick_only: boolean }[]
     const pick = targets.filter((x) => x.pick_only)
@@ -252,7 +252,7 @@ describe('scan: scan now, progress, stop now (S-SCAN-4)', () => {
   })
 
   it('the rescan log lists every automatic rescan with its result; a stopped one links its run', async () => {
-    renderApp('/settings/scanning?tab=history')
+    renderApp('/scans?tab=engines#auto')
     const table = await screen.findByRole('table', { name: 'Auto rescan event log' })
     const events = ((await (await fetch(`${base()}/scans/events`)).json()) as { items: { cve: string; run_id: string | null; result: string }[] }).items
     expect(events.length).toBeGreaterThan(0)
@@ -265,10 +265,10 @@ describe('scan: scan now, progress, stop now (S-SCAN-4)', () => {
 
 describe('scan: schedule and safety (S-SCAN-4)', () => {
   it('shows the current setup, the next scan, and says plainly there is no exploitation and no DoS; no a11y errors', async () => {
-    renderApp('/settings/scanning?tab=safety')
+    renderApp('/scans?tab=policy')
     expect(await screen.findByLabelText('From')).toHaveValue('22:00')
     expect(screen.getByLabelText('Until')).toHaveValue('05:00')
-    expect(screen.getByLabelText('Vulnerability checks on the LAN')).toHaveValue('5') // The shared block (inventory stores it)
+    expect(screen.getByLabelText('Safe checks on the LAN')).toHaveValue('5') // The shared block (inventory stores it)
     expect(screen.getByLabelText('Discovery and SNMP')).toHaveValue('50')
     expect(screen.getByText('No changes, no denial of service')).toBeInTheDocument()
     expect(screen.getByText(/Never guesses passwords/)).toBeInTheDocument()
@@ -281,26 +281,26 @@ describe('scan: schedule and safety (S-SCAN-4)', () => {
     server.events.on('request:start', async ({ request }) => {
       if (request.method === 'PUT' && request.url.endsWith('/scanning/safety')) puts.push(await request.clone().json() as Record<string, unknown>)
     })
-    renderApp('/settings/scanning?tab=safety')
-    await userEvent.selectOptions(await screen.findByLabelText('Vulnerability checks on the LAN'), '2')
+    renderApp('/scans?tab=policy')
+    await userEvent.selectOptions(await screen.findByLabelText('Safe checks on the LAN'), '2')
     inventorySettingsStore.update((st) => ({ ...st, active: { ...st.active, exclusions: [...st.active.exclusions, '192.168.10.40'] } })) // an inline add elsewhere
     await userEvent.click(screen.getByRole('button', { name: 'Save settings' }))
     expect(await screen.findByText(/Someone else saved these settings/)).toBeInTheDocument()
     expect(puts[0]?.version).toEqual(expect.any(String))
     await waitFor(() => expect(screen.getByRole('button', { name: 'Remove exclusion 192.168.10.40' })).toBeInTheDocument()) // the form was built again on the stored values
-    expect(screen.getByLabelText('Vulnerability checks on the LAN')).toHaveValue('2') // and keeps what was typed (#877)
-    await userEvent.selectOptions(screen.getByLabelText('Vulnerability checks on the LAN'), '2')
+    expect(screen.getByLabelText('Safe checks on the LAN')).toHaveValue('2') // and keeps what was typed (#877)
+    await userEvent.selectOptions(screen.getByLabelText('Safe checks on the LAN'), '2')
     await userEvent.click(screen.getByRole('button', { name: 'Save settings' }))
-    expect(await screen.findByText('Safety settings saved')).toBeInTheDocument()
+    expect(await screen.findByText('Scan policy saved')).toBeInTheDocument()
     expect(puts[1]?.version).not.toBe(puts[0]?.version)
     server.events.removeAllListeners()
     toast.dismiss() // the toasts outlive this page: the next test looks for its own
-    await waitFor(() => expect(screen.queryByText('Safety settings saved')).toBeNull())
+    await waitFor(() => expect(screen.queryByText('Scan policy saved')).toBeNull())
   })
 
   it('saves the rate and exclusions: stored durably, audited, still there after reopening', async () => {
-    const view = renderApp('/settings/scanning?tab=safety')
-    await userEvent.selectOptions(await screen.findByLabelText('Vulnerability checks on the LAN'), '2')
+    const view = renderApp('/scans?tab=policy')
+    await userEvent.selectOptions(await screen.findByLabelText('Safe checks on the LAN'), '2')
     const { inventorySettingsStore } = await import('@/features/inventory/mocks')
     for (const x of inventorySettingsStore.get().active.exclusions) await userEvent.click(screen.getByRole('button', { name: `Remove exclusion ${x}` }))
     for (const x of ['192.168.10.250', '192.168.20.0/24']) {
@@ -310,19 +310,19 @@ describe('scan: schedule and safety (S-SCAN-4)', () => {
       await userEvent.click(dlg.getByRole('button', { name: 'Add exclusion' }))
     }
     await userEvent.click(screen.getByRole('button', { name: 'Save settings' }))
-    expect(await screen.findByText('Safety settings saved')).toBeInTheDocument()
+    expect(await screen.findByText('Scan policy saved')).toBeInTheDocument()
     as('u-admin')
     const safety = (await (await fetch(`${base()}/scanning`)).json()).safety as { speed: { requests_per_s: number }; exclusions: string[] }
     expect(safety.speed.requests_per_s).toBe(2)
     expect(safety.exclusions).toEqual(['192.168.10.250', '192.168.20.0/24'])
     expect(auditStore.get().some((a) => a.action === 'inventory.settings')).toBe(true)
     view.unmount()
-    renderApp('/settings/scanning?tab=safety')
-    expect(await screen.findByLabelText('Vulnerability checks on the LAN')).toHaveValue('2')
+    renderApp('/scans?tab=policy')
+    expect(await screen.findByLabelText('Safe checks on the LAN')).toHaveValue('2')
   })
 
   it('a wrong exclusion is refused in its dialog, which says how to write it; the box refuses it too', async () => {
-    renderApp('/settings/scanning?tab=safety')
+    renderApp('/scans?tab=policy')
     await userEvent.click(await screen.findByRole('button', { name: 'Add exclusion' }))
     const dlg = within(await screen.findByRole('dialog', { name: 'Add an exclusion' }))
     await userEvent.type(dlg.getByLabelText('IP address or network'), 'may-in')
@@ -335,7 +335,7 @@ describe('scan: schedule and safety (S-SCAN-4)', () => {
   })
 
   it('the day of week is 1 to 7 (Monday = 1, Sunday = 7)', async () => {
-    renderApp('/settings/scanning?tab=safety')
+    renderApp('/scans?tab=policy')
     await screen.findByLabelText('From')
     expect(screen.getAllByRole('checkbox', { name: /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun)$/ }).map((c) => c.getAttribute('id'))).toEqual(['day-1', 'day-2', 'day-3', 'day-4', 'day-5', 'day-6', 'day-7'])
     as('u-admin')
@@ -345,19 +345,19 @@ describe('scan: schedule and safety (S-SCAN-4)', () => {
   })
 
   it('the regular checks use the shared schedule editor on their card', async () => {
-    renderApp('/settings/scanning?tab=engines#nuclei')
+    renderApp('/scans?tab=engines#nuclei')
     expect(await screen.findByText('Weekly on Sun at 23:00, in the scan window', undefined, { timeout: 3000 })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Change the schedule of Vulnerability checks' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Change the schedule of Safe checks' })).toBeEnabled()
     // the card's own Run button starts the checks: the schedule line has no second one
-    expect(screen.queryByRole('button', { name: 'Run Vulnerability checks now' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Run now: Safe checks' })).toBeNull()
     cleanup()
-    renderApp('/settings/scanning?tab=engines#nmap-discovery')
+    renderApp('/scans?tab=engines#nmap-discovery')
     expect(await screen.findByText('Daily at 22:00, in the scan window', undefined, { timeout: 3000 })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Change the schedule of LAN sweep' })).toBeEnabled()
   })
 
   it('the API checks at the edge and does not allow turning on a dangerous test', async () => {
-    renderApp('/settings/scanning?tab=history')
+    renderApp('/scans?tab=engines#auto')
     await screen.findByRole('table', { name: 'Auto rescan event log' })
     as('u-admin')
     const put = (b: unknown) => fetch(`${base()}/scans/config`, json('PUT', b))
@@ -374,10 +374,10 @@ describe('scan: schedule and safety (S-SCAN-4)', () => {
   })
 
   it('an operator role can view but not change the setup', async () => {
-    renderApp('/settings/scanning?tab=safety', { role: 'operator' })
-    expect(await screen.findByText(/Only an administrator can change these settings/)).toBeInTheDocument()
-    expect(screen.getByLabelText('Vulnerability checks on the LAN')).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Save settings' })).toBeDisabled()
+    renderApp('/scans?tab=policy', { role: 'operator' })
+    expect(await screen.findByText(/Only an admin can change these settings/)).toBeInTheDocument()
+    expect(screen.getByLabelText('Safe checks on the LAN')).toBeDisabled()
+    expect(screen.queryByRole('button', { name: 'Save settings' })).toBeNull() // an administrator's: the page says so in one line
     expect((await fetch(`${base()}/scans/config`, json('PUT', { rate: 1 }))).status).toBe(403)
     expect((await fetch(`${base()}/scanning/safety`, json('PUT', {}))).status).toBe(403)
   })
@@ -385,7 +385,7 @@ describe('scan: schedule and safety (S-SCAN-4)', () => {
 
 describe('scan: rescans itself when a new KEV appears (S-SCAN-2)', () => {
   it('the event log from the real KEV, the CVE links back to the lookup page; no a11y errors', async () => {
-    renderApp('/settings/scanning?tab=history')
+    renderApp('/scans?tab=engines#auto')
     const table = await screen.findByRole('table', { name: 'Auto rescan event log' })
     expect(within(table).getAllByRole('link', { name: /^CVE-/ })[0]!.getAttribute('href')).toMatch(/^\/cve\/CVE-/)
     expect(within(table).getAllByText('Matches, alerted').length).toBeGreaterThan(0)
@@ -396,10 +396,10 @@ describe('scan: rescans itself when a new KEV appears (S-SCAN-2)', () => {
   it('a rescan with no match says "No match reported" in a neutral tone, never "Not affected"', async () => {
     const ev = { id: 'ev-clear', ts: new Date().toISOString(), cve: 'CVE-2026-0002', product: 'Acme NAS', devices: ['nas02'], latency_min: 12, run_id: 'run-1', result: 'clear' }
     server.use(http.get('*/api/v1/scans/events', () => HttpResponse.json({ items: [ev], auto_rescan: true })))
-    renderApp('/settings/scanning?tab=history')
+    renderApp('/scans?tab=engines#auto')
     const table = await screen.findByRole('table', { name: 'Auto rescan event log' })
     const chip = await within(table).findByText('No match reported')
-    expect(chip.className).toContain('text-off')
+    expect(chip.className).toContain('text-muted') // the neutral tag: never green, never alarming
     expect(within(table).queryByText('Not affected')).toBeNull()
   })
 
@@ -409,13 +409,13 @@ describe('scan: rescans itself when a new KEV appears (S-SCAN-2)', () => {
       { ...base, id: 'ev-pick', cve: 'CVE-2026-0003', devices: ['NAS-PHOTOS', 'CAM-03'], run_id: null, result: 'pick_only' },
       { ...base, id: 'ev-stop', cve: 'CVE-2026-0004', devices: ['WEB01'], latency_min: 4, run_id: 'run-seed-3', result: 'stopped' },
     ] })))
-    renderApp('/settings/scanning?tab=history')
+    renderApp('/scans?tab=engines#auto')
     const table = await screen.findByRole('table', { name: 'Auto rescan event log' })
     const pick = await within(table).findByText(/^Not scanned automatically: 2 devices need a hand pick on/)
-    expect(pick.className).toContain('text-off')
+    expect(pick.className).toContain('text-muted') // the neutral tag: never green, never alarming
     expect(within(table).getByText('NAS-PHOTOS, CAM-03')).toBeInTheDocument()
     expect(within(table).getByRole('link', { name: 'Devices' })).toHaveAttribute('href', '/devices') // #850: Scan selected is on the Devices list
-    expect(within(table).getByText(/^Stopped before the end:/).className).toContain('text-off')
+    expect(within(table).getByText(/^Stopped before the end:/).className).toContain('text-muted') // the neutral tag: never green, never alarming
     await expectNoA11yViolations()
     // the run opens on its own page, with why it stopped
     await userEvent.click(within(table).getByRole('link', { name: 'see the run' }))
@@ -430,9 +430,9 @@ describe('scan: rescans itself when a new KEV appears (S-SCAN-2)', () => {
       { ...base0, id: 'ev-b', cve: 'CVE-2026-0007', result: 'expired_scanner' },
       { ...base0, id: 'ev-c', cve: 'CVE-2026-0008', result: 'expired_zone' },
     ] })))
-    renderApp('/settings/scanning?tab=history')
+    renderApp('/scans?tab=engines#auto')
     const table = await screen.findByRole('table', { name: 'Auto rescan event log' })
-    expect((await within(table).findByText('Not scanned for 7 days: the scan template never arrived')).className).toContain('text-off')
+    expect((await within(table).findByText('Not checked for 7 days: the safe check never arrived')).className).toContain('text-muted') // the neutral tag: never green, never alarming
     expect(within(table).getByText('Not scanned for 7 days: the scanner was not available')).toBeInTheDocument()
     expect(within(table).getByText('Not scanned for 7 days: the time zone of the organization could not be read')).toBeInTheDocument()
     expect(within(table).queryByText('No matching device')).toBeNull()
@@ -440,9 +440,9 @@ describe('scan: rescans itself when a new KEV appears (S-SCAN-2)', () => {
   })
 
   it('the seed has a dropped event with its reason', async () => {
-    renderApp('/settings/scanning?tab=history')
+    renderApp('/scans?tab=engines#auto')
     const table = await screen.findByRole('table', { name: 'Auto rescan event log' })
-    expect(await within(table).findByText('Not scanned for 7 days: the scan template never arrived')).toBeInTheDocument()
+    expect(await within(table).findByText('Not checked for 7 days: the safe check never arrived')).toBeInTheDocument()
   })
 
   it('after Stop now, while the scanner is still busy, Scan now is locked with the reason and a start is refused', async () => {
@@ -459,27 +459,27 @@ describe('scan: rescans itself when a new KEV appears (S-SCAN-2)', () => {
   })
 
   it('an admin can turn it off, with an explanatory note; an operator cannot', async () => {
-    const view = renderApp('/settings/scanning?tab=engines#nuclei')
-    await userEvent.click(await screen.findByRole('switch', { name: 'Rescan automatically when a new KEV has a scan template' }))
-    expect(await screen.findByText(/Off: new vulnerabilities will not be rescanned automatically/)).toBeInTheDocument()
+    const view = renderApp('/scans?tab=engines#nuclei')
+    await userEvent.click(await screen.findByRole('switch', { name: 'Check again automatically when a new KEV has a safe check' }))
+    expect((await screen.findAllByText(/Off: new vulnerabilities will not be rescanned automatically/)).length).toBeGreaterThan(0) // on the card and on its log
     expect(((await (await fetch(`${base()}/scans/config`)).json()).config as ScanConfig).auto_rescan).toBe(false)
     expect(auditStore.get().some((a) => a.action === 'scan.config')).toBe(true)
     view.unmount()
-    renderApp('/settings/scanning?tab=engines#nuclei', { role: 'operator' })
-    expect(await screen.findByRole('switch', { name: 'Rescan automatically when a new KEV has a scan template' })).toBeDisabled()
+    renderApp('/scans?tab=engines#nuclei', { role: 'operator' })
+    expect(await screen.findByRole('switch', { name: 'Check again automatically when a new KEV has a safe check' })).toBeDisabled()
   })
 })
 
 describe('scan: probe log (S-SCAN-4)', () => {
   it('lists the target, the time, the template; says plainly it is kept at least 90 days; can be filtered; CSV download', async () => {
-    renderApp('/settings/scanning?tab=probes')
-    const table = await screen.findByRole('table', { name: 'Probe log' })
+    renderApp('/scans?tab=probes')
+    const table = await screen.findByRole('table', { name: 'Request log' })
     expect(await screen.findByText(/Kept for at least 90 days\. \d+ lines now, oldest from/)).toBeInTheDocument()
     expect(within(table).getAllByText('NAS-PHOTOS').length).toBeGreaterThan(0)
     expect(within(table).getAllByText('http/cves/2022/CVE-2022-27593.yaml').length).toBeGreaterThan(0)
     const rows = within(table).getAllByRole('row').length
-    await userEvent.type(screen.getByRole('searchbox', { name: 'Filter by target, template, result' }), 'CAM-LOBBY')
-    await waitFor(() => expect(within(screen.getByRole('table')).getAllByRole('row').length).toBeLessThan(rows))
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Filter by target, check, result' }), 'CAM-LOBBY')
+    await waitFor(() => expect(within(screen.getByRole('table', { name: 'Request log' })).getAllByRole('row').length).toBeLessThan(rows))
     const csv = await fetch(`${base()}/scans/probes.csv`)
     expect(csv.headers.get('Content-Disposition')).toContain('attachment; filename=vedette-probe-log.csv')
     expect((await csv.text()).split('\n')[0]).toBe('time,target,name,template,request,result')
@@ -498,7 +498,7 @@ describe('scan: probe log (S-SCAN-4)', () => {
   })
 
   it('the seed keeps records older than 80 days (nothing is deleted before 90 days)', async () => {
-    renderApp('/settings/scanning?tab=history')
+    renderApp('/scans?tab=engines#auto')
     await screen.findByRole('table', { name: 'Auto rescan event log' })
     const items = (await (await fetch(`${base()}/scans/probes`)).json()) as { items: { ts: string }[]; retention_days: number }
     expect(items.retention_days).toBe(90)
@@ -511,27 +511,29 @@ const KEY = '-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaC1rZXktdjEAAAAABG5vbm
 describe('scan: credentialed scan (S-SCAN-5)', () => {
   const enable = () => modulesStore.update((l) => l.map((m) => (m.id === 'scan-credentialed' ? { ...m, enabled: true } : m)))
   /** Adding a server opens a dialog over the list; this opens it and gives back its server select. */
-  const openAddServer = async () => { await userEvent.click(await screen.findByRole('button', { name: 'Add a server' })); return screen.findByLabelText('Target server') }
+  const openAddServer = async () => { await userEvent.click(await screen.findByRole('button', { name: 'Add a server' })); return screen.findByRole('combobox', { name: 'Target server' }) }
+  // the target is a combobox: a click lists every candidate (name, its address on the right)
+  const pickServer = async (ip: string) => { await userEvent.click(await openAddServer()); await userEvent.click(screen.getByRole('option', { name: new RegExp(ip.replace(/\./g, '\\.')) })) }
 
   it('v1 offers no Credentialed scan tab: the feature has no backend in this build', async () => {
     credFlag.CREDENTIALED_IN_UI = false
     try {
       enable()
-      renderApp('/settings/scanning?tab=history')
-      expect(await screen.findByRole('tab', { name: 'Safety' })).toBeInTheDocument()
+      renderApp('/scans?tab=history')
+      expect(await screen.findByRole('tab', { name: 'Scan policy' })).toBeInTheDocument()
       expect(screen.queryByRole('tab', { name: 'Credentialed scan' })).toBeNull()
     } finally { credFlag.CREDENTIALED_IN_UI = true }
   })
 
   it('the module is off by default: says so plainly and points where to turn it on', async () => {
-    renderApp('/settings/scanning?tab=credentialed')
+    renderApp('/scans?tab=credentialed')
     expect(await screen.findByText('Credentialed scan module is off')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Open module settings' })).toHaveAttribute('href', '/settings/modules#module-scan-credentialed')
   })
 
   it('shows the target machine preparation guide, one frame per command; no a11y errors', async () => {
     enable()
-    renderApp('/settings/scanning?tab=credentialed')
+    renderApp('/scans?tab=credentialed')
     expect(await screen.findByText('No server is scanned with an account yet.')).toBeInTheDocument()
     await userEvent.click(screen.getByText('Prepare a Linux target (Debian, Ubuntu)'))
     const codes = [...document.querySelectorAll('pre code')].map((c) => c.textContent)
@@ -543,15 +545,15 @@ describe('scan: credentialed scan (S-SCAN-5)', () => {
   it('a device whose type acts as server (a virtual machine) stays an SSH candidate', async () => {
     enable()
     assetsStore.update((l) => l.map((a) => (a.id === 'a-web01' ? { ...a, kind: 'virtual_machine' } : a)))
-    renderApp('/settings/scanning?tab=credentialed')
-    const select = await openAddServer()
-    expect(within(select).getByRole('option', { name: /192\.168\.10\.12/ })).toHaveValue('a-web01')
+    renderApp('/scans?tab=credentialed')
+    await userEvent.click(await openAddServer())
+    expect(screen.getByRole('option', { name: /192\.168\.10\.12/ })).toBeInTheDocument()
   })
 
   it('adds a server with a private key: only the last 4 characters show, the key is not stored or returned; test the connection; delete', async () => {
     enable()
-    renderApp('/settings/scanning?tab=credentialed')
-    await userEvent.selectOptions(await openAddServer(), 'a-web01')
+    renderApp('/scans?tab=credentialed')
+    await pickServer('192.168.10.12')
     const key = screen.getByLabelText('SSH private key')
     await userEvent.click(key)
     await userEvent.paste(KEY)
@@ -580,8 +582,8 @@ describe('scan: credentialed scan (S-SCAN-5)', () => {
 
   it('a failed connection test says plainly what to check', async () => {
     enable()
-    renderApp('/settings/scanning?tab=credentialed')
-    await userEvent.selectOptions(await openAddServer(), 'a-srvad')
+    renderApp('/scans?tab=credentialed')
+    await pickServer('192.168.10.10')
     await userEvent.click(screen.getByLabelText('SSH private key'))
     await userEvent.paste(KEY)
     await userEvent.click(screen.getByRole('button', { name: 'Save key' }))
@@ -593,7 +595,7 @@ describe('scan: credentialed scan (S-SCAN-5)', () => {
 
   it('checks at the edge: a public key, a wrong key, the port, the account, a duplicate, out of scope', async () => {
     enable()
-    renderApp('/settings/scanning?tab=credentialed')
+    renderApp('/scans?tab=credentialed')
     await screen.findByRole('button', { name: 'Add a server' })
     as('u-admin')
     const add = (b: object) => fetch(`${base()}/scans/credentialed`, json('POST', { asset_id: 'a-web01', port: 22, username: 'vedette-scan', private_key: KEY, ...b }))
@@ -612,7 +614,7 @@ describe('scan: credentialed scan (S-SCAN-5)', () => {
 
   it('an operator role can test the connection but not add or delete; view only can do nothing', async () => {
     enable()
-    renderApp('/settings/scanning?tab=credentialed', { role: 'operator' })
+    renderApp('/scans?tab=credentialed', { role: 'operator' })
     const open = await screen.findByRole('button', { name: 'Add a server' })
     expect(open).toBeDisabled()
     expect(open).toHaveAttribute('title', 'Requires Admin role')
@@ -622,7 +624,7 @@ describe('scan: credentialed scan (S-SCAN-5)', () => {
 
   it('the key file is read through the file picker', async () => {
     enable()
-    renderApp('/settings/scanning?tab=credentialed')
+    renderApp('/scans?tab=credentialed')
     await openAddServer()
     const input = screen.getByLabelText('SSH private key file') as HTMLInputElement
     await userEvent.upload(input, new File([KEY], 'vedette_scan_key', { type: 'text/plain' }))

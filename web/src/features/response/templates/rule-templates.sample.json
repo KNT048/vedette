@@ -184,7 +184,7 @@
     {
       "id": "tpl-kev-msg",
       "name": "Exploited vulnerability found: message only",
-      "description": "A finding that is exploited in the wild (KEV): send a message to your channels and change nothing.",
+      "description": "An exploited finding (KEV): send a message to your channels and change nothing.",
       "rule": {
         "name": "KEV finding: message only",
         "enabled": false,

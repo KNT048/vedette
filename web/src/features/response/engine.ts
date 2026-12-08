@@ -77,7 +77,7 @@ export function events(): Det[] {
     if (!asset) continue
     const vip = exposingVip(asset.ip)
     const name = asset.name ?? asset.hostname ?? asset.ip
-    // ponytail: the KEV flag comes from the Feeds module on a real box; the mock treats critical findings as exploited in the wild.
+    // ponytail: the KEV flag comes from the Feeds module on a real box; the mock treats critical findings as exploited.
     add({ id: `det-f-${f.id}`, trigger: 'finding', ts: f.last_seen, device_kind: asset.kind, asset_id: asset.id, finding_id: f.id, cve: f.cve,
       summary: `${name}: ${f.cve} (${f.severity})${vip ? `, reachable from the Internet through ${vip.name}` : ''}`,
       fields: { device: name, ip: asset.ip, cve: f.cve, severity: SEVERITIES.includes(f.severity) ? f.severity : 'low', kev: String(f.severity === 'critical'), exposed_via_nat: String(!!vip), vip: vip?.name ?? '' } })

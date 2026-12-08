@@ -10,6 +10,7 @@ import { CodeBlock } from '@/components/common/CodeBlock'
 import { InfoTip } from '@/components/common/InfoTip'
 import { Notice, Section } from '@/components/common/PageHeader'
 import { EmptyState, ErrorState, Loading } from '@/components/common/States'
+import { useKeepListParams } from '@/components/common/listParams'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter } from '@/components/ui/dialog'
 import { fmtDateTime } from '@/lib/format'
@@ -18,6 +19,7 @@ import { guides } from './templates/guides'
 
 export function BlocklistTab() {
   const { t } = useTranslation('response')
+  const keep = useKeepListParams()
   const q = useBlocklist()
   const renew = useNewToken()
   const [ask, setAsk] = useState(false)
@@ -45,7 +47,7 @@ export function BlocklistTab() {
       <Section title={t('blocklist.title')} description={t('blocklist.description')} info={<><p>{t('blocklist.descriptionInfo')}</p><p>{t('blocklist.pullInfo')}</p></>} stories={['S-RESP-3']}>
         <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
           {/* A restore without the decryption key: the address cannot be shown, but the firewall keeps pulling it, so the entries
-              and the last pull still say what is enforced. Regenerate (the administrator's choice) makes a new one. */}
+              and the last pull still say what is enforced. Regenerate (the admin's choice) makes a new one. */}
           {b.token_lost ? (
             <Notice tone="warn" className="mb-0" title={t('blocklist.lostTitle')} actions={<Button size="sm" onClick={() => setAsk(true)}><RefreshCw className="size-4" aria-hidden />{t('blocklist.regenerate')}</Button>}>{t('blocklist.lostBody', { last4: b.token_last4 })}</Notice>
           ) : (
@@ -62,7 +64,7 @@ export function BlocklistTab() {
           <DataTable urlKey="blocklist" caption={t('blocklist.entries')} data={b.entries} columns={entryColumns} pageSize={Math.max(1, b.entries.length)}
             // An empty list says what fills it, what it never holds, and where the rule that fills it is turned on
             empty={<EmptyState title={t('blocklist.empty')} info={<><p>{t('blocklist.emptyWhat')}</p><p>{t('blocklist.emptyPublic')}</p></>}>
-              {t('blocklist.emptyTemplate')} <Link className="text-accent underline underline-offset-4" to="?tab=rules#templates">{t('blocklist.emptyLink')}</Link>
+              {t('blocklist.emptyTemplate')} <Link className="text-accent underline underline-offset-4" to={keep('?tab=rules&browse=templates')}>{t('blocklist.emptyLink')}</Link>
             </EmptyState>}
             mobileRow={(e) => <div className="grid gap-0.5 text-sm"><span className="font-medium">{e.value}</span><span className="text-meta text-muted">{e.source}, {e.reason}</span><span className="text-meta text-muted">{t('blocklist.expires')}: {e.expires_at ? fmtDateTime(e.expires_at) : t('blocklist.never')}</span></div>} />
 

@@ -161,5 +161,5 @@ function DeviceVulnChecks({ assetId, vuln }: { assetId: string; vuln: VulnButton
 export function ScanOffSeeSources({ link = true }: { link?: boolean }) {
   const { t } = useTranslation('scanning')
   if (!link) return <>{t('selection.device.manualOff')}</>
-  return <>{t('selection.device.manualSee')} <Link to="?tab=overview#sources" className="text-accent underline-offset-4 hover:underline">{t('selection.device.manualSeeLink')}</Link></>
+  return <>{t('selection.device.manualSee')} <Link to="?tab=overview#sources" className="link">{t('selection.device.manualSeeLink')}</Link></>
 }

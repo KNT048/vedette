@@ -13,14 +13,15 @@ import { ApiError } from '@/lib/api'
 import { fmtDateTime, fmtNumber } from '@/lib/format'
 import { useNavPlace } from '@/lib/navPlace'
 import { useRun, useRunAction } from './api'
-import { runHref, runPlace, runsHref, type RunPlace } from './places'
-import { RunBar, RunStateChip, useKindLabel, useStartedBy } from './RunParts'
-import { RunSteps, useStepsLine } from './RunSteps'
+import { fromScans, runHref, runPlace, runsHref, SCANS, type RunPlace } from './places'
+import { RunBar, RunStateChip, tallySteps, useKindLabel, useStartedBy, useStepsLine } from './RunParts'
+import { RunSteps } from './RunSteps'
+import { runMoves, runWaits } from './api'
 import type { Run, RunDetail } from './types'
 import { RowTitle } from '@/components/common/ListParts'
 import { ScanReport } from '@/features/exposure/ScanReport'
 
-const link = 'text-accent underline-offset-4 hover:underline [overflow-wrap:anywhere]'
+const link = 'link [overflow-wrap:anywhere]'
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
 /** A part of a run page: its own section, or, under a report, folded (closed until opened) so the report leads the page. */
@@ -44,7 +45,7 @@ function subjectHref(kind: string, id: string | null): string | null {
 }
 
 /** The breadcrumb of a run's page and the menu entry it keeps lit (useNavPlace): back to the target's Scans tab, to the device, or to
- *  Settings › Scanning › Runs. */
+ *  Scans › Runs. */
 function usePlace(place: RunPlace): { crumbs: Crumb[]; nav: string } {
   const { t } = useTranslation('scanning')
   const enc = encodeURIComponent
@@ -55,7 +56,7 @@ function usePlace(place: RunPlace): { crumbs: Crumb[]; nav: string } {
   if (place.kind === 'device') {
     return { nav: '/devices', crumbs: [{ label: t('common:shell.devices'), to: '/devices' }, { label: place.label, to: `/devices/${enc(place.id)}` }] }
   }
-  return { nav: '/settings/scanning', crumbs: [{ label: t('page.title'), to: '/settings/scanning' }, { label: t('page.tab.runs'), to: runsHref() }] }
+  return { nav: SCANS, crumbs: [{ label: t('common:shell.scans'), to: SCANS }, { label: t('page.tab.runs'), to: runsHref() }] }
 }
 
 /** A queued run waits for the run that holds its lane (blocked_by, from the box): the summary above says its place in line and when it
@@ -114,18 +115,25 @@ function Body({ r, crumbs }: { r: RunDetail; crumbs: Crumb[] }) {
   const itemsTotal = r.items_total - (r.items.length - items.length)
   // an external scan's report leads its page (#1516); the steps, items and log fold below it. Read again when the run's state changes.
   const report = r.kind === 'exposure_scan'
+  // a run that ended and has steps is told by its steps (tallySteps); a run that goes on, waits, or counts no steps by the box's line
+  const ended = !runMoves(r.status) && !runWaits(r.status)
+  const showSummary = r.status !== 'done' || tallySteps(r.steps).count === 0
   return (
     <>
       <PageHeader breadcrumbs={crumbs} title={r.title} meta={`${kindLabel(r.kind)} · ${startedBy(r)}`} actions={<Actions r={r} />} stories={['S-SCAN-4']} />
       {report ? <ScanReport key={r.status} runId={r.id} /> : null}
       <Card className="mb-6 grid gap-3">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <RunStateChip status={r.status} />
-          {/* the box's one line: for a queued run its place in line and when it starts ("… (2nd in line); it starts in about 9 minutes") */}
-          <span className="text-meta">{r.summary}</span>
+          <RunStateChip status={r.status} steps={r.steps} />
+          {/* the box's line while the run goes on or waits (its place in line, when it starts); once it ended with steps, the steps
+              say what ran, so a "Done" never covers a step that did not run */}
+          <span className="text-meta">{showSummary ? r.summary : stepsLine(r.steps)}</span>
         </div>
+        {ended && !showSummary && r.error ? <p className="text-meta text-warn">{r.error}</p> : null}
+        {/* a run that ended otherwise keeps the box's line (why it stopped or failed) and adds what its steps did */}
+        {ended && showSummary && r.steps.length > 1 ? <p className="text-meta text-muted">{stepsLine(r.steps)}</p> : null}
         <Blocker r={r} />
-        {r.total > 0 ? (
+        {r.total > 0 && !ended ? (
           <div className="grid max-w-xl gap-1 text-meta">
             <RunBar done={r.done} total={r.total} label={t('runs.progressOf', { title: r.title })} />
           </div>
@@ -139,7 +147,7 @@ function Body({ r, crumbs }: { r: RunDetail; crumbs: Crumb[] }) {
         ]} />
       </Card>
       {r.steps.length > 1 || r.steps.some((s) => s.note) ? (
-        <Part id="run-steps" title={t('runs.steps')} description={stepsLine(r.steps)} fold={report}>
+        <Part id="run-steps" title={report ? t('runs.stepsCount', { count: r.steps.length }) : t('runs.steps')} fold={report}>
           <Card flush>
             <RunSteps steps={r.steps} label={t('runs.stepsOf', { title: r.title })} />
           </Card>
@@ -169,7 +177,7 @@ function Body({ r, crumbs }: { r: RunDetail; crumbs: Crumb[] }) {
                   <li key={it.seq} className="grid gap-0.5 px-4 py-2 text-meta">
                     <span className="flex flex-wrap items-center gap-x-2">
                       <RowTitle to={to ?? undefined}>{it.label}</RowTitle>
-                      <span className="text-muted">{t(`runs.outcome.${it.outcome}`, { defaultValue: it.outcome })}</span>
+                      <span className="text-muted" title={t(`runs.outcomeInfo.${it.outcome}`, { defaultValue: '' }) || undefined}>{t(`runs.outcome.${it.outcome}`, { defaultValue: it.outcome })}</span>
                     </span>
                     {it.note ? <span className="text-muted">{it.note}</span> : null}
                   </li>
@@ -207,10 +215,10 @@ export default function RunPage() {
   const [params] = useSearchParams()
   const q = useRun(id)
   const from = params.get('from')
-  // Its place is the run's subject (a target, a device) or Settings › Scanning when opened from there; until the run is read, only a
-  // link from Settings says where it belongs.
-  const known = !!q.data || from === 'settings' || !!q.error
-  const { crumbs, nav } = usePlace(runPlace(q.data?.subject ?? null, q.data || q.error ? from : 'settings'))
+  // Its place is the run's subject (a target, a device) or Scans when opened from there; until the run is read, only a link from
+  // Scans says where it belongs.
+  const known = !!q.data || fromScans(from) || !!q.error
+  const { crumbs, nav } = usePlace(runPlace(q.data?.subject ?? null, q.data || q.error ? from : 'scans'))
   useNavPlace(known ? nav : null)
   if (q.error instanceof ApiError && q.error.status === 404) {
     return (

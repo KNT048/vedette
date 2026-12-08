@@ -16,7 +16,7 @@ describe('Runs list every kind of run', () => {
     const device = assetsStore.get().find((a) => a.id !== BOX_ID && a.ip && a.ip !== '—' && !inventorySettingsStore.get().active.exclusions.includes(a.ip))!
     const res = await fetch(`${location.origin}/api/v1/scanning/engines/nmap-discovery/run`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ targets: [device.id] }) })
     expect(res.status).toBe(202)
-    renderApp('/settings/scanning')
+    renderApp('/scans')
     await userEvent.click(await screen.findByRole('tab', { name: 'Runs' }, T))
     const table = await screen.findByRole('table', { name: 'Runs of every engine' }, T)
     // the person's run, and the device check it made, each with its own page

@@ -71,7 +71,7 @@ export function refuse(status: number, code: string, message: string, target = '
   step('response.refused', target, 'refused', `${code}: ${message}`)
   return fail(status, code, message)
 }
-export const OFF_MSG = 'Execution is off. Turn it on in Settings, AI response (high risk).'
+export const OFF_MSG = 'Execution is off. Turn it on in Settings, AI response.'
 
 // ---- Notify data (read across modules with peek; may be absent). Approvers live in each channel. ----
 interface NChan { type: string; configured: boolean; enabled: boolean; approvals?: boolean; approvers?: { user_id: string; address: string }[]; fields?: Record<string, string> }

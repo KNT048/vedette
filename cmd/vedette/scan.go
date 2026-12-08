@@ -379,7 +379,7 @@ func (k scanKEV) NewKEVSince(ctx context.Context, at time.Time, cve string, limi
 // the Dispatcher checks the grammar again, refuses a job planned for another pack before anything is sent, and parses nuclei's lines
 // fail closed. "Cannot run any job now" (the worker gone or not ready, another pack, a pack that failed its integrity check, Active
 // discovery turned off) is handed to scan as scan.ErrEngineDown, so the run stops with that message; a job that waited 4 hours is
-// scan.ErrWaitedTooLong.
+// scan.ErrWaitedTooLong; a job stopped on its own while the run goes on is scan.ErrJobStopped (that device only).
 type scanEngine struct {
 	ready interface {
 		Ready(ctx context.Context) error
@@ -398,8 +398,9 @@ func (e scanEngine) Run(ctx context.Context, j scan.Job) (nucleiout.Outcome, err
 	case err == nil, ctx.Err() != nil:
 	case errors.Is(err, sensoractive.ErrWaitedTooLong):
 		return nucleiout.Outcome{}, fmt.Errorf("%w: %w", scan.ErrWaitedTooLong, err)
-	case errors.Is(err, sensoractive.ErrScannerUnavailable), errors.Is(err, sensoractive.ErrPackMismatch), errors.Is(err, sensoractive.ErrPackInvalid),
-		errors.Is(err, sensoractive.ErrStopped):
+	case errors.Is(err, sensoractive.ErrStopped): // the job alone was stopped (the runs page, a change of the device or the settings)
+		return nucleiout.Outcome{}, fmt.Errorf("%w: %w", scan.ErrJobStopped, err)
+	case errors.Is(err, sensoractive.ErrScannerUnavailable), errors.Is(err, sensoractive.ErrPackMismatch), errors.Is(err, sensoractive.ErrPackInvalid):
 		return nucleiout.Outcome{}, fmt.Errorf("%w: %w", scan.ErrEngineDown, err)
 	}
 	return res, err

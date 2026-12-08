@@ -30,7 +30,8 @@ type Engine interface {
 	// context.DeadlineExceeded. Cancelling ctx stops the run (Stop now): the engine stops nuclei and returns soon after. An
 	// error that wraps ErrEngineDown says the scanner itself cannot run jobs now (the worker gone, another template pack): the
 	// run stops with that message instead of trying every device; one that wraps ErrWaitedTooLong says the job never reached the
-	// scanner (nothing was sent).
+	// scanner (nothing was sent); one that wraps ErrJobStopped says the scanner stopped this device's job while the run goes on (it
+	// was stopped on its own on the runs page, or the device or the probing-scan settings changed).
 	Run(ctx context.Context, j Job) (nucleiout.Outcome, error)
 }
 
@@ -51,6 +52,10 @@ var ErrEngineDown = errors.New("scan: the scanner cannot run jobs now")
 // ErrWaitedTooLong is wrapped by an Engine.Run or Identifier.Identify error whose job waited 4 hours for its scanner, behind other
 // scans, and never ran: nothing was sent to the device.
 var ErrWaitedTooLong = errors.New("scan: the job waited 4 hours for the scanner")
+
+// ErrJobStopped is wrapped by an Engine.Run error whose job was stopped while the run itself goes on: the device has no result,
+// its step ends stopped with the cause engine_unavailable, and the devices after it are still checked.
+var ErrJobStopped = errors.New("scan: the scanner stopped this device's job")
 
 // stepNoteKey carries the device step of a run whose note an engine call's wait is shown in (EngineWait).
 type stepNoteKey struct{}

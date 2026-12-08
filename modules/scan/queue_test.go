@@ -115,3 +115,36 @@ func TestADeviceWhoseJobWaitedTooLongMakesTheRunPartlyDone(t *testing.T) {
 		t.Fatalf("run %s, %d steps waited too long, %d done: %+v", d.Status, waited, done, d.Steps)
 	}
 }
+
+// A device whose job was stopped on its own while the run goes on (on the runs page, or a change of the device) has no result: its
+// step ends stopped with the cause engine_unavailable, the devices after it are still checked, and the run ends partly done.
+func TestADeviceWhoseJobWasStoppedAloneMakesTheRunPartlyDone(t *testing.T) {
+	t.Parallel()
+	r := newRunEnv(t)
+	r.giveCheck("a-web01", "a-nas02")
+	ok := r.eng.reply
+	r.eng.reply = func(j nucleiargv.Job) (Output, error) {
+		if slices.ContainsFunc(j.Targets, func(x nucleiargv.Target) bool { return x.Host == "192.168.10.12" }) {
+			return Output{}, fmt.Errorf("%w: stopped", ErrJobStopped)
+		}
+		return ok(j)
+	}
+	v := r.start("a-web01", "a-nas02")
+	r.wait()
+	d, err := r.runs.Get(r.ctx(), v.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var stopped, done int
+	for _, s := range d.Steps {
+		switch {
+		case s.Status == run.Stopped && s.Cause != nil && *s.Cause == run.CauseEngineUnavailable:
+			stopped++
+		case s.Status == run.Done:
+			done++
+		}
+	}
+	if d.Status != run.Partial || stopped != 1 || done != 1 {
+		t.Fatalf("run %s, %d steps stopped alone, %d done: %+v", d.Status, stopped, done, d.Steps)
+	}
+}

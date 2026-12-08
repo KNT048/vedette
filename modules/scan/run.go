@@ -70,8 +70,11 @@ const (
 	noteNoApply       = "No scan template applies to the software on this device."
 	noteEngine        = "The scanner could not finish this device, so nothing was concluded. Try again later."
 	noteWaited        = "The scanner did not get to this device in 4 hours of other scans, so nothing was sent to it. Scan it again."
+	noteJobStopped    = "The scanner's job for this device was stopped before it finished (on the runs page, or the device or the scan settings changed): no result. Scan it again."
 	// endWaited is scanTarget's end of a device whose job never reached the scanner (ErrWaitedTooLong).
 	endWaited = "waited"
+	// endJobStopped is scanTarget's end of a device whose job the scanner stopped while the run goes on (ErrJobStopped).
+	endJobStopped = "job_stopped"
 	stopNow   = "You pressed Stop now."
 )
 
@@ -482,6 +485,9 @@ func (s *Service) execute(ctx context.Context, x *run.Exec, sp runSpec) run.Resu
 		switch {
 		case end == endWaited: // its job never reached the scanner: the step did not run, the run goes on and ends partly done
 			s.step(ctx, "end", x.SkipStepFor(fctx, seq, run.CauseWaitedTooLong, noteWaited))
+			continue
+		case end == endJobStopped: // its job was stopped on its own: no result, the run goes on and ends partly done
+			s.step(ctx, "end", x.EndStepFor(fctx, seq, run.Stopped, run.CauseEngineUnavailable, noteJobStopped))
 			continue
 		case end == "" && ident != nil && ident.Note == noteIdentWaited: // checked, but not identified first
 			s.step(ctx, "progress", x.Progress(fctx, seq, 1, 1))
@@ -918,6 +924,10 @@ func (s *Service) scanDevice(ctx context.Context, runID string, d Device, st Set
 	if errors.Is(err, ErrWaitedTooLong) { // never reached the scanner: nothing was sent, the device step says so and the run goes on
 		s.closeProbes(ctx, probes, func(string) string { return ProbeNotRun })
 		return append(rows, RunRow{TargetID: d.ID, Label: d.Label, IP: d.IP, Result: "skipped", Note: noteWaited}), endWaited
+	}
+	if errors.Is(err, ErrJobStopped) { // the job was stopped while the run goes on: requests may have been sent, the probe log says stopped
+		s.closeProbes(ctx, probes, func(string) string { return "stopped" })
+		return append(rows, RunRow{TargetID: d.ID, Label: d.Label, IP: d.IP, Result: "skipped", Note: noteJobStopped}), endJobStopped
 	}
 	if errors.Is(err, ErrEngineDown) { // the scanner cannot run any job now: stop with its own words, not device by device
 		s.cfg.Log.ErrorContext(ctx, "scan: the scanner cannot run jobs", "asset", d.ID, "run", runID, "error", err)

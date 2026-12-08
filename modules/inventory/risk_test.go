@@ -16,7 +16,7 @@ import (
 )
 
 // Every list shows each device's badge. Inventory reads it from findings' device status through Config.Risk (RiskSource), never
-// from fnd_* tables: the most urgent open status with its distinct CVEs, else possible, nil when none. The Devices search filters
+// from fnd_* tables: the most urgent open status with its open findings, else possible, nil when none. The Devices search filters
 // on it.
 
 type fakeRisk map[string]inventory.Risk

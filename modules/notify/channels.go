@@ -189,7 +189,8 @@ func shown(last4 string) *string {
 	return &m
 }
 
-func (c channelRow) view(approvers []Approver) Channel {
+// view is the channel as the API shows it, with its approvers and its newest send (nil: none).
+func (c channelRow) view(approvers []Approver, last *Delivery) Channel {
 	if approvers == nil {
 		approvers = []Approver{}
 	}
@@ -203,14 +204,44 @@ func (c channelRow) view(approvers []Approver) Channel {
 	return Channel{
 		Type: c.Type, Configured: c.Configured, Enabled: c.Enabled, Fields: fields, SecretLast4: shown(c.SecretLast4),
 		MinSeverity: c.MinSeverity, LastTest: c.LastTest, Approvals: c.Approvals, Approvers: approvers,
-		ApprovalLast4: ApprovalLast4{AppToken: shown(c.AppLast4), BotToken: shown(c.BotLast4)},
+		ApprovalLast4: ApprovalLast4{AppToken: shown(c.AppLast4), BotToken: shown(c.BotLast4)}, LastDelivery: last,
 	}
+}
+
+// lastDeliveries is the newest notify_send row of each channel, ordered as History lists them (at DESC, rowid DESC), in one query: per
+// channel type a backward walk of notify_send_channel_at_ix that stops at its first row, however many the other channels sent since.
+func lastDeliveries(ctx context.Context, q dbtx) (map[channel.Type]*Delivery, error) {
+	values, args := make([]string, len(channelTypes)), make([]any, len(channelTypes))
+	for i, t := range channelTypes {
+		values[i], args[i] = "(?)", string(t)
+	}
+	rows, err := q.QueryContext(ctx, `WITH c(channel) AS (VALUES `+strings.Join(values, ", ")+`)
+SELECT s.channel, s.at, s.ok, s.delayed FROM c JOIN notify_send s ON s.rowid =
+  (SELECT x.rowid FROM notify_send x WHERE x.channel = c.channel ORDER BY x.at DESC, x.rowid DESC LIMIT 1)`, args...)
+	if err != nil {
+		return nil, fmt.Errorf("notify: read last deliveries: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	out := map[channel.Type]*Delivery{}
+	for rows.Next() {
+		var ch string
+		d := &Delivery{}
+		if err := rows.Scan(&ch, &d.At, &d.OK, &d.Delayed); err != nil {
+			return nil, fmt.Errorf("notify: read last deliveries: %w", err)
+		}
+		out[channel.Type(ch)] = d
+	}
+	return out, rows.Err()
 }
 
 // Channels returns the six channels, the rules and the number of two-step email users (GET /notify/channels).
 func (s *Service) Channels(ctx context.Context) (ChannelsView, error) {
 	db := s.cfg.DB.Reader()
 	out := ChannelsView{Channels: make([]Channel, 0, len(channelTypes))}
+	last, err := lastDeliveries(ctx, db)
+	if err != nil {
+		return out, err
+	}
 	for _, t := range channelTypes {
 		c, err := loadChannel(ctx, db, t)
 		if err != nil {
@@ -220,7 +251,7 @@ func (s *Service) Channels(ctx context.Context) (ChannelsView, error) {
 		if err != nil {
 			return out, err
 		}
-		out.Channels = append(out.Channels, c.view(ap))
+		out.Channels = append(out.Channels, c.view(ap, last[t]))
 	}
 	r, err := loadRules(ctx, db)
 	if err != nil {
@@ -759,7 +790,11 @@ func (s *Service) SaveChannel(ctx context.Context, actor string, t channel.Type,
 		if err := s.announce(ctx, tx, events.Event{Name: "notify.channel.changed", Data: map[string]string{"type": string(t)}}); err != nil {
 			return err
 		}
-		out = next.view(approvers)
+		last, err := lastDeliveries(ctx, tx)
+		if err != nil {
+			return err
+		}
+		out = next.view(approvers, last[t])
 		return nil
 	})
 	if err != nil {

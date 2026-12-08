@@ -20,6 +20,7 @@ import (
 	"github.com/knt048/vedette/core/events"
 	"github.com/knt048/vedette/core/exec/exectest"
 	corerun "github.com/knt048/vedette/core/run"
+	"github.com/knt048/vedette/core/schedule"
 	"github.com/knt048/vedette/modules/core"
 	"github.com/knt048/vedette/modules/exposure"
 	"github.com/knt048/vedette/modules/honeypot"
@@ -617,8 +618,8 @@ func TestScanningInlineExclusionStopsTheRunningScan(t *testing.T) {
 }
 
 // #861 (exposure INV-30): the zap and openvas cards take their last run from the external scans in which their step ran, through
-// exposure's own read; nuclei's is the newer of its LAN runs and the external scans' template step. Those scans run on Scan now only,
-// so zap and openvas have no next run. With no scan, every last run is null.
+// exposure's own read; nuclei's is the newer of its LAN runs and the external scans' template step. The target here is not proved, so
+// the box does not scan it by itself and zap and openvas have no next run. With no scan, every last run is null.
 func TestScanningExternalLastRuns(t *testing.T) {
 	t.Parallel()
 	s := newStack(t)
@@ -836,4 +837,110 @@ func TestScanningScanContainerStarting(t *testing.T) {
 	want("a confirmed start: the worker's health speaks", core.EngineUnavailable)
 	w.done(busy, false)
 	want("a new busy spell", core.EngineStarting)
+}
+
+// The zap and openvas cards show the next scheduled external scan: the earliest next start, as the schedule editor shows it, of the
+// targets the box scans by itself (switched on, proved, with a current commitment, the schedule on). openvas counts only the targets
+// whose scheduled scan keeps OpenVAS, and only on a box where OpenVAS runs.
+func TestScanningExternalNextRunIsTheSchedulesNextStart(t *testing.T) {
+	t.Parallel()
+	s := newStack(t)
+	ctx := t.Context()
+	s.module("exposure", true)
+	exec := func(q string, args ...any) {
+		t.Helper()
+		if err := s.d.DB.Write(ctx, func(tx *sql.Tx) error { _, err := tx.ExecContext(ctx, q, args...); return err }); err != nil {
+			t.Fatal(err)
+		}
+	}
+	now := time.Now().UTC()
+	exec(`INSERT INTO exp_target (id, kind, value, origin, method, token, verified_at, created_at) VALUES ('xt-next', 'ip', '203.0.113.20', 'box', 'box_egress', '', ?, ?)`,
+		now.Add(-24*time.Hour).Format("2006-01-02T15:04:05.000Z"), now.Add(-48*time.Hour).Format("2006-01-02T15:04:05.000Z"))
+	exec(`INSERT INTO exp_consent (target_id, kind, version, text, by_name, at) VALUES ('xt-next', 'commitment', ?, 'I confirm.', 'admin@acme.example', ?)`,
+		exposure.NoticeVersion, now.Add(-24*time.Hour).Format("2006-01-02T15:04:05.000Z"))
+	if err := exposureService(*s.d).EnsureSchedules(ctx); err != nil { // the default weekly schedule a new target gets
+		t.Fatal(err)
+	}
+	key := exposure.ScheduleKey("xt-next")
+	editorNext := func() time.Time {
+		t.Helper()
+		code, v := s.do("GET", "/schedules/"+key, "admin", "")
+		up, _ := v["upcoming"].([]any)
+		if code != http.StatusOK || len(up) == 0 {
+			t.Fatalf("GET /schedules/%s = %d %v", key, code, v)
+		}
+		at, err := time.Parse(time.RFC3339, up[0].(string))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return at
+	}
+	next := func(id string) *time.Time {
+		t.Helper()
+		code, page := s.do("GET", "/scanning", "viewer", "")
+		if code != http.StatusOK {
+			t.Fatalf("GET /scanning = %d %v", code, page)
+		}
+		v, ok := s.engine(page, id)["next_run_at"].(string)
+		if !ok {
+			return nil
+		}
+		at, err := time.Parse(time.RFC3339, v)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return &at
+	}
+	openvasNext := func() *time.Time { // the openvas card's read: this stack has no OpenVAS, so its card itself stays null
+		t.Helper()
+		return scanningEngines{d: *s.d}.externalNext(ctx, true)
+	}
+	same := func(a, b *time.Time) bool { return (a == nil) == (b == nil) && (a == nil || a.Equal(*b)) }
+	check := func(when string, zap, openvas *time.Time) {
+		t.Helper()
+		if got := next("zap"); !same(got, zap) {
+			t.Errorf("%s: zap next run %v, want %v", when, got, zap)
+		}
+		if got := openvasNext(); !same(got, openvas) {
+			t.Errorf("%s: openvas next run %v, want %v", when, got, openvas)
+		}
+		if got := next("openvas"); got != nil {
+			t.Errorf("%s: openvas on a box without OpenVAS has next run %v", when, got)
+		}
+	}
+	want := editorNext()
+	check("default schedule", &want, &want)
+
+	// The target's deep-scan settings drop OpenVAS: its scheduled scan still runs the web checks.
+	exec(`INSERT INTO exp_deep_setting (target_id, openvas, updated_at, updated_by) VALUES ('xt-next', 0, ?, 'admin@acme.example')`, now.Format("2006-01-02T15:04:05.000Z"))
+	check("OpenVAS narrowed off", &want, nil)
+	exec(`DELETE FROM exp_deep_setting WHERE target_id = 'xt-next'`)
+
+	// A pause moves the next start, as the editor shows it; a schedule turned off has none.
+	if _, err := s.d.Schedules.Save(ctx, key, schedule.Setting{Enabled: true, PausedUntil: new(now.Add(10 * 24 * time.Hour)), Rule: exposure.DefaultSchedule()}, "admin@acme.example"); err != nil {
+		t.Fatal(err)
+	}
+	if paused := editorNext(); !paused.After(want) {
+		t.Fatalf("paused: the editor's next start %v is not after %v", paused, want)
+	} else {
+		check("paused", &paused, &paused)
+	}
+	if _, err := s.d.Schedules.Save(ctx, key, schedule.Setting{Enabled: false, Rule: exposure.DefaultSchedule()}, "admin@acme.example"); err != nil {
+		t.Fatal(err)
+	}
+	check("schedule off", nil, nil)
+	if _, err := s.d.Schedules.Save(ctx, key, schedule.Setting{Enabled: true, Rule: exposure.DefaultSchedule()}, "admin@acme.example"); err != nil {
+		t.Fatal(err)
+	}
+	check("schedule on again", &want, &want)
+
+	// A target switched off, or one the box may not scan by itself (no commitment of the current version, no proof), has no next run.
+	exec(`UPDATE exp_target SET enabled = 0 WHERE id = 'xt-next'`)
+	check("target off", nil, nil)
+	exec(`UPDATE exp_target SET enabled = 1 WHERE id = 'xt-next'`)
+	exec(`UPDATE exp_consent SET version = '2020-01-01' WHERE target_id = 'xt-next'`)
+	check("older commitment", nil, nil)
+	exec(`UPDATE exp_consent SET version = ? WHERE target_id = 'xt-next'`, exposure.NoticeVersion)
+	exec(`UPDATE exp_target SET verified_at = NULL WHERE id = 'xt-next'`)
+	check("not proved", nil, nil)
 }

@@ -1371,8 +1371,8 @@
     "noneOn": "None on {{list}}",
     "moves": "What moves to {{name}}",
     "move": {
-      "exploited_one": "{{count}} exploited CVE",
-      "exploited_other": "{{count}} exploited CVEs",
+      "exploited_one": "{{count}} exploited finding",
+      "exploited_other": "{{count}} exploited findings",
       "findings_one": "{{count}} finding",
       "findings_other": "{{count}} findings",
       "software_one": "{{count}} software line",

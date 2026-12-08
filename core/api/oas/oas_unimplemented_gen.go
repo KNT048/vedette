@@ -711,6 +711,17 @@ func (UnimplementedHandler) CoreGetCoreSetupRestore(ctx context.Context) (r NilC
 	return r, ht.ErrNotImplemented
 }
 
+// CoreGetCoreStatus implements core_get_core_status operation.
+//
+// Health basics of the box for every role: free and total disk space of the data directory, how the
+// newest scheduled backup ended, and when the last match pass ran. Each part is null when its source
+// is missing.
+//
+// GET /core/status
+func (UnimplementedHandler) CoreGetCoreStatus(ctx context.Context) (r *CoreGetCoreStatusOK, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // CoreGetCoreTerms implements core_get_core_terms operation.
 //
 // The terms of use this box ships and who accepted them, when and which version; the text is TERMS.md,

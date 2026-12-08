@@ -43,7 +43,7 @@ export const Engine = z.object({
   preview: z.boolean().describe('Its module ships as Preview in v1 (scan, honeypot)'),
   cost: EngineCost,
   last_run: LastRun.nullable().describe('null: never ran'),
-  next_run_at: iso.nullable().describe('Next window opening (nmap-discovery, nmap-versions, snmp), next scheduled scan (nuclei), next Wazuh sync; null for engines that listen all the time (passive, osquery, honeypot) or run only when a person asks (zap, openvas)'),
+  next_run_at: iso.nullable().describe('Next window opening (nmap-discovery, nmap-versions, snmp), next scheduled scan (nuclei; zap and openvas: the earliest next start of the schedules of the public targets the box scans by itself, for openvas only those whose deep-scan settings keep OpenVAS), next Wazuh sync; null for engines that listen all the time (passive, osquery, honeypot) or have nothing scheduled'),
 })
 
 export const RunningJob = z.object({

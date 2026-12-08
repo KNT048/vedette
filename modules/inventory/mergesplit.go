@@ -326,7 +326,7 @@ type MergeMoves struct {
 	Readings       int `json:"readings"`        // software readings that move (none is dropped)
 	OpenPorts      int `json:"open_ports"`
 	Findings       int `json:"findings"`  // findings that move, with their history and decisions (one CVE of one line is folded into one)
-	Exploited      int `json:"exploited"` // distinct exploited CVEs among them (the badge of the devices taken)
+	Exploited      int `json:"exploited"` // open findings exploited or under attack among them
 }
 
 // MergeRefusal is why the merge cannot go ahead, as the merge itself would answer (409).
@@ -416,8 +416,10 @@ func (s *Service) MergePreview(ctx context.Context, into string, from []string) 
 		out.Moves.Addresses += len(sd.Addresses)
 		out.Moves.OpenPorts += sd.OpenPorts
 		out.Moves.Findings += sd.Findings
-		if sd.Risk != nil && sd.Risk.Code == RiskExploited {
-			out.Moves.Exploited += sd.Risk.Count
+	}
+	if ec, ok := s.risk.(ExploitedCounter); ok {
+		if out.Moves.Exploited, err = ec.ExploitedFindings(ctx, from); err != nil {
+			return MergePreview{}, err
 		}
 	}
 	fromIn := "(" + strings.TrimSuffix(strings.Repeat("?,", len(from)), ",") + ")"

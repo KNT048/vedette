@@ -17307,6 +17307,126 @@
         }
       }
     },
+    "/core/status": {
+      "get": {
+        "operationId": "core_get_core_status",
+        "summary": "Health basics of the box for every role: free and total disk space of the data directory, how the newest scheduled backup ended, and when the last match pass ran. Each part is null when its source is missing",
+        "tags": [
+          "core"
+        ],
+        "x-stories": [
+          "S-CORE-1"
+        ],
+        "x-min-role": "viewer",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "disk": {
+                      "description": "The filesystem of the box's data directory; null when it cannot be read",
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "free_bytes": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991,
+                              "description": "Space left for the box's data, in bytes"
+                            },
+                            "total_bytes": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991,
+                              "description": "Size of the filesystem that holds the box's data, in bytes"
+                            }
+                          },
+                          "required": [
+                            "free_bytes",
+                            "total_bytes"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "scheduled_backup": {
+                      "description": "The newest scheduled backup run that ended; null when none has ended (no schedule, or a container-only install)",
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "last_at": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                              "description": "When the newest scheduled backup that ended (made or failed) ended"
+                            },
+                            "ok": {
+                              "type": "boolean",
+                              "description": "true: that backup was made; false: it failed (its run on the Runs tab says why)"
+                            }
+                          },
+                          "required": [
+                            "last_at",
+                            "ok"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "match": {
+                      "description": "The last pass that matched the devices' software against the vulnerability catalogue; null when the findings module is off or no pass has run",
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "last_at": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                              "description": "When the last match pass ran"
+                            }
+                          },
+                          "required": [
+                            "last_at"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "additionalProperties": false,
+                  "description": "Health basics of the box that every role may read: times, a yes/no and byte counts only"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/core/terms": {
       "get": {
         "operationId": "core_get_core_terms",
@@ -51647,7 +51767,7 @@
                                     "type": "integer",
                                     "minimum": 1,
                                     "maximum": 9007199254740991,
-                                    "description": "An open status: distinct CVEs of the device at that status (\"2 exploited\"); possible: the possible CVEs of the device (CVEs Vedette cannot decide), those reported only for an older build included"
+                                    "description": "An open status: open findings of the device at that status (\"2 exploited\"; one CVE on two software lines is two findings); possible: the possible CVEs of the device (CVEs Vedette cannot decide), those reported only for an older build included"
                                   },
                                   "older_build": {
                                     "description": "possible: how many of count are reported only for an older build (\"3 possible · 2 older build\"); absent when none",
@@ -63863,7 +63983,7 @@
             "in": "query",
             "required": false,
             "schema": {
-              "description": "Free text, case-insensitive, matched in the name (the name in Vedette, the host name, or the product of a device added manually), IP, MAC (any notation: aa:bb, aa-bb, aabb), vendor and model",
+              "description": "Free text, case-insensitive, matched in the name (the name in Vedette, the host name, or the product of a device added manually), IP, MAC (any notation: aa:bb, aa-bb, aabb), vendor, model and OS",
               "type": "string",
               "maxLength": 80
             }
@@ -64763,7 +64883,7 @@
                                     "type": "integer",
                                     "minimum": 1,
                                     "maximum": 9007199254740991,
-                                    "description": "An open status: distinct CVEs of the device at that status (\"2 exploited\"); possible: the items of the Needs your input queue for the device"
+                                    "description": "An open status: open findings of the device at that status (\"2 exploited\"; one CVE on two software lines is two findings); possible: the items of the Needs your input queue for the device"
                                   }
                                 },
                                 "required": [
@@ -66320,7 +66440,7 @@
                               "type": "integer",
                               "minimum": 1,
                               "maximum": 9007199254740991,
-                              "description": "An open status: distinct CVEs of the device at that status (\"2 exploited\"); possible: the items of the Needs your input queue for the device"
+                              "description": "An open status: open findings of the device at that status (\"2 exploited\"; one CVE on two software lines is two findings); possible: the items of the Needs your input queue for the device"
                             }
                           },
                           "required": [
@@ -67660,7 +67780,7 @@
                                   "type": "integer",
                                   "minimum": 1,
                                   "maximum": 9007199254740991,
-                                  "description": "An open status: distinct CVEs of the device at that status (\"2 exploited\"); possible: the items of the Needs your input queue for the device"
+                                  "description": "An open status: open findings of the device at that status (\"2 exploited\"; one CVE on two software lines is two findings); possible: the items of the Needs your input queue for the device"
                                 }
                               },
                               "required": [
@@ -67806,7 +67926,7 @@
                                     "type": "integer",
                                     "minimum": 1,
                                     "maximum": 9007199254740991,
-                                    "description": "An open status: distinct CVEs of the device at that status (\"2 exploited\"); possible: the items of the Needs your input queue for the device"
+                                    "description": "An open status: open findings of the device at that status (\"2 exploited\"; one CVE on two software lines is two findings); possible: the items of the Needs your input queue for the device"
                                   }
                                 },
                                 "required": [
@@ -67886,7 +68006,7 @@
                           "type": "integer",
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991,
-                          "description": "Exploited CVEs the devices taken are marked with"
+                          "description": "Open findings of the devices taken that are exploited or under attack"
                         }
                       },
                       "required": [
@@ -68976,7 +69096,7 @@
             "in": "query",
             "required": false,
             "schema": {
-              "description": "Free text, case-insensitive, matched in the name (the name in Vedette, the host name, or the product of a device added manually), IP, MAC (any notation: aa:bb, aa-bb, aabb), vendor and model",
+              "description": "Free text, case-insensitive, matched in the name (the name in Vedette, the host name, or the product of a device added manually), IP, MAC (any notation: aa:bb, aa-bb, aabb), vendor, model and OS",
               "type": "string",
               "maxLength": 80
             }
@@ -75095,6 +75215,38 @@
                             ],
                             "additionalProperties": false,
                             "description": "Slack Socket Mode tokens (xapp-, xoxb-): \"••••\" when saved, null when not; never a character of the token"
+                          },
+                          "last_delivery": {
+                            "description": "The newest message this channel sent, as the first row of it in History; null when it never sent one",
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "at": {
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                  },
+                                  "ok": {
+                                    "type": "boolean",
+                                    "description": "The message arrived"
+                                  },
+                                  "delayed": {
+                                    "type": "boolean",
+                                    "description": "The provider asked to slow down; the message waits and is sent again by itself (not a failure)"
+                                  }
+                                },
+                                "required": [
+                                  "at",
+                                  "ok",
+                                  "delayed"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
                         },
                         "required": [
@@ -75543,6 +75695,38 @@
                       ],
                       "additionalProperties": false,
                       "description": "Slack Socket Mode tokens (xapp-, xoxb-): \"••••\" when saved, null when not; never a character of the token"
+                    },
+                    "last_delivery": {
+                      "description": "The newest message this channel sent, as the first row of it in History; null when it never sent one",
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "at": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            },
+                            "ok": {
+                              "type": "boolean",
+                              "description": "The message arrived"
+                            },
+                            "delayed": {
+                              "type": "boolean",
+                              "description": "The provider asked to slow down; the message waits and is sent again by itself (not a failure)"
+                            }
+                          },
+                          "required": [
+                            "at",
+                            "ok",
+                            "delayed"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     }
                   },
                   "required": [
@@ -102852,7 +103036,7 @@
                                 "type": "null"
                               }
                             ],
-                            "description": "Next window opening (nmap-discovery, nmap-versions, snmp), next scheduled scan (nuclei), next Wazuh sync; null for engines that listen all the time (passive, osquery, honeypot) or run only when a person asks (zap, openvas)"
+                            "description": "Next window opening (nmap-discovery, nmap-versions, snmp), next scheduled scan (nuclei; zap and openvas: the earliest next start of the schedules of the public targets the box scans by itself, for openvas only those whose deep-scan settings keep OpenVAS), next Wazuh sync; null for engines that listen all the time (passive, osquery, honeypot) or have nothing scheduled"
                           }
                         },
                         "required": [
@@ -103584,7 +103768,7 @@
                                 "type": "null"
                               }
                             ],
-                            "description": "Next window opening (nmap-discovery, nmap-versions, snmp), next scheduled scan (nuclei), next Wazuh sync; null for engines that listen all the time (passive, osquery, honeypot) or run only when a person asks (zap, openvas)"
+                            "description": "Next window opening (nmap-discovery, nmap-versions, snmp), next scheduled scan (nuclei; zap and openvas: the earliest next start of the schedules of the public targets the box scans by itself, for openvas only those whose deep-scan settings keep OpenVAS), next Wazuh sync; null for engines that listen all the time (passive, osquery, honeypot) or have nothing scheduled"
                           }
                         },
                         "required": [

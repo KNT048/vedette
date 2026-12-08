@@ -297,7 +297,7 @@ func TestOlderBuild_TheDeviceBadgeNeverHidesTheGroup(t *testing.T) {
 		}
 	}
 	c := DeviceCounts{OlderBuild: 1}
-	c.CVEs[UrgencyExploited] = 2
+	c.Findings[UrgencyExploited] = 2
 	if got := DeviceStatusOf(c); got == nil || got.Code != LayerCode(UrgencyExploited) || got.Count != 2 {
 		t.Errorf("an open finding's layer wins: %+v", got)
 	}

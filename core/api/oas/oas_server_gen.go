@@ -481,6 +481,14 @@ type Handler interface {
 	//
 	// GET /core/setup/restore
 	CoreGetCoreSetupRestore(ctx context.Context) (NilCoreGetCoreSetupRestoreOK, error)
+	// CoreGetCoreStatus implements core_get_core_status operation.
+	//
+	// Health basics of the box for every role: free and total disk space of the data directory, how the
+	// newest scheduled backup ended, and when the last match pass ran. Each part is null when its source
+	// is missing.
+	//
+	// GET /core/status
+	CoreGetCoreStatus(ctx context.Context) (*CoreGetCoreStatusOK, error)
 	// CoreGetCoreTerms implements core_get_core_terms operation.
 	//
 	// The terms of use this box ships and who accepted them, when and which version; the text is TERMS.md,

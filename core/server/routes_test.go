@@ -115,6 +115,7 @@ func TestModuleOfOverrides(t *testing.T) {
 		{"/core/network/span", "core", "host"},
 		{"/core/networks", "core", "core"}, // a prefix must end on a segment boundary
 		{"/core/general", "core", "core"},
+		{"/core/status", "core", "core"}, // answers while findings is off
 		{"/install/osquery", "inventory", "agent-intake"},
 		{"/intake/osquery/enroll", "inventory", "agent-intake"},
 		{"/inventory/agents", "inventory", "agent-intake"},

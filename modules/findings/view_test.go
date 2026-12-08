@@ -293,7 +293,7 @@ func TestModelAPI_NeedsYourInput(t *testing.T) {
 	}
 }
 
-// The device status is one function: the most urgent open status with its distinct CVEs, else the questions.
+// The device status is one function: the most urgent open status with its open findings at it, else the questions.
 func TestDeviceStatuses(t *testing.T) {
 	e := modelEnv(t)
 	got, err := e.svc.DeviceStatuses(context.Background())
@@ -308,10 +308,52 @@ func TestDeviceStatuses(t *testing.T) {
 	}
 	e.call("POST", "/findings/handle", "operator", `{"ids":["f-f1"],"resolution":"patched","note":""}`)
 	got, _ = e.svc.DeviceStatuses(context.Background())
-	if got["a-fw"] != (DeviceStatus{Code: CodeCriticalEdge, Count: 1}) { // CVE-2026-2001 on two lines is one CVE
+	if got["a-fw"] != (DeviceStatus{Code: CodeCriticalEdge, Count: 2}) { // CVE-2026-2001 on two lines is two findings
 		t.Errorf("fw01 after patching: %+v", got["a-fw"])
 	}
 	_ = url.QueryEscape
+}
+
+// The badge counts findings, the unit of every list: one exploited CVE on two software lines and another exploited CVE are three
+// findings, the number the By device chip shows for the same device.
+func TestDeviceStatuses_CountFindingsNotCVEs(t *testing.T) {
+	e := modelEnv(t)
+	e.inv.mu.Lock()
+	e.inv.lines["s-sftp-nas"] = Line{ID: "s-sftp-nas", AssetID: "a-nas", Display: "OpenSSH SFTP", ProductKey: "openbsd|openssh", Version: "10.2p1"}
+	e.inv.mu.Unlock()
+	ctx := t.Context()
+	if err := e.db.Write(ctx, func(tx *sql.Tx) error {
+		for _, f := range []Finding{
+			{ID: "f-n4", AssetID: "a-nas", CVE: "CVE-2026-1001", SoftwareID: "s-sftp-nas", Fix: Fix{Kind: FixUpdate, Version: "10.3"}, Urgency: 2},
+			{ID: "f-n5", AssetID: "a-nas", CVE: "CVE-2026-1004", SoftwareID: "s-ssh-nas", Fix: Fix{Kind: FixUpdate, Version: "10.3"}, Urgency: 2},
+		} {
+			f.FirstSeen, f.Basis, f.Verified = t0.Add(-48*time.Hour), DetectBannerVersion, VerifiedNo
+			f.FixKey = FixKey("openbsd|openssh", f.Fix)
+			if err := writeTestFinding(ctx, tx, f); err != nil {
+				return err
+			}
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := e.svc.DeviceStatuses(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got["a-nas"] != (DeviceStatus{Code: CodeExploited, Count: 3}) {
+		t.Errorf("nas01: %+v, want 3 exploited findings (CVE-2026-1001 on two lines, CVE-2026-1004)", got["a-nas"])
+	}
+	// the same at the top layer: CVE-2026-1001 under attack on both its lines is two findings under attack
+	if err := e.db.Write(ctx, func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(ctx, `UPDATE fnd_finding SET urgency = 1 WHERE asset_id = 'a-nas' AND cve = 'CVE-2026-1001'`)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ = e.svc.DeviceStatuses(ctx); got["a-nas"] != (DeviceStatus{Code: CodeUnderAttack, Count: 2}) {
+		t.Errorf("nas01 under attack: %+v, want 2 findings", got["a-nas"])
+	}
 }
 
 // Two lines of one product can share a fix key (no fix known yet on both Java 8 and Java 21): handling one line's block never touches

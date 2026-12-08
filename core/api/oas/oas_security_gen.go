@@ -106,6 +106,7 @@ var operationRolesSession = map[string][]string{
 	CoreGetCoreNetworkSpanStatusOperation:                    []string{},
 	CoreGetCoreOidcOperation:                                 []string{},
 	CoreGetCorePrivacyOperation:                              []string{},
+	CoreGetCoreStatusOperation:                               []string{},
 	CoreGetCoreTermsOperation:                                []string{},
 	CoreGetCoreUpdatesOperation:                              []string{},
 	CoreGetCoreUpdatesBundleOperation:                        []string{},

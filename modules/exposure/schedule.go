@@ -159,3 +159,29 @@ func boxMode(actor string, m ScanMode) ScanMode {
 	}
 	return m
 }
+
+// ScheduledTarget is a target the box scans by itself when its schedule comes due, and whether that scan runs OpenVAS.
+type ScheduledTarget struct {
+	ID      string
+	OpenVAS bool // the scheduled scan's mode keeps OpenVAS: runMode of the system user, the target's deep-scan settings applied
+}
+
+// ScheduledTargets lists the targets whose schedule would queue a scan now: switched on, not blocked (proved, the proof not expired,
+// the commitment of the current version) and with deep-scan settings that can be read; each with whether its scheduled scan keeps
+// OpenVAS. The schedule itself (on, paused, its next start in the window) is the shared schedule ScheduleKey(id), read by the caller.
+// Settings › Scanning reads it for the next run of the zap and openvas cards.
+func (s *Service) ScheduledTargets(ctx context.Context) ([]ScheduledTarget, error) {
+	ts, err := listTargets(ctx, s.cfg.DB.Reader())
+	if err != nil {
+		return nil, fmt.Errorf("exposure: the scheduled targets: %w", err)
+	}
+	now := s.clock()
+	out := []ScheduledTarget{}
+	for _, t := range ts {
+		if !t.Enabled || t.blocked(now) != "" || t.Deep.Problem != nil {
+			continue
+		}
+		out = append(out, ScheduledTarget{ID: t.ID, OpenVAS: s.runMode(ctx, SystemUser, t).OpenVAS})
+	}
+	return out, nil
+}

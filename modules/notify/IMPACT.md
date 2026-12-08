@@ -81,6 +81,9 @@ The only caller in every item is `response` (through the adapter in `cmd/vedette
 - **response**: unchanged; an auto-closed incident emits no new event (like a person closing it). **reports**: an incident closed by time is still counted by `last_seen`.
 - Changing the quiet window (`quietWindows`) = changing the number of open incidents the user sees; changing `heldKind` or the severity threshold = changing the number of messages on the first day.
 
+## Modifying: `GET /notify/channels` and `PUT /notify/channels/{type}` `last_delivery` (`lastDeliveries`)
+- **SPA** `ChannelsSettings` (a channel's last delivery: a delayed send is not a failure). It is the newest `notify_send` row of the channel in History's order (`at DESC, rowid DESC`), read for all channels in one query on `notify_send_channel_at_ix` (migration 0008); `TestChannelsCarryTheirLastDelivery`. A change of what History lists (`History`) changes it too.
+
 ## Modifying: `GET /notify/channels` `approvals`, `approvers`
 - **SPA** `ChannelsSettings`; other modules read the approval configuration through the interface `ApprovalChannels()`, not the `notify_*` tables.
 

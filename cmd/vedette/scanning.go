@@ -583,7 +583,6 @@ func nextStart(ctx context.Context, d deps, key string) *time.Time {
 }
 
 // externalRun is the newest external scan in which engine's step ran (exposure INV-30, #861) as a card's last run; nil when none did.
-// Those scans run on Scan now only (exposure has no schedule), so the cards of zap and openvas have no next run.
 func (e scanningEngines) externalRun(ctx context.Context, engine string) (*core.LastRun, error) {
 	if e.d.DB == nil {
 		return nil, nil //nolint:nilnil // no database: no run
@@ -601,6 +600,29 @@ func (e scanningEngines) externalRun(ctx context.Context, engine string) (*core.
 		return nil, nil //nolint:nilnil // never stored: the column holds the box's timestamps only
 	}
 	return &core.LastRun{At: at, Outcome: r.Outcome, Text: r.Text}, nil
+}
+
+// externalNext is the next scheduled external scan, as the zap and openvas cards show it: the earliest next start (nextStart: the
+// window applied, a pause respected, nil when off) of the schedules exposure.target:<id> of the targets the box scans by itself
+// (exposure ScheduledTargets). With openvas, only the targets whose scheduled scan keeps OpenVAS (their deep-scan settings may drop it).
+func (e scanningEngines) externalNext(ctx context.Context, openvas bool) (*time.Time, error) {
+	if e.d.DB == nil {
+		return nil, nil //nolint:nilnil // no database: no target
+	}
+	ts, err := exposureService(e.d).ScheduledTargets(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var next *time.Time
+	for _, t := range ts {
+		if openvas && !t.OpenVAS {
+			continue
+		}
+		if at := nextStart(ctx, e.d, exposure.ScheduleKey(t.ID)); at != nil && (next == nil || at.Before(*next)) {
+			next = at
+		}
+	}
+	return next, nil
 }
 
 // later is the newer of two last runs.
@@ -712,6 +734,11 @@ func (e scanningEngines) zap(ctx context.Context) (core.EngineStatus, error) {
 	default:
 		s.State = core.EngineReady
 	}
+	if s.State != core.EngineUnavailable {
+		if s.Next, err = e.externalNext(ctx, false); err != nil {
+			return s, err
+		}
+	}
 	return s, nil
 }
 
@@ -748,6 +775,13 @@ func (e scanningEngines) openvas(ctx context.Context) (core.EngineStatus, error)
 	}
 	if v.Reason != nil {
 		s.Reason = *v.Reason
+	}
+	// The next scheduled scan runs OpenVAS unless this box cannot (unavailable, or off below the preflight floors); one that is still
+	// starting or loading its feed is waited for or skipped with why in that scan.
+	if v.State != exposure.GBUnavailable && v.State != exposure.GBOff {
+		if s.Next, err = e.externalNext(ctx, true); err != nil {
+			return s, err
+		}
 	}
 	if _, engine, ok := e.external(ctx); ok && engine == "openvas" { // listed in running[] by zap's card
 		s.State = core.EngineRunning

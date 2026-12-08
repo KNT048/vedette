@@ -47,6 +47,16 @@ type Channel struct {
 	Approvals     bool              `json:"approvals"`
 	Approvers     []Approver        `json:"approvers"`
 	ApprovalLast4 ApprovalLast4     `json:"approval_last4"`
+	// LastDelivery is the newest message the channel sent (the first row of it on the History page); nil when it never sent one.
+	LastDelivery *Delivery `json:"last_delivery"`
+}
+
+// Delivery is how one sent message went: OK when it arrived; Delayed when the provider asked to slow down and it waits to be sent
+// again by itself (not a failure).
+type Delivery struct {
+	At      string `json:"at"`
+	OK      bool   `json:"ok"`
+	Delayed bool   `json:"delayed"`
 }
 
 // ChannelInput is the body of PUT /notify/channels/{type}. An empty secret, AppToken or BotToken keeps the saved one.

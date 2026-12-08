@@ -1680,6 +1680,8 @@ CREATE TABLE notify_summary (
 
 CREATE INDEX notify_summary_due_ix ON notify_summary (due_at);
 
+CREATE INDEX notify_send_channel_at_ix ON notify_send (channel, at);
+
 -- module sensor-passive
 
 CREATE TABLE sp_sensor (

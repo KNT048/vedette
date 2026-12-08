@@ -201684,9 +201684,11 @@ type NotifyGetNotifyChannelsOKChannelsItem struct {
 	// changing one needs the secret again) · webhook url (a secret: sealed on save, returned only as
 	// scheme://host/…; send it empty, or as returned, to keep the saved one) · slack label (optional),
 	// channel_id (approvals only).
-	Fields      NotifyGetNotifyChannelsOKChannelsItemFields      `json:"fields"`
-	LastTest    NilNotifyGetNotifyChannelsOKChannelsItemLastTest `json:"last_test"`
-	MinSeverity NotifyGetNotifyChannelsOKChannelsItemMinSeverity `json:"min_severity"`
+	Fields NotifyGetNotifyChannelsOKChannelsItemFields `json:"fields"`
+	// The newest message this channel sent, as the first row of it in History; null when it never sent one.
+	LastDelivery OptNilNotifyGetNotifyChannelsOKChannelsItemLastDelivery `json:"last_delivery"`
+	LastTest     NilNotifyGetNotifyChannelsOKChannelsItemLastTest        `json:"last_test"`
+	MinSeverity  NotifyGetNotifyChannelsOKChannelsItemMinSeverity        `json:"min_severity"`
 	// Secrets (token, password, signing key) are never returned, not even a part: a saved one reads
 	// "••••", none is null (SYS-4).
 	SecretLast4 NilString                                 `json:"secret_last4"`
@@ -201721,6 +201723,11 @@ func (s *NotifyGetNotifyChannelsOKChannelsItem) GetEnabled() bool {
 // GetFields returns the value of Fields.
 func (s *NotifyGetNotifyChannelsOKChannelsItem) GetFields() NotifyGetNotifyChannelsOKChannelsItemFields {
 	return s.Fields
+}
+
+// GetLastDelivery returns the value of LastDelivery.
+func (s *NotifyGetNotifyChannelsOKChannelsItem) GetLastDelivery() OptNilNotifyGetNotifyChannelsOKChannelsItemLastDelivery {
+	return s.LastDelivery
 }
 
 // GetLastTest returns the value of LastTest.
@@ -201771,6 +201778,11 @@ func (s *NotifyGetNotifyChannelsOKChannelsItem) SetEnabled(val bool) {
 // SetFields sets the value of Fields.
 func (s *NotifyGetNotifyChannelsOKChannelsItem) SetFields(val NotifyGetNotifyChannelsOKChannelsItemFields) {
 	s.Fields = val
+}
+
+// SetLastDelivery sets the value of LastDelivery.
+func (s *NotifyGetNotifyChannelsOKChannelsItem) SetLastDelivery(val OptNilNotifyGetNotifyChannelsOKChannelsItemLastDelivery) {
+	s.LastDelivery = val
 }
 
 // SetLastTest sets the value of LastTest.
@@ -201883,6 +201895,44 @@ func (s *NotifyGetNotifyChannelsOKChannelsItemFields) init() NotifyGetNotifyChan
 		*s = m
 	}
 	return m
+}
+
+type NotifyGetNotifyChannelsOKChannelsItemLastDelivery struct {
+	At time.Time `json:"at"`
+	// The provider asked to slow down; the message waits and is sent again by itself (not a failure).
+	Delayed bool `json:"delayed"`
+	// The message arrived.
+	Ok bool `json:"ok"`
+}
+
+// GetAt returns the value of At.
+func (s *NotifyGetNotifyChannelsOKChannelsItemLastDelivery) GetAt() time.Time {
+	return s.At
+}
+
+// GetDelayed returns the value of Delayed.
+func (s *NotifyGetNotifyChannelsOKChannelsItemLastDelivery) GetDelayed() bool {
+	return s.Delayed
+}
+
+// GetOk returns the value of Ok.
+func (s *NotifyGetNotifyChannelsOKChannelsItemLastDelivery) GetOk() bool {
+	return s.Ok
+}
+
+// SetAt sets the value of At.
+func (s *NotifyGetNotifyChannelsOKChannelsItemLastDelivery) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetDelayed sets the value of Delayed.
+func (s *NotifyGetNotifyChannelsOKChannelsItemLastDelivery) SetDelayed(val bool) {
+	s.Delayed = val
+}
+
+// SetOk sets the value of Ok.
+func (s *NotifyGetNotifyChannelsOKChannelsItemLastDelivery) SetOk(val bool) {
+	s.Ok = val
 }
 
 type NotifyGetNotifyChannelsOKChannelsItemLastTest struct {
@@ -208668,9 +208718,11 @@ type NotifyPutNotifyChannelsTypeOK struct {
 	// changing one needs the secret again) · webhook url (a secret: sealed on save, returned only as
 	// scheme://host/…; send it empty, or as returned, to keep the saved one) · slack label (optional),
 	// channel_id (approvals only).
-	Fields      NotifyPutNotifyChannelsTypeOKFields      `json:"fields"`
-	LastTest    NilNotifyPutNotifyChannelsTypeOKLastTest `json:"last_test"`
-	MinSeverity NotifyPutNotifyChannelsTypeOKMinSeverity `json:"min_severity"`
+	Fields NotifyPutNotifyChannelsTypeOKFields `json:"fields"`
+	// The newest message this channel sent, as the first row of it in History; null when it never sent one.
+	LastDelivery OptNilNotifyPutNotifyChannelsTypeOKLastDelivery `json:"last_delivery"`
+	LastTest     NilNotifyPutNotifyChannelsTypeOKLastTest        `json:"last_test"`
+	MinSeverity  NotifyPutNotifyChannelsTypeOKMinSeverity        `json:"min_severity"`
 	// Secrets (token, password, signing key) are never returned, not even a part: a saved one reads
 	// "••••", none is null (SYS-4).
 	SecretLast4 NilString                         `json:"secret_last4"`
@@ -208705,6 +208757,11 @@ func (s *NotifyPutNotifyChannelsTypeOK) GetEnabled() bool {
 // GetFields returns the value of Fields.
 func (s *NotifyPutNotifyChannelsTypeOK) GetFields() NotifyPutNotifyChannelsTypeOKFields {
 	return s.Fields
+}
+
+// GetLastDelivery returns the value of LastDelivery.
+func (s *NotifyPutNotifyChannelsTypeOK) GetLastDelivery() OptNilNotifyPutNotifyChannelsTypeOKLastDelivery {
+	return s.LastDelivery
 }
 
 // GetLastTest returns the value of LastTest.
@@ -208755,6 +208812,11 @@ func (s *NotifyPutNotifyChannelsTypeOK) SetEnabled(val bool) {
 // SetFields sets the value of Fields.
 func (s *NotifyPutNotifyChannelsTypeOK) SetFields(val NotifyPutNotifyChannelsTypeOKFields) {
 	s.Fields = val
+}
+
+// SetLastDelivery sets the value of LastDelivery.
+func (s *NotifyPutNotifyChannelsTypeOK) SetLastDelivery(val OptNilNotifyPutNotifyChannelsTypeOKLastDelivery) {
+	s.LastDelivery = val
 }
 
 // SetLastTest sets the value of LastTest.
@@ -208867,6 +208929,44 @@ func (s *NotifyPutNotifyChannelsTypeOKFields) init() NotifyPutNotifyChannelsType
 		*s = m
 	}
 	return m
+}
+
+type NotifyPutNotifyChannelsTypeOKLastDelivery struct {
+	At time.Time `json:"at"`
+	// The provider asked to slow down; the message waits and is sent again by itself (not a failure).
+	Delayed bool `json:"delayed"`
+	// The message arrived.
+	Ok bool `json:"ok"`
+}
+
+// GetAt returns the value of At.
+func (s *NotifyPutNotifyChannelsTypeOKLastDelivery) GetAt() time.Time {
+	return s.At
+}
+
+// GetDelayed returns the value of Delayed.
+func (s *NotifyPutNotifyChannelsTypeOKLastDelivery) GetDelayed() bool {
+	return s.Delayed
+}
+
+// GetOk returns the value of Ok.
+func (s *NotifyPutNotifyChannelsTypeOKLastDelivery) GetOk() bool {
+	return s.Ok
+}
+
+// SetAt sets the value of At.
+func (s *NotifyPutNotifyChannelsTypeOKLastDelivery) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetDelayed sets the value of Delayed.
+func (s *NotifyPutNotifyChannelsTypeOKLastDelivery) SetDelayed(val bool) {
+	s.Delayed = val
+}
+
+// SetOk sets the value of Ok.
+func (s *NotifyPutNotifyChannelsTypeOKLastDelivery) SetOk(val bool) {
+	s.Ok = val
 }
 
 type NotifyPutNotifyChannelsTypeOKLastTest struct {
@@ -215311,6 +215411,142 @@ func (o OptNilLogsGetLogsSourcesOKBoxTLS) Get() (v LogsGetLogsSourcesOKBoxTLS, o
 
 // Or returns value if set, or given parameter if does not.
 func (o OptNilLogsGetLogsSourcesOKBoxTLS) Or(d LogsGetLogsSourcesOKBoxTLS) LogsGetLogsSourcesOKBoxTLS {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptNilNotifyGetNotifyChannelsOKChannelsItemLastDelivery returns new OptNilNotifyGetNotifyChannelsOKChannelsItemLastDelivery with value set to v.
+func NewOptNilNotifyGetNotifyChannelsOKChannelsItemLastDelivery(v NotifyGetNotifyChannelsOKChannelsItemLastDelivery) OptNilNotifyGetNotifyChannelsOKChannelsItemLastDelivery {
+	return OptNilNotifyGetNotifyChannelsOKChannelsItemLastDelivery{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptNilNotifyGetNotifyChannelsOKChannelsItemLastDelivery is optional nullable NotifyGetNotifyChannelsOKChannelsItemLastDelivery.
+type OptNilNotifyGetNotifyChannelsOKChannelsItemLastDelivery struct {
+	Value NotifyGetNotifyChannelsOKChannelsItemLastDelivery
+	Set   bool
+	Null  bool
+}
+
+// IsSet returns true if OptNilNotifyGetNotifyChannelsOKChannelsItemLastDelivery was set.
+func (o OptNilNotifyGetNotifyChannelsOKChannelsItemLastDelivery) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptNilNotifyGetNotifyChannelsOKChannelsItemLastDelivery) Reset() {
+	var v NotifyGetNotifyChannelsOKChannelsItemLastDelivery
+	o.Value = v
+	o.Set = false
+	o.Null = false
+}
+
+// SetTo sets value to v.
+func (o *OptNilNotifyGetNotifyChannelsOKChannelsItemLastDelivery) SetTo(v NotifyGetNotifyChannelsOKChannelsItemLastDelivery) {
+	o.Set = true
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o OptNilNotifyGetNotifyChannelsOKChannelsItemLastDelivery) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *OptNilNotifyGetNotifyChannelsOKChannelsItemLastDelivery) SetToNull() {
+	o.Set = true
+	o.Null = true
+	var v NotifyGetNotifyChannelsOKChannelsItemLastDelivery
+	o.Value = v
+}
+
+// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
+func (o OptNilNotifyGetNotifyChannelsOKChannelsItemLastDelivery) IsEmpty() bool {
+	return !o.Set && !o.Null
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptNilNotifyGetNotifyChannelsOKChannelsItemLastDelivery) Get() (v NotifyGetNotifyChannelsOKChannelsItemLastDelivery, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptNilNotifyGetNotifyChannelsOKChannelsItemLastDelivery) Or(d NotifyGetNotifyChannelsOKChannelsItemLastDelivery) NotifyGetNotifyChannelsOKChannelsItemLastDelivery {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptNilNotifyPutNotifyChannelsTypeOKLastDelivery returns new OptNilNotifyPutNotifyChannelsTypeOKLastDelivery with value set to v.
+func NewOptNilNotifyPutNotifyChannelsTypeOKLastDelivery(v NotifyPutNotifyChannelsTypeOKLastDelivery) OptNilNotifyPutNotifyChannelsTypeOKLastDelivery {
+	return OptNilNotifyPutNotifyChannelsTypeOKLastDelivery{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptNilNotifyPutNotifyChannelsTypeOKLastDelivery is optional nullable NotifyPutNotifyChannelsTypeOKLastDelivery.
+type OptNilNotifyPutNotifyChannelsTypeOKLastDelivery struct {
+	Value NotifyPutNotifyChannelsTypeOKLastDelivery
+	Set   bool
+	Null  bool
+}
+
+// IsSet returns true if OptNilNotifyPutNotifyChannelsTypeOKLastDelivery was set.
+func (o OptNilNotifyPutNotifyChannelsTypeOKLastDelivery) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptNilNotifyPutNotifyChannelsTypeOKLastDelivery) Reset() {
+	var v NotifyPutNotifyChannelsTypeOKLastDelivery
+	o.Value = v
+	o.Set = false
+	o.Null = false
+}
+
+// SetTo sets value to v.
+func (o *OptNilNotifyPutNotifyChannelsTypeOKLastDelivery) SetTo(v NotifyPutNotifyChannelsTypeOKLastDelivery) {
+	o.Set = true
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o OptNilNotifyPutNotifyChannelsTypeOKLastDelivery) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *OptNilNotifyPutNotifyChannelsTypeOKLastDelivery) SetToNull() {
+	o.Set = true
+	o.Null = true
+	var v NotifyPutNotifyChannelsTypeOKLastDelivery
+	o.Value = v
+}
+
+// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
+func (o OptNilNotifyPutNotifyChannelsTypeOKLastDelivery) IsEmpty() bool {
+	return !o.Set && !o.Null
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptNilNotifyPutNotifyChannelsTypeOKLastDelivery) Get() (v NotifyPutNotifyChannelsTypeOKLastDelivery, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptNilNotifyPutNotifyChannelsTypeOKLastDelivery) Or(d NotifyPutNotifyChannelsTypeOKLastDelivery) NotifyPutNotifyChannelsTypeOKLastDelivery {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -275967,9 +276203,10 @@ type ScanningGetScanningOKEnginesItem struct {
 	LastRun NilScanningGetScanningOKEnginesItemLastRun `json:"last_run"`
 	// The module it belongs to; PATCH /modules/{id} of that module still works.
 	Module ScanningGetScanningOKEnginesItemModule `json:"module"`
-	// Next window opening (nmap-discovery, nmap-versions, snmp), next scheduled scan (nuclei), next Wazuh
-	// sync; null for engines that listen all the time (passive, osquery, honeypot) or run only when a
-	// person asks (zap, openvas).
+	// Next window opening (nmap-discovery, nmap-versions, snmp), next scheduled scan (nuclei; zap and
+	// openvas: the earliest next start of the schedules of the public targets the box scans by itself, for
+	// openvas only those whose deep-scan settings keep OpenVAS), next Wazuh sync; null for engines that
+	// listen all the time (passive, osquery, honeypot) or have nothing scheduled.
 	NextRunAt NilDateTime `json:"next_run_at"`
 	// Its module ships as Preview in v1 (scan, honeypot).
 	Preview bool `json:"preview"`
@@ -277911,9 +278148,10 @@ type ScanningPatchScanningEnginesIDOKEnginesItem struct {
 	LastRun NilScanningPatchScanningEnginesIDOKEnginesItemLastRun `json:"last_run"`
 	// The module it belongs to; PATCH /modules/{id} of that module still works.
 	Module ScanningPatchScanningEnginesIDOKEnginesItemModule `json:"module"`
-	// Next window opening (nmap-discovery, nmap-versions, snmp), next scheduled scan (nuclei), next Wazuh
-	// sync; null for engines that listen all the time (passive, osquery, honeypot) or run only when a
-	// person asks (zap, openvas).
+	// Next window opening (nmap-discovery, nmap-versions, snmp), next scheduled scan (nuclei; zap and
+	// openvas: the earliest next start of the schedules of the public targets the box scans by itself, for
+	// openvas only those whose deep-scan settings keep OpenVAS), next Wazuh sync; null for engines that
+	// listen all the time (passive, osquery, honeypot) or have nothing scheduled.
 	NextRunAt NilDateTime `json:"next_run_at"`
 	// Its module ships as Preview in v1 (scan, honeypot).
 	Preview bool `json:"preview"`

@@ -9,6 +9,11 @@ export const RouteSeverity = z.enum(['critical', 'high', 'medium', 'low'])
 export const Severity = z.enum(['critical', 'high', 'medium', 'low', 'info'])
 
 export const TestResult = z.object({ at: iso, ok: z.boolean(), detail: z.string() })
+export const Delivery = z.object({
+  at: iso,
+  ok: z.boolean().describe('The message arrived'),
+  delayed: z.boolean().describe('The provider asked to slow down; the message waits and is sent again by itself (not a failure)'),
+})
 export const Approver = z.object({ user_id: z.string(), address: z.string().describe('Slack member ID · Telegram user ID · sign-in email · Zalo user ID (digits, not a phone number); unique per channel'), name: z.string().optional().describe('Zalo personal: the shown name of the approver\'s Zalo account, from the picker') })
 export const Channel = z.object({
   type: ChannelType,
@@ -21,6 +26,7 @@ export const Channel = z.object({
   approvals: z.boolean().describe('Approve actions from this channel (Slack, Telegram, Email, Zalo personal)'),
   approvers: z.array(Approver).describe('Vedette users (operator or admin) allowed to approve from this channel, with their address on it'),
   approval_last4: z.object({ app_token: z.string().nullable(), bot_token: z.string().nullable() }).describe('Slack Socket Mode tokens (xapp-, xoxb-): "••••" when saved, null when not; never a character of the token'),
+  last_delivery: Delivery.nullable().optional().describe('The newest message this channel sent, as the first row of it in History; null when it never sent one'),
 })
 export const ChannelInput = z.object({
   enabled: z.boolean(),

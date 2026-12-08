@@ -144,6 +144,9 @@ func TestDevicesSearchEachFilter(t *testing.T) {
 		{name: "a hex word is not a MAC", text: "cafe", want: []string{}},
 		{name: "vendor", text: "juniper", want: set(f.sw)},
 		{name: "model", text: "ex4200", want: set(f.sw)},
+		{name: "the OS line, any case", text: "windows server 2022", want: set(f.wz)},
+		{name: "part of the OS line", text: "ESXi", want: set(f.hv)},
+		{name: "the OS an agent reads", text: "ubuntu 24", want: set(f.srv)},
 		{name: "the product of a device added manually is its name", text: "fortigate", want: set(f.fw)},
 		{name: "no match", text: "nothing-like-this", want: []string{}},
 	}
@@ -296,5 +299,8 @@ func TestDevicesSearchFindsWhatTheRowShows(t *testing.T) {
 	}
 	if found, _ := find("edge-30"); !found {
 		t.Fatal("the host name still finds it")
+	}
+	if found, _ := find("fortios 7.4"); !found {
+		t.Error("the OS a person typed is on the row: the search finds it")
 	}
 }

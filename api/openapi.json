@@ -51767,7 +51767,7 @@
                                     "type": "integer",
                                     "minimum": 1,
                                     "maximum": 9007199254740991,
-                                    "description": "An open status: distinct CVEs of the device at that status (\"2 exploited\"); possible: the possible CVEs of the device (CVEs Vedette cannot decide), those reported only for an older build included"
+                                    "description": "An open status: open findings of the device at that status (\"2 exploited\"; one CVE on two software lines is two findings); possible: the possible CVEs of the device (CVEs Vedette cannot decide), those reported only for an older build included"
                                   },
                                   "older_build": {
                                     "description": "possible: how many of count are reported only for an older build (\"3 possible · 2 older build\"); absent when none",
@@ -64883,7 +64883,7 @@
                                     "type": "integer",
                                     "minimum": 1,
                                     "maximum": 9007199254740991,
-                                    "description": "An open status: distinct CVEs of the device at that status (\"2 exploited\"); possible: the items of the Needs your input queue for the device"
+                                    "description": "An open status: open findings of the device at that status (\"2 exploited\"; one CVE on two software lines is two findings); possible: the items of the Needs your input queue for the device"
                                   }
                                 },
                                 "required": [
@@ -66440,7 +66440,7 @@
                               "type": "integer",
                               "minimum": 1,
                               "maximum": 9007199254740991,
-                              "description": "An open status: distinct CVEs of the device at that status (\"2 exploited\"); possible: the items of the Needs your input queue for the device"
+                              "description": "An open status: open findings of the device at that status (\"2 exploited\"; one CVE on two software lines is two findings); possible: the items of the Needs your input queue for the device"
                             }
                           },
                           "required": [
@@ -67780,7 +67780,7 @@
                                   "type": "integer",
                                   "minimum": 1,
                                   "maximum": 9007199254740991,
-                                  "description": "An open status: distinct CVEs of the device at that status (\"2 exploited\"); possible: the items of the Needs your input queue for the device"
+                                  "description": "An open status: open findings of the device at that status (\"2 exploited\"; one CVE on two software lines is two findings); possible: the items of the Needs your input queue for the device"
                                 }
                               },
                               "required": [
@@ -67926,7 +67926,7 @@
                                     "type": "integer",
                                     "minimum": 1,
                                     "maximum": 9007199254740991,
-                                    "description": "An open status: distinct CVEs of the device at that status (\"2 exploited\"); possible: the items of the Needs your input queue for the device"
+                                    "description": "An open status: open findings of the device at that status (\"2 exploited\"; one CVE on two software lines is two findings); possible: the items of the Needs your input queue for the device"
                                   }
                                 },
                                 "required": [
@@ -68006,7 +68006,7 @@
                           "type": "integer",
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991,
-                          "description": "Exploited CVEs the devices taken are marked with"
+                          "description": "Open findings of the devices taken that are exploited or under attack"
                         }
                       },
                       "required": [

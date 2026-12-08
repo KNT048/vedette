@@ -124,3 +124,50 @@ func TestDeviceRiskAmberThroughTheWiring(t *testing.T) {
 		t.Fatalf("the box is marked: %+v", r)
 	}
 }
+
+// A merge preview counts the exploited findings the devices taken carry, in the unit of the badge and the lists, under attack included:
+// a device's badge names only its most urgent status, so adding badges up would leave out the exploited findings of a device that is
+// also under attack.
+func TestMergePreviewCountsExploitedFindings(t *testing.T) {
+	t.Parallel()
+	s := newStack(t)
+	ctx := t.Context()
+	s.setModule("inventory", true)
+	s.setModule("findings", true)
+	s.kev("CVE-2024-21762", "Fortinet", "FortiOS")
+	s.kev("CVE-2024-23113", "Fortinet", "FortiOS")
+	add := func(name, ip string) string {
+		t.Helper()
+		d, err := s.d.Inventory.AddDevice(ctx, "it@acme.example", inventory.AddInput{CatalogID: "fortigate", Version: "7.2.5", Name: name, IP: ip})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return d.ID
+	}
+	a, b, into := add("fw-a", "192.168.30.1"), add("fw-b", "192.168.30.2"), add("fw-c", "192.168.30.3")
+	// FortiOS 7.2.5 has both exploited CVEs on each device; fw-a's first is under attack there, so its badge says "1 under attack" and
+	// no longer shows its exploited finding
+	if err := s.d.DB.Write(ctx, func(tx *sql.Tx) error {
+		r, err := tx.ExecContext(ctx, `UPDATE fnd_finding SET urgency = 1 WHERE asset_id = ? AND cve = 'CVE-2024-21762'`, a)
+		if err != nil {
+			return err
+		}
+		if n, _ := r.RowsAffected(); n != 1 {
+			t.Fatalf("fw-a has %d findings of CVE-2024-21762, want 1", n)
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	p, err := s.d.Inventory.MergePreview(ctx, into, []string{a, b})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Moves.Exploited != 4 {
+		t.Errorf("exploited findings moved = %d, want 4 (fw-a: 1 under attack + 1 exploited, fw-b: 2 exploited)", p.Moves.Exploited)
+	}
+	s.setModule("findings", false)
+	if p, err := s.d.Inventory.MergePreview(ctx, into, []string{a, b}); err != nil || p.Moves.Exploited != 0 {
+		t.Errorf("findings off: exploited %d, %v; want 0", p.Moves.Exploited, err)
+	}
+}

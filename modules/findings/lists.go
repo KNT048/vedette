@@ -1010,7 +1010,7 @@ func (s *Service) deviceStatuses(ctx context.Context, assets []string) (map[stri
 	return out, nil
 }
 
-// deviceCounts reads, per device, the distinct CVEs of its open findings at each layer and its possible CVEs.
+// deviceCounts reads, per device, its open findings at each layer and its possible CVEs.
 func (s *Service) deviceCounts(ctx context.Context, assets []string) (map[string]*DeviceCounts, error) {
 	filter, args := "", []any{}
 	if assets != nil {
@@ -1027,7 +1027,7 @@ func (s *Service) deviceCounts(ctx context.Context, assets []string) (map[string
 		}
 		return c
 	}
-	r, err := q.QueryContext(ctx, `SELECT asset_id, urgency, count(DISTINCT cve) FROM fnd_finding WHERE state = 'open'`+filter+` GROUP BY asset_id, urgency`, args...)
+	r, err := q.QueryContext(ctx, `SELECT asset_id, urgency, count(*) FROM fnd_finding WHERE state = 'open'`+filter+` GROUP BY asset_id, urgency`, args...)
 	if err != nil {
 		return nil, fmt.Errorf("findings: counting device findings: %w", err)
 	}
@@ -1039,7 +1039,7 @@ func (s *Service) deviceCounts(ctx context.Context, assets []string) (map[string
 			return nil, fmt.Errorf("findings: counting device findings: %w", err)
 		}
 		if layer >= UrgencyUnderAttack && layer <= UrgencyUpdate {
-			get(id).CVEs[layer] += n
+			get(id).Findings[layer] += n
 		}
 	}
 	if err := errors.Join(r.Err(), r.Close()); err != nil {
@@ -1085,6 +1085,19 @@ func (s *Service) DeviceStatuses(ctx context.Context) (map[string]DeviceStatus, 
 		out[id] = *st
 	}
 	return out, nil
+}
+
+// ExploitedFindings is how many open findings of the devices assets are exploited or under attack (layers 1 and 2), ignored devices
+// included: the number a merge of those devices carries over, in the unit of the badge and the lists. Its rows are deviceCounts'
+// (open, layers 1 and 2): keep the two conditions alike.
+func (s *Service) ExploitedFindings(ctx context.Context, assets []string) (int, error) {
+	ids, _ := json.Marshal(nonNilStrings(assets))
+	var n int
+	if err := s.rd(ctx).QueryRowContext(ctx, `SELECT count(*) FROM fnd_finding WHERE state = 'open' AND urgency BETWEEN ? AND ?
+		AND asset_id IN (SELECT value FROM json_each(?))`, UrgencyUnderAttack, UrgencyExploited, string(ids)).Scan(&n); err != nil {
+		return 0, fmt.Errorf("findings: counting exploited findings: %w", err)
+	}
+	return n, nil
 }
 
 // ListedFix is the fix an open finding is listed under in By device and By fix: its block's combined release (the lowest release of

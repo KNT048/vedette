@@ -14,7 +14,7 @@ import type { AiAnswer, AiResult, ApplyItem, Cvss, FindingAsset, FindingDetail, 
 import { fmtDate } from '@/lib/format'
 import { displayName } from '@/features/inventory/nameOf'
 import { metaStore } from '@/features/inventory/mocks'
-import { deviceStatus, modelHandlers, records } from './modelMocks'
+import { deviceStatus, exploitedFindings, modelHandlers, records } from './modelMocks'
 import { possibleHandlers } from './possibleMocks'
 import type { DeviceStatusCode } from '@/lib/statusCodes'
 import { SAMPLE_SEVERITY, type FindingRecord } from '@/mocks/seed/findings'
@@ -67,6 +67,9 @@ export function deviceRisk(assetId: string): Risk | null {
   if (!isOn('findings')) return null
   return deviceStatus(assetId)
 }
+
+/** The open findings of these devices exploited or under attack, as a merge preview counts them; 0 while the findings module is off. */
+export const exploitedFindingsOf = (ids: string[]): number => (isOn('findings') ? exploitedFindings(ids) : 0)
 
 /** Name as on the Devices page (`displayName`): host name, manually declared product ("… (no device)" when there is no IP), vendor + model, IP, then software; never an id. */
 function nameOf(a: Asset): string {

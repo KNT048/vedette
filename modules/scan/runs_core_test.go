@@ -18,7 +18,7 @@ func TestRun_IsACoreRunWithStepsAndItems(t *testing.T) {
 	if got.Status != "done" || got.Total != 2 || got.Done != 2 {
 		t.Fatalf("run: %+v", got)
 	}
-	if r.count(`SELECT count(*) FROM core_run WHERE id = '`+v.ID+`' AND module = 'scan' AND kind = 'vuln_check' AND lane = 'nuclei' AND trigger = 'manual'
+	if r.count(`SELECT count(*) FROM core_run WHERE id = '`+v.ID+`' AND module = 'scan' AND kind = 'vuln_check' AND lane = 'scan' AND trigger = 'manual'
 AND requested_by = 'it@acme.example' AND status = 'done' AND total = 2 AND done = 2`) != 1 {
 		t.Fatal("the run is not a core_run of the vulnerability checks")
 	}

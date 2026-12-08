@@ -222,13 +222,13 @@ type runSpec struct {
 }
 
 // Run kind of a vulnerability check on core/run (DB-DESIGN core_run): one run per Scan now, schedule slot or KEV rescan, one step
-// per device (total 1: the run's done and total count devices), one item per result row. The lane is nuclei: the database holds
-// one live run in it. A restart records a running check as stopped by core/run itself and does not resume it: the consent of a
+// per device (total 1: the run's done and total count devices), one item per result row. The lane is scan, its own: the database
+// holds one live check at a time. A restart records a running check as stopped by core/run itself and does not resume it: the consent of a
 // pick and the CVEs a rescan was linked with live in the process that started the run, so the owners start a new one (the
 // schedule on its next tick, a KEV event while its result is open).
 const (
 	runKindName = "vuln_check"
-	runLane     = "nuclei"
+	runLane     = "scan"
 	// noteLost is the end of a queued check a restart left without the picks it was started with.
 	noteLost = "Vedette restarted before this scan began, so it did not run. Start it again."
 )
@@ -256,7 +256,7 @@ func runTitle(sp runSpec, labels []string) string {
 var triggers = map[string]run.Trigger{"manual": run.Manual, "schedule": run.Schedule, "new_kev": run.Event}
 
 // start queues the run with its steps, the audit rows and what the run is for, in one transaction; core/run starts it once the
-// nuclei lane is free.
+// scan lane is free.
 func (s *Service) start(ctx context.Context, sp runSpec) (RunView, error) {
 	if s.cfg.Runs == nil {
 		return RunView{}, errors.New("scan: no run manager is wired")
@@ -392,7 +392,7 @@ func (s *Service) StopRun(ctx context.Context, user, id string) (RunView, error)
 
 // ---- executing a run ----
 
-// runVulnCheck is the Run of the kind: core/run calls it once the nuclei lane is free.
+// runVulnCheck is the Run of the kind: core/run calls it once the scan lane is free.
 func (s *Service) runVulnCheck(ctx context.Context, x *run.Exec) (run.Result, error) {
 	sp, ok := s.takePending(x.ID())
 	if !ok { // a queued run a restart left: the picks and the CVEs it was started with are gone

@@ -230,7 +230,7 @@ CREATE TABLE core_run (
     queued_at     TEXT    NOT NULL CHECK (queued_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
     started_at    TEXT    CHECK (started_at IS NULL OR started_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
     ended_at      TEXT    CHECK (ended_at IS NULL OR ended_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
-    updated_at    TEXT    NOT NULL CHECK (updated_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
+    updated_at    TEXT    NOT NULL CHECK (updated_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'), priority INTEGER NOT NULL DEFAULT 2, slot INTEGER,
     CHECK ((subject_kind IS NULL) = (subject_id IS NULL))
 );
 
@@ -243,7 +243,7 @@ CREATE TABLE core_run_step (
     done       INTEGER NOT NULL DEFAULT 0 CHECK (done >= 0),
     note       TEXT    CHECK (note IS NULL OR length(note) BETWEEN 1 AND 500),
     started_at TEXT    CHECK (started_at IS NULL OR started_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
-    ended_at   TEXT    CHECK (ended_at IS NULL OR ended_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
+    ended_at   TEXT    CHECK (ended_at IS NULL OR ended_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'), cause TEXT,
     PRIMARY KEY (run_id, seq)
 ) WITHOUT ROWID;
 
@@ -265,8 +265,6 @@ CREATE TABLE core_run_log (
     level  TEXT    NOT NULL CHECK (level IN ('info', 'warn', 'error')),
     text   TEXT    NOT NULL CHECK (length(text) BETWEEN 1 AND 1000)
 );
-
-CREATE UNIQUE INDEX core_run_live ON core_run (lane) WHERE status IN ('running', 'stopping');
 
 CREATE INDEX core_run_queued_idx ON core_run (queued_at);
 
@@ -336,6 +334,10 @@ CREATE TABLE core_event_cursor (
     skipped_at    TEXT    CHECK (skipped_at IS NULL OR skipped_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
     updated_at    TEXT    NOT NULL CHECK (updated_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z')
 );
+
+CREATE UNIQUE INDEX core_run_live ON core_run (lane, COALESCE(slot, 0)) WHERE status IN ('running', 'stopping');
+
+CREATE INDEX core_run_queue_idx ON core_run (lane, status, priority, queued_at);
 
 -- module auth-oidc
 

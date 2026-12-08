@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/knt048/vedette/core/run"
 	"github.com/knt048/vedette/core/server"
 	"github.com/knt048/vedette/core/server/servertest"
 	"github.com/knt048/vedette/modules/scan/nucleiargv"
@@ -426,4 +427,26 @@ func (r *runEnv) http() *httpEnv {
 		r.t.Fatal(err)
 	}
 	return &httpEnv{env: r.env, h: h, gate: gate}
+}
+
+// waitLog blocks until run id's log has the line text.
+func (r *runEnv) waitLog(id, text string) {
+	r.t.Helper()
+	tick := time.NewTicker(time.Millisecond)
+	defer tick.Stop()
+	timeout := time.After(10 * time.Second)
+	for {
+		d, err := r.svc.cfg.Runs.Get(r.ctx(), id)
+		if err != nil {
+			r.t.Fatal(err)
+		}
+		if slices.ContainsFunc(d.Log, func(l run.LogLine) bool { return l.Text == text }) {
+			return
+		}
+		select {
+		case <-tick.C:
+		case <-timeout:
+			r.t.Fatalf("run %s never logged %q", id, text)
+		}
+	}
 }

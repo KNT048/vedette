@@ -144,7 +144,7 @@ func TestContract_INV2_CommitmentAndScanner(t *testing.T) {
 	}
 }
 
-// INV-3: one run at a time, 1..200 known targets.
+// INV-3: one run at a time (a second Scan now is queued behind it: TestASecondScanNowQueues), 1..200 known targets.
 func TestContract_INV3_OneRunAndLimits(t *testing.T) {
 	t.Parallel()
 	r := newRunEnv(t)
@@ -163,8 +163,6 @@ func TestContract_INV3_OneRunAndLimits(t *testing.T) {
 	if v.Total != 1 || v.Status != "running" || v.Done != 0 || v.Current == nil || v.Current.Label != "WEB01" {
 		t.Fatalf("POST-1: %+v", v)
 	}
-	_, err = r.svc.StartRun(r.ctx(), "it@acme.example", []string{"a-nas02"})
-	wantAPI(t, err, 409, "already_running")
 	// the database refuses a second live run whatever the code does
 	err = r.db.Write(r.ctx(), func(tx *sql.Tx) error {
 		return seedRun(r.ctx(), tx, "run-x", "running", "2026-11-10T10:00:00.000Z", "a")

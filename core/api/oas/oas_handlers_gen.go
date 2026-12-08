@@ -53448,7 +53448,7 @@ func (s *Server) handleScanPostScansCredentialedIDTestRequest(args [1]string, ar
 //
 // Scan the chosen targets now (only inside the confirmed scope, with the commitment ticked); a chosen
 // device with nothing to check (checkable and again both 0) is left out, and 400 nothing_to_check when
-// none has anything.
+// none has anything. A check already queued or running is no refusal: this one is queued after it.
 //
 // POST /scans/runs
 func (s *Server) handleScanPostScansRunsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -53532,7 +53532,7 @@ func (s *Server) handleScanPostScansRunsRequest(args [0]string, argsEscaped bool
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    ScanPostScansRunsOperation,
-			OperationSummary: "Scan the chosen targets now (only inside the confirmed scope, with the commitment ticked); a chosen device with nothing to check (checkable and again both 0) is left out, and 400 nothing_to_check when none has anything",
+			OperationSummary: "Scan the chosen targets now (only inside the confirmed scope, with the commitment ticked); a chosen device with nothing to check (checkable and again both 0) is left out, and 400 nothing_to_check when none has anything. A check already queued or running is no refusal: this one is queued after it",
 			OperationID:      "scan_post_scans_runs",
 			Body:             request,
 			RawBody:          rawBody,

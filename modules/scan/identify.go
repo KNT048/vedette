@@ -173,14 +173,11 @@ func skippedRow(d Device, why string) IdentRow {
 
 // identify runs the identification of d for a Scan now run. end is "" to check the device, "stopped" when the run's Stop now
 // cut it short (the run then stops as during a nuclei job), "skip" when sensor-active stopped it by itself (the device is not checked,
-// the run goes on, review M2). A failure is logged and said as unavailable: the check of what is known goes on. busy is the run's:
-// once discovery was busy, the rest of the run says busy at once instead of waiting for it device by device (review M3).
-func (s *Service) identify(ctx context.Context, d Device, busy *bool) (row IdentRow, end string) {
+// the run goes on, review M2). A failure is logged and said as unavailable: the check of what is known goes on. Each device is
+// identified on its own: the identifier waits for nmap's queue, so one device's answer never makes the rest of the run skip theirs.
+func (s *Service) identify(ctx context.Context, d Device) (row IdentRow, end string) {
 	if s.cfg.Identify == nil {
 		return identRow(d, nil, "unavailable"), ""
-	}
-	if busy != nil && *busy {
-		return identRow(d, nil, "busy"), ""
 	}
 	got, err := s.cfg.Identify.Identify(ctx, d.ID)
 	switch {
@@ -195,9 +192,6 @@ func (s *Service) identify(ctx context.Context, d Device, busy *bool) (row Ident
 	case err != nil:
 		s.cfg.Log.ErrorContext(ctx, "scan: identifying a device failed", "asset", d.ID, "error", err)
 		return identRow(d, nil, "unavailable"), ""
-	}
-	if got.Why == "busy" && busy != nil {
-		*busy = true
 	}
 	return identRow(d, got.Found, got.Why), ""
 }

@@ -268752,8 +268752,8 @@ func (s *ScanGetScansProbesOKItemsItemResult) UnmarshalText(data []byte) error {
 }
 
 type ScanGetScansRunsOK struct {
-	// True while the scanner still works on a run that already shows stopped; a new scan is refused (409
-	// already_running) until it is free.
+	// True while the scanner still works on a run that already shows stopped; a new scan is queued and
+	// sends nothing until it is free.
 	EngineBusy bool                          `json:"engine_busy"`
 	Items      []ScanGetScansRunsOKItemsItem `json:"items"`
 }
@@ -268993,8 +268993,9 @@ type ScanGetScansRunsOKItemsItemIdentificationItem struct {
 	// monthly update level: shown, never matched until a person adds it with its full version),
 	// os_low_confidence (OS guess under 85%), scope_not_confirmed, box (the box or a decoy),
 	// regular_scan_never, gentle_only (fragile: gentle scan only), timed_out (scan incomplete: nmap gave
-	// up on the host), busy (discovery was running nmap), unavailable (nmap not available or Active
-	// discovery off), declared_by_hand, scanning_off, not_approved, out_of_scope, no_ip, not_scanned.
+	// up on the host), busy (older runs only: discovery was running nmap; identification now waits for
+	// it), unavailable (nmap not available or Active discovery off), declared_by_hand, scanning_off,
+	// not_approved, out_of_scope, no_ip, not_scanned.
 	Reason   NilScanGetScansRunsOKItemsItemIdentificationItemReason `json:"reason"`
 	TargetID string                                                 `json:"target_id"`
 }
@@ -271310,8 +271311,9 @@ type ScanPostScansRunsCreatedIdentificationItem struct {
 	// monthly update level: shown, never matched until a person adds it with its full version),
 	// os_low_confidence (OS guess under 85%), scope_not_confirmed, box (the box or a decoy),
 	// regular_scan_never, gentle_only (fragile: gentle scan only), timed_out (scan incomplete: nmap gave
-	// up on the host), busy (discovery was running nmap), unavailable (nmap not available or Active
-	// discovery off), declared_by_hand, scanning_off, not_approved, out_of_scope, no_ip, not_scanned.
+	// up on the host), busy (older runs only: discovery was running nmap; identification now waits for
+	// it), unavailable (nmap not available or Active discovery off), declared_by_hand, scanning_off,
+	// not_approved, out_of_scope, no_ip, not_scanned.
 	Reason   NilScanPostScansRunsCreatedIdentificationItemReason `json:"reason"`
 	TargetID string                                              `json:"target_id"`
 }
@@ -272288,8 +272290,9 @@ type ScanPostScansRunsIDStopOKIdentificationItem struct {
 	// monthly update level: shown, never matched until a person adds it with its full version),
 	// os_low_confidence (OS guess under 85%), scope_not_confirmed, box (the box or a decoy),
 	// regular_scan_never, gentle_only (fragile: gentle scan only), timed_out (scan incomplete: nmap gave
-	// up on the host), busy (discovery was running nmap), unavailable (nmap not available or Active
-	// discovery off), declared_by_hand, scanning_off, not_approved, out_of_scope, no_ip, not_scanned.
+	// up on the host), busy (older runs only: discovery was running nmap; identification now waits for
+	// it), unavailable (nmap not available or Active discovery off), declared_by_hand, scanning_off,
+	// not_approved, out_of_scope, no_ip, not_scanned.
 	Reason   NilScanPostScansRunsIDStopOKIdentificationItemReason `json:"reason"`
 	TargetID string                                               `json:"target_id"`
 }

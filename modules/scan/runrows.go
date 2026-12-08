@@ -93,8 +93,8 @@ func (s *Service) record(ctx context.Context, x *run.Exec, rows []RunRow, ident 
 
 // ---- reading ----
 
-// coreStatus is the state of a run in the words of contract.ts RunStatus: a queued run is shown as running (nothing else queues in
-// its lane), one that ended partly (a window that closed, an unresponsive device) as auto_stopped, a failed one as stopped.
+// coreStatus is the state of a run in the words of contract.ts RunStatus: a queued run is shown as running (a person's Scan now
+// queued behind another check too; GET /runs says where it is in line), one that ended partly (a window that closed, an unresponsive device) as auto_stopped, a failed one as stopped.
 func viewStatus(st run.Status) string {
 	switch st {
 	case run.Queued, run.Waiting, run.Running:

@@ -2788,7 +2788,7 @@ type Handler interface {
 	//
 	// Scan the chosen targets now (only inside the confirmed scope, with the commitment ticked); a chosen
 	// device with nothing to check (checkable and again both 0) is left out, and 400 nothing_to_check when
-	// none has anything.
+	// none has anything. A check already queued or running is no refusal: this one is queued after it.
 	//
 	// POST /scans/runs
 	ScanPostScansRuns(ctx context.Context, req *ScanPostScansRunsReq) (*ScanPostScansRunsCreated, error)

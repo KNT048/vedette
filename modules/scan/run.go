@@ -123,6 +123,8 @@ var (
 	errCommitment = apiErr(400, "commitment_required", "Vedette does not scan until the scope commitment is ticked. Do it under Settings › Scanning › Safety.")
 	errNoTargets  = apiErr(400, "no_targets", "Choose at least one device to scan.")
 	errTooMany    = apiErr(400, "too_many", "A scan can include at most 200 devices.")
+	// errRunning: a scheduled check or a KEV rescan holds its due time while a check is queued or running (they are never queued
+	// behind one). A person's Scan now never gets it: it is queued (INV-3).
 	errRunning    = apiErr(409, "already_running", "A scan is already running. Wait for it to finish or press Stop now.")
 	errNotRunning = apiErr(409, "not_running", "This scan has already ended, so there is nothing to stop.")
 	errNoRun      = apiErr(404, "not_found", "No such item.")
@@ -133,7 +135,8 @@ func (s *Service) scannerReady(ctx context.Context) bool { return s.cfg.Pack != 
 
 // StartRun starts a scan of the targets a person picked in Scan now (PRE-1, POST-1): the commitment, 1..200 known
 // targets that can be picked (INV-1..INV-3), the scanner ready. The pick is the consent for each device;
-// it is audited with the person and the ids.
+// it is audited with the person and the ids. A check that is queued or running already is no refusal: this one is queued after it
+// (the scan lane runs one at a time) and starts when it ends.
 func (s *Service) StartRun(ctx context.Context, user string, ids []string) (RunView, error) {
 	sc, err := s.cfg.Inventory.Scope(ctx)
 	if err != nil {
@@ -150,11 +153,6 @@ func (s *Service) StartRun(ctx context.Context, user string, ids []string) (RunV
 	}
 	if s.cfg.Runs == nil {
 		return RunView{}, errors.New("scan: no run manager is wired")
-	}
-	if busy, err := s.activeRun(ctx, s.cfg.DB.Reader()); err != nil {
-		return RunView{}, err
-	} else if busy != "" {
-		return RunView{}, errRunning
 	}
 	all, err := s.Targets(ctx) // one batch policy read for every device
 	if err != nil {
@@ -214,8 +212,6 @@ type runSpec struct {
 	end      time.Time           // zero: none; else the run stops by itself then (the end of the window of a scheduled run)
 	// scheduleID is the core_schedule row that came due ("" for any other start).
 	scheduleID string
-	// identBusy is set (by identify) once discovery was busy during this run: the rest of the run does not wait for it again.
-	identBusy *bool
 	// inTx, when set, runs in the transaction that writes the run row: what the run is for (the schedule slot, the
 	// KEV event) is recorded with it or not at all (#164 review L4).
 	inTx func(ctx context.Context, tx *sql.Tx, runID string) error
@@ -256,13 +252,10 @@ func runTitle(sp runSpec, labels []string) string {
 var triggers = map[string]run.Trigger{"manual": run.Manual, "schedule": run.Schedule, "new_kev": run.Event}
 
 // start queues the run with its steps, the audit rows and what the run is for, in one transaction; core/run starts it once the
-// scan lane is free.
+// scan lane is free, and it waits for the engine calls of an earlier run before its first job (waitEngine).
 func (s *Service) start(ctx context.Context, sp runSpec) (RunView, error) {
 	if s.cfg.Runs == nil {
 		return RunView{}, errors.New("scan: no run manager is wired")
-	}
-	if s.engineBusy() {
-		return RunView{}, errRunning
 	}
 	var id string
 	err := s.cfg.DB.Write(ctx, func(tx *sql.Tx) error {
@@ -301,16 +294,15 @@ func (s *Service) startTx(ctx context.Context, tx *sql.Tx, sp runSpec) (string, 
 	if len(sp.ids) == 1 {
 		spec.Subject = &run.Subject{Kind: "device", ID: sp.ids[0], Label: labels[0]}
 	}
-	if busy, err := s.activeRun(ctx, tx); err != nil {
-		return "", err
-	} else if busy != "" {
-		return "", errRunning
+	if sp.trigger != "manual" { // a schedule or a KEV rescan holds its due time instead of queueing behind a check; a person's is queued
+		if busy, err := s.activeRun(ctx, tx); err != nil {
+			return "", err
+		} else if busy != "" {
+			return "", errRunning
+		}
 	}
 	id, err := s.cfg.Runs.CreateTx(ctx, tx, spec)
 	if err != nil {
-		if store.IsUniqueViolation(err) {
-			return "", errRunning
-		}
 		return "", fmt.Errorf("scan: writing the run: %w", err)
 	}
 	// The start counts and hashes the whole list; each pick, the consent, is a row of its own.
@@ -346,10 +338,51 @@ func (s *Service) takePending(id string) (runSpec, bool) {
 }
 
 // engineBusy says an Engine.Run call has not returned yet (review M2).
-func (s *Service) engineBusy() bool { return s.busy.Load() > 0 }
+// engineBusy says an Engine.Run call has not returned (GET /scans/runs engine_busy).
+func (s *Service) engineBusy() bool {
+	s.eng.mu.Lock()
+	defer s.eng.mu.Unlock()
+	return s.eng.open > 0
+}
 
-// activeRun is the id of a vulnerability check that has not ended (queued, running or stopping), "" when none: a second one is
-// refused (INV-3).
+// engineIn and engineOut count an Engine.Run call.
+func (s *Service) engineIn() {
+	s.eng.mu.Lock()
+	defer s.eng.mu.Unlock()
+	if s.eng.open == 0 {
+		s.eng.free = make(chan struct{})
+	}
+	s.eng.open++
+}
+
+func (s *Service) engineOut() {
+	s.eng.mu.Lock()
+	defer s.eng.mu.Unlock()
+	if s.eng.open--; s.eng.open == 0 {
+		close(s.eng.free)
+		s.eng.free = nil
+	}
+}
+
+// waitEngine waits until no Engine.Run call of an earlier run is open (a run stopped while its worker still runs nuclei, POST-2): a
+// run never sends a job beside it. It ends early with ctx's error (the run was stopped meanwhile).
+func (s *Service) waitEngine(ctx context.Context) error {
+	s.eng.mu.Lock()
+	free := s.eng.free
+	s.eng.mu.Unlock()
+	if free == nil {
+		return nil
+	}
+	select {
+	case <-free:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+// activeRun is the id of a vulnerability check that has not ended (queued, running or stopping), "" when none: a scheduled check or
+// a KEV rescan holds its due time while there is one (INV-3).
 func (s *Service) activeRun(ctx context.Context, q interface {
 	QueryRowContext(context.Context, string, ...any) *sql.Row
 }) (string, error) {
@@ -402,6 +435,10 @@ func (s *Service) runVulnCheck(ctx context.Context, x *run.Exec) (run.Result, er
 	s.live = &live{id: x.ID(), cur: sp.first}
 	s.mu.Unlock()
 	defer func() { s.mu.Lock(); s.live = nil; s.mu.Unlock() }()
+	if s.engineBusy() { // the run before it was stopped while its worker still runs nuclei: never a job beside it
+		s.step(ctx, "log", x.Log(store.Detach(ctx), run.Info, "Waiting for the scanner to finish the scan that was stopped before this one."))
+		_ = s.waitEngine(ctx) // a stop meanwhile: execute sees it before the first device
+	}
 	s.publish(ctx, EventRunStarted, RunEvent{RunID: x.ID(), Status: "running"})
 	if !sp.end.IsZero() { // by the injected clock, so a test can put the end close
 		var cancel context.CancelFunc
@@ -417,7 +454,6 @@ func (s *Service) runVulnCheck(ctx context.Context, x *run.Exec) (run.Result, er
 // sp.picked are the ids whose pick is their consent (M1): each other device is checked as for an automatic run.
 func (s *Service) execute(ctx context.Context, x *run.Exec, sp runSpec) run.Result {
 	ids := sp.ids
-	sp.identBusy = new(bool)
 	res := run.Result{}
 	event, matched := "done", 0
 	next := len(ids) // first device not touched
@@ -588,7 +624,7 @@ func (s *Service) scanTarget(ctx context.Context, runID, id string, sp runSpec) 
 		return []RunRow{s.skip(d, why)}, skipped(d, why), ""
 	}
 	if identifies(sp) {
-		row, how := s.identify(ctx, d, sp.identBusy)
+		row, how := s.identify(ctx, d)
 		ident = &row
 		switch how {
 		case "stopped":
@@ -963,11 +999,11 @@ func (s *Service) runJob(ctx context.Context, job Job) (nucleiout.Outcome, error
 		err error
 	}
 	ch := make(chan result, 1)
-	s.busy.Add(1)
+	s.engineIn()
 	go func() {
 		var r result
 		func() {
-			defer s.busy.Add(-1) // before the send: once the run has its result, the engine is no longer busy (a start right after the run ended saw already_running)
+			defer s.engineOut() // before the send: once the run has its result, the engine is no longer busy (the next run waits for this)
 			r.out, r.err = s.cfg.Engine.Run(jctx, job)
 		}()
 		ch <- r

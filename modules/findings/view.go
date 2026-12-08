@@ -838,6 +838,7 @@ type Confirmation struct {
 	Basis    DetectionBasis
 	By       string    // the person, for Verified person; "" otherwise
 	At       time.Time // zero when the finding is not confirmed
+	Entered  bool      // Verified person: Vedette confirmed it on the version By entered, not on a Confirm they pressed
 }
 
 // Confirmation reads the confirmation of the finding from its row and its history.
@@ -847,6 +848,7 @@ func (v View) Confirmation() Confirmation {
 	if j.By != nil {
 		c.By = *j.By
 	}
+	c.Entered = j.Entered
 	if j.At != nil {
 		c.At, _ = parseTS(*j.At)
 	}

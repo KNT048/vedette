@@ -203,7 +203,7 @@ func TestARetryTheProfileCapStopsSaysTheProfileCap(t *testing.T) {
 	a.fake.setAnswer(goodExplain)
 	a.fake.cutNext(1)
 	m := a.explain("CVE-2022-27593", 429, "budget_reached")
-	if msg := m["error"].(map[string]any)["message"].(string); !strings.Contains(msg, "the AI profile Claude has used its own monthly limit") {
+	if msg := m["error"].(map[string]any)["message"].(string); !strings.Contains(msg, "the AI model Claude has used its own monthly limit") {
 		t.Fatalf("message = %q", msg)
 	}
 	if l := a.jobLimits(); len(l) != 1 {

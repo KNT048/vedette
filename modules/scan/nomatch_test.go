@@ -27,7 +27,7 @@ func TestContract_INV8_NoMatchNeverTouchesTheFinding(t *testing.T) {
 	}
 	for _, id := range []string{"a-web01", "a-nas02"} {
 		row := slices.IndexFunc(got.Results, func(x RunRow) bool { return x.TargetID == id && x.Template != nil })
-		if row < 0 || got.Results[row].Result != "not_matched" || got.Results[row].Note[len(got.Results[row].Note)-len("no match reported by the scan template."):] != "no match reported by the scan template." {
+		if row < 0 || got.Results[row].Result != "not_matched" || got.Results[row].Note[len(got.Results[row].Note)-len("no match reported by the safe check."):] != "no match reported by the safe check." {
 			t.Fatalf("%s: %+v", id, got.Results)
 		}
 	}

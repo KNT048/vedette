@@ -49,7 +49,7 @@ func (l *liveFindings) handle(id string) {
 }
 
 var qnap = notify.FindingInfo{CVE: "CVE-2026-100", Product: "QNAP Photo Station", Severity: notify.High, Action: "Apply updates per vendor instructions.",
-	Devices: []string{"NAS-01"}, Reasons: "Exploited in the wild: CISA KEV (19 Nov 2026)"}
+	Devices: []string{"NAS-01"}, Reasons: "Exploited: CISA KEV (19 Nov 2026)"}
 
 // noticeEnv is an env with a Telegram channel that takes everything, the directory and the bus wired.
 func noticeEnv(t *testing.T, dir *liveFindings) (*env, func(name string, data any)) {
@@ -96,7 +96,7 @@ func rise(id string, from, to int, at time.Time) findings.UrgencyRaisedEvent {
 // Each kind of finding notice says what the finding page says: the status name, what it asks of a person and the reasons, from the
 // directory (findings), framed for the event.
 func TestFindingNoticesGolden(t *testing.T) {
-	const why = " Why: Exploited in the wild: CISA KEV (19 Nov 2026)."
+	const why = " Why: Exploited: CISA KEV (19 Nov 2026)."
 	for _, c := range []struct {
 		name         string
 		layer        int
@@ -110,34 +110,34 @@ func TestFindingNoticesGolden(t *testing.T) {
 			publish: func(pub func(string, any), id string, _ time.Time) {
 				pub(notify.EventFindingCreated, findings.CreatedEvent{FindingID: id, AssetID: "a-1", CVE: "CVE-2026-100", Severity: findings.SeverityHigh, Basis: findings.BasisProduct})
 			},
-			title: "QNAP Photo Station on NAS-01: exploited in the wild (CVE-2026-100)",
-			what:  "Attackers use this flaw in real attacks. Patch it now." + why},
+			title: "QNAP Photo Station on NAS-01: exploited (CVE-2026-100)",
+			what:  "Attackers use this in real attacks (CISA KEV, vendor and research reports). Patch now." + why},
 		{name: "created, public exploit", layer: 3, event: notify.NoticeCreated, wantIDPrefix: "nt-f-1-created",
 			publish: func(pub func(string, any), id string, _ time.Time) {
 				pub(notify.EventFindingCreated, findings.CreatedEvent{FindingID: id, CVE: "CVE-2026-100", Severity: findings.SeverityHigh})
 			},
-			title: "QNAP Photo Station on NAS-01: public exploit available (CVE-2026-100)",
-			what:  "Working exploit code is public. Patch it this week." + why},
+			title: "QNAP Photo Station on NAS-01: public exploit (CVE-2026-100)",
+			what:  "Working exploit code is published (for example on GitHub, Exploit-DB or Metasploit). No attacks are reported yet. Patch this week." + why},
 		{name: "urgency changed", layer: 1, event: notify.NoticeUrgencyChanged, wantIDPrefix: "nt-f-1-urgency_changed",
 			publish: func(pub func(string, any), id string, at time.Time) {
 				pub(notify.EventUrgencyRaised, rise(id, 2, 1, at))
 			},
-			title:  "QNAP Photo Station on NAS-01: now under attack here (CVE-2026-100)",
-			what:   "Someone on your network sent this exploit, and this device is affected. Isolate or patch it now." + why,
-			change: "now under attack here"},
+			title:  "QNAP Photo Station on NAS-01: now active attack (CVE-2026-100)",
+			what:   "Vedette saw an attack on this device in your network." + why,
+			change: "now active attack"},
 		{name: "reopened", layer: 4, event: notify.NoticeReopened, wantIDPrefix: "nt-f-1-reopened-",
 			publish: func(pub func(string, any), id string, _ time.Time) {
 				pub(notify.EventFindingStatusChanged, findings.StatusChangedEvent{FindingID: id, From: findings.StatusNotRelevant, To: findings.StatusSuspected, Reason: findings.ReasonMatchesAgain})
 			},
 			title:  "Vedette reopened CVE-2026-100 on NAS-01: it matches again",
-			what:   "Vedette had closed this finding by itself, and the device matches the entry again. A critical flaw that needs no login, on a device class attackers target first. Patch it now." + why,
+			what:   "Vedette had closed this finding by itself, and the device matches the entry again. A critical vulnerability that needs no login, on a firewall, VPN, router or NAS: the devices attackers hit first. Patch now." + why,
 			change: "reopened, it matches again"},
 		{name: "reopened, still detected after a person marked it patched", layer: 2, event: notify.NoticeReopened, wantIDPrefix: "nt-f-1-reopened-",
 			publish: func(pub func(string, any), id string, _ time.Time) {
 				pub(notify.EventFindingStatusChanged, findings.StatusChangedEvent{FindingID: id, From: findings.StatusPatched, To: findings.StatusSuspected, Reason: findings.ReasonStillDetected})
 			},
 			title:  "Vedette reopened CVE-2026-100 on NAS-01: it is still detected",
-			what:   "It was marked patched, but a newer reading of the device still shows the flaw. Attackers use this flaw in real attacks. Patch it now." + why,
+			what:   "It was marked patched, but a newer reading of the device still shows the flaw. Attackers use this in real attacks (CISA KEV, vendor and research reports). Patch now." + why,
 			change: "reopened, still detected"},
 		{name: "acceptance expired", layer: 2, event: notify.NoticeAcceptanceExpired, wantIDPrefix: "nt-f-1-acceptance_expired-",
 			publish: func(pub func(string, any), id string, _ time.Time) {
@@ -145,7 +145,7 @@ func TestFindingNoticesGolden(t *testing.T) {
 					Reason: findings.ReasonRiskExpired, AcceptedBy: "it@acme.example", AcceptedUntil: "2027-02-12"})
 			},
 			title:  "Risk acceptance ended: CVE-2026-100 on NAS-01 is open again",
-			what:   "it@acme.example accepted this risk until 12 Feb 2027; that date has passed. Attackers use this flaw in real attacks. Patch it now." + why,
+			what:   "it@acme.example accepted this risk until 12 Feb 2027; that date has passed. Attackers use this in real attacks (CISA KEV, vendor and research reports). Patch now." + why,
 			change: "risk acceptance ended, open again"},
 	} {
 		t.Run(c.name, func(t *testing.T) {

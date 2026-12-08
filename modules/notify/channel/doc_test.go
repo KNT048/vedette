@@ -89,7 +89,7 @@ func fullReport() *Doc {
 		for i := range 100 {
 			t.Rows = append(t.Rows, []string{fmt.Sprintf("CVE-2026-%d · VMware vCenter Server 8.0.2.00100 build 22385739", 10000+i),
 				fmt.Sprintf("hypervisor-cluster-node-%03d.datacenter-east.corp.example (192.0.2.%d)", i, i%250), "Exploited in the wild", long(i, "reasons"),
-				"Not confirmed yet: based on a version someone entered", "Critical 9.8", "Update VMware vCenter Server to 8.0.3.00400", "24 Nov 2026"})
+				"Unconfirmed · entered version", "Critical 9.8", "Update VMware vCenter Server to 8.0.3.00400", "24 Nov 2026"})
 		}
 		return t
 	}

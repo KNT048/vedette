@@ -355,12 +355,12 @@ func TestContract_PRE1_NothingToRunMeansAiUnavailableWithAReason(t *testing.T) {
 	msg := func() string {
 		return a.explain("CVE-2022-27593", 409, "ai_unavailable")["error"].(map[string]any)["message"].(string)
 	}
-	if m := msg(); !strings.Contains(m, "No AI profile is set up") {
+	if m := msg(); !strings.Contains(m, "No AI model is set up") {
 		t.Fatalf("no profile: %q", m)
 	}
 	id := a.addProfile(cloudBody("Claude", keyA))["id"].(string)
 	a.want("PUT", "/ai/assignments", "admin", assignBody(false, map[string][2]string{"cve-news": {id, ""}}), 200, "")
-	if m := msg(); !strings.Contains(m, "No AI profile is assigned to explaining findings") {
+	if m := msg(); !strings.Contains(m, "No AI model is assigned to explaining findings") {
 		t.Fatalf("not assigned: %q", m)
 	}
 	if rows := a.activity(); len(rows) != 0 || a.fake.total() != 0 {

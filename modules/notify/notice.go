@@ -39,10 +39,10 @@ type Notice struct {
 	What          string   // what happened and how urgent
 	Action        string   // what to do first
 	Change        string   // vulnerability changed since it was first told ("now critical (was medium)"): added to its line of a digest
-	// Reasons is the finding page's reasons line (the status and its sources with their dates: "Exploited in the wild: CISA KEV (4 Mar);
+	// Reasons is the finding page's reasons line (the status and its sources with their dates: "Exploited: CISA KEV (4 Mar);
 	// fix by 25 Mar 2025"), from findings; a digest puts it on the finding's line, so a grouped alert says why as the page does.
 	Reasons string
-	// Status (the badge, "Exploited in the wild") and Verification (how Vedette knows the device is affected) are the finding page's
+	// Status (the badge, "Exploited") and Verification (how Vedette knows the device is affected) are the finding page's
 	// first and second lines; a digest line carries them with the reasons line.
 	Status, Verification string
 	// Layer is the urgency layer of the vulnerability (FindingInfo.Layer).

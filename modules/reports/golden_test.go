@@ -286,10 +286,10 @@ func TestDigestHeadsItsLines(t *testing.T) {
 			Items: []HandledItem{{CVE: "CVE-2020-1631", Product: "Junos", Handled: Handled{Resolution: "accepted", Via: "person", By: "ana@example.com",
 				At: "2026-11-05T10:00:00.000Z", AcceptedUntil: sp("2026-12-24")}}}}}}}
 	m := digest(doc, "rep-1")
-	if strings.Contains(m.Action, "Do first") || !strings.HasPrefix(m.Action, "Exploited in the wild: CVE-2026-1") {
+	if strings.Contains(m.Action, "Do first") || !strings.HasPrefix(m.Action, "Exploited: CVE-2026-1") {
 		t.Errorf("action = %q", m.Action)
 	}
-	want := []string{"Then: Exploited in the wild: CVE-2026-2 in Junos on ex4200: no fix is published yet; follow the vendor advisory",
+	want := []string{"Then: Exploited: CVE-2026-2 in Junos on ex4200: no fix is published yet; follow the vendor advisory",
 		"Handled: CVE-2020-1631, Junos on ex4200: Risk accepted until 24 Dec 2026 by ana@example.com (5 Nov 2026)"}
 	if !slices.Equal(m.Items, want) {
 		t.Errorf("items = %q\nwant  %q", m.Items, want)

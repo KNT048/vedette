@@ -254,7 +254,7 @@ func AlertSeverity(cvss Severity, exploited bool) Severity {
 	return floor
 }
 
-// titleOf is the title of a finding's notice: "FortiOS on fw01: public exploit available (CVE-2026-1)", lead being "now " for a rise.
+// titleOf is the title of a finding's notice: "FortiOS on fw01: public exploit (CVE-2026-1)", lead being "now " for a rise.
 func titleOf(f FindingInfo, cve, lead string) string {
 	out := cmp.Or(f.Product, "A finding")
 	if len(f.Devices) > 0 {
@@ -282,7 +282,7 @@ func whatOf(f FindingInfo) string {
 	return out
 }
 
-// lowerFirst starts a status name in lower case, to continue a sentence ("Public exploit available" -> "public exploit available").
+// lowerFirst starts a status name in lower case, to continue a sentence ("Public exploit" -> "public exploit").
 func lowerFirst(s string) string {
 	r, n := utf8.DecodeRuneInString(s)
 	if n == 0 {

@@ -197,7 +197,7 @@ func TestContract_INV4_OnlyPackTemplatesForTheDevicesCVEs(t *testing.T) {
 		t.Fatalf("argv: %v", err)
 	}
 	got := r.run(v.ID)
-	if row := rowOf(got, "a-web01", "no_template"); row == nil || row.Note != "CVE-2021-44228: no safe scan template yet, still suspected; see the finding for how it was matched." || *row.FindingID != "f-3" {
+	if row := rowOf(got, "a-web01", "no_template"); row == nil || row.Note != "CVE-2021-44228: no safe check yet, still suspected; see the finding for how it was matched." || *row.FindingID != "f-3" {
 		t.Fatalf("no_template: %+v", got.Results)
 	}
 	// SRV-AD has no finding a template checks: it is left out of the run (nothing to check), not sent a job
@@ -320,10 +320,10 @@ func TestContract_INV8_ResultsBecomeFindings(t *testing.T) {
 	r.wait()
 	got := r.run(v.ID)
 	m := rowOf(got, "a-nas02", "matched")
-	if m == nil || *m.FindingID != "f-1" || *m.Template != "http/cves/2022/CVE-2022-27593.yaml" || m.Note != "CVE-2022-27593: the scan template matches, the flaw is still there." || got.Matched != 1 {
+	if m == nil || *m.FindingID != "f-1" || *m.Template != "http/cves/2022/CVE-2022-27593.yaml" || m.Note != "CVE-2022-27593: the safe check matches, the flaw is still there." || got.Matched != 1 {
 		t.Fatalf("matched: %+v", got)
 	}
-	if n := rowOf(got, "a-web01", "not_matched"); n == nil || n.Note != "CVE-2024-3400: no match reported by the scan template." {
+	if n := rowOf(got, "a-web01", "not_matched"); n == nil || n.Note != "CVE-2024-3400: no match reported by the safe check." {
 		t.Fatalf("not_matched: %+v", got.Results)
 	}
 	if !slices.Equal(r.findings.confirms, []string{"a-nas02|CVE-2022-27593"}) { // a no-match never reaches findings

@@ -81,7 +81,7 @@ type Attack struct {
 	AlertID   string
 }
 
-// Reason is one layer that applies to a finding, with its source and date ("Exploited in the wild: Rapid7, 19 Nov").
+// Reason is one layer that applies to a finding, with its source and date ("Exploited: Rapid7, 19 Nov").
 type Reason struct {
 	Layer  int
 	Source string    // a feeds source id ("cisa-kev", "rapid7-blog"), "ids" for an attack, the product's class for layer 4

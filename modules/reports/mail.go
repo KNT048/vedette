@@ -12,8 +12,8 @@ import (
 const maxMailHandled = 10
 
 var statusLabels = map[string]string{
-	"under_attack": "Under attack here", "exploited": "Exploited in the wild", "public_exploit": "Public exploit available",
-	"critical_edge": "Critical on an edge device", "update_recommended": "Update recommended",
+	"under_attack": "Active attack", "exploited": "Exploited", "public_exploit": "Public exploit",
+	"critical_edge": "Critical on edge", "update_recommended": "No known exploit",
 	"patched": "Patched", "mitigated": "Mitigated", "accepted": "Risk accepted", "not_relevant": "Not relevant", "false_positive": "False positive",
 }
 

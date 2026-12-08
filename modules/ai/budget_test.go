@@ -62,7 +62,7 @@ func TestBudgetWatchWarnsAt80AndStopsAt100(t *testing.T) {
 	}
 	if len(alerts) != 1 || alerts[0].high || !strings.Contains(alerts[0].title, "80 %") ||
 		!strings.Contains(alerts[0].text, "8,500 of 10,000 tokens used this month (85 %)") || !strings.Contains(alerts[0].text, "renews on 1 Dec 2026") ||
-		!strings.Contains(alerts[0].text, "Settings, AI assistant") {
+		!strings.Contains(alerts[0].text, "Settings, AI") {
 		t.Fatalf("alerts at 85 %% = %+v", alerts)
 	}
 	// past 100 %: the call that passed it keeps its answer, the next is refused, and one high alert goes out
@@ -109,7 +109,7 @@ func TestBudgetWatchNamesTheProfile(t *testing.T) {
 	if err := budgetWatch(t, a, &alerts)(a.ctx()); err != nil {
 		t.Fatal(err)
 	}
-	if len(alerts) != 1 || alerts[0].high || !strings.Contains(alerts[0].text, `The own monthly limit of the AI profile "Claude"`) || !strings.Contains(alerts[0].text, "8,500 of 10,000") {
+	if len(alerts) != 1 || alerts[0].high || !strings.Contains(alerts[0].text, `The own monthly limit of the AI model "Claude"`) || !strings.Contains(alerts[0].text, "8,500 of 10,000") {
 		t.Fatalf("alerts = %+v", alerts)
 	}
 	if p := a.want("GET", "/ai/profiles", "viewer", "", 200, "")["items"].([]any)[0].(map[string]any); p["used_month"] != float64(8500) || p["monthly_budget"] != float64(10000) {
@@ -238,7 +238,7 @@ func TestScheduledJobsWriteNoRowWhenTheProfileBudgetIsUsedUp(t *testing.T) {
 	for range 3 {
 		_, err := a.svc.RunJob(a.ctx(), ai.JobSpec{Job: ai.JobResponsePlan, Actor: "system", Task: "Write a plan.", Question: "Write the response plan.", MaxTokens: 100})
 		e, ok := apierr.As(err)
-		if !ok || e.Code != "budget_reached" || !strings.Contains(e.Message, "The AI profile Claude has used its own monthly limit") || e.Extra["retry_after"] == nil {
+		if !ok || e.Code != "budget_reached" || !strings.Contains(e.Message, "The AI model Claude has used its own monthly limit") || e.Extra["retry_after"] == nil {
 			t.Fatalf("scheduled plan: %v", err)
 		}
 	}
@@ -337,7 +337,7 @@ func TestBudgetWatchWaitsQuietlyWhileAlertsAreOff(t *testing.T) {
 }
 
 // A profile's own monthly limit is a second, lower limit: when it stops the AI, raising the box's budget (what an administrator tries
-// first) does not help, so the refusal names the profile's own limit and says it is not the box's budget. Removing the own limit, or
+// first) does not help, so the refusal names the model's own limit and says it is not the box's budget. Removing the own limit, or
 // raising it, lets the next call go at once, without a restart. A new profile has no own limit unless one is set.
 func TestTheBudgetThatStopsTheAIIsTheOneNamedAndRaised(t *testing.T) {
 	a := newAPI(t)
@@ -345,7 +345,7 @@ func TestTheBudgetThatStopsTheAIIsTheOneNamedAndRaised(t *testing.T) {
 	id := a.addProfile(body)["id"].(string)
 	a.want("PUT", "/ai/assignments", "admin", assignBody(false, map[string][2]string{"explain-finding": {id, ""}}), 200, "")
 	a.fake.setAnswer(goodExplain)
-	a.fake.setUsage(1200, 300) // the first call passes the profile's own limit of 1,000; the box's 6,000,000 is far off
+	a.fake.setUsage(1200, 300) // the first call passes the model's own limit of 1,000; the box's 6,000,000 is far off
 	a.explain("CVE-2022-27593", 200, "")
 	nextCVE := func() { // a cache miss, so the next explain asks the AI again
 		a.facts.mu.Lock()
@@ -357,7 +357,7 @@ func TestTheBudgetThatStopsTheAIIsTheOneNamedAndRaised(t *testing.T) {
 		nextCVE()
 		m := a.explain("CVE-2022-27593", 429, "budget_reached")
 		msg, _ := m["error"].(map[string]any)["message"].(string)
-		for _, want := range []string{"The AI profile Claude has used its own monthly limit of 1,000 tokens", "not the box's monthly AI budget", "raise or remove it in Settings, AI assistant, AI profiles (Edit)"} {
+		for _, want := range []string{"The AI model Claude has used its own monthly limit of 1,000 tokens", "not the box's monthly AI budget", "raise or remove it in Settings, AI, AI models (Edit)"} {
 			if !strings.Contains(msg, want) {
 				t.Fatalf("%s: the refusal does not say %q: %s", when, want, msg)
 			}
@@ -422,7 +422,7 @@ func TestAnyBudgetOrUnlimited(t *testing.T) {
 	if u := a.want("GET", "/ai/usage", "viewer", "", 200, ""); u["monthly_budget"] != nil {
 		t.Fatalf("usage budget = %v", u["monthly_budget"])
 	}
-	// ... the profile's own limit of 1,000, spent, still stops its jobs, and says so
+	// ... the model's own limit of 1,000, spent, still stops its jobs, and says so
 	a.facts.mu.Lock()
 	a.facts.assets["CVE-2022-27593"][0].Name += "+"
 	a.facts.mu.Unlock()

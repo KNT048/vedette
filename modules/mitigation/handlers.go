@@ -65,7 +65,7 @@ func noPack() error {
 }
 
 func aiUnavailable() error {
-	return apierr.New(409, "ai_unavailable", "No AI profile is assigned to this job, or the AI assistant is off. Open Settings, AI assistant to set it up.")
+	return apierr.New(409, "ai_unavailable", "No AI model is assigned to this job, or the AI assistant is off. Open Settings, AI to set it up.")
 }
 
 // FindingsPostFindingsIDApplied implements findings_post_findings_id_applied (INV-1): it logs one item

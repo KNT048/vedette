@@ -15,7 +15,7 @@ import (
 // ErrUnavailable means no profile could answer the job. The error text lists a reason per profile; it is
 // what the API shows as 409 `ai_unavailable`. The router never "helps" by trying a profile the privacy
 // rule excludes (INV-3).
-var ErrUnavailable = errors.New("ai: no AI profile is available for this job")
+var ErrUnavailable = errors.New("ai: no AI model is available for this job")
 
 // errProfileCapSkip is the reason of an attempt skipped because the profile has used its own monthly budget (Meter.Reserve said
 // ErrProfileCapped); the run log reads such a call as capped (notSent).
@@ -38,7 +38,7 @@ type UnavailableError struct {
 }
 
 func (e *UnavailableError) Error() string {
-	return fmt.Sprintf("ai: no AI profile could answer %s (%s)", e.Job.Name(), strings.Join(e.Reasons, "; "))
+	return fmt.Sprintf("ai: no AI model could answer %s (%s)", e.Job.Name(), strings.Join(e.Reasons, "; "))
 }
 func (e *UnavailableError) Unwrap() error { return ErrUnavailable }
 
@@ -314,7 +314,7 @@ func (r *Router) call(ctx context.Context, job Job, req provider.Request, slot i
 			hold.run = runMeterOf(ctx)
 		}
 		if errors.Is(err, ErrCapped) {
-			return res, fmt.Errorf("%w: raise the monthly budget in Settings, AI assistant, or wait for next month", ErrCapped)
+			return res, fmt.Errorf("%w: raise the monthly budget in Settings, AI, or wait for next month", ErrCapped)
 		}
 		if errors.Is(err, ErrBudgetHeld) {
 			return res, err
@@ -384,7 +384,7 @@ func (r *Router) retryCut(ctx context.Context, res *CallResult, cl provider.Prov
 	}
 	if err != nil {
 		if errors.Is(err, ErrCapped) {
-			err = fmt.Errorf("%w: raise the monthly budget in Settings, AI assistant, or wait for next month", ErrCapped)
+			err = fmt.Errorf("%w: raise the monthly budget in Settings, AI, or wait for next month", ErrCapped)
 		}
 		attempt.Err, attempt.Skipped = err, true
 		res.Attempts = append(res.Attempts, attempt)

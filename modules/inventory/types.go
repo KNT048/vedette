@@ -159,24 +159,31 @@ type Risk struct {
 	Count int    `json:"count"` // open findings at that status; for possible the CVEs Vedette cannot decide
 }
 
-// riskWords is the badge's text, as the pages show it (also the CSV's risk column): "2 exploited", "Update recommended", "" when none.
+// riskWords is the badge's text, as the pages show it (web common deviceStatus; also the CSV's risk column): "2 exploited",
+// "1 active attack", "No known exploit", "" when none. TestRiskWordsMatchTheWeb keeps it equal to the page's.
 func riskWords(r *Risk) string {
 	if r == nil {
 		return ""
 	}
+	plural := func(one, other string) string {
+		if r.Count == 1 {
+			return fmt.Sprintf("%d %s", r.Count, one)
+		}
+		return fmt.Sprintf("%d %s", r.Count, other)
+	}
 	switch r.Code {
 	case RiskUnderAttack:
-		return fmt.Sprintf("%d under attack here", r.Count)
+		return plural("active attack", "active attacks")
 	case RiskExploited:
-		return fmt.Sprintf("%d exploited", r.Count)
+		return plural("exploited", "exploited")
 	case RiskPublicExploit:
-		return fmt.Sprintf("%d with a public exploit", r.Count)
+		return plural("public exploit", "public exploits")
 	case RiskCriticalEdge:
-		return fmt.Sprintf("%d critical on an edge device", r.Count)
+		return plural("critical on edge", "critical on edge")
 	case RiskUpdate:
-		return "Update recommended"
+		return "No known exploit"
 	case RiskPossible:
-		return fmt.Sprintf("%d possible", r.Count)
+		return plural("maybe affected", "maybe affected")
 	}
 	return ""
 }

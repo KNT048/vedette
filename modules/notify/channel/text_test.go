@@ -99,7 +99,7 @@ func FuzzNorm(f *testing.F) {
 // ("Critical:") the app does not show for that finding. An incident keeps its severity; a test message is its title.
 func TestHeadOfAFindingNoticeIsItsTitle(t *testing.T) {
 	t.Parallel()
-	vuln := Message{ID: "nt-1", Kind: "vuln", Severity: "critical", Title: "VMware ESXi on esxi-01: exploited in the wild (CVE-2026-41709)",
+	vuln := Message{ID: "nt-1", Kind: "vuln", Severity: "critical", Title: "VMware ESXi on esxi-01: exploited (CVE-2026-41709)",
 		Action: "Update VMware ESXi to 8.0 U3j.", Link: "https://box.example/findings/f-1"}
 	subj, text, err := Preview(Email, vuln)
 	if err != nil {

@@ -96,7 +96,7 @@ func apiHooksLate(msg string) error {
 const hooksLateRetry = 60
 
 // hooksHint ends every message about a hook: what the person can do, and who can change the hook.
-const hooksHint = " Rephrase and try again; an administrator can adjust the hooks in Settings, AI assistant, Hooks."
+const hooksHint = " Rephrase and try again; an administrator can adjust the hooks in Settings, AI, Hooks."
 
 // unavailable says why no profile can run the job, in the words of the mock (INV-3: never a silent switch to cloud).
 func (s *Service) unavailable(job Job, reasons []string) error {
@@ -108,7 +108,7 @@ func (s *Service) unavailable(job Job, reasons []string) error {
 	}
 	if len(lost) > 0 {
 		// #847: the profile meant for the job cannot be called with the key it was saved with; never a silent switch, never a send.
-		return apierr.New(http.StatusConflict, read.CodeSecretLost, fmt.Sprintf("The saved API key of the AI profile %s was not restored (the backup was restored without its decryption key, or the box key changed), so %s did not run and nothing was sent. An administrator opens Settings, AI assistant, presses Edit on the profile and enters the key again.", strings.Join(lost, " and "), job.Name()))
+		return apierr.New(http.StatusConflict, read.CodeSecretLost, fmt.Sprintf("The saved API key of the AI model %s was not restored (the backup was restored without its decryption key, or the box key changed), so %s did not run and nothing was sent. An administrator opens Settings, AI, presses Edit on the profile and enters the key again.", strings.Join(lost, " and "), job.Name()))
 	}
 	sn := s.snap.Load()
 	usable := false
@@ -117,16 +117,16 @@ func (s *Service) unavailable(job Job, reasons []string) error {
 	}
 	switch {
 	case !usable:
-		return apiUnavailable("No AI profile is set up. An administrator adds one in Settings, AI assistant.")
+		return apiUnavailable("No AI model is set up. An administrator adds one in Settings, AI.")
 	case len(reasons) == 0:
-		return apiUnavailable(fmt.Sprintf("No AI profile is assigned to %s. Assign one in Settings, AI assistant.", job.Name()))
+		return apiUnavailable(fmt.Sprintf("No AI model is assigned to %s. Assign one in Settings, AI.", job.Name()))
 	}
 	for _, r := range reasons {
 		if strings.Contains(r, "privacy rule") {
-			return apiUnavailable(fmt.Sprintf("This job sends internal data, but the privacy rule only allows internal AI profiles for it. Assign an internal profile for %s or switch the rule off in Settings, AI assistant.", job.Name()))
+			return apiUnavailable(fmt.Sprintf("This job sends internal data, but the privacy rule only allows internal AI models for it. Assign an internal model for %s or switch the rule off in Settings, AI.", job.Name()))
 		}
 	}
-	return apiUnavailable(fmt.Sprintf("No AI profile could answer %s (%s). Check the profiles in Settings, AI assistant, or add a fallback.", job.Name(), strings.Join(reasons, "; ")))
+	return apiUnavailable(fmt.Sprintf("No AI model could answer %s (%s). Check the AI models in Settings, AI, or add a fallback.", job.Name(), strings.Join(reasons, "; ")))
 }
 
 // Ready reports why a job cannot run now: nil when its skill is on and a profile is assigned, usable and allowed for it.
@@ -649,7 +649,7 @@ func (s *Service) failed(ctx context.Context, spec JobSpec, entry ActivityEntry,
 		if rerr := s.record(ctx, entry); rerr != nil {
 			return rerr
 		}
-		return apiUnavailable("The AI profile did not accept tool calls, which " + spec.Job.Name() + " needs. Use a model that supports tools; Settings, AI assistant shows what a connection test found.")
+		return apiUnavailable("The AI model did not accept tool calls, which " + spec.Job.Name() + " needs. Use a model that supports tools; Settings, AI shows what a connection test found.")
 	case errors.Is(err, ErrBudgetHeld):
 		// the budget is not used up: calls in flight hold the rest of it for a moment (review of #688). A call that sent nothing gets no
 		// row, as with the fuse; one whose earlier turns were sent keeps its row.
@@ -692,7 +692,7 @@ func (s *Service) failed(ctx context.Context, spec JobSpec, entry ActivityEntry,
 		if rerr := s.record(ctx, entry); rerr != nil {
 			return rerr
 		}
-		return s.budgetReached(fmt.Sprintf("The AI did not finish: the AI profile %s reached its own monthly limit%s partway through (this request used %s tokens before it stopped), so there is no answer. %s",
+		return s.budgetReached(fmt.Sprintf("The AI did not finish: the AI model %s reached its own monthly limit%s partway through (this request used %s tokens before it stopped), so there is no answer. %s",
 			name, s.ownLimitOf(name), number(spentTokens(res)), s.ownLimitWayOut(true)))
 	case errors.Is(err, ErrCapped):
 		entry.Summary, entry.Outcome = capSummary, OutcomeCapped
@@ -705,7 +705,7 @@ func (s *Service) failed(ctx context.Context, spec JobSpec, entry ActivityEntry,
 		if len(res.Attempts) == 0 { // never attempted (settings changed under us): no request, no row
 			return s.unavailable(spec.Job, reasons)
 		}
-		// Nothing was sent because a profile's own monthly budget is used up and no other profile could take the call. That
+		// Nothing was sent because a profile's own monthly budget is used up and no other model could take the call. That
 		// is the budget's stop, not "not set up": the same 429 budget_reached as the shared budget, naming the profile, so the caller
 		// (the plan job) stops its run instead of counting it against a finding.
 		name := profileCappedLast(res)
@@ -717,7 +717,7 @@ func (s *Service) failed(ctx context.Context, spec JobSpec, entry ActivityEntry,
 		}
 		entry.Summary = "No profile answered: " + strings.Join(reasons, "; ")
 		if out := notSent(res); out != "" { // every profile was skipped: no request left the box
-			entry.Summary, entry.Outcome = "Not sent: no AI profile could take the call: "+strings.Join(reasons, "; "), out
+			entry.Summary, entry.Outcome = "Not sent: no AI model could take the call: "+strings.Join(reasons, "; "), out
 		}
 		if rerr := s.record(ctx, entry); rerr != nil {
 			return rerr
@@ -736,7 +736,7 @@ func (s *Service) failed(ctx context.Context, spec JobSpec, entry ActivityEntry,
 // profileBudgetStop is the 429 text of a call nothing could take because the profile's own monthly limit is used up and it has no
 // fallback. It names that limit and says the box's budget is not what stopped the call: raising the box's budget does not help.
 func (s *Service) profileBudgetStop(name string, job Job) string {
-	return fmt.Sprintf("The AI profile %s has used its own monthly limit%s and no other profile could take %s, so nothing was sent. %s",
+	return fmt.Sprintf("The AI model %s has used its own monthly limit%s and no other model could take %s, so nothing was sent. %s",
 		name, s.ownLimitOf(name), job.Name(), s.ownLimitWayOut(true))
 }
 
@@ -757,7 +757,7 @@ func (s *Service) ownLimitWayOut(fallback bool) string {
 	if fallback {
 		alt = ", or add a fallback profile"
 	}
-	return fmt.Sprintf("This is the profile's own limit, not the box's monthly AI budget: an administrator can raise or remove it in Settings, AI assistant, AI profiles (Edit)%s. It renews on %s.", alt, s.renewDay())
+	return fmt.Sprintf("This is the model's own limit, not the box's monthly AI budget: an administrator can raise or remove it in Settings, AI, AI models (Edit)%s. It renews on %s.", alt, s.renewDay())
 }
 
 // retrySent reports whether a second request of a cut answer reached the provider (ai_activity.retried).
@@ -799,7 +799,7 @@ func (s *Service) retryFailed(ctx context.Context, spec JobSpec, entry ActivityE
 		out = s.budgetReached(fmt.Sprintf("%s and was not asked again, because %s", cut, s.budgetStop()))
 	case errors.Is(a.Err, ErrProfileCapped):
 		entry.Summary = "The answer was cut off at the output limit; the profile's own monthly limit left no room to ask again."
-		out = s.budgetReached(fmt.Sprintf("%s, and the AI profile %s has used its own monthly limit%s, so it was not asked again. %s", cut, a.Profile, s.ownLimitOf(a.Profile), s.ownLimitWayOut(false)))
+		out = s.budgetReached(fmt.Sprintf("%s, and the AI model %s has used its own monthly limit%s, so it was not asked again. %s", cut, a.Profile, s.ownLimitOf(a.Profile), s.ownLimitWayOut(false)))
 	default:
 		entry.Summary = "The answer was cut off at the output limit, and asking again with a higher limit failed."
 		out = providerFailure(spec.Job, CallResult{Attempts: []Attempt{a}})
@@ -862,7 +862,7 @@ func providerFailure(job Job, res CallResult) error {
 	case network == sent:
 		return apierr.New(http.StatusBadGateway, "unreachable", fmt.Sprintf("Could not reach the AI provider for %s (%s). Check the address of the profile, the box's network and the firewall.", job.Name(), detail))
 	}
-	return apierr.New(http.StatusBadGateway, "provider_error", fmt.Sprintf("The AI provider returned an error for %s (%s). Check the profile in Settings, AI assistant; the test there shows what the provider accepts.", job.Name(), detail))
+	return apierr.New(http.StatusBadGateway, "provider_error", fmt.Sprintf("The AI provider returned an error for %s (%s). Check the AI model in Settings, AI; the test there shows what the provider accepts.", job.Name(), detail))
 }
 
 // nameLastProfile fills the profile of the row from the last attempt that sent a request, when no answer did.

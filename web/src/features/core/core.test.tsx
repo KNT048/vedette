@@ -1631,6 +1631,8 @@ describe('core: updates (S-CORE-2)', () => {
     const run = { id: 'ur1', action: 'update', component: 'software', from: '0.1.10', to: '1.0.0', status: 'done', steps: ['download', 'restart', 'start'], step: null, started_at: '2026-11-12T08:00:00Z', finished_at: '2026-11-12T08:06:00Z', user: 'admin@acme.example', error: null }
     server.use(http.get('*/api/v1/core/updates', () => HttpResponse.json({ ...s, run })))
     renderApp('/settings/updates')
+    // The expected time is written once the page knows the organization's time zone: computed earlier, it would use the browser's.
+    await screen.findByRole('table', { name: 'Versions in use' })
     expect(await screen.findByText(`Finished ${fmtDateTime('2026-11-12T08:06:00Z')}, admin@acme.example`)).toBeInTheDocument()
     expect(screen.queryByText(new RegExp(`Started ${fmtDateTime('2026-11-12T08:00:00Z')}`))).toBeNull()
     const running = s.components.find((c: { id: string }) => c.id === 'software').version

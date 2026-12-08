@@ -3,6 +3,7 @@ package findings
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"reflect"
 	"testing"
 	"time"
@@ -23,7 +24,8 @@ func withSources(e *httpEnv, signals map[string][]Signal) {
 			return out, nil
 		},
 		Names: func(context.Context) (map[string]string, error) {
-			return map[string]string{"cisa-kev": "CISA KEV", "rapid7-blog": "Rapid7", "vulncheck-kev": "VulnCheck KEV"}, nil
+			return map[string]string{"cisa-kev": "CISA KEV", "rapid7-blog": "Rapid7", "vulncheck-kev": "VulnCheck KEV", "exploit-db": "Exploit-DB",
+				"acme-intel": "acme intel", "beta-watch": "Beta Watch"}, nil
 		},
 	}
 }
@@ -143,5 +145,58 @@ func TestOverview_TheNewCountsLeaveOutAnIgnoredDevice(t *testing.T) {
 	}
 	if o.Exploited.Findings != 1 || !reflect.DeepEqual(o.Exploited.BySource, []SourceCount{{"CISA KEV", 1}}) || o.Exploited.Newest == nil || o.Exploited.Newest.FindingID != "f-n1" {
 		t.Errorf("exploited %+v %+v", o.Exploited, o.Exploited.Newest)
+	}
+}
+
+// Only the reasons of layers 1 and 2 are the evidence of an exploited finding: a public exploit (layer 3) its row also lists is neither
+// counted as a source nor the newest signal, however new.
+func TestOverview_ALessUrgentReasonIsNotExploitedEvidence(t *testing.T) {
+	e := modelEnv(t)
+	withSources(e, map[string][]Signal{
+		"CVE-2026-1001": {exploitedBy("cisa-kev", 72*time.Hour),
+			{Kind: SignalPublicExploit, Source: "exploit-db", FirstSeen: t0.Add(-30 * time.Minute), Qualifies: true}},
+	})
+	rs, err := e.svc.reasonsOf(t.Context(), []Finding{{ID: "f-n1", AssetID: "a-nas", CVE: "CVE-2026-1001", Urgency: UrgencyExploited}})
+	if err != nil || len(rs["f-n1"]) != 2 || rs["f-n1"][1].Layer != UrgencyPublicExploit {
+		t.Fatalf("the row's reasons %+v %v, want CISA KEV and the public exploit", rs["f-n1"], err)
+	}
+	ex := overviewJSON(t, e).Exploited
+	if !reflect.DeepEqual(ex.BySource, []SourceCount{{"CISA KEV", 1}}) {
+		t.Errorf("by_source %+v, want CISA KEV alone", ex.BySource)
+	}
+	if ex.Newest == nil || ex.Newest.Source != "CISA KEV" || ex.Newest.Date != t0.Add(-72*time.Hour).Format(time.DateOnly) {
+		t.Errorf("newest %+v, want the CISA KEV reason", ex.Newest)
+	}
+}
+
+// Sources named by as many findings are ordered by name in any case, as the web orders names.
+func TestOverview_SourcesOfEqualCountsByNameInAnyCase(t *testing.T) {
+	e := modelEnv(t)
+	withSources(e, map[string][]Signal{
+		"CVE-2026-1001": {exploitedBy("beta-watch", 72*time.Hour), exploitedBy("acme-intel", 72*time.Hour), exploitedBy("cisa-kev", 72*time.Hour)},
+		"CVE-2026-3001": {exploitedBy("cisa-kev", 24*time.Hour)},
+	})
+	want := []SourceCount{{"CISA KEV", 2}, {"acme intel", 1}, {"Beta Watch", 1}}
+	if got := overviewJSON(t, e).Exploited.BySource; !reflect.DeepEqual(got, want) {
+		t.Errorf("by_source %+v, want %+v", got, want)
+	}
+}
+
+// Reasons that cannot be read fail the computation, like any count, rather than keeping an answer that says no source named them.
+func TestOverview_UnreadableReasonsFailTheComputation(t *testing.T) {
+	e := modelEnv(t)
+	withSources(e, map[string][]Signal{"CVE-2026-1001": {exploitedBy("cisa-kev", 72*time.Hour)}})
+	kept := overviewJSON(t, e)
+	broken := errors.New("signals unreadable")
+	e.svc.cfg.Urgency.Facts = func(context.Context, []string) (map[string]CVEFacts, error) { return nil, broken }
+	e.svc.gen.Add(1)
+	if _, err := e.fh.refreshOverview(t.Context(), HomeSources{}); !errors.Is(err, broken) {
+		t.Fatalf("computation: %v, want the read's error", err)
+	}
+	e.fh.mu.RLock()
+	got := e.fh.ov.val.Exploited
+	e.fh.mu.RUnlock()
+	if !reflect.DeepEqual(got, kept.Exploited) {
+		t.Errorf("kept exploited %+v, want the previous answer %+v", got, kept.Exploited)
 	}
 }

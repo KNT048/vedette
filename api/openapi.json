@@ -53690,7 +53690,7 @@
                             ],
                             "additionalProperties": false
                           },
-                          "description": "The sources of their reasons of layer 1 or 2, as their rows show them, the most findings first, then the name; empty when their reasons cannot be read"
+                          "description": "The sources of their reasons of layer 1 or 2, as their rows show them, the most findings first, then the name in any case"
                         },
                         "newest": {
                           "anyOf": [

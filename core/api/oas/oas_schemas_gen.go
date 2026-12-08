@@ -99500,7 +99500,7 @@ func (s *FindingsGetFindingsOverviewOKDevicesByStatus) SetUpdateRecommended(val 
 // The evidence behind the open findings under attack or exploited (devices not ignored).
 type FindingsGetFindingsOverviewOKExploited struct {
 	// The sources of their reasons of layer 1 or 2, as their rows show them, the most findings first, then
-	// the name; empty when their reasons cannot be read.
+	// the name in any case.
 	BySource []FindingsGetFindingsOverviewOKExploitedBySourceItem `json:"by_source"`
 	// Open findings under attack or exploited (by_status.under_attack + exploited).
 	Findings int `json:"findings"`

@@ -740,7 +740,7 @@ export const Overview = z.object({
     by_source: z.array(z.object({
       name: z.string().describe('The source as the reasons line names it ("CISA KEV", "Intrusion alert")'),
       findings: z.number().int().min(1).describe('Of those findings, how many the source names: each source counts once per finding'),
-    })).describe('The sources of their reasons of layer 1 or 2, as their rows show them, the most findings first, then the name; empty when their reasons cannot be read'),
+    })).describe('The sources of their reasons of layer 1 or 2, as their rows show them, the most findings first, then the name in any case'),
     newest: z.object({
       finding_id: findingId,
       cve,

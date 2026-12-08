@@ -97,7 +97,7 @@ type NewestSignal struct {
 // reasons their rows show (urgencyOf), each source counted once per finding.
 type ExploitedEvidence struct {
 	Findings int           `json:"findings"`
-	BySource []SourceCount `json:"by_source"` // the most findings first, then the name
+	BySource []SourceCount `json:"by_source"` // the most findings first, then the name in any case
 	Newest   *NewestSignal `json:"newest"`    // nil when no such finding has a dated reason
 }
 
@@ -569,8 +569,7 @@ func fixTotals(gs []lineGroup) OverviewFixes {
 }
 
 // exploitedEvidence reads the open findings under attack or exploited on devices nobody ignored, with the reasons of layer 1 or 2 their
-// rows show: how many name each source (once per finding) and the newest such reason. Reasons that cannot be read leave the sources
-// empty, as a list row then shows no reasons line; the count stands on the stored layers.
+// rows show: how many name each source (once per finding, the most first, then the name in any case) and the newest such reason.
 func (s *Service) exploitedEvidence(ctx context.Context) (ExploitedEvidence, error) {
 	out := ExploitedEvidence{BySource: []SourceCount{}}
 	rows, args, _, _, err := s.where(ctx, StateOpen, ListFilter{})
@@ -586,9 +585,8 @@ func (s *Service) exploitedEvidence(ctx context.Context) (ExploitedEvidence, err
 		return out, nil
 	}
 	rs, err := s.reasonsOf(ctx, fs)
-	if err != nil {
-		s.cfg.Log.WarnContext(ctx, "findings: overview: the reasons of the exploited findings could not be read", "error", err)
-		return out, nil
+	if err != nil { // never kept as "no source": the computation fails and is tried again like any count
+		return out, fmt.Errorf("findings: overview: reading the reasons of the exploited findings: %w", err)
 	}
 	by := map[string]int{}
 	var newest *Finding
@@ -611,7 +609,9 @@ func (s *Service) exploitedEvidence(ctx context.Context) (ExploitedEvidence, err
 	for name, n := range by {
 		out.BySource = append(out.BySource, SourceCount{Name: name, Findings: n})
 	}
-	slices.SortFunc(out.BySource, func(a, b SourceCount) int { return cmp.Or(b.Findings-a.Findings, cmp.Compare(a.Name, b.Name)) })
+	slices.SortFunc(out.BySource, func(a, b SourceCount) int {
+		return cmp.Or(b.Findings-a.Findings, cmp.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)), cmp.Compare(a.Name, b.Name))
+	})
 	if newest != nil {
 		as, err := s.cfg.Inventory.Assets(ctx, []string{newest.AssetID})
 		if err != nil {

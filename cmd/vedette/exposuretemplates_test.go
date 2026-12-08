@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/knt048/vedette/content/nucleipack"
+	corerun "github.com/knt048/vedette/core/run"
 	"github.com/knt048/vedette/modules/exposure"
 	"github.com/knt048/vedette/modules/scan"
 	"github.com/knt048/vedette/modules/scan/nucleiout"
@@ -82,7 +83,8 @@ func (f *templatesFake) last() string {
 	return f.events[len(f.events)-1]
 }
 
-// What the Dispatcher says becomes a sentence of the page; a worker that refused is told apart from an older worker.
+// What the Dispatcher says becomes a sentence of the page, each one work that should have run (*NotRun); a worker that refused is
+// told apart from an older worker.
 func TestExposureTemplatesUnavailableReasons(t *testing.T) {
 	t.Parallel()
 	for in, want := range map[error]string{
@@ -93,9 +95,9 @@ func TestExposureTemplatesUnavailableReasons(t *testing.T) {
 	} {
 		f := &templatesFake{runErr: in}
 		_, err := f.scanner().ScanTemplates(t.Context(), fullTarget(false), ownPublicIP, []exposure.TemplateJob{fullJobOf("CVE-2018-13379")})
-		var un *exposure.Unavailable
-		if !errors.As(err, &un) || !strings.Contains(un.Reason, want) {
-			t.Errorf("%v: %v", in, err)
+		var un whyNot
+		if !asWhy(err, &un) || !strings.Contains(un.Reason, want) || !un.Needed || un.Cause != corerun.CauseEngineUnavailable {
+			t.Errorf("%v: %v (%+v)", in, err, un)
 		}
 		// kf-scan item 5: the worker's refusal completes the logged rows as refused; nothing was sent
 		refused := errors.Is(in, sensoractive.ErrWorkerRefused)

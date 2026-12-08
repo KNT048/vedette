@@ -90,7 +90,23 @@ IDs are stable (code comments cite them); a retired ID is not reused.
 
 **Scans and results**
 - **INV-38** A scan is a `core/run` run (kind `exposure_scan`, lane `exposure`): queued in the database, one at a time, the queue
-  survives a restart.
+  survives a restart. OpenVAS's weekly feed update is no refusal: a scan asked while it runs is queued at once and its run waits for
+  the update to end (`waitFeedSync`, the check step says so), then scans (`TestFeedSyncMakesTheScanWaitNotRefuse`).
+- **INV-29a** An engine call that did not run says why in one of two ways, never as a failure and never as an intentional skip when
+  it should have run: `*NotNeeded` (nothing for it to do in this scan: its module or feature off, the terms or the settings leave
+  it out, nothing to scan, no engine of that kind on this install) skips its step with the cause `not_needed`, and the run can still
+  end done; `*NotRun` (it should have run: the scan worker away or older than Vedette, the engine's image still downloading, ZAP busy
+  or cleaning up, OpenVAS still stopping an earlier scan after the wait for it, no time left) skips or ends its step with its cause
+  (`engine_unavailable`, `no_time`; core/run `SkipStepFor`, `EndStepFor`), records the problem, and the run ends partly done, never
+  done. A step that needs the results of one that did not run (the templates after service identification, ZAP's active scan
+  after its passive one) is skipped with `upstream_not_run`; the steps after one that failed too. A step a stopped or failed run never
+  reached is skipped `not_reached`. `TestAnExternalScanWhoseServicesCouldNotRunEndsPartlyDone`, `TestNotNeededStepsKeepTheScanDone`,
+  `cmd/vedette` `TestExposureServiceScanReasons`, `TestExposureTemplatesUnavailableReasons`, `TestExposureWeb_HowARunThatDidNotScanReachesThePage`.
+- **INV-29b** Exposure's step bounds (service identification `ServicesTimeout`/`FullServicesTimeout`, the templates, nmap's
+  disruptive scripts `DisruptiveTimeout`) never count the wait in an engine's queue: the bound goes with the call (`StepBound` of
+  its context) and the scanner counts it from when its engine is granted to the call; a call its bound ended is
+  `context.DeadlineExceeded` ("did not finish within ..."). OpenVAS's 90-minute cap starts once an earlier task of Vedette's has
+  let go (`runGreenbone`). `TestExposureDeadlinesStartWhenTheScannerIsGranted`.
 - **INV-18** Scan now returns 202 after the gate; the gate's errors stay synchronous.
 - **INV-37** Results are rows (`exp_host`, `exp_address`, `exp_service`, `exp_issue`), never a document per scan. What changed is
   read from `first_seen`, `last_seen` and `state`.
@@ -323,9 +339,9 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   (`schemeFor`, `TestSchemeForAWebPortNmapCouldNotName`): ZAP reads the same answer, so the two engines agree on which ports are web.
 - **INV-24** ZAP runs passive (baseline, GET only) on services that answered HTTP on a target that passed this run's gate (INV-1). Its
   image is fetched when the module is switched on and at the box's start with the module on (`PrepareEngines`, the host's
-  `zap.prepare`), so the first scan does not find it missing; a scan whose ZAP image is still downloading (`Unavailable.Pending`)
-  skips its web steps with "the ZAP image (about 1.2 GB) is still downloading to this box; it will run in the next scan." and ends
-  partly done. `TestEngineImage_AStepWhoseImageIsDownloadingIsSkippedAndTheRunSaysSo`, `TestEngineImage_TheModuleOnFetchesTheImages`.
+  `zap.prepare`), so the first scan does not find it missing; a scan whose ZAP image is still downloading (`*NotRun`, `engine_unavailable`)
+  skips its web steps with "the ZAP image (about 1.2 GB) is still downloading to this box; it will run in the next scan." and that
+  cause, and ends partly done (INV-29a). `TestEngineImage_AStepWhoseImageIsDownloadingIsSkippedAndTheRunSaysSo`, `TestEngineImage_TheModuleOnFetchesTheImages`.
 - **INV-24a** ZAP's **active** scan (`ActiveWebScanner`, host `zap.active`) runs after the passive baseline, only on the pages that
   baseline read in this run, and only in a scan a person started (Scan now, Run once now) of a proven target, with the mode and settings read
   again right before each page (`ModeNow`). A scheduled scan keeps the passive baseline only and says so in one line
@@ -391,7 +407,10 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   title and a fix line, no CVE, one per port (`TestOpenVASFactsHaveTitleAndFix`, `TestOpenVASTuning_ConfigurationFactBecomesALowIssue`).
   Each Greenbone service has a memory limit (`deploy/greenbone`).
   OpenVAS enabled but still starting (its images pull when it is turned on) or loading its feed: the step is skipped with why and
-  that it will run in the next scan, and the run ends partly done (INV-42). OpenVAS that had nothing to scan in a run (no open port
+  that it will run in the next scan, with the cause `engine_unavailable`, and the run ends partly done (INV-42, INV-29a). An earlier
+  task of Vedette's that is still stopping is waited for, asked again every poll, at most 5 minutes (`gbStopBudget`): the scan then
+  runs; still there after that, nothing is started and the step fails with the cause `engine_unavailable`
+  (`TestOpenVASStillStoppingWaitsThenRuns`). OpenVAS that had nothing to scan in a run (no open port
   on any address, or an address that answers on every port: state `not_run`) has its step skipped with its "Not checked" lines as
   the reason, never done with an empty note (`TestContract_INV28_Deep_OpenVASWithNoOpenPortIsSkippedWithWhy`). OpenVAS that was due
   and never got going (the task stayed queued for 90 minutes, OpenVAS ended it before it scanned, OpenVAS not available, no probe

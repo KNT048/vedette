@@ -86,7 +86,7 @@ func (a exposureTemplateScan) scanFull(ctx context.Context, t exposure.ScanTarge
 		if err == nil {
 			continue
 		}
-		var un *exposure.Unavailable
+		reason, notRan := exposureReason(err)
 		switch {
 		case len(out.Sent) == 0 || errors.Is(ctx.Err(), context.Canceled): // nothing sent yet, or the scan was stopped: exposure says why
 			return exposure.TemplateScan{}, err
@@ -96,8 +96,8 @@ func (a exposureTemplateScan) scanFull(ctx context.Context, t exposure.ScanTarge
 				left = append(left, fmt.Sprintf("port %d", q.port))
 			}
 			out.NotChecked = append(out.NotChecked, fmt.Sprintf(fullSlow, namesOf(left)))
-		case errors.As(err, &un):
-			out.NotChecked = append(out.NotChecked, fmt.Sprintf(fullFailed, p.port, un.Reason))
+		case notRan:
+			out.NotChecked = append(out.NotChecked, fmt.Sprintf(fullFailed, p.port, reason))
 		default:
 			a.log.ErrorContext(ctx, "exposure: a run of the deep templates failed, the ones before it are kept", "ip", ip.String(), "port", p.port, "error", err)
 			out.NotChecked = append(out.NotChecked, fmt.Sprintf(fullFailed, p.port, templatesFailed))
@@ -367,4 +367,17 @@ func otherPlan(ix *pack.Index, p fullPort, f tplFilter) []pack.Template {
 		}
 	}
 	return plan
+}
+
+// exposureReason is the reason of an *exposure.NotNeeded or *exposure.NotRun, ok false for any other error.
+func exposureReason(err error) (string, bool) {
+	var nn *exposure.NotNeeded
+	if errors.As(err, &nn) {
+		return nn.Reason, true
+	}
+	var nr *exposure.NotRun
+	if errors.As(err, &nr) {
+		return nr.Reason, true
+	}
+	return "", false
 }

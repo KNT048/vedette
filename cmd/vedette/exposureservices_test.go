@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	corerun "github.com/knt048/vedette/core/run"
 	"github.com/knt048/vedette/core/sensorlink"
 	"github.com/knt048/vedette/core/sensorlink/linktest"
 	"github.com/knt048/vedette/modules/exposure"
@@ -190,9 +191,9 @@ func TestExposureServiceScanEndToEndWithAFakeWorker(t *testing.T) {
 		disc, answer = res, same(res)
 		mu.Unlock()
 		_, err := sc.ScanServices(ctx, target, ownPublicIP)
-		var un *exposure.Unavailable
-		if !errors.As(err, &un) || !strings.Contains(un.Reason, want) {
-			t.Fatalf("%s: err = %v, want Unavailable %q", name, err, want)
+		var un whyNot
+		if !asWhy(err, &un) || !strings.Contains(un.Reason, want) {
+			t.Fatalf("%s: err = %v, want a reason %q", name, err, want)
 		}
 	}
 	refusal("an older worker", &sensorlink.JobResult{Status: "refused", Reason: "invalid_job", ExitCode: -1}, "may be older than the rest of Vedette")
@@ -207,14 +208,15 @@ func TestExposureServiceScanEndToEndWithAFakeWorker(t *testing.T) {
 	mu.Lock()
 	disc, answer = discovery, same(xmlResult(nmapFixture(t, "external_unprobed.xml")))
 	mu.Unlock()
-	var un *exposure.Unavailable
-	if _, err := sc.ScanServices(ctx, target, ownPublicIP); err == nil || errors.As(err, &un) {
+	var un whyNot
+	if _, err := sc.ScanServices(ctx, target, ownPublicIP); err == nil || asWhy(err, &un) {
 		t.Fatalf("bad output: err = %v", err)
 	}
 }
 
-// What the page reads when the step cannot run: the module off (nothing asked), the nmap slot busy, a stop by the module's switch;
-// a stop by exposure's own bound stays the context's error, so exposure says "did not finish within 8 minutes".
+// What the page reads when the step cannot run, and whether it was not needed (the module off, nothing asked; a stop by the module's
+// switch) or should have run (the worker away or older, no time left: the step and the run say so); a stop by the caller stays the
+// context's error.
 func TestExposureServiceScanReasons(t *testing.T) {
 	t.Parallel()
 	ip := ownPublicIP
@@ -224,24 +226,25 @@ func TestExposureServiceScanReasons(t *testing.T) {
 		}
 	}
 	for name, c := range map[string]struct {
-		sc   exposureServiceScan
-		want string
+		sc    exposureServiceScan
+		want  string
+		cause corerun.Cause
 	}{
 		"module off": {exposureServiceScan{on: func() bool { return false }, scan: func(context.Context, netip.Addr, nmapargv.Kind, sensoractive.DeepSettings) (sensoractive.External, error) {
 			panic("scanned while the module is off")
-		}}, "Active discovery module is off"},
-		"busy":             {exposureServiceScan{scan: scanErr(sensoractive.ErrBusy)}, "busy with another scan"},
-		"no time left":     {exposureServiceScan{scan: scanErr(sensoractive.ErrNoTime)}, "too little of the 8 minutes"},
-		"stopped":          {exposureServiceScan{scan: scanErr(sensoractive.ErrStopped)}, "module was turned off"},
-		"no worker":        {exposureServiceScan{scan: scanErr(sensoractive.ErrWorkerUnavailable)}, "scan container is not available"},
-		"no nmap":          {exposureServiceScan{scan: scanErr(sensoractive.ErrNmapMissing)}, "scan container is not available"},
-		"refused, other":   {exposureServiceScan{scan: scanErr(sensoractive.ErrWorkerRefused)}, "refused the job"},
-		"old worker, deep": {exposureServiceScan{scan: scanErr(fmt.Errorf("sensoractive: %w", sensoractive.ErrFullUnsupported))}, "does not run the deep scan"},
+		}}, "Active discovery module is off", corerun.CauseNotNeeded},
+		"busy":             {exposureServiceScan{scan: scanErr(sensoractive.ErrBusy)}, "busy with another scan", corerun.CauseEngineUnavailable},
+		"no time left":     {exposureServiceScan{scan: scanErr(sensoractive.ErrNoTime)}, "too little of the 8 minutes", corerun.CauseNoTime},
+		"stopped":          {exposureServiceScan{scan: scanErr(sensoractive.ErrStopped)}, "module was turned off", corerun.CauseNotNeeded},
+		"no worker":        {exposureServiceScan{scan: scanErr(sensoractive.ErrWorkerUnavailable)}, "scan container is not available", corerun.CauseEngineUnavailable},
+		"no nmap":          {exposureServiceScan{scan: scanErr(sensoractive.ErrNmapMissing)}, "scan container is not available", corerun.CauseEngineUnavailable},
+		"refused, other":   {exposureServiceScan{scan: scanErr(sensoractive.ErrWorkerRefused)}, "refused the job", corerun.CauseEngineUnavailable},
+		"old worker, deep": {exposureServiceScan{scan: scanErr(fmt.Errorf("sensoractive: %w", sensoractive.ErrFullUnsupported))}, "does not run the deep scan", corerun.CauseEngineUnavailable},
 	} {
 		_, err := c.sc.ScanServices(t.Context(), exposure.ScanTarget{User: "a"}, ip)
-		var un *exposure.Unavailable
-		if !errors.As(err, &un) || !strings.Contains(un.Reason, c.want) {
-			t.Errorf("%s: err = %v", name, err)
+		var un whyNot
+		if !asWhy(err, &un) || !strings.Contains(un.Reason, c.want) || un.Cause != c.cause {
+			t.Errorf("%s: err = %v (%+v), want the cause %q", name, err, un, c.cause)
 		}
 	}
 	// nmap ran but its result says nothing about the services; exposure writes the line of each sentinel
@@ -254,8 +257,8 @@ func TestExposureServiceScanReasons(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	sc := exposureServiceScan{scan: scanErr(sensoractive.ErrStopped)}
-	var un *exposure.Unavailable
-	if _, err := sc.ScanServices(ctx, exposure.ScanTarget{}, ip); !errors.Is(err, context.Canceled) || errors.As(err, &un) {
+	var un whyNot
+	if _, err := sc.ScanServices(ctx, exposure.ScanTarget{}, ip); !errors.Is(err, context.Canceled) || asWhy(err, &un) {
 		t.Fatalf("a stopped run: err = %v", err)
 	}
 }
@@ -324,12 +327,12 @@ func TestExposureDisruptiveScriptsRunOnTheOpenPorts(t *testing.T) {
 	if exposure.DisruptiveTimeout < nmapargv.DisruptiveHostTimeout+2*time.Minute+70*time.Second {
 		t.Fatalf("exposure %s against nmap's %s", exposure.DisruptiveTimeout, nmapargv.DisruptiveHostTimeout)
 	}
-	var un *exposure.Unavailable
+	var un whyNot
 	for name, bad := range map[string]exposure.ScanTarget{
 		"no disruptive checks":   {Mode: exposure.ScanMode{Full: true}},
 		"not even the deep scan": {},
 	} {
-		if _, err := sc.ScanDisruptive(t.Context(), bad, ownPublicIP, []int{22}); !errors.As(err, &un) {
+		if _, err := sc.ScanDisruptive(t.Context(), bad, ownPublicIP, []int{22}); !asWhy(err, &un) {
 			t.Errorf("%s: err = %v", name, err)
 		}
 	}
@@ -388,8 +391,8 @@ func TestExposureDeepScanOldWorker(t *testing.T) {
 	}
 	target := exposure.ScanTarget{ID: "t1", Kind: exposure.KindIP, Value: ownPublicIP.String(), User: "ops@acme.example", Mode: exposure.ScanMode{Full: true}}
 	_, err := sc.ScanServices(t.Context(), target, ownPublicIP)
-	var un *exposure.Unavailable
-	if !errors.As(err, &un) || un.Reason != servicesOldFull {
+	var un whyNot
+	if !asWhy(err, &un) || un.Reason != servicesOldFull {
 		t.Fatalf("err = %v", err)
 	}
 	if n := len(w.received()); n != 0 {

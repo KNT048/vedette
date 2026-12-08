@@ -40,7 +40,7 @@ func exposureFeeds(d deps) (vulns func(context.Context) ([]findings.Vuln, error)
 	cache := vulnCacheOf(d.DB) // findings' own: one kept list and one set of kept entries per box
 	feedsOf := func() (findingsFeeds, error) {
 		if d.Reg != nil && !d.Reg.Enabled("feeds") {
-			return findingsFeeds{}, &exposure.Unavailable{Reason: "the Feeds module is off, so the list of exploited vulnerabilities is not kept. An admin can turn it on in Settings, Modules."}
+			return findingsFeeds{}, &exposure.NotNeeded{Reason: "the Feeds module is off, so the list of exploited vulnerabilities is not kept. An admin can turn it on in Settings, Modules."}
 		}
 		svc, err := feedsService(d)
 		if err != nil {

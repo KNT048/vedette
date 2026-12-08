@@ -113,8 +113,12 @@ type runSteps struct {
 	incomplete map[string]string
 	problems   []string
 	// short are the steps that cannot do all they should have whatever they do (a firewall answered the box with its block page):
-	// such a step ends partly done with its incomplete reason, even when it would be skipped. Under mu.
+	// such a step ends partly done with its incomplete reason, even when it would be skipped as not needed. Under mu.
 	short map[string]bool
+	// causes are why a step did not run when it should have (an engine call that said NotRun, a step it needs the results of that
+	// did not run): a step skipped later as not needed is skipped with this cause instead, so it never counts as an intentional
+	// skip. Under mu.
+	causes map[string]corerun.Cause
 
 	pmu      sync.Mutex
 	pending  map[string]string // the newest note of each running step, not written yet
@@ -125,7 +129,8 @@ type runSteps struct {
 }
 
 func (s *Service) newRunSteps(x *corerun.Exec, l *stepLog) *runSteps {
-	return &runSteps{x: x, log: s.cfg.Log, clock: s.clock, l: l, byKey: map[string]*runStep{}, pending: map[string]string{}, incomplete: map[string]string{}, short: map[string]bool{}}
+	return &runSteps{x: x, log: s.cfg.Log, clock: s.clock, l: l, byKey: map[string]*runStep{}, pending: map[string]string{}, incomplete: map[string]string{}, short: map[string]bool{},
+		causes: map[string]corerun.Cause{}}
 }
 
 // incompleteOn says the results of step key are incomplete, and why (each reason once, in the order given).
@@ -138,6 +143,29 @@ func (rs *runSteps) incompleteOn(key, why string) {
 	if !strings.Contains(rs.incomplete[key], why) {
 		rs.incomplete[key] = strings.TrimSpace(rs.incomplete[key] + " " + why)
 	}
+}
+
+// causeOn says step key did not run, or could not do its work, for cause c (not CauseNotNeeded): when it is skipped it is skipped
+// with c. The first cause given stays.
+func (rs *runSteps) causeOn(key string, c corerun.Cause) {
+	if rs == nil || c == "" || c == corerun.CauseNotNeeded {
+		return
+	}
+	rs.mu.Lock()
+	defer rs.mu.Unlock()
+	if rs.causes[key] == "" {
+		rs.causes[key] = c
+	}
+}
+
+// causeOf is the cause step key was given (causeOn), "" when none.
+func (rs *runSteps) causeOf(key string) corerun.Cause {
+	if rs == nil {
+		return ""
+	}
+	rs.mu.Lock()
+	defer rs.mu.Unlock()
+	return rs.causes[key]
 }
 
 // problem records something the run did not do that it should have; the run then ends partly done with the first one as its reason.
@@ -331,10 +359,21 @@ func (rs *runSteps) end(ctx context.Context, key string, how corerun.Status, not
 	}
 	rs.mu.Lock()
 	defer rs.mu.Unlock()
-	rs.endLocked(ctx, key, how, note)
+	rs.endLocked(ctx, key, how, "", note)
 }
 
-func (rs *runSteps) endLocked(ctx context.Context, key string, how corerun.Status, note string) {
+// endFor is end of a step that did not do all its work for cause c (partly done, failed or stopped; c is not CauseNotNeeded): the
+// step keeps the cause, so the run never ends done with it.
+func (rs *runSteps) endFor(ctx context.Context, key string, how corerun.Status, c corerun.Cause, note string) {
+	if rs == nil {
+		return
+	}
+	rs.mu.Lock()
+	defer rs.mu.Unlock()
+	rs.endLocked(ctx, key, how, c, note)
+}
+
+func (rs *runSteps) endLocked(ctx context.Context, key string, how corerun.Status, cause corerun.Cause, note string) {
 	st := rs.byKey[key]
 	if st == nil {
 		return
@@ -362,7 +401,14 @@ func (rs *runSteps) endLocked(ctx context.Context, key string, how corerun.Statu
 		rs.warn(ctx, "count "+key, rs.x.Progress(c, st.seq, 1, 1))
 	}
 	note = clipText(note, 500)
-	if err := rs.x.EndStep(c, st.seq, how, note); err != nil {
+	if cause == "" && how != corerun.Done && how != corerun.Stopped {
+		cause = rs.causes[key] // an engine call of the step could not run: the step keeps why
+	}
+	write := func() error { return rs.x.EndStep(c, st.seq, how, note) }
+	if cause != "" && cause != corerun.CauseNotNeeded && how != corerun.Done {
+		write = func() error { return rs.x.EndStepFor(c, st.seq, how, cause, note) }
+	}
+	if err := write(); err != nil {
 		rs.warn(ctx, "end "+key, err)
 		return
 	}
@@ -397,39 +443,51 @@ func (rs *runSteps) fillLocked(ctx context.Context, st *runStep, how corerun.Sta
 	rs.warn(ctx, "log", rs.x.Log(c, corerun.Info, clipText(st.name+": "+note, 1000)))
 }
 
-// skip records that a step did not run, with why, while the scan goes on: the scan is complete without it (an engine turned off,
-// nothing for it to check), so it counts as done in the run's "3 of 8 steps". A step the run never reached is skipped by close, and
-// does not count.
+// skip records that a step did not run because it was not needed, with why, while the scan goes on: the scan is complete without
+// it (an engine turned off, nothing for it to check), so it counts as done in the run's "3 of 8 steps". A step whose engine said it
+// could not run (causeOn) is skipped with that cause instead. A step the run never reached is skipped by close, and does not count.
 func (rs *runSteps) skip(ctx context.Context, key, note string) {
+	rs.skipFor(ctx, key, corerun.CauseNotNeeded, note)
+}
+
+// skipFor records that a step did not run, for cause c, with why. A cause other than CauseNotNeeded is work the scan should have
+// done: the step does not count as done, it is a problem of the run, and the run ends partly done, never done.
+func (rs *runSteps) skipFor(ctx context.Context, key string, c corerun.Cause, note string) {
 	if rs == nil {
 		return
 	}
 	rs.mu.Lock()
 	defer rs.mu.Unlock()
-	rs.skipLocked(ctx, key, note, true)
+	rs.skipLocked(ctx, key, c, note, true)
 }
 
-func (rs *runSteps) skipLocked(ctx context.Context, key, note string, counts bool) {
+func (rs *runSteps) skipLocked(ctx context.Context, key string, cause corerun.Cause, note string, counts bool) {
 	st := rs.byKey[key]
 	if st == nil || (st.state != corerun.Queued && st.state != corerun.Running) { // a step that started may find it cannot run
 		return
 	}
-	if rs.short[key] && counts { // it could not do what it should have: partly done with why, never skipped as not needed
-		rs.endLocked(ctx, key, corerun.Done, note)
+	if cause == corerun.CauseNotNeeded && rs.causes[key] != "" { // its engine said it could not run: never an intentional skip
+		cause = rs.causes[key]
+	}
+	if rs.short[key] && counts && cause == corerun.CauseNotNeeded { // it could not do what it should have: partly done with why, never skipped as not needed
+		rs.endLocked(ctx, key, corerun.Done, "", note)
 		return
 	}
 	rs.dropPending(key)
 	c, cancel := wctx(ctx)
 	defer cancel()
-	if counts {
+	if counts && cause == corerun.CauseNotNeeded {
 		rs.warn(ctx, "count "+key, rs.x.Progress(c, st.seq, 1, 1))
 	}
 	note = clipText(note, 500)
-	if err := rs.x.SkipStep(c, st.seq, note); err != nil {
+	if err := rs.x.SkipStepFor(c, st.seq, cause, note); err != nil {
 		rs.warn(ctx, "skip "+key, err)
 		return
 	}
 	st.state, st.noted = corerun.Skipped, note != ""
+	if cause != corerun.CauseNotNeeded && cause != corerun.CauseNotReached { // it should have run: the run is partly done with why
+		rs.stepProblemLocked(st.name, note)
+	}
 	line := "Skipped: " + st.name
 	if note != "" {
 		line += ". " + note
@@ -466,10 +524,10 @@ func (rs *runSteps) endFirstOpen(ctx context.Context, how corerun.Status, note s
 		}
 		if failed == nil {
 			failed = st
-			rs.endLocked(ctx, k, how, note)
+			rs.endLocked(ctx, k, how, "", note)
 			continue
 		}
-		rs.skipLocked(ctx, k, "Not run: "+failed.name+" did not finish.", true)
+		rs.skipLocked(ctx, k, corerun.CauseUpstreamNotRun, "Not run: "+failed.name+" did not finish.", true)
 	}
 }
 
@@ -559,21 +617,22 @@ func (rs *runSteps) close(ctx context.Context, end int, why, failNote string) {
 		case corerun.Running:
 			switch {
 			case end == runStopped:
-				rs.endLocked(ctx, st.key, corerun.Stopped, "Stopped"+whyNote(why)+".")
+				rs.endLocked(ctx, st.key, corerun.Stopped, "", "Stopped"+whyNote(why)+".")
 			case failNote != "":
-				rs.endLocked(ctx, st.key, corerun.Failed, failNote)
+				rs.endLocked(ctx, st.key, corerun.Failed, "", failNote)
 			default:
-				rs.endLocked(ctx, st.key, corerun.Done, "")
+				rs.endLocked(ctx, st.key, corerun.Done, "", "")
 			}
 		case corerun.Queued:
 			note := notReachedFailed
 			if end == runStopped {
 				note = notReachedStopped
 			}
+			cause := corerun.CauseNotReached
 			if end == runEnded && failNote == "" {
-				note = "Not needed in this scan."
+				note, cause = "Not needed in this scan.", corerun.CauseNotNeeded
 			}
-			rs.skipLocked(ctx, st.key, note, end == runEnded && failNote == "")
+			rs.skipLocked(ctx, st.key, cause, note, end == runEnded && failNote == "")
 		}
 	}
 }
@@ -656,6 +715,17 @@ func incomplete(ctx context.Context, key, why string) {
 		a.rs.incompleteOn(a.key, why)
 		a.rs.problem(why)
 	}
+}
+
+// notRunOn says an engine call of step key could not run for cause c (not CauseNotNeeded), and why: the step's results are
+// incomplete, the run is partly done, and a step that ends up skipped is skipped with c. Inside the step of one of a domain's
+// addresses it is that step's results that are incomplete.
+func notRunOn(ctx context.Context, key string, c corerun.Cause, why string) {
+	if c == corerun.CauseNotNeeded {
+		return
+	}
+	runStepsOf(ctx).causeOn(key, c)
+	incomplete(ctx, key, why)
 }
 
 // shortOn says step key cannot do all it should have, whatever it does, and why (a firewall answered the box with its block page
@@ -762,7 +832,7 @@ func (rs *runSteps) flush(ctx context.Context) {
 	defer rs.mu.Unlock()
 	if services {
 		if p := rs.byKey[stepKeyPorts]; p != nil && p.state == corerun.Running {
-			rs.endLocked(ctx, stepKeyPorts, corerun.Done, "")
+			rs.endLocked(ctx, stepKeyPorts, corerun.Done, "", "")
 			rs.startLocked(ctx, stepKeyServices)
 		}
 	}

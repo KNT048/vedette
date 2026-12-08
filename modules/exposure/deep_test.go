@@ -528,7 +528,7 @@ func TestContract_INV28_Deep_NmapDidNotRunKeepsPorts(t *testing.T) {
 		t.Fatalf("ipB = %+v", deepOf(s, ipB))
 	}
 	d.seams.mu.Lock()
-	d.seams.svcErr = &Unavailable{Reason: "the scan module is busy"}
+	d.seams.svcErr = &NotRun{Reason: "the scan container is not connected"}
 	d.seams.mu.Unlock()
 	for range 2 {
 		d.advance(ScanEvery + time.Minute)

@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"net/netip"
 	"regexp"
 	"slices"
@@ -340,8 +339,8 @@ func TestExposureGroups_NmapDisruptiveRunsTheGroupsAllowed(t *testing.T) {
 		}
 	}
 	none := exposure.ScanMode{Full: true, WebActive: true, Off: exposure.GroupDoS | exposure.GroupLogins | exposure.GroupChange}
-	var un *exposure.Unavailable
-	if _, err := sc.ScanDisruptive(t.Context(), exposure.ScanTarget{ID: "t1", Mode: none}, ownPublicIP, []int{22}); !errors.As(err, &un) {
+	var un whyNot
+	if _, err := sc.ScanDisruptive(t.Context(), exposure.ScanTarget{ID: "t1", Mode: none}, ownPublicIP, []int{22}); !asWhy(err, &un) {
 		t.Errorf("every disruptive group off: %v", err)
 	}
 	sent = nil

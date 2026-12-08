@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"time"
 
+	corerun "github.com/knt048/vedette/core/run"
 	"github.com/knt048/vedette/core/store"
 	"github.com/knt048/vedette/host/api"
 	hostclient "github.com/knt048/vedette/host/client"
@@ -22,9 +23,10 @@ import (
 // baseline in a one-shot container whose only way out is the page's address and port. exposureService sets it as cfg.Web. The host
 // pins ZAP to page.IP and refuses a non-public address; ownership is checked once, when the scan starts, not here. The report comes back by a second read, at most MaxWebReport bytes.
 //
-// Every reason the step did not run that holds for the other pages too (no host, busy, still cleaning up, the image is being
-// downloaded, the network isolation could not be set up) is an *exposure.Unavailable with a sentence for the page; a run that
-// failed on this page (ZAP without a report, the host's time limit) is a plain error, which exposure logs and shows as a failure.
+// Every reason the step did not run that holds for the other pages too is a sentence for the page: an *exposure.NotNeeded when there
+// is nothing for ZAP to do (no host helper on this install, the target's settings skip every web path), an *exposure.NotRun when it
+// should have run (an older host helper, ZAP busy or still cleaning up, its image still downloading, the network isolation could not
+// be set up); a run that failed on this page (ZAP without a report, the host's time limit) is a plain error, which exposure logs and shows as a failure.
 type exposureWebScan struct {
 	host zapHost // nil: no vedette-host on this install
 }
@@ -187,10 +189,10 @@ func (w exposureWebScan) zapArgsOf(t exposure.ScanTarget, page exposure.WebPage)
 // run is one ZAP run of one page on the host: the passive baseline, the active scan, or both in one run (combined).
 func (w exposureWebScan) run(ctx context.Context, t exposure.ScanTarget, page exposure.WebPage, active, combined bool) (zapRunOut, error) {
 	if w.host == nil {
-		return zapRunOut{}, &exposure.Unavailable{Reason: webNoHost}
+		return zapRunOut{}, &exposure.NotNeeded{Reason: webNoHost}
 	}
 	if why := zapPathsRefused(t.SkipPaths); why != "" { // the host would refuse them: nothing is sent, and the reason is the settings
-		return zapRunOut{}, &exposure.Unavailable{Reason: why}
+		return zapRunOut{}, &exposure.NotNeeded{Reason: why}
 	}
 	args, err := w.zapArgsOf(t, page)
 	if err != nil {
@@ -228,7 +230,7 @@ func (w exposureWebScan) run(ctx context.Context, t exposure.ScanTarget, page ex
 			return zapRunOut{}, exposure.ErrNoCombined
 		case errors.As(err, &he) && (he.Code == api.CodeUnknownCommand ||
 			he.Code == api.CodeInvalidArgs && sentSettings): // an older host refuses settings it does not know
-			return zapRunOut{}, &exposure.Unavailable{Reason: webOldHost}
+			return zapRunOut{}, &exposure.NotRun{Reason: webOldHost}
 		}
 		return zapRunOut{}, err
 	}
@@ -237,8 +239,8 @@ func (w exposureWebScan) run(ctx context.Context, t exposure.ScanTarget, page ex
 		if run.Error != nil {
 			code, msg = run.Error.Code, run.Error.Message // the host's own fixed text (exit code and what it means), for the box log
 		}
-		if why := webReason(code); why != "" { // the image still downloading: on, not ready yet (the run says so)
-			return zapRunOut{}, &exposure.Unavailable{Reason: why, Pending: code == api.CodeZapPulling || code == api.CodeZapPullFailed}
+		if why := webReason(code); why != "" { // ZAP is on but could not run now (busy, cleaning up, its image still downloading): the run says so
+			return zapRunOut{}, &exposure.NotRun{Reason: why, Cause: corerun.CauseEngineUnavailable}
 		}
 		if msg != "" {
 			code += ": " + msg

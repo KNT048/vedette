@@ -76,7 +76,7 @@ func (g exposureGreenbone) run(ctx context.Context, command string, args any) er
 	case ctx.Err() != nil:
 		return ctx.Err()
 	case errors.As(err, &he) && he.Code == api.CodeUnknownCommand:
-		return &exposure.Unavailable{Reason: gbOldHost}
+		return &exposure.NotRun{Reason: gbOldHost}
 	case errors.As(err, &he) && slices.Contains([]string{api.CodeRateLimited, api.CodeBusy, api.CodeShuttingDown, api.CodeHostRestarted}, he.Code):
 		// refused for now (kf-scan item 6: 429 at a box restart): exposure sends an Up again after a wait
 		return &exposure.HostBusy{Reason: he.Code, RetryAfter: time.Duration(he.RetryAfterS) * time.Second}
@@ -93,7 +93,7 @@ func (g exposureGreenbone) run(ctx context.Context, command string, args any) er
 		return context.Canceled // turned off meanwhile: exposure reads it so
 	}
 	// The host's sentences are plain English written for the page (no argv, no password): failed steps, the provider, apt's lock.
-	return &exposure.Unavailable{Reason: run.Error.Message}
+	return &exposure.NotRun{Reason: run.Error.Message}
 }
 
 // Up starts OpenVAS with the box's GMP password (made the first time).
@@ -125,7 +125,7 @@ func (g exposureGreenbone) SyncFeed(ctx context.Context) error {
 // Dial opens gvmd's socket. While it is not there (OpenVAS starting, or never started on this box) the answer is "starting".
 func (g exposureGreenbone) Dial(ctx context.Context) (net.Conn, exposure.GMPLogin, error) {
 	if _, err := os.Stat(g.socket); errors.Is(err, fs.ErrNotExist) {
-		return nil, exposure.GMPLogin{}, &exposure.Unavailable{Reason: gbStarting}
+		return nil, exposure.GMPLogin{}, &exposure.NotRun{Reason: gbStarting}
 	}
 	var d net.Dialer
 	conn, err := d.DialContext(ctx, "unix", g.socket)

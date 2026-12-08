@@ -41,7 +41,8 @@ type exposureTemplateScan struct {
 	log    *slog.Logger
 }
 
-// The reasons exposure shows after "Safe templates for exploited vulnerabilities did not run: ".
+// The reasons exposure shows after "Safe templates for exploited vulnerabilities did not run: ". templatesBusy is for sensor-active's
+// ErrNucleiBusy only, which it no longer returns once its scans wait in nuclei's queue.
 const (
 	templatesOff     = "the Active discovery module is off, so the scan container does not run them. An admin can turn it on in Settings, Modules."
 	templatesNoWork  = "the scan container is not available (it has not reported, or it has no nuclei or template pack). Settings, Sensors says why."
@@ -69,13 +70,21 @@ type templateRun struct {
 	gentle     bool // a full run at the gentle speed of the target's settings (nucleiargv.GentleFullRate)
 }
 
+// ScanTemplates runs the jobs within the step's bound (exposure.StepBound, else exposure.TemplatesTimeout); exposure gives no
+// deadline of its own, and the bound ending the run is context.DeadlineExceeded.
 func (a exposureTemplateScan) ScanTemplates(ctx context.Context, t exposure.ScanTarget, ip netip.Addr, jobs []exposure.TemplateJob) (exposure.TemplateScan, error) {
 	if a.on != nil && !a.on() {
-		return exposure.TemplateScan{}, &exposure.Unavailable{Reason: templatesOff}
+		return exposure.TemplateScan{}, &exposure.NotNeeded{Reason: templatesOff}
 	}
 	if a.run == nil {
-		return exposure.TemplateScan{}, &exposure.Unavailable{Reason: templatesNoWork}
+		return exposure.TemplateScan{}, &exposure.NotRun{Reason: templatesNoWork}
 	}
+	bound := exposure.TemplatesTimeout
+	if b, ok := exposure.StepBound(ctx); ok {
+		bound = b
+	}
+	ctx, cancel := context.WithTimeout(ctx, bound)
+	defer cancel()
 	ix, err := a.pack()
 	if err != nil {
 		return exposure.TemplateScan{}, err
@@ -119,7 +128,7 @@ func (a exposureTemplateScan) send(ctx context.Context, ip netip.Addr, ix *pack.
 			return nil, nucleiout.Outcome{}, nil, ctx.Err()
 		}
 		a.log.ErrorContext(ctx, "exposure: writing the probe log of the safe templates failed", "ip", ip.String(), "error", err)
-		return nil, nucleiout.Outcome{}, nil, &exposure.Unavailable{Reason: templatesNoLog}
+		return nil, nucleiout.Outcome{}, nil, &exposure.NotRun{Reason: templatesNoLog}
 	}
 	got, err = a.run(ctx, sensoractive.NucleiRequest{PackVersion: ix.Version, PackSHA256: ix.SHA256, Templates: ids,
 		Targets: []nucleiargv.Target{r.target}, Rate: rate, MaxHostErrors: nucleiargv.HostErrors(depth, rate), Scope: nucleiargv.ScopeOwnIP,
@@ -223,8 +232,9 @@ func outcomes(r templateRun, o nucleiout.Outcome) []exposure.TemplateResult {
 	return out
 }
 
-// templatesErr maps what the Dispatcher said to what exposure shows. A stop by ctx (exposure's 5-minute bound included) stays a
-// context error; everything not listed is a failure exposure logs and shows without its text.
+// templatesErr maps what the Dispatcher said to what exposure shows: each listed reason is work that should have run (*NotRun). A
+// stop by ctx (the step's bound included) stays a context error; everything not listed is a failure exposure logs and shows without
+// its text.
 func templatesErr(ctx context.Context, err error) error {
 	reason := ""
 	switch {
@@ -232,7 +242,7 @@ func templatesErr(ctx context.Context, err error) error {
 		return ctx.Err()
 	case errors.Is(err, sensoractive.ErrOwnIPUnsupported), errors.Is(err, sensoractive.ErrNucleiFullUnsupported): // A worker without full gets no full job
 		reason = templatesOld
-	case errors.Is(err, sensoractive.ErrNucleiBusy):
+	case errors.Is(err, sensoractive.ErrNucleiBusy): // no longer returned once sensor-active's scans wait in nuclei's queue
 		reason = templatesBusy
 	case errors.Is(err, sensoractive.ErrPackMismatch):
 		reason = templatesPack
@@ -245,7 +255,7 @@ func templatesErr(ctx context.Context, err error) error {
 	default:
 		return err
 	}
-	return &exposure.Unavailable{Reason: reason}
+	return &exposure.NotRun{Reason: reason}
 }
 
 // probeRequestMax is what scan_probe.request keeps (modules/scan/external.go clips the request there).

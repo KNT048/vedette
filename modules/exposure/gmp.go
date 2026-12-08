@@ -15,6 +15,8 @@ import (
 	"strings"
 	"sync/atomic"
 	"time"
+
+	corerun "github.com/knt048/vedette/core/run"
 )
 
 // A minimal client of the Greenbone Management Protocol (GMP, XML over the gvmd unix socket) for the optional deep scan
@@ -454,7 +456,7 @@ func (g *gmpConn) levelConfig(ctx context.Context, user string, lv gbLevel) (str
 		break
 	}
 	if id == "" && foreign {
-		return "", &Unavailable{Reason: "a scan config named " + lv.name + " belongs to another OpenVAS user, so Vedette did not use it. Rename or delete it in OpenVAS."}
+		return "", &NotRun{Reason: "a scan config named " + lv.name + " belongs to another OpenVAS user, so Vedette did not use it. Rename or delete it in OpenVAS."}
 	}
 	if id == "" {
 		var err error
@@ -529,14 +531,14 @@ func (g *gmpConn) readBack(ctx context.Context, id string, lv gbLevel, base []gm
 		want := slices.Contains(lv.families, f)
 		on := slices.ContainsFunc(got.Configs[0].Families, func(x gmpFamily) bool { return strings.TrimSpace(x.Name) == f && x.on() })
 		if on != want {
-			return &Unavailable{Reason: "OpenVAS did not keep the family \"" + f + "\" " + onOff(want) + " in Vedette's scan config " + lv.name + ", so nothing was started."}
+			return &NotRun{Reason: "OpenVAS did not keep the family \"" + f + "\" " + onOff(want) + " in Vedette's scan config " + lv.name + ", so nothing was started."}
 		}
 	}
 	for _, want := range levelFamilies(base, lv) {
 		i := slices.IndexFunc(got.Configs[0].Families, func(x gmpFamily) bool { return strings.TrimSpace(x.Name) == strings.TrimSpace(want.Name) })
 		if i < 0 || !got.Configs[0].Families[i].on() ||
 			(want.partial() && (strings.TrimSpace(want.Name) != gmpWebFamily || len(lv.webOff) == 0) && strings.TrimSpace(got.Configs[0].Families[i].NVTCount) != strings.TrimSpace(want.NVTCount)) {
-			return &Unavailable{Reason: "OpenVAS did not keep the family \"" + strings.TrimSpace(want.Name) + "\" as \"Full and fast\" selects it in Vedette's scan config " + lv.name + ", so nothing was started."}
+			return &NotRun{Reason: "OpenVAS did not keep the family \"" + strings.TrimSpace(want.Name) + "\" as \"Full and fast\" selects it in Vedette's scan config " + lv.name + ", so nothing was started."}
 		}
 	}
 	// gvmd matches get_preferences preference="safe_checks" against NVT preferences only (no nvt_oid given), and
@@ -548,7 +550,7 @@ func (g *gmpConn) readBack(ctx context.Context, id string, lv gbLevel, base []gm
 		return err
 	}
 	if x, ok := p.scanner("safe_checks"); !ok || strings.TrimSpace(x.Value) != lv.safeChecks {
-		return &Unavailable{Reason: "OpenVAS did not keep safe checks " + onOff(lv.safeChecks == "yes") + " in Vedette's scan config " + lv.name + ", so nothing was started."}
+		return &NotRun{Reason: "OpenVAS did not keep safe checks " + onOff(lv.safeChecks == "yes") + " in Vedette's scan config " + lv.name + ", so nothing was started."}
 	}
 	return nil
 }
@@ -565,7 +567,7 @@ func (g *gmpConn) modifyConfig(ctx context.Context, name, body string) error {
 	_, err := g.do(ctx, "modify_config", body, gmpMaxAnswer, nil)
 	var se *gmpStatusError
 	if errors.As(err, &se) && strings.Contains(strings.ToLower(se.Text), "in use") {
-		return &Unavailable{Reason: "the OpenVAS scan config " + name + " is used by a task Vedette did not start, so its settings could not be set again and nothing was started. Delete that task in OpenVAS."}
+		return &NotRun{Reason: "the OpenVAS scan config " + name + " is used by a task Vedette did not start, so its settings could not be set again and nothing was started. Delete that task in OpenVAS."}
 	}
 	return err
 }
@@ -627,7 +629,7 @@ func (g *gmpConn) levelPrefs(ctx context.Context, config string, lv gbLevel) err
 			}
 			x, ok := before.find(c.name)
 			if !ok || strings.TrimSpace(x.Type) != "checkbox" || !gmpPrefID.MatchString(strings.TrimSpace(x.ID)) {
-				return &Unavailable{Reason: "the OpenVAS feed has no \"" + c.name + "\" option, so Vedette cannot set its scan config as the testing terms say; nothing was started."}
+				return &NotRun{Reason: "the OpenVAS feed has no \"" + c.name + "\" option, so Vedette cannot set its scan config as the testing terms say; nothing was started."}
 			}
 			full := oid + ":" + strings.TrimSpace(x.ID) + ":checkbox:" + c.name
 			if err := g.modifyConfig(ctx, lv.name, `<modify_config config_id="`+config+`"><preference><nvt oid="`+oid+`"/><name>`+esc(full)+`</name><value>`+
@@ -644,7 +646,7 @@ func (g *gmpConn) levelPrefs(ctx context.Context, config string, lv gbLevel) err
 				continue
 			}
 			if x, ok := after.find(c.name); !ok || strings.TrimSpace(x.Value) != c.value {
-				return &Unavailable{Reason: "OpenVAS did not keep \"" + c.name + "\" " + onOff(c.value == "yes") + " in Vedette's scan config " + lv.name + ", so nothing was started."}
+				return &NotRun{Reason: "OpenVAS did not keep \"" + c.name + "\" " + onOff(c.value == "yes") + " in Vedette's scan config " + lv.name + ", so nothing was started."}
 			}
 		}
 	}
@@ -719,7 +721,7 @@ func (g *gmpConn) levelNVTs(ctx context.Context, config string, lv gbLevel) erro
 	// r1 M1: every NVT listed must be selected too, or a cut or partial selection would scan with most of the family missing
 	if slices.ContainsFunc(got, func(o string) bool { return slices.Contains(lv.webOff, o) }) ||
 		slices.ContainsFunc(kept, func(o string) bool { return !slices.Contains(got, o) }) {
-		return &Unavailable{Reason: "OpenVAS did not keep the generic web traversal tests off in Vedette's scan config " + lv.name + ", so nothing was started."}
+		return &NotRun{Reason: "OpenVAS did not keep the generic web traversal tests off in Vedette's scan config " + lv.name + ", so nothing was started."}
 	}
 	return nil
 }
@@ -960,14 +962,20 @@ type gmpObjects struct {
 // The task states in which gvmd may still be scanning.
 var gmpActive = []string{"Requested", "Queued", "Running", "Stop Requested", "Processing"}
 
-// errGBStillStopping: an earlier task of Vedette's is still being stopped, so a new one does not start (it would run beside it).
-var errGBStillStopping = &Unavailable{Reason: "an earlier OpenVAS scan of Vedette is still stopping, so a new one was not started. Try again in a few minutes."}
+// errGBStillStopping: an earlier task of Vedette's was still being stopped when the wait for it (gbStopBudget) ended, so a new one
+// did not start (it would run beside it).
+var errGBStillStopping = &NotRun{Reason: "an earlier OpenVAS scan of Vedette was still stopping after 5 minutes, so a new one was not started; it runs in the next scan.",
+	Cause: corerun.CauseEngineUnavailable}
+
+// gbStopRetry is the least time between two attempts to delete an earlier task that is still stopping.
+const gbStopRetry = time.Second
 
 // leftovers stops and deletes the tasks, targets and port lists an earlier scan of Vedette's left behind (a stop that failed, a restart of the
 // box in the middle of a scan), owned by user and named with gbObjectPrefix, before a new task starts: Vedette never leaves a task
-// of its own running beside a new one. A task that could not be stopped or deleted is an error and nothing new starts; a target that
-// or port list that could not be deleted is only said.
-func (g *gmpConn) leftovers(ctx context.Context, user string) (problems []string, err error) {
+// of its own running beside a new one. A task that is still stopping is waited for (waitDeleted, every poll, at most gbStopBudget);
+// one that could not be stopped or deleted is an error and nothing new starts; a target or port list that could not be deleted is
+// only said.
+func (g *gmpConn) leftovers(ctx context.Context, user string, poll time.Duration) (problems []string, err error) {
 	var o gmpObjects
 	if _, err := g.do(ctx, "get_tasks", `<get_tasks filter="name~`+gbObjectPrefix+` rows=-1"/>`, gmpMaxAnswer, &o); err != nil {
 		return nil, err
@@ -984,10 +992,12 @@ func (g *gmpConn) leftovers(ctx context.Context, user string) (problems []string
 			}
 		}
 		if _, err := g.do(ctx, "delete_task", `<delete_task task_id="`+id+`" ultimate="1"/>`, gmpMaxAnswer, nil); err != nil {
-			if slices.Contains(gmpActive, st) {
-				return problems, errGBStillStopping
+			if !slices.Contains(gmpActive, st) {
+				return problems, fmt.Errorf("deleting the earlier task %s: %w", id, err)
 			}
-			return problems, fmt.Errorf("deleting the earlier task %s: %w", id, err)
+			if err := g.waitDeleted(ctx, id, poll); err != nil { // still stopping: the new scan waits for it, never runs beside it
+				return problems, err
+			}
 		}
 		problems = append(problems, "an earlier task of Vedette's ("+st+") was removed before this scan")
 	}
@@ -1018,6 +1028,28 @@ func (g *gmpConn) leftovers(ctx context.Context, user string) (problems []string
 		}
 	}
 	return problems, nil
+}
+
+// waitDeleted waits for gvmd to let an earlier task of Vedette's that is still stopping go: it asks again to delete it every poll
+// (at least gbStopRetry), at most gbStopBudget. The scan's step says it waits meanwhile. errGBStillStopping when the task is still
+// there at the end; ctx's error when the run was stopped.
+func (g *gmpConn) waitDeleted(ctx context.Context, id string, poll time.Duration) error {
+	runStepsOf(ctx).say(stepKeyOpenVAS, "Waiting for an earlier OpenVAS scan of Vedette to stop before this one starts (at most 5 minutes).")
+	bctx, cancel := context.WithTimeout(ctx, gbStopBudget)
+	defer cancel()
+	for {
+		select {
+		case <-bctx.Done():
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
+			return errGBStillStopping
+		case <-time.After(max(poll, gbStopRetry)):
+		}
+		if _, err := g.do(bctx, "delete_task", `<delete_task task_id="`+id+`" ultimate="1"/>`, gmpMaxAnswer, nil); err == nil {
+			return nil
+		}
+	}
 }
 
 // ---- the report (untrusted) ----

@@ -176,8 +176,9 @@ type (
 // after service identification, only for an IP target that passed the gate of that run (INV-1, INV-13, the commitment sentence),
 // only for the ports of jobs, and only after every probe is in the probe log. ip is that target. The implementation
 // keeps its own fences (scope own_ip, the worker checks again that ip is the box's own egress, at most TemplateRPS requests a
-// second, no template that sends a credential or changes anything). A step that could not run for a reason
-// the page may show returns *Unavailable.
+// second, no template that sends a credential or changes anything). A call that could not run for a reason
+// the page may show returns *NotNeeded or *NotRun. The step's bound comes with ctx (StepBound), counted from when nuclei is granted to
+// the call; a call it ended returns context.DeadlineExceeded.
 //
 // Obligations of the implementation (LEGAL §3): (1) it re-runs the gate exactly as the service scanner does (ScannableIP with
 // the actor ScanTarget.User) right before sending; (2) it resolves each CVE of a job to its template id in the verified index and
@@ -290,17 +291,16 @@ func (s *Service) runTemplates(ctx context.Context, st ScanTarget, ip netip.Addr
 		}
 		slow = fmt.Sprintf(notFullSlow, minutes(bound))
 	}
-	tctx, cancel := context.WithTimeout(ctx, bound)
-	defer cancel()
 	steps := stepsOf(ctx) // INV-30: each address the templates run on is a call of the nuclei step
 	steps.begin(StepNuclei, st.Mode.Full)
-	res, err := s.cfg.Templates.ScanTemplates(tctx, st, ip, jobs)
-	var un *Unavailable
+	// The step's bound goes with the call: the scanner counts it from when nuclei is granted to it, never the wait in its queue.
+	res, err := s.cfg.Templates.ScanTemplates(withStepBound(ctx, bound), st, ip, jobs)
+	reason, cause, notRan := whyNot(err)
 	switch {
 	case err == nil:
 		steps.end(StepNuclei, callRan, matched(res.Results), s.clock())
 	case ctx.Err() != nil: // a stop of the run leaves the call open: the step reads as stopped
-	case errors.As(err, &un): // nuclei did not run (the module off, the scan container down, the terms withdrawn): not a run
+	case notRan: // nuclei did not run (the module off, the scan container away, the terms withdrawn): not a run
 		steps.end(StepNuclei, callSkipped, 0, s.clock())
 	default:
 		steps.end(StepNuclei, callFailed, 0, s.clock())
@@ -338,9 +338,11 @@ func (s *Service) runTemplates(ctx context.Context, st ScanTarget, ip netip.Addr
 		}
 	case ctx.Err() != nil:
 		return c, err
-	case errors.As(err, &un):
-		c.NotChecked = append(c.NotChecked, NotCheckedRow{Kind: "templates", Text: "Safe templates for exploited vulnerabilities did not run: " + clipText(un.Reason, 200)})
-	case tctx.Err() != nil:
+	case notRan:
+		line := "Safe templates for exploited vulnerabilities did not run: " + clipText(reason, 200)
+		c.NotChecked = append(c.NotChecked, NotCheckedRow{Kind: "templates", Text: line})
+		notRunOn(ctx, stepKeyNuclei, cause, line) // they should have run: the step and the run say so
+	case errors.Is(err, context.DeadlineExceeded): // the step's bound, counted from when nuclei was granted to it
 		c.NotChecked = append(c.NotChecked, NotCheckedRow{Kind: "templates", Text: slow})
 	default:
 		s.cfg.Log.ErrorContext(ctx, "exposure: the safe templates failed", "target", st.Value, "error", err)

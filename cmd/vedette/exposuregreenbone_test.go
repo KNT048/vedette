@@ -69,7 +69,7 @@ func TestExposureGreenbone_UpGivesTheLoginDownAndSyncFeedNone(t *testing.T) {
 	}
 }
 
-// The host's sentences reach the page as *exposure.Unavailable, a cancelled run is "turned off meanwhile", an old host says to
+// The host's sentences reach the page as *exposure.NotRun, a cancelled run is "turned off meanwhile", an old host says to
 // update, and nothing of it carries the password.
 func TestExposureGreenbone_HostOutcomes(t *testing.T) {
 	t.Parallel()
@@ -80,8 +80,8 @@ func TestExposureGreenbone_HostOutcomes(t *testing.T) {
 		"a failed step": {func(string) (api.Run, error) {
 			return api.Run{Status: api.StatusFailed, Error: &api.RunError{Code: api.CodeGreenboneFailed, Message: "OpenVAS: podman compose up failed. The box log has the details."}}, nil
 		}, func(err error) bool {
-			var un *exposure.Unavailable
-			return errors.As(err, &un) && strings.HasPrefix(un.Reason, "OpenVAS: podman compose up failed")
+			var un whyNot
+			return asWhy(err, &un) && strings.HasPrefix(un.Reason, "OpenVAS: podman compose up failed")
 		}},
 		"turned off meanwhile": {func(string) (api.Run, error) {
 			return api.Run{Status: api.StatusFailed, Error: &api.RunError{Code: api.CodeGreenboneCancelled, Message: "x"}}, nil
@@ -89,8 +89,8 @@ func TestExposureGreenbone_HostOutcomes(t *testing.T) {
 		"an old host": {func(string) (api.Run, error) {
 			return api.Run{}, &hostclient.Error{Status: 404, Code: api.CodeUnknownCommand}
 		}, func(err error) bool {
-			var un *exposure.Unavailable
-			return errors.As(err, &un) && strings.Contains(un.Reason, "older than this version")
+			var un whyNot
+			return asWhy(err, &un) && strings.Contains(un.Reason, "older than this version")
 		}},
 		// kf-scan item 6: refused for now, so exposure sends it again after a wait
 		"rate limited at a box restart": {func(string) (api.Run, error) {
@@ -143,9 +143,9 @@ func TestExposureGreenbone_DialWithTheSocketMissingSaysStarting(t *testing.T) {
 	dir := t.TempDir()
 	g := gbHostFor(&fakeGBHost{}, filepath.Join(dir, "gvmd.sock"))
 	_, _, err := g.Dial(t.Context())
-	var un *exposure.Unavailable
-	if !errors.As(err, &un) || !strings.Contains(un.Reason, "still starting") {
-		t.Fatalf("%v, want an Unavailable that says starting", err)
+	var un whyNot
+	if !asWhy(err, &un) || !strings.Contains(un.Reason, "still starting") {
+		t.Fatalf("%v, want a reason that says starting", err)
 	}
 	var lc net.ListenConfig
 	l, err := lc.Listen(t.Context(), "unix", g.socket)

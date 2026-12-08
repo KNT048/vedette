@@ -214,9 +214,9 @@ func TestContract_INV19_UnavailableAndFailedSteps(t *testing.T) {
 		noMatch  bool
 		want     string
 	}{
-		{name: "scanner off", svcErr: &Unavailable{Reason: "the Active scan module is off."}, want: "Service identification (nmap -sV) did not run: the Active scan module is off."},
+		{name: "scanner off", svcErr: &NotNeeded{Reason: "the Active scan module is off."}, want: "Service identification (nmap -sV) did not run: the Active scan module is off."},
 		{name: "scanner failed", svcErr: errors.New("nmap: exit 1 at /secret/path"), want: notServicesFail},
-		{name: "list off", matchErr: &Unavailable{Reason: "the Feeds module is off."}, want: "The identified services were not compared with exploited vulnerabilities: the Feeds module is off."},
+		{name: "list off", matchErr: &NotNeeded{Reason: "the Feeds module is off."}, want: "The identified services were not compared with exploited vulnerabilities: the Feeds module is off."},
 		{name: "list failed", matchErr: errors.New("sqlite: disk I/O error"), want: notMatchFail},
 		{name: "no matcher", noMatch: true, want: notMatcher},
 	} {
@@ -434,7 +434,7 @@ func TestPortIdentFromMethodAndScripts(t *testing.T) {
 func TestSurfaceGuessStaysAGuessWithoutServiceIdentification(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
-	e.svc.cfg.Services = &fakeServices{err: &Unavailable{Reason: "the Active scan module is off."}}
+	e.svc.cfg.Services = &fakeServices{err: &NotNeeded{Reason: "the Active scan module is off."}}
 	s := e.scanIP(Content{Ports: []PortRow{{IP: ipA, Port: 5060, Service: "sip", Ident: IdentPort}, {IP: ipA, Port: 443, Service: "https", Product: "nginx", Ident: IdentProbed}}})
 	if len(s.Ports) != 2 || s.Ports[0].Ident != IdentPort || s.Ports[1].Ident != IdentProbed {
 		t.Fatalf("ports %+v", s.Ports)

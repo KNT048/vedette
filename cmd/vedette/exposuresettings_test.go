@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"log/slog"
 	"net/netip"
 	"slices"
@@ -186,13 +185,13 @@ func TestExposureSettings_PathsTheHostRefusesSendNothing(t *testing.T) {
 		ipT := webIPTarget
 		ipT.SkipPaths = paths
 		_, err := w.Baseline(t.Context(), ipT, webIPPage)
-		var un *exposure.Unavailable
-		if !errors.As(err, &un) || un.Reason == webOldHost || !strings.Contains(un.Reason, "settings") {
+		var un whyNot
+		if !asWhy(err, &un) || un.Reason == webOldHost || !strings.Contains(un.Reason, "settings") {
 			t.Errorf("%s: passive %v", name, err)
 		}
 		ipT.Mode = exposure.ScanMode{Full: true, WebActive: true}
 		_, err = w.Active(t.Context(), ipT, webIPPage)
-		if !errors.As(err, &un) || un.Reason == webOldHost || !strings.Contains(un.Reason, "settings") {
+		if !asWhy(err, &un) || un.Reason == webOldHost || !strings.Contains(un.Reason, "settings") {
 			t.Errorf("%s: active %v", name, err)
 		}
 		if h.got.URL != "" || len(h.active) != 0 {
@@ -213,8 +212,8 @@ func TestExposureSettings_InvalidArgsWithoutSettingsIsNotAnOldHost(t *testing.T)
 	if len(h.active) != 1 || h.active[0].Settings != nil {
 		t.Fatalf("the page was not sent without settings: %+v", h.active)
 	}
-	var un *exposure.Unavailable
-	if err == nil || errors.As(err, &un) {
+	var un whyNot
+	if err == nil || asWhy(err, &un) {
 		t.Fatalf("%v, want a failure of this page", err)
 	}
 }

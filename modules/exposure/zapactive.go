@@ -28,7 +28,7 @@ import (
 // page of the target when the mode read right before the page allows the disruptive checks (runMode: a person's scan, the settings).
 
 // ActiveWebScanner runs ZAP's active scan against one page and returns its JSON report. t.Mode.Disruptive says whether the disruptive
-// rules run. Errors as WebScanner: *Unavailable for a reason that holds for the other pages, *PageSkipped for this page only. When ctx
+// rules run. Errors as WebScanner: *NotNeeded or *NotRun for a reason that holds for the other pages, *PageSkipped for this page only. When ctx
 // ends before the run does, the scanner stops ZAP (the container removed) before it returns.
 type ActiveWebScanner interface {
 	Active(ctx context.Context, t ScanTarget, page WebPage) (WebScan, error)
@@ -209,6 +209,9 @@ func (s *Service) webActive(ctx context.Context, st ScanTarget, c Content) (Cont
 	case !s.webKeepsPaths(st): // its spider and rules would request the paths to skip (the passive step's line says so)
 		rs.skip(ctx, stepKeyZAPActive, notWebPaths)
 		return c, nil
+	case len(pages) == 0 && rs.causeOf(stepKeyZAP) != "": // the passive scan should have read them and could not
+		rs.skipFor(ctx, stepKeyZAPActive, corerun.CauseUpstreamNotRun, "No web page was read by the passive web scan, which did not run, so there is nothing to attack.")
+		return c, nil
 	case len(pages) == 0:
 		rs.skip(ctx, stepKeyZAPActive, "No web page was read by the passive web scan, so there is nothing to attack.")
 		return c, nil
@@ -367,21 +370,22 @@ func (s *Service) webActive(ctx context.Context, st ScanTarget, c Content) (Cont
 			}
 			continue
 		}
-		var un *Unavailable
+		reason, cause, notRan := whyNot(err)
 		var skip *PageSkipped
 		switch {
 		case ctx.Err() != nil: // the run was stopped: the scanner stopped ZAP; the run's end stops the step
 			return c, err
-		case errors.As(err, &skip), errors.As(err, &un):
+		case errors.As(err, &skip), notRan:
 			steps.end(StepZAPActive, callSkipped, 0, s.clock())
 		default:
 			failed++
 			steps.end(StepZAPActive, callFailed, 0, s.clock())
 		}
 		switch {
-		case errors.As(err, &un):
-			c.NotChecked = append(c.NotChecked, NotCheckedRow{Kind: "web", Text: clipText("Active web scan (ZAP) did not run: "+un.Reason, maxLineText)})
-			left, step.note, halt = len(notYet(i+1)), "Did not run: "+un.Reason, true
+		case notRan:
+			c.NotChecked = append(c.NotChecked, NotCheckedRow{Kind: "web", Text: clipText("Active web scan (ZAP) did not run: "+reason, maxLineText)})
+			left, step.note, halt = len(notYet(i+1)), "Did not run: "+reason, true
+			runStepsOf(ctx).causeOn(stepKeyZAPActive, cause) // the step ends partly done with why (activeEnd)
 		case errors.As(err, &skip):
 			c.NotChecked = append(c.NotChecked, NotCheckedRow{Kind: "web", Text: clipText(page.URL+": active web scan (ZAP) did not run: "+skip.Reason, maxLineText)})
 		case slow:

@@ -126,9 +126,9 @@ func TestContract_INV23_ErrorUnavailableAndNotSetUp(t *testing.T) {
 	}
 
 	e, f = tplEnv(t)
-	f.err = &Unavailable{Reason: "the scan container is busy"}
+	f.err = &NotRun{Reason: "the scan container is not connected"}
 	s = e.scanIP(Content{})
-	if !slices.Contains(notChecked(s), "Safe templates for exploited vulnerabilities did not run: the scan container is busy") || vulnOf(s, "CVE-2021-41773").Basis != "version" {
+	if !slices.Contains(notChecked(s), "Safe templates for exploited vulnerabilities did not run: the scan container is not connected") || vulnOf(s, "CVE-2021-41773").Basis != "version" {
 		t.Fatalf("not checked = %q", notChecked(s))
 	}
 

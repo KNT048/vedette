@@ -23,14 +23,16 @@ import (
 // found, so such a ban costs only this step.
 
 // DisruptiveScanner is implemented by a ServiceScanner that runs nmap's disruptive scripts on the open ports of an address
-// (cmd/vedette: sensor-active's ScanDisruptive), with the probe row before the job. A step that could not run for a reason the page
-// may show returns *Unavailable. ServiceScan.Scripts holds the script results.
+// (cmd/vedette: sensor-active's ScanDisruptive), with the probe row before the job. A call that could not run for a reason the page
+// may show returns *NotNeeded or *NotRun. The step's bound comes with ctx (StepBound), counted from when nmap is granted to the call;
+// a call it ended returns context.DeadlineExceeded. ServiceScan.Scripts holds the script results.
 type DisruptiveScanner interface {
 	ScanDisruptive(ctx context.Context, t ScanTarget, ip netip.Addr, ports []int) (ServiceScan, error)
 }
 
-// DisruptiveTimeout bounds the step: nmap's own host timeout of the run (nmapargv.DisruptiveHostTimeout, 30 minutes) plus the wait for
-// the box's one nmap slot and the checks around the job. cmd/vedette holds them together in a test.
+// DisruptiveTimeout bounds the step on each address, from when nmap is granted to it (a wait in nmap's queue does not count): nmap's
+// own host timeout of the run (nmapargv.DisruptiveHostTimeout, 30 minutes) plus the checks around the job. cmd/vedette holds them
+// together in a test.
 const DisruptiveTimeout = 40 * time.Minute
 
 // keyScriptDisruptive is the key space of a finding the disruptive scripts confirmed: an issue of the surface engine like keyScript,
@@ -141,11 +143,10 @@ func (s *Service) disruptiveStep(ctx context.Context, x *corerun.Exec, ex *scanE
 			}
 			continue
 		}
-		dctx, cancel := context.WithTimeout(ctx, DisruptiveTimeout)
-		res, err := ds.ScanDisruptive(dctx, a.st, a.ip, ports)
-		slow := dctx.Err() != nil
-		cancel()
-		var un *Unavailable
+		// The step's bound goes with the call: the scanner counts it from when nmap is granted to it, never the wait in its queue.
+		res, err := ds.ScanDisruptive(withStepBound(ctx, DisruptiveTimeout), a.st, a.ip, ports)
+		slow := errors.Is(err, context.DeadlineExceeded)
+		reason, cause, notRan := whyNot(err)
 		switch {
 		case ctx.Err() != nil: // stopped: the run's end says so
 			return
@@ -162,8 +163,10 @@ func (s *Service) disruptiveStep(ctx context.Context, x *corerun.Exec, ex *scanE
 				}
 			}
 			notes = append(notes, fmt.Sprintf("Ran on %s of %s: %s, %d saying VULNERABLE.", plural(len(ports), "open port"), k, plural(got, "result"), vuln))
-		case errors.As(err, &un):
-			notes = append(notes, clipText("Did not run on "+k+": "+un.Reason, maxLineText))
+		case notRan:
+			line := clipText("Did not run on "+k+": "+reason, maxLineText)
+			notes = append(notes, line)
+			notRunOn(ctx, stepKeyDisruptive, cause, line) // it should have run there: the step and the run say so
 		case slow || errors.Is(err, ErrServicesTimedOut):
 			failed = true
 			notes = append(notes, fmt.Sprintf(notDisruptiveSlow, int(DisruptiveTimeout/time.Minute)))

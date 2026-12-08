@@ -8,6 +8,7 @@ import (
 	"slices"
 	"time"
 
+	corerun "github.com/knt048/vedette/core/run"
 	"github.com/knt048/vedette/modules/exposure"
 	sensoractive "github.com/knt048/vedette/modules/sensor-active"
 	"github.com/knt048/vedette/modules/sensor-active/nmapargv"
@@ -23,8 +24,10 @@ import (
 // (ScanDisruptive, nmapargv.ExternalDisruptive) on the open ports the scan found, bounded by exposure.DisruptiveTimeout.
 //
 // Ownership is checked once, when the scan starts; this adapter sends the shape the run's ScanTarget.Mode asks for, for any public
-// address it is given. Every reason the step did not run that the page may show is an *exposure.Unavailable; a stop by the
-// caller's context (exposure's bound included) stays a context error, so exposure says "did not finish within ..." or drops the run.
+// address it is given. Every reason the step did not run that the page may show is an *exposure.NotNeeded (nothing for it to do:
+// the module off, the run allows no disruptive check, every port skipped) or an *exposure.NotRun (it should have run: the scan
+// worker away or older than Vedette, no time left); a stop by the caller's context stays a context error, and the step's bound
+// (exposure.StepBound) ending the run is context.DeadlineExceeded, so exposure says "did not finish within ..." or drops the run.
 type exposureServiceScan struct {
 	on   func() bool // sensor-active is switched on
 	scan func(ctx context.Context, ip netip.Addr, kind nmapargv.Kind, set sensoractive.DeepSettings) (sensoractive.External, error)
@@ -36,7 +39,8 @@ type exposureServiceScan struct {
 	scanDisruptive func(ctx context.Context, ip netip.Addr, ports []int, set sensoractive.DeepSettings) (sensoractive.External, error)
 }
 
-// The reasons exposure shows after "Service identification (nmap -sV) did not run: ".
+// The reasons exposure shows after "Service identification (nmap -sV) did not run: ". servicesBusy is for sensor-active's ErrBusy
+// only, which it no longer returns once its scans wait in nmap's queue.
 const (
 	servicesOff     = "the Active discovery module is off, so the scan container does not run nmap. An admin can turn it on in Settings, Modules."
 	servicesBusy    = "the scan container's nmap was busy with another scan. Scan again later."
@@ -130,7 +134,7 @@ func (a exposureServiceScan) ScanOpenServices(ctx context.Context, t exposure.Sc
 	got, err := a.run(ctx, t, ip, nmapargv.ExternalFull, ports)
 	switch {
 	case errors.Is(err, sensoractive.ErrFullPortsUnsupported): // the worker changed since the port scan (an update)
-		return exposure.ServiceScan{}, &exposure.Unavailable{Reason: servicesOld}
+		return exposure.ServiceScan{}, &exposure.NotRun{Reason: servicesOld}
 	case err != nil:
 		return exposure.ServiceScan{}, err
 	}
@@ -138,17 +142,20 @@ func (a exposureServiceScan) ScanOpenServices(ctx context.Context, t exposure.Sc
 }
 
 // run is one nmap run of kind on ip for exposure (ports: the open ports of the deep scan's run on them, nil otherwise): the module
-// switch, the step's bound, and the errors exposure shows. A worker that does not run the deep scan's two runs gives
-// sensoractive.ErrFullPortsUnsupported as it is.
+// switch, the step's bound (exposure.StepBound, else the step's default), and the errors exposure shows. A worker that does not run
+// the deep scan's two runs gives sensoractive.ErrFullPortsUnsupported as it is.
 func (a exposureServiceScan) run(ctx context.Context, t exposure.ScanTarget, ip netip.Addr, kind nmapargv.Kind, ports []int) (sensoractive.External, error) {
 	if a.on != nil && !a.on() {
-		return sensoractive.External{}, &exposure.Unavailable{Reason: servicesOff}
+		return sensoractive.External{}, &exposure.NotNeeded{Reason: servicesOff}
 	}
 	bound := exposure.ServicesTimeout
 	if kind.IsFull() {
 		bound = exposure.FullServicesTimeout
 	}
-	ctx, cancel := context.WithTimeout(ctx, bound) // exposure bounds the step too; this keeps the adapter honest alone
+	if b, ok := exposure.StepBound(ctx); ok {
+		bound = b
+	}
+	ctx, cancel := context.WithTimeout(ctx, bound) // exposure gives no deadline of its own: the bound is applied here
 	defer cancel()
 	split := kind == nmapargv.ExternalFullPorts || len(ports) > 0
 	var got sensoractive.External
@@ -178,20 +185,24 @@ func (a exposureServiceScan) run(ctx context.Context, t exposure.ScanTarget, ip 
 // groups the run allows (a scan a person started, with the target's deep-scan settings).
 func (a exposureServiceScan) ScanDisruptive(ctx context.Context, t exposure.ScanTarget, ip netip.Addr, ports []int) (exposure.ServiceScan, error) {
 	if a.on != nil && !a.on() {
-		return exposure.ServiceScan{}, &exposure.Unavailable{Reason: servicesOff}
+		return exposure.ServiceScan{}, &exposure.NotNeeded{Reason: servicesOff}
 	}
 	groups := modeGroups(t.Mode) // the scripts of the groups the run allows
 	if groups == 0 {
-		return exposure.ServiceScan{}, &exposure.Unavailable{Reason: servicesNoDisruptive}
+		return exposure.ServiceScan{}, &exposure.NotNeeded{Reason: servicesNoDisruptive}
 	}
 	if a.scanDisruptive == nil {
-		return exposure.ServiceScan{}, &exposure.Unavailable{Reason: servicesNoWork}
+		return exposure.ServiceScan{}, &exposure.NotRun{Reason: servicesNoWork}
 	}
-	ctx, cancel := context.WithTimeout(ctx, exposure.DisruptiveTimeout)
+	bound := exposure.DisruptiveTimeout
+	if b, ok := exposure.StepBound(ctx); ok {
+		bound = b
+	}
+	ctx, cancel := context.WithTimeout(ctx, bound) // exposure gives no deadline of its own: the bound is applied here
 	defer cancel()
 	ports = slices.DeleteFunc(slices.Clone(ports), t.Skips) // never a port the target's settings skip
 	if len(ports) == 0 {
-		return exposure.ServiceScan{}, &exposure.Unavailable{Reason: servicesNoPorts}
+		return exposure.ServiceScan{}, &exposure.NotNeeded{Reason: servicesNoPorts}
 	}
 	set := sensoractive.DeepSettings{Groups: groups, SkipPorts: t.SkipPorts, Gentle: t.Gentle}
 	got, err := a.scanDisruptive(ctx, ip, ports, set)
@@ -201,26 +212,28 @@ func (a exposureServiceScan) ScanDisruptive(ctx context.Context, t exposure.Scan
 	case ctx.Err() != nil:
 		return exposure.ServiceScan{}, ctx.Err()
 	}
-	return exposure.ServiceScan{}, servicesErr(err, exposure.DisruptiveTimeout)
+	return exposure.ServiceScan{}, servicesErr(err, bound)
 }
 
-// servicesErr is the error exposure gets for an nmap run that did not give a result.
+// servicesErr is the error exposure gets for an nmap run that did not give a result. The module turned off while it ran is not
+// needed any more; every other reason is work that should have run (the step and the run say so, never done): the worker away or
+// older than Vedette, no time left.
 func servicesErr(err error, bound time.Duration) error {
 	switch {
 	case errors.Is(err, sensoractive.ErrStopped):
-		return &exposure.Unavailable{Reason: servicesStopped}
+		return &exposure.NotNeeded{Reason: servicesStopped}
 	case errors.Is(err, sensoractive.ErrNoTime):
-		return &exposure.Unavailable{Reason: fmt.Sprintf(servicesNoTime, int(bound/time.Minute))}
-	case errors.Is(err, sensoractive.ErrBusy):
-		return &exposure.Unavailable{Reason: servicesBusy}
+		return &exposure.NotRun{Reason: fmt.Sprintf(servicesNoTime, int(bound/time.Minute)), Cause: corerun.CauseNoTime}
+	case errors.Is(err, sensoractive.ErrBusy): // no longer returned once sensor-active's scans wait in nmap's queue
+		return &exposure.NotRun{Reason: servicesBusy, Cause: corerun.CauseEngineUnavailable}
 	case errors.Is(err, sensoractive.ErrFullUnsupported):
-		return &exposure.Unavailable{Reason: servicesOldFull}
+		return &exposure.NotRun{Reason: servicesOldFull}
 	case errors.Is(err, sensoractive.ErrNarrowUnsupported):
-		return &exposure.Unavailable{Reason: servicesOldSettings}
+		return &exposure.NotRun{Reason: servicesOldSettings}
 	case errors.Is(err, sensoractive.ErrUnavailable):
-		return &exposure.Unavailable{Reason: servicesNoWork}
+		return &exposure.NotRun{Reason: servicesNoWork}
 	case errors.Is(err, sensoractive.ErrWorkerRefused):
-		return &exposure.Unavailable{Reason: servicesOld}
+		return &exposure.NotRun{Reason: servicesOld}
 	case errors.Is(err, sensoractive.ErrHostTimedOut): // Its own line, never "did not run" nor "0 services"
 		return exposure.ErrServicesTimedOut
 	case errors.Is(err, sensoractive.ErrAnswersEverywhere): // A router or SYN proxy answering for every port

@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	corerun "github.com/knt048/vedette/core/run"
 	"github.com/knt048/vedette/host/api"
 	hostclient "github.com/knt048/vedette/host/client"
 	"github.com/knt048/vedette/modules/exposure"
@@ -132,7 +133,7 @@ func TestExposureWeb_HowARunThatDidNotScanReachesThePage(t *testing.T) {
 		page   exposure.WebPage
 		run    api.Run
 		err    error
-		want   string // the Unavailable reason; "" for a plain error
+		want   string // the reason (a *NotRun: ZAP should have run); "" for a plain error
 	}{
 		"image missing":     {webIPTarget, webIPPage, zapRun(t, api.StatusRefused, api.CodeZapPulling, nil), nil, webPulling},
 		"pull failed":       {webIPTarget, webIPPage, zapRun(t, api.StatusRefused, api.CodeZapPullFailed, nil), nil, webPullFailed},
@@ -148,14 +149,14 @@ func TestExposureWeb_HowARunThatDidNotScanReachesThePage(t *testing.T) {
 		h := &fakeZapHost{run: tc.run, err: tc.err}
 		w := exposureWebScan{host: h}
 		_, err := w.Baseline(t.Context(), tc.target, tc.page)
-		var un *exposure.Unavailable
+		var un whyNot
 		switch {
 		case err == nil:
 			t.Errorf("%s: no error", name)
-		case tc.want == "" && errors.As(err, &un):
-			t.Errorf("%s: Unavailable %q, want a failure of this page", name, un.Reason)
-		case tc.want != "" && (!errors.As(err, &un) || un.Reason != tc.want):
-			t.Errorf("%s: %v, want Unavailable %q", name, err, tc.want)
+		case tc.want == "" && asWhy(err, &un):
+			t.Errorf("%s: reason %q, want a failure of this page", name, un.Reason)
+		case tc.want != "" && (!asWhy(err, &un) || un.Reason != tc.want || !un.Needed):
+			t.Errorf("%s: %v (%+v), want not run %q", name, err, un, tc.want)
 		}
 		if h.reportID != "" {
 			t.Errorf("%s: a report was read", name)
@@ -166,8 +167,8 @@ func TestExposureWeb_HowARunThatDidNotScanReachesThePage(t *testing.T) {
 func TestExposureWeb_NoHostIsSaidSo(t *testing.T) {
 	t.Parallel()
 	_, err := exposureWebScan{}.Baseline(t.Context(), webIPTarget, webIPPage)
-	var un *exposure.Unavailable
-	if !errors.As(err, &un) || !strings.Contains(un.Reason, "appliance install") {
+	var un whyNot
+	if !asWhy(err, &un) || !strings.Contains(un.Reason, "appliance install") || un.Needed { // no host helper on this install: nothing ZAP can do here
 		t.Fatalf("%v", err)
 	}
 	// What exposureService wires on an install without a socket.
@@ -283,7 +284,7 @@ func (p *preparingZapHost) ZapPrepare(context.Context, string, string) (api.Run,
 }
 
 // The ZAP image is fetched ahead of the first scan through zap.prepare; a run that finds it still downloading is "not ready yet"
-// (Pending), which exposure turns into a skipped step and a run that ends partly done.
+// (*NotRun, engine_unavailable), which exposure turns into a step skipped with that cause and a run that ends partly done.
 func TestExposureWeb_TheImageIsFetchedAheadAndAPendingOneIsSaid(t *testing.T) {
 	t.Parallel()
 	h := &preparingZapHost{fakeZapHost: &fakeZapHost{}, status: api.StatusSucceeded}
@@ -305,8 +306,8 @@ func TestExposureWeb_TheImageIsFetchedAheadAndAPendingOneIsSaid(t *testing.T) {
 	for _, code := range []string{api.CodeZapPulling, api.CodeZapPullFailed} {
 		w := exposureWebScan{host: &fakeZapHost{run: zapRun(t, api.StatusRefused, code, nil)}}
 		_, err := w.Baseline(t.Context(), webIPTarget, webIPPage)
-		var un *exposure.Unavailable
-		if !errors.As(err, &un) || !un.Pending || !strings.Contains(un.Reason, "will run in the next scan") {
+		var un whyNot
+		if !asWhy(err, &un) || un.Cause != corerun.CauseEngineUnavailable || !strings.Contains(un.Reason, "will run in the next scan") {
 			t.Fatalf("%s: %v", code, err)
 		}
 	}

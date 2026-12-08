@@ -342,19 +342,17 @@ func (s *Service) startScan(ctx context.Context, who Actor, id, noticeVersion st
 }
 
 // queueScan creates the run of a scan of t with its exp_scan row, or refuses: no runner or no run manager (501), the module off, a scan
-// of t queued or running (409 busy), the same target within ScanEvery (429).
+// of t queued or running (409 busy), the same target within ScanEvery (429). OpenVAS's feed update is no refusal: the scan is queued
+// and waits for it when it starts (waitFeedSync).
 func (s *Service) queueScan(ctx context.Context, user string, t Target) (string, *scanExec, error) {
 	if s.scanRunner() == nil || s.cfg.Runs == nil {
 		return "", nil, ErrNotImplemented
 	}
 	s.runMu.Lock()
-	off, syncing, syncAt := s.off || s.closed, s.feedSync, s.feedSyncAt
+	off := s.off || s.closed
 	s.runMu.Unlock()
 	if off {
 		return "", nil, ErrModuleOff
-	}
-	if syncing { // OpenVAS's feed update holds the box's one scan slot
-		return "", nil, s.errScanFeedSync(syncAt)
 	}
 	now := s.clock()
 	var runID string
@@ -598,13 +596,15 @@ func (s *Service) execute(ctx context.Context, x *corerun.Exec, ex *scanExec, us
 		gb, gbIP, gbDeep = s.openVASAlive(ctx, lt, &content, gbIP, deep)
 	}
 	res = corerun.Result{}
-	if !gb {
+	switch {
+	case !gb && (line == notGBStarting || line == notGBLoading): // OpenVAS is on but not ready yet: the run did not do what it should have
+		rs.skipFor(ctx, stepKeyOpenVAS, corerun.CauseEngineUnavailable, line)
+	case !gb:
 		rs.skip(ctx, stepKeyOpenVAS, cmp.Or(line, "OpenVAS does not run in this scan."))
-		if line == notGBStarting || line == notGBLoading { // OpenVAS is on but not ready yet: the run did not do what it should have
-			rs.problem(line)
+	default:
+		if res, err = s.openVASStep(ctx, x, ex, user, t, content, gbDeep, gbIP); err != nil {
+			return res, err
 		}
-	} else if res, err = s.openVASStep(ctx, x, ex, user, t, content, gbDeep, gbIP); err != nil {
-		return res, err
 	}
 	if ctx.Err() == nil { // last: nmap's disruptive scripts (a stop ends the run here; the step is then not reached)
 		s.disruptiveStep(ctx, x, ex, user, t, content, deep)
@@ -938,8 +938,8 @@ func (s *Service) openVASStep(ctx context.Context, x *corerun.Exec, ex *scanExec
 		rs.problem(m)
 	}
 	switch {
-	case o.state == GBRunNotRun && len(o.missed) > 0: // it scanned nothing and should have: failed, with its lines as why
-		rs.end(wctx, stepKeyOpenVAS, corerun.Failed, notRunWhy(o.not))
+	case o.state == GBRunNotRun && len(o.missed) > 0: // it scanned nothing and should have: failed, with its lines as why (and the cause OpenVAS gave)
+		rs.endFor(wctx, stepKeyOpenVAS, corerun.Failed, o.cause, notRunWhy(o.not))
 	case o.state == GBRunNotRun: // nothing to scan, or a refusal (gate, terms, own IP, domain fence): skipped, with its lines as why
 		rs.skip(wctx, stepKeyOpenVAS, notRunWhy(o.not))
 	default:
@@ -1064,12 +1064,13 @@ func (s *Service) scanning() bool {
 func (s *Service) waitFeedSync(ctx context.Context) error {
 	s.runMu.Lock()
 	ch := s.syncDone
-	busy := s.feedSync
+	busy, at := s.feedSync, s.feedSyncAt
 	s.runMu.Unlock()
 	if !busy || ch == nil {
 		return nil
 	}
-	runStepsOf(ctx).say(stepKeyCheck, "Waiting for OpenVAS's feed update to finish: it holds the box's one scan slot.")
+	runStepsOf(ctx).say(stepKeyCheck, fmt.Sprintf("Waiting for OpenVAS's weekly feed update to finish (started %s, at most %d minutes): it holds the box's scanner while it runs.",
+		s.momentText(at), int(gbSyncTimeout/time.Minute)))
 	select {
 	case <-ch:
 		return nil

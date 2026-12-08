@@ -4,7 +4,7 @@ import { Notice } from '@/components/common/PageHeader'
 import { DataTable, type ColumnDef } from '@/components/common/DataTable'
 import { EmptyState, QueryState } from '@/components/common/States'
 import { Chip } from '@/components/common/StatusChip'
-import { Segmented } from '@/components/ui/segmented'
+import { FilterChips } from '@/components/common/FilterChips'
 import { fmtDate } from '@/lib/format'
 import { useRows } from './api'
 import { InfoLine } from '@/components/common/InfoLine'
@@ -44,7 +44,7 @@ function ServicesTable({ node, services, issues, gateway }: { node: TargetNode; 
       const n = openIssues(row.original)
       const s = row.original
       // to the issues of this service only: each row's link has its own target and its own label
-      return n > 0 ? <Link className="text-accent underline-offset-4 hover:underline" to={issuesOf(s.id)} aria-label={t('services.issuesOn', { count: n, where: `${s.ip}:${s.port}/${s.proto}` })}>{t('services.issues', { count: n })}</Link> : <span className="text-muted">0</span>
+      return n > 0 ? <Link className="link" to={issuesOf(s.id)} aria-label={t('services.issuesOn', { count: n, where: `${s.ip}:${s.port}/${s.proto}` })}>{t('services.issues', { count: n })}</Link> : <span className="text-muted">0</span>
     } },
     { id: 'seen', header: t('services.col.seen'), accessorFn: (s) => s.last_seen, cell: ({ row }) => <ServiceSeen s={row.original} /> },
   ]
@@ -53,7 +53,7 @@ function ServicesTable({ node, services, issues, gateway }: { node: TargetNode; 
       {gateway && open.length > 0 ? <GatewayNote g={gateway} /> : null}
       {noWeb ? <p className="max-w-3xl text-meta text-muted">{t('services.noWeb', { ports: [...new Set(open.map((s) => s.port))].sort((a, b) => a - b).join(', ') })}</p> : null}
       <DataTable urlKey="exposure-services" resetPageOn={view}
-        toolbar={<Segmented<View> className="w-fit" label={t('services.view')} value={view} onChange={setView} options={VIEWS.map((v) => ({ value: v, label: t(`services.views.${v}`, { count: services.filter((s) => s.state === v).length }) }))} />} caption={t('services.caption', { value: node.value })} data={rows} columns={columns} pageSize={25}
+        toolbar={<FilterChips<View> required className="mx-0 px-0" label={t('services.view')} value={view} onChange={setView} options={VIEWS.map((v) => ({ value: v, label: t(`services.viewName.${v}`), count: services.filter((s) => s.state === v).length }))} />} caption={t('services.caption', { value: node.value })} data={rows} columns={columns} pageSize={25}
         initialSort={[{ id: 'port', desc: false }]}
         mobileRow={(s) => (
           <div className="grid gap-1.5">
@@ -131,6 +131,6 @@ function GatewayNote({ g }: { g: Gateway }) {
   const info = !g.ip ? t('gateway.unknownInfo') : !known ? t('gateway.notListedInfo') : g.open_exploited > 0 ? t('gateway.knownInfo') : t('gateway.noneInfo', { name })
   return (
     <Notice tone="accent" data-testid="gateway-note" className="mb-0" title={text} info={info}
-      actions={known && g.open_exploited > 0 ? <Link className="text-meta text-accent underline-offset-4 hover:underline" to={`/findings?tab=open&device=${encodeURIComponent(g.device_id ?? '')}`}>{t('gateway.link', { name })}</Link> : undefined} />
+      actions={known && g.open_exploited > 0 ? <Link className="text-meta link" to={`/findings?tab=open&device=${encodeURIComponent(g.device_id ?? '')}`}>{t('gateway.link', { name })}</Link> : undefined} />
   )
 }

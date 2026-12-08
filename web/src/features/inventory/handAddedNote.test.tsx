@@ -16,14 +16,14 @@ const T = { timeout: 5000 }
 const NOTE = /Added by hand:/g
 const FRAGILE_INFO = 'Vedette scans a fragile device gently once when it first sees it, then only listens (unless regular scans are allowed below).'
 const IDENT = 'Device check: ports, services, software'
-const VULN = 'Vulnerability check: does a known exploit work'
+const VULN = 'Safe check: does a known exploit work'
 
 const addDevice = (over: Record<string, unknown>) => {
   const pc = assetsStore.get().find((a) => a.id === 'a-pc01')!
   assetsStore.update((l) => [...l, { ...pc, id: 'a-hand1', ip: '192.168.10.241', mac: null, hostname: 'switch-01', services: [], software: [], ...over }])
 }
 const noRuns = () => server.use(http.get('*/api/v1/scans/runs', () => HttpResponse.json({ engine_busy: false, items: [] })))
-const fragileHint = () => screen.getByRole('switch', { name: 'Fragile device' }).closest('dd') as HTMLElement
+const fragileHint = () => screen.getByRole('switch', { name: 'Fragile (one gentle scan only)' }).closest('dd') as HTMLElement
 const notes = () => document.body.textContent?.match(NOTE)?.length ?? 0
 
 describe('the device page of a device added by hand says why it is not scanned once', () => {
@@ -32,7 +32,7 @@ describe('the device page of a device added by hand says why it is not scanned o
     modulesStore.update((l) => l.map((m) => (m.id === 'sensor-active' || m.id === 'scan' ? { ...m, enabled: true } : m)))
     noRuns()
     addDevice({ origin: 'manual' })
-    renderApp('/devices/a-hand1', { role: 'admin' })
+    renderApp('/devices/a-hand1?tab=checks', { role: 'admin' })
     const checks = await screen.findByRole('region', { name: 'Last checks' }, T)
     const ident = await within(checks).findByRole('group', { name: IDENT }, T)
     await vi.waitFor(() => expect(within(ident).getByRole('link', { name: 'see Sources' })).toHaveAttribute('href', expect.stringMatching(/\?tab=overview#sources$/)), T)
@@ -43,7 +43,7 @@ describe('the device page of a device added by hand says why it is not scanned o
 
     // the note: exactly once, on the network scan row of Sources, beside its switch
     const sources = screen.getByRole('region', { name: 'Sources' })
-    expect(await within(sources).findByText('Off · Added by hand: nothing is sent to it until you turn this on', undefined, T)).toBeInTheDocument()
+    expect(await within(sources).findByText('· Added by hand: nothing is sent to it until you turn this on.', undefined, T)).toBeInTheDocument()
     expect(notes()).toBe(1)
 
     // the fragile row says what fragile means, not why the device is not scanned
@@ -52,7 +52,7 @@ describe('the device page of a device added by hand says why it is not scanned o
 
     // the header: no button that can only be refused, one short pointer, no "never scanned in the inventory"
     expect(screen.queryAllByRole('button', { name: 'Check this device now' })).toHaveLength(0)
-    expect(screen.queryAllByRole('button', { name: 'Run vulnerability checks now' })).toHaveLength(0)
+    expect(screen.queryAllByRole('button', { name: 'Run safe checks now' })).toHaveLength(0)
     expect(screen.getAllByRole('link', { name: 'see Sources' })).toHaveLength(3) // header, and the two Last checks rows
     expect(screen.queryByText(/never be scanned in the inventory/)).toBeNull()
   })
@@ -72,9 +72,9 @@ describe('the device page of a device added by hand says why it is not scanned o
     // saving its SNMP settings turns SNMP on for it; its network scan stays off
     const res = await fetch(`${location.origin}/api/v1/inventory/snmp/devices/a-hand1`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ version: 'v2c', community: 'ro-community-1' }) })
     expect(res.status).toBe(200)
-    renderApp('/devices/a-hand1', { role: 'admin' })
+    renderApp('/devices/a-hand1?tab=checks', { role: 'admin' })
     const sources = await screen.findByRole('region', { name: 'Sources' }, T)
-    expect(await within(sources).findByText('Off · Added by hand: nothing is sent to it until you turn this on', undefined, T)).toBeInTheDocument()
+    expect(await within(sources).findByText('· Added by hand: nothing is sent to it until you turn this on.', undefined, T)).toBeInTheDocument()
     expect(fragileHint()).toHaveTextContent(FRAGILE_INFO)
     expect(notes()).toBe(1)
   })
@@ -84,7 +84,7 @@ describe('the device page of a device added by hand says why it is not scanned o
     addDevice({ origin: 'manual' })
     const res = await fetch(`${location.origin}/api/v1/inventory/devices/a-hand1/sources`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ scan: 'on' }) })
     expect(res.status).toBe(200)
-    renderApp('/devices/a-hand1', { role: 'admin' })
+    renderApp('/devices/a-hand1?tab=checks', { role: 'admin' })
     await screen.findByRole('region', { name: 'Sources' }, T)
     expect(fragileHint()).not.toHaveTextContent(FRAGILE_INFO)
     expect(screen.queryByRole('link', { name: 'see Sources' })).toBeNull()
@@ -93,9 +93,9 @@ describe('the device page of a device added by hand says why it is not scanned o
 
   it('a discovered device keeps its fragile line and its InfoTip', async () => {
     addDevice({})
-    renderApp('/devices/a-hand1')
-    await screen.findByRole('switch', { name: 'Fragile device' }, T)
-    expect(screen.getByRole('button', { name: 'About Fragile device' })).toBeInTheDocument()
+    renderApp('/devices/a-hand1?tab=checks')
+    await screen.findByRole('switch', { name: 'Fragile (one gentle scan only)' }, T)
+    expect(screen.getByRole('button', { name: 'About Fragile (one gentle scan only)' })).toBeInTheDocument()
     expect(fragileHint()).not.toHaveTextContent(FRAGILE_INFO)
     expect(screen.queryByRole('link', { name: 'see Sources' })).toBeNull()
     expect(notes()).toBe(0)

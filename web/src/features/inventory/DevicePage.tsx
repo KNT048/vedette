@@ -1,9 +1,10 @@
-import { memo, useState, type ReactNode } from 'react'
-import { useNavigate, useParams } from 'react-router'
+import { memo, useEffect, useState, type ReactNode } from 'react'
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { EyeOff, GitMerge, MoreHorizontal, Pencil, Plus, RefreshCw, Trash2, Undo2 } from 'lucide-react'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { useQueryClient } from '@tanstack/react-query'
+import { EyeOff, GitMerge, MoreHorizontal, Pencil, Plus, RefreshCw, ShieldCheck, Trash2, Undo2, Wrench } from 'lucide-react'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Breadcrumbs } from '@/components/common/Breadcrumbs'
 import { Card } from '@/components/common/Card'
 import { Notice, PageHeader, Section } from '@/components/common/PageHeader'
@@ -14,6 +15,8 @@ import { EmptyState, ErrorState, Loading, ModuleOff, RequireModule } from '@/com
 import { SourceBadge } from '@/components/common/SourceBadge'
 import { Slot } from '@/components/common/Slot'
 import { Chip } from '@/components/common/StatusChip'
+import { Tag } from '@/components/common/Tag'
+import { TextLink } from '@/components/common/TextLink'
 import { Button } from '@/components/ui/button'
 import { Field, Input, Select, Textarea, Label } from '@/components/ui/input'
 import { Dialog, DialogContent, DialogFooter } from '@/components/ui/dialog'
@@ -32,7 +35,14 @@ import { scanRefusal } from '@/features/scanning/canScan'
 import type { Scanning } from '@/features/scanning/types'
 import { useModuleEnabled } from '@/lib/modules'
 import { needsByLine, needsRank, OsNeeds, SoftwareNeeds, useSoftwareNeeds } from '@/features/findings/SoftwareNeeds'
-import { DeviceFindings, DeviceFindingsLine, useDeviceFindingsSummary } from '@/features/findings/DevicePanel'
+import { useDeviceFindingsSummary, type DeviceFindingsSummary } from '@/features/findings/DevicePanel'
+import { OpenList, type OpenState } from '@/features/findings/OpenList'
+import { FindingDrawer } from '@/features/findings/FindingDrawer'
+import { DevicePossible, usePossibleCheckWatch } from '@/features/findings/Possible'
+import { useDeviceCards, useHandledList } from '@/features/findings/api'
+import { useFixTitle } from '@/features/findings/parts'
+import { OPEN_FINDING_STATUSES } from '@/lib/statusCodes'
+import { CheckWithAiButton } from '@/features/findings/CheckWithAi'
 import { DeleteDialog } from './DeleteDialog'
 import { VersionDialog } from './VersionDialog'
 import { EnteredNote } from './EnteredNote'
@@ -46,9 +56,15 @@ import { AddressesSection } from './AddressesSection'
 import { MergeFlow } from './MergeDialog'
 import { BoxNotice } from './BoxNotice'
 import { IgnoreDialog, IgnoredNotice } from './IgnoreDevice'
-import type { AlsoSeen, DeviceDetail, Observation, RegularScan, SoftwareLine } from './types'
+import type { AlsoSeen, DeviceDetail, DevicesResponse, Observation, RegularScan, SoftwareLine } from './types'
 import { InfoLine } from '@/components/common/InfoLine'
-import { badgeOfRisk, DeviceBadge, riskDescription, riskWord } from './RiskMarker'
+import { badgeOfRisk, DeviceBadge, RiskMarker, riskDescription, riskWord } from './RiskMarker'
+
+const ONE = { offset: 0, limit: 1 }
+/** The address key of the Findings tab's search text (as before). */
+const FINDINGS_Q = 'device-findings.q'
+/** Where the parts of the old Overview tab went, by their anchor. */
+const OVERVIEW_PART: Record<string, string> = { sources: 'checks', 'scan-settings': 'checks', addresses: 'observations', obs: 'observations' }
 
 /** #944: the fragile line promises a scan only when Vedette may scan the device now, by the one rule
  *  "Check this device now" uses (scanning/canScan.ts: the device, the ranges and exclusions, the ranges confirmed, discovery on);
@@ -58,10 +74,92 @@ function scanHint(a: DeviceDetail['asset'], scanning: Scanning | undefined, t: (
   const r = scanRefusal(a, scanning)
   if (r === 'manual') return t('detail.fragileInfo')
   if (r) return t(`scanning:selection.device.${r}`)
-  return a.fragile ? t('detail.fragileOnHint') : t('detail.fragileOffHint')
+  // off is the normal case: the label says what on means, so off needs no line
+  return a.fragile ? t('detail.fragileOnHint') : ''
 }
 
-function Overview({ d }: { d: DeviceDetail }) {
+/** The device's type: the select (operator), where it came from, what the network said, and the rules' guess while it is unknown. */
+function KindField({ d }: { d: DeviceDetail }) {
+  const { t } = useTranslation(['inventory', 'findings', 'scanning'])
+  const can = useCan('operator')
+  const act = useDeviceAction(d.asset.id)
+  const needRole = can ? undefined : t('common:needRole', { role: t('common:role.operator') })
+  const a = d.asset
+  const fail = (e: unknown) => toast.error(errMsg(e))
+  const guess = a.kind === 'unknown' ? a.guess : null
+  const setKind = (kind: AssetKind) => act.patch.mutate({ kind }, { onSuccess: () => toast.success(t('detail.kindSaved', { kind: kindLabel(kind) })), onError: fail })
+  return (
+    <div className="grid gap-1.5">
+      <Select id="device-kind" className="w-full" value={a.kind} disabled={!can || act.patch.isPending} title={needRole}
+        onChange={(e) => setKind(e.target.value as AssetKind)}>
+        {TYPES_BY_CATEGORY.map(({ category, types }) => {
+          const listed = types.filter((ty) => d.kinds.includes(ty.id))
+          return listed.length ? <optgroup key={category.id} label={category.label}>{listed.map((ty) => <option key={ty.id} value={ty.id}>{ty.label}</option>)}</optgroup> : null
+        })}
+      </Select>
+      {a.kind !== 'unknown' || a.kind_source ? (
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-caption text-muted">
+          {a.kind !== 'unknown' ? <span>{categoryLabel(categoryOf(a.kind))}</span> : null}
+          {a.kind_source ? <span>{t('detail.kindFrom')} <SourceBadge source={a.kind_source} /></span> : null}
+        </span>
+      ) : null}
+      <DetectedNotice d={d} field="kind" />
+      {guess ? (
+        <div className="grid gap-1.5 rounded-md bg-subtle p-3" data-testid="kind-guess">
+          <div className="flex items-start gap-1">
+            <p className="text-sm">
+              <span className="font-medium">{t('guess.title', { kind: kindLabel(guess.kind), category: categoryLabel(categoryOf(guess.kind)) })}</span>
+              {guess.model ? <span className="text-muted"> {t('guess.model', { model: guess.model })}</span> : null}
+            </p>
+            <InfoTip topic={t('guess.topic')}><p>{t('guess.hint')}</p>{guess.alternatives?.length ? <p>{t('guess.alternativesInfo')}</p> : null}</InfoTip>
+          </div>
+          <p className="text-meta text-muted [overflow-wrap:anywhere]">{guess.evidence}</p>
+          {guess.alternatives?.length ? <p className="text-caption text-muted">{t('guess.alternatives', { list: guess.alternatives.map(kindLabel).join(', ') })}</p> : null}
+          <span className="flex flex-wrap gap-2">
+            <Button size="sm" disabled={!can || act.patch.isPending} busy={act.patch.isPending && act.patch.variables?.kind === guess.kind} busyLabel={t('common:busy.saving')} title={needRole} onClick={() => setKind(guess.kind)}>{t('guess.confirm', { kind: kindLabel(guess.kind) })}</Button>
+            {(guess.alternatives ?? []).map((k) => <Button key={k} size="sm" variant="ghost" disabled={!can || act.patch.isPending} busy={act.patch.isPending && act.patch.variables?.kind === k} busyLabel={t('common:busy.saving')} title={needRole} onClick={() => setKind(k)}>{t('guess.instead', { kind: kindLabel(k) })}</Button>)}
+          </span>
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
+/** The side rail: what the device is, each value with where it came from. The page header already says its type, address and when it
+ *  was last seen; the rail says the rest once. Labels sit above their values, so a long OS string never squeezes them. */
+function About({ d }: { d: DeviceDetail }) {
+  const { t } = useTranslation('inventory')
+  const a = d.asset
+  const row = (label: ReactNode, value: ReactNode, id?: string) => (
+    <div className="grid gap-1" key={id}>
+      <dt className="text-caption text-faint">{label}</dt>
+      <dd className="min-w-0 text-sm">{value}</dd>
+    </div>
+  )
+  return (
+    <Card title={t('detail.about')} id="overview">
+      <dl className="grid gap-3.5">
+        {row(<Label htmlFor="device-kind" className="text-caption font-normal text-faint">{t('detail.kind')}</Label>, <KindField d={d} />, 'kind')}
+        {row(t('detail.maker'), <><Identity v={a.vendor} /><DetectedNotice d={d} field="vendor" /></>)}
+        {row(t('detail.model'), <><Identity v={a.model} /><DetectedNotice d={d} field="model" /></>)}
+        {row(t('detail.os'), <><Identity v={a.os} /><DetectedNotice d={d} field="os" /></>)}
+        {row(hostnameObs(d)?.source === 'manual' ? t('detail.hostnameManual') : t('detail.hostname'), <><HostName d={d} /><DetectedNotice d={d} field="hostname" /></>)}
+        {row(t('detail.mac'), <>
+          {a.mac ? <span className="font-mono text-meta">{a.mac}</span> : <span className="text-muted">{t('common:unknown')}</span>}
+          {a.private_mac ? <div data-testid="private-mac-note" className="mt-1"><InfoLine className="text-caption text-muted" topic={t('privateMac.note')} info={t('privateMac.noteInfo')}>{t('privateMac.note')}</InfoLine></div> : null}
+        </>)}
+        {/* a hand-added device's first_seen is when a person added it, not a sighting; last_seen is one only once a report moved it */}
+        {/* first seen (or added by hand) relative while recent, a date after two weeks, the exact time on hover; last seen is the header's */}
+        {row(a.origin === 'manual' ? t('detail.addedByHand') : t('detail.firstSeen'), <time dateTime={a.first_seen} title={fmtDateTime(a.first_seen)} className="tabular-nums">{Date.now() - Date.parse(a.first_seen) > 14 * 86_400_000 ? fmtDate(a.first_seen) : fmtRelative(a.first_seen)}</time>)}
+        {row(t('detail.origin'), a.is_box ? t('box.origin') : a.origin === 'manual' ? t('detail.originManual') : t('detail.originDiscovered'))}
+      </dl>
+    </Card>
+  )
+}
+
+/** How Vedette may scan the device: the fragile mark with what it means for this device now, and for a fragile one whether regular
+ *  scans run and when the gentle first scan was. Lives with the sources and checks, not with the findings. */
+function ScanSettings({ d }: { d: DeviceDetail }) {
   const { t } = useTranslation(['inventory', 'findings', 'scanning'])
   const can = useCan('operator')
   const act = useDeviceAction(d.asset.id)
@@ -69,74 +167,32 @@ function Overview({ d }: { d: DeviceDetail }) {
   const a = d.asset
   const fail = (e: unknown) => toast.error(errMsg(e))
   const scanning = useScanning().data
-  const guess = a.kind === 'unknown' ? a.guess : null
-  const setKind = (kind: AssetKind) => act.patch.mutate({ kind }, { onSuccess: () => toast.success(t('detail.kindSaved', { kind: kindLabel(kind) })), onError: fail })
-  const row = (label: string, value: React.ReactNode) => (
-    <div className="contents"><dt className="text-meta text-muted">{label}</dt><dd className="text-sm">{value}</dd></div>
-  )
   return (
-    <dl className="grid grid-cols-1 items-center gap-x-6 gap-y-3 sm:grid-cols-[minmax(160px,max-content)_1fr]">
-      <dt className="text-meta text-muted"><Label htmlFor="device-kind" className="text-meta font-normal text-muted">{t('detail.kind')}</Label></dt>
-      <dd>
-        <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <Select id="device-kind" className="max-w-xs" value={a.kind} disabled={!can || act.patch.isPending} title={needRole}
-            onChange={(e) => setKind(e.target.value as AssetKind)}>
-            {TYPES_BY_CATEGORY.map(({ category, types }) => {
-              const listed = types.filter((ty) => d.kinds.includes(ty.id))
-              return listed.length ? <optgroup key={category.id} label={category.label}>{listed.map((ty) => <option key={ty.id} value={ty.id}>{ty.label}</option>)}</optgroup> : null
-            })}
-          </Select>
-          {a.kind !== 'unknown' ? <span className="text-meta text-muted">{categoryLabel(categoryOf(a.kind))}</span> : null}
-          {a.kind_source ? <span className="text-caption text-muted">{t('detail.kindFrom')} <SourceBadge source={a.kind_source} /></span> : null}
-        </span>
-        <DetectedNotice d={d} field="kind" />
-        {guess ? (
-          <div className="mt-2 grid max-w-2xl gap-1.5 rounded-md border border-border p-3" data-testid="kind-guess">
-            <div className="flex items-center gap-1">
-              <p className="text-sm">
-                <span className="font-medium">{t('guess.title', { kind: kindLabel(guess.kind), category: categoryLabel(categoryOf(guess.kind)) })}</span>
-                {guess.model ? <span className="text-muted"> {t('guess.model', { model: guess.model })}</span> : null}
-              </p>
-              <InfoTip topic={t('guess.topic')}><p>{t('guess.hint')}</p>{guess.alternatives?.length ? <p>{t('guess.alternativesInfo')}</p> : null}</InfoTip>
-            </div>
-            <p className="text-meta text-muted [overflow-wrap:anywhere]">{guess.evidence}</p>
-            {guess.alternatives?.length ? <p className="text-caption text-muted">{t('guess.alternatives', { list: guess.alternatives.map(kindLabel).join(', ') })}</p> : null}
-            <span className="flex flex-wrap gap-2">
-              <Button size="sm" disabled={!can || act.patch.isPending} busy={act.patch.isPending && act.patch.variables?.kind === guess.kind} busyLabel={t('common:busy.saving')} title={needRole} onClick={() => setKind(guess.kind)}>{t('guess.confirm', { kind: kindLabel(guess.kind) })}</Button>
-              {(guess.alternatives ?? []).map((k) => <Button key={k} size="sm" variant="ghost" disabled={!can || act.patch.isPending} busy={act.patch.isPending && act.patch.variables?.kind === k} busyLabel={t('common:busy.saving')} title={needRole} onClick={() => setKind(k)}>{t('guess.instead', { kind: kindLabel(k) })}</Button>)}
-            </span>
-          </div>
-        ) : null}
-      </dd>
-      <dt className="flex items-center gap-1 text-meta text-muted"><Label htmlFor="device-fragile" className="text-meta font-normal text-muted">{t('detail.fragile')}</Label>{scanRefusal(a, scanning) === 'manual' ? null : <InfoTip topic={t('detail.fragile')}>{t('detail.fragileInfo')}</InfoTip>}</dt>
-      <dd className="flex flex-wrap items-center gap-3">
-        <Switch id="device-fragile" checked={a.fragile} disabled={!can || act.patch.isPending} title={needRole}
-          onCheckedChange={(v) => act.patch.mutate({ fragile: v }, { onSuccess: () => toast.success(v ? t('detail.fragileOn') : t('detail.fragileOff')), onError: fail })} />
-        <span className="max-w-xl text-meta text-muted">{scanHint(a, scanning, t)}</span>
-      </dd>
-      {a.fragile ? (
-        <>
-          <dt className="flex items-center gap-1 text-meta text-muted"><Label htmlFor="device-regular" className="text-meta font-normal text-muted">{t('detail.regularScan')}</Label><InfoTip topic={t('detail.regularScan')}>{t('detail.regularScanHint')}</InfoTip></dt>
+    <Section id="scan-settings" title={t('detail.scanTitle')}>
+      <Card>
+        <dl className="grid grid-cols-1 items-center gap-x-6 gap-y-3 sm:grid-cols-[minmax(160px,max-content)_1fr]">
+          <dt className="flex items-center gap-1 text-meta text-muted"><Label htmlFor="device-fragile" className="text-meta font-normal text-muted">{t('detail.fragile')}</Label>{scanRefusal(a, scanning) === 'manual' ? null : <InfoTip topic={t('detail.fragile')}>{t('detail.fragileInfo')}</InfoTip>}</dt>
           <dd className="flex flex-wrap items-center gap-3">
-            <Select id="device-regular" className="max-w-xs" value={a.regular_scan} disabled={!can || act.patch.isPending} title={needRole}
-              onChange={(e) => act.patch.mutate({ regular_scan: e.target.value as RegularScan }, { onSuccess: () => toast.success(t('detail.regularScanSaved')), onError: fail })}>
-              {(['follow', 'allow', 'never'] as const).map((o) => <option key={o} value={o}>{t(`detail.regularScanOpt.${o}`)}</option>)}
-            </Select>
+            <Switch id="device-fragile" checked={a.fragile} disabled={!can} pending={act.patch.isPending} failed={act.patch.isError} title={needRole}
+              onCheckedChange={(v) => act.patch.mutate({ fragile: v }, { onSuccess: () => toast.success(v ? t('detail.fragileOn') : t('detail.fragileOff')), onError: fail })} />
+            <span className="max-w-xl text-meta text-muted">{scanHint(a, scanning, t)}</span>
           </dd>
-          {row(t('detail.firstScan'), a.first_scan_at ? fmtDateTime(a.first_scan_at) : <span className="text-muted">{t('detail.firstScanNone')}</span>)}
-        </>
-      ) : null}
-      {row(t('detail.maker'), <><Identity v={a.vendor} /><DetectedNotice d={d} field="vendor" /></>)}
-      {row(t('detail.model'), <><Identity v={a.model} /><DetectedNotice d={d} field="model" /></>)}
-      {row(t('detail.os'), <><Identity v={a.os} /><DetectedNotice d={d} field="os" /></>)}
-      {row(hostnameObs(d)?.source === 'manual' ? t('detail.hostnameManual') : t('detail.hostname'), <><HostName d={d} /><DetectedNotice d={d} field="hostname" /></>)}
-      {row(t('detail.ip'), a.ip)}
-      {row(t('detail.mac'), a.mac ?? <span className="text-muted">{t('common:unknown')}</span>)}
-      {/* a hand-added device's first_seen is when a person added it, not a sighting; last_seen is one only once a report moved it */}
-      {row(a.origin === 'manual' ? t('detail.addedByHand') : t('detail.firstSeen'), fmtDateTime(a.first_seen))}
-      {row(t('detail.lastSeen'), neverSeen(a) ? <span className="text-muted">{t('detail.neverSeen')}</span> : `${fmtDateTime(a.last_seen)} (${fmtRelative(a.last_seen)})`)}
-      {row(t('detail.origin'), a.is_box ? t('box.origin') : a.origin === 'manual' ? t('detail.originManual') : t('detail.originDiscovered'))}
-    </dl>
+          {a.fragile ? (
+            <>
+              <dt className="flex items-center gap-1 text-meta text-muted"><Label htmlFor="device-regular" className="text-meta font-normal text-muted">{t('detail.regularScan')}</Label><InfoTip topic={t('detail.regularScan')}>{t('detail.regularScanHint')}</InfoTip></dt>
+              <dd className="flex flex-wrap items-center gap-3">
+                <Select id="device-regular" className="max-w-xs" value={a.regular_scan} disabled={!can || act.patch.isPending} title={needRole}
+                  onChange={(e) => act.patch.mutate({ regular_scan: e.target.value as RegularScan }, { onSuccess: () => toast.success(t('detail.regularScanSaved')), onError: fail })}>
+                  {(['follow', 'allow', 'never'] as const).map((o) => <option key={o} value={o}>{t(`detail.regularScanOpt.${o}`)}</option>)}
+                </Select>
+              </dd>
+              <dt className="text-meta text-muted">{t('detail.firstScan')}</dt>
+              <dd className="text-sm">{a.first_scan_at ? fmtDateTime(a.first_scan_at) : <span className="text-muted">{t('detail.firstScanNone')}</span>}</dd>
+            </>
+          ) : null}
+        </dl>
+      </Card>
+    </Section>
   )
 }
 
@@ -476,12 +532,19 @@ function Notes({ d }: { d: DeviceDetail }) {
   const act = useDeviceAction(d.asset.id)
   const saved = d.asset.notes ?? ''
   const [text, setText] = useState(saved)
+  // the Save button shows only once the text differs from what is saved: an unchanged note has nothing to save
   return (
-    <div className="grid max-w-2xl gap-2">
-      <Label htmlFor="device-notes" className="sr-only">{t('notes.label')}</Label>
-      <Textarea id="device-notes" value={text} maxLength={2000} disabled={!can} title={can ? undefined : t('common:needRole', { role: t('common:role.operator') })} placeholder={t('notes.placeholder')} onChange={(e) => setText(e.target.value)} />
-      <div><Button disabled={!can || text === saved || act.patch.isPending} busy={act.patch.isPending && act.patch.variables?.notes !== undefined} busyLabel={t('common:busy.saving')} onClick={() => act.patch.mutate({ notes: text }, { onSuccess: () => toast.success(t('notes.saved')), onError: (e) => toast.error(errMsg(e)) })}>{t('notes.save')}</Button></div>
-    </div>
+    <Card title={<Label htmlFor="device-notes" className="text-base font-semibold">{t('notes.title')}</Label>} id="notes">
+      <div className="grid gap-2">
+        <Textarea id="device-notes" aria-label={t('notes.label')} value={text} maxLength={2000} rows={3} disabled={!can} title={can ? undefined : t('common:needRole', { role: t('common:role.operator') })} placeholder={t('notes.placeholder')} onChange={(e) => setText(e.target.value)} />
+        {text !== saved ? (
+          <div className="flex gap-2">
+            <Button size="sm" variant="primary" disabled={!can || act.patch.isPending} busy={act.patch.isPending && act.patch.variables?.notes !== undefined} busyLabel={t('common:busy.saving')} onClick={() => act.patch.mutate({ notes: text }, { onSuccess: () => toast.success(t('notes.saved')), onError: (e) => toast.error(errMsg(e)) })}>{t('notes.save')}</Button>
+            <Button size="sm" variant="ghost" disabled={act.patch.isPending} onClick={() => setText(saved)}>{t('common:cancel')}</Button>
+          </div>
+        ) : null}
+      </div>
+    </Card>
   )
 }
 
@@ -498,7 +561,7 @@ function Approval({ d }: { d: DeviceDetail }) {
     <Notice tone="warn" title={d.suspicious ? t('approval.suspicious') : d.asset.state === 'seen' ? t('approval.quiet') : t('approval.pending')} info={t('approval.bodyInfo')} actions={<>
         <Button variant="primary" disabled={!can} busy={act.approve.isPending} busyLabel={t('inventory:pending.adding')} onClick={() => act.approve.mutate(undefined, { onSuccess: () => toast.success(t('pending.approved', { name }), { description: t('pending.findLater') }), onError: fail })}>{t('pending.approve')}</Button>
         <Button disabled={!can} busy={act.ignore.isPending} busyLabel={t('common:busy.saving')} onClick={() => setIgn(true)}>{t('pending.ignore')}</Button>
-        <Button disabled={!can} onClick={() => setDel(true)}>{t('pending.delete')}</Button>
+        <Button variant="ghost" disabled={!can} onClick={() => setDel(true)}><Trash2 />{t('pending.delete')}</Button>
       </>}>
       {d.asset.state === 'seen' ? t('approval.quietBody') : t('approval.body')}
       <IgnoreDialog open={ign} onOpenChange={setIgn} name={name} mac={d.asset.mac} findings={d.findings_count} pending={act.ignore.isPending} error={act.ignore}
@@ -509,12 +572,54 @@ function Approval({ d }: { d: DeviceDetail }) {
   )
 }
 
+/** The device's findings, first on its page: the same fix rows and CVE rows as Findings › Open by device (a CVE row opens the finding's
+ *  drawer here, `?finding=`), then the CVEs Vedette cannot decide for it and the way to what was handled. */
+function FindingsTab({ id, summary, onOpen, activeId }: { id: string; summary: DeviceFindingsSummary | undefined; onOpen: (f: string) => void; activeId: string }) {
+  const { t } = useTranslation(['inventory', 'findings'])
+  const [params, setParams] = useSearchParams()
+  const q = params.get(FINDINGS_Q) ?? ''
+  // as Findings › Open: the list opens on the most urgent status that has findings (All is the last chip); a search shows them all
+  const counts = summary?.counts
+  const auto = q ? 'all' : counts ? (OPEN_FINDING_STATUSES.find((x) => counts[x] > 0) ?? 'all') : undefined
+  const status = params.get('status') ?? auto ?? ''
+  const handled = useHandledList({ device: id }, ONE, !!summary).data?.total ?? 0
+  usePossibleCheckWatch() // a check of this device's possible findings runs in the background: its end is said here
+  const set = (patch: Partial<OpenState>) => setParams((prev) => {
+    const p = new URLSearchParams(prev)
+    if (patch.q !== undefined) { if (patch.q) p.set(FINDINGS_Q, patch.q); else p.delete(FINDINGS_Q) }
+    if (patch.status !== undefined) { if (patch.status) p.set('status', patch.status); else p.delete('status') }
+    return p
+  }, { replace: true, preventScrollReset: true })
+  const none = summary && summary.open === 0 && !q && (!status || status === 'all')
+  return (
+    <section id="device-findings" aria-label={t('findings:device.title')} className="grid gap-6">
+      {/* nothing open: a full empty state only when nothing waits below either (the CVEs maybe affected carry the tab then) */}
+      {none && (summary.possible || summary.olderBuild || summary.distroPending) ? <p className="flex items-center gap-2 text-sm text-muted"><ShieldCheck aria-hidden className="size-4 text-faint" />{t('findings:device.none')}</p>
+        : none ? <EmptyState icon={ShieldCheck} title={t('findings:device.none')}>{t('detail.noFindingsBody')}</EmptyState>
+        : <OpenList own pending={!params.get('status') && auto === undefined} state={{ group: 'device', status, q, device: id }} set={set} activeId={activeId} onOpen={onOpen} />}
+      <DevicePossible assetId={id} />
+      {handled ? <p className="text-meta"><TextLink to={`/findings?tab=closed&show=handled&device=${encodeURIComponent(id)}`}>{t('findings:device.handled', { count: handled })}</TextLink></p> : null}
+    </section>
+  )
+}
+
+/** The fix that comes first on this device, and the finding of its cause (the drawer opens on it). */
+function useFirstFix(id: string, on: boolean) {
+  const title = useFixTitle()
+  const card = useDeviceCards({ device: id }, ONE, on).data?.items.find((c) => c.device.id === id)
+  const block = card?.blocks[0]
+  if (!block) return null
+  const cause = block.findings.find((f) => f.cve === block.cause) ?? block.findings[0]
+  return cause ? { title: title(block.fix, null), finding: cause.id, count: block.findings.length } : null
+}
+
 function Body() {
   const { t } = useTranslation(['inventory', 'findings', 'scanning'])
   const { id = '' } = useParams()
   const q = useDevice(id)
   const can = useCan('operator')
   const navigate = useNavigate()
+  const [params, setParams] = useSearchParams()
   const act = useDeviceAction(id)
   const [adding, setAdding] = useState(false)
   const [del, setDel] = useState(false)
@@ -523,13 +628,38 @@ function Body() {
   const admin = useCan('admin')
   const findingsOn = useModuleEnabled('findings') === true
   const summary = useDeviceFindingsSummary(id)
+  const first = useFirstFix(id, findingsOn)
+  const listRow = useQueryClient().getQueryData<DevicesResponse>(['inventory', 'devices'])?.items.find((x) => x.id === id)
+  const finding = params.get('finding') ?? ''
+  const openFinding = (f: string | null) => setParams((prev) => { const p = new URLSearchParams(prev); if (f) p.set('finding', f); else p.delete('finding'); return p }, { preventScrollReset: true })
   // UI.md §3: breadcrumbs (parents only) above the title; also while the device loads or is missing, so the way back is always there.
   const crumbs = [{ label: t('common:shell.devices'), to: '/devices' }]
   const back = <Breadcrumbs items={crumbs} />
+  // The page used to open on an Overview tab; its findings lead now and its facts sit in the side rail. An old link lands where its
+  // part went: #sources and the fragile line on Sources and checks, #addresses on Observations, anything else on the first tab.
+  const { hash } = useLocation()
+  useEffect(() => {
+    if (params.get('tab') !== 'overview') return
+    const to = OVERVIEW_PART[hash.slice(1)]
+    setParams((prev) => { const p = new URLSearchParams(prev); if (to) p.set('tab', to); else p.delete('tab'); return p }, { replace: true })
+  }, [params, setParams, hash])
 
-  if (q.isPending) return <>{back}<Loading /></>
+  if (q.isPending) {
+    // the device list (cached when the person came from it) already names the device: its header shows at once, the body waits
+    const row = listRow
+    if (!row) return <>{back}<Loading /></>
+    const rk = shownKind(row)
+    return (
+      <>
+        <PageHeader breadcrumbs={crumbs} title={<span className="[overflow-wrap:anywhere]">{nameOf(row, kindLabel(row.kind))}</span>}
+          lead={row.risk ? <RiskMarker id={row.id} risk={row.risk} /> : undefined}
+          summary={<span className="flex flex-wrap items-center gap-x-2"><span>{rk.guessed ? t('guess.likelyKind', { kind: kindLabel(rk.kind) }) : kindLabel(rk.kind)}</span>{row.ip && row.ip !== '—' ? <><span aria-hidden className="text-faint">·</span><span className="font-mono text-meta">{row.ip}</span></> : null}</span>} />
+        <Loading />
+      </>
+    )
+  }
   if (q.error) {
-    if (q.error instanceof ApiError && q.error.status === 404) return <>{back}<EmptyState title={t('detail.notFound')}>{q.error.message}</EmptyState></>
+    if (q.error instanceof ApiError && q.error.status === 404) return <>{back}<EmptyState title={t('detail.notFound')} action={<TextLink to="/devices">{t('detail.backToList')}</TextLink>}>{q.error.message}</EmptyState></>
     return <>{back}<ErrorState error={q.error} onRetry={() => void q.refetch()} /></>
   }
   const d = q.data
@@ -543,63 +673,90 @@ function Body() {
   const badge = summary ? summary.badge : badgeOfRisk(d.risk)
   // after a merge from this page: when another device was kept, this one is gone, so the page moves to the one kept
   const onMerged = (kept: string) => { if (kept !== a.id) void navigate(`/devices/${encodeURIComponent(kept)}`, { replace: true }) }
-  // The page: title with the device's badge → notices (the box, not added yet) → tabs at ?tab=. Overview opens with the findings
-  // line; other modules' blocks plug into Overview (slot device.panels).
+  const ip = a.ip && a.ip !== '—' ? a.ip : null
+  const seen = neverSeen(a) ? t('detail.summaryNeverSeen', { when: fmtRelative(a.first_seen) }) : t('detail.summarySeen', { when: fmtRelative(a.last_seen) })
+  // Ignore, Merge and Remove: a waiting device has them in its notice, every other device in the header's menu; the box has none
+  // (Vedette runs on it), so no menu that offers only a refusal
+  const menu = (a.approved || a.ignored_at) && !a.is_box ? (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild><Button size="icon" aria-label={t('detail.more')} title={t('detail.more')}><MoreHorizontal /></Button></DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuItem disabled={!admin} title={admin ? undefined : t('common:needRole', { role: t('common:role.admin') })} onSelect={() => setMerging(true)}><GitMerge />{t('merge.withMenu')}</DropdownMenuItem>
+        {a.approved && !a.ignored_at ? <DropdownMenuItem disabled={!can} onSelect={() => setIgn(true)}><EyeOff />{t('pending.ignore')}</DropdownMenuItem> : null}
+        <DropdownMenuSeparator />
+        <DropdownMenuItem danger disabled={!can} onSelect={() => setDel(true)}><Trash2 />{t('detail.delete')}</DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  ) : null
+  // The page: the device's risk and the fix that comes first, then its findings (Findings, default) beside what the device is (the
+  // rail); software, services, how Vedette reads it and what it saw are the other tabs. Other modules' blocks plug into Sources and
+  // checks (slot device.panels: Last checks, trap hits).
+  const tabs = [
+    ...(findingsOn ? [{ id: 'findings', label: t('findings:device.tab'), badge: summary?.open ? tabCount(summary.open, t('findings:device.tabCount')) : undefined,
+      panel: <FindingsTab id={a.id} summary={summary} activeId={finding} onOpen={openFinding} /> }] : []),
+    { id: 'software', label: t('detail.tabs.software'), badge: tabCount(a.software.length, t('detail.tabs.softwareCount')), panel: (
+      <section id="software" aria-label={t('software.title')}>
+        <SoftwareList d={d} info={<><p>{t('software.description')}</p><p>{t('software.descriptionInfo')}</p></>}
+          listActions={<Button disabled={!can} title={needRole} onClick={() => setAdding(true)}><Plus />{t('software.add')}</Button>} />
+      </section>
+    ) },
+    { id: 'services', label: t('detail.tabs.services'), badge: tabCount(a.services.length, t('detail.tabs.servicesCount')), panel: (
+      <section id="services" aria-label={t('services.title')}><Services info={<><p>{t('services.description')}</p><p>{t('services.descriptionInfo')}</p><p>{t('services.descriptionInfo2')}</p></>} asset={a} list={a.services} by={a.is_box ? (/container-only/.test(a.model?.value ?? '') ? 'boxContainer' : 'box') : [...d.observations, ...a.software].some((x) => x.source === 'agent') ? 'agent' : a.fragile ? 'fragile' : 'scan'} /></section>
+    ) },
+    { id: 'checks', label: t('detail.tabs.checks'), panel: (
+      <>
+        {hasSourcesCard(a) ? <DeviceSources d={d} /> : null}
+        {/* "Last checks" (scanning) carries "Check this device now"; it reads the device from this page's own data */}
+        <Slot name="device.panels" props={{ assetId: a.id, asset: a }} />
+        <ScanSettings d={d} />
+      </>
+    ) },
+    { id: 'observations', label: t('detail.tabs.observations'), panel: (
+      <>
+        <AddressesSection deviceId={a.id} name={name} isBox={a.is_box} addresses={d.addresses ?? []} />
+        <section id="obs" aria-label={t('obs.title')}>
+          <Observations list={d.observations} info={<><p>{t('obs.description')}</p><p>{t('obs.descriptionInfo')}</p><p>{t('detail.meta')}</p></>} />
+        </section>
+      </>
+    ) },
+  ]
   return (
     <>
       <PageHeader breadcrumbs={crumbs} title={<span className="[overflow-wrap:anywhere]">{name}</span>} stories={['S-INV-1', 'S-INV-2', 'S-INV-3']}
-        meta={<span className="inline-flex flex-wrap items-center gap-2">{a.is_box ? <Chip tone="accent">{t('box.badge')}</Chip> : null}<DeviceBadge id={a.id} badge={badge} label={!summary && d.risk ? `${riskWord(t, d.risk)}: ${riskDescription(t, d.risk)}` : undefined} />{d.risk_unavailable ? <span>{t('risk.unavailableOne')}</span> : null}<span>{neverSeen(a) ? t('detail.metaLineNeverSeen', { kind: headerKind, when: fmtRelative(a.first_seen) }) : t('detail.metaLine', { kind: headerKind, when: fmtRelative(a.last_seen) })}</span></span>}
-        titleAction={<RenameDevice d={d} />} />
+        titleAction={<RenameDevice d={d} />}
+        lead={badge || a.is_box || d.risk_unavailable || first ? <>
+          {a.is_box ? <Tag tone="accent">{t('box.badge')}</Tag> : null}
+          <DeviceBadge id={a.id} badge={badge} bare={findingsOn} label={!summary && d.risk ? `${riskWord(t, d.risk)}: ${riskDescription(t, d.risk)}` : undefined} />
+          {d.risk_unavailable ? <span>{t('risk.unavailableOne')}</span> : null}
+          {first ? <span className="text-ink">{t('detail.firstFix', { fix: first.title, count: first.count })}</span> : null}
+        </> : undefined}
+        summary={<span className="flex flex-wrap items-center gap-x-2">
+          <span>{headerKind}</span>
+          {ip ? <><span aria-hidden className="text-faint">·</span><span className="font-mono text-meta">{ip}</span></> : null}
+          <span aria-hidden className="text-faint">·</span><span title={fmtDateTime(neverSeen(a) ? a.first_seen : a.last_seen)}>{seen}</span>
+        </span>}
+        actions={<>
+          {/* the device's CVEs a check can still read (maybe affected or older-build only): one AI check of them all; the button
+              hides itself when there are none */}
+          {findingsOn ? <CheckWithAiButton device={a.id} /> : null}
+          {first ? <Button variant="primary" onClick={() => openFinding(first.finding)}><Wrench />{t('detail.openFix')}</Button> : null}
+          {menu}
+        </>} />
       {a.is_box ? <BoxNotice assetId={a.id} /> : null}
       {/* #829: before the approval, since merging a new row into the known device answers its approval too */}
       <PossibleSameNotice me={{ id: a.id, name, approved: a.approved, ignored: a.ignored_at != null }} list={d.possible_same ?? []} onMerged={onMerged} />
       {a.ignored_at ? <IgnoredNotice d={d} /> : !a.approved ? <Approval d={d} /> : null}
-      {a.private_mac ? <div data-testid="private-mac-note"><InfoLine className="text-meta text-muted" topic={t('privateMac.note')} info={t('privateMac.noteInfo')}>{t('privateMac.note')}</InfoLine></div> : null}
       {declaredSoftwareOnly(a) ? <Notice tone="accent" title={t('declared.title')}>{t('declared.body')}</Notice> : null}
       <UncheckableNotice a={a} onAdd={() => setAdding(true)} />
-      <PageTabs label={t('detail.tabs.label')} tabs={[
-        { id: 'overview', label: t('detail.tabs.overview'), panel: (
-          <>
-            {summary ? <DeviceFindingsLine summary={summary} /> : null}
-            <DeviceIncidents id={a.id} />
-            <Section id="overview" title={t('detail.overview')}><Card><Overview d={d} /></Card></Section>
-            <AddressesSection deviceId={a.id} name={name} isBox={a.is_box} addresses={d.addresses ?? []} onMerge={() => setMerging(true)} />
-            {hasSourcesCard(a) ? <DeviceSources d={d} /> : null}
-            {/* "Last checks" (scanning) carries the check buttons; it reads the device from this page's own data */}
-            <Slot name="device.panels" props={{ assetId: a.id, asset: a }} />
-            <Section id="notes" title={t('notes.title')}><Notes key={a.notes ?? ''} d={d} /></Section>
-          </>
-        ) },
-        ...(findingsOn ? [{ id: 'findings', label: t('findings:device.tab'), badge: summary ? tabCount(summary.open, t('findings:device.tabCount')) : undefined, panel: <DeviceFindings assetId={a.id} summary={summary} /> }] : []),
-        { id: 'software', label: t('detail.tabs.software'), badge: tabCount(a.software.length, t('detail.tabs.softwareCount')), panel: (
-          <section id="software" aria-label={t('software.title')}>
-            <SoftwareList d={d} info={<><p>{t('software.description')}</p><p>{t('software.descriptionInfo')}</p></>}
-              listActions={<Button disabled={!can} title={needRole} onClick={() => setAdding(true)}><Plus />{t('software.add')}</Button>} />
-          </section>
-        ) },
-        { id: 'services', label: t('detail.tabs.services'), badge: tabCount(a.services.length, t('detail.tabs.servicesCount')), panel: (
-          <section id="services" aria-label={t('services.title')}><Services info={<><p>{t('services.description')}</p><p>{t('services.descriptionInfo')}</p><p>{t('services.descriptionInfo2')}</p></>} asset={a} list={a.services} by={a.is_box ? (/container-only/.test(a.model?.value ?? '') ? 'boxContainer' : 'box') : [...d.observations, ...a.software].some((x) => x.source === 'agent') ? 'agent' : a.fragile ? 'fragile' : 'scan'} /></section>
-        ) },
-        { id: 'observations', label: t('detail.tabs.observations'), panel: (
-          <section id="obs" aria-label={t('obs.title')}>
-            <Observations list={d.observations} info={<><p>{t('obs.description')}</p><p>{t('obs.descriptionInfo')}</p><p>{t('detail.meta')}</p></>} />
-          </section>
-        ) },
-      ]} />
-      {/* Ignore and Remove live in one place: a waiting device has them in its notice above, every other device here; the box has
-          neither (Vedette runs on it), so no menu that offers only a refusal */}
-      {(a.approved || a.ignored_at) && !a.is_box ? (
-        <div className="mt-8 flex justify-end">
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild><Button><MoreHorizontal />{t('detail.more')}</Button></DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem disabled={!admin} title={admin ? undefined : t('common:needRole', { role: t('common:role.admin') })} onSelect={() => setMerging(true)}><GitMerge />{t('merge.withMenu')}</DropdownMenuItem>
-              {a.approved && !a.ignored_at ? <DropdownMenuItem disabled={!can} onSelect={() => setIgn(true)}><EyeOff />{t('pending.ignore')}</DropdownMenuItem> : null}
-              <DropdownMenuItem disabled={!can} onSelect={() => setDel(true)}><Trash2 />{t('detail.delete')}</DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
-      ) : null}
+      <DeviceIncidents id={a.id} />
+      <div className="grid items-start gap-x-8 gap-y-8 xl:grid-cols-[minmax(0,1fr)_19rem]">
+        <div className="min-w-0"><PageTabs label={t('detail.tabs.label')} tabs={tabs} /></div>
+        <aside aria-label={t('detail.about')} className="grid min-w-0 gap-4">
+          <About d={d} />
+          <Notes key={a.notes ?? ''} d={d} />
+        </aside>
+      </div>
+      {findingsOn ? <FindingDrawer id={finding} onClose={() => openFinding(null)} /> : null}
       <AddDeviceDialog open={adding} onOpenChange={setAdding} deviceId={a.id} />
       {merging && admin && !a.is_box ? (
         <MergeFlow start={{ pickFor: { id: a.id, label: name, name: a.name, hostname: a.hostname, vendor: a.vendor, model: a.model, macs: (d.addresses ?? []).map((x) => x.mac).filter((x): x is string => !!x) },

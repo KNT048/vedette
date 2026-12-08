@@ -25,7 +25,7 @@ const gb = (n: number | null) => (n === null ? null : `${(Math.floor(n / 1e8) / 
 export function GreenboneSetting({ embedded = false }: { embedded?: boolean }) {
   const { t } = useTranslation('exposure')
   const q = useGreenbone()
-  // #850: on the OpenVAS engine card of Settings › Scanning the card's switch turns it on or off; this shows its state and needs only
+  // #850: on the OpenVAS engine card of Scans the card's switch turns it on or off; this shows its state and needs only
   if (embedded) return <QueryState query={q}>{(g) => <GreenboneBody g={g} embedded />}</QueryState>
   return (
     <Section id="greenbone" title={t('greenbone.title')} description={t('greenbone.description')} info={<>
@@ -53,10 +53,13 @@ function GreenboneBody({ g, embedded = false }: { g: Greenbone; embedded?: boole
   const Box = embedded ? 'div' : Panel
   return (
     <Box className={embedded ? 'grid max-w-3xl gap-4' : 'grid max-w-3xl gap-4 p-4'}>
+      {/* on the engine card of Scans, the card's own chip and reason already say the state: said once */}
+      {embedded ? null : (
       <p className="flex flex-wrap items-center gap-2 text-sm font-medium" role="status">
-        <Chip tone={STATE_TONE[g.state]}>{t(`greenbone.state.${g.state}`)}</Chip>
-        {g.state === 'loading' ? g.reason ?? t('greenbone.loading') : g.state === 'error' || g.state === 'unavailable' || g.state === 'waiting' || ((g.state === 'off' || g.state === 'starting') && g.reason) ? g.reason : t(`greenbone.stateText.${g.state}`)}
-      </p>
+          <Chip tone={STATE_TONE[g.state]}>{t(`greenbone.state.${g.state}`)}</Chip>
+          {g.state === 'loading' ? g.reason ?? t('greenbone.loading') : g.state === 'error' || g.state === 'unavailable' || g.state === 'waiting' || ((g.state === 'off' || g.state === 'starting') && g.reason) ? g.reason : t(`greenbone.stateText.${g.state}`)}
+        </p>
+      )}
       {/* a first start downloads the images and loads the feed: hours on a small box, so it says so while it starts or loads */}
       {g.state === 'starting' || g.state === 'loading' ? (
         <Notice tone="accent" role="note" className="mb-0" title={t('greenbone.waitTitle')}>

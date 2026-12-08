@@ -35,7 +35,7 @@ function When({ at, text }: { at: string; text: string }) {
 }
 
 /** The network scan's words while it is on and has read nothing from the device: when a device check reached it and found nothing,
- *  that check's time; else when its first check happens, from the scan window of Settings › Scanning, and why not when something
+ *  that check's time; else when its first check happens, from the scan window of Scans, and why not when something
  *  stops it. */
 function FirstCheckText({ d }: { d: DeviceDetail }) {
   const { t } = useTranslation('inventory')
@@ -60,12 +60,15 @@ function StateWords({ d, row }: { d: DeviceDetail; row: DeviceSourceRow }) {
   const { t } = useTranslation('inventory')
   if (row.source === 'scan' && row.state === 'waiting') return <FirstCheckText d={d} />
   // the one place that says why a device added by hand is not scanned: on the switch that turns it on
-  if (row.source === 'scan' && row.state === 'off' && d.asset.origin === 'manual') return <>{t('sources.state.offByHand')}</>
+  if (row.source === 'scan' && row.state === 'off' && d.asset.origin === 'manual') return <>{t('sources.state.offByHand')}<span className="text-faint"> · {t('sources.state.offByHandHint')}</span></>
   if (row.state === 'quiet') return <>{row.last_at ? t('sources.state.quiet', { when: fmtRelative(row.last_at) }) : t('sources.state.quietUnknown')}</>
   if (row.state === 'waiting') return <>{t(`sources.state.waiting.${row.source}`)}</>
   if (row.state === 'reporting' && row.agent && row.agent !== 'none') return <>{t('sources.state.reportingBy', { agent: t(`sources.agentKind.${row.agent}`) })}</>
   if (row.state === 'box') return <>{t(`sources.state.boxRow.${row.source}`)}</>
-  if (row.state === 'cert_changed' && row.refused) return <>{t('sources.state.certChangedSince', { when: fmtRelative(row.refused.since), count: row.refused.count })}</>
+  // a short state; why and what to do is its hover text
+  if (row.state === 'cert_changed') {
+    return <span title={row.refused ? t('sources.state.certChangedSince', { when: fmtRelative(row.refused.since), count: row.refused.count }) : t('sources.state.certChangedHint')}>{t('sources.state.cert_changed')}</span>
+  }
   return <>{t(`sources.state.${row.state}`)}</>
 }
 
@@ -80,7 +83,7 @@ function SourceSwitch({ d, row }: { d: DeviceDetail; row: DeviceSourceRow }) {
     onSuccess: () => toast.success(t(`sources.saved.${which}.${v ? 'on' : 'off'}`, { name })), onError: (e) => toast.error(errMsg(e)),
   })
   return (
-    <Switch id={`device-source-${which}`} aria-label={t(`sources.toggle.${which}`)} checked={row.switch === 'on'} disabled={!admin || set.isPending}
+    <Switch id={`device-source-${which}`} aria-label={t(`sources.toggle.${which}`)} checked={row.switch === 'on'} disabled={!admin} pending={set.isPending} failed={set.isError}
       title={admin ? t(`sources.meaning.${which}.${row.switch === 'on' ? 'on' : 'off'}`) : t('common:needRole', { role: t('common:role.admin') })} onCheckedChange={toggle} />
   )
 }

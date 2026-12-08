@@ -2,7 +2,11 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Pencil, SlidersHorizontal, Trash2 } from 'lucide-react'
+import { CirclePause, CirclePlay, MoreHorizontal, Pencil, SlidersHorizontal, Trash2 } from 'lucide-react'
+import { toast } from 'sonner'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { Tag } from '@/components/common/Tag'
+import { fmtDate } from '@/lib/format'
 import { Breadcrumbs } from '@/components/common/Breadcrumbs'
 import { PageHeader, Section } from '@/components/common/PageHeader'
 import { PageTabs } from '@/components/common/PageFrame'
@@ -11,20 +15,19 @@ import { Chip } from '@/components/common/StatusChip'
 import { ScheduleEditor } from '@/components/schedule/ScheduleEditor'
 import { Button } from '@/components/ui/button'
 import { useCan } from '@/lib/session'
-import { isLive, useNode, useTree } from './api'
+import { isLive, useEditNode, useNode, useTree } from './api'
 import { AnchorRedirect, ScrollToHash } from './anchors'
 import { CommitmentPanel } from './CommitmentPanel'
 import { InfoLine } from '@/components/common/InfoLine'
 import { IssuesPanel } from './IssuesPanel'
 import { NamesPanel } from './NamesPanel'
 import { boxIp, needsProof } from './node'
-import { ProofChip } from './NodeParts'
 import { ProofPanel } from './ProofPanel'
 import { ScanBar, ScanButton, useScanFlow } from './ScanBar'
 import { ScansPanel } from './ScansPanel'
 import { ServicesPanel } from './ServicesPanel'
 import { DeepSettingsDialog } from './DeepSettingsDialog'
-import { DeleteTargetDialog, EditTargetDialog, ScanToggle } from './TargetDialogs'
+import { DeleteTargetDialog, EditTargetDialog } from './TargetDialogs'
 import { TermsPanel } from './TermsPanel'
 import type { TargetNode } from './types'
 
@@ -86,27 +89,42 @@ function TargetView({ node }: { node: TargetNode }) {
   const flow = useScanFlow(node)
   const needAdmin = admin ? undefined : t('common:needRole', { role: t('common:role.admin') })
   const c = node.counts
-  const title = !node.enabled ? t('target.title.off', { value: node.value })
-    : needsProof(node) ? t('target.title.proof', { value: node.value })
-    : c.issues > 0 ? t('target.title.issues', { value: node.value, count: c.issues })
-    : c.services > 0 ? t('target.title.services', { value: node.value, count: c.services })
-    : node.last_scan ? t('target.title.clean', { value: node.value }) : t('target.title.ready', { value: node.value })
   const domain = node.kind === 'domain'
   const live = isLive(node.last_scan)
+  const edit = useEditNode(node.id)
+  const p = node.proof
+  const proven = p.state === 'proven' || p.state === 'covered'
+  // One status in the header: off, or whether ownership is proven (the gate of every scan); its detail is the first part of the line under it
+  const status = !node.enabled ? <Tag>{t('tree.off')}</Tag> : <Chip tone={proven ? 'ok' : 'warn'}>{t(proven ? 'proof.state.proven' : 'proof.state.notProven')}</Chip>
+  const proofLine = p.state === 'covered' && p.covered_by
+    ? <span>{t('proof.coveredByLong')} <Link className="link" to={`/exposure/${encodeURIComponent(p.covered_by.id)}`}>{p.covered_by.value}</Link></span>
+    : p.expires_at ? <span>{t(proven ? 'proof.until' : 'proof.expiredOn', { date: fmtDate(p.expires_at) })}</span> : null
+  const parts = [
+    proofLine,
+    proven && p.last_check && !p.last_check.ok ? <span className="text-warn">{t('proof.checkFailed')}</span> : null,
+    parent && p.state !== 'covered' ? <span>{t('target.under')} <Link className="link" to={`/exposure/${encodeURIComponent(parent.id)}`}>{parent.value}</Link></span> : null,
+    node.scope_mode ? <span>{t(`scope.short.${node.scope_mode}`)}</span> : null,
+  ].filter(Boolean)
+  const toggle = (enabled: boolean) => edit.mutate({ enabled }, { onSuccess: () => toast.success(t('edit.toast', { value: node.value })), onError: (er) => toast.error(er instanceof Error ? er.message : String(er)) })
   return (
     <>
-      <PageHeader breadcrumbs={[{ label: t('common:shell.exposure'), to: '/exposure' }]} title={<span className="[overflow-wrap:anywhere]">{title}</span>} stories={['S-EXP-1']}
-        meta={<span className="flex flex-wrap items-center gap-2">
-          <ProofChip node={node} />
-          {parent ? <span className="text-meta">{t('target.under')} <Link className="text-accent underline-offset-4 hover:underline" to={`/exposure/${encodeURIComponent(parent.id)}`}>{parent.value}</Link></span> : null}
-          {node.scope_mode ? <span className="text-meta text-muted">{t(`scope.short.${node.scope_mode}`)}</span> : null}
-          {!node.enabled ? <Chip tone="off">{t('tree.off')}</Chip> : null}
-        </span>}
+      <PageHeader breadcrumbs={[{ label: t('common:shell.exposure'), to: '/exposure' }]} title={<span className="[overflow-wrap:anywhere]">{node.value}</span>} stories={['S-EXP-1']}
+        titleAction={<span className="ml-2 inline-flex">{status}</span>}
+        summary={parts.length ? <span className="flex flex-wrap items-center gap-x-2 gap-y-1">{parts.map((x, i) => <span key={i} className="inline-flex items-center gap-2">{i ? <span aria-hidden className="text-faint">·</span> : null}{x}</span>)}</span> : undefined}
         actions={<>
           <ScanButton node={node} flow={flow} />
-          <Button onClick={() => flow.setSettingsOpen(true)}><SlidersHorizontal />{t('deepSettings.button')}</Button>
-          {domain ? <Button onClick={() => setEditing(true)} disabled={!admin} title={needAdmin}><Pencil />{t('edit.button')}</Button> : <ScanToggle node={node} disabled={!admin} title={needAdmin} />}
-          <Button onClick={() => setDeleting(true)} disabled={!admin} title={needAdmin}><Trash2 />{t('delete.button')}</Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild><Button size="icon" aria-label={t('target.more')} title={t('target.more')} busy={edit.isPending} busyLabel={t('common:busy.saving')}><MoreHorizontal /></Button></DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onSelect={() => flow.setSettingsOpen(true)}><SlidersHorizontal />{t('deepSettings.button')}</DropdownMenuItem>
+              {domain ? <DropdownMenuItem disabled={!admin} title={needAdmin} onSelect={() => setEditing(true)}><Pencil />{t('edit.button')}</DropdownMenuItem> // busy-guard: the More button above shows the wait while the target turns on or off
+                : <DropdownMenuItem disabled={!admin || edit.isPending} title={needAdmin ?? (node.enabled ? t('edit.enabledOn') : t('edit.enabledOff'))} onSelect={() => toggle(!node.enabled)}>
+                  {node.enabled ? <CirclePause /> : <CirclePlay />}{node.enabled ? t('edit.turnOff') : t('edit.turnOn')}
+                </DropdownMenuItem>}
+              <DropdownMenuSeparator />
+              <DropdownMenuItem danger disabled={!admin} title={needAdmin} onSelect={() => setDeleting(true)}><Trash2 />{t('delete.button')}</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </>} />
       <ScanBar node={node} flow={flow} />
       <AnchorRedirect map={ANCHOR_TAB} />
@@ -115,7 +133,7 @@ function TargetView({ node }: { node: TargetNode }) {
         { id: 'issues', label: t('tabs.issues'), badge: c.issues > 0 ? { count: c.issues, label: t('tabs.issuesCount'), tone: 'off' as const } : undefined, panel: <IssuesPanel node={node} /> },
         { id: 'services', label: t('tabs.services'), badge: c.services > 0 ? { count: c.services, label: t('tabs.servicesCount'), tone: 'off' as const } : undefined, panel: <ServicesPanel node={node} gateway={boxIp(node) ? tree.data?.gateway ?? null : null} /> },
         ...(domain ? [{ id: 'names', label: t('tabs.names'), panel: <NamesPanel node={node} onEdit={() => setEditing(true)} /> }] : []),
-        { id: 'scans', label: live ? t('tabs.scanning') : t('tabs.scans'), highlight: live, panel: <><ScanSchedule node={node} /><ScansPanel node={node} /></> },
+        { id: 'scans', label: live ? t('tabs.scanning') : t('tabs.scans'), highlight: live, panel: <div className="grid gap-6"><ScanSchedule node={node} /><ScansPanel node={node} /></div> },
         { id: 'ownership', label: t('tabs.ownership'), badge: needsProof(node) ? { count: 1, label: t('tabs.needsYou') } : undefined, panel: <>
           <Section id="step-verify" label={t('proof.title')} description={t(`proof.description.${domain ? 'domain' : boxIp(node) ? 'boxIp' : 'ip'}`)} info={t(`proof.descriptionInfo.${domain ? 'domain' : boxIp(node) ? 'boxIp' : 'ip'}`)}>
             <ProofPanel node={node} />

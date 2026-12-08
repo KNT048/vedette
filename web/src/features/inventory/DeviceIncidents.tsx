@@ -14,7 +14,7 @@ import { useModuleEnabled } from '@/lib/modules'
 import { IncidentStatusChip, kindKey } from '@/features/notify/shared'
 import type { Incident, IncidentsResponse } from '@/features/notify/types'
 
-const link = 'text-accent underline-offset-4 hover:underline'
+const link = 'link'
 const rank = (i: Incident) => ['info', 'low', 'medium', 'high', 'critical'].indexOf(i.severity)
 
 /** The open incidents (new or acknowledged) that name device `id`, the most severe first, then the one seen last. */

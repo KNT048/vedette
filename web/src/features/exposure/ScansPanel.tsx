@@ -8,7 +8,7 @@ import { runHref } from './node'
 import { RunState } from './NodeParts'
 import type { Scan, TargetNode } from './types'
 
-const link = 'text-accent underline-offset-4 hover:underline'
+const link = 'font-medium tabular-nums text-ink no-underline underline-offset-4 hover:underline'
 
 /** The runs of this target, newest first: who or what started each, how deep, how it ended and what it changed. A scan's report, steps
  *  and log are on its run page: a click on its row opens it (#1516). */
@@ -28,7 +28,8 @@ function ScansTable({ node, scans }: { node: TargetNode; scans: Scan[] }) {
       return <span className="grid gap-0.5"><Link className={link} to={runHref(s.run_id)}>{fmtDateTime(when(s))}</Link>{s.ended_at && s.started_at ? <span className="text-caption text-muted">{t('scans.ended', { end: fmtEnd(s.started_at, s.ended_at) })}</span> : null}</span>
     } },
     { id: 'trigger', header: t('scans.col.trigger'), accessorFn: (s) => s.trigger, cell: ({ row }) => <span className="text-meta">{row.original.trigger === 'manual' ? t('scans.by', { who: row.original.requested_by }) : t(`scans.trigger.${row.original.trigger}`)}</span> },
-    { id: 'mode', header: t('scans.col.mode'), accessorFn: (s) => s.mode, cell: ({ row }) => <span className="text-meta">{t(`run.mode.${row.original.mode}`)}</span> },
+    // the depth only when the runs differ in it (every scan of a proven target is a deep scan): no column that repeats one word
+    ...(new Set(scans.map((s) => s.mode)).size > 1 ? [{ id: 'mode', header: t('scans.col.mode'), accessorFn: (s: Scan) => s.mode, cell: ({ row }: { row: { original: Scan } }) => <span className="text-meta">{t(`run.mode.${row.original.mode}`)}</span> } satisfies ColumnDef<Scan>] : []),
     { id: 'status', header: t('scans.col.status'), accessorFn: (s) => s.status, cell: ({ row }) => <RunState scan={row.original} /> },
     { id: 'result', header: t('scans.col.result'), enableSorting: false, cell: ({ row }) => <Result s={row.original} /> },
   ]

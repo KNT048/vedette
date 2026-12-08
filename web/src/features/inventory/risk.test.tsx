@@ -54,7 +54,9 @@ describe('inventory: risk marker', () => {
     const marker = await waitFor(() => within(table).getAllByRole('link', { name: new RegExp(`^${red.risk!.count} exploited: open its findings`) }).find((a) => a.getAttribute('href') === `/devices/${red.id}?tab=findings&status=exploited`)!, T)
     expect(marker).toHaveTextContent(`${red.risk!.count} exploited`)
     await expectNoA11yViolations()
-    // sort: worst first on the first click
+    // sorted worst first by default; a click turns the order round, a second click puts the worst first again
+    await waitFor(() => expect(within(within(table).getAllByRole('row')[1]!).getByRole('link', { name: /^\d+ (under attack|exploited): / })).toBeInTheDocument(), T)
+    await user.click(within(table).getByRole('button', { name: /Risk/ }))
     await user.click(within(table).getByRole('button', { name: /Risk/ }))
     await waitFor(() => expect(within(within(table).getAllByRole('row')[1]!).getByRole('link', { name: /^\d+ (under attack|exploited): / })).toBeInTheDocument(), T)
     // the Exploited chip keeps the red devices only
@@ -67,7 +69,7 @@ describe('inventory: risk marker', () => {
     const red = list.find((d) => d.risk?.code === 'exploited')!
     const first = renderApp(`/devices/${red.id}`)
     const title = (await screen.findByRole('heading', { level: 1 }, T)).closest('header') ?? document.body
-    expect(await within(title as HTMLElement).findByRole('link', { name: /exploited/ }, T)).toHaveAttribute('href', `/devices/${red.id}?tab=findings&status=exploited`)
+    expect(await within(title as HTMLElement).findByRole('link', { name: /exploited/i }, T)).toHaveAttribute('href', `/devices/${red.id}?tab=findings&status=exploited`)
     first.unmount()
     // clean on both reads: no marker, and no card of the findings model (no open finding) and no question
     const cards = (await get('/findings/devices?limit=100')).json.items as { device: { id: string } }[]
@@ -76,7 +78,7 @@ describe('inventory: risk marker', () => {
     const clean = list.find((d) => !d.risk && !d.is_box && !busy.has(d.id))!
     renderApp(`/devices/${clean.id}`)
     await screen.findByRole('heading', { level: 1 }, T)
-    expect(screen.queryByRole('link', { name: /open its findings|exploited$|^Update recommended/ })).toBeNull()
+    expect(screen.queryByRole('link', { name: /open its findings|exploited$|^No known exploit/ })).toBeNull()
   })
 
   it('the CSV export has a risk column in the marker\'s words', async () => {
@@ -99,6 +101,6 @@ describe('inventory: risk marker', () => {
     renderApp('/devices')
     expect(await screen.findByText(/^Risk marks could not be read just now/, undefined, T)).toBeInTheDocument()
     const table = await screen.findByRole('table', { name: 'Device list' }, T)
-    expect(within(table).queryByRole('link', { name: /exploited: |Update recommended: / })).toBeNull()
+    expect(within(table).queryByRole('link', { name: /exploited: |No known exploit: / })).toBeNull()
   })
 })

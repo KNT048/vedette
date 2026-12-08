@@ -19,7 +19,7 @@ import { DownloadButton } from '@/components/common/DownloadButton'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
-import { fmtDateTime, fmtRelative } from '@/lib/format'
+import { fmtDate, fmtDateTime, fmtRelative } from '@/lib/format'
 import { useCan } from '@/lib/session'
 import { cn } from '@/lib/utils'
 import { categoryLabel, categoryOf, kindLabel } from '@/lib/deviceTypes'
@@ -73,7 +73,11 @@ function hardwareLine(d: DeviceRow) {
 /** Under the name: maker and model on one line cut with an ellipsis, then the OS. The OS or firmware version decides the CVE match, so it
  *  is never the part cut: it wraps in full ("Windows Server 2025 Standard Evaluation 10.0.26100.1742"). The whole text is also the title. */
 function HardwareLine({ d }: { d: DeviceRow }) {
-  const hw = hardwareLine(d)
+  // a name that already says the maker and model ("Juniper Networks EX4200-48T") is not repeated under it; the OS still is
+  const name = nameOf(d, kindLabel(d.kind)).toLowerCase()
+  const full = hardwareLine(d)
+  const model = d.model?.value ?? ''
+  const hw = full && (name.includes(full.toLowerCase()) || (model.length > 3 && name.includes(model.toLowerCase()))) ? '' : full
   const os = d.os?.value ?? ''
   if (!hw && !os) return null
   return (
@@ -85,28 +89,31 @@ function HardwareLine({ d }: { d: DeviceRow }) {
 }
 
 const FEED_ORDER = ['osquery', 'wazuh', 'snmp', 'scan', 'passive', 'manual'] as const
-/** Sources cell (#849): which feeds report on the device, in the order they win (agent, SNMP, scan, passive), and "low confidence"
- *  when the weakest value is a guess. The device page has every value with its own source and confidence. */
-function SourcesCell({ d, compact }: { d: DeviceRow; compact?: boolean }) {
+/** Sources cell (#849): which feeds report on the device, in words, in the order they win (agent, SNMP, scan, passive), and "low
+ *  confidence" when the weakest value is a guess. The whole list, never "+2": a desktop row has the room (it is the column that
+ *  takes the width left), and a cut list hides the one source the reader looks for. The device page has every value with its source. */
+function SourcesCell({ d }: { d: DeviceRow }) {
   const { t } = useTranslation('inventory')
   const feeds = feedsOfRow(d)
   const list = FEED_ORDER.filter((f) => feeds.has(f)).map((f) => t(`search.short.${f}`))
-  if (!list.length) return <span className="text-muted">–</span>
+  if (!list.length) return <span className="text-faint">–</span>
   const low = (d.summary?.confidence ?? 1) < 0.5
-  const lowNote = low ? <span className="text-warn"> {t('search.lowConfidence')}</span> : null
-  if (!compact || list.length === 1) return <span className="whitespace-nowrap text-meta text-muted">{list.join(', ')}{lowNote}</span>
-  // One line on a desktop row (#849 review): the source that wins and "+2" for the eye; the whole list is read out (sr-only), the mouse
-  // gets it in a tooltip that does not repeat it to a screen reader (describe={false}); no extra Tab stop. The device page has each value.
-  const all = list.join(', ')
+  // whole words, wrapping between sources (never inside one) when the column is narrow: a source is never cut
   return (
-    <span className="whitespace-nowrap text-meta text-muted">
-      <Tooltip content={all} side="top" describe={false}>
-        <span aria-hidden className="inline-flex items-center gap-1"><span>{list[0]}</span><span className="tabular-nums">{`+${list.length - 1}`}</span></span>
-      </Tooltip>
-      <span className="sr-only">{all}</span>{lowNote}
+    <span className="block text-meta text-muted">
+      {list.map((x, i) => <span key={x} className="whitespace-nowrap">{x}{i < list.length - 1 ? ', ' : ''}{i < list.length - 1 ? <wbr /> : null}</span>)}
+      {/* the space sits outside the note, so the note can start a new line; the note itself wraps too */}
+      {low ? <>{' '}<span className="text-warn">{t('search.lowConfidence')}</span></> : null}
     </span>
   )
 }
+
+/** Within this long, a device counts as seen now: its row says nothing (the page's summary counts them), so a list of devices that
+ *  are all on the network does not repeat "now" on every row. */
+const RECENT_MS = 3_600_000
+const recentlySeen = (d: DeviceRow, now: number) => !neverSeen(d) && now - new Date(d.last_seen).getTime() < RECENT_MS
+
+const olderThanTwoWeeks = (iso: string, now: number) => now - new Date(iso).getTime() > 14 * 86_400_000
 
 /** "5 min. ago": the short relative time of a dense row; the exact time is in the title. */
 function shortAgo(iso: string, now: number, locale: string) {
@@ -128,9 +135,10 @@ function LastSeen({ d, now }: { d: DeviceRow; now?: number }) {
       ? <span>{t('col.neverSeenAdded', { when: fmtRelative(d.first_seen) })}</span>
       : <span className="whitespace-nowrap text-meta text-muted" title={t('col.neverSeenTitle', { when: fmtDateTime(d.first_seen) })}>{t('col.neverSeen')}</span>
   }
+  if (now !== undefined && recentlySeen(d, now)) return <span className="sr-only">{t('col.recent')}</span>
   return now === undefined
     ? <time dateTime={d.last_seen}>{fmtRelative(d.last_seen)}</time>
-    : <time className="whitespace-nowrap text-meta text-muted" dateTime={d.last_seen} title={fmtDateTime(d.last_seen)}>{shortAgo(d.last_seen, now, i18n.language || 'en')}</time>
+    : <time className="whitespace-nowrap text-meta text-muted tabular-nums" dateTime={d.last_seen} title={fmtDateTime(d.last_seen)}>{olderThanTwoWeeks(d.last_seen, now) ? fmtDate(d.last_seen) : shortAgo(d.last_seen, now, i18n.language || 'en')}</time>
 }
 
 /** `dense` (a desktop row, one line): no ⓘ; the explanation is read out with the chip (sr-only) and shown to the mouse in a Tooltip that
@@ -176,7 +184,7 @@ type Query = ReturnType<typeof useDeviceQuery>
 
 /** The search box of both lists. */
 /** What Body puts in the toolbar of both lists: the count line and the page's buttons. */
-type Bar = { all: number; pending: number; actions: React.ReactNode }
+type Bar = { all: number; pending: number; recent: number; actions: React.ReactNode }
 
 /** `count` false: the list under it draws its own count line (To review: "2 new devices not added yet"). */
 function DeviceSearch({ rows, top, now, query, same, bar, shown, count: withCount = true }: { rows: DeviceRow[]; top: SoftwareName[]; now: number; query: Query; same: SameIds; bar: Bar; shown: number; count?: boolean }) {
@@ -206,7 +214,8 @@ function CountLine({ q, shown, total, bar }: { q: string; shown: number; total: 
   const { t } = useTranslation('inventory')
   const text = q.trim()
     ? [t('search.shownOf', { shown, count: total }), bar.pending > 0 ? t('search.pending', { count: bar.pending }) : ''].filter(Boolean).join(' · ')
-    : bar.pending > 0 ? t('list.title', { count: bar.all, pending: bar.pending }) : t('list.titleAllApproved', { count: bar.all })
+    : [bar.pending > 0 ? t('list.title', { count: bar.all, pending: bar.pending }) : t('list.titleAllApproved', { count: bar.all }),
+        bar.recent > 0 ? t('list.recent', { count: bar.recent }) : ''].filter(Boolean).join(' · ')
   return <ListSummary id="devices">{text}</ListSummary>
 }
 
@@ -262,6 +271,7 @@ function DevicesList({ rows, top, now, query, same, bar }: { rows: DeviceRow[]; 
   const rowMenu = (d: DeviceRow) => (admin && !d.is_box ? <RowMenu d={d} suggested={same.suggested.get(d.id) ?? []} onMerge={setMerging} /> : null)
   const dash = <span className="text-muted">–</span>
   const nameLink = (d: DeviceRow, cls = '') => <RowTitle to={`/devices/${d.id}`} className={cls}>{nameOf(d, kindLabel(d.kind))}</RowTitle>
+  const stale = rows.some((d) => !recentlySeen(d, now))
   const columns: ColumnDef<DeviceRow>[] = [
     ...(selecting ? [{
       id: 'select', enableSorting: false,
@@ -269,12 +279,13 @@ function DevicesList({ rows, top, now, query, same, bar }: { rows: DeviceRow[]; 
       cell: ({ row }) => <span onClick={(e) => e.stopPropagation()}><Checkbox aria-label={t('select.one', { name: nameOf(row.original, kindLabel(row.original.kind)) })} checked={sel.has(row.original.id)} onCheckedChange={(v) => ops.toggle(row.original.id, v === true)} /></span>,
     } satisfies ColumnDef<DeviceRow>] : []),
     // One cell for the name and what the device is: the name (cut with an ellipsis, in full on hover), and under it maker, model and OS.
-    // The cell takes the width the other columns leave (min-w-0: its text never widens the table), so the list fits a laptop window.
+    // It has a fixed width, so the risk marker sits right after the name; the Sources column takes the width left. The width steps
+    // with the window so a 1280 px laptop (sidebar open) fits the whole table without sideways scroll.
     { id: 'name', header: t('col.name'), accessorFn: (d) => nameOf(d, kindLabel(d.kind)), cell: ({ row }) => {
       const d = row.original
       const name = nameOf(d, kindLabel(d.kind))
       return (
-        <div className="min-w-0">
+        <div className="w-52 min-w-0 lg:w-56 min-[1360px]:w-64 2xl:w-72">
           <div className="flex items-center gap-x-2">
             <RowTitle to={`/devices/${d.id}`} title={name} className="min-w-0 truncate">{name}</RowTitle>
             <NameChips d={d} dense /><SameChip id={d.id} others={same.others.get(d.id) ?? []} />
@@ -284,7 +295,7 @@ function DevicesList({ rows, top, now, query, same, bar }: { rows: DeviceRow[]; 
       )
     } },
     // The risk marker, sortable (worst first on the first click); empty for a clean device
-    { id: 'risk', header: t('risk.column'), sortDescFirst: true, accessorFn: (d) => riskRank(d.risk), cell: ({ row }) => <RiskMarker id={row.original.id} risk={row.original.risk} /> },
+    { id: 'risk', header: t('risk.column'), sortDescFirst: true, accessorFn: (d) => riskRank(d.risk), cell: ({ row }) => row.original.risk ? <RiskMarker id={row.original.id} risk={row.original.risk} /> : <span className="text-faint" aria-label={t('risk.none')}>–</span> },
     { id: 'ip', header: t('col.ip'), accessorFn: (d) => d.ip, cell: ({ row }) => <span className="whitespace-nowrap tabular-nums">{row.original.ip}</span> },
     { id: 'kind', header: t('col.kind'), accessorFn: (d) => { const k = shownKind(d).kind; return `${kindLabel(k)} ${categoryLabel(categoryOf(k))}` }, cell: ({ row }) => <TypeCell d={row.original} dense /> },
     // M2: with software: in the search the list answers "which devices run it, at which version" (the old Software tab), as runZero does.
@@ -302,16 +313,17 @@ function DevicesList({ rows, top, now, query, same, bar }: { rows: DeviceRow[]; 
         )
       },
     } satisfies ColumnDef<DeviceRow>] : []),
-    { id: 'source', header: t('col.sources'), accessorFn: (d) => FEED_ORDER.filter((f) => feedsOfRow(d).has(f)).join(' '), cell: ({ row }) => <SourcesCell d={row.original} compact /> },
-    // a hand-added device no report has seen sorts as the oldest and reads Never, its added time in the tooltip
-    { id: 'seen', header: t('col.lastSeen'), accessorFn: (d) => (neverSeen(d) ? 0 : new Date(d.last_seen).getTime()), cell: ({ row }) => <LastSeen d={row.original} now={now} /> },
+    { id: 'source', header: t('col.sources'), accessorFn: (d) => FEED_ORDER.filter((f) => feedsOfRow(d).has(f)).join(' '), cell: ({ row }) => <SourcesCell d={row.original} /> },
+    // a hand-added device no report has seen sorts as the oldest and reads Never, its added time in the tooltip; a device seen in the
+    // last hour says nothing, and while every device is, the column is not there (the page's summary counts them)
+    ...(stale ? [{ id: 'seen', header: t('col.lastSeen'), accessorFn: (d: DeviceRow) => (neverSeen(d) ? 0 : new Date(d.last_seen).getTime()), cell: ({ row }: { row: { original: DeviceRow } }) => <LastSeen d={row.original} now={now} /> } satisfies ColumnDef<DeviceRow>] : []),
     ...(admin ? [{ id: 'actions', enableSorting: false, header: () => <span className="sr-only">{t('software.actions')}</span>, cell: ({ row }: { row: { original: DeviceRow } }) => rowMenu(row.original) } satisfies ColumnDef<DeviceRow>] : []),
   ]
   return (
     <section aria-label={t('tabs.devices')} className="grid min-w-0 gap-3">
       <DeviceSearch rows={rows} top={top} now={now} query={query} same={same.ids} shown={shown.length}
         bar={{ ...bar, actions: <>{selecting ? <>{admin ? <MergeSelected rows={rows} sel={sel} onMerge={setMerging} /> : null}<Slot name={DEVICES_ACTIONS_SLOT} props={{ selectedIds: [...sel], selected: rows.filter((d) => sel.has(d.id)), clearSelection: ops.clear }} /></> : null}{bar.actions}</> }} />
-      <DataTable caption={t('table.caption')} data={shown} columns={columns} initialSort={[{ id: 'seen', desc: true }]} fillColumn="name"
+      <DataTable caption={t('table.caption')} data={shown} columns={columns} initialSort={[{ id: 'risk', desc: true }]} fillColumn="source"
         search={false} urlKey="devices" resetPageOn={deferred}
         onRowClick={(d) => void navigate(`/devices/${d.id}`)}
         empty={t('table.emptyApproved')} filtered={!!q} onClearFilters={clear}
@@ -319,16 +331,16 @@ function DevicesList({ rows, top, now, query, same, bar }: { rows: DeviceRow[]; 
         mobileRow={(d) => {
           const hw = [d.vendor?.value, d.model?.value].filter(Boolean).join(' ')
           return (
-            <div className="grid gap-1.5">
+            <div className="flex items-start gap-2">
+            {selecting ? <span className="pt-0.5"><Checkbox aria-label={t('select.one', { name: nameOf(d, kindLabel(d.kind)) })} checked={sel.has(d.id)} onCheckedChange={(v) => ops.toggle(d.id, v === true)} /></span> : null}
+            <div className="grid min-w-0 flex-1 gap-1.5">
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                {selecting ? <Checkbox aria-label={t('select.one', { name: nameOf(d, kindLabel(d.kind)) })} checked={sel.has(d.id)} onCheckedChange={(v) => ops.toggle(d.id, v === true)} /> : null}
                 {nameLink(d, 'min-w-0 [overflow-wrap:anywhere]')}
                 <RiskMarker id={d.id} risk={d.risk} />
-                <NameChips d={d} />
-                <span className="ml-auto">{rowMenu(d)}</span>
+                <NameChips d={d} dense />
               </div>
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-meta text-muted">
-                <TypeCell d={d} />
+                <TypeCell d={d} dense />
                 {d.ip && d.ip !== '—' ? <span className="tabular-nums">{d.ip}</span> : null}
                 {hw ? <span className="min-w-0 [overflow-wrap:anywhere]">{hw}</span> : null}
               </div>
@@ -337,10 +349,9 @@ function DevicesList({ rows, top, now, query, same, bar }: { rows: DeviceRow[]; 
                 const m = matchSoftware(d, swWanted, matches)
                 return m.length ? <p className="text-meta">{m.map((x) => `${x.display} ${x.version ?? t('software.noVersion')}`).join(', ')}</p> : null
               })() : null}
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-muted">
-                <SourcesCell d={d} />
-                <LastSeen d={d} />
-              </div>
+              {recentlySeen(d, now) ? null : <p className="text-caption text-muted"><LastSeen d={d} /></p>}
+            </div>
+            {rowMenu(d)}
             </div>
           )
         }} />
@@ -436,7 +447,7 @@ function NoDevices({ boxOnly, canOp, canAdmin, needRole, onAdd }: { boxOnly: boo
   const kind = ranges === 'saved' ? 'Watching' : ranges === 'none' ? '' : 'Neutral'
   const body = (boxOnly ? 'empty.bodyBoxOnly' : 'empty.body') + kind
   return (
-    <EmptyState art={boxOnly ? undefined : 'no-devices'} title={boxOnly ? t('empty.titleBoxOnly') : t('empty.title')} info={t('empty.info')} action={<div className="flex flex-wrap gap-2"><Button variant="primary" disabled={!canOp} title={needRole} onClick={() => onAdd('manual')}>{t('add.open')}</Button><Button disabled={!canOp} title={needRole} onClick={() => onAdd('csv')}>{t('import.open')}</Button>{ranges === 'none' ? <Link to="/settings/scanning?tab=safety#range-input" className={cn(buttonVariants({ variant: 'secondary' }))}>{t('empty.range')}</Link> : null}</div>}>{t(body)}</EmptyState>
+    <EmptyState art={boxOnly ? undefined : 'no-devices'} title={boxOnly ? t('empty.titleBoxOnly') : t('empty.title')} info={t('empty.info')} action={<div className="flex flex-wrap gap-2"><Button variant="primary" disabled={!canOp} title={needRole} onClick={() => onAdd('manual')}>{t('add.open')}</Button><Button disabled={!canOp} title={needRole} onClick={() => onAdd('csv')}>{t('import.open')}</Button>{ranges === 'none' ? <Link to="/scans?tab=policy#range-input" className={cn(buttonVariants({ variant: 'secondary' }))}>{t('empty.range')}</Link> : null}</div>}>{t(body)}</EmptyState>
   )
 }
 
@@ -466,33 +477,33 @@ function Body() {
   const declaredLine = lists.declared > 0 ? (
     <p className="mt-4 text-meta text-muted">
       {t('declaredPage.elsewhere', { count: lists.declared })}{' '}
-      <Link to="/settings/declared-software" className="text-accent underline-offset-4 hover:underline">{t('declaredPage.open')}</Link>
+      <Link to="/settings/declared-software" className="link">{t('declaredPage.open')}</Link>
     </p>
   ) : null
   const pending = lists.pending.length
-  // The title names the page; "12 devices, 2 not yet approved" is the small line of the toolbar over the list
-  // Export, Settings and Add live in the list's toolbar; with no list yet (loading, no devices) the header keeps Settings and Add.
-  const buttons = (withExport: boolean) => (
+  // The title names the page; "12 devices, 2 not yet approved" is the small line of the toolbar over the list.
+  // Export, Sensor and agents and Add act on the page: they sit in its header; the toolbar keeps what acts on the selection.
+  const buttons = (
     <>
       {/* Nothing to export before the first device */}
-      {withExport && all > 0 ? <DownloadButton variant="ghost" path="/inventory/export.csv" filename="vedette-devices.csv" onError={(e) => toast.error(errMsg(e))}><Download />{t('export')}</DownloadButton> : null}
-      {canAdmin ? <Link to="/devices/setup" title={t('setup.linkLabel')} className={cn(buttonVariants({ variant: 'ghost' }))}><Settings2 />{t('setup.title')}</Link> : null}
+      {all > 0 ? <DownloadButton variant="ghost" path="/inventory/export.csv" filename="vedette-devices.csv" onError={(e) => toast.error(errMsg(e))} aria-label={t('export')}><Download /><span className="max-sm:hidden">{t('export')}</span></DownloadButton> : null}
+      {canAdmin ? <Link to="/devices/setup" title={t('setup.linkLabel')} aria-label={t('setup.title')} className={cn(buttonVariants({ variant: 'ghost' }))}><Settings2 /><span className="max-sm:hidden">{t('setup.title')}</span></Link> : null}
       <Button variant="primary" disabled={!canOp} title={needRole} onClick={() => setAdd('manual')}><Plus />{t('add.open')}</Button>
     </>
   )
-  const bar: Bar = { all, pending, actions: buttons(true) }
+  const now = q.dataUpdatedAt
+  const bar: Bar = { all, pending, recent: lists.approved.filter((d) => recentlySeen(d, now)).length, actions: null }
 
   return (
     <>
       <PageHeader title={t('common:shell.devices')} stories={['S-INV-1', 'S-INV-2', 'S-INV-3', 'S-INV-4']}
         info={<><p>{t('list.meta')}</p><p>{t('list.metaInfo')}</p></>}
-        actions={all === 0 ? buttons(false) : undefined} />
+        actions={buttons} />
       {/* what the box changed by itself in SNMP settings, for an admin, until dismissed */}
       <SnmpNotices />
       <QueryState query={q}>
         {(d) => {
           if (all === 0) return <><NoDevices boxOnly={false} canOp={canOp} canAdmin={canAdmin} needRole={needRole} onAdd={setAdd} />{declaredLine}</>
-          const now = q.dataUpdatedAt
           return (
             <>
               {all === 1 && lists.approved[0]?.is_box ? (

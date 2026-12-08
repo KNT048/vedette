@@ -164,7 +164,7 @@ function settledRun(): ScanRun | null {
   return next
 }
 
-/** #850, for the scan module's engine list (Settings › Scanning): the exposure scan that runs now or ran last, and OpenVAS's state and switch. */
+/** #850, for the scan module's engine list (Scans): the exposure scan that runs now or ran last, and OpenVAS's state and switch. */
 export const exposureMockRun = () => settledRun()
 /** An administrator's choice, for tests that start from OpenVAS turned off (the default is on, waiting for the first proven target). */
 export const greenboneChoiceStore = greenbone

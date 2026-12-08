@@ -483,7 +483,7 @@ describe('exposure: optional deep scan with Greenbone (S-EXP-2, INV-25)', () => 
     renderApp('/exposure?tab=settings')
     let s = await section()
     expect(await within(s).findByText(waiting)).toBeInTheDocument()
-    expect(within(s).getByText('On, not started yet')).toBeInTheDocument()
+    expect(within(s).getByText('Not run yet')).toBeInTheDocument()
     expect(within(s).getByRole('button', { name: 'Turn off OpenVAS' })).toBeEnabled()
     cleanup()
     const small = 'OpenVAS is on by default but cannot run on this box: This box has 4.0 GB of memory; OpenVAS needs at least 6.0 GB.'
@@ -543,7 +543,7 @@ describe('exposure: one page style (S-UI-1)', () => {
     expect(await screen.findByRole('heading', { name: 'Public IP of this box' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Ignored IPs' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: /OpenVAS/ })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Open Settings, Scanning' })).toHaveAttribute('href', '/settings/scanning')
+    expect(screen.getByRole('link', { name: 'Open Scans' })).toHaveAttribute('href', '/scans')
   })
 
 })

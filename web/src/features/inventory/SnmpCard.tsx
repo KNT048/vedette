@@ -244,7 +244,7 @@ function Blocked({ d, s, onEdit }: { d: DeviceDetail; s: DeviceSnmp; onEdit: () 
         onClick={() => approve.mutate(undefined, { onSuccess: () => toast.success(t('pending.approved', { name })), onError: (e) => toast.error(errMsg(e)) })}>{t('deviceSnmp.blocked.fix.approve')}</Button>
     )
     : reason === 'scope_not_confirmed' ? <ScopeButton />
-    : reason === 'scanning_off' ? <Link to="/settings/scanning?tab=engines" className="text-meta font-medium text-accent underline underline-offset-4">{t('deviceSnmp.blocked.fix.scanning')}</Link>
+    : reason === 'scanning_off' ? <Link to="/scans?tab=engines" className="text-meta font-medium text-accent underline underline-offset-4">{t('deviceSnmp.blocked.fix.scanning')}</Link>
     : null
   return (
     <Notice tone={reason === 'secret_lost' ? 'danger' : 'warn'} role="status" className="mb-0" title={t(`deviceSnmp.blocked.title.${reason === 'moved' || reason === 'secret_lost' ? reason : 'other'}`)} actions={fix}>
@@ -474,7 +474,7 @@ export function SnmpForm({ ip, s, others, switchOff, saving, save, onCancel, onL
 }
 
 /** What the box changed by itself in SNMP settings (the one-time move of the old shared credentials onto devices), until an admin
- *  dismisses them. Drawn where an admin looks for SNMP: the Devices page and the Settings › Scanning SNMP card. */
+ *  dismisses them. Drawn where an admin looks for SNMP: the Devices page and the Scans SNMP card. */
 export function SnmpNotices({ className }: { className?: string }) {
   const { t } = useTranslation('inventory')
   const admin = useCan('admin')
@@ -493,7 +493,7 @@ export function SnmpNotices({ className }: { className?: string }) {
   )
 }
 
-/** The Settings › Scanning SNMP card: the notices, and every device with SNMP set up with its state, each a link to its SNMP card. */
+/** The Scans SNMP card: the notices, and every device with SNMP set up with its state, each a link to its SNMP card. */
 export function SnmpDevices() {
   const { t } = useTranslation('inventory')
   const admin = useCan('admin')

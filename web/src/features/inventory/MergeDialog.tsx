@@ -47,7 +47,7 @@ export function MergeFlow({ start, onClose, onMerged }: { start: MergeStart; onC
   const done = (kept: string, keptName: string, gone: string[]) => {
     toast.success(t('merge.done', { count: gone.length + 1, name: keptName }), {
       description: t('merge.doneHint'),
-      action: { label: t('merge.split'), onClick: () => void navigate(`/devices/${encodeURIComponent(kept)}#${ADDRESSES_SECTION}`) },
+      action: { label: t('merge.split'), onClick: () => void navigate(`/devices/${encodeURIComponent(kept)}?tab=observations#${ADDRESSES_SECTION}`) },
     })
     onClose()
     onMerged?.(kept, gone)

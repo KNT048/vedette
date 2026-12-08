@@ -24,7 +24,7 @@ describe('A quiet agent is shown where the person looks', () => {
     const since = hoursAgo(72)
     setSeen('a-srvacc', since)
     const user = userEvent.setup()
-    renderApp('/devices/a-srvacc', { role: 'admin' })
+    renderApp('/devices/a-srvacc?tab=checks', { role: 'admin' })
     const list = await screen.findByRole('list', { name: 'Sources' }, T)
     const row = await waitFor(() => { const li = list.querySelector<HTMLElement>('li[data-source="agent"]')!; expect(li).toHaveAttribute('data-state', 'quiet'); return li }, T)
     expect(row).toHaveTextContent(/Quiet since 3 days ago/)
@@ -49,7 +49,7 @@ describe('A quiet agent is shown where the person looks', () => {
   it('an agent that called a minute ago reads Reporting with its last report, and no warning', async () => {
     on()
     setSeen('a-srvacc', hoursAgo(0))
-    renderApp('/devices/a-srvacc', { role: 'admin' })
+    renderApp('/devices/a-srvacc?tab=checks', { role: 'admin' })
     const list = await screen.findByRole('list', { name: 'Sources' }, T)
     const row = await waitFor(() => { const li = list.querySelector<HTMLElement>('li[data-source="agent"]')!; expect(li).toHaveAttribute('data-state', 'reporting'); return li }, T)
     expect(row).toHaveTextContent('Reporting (osquery)')

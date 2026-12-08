@@ -11,13 +11,10 @@
     "services_one": "{{count}} service is open to the Internet",
     "services_other": "{{count}} services are open to the Internet"
   },
-  "rule": "Scanning your external surface is active scanning, so Vedette sets two conditions. First, you prove ownership of each target: a domain with a DNS TXT record; a public IP you type in with a token file served on it or a reverse DNS name under one of your proved domains; a public IP the box finds as its own egress address is proved by that detection. Every proof is looked for again right before every scan and by the box itself before it runs out; each time it is found it holds for 90 days more. A check that does not find it is shown as a warning and does not stop scans until those 90 days have passed. Second, an administrator with two-step sign-in confirms that your company owns it and that the scan is authorized: the first Scan now of a target records that confirmation, with the exact sentence shown beside the button. Until then the button stays locked for everyone else. Every verification and scan is written to the audit log.",
+  "rule": "Scanning your external surface is active scanning, so Vedette sets two conditions. First, you prove ownership of each target: a domain with a DNS TXT record; a public IP you type in with a token file served on it or a reverse DNS name under one of your proved domains; a public IP the box finds as its own egress address is proved by that detection. Every proof is looked for again right before every scan and by the box itself before it runs out; each time it is found it holds for 90 days more. A check that does not find it is shown as a warning and does not stop scans until those 90 days have passed. Second, an admin with two-step sign-in confirms that your company owns it and that the scan is authorized: the first Scan now of a target records that confirmation, with the exact sentence shown beside the button. Until then the button stays locked for everyone else. Every verification and scan is written to the audit log.",
   "kpi": {
-    "label": "External exposure at a glance",
     "targets_one": "target",
     "targets_other": "targets",
-    "scan": "last scan",
-    "never": "never",
     "services_one": "open service",
     "services_other": "open services",
     "issues_one": "open issue",
@@ -28,7 +25,7 @@
     "scanning": "Scanning",
     "targets": "Targets",
     "ownership": "Ownership",
-    "needsYou": "needs you",
+    "needsYou": "need review",
     "settings": "Settings",
     "issues": "Issues",
     "issuesCount": "open issues",
@@ -51,7 +48,7 @@
   },
   "risky": {
     "voip": "Phone systems (SIP) are scanned all day for toll fraud: attackers guess extension passwords and make paid calls on your bill.",
-    "remote": "Remote access is the most attacked way in: attackers guess passwords and use known flaws to log in.",
+    "remote": "Remote access is the most attacked way in: attackers guess passwords and use known vulnerabilities to log in.",
     "files": "File sharing should never face the Internet: ransomware gangs scan for it.",
     "database": "Databases should never face the Internet: they are scanned for weak or missing passwords to steal or wipe the data.",
     "control": "This service controls the device or the containers on it: whoever reaches it can take the device over.",
@@ -74,14 +71,14 @@
     "long": {
       "disabled": "Cannot scan: {{value}} is turned off. Edit it to turn it on.",
       "proof": "Cannot scan yet: {{value}} has no ownership proof. Prove it on the Ownership tab.",
-      "no_commitment": "Cannot scan yet: an administrator must run the first scan of {{value}}. Pressing Scan now records that your company owns it and that the scan is authorized."
+      "no_commitment": "Cannot scan yet: an admin must run the first scan of {{value}}. Pressing Scan now records that your company owns it and that the scan is authorized."
     }
   },
   "add": {
     "button": "Add target",
     "title": "Add a target",
     "description": "Only add a domain or a public IP your company owns.",
-    "descriptionInfo": "After adding it you prove ownership right there: a DNS TXT record for a domain, a token file or a reverse DNS name for a public IP. An administrator's first Scan now confirms your authorization. A public IP is never scanned until it is proved.",
+    "descriptionInfo": "After adding it you prove ownership right there: a DNS TXT record for a domain, a token file or a reverse DNS name for a public IP. An admin's first Scan now confirms your authorization. A public IP is never scanned until it is proved.",
     "kind": "What to add",
     "kindOption": {
       "domain": "Domain",
@@ -113,35 +110,22 @@
   },
   "target": {
     "back": "Back to external exposure",
-    "title": {
-      "ready": "{{value}} is ready for its first scan",
-      "off": "{{value}} is turned off: nothing scans it",
-      "proof": "{{value}} needs ownership proof before it can be scanned",
-      "issues_one": "{{value}}: {{count}} open issue",
-      "issues_other": "{{value}}: {{count}} open issues",
-      "services_one": "{{value}}: {{count}} open service, no open issue",
-      "services_other": "{{value}}: {{count}} open services, no open issue",
-      "clean": "{{value}}: no open service found"
-    },
     "viewOnly": "You have view-only access.",
     "viewOnlyInfo": "Scanning and re-checking ownership need the operator role; the first scan of a target (it confirms authorization) and deleting need admin.",
     "accessTopic": "Your access",
-    "under": "Under"
+    "under": "Under",
+    "more": "More actions"
   },
   "scan": {
     "button": "Scan now",
     "running": "Scanning…",
-    "scopeTopic": "Scan depth",
     "deepIp": "Deep scan: the testing terms of this IP are accepted.",
-    "deepIpInfo": "Every scan goes to the depth they describe: every TCP port, service versions, vulnerability checks (some of which confirm a flaw by sending the exploit request in a harmless form) and OpenVAS when it is on.",
     "deepDomain": "Deep scan: the testing terms of this domain are accepted.",
-    "deepDomainInfo": "Every public IPv4 address a name under it resolves to is scanned to the depth they describe, whatever serves it (at most 3 addresses a run).",
-    "deepDisruptive": "Disruptive checks are included.",
-    "deepDisruptiveInfo": "Denial of service, password guessing, default-password sign-ins and exploit checks that send more than a harmless read, only in a scan a person starts, never in a scheduled scan.",
+    "deepDisruptive": "Includes risky checks.",
     "noticeFirst": "The first Scan now asks you to confirm that you own this target and may scan it.",
     "confirmTitle": "Confirm and scan {{value}}",
     "confirmButton": "Confirm and scan",
-    "noticeChanged": "The confirmation text changed: an administrator confirms once with the next Scan now.",
+    "noticeChanged": "The confirmation text changed: an admin confirms once with the next Scan now.",
     "noticeChangedInfo": "It now names service identification, safe checks for known exploited vulnerabilities and a passive web scan.",
     "noticeWho": "Vedette keeps who confirmed it, when, for which target and this exact sentence.",
     "needTwoStep": "Turn on two-step sign-in for your account before the first scan of {{value}}: that scan records your confirmation of ownership and authorization.",
@@ -149,11 +133,14 @@
     "deepButton": "Deep scan now",
     "deepConfirmTitle": "Deep scan {{value}}",
     "deepConfirmButton": "Start deep scan",
-    "deepLoad": "A deep scan can put a heavy load on the router or firewall in front of the target (for example a CPU spike) while it runs. Start it at a time when that does not matter."
+    "deepLoad": "A deep scan can put a heavy load on the router or firewall in front of the target (for example a CPU spike) while it runs. Start it at a time when that does not matter.",
+    "deepIpInfo": "Every scan goes to the depth they describe: every TCP port, service versions, vulnerability checks (some of which confirm a vulnerability by sending the exploit request in a harmless form) and OpenVAS when it is on.",
+    "deepDomainInfo": "Every public IPv4 address a name under it resolves to is scanned to the depth they describe, whatever serves it (at most 3 addresses a run).",
+    "deepDisruptiveInfo": "Risky checks: denial of service, password guessing, default-password sign-ins and exploit checks that send more than a harmless read. Only in a scan a person starts, never in a scheduled scan."
   },
   "step": {
     "commit": "Authorization record",
-    "commitHint": "Recorded by the first Scan now of an administrator.",
+    "commitHint": "Recorded by the first Scan now of an admin.",
     "commitHintInfo": "Vedette keeps who, when and the exact sentence."
   },
   "verify": {
@@ -341,17 +328,17 @@
   },
   "terms": {
     "title": "Testing terms (deep scan)",
-    "description": "Accepted by default: every scan of a proven target is a deep scan.",
+    "description": "Accepted by default: every scan of a verified target is a deep scan.",
     "descriptionInfo": "Adding a target is the confirmation that it is yours and that you are authorized to test it in depth. Each tool is then used to its full capability. Turn groups of checks off with Deep scan settings.",
     "textLabel": "Testing terms",
     "withdraw": "Withdraw",
-    "who": "Only an administrator can withdraw them; withdrawing removes the target, and the removal goes in the audit log.",
+    "who": "Only an admin can withdraw them; withdrawing removes the target, and the removal goes in the audit log.",
     "cgnatLimit": "If your router gets its address from your provider's shared range, ask your provider before adding it.",
     "cgnatLimitInfo": "Vedette can tell carrier-grade NAT only when this box's own gateway is in 100.64.0.0/10; it cannot see your router's outside address.",
     "cgnatTopic": "Carrier-grade NAT",
-    "stops": "Scheduled scans never run the disruptive checks; only a scan a person starts does. Turn any group of checks off in Deep scan settings.",
+    "stops": "Scheduled scans never run risky checks; only a scan a person starts does. Turn any group of checks off in Deep scan settings.",
     "read": "Read the accepted terms",
-    "byDefault": "Accepted by default. Every scan of this target is a deep scan; a scan you start also runs the disruptive checks.",
+    "byDefault": "Accepted by default. Every scan of this target is a deep scan; a scan you start also runs the risky checks.",
     "withdrawHint": "Withdrawing the testing terms removes this target."
   },
   "greenbone": {
@@ -362,7 +349,7 @@
     "state": {
       "unavailable": "Not available",
       "off": "Off",
-      "waiting": "On, not started yet",
+      "waiting": "Not run yet",
       "starting": "Starting",
       "loading": "Loading its feed",
       "ready": "Ready",
@@ -374,7 +361,7 @@
       "ready": "OpenVAS is ready. The next scan of an IP of this box uses it."
     },
     "loading": "OpenVAS is loading its vulnerability tests.",
-    "what": "It looks at your public IP from outside without logging in, with the OpenVAS \"Full and fast\" tests, once that IP is proven: every non-disruptive check, active ones included, with safe checks on; with the disruptive checks (part of the testing terms, only in a scan a person starts), brute force, default accounts and denial of service too, with safe checks off. OpenVAS's generic web fuzzing is off at every level: the web scan covers the web.",
+    "what": "It looks at your public IP from outside without logging in, with the OpenVAS \"Full and fast\" tests, once that IP is verified: every check that is not risky, active ones included, with safe checks on; with the disruptive checks (part of the testing terms, only in a scan a person starts), brute force, default accounts and denial of service too, with safe checks off. OpenVAS's generic web fuzzing is off at every level: the web scan covers the web.",
     "apart": "Its results are shown in their own section of each scan. They never replace or hide what Vedette found by version, and finding nothing is not proof that nothing is affected.",
     "weekly": "While it is on, Vedette updates the OpenVAS feed once a week, never during a scan, and only with 30 GB free.",
     "offKeeps": "Turning it off stops its containers and keeps its images and data, so turning it on again does not download them again.",
@@ -407,15 +394,13 @@
     "scanTitle": "Other scan settings",
     "scanDescription": "Scan speed and the addresses a scan never touches are shared by every scan of the box.",
     "scanReason": "They are set once for the whole box.",
-    "scanLink": "Open Settings, Scanning"
+    "scanLink": "Open Scans"
   },
   "tree": {
     "title": "Targets",
     "description": "Your domains and public IPs. A name under a domain target sits under it.",
-    "descriptionInfo": "A domain's ownership proof covers every name under it, so a name added under a proven domain needs no proof of its own. A name that is its own target keeps its own options and is skipped by the scan of the domain above it, so it is never scanned twice.",
+    "descriptionInfo": "A domain's ownership proof covers every name under it, so a name added under a verified domain needs no proof of its own. A name that is its own target keeps its own options and is skipped by the scan of the domain above it, so it is never scanned twice.",
     "caption": "Targets",
-    "summary_one": "{{count}} target",
-    "summary_other": "{{count}} targets",
     "under": "under {{parent}}",
     "boxIp": "This box's IP",
     "off": "Off",
@@ -435,7 +420,7 @@
     "mobileCounts": "{{services}} open services, {{issues}} open issues",
     "emptyTitle": "No target yet",
     "emptyBody": "Add your domain or a public IP of your company.",
-    "emptyBodyInfo": "The box adds its own public IP by itself. After adding a target you prove ownership, and an administrator's first Scan now confirms the scan is authorized."
+    "emptyBodyInfo": "The box adds its own public IP by itself. After adding a target you prove ownership, and an admin's first Scan now confirms the scan is authorized."
   },
   "proof": {
     "title": "Ownership",
@@ -450,8 +435,8 @@
       "boxIp": "It stays valid for 90 days after the box last saw it, and every sighting renews it."
     },
     "state": {
-      "proven": "Proven",
-      "notProven": "Not proven"
+      "proven": "Verified",
+      "notProven": "Not verified"
     },
     "checkFailed": "Last check failed",
     "coveredBy": "by the proof of",
@@ -459,7 +444,8 @@
     "coveredLine": "No record is needed for {{value}}: the ownership proof of a domain above it covers it:",
     "coveredKeep": "If the record of {{parent}} goes, this target needs its own proof.",
     "coversNames": "The record also proves every name under {{value}}.",
-    "expiredOn": "Expired {{date}}"
+    "expiredOn": "Expired {{date}}",
+    "coveredByLong": "Covered by the proof of"
   },
   "scope": {
     "label": "What to scan",
@@ -499,7 +485,9 @@
     "enabledOff": "Nothing scans it until it is turned on again.",
     "chooseOnNames": "After saving, pick the names on the Names tab.",
     "submit": "Save",
-    "toast": "Saved {{value}}"
+    "toast": "Saved {{value}}",
+    "turnOff": "Stop scanning this target",
+    "turnOn": "Scan this target again"
   },
   "run": {
     "status": {
@@ -527,10 +515,17 @@
     "stopping": "Stopping…",
     "stoppedToast": "Stopped the scan of {{value}}.",
     "last": "Last scan {{time}}",
-    "result": "{{services}} open services ({{newServices}} new, {{closed}} no longer seen), {{issues}} open issues ({{newIssues}} new)."
+    "result": "{{services}} open services ({{newServices}} new, {{closed}} no longer seen), {{issues}} open issues ({{newIssues}} new).",
+    "newIssues_one": "{{count}} new issue",
+    "newIssues_other": "{{count}} new issues",
+    "newServices_one": "{{count}} new service",
+    "newServices_other": "{{count}} new services",
+    "goneServices_one": "{{count}} service no longer seen",
+    "goneServices_other": "{{count}} services no longer seen",
+    "nothingNew": "nothing new"
   },
   "seen": {
-    "range": "{{first}} – {{last}}"
+    "firstLast": "first {{first}} · last {{last}}"
   },
   "engine": {
     "surface": "Surface check",
@@ -543,47 +538,39 @@
     "view": "Show issues",
     "onlyService": "Issues on {{where}}",
     "allServices": "Show the issues of every service",
-    "views": {
-      "open": "Open ({{count}})",
-      "handled": "Handled ({{count}})",
-      "gone": "No longer seen ({{count}})"
-    },
     "caption": "Issues of {{value}}",
     "col": {
       "severity": "Severity",
       "issue": "Issue",
       "cves": "CVEs",
       "seen": "First and last seen",
-      "state": "State",
-      "action": "Action"
+      "state": "State"
     },
     "onService": "A service no longer listed",
     "whole": "The target as a whole",
     "goneSince": "Not reported since {{date}}",
     "cvesOf": "CVEs of {{title}}",
-    "mark": "Mark as handled…",
-    "markOf": "Mark as handled: {{title}}",
+    "mark": "Close…",
     "reopen": "Reopen",
-    "reopenOf": "Reopen {{title}}",
     "reopening": "Reopening…",
     "reopened_one": "Reopened {{count}} issue.",
     "reopened_other": "Reopened {{count}} issues.",
-    "skippedReopen_one": "{{count}} was not handled and was left as it was.",
-    "skippedReopen_other": "{{count}} were not handled and were left as they were.",
+    "skippedReopen_one": "{{count}} wasn't closed and was left as it was.",
+    "skippedReopen_other": "{{count}} weren't closed and were left as they were.",
     "select": "Select {{title}}",
     "selectAll_one": "Select the {{count}} issue shown",
     "selectAll_other": "Select all {{count}} issues shown",
     "selection": "Selected issues",
     "selected_one": "{{count}} selected",
     "selected_other": "{{count}} selected",
-    "markSelected_one": "Mark {{count}} as handled…",
-    "markSelected_other": "Mark {{count}} as handled…",
+    "markSelected_one": "Close {{count}}…",
+    "markSelected_other": "Close {{count}}…",
     "reopenSelected_one": "Reopen {{count}}",
     "reopenSelected_other": "Reopen {{count}}",
     "clearSelection": "Clear selection",
     "empty": {
-      "open": "No open issue",
-      "handled": "No handled issue",
+      "open": "No open issues",
+      "handled": "No closed issues",
       "gone": "No issue that went away"
     },
     "emptyNever": "Run a scan to look for issues.",
@@ -593,36 +580,40 @@
     "key": "Check",
     "evidence": "Where it was seen",
     "zapRating": "ZAP's rating",
-    "zapValue": "{{risk}} risk, {{confidence}} confidence, found by the {{pass}} web scan"
+    "zapValue": "{{risk}} risk, {{confidence}} confidence, found by the {{pass}} web scan",
+    "what": "What it is",
+    "facts": "Details",
+    "viewName": {
+      "open": "Open",
+      "handled": "Closed",
+      "gone": "No longer seen"
+    }
   },
   "handle": {
-    "title_one": "Mark the issue as handled",
-    "title_other": "Mark {{count}} issues as handled",
-    "description": "Say how it was handled. Vedette keeps who, when and your note.",
-    "how": "How it was handled",
+    "title_one": "Close the issue",
+    "title_other": "Close {{count}} issues",
+    "description": "Say why. Vedette keeps who, when and your note.",
+    "how": "Why close it?",
     "hint": {
       "patched": "Fixed: the next scan should no longer report it; if it still does, the issue opens again. For a fix a scan cannot see (an update backported without a new version), choose Not relevant.",
-      "mitigated": "A workaround is in place; the cause is still there.",
-      "accepted": "You live with it until a day; it opens again after that day.",
-      "not_relevant": "It does not apply to this target.",
+      "mitigated": "A workaround is in place. The cause is still there.",
+      "accepted": "You choose to live with it until a set date. It opens again after that date.",
+      "not_relevant": "It doesn't apply to this target.",
       "false_positive": "The engine was wrong."
     },
     "noteLabel": "Note (optional)",
-    "noteRequiredLabel": "Note (required)",
-    "noteRequired": "Write why (at least 3 characters), so the next person understands.",
+    "noteRequiredLabel": "Reason (required)",
+    "noteRequired": "Give a reason (at least 3 characters), so the next person understands.",
     "untilRequired": "Choose a last day from tomorrow up to one year ahead.",
-    "done_one": "Marked {{count}} issue as handled.",
-    "done_other": "Marked {{count}} issues as handled.",
+    "done_one": "Closed {{count}} issue.",
+    "done_other": "Closed {{count}} issues.",
     "skipped_one": "{{count}} was no longer open and was left as it was.",
     "skipped_other": "{{count}} were no longer open and were left as they were.",
-    "submit": "Mark as handled"
+    "submitOne": "Close issue",
+    "submitMany": "Close {{n}} issues"
   },
   "services": {
     "view": "Show services",
-    "views": {
-      "open": "Open ({{count}})",
-      "closed": "No longer seen ({{count}})"
-    },
     "caption": "Services of {{value}}",
     "col": {
       "port": "Address and port",
@@ -647,7 +638,11 @@
       "open": "No open service",
       "closed": "Every service found is still seen."
     },
-    "emptyNever": "Run a scan to find the services of this target."
+    "emptyNever": "Run a scan to find the services of this target.",
+    "viewName": {
+      "open": "Open",
+      "closed": "No longer seen"
+    }
   },
   "names": {
     "caption": "Names under {{value}}",
@@ -717,7 +712,7 @@
   },
   "schedule": {
     "name": "Scans of {{value}}",
-    "neverDisruptive": "Scheduled scans never run the disruptive checks."
+    "neverDisruptive": "Scheduled scans never run risky checks."
   },
   "deepSettings": {
     "button": "Deep scan settings",
@@ -745,7 +740,7 @@
         "label": "Exploit checks that may change data",
         "help": "May create or change data, for example by submitting forms.",
         "needsWeb": "Its web checks also need Active web attacks, which is off.",
-        "info": "Checks that confirm a flaw by sending the exploit request, not only a harmless read."
+        "info": "Checks that confirm a vulnerability by sending the exploit request, not only a harmless read."
       },
       "openvas": {
         "label": "OpenVAS for this target",
@@ -753,7 +748,7 @@
         "info": "OpenVAS is a long scan with many checks. Turn it off here to leave this target out while the box keeps using it for others."
       }
     },
-    "openvasOff": "OpenVAS is turned off for the whole box, so it cannot run on this target. Turn it on in Settings, Scanning, Engines.",
+    "openvasOff": "OpenVAS is turned off for the whole box, so it cannot run on this target. Turn it on in Scans, Advanced.",
     "speed": {
       "label": "Speed",
       "normal": "Normal",
@@ -813,8 +808,8 @@
     "ended": "Scan ended {{when}}",
     "baseline": "The first scan of this target: what it found is the starting point the next scans compare with.",
     "since": "Since the previous scan: {{opened}} newly open, {{closed}} closed, {{issues}} new issues.",
-    "exploitedNew_one": "{{count}} new issue carries a CVE exploited in the wild.",
-    "exploitedNew_other": "{{count}} new issues carry a CVE exploited in the wild.",
+    "exploitedNew_one": "{{count}} new issue carries an exploited CVE.",
+    "exploitedNew_other": "{{count}} new issues carry an exploited CVE.",
     "openServices": "Open services",
     "riskyServices": "Risky services",
     "openIssues": "Open issues",
@@ -843,5 +838,9 @@
       "failed": "Failed: this scan did not finish; it reports what it had saved."
     },
     "notChecked": "Not checked"
+  },
+  "summary": {
+    "lastScan": "last scan {{when}}",
+    "neverScanned": "never scanned"
   }
 }

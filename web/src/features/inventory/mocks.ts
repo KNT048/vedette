@@ -58,7 +58,7 @@ const settingsStore = collection<StoredSettings>('inv_settings', () => ({
   fragile_kinds: ['printer', 'camera', 'nvr', 'nas', 'ap', 'iot'], regular_scan_kinds: [],
   scope_confirmed_at: daysAgo(36), scope_confirmed_by: 'admin@acme.example',
 }), () => ({
-  // Fresh install: no network range yet, the scope is not confirmed so there is no active scan. The administrator declares it under Settings › Scanning › Safety.
+  // Fresh install: no network range yet, the scope is not confirmed so there is no active scan. The administrator declares it under Scans › Scan policy.
   lan_ranges: [],
   active: { enabled: false, days: [1, 2, 3, 4, 5, 6, 7], from: '22:00', to: '05:00', rate: 50, exclusions: [] },
   fragile_kinds: ['printer', 'camera', 'nvr', 'nas', 'ap', 'iot'], regular_scan_kinds: [],
@@ -361,8 +361,8 @@ function sourcesOf(a: Asset): DeviceSource[] {
 /** The CSV's risk column, in the marker's words (inventory riskWords). */
 const csvRisk = (r: DeviceRow['risk']) => {
   if (!r) return ''
-  const words: Record<string, string> = { under_attack: `${r.count} under attack here`, exploited: `${r.count} exploited`, public_exploit: `${r.count} with a public exploit`,
-    critical_edge: `${r.count} critical on an edge device`, update_recommended: 'Update recommended', possible: `${r.count} possible` }
+  const words: Record<string, string> = { under_attack: `${r.count} active attack${r.count === 1 ? '' : 's'}`, exploited: `${r.count} exploited`, public_exploit: `${r.count} public exploit${r.count === 1 ? '' : 's'}`,
+    critical_edge: `${r.count} critical on edge`, update_recommended: 'No known exploit', possible: `${r.count} maybe affected` }
   return words[r.code] ?? ''
 }
 /** The asks of "I updated it: ask the agent now" by device (agent-intake INV-23), and how the backend times them. */
@@ -805,11 +805,11 @@ const SNMP_MSG: Partial<Record<SnmpReason, (s: StoredSnmp, a: Asset) => string>>
   error: () => 'The device answered with an error, or with a message Vedette could not read.',
   not_approved: (_s, a) => `${deviceName(a) || 'This device'} is not approved yet. SNMP secrets are sent only to devices a person approved: approve it under Devices, To review, then check again.`,
   out_of_scope: (_s, a) => `${a.ip} is outside the LAN ranges: turn SNMP on for this device on its page (Sources), or save its SNMP settings again, to read it there. The LAN ranges are not widened for it.`,
-  scanning_off: () => 'Active scanning is off under Settings › Scanning › Engines, so nothing is sent.',
-  scope_not_confirmed: () => 'The scan scope commitment is not ticked under Settings › Scanning › Safety, so nothing is sent.',
+  scanning_off: () => 'Active scanning is off under Scans › Advanced, so nothing is sent.',
+  scope_not_confirmed: () => 'The scan scope commitment is not ticked under Scans › Scan policy, so nothing is sent.',
   declared_by_hand: () => 'This device was added by hand and its SNMP is not turned on (Sources): save its SNMP settings, or turn SNMP on, to read it.',
   snmp_off: () => 'SNMP is turned off for this device on its page (Sources), so nothing is sent.',
-  excluded: (s) => `${s.read_from} is on the exclusion list under Settings › Scanning › Safety: Vedette never touches it, not even with SNMP.`,
+  excluded: (s) => `${s.read_from} is on the exclusion list under Scans › Scan policy: Vedette never touches it, not even with SNMP.`,
   box: () => 'This is the Vedette box itself (or one of its trap addresses): it is never probed.',
   regular_scan_never: () => 'This device is set to never be scanned.',
   moved: (s, a) => `${deviceName(a) || 'This device'} is now at ${a.ip}, but its SNMP reads go only to ${s.read_from}, the address it had when SNMP was set up. If it is still the same device, check on the device itself that ${a.ip} is its address now (a copied network card looks the same), then open Edit and set Read from to ${a.ip} (type the community or passwords again). Nothing is sent until then.`,
@@ -1013,6 +1013,31 @@ function sourceRowsOf(a: Asset): DeviceSourcesView {
   return { rows: [scan, snmp, agent], only: fed ? null : times.has('passive') ? 'passive' : manual || a.origin === 'manual' ? 'manual' : null, manual_at: manual }
 }
 
+/** The sample's real-box shapes, read-only: open the app once with `?mock=big` (the findings sample's switch, kept for the browser
+ *  tab; `?mock=` turns it off). 40 more devices: a very long name, 4-digit risk counts, devices quiet for hours, days and weeks. */
+function bigMode(): boolean {
+  if (typeof window === 'undefined' || typeof sessionStorage === 'undefined') return false
+  const asked = new URLSearchParams(window.location.search).get('mock')
+  if (asked !== null) sessionStorage.setItem('vedette.mock', asked)
+  return sessionStorage.getItem('vedette.mock') === 'big'
+}
+function bigRows(rows: DeviceRow[]): DeviceRow[] {
+  if (!bigMode()) return []
+  const pc = rows.find((r) => r.state === 'added' && !r.is_box && /^PC-/.test(r.hostname ?? '')) ?? rows.find((r) => r.state === 'added' && !r.is_box)
+  if (!pc) return []
+  const hour = 3_600_000
+  return Array.from({ length: 40 }, (_, i) => {
+    const long = i === 0
+    const name = long ? 'ACCOUNTING-FLOOR-3-WORKSTATION-WITH-A-VERY-LONG-HOSTNAME-0042' : `PC-FLOOR-${String(i).padStart(2, '0')}`
+    const ago = i % 7 === 0 ? 21 * 24 * hour : i % 5 === 0 ? 3 * 24 * hour : i % 3 === 0 ? 5 * hour : 60_000
+    return {
+      ...pc, id: `mock-big-${i}`, name: null, hostname: name, ip: `10.20.31.${i + 10}`, mac: null,
+      last_seen: new Date(Date.now() - ago).toISOString(),
+      risk: long ? { code: 'exploited', count: 1234 } : i % 4 === 0 ? { code: 'update_recommended', count: 1000 + i * 37 } : i % 6 === 1 ? { code: 'possible', count: 2048 } : null,
+    } as DeviceRow
+  })
+}
+
 export const handlers = [
   // ---- Device list ----
   http.get(`${API}/inventory/devices`, ({ request }) => {
@@ -1024,11 +1049,11 @@ export const handlers = [
     const words = [...new Set((p.get('software') ?? '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean))]
     if (words.some((w) => w.length > 80)) return fail(400, 'bad_filter', 'Search software for at most 80 characters.')
     const assets = allAssets()
-    const rows = assets.map((a) => toRow(a, words))
+    const rows = [...assets.map((a) => toRow(a, words)), ...bigRows(assets.map((a) => toRow(a, words)))]
     const all = rows.filter((a) => a.ignored_at === null) // An ignored device is in no count but its own
     const kept = rows.filter((r) => keep(r) && (!words.length || !!r.matched_software?.length))
     const byId = new Map(assets.map((a) => [a.id, a]))
-    const listed = (inList: (r: DeviceRow) => boolean) => kept.filter((r) => !declaredSoftwareOnly(r) && inList(r)).map((r) => byId.get(r.id)!)
+    const listed = (inList: (r: DeviceRow) => boolean) => kept.filter((r) => !declaredSoftwareOnly(r) && inList(r) && byId.has(r.id)).map((r) => byId.get(r.id)!)
     return HttpResponse.json({
       items: kept,
       top_software: { devices: topSoftware(listed((r) => r.state === 'added')), review: topSoftware(listed((r) => r.state !== 'added')) },

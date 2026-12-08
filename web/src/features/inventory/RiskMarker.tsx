@@ -1,4 +1,4 @@
-// A device's badge, wherever a device is named: its most urgent open status with a count ("2 exploited", "Update recommended"),
+// A device's badge, wherever a device is named: its most urgent open status with a count ("2 exploited", "No known exploit"),
 // else "Needs your input", else nothing (like Defender's device exposure level, Tenable's asset exposure and runZero's risk
 // column). Words and an icon, not colour only. The badge is a link: to the device's Findings tab filtered to that status, or to
 // its questions.
@@ -24,19 +24,22 @@ export const badgeOfRisk = (risk: DeviceRisk | null | undefined): DeviceBadgeVal
 
 /** The badge of device `id`, a link to its findings with that status; nothing for a clean device. `label` is the link's name for
  *  screen readers and on hover; it starts with the words shown (WCAG 2.5.3). */
-export function DeviceBadge({ id, badge, label, className, ...rest }: { id: string; badge: DeviceBadgeValue; label?: string; className?: string; 'data-risk'?: string }) {
+/** `bare`: the status word without its count, where the count sits next to it in another unit (the device page's filter chips count
+ *  findings, the badge distinct CVEs); a "maybe affected" badge keeps its count, it has no chip. */
+export function DeviceBadge({ id, badge, label, className, bare = false, ...rest }: { id: string; badge: DeviceBadgeValue; label?: string; className?: string; bare?: boolean; 'data-risk'?: string }) {
   const here = useLocation()
   if (!badge) return null
+  const count = bare && badge.code !== 'possible' ? undefined : badge.count
   const to = deviceFindingsLink(id, badge.code)
   // already showing what it leads to (the device's Findings tab with that status): the badge, not a link to this page
   const at = new URL(to, 'http://x')
   if (at.pathname === here.pathname && at.searchParams.get('tab') === new URLSearchParams(here.search).get('tab') && at.searchParams.get('status') === new URLSearchParams(here.search).get('status')) {
-    return <span title={label} className={cn('inline-flex', className)} {...rest}><StatusBadge code={badge.code} count={badge.count} older={badge.older_build} /></span>
+    return <span title={label} className={cn('inline-flex', className)} {...rest}><StatusBadge code={badge.code} count={count} older={count === undefined ? undefined : badge.older_build} /></span>
   }
   return (
     <Link to={to} aria-label={label} title={label} onClick={(e) => e.stopPropagation()} {...rest}
       className={cn('inline-flex w-fit shrink-0 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent', className)}>
-      <StatusBadge code={badge.code} count={badge.count} older={badge.older_build} />
+      <StatusBadge code={badge.code} count={count} older={count === undefined ? undefined : badge.older_build} />
     </Link>
   )
 }
@@ -49,7 +52,7 @@ export function RiskMarker({ id, risk, className }: { id: string; risk: DeviceRi
 }
 
 type T = ReturnType<typeof useTranslation>['t']
-/** The marker's short text: "2 exploited", "Update recommended"; '' when clean (for a <select> option: append it). */
+/** The marker's short text: "2 exploited", "No known exploit"; '' when clean (for a <select> option: append it). */
 export const riskWord = (t: T, risk: DeviceRisk | null | undefined) =>
   !risk ? '' : t(`common:deviceStatus.${risk.code}`, { count: risk.count })
 /** What the marker says to a screen reader and on hover, and where it leads. */

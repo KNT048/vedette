@@ -22,18 +22,20 @@ type Run struct {
 	ScheduleID  *string  `json:"schedule_id"`
 	Subject     *Subject `json:"subject"`
 	ParentID    *string  `json:"parent_id"`
-	Status      Status   `json:"status"`
-	WaitingFor  *string  `json:"waiting_for"`
-	StopReason  *string  `json:"stop_reason"`
-	Error       *string  `json:"error"`
-	Total       int      `json:"total"`
-	Done        int      `json:"done"`
-	QueuedAt    string   `json:"queued_at"`
-	StartedAt   *string  `json:"started_at"`
-	EndedAt     *string  `json:"ended_at"`
-	UpdatedAt   string   `json:"updated_at"`
-	CanStop     bool     `json:"can_stop"`
-	CanResume   bool     `json:"can_resume"`
+	// Priority is its place in its lane's queue: 0 a person's run (or a step of one), 1 a scheduled one, 2 background work.
+	Priority   Priority `json:"priority"`
+	Status     Status   `json:"status"`
+	WaitingFor *string  `json:"waiting_for"`
+	StopReason *string  `json:"stop_reason"`
+	Error      *string  `json:"error"`
+	Total      int      `json:"total"`
+	Done       int      `json:"done"`
+	QueuedAt   string   `json:"queued_at"`
+	StartedAt  *string  `json:"started_at"`
+	EndedAt    *string  `json:"ended_at"`
+	UpdatedAt  string   `json:"updated_at"`
+	CanStop    bool     `json:"can_stop"`
+	CanResume  bool     `json:"can_resume"`
 	// Summary is the run's state in one line of words, made by the box (summary.go): what it waits for, how far it got, why it
 	// stopped. Every page shows this line rather than building its own.
 	Summary string `json:"summary"`
@@ -109,7 +111,7 @@ type Filter struct {
 
 const runCols = `r.id, r.module, r.kind, r.lane, r.title, r.trigger, r.trigger_note, r.requested_by, r.schedule_id, r.subject_kind,
 	r.subject_id, r.subject_label, r.parent_id, r.status, r.waiting_for, r.stop_reason, r.error, r.total, r.done, r.queued_at,
-	r.started_at, r.ended_at, r.updated_at,
+	r.started_at, r.ended_at, r.updated_at, r.priority,
 	(SELECT h.id FROM core_run h WHERE r.status = 'queued' AND h.lane = r.lane AND h.status IN ('running', 'stopping') AND h.id <> r.id LIMIT 1),
 	(SELECT h.title FROM core_run h WHERE r.status = 'queued' AND h.lane = r.lane AND h.status IN ('running', 'stopping') AND h.id <> r.id LIMIT 1),
 	(NOT EXISTS (SELECT 1 FROM core_run_step s WHERE s.run_id = r.id)
@@ -140,7 +142,7 @@ func (m *Manager) scanBare(s scanner) (Run, error) {
 	var workLeft bool
 	err := s.Scan(&r.ID, &r.Module, &r.Kind, &r.Lane, &r.Title, &r.Trigger, &r.TriggerNote, &r.RequestedBy, &r.ScheduleID, &subKind,
 		&subID, &subLabel, &r.ParentID, &r.Status, &r.WaitingFor, &r.StopReason, &r.Error, &r.Total, &r.Done, &r.QueuedAt,
-		&r.StartedAt, &r.EndedAt, &r.UpdatedAt, &blockID, &blockTitle, &workLeft, &r.RunningSince)
+		&r.StartedAt, &r.EndedAt, &r.UpdatedAt, &r.Priority, &blockID, &blockTitle, &workLeft, &r.RunningSince)
 	if err != nil {
 		return Run{}, err
 	}

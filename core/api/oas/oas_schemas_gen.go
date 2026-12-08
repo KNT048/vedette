@@ -273418,6 +273418,10 @@ type ScanningGetRunsIDOK struct {
 	Module string `json:"module"`
 	// The run this one is a step of (an engine step of an exposure scan).
 	ParentID NilString `json:"parent_id"`
+	// Its place in its lane's queue: 0 a person asked for it (or for the run it is a step of, or resumed
+	// it), 1 a schedule came due, 2 background work the box started; a lane starts the lowest first, then
+	// the oldest.
+	Priority int       `json:"priority"`
 	QueuedAt time.Time `json:"queued_at"`
 	// Who asked (an email), or system.
 	RequestedBy string `json:"requested_by"`
@@ -273528,6 +273532,11 @@ func (s *ScanningGetRunsIDOK) GetModule() string {
 // GetParentID returns the value of ParentID.
 func (s *ScanningGetRunsIDOK) GetParentID() NilString {
 	return s.ParentID
+}
+
+// GetPriority returns the value of Priority.
+func (s *ScanningGetRunsIDOK) GetPriority() int {
+	return s.Priority
 }
 
 // GetQueuedAt returns the value of QueuedAt.
@@ -273680,6 +273689,11 @@ func (s *ScanningGetRunsIDOK) SetParentID(val NilString) {
 	s.ParentID = val
 }
 
+// SetPriority sets the value of Priority.
+func (s *ScanningGetRunsIDOK) SetPriority(val int) {
+	s.Priority = val
+}
+
 // SetQueuedAt sets the value of QueuedAt.
 func (s *ScanningGetRunsIDOK) SetQueuedAt(val time.Time) {
 	s.QueuedAt = val
@@ -273803,6 +273817,10 @@ type ScanningGetRunsIDOKChildrenItem struct {
 	Module string `json:"module"`
 	// The run this one is a step of (an engine step of an exposure scan).
 	ParentID NilString `json:"parent_id"`
+	// Its place in its lane's queue: 0 a person asked for it (or for the run it is a step of, or resumed
+	// it), 1 a schedule came due, 2 background work the box started; a lane starts the lowest first, then
+	// the oldest.
+	Priority int       `json:"priority"`
 	QueuedAt time.Time `json:"queued_at"`
 	// Who asked (an email), or system.
 	RequestedBy string `json:"requested_by"`
@@ -273891,6 +273909,11 @@ func (s *ScanningGetRunsIDOKChildrenItem) GetModule() string {
 // GetParentID returns the value of ParentID.
 func (s *ScanningGetRunsIDOKChildrenItem) GetParentID() NilString {
 	return s.ParentID
+}
+
+// GetPriority returns the value of Priority.
+func (s *ScanningGetRunsIDOKChildrenItem) GetPriority() int {
+	return s.Priority
 }
 
 // GetQueuedAt returns the value of QueuedAt.
@@ -274016,6 +274039,11 @@ func (s *ScanningGetRunsIDOKChildrenItem) SetModule(val string) {
 // SetParentID sets the value of ParentID.
 func (s *ScanningGetRunsIDOKChildrenItem) SetParentID(val NilString) {
 	s.ParentID = val
+}
+
+// SetPriority sets the value of Priority.
+func (s *ScanningGetRunsIDOKChildrenItem) SetPriority(val int) {
+	s.Priority = val
 }
 
 // SetQueuedAt sets the value of QueuedAt.
@@ -274862,6 +274890,10 @@ type ScanningGetRunsOKItemsItem struct {
 	Module string `json:"module"`
 	// The run this one is a step of (an engine step of an exposure scan).
 	ParentID NilString `json:"parent_id"`
+	// Its place in its lane's queue: 0 a person asked for it (or for the run it is a step of, or resumed
+	// it), 1 a schedule came due, 2 background work the box started; a lane starts the lowest first, then
+	// the oldest.
+	Priority int       `json:"priority"`
 	QueuedAt time.Time `json:"queued_at"`
 	// Who asked (an email), or system.
 	RequestedBy string `json:"requested_by"`
@@ -274950,6 +274982,11 @@ func (s *ScanningGetRunsOKItemsItem) GetModule() string {
 // GetParentID returns the value of ParentID.
 func (s *ScanningGetRunsOKItemsItem) GetParentID() NilString {
 	return s.ParentID
+}
+
+// GetPriority returns the value of Priority.
+func (s *ScanningGetRunsOKItemsItem) GetPriority() int {
+	return s.Priority
 }
 
 // GetQueuedAt returns the value of QueuedAt.
@@ -275075,6 +275112,11 @@ func (s *ScanningGetRunsOKItemsItem) SetModule(val string) {
 // SetParentID sets the value of ParentID.
 func (s *ScanningGetRunsOKItemsItem) SetParentID(val NilString) {
 	s.ParentID = val
+}
+
+// SetPriority sets the value of Priority.
+func (s *ScanningGetRunsOKItemsItem) SetPriority(val int) {
+	s.Priority = val
 }
 
 // SetQueuedAt sets the value of QueuedAt.
@@ -279711,6 +279753,10 @@ type ScanningPostRunsIDResumeOK struct {
 	Module string `json:"module"`
 	// The run this one is a step of (an engine step of an exposure scan).
 	ParentID NilString `json:"parent_id"`
+	// Its place in its lane's queue: 0 a person asked for it (or for the run it is a step of, or resumed
+	// it), 1 a schedule came due, 2 background work the box started; a lane starts the lowest first, then
+	// the oldest.
+	Priority int       `json:"priority"`
 	QueuedAt time.Time `json:"queued_at"`
 	// Who asked (an email), or system.
 	RequestedBy string `json:"requested_by"`
@@ -279799,6 +279845,11 @@ func (s *ScanningPostRunsIDResumeOK) GetModule() string {
 // GetParentID returns the value of ParentID.
 func (s *ScanningPostRunsIDResumeOK) GetParentID() NilString {
 	return s.ParentID
+}
+
+// GetPriority returns the value of Priority.
+func (s *ScanningPostRunsIDResumeOK) GetPriority() int {
+	return s.Priority
 }
 
 // GetQueuedAt returns the value of QueuedAt.
@@ -279924,6 +279975,11 @@ func (s *ScanningPostRunsIDResumeOK) SetModule(val string) {
 // SetParentID sets the value of ParentID.
 func (s *ScanningPostRunsIDResumeOK) SetParentID(val NilString) {
 	s.ParentID = val
+}
+
+// SetPriority sets the value of Priority.
+func (s *ScanningPostRunsIDResumeOK) SetPriority(val int) {
+	s.Priority = val
 }
 
 // SetQueuedAt sets the value of QueuedAt.
@@ -280220,6 +280276,10 @@ type ScanningPostRunsIDStopOK struct {
 	Module string `json:"module"`
 	// The run this one is a step of (an engine step of an exposure scan).
 	ParentID NilString `json:"parent_id"`
+	// Its place in its lane's queue: 0 a person asked for it (or for the run it is a step of, or resumed
+	// it), 1 a schedule came due, 2 background work the box started; a lane starts the lowest first, then
+	// the oldest.
+	Priority int       `json:"priority"`
 	QueuedAt time.Time `json:"queued_at"`
 	// Who asked (an email), or system.
 	RequestedBy string `json:"requested_by"`
@@ -280308,6 +280368,11 @@ func (s *ScanningPostRunsIDStopOK) GetModule() string {
 // GetParentID returns the value of ParentID.
 func (s *ScanningPostRunsIDStopOK) GetParentID() NilString {
 	return s.ParentID
+}
+
+// GetPriority returns the value of Priority.
+func (s *ScanningPostRunsIDStopOK) GetPriority() int {
+	return s.Priority
 }
 
 // GetQueuedAt returns the value of QueuedAt.
@@ -280433,6 +280498,11 @@ func (s *ScanningPostRunsIDStopOK) SetModule(val string) {
 // SetParentID sets the value of ParentID.
 func (s *ScanningPostRunsIDStopOK) SetParentID(val NilString) {
 	s.ParentID = val
+}
+
+// SetPriority sets the value of Priority.
+func (s *ScanningPostRunsIDStopOK) SetPriority(val int) {
+	s.Priority = val
 }
 
 // SetQueuedAt sets the value of QueuedAt.

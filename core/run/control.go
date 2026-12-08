@@ -89,7 +89,8 @@ func (m *Manager) stopTx(ctx context.Context, tx *sql.Tx, id, reason, now string
 }
 
 // Resume queues again a run that is waiting, or that was stopped with work left when its kind can go on from its steps
-// (CanResume). A person's resume is audited (scanning.run_resume). ErrNotFound or ErrNotResumable.
+// (CanResume). A person's resume is audited (scanning.run_resume) and makes the run a person's (Priority Person), with the runs under
+// it that have not ended: the person waits for it now. ErrNotFound or ErrNotResumable.
 func (m *Manager) Resume(ctx context.Context, id, by string) error {
 	return m.resume(ctx, id, by, false)
 }
@@ -122,7 +123,13 @@ func (m *Manager) resume(ctx context.Context, id, by string, onlyWaiting bool) e
 		if err := logTx(ctx, tx, id, now, Info, text); err != nil {
 			return err
 		}
-		if by != System && m.cfg.Audit != nil {
+		if by == System {
+			return nil
+		}
+		if err := raise(ctx, tx, id); err != nil {
+			return err
+		}
+		if m.cfg.Audit != nil {
 			return m.cfg.Audit.Append(ctx, tx, audit.Entry{User: by, Action: "scanning.run_resume", Target: id, Detail: clip(r.Title, 500)})
 		}
 		return nil
@@ -190,6 +197,24 @@ func (m *Manager) GiveUp(ctx context.Context, id, errText string) error {
 		}
 		return logTx(ctx, tx, id, now, Error, "Failed: "+*text)
 	})
+}
+
+// raise makes run id a person's run (Priority Person), with the runs under it that are queued, waiting or live.
+func raise(ctx context.Context, tx *sql.Tx, id string) error {
+	ids, err := tree(ctx, tx, id)
+	if err != nil {
+		return err
+	}
+	for i, rid := range ids {
+		cond := ""
+		if i > 0 { // ids[0] is the run itself
+			cond = ` AND status IN ('` + string(Queued) + `', '` + string(Waiting) + `', '` + string(Running) + `', '` + string(Stopping) + `')`
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE core_run SET priority = ? WHERE id = ? AND priority <> ?`+cond, int(Person), rid, int(Person)); err != nil {
+			return fmt.Errorf("run: raise %s: %w", rid, err)
+		}
+	}
+	return nil
 }
 
 // requeue puts a run back in the queue; its steps that are not done start again (stopped, failed and waiting steps queue).

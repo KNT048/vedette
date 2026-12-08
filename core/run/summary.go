@@ -115,13 +115,13 @@ func (m *Manager) queuedBehind(ctx context.Context, r Run) string {
 	return head + "; it starts when they end"
 }
 
-// queuedAhead are the runs that start before queued run r in its lane, in the order the dispatcher starts them (the oldest queued
-// first), leaving out those that wait for their module to be turned on or whose kind this process does not know. Read without their
+// queuedAhead are the runs that start before queued run r in its lane, in the order the dispatcher starts them (by priority, then the
+// oldest queued first), leaving out those that wait for their module to be turned on or whose kind this process does not know. Read without their
 // own summaries.
 func (m *Manager) queuedAhead(ctx context.Context, r Run) []Run {
 	rows, err := m.cfg.DB.Reader().QueryContext(ctx, `SELECT `+runCols+` FROM core_run r WHERE r.status = 'queued' AND r.lane = ?1 AND r.id <> ?2
-		AND (r.queued_at < ?3 OR (r.queued_at = ?3 AND r.rowid < (SELECT rowid FROM core_run WHERE id = ?2)))
-		ORDER BY r.queued_at, r.rowid LIMIT ?4`, r.Lane, r.ID, r.QueuedAt, MaxPage)
+		AND (r.priority < ?5 OR (r.priority = ?5 AND (r.queued_at < ?3 OR (r.queued_at = ?3 AND r.rowid < (SELECT rowid FROM core_run WHERE id = ?2)))))
+		ORDER BY r.priority, r.queued_at, r.rowid LIMIT ?4`, r.Lane, r.ID, r.QueuedAt, MaxPage, int(r.Priority))
 	if err != nil {
 		return nil
 	}

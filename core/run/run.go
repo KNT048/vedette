@@ -4,8 +4,9 @@
 //
 // The queue is the rows in status queued, so it survives a restart. Each run occupies a lane (nmap, nuclei, exposure, ...) and
 // the database holds one live run per lane: the partial unique index core_run_live refuses a second running row, so two starts
-// in one lane cannot both succeed whatever the code does. The Manager starts the oldest queued run of every free lane, gives it
-// to the Run function its module registered, and records how it ended.
+// in one lane cannot both succeed whatever the code does. The Manager starts the first queued run of every free lane (a person's
+// before a scheduled one before background work, then the oldest: Priority), gives it to the Run function its module registered,
+// and records how it ended.
 //
 // A restart never loses a run: a queued run stays queued, a running one is marked stopped with the reason "Vedette restarted",
 // and when its kind is resumable and it has work left it is queued again and continues from its steps.
@@ -133,6 +134,48 @@ type StepPlan struct {
 	Total int
 }
 
+// Priority is the order the queue of a lane starts runs in: the lowest first, and within one priority the oldest (core_run.priority).
+type Priority int
+
+// The priorities.
+const (
+	Person     Priority = 0 // a person asked for it, or for the run it is a step of
+	Scheduled  Priority = 1 // a schedule came due
+	Background Priority = 2 // the box started it on its own (a new device, a finished sweep)
+)
+
+// Valid reports whether p is one of the three priorities.
+func (p Priority) Valid() bool { return p >= Person && p <= Background }
+
+// priorityOf is the priority a run of spec s gets when s does not set one: its parent's for a run under another, else a person's for
+// a run a person asked for, Scheduled for a schedule's, Background otherwise.
+func priorityOf(ctx context.Context, tx *sql.Tx, s Spec) (Priority, error) {
+	if s.Priority != nil {
+		if !s.Priority.Valid() {
+			return 0, fmt.Errorf("%w: priority %d", ErrInvalid, *s.Priority)
+		}
+		return *s.Priority, nil
+	}
+	if s.ParentID != "" {
+		var p Priority
+		err := tx.QueryRowContext(ctx, `SELECT priority FROM core_run WHERE id = ?`, s.ParentID).Scan(&p)
+		if err == nil {
+			return p, nil
+		}
+		if !errors.Is(err, sql.ErrNoRows) {
+			return 0, fmt.Errorf("run: priority of the parent: %w", err)
+		}
+		// no such parent: the insert's foreign key refuses the run
+	}
+	switch {
+	case s.Trigger == Manual && s.RequestedBy != System:
+		return Person, nil
+	case s.Trigger == Schedule:
+		return Scheduled, nil
+	}
+	return Background, nil
+}
+
 // Spec is a run to create.
 type Spec struct {
 	Module, Kind string // a registered Kind
@@ -143,7 +186,10 @@ type Spec struct {
 	ScheduleID   string // optional: the schedule that came due
 	Subject      *Subject
 	ParentID     string // optional: the run this one is a step of
-	Steps        []StepPlan
+	// Priority, when set, is the run's place in its lane's queue; nil derives it (priorityOf): the parent's for a run under another,
+	// Person for a run a person asked for, Scheduled for a schedule's, Background otherwise.
+	Priority *Priority
+	Steps    []StepPlan
 	// WaitingFor, when set, creates the run waiting for what it names (e.g. "the scan window (opens 23:00)") instead of queued: it
 	// holds no place in its lane's queue until it is resumed (Resume).
 	WaitingFor string
@@ -296,17 +342,21 @@ func (m *Manager) CreateTx(ctx context.Context, tx *sql.Tx, s Spec) (string, err
 		}
 		subKind, subID, subLabel = &s.Subject.Kind, &s.Subject.ID, nullable(s.Subject.Label, 200)
 	}
+	prio, err := priorityOf(ctx, tx, s)
+	if err != nil {
+		return "", err
+	}
 	id := store.NewID("run")
 	now := m.now()
 	st, waitingFor := Queued, nullable(s.WaitingFor, 200)
 	if waitingFor != nil {
 		st = Waiting
 	}
-	_, err := tx.ExecContext(ctx, `INSERT INTO core_run (id, module, kind, lane, title, trigger, trigger_note, requested_by, schedule_id,
-		subject_kind, subject_id, subject_label, parent_id, status, waiting_for, queued_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+	_, err = tx.ExecContext(ctx, `INSERT INTO core_run (id, module, kind, lane, title, trigger, trigger_note, requested_by, schedule_id,
+		subject_kind, subject_id, subject_label, parent_id, status, waiting_for, queued_at, updated_at, priority)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		id, k.Module, k.Name, k.Lane, title, string(s.Trigger), nullable(s.TriggerNote, 200), by, nullable(s.ScheduleID, 96),
-		subKind, subID, subLabel, nullable(s.ParentID, 96), string(st), waitingFor, now, now)
+		subKind, subID, subLabel, nullable(s.ParentID, 96), string(st), waitingFor, now, now, int(prio))
 	if err != nil {
 		return "", fmt.Errorf("run: create: %w", err)
 	}

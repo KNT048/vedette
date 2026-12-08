@@ -130,8 +130,8 @@ type holder struct {
 	kind Kind
 }
 
-// dispatch starts the oldest queued run of every free lane whose module is on and whose kind is registered, and tells the running
-// run of a lane whose kind gives way (Kind.GiveWay) that a run of another kind is queued behind it.
+// dispatch starts the first queued run (by priority, then the oldest) of every free lane whose module is on and whose kind is
+// registered, and tells the running run of a lane whose kind gives way (Kind.GiveWay) that a run of another kind is queued behind it.
 func (m *Manager) dispatch(ctx context.Context) error {
 	var start []starting
 	var giveWay map[string]holder
@@ -163,7 +163,7 @@ func (m *Manager) dispatch(ctx context.Context) error {
 			resumed                bool
 		}
 		var qs []queued
-		rows, err = tx.QueryContext(ctx, `SELECT id, module, kind, lane, started_at IS NOT NULL FROM core_run WHERE status = ? ORDER BY queued_at, rowid`, string(Queued))
+		rows, err = tx.QueryContext(ctx, `SELECT id, module, kind, lane, started_at IS NOT NULL FROM core_run WHERE status = ? ORDER BY priority, queued_at, rowid`, string(Queued))
 		if err != nil {
 			return err
 		}

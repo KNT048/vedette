@@ -100808,6 +100808,12 @@
                               "null"
                             ]
                           },
+                          "priority": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 2,
+                            "description": "Its place in its lane's queue: 0 a person asked for it (or for the run it is a step of, or resumed it), 1 a schedule came due, 2 background work the box started; a lane starts the lowest first, then the oldest"
+                          },
                           "status": {
                             "type": "string",
                             "enum": [
@@ -100939,6 +100945,7 @@
                           "schedule_id",
                           "subject",
                           "parent_id",
+                          "priority",
                           "status",
                           "waiting_for",
                           "stop_reason",
@@ -101103,6 +101110,12 @@
                         "string",
                         "null"
                       ]
+                    },
+                    "priority": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 2,
+                      "description": "Its place in its lane's queue: 0 a person asked for it (or for the run it is a step of, or resumed it), 1 a schedule came due, 2 background work the box started; a lane starts the lowest first, then the oldest"
                     },
                     "status": {
                       "type": "string",
@@ -101488,6 +101501,12 @@
                               "null"
                             ]
                           },
+                          "priority": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 2,
+                            "description": "Its place in its lane's queue: 0 a person asked for it (or for the run it is a step of, or resumed it), 1 a schedule came due, 2 background work the box started; a lane starts the lowest first, then the oldest"
+                          },
                           "status": {
                             "type": "string",
                             "enum": [
@@ -101619,6 +101638,7 @@
                           "schedule_id",
                           "subject",
                           "parent_id",
+                          "priority",
                           "status",
                           "waiting_for",
                           "stop_reason",
@@ -101651,6 +101671,7 @@
                     "schedule_id",
                     "subject",
                     "parent_id",
+                    "priority",
                     "status",
                     "waiting_for",
                     "stop_reason",
@@ -101806,6 +101827,12 @@
                         "null"
                       ]
                     },
+                    "priority": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 2,
+                      "description": "Its place in its lane's queue: 0 a person asked for it (or for the run it is a step of, or resumed it), 1 a schedule came due, 2 background work the box started; a lane starts the lowest first, then the oldest"
+                    },
                     "status": {
                       "type": "string",
                       "enum": [
@@ -101937,6 +101964,7 @@
                     "schedule_id",
                     "subject",
                     "parent_id",
+                    "priority",
                     "status",
                     "waiting_for",
                     "stop_reason",
@@ -102087,6 +102115,12 @@
                         "null"
                       ]
                     },
+                    "priority": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 2,
+                      "description": "Its place in its lane's queue: 0 a person asked for it (or for the run it is a step of, or resumed it), 1 a schedule came due, 2 background work the box started; a lane starts the lowest first, then the oldest"
+                    },
                     "status": {
                       "type": "string",
                       "enum": [
@@ -102218,6 +102252,7 @@
                     "schedule_id",
                     "subject",
                     "parent_id",
+                    "priority",
                     "status",
                     "waiting_for",
                     "stop_reason",

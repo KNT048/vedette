@@ -211,7 +211,7 @@ type RunRow = z.infer<typeof RunDetail>
 type RunState = z.infer<typeof RunStatus>
 const minAgo = (m: number) => new Date(Date.now() - m * 60_000).toISOString()
 const runBase = (r: Partial<RunRow> & Pick<RunRow, 'id' | 'module' | 'kind' | 'lane' | 'title' | 'status' | 'queued_at'>): RunRow => ({
-  trigger: 'manual', trigger_note: null, requested_by: 'admin@acme.example', schedule_id: null, subject: null, parent_id: null,
+  trigger: 'manual', trigger_note: null, requested_by: 'admin@acme.example', schedule_id: null, subject: null, parent_id: null, priority: 0,
   waiting_for: null, stop_reason: null, error: null, total: 0, done: 0, started_at: null, ended_at: null, updated_at: r.queued_at,
   can_stop: false, can_resume: false, summary: '', blocked_by: null, steps: [], items: [], items_total: 0, log: [], children: [], ...r,
 })

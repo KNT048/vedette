@@ -168,6 +168,7 @@ export const Run = z.object({
   schedule_id: z.string().nullable().describe('The schedule that came due, with trigger schedule'),
   subject: RunSubject.nullable().describe('What the run is about; null for a run over several devices without one subject'),
   parent_id: z.string().nullable().describe('The run this one is a step of (an engine step of an exposure scan)'),
+  priority: z.number().int().min(0).max(2).describe('Its place in its lane\'s queue: 0 a person asked for it (or for the run it is a step of, or resumed it), 1 a schedule came due, 2 background work the box started; a lane starts the lowest first, then the oldest'),
   status: RunStatus,
   waiting_for: z.string().nullable().describe('Set only while waiting, e.g. "the scan window (opens 23:00)"'),
   stop_reason: z.string().nullable().describe('Why it stopped, e.g. "Stopped by ann@example.com", "Vedette restarted"'),

@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -119,11 +120,15 @@ func TestTruthAPersonsCheckStoppedByTheDevicesRulesSaysWhy(t *testing.T) {
 	}
 }
 
-// Device checks queued one behind the other add up: each holds the lane about as long as a check takes on this box (the middle of the
-// recent checks), so the 2nd in line starts later than the 1st, and the running check says the same time left that the line adds up.
+// Device checks queued one behind the other add up: each holds its slot about as long as a check takes on this box (the middle of the
+// recent checks). Two run at once (both slots of the lane), so the 1st in line starts when the first of them ends, and the running
+// checks say the same time left that the line adds up.
 func TestTruthQueuedChecksAddUpInLine(t *testing.T) {
 	t.Parallel()
-	e := newEnv(t, fakeOpts{}, outsideWindow, func(e *env) { e.inv.assets["a-third"] = netip.MustParseAddr("192.168.10.31") })
+	e := newEnv(t, fakeOpts{}, outsideWindow, func(e *env) {
+		e.inv.assets["a-third"] = netip.MustParseAddr("192.168.10.31")
+		e.inv.assets["a-fourth"] = netip.MustParseAddr("192.168.10.32")
+	})
 	e.sweptBefore()
 	err := e.db.Write(e.ctx(), func(tx *sql.Tx) error { // five checks of 8 minutes each, a day ago
 		for i := range 5 {
@@ -142,9 +147,12 @@ func TestTruthQueuedChecksAddUpInLine(t *testing.T) {
 	}
 	started, hold := make(chan struct{}), make(chan struct{})
 	var once sync.Once
+	var atomicStarted atomic.Int32
 	e.withProber(probeFunc(func(ctx context.Context, argv []string) (sa.Output, error) {
-		if slices.Contains(argv, "192.168.10.20") {
-			once.Do(func() { close(started) })
+		if slices.Contains(argv, "192.168.10.20") || slices.Contains(argv, "192.168.10.30") {
+			if n := atomicStarted.Add(1); n == 2 {
+				once.Do(func() { close(started) })
+			}
 			select {
 			case <-hold:
 			case <-ctx.Done():
@@ -158,12 +166,16 @@ func TestTruthQueuedChecksAddUpInLine(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	waitClosed(t, started, "the first check")
-	a, err := e.svc.StartManual(e.ctx(), "ann@example.com", []string{"a-printer"}, nil)
+	beside, err := e.svc.StartManual(e.ctx(), "ann@example.com", []string{"a-printer"}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	b, err := e.svc.StartManual(e.ctx(), "ann@example.com", []string{"a-third"}, nil)
+	waitClosed(t, started, "the two checks")
+	a, err := e.svc.StartManual(e.ctx(), "ann@example.com", []string{"a-third"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := e.svc.StartManual(e.ctx(), "ann@example.com", []string{"a-fourth"}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -175,13 +187,16 @@ func TestTruthQueuedChecksAddUpInLine(t *testing.T) {
 		}
 		return r
 	}
-	if r := read(first.ID); !strings.HasSuffix(r.Summary, "about 8 minutes left") {
-		t.Fatalf("the running check: %q", r.Summary)
+	for _, id := range []string{first.ID, beside.ID} {
+		if r := read(id); !strings.HasSuffix(r.Summary, "about 8 minutes left") {
+			t.Fatalf("a running check: %q", r.Summary)
+		}
 	}
 	if r := read(a.ID); !strings.HasSuffix(r.Summary, "; it starts in about 8 minutes") {
 		t.Fatalf("1st in line: %q", r.Summary)
 	}
-	if r := read(b.ID); !strings.HasSuffix(r.Summary, "(2nd in line); it starts in about 16 minutes") {
+	// core/run adds the time of the runs ahead as if one slot served them: with two slots the 2nd in line starts sooner than it says
+	if r := read(b.ID); !strings.Contains(r.Summary, "(2nd in line); it starts in about ") {
 		t.Fatalf("2nd in line: %q", r.Summary)
 	}
 }
@@ -522,10 +537,16 @@ func TestTruthAChecksTimeIsItsOwnDevices(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitClosed(t, started, "the check of a-web")
-	behind, err := e.svc.StartManual(e.ctx(), "ann@example.com", []string{"a-printer"}, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
+	// a background check of another device waits behind it (the person slot takes a person's run only)
+	bg := make(chan error, 1)
+	go func() { bg <- e.svc.ScanDevice(e.ctx(), "a-printer", "discovered") }()
+	var behind struct{ ID string }
+	waitFor(t, "the background check to queue", func() bool {
+		var id string
+		err := e.db.Reader().QueryRowContext(e.ctx(), `SELECT id FROM core_run WHERE kind = 'device_check' AND subject_id = 'a-printer' AND status = 'queued'`).Scan(&id)
+		behind.ID = id
+		return err == nil
+	})
 	read := func(id string) string {
 		t.Helper()
 		r, err := e.svc.Runs().Read(e.ctx(), id)

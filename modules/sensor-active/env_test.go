@@ -508,6 +508,18 @@ func local(day, hour, minute int) time.Time {
 // 192.168.10.0/26, scope confirmed; base is Monday 02:00 (inside).
 func newEnv(t *testing.T, o fakeOpts, mut ...func(*env)) *env {
 	t.Helper()
+	e := bareEnv(t, o, mut...)
+	e.build()
+	e.clk.Lock()
+	e.t0 = time.Now() // the clock starts when the env is ready: starting the remote worker (keys, TLS) must not eat a 2 s window
+	e.clk.Unlock()
+	return e
+}
+
+// bareEnv is newEnv without its Service: a test that builds its own around a Prober of its own (the same in the local and the remote
+// run, so the remote suite does not run it again).
+func bareEnv(t *testing.T, o fakeOpts, mut ...func(*env)) *env {
+	t.Helper()
 	db := storetest.New(t)
 	if err := store.Migrate(t.Context(), db, "core", core.Migrations); err != nil { // core_run: every run of the module
 		t.Fatal(err)
@@ -537,10 +549,6 @@ func newEnv(t *testing.T, o fakeOpts, mut ...func(*env)) *env {
 	for _, m := range mut {
 		m(e)
 	}
-	e.build()
-	e.clk.Lock()
-	e.t0 = time.Now() // the clock starts when the env is ready: starting the remote worker (keys, TLS) must not eat a 2 s window
-	e.clk.Unlock()
 	return e
 }
 

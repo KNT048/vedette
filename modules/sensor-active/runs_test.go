@@ -8,7 +8,6 @@ import (
 	"slices"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"testing"
 	"time"
 
@@ -170,16 +169,18 @@ func TestRunsAWideRangeIsOneRunAcrossWindows(t *testing.T) {
 	}
 }
 
-// A person's check while a pass runs is a queued run that says it waits for the pass; the pass gives way to it after its batch and
-// goes on from its cursor as soon as the check is done.
-func TestRunsAPersonsCheckDuringASweepIsQueuedBehindIt(t *testing.T) {
+// On a scan worker that runs one nmap job at a time (an older one), a person's check while the window's pass runs is a queued run
+// that says why it waits; it outranks the pass and could start once the pass gives its slot up, so the pass gives way after its
+// batch and goes on from its cursor as soon as the check is done. (With a worker of two slots the check starts at once beside the
+// pass: TestBackgroundWorkDoesNotYieldToAPersonsRunThatAlreadyRuns.)
+func TestRunsAPersonsCheckDuringASweepOnAnOldWorkerGoesFirst(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t, fakeOpts{}, func(e *env) {
 		e.inv.set(func(s *sa.Settings) { s.LANRanges = []string{"192.168.10.0/25"} })
 	})
 	e.sweptBefore()
 	held := newHeld(1)
-	e.withProber(held)
+	e.withProber(oneSlot{held})
 	errc := make(chan error, 1)
 	go func() { _, err := e.svc.DiscoverRanges(e.ctx()); errc <- err }()
 	held.wait(t, 1)
@@ -187,13 +188,9 @@ func TestRunsAPersonsCheckDuringASweepIsQueuedBehindIt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r, err := e.svc.Runs().Read(e.ctx(), m.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
 	sweep := sweepRuns(e)[0]
-	if r.Status != run.Queued || r.BlockedBy == nil || r.BlockedBy.ID != sweep.ID ||
-		r.Summary != "Queued behind “LAN sweep of 192.168.10.0/25”; it starts in about a minute" { // the pass gives way after its batch
+	r := runWhen(t, e, m.ID, func(r run.Run) bool { return strings.Contains(r.Summary, "one job at a time") })
+	if r.Status != run.Queued || r.BlockedBy == nil || r.BlockedBy.ID != sweep.ID {
 		t.Fatalf("the person's check: %+v", r)
 	}
 	close(held.release)
@@ -247,9 +244,9 @@ func TestRunsEveryLANScanIsARun(t *testing.T) {
 	}
 }
 
-// A person's sweep outside the window that gives way to a Scan now identification goes on as soon as the identification is done,
-// within the person's hour: no driver of the window is needed.
-func TestRunsAPersonsSweepGoesOnAfterTheWorkItGaveWayTo(t *testing.T) {
+// A person's sweep outside the window and a Scan now identification run at once: the identification takes the person slot of the nmap
+// lane, the sweep never gives way to it (neither outranks the other), and both end done.
+func TestRunsAPersonsSweepAndAnIdentificationRunAtOnce(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t, fakeOpts{}, outsideWindow, func(e *env) {
 		e.inv.set(func(s *sa.Settings) { s.LANRanges = []string{"192.168.10.0/25"} })
@@ -262,37 +259,16 @@ func TestRunsAPersonsSweepGoesOnAfterTheWorkItGaveWayTo(t *testing.T) {
 		t.Fatal(err)
 	}
 	held.wait(t, 1)
-	// Right before the box resumes the pass (the end of the work it gave way to, or followPass), the pass is still one that goes on
-	// by itself: a reader then (WaitManual, a caller following the pass) never takes it for a pass that waits for the worker or the
-	// settings, which would end their wait while it goes on.
-	var resumes, unseen atomic.Int32
-	sa.SetBeforeBoxResume(e.svc, func(id string) {
-		if id != m.ID {
-			return
-		}
-		resumes.Add(1)
-		if r := e.svc.Manual(store.Detach(e.ctx())); r == nil || r.ID != m.ID {
-			unseen.Add(1)
-		}
-	})
-	done := make(chan error, 1)
-	go func() { _, err := e.svc.IdentifyDevice(e.ctx(), "a-web"); done <- err }()
-	waitFor(t, "the identification to queue", func() bool {
-		return e.count(`SELECT count(*) FROM core_run WHERE kind = 'device_check' AND status = 'queued'`) == 1
-	})
-	close(held.release)
-	if err := <-done; err != nil {
+	if _, err := e.svc.IdentifyDevice(e.ctx(), "a-web"); err != nil { // while the sweep's first batch is still in nmap
 		t.Fatal(err)
 	}
+	close(held.release)
 	waitFor(t, "the person's pass to end", func() bool {
 		r, err := e.svc.Runs().Read(e.ctx(), m.ID)
 		return err == nil && r.Status == run.Done
 	})
-	if r, _ := e.svc.Runs().Read(e.ctx(), m.ID); r.Done != 126 {
-		t.Fatalf("the person's pass: %+v", r)
-	}
-	if resumes.Load() == 0 || unseen.Load() != 0 {
-		t.Fatalf("the pass was resumed %d times; %d times it was not the person's run going on right before", resumes.Load(), unseen.Load())
+	if r, _ := e.svc.Runs().Read(e.ctx(), m.ID); r.Done != 126 || strings.Contains(logOf(t, e, m.ID), "Waiting") {
+		t.Fatalf("the person's pass: %+v | %s", r, logOf(t, e, m.ID))
 	}
 }
 

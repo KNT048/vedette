@@ -51,8 +51,6 @@ const (
 	snmpRoundRun = time.Hour
 	// snmpBatchTries bounds the reads of one batch of a round that device changes stop (#882).
 	snmpBatchTries = 4
-	// snmpWait is how long a Check now waits for a batch of the window's round to finish before it says busy.
-	snmpWait = 30 * time.Second
 	// The confidence of what a device states about itself; the kind from a family or a phrase is a little less sure.
 	snmpStated = 0.9
 	snmpKind   = 0.8
@@ -68,10 +66,13 @@ const (
 	SNMPNotSetUp    = "not_set_up"
 	SNMPNotApproved = "not_approved"
 	SNMPUnavailable = "unavailable"
-	SNMPBusy        = "busy"
-	SNMPMoved       = "moved"
-	SNMPSecretLost  = "secret_lost"
-	SNMPNoIP        = "no_ip"
+	// SNMPBusy was the answer of a Check now that met the window's round.
+	//
+	// Deprecated: no longer returned; a Check now waits for its turn in the snmp lane (a person's read goes ahead of the round's).
+	SNMPBusy       = "busy"
+	SNMPMoved      = "moved"
+	SNMPSecretLost = "secret_lost"
+	SNMPNoIP       = "no_ip"
 )
 
 // The states of a device's SNMP (SnmpState in contract.ts).
@@ -1036,10 +1037,6 @@ func (s *Service) checkSNMP(ctx context.Context, actor, lbl string, row snmpRow)
 	err = s.doWork(ctx, run.Spec{Kind: RunSNMP, Title: "SNMP read of " + lbl, Trigger: run.Manual, RequestedBy: actor,
 		Subject: &run.Subject{Kind: "device", ID: row.AssetID, Label: lbl}, Steps: []run.StepPlan{{Name: lbl, Total: 1}}},
 		func(ctx context.Context) error {
-			if !s.lockSNMPWithin(ctx, snmpWait) {
-				return errSNMPBusy
-			}
-			defer s.snmpMu.Unlock()
 			jobID, err := s.startJob(ctx, KindSNMP, snmpReasonTest, 1)
 			if err != nil {
 				return err
@@ -1051,11 +1048,7 @@ func (s *Service) checkSNMP(ctx context.Context, actor, lbl string, row snmpRow)
 			heard = answers
 			s.closeSNMPJob(ctx, jobID, 1, err)
 			return err
-		}, ended, snmpWait, "The SNMP reader stayed busy, so this read did not start")
-	if errors.Is(err, errSNMPBusy) || errors.Is(err, errNotStarted) {
-		res.Reason = SNMPBusy
-		return res, nil
-	}
+		}, ended, workOpts{})
 	var answers []sensorlink.SNMPAnswer
 	select {
 	case answers = <-got:
@@ -1084,39 +1077,11 @@ func (s *Service) checkSNMP(ctx context.Context, actor, lbl string, row snmpRow)
 	return res, nil
 }
 
-// lockSNMPWithin takes snmpMu, trying for at most d.
-func (s *Service) lockSNMPWithin(ctx context.Context, d time.Duration) bool {
-	if s.snmpMu.TryLock() {
-		return true
-	}
-	give := time.NewTimer(d)
-	defer give.Stop()
-	tick := time.NewTicker(250 * time.Millisecond)
-	defer tick.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return false
-		case <-give.C:
-			return s.snmpMu.TryLock()
-		case <-tick.C:
-			if s.snmpMu.TryLock() {
-				return true
-			}
-		}
-	}
-}
-
-// errSNMPBusy says the SNMP reader was busy with another read for the whole wait of a Check now.
-var errSNMPBusy = errors.New("sensoractive: the snmp reader is busy")
-
 // snmpResult is how an snmp_read run ends, from its batch's error.
 func snmpResult(ctx context.Context, err error) run.Result {
 	switch {
 	case err == nil:
 		return run.Result{}
-	case errors.Is(err, errSNMPBusy):
-		return run.Result{Status: run.Failed, Error: "The SNMP reader stayed busy"}
 	case errors.Is(err, ErrStopped) && ctx.Err() != nil:
 		return run.Result{Status: run.Partial, Error: "stopped"}
 	case errors.Is(err, ErrStopped):
@@ -1139,7 +1104,7 @@ func (s *Service) closeSNMPJob(ctx context.Context, jobID string, targets int, e
 // snmpBatch reads up to 64 devices in one snmp job: the order of INV-1 and INV-9 holds as for nmap: the batch is published first
 // (SettingsChanged sees it), then the settings, the window (not for a Check now) and the scope are read again for every target, then
 // the probe row is written, and only then the secrets are opened and the job handed to the worker. What the devices answered is
-// recorded. The caller holds snmpMu. A batch stopped only because one of its devices changed returns *snmpDeviceChanged (an
+// recorded. It runs in an snmp_read run (the snmp lane: one batch at a time). A batch stopped only because one of its devices changed returns *snmpDeviceChanged (an
 // ErrStopped).
 func (s *Service) snmpBatch(ctx context.Context, jobID string, targets []snmpTarget, picked bool) (_ []sensorlink.SNMPAnswer, err error) {
 	v0 := s.ver.Load()
@@ -1559,7 +1524,7 @@ func (s *Service) snmpRound(ctx context.Context, windowStart time.Time) error {
 		var err error
 		silent, err = s.roundReads(ctx, usable)
 		return err
-	}, func(ctx context.Context, err error) run.Result { return s.roundResult(ctx, err, silent, len(usable)) }, 0, "")
+	}, func(ctx context.Context, err error) run.Result { return s.roundResult(ctx, err, silent, len(usable)) }, workOpts{})
 	if errors.Is(err, ErrStopped) {
 		return nil
 	}
@@ -1596,7 +1561,9 @@ func (s *Service) runSNMP(ctx context.Context, x *run.Exec) (run.Result, error) 
 		return run.Result{}, err
 	}
 	silent, err := s.roundReads(ctx, usable)
-	return s.roundResult(ctx, err, silent, len(usable)), nil
+	res := s.roundResult(ctx, err, silent, len(usable))
+	s.endPlannedSteps(ctx, x, res) // its step ends with it: a round ended short says so on its step too
+	return res, nil
 }
 
 // roundResult is how the window's round ends: done when every device it read answered; partly done naming the devices that did not
@@ -1635,10 +1602,8 @@ func (s *Service) roundReads(ctx context.Context, usable []snmpRow) (silent []st
 	changed := map[string]int{} // the devices whose change stopped a batch of this round, and how many times
 	for batch := range slices.Chunk(targets, sensorlink.MaxSNMPTargets) {
 		for try := 1; ; try++ {
-			s.snmpMu.Lock()
 			var answers []sensorlink.SNMPAnswer
 			answers, err = s.snmpBatch(ctx, jobID, batch, false) // its deadline: the window's end or snmpRoundRun (INV-3)
-			s.snmpMu.Unlock()
 			if err == nil {
 				for _, t := range batch {
 					ok := slices.ContainsFunc(answers, func(a sensorlink.SNMPAnswer) bool {

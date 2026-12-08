@@ -82,21 +82,27 @@ func TestQueueAPersonsCheckDuringTheWeeklyScanGoesFirst(t *testing.T) {
 	}
 }
 
-// Several checks a person asks for while the scanner is busy are each queued (none refused): another device, a LAN sweep behind
-// them; the same device asked again gets the run it already has, never a second one. Every one of them is listed.
+// Several checks a person asks for while the scanner is busy are each queued (none refused): another device takes the person slot,
+// a third device and a LAN sweep wait behind them; the same device asked again gets the run it already has, never a second one.
+// Every one of them is listed.
 func TestQueueEveryPersonsAskIsQueuedAndOneDeviceOnce(t *testing.T) {
 	t.Parallel()
-	e := newEnv(t, fakeOpts{}, outsideWindow)
-	held := newHeld(1)
+	e := newEnv(t, fakeOpts{}, outsideWindow, func(e *env) { e.inv.assets["a-third"] = netip.MustParseAddr("192.168.10.31") })
+	held := newHeld(1, 2)
 	e.withProber(held)
 	first, err := e.svc.StartManual(e.ctx(), "ann@example.com", []string{"a-web"}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	held.wait(t, 1)
-	second, err := e.svc.StartManual(e.ctx(), "bob@example.com", []string{"a-printer"}, nil)
+	beside, err := e.svc.StartManual(e.ctx(), "bob@example.com", []string{"a-printer"}, nil)
 	if err != nil {
 		t.Fatalf("a check of another device while the scanner is busy: %v", err)
+	}
+	held.wait(t, 2) // in the person slot, beside the first
+	second, err := e.svc.StartManual(e.ctx(), "bob@example.com", []string{"a-third"}, nil)
+	if err != nil {
+		t.Fatalf("a check of a third device while both slots are busy: %v", err)
 	}
 	again, err := e.svc.StartManual(e.ctx(), "bob@example.com", []string{"a-web"}, nil)
 	if err != nil || again.ID != first.ID {
@@ -128,12 +134,12 @@ func TestQueueEveryPersonsAskIsQueuedAndOneDeviceOnce(t *testing.T) {
 	for _, m := range v.Persons {
 		listed = append(listed, m.ID)
 	}
-	if !slices.Equal(listed, []string{first.ID, second.ID, sweep.ID}) {
-		t.Fatalf("the person's runs listed: %v, want %v", listed, []string{first.ID, second.ID, sweep.ID})
+	if !slices.Equal(listed, []string{first.ID, beside.ID, second.ID, sweep.ID}) {
+		t.Fatalf("the person's runs listed: %v, want %v", listed, []string{first.ID, beside.ID, second.ID, sweep.ID})
 	}
 	close(held.release)
 	waitManual(t, e)
-	for _, id := range []string{first.ID, second.ID, sweep.ID} {
+	for _, id := range []string{first.ID, beside.ID, second.ID, sweep.ID} {
 		if r, _ := e.svc.Runs().Read(e.ctx(), id); r.Status != run.Done {
 			t.Fatalf("run %s ended %s: %s", id, r.Status, r.Summary)
 		}

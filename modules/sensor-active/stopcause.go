@@ -1,6 +1,7 @@
 package sensoractive
 
 import (
+	"context"
 	"errors"
 	"strings"
 )
@@ -86,14 +87,14 @@ func (s *Service) whyStopped(cur *running) error {
 	return cur.why
 }
 
-// curWhy is whyStopped of the run in progress.
-func (s *Service) curWhy() error {
+// curWhy is whyStopped of the work in progress of ctx's run.
+func (s *Service) curWhy(ctx context.Context) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.cur == nil {
-		return nil
+	if c := s.curs[runIDOf(ctx)]; c != nil {
+		return c.why
 	}
-	return s.cur.why
+	return nil
 }
 
 // cmpErr is why when there is one, else err.

@@ -586,7 +586,10 @@ func (s *Service) Engine(ctx context.Context) (EngineView, error) {
 		}
 	}
 	s.mu.Lock()
-	if c := s.cur; c != nil && !c.external {
+	for _, c := range s.curs { // the LAN job that started first, when two run
+		if c.external || v.Current != nil && !c.started.Before(v.Current.StartedAt) {
+			continue
+		}
 		kind := KindDevice
 		if c.asset == "" && !c.picked {
 			kind = KindSweep

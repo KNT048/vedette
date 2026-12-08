@@ -24,8 +24,8 @@ import (
 // shape (nmapargv.External): port discovery over nmap's own most common TCP ports, then -sV over the fixed list (the surface scan's
 // ports and the reviewed admin ports) and the open ports the discovery found outside it. Whether the target may be scanned at all
 // is exposure's decision before it asks; the LAN settings, window and scope do not apply, and nothing is written to the inventory.
-// What holds here: one nmap at a time on the box (runMu), the probe row before the job (INV-9, LEGAL §3), the XML limits (INV-7)
-// and a tighter port bound.
+// What holds here: the job is a service_scan run of the nmap lane, which waits its turn there (a person's scan in the person slot, at
+// once beside background work), the probe row before the job (INV-9, LEGAL §3), the XML limits (INV-7) and a tighter port bound.
 // A target whose testing terms are accepted gets the deep scan instead (sensor-active INV-19): the port scan of every TCP port
 // (nmapargv.ExternalFullPorts, ScanFullPortsWith), then -sV and nmap's reviewed scripts on the open ports it found
 // (nmapargv.ExternalFull with a port list, ScanFullOnWith; exposure leaves out the ports the target's settings skip and those its
@@ -36,13 +36,16 @@ import (
 // KindExternal is the kind of the scan events of a service scan for exposure.
 const KindExternal = "external"
 
-// Errors of ScanExternal. No packet went to ip with ErrBusy (another nmap run kept the slot) or ErrNoTime (too little of the
-// caller's time was left for the run, #723 review L5). ErrHostTimedOut: nmap ran and gave up on the host at its --host-timeout, so
+// Errors of ScanExternal. No packet went to ip with ErrNoTime (too little of the caller's time was left for the run once it started,
+// #723 review L5) or ErrWaitedTooLong (the job waited 4 hours in the nmap queue). ErrHostTimedOut: nmap ran and gave up on the host at its --host-timeout, so
 // it printed no port table and nothing can be said of the services. ErrAnswersEverywhere: nmap saw more than
 // commonports.MaxBelievableOpen ports open, the shape of a router or firewall that answers for every port: its rows describe that
 // device, not services, so they are discarded. Only the full shapes return it: the External shape still reads the fixed list with
 // -sV and keeps the ports that named a service (External.AnswersEverywhere).
 var (
+	// ErrBusy was what a scan got when another nmap run kept the one slot.
+	//
+	// Deprecated: no longer returned; a scan waits for its turn in the nmap lane.
 	ErrBusy              = errors.New("sensoractive: the scan container's nmap is busy with another scan")
 	ErrNoTime            = errors.New("sensoractive: too little time was left for service identification")
 	ErrHostTimedOut      = errors.New("sensoractive: nmap gave up on the address before it finished")
@@ -132,8 +135,8 @@ const (
 // externalStep is what one nmap job of an external shape needs on top of nmap's own --host-timeout once it has the nmap slot and
 // core handed the job out (#723 review L5): the pickup and the result and the worker's start (40 s).
 // externalNeed is the least time an External run needs: the discovery, the batches' inner margin, and one -sV batch at nmapargv.BatchMinTimeout (each later batch's host timeout comes from what is left: batchTimeout). With less left of the caller's
-// deadline the run is skipped (ErrNoTime) rather than cut by it halfway; the wait for the slot is shortened to leave it, plus
-// coreFenceTime of margin. fullNeed is the same with the full shapes' host timeout.
+// time when the run starts the run is skipped (ErrNoTime) rather than cut by it halfway. fullNeed is the same with the full shapes'
+// host timeout.
 const (
 	coreFenceTime = 30 * time.Second
 	externalStep  = 25*time.Second + 15*time.Second
@@ -185,13 +188,38 @@ func left(ctx context.Context, def time.Duration) time.Duration {
 }
 
 // ScanExternal identifies the services on the open TCP ports of ip, a public address, for exposure, with the shape kind:
-// External, or one of the full shapes of a target whose testing terms are accepted.
-// Order: wait for the nmap slot at most busyWait, and never so long that less than the run's need plus coreFenceTime would be left
-// (else ErrBusy, or ErrNoTime when no wait at all fits); a Stop that came during the wait ends it (ErrStopped); the worker must be
-// there (ErrUnavailable); a job row; less than the need left → ErrNoTime; the probe row; then the job. The stop of the module (Stop)
-// or of ctx ends it with ErrStopped.
+// External, or one of the full shapes of a target whose testing terms are accepted. It is ScanExternalWithin with settings that
+// narrow nothing and no bound of its own: ctx's deadline, if it has one, counts the time the job waits in the queue too.
 func (s *Service) ScanExternal(ctx context.Context, ip netip.Addr, kind nmapargv.Kind) (External, error) {
 	return s.ScanExternalWith(ctx, ip, kind, WideSettings())
+}
+
+// ScanExternalWithin is ScanExternal under the target's own deep-scan settings own, bounded by bound from when the scan starts:
+// the job is a service_scan run of the nmap lane (a step of ctx's run), which waits its turn there as long as it takes (a person's
+// scan starts at once in the person slot; nothing gives up on a timer), and its time starts only when it is granted. Order: the
+// module off → ErrStopped (nothing queued); the run waits its turn (a Stop or the end of ctx stops it: ErrStopped; 4 hours in the
+// queue under a live run: ErrWaitedTooLong); the worker must be there (ErrUnavailable); a job row; less than the need left of bound
+// → ErrNoTime; the probe row; then the job. bound 0: the shape's own bound (boundsOf). The stop of the module (Stop) or of ctx ends
+// it with ErrStopped. The shapes that run on open ports take ScanExternalOnWithin.
+func (s *Service) ScanExternalWithin(ctx context.Context, ip netip.Addr, kind nmapargv.Kind, own DeepSettings, bound time.Duration) (External, error) {
+	if kind == nmapargv.ExternalDisruptive {
+		return External{}, errors.New("sensoractive: the disruptive scripts run on the open ports of a full run (ScanExternalOnWithin)")
+	}
+	return s.scanExternal(ctx, ip, kind, nil, own, max(bound, 0))
+}
+
+// ScanExternalOnWithin is ScanExternalWithin for the shapes that run on the open ports a scan found: nmapargv.ExternalFull (the deep
+// scan's second run, as ScanFullOnWith) or nmapargv.ExternalDisruptive (as ScanDisruptiveWith), on ports (a port own skips is left
+// out).
+func (s *Service) ScanExternalOnWithin(ctx context.Context, ip netip.Addr, kind nmapargv.Kind, ports []int, own DeepSettings, bound time.Duration) (External, error) {
+	ports = slices.DeleteFunc(slices.Clone(ports), own.skips)
+	switch {
+	case kind != nmapargv.ExternalFull && kind != nmapargv.ExternalDisruptive:
+		return External{}, fmt.Errorf("sensoractive: %s does not run on open ports", kind.Name())
+	case kind == nmapargv.ExternalFull && len(ports) == 0:
+		return External{}, errors.New("sensoractive: the full run on open ports needs at least one port")
+	}
+	return s.scanExternal(ctx, ip, kind, ports, own, max(bound, 0))
 }
 
 // DeepSettings are a target's deep-scan settings for one external run (exposure's): they only narrow it. Groups are the groups of
@@ -235,7 +263,7 @@ func (s *Service) ScanExternalWith(ctx context.Context, ip netip.Addr, kind nmap
 	if kind == nmapargv.ExternalDisruptive {
 		return External{}, errors.New("sensoractive: the disruptive scripts run on the open ports of a full run (ScanDisruptive)")
 	}
-	return s.scanExternal(ctx, ip, kind, nil, st)
+	return s.scanExternal(ctx, ip, kind, nil, st, 0)
 }
 
 // FullPortsProber is implemented by a Prober that can say whether its worker runs a deep scan in two runs (*Dispatcher: the
@@ -255,7 +283,7 @@ func (s *Service) runsFullPorts() bool {
 // and Refused; more than commonports.MaxBelievableOpen open is ErrAnswersEverywhere. A worker that does not run the two runs gets
 // nothing (ErrFullPortsUnsupported, before the slot).
 func (s *Service) ScanFullPortsWith(ctx context.Context, ip netip.Addr, st DeepSettings) (External, error) {
-	return s.scanExternal(ctx, ip, nmapargv.ExternalFullPorts, nil, st)
+	return s.scanExternal(ctx, ip, nmapargv.ExternalFullPorts, nil, st, 0)
 }
 
 // ScanFullOnWith is the second run of a deep scan of ip: -sV and the reviewed scripts of the groups st allows (nmapargv.ExternalFull)
@@ -267,7 +295,7 @@ func (s *Service) ScanFullOnWith(ctx context.Context, ip netip.Addr, ports []int
 	if len(ports) == 0 {
 		return External{}, errors.New("sensoractive: the full run on open ports needs at least one port")
 	}
-	return s.scanExternal(ctx, ip, nmapargv.ExternalFull, ports, st)
+	return s.scanExternal(ctx, ip, nmapargv.ExternalFull, ports, st, 0)
 }
 
 // ScanDisruptive is the last step of a deep scan of ip, a public IP, whose run allows the disruptive checks:
@@ -281,10 +309,11 @@ func (s *Service) ScanDisruptive(ctx context.Context, ip netip.Addr, ports []int
 // ScanDisruptiveWith is ScanDisruptive with a target's deep-scan settings: the scripts of the groups st allows, never on a port st skips, at the gentle rate when st says so.
 func (s *Service) ScanDisruptiveWith(ctx context.Context, ip netip.Addr, ports []int, st DeepSettings) (External, error) {
 	ports = slices.DeleteFunc(slices.Clone(ports), st.skips)
-	return s.scanExternal(ctx, ip, nmapargv.ExternalDisruptive, ports, st)
+	return s.scanExternal(ctx, ip, nmapargv.ExternalDisruptive, ports, st, 0)
 }
 
-func (s *Service) scanExternal(ctx context.Context, ip netip.Addr, kind nmapargv.Kind, ports []int, st DeepSettings) (External, error) {
+// scanExternal is every external scan: bound > 0 bounds the job from when it starts (on top of ctx's own deadline, if any).
+func (s *Service) scanExternal(ctx context.Context, ip netip.Addr, kind nmapargv.Kind, ports []int, st DeepSettings, bound time.Duration) (External, error) {
 	if !kind.IsExternal() {
 		return External{}, fmt.Errorf("sensoractive: %s is not an external shape", kind.Name())
 	}
@@ -295,9 +324,9 @@ func (s *Service) scanExternal(ctx context.Context, ip netip.Addr, kind nmapargv
 	if (kind == nmapargv.ExternalFullPorts || kind == nmapargv.ExternalFull && len(ports) > 0) && !s.runsFullPorts() {
 		return External{}, ErrFullPortsUnsupported // before the slot: the caller runs the one full run instead
 	}
-	need, budget := boundsOf(kind, ports)
-	wait := min(busyWait, left(ctx, budget)-need-coreFenceTime)
-	if wait < 0 {
+	// A job that cannot fit even if it started now is not queued (ErrNoTime): ctx's deadline counts the wait, a bound only the run.
+	need, _ := boundsOf(kind, ports)
+	if _, ok := ctx.Deadline(); ok && left(ctx, 0) < need+coreFenceTime || bound > 0 && bound < need {
 		return External{}, ErrNoTime
 	}
 	if s.off.Load() { // the module is off: nothing is queued
@@ -325,10 +354,8 @@ func (s *Service) scanExternal(ctx context.Context, ip netip.Addr, kind nmapargv
 				return run.Result{Status: run.Partial, Error: "stopped"}
 			}
 			return run.Result{Status: run.Failed, Error: err.Error()}
-		}, wait, "The scanner stayed busy, so this service scan did not start")
+		}, workOpts{targets: []string{addressTarget(ip.String())}, bound: bound})
 	switch {
-	case errors.Is(err, errNotStarted):
-		return External{}, ErrBusy
 	case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
 		return External{}, ErrStopped
 	}
@@ -340,19 +367,16 @@ func (s *Service) scanExternal(ctx context.Context, ip netip.Addr, kind nmapargv
 	}
 }
 
-// serviceScan is the work of a service_scan run: nmap on the public address, under the run lock.
+// serviceScan is the work of a service_scan run: nmap on the public address, in the run's slot.
 func (s *Service) serviceScan(ctx context.Context, ip netip.Addr, kind nmapargv.Kind, ports []int, st DeepSettings) (External, error) {
-	stops := s.stops.Load()
-	s.lockRun(ctx)
-	defer s.runMu.Unlock()
-	if s.stops.Load() != stops || ctx.Err() != nil { // the module was turned off while the run waited for the slot (#723 review L4)
+	if s.off.Load() || ctx.Err() != nil { // the module was turned off while the run waited for its turn (#723 review L4)
 		return External{}, ErrStopped
 	}
 	targets := []netip.Addr{ip}
 	jctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	s.setCur(&running{cancel: cancel, targets: targets, rate: st.rate(kind), kind: kind, external: true, runID: runIDOf(ctx)})
-	defer s.setCur(nil)
+	s.setCur(ctx, &running{cancel: cancel, targets: targets, rate: st.rate(kind), kind: kind, external: true, runID: runIDOf(ctx)})
+	defer s.setCur(ctx, nil)
 	if err := s.available(jctx); err != nil {
 		return External{}, err
 	}
@@ -824,7 +848,7 @@ func (s *Service) externalJob(ctx context.Context, jobID string, ip netip.Addr, 
 	}
 	rctx, cancel := context.WithTimeout(ctx, min(left(ctx, run), run))
 	defer cancel()
-	out, runErr := s.prober.Probe(rctx, args)
+	out, runErr := s.probeIn(rctx, args)
 	hosts, result, err := runOutcome(ctx, rctx, out, runErr)
 	if b.ports != nil && kind == nmapargv.External && errors.Is(ctx.Err(), context.DeadlineExceeded) { // an -sV batch cut at its own bound, not a stop
 		result = "failed: the batch ran past its time bound; the next scan starts with these ports"

@@ -531,9 +531,10 @@ func TestBatchTimeout(t *testing.T) {
 	}
 }
 
-// The budget of the default scan within its 8-minute step (exposure's ServicesTimeout, externalRun here). Worst case: every
-// allowance is used up (the wait for the nmap slot as long as the run's need allows, the discovery at its host timeout, the batches' inner margin): one batch still gets a host timeout above the minimum (85 s), and the rest wait for the next
-// scan. A SYN proxy that holds every connection with no allowance used (the discovery in 30 s, every batch at its host timeout):
+// The budget of the default scan within its 8-minute step (exposure's ServicesTimeout, externalRun here), counted from when the
+// scanner is granted (ScanExternalWithin: the time in the nmap queue is not in it). Worst case: every allowance is used up (the
+// discovery at its host timeout, the batches' inner margin): one batch still gets the longest host timeout (2 minutes), and the rest
+// wait for the next scan. A SYN proxy that holds every connection with no allowance used (the discovery in 30 s, every batch at its host timeout):
 // three batches a run. A normal box finishes every batch in seconds.
 func TestBatchBudgetWorstCase(t *testing.T) {
 	t.Parallel()
@@ -553,11 +554,11 @@ func TestBatchBudgetWorstCase(t *testing.T) {
 			at += job + batchTakes(h)
 		}
 	}
-	wait := min(busyWait, step-externalNeed-coreFenceTime)
+	const wait time.Duration = 0 // the budget starts at the grant
 	worst := simulate(wait, coreFenceTime, externalStep, nmapargv.ExternalDiscoveryTimeout, func(h time.Duration) time.Duration { return h })
 	proxy := simulate(0, 0, 0, 30*time.Second, func(h time.Duration) time.Duration { return h })
 	t.Logf("worst case: slot wait %s, batches %v; SYN proxy: batches %v", wait, worst, proxy)
-	if wait != busyWait || len(worst) != 1 || worst[0] != 85*time.Second {
+	if len(worst) != 1 || worst[0] != nmapargv.BatchMaxTimeout {
 		t.Fatalf("worst case: wait %s, batches %v", wait, worst)
 	}
 	if len(proxy) != 3 || proxy[0] != nmapargv.BatchMaxTimeout {

@@ -181,8 +181,40 @@ func waitingText(t *testing.T, d *driven) string {
 	return got
 }
 
-// A check a person starts that meets an exposure scan holding nmap is a queued run right behind it that names the run it waits for,
-// runs as soon as nmap is free, and leaves nothing waiting.
+// holdIdentify runs a person's identification of a-printer (Scan now) that holds the person slot of the nmap lane until the returned
+// release is called.
+func holdIdentify(t *testing.T, d *driven) (release func()) {
+	t.Helper()
+	in, out := make(chan struct{}), make(chan struct{})
+	d.mu.Lock()
+	prev := d.onRun
+	d.onRun = func(n int, argv []string) {
+		if slices.Contains(argv, "192.168.10.30") {
+			close(in)
+			<-out
+			return
+		}
+		if prev != nil {
+			prev(n, argv)
+		}
+	}
+	d.mu.Unlock()
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		_, _ = d.svc.IdentifyDevice(t.Context(), "a-printer")
+	}()
+	select {
+	case <-in:
+	case <-time.After(20 * time.Second):
+		t.Fatal("the identification never reached nmap")
+	}
+	return func() { close(out); <-done }
+}
+
+// A check a person starts while an exposure scan holds slot 0 of nmap and another person's identification the person slot is a queued
+// run right behind the scan that names the run it waits for, runs as soon as a slot is free, and leaves nothing waiting. (With the
+// person slot free it starts at once: TestBackgroundWorkDoesNotYieldToAPersonsRunThatAlreadyRuns.)
 func TestPersonCheckWaitsBehindTheExposureScanAndRunsWhenFree(t *testing.T) {
 	t.Parallel()
 	for name, c := range map[string]struct {
@@ -195,7 +227,9 @@ func TestPersonCheckWaitsBehindTheExposureScanAndRunsWhenFree(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			d := newDriven(t)
-			release := holdExternal(t, d, c.report)
+			releaseScan := holdExternal(t, d, c.report)
+			releaseIdent := holdIdentify(t, d)
+			release := func() { releaseIdent(); releaseScan() }
 			if _, err := d.svc.StartManual(d.ctx(), "admin@example.com", []string{"a-web"}, nil); err != nil {
 				release()
 				t.Fatal(err)

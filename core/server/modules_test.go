@@ -143,6 +143,7 @@ var contractRoutes = map[string][]string{
 		"PATCH /scanning/engines/{id}",
 		"POST /scanning/engines/nmap-discovery/run",
 		"GET /runs", // core/run: every engine's runs
+		"GET /runs/engines",
 		"GET /runs/{id}",
 		"POST /runs/{id}/stop",
 		"POST /runs/{id}/resume",

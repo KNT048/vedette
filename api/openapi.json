@@ -102342,6 +102342,120 @@
         }
       }
     },
+    "/runs/engines": {
+      "get": {
+        "operationId": "scanning_get_runs_engines",
+        "summary": "What each scan engine is doing: the runs it runs now (a person's run beside background work in its person slot) and the runs queued in it by priority, with how long its background work has left",
+        "tags": [
+          "scanning"
+        ],
+        "x-stories": [
+          "S-SCAN-4"
+        ],
+        "x-min-role": "viewer",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "lane": {
+                            "type": "string",
+                            "pattern": "^[a-z0-9_]{1,40}$",
+                            "description": "The engine lane: nmap, nuclei, snmp, … (a lane whose module said how it runs work at once)"
+                          },
+                          "running": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "title": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "title"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "description": "The runs it runs now: the one in slot 0 first, then a person's run in the person slot"
+                          },
+                          "queued": {
+                            "type": "object",
+                            "properties": {
+                              "person": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991,
+                                "description": "Queued runs a person asked for: they start first"
+                              },
+                              "scheduled": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "background": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991,
+                                "description": "Queued background work the box started (new devices, the weekly scan of every port)"
+                              }
+                            },
+                            "required": [
+                              "person",
+                              "scheduled",
+                              "background"
+                            ],
+                            "additionalProperties": false,
+                            "description": "The runs waiting in its queue, by priority; a run waiting for something else (the scan window) is not counted"
+                          },
+                          "background_left": {
+                            "type": "string",
+                            "description": "How long its queued and waiting background work will keep it, in words (\"about 25 minutes\"); empty when there is none or it cannot be told"
+                          }
+                        },
+                        "required": [
+                          "lane",
+                          "running",
+                          "queued",
+                          "background_left"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/scanning": {
       "get": {
         "operationId": "scanning_get_scanning",

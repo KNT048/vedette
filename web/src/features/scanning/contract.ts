@@ -210,6 +210,16 @@ export const RunList = z.object({
   total: z.number().int().min(0).describe('Runs that match the filters, every page'),
 })
 const runParam = z.object({ id: z.string().max(96) })
+export const RunEngine = z.object({
+  lane: word.describe('The engine lane: nmap, nuclei, snmp, … (a lane whose module said how it runs work at once)'),
+  running: z.array(z.object({ id: z.string(), title: z.string() })).describe('The runs it runs now: the one in slot 0 first, then a person\'s run in the person slot'),
+  queued: z.object({
+    person: z.number().int().min(0).describe('Queued runs a person asked for: they start first'),
+    scheduled: z.number().int().min(0),
+    background: z.number().int().min(0).describe('Queued background work the box started (new devices, the weekly scan of every port)'),
+  }).describe('The runs waiting in its queue, by priority; a run waiting for something else (the scan window) is not counted'),
+  background_left: z.string().describe('How long its queued and waiting background work will keep it, in words ("about 25 minutes"); empty when there is none or it cannot be told'),
+})
 
 export const endpoints = defineEndpoints([
   { method: 'get', path: '/runs', summary: 'Every run of every engine, newest first: LAN sweeps, device checks, SNMP reads, vulnerability checks, exposure scans and their engine steps. Filtered by module, kind, state and subject (a device\'s runs: subject_kind=device and subject_id); searched over the title, the subject\'s name, who asked and the id; paged by offset and limit (at most 200). A run is kept 400 days after it ended', stories: ['S-SCAN-4'], role: 'viewer',
@@ -221,6 +231,8 @@ export const endpoints = defineEndpoints([
       limit: z.string().regex(/^[0-9]{1,3}$/).optional().describe('Rows of the page, 1 to 200 (default and above: 200)'),
     }),
     response: RunList, example: { query: { q: '', offset: '0', limit: '25' } } },
+  { method: 'get', path: '/runs/engines', summary: 'What each scan engine is doing: the runs it runs now (a person\'s run beside background work in its person slot) and the runs queued in it by priority, with how long its background work has left', stories: ['S-SCAN-4'], role: 'viewer',
+    response: z.object({ items: z.array(RunEngine) }) },
   { method: 'get', path: '/runs/{id}', summary: 'One run: who or what started it and what it is about, its state with the reason when it waits or stopped, its progress per step, the devices it touched, the tail of its log and the runs under it. 404 not_found', stories: ['S-SCAN-4'], role: 'viewer', params: runParam, response: RunDetail, example: { params: { id: 'run-m1' } } },
   { method: 'post', path: '/runs/{id}/stop', summary: 'Stop a run and the runs under it: a queued or waiting run stops at once, a running one is stopping until its work ends. Audited (scanning.run_stop). Answers the run as it is now; a run already stopping answers as it is. 404 not_found; 409 not_running (it has already ended)', stories: ['S-SCAN-4'], role: 'operator', params: runParam, response: Run },
   { method: 'post', path: '/runs/{id}/resume', summary: 'Resume a run that waits, or one that was stopped with work left when its engine can go on from its steps (can_resume): it is queued again and continues from the first step that is not done. A run whose start needs an administrator (a LAN sweep) needs one to resume (403 forbidden otherwise). Audited (scanning.run_resume). Answers the run as it is now. 404 not_found; 409 not_resumable', stories: ['S-SCAN-4'], role: 'operator', params: runParam, response: Run },

@@ -273433,6 +273433,138 @@ func (s *ScanPutScansConfigReqWindow) SetTo(val OptString) {
 	s.To = val
 }
 
+type ScanningGetRunsEnginesOK struct {
+	Items []ScanningGetRunsEnginesOKItemsItem `json:"items"`
+}
+
+// GetItems returns the value of Items.
+func (s *ScanningGetRunsEnginesOK) GetItems() []ScanningGetRunsEnginesOKItemsItem {
+	return s.Items
+}
+
+// SetItems sets the value of Items.
+func (s *ScanningGetRunsEnginesOK) SetItems(val []ScanningGetRunsEnginesOKItemsItem) {
+	s.Items = val
+}
+
+type ScanningGetRunsEnginesOKItemsItem struct {
+	// How long its queued and waiting background work will keep it, in words ("about 25 minutes"); empty
+	// when there is none or it cannot be told.
+	BackgroundLeft string `json:"background_left"`
+	// The engine lane: nmap, nuclei, snmp, … (a lane whose module said how it runs work at once).
+	Lane string `json:"lane"`
+	// The runs waiting in its queue, by priority; a run waiting for something else (the scan window) is
+	// not counted.
+	Queued ScanningGetRunsEnginesOKItemsItemQueued `json:"queued"`
+	// The runs it runs now: the one in slot 0 first, then a person's run in the person slot.
+	Running []ScanningGetRunsEnginesOKItemsItemRunningItem `json:"running"`
+}
+
+// GetBackgroundLeft returns the value of BackgroundLeft.
+func (s *ScanningGetRunsEnginesOKItemsItem) GetBackgroundLeft() string {
+	return s.BackgroundLeft
+}
+
+// GetLane returns the value of Lane.
+func (s *ScanningGetRunsEnginesOKItemsItem) GetLane() string {
+	return s.Lane
+}
+
+// GetQueued returns the value of Queued.
+func (s *ScanningGetRunsEnginesOKItemsItem) GetQueued() ScanningGetRunsEnginesOKItemsItemQueued {
+	return s.Queued
+}
+
+// GetRunning returns the value of Running.
+func (s *ScanningGetRunsEnginesOKItemsItem) GetRunning() []ScanningGetRunsEnginesOKItemsItemRunningItem {
+	return s.Running
+}
+
+// SetBackgroundLeft sets the value of BackgroundLeft.
+func (s *ScanningGetRunsEnginesOKItemsItem) SetBackgroundLeft(val string) {
+	s.BackgroundLeft = val
+}
+
+// SetLane sets the value of Lane.
+func (s *ScanningGetRunsEnginesOKItemsItem) SetLane(val string) {
+	s.Lane = val
+}
+
+// SetQueued sets the value of Queued.
+func (s *ScanningGetRunsEnginesOKItemsItem) SetQueued(val ScanningGetRunsEnginesOKItemsItemQueued) {
+	s.Queued = val
+}
+
+// SetRunning sets the value of Running.
+func (s *ScanningGetRunsEnginesOKItemsItem) SetRunning(val []ScanningGetRunsEnginesOKItemsItemRunningItem) {
+	s.Running = val
+}
+
+// The runs waiting in its queue, by priority; a run waiting for something else (the scan window) is
+// not counted.
+type ScanningGetRunsEnginesOKItemsItemQueued struct {
+	// Queued background work the box started (new devices, the weekly scan of every port).
+	Background int `json:"background"`
+	// Queued runs a person asked for: they start first.
+	Person    int `json:"person"`
+	Scheduled int `json:"scheduled"`
+}
+
+// GetBackground returns the value of Background.
+func (s *ScanningGetRunsEnginesOKItemsItemQueued) GetBackground() int {
+	return s.Background
+}
+
+// GetPerson returns the value of Person.
+func (s *ScanningGetRunsEnginesOKItemsItemQueued) GetPerson() int {
+	return s.Person
+}
+
+// GetScheduled returns the value of Scheduled.
+func (s *ScanningGetRunsEnginesOKItemsItemQueued) GetScheduled() int {
+	return s.Scheduled
+}
+
+// SetBackground sets the value of Background.
+func (s *ScanningGetRunsEnginesOKItemsItemQueued) SetBackground(val int) {
+	s.Background = val
+}
+
+// SetPerson sets the value of Person.
+func (s *ScanningGetRunsEnginesOKItemsItemQueued) SetPerson(val int) {
+	s.Person = val
+}
+
+// SetScheduled sets the value of Scheduled.
+func (s *ScanningGetRunsEnginesOKItemsItemQueued) SetScheduled(val int) {
+	s.Scheduled = val
+}
+
+type ScanningGetRunsEnginesOKItemsItemRunningItem struct {
+	ID    string `json:"id"`
+	Title string `json:"title"`
+}
+
+// GetID returns the value of ID.
+func (s *ScanningGetRunsEnginesOKItemsItemRunningItem) GetID() string {
+	return s.ID
+}
+
+// GetTitle returns the value of Title.
+func (s *ScanningGetRunsEnginesOKItemsItemRunningItem) GetTitle() string {
+	return s.Title
+}
+
+// SetID sets the value of ID.
+func (s *ScanningGetRunsEnginesOKItemsItemRunningItem) SetID(val string) {
+	s.ID = val
+}
+
+// SetTitle sets the value of Title.
+func (s *ScanningGetRunsEnginesOKItemsItemRunningItem) SetTitle(val string) {
+	s.Title = val
+}
+
 type ScanningGetRunsIDOK struct {
 	// With queued: the run that holds the lane it waits for; null otherwise.
 	BlockedBy NilScanningGetRunsIDOKBlockedBy `json:"blocked_by"`

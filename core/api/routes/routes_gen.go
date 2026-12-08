@@ -417,6 +417,7 @@ var Operations = map[string]Operation{
 	"scan_post_scans_runs_id_stop":                           {Method: "POST", Path: "/scans/runs/{id}/stop", MinRole: Operator, Tag: "scan"},
 	"scan_put_scans_config":                                  {Method: "PUT", Path: "/scans/config", MinRole: Admin, Tag: "scan"},
 	"scanning_get_runs":                                      {Method: "GET", Path: "/runs", MinRole: Viewer, Tag: "scanning"},
+	"scanning_get_runs_engines":                              {Method: "GET", Path: "/runs/engines", MinRole: Viewer, Tag: "scanning"},
 	"scanning_get_runs_id":                                   {Method: "GET", Path: "/runs/{id}", MinRole: Viewer, Tag: "scanning"},
 	"scanning_get_scanning":                                  {Method: "GET", Path: "/scanning", MinRole: Viewer, Tag: "scanning"},
 	"scanning_get_scanning_history":                          {Method: "GET", Path: "/scanning/history", MinRole: Viewer, Tag: "scanning"},

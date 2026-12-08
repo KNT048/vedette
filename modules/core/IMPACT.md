@@ -30,7 +30,7 @@
 - **Priority** (`run.Priority`): a module that queues a run a person asked for passes `Trigger: Manual` with the person's email (or `Spec.Priority`); a run under another (`ParentID`) inherits its parent's. Queuing a person's work as `System` puts it behind every scheduled run of its lane.
 - **The lane** is the database's guard: two kinds that must never run together share a lane; a kind with its own lane runs beside the others. Changing a kind's lane changes what can run at once. A lane registered with `RegisterLane` and `PersonSlot` runs a person's run beside the one in slot 0: every kind in that lane must then be able to run twice at once (its engine has two slots, its `Admit` refuses what cannot run together). An `Admit` that reads the database or blocks stalls every lane's dispatch.
 - **`core_run` columns** are read by `run.Run`/`run.Detail` (the API, the web contract `web/src/features/scanning/contract.ts` `Run`, `RunDetail`, its mock `runsStore`), `export_policy.go` and `run.Invariants`. A new state is a new value of `run.Statuses` and `RUN_STATUSES` together (shape check only, no table rebuild).
-- **`core/server/modules.go`** maps `/runs` to core (and `web/src/lib/apiModules.ts`, `api/route-modules.json`).
+- **`core/server/modules.go`** maps `/runs` to core (and `web/src/lib/apiModules.ts`, `api/route-modules.json`); `GET /runs/engines` is a static path beside `/runs/{id}` (the SPA's mock lists it first).
 
 ## Modifying: Settings › Scanning (`ScanningHandlers`, `ScanEngine`, `SafetyStore`, `DiscoveryRunner`; INV-40)
 - **cmd/vedette/scanning.go** builds every port: a new field of `ScanEngine`/`EngineStatus` or a new refusal of `DiscoveryRunner` needs its adapter there; the engine list and its order are the page's.

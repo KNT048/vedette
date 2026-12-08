@@ -35,6 +35,9 @@ func newRunsStack(t *testing.T) (*stack, *run.Manager) {
 		t.Fatal(err)
 	}
 	noop := func(context.Context, *run.Exec) (run.Result, error) { return run.Result{}, nil }
+	if err := m.RegisterLane("nmap", run.LaneSpec{PersonSlot: true}); err != nil {
+		t.Fatal(err)
+	}
 	for _, k := range []run.Kind{
 		{Module: "sensor-active", Name: "lan_sweep", Lane: "nmap", Resumable: true, AdminResume: true, Run: noop},
 		{Module: "sensor-active", Name: "device_check", Lane: "checks", Run: noop},
@@ -148,5 +151,38 @@ func TestRuns_ASkippedStepIsAnswered(t *testing.T) {
 	}
 	if st := steps[0].(map[string]any); st["status"] != "queued" {
 		t.Fatalf("first step = %v", st)
+	}
+}
+
+// GET /runs/engines answers each engine lane with its queue by priority, for a viewer, while the engines' modules are off.
+func TestRuns_EnginesAnswersTheQueueOfEachEngine(t *testing.T) {
+	t.Parallel()
+	s, m := newRunsStack(t)
+	turnOff(t, s, "sensor-active")
+	for _, sp := range []run.Spec{
+		{Module: "sensor-active", Kind: "lan_sweep", Title: "LAN sweep of 192.0.2.0/24", Trigger: run.Schedule, RequestedBy: run.System},
+		{Module: "sensor-active", Kind: "lan_sweep", Title: "LAN sweep of 198.51.100.0/24", Trigger: run.Event, RequestedBy: run.System},
+		{Module: "sensor-active", Kind: "lan_sweep", Title: "LAN sweep of 203.0.113.0/24", Trigger: run.Manual, RequestedBy: "admin@acme.example"},
+		{Module: "sensor-active", Kind: "device_check", Title: "Check 192.0.2.20", Trigger: run.Manual, RequestedBy: "admin@acme.example"},
+	} {
+		if _, err := m.Create(t.Context(), sp); err != nil {
+			t.Fatal(err)
+		}
+	}
+	code, body := s.call("GET", "/runs/engines", "viewer", "")
+	if code != http.StatusOK {
+		t.Fatalf("GET /runs/engines = %d %v", code, body)
+	}
+	items := body["items"].([]any)
+	if len(items) != 1 {
+		t.Fatalf("engines %v, want the one registered lane", items)
+	}
+	e := items[0].(map[string]any)
+	q := e["queued"].(map[string]any)
+	if e["lane"] != "nmap" || len(e["running"].([]any)) != 0 || q["person"] != 1.0 || q["scheduled"] != 1.0 || q["background"] != 1.0 || e["background_left"] != "" {
+		t.Fatalf("engine %v", e)
+	}
+	if code, _ := s.call("GET", "/runs/engines", "", ""); code != http.StatusUnauthorized {
+		t.Errorf("GET /runs/engines without a session = %d, want 401", code)
 	}
 }

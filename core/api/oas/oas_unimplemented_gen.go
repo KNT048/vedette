@@ -3998,6 +3998,16 @@ func (UnimplementedHandler) ScanningGetRuns(ctx context.Context, params Scanning
 	return r, ht.ErrNotImplemented
 }
 
+// ScanningGetRunsEngines implements scanning_get_runs_engines operation.
+//
+// What each scan engine is doing: the runs it runs now (a person's run beside background work in its
+// person slot) and the runs queued in it by priority, with how long its background work has left.
+//
+// GET /runs/engines
+func (UnimplementedHandler) ScanningGetRunsEngines(ctx context.Context) (r *ScanningGetRunsEnginesOK, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // ScanningGetRunsID implements scanning_get_runs_id operation.
 //
 // One run: who or what started it and what it is about, its state with the reason when it waits or

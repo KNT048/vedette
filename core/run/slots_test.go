@@ -6,6 +6,7 @@ import (
 	"slices"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/knt048/vedette/core/run"
@@ -109,71 +110,72 @@ func TestTwoBackgroundRunsNeverShareALane(t *testing.T) {
 	b.invariantsHold()
 }
 
-// A lane's Admit can keep a run queued although a slot is free (the same device is being checked); the run says why, the runs behind
-// it that it admits go ahead, and the refused run starts once its Admit lets it.
+// A lane's Admit can keep a run queued although a slot is free (the same device is being checked); the run says why while that slot
+// stays free, the runs behind it that it admits go ahead, and the refused run starts once its Admit lets it.
 func TestAnAdmitRefusalKeepsTheRunQueuedAndSaysWhy(t *testing.T) {
 	t.Parallel()
-	b := newBox(t)
-	g := newGated()
-	var mu sync.Mutex
-	var asked [][]string // per call: the candidate, then the live runs it was shown
-	admit := func(_ context.Context, cand run.Run, live []run.Run) run.Admission {
-		mu.Lock()
-		defer mu.Unlock()
-		call := []string{cand.ID}
-		for _, l := range live {
-			call = append(call, l.ID)
-		}
-		asked = append(asked, call)
-		for _, l := range live {
-			if l.Subject != nil && cand.Subject != nil && l.Subject.ID == cand.Subject.ID {
-				return run.Admission{Why: "Waiting for “" + l.Title + "”: it is checking the same device"}
+	synctest.Test(t, func(t *testing.T) {
+		b := newBox(t)
+		g := newGated()
+		var mu sync.Mutex
+		var asked [][]string // per call: the candidate, then the live runs it was shown
+		admit := func(_ context.Context, cand run.Run, live []run.Run) run.Admission {
+			mu.Lock()
+			defer mu.Unlock()
+			call := []string{cand.ID}
+			for _, l := range live {
+				call = append(call, l.ID)
 			}
+			asked = append(asked, call)
+			for _, l := range live {
+				if l.Subject != nil && cand.Subject != nil && l.Subject.ID == cand.Subject.ID {
+					return run.Admission{Why: "Waiting for “" + l.Title + "”: it is checking the same device"}
+				}
+			}
+			return run.Admission{OK: true}
 		}
-		return run.Admission{OK: true}
-	}
-	p := b.process(nil, g.kind("sensor-active", "device_check", "nmap", false))
-	lanes(t, p, map[string]run.LaneSpec{"nmap": {PersonSlot: true, Admit: admit}})
-	p.start(t)
-	bg := create(t, p, checkOf("printer", false))
-	g.waitStarted(t)
-	same := create(t, p, checkOf("printer", true))
-	b.clock.Advance(time.Second)
-	other := create(t, p, checkOf("camera", true))
-	if x := g.waitStarted(t); x.ID() != other {
-		t.Fatalf("started %s, want the person's check of another device", x.ID())
-	}
-	r := b.get(p, same)
-	if r.Status != run.Queued || r.Summary != "Waiting for “Check of printer”: it is checking the same device" {
-		t.Fatalf("the refused check: %s %q", r.Status, r.Summary)
-	}
-	mu.Lock()
-	sawLive := slices.ContainsFunc(asked, func(c []string) bool { return c[0] == same && slices.Contains(c[1:], bg) })
-	mu.Unlock()
-	if !sawLive {
-		t.Errorf("Admit was never shown the live check of the same device: %v", asked)
-	}
-	b.invariantsHold()
-	g.release <- run.Result{} // one of the two live checks ends; release the right one below
-	ended := <-p.ended
-	p.seen[ended] = true
-	if ended == other { // the person's other check ended first: the same device is still checked
+		p := b.process(nil, g.kind("sensor-active", "device_check", "nmap", false))
+		lanes(t, p, map[string]run.LaneSpec{"nmap": {PersonSlot: true, Admit: admit}})
+		p.start(t)
+		bg := create(t, p, checkOf("printer", false))
+		g.waitStarted(t)
+		same := create(t, p, checkOf("printer", true))
+		synctest.Wait() // the dispatcher looked at the queue
+		const why = "Waiting for “Check of printer”: it is checking the same device"
+		if r := b.get(p, same); r.Status != run.Queued || r.Summary != why || r.BlockedBy == nil || r.BlockedBy.ID != bg {
+			t.Fatalf("the refused check: %s %q blocked by %+v", r.Status, r.Summary, r.BlockedBy)
+		}
+		mu.Lock()
+		sawLive := slices.ContainsFunc(asked, func(c []string) bool { return c[0] == same && slices.Contains(c[1:], bg) })
+		mu.Unlock()
+		if !sawLive {
+			t.Errorf("Admit was never shown the live check of the same device: %v", asked)
+		}
+		b.clock.Advance(time.Second)
+		other := create(t, p, checkOf("camera", true))
+		if x := g.waitStarted(t); x.ID() != other {
+			t.Fatalf("started %s, want the person's check of another device", x.ID())
+		}
+		synctest.Wait()
+		if r := b.get(p, same); r.Status != run.Queued {
+			t.Fatalf("the refused check: %s", r.Status)
+		}
+		b.invariantsHold()
+		// end the background check of the printer: the person's check of it starts in its place
+		must(t, p.Stop(t.Context(), bg, run.System, ""))
+		p.waitEnded(t, bg)
+		if x := g.waitStarted(t); x.ID() != same || b.slotOf(p, same) != 0 {
+			t.Fatalf("started %s in slot %d, want the check that waited for its device in slot 0", x.ID(), b.slotOf(p, same))
+		}
+		if r := b.get(p, same); r.Status != run.Running || r.Summary == why {
+			t.Errorf("once started: %s %q", r.Status, r.Summary)
+		}
 		g.release <- run.Result{}
-	}
-	p.waitEnded(t, bg)
-	if x := g.waitStarted(t); x.ID() != same {
-		t.Fatalf("started %s, want the check that waited for its device", x.ID())
-	}
-	if r := b.get(p, same); r.Status != run.Running || r.Summary == "Waiting for “Check of printer”: it is checking the same device" {
-		t.Errorf("once started: %s %q", r.Status, r.Summary)
-	}
-	g.release <- run.Result{}
-	if ended != other {
 		g.release <- run.Result{}
 		p.waitEnded(t, other)
-	}
-	p.waitEnded(t, same)
-	b.invariantsHold()
+		p.waitEnded(t, same)
+		b.invariantsHold()
+	})
 }
 
 // A lane registered without a person slot, and a lane never registered, run one run at a time whoever asked; RegisterLane refuses a

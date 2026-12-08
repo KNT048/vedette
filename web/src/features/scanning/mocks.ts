@@ -371,6 +371,18 @@ const runHandlers = [
     const limit = Math.min(200, Math.max(1, Number(p('limit') || 200)))
     return HttpResponse.json({ items: rows.slice(offset, offset + limit).map(runSummary), total: rows.length })
   }),
+  http.get(`${API}/runs/engines`, () => { // before /runs/:id: the box's engine lanes, from the runs the mock holds
+    const denied = guard('viewer')
+    if (denied) return denied
+    const all = allRunRows()
+    const items = ['nmap', 'nuclei', 'snmp'].map((lane) => {
+      const inLane = all.filter((r) => r.lane === lane)
+      const queued = (p: number) => inLane.filter((r) => r.status === 'queued' && r.priority === p).length
+      return { lane, running: inLane.filter((r) => r.status === 'running' || r.status === 'stopping').map((r) => ({ id: r.id, title: r.title })),
+        queued: { person: queued(0), scheduled: queued(1), background: queued(2) }, background_left: '' }
+    })
+    return HttpResponse.json({ items })
+  }),
   http.get(`${API}/runs/:id`, ({ params }) => {
     const denied = guard('viewer')
     if (denied) return denied

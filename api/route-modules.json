@@ -170,6 +170,7 @@
   "GET /response/templates": "response",
   "GET /response/triggers": "response",
   "GET /runs": "core",
+  "GET /runs/engines": "core",
   "GET /runs/{id}": "core",
   "GET /scanning": "core",
   "GET /scanning/history": "core",

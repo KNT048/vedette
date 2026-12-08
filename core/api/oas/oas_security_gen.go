@@ -404,6 +404,7 @@ var operationRolesSession = map[string][]string{
 	ScanPostScansRunsIDStopOperation:                         []string{},
 	ScanPutScansConfigOperation:                              []string{},
 	ScanningGetRunsOperation:                                 []string{},
+	ScanningGetRunsEnginesOperation:                          []string{},
 	ScanningGetRunsIDOperation:                               []string{},
 	ScanningGetScanningOperation:                             []string{},
 	ScanningGetScanningHistoryOperation:                      []string{},

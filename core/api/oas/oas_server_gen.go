@@ -2814,6 +2814,13 @@ type Handler interface {
 	//
 	// GET /runs
 	ScanningGetRuns(ctx context.Context, params ScanningGetRunsParams) (*ScanningGetRunsOK, error)
+	// ScanningGetRunsEngines implements scanning_get_runs_engines operation.
+	//
+	// What each scan engine is doing: the runs it runs now (a person's run beside background work in its
+	// person slot) and the runs queued in it by priority, with how long its background work has left.
+	//
+	// GET /runs/engines
+	ScanningGetRunsEngines(ctx context.Context) (*ScanningGetRunsEnginesOK, error)
 	// ScanningGetRunsID implements scanning_get_runs_id operation.
 	//
 	// One run: who or what started it and what it is about, its state with the reason when it waits or

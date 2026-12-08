@@ -15,7 +15,7 @@ describe('Identified by AI', () => {
     renderApp('/findings/fv-pc01-ptracer-1')
     const badge = await screen.findByTestId('ai-identity', {}, T)
     expect(badge).toHaveTextContent('Identified by AI as Cisco Packet Tracer')
-    await userEvent.click(within(badge).getByRole('button', { name: /How the AI identified this software/ }))
+    await userEvent.click(within(badge).getByRole('button', { name: /How your AI identified this software/ }))
     expect((await screen.findAllByText(/cisco:packet_tracer/, {}, T)).length).toBeGreaterThan(0)
     expect(screen.getAllByText(/The AI: The publisher is Cisco/).length).toBeGreaterThan(0)
     await userEvent.keyboard('{Escape}')

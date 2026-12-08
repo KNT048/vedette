@@ -12,7 +12,7 @@ describe('a finding without a confirmed pack: no firewall config, the compromise
     // what stays
     expect(within(checks).getByRole('heading', { name: 'General checks (Web server)' })).toBeInTheDocument()
     expect(within(checks).getByText(/not specific to CVE-2026-119977/)).toBeInTheDocument()
-    expect(within(checks).getByText('Not a Vedette recommendation for this CVE')).toBeInTheDocument()
+    expect(within(checks).getByText('General advice')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: '4. Check that it is fixed' })).toBeInTheDocument()
     // the firewall step says plainly that no configuration is published and offers the customer's own AI
     expect(within(screen.getByTestId('firewall-step')).getByText(/^No firewall configuration is published for CVE-2026-119977/)).toBeInTheDocument()

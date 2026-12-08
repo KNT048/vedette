@@ -2,7 +2,7 @@
 // in one section. 1 the fix: the release that fixes this device (the stored fix every list and the plan name, so the page never says
 // "the release the advisory names" when the box knows it) with the vendor's links; 2 the workaround the vendor publishes, or plainly
 // none; 3 firewall configuration: only a confirmed pack or the customer's own AI writes one, so without a pack the page says so, names
-// the firewall Vedette knows (or lets the person add it right here) and offers "Ask my AI"; 4 how to check that it is fixed.
+// the firewall Vedette knows (or lets the person add it right here) and offers "Ask AI"; 4 how to check that it is fixed.
 import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ExternalLink } from 'lucide-react'
@@ -12,15 +12,14 @@ import { RequireModule } from '@/components/common/States'
 import { Checkbox } from '@/components/ui/checkbox'
 import { actsAs } from '@/lib/deviceTypes'
 import { fmtDate } from '@/lib/format'
-import { useCan } from '@/lib/session'
 import { useModuleEnabled } from '@/lib/modules'
 import { useCve } from '@/features/feeds/api'
 import type { CveBrief } from '@/features/feeds/types'
 import { advisories } from './CveBrief'
-import { AskAi, FixedInNote, nowParts } from './Recommendation'
+import { FixedInNote, nowParts } from './Recommendation'
 import { useDeviceCards, useView } from './api'
 import { PAGE_MAX } from './contract'
-import { useWalls, WallPicker } from './firewall'
+import { useWalls, WallPicker, type WallsState } from './firewall'
 import { deviceName, isOpen } from './basis'
 import { linkLabels } from './links'
 import { overdue } from './accept'
@@ -29,7 +28,7 @@ import { useFindingAgentGone } from './agentNow'
 import { isCommunity } from './research'
 import type { FindingDetail, PossibleCheck, View } from './types'
 
-const link = 'text-accent underline-offset-4 hover:underline'
+const link = 'link'
 
 /** The AI's reading of the vendor's statement a finding stands on (it opened the finding), while no person rejected it; else null. */
 function aiReadOf(view: View | undefined): PossibleCheck | null {
@@ -126,17 +125,16 @@ export function FixLineOf({ f }: { f: FindingDetail }) {
   return <FixLine f={f} view={view} product={f.kev?.display || view?.fix.product || t('rec.theSoftware')} links />
 }
 
-function FirewallStep({ f }: { f: FindingDetail }) {
+/** Step 3 without a pack: no configuration is published; the firewall in front of the device is named (or added) here, so a pack
+ *  confirmed later shows its tab. `walls`: the page's firewall choice. */
+function FirewallStep({ f, walls }: { f: FindingDetail; walls?: WallsState }) {
   const { t } = useTranslation('findings')
-  const can = useCan('operator')
-  const w = useWalls(f)
-  const name = w.chosen?.name
+  const own = useWalls(f)
+  const w = walls ?? own
   return (
     <div className="grid gap-3" data-testid="firewall-step">
       <p className="max-w-3xl text-sm">{t('todo.fwNoPack', { cve: f.cve })}</p>
       <WallPicker f={f} w={w} />
-      <AskAi finding={f} skill="mitigation-config" result={f.ai.config} label={t('rec.askAi')}
-        hint={f.ai_available.config && can ? (name ? t('todo.fwAsk', { firewall: name }) : t('todo.fwAskAny')) : undefined} />
     </div>
   )
 }
@@ -184,7 +182,7 @@ function Workaround({ b, f, restartOnly }: { b: CveBrief | undefined; f: Finding
 }
 
 /** The four steps without a confirmed pack. The firewall step needs the mitigation module; the rest is the finding's own data. */
-export function FixGuide({ f }: { f: FindingDetail }) {
+export function FixGuide({ f, walls }: { f: FindingDetail; walls?: WallsState }) {
   const { t } = useTranslation('findings')
   const feedsOn = useModuleEnabled('feeds') !== false
   const q = useCve(feedsOn ? f.cve : '')
@@ -245,7 +243,7 @@ export function FixGuide({ f }: { f: FindingDetail }) {
       </section>
       <section aria-labelledby="todo-firewall" className="grid gap-2 border-t border-rule pt-3">
         <H3 id="todo-firewall">{t('rec.firewallTitle')}</H3>
-        <RequireModule module="mitigation"><FirewallStep f={f} /></RequireModule>
+        <RequireModule module="mitigation"><FirewallStep f={f} walls={walls} /></RequireModule>
       </section>
       <section aria-labelledby="todo-check" className="grid gap-2 border-t border-rule pt-3">
         <H3 id="todo-check">{t('todo.checkTitle')}</H3>

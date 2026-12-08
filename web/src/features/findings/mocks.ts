@@ -38,7 +38,7 @@ const DISPLAY: Record<string, string> = {
 }
 
 /** #825: the CVSS base score the box reads from NVD's records (feeds INV-28), for the sample CVEs. A CVE not here has no score ("No score"):
- *  CVE-2026-96951 (f-3) on purpose, as NVD answers for a CVE it has not scored yet. CVE-2015-5477 has only CVSS 2.0 (v2 bands: High). */
+ *  CVE-2026-96951 (f-3) on purpose, as NVD answers for a CVE it has no score. CVE-2015-5477 has only CVSS 2.0 (v2 bands: High). */
 const CVSS: Record<string, Cvss> = {
   'CVE-2022-27593': { score: 9.8, version: '3.1', source: 'nvd', vector: 'CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H' },
   'CVE-2026-119977': { score: 8.5, version: '4.0', source: 'cna', vector: 'CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:L/VA:N/SC:N/SI:N/SA:N' },
@@ -151,7 +151,7 @@ function knownRecheck(f: Finding, kv: KnownVersion, k: KevInfo | null, device: s
     f.basis === 'product'
       ? `Nothing to look up: ${from} (Evidence above), but Vedette cannot compare it with the versions NVD lists for this CVE: compare it with the fixed version in the vendor advisory (link in the source section).`
       : `Nothing to look up: ${from}. Vedette compared it with the affected versions (Evidence above).`,
-    `If ${device} now runs another version, ${again}: Vedette then closes the findings it can prove that version fixes. If this one stays open, press "Mark as handled" and choose Patched.`,
+    `If ${device} now runs another version, ${again}: Vedette then closes the findings it can prove that version fixes. If this one stays open, choose Close… and then Patched.`,
     k?.has_template && reachable ? 'This CVE has a safe scan template: click "Rescan this device" to confirm.'
       : k?.has_template ? 'This CVE has a safe scan template, but this device has no IP address in your inventory, so it cannot be scanned. Add its IP on the device page to scan it.'
       : 'This CVE has no safe scan template yet, so Vedette concludes from the version alone.',
@@ -177,7 +177,7 @@ function recheckFor(f: Finding, k: KevInfo | null, a: FindingAsset | null, kv: K
     if (a && a.id !== 'a-box' && !(isOn('agent-intake') && assetsStore.get().find((x) => x.id === a.id)?.software.some((s) => s.source === 'agent'))) {
       return { steps: [
         `Nothing to look up: an agent last reported the installed version of ${k?.display ?? 'the software'} on ${dev}, and Vedette compared it with the affected versions (Evidence above). No agent reports ${dev} now.`,
-        `Install the update (What to do below). No agent reports ${dev} to Vedette now, so the new version does not arrive by itself: install its agent again so it reports the new one, and Vedette then closes the findings it can prove that version fixes. If this one stays open, press "Mark as handled" and choose Patched.`,
+        `Install the update (What to do below). No agent reports ${dev} to Vedette now, so the new version does not arrive by itself: install its agent again so it reports the new one, and Vedette then closes the findings it can prove that version fixes. If this one stays open, choose Close… and then Patched.`,
       ] }
     }
     return { steps: [
@@ -206,7 +206,7 @@ const SOURCE_TEXT: Record<KnownVersion['source'], string> = {
   scan: 'A network scan (a guess from what a service answers)', manual: 'A person (entered on the Devices page)',
 }
 
-/** findings.WhySuspected: from the version and who gave it, whether a check exists for the CVE; the scan's reach is not mocked (the sample box
+/** findings.WhyUnconfirmed: from the version and who gave it, whether a check exists for the CVE; the scan's reach is not mocked (the sample box
  *  has the scan on). The ways to confirm come in order: the device reports its version itself, a safe check (only when one exists), last a person. */
 function whySuspected(f: Finding, kv: KnownVersion | null, k: KevInfo | null): string {
   const byDevice = !!kv && (kv.source === 'snmp' || kv.source === 'agent')
@@ -298,7 +298,7 @@ const find = (id: unknown): Shown | undefined => {
 
 const BASIS: Record<Finding['basis'], string> = {
   scan: 'A safe scan template confirmed the flaw is still present on this device.',
-  version: 'The device matches by version or operating system. No scan template has confirmed it yet, so this is only suspected.',
+  version: 'The device matches by version or operating system. No safe check has confirmed it yet, so it is unconfirmed.',
   product: 'The device only matches by product name; the version is unknown, so it may not be affected.',
   person: 'A person confirmed the device is affected, beyond the version match.',
 }
@@ -326,7 +326,7 @@ function aiResult(f: Finding, skill: AiResult['skill']): AiResult {
   const paragraphs = skill === 'explain'
     ? [
         `${dev} matches ${f.cve}${k ? ` (${k.name})` : ''}. ${BASIS[f.basis]}`,
-        k ? `CISA has listed this flaw as exploited in the wild since ${date}${k.ransomware ? ', and ransomware groups have used it' : ''}. So handle it early rather than waiting for the normal update cycle.` : 'There is no KEV information for this CVE yet.',
+        k ? `CISA has listed this vulnerability as exploited since ${date}${k.ransomware ? ', and ransomware groups have used it' : ''}. So handle it early rather than waiting for the normal update cycle.` : 'There is no KEV information for this CVE yet.',
       ]
     : ['Vedette has no confirmed recommendation for this CVE yet. Below are general suggestions drafted by your AI from public information. Check them against the vendor advisory before applying.']
   const harden = HARDEN[key]
@@ -349,7 +349,7 @@ function aiResult(f: Finding, skill: AiResult['skill']): AiResult {
   return { skill, ts: nowIso(), model: prof?.model ?? '', profile: prof?.name, tokens: { input: 1200 + len, output: Math.round(len / 3.2) }, paragraphs, steps, citations, configs, answers }
 }
 
-/** "Ask my AI": the four answers, rephrasing only what the finding and the exploited-list entry hold, each with its links. */
+/** "Ask AI": the four answers, rephrasing only what the finding and the exploited-list entry hold, each with its links. */
 function askAnswers(f: Finding, k: KevInfo | null, dev: string): AiAnswer[] {
   const kv = knownFor(f, k)
   const by = [...f.history].reverse().find((h) => h.action === 'confirmed')?.user
@@ -419,7 +419,7 @@ export const handlers = [
     return f ? HttpResponse.json(detail(f)) : fail(404, 'not_found', 'No such finding. It may have been removed when the sample data was restored.')
   }),
 
-  // The finding page's writes on findingsStore ids (modelMocks passes them through): Mark as handled, Reopen, Confirm vulnerability
+  // The finding page's writes on findingsStore ids (modelMocks passes them through): Close, Reopen, Confirm affected
   // and its Undo, with the rules of modelMocks.
   http.post(`${API}/findings/handle`, async ({ request }) => {
     const denied = guard('operator'); if (denied) return denied
@@ -515,7 +515,7 @@ export const handlers = [
     if (!f) return fail(404, 'not_found', 'No such finding.')
     const b = await body<{ skill: AiResult['skill'] }>(request)
     if (b.skill !== 'explain' && b.skill !== 'mitigation-config') return fail(400, 'bad_skill', 'skill must be explain or mitigation-config.')
-    if (!aiAvailable(jobOf(b.skill))) return fail(409, 'ai_unavailable', 'No AI profile is assigned to this job, or the AI assistant is off. Open Settings, AI assistant to set it up.')
+    if (!aiAvailable(jobOf(b.skill))) return fail(409, 'ai_unavailable', 'No AI model is set for this task, or AI is off. Open Settings, AI to set it up.')
     const res = aiResult(f, b.skill)
     aiOutputs.update((m) => ({ ...m, [`${f.id}:${b.skill}`]: res }))
     recordAiRun(jobOf(b.skill), res.tokens.input, res.tokens.output, `${f.cve} ${f.asset_id}`, aiCandidates(jobOf(b.skill))[0])

@@ -106,7 +106,7 @@ export interface QuestionRecord {
 const day = (days: number) => D(days).slice(0, 10)
 const ahead = (days: number) => new Date(Date.now() + days * 864e5).toISOString().slice(0, 10)
 
-/** The CVSS of the sample CVEs (null = not scored yet). */
+/** The CVSS of the sample CVEs (null = no score). */
 export const SAMPLE_SEVERITY: Record<string, CveSeverity | null> = {
   'CVE-2024-21762': { band: 'critical', score: 9.8, version: '3.1', vector: 'CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H' },
   'CVE-2024-23113': { band: 'critical', score: 9.8, version: '3.1', vector: 'CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H' },
@@ -490,7 +490,7 @@ export function seedPossibleChecks(): Record<string, CheckRecord> {
       { ...reading('blog.example.net', 'not_affected', false, true, '7.14'), sources: [{ url: 'https://blog.example.net/routeros-analysis', status: 'ok' as const, cited: true }] }),
     ai(rt(7), 'CVE-2026-240107', 'not_affected', 'confident', 'This issue affects RouterOS 7.15 and later releases only; 7.14 is not affected.', 'The vendor names 7.15 and later; 7.14 is older.',
       { reading: { ...reading('mikrotik.example.com', 'not_affected', true, true, '7.14').reading, research: researchOf({ tokens: 10_400, pages: PAGES.slice(0, 2), quote: 'digest', refused: ['https://cdn.example.net/mirror/routeros-advisory.html', 'https://paste.example.org/raw/7f3a'] }) } }),
-    // unsure after both layers: what the AI tried is said on the Not decided row
+    // unsure after both layers: what the AI tried is said on the Maybe affected row
     ai(rt(9), 'CVE-2026-240109', 'unsure', null, '', 'The pages do not name RouterOS versions.', {
       reading: { ...reading('mikrotik.example.com', 'unsure', true, false, null).reading, research: researchOf({ tokens: 15_200, pages: PAGES.slice(0, 3), verdict: 'unsure', confidence: 'low', quote: 'none', strong: true }) },
     }),

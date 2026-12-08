@@ -1,11 +1,15 @@
-import { useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { useEffect, useId, useState, type MouseEvent } from 'react'
+import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { Section } from '@/components/common/PageHeader'
-import { DataTable, type ColumnDef } from '@/components/common/DataTable'
+import { Code } from 'lucide-react'
+import { Notice, Section } from '@/components/common/PageHeader'
 import { CveList } from '@/components/common/status'
 import { EmptyState, QueryState } from '@/components/common/States'
+import { Tag } from '@/components/common/Tag'
+import { ExpandToggle, ListRow, ListToolbar, RowList } from '@/components/common/ListParts'
+import { Drawer } from '@/components/common/Drawer'
+import { TextAction, TextLink } from '@/components/common/TextLink'
 import { Button } from '@/components/ui/button'
 import { Segmented } from '@/components/ui/segmented'
 import { fmtDate, fmtPercent, fmtWhen, rawProductLine } from '@/lib/format'
@@ -15,49 +19,27 @@ import { useAnswerWeekly, useFeedStatus, useHot, useWeekly } from './api'
 import { YouHaveCell } from './YouHaveCell'
 import { HomeDashboard } from './HomeDashboard'
 import { useHome } from './homeSummary'
+import { whenOf } from './when'
 import { useModuleEnabled } from '@/lib/modules'
-import { TwoStepPrompt } from '@/features/core/TwoStepPrompt'
 import { AlertChannelPrompt } from '@/features/core/AlertChannelPrompt'
 import { AiBudgetPrompt } from '@/features/ai/Budget'
-import type { HotRow } from './types'
+import type { HotRow, WeeklyItem, YouHave } from './types'
 
-/** The sentence that replaces a count or an empty table while the CISA list is off or has never loaded; null when there is nothing to say. */
-/**
- * The board is not a list that ran once at install. It says how often the box checks CISA's list, when it last did, and
- * CISA's own last addition (CISA may add nothing for days); a failed check says so, with the last good pull and the way to fix it;
- * a list never pulled says that. All from GET /feeds/status (and the board's own `latest`), times in the reader's time zone.
- */
-function KevFreshness({ latest }: { latest: { date_added: string; display: string } | null }) {
+/** The one freshness line Home keeps: a failed check of CISA's list, with why, how old the list shown is and the way to the feed
+ *  settings. A fresh list says nothing here: the top bar's watch status says when it was checked and when the next check runs. */
+function KevFailed() {
   const { t } = useTranslation('feeds')
   const kev = useFeedStatus().data?.kev
   const now = useMinute()
   // off, or never loaded with a reason: the board's notice says it, with the last try and the link (useKevNotice)
-  if (!kev || kev.state === 'off' || (kev.state === 'never_loaded' && kev.error)) return null
-  const every = t('fresh.every', { count: kev.interval_hours })
-  const added = latest ? ` ${t('fresh.latest', { date: fmtDate(latest.date_added), product: latest.display })}` : ''
-  const link = <Link to="/settings/feeds#feed-cisa-kev" className="text-accent underline-offset-4 hover:underline">{t('fresh.openFeeds')}</Link>
-  if (kev.error) {
-    // #938 review r1: the failed state keeps the cadence (Vedette keeps trying, backing off after failures) and CISA's last addition
-    return (
-      <p role="status" className="mb-3 text-meta text-danger [overflow-wrap:anywhere]">
-        {t('fresh.failed', { every, time: fmtWhen(kev.checked_at, now), reason: kev.error })}{' '}
-        {kev.last_success ? t('fresh.lastGood', { time: fmtWhen(kev.last_success, now) }) : t('fresh.neverGood')}{added} {link}
-      </p>
-    )
-  }
-  if (!kev.checked_at) return <p className="mb-3 text-meta text-muted">{t('fresh.never', { every })} {link}</p>
-  // Both copies are asked every check; the line says which one the newest list came from, and a copy that
-  // failed alone is a quiet note (cisa.gov answers 403 to some countries), never an alarm
-  const time = fmtWhen(kev.checked_at, now)
-  const copies = kev.copies ?? [] // an older box (or a test fixture) without the field
-  const both = copies.length > 0 && kev.answered_by
-  const ok = both ? t('fresh.okBoth', { every, time, from: t(kev.answered_by === MIRROR ? 'fresh.fromMirror' : 'fresh.fromCisa') }) : t('fresh.ok', { every, time })
-  const notes = copies.filter((c) => c.error).map((c) => ` ${t('fresh.copyFailed', { why: c.error })}`).join('')
-  return <p className="mb-3 text-meta text-muted">{ok}{notes}{added}</p>
+  if (!kev || kev.state !== 'loaded' || !kev.error) return null
+  return (
+    <p role="status" className="text-meta text-danger [overflow-wrap:anywhere]">
+      {t('fresh.failed', { reason: kev.error, time: fmtWhen(kev.last_success, now) })}{' '}
+      <Link to="/settings/feeds#feed-cisa-kev" className="link">{t('fresh.openFeeds')}</Link>
+    </p>
+  )
 }
-
-/** What modules/feeds records when the newest list came from CISA's GitHub copy (feeds.AnsweredMirror). */
-const MIRROR = 'CISA GitHub mirror'
 
 /** The time, a minute at a time: "10:54" becomes "17 Nov 2026, 10:54" after midnight without waiting for a refetch. */
 function useMinute() {
@@ -69,121 +51,247 @@ function useMinute() {
   return now
 }
 
+/** The sentence that replaces a count or an empty table while the CISA list is off or has never loaded; null when there is nothing to say. */
 function useKevNotice() {
   const { t } = useTranslation('feeds')
   const status = useFeedStatus()
   // A box that has never fetched answers generated_at = 1970-01-01 (the contract has no null there): Home says "no data yet" instead.
   const never = !!status.data && new Date(status.data.generated_at).getFullYear() < 2000
   const kev = status.data?.kev
-  const link = <Link to="/settings/feeds" className="text-accent underline-offset-4 hover:underline">{t('home.kevSeeFeeds')}</Link>
+  const link = <Link to="/settings/feeds" className="link">{t('home.kevSeeFeeds')}</Link>
   const notice = kev?.state === 'off' ? <>{t('home.kevOff')} {link}</>
     : kev?.state === 'never_loaded' && !(never && !kev.error) ? <>{t('home.kevNever', { reason: kev.error ?? t('home.kevNoAttempt') })}{kev.checked_at ? ` ${t('fresh.lastTried', { time: fmtWhen(kev.checked_at), count: kev.interval_hours })}` : ''} {link}</> : null
-  // What Home's dashboard says instead of "nothing exploited": the notice, or, on a box that has never fetched (no notice, the
-  // headline says "no data yet"), that nothing was fetched yet.
+  // What Home's headline says instead of "nothing exploited": the notice, or, on a box that has never fetched, that nothing was fetched yet.
   const noClaim = notice ?? (never ? <>{t('home.kevNoData')} {link}</> : null)
   return { never, notice, noClaim }
 }
 
 type HotWindow = '24h' | '7d'
 
-function HotBoard({ noDevices, win, setWin }: { noDevices: boolean; win: HotWindow; setWin: (w: HotWindow) => void }) {
+/** One product newly on the exploited list: the board's row (in the window) and, when there is one, this week's question about it
+ *  ("Do you have it?"), merged on the product's key. A question whose product is not on the board in the window is a row of its own. */
+type NewRow = {
+  key: string; display: string; raw: string | null; cves: HotRow['cves'] | { cve: string }[]; added: string
+  epss: number | null; delta: number | null; template: boolean; ransomware: boolean; youHave: YouHave | null | undefined; ask: WeeklyItem | null
+}
+
+/** The product a weekly question is about. The question carries only its sentence ("VMware ESXi hypervisor has a vulnerability …")
+ *  and the product's key ("vmware|esxi"); the sentence starts with the product's display name. */
+function askProduct(i: WeeklyItem) {
+  return i.text.match(/^(.+?) has a vulnerability/)?.[1] ?? i.key.replace('|', ' ')
+}
+
+function mergeRows(board: HotRow[], asks: WeeklyItem[], shown: ReadonlySet<string>): { rows: NewRow[]; above: number } {
+  const byKey = new Map(asks.map((a) => [a.key, a]))
+  let above = 0
+  const rows: NewRow[] = []
+  for (const r of board) {
+    const ask = byKey.get(r.key) ?? null
+    byKey.delete(r.key)
+    // a CVE Home lists above as a fix is not news here: the fix list has it
+    const cves = r.cves.filter((c) => !shown.has(c.cve))
+    if (!cves.length) { above++; continue }
+    rows.push({ key: r.key, display: r.display, raw: rawProductLine(r.display, r.vendor, r.product), cves, added: cves.map((c) => c.date_added).sort().at(-1)!,
+      epss: r.max_epss, delta: r.max_epss_delta, template: r.has_template, ransomware: r.ransomware, youHave: r.you_have, ask })
+  }
+  for (const a of byKey.values()) {
+    if (shown.has(a.cve)) { above++; continue }
+    rows.push({ key: a.key, display: askProduct(a), raw: null, cves: [{ cve: a.cve }], added: a.date_added, epss: null, delta: null, template: false, ransomware: false, youHave: undefined, ask: a })
+  }
+  return { rows, above }
+}
+
+/**
+ * Which of the three groups a product falls in, from what the box says and nothing else:
+ *   yours  Vedette found it on a device (the inventory's Yes or Maybe), or you said you have it;
+ *   ask    Vedette did not find it and asks this week's question: software scans and agents cannot see (a web app, a plugin, an
+ *          appliance) may still run here;
+ *   no     not on your devices, by the inventory, or by your answer "Not relevant";
+ *   off    the inventory is off, or knows no device yet, so Vedette cannot tell.
+ */
+type Group = 'yours' | 'ask' | 'no' | 'off'
+function groupOf(r: NewRow, noDevices: boolean): Group {
+  if (r.youHave === 'yes' || r.youHave === 'maybe' || r.ask?.answer === 'have') return 'yours'
+  if (r.ask && r.ask.answer === null) return 'ask'
+  if (r.ask?.answer === 'not_relevant') return 'no'
+  // the inventory is off, or knows no device yet: "not on your devices" would be a guess
+  return r.youHave === null || noDevices ? 'off' : 'no'
+}
+const GROUPS: Group[] = ['yours', 'ask', 'no', 'off']
+
+/** "Do you run this?": the two answers. */
+function Answer({ ask }: { ask: WeeklyItem }) {
   const { t } = useTranslation('feeds')
-  const { notice } = useKevNotice()
-  const navigate = useNavigate()
-  const hot = useHot(win)
-  const columns: ColumnDef<HotRow>[] = [
-    { id: 'product', header: t('hot.col.product'), accessorFn: (r) => r.display, cell: ({ row }) => {
-      const raw = rawProductLine(row.original.display, row.original.vendor, row.original.product)
-      return (
-        <div className="grid">
-          <span className="font-medium">{row.original.display}</span>
-          {raw ? <span className="text-caption text-muted">{raw}</span> : null}
-        </div>
-      )
-    } },
-    { id: 'cves', header: t('hot.col.cves'), accessorFn: (r) => r.cves.length, cell: ({ row }) => (
-      <CveList items={row.original.cves} label={t('hot.col.cves')} />
-    ) },
-    { id: 'epss', header: t('hot.col.epss'), accessorFn: (r) => r.max_epss ?? -1, cell: ({ row }) => {
-      const d = row.original.max_epss_delta
-      return (
-        <span className="whitespace-nowrap">{fmtPercent(row.original.max_epss)}{d !== null && d > 0.0005 ? <span className="ml-1.5 text-caption text-warn">{t('hot.delta', { delta: fmtPercent(d) })}</span> : null}</span>
-      )
-    } },
-    { id: 'template', header: t('hot.col.template'), accessorFn: (r) => Number(r.has_template), cell: ({ row }) => (row.original.has_template ? t('hot.yes') : <span className="text-muted">–</span>) },
-    { id: 'ransomware', header: t('hot.col.ransomware'), accessorFn: (r) => Number(r.ransomware), cell: ({ row }) => (row.original.ransomware ? <span className="font-medium text-danger">{t('hot.yes')}</span> : <span className="text-muted">–</span>) },
-    { id: 'youHave', header: t('hot.col.youHave'), accessorFn: (r) => (r.you_have === 'yes' ? 2 : r.you_have === 'maybe' ? 1 : 0), cell: ({ row }) => <YouHaveCell value={row.original.you_have} noDevices={noDevices} /> },
-  ]
+  const answer = useAnswerWeekly()
+  const canAct = useCan('operator')
+  const send = (e: MouseEvent, a: 'have' | 'not_relevant') => {
+    e.stopPropagation()
+    answer.mutate({ id: ask.id, answer: a }, {
+      onSuccess: () => toast.success(a === 'have' ? t('weekly.addedToast') : t('weekly.hiddenToast')),
+      onError: (err) => toast.error(err instanceof ApiError ? err.message : String(err)),
+    })
+  }
+  const busy = (a: string) => answer.isPending && answer.variables?.answer === a
+  const title = canAct ? undefined : t('common:needRole', { role: t('common:role.operator') })
   return (
-    <Section id="hot" title={t('hot.title')} description={t('hot.description')} info={t('hot.descriptionInfo')} stories={['S-FEED-1']}
-      actions={
-        <Segmented label={t('hot.window')} value={win} onChange={setWin} options={[{ value: '24h', label: t('hot.24h') }, { value: '7d', label: t('hot.7d') }]} />
-      }>
-      <KevFreshness latest={hot.data?.latest ?? null} />
-      <QueryState query={hot}>
-        {(d) => (
-          <DataTable urlKey="hot-cves" caption={t('hot.title')} data={d.rows} columns={columns}
-            empty={notice ? <div className="rounded-md border border-dashed border-rule bg-surface px-6 py-8"><p className="font-medium">{notice}</p></div> : (
-              <EmptyState title={t('hot.empty', { window: win === '24h' ? t('hot.24h') : t('hot.7d') })}>
-                {d.latest ? t('hot.emptyLatest', { date: fmtDate(d.latest.date_added), product: d.latest.display }) : null}
-              </EmptyState>
-            )} onRowClick={(r) => navigate(`/cve/${r.cves[0]!.cve}`)} rowTone={(r) => (r.you_have === 'yes' ? 'danger' : undefined)}
-            mobileRow={(r) => (
-              <div className="grid gap-1.5">
-                <div className="flex items-start justify-between gap-3">
-                  <span className="font-medium">{r.display}</span>
-                  <YouHaveCell value={r.you_have} noDevices={noDevices} />
-                </div>
-                <CveList items={r.cves} label={t('hot.col.cves')} />
-                <div className="flex flex-wrap gap-x-4 text-caption text-muted">
-                  <span>{t('hot.col.epss')}: {fmtPercent(r.max_epss)}</span>
-                  {r.ransomware ? <span className="font-medium text-danger">{t('hot.col.ransomware')}</span> : null}
-                  {r.has_template ? <span>{t('hot.col.template')}</span> : null}
-                </div>
-              </div>
-            )} />
-        )}
-      </QueryState>
-    </Section>
+    <span className="flex gap-1.5 whitespace-nowrap">
+      <Button size="sm" variant="secondary" disabled={!canAct || answer.isPending} busy={busy('have')} busyLabel={t('common:busy.adding')} title={title} onClick={(e) => send(e, 'have')}>{t('weekly.have')}</Button>
+      <Button size="sm" variant="ghost" disabled={!canAct || answer.isPending} busy={busy('not_relevant')} busyLabel={t('common:busy.saving')} title={title} onClick={(e) => send(e, 'not_relevant')}>{t('weekly.notRelevant')}</Button>
+    </span>
   )
 }
 
-/** "This week in plain words". `linked`: the CVEs the board above already links to their page; a sentence names such a CVE without
- *  a second link to the same page (one link per CVE on a page). */
-function Weekly({ linked }: { linked: ReadonlySet<string> }) {
+/** What a row says it is beside its name: ransomware groups use it; Maybe (same vendor, maybe not the same product); you said so. */
+function Badges({ r }: { r: NewRow }) {
   const { t } = useTranslation('feeds')
-  const weekly = useWeekly()
-  const answer = useAnswerWeekly()
-  const canAct = useCan('operator')
-  function send(id: string, a: 'have' | 'not_relevant') {
-    answer.mutate({ id, answer: a }, {
-      onSuccess: () => toast.success(a === 'have' ? t('weekly.addedToast') : t('weekly.hiddenToast')),
-      onError: (e) => toast.error(e instanceof ApiError ? e.message : String(e)),
-    })
-  }
   return (
-    <Section id="weekly" title={t('weekly.title')} description={t('weekly.description')} info={t('weekly.descriptionInfo')} stories={['S-FEED-2']}>
-      <QueryState query={weekly}>
+    <>
+      {r.ransomware ? <Tag tone="danger" title={t('newx.ransomwareHint')}>{t('hot.col.ransomware')}</Tag> : null}
+      {r.youHave === 'maybe' && r.ask?.answer !== 'have' ? <YouHaveCell value="maybe" /> : null}
+      {r.ask?.answer === 'have' ? <Tag tone="ok" title={t('weekly.addedHint')}>{t('weekly.added')}</Tag> : null}
+      {r.ask?.answer === 'not_relevant' ? <Tag>{t('weekly.saidNot')}</Tag> : null}
+    </>
+  )
+}
+
+/** The row's one action, by its group: the finding of a product found here, the two answers of a question; nothing otherwise. */
+function Action({ r, group }: { r: NewRow; group: Group }) {
+  const { t } = useTranslation('feeds')
+  if (group === 'ask' && r.ask) return <Answer ask={r.ask} />
+  if (group === 'yours' && r.youHave !== 'maybe') {
+    return <TextLink to={`/findings?q=${encodeURIComponent(r.cves[0]!.cve)}`} className="whitespace-nowrap text-meta" onClick={(e) => e.stopPropagation()}>{t('newx.openFinding', { count: r.cves.length })}</TextLink>
+  }
+  return null
+}
+
+function Likelihood({ r }: { r: NewRow }) {
+  const { t } = useTranslation('feeds')
+  if (r.epss === null) return <span className="text-faint">–</span>
+  return (
+    <span className="inline-flex gap-1.5 whitespace-nowrap tabular-nums">{fmtPercent(r.epss)}{r.delta !== null && r.delta > 0.0005 ? <span className="text-caption text-warn">{t('hot.delta', { delta: fmtPercent(r.delta) })}</span> : null}</span>
+  )
+}
+
+/** The order inside a group: Yes before Maybe, then the likeliest to be exploited, then the newest. */
+const HAVE = { yes: 2, maybe: 1, no: 0 } as const
+function rank(a: NewRow, b: NewRow) {
+  const have = (r: NewRow) => (r.youHave ? HAVE[r.youHave] : 0)
+  return have(b) - have(a) || (b.epss ?? -1) - (a.epss ?? -1) || b.added.localeCompare(a.added)
+}
+
+/** How many products Home shows; the rest are one click away. */
+const HOME_ROWS = 6
+
+/** One product, in the shared list row: its name (to the CVE page of its first CVE) and its tags; under it its CVEs, when it was
+ *  added, how likely it is to be exploited and the scan check where one exists; on the right the group's one action. */
+function NewRowItem({ r, group }: { r: NewRow; group: Group }) {
+  const { t } = useTranslation('feeds')
+  return (
+    <ListRow title={r.display} to={`/cve/${encodeURIComponent(r.cves[0]!.cve)}`} badges={<Badges r={r} />}
+      meta={[
+        <CveList key="cves" items={r.cves} label={t('newx.cvesOf', { product: r.display })} first={3} />,
+        <span key="when" className="flex flex-wrap gap-x-3">
+          <span>{t('newx.addedOn', { when: whenOf(r.added).text })}</span>
+          {r.epss !== null ? <span>{t('newx.epss')}: <Likelihood r={r} /></span> : null}
+          {r.template ? (
+            <Link to="/scans?tab=engines#engine-nuclei" title={t('newx.templateHint')} onClick={(e) => e.stopPropagation()}
+              className="link inline-flex items-center gap-1"><Code aria-hidden className="size-3.5" />{t('newx.template')}</Link>
+          ) : null}
+        </span>,
+      ]}
+      actions={<Action r={r} group={group} />} />
+  )
+}
+
+/** One group: its name and count, one line that says what it means (and why Vedette asks), then its rows. `fold`: closed until
+ *  opened (Not on your devices). */
+function NewGroup({ group, rows, total, noDevices, fold = false }: { group: Group; rows: NewRow[]; total?: number; noDevices: boolean; fold?: boolean }) {
+  const { t } = useTranslation('feeds')
+  const [open, setOpen] = useState(!fold)
+  const id = useId()
+  const n = total ?? rows.length
+  if (!n) return null
+  const title = t(`newx.group.${group}`)
+  return (
+    <section aria-label={title} className="grid gap-2" data-group={group}>
+      <div className="grid gap-0.5">
+        <h3 className="flex items-center gap-1.5 text-sm font-semibold text-ink">
+          {fold ? <ExpandToggle open={open} onToggle={() => setOpen((o) => !o)} controls={id}>{title}</ExpandToggle> : title}
+          <span className="font-normal text-faint tabular-nums">{n.toLocaleString('en-US')}</span>
+        </h3>
+        <p className="text-meta text-muted">{t(`newx.groupLine.${group === 'off' && noDevices ? 'noDevices' : group}`)}</p>
+      </div>
+      {open ? <div id={id}><RowList boxed label={title}>{rows.map((r) => <NewRowItem key={r.key} r={r} group={group} />)}</RowList></div> : null}
+    </section>
+  )
+}
+
+/** Every product in its group, the search over the product and its CVE ids (the drawer). */
+function AllGroups({ rows, noDevices, windowWords }: { rows: NewRow[]; noDevices: boolean; windowWords: string }) {
+  const { t } = useTranslation('feeds')
+  const [q, setQ] = useState('')
+  const needle = q.trim().toLowerCase()
+  const hit = needle ? rows.filter((r) => r.display.toLowerCase().includes(needle) || r.cves.some((c) => c.cve.toLowerCase().includes(needle))) : rows
+  const by = (g: Group) => hit.filter((r) => groupOf(r, noDevices) === g).sort(rank)
+  return (
+    <div className="grid gap-6 p-4">
+      <ListToolbar search={{ value: q, onChange: setQ, label: t('newx.search'), placeholder: t('newx.search') }} />
+      {hit.length ? GROUPS.map((g) => <NewGroup key={g} group={g} rows={by(g)} noDevices={noDevices} fold={g === 'no' && !needle} />)
+        : <EmptyState title={needle ? t('newx.noMatch') : t('hot.empty', { window: windowWords })} />}
+    </div>
+  )
+}
+
+/**
+ * Newly exploited (S-FEED-1, S-FEED-2): the products newly on CISA's exploited list in the window, in three groups that say what
+ * Vedette knows: on your devices (found, with the way to the finding), "Do you run these?" (Vedette cannot see this kind of software,
+ * so it asks, with the two answers), and not on your devices (folded). Home shows the few that matter, found ones first, then the
+ * questions; "See all" opens every product, grouped the same way, with a search, in the drawer.
+ */
+function NewlyExploited({ noDevices, shown }: { noDevices: boolean; shown: ReadonlySet<string> }) {
+  const { t } = useTranslation('feeds')
+  const [win, setWin] = useState<HotWindow>('7d')
+  const [all, setAll] = useState(false)
+  const { notice } = useKevNotice()
+  const hot = useHot(win)
+  const weekly = useWeekly()
+  const windowWords = win === '24h' ? t('hot.24h') : t('hot.7d')
+  return (
+    <Section id="hot" title={t('hot.title')} description={t('newx.description')} info={t('newx.info')} stories={['S-FEED-1', 'S-FEED-2']}
+      actions={<Segmented label={t('hot.window')} value={win} onChange={setWin} options={[{ value: '24h', label: t('hot.24h') }, { value: '7d', label: t('hot.7d') }]} />}>
+      <QueryState query={hot}>
         {(d) => {
-          const items = d.items.filter((i) => i.answer !== 'not_relevant')
-          // No empty bordered list; one line says there is nothing this week
-          if (items.length === 0) return <p className="text-sm text-muted">{t('weekly.none')}</p>
+          const merged = mergeRows(d.rows, weekly.data?.items ?? [], shown)
+          const rows = merged.rows
+          const yours = rows.filter((r) => groupOf(r, noDevices) === 'yours').sort(rank)
+          const asks = rows.filter((r) => groupOf(r, noDevices) === 'ask').sort(rank)
+          const topYours = yours.slice(0, HOME_ROWS)
+          const topAsks = asks.slice(0, HOME_ROWS - topYours.length)
+          const rest = rows.length - topYours.length - topAsks.length
+          const boardEmpty = d.rows.length === 0
+          if (notice && boardEmpty) return <Notice tone="warn" title={t('newx.noList')}>{notice}</Notice>
           return (
-          <ol className="grid divide-y divide-rule rounded-md border border-rule bg-surface">
-            {items.map((i) => (
-              <li key={i.id} className="grid gap-3 px-4 py-3 md:grid-cols-[1fr_auto] md:items-center">
-                <p className="max-w-[72ch] text-sm leading-relaxed">{i.text} {linked.has(i.cve) ? <span className="text-meta text-muted">{i.cve}</span> : <Link to={`/cve/${i.cve}`} className="text-meta text-accent underline-offset-4 hover:underline">{i.cve}</Link>}</p>
-                <div className="flex gap-2">
-                  {i.answer === 'have' ? <span className="text-meta text-ok">{t('weekly.added')}</span> : (
-                    <>
-                      <Button size="sm" variant="primary" disabled={!canAct || answer.isPending} busy={answer.isPending && answer.variables?.id === i.id && answer.variables.answer === 'have'} busyLabel={t('common:busy.adding')} title={canAct ? undefined : t('common:needRole', { role: t('common:role.operator') })} onClick={() => send(i.id, 'have')}>{t('weekly.have')}</Button>
-                      <Button size="sm" disabled={!canAct || answer.isPending} busy={answer.isPending && answer.variables?.id === i.id && answer.variables.answer === 'not_relevant'} busyLabel={t('common:busy.saving')} onClick={() => send(i.id, 'not_relevant')}>{t('weekly.notRelevant')}</Button>
-                    </>
-                  )}
-                </div>
-              </li>
-            ))}
-          </ol>
+            <div className="grid gap-4">
+              <KevFailed />
+              {boardEmpty ? (
+                <p role="status" className="text-sm text-muted">
+                  {t('hot.empty', { window: windowWords })}{d.latest ? ` ${t('hot.emptyLatest', { date: fmtDate(d.latest.date_added), product: d.latest.display })}` : ''}
+                </p>
+              ) : !rows.length ? <p className="text-sm text-muted">{t('newx.allAbove')}</p>
+                : !topYours.length && !topAsks.length ? <p className="text-sm text-muted">{t('newx.noneYours', { count: rows.length })}</p> : null}
+              <NewGroup group="yours" rows={topYours} total={yours.length} noDevices={noDevices} />
+              <NewGroup group="ask" rows={topAsks} total={asks.length} noDevices={noDevices} />
+              {rest > 0 || (merged.above > 0 && rows.length) ? (
+                <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-meta text-faint">
+                  {rest > 0 ? <TextAction onClick={() => setAll(true)}>{t('newx.seeAll', { count: rows.length })}</TextAction> : null}
+                  {merged.above > 0 && rows.length ? <span>{t('newx.above', { count: merged.above })}</span> : null}
+                </p>
+              ) : null}
+              <Drawer open={all} onOpenChange={setAll} title={t('hot.title')} label={t('hot.title')}
+                meta={<span className="text-meta text-muted">{t('newx.allLine', { count: rows.length, window: windowWords })}</span>}>
+                <AllGroups rows={rows} noDevices={noDevices} windowWords={windowWords} />
+              </Drawer>
+            </div>
           )
         }}
       </QueryState>
@@ -192,21 +300,16 @@ function Weekly({ linked }: { linked: ReadonlySet<string> }) {
 }
 
 export default function HomePage() {
-  const { t } = useTranslation('feeds')
-  const [win, setWin] = useState<HotWindow>('7d')
-  const board = useHot(win)
-  const linked = new Set((board.data?.rows ?? []).flatMap((r) => r.cves.map((c) => c.cve)))
   const findingsOn = useModuleEnabled('findings')
   const summary = useHome(findingsOn === true)
   const { noClaim } = useKevNotice()
   const s = summary.data
+  // the CVEs Home's headline and "After that" list as fixes: the board does not name them again
+  const shown = new Set((s?.first ?? []).flatMap((f) => f.block.findings.map((x) => x.cve)))
   return (
     <>
-      <h1 className="sr-only">{t('home.titleLoading')}</h1>
-      <AiBudgetPrompt />
-      <HomeDashboard kevNotice={noClaim} prompts={<><AlertChannelPrompt /><TwoStepPrompt /></>} />
-      <HotBoard noDevices={s ? s.devices.total <= 1 : false} win={win} setWin={setWin} />
-      <Weekly linked={linked} />
+      <HomeDashboard kevNotice={noClaim} notices={<AiBudgetPrompt />} prompts={<AlertChannelPrompt />} />
+      <NewlyExploited noDevices={s ? s.devices.total <= 1 : false} shown={shown} />
     </>
   )
 }

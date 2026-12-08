@@ -8,23 +8,20 @@
 // in the page) opens a finding labelled "Read by AI from <host>" that a person rejects in one click; not affected from the vendor's own
 // page settles the CVE, except an exploited one, which a person confirms. What is settled is listed under "Checked, not affected", and a
 // person can still say it is affected.
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { Bot, CircleHelp, ExternalLink, MoreHorizontal, ShieldCheck, Users, type LucideIcon } from 'lucide-react'
-import { DataTable, type ColumnDef } from '@/components/common/DataTable'
+import { Bot, ChevronDown, ExternalLink, MoreHorizontal, ShieldCheck, Users, type LucideIcon } from 'lucide-react'
 import { ExpandToggle, ListRow, RowList } from '@/components/common/ListParts'
 import { InfoTip } from '@/components/common/InfoTip'
-import { InfoLine } from '@/components/common/InfoLine'
 import { Notice } from '@/components/common/PageHeader'
-import { EmptyState, QueryState } from '@/components/common/States'
 import { SeverityBadge, StatusBadge } from '@/components/common/status'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { fmtDate, fmtDateTime } from '@/lib/format'
 import { useCan } from '@/lib/session'
-import { cn } from '@/lib/utils'
+import { Tag } from '@/components/common/Tag'
 import { useQueryClient } from '@tanstack/react-query'
 import { useDeviceAction } from '@/features/inventory/api'
 import { VersionDialog } from '@/features/inventory/VersionDialog'
@@ -36,7 +33,7 @@ import { PAGE_MAX } from './contract'
 import { errMsg } from './errors'
 import { linkLabels } from './links'
 import { DeviceLine, useDeviceRow } from './parts'
-import { communityOf, isCommunity, pagesRead, researchOf, tokens } from './research'
+import { communityOf, isCommunity, pagesRead, researchOf } from './research'
 import type { AiIdentity, AnsweredQuestion, DeviceRef, PossibleCheck, PossibleCheckRun, PossibleCounts, PossibleRow, SoftwareRef } from './types'
 
 /** At most this many evidence identities are checked per click (the server's limit). */
@@ -77,9 +74,9 @@ export function devicesOf(rows: PossibleRow[]): PossibleDevice[] {
 const possibleOf = (device: string) => `/devices/${encodeURIComponent(device)}?tab=findings#possible`
 const exploitedOf = (rows: PossibleRow[]) => rows.filter((r) => r.exploited).length
 const proposalsOf = (rows: PossibleRow[]) => rows.filter((r) => r.state === 'proposal').length
-const nameOf = (sw: SoftwareRef | null, fallback: string) => (sw ? (sw.version ? `${sw.name} ${sw.version}` : sw.name) : fallback)
+export const nameOf = (sw: SoftwareRef | null, fallback: string) => (sw ? (sw.version ? `${sw.name} ${sw.version}` : sw.name) : fallback)
 
-function useRoles() {
+export function useRoles() {
   const { t } = useTranslation('findings')
   const operator = useCan('operator')
   const admin = useCan('admin')
@@ -93,13 +90,8 @@ function useRoles() {
 // ---- small parts
 
 /** A small label next to a CVE: what a check of its advisories says (AI checked, a proposal's verdict and class). */
-export function Chip({ tone, icon: Icon, children, title }: { tone: 'accent' | 'off' | 'ok'; icon?: LucideIcon; children: string; title?: string }) {
-  const cls = { accent: 'border-accent/40 bg-accent-soft text-accent', off: 'border-rule bg-off-soft text-off', ok: 'border-ok/40 bg-ok-soft text-ok' }[tone]
-  return (
-    <span title={title} className={cn('inline-flex h-6 w-fit shrink-0 items-center gap-1 whitespace-nowrap rounded-sm border px-2 text-caption font-medium leading-none', cls)}>
-      {Icon ? <Icon aria-hidden className="size-3.5 shrink-0" /> : null}{children}
-    </span>
-  )
+export function Chip({ tone, icon, children, title }: { tone: 'accent' | 'off' | 'ok'; icon?: LucideIcon; children: string; title?: string }) {
+  return <Tag tone={tone === 'off' ? 'neutral' : tone} icon={icon} title={title}>{children}</Tag>
 }
 
 /** The CVE is on an exploited list: the same badge as an exploited finding's. */
@@ -107,25 +99,30 @@ export function ExploitedChip() {
   return <StatusBadge code="exploited" />
 }
 
-/** What a check of the row's advisories says, as one label: "AI proposal: affected (confident)", "AI checked: unsure", "Not affected
- *  per the vendor's advisory". Nothing when the row has no check. */
+/** What a check of the row's advisories says, as one short chip ("Not affected", "AI: affected", "Unsure"), with where it comes from
+ *  as a meta line beside it ("Vendor advisory", "AI read fortinet.com"). The model is in the check's details, never on the row.
+ *  Nothing when the row has no check. */
 export function CheckChip({ check }: { check: PossibleCheck | null }) {
   const { t } = useTranslation('findings')
   if (!check) return null
-  const model = check.model ? t('possible.chip.model', { model: check.model }) : undefined
   const rd = check.reading
+  const withMeta = (chip: ReactNode, meta: string) => (
+    <span className="inline-flex flex-wrap items-center gap-x-1.5">{chip}<span className="text-meta text-muted">{meta}</span></span>
+  )
   if (rd) {
     const host = rd.host ?? t('possible.chip.theRecord')
-    if (check.rejected) return <Chip tone="off" icon={Bot} title={model}>{t('possible.chip.readRejected')}</Chip>
-    if (check.verdict === 'not_affected') return <Chip tone={check.confidence ? 'ok' : 'off'} icon={Bot} title={model}>{t('possible.chip.readNotAffected', { host })}</Chip>
-    if (check.verdict === 'affected') return <Chip tone="accent" icon={Bot} title={model}>{t('possible.chip.readAffected', { host })}</Chip>
-    if (rd.status === 'not_affected' && !rd.vendor_page && rd.quote_found) return <Chip tone="off" icon={Bot} title={model}>{t('possible.chip.readThirdParty', { host })}</Chip>
-    return <Chip tone="off" icon={Bot} title={model}>{t(rd.quote_found ? 'possible.chip.readUndecided' : 'possible.chip.readUnverified', { host })}</Chip>
+    const read = t('possible.chip.aiReadMeta', { host })
+    if (check.rejected) return withMeta(<Chip tone="off" icon={Bot}>{t('possible.chip.readRejected')}</Chip>, read)
+    if (check.verdict === 'not_affected') return withMeta(<Chip tone={check.confidence ? 'ok' : 'off'} icon={Bot}>{t('possible.chip.readNotAffected')}</Chip>, read)
+    if (check.verdict === 'affected') return withMeta(<Chip tone="accent" icon={Bot}>{t('possible.chip.readAffected')}</Chip>, read)
+    if (rd.status === 'not_affected' && !rd.vendor_page && rd.quote_found) return withMeta(<Chip tone="off" icon={Bot}>{t('possible.chip.readThirdParty')}</Chip>, t('possible.chip.thirdPartyMeta', { host }))
+    return rd.quote_found ? withMeta(<Chip tone="off" icon={Bot}>{t('possible.chip.readUndecided')}</Chip>, read)
+      : withMeta(<Tag tone="warn" icon={Bot}>{t('possible.chip.readUnverified')}</Tag>, read)
   }
-  if (check.decided_by !== 'ai') return <Chip tone={check.verdict === 'not_affected' ? 'ok' : 'off'} icon={ShieldCheck}>{t(`possible.chip.advisory_${check.verdict}`)}</Chip>
-  if (check.rejected) return <Chip tone="off" icon={Bot} title={model}>{t('possible.chip.rejected')}</Chip>
-  if (check.verdict === 'unsure') return <Chip tone="off" icon={Bot} title={model}>{t('possible.chip.unsure')}</Chip>
-  return <Chip tone="accent" icon={Bot} title={model}>{t(`possible.chip.proposal_${check.verdict}_${check.confidence ?? 'likely'}`)}</Chip>
+  if (check.decided_by !== 'ai') return withMeta(<Chip tone={check.verdict === 'not_affected' ? 'ok' : 'off'} icon={ShieldCheck}>{t(`possible.chip.advisory_${check.verdict}`)}</Chip>, t('possible.chip.vendorAdvisory'))
+  if (check.rejected) return <Chip tone="off" icon={Bot}>{t('possible.chip.rejected')}</Chip>
+  if (check.verdict === 'unsure') return <Chip tone="off" icon={Bot}>{t('possible.chip.unsure')}</Chip>
+  return <Chip tone="accent" icon={Bot}>{t(`possible.chip.proposal_${check.verdict}_${check.confidence ?? 'likely'}`)}</Chip>
 }
 
 /** "AI checked" on a finding or an answer a person confirmed from an AI proposal; the check (its reason, quote, pages and model) is
@@ -135,7 +132,7 @@ export function AiCheckedBadge({ check }: { check: PossibleCheck }) {
   if (check.reading) return <AiReadBadge check={check} />
   return (
     <span className="inline-flex items-center gap-1" data-testid="ai-checked">
-      <Chip tone="accent" icon={Bot} title={check.model ? t('possible.chip.model', { model: check.model }) : undefined}>{t('possible.aiChecked')}</Chip>
+      <Chip tone="accent" icon={Bot}>{t('possible.aiChecked')}</Chip>
       <InfoTip topic={t('possible.aiCheckedTopic')}><CheckDetails check={check} /></InfoTip>
     </span>
   )
@@ -168,7 +165,7 @@ function AiReadBadge({ check }: { check: PossibleCheck }) {
   return (
     <span className="inline-flex flex-wrap items-center gap-1" data-testid="ai-read">
       {community ? <CommunityChip />
-        : <Chip tone="accent" icon={Bot} title={check.model ? t('possible.chip.model', { model: check.model }) : undefined}>{t('possible.aiRead', { host })}</Chip>}
+        : <Chip tone="accent" icon={Bot}>{t('possible.aiRead', { host })}</Chip>}
       <InfoTip topic={t(community ? 'possible.communityTopic' : 'possible.aiReadTopic')}><CheckDetails check={check} /></InfoTip>
       {community ? <CommunityMeta check={check} /> : null}
       {check.rejected ? <span className="text-meta text-muted">{t('possible.chip.readRejected')}</span> : null}
@@ -227,7 +224,7 @@ export function AiIdentityBadge({ identity }: { identity: AiIdentity }) {
   }
   return (
     <span className="inline-flex items-center gap-1" data-testid="ai-identity">
-      <Chip tone="accent" icon={Bot} title={identity.model ? t('possible.chip.model', { model: identity.model }) : undefined}>{t('identity.by', { title: identity.title })}</Chip>
+      <Chip tone="accent" icon={Bot}>{t('identity.by', { title: identity.title })}</Chip>
       <InfoTip topic={t('identity.topic')}>
         <div className="grid gap-2">
           <p>{t('identity.info', { title: identity.title, product: `${identity.vendor}:${identity.product}` })}</p>
@@ -380,8 +377,8 @@ function AnswerDialogs({ r, answering, onClose }: { r: PossibleRow; answering: A
   )
 }
 
-/** One CVE's answers in one menu: Affected (an admin, as Confirm vulnerability), Not affected, Accept the risk. */
-function AnswerMenu({ r, only }: { r: PossibleRow; only?: 'affected' }) {
+/** One CVE's answers in one menu: Affected (an admin, as Confirm affected), Not affected, Accept the risk. */
+export function AnswerMenu({ r, only }: { r: PossibleRow; only?: 'affected' }) {
   const { t } = useTranslation('findings')
   const roles = useRoles()
   const [answering, setAnswering] = useState<Answering | null>(null)
@@ -410,7 +407,7 @@ function AnswerMenu({ r, only }: { r: PossibleRow; only?: 'affected' }) {
 
 /** Confirm or reject an AI proposal. Confirming "affected" records the finding (an admin, as answering affected); its confirmation
  *  level comes from who stated the version, never from the AI. Rejecting makes the CVE possible again. */
-export function ProposalActions({ r }: { r: PossibleRow }) {
+export function ProposalActions({ r, quiet = false }: { r: PossibleRow; quiet?: boolean }) {
   const { t } = useTranslation('findings')
   const roles = useRoles()
   const confirm = useConfirmProposal()
@@ -421,13 +418,13 @@ export function ProposalActions({ r }: { r: PossibleRow }) {
   const may = affected ? roles.admin : roles.operator
   return (
     <>
-      <Button size="sm" variant="primary" disabled={!may || reject.isPending} title={affected ? roles.needAdmin : roles.needOperator} busy={confirm.isPending} busyLabel={t('common:busy.saving')}
+      <Button size="sm" variant={quiet ? 'secondary' : 'primary'} disabled={!may || reject.isPending} title={affected ? roles.needAdmin : roles.needOperator} busy={confirm.isPending} busyLabel={t('common:busy.saving')}
         aria-label={t(`possible.proposal.confirm_${check.verdict}Of`, words)}
         onClick={() => confirm.mutate({ id: r.id }, {
           onSuccess: () => toast.success(t(`possible.proposal.confirmed_${check.verdict}`, words)),
           onError: (e) => toast.error(errMsg(e)),
         })}>{t(`possible.proposal.confirm_${check.verdict}`)}</Button>
-      <Button size="sm" disabled={!roles.operator || confirm.isPending} title={roles.needOperator} busy={reject.isPending} busyLabel={t('common:busy.saving')}
+      <Button size="sm" variant={quiet ? 'ghost' : 'secondary'} disabled={!roles.operator || confirm.isPending} title={roles.needOperator} busy={reject.isPending} busyLabel={t('common:busy.saving')}
         aria-label={t('possible.proposal.rejectOf', words)}
         onClick={() => reject.mutate({ key: check.key }, {
           onSuccess: () => toast.success(t('possible.proposal.rejected', words)),
@@ -439,15 +436,16 @@ export function ProposalActions({ r }: { r: PossibleRow }) {
 
 // ---- rows
 
-/** What the customer's AI already tried for this CVE, in one short line ("Your AI read 3 pages and could not tell · 4,210 tokens"). */
+/** What the customer's AI already tried for this CVE, in one short line ("Your AI read 3 pages and couldn't tell"); tokens are in
+ *  the usage screens, not on a row. */
 function Tried({ r }: { r: PossibleRow }) {
   const { t } = useTranslation('findings')
   const research = researchOf(r.check)
   if (!research) return null
-  return <span data-testid="possible-tried">{t('possible.research.tried', { count: pagesRead(research), tokens: tokens(research.tokens), verdict: t(`possible.research.verdict_${research.detail.verdict === 'affected' || research.detail.verdict === 'not_affected' ? research.detail.verdict : 'unsure'}`) })}</span>
+  return <span data-testid="possible-tried">{t('possible.research.tried', { count: pagesRead(research), verdict: t(`possible.research.verdict_${research.detail.verdict === 'affected' || research.detail.verdict === 'not_affected' ? research.detail.verdict : 'unsure'}`) })}</span>
 }
 
-/** One line, shown while no AI profile is set up for researching: the way to add one. Nothing else on the screen changes. */
+/** One line, shown while no AI model is set up for researching: the way to add one. Nothing else on the screen changes. */
 export function NoAiLine() {
   const { t } = useTranslation('findings')
   const config = useAiConfig()
@@ -521,9 +519,9 @@ function Rows({ rows, label, settled = false }: { rows: PossibleRow[]; label: st
 
 // ---- a software line
 
-type LineInput = 'version' | 'change_version' | 'system' | 'package' | null
+export type LineInput = 'version' | 'change_version' | 'system' | 'package' | null
 /** The one input that decides a line's CVEs, by why its first CVE is undecided; null when only a per-CVE answer does. */
-function inputOf(l: PossibleLine): LineInput {
+export function inputOf(l: PossibleLine): LineInput {
   if (!l.software) return null
   const r = l.rows[0]!
   if (r.kind === 'version_needed' || r.undecided.reason === 'no_version' || r.undecided.reason === 'version_from_network') return 'version'
@@ -535,7 +533,7 @@ function inputOf(l: PossibleLine): LineInput {
 
 /** The line's input in a dialog: the version (one value; the package release only on a distribution package), or the system the
  *  device runs. */
-function LineInputDialog({ l, input, onClose }: { l: PossibleLine; input: Exclude<LineInput, null>; onClose: () => void }) {
+export function LineInputDialog({ l, input, onClose }: { l: PossibleLine; input: Exclude<LineInput, null>; onClose: () => void }) {
   const { t } = useTranslation('findings')
   const act = useDeviceAction(l.device.id)
   const sw = l.software!
@@ -564,7 +562,7 @@ function IgnoreDialog({ device, line, count, onClose }: { device: DeviceRef; lin
 }
 
 /** Not affected for all and Accept the risk of all, for a line or a device, in one menu (what most people never need). */
-function BulkMenu({ device, line, count }: { device: DeviceRef; line: { id: string; name: string } | null; count: number }) {
+export function BulkMenu({ device, line, count, text }: { device: DeviceRef; line: { id: string; name: string } | null; count: number; text?: string }) {
   const { t } = useTranslation('findings')
   const roles = useRoles()
   const [doing, setDoing] = useState<'ignore' | 'accept' | null>(null)
@@ -573,7 +571,8 @@ function BulkMenu({ device, line, count }: { device: DeviceRef; line: { id: stri
     <>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button size="icon" variant="ghost" aria-label={label} title={label}><MoreHorizontal /></Button>
+          {text ? <Button size="sm" variant="ghost" className="-ml-2" aria-label={label}>{text}<ChevronDown aria-hidden /></Button>
+            : <Button size="icon" variant="ghost" aria-label={label} title={label}><MoreHorizontal /></Button>}
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           <DropdownMenuItem disabled={!roles.operator} title={roles.needOperator} onSelect={() => setDoing('ignore')}>{t('possible.bulk.ignore', { count })}</DropdownMenuItem>
@@ -624,67 +623,11 @@ export function LineBlock({ l, withDevice = false, bulk = true }: { l: PossibleL
 
 // ---- the lists
 
-/** One device of By device's possible list: its software lines, closed until clicked. */
-function DeviceGroup({ d }: { d: PossibleDevice }) {
-  const { t } = useTranslation('findings')
-  const [open, setOpen] = useState(false)
-  const panel = `possible-device-${d.device.id.replace(/[^\w-]/g, '_')}`
-  const exploited = exploitedOf(d.rows)
-  const proposals = proposalsOf(d.rows)
-  const lines = d.lines.map((l) => `${nameOf(l.software, t('possible.theSoftware'))}: ${l.rows.length}`)
-  const deviceRow = useDeviceRow()
-  return (
-    <ListRow label={t('possible.deviceOf', { device: d.device.name })} {...deviceRow(d.device, { badge: false, to: possibleOf(d.device.id) })}
-      toggle={{ open, onToggle: () => setOpen((o) => !o), controls: panel, label: t('possible.toggleDevice', { device: d.device.name }) }}
-      meta={[
-        <Fragment key="counts">
-          <span>{t('possible.cves', { count: d.rows.length })}</span>
-          {exploited ? <span className="text-danger">{t('possible.line.exploited', { count: exploited })}</span> : null}
-          {proposals ? <span className="text-accent">{t('possible.line.proposals', { count: proposals })}</span> : null}
-        </Fragment>,
-        <span key="lines" className="[overflow-wrap:anywhere]">{lines.join(' · ')}</span>,
-      ]}
-      actions={<BulkMenu device={d.device} line={null} count={d.rows.length} />}>
-      {open ? (
-        <RowList id={panel} label={t('possible.linesOf', { device: d.device.name })}>
-          {d.lines.map((l) => <LineBlock key={l.key} l={l} bulk={d.lines.length > 1} />)}
-        </RowList>
-      ) : null}
-    </ListRow>
-  )
-}
-
 /** Where the CVEs Vedette could not decide are listed. */
-export const NOT_DECIDED = '/findings?tab=possible'
-
-/** " · 16 possible · 4 older build" after a list's count, links to the Possible section below it; each part hidden at 0. */
-export function PossibleLink({ count, older = 0, distro = 0 }: { count: number; older?: number; distro?: number }) {
-  const { t } = useTranslation('findings')
-  const cls = 'text-accent underline-offset-4 hover:underline'
-  return <>
-    {count ? <> · <Link to={NOT_DECIDED} className={cls}>{t('possible.countLink', { count })}</Link></> : null}
-    {older ? <> · <Link to={NOT_DECIDED} className={cls}>{t('possible.countLinkOlder', { count: older })}</Link></> : null}
-    {distro ? <> · <Link to={NOT_DECIDED} className={cls}>{t('possible.countLinkDistro', { count: distro })}</Link></> : null}
-  </>
-}
-
-/** The words a list's search reads. */
-const searchText = (rows: PossibleRow[]) => [...new Set(rows.flatMap((r) => [r.cve, r.device.name, r.device.ip ?? '', r.software?.name ?? '', r.software?.version ?? '']))].join(' ')
-
-/** "16 possible CVEs on 3 devices · 5 reported only for an older build", with the reason they are apart in an ⓘ. */
-function useSummary() {
-  const { t } = useTranslation('findings')
-  return (counts: PossibleCounts, devices: number) => {
-    const parts = [t('possible.summary', { count: counts.possible, devices: t('byDevice.devices', { count: devices }) })]
-    if (counts.older_build) parts.push(t('possible.olderBuild.summary', { count: counts.older_build }))
-    if (counts.distro_pending) parts.push(t('possible.distroPending.summary', { count: counts.distro_pending }))
-    if (counts.proposals) parts.push(t('possible.summaryProposals', { count: counts.proposals }))
-    return <>{parts.join(' · ')}<InfoTip topic={t('possible.notOpenTopic')}>{t('possible.notOpenInfo')}</InfoTip></>
-  }
-}
+export const NOT_DECIDED = '/findings?tab=review&show=waiting'
 
 /** Scrolls the section into view when the page was opened at #possible (a device badge, Home), once its rows are there. */
-function useScrollHere(ready: boolean) {
+export function useScrollHere(ready: boolean) {
   const { hash } = useLocation()
   const done = useRef(false)
   useEffect(() => {
@@ -694,85 +637,13 @@ function useScrollHere(ready: boolean) {
   }, [ready, hash])
 }
 
-/** Not decided, the Findings screen's tab: the CVEs Vedette could not decide, by device, each with its plain cause and what the AI tried;
- *  older-build and distribution groups stay closed with their counts. `device` narrows it to one device. With no AI profile, one line
- *  invites the person to add one. */
-export function PossibleSection({ device = '' }: { device?: string }) {
-  const { t } = useTranslation('findings')
-  const q = useAllPossible({ device: device || undefined })
-  const summary = useSummary()
-  const [rows, older, distro, covered] = useMemo(() => splitOlder(q.data?.items ?? []), [q.data])
-  const devices = useMemo(() => devicesOf(rows), [rows])
-  useScrollHere(!!q.data)
-  const reviewed = (q.data?.items ?? []).filter(inReview).length
-  const counts = q.data?.counts ? { ...q.data.counts, possible: q.data.counts.possible - reviewed, proposals: q.data.counts.proposals - reviewed } : undefined
-  const show = !!counts?.possible || !!counts?.older_build || !!counts?.distro_pending || covered.length > 0
-  return (
-    <section id="possible" aria-label={t('possible.title')} className="grid scroll-mt-4 gap-3">
-      <QueryState query={q}>
-        {(data) => { const d = { ...data, counts: counts ?? data.counts }; return (
-          <>
-            <NoAiLine />
-            <CheckRunLine />
-            {/* the list keeps its search and Check button when it is empty; the sections below may still have rows */}
-            <DataTable urlKey="possible" filterPlaceholder={t('possible.search')} caption={t('possible.caption')} data={d.counts.possible ? devices : []} pageSize={20}
-              empty={show ? t('possible.empty') : <EmptyState title={t('possible.empty')}>{t('possible.emptyBody')}</EmptyState>}
-                columns={[{ id: 'text', header: t('byDevice.col'), accessorFn: (x: PossibleDevice) => searchText(x.rows) }] satisfies ColumnDef<PossibleDevice>[]}
-                list={(x) => <DeviceGroup d={x} />} resetPageOn={device}
-                summary={summary(d.counts, devices.length)} actions={show ? <CheckPossible counts={d.counts} device={device || undefined} /> : undefined} />
-            <CoveredLines rows={covered} withDevice={!device} />
-            <OlderBuilds rows={older} withDevice={!device} />
-            <DistroPending rows={distro} exploited={d.counts.distro_pending_exploited} withDevice={!device} />
-          </>
-        ) }}
-      </QueryState>
-      {device ? <Settled device={device} /> : null}
-    </section>
-  )
-}
-
-/** The device page's Possible section: the device's software lines with their possible CVEs, the check for this device, what was
- *  checked not affected, and the answers given. */
-export function DevicePossible({ assetId }: { assetId: string }) {
-  const { t } = useTranslation('findings')
-  const q = useAllPossible({ device: assetId })
-  const [rows, older, distro, covered] = useMemo(() => splitOlder(q.data?.items ?? []), [q.data])
-  const lines = useMemo(() => linesOf(rows), [rows])
-  useScrollHere(!!q.data)
-  const reviewed = (q.data?.items ?? []).filter(inReview).length
-  const counts = q.data?.counts ? { ...q.data.counts, possible: q.data.counts.possible - reviewed, proposals: q.data.counts.proposals - reviewed } : undefined
-  if (!counts) return null
-  const summary = [t('possible.summaryDevice', { count: counts.possible })]
-  if (counts.older_build) summary.push(t('possible.olderBuild.summary', { count: counts.older_build }))
-  if (counts.distro_pending) summary.push(t('possible.distroPending.summary', { count: counts.distro_pending }))
-  const notOpen = t('possible.notOpenInfo')
-  return (
-    <section id="possible" aria-label={t('possible.title')} className="grid gap-3">
-      {counts.possible || counts.older_build || counts.distro_pending || covered.length ? (
-        <>
-          <h2 className="flex items-center gap-2 text-base font-semibold"><CircleHelp aria-hidden className="size-4 text-accent" />{t('possible.title')}</h2>
-          <NoAiLine />
-          <CheckRunLine />
-          {counts.possible ? (
-            <DataTable urlKey="device-possible" filterPlaceholder={t('possible.search')} caption={t('possible.captionDevice')} data={lines} pageSize={20}
-              columns={[{ id: 'text', header: t('possible.colProduct'), accessorFn: (l: PossibleLine) => searchText(l.rows) }] satisfies ColumnDef<PossibleLine>[]}
-              list={(l) => <LineBlock l={l} />}
-              summary={<>{summary.join(' · ')}<InfoTip topic={t('possible.notOpenTopic')}>{notOpen}</InfoTip></>} actions={<CheckPossible counts={counts} device={assetId} />} />
-          ) : <div className="flex justify-end"><CheckPossible counts={counts} device={assetId} /></div>}
-          <CoveredLines rows={covered} />
-          <OlderBuilds rows={older} />
-          <DistroPending rows={distro} exploited={counts.distro_pending_exploited} />
-        </>
-      ) : null}
-      <Settled device={assetId} />
-    </section>
-  )
-}
+/** The device page's Maybe affected section: Needs review's design for one device (NeedsReview.tsx). */
+export { DeviceNeedsReview as DevicePossible } from './NeedsReview'
 
 // ---- checking
 
 /** "Check 16 possible": the CVEs a check can still look at (vendor advisories first, the AI only for the rest), at most 40 per
- *  click; while it runs, how far it is. Without an AI profile the reason and the way to set one up. */
+ *  click; while it runs, how far it is. Without an AI model the reason and the way to set one up. */
 export function CheckPossible({ counts, device }: { counts: PossibleCounts; device?: string }) {
   const { t } = useTranslation('findings')
   const roles = useRoles()
@@ -785,7 +656,7 @@ export function CheckPossible({ counts, device }: { counts: PossibleCounts; devi
     return (
       <span className="flex flex-wrap items-center gap-x-2 text-meta text-muted">
         {s.reason ?? t('possible.check.notReady')}
-        <Link to="/settings/ai" className="text-accent underline-offset-4 hover:underline">{t('possible.check.setUp')}</Link>
+        <Link to="/settings/ai" className="link">{t('possible.check.setUp')}</Link>
       </span>
     )
   }
@@ -800,13 +671,19 @@ export function CheckPossible({ counts, device }: { counts: PossibleCounts; devi
   )
 }
 
+/** The device page starts a check from its header ("Check with AI"), so its section only shows a running check's progress. */
+export function CheckProgressNow() {
+  const run = usePossibleCheck().data?.run
+  return run?.running ? <CheckProgress run={run} /> : null
+}
+
 function CheckProgress({ run }: { run: PossibleCheckRun }) {
   const { t } = useTranslation('findings')
   const pct = run.total ? Math.round((run.done / run.total) * 100) : 0
   return (
     <span className="flex items-center gap-2 text-meta text-muted" role="status" aria-live="polite">
       {t('possible.check.running', { done: run.done, total: run.total })}
-      {run.lines_total ? <span>({t('possible.check.lines', { done: run.lines_done, total: run.lines_total })})</span> : null}
+      {run.lines_total && run.lines_done <= run.lines_total ? <span>({t('possible.check.lines', { done: run.lines_done, total: run.lines_total })})</span> : null}
       <span aria-hidden className="h-1.5 w-24 overflow-hidden rounded-full bg-rule">
         <span className="block h-full bg-accent" style={{ width: `${pct}%` }} />
       </span>
@@ -815,16 +692,22 @@ function CheckProgress({ run }: { run: PossibleCheckRun }) {
 }
 
 /** The last check's outcome, once it ended: how many the vendor advisories decided, how many AI proposals wait, and why it stopped. */
-function CheckRunLine() {
+export function CheckRunLine() {
   const { t } = useTranslation('findings')
   const run = usePossibleCheck().data?.run
   if (!run || run.running || !run.finished_at) return null
+  // what it decided, zero parts left out; nothing decided, nothing failed and nothing stopped it: no line
+  const parts = [
+    run.advisory ? t('possible.check.lastAdvisory', { count: run.advisory }) : '',
+    run.proposals ? t('possible.check.lastProposals', { count: run.proposals }) : '',
+    run.undecided ? t('possible.check.lastUndecided', { count: run.undecided }) : '',
+    run.failed ? t('possible.check.lastFailed', { count: run.failed }) : '',
+  ].filter(Boolean)
+  if (!parts.length && !run.stopped) return null
   return (
-    <p className="text-meta text-muted">
-      {t('possible.check.last', { date: fmtDate(run.finished_at), by: run.by, advisory: run.advisory, proposals: run.proposals, undecided: run.undecided })}
-      {run.lines_total ? ` ${t('possible.check.lines', { done: run.lines_done, total: run.lines_total })}.` : ''}
-      {run.failed ? ` ${t('possible.check.failed', { failed: run.failed })}` : ''}
-      {run.stopped ? ` ${t('possible.check.stopped', { why: run.stopped })}` : ''}
+    <p className="text-meta text-muted" data-testid="check-run-line">
+      {t('possible.check.lastOn', { date: fmtDate(run.finished_at), by: run.by })} {parts.join(' · ')}
+      {run.stopped ? `${parts.length ? ' · ' : ''}${t('possible.check.stopped', { why: run.stopped })}` : ''}
     </p>
   )
 }
@@ -842,7 +725,7 @@ export function usePossibleCheckWatch() {
       void qc.invalidateQueries({ queryKey: ['findings', 'model'] })
       void qc.invalidateQueries({ queryKey: ['inventory'] })
       const words = { advisory: run.advisory, proposals: run.proposals, undecided: run.undecided }
-      if (run.proposals > 0) toast.success(t('possible.check.doneProposals', words), { action: { label: t('possible.check.review'), onClick: () => { void navigate('/findings?tab=proposals') } } })
+      if (run.proposals > 0) toast.success(t('possible.check.doneProposals', words), { action: { label: t('possible.check.review'), onClick: () => { void navigate('/findings?tab=review&show=ai') } } })
       else toast.success(t('possible.check.done', words))
     }
     was.current = running
@@ -852,29 +735,27 @@ export function usePossibleCheckWatch() {
 // ---- settled and answered
 
 /** The rows of a possible list, those reported only for an older build and those waiting for the distribution, each listed apart. */
-/** An AI "not affected" answer waits in Review AI answers, not here: one status, one place. */
-const inReview = (r: PossibleRow) => r.state === 'proposal' && r.check?.verdict === 'not_affected'
-
-function splitOlder(all: PossibleRow[]): [PossibleRow[], PossibleRow[], PossibleRow[], PossibleRow[]] {
-  const rows = all.filter((r) => !inReview(r))
-  const distro = (r: PossibleRow) => r.distro_pending
-  const covered = (r: PossibleRow) => !!r.deferred && !distro(r)
-  return [rows.filter((r) => !r.older_build && !distro(r) && !covered(r)), rows.filter((r) => r.older_build && !distro(r) && !covered(r)), rows.filter(distro), rows.filter(covered)]
-}
+/** An AI "not affected" answer waits in Needs review's AI suggestions, not among the other states: one status, one place. */
+export const inReview = (r: PossibleRow) => r.state === 'proposal' && r.check?.verdict === 'not_affected'
 
 /** The words of a covered line: what its update is (or that there is none on its release line), and that Vedette looks again after it.
  *  Never says the update fixes these CVEs: they are not checked, so undecided. */
 export function useCoveredText() {
   const { t } = useTranslation('findings')
-  return (l: PossibleLine) => {
-    const d = l.rows[0]!.deferred!
-    const name = l.software?.name ?? t('possible.theSoftware')
-    const count = l.rows.length
-    const why = d.kind === 'feature_update' ? t('possible.covered.unsupported', { software: name })
+  const why = useCoveredWhy()
+  return (l: PossibleLine) => t('possible.covered.line', { count: l.rows.length, why: why(l.rows[0]!) })
+}
+
+/** What a covered CVE's update is, in one sentence ("WordPress website already needs an update to 7.1.5; Vedette checks again after it."). */
+export function useCoveredWhy() {
+  const { t } = useTranslation('findings')
+  return (r: PossibleRow) => {
+    const d = r.deferred!
+    const name = r.software?.name ?? t('possible.theSoftware')
+    return d.kind === 'feature_update' ? t('possible.covered.unsupported', { software: name })
       : d.version ? t(d.raised ? 'possible.covered.toRaised' : 'possible.covered.to', { software: name, version: d.version })
       : d.kind === 'none_yet' || d.kind === 'unknown' ? t('possible.covered.noFix', { software: name })
       : t('possible.covered.update', { software: name })
-    return t('possible.covered.line', { count, why })
   }
 }
 
@@ -907,75 +788,9 @@ function CoveredLine({ l, text, withDevice }: { l: PossibleLine; text: string; w
   )
 }
 
-/** The CVEs waiting for the distribution's word on its own packages, closed until clicked; its header says how many are exploited, so
- *  nothing is hidden. By software line, each row with the distribution's reason. Never an alert, never read by the AI. */
-function DistroPending({ rows, exploited, withDevice = false }: { rows: PossibleRow[]; exploited: number; withDevice?: boolean }) {
-  const { t } = useTranslation('findings')
-  const [open, setOpen] = useState(false)
-  const lines = useMemo(() => linesOf(rows), [rows])
-  if (!rows.length) return null
-  return (
-    <div className="grid gap-2" data-testid="distro-pending">
-      <ExpandToggle open={open} onToggle={() => setOpen((o) => !o)} controls="possible-distro-pending">
-        {t('possible.distroPending.toggle', { count: rows.length })}
-        {exploited ? ` · ${t('possible.distroPending.exploited', { count: exploited })}` : ''}
-      </ExpandToggle>
-      {open ? (
-        <div id="possible-distro-pending" className="grid gap-1 sm:pl-6">
-          <InfoLine className="text-meta text-muted" topic={t('possible.distroPending.caption')} info={t('possible.distroPending.body')}>{t('possible.distroPending.line')}</InfoLine>
-          <RowList label={t('possible.distroPending.caption')}>
-            {lines.map((l) => {
-              const name = nameOf(l.software, t('possible.theSoftware'))
-              return (
-                <ListRow key={l.key} testId="possible-line" label={withDevice ? `${l.device.name}: ${name}` : name} title={name}
-                  sub={withDevice ? l.device.name : undefined} meta={[t('possible.line.count', { count: l.rows.length })]}>
-                  <Rows rows={l.rows} label={t('possible.line.cvesOf', { software: name, device: l.device.name })} />
-                </ListRow>
-              )
-            })}
-          </RowList>
-        </div>
-      ) : null}
-    </div>
-  )
-}
-
-/** The CVEs reported only for an older build, closed until clicked: by software line (with its device on the list of every device),
- *  each row saying what was tested, when, and what the device runs. Still possible: answered like any other row. */
-function OlderBuilds({ rows, withDevice = false }: { rows: PossibleRow[]; withDevice?: boolean }) {
-  const { t } = useTranslation('findings')
-  const [open, setOpen] = useState(false)
-  const lines = useMemo(() => linesOf(rows), [rows])
-  if (!rows.length) return null
-  return (
-    <div className="grid gap-2" data-testid="older-builds">
-      <ExpandToggle open={open} onToggle={() => setOpen((o) => !o)} controls="possible-older-builds">
-        {t('possible.olderBuild.toggle', { count: rows.length })}
-      </ExpandToggle>
-      {open ? (
-        <div id="possible-older-builds" className="grid gap-1 sm:pl-6">
-          <InfoLine className="text-meta text-muted" topic={t('possible.olderBuild.caption')} info={t('possible.olderBuild.body')}>{t('possible.olderBuild.line')}</InfoLine>
-          <RowList label={t('possible.olderBuild.caption')}>
-            {lines.map((l) => {
-              const name = nameOf(l.software, t('possible.theSoftware'))
-              return (
-                // the software line first, its device beside it when the list is of every device
-                <ListRow key={l.key} testId="possible-line" label={withDevice ? `${l.device.name}: ${name}` : name} title={name}
-                  sub={withDevice ? l.device.name : undefined} meta={[t('possible.line.count', { count: l.rows.length })]}>
-                  <Rows rows={l.rows} label={t('possible.line.cvesOf', { software: name, device: l.device.name })} />
-                </ListRow>
-              )
-            })}
-          </RowList>
-        </div>
-      ) : null}
-    </div>
-  )
-}
-
 /** "Checked, not affected": what the box settled from a vendor's advisory on this device, exploited CVEs first. Visible behind one
  *  click and reversible: a person can still say a CVE affects the device (the evidence is shown in the dialog). */
-function Settled({ device }: { device: string }) {
+export function Settled({ device }: { device: string }) {
   const { t } = useTranslation('findings')
   const q = useAllPossible({ device, state: 'settled' })
   const [open, setOpen] = useState(false)

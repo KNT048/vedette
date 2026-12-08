@@ -1,9 +1,9 @@
 // "Accept risk until…" (S-MIT-1): a risk is accepted until a day, never for good; the finding reopens by itself after it.
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Field, Input } from '@/components/ui/input'
+import { Field } from '@/components/ui/input'
+import { DateField } from '@/components/ui/date-field'
 import { Segmented } from '@/components/ui/segmented'
-import { fmtDate } from '@/lib/format'
 import { dayAfter, untilBounds } from './accept'
 
 const PRESETS = ['30', '90', '180'] as const
@@ -18,8 +18,8 @@ export function AcceptUntil({ id, value, onChange, error }: { id: string; value:
     <div className="grid gap-2">
       <Segmented<string> label={t('accept.presets')} value={preset} onChange={(v) => onChange(dayAfter(today, Number(v)))}
         options={PRESETS.map((d) => ({ value: d, label: t('accept.days', { count: Number(d) }) }))} />
-      <Field htmlFor={id} label={t('accept.until')} hint={value ? t('accept.reopensAfter', { date: fmtDate(value) }) : t('accept.untilHint')} error={error}>
-        <Input id={id} type="date" className="w-fit" min={min} max={max} value={value} onChange={(e) => onChange(e.target.value)}
+      <Field htmlFor={id} label={t('accept.until')} hint={value ? t('accept.reopensAfter') : t('accept.untilHint')} error={error}>
+        <DateField id={id} min={min} max={max} value={value} onChange={onChange} required
           aria-invalid={!!error} aria-describedby={error ? `${id}-error` : `${id}-hint`} />
       </Field>
     </div>

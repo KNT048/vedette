@@ -73,7 +73,36 @@ export const event = (actor: string, kind: FindingRecord['events'][number]['kind
 function rows(): (FindingRecord & { asset: Asset })[] {
   expireAccepted()
   const byId = new Map(assetsStore.get().map((a) => [a.id, a]))
-  return records.get().flatMap((r) => { const asset = byId.get(r.asset_id); return asset ? [{ ...r, asset }] : [] })
+  const out = records.get().flatMap((r) => { const asset = byId.get(r.asset_id); return asset ? [{ ...r, asset }] : [] })
+  return bigMode() ? [...out, ...bigRows(out)] : out
+}
+
+/** A preview switch for real-box shapes on the sample data: open the app once with `?mock=big` (kept for the browser tab, `?mock=` turns
+ *  it off): a device with a very long name whose one fix clears 421 CVEs, and 36 more devices, so the counts have four digits. The
+ *  extra rows are read-only copies of the sample's open rows. */
+function bigMode(): boolean {
+  if (typeof window === 'undefined' || typeof sessionStorage === 'undefined') return false
+  const asked = new URLSearchParams(window.location.search).get('mock')
+  if (asked !== null) sessionStorage.setItem('vedette.mock', asked)
+  return sessionStorage.getItem('vedette.mock') === 'big'
+}
+let big: (FindingRecord & { asset: Asset })[] | null = null
+function bigRows(base: (FindingRecord & { asset: Asset })[]): (FindingRecord & { asset: Asset })[] {
+  if (big) return big
+  const open = base.filter((r) => r.state === 'open')
+  const java = open.find((r) => /jdk|java/i.test(r.fix.product)) ?? open[0]
+  if (!java) return (big = [])
+  const long: Asset = { ...java.asset, id: 'mock-big-long', hostname: 'ACCOUNTING-FLOOR-3-WORKSTATION-WITH-A-VERY-LONG-HOSTNAME-0042', ip: '10.20.30.240' }
+  const out: (FindingRecord & { asset: Asset })[] = []
+  for (let i = 0; i < 421; i++) out.push({ ...java, id: `mock-big-long-${i}`, asset_id: long.id, asset: long, cve: `CVE-2025-${String(20000 + i)}`, layer: i % 50 === 0 ? 3 : 5, events: [] })
+  for (let d = 0; d < 36; d++) {
+    const asset: Asset = { ...java.asset, id: `mock-big-${d}`, hostname: `PC-FLOOR-${String(d + 1).padStart(2, '0')}`, ip: `10.20.31.${d + 10}` }
+    for (let j = 0; j < 33; j++) {
+      const r = open[(d + j) % open.length]!
+      out.push({ ...r, id: `mock-big-${d}-${j}`, asset_id: asset.id, asset, cve: `${r.cve.slice(0, 9)}${String(30000 + d * 40 + j)}`, events: [] })
+    }
+  }
+  return (big = out)
 }
 const openRows = (ignored = false) => rows().filter((r) => r.state === 'open' && isIgnored(r.asset_id) === ignored)
 
@@ -132,7 +161,8 @@ export function deviceStatus(assetId: string): DeviceStatus {
 export const exploitedFindings = (ids: string[]) => rows().filter((r) => ids.includes(r.asset_id) && r.state === 'open' && r.layer <= 2).length
 
 function card(asset: Asset, l: FindingRecord[]): DeviceCard {
-  const blocks = [...groupBy(l, (r) => r.fix.key).values()].map(block)
+  // one block per fix and software line, as the box: a device with Java 8 and Java 21 has two blocks of the same fix
+  const blocks = [...groupBy(l, (r) => `${r.fix.key}\n${r.software?.id ?? ''}`).values()].map(block)
     .sort((a, b) => byUrgency({ layer: layerOf(a.status), n: a.findings.length, name: a.fix.product }, { layer: layerOf(b.status), n: b.findings.length, name: b.fix.product }))
   return { device: deviceRef(asset), status: deviceStatus(asset.id), counts: statusCounts(l), findings: l.length, cves: new Set(l.map((r) => r.cve)).size, blocks }
 }
@@ -263,9 +293,9 @@ export function fixCards(p: URLSearchParams): FixCards {
       const rest = sw ? l.filter((r) => r.asset_id === d[0]!.asset_id && r.software?.id === sw && r.fix.key !== top.fix.key) : []
       return [...groupBy(rest, (r) => r.fix.key).values()].sort((a, b) => b.length - a.length || a[0]!.fix.key.localeCompare(b[0]!.fix.key)).map((x) => ({ channel: 'public' as const, ...x[0]!.fix }))
     }
-    const items = [...groupBy(g, (r) => r.asset_id).values()].map((d): FixDevice => ({ device: deviceRef(d[0]!.asset), software: mostUrgent(d).software, status: OPEN_STATUSES[mostUrgent(d).layer - 1]!, severity: severityCounts(d), findings: d.length, others: others(d) }))
+    const items = [...groupBy(g, (r) => `${r.asset_id}\n${r.software?.id ?? ''}`).values()].map((d): FixDevice => ({ device: deviceRef(d[0]!.asset), software: mostUrgent(d).software, status: OPEN_STATUSES[mostUrgent(d).layer - 1]!, severity: severityCounts(d), findings: d.length, others: others(d) }))
       .sort((a, b) => byUrgency({ layer: layerOf(a.status), n: a.findings, name: a.device.name }, { layer: layerOf(b.status), n: b.findings, name: b.device.name }))
-    return { fix: { channel: 'public' as const, ...top.fix }, status: OPEN_STATUSES[top.layer - 1]!, cause: top.cve, devices: items.length, findings: g.length, severity: severityCounts(g), ai_found: aiCount(g), community_found: communityCount(g), items }
+    return { fix: { channel: 'public' as const, ...top.fix }, status: OPEN_STATUSES[top.layer - 1]!, cause: top.cve, devices: new Set(items.map((x) => x.device.id)).size, findings: g.length, severity: severityCounts(g), ai_found: aiCount(g), community_found: communityCount(g), items }
   }).sort((a, b) => byUrgency({ layer: layerOf(a.status), n: a.findings, name: a.fix.product }, { layer: layerOf(b.status), n: b.findings, name: b.fix.product }))
   return { items: slice(cards), total: cards.length, findings: l.length }
 }
@@ -337,7 +367,7 @@ export const modelHandlers = [
   http.get(`${API}/findings/fixes`, ({ request }) => read(() => fixCards(query(request)))),
   http.get(`${API}/findings/handled`, ({ request }) => read(() => handledList(query(request)))),
   http.get(`${API}/findings/overview`, () => read(overview)),
-  // possible findings: the sample box has none yet, and no AI profile to check them with
+  // possible findings: the sample box has none yet, and no AI model to check them with
   http.get(`${API}/findings/possible`, () => read(() => ({ items: [], total: 0, counts: { possible: 0, older_build: 0, distro_pending: 0, distro_pending_exploited: 0, deferred: 0, proposals: 0, researched: 0, unchecked: 0, settled: 0, causes: { vendor_silent: 0, page_unreadable: 0, needs_reading: 0, ai_unsure: 0, ai_budget: 0, identity_unproven: 0, version_needed: 0, pending_nvd: 0, needs_person: 0, distro_silent: 0 } } }) satisfies PossibleList)),
   http.get(`${API}/findings/possible/audit`, () => read(() => ({ groups: [] }))),
   // Settings → Diagnostics: the coverage of the sample box's last match pass (illustrative counts)
@@ -357,8 +387,8 @@ export const modelHandlers = [
       named: [{ software: 'GrafanaOSS', exploited: 'Grafana Labs Grafana', installations: 2 }, { software: 'PHP 8.4 - Non-thread safe', exploited: 'PHP Group PHP', installations: 1 }] },
     distro_missed: { pairs: 0, exploited: 0, packages: [] },
   } satisfies Coverage)),
-  http.get(`${API}/findings/possible/check`, () => read(() => ({ ready: false, reason: 'The preview has no AI profile to check possible findings with.', run: null }) satisfies PossibleCheckState)),
-  http.post(`${API}/findings/possible/check`, () => guard('operator') ?? fail(409, 'ai_unavailable', 'The preview has no AI profile to check possible findings with.')),
+  http.get(`${API}/findings/possible/check`, () => read(() => ({ ready: false, reason: 'The preview has no AI model to check maybe-affected CVEs with.', run: null }) satisfies PossibleCheckState)),
+  http.post(`${API}/findings/possible/check`, () => guard('operator') ?? fail(409, 'ai_unavailable', 'The preview has no AI model to check maybe-affected CVEs with.')),
   http.post(`${API}/findings/possible/:id/confirm`, () => guard('operator') ?? fail(404, 'not_found', 'No such proposal: it was answered, rejected or the evidence changed.')),
   http.post(`${API}/findings/possible/checks/:key/reject`, () => guard('operator') ?? fail(404, 'not_found', 'No such proposal: it was answered, rejected or the evidence changed.')),
   http.get(`${API}/findings/:id/view`, ({ params }) => {
@@ -473,7 +503,7 @@ export const modelHandlers = [
     if (!x || !asset) return fail(404, 'not_found', 'This question does not exist or was already answered.')
     const b = await body<{ answer: string; note: string }>(request)
     if ((b.answer !== 'affected' && b.answer !== 'not_affected') || typeof b.note !== 'string' || b.note.length > 500) return fail(400, 'invalid', 'The request is not valid.')
-    // affected records a finding confirmed by a person: the same role as Confirm vulnerability
+    // affected records a finding confirmed by a person: the same role as Confirm affected
     if (b.answer === 'affected') { const admin = guard('admin'); if (admin) return admin }
     if (!x.cve && (b.answer === 'affected' || x.kind !== 'older_line')) return fail(409, 'not_one_cve', 'This question decides several CVEs: correct the software on the device (its version) instead.')
     const note = b.note.trim()

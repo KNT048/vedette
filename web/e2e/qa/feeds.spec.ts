@@ -85,9 +85,11 @@ test.describe('feeds: home, lookup, CVE (S-FEED-1, 2, 3)', () => {
   test('a viewer reads the board but cannot answer', async ({ page }) => {
     test.skip(EMPTY, 'needs data')
     await start(page, 'viewer')
-    await expect(page.locator('#weekly li').first()).toBeVisible()
-    await expect(page.locator('#weekly').getByRole('button', { name: 'I have this' }).first()).toBeDisabled()
-    await expect(page.locator('#weekly').getByRole('button', { name: 'Not relevant' }).first()).toBeDisabled()
+    // the products to answer are Home's "Do you run these?" list under Newly exploited
+    const ask = page.getByRole('list', { name: 'Do you run these?' })
+    await expect(ask.getByRole('listitem').first()).toBeVisible()
+    await expect(ask.getByRole('button', { name: 'I have this' }).first()).toBeDisabled()
+    await expect(ask.getByRole('button', { name: 'Not relevant' }).first()).toBeDisabled()
   })
 
   test('lookup: CVE, product, bad IP, clean IP, clean domain, junk; the CVE page and an unknown CVE', async ({ page }, info) => {
@@ -235,10 +237,17 @@ test.describe('feeds: Settings -> Feeds (S-FEED-4, S-FEED-5)', () => {
     for (const role of ['viewer', 'operator'] as const) {
       await start(page, role, SETTINGS)
       await expect(feedRow(page, 'CISA KEV')).toBeVisible()
-      for (const b of [page.getByRole('button', { name: 'Settings for CISA KEV' }), page.getByRole('button', { name: 'Fetch now: CISA KEV' }), page.getByRole('switch', { name: /(Enable|Disable) CISA KEV/ })]) {
+      const sw = page.getByRole('switch', { name: /(Enable|Disable) CISA KEV/ })
+      await expect(sw).toBeDisabled()
+      await expect(sw).toHaveAttribute('title', /Requires .+ role/)
+      // Fetch now and Settings sit in the feed's row menu: there they are locked and say who may use them
+      await page.getByRole('button', { name: 'More actions for CISA KEV' }).click()
+      for (const item of ['Fetch now', 'Settings']) {
+        const b = page.getByRole('menuitem', { name: item })
         await expect(b).toBeDisabled()
         await expect(b).toHaveAttribute('title', /Requires .+ role/)
       }
+      await page.keyboard.press('Escape')
       await expect(page.getByRole('button', { name: 'Add a feed' }).first()).toBeDisabled()
     }
   })
@@ -399,7 +408,7 @@ test.describe('feeds: fixes from the independent QA pass', () => {
 
   test('Lookup: 200 characters without a space wrap inside the page', async ({ page }) => {
     await start(page, 'viewer', `/lookup?q=${'x'.repeat(200)}`)
-    await expect(page.getByText(/No exploited vulnerability matches/)).toBeVisible()
+    await expect(page.getByText(/Nothing on this box matches/)).toBeVisible()
     await noHorizontalScroll(page)
   })
 
@@ -407,7 +416,7 @@ test.describe('feeds: fixes from the independent QA pass', () => {
     for (const scheme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme: scheme })
       await start(page, 'admin', SETTINGS)
-      await expect(page.getByRole('button', { name: 'Fetch now: CISA KEV' })).toBeVisible()
+      await expect(page.getByRole('button', { name: 'More actions for CISA KEV' })).toBeVisible() // Fetch now is in each feed's named row menu
       await page.addScriptTag({ path: AXE })
       const bad = await page.evaluate(async () => {
         // @ts-expect-error axe is put on window by addScriptTag

@@ -1,4 +1,4 @@
-// A short dialog that asks for a few words or values and sends them: Confirm vulnerability, the answer to a question, Reopen, the
+// A short dialog that asks for a few words or values and sends them: Confirm affected, the answer to a question, Reopen, the
 // version of a software line. Forms of the Findings screen open here, never inside a row.
 import { useId, useState, type FormEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'

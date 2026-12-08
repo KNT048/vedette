@@ -28,21 +28,21 @@ describe('nowParts', () => {
     const [s1, , s3] = steps(finding({ software: 'Juniper Junos OS', version: '15.1R7.9', source: 'snmp' }))
     expect(s1).toBe('Nothing to look up: Juniper Networks EX4200-48T runs Juniper Junos OS 15.1R7.9 (Vedette read it over SNMP).')
     expect(s3).toMatch(/^Then press "Read with SNMP now" on the page of Juniper Networks EX4200-48T/)
-    // a newer Junos may not be provably fixed (INV-4c): no promise that it closes, and the Mark as handled way out
-    expect(s3).toMatch(/closes the findings on Juniper Networks EX4200-48T it can prove that version fixes\. If this one stays open, press "Mark as handled" and choose Patched\./)
+    // a newer Junos may not be provably fixed (INV-4c): no promise that it closes, and the Close way out
+    expect(s3).toMatch(/closes the findings on Juniper Networks EX4200-48T it can prove that version fixes\. If this one stays open, choose Close… and then Patched\./)
     expect(screen.getByRole('link', { name: 'Open the device' })).toHaveAttribute('href', '/devices/a-ex')
   })
 
   it.each([
     ['agent', 'its agent reports it', /^The agent reports the new version by itself/],
     ['stated', 'it announces it on the network over LLDP', /states its new version on the network by itself/],
-    ['scan', 'a network scan read it', /^Then rescan 10\.142\.0\.1 with the button under Evidence/],
+    ['scan', 'a network scan read it', /^Then press "Check this device now" at the top of this page/],
   ] as const)('a version from %s: step 1 says who gave it, step 3 how the new one arrives', (source, from, s3want) => {
     const [s1, , s3] = steps(finding({ software: 'OpenSSH', version: '10.2', source }, '10.142.0.1'))
     expect(s1).toBe(`Nothing to look up: 10.142.0.1 runs OpenSSH 10.2 (${from}).`)
     expect(s3).toMatch(s3want)
     expect(`${s1} ${s3}`).not.toMatch(/Find which version|mark this finding as Patched/)
-    expect(s3).toMatch(/it can prove that version fixes[.;] [Ii]f this one stays open, press "Mark as handled" and choose Patched\.$/)
+    expect(s3).toMatch(/it can prove that version fixes[.;] [Ii]f this one stays open, choose Close… and then Patched\.$/)
   })
 
   it('a version an agent last reported, with no agent reporting the device now: said as the last report, no promise it arrives', () => {
@@ -50,24 +50,24 @@ describe('nowParts', () => {
     render(<MemoryRouter><Parts f={f} updatable agentGone /></MemoryRouter>)
     const [s1, s3] = screen.getAllByRole('listitem').map((li) => li.textContent)
     expect(s1).toBe('Nothing to look up: Windows Server 2025 host runs Windows Server 2025 10.0.26100.1742 (an agent last reported it; no agent reports it now).')
-    expect(s3).toMatch(/^No agent reports Windows Server 2025 host to Vedette now, so the new version does not arrive by itself: install its agent again so it reports the new one\. .*choose Patched\.$/)
+    expect(s3).toMatch(/^No agent reports Windows Server 2025 host to Vedette now, so the new version does not arrive by itself: install its agent again so it reports the new one\. .*then Patched\.$/)
     expect(s3).not.toMatch(/by itself, usually within two hours/)
   })
 
-  it('a typed version names the real "I updated <software>" button; no version and no button names "Mark as handled"', () => {
+  it('a typed version names the real "I updated <software>" button; no version and no button names "Decide"', () => {
     const [, , s3] = steps(finding({ software: 'Juniper Junos OS', version: '15.1R7.9', source: 'manual' }), { updatable: true, manual: 'Junos OS (Juniper)' })
     expect(s3).toMatch(/^Then press "I updated Junos OS \(Juniper\)" at the top of this page/) // the row's own display, as the button
   })
 
   it('a closed finding keeps the plain step, not "rescan"', () => {
     const [, , s3] = steps(finding({ software: 'OpenSSH', version: '10.2', source: 'scan' }, '10.142.0.1', 'patched'))
-    expect(s3).toMatch(/^Then press "Mark as handled"/)
+    expect(s3).toMatch(/^Then choose Close…/)
   })
 
   it('without a version: asks for it without gluing product and device, and names the dialog\'s choices', () => {
     const [s1, , s3] = steps(finding(null))
     expect(s1).toBe('Find which version of Juniper Junos OS runs on Juniper Networks EX4200-48T, and add it to the device on the Devices page so Vedette can compare it.')
-    expect(s3).toBe('Then press "Mark as handled" at the top of this page and choose Patched. If the version was already fixed, choose False positive and write the version in the note.')
+    expect(s3).toBe('Then choose Close… at the top of this page and then Patched. If the version was already fixed, choose False positive and write the version in the note.')
   })
 })
 
@@ -91,7 +91,6 @@ describe('finding page with a typed version', () => {
     expect(await screen.findByText(/^Then press "I updated WordPress" at the top of this page/)).toBeInTheDocument() // after the device's software is read
     expect(await screen.findByRole('button', { name: 'I updated WordPress' })).toBeInTheDocument()
     expect(screen.getByText(/^Nothing to look up: WordPress 7\.1\.3 was entered for WEB01 on the Devices page \(Evidence above\)/)).toBeInTheDocument() // mock of knownRecheck
-    expect(screen.getByText(overdue('2026-11-06') ? "CISA's deadline passed on 6 Nov 2026." : 'CISA requires action by 6 Nov 2026.')).toBeInTheDocument()
     expect(screen.getByText(overdue('2026-11-06') ? "CISA's deadline for US federal agencies passed on 6 Nov 2026: update now." : "CISA's deadline for US federal agencies: 6 Nov 2026. Use it as your own deadline.")).toBeInTheDocument() // in step 1
   })
 })

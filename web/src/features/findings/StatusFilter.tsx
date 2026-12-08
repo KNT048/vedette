@@ -46,7 +46,7 @@ export function StatusFilter({ counts: own }: { counts?: Record<OpenFindingStatu
       })}
       {on.length ? (
         <button type="button" onClick={() => setParams((prev) => { const p = new URLSearchParams(prev); p.delete('status'); return p }, { replace: true, preventScrollReset: true })}
-          className="text-meta font-medium text-accent underline-offset-4 hover:underline">{t('statusFilter.all')}</button>
+          className="text-meta font-medium link">{t('statusFilter.all')}</button>
       ) : null}
     </div>
   )

@@ -12,12 +12,13 @@ import type { DeviceCards, FixCards, Overview } from '@/features/findings/types'
 describe('home counts agree with the findings screen', () => {
   it('open on Home = open on Findings = sum by device = sum by fix', async () => {
     renderApp('/')
-    const strip = await screen.findByRole('list', { name: 'Today at a glance' })
-    const home = Number(within(within(strip).getAllByRole('listitem')[0]!).getAllByRole('link')[0]!.textContent!.match(/^\d+/)![0])
+    const posture = await screen.findByRole('region', { name: 'Your posture' })
+    const home = Number(posture.textContent!.match(/^Open findings([\d,]+)/)![1]!.replace(/,/g, ''))
     cleanup()
     renderApp('/findings')
-    const heading = await waitFor(() => within(screen.getByRole('heading', { level: 1, name: 'Findings' }).closest('header')!).getByText(/^\d+ open findings?$/))
-    const findings = Number(heading.textContent!.match(/^\d+/)![0])
+    // Findings states the open count once, in its "All" urgency chip
+    const all = await waitFor(() => within(screen.getByRole('radiogroup', { name: 'Filter by urgency' })).getByRole('radio', { name: /^All [\d,]+$/ }))
+    const findings = Number(all.textContent!.match(/[\d,]+$/)![0].replace(/,/g, ''))
     const [overview, devices, fixes] = await Promise.all([
       api.get<Overview>('/findings/overview'), api.get<DeviceCards>('/findings/devices?limit=1'), api.get<FixCards>('/findings/fixes?limit=1'),
     ])
@@ -38,7 +39,7 @@ describe('home while the box counts newer findings', () => {
       }))
       renderApp('/')
       expect(await screen.findByText(/^Counts from .+; newer counts are on the way$/)).toBeInTheDocument()
-      expect(screen.getByRole('list', { name: 'Today at a glance' })).toBeInTheDocument() // the counts show meanwhile
+      expect(screen.getByRole('region', { name: 'Your posture' })).toBeInTheDocument() // the counts show meanwhile
       await vi.advanceTimersByTimeAsync(3_000)
       await waitFor(() => expect(screen.queryByText(/newer counts are on the way/)).toBeNull())
       const asked = calls

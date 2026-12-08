@@ -1,193 +1,303 @@
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
-import { Link } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import type { z } from 'zod'
-import { Circle, CircleCheck } from 'lucide-react'
+import { ArrowRight, BellRing, RefreshCw, Bot, CircleCheck, Circle, Hourglass, MessageCircleQuestion, SearchCheck, ServerCog, ShieldCheck, Siren } from 'lucide-react'
 import { Card } from '@/components/common/Card'
-import { KpiGrid, KpiTile } from '@/components/common/KpiTile'
-import { ListRow, RowList, RowTitle } from '@/components/common/ListParts'
+import { PageHeader, Section } from '@/components/common/PageHeader'
+import { ActionItem, ActionList } from '@/components/common/ActionList'
+import { DistributionBar, Legend, Meter, Stat, StatGroup, type Part } from '@/components/common/Stat'
+import { FixRow, CveRow, ListActions, ListHead, ListSection, ListSkeleton, ListTable } from '@/components/common/ListTable'
 import { Sparkline } from '@/components/common/Sparkline'
 import { Illustration } from '@/components/common/Illustration'
-import { EmptyState, ErrorState } from '@/components/common/States'
+import { ErrorState } from '@/components/common/States'
 import { DependencyLink } from '@/components/common/DependencyLink'
-import { CveList, FindingStatusLines, StatusBadge } from '@/components/common/status'
+import { Tag } from '@/components/common/Tag'
+import { TextLink } from '@/components/common/TextLink'
+import { UrgencyMarker, severityRank } from '@/components/common/status'
 import { Button } from '@/components/ui/button'
 import { dayOf as orgDay, fmtDate, fmtDateTime, fmtDayMonth, fmtNumber } from '@/lib/format'
 import { api, ApiError } from '@/lib/api'
 import { useModuleEnabled } from '@/lib/modules'
 import { useCan, useMe } from '@/lib/session'
 import { cn } from '@/lib/utils'
-import { useCoverage, useReviewTotal } from '@/features/findings/api'
+import { useReviewTotal } from '@/features/findings/api'
 import { useFixTitle } from '@/features/findings/parts'
-import type { FirstItem, Overview } from '@/features/findings/types'
-import { OPEN_FINDING_STATUSES } from '@/lib/statusCodes'
+import type { CveRow as Row, FirstItem, Overview, Reason } from '@/features/findings/types'
+import { OPEN_FINDING_STATUSES, type OpenFindingStatus } from '@/lib/statusCodes'
 import { useChannels } from '@/features/notify/api'
-import { useAccount } from '@/features/core/api'
 import type { RunningJob } from '@/features/scanning/contract'
 import { KEY, SCANNING_KEY, affectedDevices, isFirstRun, knownDevices, useHome, useScanning } from './homeSummary'
-import { DataReadinessCard } from './DataReadiness'
+import { useClosedThisWeek, useHomeSeverity, useHomeSignals } from './homeData'
+import { DataReadinessCard, useStillLoading } from './DataReadiness'
+import { whenOf } from './when'
 
 // The add-device dialog is inventory's; Home loads it only when the button is pressed, so the Home chunk does not carry it.
 const AddDialog = lazy(() => import('@/features/inventory/AddDialog').then((m) => ({ default: m.AddDialog })))
 const AddRangeDialog = lazy(() => import('./AddRangeDialog').then((m) => ({ default: m.AddRangeDialog })))
 
-
-/** The tiles: what is open now (with its 30-day trend), devices, and, while Notifications is on, alerts and incidents. Every
- *  count is the Findings screen's: the open findings, split by status; devices by their most urgent finding.
- *  `noClaim`: the exploited list is off or was never fetched, so a 0 open is not good news and is not shown green. */
-function Tiles({ o, noClaim }: { o: Overview; noClaim: boolean }) {
+/** The page's one h1 starts with "Today" for a screen reader, whatever the headline says. */
+function Title({ children }: { children?: ReactNode }) {
   const { t } = useTranslation('feeds')
-  const admin = useCan('admin') // the history of sent messages is on an administrator's page
-  const { open } = o
+  if (!children) return <>{t('home.titleLoading')}</>
+  return <><span className="sr-only">{t('home.titleLoading')}:</span>{' '}{children}</>
+}
+
+const isHot = (s: string) => s === 'under_attack' || s === 'exploited'
+
+/** The finding that gives a block its status, and the evidence for that status. */
+function causeOf(item: FirstItem) {
+  const f = item.block.findings.find((x) => x.cve === item.block.cause) ?? item.block.findings[0]!
+  const layer = f.urgency.layer
+  return { finding: f, reason: f.urgency.reasons.find((r) => r.layer === layer) ?? f.urgency.reasons[0] ?? null }
+}
+
+/** The worst severity of a block's CVEs (the chip shows its band and score). */
+const worst = (rows: Row[]) => [...rows].sort((a, b) => severityRank(b.severity) - severityRank(a.severity))[0]?.severity ?? null
+
+/** Why now, in a few words: who reported it and when (a date when older than two weeks, else "3 days ago"). */
+function useWhy() {
+  const { t } = useTranslation('feeds')
+  return (status: OpenFindingStatus, r: Reason | null): string => {
+    if (status === 'update_recommended' || !r) return t('home.why.none')
+    const w = whenOf(r.date)
+    if (status === 'under_attack') return r.detail ? t('home.why.attackFrom', { when: w.text, from: r.detail }) : t('home.why.attack', { when: w.text })
+    if (status === 'critical_edge') return t('home.why.edge')
+    const key = status === 'public_exploit' ? 'public' : 'exploited'
+    return w.recent ? t(`home.why.${key}Recent`, { source: r.name, when: w.text }) : t(`home.why.${key}Since`, { source: r.name, when: w.text })
+  }
+}
+
+/** The headline: the one fix to do first, on which device, why now, and the way to it. */
+function NextAction({ item }: { item: FirstItem }) {
+  const { t } = useTranslation('feeds')
+  const title = useFixTitle()
+  const why = useWhy()
+  const { device, block } = item
+  const { finding, reason } = causeOf(item)
+  const sev = worst(block.findings)
+  const due = reason?.layer === 2 && reason.due ? reason.due : null
+  const version = block.software?.version
+  return (
+    <PageHeader
+      lead={<>
+        <UrgencyMarker status={block.status} />
+        <span>{why(block.status, reason)}</span>
+        {due ? <span className="text-faint">{t('home.why.due', { date: fmtDate(due) })}</span> : null}
+      </>}
+      title={<Title>{title(block.fix)}{' '}<Link to={`/devices/${encodeURIComponent(device.id)}`} className="font-medium text-faint underline-offset-4 hover:text-muted hover:underline">{t('home.on', { device: device.name })}</Link></Title>}
+      summary={<>
+        {t('home.doFirst')}{' '}
+        {block.findings.length > 0 ? <Link to={`/findings?tab=device&device=${encodeURIComponent(device.id)}`} className="link">{t('home.clears', { count: block.findings.length })}</Link> : null}
+        {sev ? t('home.worst', { band: t(`common:severity.${sev.band}`).toLowerCase(), score: sev.score.toFixed(1) }) : '.'}
+        {version ? ` ${t('home.installedNow', { version })}` : ''}
+      </>}
+      actions={<Button asChild variant="primary"><Link to={`/findings/${encodeURIComponent(finding.id)}`}>{t('home.openFix')}<ArrowRight aria-hidden /></Link></Button>}
+    />
+  )
+}
+
+/** The headline when nothing is first to fix: all clear, or why Vedette cannot say so yet. */
+function Calm({ o, kevNotice }: { o: Overview; kevNotice: ReactNode }) {
+  const { t } = useTranslation('feeds')
+  const loading = useStillLoading()
+  if (loading) return <PageHeader title={<Title>{t('readiness.noFindingsYet')}</Title>} summary={t('readiness.noFindingsYetBody')} />
+  if (kevNotice) return <PageHeader title={<Title>{t('home.cannotSay')}</Title>} summary={kevNotice} />
+  return (
+    <PageHeader lead={<Tag tone="ok" icon={ShieldCheck}>{t('home.allClear')}</Tag>}
+      title={<Title>{o.open.findings ? t('home.nothingExploited') : t('dash.emptyTitle')}</Title>}
+      summary={o.open.findings ? t('home.canWait') : t('dash.emptyBody', { count: o.devices.total })} />
+  )
+}
+
+const LAYER_TONE: Record<OpenFindingStatus, string> = {
+  under_attack: 'bg-exploited-deep', exploited: 'bg-exploited', public_exploit: 'bg-heat-3', critical_edge: 'bg-heat-4', update_recommended: 'bg-heat-5',
+}
+const BANDS = ['critical', 'high', 'medium', 'low', 'unscored'] as const
+const BAND_TONE: Record<(typeof BANDS)[number], string> = { critical: 'bg-sev-critical', high: 'bg-sev-high', medium: 'bg-sev-medium', low: 'bg-sev-low', unscored: 'bg-sev-unscored' }
+
+/** The open findings over the trend's days: the line, and the change since its first day ("+14 since 9 Nov"). */
+function Trend({ o }: { o: Overview }) {
+  const { t } = useTranslation('feeds')
   const all = o.trend.length
   // The server counts the organization's days: step calendar days back from its day of generated_at (24 h steps miss a day at a
-  // daylight-saving change).
+  // daylight-saving change). Days before the box began keeping findings are not data: the trend starts on trend_start.
   const [y, m, d] = orgDay(o.generated_at).split('-').map(Number) as [number, number, number]
   const isoOf = (i: number) => new Date(Date.UTC(y, m - 1, d - (all - 1 - i))).toISOString().slice(0, 10)
-  // Days before the box began keeping findings are not data: the trend starts on trend_start ("was 0 on 25 Oct" on a box installed
-  // today was a claim about days it never saw).
   const from = Math.max(0, Math.min(all - 1, Array.from({ length: all }, (_, i) => i).find((i) => isoOf(i) >= o.trend_start) ?? all - 1))
   const trend = o.trend.slice(from)
   const first = trend[0]!, last = trend[trend.length - 1]!
   const delta = last - first
   const days = trend.length
   const dayOf = (i: number) => (i === days - 1 ? t('dash.now') : fmtDayMonth(isoOf(from + i)))
-  const since = fmtDate(o.trend_start)
+  const since = fmtDayMonth(o.trend_start)
+  if (days < 2) return <span className="max-w-40 text-right">{t('dash.trendStart', { since: fmtDate(o.trend_start) })}</span>
+  return (
+    <>
+      <span className="w-36">
+        <Sparkline values={trend} tone={last ? 'accent' : 'ok'} label={t('dash.trendLabel', { days, first, last })}
+          point={(i) => t('dash.trendDay', { day: dayOf(i), count: trend[i] })} />
+      </span>
+      <span title={t('dash.trendWas', { first })}>{delta === 0 ? t('dash.trendSame', { since }) : t(delta > 0 ? 'dash.trendUp' : 'dash.trendDown', { count: Math.abs(delta), formatted: fmtNumber(Math.abs(delta)), since })}</span>
+    </>
+  )
+}
+
+/** The posture in one surface: open findings (trend, urgency), their severity, the devices they are on. Each count once. */
+function Posture({ o, signals }: { o: Overview; signals: boolean }) {
+  const { t } = useTranslation('feeds')
+  const navigate = useNavigate()
+  const sev = useHomeSeverity(signals)
+  const closed = useClosedThisWeek(signals)
   const affected = affectedDevices(o)
-  const notify = !!o.alerts && !!o.incidents
-  const link = 'text-accent underline-offset-4 hover:underline'
+  const urgency: Part[] = OPEN_FINDING_STATUSES.map((s) => ({ key: s, label: t(`home.layer.${s}`), value: o.open.by_status[s], tone: LAYER_TONE[s] }))
+  const s = signals ? sev.data?.severity : { critical: 0, high: 0, medium: 0, low: 0, none: 0, unscored: 0 }
+  const bands: Part[] = BANDS.map((b) => ({ key: b, label: t(`home.band.${b}`), value: s ? (b === 'unscored' ? s.unscored + s.none : s[b]) : 0, tone: BAND_TONE[b] }))
   return (
-    <KpiGrid label={t('dash.label')} className={notify ? 'lg:grid-cols-5' : 'lg:grid-cols-3'}>
-      <KpiTile className="col-span-2" to="/findings?tab=device" value={open.findings} tone={open.findings ? 'danger' : noClaim ? undefined : 'ok'}
-        label={open.findings ? t('dash.open', { count: open.findings, devices: t('dash.onDevices', { count: affected }) }) : t('dash.openNone')}
-        sub={open.findings ? OPEN_FINDING_STATUSES.filter((s) => open.by_status[s] > 0).map((s) => (
-          <span key={s} className="inline-flex items-center gap-1.5 tabular-nums">
-            <StatusBadge code={s} to={`/findings?tab=device&status=${s}`} />{open.by_status[s]}
-          </span>
-        )) : null}
-        chart={(
-          <div className="grid gap-1 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end sm:gap-4">
-            <Sparkline values={trend} tone={last ? 'danger' : noClaim ? 'accent' : 'ok'} label={t('dash.trendLabel', { days, first, last })}
-              point={(i) => t('dash.trendDay', { day: dayOf(i), count: trend[i] })} start={dayOf(0)} end={dayOf(days - 1)} />
-            {/* "49 more than 30 days ago" in red read like an alarm about old findings; it is the change since the first day */}
-            <p className="text-meta text-muted sm:pb-5">
-              {days < 2 ? t('dash.trendStart', { since })
-                : delta === 0 ? t('dash.trendSame', { since }) : t(delta > 0 ? 'dash.trendUp' : 'dash.trendDown', { count: Math.abs(delta), since, first })}
-            </p>
-          </div>
-        )} />
-      <KpiTile className={notify ? undefined : 'col-span-2 lg:col-span-1'} to="/devices" value={o.devices.total} label={t('dash.devices', { count: o.devices.total })}
-        sub={(
+    <StatGroup label={t('dash.label')} className="mb-8 md:grid-cols-[1.7fr_1fr_1fr]">
+      <Stat label={t('home.stat.open')} value={fmtNumber(o.open.findings)} trend={<Trend o={o} />}
+        foot={closed.data ? <Link to="/findings?tab=handled" className="font-medium text-ok no-underline hover:underline">{t('home.closed', { count: closed.data, formatted: fmtNumber(closed.data) })}</Link> : null}>
+        {o.open.findings ? (
           <>
-            {affected ? <span>{t('dash.affected', { count: affected })}</span> : null}
-            {o.devices.not_added ? <Link to="/devices?tab=review" className={cn(link, 'font-medium')}>{t('dash.notAdded', { count: o.devices.not_added })}</Link> : null}
+            <DistributionBar label={t('home.byUrgency')} parts={urgency} />
+            <Legend parts={urgency.filter((p) => p.value > 0)} hot={isHot} onPick={(k) => navigate(`/findings?tab=device&status=${k}`)} />
           </>
-        )} />
-      {o.alerts ? (
-        <KpiTile to={admin ? '/settings/channels/history' : undefined} value={o.alerts.sent} label={t('dash.alerts', { count: o.alerts.sent, days: o.alerts.days })}
-          sub={o.alerts.failed ? <span className="font-medium text-danger">{t('dash.alertsFailed', { count: o.alerts.failed })}</span> : <span>{t('dash.alertsNoneFailed')}</span>} />
-      ) : null}
-      {o.incidents ? (
-        <KpiTile className="col-span-2 lg:col-span-1" to="/incidents?tab=open&kind=every" value={o.incidents.open} tone={o.incidents.urgent ? 'danger' : undefined}
-          label={t('dash.incidents', { count: o.incidents.open })}
-          sub={o.incidents.urgent
-            ? <Link to="/incidents?tab=open&severity=urgent&kind=every" className="font-medium text-danger underline-offset-4 hover:underline">{t('dash.urgent', { count: o.incidents.urgent })}</Link>
-            : <span>{t('dash.urgentNone')}</span>} />
-      ) : null}
-    </KpiGrid>
+        ) : null}
+      </Stat>
+      <Stat label={t('home.stat.severity')}>
+        {signals && sev.isError ? <p className="text-meta text-faint">{t('home.stat.notYet')}</p> : (
+          <>
+            <DistributionBar label={t('home.bySeverity')} parts={bands} className={cn(!s && 'animate-pulse')} />
+            <Legend grid parts={bands} />
+          </>
+        )}
+      </Stat>
+      <Stat label={t('home.stat.devices')} value={fmtNumber(affected)}
+        unit={o.devices.total > 0 ? <Link to="/devices" className="no-underline hover:text-muted hover:underline">{t('home.stat.ofDevices', { count: o.devices.total, formatted: fmtNumber(o.devices.total) })}</Link> : t('home.stat.ofDevices', { count: 0, formatted: '0' })}
+        foot={sev.data ? t('home.stat.fixes', { count: sev.data.fixes, formatted: fmtNumber(sev.data.fixes), exploited: fmtNumber(sev.data.exploited) }) : null}>
+        <Meter value={affected} max={o.devices.total} />
+      </Stat>
+    </StatGroup>
   )
 }
 
-/** The CVEs in three numbers. Decided by Vedette: the (software, CVE) pairs its own data decided in the last match pass (the coverage's
- *  decided pairs, less those a person or the customer's AI decided; readable by an administrator, so it is left out for anyone else).
- *  Researched by your AI: every undecided pair the AI researched, whatever its answer, plus the answers a person confirmed; "wait for you"
- *  are the proposals a person still has to confirm. Still unknown: the Not decided tab's own headline number
- *  (the possible CVEs less the answers Review AI answers lists); the older-build and distribution groups are shown there, not on Home. */
-function PossibleLine({ o }: { o: Overview }) {
-  const { t } = useTranslation('feeds')
-  const admin = useCan('admin')
-  const coverage = useCoverage(admin)
-  const { possible, proposals: waiting, researched: undecidedResearched } = o.possible
-  // the Not decided tab's headline: the not-affected answers Review AI answers lists are taken out of its count
-  // unknown until the review total is there (a box preparing its findings): never the possible count with no answer taken out
-  const review = useReviewTotal().data
-  const unknown = review === undefined ? null : Math.max(0, possible - review)
-  const sum = (by: (b: string) => boolean) => (coverage.data?.decided ?? []).filter((d) => by(d.by)).reduce((n, d) => n + d.affected + d.not_affected, 0)
-  const decided = coverage.data ? sum((b) => b !== 'person' && b !== 'ai_confirmed') : null
-  const researched = undecidedResearched + (coverage.data ? sum((b) => b === 'ai_confirmed') : 0)
-  if (!decided && !researched && !unknown) return null
-  const link = 'text-accent underline-offset-4 hover:underline'
-  return (
-    <p className="-mt-4 mb-6 flex flex-wrap gap-x-4 gap-y-1 text-sm" data-testid="home-undecided">
-      {decided !== null ? <span>{t('dash.decidedByVedette', { count: decided, formatted: fmtNumber(decided) })}</span> : null}
-      <Link to="/findings?tab=review" className={link}>{t('dash.researchedByAi', { count: researched, formatted: fmtNumber(researched), waiting })}</Link>
-      {unknown !== null ? <Link to="/findings?tab=possible" className={link}>{t('dash.stillUnknown', { count: unknown, formatted: fmtNumber(unknown) })}</Link> : null}
-    </p>
-  )
-}
-
-/** The open findings the data no longer detects that nothing proves gone, held open by Vedette (only a stated fix or a person closes
- *  them), with how many each cause holds: "3 findings held open ... · 2: no fix is stated for this release line · 1: ...". */
-function HeldLine({ o }: { o: Overview }) {
-  const { t } = useTranslation('feeds')
-  const total = o.held.reduce((n, h) => n + h.count, 0)
-  if (!total) return null
-  return (
-    <p className="-mt-4 mb-6 flex flex-wrap gap-x-4 gap-y-1 text-sm" data-testid="home-held">
-      <Link to="/findings?tab=device" className="text-accent underline-offset-4 hover:underline">{t('dash.held', { count: total, formatted: fmtNumber(total) })}</Link>
-      {o.held.map((h) => (
-        <span key={h.cause} data-cause={h.cause} className="text-muted">
-          {t('dash.heldCause', { formatted: fmtNumber(h.count), why: t(`common:held.cause.${h.cause}`) })}
-        </span>
-      ))}
-    </p>
-  )
-}
-
-/** One "Fix first" row: the fix (a link to the device's findings), the device, the status of the block and its CVEs. */
-function FixRow({ item, rank }: { item: FirstItem; rank: number }) {
+/** One fix after the first: its row, and inside it the CVEs, each opening its finding. */
+function NextFix({ item, open, onToggle }: { item: FirstItem; open: boolean; onToggle: () => void }) {
   const { t } = useTranslation('feeds')
   const title = useFixTitle()
+  const navigate = useNavigate()
   const { device, block } = item
-  const what = title(block.fix, block.software)
-  const cause = block.findings.find((f) => f.cve === block.cause)
+  const version = block.software?.version
+  const note = (f: Row) => {
+    const r = f.urgency.reasons.find((x) => x.layer === f.urgency.layer)
+    return r ? `${r.name}, ${whenOf(r.date).text}` : undefined
+  }
   return (
-    <ListRow rank={rank} title={what} to={`/findings?tab=device&device=${encodeURIComponent(device.id)}`}
-      badges={<StatusBadge code={block.status} />}
-      meta={[
-        <>
-          <RowTitle to={`/devices/${encodeURIComponent(device.id)}`}>{device.name}</RowTitle>
-          {block.findings.length > 1 ? <span>{t('dash.cause', { cve: block.cause })}</span> : null}
-        </>,
-        // the badge beside the block is its cause's status: its reasons and confirmation lines, as on the finding's page
-        cause ? <FindingStatusLines key="status" badge={false} value={{ status: cause.status, urgency: cause.urgency, verification: cause.verification, held: cause.held }} /> : null,
-      ]}>
-      <CveList first={0} label={t('dash.cvesOf', { fix: what })}
-        items={block.findings.map((f) => ({ cve: f.cve, id: f.id, severity: f.severity, to: `/findings/${encodeURIComponent(f.id)}` }))} />
-    </ListRow>
+    <FixRow title={title(block.fix)} note={version ? t('home.installed', { version }) : undefined} status={block.status} severity={worst(block.findings)}
+      devices={[device.name]} count={block.findings.length} open={open} onToggle={onToggle}>
+      {block.findings.map((f) => (
+        <CveRow key={f.id} cve={f.cve} note={note(f)} status={f.status as OpenFindingStatus} severity={f.severity} onOpen={() => navigate(`/findings/${encodeURIComponent(f.id)}`)} />
+      ))}
+      <ListActions>
+        <TextLink to={`/findings?tab=device&device=${encodeURIComponent(device.id)}`}>{t('home.inFindings', { device: device.name })}</TextLink>
+        <TextLink to={`/devices/${encodeURIComponent(device.id)}`}>{t('home.openDevice')}</TextLink>
+      </ListActions>
+    </FixRow>
   )
 }
 
-function FixFirst({ o, kevNotice }: { o: Overview; kevNotice: ReactNode }) {
+/** "After that": the fixes after the headline's, in the shared list rows, under their urgency sections. */
+function AfterThat({ o }: { o: Overview }) {
   const { t } = useTranslation('feeds')
-  if (!o.first.length) {
-    // While the CISA list is off, never loaded or never fetched, "nothing exploited" would be a claim Vedette cannot make.
-    if (kevNotice) return <div className="mb-8"><EmptyState title={t('dash.fixFirst')}>{kevNotice}</EmptyState></div>
-    return (
-      <div className="mb-8">
-        <EmptyState art="no-findings" title={t('dash.emptyTitle')} info={t('dash.emptyInfo')}>{t('dash.emptyBody', { count: o.devices.total })}</EmptyState>
-      </div>
-    )
+  const [open, setOpen] = useState<Set<string>>(new Set())
+  const rest = o.first.slice(1)
+  const toggle = (k: string) => setOpen((s) => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n })
+  return (
+    <Section id="after-that" title={t('home.after.title')} description={t('home.after.line')} info={t('dash.fixFirstInfo')}
+      actions={<TextLink to="/findings?tab=device&status=all">{t('dash.allFindings', { count: o.open.findings, formatted: fmtNumber(o.open.findings) })}</TextLink>}>
+      {rest.length ? (
+        <ListTable label={t('home.after.list')}>
+          <ListHead first={t('home.after.fix')} />
+          {rest.map((f, i) => {
+            const k = `${f.device.id}/${f.block.fix.key}`
+            return (
+              <div key={k}>
+                {i === 0 || rest[i - 1]!.block.status !== f.block.status ? <ListSection status={f.block.status} /> : null}
+                <NextFix item={f} open={open.has(k)} onToggle={() => toggle(k)} />
+              </div>
+            )
+          })}
+        </ListTable>
+      ) : <p className="text-sm text-muted">{t('home.after.none')}</p>}
+    </Section>
+  )
+}
+
+/** What waits for a person: incidents, alerts that did not go out, questions, AI answers to review, CVEs to check, devices to add, held findings. */
+function Waiting({ o }: { o: Overview }) {
+  const { t } = useTranslation('feeds')
+  const admin = useCan('admin') // the history of sent messages is on an admin's page
+  const review = useReviewTotal().data
+  // the Maybe affected tab's headline: the not-affected answers Review lists are taken out; unknown until the review total is there
+  const unknown = review === undefined ? null : Math.max(0, o.possible.possible - review)
+  const held = o.held.reduce((n, h) => n + h.count, 0)
+  const items: ReactNode[] = []
+  if (o.incidents?.open) {
+    items.push(<ActionItem key="inc" icon={Siren} count={o.incidents.open} tone={o.incidents.urgent ? 'danger' : undefined} to="/incidents?tab=open&kind=every"
+      note={o.incidents.urgent ? t('dash.urgent', { count: o.incidents.urgent, formatted: fmtNumber(o.incidents.urgent) }) : undefined}
+      noteTo={o.incidents.urgent ? '/incidents?tab=open&severity=urgent&kind=every' : undefined}>{t('dash.incidents', { count: o.incidents.open })}</ActionItem>)
+  }
+  if (o.alerts?.failed) {
+    items.push(<ActionItem key="alerts" icon={BellRing} count={o.alerts.failed} tone="warn" to={admin ? '/settings/channels/history' : undefined}
+      note={<span className="font-normal text-faint">{t('home.wait.alertsSent', { count: o.alerts.sent, formatted: fmtNumber(o.alerts.sent), days: o.alerts.days })}</span>}>{t('home.wait.alertsFailed', { count: o.alerts.failed })}</ActionItem>)
+  }
+  if (o.input) items.push(<ActionItem key="input" icon={MessageCircleQuestion} count={o.input} to="/findings?tab=possible">{t('home.wait.input', { count: o.input })}</ActionItem>)
+  if (o.possible.proposals) items.push(<ActionItem key="review" icon={Bot} count={o.possible.proposals} to="/findings?tab=review&show=confirm">{t('home.wait.review', { count: o.possible.proposals })}</ActionItem>)
+  if (unknown) items.push(<ActionItem key="unknown" icon={SearchCheck} count={unknown} to="/findings?tab=possible">{t('home.wait.unknown', { count: unknown })}</ActionItem>)
+  if (o.devices.not_added) items.push(<ActionItem key="added" icon={ServerCog} count={o.devices.not_added} to="/devices?tab=review">{t('home.wait.notAdded', { count: o.devices.not_added })}</ActionItem>)
+  if (held) {
+    items.push(<ActionItem key="held" testId="home-held" icon={Hourglass} count={held} to="/findings?tab=device&status=all"
+      title={[t('home.wait.heldWhy'), ...o.held.map((h) => t('dash.heldCause', { formatted: fmtNumber(h.count), why: t(`common:held.cause.${h.cause}`) }))].join('\n')}>{t('home.wait.held', { count: held })}</ActionItem>)
   }
   return (
-    <Card id="fix-first" flush className="mb-8" title={t('dash.fixFirst')} info={t('dash.fixFirstInfo')}
-      actions={/* empty-guard: the Fix first card is drawn only when it lists open findings (an empty one returns earlier) */ <Link to="/findings?tab=device" className="text-meta text-accent underline-offset-4 hover:underline">{t('dash.allFindings', { count: o.open.findings })}</Link>}>
-      <RowList flush ordered label={t('dash.fixFirst')}>
-        {o.first.map((f, i) => <FixRow key={`${f.device.id}/${f.block.fix.key}`} item={f} rank={i + 1} />)}
-      </RowList>
-    </Card>
+    <Section id="waiting" title={t('home.wait.title')} info={t('home.wait.info')}>
+      {items.length ? <ActionList label={t('home.wait.title')}>{items}</ActionList>
+        : <p className="flex items-center gap-2 text-sm text-muted"><CircleCheck aria-hidden className="size-4 text-ok" />{t('home.wait.none')}</p>}
+    </Section>
+  )
+}
+
+/** The evidence behind the exploited findings: the newest signal (unless it is the headline's) and the sources, with how many each names. */
+function Signals({ o }: { o: Overview }) {
+  const { t } = useTranslation('feeds')
+  const q = useHomeSignals(true)
+  const hits = q.data ?? []
+  if (!hits.length) return null
+  const reasons = hits.flatMap((h) => h.finding.urgency.reasons.filter((r) => r.layer <= 2).map((r) => ({ ...h, r })))
+  const newest = [...reasons].sort((a, b) => b.r.date.localeCompare(a.r.date))[0]
+  const lead = o.first[0] ? causeOf(o.first[0]).finding.id : null
+  const sources = new Map<string, number>()
+  for (const h of hits) for (const name of new Set(h.finding.urgency.reasons.filter((r) => r.layer <= 2).map((r) => r.name))) sources.set(name, (sources.get(name) ?? 0) + 1)
+  return (
+    <Section id="signals" title={t('home.sig.title')} info={t('home.sig.info')}>
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-2.5 text-meta">
+        <span className="flex flex-wrap items-center gap-1.5">
+          <span className="mr-1 text-faint">{t('home.sig.from')}</span>
+          {[...sources].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([n, c]) => (
+            <Tag key={n} title={t('home.sig.count', { count: c, source: n })}>{n}<b className="font-semibold tabular-nums text-ink">{fmtNumber(c)}</b></Tag>
+          ))}
+        </span>
+        {newest && newest.finding.id !== lead ? (
+          <span className="flex min-w-0 flex-wrap items-baseline gap-x-1.5">
+            <span className="text-faint">{t('home.sig.newest')}</span>
+            <Link to={`/findings/${encodeURIComponent(newest.finding.id)}`} className="link font-mono">{newest.finding.cve}</Link>
+            <span className="text-muted">{t('home.on', { device: newest.device.name })}, {newest.r.name}, {whenOf(newest.r.date).text}</span>
+          </span>
+        ) : null}
+      </div>
+    </Section>
   )
 }
 
@@ -203,7 +313,7 @@ function writeSetup(user: string, v: 'seen' | 'hidden') {
 
 type Step = { id: string; done: boolean; title: string; line: string; note?: string; action?: ReactNode }
 
-/** The first-run steps: what Home needs before it can say anything (devices), then what makes the alert arrive, then the sign-in. */
+/** The first-run steps: what Home needs before it can say anything (devices), then what makes the alert arrive. */
 function useSteps(s: Overview, onAdd: () => void, onRange: () => void): Step[] | null {
   const { t } = useTranslation('feeds')
   const qc = useQueryClient()
@@ -211,10 +321,10 @@ function useSteps(s: Overview, onAdd: () => void, onRange: () => void): Step[] |
   const op = useCan('operator')
   const admin = me?.role === 'admin'
   const notifyOn = useModuleEnabled('notify') === true
-  // Both reads are the ones the alert and two-step prompts make (same keys): Home hides those prompts while this card shows its steps.
+  // The read the alert prompt makes (same key): Home hides that prompt while this card shows its steps. Two-step sign-in is asked
+  // in the top bar on every page (TwoStepAsk), so it is not a step here.
   const channels = useChannels({ retry: false, enabled: admin && notifyOn })
-  const account = useAccount(admin)
-  // The scope and the discovery engine (#850), for an administrator: once a range is set the step says when it is scanned and offers
+  // The scope and the discovery engine (#850), for an admin: once a range is set the step says when it is scanned and offers
   // "Scan the LAN now" in place, so setting a range in the afternoon does not leave Home looking unchanged until the night window.
   const found = knownDevices(s) > 1 // found counts the devices waiting in To review too: the step is finding them
   const scanning = useScanning(admin && !found)
@@ -239,10 +349,10 @@ function useSteps(s: Overview, onAdd: () => void, onRange: () => void): Step[] |
       action = more
     } else if (!discovery.enabled) {
       line = t('start.devices.discoveryOff', { ranges })
-      action = <><DependencyLink reason={t('start.devices.scopeWhere')} to="/settings/scanning?tab=engines#engine-nmap-discovery" label={t('start.devices.turnOn')} />{more}</>
+      action = <><DependencyLink reason={t('start.devices.scopeWhere')} to="/scans?tab=engines#engine-nmap-discovery" label={t('start.devices.turnOn')} />{more}</>
     } else if (discovery.state === 'needs_setup') {
       line = [t('start.devices.rangeSetNoNext', { ranges }), discovery.reason].filter(Boolean).join(' ')
-      action = <><DependencyLink reason={t('start.devices.scopeWhere')} to="/settings/scanning?tab=safety#scope-confirm" label={t('start.devices.confirm')} />{more}</>
+      action = <><DependencyLink reason={t('start.devices.scopeWhere')} to="/scans?tab=policy#scope-confirm" label={t('start.devices.confirm')} />{more}</>
     } else {
       line = discovery.next_run_at ? t('start.devices.rangeSet', { ranges, when: fmtDateTime(discovery.next_run_at) }) : t('start.devices.rangeSetNoNext', { ranges })
       action = <><Button size="sm" variant="primary" busy={scan.isPending} busyLabel={t('common:busy.starting')} onClick={() => scan.mutate()}>{t('start.devices.scanNow')}</Button>{more}</>
@@ -259,10 +369,6 @@ function useSteps(s: Overview, onAdd: () => void, onRange: () => void): Step[] |
       // Deep link until notify's channel dialog can open here (docs/UI.md §0.2).
       action: <DependencyLink reason={t('start.alerts.where')} to="/settings/channels#channels" label={t('start.alerts.go')} /> })
   }
-  if (admin && account.data && !account.data.user.sso) {
-    steps.push({ id: 'twofa', done: me.twofa, title: t('start.twofa.title'), line: me.twofa ? t('start.twofa.done') : t('start.twofa.line'),
-      action: <Button asChild size="sm"><Link to="/settings/account?tab=sign-in">{t('start.twofa.go')}</Link></Button> })
-  }
   return steps
 }
 
@@ -278,7 +384,7 @@ function GetStarted({ s, steps, onHide }: { s: Overview; steps: Step[]; onHide?:
         <Illustration name={done ? 'setup-done' : 'welcome'} className="justify-self-center" />
         <div className="grid gap-3">
           <p className="text-meta text-muted">{done ? t('start.doneLine', { count: s.devices.total }) : t('start.line', { count: todo })}</p>
-          <ol className="grid divide-y divide-rule rounded-md border border-rule">
+          <ol className="grid overflow-hidden rounded-lg border border-rule [&>li+li]:border-t [&>li+li]:border-rule">
             {steps.map((x) => (
               <li key={x.id} className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-2 px-4 py-3 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:items-center">
                 {x.done ? <CircleCheck aria-hidden className="mt-0.5 size-5 text-ok sm:mt-0" /> : <Circle aria-hidden className="mt-0.5 size-5 text-control sm:mt-0" />}
@@ -299,10 +405,10 @@ function GetStarted({ s, steps, onHide }: { s: Overview; steps: Step[]; onHide?:
   )
 }
 
-/** First run: the card with its steps, without Hide (on a box with no device the card is Home's only way forward, docs/UI.md §0);
- *  afterwards, for the person who saw it with a step to do, until Hide (once all is done it says "You're set up"). `prompts` (the
- *  alert and two-step notices) are shown only when the card is not: the card has those steps. */
-function Onboarding({ s, firstRun, prompts }: { s: Overview; firstRun: boolean; prompts: ReactNode }) {
+/** The Get started card, or null: on first run always, without Hide (on a box with no device the card is Home's only way forward,
+ *  docs/UI.md §0); afterwards, for the person who saw it with a step to do, until Hide (once all is done it says "You're set up").
+ *  The alert notice shows only when the card does not: the card has that step. */
+function useOnboarding(s: Overview, firstRun: boolean): ReactNode {
   const { data: me } = useMe()
   const qc = useQueryClient()
   const [adding, setAdding] = useState<'device' | 'range' | null>(null)
@@ -312,7 +418,7 @@ function Onboarding({ s, firstRun, prompts }: { s: Overview; firstRun: boolean; 
   const show = !!me && !!steps && (firstRun || (!hidden && stored === 'seen'))
   const todo = !!steps && steps.some((x) => !x.done)
   useEffect(() => { if (me && show && todo && stored === null) writeSetup(me.id, 'seen') }, [me, show, todo, stored])
-  if (!show || !me || !steps) return <>{prompts}</>
+  if (!show || !me || !steps) return null
   const hide = () => { writeSetup(me.id, 'hidden'); setHidden(true) }
   return (
     <>
@@ -329,36 +435,83 @@ function Onboarding({ s, firstRun, prompts }: { s: Overview; firstRun: boolean; 
   )
 }
 
+/** Home's shape while the overview is on its way: the headline, the posture and the list, in skeletons. */
+function HomeSkeleton() {
+  const { t } = useTranslation('feeds')
+  return (
+    <div role="status" aria-busy="true" aria-label={t('dash.loading')}>
+      <div className="mb-6 grid gap-2.5">
+        <span className="skeleton h-5 w-36 rounded-full" />
+        <span className="skeleton h-7 w-full max-w-120 rounded-sm" />
+        <span className="skeleton h-3.5 w-full max-w-90 rounded-sm" />
+      </div>
+      <div className="mb-8 grid h-44 grid-cols-1 overflow-hidden rounded-lg border border-rule bg-surface md:grid-cols-[1.7fr_1fr_1fr]">
+        {[0, 1, 2].map((i) => <div key={i} className="grid content-start gap-3 border-rule px-5 py-4.5 md:[&+&]:border-l"><span className="skeleton h-3 w-24 rounded-sm" /><span className="skeleton h-7 w-16 rounded-sm" /><span className="skeleton h-2 w-full rounded-full" /></div>)}
+      </div>
+      <div className="mb-8 overflow-hidden rounded-lg border border-rule bg-surface"><ListSkeleton rows={4} /></div>
+    </div>
+  )
+}
+
 /**
- * Home at a glance (S-UI-1): the first-run summary Vedette sent (while the overview carries it), the first-run path, or the tiles and
- * "Fix first", all from the findings overview. Without the findings module, or
- * when the read fails, only `prompts`; a placeholder of the same height while the module list or the read is on its way (never a 0 that
- * is really "unknown"). `prompts` mount once the card's place is known, so a notice never shows, goes and comes back. `kevNotice`: why
- * Vedette cannot say "nothing exploited" (the CISA list off, never loaded or never fetched); null when it can.
+ * Home (S-UI-1): the next action as the headline, the posture in one surface, then the fixes after it and what waits for you, all from
+ * the findings overview. `notices` (the AI budget) and `prompts` sit under the headline. Without the findings module only those; skeletons while the module list or the read is on its way (never
+ * a 0 that is really "unknown"). `prompts` (the alert channel notice) mount once the card's place is known, so a notice
+ * never shows, goes and comes back. `kevNotice`: why Vedette cannot say "nothing exploited" (the CISA list off, never loaded or never
+ * fetched); null when it can.
  */
-export function HomeDashboard({ kevNotice, prompts }: { kevNotice: ReactNode; prompts: ReactNode }) {
+export function HomeDashboard({ kevNotice, prompts, notices }: { kevNotice: ReactNode; prompts: ReactNode; notices: ReactNode }) {
   const { t } = useTranslation('feeds')
   const on = useModuleEnabled('findings')
   const q = useHome(on === true)
-  if (on === false) return <>{prompts}</>
-  if (on === undefined || q.isPending) return <div role="status" aria-label={t('dash.loading')} className="mb-5 h-36 rounded-md border border-rule bg-surface" />
-  if (q.isError) return <>{prompts}<div className="mb-8"><ErrorState error={q.error} onRetry={() => void q.refetch()} /></div></>
-  const s = q.data
+  if (on === false) return <><PageHeader title={<Title />} />{notices}{prompts}</>
+  if (on === undefined || q.isPending) return <><h1 className="sr-only">{t('home.titleLoading')}</h1><HomeSkeleton /></>
+  if (q.isError) return <><PageHeader title={<Title />} />{notices}{prompts}<div className="mb-8"><ErrorState error={q.error} onRetry={() => void q.refetch()} /></div></>
+  return <Dashboard s={q.data} kevNotice={kevNotice} notices={notices} prompts={prompts} />
+}
+
+function Dashboard({ s, kevNotice, notices, prompts }: { s: Overview; kevNotice: ReactNode; notices: ReactNode; prompts: ReactNode }) {
+  const { t } = useTranslation('feeds')
   const firstRun = isFirstRun(s)
+  const card = useOnboarding(s, firstRun)
+  if (firstRun) {
+    return (
+      <>
+        <PageHeader title={<Title>{t('home.welcome')}</Title>} summary={t('home.welcomeLine')} />
+        {notices}{card ? null : prompts}
+        <DataReadinessCard className="mb-6" />
+        {card}
+      </>
+    )
+  }
+  const lead = s.first[0]
   return (
     <>
-      <DataReadinessCard className="mb-5" />
-      <Onboarding s={s} firstRun={firstRun} prompts={prompts} />
-      {firstRun ? null : (
-        <>
-          {/* the box answered with its kept counts while it counts newer ones (after a restart, a change of the findings) */}
-          {s.stale ? <p role="status" className="mb-2 text-meta text-muted">{t('dash.staleCounts', { time: fmtDateTime(s.generated_at) })}</p> : null}
-          <Tiles o={s} noClaim={!!kevNotice} />
-          <PossibleLine o={s} />
-          <HeldLine o={s} />
-          <FixFirst o={s} kevNotice={kevNotice} />
-        </>
-      )}
+      {lead ? <NextAction item={lead} /> : <Calm o={s} kevNotice={kevNotice} />}
+      {notices}{card ? null : prompts}
+      {/* the box answered with its kept counts while it counts newer ones (after a restart, a change of the findings) */}
+      <DataReadinessCard className="mb-6" />
+      {card}
+      {/* the box answered with its kept counts while it counts newer ones (after a restart, a change of the findings): a quiet
+          status over the panel it is about, its time on hover and for a screen reader */}
+      {s.stale ? (
+        <p role="status" className="-mt-2 mb-1.5 flex justify-end">
+          <span title={t('dash.staleCounts', { time: fmtDateTime(s.generated_at) })} className="inline-flex items-center gap-1.5 text-caption text-faint">
+            <RefreshCw aria-hidden className="size-3 animate-spin" /><span aria-hidden>{t('dash.updating')}</span>
+            <span className="sr-only">{t('dash.staleCounts', { time: fmtDateTime(s.generated_at) })}</span>
+          </span>
+        </p>
+      ) : null}
+      <Posture o={s} signals={s.open.findings > 0} />
+      {lead ? (
+        <div className="grid gap-x-8 lg:grid-cols-[minmax(0,1fr)_minmax(280px,340px)]">
+          <div className="min-w-0">
+            <AfterThat o={s} />
+            {s.open.by_status.exploited + s.open.by_status.under_attack > 0 ? <Signals o={s} /> : null}
+          </div>
+          <aside aria-label={t('home.aside')} className="min-w-0"><Waiting o={s} /></aside>
+        </div>
+      ) : <div className="max-w-2xl"><Waiting o={s} /></div>}
     </>
   )
 }

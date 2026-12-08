@@ -95,7 +95,7 @@ export function checkOfQuestion(q: QuestionRecord): CheckRecord | null {
   return c && (!q.answered || Date.parse(c.checked_at) <= Date.parse(q.answered.at)) ? c : null
 }
 
-/** The AI's "not affected" answers waiting in Review AI answers (of one device when set): proposals, but not listed in Not decided. */
+/** The AI's "not affected" answers waiting in Review AI answers (of one device when set): proposals, but not listed in Maybe affected. */
 export const reviewCount = (device?: string) => items(device).filter((it) => it.state === 'proposal' && it.check?.verdict === 'not_affected').length
 
 export function possibleCounts(device?: string): PossibleCounts {

@@ -8,8 +8,8 @@ import type { Basis, Cvss, FindingRow, Verified } from './types'
 
 type Row = { status: FindingRow['status']; urgency?: number; accepted_until?: string | null; basis?: Finding['basis']; evidence?: Finding['evidence'] | { agent?: boolean } | null; agent?: boolean }
 
-/** An open finding's status is its urgency layer (1 under attack here .. 5 update recommended; a row that does not say reads as
- *  update recommended, never as exploited); a handled one is its resolution. */
+/** An open finding's status is its urgency layer (1 active attack .. 5 no known exploit; a row that does not say reads as
+ *  no known exploit, never as exploited); a handled one is its resolution. */
 export const legacyCode = (s: FindingRow['status'], urgency?: number): FindingStatusCode =>
   s === 'confirmed' || s === 'suspected' ? (OPEN_FINDING_STATUSES[(urgency ?? 5) - 1] ?? 'update_recommended') : s === 'risk_accepted' ? 'accepted' : s
 

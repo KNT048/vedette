@@ -111,11 +111,11 @@ const ScanInfo = z.object({
  * told apart (both are source agent in observations): osquery by the device's agent binding, Wazuh by its sync. */
 export const DeviceSource = z.enum(['manual', 'passive', 'scan', 'snmp', 'osquery', 'wazuh'])
 /** A device's badge in every list (like Defender's exposure level): findings' device status, the one function the findings lists,
- * the device page and Home read. Its most urgent open finding status with the distinct CVEs at it, else possible with the items
+ * the device page and Home read. Its most urgent open finding status with the open findings at it, else possible with the items
  * waiting for a person. null when it has none. */
 export const DeviceRisk = z.object({
   code: z.enum(DEVICE_STATUSES),
-  count: z.number().int().min(1).describe('An open status: distinct CVEs of the device at that status ("2 exploited"); possible: the items of the Needs your input queue for the device'),
+  count: z.number().int().min(1).describe('An open status: open findings of the device at that status ("2 exploited"; one CVE on two software lines is two findings); possible: the items of the Needs your input queue for the device'),
 }).describe('The device\'s badge (findings\' device status): null when it has none, for the Vedette box itself, and while the findings module is off')
 /** A software name of the Devices search's software: suggestions, with the number of devices that run it. */
 export const SoftwareName = z.object({ name: z.string(), count: z.number().int().min(1).describe('Devices with a software line of this name') })
@@ -287,7 +287,7 @@ export const MergePreview = z.object({
     readings: z.number().int().describe('Software readings that move; none is dropped'),
     open_ports: z.number().int(),
     findings: z.number().int().describe('Findings that move, with their history and decisions; one CVE of one software line becomes one finding'),
-    exploited: z.number().int().describe('Exploited CVEs the devices taken are marked with'),
+    exploited: z.number().int().describe('Open findings of the devices taken that are exploited or under attack'),
   }),
   differs: z.array(MergeField).describe('Only the fields the devices state differently (for type and OS also one device\'s value against none); empty when they agree'),
   refusal: z.object({ code: z.enum(['box_device', 'not_same_device']), message: z.string() }).nullable().describe('Why the merge would be refused (409 with this code); null when it may go ahead'),

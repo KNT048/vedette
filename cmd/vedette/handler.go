@@ -57,6 +57,7 @@ type handler struct {
 	*logs.LogsHandlers
 	*idsmodule.IDSHandlers
 	*detectionHandlers // GET /detection/overview: core's, it reads the detection modules
+	*statusHandlers    // GET /core/status: core's, the health basics every role may read
 	*scan.ScanHandlers
 	*ai.AIHandlers
 	*mcpserver.McpHandlers
@@ -95,6 +96,7 @@ func newHandler(ctx context.Context, d deps) handler {
 		LogsHandlers:      logs.NewLogsHandlers(logsService(d)),
 		IDSHandlers:       idsmodule.NewIDSHandlers(idsService(d)),
 		detectionHandlers: newDetectionHandlers(d),
+		statusHandlers:    newStatusHandlers(d),
 		ScanHandlers:      scan.NewScanHandlers(scanService(d)),
 		AIHandlers:        ai.NewAIHandlers(d.AI),
 		McpHandlers:       mcpHandlers(d),

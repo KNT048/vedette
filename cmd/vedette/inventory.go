@@ -262,6 +262,15 @@ func (f findingCounts) DeviceStatuses(ctx context.Context) (map[string]inventory
 	return out, nil
 }
 
+// ExploitedFindings is inventory's ExploitedCounter: the open findings exploited or under attack of the devices ids, for the merge
+// preview. Findings off or not built: 0.
+func (f findingCounts) ExploitedFindings(ctx context.Context, ids []string) (int, error) {
+	if f.d == nil || f.d.Findings == nil || (f.d.Reg != nil && !f.d.Reg.Enabled("findings")) {
+		return 0, nil
+	}
+	return f.d.Findings.ExploitedFindings(ctx, ids)
+}
+
 // wazuhAgents is inventory.Config.WazuhAgents (#849): the addresses and MACs agent-intake's Wazuh pulls delivered to, so the Devices
 // list tells a Wazuh machine from an osquery one. agent-intake is built after the inventory, so it is asked when needed; none while it
 // is not built or is off (what it delivered stays in the inventory, as source agent with no word).

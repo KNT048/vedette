@@ -242,7 +242,7 @@ detail is in its doc comment.
 - **INV-27** Device kinds come from `content/devicetypes/types.json`; each kind acts as one of the base kinds for fragility and
   scanning.
 - **INV-20** `TrustedKind` is true for a kind from a person or an agent, or from SNMP/nmap on an approved device.
-- **INV-40** The device badge comes from findings (`RiskSource.DeviceStatuses`); with findings off no device has one.
+- **INV-40** The device badge comes from findings (`RiskSource.DeviceStatuses`); with findings off no device has one. Its count is open findings, the unit of every findings list. The merge preview's `exploited` is the open findings exploited or under attack of the devices taken (`ExploitedCounter`, the same adapter); with findings off it is 0.
 
 **Scanning scope and safety**
 - **INV-6** LAN ranges: at most 16, each with an explicit prefix and no host bits, private (RFC 1918) or shared (100.64.0.0/10)

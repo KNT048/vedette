@@ -6,6 +6,7 @@ import type { ModuleId, ModuleState } from '@/lib/modules'
 
 export type GeneralSettings = z.infer<typeof C.GeneralSettings>
 export type GeneralView = z.infer<typeof C.GeneralView>
+export type BoxStatus = z.infer<typeof C.BoxStatus>
 export type OsTimeZone = z.infer<typeof C.OsTimeZone>
 export type TermsState = z.infer<typeof C.TermsState>
 

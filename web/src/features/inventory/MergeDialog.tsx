@@ -349,7 +349,7 @@ function DifferRow({ id, f, value, disabled, nameOf: nameOfDevice, onPick }: {
   )
 }
 
-/** "2 exploited CVEs, 3 findings, 14 software lines (9 new), 4 open ports, address 192.0.2.7": what the kept device gains. */
+/** "2 exploited findings, 3 findings, 14 software lines (9 new), 4 open ports, address 192.0.2.7": what the kept device gains. */
 function MoveList({ pieces }: { pieces: MovePiece[] }) {
   const { t } = useTranslation('inventory')
   if (!pieces.length) return <p className="text-meta text-muted">{t('merge.move.nothing')}</p>

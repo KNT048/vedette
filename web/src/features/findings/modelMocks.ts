@@ -115,17 +115,21 @@ const groupBy = <T>(l: T[], key: (x: T) => string) => { const m = new Map<string
 /** Urgency first, then the most findings, then the name: the order of cards and blocks. */
 const byUrgency = (a: { layer: number; n: number; name: string }, b: { layer: number; n: number; name: string }) => a.layer - b.layer || b.n - a.n || a.name.localeCompare(b.name)
 
-/** The device badge: the most urgent open status with its distinct CVEs, else possible with its possible CVEs. */
+/** The device badge: the most urgent open status with its open findings at it (one CVE on two software lines is two), else possible with its
+ *  possible CVEs. */
 export function deviceStatus(assetId: string): DeviceStatus {
   const open = rows().filter((r) => r.asset_id === assetId && r.state === 'open')
   if (open.length) {
     const layer = Math.min(...open.map((r) => r.layer))
-    return { code: OPEN_STATUSES[layer - 1]!, count: new Set(open.filter((r) => r.layer === layer).map((r) => r.cve)).size }
+    return { code: OPEN_STATUSES[layer - 1]!, count: open.filter((r) => r.layer === layer).length }
   }
   const c = possibleCounts(assetId)
   const n = c.possible + c.older_build
   return n ? { code: 'possible', count: n, ...(c.older_build ? { older_build: c.older_build } : {}) } : null
 }
+
+/** The open findings of these devices that are exploited or under attack (layers 1 and 2), ignored devices included: what a merge carries. */
+export const exploitedFindings = (ids: string[]) => rows().filter((r) => ids.includes(r.asset_id) && r.state === 'open' && r.layer <= 2).length
 
 function card(asset: Asset, l: FindingRecord[]): DeviceCard {
   const blocks = [...groupBy(l, (r) => r.fix.key).values()].map(block)
@@ -139,7 +143,7 @@ function inputItems(): InputItem[] {
   const notAdded = [...groupBy(all.filter((r) => r.state === 'open' && !r.asset.approved && visible(r.asset_id)), (r) => r.asset_id).values()]
     .map((l): InputItem => {
       const layer = Math.min(...l.map((r) => r.layer))
-      return { kind: 'device_not_added', id: `device:${l[0]!.asset_id}`, device: deviceRef(l[0]!.asset), status: { code: OPEN_STATUSES[layer - 1]!, count: new Set(l.filter((r) => r.layer === layer).map((r) => r.cve)).size }, findings: l.length }
+      return { kind: 'device_not_added', id: `device:${l[0]!.asset_id}`, device: deviceRef(l[0]!.asset), status: { code: OPEN_STATUSES[layer - 1]!, count: l.filter((r) => r.layer === layer).length }, findings: l.length }
     })
   // the devices of To review with no open finding: one card for all of them, last, as the server lists it
   const withFindings = new Set(all.filter((r) => r.state === 'open').map((r) => r.asset_id))

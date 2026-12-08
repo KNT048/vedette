@@ -20,7 +20,7 @@ import { newSecret, verifyTotp } from './totp'
 import { checkCode, clearCode, issueCode, maskEmail, sentBody } from './emailCode'
 import { CIDR_RE, compareVersion, fromBase64, GUESSABLE_PASSWORD, guessablePassword, isPrivateCidr, LOCAL_RANGE_NAMES, MIN_PASSWORD, validTimeZone } from './util'
 import { COMMUNITY_EXAMPLE } from './communityExample'
-import type { AccountSession, AdminUser, BoxBackup, BoxBackups, RestoreRun, Advisory, AuditQuery, AuditRow, ManagedPackage, McpToken, OidcConfig, PrivacyFlow, GeneralView, SetupPayload, TermsState, UpdateAvailable, UpdateChannel, UpdateComponent, UpdateHistory, UpdateCheckError, UpdateRun, UpdatesState } from './types'
+import type { AccountSession, AdminUser, BoxBackup, BoxStatus, BoxBackups, RestoreRun, Advisory, AuditQuery, AuditRow, ManagedPackage, McpToken, OidcConfig, PrivacyFlow, GeneralView, SetupPayload, TermsState, UpdateAvailable, UpdateChannel, UpdateComponent, UpdateHistory, UpdateCheckError, UpdateRun, UpdatesState } from './types'
 
 const ROLES: Role[] = ['viewer', 'operator', 'admin']
 const hex = (n: number) => [...crypto.getRandomValues(new Uint8Array(n))].map((b) => b.toString(16).padStart(2, '0')).join('')
@@ -171,6 +171,16 @@ const generalHandlers = [
     if (denied) return denied
     const o = orgStore.get()
     return HttpResponse.json({ name: o.name, timezone: o.timezone, os_time_zone: osTimeZone(o.timezone) } satisfies GeneralView)
+  }),
+  // The sample box: about half of a 256 GB disk free, last night's scheduled backup made, the last match pass an hour ago.
+  http.get(`${API}/core/status`, () => {
+    const denied = guard('viewer')
+    if (denied) return denied
+    return HttpResponse.json({
+      disk: { free_bytes: 131_000_000_000, total_bytes: 256_000_000_000 },
+      scheduled_backup: { last_at: daysAgo(0, 7), ok: true },
+      match: isOn('findings') ? { last_at: daysAgo(0, 1) } : null,
+    } satisfies BoxStatus)
   }),
   http.put(`${API}/core/general`, async ({ request }) => {
     const denied = guard('admin')

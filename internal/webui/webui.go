@@ -25,10 +25,12 @@ import (
 //   - `style-src 'self' 'unsafe-inline'`: libraries append <style> elements at run time (sonner; react-remove-scroll-bar, which Radix dialogs, menus
 //     and popovers use, writes the measured scrollbar width into its CSS), so no fixed hash can match. Scripts stay strict. CSS-based exfiltration
 //     needs a remote fetch, which default-src (img, font, connect) 'self' still blocks; GitHub makes the same trade-off;
-//   - `form-action 'self'`: a form can post only to this box.
+//   - `form-action 'self'`: a form can post only to this box;
+//   - `img-src 'self' data:`: browser extensions draw their overlays on the page with inline data: images (the Google Translate
+//     selection icon, for one), which 'self' alone blocks. A data: image carries no request off the box; GitHub allows it too.
 //
 // No unsafe-inline or unsafe-eval for scripts, no remote origin.
-const CSP = "default-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'"
+const CSP = "default-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'"
 
 // assetExt: a missing path with one of these extensions (or under assets/) is a missing file, 404. Any other path is a client route, even one with a
 // dot in it: an approval link is /approve/v1.<id>.<secret>, whose last segment looks like it has an extension.

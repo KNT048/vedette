@@ -68,6 +68,19 @@ export const OsTimeZone = z.object({
   message: z.string().nullable().describe('Why it is not in sync, a sentence for the person; null when it is'),
 }).describe('The operating system side of the box\'s time zone')
 export const GeneralView = GeneralSettings.extend({ os_time_zone: OsTimeZone })
+export const BoxStatus = z.object({
+  disk: z.object({
+    free_bytes: z.number().int().min(0).describe('Space left for the box\'s data, in bytes'),
+    total_bytes: z.number().int().min(0).describe('Size of the filesystem that holds the box\'s data, in bytes'),
+  }).nullable().optional().describe('The filesystem of the box\'s data directory; null when it cannot be read'),
+  scheduled_backup: z.object({
+    last_at: ts.describe('When the newest scheduled backup that ended (made or failed) ended'),
+    ok: z.boolean().describe('true: that backup was made; false: it failed (its run on the Runs tab says why)'),
+  }).nullable().optional().describe('The newest scheduled backup run that ended; null when none has ended (no schedule, or a container-only install)'),
+  match: z.object({
+    last_at: ts.describe('When the last match pass ran'),
+  }).nullable().optional().describe('The last pass that matched the devices\' software against the vulnerability catalogue; null when the findings module is off or no pass has run'),
+}).describe('Health basics of the box that every role may read: times, a yes/no and byte counts only')
 export const AuthOptions = z.object({ oidc: z.boolean() })
 
 // ---- account ----
@@ -419,6 +432,7 @@ export const endpoints = defineEndpoints([
   { method: 'post', path: '/auth/oidc/callback', summary: 'Finish an SSO sign-in: the page posts the code and state from /sso/callback with its binding; the box exchanges the code, checks the ID token and signs the person in like a password sign-in (session and CSRF cookies). 400 sso_expired, 400 sso_failed, 403 no_access, 403 email_unverified, 403 disabled, 409 email_in_use, 502 idp_unreachable', stories: ['S-CORE-3'], role: 'public', body: OidcCallback, response: Ok },
   // chung
   { method: 'get', path: '/core/terms', summary: 'The terms of use this box ships and who accepted them, when and which version; the text is TERMS.md, which the interface carries', stories: ['S-CORE-1'], role: 'viewer', response: TermsState },
+  { method: 'get', path: '/core/status', summary: 'Health basics of the box for every role: free and total disk space of the data directory, how the newest scheduled backup ended, and when the last match pass ran. Each part is null when its source is missing', stories: ['S-CORE-1'], role: 'viewer', response: BoxStatus },
   { method: 'get', path: '/core/general', summary: 'Organization name and the box\'s time zone, and whether the operating system uses that zone too', stories: ['S-CORE-1'], role: 'viewer', response: GeneralView },
   { method: 'put', path: '/core/general', summary: 'Save organization name and the box\'s time zone: the schedules move with it and the box sets the operating system to it (os_time_zone says how that went; the save stands either way)', stories: ['S-CORE-1'], role: 'admin', body: GeneralSettings, response: GeneralView },
   // account

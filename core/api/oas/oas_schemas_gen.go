@@ -99106,8 +99106,12 @@ type FindingsGetFindingsOverviewOK struct {
 	// when Notifications is off.
 	Alerts  NilFindingsGetFindingsOverviewOKAlerts `json:"alerts"`
 	Devices FindingsGetFindingsOverviewOKDevices   `json:"devices"`
+	// The evidence behind the open findings under attack or exploited (devices not ignored).
+	Exploited OptFindingsGetFindingsOverviewOKExploited `json:"exploited"`
 	// Fix first: the most urgent fix blocks across devices, then the most findings.
 	First []FindingsGetFindingsOverviewOKFirstItem `json:"first"`
+	// The fixes that clear the open findings.
+	Fixes OptFindingsGetFindingsOverviewOKFixes `json:"fixes"`
 	// When the box counted this answer. The box keeps its last answer, across a restart too, and answers
 	// with it at once while it counts the next one (incidents are read at every call).
 	GeneratedAt time.Time `json:"generated_at"`
@@ -99145,9 +99149,19 @@ func (s *FindingsGetFindingsOverviewOK) GetDevices() FindingsGetFindingsOverview
 	return s.Devices
 }
 
+// GetExploited returns the value of Exploited.
+func (s *FindingsGetFindingsOverviewOK) GetExploited() OptFindingsGetFindingsOverviewOKExploited {
+	return s.Exploited
+}
+
 // GetFirst returns the value of First.
 func (s *FindingsGetFindingsOverviewOK) GetFirst() []FindingsGetFindingsOverviewOKFirstItem {
 	return s.First
+}
+
+// GetFixes returns the value of Fixes.
+func (s *FindingsGetFindingsOverviewOK) GetFixes() OptFindingsGetFindingsOverviewOKFixes {
+	return s.Fixes
 }
 
 // GetGeneratedAt returns the value of GeneratedAt.
@@ -99205,9 +99219,19 @@ func (s *FindingsGetFindingsOverviewOK) SetDevices(val FindingsGetFindingsOvervi
 	s.Devices = val
 }
 
+// SetExploited sets the value of Exploited.
+func (s *FindingsGetFindingsOverviewOK) SetExploited(val OptFindingsGetFindingsOverviewOKExploited) {
+	s.Exploited = val
+}
+
 // SetFirst sets the value of First.
 func (s *FindingsGetFindingsOverviewOK) SetFirst(val []FindingsGetFindingsOverviewOKFirstItem) {
 	s.First = val
+}
+
+// SetFixes sets the value of Fixes.
+func (s *FindingsGetFindingsOverviewOK) SetFixes(val OptFindingsGetFindingsOverviewOKFixes) {
+	s.Fixes = val
 }
 
 // SetGeneratedAt sets the value of GeneratedAt.
@@ -99471,6 +99495,858 @@ func (s *FindingsGetFindingsOverviewOKDevicesByStatus) SetUnderAttack(val int) {
 // SetUpdateRecommended sets the value of UpdateRecommended.
 func (s *FindingsGetFindingsOverviewOKDevicesByStatus) SetUpdateRecommended(val int) {
 	s.UpdateRecommended = val
+}
+
+// The evidence behind the open findings under attack or exploited (devices not ignored).
+type FindingsGetFindingsOverviewOKExploited struct {
+	// The sources of their reasons of layer 1 or 2, as their rows show them, the most findings first, then
+	// the name; empty when their reasons cannot be read.
+	BySource []FindingsGetFindingsOverviewOKExploitedBySourceItem `json:"by_source"`
+	// Open findings under attack or exploited (by_status.under_attack + exploited).
+	Findings int `json:"findings"`
+	// The newest reason of layer 1 or 2 among those findings, and its finding; null when none has one.
+	Newest NilFindingsGetFindingsOverviewOKExploitedNewest `json:"newest"`
+}
+
+// GetBySource returns the value of BySource.
+func (s *FindingsGetFindingsOverviewOKExploited) GetBySource() []FindingsGetFindingsOverviewOKExploitedBySourceItem {
+	return s.BySource
+}
+
+// GetFindings returns the value of Findings.
+func (s *FindingsGetFindingsOverviewOKExploited) GetFindings() int {
+	return s.Findings
+}
+
+// GetNewest returns the value of Newest.
+func (s *FindingsGetFindingsOverviewOKExploited) GetNewest() NilFindingsGetFindingsOverviewOKExploitedNewest {
+	return s.Newest
+}
+
+// SetBySource sets the value of BySource.
+func (s *FindingsGetFindingsOverviewOKExploited) SetBySource(val []FindingsGetFindingsOverviewOKExploitedBySourceItem) {
+	s.BySource = val
+}
+
+// SetFindings sets the value of Findings.
+func (s *FindingsGetFindingsOverviewOKExploited) SetFindings(val int) {
+	s.Findings = val
+}
+
+// SetNewest sets the value of Newest.
+func (s *FindingsGetFindingsOverviewOKExploited) SetNewest(val NilFindingsGetFindingsOverviewOKExploitedNewest) {
+	s.Newest = val
+}
+
+type FindingsGetFindingsOverviewOKExploitedBySourceItem struct {
+	// Of those findings, how many the source names: each source counts once per finding.
+	Findings int `json:"findings"`
+	// The source as the reasons line names it ("CISA KEV", "Intrusion alert").
+	Name string `json:"name"`
+}
+
+// GetFindings returns the value of Findings.
+func (s *FindingsGetFindingsOverviewOKExploitedBySourceItem) GetFindings() int {
+	return s.Findings
+}
+
+// GetName returns the value of Name.
+func (s *FindingsGetFindingsOverviewOKExploitedBySourceItem) GetName() string {
+	return s.Name
+}
+
+// SetFindings sets the value of Findings.
+func (s *FindingsGetFindingsOverviewOKExploitedBySourceItem) SetFindings(val int) {
+	s.Findings = val
+}
+
+// SetName sets the value of Name.
+func (s *FindingsGetFindingsOverviewOKExploitedBySourceItem) SetName(val string) {
+	s.Name = val
+}
+
+type FindingsGetFindingsOverviewOKExploitedNewest struct {
+	Cve string `json:"cve"`
+	// The reason's date, as the reasons line gives it.
+	Date      time.Time                                          `json:"date"`
+	Device    FindingsGetFindingsOverviewOKExploitedNewestDevice `json:"device"`
+	FindingID string                                             `json:"finding_id"`
+	// The reason's name, as by_source names it.
+	Source string `json:"source"`
+}
+
+// GetCve returns the value of Cve.
+func (s *FindingsGetFindingsOverviewOKExploitedNewest) GetCve() string {
+	return s.Cve
+}
+
+// GetDate returns the value of Date.
+func (s *FindingsGetFindingsOverviewOKExploitedNewest) GetDate() time.Time {
+	return s.Date
+}
+
+// GetDevice returns the value of Device.
+func (s *FindingsGetFindingsOverviewOKExploitedNewest) GetDevice() FindingsGetFindingsOverviewOKExploitedNewestDevice {
+	return s.Device
+}
+
+// GetFindingID returns the value of FindingID.
+func (s *FindingsGetFindingsOverviewOKExploitedNewest) GetFindingID() string {
+	return s.FindingID
+}
+
+// GetSource returns the value of Source.
+func (s *FindingsGetFindingsOverviewOKExploitedNewest) GetSource() string {
+	return s.Source
+}
+
+// SetCve sets the value of Cve.
+func (s *FindingsGetFindingsOverviewOKExploitedNewest) SetCve(val string) {
+	s.Cve = val
+}
+
+// SetDate sets the value of Date.
+func (s *FindingsGetFindingsOverviewOKExploitedNewest) SetDate(val time.Time) {
+	s.Date = val
+}
+
+// SetDevice sets the value of Device.
+func (s *FindingsGetFindingsOverviewOKExploitedNewest) SetDevice(val FindingsGetFindingsOverviewOKExploitedNewestDevice) {
+	s.Device = val
+}
+
+// SetFindingID sets the value of FindingID.
+func (s *FindingsGetFindingsOverviewOKExploitedNewest) SetFindingID(val string) {
+	s.FindingID = val
+}
+
+// SetSource sets the value of Source.
+func (s *FindingsGetFindingsOverviewOKExploitedNewest) SetSource(val string) {
+	s.Source = val
+}
+
+type FindingsGetFindingsOverviewOKExploitedNewestDevice struct {
+	// False = "Not added yet": nobody added this device; its card offers Add device and Ignore.
+	Added bool   `json:"added"`
+	ID    string `json:"id"`
+	// A person ignored the device: its findings are left out of every list and count except the Ignored
+	// devices tab.
+	Ignored bool `json:"ignored"`
+	// Null when the device has no IP address.
+	IP   NilString                                              `json:"ip"`
+	Kind FindingsGetFindingsOverviewOKExploitedNewestDeviceKind `json:"kind"`
+	// The name the Devices page shows; never the internal id.
+	Name string `json:"name"`
+}
+
+// GetAdded returns the value of Added.
+func (s *FindingsGetFindingsOverviewOKExploitedNewestDevice) GetAdded() bool {
+	return s.Added
+}
+
+// GetID returns the value of ID.
+func (s *FindingsGetFindingsOverviewOKExploitedNewestDevice) GetID() string {
+	return s.ID
+}
+
+// GetIgnored returns the value of Ignored.
+func (s *FindingsGetFindingsOverviewOKExploitedNewestDevice) GetIgnored() bool {
+	return s.Ignored
+}
+
+// GetIP returns the value of IP.
+func (s *FindingsGetFindingsOverviewOKExploitedNewestDevice) GetIP() NilString {
+	return s.IP
+}
+
+// GetKind returns the value of Kind.
+func (s *FindingsGetFindingsOverviewOKExploitedNewestDevice) GetKind() FindingsGetFindingsOverviewOKExploitedNewestDeviceKind {
+	return s.Kind
+}
+
+// GetName returns the value of Name.
+func (s *FindingsGetFindingsOverviewOKExploitedNewestDevice) GetName() string {
+	return s.Name
+}
+
+// SetAdded sets the value of Added.
+func (s *FindingsGetFindingsOverviewOKExploitedNewestDevice) SetAdded(val bool) {
+	s.Added = val
+}
+
+// SetID sets the value of ID.
+func (s *FindingsGetFindingsOverviewOKExploitedNewestDevice) SetID(val string) {
+	s.ID = val
+}
+
+// SetIgnored sets the value of Ignored.
+func (s *FindingsGetFindingsOverviewOKExploitedNewestDevice) SetIgnored(val bool) {
+	s.Ignored = val
+}
+
+// SetIP sets the value of IP.
+func (s *FindingsGetFindingsOverviewOKExploitedNewestDevice) SetIP(val NilString) {
+	s.IP = val
+}
+
+// SetKind sets the value of Kind.
+func (s *FindingsGetFindingsOverviewOKExploitedNewestDevice) SetKind(val FindingsGetFindingsOverviewOKExploitedNewestDeviceKind) {
+	s.Kind = val
+}
+
+// SetName sets the value of Name.
+func (s *FindingsGetFindingsOverviewOKExploitedNewestDevice) SetName(val string) {
+	s.Name = val
+}
+
+type FindingsGetFindingsOverviewOKExploitedNewestDeviceKind string
+
+const (
+	FindingsGetFindingsOverviewOKExploitedNewestDeviceKindRouter              FindingsGetFindingsOverviewOKExploitedNewestDeviceKind = "router"
+	FindingsGetFindingsOverviewOKExploitedNewestDeviceKindSwitch              FindingsGetFindingsOverviewOKExploitedNewestDeviceKind = "switch"
+	FindingsGetFindingsOverviewOKExploitedNewestDeviceKindModem               FindingsGetFindingsOverviewOKExploitedNewestDeviceKind = "modem"
+	FindingsGetFindingsOverviewOKExploitedNewestDeviceKindSdWan               FindingsGetFindingsOverviewOKExploitedNewestDeviceKind = "sd_wan"
+	FindingsGetFindingsOverviewOKExploitedNewestDeviceKindLoadBalancer        FindingsGetFindingsOverviewOKExploitedNewestDeviceKind = "load_balancer"
+	FindingsGetFindingsOverviewOKExploitedNewestDeviceKindNetworkController   FindingsGetFindingsOverviewOKExploitedNewestDeviceKind = "network_controller"
+	FindingsGetFindingsOverviewOKExploitedNewestDeviceKindFirewall            FindingsGetFindingsOverviewOKExploitedNewestDeviceKind = "firewall"
+	FindingsGetFindingsOverviewOKExploitedNewestDeviceKindVpnGateway          FindingsGetFindingsOverviewOKExploitedNewestDeviceKind = "vpn_gateway"
+	FindingsGetFindingsOverviewOKExploitedNewestDeviceKindIdsSensor           FindingsGetFindingsOverviewOKExploitedNewestDeviceKind = "ids_sensor"
+	FindingsGetFindingsOverviewOKExploitedNewestDeviceKindProxy               FindingsGetFindingsOverviewOKExploitedNewestDeviceKind = "proxy"
+	FindingsGetFindingsOverviewOKExploitedNewestDeviceKindAp                  FindingsGetFindingsOverviewOKExploitedNewestDeviceKind = "ap"
+	FindingsGetFindingsOverviewOKExploitedNewestDeviceKindWirelessController  FindingsGetFindingsOverviewOKExploitedNewestDeviceKind = "wireless_controller"
+	FindingsGetFindingsOverviewOKExploitedNewestDeviceKindWifiExtender        FindingsGetFindingsOverviewOKExploitedNewestDeviceKind = "wifi_extender"
+	FindingsGetFindingsOverviewOKExploitedNewestDeviceKindMeshNode            FindingsGetFindingsOverviewOKExploitedNewestDeviceKind = "mesh_node"
+	FindingsGetFindingsOverviewOKExploitedNewestDeviceKindServer              FindingsGetFindingsOverviewOKExploitedNewestDeviceKind = "server"
+	FindingsGetFindingsOverviewOKExploitedNewestDeviceKindVirtualMachine      FindingsGetFindingsOverviewOKExploitedNewestDeviceKind = "virtual_machine"
+	FindingsGetFindingsOverviewOKExploitedNewestDeviceKindHypervisor          FindingsGetFindingsOverviewOKExploitedNewestDeviceKind = "hypervisor"
+	FindingsGetFindingsOverviewOKExploitedNewestDeviceKindBmc                 FindingsGetFindingsOverviewOKExploitedNewestDeviceKind = "bmc"
+	FindingsGetFindingsOverviewOKExploitedNewestDeviceKindDomainController    FindingsGetFindingsOverviewOKExploitedNewestDeviceKind = "domain_controller"
+	FindingsGetFindingsOverviewOKExploitedNewestDeviceKindMailServer          FindingsGetFindingsOverviewOKExploitedNewestDeviceKind = "mail_server"
+	FindingsGetFindingsOverviewOKExploitedNewestDeviceKindDatabaseServer      FindingsGetFindingsOverviewOKExploitedNewestDeviceKind = "database_server"
+	FindingsGetFindingsOverviewOKExploitedNewestDeviceKindBackupServer        FindingsGetFindingsOverviewOKExploitedNewestDeviceKind = "backup_server"
+	FindingsGetFindingsOverviewOKExploitedNewestDeviceKindPc                  FindingsGetFindingsOverviewOKExploitedNewestDeviceKind = "pc"
+	FindingsGetFindingsOverviewOKExploitedNewestDeviceKindLaptop              FindingsGetFindingsOverviewOKExploitedNewestDeviceKind = "laptop"
+	FindingsGetFindingsOverviewOKExploitedNewestDeviceKindWorkstation         FindingsGetFindingsOverviewOKExploitedNewestDeviceKind = "workstation"
+	FindingsGetFindingsOverviewOKExploitedNewestDeviceKindThinClient          FindingsGetFindingsOverviewOKExploitedNewestDeviceKind = "thin_client"
+	FindingsGetFindingsOverviewOKExploitedNewestDeviceKindPosTerminal         FindingsGetFindingsOverviewOKExploitedNewestDeviceKind = "pos_terminal"
+	FindingsGetFindingsOverviewOKExploitedNewestDeviceKindKiosk               FindingsGetFindingsOverviewOKExploitedNewestDeviceKind = "kiosk"
+	FindingsGetFindingsOverviewOKExploitedNewestDeviceKindSmartphone          FindingsGetFindingsOverviewOKExploitedNewestDeviceKind = "smartphone"
+	FindingsGetFindingsOverviewOKExploitedNewestDeviceKindTablet              FindingsGetFindingsOverviewOKExploitedNewestDeviceKind = "tablet"
+	FindingsGetFindingsOverviewOKExploitedNewestDeviceKindSmartwatch          FindingsGetFindingsOverviewOKExploitedNewestDeviceKind = "smartwatch"
+	FindingsGetFindingsOverviewOKExploitedNewestDeviceKindPrinter             FindingsGetFindingsOverviewOKExploitedNewestDeviceKind = "printer"
+	FindingsGetFindingsOverviewOKExploitedNewestDeviceKindMfp                 FindingsGetFindingsOverviewOKExploitedNewestDeviceKind = "mfp"
+	FindingsGetFindingsOverviewOKExploitedNewestDeviceKindScanner             FindingsGetFindingsOverviewOKExploitedNewestDeviceKind = "scanner"
+	FindingsGetFindingsOverviewOKExploitedNewestDeviceKindLabelPrinter        FindingsGetFindingsOverviewOKExploitedNewestDeviceKind = "label_printer"
+	FindingsGetFindingsOverviewOKExploitedNewestDeviceKindReceiptPrinter      FindingsGetFindingsOverviewOKExploitedNewestDeviceKind = "receipt_printer"
+	FindingsGetFindingsOverviewOKExploitedNewestDeviceKindPlotter             FindingsGetFindingsOverviewOKExploitedNewestDeviceKind = "plotter"
+	FindingsGetFindingsOverviewOKExploitedNewestDeviceKind3dPrinter           FindingsGetFindingsOverviewOKExploitedNewestDeviceKind = "3d_printer"
+	FindingsGetFindingsOverviewOKExploitedNewestDeviceKindCamera              FindingsGetFindingsOverviewOKExploitedNewestDeviceKind = "camera"
+	FindingsGetFindingsOverviewOKExploitedNewestDeviceKindNvr                 FindingsGetFindingsOverviewOKExploitedNewestDeviceKind = "nvr"
+	FindingsGetFindingsOverviewOKExploitedNewestDeviceKindDvr                 FindingsGetFindingsOverviewOKExploitedNewestDeviceKind = "dvr"
+	FindingsGetFindingsOverviewOKExploitedNewestDeviceKindVideoEncoder        FindingsGetFindingsOverviewOKExploitedNewestDeviceKind = "video_encoder"
+	FindingsGetFindingsOverviewOKExploitedNewestDeviceKindDoorbell            FindingsGetFindingsOverviewOKExploitedNewestDeviceKind = "doorbell"
+	FindingsGetFindingsOverviewOKExploitedNewestDeviceKindVideoConferencing   FindingsGetFindingsOverviewOKExploitedNewestDeviceKind = "video_conferencing"
+	FindingsGetFindingsOverviewOKExploitedNewestDeviceKindIPPhone             FindingsGetFindingsOverviewOKExploitedNewestDeviceKind = "ip_phone"
+	FindingsGetFindingsOverviewOKExploitedNewestDeviceKindPbx                 FindingsGetFindingsOverviewOKExploitedNewestDeviceKind = "pbx"
+	FindingsGetFindingsOverviewOKExploitedNewestDeviceKindVoipAdapter         FindingsGetFindingsOverviewOKExploitedNewestDeviceKind = "voip_adapter"
+	FindingsGetFindingsOverviewOKExploitedNewestDeviceKindVoipGateway         FindingsGetFindingsOverviewOKExploitedNewestDeviceKind = "voip_gateway"
+	FindingsGetFindingsOverviewOKExploitedNewestDeviceKindConferencePhone     FindingsGetFindingsOverviewOKExploitedNewestDeviceKind = "conference_phone"
+	FindingsGetFindingsOverviewOKExploitedNewestDeviceKindIntercom            FindingsGetFindingsOverviewOKExploitedNewestDeviceKind = "intercom"
+	FindingsGetFindingsOverviewOKExploitedNewestDeviceKindNas                 FindingsGetFindingsOverviewOKExploitedNewestDeviceKind = "nas"
+	FindingsGetFindingsOverviewOKExploitedNewestDeviceKindSan                 FindingsGetFindingsOverviewOKExploitedNewestDeviceKind = "san"
+	FindingsGetFindingsOverviewOKExploitedNewestDeviceKindBackupAppliance     FindingsGetFindingsOverviewOKExploitedNewestDeviceKind = "backup_appliance"
+	FindingsGetFindingsOverviewOKExploitedNewestDeviceKindTapeLibrary         FindingsGetFindingsOverviewOKExploitedNewestDeviceKind = "tape_library"
+	FindingsGetFindingsOverviewOKExploitedNewestDeviceKindIot                 FindingsGetFindingsOverviewOKExploitedNewestDeviceKind = "iot"
+	FindingsGetFindingsOverviewOKExploitedNewestDeviceKindSmartTv             FindingsGetFindingsOverviewOKExploitedNewestDeviceKind = "smart_tv"
+	FindingsGetFindingsOverviewOKExploitedNewestDeviceKindMediaPlayer         FindingsGetFindingsOverviewOKExploitedNewestDeviceKind = "media_player"
+	FindingsGetFindingsOverviewOKExploitedNewestDeviceKindSmartSpeaker        FindingsGetFindingsOverviewOKExploitedNewestDeviceKind = "smart_speaker"
+	FindingsGetFindingsOverviewOKExploitedNewestDeviceKindGameConsole         FindingsGetFindingsOverviewOKExploitedNewestDeviceKind = "game_console"
+	FindingsGetFindingsOverviewOKExploitedNewestDeviceKindSmartPlug           FindingsGetFindingsOverviewOKExploitedNewestDeviceKind = "smart_plug"
+	FindingsGetFindingsOverviewOKExploitedNewestDeviceKindSmartLight          FindingsGetFindingsOverviewOKExploitedNewestDeviceKind = "smart_light"
+	FindingsGetFindingsOverviewOKExploitedNewestDeviceKindSmartHub            FindingsGetFindingsOverviewOKExploitedNewestDeviceKind = "smart_hub"
+	FindingsGetFindingsOverviewOKExploitedNewestDeviceKindThermostat          FindingsGetFindingsOverviewOKExploitedNewestDeviceKind = "thermostat"
+	FindingsGetFindingsOverviewOKExploitedNewestDeviceKindProjector           FindingsGetFindingsOverviewOKExploitedNewestDeviceKind = "projector"
+	FindingsGetFindingsOverviewOKExploitedNewestDeviceKindDigitalSignage      FindingsGetFindingsOverviewOKExploitedNewestDeviceKind = "digital_signage"
+	FindingsGetFindingsOverviewOKExploitedNewestDeviceKindSingleBoardComputer FindingsGetFindingsOverviewOKExploitedNewestDeviceKind = "single_board_computer"
+	FindingsGetFindingsOverviewOKExploitedNewestDeviceKindSmartAppliance      FindingsGetFindingsOverviewOKExploitedNewestDeviceKind = "smart_appliance"
+	FindingsGetFindingsOverviewOKExploitedNewestDeviceKindRobotVacuum         FindingsGetFindingsOverviewOKExploitedNewestDeviceKind = "robot_vacuum"
+	FindingsGetFindingsOverviewOKExploitedNewestDeviceKindWirelessBridge      FindingsGetFindingsOverviewOKExploitedNewestDeviceKind = "wireless_bridge"
+	FindingsGetFindingsOverviewOKExploitedNewestDeviceKindPlc                 FindingsGetFindingsOverviewOKExploitedNewestDeviceKind = "plc"
+	FindingsGetFindingsOverviewOKExploitedNewestDeviceKindHmi                 FindingsGetFindingsOverviewOKExploitedNewestDeviceKind = "hmi"
+	FindingsGetFindingsOverviewOKExploitedNewestDeviceKindRtu                 FindingsGetFindingsOverviewOKExploitedNewestDeviceKind = "rtu"
+	FindingsGetFindingsOverviewOKExploitedNewestDeviceKindScadaServer         FindingsGetFindingsOverviewOKExploitedNewestDeviceKind = "scada_server"
+	FindingsGetFindingsOverviewOKExploitedNewestDeviceKindIndustrialSwitch    FindingsGetFindingsOverviewOKExploitedNewestDeviceKind = "industrial_switch"
+	FindingsGetFindingsOverviewOKExploitedNewestDeviceKindUps                 FindingsGetFindingsOverviewOKExploitedNewestDeviceKind = "ups"
+	FindingsGetFindingsOverviewOKExploitedNewestDeviceKindPdu                 FindingsGetFindingsOverviewOKExploitedNewestDeviceKind = "pdu"
+	FindingsGetFindingsOverviewOKExploitedNewestDeviceKindAccessControl       FindingsGetFindingsOverviewOKExploitedNewestDeviceKind = "access_control"
+	FindingsGetFindingsOverviewOKExploitedNewestDeviceKindTimeClock           FindingsGetFindingsOverviewOKExploitedNewestDeviceKind = "time_clock"
+	FindingsGetFindingsOverviewOKExploitedNewestDeviceKindAlarmPanel          FindingsGetFindingsOverviewOKExploitedNewestDeviceKind = "alarm_panel"
+	FindingsGetFindingsOverviewOKExploitedNewestDeviceKindHvacController      FindingsGetFindingsOverviewOKExploitedNewestDeviceKind = "hvac_controller"
+	FindingsGetFindingsOverviewOKExploitedNewestDeviceKindBuildingController  FindingsGetFindingsOverviewOKExploitedNewestDeviceKind = "building_controller"
+	FindingsGetFindingsOverviewOKExploitedNewestDeviceKindPowerMeter          FindingsGetFindingsOverviewOKExploitedNewestDeviceKind = "power_meter"
+	FindingsGetFindingsOverviewOKExploitedNewestDeviceKindEnvironmentMonitor  FindingsGetFindingsOverviewOKExploitedNewestDeviceKind = "environment_monitor"
+	FindingsGetFindingsOverviewOKExploitedNewestDeviceKindEvCharger           FindingsGetFindingsOverviewOKExploitedNewestDeviceKind = "ev_charger"
+	FindingsGetFindingsOverviewOKExploitedNewestDeviceKindSolarInverter       FindingsGetFindingsOverviewOKExploitedNewestDeviceKind = "solar_inverter"
+	FindingsGetFindingsOverviewOKExploitedNewestDeviceKindMedicalDevice       FindingsGetFindingsOverviewOKExploitedNewestDeviceKind = "medical_device"
+	FindingsGetFindingsOverviewOKExploitedNewestDeviceKindWeb                 FindingsGetFindingsOverviewOKExploitedNewestDeviceKind = "web"
+	FindingsGetFindingsOverviewOKExploitedNewestDeviceKindCloudService        FindingsGetFindingsOverviewOKExploitedNewestDeviceKind = "cloud_service"
+	FindingsGetFindingsOverviewOKExploitedNewestDeviceKindUnknown             FindingsGetFindingsOverviewOKExploitedNewestDeviceKind = "unknown"
+)
+
+// AllValues returns all FindingsGetFindingsOverviewOKExploitedNewestDeviceKind values.
+func (FindingsGetFindingsOverviewOKExploitedNewestDeviceKind) AllValues() []FindingsGetFindingsOverviewOKExploitedNewestDeviceKind {
+	return []FindingsGetFindingsOverviewOKExploitedNewestDeviceKind{
+		FindingsGetFindingsOverviewOKExploitedNewestDeviceKindRouter,
+		FindingsGetFindingsOverviewOKExploitedNewestDeviceKindSwitch,
+		FindingsGetFindingsOverviewOKExploitedNewestDeviceKindModem,
+		FindingsGetFindingsOverviewOKExploitedNewestDeviceKindSdWan,
+		FindingsGetFindingsOverviewOKExploitedNewestDeviceKindLoadBalancer,
+		FindingsGetFindingsOverviewOKExploitedNewestDeviceKindNetworkController,
+		FindingsGetFindingsOverviewOKExploitedNewestDeviceKindFirewall,
+		FindingsGetFindingsOverviewOKExploitedNewestDeviceKindVpnGateway,
+		FindingsGetFindingsOverviewOKExploitedNewestDeviceKindIdsSensor,
+		FindingsGetFindingsOverviewOKExploitedNewestDeviceKindProxy,
+		FindingsGetFindingsOverviewOKExploitedNewestDeviceKindAp,
+		FindingsGetFindingsOverviewOKExploitedNewestDeviceKindWirelessController,
+		FindingsGetFindingsOverviewOKExploitedNewestDeviceKindWifiExtender,
+		FindingsGetFindingsOverviewOKExploitedNewestDeviceKindMeshNode,
+		FindingsGetFindingsOverviewOKExploitedNewestDeviceKindServer,
+		FindingsGetFindingsOverviewOKExploitedNewestDeviceKindVirtualMachine,
+		FindingsGetFindingsOverviewOKExploitedNewestDeviceKindHypervisor,
+		FindingsGetFindingsOverviewOKExploitedNewestDeviceKindBmc,
+		FindingsGetFindingsOverviewOKExploitedNewestDeviceKindDomainController,
+		FindingsGetFindingsOverviewOKExploitedNewestDeviceKindMailServer,
+		FindingsGetFindingsOverviewOKExploitedNewestDeviceKindDatabaseServer,
+		FindingsGetFindingsOverviewOKExploitedNewestDeviceKindBackupServer,
+		FindingsGetFindingsOverviewOKExploitedNewestDeviceKindPc,
+		FindingsGetFindingsOverviewOKExploitedNewestDeviceKindLaptop,
+		FindingsGetFindingsOverviewOKExploitedNewestDeviceKindWorkstation,
+		FindingsGetFindingsOverviewOKExploitedNewestDeviceKindThinClient,
+		FindingsGetFindingsOverviewOKExploitedNewestDeviceKindPosTerminal,
+		FindingsGetFindingsOverviewOKExploitedNewestDeviceKindKiosk,
+		FindingsGetFindingsOverviewOKExploitedNewestDeviceKindSmartphone,
+		FindingsGetFindingsOverviewOKExploitedNewestDeviceKindTablet,
+		FindingsGetFindingsOverviewOKExploitedNewestDeviceKindSmartwatch,
+		FindingsGetFindingsOverviewOKExploitedNewestDeviceKindPrinter,
+		FindingsGetFindingsOverviewOKExploitedNewestDeviceKindMfp,
+		FindingsGetFindingsOverviewOKExploitedNewestDeviceKindScanner,
+		FindingsGetFindingsOverviewOKExploitedNewestDeviceKindLabelPrinter,
+		FindingsGetFindingsOverviewOKExploitedNewestDeviceKindReceiptPrinter,
+		FindingsGetFindingsOverviewOKExploitedNewestDeviceKindPlotter,
+		FindingsGetFindingsOverviewOKExploitedNewestDeviceKind3dPrinter,
+		FindingsGetFindingsOverviewOKExploitedNewestDeviceKindCamera,
+		FindingsGetFindingsOverviewOKExploitedNewestDeviceKindNvr,
+		FindingsGetFindingsOverviewOKExploitedNewestDeviceKindDvr,
+		FindingsGetFindingsOverviewOKExploitedNewestDeviceKindVideoEncoder,
+		FindingsGetFindingsOverviewOKExploitedNewestDeviceKindDoorbell,
+		FindingsGetFindingsOverviewOKExploitedNewestDeviceKindVideoConferencing,
+		FindingsGetFindingsOverviewOKExploitedNewestDeviceKindIPPhone,
+		FindingsGetFindingsOverviewOKExploitedNewestDeviceKindPbx,
+		FindingsGetFindingsOverviewOKExploitedNewestDeviceKindVoipAdapter,
+		FindingsGetFindingsOverviewOKExploitedNewestDeviceKindVoipGateway,
+		FindingsGetFindingsOverviewOKExploitedNewestDeviceKindConferencePhone,
+		FindingsGetFindingsOverviewOKExploitedNewestDeviceKindIntercom,
+		FindingsGetFindingsOverviewOKExploitedNewestDeviceKindNas,
+		FindingsGetFindingsOverviewOKExploitedNewestDeviceKindSan,
+		FindingsGetFindingsOverviewOKExploitedNewestDeviceKindBackupAppliance,
+		FindingsGetFindingsOverviewOKExploitedNewestDeviceKindTapeLibrary,
+		FindingsGetFindingsOverviewOKExploitedNewestDeviceKindIot,
+		FindingsGetFindingsOverviewOKExploitedNewestDeviceKindSmartTv,
+		FindingsGetFindingsOverviewOKExploitedNewestDeviceKindMediaPlayer,
+		FindingsGetFindingsOverviewOKExploitedNewestDeviceKindSmartSpeaker,
+		FindingsGetFindingsOverviewOKExploitedNewestDeviceKindGameConsole,
+		FindingsGetFindingsOverviewOKExploitedNewestDeviceKindSmartPlug,
+		FindingsGetFindingsOverviewOKExploitedNewestDeviceKindSmartLight,
+		FindingsGetFindingsOverviewOKExploitedNewestDeviceKindSmartHub,
+		FindingsGetFindingsOverviewOKExploitedNewestDeviceKindThermostat,
+		FindingsGetFindingsOverviewOKExploitedNewestDeviceKindProjector,
+		FindingsGetFindingsOverviewOKExploitedNewestDeviceKindDigitalSignage,
+		FindingsGetFindingsOverviewOKExploitedNewestDeviceKindSingleBoardComputer,
+		FindingsGetFindingsOverviewOKExploitedNewestDeviceKindSmartAppliance,
+		FindingsGetFindingsOverviewOKExploitedNewestDeviceKindRobotVacuum,
+		FindingsGetFindingsOverviewOKExploitedNewestDeviceKindWirelessBridge,
+		FindingsGetFindingsOverviewOKExploitedNewestDeviceKindPlc,
+		FindingsGetFindingsOverviewOKExploitedNewestDeviceKindHmi,
+		FindingsGetFindingsOverviewOKExploitedNewestDeviceKindRtu,
+		FindingsGetFindingsOverviewOKExploitedNewestDeviceKindScadaServer,
+		FindingsGetFindingsOverviewOKExploitedNewestDeviceKindIndustrialSwitch,
+		FindingsGetFindingsOverviewOKExploitedNewestDeviceKindUps,
+		FindingsGetFindingsOverviewOKExploitedNewestDeviceKindPdu,
+		FindingsGetFindingsOverviewOKExploitedNewestDeviceKindAccessControl,
+		FindingsGetFindingsOverviewOKExploitedNewestDeviceKindTimeClock,
+		FindingsGetFindingsOverviewOKExploitedNewestDeviceKindAlarmPanel,
+		FindingsGetFindingsOverviewOKExploitedNewestDeviceKindHvacController,
+		FindingsGetFindingsOverviewOKExploitedNewestDeviceKindBuildingController,
+		FindingsGetFindingsOverviewOKExploitedNewestDeviceKindPowerMeter,
+		FindingsGetFindingsOverviewOKExploitedNewestDeviceKindEnvironmentMonitor,
+		FindingsGetFindingsOverviewOKExploitedNewestDeviceKindEvCharger,
+		FindingsGetFindingsOverviewOKExploitedNewestDeviceKindSolarInverter,
+		FindingsGetFindingsOverviewOKExploitedNewestDeviceKindMedicalDevice,
+		FindingsGetFindingsOverviewOKExploitedNewestDeviceKindWeb,
+		FindingsGetFindingsOverviewOKExploitedNewestDeviceKindCloudService,
+		FindingsGetFindingsOverviewOKExploitedNewestDeviceKindUnknown,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FindingsGetFindingsOverviewOKExploitedNewestDeviceKind) MarshalText() ([]byte, error) {
+	switch s {
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindRouter:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindSwitch:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindModem:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindSdWan:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindLoadBalancer:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindNetworkController:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindFirewall:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindVpnGateway:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindIdsSensor:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindProxy:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindAp:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindWirelessController:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindWifiExtender:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindMeshNode:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindServer:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindVirtualMachine:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindHypervisor:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindBmc:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindDomainController:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindMailServer:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindDatabaseServer:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindBackupServer:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindPc:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindLaptop:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindWorkstation:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindThinClient:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindPosTerminal:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindKiosk:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindSmartphone:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindTablet:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindSmartwatch:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindPrinter:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindMfp:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindScanner:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindLabelPrinter:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindReceiptPrinter:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindPlotter:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKind3dPrinter:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindCamera:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindNvr:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindDvr:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindVideoEncoder:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindDoorbell:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindVideoConferencing:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindIPPhone:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindPbx:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindVoipAdapter:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindVoipGateway:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindConferencePhone:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindIntercom:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindNas:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindSan:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindBackupAppliance:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindTapeLibrary:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindIot:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindSmartTv:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindMediaPlayer:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindSmartSpeaker:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindGameConsole:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindSmartPlug:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindSmartLight:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindSmartHub:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindThermostat:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindProjector:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindDigitalSignage:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindSingleBoardComputer:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindSmartAppliance:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindRobotVacuum:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindWirelessBridge:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindPlc:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindHmi:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindRtu:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindScadaServer:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindIndustrialSwitch:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindUps:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindPdu:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindAccessControl:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindTimeClock:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindAlarmPanel:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindHvacController:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindBuildingController:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindPowerMeter:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindEnvironmentMonitor:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindEvCharger:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindSolarInverter:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindMedicalDevice:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindWeb:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindCloudService:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindUnknown:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FindingsGetFindingsOverviewOKExploitedNewestDeviceKind) UnmarshalText(data []byte) error {
+	switch FindingsGetFindingsOverviewOKExploitedNewestDeviceKind(data) {
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindRouter:
+		*s = FindingsGetFindingsOverviewOKExploitedNewestDeviceKindRouter
+		return nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindSwitch:
+		*s = FindingsGetFindingsOverviewOKExploitedNewestDeviceKindSwitch
+		return nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindModem:
+		*s = FindingsGetFindingsOverviewOKExploitedNewestDeviceKindModem
+		return nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindSdWan:
+		*s = FindingsGetFindingsOverviewOKExploitedNewestDeviceKindSdWan
+		return nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindLoadBalancer:
+		*s = FindingsGetFindingsOverviewOKExploitedNewestDeviceKindLoadBalancer
+		return nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindNetworkController:
+		*s = FindingsGetFindingsOverviewOKExploitedNewestDeviceKindNetworkController
+		return nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindFirewall:
+		*s = FindingsGetFindingsOverviewOKExploitedNewestDeviceKindFirewall
+		return nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindVpnGateway:
+		*s = FindingsGetFindingsOverviewOKExploitedNewestDeviceKindVpnGateway
+		return nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindIdsSensor:
+		*s = FindingsGetFindingsOverviewOKExploitedNewestDeviceKindIdsSensor
+		return nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindProxy:
+		*s = FindingsGetFindingsOverviewOKExploitedNewestDeviceKindProxy
+		return nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindAp:
+		*s = FindingsGetFindingsOverviewOKExploitedNewestDeviceKindAp
+		return nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindWirelessController:
+		*s = FindingsGetFindingsOverviewOKExploitedNewestDeviceKindWirelessController
+		return nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindWifiExtender:
+		*s = FindingsGetFindingsOverviewOKExploitedNewestDeviceKindWifiExtender
+		return nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindMeshNode:
+		*s = FindingsGetFindingsOverviewOKExploitedNewestDeviceKindMeshNode
+		return nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindServer:
+		*s = FindingsGetFindingsOverviewOKExploitedNewestDeviceKindServer
+		return nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindVirtualMachine:
+		*s = FindingsGetFindingsOverviewOKExploitedNewestDeviceKindVirtualMachine
+		return nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindHypervisor:
+		*s = FindingsGetFindingsOverviewOKExploitedNewestDeviceKindHypervisor
+		return nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindBmc:
+		*s = FindingsGetFindingsOverviewOKExploitedNewestDeviceKindBmc
+		return nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindDomainController:
+		*s = FindingsGetFindingsOverviewOKExploitedNewestDeviceKindDomainController
+		return nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindMailServer:
+		*s = FindingsGetFindingsOverviewOKExploitedNewestDeviceKindMailServer
+		return nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindDatabaseServer:
+		*s = FindingsGetFindingsOverviewOKExploitedNewestDeviceKindDatabaseServer
+		return nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindBackupServer:
+		*s = FindingsGetFindingsOverviewOKExploitedNewestDeviceKindBackupServer
+		return nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindPc:
+		*s = FindingsGetFindingsOverviewOKExploitedNewestDeviceKindPc
+		return nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindLaptop:
+		*s = FindingsGetFindingsOverviewOKExploitedNewestDeviceKindLaptop
+		return nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindWorkstation:
+		*s = FindingsGetFindingsOverviewOKExploitedNewestDeviceKindWorkstation
+		return nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindThinClient:
+		*s = FindingsGetFindingsOverviewOKExploitedNewestDeviceKindThinClient
+		return nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindPosTerminal:
+		*s = FindingsGetFindingsOverviewOKExploitedNewestDeviceKindPosTerminal
+		return nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindKiosk:
+		*s = FindingsGetFindingsOverviewOKExploitedNewestDeviceKindKiosk
+		return nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindSmartphone:
+		*s = FindingsGetFindingsOverviewOKExploitedNewestDeviceKindSmartphone
+		return nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindTablet:
+		*s = FindingsGetFindingsOverviewOKExploitedNewestDeviceKindTablet
+		return nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindSmartwatch:
+		*s = FindingsGetFindingsOverviewOKExploitedNewestDeviceKindSmartwatch
+		return nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindPrinter:
+		*s = FindingsGetFindingsOverviewOKExploitedNewestDeviceKindPrinter
+		return nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindMfp:
+		*s = FindingsGetFindingsOverviewOKExploitedNewestDeviceKindMfp
+		return nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindScanner:
+		*s = FindingsGetFindingsOverviewOKExploitedNewestDeviceKindScanner
+		return nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindLabelPrinter:
+		*s = FindingsGetFindingsOverviewOKExploitedNewestDeviceKindLabelPrinter
+		return nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindReceiptPrinter:
+		*s = FindingsGetFindingsOverviewOKExploitedNewestDeviceKindReceiptPrinter
+		return nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindPlotter:
+		*s = FindingsGetFindingsOverviewOKExploitedNewestDeviceKindPlotter
+		return nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKind3dPrinter:
+		*s = FindingsGetFindingsOverviewOKExploitedNewestDeviceKind3dPrinter
+		return nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindCamera:
+		*s = FindingsGetFindingsOverviewOKExploitedNewestDeviceKindCamera
+		return nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindNvr:
+		*s = FindingsGetFindingsOverviewOKExploitedNewestDeviceKindNvr
+		return nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindDvr:
+		*s = FindingsGetFindingsOverviewOKExploitedNewestDeviceKindDvr
+		return nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindVideoEncoder:
+		*s = FindingsGetFindingsOverviewOKExploitedNewestDeviceKindVideoEncoder
+		return nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindDoorbell:
+		*s = FindingsGetFindingsOverviewOKExploitedNewestDeviceKindDoorbell
+		return nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindVideoConferencing:
+		*s = FindingsGetFindingsOverviewOKExploitedNewestDeviceKindVideoConferencing
+		return nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindIPPhone:
+		*s = FindingsGetFindingsOverviewOKExploitedNewestDeviceKindIPPhone
+		return nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindPbx:
+		*s = FindingsGetFindingsOverviewOKExploitedNewestDeviceKindPbx
+		return nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindVoipAdapter:
+		*s = FindingsGetFindingsOverviewOKExploitedNewestDeviceKindVoipAdapter
+		return nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindVoipGateway:
+		*s = FindingsGetFindingsOverviewOKExploitedNewestDeviceKindVoipGateway
+		return nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindConferencePhone:
+		*s = FindingsGetFindingsOverviewOKExploitedNewestDeviceKindConferencePhone
+		return nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindIntercom:
+		*s = FindingsGetFindingsOverviewOKExploitedNewestDeviceKindIntercom
+		return nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindNas:
+		*s = FindingsGetFindingsOverviewOKExploitedNewestDeviceKindNas
+		return nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindSan:
+		*s = FindingsGetFindingsOverviewOKExploitedNewestDeviceKindSan
+		return nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindBackupAppliance:
+		*s = FindingsGetFindingsOverviewOKExploitedNewestDeviceKindBackupAppliance
+		return nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindTapeLibrary:
+		*s = FindingsGetFindingsOverviewOKExploitedNewestDeviceKindTapeLibrary
+		return nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindIot:
+		*s = FindingsGetFindingsOverviewOKExploitedNewestDeviceKindIot
+		return nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindSmartTv:
+		*s = FindingsGetFindingsOverviewOKExploitedNewestDeviceKindSmartTv
+		return nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindMediaPlayer:
+		*s = FindingsGetFindingsOverviewOKExploitedNewestDeviceKindMediaPlayer
+		return nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindSmartSpeaker:
+		*s = FindingsGetFindingsOverviewOKExploitedNewestDeviceKindSmartSpeaker
+		return nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindGameConsole:
+		*s = FindingsGetFindingsOverviewOKExploitedNewestDeviceKindGameConsole
+		return nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindSmartPlug:
+		*s = FindingsGetFindingsOverviewOKExploitedNewestDeviceKindSmartPlug
+		return nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindSmartLight:
+		*s = FindingsGetFindingsOverviewOKExploitedNewestDeviceKindSmartLight
+		return nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindSmartHub:
+		*s = FindingsGetFindingsOverviewOKExploitedNewestDeviceKindSmartHub
+		return nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindThermostat:
+		*s = FindingsGetFindingsOverviewOKExploitedNewestDeviceKindThermostat
+		return nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindProjector:
+		*s = FindingsGetFindingsOverviewOKExploitedNewestDeviceKindProjector
+		return nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindDigitalSignage:
+		*s = FindingsGetFindingsOverviewOKExploitedNewestDeviceKindDigitalSignage
+		return nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindSingleBoardComputer:
+		*s = FindingsGetFindingsOverviewOKExploitedNewestDeviceKindSingleBoardComputer
+		return nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindSmartAppliance:
+		*s = FindingsGetFindingsOverviewOKExploitedNewestDeviceKindSmartAppliance
+		return nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindRobotVacuum:
+		*s = FindingsGetFindingsOverviewOKExploitedNewestDeviceKindRobotVacuum
+		return nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindWirelessBridge:
+		*s = FindingsGetFindingsOverviewOKExploitedNewestDeviceKindWirelessBridge
+		return nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindPlc:
+		*s = FindingsGetFindingsOverviewOKExploitedNewestDeviceKindPlc
+		return nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindHmi:
+		*s = FindingsGetFindingsOverviewOKExploitedNewestDeviceKindHmi
+		return nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindRtu:
+		*s = FindingsGetFindingsOverviewOKExploitedNewestDeviceKindRtu
+		return nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindScadaServer:
+		*s = FindingsGetFindingsOverviewOKExploitedNewestDeviceKindScadaServer
+		return nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindIndustrialSwitch:
+		*s = FindingsGetFindingsOverviewOKExploitedNewestDeviceKindIndustrialSwitch
+		return nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindUps:
+		*s = FindingsGetFindingsOverviewOKExploitedNewestDeviceKindUps
+		return nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindPdu:
+		*s = FindingsGetFindingsOverviewOKExploitedNewestDeviceKindPdu
+		return nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindAccessControl:
+		*s = FindingsGetFindingsOverviewOKExploitedNewestDeviceKindAccessControl
+		return nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindTimeClock:
+		*s = FindingsGetFindingsOverviewOKExploitedNewestDeviceKindTimeClock
+		return nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindAlarmPanel:
+		*s = FindingsGetFindingsOverviewOKExploitedNewestDeviceKindAlarmPanel
+		return nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindHvacController:
+		*s = FindingsGetFindingsOverviewOKExploitedNewestDeviceKindHvacController
+		return nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindBuildingController:
+		*s = FindingsGetFindingsOverviewOKExploitedNewestDeviceKindBuildingController
+		return nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindPowerMeter:
+		*s = FindingsGetFindingsOverviewOKExploitedNewestDeviceKindPowerMeter
+		return nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindEnvironmentMonitor:
+		*s = FindingsGetFindingsOverviewOKExploitedNewestDeviceKindEnvironmentMonitor
+		return nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindEvCharger:
+		*s = FindingsGetFindingsOverviewOKExploitedNewestDeviceKindEvCharger
+		return nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindSolarInverter:
+		*s = FindingsGetFindingsOverviewOKExploitedNewestDeviceKindSolarInverter
+		return nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindMedicalDevice:
+		*s = FindingsGetFindingsOverviewOKExploitedNewestDeviceKindMedicalDevice
+		return nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindWeb:
+		*s = FindingsGetFindingsOverviewOKExploitedNewestDeviceKindWeb
+		return nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindCloudService:
+		*s = FindingsGetFindingsOverviewOKExploitedNewestDeviceKindCloudService
+		return nil
+	case FindingsGetFindingsOverviewOKExploitedNewestDeviceKindUnknown:
+		*s = FindingsGetFindingsOverviewOKExploitedNewestDeviceKindUnknown
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 type FindingsGetFindingsOverviewOKFirstItem struct {
@@ -101761,6 +102637,34 @@ func (s *FindingsGetFindingsOverviewOKFirstItemDeviceKind) UnmarshalText(data []
 	}
 }
 
+// The fixes that clear the open findings.
+type FindingsGetFindingsOverviewOKFixes struct {
+	// Of them, the cards whose status is under_attack or exploited.
+	Exploited int `json:"exploited"`
+	// Cards of By fix with no filter (FixCards.total): one per fix with open findings.
+	Total int `json:"total"`
+}
+
+// GetExploited returns the value of Exploited.
+func (s *FindingsGetFindingsOverviewOKFixes) GetExploited() int {
+	return s.Exploited
+}
+
+// GetTotal returns the value of Total.
+func (s *FindingsGetFindingsOverviewOKFixes) GetTotal() int {
+	return s.Total
+}
+
+// SetExploited sets the value of Exploited.
+func (s *FindingsGetFindingsOverviewOKFixes) SetExploited(val int) {
+	s.Exploited = val
+}
+
+// SetTotal sets the value of Total.
+func (s *FindingsGetFindingsOverviewOKFixes) SetTotal(val int) {
+	s.Total = val
+}
+
 type FindingsGetFindingsOverviewOKHeldItem struct {
 	// Why the closing gate does not prove a finding gone: other_installation = the only statement is about
 	// another installation of the product; conflict_may_cover = a statement still says this version may be
@@ -102006,10 +102910,18 @@ func (s *FindingsGetFindingsOverviewOKIncidents) SetUrgent(val int) {
 }
 
 type FindingsGetFindingsOverviewOKOpen struct {
+	// The same open findings by the band of their CVE's score, as By fix counts each card; the bands add
+	// up to findings.
+	BySeverity OptFindingsGetFindingsOverviewOKOpenBySeverity `json:"by_severity"`
 	// Open findings by status.
 	ByStatus FindingsGetFindingsOverviewOKOpenByStatus `json:"by_status"`
 	// Open findings on devices that are not ignored.
 	Findings int `json:"findings"`
+}
+
+// GetBySeverity returns the value of BySeverity.
+func (s *FindingsGetFindingsOverviewOKOpen) GetBySeverity() OptFindingsGetFindingsOverviewOKOpenBySeverity {
+	return s.BySeverity
 }
 
 // GetByStatus returns the value of ByStatus.
@@ -102022,6 +102934,11 @@ func (s *FindingsGetFindingsOverviewOKOpen) GetFindings() int {
 	return s.Findings
 }
 
+// SetBySeverity sets the value of BySeverity.
+func (s *FindingsGetFindingsOverviewOKOpen) SetBySeverity(val OptFindingsGetFindingsOverviewOKOpenBySeverity) {
+	s.BySeverity = val
+}
+
 // SetByStatus sets the value of ByStatus.
 func (s *FindingsGetFindingsOverviewOKOpen) SetByStatus(val FindingsGetFindingsOverviewOKOpenByStatus) {
 	s.ByStatus = val
@@ -102030,6 +102947,78 @@ func (s *FindingsGetFindingsOverviewOKOpen) SetByStatus(val FindingsGetFindingsO
 // SetFindings sets the value of Findings.
 func (s *FindingsGetFindingsOverviewOKOpen) SetFindings(val int) {
 	s.Findings = val
+}
+
+// The same open findings by the band of their CVE's score, as By fix counts each card; the bands add
+// up to findings.
+type FindingsGetFindingsOverviewOKOpenBySeverity struct {
+	Critical int `json:"critical"`
+	High     int `json:"high"`
+	Low      int `json:"low"`
+	Medium   int `json:"medium"`
+	None     int `json:"none"`
+	// No CVSS score yet.
+	Unscored int `json:"unscored"`
+}
+
+// GetCritical returns the value of Critical.
+func (s *FindingsGetFindingsOverviewOKOpenBySeverity) GetCritical() int {
+	return s.Critical
+}
+
+// GetHigh returns the value of High.
+func (s *FindingsGetFindingsOverviewOKOpenBySeverity) GetHigh() int {
+	return s.High
+}
+
+// GetLow returns the value of Low.
+func (s *FindingsGetFindingsOverviewOKOpenBySeverity) GetLow() int {
+	return s.Low
+}
+
+// GetMedium returns the value of Medium.
+func (s *FindingsGetFindingsOverviewOKOpenBySeverity) GetMedium() int {
+	return s.Medium
+}
+
+// GetNone returns the value of None.
+func (s *FindingsGetFindingsOverviewOKOpenBySeverity) GetNone() int {
+	return s.None
+}
+
+// GetUnscored returns the value of Unscored.
+func (s *FindingsGetFindingsOverviewOKOpenBySeverity) GetUnscored() int {
+	return s.Unscored
+}
+
+// SetCritical sets the value of Critical.
+func (s *FindingsGetFindingsOverviewOKOpenBySeverity) SetCritical(val int) {
+	s.Critical = val
+}
+
+// SetHigh sets the value of High.
+func (s *FindingsGetFindingsOverviewOKOpenBySeverity) SetHigh(val int) {
+	s.High = val
+}
+
+// SetLow sets the value of Low.
+func (s *FindingsGetFindingsOverviewOKOpenBySeverity) SetLow(val int) {
+	s.Low = val
+}
+
+// SetMedium sets the value of Medium.
+func (s *FindingsGetFindingsOverviewOKOpenBySeverity) SetMedium(val int) {
+	s.Medium = val
+}
+
+// SetNone sets the value of None.
+func (s *FindingsGetFindingsOverviewOKOpenBySeverity) SetNone(val int) {
+	s.None = val
+}
+
+// SetUnscored sets the value of Unscored.
+func (s *FindingsGetFindingsOverviewOKOpenBySeverity) SetUnscored(val int) {
+	s.Unscored = val
 }
 
 // Open findings by status.
@@ -187237,6 +188226,51 @@ func (o NilFindingsGetFindingsOverviewOKAlerts) Or(d FindingsGetFindingsOverview
 	return d
 }
 
+// NewNilFindingsGetFindingsOverviewOKExploitedNewest returns new NilFindingsGetFindingsOverviewOKExploitedNewest with value set to v.
+func NewNilFindingsGetFindingsOverviewOKExploitedNewest(v FindingsGetFindingsOverviewOKExploitedNewest) NilFindingsGetFindingsOverviewOKExploitedNewest {
+	return NilFindingsGetFindingsOverviewOKExploitedNewest{
+		Value: v,
+	}
+}
+
+// NilFindingsGetFindingsOverviewOKExploitedNewest is nullable FindingsGetFindingsOverviewOKExploitedNewest.
+type NilFindingsGetFindingsOverviewOKExploitedNewest struct {
+	Value FindingsGetFindingsOverviewOKExploitedNewest
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilFindingsGetFindingsOverviewOKExploitedNewest) SetTo(v FindingsGetFindingsOverviewOKExploitedNewest) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilFindingsGetFindingsOverviewOKExploitedNewest) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilFindingsGetFindingsOverviewOKExploitedNewest) SetToNull() {
+	o.Null = true
+	var v FindingsGetFindingsOverviewOKExploitedNewest
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilFindingsGetFindingsOverviewOKExploitedNewest) Get() (v FindingsGetFindingsOverviewOKExploitedNewest, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilFindingsGetFindingsOverviewOKExploitedNewest) Or(d FindingsGetFindingsOverviewOKExploitedNewest) FindingsGetFindingsOverviewOKExploitedNewest {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewNilFindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeld returns new NilFindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeld with value set to v.
 func NewNilFindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeld(v FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeld) NilFindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeld {
 	return NilFindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeld{
@@ -211901,6 +212935,144 @@ func (o OptFindingsGetFindingsOKItemsItemKevSource) Get() (v FindingsGetFindings
 
 // Or returns value if set, or given parameter if does not.
 func (o OptFindingsGetFindingsOKItemsItemKevSource) Or(d FindingsGetFindingsOKItemsItemKevSource) FindingsGetFindingsOKItemsItemKevSource {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptFindingsGetFindingsOverviewOKExploited returns new OptFindingsGetFindingsOverviewOKExploited with value set to v.
+func NewOptFindingsGetFindingsOverviewOKExploited(v FindingsGetFindingsOverviewOKExploited) OptFindingsGetFindingsOverviewOKExploited {
+	return OptFindingsGetFindingsOverviewOKExploited{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptFindingsGetFindingsOverviewOKExploited is optional FindingsGetFindingsOverviewOKExploited.
+type OptFindingsGetFindingsOverviewOKExploited struct {
+	Value FindingsGetFindingsOverviewOKExploited
+	Set   bool
+}
+
+// IsSet returns true if OptFindingsGetFindingsOverviewOKExploited was set.
+func (o OptFindingsGetFindingsOverviewOKExploited) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptFindingsGetFindingsOverviewOKExploited) Reset() {
+	var v FindingsGetFindingsOverviewOKExploited
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptFindingsGetFindingsOverviewOKExploited) SetTo(v FindingsGetFindingsOverviewOKExploited) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptFindingsGetFindingsOverviewOKExploited) Get() (v FindingsGetFindingsOverviewOKExploited, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptFindingsGetFindingsOverviewOKExploited) Or(d FindingsGetFindingsOverviewOKExploited) FindingsGetFindingsOverviewOKExploited {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptFindingsGetFindingsOverviewOKFixes returns new OptFindingsGetFindingsOverviewOKFixes with value set to v.
+func NewOptFindingsGetFindingsOverviewOKFixes(v FindingsGetFindingsOverviewOKFixes) OptFindingsGetFindingsOverviewOKFixes {
+	return OptFindingsGetFindingsOverviewOKFixes{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptFindingsGetFindingsOverviewOKFixes is optional FindingsGetFindingsOverviewOKFixes.
+type OptFindingsGetFindingsOverviewOKFixes struct {
+	Value FindingsGetFindingsOverviewOKFixes
+	Set   bool
+}
+
+// IsSet returns true if OptFindingsGetFindingsOverviewOKFixes was set.
+func (o OptFindingsGetFindingsOverviewOKFixes) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptFindingsGetFindingsOverviewOKFixes) Reset() {
+	var v FindingsGetFindingsOverviewOKFixes
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptFindingsGetFindingsOverviewOKFixes) SetTo(v FindingsGetFindingsOverviewOKFixes) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptFindingsGetFindingsOverviewOKFixes) Get() (v FindingsGetFindingsOverviewOKFixes, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptFindingsGetFindingsOverviewOKFixes) Or(d FindingsGetFindingsOverviewOKFixes) FindingsGetFindingsOverviewOKFixes {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptFindingsGetFindingsOverviewOKOpenBySeverity returns new OptFindingsGetFindingsOverviewOKOpenBySeverity with value set to v.
+func NewOptFindingsGetFindingsOverviewOKOpenBySeverity(v FindingsGetFindingsOverviewOKOpenBySeverity) OptFindingsGetFindingsOverviewOKOpenBySeverity {
+	return OptFindingsGetFindingsOverviewOKOpenBySeverity{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptFindingsGetFindingsOverviewOKOpenBySeverity is optional FindingsGetFindingsOverviewOKOpenBySeverity.
+type OptFindingsGetFindingsOverviewOKOpenBySeverity struct {
+	Value FindingsGetFindingsOverviewOKOpenBySeverity
+	Set   bool
+}
+
+// IsSet returns true if OptFindingsGetFindingsOverviewOKOpenBySeverity was set.
+func (o OptFindingsGetFindingsOverviewOKOpenBySeverity) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptFindingsGetFindingsOverviewOKOpenBySeverity) Reset() {
+	var v FindingsGetFindingsOverviewOKOpenBySeverity
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptFindingsGetFindingsOverviewOKOpenBySeverity) SetTo(v FindingsGetFindingsOverviewOKOpenBySeverity) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptFindingsGetFindingsOverviewOKOpenBySeverity) Get() (v FindingsGetFindingsOverviewOKOpenBySeverity, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptFindingsGetFindingsOverviewOKOpenBySeverity) Or(d FindingsGetFindingsOverviewOKOpenBySeverity) FindingsGetFindingsOverviewOKOpenBySeverity {
 	if v, ok := o.Get(); ok {
 		return v
 	}

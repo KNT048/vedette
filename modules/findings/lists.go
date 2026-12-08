@@ -445,22 +445,25 @@ type SeverityCounts struct {
 	Unscored int `json:"unscored"`
 }
 
-func (c *SeverityCounts) add(v View) {
-	if severityJS(v.Severity) == nil {
-		c.Unscored++
+func (c *SeverityCounts) add(v View) { c.addN(v.Severity, 1) }
+
+// addN counts n findings of a CVE scored sc in its band: unscored when the API shows no score for it (severityJS).
+func (c *SeverityCounts) addN(sc *CVSS, n int) {
+	if severityJS(sc) == nil {
+		c.Unscored += n
 		return
 	}
-	switch SeverityBand(*v.Severity) {
+	switch SeverityBand(*sc) {
 	case "critical":
-		c.Critical++
+		c.Critical += n
 	case "high":
-		c.High++
+		c.High += n
 	case "medium":
-		c.Medium++
+		c.Medium += n
 	case "low":
-		c.Low++
+		c.Low += n
 	default:
-		c.None++
+		c.None += n
 	}
 }
 

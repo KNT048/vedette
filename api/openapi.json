@@ -53581,11 +53581,292 @@
                           ],
                           "additionalProperties": false,
                           "description": "Open findings by status"
+                        },
+                        "by_severity": {
+                          "description": "The same open findings by the band of their CVE's score, as By fix counts each card; the bands add up to findings",
+                          "type": "object",
+                          "properties": {
+                            "critical": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "high": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "medium": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "low": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "none": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "unscored": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991,
+                              "description": "No CVSS score yet"
+                            }
+                          },
+                          "required": [
+                            "critical",
+                            "high",
+                            "medium",
+                            "low",
+                            "none",
+                            "unscored"
+                          ],
+                          "additionalProperties": false
                         }
                       },
                       "required": [
                         "findings",
                         "by_status"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "fixes": {
+                      "description": "The fixes that clear the open findings",
+                      "type": "object",
+                      "properties": {
+                        "total": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "Cards of By fix with no filter (FixCards.total): one per fix with open findings"
+                        },
+                        "exploited": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "Of them, the cards whose status is under_attack or exploited"
+                        }
+                      },
+                      "required": [
+                        "total",
+                        "exploited"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "exploited": {
+                      "description": "The evidence behind the open findings under attack or exploited (devices not ignored)",
+                      "type": "object",
+                      "properties": {
+                        "findings": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "Open findings under attack or exploited (by_status.under_attack + exploited)"
+                        },
+                        "by_source": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "name": {
+                                "type": "string",
+                                "description": "The source as the reasons line names it (\"CISA KEV\", \"Intrusion alert\")"
+                              },
+                              "findings": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 9007199254740991,
+                                "description": "Of those findings, how many the source names: each source counts once per finding"
+                              }
+                            },
+                            "required": [
+                              "name",
+                              "findings"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "description": "The sources of their reasons of layer 1 or 2, as their rows show them, the most findings first, then the name; empty when their reasons cannot be read"
+                        },
+                        "newest": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "finding_id": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 64
+                                },
+                                "cve": {
+                                  "type": "string",
+                                  "pattern": "^CVE-\\d{4}-\\d{4,}$"
+                                },
+                                "device": {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "type": "string"
+                                    },
+                                    "name": {
+                                      "type": "string",
+                                      "description": "The name the Devices page shows; never the internal id"
+                                    },
+                                    "ip": {
+                                      "description": "null when the device has no IP address",
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    },
+                                    "kind": {
+                                      "type": "string",
+                                      "enum": [
+                                        "router",
+                                        "switch",
+                                        "modem",
+                                        "sd_wan",
+                                        "load_balancer",
+                                        "network_controller",
+                                        "firewall",
+                                        "vpn_gateway",
+                                        "ids_sensor",
+                                        "proxy",
+                                        "ap",
+                                        "wireless_controller",
+                                        "wifi_extender",
+                                        "mesh_node",
+                                        "server",
+                                        "virtual_machine",
+                                        "hypervisor",
+                                        "bmc",
+                                        "domain_controller",
+                                        "mail_server",
+                                        "database_server",
+                                        "backup_server",
+                                        "pc",
+                                        "laptop",
+                                        "workstation",
+                                        "thin_client",
+                                        "pos_terminal",
+                                        "kiosk",
+                                        "smartphone",
+                                        "tablet",
+                                        "smartwatch",
+                                        "printer",
+                                        "mfp",
+                                        "scanner",
+                                        "label_printer",
+                                        "receipt_printer",
+                                        "plotter",
+                                        "3d_printer",
+                                        "camera",
+                                        "nvr",
+                                        "dvr",
+                                        "video_encoder",
+                                        "doorbell",
+                                        "video_conferencing",
+                                        "ip_phone",
+                                        "pbx",
+                                        "voip_adapter",
+                                        "voip_gateway",
+                                        "conference_phone",
+                                        "intercom",
+                                        "nas",
+                                        "san",
+                                        "backup_appliance",
+                                        "tape_library",
+                                        "iot",
+                                        "smart_tv",
+                                        "media_player",
+                                        "smart_speaker",
+                                        "game_console",
+                                        "smart_plug",
+                                        "smart_light",
+                                        "smart_hub",
+                                        "thermostat",
+                                        "projector",
+                                        "digital_signage",
+                                        "single_board_computer",
+                                        "smart_appliance",
+                                        "robot_vacuum",
+                                        "wireless_bridge",
+                                        "plc",
+                                        "hmi",
+                                        "rtu",
+                                        "scada_server",
+                                        "industrial_switch",
+                                        "ups",
+                                        "pdu",
+                                        "access_control",
+                                        "time_clock",
+                                        "alarm_panel",
+                                        "hvac_controller",
+                                        "building_controller",
+                                        "power_meter",
+                                        "environment_monitor",
+                                        "ev_charger",
+                                        "solar_inverter",
+                                        "medical_device",
+                                        "web",
+                                        "cloud_service",
+                                        "unknown"
+                                      ]
+                                    },
+                                    "added": {
+                                      "type": "boolean",
+                                      "description": "false = \"Not added yet\": nobody added this device; its card offers Add device and Ignore"
+                                    },
+                                    "ignored": {
+                                      "type": "boolean",
+                                      "description": "A person ignored the device: its findings are left out of every list and count except the Ignored devices tab"
+                                    }
+                                  },
+                                  "required": [
+                                    "id",
+                                    "name",
+                                    "ip",
+                                    "kind",
+                                    "added",
+                                    "ignored"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "source": {
+                                  "type": "string",
+                                  "description": "The reason's name, as by_source names it"
+                                },
+                                "date": {
+                                  "type": "string",
+                                  "format": "date",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                                  "description": "The reason's date, as the reasons line gives it"
+                                }
+                              },
+                              "required": [
+                                "finding_id",
+                                "cve",
+                                "device",
+                                "source",
+                                "date"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "The newest reason of layer 1 or 2 among those findings, and its finding; null when none has one"
+                        }
+                      },
+                      "required": [
+                        "findings",
+                        "by_source",
+                        "newest"
                       ],
                       "additionalProperties": false
                     },

@@ -5,7 +5,7 @@ import { cn } from '@/lib/utils'
 export const Tabs = TabsPrimitive.Root
 
 export function TabsList({ className, ...props }: ComponentProps<typeof TabsPrimitive.List>) {
-  return <TabsPrimitive.List className={cn('flex gap-1 border-b border-rule', className)} {...props} />
+  return <TabsPrimitive.List className={cn('flex gap-2 border-b border-rule', className)} {...props} />
 }
 
 /** The open tab is shown by its underline only. Radix moves focus to a clicked tab by script, which the browser draws as a keyboard
@@ -14,7 +14,7 @@ export function TabsList({ className, ...props }: ComponentProps<typeof TabsPrim
 export function TabsTrigger({ className, onPointerDown, onBlur, ...props }: ComponentProps<typeof TabsPrimitive.Trigger>) {
   return (
     <TabsPrimitive.Trigger
-      className={cn('-mb-px border-b-2 border-transparent px-3 py-2.5 text-sm text-muted hover:text-ink data-[state=active]:border-accent data-[state=active]:font-medium data-[state=active]:text-ink data-pointer:outline-none', className)}
+      className={cn('-mb-px border-b-2 border-transparent px-2.5 py-2.5 text-sm font-medium text-faint transition-colors duration-100 hover:text-ink data-[state=active]:border-accent-vivid data-[state=active]:text-ink data-pointer:outline-none', className)}
       onPointerDown={(e) => { e.currentTarget.dataset.pointer = ''; onPointerDown?.(e) }}
       onBlur={(e) => { delete e.currentTarget.dataset.pointer; onBlur?.(e) }}
       {...props}

@@ -18,11 +18,20 @@ export interface NavItem {
   group: NavGroup
   order: number
   end?: boolean
+  /** A page the shell knows (its tab title, its module) but does not draw in the sidebar: Search, reached from the top bar's search
+   *  and ⌘K on every page. */
+  hidden?: boolean
 }
+
+/** The labelled groups of the Settings nav, in this order. */
+export const SETTINGS_GROUPS = ['organization', 'detection', 'alerts', 'integrations', 'system'] as const
+export type SettingsGroupId = (typeof SETTINGS_GROUPS)[number]
 
 export interface SettingsSection {
   id: string // path /settings/<id>
-  label: string // khoá i18n "ns:key"
+  label: string // i18n key "ns:key"
+  /** The group of the Settings nav the section sits in; `order` sorts it inside its group. */
+  group: SettingsGroupId
   module: ModuleId
   /** The module whose own switch this section holds while the section stays under `module` (MCP under core): the
    *  section is hidden with that module when the GUI does not offer it. */
@@ -30,6 +39,9 @@ export interface SettingsSection {
   minRole: Role
   order: number
   element: ReactNode
+  /** A page that lives outside Settings (Scans, in the main menu): the settings search still finds it by its name and words and
+   *  opens it there; the settings nav lists it only while a search matches it. `element` is unused. */
+  to?: string
 }
 
 export interface Feature {
@@ -63,7 +75,7 @@ export const features: Feature[] = Object.values(mods).map((m) => {
   return { ...f, routes: withNamespaces(f.routes, ns) ?? [], publicRoutes: withNamespaces(f.publicRoutes, ns) }
 })
 export const navItems = features.flatMap((f) => f.nav ?? []).sort((a, b) => a.order - b.order)
-export const settingsSections = features.flatMap((f) => f.settings ?? []).sort((a, b) => a.order - b.order)
+export const settingsSections = features.flatMap((f) => f.settings ?? []).sort((a, b) => SETTINGS_GROUPS.indexOf(a.group) - SETTINGS_GROUPS.indexOf(b.group) || a.order - b.order)
 
 /** Every component registered for a slot, in module order. */
 export function slotComponents(name: string) {

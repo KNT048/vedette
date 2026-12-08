@@ -22,14 +22,14 @@ export function UnderlineNav({ items, label, verticalFrom }: { items: UnderlineN
   }, [pathname, items.length])
   const v = verticalFrom === 'lg'
   const link = ({ isActive }: { isActive: boolean }) => cn(
-    'flex h-10 shrink-0 items-center whitespace-nowrap border-b-2 border-transparent px-3 text-sm text-muted hover:text-ink focus-visible:-outline-offset-2',
-    v && 'lg:h-9 lg:rounded-md lg:border-b-0 lg:hover:bg-sunken',
-    isActive && 'border-accent font-medium text-ink',
-    isActive && v && 'lg:bg-accent-soft lg:nav-current',
+    'flex h-10 shrink-0 items-center whitespace-nowrap border-b-2 border-transparent px-2.5 text-sm font-medium text-faint transition-colors duration-100 hover:text-ink focus-visible:-outline-offset-2',
+    v && 'lg:h-8 lg:rounded-md lg:border-b-0 lg:text-muted lg:hover:bg-sunken',
+    isActive && 'border-accent-vivid text-ink',
+    isActive && v && 'lg:bg-sunken lg:text-ink lg:nav-current',
   )
   return (
     // ui-guard: the rule under the row is an inset shadow: the scroll box clips anything drawn outside it (same as PageTabs).
-    <nav ref={row} aria-label={label} className={cn('flex flex-nowrap overflow-x-auto overscroll-x-contain shadow-[inset_0_-1px_0_var(--color-rule)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden', v && 'lg:grid lg:gap-0.5 lg:overflow-visible lg:shadow-none')}>
+    <nav ref={row} aria-label={label} className={cn('flex flex-nowrap gap-1 overflow-x-auto overscroll-x-contain shadow-[inset_0_-1px_0_var(--color-rule)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden', v && 'lg:grid lg:gap-0.5 lg:overflow-visible lg:shadow-none')}>
       {items.map((x) => (
         <NavLink key={x.to} to={x.to} end={x.end} className={link}>
           <span className="inline-flex items-center gap-1.5">{x.label}{x.badge ? <>{' '}<Counter count={x.badge.count} label={x.badge.label} tone="danger" /></> : null}</span>

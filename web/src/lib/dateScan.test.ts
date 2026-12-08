@@ -13,8 +13,9 @@ const own = new Set([
   'features/findings/accept.ts', // calendar arithmetic of the "Accept risk until" date input, on the person's own calendar
   'features/core/logExport.ts', // the GUI mock of the log export, naming the file by the UTC day as the box does
 ])
-// Lines that cut a UTC day on purpose: a calendar day built from UTC numbers, or a cut-off compared with UTC calendar days.
-const allowed = [/Date\.UTC\(/, /yearAgo|365 \* 86_400_000/]
+// Lines that cut a UTC day on purpose: a calendar day built from UTC numbers, a cut-off compared with UTC calendar days, or the
+// names (weekday, month) of a calendar day read back in UTC from its own numbers (the date field's calendar).
+const allowed = [/Date\.UTC\(/, /yearAgo|365 \* 86_400_000/, /timeZone: 'UTC' \}\)\)\)/]
 const patterns: [string, RegExp][] = [
   ['Intl.DateTimeFormat', /Intl\.DateTimeFormat\(/],
   ['toLocale…String', /\.toLocale(Date|Time)?String\((?!'en-US'\))/],
@@ -38,8 +39,8 @@ describe('dates on screen', () => {
       if (own.has(rel)) continue
       readFileSync(f, 'utf8').split('\n').forEach((line, i) => {
         for (const [cause, re] of patterns) {
-          // Listing the zone names (Settings › General) and checking one is valid are not dates on screen.
-          if (re.test(line) && !/supportedValuesOf|resolvedOptions|timeZone: z\b/.test(line) && !allowed.some((x) => x.test(line))) (found[cause] ??= []).push(`${rel}:${i + 1}`)
+          // Listing the zone names (Settings › General), naming a zone's UTC offset and checking one is valid are not dates on screen.
+          if (re.test(line) && !/supportedValuesOf|resolvedOptions|timeZone: z\b|timeZoneName: 'shortOffset'/.test(line) && !allowed.some((x) => x.test(line))) (found[cause] ??= []).push(`${rel}:${i + 1}`)
         }
       })
     }

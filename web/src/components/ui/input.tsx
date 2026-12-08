@@ -2,15 +2,16 @@ import { createContext, useContext, type ComponentProps } from 'react'
 import { cn } from '@/lib/utils'
 import { InfoTip } from '@/components/common/InfoTip'
 
-// docs/UI.md §1, §8: the edge is `control` (3:1 on surface); `rule` (1.3:1) is for decoration only.
-const field = 'w-full min-w-0 rounded-md border border-control bg-surface px-3 text-base text-ink sm:text-sm placeholder:text-muted disabled:opacity-60 aria-[invalid=true]:border-danger'
+// docs/UI.md §1, §8: the edge is `control` (3:1 on surface); `rule` (1.3:1) is for decoration only. Focus: the accent edge and a
+// soft halo, as the search field of the top bar.
+export const field = 'w-full min-w-0 rounded-md border border-control bg-surface px-2.5 text-input text-ink transition-[border-color,box-shadow] duration-100 placeholder:text-faint hover:border-faint focus-visible:border-accent focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-accent-soft disabled:opacity-60 aria-[invalid=true]:border-danger aria-[invalid=true]:focus-visible:ring-danger-soft'
 
 /** What a Field tells its control (docs/UI.md §8, review r1 M6): the id it labels, the id of its error or hint, and whether it is invalid. */
 const FieldCtx = createContext<{ htmlFor: string; describedBy?: string; invalid: boolean } | null>(null)
 
 /** aria-describedby and aria-invalid for the control a Field labels (the one whose id is the Field's htmlFor). The call site's own
  *  aria-describedby is kept and the Field's error or hint is added to it; the call site's aria-invalid wins. */
-function useFieldAria(id: string | undefined, props: { 'aria-describedby'?: string; 'aria-invalid'?: ComponentProps<'input'>['aria-invalid'] }) {
+export function useFieldAria(id: string | undefined, props: { 'aria-describedby'?: string; 'aria-invalid'?: ComponentProps<'input'>['aria-invalid'] }) {
   const f = useContext(FieldCtx)
   if (!f || !id || id !== f.htmlFor) return {}
   return {
@@ -21,18 +22,31 @@ function useFieldAria(id: string | undefined, props: { 'aria-describedby'?: stri
 
 export function Input({ className, ...props }: ComponentProps<'input'>) {
   const aria = useFieldAria(props.id, props)
-  return <input className={cn(field, 'h-10 sm:h-9', className)} {...props} {...aria} />
+  return <input className={cn(field, 'h-9 sm:h-8', className)} {...props} {...aria} />
+}
+
+/** A number field with its unit after the value ("25 %", "512 MB"): the unit sits inside the field's right edge, muted, and is part of
+ *  the field's name for a screen reader through `aria-describedby` of the caller when it matters. */
+export function UnitInput({ unit, className, ...props }: ComponentProps<'input'> & { unit: string }) {
+  const aria = useFieldAria(props.id, props)
+  return (
+    <div className={cn('relative', className)}>
+      <input className={cn(field, 'h-9 pr-12 tabular-nums sm:h-8')} {...props} {...aria} />
+      <span aria-hidden className="pointer-events-none absolute inset-y-0 right-2.5 flex items-center text-meta text-faint">{unit}</span>
+    </div>
+  )
 }
 
 export function Textarea({ className, ...props }: ComponentProps<'textarea'>) {
   const aria = useFieldAria(props.id, props)
-  return <textarea className={cn(field, 'min-h-24 py-2 leading-relaxed', className)} {...props} {...aria} />
+  return <textarea className={cn(field, 'min-h-24 py-1.5', className)} {...props} {...aria} />
 }
 
-/** The browser's native select: reachable by keyboard and screen reader, needs no JS. */
+/** The browser's native select (reachable by keyboard and screen reader, needs no JS), drawn like the other controls: the
+ *  system arrow is replaced by the theme's chevron, so no select looks native. */
 export function Select({ className, ...props }: ComponentProps<'select'>) {
   const aria = useFieldAria(props.id, props)
-  return <select className={cn(field, 'h-10 pr-8 sm:h-9', className)} {...props} {...aria} />
+  return <select className={cn(field, 'select-chevron h-9 cursor-pointer pr-8 sm:h-8', className)} {...props} {...aria} />
 }
 
 export function Label({ className, ...props }: ComponentProps<'label'>) {
@@ -47,11 +61,13 @@ export function FieldHint({ tone = 'muted', className, ...props }: ComponentProp
 
 /** An input with a label, hint and error, used for every form. `hint` is only a one-line example/format; explanation goes into `info` (ⓘ next to the label, #824).
  *  The Input, Select or Textarea whose id is `htmlFor` gets aria-describedby (the error, else the hint) and aria-invalid (WCAG 1.3.1, 3.3.1). */
-export function Field({ label, hint, info, error, htmlFor, children, className }: { label: string; hint?: string; info?: React.ReactNode; error?: string; htmlFor: string; children: React.ReactNode; className?: string }) {
+export function Field({ label, hint, info, error, htmlFor, children, className, hideLabel = false }: { label: string; hint?: string; info?: React.ReactNode; error?: string; htmlFor: string; children: React.ReactNode; className?: string
+  /** The label is for a screen reader only: a settings row whose title on the left already names the one control on the right. */
+  hideLabel?: boolean }) {
   const describedBy = error ? `${htmlFor}-error` : hint ? `${htmlFor}-hint` : undefined
   return (
     <div className={cn('grid content-start gap-1.5', className)}>
-      {info ? (
+      {hideLabel ? <Label htmlFor={htmlFor} className="sr-only">{label}</Label> : info ? (
         <div className="flex items-center gap-1">
           <Label htmlFor={htmlFor}>{label}</Label>
           <InfoTip topic={label}>{info}</InfoTip>

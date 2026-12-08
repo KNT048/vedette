@@ -19,6 +19,8 @@ const ROOTS = ['features', 'components', 'app']
 /** Named exceptions: file, the number of hits it covers, and why the list is not drawn when it has no row. */
 const ALLOWED: { file: string; count: number; why: string }[] = [
   { file: 'features/core/UpdatesSection.tsx', count: 1, why: 'the managed packages come from the running release\'s signed manifest; a build without a release has no such list at all' },
+  { file: 'features/core/ConnectionsSection.tsx', count: 1, why: 'no connection at all: one empty state with its one action (Add connection); the list and its search come with the first connection' },
+  { file: 'features/notify/IncidentsPage.tsx', count: 1, why: 'the Open view with no filter on and nothing open: one calm empty state with the ways out (resolved incidents, kinds left out); any filter or the Resolved view keeps the list and its toolbar' },
   { file: 'features/feeds/ParserEditor.tsx', count: 1, why: 'the preview of one parse: no record is the answer to the test, not an empty list to search' },
 ]
 

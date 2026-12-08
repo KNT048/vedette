@@ -9,11 +9,12 @@ import { cn } from '@/lib/utils'
 // The Preview badge, and the "not in this release" badge with its one line (detail behind ⓘ, #824). A preview module says so with
 // its badge only: how a release is planned is not the customer's business.
 
-/** `short`: the narrow form for the sidebar, where the full words would run over the entry's name; the full words stay in `title`. */
-export function ScopeBadge({ scope, className, short }: { scope: Scope; className?: string; short?: boolean }) {
+/** The chip always says "Not in release" (chips stay short); the full sentence is its hover text. `short` is kept for callers that
+ *  still pass it (the sidebar). */
+export function ScopeBadge({ scope, className }: { scope: Scope; className?: string; short?: boolean }) {
   const { t } = useTranslation()
   if (scope === 'preview') return <Chip tone="accent" className={className}>{t('scope.preview')}</Chip>
-  if (scope === 'leaving') return <Chip tone="warn" className={className} title={short ? t('scope.leaving') : undefined}>{t(short ? 'scope.leavingShort' : 'scope.leaving')}</Chip>
+  if (scope === 'leaving') return <Chip tone="warn" className={className} title={t('scope.leavingLine')}>{t('scope.leavingShort')}</Chip>
   return null
 }
 
@@ -26,7 +27,7 @@ export function ScopeLine({ scope, turnOff, module, className }: { scope: Scope;
     <div className={cn('flex flex-wrap items-center gap-x-1 text-meta text-warn', className)}>
       <span>{t('scope.leavingLine')}</span>
       <InfoTip topic={t('scope.leaving')}>{t('scope.leavingInfo')}</InfoTip>
-      {turnOff ? <Link to={module ? `/settings/modules#module-${module}` : '/settings/modules'} className="text-accent underline-offset-4 hover:underline">{t('scope.turnOff')}</Link> : null}
+      {turnOff ? <Link to={module ? `/settings/modules#module-${module}` : '/settings/modules'} className="link">{t('scope.turnOff')}</Link> : null}
     </div>
   )
 }

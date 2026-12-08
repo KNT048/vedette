@@ -16,22 +16,23 @@ export const GROUPS: ShellGroup[] = ['assets', 'detect', 'assist']
 type Layers = Partial<Record<'under_attack' | 'exploited' | 'public_exploit' | 'critical_edge' | 'update_recommended', number>>
 export type NavSummary = { open?: { by_status?: Layers }; devices?: { affected?: Layers }; incidents?: { open?: number; urgent?: number } | null; stale?: boolean }
 
-/** The badge of one entry: count and the words read after it. `urgent`: work waits for the user (red, and summed on a closed group). */
-export type NavBadge = { count: number; key: string; urgent: boolean }
+/** The badge of one entry: count and the words read after it. `urgent`: work waits for the user (a dot, and summed on a closed
+ *  group); `hot`: something is exploited or under attack (the dot is crimson). */
+export type NavBadge = { count: number; key: string; urgent: boolean; hot?: boolean }
 
 /** The devices with an open finding, the "on N devices" of the Findings screen's By device tab: one count a person can act on, instead
  *  of a sum of findings. Red when one of them is in the first four urgency layers (under attack, exploited, public exploit, critical on
- *  an edge device); "Update recommended" alone can wait. */
+ *  an edge device); "No known exploit" alone can wait. */
 const urgentLayers = (b: Layers) => (b.under_attack ?? 0) + (b.exploited ?? 0) + (b.public_exploit ?? 0) + (b.critical_edge ?? 0)
 const devicesToHandle = (s: NavSummary) => {
   const b = s.devices?.affected
-  return b ? { count: urgentLayers(b) + (b.update_recommended ?? 0), urgent: urgentLayers(b) > 0 } : { count: 0, urgent: false }
+  return b ? { count: urgentLayers(b) + (b.update_recommended ?? 0), urgent: urgentLayers(b) > 0, hot: (b.under_attack ?? 0) + (b.exploited ?? 0) > 0 } : { count: 0, urgent: false, hot: false }
 }
 
 const BADGES: Record<string, (s: NavSummary) => NavBadge | null> = {
-  '/findings': (s) => { const d = devicesToHandle(s); return d.count ? { count: d.count, key: 'layout.badge.findings', urgent: d.urgent } : null },
-  // The open high and critical incidents.
-  '/incidents': (s) => (s.incidents?.urgent ? { count: s.incidents.urgent, key: 'layout.badge.incidents', urgent: true } : null),
+  '/findings': (s) => { const d = devicesToHandle(s); return d.count ? { count: d.count, key: 'layout.badge.findings', urgent: d.urgent, hot: d.hot } : null },
+  // The open high and critical incidents: an attack seen on this network.
+  '/incidents': (s) => (s.incidents?.urgent ? { count: s.incidents.urgent, key: 'layout.badge.incidents', urgent: true, hot: true } : null),
 }
 
 export function badgeOf(to: string, s: NavSummary | undefined): NavBadge | null {

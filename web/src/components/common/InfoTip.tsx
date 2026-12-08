@@ -24,9 +24,9 @@ export function InfoTip({ topic, children, className }: { topic?: string; childr
         // An ⓘ inside a clickable table row (onRowClick) only opens the popover, not the row.
         onClick={(e) => e.stopPropagation()}
         // A 40 px hit area on a phone, 24 px on a large screen (WCAG 2.5.8); -my keeps the height of the heading line.
-        className={cn('-my-2 inline-grid size-10 shrink-0 place-items-center rounded-full align-middle text-muted hover:text-ink data-[state=open]:text-accent sm:-my-1 sm:size-6', className)}
+        className={cn('-my-2 inline-grid size-10 shrink-0 place-items-center rounded-full align-middle text-faint hover:text-ink data-[state=open]:text-accent sm:-my-1 sm:size-6', className)}
       >
-        <Info className="size-4" aria-hidden />
+        <Info className="size-3.5" aria-hidden />
       </Popover.Trigger>
       {/* The hidden copy exists only as the button's description; `hidden` still counts toward the accessible description. <span>: valid inside <legend>/<span> too;
           <p>/<ol> inside a <span> does not make React warn about nesting. Put the InfoTip next to a heading/label, not inside a <p> or <label>. */}
@@ -44,7 +44,7 @@ export function InfoTip({ topic, children, className }: { topic?: string; childr
           collisionPadding={16}
           // z-[60]: above the dialog (z-50) when the ⓘ sits in a dialog. Long content (the Privacy data flow) scrolls inside the popover instead of overflowing the screen.
           // Dark background: the popover has the same background as the dialog below it, so it gets a lighter border and a heavier shadow to show its edge.
-          className="z-[60] grid max-h-[min(28rem,var(--radix-popover-content-available-height))] max-w-[min(22rem,calc(100vw-32px))] gap-2 overflow-y-auto overscroll-contain rounded-lg border border-rule bg-surface px-3 py-2.5 text-meta leading-relaxed text-ink shadow-md [overflow-wrap:anywhere] dark:border-ink/30 dark:shadow-lg dark:shadow-sunken [&_a]:underline"
+          className="z-[60] grid max-h-[min(28rem,var(--radix-popover-content-available-height))] max-w-[min(22rem,calc(100vw-32px))] gap-2 overflow-y-auto overscroll-contain rounded-lg bg-surface px-3.5 py-3 text-meta text-muted shadow-md animate-pop data-[state=closed]:animate-pop-out [overflow-wrap:anywhere] [&_a]:text-accent [&_a]:underline"
         >
           {children}
         </Popover.Content>

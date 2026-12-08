@@ -1,0 +1,43 @@
+import type { ReactNode } from 'react'
+import { cn } from '@/lib/utils'
+import { InfoTip } from './InfoTip'
+
+// The settings page template: each group of settings is a row with its title and one line on the left and its controls on the right
+// (one column on a phone), the rows divided by hairlines. A form of such rows saves through one SaveBar that sticks to the bottom of
+// the view while something changed, so Save is always in reach and never repeated per group.
+
+/** A frame around the groups of one settings form. */
+export function SettingsGroups({ label, children, className }: { label?: string; children: ReactNode; className?: string }) {
+  return <div aria-label={label} className={cn('grid divide-y divide-rule rounded-lg border border-rule bg-surface', className)}>{children}</div>
+}
+
+/** One group: its title, one short line and an optional ⓘ on the left, its controls on the right. `id` is a deep-link target. */
+export function SettingsGroup({ id, title, description, info, aside, children }: {
+  id?: string; title: string; description?: ReactNode; info?: ReactNode; /** A quiet fact under the description (a count, a link). */ aside?: ReactNode; children: ReactNode
+}) {
+  return (
+    <section id={id} aria-labelledby={id ? `${id}-title` : undefined} className="grid scroll-mt-24 gap-4 px-4 py-5 sm:px-5 md:grid-cols-[minmax(0,15rem)_minmax(0,1fr)] md:gap-8">
+      <div className="grid content-start gap-1">
+        <div className="flex items-center gap-1">
+          <h2 id={id ? `${id}-title` : undefined} className="text-sm font-semibold text-ink">{title}</h2>
+          {info ? <InfoTip topic={title}>{info}</InfoTip> : null}
+        </div>
+        {description ? <p className="text-meta text-muted">{description}</p> : null}
+        {aside ? <div className="mt-1 text-meta">{aside}</div> : null}
+      </div>
+      <div className="grid min-w-0 content-start gap-4">{children}</div>
+    </section>
+  )
+}
+
+/** The bar that holds a form's Save: it sticks to the bottom of the view while the form has changes (`dirty`), and sits quietly at
+ *  the end of the form otherwise. `status` says what blocks the save or what changed; `actions` holds Save (and Discard). */
+export function SaveBar({ dirty, status, actions }: { dirty: boolean; status?: ReactNode; actions: ReactNode }) {
+  return (
+    <div className={cn('z-10 -mx-1 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg px-4 py-3 transition-shadow',
+      dirty ? 'sticky bottom-3 border border-transparent bg-surface shadow-md' : 'border border-transparent')}>
+      <div role="status" className="min-w-0 text-meta text-muted">{status}</div>
+      <div className="flex flex-wrap items-center gap-2">{actions}</div>
+    </div>
+  )
+}

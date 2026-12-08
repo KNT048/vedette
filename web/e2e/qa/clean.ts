@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test'
-import { PREVIEW_NAMES, turnOnModules } from '../helpers'
+import { PREVIEW_NAMES, turnOnModules, finishSetup } from '../helpers'
 
 /** Open the app as a new user who picks the sample data. */
 export async function sampleStart(page: Page) {
@@ -22,7 +22,7 @@ export async function finishClean(page: Page) {
   await page.getByRole('button', { name: 'Continue' }).click()
   await page.getByLabel('Setup code', { exact: true }).fill('setup-code-demo') // The code the mock accepts
   await page.getByLabel('Organization name', { exact: true }).fill('Test Company')
-  await page.getByLabel('Administrator name', { exact: true }).fill('Alex Admin')
+  await page.getByLabel('Admin name', { exact: true }).fill('Alex Admin')
   await page.getByLabel('Sign-in email', { exact: true }).fill('admin@testco.example')
   await page.getByLabel('Password', { exact: true }).fill('a-very-long-password-123')
   await page.getByLabel('Repeat password', { exact: true }).fill('a-very-long-password-123')
@@ -30,7 +30,7 @@ export async function finishClean(page: Page) {
   await page.getByRole('textbox', { name: 'Range 1' }).fill('192.168.10.0/24')
   await page.getByRole('button', { name: 'Continue' }).click()
   await page.getByRole('radio', { name: /Mid-size business/ }).click()
-  await page.getByRole('button', { name: 'Finish setup' }).click()
+  await finishSetup(page)
   await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible()
   // A bundle turns on v1 modules only; the specs that start here use the preview modules, so turn them on from their rows
   await turnOnModules(page, PREVIEW_NAMES)

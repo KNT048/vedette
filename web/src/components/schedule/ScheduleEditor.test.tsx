@@ -149,7 +149,7 @@ describe('ScheduleEditor', () => {
     expect(await screen.findByText(/^Paused until /, undefined, T)).toBeInTheDocument()
     await u.click(screen.getByRole('button', { name: 'Resume' }))
     expect(await screen.findByText(/^Next start: /, undefined, T)).toBeInTheDocument()
-    await u.click(screen.getByRole('button', { name: 'Run Outside scan now' }))
+    await u.click(screen.getByRole('button', { name: 'Run now: Outside scan' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Open the run' }, T)) // the toast's own pointer handling needs a real browser
     expect(await screen.findByText('Run page')).toBeInTheDocument()
   })
@@ -160,6 +160,6 @@ describe('ScheduleEditor', () => {
     const change = await screen.findByRole('button', { name: 'Change the schedule of Outside scan' }, T)
     expect(change).toBeDisabled()
     expect(change).toHaveAttribute('title', 'Requires Admin role')
-    expect(screen.getByRole('button', { name: 'Run Outside scan now' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Run now: Outside scan' })).toBeDisabled()
   })
 })

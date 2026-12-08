@@ -2,122 +2,330 @@
 /* Inter 4 as one variable file (weights 100-900 plus optical size: text cuts at 13-14 px, display cuts at page titles), self-hosted. */
 @import "@fontsource-variable/inter/opsz.css";
 @import "@fontsource/jetbrains-mono/400.css";
+@import "@fontsource/jetbrains-mono/500.css";
 
-/* Design tokens — docs/FRONTEND.md §3. One accent colour (deep green), four status colours with a fixed meaning, always paired with text. */
+/* Design tokens: the "Console, lean" system (docs/UI.md §1). Ink-navy surfaces in hairlines, one cyan accent, and colour that
+   carries meaning only: severity dots, the crimson exploited marker, and the four tones (danger, warn, ok, off), always with words.
+   Light and dark are both designed; every text pair reaches WCAG AA (src/app/tokenContrast.test.ts). */
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
-:root {
-  --paper: #f8f9f7; --surface: #ffffff; --sunken: #f1f3f0;
-  --ink: #18211d; --muted: #56615c; --rule: #dfe3df;
-  --accent: #1d5a45; --accent-ink: #ffffff; --accent-soft: #e3eee8;
-  --danger: #b42318; --danger-soft: #fbeae8;
-  --warn: #9a5b06; --warn-soft: #fbf1df;
-  --ok: #3b6b1e; --ok-soft: #ebf3e3;
-  --off: #5a635f; --off-soft: #edf0ee;
-  --focus: #1d5a45;
-  --control: #848e89; /* edge of inputs, selects, textareas, switch off (3:1 on surface, docs/UI.md §1) */
+/* Surfaces, from back to front: paper (the page), side (the sidebar), surface (cards, tables, dialogs), subtle (header rows and
+   section bands inside a surface), sunken (hover and fills), selected (the chosen item). Text: ink, muted (secondary), faint (tertiary).
+   Lines: rule (hairlines), rule-strong (control edges that decorate), control (input edges, 3:1). */
+:root, [data-theme="light"] {
+  --paper: #f6f8fb; --surface: #ffffff; --subtle: #f8fafc; --sunken: #f0f4f9; --selected: #e6eef8; --side: #eef2f7;
+  --ink: #0c1526; --muted: #445169; --faint: #5f6c84;
+  --rule: #e1e7ef; --rule-strong: #cdd6e3; --control: #7b889d;
+  --accent: #06789e; --accent-hover: #066a8b; --accent-ink: #ffffff; --accent-soft: #e7f6fa; --accent-vivid: #0aa5cc;
+  --danger: #c0104f; --danger-soft: #fcf0f4;
+  --exploited: #d9145f; --exploited-deep: #a50d45; --on-exploited: #ffffff; --exploited-line: rgba(217, 20, 95, .28);
+  --warn: #9a5b06; --warn-soft: #fbf3e6; --warn-vivid: #c27c0e;
+  --ok: #0b7a47; --ok-soft: #e9f6ef; --ok-vivid: #12a363;
+  --off: #56627a; --off-soft: #eef1f6;
+  --focus: #0786ad;
+  --sev-critical: #d7263d; --sev-high: #db5c0c; --sev-medium: #c99300; --sev-low: #3c6eb4; --sev-none: #7a869b; --sev-unscored: #b3bdcc;
+  --heat-3: #5b6c87; --heat-4: #97a4ba; --heat-5: #d3dae5;
+  --skel: #ebeff5; --skel-hi: #f6f8fb;
+  --scrim: rgba(10, 18, 34, .32); --topbar: rgba(246, 248, 251, .86);
+  --shadow-pop: 0 0 0 1px #cdd6e3, 0 12px 32px -12px rgba(12, 21, 38, .22);
+  --shadow-float: 0 0 0 1px #cdd6e3, 0 24px 64px -16px rgba(12, 21, 38, .28);
   color-scheme: light;
 }
 [data-theme="dark"] {
-  --paper: #11181b; --surface: #172125; --sunken: #0d1416;
-  --ink: #e3eae7; --muted: #9aa7a2; --rule: #263338;
-  --accent: #6bbe9c; --accent-ink: #0b1712; --accent-soft: #1b3027;
-  --danger: #f2857a; --danger-soft: #3b1d1a;
-  --warn: #e7a748; --warn-soft: #382a16;
-  --ok: #97c977; --ok-soft: #213019;
-  --off: #8e9893; --off-soft: #1f2a2e;
-  --focus: #6bbe9c;
-  --control: #64716c;
+  --paper: #0b1324; --surface: #0e182c; --subtle: #0c1628; --sunken: #13203a; --selected: #172a4b; --side: #08101f;
+  --ink: #e8eef8; --muted: #a3b0c6; --faint: #8492ad;
+  --rule: #1b2942; --rule-strong: #273856; --control: #5c6f95;
+  --accent: #38d4f2; --accent-hover: #72e3f8; --accent-ink: #03222c; --accent-soft: #132f44; --accent-vivid: #38d4f2;
+  --danger: #ff7398; --danger-soft: #2a1d34;
+  --exploited: #f43f6e; --exploited-deep: #e11d5a; --on-exploited: #ffffff; --exploited-line: rgba(244, 63, 110, .36);
+  --warn: #f2b04b; --warn-soft: #292a30; --warn-vivid: #f2b04b;
+  --ok: #3dd68c; --ok-soft: #142f38; --ok-vivid: #3dd68c;
+  --off: #95a2b9; --off-soft: #162238;
+  --focus: #38d4f2;
+  --sev-critical: #ff4d63; --sev-high: #ff8a3d; --sev-medium: #edbe48; --sev-low: #6ea4e6; --sev-none: #7d8ba5; --sev-unscored: #4a5874;
+  --heat-3: #a3b1c8; --heat-4: #64759a; --heat-5: #2e3f61;
+  --skel: #14213a; --skel-hi: #1c2c4a;
+  --scrim: rgba(2, 6, 16, .62); --topbar: rgba(11, 19, 36, .84);
+  --shadow-pop: 0 0 0 1px #273856, 0 16px 40px -12px rgba(0, 0, 0, .6);
+  --shadow-float: 0 0 0 1px #273856, 0 30px 80px -20px rgba(0, 0, 0, .75);
   color-scheme: dark;
 }
-/* Page title (docs/UI.md §1): PageHeader and StandalonePage; no arbitrary tracking in pages. */
-@utility page-title {
-  font-size: var(--text-xl);
-  line-height: var(--text-xl--line-height);
-  font-weight: 600;
-  letter-spacing: -0.01em;
-}
-
-/* The current entry of a nav or link row (docs/UI.md §1): a 3 px accent bar at the leading edge, so the state never rests on the
-   1.2:1 accent-soft fill alone. Sidebar and UnderlineNav (vertical) use it. */
-@utility nav-current {
-  box-shadow: inset 3px 0 0 var(--color-accent);
-}
-
 /* Before JS runs (or when "Follow system" is chosen): follow the machine setting, avoiding a flash of light background. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-  --paper: #11181b; --surface: #172125; --sunken: #0d1416;
-  --ink: #e3eae7; --muted: #9aa7a2; --rule: #263338;
-  --accent: #6bbe9c; --accent-ink: #0b1712; --accent-soft: #1b3027;
-  --danger: #f2857a; --danger-soft: #3b1d1a;
-  --warn: #e7a748; --warn-soft: #382a16;
-  --ok: #97c977; --ok-soft: #213019;
-  --off: #8e9893; --off-soft: #1f2a2e;
-  --focus: #6bbe9c;
-  --control: #64716c;
+  --paper: #0b1324; --surface: #0e182c; --subtle: #0c1628; --sunken: #13203a; --selected: #172a4b; --side: #08101f;
+  --ink: #e8eef8; --muted: #a3b0c6; --faint: #8492ad;
+  --rule: #1b2942; --rule-strong: #273856; --control: #5c6f95;
+  --accent: #38d4f2; --accent-hover: #72e3f8; --accent-ink: #03222c; --accent-soft: #132f44; --accent-vivid: #38d4f2;
+  --danger: #ff7398; --danger-soft: #2a1d34;
+  --exploited: #f43f6e; --exploited-deep: #e11d5a; --on-exploited: #ffffff; --exploited-line: rgba(244, 63, 110, .36);
+  --warn: #f2b04b; --warn-soft: #292a30; --warn-vivid: #f2b04b;
+  --ok: #3dd68c; --ok-soft: #142f38; --ok-vivid: #3dd68c;
+  --off: #95a2b9; --off-soft: #162238;
+  --focus: #38d4f2;
+  --sev-critical: #ff4d63; --sev-high: #ff8a3d; --sev-medium: #edbe48; --sev-low: #6ea4e6; --sev-none: #7d8ba5; --sev-unscored: #4a5874;
+  --heat-3: #a3b1c8; --heat-4: #64759a; --heat-5: #2e3f61;
+  --skel: #14213a; --skel-hi: #1c2c4a;
+  --scrim: rgba(2, 6, 16, .62); --topbar: rgba(11, 19, 36, .84);
+  --shadow-pop: 0 0 0 1px #273856, 0 16px 40px -12px rgba(0, 0, 0, .6);
+  --shadow-float: 0 0 0 1px #273856, 0 30px 80px -20px rgba(0, 0, 0, .75);
   color-scheme: dark;
-}
+  }
 }
 
+/* Page title (PageHeader, StandalonePage). */
+@utility page-title {
+  font-size: var(--text-xl);
+  line-height: var(--text-xl--line-height);
+  font-weight: 620;
+  letter-spacing: -0.02em;
+}
+
+/* The current entry of a nav or link row: a 2 px vivid bar at the leading edge, so the state never rests on the fill alone. */
+@utility nav-current {
+  box-shadow: inset 2px 0 0 var(--accent-vivid);
+}
+
+/* The one link style: accent text, underlined on hover (and always inside running text, by the base rule below). And the one text
+   action: a button that reads like a link ("Show all", "Clear filters"). */
+@utility link {
+  color: var(--accent);
+  /* always underlined, faintly: a link inside a sentence must not rely on colour alone (WCAG 1.4.1); full on hover */
+  text-decoration-line: underline;
+  text-decoration-color: color-mix(in oklab, currentColor 35%, transparent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  border-radius: 3px;
+  &:hover { text-decoration-color: currentColor; }
+}
+@utility link-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--accent);
+  font-size: var(--text-meta);
+  line-height: var(--text-meta--line-height);
+  font-weight: 550;
+  text-underline-offset: 3px;
+  border-radius: 4px;
+  &:hover { text-decoration-line: underline; }
+  &:disabled { opacity: .5; text-decoration-line: none; }
+}
+
+/* Form controls are 16 px on a phone (smaller text makes iOS zoom the page on focus) and the body size from sm. */
+@utility text-input {
+  font-size: 16px;
+  line-height: 20px;
+  @media (width >= 40rem) { font-size: var(--text-sm); line-height: var(--text-sm--line-height); }
+}
+
+/* The chevron of a select, drawn with the theme's colour (a data: SVG could not follow the theme). */
+@utility select-chevron {
+  appearance: none;
+  background-image: linear-gradient(45deg, transparent 50%, var(--faint) 50%), linear-gradient(135deg, var(--faint) 50%, transparent 50%);
+  background-position: calc(100% - 15px) 52%, calc(100% - 10.5px) 52%;
+  background-size: 4.5px 4.5px, 4.5px 4.5px;
+  background-repeat: no-repeat;
+}
+
+/* Skeleton fill that matches the rows it stands in for. */
+@utility skeleton {
+  background: linear-gradient(90deg, var(--skel) 0%, var(--skel-hi) 50%, var(--skel) 100%);
+  background-size: 200% 100%;
+  animation: var(--animate-shimmer);
+}
+
+/* The hairline list (components/common/ListTable.tsx): one grid for the header row, the fix row and the CVE row, so their columns
+   line up: lead (chevron or tree line), main (glyph, title, note), severity, devices, count. A list without the devices column
+   (`data-devices="off"`) folds it to nothing. On a phone each row becomes two lines: the title, then severity, device and count. */
+@layer components {
+  .lt { --lt-cols: 20px minmax(0, 1fr) 124px 196px 52px; }
+  .lt[data-devices='off'] { --lt-cols: 20px minmax(0, 1fr) 124px 0 52px; }
+  @media (width < 80rem) { .lt { --lt-cols: 20px minmax(0, 1fr) 116px 160px 48px; } }
+  .lt-row { display: grid; grid-template-columns: var(--lt-cols); grid-template-areas: 'lead main sev dev num'; align-items: center; column-gap: 16px; width: 100%; padding: 0 16px 0 12px; text-align: left; }
+  .lt-lead { grid-area: lead; position: relative; display: grid; place-items: center; align-self: stretch; }
+  .lt-main { grid-area: main; display: flex; align-items: center; gap: 10px; min-width: 0; white-space: nowrap; overflow: hidden; }
+  .lt-sev { grid-area: sev; display: flex; min-width: 0; }
+  .lt-dev { grid-area: dev; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+  .lt-num { grid-area: num; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .lt-head .lt-main { padding-left: 26px; }
+  /* A fix's title keeps its words; the installed version beside it yields first, and below 72 px wraps onto a clipped second line. */
+  .lt-fix .lt-main { flex-wrap: wrap; height: 20px; align-content: flex-start; }
+  .lt-title { flex: 0 0 auto; max-width: calc(100% - 26px); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lt-fix .lt-note { min-width: 72px; }
+  .lt-note { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lt-device-main { grid-column: 1 / 5; }
+  /* A device's summary row keeps its name, kind, address and urgency; the note (its first fix) yields. The rows it opens sit a step in. */
+  .lt-devrow .lt-main { height: auto; flex-wrap: nowrap; }
+  .lt-devrow .lt-main > :not(.lt-note):not(.lt-title) { flex: none; }
+  .lt-devrow .lt-title { flex: 0 1 auto; min-width: 4rem; }
+  .lt-nest .lt-row { padding-left: 32px; }
+  .lt-nest .lt-more { padding-left: 92px; }
+  .lt-only-narrow { display: none; }
+  /* The CVE rows of an open fix hang from it on a tree line. */
+  .lt-cve .lt-lead::before { content: ''; position: absolute; top: 0; bottom: 0; left: 50%; width: 1px; background: var(--rule-strong); }
+  .lt-cve:not(:has(~ .lt-cve)) .lt-lead::before { bottom: 50%; }
+  /* a list of CVE rows that hang from nothing (search results): no tree line */
+  .lt[data-flat] .lt-cve .lt-lead::before, .lt[data-flat] .lt-cve .lt-lead::after { content: none; }
+  .lt-cve .lt-lead::after { content: ''; position: absolute; left: 50%; top: 50%; width: 7px; height: 1px; background: var(--rule-strong); }
+  @media (width < 48rem) {
+    .lt-head { display: none !important; }
+    .lt-head + * { border-top-width: 0 !important; }
+    .lt-row { grid-template-columns: 16px auto minmax(0, 1fr) auto; grid-template-areas: 'lead main main main' '. sev dev num'; column-gap: 12px; row-gap: 4px; height: auto !important; padding: 10px 14px 10px 10px; }
+    .lt-main { white-space: normal; flex-wrap: wrap; row-gap: 0; align-items: baseline; height: auto !important; }
+    .lt-main > [role='img'] { align-self: flex-start; margin-top: 2px; }
+    .lt-title { white-space: normal; flex: 1 1 0; }
+    .lt-note, .lt-fix .lt-note { flex-basis: 100%; min-width: 0; padding-left: 26px; }
+    .lt-lead { align-self: start; height: 20px; }
+    .lt-cve .lt-lead { align-self: stretch; height: auto; }
+    .lt-cve .lt-lead::after { top: 12px; }
+    .lt-only-narrow { display: inline; }
+    .lt-band { padding-left: 14px !important; }
+    .lt-band-hint { display: none; }
+    .lt-more { padding-left: 36px !important; }
+    .lt-nest .lt-row { padding-left: 22px; }
+    .lt-devrow .lt-main { flex-wrap: wrap; row-gap: 6px; }
+    .lt-devrow .lt-title { flex: 0 1 auto; }
+    .lt-actions { margin-left: 0; flex-basis: 100%; flex-wrap: wrap; }
+    .lt-nest .lt-more { padding-left: 48px !important; }
+    .lt-device { grid-template-areas: none; grid-template-columns: minmax(0, 1fr) auto; padding: 12px 14px 12px 12px; }
+    .lt-device-main { grid-column: 1; grid-row: 1; }
+    .lt-device > .lt-num { grid-area: auto; grid-column: 2; grid-row: 1; align-self: start; color: var(--ink); }
+  }
+}
 
 @theme inline {
   --color-paper: var(--paper);
   --color-surface: var(--surface);
+  --color-subtle: var(--subtle);
   --color-sunken: var(--sunken);
+  --color-selected: var(--selected);
+  --color-side: var(--side);
   --color-ink: var(--ink);
   --color-muted: var(--muted);
+  --color-faint: var(--faint);
   --color-rule: var(--rule);
+  --color-rule-strong: var(--rule-strong);
+  --color-control: var(--control);
   --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
   --color-accent-ink: var(--accent-ink);
   --color-accent-soft: var(--accent-soft);
+  --color-accent-vivid: var(--accent-vivid);
   --color-danger: var(--danger);
   --color-danger-soft: var(--danger-soft);
+  --color-exploited: var(--exploited);
+  --color-exploited-deep: var(--exploited-deep);
+  --color-on-exploited: var(--on-exploited);
+  --color-exploited-line: var(--exploited-line);
   --color-warn: var(--warn);
   --color-warn-soft: var(--warn-soft);
+  --color-warn-vivid: var(--warn-vivid);
   --color-ok: var(--ok);
   --color-ok-soft: var(--ok-soft);
+  --color-ok-vivid: var(--ok-vivid);
   --color-off: var(--off);
   --color-off-soft: var(--off-soft);
   --color-focus: var(--focus);
-  --color-control: var(--control);
+  --color-sev-critical: var(--sev-critical);
+  --color-sev-high: var(--sev-high);
+  --color-sev-medium: var(--sev-medium);
+  --color-sev-low: var(--sev-low);
+  --color-sev-none: var(--sev-none);
+  --color-sev-unscored: var(--sev-unscored);
+  --color-heat-3: var(--heat-3);
+  --color-heat-4: var(--heat-4);
+  --color-heat-5: var(--heat-5);
+  --color-skel: var(--skel);
+  --color-skel-hi: var(--skel-hi);
+  --color-scrim: var(--scrim);
+  --color-topbar: var(--topbar);
   --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
-  /* Open 4, 6 and 9 (told apart from A, 8 and g at 12-13 px) and the single-storey a. Numbers stay tabular where the app asks
-     (tables, counters) through font-variant-numeric, which these settings do not touch. */
+  /* Open 4, 6 and 9 and the single-storey a. Numbers stay tabular where the app asks (tables, counters). */
   --font-sans--font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", monospace;
   /* The sans settings are inherited from body; JetBrains Mono gives cv02-cv11 other glyphs, so a font-mono span turns them off. */
   --font-mono--font-feature-settings: normal;
+  /* Elevation: nothing in the page casts a shadow. Menus and popovers float (md), dialogs and drawers float higher (lg). */
+  --shadow-sm: 0 1px 2px rgba(12, 21, 38, .22);
+  --shadow-md: var(--shadow-pop);
+  --shadow-lg: var(--shadow-float);
 }
 
-/* docs/UI.md §1: six named sizes and no others (text-xs, text-2xl… stop existing); the style guard (src/test/styleGuard.test.ts)
-   refuses hand-typed sizes. sm…xl keep Tailwind's values. */
+/* docs/UI.md §1: one type scale, seven named sizes and no others (text-xs, text-2xl… do not exist); the style guard
+   (src/test/styleGuard.test.ts) refuses hand-typed sizes. 13 px is the body size. */
 @theme {
   --text-*: initial;
-  --text-caption: 12px;
+  --text-caption: 12px;          /* column heads, tags, chips, keys */
   --text-caption--line-height: 16px;
-  --text-meta: 13px;
-  --text-meta--line-height: 20px;
-  --text-sm: 0.875rem;
-  --text-sm--line-height: calc(1.25 / 0.875);
-  --text-base: 1rem;
-  --text-base--line-height: calc(1.5 / 1);
-  --text-lg: 1.125rem;
-  --text-lg--line-height: calc(1.75 / 1.125);
-  --text-xl: 1.25rem;
-  --text-xl--line-height: calc(1.75 / 1.25);
+  --text-meta: 12.5px;           /* secondary lines, hints, row notes */
+  --text-meta--line-height: 18px;
+  --text-sm: 13px;               /* body: rows, controls, paragraphs */
+  --text-sm--line-height: 20px;
+  --text-base: 14px;             /* section headings, emphasised body */
+  --text-base--line-height: 20px;
+  --text-lg: 17px;               /* drawer and dialog leads */
+  --text-lg--line-height: 24px;
+  --text-lg--letter-spacing: -0.014em;
+  --text-xl: 22px;               /* page titles */
+  --text-xl--line-height: 28px;
+  --text-xl--letter-spacing: -0.02em;
+  --text-display: 30px;          /* the headline figure of a page */
+  --text-display--line-height: 36px;
+  --text-display--letter-spacing: -0.028em;
+
+  /* Radius by role: xs 4 (keys, checkboxes), sm 5 (tags, chips), md 7 (buttons, inputs, nav entries), lg 10 (cards, tables,
+     menus), xl 12 (dialogs, drawers), full (dots, avatars). */
+  --radius-xs: 4px;
+  --radius-sm: 5px;
+  --radius-md: 7px;
+  --radius-lg: 10px;
+  --radius-xl: 12px;
+
+  /* Motion (see "Motion" below the theme): one ease-out curve and three durations, fast 120 ms (hover, small state changes, exits),
+     base 180 ms (menus, popovers, fades, height), slow 240 ms (dialogs and sheets, the larger moves). A plain `transition` uses fast. */
+  --ease-out: cubic-bezier(.2, .7, .2, 1);
+  --default-transition-duration: var(--motion-fast);
+  --default-transition-timing-function: var(--ease-out);
+  --animate-shimmer: shimmer 1.4s linear infinite;
+  --animate-pulse-ring: pulse-ring 1.8s var(--ease-out) infinite;
+  --animate-pop: pop var(--motion-base) var(--ease-out);
+  --animate-pop-out: pop-out var(--motion-fast) var(--ease-out) forwards;
+  --animate-fade: fade var(--motion-base) var(--ease-out);
+  --animate-fade-out: fade-out var(--motion-fast) var(--ease-out) forwards;
+  --animate-dialog-in: dialog-in var(--motion-slow) var(--ease-out);
+  --animate-dialog-out: dialog-out var(--motion-fast) var(--ease-out) forwards;
+  --animate-sheet-in: sheet-in var(--motion-slow) var(--ease-out);
+  --animate-sheet-out: sheet-out var(--motion-base) var(--ease-out) forwards;
+  --animate-sheet-left-in: sheet-left-in var(--motion-slow) var(--ease-out);
+  --animate-sheet-left-out: sheet-left-out var(--motion-base) var(--ease-out) forwards;
+  @keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+  @keyframes pulse-ring { from { opacity: .9; transform: scale(1); } to { opacity: 0; transform: scale(1.14); } }
+  /* A menu lifts 4 px towards the side it opens on (Radix sets data-side): down under its trigger, up above it. */
+  @keyframes pop { from { opacity: 0; transform: translateY(var(--lift, -4px)); } }
+  @keyframes pop-out { to { opacity: 0; transform: translateY(var(--lift, -4px)); } }
+  @keyframes fade { from { opacity: 0; } }
+  @keyframes fade-out { to { opacity: 0; } }
+  @keyframes dialog-in { from { opacity: 0; transform: scale(.96); } }
+  @keyframes dialog-out { to { opacity: 0; transform: scale(.98); } }
+  @keyframes sheet-in { from { transform: translateX(calc(100% + 8px)); } }
+  @keyframes sheet-out { to { transform: translateX(calc(100% + 8px)); } }
+  @keyframes sheet-left-in { from { transform: translateX(-100%); } }
+  @keyframes sheet-left-out { to { transform: translateX(-100%); } }
 }
 
 @layer base {
   html { -webkit-text-size-adjust: 100%; }
-  body { background: var(--paper); color: var(--ink); font-family: var(--font-sans); font-size: 14px; line-height: 1.5; -webkit-font-smoothing: antialiased; }
+  body { background: var(--paper); color: var(--ink); font-family: var(--font-sans); font-size: var(--text-sm); line-height: var(--text-sm--line-height); -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
   :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  b, strong { font-weight: 600; }
   ::selection { background: var(--accent-soft); }
   /* No table-wide tabular-nums: Inter's tnum also gives the hyphen a figure width, so names and models in a cell ("NAS-PHOTOS",
      "TS-453D") read with gaps. A numeric column that must line up sets tabular-nums on its own cells (Plan's EPSS, Counter, KPIs). */
   a { color: inherit; text-underline-offset: 3px; }
-  /* A link inside a paragraph / table cell must be recognisable by more than colour (WCAG 1.4.1). */
-  :where(p, li, dd, td, label) a[href] { text-decoration-line: underline; }
+  /* A link inside a paragraph / table cell must be recognisable by more than colour (WCAG 1.4.1). A status badge that is a link
+     is recognisable by its shape, so it keeps none. */
+  :where(p, li, dd, td, label) a[href]:not(:has([data-status], [data-band])) { text-decoration-line: underline; }
 }
 
 /* Print pages (reports/PrintPage.tsx, docs/UI.md §12): only .print-doc is printed, black on white; the sidebar, toolbars and toasts
@@ -147,13 +355,16 @@
   :where(html:has(.print-report), body:has(.print-report)) { margin: 0 !important; padding: 0 !important; background: white !important; }
   .print-report {
     page: report; max-width: none !important; padding: 0 !important; border: 0 !important; border-radius: 0 !important;
-    --paper: #ffffff; --surface: #ffffff; --sunken: #f1f3f0;
-    --ink: #18211d; --muted: #56615c; --rule: #dfe3df;
-    --accent: #1d5a45; --accent-ink: #ffffff; --accent-soft: #e3eee8;
-    --danger: #b42318; --danger-soft: #fbeae8;
-    --warn: #9a5b06; --warn-soft: #fbf1df;
-    --ok: #3b6b1e; --ok-soft: #ebf3e3;
-    --off: #5a635f; --off-soft: #edf0ee;
+    --paper: #ffffff; --surface: #ffffff; --subtle: #f8fafc; --sunken: #f0f4f9;
+    --ink: #0c1526; --muted: #445169; --faint: #5f6c84; --rule: #e1e7ef; --rule-strong: #cdd6e3;
+    --accent: #06789e; --accent-ink: #ffffff; --accent-soft: #e7f6fa; --accent-vivid: #0aa5cc;
+    --danger: #c0104f; --danger-soft: #fcf0f4; --exploited: #d9145f; --exploited-deep: #a50d45;
+    --warn: #9a5b06; --warn-soft: #fbf3e6;
+    --ok: #0b7a47; --ok-soft: #e9f6ef;
+    --off: #56627a; --off-soft: #eef1f6;
+    --sev-critical: #d7263d; --sev-high: #db5c0c; --sev-medium: #c99300; --sev-low: #3c6eb4; --sev-none: #7a869b; --sev-unscored: #b3bdcc;
+    --selected: #e6eef8; --exploited-line: rgba(217, 20, 95, .28); --on-exploited: #ffffff; --warn-vivid: #c27c0e; --ok-vivid: #12a363;
+    --heat-3: #5b6c87; --heat-4: #97a4ba; --heat-5: #d3dae5;
     background: white; color: var(--ink); color-scheme: light;
     print-color-adjust: exact; -webkit-print-color-adjust: exact;
   }
@@ -161,8 +372,47 @@
   .print-report h3, .print-report h4 { break-after: avoid; }
   .print-report tr { break-inside: avoid; }
   .print-report a { text-decoration: none; }
+  /* the hairline list's rows on paper: nothing is cut, a long fix or note wraps */
+  .print-report :is(.lt-title, .lt-note) { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; }
+  .print-report .lt-row { break-inside: avoid; height: auto !important; min-height: 36px; padding-block: 6px; }
+  .print-report .lt-main { height: auto !important; }
+  .print-report .lt-head .lt-num { white-space: nowrap; }
+  .print-report h2, .print-report section > div:first-child { break-after: avoid; }
 }
 
+/* Motion. The tokens: --motion-fast 120 ms, --motion-base 180 ms, --motion-slow 240 ms and --ease-out (in the theme above); in a class,
+   duration-(--motion-base). What moves, and only in answer to the person: a sheet slides in, a dialog scales and fades, a menu or popover
+   fades and lifts, a group opens and closes on its height (Collapse), a figure counts to its new value (CountUp), a toast slides, a
+   skeleton shimmers. Nothing moves on its own except a state that is still going on (a spinner, a progress bar, the shimmer, the
+   under-attack pulse). */
+:root { --motion-fast: 120ms; --motion-base: 180ms; --motion-slow: 240ms; }
+[data-side="top"] { --lift: 4px; }
+[data-side="left"], [data-side="right"] { --lift: 0px; }
+
+/* A figure that counts to its new value when it changes (components/common/CountUp.tsx). The number is a registered integer, so the
+   browser interpolates it; the text a screen reader reads (and a copy takes) is the final value, in the element itself. */
+@property --num { syntax: '<integer>'; inherits: false; initial-value: 0; }
+@utility count-up {
+  transition: --num calc(var(--motion-slow) * 2) var(--ease-out);
+  counter-reset: num var(--num);
+  &::after { content: counter(num) / ""; }
+}
+
+/* Reduce motion (as GitHub and Apple read it): what tells a state keeps moving (spinners, progress bars, the skeleton shimmer), the
+   large moves become a short fade (sheets, dialogs, menus), a group opens at once, figures change at once, and the under-attack ring
+   stops pulsing (the filled marker says it). It no longer stops every animation: that froze "Saving…" and the skeletons. */
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+  :root {
+    --animate-pop: fade var(--motion-fast) var(--ease-out);
+    --animate-pop-out: fade-out var(--motion-fast) var(--ease-out) forwards;
+    --animate-dialog-in: fade var(--motion-fast) var(--ease-out);
+    --animate-dialog-out: fade-out var(--motion-fast) var(--ease-out) forwards;
+    --animate-sheet-in: fade var(--motion-fast) var(--ease-out);
+    --animate-sheet-out: fade-out var(--motion-fast) var(--ease-out) forwards;
+    --animate-sheet-left-in: fade var(--motion-fast) var(--ease-out);
+    --animate-sheet-left-out: fade-out var(--motion-fast) var(--ease-out) forwards;
+    --animate-pulse-ring: none;
+  }
+  html { scroll-behavior: auto; }
+  [data-collapse], .count-up { transition-duration: 0s !important; }
 }

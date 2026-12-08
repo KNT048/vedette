@@ -8,7 +8,7 @@ import { useStatusLabel } from './StatusBadge'
 
 /**
  * Why a finding has its status: every urgency layer that applies, each with its sources, date and link, under the badge.
- * "Exploited in the wild: Rapid7, Mandiant (19 Nov 2026); not yet in CISA KEV · Public exploit available: GitHub, 244 stars
+ * "Exploited: Rapid7, Mandiant (19 Nov 2026); not yet in CISA KEV · Public exploit available: GitHub, 244 stars
  * (18 Nov 2026)". Every date carries its year, as the fix-by day beside it does.
  * Nothing for an update that is only recommended (no layer 1 to 4 applies).
  */
@@ -44,5 +44,5 @@ export function ReasonsLine({ urgency, className }: { urgency: Pick<Urgency, 're
 function Source({ r }: { r: Reason }) {
   const text = r.detail ? `${r.name}, ${r.detail}` : r.name
   if (!r.url) return <>{text}</>
-  return <a href={r.url} target="_blank" rel="noopener noreferrer" className="text-accent underline-offset-4 hover:underline">{text}</a>
+  return <a href={r.url} target="_blank" rel="noopener noreferrer" className="link">{text}</a>
 }

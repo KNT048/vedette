@@ -34,11 +34,11 @@ describe('Logo geometry', () => {
 })
 
 describe('brand placement', () => {
-  it('sign-in: the stacked logo is the one h1, named Vedette', async () => {
+  it('sign-in: the page names its task in the one h1; the logo above it is an image named Vedette', async () => {
     renderApp('/login', { role: null })
     const h1 = await screen.findByRole('heading', { level: 1 })
-    expect(h1).toHaveAccessibleName('Vedette')
-    expect(h1.querySelector('svg')).toHaveAttribute('viewBox', LOGO.stacked.viewBox)
+    expect(h1).toHaveAccessibleName('Sign in')
+    expect(screen.getAllByRole('img', { name: 'Vedette' })[0]!).toHaveAttribute('viewBox', LOGO.horizontal.viewBox)
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
     await expectNoA11yViolations()
   })

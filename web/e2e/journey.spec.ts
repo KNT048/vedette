@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { collectErrors, PREVIEW_NAMES, turnOnModules } from './helpers'
+import { collectErrors, PREVIEW_NAMES, turnOnModules, finishSetup } from './helpers'
 
 // Real-user journey across modules on a clean install (no sample data). Desktop only; the module specs cover phones.
 test.skip(({ isMobile }) => isMobile, 'desktop journey')
@@ -15,7 +15,7 @@ async function cleanInstall(page: Page, lan: string) {
   await page.getByRole('button', { name: 'Continue' }).click()
   await page.getByLabel('Setup code', { exact: true }).fill('setup-code-demo') // The code the mock accepts
   await page.getByLabel('Organization name', { exact: true }).fill('Northwind Trading')
-  await page.getByLabel('Administrator name', { exact: true }).fill('Alex Admin')
+  await page.getByLabel('Admin name', { exact: true }).fill('Alex Admin')
   await page.getByLabel('Sign-in email', { exact: true }).fill('admin@northwind.example')
   await page.getByLabel('Password', { exact: true }).fill('a-very-long-password-123')
   await page.getByLabel('Repeat password', { exact: true }).fill('a-very-long-password-123')
@@ -23,7 +23,7 @@ async function cleanInstall(page: Page, lan: string) {
   await page.getByRole('textbox', { name: 'Range 1' }).fill(lan)
   await page.getByRole('button', { name: 'Continue' }).click()
   await page.getByRole('radio', { name: /Mid-size business/ }).click()
-  await page.getByRole('button', { name: 'Finish setup' }).click()
+  await finishSetup(page)
   // The setup page has its own heading: wait until the app lands on Home, after the scope is saved
   await expect(page).toHaveURL(/\/$/)
   await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible()
@@ -101,7 +101,7 @@ test('add devices from the catalog', async ({ page }) => {
   const findingUrl = page.url()
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
   await shot(page, '13-finding')
-  await expect(page.getByRole('button', { name: 'Ask my AI', exact: true })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Ask AI', exact: true })).toBeDisabled()
   await expect(page.getByText('The AI assistant is off, or no AI profile is assigned to this job.').first()).toBeVisible()
   await page.goto('/settings/ai')
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
@@ -127,11 +127,11 @@ test('add devices from the catalog', async ({ page }) => {
   await expect(page.getByRole('combobox', { name: 'Primary profile for Explain findings' })).toHaveValue(/.+/)
   await shot(page, '16-ai-routing')
   await page.goto(findingUrl)
-  const ask = page.getByRole('button', { name: 'Ask my AI', exact: true })
+  const ask = page.getByRole('button', { name: 'Ask AI', exact: true })
   await expect(ask).toBeEnabled()
   await ask.click()
   await expect(page.getByText(/Model llama-4-70b \(Company LLM gateway\)/)).toBeVisible()
-  await expect(page.getByText('AI-generated, needs human review').first()).toBeVisible()
+  await expect(page.getByText('AI-generated · review before use').first()).toBeVisible()
   await shot(page, '17-finding-ai')
   expect(errors).toEqual([])
 })

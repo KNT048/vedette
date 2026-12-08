@@ -12,8 +12,11 @@ const wrap = (C: ComponentType<Record<string, unknown>>): ComponentType<Record<s
 
 export const feature: Feature = {
   id: 'ai',
-  routes: [{ path: 'assistant', lazy: () => import('./AssistantPage').then((m) => ({ Component: m.default })) }],
+  routes: [
+    { path: 'assistant', lazy: () => import('./AssistantPage').then((m) => ({ Component: m.default })) },
+    { path: 'assistant/usage', lazy: () => import('./UsagePage').then((m) => ({ Component: m.default })) },
+  ],
   nav: [{ to: '/assistant', label: 'common:shell.assistant', icon: Bot, module: 'ai', group: 'assist', order: 10 }],
-  settings: [{ id: 'ai', label: 'common:shell.aiSettings', module: 'ai', minRole: 'admin', order: 40, element: <Suspense fallback={<Loading />}><AiSettings /></Suspense> }],
+  settings: [{ id: 'ai', label: 'common:shell.aiSettings', group: 'integrations', module: 'ai', minRole: 'admin', order: 10, element: <Suspense fallback={<Loading />}><AiSettings /></Suspense> }],
   slots: { 'cve.panels': wrap(CvePanels), 'logs.panels': wrap(LogsPanel) },
 }

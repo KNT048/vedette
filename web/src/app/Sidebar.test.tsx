@@ -12,7 +12,7 @@ import { modulesStore } from '@/mocks/stores'
 
 const mainNav = () => screen.findByRole('navigation', { name: 'Main navigation' })
 const off = (...ids: string[]) => modulesStore.update((l) => l.map((m) => (ids.includes(m.id) ? { ...m, enabled: false } : m)))
-// A nav link's name, its count badge allowed after it ("Incidents 2 high or critical open"): the mock box answers GET /findings/overview.
+// A nav link's name, its count badge allowed after it ("Incidents 2 high or critical"): the mock box answers GET /findings/overview.
 const named = (label: string) => new RegExp(`^${label}( \\d+ .+)?$`)
 const region = (button: HTMLElement) => document.getElementById(button.getAttribute('aria-controls')!)!
 
@@ -29,7 +29,7 @@ describe('sidebar groups (docs/UI.md §2)', () => {
     expect(assets).toHaveAttribute('aria-expanded', 'true') // holds /devices: open, and its header does nothing
     expect(assets).toHaveAttribute('aria-disabled', 'true')
     expect(region(assets)).not.toHaveAttribute('hidden')
-    const detect = nav.getByRole('button', { name: 'Intrusion detection' })
+    const detect = nav.getByRole('button', { name: 'Detect' })
     expect(detect).toHaveAttribute('aria-expanded', 'false')
     expect(region(detect)).toHaveAttribute('hidden')
     await expectNoA11yViolations()
@@ -65,12 +65,12 @@ describe('sidebar groups (docs/UI.md §2)', () => {
     const u = userEvent.setup()
     const first = renderApp('/')
     const nav = within(await mainNav())
-    await u.click(await nav.findByRole('button', { name: 'Intrusion detection' }))
-    expect(nav.getByRole('button', { name: 'Intrusion detection' })).toHaveAttribute('aria-expanded', 'true')
+    await u.click(await nav.findByRole('button', { name: 'Detect' }))
+    expect(nav.getByRole('button', { name: 'Detect' })).toHaveAttribute('aria-expanded', 'true')
     first.unmount()
     renderApp('/')
     const again = within(await mainNav())
-    expect(await again.findByRole('button', { name: 'Intrusion detection' })).toHaveAttribute('aria-expanded', 'true')
+    expect(await again.findByRole('button', { name: 'Detect' })).toHaveAttribute('aria-expanded', 'true')
     expect(again.getByRole('button', { name: 'Assets' })).toHaveAttribute('aria-expanded', 'false')
   })
 
@@ -79,11 +79,38 @@ describe('sidebar groups (docs/UI.md §2)', () => {
     renderApp('/')
     const nav = within(await mainNav())
     // While the module list loads every entry shows; wait for the box's own list.
-    await waitFor(() => expect(nav.queryByRole('button', { name: /Intrusion detection/ })).toBeNull())
+    await waitFor(() => expect(nav.queryByRole('button', { name: /Detect/ })).toBeNull())
     expect(nav.getByRole('link', { name: named('Incidents') })).toBeInTheDocument()
-    expect(nav.getByRole('link', { name: 'Lookup' })).toBeInTheDocument()
-    expect(nav.queryByRole('button', { name: /Assistant and reports/ })).toBeNull()
-    expect(nav.getByRole('button', { name: 'Assets' })).toBeInTheDocument() // Devices + External exposure
+    // Search is not a sidebar entry: the top bar's search (⌘K) leads to it on every page, for every role
+    expect(nav.queryByRole('link', { name: 'Search' })).toBeNull()
+    expect(screen.getByRole('search', { name: 'Search this box' })).toBeInTheDocument()
+    expect(nav.queryByRole('button', { name: /AI and reports/ })).toBeNull()
+    expect(nav.getByRole('button', { name: 'Assets' })).toBeInTheDocument() // Devices + External exposure + Scans
+  })
+})
+
+describe('Scans in the main menu (it was Settings › Scanning)', () => {
+  it('Scans sits in Assets after External exposure, opens /scans titled Scans; a run opened from it keeps it lit and leads back', async () => {
+    renderApp('/scans')
+    const nav = within(await mainNav())
+    const assets = await nav.findByRole('group', { name: 'Assets' })
+    expect(within(assets).getAllByRole('link').map((a) => a.textContent)).toEqual(['Devices', 'External exposure', 'Scans'])
+    expect(within(assets).getByRole('link', { name: 'Scans' })).toHaveAttribute('aria-current', 'page')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Scans' })).toBeInTheDocument()
+    await waitFor(() => expect(document.title).toBe('Scans | Vedette'))
+    expect(screen.getByRole('tab', { name: 'Scan policy' })).toBeInTheDocument()
+  })
+
+  it('the settings search still finds it and opens it in the main menu; the settings list does not show it otherwise', async () => {
+    const u = userEvent.setup()
+    renderApp('/settings/general')
+    const settings = await screen.findByRole('navigation', { name: 'Settings sections' })
+    expect(within(settings).queryByRole('link', { name: /^Scans/ })).toBeNull()
+    await u.type(screen.getByRole('searchbox', { name: 'Search settings' }), 'scan window')
+    const link = await within(settings).findByRole('link', { name: 'Scans (opens in the main menu)' })
+    expect(link).toHaveAttribute('href', '/scans')
+    await u.click(link)
+    expect(await screen.findByRole('heading', { level: 1, name: 'Scans' })).toBeInTheDocument()
   })
 })
 
@@ -92,7 +119,7 @@ describe('badges from the one overview read', () => {
     server.use(http.get(`${API}/findings/overview`, () => HttpResponse.json({ open: { findings: 9, by_status: { under_attack: 0, exploited: 2, public_exploit: 1, critical_edge: 0, update_recommended: 6 } }, devices: { total: 30, not_added: 15, by_status: { under_attack: 0, exploited: 2, public_exploit: 1, critical_edge: 0, update_recommended: 6, possible: 0 }, affected: { under_attack: 0, exploited: 2, public_exploit: 1, critical_edge: 0, update_recommended: 6 } }, input: 0, possible: { possible: 0, proposals: 0, unchecked: 0, settled: 0 }, first: [], trend: [], trend_start: '2026-10-18', held: [], generated_at: '2026-11-16T00:00:00Z', incidents: { open: 4, urgent: 2 }, alerts: null })))
     renderApp('/')
     const nav = within(await mainNav())
-    expect(await nav.findByRole('link', { name: 'Findings 9 devices to handle' }, { timeout: 3000 })).toBeInTheDocument() // devices with an open finding (2 + 1 + 6), not a sum of findings
+    expect(await nav.findByRole('link', { name: 'Findings 9 devices need action' }, { timeout: 3000 })).toBeInTheDocument() // devices with an open finding (2 + 1 + 6), not a sum of findings
     const assets = nav.getByRole('button', { name: 'Assets' }) // no count and no "waiting" words: pending devices are not an alarm
     expect(assets).toHaveAttribute('aria-expanded', 'false')
     await userEvent.setup().click(assets)
@@ -101,7 +128,7 @@ describe('badges from the one overview read', () => {
     // WCAG 2.5.3: every name starts with its visible text (axe's label-content-name-mismatch, off by default, is turned on here).
     const r = await axe.run(await mainNav(), { runOnly: ['label-content-name-mismatch'] })
     expect(r.violations.map((v) => v.nodes.map((n) => n.target.join(' ')).join(', '))).toEqual([])
-    expect(nav.getByRole('link', { name: /^Incidents/ })).toHaveAccessibleName('Incidents 2 high or critical open')
+    expect(nav.getByRole('link', { name: /^Incidents/ })).toHaveAccessibleName('Incidents 2 high or critical')
   })
 })
 
@@ -118,9 +145,9 @@ describe('badges while the box counts newer findings', () => {
       }))
       renderApp('/incidents')
       const nav = within(await mainNav())
-      expect(await nav.findByRole('link', { name: 'Findings 3 devices to handle' })).toBeInTheDocument()
+      expect(await nav.findByRole('link', { name: 'Findings 3 devices need action' })).toBeInTheDocument()
       await vi.advanceTimersByTimeAsync(3_000)
-      expect(await nav.findByRole('link', { name: 'Findings 2 devices to handle' })).toBeInTheDocument()
+      expect(await nav.findByRole('link', { name: 'Findings 2 devices need action' })).toBeInTheDocument()
       const asked = calls
       await vi.advanceTimersByTimeAsync(30_000) // fresh now: back to once a minute
       expect(calls).toBe(asked)

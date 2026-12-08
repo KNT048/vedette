@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { ChevronRight } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { fmtNumber } from '@/lib/format'
 
@@ -16,8 +17,6 @@ export function AiBlock({ children, model, tokens, origin = 'customer', citation
         <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-muted">
           <span className="font-medium text-ink">{t('ai.label')}</span>
           <span>{origin === 'customer' ? t('ai.originCustomer') : t('ai.originProject')}</span>
-          {model ? <span>{t('ai.model', { model })}</span> : null}
-          {tokens ? <span>{t('ai.tokens', { input: fmtNumber(tokens.input), output: fmtNumber(tokens.output) })}</span> : null}
         </div>
       )}
       <div className="grid gap-3 text-sm leading-relaxed">{children}</div>
@@ -32,6 +31,18 @@ export function AiBlock({ children, model, tokens, origin = 'customer', citation
         ) : (
           <div className="mt-3 border-t border-rule pt-2 text-caption text-warn">{t('ai.noSources')}</div>
         )
+      ) : null}
+      {/* the model and its tokens are internal detail: folded under the answer, never in the header */}
+      {model || tokens ? (
+        <details className="group mt-3 text-caption text-muted">
+          <summary className="w-fit cursor-pointer list-none text-faint hover:text-ink [&::-webkit-details-marker]:hidden">
+            <span className="inline-flex items-center gap-1"><ChevronRight aria-hidden className="size-3.5 transition-transform duration-(--motion-fast) group-open:rotate-90" />{t('ai.how')}</span>
+          </summary>
+          <p className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1">
+            {model ? <span>{t('ai.model', { model })}</span> : null}
+            {tokens ? <span>{t('ai.tokens', { input: fmtNumber(tokens.input), output: fmtNumber(tokens.output) })}</span> : null}
+          </p>
+        </details>
       ) : null}
     </div>
   )

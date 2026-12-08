@@ -7,7 +7,7 @@ import { useSetup } from './RequireSession'
 import { Button } from '@/components/ui/button'
 import { Field, Input } from '@/components/ui/input'
 import { StandalonePage } from '@/components/common/StandalonePage'
-import { Card } from '@/components/common/Card'
+import { Crosshair, KeyRound, Radar, ShieldCheck, Wrench } from 'lucide-react'
 import { Notice } from '@/components/common/PageHeader'
 import { useAuthOptions } from '@/features/core/api'
 import { PreviewCode } from '@/features/core/parts'
@@ -48,6 +48,8 @@ export default function LoginPage() {
 
   async function submit(e: FormEvent) {
     e.preventDefault()
+    // An empty field is said on the form, not by a faded button
+    if (!email.trim() || !password || (needCode && !code.trim())) { setError(t(needCode ? 'core:login.needCode' : 'core:login.needBoth')); return }
     setWait('signIn')
     setError(null)
     try {
@@ -104,35 +106,77 @@ export default function LoginPage() {
   }
 
   return (
-    <StandalonePage subtitle={t('login.subtitle')} footer={mock ? t('login.demoHint') : undefined}>
-      <Card>
-          {afterNote ? <Notice tone="accent" role="status" className="mb-4" title={afterNote} /> : null}
-          <form onSubmit={(e) => void submit(e)} className="grid gap-4" noValidate>
-            <Field label={t('login.email')} htmlFor="email">
-              <Input id="email" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} aria-invalid={!!error} />
+    <StandalonePage title={t('login.title')} subtitle={t('login.lead')} aside={<Promise />} asideFoot={t('login.foot')}
+      footer={mock ? <p className="rounded-md bg-sunken px-3 py-2">{t('login.demoHint')}</p> : undefined}>
+      {afterNote ? <Notice tone="accent" role="status" className="mb-0" title={afterNote} /> : null}
+      <form onSubmit={(e) => void submit(e)} className="grid gap-4" noValidate>
+        {needCode ? (
+          // The second step: the password was right, now the code. Email and password stay in the form (sent again with the code).
+          <div className="grid gap-4">
+            <div className="flex items-start gap-3 rounded-lg border border-rule bg-surface p-3.5">
+              <span className="grid size-8 shrink-0 place-items-center rounded-md bg-accent-soft text-accent [&_svg]:size-4"><ShieldCheck aria-hidden /></span>
+              <div className="grid gap-0.5">
+                <p className="text-sm font-medium">{t('core:login.codeTitle')}</p>
+                <p className="text-meta text-muted">{second.method === 'email' ? t('core:login.codeHintEmail', { to: second.sentTo }) : t('core:login.codeHint')}</p>
+              </div>
+            </div>
+            <Field label={t('core:login.code')} htmlFor="code" error={error ?? undefined}>
+              <Input id="code" inputMode="numeric" autoComplete="one-time-code" autoFocus maxLength={7} value={code} onChange={(e) => setCode(e.target.value)} aria-invalid={!!error}
+                className="h-11 text-center font-mono text-lg tracking-widest sm:h-11" />
             </Field>
-            <Field label={t('login.password')} htmlFor="password" error={needCode ? undefined : (error ?? undefined)}>
-              <Input id="password" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} aria-invalid={!!error && !needCode} aria-describedby={error && !needCode ? 'password-error' : undefined} />
-            </Field>
-            {needCode ? (
+            {second.method === 'email' ? (
               <>
-                <Field label={t('core:login.code')} hint={second.method === 'email' ? t('core:login.codeHintEmail', { to: second.sentTo }) : t('core:login.codeHint')} htmlFor="code" error={error ?? undefined}>
-                  <Input id="code" inputMode="numeric" autoComplete="one-time-code" autoFocus maxLength={7} value={code} onChange={(e) => setCode(e.target.value)} aria-invalid={!!error} />
-                </Field>
-                {second.method === 'email' ? (
-                  <>
-                    <PreviewCode code={second.preview} />
-                    {second.resent ? <p role="status" className="text-meta">{t('core:login.resent', { to: second.sentTo })}</p> : null}
-                    <Button disabled={busy || cooldown.left > 0} busy={wait === 'resend'} busyLabel={t('busy.sending')} onClick={() => void resend()}>{cooldown.left > 0 ? t('core:login.resendIn', { s: cooldown.left }) : t('core:login.resend')}</Button>
-                  </>
-                ) : null}
+                <PreviewCode code={second.preview} />
+                {second.resent ? <p role="status" className="text-meta">{t('core:login.resent', { to: second.sentTo })}</p> : null}
               </>
             ) : null}
-            <Button type="submit" variant="primary" disabled={busy || !email || !password || (needCode && !code)} busy={wait === 'signIn'} busyLabel={t('busy.signingIn')}>{t('login.signIn')}</Button>
-            {sso ? <Button onClick={() => void signInSso()} disabled={busy} busy={wait === 'sso'} busyLabel={t('core:login.ssoStarting')}>{t('core:login.sso')}</Button> : null}
-            {ssoError ? <p role="alert" className="text-meta text-danger">{ssoError}</p> : null}
-          </form>
-      </Card>
+          </div>
+        ) : (
+          <>
+            <Field label={t('login.email')} htmlFor="email">
+              <Input id="email" type="email" autoComplete="username" required autoFocus value={email} onChange={(e) => setEmail(e.target.value)} aria-invalid={!!error} className="h-10 sm:h-10" />
+            </Field>
+            <Field label={t('login.password')} htmlFor="password" error={error ?? undefined}>
+              <Input id="password" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} aria-invalid={!!error} aria-describedby={error ? 'password-error' : undefined} className="h-10 sm:h-10" />
+            </Field>
+          </>
+        )}
+        <Button type="submit" variant="primary" size="lg" disabled={busy} busy={wait === 'signIn'} busyLabel={t('busy.signingIn')}>{needCode ? t('core:login.verify') : t('login.signIn')}</Button>
+        {needCode && second.method === 'email' ? (
+          <Button variant="ghost" disabled={busy || cooldown.left > 0} busy={wait === 'resend'} busyLabel={t('busy.sending')} onClick={() => void resend()}>{cooldown.left > 0 ? t('core:login.resendIn', { s: cooldown.left }) : t('core:login.resend')}</Button>
+        ) : null}
+        {needCode ? <button type="button" className="link-action justify-self-center text-meta" onClick={() => { setNeedCode(false); setCode(''); setError(null) }}>{t('core:login.back')}</button> : null}
+        {sso && !needCode ? (
+          <>
+            <div className="flex items-center gap-3 text-caption text-faint" aria-hidden><span className="h-px flex-1 bg-rule" />{t('core:login.or')}<span className="h-px flex-1 bg-rule" /></div>
+            <Button size="lg" onClick={() => void signInSso()} disabled={busy} busy={wait === 'sso'} busyLabel={t('core:login.ssoStarting')}><KeyRound />{t('core:login.sso')}</Button>
+          </>
+        ) : null}
+        {ssoError ? <p role="alert" className="text-meta text-danger">{ssoError}</p> : null}
+      </form>
     </StandalonePage>
+  )
+}
+
+/** The brand panel of the sign-in pages: what Vedette does, in three lines. */
+export function Promise() {
+  const { t } = useTranslation()
+  const lines = [
+    { icon: Radar, key: 'early' },
+    { icon: Crosshair, key: 'exactly' },
+    { icon: Wrench, key: 'todo' },
+  ] as const
+  return (
+    <div className="grid content-center gap-8 pt-24">
+      <p className="max-w-sm text-display font-semibold text-balance text-ink">{t('login.subtitle')}</p>
+      <ul className="grid gap-5">
+        {lines.map(({ icon: I, key }) => (
+          <li key={key} className="flex items-start gap-3">
+            <span className="grid size-8 shrink-0 place-items-center rounded-md bg-accent-soft text-accent [&_svg]:size-4"><I aria-hidden /></span>
+            <span className="grid gap-0.5"><span className="text-sm font-medium text-ink">{t(`login.promise.${key}.title`)}</span><span className="text-meta text-muted">{t(`login.promise.${key}.body`)}</span></span>
+          </li>
+        ))}
+      </ul>
+    </div>
   )
 }

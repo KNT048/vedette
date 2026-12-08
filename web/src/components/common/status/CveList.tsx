@@ -9,7 +9,7 @@ import { SeverityBadge } from './SeverityBadge'
 import { StatusBadge } from './StatusBadge'
 import { asSeverity, BANDS, severityRank, type Band, type SeverityValue } from './severity'
 
-/** One CVE of a list. `severity` undefined: the list has no severity data; null: the CVE is not scored yet. `to` defaults to the
+/** One CVE of a list. `severity` undefined: the list has no severity data; null: the CVE is no score. `to` defaults to the
  *  CVE page; a finding's list links to the finding. `urgency` and `verification` (a finding's row): its status lines, drawn under
  *  the row in `rows` mode with its status, as on the finding's page. */
 export type CveItem = {
@@ -53,12 +53,12 @@ export function CveList({ items, label, rows = false, showStatus = false, action
   const hiddenBands = [...new Set(hidden.map((i) => asSeverity(i.severity)?.band))].filter((b): b is Band => !!b)
   return (
     <div className={cn('grid gap-1', className)}>
-      {counts ? <p className="text-meta text-muted">{counts}</p> : null}
+      {counts ? <p className="text-meta text-faint tabular-nums">{counts}</p> : null}
       {shown.length ? <ul ref={list} aria-label={label} className={rows ? 'grid gap-1' : 'flex flex-wrap gap-x-3 gap-y-1'}>
         {shown.map((i) => (
           <li key={`${i.cve}-${i.id ?? ''}`} className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <Link to={i.to ?? `/cve/${encodeURIComponent(i.cve)}`} onClick={(e: MouseEvent) => e.stopPropagation()}
-              className="whitespace-nowrap text-meta text-accent underline-offset-4 hover:underline">{i.cve}</Link>
+              className="link whitespace-nowrap font-mono text-caption">{i.cve}</Link>
             {i.severity !== undefined ? <SeverityBadge severity={i.severity} compact /> : null}
             {showStatus && i.status ? <StatusBadge code={i.status} /> : null}
             {action ? action(i) : null}
@@ -70,7 +70,7 @@ export function CveList({ items, label, rows = false, showStatus = false, action
       </ul> : null}
       {!all && hidden.length ? (
         <button type="button" onClick={(e) => { e.stopPropagation(); setOpen((o) => !o) }} aria-expanded={open}
-          className="w-fit text-meta font-medium text-accent underline-offset-4 hover:underline">
+          className="link-action w-fit">
           {open ? t('cveList.fewer')
             : !first.length ? t('cveList.show', { count: hidden.length })
             : hiddenBands.length ? t('cveList.more', { count: hidden.length, bands: hiddenBands.map((b) => t(`severity.${b}`)).join('/') })
@@ -81,7 +81,7 @@ export function CveList({ items, label, rows = false, showStatus = false, action
   )
 }
 
-/** "2 Critical · 18 High · 5 Medium · 1 not scored yet" */
+/** "2 Critical · 18 High · 5 Medium · 1 no score" */
 function countLine(t: ReturnType<typeof useTranslation>['t'], items: CveItem[]) {
   const by = new Map<Band | 'unscored', number>()
   for (const i of items) {

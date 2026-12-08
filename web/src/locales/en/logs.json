@@ -10,7 +10,11 @@
     "fresh_one": "{{count}} new log type",
     "fresh_other": "{{count}} new log types",
     "spikes_one": "{{count}} spike",
-    "spikes_other": "{{count}} spikes"
+    "spikes_other": "{{count}} spikes",
+    "range": {
+      "24h": "in 24 hours",
+      "7d": "in 7 days"
+    }
   },
   "titleQuiet": "Today: logs look normal, nothing new compared with the last 7 days.",
   "titleLearning": "Learning what is normal: {{n}} of {{days}} days of logs so far.",
@@ -58,13 +62,17 @@
     "emptyTitle": "No log sources yet",
     "emptyBody": "Add the first device or program that sends logs.",
     "emptyBodyInfo": "Such as a firewall, NAS, Windows server or web server. Vedette then shows the exact settings to enter on it.",
-    "descriptionNoIp": "Box address unknown: add your LAN range first (Settings, Scanning, Safety).",
+    "descriptionNoIp": "Box address unknown: add your LAN range first (Scans, Scan policy).",
     "noIpReason": "The box takes its address from your LAN range.",
-    "noIpLink": "Add the LAN range in Settings, Scanning, Safety",
-    "noIpAskAdmin": "Ask an administrator to add the LAN range in Settings, Scanning, Safety.",
+    "noIpLink": "Add the LAN range in Scans, Scan policy",
+    "noIpAskAdmin": "Ask an admin to add the LAN range in Scans, Scan policy.",
     "descriptionNoIpInfo": "Devices that send syslog to the box. The box only accepts logs from the IPs declared here.",
     "descriptionNoIpLan": "Point devices at the address of the machine that runs Vedette.",
-    "descriptionNoIpLanInfo": "Devices that send syslog to the box. The box cannot see its own address in your LAN range {{lan}}, as when it runs in a container: point devices at the address of the machine that runs Vedette, the one you open this page on. The box only accepts logs from the IPs declared here."
+    "descriptionNoIpLanInfo": "Devices that send syslog to the box. The box cannot see its own address in your LAN range {{lan}}, as when it runs in a container: point devices at the address of the machine that runs Vedette, the one you open this page on. The box only accepts logs from the IPs declared here.",
+    "summary_one": "{{count}} of {{total}} sending · {{lines}} lines per hour",
+    "summary_other": "{{count}} of {{total}} sending · {{lines}} lines per hour",
+    "button": "Sources {{sending}}/{{total}}",
+    "check": "Check log sources"
   },
   "unknown": {
     "title": "Syslog from an address that is not a source",
@@ -136,7 +144,7 @@
     "stored": "Stored only",
     "logins": "Stored, logins read",
     "noIp": "The box address is not known yet. Add your LAN range first.",
-    "noIpInfo": "Add it under Settings, Scanning, Safety. Until then the settings below show {{placeholder}} where the box address goes.",
+    "noIpInfo": "Add it under Scans, Scan policy. Until then the settings below show {{placeholder}} where the box address goes.",
     "noIpLan": "Use the address of the machine that runs Vedette.",
     "noIpLanInfo": "The box cannot see its own address in your LAN range {{lan}}, as when it runs in a container. Use the address of the machine that runs Vedette, the one you open this page on: the settings below show {{placeholder}} where it goes.",
     "tlsTrust": "Over TLS the device must trust the box certificate.",
@@ -178,12 +186,12 @@
       "blockedHint": "The device that sent this log blocked the connection: the line records an attempt. A device that tries to reach a listed address may still be infected.",
       "empty": "None of your devices connected to a listed bad address in the last 24 hours.",
       "empty7d": "None of your devices connected to a listed bad address in the last 7 days.",
-      "emptyFeedsOff": "The Feeds module is off, so no connection can be matched.",
-      "feedsOffReason": "Turn on Feeds to match connections against threat feeds.",
+      "emptyFeedsOff": "The Threat data module is off, so no connection can be matched.",
+      "feedsOffReason": "Turn on Threat data to match connections against IOC feeds.",
       "openModules": "Open Settings, Modules",
-      "openFeeds": "Open Settings, Feeds",
+      "openFeeds": "Open Settings, Threat data",
       "emptyNoIoc": "No switched-on threat feed lists any IP address or domain yet, so no connection can be matched.",
-      "emptyNoIocAction": "Switch on an IOC feed under Feeds, or wait for its first download.",
+      "emptyNoIocAction": "Switch on an IOC feed under Threat data, or wait for its first download.",
       "via": {
         "span_dns": "SPAN: DNS query",
         "span_sni": "SPAN: TLS server name",
@@ -192,7 +200,8 @@
         "syslog": "Syslog from {{name}}"
       },
       "note": "SPAN rows come from metadata only: the box keeps names, addresses and counts, never the content of traffic. Set up a mirror port in Settings → Box network (on a container-only install, under Sensor in Devices → Sensor and agents).",
-      "noteKept": "SPAN rows come from metadata only: the box keeps names, addresses and counts, never the content of traffic."
+      "noteKept": "SPAN rows come from metadata only: the box keeps names, addresses and counts, never the content of traffic.",
+      "credits": "Feed data: {{credits}}."
     },
     "new": {
       "title": "New compared with {{days}} days ago",
@@ -273,7 +282,9 @@
     "shortenTitle": "Keep logs for {{n}} days only?",
     "shortenBody": "Log lines older than {{n}} days will be deleted at the next cleanup (within about an hour) and cannot be restored.",
     "shortenConfirm": "Delete older lines",
-    "saved": "Log retention saved."
+    "saved": "Log retention saved.",
+    "button_one": "Kept {{count}} day",
+    "button_other": "Kept {{count}} days"
   },
   "storage": {
     "label": "Storage limit",
@@ -300,7 +311,7 @@
     "title": "Storage limit for logs",
     "description": "For all log sources together. {{free}} free on the disk.",
     "descriptionNoDisk": "For all log sources together.",
-    "info": "When the logs take more disk space than the limit, the oldest lines are deleted until they use 90% of it. Whatever you choose, the box always keeps some disk space free: past that point the oldest lines are deleted too, and administrators get one alert.",
+    "info": "When the logs take more disk space than the limit, the oldest lines are deleted until they use 90% of it. Whatever you choose, the box always keeps some disk space free: past that point the oldest lines are deleted too, and admins get one alert.",
     "estimate_one": "About {{count}} day at the current rate",
     "estimate_other": "About {{count}} days at the current rate",
     "estimateUnderADay": "Less than a day at the current rate",
@@ -310,8 +321,8 @@
     "custom": "Custom",
     "customLabel": "Custom storage limit in GB",
     "customError": "Enter a whole number of GB from 1 to 100,000.",
-    "noneHint": "Logs grow until the disk has {{floor}} left, then the oldest are deleted and administrators get one alert.",
-    "noneHintNoDisk": "Logs grow until the disk is nearly full, then the oldest are deleted and administrators get one alert.",
+    "noneHint": "Logs grow until the disk has {{floor}} left, then the oldest are deleted and admins get one alert.",
+    "noneHintNoDisk": "Logs grow until the disk is nearly full, then the oldest are deleted and admins get one alert.",
     "deleteWarning": "About {{size}} of the oldest logs will be deleted.",
     "save": "Save",
     "saveDelete": "Save and delete old logs",
@@ -361,7 +372,7 @@
     "testOk": "Test sent successfully.",
     "lastOk": "Test at {{time}}: success. {{detail}}",
     "lastFail": "Test at {{time}}: failed. {{detail}}",
-    "adminOnly": "Only administrators can change this setting.",
+    "adminOnly": "Only admins can change this setting.",
     "cefHint": "CEF: 7 header fields separated by |, then key=value pairs."
   },
   "titleNoLogs": "No log line received yet.",
@@ -380,18 +391,16 @@
     "fingerprint_self_signed": "Certificate SHA-256 fingerprint",
     "fingerprint_issued": "SHA-256 fingerprint of the first certificate"
   },
-  "kpi": {
-    "label": "Logs at a glance",
-    "bad": "Connections to known-bad addresses",
-    "new": "New destinations",
-    "sources": "Sources reporting",
-    "lines": "Lines per hour"
+  "views": {
+    "label": "Show",
+    "bad": "Bad destinations",
+    "new": "New log types",
+    "spikes": "Spikes",
+    "events": "All lines",
+    "badTitle": "Connections to addresses on a threat feed",
+    "newTitle": "Kinds of line never seen before from that source",
+    "spikesTitle": "Kinds of line far above their daily average",
+    "eventsTitle": "Every line received, {{lines}} per hour now"
   },
-  "tabs": {
-    "label": "Logs sections",
-    "digest": "Digest",
-    "events": "Events",
-    "sources": "Sources",
-    "retention": "Retention"
-  }
+  "titleRange": "{{bad}} {{range}}. Today: {{fresh}}, {{spikes}}."
 }

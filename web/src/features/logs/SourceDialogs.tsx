@@ -162,7 +162,7 @@ export function SourceFormDialog({ open, onOpenChange, source, sender, onAdded }
 
 export function ConfigDialog({ source, boxIp, lan, onClose }: { source: LogSource | null; boxIp: string | null; lan: string | null; onClose: () => void }) {
   const { t } = useTranslation('logs')
-  const admin = useCan('admin') // /devices/setup is the administrator's (#875 r1)
+  const admin = useCan('admin') // /devices/setup is the admin's (#875 r1)
   return (
     <Dialog open={source !== null} onOpenChange={(o) => { if (!o) onClose() }}>
       {source ? (() => {

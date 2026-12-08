@@ -68,7 +68,7 @@ describe('logs: the storage limit on the Retention tab (S-LOG-1)', () => {
     expect(hint('4 GB')).toContain('About 13 days at the current rate')
     expect(hint('8 GB')).toContain('About 27 days at the current rate')
     expect(hint('16 GB')).toContain('The full 30 days of the retention period')
-    expect(hint('No limit')).toContain('Logs grow until the disk has 20 GB left, then the oldest are deleted and administrators get one alert.')
+    expect(hint('No limit')).toContain('Logs grow until the disk has 20 GB left, then the oldest are deleted and admins get one alert.')
     await expectNoA11yViolations(dlg)
   })
 

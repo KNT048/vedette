@@ -11,4 +11,4 @@ export const useAlerts = (p: AlertQuery, enabled: boolean) =>
   useQuery({ queryKey: ['detection', 'alerts', p], queryFn: () => api.get<AlertsResponse>(alertsUrl(p)), enabled, placeholderData: keepPreviousData, retry: false })
 
 export const useAlert = (id: string) =>
-  useQuery({ queryKey: ['detection', 'alert', id], queryFn: () => api.get<Alert>(`/detection/alerts/${encodeURIComponent(id)}`), retry: false })
+  useQuery({ queryKey: ['detection', 'alert', id], queryFn: () => api.get<Alert>(`/detection/alerts/${encodeURIComponent(id)}`), retry: false, enabled: !!id })

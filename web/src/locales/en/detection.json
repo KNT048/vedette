@@ -1,15 +1,15 @@
 {
-  "title": "Intrusion detection",
-  "meta": "What is watching your network, and what it found in the last 7 days.",
+  "meta": "What watches your network for attackers, and whether each part works. What they raise is handled in Incidents.",
   "watching": {
     "title": "What is watching",
     "last": "Last input {{when}}",
     "never": "Nothing received yet",
     "raised_one": "{{count}} detection in 7 days",
-    "raised_other": "{{count}} detections in 7 days"
+    "raised_other": "{{count}} detections in 7 days",
+    "description": "Each part's state, when it last saw something and what it raised in 7 days."
   },
   "watcher": {
-    "traps": "Internal traps",
+    "traps": "Traps",
     "logs": "Received logs",
     "mirror_port": "Mirror port",
     "ips_events": "Firewall IPS events"
@@ -29,34 +29,45 @@
     "not_set_up": "Needs a mirror port, or a firewall or DNS log source: the box does not read the names your devices look up by itself.",
     "dnsGap": "Without a mirror port, the names the box and the devices on your LAN look up (DNS) are checked only when a DNS server or firewall log is among the log sources.",
     "dnsGapAction": "Add a DNS log source",
-    "source": { "mirror_port": "the mirror port", "logs": "received logs" },
+    "source": {
+      "mirror_port": "the mirror port",
+      "logs": "received logs"
+    },
     "and": " and ",
-    "view": "Open the log digest",
+    "view": "Open bad destinations",
     "check": "Check what stopped"
   },
   "action": {
-    "view": { "traps": "Open traps", "logs": "Open logs", "mirror_port": "Open mirror port", "ips_events": "See alerts" },
-    "set_up": { "traps": "Add a Trap IP", "logs": "Add a log source", "mirror_port": "Set up a mirror port", "ips_events": "Add a firewall log source" },
-    "fix": { "traps": "Fix traps", "logs": "Check log sources", "mirror_port": "Fix the mirror port", "ips_events": "Check the firewall log source" },
-    "turn_on": { "traps": "Turn on Honeypot", "logs": "Turn on Logs", "mirror_port": "Turn on the network sensor", "ips_events": "Turn on IPS events" }
-  },
-  "kinds": {
-    "title": "Last 7 days",
-    "new_one": "{{count}} new",
-    "new_other": "{{count}} new",
-    "none": "Nothing new"
-  },
-  "kind": {
-    "trap": "Trap hits",
-    "bad_address": "Bad addresses",
-    "log_anomaly": "Log anomalies",
-    "unknown_device": "Unknown devices",
-    "intrusion": "Intrusion alerts"
+    "view": {
+      "traps": "Open traps",
+      "logs": "Open logs",
+      "mirror_port": "Open mirror port",
+      "ips_events": "See alerts"
+    },
+    "set_up": {
+      "traps": "Add a trap",
+      "logs": "Add a log source",
+      "mirror_port": "Set up a mirror port",
+      "ips_events": "Add a firewall log source"
+    },
+    "fix": {
+      "traps": "Fix traps",
+      "logs": "Check log sources",
+      "mirror_port": "Fix the mirror port",
+      "ips_events": "Check the firewall log source"
+    },
+    "turn_on": {
+      "traps": "Turn on Traps",
+      "logs": "Turn on Logs",
+      "mirror_port": "Turn on the network sensor",
+      "ips_events": "Turn on IPS events"
+    }
   },
   "mirror": {
     "title_one": "Bad address seen on the mirror port: {{count}}",
     "title_other": "Bad addresses seen on the mirror port: {{count}}",
-    "all": "All bad connections"
+    "all": "All bad connections",
+    "description": "The newest five; every one is in Logs."
   },
   "via": {
     "span_dns": "DNS name",
@@ -86,7 +97,15 @@
     "findings_other": "{{count}} findings",
     "mobileLine_one": "{{count}} event, last {{time}}",
     "mobileLine_other": "{{count}} events, last {{time}}",
-    "col": { "severity": "Severity", "signature": "Alert", "flow": "Source → target", "count": "Events", "seen": "Last seen", "handling": "Handling" }
+    "col": {
+      "severity": "Severity",
+      "signature": "Alert",
+      "flow": "Source → target",
+      "count": "Events",
+      "seen": "Last seen",
+      "handling": "Handling"
+    },
+    "description": "IPS and IDS events from your firewall logs. Repeats from one source are one incident."
   },
   "alert": {
     "meta_one": "{{count}} event, last {{time}}",
@@ -102,9 +121,7 @@
     "category": "Rule class",
     "noCategory": "None given",
     "priority": "Priority (1 is most urgent)",
-    "events": "Events",
     "first": "First seen",
-    "last": "Last seen",
     "seenBy": "Seen by",
     "cves": "CVEs named",
     "noCve": "The event names no CVE.",
@@ -112,25 +129,39 @@
     "notAffected": "{{device}} is not affected by this CVE.",
     "noDevice": "The attacked address is not a device in the inventory.",
     "handling": "Handling",
-    "incidentIs": "Repeats of this alert are one incident, {{status}}.",
+    "incidentIs": "Repeats of this alert are one incident.",
     "openIncident": "Handle it on the incident",
-    "noIncident": "No incident was opened for this alert."
+    "noIncident": "No incident was opened for this alert.",
+    "drawerTitle": "Intrusion alert",
+    "full": "Open the full page"
   },
   "seenBy": {
     "log": "An IPS or IDS event in a log the firewall sent",
     "other": "Another source"
   },
-  "incidentStatus": { "new": "new", "acknowledged": "acknowledged", "resolved": "resolved" },
-  "findingStatus": {
-    "under_attack": "under attack here",
-    "exploited": "exploited in the wild",
-    "public_exploit": "public exploit",
-    "critical_edge": "critical, reachable",
-    "update_recommended": "update recommended",
-    "patched": "patched",
-    "mitigated": "mitigated",
-    "accepted": "accepted risk",
-    "not_relevant": "not relevant",
-    "false_positive": "false positive"
+  "incidentStatus": {
+    "new": "new",
+    "acknowledged": "acknowledged",
+    "resolved": "resolved"
+  },
+  "openIncidents": "Open incidents",
+  "summary": {
+    "watching_one": "{{count}} of {{total}} watching",
+    "watching_other": "{{count}} of {{total}} watching",
+    "look_one": "{{count}} needs a look",
+    "look_other": "{{count}} need a look",
+    "unknown_one": "{{count}} new unknown device",
+    "unknown_other": "{{count}} new unknown devices"
+  },
+  "raised": {
+    "new_one": "{{count}} new incident",
+    "new_other": "{{count}} new incidents",
+    "all_one": "{{count}} incident in 7 days",
+    "all_other": "{{count}} incidents in 7 days"
+  },
+  "incidentState": {
+    "new": "New",
+    "acknowledged": "Acknowledged",
+    "resolved": "Resolved"
   }
 }

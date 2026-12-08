@@ -59,14 +59,16 @@ test.describe('notify: incidents (S-ALERT-3)', () => {
     if (POST_V1_IN_UI) await expect(page.getByRole('link', { name: 'Respond' })).toHaveAttribute('href', '/response?incident=al-4')
     else await expect(page.getByRole('link', { name: 'Respond' })).toHaveCount(0)
     await expect(page.getByRole('link', { name: 'Open trap touch' })).toHaveAttribute('href', '/honeypot/hits/hit-seed-1')
+    // the delivery log is a list under Alert; the text sent per channel opens under it
+    await expect(page.getByRole('list', { name: 'Delivery log' })).toBeVisible()
+    await page.getByRole('button', { name: /^Show the (message|\d+ messages) sent$/ }).click()
     const tg = page.getByRole('figure', { name: 'Telegram' })
     await expect(tg).toContainText('Critical: PC-HR-01 touched the SMB trap on FILESRV-OLD')
     await expect(tg).toContainText('What to do first')
-    await expect(page.getByRole('table', { name: 'Delivery log of the incident' })).toBeVisible()
     await page.goto('/incidents/al-6')
     await expect(page.getByRole('link', { name: 'Open related logs' })).toHaveAttribute('href', '/logs')
-    await expect(page.getByRole('table', { name: 'Delivery log of the incident' })).toContainText('The SMTP server rejected the login')
-    await page.getByRole('tab', { name: 'Email' }).click()
+    await expect(page.getByRole('list', { name: 'Delivery log' })).toContainText('The SMTP server rejected the login')
+    await page.getByRole('button', { name: /^Show the (message|\d+ messages) sent$/ }).click()
     await expect(page.getByRole('figure', { name: 'Email' })).toContainText('Subject: [Vedette] High: PC-SALES-02 connected to 185.220.101.47')
   })
 
@@ -108,7 +110,7 @@ test.describe('notify: incidents (S-ALERT-3)', () => {
   test('History: every message of every kind, and Send again on a failed email adds a row', async ({ page }) => {
     await startWithSample(page)
     await page.goto('/settings/channels')
-    await page.getByRole('link', { name: 'History' }).click()
+    await page.getByRole('link', { name: 'Delivery history' }).click()
     await expect(page).toHaveURL(/\/settings\/channels\/history$/)
     // under 768 px the history is a list of cards, not a table (DataTable mobileRow)
     const narrow = (page.viewportSize()?.width ?? 1366) < 768
@@ -118,7 +120,7 @@ test.describe('notify: incidents (S-ALERT-3)', () => {
     await expect(table.getByText('Incident').first()).toBeVisible()
     await expect(table.getByText('Vulnerability').first()).toBeVisible()
     await expect(table.getByText('Approval request').first()).toBeVisible()
-    await expect(page.getByRole('button', { name: 'About Alert history' })).toHaveAccessibleDescription(/Vedette only alerts for products you own/) // #824: the rule is behind the page's ⓘ
+    await expect(page.getByRole('button', { name: 'About Delivery history' })).toHaveAccessibleDescription(/Vedette only alerts for products you own/) // #824: the rule is behind the page's ⓘ
     const rows = await rowsOf().count()
     await table.getByRole('button', { name: /^Send again via Email: / }).first().click()
     await expect(page.getByText('Sent again via Email.').first()).toBeVisible()
@@ -185,7 +187,9 @@ test.describe('notify: alert channels (S-NOT-1)', () => {
     await d.getByLabel('Bot token', { exact: true }).fill('123456789:invalid_EXAMPLE_not_a_real_token')
     await d.getByRole('button', { name: 'Save and send test' }).click()
     await expect(page.getByText(/401 Unauthorized: the bot token is wrong/).first()).toBeVisible()
-    await expect(visible(page.getByText(/Tested .*: failed/))).toBeVisible()
+    // the last test and its reason head the channel's drawer
+    if (await page.getByRole('dialog').count() === 0) await page.getByRole('button', { name: 'Edit Telegram' }).click()
+    await expect(page.getByRole('dialog').getByText(/Tested .*: failed/)).toBeVisible()
   })
 
   test('Zalo OA: needs OA ID, recipient and a refresh token with its Secret key and App ID; each missing piece is reported at its field', async ({ page }) => {
@@ -255,11 +259,14 @@ test.describe('notify: alert channels (S-NOT-1)', () => {
   test('removing a channel asks first and names the consequence; Cancel keeps it', async ({ page }) => {
     await startWithSample(page)
     await page.goto('/settings/channels')
-    await page.getByRole('button', { name: /Remove channel Telegram/ }).click()
+    // Remove channel is in the channel's row menu
+    const remove = async () => { await page.getByRole('button', { name: 'More actions for Telegram' }).click(); await page.getByRole('menuitem', { name: 'Remove channel' }).click() }
+    await remove()
     await expect(page.getByRole('dialog')).toContainText('Future alerts will not be sent through it')
     await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
-    await expect(page.getByRole('button', { name: /Remove channel Telegram/ })).toBeVisible()
-    await page.getByRole('button', { name: /Remove channel Telegram/ }).click()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Edit Telegram' })).toBeVisible() // still there
+    await remove()
     await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
     await expect(page.getByText('Channel Telegram and its saved key were removed.').first()).toBeVisible()
     await expect(page.getByRole('button', { name: 'Set up Telegram' })).toBeVisible()
@@ -268,17 +275,17 @@ test.describe('notify: alert channels (S-NOT-1)', () => {
   test('quiet hours across midnight: summary is right, equal times are refused, saved values survive reload', async ({ page }) => {
     const errors = collectErrors(page)
     await startWithSample(page)
-    await page.goto('/settings/channels?tab=settings')
+    await page.goto('/settings/channels#quiet-hours') // quiet hours sit under the channels, saved with the page's one save bar
     await expect(page.getByText('Quiet from 22:00 this evening until 06:30 the next morning.')).toBeVisible()
     await page.getByLabel('From', { exact: true }).fill('08:00')
     await page.getByLabel('Until', { exact: true }).fill('17:30')
     await expect(page.getByText('Quiet from 08:00 to 17:30 on the same day.')).toBeVisible()
     await page.getByLabel('Until', { exact: true }).fill('08:00')
-    await page.getByRole('button', { name: 'Save quiet hours' }).click()
+    await page.getByRole('button', { name: 'Save changes' }).click()
     await expect(page.getByRole('alert')).toContainText('must not be the same')
     await page.getByLabel('Until', { exact: true }).fill('23:15')
     await page.getByLabel('From', { exact: true }).fill('23:00')
-    await page.getByRole('button', { name: 'Save quiet hours' }).click()
+    await page.getByRole('button', { name: 'Save changes' }).click()
     await expect(page.getByText('Quiet hours saved.').first()).toBeVisible()
     await page.reload()
     await expect(page.getByLabel('From', { exact: true })).toHaveValue('23:00')

@@ -519,8 +519,8 @@ func urgencyOf(v View) urgencyJS {
 	f := v.Finding
 	u := urgencyJS{Layer: f.Urgency, Since: store.FormatTS(cmp.Or(f.UrgencyAt, f.FirstSeen)), Reasons: []reasonJS{}}
 	for _, r := range v.Reasons {
-		src := strings.ToLower(strings.ReplaceAll(r.Source, "_", "-"))
-		if !sourceRE.MatchString(src) || r.Since.IsZero() {
+		src, ok := shownSource(r)
+		if !ok {
 			continue
 		}
 		x := reasonJS{Layer: r.Layer, Source: src, Name: r.Name, Date: r.Since.UTC().Format(time.DateOnly)}
@@ -539,6 +539,13 @@ func urgencyOf(v View) urgencyJS {
 		u.Reasons = append(u.Reasons, x)
 	}
 	return u
+}
+
+// shownSource is the source id a reason is shown with, and whether a row's reasons line shows it at all (a source id the API accepts,
+// and a date).
+func shownSource(r ViewReason) (string, bool) {
+	src := strings.ToLower(strings.ReplaceAll(r.Source, "_", "-"))
+	return src, sourceRE.MatchString(src) && !r.Since.IsZero()
 }
 
 // web reports whether s is an http(s) address with a host.

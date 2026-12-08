@@ -1235,7 +1235,10 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
 - **INV-23** `GET /findings/overview` is Home in one read; its totals equal By device's whenever `stale` is false (a stale answer is the
   one of `generated_at`, kept while a newer one is counted: overview.go, `fnd_overview_kept`). `devices.affected` counts every device with an
   open finding (the Vedette box included, with its badge like any device: one rule on Devices, By device and Home); the trend starts at `trend_start`, the day this box began keeping
-  findings when that is inside the 30 days. A request never waits for the counting once one answer exists:
+  findings when that is inside the 30 days. `open.by_severity` bands the same open findings as By fix bands its cards and adds up to
+  `open.findings`; `fixes.total` equals By fix's `total` with no filter and `fixes.exploited` its cards under attack or exploited;
+  `exploited` counts the open findings of layers 1–2, each source of their reasons line (layers 1–2) once per finding, and names the
+  newest such reason. A request never waits for the counting once one answer exists:
   the last one is kept across a restart and served at once; after a change of the findings it is `stale` while the next is counted in
   the background (only while Home was asked for in the last 5 minutes); after 3 failed countings in a row a request gets the error.
 - **INV-45** The Findings page's first lists (`GET /findings/devices` and `/fixes` first page with no filter, `/possible` and `/review`

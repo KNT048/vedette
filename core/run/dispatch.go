@@ -63,6 +63,7 @@ func (m *Manager) net(ctx context.Context) error {
 	cutoff := store.FormatTS(m.cfg.Clock().Add(-QueueLimit))
 	return m.cfg.DB.Write(ctx, func(tx *sql.Tx) error {
 		args := append([]any{string(Queued), cutoff, string(Running), string(Stopping)}, lanes...)
+		//nolint:gosec // in is only "?" placeholders
 		rows, err := tx.QueryContext(ctx, `SELECT r.id, r.lane FROM core_run r JOIN core_run p ON p.id = r.parent_id
 			WHERE r.status = ? AND r.updated_at <= ? AND p.status IN (?, ?) AND r.lane IN (`+in+`)`, args...)
 		if err != nil {
@@ -574,10 +575,12 @@ func (m *Manager) closeSteps(ctx context.Context, tx *sql.Tx, id string, st Stat
 		}
 	}
 	open := quoted(Queued, Waiting, Running, Stopping)
+	//nolint:gosec // open is our own status constants, quoted
 	if _, err := tx.ExecContext(ctx, `UPDATE core_run_step SET status = ?, ended_at = ? WHERE run_id = ? AND status IN (`+open+`)
 		AND total > 0 AND done = total`, string(Done), now, id); err != nil {
 		return err
 	}
+	//nolint:gosec // open is our own status constants, quoted
 	_, err := tx.ExecContext(ctx, `UPDATE core_run_step SET status = ?, cause = ?, note = COALESCE(note, ?), ended_at = ? WHERE run_id = ?
 		AND status IN (`+open+`)`, string(Skipped), string(CauseNotReached), nullable(note, 500), now, id)
 	return err

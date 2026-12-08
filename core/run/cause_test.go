@@ -169,7 +169,7 @@ func TestEndedRunsCloseTheirSteps(t *testing.T) {
 
 	// stopped before it started: a kind that cannot go on from its steps closes them
 	began := make(chan struct{})
-	s.work <- func(ctx context.Context, x *run.Exec) run.Result {
+	s.work <- func(ctx context.Context, _ *run.Exec) run.Result {
 		close(began)
 		<-ctx.Done()
 		return run.Result{Status: run.Partial}

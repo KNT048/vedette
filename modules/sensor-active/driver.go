@@ -185,7 +185,7 @@ func (s *Service) resumePersonsPass(ctx context.Context) {
 	// Marked before the lane is read: the work in the lane may end between the read and the mark, and its end resumes only a pass that
 	// is already marked (resumeYielded). Marked first, either this read sees no run that outranks it or that end sees the mark.
 	s.setYielded(sw.ID, true)
-	if other, _, err := s.ahead(ctx, laneNmap, sw.Priority, sw.ID); err != nil || other != "" {
+	if other, err := s.ahead(ctx, sw.Priority, sw.ID); err != nil || other != "" {
 		return
 	}
 	if err := s.resumeWaiting(ctx, sw.ID); err != nil && !errors.Is(err, run.ErrNotResumable) {
@@ -504,7 +504,7 @@ func (s *Service) followPass(ctx context.Context, id string, turns, resumeOnce b
 			if s.sweepWait(withManualUntil(ctx, s.sweepUntil(ctx, r))).Status == run.Waiting {
 				return r, nil // the window closed, or the settings do not allow it now
 			}
-			if other, _, err := s.ahead(ctx, laneNmap, r.Priority, id); err != nil {
+			if other, err := s.ahead(ctx, r.Priority, id); err != nil {
 				return r, err
 			} else if other != "" { // the work it gave way to goes first
 				s.awaitTurn(ctx, other)

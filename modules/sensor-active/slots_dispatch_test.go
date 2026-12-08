@@ -190,7 +190,7 @@ func TestPickupTimeoutDoesNotRunWhileTheSlotIsBusy(t *testing.T) {
 				a := rep.Jobs[0].ID
 				second := probeIn(t.Context(), d, argvOf(t, nmapargv.Sweep, 10, "10.0.0.2"), c.slot)
 				for range 20 {
-					time.Sleep(30 * time.Second)
+					<-time.After(30 * time.Second)
 					beatSlots(t, d, c.slots)
 					if rep, _ = d.Jobs(t.Context(), 0, []string{a}); len(rep.Jobs) != 0 || len(rep.Cancel) != 0 {
 						t.Fatalf("reply while the slot is busy = %+v", rep)
@@ -206,9 +206,9 @@ func TestPickupTimeoutDoesNotRunWhileTheSlotIsBusy(t *testing.T) {
 					t.Fatal(err)
 				}
 				<-first
-				time.Sleep(30 * time.Second)
+				<-time.After(30 * time.Second)
 				beatSlots(t, d, c.slots)
-				time.Sleep(28 * time.Second)
+				<-time.After(28 * time.Second)
 				beatSlots(t, d, c.slots)
 				synctest.Wait()
 				select {
@@ -216,7 +216,7 @@ func TestPickupTimeoutDoesNotRunWhileTheSlotIsBusy(t *testing.T) {
 					t.Fatalf("the pickup wait ran out 58 s after the slot was free: %+v", got)
 				default:
 				}
-				time.Sleep(4 * time.Second)
+				<-time.After(4 * time.Second)
 				if got := <-second; !errors.Is(got.err, sa.ErrWorkerUnavailable) {
 					t.Fatalf("err = %v", got.err)
 				}
@@ -239,9 +239,9 @@ func TestAGivenUpJobHoldsOnlyItsOwnSlot(t *testing.T) {
 		rep, _ := d.Jobs(t.Context(), time.Second, nil)
 		a := rep.Jobs[0]
 		for range 6 {
-			time.Sleep(10 * time.Second)
+			<-time.After(10 * time.Second)
 			beatSlots(t, d, twoEach)
-			d.Jobs(t.Context(), 0, []string{a.ID})
+			_, _ = d.Jobs(t.Context(), 0, []string{a.ID})
 		}
 		if got := <-lost; !errors.Is(got.err, sa.ErrWorkerLost) && !errors.Is(got.err, context.DeadlineExceeded) {
 			t.Fatalf("err = %v", got.err)

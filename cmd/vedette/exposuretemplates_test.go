@@ -147,9 +147,9 @@ func TestExposureTemplateJobsShareTheBoundFromTheirGrant(t *testing.T) {
 			if _, has := ctx.Deadline(); has {
 				deadline = true
 			}
-			time.Sleep(20 * time.Minute) // in the queue
+			<-time.After(20 * time.Minute) // in the queue
 			sensoractive.Granted(ctx)
-			time.Sleep(2 * time.Minute) // nuclei runs it
+			<-time.After(2 * time.Minute) // nuclei runs it
 			return answer(ctx, r)
 		}
 		if _, err := a.ScanTemplates(t.Context(), fullTarget(false), ownPublicIP, []exposure.TemplateJob{fullJobOf("CVE-2018-13379")}); err != nil {

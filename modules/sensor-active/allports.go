@@ -83,7 +83,7 @@ func allPortsPlan(dec Decision, st Settings) (rate int, why string) {
 // be recorded, is tried once more in the next window (held for the rest of this one), then waits for the next week (review r2 M1).
 func (s *Service) allPortsRound(ctx context.Context) error {
 	for ctx.Err() == nil {
-		if other, _, err := s.ahead(ctx, laneNmap, run.Scheduled, ""); err != nil || other != "" {
+		if other, err := s.ahead(ctx, run.Scheduled, ""); err != nil || other != "" {
 			return err // a person's check or a scan for exposure waits for the lane: it goes first, the round goes on at the next tick
 		}
 		if held, err := s.slotZeroHeld(ctx, laneNmap); err != nil || held {

@@ -251,19 +251,19 @@ func (s *Service) setTurn(id string, on bool) {
 	s.turns[id] = true
 }
 
-// ahead is the first run queued in lane, other than except, that goes before work of priority p (goesFirst): a pass that gave way
+// ahead is the first run queued in the nmap lane, other than except, that goes before work of priority p (goesFirst): a pass that gave way
 // goes on once none is left (resumeYielded), and the weekly round starts no device while one waits.
-func (s *Service) ahead(ctx context.Context, lane string, p run.Priority, except string) (id, title string, err error) {
-	_, queued, err := s.laneRuns(ctx, lane)
+func (s *Service) ahead(ctx context.Context, p run.Priority, except string) (string, error) {
+	_, queued, err := s.laneRuns(ctx, laneNmap)
 	if err != nil {
-		return "", "", err
+		return "", err
 	}
 	for _, q := range queued {
 		if q.ID != except && s.goesFirst(q, p) {
-			return q.ID, q.Title, nil
+			return q.ID, nil
 		}
 	}
-	return "", "", nil
+	return "", nil
 }
 
 // slotZeroHeld says a run holds slot 0 of lane: work the box starts on its own (the weekly round) waits until it is free.

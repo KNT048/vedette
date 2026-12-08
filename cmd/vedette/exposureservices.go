@@ -299,9 +299,9 @@ func exposureServicesFor(d deps) exposureServiceScan {
 // withEngineWait is ctx for an engine call of exposure's step: while the job waits in its engine's queue the step's note shows the
 // job's place in line, cleared once the engine is granted to it (exposure.EngineWait); granted, when set, is told then too.
 func withEngineWait(ctx context.Context, granted func()) context.Context {
-	queued, clear := exposure.EngineWait(ctx)
+	queued, started := exposure.EngineWait(ctx)
 	return sensoractive.WithGrantNote(sensoractive.WithQueueNote(ctx, queued), func() {
-		clear()
+		started()
 		if granted != nil {
 			granted()
 		}

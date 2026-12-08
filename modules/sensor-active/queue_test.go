@@ -324,7 +324,7 @@ func TestIdentifyDeviceNeverAnswersBusy(t *testing.T) {
 		}
 		ident := make(chan identified, 1)
 		go func() { got, err := e.svc.IdentifyDevice(ctx, "d-02"); ident <- identified{got, err} }()
-		time.Sleep(10 * time.Minute)
+		<-time.After(10 * time.Minute)
 		synctest.Wait()
 		select {
 		case r := <-ident:
@@ -365,13 +365,15 @@ func TestBudgetStartsWhenTheScannerIsGranted(t *testing.T) {
 		go func() { bg <- e.svc.ScanDevice(ctx, "d-01", "discovered") }()
 		synctest.Wait()
 		personsScan(t, m)
-		time.Sleep(30 * time.Minute)
+		<-time.After(30 * time.Minute)
 		close(p.release)
 		r := <-got
 		if r.err != nil || len(r.ext.Services) == 0 || r.at < 30*time.Minute {
 			t.Fatalf("the person's service scan after 30 minutes in the queue: %+v, %v at %s", r.ext.Services, r.err, r.at)
 		}
-		<-bg
+		if err := <-bg; err != nil { // the background check's own end is not what this test is about
+			t.Logf("the background check ended: %v", err)
+		}
 	})
 }
 
@@ -415,7 +417,9 @@ func TestLoweringTheRateStopsBothLANJobs(t *testing.T) {
 	e.inv.set(func(s *sa.Settings) { s.Enabled = false }) // the checks that would go on at the new rate stop instead
 	_ = e.svc.SettingsChanged(e.ctx())
 	for range 2 {
-		<-errs
+		if err := <-errs; err != nil { // both checks end stopped; only that they end matters here
+			t.Logf("a check ended: %v", err)
+		}
 	}
 }
 
@@ -580,7 +584,7 @@ func TestAWaitingStepShowsItsPlaceInLine(t *testing.T) {
 		go func() { bg <- e.svc.ScanDevice(ctx, "d-01", "discovered") }()
 		synctest.Wait()
 		id := personsScan(t, m)
-		time.Sleep(time.Minute)
+		<-time.After(time.Minute)
 		synctest.Wait()
 		mu.Lock()
 		got := slices.Clone(notes)
@@ -589,7 +593,9 @@ func TestAWaitingStepShowsItsPlaceInLine(t *testing.T) {
 			t.Fatalf("the notes of the waiting step: %q", got)
 		}
 		close(p.release)
-		<-bg
+		if err := <-bg; err != nil { // the background check's own end is not what this test is about
+			t.Logf("the background check ended: %v", err)
+		}
 		if r := settled(t, m, id); r.Status != run.Done {
 			t.Fatalf("the person's run: %s (%s)", r.Status, r.Summary)
 		}
@@ -655,7 +661,7 @@ func TestNucleiJobsAreRunsOfTheNucleiLane(t *testing.T) {
 		if q := e.count(`SELECT count(*) FROM core_run WHERE kind = 'template_scan' AND lane = 'nuclei' AND status = 'queued'`); q != 1 {
 			t.Fatalf("%d nuclei jobs queued, want the third", q)
 		}
-		time.Sleep(15 * time.Minute) // the first two hold the lane for most of the third's timeout: none of it is spent in the queue
+		<-time.After(15 * time.Minute) // the first two hold the lane for most of the third's timeout: none of it is spent in the queue
 		synctest.Wait()
 		n.mu.Lock()
 		if len(n.left) != 2 || n.left[0] != 20*time.Minute {
@@ -684,7 +690,7 @@ func settled(t *testing.T, m *run.Manager, id string) run.Run {
 		if r, err := m.Read(t.Context(), id); err == nil && r.Status.Ended() {
 			return r
 		}
-		time.Sleep(time.Second)
+		<-time.After(time.Second)
 	}
 	r, _ := m.Read(t.Context(), id)
 	return r

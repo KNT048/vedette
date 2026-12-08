@@ -191,13 +191,13 @@ type linedServices struct {
 }
 
 func (q *linedServices) ScanServices(ctx context.Context, t ScanTarget, ip netip.Addr) (ServiceScan, error) {
-	note := func() string { return noteOf(stepOf(q.e.t, q.e.runDetail(q.e.ctx(), RunIDOf(ctx)), stepNamePortsDeep)) }
+	note := func() string { return noteOf(stepOf(q.e.t, q.e.runDetail(ctx, RunIDOf(ctx)), stepNamePortsDeep)) }
 	queued, granted := EngineWait(ctx)
 	queued(q.line)
-	time.Sleep(2 * liveEvery)
+	<-time.After(2 * liveEvery)
 	q.queued = note()
 	granted()
-	time.Sleep(2 * liveEvery)
+	<-time.After(2 * liveEvery)
 	q.gone = note()
 	return q.fakeServices.ScanServices(ctx, t, ip)
 }

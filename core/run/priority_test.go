@@ -12,9 +12,9 @@ func background(module, kind, title string) run.Spec {
 	return run.Spec{Module: module, Kind: kind, Title: title, Trigger: run.Event, RequestedBy: run.System}
 }
 
-// scheduled is a run a schedule started.
-func scheduled(module, kind, title string) run.Spec {
-	return run.Spec{Module: module, Kind: kind, Title: title, Trigger: run.Schedule, RequestedBy: run.System}
+// scheduled is a device check a schedule started (sensor-active's, whose engine lanes these tests use).
+func scheduled(title string) run.Spec {
+	return run.Spec{Module: "sensor-active", Kind: "device_check", Title: title, Trigger: run.Schedule, RequestedBy: run.System}
 }
 
 // startsInOrder releases the runs of g one at a time and fails unless they start in the order of want.
@@ -38,7 +38,7 @@ func TestDispatchOrdersByPriorityThenQueuedAt(t *testing.T) {
 	p := b.process(nil, g.kind("sensor-active", "device_check", "nmap", false))
 	bg1 := create(t, p, background("sensor-active", "device_check", "Check of printer"))
 	b.clock.Advance(time.Second)
-	sch := create(t, p, scheduled("sensor-active", "device_check", "Check of router"))
+	sch := create(t, p, scheduled("Check of router"))
 	b.clock.Advance(time.Second)
 	bg2 := create(t, p, background("sensor-active", "device_check", "Check of NAS"))
 	b.clock.Advance(time.Second)
@@ -192,7 +192,7 @@ func TestQueuedSummaryCountsOnlyRunsAheadOfIt(t *testing.T) {
 	b.clock.Advance(time.Second)
 	bg := create(t, p, background("sensor-active", "device_check", "Check of printer"))
 	b.clock.Advance(time.Second)
-	sch := create(t, p, scheduled("sensor-active", "device_check", "Check of router"))
+	sch := create(t, p, scheduled("Check of router"))
 	b.clock.Advance(time.Second)
 	person := create(t, p, spec("sensor-active", "device_check", "Check of camera"))
 	for id, want := range map[string]string{

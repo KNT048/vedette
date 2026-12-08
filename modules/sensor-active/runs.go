@@ -185,7 +185,7 @@ func (s *Service) resumeYielded(ctx context.Context, ending string) {
 	if err != nil || sw == nil || sw.Status != run.Waiting || !s.isYielded(sw.ID) {
 		return
 	}
-	if other, _, err := s.ahead(ctx, laneNmap, sw.Priority, ending); err != nil || other != "" {
+	if other, err := s.ahead(ctx, sw.Priority, ending); err != nil || other != "" {
 		return // more work that outranks it waits for the lane: the end of the last of it resumes the pass
 	}
 	if s.sweepWait(withManualUntil(ctx, s.sweepUntil(ctx, *sw))).Status == run.Waiting {

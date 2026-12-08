@@ -75,7 +75,7 @@ const (
 	endWaited = "waited"
 	// endJobStopped is scanTarget's end of a device whose job the scanner stopped while the run goes on (ErrJobStopped).
 	endJobStopped = "job_stopped"
-	stopNow   = "You pressed Stop now."
+	stopNow       = "You pressed Stop now."
 )
 
 // RunRow is contract.ts RunResultRow.

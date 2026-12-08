@@ -185,6 +185,9 @@ func (m *Manager) liveIn(ctx context.Context, lane, except string) []Run {
 		}
 		out = append(out, a)
 	}
+	if rows.Err() != nil {
+		return nil
+	}
 	return out
 }
 

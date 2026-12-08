@@ -21,6 +21,7 @@ import { HandledTab } from './HandledTab'
 import { IgnoredTab } from './IgnoredTab'
 import { OpenList, type Grouping, type OpenState } from './OpenList'
 import { usePossibleCheckWatch } from './Possible'
+import { statusesOf } from './StatusFilter'
 import { NeedsReview } from './NeedsReview'
 
 const KEEP_OUT = ['severity', 'product', 'fix', 'notrelevant', 'input.q', 'input.page', 'input.size', 'by-device.page', 'by-device.size', 'by-fix.page', 'by-fix.size']
@@ -52,11 +53,8 @@ export function newQuery(p: URLSearchParams): URLSearchParams | null {
   }
   for (const k of KEEP_OUT) if (p.has(k)) put(k, null)
   const s = p.get('status')
-  if (s !== null && s !== 'all') {
-    const asked = new Set(s.split(',').map((x) => x.trim()))
-    const one = OPEN_FINDING_STATUSES.find((x) => asked.has(x)) ?? null
-    if (one !== s) put('status', one)
-  }
+  // an alert's link may name several statuses (`status=under_attack,exploited`): every one is kept, so the list shows what the mail counted
+  if (s !== null && s !== 'all' && statusesOf(s).join(',') !== s) put('status', statusesOf(s).join(',') || null)
   return changed ? n : null
 }
 

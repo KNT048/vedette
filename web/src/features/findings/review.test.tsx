@@ -102,6 +102,17 @@ describe('AI suggestions', () => {
     void s
   })
 
+  it('a viewer sees the suggestions but cannot accept them: "Accept all" and each device\'s Accept are disabled and say the role needed', async () => {
+    renderApp('/findings?tab=review&show=confirm', { role: 'viewer' })
+    const s = await suggestions()
+    await waitFor(() => expect(rowOf(s, 'CVE-2026-250201')).toBeDefined(), T)
+    const all = screen.getByRole('button', { name: /^Accept all \d+ suggestions$/ })
+    expect(all).toBeDisabled()
+    expect(all).toHaveAttribute('title', 'Requires Operator role')
+    const rows = await within(s).findAllByTestId('device-row', {}, T)
+    for (const b of rows.flatMap((r) => within(r).queryAllByRole('button', { name: /^Accept \d+ suggestions?$/ }))) expect(b).toBeDisabled()
+  })
+
   it('ticking "I checked the evidence myself" accepts the exploited ones too', async () => {
     await ready()
     await userEvent.click(screen.getByRole('button', { name: /^Accept all \d+ suggestions$/ }))

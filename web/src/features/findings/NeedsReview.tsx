@@ -245,6 +245,7 @@ function DeviceGroup({ d, isOpen, toggle, openId, onOpen, onConfirm }: { d: Devi
 
 /** The tab. `show`: the state in the URL (the person's choice), else Needs you or the first state with something in it. */
 export function NeedsReview({ show, onShow, device = '' }: { show: string | null; onShow: (s: ReviewState) => void; device?: string }) {
+  const roles = useRoles() // confirming needs Operator (POST /findings/review/confirm)
   const { t } = useTranslation('findings')
   const q = useAllPossible({ device: device || undefined })
   const review = useReview()
@@ -284,7 +285,7 @@ export function NeedsReview({ show, onShow, device = '' }: { show: string | null
           <>
             <AiStatus counts={data.counts} />
             <ListToolbar label={t('nr.filters')} searchEnd search={{ value: search, onChange: setSearch, label: t('nr.search'), placeholder: t('nr.search') }}
-              actions={picked === 'confirm' && counts.confirm > 1 ? <Button size="sm" variant="primary" onClick={() => setConfirming(all.filter((i) => i.state === 'confirm').map((i) => i.r))}>{t('nr.confirmAll', { count: counts.confirm })}</Button> : undefined}>
+              actions={picked === 'confirm' && counts.confirm > 1 ? <Button size="sm" variant="primary" disabled={!roles.operator} title={roles.needOperator} onClick={() => setConfirming(all.filter((i) => i.state === 'confirm').map((i) => i.r))}>{t('nr.confirmAll', { count: counts.confirm })}</Button> : undefined}>
               <FilterChips required label={t('nr.states')} value={picked} onChange={(v) => onShow(v as ReviewState)}
                 options={REVIEW_STATES.map((s) => ({ value: s, label: t(`nr.state.${s}`), count: s === 'confirm' && review.isPending ? undefined : counts[s], title: t(`nr.stateHint.${s}`) }))} />
             </ListToolbar>
@@ -312,6 +313,7 @@ export function NeedsReview({ show, onShow, device = '' }: { show: string | null
  * something. Then what Vedette settled not affected from the vendor's advisory.
  */
 export function DeviceNeedsReview({ assetId }: { assetId: string }) {
+  const roles = useRoles() // confirming needs Operator (POST /findings/review/confirm)
   const { t } = useTranslation('findings')
   const q = useAllPossible({ device: assetId })
   const review = useReview()
@@ -348,7 +350,7 @@ export function DeviceNeedsReview({ assetId }: { assetId: string }) {
           </div>
           <CheckRunLine />
           <ListToolbar label={t('nr.filters')} searchEnd search={{ value: search, onChange: setSearch, label: t('nr.search'), placeholder: t('nr.search') }}
-            actions={picked === 'confirm' && counts.confirm > 1 ? <Button size="sm" variant="primary" onClick={() => setConfirming(all.filter((i) => i.state === 'confirm').map((i) => i.r))}>{t('nr.confirmAll', { count: counts.confirm })}</Button> : undefined}>
+            actions={picked === 'confirm' && counts.confirm > 1 ? <Button size="sm" variant="primary" disabled={!roles.operator} title={roles.needOperator} onClick={() => setConfirming(all.filter((i) => i.state === 'confirm').map((i) => i.r))}>{t('nr.confirmAll', { count: counts.confirm })}</Button> : undefined}>
             <FilterChips required label={t('nr.states')} value={picked} onChange={(v) => setShow(v as ReviewState)}
               options={REVIEW_STATES.filter((s) => counts[s] || s === picked).map((s) => ({ value: s, label: t(`nr.state.${s}`), count: counts[s], title: t(`nr.stateHint.${s}`) }))} />
           </ListToolbar>

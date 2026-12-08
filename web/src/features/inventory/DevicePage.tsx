@@ -726,7 +726,7 @@ function Body() {
         titleAction={<RenameDevice d={d} />}
         lead={badge || a.is_box || d.risk_unavailable || first ? <>
           {a.is_box ? <Tag tone="accent">{t('box.badge')}</Tag> : null}
-          <DeviceBadge id={a.id} badge={badge} bare={findingsOn} label={!summary && d.risk ? `${riskWord(t, d.risk)}: ${riskDescription(t, d.risk)}` : undefined} />
+          <DeviceBadge id={a.id} badge={badge} label={!summary && d.risk ? `${riskWord(t, d.risk)}: ${riskDescription(t, d.risk)}` : undefined} />
           {d.risk_unavailable ? <span>{t('risk.unavailableOne')}</span> : null}
           {first ? <span className="text-ink">{t('detail.firstFix', { fix: first.title, count: first.count })}</span> : null}
         </> : undefined}

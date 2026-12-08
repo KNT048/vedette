@@ -25,6 +25,7 @@ import { kindLabel } from '@/lib/deviceTypes'
 import { BackgroundLoadNote, DataReadinessCard, NoFindingsYet, useStillLoading } from '@/features/feeds/DataReadiness'
 import { useAllPossible, useDeviceCards, useDevicePages, useFixPages, useFixRows, useOverview, usePossibleCounts } from './api'
 import { NOT_DECIDED } from './Possible'
+import { statusesOf } from './StatusFilter'
 import { PAGE_DEFAULT } from './contract'
 import { AiFoundCount } from './FoundByAi'
 import { HandleDialog, type HandleRow } from './HandleDialog'
@@ -76,7 +77,7 @@ export function OpenList({ state: asked, set, activeId, onOpen, deviceName, pend
   /** The default filter waits for the counts: the list waits with it, so it never loads twice. */
   pending?: boolean
 }) {
-  const { t } = useTranslation('findings')
+  const { t, i18n } = useTranslation('findings')
   // `status` "all" (the All chip) asks the server for every status
   const state = { ...asked, status: asked.status === 'all' ? '' : asked.status }
   const { group, status, q, device } = state
@@ -93,6 +94,12 @@ export function OpenList({ state: asked, set, activeId, onOpen, deviceName, pend
     })),
     { value: 'all', label: t('open.all'), count: total },
   ]
+  // several statuses at once come from an alert's link: one chip, first and pressed, holds them all until another is picked
+  const several = statusesOf(status)
+  if (several.length > 1) {
+    const names = new Intl.ListFormat(i18n.language, { type: 'disjunction' }).format(several.map((s) => t(`common:findingStatus.${s}`)))
+    chips.unshift({ value: status, label: names, count: counts ? several.reduce((n, s) => n + (counts[s] ?? 0), 0) : undefined, exploited: several.some((s) => s === 'under_attack' || s === 'exploited') })
+  }
   const [handling, setHandling] = useState<Handling | null>(null)
   return (
     <div className="grid gap-3">

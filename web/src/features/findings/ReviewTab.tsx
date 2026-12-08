@@ -12,7 +12,7 @@ import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Dialog, DialogContent, DialogFooter } from '@/components/ui/dialog'
 import { useConfirmReview } from './api'
-import { Chip, CommunityMeta } from './Possible'
+import { Chip, CommunityMeta, useRoles } from './Possible'
 import { confidenceOf, isCommunity, isInferred, modelOf, pagesRead, quoteChecked, researchOf, tokens } from './research'
 import type { PossibleRow } from './types'
 
@@ -83,6 +83,7 @@ export function HowItDecided({ row }: { row: PossibleRow }) {
 export function ConfirmDialog({ rows, acknowledged, onClose, onDone }: { rows: PossibleRow[]; acknowledged: boolean; onClose: () => void; onDone: () => void }) {
   const { t } = useTranslation('findings')
   const confirm = useConfirmReview()
+  const roles = useRoles() // the box refuses a confirmation from below Operator: the dialog never sends one
   const exploited = rows.filter((r) => r.exploited)
   // an exploited CVE is confirmed only with a person's extra tick: unticked, a confirmation of several leaves the exploited ones out
   const [checked, setChecked] = useState(acknowledged)
@@ -110,7 +111,7 @@ export function ConfirmDialog({ rows, acknowledged, onClose, onDone }: { rows: P
         <DialogFooter error={confirm}>
           <Button onClick={onClose}>{t('common:cancel')}</Button>
           {/* empty-guard: the dialog opens only for at least one answer; an exploited one alone waits for the tick */}
-          <Button variant="primary" disabled={!sending.length} busy={confirm.isPending} busyLabel={t('common:busy.saving')} onClick={send}>{t('review.submit', { count: sending.length || rows.length })}</Button>
+          <Button variant="primary" disabled={!sending.length || !roles.operator} title={roles.needOperator} busy={confirm.isPending} busyLabel={t('common:busy.saving')} onClick={send}>{t('review.submit', { count: sending.length || rows.length })}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

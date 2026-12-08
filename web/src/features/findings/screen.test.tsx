@@ -306,7 +306,7 @@ describe('Findings: Closed, Ignored devices and the old links', () => {
   })
 
   it('the six tabs of before map to the three of now', () => {
-    const q = (s: string) => newQuery(new URLSearchParams(s))?.toString() ?? null
+    const q = (s: string) => { const n = newQuery(new URLSearchParams(s)); return n ? decodeURIComponent(n.toString()) : null }
     expect(q('tab=device')).toBe('tab=open&group=device')
     expect(q('tab=fix')).toBe('tab=open&group=fix')
     expect(q('tab=review')).toBeNull()
@@ -317,8 +317,29 @@ describe('Findings: Closed, Ignored devices and the old links', () => {
     expect(q('tab=accepted')).toBe('tab=closed&show=handled&resolution=accepted')
     expect(q('cve=cve-2024-1')).toBe('q=CVE-2024-1&tab=open')
     expect(q('tab=device&by-device.q=openssh')).toBe('tab=open&group=device&q=openssh')
-    expect(q('status=public_exploit,exploited')).toBe('status=exploited')
+    expect(q('status=public_exploit,exploited')).toBe('status=exploited,public_exploit') // every status kept, in urgency order
+    expect(q('status=exploited,nonsense')).toBe('status=exploited')
+    expect(q('status=under_attack,exploited')).toBeNull()
     expect(q('status=all')).toBeNull() // the All chip
+  })
+})
+
+describe('Findings › Open: an alert\'s link names several statuses', () => {
+  it('the digest link keeps every status it names: one pressed chip holds them, and the list counts exactly the findings at them', async () => {
+    // one exploited finding is under attack now: the link names both statuses, as the mail counted both
+    const hot = records.get().find((r) => r.state === 'open' && r.layer === 2)!
+    records.update((all) => all.map((r) => r.id === hot.id ? { ...r, layer: 1 } : r))
+    renderApp('/findings?tab=device&status=under_attack,exploited') // the link the digest and alerts build
+    const both = await waitFor(() => chip(/^Active attack or Exploited/), T)
+    expect(both).toHaveAttribute('aria-checked', 'true')
+    const n = num(both.textContent, /(\d[\d,]*)$/)
+    const one = (re: RegExp) => { const c = within(screen.getByRole('radiogroup', { name: 'Filter by urgency' })).queryByRole('radio', { name: re }); return c ? num(c.textContent, /(\d[\d,]*)$/) : 0 }
+    expect(n).toBe(one(/^Active attack\s*\d/) + one(/^Exploited\s*\d/))
+    expect(n).toBeGreaterThan(one(/^Exploited\s*\d/)) // more than the one status the link used to be cut to
+    await waitFor(async () => expect(sum(deviceCounts(await list('device')))).toBe(n), T)
+    // another chip ends the pair
+    await userEvent.click(chip(/^Exploited\s*\d/))
+    await waitFor(() => expect(screen.queryByRole('radio', { name: /^Active attack or Exploited/ })).not.toBeInTheDocument(), T)
   })
 })
 

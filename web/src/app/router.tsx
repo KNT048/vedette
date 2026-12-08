@@ -7,7 +7,8 @@ import LoginPage from './LoginPage'
 import { NotFound, RouteError } from './NotFound'
 import { Loading } from '@/components/common/States'
 
-const GalleryPage = lazy(() => import('@/gallery/GalleryPage'))
+// the component gallery is a development page: outside dev the import is never written, so the release build has no chunk of it
+const GalleryPage = import.meta.env.DEV ? lazy(() => import('@/gallery/GalleryPage')) : null
 
 const PageLoading = () => <div className="mx-auto max-w-5xl px-4 py-8 sm:px-8"><Loading /></div>
 
@@ -16,7 +17,7 @@ export function buildRoutes(): RouteObject[] {
     { path: '/login', Component: LoginPage, errorElement: <RouteError /> },
     // The design-system gallery: every token and shared component in each state, full-page, behind the session.
     // Development builds only: a release build drops the route and the gallery code.
-    ...(import.meta.env.DEV
+    ...(import.meta.env.DEV && GalleryPage
       ? [{ path: '/ui', element: <RequireSession><Suspense fallback={<PageLoading />}><GalleryPage /></Suspense></RequireSession>, errorElement: <RouteError /> }]
       : []),
     ...features.flatMap((f) => f.publicRoutes ?? []).map((r) => ({ ...r, errorElement: <RouteError />, hydrateFallbackElement: <PageLoading /> })),

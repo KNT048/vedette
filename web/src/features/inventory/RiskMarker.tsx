@@ -24,22 +24,22 @@ export const badgeOfRisk = (risk: DeviceRisk | null | undefined): DeviceBadgeVal
 
 /** The badge of device `id`, a link to its findings with that status; nothing for a clean device. `label` is the link's name for
  *  screen readers and on hover; it starts with the words shown (WCAG 2.5.3). */
-/** `bare`: the status word without its count, where the count sits next to it in another unit (the device page's filter chips count
- *  findings, the badge distinct CVEs); a "maybe affected" badge keeps its count, it has no chip. */
-export function DeviceBadge({ id, badge, label, className, bare = false, ...rest }: { id: string; badge: DeviceBadgeValue; label?: string; className?: string; bare?: boolean; 'data-risk'?: string }) {
+/** The count is the device's open findings at that status (one CVE on two software lines is two), the unit of the findings lists'
+ *  chips. */
+export function DeviceBadge({ id, badge, label, className, ...rest }: { id: string; badge: DeviceBadgeValue; label?: string; className?: string; 'data-risk'?: string }) {
   const here = useLocation()
   if (!badge) return null
-  const count = bare && badge.code !== 'possible' ? undefined : badge.count
+  const count = badge.count
   const to = deviceFindingsLink(id, badge.code)
   // already showing what it leads to (the device's Findings tab with that status): the badge, not a link to this page
   const at = new URL(to, 'http://x')
   if (at.pathname === here.pathname && at.searchParams.get('tab') === new URLSearchParams(here.search).get('tab') && at.searchParams.get('status') === new URLSearchParams(here.search).get('status')) {
-    return <span title={label} className={cn('inline-flex', className)} {...rest}><StatusBadge code={badge.code} count={count} older={count === undefined ? undefined : badge.older_build} /></span>
+    return <span title={label} className={cn('inline-flex', className)} {...rest}><StatusBadge code={badge.code} count={count} older={badge.older_build} /></span>
   }
   return (
     <Link to={to} aria-label={label} title={label} onClick={(e) => e.stopPropagation()} {...rest}
       className={cn('inline-flex w-fit shrink-0 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent', className)}>
-      <StatusBadge code={badge.code} count={count} older={count === undefined ? undefined : badge.older_build} />
+      <StatusBadge code={badge.code} count={count} older={badge.older_build} />
     </Link>
   )
 }

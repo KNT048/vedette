@@ -10,7 +10,7 @@ import { BOX_ID, ensureBox } from './mocks'
 import type { DeviceRow } from './types'
 
 // Every list shows each device's badge, the device status of the findings lists (one function): its most urgent open status with the
-// distinct CVEs at it, else Needs your input, nothing when it has none.
+// open findings at it, else Needs your input, nothing when it has none.
 
 vi.setConfig({ testTimeout: 30_000 })
 beforeEach(() => { ensureBox(); sessionStore.set({ userId: 'u-admin' }) })
@@ -24,7 +24,7 @@ const get = async (path: string) => {
 const rows = async () => (await get('/inventory/devices')).json.items as DeviceRow[]
 
 describe('inventory: risk marker', () => {
-  it('the badge is the device status of the findings lists for every device: the most urgent status with its distinct CVEs', async () => {
+  it('the badge is the device status of the findings lists for every device: the most urgent status with its open findings at it', async () => {
     const list = await rows()
     const cards = (await get('/findings/devices?limit=100')).json.items as { device: { id: string }; status: { code: string; count: number } | null }[]
     for (const d of list) {

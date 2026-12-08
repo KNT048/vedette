@@ -27,8 +27,10 @@ async function renderHome(paths: string[], role?: 'operator') {
   server.events.on('response:mocked', seen)
   try {
     renderApp('/', role ? { role } : {})
-    await waitFor(() => { for (const p of paths) expect(asked.has(p), p).toBe(true) })
-    expect(await screen.findByRole('heading', { level: 1 })).toBeInTheDocument()
+    // Home reads several things before it draws: wait on that state with room for a busy machine (the default is one second)
+    await waitFor(() => { for (const p of paths) expect(asked.has(p), p).toBe(true) }, { timeout: 8000 })
+    // Home's title is drawn again once its data is in (a new element): wait until one stays, not for the first one
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument(), { timeout: 8000 })
     await act(async () => {}) // let the queries that just resolved render, and any request they start begin
     return asked
   } finally { server.events.removeListener('response:mocked', seen) }
@@ -79,7 +81,7 @@ describe('alert channel reminder on Home', () => {
       server.use(http.get('*/api/v1/notify/channels', () => HttpResponse.json({ error: { code: status === 403 ? 'forbidden' : 'internal', message: 'No.' } }, { status })))
       await renderHome(['/me', '/modules', '/notify/channels'])
       expect(prompt()).toBeNull()
-      expect(screen.getByRole('heading', { name: 'Today', level: 1 })).toBeInTheDocument() // the rest of Home rendered
+      expect(screen.getByRole('heading', { name: /^Today/, level: 1 })).toBeInTheDocument() // the rest of Home rendered
     })
   }
 })

@@ -6,20 +6,11 @@ import { createMemoryRouter, RouterProvider, useLocation } from 'react-router'
 import '@/lib/i18n'
 import { expectNoA11yViolations } from '@/test/render'
 import { DataTable, type ColumnDef } from './DataTable'
-import { ListSearch, Pager, pageItems, pageSizes } from './Pager'
+import { ListSearch, Pager, pageSizes } from './Pager'
 import { listKey } from './listParams'
 import { EmptyState } from './States'
 
-describe('pageItems', () => {
-  it('lists every page up to 7, else the ends, the current page and its neighbours with gaps of one page filled', () => {
-    expect(pageItems(0, 1)).toEqual([0])
-    expect(pageItems(3, 7)).toEqual([0, 1, 2, 3, 4, 5, 6])
-    expect(pageItems(0, 20)).toEqual([0, 1, 2, 3, 4, null, 19])
-    expect(pageItems(9, 20)).toEqual([0, null, 8, 9, 10, null, 19])
-    expect(pageItems(19, 20)).toEqual([0, null, 15, 16, 17, 18, 19])
-    expect(pageItems(2, 8)).toEqual([0, 1, 2, 3, 4, null, 7])
-    expect(pageItems(4, 9)).toEqual([0, null, 3, 4, 5, null, 8])
-  })
+describe('page sizes and keys', () => {
   it('offers the usual sizes plus the list\'s own', () => {
     expect(pageSizes(50)).toEqual([25, 50, 100, 200])
     expect(pageSizes(20)).toEqual([20, 25, 50, 100, 200])
@@ -39,42 +30,40 @@ function PagerHarness({ pages = 20 }: { pages?: number }) {
 const state = () => screen.getByTestId('state').textContent
 
 describe('Pager', () => {
-  it('moves first, previous, to a numbered page, next and last; the current page is marked', async () => {
+  it('moves to the previous and next page; "Page x of y" says where you are and is disabled at the ends', async () => {
     const user = userEvent.setup()
     render(<PagerHarness />)
     const nav = screen.getByRole('navigation', { name: 'Pages' })
-    expect(within(nav).getByRole('button', { name: 'First page' })).toBeDisabled()
-    expect(within(nav).getByRole('button', { name: 'Previous' })).toBeDisabled()
-    await user.click(within(nav).getByRole('button', { name: 'Last page' }))
-    expect(state()).toBe('19/50')
-    expect(within(nav).getByRole('button', { name: 'Page 20' })).toHaveAttribute('aria-current', 'page')
-    expect(within(nav).getByRole('button', { name: 'Next' })).toBeDisabled()
-    await user.click(within(nav).getByRole('button', { name: 'Previous' }))
-    await user.click(within(nav).getByRole('button', { name: 'Page 16' }))
-    expect(state()).toBe('15/50')
-    await user.click(within(nav).getByRole('button', { name: 'First page' }))
+    expect(within(nav).getByRole('button', { name: 'Previous page' })).toBeDisabled()
+    await user.click(within(nav).getByRole('button', { name: 'Next page' }))
+    expect(state()).toBe('1/50')
+    expect(within(nav).getByRole('button', { name: 'Page 2 of 20' })).toBeInTheDocument()
+    await user.click(within(nav).getByRole('button', { name: 'Previous page' }))
     expect(state()).toBe('0/50')
     await expectNoA11yViolations()
   })
 
-  it('"Go to page" jumps on Enter and keeps a page out of range at the nearest end', async () => {
+  it('"Page x of y" opens a box that jumps on Enter and keeps a page out of range at the nearest end', async () => {
     const user = userEvent.setup()
     render(<PagerHarness />)
-    const go = screen.getByLabelText('Go to page')
-    await user.type(go, '10{Enter}')
+    await user.click(screen.getByRole('button', { name: 'Page 1 of 20' }))
+    await user.type(screen.getByLabelText('Go to page'), '10{Enter}')
     expect(state()).toBe('9/50')
-    expect(go).toHaveValue(null)
-    await user.type(go, '99{Enter}')
+    expect(screen.queryByLabelText('Go to page')).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Page 10 of 20' }))
+    await user.type(screen.getByLabelText('Go to page'), '99{Enter}')
     expect(state()).toBe('19/50')
-    await user.type(go, '0')
-    await user.click(screen.getByRole('button', { name: 'Go' }))
+    await user.click(screen.getByRole('button', { name: 'Page 20 of 20' }))
+    await user.type(screen.getByLabelText('Go to page'), '0')
+    await user.click(screen.getByRole('button', { name: 'Go to page 1' }))
     expect(state()).toBe('0/50')
   })
 
-  it('changes the page size; with one page and the default size there is nothing to show', async () => {
+  it('changes the page size from its menu; with one page and the default size there is nothing to show', async () => {
     const user = userEvent.setup()
     render(<PagerHarness />)
-    await user.selectOptions(screen.getByLabelText('Rows per page'), '200')
+    await user.click(screen.getByRole('button', { name: '50 per page' }))
+    await user.click(screen.getByRole('menuitemradio', { name: '200' }))
     expect(state()).toBe('0/200')
     const { container } = render(<Pager page={0} pages={1} onPage={() => {}} label="One" />)
     expect(container).toBeEmptyDOMElement()
@@ -116,20 +105,23 @@ const url = () => screen.getByTestId('url').textContent ?? ''
 const shownNames = () => within(screen.getByRole('table', { name: 'Packages' })).getAllByRole('row').slice(1).map((r) => r.textContent)
 
 describe('DataTable: search and pages', () => {
-  it('a list that pages has a search box and the same pager above and below it; "x–y of N" says where you are', async () => {
+  it('a list that pages has a search box above it and one pager under it, after "x–y of N"; the toolbar holds no pager', async () => {
     const user = userEvent.setup()
-    inRouter('/list', <DataTable caption="Packages" data={rows} columns={cols} />)
+    inRouter('/list', <DataTable caption="Packages" data={rows} columns={cols} actions={<button type="button">Add package</button>} />)
     expect(screen.getByRole('searchbox', { name: 'Search Packages' })).toBeInTheDocument()
-    const top = screen.getByRole('navigation', { name: 'Pages of Packages, above the list' })
-    const bottom = screen.getByRole('navigation', { name: 'Pages of Packages, below the list' })
-    expect(screen.getAllByRole('status').map((s) => s.textContent)).toEqual(['1–50 of 290', '1–50 of 290'])
-    await user.click(within(bottom).getByRole('button', { name: 'Last page' }))
+    const pages = screen.getByRole('navigation', { name: 'Pages of Packages' })
+    expect(document.querySelector('[data-list-toolbar]')).not.toContainElement(pages)
+    expect(document.querySelector('[data-list-footer]')).toContainElement(pages)
+    expect(screen.getAllByRole('status').map((s) => s.textContent)).toEqual(['1–50 of 290'])
+    await user.click(within(pages).getByRole('button', { name: 'Page 1 of 6' }))
+    await user.type(screen.getByLabelText('Go to page'), '6{Enter}')
     expect(shownNames()).toHaveLength(40)
-    expect(within(top).getByRole('button', { name: 'Page 6' })).toHaveAttribute('aria-current', 'page')
     expect(url()).toBe('?packages.page=6')
-    await user.type(within(top).getByLabelText('Go to page'), '3{Enter}')
+    await user.click(within(pages).getByRole('button', { name: 'Previous page' }))
+    await user.click(within(pages).getByRole('button', { name: 'Page 5 of 6' }))
+    await user.type(screen.getByLabelText('Go to page'), '3{Enter}')
     expect(shownNames()[0]).toBe('package-101')
-    expect(screen.getAllByRole('status')[0]).toHaveTextContent('101–150 of 290')
+    expect(screen.getByRole('status')).toHaveTextContent('101–150 of 290')
     await expectNoA11yViolations()
   })
 
@@ -150,7 +142,7 @@ describe('DataTable: search and pages', () => {
   it('opens on the page and size of the URL; a page past the end shows the last one', async () => {
     inRouter('/list?packages.page=99&packages.size=100', <DataTable caption="Packages" data={rows} columns={cols} />)
     expect(shownNames()).toHaveLength(90)
-    expect(screen.getByLabelText('Rows per page')).toHaveValue('100')
+    expect(screen.getByRole('button', { name: '100 per page' })).toBeInTheDocument()
   })
 
   it('a short list has the search but no pager, an empty one too; a page with its own search turns the box off', () => {
@@ -158,7 +150,7 @@ describe('DataTable: search and pages', () => {
     expect(screen.getAllByRole('searchbox').map((b) => b.getAttribute('aria-label'))).toEqual(['Search Few', 'Search None'])
     expect(screen.queryByRole('navigation', { name: /None/ })).toBeNull()
     expect(screen.queryByRole('navigation', { name: /Few/ })).toBeNull()
-    expect(screen.getByRole('navigation', { name: 'Pages of Packages, above the list' })).toBeInTheDocument()
+    expect(screen.getByRole('navigation', { name: 'Pages of Packages' })).toBeInTheDocument()
   })
 
   it('an empty list keeps its toolbar: search, filters and actions stay above the empty state that takes the table\'s place', async () => {
@@ -199,7 +191,7 @@ describe('DataTable: search and pages', () => {
     inRouter('/list', <DataTable caption="Cards" urlKey="cards" data={rows} columns={cols} pageSize={25} list={(r) => <article>{r.name}</article>} />)
     expect(screen.queryByRole('table')).toBeNull()
     expect(within(screen.getByRole('list', { name: 'Cards' })).getAllByRole('article')).toHaveLength(25)
-    expect(screen.getByRole('navigation', { name: 'Pages of Cards, above the list' })).toBeInTheDocument()
+    expect(screen.getByRole('navigation', { name: 'Pages of Cards' })).toBeInTheDocument()
     await user.type(screen.getByRole('searchbox', { name: 'Search Cards' }), 'OpenSSH')
     await waitFor(() => expect(within(screen.getByRole('list', { name: 'Cards' })).getAllByRole('article').map((a) => a.textContent)).toEqual(['OpenSSH']))
   })
@@ -214,7 +206,8 @@ describe('DataTable: search and pages', () => {
     inRouter('/list', <Server />)
     expect(shownNames()).toHaveLength(25)
     expect(screen.getAllByRole('status')[0]).toHaveTextContent('1–25 of 290')
-    await user.type(screen.getAllByLabelText('Go to page')[0]!, '12{Enter}')
+    await user.click(screen.getByRole('button', { name: 'Page 1 of 12' }))
+    await user.type(screen.getByLabelText('Go to page'), '12{Enter}')
     expect(shownNames()[0]).toBe('package-276')
     expect(screen.getAllByRole('status')[0]).toHaveTextContent('276–290 of 290')
     expect(screen.queryByRole('searchbox')).toBeNull()

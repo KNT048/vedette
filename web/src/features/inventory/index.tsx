@@ -15,5 +15,5 @@ export const feature: Feature = {
     { path: 'devices/:id', lazy: () => import('./DevicePage').then((m) => ({ Component: m.default })) },
   ],
   nav: [{ to: '/devices', label: 'common:shell.devices', icon: Laptop, module: 'inventory', group: 'assets', order: 10 }],
-  settings: [{ id: 'declared-software', label: 'common:shell.declared', module: 'inventory', minRole: 'viewer', order: 27, element: <Suspense fallback={<Loading />}><DeclaredSoftware /></Suspense> }],
+  settings: [{ id: 'declared-software', label: 'common:shell.declared', group: 'detection', module: 'inventory', minRole: 'viewer', order: 30, element: <Suspense fallback={<Loading />}><DeclaredSoftware /></Suspense> }],
 }

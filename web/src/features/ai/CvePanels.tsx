@@ -15,7 +15,7 @@ import ResearchPanel from './ResearchPanel'
 import { ActionError, ToSettings, useAiGate } from './parts'
 import type { ExplainResult, FetchedSource, NewsResult } from './types'
 
-/** Slot `cve.panels` (S-AI-2/S-AI-3): one "Ask my AI" button with four answers and an option to include the latest news. The box fetches the news sources; the AI does not browse the web. */
+/** Slot `cve.panels` (S-AI-2/S-AI-3): one "Ask AI" button with four answers and an option to include the latest news. The box fetches the news sources; the AI does not browse the web. */
 export default function CvePanels({ cve }: Record<string, unknown>) {
   const id = String(cve ?? '')
   const gate = useAiGate('operator')
@@ -78,7 +78,7 @@ function Answers({ r }: { r: ExplainResult }) {
           <div key={a.key}>
             <p className="font-medium">{t(`cve.answer.${a.key}`)}</p>
             <p>{a.text}</p>
-            {a.links.length ? <ul className="ml-5 list-disc">{a.links.map((l) => <li key={l.url}><a href={l.url} target="_blank" rel="noopener noreferrer" className="text-accent underline-offset-4 hover:underline">{l.title}</a></li>)}</ul> : null}
+            {a.links.length ? <ul className="ml-5 list-disc">{a.links.map((l) => <li key={l.url}><a href={l.url} target="_blank" rel="noopener noreferrer" className="link">{l.title}</a></li>)}</ul> : null}
           </div>
         ))}
       </AiBlock>

@@ -73,14 +73,14 @@ func TestWiringKEVMatchQueuesOneNoticeWithRealTexts(t *testing.T) {
 		t.Fatalf("devices = %v, want the Devices name", n.Devices)
 	}
 	t.Logf("notice: %+v", n)
-	if n.Product != "FortiGate firewall (FortiOS)" || n.Title != "FortiGate firewall (FortiOS) on FortiGate (192.168.30.1): exploited in the wild (CVE-2026-4001)" {
+	if n.Product != "FortiGate firewall (FortiOS)" || n.Title != "FortiGate firewall (FortiOS) on FortiGate (192.168.30.1): exploited (CVE-2026-4001)" {
 		t.Fatalf("product/title: %q / %q", n.Product, n.Title)
 	}
-	if !strings.HasPrefix(n.What, findings.StatusMeaning(findings.UrgencyExploited)+" Why: Exploited in the wild: ") || n.Action != "Apply updates per vendor instructions. <b>now</b>" {
+	if !strings.HasPrefix(n.What, findings.StatusMeaning(findings.UrgencyExploited)+" Why: Exploited: ") || n.Action != "Apply updates per vendor instructions. <b>now</b>" {
 		t.Fatalf("what/action: %q / %q", n.What, n.Action)
 	}
 	// the second line of every screen: how Vedette knows (findings View.VerificationLine), in the text and on its own for a digest line
-	if n.Verification == "" || !strings.HasPrefix(n.Verification, "Not confirmed yet: based on ") || !strings.HasSuffix(n.What, " "+n.Verification+".") || n.Status != "Exploited in the wild" {
+	if n.Verification == "" || !strings.HasPrefix(n.Verification, "Unconfirmed · ") || !strings.HasSuffix(n.What, " "+n.Verification+".") || n.Status != "Exploited" {
 		t.Fatalf("verification %q status %q what %q", n.Verification, n.Status, n.What)
 	}
 	if n.Event != notify.NoticeCreated || n.Layer != findings.UrgencyExploited {
@@ -171,7 +171,7 @@ func TestWiringNoticeNamesVulnCheckAsTheSource(t *testing.T) {
 	}
 	s.addFortiGate()
 	got := s.queuedNotices()
-	if len(got) != 1 || !strings.Contains(got[0].What, "Exploited in the wild: VulnCheck KEV (") || strings.Contains(got[0].What, "CISA lists") ||
+	if len(got) != 1 || !strings.Contains(got[0].What, "Exploited: VulnCheck KEV (") || strings.Contains(got[0].What, "CISA lists") ||
 		strings.Contains(got[0].What, "wild: CISA") {
 		t.Fatalf("notices: %+v", got)
 	}

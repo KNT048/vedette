@@ -22,41 +22,80 @@ async function define(change: (d: ReportDefinition) => ReportDefinition) {
 }
 
 describe('reports: the security report (S-REP-1)', () => {
-  it('the title and first line say where things stand; seven sections in order; handled findings say who and how; English only; no a11y violations', async () => {
+  it('seven sections in order with an index of names; handled findings grouped by what happened, saying who and how; English only; no a11y violations', async () => {
     renderApp('/reports')
-    expect(await screen.findByText("8 findings are open; 6 handled in this report's period")).toBeInTheDocument()
+    expect(await screen.findByText('Not sent automatically')).toBeInTheDocument() // the header: when the report goes out
     const doc = await report()
-    expect(within(doc).getByText(/^8 findings are open\. 6 are urgent to handle\. 6 were handled in this period\.$/)).toBeInTheDocument()
-    expect(within(doc).getAllByRole('heading', { level: 3 }).map((h) => h.textContent?.replace(/^\d+/, ''))).toEqual(['Summary', 'Handled this period', 'Still open', 'New this period', 'External exposure', 'Detections', 'Coverage'])
-    const handled = within(doc).getByRole('region', { name: 'Handled this period' })
-    expect(within(handled).getAllByText(/^By Vedette: version moved 6\.24 → 7\.23/)).toHaveLength(2)
+    const sections = ['Summary', 'Closed this period', 'Still open', 'New this period', 'External exposure', 'Detections', 'Coverage']
+    expect(within(doc).getAllByRole('heading', { level: 2 }).map((h) => h.textContent).filter((x) => x !== 'Security report')).toEqual(sections)
+    const index = screen.getByRole('navigation', { name: 'Report sections' })
+    expect(within(index).getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['#sr-summary', '#sr-handled', '#sr-open', '#sr-new', '#sr-exposure', '#sr-detections', '#sr-coverage'])
+    expect(within(index).getByRole('link', { name: 'Still open' })).toHaveTextContent(/^Still open$/) // names only: each section says its count
+    const handled = within(doc).getByRole('region', { name: 'Closed this period' })
+    // the two WinRAR findings moved by one update on one device are one line, with both CVEs
+    const winrar = within(handled).getByText(/^By Vedette: version moved 6\.24 → 7\.23/).closest('tr') as HTMLElement
+    expect(winrar).toHaveTextContent('CVE-2023-38831, CVE-2023-40477')
+    expect(within(winrar).getAllByRole('cell')[1]).toHaveTextContent('2')
     expect(within(handled).getByText(/^By Vedette: Notepad\+\+ was removed/)).toBeInTheDocument()
-    expect(within(handled).getByText('Vedette saw 3 of them itself, without anyone telling it.')).toBeInTheDocument()
+    expect(within(handled).getByRole('list', { name: 'Closed, by outcome' })).toHaveTextContent(/4 patched \(.*updated.*\)/)
     expect(within(handled).queryByText(/Not relevant/)).toBeNull() // left out by default
-    expect(within(doc).getAllByText('Not added yet').length).toBeGreaterThan(0) // the laptop nobody added, included by default
+    expect(within(doc).getAllByText('Not added').length).toBeGreaterThan(0) // the laptop nobody added, included by default
     expect(document.body.textContent).not.toMatch(DIACRITICS)
     await expectNoA11yViolations()
   })
 
-  it('the summary: key figures, the flow of open findings that adds up, and the three things to do first with their fix', async () => {
+  it('the summary: each figure once, the statuses, and the three things to do first with their CVE and severity once', async () => {
     renderApp('/reports')
     const doc = await report()
     const kpi = within(doc).getByLabelText('Key figures')
     expect(within(kpi).getByText('Open now').nextElementSibling).toHaveTextContent('8')
+    expect(within(kpi).getByText('1 more than at the start')).toBeInTheDocument()
     expect(within(kpi).getByText('Median days to fix').nextElementSibling).toHaveTextContent('3 days') // patched and mitigated: 2, 3, 3, 6, 9
-    expect(within(doc).getByRole('img', { name: 'Open at the start 7, plus 7 new, minus 6 handled, open now 8.' })).toBeInTheDocument()
+    expect(within(doc).queryByText(/findings are open\./)).toBeNull() // no sentence that repeats the figures
     const first = within(doc).getByRole('heading', { name: 'Do these first' }).nextElementSibling as HTMLElement
-    expect(within(first).getAllByRole('listitem')).toHaveLength(3)
-    expect(within(first).getByText('Update Apache HTTP Server to 2.4.51')).toBeInTheDocument()
-    expect(within(first).getByText('CVE-2021-41773')).toBeInTheDocument()
-    expect(within(within(doc).getByRole('region', { name: 'Still open' })).getByRole('link', { name: 'CVE-2021-41773' })).toHaveAttribute('href', '/findings/f-101')
+    const rows = within(first).getAllByRole('button')
+    expect(rows).toHaveLength(3)
+    expect(rows[0]).toHaveTextContent(/Update Apache HTTP Server to 2\.4\.51.*CVE-2021-41773/)
+    expect(within(rows[0]!).getAllByText('High')).toHaveLength(1) // the severity once, on the fix
+    // New is one line (its findings are marked New under Still open, not listed twice)
+    const fresh = within(doc).getByRole('region', { name: 'New this period' })
+    expect(within(fresh).queryAllByRole('button')).toHaveLength(0)
+    expect(fresh).toHaveTextContent(/4 still open: marked New under Still open\.\s*3 already closed in this period: see Closed\./)
+    // Still open lists fixes; a fix opens onto its CVEs, and a CVE row opens its finding
+    const open = within(doc).getByRole('region', { name: 'Still open' })
+    expect(within(open).getAllByText('New').length).toBeGreaterThan(0)
+    await userEvent.click(within(open).getByRole('button', { name: /Update Apache HTTP Server/ }))
+    await userEvent.click(await within(open).findByText('CVE-2021-41773'))
+    await waitFor(() => expect(screen.queryByRole('article', { name: 'Security report' })).toBeNull()) // the finding's page opened
+  })
+
+  it('a long period: each list shows its ten largest groups and says how many more, with thousands separators', async () => {
+    sessionStore.set({ userId: 'u-admin' })
+    const doc0 = await (await api('/reports/document')).json() as ReportDocument
+    const tpl = doc0.open!.groups[0]!.items[0]!
+    const many = Array.from({ length: 1500 }, (_, i) => ({ ...tpl, finding_id: `f-many-${i}`, cve: `CVE-2026-${10000 + i}`, fix: { ...tpl.fix, key: `fix-${i % 40}`, product: `Product ${i % 40}` } }))
+    const handledTpl = doc0.handled!.devices[0]!.items[0]!
+    const removed = Array.from({ length: 421 }, (_, i) => ({ ...handledTpl, finding_id: `h-many-${i}`, cve: `CVE-2025-${20000 + i}`, product: 'Mozilla Thunderbird', handled: { ...handledTpl.handled, via: 'software_removed' as const, resolution: 'patched' as const, by: 'system', from_version: null, to_version: null } }))
+    const doc = { ...doc0, summary: { ...doc0.summary!, open_now: 1500, open_before: 300, new: 1621, handled: 421 },
+      open: { grouping: 'device' as const, total: 1500, more: 0, groups: [{ key: 'd', label: 'd', status: tpl.status, items: many, total: 1500 }] },
+      handled: { ...doc0.handled!, totals: [{ resolution: 'patched' as const, via: 'software_removed' as const, n: 421 }], devices: [{ device: doc0.handled!.devices[0]!.device, items: removed }], more: 0 } }
+    server.use(http.get('*/api/v1/reports/document', () => HttpResponse.json(doc)))
+    renderApp('/reports')
+    const report1 = await report()
+    expect(within(within(report1).getByLabelText('Key figures')).getByText('Open now').nextElementSibling).toHaveTextContent('1,500')
+    const open = within(report1).getByRole('region', { name: 'Still open' })
+    expect(within(open).getAllByRole('button', { expanded: false })).toHaveLength(10)
+    expect(open).toHaveTextContent(/and 1,\d{3} more open findings, under 30 more fixes\./)
+    const handled = within(report1).getByRole('region', { name: 'Closed this period' })
+    expect(within(handled).getAllByRole('row')).toHaveLength(2) // the header and one line: 421 findings, one removal
+    expect(handled).toHaveTextContent('421 patched (Vedette saw the software removed)')
   })
 
   it('external exposure: per target, ports opened and closed in the period, issues by engine, certificate expiry and proof', async () => {
     renderApp('/reports')
     const exp = within(await report()).getByRole('region', { name: 'External exposure' })
     expect(within(exp).getAllByText('example.com').length).toBeGreaterThan(0)
-    expect(within(exp).getAllByText('Proven')).toHaveLength(4) // proven, or covered by its domain: one word
+    expect(within(exp).getAllByText('Verified')).toHaveLength(4) // its own proof, or covered by its domain: one word
     expect(within(exp).getByText('Opened')).toBeInTheDocument()
     expect(within(exp).getByText('Closed')).toBeInTheDocument()
     expect(within(exp).getByText(/^Expires /)).toBeInTheDocument() // the certificate that ends in 12 days
@@ -123,14 +162,13 @@ describe('reports: the security report (S-REP-1)', () => {
     expect(screen.getByText('Follows the schedule: each report covers the time since the one before it.')).toBeInTheDocument()
   })
 
-  it('Settings: sections, grouping, not relevant and charts change the next report; the saved settings stay', async () => {
+  it('Settings: sections, not relevant and charts change the next report; the saved settings stay', async () => {
     const first = renderApp('/reports?tab=settings', { role: 'admin' })
     const save = await screen.findByRole('button', { name: 'Save' })
     expect(save).toBeDisabled() // nothing changed yet
     await userEvent.click(await screen.findByRole('checkbox', { name: 'External exposure' }))
-    await userEvent.selectOptions(screen.getByLabelText('Group open findings'), 'By CVE')
-    await userEvent.click(screen.getByRole('switch', { name: 'Include findings handled as not relevant' }))
-    await userEvent.click(screen.getByRole('switch', { name: 'Charts' }))
+    await userEvent.click(screen.getByRole('switch', { name: 'Include findings closed as not relevant' }))
+    await userEvent.click(screen.getByRole('switch', { name: 'Include charts' }))
     expect(screen.getByText('Unsaved changes')).toBeInTheDocument()
     await userEvent.click(save)
     expect((await screen.findAllByText('Report settings saved')).length).toBeGreaterThan(0)
@@ -139,11 +177,9 @@ describe('reports: the security report (S-REP-1)', () => {
     renderApp('/reports')
     const doc = await report()
     expect(within(doc).queryByRole('region', { name: 'External exposure' })).toBeNull()
-    expect(within(doc).queryByRole('img', { name: /^Open at the start/ })).toBeNull()
-    const open = within(doc).getByRole('region', { name: 'Still open' })
-    expect(within(open).getByRole('columnheader', { name: 'Device' })).toBeInTheDocument() // grouped by CVE: one row per device
-    expect(within(within(doc).getByRole('region', { name: 'Handled this period' })).getByText(/^By Vedette: the match was corrected/)).toBeInTheDocument()
-    expect(within(doc).getByText(/Includes findings handled as not relevant\. Open findings grouped by CVE\./)).toBeInTheDocument()
+    expect(within(doc).queryByRole('img', { name: /^Open findings by status/ })).toBeNull() // no charts
+    expect(within(within(doc).getByRole('region', { name: 'Closed this period' })).getByText(/^By Vedette: the match was corrected/)).toBeInTheDocument()
+    expect(within(doc).getByText(/Includes findings closed as not relevant\./)).toBeInTheDocument()
   })
 
   it('Settings: an email is checked on Add, a typed but un-added one blocks Save, and at least one section stays on', async () => {
@@ -162,16 +198,16 @@ describe('reports: the security report (S-REP-1)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     expect(screen.getByText('Click Add to put this address on the list, or clear the field.')).toBeInTheDocument()
     await userEvent.clear(email)
-    for (const s of ['Summary', 'Handled this period', 'Still open', 'New this period', 'External exposure', 'Detections', 'Coverage']) await userEvent.click(screen.getByRole('checkbox', { name: s }))
+    for (const s of ['Summary', 'Closed this period', 'Still open', 'New this period', 'External exposure', 'Detections', 'Coverage']) await userEvent.click(screen.getByRole('checkbox', { name: s }))
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     expect(screen.getByRole('alert')).toHaveTextContent('Turn on at least one section.')
   })
 
   it('Settings: the schedule is the shared editor (weekly or monthly), and a viewer cannot change anything', async () => {
     renderApp('/reports?tab=settings', { role: 'viewer' })
-    expect(await screen.findByText('Only an administrator changes the report settings.')).toBeInTheDocument()
+    expect(await screen.findByText('Only an admin changes the report settings.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
-    expect(screen.getByRole('switch', { name: 'Charts' })).toBeDisabled()
+    expect(screen.getByRole('switch', { name: 'Include charts' })).toBeDisabled()
     expect(await screen.findByRole('button', { name: /Change the schedule of the security report/i })).toBeDisabled()
   })
 
@@ -194,7 +230,8 @@ describe('reports: the security report (S-REP-1)', () => {
   it('no recipients: no Send now, one line says where to add them', async () => {
     await define((d) => ({ ...d, recipients: [] }))
     renderApp('/reports')
-    expect(await screen.findByText('No recipient yet: add one in Settings.')).toBeInTheDocument()
+    expect(await screen.findByText('Not sent automatically')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Set up sending' })).toHaveAttribute('href', '/reports?tab=settings#rep-recipients')
     expect(screen.queryByRole('button', { name: 'Send now' })).toBeNull()
   })
 
@@ -378,7 +415,7 @@ describe('reports: data protection assessment under Vietnam\'s Law 91/2025/QH15 
     const aiBlock = aiBtn.closest('[data-ai="true"]') as HTMLElement
     expect(aiBlock).not.toBeNull()
     await userEvent.click(aiBtn)
-    expect(await within(doc).findByText('AI-generated, needs human review')).toBeInTheDocument()
+    expect(await within(doc).findByText('AI-generated · review before use')).toBeInTheDocument()
     expect(within(aiBlock).getByText(/Model claude-sonnet-5-5 \(Claude Sonnet\)/)).toBeInTheDocument()
     expect(aiRunsStore.get().some((r) => r.skill === 'pdpl-assessment')).toBe(true)
     expect(screen.getByRole('link', { name: 'Print / Save PDF' })).toHaveAttribute('href', '/reports/print/pdpl')

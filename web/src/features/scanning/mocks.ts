@@ -1,4 +1,4 @@
-// Mock of Settings › Scanning (#850): the backend PR writes it so `tsc` and the contract test pass; the UI owner changes it freely.
+// Mock of Scans (#850): the backend PR writes it so `tsc` and the contract test pass; the UI owner changes it freely.
 // The safety block is the inventory's settings store (the one store, as on the box); the check rate of the vulnerability checks has a
 // small store of its own here. The engine switches move the module store, inventory's active.enabled and the OpenVAS flag.
 import { http, HttpResponse } from 'msw'
@@ -82,6 +82,20 @@ function live(): Run[] {
   return out
 }
 
+/** The next opening of the window (days 1 = Monday, from HH:MM) in the organization's zone, Asia/Ho_Chi_Minh (UTC+7) in the dev data. */
+function nextOpening(days: number[], from: string): string | null {
+  if (!days.length) return null
+  const [h, m] = from.split(':').map(Number) as [number, number]
+  const OFFSET = 7 * 3600_000
+  const local = new Date(Date.now() + OFFSET)
+  for (let i = 0; i < 8; i++) {
+    const d = new Date(Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate() + i, h, m))
+    const wd = ((d.getUTCDay() + 6) % 7) + 1
+    if (days.includes(wd) && d.getTime() > local.getTime()) return new Date(d.getTime() - OFFSET).toISOString()
+  }
+  return null
+}
+
 /** Queues a run a person asked for (behind the last one going, saying so) with its History rows; returns its id. */
 function queueRun(picked: Array<{ id: string; ip: string; services: Parameters<typeof checkText>[1] }>, ranges: string[]): string {
   const started = nowIso()
@@ -115,6 +129,12 @@ function nucleiLast(): EngineT['last_run'] {
   return r ? { at: r.ended_at ?? r.started_at, outcome: r.status === 'done' ? 'ok' : 'stopped', text: `${r.total} devices checked, ${r.matched} matched` } : null
 }
 
+/** The last run of each engine, in the words the box writes. */
+const LAST_TEXT: Partial<Record<Id, string>> = {
+  'nmap-discovery': 'Swept 508 addresses, 2 new devices', 'nmap-versions': 'Checked 14 devices: 3 with services that changed',
+  snmp: '2 of 3 devices answered over SNMP', passive: 'Heard 1,284 devices talk in the last hour', honeypot: 'Last trap hit',
+}
+
 function engine(d: Def, running: Run[]): EngineT {
   const st = inventorySettingsStore.get()
   const on = enabled(d)
@@ -137,8 +157,8 @@ function engine(d: Def, running: Run[]): EngineT {
   return {
     id: d.id, group: d.group, module: d.module, enabled: on, can_toggle: !NO_SWITCH.includes(d.id), follows: d.follows ?? null, affects: d.affects ?? [],
     state, reason, preview: d.preview ?? false, cost: d.cost,
-    last_run: !on ? null : d.id === 'nuclei' ? nucleiLast() : d.id === 'zap' || d.id === 'openvas' ? null : { at: new Date(Date.now() - 9 * 3600_000).toISOString(), outcome: 'ok', text: d.id === 'nmap-discovery' ? 'Swept 508 addresses, 2 new devices' : 'Last run finished' },
-    next_run_at: on && windowed ? new Date(Date.now() + 6 * 3600_000).toISOString() : null,
+    last_run: !on ? null : d.id === 'nuclei' ? nucleiLast() : d.id === 'zap' || d.id === 'openvas' ? null : { at: new Date(Date.now() - 9 * 3600_000).toISOString(), outcome: d.id === 'snmp' ? 'partial' : 'ok', text: LAST_TEXT[d.id] ?? 'Last run finished' },
+    next_run_at: on && windowed ? (d.id === 'nuclei' ? nextOpening([7], '23:00') : nextOpening(st.active.days.length ? st.active.days : [1, 2, 3, 4, 5, 6, 7], st.active.from)) : null,
   }
 }
 
@@ -264,6 +284,26 @@ export const runsStore = collection<RunRow[]>('core_runs', () => [
   runBase({ id: 'run-m7', module: 'sensor-active', kind: 'snmp_read', lane: 'snmp', title: 'SNMP read of 3 devices', trigger: 'schedule', requested_by: 'system',
     status: 'stopped', stop_reason: 'Vedette restarted', queued_at: minAgo(2000), started_at: minAgo(2000), ended_at: minAgo(1990), updated_at: minAgo(1990),
     log: [{ ts: minAgo(2000), level: 'info', text: 'Started' }, { ts: minAgo(1990), level: 'warn', text: 'Stopped: Vedette restarted' }] }),
+  // "Scan the LAN now" that the box ended as done while its second range never ran: the scanner was busy with another run and the
+  // hour a person's sweep may run outside the window ran out (the case a run page must not call finished)
+  runBase({ id: 'run-m8', module: 'sensor-active', kind: 'lan_sweep', lane: 'nmap', title: 'LAN sweep of 192.168.10.0/24, 192.168.20.0/24, 10.20.0.0/22',
+    status: 'done', queued_at: minAgo(420), started_at: minAgo(418), ended_at: minAgo(358), updated_at: minAgo(358), total: 254 + 254 + 1022, done: 254 + 254 + 1022,
+    steps: [
+      { seq: 1, name: '192.168.10.0/24', status: 'done', total: 254, done: 254, note: '14 hosts answered, 1 new device', started_at: minAgo(418), ended_at: minAgo(409) },
+      { seq: 2, name: '192.168.20.0/24', status: 'done', total: 254, done: 254, note: '41 hosts answered, 9 new devices', started_at: minAgo(409), ended_at: minAgo(395) },
+      { seq: 3, name: '10.20.0.0/22', status: 'skipped', total: 1022, done: 1022, note: 'Not reached: the scanner was busy with another run until the hour this sweep may run outside the scan window ran out. The next window sweeps it.', started_at: null, ended_at: minAgo(358) },
+    ],
+    items: [
+      { seq: 1, subject_kind: 'host', subject_id: null, label: '192.168.20.144', outcome: 'new', note: 'Answered on 22, 80 and 443' },
+      { seq: 2, subject_kind: 'device', subject_id: 'a-nas02', label: 'NAS-PHOTOS', outcome: 'found', note: null },
+    ],
+    items_total: 55,
+    log: [
+      { ts: minAgo(418), level: 'info', text: 'Started' },
+      { ts: minAgo(395), level: 'info', text: '192.168.20.0/24 swept: 41 hosts answered' },
+      { ts: minAgo(358), level: 'info', text: 'Skipped: 10.20.0.0/22. The scanner was busy with another run.' },
+      { ts: minAgo(358), level: 'info', text: 'Done' },
+    ] }),
   ...exposureStepRuns(),
 ].map(withButtons), () => [])
 /** The buttons, by the one rule of core/run: stop while queued, waiting or running; resume while waiting, or stopped with a step left. */

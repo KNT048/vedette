@@ -61,7 +61,8 @@ export function RunSteps({ steps, compact = false, label }: { steps: RunStep[]; 
         const quiet = s.status === 'queued' || s.status === 'skipped'
         // a step that counts more than one unit (the ranges of a sweep) shows its count and bar; one that counts itself as one step
         // (an exposure scan's) says where it is in its note instead
-        const counts = s.total > 1
+        // a step that did not run counts nothing, whatever its numbers say
+        const counts = s.total > 1 && s.status !== 'skipped'
         return (
           <li key={s.seq} className={cn('grid grid-cols-[1rem_minmax(0,1fr)] gap-x-3', compact ? 'px-3 py-2' : 'px-4 py-3')}>
             <Icon aria-hidden className={cn('mt-0.5 size-4', l.tone, l.spin && 'motion-safe:animate-spin')} />
@@ -83,15 +84,4 @@ export function RunSteps({ steps, compact = false, label }: { steps: RunStep[]; 
       })}
     </ol>
   )
-}
-
-/** "3 of 8 steps done", or how many failed when some did. */
-export function useStepsLine() {
-  const { t } = useTranslation('scanning')
-  return (steps: RunStep[]): string => {
-    const ended = steps.filter((s) => !['queued', 'waiting', 'running', 'stopping'].includes(s.status)).length
-    const failed = steps.filter((s) => s.status === 'failed').length
-    const line = t('runs.stepsDone', { done: ended, count: steps.length })
-    return failed ? `${line} · ${t('runs.stepsFailed', { count: failed })}` : line
-  }
 }

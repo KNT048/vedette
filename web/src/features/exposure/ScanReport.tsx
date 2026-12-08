@@ -10,7 +10,7 @@ import { fmtDateTime, fmtNumber } from '@/lib/format'
 import { useScanReport } from './api'
 import type { ReportIssue, ReportService, ScanReport as Report } from './types'
 
-const link = 'text-accent underline-offset-4 hover:underline [overflow-wrap:anywhere]'
+const link = 'link [overflow-wrap:anywhere]'
 const enc = encodeURIComponent
 
 /** One list of the report: its title with the count, the rows, and "and N more" with a link to where every row is. */

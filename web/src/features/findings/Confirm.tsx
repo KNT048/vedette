@@ -12,7 +12,7 @@ import type { FindingRow } from './types'
 
 type Target = Pick<FindingRow, 'id' | 'cve' | 'status' | 'basis'>
 
-/** The urgency layer of an update-recommended finding: it never asks for a confirmation (no sign of exploitation, only a version to
+/** The urgency layer of an no-known-exploit finding: it never asks for a confirmation (no sign of exploitation, only a version to
  *  update), so it offers no Confirm anywhere. */
 export const UPDATE_RECOMMENDED_LAYER = 5
 

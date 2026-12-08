@@ -53,7 +53,7 @@ export function BoxIpPanel({ settings, ignored }: { settings: BoxIpSettings; ign
           <div className="grid gap-2">
           <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
             <div className="flex min-h-10 items-center gap-3">
-              <Switch id="box-auto" checked={settings.auto} disabled={!can || save.isPending} onCheckedChange={setAuto} title={locked} />
+              <Switch id="box-auto" checked={settings.auto} disabled={!can} pending={save.isPending} failed={save.isError} onCheckedChange={setAuto} title={locked} />
               <span className="flex items-center gap-1"><Label htmlFor="box-auto">{t('boxIp.switch')}</Label><InfoTip topic={t('boxIp.switch')}>{t('boxIp.switchHint')}</InfoTip></span>
             </div>
             {settings.auto ? (

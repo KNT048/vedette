@@ -1,4 +1,4 @@
-// No bare "Confirm" button: a button that confirms names what it confirms ("Confirm vulnerability", "Confirm the scope", "Confirm
+// No bare "Confirm" button: a button that confirms names what it confirms ("Confirm affected", "Confirm the scope", "Confirm
 // ownership"), so a person never wonders what pressing it settles. This guard counts the whole class: every string of the English
 // locale files that reads "Confirm" alone, and every literal "Confirm" label in the sources. A named exception goes in ALLOWED with
 // why it stays; an entry no longer used fails too, so the list only shrinks.
@@ -52,7 +52,7 @@ describe('confirm label guard: every Confirm names its object', () => {
 
   it('no locale string is a bare "Confirm"', () => {
     const bad = locales.filter((k) => !ALLOWED.some((a) => a.key === k))
-    expect(bad, 'Name what the button confirms ("Confirm vulnerability", "Confirm the scope"), or add a named exception').toEqual([])
+    expect(bad, 'Name what the button confirms ("Confirm affected", "Confirm the scope"), or add a named exception').toEqual([])
   })
 
   it('no source writes a bare "Confirm" label', () => {
@@ -65,6 +65,6 @@ describe('confirm label guard: every Confirm names its object', () => {
 
   it('catches what it must and leaves what it may', () => {
     expect(['Confirm', 'confirm', 'Confirm…', ' Confirm '].every(bare)).toBe(true)
-    expect(['Confirm vulnerability', 'Confirm the scope', 'Confirm ownership', 'Confirming…', 'Confirm: {{kind}}'].some(bare)).toBe(false)
+    expect(['Confirm affected', 'Confirm the scope', 'Confirm ownership', 'Confirming…', 'Confirm: {{kind}}'].some(bare)).toBe(false)
   })
 })

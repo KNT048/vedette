@@ -3,19 +3,20 @@ import { Link, Navigate, useLocation } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { History as HistoryIcon, Send, X } from 'lucide-react'
-import { Notice, PageHeader } from '@/components/common/PageHeader'
+import { Notice, PageHeader, Section } from '@/components/common/PageHeader'
 import { InfoTip } from '@/components/common/InfoTip'
-import { PageTabs } from '@/components/common/PageFrame'
 import { BusyNote } from '@/components/common/BusyNote'
-import { DataTable, type ColumnDef } from '@/components/common/DataTable'
-import { Chip } from '@/components/common/StatusChip'
+import { Drawer } from '@/components/common/Drawer'
+import { ResourceList, ResourceRow, RowMenu } from '@/components/common/ResourceList'
+import { StateDot } from '@/components/common/StateDot'
+import { Tag } from '@/components/common/Tag'
 import { QueryState, RequireModule } from '@/components/common/States'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter } from '@/components/ui/dialog'
 import { Field, Input, Label, Select } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { ApiError } from '@/lib/api'
-import { fmtDateTime } from '@/lib/format'
+import { fmtAgo, fmtDateTime } from '@/lib/format'
 import { useCan } from '@/lib/session'
 import { notOffered } from '@/lib/v1'
 import { useUsers } from '@/features/core/api'
@@ -23,11 +24,11 @@ import { checkFeedUrl } from '@/features/feeds/defaults'
 import { EMAIL_PROVIDERS, OAUTH_HOST, emailBinding, emailProvider, isMicrosoftSmtp, isOAuth, isUserSignin, savedFor, type EmailProvider } from './emailProviders'
 import { EmailSignin } from './EmailSignin'
 import { AlertSettings } from './AlertSettings'
-import { useChannels, useRemoveChannel, useSaveChannel, useTestChannel } from './api'
+import { useChannels, useHistory, useRemoveChannel, useSaveChannel, useTestChannel } from './api'
 import { APPROVAL_CHANNELS, FIELDS, ROUTE_SEVERITIES, forbiddenHost, ownHost } from './types'
 import { TelegramFind } from './TelegramFind'
 import { ApproverLinkState, LinkApproverField, ZaloRecipient, ZaloSignIn, ZaloWarning, type ZaloTarget } from './ZaloPersonal'
-import type { Approver, Channel, RouteSeverity } from './types'
+import type { Approver, Channel, HistoryItem, RouteSeverity } from './types'
 
 const errMsg = (e: unknown) => (e instanceof ApiError ? e.message : String(e))
 // The box names the wrong field by its code: the message goes under that field, as in the log source form. Per type, because a code
@@ -69,7 +70,7 @@ function randomKey() {
   return Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('')
 }
 
-/** The form of one alert channel (exported for #850: Settings › Scanning creates a channel where matches need one, §0). */
+/** The form of one alert channel (exported for #850: Scans creates a channel where matches need one, §0). */
 export function ChannelDialog({ channel: opened, codeUsers, onClose, onSaved, onSwitch }: { channel: Channel; codeUsers: number; onClose: () => void; onSaved: (thenTest: boolean) => void; onSwitch?: (type: Channel['type']) => void }) {
   const { t, i18n } = useTranslation('notify')
   // #824: a field's hint is one short line; its explanation, when it has one, is the sibling `info` key of the hint actually shown.
@@ -82,6 +83,7 @@ export function ChannelDialog({ channel: opened, codeUsers, onClose, onSaved, on
   const type = opened.type
   // The channel as the box has it now: a Zalo personal dialog stays open after Save to show each approver's link state.
   const channel = useChannels().data?.channels.find((c) => c.type === type) ?? opened
+  const lastSent = useLastSent()
   // approving actions from a channel belongs to the response module, not offered in v1. A channel that already
   // has approvals on keeps the section, so they can be turned off.
   const approvalsFrozen = notOffered('response')
@@ -192,9 +194,15 @@ export function ChannelDialog({ channel: opened, codeUsers, onClose, onSaved, on
     else showErrors({ secret: t('channels.f.email.secret.notKey') })
   }
   return (
-    <Dialog open onOpenChange={(o) => { if (!o) onClose() }}>
-      <DialogContent title={t('channels.dialogTitle', { name })} description={t('channels.dialogDesc')}>
-        <form onSubmit={submit} className="grid gap-4" noValidate>
+    <Drawer open onOpenChange={(o) => { if (!o) onClose() }} title={t('channels.dialogTitle', { name })} label={t('channels.dialogTitle', { name })}
+      meta={<><ChannelState channel={channel} last={lastSent.get(type)} /><span className="text-meta text-muted">{t('channels.dialogDesc')}</span></>}
+      footer={<>
+        <Button onClick={onClose}>{t('common:cancel')}</Button>
+        <Button disabled={busy} busy={busy && thenTesting} busyLabel={t('common:busy.saving')} onClick={(e) => submit(e, true)}><Send />{t('channels.saveTest')}</Button>
+        <Button type="submit" form={`ch-${type}-form`} variant="primary" disabled={busy} busy={busy && !thenTesting} busyLabel={t('common:busy.saving')}>{t('channels.save')}</Button>
+      </>}>
+        <form id={`ch-${type}-form`} onSubmit={submit} className="grid gap-4 px-5 pt-4 pb-8" noValidate aria-label={t('channels.dialogTitle', { name })}>
+          <LastTestLine channel={channel} />
           {error ? <Notice tone="danger" role="alert" className="mb-0" title={error} /> : null}
           {type === 'zalo' ? (
             // An Official Account is a business setup on Zalo Developers: the form says so first, offers the personal channel (a QR
@@ -393,11 +401,6 @@ export function ChannelDialog({ channel: opened, codeUsers, onClose, onSaved, on
             <Switch id={`ch-${type}-on`} checked={enabled} onCheckedChange={setEnabled} />
             <Label htmlFor={`ch-${type}-on`}>{t('channels.enabled')}</Label>
           </div>
-          <DialogFooter>
-            <Button onClick={onClose}>{t('common:cancel')}</Button>
-            <Button disabled={busy} busy={busy && thenTesting} busyLabel={t('common:busy.saving')} onClick={(e) => submit(e, true)}><Send />{t('channels.saveTest')}</Button>
-            <Button type="submit" variant="primary" disabled={busy} busy={busy && !thenTesting} busyLabel={t('common:busy.saving')}>{t('channels.save')}</Button>
-          </DialogFooter>
         </form>
         <Dialog open={warn !== null} onOpenChange={(o) => { if (!o) setWarn(null) }}>
           <DialogContent title={t('channels.turnOffTitle')} description={t('channels.emailCodes', { count: codeUsers })} info={t('channels.emailCodesInfo')}>
@@ -407,85 +410,116 @@ export function ChannelDialog({ channel: opened, codeUsers, onClose, onSaved, on
             </DialogFooter>
           </DialogContent>
         </Dialog>
-      </DialogContent>
-    </Dialog>
+    </Drawer>
   )
 }
 
-function Channels({ channels, codeUsers }: { channels: Channel[]; codeUsers: number }) {
+/** A channel's state as a dot and its word: not set up, off, on, or on with a failing last test (alerts may not arrive). */
+/** What is wrong with a channel that is on, as a dot and its words: its newest message failed, or its last test failed after it.
+ *  Nothing when all is well: the switch already says on or off, and Set up says a channel is not set up. */
+const lastSendFailed = (last: HistoryItem | undefined) => !!last && !last.ok && !last.delayed
+function ChannelState({ channel: c, last }: { channel: Channel; last?: HistoryItem }) {
+  const { t } = useTranslation('notify')
+  if (!c.configured || !c.enabled) return null
+  if (c.last_test && !c.last_test.ok && (!last || c.last_test.at > last.at)) return <StateDot tone="danger">{t('channels.state.failing')}</StateDot>
+  if (lastSendFailed(last)) return <StateDot tone="danger"><span title={fmtDateTime(last!.at)}>{t('channels.state.sendFailed', { when: fmtAgo(last!.at) })}</span></StateDot>
+  return null
+}
+
+/** The last test of a saved channel, at the top of its drawer: when, and the far end's reason when it failed. */
+function LastTestLine({ channel: c }: { channel: Channel }) {
+  const { t } = useTranslation('notify')
+  if (!c.configured) return null
+  if (!c.last_test) return <p className="text-meta text-muted">{t('channels.testNever')}</p>
+  if (c.last_test.ok) return <p className="text-meta text-muted">{t('channels.testOk', { time: fmtDateTime(c.last_test.at) })}</p>
+  return (
+    <div role="status" className="grid gap-0.5 rounded-md bg-danger-soft px-3 py-2 text-meta">
+      <p className="font-medium text-danger">{t('channels.testFail', { time: fmtDateTime(c.last_test.at) })}</p>
+      <p className="text-ink [overflow-wrap:anywhere]">{c.last_test.detail}</p>
+      {c.enabled ? <p className="text-muted">{t('channels.onButFailed')}</p> : null}
+    </div>
+  )
+}
+
+/** Where a channel sends, in a few words: a chat, a mailbox, a host. */
+function useDest() {
+  const { t } = useTranslation('notify')
+  return (c: Channel) => (!c.configured ? '' : c.type === 'zalo-personal' ? t('channels.dest.zaloPersonal', { id: c.fields.user_id }) : c.type === 'telegram' ? t('channels.dest.telegram', { id: c.fields.chat_id })
+    : c.type === 'slack' ? (c.fields.label || t('channels.dest.slack')) : c.type === 'zalo' ? t('channels.dest.zalo', { id: c.fields.oa_id, user: c.fields.user_id }) : c.type === 'email' ? (c.fields.to ?? '') : (c.fields.url ?? ''))
+}
+
+/** The channels as resource rows: name, where it sends and from which level, its state, its last delivery, its switch (saves at
+ *  once) and "…" (Send test, Edit, Remove). The row opens the channel's drawer; a channel not set up offers Set up instead. */
+function Channels({ channels, codeUsers, last }: { channels: Channel[]; codeUsers: number; last: Map<string, HistoryItem> }) {
   const { t } = useTranslation('notify')
   const isAdmin = useCan('admin')
   const test = useTestChannel()
+  const save = useSaveChannel()
   const remove = useRemoveChannel()
+  const dest = useDest()
   const [editing, setEditing] = useState<Channel | null>(null)
   const [removing, setRemoving] = useState<Channel | null>(null)
+  const [offing, setOffing] = useState<Channel | null>(null) // the email channel about to be turned off while people sign in with its codes
   const need = isAdmin ? undefined : t('channels.needRole')
-  // dialog-toast: a test send reports its result as a toast and in the row's last test; Save and test runs it once the dialog has closed
+  // dialog-toast: a test send reports its result as a toast and in the row's last test; Save and test runs it once the drawer has closed
   const runTest = (type: Channel['type']) => test.mutate(type, { onSuccess: (res) => (res.ok ? toast.success(res.detail) : toast.error(res.detail)), onError: (e) => toast.error(errMsg(e)) })
-  const dest = (c: Channel) => (!c.configured ? '' : c.type === 'zalo-personal' ? t('channels.dest.zaloPersonal', { id: c.fields.user_id }) : c.type === 'telegram' ? t('channels.dest.telegram', { id: c.fields.chat_id }) : c.type === 'slack' ? (c.fields.label || t('channels.dest.slack')) : c.type === 'zalo' ? t('channels.dest.zalo', { id: c.fields.oa_id, user: c.fields.user_id }) : c.type === 'email' ? (c.fields.to ?? '') : (c.fields.url ?? ''))
-  const chName = (r: Channel) => <span className="font-medium">{t(`ch.${r.type}`)}{r.configured && r.approvals ? <Chip tone="ok" className="ml-2">{t('approve.chip')}</Chip> : null}</span>
-  const min = (r: Channel) => (r.configured ? t(`channels.levelShort.${r.min_severity}`) : '')
-  const status = (r: Channel) => <Chip tone={!r.configured ? 'off' : r.enabled ? 'ok' : 'off'}>{t(`channels.state.${!r.configured ? 'none' : r.enabled ? 'on' : 'off'}`)}</Chip>
-  // A test waits for the far end (up to 45 s, testTimeout): the row says so, and a failure shows its reason as text, not only as a hover title.
-  const lastTest = (r: Channel) => {
-    if (!r.configured) return null
-    if (test.isPending && test.variables === r.type) return <BusyNote busy>{t('channels.testWaiting')}</BusyNote>
-    if (!r.last_test) return <span className="text-meta text-muted">{t('channels.testNever')}</span>
-    if (r.last_test.ok) return <span className="text-meta text-ok">{t('channels.testOk', { time: fmtDateTime(r.last_test.at) })}</span>
-    return (
-      <span className="grid min-w-[12rem] max-w-72 gap-0.5">
-        <span className="text-meta font-medium text-danger">{t('channels.testFail', { time: fmtDateTime(r.last_test.at) })}</span>
-        <span className="text-caption">{r.last_test.detail}</span>
-        {r.enabled ? <span className="text-caption text-muted">{t('channels.onButFailed')}</span> : null}
-      </span>
-    )
+  // The row's switch saves the channel as it is with only its on/off changed, as Edit, the switch and Save would (secrets kept).
+  function setOn(c: Channel, enabled: boolean, confirmed = false) {
+    if (c.type === 'email' && !enabled && codeUsers > 0 && !confirmed) { save.reset(); setOffing(c); return }
+    const canApprove = APPROVAL_CHANNELS.includes(c.type)
+    const fields = c.type === 'slack' && !c.approvals ? Object.fromEntries(Object.entries(c.fields).filter(([k]) => k !== 'channel_id')) : c.fields
+    save.mutate({ type: c.type, enabled, fields, min_severity: c.min_severity, ...(canApprove ? { approvals: c.approvals, approvers: c.approvals ? c.approvers : [] } : {}), ...(c.type === 'zalo-personal' ? { zalo_login: false } : {}) }, {
+      onSuccess: () => { setOffing(null); toast.success(t(enabled ? 'channels.nowOn' : 'channels.nowOff', { name: t(`ch.${c.type}`) })) },
+      // dialog-toast: the row switch saves with no dialog open; after the email warning its failure stays in that dialog (DialogFooter error)
+      onError: (e) => { if (!confirmed) toast.error(errMsg(e)) },
+    })
   }
-  const actions = (r: Channel, stacked = false) => {
-    const name = t(`ch.${r.type}`)
-    return (
-      <div className={stacked ? 'grid justify-items-start gap-1' : 'flex flex-wrap gap-1'}>
-        <Button id={`channel-${r.type}`} size="sm" variant={r.configured ? 'secondary' : 'primary'} disabled={!isAdmin} title={need} onClick={() => setEditing(r)}>{r.configured ? t('channels.edit') : t('channels.configure')} <span className="sr-only">{name}</span></Button>
-        {r.configured ? (
-          <>
-            <Button size="sm" disabled={!isAdmin || test.isPending} busy={test.isPending && test.variables === r.type} busyLabel={t('common:busy.sending')} title={need}
-              onClick={() => runTest(r.type)}>{t('channels.test')} <span className="sr-only">{name}</span></Button>
-            <Button size="sm" variant="ghost" disabled={!isAdmin} title={need} onClick={() => setRemoving(r)}>{t('channels.remove')} <span className="sr-only">{name}</span></Button>
-          </>
-        ) : null}
-      </div>
-    )
+  const value = (c: Channel) => {
+    if (test.isPending && test.variables === c.type) return <span className="text-accent">{t('channels.testing')}</span>
+    const h = last.get(c.type)
+    if (c.enabled && lastSendFailed(h)) return null // the state says it, in danger
+    if (h) return <span title={fmtDateTime(h.at)} className={h.ok || h.delayed ? undefined : 'text-danger'}>{t(h.ok ? 'channels.lastSent' : h.delayed ? 'channels.lastDelayed' : 'channels.lastFailed', { when: fmtAgo(h.at) })}</span>
+    if (c.last_test) return <span title={fmtDateTime(c.last_test.at)}>{t('channels.lastTested', { when: fmtAgo(c.last_test.at) })}</span>
+    return c.configured ? t('channels.nothingSent') : null
   }
-  // Three columns, so the table fits the ~730 px content column of a 1280 px screen (app sidebar + settings nav): where it sends and
-  // from which severity under the channel's name, the last test under its status, the actions stacked.
-  const columns: ColumnDef<Channel>[] = [
-    { id: 'channel', header: t('channels.col.channel'), accessorFn: (r) => r.type, cell: ({ row: { original: r } }) => (
-      <span className="grid gap-0.5">
-        {chName(r)}
-        {r.configured ? <span className="max-w-[18rem] break-words text-caption text-muted">{dest(r)}</span> : null}
-        {r.configured ? <span className="text-caption text-muted">{min(r)}</span> : null}
-      </span>
-    ) },
-    { id: 'status', header: t('channels.col.status'), accessorFn: (r) => (r.configured ? (r.enabled ? 0 : 1) : 2), cell: ({ row: { original: r } }) => (
-      <div className="grid justify-items-start gap-1">{status(r)}{lastTest(r)}</div>
-    ) },
-    { id: 'actions', header: t('channels.col.actions'), enableSorting: false, cell: ({ row }) => actions(row.original, true) },
-  ]
-  // Under 768 px each channel is a card with its actions in it (the table's pattern, as Feeds does).
-  const mobileRow = (r: Channel) => (
-    <div className="grid gap-1.5 text-sm">
-      <p className="flex flex-wrap items-center gap-2">{chName(r)} {status(r)}</p>
-      {r.configured ? <p className="break-words text-muted">{[dest(r), min(r)].filter(Boolean).join(', ')}</p> : null}
-      {lastTest(r)}
-      {actions(r)}
-    </div>
-  )
   return (
     <>
       {/* #850: the place deep links name (docs/UI.md §0): /settings/channels#channels focuses the first channel's button */}
-      <div id="channels"><DataTable urlKey="notify-channels" caption={t('channels.caption')} data={channels} columns={columns} mobileRow={mobileRow}
-        summary={t('channels.summary', { count: channels.length, on: channels.filter((c) => c.configured && c.enabled).length })} /></div>
+      <ResourceList id="channels" label={t('channels.caption')}>
+        {channels.map((c) => {
+          const name = t(`ch.${c.type}`)
+          const sub = c.configured ? [dest(c), t(`channels.levelShort.${c.min_severity}`)].filter(Boolean).join(' · ') : undefined
+          return (
+            <ResourceRow key={c.type} id={`channel-${c.type}`} title={name} badges={c.configured && c.approvals ? <Tag>{t('approve.chip')}</Tag> : null}
+              openLabel={t('channels.openFor', { name })} onOpen={isAdmin && c.configured ? () => setEditing(c) : undefined} off={!c.configured || !c.enabled}
+              sub={sub} state={<ChannelState channel={c} last={last.get(c.type)} />} value={value(c)}
+              control={c.configured
+                ? <Switch checked={c.enabled} disabled={!isAdmin} title={need} aria-label={t('channels.switchFor', { name })} pending={save.isPending && save.variables?.type === c.type} failed={save.isError && save.variables?.type === c.type} onCheckedChange={(v) => setOn(c, v)} />
+                : <Button size="sm" disabled={!isAdmin} title={need} onClick={() => setEditing(c)}>{t('channels.configure')} <span className="sr-only">{name}</span></Button>}
+              menu={c.configured ? <RowMenu label={t('channels.menuFor', { name })} items={[
+                { label: t('channels.test'), icon: <Send />, onSelect: () => runTest(c.type), disabled: !isAdmin || test.isPending, title: need },
+                { label: t('channels.edit'), onSelect: () => setEditing(c), disabled: !isAdmin, title: need },
+                { label: t('channels.remove'), onSelect: () => setRemoving(c), disabled: !isAdmin, title: need, danger: true },
+              ]} /> : undefined}>
+              {/* A test waits for the far end (up to 45 s, testTimeout): the row says so; a failure shows its reason as text, not only in a title */}
+              {test.isPending && test.variables === c.type ? <BusyNote busy>{t('channels.testWaiting')}</BusyNote> : null}
+              {c.configured && c.enabled && c.last_test && !c.last_test.ok ? <p className="line-clamp-2 text-danger [overflow-wrap:anywhere]">{c.last_test.detail}</p> : null}
+            </ResourceRow>
+          )
+        })}
+      </ResourceList>
       {editing ? <ChannelDialog key={editing.type} channel={editing} codeUsers={codeUsers} onClose={() => setEditing(null)} onSaved={(thenTest) => { setEditing(null); if (thenTest) runTest(editing.type) }}
         onSwitch={(ty) => setEditing(channels.find((c) => c.type === ty) ?? null)} /> : null}
+      <Dialog open={offing !== null} onOpenChange={(o) => { if (!o) setOffing(null) }}>
+        {offing ? (
+          <DialogContent title={t('channels.turnOffTitle')} description={t('channels.emailCodes', { count: codeUsers })} info={t('channels.emailCodesInfo')}>
+            <DialogFooter error={save}>
+              <Button onClick={() => setOffing(null)}>{t('channels.keepOn')}</Button>
+              <Button variant="danger" busy={save.isPending} busyLabel={t('common:busy.saving')} onClick={() => setOn(offing, false, true)}>{t('channels.turnOffConfirm')}</Button>
+            </DialogFooter>
+          </DialogContent>
+        ) : null}
+      </Dialog>
       <Dialog open={removing !== null} onOpenChange={(o) => { if (!o) setRemoving(null) }}>
         {removing ? (
           <DialogContent title={t('channels.removeTitle', { name: t(`ch.${removing.type}`) })} description={t('channels.removeBody')}>
@@ -501,31 +535,27 @@ function Channels({ channels, codeUsers }: { channels: Channel[]; codeUsers: num
   )
 }
 
-/** Where an anchor of this page lives: the quiet hours, triggers and daily summary are on the Settings tab, the channels on the Channels tab. */
-const tabOfAnchor = (id: string): Tab | null => (id === 'quiet-hours' || id === 'alert-rules' || id === 'triggers' || id === 'daily-summary' || id.startsWith('trigger-') ? 'settings' : id === 'channels' || id.startsWith('channel-') ? 'channels' : null)
-type Tab = 'channels' | 'settings'
-
-/** A link to an anchor of the other tab (an old bookmark, /settings/channels#quiet-hours) opens that tab and keeps the anchor, so the
- *  field is still found and focused; the send history, once a section of this page, is a page of its own now. */
-function AnchorRedirect() {
-  const { search, hash } = useLocation()
-  const id = decodeURIComponent(hash.slice(1))
-  if (id === 'history') return <Navigate replace to="/settings/channels/history" />
-  const want = tabOfAnchor(id)
-  if (!want) return null
-  const p = new URLSearchParams(search)
-  const shown: Tab = p.get('tab') === 'settings' ? 'settings' : 'channels'
-  if (shown === want) return null
-  if (want === 'channels') p.delete('tab')
-  else p.set('tab', want)
-  const qs = p.toString()
-  return <Navigate replace to={{ search: qs ? `?${qs}` : '', hash }} />
+/** The send history, once a section of this page, is a page of its own: an old `#history` link goes there. The quiet hours, triggers
+ *  and daily summary, once on a Settings tab, are on this page now, so an old `?tab=settings#quiet-hours` link finds its anchor here. */
+function HistoryRedirect() {
+  const { hash } = useLocation()
+  return decodeURIComponent(hash.slice(1)) === 'history' ? <Navigate replace to="/settings/channels/history" /> : null
 }
 
+/** The newest message of each channel (GET /notify/history, newest first): the row's "last delivery". */
+function useLastSent(): Map<string, HistoryItem> {
+  const h = useHistory()
+  const out = new Map<string, HistoryItem>()
+  for (const r of h.data?.items ?? []) { const cur = out.get(r.channel); if (!cur || r.at > cur.at) out.set(r.channel, r) }
+  return out
+}
+
+/** Settings › Alert channels (S-NOT-1, S-NOT-2, S-RESP-2): the channels, then what sends an alert, quiet hours and the daily summary,
+ *  as one page; the delivery history is one click away in the header. */
 export default function ChannelsSettings() {
   const { t } = useTranslation('notify')
   const q = useChannels()
-  // The send history is a page of its own (filters, pages): the header links to it, next to the page it belongs to
+  const last = useLastSent()
   const history = (
     <Button asChild size="sm">
       <Link to="/settings/channels/history"><HistoryIcon aria-hidden />{t('channels.history')}</Link>
@@ -533,17 +563,20 @@ export default function ChannelsSettings() {
   )
   return (
     <RequireModule module="notify">
-      <AnchorRedirect />
-      <PageHeader title={t('common:shell.channels')} meta={t('channels.description')} info={t('channels.descriptionInfo')} stories={['S-NOT-1', 'S-NOT-2', 'S-RESP-2']} actions={history} />
-        <Notice tone="accent" title={t('channels.privacy')} info={t('channels.privacyInfo')} />
+      <HistoryRedirect />
+      <div className="grid max-w-5xl grid-cols-[minmax(0,1fr)]">
+        <PageHeader title={t('common:shell.channels')} meta={t('channels.description')} info={t('channels.descriptionInfo')} stories={['S-NOT-1', 'S-NOT-2', 'S-RESP-2']} actions={history} />
         <QueryState query={q}>
           {(d) => (
-            <PageTabs label={t('channels.tabs.label')} tabs={[
-              { id: 'channels', label: t('channels.tabs.channels'), panel: <Channels channels={d.channels} codeUsers={d.email_code_users} /> },
-              { id: 'settings', label: t('channels.tabs.settings'), panel: <AlertSettings quiet={d.quiet} triggers={d.triggers} vulnerability_trigger={d.vulnerability_trigger} /> },
-            ]} />
+            <>
+              <Section id="channels-list" title={t('channels.listTitle')} description={t('channels.privacy')} info={t('channels.privacyInfo')}>
+                <Channels channels={d.channels} codeUsers={d.email_code_users} last={last} />
+              </Section>
+              <AlertSettings quiet={d.quiet} triggers={d.triggers} vulnerability_trigger={d.vulnerability_trigger} />
+            </>
           )}
         </QueryState>
+      </div>
     </RequireModule>
   )
 }

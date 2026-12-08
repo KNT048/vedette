@@ -27,7 +27,7 @@ describe('Install dialogs make a token on the click only', () => {
     setOs('a-srvad', null)
     const user = userEvent.setup()
     const before = (await tokens()).length
-    renderApp('/devices/a-srvad', { role: 'admin' })
+    renderApp('/devices/a-srvad?tab=checks', { role: 'admin' })
     const list = await screen.findByRole('list', { name: 'Sources' }, T)
     await user.click(await within(list).findByRole('button', { name: 'Create agent token' }, T))
     const dlg = await screen.findByRole('dialog', undefined, T)

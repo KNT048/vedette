@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderApp } from '@/test/render'
@@ -9,15 +9,14 @@ const ask = async (question: string, conversation_id?: string) => {
   const r = await api('/ai/ask', { method: 'POST', body: JSON.stringify({ question, ...(conversation_id ? { conversation_id } : {}) }) })
   return (await r.json()) as { conversation_id: string }
 }
+beforeEach(() => sessionStorage.clear()) // the half-typed question is kept per tab
 const listNav = () => screen.getByRole('navigation', { name: 'Your conversations' })
 
 describe('assistant: Ask is a conversation (S-AI-5)', () => {
-  it('a new conversation: suggestions are one line until opened, the list says there is none yet, and there is no separate history tab', async () => {
+  it('a new conversation: the suggested questions are chips under the box, the list says there is none yet, and there is no separate history tab', async () => {
     renderApp('/assistant')
-    const summary = await screen.findByText('Suggested questions')
-    expect(summary.closest('details')).not.toHaveAttribute('open')
-    await userEvent.click(summary)
-    expect(within(summary.closest('details')!).getByRole('button', { name: 'Which machines still expose RDP?' })).toBeInTheDocument()
+    const chips = await screen.findByRole('group', { name: 'Suggested questions' })
+    expect(within(chips).getByRole('button', { name: 'Which machines still expose RDP?' })).toBeInTheDocument()
     expect(await within(listNav()).findByText(/No conversations yet/)).toBeInTheDocument()
     expect(screen.queryByRole('tab', { name: 'Recent questions' })).toBeNull()
   })
@@ -89,13 +88,14 @@ describe('assistant: Ask is a conversation (S-AI-5)', () => {
     expect(await screen.findByText('This conversation is not here')).toBeInTheDocument()
   })
 
-  it('a half-typed question survives a look at another tab', async () => {
+  it('a half-typed question survives a look at the usage page', async () => {
     renderApp('/assistant')
     const box = await screen.findByRole('textbox', { name: /question/i })
     await waitFor(() => expect(box).toBeEnabled())
     await userEvent.type(box, 'which cameras')
-    await userEvent.click(screen.getByRole('tab', { name: 'Usage' }))
-    await userEvent.click(await screen.findByRole('tab', { name: 'Ask' }))
+    await userEvent.click(screen.getByRole('link', { name: 'Usage' }))
+    const crumbs = await screen.findByRole('navigation', { name: 'Breadcrumb' })
+    await userEvent.click(within(crumbs).getByRole('link', { name: 'Ask AI' }))
     expect(await screen.findByRole('textbox', { name: /question/i })).toHaveValue('which cameras')
   })
 })

@@ -216,7 +216,7 @@ func TestContract_RiskIsOptInAndNeverFailsTheList(t *testing.T) {
 	}
 }
 
-// Review r2 of #949 (Medium): the CSV says what the marker says, in its words: "2 exploited", "Update recommended", empty when clean.
+// Review r2 of #949 (Medium): the CSV says what the marker says, in its words: "2 exploited", "No known exploit", empty when clean.
 func TestContract_TheCSVHasTheRisk(t *testing.T) {
 	t.Parallel()
 	src := fakeRisk{}
@@ -232,7 +232,7 @@ func TestContract_TheCSVHasTheRisk(t *testing.T) {
 	if !strings.HasSuffix(lines[0], ",risk,product,version") {
 		t.Fatalf("header = %q", lines[0])
 	}
-	want := map[string]string{"10.142.0.10": ",2 exploited,,", "10.142.0.11": ",Update recommended,,", "10.142.0.12": ",,,"}
+	want := map[string]string{"10.142.0.10": ",2 exploited,,", "10.142.0.11": ",No known exploit,,", "10.142.0.12": ",,,"}
 	for _, l := range lines[1:] {
 		for ip, end := range want {
 			if strings.Contains(l, ","+ip+",") && !strings.HasSuffix(l, end) {

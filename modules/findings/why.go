@@ -82,11 +82,11 @@ func WhySuspected(basis Basis, known *KnownVersion, checkKnown, hasCheck bool, r
 	}
 	switch {
 	case checkKnown && !hasCheck:
-		b.WriteString(" No safe vulnerability check exists for this CVE.")
+		b.WriteString(" No safe check exists for this CVE.")
 	case checkKnown && reach != "":
-		b.WriteString(" A safe vulnerability check exists for this CVE: run the check to confirm it (none has run: " + reachText[reach] + ").")
+		b.WriteString(" A safe check exists for this CVE: run the check to confirm it (none has run: " + reachText[reach] + ").")
 	case checkKnown:
-		b.WriteString(" A safe vulnerability check exists for this CVE: run the check to confirm it.")
+		b.WriteString(" A safe check exists for this CVE: run the check to confirm it.")
 	}
 	return b.String() // the last way, a person's confirmation, is the page's to offer: only to the role that can confirm
 }

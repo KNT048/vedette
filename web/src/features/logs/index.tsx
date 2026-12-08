@@ -7,5 +7,5 @@ export const feature: Feature = {
   id: 'logs',
   routes: [{ path: 'logs', lazy: () => import('./LogsPage').then((m) => ({ Component: m.default })) }],
   nav: [{ to: '/logs', label: 'common:shell.logs', icon: ScrollText, module: 'logs', group: 'detect', order: 20 }],
-  settings: [{ id: 'siem', label: 'common:shell.siem', module: 'logs', minRole: 'admin', order: 50, element: <SiemSettings /> }],
+  settings: [{ id: 'siem', label: 'common:shell.siem', group: 'alerts', module: 'logs', minRole: 'admin', order: 30, element: <SiemSettings /> }],
 }

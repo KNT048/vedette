@@ -1,9 +1,8 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { Card } from '@/components/common/Card'
-import { Section } from '@/components/common/PageHeader'
-import { EmptyState, QueryState } from '@/components/common/States'
+import { SettingsGroup } from '@/components/common/SettingsLayout'
+import { QueryState } from '@/components/common/States'
 import { Chip } from '@/components/common/StatusChip'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogClose, DialogContent, DialogFooter } from '@/components/ui/dialog'
@@ -14,7 +13,7 @@ import { fmtDate, fmtRelative } from '@/lib/format'
 import { useAddMemory, useAnswerSuggestion, useMemory, useMemorySettings, usePatchMemory, useRemoveMemory } from '../harness-api'
 import { ActionError } from '../parts'
 import type { MemoryEntry } from '../types'
-import { ConfirmDelete, List, Toggle } from './shared'
+import { ConfirmDelete, List, SubHead, Toggle } from './shared'
 
 /** What the AI remembers about this infrastructure. View, edit, turn off, delete; the AI only proposes, a person approves. */
 export default function MemoryTab() {
@@ -27,18 +26,19 @@ export default function MemoryTab() {
   const [edit, setEdit] = useState<MemoryEntry | 'new' | null>(null)
   const [del, setDel] = useState<MemoryEntry | null>(null)
   const fail = (e: unknown) => toast.error(e instanceof Error ? e.message : String(e))
+  const add = <Button size="sm" onClick={() => setEdit('new')}>{t('harness.memory.add')}</Button>
   return (
-    <QueryState query={mem}>
-      {(m) => (
-        <>
-          <Section title={t('harness.memory.suggestTitle')} stories={['S-AI-7']}>
-            <Card className="flex items-start gap-3">
-              <Switch id="mem-suggest" checked={m.suggest_enabled} onCheckedChange={(v) => settings.mutate(v, { onError: fail })} disabled={settings.isPending} />
+    <SettingsGroup id="ai-memory" title={t('harness.tabs.memory')} description={t('harness.memory.body')} info={t('harness.memory.bodyInfo')}>
+      <QueryState query={mem}>
+        {(m) => (
+          <>
+            <div className="flex items-start gap-3">
+              <Switch id="mem-suggest" checked={m.suggest_enabled} onCheckedChange={(v) => settings.mutate(v, { onError: fail })} pending={settings.isPending} failed={settings.isError} className="mt-0.5" />
               <div className="grid gap-0.5"><Label htmlFor="mem-suggest">{t('harness.memory.suggestSwitch')}</Label><p className="text-meta text-muted">{t('harness.memory.suggestHint')}</p></div>
-            </Card>
+            </div>
             {m.suggestions.length > 0 ? (
-              <div className="mt-4">
-                <h3 className="mb-2 text-sm font-medium">{t('harness.memory.queueTitle', { n: m.suggestions.length })}</h3>
+              <div className="grid gap-2">
+                <SubHead>{t('harness.memory.queueTitle', { n: m.suggestions.length })}</SubHead>
                 <List label={t('harness.memory.queueTitle', { n: m.suggestions.length })}>
                   {m.suggestions.map((s) => (
                     <ListRow key={s.id} title={s.text} meta={[t('harness.memory.noticed', { evidence: s.evidence, when: fmtRelative(s.created_at) })]} actions={<>
@@ -48,32 +48,33 @@ export default function MemoryTab() {
                   ))}
                 </List>
               </div>
-            ) : m.suggest_enabled ? <p className="mt-3 text-sm text-muted">{t('harness.memory.queueEmpty')}</p> : null}
-          </Section>
-          <Section title={t('harness.memory.title')} description={t('harness.memory.body')} info={t('harness.memory.bodyInfo')} actions={<Button variant="primary" onClick={() => setEdit('new')}>{t('harness.memory.add')}</Button>}>
-            {m.items.length === 0 ? <EmptyState title={t('harness.memory.empty')} info={t('harness.memory.emptyBodyInfo')} action={<Button variant="primary" onClick={() => setEdit('new')}>{t('harness.memory.add')}</Button>}>{t('harness.memory.emptyBody')}</EmptyState> : (
-              <List label={t('harness.memory.title')}>
-                {m.items.map((x) => (
-                  <ListRow key={x.id} off={!x.enabled} title={x.text} badges={<Chip tone={x.source === 'ai' ? 'accent' : 'off'}>{t(`harness.memory.source.${x.source}`)}</Chip>}
-                    meta={[<>
-                      <span>{t('harness.memory.created', { date: fmtDate(x.created_at) })}</span>
-                      <span>{x.last_used_at ? t('harness.memory.used', { when: fmtRelative(x.last_used_at) }) : t('harness.memory.neverUsed')}</span>
-                      {!x.enabled ? <span>{t('harness.off')}</span> : null}
-                    </>]}
-                    actions={<>
-                      <Toggle checked={x.enabled} label={t('harness.memory.enable', { text: x.text.slice(0, 40) })} onChange={(enabled) => patch.mutate({ id: x.id, enabled }, { onError: fail })} />
-                      <Button size="sm" onClick={() => setEdit(x)} aria-label={t('harness.editNamed', { name: x.text.slice(0, 40) })}>{t('harness.edit')}</Button>
-                      <Button size="sm" onClick={() => setDel(x)} aria-label={t('harness.deleteNamed', { name: x.text.slice(0, 40) })}>{t('harness.delete')}</Button>
-                    </>} />
-                ))}
-              </List>
-            )}
-          </Section>
-          {edit ? <MemoryDialog entry={edit === 'new' ? null : edit} onClose={() => setEdit(null)} /> : null}
-          {del ? <ConfirmDelete title={t('harness.memory.deleteTitle')} body={del.text} pending={remove.isPending} error={remove} onClose={() => setDel(null)} onConfirm={() => remove.mutate(del.id, { onSuccess: () => { setDel(null); toast.success(t('harness.memory.deleted')) } })} /> : null}
-        </>
-      )}
-    </QueryState>
+            ) : null}
+            <div className="grid gap-2">
+              <SubHead count={m.items.length} actions={add}>{t('harness.memory.title')}</SubHead>
+              {m.items.length === 0 ? <p className="text-meta text-muted">{t('harness.memory.emptyBody')}</p> : (
+                <List label={t('harness.memory.title')}>
+                  {m.items.map((x) => (
+                    <ListRow key={x.id} off={!x.enabled} title={x.text} badges={<Chip tone={x.source === 'ai' ? 'accent' : 'off'}>{t(`harness.memory.source.${x.source}`)}</Chip>}
+                      meta={[<>
+                        <span>{t('harness.memory.created', { date: fmtDate(x.created_at) })}</span>
+                        <span>{x.last_used_at ? t('harness.memory.used', { when: fmtRelative(x.last_used_at) }) : t('harness.memory.neverUsed')}</span>
+                        {!x.enabled ? <span>{t('harness.off')}</span> : null}
+                      </>]}
+                      actions={<>
+                        <Toggle saving={patch} checked={x.enabled} label={t('harness.memory.enable', { text: x.text.slice(0, 40) })} onChange={(enabled) => patch.mutate({ id: x.id, enabled }, { onError: fail })} />
+                        <Button size="sm" variant="ghost" onClick={() => setEdit(x)} aria-label={t('harness.editNamed', { name: x.text.slice(0, 40) })}>{t('harness.edit')}</Button>
+                        <Button size="sm" variant="ghost" onClick={() => setDel(x)} aria-label={t('harness.deleteNamed', { name: x.text.slice(0, 40) })}>{t('harness.delete')}</Button>
+                      </>} />
+                  ))}
+                </List>
+              )}
+            </div>
+            {edit ? <MemoryDialog entry={edit === 'new' ? null : edit} onClose={() => setEdit(null)} /> : null}
+            {del ? <ConfirmDelete title={t('harness.memory.deleteTitle')} body={del.text} pending={remove.isPending} error={remove} onClose={() => setDel(null)} onConfirm={() => remove.mutate(del.id, { onSuccess: () => { setDel(null); toast.success(t('harness.memory.deleted')) } })} /> : null}
+          </>
+        )}
+      </QueryState>
+    </SettingsGroup>
   )
 }
 

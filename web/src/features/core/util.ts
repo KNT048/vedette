@@ -74,6 +74,27 @@ export function normaliseCidr(raw: string): NormalisedCidr | null {
 /** Zones offered for search: every zone the browser lists under its current IANA name (some engines list a zone under an older alias,
  *  which the box's operating system may not ship), plus the box default and UTC (some engines leave UTC out). */
 export const TIMEZONES: string[] = [...new Set([...Intl.supportedValuesOf('timeZone').map(canonicalZone), 'Asia/Ho_Chi_Minh', 'UTC'])].sort()
+/** The region a zone is listed under in the time zone picker; UTC first. */
+const REGION: Record<string, string> = { Indian: 'Indian Ocean', America: 'Americas' }
+/** "UTC+7", "UTC−3:30", "UTC" for a zone now (daylight saving as it is today). */
+export function utcOffset(zone: string, at = new Date()): string {
+  try {
+    const name = new Intl.DateTimeFormat('en-US', { timeZone: zone, timeZoneName: 'shortOffset' }).formatToParts(at).find((p) => p.type === 'timeZoneName')?.value ?? ''
+    const m = /GMT([+-])(\d{1,2})(?::(\d{2}))?/.exec(name)
+    return m ? `UTC${m[1]}${Number(m[2])}${m[3] ? `:${m[3]}` : ''}` : 'UTC'
+  } catch { return '' }
+}
+let zoneOptions: { value: string; label: string; hint: string; group: string }[] | null = null
+/** The time zone picker's options: every zone of TIMEZONES under its region ("Asia"), named by its place ("Ho Chi Minh",
+ *  "Argentina / Buenos Aires") with its UTC offset today. Built once. */
+export function timeZoneOptions() {
+  zoneOptions ??= TIMEZONES.map((z) => {
+    const [head = z, ...rest] = z.split('/')
+    const plain = !rest.length || head === 'Etc'
+    return { value: z, label: (plain ? z : rest.join(' / ')).replace(/_/g, ' '), hint: utcOffset(z), group: plain ? 'UTC' : (REGION[head] ?? head) }
+  }).sort((a, b) => (a.group === 'UTC' ? 0 : 1) - (b.group === 'UTC' ? 0 : 1) || a.group.localeCompare(b.group) || a.label.localeCompare(b.label))
+  return zoneOptions
+}
 /** Any name the browser itself accepts as a zone; the box checks the name again (time.LoadLocation). */
 export const validTimeZone = (z: string): boolean => {
   try { new Intl.DateTimeFormat(undefined, { timeZone: z }); return true } catch { return false }
@@ -123,3 +144,12 @@ export function compareVersion(a: string, b: string): number {
 
 /** The public page of a Vedette release, where its whole notes are (the box shows the first 500 characters). */
 export const releaseUrl = (version: string) => `https://github.com/KNT048/vedette/releases/tag/v${encodeURIComponent(version)}`
+
+/** A size in bytes in the unit that reads best, one way everywhere: "512 KB", "48.6 MB", "217.4 MB", "120.0 GB" (decimal units, as disks are sold). */
+export function fmtBytes(n: number): string {
+  const units = ['B', 'KB', 'MB', 'GB', 'TB']
+  let v = n
+  let i = 0
+  while (v >= 1000 && i < units.length - 1) { v /= 1000; i++ }
+  return `${new Intl.NumberFormat('en-US', { minimumFractionDigits: i > 1 ? 1 : 0, maximumFractionDigits: i > 1 ? 1 : 0 }).format(v)} ${units[i]}`
+}

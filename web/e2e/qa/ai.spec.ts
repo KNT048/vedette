@@ -21,7 +21,7 @@ async function asUser(page: Page, userId: string) {
 const noHorizontalScroll = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1)
 const device = (page: Page) => (page.viewportSize()?.width ?? 1366) < 700 ? 'mobile' : 'desktop'
 const noVietnamese = async (page: Page) => expect(await page.locator('body').innerText()).not.toMatch(DIACRITICS)
-const addProfile = (page: Page) => page.getByRole('button', { name: 'Add AI profile' }).first().click()
+const addProfile = (page: Page) => page.getByRole('button', { name: 'Add AI model' }).first().click()
 
 // The server address sits under "Advanced": open it once per dialog before filling it.
 const openAdvanced = async (dlg: Locator) => {
@@ -36,7 +36,7 @@ test.describe('ai: clean install', () => {
     await expect(page.locator('header:has(h1)').first()).toContainText('No AI profile yet')
     await expect(page.getByRole('button', { name: 'About No AI profile yet' }).first()).toHaveAccessibleDescription(/^Add an AI profile \(provider, model and key\) to use this\./) // #824: behind the empty state's ⓘ
     await expect(page.getByRole('link', { name: 'Open Settings, AI assistant' })).toBeVisible()
-    await expect(page.getByRole('heading', { name: 'Token meter' })).toHaveCount(0) // not connected and never run: no zero is shown
+    await expect(page.getByRole('region', { name: 'Token meter' })).toHaveCount(0) // not connected and never run: no zero is shown
     await expect(page.getByText('claude-haiku')).toHaveCount(0)
     await shot(page, 'ai', `assistant-clean-${device(page)}`)
     await expectAccessible(page, 'assistant, clean')
@@ -57,7 +57,7 @@ test.describe('ai: clean install', () => {
     await shot(page, 'ai', `settings-clean-${device(page)}`)
     await expectAccessible(page, 'settings, clean')
     await addProfile(page)
-    const dlg = page.getByRole('dialog', { name: 'Add AI profile' })
+    const dlg = page.getByRole('dialog', { name: 'Add AI model' })
     await expect(dlg.getByLabel('Model', { exact: true })).toHaveValue('claude-haiku-5-5') // the model is never left empty
     await expect(dlg.getByRole('radio', { name: /Inside your network/ })).toBeDisabled() // Anthropic runs in the cloud only
     await dlg.getByLabel('Profile name', { exact: true }).fill('Claude Haiku')
@@ -97,7 +97,7 @@ test.describe('ai: clean install', () => {
     // a clean install already lists the box itself as its first device (inventory mock, 830c3ad), so the answer comes from one device; the empty-inventory answer is covered by vitest
     await expect(page.getByText(/No device in the inventory has RDP/)).toBeVisible()
     await expect(page.getByText('Sources: Inventory: only the Vedette box searched')).toBeVisible()
-    await expect(page.getByText('AI-generated, needs human review').first()).toBeVisible()
+    await expect(page.getByText('AI-generated · review before use').first()).toBeVisible()
     await shot(page, 'ai', `assistant-clean-asked-${device(page)}`)
     // the Logs page has no log source yet: no AI panel is built (nothing to summarise)
     await page.goto('/logs')
@@ -110,14 +110,14 @@ test.describe('ai: clean install', () => {
     await finishClean(page)
     await page.goto('/settings/ai')
     await addProfile(page)
-    const dlg = page.getByRole('dialog', { name: 'Add AI profile' })
+    const dlg = page.getByRole('dialog', { name: 'Add AI model' })
     const kind = dlg.getByLabel('Provider type', { exact: true })
     await kind.selectOption({ label: 'OpenAI' })
     await expect(dlg.getByLabel('Server address', { exact: true })).toHaveValue('https://api.openai.com/v1')
-    await expect(dlg.getByLabel('Model', { exact: true })).toHaveValue('gpt-6-luna')
+    await expect(dlg.getByLabel('Model ID', { exact: true })).toHaveValue('gpt-6-luna')
     await kind.selectOption({ label: 'Google Gemini' })
     await expect(dlg.getByLabel('Server address', { exact: true })).toHaveValue('https://generativelanguage.googleapis.com')
-    await expect(dlg.getByLabel('Model', { exact: true })).toHaveValue('gemini-3.6-flash')
+    await expect(dlg.getByLabel('Model ID', { exact: true })).toHaveValue('gemini-3.6-flash')
     await kind.selectOption({ label: 'OpenAI-compatible (Ollama, vLLM, LM Studio)' })
     await expect(dlg.getByLabel('Server address', { exact: true })).toHaveValue('http://host.containers.internal:11434/v1')
     await expect(dlg.getByRole('radio', { name: /Inside your network/ })).toBeChecked()
@@ -128,18 +128,19 @@ test.describe('ai: clean install', () => {
     await kind.selectOption({ label: 'Custom' })
     await expect(dlg.getByLabel('API style', { exact: true })).toBeVisible()
     await dlg.getByLabel('API style', { exact: true }).selectOption({ label: 'Anthropic Messages' })
-    await dlg.getByLabel('Profile name', { exact: true }).fill('Gateway')
+    await dlg.getByLabel('Name', { exact: true }).fill('Gateway')
     await openAdvanced(dlg)
     await dlg.getByLabel('Server address', { exact: true }).fill('http://10.0.0.5:8080')
-    await dlg.getByLabel('Model', { exact: true }).fill('my-model')
+    await dlg.getByLabel('Model ID', { exact: true }).fill('my-model')
     await dlg.getByRole('button', { name: 'Test connection' }).click() // cloud + http: rejected on the right field
     await expect(dlg.getByText(/must start with https:\/\//)).toBeVisible()
     await expect(dlg.getByLabel('Server address', { exact: true })).toHaveAttribute('aria-invalid', 'true')
     await dlg.getByRole('radio', { name: /Inside your network/ }).click()
-    await dlg.getByRole('button', { name: 'Add profile' }).click()
-    await expect(page.getByText('AI profile added').first()).toBeVisible()
-    await expect(page.getByRole('region', { name: 'AI profiles' }).getByText('Gateway')).toBeVisible()
-    await expect(page.getByRole('region', { name: 'AI profiles' }).getByText('No key needed')).toBeVisible()
+    await dlg.getByRole('button', { name: 'Add AI model' }).click()
+    await expect(page.getByText('AI model added').first()).toBeVisible()
+    await expect(page.getByRole('list', { name: 'AI models' }).getByText('Gateway')).toBeVisible()
+    await page.getByRole('button', { name: 'Edit Gateway' }).click() // the key's state heads the model's drawer
+    await expect(page.getByRole('dialog', { name: 'Edit Gateway' }).getByText('No key needed')).toBeVisible()
   })
 })
 
@@ -148,33 +149,40 @@ test.describe('ai: sample data', () => {
     const errors = collectErrors(page)
     await sampleStart(page)
     await page.goto('/settings/ai')
-    const table = page.getByRole('region', { name: 'AI profiles' })
-    await expect(table.getByText('Claude Haiku')).toBeVisible()
+    const table = page.getByRole('list', { name: 'AI models' })
+    await expect(table.getByText('Claude Haiku', { exact: true })).toBeVisible()
     await expect(table.getByText('Inside your network')).toBeVisible()
-    await expect(table.getByText('Key ends in 7Qk2').first()).toBeVisible()
     await shot(page, 'ai', `settings-${device(page)}`)
     await expectAccessible(page, 'settings')
     await noHorizontalScroll(page)
-    await page.getByRole('button', { name: 'Test connection for Claude Haiku' }).click()
-    await expect(page.getByText(/Claude Haiku replied in \d+ ms/)).toBeVisible()
+    // each model's row menu: Test connection, Edit, Remove
+    const menu = async (name: string, item: string) => {
+      await page.getByRole('button', { name: `More actions for ${name}` }).click()
+      await page.getByRole('menuitem', { name: item }).click()
+    }
+    await menu('Claude Haiku', 'Test connection')
+    await expect(page.getByText(/Claude Haiku replied in \d+ ms/).first()).toBeVisible()
     await page.getByRole('button', { name: 'Edit Claude Haiku' }).click()
     const dlg = page.getByRole('dialog', { name: 'Edit Claude Haiku' })
+    await expect(dlg.getByText('Key ends in 7Qk2')).toBeVisible()
     await expect(dlg.getByText(/A key ending in 7Qk2 is stored/)).toBeVisible()
-    await dlg.getByLabel('Model', { exact: true }).fill('claude-haiku-5-6')
+    await dlg.getByLabel('Model ID', { exact: true }).fill('claude-haiku-5-6')
     await dlg.getByRole('button', { name: 'Save', exact: true }).click()
-    await expect(page.getByText('AI profile saved').first()).toBeVisible()
-    await expect(table.getByText('claude-haiku-5-6')).toBeVisible()
-    await expect(table.getByText('Key ends in 7Qk2').first()).toBeVisible()
-    await page.getByRole('button', { name: 'Remove Claude Sonnet' }).click()
-    await expect(page.getByRole('dialog')).toContainText('Explain findings')
+    await expect(page.getByText('AI model saved').first()).toBeVisible()
+    await expect(table.getByText(/claude-haiku-5-6/)).toBeVisible()
+    await page.getByRole('button', { name: 'Edit Claude Haiku' }).click()
+    await expect(page.getByRole('dialog', { name: 'Edit Claude Haiku' }).getByText('Key ends in 7Qk2')).toBeVisible() // the key is kept
+    await page.keyboard.press('Escape')
+    await menu('Claude Sonnet', 'Remove')
+    await expect(page.getByRole('alertdialog').or(page.getByRole('dialog'))).toContainText('Explain findings')
     await page.keyboard.press('Escape')
     await expect(page.getByRole('dialog')).toHaveCount(0)
-    await expect(table.getByText('Claude Sonnet')).toBeVisible()
-    await page.getByRole('button', { name: 'Remove Claude Sonnet' }).click()
-    await page.getByRole('dialog').getByRole('button', { name: 'Remove profile' }).click()
+    await expect(table.getByText('Claude Sonnet', { exact: true })).toBeVisible()
+    await menu('Claude Sonnet', 'Remove')
+    await page.getByRole('button', { name: 'Remove AI model' }).click()
     await expect(page.getByText('Claude Sonnet removed').first()).toBeVisible()
-    await expect(table.getByText('Claude Sonnet')).toHaveCount(0)
-    await expect(page.getByLabel('Primary profile for Explain findings', { exact: true })).toHaveValue(/.+/) // the fallback becomes the primary
+    await expect(table.getByText('Claude Sonnet', { exact: true })).toHaveCount(0)
+    await expect(page.getByLabel('Primary model for Explain findings', { exact: true })).toHaveValue(/.+/) // the fallback becomes the primary
     await noVietnamese(page)
     expect(errors).toEqual([])
   })
@@ -292,7 +300,7 @@ test.describe('ai: sample data', () => {
     await page.goto('/cve/CVE-2022-27593')
     await page.getByRole('button', { name: 'Explain', exact: true }).click()
     await expect(page.getByText('You are affected').or(page.getByText(/You may be affected/)).filter({ visible: true }).first()).toBeVisible() // #824: the panel's ⓘ text names both verdicts too
-    await expect(page.getByText('AI-generated, needs human review').first()).toBeVisible()
+    await expect(page.getByText('AI-generated · review before use').first()).toBeVisible()
     await expect(page.getByText(/Model claude-sonnet-5-5 \(Claude Sonnet\)/)).toBeVisible()
     await page.reload()
     await expect(page.getByText(/Saved result from/)).toBeVisible()
@@ -316,20 +324,21 @@ test.describe('ai: sample data', () => {
     await sampleStart(page)
     await page.goto('/settings/ai')
     for (const name of ['Claude Haiku', 'Claude Sonnet', 'Company Ollama server']) {
-      await page.getByRole('button', { name: `Remove ${name}` }).click()
-      await page.getByRole('dialog').getByRole('button', { name: 'Remove profile' }).click()
+      await page.getByRole('button', { name: `More actions for ${name}` }).click() // Remove is in the model's row menu
+      await page.getByRole('menuitem', { name: 'Remove' }).click()
+      await page.getByRole('button', { name: 'Remove AI model' }).click()
       await expect(page.getByText(`${name} removed`).first()).toBeVisible()
     }
-    await expect(page.getByText('No AI profile yet').first()).toBeVisible()
+    await expect(page.getByText('No AI model yet').first()).toBeVisible()
     await page.goto('/logs')
     await expect(page.getByText('AI log digest')).toBeVisible()
-    await expect(page.getByText('No AI profile yet').first()).toBeVisible()
+    await expect(page.getByText('No AI model yet').first()).toBeVisible()
     const btn = page.getByRole('button', { name: 'Regenerate now' })
     await expect(btn).toBeDisabled()
-    await expect(btn).toHaveAttribute('title', /No AI profile yet/)
-    await expectAccessible(page, 'logs, no AI profile')
-    await page.goto('/assistant?tab=usage')
-    await expect(page.getByRole('heading', { name: 'Token meter' })).toBeVisible()
+    await expect(btn).toHaveAttribute('title', /No AI model yet/)
+    await expectAccessible(page, 'logs, no AI model')
+    await page.goto('/assistant/usage') // Usage is a page of its own
+    await expect(page.getByRole('region', { name: 'Token meter' })).toBeVisible()
   })
 
   test('viewer (director): sees the meter, cannot ask, cannot change profiles, and is told which role is needed', async ({ page }) => {
@@ -347,7 +356,7 @@ test.describe('ai: sample data', () => {
     await expect(page.getByRole('progressbar')).toBeVisible()
     await page.goto('/settings/ai')
     await expect(page.getByText(/Admin/).first()).toBeVisible() // the AI settings page is admin only: it says which role is needed
-    await expect(page.getByRole('button', { name: 'Add AI profile' })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Add AI model' })).toHaveCount(0)
   })
 
   test('AI module off: the page says so; saved data is kept', async ({ page }) => {
@@ -365,7 +374,7 @@ test.describe('ai: sample data', () => {
     })
     await page.reload()
     await page.goto('/assistant')
-    await expect(page.locator('header:has(h1)').first()).toContainText('AI assistant is off')
+    await expect(page.locator('header:has(h1)').first()).toContainText('AI is off')
     await page.goto('/cve/CVE-2022-27593')
     await expect(page.getByRole('heading', { level: 1 })).toContainText('CVE-2022-27593')
     await expect(page.getByRole('heading', { level: 2, name: 'Explain in plain English' })).toHaveCount(0) // the AI panel is not built when the module is off

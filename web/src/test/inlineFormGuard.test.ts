@@ -24,11 +24,12 @@ const OWN_PAGE = 'is the whole content of its own page, not a form among list ro
 const SEARCH = 'is a search or jump box, not an add/edit form'
 
 const ALLOWED: { file: string; count: number; why: string }[] = [
-  { file: 'features/ai/AiSettings.tsx', count: 2, why: SETTINGS },
+  { file: 'features/ai/AiSettings.tsx', count: 1, why: 'opens in a Drawer beside the list (the add/edit drawer of one item), not in the page content' },
+  { file: 'features/ai/harness/AdvancedTab.tsx', count: 1, why: SETTINGS },
   { file: 'features/ai/ResearchSettings.tsx', count: 1, why: SETTINGS },
   { file: 'features/ai/SafetyLimits.tsx', count: 1, why: SETTINGS },
   { file: 'features/ai/AskChat.tsx', count: 1, why: 'is the question box of the assistant conversation: it asks, it does not add or edit a stored item' },
-  { file: 'features/core/AccountPage.tsx', count: 3, why: SETTINGS },
+  { file: 'features/core/AccountPage.tsx', count: 2, why: SETTINGS },
   { file: 'features/core/ChangePasswordPage.tsx', count: 1, why: OWN_PAGE },
   { file: 'features/core/GeneralSection.tsx', count: 1, why: SETTINGS },
   { file: 'features/core/NetworkSection.tsx', count: 3, why: SETTINGS },
@@ -37,8 +38,7 @@ const ALLOWED: { file: string; count: number; why: string }[] = [
   { file: 'features/core/UsersSection.tsx', count: 1, why: SETTINGS },
   { file: 'features/feeds/LookupPage.tsx', count: 1, why: SEARCH },
   { file: 'features/logs/SiemSettings.tsx', count: 1, why: SETTINGS },
-  { file: 'features/notify/AlertSettings.tsx', count: 1, why: SETTINGS },
-  { file: 'features/notify/AlertTriggers.tsx', count: 1, why: SETTINGS },
+  { file: 'features/notify/ChannelsSettings.tsx', count: 1, why: 'opens in a Drawer beside the list (the add/edit drawer of one item), not in the page content' },
   { file: 'features/reports/PdplTab.tsx', count: 1, why: SETTINGS },
   { file: 'features/reports/SettingsTab.tsx', count: 1, why: SETTINGS },
   { file: 'features/response/ApproverIdentities.tsx', count: 1, why: 'is the code step that links an approver identity on its own row, not an add/edit form' },
@@ -46,6 +46,7 @@ const ALLOWED: { file: string; count: number; why: string }[] = [
   { file: 'features/scanning/SafetyTab.tsx', count: 1, why: 'edits the one scan-scope settings object in place; adding and editing a range or an exclusion opens a dialog' },
   { file: 'components/common/Pager.tsx', count: 1, why: SEARCH },
   { file: 'app/LoginPage.tsx', count: 1, why: OWN_PAGE },
+  { file: 'app/Layout.tsx', count: 1, why: SEARCH },
 ]
 
 type Src = { file: string; text: string }

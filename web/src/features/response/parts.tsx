@@ -44,7 +44,7 @@ export function ChangeView({ change }: { change: Change }) {
 
 const BLOCKED_PLACE: Partial<Record<Proposal['state'], { to: string; label: string }>> = {
   execution_off: { to: '/settings/response#resp-exec', label: 'blocked.toSettings' },
-  tool_not_allowed: { to: '/response?tab=actions#catalog', label: 'blocked.toCatalog' },
+  tool_not_allowed: { to: '/response?tab=rules&browse=actions#catalog', label: 'blocked.toCatalog' },
   tool_unavailable: { to: '/settings/connections', label: 'blocked.toConnections' },
 }
 
@@ -91,8 +91,8 @@ export function PlanView({ plan, heading }: { plan: Plan; heading?: boolean }) {
   const { t } = useTranslation('response')
   return (
     <div className="grid gap-2">
-      {heading ? <h3 className="text-sm font-semibold"><Link className="text-accent underline-offset-4 hover:underline" to={`/findings/${plan.finding_id}`}>{plan.cve}</Link> · <Link className="text-accent underline-offset-4 hover:underline" to={`/devices/${plan.asset_id}`}>{plan.asset_name}</Link></h3> : null}
-      <AiBlock model={`${plan.model} (${plan.profile})`}>
+      {heading ? <h3 className="text-sm font-semibold"><Link className="link" to={`/findings/${plan.finding_id}`}>{plan.cve}</Link> · <Link className="link" to={`/devices/${plan.asset_id}`}>{plan.asset_name}</Link></h3> : null}
+      <AiBlock model={plan.profile}>
         <p>{plan.path}</p>
         {plan.reads.length ? <ul className="ml-5 list-disc text-meta text-muted">{plan.reads.map((r) => <li key={r.tool}>{t('plan.read', { connection: r.connection, tool: r.tool })} {r.summary}</li>)}</ul> : null}
         <ol className="grid gap-3">

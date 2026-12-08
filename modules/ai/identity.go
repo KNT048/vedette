@@ -126,7 +126,7 @@ func (s *Service) IdentifyProducts(ctx context.Context, actor string, items []Id
 		}
 		st := s.AutoReadState(ctx)
 		if !st.Auto {
-			return IdentifyAnswer{}, apierr.New(http.StatusConflict, "ai_unavailable", "The automatic reading is switched off in Settings, AI assistant.")
+			return IdentifyAnswer{}, apierr.New(http.StatusConflict, "ai_unavailable", "The automatic reading is switched off in Settings, AI.")
 		}
 		if st.Left <= 0 || st.IdentifyLeft <= 0 {
 			return IdentifyAnswer{}, s.dailyReadsReached()

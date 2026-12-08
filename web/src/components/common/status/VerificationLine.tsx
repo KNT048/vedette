@@ -5,10 +5,10 @@ import { cn } from '@/lib/utils'
 import type { Basis, Verified } from '@/features/findings/types'
 
 /**
- * How Vedette knows: the second line under a status, never a second chip. "Confirmed by a safe check", "Confirmed: the device
- * reports this version", "Confirmed by <user>", "Confirmed: the version <user> entered" (`entered`: Vedette confirmed it on that
- * person's entry, they pressed nothing), "Not confirmed yet: based on a scan banner". `basis` (what the match rests on) is named only
- * while not confirmed; without it the line says "Not confirmed yet".
+ * How Vedette knows: the second line under a status, never a second chip. "Confirmed · safe check", "Confirmed · device
+ * reports version", "Confirmed · by <user>", "Confirmed · version <user> entered" (`entered`: Vedette confirmed it on that
+ * person's entry, they pressed nothing), "Unconfirmed · network banner". `basis` (what the match rests on) is named only
+ * while not confirmed; without it the line says "Unconfirmed".
  */
 export function VerificationLine({ verified, basis, by, entered, at, className }: {
   verified: Verified; basis?: Basis | null; by?: string | null; entered?: boolean; at?: string | null; className?: string

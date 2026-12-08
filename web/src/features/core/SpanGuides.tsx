@@ -4,7 +4,7 @@ import { ExternalLink } from 'lucide-react'
 import { Section } from '@/components/common/PageHeader'
 import { CodeBlock } from '@/components/common/CodeBlock'
 import { InfoTip } from '@/components/common/InfoTip'
-import { Chip } from '@/components/common/StatusChip'
+import { StateDot } from '@/components/common/StateDot'
 import { Field, Select } from '@/components/ui/input'
 import { GUIDES, type Check, type GuideId } from './guideData'
 
@@ -28,7 +28,7 @@ export function SpanGuides({ spanPort }: { spanPort: string }) {
           <div className="grid gap-3" aria-live="polite">
             <div className="flex flex-wrap items-center gap-2">
               <h3 className="text-sm font-semibold">{g.vendor}</h3>
-              <Chip tone={TONE[g.check]}>{t(`network.guides.check.${g.check}`)}</Chip>
+              <StateDot tone={TONE[g.check]}>{t(`network.guides.check.${g.check}`)}</StateDot>
             </div>
             <div className="flex items-center gap-1">
               <p className="text-meta text-muted">{t('network.guides.replace')}</p>
@@ -37,7 +37,7 @@ export function SpanGuides({ spanPort }: { spanPort: string }) {
             {g.steps ? <ol className="grid max-w-2xl list-decimal gap-1 pl-5 text-sm">{g.steps.map((s) => <li key={s}>{s}</li>)}</ol> : null}
             {g.commands?.map((c) => <CodeBlock key={c.label} label={c.label} code={c.code} />)}
             {g.notes.length ? <ul className="grid max-w-2xl list-disc gap-1 pl-5 text-meta text-muted">{g.notes.map((n) => <li key={n}>{n}</li>)}</ul> : null}
-            {g.source ? <a href={g.source} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-1.5 text-meta text-accent underline-offset-4 hover:underline">{t('network.guides.source')}<ExternalLink className="size-3.5" aria-hidden /></a> : null}
+            {g.source ? <a href={g.source} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-1.5 text-meta link">{t('network.guides.source')}<ExternalLink className="size-3.5" aria-hidden /></a> : null}
           </div>
         ) : <p className="text-sm text-muted">{t('network.guides.prompt')}</p>}
         <div className="flex items-center gap-1">

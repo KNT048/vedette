@@ -93,7 +93,7 @@ func TestFindingPage_EveryHistoryActionHasALabel(t *testing.T) {
 	if len(unlabelled) != 0 {
 		t.Errorf("%d history actions have no label in findings.json history: %v", len(unlabelled), unlabelled)
 	}
-	if h := historyEntry(Event{Kind: EvUrgencyChanged, Detail: EventDetail{Layer: UrgencyExploited}}); h.Note != "Now: Exploited in the wild." {
+	if h := historyEntry(Event{Kind: EvUrgencyChanged, Detail: EventDetail{Layer: UrgencyExploited}}); h.Note != "Now: Exploited." {
 		t.Errorf("urgency note = %q", h.Note)
 	}
 	for to, want := range map[string]string{

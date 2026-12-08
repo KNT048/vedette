@@ -13,6 +13,7 @@ import { QrSvg } from '@/components/common/QrCode'
 import { Chip } from '@/components/common/StatusChip'
 import { Button } from '@/components/ui/button'
 import { Field, Input, Select } from '@/components/ui/input'
+import { Combobox } from '@/components/ui/combobox'
 import { ApiError } from '@/lib/api'
 import { fmtDateTime } from '@/lib/format'
 import { cancelZaloLogin, useLinkApprovers, useResolveZalo, useSendLink, useStartZaloLogin, useZaloContacts, useZaloLogin, type LinkKind } from './api'
@@ -144,10 +145,9 @@ export function LinkApproverField({ approver, saved, onChange, canLook }: { appr
       <p className="text-meta">{approver.address ? t('zp.approverIs', { name: approver.name || approver.address, id: approver.address }) : t('zp.approverNone')}</p>
       {canLook && friends.length ? (
         <Field label={t('zp.approverPick')} htmlFor={`${id}-pick`}>
-          <Select id={`${id}-pick`} value={friends.some((f) => f.id === approver.address) ? approver.address : ''} onChange={(e) => { const f = friends.find((x) => x.id === e.target.value); if (f) onChange({ ...approver, address: f.id, name: f.name }) }}>
-            <option value="">{t('zp.choose')}</option>
-            {friends.map((f) => <option key={f.id} value={f.id}>{f.name || f.id}</option>)}
-          </Select>
+          <Combobox id={`${id}-pick`} value={friends.some((f) => f.id === approver.address) ? approver.address : ''} placeholder={t('zp.choose')} listLabel={t('common:combobox.contacts')}
+            onChange={(v) => { const f = friends.find((x) => x.id === v); if (f) onChange({ ...approver, address: f.id, name: f.name }) }}
+            options={friends.map((f) => ({ value: f.id, label: f.name || f.id }))} />
         </Field>
       ) : null}
       <Finder id={id} label={t('zp.approverFind')} hint={t('zp.approverFindHint')} groups={false} onFound={(c) => onChange({ ...approver, address: c.id, name: c.name })} />

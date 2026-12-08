@@ -1,4 +1,4 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, isPreparing } from '@/lib/api'
 import { PAGE_MAX } from './contract'
 import type { AnsweredList, ApplyItem, Coverage, DeviceCards, FindingDetail, FindingRow, FixCards, HandledList, Overview, PossibleCheckRun, PossibleCheckState, PossibleList, Resolution, ReviewConfirmed, ReviewList, View } from './types'
@@ -89,6 +89,35 @@ export const useOpenFindingsOf = (ids: readonly string[], enabled = true) => {
     refetchInterval: keptPoll,
   })
 }
+/** A server-paged list read one page after another ("Show more"): the pages so far, the next offset while the server has more. */
+function usePaged<T extends { items: unknown[]; total: number }>(kind: string, pathOf: (page: Page) => string, size: number, enabled: boolean) {
+  const first = pathOf({ offset: 0, limit: size })
+  return useInfiniteQuery({
+    queryKey: model(kind, 'paged', first),
+    enabled,
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) => api.get<T & { stale?: boolean }>(pathOf({ offset: pageParam, limit: size })),
+    getNextPageParam: (last, pages) => { const n = pages.reduce((s, p) => s + p.items.length, 0); return n < last.total && last.items.length > 0 ? n : undefined },
+    placeholderData: keepPreviousData,
+    refetchInterval: (q) => (isPreparing(q.state.error) ? PREPARING_MS : q.state.data?.pages.some((p) => p.stale) ? STALE_MS : false),
+  })
+}
+/** By device, page after page (Findings › Open, by device). */
+export const useDevicePages = (f: DeviceFilter, size: number, enabled = true) => usePaged<DeviceCards>('devices', (p) => devicesPath(f, p), size, enabled)
+/** By fix, page after page (Findings › Open, by fix). */
+export const useFixPages = (f: { q?: string; status?: string }, size: number, enabled = true) =>
+  usePaged<FixCards>('fixes', (p) => `/findings/fixes${qs({ q: f.q, status: f.status, offset: p.offset, limit: p.limit })}`, size, enabled)
+/** The CVE rows of one fix across its devices, under the same search and status: the devices' cards, PAGE_MAX devices a request,
+ *  the next devices read only when the person asks for more rows than are loaded (a fix on hundreds of devices stays one request). */
+export const useFixRows = (ids: readonly string[], f: { q?: string; status?: string }, enabled = true) =>
+  useInfiniteQuery({
+    queryKey: model('devices', 'fix-rows', ids.join(','), f.q ?? '', f.status ?? ''),
+    enabled: enabled && ids.length > 0,
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) => api.get<DeviceCards>(devicesPath({ devices: ids.slice(pageParam, pageParam + PAGE_MAX).join(','), q: f.q, status: f.status }, { offset: 0, limit: PAGE_MAX })),
+    getNextPageParam: (_last, pages) => (pages.length * PAGE_MAX < ids.length ? pages.length * PAGE_MAX : undefined),
+    refetchInterval: (q) => (q.state.data?.pages.some((p) => p.stale) ? STALE_MS : false),
+  })
 export const useFixCards = (f: { q?: string; status?: string }, page: Page, enabled = true) => {
   const path = `/findings/fixes${qs({ q: f.q, status: f.status, offset: page.offset, limit: page.limit })}`
   return useQuery({ queryKey: model('fixes', path), queryFn: () => api.get<FixCards>(path), enabled, placeholderData: keepPreviousData, refetchInterval: keptPoll })
@@ -185,7 +214,7 @@ export const useReview = (enabled = true) =>
     queryFn: () => allPages<ReviewList>((p) => `/findings/review${qs({ offset: p.offset, limit: p.limit })}`),
     refetchInterval: keptPoll,
   })
-/** How many AI answers wait for review (one small request): the count Not decided leaves out and Review AI answers lists. */
+/** How many AI answers wait for review (one small request): the count Maybe affected leaves out and Review AI answers lists. */
 export const useReviewTotal = (enabled = true) =>
   useQuery({ queryKey: model('review', 'total'), enabled, queryFn: () => api.get<ReviewList>('/findings/review?limit=1'), select: (d) => d.total, refetchInterval: keptPoll })
 /** Confirm AI answers at once: an exploited CVE is confirmed only when `include_exploited` names it. */

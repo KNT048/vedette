@@ -25,6 +25,12 @@ export const useSoftwareMatches = (words: string[]) => useQuery({
   queryKey: ['inventory', 'devices', 'software', words], enabled: words.length > 0, placeholderData: (prev) => prev,
   queryFn: () => api.get<DevicesResponse>(`/inventory/devices?software=${encodeURIComponent(words.join(','))}`),
 })
+/** The devices GET /inventory/devices keeps for one search (`q=`, `type=`): the server matches, so a page that searches never loads
+ *  the whole list to filter it in the browser. Read only while `query` (a URL query string) is set. */
+export const useDevicesWhere = (query: string) => useQuery({
+  queryKey: ['inventory', 'devices', 'where', query], enabled: query !== '',
+  queryFn: () => api.get<DevicesResponse>(`/inventory/devices?${query}`),
+})
 /** The devices a person ignored (the Ignored tab), read only while that tab is open. */
 /** The removals that keep devices out of discovery (GET /inventory/removed), and forgetting one. */
 export const useRemovedDevices = () => useQuery({ queryKey: ['inventory', 'removed'], queryFn: () => api.get<RemovedList>('/inventory/removed') })

@@ -32,7 +32,7 @@ function Form({ data }: { data: ScanConfigResponse }) {
       <AutoStop data={data} disabled={dis} />
       <div className="grid gap-2">
         <div className="flex flex-wrap items-center gap-3">
-          <Switch id="auto-on" checked={data.config.auto_rescan} disabled={dis || save.isPending}
+          <Switch id="auto-on" checked={data.config.auto_rescan} disabled={dis} pending={save.isPending} failed={save.isError}
             onCheckedChange={(v) => save.mutate({ auto_rescan: v }, { onSuccess: () => toast.success(v ? t('auto.onToast') : t('auto.offToast')), onError: (e) => toast.error(errMsg(e)) })} />
           <Label htmlFor="auto-on">{t('auto.switch')}</Label>
         </div>
@@ -55,7 +55,7 @@ function AutoStop({ data, disabled }: { data: ScanConfigResponse; disabled: bool
     <div className="grid max-w-xl gap-3" role="group" aria-labelledby="autostop-title">
       <h3 id="autostop-title" className="text-sm font-semibold">{t('safety.stopTitle')}</h3>
       <div className="flex items-center gap-3">
-        <Switch id="stop-on" checked={c.stop_on_unresponsive} onCheckedChange={(v) => put({ stop_on_unresponsive: v })} disabled={disabled || save.isPending} />
+        <Switch id="stop-on" checked={c.stop_on_unresponsive} onCheckedChange={(v) => put({ stop_on_unresponsive: v })} disabled={disabled} pending={save.isPending} failed={save.isError} />
         <Label htmlFor="stop-on">{t('safety.stopSwitch')}</Label>
       </div>
       <Field htmlFor="after" label={t('safety.stopAfter')} className="max-w-xs">

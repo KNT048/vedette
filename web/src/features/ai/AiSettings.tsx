@@ -1,12 +1,16 @@
 import { lazy, Suspense, useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { Navigate, useLocation, useSearchParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { Card } from '@/components/common/Card'
 import { CreatableSelect, type CreateDialogProps, type SelectOption } from '@/components/common/CreatableSelect'
 import { Notice, PageHeader, Section } from '@/components/common/PageHeader'
 import { PageTabs } from '@/components/common/PageFrame'
-import { DataTable } from '@/components/common/DataTable'
+import { Drawer, DrawerFacts, DrawerSection } from '@/components/common/Drawer'
+import { ExpandToggle } from '@/components/common/ListParts'
+import { ResourceList, ResourceRow, RowMenu } from '@/components/common/ResourceList'
+import { SaveBar, SettingsGroup, SettingsGroups } from '@/components/common/SettingsLayout'
+import { StateDot } from '@/components/common/StateDot'
+import { Tag } from '@/components/common/Tag'
 import { EmptyState, Loading, QueryState } from '@/components/common/States'
 import { InfoTip } from '@/components/common/InfoTip'
 import { Chip } from '@/components/common/StatusChip'
@@ -15,30 +19,28 @@ import { Button } from '@/components/ui/button'
 import { Checkbox, RadioGroup, RadioItem } from '@/components/ui/checkbox'
 import { Dialog, DialogClose, DialogContent, DialogFooter } from '@/components/ui/dialog'
 import { Field, Input, Label, Select } from '@/components/ui/input'
+import { Combobox } from '@/components/ui/combobox'
 import { Switch } from '@/components/ui/switch'
 import { ApiError } from '@/lib/api'
-import { fmtDate, fmtDateTime, fmtNumber } from '@/lib/format'
+import { fmtAgo, fmtDateTime } from '@/lib/format'
 import { useInstallKind } from '@/lib/modules'
 import { notOffered } from '@/lib/v1'
 import { useCan } from '@/lib/session'
-import { fetchSuggestion, useActivitySettings, useAiConfig, useAssignments, useProfiles, useRemoveProfile, useSaveActivitySettings, useSaveAssignments, useSaveConfig, useListModels, useSaveProfile, useTestProfile } from './api'
+import { fetchSuggestion, useAiConfig, useAssignments, useProfiles, useRemoveProfile, useRuns, useSaveAssignments, useSaveConfig, useListModels, useSaveProfile, useTestProfile } from './api'
 import { ActionError } from './parts'
 import { AskConnectionsSection } from './AskConnections'
 import { AiBudgetPrompt, BudgetUse, budgetPct } from './Budget'
 import { ResearchForm } from './ResearchSettings'
-import { SafetyLimits } from './SafetyLimits'
-import type { AiConfigView, AiJob, AiProfile, AiTier, ApiStyle, Assignments, ProfileInput, ProfileKind, TestResult } from './types'
+import { BudgetsAndLimits, fmtTokens } from './SafetyLimits'
+import type { AiConfigView, AiJob, AiProfile, ApiStyle, Assignments, ProfileInput, ProfileKind, TestResult } from './types'
 
-const RulesTab = lazy(() => import('./harness/RulesTab'))
-const MemoryTab = lazy(() => import('./harness/MemoryTab'))
-const SkillsTab = lazy(() => import('./harness/SkillsTab'))
-const KnowledgeTab = lazy(() => import('./harness/KnowledgeTab'))
+const AdvancedTab = lazy(() => import('./harness/AdvancedTab'))
 const ConnectionsMoved = lazy(() => import('./harness/ConnectionsMoved'))
-const HooksTab = lazy(() => import('./harness/HooksTab'))
-// docs/UI.md §4: at most 6 tabs. Connections moved to core: an old ?tab=connections link shows where they are now.
-const TABS = ['profiles', 'rules', 'memory', 'skills', 'knowledge', 'hooks'] as const
+// Four tabs: the AIs and where data goes, what they may spend, the CVE research, and the steering (rules, memory, skills, knowledge,
+// hooks, the log's retention). The ids of the old tabs still open the right place (OldLinks).
+const TABS = ['profiles', 'budgets', 'research', 'advanced'] as const
 type Tab = (typeof TABS)[number]
-const HARNESS: Record<Exclude<Tab, 'profiles'>, React.LazyExoticComponent<() => React.JSX.Element>> = { rules: RulesTab, memory: MemoryTab, skills: SkillsTab, knowledge: KnowledgeTab, hooks: HooksTab }
+const OLD_TABS: Record<string, string> = { rules: 'ai-rules', memory: 'ai-memory', skills: 'ai-skills', knowledge: 'ai-knowledge', hooks: 'ai-hooks' }
 
 // Suggested addresses and models, checked against the official documentation on 2026-11-06. Model names change over time, so the user can edit them.
 //  Anthropic: platform.claude.com/docs/en/about-claude/models/overview (claude-haiku-5-5, API https://api.anthropic.com)
@@ -62,7 +64,6 @@ const DEFAULTS: Record<Preset, { base_url: string; model: string; api_style: Api
   'openai-compatible': { base_url: 'http://host.containers.internal:11434/v1', model: 'qwen3:8b', api_style: 'openai', location: 'internal', name: 'Local model' },
   custom: { base_url: '', model: '', api_style: 'openai', location: 'cloud', name: '' },
 }
-const TIERS: AiTier[] = ['min', 'med', 'max']
 const JOBS: { id: AiJob; data: 'internal' | 'public' }[] = [
   { id: 'explain-finding', data: 'internal' }, { id: 'mitigation-config', data: 'internal' }, { id: 'ask-my-data', data: 'internal' }, { id: 'log-digest', data: 'internal' }, { id: 'log-investigate', data: 'internal' },
   { id: 'weekly-report', data: 'internal' }, { id: 'pdpl-assessment', data: 'internal' }, { id: 'cve-news', data: 'public' }, { id: 'translate-advisory', data: 'public' }, { id: 'response-plan', data: 'internal' },
@@ -73,7 +74,34 @@ const shownJobs = () => (notOffered('response') ? JOBS.filter((j) => j.id !== 'r
 const hostOf = (u: string) => { try { return new URL(u).host } catch { return u || '…' } }
 const usable = (p: AiProfile) => p.usable
 
-/** Settings, AI assistant (S-AI-1, S-AI-4, S-AI-7): tabs for profiles and routing, then the AI harness (rules, memory, skills, knowledge, connections, hooks). The key is entered one way only: after saving, only its last 4 characters remain (SYS-4). */
+/** Where an anchor of this page lives, so an old link (/settings/ai#ai-cap, #ai-job-ask-my-data) opens the tab that holds it. */
+function tabOfAnchor(id: string): Tab | null {
+  if (['ai-profiles', 'ai-routing', 'ai-privacy', 'ai-internal-only', 'ai-redact'].includes(id) || id.startsWith('ai-job-')) return 'profiles'
+  if (['ai-cap', 'ai-cap-on', 'ai-budget', 'ai-limits', 'ai-safety'].includes(id) || id.startsWith('ai-tier') || /^ai-\w+_limit/.test(id)) return 'budgets'
+  if (id.startsWith('ai-research') || id === 'ai-auto-read' || id === 'ai-daily-reads') return 'research'
+  if (['ai-retention', ...Object.values(OLD_TABS)].includes(id)) return 'advanced'
+  return null
+}
+
+/** Old links keep working: `?tab=rules|memory|skills|knowledge|hooks` opens Advanced at that group, and an anchor of another tab
+ *  (`#ai-cap`, `#ai-retention`) opens the tab that holds it, so the field is still found and focused. */
+function OldLinks() {
+  const { search, hash } = useLocation()
+  const p = new URLSearchParams(search)
+  const raw = p.get('tab') ?? ''
+  if (Object.hasOwn(OLD_TABS, raw)) {
+    p.set('tab', 'advanced')
+    return <Navigate replace to={{ search: `?${p}`, hash: hash || `#${OLD_TABS[raw]}` }} />
+  }
+  const want = tabOfAnchor(decodeURIComponent(hash.slice(1)))
+  const shown: Tab = (TABS as readonly string[]).includes(raw) ? (raw as Tab) : 'profiles'
+  if (!want || want === shown) return null
+  p.set('tab', want)
+  return <Navigate replace to={{ search: `?${p}`, hash }} />
+}
+
+/** Settings, AI (S-AI-1, S-AI-4, S-AI-5, S-AI-6, S-AI-7, S-AI-8): tabs Profiles (where data goes, the AI profiles, which task uses
+ *  which), Budgets and limits, Research and Advanced. The key is entered one way only: after saving, only its last 4 characters remain (SYS-4). */
 export default function AiSettings() {
   const { t } = useTranslation('ai')
   const cfg = useAiConfig()
@@ -83,17 +111,20 @@ export default function AiSettings() {
   // "set up" is not the whole truth when no saved profile passed its last test (S-AI-1)
   const allFailed = (c: AiConfigView) => c.configured && !!profiles.data?.items.length && profiles.data.items.every((p) => p.last_test && !p.last_test.ok)
   return (
-    <div className="grid max-w-4xl grid-cols-[minmax(0,1fr)] gap-2">
+    <div className="grid max-w-5xl grid-cols-[minmax(0,1fr)]">
+      <OldLinks />
       <QueryState query={cfg}>
         {(c) => (
           <>
-            <PageHeader title={t('common:shell.aiSettings')} meta={allFailed(c) ? t('settings.statusAllFailed') : c.configured ? t('settings.statusOn') : t('settings.statusOff')} info={allFailed(c) ? t('settings.statusAllFailedInfo') : undefined} />
-            {moved ? <Suspense fallback={null}><ConnectionsMoved /></Suspense> : null}
-            {/* each lazy panel has its own Suspense (FRONTEND §3) */}
-            <PageTabs label={t('harness.tabs.label')} tabs={TABS.map((id) => {
-              const Harness = id === 'profiles' ? null : HARNESS[id]
-              return { id, label: t(`harness.tabs.${id}`), panel: Harness ? <Suspense fallback={<Loading />}><Harness /></Suspense> : <ProfilesTab cfg={c} /> }
-            })} />
+            <PageHeader title={t('common:shell.aiSettings')} meta={allFailed(c) ? t('settings.statusAllFailed') : c.configured ? undefined : t('settings.statusOff')} info={allFailed(c) ? t('settings.statusAllFailedInfo') : undefined} stories={['S-AI-1', 'S-AI-4', 'S-AI-7']} />
+            {moved ? <div className="mb-4"><Suspense fallback={null}><ConnectionsMoved /></Suspense></div> : null}
+            <PageTabs label={t('tabs.label')} tabs={[
+              { id: 'profiles', label: t('tabs.profiles'), panel: <div className="pt-5"><ProfilesTab cfg={c} /></div> },
+              { id: 'budgets', label: t('tabs.budgets'), panel: <div className="pt-5"><BudgetsAndLimits key={JSON.stringify([c.tier, c.monthly_budget, c.run_limit, c.conversation_limit, c.repeat_limit, c.hourly_limit])} cfg={c} /></div> },
+              { id: 'research', label: t('tabs.research'), panel: <div className="pt-5"><ResearchForm key={JSON.stringify([c.auto_read, c.daily_reads, c.research_mode, c.research_share, c.research_old_box_only])} cfg={c} /></div> },
+              // each lazy panel has its own Suspense (FRONTEND §3)
+              { id: 'advanced', label: t('tabs.advanced'), panel: <div className="pt-5"><Suspense fallback={<Loading />}><AdvancedTab /></Suspense></div> },
+            ]} />
           </>
         )}
       </QueryState>
@@ -104,42 +135,176 @@ export default function AiSettings() {
 function ProfilesTab({ cfg }: { cfg: AiConfigView }) {
   const profiles = useProfiles()
   const assign = useAssignments()
+  return <QueryState query={profiles}>{(p) => <QueryState query={assign}>{(a) => <ProfilesBody cfg={cfg} profiles={p.items} assign={a} />}</QueryState>}</QueryState>
+}
+
+/** A refetch of the assignments (a profile added from "+ New AI profile" takes every job without a primary; a save) keeps what the
+ *  customer changed: a row they edited stays theirs, an untouched row takes the server's value. With the privacy rule changed in the
+ *  draft, the draft stays whole (the server's rows follow the saved rule, not the draft's). Never a remount: focus and the "added
+ *  and selected" status stay on the select (#875 r1). */
+function mergeAssignments(draft: Assignments, was: Assignments, now: Assignments): Assignments {
+  const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
+  if (same(draft, was)) return now
+  if (draft.internal_only !== was.internal_only) return draft
+  const jobs = { ...draft.jobs }
+  for (const j of Object.keys(now.jobs) as AiJob[]) if (same(draft.jobs[j], was.jobs[j])) jobs[j] = now.jobs[j]
+  return { ...draft, jobs }
+}
+
+/** Profiles tab: where your data goes (the privacy rule, masking, connections outside the network in Ask), the AI profiles, and which
+ *  task uses which. The privacy rule and the routing are one draft with one save bar: turning the rule on clears the cloud profiles
+ *  of tasks that send your data, and both are saved together (PUT /ai/assignments). */
+function ProfilesBody({ cfg, profiles, assign }: { cfg: AiConfigView; profiles: AiProfile[]; assign: Assignments }) {
+  const { t } = useTranslation('ai')
+  const admin = useCan('admin')
+  const save = useSaveAssignments()
+  const [draft, setDraft] = useState<Assignments>(assign)
+  const [base, setBase] = useState<Assignments>(assign)
+  if (JSON.stringify(assign) !== JSON.stringify(base)) { // adjust state to a new prop during render (react.dev, "You might not need an effect")
+    setBase(assign)
+    setDraft((d) => mergeAssignments(d, base, assign))
+  }
+  const [note, setNote] = useState('')
+  const reason = admin ? undefined : t('common:needRole', { role: t('common:role.admin') })
+  const dirty = JSON.stringify(draft) !== JSON.stringify(assign)
+  const byId = new Map(profiles.map((p) => [p.id, p]))
+  const blocked = (p: AiProfile, data: 'internal' | 'public', internalOnly = draft.internal_only) => internalOnly && data === 'internal' && p.location !== 'internal'
+
+  function setSlot(job: AiJob, slot: 'primary' | 'fallback', id: string) {
+    setNote('')
+    setDraft((d) => {
+      const cur = d.jobs[job]
+      const next = { ...cur, [slot]: id || null }
+      if (!next.primary) next.fallback = null
+      if (next.primary && next.primary === next.fallback) next.fallback = null
+      return { ...d, jobs: { ...d.jobs, [job]: next } }
+    })
+  }
+  function toggleRule(on: boolean) {
+    setNote('')
+    setDraft((d) => {
+      if (!on) return { ...d, internal_only: false }
+      let cleared = 0
+      const jobs = { ...d.jobs }
+      for (const j of JOBS) {
+        const s = { ...jobs[j.id] }
+        for (const slot of ['primary', 'fallback'] as const) { const p = s[slot] ? byId.get(s[slot]!) : undefined; if (p && blocked(p, j.data, true)) { s[slot] = null; cleared += 1 } }
+        if (!s.primary && s.fallback) { s.primary = s.fallback; s.fallback = null }
+        jobs[j.id] = s
+      }
+      if (cleared) setNote(t('assign.cleared', { count: cleared }))
+      return { internal_only: true, jobs }
+    })
+  }
+  async function suggest() {
+    try {
+      const s = await fetchSuggestion(draft.internal_only)
+      setDraft(s)
+      setNote(JSON.stringify(s) === JSON.stringify(assign) ? t('assign.suggestedSame') : t('assign.suggested'))
+    } catch (e) { toast.error(e instanceof Error ? e.message : String(e)) }
+  }
   return (
-    <>
-      <Flow profiles={profiles.data?.items ?? []} />
-      <QueryState query={profiles}>{(p) => <ProfilesSection profiles={p.items} assign={assign.data} />}</QueryState>
-      <QueryState query={assign}>{(a) => <AssignSection profiles={profiles.data?.items ?? []} assign={a} />}</QueryState>
-      <TierForm key={`${cfg.tier}|${cfg.monthly_budget}|${cfg.redact_pii}`} cfg={cfg} />
-      <SafetyLimits key={`${cfg.run_limit}|${cfg.conversation_limit}|${cfg.repeat_limit}|${cfg.hourly_limit}`} cfg={cfg} />
-      <ResearchForm key={`${cfg.auto_read}|${cfg.daily_reads}|${cfg.research_mode}|${cfg.research_share}|${cfg.research_old_box_only}`} cfg={cfg} />
-      <AskConnectionsSection />
-      <RetentionForm />
-    </>
+    <div className="grid">
+      <SettingsGroups label={t('settings.flow.title')} className="mb-8">
+        <PrivacyGroup cfg={cfg} profiles={profiles} internalOnly={draft.internal_only} onRule={toggleRule} />
+      </SettingsGroups>
+      <ProfilesSection profiles={profiles} assign={assign} />
+      <AssignSection profiles={profiles} draft={draft} blocked={blocked} setSlot={setSlot} note={note} setNote={setNote} onSuggest={() => void suggest()} />
+      <div className="-mt-6 grid gap-2 empty:hidden">
+        <ActionError error={save.error} />
+        {dirty ? <SaveBar dirty status={t('assign.unsaved')} actions={<>
+          <Button onClick={() => { setDraft(assign); setNote('') }}>{t('assign.discard')}</Button>
+          <Button variant="primary" disabled={!admin || !dirty} busy={save.isPending} busyLabel={t('common:busy.saving')} title={reason ?? (!dirty ? t('assign.nothingToSave') : undefined)}
+            onClick={() => save.mutate(draft, { onSuccess: () => { setNote(''); toast.success(t('assign.saved')) } })}>{t('assign.save')}</Button>
+        </>} /> : null}
+      </div>
+    </div>
   )
 }
 
-function Flow({ profiles }: { profiles: AiProfile[] }) {
+/** Where your data goes (S-AI-1, S-AI-5): the cloud hosts that get data, the cross-border line, the privacy rule (only a profile
+ *  inside your network receives your logs, devices and findings), masking personal information, and connections outside your network
+ *  in Ask. A legal and privacy guard: its words are exact and it stays first on the tab. */
+function PrivacyGroup({ cfg, profiles, internalOnly, onRule }: { cfg: AiConfigView; profiles: AiProfile[]; internalOnly: boolean; onRule: (on: boolean) => void }) {
   const { t } = useTranslation('ai')
+  const admin = useCan('admin')
+  const saveCfg = useSaveConfig()
+  const reason = admin ? undefined : t('common:needRole', { role: t('common:role.admin') })
   const cloud = [...new Set(profiles.filter((p) => p.location === 'cloud').map((p) => hostOf(p.base_url)))]
   return (
-    <Section title={t('settings.flow.title')} stories={['S-AI-1']} info={<><p>{cloud.length ? t('settings.flow.remoteInfo') : t('settings.flow.noneRemoteInfo')}</p><p>{t('settings.flow.rules')}</p></>}>
-      <Card className="grid gap-2 text-sm">
+    <SettingsGroup id="ai-privacy" title={t('settings.flow.title')} description={t('settings.flow.line')} info={<><p>{cloud.length ? t('settings.flow.remoteInfo') : t('settings.flow.noneRemoteInfo')}</p><p>{t('settings.flow.rules')}</p></>}>
+      <div className="grid gap-1 rounded-md bg-sunken px-3 py-2.5 text-sm">
         <p>{cloud.length ? t('settings.flow.remote', { hosts: cloud.join(', ') }) : t('settings.flow.noneRemote')}</p>
         {/* Legal risk (Vietnam PDPL cross-border transfer): one visible line, the law and what to do behind the ⓘ (#824) */}
-        {cloud.length ? <div className="flex items-center gap-1"><p>{t('settings.flow.abroad')}</p><InfoTip topic={t('settings.flow.abroadTopic')}>{t('settings.flow.abroadInfo')}</InfoTip></div> : null}
-      </Card>
-    </Section>
+        {cloud.length ? <div className="flex items-center gap-1 text-meta text-muted"><p>{t('settings.flow.abroad')}</p><InfoTip topic={t('settings.flow.abroadTopic')}>{t('settings.flow.abroadInfo')}</InfoTip></div> : null}
+      </div>
+      <div className="flex items-start gap-3">
+        <Switch id="ai-internal-only" checked={internalOnly} onCheckedChange={onRule} disabled={!admin} title={reason} className="mt-0.5" />
+        <div className="grid gap-0.5">
+          <div className="flex items-center gap-1">
+            <Label htmlFor="ai-internal-only">{t('assign.rule')}</Label>
+            <InfoTip topic={t('assign.rule')}>{t('assign.ruleInfo')}</InfoTip>
+          </div>
+          <p className="text-meta text-muted">{t('assign.ruleBody')}</p>
+        </div>
+      </div>
+      <div className="flex items-start gap-3">
+        {/* saves at once, with the rest of the configuration as it is saved */}
+        <Switch id="ai-redact" checked={cfg.redact_pii} disabled={!admin} title={reason} pending={saveCfg.isPending} failed={saveCfg.isError} className="mt-0.5"
+          onCheckedChange={(v) => saveCfg.mutate({ tier: cfg.tier, monthly_budget: cfg.monthly_budget, redact_pii: v }, { onSuccess: () => toast.success(t('settings.saved')), onError: (e) => toast.error(e instanceof Error ? e.message : String(e)) })} />
+        <div className="grid gap-0.5">
+          <div className="flex items-center gap-1">
+            <Label htmlFor="ai-redact">{t('settings.redact')}</Label>
+            <InfoTip topic={t('settings.redact')}>{t('settings.redactInfo')}</InfoTip>
+          </div>
+          <p className="text-meta text-muted">{t('settings.redactHint')}</p>
+        </div>
+      </div>
+      <AskConnectionsSection />
+    </SettingsGroup>
   )
 }
 
 // ---------- AI profiles
-function ProfilesSection({ profiles, assign }: { profiles: AiProfile[]; assign: Assignments | undefined }) {
+/** A profile's state as a dot and its word: its key lost or missing, its last test failed or passed, or never tested. */
+/** A profile's state: what is wrong with it (key lost or missing, the last test failed after its last answer), else when it last
+ *  answered (the newest call of the AI's run log that it answered), else that it works (tested, or tokens used this month), else that
+ *  it was never used. "Not tested" is never said of a profile that answers. */
+function ProfileState({ p, lastUsed }: { p: AiProfile; lastUsed?: string | null }) {
+  const { t } = useTranslation('ai')
+  if (p.key_lost) return <StateDot tone="danger">{t('profiles.state.keyLost')}</StateDot>
+  if (!p.usable) return <StateDot tone="warn">{t('profiles.state.noKey')}</StateDot>
+  if (p.last_test && !p.last_test.ok && (!lastUsed || p.last_test.at > lastUsed)) return <StateDot tone="danger">{t('profiles.state.failed')}</StateDot>
+  if (lastUsed) return <StateDot tone="ok"><span title={fmtDateTime(lastUsed)}>{t('profiles.state.used', { when: fmtAgo(lastUsed) })}</span></StateDot>
+  if (p.used_month > 0 || p.last_test?.ok) return <StateDot tone="ok">{t('profiles.state.ok')}</StateDot>
+  return <StateDot tone="off">{t('profiles.state.unused')}</StateDot>
+}
+/** The newest call each profile answered, by its name (GET /ai/runs). */
+function useLastUsed(): Map<string, string> {
+  const runs = useRuns()
+  const out = new Map<string, string>()
+  for (const r of runs.data?.items ?? []) if (r.profile && r.status === 'ok' && (!out.has(r.profile) || r.ts > out.get(r.profile)!)) out.set(r.profile, r.ts)
+  return out
+}
+const LocationTag = ({ p }: { p: AiProfile }) => {
+  const { t } = useTranslation('ai')
+  return <Tag tone={p.location === 'internal' ? 'ok' : 'neutral'}>{t(`profiles.location.${p.location}`)}</Tag>
+}
+/** The tokens a profile used this month, short ("97.4k tokens", "97.4k of 900k"), coloured at 80 % and 100 % of its own limit. */
+function UsageShort({ p }: { p: AiProfile }) {
+  const { t } = useTranslation('ai')
+  const pct = p.monthly_budget == null ? 0 : budgetPct(p.used_month, p.monthly_budget)
+  return <span title={t('profiles.usedTitle')} className={pct >= 100 ? 'text-danger' : pct >= 80 ? 'text-warn' : undefined}>{p.monthly_budget == null ? t('profiles.usedShort', { used: fmtTokens(p.used_month) }) : t('profiles.usedOfShort', { used: fmtTokens(p.used_month), cap: fmtTokens(p.monthly_budget) })}</span>
+}
+
+function ProfilesSection({ profiles, assign }: { profiles: AiProfile[]; assign: Assignments }) {
   const { t } = useTranslation('ai')
   const admin = useCan('admin')
   const test = useTestProfile()
+  const lastUsed = useLastUsed()
   const [edit, setEdit] = useState<AiProfile | 'new' | null>(null)
   const [del, setDel] = useState<AiProfile | null>(null)
-  // A budget notice links to ?profile=<id> (Budget.tsx profileLimitLink): that profile's Edit opens on its own limit; closing it drops the parameter
+  // A budget notice links to ?profile=<id> (Budget.tsx profileLimitLink): that profile's drawer opens on its own limit; closing it drops the parameter
   const [params, setParams] = useSearchParams()
   const linked = admin && !edit ? profiles.find((x) => x.id === params.get('profile')) : undefined
   const shown = edit ?? linked ?? null
@@ -153,56 +318,40 @@ function ProfilesSection({ profiles, assign }: { profiles: AiProfile[]; assign: 
       onSuccess: (r) => setResult({ name: p.name, ok: r }),
       onError: (e) => {
         setResult({ name: p.name, error: e instanceof Error ? e.message : String(e) })
-        // #847: the saved key was not restored; the key is entered again right here, in Edit, which opens on the key field
+        // #847: the saved key was not restored; the key is entered again right here, in its drawer, which opens on the key field
         if (e instanceof ApiError && e.code === 'secret_lost') setEdit(p)
       },
     })
   }
-  const Actions = (p: AiProfile) => (
-    <span className="flex flex-wrap gap-2">
-      <Button ai size="sm" onClick={() => runTest(p)} disabled={!admin || test.isPending} busy={test.isPending && test.variables?.id === p.id} busyLabel={t('common:busy.testing')} title={reason} aria-label={t('profiles.testNamed', { name: p.name })}>{t('profiles.test')}</Button>
-      <Button size="sm" onClick={() => setEdit(p)} disabled={!admin} title={reason} aria-label={t('profiles.editNamed', { name: p.name })}>{t('profiles.edit')}</Button>
-      <Button size="sm" onClick={() => setDel(p)} disabled={!admin} title={reason} aria-label={t('profiles.removeNamed', { name: p.name })}>{t('profiles.remove')}</Button>
-    </span>
-  )
-  const keyText = (p: AiProfile) => p.key_lost ? t('profiles.keyLost') : p.key_last4 ? t('profiles.keyEnds', { last4: p.key_last4 }) : p.location === 'internal' ? t('profiles.noKeyNeeded') : t('profiles.keyMissing')
   const lost = profiles.filter((p) => p.key_lost)
-  const loc = (p: AiProfile) => <Chip tone={p.location === 'internal' ? 'ok' : 'off'}>{t(`profiles.location.${p.location}`)}</Chip>
-  const lastTest = (p: AiProfile) => !p.last_test ? <span className="text-muted">{t('profiles.lastNever')}</span>
-    : p.last_test.ok ? <span className="text-ok">{t('profiles.lastOk', { time: fmtDateTime(p.last_test.at) })}</span>
-      : <span className="font-medium text-danger">{t('profiles.lastFail', { time: fmtDateTime(p.last_test.at), reason: p.last_test.detail })}</span>
+  const add = <Button variant="primary" onClick={() => setEdit('new')} disabled={!admin} title={reason}>{t('profiles.add')}</Button>
   return (
-    <Section id="ai-profiles" title={t('profiles.title')} description={t('profiles.description')} info={t('profiles.descriptionInfo')} stories={['S-AI-1']}
-      actions={<Button variant="primary" onClick={() => setEdit('new')} disabled={!admin} title={reason}>{t('profiles.add')}</Button>}>
-      {/* #847: a key that was not restored with the backup. Nothing is sent to the profile until the key is entered again, right here. */}
+    <Section id="ai-profiles" title={t('profiles.title')} description={t('profiles.description')} info={t('profiles.descriptionInfo')} actions={profiles.length ? add : undefined}>
+      {/* a profile's own limit at 80 % or used up, with the button that opens that profile on its limit (Home links here too) */}
+      <AiBudgetPrompt only="profiles" className="mb-4" />
+            {/* #847: a key that was not restored with the backup. Nothing is sent to the profile until the key is entered again, right here. */}
       {lost.map((p) => (
         <Notice key={p.id} tone="danger" role="status" title={t('profiles.lostTitle', { name: p.name })}
           actions={<Button size="sm" onClick={() => setEdit(p)} disabled={!admin} title={reason}>{t('profiles.lostAction')}</Button>}>
           {t('profiles.lostBody')}
         </Notice>
       ))}
-      {/* none yet: the empty state under the list's search; Add AI profile stays in the section's header */}
-      <DataTable<AiProfile> urlKey="ai-profiles" caption={t('profiles.caption')} data={profiles}
-        empty={<EmptyState title={t('profiles.empty')} info={t('profiles.emptyBodyInfo')}>{t('profiles.emptyBody')}</EmptyState>}
-        mobileRow={(p) => (
-          <div className="grid gap-1.5 text-sm">
-            <p className="flex flex-wrap items-center gap-2 font-medium">{p.name} {loc(p)}</p>
-            <p className="text-muted">{t(`profiles.kind.${p.kind}`)}, {p.model}</p>
-            <p className="text-muted">{keyText(p)}. {t('profiles.col.usage')}: <BudgetUse used={p.used_month} budget={p.monthly_budget} /></p>
-            <p>{lastTest(p)}</p>
-            {Actions(p)}
-          </div>
-        )}
-        columns={[
-          { id: 'name', header: t('profiles.col.name'), accessorKey: 'name', cell: ({ row }: { row: { original: AiProfile } }) => <span className="grid justify-items-start gap-1"><span className="font-medium">{row.original.name}</span><span className="text-caption text-muted">{t(`profiles.kind.${row.original.kind}`)}</span>{loc(row.original)}</span> },
-          { id: 'model', header: t('profiles.col.model'), accessorKey: 'model', cell: ({ row }: { row: { original: AiProfile } }) => <span className="whitespace-nowrap">{row.original.model}</span> },
-          { id: 'key', header: t('profiles.col.key'), accessorFn: keyText },
-          { id: 'lastTest', header: t('profiles.col.lastTest'), enableSorting: false, cell: ({ row }: { row: { original: AiProfile } }) => lastTest(row.original) },
-          { id: 'cap', header: t('profiles.col.usage'), accessorKey: 'used_month', cell: ({ row }: { row: { original: AiProfile } }) => <BudgetUse used={row.original.used_month} budget={row.original.monthly_budget} /> },
-          { id: 'actions', header: t('profiles.col.actions'), enableSorting: false, cell: ({ row }: { row: { original: AiProfile } }) => Actions(row.original) },
-        ]} />
-      {/* A test asks the provider (up to 60 s, modules/ai probeTimeout); say so while it runs */}
-      <BusyNote busy={test.isPending} className="mt-3">{t('profiles.testWaiting', { name: test.variables?.name ?? '' })}</BusyNote>
+      {profiles.length === 0 ? <EmptyState title={t('profiles.empty')} info={t('profiles.emptyBodyInfo')} action={add}>{t('profiles.emptyBody')}</EmptyState> : (
+        <ResourceList label={t('profiles.caption')}>
+          {profiles.map((p) => (
+            <ResourceRow key={p.id} title={p.name} badges={<LocationTag p={p} />} openLabel={t('profiles.editNamed', { name: p.name })} onOpen={admin ? () => setEdit(p) : undefined}
+              sub={`${t(`profiles.kind.${p.kind}`)} · ${p.model}`} state={<ProfileState p={p} lastUsed={lastUsed.get(p.name)} />} value={<UsageShort p={p} />}
+              menu={<RowMenu label={t('profiles.menuNamed', { name: p.name })} items={[
+                { label: t('profiles.test'), onSelect: () => runTest(p), disabled: !admin || test.isPending, title: reason },
+                { label: t('profiles.edit'), onSelect: () => setEdit(p), disabled: !admin, title: reason },
+                { label: t('profiles.remove'), onSelect: () => setDel(p), disabled: !admin, title: reason, danger: true },
+              ]} />}>
+              {test.isPending && test.variables?.id === p.id ? <BusyNote busy>{t('profiles.testWaiting', { name: p.name })}</BusyNote>
+                : p.last_test && !p.last_test.ok && !p.key_lost && !((lastUsed.get(p.name) ?? '') > p.last_test.at) ? <p className="line-clamp-2 text-danger [overflow-wrap:anywhere]">{t('profiles.lastFail', { time: fmtDateTime(p.last_test.at), reason: p.last_test.detail })}</p> : null}
+            </ResourceRow>
+          ))}
+        </ResourceList>
+      )}
       {result ? (
         result.ok ? (
           <p role="status" className="mt-3 flex flex-wrap items-center gap-2 text-sm">
@@ -211,6 +360,7 @@ function ProfilesSection({ profiles, assign }: { profiles: AiProfile[]; assign: 
         ) : <Notice tone="danger" role="alert" title={`${result.name}: ${result.error}`} className="mt-3 mb-0" />
       ) : null}
       {shown ? <ProfileDialog key={typeof shown === 'string' ? 'new' : shown.id} profile={shown === 'new' ? null : shown} existing={profiles} focusLimit={!!linked} onClose={closeEdit}
+        onRemove={typeof shown === 'string' ? undefined : () => { const p = shown; closeEdit(); setDel(p) }}
         onSaved={() => { if (typeof shown !== 'string') setResult((r) => (r?.error && r.name === shown.name ? null : r)) }} /> : null}
       {del ? <RemoveDialog profile={del} assign={assign} onClose={() => setDel(null)} /> : null}
     </Section>
@@ -222,14 +372,17 @@ type Errs = Partial<Record<'name' | 'base_url' | 'model' | 'key' | 'cap' | 'styl
 
 const sameOrigin = (a: string, b: string) => { try { return new URL(a).origin === new URL(b.trim()).origin } catch { return false } }
 
-/** Add or edit an AI profile. Also opened where a profile is missing (docs/UI.md §0): "+ New AI profile" of the routing table, the
- *  Assistant and the AI panels of other pages; `onSaved` gets the saved profile so the caller can select it; after an edit a failed Test shown
- *  for it is out of date (review r1 L5). */
-export function ProfileDialog({ profile, existing, focusLimit = false, onClose, onSaved }: { profile: AiProfile | null; existing: AiProfile[]; focusLimit?: boolean; onClose: () => void; onSaved?: (p: AiProfile) => void }) {
+/** Add or edit an AI profile, in a drawer: for a saved profile its state (last test, key, use this month) on top, then the form.
+ *  Also opened where a profile is missing (docs/UI.md §0): "+ New AI profile" of the routing, the Assistant and the AI panels of other
+ *  pages; `onSaved` gets the saved profile so the caller can select it; after an edit a failed Test shown for it is out of date (review
+ *  r1 L5). `onRemove` adds Remove to its footer (Settings, AI). */
+export function ProfileDialog({ profile, existing, focusLimit = false, onClose, onSaved, onRemove }: { profile: AiProfile | null; existing: AiProfile[]; focusLimit?: boolean; onClose: () => void; onSaved?: (p: AiProfile) => void; onRemove?: () => void }) {
   const { t } = useTranslation('ai')
   const save = useSaveProfile()
   const test = useTestProfile()
   const models = useListModels()
+  const lastUsed = useLastUsed()
+  const lastUsedOf = (name: string) => lastUsed.get(name)
   const first = presetOf(profile)
   const [preset, setPreset] = useState<Preset>(first)
   const kind = kindOf(preset)
@@ -329,9 +482,27 @@ export function ProfileDialog({ profile, existing, focusLimit = false, onClose, 
   const testErr = test.error && test.variables && conn(test.variables) === conn(input()) ? test.error : null
 
   return (
-    <Dialog open onOpenChange={(o) => { if (!o) onClose() }}>
-      <DialogContent title={profile ? t('profiles.editTitle', { name: profile.name }) : t('profiles.addTitle')} description={t('profiles.dialogBody')}>
-        <form noValidate onSubmit={submit} className="grid gap-4" aria-label={profile ? t('profiles.editTitle', { name: profile.name }) : t('profiles.addTitle')}>
+    <Drawer open onOpenChange={(o) => { if (!o) onClose() }} title={profile ? t('profiles.editTitle', { name: profile.name }) : t('profiles.addTitle')}
+      initialFocus={lostKey ? 'pf-key' : focusLimit ? (own ? 'pf-cap' : 'pf-own') : undefined}
+      meta={profile ? <><ProfileState p={profile} lastUsed={lastUsedOf(profile.name)} /><LocationTag p={profile} /></> : <span className="text-meta text-muted">{t('profiles.dialogBody')}</span>}
+      footer={<>
+        {onRemove ? <Button type="button" variant="ghost" className="mr-auto text-danger hover:text-danger" onClick={onRemove}>{t('profiles.remove')}</Button> : null}
+        <Button type="button" onClick={onClose}>{t('common:cancel')}</Button>
+        <Button ai type="button" onClick={runTest} disabled={save.isPending} busy={test.isPending} busyLabel={t('common:busy.testing')}>{t('profiles.test')}</Button>
+        <Button type="submit" form="pf-form" variant="primary" disabled={needAck && !ack} busy={save.isPending} busyLabel={t('common:busy.saving')} aria-describedby={needAck && !ack ? 'pf-ack-why' : undefined}>{profile ? t('common:save') : t('profiles.addConfirm')}</Button>
+      </>}>
+      {profile ? (
+        <DrawerSection title={t('profiles.now')}>
+          <DrawerFacts items={[
+            { label: t('profiles.col.lastTest'), value: !profile.last_test ? <span className="text-muted">{t('profiles.lastNever')}</span> : profile.last_test.ok ? t('profiles.lastOk', { time: fmtDateTime(profile.last_test.at) })
+              : <span className="text-danger [overflow-wrap:anywhere]">{t('profiles.lastFail', { time: fmtDateTime(profile.last_test.at), reason: profile.last_test.detail })}</span> },
+            { label: t('profiles.col.key'), value: profile.key_lost ? <span className="text-danger">{t('profiles.keyLost')}</span> : profile.key_last4 ? t('profiles.keyEnds', { last4: profile.key_last4 }) : profile.location === 'internal' ? t('profiles.noKeyNeeded') : t('profiles.keyMissing') },
+            { label: t('profiles.col.usage'), value: <BudgetUse used={profile.used_month} budget={profile.monthly_budget} /> },
+          ]} />
+        </DrawerSection>
+      ) : null}
+      <DrawerSection title={profile ? t('profiles.settings') : t('profiles.connection')}>
+        <form id="pf-form" noValidate onSubmit={submit} className="grid gap-4" aria-label={profile ? t('profiles.editTitle', { name: profile.name }) : t('profiles.addTitle')}>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label={t('profiles.f.kind')} htmlFor="pf-kind" hint={preset === 'opencode' ? t('profiles.f.opencodeHint') : undefined} info={preset === 'opencode' ? t('profiles.f.opencodeInfo') : undefined} className="sm:col-span-2">
               <Select id="pf-kind" value={preset} onChange={(e) => pickKind(e.target.value as Preset)}>{PRESETS.map((k) => <option key={k} value={k}>{t(`profiles.kind.${k}`)}</option>)}</Select>
@@ -357,11 +528,10 @@ export function ProfileDialog({ profile, existing, focusLimit = false, onClose, 
             </Field>
             <Field label={t('profiles.f.model')} htmlFor="pf-model" hint={models.data ? t('profiles.f.modelsFound', { count: models.data.models.length }) : t('profiles.f.modelHint')} info={t('profiles.f.modelInfo')} error={err('model')} className="sm:col-span-2">
               <div className="flex gap-2">
-                <Input id="pf-model" list="pf-models" value={model} onChange={(e) => { setModel(e.target.value); upd('model') }} autoComplete="off" className="min-w-0 flex-1" {...aria('model', true)} />
+                <Combobox id="pf-model" allowCustom options={(models.data?.models ?? []).map((m) => ({ value: m }))} listLabel={t('common:combobox.models')} value={model} onChange={(m) => { setModel(m); upd('model') }} className="flex-1" {...aria('model', true)} />
                 <Button type="button" onClick={listModels} busy={models.isPending} busyLabel={t('profiles.f.listing')}>{t('profiles.f.listModels')}</Button>
               </div>
               <BusyNote busy={models.isPending}>{t('profiles.f.listingWaiting')}</BusyNote>
-              <datalist id="pf-models">{models.data?.models.map((m) => <option key={m} value={m} />)}</datalist>
             </Field>
             {models.error && !serverField(models.error) ? <div className="sm:col-span-2"><ActionError error={models.error} /></div> : null}
             <Field label={t('profiles.f.name')} htmlFor="pf-name" hint={t('profiles.f.nameHint')} info={t('profiles.f.nameInfo')} error={err('name')} className="sm:col-span-2">
@@ -406,14 +576,9 @@ export function ProfileDialog({ profile, existing, focusLimit = false, onClose, 
           {tested ? <p role="status" className="flex flex-wrap items-center gap-2 text-sm"><Chip tone="ok">{t('profiles.testOk')}</Chip>{t('profiles.testDetail', { name: name.trim() || t('profiles.thisProfile'), ms: tested.latency_ms, input: tested.tokens_in, output: tested.tokens_out })} {t(tested.capabilities.tools ? 'profiles.capTools' : 'profiles.capNoTools')}</p> : null}
           {testErr && !serverField(testErr) ? <ActionError error={testErr} /> : null}
           {save.error && !serverField(save.error) ? <ActionError error={save.error} /> : null}
-          <DialogFooter>
-            <DialogClose asChild><Button type="button">{t('common:cancel')}</Button></DialogClose>
-            <Button ai type="button" onClick={runTest} disabled={save.isPending} busy={test.isPending} busyLabel={t('common:busy.testing')}>{t('profiles.test')}</Button>
-            <Button type="submit" variant="primary" disabled={needAck && !ack} busy={save.isPending} busyLabel={t('common:busy.saving')} aria-describedby={needAck && !ack ? 'pf-ack-why' : undefined}>{profile ? t('common:save') : t('profiles.addConfirm')}</Button>
-          </DialogFooter>
         </form>
-      </DialogContent>
-    </Dialog>
+      </DrawerSection>
+    </Drawer>
   )
 }
 
@@ -434,69 +599,16 @@ function RemoveDialog({ profile, assign, onClose }: { profile: AiProfile; assign
   )
 }
 
-// ---------- Job assignments
-/** A refetch of the assignments (a profile added from "+ New AI profile" takes every job without a primary; a save) keeps what the
- *  customer changed: a row they edited stays theirs, an untouched row takes the server's value. With the privacy rule changed in the
- *  draft, the draft stays whole (the server's rows follow the saved rule, not the draft's). Never a remount: focus and the "added
- *  and selected" status stay on the select (#875 r1). */
-function mergeAssignments(draft: Assignments, was: Assignments, now: Assignments): Assignments {
-  const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
-  if (same(draft, was)) return now
-  if (draft.internal_only !== was.internal_only) return draft
-  const jobs = { ...draft.jobs }
-  for (const j of Object.keys(now.jobs) as AiJob[]) if (same(draft.jobs[j], was.jobs[j])) jobs[j] = now.jobs[j]
-  return { ...draft, jobs }
-}
-
-function AssignSection({ profiles, assign }: { profiles: AiProfile[]; assign: Assignments }) {
+// ---------- Task routing
+/** Which profile each task uses, and its fallback (S-AI-4). The draft lives with the privacy rule (ProfilesBody); a profile a task
+ *  needs is created right here with "+ New AI profile" (§0). */
+function AssignSection({ profiles, draft, blocked, setSlot, note, setNote, onSuggest }: {
+  profiles: AiProfile[]; draft: Assignments; blocked: (p: AiProfile, data: 'internal' | 'public') => boolean
+  setSlot: (job: AiJob, slot: 'primary' | 'fallback', id: string) => void; note: string; setNote: (s: string) => void; onSuggest: () => void
+}) {
   const { t } = useTranslation('ai')
   const admin = useCan('admin')
-  const save = useSaveAssignments()
-  const [draft, setDraft] = useState<Assignments>(assign)
-  const [base, setBase] = useState<Assignments>(assign)
-  if (JSON.stringify(assign) !== JSON.stringify(base)) { // adjust state to a new prop during render (react.dev, "You might not need an effect")
-    setBase(assign)
-    setDraft((d) => mergeAssignments(d, base, assign))
-  }
-  const [note, setNote] = useState('')
   const reason = admin ? undefined : t('common:needRole', { role: t('common:role.admin') })
-  const dirty = JSON.stringify(draft) !== JSON.stringify(assign)
-  const byId = new Map(profiles.map((p) => [p.id, p]))
-  const blocked = (p: AiProfile, data: 'internal' | 'public', internalOnly = draft.internal_only) => internalOnly && data === 'internal' && p.location !== 'internal'
-
-  function setSlot(job: AiJob, slot: 'primary' | 'fallback', id: string) {
-    setNote('')
-    setDraft((d) => {
-      const cur = d.jobs[job]
-      const next = { ...cur, [slot]: id || null }
-      if (!next.primary) next.fallback = null
-      if (next.primary && next.primary === next.fallback) next.fallback = null
-      return { ...d, jobs: { ...d.jobs, [job]: next } }
-    })
-  }
-  function toggleRule(on: boolean) {
-    setNote('')
-    setDraft((d) => {
-      if (!on) return { ...d, internal_only: false }
-      let cleared = 0
-      const jobs = { ...d.jobs }
-      for (const j of JOBS) {
-        const s = { ...jobs[j.id] }
-        for (const slot of ['primary', 'fallback'] as const) { const p = s[slot] ? byId.get(s[slot]!) : undefined; if (p && blocked(p, j.data, true)) { s[slot] = null; cleared += 1 } }
-        if (!s.primary && s.fallback) { s.primary = s.fallback; s.fallback = null }
-        jobs[j.id] = s
-      }
-      if (cleared) setNote(t('assign.cleared', { count: cleared }))
-      return { internal_only: true, jobs }
-    })
-  }
-  async function suggest() {
-    try {
-      const s = await fetchSuggestion(draft.internal_only)
-      setDraft(s)
-      setNote(JSON.stringify(s) === JSON.stringify(assign) ? t('assign.suggestedSame') : t('assign.suggested'))
-    } catch (e) { toast.error(e instanceof Error ? e.message : String(e)) }
-  }
   // #847: every profile's key was not restored. The table stays (its jobs keep their profiles) with its own line, not "add a profile".
   const allLost = profiles.filter(usable).length === 0 && profiles.some((p) => p.key_lost)
   const noProfiles = profiles.filter(usable).length === 0 && !allLost
@@ -507,34 +619,35 @@ function AssignSection({ profiles, assign }: { profiles: AiProfile[]; assign: As
     if (p.usable && !blocked(p, data)) { onCreated({ value: p.id, label: p.name }); return }
     setNote(t('assign.addedNotSelected', { name: p.name, why: blocked(p, data) ? t('assign.notSelectedCloud') : t('assign.notSelectedUnusable') }))
   }} /> : null)
+  const cell = 'px-3 py-2 align-top max-sm:block max-sm:px-0 max-sm:py-1'
+  // One usable profile: every task can only use it, so the table is folded behind one line that says what it does
+  const only = profiles.length === 1 && profiles[0]!.usable ? profiles[0]! : null
+  const [routing, setRouting] = useState(false)
+  const folded = !!only && !routing
+  const jobs = shownJobs()
+  const using = only ? jobs.filter((j) => draft.jobs[j.id]?.primary === only.id).length : 0
   return (
-    <Section id="ai-routing" title={t('assign.title')} description={t('assign.description')} info={<><p>{t('assign.descriptionInfo')}</p><p>{t('assign.fallbackNote')}</p></>} stories={['S-AI-4']}
-      actions={<Button onClick={() => void suggest()} disabled={!admin || noProfiles || allLost} title={reason ?? (noProfiles || allLost ? t('assign.needProfile') : undefined)}>{t('assign.suggest')}</Button>}>
-      <div className="grid gap-4">
-        <Card className="flex items-start gap-3">
-          <Switch id="ai-internal-only" checked={draft.internal_only} onCheckedChange={toggleRule} disabled={!admin} title={reason} className="mt-0.5" />
-          <div className="grid gap-0.5">
-            <div className="flex items-center gap-1">
-              <Label htmlFor="ai-internal-only">{t('assign.rule')}</Label>
-              <InfoTip topic={t('assign.rule')}>{t('assign.ruleInfo')}</InfoTip>
-            </div>
-            <p className="text-meta text-muted">{t('assign.ruleBody')}</p>
-          </div>
-        </Card>
-        {note ? <p role="status" className="text-sm">{note}</p> : null}
+    <Section id="ai-routing" title={t('assign.title')} description={only ? undefined : t('assign.description')} info={<><p>{t('assign.descriptionInfo')}</p><p>{t('assign.fallbackNote')}</p></>}
+      actions={only ? undefined : <Button onClick={onSuggest} disabled={!admin || noProfiles || allLost} title={reason ?? (noProfiles || allLost ? t('assign.needProfile') : undefined)}>{t('assign.suggest')}</Button>}>
+      <div className="grid gap-3">
         {allLost ? <p role="status" className="text-sm text-danger">{t('assign.allLost')}</p> : null}
-        {noProfiles ? <EmptyState title={t('assign.noProfiles')} info={t('assign.noProfilesInfo')} action={<Button variant="primary" onClick={() => setAdding(true)} disabled={!admin} title={reason}>{t('profiles.add')}</Button>}>{t('assign.noProfilesBody')}</EmptyState> : (
-          <div className="overflow-x-auto rounded-md border border-rule bg-surface">
-            <table className="w-full min-w-[640px] border-collapse text-sm">
+        {only ? (
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <p className="text-sm">{using === jobs.length ? t('assign.allUse', { name: only.name }) : t('assign.someUse', { name: only.name, n: using, total: jobs.length })}</p>
+            <ExpandToggle open={routing} onToggle={() => setRouting((o) => !o)} controls="ai-routing-table">{t('assign.route')}</ExpandToggle>
+          </div>
+        ) : null}
+        {folded ? null : noProfiles ? <EmptyState title={t('assign.noProfiles')} info={t('assign.noProfilesInfo')} action={<Button variant="primary" onClick={() => setAdding(true)} disabled={!admin} title={reason}>{t('profiles.add')}</Button>}>{t('assign.noProfilesBody')}</EmptyState> : (
+          <div id="ai-routing-table" className="rounded-lg border border-rule bg-surface">
+            <table className="w-full border-collapse text-sm max-sm:block">
               <caption className="sr-only">{t('assign.caption')}</caption>
-              <thead><tr className="border-b border-rule bg-sunken text-left text-caption text-muted">
+              <thead className="max-sm:hidden"><tr className="border-b border-rule bg-subtle text-left text-caption text-faint">
                 <th scope="col" className="px-3 py-2 font-medium">{t('assign.col.job')}</th>
-                <th scope="col" className="px-3 py-2 font-medium">{t('assign.col.data')}</th>
-                <th scope="col" className="px-3 py-2 font-medium">{t('assign.col.primary')}</th>
-                <th scope="col" className="px-3 py-2 font-medium">{t('assign.col.fallback')}</th>
+                <th scope="col" className="w-52 px-3 py-2 font-medium">{t('assign.col.primary')}</th>
+                <th scope="col" className="w-52 px-3 py-2 font-medium">{t('assign.col.fallback')}</th>
               </tr></thead>
-              <tbody>
-                {shownJobs().map((j) => {
+              <tbody className="max-sm:block">
+                {jobs.map((j) => {
                   const s = draft.jobs[j.id]
                   const opts = (slot: 'primary' | 'fallback'): SelectOption[] => [{ value: '', label: t('assign.none') }, ...profiles.map((p) => {
                     const off = !p.usable || blocked(p, j.data) || (slot === 'fallback' && s.primary === p.id)
@@ -542,16 +655,20 @@ function AssignSection({ profiles, assign }: { profiles: AiProfile[]; assign: As
                     return { value: p.id, label: `${p.name}${why ? ` (${why})` : ''}`, disabled: off }
                   })]
                   return (
-                    <tr key={j.id} className="border-b border-rule align-top last:border-b-0">
-                      <th scope="row" className="px-3 py-2 text-left font-normal"><span className="font-medium">{t(`jobs.${j.id}.name`)}</span><span className="block text-caption text-muted">{t(`jobs.${j.id}.what`)}</span></th>
-                      <td className="px-3 py-2"><Chip tone={j.data === 'internal' ? 'warn' : 'off'}>{t(`assign.data.${j.data}`)}</Chip></td>
-                      <td className="px-3 py-2">
+                    <tr key={j.id} className="border-b border-rule last:border-b-0 max-sm:grid max-sm:grid-cols-2 max-sm:gap-x-2 max-sm:gap-y-1 max-sm:px-3 max-sm:py-2.5">
+                      <th scope="row" className={`${cell} text-left font-normal max-sm:col-span-2`}>
+                        <span className="flex flex-wrap items-center gap-x-2 gap-y-1"><span className="font-medium">{t(`jobs.${j.id}.name`)}</span>{j.data === 'public' ? <Tag>{t('assign.data.public')}</Tag> : null}</span>
+                        <span className="block text-caption text-faint">{t(`jobs.${j.id}.what`)}</span>
+                      </th>
+                      <td className={cell}>
+                        <span aria-hidden className="mb-1 block text-caption text-faint sm:hidden">{t('assign.col.primary')}</span>
                         {/* §0: the profile a task needs is created right here and selected */}
-                        <CreatableSelect id={`ai-job-${j.id}`} className="min-w-[11rem]" aria-label={t('assign.primaryFor', { job: t(`jobs.${j.id}.name`) })} value={s.primary ?? ''} onChange={(v) => setSlot(j.id, 'primary', v)} disabled={!admin} title={reason}
+                        <CreatableSelect id={`ai-job-${j.id}`} className="w-full" aria-label={t('assign.primaryFor', { job: t(`jobs.${j.id}.name`) })} value={s.primary ?? ''} onChange={(v) => setSlot(j.id, 'primary', v)} disabled={!admin} title={reason}
                           options={opts('primary')} newLabel={t('assign.newProfile')} canCreate={admin} renderCreate={newProfile(j.data)} />
                       </td>
-                      <td className="px-3 py-2">
-                        <Select className="min-w-[11rem]" aria-label={t('assign.fallbackFor', { job: t(`jobs.${j.id}.name`) })} value={s.fallback ?? ''} onChange={(e) => setSlot(j.id, 'fallback', e.target.value)} disabled={!admin || !s.primary} title={reason ?? (!s.primary ? t('assign.fallbackNeedsPrimary') : undefined)}>
+                      <td className={cell}>
+                        <span aria-hidden className="mb-1 block text-caption text-faint sm:hidden">{t('assign.col.fallback')}</span>
+                        <Select className="w-full" aria-label={t('assign.fallbackFor', { job: t(`jobs.${j.id}.name`) })} value={s.fallback ?? ''} onChange={(e) => setSlot(j.id, 'fallback', e.target.value)} disabled={!admin || !s.primary} title={reason ?? (!s.primary ? t('assign.fallbackNeedsPrimary') : undefined)}>
                           {opts('fallback').map((o) => <option key={o.value} value={o.value} disabled={o.disabled}>{o.label}</option>)}
                         </Select>
                       </td>
@@ -562,115 +679,9 @@ function AssignSection({ profiles, assign }: { profiles: AiProfile[]; assign: As
             </table>
           </div>
         )}
+        {note ? <p role="status" className="text-sm">{note}</p> : null}
         {adding ? <ProfileDialog profile={null} existing={profiles} onClose={() => setAdding(false)} /> : null}
-        <ActionError error={save.error} />
-        <div className="flex flex-wrap gap-3">
-          <Button variant="primary" disabled={!admin || !dirty} busy={save.isPending} busyLabel={t('common:busy.saving')} title={reason ?? (!dirty ? t('assign.nothingToSave') : undefined)}
-            onClick={() => save.mutate(draft, { onSuccess: () => { setNote(''); toast.success(t('assign.saved')) } })}>{t('assign.save')}</Button>
-          {dirty ? <Button onClick={() => { setDraft(assign); setNote('') }}>{t('assign.discard')}</Button> : null}
-        </div>
       </div>
     </Section>
-  )
-}
-
-// ---------- Token usage, the shared monthly budget, masking personal information
-function TierForm({ cfg }: { cfg: AiConfigView }) {
-  const { t } = useTranslation('ai')
-  const admin = useCan('admin')
-  const save = useSaveConfig()
-  const [tier, setTier] = useState<AiTier>(cfg.tier)
-  // Any whole number of tokens, or unlimited (null): then only the AI provider's own limits apply
-  const [limited, setLimited] = useState(cfg.monthly_budget != null)
-  const [cap, setCap] = useState(String(cfg.monthly_budget ?? 6_000_000))
-  const [redact, setRedact] = useState(cfg.redact_pii)
-  const [capErr, setCapErr] = useState('')
-  const reason = admin ? undefined : t('common:needRole', { role: t('common:role.admin') })
-  const serverCap = save.error instanceof ApiError && save.error.code === 'invalid_cap' ? save.error.message : ''
-  function submit(e: React.FormEvent) {
-    e.preventDefault()
-    const c = Number(cap)
-    if (limited && (!Number.isSafeInteger(c) || c < 1)) { setCapErr(t('settings.err.cap')); return }
-    setCapErr('')
-    save.mutate({ tier, monthly_budget: limited ? c : null, redact_pii: redact }, { onSuccess: () => toast.success(t('settings.saved')) })
-  }
-  const err = capErr || serverCap
-  const pct = cfg.monthly_budget == null ? 0 : budgetPct(cfg.month_used, cfg.monthly_budget)
-  return (
-    <form onSubmit={submit} noValidate aria-label={t('settings.tier.title')}>
-      <Section title={t('settings.tier.title')} description={t('settings.tier.intro')} info={<><p>{t('settings.tier.introInfo')}</p><p>{t('settings.tier.maxInfo')}</p></>} stories={['S-AI-4']}>
-        <RadioGroup value={tier} onValueChange={(v) => setTier(v as AiTier)} aria-label={t('settings.tier.title')} disabled={!admin}>
-          {TIERS.map((k) => (
-            <div key={k} className="flex items-start gap-3 rounded-md border border-rule bg-surface p-3">
-              <RadioItem id={`ai-tier-${k}`} value={k} className="mt-0.5" />
-              <div className="grid gap-0.5">
-                <Label htmlFor={`ai-tier-${k}`}>{t(`settings.tier.${k}.name`)}</Label>
-                <p className="text-meta text-muted">{t(`settings.tier.${k}.sends`)}</p>
-                <p className="text-meta text-muted">{cfg.tier_estimates[k] ? t('settings.tier.estimate', { n: fmtNumber(cfg.tier_estimates[k]), month: fmtNumber(cfg.tier_estimates[k]! * 30) }) : t('settings.tier.estimateMax')}</p>
-              </div>
-            </div>
-          ))}
-        </RadioGroup>
-        <div className="mt-4 grid gap-4 sm:grid-cols-2">
-          <div className="grid content-start gap-3">
-            <div className="flex items-start gap-3">
-              <Switch id="ai-cap-on" checked={limited} onCheckedChange={(v) => { setLimited(v); setCapErr('') }} disabled={!admin} className="mt-0.5" />
-              <div className="grid gap-0.5">
-                <div className="flex items-center gap-1"><Label htmlFor="ai-cap-on">{t('settings.capOn')}</Label><InfoTip topic={t('settings.capOn')}>{t('settings.capInfo')}</InfoTip></div>
-                <p className="text-meta text-muted">{t(limited ? 'settings.capOnHint' : 'settings.capOffHint')}</p>
-              </div>
-            </div>
-            {limited ? (
-              <Field label={t('settings.cap')} htmlFor="ai-cap" hint={t('settings.capHint')} error={err || undefined}>
-                <Input id="ai-cap" type="number" min={1} step={1000} value={cap} onChange={(e) => { setCap(e.target.value); setCapErr('') }} disabled={!admin} aria-invalid={err ? true : undefined} aria-describedby={err ? 'ai-cap-error' : 'ai-cap-hint'} />
-              </Field>
-            ) : null}
-            <p className="text-meta">{t('settings.budgetNow')}{' '}
-              <BudgetUse used={cfg.month_used} budget={cfg.monthly_budget} of="box" />{cfg.monthly_budget == null ? '.' : <>{' '}<span className="text-muted">{t('settings.budgetRenews', { date: fmtDate(cfg.renews_on) })}</span></>}
-            </p>
-            {pct >= 100 ? <p role="status" className="text-meta text-danger">{t('settings.budgetStop', { date: fmtDate(cfg.renews_on) })}</p>
-              : pct >= 80 ? <div role="status" className="flex items-center gap-1 text-meta text-warn"><p>{t('settings.budgetWarn')}</p><InfoTip topic={t('settings.cap')}>{t('settings.budgetWarnInfo')}</InfoTip></div> : null}
-          </div>
-          <div className="flex items-start gap-3">
-            <Switch id="ai-redact" checked={redact} onCheckedChange={setRedact} disabled={!admin} />
-            <div className="grid gap-0.5">
-              <div className="flex items-center gap-1">
-                <Label htmlFor="ai-redact">{t('settings.redact')}</Label>
-                <InfoTip topic={t('settings.redact')}>{t('settings.redactInfo')}</InfoTip>
-              </div>
-              <p className="text-meta text-muted">{t('settings.redactHint')}</p>
-            </div>
-          </div>
-          <AiBudgetPrompt only="profiles" className="sm:col-span-2" />
-        </div>
-        {save.error && !serverCap ? <div className="mt-3"><ActionError error={save.error} /></div> : null}
-        <div className="mt-4"><Button type="submit" variant="primary" disabled={!admin} busy={save.isPending} busyLabel={t('common:busy.saving')} title={reason}>{t('common:save')}</Button></div>
-      </Section>
-    </form>
-  )
-}
-
-/** S-AI-8: how long the activity log is kept. Minimum 90 days; entries can never be edited or deleted from here. */
-function RetentionForm() {
-  const { t } = useTranslation('ai')
-  const admin = useCan('admin')
-  const cur = useActivitySettings()
-  const save = useSaveActivitySettings()
-  const [days, setDays] = useState<string | null>(null)
-  const value = days ?? String(cur.data?.retention_days ?? 365)
-  const n = Number(value)
-  const err = !Number.isInteger(n) || n < 90 ? t('settings.retention.err') : ''
-  return (
-    <form noValidate aria-label={t('settings.retention.title')} onSubmit={(e) => { e.preventDefault(); if (!err) save.mutate({ retention_days: n }, { onSuccess: () => { setDays(null); toast.success(t('settings.saved')) } }) }}>
-      <Section title={t('settings.retention.title')} description={t('settings.retention.intro')} info={t('settings.retention.introInfo')} stories={['S-AI-8']}>
-        <Card className="grid gap-4 sm:grid-cols-2">
-          <Field label={t('settings.retention.label')} htmlFor="ai-retention" hint={t('settings.retention.hint')} error={err || undefined}>
-            <Input id="ai-retention" type="number" min={90} max={3650} value={value} onChange={(e) => setDays(e.target.value)} disabled={!admin} aria-invalid={err ? true : undefined} />
-          </Field>
-        </Card>
-        {save.error ? <div className="mt-3"><ActionError error={save.error} /></div> : null}
-        <div className="mt-4"><Button type="submit" variant="primary" disabled={!admin || !!err || cur.isPending} busy={save.isPending} busyLabel={t('common:busy.saving')} title={admin ? undefined : t('common:needRole', { role: t('common:role.admin') })}>{t('common:save')}</Button></div>
-      </Section>
-    </form>
   )
 }

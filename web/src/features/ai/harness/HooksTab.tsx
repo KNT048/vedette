@@ -2,19 +2,19 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Card } from '@/components/common/Card'
-import { Section } from '@/components/common/PageHeader'
-import { EmptyState, QueryState } from '@/components/common/States'
+import { SettingsGroup } from '@/components/common/SettingsLayout'
+import { QueryState } from '@/components/common/States'
 import { Chip } from '@/components/common/StatusChip'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogClose, DialogContent, DialogFooter } from '@/components/ui/dialog'
 import { Field, Input, Label, Select, Textarea } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
-import { ListRow } from '@/components/common/ListParts'
+import { ExpandToggle, ListRow } from '@/components/common/ListParts'
 import { ApiError } from '@/lib/api'
 import { useHooks, useRemoveHook, useSaveHook, useTestHook, useToggleBuiltinHook } from '../harness-api'
 import { ActionError } from '../parts'
 import type { CustomHook, HookAction, HookInput, HookTestResult, HookWhen } from '../types'
-import { ConfirmDelete, List, Toggle } from './shared'
+import { ConfirmDelete, List, SubHead, Toggle } from './shared'
 
 const WHENS: HookWhen[] = ['before_ai', 'after_ai', 'before_tool']
 const ACTIONS: HookAction[] = ['block', 'mask', 'approve']
@@ -30,42 +30,50 @@ export default function HooksTab() {
   const [edit, setEdit] = useState<CustomHook | 'new' | null>(null)
   const [del, setDel] = useState<CustomHook | null>(null)
   const fail = (e: unknown) => toast.error(e instanceof Error ? e.message : String(e))
+  const [trying, setTrying] = useState(false)
   return (
-    <QueryState query={hooks}>
-      {(h) => (
-        <>
-          <Section title={t('harness.hooks.builtinTitle')} description={t('harness.hooks.body')} stories={['S-AI-7']}>
-            <List label={t('harness.hooks.builtinTitle')}>
-              {h.builtin.map((b) => (
-                <ListRow key={b.id} off={!b.enabled} title={b.name} meta={[b.description, b.locked ? t('harness.hooks.lockedWhy') : null]}
-                  actions={<>{b.locked ? <Chip tone="ok">{t('harness.hooks.locked')}</Chip> : null}<Toggle checked={b.enabled} disabled={b.locked} title={b.locked ? t('harness.hooks.lockedWhy') : undefined} label={t('harness.hooks.enable', { name: b.name })} onChange={(enabled) => toggle.mutate({ id: b.id, enabled }, { onError: fail })} /></>} />
-              ))}
-            </List>
-          </Section>
-          <Section title={t('harness.hooks.customTitle')} description={t('harness.hooks.customBody')} info={t('harness.hooks.customInfo')} actions={<Button variant="primary" onClick={() => setEdit('new')}>{t('harness.hooks.add')}</Button>}>
-            {h.custom.length === 0 ? <EmptyState title={t('harness.hooks.empty')} action={<Button variant="primary" onClick={() => setEdit('new')}>{t('harness.hooks.add')}</Button>}>{t('harness.hooks.emptyBody')}</EmptyState> : (
-              <List label={t('harness.hooks.customTitle')}>
-                {h.custom.map((x) => (
-                  <ListRow key={x.id} off={!x.enabled} title={x.name} badges={<Chip tone={tone(x.action)}>{t(`harness.hooks.action.${x.action}`)}</Chip>}
-                    meta={[
-                      <>{t(`harness.hooks.when.${x.when}`)} · {t(`harness.hooks.matchType.${x.match.type}`)}: <code className="font-mono">{x.match.pattern}</code></>,
-                      t('harness.hooks.shows', { message: x.message }),
-                    ]}
-                    actions={<>
-                      <Toggle checked={x.enabled} label={t('harness.hooks.enable', { name: x.name })} onChange={(enabled) => save.mutate({ ...x, enabled }, { onError: fail })} />
-                      <Button size="sm" onClick={() => setEdit(x)} aria-label={t('harness.editNamed', { name: x.name })}>{t('harness.edit')}</Button>
-                      <Button size="sm" onClick={() => setDel(x)} aria-label={t('harness.deleteNamed', { name: x.name })}>{t('harness.delete')}</Button>
-                    </>} />
+    <SettingsGroup id="ai-hooks" title={t('harness.tabs.hooks')} description={t('harness.hooks.body')} info={t('harness.hooks.customInfo')}>
+      <QueryState query={hooks}>
+        {(h) => (
+          <>
+            <div className="grid gap-2">
+              <SubHead count={h.custom.length} actions={<Button size="sm" onClick={() => setEdit('new')}>{t('harness.hooks.add')}</Button>}>{t('harness.hooks.customTitle')}</SubHead>
+              {h.custom.length === 0 ? <p className="text-meta text-muted">{t('harness.hooks.emptyBody')}</p> : (
+                <List label={t('harness.hooks.customTitle')}>
+                  {h.custom.map((x) => (
+                    <ListRow key={x.id} off={!x.enabled} title={x.name} badges={<Chip tone={tone(x.action)}>{t(`harness.hooks.action.${x.action}`)}</Chip>}
+                      meta={[
+                        <>{t(`harness.hooks.when.${x.when}`)} · {t(`harness.hooks.matchType.${x.match.type}`)}: <code className="font-mono">{x.match.pattern}</code></>,
+                        t('harness.hooks.shows', { message: x.message }),
+                      ]}
+                      actions={<>
+                        <Toggle saving={save} checked={x.enabled} label={t('harness.hooks.enable', { name: x.name })} onChange={(enabled) => save.mutate({ ...x, enabled }, { onError: fail })} />
+                        <Button size="sm" variant="ghost" onClick={() => setEdit(x)} aria-label={t('harness.editNamed', { name: x.name })}>{t('harness.edit')}</Button>
+                        <Button size="sm" variant="ghost" onClick={() => setDel(x)} aria-label={t('harness.deleteNamed', { name: x.name })}>{t('harness.delete')}</Button>
+                      </>} />
+                  ))}
+                </List>
+              )}
+            </div>
+            <div className="grid gap-2">
+              <SubHead count={h.builtin.length}>{t('harness.hooks.builtinTitle')}</SubHead>
+              <List label={t('harness.hooks.builtinTitle')}>
+                {h.builtin.map((b) => (
+                  <ListRow key={b.id} off={!b.enabled} title={b.name} meta={[b.description, b.locked ? t('harness.hooks.lockedWhy') : null]}
+                    actions={<>{b.locked ? <Chip tone="off">{t('harness.hooks.locked')}</Chip> : null}<Toggle saving={toggle} checked={b.enabled} disabled={b.locked} title={b.locked ? t('harness.hooks.lockedWhy') : undefined} label={t('harness.hooks.enable', { name: b.name })} onChange={(enabled) => toggle.mutate({ id: b.id, enabled }, { onError: fail })} /></>} />
                 ))}
               </List>
-            )}
-          </Section>
-          <Section title={t('harness.hooks.tryTitle')} description={t('harness.hooks.tryBody')}><TestBox idPrefix="try" /></Section>
-          {edit ? <HookDialog hook={edit === 'new' ? null : edit} onClose={() => setEdit(null)} /> : null}
-          {del ? <ConfirmDelete title={t('harness.hooks.deleteTitle', { name: del.name })} body={t('harness.hooks.deleteBody')} pending={remove.isPending} error={remove} onClose={() => setDel(null)} onConfirm={() => remove.mutate(del.id, { onSuccess: () => { setDel(null); toast.success(t('harness.hooks.deleted')) } })} /> : null}
-        </>
-      )}
-    </QueryState>
+            </div>
+            <div className="grid gap-2">
+              <ExpandToggle open={trying} onToggle={() => setTrying((o) => !o)} controls="ai-hooks-try">{t('harness.hooks.tryTitle')}</ExpandToggle>
+              {trying ? <div id="ai-hooks-try" className="grid gap-2"><p className="text-meta text-muted">{t('harness.hooks.tryBody')}</p><TestBox idPrefix="try" /></div> : null}
+            </div>
+            {edit ? <HookDialog hook={edit === 'new' ? null : edit} onClose={() => setEdit(null)} /> : null}
+            {del ? <ConfirmDelete title={t('harness.hooks.deleteTitle', { name: del.name })} body={t('harness.hooks.deleteBody')} pending={remove.isPending} error={remove} onClose={() => setDel(null)} onConfirm={() => remove.mutate(del.id, { onSuccess: () => { setDel(null); toast.success(t('harness.hooks.deleted')) } })} /> : null}
+          </>
+        )}
+      </QueryState>
+    </SettingsGroup>
   )
 }
 

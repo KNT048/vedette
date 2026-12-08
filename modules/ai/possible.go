@@ -292,7 +292,7 @@ const autoReadSummary = "Read the vendor's statement"
 func (s *Service) dailyReadsReached() error {
 	wait := max(int(math.Ceil(s.meter.DayStart().AddDate(0, 0, 1).Sub(s.cfg.Clock()).Seconds())), 1)
 	return apierr.New(http.StatusTooManyRequests, "budget_reached", "Today's automatic AI reads of vendor advisories are used up; the reading goes on tomorrow. "+
-		"An administrator can change the number in Settings, AI assistant.").With("retry_after", wait)
+		"An administrator can change the number in Settings, AI.").With("retry_after", wait)
 }
 
 // AutoRead is how the automatic reading of vendor advisories stands: on or off, today's number of reads, how many are left, and whether

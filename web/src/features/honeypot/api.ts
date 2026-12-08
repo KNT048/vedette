@@ -11,7 +11,7 @@ export const useOverview = () => useQuery({ queryKey: ['honeypot', 'overview'], 
 export const useHits = (asset?: string) =>
   useQuery({ queryKey: ['honeypot', 'hits', asset ?? 'all'], queryFn: () => api.get<{ items: Hit[] }>(`/honeypot/hits${asset ? `?asset=${encodeURIComponent(asset)}` : ''}`) })
 
-export const useHit = (id: string) => useQuery({ queryKey: ['honeypot', 'hit', id], queryFn: () => api.get<HitDetail>(`/honeypot/hits/${encodeURIComponent(id)}`), retry: false })
+export const useHit = (id: string) => useQuery({ queryKey: ['honeypot', 'hit', id], queryFn: () => api.get<HitDetail>(`/honeypot/hits/${encodeURIComponent(id)}`), retry: false, enabled: !!id })
 
 function useInvalidate() {
   const qc = useQueryClient()
@@ -27,8 +27,9 @@ export const useTrapIps = () => useQuery({ queryKey: ['honeypot', 'trap-ips'], q
   refetchInterval: (q) => (q.state.status !== 'error' && q.state.data?.items.some((d) => settling(d.state)) ? SETTLE_MS : false) })
 export const useTokens = () => useQuery({ queryKey: ['honeypot', 'tokens'], queryFn: () => api.get<{ items: Token[] }>('/honeypot/tokens') })
 
-export function useAddTrapIp() { const inv = useInvalidate(); return useMutation({ mutationFn: (b: TrapIPInput) => api.post<TrapIP>('/honeypot/trap-ips', b), onSuccess: inv }) }
-export function useEditTrapIp() { const inv = useInvalidate(); return useMutation({ mutationFn: ({ id, ...b }: TrapIPInput & { id: string }) => api.put<TrapIP>(`/honeypot/trap-ips/${id}`, b), onSuccess: inv }) }
+export const SAVE_TRAP_IP = ['honeypot', 'save-trap-ip']
+export function useAddTrapIp() { const inv = useInvalidate(); return useMutation({ mutationKey: SAVE_TRAP_IP, mutationFn: (b: TrapIPInput) => api.post<TrapIP>('/honeypot/trap-ips', b), onSuccess: inv }) }
+export function useEditTrapIp() { const inv = useInvalidate(); return useMutation({ mutationKey: SAVE_TRAP_IP, mutationFn: ({ id, ...b }: TrapIPInput & { id: string }) => api.put<TrapIP>(`/honeypot/trap-ips/${id}`, b), onSuccess: inv }) }
 export function useToggleTrapIp() { const inv = useInvalidate(); return useMutation({ mutationFn: ({ id, enabled }: { id: string; enabled: boolean }) => api.patch<TrapIP>(`/honeypot/trap-ips/${id}`, { enabled }), onSuccess: inv }) }
 export function useDeleteTrapIp() { const inv = useInvalidate(); return useMutation({ mutationFn: (id: string) => api.del<void>(`/honeypot/trap-ips/${id}`), onSuccess: inv }) }
 export function useTestScan() { const inv = useInvalidate(); return useMutation({ mutationFn: () => api.post<Hit>('/honeypot/test-scan'), onSuccess: inv }) }

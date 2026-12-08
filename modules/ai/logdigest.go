@@ -155,7 +155,7 @@ func digestCadence(t Tier, investigated bool) string {
 	case investigated:
 		return "A full summary made when you ask, with the AI checking points through read-only tools (what the logs counted for an address, devices, threat feeds, the exploited list)"
 	}
-	return "Same as the medium level: no read-only tools were used, because Log investigation has no AI profile that can take it or its skill is off (Settings, AI assistant)"
+	return "Same as the medium level: no read-only tools were used, because Log investigation has no AI model that can take it or its skill is off (Settings, AI)"
 }
 
 // digestVerb says what the box knows of a hit, and no more: Blocked is true only when the line says the device stopped it,

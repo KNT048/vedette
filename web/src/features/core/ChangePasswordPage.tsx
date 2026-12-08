@@ -8,9 +8,9 @@ import { Button } from '@/components/ui/button'
 import { Field, Input } from '@/components/ui/input'
 import { Loading } from '@/components/common/States'
 import { InfoTip } from '@/components/common/InfoTip'
-import { Card } from '@/components/common/Card'
 import { StandalonePage } from '@/components/common/StandalonePage'
 import { MIN_PASSWORD } from './util'
+import { Promise } from '@/app/LoginPage'
 
 /** S-CORE-3: the screen of a user who signed in with a password an administrator set. Same rules as My account → Change password. */
 export default function ChangePasswordPage() {
@@ -59,16 +59,14 @@ export default function ChangePasswordPage() {
   }
 
   return (
-    <StandalonePage title={t('changePassword.title')} subtitle={<span className="inline-flex items-center gap-1">{t('changePassword.desc', { min: MIN_PASSWORD })}<InfoTip topic={t('changePassword.title')}>{t('changePassword.descInfo')}</InfoTip></span>}>
-      <Card>
-        <form onSubmit={(e) => void submit(e)} className="grid gap-4" noValidate>
+    <StandalonePage aside={<Promise />} asideFoot={t('common:login.foot')} title={t('changePassword.title')} subtitle={<span className="inline-flex items-center gap-1">{t('changePassword.desc', { min: MIN_PASSWORD })}<InfoTip topic={t('changePassword.title')}>{t('changePassword.descInfo')}</InfoTip></span>}>
+      <form onSubmit={(e) => void submit(e)} className="grid gap-4" noValidate>
           <Field label={t('changePassword.current')} htmlFor="cp-current" error={err.current}><Input id="cp-current" type="password" autoComplete="current-password" autoFocus value={v.current} aria-invalid={!!err.current} onChange={(e) => setV({ ...v, current: e.target.value })} /></Field>
           <Field label={t('account.password.next')} htmlFor="cp-next" error={err.next}><Input id="cp-next" type="password" autoComplete="new-password" value={v.next} aria-invalid={!!err.next} onChange={(e) => setV({ ...v, next: e.target.value })} /></Field>
           <Field label={t('account.password.again')} htmlFor="cp-again" error={err.again}><Input id="cp-again" type="password" autoComplete="new-password" value={v.again} aria-invalid={!!err.again} onChange={(e) => setV({ ...v, again: e.target.value })} /></Field>
-          <Button type="submit" variant="primary" disabled={leaving} busy={busy} busyLabel={t('common:busy.saving')}>{t('changePassword.submit')}</Button>
-          <Button onClick={() => void signOut()} disabled={busy} busy={leaving} busyLabel={t('changePassword.signingOut')}>{t('layout.logout', { ns: 'common' })}</Button>
+          <Button type="submit" variant="primary" size="lg" disabled={leaving} busy={busy} busyLabel={t('common:busy.saving')}>{t('changePassword.submit')}</Button>
+          <Button variant="ghost" onClick={() => void signOut()} disabled={busy} busy={leaving} busyLabel={t('changePassword.signingOut')}>{t('layout.logout', { ns: 'common' })}</Button>
         </form>
-      </Card>
     </StandalonePage>
   )
 }

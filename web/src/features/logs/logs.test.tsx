@@ -166,13 +166,19 @@ describe('logs: the syslog header of a listed line', () => {
 describe('logs: the Logs page (S-LOG-1, S-LOG-2)', () => {
   it('the heading answers the question, the Digest tab shows its tables, the Sources tab the sources, no a11y violations', async () => {
     renderApp('/logs')
-    expect(await screen.findByText('Today: 2 connections and 1 blocked attempt to bad destinations, 3 new log types, 2 spikes.')).toBeInTheDocument()
+    // the bad part counts the Bad destinations list over its range; new log types and spikes are today's
+    expect(await screen.findByText(/^\d+ connections? .*to bad destinations in 7 days\. Today: 3 new log types, 2 spikes\.$/)).toBeInTheDocument()
+    // one explorer: the saved filters choose the one list shown
     expect(await screen.findByRole('table', { name: 'Connections to bad IPs or domains' })).toBeInTheDocument()
-    expect(screen.getByRole('table', { name: 'New log types' })).toBeInTheDocument()
-    expect(screen.getByRole('table', { name: 'Log types with a spike' })).toBeInTheDocument()
+    expect(screen.queryByRole('table', { name: 'New log types' })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('radio', { name: /^New log types/ }))
+    expect(await screen.findByRole('table', { name: 'New log types' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('radio', { name: /^Spikes/ }))
+    expect(await screen.findByRole('table', { name: 'Log types with a spike' })).toBeInTheDocument()
     expect(screen.queryByRole('table', { name: 'Log sources currently received' })).not.toBeInTheDocument()
     await expectNoA11yViolations()
-    await userEvent.click(screen.getByRole('tab', { name: 'Sources' }))
+    // the sources are one level down
+    await userEvent.click(screen.getByRole('link', { name: 'Sources 3/4' }))
     const sources = await screen.findByRole('table', { name: 'Log sources currently received' })
     expect(within(sources).getAllByRole('row')).toHaveLength(5)
     expect(within(sources).getAllByText('Receiving')).toHaveLength(3)
@@ -184,26 +190,25 @@ describe('logs: the Logs page (S-LOG-1, S-LOG-2)', () => {
     await expectNoA11yViolations()
   })
 
-  it('the KPI strip links to the tabs; the old #anchors land on their tab; other query parameters stay', async () => {
+  it('sources and storage are one level down; the old #anchors and tabs land on their place; other query parameters stay', async () => {
     const view = renderApp('/logs')
-    const strip = await screen.findByRole('list', { name: 'Logs at a glance' })
-    const links = within(strip).getAllByRole('link')
-    // the two digest numbers are on the Digest tab already shown: plain numbers, not links to the page you are on
-    expect(links.map((a) => a.getAttribute('href'))).toEqual(['/logs?tab=sources', '/logs?tab=events'])
-    expect(within(strip).getByRole('link', { name: /Sources reporting/ })).toHaveTextContent('3 / 4')
-    expect(screen.getByRole('tab', { name: 'Digest' })).toHaveAttribute('aria-selected', 'true')
-    await userEvent.click(within(strip).getByRole('link', { name: /Lines per hour/ }))
-    expect(await screen.findByRole('tab', { name: 'Events', selected: true })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: 'Sources 3/4' })).toHaveAttribute('href', '/logs?tab=sources')
+    expect(screen.getByRole('link', { name: 'Kept 30 days' })).toHaveAttribute('href', '/logs?tab=retention')
+    expect(screen.getByRole('radio', { name: /^Bad destinations/ })).toHaveAttribute('aria-checked', 'true')
+    await userEvent.click(screen.getByRole('radio', { name: /^All lines/ }))
+    expect(await screen.findByLabelText('Keyword')).toBeInTheDocument()
     view.unmount()
-    for (const [hash, tab] of [['sources', 'Sources'], ['retention', 'Retention'], ['events', 'Events'], ['spikes', 'Digest']] as const) {
-      const v = renderApp(`/logs?x=1#${hash}`)
-      expect(await screen.findByRole('tab', { name: tab, selected: true })).toBeInTheDocument()
+    for (const [where, place] of [['?x=1#sources', 'Log sources'], ['?x=1#retention', 'Log retention'], ['?x=1&tab=retention#main', 'Log retention']] as const) {
+      const v = renderApp(`/logs${where}`)
+      expect(await screen.findByRole('heading', { level: 1, name: place })).toBeInTheDocument()
+      expect(within(screen.getByRole('navigation', { name: 'Breadcrumb' })).getByRole('link', { name: 'Logs' })).toHaveAttribute('href', '/logs')
       v.unmount()
     }
-    renderApp('/logs?x=1&tab=retention#main')
-    expect(await screen.findByRole('tab', { name: 'Retention', selected: true })).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('tab', { name: 'Digest' }))
-    expect(await screen.findByRole('tab', { name: 'Digest', selected: true })).toBeInTheDocument()
+    for (const [where, chip] of [['?x=1#events', 'All lines'], ['?x=1#spikes', 'Spikes'], ['?x=1&tab=events', 'All lines'], ['?x=1&tab=digest', 'Bad destinations']] as const) {
+      const v = renderApp(`/logs${where}`)
+      expect(await screen.findByRole('radio', { name: new RegExp(`^${chip}`), checked: true })).toBeInTheDocument()
+      v.unmount()
+    }
   })
 
   it('bad connections point to the source device in the inventory, and the destination to its log lines', async () => {
@@ -211,14 +216,14 @@ describe('logs: the Logs page (S-LOG-1, S-LOG-2)', () => {
     const table = await screen.findByRole('table', { name: 'Connections to bad IPs or domains' })
     const nas = assetsStore.get().find((a) => a.ip === '192.168.10.20')!
     expect(within(table).getByRole('link', { name: nas.hostname! })).toHaveAttribute('href', `/devices/${nas.id}`)
-    expect(within(table).getByRole('link', { name: 'Show the log lines of 185.220.101.47' })).toHaveAttribute('href', '/logs?tab=events&events.q=185.220.101.47&events.window=1h')
+    expect(within(table).getByRole('link', { name: 'Show the log lines of 185.220.101.47' })).toHaveAttribute('href', '/logs?view=events&events.q=185.220.101.47&events.window=1h')
     expect(within(table).queryByRole('link', { name: /^Look up/ })).toBeNull()
   })
 
   it('a subdomain of a name listed with all of its subdomains says the listed name; its log lines are those of the name asked for', async () => {
     renderApp('/logs?bad.window=24h')
     const table = await screen.findByRole('table', { name: 'Connections to bad IPs or domains' })
-    expect(within(table).getByRole('link', { name: 'Show the log lines of a7k2q.update-dsm-synology.com' })).toHaveAttribute('href', '/logs?tab=events&events.q=a7k2q.update-dsm-synology.com&events.window=24h')
+    expect(within(table).getByRole('link', { name: 'Show the log lines of a7k2q.update-dsm-synology.com' })).toHaveAttribute('href', '/logs?view=events&events.q=a7k2q.update-dsm-synology.com&events.window=24h')
     expect(within(table).getByText('listed as update-dsm-synology.com')).toBeInTheDocument()
   })
 
@@ -227,8 +232,7 @@ describe('logs: the Logs page (S-LOG-1, S-LOG-2)', () => {
       box: { ip: '192.168.10.250', hostname: 'vedette-hq' }, retention_days: 30,
       sources: [{ id: 'ls-1', kind: 'fortigate', name: 'Edge firewall', sender_ip: '192.168.20.1', asset_id: 'a-fw', asset_name: 'Edge firewall', asset_via: 'snmp_read', asset_matches: [], proto: 'udp', port: 514, last_received: null, lines_per_hour: 0, state: 'never', created_at: '2026-11-12T00:00:00Z' }],
     })))
-    renderApp('/logs')
-    await userEvent.click(await screen.findByRole('tab', { name: 'Sources' }))
+    renderApp('/logs?tab=sources')
     const table = await screen.findByRole('table', { name: 'Log sources currently received' })
     expect(within(table).getByRole('link', { name: 'Edge firewall' })).toHaveAttribute('href', '/devices/a-fw')
     expect(within(table).getByText(/found by the address its SNMP is read from/)).toBeInTheDocument()
@@ -240,8 +244,7 @@ describe('logs: the Logs page (S-LOG-1, S-LOG-2)', () => {
       box: { ip: '192.168.10.250', hostname: 'vedette-hq' }, retention_days: 30,
       sources: [{ id: 'ls-1', kind: 'fortigate', name: 'FW', sender_ip: '192.168.20.1', asset_id: null, asset_name: null, asset_via: null, asset_matches: [{ id: 'a-1', name: 'Core switch', via: null }, { id: 'a-2', name: 'Edge firewall', via: 'snmp_read' }], proto: 'udp', port: 514, last_received: null, lines_per_hour: 0, state: 'never', created_at: '2026-11-12T00:00:00Z' }],
     })))
-    renderApp('/logs')
-    await userEvent.click(await screen.findByRole('tab', { name: 'Sources' }))
+    renderApp('/logs?tab=sources')
     const table = await screen.findByRole('table', { name: 'Log sources currently received' })
     expect(within(table).getByRole('link', { name: 'Core switch' })).toHaveAttribute('href', '/devices/a-1')
     expect(within(table).getByRole('link', { name: 'Edge firewall' })).toHaveAttribute('href', '/devices/a-2')
@@ -252,7 +255,9 @@ describe('logs: the Logs page (S-LOG-1, S-LOG-2)', () => {
     assetsStore.update((l) => l.filter((a) => a.ip !== '192.168.10.157'))
     renderApp('/logs?bad.window=24h')
     const table = await screen.findByRole('table', { name: 'Connections to bad IPs or domains' })
-    expect(within(table).getByText('Not in the inventory')).toBeInTheDocument()
+    // one line per device: said on hover and to a screen reader, not as a second line
+    expect(within(table).getAllByTitle('Not in the inventory').length).toBeGreaterThan(0)
+    expect(within(table).getAllByText(', Not in the inventory').length).toBeGreaterThan(0)
   })
 
   it('"Device setup" for MikroTik shows the RouterOS commands, what Vedette reads, and the UDP note', async () => {
@@ -378,7 +383,8 @@ describe('logs: the Logs page (S-LOG-1, S-LOG-2)', () => {
     expect(await screen.findByRole('button', { name: 'Edit FW-HQ' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Delete FW-HQ' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Device setup for FW-HQ' })).toBeEnabled()
-    await userEvent.click(screen.getByRole('tab', { name: 'Retention' }))
+    await userEvent.click(within(screen.getByRole('navigation', { name: 'Breadcrumb' })).getByRole('link', { name: 'Logs' }))
+    await userEvent.click(await screen.findByRole('link', { name: /^Kept \d+ days$/ }))
     expect(await screen.findByLabelText('Keep logs for')).toBeDisabled()
     const res = await fetch(`${location.origin}/api/v1/logs/sources`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
     expect(res.status).toBe(403)
@@ -492,13 +498,13 @@ describe('logs: the Logs page (S-LOG-1, S-LOG-2)', () => {
       sources: [{ id: 'ls-9', kind: 'nginx', name: 'WEB-1', sender_ip: '10.0.0.5', asset_id: null, asset_name: null, asset_via: null, asset_matches: [], proto: 'udp', port: 514, last_received: null, lines_per_hour: 0, state: 'never', created_at: new Date().toISOString() }],
     })))
     renderApp('/logs?tab=sources')
-    expect(await screen.findByText(/add your LAN range first \(Settings, Scanning, Safety\)/)).toBeInTheDocument()
+    expect(await screen.findByText(/add your LAN range first \(Scans, Scan policy\)/)).toBeInTheDocument()
     // docs/UI.md §0: the missing range is one link away, on its field
-    expect(screen.getByRole('link', { name: 'Add the LAN range in Settings, Scanning, Safety' })).toHaveAttribute('href', '/settings/scanning?tab=safety#range-input')
+    expect(screen.getByRole('link', { name: 'Add the LAN range in Scans, Scan policy' })).toHaveAttribute('href', '/scans?tab=policy#range-input')
     await userEvent.click(await screen.findByRole('button', { name: 'Device setup for WEB-1' }))
     const dialog = await screen.findByRole('dialog', { name: /Set up WEB-1/ })
     expect(within(dialog).getByRole('alert')).toHaveTextContent('Add your LAN range first')
-    expect(within(dialog).getByRole('link', { name: 'Add the LAN range in Settings, Scanning, Safety' })).toHaveAttribute('href', '/settings/scanning?tab=safety#range-input')
+    expect(within(dialog).getByRole('link', { name: 'Add the LAN range in Scans, Scan policy' })).toHaveAttribute('href', '/scans?tab=policy#range-input')
     expect(within(dialog).getByText(/access_log syslog:server=<VEDETTE_BOX_IP>:514/)).toBeInTheDocument()
     expect(dialog).not.toHaveTextContent('192.168.10.250')
   })
@@ -509,12 +515,12 @@ describe('logs: the Logs page (S-LOG-1, S-LOG-2)', () => {
       sources: [{ id: 'ls-9', kind: 'nginx', name: 'WEB-1', sender_ip: '10.0.0.5', asset_id: null, asset_name: null, asset_via: null, asset_matches: [], proto: 'udp', port: 514, last_received: null, lines_per_hour: 0, state: 'never', created_at: new Date().toISOString() }],
     })))
     renderApp('/logs?tab=sources', { role: 'operator' })
-    expect(await screen.findByText(/Ask an administrator to add the LAN range in Settings, Scanning, Safety\./)).toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: 'Add the LAN range in Settings, Scanning, Safety' })).toBeNull()
+    expect(await screen.findByText(/Ask an admin to add the LAN range in Scans, Scan policy\./)).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Add the LAN range in Scans, Scan policy' })).toBeNull()
     await userEvent.click(await screen.findByRole('button', { name: 'Device setup for WEB-1' }))
     const dialog = await screen.findByRole('dialog', { name: /Set up WEB-1/ })
-    expect(within(dialog).getByText('Ask an administrator to add the LAN range in Settings, Scanning, Safety.')).toBeInTheDocument()
-    expect(within(dialog).queryByRole('link', { name: 'Add the LAN range in Settings, Scanning, Safety' })).toBeNull()
+    expect(within(dialog).getByText('Ask an admin to add the LAN range in Scans, Scan policy.')).toBeInTheDocument()
+    expect(within(dialog).queryByRole('link', { name: 'Add the LAN range in Scans, Scan policy' })).toBeNull()
   })
 
   it('a container that cannot see its own address in the declared LAN range says to use the address of the machine, not to add a range', async () => {
@@ -526,10 +532,10 @@ describe('logs: the Logs page (S-LOG-1, S-LOG-2)', () => {
     expect(await screen.findByText(/cannot see its own address in your LAN range 192\.168\.50\.0\/24.*the one you open this page on/)).toBeInTheDocument()
     expect(screen.queryByText(/add your LAN range first/)).not.toBeInTheDocument()
     // no line yet: no size estimate for the retention
-    await userEvent.click(screen.getByRole('tab', { name: 'Retention' }))
+    const ret = renderApp('/logs?tab=retention')
     expect(await screen.findByText(/no size estimate yet/)).toBeInTheDocument()
     expect(screen.queryByText(/take about/)).not.toBeInTheDocument()
-    await userEvent.click(screen.getByRole('tab', { name: 'Sources' }))
+    ret.unmount()
     await userEvent.click(await screen.findByRole('button', { name: 'Device setup for WEB-1' }))
     const alert = within(await screen.findByRole('dialog', { name: /Set up WEB-1/ })).getByRole('alert')
     expect(alert).toHaveTextContent('Use the address of the machine that runs Vedette')
@@ -540,21 +546,26 @@ describe('logs: the Logs page (S-LOG-1, S-LOG-2)', () => {
     let lines = 0
     server.use(
       http.get('*/api/v1/logs/digest', () => HttpResponse.json({ generated_at: '2026-11-12T01:00:00Z', lines_24h: lines, baseline_days: 7, history_days: 7, new: [], spikes: [], bad_connections: [], ioc_matching: true })),
+      http.get('*/api/v1/logs/bad-connections', () => HttpResponse.json({ items: [], total: 0, hits: 0, ioc_matching: true })),
       http.get('*/api/v1/logs/events', () => HttpResponse.json({ events: [], total: lines, next_cursor: null })),
     )
-    renderApp('/logs?tab=sources')
+    renderApp('/logs')
     expect(await screen.findByText('No log line received yet.')).toBeInTheDocument()
     lines = 34
-    await userEvent.click(screen.getByRole('button', { name: 'Refresh' }))
+    await userEvent.click(screen.getByRole('link', { name: /^Sources / }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Refresh' }))
+    await userEvent.click(within(screen.getByRole('navigation', { name: 'Breadcrumb' })).getByRole('link', { name: 'Logs' }))
     expect(await screen.findByText(/^Today: logs look normal/)).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('tab', { name: 'Events' }))
+    await userEvent.click(screen.getByRole('radio', { name: /^All lines/ }))
     expect(await screen.findByText(/0 of 34 matching lines/)).toBeInTheDocument()
   })
 
   it('less than the baseline of logs: the page says it is still learning, not that logs look normal', async () => {
-    server.use(http.get('*/api/v1/logs/digest', () => HttpResponse.json({ generated_at: '2026-11-12T01:00:00Z', lines_24h: 34, baseline_days: 7, history_days: 0, new: [], spikes: [], bad_connections: [], ioc_matching: true })))
+    server.use(http.get('*/api/v1/logs/digest', () => HttpResponse.json({ generated_at: '2026-11-12T01:00:00Z', lines_24h: 34, baseline_days: 7, history_days: 0, new: [], spikes: [], bad_connections: [], ioc_matching: true })),
+      http.get('*/api/v1/logs/bad-connections', () => HttpResponse.json({ items: [], total: 0, hits: 0, ioc_matching: true })),)
     renderApp('/logs')
     expect(await screen.findByText('Learning what is normal: 0 of 7 days of logs so far.')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('radio', { name: /^New log types/ }))
     expect(await screen.findByText(/^No new log types yet\. The box is still learning/)).toBeInTheDocument()
     expect(screen.queryByText(/look normal|compared with 7 days ago|compared with the previous/)).not.toBeInTheDocument()
   })
@@ -571,12 +582,17 @@ describe('logs: the Logs page (S-LOG-1, S-LOG-2)', () => {
   it('the headline says one connection, and counts a blocked attempt apart', async () => {
     const hit = (id: string, blocked: boolean) => ({ id, ts: '2026-11-12T00:00:00Z', asset_id: null, asset_name: null, src_ip: '192.168.1.50', dest: '185.220.101.47', dest_kind: 'ip', seen_via: 'syslog:FW-HQ', feeds: ['IPsum'], confidence: 0.6, blocked, listed_as: null })
     let hits = [hit('h-1', true)]
-    server.use(http.get('*/api/v1/logs/digest', () => HttpResponse.json({ generated_at: '2026-11-12T01:00:00Z', lines_24h: 5, baseline_days: 7, history_days: 7, new: [], spikes: [], bad_connections: hits, ioc_matching: true })))
-    renderApp('/logs?tab=sources')
-    expect(await screen.findByText('Today: 1 blocked attempt to bad destinations, 0 new log types, 0 spikes.')).toBeInTheDocument()
+    // one row per device and destination, as the list shows them: a row the device blocked every time is an attempt
+    const pair = (dest: string, blocked: number) => ({ src_ip: '192.168.1.50', asset_id: null, asset_name: null, dest, dest_kind: 'ip', listed_as: null, hits: 1, first_seen: '2026-11-12T00:00:00Z', last_seen: '2026-11-12T00:00:00Z', feeds: ['IPsum'], confidence: 0.6, seen_via: ['syslog:FW-HQ'], blocked, other_devices: 0 })
+    server.use(http.get('*/api/v1/logs/digest', () => HttpResponse.json({ generated_at: '2026-11-12T01:00:00Z', lines_24h: 5, baseline_days: 7, history_days: 7, new: [], spikes: [], bad_connections: hits, ioc_matching: true })),
+      http.get('*/api/v1/logs/bad-connections', () => { const items = hits.map((h) => pair(h.id === 'h-1' ? '185.220.101.47' : '185.220.101.48', h.blocked ? 1 : 0)); return HttpResponse.json({ items, total: items.length, hits: items.length, ioc_matching: true }) }))
+    renderApp('/logs')
+    expect(await screen.findByText('1 blocked attempt to bad destinations in 7 days. Today: 0 new log types, 0 spikes.')).toBeInTheDocument()
     hits = [hit('h-1', true), hit('h-2', false)]
-    await userEvent.click(screen.getByRole('button', { name: 'Refresh' }))
-    expect(await screen.findByText('Today: 1 connection and 1 blocked attempt to bad destinations, 0 new log types, 0 spikes.')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('link', { name: /^Sources / }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Refresh' }))
+    await userEvent.click(within(screen.getByRole('navigation', { name: 'Breadcrumb' })).getByRole('link', { name: 'Logs' }))
+    expect(await screen.findByText('1 connection and 1 blocked attempt to bad destinations in 7 days. Today: 0 new log types, 0 spikes.')).toBeInTheDocument()
   })
 
   it('syslog from an address that is not a source is named, with a way to add it; a viewer does not see addresses (S-LOG-1)', async () => {
@@ -621,11 +637,11 @@ describe('logs: the Logs page (S-LOG-1, S-LOG-2)', () => {
     const first = renderApp('/logs?bad.window=24h')
     expect(await screen.findByText('None of your devices connected to a listed bad address in the last 24 hours.')).toBeInTheDocument()
     expect(screen.queryByText(/not switched on yet/)).not.toBeInTheDocument()
-    expect(screen.queryByText(/The Feeds module is off/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/The Threat data module is off/)).not.toBeInTheDocument()
     first.unmount()
     modulesStore.update((l) => l.map((m) => (m.id === 'feeds' ? { ...m, enabled: false } : m)))
     renderApp('/logs?bad.window=24h')
-    expect(await screen.findByText(/The Feeds module is off, so no connection can be matched/)).toBeInTheDocument()
+    expect(await screen.findByText(/The Threat data module is off, so no connection can be matched/)).toBeInTheDocument()
     // with Feeds off nothing was matched, so the list must not read as "no device connected"
     expect(screen.queryByText(/None of your devices connected/)).not.toBeInTheDocument()
   })

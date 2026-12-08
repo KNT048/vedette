@@ -4,7 +4,7 @@
 // Run vulnerability checks now on the device page (slots of #849, filled by features/scanning).
 // Run: pnpm exec playwright test -c playwright.qa.config.ts e2e/qa/scan.spec.ts
 import { expect, test, type Page } from '@playwright/test'
-import { collectErrors, expectAccessible, shot, turnOnModules } from '../helpers'
+import { collectErrors, expectAccessible, shot, turnOnModules, finishSetup } from '../helpers'
 
 const DB = 'vedette-mock-db-v4'
 const DIACRITICS = /[àáảãạăằắẳẵặâầấẩẫậèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵđ]/i
@@ -19,7 +19,7 @@ async function sample(page: Page) {
   await page.getByRole('button', { name: 'Use sample data' }).click()
   await expect(page).not.toHaveURL(/\/setup/)
   await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible()
-  await turnOnModules(page, ['Vulnerability scan']) // A Preview module, off by default
+  await turnOnModules(page, ['Safe checks']) // A Preview module, off by default
 }
 /** Clean install; `commit` = mark the scan commitment at the network step (as a real user who chooses to scan right away). */
 async function clean(page: Page, commit = false) {
@@ -30,7 +30,7 @@ async function clean(page: Page, commit = false) {
   await page.getByRole('button', { name: 'Continue' }).click()
   await page.getByLabel('Setup code', { exact: true }).fill('setup-code-demo') // The code the mock accepts
   await page.getByLabel('Organization name', { exact: true }).fill('Test Company')
-  await page.getByLabel('Administrator name', { exact: true }).fill('Test Admin')
+  await page.getByLabel('Admin name', { exact: true }).fill('Test Admin')
   await page.getByLabel('Sign-in email', { exact: true }).fill('admin@test.example')
   await page.getByLabel('Password', { exact: true }).fill('a-long-test-password-123')
   await page.getByLabel('Repeat password', { exact: true }).fill('a-long-test-password-123')
@@ -39,9 +39,9 @@ async function clean(page: Page, commit = false) {
   if (commit) await page.getByRole('checkbox', { name: /I confirm these ranges belong to my company/ }).check()
   await page.getByRole('button', { name: 'Continue' }).click()
   await page.getByRole('radio', { name: /Mid-size business/ }).click()
-  await page.getByRole('button', { name: 'Finish setup' }).click()
+  await finishSetup(page)
   await expect(page).not.toHaveURL(/\/setup/)
-  await turnOnModules(page, ['Vulnerability scan']) // No bundle turns on the scan module, a preview one
+  await turnOnModules(page, ['Safe checks']) // No bundle turns on the scan module, a preview one
 }
 async function patchDb(page: Page, patch: Record<string, unknown>) {
   await page.evaluate(([k, p]) => {
@@ -191,13 +191,13 @@ test.describe('scan: IT operator', () => {
   })
 
   test('probe log: filter, CSV download; the auto rescan switch is admin only', async ({ page }) => {
-    await page.goto('/settings/scanning?tab=probes')
+    await page.goto('/settings/scanning?tab=probes') // the old link lands on Scans › Advanced, its probe log
     const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download CSV' }).click()])
     expect(dl.suggestedFilename()).toBe('vedette-probe-log.csv')
-    await page.getByLabel('Filter by target, template, result', { exact: true }).fill('nothing-matches-this')
-    await expect(page.getByText('No probe request matches.').first()).toBeVisible()
+    await page.getByLabel('Filter by target, check, result', { exact: true }).fill('nothing-matches-this')
+    await expect(page.getByText('No request matches.').first()).toBeVisible()
     await page.goto('/settings/scanning?tab=engines#nuclei')
-    await expect(page.getByRole('switch', { name: /Rescan automatically/ })).toBeDisabled()
+    await expect(page.getByRole('switch', { name: /Check again automatically when a new KEV/ })).toBeDisabled()
     await expect(page.getByText(/Requires Admin role/).first()).toBeVisible()
   })
 
@@ -216,7 +216,7 @@ test.describe('scan: admin sets engines and the shared safety block', () => {
   test.beforeEach(async ({ page }) => { await sample(page); await loginAs(page, 'u-admin') })
 
   test('turning off Network discovery names what stops with it; on again from the same switch', async ({ page }) => {
-    await page.goto('/settings/scanning')
+    await page.goto('/scans?tab=engines') // the engines are on Scans › Advanced
     const disc = engine(page, /Network discovery \(nmap\)/)
     await disc.getByRole('switch').click()
     const dlg = page.getByRole('dialog', { name: 'Turn off Network discovery (nmap)?' })

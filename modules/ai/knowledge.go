@@ -200,7 +200,7 @@ func (s *Service) SetIndexProfile(ctx context.Context, who string, id *string) (
 		switch {
 		case !ok:
 			s.mu.Unlock()
-			return KnowledgeView{}, badInput("unknown_profile", "This AI profile no longer exists. Pick another.")
+			return KnowledgeView{}, badInput("unknown_profile", "This AI model no longer exists. Pick another.")
 		case p.KeyLost:
 			s.mu.Unlock()
 			return KnowledgeView{}, profileKeyLostFor(p.Name, "the knowledge index")
@@ -269,7 +269,7 @@ func (s *Service) AddDoc(ctx context.Context, who string, in KnowledgeUpload) (K
 	if id, err := s.indexProfileID(ctx); err != nil {
 		return KnowledgeDoc{}, err
 	} else if id == "" {
-		return KnowledgeDoc{}, badInput("no_index_profile", "Choose an AI profile for the index before adding documents.")
+		return KnowledgeDoc{}, badInput("no_index_profile", "Choose an AI model for the index before adding documents.")
 	}
 	if s.queued.Add(1) > maxQueued {
 		s.queued.Add(-1)

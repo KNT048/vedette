@@ -30,7 +30,7 @@ func alertEnv(t *testing.T, dir *liveFindings) (*env, func(name string, data any
 // finding is a directory entry of a finding on one device with a CVSS band and its reasons line.
 func finding(product, cve, device string, sev notify.Severity) notify.FindingInfo {
 	return notify.FindingInfo{CVE: cve, Product: product, Severity: sev, Action: "Apply updates per vendor instructions.", Devices: []string{device},
-		Reasons: "Exploited in the wild: CISA KEV (4 Mar); fix by 25 Mar 2025"}
+		Reasons: "Exploited: CISA KEV (4 Mar); fix by 25 Mar 2025"}
 }
 
 // toldOK is, per notice, how many delivered messages named it.
@@ -167,7 +167,7 @@ func TestDigestLinesCarryTheReasonsLine(t *testing.T) {
 		t.Fatalf("messages = %+v, want one digest of two lines", msgs)
 	}
 	for _, it := range msgs[0].Items {
-		if !strings.HasSuffix(it, " — Exploited in the wild: CISA KEV (4 Mar); fix by 25 Mar 2025") {
+		if !strings.HasSuffix(it, " — Exploited: CISA KEV (4 Mar); fix by 25 Mar 2025") {
 			t.Errorf("digest line %q does not carry the finding's reasons line", it)
 		}
 	}
@@ -252,14 +252,14 @@ func TestAlertsCarryTheVerificationLine(t *testing.T) {
 	dir := &liveFindings{}
 	e, pub := alertEnv(t, dir)
 	one := finding("Example Manager", "CVE-2026-123890", "manager-01", notify.Critical)
-	one.Verification = "Not confirmed yet: based on a version someone entered"
+	one.Verification = "Unconfirmed · entered version"
 	dir.at("f-1", 2, one)
 	pub(notify.EventFindingCreated, findings.CreatedEvent{FindingID: "f-1", CVE: "CVE-x", Severity: findings.SeverityHigh})
 	e.flush()
 	two := finding("Example Hypervisor", "CVE-2025-22224", "hypervisor-01", notify.High)
-	two.Verification = "Confirmed by a safe check"
+	two.Verification = "Confirmed · safe check"
 	three := finding("Example Hypervisor", "CVE-2025-22225", "hypervisor-01", notify.High)
-	three.Verification, three.Reasons = "Confirmed: the device reports this version", ""
+	three.Verification, three.Reasons = "Confirmed · device reports version", ""
 	dir.at("f-2", 2, two)
 	dir.at("f-3", 2, three)
 	for _, id := range []string{"f-2", "f-3"} {
@@ -270,11 +270,11 @@ func TestAlertsCarryTheVerificationLine(t *testing.T) {
 	if len(msgs) != 2 || len(msgs[1].Items) != 2 {
 		t.Fatalf("messages = %+v, want one single alert and one digest of two lines", msgs)
 	}
-	if !strings.HasSuffix(msgs[0].What, "Why: Exploited in the wild: CISA KEV (4 Mar); fix by 25 Mar 2025. Not confirmed yet: based on a version someone entered.") {
+	if !strings.HasSuffix(msgs[0].What, "Why: Exploited: CISA KEV (4 Mar); fix by 25 Mar 2025. Unconfirmed · entered version.") {
 		t.Errorf("single alert: %q", msgs[0].What)
 	}
-	want := []string{"CVE-2025-22224 on hypervisor-01 — Exploited in the wild: CISA KEV (4 Mar); fix by 25 Mar 2025 · Confirmed by a safe check",
-		"CVE-2025-22225 on hypervisor-01 — Exploited in the wild · Confirmed: the device reports this version"}
+	want := []string{"CVE-2025-22224 on hypervisor-01 — Exploited: CISA KEV (4 Mar); fix by 25 Mar 2025 · Confirmed · safe check",
+		"CVE-2025-22225 on hypervisor-01 — Exploited · Confirmed · device reports version"}
 	for i, w := range want {
 		if msgs[1].Items[i] != w {
 			t.Errorf("digest line %d = %q, want %q", i, msgs[1].Items[i], w)
@@ -289,8 +289,8 @@ func TestDigestLineCutKeepsTheVerificationLine(t *testing.T) {
 	e, pub := alertEnv(t, dir)
 	for i, id := range []string{"f-1", "f-2"} {
 		f := finding("Example Hypervisor", fmt.Sprintf("CVE-2025-2222%d", i), "hypervisor-cluster-node-001.datacenter-east.corp.example", notify.High)
-		f.Reasons = "Exploited in the wild: " + strings.Repeat("Rapid7, Mandiant, Google Threat Intelligence, ", 8) + "CISA KEV (4 Mar); fix by 25 Mar 2025"
-		f.Verification = "Not confirmed yet: based on a version someone entered"
+		f.Reasons = "Exploited: " + strings.Repeat("Rapid7, Mandiant, Google Threat Intelligence, ", 8) + "CISA KEV (4 Mar); fix by 25 Mar 2025"
+		f.Verification = "Unconfirmed · entered version"
 		dir.at(id, 2, f)
 		pub(notify.EventFindingCreated, findings.CreatedEvent{FindingID: id, CVE: "CVE-x", Severity: findings.SeverityHigh})
 	}
@@ -300,7 +300,7 @@ func TestDigestLineCutKeepsTheVerificationLine(t *testing.T) {
 		t.Fatalf("messages = %+v", msgs)
 	}
 	for _, it := range msgs[0].Items {
-		if !strings.HasSuffix(it, "… · Not confirmed yet: based on a version someone entered") || !strings.Contains(it, "— Exploited in the wild: Rapid7") ||
+		if !strings.HasSuffix(it, "… · Unconfirmed · entered version") || !strings.Contains(it, "— Exploited: Rapid7") ||
 			len([]rune(it)) > channel.MaxItemRunes {
 			t.Errorf("digest line %q (%d runes)", it, len([]rune(it)))
 		}

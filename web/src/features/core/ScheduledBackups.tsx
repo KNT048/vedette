@@ -2,7 +2,6 @@ import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { Notice } from '@/components/common/PageHeader'
 import { InfoLine } from '@/components/common/InfoLine'
-import { Button } from '@/components/ui/button'
 import { ScheduleEditor } from '@/components/schedule/ScheduleEditor'
 import { fmtDateTime } from '@/lib/format'
 import { useBoxBackups } from './api'
@@ -25,27 +24,14 @@ export function ScheduledBackups() {
       <ScheduleEditor ownerKey={BACKUP_SCHEDULE} name={t('data.scheduled.name')} />
       {s?.failure ? (
         <Notice tone="danger" role="alert" className="mb-0" title={t('data.scheduled.failed', { when: fmtDateTime(s.failure.at) })} info={t('data.scheduled.failedInfo')}
-          actions={<Link to={`/runs/${encodeURIComponent(s.failure.run_id)}`} className="text-accent underline-offset-4 hover:underline">{t('data.scheduled.openRun')}</Link>}>
+          actions={<Link to={`/runs/${encodeURIComponent(s.failure.run_id)}`} className="link">{t('data.scheduled.openRun')}</Link>}>
           {s.failure.reason}
         </Notice>
       ) : null}
-      {list.isSuccess ? (
-        <p className="text-meta text-muted">
-          {s?.last ? t('data.scheduled.last', { when: fmtDateTime(s.last.created_at), size: (s.last.size / 1e6).toFixed(1) }) : t('data.scheduled.none')}
-        </p>
-      ) : null}
-      <InfoLine className="text-meta" topic={t('data.scheduled.onBox')} info={t('data.scheduled.onBoxInfo')}>
-        {t('data.scheduled.onBox')}{' '}
-        <Button variant="link" size="sm" className="h-auto px-0 text-meta" onClick={toDownload}>{t('data.scheduled.offBox')}</Button>{' '}
-        {t('data.scheduled.offBoxTail')}
-      </InfoLine>
+      {/* The newest backup is the first row of the list below; here only "none yet" and where the copies stay. */}
+      {list.isSuccess && !s?.last ? <p className="text-meta text-muted">{t('data.scheduled.none')}</p> : null}
+      <InfoLine className="text-meta text-muted" topic={t('data.scheduled.onBox')} info={t('data.scheduled.onBoxInfo')}>{t('data.scheduled.onBox')}</InfoLine>
     </div>
   )
 }
 
-/** Brings the Download backup button of the Backup section into view and puts the focus on it. */
-function toDownload() {
-  const b = document.getElementById('backup-download')
-  b?.scrollIntoView?.({ block: 'center' })
-  b?.focus()
-}

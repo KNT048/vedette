@@ -95,7 +95,7 @@ func (m *runMeter) add(tokensIn, tokensOut int) {
 
 // runLimitStop is the 409 of a run the run limit stopped, after spent tokens.
 func runLimitStop(limit, spent int) error {
-	return apierr.New(http.StatusConflict, "run_limit", fmt.Sprintf("The AI did not finish: this run used %s tokens, and one run may use at most %s, so Vedette stopped it and sent nothing more. This protects against an AI call that never ends. Try a narrower request, or an administrator can raise the limit in Settings, AI assistant, Safety limits.",
+	return apierr.New(http.StatusConflict, "run_limit", fmt.Sprintf("The AI did not finish: this run used %s tokens, and one run may use at most %s, so Vedette stopped it and sent nothing more. This protects against an AI call that never ends. Try a narrower request, or an administrator can raise the limit in Settings, AI, Safety limits.",
 		number(spent), number(limit)))
 }
 
@@ -142,7 +142,7 @@ func (s *Service) checkRepeat(ctx context.Context, spec JobSpec) error {
 	if runs == limit+1 {
 		s.cfg.Log.WarnContext(ctx, "ai: a background job keeps running on the same input; refused for the rest of the day", "job", string(spec.Job), "runs", limit)
 	}
-	return apierr.New(http.StatusTooManyRequests, "repeat_limit", fmt.Sprintf("The background AI job %s already ran %d times today on exactly the same input, which looks like a loop, so Vedette stopped it for the rest of the day. Nothing was sent. An administrator can change the limit in Settings, AI assistant, Safety limits.",
+	return apierr.New(http.StatusTooManyRequests, "repeat_limit", fmt.Sprintf("The background AI job %s already ran %d times today on exactly the same input, which looks like a loop, so Vedette stopped it for the rest of the day. Nothing was sent. An administrator can change the limit in Settings, AI, Safety limits.",
 		spec.Job.Name(), limit)).With("retry_after", max(int(time.Date(now.Year(), now.Month(), now.Day()+1, 0, 0, 0, 0, s.loc).Sub(now).Seconds()), 1)) // the count starts again at local midnight
 }
 
@@ -218,7 +218,7 @@ func (s *Service) checkHourly(ctx context.Context, job Job) error {
 			return err
 		}
 	}
-	return apierr.New(http.StatusTooManyRequests, "ai_paused", fmt.Sprintf("Background AI jobs are paused: the box used %s tokens in an hour, more than the hourly limit of %s, so Vedette stopped them in case something keeps calling the AI. Questions and explanations a person asks still run. An administrator can resume them in Settings, AI assistant, Safety limits.",
+	return apierr.New(http.StatusTooManyRequests, "ai_paused", fmt.Sprintf("Background AI jobs are paused: the box used %s tokens in an hour, more than the hourly limit of %s, so Vedette stopped them in case something keeps calling the AI. Questions and explanations a person asks still run. An administrator can resume them in Settings, AI, Safety limits.",
 		number(p.Tokens), number(p.Limit))).With("retry_after", 3600)
 }
 
@@ -255,7 +255,7 @@ func (s *Service) startPause(ctx context.Context, job Job, used, limit int) (*pa
 	}
 	s.cfg.Log.WarnContext(ctx, "ai: background AI jobs paused by the hourly limit", "tokens_last_hour", used, "hourly_limit", limit)
 	if s.cfg.Alert != nil {
-		text := fmt.Sprintf("The box used %s AI tokens in the last hour, more than the hourly limit of %s, so background AI jobs (research, automatic reading, response plans) are paused in case something keeps calling the AI. Questions a person asks still run. An administrator can check the AI activity log and resume them in Settings, AI assistant, Safety limits.", number(used), number(limit))
+		text := fmt.Sprintf("The box used %s AI tokens in the last hour, more than the hourly limit of %s, so background AI jobs (research, automatic reading, response plans) are paused in case something keeps calling the AI. Questions a person asks still run. An administrator can check the AI activity log and resume them in Settings, AI, Safety limits.", number(used), number(limit))
 		if err := s.cfg.Alert(wctx, "ai-pause-"+p.At, "Background AI jobs are paused", text, true); err != nil && !errors.Is(err, ErrAlertOff) {
 			s.cfg.Log.WarnContext(ctx, "ai: could not send the alert of the pause", "error", err)
 		}

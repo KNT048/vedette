@@ -1,29 +1,32 @@
 // The CVE page: everything the box knows about one CVE, from its brief (GET /feeds/cve/{id}), for any CVE the catalogue holds.
-// The layout follows GitHub's advisories: the affected and fixed versions first, then what to do, the description and the
-// sources; the facts (severity with who scored it, weakness, EPSS, dates) and your devices on the side.
+// The header says what it is (the id, its severity, the exploited marker and the brief in one plain sentence); then the brief's
+// sections (CveBriefSections, shared with a finding): what to do with the fixed releases first, the exploit evidence, the
+// description and the references; your devices (Yes / Maybe / No) and the facts on the side.
 import { Link, useParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
+import { CircleCheck, Monitor } from 'lucide-react'
 import { PageHeader, Section } from '@/components/common/PageHeader'
-import { Breadcrumbs } from '@/components/common/Breadcrumbs'
 import { Card } from '@/components/common/Card'
+import { ActionItem, ActionList } from '@/components/common/ActionList'
 import { EmptyState, ModuleOff, QueryState } from '@/components/common/States'
-import { Chip } from '@/components/common/StatusChip'
-import { ReasonsLine, SeverityBadge, StatusBadge } from '@/components/common/status'
+import { Tag } from '@/components/common/Tag'
+import { TextLink } from '@/components/common/TextLink'
+import { SeverityChip, UrgencyMarker } from '@/components/common/status'
 import { Slot } from '@/components/common/Slot'
-import { ListRow, RowList } from '@/components/common/ListParts'
 import { fmtDate } from '@/lib/format'
 import { CVE_ID, useCve, useTierCve } from './api'
 import { ApiError } from '@/lib/api'
 import { TierCvePage, TierDevices } from './TierCvePage'
 import { YouHaveCell } from './YouHaveCell'
 import { useModuleEnabled } from '@/lib/modules'
-import { useCveOpenCount } from '@/features/findings/api'
-import { briefReasons, briefSentence, briefSources, briefStatus, fixLink, fixRows } from './brief'
-import { AffectedAll, BriefFacts, BriefRemedy, BriefSources, FixTable } from './BriefParts'
+import { useCveFindings, useCveOpenCount } from '@/features/findings/api'
+import { useFixTitle } from '@/features/findings/parts'
+import { briefSentence, briefStatus } from './brief'
+import { BriefFacts } from './BriefParts'
+import { CveBriefSections } from './CveBriefSections'
 import type { CveDetail } from './types'
 
 const yearAgo = () => new Date(Date.now() - 365 * 86_400_000).toISOString().slice(0, 10)
-const link = 'text-accent underline-offset-4 hover:underline'
 
 export default function CvePage() {
   const { t } = useTranslation('feeds')
@@ -35,23 +38,22 @@ export default function CvePage() {
   const tier = useTierCve(id, missing)
   // docs/UI.md §3: a CVE page's parent is Lookup (where any CVE is looked up), shown in every state of the page. Breadcrumbs show where
   // the page sits, not the path taken (Primer, Atlassian page header): Home and Findings link here too, the browser's Back returns there.
-  const crumbs = <Breadcrumbs items={[{ label: t('common:shell.lookup'), to: '/lookup' }]} />
   // Every state has the page's one h1: a loading, an error or a not-an-id page names the CVE asked for; the brief and the tier page name it themselves.
   const head = <PageHeader title={raw.trim().slice(0, 40) || t('common:shell.lookup')} breadcrumbs={[{ label: t('common:shell.lookup'), to: '/lookup' }]} />
   if (missing && !(tier.error instanceof ApiError && tier.error.code === 'not_in_data')) {
     return (
       <>
-        {tier.data ? crumbs : head}
+        {tier.data ? null : head}
         <QueryState query={tier}>{(v) => <TierCvePage v={v} />}</QueryState>
       </>
     )
   }
   return (
     <>
-      {CVE_ID.test(id) && cve.data ? crumbs : head}
-      {!CVE_ID.test(id) ? <EmptyState title={t('cve.notAnId', { id: raw.trim().slice(0, 80) })}>{t('cve.notAnIdBody')}<p className="mt-2"><Link to={`/lookup?q=${encodeURIComponent(raw.trim().slice(0, 200))}`} className={link}>{t('cve.tryLookup')}</Link></p></EmptyState> : null}
+      {CVE_ID.test(id) && cve.data ? null : head}
+      {!CVE_ID.test(id) ? <EmptyState title={t('cve.notAnId', { id: raw.trim().slice(0, 80) })}>{t('cve.notAnIdBody')}<p className="mt-2"><Link to={`/lookup?q=${encodeURIComponent(raw.trim().slice(0, 200))}`} className="link">{t('cve.tryLookup')}</Link></p></EmptyState> : null}
       {CVE_ID.test(id) ? <QueryState query={cve}>{(b) => <Brief b={b} />}</QueryState> : null}
-      {CVE_ID.test(id) && cve.error ? <p className="mt-4 text-sm"><Link to={`/lookup?q=${encodeURIComponent(id)}`} className={link}>{t('cve.tryLookup')}</Link></p> : null}
+      {CVE_ID.test(id) && cve.error ? <p className="mt-4 text-sm"><Link to={`/lookup?q=${encodeURIComponent(id)}`} className="link">{t('cve.tryLookup')}</Link></p> : null}
     </>
   )
 }
@@ -59,63 +61,39 @@ export default function CvePage() {
 function Brief({ b }: { b: CveDetail }) {
   const { t } = useTranslation('feeds')
   const k = b.lists[0]
-  const advisory = fixLink(b)
   const status = briefStatus(b)
+  const ransomware = b.lists.some((l) => l.ransomware)
   // an old CVE: a device that matches by name only is listed but is no finding; said beside the list, only when it lists devices
   const old = !!k && !!b.matched?.length && !!b.published && b.published < yearAgo()
-  const product = b.display ?? b.products[0] ?? t('brief.theProduct')
+  // the reader's devices that have this CVE open, each with its own fix: What to do leads with them
+  const findingsOn = useModuleEnabled('findings') === true
+  const { hits } = useCveFindings(b.cve, findingsOn)
+  const title = useFixTitle()
+  const yours = [...new Map(hits.map((h) => [`${h.device.id}\n${h.block.fix.key}`, { id: h.finding.id, device: h.device.name, fix: title(h.block.fix, h.block.software) }])).values()]
   return (
     <>
-      <PageHeader title={b.cve} stories={['S-FEED-1', 'S-FEED-3']}
-        meta={<span className="flex flex-wrap items-center gap-2">
-          {status ? <StatusBadge code={status} /> : null}
-          <SeverityBadge severity={b.cvss ? { band: b.cvss.severity, score: b.cvss.score, version: b.cvss.version, vector: b.cvss.vector } : null} />
-          {k?.ransomware ? <Chip tone="danger">{t('cve.ransomware')}</Chip> : null}
-          {k ? <span className="text-meta text-muted">{t('cve.inKev', { date: fmtDate(k.date_added) })}</span> : null}
-        </span>} />
-      <div className="mb-6 grid max-w-[72ch] gap-1.5">
-        <p className="text-base leading-relaxed" data-testid="cve-sentence">{briefSentence(t, b)}</p>
-        <ReasonsLine urgency={{ reasons: briefReasons(b), internet: null }} />
-      </div>
-      <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_380px]">
-        <div>
-          <Section id="affected" title={t('brief.affected.title')}>
-            <div className="grid gap-3">
-              {fixRows(b).length ? <FixTable b={b} /> : (
-                <p className="text-sm">{t('brief.affected.noFix')}</p>
-              )}
-              <AffectedAll b={b} />
-            </div>
-          </Section>
-          <Section id="todo" title={t('brief.todo.title')}>
-            <ol className="grid max-w-[72ch] list-decimal gap-1.5 pl-5 text-sm">
-              <li>{advisory ? <>{t('brief.todo.fix')} <a href={advisory} target="_blank" rel="noopener noreferrer" className={link}>{t('brief.advisory')}</a></> : t('brief.todo.search', { product, cve: b.cve })}</li>
-              <BriefRemedy b={b} />
-              {b.lists.map((l) => (
-                <li key={l.source}><span className="font-medium">{t('brief.todo.required', { source: l.source_name })}</span> <span lang="en">{l.required_action}</span>{l.due_date ? ` ${t('brief.todo.due', { date: fmtDate(l.due_date) })}` : ''}</li>
-              ))}
-            </ol>
-          </Section>
-          {b.description || k ? (
-            <Section id="description" title={t('cve.description')}>
-              {b.title ? <p lang="en" className="mb-2 max-w-[72ch] text-sm font-medium">{b.title}</p> : null}
-              <p lang="en" className="max-w-[72ch] text-base leading-relaxed">{b.description || k?.description}</p>
-            </Section>
-          ) : null}
-          {briefSources(b).length ? (
-            <Section id="sources" title={t('brief.sources')}>
-              <BriefSources b={b} />
-            </Section>
-          ) : null}
-          <Slot name="cve.panels" props={{ cve: b.cve }} />
-        </div>
-        <aside aria-label={t('cve.matched')} className="grid content-start gap-2">
-          <Section title={t('cve.matched')} stories={['S-FEED-1', 'S-TIER-4']}
+      <PageHeader title={b.cve} breadcrumbs={[{ label: t('common:shell.lookup'), to: '/lookup' }]} stories={['S-FEED-1', 'S-FEED-3']}
+        titleAction={<SeverityChip className="ml-2.5 self-center" detail severity={b.cvss ? { band: b.cvss.severity, score: b.cvss.score, version: b.cvss.version, vector: b.cvss.vector } : null} />}
+        lead={status || ransomware ? <>
+          {status ? <UrgencyMarker status={status} /> : null}
+          {ransomware ? <Tag tone="danger">{t('cve.ransomware')}</Tag> : null}
+        </> : undefined}
+        summary={<p className="max-w-[72ch] text-base leading-relaxed text-ink" data-testid="cve-sentence">{briefSentence(t, b)}</p>} />
+      {/* Your devices answers "do I have it?" first on a narrow screen; on a wide one it heads the side column, the facts under it */}
+      <div className="grid gap-x-10 xl:grid-cols-[minmax(0,1fr)_360px] xl:grid-rows-[auto_1fr]">
+        <aside aria-label={t('cve.matched')} className="min-w-0 xl:col-start-2 xl:row-start-1">
+          <Section id="devices" title={t('cve.matched')} stories={['S-FEED-1', 'S-TIER-4']}
             info={old ? <><p>{t('cve.oldNote', { date: fmtDate(b.published) })}</p><p>{t('cve.oldNoteInfo')}</p></> : undefined}>
             {k ? <Devices b={b} /> : <TierDevices cve={b.cve} />}
           </Section>
-          <Section title={t('cve.facts')}>
-            <Card><BriefFacts b={b} product /></Card>
+        </aside>
+        <div className="min-w-0 xl:col-start-1 xl:row-span-2 xl:row-start-1">
+          <CveBriefSections b={b} yours={yours} />
+          <Slot name="cve.panels" props={{ cve: b.cve }} />
+        </div>
+        <aside aria-label={t('cve.facts')} className="min-w-0 xl:col-start-2 xl:row-start-2">
+          <Section id="facts" title={t('cve.facts')}>
+            <Card><BriefFacts b={b} severity={false} /></Card>
           </Section>
         </aside>
       </div>
@@ -123,27 +101,35 @@ function Brief({ b }: { b: CveDetail }) {
   )
 }
 
-/** The devices whose product matches the exploited-list entry, and the way to their open findings. */
+/** The devices whose product matches the exploited-list entry, each with Vedette's answer (Yes / Maybe), and the way to their open
+ *  findings; when none matches, the plain No and how to add one. */
 function Devices({ b }: { b: CveDetail }) {
   const { t } = useTranslation('feeds')
   // "See findings" only when this CVE has open findings (a matched device may not be a finding, or all are closed)
   const findingsOn = useModuleEnabled('findings') === true
   const openFindings = useCveOpenCount(b.cve, findingsOn) ?? 0
+  if (b.matched === null) return <ModuleOff module="inventory" />
   return (
-    <>
-      {b.matched === null ? <ModuleOff module="inventory" /> : b.matched.length === 0 && b.not_affected ? (
+    <div className="grid gap-3">
+      {b.matched.length === 0 && b.not_affected ? (
         <p className="text-sm text-muted">{t('cve.notAffected', { count: b.not_affected })}</p>
       ) : b.matched.length === 0 ? (
-        <EmptyState title={t('cve.matchedNone')}>{t('cve.matchedNoneBody')}</EmptyState>
+        <div className="grid gap-0.5 rounded-lg border border-rule bg-surface px-3.5 py-3 text-sm">
+          <p className="flex items-center gap-2 font-medium text-ink"><CircleCheck aria-hidden className="size-4 text-ok" />{t('cve.matchedNone')}</p>
+          <p className="pl-6 text-meta text-muted">{t('cve.matchedNoneBody')} <TextLink to="/devices">{t('cve.toDevices')}</TextLink></p>
+        </div>
       ) : (
-        <Card flush><RowList flush label={t('cve.matched')}>
+        <ActionList label={t('cve.matched')}>
           {b.matched.map((m) => (
-            <ListRow key={m.id} title={m.hostname ?? m.display} to={`/devices/${m.id}`} sub={m.ip} actions={<YouHaveCell value={m.how} />} />
+            <ActionItem key={m.id} icon={Monitor} to={`/devices/${encodeURIComponent(m.id)}`} note={<YouHaveCell value={m.how} tip={false} />}
+              sub={<><code className="font-mono text-caption">{m.ip}</code>{m.how === 'maybe' ? <span className="block">{t('youHave.maybeHint')}</span> : null}</>}>
+              <span className="font-medium">{m.hostname ?? m.display}</span>
+            </ActionItem>
           ))}
-        </RowList></Card>
+        </ActionList>
       )}
-      {b.matched?.length && b.not_affected ? <p className="mt-2 text-meta text-muted">{t('cve.notAffected', { count: b.not_affected })}</p> : null}
-      {openFindings > 0 ? <Link to={`/findings?cve=${b.cve}`} className={`mt-3 inline-block text-sm ${link}`}>{t('cve.toFindings', { count: openFindings })}</Link> : null}
-    </>
+      {b.matched.length && b.not_affected ? <p className="text-meta text-muted">{t('cve.notAffected', { count: b.not_affected })}</p> : null}
+      {openFindings > 0 ? <TextLink to={`/findings?cve=${b.cve}`} className="w-fit text-sm">{t('cve.toFindings', { count: openFindings })}</TextLink> : null}
+    </div>
   )
 }

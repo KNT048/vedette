@@ -23,6 +23,6 @@ export const feature: Feature = {
     { path: 'settings/channels/history', lazy: () => import('./HistoryPage').then((m) => ({ Component: m.default })) },
   ],
   nav: [{ to: '/incidents', label: 'common:shell.incidents', icon: Bell, module: 'notify', group: 'pinned', order: 30 }],
-  settings: [{ id: 'channels', label: 'common:shell.channels', module: 'notify', minRole: 'admin', order: 30, element: <ChannelsSettings /> }],
+  settings: [{ id: 'channels', label: 'common:shell.channels', group: 'alerts', module: 'notify', minRole: 'admin', order: 10, element: <ChannelsSettings /> }],
   slots: { 'finding.panels': wrap(FindingNotices) },
 }

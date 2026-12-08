@@ -1,13 +1,13 @@
+import { useNavigate } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { CornerDownRight } from 'lucide-react'
 import { PageHeader, Section } from '@/components/common/PageHeader'
-import { KpiStrip, PageTabs } from '@/components/common/PageFrame'
+import { PageTabs } from '@/components/common/PageFrame'
 import { EmptyState, QueryState, RequireModule } from '@/components/common/States'
 import { Chip } from '@/components/common/StatusChip'
 import { DataTable, type ColumnDef } from '@/components/common/DataTable'
-import { InfoTip } from '@/components/common/InfoTip'
 import { DependencyLink } from '@/components/common/DependencyLink'
-import { fmtRelative } from '@/lib/format'
+import { fmtDateTime, fmtNumber, fmtRelative } from '@/lib/format'
 import { AnchorRedirect, ScrollToHash } from './anchors'
 import { BoxIpPanel } from './BoxIpPanel'
 import { GreenboneSetting } from './GreenbonePanel'
@@ -36,38 +36,41 @@ function ExposureView() {
   const services = sum((n) => n.counts.services)
   const waiting = items?.filter((n) => n.enabled && !proven(n)).length ?? 0
   const scanned = items?.some((n) => n.last_scan) ?? false
-  // The first sentence says what is open, then what waits on a person, then that nothing was found.
+  // One line under the title: the four figures (targets, open services, open issues, last scan), then what waits on a person, or that
+  // nothing was found. It replaces the four KPI cards: four numbers read better in one line than in four boxes.
+  const last = items?.map((n) => n.last_scan?.started_at).filter((x): x is string => !!x).sort().at(-1)
+  const fig = (n: number, label: string, hot = false) => <span className="whitespace-nowrap"><strong className={hot ? 'font-semibold text-ink tabular-nums' : 'font-medium text-ink tabular-nums'}>{fmtNumber(n)}</strong> {label}</span>
+  const dot = <span aria-hidden className="text-faint">·</span>
   const status = !items ? null
     : items.length === 0 ? t('title.none')
-    // An open issue or service is a figure of the KPI strip under the header; the header does not say it twice.
-    : issues > 0 || services > 0 ? null
-    : waiting > 0 ? t('title.pending', { count: waiting })
-    : scanned ? t('title.clean') : t('title.ready', { count: items.length })
+    // one target: its row already says all of it, word for word
+    : items.length === 1 ? null
+    : (
+      <span className="flex flex-wrap items-center gap-x-2 gap-y-1" data-testid="exposure-summary">
+        {fig(items.length, t('kpi.targets', { count: items.length }))}{dot}
+        {fig(services, t('kpi.services', { count: services }))}{dot}
+        {fig(issues, t('kpi.issues', { count: issues }), issues > 0)}{dot}
+        <span className="whitespace-nowrap">{last ? <span title={fmtDateTime(last)}>{t('summary.lastScan', { when: fmtRelative(last) })}</span> : t('summary.neverScanned')}</span>
+        {waiting > 0 ? <>{dot}<span className="text-warn">{t('title.pending', { count: waiting })}</span></> : issues === 0 && services === 0 && scanned ? <>{dot}<span>{t('title.clean')}</span></> : null}
+      </span>
+    )
   return (
     <>
-      <PageHeader title={t('common:shell.exposure')} stories={['S-EXP-1']} info={<p>{t('rule')}</p>}
-        meta={status} />
+      <PageHeader title={t('common:shell.exposure')} stories={['S-EXP-1']} info={<><p>{t('rule')}</p><p>{t('tree.description')}</p><p>{t('tree.descriptionInfo')}</p></>}
+        summary={status} actions={items ? <AddTargetDialog items={items} /> : null} />
       <AnchorRedirect map={ANCHOR_TAB} />
       <QueryState query={q}>
         {(d) => {
-          const last = d.items.map((n) => n.last_scan?.started_at).filter((x): x is string => !!x).sort().at(-1)
-          const kpis = d.items.length > 0 ? [
-            { value: d.items.length, label: t('kpi.targets', { count: d.items.length }), to: '?tab=targets' },
-            { value: services, label: t('kpi.services', { count: services }), to: '?tab=targets' },
-            { value: issues, label: t('kpi.issues', { count: issues }), to: '?tab=targets' },
-            { value: last ? fmtRelative(last) : t('kpi.never'), label: t('kpi.scan'), to: '?tab=targets' },
-          ] : []
           return (
             <>
               <ScrollToHash />
-              {kpis.length ? <KpiStrip label={t('kpi.label')} items={kpis} /> : null}
               <PageTabs label={t('tabs.label')} tabs={[
                 { id: 'targets', label: t('tabs.targets'), panel: <TargetTree items={d.items} /> },
                 { id: 'settings', label: t('tabs.settings'), panel: <>
                   <BoxIpPanel settings={d.box_ip} ignored={d.ignored} />
                   <GreenboneSetting />
                   <Section id="scan-settings" title={t('settings.scanTitle')} description={t('settings.scanDescription')}>
-                    <DependencyLink reason={t('settings.scanReason')} to="/settings/scanning" label={t('settings.scanLink')} />
+                    <DependencyLink reason={t('settings.scanReason')} to="/scans" label={t('settings.scanLink')} />
                   </Section>
                 </> },
               ]} />
@@ -105,6 +108,7 @@ function NodeName({ n, depth, parent }: { n: TargetNode; depth: number; parent?:
  */
 function TargetTree({ items }: { items: TargetNode[] }) {
   const { t } = useTranslation('exposure')
+  const navigate = useNavigate()
   const depth = depths(items)
   const byId = new Map(items.map((n) => [n.id, n]))
   const parentOf = (n: TargetNode) => (n.parent_id ? byId.get(n.parent_id)?.value : undefined)
@@ -118,8 +122,7 @@ function TargetTree({ items }: { items: TargetNode[] }) {
   return (
     <section id="targets" aria-label={t('tree.title')}>
       <DataTable urlKey="exposure-tree" caption={t('tree.caption')} data={items} columns={columns} pageSize={50}
-        actions={<AddTargetDialog items={items} />}
-        summary={items.length ? <>{t('tree.summary', { count: items.length })}<InfoTip topic={t('tree.title')}><p>{t('tree.description')}</p><p>{t('tree.descriptionInfo')}</p></InfoTip></> : null}
+        onRowClick={(n) => void navigate(`/exposure/${encodeURIComponent(n.id)}`)}
         mobileRow={(n) => (
           <div className="grid gap-1.5">
             <NodeName n={n} depth={depth.get(n.id) ?? 0} parent={parentOf(n)} />

@@ -225,13 +225,13 @@ tabs: [tabs](https://m3.material.io/components/tabs/guidelines)). At most 6 tabs
   (on/off, linked, sent). It never shows a finding's status, a severity, how a match is verified or how a finding was handled:
   those have one component each in `components/common/status`, and `web/src/test/statusGuard.test.ts` fails on any other chip
   of them (a named exception says why it stays).
-- **Status** (`StatusBadge`): one badge per finding status and device badge, most urgent first: Under attack here (the only
-  filled one, `danger`), Exploited in the wild (`danger` soft), Public exploit available (`warn` with a full border), Critical on
-  an edge device (`warn` outline), Update recommended (`warn` soft), Patched (`ok` soft), Mitigated (`ok` outline), Risk accepted
+- **Status** (`StatusBadge`): one badge per finding status and device badge, most urgent first: Active attack (the only
+  filled one, `danger`), Exploited (`danger` soft), Public exploit (`warn` with a full border), Critical on edge (`warn`
+  outline), No known exploit (`warn` soft), Patched (`ok` soft), Mitigated (`ok` outline), Risk accepted
   until a day, Not relevant, False positive (`off`), Needs your input (`accent`). Each has its own icon, so colour is never
   alone; its meaning is the hover text. With a count it is a device's badge ("2 exploited") and a link to that device's findings.
 - **Reasons** (`ReasonsLine`): under the badge, every urgency layer that applies with its sources, date and link
-  ("Exploited in the wild: Rapid7 (19 Nov); not yet in CISA KEV · Public exploit available: GitHub, 244 stars (18 Nov)").
+  ("Exploited: Rapid7 (19 Nov); not yet in CISA KEV · Public exploit: GitHub, 244 stars (18 Nov)").
 - **Verification** (`VerificationLine`): a second line, never a second chip: "Confirmed by a safe check", "Confirmed: the
   device reports this version", "Confirmed by <user>", "Not confirmed yet: based on a scan banner".
 - **Handling** (`HandledLine`): who and how, from stored fields: "Patched by Vedette: version moved 6.24 → 7.23 (18 Nov)".
@@ -365,6 +365,6 @@ keywords; opacity-modified tokens and hand-drawn boxes are review-only, as said 
 
 1. **Incidents always visible** in the pinned block (§2).
 2. **Settings is one entry at the foot** of the sidebar; its sections keep their own menu.
-3. **Severity: a level meter inside the existing four tones** (§7); only "Under attack here" is filled.
+3. **Severity: a level meter inside the existing four tones** (§7); only "Active attack" is filled.
 
 No open questions remain for this standard; new ones go to the issue of the page that raises them.

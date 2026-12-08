@@ -13,15 +13,15 @@ vi.setConfig({ testTimeout: 20_000 })
 const T = { timeout: 5000 }
 const range = () => screen.getAllByRole('status').map((s) => s.textContent ?? '').find((x) => /^\d+–\d+ of \d+/.test(x)) ?? ''
 
-describe('Settings › Scanning › Runs', () => {
+describe('Scans › Runs', () => {
   it('lists every engine\'s runs with their state and reason; a state filter asks the box and the run opens its page', async () => {
     const asked: string[] = []
     server.events.on('request:start', ({ request }) => { const u = new URL(request.url); if (u.pathname === '/api/v1/runs') asked.push(u.search) })
     const user = userEvent.setup()
-    renderApp('/settings/scanning?tab=runs')
+    renderApp('/scans?tab=runs')
     const table = await screen.findByRole('table', { name: 'Runs of every engine' }, T)
     const sweep = within(table).getByRole('link', { name: 'LAN sweep of 192.0.2.0/24, 10.20.0.0/16' })
-    expect(sweep).toHaveAttribute('href', '/runs/run-m1?from=settings')
+    expect(sweep).toHaveAttribute('href', '/runs/run-m1?from=scans')
     // each row reads as the box's own line of words
     expect(within(table).getByText('Waiting for the scan window (opens 23:00); 6,528 of 65,792 addresses')).toBeInTheDocument()
     expect(within(table).getByText('Stopped: Vedette restarted')).toBeInTheDocument()
@@ -32,7 +32,7 @@ describe('Settings › Scanning › Runs', () => {
     await user.selectOptions(screen.getByRole('combobox', { name: 'State' }), 'queued')
     await waitFor(() => expect(asked.at(-1)).toBe('?status=queued&limit=25'), T)
     await waitFor(() => expect(within(screen.getByRole('table', { name: 'Runs of every engine' })).queryByRole('link', { name: /LAN sweep/ })).toBeNull(), T)
-    expect(within(screen.getByRole('table', { name: 'Runs of every engine' })).getByRole('link', { name: 'Check WEB01' })).toHaveAttribute('href', '/runs/run-m3?from=settings')
+    expect(within(screen.getByRole('table', { name: 'Runs of every engine' })).getByRole('link', { name: 'Check WEB01' })).toHaveAttribute('href', '/runs/run-m3?from=scans')
     server.events.removeAllListeners()
   })
 
@@ -40,11 +40,10 @@ describe('Settings › Scanning › Runs', () => {
     const asked: string[] = []
     server.events.on('request:start', ({ request }) => { const u = new URL(request.url); if (u.pathname === '/api/v1/runs') asked.push(u.search) })
     const user = userEvent.setup()
-    renderApp('/settings/scanning?tab=runs')
+    renderApp('/scans?tab=runs')
     await screen.findByRole('table', { name: 'Runs of every engine' }, T)
-    const pick = screen.getByRole('combobox', { name: 'Device' })
-    await waitFor(() => expect(within(pick).getByRole('option', { name: /NAS-PHOTOS/ })).toBeInTheDocument(), T)
-    await user.selectOptions(pick, within(pick).getByRole('option', { name: /NAS-PHOTOS/ }))
+    await user.click(screen.getByRole('combobox', { name: 'Device' }))
+    await user.click(await screen.findByRole('option', { name: /NAS-PHOTOS/ }, T))
     await waitFor(() => expect(asked.at(-1)).toBe('?subject_kind=device&subject_id=a-nas02&limit=25'), T)
     const table = screen.getByRole('table', { name: 'Runs of every engine' })
     await waitFor(() => expect(within(table).queryByRole('link', { name: 'Check WEB01' })).toBeNull(), T)
@@ -54,7 +53,7 @@ describe('Settings › Scanning › Runs', () => {
 
   it('runs are listed by when they started: a run queued early that started late comes first', async () => {
     runsStore.update((l) => [...l, { ...l[3]!, id: 'run-late', title: 'Queued early, started late', status: 'done', queued_at: '2020-01-01T00:00:00.000Z', started_at: '2099-01-01T00:00:00.000Z', ended_at: '2099-01-01T00:01:00.000Z' }])
-    renderApp('/settings/scanning?tab=runs')
+    renderApp('/scans?tab=runs')
     const table = await screen.findByRole('table', { name: 'Runs of every engine' }, T)
     expect(within(table).getAllByRole('link')[0]).toHaveTextContent('Queued early, started late')
   })
@@ -62,7 +61,7 @@ describe('Settings › Scanning › Runs', () => {
   it('a list on page 2 stays on page 2 while it is read again', async () => {
     runsPoll.waitingMs = 200
     runsStore.update((l) => [...l, ...Array.from({ length: 40 }, (_, i) => ({ ...l[3]!, id: `run-x${i}`, title: `Vulnerability checks ${i}`, queued_at: new Date(Date.UTC(2026, 10, 1, 0, i)).toISOString() }))])
-    renderApp('/settings/scanning?tab=runs&runs.page=2')
+    renderApp('/scans?tab=runs&runs.page=2')
     await screen.findByRole('table', { name: 'Runs of every engine' }, T)
     await waitFor(() => expect(range()).toMatch(/^26–\d+ of \d+/), T)
     const first = range()
@@ -81,7 +80,7 @@ describe('/runs/<id>: one run', () => {
     expect(screen.getByText('About 9 more nights at 50 packets/s')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'NAS-PHOTOS' })).toHaveAttribute('href', '/devices/a-nas02')
     expect(screen.getByText('10.20.3.17').closest('a')).toBeNull() // an address no device has yet is not a link
-    expect(screen.getByRole('link', { name: 'Runs' })).toHaveAttribute('href', '/settings/scanning?tab=runs')
+    expect(screen.getByRole('link', { name: 'Runs' })).toHaveAttribute('href', '/scans?tab=runs')
     await user.click(screen.getByRole('button', { name: 'Start now' })) // a waiting run has not stopped: Start now, not Resume
     await waitFor(() => expect(runsStore.get().find((r) => r.id === 'run-m1')!.status).toBe('queued'), T)
     expect(auditStore.get().some((a) => a.action === 'scanning.run_resume' && a.target === 'run-m1')).toBe(true)
@@ -135,12 +134,12 @@ describe('/runs/<id>: one run', () => {
   it('a domain scan that reused an address\'s own deep scan links that run', async () => {
     renderApp('/runs/run-m9')
     expect(await screen.findByRole('link', { name: 'Deep scan of 203.0.113.10 at 09:20' }, T)).toHaveAttribute('href', '/runs/run-m5')
-    expect(screen.getByText('its address results were reused by this scan')).toBeInTheDocument()
+    expect(screen.getByText('Reused')).toBeInTheDocument()
   })
 
   it('a run that is not kept says so and leads to every run', async () => {
     renderApp('/runs/run-nope')
     expect(await screen.findByText('This run is not kept: it does not exist, or it ended more than 400 days ago.', {}, T)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'See every run' })).toHaveAttribute('href', '/settings/scanning?tab=runs')
+    expect(screen.getByRole('link', { name: 'See every run' })).toHaveAttribute('href', '/scans?tab=runs')
   })
 })

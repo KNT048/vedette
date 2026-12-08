@@ -12,13 +12,13 @@ import { renderApp } from '@/test/render'
 import { sessionStore } from '@/mocks/stores'
 import AiSettings from './AiSettings'
 
-const FORM = 'Research CVEs Vedette cannot decide'
+const FORM = 'Check with AI'
 async function settings(userId = 'u-admin') {
   sessionStore.set({ userId })
   const qc = makeQueryClient()
-  render(<QueryClientProvider client={qc}><MemoryRouter><AiSettings /></MemoryRouter><Toaster /></QueryClientProvider>)
+  render(<QueryClientProvider client={qc}><MemoryRouter initialEntries={['/settings/ai?tab=research']}><AiSettings /></MemoryRouter><Toaster /></QueryClientProvider>)
   await waitFor(() => expect(qc.getQueryData(['me'])).toBeTruthy())
-  return screen.findByRole('form', { name: FORM })
+  return screen.findByRole('form', { name: FORM }, { timeout: 5000 })
 }
 const captured = () => {
   const bodies: Record<string, unknown>[] = []
@@ -35,26 +35,26 @@ describe('ai: research settings', () => {
     expect(within(form).getByRole('radio', { name: /Balanced/ })).toBeChecked()
     const bodies = captured()
     await userEvent.click(within(form).getByRole('radio', { name: /Thorough/ }))
-    await userEvent.click(within(form).getByRole('button', { name: 'Save' }))
+    await userEvent.click(within(form).getByRole('button', { name: 'Save changes' }))
     await waitFor(() => expect(bodies).toHaveLength(1))
     expect(bodies[0]).toMatchObject({ research_mode: 'thorough', research_share: 50, daily_reads: 300 })
   })
 
   it('keeps CVEs older than 24 months on the box\'s own data by default, saves the switch as research_old_box_only, and is read-only for a viewer', async () => {
     const form = await settings()
-    const old = within(form).getByRole('switch', { name: "Research CVEs older than 24 months from Vedette's own data only" })
+    const old = within(form).getByRole('switch', { name: "Check CVEs older than 24 months with Vedette's own data only" })
     expect(old).toBeChecked()
     expect(within(form).getByText('No web search or page fetch for CVEs published over 24 months ago.')).toBeInTheDocument()
     const bodies = captured()
     await userEvent.click(old)
-    await userEvent.click(within(form).getByRole('button', { name: 'Save' }))
+    await userEvent.click(within(form).getByRole('button', { name: 'Save changes' }))
     await waitFor(() => expect(bodies).toHaveLength(1))
     expect(bodies[0]).toMatchObject({ research_old_box_only: false })
   })
 
   it('shows the old-CVE switch to a viewer without letting them change it', async () => {
     const form = await settings('u-view')
-    const old = within(form).getByRole('switch', { name: "Research CVEs older than 24 months from Vedette's own data only" })
+    const old = within(form).getByRole('switch', { name: "Check CVEs older than 24 months with Vedette's own data only" })
     expect(old).toBeChecked()
     expect(old).toBeDisabled()
   })
@@ -65,14 +65,14 @@ describe('ai: research settings', () => {
     const share = within(form).getByLabelText('Share of the monthly token budget')
     await userEvent.clear(share)
     await userEvent.type(share, '101')
-    await userEvent.click(within(form).getByRole('button', { name: 'Save' }))
+    await userEvent.click(within(form).getByRole('button', { name: 'Save changes' }))
     expect(await within(form).findByText('The share must be a whole number from 1 to 100.')).toBeInTheDocument()
     await userEvent.clear(share)
     await userEvent.type(share, '40')
-    const daily = within(form).getByLabelText('Research calls a day')
+    const daily = within(form).getByLabelText('AI calls a day')
     await userEvent.clear(daily)
     await userEvent.type(daily, '5001')
-    await userEvent.click(within(form).getByRole('button', { name: 'Save' }))
+    await userEvent.click(within(form).getByRole('button', { name: 'Save changes' }))
     expect(await within(form).findByText('The number must be a whole number from 1 to 5,000.')).toBeInTheDocument()
     expect(bodies).toHaveLength(0)
   })
@@ -114,7 +114,7 @@ describe('ai: research panel on the CVE page', () => {
   it('shows the verdict, the checked quote with its source link, the model, tokens, the inferred label, and the steps behind one click', async () => {
     server.use(http.get('*/api/v1/findings/possible', () => HttpResponse.json({ items: [ROW, { ...ROW, id: 'q2' }], total: 2, counts: {} })))
     renderApp('/cve/CVE-2022-27593')
-    const panel = (await screen.findByRole('heading', { name: 'AI research' }, { timeout: 5000 })).closest('section')!
+    const panel = (await screen.findByRole('heading', { name: 'Check with AI' }, { timeout: 5000 })).closest('section')!
     expect(within(panel).getByText('Release line 5.0')).toBeInTheDocument()
     expect(within(panel).getByText('2 devices on this line')).toBeInTheDocument()
     expect(within(panel).getByText('Affected')).toBeInTheDocument()
@@ -125,7 +125,7 @@ describe('ai: research panel on the CVE page', () => {
     expect(within(panel).getByText('Inferred: from a product that shares its code, not stated for this one')).toBeInTheDocument()
     expect(within(panel).getByText(/sample-strong · 61,000 tokens/)).toBeInTheDocument()
     await userEvent.click(within(panel).getByText('How it decided'))
-    expect(within(panel).getByText('1. Quick: unsure')).toBeInTheDocument()
+    expect(within(panel).getByText('1. Fast: unsure')).toBeInTheDocument()
     expect(within(panel).getByText('2. Strong: affected')).toBeInTheDocument()
     expect(panel.textContent).not.toMatch(/[$€£¥₫]/)
   })
@@ -153,7 +153,7 @@ describe('ai: research verdict in customer words', () => {
     past.check.reading.status = 'fixed'
     server.use(http.get('*/api/v1/findings/possible', () => HttpResponse.json({ items: [past], total: 1, counts: {} })))
     renderApp('/cve/CVE-2022-27593')
-    const panel = (await screen.findByRole('heading', { name: 'AI research' }, { timeout: 5000 })).closest('section')!
+    const panel = (await screen.findByRole('heading', { name: 'Check with AI' }, { timeout: 5000 })).closest('section')!
     expect(within(panel).getByText('Not affected')).toBeInTheDocument()
     expect(within(panel).getByText('Already fixed in 5.0.1.2345')).toBeInTheDocument()
     expect(within(panel).queryByText('Fixed')).not.toBeInTheDocument()
@@ -163,8 +163,8 @@ describe('ai: research verdict in customer words', () => {
 describe('ai: research tokens per day', () => {
   it('the usage tab lists the research tokens of the last 14 days', async () => {
     renderApp('/assistant?tab=usage')
-    const list = await screen.findByRole('list', { name: 'Tokens the research of CVEs used on each of the last 14 days' }, { timeout: 5000 })
+    const list = await screen.findByRole('list', { name: 'Tokens Check with AI used on each of the last 14 days' }, { timeout: 5000 })
     expect(within(list).getAllByRole('listitem')).toHaveLength(14)
-    expect(screen.getByText('Research tokens per day')).toBeInTheDocument()
+    expect(screen.getByText('Check with AI: tokens per day')).toBeInTheDocument()
   })
 })

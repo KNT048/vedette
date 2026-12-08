@@ -13,41 +13,45 @@ import { useFixTitle } from './parts'
 import type { Fix } from './types'
 
 const T = { timeout: 5000 }
-/** Findings are collapsed until clicked: opens every closed toggle inside `root`. */
-async function expandAll(root: HTMLElement = document.body) {
-  for (const b of within(root).queryAllByRole('button').filter((x) => x.getAttribute('aria-expanded') === 'false')) await userEvent.click(b)
-}
 
 describe('a finding reads the same in every list', () => {
-  it('By device: each CVE row says its reasons and how Vedette knows, under its badge, as the finding page does', async () => {
+  it('Open: each CVE row says the source and day of its urgency; its drawer says every reason and how Vedette knows, as the finding page does', async () => {
     const r = records.get().find((x) => x.state === 'open' && x.reasons.some((y) => y.source === 'cisa-kev'))!
-    renderApp('/findings?tab=device')
-    await screen.findAllByRole('article', undefined, T)
-    // the open findings only: the possible findings after them are rows of another list
-    const link = await waitFor(async () => { for (const a of screen.getAllByRole('article').filter((x) => !x.closest('#possible'))) await expandAll(a); return screen.getByRole('link', { name: r.cve }) }, T)
-    const row = link.closest('li')!
-    const lines = within(row).getByTestId('finding-status')
-    expect(within(lines).getByTestId('reasons-line')).toHaveTextContent(/^Exploited in the wild: .*CISA KEV.* \(\d{1,2} [A-Z][a-z]{2} \d{4}\)/)
-    expect(lines).toHaveTextContent(/Confirmed|Not confirmed yet/)
+    renderApp(`/findings?group=device&q=${r.cve}`)
+    const table = await screen.findByRole('region', { name: 'Open findings by device' }, T)
+    // devices and fixes start closed: open the device, then its fixes
+    await userEvent.click(await within(table).findByRole('button', { name: /^Show or hide the findings of /, expanded: false }, T))
+    for (const b of within(table).queryAllByRole('button', { expanded: false }).filter((x) => !x.hasAttribute('aria-haspopup'))) await userEvent.click(b)
+    const row = await within(table).findByRole('button', { name: new RegExp(r.cve) }, T)
+    expect(row).toHaveTextContent(/CISA KEV/)
+    await userEvent.click(row)
+    const drawer = await screen.findByRole('dialog', { name: new RegExp(`^${r.cve}`) }, T)
+    expect(await within(drawer).findByTestId('why-timeline', {}, T)).toHaveTextContent(/Exploited, says CISA KEV/)
+    expect(drawer).toHaveTextContent(/Confirmed|Unconfirmed/)
   })
 
-  it('Home: the badge of a Fix first block carries its cause\'s reasons and confirmation lines', async () => {
+  it('Home: the first fix says its cause\'s status and why now; each CVE of the next fixes says its evidence', async () => {
     renderApp('/')
-    const card = (await screen.findByRole('heading', { name: 'Fix first' }, T)).closest('section')!
-    const first = within(card).getAllByRole('listitem')[0]!
-    expect(within(first).getByTestId('reasons-line')).toHaveTextContent(/^(Under attack here|Exploited in the wild|Public exploit available|Critical on an edge device): /)
-    expect(first).toHaveTextContent(/Confirmed|Not confirmed yet/)
+    const h1 = await screen.findByRole('heading', { level: 1, name: /^Today: / }, T)
+    // the marker and the reason sit in the headline's lead line, above the title
+    const lead = [...h1.closest('header')!.children].find((c) => c.querySelector('[data-status]'))!
+    expect(lead.querySelector('[data-status]')).toHaveTextContent(/^(Active attack|Exploited|Public exploit|Critical on edge|No known exploit)$/)
+    expect(lead).toHaveTextContent(/reported it|since|Seen on your network|Exploit code|Critical, no login needed|No sign of attacks yet/)
+    const after = screen.getByRole('region', { name: 'After that' })
+    await userEvent.click(within(within(after).getByRole('region', { name: 'The next fixes' })).getAllByRole('button', { expanded: false })[0]!)
+    // a CVE row's note: the source and when it said so (its confirmation is on the finding, one click away)
+    expect(within(after).getByRole('group').textContent).toMatch(/(CISA KEV|Rapid7|Microsoft|[A-Z][\w ]+), (\d{1,2} [A-Z][a-z]{2,3} \d{4}|today|yesterday|\d+ days ago)/)
   })
 
-  it('a fix with no release names no empty slot: "Install the distribution\'s security updates for Linux kernel"', () => {
+  it('a fix with no release names no empty slot: "Update the Linux kernel package"', () => {
     const title = renderHook(() => useFixTitle()).result.current
     const f = (kind: Fix['kind'], version: string | null = null): Fix => ({ key: 'k', kind, product: 'Linux kernel', version, ref: null, channel: 'public', url: null })
     const out = [f('distro_update'), f('update'), f('os_update'), f('feature_update'), f('distro_update', '6.8.0-90.91')].map((x) => title(x))
     expect(out).toEqual([
-      "Install the distribution's security updates for Linux kernel", 'Update Linux kernel to a fixed release', 'Install the latest cumulative update on Linux kernel',
-      'Move Linux kernel to a later release', 'Install the Linux kernel package 6.8.0-90.91 or later',
+      'Update the Linux kernel package', 'Update Linux kernel to a fixed release', 'Install the latest Linux kernel update',
+      'Upgrade Linux kernel to a later release', 'Update the Linux kernel package to 6.8.0-90.91',
     ])
-    for (const s of out) expect(s).not.toMatch(/ {2}|package or later/)
+    for (const s of out) expect(s).not.toMatch(/ {2}|package or later|to $/)
   })
 
   it('a patched mark a newer reading reopens says when only Ubuntu Pro has the fixed package', () => {
@@ -60,12 +64,12 @@ describe('a finding reads the same in every list', () => {
     plain.unmount()
   })
 
-  it('a fix only Ubuntu Pro or Windows ESU carries says so, never the bare "Install … or later"', () => {
+  it('a fix only Ubuntu Pro or Windows ESU carries says so, with a short marker after the line', () => {
     const title = renderHook(() => useFixTitle()).result.current
     const pro: Fix = { key: 'k', kind: 'distro_update', product: 'python3-pip', version: '25.1.1+dfsg-1ubuntu2+esm3', ref: null, channel: 'ubuntu_pro', url: null }
     const esu: Fix = { key: 'k', kind: 'os_update', product: 'Windows 10 22H2', version: '10.0.19045.6575', ref: 'KB5066791', channel: 'esu', url: null }
-    expect(title(pro)).toBe('Install the python3-pip package 25.1.1+dfsg-1ubuntu2+esm3 from Ubuntu Pro (ESM): only Ubuntu Pro has this fix')
-    expect(title(esu)).toBe('Install KB5066791 on Windows 10 22H2 (needs an Extended Security Updates subscription)')
+    expect(title(pro)).toBe('Update the python3-pip package to 25.1.1+dfsg-1ubuntu2+esm3 · Needs Ubuntu Pro')
+    expect(title(esu)).toBe('Install KB5066791 on Windows 10 22H2 · Needs ESU')
   })
 })
 
@@ -83,10 +87,13 @@ describe('Exact counts and answers that can be taken back', () => {
 
   it('"Not affected" on a possible CVE can be undone from its toast', async () => {
     renderApp('/devices/a-nas01?tab=findings')
-    const section = await screen.findByRole('region', { name: 'Not decided' }, T)
-    await userEvent.click(await within(section).findByRole('button', { name: 'Answer for CVE-2026-118204 on NAS-BACKUP' }, T))
+    const section = await screen.findByRole('region', { name: 'Maybe affected' }, T)
+    // the software line opens onto its CVEs; a CVE opens its drawer, which holds the answer
+    for (const b of await within(section).findAllByRole('button', { expanded: false }, T)) await userEvent.click(b)
+    await userEvent.click(await within(section).findByRole('button', { name: 'Open CVE-2026-118204' }, T))
+    await userEvent.click(await within(await screen.findByRole('dialog', {}, T)).findByRole('button', { name: 'Mark CVE-2026-118204 on NAS-BACKUP as…' }, T))
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Not affected…' }))
-    const dlg = await screen.findByRole('dialog', { name: 'CVE-2026-118204 does not affect NAS-BACKUP' }, T)
+    const dlg = await screen.findByRole('dialog', { name: "CVE-2026-118204 doesn't affect NAS-BACKUP" }, T)
     await userEvent.type(within(dlg).getByRole('textbox'), 'not on this build')
     await userEvent.click(within(dlg).getByRole('button', { name: 'Not affected' }))
     // the toast offers Undo: one click makes it possible again
@@ -96,11 +103,11 @@ describe('Exact counts and answers that can be taken back', () => {
     await waitFor(() => expect(questions.get().find((q) => q.id === 'fq-nas01-range')?.answered).toBeFalsy(), T)
   })
 
-  it('an answered CVE is listed under Handled; Ask again takes the answer back', async () => {
+  it('an answered CVE is listed under Closed; Ask again takes the answer back', async () => {
     questions.update((l) => l.map((q) => (q.id === 'fq-nas01-range' ? { ...q, answered: { by: 'admin@acme.example', at: new Date().toISOString() } } : q)))
     renderApp('/findings?tab=handled&device=a-nas01')
-    await userEvent.click(await screen.findByRole('button', { name: 'Answered not affected: 1' }, T))
-    expect(await screen.findByText(/^Not affected, answered by admin@acme\.example on /, {}, T)).toBeInTheDocument()
+    await userEvent.click(await screen.findByRole('button', { name: 'Marked not affected: 1' }, T))
+    expect(await screen.findByText(/^Marked not affected by admin@acme\.example on /, {}, T)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: /^Ask again: CVE-2026-118204/ }))
     await waitFor(() => expect(questions.get().find((q) => q.id === 'fq-nas01-range')?.answered).toBeFalsy(), T)
   })

@@ -1,30 +1,32 @@
+import type { ReactNode } from 'react'
 // The parts of a CVE brief that the CVE page and a finding's summary card both show: the facts, the affected and fixed versions,
 // the sources. Each reads the brief only (GET /feeds/cve/{id}); the finding page adds the device's own line.
-import { Fragment } from 'react'
 import { useTranslation } from 'react-i18next'
 import { KeyValue } from '@/components/common/PageHeader'
 import { SeverityBadge } from '@/components/common/status'
+import { TextLink } from '@/components/common/TextLink'
 import { fmtDate, fmtPercent } from '@/lib/format'
 import { cn } from '@/lib/utils'
-import { affectedGroups, briefSources, fixRows } from './brief'
+import { affectedGroups, briefSources, fixRows, refLabel } from './brief'
 import type { CveBrief } from './types'
 
-const link = 'text-accent underline-offset-4 hover:underline'
+const link = 'link'
 
-/** Severity with who scored it, weakness, exploit likelihood, dates, NVD's status, CISA's assessment and the two records. */
-export function BriefFacts({ b, product = false }: { b: CveBrief; product?: boolean }) {
+/** Severity with who scored it, weakness, exploit likelihood, dates, NVD's status, CISA's assessment and the two records.
+ *  `severity={false}`: the page shows the severity chip already (the CVE page's header); the facts keep who scored it and the reading. */
+export function BriefFacts({ b, product = false, severity = true }: { b: CveBrief; product?: boolean; severity?: boolean }) {
   const { t } = useTranslation('feeds')
   const s = b.cvss
   const ssvc = b.ssvc.exploitation || b.ssvc.automatable || b.ssvc.technical_impact
   const items = [
     ...(product ? [{ label: t('brief.facts.product'), value: b.display ?? b.products[0] ?? '–' }] : []),
-    { label: t('brief.facts.severity'), value: (
+    ...(!severity && !s ? [] : [{ label: t(severity ? 'brief.facts.severity' : 'brief.facts.scored'), value: (
       <span className="grid gap-1">
-        <SeverityBadge severity={s ? { band: s.severity, score: s.score, version: s.version, vector: s.vector } : null} detail />
-        {s ? <span className="text-caption text-muted">{t('brief.scoredBy', { version: s.version, source: t(`brief.scorer.${s.source}`) })}</span> : null}
-        {s?.reading ? <span className="text-meta">{s.reading.summary}</span> : null}
+        {severity ? <SeverityBadge severity={s ? { band: s.severity, score: s.score, version: s.version, vector: s.vector } : null} detail /> : null}
+        {s ? <span className={severity ? 'text-caption text-muted' : 'text-ink'}>{t('brief.scoredBy', { version: s.version, source: t(`brief.scorer.${s.source}`) })}</span> : null}
+        {s?.reading ? <span className="text-meta text-muted">{s.reading.summary}</span> : null}
       </span>
-    ) },
+    ) }]),
     ...(b.cwe.length ? [{ label: t('brief.facts.weakness'), value: (
       <span className="grid gap-0.5">
         {b.cwe.map((c) => <a key={c.id} className={cn('w-fit', link)} href={`https://cwe.mitre.org/data/definitions/${c.id.slice(4)}.html`} target="_blank" rel="noopener noreferrer">{c.name ? `${c.id}: ${c.name}` : c.id}</a>)}
@@ -61,16 +63,16 @@ export function FixTable({ b, mark }: { b: CveBrief; mark?: FixMark | null }) {
   if (!rows.length) return null
   const products = new Set(rows.map((r) => r.key)).size > 1
   const trains = rows.some((r) => r.train)
-  const th = 'py-1.5 pr-4 font-medium'
+  const th = 'h-8.5 px-3.5 font-medium'
   return (
-    <div className="overflow-x-auto">
+    <div className="max-w-full overflow-x-auto rounded-lg border border-rule bg-surface">
       <table className="w-full text-left text-sm">
-        <thead className="text-caption text-muted">
+        <thead className="bg-subtle text-caption text-faint">
           <tr>
             {products ? <th scope="col" className={th}>{t('brief.affected.product')}</th> : null}
             {trains ? <th scope="col" className={th}>{t('brief.affected.train')}</th> : null}
             <th scope="col" className={th}>{t('brief.affected.versions')}</th>
-            <th scope="col" className="py-1.5 font-medium">{t('brief.affected.fixed')}</th>
+            <th scope="col" className={th}>{t('brief.affected.fixed')}</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-rule border-t border-rule">
@@ -78,10 +80,10 @@ export function FixTable({ b, mark }: { b: CveBrief; mark?: FixMark | null }) {
             const mine = !!mark && mark.key === r.key && !!r.train && mark.train === r.train
             return (
               <tr key={`${r.key}-${r.train}-${r.fixed}`} className={mine ? 'bg-accent-soft' : undefined} data-device={mine || undefined}>
-                {products ? <td className="py-1.5 pr-4">{r.product}</td> : null}
-                {trains ? <td className="py-1.5 pr-4">{r.train || '–'}</td> : null}
-                <td className="py-1.5 pr-4">{r.versions || '–'}</td>
-                <td className="py-1.5 font-medium">{r.fixed}{mine ? <span className="ml-2 text-caption font-medium text-accent">{t('brief.affected.yourDevice')}</span> : null}</td>
+                {products ? <td className="px-3.5 py-2">{r.product}</td> : null}
+                {trains ? <td className="px-3.5 py-2 tabular-nums">{r.train || '–'}</td> : null}
+                <td className="px-3.5 py-2 text-muted">{r.versions || '–'}</td>
+                <td className="px-3.5 py-2 font-medium text-ink">{r.fixed}{mine ? <span className="ml-2 text-caption font-medium text-accent">{t('brief.affected.yourDevice')}</span> : null}</td>
               </tr>
             )
           })}
@@ -91,14 +93,16 @@ export function FixTable({ b, mark }: { b: CveBrief; mark?: FixMark | null }) {
   )
 }
 
-/** Every affected-versions row, by who stated it and the product. */
-export function AffectedAll({ b }: { b: CveBrief }) {
+/** Every affected-versions row, by who stated it and the product. `fixes`: the table of fixed releases, folded in first (when the
+ *  page leads with the reader's own fix instead). */
+export function AffectedAll({ b, fixes }: { b: CveBrief; fixes?: ReactNode }) {
   const { t } = useTranslation('feeds')
   const groups = affectedGroups(b)
-  if (!groups.length) return null
+  if (!groups.length && !fixes) return null
   return (
     <details className="text-sm">
-      <summary className="w-fit cursor-pointer text-accent">{t('brief.affected.all', { count: b.ranges.length })}</summary>
+      <summary className="link-action w-fit cursor-pointer">{t('brief.affected.all', { count: b.ranges.length })}</summary>
+      {fixes ? <div className="mt-2.5">{fixes}</div> : null}
       <dl className="mt-2 grid gap-2">
         {groups.map((g) => (
           <div key={`${g.origin}-${g.product}`} className="grid gap-0.5">
@@ -116,26 +120,27 @@ export function BriefRemedy({ b }: { b: CveBrief }) {
   const { t } = useTranslation('feeds')
   return (
     <>
-      {b.solution ? <li><span className="font-medium">{t('brief.todo.vendor')}</span> <span lang="en" className="whitespace-pre-line">{b.solution}</span></li> : null}
-      <li>{b.workaround ? <><span className="font-medium">{t('brief.todo.workaround')}</span> <span lang="en" className="whitespace-pre-line">{b.workaround}</span></> : t('brief.todo.noWorkaround')}</li>
+      {b.solution ? <li className="pl-1"><span className="font-medium">{t('brief.todo.vendor')}</span> <span lang="en" className="whitespace-pre-line">{b.solution}</span></li> : null}
+      <li className="pl-1">{b.workaround ? <><span className="font-medium">{t('brief.todo.workaround')}</span> <span lang="en" className="whitespace-pre-line">{b.workaround}</span></> : t('brief.todo.noWorkaround')}</li>
     </>
   )
 }
 
-/** Every reference under its tag (Vendor advisory, Patch, Mitigation, Exploit …), as links. */
+/** Every reference under its tag (Vendor advisory, Patch, Exploit …), each a short label ("support.broadcom.com › 25390") that opens
+ *  the page in a new tab, the full address on hover. */
 export function BriefSources({ b }: { b: CveBrief }) {
   const { t } = useTranslation('feeds')
   const groups = briefSources(b)
   if (!groups.length) return null
   return (
-    <dl className="grid gap-2 text-sm">
+    <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-[minmax(120px,max-content)_minmax(0,1fr)]">
       {groups.map((g) => (
-        <Fragment key={g.group}>
-          <dt className="text-caption font-medium text-muted">{t(`brief.ref.${g.group}`)}</dt>
-          <dd className="grid gap-0.5">
-            {g.links.map((l) => <a key={l.url} href={l.url} target="_blank" rel="noopener noreferrer" className={cn('w-fit break-all', link)}>{l.url}</a>)}
+        <div key={g.group} className="contents">
+          <dt className="text-meta text-faint sm:pt-px">{t(`brief.ref.${g.group}`)}</dt>
+          <dd className="grid min-w-0 justify-items-start gap-1">
+            {g.links.map((l) => <TextLink key={l.url} href={l.url} title={l.url} className="max-w-full [overflow-wrap:anywhere]">{refLabel(l.url)}</TextLink>)}
           </dd>
-        </Fragment>
+        </div>
       ))}
     </dl>
   )

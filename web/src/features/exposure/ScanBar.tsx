@@ -8,13 +8,12 @@ import { ScanNowButton } from '@/features/scanning/ScanNow'
 import { fmtDateTime, fmtRelative } from '@/lib/format'
 import { useCan } from '@/lib/session'
 import { isLive, useScanNode } from './api'
-import { InfoLine } from '@/components/common/InfoLine'
 import { deepSummary, runHref } from './node'
 import { RunState } from './NodeParts'
 import type { TargetNode } from './types'
 
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e))
-const link = 'text-accent underline-offset-4 hover:underline'
+const link = 'link'
 
 /**
  * Scan now of one node, shared by its button and the line under the header. An administrator's first Scan now is the scan
@@ -63,7 +62,7 @@ export function ScanButton({ node, flow }: { node: TargetNode; flow: Flow }) {
       {flow.notice || node.deep ? (
         <Dialog open={flow.confirming} onOpenChange={(o) => { if (!o && !flow.scan.isPending) flow.setConfirming(false) }}>
           {flow.confirming && flow.notice ? (
-            <DialogContent title={t('scan.confirmTitle', { value: node.value })} description={scope} info={<><p>{t('scan.noticeWho')}</p>{node.commitment ? <p>{t('scan.noticeChangedInfo')}</p> : null}</>}>
+            <DialogContent title={t('scan.confirmTitle', { value: node.value })} description={scope} info={<><p>{t('scan.noticeWho')}</p>{node.commitment ? <p>{t('scan.noticeChangedInfo')}</p> : null}{node.deep ? <><p>{t(`scan.deep${node.kind === 'domain' ? 'Domain' : 'Ip'}Info`)}</p><p>{t('scan.deepDisruptiveInfo')}</p></> : null}</>}>
               {node.commitment ? <p className="text-meta text-muted">{t('scan.noticeChanged')}</p> : null}
               <p className="rounded-md border border-rule p-3 text-sm">{flow.notice.text}</p>
               {node.deep ? <p className="text-sm text-warn">{t('scan.deepLoad')}</p> : null}
@@ -74,7 +73,7 @@ export function ScanButton({ node, flow }: { node: TargetNode; flow: Flow }) {
               </DialogFooter>
             </DialogContent>
           ) : flow.confirming ? (
-            <DialogContent title={t('scan.deepConfirmTitle', { value: node.value })} description={scope}>
+            <DialogContent title={t('scan.deepConfirmTitle', { value: node.value })} description={scope} info={<><p>{t(`scan.deep${node.kind === 'domain' ? 'Domain' : 'Ip'}Info`)}</p><p>{t('scan.deepDisruptiveInfo')}</p></>}>
               <p className="text-sm text-warn">{t('scan.deepLoad')}</p>
               {summary}
               <DialogFooter error={flow.scan}>
@@ -107,42 +106,39 @@ export function useScope(node: TargetNode): { scope: string } {
   return { scope: `${t(`scan.deep${node.kind === 'domain' ? 'Domain' : 'Ip'}`)} ${t('scan.deepDisruptive')}` }
 }
 
-/** Under the header: why Scan now is refused or what it does, the confirmation it records, and the live or last scan with its run. */
+/** Under the header, one muted line: why Scan now is refused, or how the last scan ended (its state as the run reports it, what it left,
+ *  its run). The scope of a deep scan is said in the dialog that asks before it starts; a scan that is not deep says it here. */
 export function ScanBar({ node, flow }: { node: TargetNode; flow: Flow }) {
   const { t } = useTranslation('exposure')
-  const deepKey = `scan.deep${node.kind === 'domain' ? 'Domain' : 'Ip'}`
   const { scope } = useScope(node)
   return (
-    <div className="-mt-3 mb-6 grid max-w-3xl gap-3">
-      {flow.needTwoStep ? <p role="alert" className="text-sm text-warn">{t('scan.needTwoStep', { value: node.value })} <Link to="/settings/account?tab=sign-in#two-step" className="underline">{t('scan.needTwoStepLink')}</Link></p> : null}
-      {flow.blocked ? <p id="scan-reason" className="text-sm text-warn">{flow.blocked}</p>
-        : node.deep ? <InfoLine className="text-meta text-muted" topic={t('scan.scopeTopic')} info={<><p>{t(`${deepKey}Info`)}</p><p>{t('scan.deepDisruptiveInfo')}</p></>}>{scope}</InfoLine>
-        : <p className="text-meta text-muted">{scope}</p>}
-      {flow.notice ? <p className="text-meta text-muted">{t('scan.noticeFirst')}</p> : null}
+    <div className="-mt-3 mb-6 grid max-w-4xl gap-1.5 text-meta">
+      {flow.needTwoStep ? <p role="alert" className="text-warn">{t('scan.needTwoStep', { value: node.value })} <Link to="/settings/account?tab=sign-in#two-step" className="link">{t('scan.needTwoStepLink')}</Link></p> : null}
+      {flow.blocked ? <p id="scan-reason" className="text-warn">{flow.blocked}</p> : !node.deep ? <p className="text-muted">{scope}</p> : null}
+      {flow.notice ? <p className="text-muted">{t('scan.noticeFirst')}</p> : null}
       <LastScan node={node} />
     </div>
   )
 }
 
-/** The node's newest run: live with its state and Stop, or how it ended and what it left; its steps and log are on the run page. */
+/** The node's newest run in one line: how it ended (Done says nothing more; Partly done, Failed, Stopped say so in their words, never
+ *  as done), what it left, and its run, where the steps say which ran and which did not. A running scan is the Scans tab. */
 function LastScan({ node }: { node: TargetNode }) {
   const { t } = useTranslation('exposure')
   const s = node.last_scan
-  if (!s) return null
+  if (!s || isLive(s)) return null
   const when = s.started_at ?? s.queued_at
-  const open = <Link className={link} to={runHref(s.run_id)}>{t('run.open')}</Link>
-  if (isLive(s)) return null // a running scan is the Scans tab (its label reads Scanning)
   const c = s.counts
-  const result = c ? t('run.result', { services: c.services, newServices: c.new_services, closed: c.closed_services, issues: c.issues, newIssues: c.new_issues }) : null
+  // what the scan changed only: the totals are the tabs' counts
+  const changed = c ? [c.new_issues ? t('run.newIssues', { count: c.new_issues }) : '', c.new_services ? t('run.newServices', { count: c.new_services }) : '', c.closed_services ? t('run.goneServices', { count: c.closed_services }) : ''].filter(Boolean) : []
+  const result = c ? (changed.length ? changed.join(', ') : t('run.nothingNew')) : null
+  const why = s.error ?? s.stop_reason
   return (
-    <div className="grid gap-1 text-meta">
-      <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
-        <span title={fmtDateTime(when)}>{t('run.last', { time: fmtRelative(when) })}</span>
-        {s.status !== 'done' ? <RunState scan={s} /> : null}
-        {result ? <span className="text-muted">{result}</span> : null}
-        {open}
-      </p>
-      {s.error || s.stop_reason ? <p className={s.status === 'failed' ? 'text-danger' : 'text-muted'}>{s.error ?? s.stop_reason}</p> : null}
-    </div>
+    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-muted">
+      <span title={fmtDateTime(when)}>{t('run.last', { time: fmtRelative(when) })}</span>
+      {s.status !== 'done' ? <RunState scan={s} /> : null}
+      {why ? <span className={s.status === 'failed' ? 'text-danger' : undefined}>{why}</span> : result ? <span>{result}</span> : null}
+      <Link className="link" to={runHref(s.run_id)}>{t('run.open')}</Link>
+    </p>
   )
 }

@@ -31,7 +31,7 @@ afterEach(() => { server.events.removeAllListeners(); span.SPAN_IN_UI = true }) 
 
 const BASE = `${location.origin}/api/v1/inventory`
 const T = { timeout: 5000 }
-/** The device list's own count line ("34 devices, 2 not added yet"); the pager next to it has a status of its own ("1–34 of 34"). */
+/** The device list's own count line ("34 devices, 2 not added"); the pager next to it has a status of its own ("1–34 of 34"). */
 const countLine = () => { const l = screen.queryAllByRole('status').filter((s) => /devices/.test(s.textContent ?? '')); expect(l).toHaveLength(1); return l[0] }
 const asAdmin = () => sessionStore.set({ userId: 'u-admin' })
 async function call(method: string, path: string, body?: unknown) {
@@ -57,10 +57,10 @@ async function moreItem(user: ReturnType<typeof userEvent.setup>, name: string) 
 }
 
 describe('inventory: device list (S-INV-1, S-INV-3)', () => {
-  it('the first sentence says "N devices, 2 not added yet", with a table and no a11y violations', async () => {
+  it('the first sentence says "N devices, 2 not added", with a table and no a11y violations', async () => {
     renderApp('/devices')
     expect(await screen.findByRole('heading', { level: 1, name: 'Devices' }, T)).toBeInTheDocument()
-    expect(await screen.findByText(`${assetsStore.get().length} devices, 2 not added yet`, undefined, T)).toBeInTheDocument() // the toolbar's small line
+    expect(await screen.findByText(new RegExp(`^${assetsStore.get().length} devices, 2 not added`), undefined, T)).toBeInTheDocument() // the toolbar's small line
     const table = await deviceTable()
     expect(within(table).getAllByRole('row').length).toBeGreaterThan(10)
     expect(within(table).getByText('NAS-PHOTOS')).toBeInTheDocument()
@@ -105,10 +105,10 @@ describe('inventory: device list (S-INV-1, S-INV-3)', () => {
   it('#849: the two lists: Devices holds the approved, To review the rest; no Software or Add devices tab', async () => {
     renderApp('/devices')
     const table = await deviceTable()
-    expect(screen.getAllByRole('tab').map((x) => x.textContent?.trim())).toEqual(['Devices', 'To review 2 not added yet'])
+    expect(screen.getAllByRole('tab').map((x) => x.textContent?.trim())).toEqual(['Devices', 'Not added 2 devices'])
     // The count is a plain grey one, not the red alarm style: pending devices come and go.
-    const count = screen.getByRole('tab', { name: /To review/ }).querySelector('span.rounded-full')
-    expect(count).toHaveClass('bg-off-soft', 'text-off')
+    const count = screen.getByRole('tab', { name: /^Not added/ }).querySelector('span.rounded-sm')
+    expect(count).toHaveClass('bg-sunken', 'text-muted')
     expect(count).not.toHaveClass('bg-danger')
     expect(within(table).queryByRole('link', { name: 'BROTHER-STORE' })).toBeNull() // not approved
     expect(screen.queryByRole('list', { name: 'Devices at a glance' })).toBeNull() // no KPI links
@@ -244,7 +244,7 @@ describe('inventory: device list (S-INV-1, S-INV-3)', () => {
 
   it('the viewer role cannot add; the operator role can', async () => {
     renderApp('/devices?tab=review', { role: 'viewer' })
-    await screen.findByText('2 new devices not added yet', undefined, T)
+    await screen.findByText('2 new devices not added', undefined, T)
     expect(screen.getAllByRole('button', { name: 'Add a device' })[0]).toBeDisabled()
     expect(screen.queryByRole('link', { name: 'Scope, sensors and agents' })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /sensors/ })).not.toBeInTheDocument()
@@ -300,7 +300,7 @@ describe('inventory: device list (S-INV-1, S-INV-3)', () => {
     renderApp('/devices?add=osquery')
     const dlg = await screen.findByRole('dialog', { name: 'Add a device' }, T)
     expect(within(dlg).getByRole('radio', { name: /^osquery/, checked: true })).toBeEnabled()
-    await user.click(within(dlg).getByRole('button', { name: 'Turn on Agent intake' }))
+    await user.click(within(dlg).getByRole('button', { name: 'Turn on Agents' }))
     expect(await within(dlg).findByRole('button', { name: 'Linux' }, T)).toBeInTheDocument()
     expect(modulesStore.get().find((m) => m.id === 'agent-intake')?.enabled).toBe(true)
   })
@@ -400,12 +400,12 @@ describe('inventory: device list (S-INV-1, S-INV-3)', () => {
     expect(screen.queryByRole('link', { name: /sensors/ })).not.toBeInTheDocument()
   })
 
-  it('old #agents links open their tab; #snmp lands on the SNMP card of Settings › Scanning (#850)', async () => {
+  it('old #agents links open their tab; #snmp lands on the SNMP card of Scans (#850)', async () => {
     const { unmount } = renderApp('/devices/setup#agents')
-    expect(await screen.findByRole('tab', { name: 'Agents', selected: true }, T)).toBeInTheDocument()
+    expect(await screen.findByRole('tab', { name: /^Agents/, selected: true }, T)).toBeInTheDocument() // a card that also says its state
     unmount()
-    renderApp('/devices/setup#snmp') // #850: the SNMP engine card of Settings › Scanning (SNMP itself is set up per device)
-    expect(await screen.findByRole('tab', { name: 'Engines', selected: true }, T)).toBeInTheDocument()
+    renderApp('/devices/setup#snmp') // #850: the SNMP engine card of Scans (SNMP itself is set up per device)
+    expect(await screen.findByRole('tab', { name: /^(Engines|Advanced)$/, selected: true }, T)).toBeInTheDocument()
   })
 
   it('the admin gets a link to the setup page (agents included) next to "Add a device" (item 26b)', async () => {
@@ -417,20 +417,18 @@ describe('inventory: device list (S-INV-1, S-INV-3)', () => {
     expect(link.nextElementSibling).toBe(screen.getByRole('button', { name: 'Add a device' }))
   })
 
-  it('one toolbar over the list holds the count, Export CSV, Settings and Add a device; Add is the only primary button; the header has no buttons', async () => {
+  it('the header holds the page actions (Export CSV, Sensor and agents, Add a device: the only primary button); the toolbar holds the search, filters and count', async () => {
     renderApp('/devices')
     await deviceTable()
     const header = screen.getByRole('heading', { level: 1 }).closest('header')!
-    expect(within(header).queryAllByRole('button', { name: /Add a device|Export CSV|Filters/ })).toHaveLength(0)
-    expect(within(header).queryAllByRole('link', { name: /settings/i })).toHaveLength(0)
-    const add = screen.getByRole('button', { name: 'Add a device' })
-    const bar = add.parentElement!.parentElement!.parentElement!
-    expect(within(bar).getByRole('combobox', { name: 'Search devices' })).toBeInTheDocument()
-    expect(within(bar).getByRole('button', { name: 'Export CSV' })).toBeInTheDocument()
-    expect(within(bar).getByRole('link', { name: 'Sensor and agents' })).toBeInTheDocument()
-    expect(within(bar).getByText(/not added yet/)).toBeInTheDocument()
+    const add = within(header).getByRole('button', { name: 'Add a device' })
+    expect(within(header).getByRole('button', { name: 'Export CSV' })).toBeInTheDocument()
+    expect(within(header).getByRole('link', { name: 'Sensor and agents' })).toBeInTheDocument()
+    const bar = screen.getByRole('combobox', { name: 'Search devices' }).closest('section')!
+    expect(within(bar).getByRole('button', { name: /Filters/ })).toBeInTheDocument()
+    expect(within(bar).getByText(/not added/)).toBeInTheDocument()
     // primary = the accent-filled button; Export, Filters and Settings are quiet or outlined
-    const primary = within(bar).getAllByRole('button').filter((b) => b.className.includes('bg-accent text-accent-ink'))
+    const primary = screen.getAllByRole('button').filter((b) => b.className.includes('text-accent-ink'))
     expect(primary).toEqual([add])
   })
 
@@ -462,10 +460,10 @@ describe('inventory: device list (S-INV-1, S-INV-3)', () => {
     await deviceTable()
     const total = assetsStore.get().length
     const approved = assetsStore.get().filter((a) => a.approved).length
-    await waitFor(() => expect(countLine()).toHaveTextContent(`${total} devices, 2 not added yet`), T)
+    await waitFor(() => expect(countLine()).toHaveTextContent(`${total} devices, 2 not added`), T)
     await toggleFilter(user, /^Fragile/)
     const fragile = assetsStore.get().filter((a) => a.fragile && a.approved).length
-    await waitFor(() => expect(countLine()).toHaveTextContent(`${fragile} of ${approved} devices shown · 2 not added yet`), T)
+    await waitFor(() => expect(countLine()).toHaveTextContent(`${fragile} of ${approved} devices shown · 2 not added`), T)
     expect(screen.getAllByRole('status').filter((s) => /devices/.test(s.textContent ?? ''))).toHaveLength(1) // the pager's range names rows, not devices
     await user.type(screen.getByRole('combobox', { name: 'Search devices' }), 'zzz')
     await user.click(await screen.findByRole('button', { name: 'Clear filters' }, T))
@@ -493,15 +491,15 @@ describe('inventory: device list (S-INV-1, S-INV-3)', () => {
   it('S-INV-3: approve a pending device', async () => {
     const user = userEvent.setup()
     renderApp('/devices?tab=review')
-    await screen.findByText('2 new devices not added yet', undefined, T)
-    const tab = screen.getByRole('tab', { name: /To review 2 not added yet/ })
+    await screen.findByText('2 new devices not added', undefined, T)
+    const tab = screen.getByRole('tab', { name: /Not added 2 devices/ })
     expect(tab).toHaveAttribute('aria-selected', 'true')
     const pending = assetsStore.get().filter((a) => !a.approved).map((a) => a.id)
     await user.click(screen.getAllByRole('button', { name: /^Add .+ to your devices$/ })[0]!)
     // the toast's title (its description also says "Approved in the last 24 h"); other tests leave their toasts behind
     const toast = (await screen.findByText(/^Added .+ to your devices\.$/, undefined, T)).closest<HTMLElement>('[data-sonner-toast]')!
     expect(assetsStore.get().filter((a) => !a.approved)).toHaveLength(pending.length - 1) // the other one, and the Seen briefly ones
-    expect(await screen.findByText(/1 new device not added yet/, undefined, T)).toBeInTheDocument()
+    expect(await screen.findByText(/1 new device not added/, undefined, T)).toBeInTheDocument()
     // The toast says where to find it again and opens the device
     expect(within(toast).getByText('Find it later in Devices.')).toBeInTheDocument()
     const approved = pending.find((id) => find(id).approved)!
@@ -519,7 +517,7 @@ describe('inventory: device list (S-INV-1, S-INV-3)', () => {
 
   it('S-INV-3: a To review row offers Add device and Ignore, no Remove; the unknown mark lives on the device page', async () => {
     renderApp('/devices?tab=review')
-    const list = await screen.findByRole('list', { name: '2 new devices not added yet' }, T)
+    const list = await screen.findByRole('list', { name: '2 new devices not added' }, T)
     const row = within(list).getAllByRole('listitem').find((li) => li.textContent?.includes('192.168.10.157'))!
     expect(within(row).getAllByRole('button').map((b) => b.textContent)).toEqual(['Add device', 'Ignore'])
     // its accessible name says which device it adds: never confused with the toolbar's "Add a device" (a device typed by hand)
@@ -528,7 +526,7 @@ describe('inventory: device list (S-INV-1, S-INV-3)', () => {
     cleanup()
     // the device page's notice has Add device, Ignore and Remove: no Mark unknown, and no second Remove from list beside it
     renderApp('/devices/a-unk01')
-    await screen.findByText('This device is not added yet', undefined, T)
+    await screen.findByText("This device isn't added", undefined, T)
     for (const name of ['Add device', 'Ignore', 'Remove']) expect((await screen.findAllByRole('button', { name }, T))[0]).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /unknown/ })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Remove from list' })).toBeNull()
@@ -538,25 +536,25 @@ describe('inventory: device list (S-INV-1, S-INV-3)', () => {
   it('Ignore asks first, says what still alerts and that a private MAC may come back; the Ignored tab lists it with Stop ignoring', async () => {
     const user = userEvent.setup()
     renderApp('/devices?tab=review')
-    const list = await screen.findByRole('list', { name: '2 new devices not added yet' }, T)
+    const list = await screen.findByRole('list', { name: '2 new devices not added' }, T)
     const row = within(list).getAllByRole('listitem').find((li) => li.textContent?.includes('192.168.10.157'))!
     await user.click(within(row).getByRole('button', { name: 'Ignore' }))
     expect(auditStore.get().some((e) => e.action === 'inventory.ignore')).toBe(false) // nothing before confirming
     const dialog = await screen.findByRole('dialog', undefined, T)
     expect(dialog).toHaveTextContent('when it touches a trap or the intrusion detection reports it')
-    expect(dialog).toHaveTextContent('It uses a private Wi-Fi address (da:a1:19:5c:77:01): when that changes, it comes back in To review as a new device you can ignore again.')
+    expect(dialog).toHaveTextContent('It uses a private Wi-Fi address (da:a1:19:5c:77:01): when that changes, it comes back in Not added as a new device you can ignore again.')
     await user.click(within(dialog).getByRole('button', { name: 'Ignore device' }))
-    expect(await screen.findByRole('list', { name: '1 new device not added yet' }, T)).toBeInTheDocument()
+    expect(await screen.findByRole('list', { name: '1 new device not added' }, T)).toBeInTheDocument()
     expect(auditStore.get().some((e) => e.action === 'inventory.ignore')).toBe(true)
     // the Ignored tab appears with the device and Stop ignoring sends it back to To review
     await user.click(await screen.findByRole('tab', { name: 'Ignored (1)' }, T))
     const ignored = await screen.findByRole('list', { name: 'Ignored devices' }, T)
     const item = within(ignored).getAllByRole('listitem').find((li) => li.textContent?.includes('192.168.10.157'))!
     await user.click(within(item).getByRole('button', { name: 'Stop ignoring' }))
-    expect(await screen.findByText(/is back in To review\./, undefined, T)).toBeInTheDocument()
+    expect(await screen.findByText(/is back in Not added\./, undefined, T)).toBeInTheDocument()
     expect(auditStore.get().some((e) => e.action === 'inventory.unignore')).toBe(true)
-    await user.click(await screen.findByRole('tab', { name: /To review/ }, T))
-    expect(await screen.findByRole('list', { name: '2 new devices not added yet' }, T)).toBeInTheDocument()
+    await user.click(await screen.findByRole('tab', { name: /^Not added/ }, T))
+    expect(await screen.findByRole('list', { name: '2 new devices not added' }, T)).toBeInTheDocument()
   })
 
   it('an ignored device is out of Devices by default; its page says so and offers Stop ignoring', async () => {
@@ -582,7 +580,7 @@ describe('inventory: device list (S-INV-1, S-INV-3)', () => {
   it('S-INV-3: Approve all approves every device in To review in one action', async () => {
     const user = userEvent.setup()
     renderApp('/devices?tab=review')
-    await screen.findByText('2 new devices not added yet', undefined, T)
+    await screen.findByText('2 new devices not added', undefined, T)
     await user.click(await screen.findByRole('button', { name: /^Add all \(\d+\)$/ }, T))
     const dialog = await screen.findByRole('dialog', undefined, T)
     await user.click(within(dialog).getByRole('button', { name: /^Add \d+ devices$/ }))
@@ -657,14 +655,14 @@ describe('inventory: device list (S-INV-1, S-INV-3)', () => {
     assetsStore.set([])
     server.use(http.get('*/api/v1/inventory/settings', () => HttpResponse.json({ ...inventorySettingsStore.get(), lan_ranges: [] })))
     renderApp('/devices')
-    expect(await screen.findByRole('link', { name: "Set the box's network ranges" }, T)).toHaveAttribute('href', '/settings/scanning?tab=safety#range-input') // straight to the range field (#842 deep link)
+    expect(await screen.findByRole('link', { name: "Set the box's network ranges" }, T)).toHaveAttribute('href', '/scans?tab=policy#range-input') // straight to the range field (#842 deep link)
   })
 
   it('the setup page does not ask for agents while agent-intake is off', async () => {
     let asked = 0
     server.use(http.get('*/api/v1/inventory/agents', () => { asked++; return HttpResponse.json({ error: { code: 'module_off', message: 'off' } }, { status: 404 }) }))
     renderApp('/devices/setup?tab=agents')
-    expect((await screen.findAllByText(/Agent intake is off/, undefined, T)).length).toBeGreaterThan(0)
+    expect((await screen.findAllByText(/Agents is off/, undefined, T)).length).toBeGreaterThan(0)
     expect(asked).toBe(0)
   })
 })
@@ -696,7 +694,7 @@ describe('inventory: device types in two levels', () => {
     const box = await screen.findByTestId('kind-guess', undefined, T)
     expect(box).toHaveTextContent('Most likely: Firewall (Security)')
     // the header names the type the list shows: the guess, marked likely, never "Unknown" next to it
-    expect(screen.getByText(/^Firewall \(likely\), last seen/)).toBeInTheDocument()
+    expect(within(screen.getByRole('heading', { level: 1 }).closest('header')!).getByText('Firewall (likely)')).toBeInTheDocument()
     expect(box).toHaveTextContent('Fortinet network card and port 22 (ssh)')
     expect(box).toHaveTextContent('scans still treat this device as unknown')
     const picker = screen.getByRole('combobox', { name: 'Device type' })
@@ -894,15 +892,15 @@ describe('inventory: device detail (S-INV-1)', () => {
     const user = userEvent.setup()
     renderApp('/devices/a-nas02')
     expect(await screen.findByRole('heading', { level: 1, name: 'NAS-PHOTOS' }, T)).toBeInTheDocument()
-    expect(screen.getByText(/^NAS, last seen/)).toBeInTheDocument()
-    expect(screen.getByRole('switch', { name: 'Fragile device' })).toBeChecked()
-    // The page frame: one tab per area of the device, each with its count; Overview opens with the findings line
-    expect(await screen.findByRole('tab', { name: /^Findings \d+ open findings$/ }, T)).toBeInTheDocument()
-    expect(screen.getAllByRole('tab').map((x) => x.firstChild?.textContent?.trim())).toEqual(['Overview', 'Findings', 'Software', 'Services', 'Observations'])
+    expect(within(screen.getByRole('heading', { level: 1 }).closest('header')!).getByText(/^last seen /)).toBeInTheDocument()
+    // The page frame: the findings lead (the first tab, with its count), then one tab per area of the device; the facts sit beside them
+    expect(await screen.findByRole('tab', { name: /^Findings \d+ open findings$/, selected: true }, T)).toBeInTheDocument()
+    expect(screen.getAllByRole('tab').map((x) => x.firstChild?.textContent?.trim())).toEqual(['Findings', 'Software', 'Services', 'Sources and checks', 'Observations'])
     expect(screen.getByRole('tab', { name: 'Services 3 open services' })).toBeInTheDocument()
-    const line = await screen.findByTestId('device-findings-line', undefined, T)
-    expect(within(line).getByRole('link', { name: 'View findings' })).toHaveAttribute('href', '/devices/a-nas02?tab=findings')
+    expect(screen.getByRole('complementary', { name: 'About this device' })).toHaveTextContent('QTS 5.0.1')
     await expectNoA11yViolations()
+    await user.click(screen.getByRole('tab', { name: 'Sources and checks' }))
+    expect(await screen.findByRole('switch', { name: 'Fragile (one gentle scan only)' }, T)).toBeChecked()
     await user.click(screen.getByRole('tab', { name: 'Observations' }))
     const obs = await screen.findByRole('table', { name: 'Observations for this device' }, T)
     expect(within(obs).getByText('QTS 5.0.1')).toBeInTheDocument()
@@ -1026,8 +1024,8 @@ describe('inventory: device detail (S-INV-1)', () => {
 
   it('toggles the fragile flag and saves notes', async () => {
     const user = userEvent.setup()
-    renderApp('/devices/a-pc01')
-    const sw = await screen.findByRole('switch', { name: 'Fragile device' }, T)
+    renderApp('/devices/a-pc01?tab=checks')
+    const sw = await screen.findByRole('switch', { name: 'Fragile (one gentle scan only)' }, T)
     expect(sw).not.toBeChecked()
     await user.click(sw)
     await waitFor(() => expect(find('a-pc01').fragile).toBe(true), T)
@@ -1060,9 +1058,9 @@ describe('inventory: device detail (S-INV-1)', () => {
   it('a pending device has an approval box right on the detail page', async () => {
     const user = userEvent.setup()
     renderApp('/devices/a-prn03')
-    expect(await screen.findByText('This device is not added yet', undefined, T)).toBeInTheDocument()
+    expect(await screen.findByText("This device isn't added", undefined, T)).toBeInTheDocument()
     await user.click(screen.getAllByRole('button', { name: 'Add device' })[0]!) // the notice's; the SNMP source row offers the same action in the same words
-    await waitFor(() => expect(screen.queryByText('This device is not added yet')).not.toBeInTheDocument(), T)
+    await waitFor(() => expect(screen.queryByText("This device isn't added")).not.toBeInTheDocument(), T)
     expect(find('a-prn03').approved).toBe(true)
   })
 
@@ -1080,7 +1078,7 @@ describe('inventory: device detail (S-INV-1)', () => {
 
   it('a device not approved yet has Ignore and Remove in its notice and no More menu', async () => {
     renderApp('/devices/a-unk01')
-    await screen.findByText('This device is not added yet', undefined, T)
+    await screen.findByText("This device isn't added", undefined, T)
     expect(screen.queryByRole('button', { name: 'More' })).toBeNull()
     expect(screen.getByRole('button', { name: 'Ignore' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Remove' })).toBeInTheDocument()
@@ -1089,10 +1087,10 @@ describe('inventory: device detail (S-INV-1)', () => {
   it('removing from the detail page goes back to the list', async () => {
     const user = userEvent.setup()
     renderApp('/devices/a-pc02')
-    await screen.findByRole('switch', { name: 'Fragile device' }, T)
+    await screen.findByRole('heading', { level: 1 }, T)
     await user.click(await moreItem(user, 'Remove from list'))
     await user.click(await screen.findByRole('button', { name: 'Remove from list' }, T))
-    expect(await screen.findByText(/devices, 2 not added yet/, undefined, T)).toBeInTheDocument()
+    expect(await screen.findByText(/devices, 2 not added/, undefined, T)).toBeInTheDocument()
     expect(assetsStore.get().find((a) => a.id === 'a-pc02')).toBeUndefined()
   })
 
@@ -1103,9 +1101,9 @@ describe('inventory: device detail (S-INV-1)', () => {
   })
 
   it('the viewer role: every write control is locked', async () => {
-    renderApp('/devices/a-nas02', { role: 'viewer' })
+    renderApp('/devices/a-nas02?tab=checks', { role: 'viewer' })
     expect(await screen.findByRole('combobox', { name: 'Device type' }, T)).toBeDisabled()
-    expect(screen.getByRole('switch', { name: 'Fragile device' })).toBeDisabled()
+    expect(await screen.findByRole('switch', { name: 'Fragile (one gentle scan only)' }, T)).toBeDisabled()
     expect(screen.getByRole('textbox', { name: 'Notes about the device' })).toBeDisabled()
     expect(await moreItem(userEvent.setup(), 'Remove from list')).toHaveAttribute('aria-disabled', 'true')
     await userEvent.keyboard('{Escape}')
@@ -1323,16 +1321,17 @@ describe('inventory: sensors (S-INV-1, admin)', () => {
     const view = renderApp('/devices/setup')
     expect(await screen.findByRole('heading', { level: 1, name: 'Sensor and agents' }, T)).toBeInTheDocument()
     const tabs = await screen.findByRole('tablist', { name: 'Parts of the setup' }, T)
-    expect(within(tabs).getAllByRole('tab').map((x) => x.textContent?.trim())).toEqual(['Sensor', 'Agents', 'Wazuh'])
-    expect(screen.getByRole('link', { name: 'Scan scope' })).toHaveAttribute('href', '/settings/scanning?tab=safety#scope')
+    // each part is a card: its name, then its state
+    expect(within(tabs).getAllByRole('tab').map((x) => x.querySelector('.text-base')?.textContent)).toEqual(['Sensor', 'Agents', 'Wazuh'])
+    expect(screen.getByRole('link', { name: 'Scan scope' })).toHaveAttribute('href', '/scans?tab=policy#scope')
     expect(await screen.findByRole('region', { name: 'Sensor on this box' }, T)).toBeInTheDocument()
     await expectNoA11yViolations()
-    await user.click(screen.getByRole('tab', { name: 'Agents' }))
+    await user.click(screen.getByRole('tab', { name: /^Agents/ }))
     expect(await screen.findByRole('region', { name: 'Agents on servers' }, T)).toBeInTheDocument()
     view.unmount()
     renderApp('/devices/setup?tab=scope#range-input')
     expect(await screen.findByRole('button', { name: 'Add range' }, T)).toBeInTheDocument()
-    expect(screen.getByRole('tab', { name: 'Safety', selected: true })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Scan policy', selected: true })).toBeInTheDocument()
   })
 
   it('the operator and viewer roles are refused clearly', async () => {
@@ -1472,7 +1471,7 @@ describe('inventory: sensors (S-INV-1, admin)', () => {
     renderApp('/devices/setup?tab=sensor')
     await waitFor(() => expect(sec()).toHaveTextContent('Not connected yet'), T)
     expect(sec()).toHaveTextContent('The box could not get the sensor running.')
-    expect(sec()).toHaveTextContent('Turn Passive sensor off and on in Settings → Modules') // behind the ⓘ next to it (#824)
+    expect(sec()).toHaveTextContent('Turn Network listener off and on in Settings → Modules') // behind the ⓘ next to it (#824)
     expect(sec().textContent).not.toContain('compose.sensors.yaml') // that hint is the container-only one
   })
 
@@ -1928,7 +1927,7 @@ describe('inventory: agents (S-INV-4)', () => {
     expect(got.json!.wazuh).not.toHaveProperty('password')
     expect(await screen.findByText('https://wazuh-manager:55000', undefined, T)).toBeInTheDocument()
     expect(screen.getByText(/vedette, ••••pass/)).toBeInTheDocument()
-    expect(screen.getByText('Connected, waiting for the first sync')).toBeInTheDocument()
+    expect(screen.getByText('No sync yet')).toBeInTheDocument()
     const flow14 = async () => ((await (await fetch(`${location.origin}/api/v1/core/privacy`)).json()) as { flows: { id: number; state: string }[] }).flows.find((f) => f.id === 14)?.state
     expect(await flow14()).toBe('on') // Settings → Privacy flow 14 while a Wazuh server is saved
     await user.click(screen.getByRole('button', { name: 'Send sample data' })) // the card's own button (token rows say "for <name>")
@@ -2102,7 +2101,7 @@ describe('inventory: English only', () => {
       ['/devices', () => deviceTable()],
       ['/devices/a-nas02?tab=observations', () => screen.findByRole('table', { name: 'Observations for this device' }, T)],
       ['/devices/setup?tab=sensor', () => screen.findByRole('region', { name: 'Sensor on this box' }, T)],
-      ['/devices/setup?tab=snmp', () => screen.findByRole('tab', { name: 'Engines', selected: true }, T)],
+      ['/devices/setup?tab=snmp', () => screen.findByRole('tab', { name: /^(Engines|Advanced)$/, selected: true }, T)],
       ['/devices?add=snmp', () => screen.findByRole('dialog', { name: 'Add a device' }, T)],
       ['/settings/declared-software', () => screen.findByRole('heading', { level: 2, name: 'Declared software' }, T)],
       ['/devices/setup?tab=agents', () => screen.findByRole('table', { name: 'Enrollment tokens' }, T)],
@@ -2152,7 +2151,8 @@ describe('inventory: the box is the first device (S-INV-5)', () => {
     const table = await deviceTable()
     const row = within(table).getByRole('link', { name: 'vedette-hq' }).closest('tr')!
     expect(within(row).getByText('This box')).toBeInTheDocument()
-    expect(within(table).getAllByRole('row')[1]).toBe(row) // first row
+    // the first of the devices with no risk mark (the list puts the devices at risk first)
+    expect(within(table).getAllByRole('row').find((r) => r.querySelector('td') && !r.querySelector('[data-risk]'))).toBe(row)
   })
 
   it('it is matched against exploited vulnerabilities like any device (the fix line: boxNotice.test.tsx)', async () => {

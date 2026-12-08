@@ -9,8 +9,9 @@ import { useListParams } from '@/components/common/listParams'
 import { QueryState } from '@/components/common/States'
 import { DownloadButton } from '@/components/common/DownloadButton'
 import { Button } from '@/components/ui/button'
-import { Input, Select } from '@/components/ui/input'
-import { fmtDateTime } from '@/lib/format'
+import { Select } from '@/components/ui/input'
+import { DateField } from '@/components/ui/date-field'
+import { fmtNumber, fmtDateTime } from '@/lib/format'
 import { auditExportPath, useAudit } from './api'
 import { errMsg } from './parts'
 import type { AuditQuery, AuditRow } from './types'
@@ -50,6 +51,11 @@ export function actionsLabelled(labels: unknown, q: string): string {
   return out.slice(0, 400).join(',')
 }
 
+/** A detail that is one stored code ("not_relevant", "false_positive") reads as words ("Not relevant"); the code stays on hover.
+ *  Any other detail (a sentence, "was email code", a version) is shown as stored. */
+const CODE = /^[a-z][a-z0-9]*(_[a-z0-9]+)+$/
+const detailText = (s: string) => (CODE.test(s) ? s.charAt(0).toUpperCase() + s.slice(1).replace(/_/g, ' ') : s)
+
 /** Device (a-…) and finding (f-…) ids in a target or detail. */
 const ID_RE = /\b[af]-[a-z0-9]{1,64}\b/g // the same as auditIDRE in modules/core/handlers_audit.go
 
@@ -81,10 +87,10 @@ export default function AuditSection() {
     { id: 'ts', header: t('audit.col.time'), accessorFn: (r) => r.ts, cell: ({ row }) => <span className="whitespace-nowrap">{fmtDateTime(row.original.ts)}</span> },
     { id: 'user', header: t('audit.col.user'), accessorFn: (r) => r.user },
     { id: 'action', header: t('audit.col.action'), accessorFn: (r) => actionLabel(t, r.action), cell: ({ row }) => (
-      <span title={row.original.action}>{actionLabel(t, row.original.action)}</span>
+      <span title={row.original.action} className="block min-w-48">{actionLabel(t, row.original.action)}</span>
     ) },
     { id: 'target', header: t('audit.col.target'), accessorFn: (r) => named(r.target), cell: ({ row }) => <Named text={row.original.target} names={names} /> },
-    { id: 'detail', header: t('audit.col.detail'), accessorFn: (r) => named(r.detail ?? ''), cell: ({ row }) => (row.original.detail ? <Named text={row.original.detail} names={names} /> : <span className="text-muted">–</span>) },
+    { id: 'detail', header: t('audit.col.detail'), accessorFn: (r) => named(r.detail ?? ''), cell: ({ row }) => (!row.original.detail ? <span className="text-muted">–</span> : CODE.test(row.original.detail) ? <span title={row.original.detail}>{detailText(row.original.detail)}</span> : <Named text={row.original.detail} names={names} />) },
   ]
 
   return (
@@ -97,13 +103,13 @@ export default function AuditSection() {
           {q.data?.users.length ? <optgroup label={t('audit.filter.users')}>{q.data.users.map((u) => <option key={u} value={u}>{u}</option>)}</optgroup> : null}
         </Select>
         <Select className="w-full sm:w-auto" aria-label={t('audit.filter.group')} value={f.group} onChange={(e) => set({ group: e.target.value })}><option value="">{t('audit.filter.anyGroup')}</option>{q.data?.groups.map((g) => <option key={g} value={g}>{t(`audit.group.${g}`, { defaultValue: g })}</option>)}</Select>
-        <label className="flex items-center gap-1.5 text-meta text-muted">{t('audit.filter.from')}<Input className="w-auto" type="date" value={f.from} onChange={(e) => set({ from: e.target.value })} /></label>
-        <label className="flex items-center gap-1.5 text-meta text-muted">{t('audit.filter.to')}<Input className="w-auto" type="date" value={f.to} onChange={(e) => set({ to: e.target.value })} /></label>
+        <label className="flex items-center gap-1.5 text-meta text-muted">{t('audit.filter.from')}<DateField className="w-40" placeholder={t('audit.filter.anyDay')} value={f.from} max={f.to || undefined} onChange={(v) => set({ from: v })} /></label>
+        <label className="flex items-center gap-1.5 text-meta text-muted">{t('audit.filter.to')}<DateField className="w-40" placeholder={t('audit.filter.anyDay')} value={f.to} min={f.from || undefined} onChange={(v) => set({ to: v })} /></label>
       </ListToolbar>
       {/* the count of the lines that match (the cut-off said in it) and Export CSV of them */}
       <ListSummary id="audit" className="mb-2"
         actions={<DownloadButton variant="ghost" path={auditExportPath(f)} filename="vedette-audit.csv" onError={(e) => toast.error(errMsg(e, t))}><Download />{t('audit.export')}</DownloadButton>}>
-        {q.data ? t('audit.count', { count: q.data.total }) : ''}
+        {q.data ? t('audit.count', { count: q.data.total, n: fmtNumber(q.data.total) }) : ''}
       </ListSummary>
       <QueryState query={q}>
         {(d) => (
@@ -112,7 +118,7 @@ export default function AuditSection() {
               mobileRow={(r) => (
                 <div className="grid gap-0.5 text-meta">
                   <span className="font-medium">{actionLabel(t, r.action)}</span>
-                  <span className="break-words">{named(r.target)}{r.detail ? `: ${named(r.detail)}` : ''}</span>
+                  <span className="break-words">{named(r.target)}{r.detail ? `: ${CODE.test(r.detail) ? detailText(r.detail) : named(r.detail)}` : ''}</span>
                   <span className="text-caption text-muted">{fmtDateTime(r.ts)}, {r.user}</span>
                 </div>
               )}

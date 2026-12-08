@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils'
 export function Counter({ count, label, tone = 'off', className }: { count: number; label?: string; tone?: 'danger' | 'off'; className?: string }) {
   if (count <= 0) return null
   return (
-    <span className={cn('inline-flex h-4.5 min-w-4.5 shrink-0 items-center justify-center rounded-full px-1.5 text-caption font-semibold leading-none tabular-nums', tone === 'danger' ? 'bg-danger text-paper' : 'border border-rule bg-off-soft text-off', className)}>
+    <span className={cn('inline-flex h-4.5 min-w-4.5 shrink-0 items-center justify-center rounded-sm px-1.5 text-caption font-semibold leading-none tabular-nums', tone === 'danger' ? 'bg-exploited-deep text-on-exploited' : 'bg-sunken text-muted', className)}>
       {count > 9999 ? '9999+' : count}
       {label ? <>{' '}<span className="sr-only">{label}</span></> : null}
     </span>

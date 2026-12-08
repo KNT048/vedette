@@ -13,7 +13,7 @@ import { describe, expect, it } from 'vitest'
 
 const SRC = resolve(process.cwd(), 'src') // vitest runs from web/
 
-/** The endpoints that call the customer's AI profile on a person's press (the box's AI jobs; usage is counted in tokens). */
+/** The endpoints that call the customer's AI model on a person's press (the box's AI jobs; usage is counted in tokens). */
 const AI_ENDPOINT = /api\.post(?:<[^>]*>)?\(\s*['`]\/(?:ai\/(?:ask|cve\/\$\{[^}]+\}\/(?:explain|news)|logs\/digest|profiles\/test)|findings\/\$\{[^}]+\}\/ai|findings\/possible\/(?:check|\$\{[^}]+\}\/research)|reports\/pdpl\/ai-summary)['`]/
 
 /** The hooks that post to them. */

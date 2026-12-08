@@ -13,7 +13,7 @@ const row = async (id: string) => within(await screen.findByTestId(`watcher-${id
 describe('intrusion detection page', () => {
   it('shows each watcher with its true state and one action, and no row for an engine that does not exist', async () => {
     renderApp('/detection')
-    expect(await screen.findByRole('heading', { level: 1, name: 'Overview' }, T)).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Coverage' }, T)).toBeInTheDocument()
     const items = (await screen.findAllByTestId(/^watcher-/, undefined, T)).map((x) => x.getAttribute('data-testid'))
     expect(items).toEqual(['watcher-traps', 'watcher-logs', 'watcher-mirror_port', 'watcher-ips_events', 'watcher-bad-addresses'])
     expect(document.body.textContent).not.toMatch(/Suricata|signature engine/i)
@@ -44,20 +44,26 @@ describe('intrusion detection page', () => {
     const table = await screen.findByRole('table', { name: 'Intrusion alerts' }, T)
     const nas = within(table).getByRole('link', { name: 'QNAP.Photo.Station.Path.Traversal' }).closest('tr')!
     expect(within(nas).getByText('Critical')).toBeInTheDocument()
-    expect(within(nas).getByRole('link', { name: 'Incident new' })).toHaveAttribute('href', '/incidents/in-ids-1')
+    expect(within(nas).getByText('Incident new')).toBeInTheDocument()
     // An alert outside the 7-day range is not in the default list
     expect(within(table).queryByText(/FortiOS SSL VPN/)).toBeNull()
+    // the row opens the alert in the drawer beside the list, with its finding and its incident
     await u.click(within(nas).getByRole('link', { name: 'QNAP.Photo.Station.Path.Traversal' }))
+    const drawer = await screen.findByRole('dialog', { name: 'Intrusion alert' }, T)
+    expect(await within(drawer).findByRole('link', { name: /Finding on / }, T)).toHaveAttribute('href', expect.stringMatching(/^\/findings\//))
+    expect(within(drawer).getByRole('link', { name: 'Handle it on the incident' })).toHaveAttribute('href', '/incidents?incident=in-ids-1')
+    // and expands to its own page
+    await u.click(within(drawer).getAllByRole('link', { name: 'Open the full page' })[0]!)
     expect(await screen.findByRole('heading', { level: 1, name: 'QNAP.Photo.Station.Path.Traversal' }, T)).toBeInTheDocument()
     expect(await screen.findByRole('link', { name: /Finding on / }, T)).toHaveAttribute('href', expect.stringMatching(/^\/findings\//))
-    expect(screen.getByRole('link', { name: 'Handle it on the incident' })).toHaveAttribute('href', '/incidents/in-ids-1')
   })
 
   it('with IPS events coming in, the row has no link to the alerts list it sits above (no jump to the page it is on)', async () => {
     renderApp('/detection')
     await screen.findByRole('table', { name: 'Intrusion alerts' }, T)
     const ips = await row('ips_events')
-    expect(ips.queryByRole('link')).toBeNull()
+    // its only link is to the incidents it raised, never to the list under it
+    for (const l of ips.queryAllByRole('link')) expect(l).toHaveAttribute('href', '/incidents?kind=intrusion')
     expect(document.querySelector('a[href="#alerts"]')).toBeNull()
   })
 
@@ -104,6 +110,6 @@ describe('intrusion detection: the bad-address row says what feeds it', () => {
     const r = await row('bad-addresses')
     expect(r.getByText('Bad addresses')).toBeInTheDocument()
     expect(r.getByText(/^(Watching|Quiet|Not set up)$/)).toBeInTheDocument()
-    for (const l of r.getAllByRole('link')) expect(l).toHaveAttribute('href', expect.stringMatching(/^\/(logs|settings)/))
+    for (const l of r.getAllByRole('link')) expect(l).toHaveAttribute('href', expect.stringMatching(/^\/(logs|settings|incidents)/))
   })
 })

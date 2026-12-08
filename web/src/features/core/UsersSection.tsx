@@ -2,20 +2,22 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Plus, Trash2 } from 'lucide-react'
-import { KeyValue, PageHeader, Section } from '@/components/common/PageHeader'
+import { KeyValue, PageHeader } from '@/components/common/PageHeader'
+import { SettingsGroup, SettingsGroups } from '@/components/common/SettingsLayout'
+import { RowMenu } from '@/components/common/ResourceList'
+import { StateDot } from '@/components/common/StateDot'
+import { Tag } from '@/components/common/Tag'
 import { ScopeLine } from '@/components/common/V1Scope'
 import { DataTable, type ColumnDef } from '@/components/common/DataTable'
 import { CodeBlock } from '@/components/common/CodeBlock'
 import { InfoTip } from '@/components/common/InfoTip'
-import { Card } from '@/components/common/Card'
 import { ListRow } from '@/components/common/ListParts'
-import { Chip } from '@/components/common/StatusChip'
 import { QueryState, Loading, ErrorState } from '@/components/common/States'
 import { BusyNote } from '@/components/common/BusyNote'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter } from '@/components/ui/dialog'
 import { Field, Input, Select } from '@/components/ui/input'
-import { fmtRelative } from '@/lib/format'
+import { fmtAgo } from '@/lib/format'
 import { useModuleEnabled } from '@/lib/modules'
 import { useScope } from '@/lib/v1'
 import { ApiError } from '@/lib/api'
@@ -85,13 +87,13 @@ function OidcPanel({ leaving }: { leaving: boolean }) {
   }
   if (!on) {
     return (
-      <Card className="max-w-xl">
+      <div className="grid justify-items-start gap-3">
         <div className="flex items-center gap-1">
-          <p className="text-sm">{t('oidc.off')}</p>
+          <StateDot tone="off">{t('oidc.off')}</StateDot>
           <InfoTip topic={t('oidc.title')}>{t('oidc.offInfo')}</InfoTip>
         </div>
-        <Button className="mt-3" onClick={turnOn} busy={toggle.isPending} busyLabel={t('common:busy.turningOn')}>{t('oidc.enable')}</Button>
-      </Card>
+        <Button onClick={turnOn} busy={toggle.isPending} busyLabel={t('common:busy.turningOn')}>{t('oidc.enable')}</Button>
+      </div>
     )
   }
   if (q.isPending) return <Loading />
@@ -116,11 +118,11 @@ function OidcPanel({ leaving }: { leaving: boolean }) {
 function OidcLocked({ cfg, onDisable, busy }: { cfg: OidcConfig; onDisable: () => void; busy: boolean }) {
   const { t } = useTranslation('core')
   return (
-    <Card className="grid max-w-xl gap-3">
+    <div className="grid gap-3">
       <ScopeLine scope="leaving" />
       <KeyValue items={[{ label: t('oidc.issuer'), value: <span className="break-all font-mono text-meta">{cfg.issuer || '–'}</span> }, { label: t('oidc.clientId'), value: <span className="break-all font-mono text-meta">{cfg.client_id || '–'}</span> }]} />
       <div><Button variant="danger" onClick={onDisable} busy={busy} busyLabel={t('common:busy.turningOff')}>{t('oidc.disable')}</Button></div>
-    </Card>
+    </div>
   )
 }
 
@@ -161,8 +163,7 @@ function OidcForm({ cfg, onDisable }: { cfg: OidcConfig; onDisable: () => void }
   }
   const setMap = (i: number, patch: Partial<{ group: string; role: Role }>) => setV({ ...v, role_map: v.role_map.map((r, k) => (k === i ? { ...r, ...patch } : r)) })
   return (
-    <Card className="max-w-xl">
-    <form onSubmit={(e) => void save(e)} className="grid gap-4" noValidate>
+    <form onSubmit={(e) => void save(e)} className="grid max-w-xl gap-4" noValidate>
       <div className="grid gap-1">
         <CodeBlock label={t('oidc.redirect')} code={cfg.redirect_uri} />
         <div className="flex items-center gap-1">
@@ -210,7 +211,6 @@ function OidcForm({ cfg, onDisable }: { cfg: OidcConfig; onDisable: () => void }
         </section>
       ) : null}
     </form>
-    </Card>
   )
 }
 
@@ -246,18 +246,29 @@ export default function UsersSection() {
           const roleSelect = (u: AdminUser) => (u.sso ? (
             <span className="grid text-sm"><span>{t(`common:role.${u.role}`)}</span><span className="text-caption text-muted">{t('users.ssoRole')}</span></span>
           ) : (
-            <Select className="h-8 w-36" aria-label={t('users.roleOf', { name: u.name })} value={u.role} onChange={(e) => void patch(u, { role: e.target.value as Role })}>{ROLES.map((r) => <option key={r} value={r}>{t(`common:role.${r}`)}</option>)}</Select>
+            <Select className="h-8 w-32" aria-label={t('users.roleOf', { name: u.name })} value={u.role} onChange={(e) => void patch(u, { role: e.target.value as Role })}>{ROLES.map((r) => <option key={r} value={r}>{t(`common:role.${r}`)}</option>)}</Select>
           ))
+          // The role is the one control in sight; the rarer actions sit in the row's "…" menu.
           const actions = (u: AdminUser) => (
-            <>
+            <div className="flex items-center gap-1.5">
               {roleSelect(u)}
-              {u.sso ? null : <Button size="sm" onClick={() => setAskReset(u)} aria-label={t('users.resetOf', { name: u.name })}>{t('users.reset')}</Button>}
-              <Button size="sm" disabled={isMe(u) && !u.disabled} busy={m.patch.isPending && m.patch.variables?.id === u.id && m.patch.variables.disabled !== undefined} busyLabel={t('common:busy.saving')} title={isMe(u) && !u.disabled ? t('users.selfDisable') : undefined} onClick={() => void patch(u, { disabled: !u.disabled })} aria-label={t(u.disabled ? 'users.enableOf' : 'users.disableOf', { name: u.name })}>{u.disabled ? t('users.enable') : t('users.disable')}</Button>
-              {u.twofa ? <Button size="sm" disabled={isMe(u)} title={isMe(u) ? t('users.resetTwofaSelf') : undefined} onClick={() => setAskReset2fa(u)} aria-label={t('users.resetTwofaOf', { name: u.name })}>{t('users.resetTwofa')}</Button> : null}
+              <RowMenu label={t('users.actionsOf', { name: u.name })} items={[
+                ...(u.sso ? [] : [{ label: t('users.reset'), onSelect: () => setAskReset(u) }]),
+                ...(u.twofa ? [{ label: t('users.resetTwofa'), onSelect: () => setAskReset2fa(u), disabled: isMe(u), title: isMe(u) ? t('users.resetTwofaSelf') : undefined }] : []),
+                u.disabled
+                  ? { label: t('users.enable'), onSelect: () => void patch(u, { disabled: false }) }
+                  : { label: t('users.disable'), danger: true, onSelect: () => void patch(u, { disabled: true }), disabled: isMe(u), title: isMe(u) ? t('users.selfDisable') : undefined },
+              ]} />
+            </div>
+          )
+          // Colour only for what needs a look: a disabled account, two-step sign-in off
+          const badges = (u: AdminUser) => (
+            <>
+              {u.disabled ? <Tag>{t('users.disabled')}</Tag> : null}
+              {u.sso ? <Tag>{t('users.sso')}</Tag> : !u.twofa_method && !u.disabled ? <StateDot tone="warn">{t('users.twofaOff')}</StateDot> : null}
             </>
           )
-          const twofa = (u: AdminUser) => (u.sso ? <Chip tone="accent">{t('users.sso')}</Chip> : u.twofa_method ? <Chip tone="ok">{t(`users.method.${u.twofa_method}`)}</Chip> : <Chip tone="off">{t('users.twofaOff')}</Chip>)
-          const stateChip = (u: AdminUser) => (u.disabled ? <Chip tone="off">{t('users.disabled')}</Chip> : <Chip tone="ok">{t('users.active')}</Chip>)
+          const twofaLine = (u: AdminUser) => (u.sso ? null : u.twofa_method ? t('users.twofaWith', { method: t(`users.method.${u.twofa_method}`) }) : null)
           // what the list's search reads: the name, the email and the role
           const searchCols: ColumnDef<AdminUser>[] = [{ id: 'text', accessorFn: (u) => [u.name, u.email, t(`common:role.${u.role}`)].join(' ') }]
           return (
@@ -265,17 +276,19 @@ export default function UsersSection() {
               summary={t('users.count', { count: items.filter((u) => !u.disabled).length })}
               actions={<Button id="users-add" variant="primary" onClick={() => setAdding(true)}><Plus />{t('users.add.open')}</Button>}
               list={(u) => (
-                <ListRow off={u.disabled} title={u.name} sub={isMe(u) ? t('users.you') : undefined} badges={<>{stateChip(u)}{twofa(u)}</>}
-                  meta={[u.email, u.last_login ? t('users.lastSignIn', { when: fmtRelative(u.last_login) }) : t('users.never')]}
+                <ListRow off={u.disabled} title={u.name} sub={isMe(u) ? t('users.you') : undefined} badges={badges(u)}
+                  meta={[u.email, [twofaLine(u), u.last_login ? t('users.lastSignIn', { when: fmtAgo(u.last_login) }) : t('users.never')].filter(Boolean).join(' · ')]}
                   actions={actions(u)} />
               )} />
           )
         }}
       </QueryState>
 
-      <div className="mt-8">
-        {oidcScope === 'hidden' ? null : <Section id="sso" title={t('oidc.title')} description={t('oidc.desc')} info={t('oidc.descInfo')} stories={['S-CORE-3']}><OidcPanel leaving={oidcScope === 'leaving'} /></Section>}
-      </div>
+      {oidcScope === 'hidden' ? null : (
+        <SettingsGroups className="mt-8">
+          <SettingsGroup id="sso" title={t('oidc.title')} description={t('oidc.desc')} info={t('oidc.descInfo')}><OidcPanel leaving={oidcScope === 'leaving'} /></SettingsGroup>
+        </SettingsGroups>
+      )}
 
       <AddDialog open={adding} onOpenChange={setAdding} onCreated={(u, p) => setTemp({ email: u.email, password: p, kind: 'create' })} />
 

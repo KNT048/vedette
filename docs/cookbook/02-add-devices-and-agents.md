@@ -16,11 +16,11 @@
 
    ![The Devices list](images/02-devices-list.webp)
 
-   ① To review: new devices the sensor found ② Sensor and agents: the sensor, the agents and the scan scope ③ Add a device ④ Scan the LAN now (only when you confirmed scanning) ⑤ Sources: Scan, Passive, Manual, SNMP, osquery…
+   ① Not added: new devices the sensor found ② Sensor and agents: the sensor, the agents and the scan scope ③ Add a device ④ Scan network now (only when you confirmed scanning) ⑤ Sources: Scan, Listening, Manual, SNMP, osquery…
 
-2. **Add what the sensor found.** Open **To review**. Press **Add device** on yours, **Ignore** on a device you know but need not watch, **Remove** on one you do not recognise (it comes back if it is still on the network). **Add all** takes them all.
+2. **Add what the sensor found.** Open **Not added**. Press **Add device** on yours, **Ignore** on a device you know but need not watch, **Remove** on one you do not recognise (it comes back if it is still on the network). **Add all** takes them all.
 
-   ![The To review tab](images/02-to-review.webp)
+   ![The Not added tab](images/02-to-review.webp)
 
    ① Add all ② the three choices on one device ③ Notify me about new devices, through your alert channels
 

@@ -1,4 +1,4 @@
-// The CVE summary card of a finding and "Ask my AI": one sentence from the brief's fields, the status reasons, the fix for this
+// The CVE summary card of a finding and "Ask AI": one sentence from the brief's fields, the status reasons, the fix for this
 // device with the vendor advisory, the workaround or the plain "none published" line, and behind one click the affected versions
 // per release train; the AI's answer as four headed answers in a fixed order.
 import { describe, expect, it } from 'vitest'
@@ -35,14 +35,14 @@ async function esxiFinding(b: CveBrief = brief) {
   )
 }
 
-describe('the CVE summary card on a finding', () => {
+describe('the CVE in one sentence on a finding (Why it matters)', () => {
   it('says the CVE in one sentence, the fix for this device with the advisory, and that no workaround is published', async () => {
     await esxiFinding()
     renderApp('/findings/f-2')
-    const card = (await screen.findByRole('heading', { name: 'About CVE-2025-22225' })).closest('section')!
+    const card = (await screen.findByRole('heading', { level: 2, name: 'Why it matters' })).closest('section')!
     expect(await within(card).findByTestId('brief-sentence')).toHaveTextContent(
-      'VMware ESXi hypervisor has a flaw of type “Out-of-bounds Write” (CWE-787) that an attacker can use with local access to it, with high privileges and with no action from a user; attackers use it in real attacks.')
-    // why it is urgent is the finding's status lines under the title (the words every list says), not a second line from the CVE record
+      'VMware ESXi hypervisor has a vulnerability of type “Out-of-bounds Write” (CWE-787) that an attacker can use with local access to it, with high privileges and with no action from a user; attackers use it in real attacks.')
+    // why it is urgent is the finding's reasons (the words every list says), not a second line from the CVE record
     expect(within(card).queryByTestId('reasons-line')).toBeNull()
     // what to do is the page's one "What to do" section, not a second list in the card
     expect(within(card).queryByTestId("fixed-in")).toBeNull()
@@ -50,15 +50,12 @@ describe('the CVE summary card on a finding', () => {
     expect(await within(todo).findByText(/^Fixed in 8\.0 U3d \(build 24585383\): upgrade/)).toBeInTheDocument()
     expect(within(todo).getByRole('link', { name: /^Vendor advisory \(support\.broadcom\.com\)/ })).toHaveAttribute('href', esxiBrief.references[0]!.url)
     expect(within(todo).getByText('No workaround is published: install the fix.')).toBeInTheDocument()
-    expect(within(card).getByRole('link', { name: 'Open CVE-2025-22225 page' })).toHaveAttribute('href', '/cve/CVE-2025-22225')
-    // simple by default: the versions table and the sources sit behind one click
+    // the fix is said once, in What to do; the fixed release of every train is on the CVE's own page, one link away
+    expect(screen.getByRole('link', { name: /^Everything about CVE-2025-22225/ })).toHaveAttribute('href', '/cve/CVE-2025-22225')
+    // simple by default: the affected versions and the sources sit behind one click
     const more = within(card).getByText('Affected versions, sources and score').closest('details')!
     expect(more).not.toHaveAttribute('open')
     await userEvent.click(within(card).getByText('Affected versions, sources and score'))
-    // one row per release train: 8.0 U2 has its own fixed build, so a patched U2d host is not told to move to U3d
-    expect(within(more).getAllByRole('row').slice(1).map((r) => r.querySelectorAll('td')[0]!.textContent)).toEqual(['8.0 U3', '8.0 U2', '7.0 U3'])
-    // the finding names its fixed release but not its product and train: no row is marked rather than one guessed from the text
-    expect(within(more).getAllByRole('row').filter((r) => r.hasAttribute('data-device'))).toEqual([])
     expect(within(more).getByText('All affected versions (58 rows)')).toBeInTheDocument()
     await expectNoA11yViolations()
   })
@@ -83,9 +80,9 @@ describe('the CVE summary card on a finding', () => {
       http.get('*/api/v1/feeds/cve/:id', () => HttpResponse.json({ ...brief, display: null, products: [], matched: null, not_affected: 0 })),
     )
     renderApp('/findings/f-2')
-    const card = (await screen.findByRole('heading', { name: /^About CVE-/ })).closest('section')!
+    const card = (await screen.findByRole('heading', { level: 2, name: 'Why it matters' })).closest('section')!
     const sentence = await within(card).findByTestId('brief-sentence')
-    await waitFor(() => expect(sentence).toHaveTextContent(/^nginx has a flaw/))
+    await waitFor(() => expect(sentence).toHaveTextContent(/^nginx has a vulnerability/))
     expect(sentence).not.toHaveTextContent(/The product/)
   })
 
@@ -107,7 +104,7 @@ describe('the fixed releases table', () => {
   })
 })
 
-describe('Ask my AI: four headed answers', () => {
+describe('Ask AI: four headed answers', () => {
   it('shows the answers in a fixed order under the page\'s headings, each with its http(s) links, and skips one the AI left out', () => {
     render(<AiAnswers answers={[
       { key: 'urgency', text: 'Exploited in the wild since 4 Mar 2025.', links: [{ title: 'CISA KEV', url: 'https://www.cisa.gov/known-exploited-vulnerabilities-catalog' }] },

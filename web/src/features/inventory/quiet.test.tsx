@@ -50,12 +50,12 @@ describe('private (randomised) MAC addresses', () => {
     expect(seen).toHaveTextContent(/^Seen briefly: \d+ devices/) // the sample data's guest phones and laptop too
     await userEvent.click(within(seen).getByText(/^Seen briefly: \d+ devices$/))
     expect(within(seen).getByRole('link', { name: /Johns-iPhone/ })).toBeInTheDocument()
-    expect(screen.queryByText(/It is not in To review/)).toBeNull()
+    expect(screen.queryByText(/It is not in Not added/)).toBeNull()
   })
 
   it('the device page says plainly that the address is private', async () => {
     renderApp('/devices/a-q1', { role: 'admin' })
     expect(await screen.findByTestId('private-mac-note', undefined, T)).toHaveTextContent('private (randomised) MAC address')
-    expect(await screen.findByText('This device uses a private address and is not added yet', undefined, T)).toBeInTheDocument()
+    expect(await screen.findByText("This device uses a private address and isn't added", undefined, T)).toBeInTheDocument()
   })
 })

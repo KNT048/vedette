@@ -31,11 +31,11 @@
   "needRole": "Requires {{role}} role",
   "updatedAt": "Updated {{time}}",
   "error": {
-    "loadFailed": "Could not load data",
-    "saveFailed": "Could not save",
+    "loadFailed": "Couldn't load data",
+    "saveFailed": "Couldn't save",
     "unknown": "Something went wrong. Try again in a few minutes.",
     "notFound": "Not found",
-    "forbidden": "You do not have access to this",
+    "forbidden": "You don't have access to this",
     "unauthenticated": "Your session has ended",
     "invalid": "Invalid request",
     "notOnInstall": "Not available on this install",
@@ -47,8 +47,8 @@
   "table": {
     "empty": "No rows.",
     "page": "Page {{page}} of {{pages}}",
-    "prev": "Previous",
-    "next": "Next",
+    "prev": "Previous page",
+    "next": "Next page",
     "emptyFiltered": "No rows match these filters.",
     "clearFilters": "Clear filters",
     "sortBy": "Sort by",
@@ -58,18 +58,17 @@
     "range": "{{from}}–{{to}} of {{count}}",
     "rangeFiltered": "{{from}}–{{to}} of {{count}} matching ({{total}} in all)",
     "noneOf": "None of {{total}} match",
-    "first": "First page",
-    "last": "Last page",
-    "pageN": "Page {{page}}",
     "goTo": "Go to page",
-    "go": "Go",
     "size": "Rows per page",
-    "pagesTop": "Pages of {{caption}}, above the list",
-    "pagesBottom": "Pages of {{caption}}, below the list"
+    "perPage": "{{count}} per page",
+    "pages": "Pages of {{caption}}",
+    "jump": "Go to page {{page}}",
+    "jumpTitle": "Jump to a page",
+    "go": "Go"
   },
   "status": {
     "confirmed": "Confirmed",
-    "suspected": "Suspected",
+    "suspected": "Unconfirmed",
     "mitigated": "Mitigated",
     "patched": "Patched",
     "false_positive": "False positive",
@@ -84,68 +83,69 @@
     "none": "None"
   },
   "severityBadge": {
-    "unscored": "Not scored yet",
+    "unscored": "No score",
     "cvss": "CVSS {{version}} base score {{score}}",
     "first": "CVSS is owned by FIRST and used by permission."
   },
   "findingStatus": {
-    "under_attack": "Under attack here",
-    "exploited": "Exploited in the wild",
-    "public_exploit": "Public exploit available",
-    "critical_edge": "Critical on an edge device",
-    "update_recommended": "Update recommended",
+    "under_attack": "Active attack",
+    "exploited": "Exploited",
+    "public_exploit": "Public exploit",
+    "critical_edge": "Critical on edge",
+    "update_recommended": "No known exploit",
     "patched": "Patched",
     "mitigated": "Mitigated",
     "accepted": "Risk accepted",
     "acceptedUntil": "Risk accepted until {{date}}",
     "not_relevant": "Not relevant",
     "false_positive": "False positive",
-    "possible": "Not decided",
+    "possible": "Maybe affected",
     "meaning": {
-      "under_attack": "Someone on your network sent this exploit, and this device is affected. Isolate or patch it now.",
-      "exploited": "Attackers use this flaw in real attacks. Patch it now.",
-      "public_exploit": "Working exploit code is public. Patch it this week.",
-      "critical_edge": "A critical flaw that needs no login, on a device class attackers target first. Patch it now.",
-      "update_recommended": "A known flaw affects this version; no sign of exploitation yet. Update when convenient.",
-      "patched": "The fixed version is installed or the software is gone.",
-      "mitigated": "A workaround is in place; the flaw is still in the software.",
-      "accepted": "Someone decided to live with it until a set day.",
-      "not_relevant": "It does not apply to this device.",
-      "false_positive": "The match was wrong.",
-      "possible": "Vedette cannot decide whether these CVEs affect the device. Check them, or answer them yourself."
-    }
+      "under_attack": "Vedette saw an attack on this device in your network.",
+      "exploited": "Attackers use this in real attacks (CISA KEV, vendor and research reports). Patch now.",
+      "public_exploit": "Working exploit code is published (for example on GitHub, Exploit-DB or Metasploit). No attacks are reported yet. Patch this week.",
+      "critical_edge": "A critical vulnerability that needs no login, on a firewall, VPN, router or NAS: the devices attackers hit first. Patch now.",
+      "update_recommended": "A known vulnerability with no sign of attacks. Update in your normal cycle.",
+      "patched": "The fixed version is installed, or the software is gone.",
+      "mitigated": "A workaround is in place. The update is still needed.",
+      "accepted": "Someone chose to live with it until a set date. It reopens by itself after that date.",
+      "not_relevant": "The vulnerability doesn't apply on this device (for example, the affected feature isn't used).",
+      "false_positive": "Vedette's match was wrong: this device doesn't have the affected product or version.",
+      "possible": "Vedette can't tell yet whether this CVE affects the device, usually because the exact version is missing. It isn't counted as an open finding."
+    },
+    "untilMeta": "until {{date}}"
   },
   "deviceStatus": {
-    "under_attack_one": "{{count}} under attack",
-    "under_attack_other": "{{count}} under attack",
+    "under_attack_one": "{{count}} active attack",
+    "under_attack_other": "{{count}} active attacks",
     "exploited_one": "{{count}} exploited",
     "exploited_other": "{{count}} exploited",
     "public_exploit_one": "{{count}} public exploit",
     "public_exploit_other": "{{count}} public exploits",
     "critical_edge_one": "{{count}} critical on edge",
     "critical_edge_other": "{{count}} critical on edge",
-    "update_recommended_one": "Update recommended",
-    "update_recommended_other": "Update recommended",
-    "possible_one": "{{count}} not decided",
-    "possible_other": "{{count}} not decided"
+    "update_recommended_one": "No known exploit",
+    "update_recommended_other": "No known exploit",
+    "possible_one": "{{count}} maybe affected",
+    "possible_other": "{{count}} maybe affected"
   },
-  "olderBuildCount_one": "{{count}} older build",
-  "olderBuildCount_other": "{{count}} older build",
+  "olderBuildCount_one": "{{count}} older-build only",
+  "olderBuildCount_other": "{{count}} older-build only",
   "verification": {
-    "scan": "Confirmed by a safe check",
-    "device": "Confirmed: the device reports this version",
-    "person": "Confirmed by {{by}}",
-    "personEntered": "Confirmed: the version {{by}} entered",
-    "personUnnamed": "Confirmed by a person",
-    "notYet": "Not confirmed yet",
-    "notYetBasis": "Not confirmed yet: based on {{basis}}",
+    "scan": "Confirmed · safe check",
+    "device": "Confirmed · device reports version",
+    "person": "Confirmed · by {{by}}",
+    "personEntered": "Confirmed · version {{by}} entered",
+    "personUnnamed": "Confirmed · by a person",
+    "notYet": "Unconfirmed",
+    "notYetBasis": "Unconfirmed · {{basis}}",
     "basis": {
-      "scan": "a safe check",
-      "device_version": "the version the device reports",
-      "package": "the distribution's package data",
-      "banner_version": "a scan banner",
-      "statement": "a version someone entered",
-      "person": "a person's word"
+      "scan": "safe check",
+      "device_version": "device-reported version",
+      "package": "package version",
+      "banner_version": "network banner",
+      "statement": "entered version",
+      "person": "person's word"
     }
   },
   "reopened": {
@@ -154,10 +154,10 @@
     "detected_again": "Reopened: Vedette detects it again ({{date}})",
     "still_detected": "Reopened: a reading newer than the patched mark still shows the affected version ({{date}})",
     "still_detected_pro": "Reopened: a reading newer than the patched mark still shows the affected version; only Ubuntu Pro (ESM) has the fixed package ({{date}})",
-    "acceptance_expired": "Reopened: the accepted risk ended ({{date}})"
+    "acceptance_expired": "Reopened: the risk acceptance ended ({{date}})"
   },
   "held": {
-    "line": "Held open: Vedette no longer detects it, but {{why}} ({{date}})",
+    "line": "Kept open: no longer seen, but {{why}} ({{date}})",
     "cause": {
       "other_installation": "the only fix statement is about another installation",
       "conflict_may_cover": "a statement still says this version may be affected",
@@ -173,7 +173,7 @@
       "platform_unknown": "the fix statement depends on a platform this device does not state",
       "version_unreadable": "the installed version cannot be compared",
       "kind_not_allowed": "the source cannot prove this kind of fix",
-      "exploited_kind": "an exploited flaw needs a stated fix",
+      "exploited_kind": "an exploited vulnerability needs a stated fix",
       "no_proof": "nothing states this version is not affected",
       "identity_rule": "only a naming rule says it is another product",
       "others_named": "the CVE's list names only other products of the vendor",
@@ -196,7 +196,7 @@
       "scan_clear": "the safe check came back clear",
       "data_corrected": "the match was corrected",
       "not_installed": "the software is not installed",
-      "outside_window": "the CVE is outside the reporting window (older than 12 months, not exploited in the wild)",
+      "outside_window": "older than 12 months and not exploited",
       "shared_research_withdrawn": "the shared research that alone found it was corrected or removed"
     }
   },
@@ -213,17 +213,17 @@
     "fewer": "Show fewer",
     "show_one": "Show {{count}} CVE",
     "show_other": "Show {{count}} CVEs",
-    "unscored_one": "{{count}} not scored yet",
-    "unscored_other": "{{count}} not scored yet"
+    "unscored_one": "{{count}} with no score",
+    "unscored_other": "{{count}} with no score"
   },
   "source": {
     "manual": "Manual",
     "declared": "Declared software",
     "agent": "Agent",
     "snmp": "SNMP",
-    "nmap": "Active scan",
-    "passive": "Passive",
-    "scan": "Confirmation scan",
+    "nmap": "Network scan",
+    "passive": "Listening",
+    "scan": "Safe check",
     "kev": "CISA KEV",
     "catalogue": "NVD vulnerability data",
     "ubuntu-security": "Ubuntu security data",
@@ -247,14 +247,15 @@
     "low": "low confidence"
   },
   "ai": {
-    "label": "AI-generated, needs human review",
+    "label": "AI-generated · review before use",
     "originCustomer": "Your AI",
+    "how": "How this was made",
     "model": "Model {{model}}",
     "tokens": "{{input}} tokens in, {{output}} tokens out",
     "sources": "Sources:",
     "noSources": "No sources. Verify before using.",
     "originProject": "Drafted by Vedette with AI",
-    "cost": "Uses AI tokens from your AI profile"
+    "cost": "Uses tokens from your AI budget"
   },
   "role": {
     "viewer": "Viewer",
@@ -277,7 +278,7 @@
       "summary": "Interface, sign-in, configuration, scheduler, audit log, updates."
     },
     "feeds": {
-      "name": "Vulnerability feeds",
+      "name": "Threat data",
       "summary": "Pulls signed data, hot board, CVE and bad IP/domain lookup."
     },
     "inventory": {
@@ -289,13 +290,13 @@
       "summary": "Sends alerts via Telegram, Slack, Zalo, email, webhook."
     },
     "sensor-passive": {
-      "name": "Passive sensor",
+      "name": "Network listener",
       "summary": "Listens to DHCP, mDNS, SSDP, ARP, LLDP to learn devices without scanning."
     },
     "sensor-active": {
-      "name": "Active sensor",
-      "summary": "Light nmap scans inside the allowed time window.",
-      "summaryContainer": "Light scans of your network inside the allowed time window."
+      "name": "Network scanner",
+      "summary": "Light network scans inside the scan window.",
+      "summaryContainer": "Light scans of your network inside the scan window."
     },
     "findings": {
       "name": "Findings",
@@ -304,24 +305,24 @@
     },
     "mitigation": {
       "name": "Mitigation",
-      "summary": "Checks to see whether a finding's device was hit, and firewall configuration from a confirmed pack or your AI.",
-      "summaryInfo": "The fix and the vendor's workaround show without it. A confirmed pack adds step-by-step firewall configuration; without one, your own AI can write it."
+      "summary": "Checks to see whether a finding's device was hit, and firewall configuration from a Vedette-reviewed pack or your AI.",
+      "summaryInfo": "The fix and the vendor's workaround show without it. A Vedette-reviewed pack adds step-by-step firewall configuration; without one, your own AI can write it."
     },
     "exposure": {
       "name": "External exposure",
       "summary": "Domains, IPs, ports and admin panels exposed to the Internet."
     },
     "scan": {
-      "name": "Vulnerability scan",
-      "summary": "Safe confirmation scans; re-scans when a new exploited vulnerability appears."
+      "name": "Safe checks",
+      "summary": "Safe checks that prove whether a CVE affects a device; run again when a new exploited vulnerability appears."
     },
     "scan-credentialed": {
       "name": "Credentialed scan",
-      "summary": "Deep scans of key servers using SSH credentials."
+      "summary": "Signs in over SSH to list software on key servers."
     },
     "honeypot": {
-      "name": "Internal traps",
-      "summary": "Fake servers on your network; any touch raises an alert."
+      "name": "Traps",
+      "summary": "Fake servers on your network; any touch raises an incident."
     },
     "logs": {
       "name": "Logs",
@@ -332,11 +333,11 @@
       "summary": "Reads the IPS events in your firewall logs; an attack on a device affected by its CVE raises a critical alert."
     },
     "agent-intake": {
-      "name": "Agent intake",
+      "name": "Agents",
       "summary": "Receives the software list of your servers from osquery agents or Wazuh."
     },
     "ai": {
-      "name": "AI assistant",
+      "name": "AI",
       "summary": "Uses your own AI key to explain, write configs, read logs."
     },
     "reports": {
@@ -353,7 +354,7 @@
     },
     "response": {
       "name": "AI response",
-      "summary": "AI proposes what to do about critical findings.",
+      "summary": "AI suggests what to do about critical findings.",
       "summaryInfo": "Letting it carry out approved actions is a separate high-risk switch, off by default."
     }
   },
@@ -365,6 +366,7 @@
     "settings": "Settings",
     "help": "Help",
     "guide": "How-to guide",
+    "guideFor": "How-to guide: {{title}}",
     "theme": "Appearance",
     "themeSystem": "System",
     "themeLight": "Light",
@@ -373,8 +375,8 @@
     "group": {
       "monitor": "Monitor",
       "assets": "Assets",
-      "detect": "Intrusion detection",
-      "assist": "Assistant and reports"
+      "detect": "Detect",
+      "assist": "AI and reports"
     },
     "myAccount": "My account",
     "reportProblem": "Report a problem",
@@ -383,14 +385,66 @@
     "breadcrumb": "Breadcrumb",
     "version": "Version",
     "badge": {
-      "findings": "devices to handle",
-      "incidents": "high or critical open"
+      "findings": "devices need action",
+      "incidents": "high or critical"
     },
     "groupWaiting": "waiting: {{parts}}",
-    "groupHere": "holds this page"
+    "groupHere": "holds this page",
+    "search": {
+      "label": "Search this box",
+      "placeholder": "Search CVEs, products, IPs"
+    },
+    "fresh": {
+      "ok": "Threat data up to date",
+      "old_one": "Threat data is {{count}} day old",
+      "old_other": "Threat data is {{count}} days old",
+      "failed": "Threat data check failed",
+      "never": "Threat data not loaded yet",
+      "off": "Exploited list is off",
+      "title": "The exploited list last loaded {{time}}. Open the feed settings.",
+      "alertsFailed_one": "{{count}} alert not sent this week",
+      "alertsFailed_other": "{{count}} alerts not sent this week"
+    },
+    "pipeline": {
+      "label": "How Vedette keeps watch",
+      "feed": "Threat data",
+      "feedLine": "Checked {{ago}} · next check {{next}}",
+      "feedChecked": "Checked {{ago}}",
+      "feedFailed": "The last check failed {{ago}} · next try {{next}}",
+      "feedNever": "Not loaded yet · next try {{next}}",
+      "feedOff": "The exploited list is turned off",
+      "match": "Device matching",
+      "matchLast": "Matched {{ago}} · changed devices at once",
+      "matchEvery": "Every hour · changed devices at once",
+      "alerts": "Alerts",
+      "alertsSent_one": "{{count}} sent in the last {{days}} days",
+      "alertsSent_other": "{{count}} sent in the last {{days}} days",
+      "alertsFailed_one": "{{count}} not sent",
+      "alertsFailed_other": "{{count}} not sent",
+      "alertsOff": "Alert channels are off",
+      "justNow": "just now",
+      "soon": "any minute"
+    }
   },
   "login": {
     "subtitle": "Know early. Know exactly. Know what to do.",
+    "title": "Sign in",
+    "lead": "Use the email and password of your Vedette account.",
+    "foot": "Free, open-source software. It runs on your network and your data stays on this box.",
+    "promise": {
+      "early": {
+        "title": "Exploited, not just published",
+        "body": "The lists of vulnerabilities attackers really use, checked every hour."
+      },
+      "exactly": {
+        "title": "Matched to your devices",
+        "body": "Only what runs on your network, down to the version."
+      },
+      "todo": {
+        "title": "A fix for each one",
+        "body": "The update or the workaround, ready to hand over."
+      }
+    },
     "email": "Email",
     "password": "Password",
     "signIn": "Sign in",
@@ -403,7 +457,7 @@
   },
   "routeError": {
     "title": "This page hit an error",
-    "body": "Reload the page. If it keeps failing, send the text below to your administrator.",
+    "body": "Reload the page. If it keeps failing, send the text below to an admin.",
     "report": "Report this problem"
   },
   "codeBlock": "Code snippet",
@@ -463,16 +517,16 @@
     "working": "Working…"
   },
   "shell": {
-    "assistant": "AI assistant",
-    "aiSettings": "AI assistant",
+    "assistant": "Ask AI",
+    "aiSettings": "AI",
     "home": "Home",
-    "lookup": "Lookup",
-    "feedsSettings": "Feeds",
+    "lookup": "Search",
+    "feedsSettings": "Threat data",
     "diagnostics": "Diagnostics",
-    "detection": "Overview",
+    "detection": "Coverage",
     "logs": "Logs",
     "siem": "SIEM forwarding",
-    "honeypot": "Internal traps",
+    "honeypot": "Traps",
     "reports": "Reports",
     "findings": "Findings",
     "exposure": "External exposure",
@@ -481,7 +535,39 @@
     "devices": "Devices",
     "declared": "Declared software",
     "response": "Response",
-    "responseSettings": "AI response (high risk)",
-    "scanning": "Scanning"
+    "responseSettings": "AI response",
+    "scans": "Scans"
+  },
+  "list": {
+    "severity": "Severity",
+    "devices": "Devices",
+    "cves": "CVEs",
+    "cve_one": "CVE",
+    "cve_other": "CVEs",
+    "showing": "Showing {{shown}} of {{total}}",
+    "showAll": "Show all {{total}}",
+    "showMore_one": "Show {{count}} more",
+    "showMore_other": "Show {{count}} more",
+    "showFewer": "Show fewer"
+  },
+  "dateField": {
+    "placeholder": "For example 8 Dec 2026",
+    "choose": "Choose a date",
+    "change": "Change the date, {{date}}",
+    "calendar": "Calendar",
+    "prev": "Previous month",
+    "next": "Next month",
+    "today": "Today",
+    "clear": "Clear"
+  },
+  "combobox": {
+    "none": "Nothing matches.",
+    "custom": "Not in the list: “{{value}}” is kept as typed.",
+    "zones": "Time zones",
+    "models": "Models",
+    "devices": "Devices",
+    "software": "Software",
+    "contacts": "Contacts",
+    "servers": "Servers"
   }
 }

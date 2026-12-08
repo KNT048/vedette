@@ -1,5 +1,5 @@
 // A run's page lists every step of the scan in order, each with its state and, when it did not simply finish, why; its breadcrumb and
-// the menu lead back to what the run is about (the target's Scans tab, the device), or to Settings › Scanning › Runs when opened there.
+// the menu lead back to what the run is about (the target's Scans tab, the device), or to Scans › Runs when opened there.
 import { describe, expect, it, vi } from 'vitest'
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -25,8 +25,7 @@ describe('the steps of a run', () => {
     expect(within(items[4]!).getByText(/3 ports were not scanned, over the limit of 40 jobs a scan/)).toBeInTheDocument()
     expect(within(items[7]!).getAllByText(/Running/).length).toBeGreaterThan(0)
     expect(within(items[7]!).getByText('41%')).toBeInTheDocument()
-    expect(screen.getByText('7 of 8 steps finished')).toBeInTheDocument()
-    expect(screen.getByText('7 of 8 steps')).toBeInTheDocument() // the run's own line
+    expect(screen.getByText('7 of 8 steps')).toBeInTheDocument() // the run's own line while it runs
     // the log has a line for each start and end, not one "Started"
     expect(screen.getByText(/Log \(\d+ lines\)/).textContent).not.toBe('Log (1 line)')
   })
@@ -40,7 +39,19 @@ describe('the steps of a run', () => {
     expect(within(items[5]!).getByText(/its image is being downloaded/)).toBeInTheDocument()
     expect(within(items[7]!).getAllByText(/Failed/).length).toBeGreaterThan(0)
     expect(within(items[7]!).getByText(/OpenVAS did not finish within 90 minutes/)).toHaveClass('text-danger')
-    expect(screen.getByText('8 of 8 steps finished · 1 failed')).toBeInTheDocument()
+    // a step that did not run is never counted as finished: 7 of the 8 ran, the skipped one says why
+    expect(screen.getByText('7 of 8 steps ran · 1 skipped: Passive web scan (ZAP) did not run: its image is being downloaded · 1 failed · 1 partly done')).toBeInTheDocument()
+  })
+
+  it('a run the box ended as done with a step that never ran is not green, and says what did not run and why', async () => {
+    renderApp('/runs/run-m8')
+    const items = await stepsOf('LAN sweep of 192.168.10.0/24, 192.168.20.0/24, 10.20.0.0/22')
+    expect(screen.getByText('2 of 3 steps ran · 1 skipped: Not reached: the scanner was busy with another run until the hour this sweep may run outside the scan window ran out')).toBeInTheDocument()
+    const chip = screen.getAllByText('Done').find((el) => !el.classList.contains('sr-only'))!
+    expect(chip.className).not.toMatch(/text-ok/)
+    // the skipped range shows no "1,022 of 1,022": it counted nothing
+    expect(within(items[2]!).queryByText(/of 1,022/)).toBeNull()
+    expect(within(items[2]!).getAllByText(/Skipped/).length).toBeGreaterThan(0)
   })
 
   it('a domain\'s deep scan has a step per address it scanned and one for the addresses left for the next scans', async () => {
@@ -69,17 +80,22 @@ describe('where a run belongs', () => {
     expect(current()).toContain('Devices')
   })
 
-  it('a run opened from Settings › Scanning › Runs leads back there; a run about no one subject does too', async () => {
+  it('a run opened from Scans › Runs leads back there; a run about no one subject does too', async () => {
+    const v = renderApp('/runs/run-x14-3?from=scans')
+    await stepsOf('Scan of 198.51.100.2')
+    expect(crumbs()).toEqual([['Scans', '/scans'], ['Runs', '/scans?tab=runs']])
+    expect(current()).toContain('Scans')
+    v.unmount()
+    // a link made while the page was Settings › Scanning leads to the same place
     renderApp('/runs/run-x14-3?from=settings')
     await stepsOf('Scan of 198.51.100.2')
-    expect(crumbs()).toEqual([['Scanning', '/settings/scanning'], ['Runs', '/settings/scanning?tab=runs']])
-    expect(current()).toContain('Settings')
+    expect(crumbs()).toEqual([['Scans', '/scans'], ['Runs', '/scans?tab=runs']])
   })
 
-  it('a LAN sweep, about no one subject, belongs to Settings › Scanning › Runs', async () => {
+  it('a LAN sweep, about no one subject, belongs to Scans › Runs', async () => {
     renderApp('/runs/run-m1')
     expect(await screen.findByRole('heading', { level: 1, name: 'LAN sweep of 192.0.2.0/24, 10.20.0.0/16' }, T)).toBeInTheDocument()
-    expect(crumbs()).toEqual([['Scanning', '/settings/scanning'], ['Runs', '/settings/scanning?tab=runs']])
+    expect(crumbs()).toEqual([['Scans', '/scans'], ['Runs', '/scans?tab=runs']])
   })
 })
 
@@ -95,9 +111,9 @@ describe('a target\'s Scans tab', () => {
     const note = screen.getByRole('note')
     expect(note).toHaveTextContent(/^Partly done: this scan did not check everything/)
     expect(note).toHaveTextContent('OpenVAS did not finish within 90 minutes')
-    const steps = (await screen.findByText('Steps', {}, T)).closest('details')!
+    const steps = (await screen.findByText('Steps (8)', {}, T)).closest('details')!
     expect(steps).not.toHaveAttribute('open')
-    await userEvent.click(within(steps).getByText('Steps'))
+    await userEvent.click(within(steps).getByText('Steps (8)'))
     expect(steps).toHaveAttribute('open')
     expect(within(steps).getAllByRole('listitem').length).toBeGreaterThan(1)
   })

@@ -146,7 +146,7 @@ function matchServices(services: ServiceRow[]): { vulns: VulnRow[]; version_gaps
   const vulns: VulnRow[] = [], version_gaps: GapRow[] = []
   const apache = (s: ServiceRow, cve: string, range: string): VulnRow => ({
     ip: s.ip, port: s.port, cve, name: APACHE_TRAVERSAL, basis: 'version', date_added: '2021-11-03', ransomware: false, backport: '', template: '', template_result: '',
-    summary: `${s.ip} runs ${s.product} ${s.version}. Its version is inside the range affected by ${cve} (${range}); no scan has confirmed it yet, so this is only suspected.`,
+    summary: `${s.ip} runs ${s.product} ${s.version}. Its version is inside the range affected by ${cve} (${range}); no scan has confirmed it yet, so it is unconfirmed.`,
   })
   for (const s of services) {
     if (s.cpe.startsWith('cpe:/a:apache:http_server') && s.version === '2.4.49') vulns.push(apache(s, 'CVE-2021-41773', '= 2.4.49'), apache(s, 'CVE-2021-42013', '= 2.4.49'))

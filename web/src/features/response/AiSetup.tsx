@@ -96,9 +96,9 @@ function ConnectStep({ cat, pulled, done, admin }: { cat: CatalogAction[]; pulle
     <Step n={1} title={t('setup.connect.title')} done={done} info={<><p>{t('setup.connect.body')}</p><p>{t('setup.connect.blocklistInfo')}</p></>} leaves={t('setup.connect.leaves')} leavesInfo={t('setup.connect.leavesInfo')}>
       <ul className="ml-5 list-disc text-meta">
         <li>{ready.length ? t('setup.connect.ready', { names: ready.map((a) => a.name).join(', ') }) : t('setup.connect.noneReady')}{' '}
-          {admin ? <><Link className={link} to="/settings/connections#connections-add">{t('setup.connect.toConnections')}</Link>{' · '}<Link className={link} to="/response?tab=actions#catalog">{t('setup.connect.toActions')}</Link></> : null}</li>
+          {admin ? <><Link className={link} to="/settings/connections#connections-add">{t('setup.connect.toConnections')}</Link>{' · '}<Link className={link} to="/response?tab=rules&browse=actions#catalog">{t('setup.connect.toActions')}</Link></> : null}</li>
         <li>{pulled ? t('setup.connect.pulled', { time: fmtDateTime(pulled.at), from: pulled.from }) : t('setup.connect.blocklist')}{' '}
-          {admin ? <Link className={link} to="/response?tab=actions">{t('setup.connect.toBlocklist')}</Link> : null}</li>
+          {admin ? <Link className={link} to="/response?tab=rules&browse=actions">{t('setup.connect.toBlocklist')}</Link> : null}</li>
       </ul>
     </Step>
   )
@@ -126,10 +126,10 @@ function ChooseStep({ cat, s, triggers, done, admin }: { cat: CatalogAction[]; s
         <ul className="grid gap-2">
           {offer.map((a) => (
             <li key={a.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-meta">
-              <Switch id={`setup-ai-${a.id}`} aria-label={t('catalog.aiMayFor', { name: a.name })} checked={a.ai_may_propose} disabled={!admin || act.isPending}
+              <Switch id={`setup-ai-${a.id}`} aria-label={t('catalog.aiMayFor', { name: a.name })} checked={a.ai_may_propose} disabled={!admin} pending={act.isPending} failed={act.isError}
                 onCheckedChange={(v) => act.mutate({ id: a.id, input: { ai_may_propose: v } }, { onError: (e) => toast.error(errText(e)) })} />
               <label htmlFor={`setup-ai-${a.id}`} className="font-medium">{a.name}</label>
-              <span className="text-muted">{!a.enabled ? <>{t('setup.choose.off')} {admin ? <Link className={link} to="/response?tab=actions">{t('setup.choose.toActions')}</Link> : null}</>  : !a.available ? a.unavailable_reason : a.device ? t('setup.choose.via', { connection: a.connection }) : t('setup.choose.publicOnly')}</span>
+              <span className="text-muted">{!a.enabled ? <>{t('setup.choose.off')} {admin ? <Link className={link} to="/response?tab=rules&browse=actions">{t('setup.choose.toActions')}</Link> : null}</>  : !a.available ? a.unavailable_reason : a.device ? t('setup.choose.via', { connection: a.connection }) : t('setup.choose.publicOnly')}</span>
             </li>
           ))}
         </ul>

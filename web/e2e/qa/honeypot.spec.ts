@@ -121,7 +121,7 @@ test('English only and dark mode: no Vietnamese, error under the right field', a
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
     if (path.endsWith('trap-ips')) {
       await page.getByRole('button', { name: 'Add a Trap IP' }).click()
-      const form = page.locator('form').filter({ has: page.getByLabel('Looks like', { exact: true }) })
+      const form = page.getByRole('dialog', { name: 'Add a Trap IP' }) // the add form opens in a drawer
       await form.getByLabel('Name', { exact: true }).fill('FILESRV-02')
       await form.getByLabel('Address', { exact: true }).fill('192.168.10.250')
       await form.getByRole('button', { name: 'Add Trap IP' }).click()

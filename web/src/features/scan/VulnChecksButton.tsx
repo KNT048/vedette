@@ -22,7 +22,7 @@ const MAX = 200
  * 'lan' = every device the box may check without a person's own pick (never the box, never a fragile, unclassified or hand-added one).
  * Every such button follows the box's one rule (vulnCount): it says what the run will check ("Check 5 suspected findings on 3 devices"),
  * sends only the devices that have something to check, and with nothing to check says so and offers no run. More than 200 is said, never
- * cut. Its progress shows under the button and the run opens in Settings › Scanning › History.
+ * cut. Its progress shows under the button and the run opens in Scans › History.
  */
 export function VulnChecksButton({ targets, size = 'sm', here = false, showProgress = true, describedBy }: { targets: string[] | 'lan'; size?: 'sm' | 'md'; /** One device's own page: the words leave out "on 1 device". */ here?: boolean; /** Show the progress card under the button (default true); off where the page already shows the run (#877 r1 L12). */ showProgress?: boolean; /** The id of a line that says what the button does. */ describedBy?: string }) {
   const { t } = useTranslation('scan')
@@ -59,18 +59,18 @@ export function VulnChecksButton({ targets, size = 'sm', here = false, showProgr
           onClick={() => start.mutate(ids, { onSuccess: (r) => { setMine(r.id); toast.success(t('start.started')) }, onError: (e) => toast.error(errMsg(e)) })}>
           <ShieldCheck />{vulnLabel(t, c, here)}
         </Button>
-        {blocked && !ours ? <span className="text-meta text-muted">{blocked}{live && !ours ? <> <Link to={runHref(live.id)} className="text-accent underline-offset-4 hover:underline">{t('checks.openRun')}</Link></> : null}</span>
+        {blocked && !ours ? <span className="text-meta text-muted">{blocked}{live && !ours ? <> <Link to={runHref(live.id)} className="link">{t('checks.openRun')}</Link></> : null}</span>
           : leftOut && !ours ? <span className="text-meta text-muted">{leftOut}</span> : null}
       </div>
       {ours && showProgress ? (
         <Card className="grid gap-2">
           <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
             <span className="font-medium">{t('progress.device', { n: Math.min(ours.done + 1, ours.total), total: ours.total })}</span>
-            <Link to={runHref(ours.id)} className="text-meta text-accent underline-offset-4 hover:underline">{t('checks.openRun')}</Link>
+            <Link to={runHref(ours.id)} className="text-meta link">{t('checks.openRun')}</Link>
           </div>
           {ours.status === 'stopping' ? null : <JobProgress progress={ours.progress} />}
         </Card>
-      ) : ours ? null : mine && live === undefined && runs.data ? <p role="status" className="text-meta text-muted">{t('checks.finished')} <Link to={runHref(mine)} className="text-accent underline-offset-4 hover:underline">{t('checks.openRun')}</Link></p> : null}
+      ) : ours ? null : mine && live === undefined && runs.data ? <p role="status" className="text-meta text-muted">{t('checks.finished')} <Link to={runHref(mine)} className="link">{t('checks.openRun')}</Link></p> : null}
     </div>
   )
 }

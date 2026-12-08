@@ -22,21 +22,21 @@ export function KpiStrip({ items: all, label }: { items: Kpi[]; label: string })
   const keep = useKeepListParams()
   const isHere = useIsHere()
   return (
-    <ul aria-label={label} className={`mb-5 grid grid-cols-2 gap-px overflow-hidden rounded-md border border-rule bg-rule ${COLS[items.length]}`}>
+    <ul aria-label={label} className={`mb-6 grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-rule bg-rule ${COLS[items.length]}`}>
       {items.map((k) => (
         <li key={k.label} className="bg-surface [&:last-child:nth-child(odd)]:col-span-2 sm:[&:last-child:nth-child(odd)]:col-span-1">
           {/* The whole cell is a link (not text in a paragraph): no underline on the number or the label; hover gives a background and underlines the label.
               A 0 opens nothing (a link to an empty list is an action with nothing behind it), so it is plain text. */}
           {/* A link to the tab already shown would lead nowhere: plain text, as a 0 is */}
           {isZero(k.value) || isHere(k.to) ? (
-            <div className="grid h-full gap-0.5 px-3 py-2">
-              <span className="text-lg font-semibold leading-tight tabular-nums">{k.value}</span>{' '}
-              <span className="text-meta text-muted">{k.label}</span>
+            <div className="grid h-full content-start gap-1 px-4 py-3">
+              <span className="text-xl font-semibold tabular-nums">{k.value}</span>{' '}
+              <span className="order-first text-meta font-medium text-muted">{k.label}</span>
             </div>
           ) : (
-            <Link to={keep(k.to)} className="group grid h-full gap-0.5 px-3 py-2 no-underline hover:bg-sunken focus-visible:-outline-offset-2">
-              <span className="text-lg font-semibold leading-tight tabular-nums">{k.value}</span>{' '}
-              <span className="text-meta text-muted underline-offset-4 group-hover:underline">{k.label}</span>
+            <Link to={keep(k.to)} className="group grid h-full content-start gap-1 px-4 py-3 no-underline transition-colors duration-100 hover:bg-subtle focus-visible:-outline-offset-2">
+              <span className="text-xl font-semibold tabular-nums">{k.value}</span>{' '}
+              <span className="order-first text-meta font-medium text-muted underline-offset-4 group-hover:text-ink group-hover:underline">{k.label}</span>
             </Link>
           )}
         </li>

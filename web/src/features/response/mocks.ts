@@ -153,7 +153,7 @@ export const handlers = [
     const denied = guard('viewer'); if (denied) return denied
     sweep()
     const open = findingsStore.get().filter(openCritical)
-    // Draft a plan for each unresolved critical finding that has none yet (needs a usable AI profile for the job). Each GET stands for one run of
+    // Draft a plan for each unresolved critical finding that has none yet (needs a usable AI model for the job). Each GET stands for one run of
     // the plan job, and what it did is the planner status, with the backend's sentences.
     const s = settings()
     const sending = s.execution && s.ai.triggers.includes('finding')

@@ -1,34 +1,25 @@
 {
   "title": {
-    "noTraps": "No Trap IP is on. Add one to learn when something probes your network.",
+    "noTraps": "No trap IP is on. Add one to learn when something scans your network.",
     "week_one": "Traps were hit {{count}} time in 7 days, last {{when}} from {{src}}",
     "week_other": "Traps were hit {{count}} times in 7 days, last {{when}} from {{src}}",
     "quiet": "No trap was hit in the last 7 days",
     "failed": "A Trap IP is on, but the box could not set it up",
     "starting": "Trap IPs are starting. Nothing is listening yet."
   },
-  "meta": "Traps only listen and log.",
   "updated": "Updated {{time}}.",
   "metaInfo": "They do not block or hit back.",
-  "needAdmin": "Only administrators can add, change or switch Trap IPs. Operators can still view and test traps.",
+  "needAdmin": "Only admins can add, change or switch trap IPs. Operators can still view and test traps.",
   "problem": {
     "title": "The traps are not up",
     "body": "Reason from the box: {{reason}}."
   },
-  "kpi": {
-    "label": "Trap summary",
-    "listening": "Trap IPs listening",
-    "today": "Hits today",
-    "week": "Hits in 7 days"
-  },
   "tabs": {
-    "label": "Honeypot sections",
-    "overview": "Overview",
-    "trapIps": "Trap IPs",
-    "services": "Services",
+    "label": "Traps sections",
     "tokens": "Bait tokens",
     "hits": "Hits",
-    "attention": "need attention"
+    "attention": "need review",
+    "traps": "Traps"
   },
   "service": {
     "smb": "SMB (file sharing)",
@@ -81,26 +72,15 @@
   },
   "traps": {
     "title": "Services",
-    "description": "Which services the Trap IPs answer on.",
+    "description": "The services your Trap IPs answer on, with a test for each.",
     "descriptionInfo": "Each Trap IP answers only the services picked for it; its other ports are closed, as on a real machine. A trap records what its service can see, listed under each service: a client that only connects is not recorded for every service.",
-    "caption": "Services and their status",
-    "col": {
-      "service": "Service",
-      "port": "Port",
-      "trapIps": "On Trap IPs",
-      "state": "Status",
-      "hits": "Hits in 7 days",
-      "test": "Test"
-    },
+    "caption": "Services that answer",
     "lastHit": "last {{when}}",
-    "noTrapIp": "None. Add this service to a Trap IP to open it.",
-    "testOffReason": "No Trap IP that is on has this service. Add it to a Trap IP first.",
     "testLabel": "Test trap {{service}}",
     "test": "Test trap",
     "testToast": "Recorded a test hit on the {{service}} trap",
     "testNote": "Test a trap to check the whole path to an alert. The test comes from the Vedette box itself, is labelled as a test and is not counted as a hit; the alert it sends to your alert channels says Test and opens no incident.",
     "testConflictReason": "Every Trap IP with this service clashes with a real device. Change its address before testing.",
-    "limitsTitle": "One box, one share name and one login page",
     "smbName": "Every Trap IP with SMB shows the share name {{name}}.",
     "smbNameInfo": "It is the name of the first Trap IP with SMB. The other names are labels Vedette uses in alerts.",
     "smbNone": "No Trap IP that is on has SMB.",
@@ -112,19 +92,23 @@
       "nas": "NAS login page"
     },
     "banners": "Each service shows one banner for the whole box.",
-    "bannersInfo": "The first Trap IP with the service chooses it: an FTP or mail greeting looks like that device's maker, and the HTTPS certificate carries its name."
+    "bannersInfo": "The first Trap IP with the service chooses it: an FTP or mail greeting looks like that device's maker, and the HTTPS certificate carries its name.",
+    "noneOn": "No Trap IP is on, so no service answers.",
+    "col": {
+      "service": "Service",
+      "trapIps": "On Trap IPs",
+      "state": "Status",
+      "hits": "Hits in 7 days",
+      "last": "Last hit"
+    },
+    "testShort": "Test"
   },
   "exclusion": {
     "title": "Vedette's own scanner does not count as a trap hit",
-    "description": "Connections from the box itself are always ignored.",
     "descriptionInfo": "When Vedette scans for vulnerabilities or inventories actively, the box knocks on every port, traps included. Ignoring the box avoids false alarms.",
-    "who": "Excluded machine",
-    "locked": "Always excluded",
-    "why": "Reason",
     "whyBody": "This is your own scanner. Without the exclusion every scan would raise a false alert.",
-    "ignored": "Last 7 days",
-    "ignoredBody_one": "Ignored {{count}} connection from the box",
-    "ignoredBody_other": "Ignored {{count}} connections from the box"
+    "line_one": "Vedette's own scanner, {{name}}{{ip}}, is always ignored: {{count}} connection ignored in 7 days.",
+    "line_other": "Vedette's own scanner, {{name}}{{ip}}, is always ignored: {{count}} connections ignored in 7 days."
   },
   "hits": {
     "title": "Trap hits",
@@ -133,22 +117,19 @@
     "caption": "Trap hits",
     "filter": "Filter by service, IP or device",
     "col": {
-      "time": "Time",
-      "service": "Service",
-      "src": "Source IP",
-      "device": "Source device",
-      "excerpt": "Session excerpt",
-      "respond": "Respond",
-      "trapIp": "Trap IP"
+      "time": "When",
+      "service": "What was touched",
+      "trapIp": "Trap IP",
+      "from": "From"
     },
     "test": "Test",
     "deviceBox": "Vedette box (test)",
     "deviceUnknown": "Not in inventory",
     "emptyTitle": "No hits yet",
     "emptyBody": "Nothing has connected to a trap yet. That is good news.",
-    "emptyBodyInfo": "To see that a trap is recording, select Test trap on the Services tab.",
+    "emptyBodyInfo": "To check that a trap records, select Test trap under Services on the Traps tab.",
     "emptyBodyOff": "No Trap IP is on yet, so there is nothing to record.",
-    "emptyBodyOffInfo": "Add one on the Trap IPs tab, then select Test trap on the Services tab to see that the trap is recording.",
+    "emptyBodyOffInfo": "Add one on the Traps tab, then select Test trap under Services to check that it records.",
     "respond": "Respond",
     "respondLabel": "Respond to the hit from {{src}} at {{time}}",
     "kind": {
@@ -156,7 +137,9 @@
       "token": "Token"
     },
     "emptyActionTest": "Test a trap",
-    "emptyActionAdd": "Add a Trap IP"
+    "emptyActionAdd": "Add a Trap IP",
+    "summary_one": "{{count}} hit",
+    "summary_other": "{{count}} hits"
   },
   "hit": {
     "titleTest": "Test hit on the {{service}} trap at {{time}}",
@@ -189,7 +172,10 @@
     "title_token": "{{service}} was triggered at {{time}} from {{src}}",
     "title_scan": "{{service}} at {{time}} from {{src}}",
     "meta_token": "Someone used bait you planted: {{ip}}.",
-    "meta_scan": "A sweep touched the Trap IPs: {{ip}}."
+    "meta_scan": "A sweep touched the Trap IPs: {{ip}}.",
+    "when": "When",
+    "drawerTitle": "Trap hit",
+    "full": "Open the full page"
   },
   "eventSource": {
     "honeypot": "Trap",
@@ -206,22 +192,19 @@
     "item": "{{service}} at {{time}}"
   },
   "start": {
-    "title": "Get started with internal traps in three steps",
-    "step1": "On the Trap IPs tab, add a Trap IP at an unused address in {{lan}}.",
+    "title": "Get started with traps in three steps",
+    "step1": "Add a Trap IP at an unused address in {{lan}}.",
     "step2": "Check that its status says Listening.",
-    "step3": "On the Services tab, select Test trap. Hits then show up under Hits.",
-    "info": "A Trap IP is an address in {{lan}} that no device uses, with a name and what it should look like. Test trap makes sure the trap is recording; from then on every connection to a Trap IP shows up under Hits.",
-    "action": "Add a Trap IP"
+    "step3": "Under Services, select Test trap. Hits then show on the Hits tab.",
+    "info": "A Trap IP is an address in {{lan}} that no device uses, with a name and what it should look like. Test trap makes sure the trap is recording; from then on every connection to a Trap IP shows up under Hits."
   },
-  "lanUnknown": "your LAN (add it first under Settings, Scanning, Safety)",
+  "lanUnknown": "your LAN (add it first under Scans, Scan policy)",
   "trapIp": {
     "title": "Trap IPs",
     "description": "Fake machines on {{lan}}, each on an address no device uses.",
     "descriptionInfo": "Each Trap IP has a name and the services it answers on. Nobody has a reason to connect to it, so every connection deserves a look.",
-    "suggestTitle": "Suggested from your inventory",
     "suggestItem_one": "You have {{count}} {{type}} ({{names}}), so an attacker expects to find one.",
     "suggestItem_other": "You have {{count}} {{type}} devices ({{names}}), so an attacker expects to find them.",
-    "useType": "Use {{type}}",
     "preset": {
       "file_server": "Windows file server",
       "nas": "Synology or QNAP NAS",
@@ -274,21 +257,18 @@
       "servicesRequired": "Pick at least one service.",
       "add": "Add Trap IP",
       "save": "Save changes",
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "customHint": "Pick the services yourself."
     },
     "add": "Add a Trap IP",
     "added": "Trap IP {{name}} added",
     "saved": "Trap IP {{name}} saved",
     "listLabel": "Trap IPs",
-    "none": "No Trap IP yet. Add one on an address no device uses.",
     "noneInfo": "Two or more Trap IPs also let Vedette spot a scan.",
     "switchLabel": "Trap IP {{name}}",
-    "edit": "Edit",
     "editLabel": "Edit Trap IP {{name}}",
     "deleteLabel": "Delete Trap IP {{name}}",
     "deleted": "Trap IP {{name}} deleted",
-    "mac": "MAC {{mac}}",
-    "smbName": "Its name is the NetBIOS name of the box's SMB share.",
     "scan": {
       "title": "Scan detection",
       "body": "A device that touches two or more Trap IPs within a minute raises one High alert.",
@@ -321,8 +301,20 @@
     },
     "detailsLabel": "Details of Trap IP {{name}}",
     "noLan": "Vedette does not know your LAN range yet, so no Trap IP can go on it.",
-    "noLanLink": "Add your LAN range in Settings, Scanning, Safety",
-    "noLanAskAdmin": "Ask an administrator to add it in Settings, Scanning, Safety."
+    "noLanLink": "Add your LAN range in Scans, Scan policy",
+    "noLanAskAdmin": "Ask an admin to add it in Scans, Scan policy.",
+    "suggestLine": "Suggested from your inventory: {{looks}}.",
+    "andMore": "{{first}} and {{count}} more",
+    "and": " and ",
+    "suggestAction": "Add one",
+    "noServices": "No services",
+    "smbShare": "Names the SMB share",
+    "lastTouched": "Last touched {{when}}",
+    "menuLabel": "More actions for {{name}}",
+    "removeTitle": "Delete Trap IP {{name}}?",
+    "removeBody": "{{ip}} stops answering at once. Its hits stay.",
+    "suggested": "Suggested",
+    "showDetails": "Show details of {{name}}"
   },
   "token": {
     "title": "Honey tokens",
@@ -363,7 +355,8 @@
         "file": "For example \\\\SRV-FILE\\HR",
         "credential": "For example the IT password manager",
         "url": "For example an intranet wiki page"
-      }
+      },
+      "back": "Back"
     },
     "preset": {
       "payroll": {
@@ -513,10 +506,22 @@
         "add": "Add {{service}} to {{name}}",
         "addFileServer": "Add a file server Trap IP",
         "addLoginServer": "Add a Linux server Trap IP",
-        "askAdmin": "An administrator can turn it on.",
+        "askAdmin": "An admin can turn it on.",
         "done": "{{name}} is changing; it answers in a few minutes."
-      }
-    }
+      },
+      "title": "Ready-made"
+    },
+    "add": "Add a bait token",
+    "detailsLabel": "How to plant {{name}}",
+    "menuLabel": "More actions for {{name}}",
+    "removeTitle": "Delete {{name}}?",
+    "removeBody": "The planted copy stops alerting. Its hits stay.",
+    "custom": {
+      "title": "Custom",
+      "body": "A file, account or link of your own, filled from a preset."
+    },
+    "summary_one": "{{count}} bait token",
+    "summary_other": "{{count}} bait tokens"
   },
   "notHere": {
     "title": "Traps need the appliance install",
@@ -530,5 +535,11 @@
     "failed": "{{channel}} did not deliver it: {{detail}}",
     "skipped": "{{channel}} skipped it: {{detail}}",
     "none": "No alert channel is on, so no test alert was sent: a real touch would only show in Vedette. Set one up in Settings, Alert channels."
+  },
+  "summary": {
+    "today_one": "{{count}} hit today",
+    "today_other": "{{count}} hits today",
+    "listening_one": "{{listening}} of {{count}} Trap IP listening",
+    "listening_other": "{{listening}} of {{count}} Trap IPs listening"
   }
 }

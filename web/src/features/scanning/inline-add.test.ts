@@ -13,7 +13,7 @@ async function post(path: string, body: unknown, user = 'u-admin') {
 }
 const audits = () => auditStore.get().filter((a) => a.action === 'inventory.settings').length
 
-describe('inline adds of Settings › Scanning (#842)', () => {
+describe('inline adds of Scans (#842)', () => {
   it('adds one range with the attestation, normalizes it, and changes nothing for a range already covered', async () => {
     const shown_ranges = inventorySettingsStore.get().lan_ranges
     const shown_confirmed_at = inventorySettingsStore.get().scope_confirmed_at

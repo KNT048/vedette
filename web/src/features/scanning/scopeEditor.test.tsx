@@ -1,4 +1,4 @@
-// The one scan-scope editor (Settings › Scanning › Safety): ranges and exclusions added and edited in a dialog, the cost of a pass
+// The one scan-scope editor (Scans › Scan policy): ranges and exclusions added and edited in a dialog, the cost of a pass
 // where a range is added, Save off with the reason while the box would refuse the save.
 import { describe, expect, it } from 'vitest'
 import { screen, waitFor, within } from '@testing-library/react'
@@ -8,13 +8,13 @@ import { auditStore } from '@/mocks/stores'
 import { inventorySettingsStore } from '@/features/inventory/mocks'
 
 const T = { timeout: 4000 }
-const PAGE = '/settings/scanning?tab=safety'
+const PAGE = '/scans?tab=policy'
 type User = ReturnType<typeof userEvent.setup>
 /** Opens Add range and gives back the dialog's field. */
 const openAdd = async (user: User) => { await user.click(await screen.findByRole('button', { name: 'Add range' }, T)); return screen.findByLabelText('Network range') }
 const submitDialog = (user: User) => user.click(within(screen.getByRole('dialog')).getByRole('button', { name: /^(Add range|Save range|Add exclusion)$/ }))
 const save = (user: User) => user.click(screen.getByRole('button', { name: 'Save settings' }))
-const saved = () => screen.findByText(/^Safety settings saved/, undefined, T)
+const saved = () => screen.findByText(/^Scan policy saved/, undefined, T)
 const confirm = () => screen.getByRole('checkbox', { name: /I confirm these network ranges/ })
 
 describe('scan scope: one editor, ranges in a dialog', () => {

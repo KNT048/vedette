@@ -27,7 +27,6 @@ import { useSetEngine } from './api'
 import { ScopeButton, ScopeDialog, TurnOnModule } from './Fixes'
 import { AlertChannels } from './AlertChannels'
 import { runHref } from './places'
-import { ScanNowButton } from './ScanNow'
 import { InfoLine } from '@/components/common/InfoLine'
 import type { Engine, EngineId, Scanning } from './types'
 import { ExpandToggle } from '@/components/common/ListParts'
@@ -39,7 +38,7 @@ const STATE_TONE: Record<Engine['state'], Tone> = { off: 'off', needs_setup: 'wa
  *  are Devices › Setup's old hashes (OldHashToTab drops them): the tab, or a field id of it (#877). */
 const PLACE: Partial<Record<EngineId, string>> = {
   passive: '/devices/setup?tab=sensor',
-  'nmap-versions': '/settings/scanning?tab=safety#fragile',
+  'nmap-versions': '/scans?tab=policy#fragile',
   osquery: '/devices/setup?tab=agents', wazuh: '/devices/setup?tab=wazuh',
   zap: '/exposure?tab=targets#targets', honeypot: '/honeypot?tab=trap-ips',
 }
@@ -76,14 +75,14 @@ function WazuhDialog({ onClose }: { onClose: () => void }) {
 }
 
 /** The fix of an engine that needs setup, where it is: a dialog when the thing can be made here, else the exact place (§0). */
-function SetupFix({ e, d }: { e: Engine; d: Scanning }) {
+export function SetupFix({ e, d }: { e: Engine; d: Scanning }) {
   const { t } = useTranslation('scanning')
   const admin = useCan('admin')
   const [open, setOpen] = useState<'osquery' | 'wazuh' | null>(null)
   if (e.state !== 'needs_setup' || !admin) return null
   const scopeMissing = !d.safety.scope.confirmed_at || d.safety.scope.lan_ranges.length === 0
   if (e.id === 'nmap-discovery' || (e.id === 'nuclei' && scopeMissing)) return <ScopeButton /> // the others of sensor-active follow it
-  if (e.id === 'nuclei') return <DependencyLink reason={t('fix.nucleiWindow')} to="/settings/scanning?tab=safety#win-from" label={t('fix.nucleiWindowLink')} />
+  if (e.id === 'nuclei') return <DependencyLink reason={t('fix.nucleiWindow')} to="/scans?tab=policy#win-from" label={t('fix.nucleiWindowLink')} />
   // SNMP is set up on a device's page; the card's reason says so
   if (e.id === 'snmp') return <DependencyLink reason="" to="/devices" label={t('fix.newSnmp')} />
   if (e.id === 'osquery') return (
@@ -117,7 +116,7 @@ function Runs({ e, d }: { e: Engine; d: Scanning }) {
         <Card key={j.id} className="grid gap-2">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
             <span className="font-medium">{j.label}</span>
-            <Link to={runHref(j.id, 'settings')} className="text-meta text-accent underline-offset-4 hover:underline">{t('scanNow.openRun')}</Link>
+            <Link to={runHref(j.id, 'scans')} className="text-meta link">{t('scanNow.openRun')}</Link>
             {/* only a LAN vulnerability check has a Stop here; the others are stopped where they are seen */}
             {e.id === 'nuclei' && can ? <Button size="sm" variant="danger" className="ml-auto" onClick={() => setStopping(j.id)}>{t('run.stop')}</Button> : null}
           </div>
@@ -210,19 +209,19 @@ function EngineRow({ e, d, open, onOpen }: { e: Engine; d: Scanning; open: boole
         <div className="flex items-center gap-2 sm:justify-end">
           {e.can_toggle ? (
             <>
-              <Switch id={`engine-${e.id}-switch`} checked={e.enabled} aria-labelledby={`${nameId} engine-${e.id}-on`} disabled={!admin || set.isPending || (!e.enabled && e.state === 'unavailable')} onCheckedChange={onSwitch} />
-              <span id={`engine-${e.id}-on`} className="text-sm">{e.enabled ? t('on') : t('off')}</span>
+              <Switch id={`engine-${e.id}-switch`} checked={e.enabled} aria-labelledby={`${nameId} engine-${e.id}-on`} disabled={!admin || (!e.enabled && e.state === 'unavailable')}
+                pending={set.isPending} failed={set.isError} working={e.enabled && e.state === 'starting'} onCheckedChange={onSwitch} />
+              <span id={`engine-${e.id}-on`} className="text-sm">{e.enabled && e.state === 'starting' ? t('state.starting') : e.enabled ? t('on') : t('off')}</span>
             </>
           ) : <span className="text-meta text-muted">{e.follows ? t('follows', { name: name(e.follows) }) : t('noSwitch')}</span>}
         </div>
       </div>
       {needScope ? <ScopeDialog open onOpenChange={setNeedScope} onSaved={() => change(true)} /> : null}
-      {noDays ? <DependencyLink reason={t('fix.noDays')} to="/settings/scanning?tab=safety#win-from" label={t('fix.noDaysLink')} /> : null}
+      {noDays ? <DependencyLink reason={t('fix.noDays')} to="/scans?tab=policy#win-from" label={t('fix.noDaysLink')} /> : null}
       <div className="flex flex-wrap items-center gap-3"><SetupFix e={e} d={d} />{exposureOff ? <TurnOnModule module="exposure" name={t('common:modules.exposure.name')} /> : null}</div>
       <Runs e={e} d={d} />
       {e.id === 'snmp' && admin ? <SnmpDevices /> : null}
-      {/* the card's Runs already show the run's progress: the button does not repeat it (#877 r1 L12) */}
-      {e.id === 'nmap-discovery' && e.state !== 'needs_setup' ? <ScanNowButton targets="lan" variant="secondary" size="sm" showProgress={false} /> : null}
+      {/* "Scan the LAN now" is the page's own action, in its header, on every tab */}
       {e.id === 'nuclei' && e.enabled ? <VulnChecksButton targets="lan" showProgress={false} /> : null}
       {own ? (
         <div className="grid gap-3">
@@ -230,7 +229,7 @@ function EngineRow({ e, d, open, onOpen }: { e: Engine; d: Scanning; open: boole
           {open ? <div id={panelId} className="min-w-0 border-l-2 border-rule pl-4">{own}</div> : null}
         </div>
       ) : null}
-      {place ? <Link to={place} className="w-fit text-meta text-accent underline-offset-4 hover:underline">{t(`engines.${e.id}.where`)}</Link> : null}
+      {place ? <Link to={place} className="w-fit text-meta link">{t(`engines.${e.id}.where`)}</Link> : null}
       {e.id === 'nuclei' && e.enabled ? <AlertChannels /> : null}
       <Dialog open={!!ask} onOpenChange={(v) => { if (!v) setAsk(null) }}>
         <DialogContent title={ask?.off ? t('ask.offTitle', { name: name(e.id) }) : t('ask.depsTitle', { name: name(e.id) })}

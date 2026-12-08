@@ -73,7 +73,7 @@ async function findingId(page: Page, which: 'pack' | 'nopack'): Promise<string> 
 async function reopen(page: Page, id: string) {
   await page.goto(`/findings/${id}`)
   const b = page.getByRole('button', { name: 'Reopen finding' })
-  if (await b.isVisible()) { await b.click(); await expect(page.getByRole('button', { name: 'Mark as handled' })).toBeVisible() }
+  if (await b.isVisible()) { await b.click(); await expect(page.getByRole('button', { name: 'Close…' })).toBeVisible() }
 }
 
 test.describe('findings: list (S-MIT-1)', () => {
@@ -140,7 +140,7 @@ test.describe('findings: What to do with a confirmed pack (S-MIT-1)', () => {
     await start(page, 'operator')
     const id = await findingId(page, 'pack')
     await page.goto(`/findings/${id}`)
-    await expect(page.getByText('Confirmed by Vedette maintainers', { exact: true }).first()).toBeVisible()
+    await expect(page.getByText('Vedette-reviewed', { exact: true }).first()).toBeVisible()
     await expect(page.getByText(/Photo Station 6\.1\.2/).first()).toBeVisible()
     await expect(page.locator('body')).not.toContainText('{IP}')
     await expect(page.locator('body')).not.toContainText('{HOST}')
@@ -183,7 +183,7 @@ test.describe('findings: What to do with a confirmed pack (S-MIT-1)', () => {
     test.skip(!isMobile, 'phone only')
     await start(page, 'operator')
     await page.goto(`/findings/${await findingId(page, 'pack')}`)
-    await expect(page.getByText('Confirmed by Vedette maintainers', { exact: true }).first()).toBeVisible()
+    await expect(page.getByText('Vedette-reviewed', { exact: true }).first()).toBeVisible()
     const group = page.getByRole('group', { name: 'Firewall vendor' })
     await group.scrollIntoViewIfNeeded() // the page may scroll down to the group, never sideways inside it
     const width = page.viewportSize()!.width
@@ -204,7 +204,7 @@ test.describe('findings: What to do with a confirmed pack (S-MIT-1)', () => {
   test('a viewer reads the pack; every "Applied" button is locked and says who may use it', async ({ page }) => {
     await start(page, 'viewer')
     await page.goto(`/findings/${await findingId(page, 'pack')}`)
-    await expect(page.getByText('Confirmed by Vedette maintainers', { exact: true }).first()).toBeVisible()
+    await expect(page.getByText('Vedette-reviewed', { exact: true }).first()).toBeVisible()
     const mark = page.getByRole('button', { name: /Mark as handled|Reopen finding/ })
     await expect(mark).toBeDisabled()
     await expect(mark).toHaveAttribute('title', /Operator/)
@@ -226,7 +226,7 @@ test.describe('findings: no pack yet, and the AI (S-MIT-1, S-AI-2)', () => {
     const errors = collectErrors(page)
     await start(page, 'operator')
     await page.goto(`/findings/${await findingId(page, 'nopack')}`)
-    await expect(page.getByText('No confirmed recommendation yet')).toBeVisible()
+    await expect(page.getByText('No Vedette-reviewed recommendation yet')).toBeVisible()
     await expect(page.getByText(/CISA's required action when it added this vulnerability on/)).toBeVisible()
     await expect(page.locator('blockquote').first()).not.toBeEmpty()
     await expect(page.locator('main a[target="_blank"]').first()).toBeVisible()
@@ -234,7 +234,7 @@ test.describe('findings: no pack yet, and the AI (S-MIT-1, S-AI-2)', () => {
     await expect(page.getByRole('region', { name: 'General hardening' })).toHaveCount(0)
     await expect(page.getByTestId('general-checks')).toBeVisible()
     await shot(page, 'findings-box', `${info.project.name}-nopack`)
-    const ask = page.getByRole('button', { name: 'Ask my AI', exact: true })
+    const ask = page.getByRole('button', { name: 'Ask AI', exact: true })
     const explain = page.getByRole('button', { name: 'Explain', exact: true })
     if (REAL) { // no AI is wired to the box yet (mitigation's AI port answers "unavailable")
       await expect(ask).toBeDisabled()
@@ -253,7 +253,7 @@ test.describe('findings: no pack yet, and the AI (S-MIT-1, S-AI-2)', () => {
   test('a viewer cannot ask the AI', async ({ page }) => {
     await start(page, 'viewer')
     await page.goto(`/findings/${await findingId(page, 'nopack')}`)
-    await expect(page.getByRole('button', { name: 'Ask my AI', exact: true })).toBeDisabled()
+    await expect(page.getByRole('button', { name: 'Ask AI', exact: true })).toBeDisabled()
     await expect(page.getByRole('button', { name: 'Explain', exact: true })).toBeDisabled()
   })
 })
@@ -273,7 +273,7 @@ test.describe('findings: status dialog (S-MIT-1)', () => {
       const id = await findingId(page, 'nopack')
       await reopen(page, id)
       await page.goto(`/findings/${id}`)
-      const open = page.getByRole('button', { name: 'Mark as handled' })
+      const open = page.getByRole('button', { name: 'Close…' })
       await open.click()
       const dlg = page.getByRole('dialog')
       await expect(dlg.getByLabel(/Note \(optional\)/)).toBeVisible() // Patched is chosen first
@@ -296,7 +296,7 @@ test.describe('findings: status dialog (S-MIT-1)', () => {
       await page.reload()
       await expect(h1(page)).toHaveText(a.headline)
       await expect(page.getByText(note).first()).toBeVisible()
-      await expect(page.getByRole('button', { name: 'Mark as handled' })).toHaveCount(0)
+      await expect(page.getByRole('button', { name: 'Close…' })).toHaveCount(0)
       await page.getByRole('button', { name: 'Reopen finding' }).click()
       await toast(page, /Finding reopened/)
       await expect(h1(page)).toHaveText(/may be affected|has a confirmed vulnerability/)
@@ -313,7 +313,7 @@ test.describe('findings: status dialog (S-MIT-1)', () => {
     await expect(h1(page)).toContainText(NOPACK_CVE ?? /CVE-/)
     await page.waitForLoadState('networkidle') // the page has settled: a late re-render cannot take the focus from the button
     const heading = await h1(page).innerText()
-    const btn = page.getByRole('button', { name: 'Mark as handled' })
+    const btn = page.getByRole('button', { name: 'Close…' })
     await btn.focus()
     await expect(btn).toBeFocused()
     await page.keyboard.press('Enter')
@@ -384,15 +384,15 @@ test.describe('findings: device panel, missing finding, signed out', () => {
       await page.goto(`/findings/${id}`)
       await expect(h1(page)).toContainText(PACK_CVE)
       await expect(page.getByText(/is off/i).first()).toBeVisible()
-      await expect(page.getByText('Confirmed by Vedette maintainers', { exact: true })).toHaveCount(0)
-      await expect(page.getByRole('button', { name: 'Mark as handled' }).or(page.getByRole('button', { name: 'Reopen finding' }))).toBeVisible()
+      await expect(page.getByText('Vedette-reviewed', { exact: true })).toHaveCount(0)
+      await expect(page.getByRole('button', { name: 'Close…' }).or(page.getByRole('button', { name: 'Reopen finding' }))).toBeVisible()
       await page.goto('/findings')
       await expect(page.locator('header:has(h1)').first()).toContainText(/^\d+ open findings?$/)
     } finally {
       expect((await toggle(true)).status()).toBe(200)
     }
     await page.goto(`/findings/${id}`)
-    await expect(page.getByText('Confirmed by Vedette maintainers', { exact: true }).first()).toBeVisible()
+    await expect(page.getByText('Vedette-reviewed', { exact: true }).first()).toBeVisible()
   })
 })
 
@@ -415,7 +415,7 @@ test.describe('findings: screenshots and accessibility', () => {
     }
     await page.goto(`/findings/${nopack}`)
     await reopen(page, nopack)
-    await page.getByRole('button', { name: 'Mark as handled' }).click()
+    await page.getByRole('button', { name: 'Close…' }).click()
     await shot(page, 'findings-box', `dialog-${tag}`)
     await expectAccessible(page, `dialog ${tag}`)
     expect(errors, errors.join('\n')).toEqual([])

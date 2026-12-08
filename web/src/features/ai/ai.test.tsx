@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { fireEvent, render, screen, within, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClientProvider } from '@tanstack/react-query'
@@ -22,36 +22,47 @@ const enabled = (el: HTMLElement) => waitFor(() => expect(el).toBeEnabled())
 const USER: Record<Role, string> = { admin: 'u-admin', operator: 'u-op', viewer: 'u-view' }
 const api = (path: string, init?: RequestInit) => fetch(`${location.origin}/api/v1${path}`, { headers: { 'Content-Type': 'application/json' }, ...init })
 /** Build one component on its own (settings, log panel) with a signed-in session. */
-function renderUi(ui: React.ReactNode, role: Role = 'admin') {
+function renderUi(ui: React.ReactNode, role: Role = 'admin', url = '/') {
   sessionStore.set({ userId: USER[role] })
   const qc = makeQueryClient()
-  const view = render(<QueryClientProvider client={qc}><MemoryRouter>{ui}</MemoryRouter><Toaster /></QueryClientProvider>)
+  const view = render(<QueryClientProvider client={qc}><MemoryRouter initialEntries={[url]}>{ui}</MemoryRouter><Toaster /></QueryClientProvider>)
   // The role (useCan) arrives after /me answers; wait so the buttons are no longer in the "loading permissions" state.
   const ready = waitFor(() => expect(qc.getQueryData(['me'])).toBeTruthy())
   ready.catch(() => undefined) // tests that never await `ready` must not leave an unhandled rejection after unmount
   return Object.assign(view, { ready, qc })
 }
+/** A profile's rarer actions (Test connection, Remove) are in its row's "…" menu. */
+async function rowAction(name: string, item: 'Test connection' | 'Edit' | 'Remove') {
+  const more = await screen.findByRole('button', { name: `More actions for ${name}` })
+  await waitFor(() => expect(more).toBeEnabled())
+  await userEvent.click(more)
+  await userEvent.click(await screen.findByRole('menuitem', { name: item }))
+}
 const clearProfiles = () => { aiProfilesStore.set([]); aiAssignStore.update((a) => ({ ...a, jobs: Object.fromEntries(Object.keys(a.jobs).map((k) => [k, { primary: null, fallback: null }])) as typeof a.jobs })); aiConfigStore.update((c) => ({ ...c, configured: false })) }
+
+beforeEach(() => sessionStorage.clear()) // the half-typed question of Ask AI is kept per tab
 
 describe('ai: assistant (S-AI-5, S-AI-6)', () => {
   it('the log of calls says a call the provider did not answer failed, not blocked by the cap (S-AI-4)', async () => {
     renderApp('/assistant?tab=usage')
-    await waitFor(() => expect(screen.getByText('Failed: not sent or not answered')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText('Failed')).toBeInTheDocument())
     expect(within(screen.getByRole('table', { name: 'Log of AI calls' })).queryByText('Blocked by cap')).not.toBeInTheDocument()
   })
-  it('first sentence says how many tokens were used; no a11y violations', async () => {
-    renderApp('/assistant?tab=usage')
-    expect(await screen.findByText(/[\d,]+ of 1,800,000 tokens used this month/)).toBeInTheDocument()
+  it('the usage page leads with this month\'s tokens against the budget; no a11y violations', async () => {
+    renderApp('/assistant?tab=usage') // the old address of the Usage tab opens the usage page
+    expect(await screen.findByRole('heading', { level: 1, name: 'AI usage' })).toBeInTheDocument()
+    expect(await screen.findByText('of 1,800,000')).toBeInTheDocument()
     expect(await screen.findByRole('table', { name: 'Log of AI calls' })).toBeInTheDocument()
     expect(screen.getByRole('progressbar', { name: 'Tokens used this month against the monthly budget' })).toBeInTheDocument()
     await expectNoA11yViolations()
   })
 
-  it('Ask and Usage are tabs; the token KPI appears only from 80 % of the budget and links to Usage (S-UI-1)', async () => {
+  it('the chat is the page: usage is one click away and no token count shows until a budget needs a person (S-UI-1)', async () => {
     renderApp('/assistant')
-    expect(await screen.findByRole('tab', { name: 'Usage' })).toBeInTheDocument()
-    expect(screen.getByRole('tab', { name: 'Ask' })).toHaveAttribute('aria-selected', 'true')
-    expect(screen.queryByRole('list', { name: 'AI usage at a glance' })).not.toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: 'Usage' })).toHaveAttribute('href', '/assistant/usage')
+    expect(await screen.findByRole('textbox', { name: 'Question' })).toBeInTheDocument()
+    expect(document.body.textContent).not.toMatch(/tokens used this month|of 1,800,000/)
+    expect(screen.queryByRole('progressbar')).toBeNull()
   })
 
   it('shows no money or token prices anywhere on the page', async () => {
@@ -62,11 +73,10 @@ describe('ai: assistant (S-AI-5, S-AI-6)', () => {
 
   it('suggested question: the AI block is labelled with model and profile, the table is computed from inventory, tools are read-only', async () => {
     renderApp('/assistant')
-    await userEvent.click(await screen.findByText('Suggested questions')) // folded until opened
-    await enabled(await screen.findByRole('button', { name: 'Which machines still expose RDP?' }))
+    await enabled(await screen.findByRole('button', { name: 'Which machines still expose RDP?' })) // a chip under the question box
     await userEvent.click(screen.getByRole('button', { name: 'Which machines still expose RDP?' }))
     const region = await screen.findByRole('region', { name: /Answer to: Which machines still expose RDP/ })
-    expect(within(region).getByText('AI-generated, needs human review')).toBeInTheDocument()
+    expect(within(region).getByText('AI-generated · review before use')).toBeInTheDocument()
     expect(within(region).getByText(/Model claude-sonnet-5-5 \(Claude Sonnet\)/)).toBeInTheDocument() // the primary profile of "Ask your data"
     expect(within(region).getByText(/Start with SRV-AD/)).toBeInTheDocument()
     const expected = assetsStore.get().filter((a) => a.services.some((s) => s.port === 3389)).length
@@ -80,7 +90,7 @@ describe('ai: assistant (S-AI-5, S-AI-6)', () => {
     expect(run[0]).toMatchObject({ profile: 'Claude Sonnet', model: 'claude-sonnet-5-5' })
     // suggestions are on in the demo data: the answer names the one it suggested, with the way to review it (S-AI-7)
     expect(screen.getByText(/The AI suggested 1 memory about this network/)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Review in Settings, AI assistant, Memory' })).toHaveAttribute('href', '/settings/ai?tab=memory')
+    expect(screen.getByRole('link', { name: 'Review in Settings, AI, Advanced' })).toHaveAttribute('href', '/settings/ai?tab=memory')
     await expectNoA11yViolations()
   })
 
@@ -152,7 +162,7 @@ describe('ai: assistant (S-AI-5, S-AI-6)', () => {
     const region = await screen.findByRole('region', { name: 'Answer to: give me solution of currently status' })
     const hooks = within(region).getByRole('list', { name: 'Hooks that acted' })
     expect(hooks).toHaveTextContent(where)
-    expect(within(region).getByText(/An administrator can adjust the hooks in Settings, AI assistant, Hooks/)).toBeInTheDocument()
+    expect(within(region).getByText(/An admin can adjust the hooks in Settings, AI, Advanced/)).toBeInTheDocument()
     if (title) expect(within(region).getByRole('alert')).toHaveTextContent(title)
     else {
       expect(within(region).queryByText('The AI was not asked')).toBeNull()
@@ -177,19 +187,19 @@ describe('ai: assistant (S-AI-5, S-AI-6)', () => {
     const btn = await screen.findByRole('button', { name: 'Which machines still expose RDP?' })
     expect(btn).toBeDisabled()
     await waitFor(() => expect(screen.getByRole('button', { name: 'Which machines still expose RDP?' })).toHaveAttribute('title', expect.stringMatching(/Operator/)))
-    await userEvent.click(screen.getByRole('tab', { name: 'Usage' }))
+    await userEvent.click(screen.getByRole('link', { name: 'Usage' }))
     expect(await screen.findByRole('progressbar')).toBeInTheDocument()
   })
 
   it('no AI profile: guides to add one and nothing can be asked', async () => {
     clearProfiles()
     renderApp('/assistant')
-    expect(await screen.findByText('No AI profile yet')).toBeInTheDocument()
-    expect(screen.getByText(/Add an AI profile \(provider, model and key\)/)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Open Settings, AI assistant' })).toHaveAttribute('href', '/settings/ai#ai-profiles')
+    expect(await screen.findByText('No AI model yet')).toBeInTheDocument()
+    expect(screen.getByText(/Add an AI model \(provider, model and key\)/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Open Settings, AI' })).toHaveAttribute('href', '/settings/ai#ai-profiles')
     // docs/UI.md §0: the first profile is added right here
-    await userEvent.click(screen.getByRole('button', { name: 'Add AI profile' }))
-    expect(await screen.findByRole('dialog', { name: 'Add AI profile' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Add AI model' }))
+    expect(await screen.findByRole('dialog', { name: 'Add AI model' })).toBeInTheDocument()
     expect(screen.queryByLabelText('Question')).toBeNull()
     expect(aiAvailable()).toBe(false)
   })
@@ -197,9 +207,9 @@ describe('ai: assistant (S-AI-5, S-AI-6)', () => {
   it('profiles exist but the task has none assigned: says so, links to routing', async () => {
     aiAssignStore.update((a) => ({ ...a, jobs: { ...a.jobs, 'ask-my-data': { primary: null, fallback: null } } }))
     renderApp('/assistant')
-    expect(await screen.findByText('No AI profile is assigned to this task')).toBeInTheDocument()
+    expect(await screen.findByText('No AI model for this task')).toBeInTheDocument()
     // the link lands on this task's primary-profile select in the routing table
-    expect(screen.getByRole('link', { name: 'Assign a profile in Settings, AI assistant' })).toHaveAttribute('href', '/settings/ai#ai-job-ask-my-data')
+    expect(screen.getByRole('link', { name: 'Assign a model in Settings, AI' })).toHaveAttribute('href', '/settings/ai#ai-job-ask-my-data')
     expect(aiAvailable('ask-my-data')).toBe(false)
     expect(aiAvailable('log-digest')).toBe(true)
   })
@@ -209,7 +219,7 @@ describe('ai: assistant (S-AI-5, S-AI-6)', () => {
     const asked: string[] = []
     server.events.on('request:start', ({ request }) => { if (new URL(request.url).pathname.includes('/ai/')) asked.push(new URL(request.url).pathname) })
     renderApp('/assistant')
-    expect(await screen.findByText(/AI assistant is off/)).toBeInTheDocument()
+    expect(await screen.findByText(/AI is off/)).toBeInTheDocument()
     // Only the module-off card; no calls to routes that are 404 and no "Not found" cards for the meter and the logs.
     expect(screen.queryByText(/Not found/)).toBeNull()
     expect(screen.queryByRole('heading', { name: /Activity log/i })).toBeNull()
@@ -243,7 +253,7 @@ describe('ai: token meter, monthly budget, fallback (S-AI-4)', () => {
     expect(screen.getByText(/lowered from Medium to Minimum/)).toBeInTheDocument()
   })
 
-  it('scheduled jobs pause from 80 % of the month\'s budget and when it is used up, as on the box', async () => {
+  it('scheduled jobs pause from 80% of the month\'s budget and when it is used up, as on the box', async () => {
     aiConfigStore.update((c) => ({ ...c, monthly_budget: 10_000_000 }))
     aiRunsStore.set([])
     expect(scheduledPause()).toBeNull()
@@ -271,15 +281,15 @@ describe('ai: token meter, monthly budget, fallback (S-AI-4)', () => {
     expect(scheduledProfileStop('response-plan')).toMatch(/^The AI profile Company Ollama server has used its own monthly limit of 1,000 tokens and no other profile could take response plans, so nothing was sent\. This is the profile's own limit, not the box's monthly AI budget/)
   })
 
-  it('Home warns at 80 % and says when the budget is used up; a profile near its own budget is named', async () => {
+  it('Home warns at 80% and says when the budget is used up; a profile near its own budget is named', async () => {
     // The sample calls of this month grow with the day of the month (up to about 100,000 tokens near its end), so the
-    // budget is large enough that they stay under 0.1 % on any day.
+    // budget is large enough that they stay under 0.1% on any day.
     aiConfigStore.update((c) => ({ ...c, monthly_budget: 100_000_000 }))
     aiRunsStore.set([])
     spend(85_000_000)
     const v = renderApp('/')
-    expect(await screen.findByText("This month's AI budget is at 85 %")).toBeInTheDocument()
-    expect(screen.getByText(/At 100 % every AI job .* stops until the budget renews on/)).toBeInTheDocument()
+    expect(await screen.findByText("This month's AI budget is at 85%")).toBeInTheDocument()
+    expect(screen.getByText(/At 100% every AI job .* stops until the budget renews on/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Raise the AI budget' })).toHaveAttribute('href', '/settings/ai#ai-cap')
     v.unmount()
     spend(20_000_000)
@@ -288,7 +298,7 @@ describe('ai: token meter, monthly budget, fallback (S-AI-4)', () => {
     renderApp('/')
     expect(await screen.findByText("This month's AI budget is used up")).toBeInTheDocument()
     expect(screen.getByText(/Every AI job .* is stopped until the budget renews on/)).toBeInTheDocument()
-    expect(screen.getByText('The AI profile Claude Sonnet is at 90 % of its own monthly limit')).toBeInTheDocument()
+    expect(screen.getByText('The AI model Claude Sonnet is at 90% of its own monthly limit')).toBeInTheDocument()
   })
 
   it("a profile's own limit that stops the AI is named on Home, and its button opens that profile on the limit: off, the AI runs at once", async () => {
@@ -303,13 +313,13 @@ describe('ai: token meter, monthly budget, fallback (S-AI-4)', () => {
     expect(((await stopped.json()) as { error: { message: string } }).error.message).toMatch(/^The AI profile Claude Haiku has used its own monthly limit of 6,000,000 tokens .* not the box's monthly AI budget/)
     const user = userEvent.setup()
     renderApp('/')
-    expect(await screen.findByText('The AI profile Claude Haiku has used its own monthly limit')).toBeInTheDocument()
+    expect(await screen.findByText('The AI model Claude Haiku has used its own monthly limit')).toBeInTheDocument()
     expect(screen.getByText(/Raising the box's AI budget does not lift this limit/)).toBeInTheDocument()
     expect(screen.queryByText("This month's AI budget is used up")).not.toBeInTheDocument()
     await user.click(screen.getByRole('link', { name: "Change Claude Haiku's limit" }))
     const dialog = await screen.findByRole('dialog', { name: 'Edit Claude Haiku' })
-    expect(screen.getByText('The AI profile Claude Haiku has used its own monthly limit')).toBeInTheDocument() // Settings says it under the box's budget
-    const own = within(dialog).getByRole('switch', { name: 'Give this profile its own monthly limit' })
+    expect(screen.getByText('The AI model Claude Haiku has used its own monthly limit')).toBeInTheDocument() // Settings says it under the box's budget
+    const own = within(dialog).getByRole('switch', { name: 'Give this model its own monthly limit' })
     expect(own).toBeChecked()
     expect(within(dialog).getByRole('spinbutton', { name: /Own monthly limit/ })).toHaveValue(6_000_000)
     await user.click(own)
@@ -317,10 +327,10 @@ describe('ai: token meter, monthly budget, fallback (S-AI-4)', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(aiProfilesStore.get().find((p) => p.id === 'p-haiku')?.monthly_budget).toBeNull())
     expect((await api('/ai/cve/CVE-2022-27593/news', { method: 'POST' })).status).toBe(200) // no restart, no wait
-    await waitFor(() => expect(screen.queryByText('The AI profile Claude Haiku has used its own monthly limit')).not.toBeInTheDocument()) // Settings showed it under the box's budget
+    await waitFor(() => expect(screen.queryByText('The AI model Claude Haiku has used its own monthly limit')).not.toBeInTheDocument()) // Settings showed it under the box's budget
   })
 
-  it('Home says nothing about the budget under 80 % or with the AI module off', async () => {
+  it('Home says nothing about the budget under 80% or with the AI module off', async () => {
     aiConfigStore.update((c) => ({ ...c, monthly_budget: 10_000_000 }))
     aiRunsStore.set([])
     spend(1_000_000)
@@ -369,41 +379,47 @@ describe('ai: settings, profiles (S-AI-1)', () => {
   it('lists the profiles with where they run, last 4 key characters only, and the data-flow notice; no a11y violations', async () => {
     const v = renderUi(<AiSettings />)
     await v.ready
-    const table = await screen.findByRole('table', { name: 'AI profiles' })
-    expect(within(table).getByText('Claude Haiku')).toBeInTheDocument()
-    expect(within(table).getAllByText('Cloud').length).toBeGreaterThan(0)
-    expect(within(table).getByText('Inside your network')).toBeInTheDocument()
-    expect(within(table).getAllByText('Key ends in 7Qk2').length).toBe(2)
-    expect(within(table).getByText('No key needed')).toBeInTheDocument()
+    const list = await screen.findByRole('list', { name: 'AI models' })
+    expect(within(list).getByText('Claude Haiku')).toBeInTheDocument()
+    expect(within(list).getAllByText('Cloud').length).toBeGreaterThan(0)
+    expect(within(list).getByText('Inside your network')).toBeInTheDocument()
     expect(screen.getByText(/api\.anthropic\.com/)).toBeInTheDocument()
-    expect(screen.getByText(/Article 20/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'About Cross-border transfer' })).toHaveAccessibleDescription(/Article 20/)
     await expectNoA11yViolations()
+    // the key, last 4 characters only, is in the profile's drawer
+    await userEvent.click(within(list).getByRole('button', { name: 'Edit Claude Haiku' }))
+    const drawer = await screen.findByRole('dialog', { name: 'Edit Claude Haiku' })
+    expect(within(drawer).getByText('Key ends in 7Qk2')).toBeInTheDocument()
+    await userEvent.keyboard('{Escape}')
+    await userEvent.click(within(list).getByRole('button', { name: 'Edit Company Ollama server' }))
+    expect(within(await screen.findByRole('dialog', { name: 'Edit Company Ollama server' })).getByText('No key needed')).toBeInTheDocument()
   })
 
   it('adds a profile: empty submit explains each field, a wrong key shape is caught, then it saves; the key is never returned', async () => {
     clearProfiles()
     const v = renderUi(<AiSettings />)
     await v.ready
-    await userEvent.click((await screen.findAllByRole('button', { name: 'Add AI profile' }))[0]!)
-    const dlg = await screen.findByRole('dialog', { name: 'Add AI profile' })
-    expect(within(dlg).getByLabelText('Profile name')).toHaveValue('Claude') // filled from the provider, editable
-    await userEvent.clear(within(dlg).getByLabelText('Profile name'))
-    await userEvent.type(within(dlg).getByLabelText('Profile name'), 'Claude Haiku')
-    expect(within(dlg).getByRole('button', { name: 'Add profile' })).toBeDisabled() // the data flow is not confirmed yet
+    await userEvent.click((await screen.findAllByRole('button', { name: 'Add AI model' }))[0]!)
+    const dlg = await screen.findByRole('dialog', { name: 'Add AI model' })
+    expect(within(dlg).getByLabelText('Name')).toHaveValue('Claude') // filled from the provider, editable
+    await userEvent.clear(within(dlg).getByLabelText('Name'))
+    await userEvent.type(within(dlg).getByLabelText('Name'), 'Claude Haiku')
+    expect(within(dlg).getByRole('button', { name: 'Add AI model' })).toBeDisabled() // the data flow is not confirmed yet
     await userEvent.click(within(dlg).getByRole('checkbox', { name: /I understand/ }))
-    await userEvent.click(within(dlg).getByRole('button', { name: 'Add profile' }))
+    await userEvent.click(within(dlg).getByRole('button', { name: 'Add AI model' }))
     expect(await within(dlg).findByText(/Enter the provider's API key/)).toBeInTheDocument()
     expect(within(dlg).getByLabelText('API key')).toBeInvalid()
-    expect(within(dlg).getByLabelText('Profile name')).toHaveValue('Claude Haiku') // typed data is not lost
+    expect(within(dlg).getByLabelText('Name')).toHaveValue('Claude Haiku') // typed data is not lost
     await userEvent.type(within(dlg).getByLabelText('API key'), 'abc def')
-    await userEvent.click(within(dlg).getByRole('button', { name: 'Add profile' }))
+    await userEvent.click(within(dlg).getByRole('button', { name: 'Add AI model' }))
     expect(await within(dlg).findByText(/too short or contains spaces/)).toBeInTheDocument()
     await userEvent.clear(within(dlg).getByLabelText('API key'))
     await userEvent.type(within(dlg).getByLabelText('API key'), 'sk-ant-demo-key-9z9z')
-    await userEvent.click(within(dlg).getByRole('button', { name: 'Add profile' }))
+    await userEvent.click(within(dlg).getByRole('button', { name: 'Add AI model' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    const table = await screen.findByRole('table', { name: 'AI profiles' })
-    expect(within(table).getByText('Key ends in 9z9z')).toBeInTheDocument()
+    const list = await screen.findByRole('list', { name: 'AI models' })
+    await userEvent.click(await within(list).findByRole('button', { name: 'Edit Claude Haiku' }))
+    expect(within(await screen.findByRole('dialog', { name: 'Edit Claude Haiku' })).getByText('Key ends in 9z9z')).toBeInTheDocument()
     const raw = await (await api('/ai/profiles')).text()
     expect(raw).not.toContain('sk-ant-demo-key')
     // a job with no primary profile takes the new profile, so it is usable at once
@@ -415,11 +431,11 @@ describe('ai: settings, profiles (S-AI-1)', () => {
     clearProfiles()
     const v = renderUi(<AiSettings />)
     await v.ready
-    await userEvent.click((await screen.findAllByRole('button', { name: 'Add AI profile' }))[0]!)
-    const dlg = await screen.findByRole('dialog', { name: 'Add AI profile' })
-    const add = within(dlg).getByRole('button', { name: 'Add profile' })
+    await userEvent.click((await screen.findAllByRole('button', { name: 'Add AI model' }))[0]!)
+    const dlg = await screen.findByRole('dialog', { name: 'Add AI model' })
+    const add = within(dlg).getByRole('button', { name: 'Add AI model' })
     expect(add).toBeDisabled()
-    expect(add).toHaveAccessibleDescription('Add profile stays off until you tick the box above: it confirms you know where the data goes.')
+    expect(add).toHaveAccessibleDescription('Add AI model stays off until you tick the box above: it confirms you know where the data goes.')
     expect(within(dlg).getByRole('checkbox', { name: /will be sent to api\.anthropic\.com\./ })).toBeInTheDocument()
     const url = within(dlg).getByLabelText('Server address')
     await userEvent.clear(url)
@@ -427,13 +443,13 @@ describe('ai: settings, profiles (S-AI-1)', () => {
     expect(within(dlg).getByRole('checkbox', { name: /will be sent to the server address above\./ })).toBeInTheDocument()
     await userEvent.clear(url)
     await userEvent.type(url, 'https://gw.example.com/v1')
-    await userEvent.clear(within(dlg).getByLabelText('Model'))
-    await userEvent.type(within(dlg).getByLabelText('Model'), 'my-model')
+    await userEvent.clear(within(dlg).getByLabelText('Model ID'))
+    await userEvent.type(within(dlg).getByLabelText('Model ID'), 'my-model')
     await userEvent.selectOptions(within(dlg).getByLabelText('Provider type'), 'OpenAI')
     expect(url).toHaveValue('https://gw.example.com/v1')
-    expect(within(dlg).getByLabelText('Model')).toHaveValue('my-model')
+    expect(within(dlg).getByLabelText('Model ID')).toHaveValue('my-model')
     await userEvent.click(within(dlg).getByRole('checkbox', { name: /I understand/ }))
-    expect(within(dlg).getByRole('button', { name: 'Add profile' })).toBeEnabled()
+    expect(within(dlg).getByRole('button', { name: 'Add AI model' })).toBeEnabled()
     expect(within(dlg).queryByText(/stays off until you tick/)).toBeNull()
   })
 
@@ -441,14 +457,14 @@ describe('ai: settings, profiles (S-AI-1)', () => {
     clearProfiles()
     const v = renderUi(<AiSettings />)
     await v.ready
-    await userEvent.click((await screen.findAllByRole('button', { name: 'Add AI profile' }))[0]!)
-    const dlg = await screen.findByRole('dialog', { name: 'Add AI profile' })
+    await userEvent.click((await screen.findAllByRole('button', { name: 'Add AI model' }))[0]!)
+    const dlg = await screen.findByRole('dialog', { name: 'Add AI model' })
     await userEvent.selectOptions(within(dlg).getByLabelText('Provider type'), 'Custom')
     expect(within(dlg).getByLabelText('API style')).toBeInTheDocument()
     await userEvent.selectOptions(within(dlg).getByLabelText('API style'), 'Anthropic Messages')
-    await userEvent.type(within(dlg).getByLabelText('Profile name'), 'Gateway')
+    await userEvent.type(within(dlg).getByLabelText('Name'), 'Gateway')
     await userEvent.type(within(dlg).getByLabelText('Server address'), 'http://10.0.0.5:8080')
-    await userEvent.type(within(dlg).getByLabelText('Model'), 'my-model')
+    await userEvent.type(within(dlg).getByLabelText('Model ID'), 'my-model')
     // cloud + http is rejected on the right field
     await userEvent.click(within(dlg).getByRole('button', { name: 'Test connection' }))
     expect(await within(dlg).findByText(/must start with https:\/\//)).toBeInTheDocument()
@@ -457,7 +473,7 @@ describe('ai: settings, profiles (S-AI-1)', () => {
     await userEvent.click(within(dlg).getByRole('radio', { name: /Inside your network/ }))
     await userEvent.click(within(dlg).getByRole('button', { name: 'Test connection' }))
     expect(await within(dlg).findByText('Connected')).toBeInTheDocument()
-    await userEvent.click(within(dlg).getByRole('button', { name: 'Add profile' }))
+    await userEvent.click(within(dlg).getByRole('button', { name: 'Add AI model' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(aiProfilesStore.get()[0]).toMatchObject({ name: 'Gateway', kind: 'custom', api_style: 'anthropic', location: 'internal', key_last4: null })
     expect(aiAvailable('log-digest')).toBe(true)
@@ -466,28 +482,28 @@ describe('ai: settings, profiles (S-AI-1)', () => {
   it('built-in providers are cloud only; duplicate names are refused; the server also refuses an internal Anthropic profile', async () => {
     const v = renderUi(<AiSettings />)
     await v.ready
-    await userEvent.click((await screen.findAllByRole('button', { name: 'Add AI profile' }))[0]!)
-    const dlg = await screen.findByRole('dialog', { name: 'Add AI profile' })
+    await userEvent.click((await screen.findAllByRole('button', { name: 'Add AI model' }))[0]!)
+    const dlg = await screen.findByRole('dialog', { name: 'Add AI model' })
     expect(within(dlg).getByRole('radio', { name: /Inside your network/ })).toBeDisabled()
     expect(within(dlg).getByLabelText('Server address')).toHaveValue('https://api.anthropic.com')
-    expect(within(dlg).getByLabelText('Model')).toHaveValue('claude-haiku-5-5')
+    expect(within(dlg).getByLabelText('Model ID')).toHaveValue('claude-haiku-5-5')
     await userEvent.selectOptions(within(dlg).getByLabelText('Provider type'), 'OpenAI')
     expect(within(dlg).getByLabelText('Server address')).toHaveValue('https://api.openai.com/v1')
-    expect(within(dlg).getByLabelText('Model')).toHaveValue('gpt-6-luna')
+    expect(within(dlg).getByLabelText('Model ID')).toHaveValue('gpt-6-luna')
     await userEvent.selectOptions(within(dlg).getByLabelText('Provider type'), 'Google Gemini')
     expect(within(dlg).getByLabelText('Server address')).toHaveValue('https://generativelanguage.googleapis.com') // no /v1beta: the client adds it
-    expect(within(dlg).getByLabelText('Model')).toHaveValue('gemini-3.6-flash')
+    expect(within(dlg).getByLabelText('Model ID')).toHaveValue('gemini-3.6-flash')
     await userEvent.selectOptions(within(dlg).getByLabelText('Provider type'), 'OpenAI-compatible (Ollama, vLLM, LM Studio)')
     expect(within(dlg).getByLabelText('Server address')).toHaveValue('http://host.containers.internal:11434/v1')
     expect(within(dlg).getByRole('radio', { name: /Inside your network/ })).toBeChecked()
-    await userEvent.clear(within(dlg).getByLabelText('Profile name'))
-    await userEvent.type(within(dlg).getByLabelText('Profile name'), 'claude haiku')
-    await userEvent.click(within(dlg).getByRole('button', { name: 'Add profile' }))
-    expect(await within(dlg).findByText('Another profile already has this name.')).toBeInTheDocument()
+    await userEvent.clear(within(dlg).getByLabelText('Name'))
+    await userEvent.type(within(dlg).getByLabelText('Name'), 'claude haiku')
+    await userEvent.click(within(dlg).getByRole('button', { name: 'Add AI model' }))
+    expect(await within(dlg).findByText('Another AI model already has this name.')).toBeInTheDocument()
     // moved to the cloud, the new profile drops the local default address; a name the person typed stays
     await userEvent.click(within(dlg).getByRole('radio', { name: /Cloud/ }))
     expect(within(dlg).getByLabelText('Server address')).toHaveValue('')
-    expect(within(dlg).getByLabelText('Profile name')).toHaveValue('claude haiku')
+    expect(within(dlg).getByLabelText('Name')).toHaveValue('claude haiku')
     const bad = await api('/ai/profiles', { method: 'POST', body: JSON.stringify({ name: 'X', kind: 'anthropic', api_style: 'anthropic', base_url: 'http://localhost:1/v1', model: 'm', location: 'internal', monthly_budget: 5000 }) })
     expect(bad.status).toBe(400)
     expect(((await bad.json()) as { error: { code: string } }).error.code).toBe('invalid_location')
@@ -499,8 +515,8 @@ describe('ai: settings, profiles (S-AI-1)', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Edit Claude Haiku' }))
     const dlg = await screen.findByRole('dialog', { name: 'Edit Claude Haiku' })
     expect(within(dlg).getByText(/A key ending in 7Qk2 is stored/)).toBeInTheDocument()
-    await userEvent.clear(within(dlg).getByLabelText('Model'))
-    await userEvent.type(within(dlg).getByLabelText('Model'), 'claude-haiku-5-6')
+    await userEvent.clear(within(dlg).getByLabelText('Model ID'))
+    await userEvent.type(within(dlg).getByLabelText('Model ID'), 'claude-haiku-5-6')
     await userEvent.click(within(dlg).getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(aiProfilesStore.get().find((p) => p.id === 'p-haiku')).toMatchObject({ model: 'claude-haiku-5-6', key_last4: '7Qk2' })
@@ -542,11 +558,11 @@ describe('ai: settings, profiles (S-AI-1)', () => {
   it('tests a saved profile: success is recorded as a run; a rejected key and an unreachable server each say how to fix', async () => {
     const v = renderUi(<AiSettings />)
     await v.ready
-    await userEvent.click(await screen.findByRole('button', { name: 'Test connection for Claude Haiku' }))
-    expect(await screen.findByText('Connected')).toBeInTheDocument()
-    expect(screen.getByText(/Claude Haiku replied in \d+ ms/)).toBeInTheDocument()
+    await rowAction('Claude Haiku', 'Test connection')
+    expect(await screen.findByText(/Claude Haiku replied in \d+ ms/)).toBeInTheDocument()
     expect(aiRunsStore.get().some((r) => r.skill === 'connection-test' && r.profile === 'Claude Haiku')).toBe(true)
-    expect((await screen.findAllByText(/^Tested .+: success$/)).length).toBeGreaterThan(0)
+    await userEvent.click(screen.getByRole('button', { name: 'Edit Claude Haiku' }))
+    expect(await within(await screen.findByRole('dialog', { name: 'Edit Claude Haiku' })).findByText(/^Tested .+: success$/)).toBeInTheDocument()
     const rejected = await api('/ai/profiles/test', { method: 'POST', body: JSON.stringify({ kind: 'openai', api_style: 'openai', base_url: 'https://api.openai.com/v1', model: 'gpt-6-luna', location: 'cloud', api_key: 'bad-key-12345' }) })
     expect(rejected.status).toBe(502) // a provider answer, never the API's own "not signed in"
     expect(((await rejected.json()) as { error: { message: string } }).error.message).toMatch(/rejected the key/)
@@ -559,12 +575,13 @@ describe('ai: settings, profiles (S-AI-1)', () => {
     aiConfigStore.update((c) => ({ ...c, configured: true }))
     const v = renderUi(<AiSettings />)
     await v.ready
-    expect((await screen.findAllByText('Not tested yet')).length).toBeGreaterThan(0)
-    expect(screen.getByText(/^AI profiles are set up\. Each task/)).toBeInTheDocument()
-    await userEvent.click(await screen.findByRole('button', { name: 'Test connection for Lab server' }))
+    expect((await screen.findAllByText('Not used yet')).length).toBeGreaterThan(0) // never called, never tested
+    expect(screen.queryByText(/but the last connection test of each one failed/)).toBeNull()
+    await rowAction('Lab server', 'Test connection')
     expect((await screen.findAllByText(/^Tested .+: failed: Could not connect to unreachable\.lan\. Check the address/)).length).toBeGreaterThan(0)
     expect(await screen.findByText(/but the last connection test of each one failed/)).toBeInTheDocument()
-    expect(screen.queryByText('Not tested yet')).not.toBeInTheDocument()
+    expect(screen.queryByText('Not used yet')).not.toBeInTheDocument()
+    expect(screen.getByText('Test failed')).toBeInTheDocument()
   })
 
   it('the test made in the Add dialog becomes the last test of the profile added with exactly those settings', async () => {
@@ -591,13 +608,13 @@ describe('ai: settings, profiles (S-AI-1)', () => {
   it('removing asks for confirmation and names the tasks that lose the profile; a fallback moves up', async () => {
     const v = renderUi(<AiSettings />)
     await v.ready
-    await userEvent.click(await screen.findByRole('button', { name: 'Remove Claude Sonnet' }))
+    await rowAction('Claude Sonnet', 'Remove')
     const dlg = await screen.findByRole('dialog', { name: 'Remove Claude Sonnet?' })
     expect(within(dlg).getByText(/assigned to: .*Explain findings/)).toBeInTheDocument()
     await userEvent.click(within(dlg).getByRole('button', { name: 'Cancel' }))
     expect(aiProfilesStore.get().some((p) => p.id === 'p-sonnet')).toBe(true)
-    await userEvent.click(screen.getByRole('button', { name: 'Remove Claude Sonnet' }))
-    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Remove profile' }))
+    await rowAction('Claude Sonnet', 'Remove')
+    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Remove AI model' }))
     await waitFor(() => expect(aiProfilesStore.get().some((p) => p.id === 'p-sonnet')).toBe(false))
     expect(aiAssignStore.get().jobs['explain-finding']).toEqual({ primary: 'p-haiku', fallback: null })
   })
@@ -612,8 +629,11 @@ describe('ai: settings, profiles (S-AI-1)', () => {
   it('an operator cannot change profiles and the server refuses too (403)', async () => {
     const v = renderUi(<AiSettings />, 'operator')
     await v.ready
-    expect(await screen.findByRole('button', { name: 'Edit Claude Haiku' })).toBeDisabled()
-    expect(screen.getAllByRole('button', { name: 'Add AI profile' })[0]).toBeDisabled()
+    await screen.findByRole('list', { name: 'AI models' })
+    expect(screen.queryByRole('button', { name: 'Edit Claude Haiku' })).toBeNull() // the row does not open for an operator
+    expect(screen.getAllByRole('button', { name: 'Add AI model' })[0]).toBeDisabled()
+    await userEvent.click(screen.getByRole('button', { name: 'More actions for Claude Haiku' }))
+    expect(await screen.findByRole('menuitem', { name: 'Remove' })).toHaveAttribute('data-disabled')
     expect((await api('/ai/profiles/p-haiku', { method: 'DELETE' })).status).toBe(403)
     expect((await api('/ai/assignments', { method: 'PUT', body: '{}' })).status).toBe(403)
   })
@@ -632,13 +652,13 @@ describe('ai: settings, job routing and privacy rule', () => {
     await v.ready
     const table = await screen.findByRole('table', { name: 'AI job routing' })
     expect(within(table).getAllByRole('row')).toHaveLength(11) // the header and 10 tasks: the response plan row is left out while that module is not offered
-    const primary = within(table).getByLabelText('Primary profile for Log summaries')
+    const primary = within(table).getByLabelText('Primary model for Log summaries')
     expect(primary).toHaveValue('p-ollama')
     await userEvent.selectOptions(primary, 'Claude Haiku')
-    const fb = within(table).getByLabelText('Fallback profile for Log summaries')
+    const fb = within(table).getByLabelText('Fallback model for Log summaries')
     expect(fb).toHaveValue('') // same as the primary profile, so the fallback is dropped
     await userEvent.selectOptions(fb, 'Company Ollama server')
-    const save = screen.getByRole('button', { name: 'Save routing' })
+    const save = screen.getByRole('button', { name: 'Save changes' }) // the save bar shows once something changed
     await enabled(save)
     await userEvent.click(save)
     await waitFor(() => expect(aiAssignStore.get().jobs['log-digest']).toEqual({ primary: 'p-haiku', fallback: 'p-ollama' }))
@@ -648,18 +668,18 @@ describe('ai: settings, job routing and privacy rule', () => {
     const v = renderUi(<AiSettings />)
     await v.ready
     const table = await screen.findByRole('table', { name: 'AI job routing' })
-    const primary = within(table).getByLabelText('Primary profile for Log summaries')
+    const primary = within(table).getByLabelText('Primary model for Log summaries')
     await enabled(primary)
-    await userEvent.selectOptions(primary, '+ New AI profile')
-    const dlg = await screen.findByRole('dialog', { name: 'Add AI profile' })
+    await userEvent.selectOptions(primary, '+ New AI model')
+    const dlg = await screen.findByRole('dialog', { name: 'Add AI model' })
     await userEvent.selectOptions(within(dlg).getByLabelText('Provider type'), 'openai-compatible')
-    await userEvent.clear(within(dlg).getByLabelText('Profile name'))
-    await userEvent.type(within(dlg).getByLabelText('Profile name'), 'Lab GPU')
-    await userEvent.click(within(dlg).getByRole('button', { name: 'Add profile' }))
+    await userEvent.clear(within(dlg).getByLabelText('Name'))
+    await userEvent.type(within(dlg).getByLabelText('Name'), 'Lab GPU')
+    await userEvent.click(within(dlg).getByRole('button', { name: 'Add AI model' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     const p = aiProfilesStore.get().find((x) => x.name === 'Lab GPU')!
     expect(p).toBeTruthy()
-    await waitFor(() => expect(within(table).getByLabelText('Primary profile for Log summaries')).toHaveValue(p.id))
+    await waitFor(() => expect(within(table).getByLabelText('Primary model for Log summaries')).toHaveValue(p.id))
     expect(await screen.findByText('Lab GPU added and selected.')).toBeInTheDocument()
   })
 
@@ -668,26 +688,26 @@ describe('ai: settings, job routing and privacy rule', () => {
     const v = renderUi(<AiSettings />)
     await v.ready
     const table = await screen.findByRole('table', { name: 'AI job routing' })
-    const explain = within(table).getByLabelText('Primary profile for Explain findings')
+    const explain = within(table).getByLabelText('Primary model for Explain findings')
     await enabled(explain)
     await userEvent.selectOptions(explain, 'p-haiku') // an unsaved edit in another row
-    const primary = within(table).getByLabelText('Primary profile for Log summaries')
-    await userEvent.selectOptions(primary, '+ New AI profile')
-    const dlg = await screen.findByRole('dialog', { name: 'Add AI profile' })
+    const primary = within(table).getByLabelText('Primary model for Log summaries')
+    await userEvent.selectOptions(primary, '+ New AI model')
+    const dlg = await screen.findByRole('dialog', { name: 'Add AI model' })
     await userEvent.selectOptions(within(dlg).getByLabelText('Provider type'), 'openai-compatible')
-    await userEvent.clear(within(dlg).getByLabelText('Profile name'))
-    await userEvent.type(within(dlg).getByLabelText('Profile name'), 'Lab GPU')
-    await userEvent.click(within(dlg).getByRole('button', { name: 'Add profile' }))
+    await userEvent.clear(within(dlg).getByLabelText('Name'))
+    await userEvent.type(within(dlg).getByLabelText('Name'), 'Lab GPU')
+    await userEvent.click(within(dlg).getByRole('button', { name: 'Add AI model' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     const p = aiProfilesStore.get().find((x) => x.name === 'Lab GPU')!
     // the box gave it to the task that had none; the refetch reaches the table without rebuilding it
-    await waitFor(() => expect(within(table).getByLabelText('Primary profile for Weekly report comments')).toHaveValue(p.id))
-    expect(within(table).getByLabelText('Primary profile for Log summaries')).toBe(primary)
+    await waitFor(() => expect(within(table).getByLabelText('Primary model for Weekly report comments')).toHaveValue(p.id))
+    expect(within(table).getByLabelText('Primary model for Log summaries')).toBe(primary)
     expect(primary).toHaveValue(p.id)
     expect(primary).toHaveFocus()
-    expect(within(table).getByLabelText('Primary profile for Explain findings')).toHaveValue('p-haiku')
+    expect(within(table).getByLabelText('Primary model for Explain findings')).toHaveValue('p-haiku')
     expect(screen.getByText('Lab GPU added and selected.')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Save routing' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeEnabled()
   })
 
   it('"+ New AI profile" in a row the privacy rule closes to cloud profiles adds a cloud profile but does not select it, and says why (#875 r1)', async () => {
@@ -695,28 +715,28 @@ describe('ai: settings, job routing and privacy rule', () => {
     const v = renderUi(<AiSettings />)
     await v.ready
     const table = await screen.findByRole('table', { name: 'AI job routing' })
-    const primary = within(table).getByLabelText('Primary profile for Log summaries')
+    const primary = within(table).getByLabelText('Primary model for Log summaries')
     await enabled(primary)
-    await userEvent.selectOptions(primary, '+ New AI profile')
-    const dlg = await screen.findByRole('dialog', { name: 'Add AI profile' })
+    await userEvent.selectOptions(primary, '+ New AI model')
+    const dlg = await screen.findByRole('dialog', { name: 'Add AI model' })
     await userEvent.click(within(dlg).getByRole('checkbox', { name: /I understand/ }))
     await userEvent.type(within(dlg).getByLabelText('API key'), 'sk-ant-demo-key-9z9z')
-    await userEvent.click(within(dlg).getByRole('button', { name: 'Add profile' }))
+    await userEvent.click(within(dlg).getByRole('button', { name: 'Add AI model' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    expect(await screen.findByText('Claude added, not selected for this task: the privacy rule allows only a profile inside your network for this data.')).toBeInTheDocument()
+    expect(await screen.findByText('Claude added, not selected for this task: the privacy rule allows only a model inside your network for this data.')).toBeInTheDocument()
     expect(primary).toHaveValue('p-ollama')
     expect(screen.queryByText(/added and selected/)).toBeNull()
-    expect(screen.getByRole('button', { name: 'Save routing' })).toBeDisabled()
+    expect(screen.queryByRole('button', { name: 'Save changes' })).toBeNull() // nothing changed: no save bar
   })
 
   it('fallback needs a primary; a fallback cannot equal the primary; save is off until something changes', async () => {
     const v = renderUi(<AiSettings />)
     await v.ready
     const table = await screen.findByRole('table', { name: 'AI job routing' })
-    expect(screen.getByRole('button', { name: 'Save routing' })).toBeDisabled()
-    await userEvent.selectOptions(within(table).getByLabelText('Primary profile for Weekly report comments'), 'None')
-    expect(within(table).getByLabelText('Fallback profile for Weekly report comments')).toBeDisabled()
-    const opts = within(within(table).getByLabelText('Fallback profile for Explain findings')).getAllByRole('option') as HTMLOptionElement[]
+    expect(screen.queryByRole('button', { name: 'Save changes' })).toBeNull() // nothing changed: no save bar
+    await userEvent.selectOptions(within(table).getByLabelText('Primary model for Weekly report comments'), 'None')
+    expect(within(table).getByLabelText('Fallback model for Weekly report comments')).toBeDisabled()
+    const opts = within(within(table).getByLabelText('Fallback model for Explain findings')).getAllByRole('option') as HTMLOptionElement[]
     expect(opts.find((o) => o.textContent === 'Claude Sonnet')!.disabled).toBe(true) // it is the primary profile
   })
 
@@ -724,18 +744,19 @@ describe('ai: settings, job routing and privacy rule', () => {
     const v = renderUi(<AiSettings />)
     await v.ready
     await screen.findByRole('table', { name: 'AI job routing' })
-    expect(screen.getByText(/Tasks on public data \(CVE news, translating vendor advisories\) may still use cloud profiles/)).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('switch', { name: 'Logs and device data go only to profiles inside your network' }))
-    expect(await screen.findByText(/cloud assignment\(s\) were cleared/)).toBeInTheDocument()
+    // the rule's ⓘ says which tasks may still use the cloud
+    expect(screen.getAllByRole('button', { name: 'More about this' }).some((b) => /Tasks on public data \(CVE news, translating vendor advisories\) may still use cloud models/.test(b.getAttribute('aria-describedby') ? document.getElementById(b.getAttribute('aria-describedby')!)?.textContent ?? '' : ''))).toBe(true)
+    await userEvent.click(screen.getByRole('switch', { name: 'Logs and device data go only to models inside your network' }))
+    expect(await screen.findByText(/The rule cleared \d+ cloud assignments? from tasks that send your data/)).toBeInTheDocument()
     const table = screen.getByRole('table', { name: 'AI job routing' })
-    expect(within(table).getByLabelText('Primary profile for Explain findings')).toHaveValue('') // both the primary and the fallback are cloud: all dropped
-    expect(within(table).getByLabelText('Primary profile for Ask your data')).toHaveValue('p-ollama') // the internal fallback becomes the primary
-    const opts = within(within(table).getByLabelText('Primary profile for Ask your data')).getAllByRole('option') as HTMLOptionElement[]
+    expect(within(table).getByLabelText('Primary model for Explain findings')).toHaveValue('') // both the primary and the fallback are cloud: all dropped
+    expect(within(table).getByLabelText('Primary model for Ask your data')).toHaveValue('p-ollama') // the internal fallback becomes the primary
+    const opts = within(within(table).getByLabelText('Primary model for Ask your data')).getAllByRole('option') as HTMLOptionElement[]
     expect(opts.find((o) => o.textContent?.startsWith('Claude Haiku'))!.disabled).toBe(true)
     expect(opts.find((o) => o.textContent?.startsWith('Claude Haiku'))!.textContent).toMatch(/cloud, not allowed for internal data/)
-    const news = within(within(table).getByLabelText('Primary profile for CVE news')).getAllByRole('option') as HTMLOptionElement[]
+    const news = within(within(table).getByLabelText('Primary model for CVE news')).getAllByRole('option') as HTMLOptionElement[]
     expect(news.find((o) => o.textContent === 'Claude Haiku')!.disabled).toBe(false)
-    await userEvent.click(screen.getByRole('button', { name: 'Save routing' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
     await waitFor(() => expect(aiAssignStore.get().internal_only).toBe(true))
     expect(aiAssignStore.get().jobs['cve-news'].primary).toBe('p-haiku')
     expect(aiAssignStore.get().jobs['explain-finding'].primary).toBeNull()
@@ -777,7 +798,7 @@ describe('ai: settings, job routing and privacy rule', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Apply suggestion' }))
     expect(await screen.findByText(/Suggestion applied below/)).toBeInTheDocument()
     expect(aiAssignStore.get().jobs['log-digest'].primary).toBeNull() // not saved until Save is clicked
-    await userEvent.click(screen.getByRole('button', { name: 'Save routing' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
     await waitFor(() => expect(aiAssignStore.get().jobs['log-digest'].primary).toBe('p-ollama'))
   })
 
@@ -785,27 +806,37 @@ describe('ai: settings, job routing and privacy rule', () => {
     clearProfiles()
     const v = renderUi(<AiSettings />)
     await v.ready
-    expect(await screen.findByText('No usable profile to assign')).toBeInTheDocument()
+    expect(await screen.findByText('No usable model to assign')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Apply suggestion' })).toBeDisabled()
   })
 })
 
 describe('ai: settings, token level and global cap (S-AI-4)', () => {
   it('changes level and cap, saves; any whole number is a budget, however large; a cap that is not one is caught at the field', async () => {
-    const v = renderUi(<AiSettings />)
+    const v = renderUi(<AiSettings />, 'admin', '/settings/ai?tab=budgets')
     await v.ready
-    const cap = await screen.findByLabelText('Monthly AI budget for all profiles together (tokens)')
+    const cap = await screen.findByLabelText('Monthly AI budget for all models together (tokens)')
     await userEvent.clear(cap)
     await userEvent.type(cap, '0')
-    await userEvent.click(within(screen.getByRole('form', { name: 'Token level' })).getByRole('button', { name: 'Save' }))
+    const form = screen.getByRole('form', { name: 'Budgets and limits' })
+    await userEvent.click(within(form).getByRole('button', { name: 'Save changes' }))
     expect(await screen.findByText('The budget must be a whole number of tokens, at least 1.')).toBeInTheDocument()
     expect(cap).toBeInvalid()
     await userEvent.clear(cap)
     await userEvent.type(cap, '5000000000000') // five trillion: no upper bound
     await userEvent.click(screen.getByRole('radio', { name: /Maximum/ }))
-    await userEvent.click(screen.getByRole('switch', { name: 'Mask personal information before sending' }))
-    await userEvent.click(within(screen.getByRole('form', { name: 'Token level' })).getByRole('button', { name: 'Save' }))
-    await waitFor(() => expect(aiConfigStore.get()).toMatchObject({ tier: 'max', monthly_budget: 5_000_000_000_000, redact_pii: false }))
+    await userEvent.click(within(form).getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(aiConfigStore.get()).toMatchObject({ tier: 'max', monthly_budget: 5_000_000_000_000 }))
+  })
+
+  it('masking personal information is a switch of "Where your data goes" that saves at once', async () => {
+    const v = renderUi(<AiSettings />)
+    await v.ready
+    const mask = await screen.findByRole('switch', { name: 'Mask personal information before sending' })
+    expect(mask).toBeChecked()
+    await enabled(mask)
+    await userEvent.click(mask)
+    await waitFor(() => expect(aiConfigStore.get().redact_pii).toBe(false))
   })
   it('unlimited: the switch off saves no budget; nothing warns or stops for it, the tokens are still counted and the provider is named as the limit', async () => {
     sessionStore.set({ userId: 'u-admin' })
@@ -813,13 +844,13 @@ describe('ai: settings, token level and global cap (S-AI-4)', () => {
     aiRunsStore.set([])
     spend(5000) // far past a budget of 1,000
     const user = userEvent.setup()
-    const v = renderUi(<AiSettings />)
+    const v = renderUi(<AiSettings />, 'admin', '/settings/ai?tab=budgets')
     await v.ready
-    const form = await screen.findByRole('form', { name: 'Token level' })
+    const form = await screen.findByRole('form', { name: 'Budgets and limits' })
     await user.click(within(form).getByRole('switch', { name: "Limit the AI's tokens each month" }))
-    expect(within(form).queryByLabelText('Monthly AI budget for all profiles together (tokens)')).toBeNull()
+    expect(within(form).queryByLabelText('Monthly AI budget for all models together (tokens)')).toBeNull()
     expect(within(form).getByText(/^Unlimited: Vedette stops nothing; only your AI provider's own limits apply/)).toBeInTheDocument()
-    await user.click(within(form).getByRole('button', { name: 'Save' }))
+    await user.click(within(form).getByRole('button', { name: 'Save changes' }))
     await waitFor(() => expect(aiConfigStore.get().monthly_budget).toBeNull())
     v.unmount()
     renderApp('/')
@@ -831,23 +862,23 @@ describe('ai: settings, token level and global cap (S-AI-4)', () => {
     expect(screen.queryByRole('progressbar', { name: /tokens/i })).toBeNull()
   })
   it('research of CVEs: on by default with its calls a day; off and a new number are saved; out of range is caught', async () => {
-    const v = renderUi(<AiSettings />)
+    const v = renderUi(<AiSettings />, 'admin', '/settings/ai?tab=research')
     await v.ready
-    const form = await screen.findByRole('form', { name: 'Research CVEs Vedette cannot decide' })
+    const form = await screen.findByRole('form', { name: 'Check with AI' })
     expect(within(form).getByText('Today: 42 of 300 calls.')).toBeInTheDocument()
-    const daily = within(form).getByLabelText('Research calls a day')
+    const daily = within(form).getByLabelText('AI calls a day')
     await userEvent.clear(daily)
     await userEvent.type(daily, '0')
-    await userEvent.click(within(form).getByRole('button', { name: 'Save' }))
+    await userEvent.click(within(form).getByRole('button', { name: 'Save changes' }))
     expect(await within(form).findByText('The number must be a whole number from 1 to 5,000.')).toBeInTheDocument()
     await userEvent.clear(daily)
     await userEvent.type(daily, '50')
-    await userEvent.click(within(form).getByRole('button', { name: 'Save' }))
+    await userEvent.click(within(form).getByRole('button', { name: 'Save changes' }))
     expect(await screen.findByText('Today: 42 of 50 calls.')).toBeInTheDocument()
-    const again = screen.getByRole('form', { name: 'Research CVEs Vedette cannot decide' })
-    await userEvent.click(within(again).getByRole('switch', { name: 'Research by itself after each match' }))
-    await userEvent.click(within(again).getByRole('button', { name: 'Save' }))
-    await waitFor(() => expect(within(screen.getByRole('form', { name: 'Research CVEs Vedette cannot decide' })).getByRole('switch', { name: 'Research by itself after each match' })).not.toBeChecked())
+    const again = screen.getByRole('form', { name: 'Check with AI' })
+    await userEvent.click(within(again).getByRole('switch', { name: 'Check by itself after each match' }))
+    await userEvent.click(within(again).getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(within(screen.getByRole('form', { name: 'Check with AI' })).getByRole('switch', { name: 'Check by itself after each match' })).not.toBeChecked())
   })
   it('a connection outside the network is used in Ask only once an administrator allows it; the page says so once; an operator does not see the list', async () => {
     const v = renderUi(<AiSettings />)
@@ -873,19 +904,19 @@ describe('ai: settings, token level and global cap (S-AI-4)', () => {
     moved.unmount()
     const op = renderUi(<AiSettings />, 'operator')
     await op.ready
-    await screen.findByRole('form', { name: 'Research CVEs Vedette cannot decide' })
+    await screen.findByRole('switch', { name: 'Mask personal information before sending' })
     expect(screen.queryByRole('heading', { name: 'Connections outside your network in Ask' })).toBeNull()
   })
 })
 
 describe('ai: panels on the CVE page (S-AI-3)', () => {
-  it('Ask my AI: four answers, labelled block with model and profile, sources; asking again uses the saved copy and costs no tokens', async () => {
+  it('Ask AI: four answers, labelled block with model and profile, sources; asking again uses the saved copy and costs no tokens', async () => {
     renderApp('/cve/CVE-2022-27593')
-    await userEvent.click(await screen.findByRole('button', { name: 'Ask my AI' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Ask AI' }))
     expect(await screen.findByText('You are affected')).toBeInTheDocument()
     for (const h of ['Am I affected?', 'How do I fix it?', 'What if I cannot patch yet?', 'How urgent?']) expect(screen.getByText(h)).toBeInTheDocument()
     expect(screen.getByText(/You have QNAP Photo Station on NAS-PHOTOS/)).toBeInTheDocument()
-    expect(screen.getAllByText('AI-generated, needs human review').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('AI-generated · review before use').length).toBeGreaterThan(0)
     expect(screen.getByText(/Model claude-sonnet-5-5 \(Claude Sonnet\)/)).toBeInTheDocument()
     expect(aiRunsStore.get().filter((r) => r.skill === 'explain-finding')).toHaveLength(1)
     await userEvent.click(screen.getByRole('button', { name: 'Ask again' }))
@@ -896,7 +927,7 @@ describe('ai: panels on the CVE page (S-AI-3)', () => {
   it('Include latest news: shows the sources the box fetched (including a failed one), then the summary with the profile that wrote it', async () => {
     renderApp('/cve/CVE-2022-27593')
     await userEvent.click(await screen.findByRole('checkbox', { name: 'Include latest news' }))
-    await userEvent.click(await screen.findByRole('button', { name: 'Ask my AI' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Ask AI' }))
     expect(await screen.findByText('Sources the box fetched')).toBeInTheDocument()
     expect(screen.getByText('Could not fetch')).toBeInTheDocument()
     expect(screen.getByText(/Exploited: yes/)).toBeInTheDocument()
@@ -906,14 +937,14 @@ describe('ai: panels on the CVE page (S-AI-3)', () => {
 
   it('a viewer cannot click; with no profile the panel guides to add one; with the task unassigned it says so', async () => {
     renderApp('/cve/CVE-2022-27593', { role: 'viewer' })
-    expect(await screen.findByRole('button', { name: 'Ask my AI' })).toBeDisabled()
+    expect(await screen.findByRole('button', { name: 'Ask AI' })).toBeDisabled()
   })
 
   it('no profile at all: the panel guides instead of leaving a dead button', async () => {
     clearProfiles()
     renderApp('/cve/CVE-2022-27593')
-    expect((await screen.findAllByText('No AI profile yet')).length).toBe(1)
-    expect(screen.getByRole('button', { name: 'Ask my AI' })).toBeDisabled()
+    expect((await screen.findAllByText('No AI model yet')).length).toBe(1)
+    expect(screen.getByRole('button', { name: 'Ask AI' })).toBeDisabled()
   })
 
   it('an unknown CVE or a malformed id gives an exact error (API)', async () => {
@@ -929,7 +960,7 @@ describe('ai: log digest panel (S-AI-4)', () => {
   it('medium level: devices, evidence, recommendation; regenerate records one run with the profile', async () => {
     renderUi(<LogsPanel />)
     expect(await screen.findByText(/SRV-AD is under RDP password guessing/)).toBeInTheDocument()
-    expect(screen.getByText('AI-generated, needs human review')).toBeInTheDocument()
+    expect(screen.getByText('AI-generated · review before use')).toBeInTheDocument()
     expect(screen.getByText(/Medium level: A full summary of new kinds of line/)).toBeInTheDocument()
     expect(screen.getByText(/Model qwen3:8b \(Company Ollama server\)/)).toBeInTheDocument() // the primary profile of "Log summaries"
     expect(screen.getAllByRole('link', { name: 'View device' })[0]).toHaveAttribute('href', '/devices/a-srvad')
@@ -938,7 +969,7 @@ describe('ai: log digest panel (S-AI-4)', () => {
     expect(aiRunsStore.get()[0]).toMatchObject({ profile: 'Company Ollama server' })
     // suggestions are on in the demo data: the new one is named, with the way to review it (S-AI-7)
     expect(await screen.findByText(/The AI suggested 1 memory about this network/)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Review in Settings, AI assistant, Memory' })).toHaveAttribute('href', '/settings/ai?tab=memory')
+    expect(screen.getByRole('link', { name: 'Review in Settings, AI, Advanced' })).toHaveAttribute('href', '/settings/ai?tab=memory')
     await expectNoA11yViolations()
   })
 
@@ -971,13 +1002,13 @@ describe('ai: log digest panel (S-AI-4)', () => {
   it('no profile: guidance and a disabled button; task unassigned: says so', async () => {
     clearProfiles()
     const v = renderUi(<LogsPanel />)
-    expect(await screen.findByText('No AI profile yet')).toBeInTheDocument()
+    expect(await screen.findByText('No AI model yet')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Regenerate now' })).toBeDisabled()
     v.unmount()
     aiProfilesStore.set([{ id: 'p-x', name: 'X', kind: 'anthropic', api_style: 'anthropic', base_url: 'https://api.anthropic.com', model: 'claude-haiku-5-5', key_last4: 'abcd', location: 'cloud', monthly_budget: 5000 }])
     aiConfigStore.update((c) => ({ ...c, configured: true }))
     renderUi(<LogsPanel />)
-    expect(await screen.findByText('No AI profile is assigned to this task')).toBeInTheDocument()
+    expect(await screen.findByText('No AI model for this task')).toBeInTheDocument()
   })
 
   it('AI module off: ModuleOff; API error: message with a retry button', async () => {
@@ -993,17 +1024,17 @@ describe('ai: log digest panel (S-AI-4)', () => {
   })
 })
 
-describe('ai: Add AI profile form matrix', () => {
+describe('ai: Add AI model form matrix', () => {
   it('each provider type shows only its own fields, keeps no default or key from another, and locks "Inside your network" for cloud providers', async () => {
     clearProfiles()
     const v = renderUi(<AiSettings />)
     await v.ready
-    await userEvent.click((await screen.findAllByRole('button', { name: 'Add AI profile' }))[0]!)
-    const dlg = await screen.findByRole('dialog', { name: 'Add AI profile' })
+    await userEvent.click((await screen.findAllByRole('button', { name: 'Add AI model' }))[0]!)
+    const dlg = await screen.findByRole('dialog', { name: 'Add AI model' })
     const kind = within(dlg).getByLabelText('Provider type')
     const style = 'API style'
     await eachOption([
-      { option: 'Anthropic', shown: ['Server address', 'Model', 'API key'], hidden: [style], locked: ['Inside your network', 'Cloud'] },
+      { option: 'Anthropic', shown: ['Server address', 'Model ID', 'API key'], hidden: [style], locked: ['Inside your network', 'Cloud'] },
       { option: 'OpenAI', hidden: [style], locked: ['Inside your network'] },
       { option: 'Google Gemini', hidden: [style], locked: ['Inside your network'] },
       { option: 'OpenAI-compatible (Ollama, vLLM, LM Studio)', hidden: [style] },
@@ -1016,12 +1047,12 @@ describe('ai: Add AI profile form matrix', () => {
     expect(url).toHaveValue('https://api.anthropic.com')
     await userEvent.selectOptions(kind, 'openai-compatible')
     expect(url).toHaveValue('http://host.containers.internal:11434/v1')
-    expect(within(dlg).getByLabelText('Model')).toHaveValue('qwen3:8b')
+    expect(within(dlg).getByLabelText('Model ID')).toHaveValue('qwen3:8b')
     expect(within(dlg).getByRole('radio', { name: 'Inside your network' })).toBeChecked()
     expect(within(dlg).getByRole('radio', { name: 'Cloud' })).toBeEnabled()
     await userEvent.selectOptions(kind, 'custom')
     expect(url).toHaveValue('')
-    expect(within(dlg).getByLabelText('Model')).toHaveValue('')
+    expect(within(dlg).getByLabelText('Model ID')).toHaveValue('')
 
     // an API key typed for one provider is dropped when the provider changes, and so is the data-flow tick
     await userEvent.selectOptions(kind, 'anthropic')
@@ -1040,15 +1071,15 @@ describe('ai: Add AI profile form matrix', () => {
       clearProfiles()
       const v = renderUi(<AiSettings />)
       await v.ready
-      await userEvent.click((await screen.findAllByRole('button', { name: 'Add AI profile' }))[0]!)
-      const dlg = await screen.findByRole('dialog', { name: 'Add AI profile' })
+      await userEvent.click((await screen.findAllByRole('button', { name: 'Add AI model' }))[0]!)
+      const dlg = await screen.findByRole('dialog', { name: 'Add AI model' })
       await waitFor(() => expect(v.qc.getQueryData(['modules'])).toBeTruthy()) // the install kind is known
       await userEvent.selectOptions(within(dlg).getByLabelText('Provider type'), 'openai-compatible')
       const url = within(dlg).getByLabelText('Server address')
       expect(url).toHaveValue('') // Docker does not resolve host.containers.internal
       expect(url).toHaveAttribute('placeholder', 'http://LAN-IP-of-the-machine:11434/v1')
       expect(within(dlg).getByText(/Ollama on the machine that runs the containers: use that machine's LAN IP/)).toBeInTheDocument()
-      expect(within(dlg).getByLabelText('Model')).toHaveValue('qwen3:8b')
+      expect(within(dlg).getByLabelText('Model ID')).toHaveValue('qwen3:8b')
     } finally { installStore.set({ kind: 'appliance' }) }
   })
 
@@ -1056,26 +1087,29 @@ describe('ai: Add AI profile form matrix', () => {
     clearProfiles()
     const v = renderUi(<AiSettings />)
     await v.ready
-    await userEvent.click((await screen.findAllByRole('button', { name: 'Add AI profile' }))[0]!)
-    const dlg = await screen.findByRole('dialog', { name: 'Add AI profile' })
+    await userEvent.click((await screen.findAllByRole('button', { name: 'Add AI model' }))[0]!)
+    const dlg = await screen.findByRole('dialog', { name: 'Add AI model' })
     await userEvent.selectOptions(within(dlg).getByLabelText('Provider type'), 'openai-compatible')
     expect(within(dlg).queryByRole('checkbox', { name: /I understand/ })).toBeNull() // nothing leaves the network
-    await userEvent.click(within(dlg).getByRole('button', { name: 'Add profile' }))
+    await userEvent.click(within(dlg).getByRole('button', { name: 'Add AI model' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     const p = aiProfilesStore.get().find((x) => x.kind === 'openai-compatible')!
     expect(p).toMatchObject({ location: 'internal', model: 'qwen3:8b' })
-    const sel = await screen.findByLabelText('Primary profile for Log summaries')
+    // one profile: every task uses it, the table is one click away
+    expect(await screen.findByText('All tasks use Local model.')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Route tasks' }))
+    const sel = await screen.findByLabelText('Primary model for Log summaries')
     expect(within(sel).getByRole('option', { name: 'Local model' })).toBeEnabled()
   })
 })
 
-describe('ai: Add AI profile order and the OpenCode preset', () => {
+describe('ai: Add AI model order and the OpenCode preset', () => {
   async function open() {
     clearProfiles()
     const v = renderUi(<AiSettings />)
     await v.ready
-    await userEvent.click((await screen.findAllByRole('button', { name: 'Add AI profile' }))[0]!)
-    return screen.findByRole('dialog', { name: 'Add AI profile' })
+    await userEvent.click((await screen.findAllByRole('button', { name: 'Add AI model' }))[0]!)
+    return screen.findByRole('dialog', { name: 'Add AI model' })
   }
   const before = (a: HTMLElement, b: HTMLElement) => expect(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
 
@@ -1084,9 +1118,9 @@ describe('ai: Add AI profile order and the OpenCode preset', () => {
     const f = (l: string | RegExp) => within(dlg).getByLabelText(l)
     before(f('Provider type'), f(/Inside your network/))
     before(f(/Inside your network/), f('API key'))
-    before(f('API key'), f('Model'))
-    before(f('Model'), f('Profile name'))
-    before(f('Profile name'), f('Server address'))
+    before(f('API key'), f('Model ID'))
+    before(f('Model ID'), f('Name'))
+    before(f('Name'), f('Server address'))
     expect(f('Server address').closest('details')).not.toHaveAttribute('open') // a preset hides the address
     expect(within(dlg).getByText('Advanced')).toBeInTheDocument()
   })
@@ -1095,13 +1129,13 @@ describe('ai: Add AI profile order and the OpenCode preset', () => {
     const dlg = await open()
     await userEvent.selectOptions(within(dlg).getByLabelText('Provider type'), 'opencode')
     expect(within(dlg).getByLabelText('Server address')).toHaveValue('https://opencode.ai/inference/openai/v1')
-    expect(within(dlg).getByLabelText('Model')).toHaveValue('glm-5.3-flash')
-    expect(within(dlg).getByLabelText('Profile name')).toHaveValue('OpenCode')
+    expect(within(dlg).getByLabelText('Model ID')).toHaveValue('glm-5.3-flash')
+    expect(within(dlg).getByLabelText('Name')).toHaveValue('OpenCode')
     expect(within(dlg).getByRole('radio', { name: /Inside your network/ })).toBeDisabled()
     expect(within(dlg).queryByLabelText('API style')).toBeNull() // hidden for a preset
     await userEvent.type(within(dlg).getByLabelText('API key'), 'oc_sk_demo_key_1234')
     await userEvent.click(within(dlg).getByRole('checkbox', { name: /opencode\.ai/ }))
-    await userEvent.click(within(dlg).getByRole('button', { name: 'Add profile' }))
+    await userEvent.click(within(dlg).getByRole('button', { name: 'Add AI model' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(aiProfilesStore.get().find((x) => x.name === 'OpenCode')).toMatchObject({ kind: 'custom', api_style: 'openai', location: 'cloud', model: 'glm-5.3-flash' })
   })
@@ -1118,11 +1152,13 @@ describe('ai: Add AI profile order and the OpenCode preset', () => {
     await userEvent.type(within(dlg).getByLabelText('API key'), 'oc_sk_demo_key_1234')
     await userEvent.click(within(dlg).getByRole('button', { name: 'List models' }))
     expect(await within(dlg).findByText(/5 models listed/)).toBeInTheDocument()
-    const opts = Array.from(dlg.querySelectorAll('#pf-models option')).map((o) => o.getAttribute('value'))
-    expect(opts).toContain('glm-5.3-flash')
-    await userEvent.clear(within(dlg).getByLabelText('Model'))
-    await userEvent.type(within(dlg).getByLabelText('Model'), 'my-own-model')
-    expect(within(dlg).getByLabelText('Model')).toHaveValue('my-own-model')
+    // a click on the model field lists every model the provider offers
+    await userEvent.click(within(dlg).getByRole('combobox', { name: 'Model ID' }))
+    expect(screen.getByRole('listbox', { name: 'Models' })).toHaveTextContent('glm-5.3-flash')
+    await userEvent.keyboard('{Escape}')
+    await userEvent.clear(within(dlg).getByLabelText('Model ID'))
+    await userEvent.type(within(dlg).getByLabelText('Model ID'), 'my-own-model')
+    expect(within(dlg).getByLabelText('Model ID')).toHaveValue('my-own-model')
   })
 
   it('http:// on your own network shows a "not encrypted" warning; cloud providers cannot reach it', async () => {
@@ -1139,11 +1175,11 @@ describe('AI profile form matrix', () => {
   it('"Connected" holds only for what was tested; choosing Inside your network clears the https error', async () => {
     const v = renderUi(<AiSettings />)
     await v.ready
-    await userEvent.click((await screen.findAllByRole('button', { name: 'Add AI profile' }))[0]!)
-    const dlg = await screen.findByRole('dialog', { name: 'Add AI profile' })
+    await userEvent.click((await screen.findAllByRole('button', { name: 'Add AI model' }))[0]!)
+    const dlg = await screen.findByRole('dialog', { name: 'Add AI model' })
     await userEvent.selectOptions(within(dlg).getByLabelText('Provider type'), 'Custom')
     fireEvent.change(within(dlg).getByLabelText('Server address'), { target: { value: 'http://10.0.0.5:8000/v1' } })
-    fireEvent.change(within(dlg).getByLabelText('Model'), { target: { value: 'llama-4' } })
+    fireEvent.change(within(dlg).getByLabelText('Model ID'), { target: { value: 'llama-4' } })
     await userEvent.click(within(dlg).getByRole('button', { name: 'Test connection' }))
     await within(dlg).findByText(/must start with https:\/\//)
     await eachOption([
@@ -1153,19 +1189,19 @@ describe('AI profile form matrix', () => {
     ], async (o) => {
       if (o === 'Inside your network') await userEvent.click(within(dlg).getByRole('radio', { name: /Inside your network/ }))
       else if (o === 'Test connection') { await userEvent.click(within(dlg).getByRole('button', { name: o })); await within(dlg).findByText('Connected') }
-      else fireEvent.change(within(dlg).getByLabelText('Model'), { target: { value: 'other-model' } })
+      else fireEvent.change(within(dlg).getByLabelText('Model ID'), { target: { value: 'other-model' } })
     }, dlg)
   })
 
   it('a server error from Test holds only for the connection it was run on', async () => {
     const v = renderUi(<AiSettings />)
     await v.ready
-    await userEvent.click((await screen.findAllByRole('button', { name: 'Add AI profile' }))[0]!)
-    const dlg = await screen.findByRole('dialog', { name: 'Add AI profile' })
+    await userEvent.click((await screen.findAllByRole('button', { name: 'Add AI model' }))[0]!)
+    const dlg = await screen.findByRole('dialog', { name: 'Add AI model' })
     await userEvent.selectOptions(within(dlg).getByLabelText('Provider type'), 'Custom')
     await userEvent.click(within(dlg).getByRole('radio', { name: /Inside your network/ }))
     fireEvent.change(within(dlg).getByLabelText('Server address'), { target: { value: 'https://u:p@ai.example.com/v1' } })
-    fireEvent.change(within(dlg).getByLabelText('Model'), { target: { value: 'llama-4' } })
+    fireEvent.change(within(dlg).getByLabelText('Model ID'), { target: { value: 'llama-4' } })
     await userEvent.click(within(dlg).getByRole('button', { name: 'Test connection' }))
     await within(dlg).findByText(/must not contain a user name/)
     fireEvent.change(within(dlg).getByLabelText('Server address'), { target: { value: 'https://ai.example.com/v1' } })

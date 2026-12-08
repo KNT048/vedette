@@ -2,7 +2,7 @@
 // The list groups the open findings by device (and by fix); every CVE in it opens its own finding page.
 // Independent spec that builds its own data; run: pnpm exec playwright test -c playwright.qa.config.ts e2e/qa/findings.spec.ts
 import { expect, test, type Page } from '@playwright/test'
-import { collectErrors, expectAccessible, shot } from '../helpers'
+import { collectErrors, expectAccessible, shot, finishSetup } from '../helpers'
 
 const DB = 'vedette-mock-db-v4'
 const DIACRITICS = /[àáảãạăằắẳẵặâầấẩẫậèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵđ]/i
@@ -32,14 +32,14 @@ async function clean(page: Page) {
   await page.getByRole('button', { name: 'Continue' }).click()
   await page.getByLabel('Setup code', { exact: true }).fill('setup-code-demo') // The code the mock accepts
   await page.getByLabel('Organization name', { exact: true }).fill('Test Company')
-  await page.getByLabel('Administrator name', { exact: true }).fill('Test Admin')
+  await page.getByLabel('Admin name', { exact: true }).fill('Test Admin')
   await page.getByLabel('Sign-in email', { exact: true }).fill('admin@test.example')
   await page.getByLabel('Password', { exact: true }).fill('a-long-test-password-123')
   await page.getByLabel('Repeat password', { exact: true }).fill('a-long-test-password-123')
   await page.getByRole('button', { name: 'Continue' }).click()
   await page.getByLabel(/^Range 1/).fill('10.142.0.0/24')
   await page.getByRole('button', { name: 'Continue' }).click()
-  await page.getByRole('button', { name: 'Finish setup' }).click()
+  await finishSetup(page)
   await expect(page).not.toHaveURL(/\/setup/)
 }
 /** Edit the mock store in the browser directly (simulates a system state), then reload. */
@@ -134,13 +134,13 @@ test.describe('findings: IT operator', () => {
   test('status change: note required for false positive, Esc/Cancel, kept text, history, reopen, persists after reload, the list follows', async ({ page }) => {
     const before = await openCount(page)
     await page.goto(WP)
-    await page.getByRole('button', { name: 'Mark as handled' }).click()
+    await page.getByRole('button', { name: 'Close…' }).click()
     const dlg = page.getByRole('dialog')
     await expect(dlg).toBeVisible()
     await expect(dlg).toContainText('Acts on 1 finding (1 CVE) on one device: WEB01.')
     await page.keyboard.press('Escape')
     await expect(dlg).toHaveCount(0)
-    await page.getByRole('button', { name: 'Mark as handled' }).click()
+    await page.getByRole('button', { name: 'Close…' }).click()
     await dlg.getByRole('radio', { name: /False positive/ }).click()
     await dlg.getByRole('button', { name: 'Mark 1 finding' }).click()
     await expect(dlg.getByText(/at least 3 characters/)).toBeVisible()
@@ -162,14 +162,14 @@ test.describe('findings: IT operator', () => {
     await page.goto(WP)
     await page.getByRole('button', { name: 'Reopen finding' }).click()
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('WEB01 has a confirmed vulnerability (CVE-2026-119977) with a public exploit available')
-    await page.getByRole('button', { name: 'Mark as handled' }).click()
+    await page.getByRole('button', { name: 'Close…' }).click()
     await dlg.getByRole('button', { name: 'Mark 1 finding' }).click() // Patched is the default
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('WEB01: CVE-2026-119977 is patched')
   })
 
   test('the NAS finding: recommendation confirmed by Vedette maintainers, real NAS IP, switch firewall vendor, "Applied" writes the log', async ({ page }) => {
     await page.goto(NAS)
-    await expect(page.getByText('Confirmed by Vedette maintainers', { exact: true }).first()).toBeVisible()
+    await expect(page.getByText('Vedette-reviewed', { exact: true }).first()).toBeVisible()
     await expect(page.getByText(/Photo Station 6\.1\.2/).first()).toBeVisible()
     await expect(page.getByText('show firewall vip | grep -f 192.168.10.21')).toBeVisible()
     await expect(page.locator('body')).not.toContainText('{IP}')
@@ -188,13 +188,14 @@ test.describe('findings: IT operator', () => {
 
   test('WordPress has no confirmed recommendation: says so, "Ask my AI" gives a labelled answer that survives reload; explain', async ({ page }) => {
     await page.goto(WP)
-    await expect(page.getByText('No confirmed recommendation yet')).toBeVisible()
-    await page.getByRole('button', { name: 'Ask my AI', exact: true }).click()
+    await expect(page.getByText('No Vedette-reviewed recommendation yet')).toBeVisible()
+    await page.getByRole('button', { name: 'Ask AI', exact: true }).click()
     await expect(page.getByText(/AI-generated/).locator('visible=true').first()).toBeVisible() // the no-pack note's "AI-generated" mention is behind its ⓘ; the label on the answer must show
-    await page.getByRole('button', { name: 'Explain', exact: true }).click()
-    await expect(page.getByRole('button', { name: /^(Explain|Ask my AI) again$/ })).toHaveCount(2)
+    // one Ask AI (it explains; the separate Explain button merged into it): the answer is kept and can be asked again
+    await expect(page.getByRole('button', { name: 'Ask AI again' })).toHaveCount(1)
     await page.reload()
-    await expect(page.getByRole('button', { name: /^(Explain|Ask my AI) again$/ })).toHaveCount(2)
+    await expect(page.getByRole('button', { name: 'Ask AI again' })).toHaveCount(1)
+    await expect(page.getByText('AI-generated · review before use').first()).toBeVisible()
     await english(page, 'WordPress AI output')
   })
 
@@ -202,10 +203,9 @@ test.describe('findings: IT operator', () => {
     const errors = collectErrors(page)
     await patchDb(page, { ai_config: { configured: false, provider: 'anthropic', base_url: 'https://api.anthropic.com', model: 'claude-haiku-5-5', key_last4: '', tier: 'med', monthly_budget: 60000, redact_pii: true } })
     await page.goto(WIN)
-    await expect(page.getByRole('button', { name: 'Ask my AI', exact: true })).toBeDisabled()
-    await expect(page.getByRole('button', { name: 'Explain', exact: true })).toBeDisabled()
-    await expect(page.getByText('The AI assistant is off, or no AI profile is assigned to this job.').first()).toBeVisible()
-    await expect(page.getByRole('link', { name: 'Open AI assistant settings' }).first()).toHaveAttribute('href', '/settings/ai#ai-profiles') // the exact place
+    await expect(page.getByRole('button', { name: 'Ask AI', exact: true })).toBeDisabled()
+    await expect(page.getByText('AI is off, or no AI model is set for this task.').first()).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Open AI settings' }).first()).toHaveAttribute('href', '/settings/ai#ai-profiles') // the exact place
     expect(errors).toEqual([])
   })
 
@@ -226,7 +226,7 @@ test.describe('findings: IT operator', () => {
 
   test('keyboard: dialog keeps focus, Esc closes it and returns focus to the button', async ({ page }) => {
     await page.goto(WP)
-    const btn = page.getByRole('button', { name: 'Mark as handled' })
+    const btn = page.getByRole('button', { name: 'Close…' })
     await expect(page.getByRole('heading', { level: 1 })).toContainText('WEB01') // the page has settled before the keyboard starts
     await btn.focus()
     await page.keyboard.press('Enter')
@@ -244,14 +244,14 @@ test.describe('findings: director (viewer)', () => {
     await sample(page)
     await loginAs(page, 'u-view')
     await page.goto(NAS)
-    const mark = page.getByRole('button', { name: 'Mark as handled' })
+    const mark = page.getByRole('button', { name: 'Close…' })
     await expect(mark).toBeDisabled()
     await expect(mark).toHaveAttribute('title', /Operator/)
     const applied = page.getByRole('button', { name: 'Applied', exact: true })
     await expect(applied.first()).toBeVisible()
     for (const b of await applied.all()) await expect(b).toBeDisabled()
     await page.goto(WP)
-    await expect(page.getByRole('button', { name: 'Ask my AI', exact: true })).toBeDisabled()
+    await expect(page.getByRole('button', { name: 'Ask AI', exact: true })).toBeDisabled()
     await expect(page.getByText(/Operator/).first()).toBeVisible()
     await page.goto('/findings')
     for (const b of await page.getByRole('button', { name: /^Mark (these )?as handled: / }).all()) await expect(b).toBeDisabled()
@@ -294,7 +294,7 @@ test.describe('findings: screenshots and accessibility', () => {
         await expectAccessible(page, `${path} ${tag}`)
       }
       await page.goto(WP)
-      await page.getByRole('button', { name: 'Mark as handled' }).click()
+      await page.getByRole('button', { name: 'Close…' }).click()
       await expect(page.getByRole('dialog')).toBeVisible()
       await shot(page, 'findings', `dialog-${tag}`)
       await expectAccessible(page, `dialog ${tag}`)

@@ -141,3 +141,9 @@ export function clockIn(at: Date, timeZone: string): { weekday: number; minutes:
     return null
   }
 }
+/** A moment in a list: relative while it is recent ("3 hours ago"), the date once it is older than about two weeks ("2 Nov 2026").
+ *  The exact time belongs in the hover text (fmtDateTime). */
+export function fmtAgo(iso: string | null | undefined, now = Date.now()) {
+  if (!iso) return '–'
+  return now - new Date(iso).getTime() > 14 * 86400e3 ? fmtDate(iso) : fmtRelative(iso, now)
+}

@@ -9,7 +9,7 @@ import { useModuleEnabled } from '@/lib/modules'
 import { useAiConfig, useProfiles } from './api'
 import type { AiJob } from './types'
 
-// The profile dialog lives with Settings, AI assistant; loaded only when a page opens it to add the first profile.
+// The profile dialog lives with Settings, AI; loaded only when a page opens it to add the first profile.
 const ProfileDialog = lazy(() => import('./AiSettings').then((m) => ({ default: m.ProfileDialog })))
 
 /** The error of an action (not a page-load error): say what is wrong, with the fix from the server. */
@@ -40,7 +40,7 @@ export function useAiGate(minRole: 'operator' | 'viewer' = 'operator', job?: AiJ
 }
 
 /** Where a blocked AI task is unblocked (docs/UI.md §0): no profile yet → "Add an AI profile" right here (the profile dialog of Settings,
- *  AI assistant, which still edits it there), with the link to the profiles; a profile exists but this task has none → the task's
+ *  AI, which still edits it there), with the link to the profiles; a profile exists but this task has none → the task's
  *  primary-profile select in the routing table; else `to` (default: the profiles). A non-administrator is told to ask one. */
 export function ToSettings({ className, state, job, to }: { className?: string; state?: string; job?: AiJob; to?: string }) {
   const { t } = useTranslation('ai')

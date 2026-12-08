@@ -207,7 +207,7 @@ export function CatalogEditor() {
               <li key={a.id}><Card className="grid grid-cols-[minmax(0,1fr)] gap-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-3">
-                    <Switch aria-label={t('catalog.allow', { name: a.name })} checked={a.enabled} disabled={save.isPending} onCheckedChange={(v) => save.mutate({ id: a.id, input: { enabled: v } }, { onError: fail })} />
+                    <Switch aria-label={t('catalog.allow', { name: a.name })} checked={a.enabled} pending={save.isPending} failed={save.isError} onCheckedChange={(v) => save.mutate({ id: a.id, input: { enabled: v } }, { onError: fail })} />
                     <span className="text-sm font-medium">{a.name}</span>
                     <RiskChip risk={a.risk} />
                     {a.builtin ? <Chip tone="off">{t('catalog.builtin')}</Chip> : <Chip tone="accent">{t('catalog.custom')}</Chip>}
@@ -226,7 +226,7 @@ export function CatalogEditor() {
                 {a.device && a.verify.expect ? <p className="text-meta text-muted">{t('catalog.readBackChecks', { text: a.verify.expect })}</p> : null}
                 <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-meta">
                   <div className="flex items-center gap-2">
-                    <Switch id={`ai-${a.id}`} aria-label={t('catalog.aiMayFor', { name: a.name })} checked={a.ai_may_propose} disabled={save.isPending} onCheckedChange={(v) => save.mutate({ id: a.id, input: { ai_may_propose: v } }, { onError: fail })} />
+                    <Switch id={`ai-${a.id}`} aria-label={t('catalog.aiMayFor', { name: a.name })} checked={a.ai_may_propose} pending={save.isPending} failed={save.isError} onCheckedChange={(v) => save.mutate({ id: a.id, input: { ai_may_propose: v } }, { onError: fail })} />
                     <label htmlFor={`ai-${a.id}`} className="text-muted">{t('catalog.aiMay')}</label>
                   </div>
                   {a.device ? (

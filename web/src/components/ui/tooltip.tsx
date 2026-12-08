@@ -20,7 +20,7 @@ export function Tooltip({ content, children, side = 'right', describe = true }: 
           side={side}
           sideOffset={8}
           collisionPadding={8}
-          className="z-[60] max-w-xs rounded-lg border border-rule bg-surface px-2.5 py-1.5 text-meta text-ink shadow-md"
+          className="z-[60] max-w-xs rounded-md bg-ink px-2 py-1 text-caption font-medium text-paper shadow-md animate-fade data-[state=closed]:animate-fade-out"
         >
           {content}
         </TooltipPrimitive.Content>

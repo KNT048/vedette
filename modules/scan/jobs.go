@@ -207,9 +207,9 @@ func (s *Service) startRescan(ctx context.Context, batch []readyEvent) error {
 // rescanNote is the trigger note of a rescan run: its CVEs, as many as fit the 200 characters core/run keeps of a trigger note.
 func rescanNote(cves []string) string {
 	if len(cves) == 1 {
-		return "New KEV entry with a scan template: " + cves[0]
+		return "New KEV entry with a safe check: " + cves[0]
 	}
-	note := "New KEV entries with a scan template: " + cves[0]
+	note := "New KEV entries with a safe check: " + cves[0]
 	for i, c := range cves[1:] {
 		more := fmt.Sprintf(" and %d more", len(cves)-1-i)
 		if len(note)+2+len(c)+len(more) > 200 {
@@ -299,7 +299,7 @@ func (s *Service) rescan(ctx context.Context, ev pendingEvent, room int) (*ready
 	expired := now.Sub(ev.ts) > pendingFor
 	if s.cfg.Pack == nil || len(s.cfg.Pack.ForCVE(ev.cve)) == 0 {
 		if expired {
-			return nil, s.dropEvent(ctx, ev, "expired_no_template", "its scan template never reached the installed pack")
+			return nil, s.dropEvent(ctx, ev, "expired_no_template", "its safe check never reached the installed pack")
 		}
 		return nil, nil
 	}

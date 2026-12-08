@@ -1,19 +1,20 @@
 {
   "page": {
-    "title": "Scanning",
-    "meta": "{{on}} of {{total}} engines on. Next run {{time}}.",
-    "metaNoNext": "{{on}} of {{total}} engines on. Nothing scheduled.",
     "metaRunning": "{{what}} now.",
-    "info": "Every way the box finds devices, identifies them and checks them for vulnerabilities, with the memory each takes and when it runs. The scope, window, speed, exclusions and fragile types are set once, under Safety, for every engine on your LAN.",
-    "infoContext": "To scan now: Scan the LAN now on the Network discovery card or the Devices list, Scan selected on the Devices list, Check this device now on a device, Deep scan now on a public target.",
-    "tabs": "Sections of Scanning",
+    "info": "Every way the box finds devices, identifies them and checks them for vulnerabilities, with the memory each takes and when it runs. The scope, window, speed, exclusions and fragile types are set once, under Scan policy, for every engine on your LAN.",
+    "infoContext": "To scan now: Scan network now on the Network discovery card or the Devices list, Scan selected on the Devices list, Check this device now on a device, Deep scan now on a public target.",
+    "tabs": "Sections of Scans",
     "tab": {
-      "engines": "Engines",
-      "safety": "Safety",
+      "overview": "Overview",
+      "policy": "Scan policy",
       "runs": "Runs",
-      "probes": "Probe log",
+      "advanced": "Advanced",
       "credentialed": "Credentialed scan"
-    }
+    },
+    "metaNext": "The next scan window opens {{when}}.",
+    "metaIdle": "No scan window is coming up.",
+    "enginesDescription": "Every engine with its switch, the memory it may take and its own settings. Most boxes never need to change these.",
+    "metaOff": "Network scanning is off, so nothing runs in the scan window."
   },
   "group": {
     "discover": {
@@ -24,7 +25,7 @@
     "identify": {
       "title": "Identify",
       "description": "Learn what each device is: maker, model, software and versions.",
-      "info": "Versions are what Vedette matches with the list of vulnerabilities exploited in the wild, so the better a device is identified, the fewer vulnerabilities are missed or wrongly reported."
+      "info": "Versions are what Vedette matches with the list of exploited vulnerabilities, so the better a device is identified, the fewer vulnerabilities are missed or wrongly reported."
     },
     "vuln": {
       "title": "Check vulnerabilities",
@@ -51,7 +52,7 @@
     "nmap-versions": {
       "name": "Service versions (nmap)",
       "finds": "Open ports, services and their versions on each device.",
-      "where": "Which device types get them: Safety, Fragile devices"
+      "where": "Which device types get them: Scan policy, Fragile device types"
     },
     "snmp": {
       "name": "SNMP reading",
@@ -68,8 +69,8 @@
       "where": "Your Wazuh server: Devices, Sensor and agents, Agents"
     },
     "nuclei": {
-      "name": "Vulnerability checks (Nuclei)",
-      "finds": "Exploited vulnerabilities, confirmed with safe templates a person read."
+      "name": "Safe checks (Nuclei)",
+      "finds": "Exploited vulnerabilities, confirmed with safe checks a person read."
     },
     "zap": {
       "name": "Web checks (ZAP baseline)",
@@ -83,7 +84,7 @@
     "honeypot": {
       "name": "Decoys (honeypot)",
       "finds": "Anyone who touches a decoy device or a honey token.",
-      "where": "Trap IPs: Internal traps, Trap IPs"
+      "where": "Trap IPs: Traps, Trap IPs"
     }
   },
   "state": {
@@ -101,13 +102,13 @@
   "noSwitch": "Runs with each scan of a public target",
   "settings": "Settings",
   "settingsOf": "Settings of {{name}}",
-  "adminOnly": "Only an administrator can turn engines on or off.",
+  "adminOnly": "Only an admin can turn engines on or off.",
   "box": {
     "memory": "Engines that are on: up to {{used}} of this box's {{total}} of memory.",
     "memoryInfo": "Upper limits, Vedette's core included: the engines use less most of the time.",
     "overTitle": "The engines' memory limits add up to more than this box has",
     "over": "If Vedette's core and every engine that is on reached their limits at the same time, they would need {{used}}; this box has {{total}}. The limits are upper bounds, not what they use all the time, so this is fine while the box stays responsive. If the box slows down or a scan stops for lack of memory, turn off an engine you do not need.",
-    "overViewer": "If Vedette's core and every engine that is on reached their limits at the same time, they would need {{used}}; this box has {{total}}. The limits are upper bounds, not what they use all the time, so this is fine while the box stays responsive. If the box slows down, an administrator can turn off an engine that is not needed.",
+    "overViewer": "If Vedette's core and every engine that is on reached their limits at the same time, they would need {{used}}; this box has {{total}}. The limits are upper bounds, not what they use all the time, so this is fine while the box stays responsive. If the box slows down, an admin can turn off an engine that is not needed.",
     "biggest": "{{name}} holds the most while it is on: up to {{size}}.",
     "goTo": "Go to the {{name}} switch"
   },
@@ -153,7 +154,7 @@
   "fix": {
     "newSnmp": "Set SNMP up on a device's page",
     "target": "Add and verify a public target: External exposure, Targets",
-    "trapIp": "Add a Trap IP: Internal traps, Trap IPs",
+    "trapIp": "Add a trap IP: Traps, Trap IPs",
     "osqueryTitle": "Install osquery on a server",
     "osqueryDescription": "Create a token, then run the command on the server. The token is shown once.",
     "newOsquery": "Create an osquery token",
@@ -163,9 +164,9 @@
     "wazuhSaved": "Wazuh connected",
     "loading": "Loading…",
     "nucleiWindow": "The schedule needs a time inside the shared window.",
-    "nucleiWindowLink": "Check the window: Safety, Time window",
+    "nucleiWindowLink": "Check the window: Scan policy, Time window",
     "noDays": "The shared window has no day yet.",
-    "noDaysLink": "Choose its days: Safety, Time window"
+    "noDaysLink": "Choose its days: Scan policy, Time window"
   },
   "own": {},
   "alerts": {
@@ -178,15 +179,15 @@
     "continue": "Continue",
     "added": "{{name}} saved",
     "notifyOff": "Alerts need the Notifications module.",
-    "askAdmin": "Matches are sent through your alert channels; an administrator sets them up."
+    "askAdmin": "Matches are sent through your alert channels; an admin sets them up."
   },
-  "nucleiOff": "History and the probe log are those of the vulnerability checks (Nuclei, Preview), which are off.",
-  "nucleiOffLink": "Turn them on: Engines, Vulnerability checks",
+  "nucleiOff": "History and the request log are those of the safe checks (Nuclei, Preview), which are off.",
+  "nucleiOffLink": "Turn them on: Advanced, Safe checks",
   "scope": {
     "open": "Set the network ranges",
     "dialogTitle": "Network ranges you may scan",
     "dialogDescription": "Vedette scans nothing outside these ranges.",
-    "dialogInfo": "Internal IPv4 ranges only (RFC 1918 or 100.64.0.0/10). They stay editable under Settings, Scanning, Safety.",
+    "dialogInfo": "Internal IPv4 ranges only (RFC 1918 or 100.64.0.0/10). They stay editable under Scans, Scan policy.",
     "rangesHint": "For example 192.168.10.0/24.",
     "save": "Add and confirm",
     "saved": "Network ranges saved and confirmed",
@@ -207,8 +208,8 @@
     "depsConfirm": "Turn on together"
   },
   "safety": {
-    "adminOnly": "Only an administrator can change these settings. You can still read them.",
-    "appliesTo": "Set once for every engine on your LAN: network discovery, service versions, SNMP and the vulnerability checks. Scans of your public targets follow their own testing terms and are not covered here yet, except the window: their scheduled scans start only inside it.",
+    "adminOnly": "Only an admin can change these settings. You can still read them.",
+    "appliesTo": "Set once for every engine on your LAN: network discovery, service versions, SNMP and the safe checks. Scans of your public targets follow their own testing terms and are not covered here yet, except the window: their scheduled scans start only inside it.",
     "scopeTitle": "Where the box may scan",
     "scopeDescription": "Your LAN ranges and your confirmation that you may scan them.",
     "scopeInfo": "Nothing outside these ranges is ever scanned. Changing the ranges asks for the confirmation again.",
@@ -227,7 +228,7 @@
     "ppsHint": "nmap and SNMP, in packets per second.",
     "ppsOption_one": "{{count}} packet per second",
     "ppsOption_other": "{{count}} packets per second",
-    "rps": "Vulnerability checks on the LAN",
+    "rps": "Safe checks on the LAN",
     "rpsHint": "Nuclei, in requests per second.",
     "rpsOption_one": "{{count}} request per second",
     "rpsOption_other": "{{count}} requests per second",
@@ -243,8 +244,8 @@
     "fragileDevices_one": "{{count}} fragile device today: see it on Devices",
     "fragileDevices_other": "{{count}} fragile devices today: see them on Devices",
     "save": "Save settings",
-    "saved": "Safety settings saved",
-    "savedAdjusted": "Safety settings saved. Adjusted: {{list}}",
+    "saved": "Scan policy saved",
+    "savedAdjusted": "Scan policy saved. Adjusted: {{list}}",
     "changedElsewhere": "Someone else saved these settings after you opened this page, so nothing was saved yet.",
     "merge": {
       "taken": "{{part}}: changed by them, now {{value}}. Shown below.",
@@ -301,25 +302,27 @@
       "removeNamed": "Remove exclusion {{value}}",
       "none": "No exclusions.",
       "bad": "Enter one IP (192.168.10.10) or a network (192.168.10.0/28, where the address part is the first address of the range)."
-    }
+    },
+    "unsaved": "Unsaved changes",
+    "discard": "Discard"
   },
   "scanNow": {
     "device": "Check this device now",
     "selected_one": "Scan selected ({{count}})",
     "selected_other": "Scan selected ({{count}})",
-    "lan": "Scan the LAN now",
+    "lan": "Scan network now",
     "deep": "Deep scan now",
     "running": "Scanning…",
-    "queued": "Queued…",
+    "queued": "Queued",
     "started": "Scan started",
     "queuedToast": "Queued: it starts when the scanner is free",
-    "sweepRunning": "A LAN scan is going on now.",
-    "sweepQueued": "A LAN scan is queued.",
+    "sweepRunning": "A network scan is going on now.",
+    "sweepQueued": "A network scan is queued.",
     "openRun": "Open the run",
     "none": "Select at least one device.",
     "needsScope": "The network ranges are not confirmed yet.",
     "discoveryOff": "Network discovery is off.",
-    "turnOnDiscovery": "Turn it on: Engines, Network discovery",
+    "turnOnDiscovery": "Turn it on: Advanced, Network discovery",
     "tooMany": "One run takes at most {{max}} devices; {{count}} are selected.",
     "finished": "Finished.",
     "seeDevices": "See the devices",
@@ -354,7 +357,7 @@
       "out_of_scope_other": "{{count}} outside the network ranges or excluded"
     },
     "vuln": {
-      "leftOut": "Not in the vulnerability checks: {{list}}.",
+      "leftOut": "Not in the safe checks: {{list}}.",
       "handPick_one": "{{count}} selected device is checked only if you tick it here (fragile, not classified yet, added by hand, or the box itself):",
       "handPick_other": "{{count}} selected devices are checked only if you tick them here (fragile, not classified yet, added by hand, or the box itself):",
       "unapproved_one": "{{count}} not approved yet",
@@ -378,7 +381,7 @@
       "box": "The Vedette box itself is never part of a network scan.",
       "no_ip": "No IP address yet, so network discovery cannot check it. Add its IP on this page.",
       "both": {
-        "no_ip": "No IP address yet, so Vedette can neither identify this device nor run vulnerability checks on it. Add its IP on this page."
+        "no_ip": "No IP address yet, so Vedette can neither identify this device nor run safe checks on it. Add its IP on this page."
       },
       "manual": "Added by hand: network discovery checks it only once you turn its network scan on under Sources on its device page.",
       "manualSee": "Network scan off:",
@@ -386,9 +389,9 @@
       "manualOff": "Network scan off.",
       "manualServices": "Its network scan is off: Sources, on the Overview tab, turns it on.",
       "never": "Set to never scan, or its network scan is off under Sources: network discovery does not check it.",
-      "out_of_scope": "Outside the network ranges or excluded: network discovery does not check it. Settings, Scanning, Safety holds the ranges.",
-      "scope": "The network ranges are not confirmed yet, so network discovery checks no device. Settings, Scanning, Safety confirms them.",
-      "discovery_off": "Network discovery is off, so it checks no device. Settings, Scanning, Engines turns it on."
+      "out_of_scope": "Outside the network ranges or excluded: network discovery does not check it. Scans, Scan policy holds the ranges.",
+      "scope": "The network ranges are not confirmed yet, so network discovery checks no device. Scans, Scan policy confirms them.",
+      "discovery_off": "Network discovery is off, so it checks no device. Scans, Advanced turns it on."
     }
   },
   "history": {
@@ -401,45 +404,44 @@
     }
   },
   "hint": {
-    "vulnNone_one": "No suspected finding on this device has a safe check: none exists for its suspected CVE, so a run would confirm nothing. Its installed version, read by SNMP or an agent, decides it, or use Confirm on the finding.",
-    "vulnNone_other": "No suspected finding on this device has a safe check: none exists for these {{count}} suspected CVEs, so a run would confirm nothing. The installed version, read by SNMP or an agent, decides them, or use Confirm on each finding.",
-    "vulnNoneSuspected": "No suspected finding on this device has a safe check: nothing on it is suspected, and no confirmed finding has a check to run again, so a run would do nothing.",
-    "vulnConfirmAll_one": "Runs the safe check of the suspected finding, to confirm or rule it out.",
-    "vulnConfirmAll_other": "Runs the safe checks of the {{count}} suspected findings, to confirm or rule them out.",
-    "vulnConfirmSome_one": "Runs the safe check of {{count}} of the {{total}} suspected findings, to confirm or rule it out.",
-    "vulnConfirmSome_other": "Runs the safe checks of {{count}} of the {{total}} suspected findings, to confirm or rule them out.",
+    "vulnNone_one": "No unconfirmed finding on this device has a safe check: none exists for its unconfirmed CVE, so a run would confirm nothing. Its installed version, read by SNMP or an agent, decides it, or use Confirm affected on the finding.",
+    "vulnNone_other": "No unconfirmed finding on this device has a safe check: none exists for these {{count}} unconfirmed CVEs, so a run would confirm nothing. The installed version, read by SNMP or an agent, decides them, or use Confirm affected on each finding.",
+    "vulnNoneSuspected": "No unconfirmed finding on this device has a safe check: nothing on it is unconfirmed, and no confirmed finding has a check to run again, so a run would do nothing.",
+    "vulnConfirmAll_one": "Runs the safe check of the unconfirmed finding, to confirm or rule it out.",
+    "vulnConfirmAll_other": "Runs the safe checks of the {{count}} unconfirmed findings, to confirm or rule them out.",
+    "vulnConfirmSome_one": "Runs the safe check of {{count}} of the {{total}} unconfirmed findings, to confirm or rule it out.",
+    "vulnConfirmSome_other": "Runs the safe checks of {{count}} of the {{total}} unconfirmed findings, to confirm or rule them out.",
     "vulnAgain_one": "Runs the safe check of {{count}} confirmed finding again, to see whether a fix holds.",
     "vulnAgain_other": "Runs the safe checks of {{count}} confirmed findings again, to see whether a fix holds.",
-    "vulnNoneOf_one": "The suspected finding has no safe check.",
-    "vulnNoneOf_other": "None of the {{count}} suspected findings has a safe check.",
-    "vulnUncounted": "Tries Vedette’s safe checks for the exploited flaws this device may have.",
+    "vulnNoneOf_one": "The unconfirmed finding has no safe check.",
+    "vulnNoneOf_other": "None of the {{count}} unconfirmed findings has a safe check.",
+    "vulnUncounted": "Tries Vedette's safe checks for the exploited vulnerabilities this device may have.",
     "vulnTail": "Identifies the device first; patches nothing. Usually 5 to 15 minutes.",
-    "identify": "Finds its open ports, services, operating system and software versions. Does not test whether a flaw can be exploited. Usually 1 to 5 minutes."
+    "identify": "Finds its open ports, services, operating system and software versions. Does not test whether a vulnerability can be exploited. Usually 1 to 5 minutes."
   },
   "lastChecks": {
     "title": "Last checks",
-    "when": "{{time}} ({{ago}})",
     "see": "Open the run",
     "never": "Never",
     "off": "Off",
     "kind": {
       "identify": "Device check: ports, services, software",
-      "vuln": "Vulnerability check: does a known exploit work",
+      "vuln": "Safe check: does a known exploit work",
       "snmp": "SNMP read: model and firmware"
     },
     "neverIdentify": "“Check this device now” above runs it. Network discovery also checks each new device, and every device weekly, in the scan window.",
     "neverIdentifyRole": "An admin can run it with “Check this device now” above. Network discovery also checks each new device, and every device weekly, in the scan window.",
-    "neverVuln": "“{{button}}” above runs it. A newly exploited flaw that matches this device can start one too.",
-    "neverVulnRole": "An operator can run it with “{{button}}” above. A newly exploited flaw that matches this device can start one too.",
+    "neverVuln": "“{{button}}” above runs it. A newly exploited vulnerability that matches this device can start one too.",
+    "neverVulnRole": "An operator can run it with “{{button}}” above. A newly exploited vulnerability that matches this device can start one too.",
     "vulnWhy": {
-      "no_ip": "No IP address yet, so no vulnerability check can run on it. Add its IP on this page.",
-      "regular_scan_never": "Set to never scan, or its network scan is off under Sources: no vulnerability check runs on it.",
-      "unapproved": "Not approved yet: vulnerability checks run on it only once you approve it on this page.",
-      "excluded": "In the exclusion list: no vulnerability check runs on it. Settings, Scanning, Safety holds the list.",
-      "out_of_scope": "Outside the confirmed network ranges: no vulnerability check runs on it. Settings, Scanning, Safety holds the ranges."
+      "no_ip": "No IP address yet, so no safe check can run on it. Add its IP on this page.",
+      "regular_scan_never": "Set to never scan, or its network scan is off under Sources: no safe check runs on it.",
+      "unapproved": "Not approved yet: safe checks run on it only once you approve it on this page.",
+      "excluded": "In the exclusion list: no safe check runs on it. Scans, Scan policy holds the list.",
+      "out_of_scope": "Outside the confirmed network ranges: no safe check runs on it. Scans, Scan policy holds the ranges."
     },
-    "vulnOff": "The vulnerability checks (Preview) are off, so none runs.",
-    "vulnOffLink": "Turn them on: Settings, Scanning, Engines",
+    "vulnOff": "The safe checks (Preview) are off, so none runs.",
+    "vulnOffLink": "Turn them on: Scans, Advanced",
     "neverSnmp": "An SNMP read runs in the scan window once SNMP is set up on this device.",
     "notReadYet": "Not read yet",
     "notReadYetInfo": "SNMP is set up on this device. The next scan window reads it, or press Check now on its SNMP row.",
@@ -481,7 +483,7 @@
       "device_check": "Device check",
       "snmp_read": "SNMP read",
       "all_ports": "All-ports scan",
-      "vuln_check": "Vulnerability checks",
+      "vuln_check": "Safe checks",
       "exposure_scan": "Public scan",
       "zap_passive": "Web checks (ZAP)",
       "openvas": "OpenVAS deep scan",
@@ -494,30 +496,30 @@
       "unreachable": "did not answer",
       "failed": "failed",
       "skipped": "skipped",
-      "probed": "probed",
+      "probed": "checked",
       "checked_all": "every TCP port checked",
       "checked_list": "common ports checked",
       "checked_top": "common ports and nmap's 1,000 most common ports checked",
-      "checked_web": "ports 80 and 443 checked by name",
+      "checked_web": "Web ports only",
       "checked_empty": "nothing open and no reply: ports kept as they were",
       "answered_by_network": "answered by the box's own network for any address: left out",
       "silent": "open before, no answer at all now (no reset): kept open",
       "still_open": "open before, missed by the scan, accepted a connection right after: kept open",
       "stopped_answering": "stopped answering during the scan: ports kept as they were",
       "open": "open",
-      "open_unchecked": "open (the network-path check did not run)",
-      "closed": "closed: missed while the address answered",
+      "open_unchecked": "Open, unchecked",
+      "closed": "Closed",
       "filtered": "open before, no answer at all now (no reset): kept open",
       "unreached": "the address answered nothing this time: kept as it was",
       "lost": "stopped answering during the scan: kept as it was",
       "network": "answered by the box's own network for any address",
-      "unknown": "could not be checked this time: kept as it was",
+      "unknown": "Not checked",
       "deep_scanned": "deep-scanned",
-      "deep_waiting": "next in line for the deep scan",
+      "deep_waiting": "Queued",
       "deep_fence": "checked by name only",
-      "deep_refused": "deep scan refused before anything was sent",
-      "deep_incomplete": "deep scan did not finish",
-      "reused": "its address results were reused by this scan"
+      "deep_refused": "Refused",
+      "deep_incomplete": "Incomplete",
+      "reused": "Reused"
     },
     "inItsWay": "Running now:",
     "count": "{{done}} of {{total}}",
@@ -533,8 +535,6 @@
     "ended": "Ended",
     "steps": "Steps",
     "stepsOf": "Steps of {{title}}",
-    "stepsDone_one": "{{done}} of {{count}} step finished",
-    "stepsDone_other": "{{done}} of {{count}} steps finished",
     "stepsFailed_one": "{{count}} failed",
     "stepsFailed_other": "{{count}} failed",
     "stepStatus": {
@@ -577,6 +577,87 @@
     "resumed": "Run queued again: it goes on from where it stopped",
     "goneTitle": "Run not found",
     "gone": "This run is not kept: it does not exist, or it ended more than 400 days ago.",
-    "seeAll": "See every run"
+    "seeAll": "See every run",
+    "stepsRan_one": "{{ran}} of {{count}} step ran",
+    "stepsRan_other": "{{ran}} of {{count}} steps ran",
+    "stepsLive_one": "{{count}} running",
+    "stepsLive_other": "{{count}} running",
+    "stepsWaiting_one": "{{count}} to go",
+    "stepsWaiting_other": "{{count}} to go",
+    "stepsSkippedWhy": "1 skipped: {{why}}",
+    "stepsSkipped_one": "{{count}} skipped: {{list}}",
+    "stepsSkipped_other": "{{count}} skipped: {{list}}",
+    "stepsPartial_one": "{{count}} partly done",
+    "stepsPartial_other": "{{count}} partly done",
+    "stepsStopped_one": "{{count}} stopped",
+    "stepsStopped_other": "{{count}} stopped",
+    "stepsCount_one": "Steps ({{count}})",
+    "stepsCount_other": "Steps ({{count}})",
+    "outcomeInfo": {
+      "deep_refused": "Deep scan refused before anything was sent.",
+      "deep_waiting": "Next in line for the deep scan.",
+      "deep_incomplete": "Deep scan did not finish.",
+      "open_unchecked": "Open (the network-path check did not run).",
+      "closed": "Closed: missed while the address answered.",
+      "unknown": "Could not be checked this time: kept as it was.",
+      "reused": "Its address results were reused by this scan.",
+      "checked_web": "Ports 80 and 443 checked by name."
+    }
+  },
+  "overview": {
+    "everyDay": "Every day",
+    "needsTitle": "Needs you",
+    "needsAdmin": "An admin fixes these.",
+    "nothingNeeded": "Nothing needs you. Scans run by themselves in the scan window.",
+    "todo": {
+      "blocks": "Blocks scanning",
+      "check": "To review",
+      "addScope": "Add the network ranges Vedette may scan",
+      "confirmScope": "Confirm the network ranges Vedette may scan",
+      "scopeWhy": "Vedette scans nothing on your network until the ranges are set and confirmed.",
+      "addScopeButton": "Add a range",
+      "confirmScopeButton": "Confirm the ranges",
+      "openEngine": "Open the engine",
+      "nights_one": "One network scan of your ranges needs {{count}} scan window",
+      "nights_other": "One network scan of your ranges needs {{count}} scan windows",
+      "nightsWhy": "{{addresses}} addresses at the speed set. The scan goes on each night where it stopped.",
+      "nightsFix": "Change the speed or window",
+      "memoryFix": "See the engines",
+      "fragile_one": "{{count}} device is treated as fragile",
+      "fragile_other": "{{count}} devices are treated as fragile",
+      "fragileWhy": "Scanned once, gently, when first seen, then only listened to. Check that the list is right.",
+      "fragileFix": "Review them"
+    },
+    "runningTitle": "Running now",
+    "orderTitle": "What each scan window runs, in order",
+    "orderDescription": "One step after the other, inside the window and the safety settings.",
+    "changeWindow": "Change the window",
+    "last": {
+      "ok": "Last run {{when}}",
+      "partial": "Last run {{when}}, partly done",
+      "failed": "Last run {{when}}, failed",
+      "stopped": "Last run {{when}}, stopped"
+    },
+    "next": "Next: {{when}}",
+    "step": {
+      "first": "First check of new devices",
+      "firstWhat": "Devices Vedette has never checked go first, up to 25 a window.",
+      "snmp": "SNMP reads",
+      "snmpWhat": "Model, firmware and serial number of the devices with SNMP set up, one round a window.",
+      "sweep": "Network scan of your ranges",
+      "sweepWhat": "Every address of your ranges, to find the devices that answer. New ones are queued for a check.",
+      "checks": "Device checks",
+      "checksWhat": "Open ports, services and versions of the devices waiting, then each device's weekly all-ports scan.",
+      "vuln": "Safe checks",
+      "vulnWhat": "Harmless tests that prove whether a CVE really affects a device, on their own schedule.",
+      "external": "Scans of your public targets",
+      "externalWhat": "Your public IPs and domains, each on its own schedule."
+    },
+    "anyTime": "Not bound by the window:",
+    "anyTimeWhat": "Scan network now, Check this device now, and the safe check that runs when a newly exploited CVE has one.",
+    "always": "Always on:",
+    "recentTitle": "Latest runs",
+    "allRuns": "All runs",
+    "reviewTitle": "Worth a look"
   }
 }

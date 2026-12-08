@@ -3,9 +3,9 @@ import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { ShieldCheck } from 'lucide-react'
-import { Card } from '@/components/common/Card'
+import { SaveBar, SettingsGroup, SettingsGroups } from '@/components/common/SettingsLayout'
 import { InfoTip } from '@/components/common/InfoTip'
-import { Notice, Section } from '@/components/common/PageHeader'
+import { Notice } from '@/components/common/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Field, Input, Label, Select } from '@/components/ui/input'
@@ -14,6 +14,7 @@ import { BEHAVIOUR_KINDS, kindLabel } from '@/lib/deviceTypes'
 import { fmtDate } from '@/lib/format'
 import { useCan } from '@/lib/session'
 import { ApiError } from '@/lib/api'
+import { cn } from '@/lib/utils'
 import { rangeProblem } from '@/features/inventory/validate'
 import { useAddExclusion, useSaveSafety, useScopeCost } from './api'
 import { ExclusionList, RangeList, useSettled } from './ScopeLists'
@@ -67,7 +68,8 @@ function merge(read: Safety, typed: Vals, stored: Safety): Merge {
  * network discovery, version scans, SNMP and the vulnerability checks on the LAN obey it; scans of public targets follow their own
  * testing terms and are not covered by it in this version (review r1 H4). The ranges and the commitment are edited here too (§0).
  */
-function Form({ s, start, merged, devices, onSaved, onChanged, onAdded }: {
+function Form({ s, start, merged, devices, onSaved, onChanged, onAdded, onDiscard }: {
+  /** Back to the stored block: what was typed is dropped. */ onDiscard: () => void
   s: Safety; /** The values to start from: the block, or after a 409 the block with the person's own edits kept (#877 r1 M4). */ start: Vals
   merged: Merge | null; devices: number; onSaved: (r: Safety) => void
   /** An exclusion the box stored at once: the form is built again on the stored block with what was typed kept. */ onAdded: (stored: Safety, typed: Vals) => void
@@ -115,98 +117,101 @@ function Form({ s, start, merged, devices, onSaved, onChanged, onAdded }: {
       setError(errMsg(err))
     } })
   }
+  // what the form holds differs from the block it was built on: the save bar sticks to the view until it is saved or discarded
+  const now: Vals = { ranges, confirmed, days, from, to, pps, rps, excl, kinds, regular }
+  const was = valsOf(s)
+  const dirty = PARTS.some((p) => partKey(now, p) !== partKey(was, p))
   return (
-    <form onSubmit={submit} className="grid max-w-3xl gap-8" noValidate>
+    <form onSubmit={submit} className="grid max-w-5xl gap-5" noValidate>
       {dis ? <Notice tone="off" className="mb-0" title={t('safety.adminOnly')} /> : null}
       {merged ? <MergeNotice m={merged} now={s} /> : null}
-      <Section id="scope" title={t('safety.scopeTitle')} description={t('safety.scopeDescription')} info={<><p>{t('safety.scopeInfo')}</p><p>{t('safety.appliesTo')}</p></>} stories={['S-INV-1', 'S-SCAN-4']}>
-        <Card className="grid gap-4">
+      <SettingsGroups>
+        <SettingsGroup id="scope" title={t('safety.scopeTitle')} description={t('safety.scopeDescription')} info={<><p>{t('safety.scopeInfo')}</p><p>{t('safety.appliesTo')}</p></>}>
           <RangeList items={rangeList} disabled={dis} onChange={(v) => { setRanges(v.join('\n')); setConfirmed(false) }}
             cost={(r, onRefused) => <DraftCost input={costOf(r)} pps={pps} onRefused={onRefused} />} />
           {cost ? <SweepCost c={cost} pps={pps} admin={admin} onPps={setPps} onWiden={widen} /> : null}
-          <div className="flex items-start gap-3">
-            <Checkbox id="scope-confirm" className="mt-0.5" checked={confirmed} disabled={dis} onCheckedChange={(v) => setConfirmed(v === true)} aria-describedby="scope-status" />
-            <Label htmlFor="scope-confirm" className="font-normal">{t('inventory:scope.confirm')}</Label>
-            <InfoTip topic={t('inventory:scope.title')}>{t('inventory:scope.asIs')}</InfoTip>
+          <div className="grid gap-1.5 rounded-md bg-subtle px-3 py-2.5">
+            <div className="flex items-start gap-3">
+              <Checkbox id="scope-confirm" className="mt-0.5" checked={confirmed} disabled={dis} onCheckedChange={(v) => setConfirmed(v === true)} aria-describedby="scope-status" />
+              <Label htmlFor="scope-confirm" className="font-normal">{t('inventory:scope.confirm')}</Label>
+              <InfoTip topic={t('inventory:scope.title')}>{t('inventory:scope.asIs')}</InfoTip>
+            </div>
+            <p id="scope-status" className={cn('pl-7 text-meta', s.scope.confirmed_at && !rangesChanged ? 'text-muted' : 'text-warn')}>
+              {s.scope.confirmed_at && !rangesChanged ? t('safety.confirmedBy', { date: fmtDate(s.scope.confirmed_at), by: s.scope.confirmed_by ?? '' }) : rangesChanged ? t('safety.confirmAgain') : t('safety.notConfirmed')}
+            </p>
           </div>
-          <p id="scope-status" className={s.scope.confirmed_at && !rangesChanged ? 'text-meta text-muted' : 'text-meta text-warn'}>
-            {s.scope.confirmed_at && !rangesChanged ? t('safety.confirmedBy', { date: fmtDate(s.scope.confirmed_at), by: s.scope.confirmed_by ?? '' }) : rangesChanged ? t('safety.confirmAgain') : t('safety.notConfirmed')}
-          </p>
-        </Card>
-      </Section>
+        </SettingsGroup>
 
-      <Section id="window" title={t('safety.windowTitle')} description={t('safety.windowDescription')} info={t('safety.windowInfo', { zone: s.window.time_zone })} stories={['S-SCAN-4']}>
-        <div className="grid gap-4">
+        <SettingsGroup id="window" title={t('safety.windowTitle')} description={t('safety.windowDescription')} info={t('safety.windowInfo', { zone: s.window.time_zone })}
+          aside={<span className="text-faint">{s.window.time_zone}</span>}>
           <fieldset className="grid gap-2" disabled={dis}>
             <legend className="mb-1 text-sm font-medium">{t('safety.days')}</legend>
-            <div className="flex flex-wrap gap-x-4 gap-y-2">
+            <div className="flex flex-wrap gap-2">
               {DAYS.map((d) => (
-                <span key={d} className="inline-flex items-center gap-2 text-sm">
+                <label key={d} htmlFor={`day-${d}`} className={cn('inline-flex h-8 cursor-pointer items-center gap-2 rounded-md px-2.5 text-sm ring-1 ring-inset', days.includes(d) ? 'bg-accent-soft text-ink ring-accent/30' : 'text-muted ring-rule')}>
                   <Checkbox id={`day-${d}`} checked={days.includes(d)} onCheckedChange={(v) => setDays((l) => (v === true ? [...l, d] : l.filter((x) => x !== d)))} />
-                  <label htmlFor={`day-${d}`}>{t(`scan:days.${d}`)}</label>
-                </span>
+                  {t(`scan:days.${d}`)}
+                </label>
               ))}
             </div>
           </fieldset>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid max-w-md grid-cols-2 gap-4">
             <Field htmlFor="win-from" label={t('safety.from')}><Input id="win-from" type="time" value={from} onChange={(e) => setFrom(e.target.value)} disabled={dis} /></Field>
             <Field htmlFor="win-to" label={t('safety.to')}><Input id="win-to" type="time" value={to} onChange={(e) => setTo(e.target.value)} disabled={dis} /></Field>
           </div>
-        </div>
-      </Section>
+        </SettingsGroup>
 
-      <Section id="speed" title={t('safety.speedTitle')} description={t('safety.speedDescription')}>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field htmlFor="speed-pps" label={t('safety.pps')} hint={t('safety.ppsHint')}>
-            <Select id="speed-pps" value={pps} onChange={(e) => setPps(Number(e.target.value))} disabled={dis}>
-              {withValue(PPS, pps).map((n) => <option key={n} value={n}>{t('safety.ppsOption', { count: n })}</option>)}
-            </Select>
-          </Field>
-          <Field htmlFor="speed-rps" label={t('safety.rps')} hint={t('safety.rpsHint')}>
-            <Select id="speed-rps" value={rps} onChange={(e) => setRps(Number(e.target.value))} disabled={dis}>
-              {withValue(RPS, rps).map((n) => <option key={n} value={n}>{t('safety.rpsOption', { count: n })}</option>)}
-            </Select>
-          </Field>
-        </div>
-      </Section>
+        <SettingsGroup id="speed" title={t('safety.speedTitle')} description={t('safety.speedDescription')}>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field htmlFor="speed-pps" label={t('safety.pps')} hint={t('safety.ppsHint')}>
+              <Select id="speed-pps" value={pps} onChange={(e) => setPps(Number(e.target.value))} disabled={dis}>
+                {withValue(PPS, pps).map((n) => <option key={n} value={n}>{t('safety.ppsOption', { count: n })}</option>)}
+              </Select>
+            </Field>
+            <Field htmlFor="speed-rps" label={t('safety.rps')} hint={t('safety.rpsHint')}>
+              <Select id="speed-rps" value={rps} onChange={(e) => setRps(Number(e.target.value))} disabled={dis}>
+                {withValue(RPS, rps).map((n) => <option key={n} value={n}>{t('safety.rpsOption', { count: n })}</option>)}
+              </Select>
+            </Field>
+          </div>
+        </SettingsGroup>
 
-      <Section id="exclusions" title={t('safety.exclTitle')} description={t('safety.exclDescription')}>
-        <ExclusionList items={lines(excl)} disabled={dis} onChange={(v) => setExcl(v.join('\n'))}
-          onAdd={(entry) => addExcl.mutateAsync(entry).then((stored) => {
-            const withEntry = lines(excl).includes(entry) ? excl : [...lines(excl), entry].join('\n')
-            onAdded(stored, { ranges, confirmed, days, from, to, pps, rps, excl: withEntry, kinds, regular })
-            toast.success(t('safety.excl.added', { value: entry }))
-          })} />
-      </Section>
+        <SettingsGroup id="exclusions" title={t('safety.exclTitle')} description={t('safety.exclDescription')} info={t('safety.exclInfo')}>
+          <ExclusionList items={lines(excl)} disabled={dis} onChange={(v) => setExcl(v.join('\n'))}
+            onAdd={(entry) => addExcl.mutateAsync(entry).then((stored) => {
+              const withEntry = lines(excl).includes(entry) ? excl : [...lines(excl), entry].join('\n')
+              onAdded(stored, { ranges, confirmed, days, from, to, pps, rps, excl: withEntry, kinds, regular })
+              toast.success(t('safety.excl.added', { value: entry }))
+            })} />
+        </SettingsGroup>
 
-      <Section id="fragile" title={t('safety.fragileTitle')} description={t('safety.fragileDescription')} info={t('safety.fragileInfo')}>
-        <Card className="grid gap-3">
+        <SettingsGroup id="fragile" title={t('safety.fragileTitle')} description={t('safety.fragileDescription')} info={t('safety.fragileInfo')}
+          aside={devices > 0 ? <Link to="/devices?show=fragile" className="link">{t('safety.fragileDevices', { count: devices })}</Link> : null}>
           <fieldset disabled={dis}>
             <legend className="sr-only">{t('safety.fragileTitle')}</legend>
-            <div className="grid grid-cols-2 gap-x-6 gap-y-2 sm:grid-cols-3">
+            <ul className="grid max-w-xl gap-y-1 2xl:max-w-none 2xl:grid-cols-2 2xl:gap-x-8">
               {BEHAVIOUR_KINDS.map((k) => (
-                <span key={k} className="grid gap-1">
+                <li key={k} className="flex min-h-8 flex-wrap items-center justify-between gap-x-3 gap-y-1">
                   <span className="inline-flex items-center gap-2">
                     <Checkbox id={`fragile-${k}`} checked={kinds.includes(k)} onCheckedChange={(v) => setKinds((l) => (v === true ? [...l, k] : l.filter((x) => x !== k)))} />
                     <Label htmlFor={`fragile-${k}`} className="font-normal">{kindLabel(k)}</Label>
                   </span>
                   {kinds.includes(k) ? (
-                    <span className="ml-6 inline-flex items-center gap-2">
+                    <span className="inline-flex items-center gap-2">
+                      <span className="text-meta text-muted" aria-hidden>{t('safety.regular')}</span>
                       <Switch id={`regular-${k}`} aria-label={t('safety.regularFor', { kind: kindLabel(k) })} checked={regular.includes(k)}
                         onCheckedChange={(v) => setRegular((l) => (v ? [...l, k] : l.filter((x) => x !== k)))} />
-                      <span className="text-meta text-muted" aria-hidden>{t('safety.regular')}</span>
                     </span>
                   ) : null}
-                </span>
+                </li>
               ))}
-            </div>
+            </ul>
           </fieldset>
-          {devices > 0 ? <Link to="/devices?show=fragile" className="w-fit text-meta text-accent underline-offset-4 hover:underline">{t('safety.fragileDevices', { count: devices })}</Link> : null}
-        </Card>
-      </Section>
+        </SettingsGroup>
+      </SettingsGroups>
 
       {/* What the engines never do: one line, the list behind the info icon (an explanation, not something to set) */}
-      <p id="never" className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+      <div id="never" className="flex flex-wrap items-center gap-x-2 gap-y-1 px-1 text-sm">
         <ShieldCheck className="size-4 text-ok" aria-hidden />{t('scan:safety.neverHeadline')}
         <InfoTip topic={t('scan:safety.neverTitle')}>
           <ul className="grid list-disc gap-1 pl-4">
@@ -215,13 +220,17 @@ function Form({ s, start, merged, devices, onSaved, onChanged, onAdded }: {
           {(['exploit', 'write', 'tags'] as const).map((k) => <p key={k} className="mt-1">{t(`scan:safety.never.${k}Info`)}</p>)}
           <p className="mt-1">{t('scan:safety.neverLocked')}</p>
         </InfoTip>
-      </p>
+      </div>
 
       {error ? <Notice tone="danger" role="alert" className="mb-0" title={error} /> : null}
-      <div className="flex flex-wrap items-center gap-3">
-        <Button type="submit" variant="primary" disabled={dis || !!blocked} aria-describedby={blocked ? 'safety-blocked' : undefined} busy={save.isPending} busyLabel={t('common:busy.saving')}>{t('safety.save')}</Button>
-        {blocked ? <span id="safety-blocked" role="status" className="text-meta text-danger">{blocked}</span> : null}
-      </div>
+      {dis ? null : (
+        <SaveBar dirty={dirty}
+          status={blocked ? <span id="safety-blocked" className="text-danger">{blocked}</span> : dirty ? t('safety.unsaved') : null}
+          actions={<>
+            {dirty ? <Button onClick={onDiscard}>{t('safety.discard')}</Button> : null}
+            <Button type="submit" variant="primary" disabled={!!blocked} aria-describedby={blocked ? 'safety-blocked' : undefined} busy={save.isPending} busyLabel={t('common:busy.saving')}>{t('safety.save')}</Button>
+          </>} />
+      )}
     </form>
   )
 }
@@ -312,5 +321,5 @@ export function SafetyTab({ s }: { s: Safety }) {
   if (typed && s.version !== base.s.version) { setTyped(null); rebase(s, typed) }
   // an exclusion added through its own call (POST /scanning/safety/exclusions) moved the block's version: the form follows it, keeping what was typed, with no "changed elsewhere" notice
   const added = (n: Safety, mine: Vals) => setBase((b) => ({ v: b.v + 1, s: n, start: merge(b.s, mine, n).start, merged: null }))
-  return <Form key={base.v} s={base.s} start={base.start} merged={base.merged} devices={s.fragile.devices} onSaved={reset} onAdded={added} onChanged={(cur, mine) => (cur ? rebase(cur, mine) : setTyped(mine))} />
+  return <Form key={base.v} s={base.s} start={base.start} merged={base.merged} devices={s.fragile.devices} onSaved={reset} onAdded={added} onChanged={(cur, mine) => (cur ? rebase(cur, mine) : setTyped(mine))} onDiscard={() => reset(s)} />
 }

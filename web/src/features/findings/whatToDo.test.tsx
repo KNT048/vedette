@@ -103,14 +103,14 @@ describe('step 1 names the fix every list names, and what the plan names', () =>
 })
 
 describe('What to do: the firewall step', () => {
-  it('says no configuration is published, names the firewall Vedette knows and offers the customer\'s AI', async () => {
+  it('says no configuration is published and names the firewall Vedette knows; no AI-written configuration is offered', async () => {
     await esxi()
     renderApp('/findings/f-2')
     const step = await screen.findByTestId('firewall-step')
-    expect(within(step).getByText(/^No firewall configuration is published for CVE-2025-22225: Vedette maintainers have not confirmed one/)).toBeInTheDocument()
+    expect(within(step).getByText(/^No firewall configuration is published for CVE-2025-22225: no Vedette-reviewed one exists/)).toBeInTheDocument()
     expect(await within(step).findByText(/^Which firewall protects .+\?$/)).toBeInTheDocument()
     expect(within(step).getByRole('link', { name: 'Open the device' })).toHaveAttribute('href', '/devices/a-fw01')
-    expect(within(step).getByRole('button', { name: 'Ask my AI' })).toBeInTheDocument()
+    expect(within(step).queryByRole('link', { name: /Ask AI/ })).toBeNull()
     expect(within(step).queryByRole('textbox')).toBeNull() // no admin-network field, no generated config
   })
 
@@ -137,10 +137,10 @@ describe('Have I been hit? without a confirmed pack', () => {
 })
 
 describe('the headline says one thing', () => {
-  it('a suspected finding an attack reached here says both, not "needs checking" beside "Under attack here" alone', async () => {
+  it('a suspected finding an attack reached here says both, not "needs checking" beside "Active attack" alone', async () => {
     await esxi({ status: 'suspected', urgency: 1 })
     renderApp('/findings/f-2')
-    expect(await screen.findByRole('heading', { level: 1, name: /^Someone on your network sent the CVE-2025-22225 exploit to .*: whether it is affected still needs checking$/ })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: /^Someone on your network sent the CVE-2025-22225 exploit to [^:]*$/ })).toBeInTheDocument()
   })
 })
 

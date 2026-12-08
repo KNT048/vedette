@@ -7,7 +7,7 @@ import { useKeepListParams } from '@/components/common/listParams'
 import { PageTabs } from '@/components/common/PageFrame'
 import { Notice, PageHeader, Section } from '@/components/common/PageHeader'
 import { DataTable, type ColumnDef } from '@/components/common/DataTable'
-import { Chip } from '@/components/common/StatusChip'
+import { StateDot } from '@/components/common/StateDot'
 import { InfoTip } from '@/components/common/InfoTip'
 import { Card } from '@/components/common/Card'
 import { QueryState } from '@/components/common/States'
@@ -62,7 +62,7 @@ function RunPanel({ run, name, reconnecting, after }: { run: UpdateRun; name: st
     <Card className="mb-6 grid gap-3">
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="text-sm font-semibold">{t(`updates.run.title.${run.action}.${run.status}`, { name, version: run.to, from: run.from ?? '' })}</h3>
-        <Chip tone={tone}>{t(`updates.run.status.${run.status}`)}</Chip>
+        <StateDot tone={tone}>{t(`updates.run.status.${run.status}`)}</StateDot>
         <span className="text-meta text-muted">{run.status !== 'running' && run.finished_at ? t('updates.run.finishedAt', { time: fmtDateTime(run.finished_at) }) : t('updates.run.startedAt', { time: fmtDateTime(run.started_at) })}, {run.user === 'system' ? t('updates.hist.system') : run.user}</span>
       </div>
       {run.status === 'running' ? (
@@ -100,8 +100,8 @@ function ReleaseNote({ a, className, open = false }: { a: UpdateAvailable; class
     <span className={cn('grid justify-items-start gap-0.5', className)}>
       <span className={cn('[overflow-wrap:anywhere]', whole || !long ? 'whitespace-pre-line' : 'line-clamp-2')}>{text}</span>
       <span className="flex flex-wrap gap-x-3">
-        {open ? <a className="text-accent underline-offset-4 hover:underline" href={releaseUrl(a.version)} target="_blank" rel="noreferrer">{t('updates.notes.page', { version: a.version })}</a> : null}
-        {long && !open ? <button type="button" className="text-accent underline-offset-4 hover:underline" aria-expanded={whole} onClick={() => setWhole((v) => !v)}>{t(whole ? 'updates.notes.less' : 'updates.notes.all')}</button> : null}
+        {open ? <a className="link" href={releaseUrl(a.version)} target="_blank" rel="noreferrer">{t('updates.notes.page', { version: a.version })}</a> : null}
+        {long && !open ? <button type="button" className="link" aria-expanded={whole} onClick={() => setWhole((v) => !v)}>{t(whole ? 'updates.notes.less' : 'updates.notes.all')}</button> : null}
       </span>
     </span>
   )
@@ -187,13 +187,13 @@ const Body = memo(function Body({ s, part, setAfter }: { s: UpdatesState; part: 
   }
 
   // A build made from source (0.0.0-dev, no release signature) is not a failure: neutral label, not the red "Unsigned".
-  const sigChip = (c: UpdateComponent) => (c.signature === 'valid' ? <Chip tone="ok">{t('updates.sig.valid')}</Chip>
-    : c.signature === 'unsigned' && c.version.endsWith('-dev') ? <Chip tone="off">{t('updates.sig.dev')}</Chip>
-    : <Chip tone="danger">{t(`updates.sig.${c.signature}`)}</Chip>)
+  const sigChip = (c: UpdateComponent) => (c.signature === 'valid' ? <StateDot tone="ok">{t('updates.sig.valid')}</StateDot>
+    : c.signature === 'unsigned' && c.version.endsWith('-dev') ? <StateDot tone="off">{t('updates.sig.dev')}</StateDot>
+    : <StateDot tone="danger">{t(`updates.sig.${c.signature}`)}</StateDot>)
 
   // The notes of the release in use, on its release page (a build made from source has none).
   const notesLink = (c: UpdateComponent) => (c.id === 'software' && !c.version.endsWith('-dev')
-    ? <a className="text-caption text-accent underline-offset-4 hover:underline" href={releaseUrl(c.version)} target="_blank" rel="noreferrer">{t('updates.notes.running', { version: c.version })}</a> : null)
+    ? <a className="text-caption link" href={releaseUrl(c.version)} target="_blank" rel="noreferrer">{t('updates.notes.running', { version: c.version })}</a> : null)
 
   // The helper row: one short line, the rollback detail behind ⓘ (#824).
   const hostHow = <div className="flex items-center gap-1"><span className="text-caption text-muted">{t('updates.host.how')}</span><InfoTip topic={comp('host')}>{t('updates.host.howInfo')}</InfoTip></div>
@@ -227,7 +227,7 @@ const Body = memo(function Body({ s, part, setAfter }: { s: UpdatesState; part: 
   const managedCols: ColumnDef<ManagedPackage>[] = [
     { id: 'name', header: t('updates.managed.col.package'), accessorFn: (p) => p.name, cell: ({ row }) => <span className="font-medium">{pkgLabel(row.original.name)}</span> },
     { id: 'version', header: t('updates.managed.col.version'), accessorFn: (p) => p.version, cell: ({ row }) => <span className="font-mono text-meta">{row.original.version}</span> },
-    { id: 'status', header: t('updates.managed.col.status'), accessorFn: (p) => p.status, cell: ({ row }) => (row.original.status === 'ok' ? <Chip tone="ok">{t('updates.managed.pinned')}</Chip> : <Chip tone="warn">{t('updates.managed.pending')}</Chip>) },
+    { id: 'status', header: t('updates.managed.col.status'), accessorFn: (p) => p.status, cell: ({ row }) => (row.original.status === 'ok' ? <StateDot tone="ok">{t('updates.managed.pinned')}</StateDot> : <StateDot tone="warn">{t('updates.managed.pending')}</StateDot>) },
     { id: 'how', header: t('updates.managed.col.how'), enableSorting: false, accessorFn: () => '', cell: ({ row }) => <span className="text-meta text-muted">{t(row.original.id === 'openvas' ? 'updates.managed.howOpenvas' : 'updates.managed.how')}</span> },
   ]
   // Why the list is empty: say it, so "None listed." does not read as "Vedette manages nothing".
@@ -240,7 +240,8 @@ const Body = memo(function Body({ s, part, setAfter }: { s: UpdatesState; part: 
 
   const vedette = (
  <section id="vedette" aria-labelledby="vedette-band">
-        <Band id="vedette-band" title={t('updates.vedette.title')} desc={t('updates.vedette.desc')} info={t('updates.vedette.info')} />
+        {/* The tab already says "Vedette" and the table's row names the software: the part opens with its one line, no heading. */}
+        <div className="mb-4 flex items-center gap-1 text-meta text-muted"><p id="vedette-band">{t('updates.vedette.desc')}</p><InfoTip topic={t('updates.vedette.title')}>{t('updates.vedette.info')}</InfoTip></div>
       <UpdateNotices s={s} />
       {affected.length ? (
         <Notice tone="danger" role="alert" className="mb-6" title={t('updates.advisoryBanner', { count: affected.length })}>{t(updateFixes ? 'updates.advisoryFix' : 'updates.advisoryFixManual', { id: affected[0]?.id, version: affected[0]?.fixed_in })}</Notice>
@@ -251,12 +252,13 @@ const Body = memo(function Body({ s, part, setAfter }: { s: UpdatesState; part: 
         <p className={`mt-3 text-meta ${s.last_check_error && s.last_check_error.code !== 'update_not_published' ? 'text-warn' : 'text-muted'}`}>
           {s.last_check_error ? t('updates.checkFailed', { time: fmtRelative(s.last_check_error.at), reason: s.last_check_error.message }) : isNever(s.last_check) ? t('updates.neverChecked') : t('updates.lastCheck', { time: fmtRelative(s.last_check) })}
           {s.last_check_error && !isNever(s.last_check) ? ` ${t('updates.lastGood', { time: fmtRelative(s.last_check) })}` : ''}
-          {!s.last_check_error && !isNever(s.last_check) ? ` ${softwareNext ? t('updates.resultNew', { version: softwareNext }) : t('updates.resultNone', { version: s.components.find((c) => c.id === 'software')?.version ?? '' })}` : ''} {s.check_enabled ? '' : t('updates.checkOff')}
+          {/* the version and whether it is the newest are the table's row below; this line says only when the box last looked */}
+          {s.check_enabled ? '' : ` ${t('updates.checkOff')}`}
         </p>
       </Section>
 
       <Section title={t('updates.components')} description={t('updates.componentsDesc')} info={t('updates.componentsInfo')}>
-        <DataTable urlKey="updates-components" data={s.components} columns={columns} caption={t('updates.components')} pageSize={20}
+        <DataTable urlKey="updates-components" data={s.components} search={s.components.length > 12} columns={columns} caption={t('updates.components')} pageSize={20}
           mobileRow={(c) => {
             const a = availableOf(c.id)
             return (
@@ -283,7 +285,7 @@ const Body = memo(function Body({ s, part, setAfter }: { s: UpdatesState; part: 
                   which tells a box it affects what to install; the full heading and what to do are for a box it affects */}
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-medium">{a.status === 'affected' ? a.title : t('updates.advisoryFixedTitle', { id: a.id, severity: t(`updates.advisorySeverity.${a.severity}`) })}</span>
-                {a.status === 'affected' ? <Chip tone="danger">{t('updates.advisoryAffected')}</Chip> : <Chip tone="ok">{t('updates.advisoryFixed')}</Chip>}
+                {a.status === 'affected' ? <StateDot tone="danger">{t('updates.advisoryAffected')}</StateDot> : <StateDot tone="ok">{t('updates.advisoryFixed')}</StateDot>}
               </div>
               <p className="mt-1 text-meta text-muted">{a.status === 'affected' ? `${a.id}, ` : ''}{fmtDate(a.published)}. {t('updates.fixedIn', { version: a.fixed_in })}</p>
               {/* a summary that only repeats the title is not said twice */}
@@ -311,12 +313,12 @@ const Body = memo(function Body({ s, part, setAfter }: { s: UpdatesState; part: 
         <Band id="managed-band" title={t('updates.managed.title')} desc={t('updates.managed.desc')} info={t('updates.managed.info')} />
         {/* No empty table: the list comes from the running release's signed manifest, which a build without a release never gets. */}
         {s.managed.length ? (
-          <DataTable urlKey="updates-managed" data={s.managed} columns={managedCols} caption={t('updates.managed.title')} pageSize={20}
-            mobileRow={(p) => <div className="flex flex-wrap items-center justify-between gap-2"><div className="grid"><span className="font-medium">{pkgLabel(p.name)}</span><span className="font-mono text-caption text-muted">{p.version}</span></div>{p.status === 'ok' ? <Chip tone="ok">{t('updates.managed.pinned')}</Chip> : <Chip tone="warn">{t('updates.managed.pending')}</Chip>}</div>} />
+          <DataTable urlKey="updates-managed" data={s.managed} search={s.managed.length > 12} columns={managedCols} caption={t('updates.managed.title')} pageSize={20}
+            mobileRow={(p) => <div className="flex flex-wrap items-center justify-between gap-2"><div className="grid"><span className="font-medium">{pkgLabel(p.name)}</span><span className="font-mono text-caption text-muted">{p.version}</span></div>{p.status === 'ok' ? <StateDot tone="ok">{t('updates.managed.pinned')}</StateDot> : <StateDot tone="warn">{t('updates.managed.pending')}</StateDot>}</div>} />
         ) : (
           <div className="flex flex-wrap items-center gap-x-1">
             <p className="text-sm text-muted">{t(emptyKey)}</p>
-            {emptyKey === 'updates.managed.noneError' ? <Link className="text-sm text-accent underline-offset-4 hover:underline" to={keep('?tab=vedette')}>{t('updates.managed.noneErrorLink')}</Link> : null}
+            {emptyKey === 'updates.managed.noneError' ? <Link className="text-sm link" to={keep('?tab=vedette')}>{t('updates.managed.noneErrorLink')}</Link> : null}
             {emptyKey === 'updates.managed.none' ? <InfoTip topic={t('updates.managed.none')}>{t('updates.managed.noneInfo')}</InfoTip> : null}
           </div>
         )}
@@ -326,7 +328,7 @@ const Body = memo(function Body({ s, part, setAfter }: { s: UpdatesState; part: 
   const settingsPart = (
   <>
       <Section title={t('updates.sources.title')} info={t('updates.sources.info')}>
-        <p className="max-w-3xl text-sm">{t('updates.sources.body')} <Link className="text-accent underline-offset-4 hover:underline" to="/settings/feeds">{t('updates.sources.link')}</Link></p>
+        <p className="max-w-3xl text-sm">{t('updates.sources.body')} <Link className="link" to="/settings/feeds">{t('updates.sources.link')}</Link></p>
       </Section>
 
       <Section title={t('updates.settings')}>
@@ -345,7 +347,7 @@ const Body = memo(function Body({ s, part, setAfter }: { s: UpdatesState; part: 
       </Section>
 
       <Section title={t('updates.history')} description={t('updates.historyDesc')}>
-        <DataTable urlKey="updates-history" data={s.history} columns={hist} caption={t('updates.history')} pageSize={20} empty={t('updates.historyEmpty')}
+        <DataTable urlKey="updates-history" data={s.history} search={s.history.length > 12} columns={hist} caption={t('updates.history')} pageSize={20} empty={t('updates.historyEmpty')}
           mobileRow={(h) => <div className="grid gap-0.5"><span className="font-medium">{comp(h.component)}, {t(`updates.act.${h.action}`)}</span><span className="font-mono text-caption [overflow-wrap:anywhere]">{h.from ?? '–'} {'>'} {h.to}</span><span className="text-caption text-muted">{fmtDateTime(h.ts)}, {h.user === 'system' ? t('updates.hist.system') : h.user}</span></div>} />
       </Section>
   </>

@@ -1,8 +1,10 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Search } from 'lucide-react'
+import { Popover } from 'radix-ui'
+import { ChevronDown, ChevronLeft, ChevronRight, CornerDownLeft, Search } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Input, Select } from '@/components/ui/input'
+import { Input } from '@/components/ui/input'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { cn } from '@/lib/utils'
 
 /** The page sizes a list offers; a list's own default is added when it is not one of them. */
@@ -11,24 +13,6 @@ export const PAGE_SIZES = [25, 50, 100, 200] as const
 /** How long typing rests before a search filters the list. */
 export const SEARCH_DEBOUNCE_MS = 250
 
-/** The page buttons to show (0-based): the first, the last, the current one and its neighbours, and enough near either end that the
- *  row keeps the same length; null is a gap ("…"). Every page when there are 7 or fewer. */
-export function pageItems(page: number, pages: number): (number | null)[] {
-  if (pages <= 7) return Array.from({ length: pages }, (_, i) => i)
-  const keep = new Set([0, pages - 1, page - 1, page, page + 1])
-  if (page <= 3) for (let i = 1; i <= 4; i++) keep.add(i)
-  if (page >= pages - 4) for (let i = pages - 5; i <= pages - 2; i++) keep.add(i)
-  const sorted = [...keep].filter((p) => p >= 0 && p < pages).sort((a, b) => a - b)
-  const out: (number | null)[] = []
-  for (const p of sorted) {
-    const prev = out.at(-1)
-    if (typeof prev === 'number' && p - prev === 2) out.push(prev + 1) // a gap of one page shows that page, not "…"
-    else if (typeof prev === 'number' && p - prev > 2) out.push(null)
-    out.push(p)
-  }
-  return out
-}
-
 /** The sizes offered for a list whose default is `size`; `max`: the most rows the list's server sends in one page, so no size is offered
  *  that would show fewer rows than it says ("200" that shows "1–100 of 196"). */
 export function pageSizes(size: number, max = Infinity): number[] {
@@ -36,16 +20,17 @@ export function pageSizes(size: number, max = Infinity): number[] {
 }
 
 /**
- * The pages of a list: First, Previous, numbered pages with "…", Next, Last, "Go to page" (Enter jumps) and the page size. The same
- * control sits above and below a list; `label` tells the two apart for a screen reader. Page numbers are 0-based here, 1-based on
- * screen. Hidden when there is one page and the size is the list's default (`sizeChanged` false): nothing to move to or undo.
+ * The pages of a list, as Linear and GitHub draw them, in the footer under the list: ‹ Page 3 of 10 › and "50 per page". The page
+ * text opens a small box to jump to any page (Enter jumps; a number out of range goes to the nearest end), the size is a menu.
+ * Page numbers are 0-based here, 1-based on screen. Hidden when there is one page and the size is the list's default (`sizeChanged`
+ * false): nothing to move to or undo.
  */
 export function Pager({ page, pages, onPage, label, size, onSize, sizeChanged, maxSize, className }: {
   page: number
   pages: number
   onPage: (p: number) => void
   label: string
-  /** The rows per page and its setter; without them no size select is shown. */
+  /** The rows per page and its setter; without them no size menu is shown. */
   size?: number
   onSize?: (n: number) => void
   sizeChanged?: boolean
@@ -54,51 +39,59 @@ export function Pager({ page, pages, onPage, label, size, onSize, sizeChanged, m
   className?: string
 }) {
   const { t } = useTranslation()
-  const id = useId()
-  const [goTo, setGoTo] = useState('')
   if (pages <= 1 && !sizeChanged) return null
   const last = pages - 1
   const go = (p: number) => onPage(Math.min(Math.max(0, p), Math.max(0, last)))
-  const jump = () => {
-    const n = Number.parseInt(goTo, 10)
-    if (!Number.isFinite(n)) return
-    go(n - 1)
-    setGoTo('')
-  }
   return (
-    <nav aria-label={label} className={cn('flex flex-wrap items-center justify-end gap-x-1 gap-y-2 text-meta text-muted', className)}>
+    <nav aria-label={label} className={cn('flex items-center gap-1 text-meta text-muted', className)}>
       {pages > 1 ? (
         <>
-          <Button size="sm" variant="ghost" onClick={() => go(0)} disabled={page === 0} aria-label={t('table.first')} title={t('table.first')}><ChevronsLeft /></Button>
-          <Button size="sm" variant="ghost" onClick={() => go(page - 1)} disabled={page === 0}><ChevronLeft />{t('table.prev')}</Button>
-          <span className="hidden items-center gap-1 sm:flex">
-            {pageItems(page, pages).map((p, i) => p === null
-              ? <span key={`gap-${i}`} aria-hidden className="px-1">…</span>
-              : (
-                <Button key={p} size="sm" variant={p === page ? 'secondary' : 'ghost'} className="min-w-8 px-2 tabular-nums" onClick={() => go(p)}
-                  aria-current={p === page ? 'page' : undefined} aria-label={t('table.pageN', { page: p + 1 })}>{p + 1}</Button>
-              ))}
-          </span>
-          <span className="px-1 tabular-nums sm:hidden">{t('table.page', { page: page + 1, pages })}</span>
-          <Button size="sm" variant="ghost" onClick={() => go(page + 1)} disabled={page >= last}>{t('table.next')}<ChevronRight /></Button>
-          <Button size="sm" variant="ghost" onClick={() => go(last)} disabled={page >= last} aria-label={t('table.last')} title={t('table.last')}><ChevronsRight /></Button>
-          <form className="ml-1 flex items-center gap-1.5" onSubmit={(e) => { e.preventDefault(); jump() }}>
-            <label htmlFor={`${id}-go`} className="whitespace-nowrap">{t('table.goTo')}</label>
-            <Input id={`${id}-go`} type="number" inputMode="numeric" value={goTo} onChange={(e) => setGoTo(e.target.value)}
-              placeholder={String(page + 1)} className="h-9 w-16 px-2 sm:h-8" />
-            <Button size="sm" type="submit" disabled={goTo === ''}>{t('table.go')}</Button>
-          </form>
+          <Button size="icon" variant="ghost" className="size-8 sm:size-7" onClick={() => go(page - 1)} disabled={page === 0} aria-label={t('table.prev')}><ChevronLeft /></Button>
+          <PageJump page={page} pages={pages} onJump={go} />
+          <Button size="icon" variant="ghost" className="size-8 sm:size-7" onClick={() => go(page + 1)} disabled={page >= last} aria-label={t('table.next')}><ChevronRight /></Button>
         </>
       ) : null}
       {size !== undefined && onSize ? (
-        <span className="ml-1 flex items-center gap-1.5">
-          <label htmlFor={`${id}-size`} className="whitespace-nowrap">{t('table.size')}</label>
-          <Select id={`${id}-size`} value={size} onChange={(e) => onSize(Number(e.target.value))} className="h-9 w-auto sm:h-8">
-            {pageSizes(size, maxSize).map((n) => <option key={n} value={n}>{n}</option>)}
-          </Select>
-        </span>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button size="sm" variant="ghost" className="ml-1 gap-1 tabular-nums">{t('table.perPage', { count: size })}<ChevronDown className="text-faint" /></Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="min-w-36">
+            <DropdownMenuLabel>{t('table.size')}</DropdownMenuLabel>
+            <DropdownMenuRadioGroup value={String(size)} onValueChange={(v) => onSize(Number(v))}>
+              {pageSizes(size, maxSize).map((n) => <DropdownMenuRadioItem key={n} value={String(n)} className="tabular-nums">{n}</DropdownMenuRadioItem>)}
+            </DropdownMenuRadioGroup>
+          </DropdownMenuContent>
+        </DropdownMenu>
       ) : null}
     </nav>
+  )
+}
+
+/** "Page 3 of 10": a button that opens a small box to type the page to go to. */
+function PageJump({ page, pages, onJump }: { page: number; pages: number; onJump: (p: number) => void }) {
+  const { t } = useTranslation()
+  const id = useId()
+  const [open, setOpen] = useState(false)
+  const [goTo, setGoTo] = useState('')
+  const n = Number.parseInt(goTo, 10)
+  return (
+    <Popover.Root open={open} onOpenChange={(o) => { setOpen(o); setGoTo('') }}>
+      <Popover.Trigger asChild>
+        <Button size="sm" variant="ghost" className="px-2 font-normal text-muted tabular-nums">{t('table.page', { page: page + 1, pages })}</Button>
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Content aria-label={t('table.jumpTitle')} side="top" align="center" sideOffset={6} collisionPadding={12}
+          className="z-[60] rounded-lg bg-surface p-2 shadow-md animate-pop data-[state=closed]:animate-pop-out">
+          <form noValidate className="flex items-center gap-2" onSubmit={(e) => { e.preventDefault(); if (Number.isFinite(n)) { onJump(n - 1); setOpen(false) } }}>
+            <label htmlFor={`${id}-go`} className="text-meta whitespace-nowrap text-muted">{t('table.goTo')}</label>
+            <Input id={`${id}-go`} type="number" inputMode="numeric" min={1} max={pages} autoFocus value={goTo} onChange={(e) => setGoTo(e.target.value)}
+              placeholder={String(page + 1)} className="w-18 [appearance:textfield] px-2 tabular-nums [&::-webkit-inner-spin-button]:appearance-none" />
+            <Button size="icon" type="submit" variant="primary" className="size-8 sm:size-8" disabled={!Number.isFinite(n)} aria-label={Number.isFinite(n) ? t('table.jump', { page: Math.min(Math.max(1, n), pages) }) : t('table.go')}><CornerDownLeft /></Button>
+          </form>
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
   )
 }
 

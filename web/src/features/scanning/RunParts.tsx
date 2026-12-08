@@ -1,15 +1,52 @@
 import { useTranslation } from 'react-i18next'
 import { Chip, type Tone } from '@/components/common/StatusChip'
 import { fmtNumber } from '@/lib/format'
-import type { Run, RunStatus } from './types'
+import type { Run, RunStatus, RunStep } from './types'
 
 /** The eight run states, one word and one colour each for every engine: moving is accent, waiting is neutral, a run that ended with
  *  work not done is amber, a failure is red. */
 const tone: Record<RunStatus, Tone> = { queued: 'off', waiting: 'off', running: 'accent', stopping: 'accent', done: 'ok', partial: 'warn', failed: 'danger', stopped: 'warn' }
 
-export function RunStateChip({ status }: { status: RunStatus }) {
+/** `steps`, when the run's steps are known: a run the box calls done whose steps did not all run (one skipped, failed or partly
+ *  done) is never green; its chip turns neutral and the steps line says what did not run. */
+export function RunStateChip({ status, steps }: { status: RunStatus; steps?: RunStep[] }) {
   const { t } = useTranslation('scanning')
-  return <Chip tone={tone[status]}>{t(`runs.status.${status}`)}</Chip>
+  const gaps = status === 'done' && !!steps && hasGaps(tallySteps(steps))
+  return <Chip tone={gaps ? 'off' : tone[status]}>{t(`runs.status.${status}`)}</Chip>
+}
+
+/** The steps of a run counted by what really happened: ran (ended after it started, whatever its outcome), skipped (did not run),
+ *  going now, waiting their turn, and of those that ran, how many failed, ended partly or were stopped. */
+export type StepTally = { count: number; ran: number; skipped: RunStep[]; live: number; waiting: number; failed: number; partial: number; stopped: number }
+export function tallySteps(steps: RunStep[]): StepTally {
+  const by = (...st: RunStep['status'][]) => steps.filter((s) => st.includes(s.status))
+  return {
+    count: steps.length,
+    ran: by('done', 'partial', 'failed').length + by('stopped').filter((s) => s.started_at).length,
+    skipped: [...by('skipped'), ...by('stopped').filter((s) => !s.started_at)],
+    live: by('running', 'stopping').length, waiting: by('queued', 'waiting').length,
+    failed: by('failed').length, partial: by('partial').length, stopped: by('stopped').filter((s) => s.started_at).length,
+  }
+}
+export const hasGaps = (x: StepTally) => x.skipped.length + x.failed + x.partial + x.stopped > 0
+
+/** "7 of 9 steps ran · 2 skipped: OpenVAS, ZAP · 1 failed": never "finished" for a step that did not run. One skipped step says why
+ *  (the first sentence of its note); several are named, and each row says why. */
+export function useStepsLine() {
+  const { t } = useTranslation('scanning')
+  return (steps: RunStep[]): string => {
+    const x = tallySteps(steps)
+    const why = (s: RunStep) => (s.note ? s.note.split(/(?<=\.)\s/)[0]!.replace(/\.$/, '') : s.name)
+    const parts = [t('runs.stepsRan', { ran: x.ran, count: x.count })]
+    if (x.live) parts.push(t('runs.stepsLive', { count: x.live }))
+    if (x.waiting) parts.push(t('runs.stepsWaiting', { count: x.waiting }))
+    if (x.skipped.length === 1) parts.push(t('runs.stepsSkippedWhy', { why: why(x.skipped[0]!) }))
+    else if (x.skipped.length) parts.push(t('runs.stepsSkipped', { count: x.skipped.length, list: x.skipped.map((s) => s.name).join(', ') }))
+    if (x.failed) parts.push(t('runs.stepsFailed', { count: x.failed }))
+    if (x.partial) parts.push(t('runs.stepsPartial', { count: x.partial }))
+    if (x.stopped) parts.push(t('runs.stepsStopped', { count: x.stopped }))
+    return parts.join(' · ')
+  }
 }
 
 /** What a run is, in words: "LAN sweep", "Device check", …; a kind this page does not know yet reads as its name. */

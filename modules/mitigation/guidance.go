@@ -171,7 +171,7 @@ func (p *Provider) aiOutputs(ctx context.Context, findingID string) (findings.AI
 func genericRecheck(r findings.Row, gone bool) findings.Recheck {
 	reachable := r.Asset.HasIP()
 	if r.Basis == findings.BasisScan && reachable {
-		return findings.Recheck{Steps: []string{`Run the scan template again with the "Rescan this device" button.`}}
+		return findings.Recheck{Steps: []string{`Run the safe check again with the "Rescan this device" button.`}}
 	}
 	device, software, hasTemplate := "the device", "the software", false
 	if r.Asset != nil && r.Asset.Name != "" {
@@ -195,7 +195,7 @@ func genericRecheck(r findings.Row, gone bool) findings.Recheck {
 			}
 		}
 		if hasTemplate && reachable {
-			steps = append(steps, `This CVE also has a safe scan template: "Rescan this device" checks it from the network.`)
+			steps = append(steps, `This CVE also has a safe check: "Rescan this device" checks it from the network.`)
 		}
 		return findings.Recheck{Steps: steps}
 	}
@@ -203,7 +203,7 @@ func genericRecheck(r findings.Row, gone bool) findings.Recheck {
 	if k := r.Known; k != nil && k.Version != "" && (r.Evidence == nil || !r.Evidence.AgentRow) {
 		return knownRecheck(r, k, device, hasTemplate, reachable, gone)
 	}
-	last := "This CVE has no safe scan template yet, so Vedette can only conclude from the version. Check by hand as above."
+	last := "This CVE has no safe check yet, so Vedette can only conclude from the version. Check by hand as above."
 	first := fmt.Sprintf("Check which version of %s runs on %s (in its settings, its admin page or its About screen).", software, device)
 	if r.Evidence != nil && r.Evidence.AgentRow { // The agent reported the installed version; it is the comparison that failed
 		first = fmt.Sprintf("Nothing to look up on %s: its agent reports the installed version of %s (Evidence above), but Vedette cannot compare it with the versions NVD lists for this CVE.", device, software)
@@ -213,9 +213,9 @@ func genericRecheck(r findings.Row, gone bool) findings.Recheck {
 	}
 	switch {
 	case hasTemplate && reachable:
-		last = `This CVE has a safe scan template: click "Rescan this device" to confirm.`
+		last = `This CVE has a safe check: click "Rescan this device" to confirm.`
 	case hasTemplate:
-		last = "This CVE has a safe scan template, but this device has no IP address in your inventory, so it cannot be scanned. Add its IP on the device page to scan it, or check by hand as above."
+		last = "This CVE has a safe check, but this device has no IP address in your inventory, so it cannot be scanned. Add its IP on the device page to scan it, or check by hand as above."
 	}
 	return findings.Recheck{Steps: []string{
 		first,
@@ -261,11 +261,11 @@ func knownRecheck(r findings.Row, k *findings.KnownVersion, device string, hasTe
 	steps := []string{first, fmt.Sprintf(`If %s now runs another version, %s: Vedette then closes the findings it can prove that version fixes. If this one stays open, press "Mark as handled" and choose Patched.`, device, again)}
 	switch {
 	case hasTemplate && reachable:
-		steps = append(steps, `This CVE has a safe scan template: click "Rescan this device" to confirm.`)
+		steps = append(steps, `This CVE has a safe check: click "Rescan this device" to confirm.`)
 	case hasTemplate:
-		steps = append(steps, "This CVE has a safe scan template, but this device has no IP address in your inventory, so it cannot be scanned. Add its IP on the device page to scan it.")
+		steps = append(steps, "This CVE has a safe check, but this device has no IP address in your inventory, so it cannot be scanned. Add its IP on the device page to scan it.")
 	default:
-		steps = append(steps, "This CVE has no safe scan template yet, so Vedette concludes from the version alone.")
+		steps = append(steps, "This CVE has no safe check yet, so Vedette concludes from the version alone.")
 	}
 	return findings.Recheck{Steps: steps}
 }

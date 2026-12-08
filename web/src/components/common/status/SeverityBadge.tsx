@@ -3,37 +3,37 @@ import { InfoTip } from '@/components/common/InfoTip'
 import { cn } from '@/lib/utils'
 import { asSeverity, type Band, type SeverityValue } from './severity'
 
-const LOOK: Record<Band, string> = {
-  critical: 'border-danger/40 bg-danger-soft text-danger',
-  high: 'border-danger/40 bg-danger-soft text-danger',
-  medium: 'border-warn/50 bg-warn-soft text-warn',
-  low: 'border-rule bg-off-soft text-off',
-  none: 'border-rule bg-off-soft text-off',
-  info: 'border-rule bg-off-soft text-off',
+/** The dot colour of each band; `info` and `none` share the neutral dot. */
+export const BAND_DOT: Record<Band, string> = {
+  critical: 'bg-sev-critical', high: 'bg-sev-high', medium: 'bg-sev-medium', low: 'bg-sev-low', none: 'bg-sev-none', info: 'bg-sev-none',
 }
 const LEVEL: Record<Band, number> = { critical: 4, high: 3, medium: 2, low: 1, none: 0, info: 0 }
 
-/** The level as four bars, filled in the badge's colour, so Critical and High differ by more than the word (as Tenable gives each
- *  severity its own icon). Decorative: the word carries the meaning. */
+/** Kept for callers that drew the old four-bar meter: it is now the band's dot. Decorative: the word carries the meaning. */
 export function SeverityMeter({ level, className }: { level: number; className?: string }) {
-  return (
-    <svg aria-hidden viewBox="0 0 14 10" className={cn('h-2.5 w-3.5 shrink-0', className)} data-level={level}>
-      {[0, 1, 2, 3].map((i) => <rect key={i} x={i * 3.5} y={7 - i * 2} width="2.5" height={3 + i * 2} rx="0.5" fill="currentColor" opacity={i < level ? 1 : 0.25} />)}
-    </svg>
-  )
+  const band = (['none', 'low', 'medium', 'high', 'critical'] as const)[Math.max(0, Math.min(4, level))]!
+  return <i aria-hidden data-level={level} className={cn('inline-block size-1.75 shrink-0 rounded-full', BAND_DOT[band], className)} />
 }
 
 /**
- * A CVE's severity, wherever a CVE is shown: "Critical 9.8". Separate from the status and never instead of it. No score known:
- * "Not scored yet", never 0. The CVSS version and vector are on hover; `detail` puts them, with FIRST's credit, behind an ⓘ
- * (the finding page). `compact` is the smaller badge inside a list of CVEs.
+ * A CVE's severity, wherever a CVE is shown: a dot in the band's colour, the band in words and the CVSS score in tabular figures
+ * ("● Critical 9.8"). Never colour alone, never instead of the status. No score known: a hollow dot and "No score", never 0.
+ * The CVSS version and vector are on hover; `detail` puts them, with FIRST's credit, behind an ⓘ (the finding page).
+ * `compact` is accepted for older callers and draws the same chip: there is one severity chip.
  */
-export function SeverityBadge({ severity, detail = false, compact = false, className }: {
+export function SeverityChip({ severity, detail = false, className }: {
   severity: SeverityValue | Band | null | undefined; detail?: boolean; compact?: boolean; className?: string
 }) {
   const { t } = useTranslation()
   const v = asSeverity(severity)
-  if (!v) return <span data-band="unscored" className={cn('whitespace-nowrap text-meta text-muted', className)}>{t('severityBadge.unscored')}</span>
+  if (!v) {
+    return (
+      <span data-band="unscored" className={cn('inline-flex items-center gap-1.5 whitespace-nowrap text-meta text-faint', className)}>
+        <i aria-hidden className="inline-block size-1.75 shrink-0 rounded-full ring-2 ring-inset ring-sev-unscored" />
+        {t('severityBadge.unscored')}
+      </span>
+    )
+  }
   const word = t(`severity.${v.band}`)
   const score = typeof v.score === 'number' ? v.score.toFixed(1) : null
   const cvss = score && v.version ? t('severityBadge.cvss', { version: v.version, score }) : null
@@ -41,10 +41,10 @@ export function SeverityBadge({ severity, detail = false, compact = false, class
   return (
     <span className={cn('inline-flex items-center gap-1', className)}>
       <span data-band={v.band} title={cvss ? [cvss, v.vector].filter(Boolean).join('\n') : undefined}
-        className={cn('inline-flex w-fit items-center gap-1.5 whitespace-nowrap rounded-sm border font-medium leading-none', compact ? 'h-5 px-1.5 text-caption' : 'h-6 px-2 text-caption', LOOK[v.band])}>
-        <SeverityMeter level={LEVEL[v.band]} />
-        <span>{word}</span>
-        {score ? <span className="font-semibold tabular-nums">{score}</span> : null}
+        className="inline-flex w-fit items-center gap-1.5 whitespace-nowrap text-meta">
+        <SeverityMeter level={LEVEL[v.band]} className={BAND_DOT[v.band]} />
+        <span className="font-medium text-ink">{word}</span>
+        {score ? <span className="text-faint tabular-nums">{score}</span> : null}
       </span>
       {detail && cvss ? (
         <InfoTip topic={label} className="print:hidden">
@@ -57,3 +57,6 @@ export function SeverityBadge({ severity, detail = false, compact = false, class
     </span>
   )
 }
+
+/** The name every page already uses: the one severity chip. */
+export const SeverityBadge = SeverityChip

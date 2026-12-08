@@ -40,11 +40,11 @@ func TestFirstRunSummaryLinesAreTheFindingsAsTheirPagesSayThem(t *testing.T) {
 	dir := &liveFindings{}
 	e, pub := alertEnv(t, dir)
 	java := finding("Java", "CVE-2026-114938", "java-app-01", notify.High)
-	java.Reasons, java.Verification = "Public exploit available: PoC-in-GitHub (17 Nov 2026)", "Not confirmed yet: based on a scan banner"
+	java.Reasons, java.Verification = "Public exploit: PoC-in-GitHub (17 Nov 2026)", "Unconfirmed · network banner"
 	nas := finding("Example NAS OS", "CVE-2026-13639", "nas-office", notify.Critical)
-	nas.Verification = "Confirmed by a safe check"
+	nas.Verification = "Confirmed · safe check"
 	web := finding("nginx", "CVE-2026-123007", "web-01", notify.Critical)
-	web.Reasons, web.Verification = "Critical on an edge device: CVSS 9.8 (19 Mar 2025)", "Not confirmed yet: based on a version someone entered"
+	web.Reasons, web.Verification = "Critical on edge: CVSS 9.8 (19 Mar 2025)", "Unconfirmed · entered version"
 	dir.at("f-java", 2, java)
 	dir.at("f-nas", 1, nas)
 	dir.at("f-web", 2, web)
@@ -64,9 +64,9 @@ func TestFirstRunSummaryLinesAreTheFindingsAsTheirPagesSayThem(t *testing.T) {
 		t.Errorf("title %q, what %q", m.Title, m.What)
 	}
 	want := []string{
-		"Example NAS OS: CVE-2026-13639 on nas-office — Exploited in the wild: CISA KEV (4 Mar); fix by 25 Mar 2025 · Confirmed by a safe check",
-		"Java: CVE-2026-114938 on java-app-01 — Public exploit available: PoC-in-GitHub (17 Nov 2026) · Not confirmed yet: based on a scan banner",
-		"nginx: CVE-2026-123007 on web-01 — Critical on an edge device: CVSS 9.8 (19 Mar 2025) · Not confirmed yet: based on a version someone entered",
+		"Example NAS OS: CVE-2026-13639 on nas-office — Exploited: CISA KEV (4 Mar); fix by 25 Mar 2025 · Confirmed · safe check",
+		"Java: CVE-2026-114938 on java-app-01 — Public exploit: PoC-in-GitHub (17 Nov 2026) · Unconfirmed · network banner",
+		"nginx: CVE-2026-123007 on web-01 — Critical on edge: CVSS 9.8 (19 Mar 2025) · Unconfirmed · entered version",
 	}
 	if strings.Join(m.Items, "\n") != strings.Join(want, "\n") {
 		t.Errorf("lines:\n%s\nwant:\n%s", strings.Join(m.Items, "\n"), strings.Join(want, "\n"))
@@ -208,7 +208,7 @@ func TestSendNowSendsAnAlertThatWasNotSent(t *testing.T) {
 	}
 	dir.at("f-1", 3, func() notify.FindingInfo {
 		f := finding("Example NAS", "CVE-2026-1", "nas-01", notify.High)
-		f.Verification = "Confirmed by a safe check"
+		f.Verification = "Confirmed · safe check"
 		return f
 	}())
 	got, err := e.svc.SendNow(e.ctx(), "it@acme.example", "nt-f-1-created")
@@ -220,7 +220,7 @@ func TestSendNowSendsAnAlertThatWasNotSent(t *testing.T) {
 	}
 	e.flush()
 	sent := sentMessages(e)
-	if len(sent) != 1 || sent[0].ID != "nt-f-1-created" || !strings.Contains(sent[0].What, "Confirmed by a safe check") {
+	if len(sent) != 1 || sent[0].ID != "nt-f-1-created" || !strings.Contains(sent[0].What, "Confirmed · safe check") {
 		t.Fatalf("sent = %+v, want the notice in today's words", sent)
 	}
 	h, err := e.svc.History(e.ctx())
@@ -258,7 +258,7 @@ func TestNotSentOfAnOldNoticeAndOfALineLeftOut(t *testing.T) {
 		if _, err := tx.ExecContext(e.ctx(), `INSERT INTO notify_notice (id, event, created_at, product, cves) VALUES ('nt-f-old-created', 'created', ?, 'Example Hypervisor', '["CVE-2026-41709"]')`, at); err != nil {
 			return err
 		}
-		_, err := tx.ExecContext(e.ctx(), `INSERT INTO notify_notice (id, event, created_at, product, cves, title, severity, unsent) VALUES ('nt-f-cut-created', 'created', ?, 'Example NAS', '["CVE-2026-2"]', 'Example NAS on nas-01: exploited in the wild (CVE-2026-2)', 'critical', 'queued')`, at)
+		_, err := tx.ExecContext(e.ctx(), `INSERT INTO notify_notice (id, event, created_at, product, cves, title, severity, unsent) VALUES ('nt-f-cut-created', 'created', ?, 'Example NAS', '["CVE-2026-2"]', 'Example NAS on nas-01: exploited (CVE-2026-2)', 'critical', 'queued')`, at)
 		return err
 	})
 	h, err := e.svc.History(e.ctx())

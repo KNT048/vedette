@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Download } from 'lucide-react'
 import { Notice, PageHeader, Section } from '@/components/common/PageHeader'
-import { Card } from '@/components/common/Card'
+import { SettingsGroup, SettingsGroups } from '@/components/common/SettingsLayout'
 import { DataTable, type ColumnDef } from '@/components/common/DataTable'
 import { DownloadButton } from '@/components/common/DownloadButton'
 import { BusyNote } from '@/components/common/BusyNote'
@@ -13,6 +13,7 @@ import { InfoTip } from '@/components/common/InfoTip'
 import { InfoLine } from '@/components/common/InfoLine'
 import { Dialog, DialogContent, DialogFooter } from '@/components/ui/dialog'
 import { Field, Input } from '@/components/ui/input'
+import { DateField } from '@/components/ui/date-field'
 import { api, ApiError } from '@/lib/api'
 import { useMe } from '@/lib/session'
 import { resetMockDb } from '@/mocks/db'
@@ -30,7 +31,7 @@ import { useRestartWait } from './useRestartWait'
 import type { BoxBackup } from './types'
 import { dayOf, fmtDateTime, fmtTime } from '@/lib/format'
 import { errMsg, useGate } from './parts'
-import { nav } from './util'
+import { fmtBytes, nav } from './util'
 import { beginBoxRestart } from './BoxRestarting'
 import { LOG_CATEGORIES, logsExportQuery, type LogCategory } from './logCategories'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -86,26 +87,26 @@ export default function DataSection() {
       <PageHeader title={t('settings.data')} meta={install === 'container' ? t('container.data.meta') : t('data.meta')} info={install === 'container' ? t('container.data.metaInfo') : t('data.metaInfo')} stories={['S-CORE-1']} />
       {install === 'container' ? <ContainerBackup /> : install === 'appliance' ? (
         <>
-          <Section id="backup" title={t('data.backup.title')} description={t('data.backup.line')} info={<><p>{t('data.backup.desc')}</p><p>{t('data.backup.info')}</p></>}>
-            <Card className="max-w-3xl">
-              <p className="mb-3 text-meta text-muted">{t('data.backup.keepsCopy')}</p>
-              <BackupDownload disabled={gate.disabled} title={gate.title} />
+          <SettingsGroups className="mb-8">
+            <SettingsGroup id="backup" title={t('data.backup.title')} description={t('data.backup.line')} info={<><p>{t('data.backup.desc')}</p><p>{t('data.backup.info')}</p></>}>
+              <p className="text-meta text-muted">{t('data.backup.keepsCopy')}</p>
+              <div><BackupDownload disabled={gate.disabled} title={gate.title} /></div>
               <KeyAside disabled={gate.disabled} title={gate.title} />
-            </Card>
-          </Section>
-          <Section id="scheduled-backups" title={t('data.scheduled.title')} description={t('data.scheduled.line')} info={t('data.scheduled.info')}>
-            <Card className="max-w-3xl"><ScheduledBackups /></Card>
-          </Section>
+            </SettingsGroup>
+            <SettingsGroup id="scheduled-backups" title={t('data.scheduled.title')} description={t('data.scheduled.line')} info={t('data.scheduled.info')}>
+              <ScheduledBackups />
+            </SettingsGroup>
+          </SettingsGroups>
           <Section id="restore" title={t('data.restore.title')} description={t('data.restore.desc')} info={t('data.restore.info')}>
             <BoxBackups disabled={gate.disabled} title={gate.title} />
           </Section>
         </>
       ) : <InstallPending />}
-      <Section id="export" title={t('data.export.title')} description={t('data.export.desc')} info={t('data.export.info')}>
-        <Card className="max-w-3xl"><DownloadButton disabled={gate.disabled} title={gate.title} {...dl('/core/data/export', `vedette-export-${day}.json`)}><Download />{t('data.export.button')}</DownloadButton></Card>
-      </Section>
-      <Section id="logs-export" title={t('data.logs.title')} description={t('data.logs.desc')} info={<><p>{t('data.logs.info')}</p><p>{t('data.logs.verify')}</p></>} stories={['S-CORE-6']}>
-        <Card className="grid max-w-3xl gap-4">
+      <SettingsGroups className="mb-8">
+        <SettingsGroup id="export" title={t('data.export.title')} description={t('data.export.desc')} info={t('data.export.info')}>
+          <div><DownloadButton disabled={gate.disabled} title={gate.title} {...dl('/core/data/export', `vedette-export-${day}.json`)}><Download />{t('data.export.button')}</DownloadButton></div>
+        </SettingsGroup>
+        <SettingsGroup id="logs-export" title={t('data.logs.title')} description={t('data.logs.desc')} info={<><p>{t('data.logs.info')}</p><p>{t('data.logs.verify')}</p></>}>
           <fieldset className="grid gap-2">
             <legend className="mb-1 text-sm font-medium">{t('data.logs.categories')}</legend>
             <div className="grid gap-2 sm:grid-cols-2">
@@ -118,22 +119,26 @@ export default function DataSection() {
             </div>
           </fieldset>
           <div className="grid gap-3 sm:grid-cols-3">
-            <Field label={t('data.logs.from')} htmlFor="log-from"><Input id="log-from" type="date" value={from} onChange={(e) => setFrom(e.target.value)} disabled={gate.disabled} /></Field>
-            <Field label={t('data.logs.to')} htmlFor="log-to"><Input id="log-to" type="date" value={to} onChange={(e) => setTo(e.target.value)} disabled={gate.disabled} /></Field>
+            <Field label={t('data.logs.from')} htmlFor="log-from"><DateField id="log-from" className="w-full" value={from} onChange={setFrom} max={to || undefined} disabled={gate.disabled} /></Field>
+            <Field label={t('data.logs.to')} htmlFor="log-to"><DateField id="log-to" className="w-full" value={to} onChange={setTo} min={from || undefined} disabled={gate.disabled} /></Field>
             <Field label={t('data.logs.format')} htmlFor="log-format"><Select id="log-format" value={fmt} onChange={(e) => setFmt(e.target.value as 'json' | 'csv')} disabled={gate.disabled}><option value="json">JSON</option><option value="csv">CSV</option></Select></Field>
           </div>
           {logsErr ? <p role="alert" className="text-sm text-danger">{logsErr}</p> : null}
           <div><DownloadButton disabled={gate.disabled || !!logsErr} title={gate.title} {...dl(`/core/logs/export?${logsExportQuery(cats, fmt, from, to)}`, `vedette-logs-${day}.${fmt}`)}><Download />{t('data.logs.button')}</DownloadButton></div>
-        </Card>
-      </Section>
-      <Section id="purge" title={t('data.purge.title')} description={t('data.purge.desc')} info={t('data.purge.info')}>
-        <Card className="max-w-3xl"><Button variant="danger" disabled={gate.disabled} title={gate.title} onClick={() => { setPurgeErr(null); setTyped(''); setPassword(''); setCode(''); setAskPurge(true) }}>{t('data.purge.button')}</Button></Card>
-      </Section>
-      {isPreview() ? (
-        <Section title={t('data.sample.title')} description={t('data.sample.desc')} info={t('data.sample.info')}>
-          <Card className="max-w-3xl"><Button disabled={gate.disabled} title={gate.title} onClick={() => setAskReset(true)}>{t('data.sample.button')}</Button></Card>
-        </Section>
-      ) : null}
+        </SettingsGroup>
+      </SettingsGroups>
+      {/* The destructive part apart, last, in its own frame (as GitHub's danger zone). */}
+      <h2 className="mb-2 text-sm font-semibold text-danger">{t('data.dangerZone')}</h2>
+      <SettingsGroups className="border-exploited-line">
+        <SettingsGroup id="purge" title={t('data.purge.title')} description={t('data.purge.desc')} info={t('data.purge.info')}>
+          <div><Button variant="danger" disabled={gate.disabled} title={gate.title} onClick={() => { setPurgeErr(null); setTyped(''); setPassword(''); setCode(''); setAskPurge(true) }}>{t('data.purge.button')}</Button></div>
+        </SettingsGroup>
+        {isPreview() ? (
+          <SettingsGroup id="sample" title={t('data.sample.title')} description={t('data.sample.desc')} info={t('data.sample.info')}>
+            <div><Button disabled={gate.disabled} title={gate.title} onClick={() => setAskReset(true)}>{t('data.sample.button')}</Button></div>
+          </SettingsGroup>
+        ) : null}
+      </SettingsGroups>
 
       <Dialog open={askPurge} onOpenChange={setAskPurge}>
         <DialogContent title={t('data.purge.ask.title')} description={t('data.purge.ask.body')} info={<><p>{t('data.purge.ask.info')}</p><p>{t('data.purge.ask.keeps')}</p></>}>
@@ -270,7 +275,7 @@ function BoxBackups({ disabled, title }: { disabled: boolean; title?: string }) 
   const columns: ColumnDef<BoxBackup>[] = [
     { id: 'when', header: t('data.restore.col.when'), accessorFn: (b) => b.created_at, cell: ({ row }) => <span className="whitespace-nowrap">{fmtDateTime(row.original.created_at)}</span> },
     { id: 'kind', header: t('data.restore.col.kind'), accessorFn: (b) => b.kind, cell: ({ row }) => t(`data.restore.kind.${row.original.kind}`) },
-    { id: 'size', header: t('data.restore.col.size'), accessorFn: (b) => b.size, cell: ({ row }) => <span className="block text-right tabular-nums">{(row.original.size / 1e6).toFixed(1)} MB</span> },
+    { id: 'size', header: t('data.restore.col.size'), accessorFn: (b) => b.size, cell: ({ row }) => <span className="block text-right tabular-nums">{fmtBytes(row.original.size)}</span> },
     { id: 'key', header: t('data.restore.col.key'), accessorFn: (b) => Number(b.includes_key), cell: ({ row }) => (row.original.includes_key ? t('data.restore.withKey') : t('data.restore.withoutKey')) },
     { id: 'restore', header: () => <span className="sr-only">{t('data.restore.button')}</span>, enableSorting: false, accessorFn: () => '', cell: ({ row }) => <div className="text-right">{restoreButton(row.original)}</div> },
   ]
@@ -284,10 +289,10 @@ function BoxBackups({ disabled, title }: { disabled: boolean; title?: string }) 
       ) : null}
       <RestartSlow wait={wait} />
       {list.isSuccess ? (
-        <DataTable urlKey="restore-points" data={rows} columns={columns} caption={t('data.restore.title')} pageSize={20} empty={t('data.restore.empty')}
+        <DataTable urlKey="restore-points" data={rows} search={rows.length > 12} columns={columns} caption={t('data.restore.title')} pageSize={20} empty={t('data.restore.empty')}
           mobileRow={(b) => (
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="grid gap-0.5"><span className="font-medium">{fmtDateTime(b.created_at)}</span><span className="text-meta text-muted">{t(`data.restore.kind.${b.kind}`)}, {(b.size / 1e6).toFixed(1)} MB, {b.includes_key ? t('data.restore.withKey') : t('data.restore.withoutKey')}</span></div>
+              <div className="grid gap-0.5"><span className="font-medium">{fmtDateTime(b.created_at)}</span><span className="text-meta text-muted">{t(`data.restore.kind.${b.kind}`)}, {fmtBytes(b.size)}, {b.includes_key ? t('data.restore.withKey') : t('data.restore.withoutKey')}</span></div>
               {restoreButton(b)}
             </div>
           )} />

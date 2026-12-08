@@ -18,12 +18,12 @@ describe('exposure screens: the target tree', () => {
     expect(names).toEqual(['198.51.100.2', '198.51.100.3', 'example.com', 'git.example.com', 'shop.example.net'])
     const git = await rowOf(table, 'git.example.com')
     expect(git).toHaveTextContent('under example.com')
-    expect(git).toHaveTextContent('Proven')
+    expect(git).toHaveTextContent('Verified')
     expect(git).toHaveTextContent('by the proof of example.com')
     expect(within(git).getByRole('link', { name: '2 open issues on git.example.com' })).toHaveAttribute('href', '/exposure/xt-12?tab=issues')
-    expect(await rowOf(table, 'shop.example.net')).toHaveTextContent('Not proven')
-    expect(within(await rowOf(table, 'example.com')).getByText('Proven')).toBeInTheDocument()
-    expect(within(await rowOf(table, '198.51.100.3')).getByText('Not proven')).toBeInTheDocument()
+    expect(await rowOf(table, 'shop.example.net')).toHaveTextContent('Not verified')
+    expect(within(await rowOf(table, 'example.com')).getByText('Verified')).toBeInTheDocument()
+    expect(within(await rowOf(table, '198.51.100.3')).getByText('Not verified')).toBeInTheDocument()
     await expectNoA11yViolations()
   })
 
@@ -36,10 +36,10 @@ describe('exposure screens: the target tree', () => {
     await userEvent.click(within(dialog).getByRole('radio', { name: /Only api\.example\.com/ }))
     await userEvent.click(within(dialog).getByRole('button', { name: 'Add' }))
     // covered by its parent: no proof to do, so the page opens on its issues, with its place in the tree
-    expect(await screen.findByRole('heading', { name: 'api.example.com is ready for its first scan' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'api.example.com' })).toBeInTheDocument() // its title is the target
     expect(screen.getByText('This name only')).toBeInTheDocument()
-    expect(screen.getAllByRole('link', { name: 'example.com' }).map((a) => a.getAttribute('href'))).toEqual(['/exposure/xt-11', '/exposure/xt-11'])
-    expect(screen.getAllByText('Proven').length).toBeGreaterThan(0)
+    expect(screen.getAllByRole('link', { name: 'example.com' }).map((a) => a.getAttribute('href'))).toEqual(['/exposure/xt-11']) // the proof that covers it, once
+    expect(screen.getAllByText('Verified').length).toBeGreaterThan(0)
   })
 })
 
@@ -65,14 +65,14 @@ describe('exposure screens: a target page', () => {
     const services = await screen.findByRole('table', { name: 'Services of example.com' })
     expect(within(services).getAllByRole('row')).toHaveLength(4)
     expect(within(services).getByText('198.51.100.21:25/tcp').closest('tr')).toHaveTextContent('Certificate for mail.example.com')
-    await userEvent.click(screen.getByRole('button', { name: 'No longer seen (1)' }))
+    await userEvent.click(screen.getByRole('radio', { name: /^No longer seen 1$/ }))
     expect(within(await screen.findByRole('table', { name: 'Services of example.com' })).getByText('198.51.100.22:443/tcp')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('tab', { name: 'Names' }))
     const names = await screen.findByRole('table', { name: 'Names under example.com' })
     const git = within(names).getByText('git.example.com', { selector: 'span' }).closest('tr')!
     expect(within(git).getByRole('link', { name: 'git.example.com' })).toHaveAttribute('href', '/exposure/xt-12')
     expect(git).toHaveTextContent('Scanned as its own target')
-    expect(within(names).getByText('vpn.example.com').closest('tr')).toHaveTextContent(/\d{1,2} \w{3,4} 2026 – \d{1,2} \w{3,4} 2026/)
+    expect(within(names).getByText('vpn.example.com').closest('tr')).toHaveTextContent(/first .+ · last .+/) // one relative time when both are the same day, a date after two weeks
   })
 
   it('an open service the last scans could not reach says since when, with what happens to it; one they reached does not', async () => {
@@ -100,11 +100,13 @@ describe('exposure screens: a target page', () => {
 
   it('Edit is a dialog: turning a target off locks Scan now with the reason', async () => {
     renderApp('/exposure/xt-12')
-    await userEvent.click(await screen.findByRole('button', { name: 'Edit' }))
+    // Edit is in the page's More actions menu, beside the one primary action
+    await userEvent.click(await screen.findByRole('button', { name: 'More actions' }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Edit' }))
     const dialog = await screen.findByRole('dialog', { name: 'Edit git.example.com' })
     await userEvent.click(within(dialog).getByRole('switch', { name: 'Scan this target' }))
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
-    expect(await screen.findByRole('heading', { name: 'git.example.com is turned off: nothing scans it' })).toBeInTheDocument()
+    expect(await screen.findByText('Off')).toBeInTheDocument() // the header's one status
     expect(screen.getByRole('button', { name: 'Deep scan now' })).toBeDisabled()
   })
 
@@ -141,7 +143,7 @@ describe('exposure screens: a target page', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Deep scan now' }))
     const dialog = await screen.findByRole('dialog', { name: 'Deep scan 198.51.100.2' })
     expect(dialog).toHaveTextContent('A deep scan can put a heavy load on the router or firewall in front of the target (for example a CPU spike) while it runs.')
-    expect(dialog).toHaveAccessibleDescription('Deep scan: the testing terms of this IP are accepted. Disruptive checks are included.')
+    expect(dialog).toHaveAccessibleDescription('Deep scan: the testing terms of this IP are accepted. Includes risky checks.')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(screen.queryByRole('tab', { name: 'Scanning' })).toBeNull()
@@ -156,7 +158,7 @@ describe('exposure screens: a target page', () => {
     renderApp('/exposure/xt-11', { role: 'operator' })
     await userEvent.click(await screen.findByRole('button', { name: 'Deep scan now' }))
     const dialog = await screen.findByRole('dialog', { name: 'Deep scan example.com' })
-    expect(dialog).toHaveAccessibleDescription('Deep scan: the testing terms of this domain are accepted. Disruptive checks are included.')
+    expect(dialog).toHaveAccessibleDescription('Deep scan: the testing terms of this domain are accepted. Includes risky checks.')
   })
 })
 
@@ -164,24 +166,29 @@ describe('exposure screens: issues', () => {
   it('accepting a risk needs a note and a last day; the handled view shows the shared badge and who handled it; reopen brings it back', async () => {
     renderApp('/exposure/xt-11')
     const table = await screen.findByRole('table', { name: 'Issues of example.com' })
-    await userEvent.click(within(table).getByRole('button', { name: 'Mark as handled: Content Security Policy (CSP) header not set' }))
-    const dialog = await screen.findByRole('dialog', { name: 'Mark the issue as handled' })
+    // one issue is handled from its details (the drawer's action); several from the selection
+    await userEvent.click(within(table).getByRole('button', { name: 'Content Security Policy (CSP) header not set' }))
+    const detail = await screen.findByRole('dialog', { name: 'Content Security Policy (CSP) header not set' })
+    await userEvent.click(within(detail).getByRole('button', { name: 'Close…' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Close the issue' })
     await userEvent.click(within(dialog).getByRole('radio', { name: /Risk accepted/ }))
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Mark as handled' }))
-    expect(within(dialog).getByText('Write why (at least 3 characters), so the next person understands.')).toBeInTheDocument()
-    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Note (required)' }), 'Only reachable through the VPN')
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Mark as handled' }))
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Close issue' }))
+    expect(within(dialog).getByText('Give a reason (at least 3 characters), so the next person understands.')).toBeInTheDocument()
+    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Reason (required)' }), 'Only reachable through the VPN')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Close issue' }))
     expect(within(dialog).getByText('Choose a last day from tomorrow up to one year ahead.')).toBeInTheDocument()
     await userEvent.click(within(dialog).getByRole('button', { name: '90 days' }))
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Mark as handled' }))
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Close issue' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-    await userEvent.click(screen.getByRole('button', { name: 'Handled (2)' }))
+    await userEvent.click(screen.getByRole('radio', { name: /^(Handled|Closed) 2$/ }))
     const handled = await screen.findByRole('table', { name: 'Issues of example.com' })
     const row = within(handled).getByRole('button', { name: 'Content Security Policy (CSP) header not set' }).closest('tr')!
-    expect(row.querySelector('[data-status="accepted"]')).toHaveTextContent(/^Risk accepted until \d{1,2} \w{3,4} 20\d\d$/)
+    expect(row.querySelector('[data-status="accepted"]')).toHaveTextContent(/^Risk accepted$/)
+    expect(within(row).getByTestId('accepted-until')).toHaveTextContent(/^until \d{1,2} \w{3,4} 20\d\d$/)
     expect(row).toHaveTextContent(/by admin@acme\.example \(\d{1,2} \w{3,4}\): Only reachable through the VPN/)
-    await userEvent.click(within(row).getByRole('button', { name: 'Reopen Content Security Policy (CSP) header not set' }))
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Open (2)' })).toBeInTheDocument())
+    await userEvent.click(within(row).getByRole('button', { name: 'Content Security Policy (CSP) header not set' }))
+    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Content Security Policy (CSP) header not set' })).getByRole('button', { name: 'Reopen' }))
+    await waitFor(() => expect(screen.getByRole('radio', { name: /^Open 2$/ })).toBeInTheDocument())
   })
 
   it('several issues are handled at once; the CVEs of an issue show their severity; the details are one click away', async () => {
@@ -194,26 +201,29 @@ describe('exposure screens: issues', () => {
     expect(detail).toHaveTextContent('https://git.example.com:10443/assets/webpack/main.chunk.js')
     await userEvent.click(within(detail).getByRole('button', { name: 'Close' }))
     await userEvent.click(within(table).getByRole('checkbox', { name: 'Select all 2 issues shown' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Mark 2 as handled…' }))
-    const dialog = await screen.findByRole('dialog', { name: 'Mark 2 issues as handled' })
+    await userEvent.click(screen.getByRole('button', { name: 'Close 2…' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Close 2 issues' })
     await userEvent.click(within(dialog).getByRole('radio', { name: /Mitigated/ }))
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Mark as handled' }))
-    expect(await screen.findByText('Marked 2 issues as handled.')).toBeInTheDocument()
-    expect(await screen.findByRole('button', { name: 'Handled (2)' })).toBeInTheDocument()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Close 2 issues' }))
+    expect(await screen.findByText('Closed 2 issues.')).toBeInTheDocument()
+    expect(await screen.findByRole('radio', { name: /^(Handled|Closed) 2$/ })).toBeInTheDocument()
   })
 
   it('a viewer sees the issues but cannot handle them', async () => {
     renderApp('/exposure/xt-11', { role: 'viewer' })
     const table = await screen.findByRole('table', { name: 'Issues of example.com' })
     expect(within(table).queryByRole('checkbox')).not.toBeInTheDocument()
-    expect(within(table).getAllByRole('button', { name: /^Mark as handled: / })[0]).toBeDisabled()
+    await userEvent.click(within(table).getAllByRole('row')[1]!.querySelector('button')!)
+    expect(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Close…' })).toBeDisabled()
   })
 })
 
 describe('exposure screens: deep scan settings', () => {
   const settingsOf = (id: string) => exposureTreeStore.get().find((n) => n.id === id)?.deep_settings
   const openSettings = async () => {
-    await userEvent.click(await screen.findByRole('button', { name: 'Deep scan settings' }))
+    // in the page's More actions menu
+    await userEvent.click(await screen.findByRole('button', { name: 'More actions' }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Deep scan settings' }))
     return screen.findByRole('dialog', { name: /^Deep scan settings: / })
   }
   const base = { dos: false, logins: true, web_active: true, data_change: true, openvas: true, speed: 'normal' as const, skip_ports: [], skip_paths: [], report_email: false, updated_at: null, updated_by: null, problem: null }

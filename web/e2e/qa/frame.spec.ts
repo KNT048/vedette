@@ -7,23 +7,21 @@ import { sampleStart } from './clean'
 test.describe.configure({ timeout: 120_000 })
 
 const PAGES = [
-  { path: '/settings/scanning', second: 'Safety', id: 'safety', other: 'Probe log' }, // #850: Vulnerability scans became Settings › Scanning
+  { path: '/scans', second: 'Scan policy', id: 'policy', other: 'Runs' }, // Scanning left Settings for its own page
   { path: '/response', second: 'Log', id: 'log', other: 'Rules' },
-  { path: '/logs', second: 'Sources', id: 'sources', other: 'Events' },
-  { path: '/findings', second: 'Accepted risk', id: 'accepted', other: 'Handled' },
-  { path: '/reports', second: 'Data protection assessment', id: 'pdpl', other: 'Weekly report' },
+  { path: '/findings', second: 'Closed', id: 'closed', other: 'Open' },
+  { path: '/reports', second: 'Data protection assessment', id: 'pdpl', other: 'Report' },
   // The other core-side pages on the frame
-  { path: '/honeypot', second: 'Services', id: 'services', other: 'Bait tokens' },
-  { path: '/incidents', second: 'Resolved', id: 'resolved', other: 'Open' },
+  { path: '/honeypot', second: 'Bait tokens', id: 'tokens', other: 'Hits' },
   // exposure: the list and one IP target (Results is the first tab, Ownership the second)
-  { path: '/exposure', second: 'Open exposures', id: 'open', other: 'Targets' },
+  { path: '/exposure', second: 'Settings', id: 'settings', other: 'Targets' },
   { path: '/exposure/xt-2', second: 'Ownership', id: 'ownership', other: 'Results' },
   { path: '/devices/a-nas02', second: 'Software', id: 'software', other: 'Observations' },
-  { path: '/assistant', second: 'Usage', id: 'usage', other: 'Ask' },
   // Long Settings sections and the setup page split into tabs
   { path: '/settings/network', second: 'Box address', id: 'box-address', other: 'Time' },
-  { path: '/settings/account', second: 'Sessions', id: 'sessions', other: 'Profile' },
   { path: '/devices/setup', second: 'Agents', id: 'agents', other: 'Scope' },
+  // Logs, Incidents, Ask AI and My account have no tab row any more: Logs and Incidents filter one list, Usage and the account
+  // are pages of their own
 ] as const
 
 const device = (page: Page) => ((page.viewportSize()?.width ?? 1366) < 600 ? 'phone' : 'desktop')
@@ -88,7 +86,7 @@ test.describe('page frame (S-UI-1)', () => {
 
   // UI-4: on a page longer than the window the menu column keeps its background and rule all the way down (full-page captures included).
   for (const theme of ['light', 'dark'] as const) {
-    for (const path of ['/devices/a-nas02', '/settings/data']) {
+    for (const path of ['/scans', '/settings/data']) { // pages longer than the window
       test(`the left menu column covers the whole page height on ${path} (${theme})`, async ({ page }) => {
         await page.evaluate((v) => localStorage.setItem('vedette-theme', v), theme)
         if (device(page) === 'phone') {
@@ -124,26 +122,28 @@ test.describe('page frame (S-UI-1)', () => {
   for (const theme of ['light', 'dark'] as const) {
     test(`keyboard focus ring sits inside the tab, so the scrolling row does not clip it (${theme})`, async ({ page }) => {
       await page.evaluate((v) => localStorage.setItem('vedette-theme', v), theme)
-      await page.goto('/settings/scanning')
-      await page.getByRole('tab', { name: 'Engines' }).click()
+      await page.goto('/scans')
+      await expect(page.getByRole('heading', { level: 1, name: 'Scans' })).toBeVisible()
+      await expect(page.getByRole('tabpanel')).toBeVisible() // the page has its data: the tab row is the one that stays
+      await page.getByRole('tab', { name: 'Overview' }).click()
       await page.keyboard.press('ArrowRight')
-      const tab = page.getByRole('tab', { name: 'Safety' })
+      const tab = page.getByRole('tab', { name: 'Scan policy' })
       await expect(tab).toBeFocused()
-      await expect(page).toHaveURL(/\?tab=safety$/)
+      await expect(page).toHaveURL(/\?tab=policy$/)
       const ring = await tab.evaluate((el) => { const s = getComputedStyle(el); return { style: s.outlineStyle, width: s.outlineWidth, offset: s.outlineOffset, scrollbar: getComputedStyle(el.parentElement!).scrollbarWidth } })
       expect(ring).toEqual({ style: 'solid', width: '2px', offset: '-2px', scrollbar: 'none' })
       await page.getByRole('tablist').screenshot({ path: `qa-shots/frame/focus-${theme}-${device(page)}.png` })
     })
   }
 
-  test('phone: the Scanning tab row scrolls inside itself and the deep-linked last tab is in view', async ({ page }) => {
+  test('phone: the Scans tab row keeps the deep-linked last tab in view, inside itself', async ({ page }) => {
     test.skip(device(page) !== 'phone', 'phone only')
-    await page.goto('/settings/scanning?tab=probes') // the last tab in v1: the credentialed scan is not offered
-    await expect(page.getByRole('tab', { name: 'Probe log' })).toHaveAttribute('aria-selected', 'true')
-    const row = await page.getByRole('tablist').evaluate((el) => ({ sw: el.scrollWidth, cw: el.clientWidth, left: el.scrollLeft }))
-    expect(row.sw, 'four tabs do not fit a phone, so the row scrolls').toBeGreaterThan(row.cw)
-    expect(row.left, 'the row was scrolled to the open tab').toBeGreaterThan(0)
-    await noHScroll(page, '/settings/scanning?tab=probes')
-    await shot(page, 'frame', 'scans-probes-phone')
+    await page.goto('/scans?tab=engines') // the last tab in v1: the credentialed scan is not offered
+    const last = page.getByRole('tab', { name: 'Advanced' })
+    await expect(last).toHaveAttribute('aria-selected', 'true')
+    const fit = await last.evaluate((el) => { const r = el.getBoundingClientRect(); const l = el.parentElement!.getBoundingClientRect(); return r.left >= l.left - 1 && r.right <= l.right + 1 })
+    expect(fit, 'the open tab is in view inside its row').toBe(true)
+    await noHScroll(page, '/scans?tab=engines')
+    await shot(page, 'frame', 'scans-advanced-phone')
   })
 })

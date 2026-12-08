@@ -3,7 +3,8 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { X } from 'lucide-react'
 import { InfoTip } from '@/components/common/InfoTip'
-import { Notice, Section } from '@/components/common/PageHeader'
+import { Notice } from '@/components/common/PageHeader'
+import { SaveBar, SettingsGroup, SettingsGroups } from '@/components/common/SettingsLayout'
 import { QueryState } from '@/components/common/States'
 import { useSchedule } from '@/components/schedule/api'
 import { ScheduleEditor } from '@/components/schedule/ScheduleEditor'
@@ -80,82 +81,80 @@ function SettingsForm({ def }: { def: ReportDefinition }) {
   return (
     <>
       {!admin ? <p role="status" className="mb-4 text-meta text-muted">{t('settings.readOnly')}</p> : null}
-      {/* outside the form: the schedule saves through its own dialog, whose submit must not bubble (through the portal) into this form */}
-      <div className="max-w-3xl">
-        <Section id="rep-schedule" title={t('settings.schedule')}>
-          <ScheduleEditor ownerKey={def.schedule_key} name={t('settings.scheduleName')} runNow={false} />
-        </Section>
-      </div>
-      <form noValidate onSubmit={submit} aria-label={t('page.settings')} className="grid max-w-3xl gap-2">
-        <Section id="rep-content" title={t('settings.content')}>
-          <div className="grid gap-5">
-            <div className="grid gap-4 sm:grid-cols-3">
-              <Field label={t('settings.name')} htmlFor="rep-name" error={shownNameErr || undefined} className="sm:col-span-3">
-                <Input id="rep-name" value={f.name} maxLength={80} disabled={!admin} aria-invalid={shownNameErr ? true : undefined}
-                  onChange={(e) => { setF((p) => ({ ...p, name: e.target.value })); setNameErr(''); save.reset() }} />
-              </Field>
+      <form noValidate onSubmit={submit} aria-label={t('page.settings')} className="grid max-w-5xl gap-4">
+        <SettingsGroups>
+          <SettingsGroup id="rep-schedule" title={t('settings.schedule')} description={t('settings.scheduleDescription')}>
+            {/* the schedule saves through its own dialog: its submit must not reach (through the portal) the report's form */}
+            <div onSubmit={(e) => e.stopPropagation()}>
+              <ScheduleEditor ownerKey={def.schedule_key} name={t('settings.scheduleName')} runNow={false} />
+            </div>
+          </SettingsGroup>
+
+          <SettingsGroup id="rep-recipients" title={t('settings.recipients')} description={t('settings.recipientsHint')}
+            aside={<span className="text-faint tabular-nums">{t('settings.recipientCount', { count: f.recipients.length, max: MAX_RECIPIENTS })}</span>}>
+            <Field label={t('settings.addRecipient')} htmlFor="rep-email" error={emailErr || savedEmailErr || undefined}>
+              <div className="flex max-w-lg gap-2">
+                <Input id="rep-email" type="email" value={email} placeholder="name@company.com" disabled={!admin}
+                  aria-invalid={emailErr || savedEmailErr ? true : undefined} aria-describedby={emailErr || savedEmailErr ? 'rep-email-error' : undefined}
+                  onChange={(e) => { setEmail(e.target.value); setEmailErr('') }} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add() } }} />
+                <Button onClick={add} disabled={!admin || email.trim() === ''} title={reason}>{t('settings.add')}</Button>
+              </div>
+            </Field>
+            {f.recipients.length ? (
+              <ul className="flex flex-wrap gap-2" aria-label={t('settings.list')}>
+                {f.recipients.map((e) => (
+                  <li key={e} className="inline-flex h-7 items-center gap-0.5 rounded-md border border-rule bg-subtle pr-0.5 pl-2.5 text-meta text-ink">{e}
+                    <button type="button" disabled={!admin} aria-label={t('settings.remove', { email: e })} className="grid size-6 place-items-center rounded-sm text-faint hover:bg-sunken hover:text-ink disabled:opacity-50"
+                      onClick={() => { setF((p) => ({ ...p, recipients: p.recipients.filter((x) => x !== e) })); save.reset() }}><X className="size-3.5" aria-hidden /></button>
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="text-meta text-faint">{t('settings.noRecipients')}</p>}
+            {admin ? <EmailChannelCheck button={newChannel.button(t('settings.setupChannel'))} /> : <p className="text-meta text-faint">{t('settings.channelByAdmin')}</p>}
+          </SettingsGroup>
+
+          <SettingsGroup id="rep-content" title={t('settings.content')} description={t('settings.contentDescription')}>
+            <Field label={t('settings.name')} htmlFor="rep-name" error={shownNameErr || undefined}>
+              <Input id="rep-name" value={f.name} maxLength={80} disabled={!admin} aria-invalid={shownNameErr ? true : undefined} className="max-w-lg"
+                onChange={(e) => { setF((p) => ({ ...p, name: e.target.value })); setNameErr(''); save.reset() }} />
+            </Field>
+            <div className="grid max-w-xs gap-4">
               <Field label={t('settings.period')} htmlFor="rep-period" hint={follows ? t('settings.periodFollows') : undefined}>
                 <Select id="rep-period" value={follows ?? f.options.period} disabled={!admin || !!follows} title={follows ? undefined : reason} onChange={(e) => opt('period', e.target.value as ReportOptions['period'])}>
                   {PERIODS.map((p) => <option key={p} value={p}>{t(`settings.periods.${p}`)}</option>)}
                 </Select>
               </Field>
-              <Field label={t('settings.grouping')} htmlFor="rep-grouping">
-                <Select id="rep-grouping" value={f.options.grouping} disabled={!admin} title={reason} onChange={(e) => opt('grouping', e.target.value as ReportOptions['grouping'])}>
-                  {(['device', 'cve'] as const).map((g) => <option key={g} value={g}>{t(`settings.groupings.${g}`)}</option>)}
-                </Select>
-              </Field>
             </div>
-            <div className="grid gap-3">
-              <Toggle id="rep-not-added" label={t('settings.notAdded')} info={t('settings.notAddedHint')} checked={f.options.include_not_added} disabled={!admin} onChange={(v) => opt('include_not_added', v)} />
-              <Toggle id="rep-not-relevant" label={t('settings.notRelevant')} info={t('settings.notRelevantHint')} checked={f.options.include_not_relevant} disabled={!admin} onChange={(v) => opt('include_not_relevant', v)} />
-              <Toggle id="rep-charts" label={t('settings.charts')} checked={f.options.charts} disabled={!admin} onChange={(v) => opt('charts', v)} />
-            </div>
+          </SettingsGroup>
+
+          <SettingsGroup id="rep-sections" title={t('settings.sections')} description={t('settings.sectionsHint')}>
             <fieldset className="grid gap-2" aria-describedby={shownSecErr ? 'rep-sections-error' : undefined}>
-              <legend className="mb-1 text-sm font-medium">{t('settings.sections')} <span className="font-normal text-muted">{t('settings.sectionsHint')}</span></legend>
-              <div className="grid gap-2 sm:grid-cols-2">
+              <legend className="sr-only">{t('settings.sections')}</legend>
+              <div className="grid gap-2.5 sm:grid-flow-col sm:grid-cols-2 sm:grid-rows-4">
                 {SECTIONS.map((k) => (
                   <div key={k} className="flex items-center gap-2">
                     <Checkbox id={`rep-sec-${k}`} checked={f.options.sections[k]} disabled={!admin} onCheckedChange={(v) => sec(k, v === true)} />
-                    <Label htmlFor={`rep-sec-${k}`}>{t(`sr.section.${k}`)}</Label>
+                    <Label htmlFor={`rep-sec-${k}`} className="font-normal">{t(`sr.section.${k}`)}</Label>
                   </div>
                 ))}
               </div>
               {shownSecErr ? <p id="rep-sections-error" role="alert" className="text-meta text-danger">{shownSecErr}</p> : null}
             </fieldset>
-          </div>
-        </Section>
+          </SettingsGroup>
 
-        <Section id="rep-recipients" title={t('settings.recipients')}>
-          <div className="grid gap-4">
-            <div className="grid gap-2">
-              <Field label={t('settings.addRecipient')} htmlFor="rep-email" hint={t('settings.recipientsHint')} error={emailErr || savedEmailErr || undefined}>
-                <div className="flex gap-2">
-                  <Input id="rep-email" type="email" value={email} placeholder="name@company.com" disabled={!admin}
-                    aria-invalid={emailErr || savedEmailErr ? true : undefined} aria-describedby={emailErr || savedEmailErr ? 'rep-email-error' : 'rep-email-hint'}
-                    onChange={(e) => { setEmail(e.target.value); setEmailErr('') }} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add() } }} />
-                  <Button onClick={add} disabled={!admin || email.trim() === ''} title={reason}>{t('settings.add')}</Button>
-                </div>
-              </Field>
-              {f.recipients.length ? (
-                <ul className="flex flex-wrap gap-2" aria-label={t('settings.list')}>
-                  {f.recipients.map((e) => (
-                    <li key={e} className="inline-flex items-center gap-1 rounded-sm border border-rule bg-surface py-0.5 pl-2 pr-1 text-sm">{e}
-                      <button type="button" disabled={!admin} aria-label={t('settings.remove', { email: e })} className="rounded-sm p-1 text-muted hover:bg-sunken hover:text-ink disabled:opacity-50"
-                        onClick={() => { setF((p) => ({ ...p, recipients: p.recipients.filter((x) => x !== e) })); save.reset() }}><X className="size-3.5" aria-hidden /></button>
-                    </li>
-                  ))}
-                </ul>
-              ) : <p className="text-sm text-muted">{t('settings.noRecipients')}</p>}
-            </div>
-            {admin ? <EmailChannelCheck button={newChannel.button(t('settings.setupChannel'))} /> : <p className="text-meta text-muted">{t('settings.channelByAdmin')}</p>}
-          </div>
-        </Section>
+          <SettingsGroup id="rep-include" title={t('settings.include')} description={t('settings.includeDescription')}>
+            <Toggle id="rep-not-added" label={t('settings.notAdded')} info={t('settings.notAddedHint')} checked={f.options.include_not_added} disabled={!admin} onChange={(v) => opt('include_not_added', v)} />
+            <Toggle id="rep-not-relevant" label={t('settings.notRelevant')} info={t('settings.notRelevantHint')} checked={f.options.include_not_relevant} disabled={!admin} onChange={(v) => opt('include_not_relevant', v)} />
+            <Toggle id="rep-charts" label={t('settings.charts')} checked={f.options.charts} disabled={!admin} onChange={(v) => opt('charts', v)} />
+          </SettingsGroup>
+        </SettingsGroups>
 
         {fieldShown ? null : <ActionError error={save.error} />}
-        <div className="flex flex-wrap items-center gap-3">
-          <Button type="submit" variant="primary" disabled={!admin || !dirty} busy={save.isPending} busyLabel={t('common:busy.saving')} title={reason}>{t('common:save')}</Button>
-          {dirty ? <span role="status" className="text-meta text-warn">{t('settings.unsaved')}</span> : null}
-        </div>
+        <SaveBar dirty={dirty} status={dirty ? <span className="text-warn">{t('settings.unsaved')}</span> : null}
+          actions={<>
+            {dirty ? <Button onClick={() => { setF(input(def)); setEmail(''); setEmailErr(''); setNameErr(''); setSecErr(''); save.reset() }}>{t('settings.discard')}</Button> : null}
+            <Button type="submit" variant="primary" disabled={!admin || !dirty} busy={save.isPending} busyLabel={t('common:busy.saving')} title={reason}>{t('common:save')}</Button>
+          </>} />
       </form>
       {/* outside the form: the channel form's submit must not bubble (through the portal) into this one */}
       {newChannel.dialogs}

@@ -97,7 +97,7 @@ func unavailable(c catRow, cs conns) string {
 	case !ok:
 		return "No connection is chosen for this action."
 	case !conn.Enabled:
-		return "The connection " + conn.Name + " is turned off in Settings, AI assistant."
+		return "The connection " + conn.Name + " is turned off in Settings, AI."
 	case conn.ReadOnly:
 		return conn.Name + ": " + readOnlyText + "."
 	case c.Tool != "" && !isMCP(conn.Kind):
@@ -188,7 +188,7 @@ func checkCatalog(in CatalogInput, cs conns) (catRow, error) {
 	}
 	conn, ok := cs.get(in.ConnectionID)
 	if !ok {
-		return bad("Choose one of your connections (Settings, AI assistant).")
+		return bad("Choose one of your connections (Settings, AI).")
 	}
 	if conn.ReadOnly {
 		return catRow{}, fail(http.StatusConflict, "read_only", conn.Name+": "+readOnlyText+".")

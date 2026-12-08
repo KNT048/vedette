@@ -24,7 +24,7 @@ function ResultCell({ r }: { r: RescanEvent }) {
     return <Chip tone={tone.pick_only} className={wrap}><Trans t={t} i18nKey="auto.result.pick_only" count={r.devices.length} components={{ nav: <Link to="/devices" className={linkClass} /> }} /></Chip>
   }
   if (r.result === 'stopped') {
-    const link = r.run_id ? <Link to={runHref(r.run_id, 'settings')} className={linkClass} /> : <span />
+    const link = r.run_id ? <Link to={runHref(r.run_id, 'scans')} className={linkClass} /> : <span />
     return <Chip tone={tone.stopped} className={wrap}><Trans t={t} i18nKey="auto.result.stopped" components={{ nav: link }} /></Chip>
   }
   return <Chip tone={tone[r.result]} className={wrap}>{t(`auto.result.${r.result}`)}</Chip>

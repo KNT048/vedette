@@ -1,7 +1,7 @@
 // Inventory QA (S-INV-1..4) as a real user, English-only UI.
 // Run: pnpm exec playwright test -c playwright.qa.config.ts e2e/qa/inventory.spec.ts --workers=1
 import { expect, test, type Page } from '@playwright/test'
-import { collectErrors, expectAccessible, shot } from '../helpers'
+import { collectErrors, expectAccessible, shot, finishSetup } from '../helpers'
 import { DIACRITICS, sampleStart } from './clean'
 
 const DB = 'vedette-mock-db-v4'
@@ -60,7 +60,7 @@ async function cleanInstall(page: Page, lan: string) {
   await page.getByRole('button', { name: 'Continue' }).click()
   await page.getByLabel('Setup code', { exact: true }).fill('setup-code-demo') // The code the mock accepts
   await page.getByLabel('Organization name', { exact: true }).fill('Test Company')
-  await page.getByLabel('Administrator name', { exact: true }).fill('Alex Admin')
+  await page.getByLabel('Admin name', { exact: true }).fill('Alex Admin')
   await page.getByLabel('Sign-in email', { exact: true }).fill('admin@testco.example')
   await page.getByLabel('Password', { exact: true }).fill('a-very-long-password-123')
   await page.getByLabel('Repeat password', { exact: true }).fill('a-very-long-password-123')
@@ -70,7 +70,7 @@ async function cleanInstall(page: Page, lan: string) {
 }
 async function finishWizard(page: Page) {
   await page.getByRole('radio', { name: /Small business/ }).or(page.getByRole('radio').first()).first().click()
-  await page.getByRole('button', { name: 'Finish setup' }).click()
+  await finishSetup(page)
   await expect(page).not.toHaveURL(/\/setup/) // the wizard saves the scope before it leaves this page
   await expect(h1(page)).toBeVisible()
 }

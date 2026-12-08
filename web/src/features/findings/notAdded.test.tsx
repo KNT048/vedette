@@ -12,14 +12,15 @@ function unapprovedDevice() {
   return f
 }
 
-describe('findings of a device that is not added yet', () => {
+describe('findings of a device that is not added', () => {
 
-  it('the finding page says "Device not added yet" once, with Add device and Ignore', async () => {
+  it('the finding page says "Not added" once, in its device section, with Add device and Ignore', async () => {
     const f = unapprovedDevice()
     renderApp(`/findings/${f.id}`)
     expect(await screen.findByText(/Nobody approved this device yet/, undefined, T)).toBeInTheDocument()
-    expect(screen.getAllByText('Device not added yet')).toHaveLength(1)
+    expect(screen.getAllByText(/Nobody approved this device yet/)).toHaveLength(1)
     expect(screen.getByRole('button', { name: /^Add device/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Ignore/ })).toBeInTheDocument()
   })
 
 })

@@ -109,7 +109,8 @@ test.describe('connections: the pinned key and the moved tab', () => {
     await page.goto('/settings/connections')
     const card = page.getByRole('article', { name: /File server/ })
     await expect(card.getByText(/Pinned host key/)).toBeVisible()
-    await card.getByRole('button', { name: /^Edit / }).click()
+    await card.getByRole('button', { name: /^More actions for / }).click() // Edit is in the connection's row menu
+    await page.getByRole('menuitem', { name: 'Edit' }).click()
     const dlg = page.getByRole('dialog')
     await expect(dlg.getByRole('group', { name: 'Pinned key' })).toContainText('ssh-ed25519 SHA256:')
     await expect(dlg.locator('#cn-username')).toHaveValue('vedette-ro')

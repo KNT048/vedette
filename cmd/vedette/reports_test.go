@@ -175,7 +175,7 @@ func TestWiringReportMailCarriesTheReport(t *testing.T) {
 	for _, typ := range []string{"text/plain", "text/html"} {
 		body := parts[typ]
 		for _, want := range []string{"Summary", "Handled this period", "Still open", "New this period", "External exposure", "Detections", "Coverage",
-			"CVE-2026-4001", "Exploited in the wild: CISA KEV (", "Not confirmed yet: based on a version someone entered", link} {
+			"CVE-2026-4001", "Exploited: CISA KEV (", "Unconfirmed · entered version", link} {
 			if !strings.Contains(body, want) {
 				t.Errorf("%s part: %q missing", typ, want)
 			}
@@ -206,11 +206,11 @@ func TestReportVerificationLineIsTheScreensWording(t *testing.T) {
 		v    reports.Verification
 		want string
 	}{
-		{reports.Verification{Verified: "no"}, "Not confirmed yet: based on a scan banner"},
-		{reports.Verification{Verified: "no", Basis: "something_new"}, "Not confirmed yet: based on a scan banner"},
-		{reports.Verification{Verified: "no", Basis: "statement"}, "Not confirmed yet: based on a version someone entered"},
-		{reports.Verification{Verified: "person", By: &by}, "Confirmed by ana@example.com"},
-		{reports.Verification{Verified: "scan"}, "Confirmed by a safe check"},
+		{reports.Verification{Verified: "no"}, "Unconfirmed · network banner"},
+		{reports.Verification{Verified: "no", Basis: "something_new"}, "Unconfirmed · network banner"},
+		{reports.Verification{Verified: "no", Basis: "statement"}, "Unconfirmed · entered version"},
+		{reports.Verification{Verified: "person", By: &by}, "Confirmed · by ana@example.com"},
+		{reports.Verification{Verified: "scan"}, "Confirmed · safe check"},
 	} {
 		if got := reportVerification(c.v); got != c.want {
 			t.Errorf("reportVerification(%+v) = %q, want %q", c.v, got, c.want)

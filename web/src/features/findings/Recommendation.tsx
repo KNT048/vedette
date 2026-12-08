@@ -159,7 +159,7 @@ function Guide({ finding, g }: { finding: FindingDetail; g: FirewallGuide }) {
   )
 }
 
-/** A pack writes a network rule when one of its firewall guides has a command to paste; a pack for a local flaw writes none. */
+/** A pack writes a network rule when one of its firewall guides has a command to paste; a pack for a local vulnerability writes none. */
 const hasNetworkRule = (guides: FirewallGuide[]) => guides.some((g) => g.steps.length > 0 || (g.alternative?.steps.length ?? 0) > 0)
 
 /** The pack's firewall step: the tab of the firewall in front of the device (the one rule of firewall.tsx), the others a click away. */
@@ -169,7 +169,7 @@ function Firewall({ finding }: { finding: FindingDetail }) {
   const w = useWalls(finding)
   const [picked, setPicked] = useState<FirewallVendor | null>(null) // null: follow the firewall chosen above
   if (!hasNetworkRule(guides)) {
-    // a local flaw: no rule helps, whichever firewall it is; the pack says why and what helps instead
+    // a local vulnerability: no rule helps, whichever firewall it is; the pack says why and what helps instead
     const g = guides[0]
     return (
       <div className="grid gap-3" data-testid="no-firewall-rule">
@@ -266,7 +266,7 @@ export function PackView({ finding, fix }: { finding: FindingDetail; fix?: React
 }
 
 /**
- * "Ask my AI": four short answers in a fixed order, each under its own heading with the links it rests on. The headings are the
+ * "Ask AI": four short answers in a fixed order, each under its own heading with the links it rests on. The headings are the
  * page's, never the AI's; an answer the AI left out is not shown (no paragraph about why something is absent).
  */
 export function AiAnswers({ answers }: { answers: AiAnswer[] }) {
@@ -307,7 +307,7 @@ export function AiOutput({ r }: { r: AiResult }) {
       )}
       {/* M2-2: the config blocks to paste, each copyable, with what it is based on and its side effect */}
       {r.configs?.length ? <div className="grid gap-2"><p className="text-sm font-medium">{t('ai.configsTitle')}</p><Steps steps={r.configs} caution={t('ai.configCaution')} /></div> : null}
-      {/* #897 r1 H1: when no configuration helps (a local flaw, no open port serves it), the AI says why instead of inventing rules */}
+      {/* #897 r1 H1: when no configuration helps (a local vulnerability, no open port serves it), the AI says why instead of inventing rules */}
       {r.no_config_reason && !r.answers?.length ? <div className="grid gap-1"><p className="text-sm font-medium">{t(r.configs?.length ? 'ai.noteTitle' : 'ai.noConfigTitle')}</p><p>{r.no_config_reason}</p></div> : null}
       {r.shortened ? <InfoLine className="text-meta text-muted" info={t('ai.shortened')}>{t('ai.shortenedLine')}</InfoLine> : null}
     </AiBlock>
@@ -330,7 +330,7 @@ export function AskAi({ finding, skill, result, label, hint }: { finding: Findin
         </Button>
         <p id={`ai-hint-${skill}`} className="max-w-xl text-meta text-muted">
           {!ready
-            // docs/UI.md §0: the exact place: the profiles of Settings › AI assistant, or Settings › Modules while the module is off
+            // docs/UI.md §0: the exact place: the profiles of Settings › AI, or Settings › Modules while the module is off
             ? <>{t('ai.unavailable')} <Link to={aiOn ? '/settings/ai#ai-profiles' : '/settings/modules'} className="text-accent underline underline-offset-4">{t(aiOn ? 'ai.openSettings' : 'ai.openModules')}</Link></>
             : !can ? t('common:needRole', { role: t('common:role.operator') }) : (hint ?? t('ai.privacy'))}
         </p>
@@ -347,7 +347,7 @@ export function AskAi({ finding, skill, result, label, hint }: { finding: Findin
 /**
  * What the box knows about the version now, and how a new version reaches Vedette, for the steps of a finding without a pack. M2-3: a
  * version the box has (any source: agent, SNMP, LLDP, a scan, a person) is said, never asked for, and `verify` names how the new version
- * reaches Vedette. M2-5: the controls named are the page's own ("Mark as handled", then Patched or False positive; "I updated
+ * reaches Vedette. M2-5: the controls named are the page's own ("Close", then Patched or False positive; "I updated
  * <software>" for a typed row, "I updated it" otherwise). `agentGone`: no agent reports the device now (agentNow), so an agent's version
  * is its last list and no new one arrives by itself.
  */

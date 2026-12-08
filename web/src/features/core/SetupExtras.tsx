@@ -4,7 +4,7 @@ import { Plus } from 'lucide-react'
 import { Card } from '@/components/common/Card'
 import { InfoTip } from '@/components/common/InfoTip'
 import { ListRow, RowList } from '@/components/common/ListParts'
-import { Chip } from '@/components/common/StatusChip'
+import { StateDot } from '@/components/common/StateDot'
 import { Button } from '@/components/ui/button'
 import { useModuleEnabled, useModules } from '@/lib/modules'
 import { useFeedSources } from '@/features/feeds/api'
@@ -41,7 +41,7 @@ export function SetupExtras({ onDone }: { onDone: () => void }) {
   const keyDone = !!vulncheck?.auth.secret_last4
   const aiDone = profiles.length > 0
   const channelDone = channels.some((c) => c.configured && c.enabled)
-  const added = <Chip tone="ok">{t('setup.extras.added')}</Chip>
+  const added = <StateDot tone="ok">{t('setup.extras.added')}</StateDot>
   const rows = [
     // the feed list did not load: say so on the row instead of leaving the key out unseen
     feedsOn && feeds.isError ? (

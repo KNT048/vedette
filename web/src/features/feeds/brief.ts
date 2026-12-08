@@ -139,3 +139,26 @@ export function briefSentence(t: TFunction<'feeds'>, b: CveBrief, known?: string
   const urgency = status === 'exploited' ? t('brief.status.exploited') : status === 'public_exploit' ? t('brief.status.public_exploit') : ''
   return t('brief.sentence', { product, weakness, how, urgency })
 }
+
+const CODE_HOSTS = /^(github\.com|gitlab\.com|bitbucket\.org)$/
+const GENERIC = /^(index|view|show|detail|details|advisory|advisories|content|article|page|cverecord|-)(\.\w+)?$/i
+const cut = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s)
+const decode = (s: string) => { try { return decodeURIComponent(s) } catch { return s } }
+
+/**
+ * A reference as people read it: the site and the last useful part of the address, "support.broadcom.com › 25390",
+ * "github.com › nginx/nginx › GHSA-…", "cisa.gov › known-exploited-vulnerabilities-catalog" (cut), never the 100-character URL. A
+ * project on a code-hosting site keeps its owner and name (whose advisory it is matters). The full address is the link's hover text.
+ */
+export function refLabel(url: string): string {
+  let u: URL
+  try { u = new URL(url) } catch { return cut(url, 60) }
+  const host = u.hostname.replace(/^www\./, '')
+  const segs = u.pathname.split('/').filter(Boolean).map(decode)
+  let tail = CODE_HOSTS.test(host) && segs.length >= 2
+    ? [`${segs[0]}/${segs[1]}`, segs.length > 2 ? cut(segs.at(-1)!, 32) : ''].filter(Boolean).join(' › ')
+    : segs.at(-1) ?? ''
+  if ((!tail || GENERIC.test(tail)) && u.search) tail = [...u.searchParams.values()].find(Boolean) ?? tail
+  tail = tail.replace(/\.(html?|php|aspx?|jsp)$/i, '')
+  return tail ? `${host} › ${cut(tail, 48)}` : host
+}

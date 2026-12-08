@@ -1,8 +1,8 @@
 import { Sparkles } from 'lucide-react'
 
 /**
- * The one mark of an action that spends the customer's AI tokens (a call to their own AI profile): a sparkle before the label. A
- * <Button ai> draws it and puts "Uses AI tokens from your AI profile" in its title, which a screen reader reads as the button's
+ * The one mark of an action that spends the customer's AI tokens (a call to their own AI model): a sparkle before the label. A
+ * <Button ai> draws it and puts "Uses AI tokens from your AI model" in its title, which a screen reader reads as the button's
  * description: its name and its text stay its label. Words never name money: the provider bills the customer, Vedette does not.
  * Guard: src/test/aiCostGuard.test.ts.
  */

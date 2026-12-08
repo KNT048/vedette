@@ -1,0 +1,124 @@
+// The CVE brief as sections, the same on the CVE page and on a finding (page or drawer): what to do (the fixed releases first), the
+// exploit evidence with its sources and dates, the description and the references under short, readable labels. Each reads the brief
+// only (GET /feeds/cve/{id}); the page around it adds what it knows (a device, its version).
+import type { ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Card } from '@/components/common/Card'
+import { DrawerSection } from '@/components/common/Drawer'
+import { Section } from '@/components/common/PageHeader'
+import { TextLink } from '@/components/common/TextLink'
+import { UrgencyGlyph } from '@/components/common/status'
+import { fmtDate } from '@/lib/format'
+import { OPEN_FINDING_STATUSES } from '@/lib/statusCodes'
+import { briefReasons, briefSources, fixLink, fixRows } from './brief'
+import { AffectedAll, BriefFacts, BriefRemedy, BriefSources, FixTable, type FixMark } from './BriefParts'
+import { whenOf } from './when'
+import type { CveBrief } from './types'
+
+/** A part of the brief: a page section (h2) or, in a drawer, the drawer's quiet heading. */
+function Part({ id, title, variant, children }: { id: string; title: string; variant: 'page' | 'drawer'; children: ReactNode }) {
+  return variant === 'drawer' ? <DrawerSection title={title}>{children}</DrawerSection> : <Section id={id} title={title}>{children}</Section>
+}
+
+/** One of the reader's devices with the CVE open: the device, the fix in words ("Update Thunderbird 115.9.0 → 115.16.1"), its finding. */
+export type YourFix = { id: string; device: string; fix: string }
+
+/** What to do: install a fixed release, the vendor's solution or the workaround, and what each exploited list asks with its date.
+ *  With `yours` (the reader's devices that have the CVE open) the step leads with their own fix, each opening its finding, and the
+ *  full table of fixed releases folds in with every affected version; without, the table of fixed releases per train leads. */
+export function BriefTodo({ b, mark, known, yours = [] }: { b: CveBrief; mark?: FixMark | null; known?: string | null; yours?: YourFix[] }) {
+  const { t } = useTranslation('feeds')
+  const advisory = fixLink(b)
+  const product = b.display ?? b.products[0] ?? known ?? t('brief.theProduct')
+  const rows = fixRows(b).length > 0
+  const own = yours.length > 0
+  return (
+    <ol className="grid max-w-[80ch] list-decimal gap-2.5 pl-5 text-sm marker:text-faint">
+      <li className="pl-1">
+        <div className="grid gap-2.5">
+          <p>
+            {own ? t('brief.todo.yoursLead', { count: yours.length }) : rows ? t('brief.todo.install') : advisory ? t('brief.todo.fix') : t('brief.todo.search', { product, cve: b.cve })}
+            {advisory ? <>{' '}<TextLink href={advisory} title={advisory}>{t('brief.advisory')}</TextLink></> : null}
+          </p>
+          {own ? (
+            <ul className="grid overflow-hidden rounded-lg border border-accent/30 bg-accent-soft [&>li+li]:border-t [&>li+li]:border-accent/20">
+              {yours.map((y) => (
+                <li key={y.id} className="flex flex-wrap items-baseline gap-x-2 px-3.5 py-2">
+                  <span className="font-medium text-ink">{t('brief.todo.yours', { device: y.device })}</span>
+                  <TextLink to={`/findings/${encodeURIComponent(y.id)}`}>{y.fix}</TextLink>
+                </li>
+              ))}
+            </ul>
+          ) : rows ? <FixTable b={b} mark={mark} /> : advisory ? null : <p className="text-meta text-faint">{t('brief.affected.noFix')}</p>}
+          <AffectedAll b={b} fixes={own && rows ? <FixTable b={b} mark={mark} /> : undefined} />
+        </div>
+      </li>
+      <BriefRemedy b={b} />
+      {b.lists.map((l) => (
+        <li key={l.source} className="pl-1"><span className="font-medium">{t('brief.todo.required', { source: l.source_name })}</span> <span lang="en">{l.required_action}</span>{l.due_date ? ` ${t('brief.todo.due', { date: fmtDate(l.due_date) })}` : ''}</li>
+      ))}
+    </ol>
+  )
+}
+
+/** Why the CVE is urgent: each list or source that says it is exploited or that exploit code is public, with its date (relative
+ *  while recent) and its link; a plain line when no source says either. (The list's due date is in What to do.) */
+export function BriefEvidence({ b }: { b: CveBrief }) {
+  const { t } = useTranslation('feeds')
+  const reasons = briefReasons(b)
+  if (!reasons.length) return <p className="text-sm text-muted">{t('brief.evidence.none')}</p>
+  return (
+    <ul className="grid overflow-hidden rounded-lg border border-rule bg-surface text-sm [&>li+li]:border-t [&>li+li]:border-rule">
+      {reasons.map((r) => {
+        const status = OPEN_FINDING_STATUSES[r.layer - 1]!
+        const w = whenOf(r.date)
+        return (
+          <li key={`${r.source}-${r.layer}`} className="flex flex-wrap items-center gap-x-2.5 gap-y-1 px-3.5 py-2.5">
+            <UrgencyGlyph status={status} />
+            <span className="min-w-0 font-medium text-ink">{r.url ? <TextLink href={r.url} title={r.url}>{r.name}</TextLink> : r.name}</span>
+            <span className="text-muted">{t(`brief.evidence.${r.layer === 2 ? 'exploited' : 'public'}`)}</span>
+            {r.detail ? <span className="text-faint">{r.detail}</span> : null}
+            <span className="ml-auto flex items-center gap-2.5 text-meta tabular-nums text-faint">
+              <time dateTime={r.date}>{w.recent ? w.text : t('brief.evidence.since', { date: w.text })}</time>
+            </span>
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+
+/** The record's own words: the CNA's title, then NVD's (else the CNA's, else the list's) description. */
+export function BriefDescription({ b }: { b: CveBrief }) {
+  const text = b.description || b.lists[0]?.description
+  if (!text && !b.title) return null
+  return (
+    <div className="grid max-w-[80ch] gap-1.5">
+      {b.title ? <p lang="en" className="text-sm font-medium text-ink">{b.title}</p> : null}
+      {text ? <p lang="en" className="text-sm leading-relaxed text-muted">{text}</p> : null}
+    </div>
+  )
+}
+
+/**
+ * The brief's sections in their order: What to do, Exploit evidence, Description, References (and, in a drawer, the facts). The
+ * CVE page draws them as page sections; a finding's drawer as drawer sections (`variant="drawer"`). `todo={false}` leaves out
+ * What to do for a page that says it with the device's own version; `mark` marks the device's own row in the fixed releases;
+ * `known` names the product when the brief does not; `yours` leads What to do with the reader's own devices and their fix.
+ */
+export function CveBriefSections({ b, variant = 'page', todo = true, facts = false, mark, known, yours }: {
+  b: CveBrief; variant?: 'page' | 'drawer'; todo?: boolean; facts?: boolean; mark?: FixMark | null; known?: string | null; yours?: YourFix[]
+}) {
+  const { t } = useTranslation('feeds')
+  const refs = briefSources(b).length > 0
+  const described = !!(b.description || b.title || b.lists[0]?.description)
+  return (
+    <>
+      {todo ? <Part id="todo" title={t('brief.todo.title')} variant={variant}><BriefTodo b={b} mark={mark} known={known} yours={yours} /></Part> : null}
+      <Part id="evidence" title={t('brief.evidence.title')} variant={variant}><BriefEvidence b={b} /></Part>
+      {described ? <Part id="description" title={t('cve.description')} variant={variant}><BriefDescription b={b} /></Part> : null}
+      {refs ? <Part id="sources" title={t('brief.sources')} variant={variant}><BriefSources b={b} /></Part> : null}
+      {facts ? <Part id="facts" title={t('cve.facts')} variant={variant}>{variant === 'drawer' ? <BriefFacts b={b} product /> : <Card><BriefFacts b={b} product /></Card>}</Part> : null}
+    </>
+  )
+}

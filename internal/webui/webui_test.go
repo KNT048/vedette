@@ -263,7 +263,7 @@ func TestCSPShape(t *testing.T) {
 	t.Parallel()
 	rec := do(t, distFS(), http.MethodGet, "/")
 	csp := rec.Header().Get("Content-Security-Policy")
-	for _, need := range []string{"style-src 'self' 'unsafe-inline'", "form-action 'self'", "font-src 'self' data:", "default-src 'self'"} {
+	for _, need := range []string{"style-src 'self' 'unsafe-inline'", "form-action 'self'", "font-src 'self' data:", "img-src 'self' data:", "default-src 'self'"} {
 		if !strings.Contains(csp, need) {
 			t.Errorf("CSP %q lacks %s", csp, need)
 		}

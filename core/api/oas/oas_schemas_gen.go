@@ -18467,6 +18467,117 @@ func (s *CoreGetCoreSetupRestoreOKStatus) UnmarshalText(data []byte) error {
 	}
 }
 
+// Health basics of the box that every role may read: times, a yes/no and byte counts only.
+type CoreGetCoreStatusOK struct {
+	// The filesystem of the box's data directory; null when it cannot be read.
+	Disk OptNilCoreGetCoreStatusOKDisk `json:"disk"`
+	// The last pass that matched the devices' software against the vulnerability catalogue; null when the
+	// findings module is off or no pass has run.
+	Match OptNilCoreGetCoreStatusOKMatch `json:"match"`
+	// The newest scheduled backup run that ended; null when none has ended (no schedule, or a
+	// container-only install).
+	ScheduledBackup OptNilCoreGetCoreStatusOKScheduledBackup `json:"scheduled_backup"`
+}
+
+// GetDisk returns the value of Disk.
+func (s *CoreGetCoreStatusOK) GetDisk() OptNilCoreGetCoreStatusOKDisk {
+	return s.Disk
+}
+
+// GetMatch returns the value of Match.
+func (s *CoreGetCoreStatusOK) GetMatch() OptNilCoreGetCoreStatusOKMatch {
+	return s.Match
+}
+
+// GetScheduledBackup returns the value of ScheduledBackup.
+func (s *CoreGetCoreStatusOK) GetScheduledBackup() OptNilCoreGetCoreStatusOKScheduledBackup {
+	return s.ScheduledBackup
+}
+
+// SetDisk sets the value of Disk.
+func (s *CoreGetCoreStatusOK) SetDisk(val OptNilCoreGetCoreStatusOKDisk) {
+	s.Disk = val
+}
+
+// SetMatch sets the value of Match.
+func (s *CoreGetCoreStatusOK) SetMatch(val OptNilCoreGetCoreStatusOKMatch) {
+	s.Match = val
+}
+
+// SetScheduledBackup sets the value of ScheduledBackup.
+func (s *CoreGetCoreStatusOK) SetScheduledBackup(val OptNilCoreGetCoreStatusOKScheduledBackup) {
+	s.ScheduledBackup = val
+}
+
+type CoreGetCoreStatusOKDisk struct {
+	// Space left for the box's data, in bytes.
+	FreeBytes int `json:"free_bytes"`
+	// Size of the filesystem that holds the box's data, in bytes.
+	TotalBytes int `json:"total_bytes"`
+}
+
+// GetFreeBytes returns the value of FreeBytes.
+func (s *CoreGetCoreStatusOKDisk) GetFreeBytes() int {
+	return s.FreeBytes
+}
+
+// GetTotalBytes returns the value of TotalBytes.
+func (s *CoreGetCoreStatusOKDisk) GetTotalBytes() int {
+	return s.TotalBytes
+}
+
+// SetFreeBytes sets the value of FreeBytes.
+func (s *CoreGetCoreStatusOKDisk) SetFreeBytes(val int) {
+	s.FreeBytes = val
+}
+
+// SetTotalBytes sets the value of TotalBytes.
+func (s *CoreGetCoreStatusOKDisk) SetTotalBytes(val int) {
+	s.TotalBytes = val
+}
+
+type CoreGetCoreStatusOKMatch struct {
+	// When the last match pass ran.
+	LastAt time.Time `json:"last_at"`
+}
+
+// GetLastAt returns the value of LastAt.
+func (s *CoreGetCoreStatusOKMatch) GetLastAt() time.Time {
+	return s.LastAt
+}
+
+// SetLastAt sets the value of LastAt.
+func (s *CoreGetCoreStatusOKMatch) SetLastAt(val time.Time) {
+	s.LastAt = val
+}
+
+type CoreGetCoreStatusOKScheduledBackup struct {
+	// When the newest scheduled backup that ended (made or failed) ended.
+	LastAt time.Time `json:"last_at"`
+	// True: that backup was made; false: it failed (its run on the Runs tab says why).
+	Ok bool `json:"ok"`
+}
+
+// GetLastAt returns the value of LastAt.
+func (s *CoreGetCoreStatusOKScheduledBackup) GetLastAt() time.Time {
+	return s.LastAt
+}
+
+// GetOk returns the value of Ok.
+func (s *CoreGetCoreStatusOKScheduledBackup) GetOk() bool {
+	return s.Ok
+}
+
+// SetLastAt sets the value of LastAt.
+func (s *CoreGetCoreStatusOKScheduledBackup) SetLastAt(val time.Time) {
+	s.LastAt = val
+}
+
+// SetOk sets the value of Ok.
+func (s *CoreGetCoreStatusOKScheduledBackup) SetOk(val bool) {
+	s.Ok = val
+}
+
 type CoreGetCoreTermsOK struct {
 	// Null on a box set up before the terms step existed, or restored from such a backup and not yet
 	// settled.
@@ -215107,6 +215218,210 @@ func (o OptLogsGetLogsBadConnectionsSort) Get() (v LogsGetLogsBadConnectionsSort
 
 // Or returns value if set, or given parameter if does not.
 func (o OptLogsGetLogsBadConnectionsSort) Or(d LogsGetLogsBadConnectionsSort) LogsGetLogsBadConnectionsSort {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptNilCoreGetCoreStatusOKDisk returns new OptNilCoreGetCoreStatusOKDisk with value set to v.
+func NewOptNilCoreGetCoreStatusOKDisk(v CoreGetCoreStatusOKDisk) OptNilCoreGetCoreStatusOKDisk {
+	return OptNilCoreGetCoreStatusOKDisk{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptNilCoreGetCoreStatusOKDisk is optional nullable CoreGetCoreStatusOKDisk.
+type OptNilCoreGetCoreStatusOKDisk struct {
+	Value CoreGetCoreStatusOKDisk
+	Set   bool
+	Null  bool
+}
+
+// IsSet returns true if OptNilCoreGetCoreStatusOKDisk was set.
+func (o OptNilCoreGetCoreStatusOKDisk) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptNilCoreGetCoreStatusOKDisk) Reset() {
+	var v CoreGetCoreStatusOKDisk
+	o.Value = v
+	o.Set = false
+	o.Null = false
+}
+
+// SetTo sets value to v.
+func (o *OptNilCoreGetCoreStatusOKDisk) SetTo(v CoreGetCoreStatusOKDisk) {
+	o.Set = true
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o OptNilCoreGetCoreStatusOKDisk) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *OptNilCoreGetCoreStatusOKDisk) SetToNull() {
+	o.Set = true
+	o.Null = true
+	var v CoreGetCoreStatusOKDisk
+	o.Value = v
+}
+
+// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
+func (o OptNilCoreGetCoreStatusOKDisk) IsEmpty() bool {
+	return !o.Set && !o.Null
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptNilCoreGetCoreStatusOKDisk) Get() (v CoreGetCoreStatusOKDisk, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptNilCoreGetCoreStatusOKDisk) Or(d CoreGetCoreStatusOKDisk) CoreGetCoreStatusOKDisk {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptNilCoreGetCoreStatusOKMatch returns new OptNilCoreGetCoreStatusOKMatch with value set to v.
+func NewOptNilCoreGetCoreStatusOKMatch(v CoreGetCoreStatusOKMatch) OptNilCoreGetCoreStatusOKMatch {
+	return OptNilCoreGetCoreStatusOKMatch{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptNilCoreGetCoreStatusOKMatch is optional nullable CoreGetCoreStatusOKMatch.
+type OptNilCoreGetCoreStatusOKMatch struct {
+	Value CoreGetCoreStatusOKMatch
+	Set   bool
+	Null  bool
+}
+
+// IsSet returns true if OptNilCoreGetCoreStatusOKMatch was set.
+func (o OptNilCoreGetCoreStatusOKMatch) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptNilCoreGetCoreStatusOKMatch) Reset() {
+	var v CoreGetCoreStatusOKMatch
+	o.Value = v
+	o.Set = false
+	o.Null = false
+}
+
+// SetTo sets value to v.
+func (o *OptNilCoreGetCoreStatusOKMatch) SetTo(v CoreGetCoreStatusOKMatch) {
+	o.Set = true
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o OptNilCoreGetCoreStatusOKMatch) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *OptNilCoreGetCoreStatusOKMatch) SetToNull() {
+	o.Set = true
+	o.Null = true
+	var v CoreGetCoreStatusOKMatch
+	o.Value = v
+}
+
+// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
+func (o OptNilCoreGetCoreStatusOKMatch) IsEmpty() bool {
+	return !o.Set && !o.Null
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptNilCoreGetCoreStatusOKMatch) Get() (v CoreGetCoreStatusOKMatch, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptNilCoreGetCoreStatusOKMatch) Or(d CoreGetCoreStatusOKMatch) CoreGetCoreStatusOKMatch {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptNilCoreGetCoreStatusOKScheduledBackup returns new OptNilCoreGetCoreStatusOKScheduledBackup with value set to v.
+func NewOptNilCoreGetCoreStatusOKScheduledBackup(v CoreGetCoreStatusOKScheduledBackup) OptNilCoreGetCoreStatusOKScheduledBackup {
+	return OptNilCoreGetCoreStatusOKScheduledBackup{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptNilCoreGetCoreStatusOKScheduledBackup is optional nullable CoreGetCoreStatusOKScheduledBackup.
+type OptNilCoreGetCoreStatusOKScheduledBackup struct {
+	Value CoreGetCoreStatusOKScheduledBackup
+	Set   bool
+	Null  bool
+}
+
+// IsSet returns true if OptNilCoreGetCoreStatusOKScheduledBackup was set.
+func (o OptNilCoreGetCoreStatusOKScheduledBackup) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptNilCoreGetCoreStatusOKScheduledBackup) Reset() {
+	var v CoreGetCoreStatusOKScheduledBackup
+	o.Value = v
+	o.Set = false
+	o.Null = false
+}
+
+// SetTo sets value to v.
+func (o *OptNilCoreGetCoreStatusOKScheduledBackup) SetTo(v CoreGetCoreStatusOKScheduledBackup) {
+	o.Set = true
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o OptNilCoreGetCoreStatusOKScheduledBackup) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *OptNilCoreGetCoreStatusOKScheduledBackup) SetToNull() {
+	o.Set = true
+	o.Null = true
+	var v CoreGetCoreStatusOKScheduledBackup
+	o.Value = v
+}
+
+// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
+func (o OptNilCoreGetCoreStatusOKScheduledBackup) IsEmpty() bool {
+	return !o.Set && !o.Null
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptNilCoreGetCoreStatusOKScheduledBackup) Get() (v CoreGetCoreStatusOKScheduledBackup, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptNilCoreGetCoreStatusOKScheduledBackup) Or(d CoreGetCoreStatusOKScheduledBackup) CoreGetCoreStatusOKScheduledBackup {
 	if v, ok := o.Get(); ok {
 		return v
 	}

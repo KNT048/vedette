@@ -727,7 +727,7 @@ The detailed formats (length, prefix, HMAC, lifecycle) **belong to separate spec
 
 Three roles, in the order `viewer < operator < admin` (`rank` in `mocks/http.ts` and `lib/session.ts`). Each endpoint declares its **minimum role** in `contract.ts`, field `role: 'viewer' | 'operator' | 'admin' | 'public'`:
 
-- `openapi.json` records it as `x-min-role` on each operation; `public` adds `security: []` (no session needed). Current count (measured from `core/api/routes` generated from `openapi.json`, 2026-11-09): **admin 133 · viewer 80 · operator 47 · public 14** (274 operations).
+- `openapi.json` records it as `x-min-role` on each operation; `public` adds `security: []` (no session needed). Current count (measured from `core/api/routes` generated from `openapi.json`, 2026-12-08): **admin 186 · viewer 116 · operator 80 · public 23** (405 operations).
 - The mock enforces it with `guard(min)` at the top of the handler; the backend enforces it with **middleware generated from `x-min-role`**, with no hand-written check in each handler. No `x-min-role` means no route: a test compares both directions (section 12.1).
 - `viewer`: read-only; sees `*_last4` on a few read endpoints (for example `GET /ai/profiles`), **never** a secret; configuration endpoints that hold secrets all require admin. `operator`: operational actions (change a finding's state, scan, approve an action, add/edit a device, send a test). `admin`: system configuration, users, channels, AI, feeds, modules, updates.
 - **401 before 403:** no session → 401; a session without the role → 403 `forbidden`; a disabled account → 403 `disabled`.

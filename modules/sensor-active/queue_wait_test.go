@@ -26,12 +26,15 @@ func TestQueueScanTheLANNowAgainWhileThePassRunsBesideACheck(t *testing.T) {
 	e.sweptBefore()
 	firstBatch, check := make(chan struct{}), make(chan struct{})
 	batchHeld, checkHeld := make(chan struct{}), make(chan struct{})
-	var batchOnce, checkOnce sync.Once
+	var batchOnce, checkOnce, nextOnce sync.Once
+	nextBatch := make(chan struct{})
 	e.withProber(probeFunc(func(ctx context.Context, argv []string) (sa.Output, error) {
 		var started, held chan struct{}
 		switch {
 		case slices.Contains(argv, "-sn") && targetsOf(argv)[0] == "192.168.10.1":
 			batchOnce.Do(func() { started, held = firstBatch, batchHeld })
+		case slices.Contains(argv, "-sn"): // the pass's next batch stays in nmap until the check ends: the pass is still running
+			nextOnce.Do(func() { started, held = nextBatch, checkHeld })
 		case !slices.Contains(argv, "-sn") && slices.Contains(argv, "192.168.10.20"):
 			checkOnce.Do(func() { started, held = check, checkHeld })
 		}

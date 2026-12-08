@@ -501,7 +501,7 @@ func (s *Service) probe(ctx context.Context, jobID string, kind nmapargv.Kind, r
 		return nil, err
 	}
 	v0 := s.ver.Load()
-	if err := s.claimTargets(ctx, targets, rate); err != nil { // never two nmap jobs on one address: a sweep batch and a device's check
+	if err := s.claimTargets(ctx, kind, targets, rate); err != nil { // a device's scan never starts on an address a sweep batch probes
 		return nil, err
 	}
 	defer s.setTargets(ctx, nil, 0)
@@ -673,11 +673,13 @@ func (s *Service) stopFor(err error) error {
 	return err
 }
 
-// claimTargets publishes t as the targets of ctx's run once no other work in progress has one of them (a sweep batch and a device's
-// check run in the two nmap slots, so the same address could otherwise get two nmap jobs at once). It waits, checking each second,
-// for the other job to end; nothing it waits on waits for it, because a job publishes its targets only once they are free and
-// takes them away when its nmap run ends. ErrStopped when ctx ends first.
-func (s *Service) claimTargets(ctx context.Context, t []netip.Addr, rate int) error {
+// claimTargets publishes t as the targets of ctx's run. A device's scan (any shape but the sweep) waits, checking each second, until
+// no other job in progress has one of its addresses: a sweep batch in the other nmap slot ends within its batch, and two scans of one
+// device never run at once (INV-28's admission). A sweep batch never waits: its host discovery sends a few packets to each address
+// (nmapargv.SweepProbes), and a batch held behind a device's long scan (the weekly scan of every port runs for up to an hour) would
+// hold a person's "Scan the LAN now" for that long. Nothing a scan waits on waits for it: a batch does not wait at all, and a
+// device's scan is kept from another one by admission. ErrStopped when ctx ends first.
+func (s *Service) claimTargets(ctx context.Context, kind nmapargv.Kind, t []netip.Addr, rate int) error {
 	id := runIDOf(ctx)
 	for {
 		s.mu.Lock()
@@ -690,7 +692,7 @@ func (s *Service) claimTargets(ctx context.Context, t []netip.Addr, rate int) er
 				break
 			}
 		}
-		if !busy {
+		if !busy || kind == nmapargv.Sweep {
 			if c := s.curs[id]; c != nil {
 				c.targets, c.rate = t, rate
 			}

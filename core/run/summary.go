@@ -80,6 +80,10 @@ func (m *Manager) summary(ctx context.Context, r Run) string {
 // queued before it (3rd in line); it starts in about 25 minutes".
 func (m *Manager) queuedBehind(ctx context.Context, r Run) string {
 	head := "Queued behind " + quote(r.BlockedBy.Title)
+	ahead := m.queuedAhead(ctx, r)
+	if l, ok := m.lane(r.Lane); ok && l.PersonSlot && r.Priority == Person {
+		return m.queuedForTwo(ctx, r, head, ahead)
+	}
 	var wait time.Duration
 	unknown := 0
 	if d, ok := m.holdOf(ctx, r.BlockedBy.ID, nil); ok {
@@ -87,7 +91,6 @@ func (m *Manager) queuedBehind(ctx context.Context, r Run) string {
 	} else {
 		unknown++
 	}
-	ahead := m.queuedAhead(ctx, r)
 	for i := range ahead {
 		if d, ok := m.holdOf(ctx, "", &ahead[i]); ok {
 			wait += d
@@ -116,6 +119,73 @@ func (m *Manager) queuedBehind(ctx context.Context, r Run) string {
 		return head + "; it starts in more than " + durationWords(wait, math.Floor)
 	}
 	return head + "; it starts when they end"
+}
+
+// queuedForTwo is queuedBehind for a person's run in a lane with a person slot: both slots serve it and every run ahead of it (all a
+// person's too), so the line moves as two queues. Each run ahead takes the slot that is free first, and r starts when the first slot
+// is free after them: "Queued behind “Check of printer” and 2 runs queued before it (3rd in line); it starts in about 9 minutes". When
+// a run in the way cannot tell how long it holds its slot, the line says what it knows: a time it starts within when only the other
+// slot's holder cannot tell (one slot alone would serve the line in that time), else when they end.
+func (m *Manager) queuedForTwo(ctx context.Context, r Run, head string, ahead []Run) string {
+	var free [2]time.Duration
+	known := [2]bool{true, true} // a slot no run holds is free now
+	for _, l := range m.liveIn(ctx, r.Lane, r.ID) {
+		i := 0
+		if l.Slot != nil && *l.Slot == 1 {
+			i = 1
+		}
+		free[i], known[i] = m.holdOf(ctx, "", &l)
+	}
+	unknownAhead := false
+	for i := range ahead {
+		d, ok := m.holdOf(ctx, "", &ahead[i])
+		unknownAhead = unknownAhead || !ok
+		j := 0 // the slot that is free first takes it; one that cannot tell is free last
+		if !known[0] || known[1] && free[1] < free[0] {
+			j = 1
+		}
+		free[j] += d
+	}
+	if len(ahead) > 0 {
+		runs := "1 run"
+		if len(ahead) > 1 {
+			runs = strconv.Itoa(len(ahead)) + " runs"
+		}
+		head += " and " + runs + " queued before it (" + ordinal(len(ahead)+1) + " in line)"
+	}
+	switch {
+	case unknownAhead || !known[0] && !known[1]:
+		if len(ahead) == 0 {
+			return head + "; it starts when one of the runs in its way ends"
+		}
+		return head + "; it starts when they end"
+	case !known[0] || !known[1]: // one slot that tells is enough to bound it
+		at := free[0]
+		if !known[0] {
+			at = free[1]
+		}
+		return head + "; it starts within " + about(at)
+	}
+	return head + "; it starts in " + about(min(free[0], free[1]))
+}
+
+// liveIn are the runs that hold a slot of lane now (running or stopping), but except.
+func (m *Manager) liveIn(ctx context.Context, lane, except string) []Run {
+	rows, err := m.cfg.DB.Reader().QueryContext(ctx, `SELECT `+runCols+` FROM core_run r WHERE r.lane = ? AND r.id <> ? AND r.status IN (?, ?)
+		ORDER BY r.slot`, lane, except, string(Running), string(Stopping))
+	if err != nil {
+		return nil
+	}
+	defer func() { _ = rows.Close() }()
+	var out []Run
+	for rows.Next() {
+		a, err := m.scanBare(rows)
+		if err != nil {
+			return nil
+		}
+		out = append(out, a)
+	}
+	return out
 }
 
 // queuedAhead are the runs that start before queued run r in its lane, in the order the dispatcher starts them (by priority, then the

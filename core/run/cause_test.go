@@ -168,11 +168,18 @@ func TestEndedRunsCloseTheirSteps(t *testing.T) {
 	}
 
 	// stopped before it started: a kind that cannot go on from its steps closes them
+	began := make(chan struct{})
 	s.work <- func(ctx context.Context, x *run.Exec) run.Result {
+		close(began)
 		<-ctx.Done()
 		return run.Result{Status: run.Partial}
 	}
 	holder := create(t, p, spec("exposure", "exposure_scan", "Scan of 203.0.113.8"))
+	select { // the holder runs (a run stopped while still queued never executes, so nothing would end it below)
+	case <-began:
+	case <-t.Context().Done():
+		t.Fatal("the holder never started")
+	}
 	waiting := create(t, p, plan)
 	must(t, p.Stop(t.Context(), waiting, "ann@example.com", ""))
 	for i, st := range b.get(p, waiting).Steps {

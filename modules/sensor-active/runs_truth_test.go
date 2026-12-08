@@ -121,8 +121,8 @@ func TestTruthAPersonsCheckStoppedByTheDevicesRulesSaysWhy(t *testing.T) {
 }
 
 // Device checks queued one behind the other add up: each holds its slot about as long as a check takes on this box (the middle of the
-// recent checks). Two run at once (both slots of the lane), so the 1st in line starts when the first of them ends, and the running
-// checks say the same time left that the line adds up.
+// recent checks). Two run at once (both slots of the lane), so the 1st in line starts when the first of them ends, the 2nd when the
+// other one does (the line moves as two queues), and the running checks say the same time left that the line adds up.
 func TestTruthQueuedChecksAddUpInLine(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t, fakeOpts{}, outsideWindow, func(e *env) {
@@ -195,8 +195,8 @@ func TestTruthQueuedChecksAddUpInLine(t *testing.T) {
 	if r := read(a.ID); !strings.HasSuffix(r.Summary, "; it starts in about 8 minutes") {
 		t.Fatalf("1st in line: %q", r.Summary)
 	}
-	// core/run adds the time of the runs ahead as if one slot served them: with two slots the 2nd in line starts sooner than it says
-	if r := read(b.ID); !strings.Contains(r.Summary, "(2nd in line); it starts in about ") {
+	// the 1st in line takes the slot that is free first; the 2nd starts when the other running check ends, at the same time
+	if r := read(b.ID); !strings.HasSuffix(r.Summary, "(2nd in line); it starts in about 8 minutes") {
 		t.Fatalf("2nd in line: %q", r.Summary)
 	}
 }

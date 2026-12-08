@@ -214,15 +214,16 @@ func holdIdentify(t *testing.T, d *driven) (release func()) {
 
 // A check a person starts while an exposure scan holds slot 0 of nmap and another person's identification the person slot is a queued
 // run right behind the scan that names the run it waits for, runs as soon as a slot is free, and leaves nothing waiting. (With the
-// person slot free it starts at once: TestBackgroundWorkDoesNotYieldToAPersonsRunThatAlreadyRuns.)
+// person slot free it starts at once: TestBackgroundWorkDoesNotYieldToAPersonsRunThatAlreadyRuns.) The scan gave no bound, so it cannot
+// tell how long it holds slot 0; the identification in the person slot can, so the check says the time it starts within.
 func TestPersonCheckWaitsBehindTheExposureScanAndRunsWhenFree(t *testing.T) {
 	t.Parallel()
 	for name, c := range map[string]struct {
 		report *progress.Update
 		want   string
 	}{
-		"with the scan's estimate": {&progress.Update{Phase: progress.PhasePorts, Percent: 10, Remaining: 6 * time.Minute}, "Queued behind “Service scan of 8.8.8.8 for External exposure”; it starts when that run ends"},
-		"without an estimate":      {nil, "Queued behind “Service scan of 8.8.8.8 for External exposure”; it starts when that run ends"},
+		"with the scan's estimate": {&progress.Update{Phase: progress.PhasePorts, Percent: 10, Remaining: 6 * time.Minute}, "Queued behind “Service scan of 8.8.8.8 for External exposure”; it starts within about "},
+		"without an estimate":      {nil, "Queued behind “Service scan of 8.8.8.8 for External exposure”; it starts within about "},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -235,7 +236,7 @@ func TestPersonCheckWaitsBehindTheExposureScanAndRunsWhenFree(t *testing.T) {
 				t.Fatal(err)
 			}
 			got := waitingText(t, d)
-			if got != c.want {
+			if !strings.HasPrefix(got, c.want) {
 				release()
 				t.Fatalf("waiting text %q, want %q", got, c.want)
 			}

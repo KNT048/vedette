@@ -1,102 +1,100 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
+import { Link, useNavigate } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { AiBlock } from '@/components/common/AiBlock'
+import { Section } from '@/components/common/PageHeader'
 import { Chip } from '@/components/common/StatusChip'
-import { FindingStatusLines, HandledLine, SeverityBadge, StatusBadge, useStatusLabel } from '@/components/common/status'
+import { Tag } from '@/components/common/Tag'
+import { DistributionBar, Legend, Meter, Stat, StatGroup, type Part } from '@/components/common/Stat'
+import { StateDot } from '@/components/common/StateDot'
+import { StaticRow, StaticTable } from '@/components/common/StaticTable'
+import { CveRow, FixRow, ListHead, ListTable } from '@/components/common/ListTable'
+import { HandledLine, SeverityBadge, StatusBadge, severityRank, useStatusLabel } from '@/components/common/status'
 import { Logo } from '@/components/brand/Logo'
 import { NotAddedChip } from '@/features/findings/NotAdded'
 import { useFixTitle } from '@/features/findings/parts'
-import { fmtDate, fmtDateTime, fmtPeriodEnd } from '@/lib/format'
+import { fmtDate, fmtDateTime, fmtNumber, fmtPeriodEnd } from '@/lib/format'
 import { FINDING_RESOLUTIONS, OPEN_FINDING_STATUSES } from '@/lib/statusCodes'
 import { cn } from '@/lib/utils'
-import { RowTitle } from '@/components/common/ListParts'
-import { BarList, OpenFlow } from './charts'
-import { Scroll } from './parts'
+import { BarList } from './charts'
 import type {
-  DeviceRef, ExposureService, ExposureTarget, HandledStatus, OpenStatus, ReportCoverage, ReportDetections, ReportDocument, ReportExposure,
+  DeviceRef, ExposureService, ExposureTarget, HandledItem, HandledStatus, OpenStatus, ReportCoverage, ReportDetections, ReportDocument, ReportExposure,
   ReportFinding, ReportHandled, ReportNew, ReportOpen, ReportSummary,
 } from './types'
 
 // The periodic security report as one document: the Report tab, a sent report in History and the printed copy (A4) all draw it,
-// so what a manager reads on paper is what the page shows. One column, tables of four columns at most, so it also reads as an
-// email. Sections follow the order a manager asks: where do we stand, what was done, what is left, what is new, what the
-// Internet sees, what happened, and what Vedette cannot see. A section switched off in Settings is absent from the document.
+// so what a manager reads on paper is what the page shows. It is built from the app's own parts (the stat block, the hairline list
+// of Findings, the status and severity chips), so a finding looks the same here as on every page. Sections follow the order a
+// manager asks: where do we stand, what was done, what is left, what is new, what the Internet sees, what happened, and what
+// Vedette cannot see. A section switched off in Settings is absent from the document.
 
-const BAR: Record<OpenStatus | HandledStatus, string> = {
-  under_attack: 'bg-danger', exploited: 'bg-danger/70', public_exploit: 'bg-warn', critical_edge: 'bg-warn/70', update_recommended: 'bg-warn/40',
-  patched: 'bg-ok', mitigated: 'bg-ok/60', accepted: 'bg-off/60', not_relevant: 'bg-off/40', false_positive: 'bg-off/30',
+export const SECTION_KEYS = ['summary', 'handled', 'open', 'new', 'exposure', 'detections', 'coverage'] as const
+export type SectionKey = (typeof SECTION_KEYS)[number]
+/** The anchor of a section, for the index beside the report. */
+export const sectionId = (k: SectionKey) => `sr-${k}`
+
+/** The sections the document holds, for the index beside it (names only: each section says its own count). */
+export function sectionsOf(doc: ReportDocument): { key: SectionKey }[] {
+  return SECTION_KEYS.filter((k) => doc[k] !== undefined).map((key) => ({ key }))
 }
-/** The urgent statuses: the four layers the Findings badge in the menu counts, so the report's urgent count is that badge's number. */
-const NOW: OpenStatus[] = ['under_attack', 'exploited', 'public_exploit', 'critical_edge']
 
-const th = 'py-1.5 pr-3 text-left text-caption font-medium text-muted'
-const td = 'py-2 pr-3 align-top'
+/** How many groups a list shows before "and N more": a briefing, not the full list (Findings holds that). */
+export const TOP = 10
+
+const LAYER_TONE: Record<OpenStatus, string> = {
+  under_attack: 'bg-exploited-deep', exploited: 'bg-exploited', public_exploit: 'bg-heat-3', critical_edge: 'bg-heat-4', update_recommended: 'bg-heat-5',
+}
+const CLOSED_TONE: Record<HandledStatus, string> = {
+  patched: 'bg-ok-vivid', mitigated: 'bg-ok-vivid/55', accepted: 'bg-heat-3', not_relevant: 'bg-heat-4', false_positive: 'bg-heat-5',
+}
+const fmt = (n: number) => fmtNumber(n)
 
 /** The period as people say it: its first and last day (a period that ends at midnight ends on the day before). */
-function periodText(p: ReportDocument['period'], t: (k: string, o?: Record<string, unknown>) => string) {
+export function periodText(p: ReportDocument['period'], t: (k: string, o?: Record<string, unknown>) => string) {
   return t('sr.period', { kind: t(`sr.kind.${p.kind}`), from: fmtDate(p.from), to: fmtPeriodEnd(p.to) })
 }
 
-function Heading({ id, n, children, aside }: { id: string; n: number; children: ReactNode; aside?: ReactNode }) {
+/** A section of the report: the shared section heading, its count on the right, and its body. */
+function ReportSection({ k, aside, children }: { k: SectionKey; aside?: ReactNode; children: ReactNode }) {
+  const { t } = useTranslation('reports')
   return (
-    <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-t-2 border-ink pt-2">
-      <h3 id={id} className="flex items-baseline gap-2 text-base font-semibold">
-        <span aria-hidden className="text-meta tabular-nums text-muted">{String(n).padStart(2, '0')}</span>{children}
-      </h3>
-      {aside ? <span className="text-meta text-muted">{aside}</span> : null}
+    <div className="scroll-mt-20 [&>section]:mb-0">
+      <Section id={sectionId(k)} title={t(`sr.section.${k}`)} actions={aside ? <span className="text-meta text-faint tabular-nums">{aside}</span> : undefined}>
+        {children}
+      </Section>
     </div>
   )
 }
 
 function DeviceName({ device }: { device: DeviceRef }) {
-  return <span className="inline-flex flex-wrap items-center gap-2"><span className="font-medium">{device.name}</span><NotAddedChip asset={{ approved: device.added }} /></span>
-}
-
-/** A CVE, linked to its finding where the finding is listed for good (Still open, Handled); the summary and New name it only, so one
- *  screen never carries the same link twice. */
-function CveLink({ cve, finding, plain = false }: { cve: string; finding: string; plain?: boolean }) {
-  if (plain) return <span className="whitespace-nowrap font-medium">{cve}</span>
-  return <RowTitle to={`/findings/${encodeURIComponent(finding)}`} className="whitespace-nowrap">{cve}</RowTitle>
+  return <span className="inline-flex flex-wrap items-center gap-2"><span className="font-medium text-ink">{device.name}</span><NotAddedChip asset={{ approved: device.added }} /></span>
 }
 
 /** The document of one period; its masthead names the organisation as it was when the report was made. */
 export function SecurityReport({ doc }: { doc: ReportDocument }) {
   const { t } = useTranslation('reports')
   const s = doc.summary
-  const order = (['summary', 'handled', 'open', 'new', 'exposure', 'detections', 'coverage'] as const).filter((k) => doc[k] !== undefined)
-  const num = (k: (typeof order)[number]) => order.indexOf(k) + 1
-  const urgent = s ? s.open_by_status.filter((r) => NOW.includes(r.status)).reduce((n, r) => n + r.n, 0) : 0
-  const handledN = s?.handled ?? (doc.handled ? doc.handled.totals.reduce((n, x) => n + x.n, 0) : null)
   const o = doc.options
   return (
     // every name in a report comes from the network (a signature, a device, a product): an unbroken one wraps rather than widening
     // the page past a phone's width
-    <article aria-label={doc.title} className="grid grid-cols-[minmax(0,1fr)] gap-8 text-sm [overflow-wrap:anywhere]">
-      <header className="grid gap-3">
-        <div className="flex items-start justify-between gap-4">
-          <div className="grid gap-0.5">
-            {doc.org ? <p className="text-meta font-medium text-muted">{doc.org}</p> : null}
-            <h2 className="text-lg font-semibold">{doc.title}</h2>
-            <p className="text-meta text-muted">{periodText(doc.period, t)}</p>
-          </div>
-          <Logo decorative className="h-6 w-auto shrink-0" />
+    <article aria-label={doc.title} className="grid grid-cols-[minmax(0,1fr)] gap-10 text-sm [overflow-wrap:anywhere]">
+      <header className="report-block flex items-start justify-between gap-6 border-b border-rule pb-5">
+        <div className="grid gap-1">
+          {doc.org ? <p className="text-meta font-medium text-faint">{doc.org}</p> : null}
+          <h2 className="text-lg font-semibold text-ink">{doc.title}</h2>
+          <p className="text-meta text-muted">{periodText(doc.period, t)}</p>
         </div>
-        {s ? (
-          <p className="max-w-2xl text-base">
-            {s.open_now ? t('sr.headline', { count: s.open_now }) : t('sr.headlineClear')}
-            {urgent ? ` ${t('sr.headlineUrgent', { count: urgent })}` : ''}
-            {handledN !== null ? ` ${t('sr.headlineHandled', { count: handledN })}` : ''}
-          </p>
-        ) : null}
+        <Logo decorative className="mt-1 h-5 w-auto shrink-0" />
       </header>
 
-      {s ? <Summary s={s} handled={doc.handled} charts={o.charts} n={num('summary')} /> : null}
-      {doc.handled ? <Handled h={doc.handled} charts={o.charts} n={num('handled')} /> : null}
-      {doc.open ? <Open open={doc.open} n={num('open')} /> : null}
-      {doc.new ? <New fresh={doc.new} n={num('new')} /> : null}
-      {doc.exposure ? <Exposure e={doc.exposure} at={doc.generated_at} n={num('exposure')} /> : null}
-      {doc.detections ? <Detections d={doc.detections} charts={o.charts} n={num('detections')} /> : null}
-      {doc.coverage ? <Coverage c={doc.coverage} charts={o.charts} n={num('coverage')} /> : null}
+      {s ? <Summary s={s} handled={doc.handled} charts={o.charts} /> : null}
+      {doc.handled ? <Handled h={doc.handled} charts={o.charts} /> : null}
+      {doc.open ? <Open open={doc.open} since={doc.period.from} /> : null}
+      {doc.new ? <New fresh={doc.new} /> : null}
+      {doc.exposure ? <Exposure e={doc.exposure} at={doc.generated_at} /> : null}
+      {doc.detections ? <Detections d={doc.detections} charts={o.charts} /> : null}
+      {doc.coverage ? <Coverage c={doc.coverage} charts={o.charts} /> : null}
 
       {doc.ai_summary ? (
         <AiBlock model={doc.ai_summary.profile ? `${doc.ai_summary.model} (${doc.ai_summary.profile})` : doc.ai_summary.model} tokens={doc.ai_summary.tokens}>
@@ -104,238 +102,248 @@ export function SecurityReport({ doc }: { doc: ReportDocument }) {
         </AiBlock>
       ) : null}
 
-      <footer className="grid gap-0.5 border-t border-rule pt-2 text-caption text-muted">
-        <p>{[t(o.include_not_added ? 'sr.options.notAddedIn' : 'sr.options.notAddedOut'), t(o.include_not_relevant ? 'sr.options.nrIn' : 'sr.options.nrOut'), doc.open ? t(o.grouping === 'cve' ? 'sr.options.groupCve' : 'sr.options.groupDevice') : null].filter(Boolean).join(' ')}</p>
+      <footer className="grid gap-0.5 border-t border-rule pt-3 text-caption text-faint">
+        <p>{[t(o.include_not_added ? 'sr.options.notAddedIn' : 'sr.options.notAddedOut'), t(o.include_not_relevant ? 'sr.options.nrIn' : 'sr.options.nrOut')].filter(Boolean).join(' ')}</p>
         <p>{t('sr.footer', { time: fmtDateTime(doc.generated_at), tz: doc.period.tz })}</p>
       </footer>
     </article>
   )
 }
 
-function Summary({ s, handled, charts, n }: { s: ReportSummary; handled?: ReportHandled; charts: boolean; n: number }) {
-  const { t } = useTranslation('reports')
-  const fixTitle = useFixTitle()
-  const delta = s.open_now - s.open_before
-  const days = handled?.median_days
-  const kpi = (label: string, value: ReactNode, sub?: ReactNode, tone?: 'ok' | 'danger') => (
-    <div className="grid content-start gap-0.5 bg-surface px-4 py-3">
-      <dt className="text-meta text-muted">{label}</dt>
-      <dd className={cn('text-lg font-semibold tabular-nums', tone === 'ok' && 'text-ok', tone === 'danger' && 'text-danger')}>{value}</dd>
-      {sub ? <dd className="text-caption text-muted">{sub}</dd> : null}
-    </div>
-  )
-  return (
-    <section aria-labelledby="sr-summary">
-      <Heading id="sr-summary" n={n}>{t('sr.section.summary')}</Heading>
-      <dl aria-label={t('sr.kpi.label')} className={cn('report-block mb-5 grid gap-px overflow-hidden rounded-md border border-rule bg-rule', handled ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3')}>
-        {kpi(t('sr.kpi.open'), s.open_now, delta > 0 ? t('sr.kpi.up', { count: delta }) : delta < 0 ? t('sr.kpi.down', { count: -delta }) : t('sr.kpi.same'), delta > 0 ? 'danger' : undefined)}
-        {kpi(t('sr.kpi.new'), s.new)}
-        {kpi(t('sr.kpi.handled'), s.handled, undefined, s.handled > 0 ? 'ok' : undefined)}
-        {handled ? kpi(t('sr.kpi.days'), days === null || days === undefined ? t('sr.kpi.daysNone') : t('sr.kpi.daysValue', { count: Math.round(days * 10) / 10 })) : null}
-      </dl>
-      {charts && (s.open_by_status.length || s.open_before || s.handled) ? (
-        <div className="report-block mb-6 grid gap-6 sm:grid-cols-2">
-          <OpenFlow start={s.open_before} added={s.new} handled={s.handled} reopened={s.reopened} end={s.open_now} />
-          {s.open_by_status.length ? (
-            <div className="grid content-start gap-2">
-              <p className="text-meta font-medium text-muted">{t('sr.byStatus')}</p>
-              <BarList label={t('sr.byStatus')} rows={OPEN_FINDING_STATUSES.flatMap((st) => {
-                const r = s.open_by_status.find((x) => x.status === st)
-                return r ? [{ key: st, label: <StatusBadge code={st} />, n: r.n, bar: BAR[st] }] : []
-              })} />
-            </div>
-          ) : null}
-        </div>
-      ) : !charts && s.open_by_status.length ? (
-        <ul aria-label={t('sr.byStatus')} className="mb-6 flex flex-wrap gap-x-4 gap-y-2">
-          {s.open_by_status.map((r) => <li key={r.status} className="inline-flex items-center gap-2"><StatusBadge code={r.status} /><span className="font-semibold tabular-nums">{r.n}</span></li>)}
-        </ul>
-      ) : null}
-      <h4 className="mb-2 font-semibold">{t('sr.first')}</h4>
-      {s.first.length ? (
-        <ol className="grid gap-2">
-          {s.first.map((f, i) => {
-            const names = f.devices.map((d) => d.name).join(', ')
-            const more = f.device_count - f.devices.length
-            return (
-              <li key={f.finding_id} className="report-block grid grid-cols-[1.75rem_minmax(0,1fr)] gap-3 rounded-md border border-rule bg-surface p-3">
-                <span aria-hidden className="grid size-7 place-items-center rounded-full bg-ink text-meta font-semibold text-paper">{i + 1}</span>
-                <div className="grid min-w-0 gap-1">
-                  <p className="font-semibold">{fixTitle(f.fix)}</p>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <StatusBadge code={f.status} />
-                    <CveLink cve={f.cve} finding={f.finding_id} plain />
-                    <SeverityBadge severity={f.severity} compact />
-                  </div>
-                  <p className="text-meta text-muted">
-                    {more > 0 ? t('sr.firstMore', { list: names, count: more }) : t('sr.firstDevices', { list: names, count: f.device_count })}
-                    {' · '}{t('sr.firstFindings', { count: f.finding_count })}
-                  </p>
-                </div>
-              </li>
-            )
-          })}
-        </ol>
-      ) : <p className="text-muted">{t('sr.firstNone')}</p>}
-    </section>
-  )
-}
-
-function Handled({ h, charts, n }: { h: ReportHandled; charts: boolean; n: number }) {
+function Summary({ s, handled, charts }: { s: ReportSummary; handled?: ReportHandled; charts: boolean }) {
   const { t } = useTranslation('reports')
   const label = useStatusLabel()
-  const total = h.totals.reduce((a, x) => a + x.n, 0)
-  const byRes = FINDING_RESOLUTIONS.map((r) => ({ r, n: h.totals.filter((x) => x.resolution === r).reduce((a, x) => a + x.n, 0), via: h.totals.filter((x) => x.resolution === r) })).filter((x) => x.n > 0)
-  // Credit for what Vedette saw by itself: an update, a removal or a fixed package, nobody had to tell it.
-  const seen = h.totals.filter((x) => x.via === 'version_moved' || x.via === 'software_removed' || x.via === 'distro_fixed' || x.via === 'scan_clear').reduce((a, x) => a + x.n, 0)
-  const how = (via: typeof byRes[number]['via']) => via.map((v) => t(`sr.via.${v.via}`, { count: v.n })).join(', ')
+  const delta = s.open_now - s.open_before
+  const days = handled?.median_days
+  const parts: Part[] = OPEN_FINDING_STATUSES.flatMap((st) => {
+    const r = s.open_by_status.find((x) => x.status === st)
+    return r ? [{ key: st, label: label(st), value: r.n, tone: LAYER_TONE[st] }] : []
+  })
+  // How the open findings moved is said once, by the figures: open now (against the start, and how many opened again), new, handled.
+  const change = [delta > 0 ? t('sr.kpi.up', { count: delta }) : delta < 0 ? t('sr.kpi.down', { count: -delta }) : t('sr.kpi.same'),
+    s.reopened ? t('sr.kpi.reopened', { count: s.reopened }) : null].filter(Boolean).join(' · ')
   return (
-    <section aria-labelledby="sr-handled">
-      <Heading id="sr-handled" n={n} aside={total ? t('sr.groupCount', { count: total }) : undefined}>{t('sr.section.handled')}</Heading>
-      {/* Findings › Handled lists every closure; the report leaves out what was found not relevant unless asked: it says how many */}
-      {h.not_relevant_left_out ? <p className="mb-2 text-meta text-muted" data-testid="not-relevant-left-out">{t('sr.notRelevantLeftOut', { count: h.not_relevant_left_out })}</p> : null}
-      {total === 0 ? <p className="text-muted">{t('sr.handledNone')}</p> : (
-        <div className="grid gap-4">
-          <div className="report-block grid gap-2">
-            <p className="sr-only">{t('sr.handledTotals')}</p>
-            {charts ? (
-              <BarList label={t('sr.handledTotals')} rows={byRes.map((x) => ({ key: x.r, label: <StatusBadge code={x.r} />, n: x.n, bar: BAR[x.r] }))} />
-            ) : (
-              <ul aria-label={t('sr.handledTotals')} className="flex flex-wrap gap-x-4 gap-y-2">
-                {byRes.map((x) => <li key={x.r} className="inline-flex items-center gap-2"><StatusBadge code={x.r} /><span className="font-semibold tabular-nums">{x.n}</span></li>)}
-              </ul>
-            )}
-            <ul className="grid gap-0.5 text-meta text-muted">
-              {byRes.map((x) => <li key={x.r}><span className="font-medium text-ink">{label(x.r)}</span>: {how(x.via)}</li>)}
-            </ul>
-            {seen ? <p className="text-meta font-medium text-ok">{t('sr.handledFound', { count: seen })}</p> : null}
+    <ReportSection k="summary">
+      <div className="grid gap-6">
+        <StatGroup label={t('sr.kpi.label')} className="report-block max-sm:grid-cols-2 max-sm:[&>*+*]:border-t-0 max-sm:[&>*:nth-child(even)]:border-l max-sm:[&>*:nth-child(n+3)]:border-t sm:auto-cols-fr sm:grid-flow-col sm:[&>*+*]:border-t-0 sm:[&>*+*]:border-l">
+          <Stat label={t('sr.kpi.open')} value={fmt(s.open_now)} tone={delta > 0 ? 'danger' : undefined} foot={change} />
+          <Stat label={t('sr.kpi.new')} value={fmt(s.new)} />
+          <Stat label={t('sr.kpi.handled')} value={fmt(s.handled)} tone={s.handled > 0 ? 'ok' : undefined} />
+          {handled ? <Stat label={t('sr.kpi.days')} value={days === null || days === undefined ? t('sr.kpi.daysNone') : t('sr.kpi.daysValue', { count: Math.round(days * 10) / 10 })} /> : null}
+        </StatGroup>
+        {parts.length ? (
+          <div className="report-block grid content-start gap-3">
+            <p className="text-meta font-medium text-muted">{t('sr.byStatus')}</p>
+            {charts ? <DistributionBar parts={parts} label={t('sr.byStatus')} /> : null}
+            <div role="group" aria-label={t('sr.byStatus')}><Legend parts={parts} hot={(k) => k === 'under_attack' || k === 'exploited'} /></div>
           </div>
-          <Scroll>
-            <table className="w-full border-collapse">
-              <caption className="sr-only">{t('sr.section.handled')}</caption>
-              <thead><tr className="border-b border-rule"><th scope="col" className={th}>{t('sr.col.finding')}</th><th scope="col" className={th}>{t('sr.col.handled')}</th></tr></thead>
-              {h.devices.map((g) => (
-                <tbody key={g.device.id}>
-                  <tr className="border-b border-rule bg-sunken"><th scope="rowgroup" colSpan={2} className="px-2 py-1.5 text-left font-normal"><DeviceName device={g.device} /></th></tr>
-                  {g.items.map((i) => (
-                    <tr key={i.finding_id} className="border-b border-rule last:border-b-0">
-                      <td className={cn(td, 'pl-2')}>
-                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1"><CveLink cve={i.cve} finding={i.finding_id} /><SeverityBadge severity={i.severity} compact /></div>
-                        <div className="text-meta text-muted">{i.product}</div>
-                      </td>
-                      <td className={td}><div className="flex flex-wrap items-center gap-2"><StatusBadge code={i.handled.resolution} until={i.handled.accepted_until} /></div><HandledLine underBadge handled={i.handled} software={i.product} className="mt-1 block" />
-                        {i.reopened_at ? <span className="mt-1 block text-meta font-medium text-warn">{t('sr.reopenedSince', { day: fmtDate(i.reopened_at) })}</span> : null}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              ))}
-            </table>
-          </Scroll>
-          {h.more ? <p className="text-meta text-muted">{t('sr.moreHandled', { count: h.more })}</p> : null}
-        </div>
-      )}
-    </section>
+        ) : null}
+        <First items={s.first} />
+      </div>
+    </ReportSection>
   )
 }
 
-/** A finding's status as every screen says it: the badge, why (the reasons, with the day a list asks for the fix) and how Vedette knows. */
-function StatusCell({ f }: { f: ReportFinding }) {
-  return <FindingStatusLines value={{ status: f.status, urgency: { reasons: f.reasons, internet: null }, verification: f.verification }} />
-}
-
-function Open({ open, n }: { open: ReportOpen; n: number }) {
+/** The three things to do first, as Home shows a fix: the order, its glyph, the update in words with the CVE behind it, the worst
+ *  severity (once), where, and how many findings it closes. A row opens the finding. */
+function First({ items }: { items: ReportSummary['first'] }) {
   const { t } = useTranslation('reports')
   const fixTitle = useFixTitle()
-  const byDevice = open.grouping === 'device'
+  const navigate = useNavigate()
   return (
-    <section aria-labelledby="sr-open">
-      <Heading id="sr-open" n={n} aside={open.total ? t('sr.groupCount', { count: open.total }) : undefined}>{t('sr.section.open')}</Heading>
-      {open.total === 0 ? <p className="text-muted">{t('sr.openNone')}</p> : (
-        <div className="grid gap-2">
-          <Scroll>
-            <table className="w-full border-collapse">
-              <caption className="sr-only">{t('sr.section.open')}</caption>
-              <thead><tr className="border-b border-rule">
-                <th scope="col" className={cn(th, 'pl-2')}>{byDevice ? t('sr.col.finding') : t('sr.col.device')}</th>
-                <th scope="col" className={th}>{t('sr.col.status')}</th>
-                <th scope="col" className={cn(th, 'hidden sm:table-cell')}>{t('sr.col.fix')}</th>
-              </tr></thead>
-              {open.groups.map((g) => (
-                <tbody key={g.key}>
-                  <tr className="border-b border-rule bg-sunken">
-                    <th scope="rowgroup" colSpan={3} className="px-2 py-1.5 text-left font-normal">
-                      {byDevice && g.items[0] ? <DeviceName device={g.items[0].device} /> : (
-                        <span className="inline-flex flex-wrap items-center gap-2">
-                          {g.items[0] ? <CveLink cve={g.label} finding={g.items[0].finding_id} /> : <span className="font-medium">{g.label}</span>}
-                          {g.items[0] ? <><span className="text-muted">{g.items[0].product}</span><SeverityBadge severity={g.items[0].severity} compact /></> : null}
-                        </span>
-                      )}
-                      {/* the group's own total: a report lists 100 rows at most, so a device's header never passes the listed rows off as its total */}
-                      <span className="ml-2 text-meta text-muted">{g.total && g.total > g.items.length ? t('sr.groupShown', { count: g.total, shown: g.items.length }) : t('sr.groupCount', { count: g.total ?? g.items.length })}</span>
-                    </th>
-                  </tr>
-                  {g.items.map((f) => (
-                    <tr key={f.finding_id} className="border-b border-rule last:border-b-0">
-                      <td className={cn(td, 'pl-2')}>
-                        {byDevice ? (
-                          <>
-                            <div className="flex flex-wrap items-center gap-x-2 gap-y-1"><CveLink cve={f.cve} finding={f.finding_id} /><SeverityBadge severity={f.severity} compact /></div>
-                            <div className="text-meta text-muted">{f.version ? `${f.product} ${f.version}` : f.product}</div>
-                          </>
-                        ) : <DeviceName device={f.device} />}
-                      </td>
-                      <td className={td}><StatusCell f={f} /><p className="mt-1 text-meta sm:hidden">{fixTitle(f.fix, f.version ? { id: '', name: f.product, version: f.version } : null)}</p></td>
-                      <td className={cn(td, 'hidden text-meta sm:table-cell')}>{fixTitle(f.fix, f.version ? { id: '', name: f.product, version: f.version } : null)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              ))}
-            </table>
-          </Scroll>
-          {open.more ? <p className="text-meta text-muted">{t('sr.moreOpen', { count: open.more })}</p> : null}
-        </div>
-      )}
-    </section>
+    <div className="grid gap-3">
+      <h3 className="text-sm font-semibold text-ink">{t('sr.first')}</h3>
+      {items.length ? (
+        <ListTable label={t('sr.firstList')} className="report-block">
+          <ListHead first={t('sr.col.fix')} count={t('sr.col.findings')} />
+          {items.map((f, i) => (
+            <FixRow key={f.finding_id} rank={i + 1} title={fixTitle(f.fix)} note={<code className="font-mono">{f.cve}</code>} status={f.status} severity={f.severity}
+              devices={f.devices.map((d) => d.name).concat(f.device_count > f.devices.length ? [t('sr.moreDevices', { count: f.device_count - f.devices.length })] : [])}
+              count={f.finding_count} countWord={t('sr.findingsWord', { count: f.finding_count })} onOpen={() => void navigate(`/findings/${encodeURIComponent(f.finding_id)}`)} />
+          ))}
+        </ListTable>
+      ) : <p className="text-muted">{t('sr.firstNone')}</p>}
+    </div>
   )
 }
 
-function New({ fresh, n }: { fresh: ReportNew; n: number }) {
+/** The words of how a resolution came about, at most a few ways: "Vedette saw the software removed", "3 marked by a person, 1 updated". */
+function useHow() {
+  const { t } = useTranslation('reports')
+  return (via: { via: string; n: number }[]) => via.length === 1 ? t(`sr.how.${via[0]!.via}`, { defaultValue: t(`sr.via.${via[0]!.via}`, { count: via[0]!.n }) })
+    : via.map((v) => t(`sr.via.${v.via}`, { count: v.n })).join(', ')
+}
+
+/** One thing that happened in the period: the same handling of the same software on one device, with the findings it closed. */
+type HandledGroup = { key: string; device: DeviceRef; first: HandledItem; items: HandledItem[]; reopened: number }
+
+function groupHandled(h: ReportHandled): HandledGroup[] {
+  const out = new Map<string, HandledGroup>()
+  for (const g of h.devices) {
+    for (const i of g.items) {
+      const x = i.handled
+      // removed or updated software: one event per product; a person's or a rule's handling: one per who, why and when (day)
+      const what = x.via === 'person' ? `${x.by}|${x.note ?? ''}|${x.at.slice(0, 10)}|${x.accepted_until ?? ''}` : `${i.product}|${x.from_version ?? ''}|${x.to_version ?? ''}`
+      const key = `${g.device.id}|${x.resolution}|${x.via}|${what}`
+      const had = out.get(key)
+      if (had) { had.items.push(i); if (i.reopened_at) had.reopened++ } else out.set(key, { key, device: g.device, first: i, items: [i], reopened: i.reopened_at ? 1 : 0 })
+    }
+  }
+  return [...out.values()].sort((a, b) => b.items.length - a.items.length || Date.parse(b.first.handled.at) - Date.parse(a.first.handled.at))
+}
+
+/** A few CVE ids of a group, then how many more. */
+function CveIds({ ids }: { ids: string[] }) {
+  const { t } = useTranslation('reports')
+  const shown = ids.slice(0, 3)
+  return <span className="font-mono">{shown.join(', ')}{ids.length > shown.length ? <span className="font-sans"> {t('sr.moreCves', { count: ids.length - shown.length })}</span> : null}</span>
+}
+
+function Handled({ h, charts }: { h: ReportHandled; charts: boolean }) {
+  const { t } = useTranslation('reports')
+  const label = useStatusLabel()
+  const how = useHow()
+  const total = h.totals.reduce((a, x) => a + x.n, 0)
+  const byRes = FINDING_RESOLUTIONS.map((r) => ({ r, n: h.totals.filter((x) => x.resolution === r).reduce((a, x) => a + x.n, 0), via: h.totals.filter((x) => x.resolution === r) })).filter((x) => x.n > 0)
+  const parts: Part[] = byRes.map((x) => ({ key: x.r, label: label(x.r), value: x.n, tone: CLOSED_TONE[x.r] }))
+  const groups = groupHandled(h)
+  const shown = groups.slice(0, TOP)
+  const restFindings = total - shown.reduce((n, g) => n + g.items.length, 0)
+  return (
+    <ReportSection k="handled" aside={total ? t('sr.groupCount', { count: total }) : undefined}>
+      {/* Findings › Closed lists every closure; the report leaves out what was found not relevant unless asked: it says how many */}
+      {h.not_relevant_left_out ? <p className="mb-3 text-meta text-faint" data-testid="not-relevant-left-out">{t('sr.notRelevantLeftOut', { count: h.not_relevant_left_out })}</p> : null}
+      {total === 0 ? <p className="text-muted">{t('sr.handledNone')}</p> : (
+        <div className="grid gap-4">
+          <div className="report-block grid gap-2.5">
+            {charts ? <DistributionBar parts={parts} label={t('sr.handledTotals')} /> : null}
+            {/* the key of the bar and the words of each outcome in one line each: "421 patched (Vedette saw the software removed)" */}
+            <ul aria-label={t('sr.handledTotals')} className="grid gap-1 text-meta text-muted">
+              {byRes.map((x) => (
+                <li key={x.r} className="flex items-baseline gap-2">
+                  <i aria-hidden className={cn('size-2 shrink-0 translate-y-px rounded-xs', CLOSED_TONE[x.r])} />
+                  <span><span className="font-semibold text-ink tabular-nums">{fmt(x.n)}</span> <span className="font-medium text-ink">{label(x.r).toLowerCase()}</span> ({how(x.via.map((v) => ({ via: v.via, n: v.n })))})</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <StaticTable caption={t('sr.section.handled')} columns={[{ label: t('sr.col.happened') }, { label: t('sr.col.closed'), className: 'w-24 text-right' }]}>
+            <tbody>
+              {shown.map((g) => (
+                <StaticRow key={g.key} cells={[
+                  { content: <>
+                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1"><StatusBadge code={g.first.handled.resolution} until={g.first.handled.accepted_until} /><HandledLine underBadge handled={g.first.handled} software={g.first.product} className="text-ink" /></div>
+                    <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-meta text-faint"><DeviceName device={g.device} /><span>·</span><CveIds ids={g.items.map((i) => i.cve)} /></div>
+                    {g.reopened ? <span className="mt-1 block text-meta font-medium text-warn">{t('sr.reopenedSince', { day: fmtDate(g.items.find((i) => i.reopened_at)!.reopened_at!), count: g.reopened })}</span> : null}
+                  </> },
+                  { content: fmt(g.items.length), className: 'text-right font-medium tabular-nums text-ink' },
+                ]} />
+              ))}
+            </tbody>
+          </StaticTable>
+          {restFindings > 0 ? <More to="/findings?tab=handled">{t('sr.moreHandledGroups', { count: restFindings, groups: Math.max(0, groups.length - shown.length) + (h.more ? 1 : 0) })}</More> : null}
+        </div>
+      )}
+    </ReportSection>
+  )
+}
+
+/** The line under a short list: how much more there is, and where the whole list is (a link on screen, words on paper). */
+function More({ to, children }: { to: string; children: ReactNode }) {
+  const { t } = useTranslation('reports')
+  return <p className="text-meta text-faint">{children} <Link to={to} className="link no-print">{t('sr.seeAll')}</Link></p>
+}
+
+/** The fixes of a list of findings, as Findings › By fix groups them: one per fix, its most urgent status and worst severity, the
+ *  devices and the CVEs; the most urgent first, then the most severe, then the most findings. */
+type FixGroup = { key: string; first: ReportFinding; status: OpenStatus; severity: ReportFinding['severity']; devices: string[]; cves: string[]; items: ReportFinding[] }
+
+function byFix(items: ReportFinding[]): FixGroup[] {
+  const out = new Map<string, FixGroup>()
+  for (const f of items) {
+    if (!(OPEN_FINDING_STATUSES as readonly string[]).includes(f.status)) continue
+    const g = out.get(f.fix.key)
+    if (!g) { out.set(f.fix.key, { key: f.fix.key, first: f, status: f.status as OpenStatus, severity: f.severity, devices: [f.device.name], cves: [f.cve], items: [f] }); continue }
+    g.items.push(f)
+    if (OPEN_FINDING_STATUSES.indexOf(f.status as OpenStatus) < OPEN_FINDING_STATUSES.indexOf(g.status)) g.status = f.status as OpenStatus
+    if (severityRank(f.severity) > severityRank(g.severity)) g.severity = f.severity
+    if (!g.devices.includes(f.device.name)) g.devices.push(f.device.name)
+    if (!g.cves.includes(f.cve)) g.cves.push(f.cve)
+  }
+  return [...out.values()].sort((a, b) => OPEN_FINDING_STATUSES.indexOf(a.status) - OPEN_FINDING_STATUSES.indexOf(b.status)
+    || severityRank(b.severity) - severityRank(a.severity) || b.items.length - a.items.length)
+}
+
+/** The top fixes of a list, each opening onto its CVE rows (the device on each row); the rest as a count with the way to Findings. */
+function FixList({ label, groups, rest, restFixes, since }: { label: string; groups: FixGroup[]; rest: number; restFixes: number | null; since: string }) {
+  const { t } = useTranslation('reports')
+  // found in this period: a small "New" on the finding, and on its fix (with how many when only some are)
+  const isNew = (f: ReportFinding) => Date.parse(f.first_seen) >= Date.parse(since)
+  const fixTitle = useFixTitle()
+  const navigate = useNavigate()
+  const [open, setOpen] = useState<Set<string>>(new Set())
+  const toggle = (k: string) => setOpen((c) => { const n = new Set(c); if (n.has(k)) n.delete(k); else n.add(k); return n })
+  return (
+    <div className="grid gap-2">
+      <ListTable label={label} className="report-block">
+        <ListHead first={t('sr.col.fix')} devices={t('sr.col.devices')} count={t('sr.col.cves')} />
+        {groups.map((g) => {
+          const due = g.items.flatMap((f) => f.reasons.map((r) => r.due)).filter((d): d is string => !!d).sort()[0]
+          const fresh = g.items.filter(isNew).length
+          const note = fresh || due ? (
+            <span className="inline-flex min-w-0 items-center gap-2">
+              {fresh ? <Tag tone="accent">{fresh === g.items.length ? t('sr.newTag') : t('sr.newSome', { count: fresh })}</Tag> : null}
+              {due ? <span className="truncate">{t('sr.due', { date: fmtDate(due) })}</span> : null}
+            </span>
+          ) : undefined
+          return (
+            <FixRow key={g.key} title={fixTitle(g.first.fix, g.first.version ? { id: '', name: g.first.product, version: g.first.version } : null)}
+              note={note} status={g.status} severity={g.severity} devices={g.devices} count={g.cves.length}
+              open={open.has(g.key)} onToggle={() => toggle(g.key)}>
+              {open.has(g.key) ? g.items.map((f) => (
+                <CveRow key={f.finding_id} cve={f.cve} status={f.status as OpenStatus} severity={f.severity} device={f.device.name}
+                  onOpen={() => void navigate(`/findings/${encodeURIComponent(f.finding_id)}`)}>{isNew(f) ? <Tag tone="accent">{t('sr.newTag')}</Tag> : null}</CveRow>
+              )) : null}
+            </FixRow>
+          )
+        })}
+      </ListTable>
+      {rest > 0 ? <More to="/findings">{restFixes ? t('sr.moreFixes', { count: rest, fixes: restFixes }) : t('sr.moreOpen', { count: rest })}</More> : null}
+    </div>
+  )
+}
+
+/** Still open, by fix: the ten most urgent fixes (what was found in this period marked New), then how many findings are left and where
+ *  they are. The number of fixes left is said only when the report lists every open finding (else it is not known). */
+function Open({ open, since }: { open: ReportOpen; since: string }) {
+  const { t } = useTranslation('reports')
+  const groups = byFix(open.groups.flatMap((g) => g.items))
+  const shown = groups.slice(0, TOP)
+  const rest = open.total - shown.reduce((n, g) => n + g.items.length, 0)
+  const restFixes = open.more || groups.length === shown.length ? null : groups.length - shown.length
+  return (
+    <ReportSection k="open" aside={open.total ? t('sr.groupCount', { count: open.total }) : undefined}>
+      {open.total === 0 ? <p className="text-muted">{t('sr.openNone')}</p> : <FixList label={t('sr.openList')} groups={shown} rest={rest} restFixes={restFixes} since={since} />}
+    </ReportSection>
+  )
+}
+
+/** New this period, in one line: how many were found, how many are still open (marked New under Still open) and how many were already
+ *  closed (under Handled). Its own list would repeat Still open, where nearly everything open is new on a busy box. */
+function New({ fresh }: { fresh: ReportNew }) {
   const { t } = useTranslation('reports')
   // still open of all the new findings, not of the rows listed (a report sent before the count was kept counts the listed rows)
   const still = fresh.open ?? fresh.items.filter((f) => (OPEN_FINDING_STATUSES as readonly string[]).includes(f.status)).length
-  const listed = fresh.items.length < fresh.total ? ` · ${t('sr.listed', { count: fresh.items.length })}` : ''
+  const closed = fresh.total - still
   return (
-    <section aria-labelledby="sr-new">
-      <Heading id="sr-new" n={n} aside={fresh.total ? `${t('sr.groupCount', { count: fresh.total })} · ${t('sr.newOpen', { count: still })}${listed}` : undefined}>{t('sr.section.new')}</Heading>
+    <ReportSection k="new" aside={fresh.total ? t('sr.groupCount', { count: fresh.total }) : undefined}>
       {fresh.total === 0 ? <p className="text-muted">{t('sr.newNone')}</p> : (
-        <div className="grid gap-2">
-          <Scroll>
-            <table className="w-full border-collapse">
-              <caption className="sr-only">{t('sr.section.new')}</caption>
-              <thead><tr className="border-b border-rule">
-                <th scope="col" className={th}>{t('sr.col.finding')}</th><th scope="col" className={cn(th, 'hidden sm:table-cell')}>{t('sr.col.device')}</th>
-                <th scope="col" className={th}>{t('sr.col.status')}</th><th scope="col" className={cn(th, 'hidden sm:table-cell')}>{t('sr.col.seen')}</th>
-              </tr></thead>
-              <tbody>
-                {fresh.items.map((f) => (
-                  <tr key={f.finding_id} className="border-b border-rule last:border-b-0">
-                    <td className={td}>
-                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1"><CveLink cve={f.cve} finding={f.finding_id} plain /><SeverityBadge severity={f.severity} compact /></div>
-                      <div className="text-meta text-muted">{f.product}</div>
-                      <div className="mt-1 grid gap-1 text-meta sm:hidden"><DeviceName device={f.device} /><span className="text-muted">{fmtDate(f.first_seen)}</span></div>
-                    </td>
-                    <td className={cn(td, 'hidden sm:table-cell')}><DeviceName device={f.device} /></td>
-                    <td className={td}><StatusBadge code={f.status} /></td>
-                    <td className={cn(td, 'hidden whitespace-nowrap text-meta sm:table-cell')}>{fmtDate(f.first_seen)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </Scroll>
-          {fresh.more ? <p className="text-meta text-muted">{t('sr.moreNew', { count: fresh.more })}</p> : null}
-        </div>
+        <ul className="report-block grid gap-1 text-sm text-muted">
+          <li><span className="font-semibold text-ink tabular-nums">{fmt(still)}</span> {t('sr.newStillOpen', { count: still })}</li>
+          {closed > 0 ? <li><span className="font-semibold text-ink tabular-nums">{fmt(closed)}</span> {t('sr.newClosedLine', { count: closed })}</li> : null}
+        </ul>
       )}
-    </section>
+    </ReportSection>
   )
 }
 
@@ -343,12 +351,12 @@ const DAY = 864e5
 
 function Cert({ svc, at }: { svc: ExposureService; at: string }) {
   const { t } = useTranslation('reports')
-  if (!svc.cert_expires_at) return <span className="text-muted">–</span>
+  if (!svc.cert_expires_at) return <span className="text-faint">–</span>
   const left = Date.parse(svc.cert_expires_at) - Date.parse(at)
   const date = fmtDate(svc.cert_expires_at)
   if (left <= 0) return <span className="font-medium text-danger">{t('sr.certExpired', { date })}</span>
   if (left < 30 * DAY) return <span className="font-medium text-warn">{t('sr.certSoon', { date })}</span>
-  return <span>{t('sr.certOk', { date })}</span>
+  return <span className="text-muted">{t('sr.certOk', { date })}</span>
 }
 
 function Target({ x, at }: { x: ExposureTarget; at: string }) {
@@ -360,96 +368,85 @@ function Target({ x, at }: { x: ExposureTarget; at: string }) {
   const unchecked = !x.last_scan_at && !x.services.length && !issues.length
   const proven = x.proof === 'proven' || x.proof === 'covered'
   return (
-    <div className="report-block grid gap-3 rounded-md border border-rule bg-surface p-4">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="grid gap-0.5">
-          <p className="flex flex-wrap items-baseline gap-2"><span className="font-mono text-sm font-semibold">{x.value}</span>{x.parent ? <span className="text-meta text-muted">{t('sr.under', { parent: x.parent })}</span> : null}</p>
+    <div className="report-block overflow-hidden rounded-lg border border-rule bg-surface">
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 px-4 py-3">
+        <div className="grid min-w-0 gap-0.5">
+          <p className="flex flex-wrap items-baseline gap-2"><span className="font-mono text-sm font-semibold text-ink">{x.value}</span>{x.parent ? <span className="text-meta text-faint">{t('sr.under', { parent: x.parent })}</span> : null}</p>
           <p className="text-meta text-muted">
             {x.last_scan_at ? t('sr.lastScan', { time: fmtDateTime(x.last_scan_at) }) : t('sr.neverScanned')}
             {unchecked ? null : <>{' · '}{open.length ? t('sr.ports', { count: open.length }) : t('sr.portsNone')}</>}
             {closed ? ` · ${t('sr.closedCount', { count: closed })}` : ''}
           </p>
         </div>
-        <Chip tone={proven ? 'ok' : 'warn'}>{t(proven ? 'sr.proof.proven' : 'sr.proof.notProven')}</Chip>
+        <StateDot tone={proven ? 'ok' : 'warn'}>{t(proven ? 'sr.proof.proven' : 'sr.proof.notProven')}</StateDot>
       </div>
-      {unchecked ? null : <div className="grid gap-1">
-        <p className="text-meta font-medium">{t('sr.issues')}</p>
-        {issues.length ? (
-          <ul className="flex flex-wrap gap-x-4 gap-y-1.5">
-            {issues.map((i) => (
-              <li key={`${i.engine}-${i.severity}`} className="inline-flex flex-wrap items-center gap-1.5 text-meta">
-                <span className="font-medium">{t(`sr.engine.${i.engine}`)}</span>
-                <SeverityBadge severity={i.severity} compact />
-                <span className="tabular-nums">{i.open}</span>
-                {i.new ? <span className="text-warn">({t('sr.issueNew', { count: i.new })})</span> : null}
-              </li>
-            ))}
-          </ul>
-        ) : <p className="text-meta text-muted">{t('sr.issuesNone')}</p>}
-      </div>}
+      {unchecked ? null : (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-rule bg-subtle px-4 py-2 text-meta">
+          <span className="font-medium text-muted">{t('sr.issues')}</span>
+          {issues.length ? issues.map((i) => (
+            <span key={`${i.engine}-${i.severity}`} className="inline-flex flex-wrap items-center gap-1.5">
+              <span className="text-ink">{t(`sr.engine.${i.engine}`)}</span>
+              <SeverityBadge severity={i.severity} compact />
+              <span className="font-medium tabular-nums text-ink">{fmt(i.open)}</span>
+              {i.new ? <span className="text-warn">({t('sr.issueNew', { count: i.new })})</span> : null}
+            </span>
+          )) : <span className="text-faint">{t('sr.issuesNone')}</span>}
+        </div>
+      )}
       {x.services.length ? (
-        <Scroll>
-          <table className="w-full border-collapse text-meta">
-            <caption className="sr-only">{x.value}</caption>
-            <thead><tr className="border-b border-rule">
-              <th scope="col" className={th}>{t('sr.svc.port')}</th><th scope="col" className={cn(th, 'hidden sm:table-cell')}>{t('sr.svc.software')}</th>
-              <th scope="col" className={th}>{t('sr.svc.change')}</th><th scope="col" className={th}>{t('sr.svc.cert')}</th>
-            </tr></thead>
-            <tbody>
-              {x.services.map((s) => (
-                <tr key={`${s.ip}-${s.port}-${s.proto}`} className={cn('border-b border-rule last:border-b-0', s.change === 'closed' && 'text-muted')}>
-                  <td className={cn(td, 'whitespace-nowrap')}><span className={cn('font-mono', s.change === 'closed' && 'line-through')}>{s.port}/{s.proto}</span>{s.name ? <span className="ml-1.5 text-muted">{s.name}</span> : null}<span className="block text-muted sm:hidden">{[s.product, s.version].filter(Boolean).join(' ')}</span></td>
-                  <td className={cn(td, 'hidden sm:table-cell')}>{[s.product, s.version].filter(Boolean).join(' ') || '–'}</td>
-                  <td className={td}>{s.change === 'new' ? <Chip tone="warn">{t('sr.change.new')}</Chip> : s.change === 'closed' ? <Chip tone="off">{t('sr.change.closed')}</Chip> : '–'}</td>
-                  <td className={cn(td, 'whitespace-nowrap')}><Cert svc={s} at={at} /></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </Scroll>
+        <StaticTable caption={x.value} className="rounded-none border-x-0 border-b-0" columns={[{ label: t('sr.svc.port') }, { label: t('sr.svc.software'), className: 'hidden sm:table-cell' }, { label: t('sr.svc.change') }, { label: t('sr.svc.cert') }]}>
+          <tbody>
+            {x.services.map((s) => (
+              <StaticRow key={`${s.ip}-${s.port}-${s.proto}`} muted={s.change === 'closed'} cells={[
+                { content: <><span className={cn('font-mono text-meta', s.change === 'closed' && 'line-through')}>{s.port}/{s.proto}</span>{s.name ? <span className="ml-1.5 text-meta text-faint">{s.name}</span> : null}<span className="block text-meta text-faint sm:hidden">{[s.product, s.version].filter(Boolean).join(' ')}</span></>, className: 'whitespace-nowrap' },
+                { content: [s.product, s.version].filter(Boolean).join(' ') || '–', className: 'hidden text-meta sm:table-cell' },
+                { content: s.change === 'new' ? <Chip tone="warn">{t('sr.change.new')}</Chip> : s.change === 'closed' ? <Chip tone="off">{t('sr.change.closed')}</Chip> : <span className="text-faint">–</span> },
+                { content: <Cert svc={s} at={at} />, className: 'whitespace-nowrap text-meta' },
+              ]} />
+            ))}
+          </tbody>
+        </StaticTable>
       ) : null}
     </div>
   )
 }
 
-function Exposure({ e, at, n }: { e: ReportExposure; at: string; n: number }) {
+function Exposure({ e, at }: { e: ReportExposure; at: string }) {
   const { t } = useTranslation('reports')
   return (
-    <section aria-labelledby="sr-exposure">
-      <Heading id="sr-exposure" n={n}>{t('sr.section.exposure')}</Heading>
+    <ReportSection k="exposure" aside={e.module_on && e.targets.length ? t('sr.targets', { count: e.targets.length }) : undefined}>
       {!e.module_on ? <p className="text-muted">{t('sr.exposureOff')}</p>
         : e.targets.length === 0 ? <p className="text-muted">{t('sr.exposureNone')}</p>
         : <div className="grid gap-3">{e.targets.map((x) => <Target key={x.target_id} x={x} at={at} />)}</div>}
-    </section>
+    </ReportSection>
   )
 }
 
-function Detections({ d, charts, n }: { d: ReportDetections; charts: boolean; n: number }) {
+function Detections({ d, charts }: { d: ReportDetections; charts: boolean }) {
   const { t } = useTranslation('reports')
   const total = d.by_kind.reduce((a, k) => a + k.n, 0)
   return (
-    <section aria-labelledby="sr-detections">
-      <Heading id="sr-detections" n={n} aside={total ? String(total) : undefined}>{t('sr.section.detections')}</Heading>
+    <ReportSection k="detections" aside={total ? t('sr.times', { count: total }) : undefined}>
       {!d.module_on ? <p className="text-muted">{t('sr.detectionsOff')}</p>
         : total === 0 ? <p className="text-muted">{t('sr.detectionsNone')}</p> : (
-          <div className="grid gap-4">
+          <div className="grid gap-4 sm:grid-cols-2 sm:gap-8">
             {charts ? (
-              <BarList label={t('sr.section.detections')} rows={[...d.by_kind].sort((a, b) => b.n - a.n).map((k) => ({ key: k.kind, label: <span className="text-meta">{t(`sr.dkind.${k.kind}`)}</span>, n: k.n, bar: k.kind === 'intrusion' || k.kind === 'trap' ? 'bg-danger/70' : 'bg-off/60' }))} />
+              <div className="report-block rounded-lg border border-rule bg-surface p-4">
+                <BarList label={t('sr.section.detections')} rows={[...d.by_kind].sort((a, b) => b.n - a.n).map((k) => ({ key: k.kind, label: t(`sr.dkind.${k.kind}`), n: k.n, bar: k.kind === 'intrusion' || k.kind === 'trap' ? 'bg-exploited' : 'bg-heat-4' }))} />
+              </div>
             ) : (
-              <table className="w-full border-collapse text-meta">
-                <caption className="sr-only">{t('sr.section.detections')}</caption>
-                <thead><tr className="border-b border-rule"><th scope="col" className={th}>{t('sr.kindCol')}</th><th scope="col" className={th}>{t('sr.countCol')}</th><th scope="col" className={th}>{t('sr.lastCol')}</th></tr></thead>
-                <tbody>{d.by_kind.map((k) => <tr key={k.kind} className="border-b border-rule last:border-b-0"><td className={td}>{t(`sr.dkind.${k.kind}`)}</td><td className={cn(td, 'tabular-nums')}>{k.n}</td><td className={td}>{fmtDateTime(k.last_at)}</td></tr>)}</tbody>
-              </table>
+              <StaticTable caption={t('sr.section.detections')} columns={[{ label: t('sr.kindCol') }, { label: t('sr.countCol'), className: 'text-right' }, { label: t('sr.lastCol') }]}>
+                <tbody>{d.by_kind.map((k) => <StaticRow key={k.kind} cells={[{ content: t(`sr.dkind.${k.kind}`) }, { content: fmt(k.n), className: 'text-right tabular-nums' }, { content: fmtDateTime(k.last_at), className: 'text-meta text-muted' }]} />)}</tbody>
+              </StaticTable>
             )}
             {d.top.length ? (
-              <div className="grid gap-1.5">
-                <p className="text-meta font-medium">{t('sr.notable')}</p>
-                <ul className="grid gap-2">
+              <div className="grid content-start gap-2">
+                <p className="text-meta font-medium text-muted">{t('sr.notable')}</p>
+                <ul className="grid divide-y divide-rule rounded-lg border border-rule bg-surface">
                   {d.top.map((x, i) => (
-                    <li key={i} className="report-block grid gap-0.5 border-l-2 border-rule pl-3">
-                      <span className="flex min-w-0 flex-wrap items-center gap-2"><SeverityBadge severity={x.severity} compact /><span className="min-w-0 font-medium">{x.title}</span></span>
-                      <span className="text-meta text-muted">{[t(`sr.dkind.${x.kind}`), x.device_count ? t('sr.devicesN', { count: x.device_count }) : x.device?.name, fmtDateTime(x.at)].filter(Boolean).join(' · ')}</span>
+                    <li key={i} className="report-block grid gap-0.5 px-4 py-2.5">
+                      <span className="flex min-w-0 flex-wrap items-center gap-2"><SeverityBadge severity={x.severity} compact /><span className="min-w-0 font-medium text-ink">{x.title}</span></span>
+                      <span className="text-meta text-faint">{[t(`sr.dkind.${x.kind}`), x.device_count ? t('sr.devicesN', { count: x.device_count }) : x.device?.name, fmtDateTime(x.at)].filter(Boolean).join(' · ')}</span>
                     </li>
                   ))}
                 </ul>
@@ -457,52 +454,48 @@ function Detections({ d, charts, n }: { d: ReportDetections; charts: boolean; n:
             ) : null}
           </div>
         )}
-    </section>
+    </ReportSection>
   )
 }
 
-function Coverage({ c, charts, n }: { c: ReportCoverage; charts: boolean; n: number }) {
+function Coverage({ c, charts }: { c: ReportCoverage; charts: boolean }) {
   const { t } = useTranslation('reports')
   const noAgent = c.devices - c.with_agent
   return (
-    <section aria-labelledby="sr-coverage">
-      <Heading id="sr-coverage" n={n}>{t('sr.section.coverage')}</Heading>
-      <div className="report-block grid gap-4">
-        <dl className="grid grid-cols-3 gap-px overflow-hidden rounded-md border border-rule bg-rule">
-          <div className="grid gap-0.5 bg-surface px-4 py-3"><dt className="text-meta text-muted">{t('sr.cov.devices')}</dt><dd className="text-lg font-semibold tabular-nums">{c.devices}</dd></div>
-          <div className="grid gap-1 bg-surface px-4 py-3">
-            <dt className="text-meta text-muted">{t('sr.cov.agents')}</dt>
-            <dd className="text-lg font-semibold tabular-nums">{t('sr.cov.agentsValue', { n: c.with_agent, total: c.devices })}</dd>
-            {charts && c.devices ? <dd aria-hidden className="h-1.5 overflow-hidden rounded-full bg-sunken"><span className="block h-full rounded-full bg-ok" style={{ width: `${(c.with_agent / c.devices) * 100}%` }} /></dd> : null}
-          </div>
-          <div className="grid gap-0.5 bg-surface px-4 py-3"><dt className="text-meta text-muted">{t('sr.cov.notAdded')}</dt><dd className="text-lg font-semibold tabular-nums">{c.not_added}</dd></div>
-        </dl>
-        {noAgent > 0 ? <p className="text-meta text-muted">{t('sr.cov.noAgent', { count: noAgent })}</p> : null}
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="grid content-start gap-1.5">
-            <p className="text-meta font-medium">{t('sr.cov.sources')}</p>
-            <ul className="grid gap-1 text-meta">
+    <ReportSection k="coverage">
+      <div className="grid gap-5">
+        <StatGroup label={t('sr.cov.figures')} className="report-block sm:auto-cols-fr sm:grid-flow-col sm:[&>*+*]:border-t-0 sm:[&>*+*]:border-l">
+          <Stat label={t('sr.cov.devices')} value={fmt(c.devices)} />
+          <Stat label={t('sr.cov.agents')} value={fmt(c.with_agent)} unit={t('sr.cov.ofDevices', { total: fmt(c.devices) })} foot={noAgent > 0 ? t('sr.cov.noAgent', { count: noAgent }) : undefined}>
+            {charts && c.devices ? <Meter value={c.with_agent} max={c.devices} /> : null}
+          </Stat>
+          <Stat label={t('sr.cov.notAdded')} value={fmt(c.not_added)} />
+        </StatGroup>
+        <div className="report-block grid gap-6 sm:grid-cols-2 sm:gap-8">
+          <div className="grid content-start gap-2">
+            <p className="text-meta font-medium text-muted">{t('sr.cov.sources')}</p>
+            <ul className="grid divide-y divide-rule rounded-lg border border-rule bg-surface text-meta">
               {c.sources.map((s) => (
-                <li key={s.id} className="flex items-center justify-between gap-3 border-b border-rule pb-1 last:border-b-0">
-                  <span>{t(`sr.source.${s.id}`, { defaultValue: s.id })}</span>
-                  {s.on ? <Chip tone="ok">{t('sr.cov.on')}</Chip> : <Chip tone="off">{t('sr.cov.off')}</Chip>}
+                <li key={s.id} className="flex items-center justify-between gap-3 px-4 py-2">
+                  <span className="text-ink">{t(`sr.source.${s.id}`, { defaultValue: s.id })}</span>
+                  <StateDot tone={s.on ? 'ok' : 'off'}>{s.on ? t('sr.cov.on') : t('sr.cov.off')}</StateDot>
                 </li>
               ))}
             </ul>
           </div>
-          <div className="grid content-start gap-1.5">
-            <p className="text-meta font-medium">{t('sr.cov.feeds')}</p>
-            <ul className="grid gap-1 text-meta">
+          <div className="grid content-start gap-2">
+            <p className="text-meta font-medium text-muted">{t('sr.cov.feeds')}</p>
+            <ul className="grid divide-y divide-rule rounded-lg border border-rule bg-surface text-meta">
               {c.feeds.map((f) => (
-                <li key={f.id} className="flex flex-wrap items-center justify-between gap-x-3 border-b border-rule pb-1 last:border-b-0">
-                  <span className="font-medium">{f.name}</span>
-                  <span className={f.stale ? 'font-medium text-warn' : 'text-muted'}>{!f.last_ok_at ? t('sr.cov.feedNever') : f.stale ? t('sr.cov.feedStale', { time: fmtDateTime(f.last_ok_at) }) : t('sr.cov.feedOk', { time: fmtDateTime(f.last_ok_at) })}</span>
+                <li key={f.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 px-4 py-2">
+                  <span className="font-medium text-ink">{f.name}</span>
+                  <StateDot tone={!f.last_ok_at ? 'off' : f.stale ? 'warn' : 'ok'} className="font-normal">{!f.last_ok_at ? t('sr.cov.feedNever') : f.stale ? t('sr.cov.feedStale', { time: fmtDateTime(f.last_ok_at) }) : t('sr.cov.feedOk', { time: fmtDateTime(f.last_ok_at) })}</StateDot>
                 </li>
               ))}
             </ul>
           </div>
         </div>
       </div>
-    </section>
+    </ReportSection>
   )
 }

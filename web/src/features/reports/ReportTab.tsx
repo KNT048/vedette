@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -10,9 +10,10 @@ import { fmtInZone } from '@/components/schedule/ScheduleFields'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Dialog, DialogClose, DialogContent, DialogFooter } from '@/components/ui/dialog'
 import { useCan } from '@/lib/session'
-import { useDefinition, useReportDocument, useSendReport } from './api'
+import { cn } from '@/lib/utils'
+import { useReportDocument, useSendReport } from './api'
 import { ActionError } from './parts'
-import { SecurityReport } from './SecurityReport'
+import { SecurityReport, sectionId, sectionsOf, type SectionKey } from './SecurityReport'
 import type { ReportDefinition, ReportDocument } from './types'
 
 /** Nothing to report: no finding open, new or handled, and nothing seen from outside or detected. */
@@ -21,15 +22,15 @@ export function emptyReport(d: ReportDocument) {
   return !!s && s.open_now === 0 && s.new === 0 && s.handled === 0 && !d.exposure?.targets.length && !d.detections?.by_kind.length
 }
 
-/** The sheet the report is drawn on: an A4 page wide on screen; the only thing printed (index.css, .print-report). */
-export function Paper({ children }: { children: React.ReactNode }) {
-  return <div className="print-report mx-auto w-full max-w-[210mm] rounded-md border border-rule bg-surface p-5 sm:p-10">{children}</div>
+/** The report as it is printed: the only thing on the page that prints (index.css, .print-report: A4, colours kept, light tokens). */
+export function Paper({ children, className }: { children: React.ReactNode; className?: string }) {
+  return <div className={cn('print-report min-w-0', className)}>{children}</div>
 }
 
+/** The Report tab: the live report of the period as a read-only briefing, with its sections' index beside it on a wide screen. */
 export default function ReportTab() {
   const { t } = useTranslation('reports')
   const doc = useReportDocument()
-  const def = useDefinition()
   return (
     <QueryState query={doc}>
       {(d) => emptyReport(d) ? (
@@ -37,14 +38,8 @@ export default function ReportTab() {
           {t('report.empty.body')}
         </EmptyState>
       ) : (
-        <div className="grid gap-4">
-          <div role="toolbar" aria-label={t('report.actions')} className="no-print mx-auto flex w-full max-w-[210mm] flex-wrap items-center justify-between gap-3">
-            {def.data ? <NextSend def={def.data} /> : <span />}
-            <div className="flex flex-wrap items-center gap-2">
-              <Button onClick={() => window.print()}><Printer aria-hidden />{t('print.button')}</Button>
-              {def.data ? <SendNow recipients={def.data.recipients} /> : null}
-            </div>
-          </div>
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-8 xl:grid-cols-[10.5rem_minmax(0,60rem)] xl:gap-12">
+          <SectionIndex doc={d} />
           <Paper><SecurityReport doc={d} /></Paper>
         </div>
       )}
@@ -52,19 +47,70 @@ export default function ReportTab() {
   )
 }
 
+/** "On this page": the report's sections with their counts, the one in view marked; a click scrolls to it. Not printed. */
+export function SectionIndex({ doc }: { doc: ReportDocument }) {
+  const { t } = useTranslation('reports')
+  const items = sectionsOf(doc)
+  const [current, setCurrent] = useState<SectionKey | null>(items[0]?.key ?? null)
+  useEffect(() => {
+    if (typeof IntersectionObserver === 'undefined') return
+    const seen = new Map<string, boolean>()
+    const io = new IntersectionObserver((entries) => {
+      for (const e of entries) seen.set(e.target.id, e.isIntersecting)
+      const first = items.find((i) => seen.get(sectionId(i.key)))
+      if (first) setCurrent(first.key)
+    }, { rootMargin: '-72px 0px -55% 0px' })
+    for (const i of items) { const el = document.getElementById(sectionId(i.key)); if (el) io.observe(el) }
+    return () => io.disconnect()
+  }, [items.map((i) => i.key).join()]) // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <nav aria-label={t('report.index')} className="no-print hidden xl:block">
+      <div className="sticky top-20 grid gap-2">
+        <p className="px-2 text-caption font-semibold tracking-wide text-faint uppercase">{t('report.onThisPage')}</p>
+        <ul className="grid gap-0.5 border-l border-rule">
+          {items.map((i) => (
+            <li key={i.key}>
+              <a href={`#${sectionId(i.key)}`} aria-current={current === i.key ? 'location' : undefined}
+                onClick={(e) => { e.preventDefault(); document.getElementById(sectionId(i.key))?.scrollIntoView({ block: 'start', behavior: 'smooth' }); setCurrent(i.key) }}
+                className={cn('-ml-px flex items-baseline justify-between gap-2 border-l-2 py-1 pr-1 pl-3 text-meta no-underline transition-colors duration-(--motion-fast)',
+                  current === i.key ? 'border-accent-vivid font-medium text-ink' : 'border-transparent text-muted hover:text-ink')}>
+                <span>{t(`sr.section.${i.key}`)}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </nav>
+  )
+}
+
 /** When the report goes out next and to how many people, with the way to change it. */
-function NextSend({ def }: { def: ReportDefinition }) {
+export function NextSend({ def }: { def: ReportDefinition }) {
   const { t } = useTranslation('reports')
   const q = useSchedule(def.schedule_key)
   const s = q.data
   const paused = !!s?.paused_until && Date.parse(s.paused_until) > Date.now()
   const next = s && s.enabled && !paused && def.recipients.length ? s.upcoming[0] : undefined
+  // One quiet line for the whole of sending: when it goes next and to whom, or that it does not go by itself (no schedule, or nobody
+  // to send to), with the way to set it up.
+  if (!s) return null
   return (
-    <p className="inline-flex flex-wrap items-center gap-x-2 gap-y-1 text-meta text-muted">
-      <CalendarClock aria-hidden className="size-4 shrink-0" />
-      <span>{!s ? '' : next ? t('report.next', { time: fmtInZone(next, s.zone), recipients: t('report.nextRecipients', { count: def.recipients.length }) }) : t('report.off')}</span>
-      <Link to="/reports?tab=settings" className="text-accent underline-offset-4 hover:underline">{t('report.openSettings')}</Link>
-    </p>
+    <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
+      <CalendarClock aria-hidden className="size-3.5 shrink-0 text-faint" />
+      <span>{next ? t('report.next', { time: fmtInZone(next, s.zone), recipients: t('report.nextRecipients', { count: def.recipients.length }) }) : t('report.off')}</span>
+      <Link to={next ? '/reports?tab=settings' : `/reports?tab=settings${def.recipients.length ? '#rep-schedule' : '#rep-recipients'}`} className="link">{next ? t('report.openSettings') : t('report.setUp')}</Link>
+    </span>
+  )
+}
+
+/** The report's two actions: print it (or save it as a PDF), and send it now to its recipients. */
+export function ReportActions({ recipients }: { recipients: string[] | undefined }) {
+  const { t } = useTranslation('reports')
+  return (
+    <>
+      <Button onClick={() => window.print()}><Printer aria-hidden />{t('print.button')}</Button>
+      {recipients ? <SendNow recipients={recipients} /> : null}
+    </>
   )
 }
 
@@ -74,7 +120,8 @@ function SendNow({ recipients }: { recipients: string[] }) {
   const send = useSendReport()
   const [open, setOpen] = useState(false)
   // No Send with nobody to send to: one line says what is missing instead.
-  if (recipients.length === 0) return <span className="text-meta text-muted">{t('report.send.noRecipients')}</span>
+  // nobody to send to: no Send now; the header's line says sending is not set up, with the way there
+  if (recipients.length === 0) return null
   const needRole = operator ? undefined : t('common:needRole', { role: t('common:role.operator') })
   return (
     <>

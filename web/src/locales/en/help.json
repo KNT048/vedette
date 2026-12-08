@@ -1,8 +1,36 @@
 {
   "title": "Help",
-  "meta": "Step-by-step guides for the main tasks, with screenshots.",
+  "meta": "Step-by-step guides with screenshots. They are part of this box, so they work offline.",
   "listLabel": "Guides",
-  "offline": "These guides are part of this box: they work without Internet access. The same guides are in the docs/cookbook folder of the source code.",
+  "search": "Search the guides",
+  "searchLabel": "Search the guides",
+  "searchPlaceholder": "Search the guides",
+  "matches_one": "{{count}} guide",
+  "matches_other": "{{count}} guides",
+  "noMatch": "No guide mentions \"{{q}}\"",
+  "noMatchBody": "Try another word, or a shorter one.",
+  "clear": "Clear the search",
+  "onThisPage": "On this page",
+  "moreGuides": "More guides",
+  "prev": "Previous",
+  "next": "Next",
+  "group": {
+    "start": "Get started",
+    "daily": "Day to day",
+    "protect": "More protection",
+    "maintain": "Keep it running",
+    "more": "More"
+  },
+  "guide": {
+    "01-install-and-setup": "Install and set up",
+    "02-add-devices-and-agents": "Add devices and agents",
+    "03-read-and-fix-a-finding": "Read and fix a finding",
+    "04-alerts-email-telegram-zalo": "Get alerts",
+    "05-external-exposure-scan": "Check your Internet exposure",
+    "06-honeypot-decoys": "Set traps for intruders",
+    "07-periodic-report": "Send a weekly report",
+    "08-updates-backup-restore": "Update, back up and restore"
+  },
   "notFound": {
     "title": "No such guide",
     "body": "This guide is not on this box. It may have been renamed in an update.",

@@ -3,8 +3,9 @@ import { api } from '@/lib/api'
 import type { AiSummary, PdplOrg, PdplReport, PdplState, ReportDefinition, ReportDefinitionInput, ReportDocument, SentReport, SentReportItem } from './types'
 
 // The periodic security report: its one definition, the document of the current period, sending and the sent documents.
-export const useDefinition = () => useQuery({ queryKey: ['reports', 'definition'], queryFn: () => api.get<ReportDefinition>('/reports/definition') })
-export const useReportDocument = () => useQuery({ queryKey: ['reports', 'document'], queryFn: () => api.get<ReportDocument>('/reports/document') })
+// `enabled`: false while the module is off (its routes are 404) or the part that reads it is not on screen.
+export const useDefinition = (enabled = true) => useQuery({ queryKey: ['reports', 'definition'], queryFn: () => api.get<ReportDefinition>('/reports/definition'), enabled })
+export const useReportDocument = (enabled = true) => useQuery({ queryKey: ['reports', 'document'], queryFn: () => api.get<ReportDocument>('/reports/document'), enabled })
 export const useSentList = () => useQuery({ queryKey: ['reports', 'history'], queryFn: () => api.get<{ items: SentReportItem[] }>('/reports/history') })
 export const useSentReport = (id: string) => useQuery({ queryKey: ['reports', 'history', id], queryFn: () => api.get<SentReport>(`/reports/history/${encodeURIComponent(id)}`), enabled: id !== '' })
 export const usePdpl = () => useQuery({ queryKey: ['reports', 'pdpl'], queryFn: () => api.get<PdplState>('/reports/pdpl') })

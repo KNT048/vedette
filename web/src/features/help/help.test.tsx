@@ -1,7 +1,7 @@
 // The Help pages: the cookbook of docs/cookbook, rendered from the build. Every recipe parses into known blocks (no raw Markdown
 // marks on screen), every image and link it names exists, the menu has Help, and each main screen links to its own guide.
 import { beforeEach, describe, expect, it } from 'vitest'
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { IMAGES, PAGES } from 'virtual:cookbook'
 import { renderApp, expectNoA11yViolations } from '@/test/render'
@@ -72,19 +72,39 @@ describe('Help pages', () => {
     const nav = await screen.findByRole('navigation', { name: 'Main navigation' })
     await u.click(within(nav).getByRole('link', { name: 'Help' }))
     expect(await screen.findByRole('heading', { level: 1, name: 'Help' })).toBeInTheDocument()
-    const list = screen.getByRole('list', { name: 'Guides' })
-    for (const r of RECIPES) expect(within(list).getByRole('link', { name: r.title })).toHaveAttribute('href', `/help/${r.slug}`)
+    for (const r of RECIPES) {
+      const link = screen.getByRole('link', { name: r.title })
+      expect(link).toHaveAttribute('href', `/help/${r.slug}`)
+      expect(link).toHaveTextContent(r.goal.slice(1, 30)) // the goal, as a sentence
+    }
+    expect(within(screen.getByRole('list', { name: 'Get started' })).getByRole('link', { name: /Install Vedette/ })).toBeInTheDocument()
+    expect(document.body.textContent).not.toMatch(/docs\/cookbook|source code/) // no source-folder footer
     await expectNoA11yViolations()
+  })
+
+  it('the search finds a guide by its title or by what its steps say, and says when nothing matches', async () => {
+    const u = userEvent.setup()
+    renderApp('/help')
+    await u.type(await screen.findByRole('searchbox', { name: 'Search the guides' }), 'telegram')
+    await waitFor(() => expect(screen.getByRole('list', { name: 'Guides' })).toBeInTheDocument())
+    const list = screen.getByRole('list', { name: 'Guides' })
+    expect(within(list).getAllByRole('link')[0]).toHaveAttribute('href', '/help/04-alerts-email-telegram-zalo')
+    await u.clear(screen.getByRole('searchbox', { name: 'Search the guides' }))
+    await u.type(screen.getByRole('searchbox', { name: 'Search the guides' }), 'zzzqqq')
+    expect(await screen.findByText('No guide mentions "zzzqqq"')).toBeInTheDocument()
+    await u.click(screen.getByRole('button', { name: 'Clear the search' }))
+    expect(await screen.findByRole('list', { name: 'Get started' })).toBeInTheDocument()
   })
 
   it('a guide shows its steps, its screenshots from the build and links to the other guides', async () => {
     renderApp('/help/03-read-and-fix-a-finding')
     expect(await screen.findByRole('heading', { level: 1, name: 'Read a finding and fix it' })).toBeInTheDocument()
     expect(within(screen.getByRole('navigation', { name: 'Breadcrumb' })).getByRole('link', { name: 'Help' })).toHaveAttribute('href', '/help')
-    const shot = screen.getByRole('img', { name: 'The Mark as handled dialog' })
+    const shot = screen.getByRole('img', { name: 'The Close dialog' })
     expect(shot.getAttribute('src')).toMatch(/^\/assets\/cookbook\/03-mark-handled-[0-9a-f]{8}\.webp$/)
     expect(screen.getByRole('link', { name: 'recipe 02' })).toHaveAttribute('href', '/help/02-add-devices-and-agents')
-    expect(screen.getByRole('heading', { name: 'Check that it worked' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Check that it worked' })).toHaveAttribute('id', 'check-that-it-worked')
+    expect(screen.getByRole('navigation', { name: 'More guides' })).toBeInTheDocument()
     expect(document.body.textContent).not.toMatch(/\*\*|!\[/)
     await expectNoA11yViolations()
   })
@@ -97,9 +117,13 @@ describe('Help pages', () => {
 })
 
 describe('main screens link to their guide', () => {
-  it('every guide a screen names exists', () => {
-    const slugs = new Set(RECIPES.map((r) => r.slug))
-    expect(Object.values(GUIDE_OF).filter((g) => !slugs.has(g))).toEqual([])
+  it('every guide a screen names exists, and so does the section it opens on', () => {
+    const missing = Object.values(GUIDE_OF).filter((g) => {
+      const [slug, anchor] = g.split('#')
+      const r = RECIPES.find((x) => x.slug === slug)
+      return !r || (anchor !== undefined && !r.anchors.some((a) => a.id === anchor))
+    })
+    expect(missing).toEqual([])
   })
 
   it('a path takes the guide of its screen, a detail page included; other pages have none', () => {
@@ -113,7 +137,7 @@ describe('main screens link to their guide', () => {
   it.each([
     ['/findings', '03-read-and-fix-a-finding'],
     ['/devices', '02-add-devices-and-agents'],
-    ['/settings/updates', '08-updates-backup-restore'],
+    ['/settings/updates', '08-updates-backup-restore#part-a-updates'],
   ])('%s shows "How-to guide" to its guide', async (path, guide) => {
     renderApp(path)
     expect(await screen.findByRole('link', { name: 'How-to guide' })).toHaveAttribute('href', `/help/${guide}`)

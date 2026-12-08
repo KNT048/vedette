@@ -16,7 +16,7 @@ export default function HistoryTab() {
   const { t } = useTranslation('reports')
   const list = useSentList()
   const navigate = useNavigate()
-  const admin = useCan('admin') // the email channel is an administrator's page: no link for anyone else
+  const admin = useCan('admin') // the email channel is an admin's page: no link for anyone else
   type Row = SentReportItem
   return (
     <QueryState query={list}>
@@ -37,7 +37,7 @@ export default function HistoryTab() {
                 <span className="grid gap-1">
                   <Chip tone="warn">{t('history.failed')}</Chip>
                   {row.original.error ? <span className="max-w-xs whitespace-normal text-caption text-muted">{row.original.error}</span> : null}
-                  {admin ? <Link to="/settings/channels#channel-email" onClick={(e) => e.stopPropagation()} className="w-fit text-caption text-accent underline-offset-4 hover:underline">{t('history.openChannel')}</Link> : null}
+                  {admin ? <Link to="/settings/channels#channel-email" onClick={(e) => e.stopPropagation()} className="w-fit text-caption link">{t('history.openChannel')}</Link> : null}
                 </span>
               ) },
           ]} />

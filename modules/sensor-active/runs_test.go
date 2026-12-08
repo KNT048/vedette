@@ -259,10 +259,19 @@ func TestRunsAPersonsSweepAndAnIdentificationRunAtOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	held.wait(t, 1)
-	if _, err := e.svc.IdentifyDevice(e.ctx(), "a-web"); err != nil { // while the sweep's first batch is still in nmap
-		t.Fatal(err)
+	ident := make(chan error, 1)
+	go func() { _, err := e.svc.IdentifyDevice(e.ctx(), "a-web"); ident <- err }() // while the sweep's first batch is still in nmap
+	waitFor(t, "the identification to run", func() bool {
+		rs, _, err := e.svc.Runs().List(e.ctx(), run.Filter{Module: sa.ModuleID, Kind: sa.RunCheck, SubjectID: "a-web"})
+		return err == nil && len(rs) == 1 && rs[0].Status == run.Running
+	})
+	if c := held.calls(); len(c) != 1 { // its nmap job waits for the batch that covers the device's address
+		t.Fatalf("an nmap job started beside the batch that covers the device: %q", c)
 	}
 	close(held.release)
+	if err := <-ident; err != nil {
+		t.Fatal(err)
+	}
 	waitFor(t, "the person's pass to end", func() bool {
 		r, err := e.svc.Runs().Read(e.ctx(), m.ID)
 		return err == nil && r.Status == run.Done

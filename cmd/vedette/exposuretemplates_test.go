@@ -97,7 +97,7 @@ func TestExposureTemplatesUnavailableReasons(t *testing.T) {
 		sensoractive.ErrWaitedTooLong:         {"did not get to them in 4 hours", corerun.CauseWaitedTooLong},
 		sensoractive.ErrScanWorkerUnavailable: {"not available", corerun.CauseEngineUnavailable},
 		sensoractive.ErrPackMismatch:          {"another template pack", corerun.CauseEngineUnavailable},
-		sensoractive.ErrStopped:               {"module was turned off", corerun.CauseNotNeeded},
+		sensoractive.ErrStopped:               {"job was stopped before it finished", corerun.CauseEngineUnavailable},
 	} {
 		f := &templatesFake{runErr: in}
 		_, err := f.scanner().ScanTemplates(t.Context(), fullTarget(false), ownPublicIP, []exposure.TemplateJob{fullJobOf("CVE-2018-13379")})
@@ -110,6 +110,19 @@ func TestExposureTemplatesUnavailableReasons(t *testing.T) {
 		if refused != (f.last() == "done CVE-2018-13379="+scan.ProbeRefused) {
 			t.Errorf("%v: rows %q", in, f.events)
 		}
+	}
+}
+
+// A nuclei job sensor-active stopped is not needed any more only when the module was turned off; stopped on its own (the runs page,
+// a change of the device or the settings), it is work that should have run.
+func TestExposureTemplatesStoppedJobIsNotNeededOnlyWhenTheModuleIsOff(t *testing.T) {
+	t.Parallel()
+	var un whyNot
+	if err := templatesErr(t.Context(), sensoractive.ErrStopped, true); !asWhy(err, &un) || un.Needed || !strings.Contains(un.Reason, "module was turned off") {
+		t.Errorf("module off: %v (%+v)", err, un)
+	}
+	if err := templatesErr(t.Context(), sensoractive.ErrStopped, false); !asWhy(err, &un) || !un.Needed || un.Cause != corerun.CauseEngineUnavailable {
+		t.Errorf("job stopped alone: %v (%+v)", err, un)
 	}
 }
 

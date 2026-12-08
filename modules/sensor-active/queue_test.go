@@ -272,8 +272,9 @@ func TestAtMostTwoLANJobsEachAtTheRate(t *testing.T) {
 	}
 }
 
-// A person's check while the window's pass runs starts at once in the person slot of the lane; the pass does not give way to it (the
-// check is not held up by it) and goes on to its end without waiting.
+// A person's check while the window's pass runs starts at once in the person slot of the lane; the pass does not give way to it and
+// goes on to its end without waiting. The check's nmap job waits only for the batch that covers its device's address (never two
+// nmap jobs on one address), then runs while the pass goes on.
 func TestBackgroundWorkDoesNotYieldToAPersonsRunThatAlreadyRuns(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t, fakeOpts{}, func(e *env) {
@@ -289,11 +290,18 @@ func TestBackgroundWorkDoesNotYieldToAPersonsRunThatAlreadyRuns(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	waitManual(t, e) // the check ends while the pass's first batch is still in nmap
+	waitFor(t, "the person's check to run", func() bool {
+		r, err := e.svc.Runs().Read(e.ctx(), m.ID)
+		return err == nil && r.Status == run.Running
+	})
+	if c := held.calls(); len(c) != 1 { // the batch in nmap covers the device's address: the check's job waits for it
+		t.Fatalf("an nmap job started beside the batch that covers the device: %q", c)
+	}
+	close(held.release)
+	waitManual(t, e)
 	if r, _ := e.svc.Runs().Read(e.ctx(), m.ID); r.Status != run.Done {
 		t.Fatalf("the person's check: %s (%s)", r.Status, r.Summary)
 	}
-	close(held.release)
 	if err := <-errc; err != nil {
 		t.Fatal(err)
 	}
@@ -301,8 +309,8 @@ func TestBackgroundWorkDoesNotYieldToAPersonsRunThatAlreadyRuns(t *testing.T) {
 	if sweep.Status != run.Done || sweep.Done != 126 || strings.Contains(logOf(t, e, sweep.ID), "Waiting") {
 		t.Fatalf("the pass: %s, %d done | %s", sweep.Status, sweep.Done, logOf(t, e, sweep.ID))
 	}
-	if c := held.calls(); len(c) < 2 || !slices.Contains(c[1], "192.168.10.20") {
-		t.Fatalf("the second nmap job was not the person's check: %q", c)
+	if c := held.calls(); !slices.ContainsFunc(c[1:], func(a []string) bool { return slices.Contains(a, "192.168.10.20") && !slices.Contains(a, "-sn") }) {
+		t.Fatalf("the person's check never ran: %q", c)
 	}
 }
 

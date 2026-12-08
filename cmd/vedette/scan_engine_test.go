@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -295,5 +296,20 @@ func TestScanEngineAnotherPackStopsTheRun(t *testing.T) {
 	}
 	if len(e.fs.confirmed) != 0 {
 		t.Fatalf("confirmed: %v", e.fs.confirmed)
+	}
+}
+
+// A nuclei job sensor-active stopped stops the whole vulnerability check only when the module was turned off (no job runs now);
+// stopped on its own, only that device has no result and the run goes on.
+func TestScanEngineStoppedJobStopsTheRunOnlyWhenTheModuleIsOff(t *testing.T) {
+	t.Parallel()
+	stopped := func(context.Context, sensoractive.NucleiRequest) (nucleiout.Outcome, error) {
+		return nucleiout.Outcome{}, sensoractive.ErrStopped
+	}
+	for off, want := range map[bool]error{true: scan.ErrEngineDown, false: scan.ErrJobStopped} {
+		e := scanEngine{run: stopped, off: func() bool { return off }}
+		if _, err := e.Run(t.Context(), scan.Job{}); !errors.Is(err, want) {
+			t.Errorf("module off %v: err = %v, want %v", off, err, want)
+		}
 	}
 }

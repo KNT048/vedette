@@ -192,6 +192,37 @@ func TestEndedRunsCloseTheirSteps(t *testing.T) {
 	b.invariantsHold()
 }
 
+// A run whose work returns done while a counted step is still running with work left ends partly done: that step is skipped as not
+// reached, never made done. A running step that counts nothing still takes the run's done.
+func TestARunDoneWithAStepHalfCountedEndsPartlyDone(t *testing.T) {
+	t.Parallel()
+	b := newBox(t)
+	s := newSteps()
+	k := s.kind("exposure", "exposure_scan", "exposure", false)
+	p := b.process(nil, k)
+	p.start(t)
+	plan := spec("exposure", "exposure_scan", "Scan of 203.0.113.9")
+	plan.Steps = []run.StepPlan{{Name: "Find open ports", Total: 4}, {Name: "Read the banner"}}
+	id := create(t, p, plan)
+	s.work <- func(ctx context.Context, x *run.Exec) run.Result {
+		must(t, x.Progress(ctx, 1, 1, 4)) // one of four counted, and the step never ended by the kind
+		must(t, x.StartStep(ctx, 2))      // counts nothing
+		return run.Result{Status: run.Done}
+	}
+	p.waitEnded(t, id)
+	d := b.get(p, id)
+	if d.Status != run.Partial {
+		t.Errorf("the run ended %s, want partial", d.Status)
+	}
+	if st := d.Steps[0]; st.Status != run.Skipped || causeOf(st) != "not_reached" || st.EndedAt == nil {
+		t.Errorf("the half-counted step = %s %q", st.Status, causeOf(st))
+	}
+	if st := d.Steps[1]; st.Status != run.Done || st.EndedAt == nil {
+		t.Errorf("the step that counts nothing = %s", st.Status)
+	}
+	b.invariantsHold()
+}
+
 // A stopped run whose kind goes on from its steps keeps the steps it did not reach queued: Resume still shows, and the resumed run
 // goes on from them. That holds for a run stopped while it ran and for one stopped before it started.
 func TestAStoppedResumableRunKeepsItsQueuedStepsAndCanResume(t *testing.T) {

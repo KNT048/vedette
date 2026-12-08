@@ -74,7 +74,8 @@ func scanService(d deps) *scan.Service {
 	}
 	cfg.KEV = scanKEV{feedsKEV{&d}} // the catch-up of new_kev the bus did not bring (S4b)
 	if d.SensorDispatcher != nil {  // S5: the worker in the scan container, over the sensor link, against the pack of its image
-		cfg.Engine, cfg.Pack = scanEngine{ready: d.SensorDispatcher, run: queuedNuclei(d)}, safePack()
+		off := func() bool { return d.Reg != nil && !d.Reg.Enabled("sensor-active") }
+		cfg.Engine, cfg.Pack = scanEngine{ready: d.SensorDispatcher, run: queuedNuclei(d), off: off}, safePack()
 		cfg.Identify = scanIdentify{d} // Scan now identifies each device with sensor-active's nmap scan first
 	}
 	svc, err := scan.NewService(cfg)
@@ -385,6 +386,7 @@ type scanEngine struct {
 		Ready(ctx context.Context) error
 	}
 	run func(ctx context.Context, r sensoractive.NucleiRequest) (nucleiout.Outcome, error)
+	off func() bool // sensor-active is switched off now; nil: never
 }
 
 func (e scanEngine) Ready(ctx context.Context) error { return e.ready.Ready(ctx) }
@@ -398,6 +400,8 @@ func (e scanEngine) Run(ctx context.Context, j scan.Job) (nucleiout.Outcome, err
 	case err == nil, ctx.Err() != nil:
 	case errors.Is(err, sensoractive.ErrWaitedTooLong):
 		return nucleiout.Outcome{}, fmt.Errorf("%w: %w", scan.ErrWaitedTooLong, err)
+	case errors.Is(err, sensoractive.ErrStopped) && e.off != nil && e.off(): // the module was turned off: no job runs now
+		return nucleiout.Outcome{}, fmt.Errorf("%w: %w", scan.ErrEngineDown, err)
 	case errors.Is(err, sensoractive.ErrStopped): // the job alone was stopped (the runs page, a change of the device or the settings)
 		return nucleiout.Outcome{}, fmt.Errorf("%w: %w", scan.ErrJobStopped, err)
 	case errors.Is(err, sensoractive.ErrScannerUnavailable), errors.Is(err, sensoractive.ErrPackMismatch), errors.Is(err, sensoractive.ErrPackInvalid):

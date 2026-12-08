@@ -83,12 +83,14 @@ const (
 	templatesNoWork  = "the scan container is not available (it has not reported, or it has no nuclei or template pack). Settings, Sensors says why."
 	templatesWaited  = "the scan container's nuclei did not get to them in 4 hours of other scans. Scan again later."
 	templatesStopped = "the scan was stopped: the Active discovery module was turned off."
-	templatesOld     = "the scan container is older than the rest of Vedette and cannot run them on a public IP. Update the box, then scan again."
-	templatesRefused = "the scan container refused the job; it may be older than the rest of Vedette. Update the box, then scan again."
-	templatesPack    = "the scan container holds another template pack than this version of Vedette. Update the box, then scan again."
-	templatesBadPack = "the scan container's template pack failed its integrity check, so nothing was sent. Settings, Sensors says why."
-	templatesNoLog   = "the probe log could not be written, and nothing is sent without it."
-	templatesFailed  = "they failed. The box log has the error."
+	// templatesJobStopped: the nuclei job alone was stopped (on the runs page, or the device or the scan settings changed).
+	templatesJobStopped = "the scanner's job was stopped before it finished. Scan again."
+	templatesOld        = "the scan container is older than the rest of Vedette and cannot run them on a public IP. Update the box, then scan again."
+	templatesRefused    = "the scan container refused the job; it may be older than the rest of Vedette. Update the box, then scan again."
+	templatesPack       = "the scan container holds another template pack than this version of Vedette. Update the box, then scan again."
+	templatesBadPack    = "the scan container's template pack failed its integrity check, so nothing was sent. Settings, Sensors says why."
+	templatesNoLog      = "the probe log could not be written, and nothing is sent without it."
+	templatesFailed     = "they failed. The box log has the error."
 
 	// notRunKEV and notRunFull are the lines of templates a finished run printed nothing for (review r1 M1): nuclei did not run them;
 	// their probe-log rows have the result not_run (kf-scan item 5).
@@ -185,7 +187,7 @@ func (a exposureTemplateScan) send(ctx context.Context, ip netip.Addr, ix *pack.
 		}
 	}
 	if err != nil {
-		return nil, nucleiout.Outcome{}, nil, templatesErr(ctx, err)
+		return nil, nucleiout.Outcome{}, nil, templatesErr(ctx, err, a.on != nil && !a.on())
 	}
 	res = outcomes(r, got)
 	if sk := got.Skipped; sk.Lines > 0 { // lines that cannot be a result of the job were skipped, the run is kept
@@ -276,17 +278,19 @@ func outcomes(r templateRun, o nucleiout.Outcome) []exposure.TemplateResult {
 }
 
 // templatesErr maps what sensor-active said to what exposure shows: each listed reason is work that should have run (*NotRun), the
-// module turned off under the job is not needed any more. A stop by ctx stays a context error and the step's bound
+// module turned off under the job (off) is not needed any more; a job stopped on its own is work that should have run. A stop by ctx stays a context error and the step's bound
 // (sensoractive.ErrBoundEnded) a context.DeadlineExceeded; everything not listed is a failure exposure logs and shows without its text.
-func templatesErr(ctx context.Context, err error) error {
+func templatesErr(ctx context.Context, err error, off bool) error {
 	reason, cause := "", corerun.CauseEngineUnavailable
 	switch {
 	case ctx.Err() != nil:
 		return ctx.Err()
 	case errors.Is(err, sensoractive.ErrBoundEnded):
 		return err
-	case errors.Is(err, sensoractive.ErrStopped):
+	case errors.Is(err, sensoractive.ErrStopped) && off:
 		return &exposure.NotNeeded{Reason: templatesStopped}
+	case errors.Is(err, sensoractive.ErrStopped): // the job alone was stopped: it should have run
+		reason = templatesJobStopped
 	case errors.Is(err, sensoractive.ErrWaitedTooLong):
 		reason, cause = templatesWaited, corerun.CauseWaitedTooLong
 	case errors.Is(err, sensoractive.ErrOwnIPUnsupported), errors.Is(err, sensoractive.ErrNucleiFullUnsupported): // A worker without full gets no full job

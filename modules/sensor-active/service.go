@@ -501,7 +501,9 @@ func (s *Service) probe(ctx context.Context, jobID string, kind nmapargv.Kind, r
 		return nil, err
 	}
 	v0 := s.ver.Load()
-	s.setTargets(ctx, targets, rate)
+	if err := s.claimTargets(ctx, targets, rate); err != nil { // never two nmap jobs on one address: a sweep batch and a device's check
+		return nil, err
+	}
 	defer s.setTargets(ctx, nil, 0)
 
 	st, err := s.inv.Settings(ctx)
@@ -669,6 +671,39 @@ func (s *Service) stopFor(err error) error {
 		return ErrStopped
 	}
 	return err
+}
+
+// claimTargets publishes t as the targets of ctx's run once no other work in progress has one of them (a sweep batch and a device's
+// check run in the two nmap slots, so the same address could otherwise get two nmap jobs at once). It waits, checking each second,
+// for the other job to end; nothing it waits on waits for it, because a job publishes its targets only once they are free and
+// takes them away when its nmap run ends. ErrStopped when ctx ends first.
+func (s *Service) claimTargets(ctx context.Context, t []netip.Addr, rate int) error {
+	id := runIDOf(ctx)
+	for {
+		s.mu.Lock()
+		busy := false
+		for rid, c := range s.curs {
+			if rid != id && slices.ContainsFunc(c.targets, func(a netip.Addr) bool {
+				return slices.ContainsFunc(t, func(b netip.Addr) bool { return a.Unmap() == b.Unmap() })
+			}) {
+				busy = true
+				break
+			}
+		}
+		if !busy {
+			if c := s.curs[id]; c != nil {
+				c.targets, c.rate = t, rate
+			}
+			s.mu.Unlock()
+			return nil
+		}
+		s.mu.Unlock()
+		select {
+		case <-ctx.Done():
+			return ErrStopped
+		case <-time.After(time.Second):
+		}
+	}
 }
 
 func (s *Service) setTargets(ctx context.Context, t []netip.Addr, rate int) {

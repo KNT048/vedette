@@ -58,12 +58,17 @@ func TestQueueScanTheLANNowAgainWhileThePassRunsBesideACheck(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitClosed(t, firstBatch, "the sweep's first batch")
-	if _, err := e.svc.StartManual(e.ctx(), "ann@example.com", []string{"a-web"}, record); err != nil {
+	c, err := e.svc.StartManual(e.ctx(), "ann@example.com", []string{"a-web"}, record)
+	if err != nil {
 		t.Fatal(err)
 	}
-	waitClosed(t, check, "the person's check") // in the person slot, beside the pass
-	close(batchHeld)
-	e.setBase(local(9, 12, 11)) // past the gap between two sweeps, within the person's hour
+	waitFor(t, "the person's check to run beside the pass", func() bool { // in the person slot
+		r, err := e.svc.Runs().Read(e.ctx(), c.ID)
+		return err == nil && r.Status == run.Running
+	})
+	close(batchHeld)                           // its nmap job waits for the batch that covers the device's address
+	waitClosed(t, check, "the person's check") // then runs beside the pass
+	e.setBase(local(9, 12, 11))                // past the gap between two sweeps, within the person's hour
 	_, err = e.svc.StartManual(e.ctx(), "ann@example.com", nil, record)
 	if !errors.Is(err, sa.ErrSlotBusy) {
 		t.Fatalf("Scan the LAN now again while the pass runs: %v, want busy", err)

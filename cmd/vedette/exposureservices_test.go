@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -233,13 +234,14 @@ func TestExposureServiceScanReasons(t *testing.T) {
 		"module off": {exposureServiceScan{on: func() bool { return false }, scan: func(context.Context, netip.Addr, nmapargv.Kind, sensoractive.DeepSettings, time.Duration) (sensoractive.External, error) {
 			panic("scanned while the module is off")
 		}}, "Active discovery module is off", corerun.CauseNotNeeded},
-		"waited 4 hours":   {exposureServiceScan{scan: scanErr(sensoractive.ErrWaitedTooLong)}, "did not get to it in 4 hours", corerun.CauseWaitedTooLong},
-		"no time left":     {exposureServiceScan{scan: scanErr(sensoractive.ErrNoTime)}, "too little of the 8 minutes", corerun.CauseNoTime},
-		"stopped":          {exposureServiceScan{scan: scanErr(sensoractive.ErrStopped)}, "module was turned off", corerun.CauseNotNeeded},
-		"no worker":        {exposureServiceScan{scan: scanErr(sensoractive.ErrWorkerUnavailable)}, "scan container is not available", corerun.CauseEngineUnavailable},
-		"no nmap":          {exposureServiceScan{scan: scanErr(sensoractive.ErrNmapMissing)}, "scan container is not available", corerun.CauseEngineUnavailable},
-		"refused, other":   {exposureServiceScan{scan: scanErr(sensoractive.ErrWorkerRefused)}, "refused the job", corerun.CauseEngineUnavailable},
-		"old worker, deep": {exposureServiceScan{scan: scanErr(fmt.Errorf("sensoractive: %w", sensoractive.ErrFullUnsupported))}, "does not run the deep scan", corerun.CauseEngineUnavailable},
+		"waited 4 hours":             {exposureServiceScan{scan: scanErr(sensoractive.ErrWaitedTooLong)}, "did not get to it in 4 hours", corerun.CauseWaitedTooLong},
+		"no time left":               {exposureServiceScan{scan: scanErr(sensoractive.ErrNoTime)}, "too little of the 8 minutes", corerun.CauseNoTime},
+		"stopped":                    {exposureServiceScan{scan: scanErr(sensoractive.ErrStopped)}, "job was stopped before it finished", corerun.CauseEngineUnavailable},
+		"stopped, module turned off": {exposureServiceScan{on: onThenOff(), scan: scanErr(sensoractive.ErrStopped)}, "module was turned off", corerun.CauseNotNeeded},
+		"no worker":                  {exposureServiceScan{scan: scanErr(sensoractive.ErrWorkerUnavailable)}, "scan container is not available", corerun.CauseEngineUnavailable},
+		"no nmap":                    {exposureServiceScan{scan: scanErr(sensoractive.ErrNmapMissing)}, "scan container is not available", corerun.CauseEngineUnavailable},
+		"refused, other":             {exposureServiceScan{scan: scanErr(sensoractive.ErrWorkerRefused)}, "refused the job", corerun.CauseEngineUnavailable},
+		"old worker, deep":           {exposureServiceScan{scan: scanErr(fmt.Errorf("sensoractive: %w", sensoractive.ErrFullUnsupported))}, "does not run the deep scan", corerun.CauseEngineUnavailable},
 	} {
 		_, err := c.sc.ScanServices(t.Context(), exposure.ScanTarget{User: "a"}, ip)
 		var un whyNot
@@ -402,4 +404,10 @@ func TestExposureDeepScanOldWorker(t *testing.T) {
 	if n := len(w.received()); n != 0 {
 		t.Fatalf("%d jobs went to the old worker", n)
 	}
+}
+
+// onThenOff is a module switch that is on when the scan starts and off by the time its job comes back.
+func onThenOff() func() bool {
+	var n atomic.Int32
+	return func() bool { return n.Add(1) == 1 }
 }

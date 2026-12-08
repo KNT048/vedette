@@ -52,6 +52,8 @@ const (
 	servicesNoWork  = "the scan container is not available (it has not reported, or it has no nmap). Settings, Sensors says why."
 	servicesOld     = "the scan container refused the job; it may be older than the rest of Vedette. Update the box, then scan again."
 	servicesStopped = "the scan was stopped: the Active discovery module was turned off."
+	// servicesJobStopped: the nmap job alone was stopped (on the runs page, or the device or the scan settings changed).
+	servicesJobStopped = "the scanner's job was stopped before it finished. Scan again."
 	// A worker too old for the deep shapes.
 	servicesOldFull = "the scan container does not run the deep scan of every TCP port: it is older than the rest of Vedette, or its nmap is not the version whose scripts were reviewed. Update the box, then scan again."
 	// servicesOldSettings: the worker does not run a target's deep-scan settings yet; the wider line is never sent instead.
@@ -181,7 +183,7 @@ func (a exposureServiceScan) run(ctx context.Context, t exposure.ScanTarget, ip 
 	case errors.Is(err, sensoractive.ErrBoundEnded): // the step's bound, counted from the grant: a context.DeadlineExceeded
 		return sensoractive.External{}, err
 	default:
-		return sensoractive.External{}, servicesErr(err, bound)
+		return sensoractive.External{}, servicesErr(err, bound, a.off())
 	}
 	return got, nil
 }
@@ -218,16 +220,21 @@ func (a exposureServiceScan) ScanDisruptive(ctx context.Context, t exposure.Scan
 	case errors.Is(err, sensoractive.ErrBoundEnded):
 		return exposure.ServiceScan{}, err
 	}
-	return exposure.ServiceScan{}, servicesErr(err, bound)
+	return exposure.ServiceScan{}, servicesErr(err, bound, a.off())
 }
 
-// servicesErr is the error exposure gets for an nmap run that did not give a result. The module turned off while it ran is not
-// needed any more; every other reason is work that should have run (the step and the run say so, never done): the worker away or
-// older than Vedette, no time left, 4 hours in nmap's queue.
-func servicesErr(err error, bound time.Duration) error {
+// off says sensor-active is switched off now: a job it stopped then is not needed any more.
+func (a exposureServiceScan) off() bool { return a.on != nil && !a.on() }
+
+// servicesErr is the error exposure gets for an nmap run that did not give a result. The module turned off while it ran (off) is not
+// needed any more; every other reason is work that should have run (the step and the run say so, never done): the job stopped on
+// its own, the worker away or older than Vedette, no time left, 4 hours in nmap's queue.
+func servicesErr(err error, bound time.Duration, off bool) error {
 	switch {
-	case errors.Is(err, sensoractive.ErrStopped):
+	case errors.Is(err, sensoractive.ErrStopped) && off:
 		return &exposure.NotNeeded{Reason: servicesStopped}
+	case errors.Is(err, sensoractive.ErrStopped):
+		return &exposure.NotRun{Reason: servicesJobStopped, Cause: corerun.CauseEngineUnavailable}
 	case errors.Is(err, sensoractive.ErrNoTime):
 		return &exposure.NotRun{Reason: fmt.Sprintf(servicesNoTime, int(bound/time.Minute)), Cause: corerun.CauseNoTime}
 	case errors.Is(err, sensoractive.ErrWaitedTooLong):

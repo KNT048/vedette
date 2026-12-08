@@ -546,13 +546,15 @@ func unstart(ctx context.Context, tx *sql.Tx, id string) error {
 }
 
 // settleSteps gives the steps still running when the run leaves running the run's new state, and once the run has ended closes the
-// steps no turn will come for (closeSteps, with note for those it never reached).
+// steps no turn will come for (closeSteps, with note for those it never reached). A run that ends done never makes a step done whose
+// counted work is not all done: that step is left to closeSteps, which skips it not reached, so the run ends partly done.
 func (m *Manager) settleSteps(ctx context.Context, tx *sql.Tx, id string, st Status, now, note string) error {
 	var ended any
 	if st.Ended() {
 		ended = now
 	}
-	if _, err := tx.ExecContext(ctx, `UPDATE core_run_step SET status = ?, ended_at = ? WHERE run_id = ? AND status = ?`, string(st), ended, id, string(Running)); err != nil {
+	if _, err := tx.ExecContext(ctx, `UPDATE core_run_step SET status = ?, ended_at = ? WHERE run_id = ? AND status = ?
+		AND NOT (? AND total > 0 AND done < total)`, string(st), ended, id, string(Running), st == Done); err != nil {
 		return err
 	}
 	if !st.Ended() {

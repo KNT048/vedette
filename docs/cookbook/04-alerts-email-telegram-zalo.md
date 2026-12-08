@@ -1,12 +1,12 @@
 # Get alerts by email, Telegram, Slack or webhook
 
-**Goal:** Vedette messages you when a vulnerability exploited in the wild matches one of your devices, or when a trap is touched, and sends one daily summary of the rest.
+**Goal:** Vedette messages you when an exploited vulnerability matches one of your devices, or when a trap is touched, and sends one daily summary of the rest.
 
 **Time:** 5 minutes per channel; 15 minutes for Microsoft 365 the first time.
 
 ## Before you start
 
-- An administrator account: only administrators set up channels.
+- An admin account: only admins set up channels.
 - **Email:** your mail server or provider and a sending account.
 - **Email through Microsoft 365:** a work or school mailbox, and an account that may register apps in Microsoft Entra (the Application Developer role or higher). See **Email through Microsoft 365** below.
 - **Telegram:** a bot token from @BotFather. Send any message to the bot (or add it to a group and post there) first.
@@ -15,8 +15,8 @@
 
 ## What sends a message
 
-- A finding sends an alert only when it is **exploited in the wild**, on every channel that is on, whatever minimum level the channel has.
-- Every other new finding (a public exploit, critical on an edge device, an update recommended) goes into the **daily summary**, one message a day.
+- A finding sends an alert only when it is **Exploited**, on every channel that is on, whatever minimum level the channel has.
+- Every other new finding (Public exploit, Critical on edge, No known exploit) goes into the **daily summary**, one message a day.
 - Incidents (a touched trap, a connection to a known-bad address, an intrusion alert) and system notices go to each channel from its **Minimum level**.
 
 ## Steps
@@ -31,7 +31,7 @@
 
    ![The Email channel form](images/04-email-form.webp)
 
-   ① Provider ② Send to ③ the minimum level for incidents and system notices: findings exploited in the wild are always sent ④ Save and send test
+   ① Provider ② Send to ③ the minimum level for incidents and system notices: exploited findings are always sent ④ Save and send test
 
    For Microsoft 365, pick one of the two Microsoft providers instead of a password: see **Email through Microsoft 365** below.
 

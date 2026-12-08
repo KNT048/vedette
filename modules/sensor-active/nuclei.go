@@ -37,8 +37,9 @@ var (
 	// ErrOwnIPUnsupported: the worker's latest heartbeat does not say own_ip (an older worker, while an update runs): an own_ip
 	// job is never sent to it. Nothing was sent.
 	ErrOwnIPUnsupported = errors.New("sensoractive: the scan container's worker is older and runs no own-IP nuclei job")
-	// ErrNucleiBusy: an own_ip job found the nuclei slot holding another job (a Scan now of the LAN may run up to an hour), and
-	// exposure's 5-minute step does not queue behind it. Nothing was sent.
+	// ErrNucleiBusy was what an own_ip job got when the nuclei slot held another job.
+	//
+	// Deprecated: RunNuclei never returns it; an own_ip job waits for its slot like any other job.
 	ErrNucleiBusy = errors.New("sensoractive: the scan container's nuclei is busy with another scan")
 	// ErrNucleiFullUnsupported: the worker's latest heartbeat does not say nuclei.full: a job of depth full is never sent to it.
 	// Nothing was sent.
@@ -61,6 +62,9 @@ type NucleiRequest struct {
 	// with Disruptive the disruptive set too. Sent only to a worker whose heartbeat said nuclei.full.
 	Depth      string
 	Disruptive bool
+	// Slot is the nuclei slot the job waits in: 0 or 1, the slot of the run lane the work holds. Slot 1 goes out only to a worker
+	// that runs two nuclei jobs, or while slot 0 holds none.
+	Slot int
 }
 
 // Scanner is the seam the scan module calls (the smallest one: scan's own Engine asks only Ready, and the run is what S5 adds).
@@ -99,6 +103,9 @@ func (d *Dispatcher) Ready(context.Context) error {
 // rate and count outside it) with each template id stood in for by a path of its own, since core knows ids and the worker's
 // index knows paths.
 func (r NucleiRequest) check() error {
+	if r.Slot < 0 || r.Slot >= engineSlots {
+		return errNoSlot
+	}
 	if !packVersion.MatchString(r.PackVersion) || !packSHA.MatchString(r.PackSHA256) {
 		return errors.New("the pack has no valid version or hash")
 	}
@@ -140,7 +147,7 @@ func (d *Dispatcher) RunNuclei(ctx context.Context, r NucleiRequest) (nucleiout.
 	if err := d.checkPack(r); err != nil {
 		return nucleiout.Outcome{}, err
 	}
-	if r.Scope == nucleiargv.ScopeOwnIP { // Only a worker that said own_ip (and never queued behind a scan of the LAN: await)
+	if r.Scope == nucleiargv.ScopeOwnIP { // Only a worker that said own_ip
 		d.mu.Lock()
 		ok := d.nuclei.OwnIP
 		d.mu.Unlock()
@@ -174,8 +181,8 @@ func (d *Dispatcher) RunNuclei(ctx context.Context, r NucleiRequest) (nucleiout.
 		spec.Nuclei.Targets[i] = sensorlink.NucleiTarget{Host: t.Host, Port: t.Port, Scheme: t.Scheme}
 		hostPort[i] = t.Host + ":" + strconv.Itoa(t.Port)
 	}
-	j := &djob{spec: spec, exclusive: r.Scope == nucleiargv.ScopeOwnIP}
-	if err := d.await(ctx, d.nucSlot, j); err != nil {
+	j := &djob{spec: spec}
+	if err := d.await(ctx, d.nucSlots[r.Slot], j); err != nil {
 		if errors.Is(err, ErrWorkerUnavailable) {
 			return nucleiout.Outcome{}, ErrScanWorkerUnavailable
 		}

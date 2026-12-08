@@ -18,7 +18,7 @@ import (
 	"github.com/knt048/vedette/modules/sensor-active/nmapargv"
 )
 
-// The remote Prober (sensor-protocol.md section 6.4 and 6.5). The Dispatcher keeps one job in memory: the
+// The remote Prober (sensor-protocol.md section 6.4 and 6.5). The Dispatcher keeps the jobs of its slots in memory: the
 // service has already checked the scope, the window and the settings and written the probe row (INV-1..3, INV-9);
 // the worker in the scan container fetches the job by long poll, re-checks it, runs nmap and posts the result. Core
 // never trusts what the worker says about itself beyond "it ran": the exit code, the size and the XML are checked
@@ -61,9 +61,11 @@ type DispatcherOptions struct {
 }
 
 // Dispatcher is the Prober that hands a job to the worker, and the sensorlink.Backend of the active role: the
-// listener of core serves Jobs, JobRunning, JobResult and ActiveHeartbeat to it. Create it with NewDispatcher. It has three
-// slots, nmap, nuclei and snmp: one job of each kind may run at once, so a "Scan now" or an SNMP Test does
-// not wait for a two-hour sweep. The rules of a slot (lease, pickup, grace, cancel) are those of SP-3 for all.
+// listener of core serves Jobs, JobRunning, JobResult and ActiveHeartbeat to it. Create it with NewDispatcher. It has five
+// slots: two nmap and two nuclei (the slots 0 and 1 of core's engine lanes: ProbeSlot, NucleiRequest.Slot) and one snmp. A slot
+// holds one job; the worker gets as many jobs of a kind at once as its heartbeat's slots say (Slots: one for a worker of
+// protocol 5), so a person's scan runs beside a background one. The rules of a slot (lease, pickup, grace, cancel) are those of
+// SP-3 for all.
 type Dispatcher struct {
 	now       func() time.Time
 	tick      time.Duration
@@ -71,17 +73,23 @@ type Dispatcher struct {
 	instance  string
 	container bool // DispatcherOptions.ContainerOnly
 
-	mu       sync.Mutex
-	wake     chan struct{} // closed and replaced whenever something a long poll looks at changes
-	nmapSlot *slot
-	nucSlot  *slot
-	snmpSlot *slot           // The SNMP reads, beside nmap and nuclei
-	orphans  map[string]bool // ids the worker reported that core does not know, already answered with a cancel
+	mu        sync.Mutex
+	wake      chan struct{} // closed and replaced whenever something a long poll looks at changes
+	nmapSlots [engineSlots]*slot
+	nucSlots  [engineSlots]*slot
+	snmpSlot  *slot // The SNMP reads, beside nmap and nuclei
+	// orphans are ids the worker reported that core does not hold, already answered with a cancel, with their kind when core
+	// handed them out ("" for an id core never handed out: one of a core that restarted).
+	orphans map[string]string
+	// handed is the kind of every job handed to the worker that a poll may still name: what lets a job core gave up hold only
+	// one slot of its kind while the worker still runs it.
+	handed   map[string]string
 	beatAt   time.Time
 	haveBeat bool
 	nmap     sensorlink.HeartbeatNmap
 	nuclei   sensorlink.HeartbeatNuclei
-	snmp     bool // the worker's heartbeat says it runs snmp jobs (protocol 5)
+	snmp     bool                       // the worker's heartbeat says it runs snmp jobs (protocol 5)
+	wslots   *sensorlink.HeartbeatSlots // the worker's heartbeat's slots (protocol 6); nil: one job of each kind
 
 	packInvalid    bool   // the worker found the image's pack damaged (pack_invalid): not trusted until the image holds another pack
 	packInvalidSHA string // the pack hash the heartbeat reported when it happened
@@ -89,7 +97,7 @@ type Dispatcher struct {
 	onReport func() // told after every heartbeat (OnReport), outside mu
 }
 
-// slot is the state of one kind of job. At most one job of the kind is handed to the worker at a time.
+// slot is the state of one slot of a kind of job: at most one job of the slot is handed to the worker at a time.
 type slot struct {
 	kind       string
 	maxSeconds int
@@ -101,12 +109,83 @@ type slot struct {
 	overrun    string // the id of a job that ran past its limit and was given up; until a poll no longer names it
 }
 
-func (d *Dispatcher) slots() [numSlots]*slot {
-	return [numSlots]*slot{d.nmapSlot, d.nucSlot, d.snmpSlot}
+func (d *Dispatcher) slots() []*slot {
+	return []*slot{d.nmapSlots[0], d.nmapSlots[1], d.nucSlots[0], d.nucSlots[1], d.snmpSlot}
 }
 
-// numSlots is the kinds of job the worker runs at once: nmap, nuclei and snmp.
-const numSlots = 3
+// engineSlots is the slots of the nmap and of the nuclei engine: core's run lanes have slot 0 (any run) and slot 1 (a person's).
+const engineSlots = 2
+
+// capLocked is how many jobs of kind the worker runs at once: what its latest heartbeat says, at most core's slots of the kind;
+// one before a heartbeat and for a worker of protocol 5. The caller holds mu.
+func (d *Dispatcher) capLocked(kind string) int {
+	if d.wslots == nil {
+		return 1
+	}
+	switch kind {
+	case sensorlink.KindNmap:
+		return min(d.wslots.Nmap, engineSlots)
+	case sensorlink.KindNuclei:
+		return min(d.wslots.Nuclei, engineSlots)
+	}
+	return 1
+}
+
+// Slots says how many nmap and nuclei jobs the scan worker runs at once (at most two each): one each before its first heartbeat
+// and for a worker of protocol 5, whose heartbeat has no slots. A run lane uses its slot 1 only when the engine has two.
+func (d *Dispatcher) Slots() (nmap, nuclei int) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.capLocked(sensorlink.KindNmap), d.capLocked(sensorlink.KindNuclei)
+}
+
+// liveLocked counts the slots of kind whose job the worker has. The caller holds mu.
+func (d *Dispatcher) liveLocked(kind string) int {
+	n := 0
+	for _, s := range d.slots() {
+		if s.kind == kind && s.running != nil {
+			n++
+		}
+	}
+	return n
+}
+
+// freeLocked says a job waiting in s could be handed out now as far as core's own jobs go: s holds no running job and the worker
+// runs fewer jobs of the kind than its slots. Only then does the pickup wait count. The caller holds mu.
+func (d *Dispatcher) freeLocked(s *slot) bool {
+	return s.running == nil && d.liveLocked(s.kind) < d.capLocked(s.kind)
+}
+
+// stuckLocked says the jobs of kind the worker still runs and core gave up fill all its slots of the kind: overrun when one of them
+// ran past its limit, orphan when an id core does not know at all holds every slot. The caller holds mu.
+func (d *Dispatcher) stuckLocked(kind string) (overrun, orphan bool) {
+	over, gone := 0, 0
+	for _, s := range d.slots() {
+		if s.kind == kind && s.overrun != "" {
+			over++
+		}
+	}
+	for id, k := range d.orphans {
+		switch {
+		case k == "":
+			orphan = true
+		case k == kind && !d.overrunID(id):
+			gone++
+		}
+	}
+	full := over+gone >= d.capLocked(kind)
+	return over > 0 && full, orphan || gone > 0 && full
+}
+
+// overrunID says id is the job of a slot that ran past its limit. The caller holds mu.
+func (d *Dispatcher) overrunID(id string) bool {
+	for _, s := range d.slots() {
+		if s.overrun == id {
+			return true
+		}
+	}
+	return false
+}
 
 type djob struct {
 	spec      sensorlink.Job
@@ -115,9 +194,9 @@ type djob struct {
 	finished  bool
 	res       *sensorlink.JobResult
 	err       error
-	exclusive bool // an own_ip nuclei job: refused with ErrNucleiBusy instead of waiting for a busy slot
-	cancelled bool // the probe stopped after the worker had the job: cancel it
-	cancelOut bool // a poll reply has carried the cancel
+	readyAt   time.Time // since when its slot is free: the pickup wait counts from it
+	cancelled bool      // the probe stopped after the worker had the job: cancel it
+	cancelOut bool      // a poll reply has carried the cancel
 
 	sink        progress.Sink   // of the probe's context (#830): where the worker's progress reports of this job go; nil: nowhere
 	progressAt  time.Time       // the latest report that reached sink: one per progressEvery at most
@@ -129,9 +208,12 @@ type djob struct {
 
 // NewDispatcher returns a Dispatcher with a fresh instance nonce, the one the worker's lease is tied to.
 func NewDispatcher(o DispatcherOptions) *Dispatcher {
-	d := &Dispatcher{now: o.Now, tick: o.Tick, log: o.Log, container: o.ContainerOnly, wake: make(chan struct{}), orphans: map[string]bool{},
-		nmapSlot: &slot{kind: sensorlink.KindNmap, maxSeconds: maxJobSeconds}, nucSlot: &slot{kind: sensorlink.KindNuclei, maxSeconds: maxNucleiSeconds},
+	d := &Dispatcher{now: o.Now, tick: o.Tick, log: o.Log, container: o.ContainerOnly, wake: make(chan struct{}), orphans: map[string]string{}, handed: map[string]string{},
 		snmpSlot: &slot{kind: sensorlink.KindSNMP, maxSeconds: sensorlink.MaxSNMPSeconds}}
+	for i := range engineSlots {
+		d.nmapSlots[i] = &slot{kind: sensorlink.KindNmap, maxSeconds: maxJobSeconds}
+		d.nucSlots[i] = &slot{kind: sensorlink.KindNuclei, maxSeconds: maxNucleiSeconds}
+	}
 	if d.now == nil {
 		d.now = time.Now
 	}
@@ -190,14 +272,15 @@ func (d *Dispatcher) NmapHealth() string {
 	defer d.mu.Unlock()
 	now := d.now()
 	d.expireLocked(now)
+	overrun, orphan := d.stuckLocked(sensorlink.KindNmap)
 	switch {
 	case !d.haveBeat:
 		return "the scan worker has not reported since core started; active discovery runs once it does (the scan container, on a container-only install from compose.sensors.yaml)"
 	case !d.fresh(now):
 		return "the scan worker has not reported for 90 seconds; active discovery cannot run until it does"
-	case d.nmapSlot.overrun != "":
+	case overrun:
 		return "the scan worker ran a job past its time limit; core has told it to stop, and active discovery waits until it has"
-	case len(d.orphans) > 0:
+	case orphan:
 		return orphanMessage("active discovery")
 	case !d.nmap.Present:
 		return d.nmapMissing()
@@ -231,8 +314,8 @@ func (d *Dispatcher) imageFix() string {
 	return "the scan image is rebuilt"
 }
 
-// orphanMessage is what both health messages say while the worker names a job core does not know (one it gave up, or one of a
-// core that restarted): it has been told to stop it, and no job of either kind goes out until it has.
+// orphanMessage is what both health messages say while the worker names a job core does not know (one of a core that restarted,
+// or jobs it gave up that fill every slot of the kind): it has been told to stop it, and no job of the kind goes out until it has.
 func orphanMessage(what string) string {
 	return "the scan worker is still running a job that core does not know; core has told it to stop, and " + what + " waits until it has"
 }
@@ -250,14 +333,15 @@ func (d *Dispatcher) nucleiProblem(forHealth bool) (msg string, base error) {
 	defer d.mu.Unlock()
 	now := d.now()
 	d.expireLocked(now)
+	overrun, orphan := d.stuckLocked(sensorlink.KindNuclei)
 	switch {
 	case !d.haveBeat:
 		return "the scan worker has not reported since core started; vulnerability scanning runs once it does (the scan container, on a container-only install from compose.sensors.yaml)", ErrScanWorkerUnavailable
 	case !d.fresh(now):
 		return "the scan worker has not reported for 90 seconds; vulnerability scanning cannot run until it does", ErrScanWorkerUnavailable
-	case d.nucSlot.overrun != "":
+	case overrun:
 		return "the scan worker ran a nuclei job past its time limit; core has told it to stop, and vulnerability scanning waits until it has", ErrScannerUnavailable
-	case forHealth && len(d.orphans) > 0: // a status message only: a request still queues and waits for the worker to be free
+	case forHealth && orphan: // a status message only: a request still queues and waits for the worker to be free
 		return orphanMessage("vulnerability scanning"), ErrScannerUnavailable
 	case d.packInvalid && d.nuclei.Pack.SHA256 == d.packInvalidSHA:
 		return "ERROR: the template pack in the scan image failed its integrity check (a changed file, or a link or special file in it); vulnerability scanning is off until the scan image is replaced", ErrPackInvalid
@@ -281,12 +365,30 @@ func (d *Dispatcher) usable() error {
 	return nil
 }
 
-// Probe implements Prober. argv is what nmapargv.Build made; the job on the wire carries its shape, rate and targets
-// and no argv. It returns when the result is in, when the worker is gone, or when ctx ended and the worker
-// had 30 seconds to confirm the stop.
+// Probe implements Prober: ProbeSlot in slot 0.
 func (d *Dispatcher) Probe(ctx context.Context, argv []string) (Output, error) {
-	return d.probe(ctx, argv)
+	return d.probe(ctx, argv, 0)
 }
+
+// SlotProber is a Prober that runs a job in a slot of the nmap engine: slot 0 or 1, the slot of the run lane the work holds.
+// *Dispatcher implements it.
+type SlotProber interface {
+	Prober
+	ProbeSlot(ctx context.Context, argv []string, slot int) (Output, error)
+}
+
+var _ SlotProber = (*Dispatcher)(nil)
+
+// ProbeSlot implements SlotProber. argv is what nmapargv.Build made; the job on the wire carries its shape, rate and targets
+// and no argv. The job waits in slot (0 or 1) until the worker can take it: slot 1 only goes out to a worker that runs two nmap
+// jobs, or while slot 0 holds none. It returns when the result is in, when the worker is gone, or when ctx ended and the worker
+// had 30 seconds to confirm the stop.
+func (d *Dispatcher) ProbeSlot(ctx context.Context, argv []string, slot int) (Output, error) {
+	return d.probe(ctx, argv, slot)
+}
+
+// errNoSlot is a slot outside an engine's two.
+var errNoSlot = errors.New("sensoractive: an engine has slots 0 and 1 only")
 
 // RunsFullPorts implements FullPortsProber: the worker's latest heartbeat says it runs a deep scan in two runs (nmap.full_ports).
 func (d *Dispatcher) RunsFullPorts() bool {
@@ -300,7 +402,10 @@ func splitFull(kind nmapargv.Kind, ports []int) bool {
 	return kind == nmapargv.ExternalFullPorts || kind == nmapargv.ExternalFull && len(ports) > 0
 }
 
-func (d *Dispatcher) probe(ctx context.Context, argv []string) (Output, error) {
+func (d *Dispatcher) probe(ctx context.Context, argv []string, slot int) (Output, error) {
+	if slot < 0 || slot >= engineSlots {
+		return Output{}, errNoSlot
+	}
 	kind, rate, ports, narrow, targets, err := nmapargv.ParseNarrow(argv)
 	if err != nil {
 		return Output{}, fmt.Errorf("sensoractive: %w", err)
@@ -347,7 +452,7 @@ func (d *Dispatcher) probe(ctx context.Context, argv []string) (Output, error) {
 	for i, t := range targets {
 		j.spec.Targets[i] = t.String()
 	}
-	if err := d.await(ctx, d.nmapSlot, j); err != nil {
+	if err := d.await(ctx, d.nmapSlots[slot], j); err != nil {
 		return Output{}, err
 	}
 	return d.outcome(j)
@@ -362,16 +467,12 @@ func (d *Dispatcher) await(ctx context.Context, s *slot, j *djob) error {
 	j.sink = progress.SinkFrom(ctx)
 
 	d.mu.Lock()
-	if j.exclusive && (s.pending != nil || s.running != nil && !s.running.finished) { // under the same lock as the hand-over (#review L4)
-		d.mu.Unlock()
-		return ErrNucleiBusy
-	}
 	if s.pending != nil {
 		d.mu.Unlock()
-		return errors.New("sensoractive: a probe is already waiting for the worker") // the service runs one at a time
+		return errors.New("sensoractive: a probe is already waiting for the worker in this slot") // a run lane's slot holds one run
 	}
 	s.pending = j
-	submitted := d.now()
+	j.readyAt = d.now()
 	d.signal()
 	d.mu.Unlock()
 
@@ -405,7 +506,7 @@ func (d *Dispatcher) await(ctx context.Context, s *slot, j *djob) error {
 		case <-tk.C:
 			now := d.now()
 			d.mu.Lock()
-			err := d.lookLocked(s, j, now, submitted, abandonAt)
+			err := d.lookLocked(s, j, now, abandonAt)
 			d.mu.Unlock()
 			if err != nil {
 				if !abandonAt.IsZero() {
@@ -417,13 +518,18 @@ func (d *Dispatcher) await(ctx context.Context, s *slot, j *djob) error {
 	}
 }
 
-// lookLocked checks the timeouts of a waiting probe and returns the reason it must end now, or nil.
-func (d *Dispatcher) lookLocked(s *slot, j *djob, now, submitted, abandonAt time.Time) error {
+// lookLocked checks the timeouts of a waiting probe and returns the reason it must end now, or nil. The pickup wait counts only
+// while the job could be handed out: behind a busy slot it waits as long as the slot is busy (the run that holds the slot has its
+// own limits).
+func (d *Dispatcher) lookLocked(s *slot, j *djob, now, abandonAt time.Time) error {
 	d.expireLocked(now) // a job given up here finishes with ErrWorkerLost, which the probe loop returns next
+	if s.pending == j && !d.freeLocked(s) {
+		j.readyAt = now
+	}
 	switch {
 	case j.finished:
 		return nil
-	case s.pending == j && (now.Sub(submitted) >= pickupTimeout || !d.fresh(now)):
+	case s.pending == j && (now.Sub(j.readyAt) >= pickupTimeout || !d.fresh(now)):
 		s.pending = nil
 		return ErrWorkerUnavailable
 	case s.running == j && !abandonAt.IsZero() && !now.Before(abandonAt):
@@ -508,7 +614,11 @@ func (d *Dispatcher) pollLocked(running []string) (rep sensorlink.JobsReply, rea
 		}
 	}
 	answerNow := false
-	var blocked [numSlots]bool // a slot whose kind the worker is not free for: it still names a job core cannot place in another slot
+	// busy counts the worker's process slots of each kind this poll names (a running job, one that has just finished, one core gave
+	// up): a job of a kind goes out only while the count is below the worker's slots. An id core never handed out cannot be placed
+	// in a kind, so it holds every slot.
+	busy := map[string]int{}
+	holdAll := false
 	for _, id := range running {
 		var owner *slot
 		justDone := false
@@ -524,20 +634,26 @@ func (d *Dispatcher) pollLocked(running []string) (rep sensorlink.JobsReply, rea
 		case owner == nil:
 			// The worker runs a job core does not hold: one it gave up (lost, over its limit), or one of a core that restarted.
 			// Nothing is listening for its result and the scope, the window and the settings were checked for a job that is
-			// gone: tell the worker to stop it, at once the first time (INV-3). It cannot be placed in a slot, so it holds all.
+			// gone: tell the worker to stop it, at once the first time (INV-3).
 			rep.Cancel = append(rep.Cancel, id)
-			if !d.orphans[id] {
-				d.orphans[id], ready = true, true
+			kind, known := d.handed[id]
+			if _, seen := d.orphans[id]; !seen {
+				d.orphans[id], ready = kind, true
 			}
-			blocked = [numSlots]bool{true, true, true}
+			if known {
+				busy[kind]++
+			} else {
+				holdAll = true
+			}
 		case justDone:
 			// The poll still names the job that has just finished: answer now, once, so the worker polls again with a free
 			// hand and the next job does not wait for a long poll to run out.
-			blocked[slices.Index(slots[:], owner)] = true
+			busy[owner.kind]++
 			if !owner.doneSent {
 				owner.doneSent, answerNow = true, true // the rest of the ids of this poll are still handled below
 			}
 		default:
+			busy[owner.kind]++
 			j := owner.running
 			j.lastPoll = now // this poll names it: the worker is alive and has it
 			if j.cancelled {
@@ -553,6 +669,11 @@ func (d *Dispatcher) pollLocked(running []string) (rep sensorlink.JobsReply, rea
 			delete(d.orphans, id)
 		}
 	}
+	for id := range d.handed {
+		if !slices.Contains(running, id) {
+			delete(d.handed, id) // the worker is free of it: a later poll cannot name it again
+		}
+	}
 	for _, s := range slots {
 		if s.overrun != "" && !slices.Contains(running, s.overrun) {
 			s.overrun = "" // the worker is free of it
@@ -561,7 +682,7 @@ func (d *Dispatcher) pollLocked(running []string) (rep sensorlink.JobsReply, rea
 	if answerNow {
 		return rep, true
 	}
-	for i, s := range slots {
+	for _, s := range slots {
 		if j := s.pending; j != nil {
 			select {
 			case <-j.ctxDone: // its probe is over: nobody wants the job
@@ -570,7 +691,7 @@ func (d *Dispatcher) pollLocked(running []string) (rep sensorlink.JobsReply, rea
 			default:
 			}
 		}
-		if s.pending == nil || s.running != nil || blocked[i] {
+		if s.pending == nil || s.running != nil || holdAll || busy[s.kind] >= d.capLocked(s.kind) {
 			continue
 		}
 		if s == d.snmpSlot && !d.snmp {
@@ -582,16 +703,17 @@ func (d *Dispatcher) pollLocked(running []string) (rep sensorlink.JobsReply, rea
 		if n := s.pending.spec.Nuclei; n != nil && n.Depth != "" && !d.nuclei.Full {
 			continue // The same for a job of depth full and nuclei.full
 		}
-		if k, _ := nmapargv.KindOf(s.pending.spec.Shape); s == d.nmapSlot && k == nmapargv.PortVersions && !d.nmap.Ports {
+		nmapJob := s.kind == sensorlink.KindNmap
+		if k, _ := nmapargv.KindOf(s.pending.spec.Shape); nmapJob && k == nmapargv.PortVersions && !d.nmap.Ports {
 			continue // the latest heartbeat says this worker takes no port list (an older worker, or a downgrade since Probe checked): wait
 		}
-		if k, _ := nmapargv.KindOf(s.pending.spec.Shape); s == d.nmapSlot && k.IsFull() && !d.nmap.Full {
+		if k, _ := nmapargv.KindOf(s.pending.spec.Shape); nmapJob && k.IsFull() && !d.nmap.Full {
 			continue // the latest heartbeat says this worker runs no full shape (an older worker, or a downgrade since Probe checked): wait
 		}
-		if k, _ := nmapargv.KindOf(s.pending.spec.Shape); s == d.nmapSlot && !d.nmap.Narrow && (s.pending.spec.Narrow != nil || k.IsFull() && s.pending.spec.Rate == nmapargv.GentleRate) {
+		if k, _ := nmapargv.KindOf(s.pending.spec.Shape); nmapJob && !d.nmap.Narrow && (s.pending.spec.Narrow != nil || k.IsFull() && s.pending.spec.Rate == nmapargv.GentleRate) {
 			continue // the same for a target's deep-scan settings (nmap.narrow): wait, never the wider line
 		}
-		if k, _ := nmapargv.KindOf(s.pending.spec.Shape); s == d.nmapSlot && !d.nmap.FullPorts && splitFull(k, s.pending.spec.Ports) {
+		if k, _ := nmapargv.KindOf(s.pending.spec.Shape); nmapJob && !d.nmap.FullPorts && splitFull(k, s.pending.spec.Ports) {
 			continue // the same for a deep scan's split runs (nmap.full_ports): wait, never the one run on every port instead
 		}
 		j := s.pending
@@ -605,6 +727,8 @@ func (d *Dispatcher) pollLocked(running []string) (rep sensorlink.JobsReply, rea
 		j.spec.TimeoutS = secs
 		j.deliveredAt, j.lastPoll = now, now
 		s.pending, s.running = nil, j
+		busy[s.kind]++
+		d.handed[j.spec.ID] = s.kind
 		rep.Jobs = append(rep.Jobs, j.spec)
 		ready = true
 	}
@@ -711,7 +835,7 @@ func (d *Dispatcher) JobResultRejected(id string, e *sensorlink.Error) {
 // ActiveHeartbeat implements sensorlink.Backend and feeds Health. The OnReport hook hears of it after mu is released.
 func (d *Dispatcher) ActiveHeartbeat(_ context.Context, hb *sensorlink.ActiveHeartbeat) (string, error) {
 	d.mu.Lock()
-	d.beatAt, d.haveBeat, d.nmap, d.nuclei, d.snmp = d.now(), true, hb.Nmap, hb.Nuclei, hb.SNMP
+	d.beatAt, d.haveBeat, d.nmap, d.nuclei, d.snmp, d.wslots = d.now(), true, hb.Nmap, hb.Nuclei, hb.SNMP, hb.Slots
 	instance, hook := d.instance, d.onReport
 	d.mu.Unlock()
 	if hook != nil {

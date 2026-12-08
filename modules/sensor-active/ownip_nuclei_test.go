@@ -13,7 +13,7 @@ import (
 )
 
 // A nuclei job of scope own_ip (exposure's safe checks on the box's own public IP) goes only to a worker whose heartbeat
-// said own_ip, never waits behind another nuclei job, carries its scope on the wire, and the worker's own-IP refusals
+// said own_ip, waits for a free nuclei slot like any other job, carries its scope on the wire, and the worker's own-IP refusals
 // come back as ErrNotOwnIP and ErrEgressUnverified. The Dispatcher is driven directly: nothing reaches a network.
 
 func ownIPReq() sa.NucleiRequest {
@@ -66,9 +66,15 @@ func TestOwnIPNucleiGoesOutWithItsScope(t *testing.T) {
 			if n.Scope != nucleiargv.ScopeOwnIP || n.Rate != nucleiargv.OwnIPRate || len(n.Targets) != 1 || n.Targets[0].Host != "8.8.8.8" {
 				t.Fatalf("job %+v", n)
 			}
-			// a second own_ip job does not queue behind the first: nothing is sent
-			if _, err := d.RunNuclei(t.Context(), ownIPReq()); !errors.Is(err, sa.ErrNucleiBusy) {
-				t.Fatalf("second job: %v", err)
+			// a second own_ip job waits for the slot instead of being refused, and is not handed out while the first runs
+			ctx, stop := context.WithCancel(t.Context())
+			second := runNuclei(ctx, d, ownIPReq())
+			if rep2, _ := d.Jobs(t.Context(), 20*time.Millisecond, []string{rep.Jobs[0].ID}); len(rep2.Jobs) != 0 {
+				t.Fatalf("the second job went out while the first runs: %+v", rep2.Jobs)
+			}
+			stop()
+			if got := awaitN(t, second); !errors.Is(got.err, context.Canceled) {
+				t.Fatalf("second job: %+v", got)
 			}
 			_ = d.JobResult(t.Context(), rep.Jobs[0].ID, &sensorlink.JobResult{Status: "refused", Reason: reason, ExitCode: -1})
 			if got := awaitN(t, ch); !errors.Is(got.err, sa.ErrWorkerRefused) {
@@ -93,7 +99,7 @@ func TestOwnIPNucleiGrammarBeforeDispatch(t *testing.T) {
 	} {
 		r := ownIPReq()
 		mut(&r)
-		if _, err := d.RunNuclei(t.Context(), r); err == nil || errors.Is(err, sa.ErrNucleiBusy) {
+		if _, err := d.RunNuclei(t.Context(), r); err == nil {
 			t.Errorf("%s: %v", name, err)
 		}
 	}

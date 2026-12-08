@@ -7,7 +7,8 @@ import (
 
 // The status model: one status per finding, computed here and nowhere else. An open finding's status is its urgency layer (the first
 // five codes), a handled finding's is its resolution. A device's status (its badge) is the most urgent status of its open findings with
-// the count of distinct CVEs at that status, else "needs your input" when only questions wait for a person, else none.
+// the count of its open findings at that status (the unit of every list: one CVE on two software lines is two findings), else "needs
+// your input" when only questions wait for a person, else none.
 
 // CodePossible is the device status of a device whose only open items are possible findings (CVEs Vedette cannot decide).
 const CodePossible = "possible"
@@ -79,20 +80,19 @@ type DeviceStatus struct {
 	OlderBuild int `json:"older_build,omitempty"`
 }
 
-// DeviceCounts is what the status of one device is computed from: the distinct CVEs of its open findings at each layer (index 1..5)
-// and its possible CVEs.
+// DeviceCounts is what the status of one device is computed from: its open findings at each layer (index 1..5) and its possible CVEs.
 type DeviceCounts struct {
-	CVEs       [UrgencyUpdate + 1]int
+	Findings   [UrgencyUpdate + 1]int
 	Possible   int
 	OlderBuild int // possible CVEs reported only for an older build, not in Possible
 }
 
-// DeviceStatusOf is the one rule of a device's badge: the most urgent layer of its open findings with the distinct CVEs at it, else
+// DeviceStatusOf is the one rule of a device's badge: the most urgent layer of its open findings with the findings at it, else
 // possible with its possible CVEs when only those wait, else nil. The Devices list, the device page and Home read it.
 func DeviceStatusOf(c DeviceCounts) *DeviceStatus {
 	for l := UrgencyUnderAttack; l <= UrgencyUpdate; l++ {
-		if c.CVEs[l] > 0 {
-			return &DeviceStatus{Code: LayerCode(l), Count: c.CVEs[l]}
+		if c.Findings[l] > 0 {
+			return &DeviceStatus{Code: LayerCode(l), Count: c.Findings[l]}
 		}
 	}
 	if c.Possible+c.OlderBuild > 0 { // never hidden: the badge counts both and says how many are of the group

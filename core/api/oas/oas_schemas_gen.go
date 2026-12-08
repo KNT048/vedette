@@ -84410,8 +84410,9 @@ func (s *FindingsGetFindingsDevicesOKItemsItemDeviceKind) UnmarshalText(data []b
 
 type FindingsGetFindingsDevicesOKItemsItemStatus struct {
 	Code FindingsGetFindingsDevicesOKItemsItemStatusCode `json:"code"`
-	// An open status: distinct CVEs of the device at that status ("2 exploited"); possible: the possible
-	// CVEs of the device (CVEs Vedette cannot decide), those reported only for an older build included.
+	// An open status: open findings of the device at that status ("2 exploited"; one CVE on two software
+	// lines is two findings); possible: the possible CVEs of the device (CVEs Vedette cannot decide),
+	// those reported only for an older build included.
 	Count int `json:"count"`
 	// Possible: how many of count are reported only for an older build ("3 possible · 2 older build");
 	// absent when none.
@@ -146171,8 +146172,8 @@ func (s *InventoryGetInventoryDevicesIDMergePreviewOKFromItemAddressesItem) SetS
 // while the findings module is off.
 type InventoryGetInventoryDevicesIDMergePreviewOKFromItemRisk struct {
 	Code InventoryGetInventoryDevicesIDMergePreviewOKFromItemRiskCode `json:"code"`
-	// An open status: distinct CVEs of the device at that status ("2 exploited"); possible: the items of
-	// the Needs your input queue for the device.
+	// An open status: open findings of the device at that status ("2 exploited"; one CVE on two software
+	// lines is two findings); possible: the items of the Needs your input queue for the device.
 	Count int `json:"count"`
 }
 
@@ -146484,8 +146485,8 @@ func (s *InventoryGetInventoryDevicesIDMergePreviewOKIntoAddressesItem) SetSourc
 // while the findings module is off.
 type InventoryGetInventoryDevicesIDMergePreviewOKIntoRisk struct {
 	Code InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCode `json:"code"`
-	// An open status: distinct CVEs of the device at that status ("2 exploited"); possible: the items of
-	// the Needs your input queue for the device.
+	// An open status: open findings of the device at that status ("2 exploited"; one CVE on two software
+	// lines is two findings); possible: the items of the Needs your input queue for the device.
 	Count int `json:"count"`
 }
 
@@ -146581,7 +146582,7 @@ func (s *InventoryGetInventoryDevicesIDMergePreviewOKIntoRiskCode) UnmarshalText
 type InventoryGetInventoryDevicesIDMergePreviewOKMoves struct {
 	// Addresses that become the kept device's, each with what a scan read there.
 	Addresses int `json:"addresses"`
-	// Exploited CVEs the devices taken are marked with.
+	// Open findings of the devices taken that are exploited or under attack.
 	Exploited int `json:"exploited"`
 	// Findings that move, with their history and decisions; one CVE of one software line becomes one
 	// finding.
@@ -153037,8 +153038,8 @@ func (s *InventoryGetInventoryDevicesIDOKPossibleSameItemReason) UnmarshalText(d
 // while the findings module is off.
 type InventoryGetInventoryDevicesIDOKRisk struct {
 	Code InventoryGetInventoryDevicesIDOKRiskCode `json:"code"`
-	// An open status: distinct CVEs of the device at that status ("2 exploited"); possible: the items of
-	// the Needs your input queue for the device.
+	// An open status: open findings of the device at that status ("2 exploited"; one CVE on two software
+	// lines is two findings); possible: the items of the Needs your input queue for the device.
 	Count int `json:"count"`
 }
 
@@ -157748,8 +157749,8 @@ func (s *InventoryGetInventoryDevicesOKItemsItemRegularScan) UnmarshalText(data 
 // while the findings module is off.
 type InventoryGetInventoryDevicesOKItemsItemRisk struct {
 	Code InventoryGetInventoryDevicesOKItemsItemRiskCode `json:"code"`
-	// An open status: distinct CVEs of the device at that status ("2 exploited"); possible: the items of
-	// the Needs your input queue for the device.
+	// An open status: open findings of the device at that status ("2 exploited"; one CVE on two software
+	// lines is two findings); possible: the items of the Needs your input queue for the device.
 	Count int `json:"count"`
 }
 

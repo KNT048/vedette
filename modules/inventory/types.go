@@ -127,10 +127,16 @@ type FindingCounter interface {
 }
 
 // RiskSource is the badge of every device that has one, from findings' one device status function (inventory may not read fnd_*
-// tables): its most urgent open finding status with the distinct CVEs at it, else possible with the CVEs Vedette cannot decide. A
+// tables): its most urgent open finding status with the open findings at it, else possible with the CVEs Vedette cannot decide. A
 // device that is absent has none.
 type RiskSource interface {
 	DeviceStatuses(ctx context.Context) (map[string]Risk, error)
+}
+
+// ExploitedCounter is what a RiskSource may also answer: how many open findings of the devices ids are exploited or under attack. A
+// badge carries only its most urgent status, so the merge preview asks this instead of adding badges up.
+type ExploitedCounter interface {
+	ExploitedFindings(ctx context.Context, ids []string) (int, error)
 }
 
 // The device badge words (contract.ts DEVICE_STATUSES) and "none" for a device without a badge (the Devices search's filter).

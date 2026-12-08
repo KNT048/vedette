@@ -10,24 +10,13 @@
   "channels": {
     "title": "Alert channels",
     "description": "Choose where Vedette sends alerts.",
-    "descriptionInfo": "With no channel on, alerts only appear in the app. A finding sends an alert only when it is exploited in the wild, on every channel that is on. Each channel has its own minimum level for incidents and system notices; quiet hours, on the Settings tab, apply to all of them.",
+    "descriptionInfo": "With no channel on, alerts only appear in the app. A finding sends an alert only when it is exploited, on every channel that is on. Each channel has its own minimum level for incidents and system notices; quiet hours, below the channels, apply to all of them.",
     "privacy": "Alert content leaves the box only through channels you turn on.",
     "privacyInfo": "Alert content (device names, CVE IDs) leaves the box only to the channels you turn on here and nowhere else. A channel that is off sends no data.",
     "caption": "Alert channels",
-    "summary_one": "{{count}} channel, {{on}} on",
-    "summary_other": "{{count}} channels, {{on}} on",
-    "col": {
-      "channel": "Channel",
-      "dest": "Sent to",
-      "min": "Minimum level (incidents)",
-      "status": "Status",
-      "test": "Last test",
-      "actions": "Actions"
-    },
     "state": {
-      "on": "On",
-      "off": "Off",
-      "none": "Not set up"
+      "failing": "Last test failed",
+      "sendFailed": "Last send failed {{when}}"
     },
     "dest": {
       "telegram": "Chat {{id}}",
@@ -43,9 +32,6 @@
     "configure": "Set up",
     "edit": "Edit",
     "test": "Send test",
-    "testFor": "Send test via {{name}}",
-    "editFor": "Set up {{name}}",
-    "removeFor": "Remove channel {{name}}",
     "remove": "Remove channel",
     "removeTitle": "Remove channel {{name}}?",
     "removeBody": "Deletes this channel's settings and saved key. Future alerts will not be sent through it.",
@@ -54,7 +40,7 @@
     "dialogDesc": "Enter the details, save, then send a test message.",
     "enabled": "Turn this channel on",
     "minSeverity": "Minimum level for incidents and system notices",
-    "minSeverityHint": "Findings exploited in the wild are always sent, whatever this level; other findings go into the daily summary.",
+    "minSeverityHint": "Exploited findings are always sent, whatever this level; other findings go into the daily summary.",
     "secretSaved": "Saved. Leave empty to keep it.",
     "urlSaved": "Saved: {{url}} (the rest stays hidden). Leave empty to keep it.",
     "generate": "Generate random",
@@ -69,7 +55,7 @@
     "save": "Save",
     "saveTest": "Save and send test",
     "saved": "Channel {{name}} saved.",
-    "needRole": "Only administrators can change notification channels.",
+    "needRole": "Only admins can change notification channels.",
     "f": {
       "telegram": {
         "chat_id": {
@@ -170,9 +156,9 @@
             "ses": "Use Amazon SES SMTP credentials, not your AWS access keys.",
             "postmark": "Paste the Server API token: it is both username and password.",
             "brevo": "Use the Brevo SMTP login and an SMTP key, not an API key.",
-            "microsoft365": "Vedette signs in as an app with OAuth2, set up once by an administrator.",
-            "microsoft-graph": "Sends through Microsoft Graph as an app with a client secret, set up once by an administrator.",
-            "google-workspace": "Vedette signs in as a service account, set up once by a super administrator.",
+            "microsoft365": "Vedette signs in as an app with OAuth2, set up once by an admin.",
+            "microsoft-graph": "Sends through Microsoft Graph as an app with a client secret, set up once by an admin.",
+            "google-workspace": "Vedette signs in as a service account, set up once by a super admin.",
             "microsoft365-user": "Sign in once as the mailbox user with a code; no password is stored.",
             "outlook": "Sign in once with a code through your own app registration.",
             "gmail-oauth": "Sign in once with your own Google OAuth client instead of a password."
@@ -188,9 +174,9 @@
             "ses": "Use Amazon SES SMTP credentials, not your AWS access keys. Change us-east-1 in the server name to your SES region: the credentials work in that region only.",
             "postmark": "Paste the Server API token from the server's API Tokens tab. Postmark uses it as both username and password, so there is no username field.",
             "brevo": "The username is the SMTP login shown in Brevo under SMTP & API, and the password is an SMTP key (not an API key). Send from a domain authenticated in Brevo.",
-            "microsoft365": "Vedette signs in as an app with OAuth2, without a user password. The box also contacts login.microsoftonline.com to get a sign-in token. Your Microsoft 365 administrator does this once:",
-            "microsoft-graph": "Vedette sends as an app through Microsoft Graph, without SMTP and without a user password: it gets a token from login.microsoftonline.com and posts the email to graph.microsoft.com. No Exchange PowerShell and no SMTP AUTH are needed. Your Microsoft 365 administrator does this once:",
-            "google-workspace": "Vedette signs in as a service account with OAuth2, without a user password. The box also contacts oauth2.googleapis.com to get a sign-in token. A Google Workspace super administrator does this once:",
+            "microsoft365": "Vedette signs in as an app with OAuth2, without a user password. The box also contacts login.microsoftonline.com to get a sign-in token. Your Microsoft 365 admin does this once:",
+            "microsoft-graph": "Vedette sends as an app through Microsoft Graph, without SMTP and without a user password: it gets a token from login.microsoftonline.com and posts the email to graph.microsoft.com. No Exchange PowerShell and no SMTP AUTH are needed. Your Microsoft 365 admin does this once:",
+            "google-workspace": "Vedette signs in as a service account with OAuth2, without a user password. The box also contacts oauth2.googleapis.com to get a sign-in token. A Google Workspace super admin does this once:",
             "microsoft365-user": "Vedette signs in once as the mailbox's user with a code (no password is stored; Microsoft is ending passwords for SMTP). You need your own app registration; nobody else's client ID is used. The box contacts login.microsoftonline.com for the code and the tokens. Once:",
             "outlook": "Vedette signs in once as your Outlook.com account with a code, through your own app registration (no password is stored). The box contacts login.microsoftonline.com for the code and the tokens. Once:",
             "gmail-oauth": "Instead of an app password, sign in once with your own Google OAuth client (Desktop app). Google sends the browser back to http://127.0.0.1, which does not load: you paste that address into Vedette. The box contacts oauth2.googleapis.com to get the tokens. Once:"
@@ -217,7 +203,7 @@
             "microsoft365-user": {
               "s1": "In the Microsoft Entra admin center open App registrations, New registration. Supported accounts: this organization only (or any organization).",
               "s2": "Open Authentication, the Settings tab, and set Allow public client flows to Enabled, then save. The device code sign-in needs it; no redirect URI is needed.",
-              "s3": "No API permission needs adding: Microsoft asks for consent when the mailbox user signs in. If your organization does not let users consent to apps, an administrator adds the delegated permission SMTP.Send and grants admin consent.",
+              "s3": "No API permission needs adding: Microsoft asks for consent when the mailbox user signs in. If your organization does not let users consent to apps, an admin adds the delegated permission SMTP.Send and grants admin consent.",
               "s4": "Copy the Application (client) ID and the Directory (tenant) ID into the fields below, and make sure SMTP AUTH is on for the mailbox.",
               "s5": "Press Sign in with Microsoft, open microsoft.com/devicelogin on any device, enter the code and sign in as the mailbox."
             },
@@ -348,7 +334,7 @@
     },
     "emailCodes_one": "{{count}} user signs in with email codes and will be locked out.",
     "emailCodes_other": "{{count}} users sign in with email codes and will be locked out.",
-    "emailCodesInfo": "They will not be able to sign in until this channel is back on or an administrator resets their two-step sign-in.",
+    "emailCodesInfo": "They will not be able to sign in until this channel is back on or an admin resets their two-step sign-in.",
     "turnOffTitle": "Turn off the email channel?",
     "turnOffConfirm": "Turn off anyway",
     "keepEditing": "Keep editing",
@@ -377,12 +363,20 @@
       "medium": "Incidents from Medium",
       "low": "Every incident"
     },
-    "history": "History",
-    "tabs": {
-      "label": "Alert channel sections",
-      "channels": "Channels",
-      "settings": "Settings"
-    }
+    "history": "Delivery history",
+    "listTitle": "Channels",
+    "openFor": "Edit {{name}}",
+    "switchFor": "Turn {{name}} on or off",
+    "menuFor": "More actions for {{name}}",
+    "nowOn": "{{name}} is on.",
+    "nowOff": "{{name}} is off.",
+    "keepOn": "Keep it on",
+    "testing": "Sending a test…",
+    "lastSent": "Sent {{when}}",
+    "lastDelayed": "Delayed {{when}}",
+    "lastFailed": "Failed {{when}}",
+    "lastTested": "Tested {{when}}",
+    "nothingSent": "Nothing sent yet"
   },
   "rules": {
     "quiet": {
@@ -396,27 +390,26 @@
       "overnight": "Quiet from {{from}} this evening until {{to}} the next morning.",
       "sameDay": "Quiet from {{from}} to {{to}} on the same day."
     },
-    "save": "Save quiet hours",
     "saved": "Quiet hours saved."
   },
   "alertSettings": {
-    "rules": {
-      "title": "When alerts go out",
-      "description": "Quiet hours apply to every channel."
-    }
+    "title": "When alerts go out",
+    "unsaved": "Unsaved changes",
+    "discard": "Discard",
+    "save": "Save changes"
   },
   "approve": {
     "title": "Approvals",
     "switch": "Approve actions from this channel",
     "chip": "Approvals",
     "listTitle": "Who can approve",
-    "empty": "No approvers yet. Add at least one operator or administrator.",
+    "empty": "No approvers yet. Add at least one operator or admin.",
     "noneLeft": "Everyone who can approve is already listed",
     "addLabel": "Add approver",
     "add": "Add",
     "remove": "Remove {{who}}",
-    "viewers": "Only operators and administrators can approve.",
-    "viewersInfo": "Viewers cannot be added: only operators and administrators may approve. A response counts only when it comes from a listed address.",
+    "viewers": "Only operators and admins can approve.",
+    "viewersInfo": "Viewers cannot be added: only operators and admins may approve. A response counts only when it comes from a listed address.",
     "address": {
       "slack": "Slack member ID",
       "telegram": "Telegram user ID",
@@ -446,7 +439,7 @@
       "p4": "Replying to the email does not approve anything, because replies are easy to forge."
     },
     "linkOnly": "This channel cannot take approvals.",
-    "linkOnlyInfo": "Messages sent here carry a link that opens Vedette, where an operator or administrator approves."
+    "linkOnlyInfo": "Messages sent here carry a link that opens Vedette, where an operator or admin approves."
   },
   "zp": {
     "warning": "Unofficial channel: Zalo may lock this account. Use a separate account, not yours.",
@@ -510,7 +503,6 @@
     "loginInfo": "Sign in with a QR code from the Zalo app of the account that sends the alerts. Save keeps the session on the box."
   },
   "incidents": {
-    "moreDevices": "+{{count}} more",
     "title_one": "{{count}} new incident",
     "title_other": "{{count}} new incidents",
     "titleNone": "No new incidents",
@@ -526,25 +518,19 @@
       "severity": "Severity",
       "device": "Device",
       "status": "Status",
-      "seen": "First and last seen",
       "count": "Times",
       "sent": "Delivery",
-      "respond": "Respond"
+      "lastSeen": "Last seen"
     },
     "status": {
       "new": "New",
       "acknowledged": "Acknowledged",
       "resolved": "Resolved"
     },
-    "statusBy": "{{user}}, {{time}}",
-    "closedBy": "{{reason}} {{time}}",
     "times": "{{count}}×",
     "seen": "{{first}} to {{last}}",
-    "seenFrom": "{{first}}",
-    "seenTo": "to {{last}}",
-    "seenOnce": "{{first}}",
     "kind": {
-      "trap": "Internal trap touched",
+      "trap": "Trap touched",
       "bad_address": "Connection to a known-bad address",
       "bad_address_attempt": "Attempt to reach a known-bad address",
       "log_anomaly": "Log anomaly",
@@ -570,11 +556,8 @@
     },
     "notSent": "Not sent",
     "waiting": "Waiting",
-    "settings": "Settings",
     "sentAt": "{{channel}} {{time}}",
     "sentFailed": "{{channel}} failed",
-    "respond": "Respond",
-    "respondFor": "Respond to {{title}}",
     "emptyOpenTitle": "No open incidents",
     "emptyBody": "Trap hits, bad connections, odd logs and unknown devices show up here.",
     "emptyBodyInfo": "When a trap is touched, a machine connects to a known-bad address, a log looks wrong or an unknown device appears, it shows up here and is sent through the channels you turned on.",
@@ -582,7 +565,6 @@
     "emptyBodyNoTrapsInfo": "When a machine connects to a known-bad address, a log looks wrong or an unknown device appears, it shows up here and is sent through the channels you turned on.",
     "setupChannels": "Set up alert channels",
     "noChannelTitle": "No alert channel is set up, so incidents are not sent.",
-    "sentDelayed": "{{channel}} delayed",
     "fix": {
       "no_channel": "Set up alert channels",
       "channels_off": "Turn a channel on",
@@ -596,23 +578,26 @@
     },
     "emptyResolvedTitle": "No resolved incidents",
     "clearUrgent": "Showing high and critical only",
-    "clearUnsent": "Showing not sent only"
+    "clearUnsent": "Showing not sent only",
+    "delayed": "Delayed",
+    "sent": "Sent",
+    "inCases_one": ", in {{count}} row",
+    "inCases_other": ", in {{count}} rows",
+    "urgentOpen_one": "{{count}} high or critical",
+    "urgentOpen_other": "{{count}} high or critical",
+    "unsentOpen_one": "{{count}} not sent",
+    "unsentOpen_other": "{{count}} not sent",
+    "seeResolved": "See resolved incidents",
+    "showLeftOut_one": "Show {{count}} left out of All kinds",
+    "showLeftOut_other": "Show {{count}} left out of All kinds"
   },
   "detail": {
-    "meta": "First seen {{time}}.",
-    "back": "Back to incidents",
-    "notFound": "This incident does not exist",
-    "summary": "Summary",
-    "kind": "Kind",
-    "severity": "Severity",
-    "status": "Status",
     "devices": "Devices",
     "what": "What happened",
     "action": "What to do first",
     "firstSeen": "First seen",
     "lastSeen": "Last seen",
     "count": "Times seen",
-    "origin": "Source details",
     "open": {
       "trap": "Open trap touch",
       "bad_address": "Open related logs",
@@ -622,20 +607,10 @@
       "other": "Open the incident"
     },
     "respond": "Respond",
-    "sentTitle": "Messages sent",
-    "sentDescription": "Exactly what was sent to each channel.",
     "subject": "Subject: {{subject}}",
     "noSendsTitle": "Not sent through any channel",
     "noSendsBody": "No channel was on when this incident was raised.",
-    "noSendsBodyInfo": "An administrator sets up channels in Settings → Alert channels.",
     "logTitle": "Delivery log",
-    "logCaption": "Delivery log of the incident",
-    "log": {
-      "time": "Time",
-      "channel": "Channel",
-      "to": "Sent to",
-      "result": "Result"
-    },
     "ok": "Sent",
     "failed": "Failed",
     "handled": "Handled",
@@ -656,7 +631,12 @@
     "closedBy": "{{reason}} Resolved at {{time}}.",
     "noteShown": "Note: {{note}}",
     "updated": "Incident updated.",
-    "notYetTitle": "Not sent yet"
+    "notYetTitle": "Not sent yet",
+    "timeline": "Timeline",
+    "alertTitle": "Alert",
+    "showMessages_one": "Show the message sent",
+    "showMessages_other": "Show the {{count}} messages sent",
+    "details": "Details"
   },
   "finding": {
     "title": "Notifications",
@@ -718,7 +698,7 @@
       "sendNowInfo": "Sends it to every channel that is on, whatever their minimum severity, with the finding as it is now."
     },
     "delayed": "Delayed",
-    "pageTitle": "Alert history",
+    "pageTitle": "Delivery history",
     "sent": {
       "title": "Sent messages",
       "description": "The latest 500 messages, newest first."
@@ -822,17 +802,11 @@
     "alreadyAcknowledged_one": "{{count}} was already acknowledged.",
     "alreadyAcknowledged_other": "{{count}} were already acknowledged."
   },
-  "kpi": {
-    "label": "Incidents at a glance",
-    "open": "Open incidents",
-    "urgent": "High and critical open",
-    "notSent": "Open, not sent"
-  },
   "tabs": {
     "label": "Incident lists",
-    "open": "Open",
     "resolved": "Resolved",
-    "openBadge": "open"
+    "openCount": "Open {{count}}",
+    "open": "Open"
   },
   "newChannel": {
     "title": "Set up an alert channel",
@@ -842,11 +816,9 @@
     "off": "{{name}} (set up, switched off)"
   },
   "triggers": {
-    "title": "Alert triggers",
-    "description": "Which kinds of event send a message, and from which severity. What is off still shows on Incidents and on the finding.",
-    "descriptionInfo": "Each channel also has its own lowest severity: a message goes out only when both allow it. Quiet hours apply as usual. A change holds from the next event: messages already waiting for quiet hours still go out, and an alert held while its trigger was off is not sent later (History, Not sent can still send a vulnerability alert from the last 7 days). Every change is in the audit log.",
-    "send": "Send",
-    "dontSend": "Off",
+    "title": "What sends an alert",
+    "description": "Each kind of event, and the lowest severity that sends a message.",
+    "descriptionInfo": "What is off still shows on Incidents and on the finding. Each channel also has its own lowest severity: a message goes out only when both allow it. Quiet hours apply as usual. A change holds from the next event: messages already waiting for quiet hours still go out, and an alert held while its trigger was off is not sent later (Delivery history, Not sent can still send a vulnerability alert from the last 7 days). Every change is in the audit log.",
     "fromFor": "Lowest severity that sends for {{what}}",
     "min": {
       "critical": "Critical only",
@@ -857,33 +829,32 @@
     "off": "off",
     "onFrom": "on, {{min}}",
     "default": "Default: {{rule}}",
-    "save": "Save alert triggers",
     "reset": "Back to defaults",
     "saved": "Alert triggers saved. They hold from the next event.",
     "kind": {
       "trap": {
         "label": "Decoy touched",
-        "why": "Nobody has a reason to open a decoy, so a touch is almost always someone exploring the network."
+        "why": "A touch is almost always someone exploring the network."
       },
       "vulnerability": {
-        "label": "Vulnerability exploited in the wild on a device",
-        "why": "A device you own has a weakness attackers use now: patch it first. Other findings go into the daily summary."
+        "label": "Exploited vulnerability on a device",
+        "why": "A weakness attackers use now. Other findings go into the daily summary."
       },
       "intrusion": {
         "label": "Intrusion alert (IPS/IDS)",
-        "why": "High and critical ones match real attacks; lower ones are mostly scans and policy noise."
+        "why": "High and Critical match real attacks; lower ones are mostly scan noise."
       },
       "bad_address": {
         "label": "Connection to a known-bad address",
-        "why": "A device talked to an address a threat feed lists. Medium matches stay on Incidents for you to review; choose Medium and above to get a message for each."
+        "why": "A device talked to an address a threat list names."
       },
       "log_anomaly": {
         "label": "Unusual activity in logs",
-        "why": "High ones are brute force and floods; a new kind of log line or a small spike stays on Incidents."
+        "why": "High is brute force or a flood; smaller changes stay on Incidents."
       },
       "unknown_device": {
         "label": "New device seen",
-        "why": "Phones use private, random hardware addresses, so a busy office sees many new devices a day. Review them on Devices instead."
+        "why": "Phones use random addresses: review new devices on Devices instead."
       }
     },
     "alwaysCritical": "Always Critical",
@@ -891,8 +862,32 @@
   },
   "summary": {
     "title": "Daily summary",
-    "description": "Only findings exploited in the wild send an alert; the rest is in the daily summary.",
-    "descriptionInfo": "Once a day, at the time you set, every channel that is on gets one message: the findings with a public exploit or critical on an edge device, the new findings with no sign of exploitation, the incidents and findings your alert triggers held back, the answers of your AI waiting for review and the tokens its research used. Nothing new, no message. A finding that becomes exploited in the wild still alerts at once. Incidents (a decoy touched, an intrusion alert, a bad connection, an odd log) are not findings: they alert as before, by your alert triggers.",
-    "scheduleName": "the daily summary"
+    "description": "Only exploited findings send an alert; the rest is in the daily summary.",
+    "descriptionInfo": "Once a day, at the time you set, every channel that is on gets one message: the findings with a public exploit or critical on an edge device, the new findings with no sign of exploitation, the incidents and findings your alert triggers held back, the answers of your AI waiting for review and the tokens its research used. Nothing new, no message. A finding that becomes exploited still alerts at once. Incidents (a decoy touched, an intrusion alert, a bad connection, an odd log) are not findings: they alert as before, by your alert triggers.",
+    "scheduleName": "the daily summary",
+    "offWarn": "Off: findings that don't send an alert are not sent at all."
+  },
+  "cases": {
+    "devices": "{{name}} and {{count}} more",
+    "title": {
+      "trap": "{{device}} touched {{count}} traps, {{times}} times",
+      "bad_address": "{{device}} reached {{count}} known-bad addresses, {{times}} times",
+      "log_anomaly": "{{device}}: {{count}} log anomalies, {{times}} times",
+      "unknown_device": "{{device}}: {{count}} unknown-device incidents, {{times}} times",
+      "intrusion": "{{device}} was targeted by {{count}} intrusion alerts, {{times}} times",
+      "other": "{{device}}: {{count}} incidents, {{times}} times"
+    }
+  },
+  "drawer": {
+    "label": "Incident",
+    "full": "Open the full page",
+    "backToCase": "Back to the list of this device",
+    "acknowledgeAll_one": "Acknowledge {{count}}",
+    "acknowledgeAll_other": "Acknowledge {{count}}",
+    "resolveAll_one": "Resolve {{count}}",
+    "resolveAll_other": "Resolve all {{count}}",
+    "span": "From {{first}} to {{last}}",
+    "incidents_one": "{{count}} incident",
+    "incidents_other": "{{count}} incidents"
   }
 }

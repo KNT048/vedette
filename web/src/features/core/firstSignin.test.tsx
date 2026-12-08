@@ -78,7 +78,7 @@ describe('first sign-in with an administrator-set password', () => {
     await u.type(screen.getByLabelText('Repeat new password'), 'a-brand-new-long-password')
     await u.click(screen.getByRole('button', { name: 'Save and continue' }))
     await waitFor(() => expect(usersStore.get().find((x) => x.id === 'u-new')!.temp_password_expires_at).toBeNull())
-    expect(await screen.findByRole('tablist', { name: 'Parts of My account' })).toBeInTheDocument() // /account (its tabs)
+    expect(await screen.findByRole('heading', { level: 1, name: 'My account' })).toBeInTheDocument() // /account
     expect(usersStore.get().find((x) => x.id === 'u-new')!.password).toBe('a-brand-new-long-password')
   })
 

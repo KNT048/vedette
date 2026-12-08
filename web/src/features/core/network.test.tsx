@@ -206,7 +206,7 @@ describe('box network: the page', () => {
     expect(within(spanSection()).getByText('Packet contents are never stored.')).toBeInTheDocument()
     const decoys = screen.getByRole('list', { name: 'Trap IPs' })
     expect(within(decoys).getAllByRole('listitem')).toHaveLength(3)
-    expect(screen.getByRole('link', { name: 'Change them in Internal traps' })).toHaveAttribute('href', '/honeypot')
+    expect(screen.getByRole('link', { name: 'Change them in Traps' })).toHaveAttribute('href', '/honeypot')
     await expectNoA11yViolations()
     await user().click(screen.getByRole('tab', { name: 'Time' }))
     expect(screen.getByText(/The operating system keeps its own time sources, so time requests still reach public servers/)).toBeInTheDocument()

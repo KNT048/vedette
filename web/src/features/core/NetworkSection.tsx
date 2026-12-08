@@ -7,7 +7,8 @@ import { DataTable, type ColumnDef } from '@/components/common/DataTable'
 import { OldHashToTab, PageTabs } from '@/components/common/PageFrame'
 import { Card } from '@/components/common/Card'
 import { QueryState } from '@/components/common/States'
-import { Chip } from '@/components/common/StatusChip'
+import { Tag } from '@/components/common/Tag'
+import { StateDot } from '@/components/common/StateDot'
 import { BusyNote } from '@/components/common/BusyNote'
 import { Button } from '@/components/ui/button'
 import { InfoTip } from '@/components/common/InfoTip'
@@ -51,8 +52,8 @@ function Interfaces({ d }: { d: NetworkState }) {
   const roleControl = (row: { original: NetInterface }) => {
     const r = row.original.role
     // #824: the why is behind ⓘ (reachable by keyboard and touch), not a hover-only title.
-    if (r === 'management') return <span className="flex items-center gap-1"><Chip tone="accent">{t('network.role.management')}</Chip><InfoTip topic={t('network.role.management')}>{t('network.interfaces.mgmtLocked')}</InfoTip></span>
-    if (!SPAN_IN_UI && r !== 'span') return <Chip tone="off">{t('network.role.unused')}</Chip>
+    if (r === 'management') return <span className="flex items-center gap-1"><Tag>{t('network.role.management')}</Tag><InfoTip topic={t('network.role.management')}>{t('network.interfaces.mgmtLocked')}</InfoTip></span>
+    if (!SPAN_IN_UI && r !== 'span') return <Tag>{t('network.role.unused')}</Tag>
     return (
       <Select aria-label={t('network.interfaces.roleOf', { name: row.original.name })} value={r} disabled={gate.disabled || roles.isPending} title={gate.title} className="w-44" onChange={(e) => setRole(row.original.name, e.target.value as IfaceRole)}>
         {/* With SPAN switched off in the GUI it is offered only as the role a card already has, so it can be set back to Unused. */}
@@ -63,19 +64,19 @@ function Interfaces({ d }: { d: NetworkState }) {
   const columns: ColumnDef<NetInterface>[] = [
     { id: 'name', header: t('network.interfaces.col.name'), accessorFn: (i) => i.name, cell: ({ row }) => <span className="font-medium">{row.original.name}</span> },
     { id: 'role', header: t('network.interfaces.col.role'), accessorFn: (i) => i.role, cell: ({ row }) => roleControl(row) },
-    { id: 'link', header: t('network.interfaces.col.link'), accessorFn: (i) => i.link, cell: ({ row }) => row.original.link ? <Chip tone="ok">{t('network.interfaces.up')}</Chip> : <Chip tone="off">{t('network.interfaces.down')}</Chip> },
+    { id: 'link', header: t('network.interfaces.col.link'), accessorFn: (i) => i.link, cell: ({ row }) => row.original.link ? <StateDot tone="ok">{t('network.interfaces.up')}</StateDot> : <StateDot tone="off">{t('network.interfaces.down')}</StateDot> },
     { id: 'speed', header: t('network.interfaces.col.speed'), accessorFn: (i) => i.speed ?? '', cell: ({ row }) => row.original.speed ?? <span className="text-muted">–</span> },
     { id: 'mac', header: t('network.interfaces.col.mac'), accessorFn: (i) => i.mac, cell: ({ row }) => <span className="font-mono text-meta">{row.original.mac}</span> },
     { id: 'address', header: t('network.interfaces.col.address'), accessorFn: (i) => i.address ?? '', cell: ({ row }) => row.original.address ?? <span className="text-muted">{row.original.role === 'span' ? t('network.interfaces.noIp') : '–'}</span> },
   ]
   return (
     <Section id="interfaces" label={t('network.interfaces.title')} description={t('network.interfaces.desc')} stories={['S-CORE-8']}>
-      <DataTable urlKey="network-interfaces" caption={t('network.interfaces.caption')} data={d.interfaces} columns={columns}
+      <DataTable urlKey="network-interfaces" caption={t('network.interfaces.caption')} data={d.interfaces} search={d.interfaces.length > 12} columns={columns}
         mobileRow={(i) => (
           <div className="grid gap-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="font-medium">{i.name}</span>
-              {i.link ? <Chip tone="ok">{t('network.interfaces.up')}</Chip> : <Chip tone="off">{t('network.interfaces.down')}</Chip>}
+              {i.link ? <StateDot tone="ok">{t('network.interfaces.up')}</StateDot> : <StateDot tone="off">{t('network.interfaces.down')}</StateDot>}
             </div>
             <div>{roleControl({ original: i })}</div>
             <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-meta">
@@ -320,7 +321,7 @@ function Body({ d }: { d: NetworkState }) {
               {d.decoy_ips.length
                 ? <ul aria-label={t('network.decoys.title')} className="flex flex-wrap gap-2">{d.decoy_ips.map((ip) => <li key={ip} className="rounded-md border border-rule bg-surface px-2.5 py-1 font-mono text-meta">{ip}</li>)}</ul>
                 : <p className="text-sm text-muted">{t('network.decoys.none')}</p>}
-              <p className="mt-3 text-sm"><Link to="/honeypot" className="text-accent underline-offset-4 hover:underline">{t('network.decoys.link')}</Link></p>
+              <p className="mt-3 text-sm"><Link to="/honeypot" className="link">{t('network.decoys.link')}</Link></p>
             </Section>
           </>
         ) },
@@ -337,7 +338,7 @@ function Body({ d }: { d: NetworkState }) {
         { id: 'time', label: t('network.tabs.time'), panel: (
           <Section id="ntp" label={t('network.ntp.title')} description={t('network.ntp.desc')} stories={['S-CORE-8']}>
             <NtpForm key={JSON.stringify(d.ntp)} d={d} />
-            <div className="mt-3 flex items-center gap-1"><p className="text-meta text-muted">{t('network.ntp.privacyShort')} <Link to="/settings/privacy#flow-10" className="text-accent underline-offset-4 hover:underline">{t('network.ntp.privacyLink')}</Link></p><InfoTip topic={t('network.ntp.title')}>{t('network.ntp.privacy')}</InfoTip></div>
+            <div className="mt-3 flex items-center gap-1"><p className="text-meta text-muted">{t('network.ntp.privacyShort')} <Link to="/settings/privacy#flow-10" className="link">{t('network.ntp.privacyLink')}</Link></p><InfoTip topic={t('network.ntp.title')}>{t('network.ntp.privacy')}</InfoTip></div>
           </Section>
         ) },
       ]} />

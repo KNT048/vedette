@@ -2,7 +2,7 @@
 // Run: pnpm exec playwright test -c playwright.qa.config.ts e2e/qa/core.spec.ts
 import { createHmac } from 'node:crypto'
 import { expect, test, type Page } from '@playwright/test'
-import { axeViolations, collectErrors, expectAccessible, shot } from '../helpers'
+import { axeViolations, collectErrors, expectAccessible, shot, finishSetup } from '../helpers'
 import { POST_V1_IN_UI } from '../../src/lib/postV1'
 
 test.use({ actionTimeout: 10_000 })
@@ -45,7 +45,7 @@ async function startClean(page: Page, org = 'Test Company') {
   await page.getByRole('button', { name: 'Continue' }).click()
   await page.getByLabel('Setup code', { exact: true }).fill('setup-code-demo') // The code the mock accepts
   await page.getByLabel('Organization name', { exact: true }).fill(org)
-  await page.getByLabel('Administrator name', { exact: true }).fill('Alex Admin')
+  await page.getByLabel('Admin name', { exact: true }).fill('Alex Admin')
   await page.getByLabel('Sign-in email', { exact: true }).fill(LOGIN.email)
   await page.getByLabel('Password', { exact: true }).fill(PW)
   await page.getByLabel('Repeat password', { exact: true }).fill(PW)
@@ -57,7 +57,7 @@ async function cleanInstall(page: Page, bundle: RegExp = /Small business/) {
   await page.getByLabel('Range 1', { exact: true }).fill('192.168.50.0/24')
   await next(page)
   await page.getByRole('radio', { name: bundle }).click()
-  await page.getByRole('button', { name: 'Finish setup' }).click()
+  await finishSetup(page)
   await expect(h1(page)).toBeVisible()
   await expect(page).toHaveURL(/\/$/)
 }
@@ -132,7 +132,7 @@ test.describe('first-run setup', () => {
     await expect(page.getByText('Enter the organization name (at least 2 characters).')).toBeVisible()
     await page.getByLabel('Setup code', { exact: true }).fill('setup-code-demo') // The code the mock accepts
     await page.getByLabel('Organization name', { exact: true }).fill('QA Company')
-    await page.getByLabel('Administrator name', { exact: true }).fill('QA Admin')
+    await page.getByLabel('Admin name', { exact: true }).fill('QA Admin')
     await page.getByLabel('Sign-in email', { exact: true }).fill('not-an-email')
     await page.getByLabel('Password', { exact: true }).fill('short')
     await next(page)
@@ -201,10 +201,10 @@ test.describe('first-run setup', () => {
     await next(page)
     await page.getByRole('radio', { name: /Mid-size business/ }).click()
     await shot(page, 'core', 'setup-3')
-    // Three steps; Modules is the last one and finishes setup, there is no Alerts step
-    await expect(page.getByRole('list', { name: 'Setup steps' }).getByRole('listitem')).toHaveCount(3)
+    // Six steps: Modules finishes setup, then the optional extras and the first data load
+    await expect(page.getByRole('list', { name: 'Setup steps' }).getByRole('listitem')).toHaveCount(6)
     await expect(page.getByRole('button', { name: 'Continue' })).toHaveCount(0)
-    await page.getByRole('button', { name: 'Finish setup' }).click()
+    await finishSetup(page)
     await expect(h1(page)).toBeVisible()
     await expect(page).toHaveURL(/\/$/)
     // no channel yet: Home says so and links to Settings, Alert channels
@@ -301,10 +301,10 @@ test.describe('sign-in and two-step', () => {
     await expect(page.getByLabel('6-digit code', { exact: true })).toBeFocused()
     await shot(page, 'core', 'login-code')
     await page.getByLabel('6-digit code', { exact: true }).fill('111111')
-    await page.getByRole('button', { name: 'Sign in' }).click()
+    await page.getByRole('button', { name: 'Verify', exact: true }).click() // the code step's button
     await expect(page.getByText(/Wrong code/)).toBeVisible()
     await page.getByLabel('6-digit code', { exact: true }).fill(totp(key).replace(/(\d{3})(\d{3})/, '$1 $2'))
-    await page.getByRole('button', { name: 'Sign in' }).click()
+    await page.getByRole('button', { name: 'Verify', exact: true }).click()
     await expect(page).toHaveURL(/\/$/)
     await page.goto('/settings/account?tab=sign-in')
     await page.getByRole('button', { name: 'Turn off two-step sign-in' }).click()
@@ -771,7 +771,7 @@ test.describe('look and feel', () => {
     await shot(page, 'core', `${info.project.name}-setup`)
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1)
     await page.getByLabel('Organization name', { exact: true }).focus()
-    await page.keyboard.press('Tab'); await expect(page.getByLabel('Administrator name', { exact: true })).toBeFocused()
+    await page.keyboard.press('Tab'); await expect(page.getByLabel('Admin name', { exact: true })).toBeFocused()
     await page.keyboard.press('Tab'); await expect(page.getByLabel('Sign-in email', { exact: true })).toBeFocused()
     await page.keyboard.press('Tab'); await expect(page.getByLabel('Password', { exact: true })).toBeFocused()
     await page.keyboard.press('Tab'); await expect(page.getByLabel('Repeat password', { exact: true })).toBeFocused()

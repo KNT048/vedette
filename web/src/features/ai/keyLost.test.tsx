@@ -17,7 +17,7 @@ import AiSettings from './AiSettings'
 const LOST = 'The saved API key of the AI profile "Claude" was not restored (the backup was restored without its decryption key, or the box key changed). Open Edit, enter the key again and save, then test it. Nothing was sent.'
 const T = { timeout: 5000 }
 
-describe('AI profiles after a restore without the decryption key', () => {
+describe('AI models after a restore without the decryption key', () => {
   it('key_lost: listed with the state; Test opens Edit on the key; a blank Save is refused; the key typed again fixes it', async () => {
     let lost = true
     const profile = () => ({ id: 'p-claude', name: 'Claude', kind: 'anthropic', api_style: 'anthropic', base_url: 'https://api.anthropic.com', model: 'claude-haiku-5-5', key_last4: lost ? '1111' : '2222', key_lost: lost, location: 'cloud', monthly_budget: 6_000_000, usable: !lost, used_month: 0, last_test: null })
@@ -38,14 +38,15 @@ describe('AI profiles after a restore without the decryption key', () => {
     render(<QueryClientProvider client={qc}><MemoryRouter><AiSettings /></MemoryRouter><Toaster /></QueryClientProvider>)
     await waitFor(() => expect(qc.getQueryData(['me'])).toBeTruthy(), T)
     expect(await screen.findByText('Claude: the saved API key was not restored', undefined, T)).toBeInTheDocument()
-    expect(screen.getAllByText('Key not restored: enter it again').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Key not restored').length).toBeGreaterThan(0) // the row's state
     // the only profile is lost: the routing table stays, with its own line (not "add a profile")
-    expect(await screen.findByText(/No job can run: the saved key of every profile was not restored/, undefined, T)).toBeInTheDocument()
+    expect(await screen.findByText(/No job can run: the saved key of every model was not restored/, undefined, T)).toBeInTheDocument()
     expect(screen.getByRole('table', { name: 'AI job routing' })).toBeInTheDocument()
-    expect(screen.queryByText('No usable profile to assign')).not.toBeInTheDocument()
+    expect(screen.queryByText('No usable model to assign')).not.toBeInTheDocument()
 
     // Test: the box says the key was not restored, and Edit opens on the key field
-    await user.click(await screen.findByRole('button', { name: 'Test connection for Claude' }))
+    await user.click(await screen.findByRole('button', { name: 'More actions for Claude' }))
+    await user.click(await screen.findByRole('menuitem', { name: 'Test connection' }))
     let dlg = await screen.findByRole('dialog', { name: 'Edit Claude' }, T)
     expect(screen.getByText(`Claude: ${LOST}`)).toBeInTheDocument()
     const key = within(dlg).getByLabelText('API key')
@@ -72,7 +73,7 @@ describe('AI profiles after a restore without the decryption key', () => {
 })
 
 // #875: with every key lost the box reads "not configured", but the profiles (and their tasks) are still there. The AI panels
-// send the customer to the lost profile's key, never to "Add AI profile" (a duplicate that leaves the lost one assigned).
+// send the customer to the lost profile's key, never to "Add AI model" (a duplicate that leaves the lost one assigned).
 describe('AI panels after a restore without the decryption key', () => {
   const lostProfiles = () => {
     aiConfigStore.update((c) => ({ ...c, configured: false }))
@@ -85,17 +86,17 @@ describe('AI panels after a restore without the decryption key', () => {
     lostProfiles()
     renderApp('/assistant')
         expect(await screen.findByText('The AI key was not restored', undefined, T)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Enter the key again in Settings, AI assistant' })).toHaveAttribute('href', '/settings/ai#ai-profiles')
-    expect(screen.queryByRole('button', { name: 'Add AI profile' })).toBeNull()
-    expect(screen.queryByText('No AI profile yet')).toBeNull()
+    expect(screen.getByRole('link', { name: 'Enter the key again in Settings, AI' })).toHaveAttribute('href', '/settings/ai#ai-profiles')
+    expect(screen.queryByRole('button', { name: 'Add AI model' })).toBeNull()
+    expect(screen.queryByText('No AI model yet')).toBeNull()
   })
 
   it('the CVE panel says the same; an operator is told to ask an administrator', async () => {
     lostProfiles()
     renderApp('/cve/CVE-2022-27593', { role: 'operator' })
     expect((await screen.findAllByText('The AI key was not restored', undefined, T)).length).toBe(1)
-    expect(screen.getAllByText('Ask an administrator to enter the AI key again.')).toHaveLength(1)
-    expect(screen.queryByRole('button', { name: 'Add AI profile' })).toBeNull()
-    expect(screen.getByRole('button', { name: 'Ask my AI' })).toBeDisabled()
+    expect(screen.getAllByText('Ask an admin to enter the AI key again.')).toHaveLength(1)
+    expect(screen.queryByRole('button', { name: 'Add AI model' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Ask AI' })).toBeDisabled()
   })
 })

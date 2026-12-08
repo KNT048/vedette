@@ -1,5 +1,4 @@
 import { useTranslation } from 'react-i18next'
-import { Card } from '@/components/common/Card'
 import { Button } from '@/components/ui/button'
 import { Checkbox, RadioGroup, RadioItem } from '@/components/ui/checkbox'
 import { Dialog, DialogClose, DialogContent, DialogFooter, type DialogFailure } from '@/components/ui/dialog'
@@ -11,11 +10,22 @@ import type { AiJob as Job } from '../types'
 
 export const ALL_JOBS = AiJob.options as Job[]
 
-/** A management list (rules, memory, skills, knowledge, hooks): its rows are ListRows, in a flush Card. */
-export const List = ({ label, children }: { label: string; children: React.ReactNode }) => <Card flush><RowList flush label={label}>{children}</RowList></Card>
+/** A management list (rules, memory, skills, knowledge, hooks): its rows are ListRows, in a bordered list of its own. */
+export const List = ({ label, children }: { label: string; children: React.ReactNode }) => <RowList boxed label={label}>{children}</RowList>
 
-export function Toggle({ checked, onChange, label, disabled, title }: { checked: boolean; onChange: (v: boolean) => void; label: string; disabled?: boolean; title?: string }) {
-  return <Switch checked={checked} onCheckedChange={onChange} aria-label={label} disabled={disabled} title={title} />
+/** A small heading over one list of a settings group ("Built in", "Yours"), with a quiet count. */
+export function SubHead({ children, count, actions }: { children: React.ReactNode; count?: number; actions?: React.ReactNode }) {
+  return (
+    <div className="flex min-h-7 flex-wrap items-center justify-between gap-2">
+      <h3 className="text-meta font-medium text-muted">{children}{count !== undefined ? <span className="ml-1.5 font-normal text-faint tabular-nums">{count}</span> : null}</h3>
+      {actions ? <div className="flex items-center gap-2">{actions}</div> : null}
+    </div>
+  )
+}
+
+/** A row's switch that saves at once: `saving` is the mutation it runs (its pending and failed state drive the switch). */
+export function Toggle({ checked, onChange, label, disabled, title, saving }: { checked: boolean; onChange: (v: boolean) => void; label: string; disabled?: boolean; title?: string; saving?: { isPending: boolean; isError: boolean } }) {
+  return <Switch checked={checked} onCheckedChange={onChange} aria-label={label} disabled={disabled} title={title} pending={saving?.isPending} failed={saving?.isError} />
 }
 
 export function jobNames(t: (k: string) => string, jobs: Job[]) { return jobs.length ? jobs.map((j) => t(`jobs.${j}.name`)).join(', ') : t('harness.allJobs') }

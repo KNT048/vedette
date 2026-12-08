@@ -6,7 +6,9 @@ import { Notice, PageHeader } from '@/components/common/PageHeader'
 import { DataTable, type ColumnDef } from '@/components/common/DataTable'
 import { EmptyState, QueryState } from '@/components/common/States'
 import { InfoTip } from '@/components/common/InfoTip'
-import { Chip } from '@/components/common/StatusChip'
+import { Tag } from '@/components/common/Tag'
+import { StateDot } from '@/components/common/StateDot'
+import { RowMenu } from '@/components/common/ResourceList'
 import { BusyNote } from '@/components/common/BusyNote'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogClose, DialogContent, DialogFooter } from '@/components/ui/dialog'
@@ -14,7 +16,7 @@ import { Field, Input, Label, Select, Textarea } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { ListRow } from '@/components/common/ListParts'
 import { ApiError } from '@/lib/api'
-import { fmtRelative } from '@/lib/format'
+import { fmtAgo, fmtRelative } from '@/lib/format'
 import { CONNECTION_KINDS, hostPort, usesUsername } from '@/lib/connections'
 import { useConnections, useRemoveConnection, useSaveConnection, useTestConnection } from './api'
 import { CONNECTOR_AUTH } from './contract'
@@ -59,11 +61,15 @@ export default function ConnectionsSection() {
     <>
       <PageHeader title={t('settings.connections')} meta={t('connections.meta')} info={t('connections.metaInfo')} stories={['S-AI-7', 'S-RESP-4']} />
       <Notice tone="off" role="note" title={t('connections.writeNoteLead')} info={t('connections.writeNote')}>
-        <span className="inline-flex flex-wrap items-center gap-1">{t('connections.privacyNote')} <Link className="text-accent underline underline-offset-4" to="/settings/privacy#flow-12">{t('connections.privacyLink')}</Link><InfoTip topic={t('connections.privacyNote')}>{t('connections.privacyNoteInfo')}</InfoTip></span>
+        <span className="inline-flex flex-wrap items-center gap-1">{t('connections.privacyNote')} <Link className="link" to="/settings/privacy#flow-12">{t('connections.privacyLink')}</Link><InfoTip topic={t('connections.privacyNote')}>{t('connections.privacyNoteInfo')}</InfoTip></span>
       </Notice>
       <QueryState query={conns}>
-        {({ items }) => (
-          // The list's toolbar holds Add connection, also when there is none yet; its count line is the list's summary
+        {({ items }) => !items.length ? (
+          // Nothing yet: the empty state and its one action, no search over an empty list (Add connection keeps its id)
+          <EmptyState title={t('connections.empty')} info={t('connections.emptyInfo')}
+            action={<Button id="connections-add" variant="primary" onClick={() => setEdit('new')}>{t('connections.add')}</Button>}>{t('connections.emptyBody')}</EmptyState>
+        ) : (
+          // The list's toolbar holds Add connection; its count line is the list's summary
           <DataTable urlKey="connections" caption={t('connections.title')} data={items} columns={searchCols} pageSize={25}
             summary={t('connections.count', { count: items.length })}
             actions={<Button id="connections-add" variant="primary" onClick={() => setEdit('new')}>{t('connections.add')}</Button>}
@@ -73,28 +79,31 @@ export default function ConnectionsSection() {
               const mcp = c.kind === 'mcp-http'
               return (
                 <ListRow label={c.name} off={!c.enabled || unsupported} title={c.name}
-                  badges={<><Chip tone="off">{t(`connections.kind.${c.kind}`)}</Chip>
-                    {unsupported ? <Chip tone="warn">{t('connections.unsupported')}</Chip> : <Chip tone={c.status === 'ok' ? 'ok' : c.status === 'error' ? 'danger' : 'warn'}>{t(`connections.status.${c.status}`)}</Chip>}</>}
+                  badges={<><Tag>{t(`connections.kind.${c.kind}`)}</Tag>
+                    {unsupported ? <StateDot tone="warn">{t('connections.unsupported')}</StateDot> : <StateDot tone={c.status === 'ok' ? 'ok' : c.status === 'error' ? 'danger' : 'warn'}>{t(`connections.status.${c.status}`)}</StateDot>}</>}
                   meta={[
                     <span key="target" className="break-all font-mono">{c.target}</span>,
                     <Meta key="meta" parts={[
                       c.auth.type === 'none' ? t('connections.noAuth') : c.auth.type === 'ssh-key' ? t('connections.authKey', { fingerprint: c.auth.key_fingerprint ?? '' }) : t('connections.authEnds', { type: t(`connections.auth.${c.auth.type}`), last4: c.auth.last4 }),
                       ...(c.auth.header ? [t('connections.inHeader', { header: c.auth.header })] : []),
                       ...(c.username ? [t('connections.asUser', { user: c.username })] : []),
-                      c.last_test ? t('connections.tested', { when: fmtRelative(c.last_test) }) : t('connections.neverTested'),
+                      c.last_test ? t('connections.tested', { when: fmtAgo(c.last_test) }) : t('connections.neverTested'),
                     ]} />,
                   ]}
                   actions={<>
-                    <Switch checked={c.enabled} disabled={unsupported && !c.enabled} aria-label={t('connections.enable', { name: c.name })} onCheckedChange={(enabled) => save.mutate({ id: c.id, ...asInput(c, { enabled }) }, { onError: fail })} />
+                    <Switch checked={c.enabled} disabled={unsupported && !c.enabled} pending={save.isPending} failed={save.isError} aria-label={t('connections.enable', { name: c.name })} onCheckedChange={(enabled) => save.mutate({ id: c.id, ...asInput(c, { enabled }) }, { onError: fail })} />
                     <Button size="sm" onClick={() => runTest(c)} disabled={test.isPending || unsupported || !c.enabled} busy={test.isPending && test.variables === c.id} busyLabel={t('connections.testing')} title={!c.enabled && !unsupported ? t('connections.testOff') : undefined} aria-label={t('connections.testNamed', { name: c.name })}>{t('connections.test')}</Button>
-                    <Button size="sm" onClick={() => setEdit(c)} disabled={unsupported} aria-label={t('connections.editNamed', { name: c.name })}>{t('connections.edit')}</Button>
-                    <Button size="sm" onClick={() => { remove.reset(); setDel(c) }} aria-label={t('connections.deleteNamed', { name: c.name })}>{t('connections.delete')}</Button>
+                    {/* Test is the row's everyday action; Edit and Delete sit in its "…" menu, Delete last. */}
+                    <RowMenu label={t('connections.moreOf', { name: c.name })} items={[
+                      { label: t('connections.edit'), onSelect: () => setEdit(c), disabled: unsupported },
+                      { label: t('connections.deleteAsk'), danger: true, onSelect: () => { remove.reset(); setDel(c) } },
+                    ]} />
                   </>}>
                   <div className="grid gap-3">
                     {c.pin ? <p className="text-meta text-muted"><Trans t={t} i18nKey={PIN_LINE[c.pin.kind]} values={{ value: c.pin.value, when: fmtRelative(c.pin.first_seen) }} components={{ code: <code className="break-all font-mono text-caption text-ink" /> }} /></p> : unsupported ? null : <div className="flex items-center gap-1"><p className="text-meta text-muted">{t('connections.firstTestNote')}</p><InfoTip topic={t('connections.f.pin')}>{t('connections.firstTestInfo')}</InfoTip></div>}
                     <BusyNote busy={test.isPending && test.variables === c.id}>{t('connections.testWaiting', { s: mcp ? 45 : 30 })}</BusyNote>
                     {unsupported ? <p className="text-meta">{t('connections.unsupportedBody')}</p> : null}
-                    {result?.id === c.id ? (result.ok ? <p role="status" className="text-sm"><Chip tone="ok">{t('connections.testOk')}</Chip> {result.ok}</p> : <Notice tone="danger" role="alert" className="mb-0" title={result.error} />) : null}
+                    {result?.id === c.id ? (result.ok ? <p role="status" className="flex flex-wrap items-center gap-2 text-sm"><StateDot tone="ok">{t('connections.testOk')}</StateDot> {result.ok}</p> : <Notice tone="danger" role="alert" className="mb-0" title={result.error} />) : null}
                     <div>
                       <p className="mb-1 text-meta font-medium">{t('connections.allowTitle')}</p>
                       <ul aria-label={t('connections.allowFor', { name: c.name })} className="flex flex-wrap gap-1.5">{c.allow.map((a) => <li key={a}><code className="rounded-sm border border-rule bg-sunken px-1.5 py-0.5 font-mono text-caption">{a}</code></li>)}</ul>
@@ -105,14 +114,14 @@ export default function ConnectionsSection() {
                         <ul aria-label={t('connections.toolsFor', { name: c.name })} className="grid gap-1.5">
                           {c.tools.map((tl) => (
                             <li key={tl.name} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-meta">
-                              <Switch checked={tl.enabled} aria-label={t('connections.toolEnable', { tool: tl.name, name: c.name })} onCheckedChange={(enabled) => save.mutate({ id: c.id, ...asInput(c, { tools: c.tools.map((x) => ({ name: x.name, enabled: x.name === tl.name ? enabled : x.enabled })) }) }, { onError: fail })} />
+                              <Switch checked={tl.enabled} pending={save.isPending} failed={save.isError} aria-label={t('connections.toolEnable', { tool: tl.name, name: c.name })} onCheckedChange={(enabled) => save.mutate({ id: c.id, ...asInput(c, { tools: c.tools.map((x) => ({ name: x.name, enabled: x.name === tl.name ? enabled : x.enabled })) }) }, { onError: fail })} />
                               <code className="font-mono text-meta">{tl.name}</code>
                               {mcp ? (
                                 // The tools of an MCP server are found at Test and start as write; the administrator marks the ones that only read.
                                 <Select className="h-8 w-auto sm:h-8" aria-label={t('connections.toolAccess', { tool: tl.name, name: c.name })} value={tl.access} onChange={(e) => save.mutate({ id: c.id, ...asInput(c, { tools: c.tools.map((x) => ({ name: x.name, enabled: x.enabled, access: x.name === tl.name ? (e.target.value as 'read' | 'write') : x.access })) }) }, { onError: fail })}>
                                   <option value="read">{t('connections.access.read')}</option><option value="write">{t('connections.access.write')}</option>
                                 </Select>
-                              ) : <Chip tone={tl.access === 'write' ? 'warn' : 'off'}>{t(`connections.access.${tl.access}`)}</Chip>}
+                              ) : <Tag tone={tl.access === 'write' ? 'warn' : 'neutral'}>{t(`connections.access.${tl.access}`)}</Tag>}
                               <span className="min-w-0 flex-1 basis-60 text-muted">{tl.description}</span>
                             </li>
                           ))}

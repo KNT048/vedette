@@ -21,24 +21,12 @@ export function RevokedBanner() {
   if (!warns(data)) return null
   const r = data!.running_revoked!
   return (
-    <div className="mx-auto w-full max-w-[1280px] px-4 pt-6 sm:px-6 lg:px-10 lg:pt-8">
+    <div className="mx-auto w-full max-w-[1240px] px-4 pt-5 sm:px-6 lg:px-10 lg:pt-8">
       <Notice tone="danger" role="alert" className="mb-0" title={t('updates.revoked.title', { version: r.version })}>
-        {t('updates.revoked.body', { reason: reasonOf(r.reason) })} <Link className="text-accent underline-offset-4 hover:underline" to="/settings/updates">{t('updates.revoked.open')}</Link>
+        {t('updates.revoked.body', { reason: reasonOf(r.reason) })} <Link className="link" to="/settings/updates">{t('updates.revoked.open')}</Link>
       </Notice>
     </div>
   )
-}
-
-/**
- * S-CORE-2: the running Vedette version under the account menu of every page (as Grafana and Home Assistant
- * show theirs), from the same read as the banner; links to Settings → Updates. Nothing while it loads or fails.
- */
-export function RunningVersion({ onNavigate }: { onNavigate?: () => void }) {
-  const { t } = useTranslation('core')
-  const { data } = useUpdatesBanner()
-  const version = data?.components.find((c) => c.id === 'software')?.version
-  if (!version) return null
-  return <Link to="/settings/updates" onClick={onNavigate} className="truncate px-2.5 text-caption text-muted underline-offset-4 hover:text-ink hover:underline">{t('updates.footerVersion', { version })}</Link>
 }
 
 /** On the Updates page only, a withdrawn release with block_install, an automatic install that waits for a restart of the box, and stale update information. `bundle`: the install can import an offline bundle (appliance, and only while BUNDLE_IN_UI). */

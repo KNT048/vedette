@@ -5,16 +5,15 @@ import { Plus } from 'lucide-react'
 import { Notice, PageHeader, Section, KeyValue } from '@/components/common/PageHeader'
 import { DataTable, type ColumnDef } from '@/components/common/DataTable'
 import { CodeBlock } from '@/components/common/CodeBlock'
-import { Chip } from '@/components/common/StatusChip'
-import { InfoTip } from '@/components/common/InfoTip'
-import { Card } from '@/components/common/Card'
+import { Tag } from '@/components/common/Tag'
+import { SettingsGroup, SettingsGroups } from '@/components/common/SettingsLayout'
 import { Loading, QueryState } from '@/components/common/States'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Dialog, DialogContent, DialogFooter } from '@/components/ui/dialog'
 import { Field, Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
-import { fmtDateTime, fmtRelative } from '@/lib/format'
+import { fmtAgo, fmtDateTime } from '@/lib/format'
 import { useMcp, useMcpMutations, useToggleModule } from './api'
 import { useInstallKind, useModuleEnabled } from '@/lib/modules'
 import { useScope } from '@/lib/v1'
@@ -31,13 +30,10 @@ function McpSwitch({ on }: { on: boolean }) {
     try { await toggle.mutateAsync({ id: 'mcp-server', enabled: v }); toast.success(v ? t('mcp.enabledToast') : t('mcp.disabledToast')) } catch (e) { toast.error(errMsg(e, t)) }
   }
   return (
-    <Card className="mb-6 flex flex-wrap items-center gap-3">
-      <Switch id="mcp-switch" checked={on} disabled={gate.disabled || toggle.isPending} title={gate.title} aria-label={on ? t('mcp.switchOff') : t('mcp.switch')} onCheckedChange={(v) => void flip(v)} />
-      <label htmlFor="mcp-switch" className="text-sm font-medium">{on ? t('mcp.switchOff') : t('mcp.switch')}</label>
-      {on ? <Chip tone="ok">{t('mcp.readOnly')}</Chip> : null}
-      <span className="text-meta text-muted">{on ? t(container ? 'mcp.onHintContainer' : 'mcp.onHint') : t('mcp.offHint')}</span>
-      {on && container ? <InfoTip topic={t('mcp.onHintContainer')}>{t('mcp.onHintContainerInfo')}</InfoTip> : null}
-    </Card>
+    <SettingsGroup id="mcp-server" title={t('mcp.serverTitle')} description={on ? t(container ? 'mcp.onHintContainer' : 'mcp.onHint') : t('mcp.offHint')} info={on && container ? t('mcp.onHintContainerInfo') : undefined}
+      aside={on ? <Tag>{t('mcp.readOnly')}</Tag> : null}>
+      <div><Switch id="mcp-switch" checked={on} disabled={gate.disabled} pending={toggle.isPending} failed={toggle.isError} title={gate.title} aria-label={on ? t('mcp.switchOff') : t('mcp.switch')} onCheckedChange={(v) => void flip(v)} /></div>
+    </SettingsGroup>
   )
 }
 
@@ -70,8 +66,8 @@ function Body({ s, locked = false }: { s: McpState; locked?: boolean }) {
     { id: 'scopes', header: t('mcp.token.col.scopes'), accessorFn: (x) => x.scopes.join(','), cell: ({ row }) => row.original.scopes.map((x) => t(`mcp.scope.${x}`)).join(', ') },
     { id: 'last4', header: t('mcp.token.col.last4'), accessorFn: (x) => x.last4, cell: ({ row }) => <span className="font-mono text-meta">…{row.original.last4}</span> },
     { id: 'created', header: t('mcp.token.col.created'), accessorFn: (x) => x.created_at, cell: ({ row }) => fmtDateTime(row.original.created_at) },
-    { id: 'used', header: t('mcp.token.col.used'), accessorFn: (x) => x.last_used ?? '', cell: ({ row }) => (row.original.last_used ? fmtRelative(row.original.last_used) : t('mcp.token.never')) },
-    { id: 'rev', header: t('mcp.token.col.revoke'), enableSorting: false, accessorFn: () => '', cell: ({ row }) => <Button size="sm" variant="danger" aria-label={t('mcp.token.revokeOf', { name: row.original.name })} disabled={gate.disabled || m.revoke.isPending} busy={m.revoke.isPending && m.revoke.variables === row.original.id} busyLabel={t('mcp.token.revoking')} title={gate.title} onClick={() => setAskRevoke(row.original)}>{t('mcp.token.revoke')}</Button> },
+    { id: 'used', header: t('mcp.token.col.used'), accessorFn: (x) => x.last_used ?? '', cell: ({ row }) => (row.original.last_used ? fmtAgo(row.original.last_used) : t('mcp.token.never')) },
+    { id: 'rev', header: t('mcp.token.col.revoke'), enableSorting: false, accessorFn: () => '', cell: ({ row }) => <Button size="sm" aria-label={t('mcp.token.revokeOf', { name: row.original.name })} disabled={gate.disabled || m.revoke.isPending} busy={m.revoke.isPending && m.revoke.variables === row.original.id} busyLabel={t('mcp.token.revoking')} title={gate.title} onClick={() => setAskRevoke(row.original)}>{t('mcp.token.revoke')}</Button> },
   ]
   const toolCols: ColumnDef<{ name: string; scope: string }>[] = [
     { id: 'name', header: t('mcp.tools.col.name'), accessorFn: (x) => x.name, cell: ({ row }) => <span className="font-mono text-meta">{row.original.name}</span> },
@@ -81,20 +77,23 @@ function Body({ s, locked = false }: { s: McpState; locked?: boolean }) {
 
   return (
     <>
-      <McpSwitch on />
-      {s.enabled ? (
-        <>
-          {!s.listening ? <Notice tone="danger" role="alert" className="mb-6" title={s.listen_error ?? t('mcp.notListening')} info={t('mcp.notListeningInfo')}>{t('mcp.notListeningHint')}</Notice> : null}
-          <Section title={t('mcp.connect')} description={t('mcp.connectDesc')} info={<><p>{t(container ? 'mcp.remoteContainer' : 'mcp.remote')}</p><p>{t('mcp.verify')}</p></>}>
+      {!s.listening && s.enabled ? <Notice tone="danger" role="alert" className="mb-6" title={s.listen_error ?? t('mcp.notListening')} info={t('mcp.notListeningInfo')}>{t('mcp.notListeningHint')}</Notice> : null}
+      <SettingsGroups className="mb-8">
+        <McpSwitch on />
+        {s.enabled ? (
+          <SettingsGroup id="mcp-connect" title={t('mcp.connect')} description={t('mcp.connectDesc')} info={<><p>{t(container ? 'mcp.remoteContainer' : 'mcp.remote')}</p><p>{t('mcp.verify')}</p></>}>
             <KeyValue items={[
               { label: t('mcp.bind'), value: <span><span className="font-mono text-meta">{s.bind}:{s.port}</span> {t('mcp.bindNote')}</span> },
-              { label: t('mcp.endpoint'), value: <span className="font-mono text-meta">{s.endpoint}</span> },
+              { label: t('mcp.endpoint'), value: <span className="font-mono text-meta break-all">{s.endpoint}</span> },
             ]} />
-            <div className="mt-3"><CodeBlock label={t('mcp.clientConfig')} code={JSON.stringify({ mcpServers: { vedette: { type: 'http', url: s.endpoint, headers: { Authorization: 'Bearer <token>' } } } }, null, 2)} /></div>
-          </Section>
-
-          <Section title={t('mcp.token.title')} description={t('mcp.token.desc')}>
-            {locked ? null : <div className="mb-4"><Button variant="primary" disabled={gate.disabled} title={gate.title} onClick={() => { setFormErr(null); setAdding(true) }}><Plus />{t('mcp.token.create')}</Button></div>}
+            <CodeBlock label={t('mcp.clientConfig')} code={JSON.stringify({ mcpServers: { vedette: { type: 'http', url: s.endpoint, headers: { Authorization: 'Bearer <token>' } } } }, null, 2)} />
+          </SettingsGroup>
+        ) : null}
+      </SettingsGroups>
+      {s.enabled ? (
+        <>
+          <Section title={t('mcp.token.title')} description={t('mcp.token.desc')}
+            actions={locked ? undefined : <Button variant="primary" disabled={gate.disabled} title={gate.title} onClick={() => { setFormErr(null); setAdding(true) }}><Plus />{t('mcp.token.create')}</Button>}>
             <Dialog open={adding} onOpenChange={setAdding}>
               {adding ? (
                 <DialogContent title={t('mcp.token.create')}>
@@ -117,11 +116,11 @@ function Body({ s, locked = false }: { s: McpState; locked?: boolean }) {
                 </DialogContent>
               ) : null}
             </Dialog>
-            <DataTable urlKey="mcp-tokens" data={s.tokens} columns={tokenCols} caption={t('mcp.token.title')} empty={t('mcp.token.empty')} />
+            <DataTable urlKey="mcp-tokens" data={s.tokens} search={s.tokens.length > 12} columns={tokenCols} caption={t('mcp.token.title')} empty={t('mcp.token.empty')} />
           </Section>
 
           <Section title={t('mcp.tools.title')} description={t('mcp.tools.desc')} info={t('mcp.tools.info')}>
-            <DataTable urlKey="mcp-tools" data={s.tools} columns={toolCols} caption={t('mcp.tools.title')} />
+            <DataTable urlKey="mcp-tools" data={s.tools} search={s.tools.length > 12} columns={toolCols} caption={t('mcp.tools.title')} />
           </Section>
         </>
       ) : null}
@@ -156,7 +155,7 @@ export default function McpSection() {
   return (
     <>
       <PageHeader title={t('settings.mcp')} meta={status ? `${status}. ${t('mcp.meta')}` : t('mcp.meta')} info={t('mcp.metaInfo')} stories={['S-MCP-1']} />
-      {on === undefined ? <Loading /> : on ? <QueryState query={q}>{(s) => <Body s={s} locked={leaving} />}</QueryState> : <McpSwitch on={false} />}
+      {on === undefined ? <Loading /> : on ? <QueryState query={q}>{(s) => <Body s={s} locked={leaving} />}</QueryState> : <SettingsGroups><McpSwitch on={false} /></SettingsGroups>}
     </>
   )
 }

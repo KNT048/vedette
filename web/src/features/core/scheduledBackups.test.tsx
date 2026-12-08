@@ -17,20 +17,19 @@ describe('scheduled backups on the Data page', () => {
   it('shows the schedule, the latest scheduled backup and labels the scheduled copies in the Restore list', async () => {
     renderApp('/settings/data')
     const s = await section()
-    expect(await within(s).findByText(/^Last scheduled backup: .*, 48\.6 MB\.$/)).toBeInTheDocument()
     expect(await within(s).findByRole('button', { name: 'Change the schedule of Backup' })).toBeInTheDocument()
+    expect(within(s).queryByText(/48\.6 MB/)).toBeNull() // the newest backup is said once, as the first row of the list below
     expect(within(s).queryByRole('alert')).toBeNull()
     const restore = (await screen.findByRole('heading', { name: 'Backups on this box' })).closest('section') as HTMLElement
     expect((await within(restore).findAllByText('Scheduled')).length).toBe(3)
   })
 
-  it('says plainly the scheduled backups stay on the box and points to Download backup, with the why behind the info icon', async () => {
+  it('says plainly the scheduled backups stay on the box, with the why behind the info icon; one Download backup on the page', async () => {
     const u = userEvent.setup()
     renderApp('/settings/data')
     const s = await section()
-    expect(within(s).getByText(/Scheduled backups stay on this box\./)).toHaveTextContent('Scheduled backups stay on this box. Download a backup to keep a copy off the box.')
-    await u.click(within(s).getByRole('button', { name: 'Download a backup' }))
-    expect(screen.getByRole('button', { name: 'Download backup' })).toHaveFocus()
+    expect(within(s).getByText(/Scheduled backups stay on this box\./)).toHaveTextContent('Scheduled backups stay on this box.')
+    expect(screen.getAllByRole('button', { name: 'Download backup' })).toHaveLength(1) // one Download, in the Backup row
     await u.click(within(s).getByRole('button', { name: 'About Scheduled backups stay on this box.' }))
     expect(await screen.findByRole('dialog', { name: 'About Scheduled backups stay on this box.' })).toHaveTextContent(/same disk as the data.*never leave the box.*under a password/)
   })

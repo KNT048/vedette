@@ -6,7 +6,7 @@ import { useMe } from '@/lib/session'
 import History from './History'
 
 /** Settings › Alert channels › History (/settings/channels/history): a page of its own, reached from the Alert channels header and from
- *  every link to the send history. The same gate as the Alert channels section: administrators, with the notify module on. */
+ *  every link to the send history. The same gate as the Alert channels section: admins, with the notify module on. */
 export default function HistoryPage() {
   const { t } = useTranslation(['notify', 'core'])
   const me = useMe()
@@ -15,7 +15,7 @@ export default function HistoryPage() {
   if (me.data?.role !== 'admin') {
     return (
       <>
-        {/* no link to Alert channels: only an administrator can open it */}
+        {/* no link to Alert channels: only an admin can open it */}
         <PageHeader title={t('history.pageTitle')} />
         <EmptyState title={t('core:settings.needRole.title', { name: t('history.pageTitle') })}>{t('core:settings.needRole.body', { role: t('common:role.admin') })}</EmptyState>
       </>

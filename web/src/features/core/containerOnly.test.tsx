@@ -191,22 +191,22 @@ describe('container-only install', () => {
 
   it('Modules: what needs the host is not on this install; off it cannot be turned on, on (sample data) it can be turned off', async () => {
     renderApp('/settings/modules')
-    const on = await screen.findByRole('switch', { name: 'Turn off module Internal traps' })
+    const on = await screen.findByRole('switch', { name: 'Turn off module Traps' })
     expect(on).toBeEnabled()
-    expect(within(on.closest('tr')!).getByText('Not on this install')).toBeInTheDocument()
+    expect(within(on.closest('li')!).getByText('Not on this install')).toBeInTheDocument()
     expect(screen.queryByText('Credentialed scan')).toBeNull() // not offered in v1 at all
     modulesStore.update((l) => l.map((m) => (m.id === 'honeypot' ? { ...m, enabled: false } : m)))
     renderApp('/settings/modules')
-    const off = await screen.findByRole('switch', { name: 'Turn on module Internal traps' })
+    const off = await screen.findByRole('switch', { name: 'Turn on module Traps' })
     expect(off).toBeDisabled()
-    expect(within(off.closest('tr')!).getByText('Not on this install')).toBeInTheDocument()
+    expect(within(off.closest('li')!).getByText('Not on this install')).toBeInTheDocument()
   })
 
   it('Modules: the active sensor does not claim nmap here; the response gallery cannot clone a trap template', async () => {
     renderApp('/settings/modules')
-    expect(await screen.findByText('Light scans of your network inside the allowed time window.')).toBeInTheDocument()
+    expect(await screen.findByText('Light scans of your network inside the scan window.')).toBeInTheDocument()
     expect(screen.queryByText(/nmap/)).toBeNull()
-    renderApp('/response?tab=rules') // the inbox opens first; the gallery is on Rules
+    renderApp('/response?tab=rules&browse=templates') // the inbox opens first; the gallery opens from Rules, Templates
     const clone = await screen.findByRole('button', { name: /^Clone Trap touched: block the source on FortiGate/ })
     expect(clone).toBeDisabled()
     expect(within(clone.closest('li')!).getByText(/Not available on this install/)).toBeInTheDocument()
@@ -215,9 +215,11 @@ describe('container-only install', () => {
 
   it('Response: Add a rule does not offer the honeypot trigger and Recent events does not promise honeypot touches', async () => {
     const u = userEvent.setup()
-    renderApp('/response?tab=rules') // the inbox opens first
-    expect(await screen.findByText(/^What the triggers watch for: known-bad connections/)).toBeInTheDocument()
+    renderApp('/response?tab=rules&browse=events') // the inbox opens first; Recent events opens from Rules
+    // what the triggers watch for is behind the Recent events info icon
+    expect(await screen.findByRole('button', { name: 'About Recent events' })).toHaveAccessibleDescription(/^What the triggers watch for: known-bad connections/)
     expect(screen.queryByText(/honeypot touches/)).toBeNull()
+    await u.keyboard('{Escape}')
     await u.click(screen.getByRole('button', { name: 'Add a rule' }))
     const trigger = await within(await screen.findByRole('dialog')).findByLabelText('When this happens')
     const names = within(trigger).getAllByRole('option').map((o) => o.textContent)
@@ -233,7 +235,7 @@ describe('container-only install', () => {
     expect(await screen.findByText(/docker logs vedette-core/)).toBeInTheDocument()
     await u.type(screen.getByLabelText('Setup code'), MOCK_SETUP_CODE)
     await u.type(screen.getByLabelText('Organization name'), 'ABC Company')
-    await u.type(screen.getByLabelText('Administrator name'), 'Lan')
+    await u.type(screen.getByLabelText('Admin name'), 'Lan')
     await u.type(screen.getByLabelText('Sign-in email'), 'lan@abc.example')
     await u.type(screen.getByLabelText('Password'), 'a long enough sentence')
     await u.type(screen.getByLabelText('Repeat password'), 'a long enough sentence')
@@ -244,7 +246,7 @@ describe('container-only install', () => {
     const small = (await screen.findByRole('radio', { name: /Small business/ })).closest('div')!
     expect(within(small).getByText(/Mitigation/)).toBeInTheDocument()
     expect(within(small).queryByText(/internal traps/i)).toBeNull() // No bundle has a preview module, on any install
-    expect(screen.getByText(/Not on this install: .*Internal traps/)).toBeInTheDocument()
+    expect(screen.getByText(/Not on this install: .*Traps/)).toBeInTheDocument()
   })
   it('module-off notice of a module this install cannot run: not on this install, never invites turning it on (S-CORE-9)', async () => {
     // The credentialed scan was the page that showed it; v1 does not offer that tab, so the notice is rendered on its own.
@@ -258,7 +260,7 @@ describe('container-only install', () => {
 
   it('Scans: v1 offers no Credentialed scan tab, so nothing on this install invites it either (S-SCAN-5)', async () => {
     renderApp('/scans?tab=credentialed')
-    expect(await screen.findByRole('tab', { name: 'Engines' })).toBeInTheDocument() // #850: /scans lands on Settings › Scanning
+    expect(await screen.findByRole('tab', { name: 'Overview' })).toBeInTheDocument() // #850: /scans lands on Scans
     expect(screen.queryByRole('tab', { name: 'Credentialed scan' })).toBeNull()
     expect(screen.queryByText(/Credentialed scan is not on this install/)).toBeNull()
   })
@@ -270,7 +272,7 @@ describe('container-only install', () => {
     expect(screen.getByText(/with an older compose\.yaml no tool can connect until you update it/)).toBeInTheDocument()
     expect(screen.getByText(/must go through an SSH tunnel to that machine/)).toBeInTheDocument()
     expect(screen.getByText('Listening inside the vedette-core container.')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'About Listening inside the vedette-core container.' })).toHaveAccessibleDescription('The compose.yaml of this release publishes it on the localhost of the machine that runs the container only.')
+    expect(screen.getByRole('button', { name: 'About Server' })).toHaveAccessibleDescription('The compose.yaml of this release publishes it on the localhost of the machine that runs the container only.')
     expect(screen.queryByText(/not published/)).toBeNull()
   })
 
@@ -402,7 +404,8 @@ describe('container-only install', () => {
     const u = userEvent.setup()
     renderApp('/devices/setup?tab=sensor')
     await waitFor(() => {
-      expect(screen.getByText('Not connected yet')).toBeInTheDocument()
+      // the sensor's row says it (the Sensor card above the panel sums it up too)
+      expect(within(screen.getByRole('table')).getByText('Not connected yet')).toBeInTheDocument()
       expect(screen.getByText('Start it with compose.sensors.yaml on this machine.')).toBeInTheDocument()
     }, { timeout: 5000 })
     expect(screen.queryByText('Lost contact')).toBeNull()
@@ -441,7 +444,7 @@ describe('container-only install', () => {
 
   it('the honeypot page says once why traps cannot run and reads no honeypot route', async () => {
     renderApp('/honeypot')
-    expect(await screen.findByRole('heading', { level: 1, name: 'Internal traps' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Traps' })).toBeInTheDocument()
     expect(screen.getAllByText('Traps need the appliance install')).toHaveLength(1)
     expect(calls.filter((u) => new URL(u, location.origin).pathname.startsWith('/api/v1/honeypot'))).toEqual([])
   })

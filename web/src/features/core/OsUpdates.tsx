@@ -6,7 +6,7 @@ import { toast } from 'sonner'
 import { CalendarClock, Power, RefreshCw, ShieldCheck } from 'lucide-react'
 import { Notice } from '@/components/common/PageHeader'
 import { DataTable, type ColumnDef } from '@/components/common/DataTable'
-import { Chip } from '@/components/common/StatusChip'
+import { StateDot } from '@/components/common/StateDot'
 import { CveList } from '@/components/common/status'
 import { InfoTip } from '@/components/common/InfoTip'
 import { Card } from '@/components/common/Card'
@@ -114,7 +114,7 @@ function RunPanel({ run }: { run: OsRun }) {
     <Card className="grid gap-3"><div className="contents" aria-live="polite">
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="text-sm font-semibold">{t('updates.os.run.title')}</h3>
-        {run.status === 'running' ? <Chip tone="accent">{t('updates.os.run.running')}</Chip> : run.status === 'failed' ? <Chip tone="danger">{t('updates.os.run.failedChip')}</Chip> : <Chip tone="ok">{t('updates.os.run.done')}</Chip>}
+        {run.status === 'running' ? <StateDot tone="accent">{t('updates.os.run.running')}</StateDot> : run.status === 'failed' ? <StateDot tone="danger">{t('updates.os.run.failedChip')}</StateDot> : <StateDot tone="ok">{t('updates.os.run.done')}</StateDot>}
         <span className="text-meta text-muted">{t(`updates.os.run.scope.${run.scope}`)}, {fmtDateTime(run.started_at)}, {run.user}</span>
       </div>
       {run.status === 'failed' ? <p role="alert" className="text-sm text-danger">{run.error ?? t('updates.os.run.failedToast')}</p> : null}
@@ -124,9 +124,9 @@ function RunPanel({ run }: { run: OsRun }) {
           <dt className="text-meta text-muted">{t('updates.os.run.installed')}</dt><dd>{t('updates.os.run.installedValue', { count: r.installed, security: r.security })}</dd>
           <dt className="text-meta text-muted">{t('updates.os.run.backup')}</dt><dd className="font-mono text-meta [overflow-wrap:anywhere]">{r.backup}</dd>
           <dt className="text-meta text-muted">{t('updates.os.run.health')}</dt>
-          <dd className="flex flex-wrap gap-1.5">{r.health.map((h) => <Chip key={h.name} tone={h.ok ? 'ok' : 'danger'}>{h.name}{h.ok ? '' : `: ${t('updates.os.run.failed')}`}</Chip>)}</dd>
+          <dd className="flex flex-wrap gap-1.5">{r.health.map((h) => <StateDot key={h.name} tone={h.ok ? 'ok' : 'danger'}>{h.name}{h.ok ? '' : `: ${t('updates.os.run.failed')}`}</StateDot>)}</dd>
           <dt className="text-meta text-muted">{t('updates.os.run.reboot')}</dt>
-          <dd>{r.reboot_required ? <Chip tone="warn">{t('updates.os.rebootRequired')}</Chip> : <Chip tone="ok">{t('updates.os.rebootNotNeeded')}</Chip>}</dd>
+          <dd>{r.reboot_required ? <StateDot tone="warn">{t('updates.os.rebootRequired')}</StateDot> : <StateDot tone="ok">{t('updates.os.rebootNotNeeded')}</StateDot>}</dd>
         </dl>
       ) : null}
     </div></Card>
@@ -155,7 +155,7 @@ function Body({ s }: { s: CheckedOs }) {
     { id: 'name', header: t('updates.os.col.package'), accessorFn: (p) => p.name, cell: ({ row }) => <span className="font-mono text-meta">{row.original.name}</span> },
     { id: 'cur', header: t('updates.os.col.current'), accessorFn: (p) => p.current, cell: ({ getValue }) => <span className="font-mono text-meta text-muted">{getValue() as string}</span> },
     { id: 'new', header: t('updates.os.col.new'), accessorFn: (p) => p.new, cell: ({ getValue }) => <span className="font-mono text-meta">{getValue() as string}</span> },
-    { id: 'sec', header: t('updates.os.col.security'), accessorFn: (p) => Number(p.security), cell: ({ row }) => (row.original.security ? <Chip tone="danger">{t('common:yes')}</Chip> : <span className="text-muted">{t('common:no')}</span>) },
+    { id: 'sec', header: t('updates.os.col.security'), accessorFn: (p) => Number(p.security), cell: ({ row }) => (row.original.security ? <StateDot tone="danger">{t('common:yes')}</StateDot> : <span className="text-muted">{t('common:no')}</span>) },
     { id: 'cves', header: t('updates.os.col.cves'), accessorFn: (p) => p.cves.join(' '), cell: ({ row }) => (row.original.cves.length ? <CveList items={row.original.cves.map((cve) => ({ cve }))} label={t('updates.os.cvesOf', { name: row.original.name })} /> : <span className="text-muted">–</span>) },
   ]
 
@@ -177,10 +177,10 @@ function Body({ s }: { s: CheckedOs }) {
             <span className="grid gap-1 text-sm">
               <span className="flex flex-wrap items-center gap-2">
                 {t('updates.os.supportUntil', { date: fmtMonthYear(s.os.support_end) })}
-                {sup === 'ok' ? <Chip tone="ok">{t('updates.os.sup.ok')}</Chip> : null}
-                {sup === 'soon' ? <Chip tone="warn">{t('updates.os.sup.soon')}</Chip> : null}
-                {sup === 'extended' ? <Chip tone="warn">{t('updates.os.sup.extended')}</Chip> : null}
-                {sup === 'ended' ? <Chip tone="danger">{t('updates.os.sup.ended')}</Chip> : null}
+                {sup === 'ok' ? <StateDot tone="ok">{t('updates.os.sup.ok')}</StateDot> : null}
+                {sup === 'soon' ? <StateDot tone="warn">{t('updates.os.sup.soon')}</StateDot> : null}
+                {sup === 'extended' ? <StateDot tone="warn">{t('updates.os.sup.extended')}</StateDot> : null}
+                {sup === 'ended' ? <StateDot tone="danger">{t('updates.os.sup.ended')}</StateDot> : null}
               </span>
               {s.os.extended_end ? <span className="text-meta text-muted">{t('updates.os.extendedUntil', { date: fmtMonthYear(s.os.extended_end) })}</span> : null}
               {sup === 'extended' || sup === 'ended' || sup === 'soon' ? <span className="max-w-2xl text-meta">{t(`updates.os.supHint.${sup}`)}</span> : null}
@@ -188,7 +188,7 @@ function Body({ s }: { s: CheckedOs }) {
             <span className="text-meta text-muted">{t('updates.os.rebootLabel')}</span>
             <span className="grid gap-1 text-sm">
               <span className="flex flex-wrap items-center gap-2">
-                {s.reboot_required ? <Chip tone="warn">{t('updates.os.rebootRequired')}</Chip> : <Chip tone="ok">{t('updates.os.rebootNotNeeded')}</Chip>}
+                {s.reboot_required ? <StateDot tone="warn">{t('updates.os.rebootRequired')}</StateDot> : <StateDot tone="ok">{t('updates.os.rebootNotNeeded')}</StateDot>}
                 <span className="text-meta text-muted">{t('updates.os.bootedAt', { time: fmtRelative(s.os.booted_at) })}</span>
               </span>
               {s.reboot_required ? <span className="text-meta">{t('updates.os.rebootWhy', { packages: s.reboot_reasons.join(', ') })}</span> : null}
@@ -201,7 +201,7 @@ function Body({ s }: { s: CheckedOs }) {
             </span>
             <span className="text-meta text-muted"><Label htmlFor="os-auto" className="text-meta font-normal text-muted">{t('updates.os.auto')}</Label></span>
             <span className="flex flex-wrap items-center gap-3">
-              <Switch id="os-auto" checked={s.auto_security} disabled={admin.disabled || m.settings.isPending} title={admin.title}
+              <Switch id="os-auto" checked={s.auto_security} disabled={admin.disabled} pending={m.settings.isPending} failed={m.settings.isError} title={admin.title}
                 onCheckedChange={(v) => void act(() => m.settings.mutateAsync({ auto_security: v }), v ? t('updates.os.autoOn') : t('updates.os.autoOff'))} />
               <span className="max-w-xl text-meta text-muted">{s.auto_security ? t('updates.os.autoHintOn') : t('updates.os.autoHintOff')}</span>
               {s.auto_security ? <InfoTip topic={t('updates.os.auto')}>{t('updates.os.autoInfoOn')}</InfoTip> : null}
@@ -224,7 +224,7 @@ function Body({ s }: { s: CheckedOs }) {
             <DataTable urlKey="updates-os-pending" data={s.pending} columns={cols} caption={t('updates.os.pendingCaption')} pageSize={20} empty={t('updates.os.pendingEmpty')}
               mobileRow={(p) => (
                 <div className="grid gap-1">
-                  <div className="flex flex-wrap items-center gap-2"><span className="font-mono text-meta font-medium [overflow-wrap:anywhere]">{p.name}</span>{p.security ? <Chip tone="danger">{t('updates.os.col.security')}</Chip> : null}</div>
+                  <div className="flex flex-wrap items-center gap-2"><span className="font-mono text-meta font-medium [overflow-wrap:anywhere]">{p.name}</span>{p.security ? <StateDot tone="danger">{t('updates.os.col.security')}</StateDot> : null}</div>
                   <span className="font-mono text-caption text-muted [overflow-wrap:anywhere]">{p.current} {'>'} {p.new}</span>
                   {p.cves.length ? <CveList items={p.cves.map((cve) => ({ cve }))} label={t('updates.os.cvesOf', { name: p.name })} /> : null}
                 </div>

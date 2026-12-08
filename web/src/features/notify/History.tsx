@@ -4,7 +4,7 @@ import { toast } from 'sonner'
 import { Section } from '@/components/common/PageHeader'
 import { DataTable, type ColumnDef } from '@/components/common/DataTable'
 import { EmptyState, QueryState } from '@/components/common/States'
-import { Chip } from '@/components/common/StatusChip'
+import { StateDot } from '@/components/common/StateDot'
 import { BusyNote } from '@/components/common/BusyNote'
 import { Button } from '@/components/ui/button'
 import { Select } from '@/components/ui/input'
@@ -32,13 +32,13 @@ function NotSentNotices({ rows, days }: { rows: UnsentNotice[]; days: number }) 
   ))
   const why = (r: UnsentNotice) => (
     <div className="grid justify-items-start gap-1">
-      <Chip tone={waitingReason(r.not_sent) ? 'accent' : 'warn'}>{t(waitingReason(r.not_sent) ? 'history.notSent.waiting' : 'history.notSent.notSent')}</Chip>
+      <StateDot tone={waitingReason(r.not_sent) ? 'accent' : 'warn'}>{t(waitingReason(r.not_sent) ? 'history.notSent.waiting' : 'history.notSent.notSent')}</StateDot>
       <span className="min-w-[10rem] max-w-[48ch] text-meta">{r.not_sent.text}</span>
       <NotSentFix notSent={r.not_sent} admin={admin} />
       {now(r)}
     </div>
   )
-  const what = (r: UnsentNotice) => <Link to={r.link} className="text-accent underline-offset-4 hover:underline">{r.what}</Link>
+  const what = (r: UnsentNotice) => <Link to={r.link} className="link">{r.what}</Link>
   const columns: ColumnDef<UnsentNotice>[] = [
     { id: 'time', header: t('history.col.time'), accessorFn: (r) => r.at, cell: ({ row: { original: r } }) => <span className="whitespace-nowrap">{fmtDateTime(r.at)}</span> },
     { id: 'what', header: t('history.col.what'), accessorFn: (r) => r.what, cell: ({ row }) => what(row.original) },
@@ -100,13 +100,13 @@ function SentMessages({ items }: { items: HistoryItem[] }) {
   const channels = CHANNEL_TYPES.filter((c) => c === f.channel || items.some((r) => r.channel === c))
   const where = (r: HistoryItem) => t('history.via', { channel: t(`ch.${r.channel}`), to: r.to })
   // A copy sent with Send again says so: two rows with the same words are one message and its resend, not two alerts.
-  const what = (r: HistoryItem) => <div className="grid"><Link to={r.link} className="text-accent underline-offset-4 hover:underline">{r.what}</Link><span className="text-caption text-muted">{t(`history.kind.${r.kind}`)}{r.resent ? ` · ${t('history.resent')}` : ''}</span></div>
+  const what = (r: HistoryItem) => <div className="grid"><Link to={r.link} className="link">{r.what}</Link><span className="text-caption text-muted">{t(`history.kind.${r.kind}`)}{r.resent ? ` · ${t('history.resent')}` : ''}</span></div>
   const result = (r: HistoryItem) => (
-    <div className="grid justify-items-start gap-1">{r.ok ? <Chip tone="ok">{t('history.ok')}</Chip> : r.delayed ? <Chip tone="accent">{t('history.delayed')}</Chip> : <Chip tone="warn">{t('history.failed')}</Chip>}{r.error ? <span className="min-w-[10rem] max-w-[48ch] text-meta">{r.error}</span> : null}</div>
+    <div className="grid justify-items-start gap-1">{r.ok ? <StateDot tone="ok">{t('history.ok')}</StateDot> : r.delayed ? <StateDot tone="accent">{t('history.delayed')}</StateDot> : <StateDot tone="danger">{t('history.failed')}</StateDot>}{r.error ? <span className="min-w-[10rem] max-w-[48ch] text-meta">{r.error}</span> : null}</div>
   )
   // A delayed message is sent again by the box itself once the provider's wait is over: no Send again.
   const again = (r: HistoryItem) => (r.delayed ? null : <>
-    <Button size="sm" disabled={!can || resend.isPending} busy={resend.isPending && resend.variables === r.id} busyLabel={t('common:busy.sending')} title={can ? undefined : t('common:needRole', { role: t('common:role.operator') })} aria-label={t('history.resendFor', { channel: t(`ch.${r.channel}`), what: r.what, time: fmtDateTime(r.at) })}
+    <Button size="sm" variant="ghost" className="-ml-2" disabled={!can || resend.isPending} busy={resend.isPending && resend.variables === r.id} busyLabel={t('common:busy.sending')} title={can ? undefined : t('common:needRole', { role: t('common:role.operator') })} aria-label={t('history.resendFor', { channel: t(`ch.${r.channel}`), what: r.what, time: fmtDateTime(r.at) })}
       onClick={() => resend.mutate(r.id, { onSuccess: (res) => { if (res.ok) toast.success(t('history.resendOk', { channel: t(`ch.${r.channel}`) })); else toast.error(res.error ?? t('history.failed')) }, onError: (e) => toast.error(e instanceof ApiError ? e.message : String(e)) })}>
       {t('history.resend')}
     </Button>

@@ -58,7 +58,8 @@ describe('core: initial setup', () => {
     const u = user()
     renderApp('/setup', { role: null, setupComplete: false })
     expect(await screen.findByRole('heading', { level: 2, name: 'Terms of use' })).toBeInTheDocument()
-    expect(within(screen.getByRole('list', { name: 'Setup steps' })).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['1Terms of use', '2Account', '3Network', '4Modules', '5Extras (optional)', '6Load data'])
+    expect(within(screen.getByRole('list', { name: 'Setup steps' })).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['1Terms of useRead them once, for this box.', '2Organization', '3Network', '4Modules', '5Extras (optional)', '6Load data'])
+    expect(screen.getByRole('progressbar', { name: 'Setup steps' })).toHaveAttribute('aria-valuenow', '1')
     const text = screen.getByRole('region', { name: 'Terms of use of Vedette' })
     expect(text).toHaveTextContent(/provided as-is, without warranty/)
     expect(text).toHaveTextContent(/It tests your systems the way an attacker would/)
@@ -76,7 +77,7 @@ describe('core: initial setup', () => {
     await u.click(screen.getByRole('checkbox', { name: AGREE }))
     expect(next).toBeEnabled()
     await u.click(next)
-    expect(await screen.findByRole('heading', { level: 2, name: 'Organization and administrator account' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 2, name: 'Organization and admin account' })).toBeInTheDocument()
     await u.click(screen.getByRole('button', { name: 'Back' }))
     expect(await screen.findByRole('checkbox', { name: AGREE })).toBeChecked()
   })
@@ -85,7 +86,7 @@ describe('core: initial setup', () => {
     const u = user()
     renderApp('/setup', { role: null, setupComplete: false })
     await acceptTerms(u)
-    expect(await screen.findByRole('heading', { level: 2, name: 'Organization and administrator account' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 2, name: 'Organization and admin account' })).toBeInTheDocument()
     await expectNoA11yViolations()
     // the box's one time zone starts as this browser's; an alias is written under its current name by the box
     expect(screen.getByLabelText('Time zone')).toHaveValue(browserTimeZone())
@@ -93,7 +94,7 @@ describe('core: initial setup', () => {
     await u.type(screen.getByLabelText('Time zone'), 'Asia/Saigon')
     // error at step 1: the password is too short
     await u.type(screen.getByLabelText('Organization name'), 'ABC Company')
-    await u.type(screen.getByLabelText('Administrator name'), 'Lan')
+    await u.type(screen.getByLabelText('Admin name'), 'Lan')
     await u.type(screen.getByLabelText('Sign-in email'), 'lan@abc.vn')
     await u.type(screen.getByLabelText('Password'), 'ngan')
     await u.type(screen.getByLabelText('Repeat password'), 'ngan')
@@ -137,11 +138,11 @@ describe('core: initial setup', () => {
     // step 3: optional, choosing a module pulls in its dependencies
     expect(await screen.findByRole('heading', { level: 2, name: 'Choose a module bundle' })).toBeInTheDocument()
     await u.click(screen.getByRole('radio', { name: /Custom/ }))
-    await u.click(await screen.findByRole('checkbox', { name: /^Vulnerability scan/ }))
+    await u.click(await screen.findByRole('checkbox', { name: /^Safe checks/ }))
     expect(screen.getByRole('checkbox', { name: /^Inventory/ })).toBeChecked()
-    expect(screen.getByRole('checkbox', { name: /^Vulnerability feeds/ })).toBeChecked()
+    expect(screen.getByRole('checkbox', { name: /^Threat data/ })).toBeChecked()
     // Modules is the last step before the box is set up: Finish, not Continue; the optional extras come after it
-    expect(within(screen.getByRole('list', { name: 'Setup steps' })).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Terms of use', 'Account', 'Network', '4Modules', '5Extras (optional)', '6Load data'])
+    expect(within(screen.getByRole('list', { name: 'Setup steps' })).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['(done)Terms of use', '(done)Organization', '(done)Network', '4ModulesWhat Vedette does on this box.', '5Extras (optional)', '6Load data'])
     expect(screen.queryByRole('button', { name: 'Continue' })).toBeNull()
     await u.click(screen.getByRole('button', { name: 'Finish setup' }))
     await u.click(await screen.findByRole('button', { name: 'Skip for now' })) // the optional last step
@@ -171,7 +172,7 @@ describe('core: initial setup', () => {
     await acceptTerms(u)
     await u.type(await screen.findByLabelText('Setup code'), MOCK_SETUP_CODE)
     await u.type(screen.getByLabelText('Organization name'), 'XYZ Company')
-    await u.type(screen.getByLabelText('Administrator name'), 'Nam')
+    await u.type(screen.getByLabelText('Admin name'), 'Nam')
     await u.type(screen.getByLabelText('Sign-in email'), 'nam@xyz.vn')
     await u.type(screen.getByLabelText('Password'), 'mot-cau-mat-khau-dai')
     await u.type(screen.getByLabelText('Repeat password'), 'mot-cau-mat-khau-dai')
@@ -199,9 +200,9 @@ describe('core: initial setup', () => {
     // A new box has no device yet: Home's first-run card holds the reminder as its "Get alerts" step (#825), linked to the channel list.
     const card = await screen.findByRole('region', { name: 'Get started' })
     const step = (await within(card).findByText('Get alerts')).closest('li')!
-    expect(within(step).getByText('Email or Telegram, when an exploited flaw matches a device.')).toBeInTheDocument()
+    expect(within(step).getByText('Email or Telegram, when an exploited vulnerability matches a device.')).toBeInTheDocument()
     await u.click(within(step).getByRole('link', { name: 'Set up alerts' }))
-    const table = await screen.findByRole('table', { name: 'Alert channels' })
+    const table = await screen.findByRole('list', { name: 'Alert channels' })
     expect(table.closest('#channels')).not.toBeNull() // the link's #channels lands on the list (docs/UI.md §0.2)
     const inv = (await (await fetch(`${location.origin}/api/v1/inventory/settings`)).json()) as { lan_ranges: string[]; active: { enabled: boolean } }
     expect(inv.lan_ranges).toEqual(['10.0.0.0/24'])
@@ -214,7 +215,7 @@ describe('core: initial setup', () => {
     await acceptTerms(u)
     await u.type(await screen.findByLabelText('Setup code'), 'not-the-code')
     await u.type(screen.getByLabelText('Organization name'), 'XYZ Company')
-    await u.type(screen.getByLabelText('Administrator name'), 'Nam')
+    await u.type(screen.getByLabelText('Admin name'), 'Nam')
     await u.type(screen.getByLabelText('Sign-in email'), 'nam@xyz.vn')
     await u.type(screen.getByLabelText('Password'), 'mot-cau-mat-khau-dai')
     await u.type(screen.getByLabelText('Repeat password'), 'mot-cau-mat-khau-dai')
@@ -223,7 +224,7 @@ describe('core: initial setup', () => {
     await u.type(screen.getByLabelText('Range 1'), '10.0.0.0/24')
     await u.click(screen.getByRole('button', { name: 'Continue' }))
     await u.click(await screen.findByRole('button', { name: 'Finish setup' }))
-    expect(await screen.findByRole('heading', { level: 2, name: 'Organization and administrator account' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 2, name: 'Organization and admin account' })).toBeInTheDocument()
     expect(screen.getByText(/The setup code is missing or wrong/)).toBeInTheDocument()
     expect(screen.getByLabelText('Setup code')).toHaveAttribute('aria-invalid', 'true')
     expect(screen.getByLabelText('Setup code')).toHaveValue('not-the-code')
@@ -247,7 +248,7 @@ describe('core: initial setup', () => {
     await acceptTerms(u)
     await u.type(await screen.findByLabelText('Setup code'), MOCK_SETUP_CODE)
     await u.type(screen.getByLabelText('Organization name'), 'XYZ Company')
-    await u.type(screen.getByLabelText('Administrator name'), 'Nam')
+    await u.type(screen.getByLabelText('Admin name'), 'Nam')
     await u.type(screen.getByLabelText('Sign-in email'), 'nam@xyz.vn')
     await u.type(screen.getByLabelText('Password'), 'mot-cau-mat-khau-dai')
     await u.type(screen.getByLabelText('Repeat password'), 'mot-cau-mat-khau-dai')
@@ -281,7 +282,7 @@ describe('core: initial setup', () => {
     await acceptTerms(u)
     await u.type(await screen.findByLabelText('Setup code'), MOCK_SETUP_CODE)
     await u.type(screen.getByLabelText('Organization name'), 'XYZ Company')
-    await u.type(screen.getByLabelText('Administrator name'), 'Nam')
+    await u.type(screen.getByLabelText('Admin name'), 'Nam')
     await u.type(screen.getByLabelText('Sign-in email'), 'nam@xyz.vn')
     await u.type(screen.getByLabelText('Password'), 'mot-cau-mat-khau-dai')
     await u.type(screen.getByLabelText('Repeat password'), 'mot-cau-mat-khau-dai')
@@ -295,7 +296,7 @@ describe('core: initial setup', () => {
     const u = user()
     await finishSetup(u)
     const list = await screen.findByRole('list', { name: 'Connect what you already have' })
-    expect(await within(list).findByText('The feed list did not load. Add the key later in Settings → Feeds.')).toBeInTheDocument()
+    expect(await within(list).findByText('The feed list did not load. Add the key later in Settings → Threat data.')).toBeInTheDocument()
     expect(within(list).queryByRole('button', { name: 'Add VulnCheck key' })).toBeNull()
     expect(within(list).getByRole('button', { name: 'Add alert channel' })).toBeInTheDocument()
   })
@@ -325,7 +326,7 @@ describe('core: initial setup', () => {
       await acceptTerms(u)
       await u.type(await screen.findByLabelText('Setup code'), MOCK_SETUP_CODE)
       await u.type(screen.getByLabelText('Organization name'), 'XYZ Company')
-      await u.type(screen.getByLabelText('Administrator name'), 'Nam')
+      await u.type(screen.getByLabelText('Admin name'), 'Nam')
       await u.type(screen.getByLabelText('Sign-in email'), 'nam@xyz.vn')
       await u.type(screen.getByLabelText('Password'), 'mot-cau-mat-khau-dai')
       await u.type(screen.getByLabelText('Repeat password'), 'mot-cau-mat-khau-dai')
@@ -359,7 +360,7 @@ describe('core: initial setup', () => {
     await acceptTerms(u)
     await u.type(await screen.findByLabelText('Setup code'), MOCK_SETUP_CODE)
     await u.type(screen.getByLabelText('Organization name'), 'XYZ Company')
-    await u.type(screen.getByLabelText('Administrator name'), 'Nam')
+    await u.type(screen.getByLabelText('Admin name'), 'Nam')
     await u.type(screen.getByLabelText('Sign-in email'), 'nam@xyz.vn')
     await u.type(screen.getByLabelText('Password'), 'mot-cau-mat-khau-dai')
     await u.type(screen.getByLabelText('Repeat password'), 'mot-cau-mat-khau-dai')
@@ -384,7 +385,7 @@ describe('core: initial setup', () => {
     await acceptTerms(u)
     await u.type(await screen.findByLabelText('Setup code'), MOCK_SETUP_CODE)
     await u.type(screen.getByLabelText('Organization name'), 'XYZ Company')
-    await u.type(screen.getByLabelText('Administrator name'), 'Nam')
+    await u.type(screen.getByLabelText('Admin name'), 'Nam')
     await u.type(screen.getByLabelText('Sign-in email'), 'nam@xyz.vn')
     await u.type(screen.getByLabelText('Password'), 'mot-cau-mat-khau-dai')
     await u.type(screen.getByLabelText('Repeat password'), 'mot-cau-mat-khau-dai')
@@ -437,7 +438,7 @@ describe('core: initial setup', () => {
     } finally { vi.unstubAllEnvs() }
   })
 
-  it('the LAN range typed in setup is stored where Settings › Scanning › Safety keeps ranges, and the commitment with it', async () => {
+  it('the LAN range typed in setup is stored where Scans › Scan policy keeps ranges, and the commitment with it', async () => {
     orgStore.update((o) => ({ ...o, setup_complete: false }))
     const res = await fetch(`${location.origin}/api/v1/core/setup`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ setup_code: MOCK_SETUP_CODE, accept_terms: true, org: 'ABC Company', admin: { name: 'Lan', email: 'lan@abc.vn', password: 'mat-khau-dai-123' }, lan: ['10.142.0.0/24', '10.1.0.0/16'], bundle: 'smb', commitment: true }) })
     expect(res.status).toBe(200)
@@ -461,7 +462,7 @@ describe('core: initial setup', () => {
     expect(st.lan_ranges).toEqual(['100.66.254.0/24'])
   })
 
-  it('setup refuses overlapping LAN ranges like Settings › Scanning › Safety does, and nothing is set up (#350)', async () => {
+  it('setup refuses overlapping LAN ranges like Scans › Scan policy does, and nothing is set up (#350)', async () => {
     orgStore.update((o) => ({ ...o, setup_complete: false }))
     const res = await fetch(`${location.origin}/api/v1/core/setup`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ setup_code: MOCK_SETUP_CODE, accept_terms: true, org: 'ABC Company', admin: { name: 'Lan', email: 'lan@abc.vn', password: 'mat-khau-dai-123' }, lan: ['10.142.0.0/16', '10.142.0.0/24'], bundle: 'smb', commitment: true }) })
     expect(res.status).toBe(400)
@@ -508,7 +509,9 @@ describe('core: Settings frame and roles', () => {
     renderApp('/settings')
     expect(await screen.findByRole('heading', { level: 1, name: 'General' })).toBeInTheDocument()
     const nav = screen.getByRole('navigation', { name: 'Settings sections' })
-    for (const n of ['General', 'Modules', 'Users', 'Connections', 'Audit log', 'Updates', 'Privacy', 'MCP server', 'Data']) expect(within(nav).getByRole('link', { name: n })).toBeInTheDocument()
+    for (const n of ['General', 'Modules', 'Users', 'Connections', 'Audit log', 'Updates', 'Privacy', 'MCP server', 'Data and backups', 'System health']) expect(within(nav).getByRole('link', { name: n })).toBeInTheDocument()
+    // five labelled groups
+    expect(within(nav).getAllByRole('group').map((g) => g.getAttribute('aria-labelledby'))).toEqual(['settings-group-organization', 'settings-group-detection', 'settings-group-alerts', 'settings-group-integrations', 'settings-group-system'])
     await expectNoA11yViolations()
   })
 
@@ -522,9 +525,9 @@ describe('core: Settings frame and roles', () => {
 
   it('view only: the General section is read-only, the Save button is off with a reason', async () => {
     renderApp('/settings/general', { role: 'viewer' })
-    expect(await screen.findByLabelText('Organization name')).toBeDisabled()
+    expect(await screen.findByRole('textbox', { name: 'Organization name' })).toBeDisabled()
     expect(screen.getByRole('note')).toHaveTextContent('Changing it needs the Admin role')
-    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull() // the save bar shows only while a form has changes
   })
 
   it('a section that does not exist: a friendly message', async () => {
@@ -532,21 +535,36 @@ describe('core: Settings frame and roles', () => {
     expect(await screen.findByText('No such settings section')).toBeInTheDocument()
   })
 
-  it('My account is a Settings section: the menu entry and the old /account land inside Settings (S-CORE-3)', async () => {
-    renderApp('/account#two-step')
-    const nav = await screen.findByRole('navigation', { name: 'Settings sections' })
-    expect(await within(nav).findByRole('link', { name: 'My account' })).toHaveAttribute('aria-current', 'page')
-    expect(await screen.findByRole('heading', { name: 'Change password' })).toBeInTheDocument()
-    // The old #two-step anchor opens the Sign-in tab
-    expect(screen.getByRole('tab', { name: 'Sign-in and two-step' })).toHaveAttribute('aria-selected', 'true')
+  it('My account is its own page (user menu), not a Settings section; the old /settings/account lands on it with its anchor (S-CORE-3)', async () => {
+    renderApp('/settings/account?tab=sign-in#two-step')
+    expect(await screen.findByRole('heading', { level: 1, name: 'My account' })).toBeInTheDocument()
+    expect(screen.queryByRole('navigation', { name: 'Settings sections' })).toBeNull()
+    expect(await screen.findByRole('heading', { name: 'Password' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Two-step sign-in' })).toBeInTheDocument()
+  })
+
+  it('the settings search filters the groups by words people use and Enter opens the first match', async () => {
+    const u = user()
+    renderApp('/settings/general')
+    const box = await screen.findByRole('searchbox', { name: 'Search settings' })
+    const nav = screen.getByRole('navigation', { name: 'Settings sections' })
+    await u.type(box, 'zzzz')
+    expect(await screen.findByText('No settings match "zzzz".')).toBeInTheDocument()
+    await u.clear(box)
+    await u.type(box, 'restore')
+    expect(within(nav).getAllByRole('link').map((a) => a.textContent)).toEqual(['Data and backups'])
+    await u.type(box, '{Enter}')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Data and backups' })).toBeInTheDocument()
   })
 
   it('saves the general settings and writes the audit log', async () => {
     const u = user()
     renderApp('/settings/general')
-    const name = await screen.findByLabelText('Organization name')
+    const name = await screen.findByRole('textbox', { name: 'Organization name' })
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
     await u.clear(name)
     await u.type(name, 'New Company')
+    expect(screen.getByText('Unsaved changes')).toBeInTheDocument()
     await u.click(screen.getByRole('button', { name: 'Save' }))
     expect(await screen.findByText('Saved')).toBeInTheDocument()
     expect(orgStore.get().name).toBe('New Company')
@@ -582,7 +600,7 @@ describe('core: module (S-CORE-1)', () => {
     renderApp('/settings/modules')
     await u.click(await screen.findByRole('switch', { name: 'Turn on module Credentialed scan' }))
     const dlg = await screen.findByRole('dialog', { name: 'Turn on the required modules too?' })
-    expect(within(dlg).getByText('Vulnerability scan')).toBeInTheDocument()
+    expect(within(dlg).getByText('Safe checks')).toBeInTheDocument()
     expect(modulesStore.get().find((m) => m.id === 'scan-credentialed')!.enabled).toBe(false)
     await u.click(within(dlg).getByRole('button', { name: 'Turn on together' }))
     await waitFor(() => expect(modulesStore.get().find((m) => m.id === 'scan-credentialed')!.enabled).toBe(true))
@@ -593,7 +611,7 @@ describe('core: module (S-CORE-1)', () => {
     credFlag.CREDENTIALED_IN_UI = false
     try {
       renderApp('/settings/modules')
-      expect(await screen.findByRole('switch', { name: /module Vulnerability scan$/ })).toBeInTheDocument()
+      expect(await screen.findByRole('switch', { name: /module Safe checks$/ })).toBeInTheDocument()
       expect(screen.queryByText('Credentialed scan')).toBeNull()
       expect(screen.getByRole('heading', { level: 1 }).closest('header')).toHaveTextContent(`of ${modulesStore.get().length - 1} modules`)
     } finally { credFlag.CREDENTIALED_IN_UI = true }
@@ -605,7 +623,7 @@ describe('core: module (S-CORE-1)', () => {
     await u.click(await screen.findByRole('switch', { name: 'Turn off module Inventory' }))
     const dlg = await screen.findByRole('dialog', { name: 'Turn off Inventory?' })
     expect(within(dlg).getByText(/The module's data is kept/)).toBeInTheDocument()
-    expect(within(dlg).getByText('Passive sensor')).toBeInTheDocument()
+    expect(within(dlg).getByText('Network listener')).toBeInTheDocument()
     await u.click(within(dlg).getByRole('button', { name: 'Turn off' }))
     await waitFor(() => expect(modulesStore.get().find((m) => m.id === 'inventory')!.enabled).toBe(false))
     expect(assetsStore.get().length).toBeGreaterThan(0)
@@ -614,7 +632,8 @@ describe('core: module (S-CORE-1)', () => {
   it('a view-only role cannot switch modules, core modules are locked', async () => {
     renderApp('/settings/modules', { role: 'viewer' })
     expect(await screen.findByRole('switch', { name: 'Turn off module Inventory' })).toBeDisabled()
-    expect(screen.getByRole('switch', { name: 'Turn off module Core' })).toBeDisabled()
+    expect(screen.queryByRole('switch', { name: 'Turn off module Core' })).toBeNull() // core has no switch, only "Always on"
+    expect(screen.getByText('Always on')).toBeInTheDocument()
     await expectNoA11yViolations()
   })
 })
@@ -975,7 +994,7 @@ describe('core: data', () => {
 
   it('a view-only role is blocked in the Data section', async () => {
     renderApp('/settings/data', { role: 'viewer' })
-    expect(await screen.findByText('Data needs a higher role')).toBeInTheDocument()
+    expect(await screen.findByText('Data and backups needs a higher role')).toBeInTheDocument()
   })
 })
 
@@ -997,12 +1016,12 @@ describe('core: two-step sign-in', () => {
     const code = await screen.findByLabelText('6-digit code')
     expect(sessionStore.get().userId).toBeNull()
     await u.type(code, '000000')
-    await u.click(screen.getByRole('button', { name: 'Sign in' }))
+    await u.click(screen.getByRole('button', { name: 'Verify' }))
     expect(await screen.findByText(/Wrong code/)).toBeInTheDocument()
     expect(sessionStore.get().userId).toBeNull()
     await u.clear(code)
     await u.type(code, await totpAt(st.secret, Date.now()))
-    await u.click(screen.getByRole('button', { name: 'Sign in' }))
+    await u.click(screen.getByRole('button', { name: 'Verify' }))
     expect(await screen.findByRole('heading', { level: 1, name: /^Today/ })).toBeInTheDocument()
     expect(sessionStore.get().userId).toBe('u-admin')
   })
@@ -1052,7 +1071,8 @@ describe('core: users, OIDC, audit log (S-CORE-3)', () => {
     renderApp('/settings/users')
     await u.selectOptions((await screen.findAllByLabelText('Role of IT Operator'))[0]!, 'viewer')
     await waitFor(() => expect(usersStore.get().find((x) => x.id === 'u-op')!.role).toBe('viewer'))
-    await u.click(screen.getAllByRole('button', { name: 'Disable Director' })[0]!)
+    await u.click(screen.getAllByRole('button', { name: 'More actions for Director' })[0]!)
+    await u.click(await screen.findByRole('menuitem', { name: 'Disable' }))
     await waitFor(() => expect(usersStore.get().find((x) => x.id === 'u-view')!.disabled).toBe(true))
   })
 
@@ -1584,11 +1604,13 @@ describe('core: updates (S-CORE-2)', () => {
     const s = await (await fetch(`${location.origin}/api/v1/core/updates`)).json()
     renderApp('/settings/updates')
     await u.click(await screen.findByRole('button', { name: 'Check for Vedette releases' }))
-    expect(await screen.findByText(/^Last checked .+\. Vedette 1\.0\.1 is available\./)).toBeInTheDocument()
+    expect(await screen.findByText(/^Last checked /)).toBeInTheDocument() // the line says when; the table row says 1.0.1 is there
+    expect(screen.getAllByText(/1\.0\.1/).length).toBeGreaterThan(0)
     const running = s.components.find((c: { id: string }) => c.id === 'software').version
     server.use(http.get('*/api/v1/core/updates', () => HttpResponse.json({ ...s, last_check: new Date().toISOString(), last_check_error: null, available: [] })))
     renderApp('/settings/updates')
-    expect(await screen.findByText(new RegExp(`^Last checked .+\\. You run the newest release \\(${running.replace(/\./g, '\\.')}\\)\\.`))).toBeInTheDocument()
+    expect(await screen.findByText(/^Last checked /)).toBeInTheDocument()
+    expect(screen.getAllByText(running).length).toBeGreaterThan(0) // the running release, once, in its table row
   })
 
   it('a rollback the release marks safe says the data is kept and what restarts; the run lists its steps in the order they run', async () => {
@@ -1653,7 +1675,10 @@ describe('core: updates (S-CORE-2)', () => {
     expect(screen.getByText('None known yet.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'About Vedette security advisories' })).toHaveAccessibleDescription(/Advisories arrive with the signed update information/)
     const running = s.components.find((c: { id: string }) => c.id === 'software').version
-    expect(screen.getAllByRole('link', { name: `Vedette ${running}` })[0]).toHaveAttribute('href', '/settings/updates')
+    // the running version is one entry of the account menu, leading to Updates
+    await userEvent.setup().click(screen.getAllByRole('button', { name: /^Account:/ })[0]!)
+    await userEvent.setup().click(await screen.findByRole('menuitem', { name: `Vedette ${running}` }))
+    expect(await screen.findByRole('tab', { name: /^Vedette/ })).toHaveAttribute('aria-selected', 'true')
   })
 
   it('the page is four tabs: Vedette (the default), Operating system, Packages managed, Settings', async () => {
@@ -1852,14 +1877,16 @@ describe('core: account', () => {
   it('change password: a wrong old password, then success', async () => {
     const u = user()
     renderApp('/settings/account?tab=sign-in')
-    await u.type(await screen.findByLabelText('Current password'), 'sai-roi')
-    await u.type(screen.getByLabelText('New password'), 'mat-khau-moi-rat-dai')
-    await u.type(screen.getByLabelText('Repeat new password'), 'mat-khau-moi-rat-dai')
-    await u.click(screen.getByRole('button', { name: 'Change password' }))
-    expect(await screen.findByText('The current password is wrong.')).toBeInTheDocument()
-    await u.clear(screen.getByLabelText('Current password'))
-    await u.type(screen.getByLabelText('Current password'), 'vedette-demo')
-    await u.click(screen.getByRole('button', { name: 'Change password' }))
+    await u.click(await screen.findByRole('button', { name: 'Change password' })) // the form opens in a dialog
+    const dlg = await screen.findByRole('dialog', { name: 'Change password' })
+    await u.type(within(dlg).getByLabelText('Current password'), 'sai-roi')
+    await u.type(within(dlg).getByLabelText('New password'), 'mat-khau-moi-rat-dai')
+    await u.type(within(dlg).getByLabelText('Repeat new password'), 'mat-khau-moi-rat-dai')
+    await u.click(within(dlg).getByRole('button', { name: 'Change password' }))
+    expect(await within(dlg).findByText('The current password is wrong.')).toBeInTheDocument()
+    await u.clear(within(dlg).getByLabelText('Current password'))
+    await u.type(within(dlg).getByLabelText('Current password'), 'vedette-demo')
+    await u.click(within(dlg).getByRole('button', { name: 'Change password' }))
     expect(await screen.findByText('Password changed.')).toBeInTheDocument()
     expect(usersStore.get().find((x) => x.id === 'u-admin')!.password).toBe('mat-khau-moi-rat-dai')
   })
@@ -1868,9 +1895,10 @@ describe('core: account', () => {
     const u = user()
     renderApp('/settings/account?tab=sign-in')
     const start = await screen.findByRole('button', { name: 'Set up authenticator app' })
-    // The current password comes first; without it neither method can be started
-    expect(start).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Set up email code' })).toBeDisabled()
+    // The current password comes first; a start without it asks for it under the field
+    await u.click(start)
+    expect(await screen.findByText('Enter your current password first.')).toBeInTheDocument()
+    expect(screen.getByLabelText('Your current password')).toHaveFocus()
     await u.type(screen.getByLabelText('Your current password'), 'wrong password here')
     await u.click(start)
     expect(await screen.findByText(/The password is needed to turn on two-step sign-in/)).toBeInTheDocument()
@@ -1923,11 +1951,12 @@ describe('core: account', () => {
     renderApp('/settings/account?tab=sessions')
     const label = await screen.findByText('Firefox on Windows')
     expect(label).toHaveAttribute('title', expect.stringMatching(/^Mozilla\/5\.0 \(Windows NT 10\.0/))
-    await u.click(screen.getByRole('tab', { name: 'Sign-in and two-step' }))
-    await u.type(screen.getByLabelText('Current password'), 'vedette-demo')
-    await u.type(screen.getByLabelText('New password'), 'password1234')
-    await u.type(screen.getByLabelText('Repeat new password'), 'password1234')
     await u.click(screen.getByRole('button', { name: 'Change password' }))
+    const dlg = await screen.findByRole('dialog', { name: 'Change password' })
+    await u.type(within(dlg).getByLabelText('Current password'), 'vedette-demo')
+    await u.type(within(dlg).getByLabelText('New password'), 'password1234')
+    await u.type(within(dlg).getByLabelText('Repeat new password'), 'password1234')
+    await u.click(within(dlg).getByRole('button', { name: 'Change password' }))
     expect(await screen.findByText(/^This password is too easy to guess/)).toBeInTheDocument()
     expect(screen.getByLabelText('New password')).toHaveAttribute('aria-invalid', 'true')
     expect(usersStore.get().find((x) => x.id === 'u-admin')!.password).toBe('vedette-demo')
@@ -1939,7 +1968,7 @@ describe('core: account', () => {
     expect(await screen.findByText("sudo podman exec vedette-core /vedette reset-admin 'admin@acme.example'")).toBeInTheDocument()
     unmount()
     renderApp('/settings/account?tab=sign-in', { role: 'operator' })
-    expect(await screen.findByText(/Ask an administrator to reset it in Settings → Users/)).toBeInTheDocument()
+    expect(await screen.findByText(/Ask an admin to reset it in Settings → Users/)).toBeInTheDocument()
     expect(screen.queryByText(/reset-admin/)).not.toBeInTheDocument()
   })
 
@@ -1981,7 +2010,7 @@ describe('core: two-step sign-in, email code method', () => {
   it('account: both methods are offered; email is enabled when the email channel is on', async () => {
     const u = user()
     renderApp('/settings/account?tab=sign-in')
-    expect(await screen.findByRole('button', { name: 'Set up authenticator app' })).toBeDisabled() // until the password is typed
+    await screen.findByRole('button', { name: 'Set up authenticator app' })
     await u.type(screen.getByLabelText('Your current password'), 'vedette-demo')
     expect(screen.getByRole('button', { name: 'Set up authenticator app' })).toBeEnabled()
     expect(screen.getByRole('button', { name: 'Set up email code' })).toBeEnabled()
@@ -2003,7 +2032,7 @@ describe('core: two-step sign-in, email code method', () => {
     expect(screen.getByRole('button', { name: 'Set up authenticator app' })).toBeEnabled()
     unmount()
     renderApp('/settings/account?tab=sign-in', { role: 'viewer' })
-    expect(await screen.findByText(/Ask an administrator to set up the email channel\./)).toBeInTheDocument()
+    expect(await screen.findByText(/Ask an admin to set up the email channel\./)).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Open alert channels' })).not.toBeInTheDocument()
   })
 
@@ -2115,7 +2144,7 @@ describe('core: two-step sign-in, email code method', () => {
     expect(sessionStore.get().userId).toBeNull()
     // wrong code
     await u.type(field, code === '000000' ? '111111' : '000000')
-    await u.click(screen.getByRole('button', { name: 'Sign in' }))
+    await u.click(screen.getByRole('button', { name: 'Verify' }))
     expect(await screen.findByText('Wrong code. 4 tries left.')).toBeInTheDocument()
     expect(sessionStore.get().userId).toBeNull()
     // resend after the 60 s wait (the page countdown follows the clock)
@@ -2129,7 +2158,7 @@ describe('core: two-step sign-in, email code method', () => {
     const fresh = slot('u-op').pending!.code
     await waitFor(() => expect(screen.getByTestId('preview-code')).toHaveTextContent(fresh))
     await u.type(screen.getByLabelText('6-digit code'), fresh)
-    await u.click(screen.getByRole('button', { name: 'Sign in' }))
+    await u.click(screen.getByRole('button', { name: 'Verify' }))
     expect(await screen.findByRole('heading', { level: 1, name: /^Today/ })).toBeInTheDocument()
     expect(sessionStore.get().userId).toBe('u-op')
     // single use: the same code does nothing the second time
@@ -2214,7 +2243,7 @@ describe('core: two-step sign-in, email code method', () => {
     await u.type(await screen.findByLabelText('Email'), 'it@acme.example')
     await u.type(screen.getByLabelText('Password'), 'vedette-demo')
     await u.click(screen.getByRole('button', { name: 'Sign in' }))
-    expect(await screen.findByText(/Get the code from your authenticator app/)).toBeInTheDocument()
+    expect(await screen.findByText(/Enter the 6-digit code your authenticator app shows/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Send a new code/ })).not.toBeInTheDocument()
     expect(screen.queryByTestId('preview-code')).not.toBeInTheDocument()
   })
@@ -2240,8 +2269,11 @@ describe('core: admin reset of two-step sign-in', () => {
     const text = (await screen.findByRole('list', { name: 'Users' })).textContent ?? ''
     expect(text).toContain('Email code')
     expect(text).toContain('Authenticator app')
-    expect(screen.queryByRole('button', { name: 'Reset two-step sign-in of Director' })).toBeInTheDocument()
-    await u.click(screen.getByRole('button', { name: 'Reset two-step sign-in of IT Operator' }))
+    await u.click(screen.getByRole('button', { name: 'More actions for Director' }))
+    expect(await screen.findByRole('menuitem', { name: 'Reset two-step sign-in…' })).toBeInTheDocument()
+    await u.keyboard('{Escape}')
+    await u.click(screen.getByRole('button', { name: 'More actions for IT Operator' }))
+    await u.click(await screen.findByRole('menuitem', { name: 'Reset two-step sign-in…' }))
     const dlg = await screen.findByRole('dialog', { name: 'Reset two-step sign-in for IT Operator?' })
     expect(usersStore.get().find((x) => x.id === 'u-op')!.twofa).toBe(true)
     await u.click(within(dlg).getByRole('button', { name: 'Reset two-step sign-in' }))
@@ -2249,17 +2281,23 @@ describe('core: admin reset of two-step sign-in', () => {
     const entry = auditStore.get().find((r) => r.action === 'user.2fa_reset')!
     expect(entry).toMatchObject({ user: 'admin@acme.example', target: 'it@acme.example', detail: 'was email code' })
     expect(await screen.findByText('Two-step sign-in was reset.')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Reset two-step sign-in of IT Operator' })).not.toBeInTheDocument()
+    await u.click(screen.getByRole('button', { name: 'More actions for IT Operator' }))
+    expect(screen.queryByRole('menuitem', { name: 'Reset two-step sign-in…' })).not.toBeInTheDocument()
+    await u.keyboard('{Escape}')
     // the reset user signs in with the password alone again
     expect((await loginAs('it@acme.example')).status).toBe(200)
   })
 
   it('an administrator cannot reset their own; non-admins are refused; users without two-step have no reset', async () => {
+    const u = user()
     setUser('u-admin', { twofa: true })
     renderApp('/settings/users')
-    const own = await screen.findByRole('button', { name: 'Reset two-step sign-in of Admin' })
-    expect(own).toBeDisabled()
-    expect(screen.queryByRole('button', { name: 'Reset two-step sign-in of IT Operator' })).not.toBeInTheDocument()
+    await u.click(await screen.findByRole('button', { name: 'More actions for Admin' }))
+    expect(await screen.findByRole('menuitem', { name: 'Reset two-step sign-in…' })).toHaveAttribute('aria-disabled', 'true')
+    await u.keyboard('{Escape}')
+    await u.click(screen.getByRole('button', { name: 'More actions for IT Operator' }))
+    expect(screen.queryByRole('menuitem', { name: 'Reset two-step sign-in…' })).not.toBeInTheDocument()
+    await u.keyboard('{Escape}')
     const self = await call('/core/users/u-admin/2fa/reset')
     expect(self.status).toBe(400)
     expect(await errCode(self)).toBe('self_reset')
@@ -2283,7 +2321,7 @@ describe('core: turning off Notifications warns about email-code users', () => {
     const dlg = await screen.findByRole('dialog', { name: 'Turn off Notifications?' })
     expect(await within(dlg).findByText('2 users sign in with email codes and will be locked out.')).toBeInTheDocument()
     // A sentence title is not repeated in the ⓘ's name (#824 L1): the ⓘ next to it reads "More about this".
-    expect(within(within(dlg).getByText('2 users sign in with email codes and will be locked out.').parentElement!).getByRole('button', { name: 'More about this' })).toHaveAccessibleDescription('They will not be able to sign in until the email channel is back on or an administrator resets their two-step sign-in.')
+    expect(within(within(dlg).getByText('2 users sign in with email codes and will be locked out.').parentElement!).getByRole('button', { name: 'More about this' })).toHaveAccessibleDescription('They will not be able to sign in until the email channel is back on or an admin resets their two-step sign-in.')
   })
 })
 

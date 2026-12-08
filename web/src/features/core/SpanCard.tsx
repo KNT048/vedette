@@ -3,20 +3,20 @@ import { useTranslation } from 'react-i18next'
 import { X } from 'lucide-react'
 import { toast } from 'sonner'
 import { Notice, KeyValue, Section } from '@/components/common/PageHeader'
-import { Chip, type Tone } from '@/components/common/StatusChip'
+import { StateDot, type StateTone } from '@/components/common/StateDot'
 import { Card } from '@/components/common/Card'
 import { InfoTip } from '@/components/common/InfoTip'
 import { BusyNote } from '@/components/common/BusyNote'
 import { Button } from '@/components/ui/button'
-import { Field, Input, Label, Select } from '@/components/ui/input'
+import { Field, Input, Label, Select, UnitInput } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
-import { fmtRelative } from '@/lib/format'
+import { fmtNumber, fmtRelative } from '@/lib/format'
 import { useNetworkActions, useSpanStatus } from './api'
 import { errMsg, useGate } from './parts'
 import { FILTER_TYPES, filterProblem, normaliseFilter, type FilterType } from './networkRules'
 import type { NetworkState, SpanConfig, SpanStatus } from './types'
 
-const TONE: Record<SpanStatus['verdict'], Tone> = { off: 'off', ok: 'ok', own_only: 'warn', no_traffic: 'warn', no_link: 'warn', sensor_unreachable: 'warn' }
+const TONE: Record<SpanStatus['verdict'], StateTone> = { off: 'off', ok: 'ok', own_only: 'warn', no_traffic: 'warn', no_link: 'warn', sensor_unreachable: 'danger' }
 const EXTRACT = ['dns', 'tls_sni', 'http_host', 'flows'] as const
 
 /** Live health of the mirrored traffic with plain advice. Refreshes every 5 seconds. */
@@ -30,7 +30,7 @@ function Status({ iface }: { iface: string | null }) {
     <div className="grid gap-3 rounded-md border border-rule bg-surface px-4 py-3" aria-label={t('network.span.statusTitle')} role="group">
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="text-sm font-semibold">{t('network.span.statusTitle')}</h3>
-        <Chip tone={TONE[s.verdict]}>{t(`network.span.verdict.${s.verdict}.title`)}</Chip>
+        <StateDot tone={TONE[s.verdict]}>{t(`network.span.verdict.${s.verdict}.title`)}</StateDot>
       </div>
       <div className="flex items-center gap-1">
         <p className="max-w-2xl text-sm">{t(`network.span.verdict.${s.verdict}.advice`, { iface: iface ?? '' })}</p>
@@ -38,8 +38,8 @@ function Status({ iface }: { iface: string | null }) {
       </div>
       {s.verdict !== 'off' ? (
         <KeyValue items={[
-          { label: t('network.span.pps'), value: s.packets_per_s },
-          { label: t('network.span.macs'), value: s.other_macs },
+          { label: t('network.span.pps'), value: <span className="tabular-nums">{fmtNumber(s.packets_per_s)}</span> },
+          { label: t('network.span.macs'), value: <span className="tabular-nums">{fmtNumber(s.other_macs)}</span> },
           { label: t('network.span.last'), value: s.last_packet_at ? fmtRelative(s.last_packet_at) : t('network.span.never') },
         ]} />
       ) : null}
@@ -140,8 +140,8 @@ export function SpanCard({ d, readOnly = false }: { d: NetworkState; readOnly?: 
           <fieldset className="grid gap-3">
             <legend className="mb-1 text-sm font-medium">{t('network.span.limitsTitle')}</legend>
             <div className="grid gap-3 sm:grid-cols-2">
-              <Field label={t('network.span.cpu')} htmlFor="span-cpu" hint={t('network.span.cpuHint')}><Input id="span-cpu" type="number" min={5} max={50} value={v.cpu_percent} disabled={locked} onChange={(e) => setV({ ...v, cpu_percent: Number(e.target.value) })} /></Field>
-              <Field label={t('network.span.mem')} htmlFor="span-mem" hint={t('network.span.memHint')}><Input id="span-mem" type="number" min={128} max={2048} step={64} value={v.memory_mb} disabled={locked} onChange={(e) => setV({ ...v, memory_mb: Number(e.target.value) })} /></Field>
+              <Field label={t('network.span.cpu')} htmlFor="span-cpu" hint={t('network.span.cpuHint')}><UnitInput unit="%" className="max-w-40" id="span-cpu" type="number" min={5} max={50} value={v.cpu_percent} disabled={locked} onChange={(e) => setV({ ...v, cpu_percent: Number(e.target.value) })} /></Field>
+              <Field label={t('network.span.mem')} htmlFor="span-mem" hint={t('network.span.memHint')}><UnitInput unit="MB" className="max-w-40" id="span-mem" type="number" min={128} max={2048} step={64} value={v.memory_mb} disabled={locked} onChange={(e) => setV({ ...v, memory_mb: Number(e.target.value) })} /></Field>
             </div>
           </fieldset>
 

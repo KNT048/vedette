@@ -100860,6 +100860,12 @@
                             "minimum": 0,
                             "maximum": 9007199254740991
                           },
+                          "steps_not_run": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991,
+                            "description": "Its steps that should have run and did not run, or not to their end (a cause other than not_needed): a run with one never ends done, it ends partial with \"N steps did not run: <the first one's why>\""
+                          },
                           "queued_at": {
                             "type": "string",
                             "format": "date-time",
@@ -100952,6 +100958,7 @@
                           "error",
                           "total",
                           "done",
+                          "steps_not_run",
                           "queued_at",
                           "started_at",
                           "ended_at",
@@ -101163,6 +101170,12 @@
                       "minimum": 0,
                       "maximum": 9007199254740991
                     },
+                    "steps_not_run": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "Its steps that should have run and did not run, or not to their end (a cause other than not_needed): a run with one never ends done, it ends partial with \"N steps did not run: <the first one's why>\""
+                    },
                     "queued_at": {
                       "type": "string",
                       "format": "date-time",
@@ -101282,6 +101295,26 @@
                               "null"
                             ]
                           },
+                          "cause": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "not_needed",
+                                  "no_time",
+                                  "engine_unavailable",
+                                  "waited_too_long",
+                                  "upstream_not_run",
+                                  "not_reached"
+                                ],
+                                "description": "Why a step did not run, or not to its end. not_needed: nothing for it to do (its engine is off, nothing to check); the others are work that should have run and make the run partial: no_time (the time of the run ran out), engine_unavailable (its engine could not run it: the scan worker is away, its image is still downloading), waited_too_long (it waited 4 hours in its engine's queue), upstream_not_run (a step it needs did not run), not_reached (the run ended before it)"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "With skipped, or an end other than done: why it did not run (to its end); null for a step that ran, and for steps recorded before causes"
+                          },
                           "started_at": {
                             "anyOf": [
                               {
@@ -101315,6 +101348,7 @@
                           "total",
                           "done",
                           "note",
+                          "cause",
                           "started_at",
                           "ended_at"
                         ],
@@ -101553,6 +101587,12 @@
                             "minimum": 0,
                             "maximum": 9007199254740991
                           },
+                          "steps_not_run": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991,
+                            "description": "Its steps that should have run and did not run, or not to their end (a cause other than not_needed): a run with one never ends done, it ends partial with \"N steps did not run: <the first one's why>\""
+                          },
                           "queued_at": {
                             "type": "string",
                             "format": "date-time",
@@ -101645,6 +101685,7 @@
                           "error",
                           "total",
                           "done",
+                          "steps_not_run",
                           "queued_at",
                           "started_at",
                           "ended_at",
@@ -101678,6 +101719,7 @@
                     "error",
                     "total",
                     "done",
+                    "steps_not_run",
                     "queued_at",
                     "started_at",
                     "ended_at",
@@ -101879,6 +101921,12 @@
                       "minimum": 0,
                       "maximum": 9007199254740991
                     },
+                    "steps_not_run": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "Its steps that should have run and did not run, or not to their end (a cause other than not_needed): a run with one never ends done, it ends partial with \"N steps did not run: <the first one's why>\""
+                    },
                     "queued_at": {
                       "type": "string",
                       "format": "date-time",
@@ -101971,6 +102019,7 @@
                     "error",
                     "total",
                     "done",
+                    "steps_not_run",
                     "queued_at",
                     "started_at",
                     "ended_at",
@@ -102167,6 +102216,12 @@
                       "minimum": 0,
                       "maximum": 9007199254740991
                     },
+                    "steps_not_run": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "Its steps that should have run and did not run, or not to their end (a cause other than not_needed): a run with one never ends done, it ends partial with \"N steps did not run: <the first one's why>\""
+                    },
                     "queued_at": {
                       "type": "string",
                       "format": "date-time",
@@ -102259,6 +102314,7 @@
                     "error",
                     "total",
                     "done",
+                    "steps_not_run",
                     "queued_at",
                     "started_at",
                     "ended_at",

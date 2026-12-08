@@ -713,8 +713,15 @@ func TestTheInvariantsCountBrokenRows(t *testing.T) {
 		('r5', 'scan', 'k', 'm', 't', 'manual', 'system', 'paused', NULL, NULL, 0, 0, ` + ts + `, ` + ts + `)`)
 	exec(`INSERT INTO core_run_step (run_id, seq, name, status, total, done) VALUES ('r4', 1, 's', 'queued', 4, 0)`)
 	exec(`INSERT INTO core_run (id, module, kind, lane, title, trigger, requested_by, status, slot, priority, queued_at, updated_at) VALUES
-		('r6', 'scan', 'k', 'n', 't', 'event', 'system', 'running', 1, 2, ` + ts + `, ` + ts + `)`)
+		('r6', 'scan', 'k', 'n', 't', 'event', 'system', 'running', 1, 2, ` + ts + `, ` + ts + `),
+		('r8', 'scan', 'k', 'o', 't', 'event', 'system', 'queued', NULL, 5, ` + ts + `, ` + ts + `)`)
+	exec(cols + `('r7', 'scan', 'k', 'm', 't', 'manual', 'system', 'done', NULL, ` + ts + `, 0, 0, ` + ts + `, ` + ts + `)`)
+	exec(`INSERT INTO core_run_step (run_id, seq, name, status, total, done, cause) VALUES ('r7', 1, 's', 'skipped', 0, 0, 'no_time'),
+		('r3', 1, 's', 'queued', 0, 0, NULL)`)
 	want := map[string]int{
+		"runs.done_ran_every_step":            1,
+		"runs.ended_steps_closed":             1,
+		"runs.known_priority_slot_and_cause":  1,
 		"runs.one_live_per_slot":              1,
 		"runs.person_slot_only_for_people":    1,
 		"runs.ended_have_ended_at":            1,

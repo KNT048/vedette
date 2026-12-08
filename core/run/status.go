@@ -42,6 +42,29 @@ func (s Status) Live() bool { return s == Running || s == Stopping }
 // Ended reports whether s is final: the run has an ended_at and never runs again unless it is resumed.
 func (s Status) Ended() bool { return s == Done || s == Partial || s == Failed || s == Stopped }
 
+// Cause is why a step did not run, or did not run to its end (core_run_step.cause, a closed vocabulary: web/src/lib/statusCodes.ts
+// STEP_CAUSES). Every cause but CauseNotNeeded is work that should have been done: a run with such a step never ends done.
+type Cause string
+
+// The causes.
+const (
+	CauseNotNeeded         Cause = "not_needed"         // nothing for it to do: its engine is off, nothing to check, a worker without the capability
+	CauseNoTime            Cause = "no_time"            // the time the run had ran out before it
+	CauseEngineUnavailable Cause = "engine_unavailable" // its engine could not run it (the scan worker is away, its image is still downloading)
+	CauseWaitedTooLong     Cause = "waited_too_long"    // it waited in its engine's queue past the safety net (QueueLimit)
+	CauseUpstreamNotRun    Cause = "upstream_not_run"   // a step it needs the results of did not run
+	CauseNotReached        Cause = "not_reached"        // the run ended before it
+)
+
+// Causes lists every cause.
+var Causes = []Cause{CauseNotNeeded, CauseNoTime, CauseEngineUnavailable, CauseWaitedTooLong, CauseUpstreamNotRun, CauseNotReached}
+
+// Valid reports whether c is one of Causes.
+func (c Cause) Valid() bool { return slices.Contains(Causes, c) }
+
+// noteNotReached is the note of a step a run ended before (CauseNotReached), when it had none.
+const noteNotReached = "Not reached: the run ended before this step."
+
 // Trigger is what started a run (core_run.trigger, a closed vocabulary).
 type Trigger string
 

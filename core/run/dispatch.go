@@ -5,8 +5,10 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"math"
 	"runtime/debug"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/knt048/vedette/core/store"
@@ -27,6 +29,9 @@ func (m *Manager) dispatchLoop() {
 			return
 		case <-tick.C:
 			m.reportOrphans(m.base, orphans)
+			if err := m.net(m.base); err != nil && m.base.Err() == nil {
+				m.cfg.Log.Error("runs: could not end the engine steps that waited too long", "error", err)
+			}
 			m.Kick()
 		case <-m.kick:
 			if err := m.dispatch(m.base); err != nil && m.base.Err() == nil {
@@ -34,6 +39,65 @@ func (m *Manager) dispatchLoop() {
 			}
 		}
 	}
+}
+
+// QueueLimit is the safety net of an engine's queue: a run queued this long in a lane registered with RegisterLane, as a step of a run
+// that is live, fails (net), so the run waiting for it goes on and reports the step as not run (CauseWaitedTooLong) rather than wait
+// for ever. A run on its own is never failed for waiting: it keeps its place until its turn comes.
+const QueueLimit = 4 * time.Hour
+
+// net fails the runs queued for QueueLimit or more in a registered lane whose parent is live ("Waited 4 hours for the nmap scanner").
+// A queued run's updated_at is when it entered the queue this time: nothing else writes a queued run (a resume queues it again and
+// writes it, so the time it waited before does not count).
+func (m *Manager) net(ctx context.Context) error {
+	m.mu.Lock()
+	lanes := make([]any, 0, len(m.lanes))
+	for name := range m.lanes {
+		lanes = append(lanes, name)
+	}
+	m.mu.Unlock()
+	if len(lanes) == 0 {
+		return nil
+	}
+	in := strings.TrimSuffix(strings.Repeat("?, ", len(lanes)), ", ")
+	cutoff := store.FormatTS(m.cfg.Clock().Add(-QueueLimit))
+	return m.cfg.DB.Write(ctx, func(tx *sql.Tx) error {
+		args := append([]any{string(Queued), cutoff, string(Running), string(Stopping)}, lanes...)
+		rows, err := tx.QueryContext(ctx, `SELECT r.id, r.lane FROM core_run r JOIN core_run p ON p.id = r.parent_id
+			WHERE r.status = ? AND r.updated_at <= ? AND p.status IN (?, ?) AND r.lane IN (`+in+`)`, args...)
+		if err != nil {
+			return err
+		}
+		type late struct{ id, lane string }
+		var ls []late
+		for rows.Next() {
+			var l late
+			if err := rows.Scan(&l.id, &l.lane); err != nil {
+				_ = rows.Close()
+				return err
+			}
+			ls = append(ls, l)
+		}
+		if err := rows.Err(); err != nil {
+			return err
+		}
+		now := m.now()
+		for _, l := range ls {
+			text := fmt.Sprintf("Waited %s for the %s scanner", durationWords(QueueLimit, math.Round), l.lane)
+			if _, err := tx.ExecContext(ctx, `UPDATE core_run SET status = ?, error = ?, ended_at = ?, updated_at = ? WHERE id = ? AND status = ?`,
+				string(Failed), text, now, now, l.id, string(Queued)); err != nil {
+				return fmt.Errorf("fail %s: %w", l.id, err)
+			}
+			if err := m.closeSteps(ctx, tx, l.id, Failed, now, noteNotReached); err != nil {
+				return err
+			}
+			if err := logTx(ctx, tx, l.id, now, Error, "Failed: "+text); err != nil {
+				return err
+			}
+			m.cfg.Log.WarnContext(ctx, "runs: an engine step waited too long in its queue", "run", l.id, "lane", l.lane)
+		}
+		return nil
+	})
 }
 
 // orphanAfter is how long a run's row may say running or stopping while this process executes nothing for it before it is reported.
@@ -442,8 +506,20 @@ func (m *Manager) finish(ctx context.Context, id string, res Result, runErr erro
 		if n, _ := up.RowsAffected(); n == 0 {
 			return nil // already recorded (a stop of a run this process did not execute)
 		}
-		if err := settleSteps(ctx, tx, id, st, now); err != nil {
+		if err := m.settleSteps(ctx, tx, id, st, now, noteNotReached); err != nil {
 			return err
+		}
+		if st == Done { // done is every step that should have run having run
+			n, first, err := notRun(ctx, tx, id)
+			if err != nil {
+				return err
+			}
+			if n > 0 {
+				st, errText = Partial, notRunText(n, first)
+				if _, err := tx.ExecContext(ctx, `UPDATE core_run SET status = ?, error = ? WHERE id = ?`, string(st), nullable(errText, 1000), id); err != nil {
+					return err
+				}
+			}
 		}
 		if st == Waiting && res.NotBegun {
 			if err := unstart(ctx, tx, id); err != nil {
@@ -468,14 +544,63 @@ func unstart(ctx context.Context, tx *sql.Tx, id string) error {
 	return err
 }
 
-// settleSteps gives the steps still running when the run leaves running the run's new state.
-func settleSteps(ctx context.Context, tx *sql.Tx, id string, st Status, now string) error {
+// settleSteps gives the steps still running when the run leaves running the run's new state, and once the run has ended closes the
+// steps no turn will come for (closeSteps, with note for those it never reached).
+func (m *Manager) settleSteps(ctx context.Context, tx *sql.Tx, id string, st Status, now, note string) error {
 	var ended any
 	if st.Ended() {
 		ended = now
 	}
-	_, err := tx.ExecContext(ctx, `UPDATE core_run_step SET status = ?, ended_at = ? WHERE run_id = ? AND status = ?`, string(st), ended, id, string(Running))
+	if _, err := tx.ExecContext(ctx, `UPDATE core_run_step SET status = ?, ended_at = ? WHERE run_id = ? AND status = ?`, string(st), ended, id, string(Running)); err != nil {
+		return err
+	}
+	if !st.Ended() {
+		return nil
+	}
+	return m.closeSteps(ctx, tx, id, st, now, note)
+}
+
+// closeSteps leaves no step of run id, which ended in st, waiting for a turn: a step whose work was all counted is done, any other is
+// skipped as not reached (CauseNotReached, with note when it had none). A stopped run whose kind goes on from its steps keeps them (a
+// person can resume it), and so does a stopped run of a kind this process does not know (as Recover leaves it).
+func (m *Manager) closeSteps(ctx context.Context, tx *sql.Tx, id string, st Status, now, note string) error {
+	if st == Stopped {
+		var module, kind string
+		if err := tx.QueryRowContext(ctx, `SELECT module, kind FROM core_run WHERE id = ?`, id).Scan(&module, &kind); err != nil {
+			return err
+		}
+		if k, ok := m.kind(module, kind); !ok || k.Resumable {
+			return nil
+		}
+	}
+	open := quoted(Queued, Waiting, Running, Stopping)
+	if _, err := tx.ExecContext(ctx, `UPDATE core_run_step SET status = ?, ended_at = ? WHERE run_id = ? AND status IN (`+open+`)
+		AND total > 0 AND done = total`, string(Done), now, id); err != nil {
+		return err
+	}
+	_, err := tx.ExecContext(ctx, `UPDATE core_run_step SET status = ?, cause = ?, note = COALESCE(note, ?), ended_at = ? WHERE run_id = ?
+		AND status IN (`+open+`)`, string(Skipped), string(CauseNotReached), nullable(note, 500), now, id)
 	return err
+}
+
+// notRun counts the steps of run id that should have run and did not (a cause other than CauseNotNeeded), with the note of the first.
+func notRun(ctx context.Context, tx *sql.Tx, id string) (n int, first string, err error) {
+	err = tx.QueryRowContext(ctx, `SELECT count(*), COALESCE((SELECT note FROM core_run_step WHERE run_id = ?1 AND cause IS NOT NULL AND cause <> ?2
+		AND note IS NOT NULL ORDER BY seq LIMIT 1), '') FROM core_run_step WHERE run_id = ?1 AND cause IS NOT NULL AND cause <> ?2`,
+		id, string(CauseNotNeeded)).Scan(&n, &first)
+	return n, first, err
+}
+
+// notRunText is the error of a run whose steps did not all run: "2 steps did not run: The scan worker is not connected".
+func notRunText(n int, first string) string {
+	s := "1 step did not run"
+	if n != 1 {
+		s = Number(n) + " steps did not run"
+	}
+	if first != "" {
+		s += ": " + first
+	}
+	return s
 }
 
 func levelOf(st Status) Level {

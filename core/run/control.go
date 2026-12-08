@@ -91,6 +91,9 @@ func (m *Manager) stopTx(ctx context.Context, tx *sql.Tx, id, reason, now string
 	if err != nil {
 		return false, err
 	}
+	if err := m.closeSteps(ctx, tx, id, Stopped, now, noteNotReached); err != nil {
+		return false, err
+	}
 	return false, logTx(ctx, tx, id, now, Warn, "Stopped: "+reason)
 }
 
@@ -277,7 +280,7 @@ func (m *Manager) Recover(ctx context.Context) error {
 			if err != nil {
 				return fmt.Errorf("run: recover %s: %w", l.id, err)
 			}
-			if err := settleSteps(ctx, tx, l.id, Stopped, now); err != nil {
+			if err := m.settleSteps(ctx, tx, l.id, Stopped, now, notReachedRestart); err != nil { // a kind that cannot go on closes its steps
 				return err
 			}
 			logReason := RestartReason
@@ -286,12 +289,6 @@ func (m *Manager) Recover(ctx context.Context) error {
 			}
 			if err := logTx(ctx, tx, l.id, now, Warn, "Stopped: "+logReason); err != nil {
 				return err
-			}
-			if k, ok := m.kind(l.module, l.kind); ok && !k.Resumable { // it cannot go on: no step waits for a turn it will never get
-				if _, err := tx.ExecContext(ctx, `UPDATE core_run_step SET status = ?, note = COALESCE(note, ?), ended_at = ? WHERE run_id = ? AND status IN (?, ?)`,
-					string(Skipped), notReachedRestart, now, l.id, string(Queued), string(Waiting)); err != nil {
-					return err
-				}
 			}
 			if l.st != Running {
 				continue

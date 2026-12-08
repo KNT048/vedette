@@ -30,12 +30,14 @@ type Run struct {
 	Error      *string  `json:"error"`
 	Total      int      `json:"total"`
 	Done       int      `json:"done"`
-	QueuedAt   string   `json:"queued_at"`
-	StartedAt  *string  `json:"started_at"`
-	EndedAt    *string  `json:"ended_at"`
-	UpdatedAt  string   `json:"updated_at"`
-	CanStop    bool     `json:"can_stop"`
-	CanResume  bool     `json:"can_resume"`
+	// StepsNotRun counts its steps that should have run and did not run, or not to their end (a cause other than not_needed).
+	StepsNotRun int     `json:"steps_not_run"`
+	QueuedAt    string  `json:"queued_at"`
+	StartedAt   *string `json:"started_at"`
+	EndedAt     *string `json:"ended_at"`
+	UpdatedAt   string  `json:"updated_at"`
+	CanStop     bool    `json:"can_stop"`
+	CanResume   bool    `json:"can_resume"`
 	// Summary is the run's state in one line of words, made by the box (summary.go): what it waits for, how far it got, why it
 	// stopped. Every page shows this line rather than building its own.
 	Summary string `json:"summary"`
@@ -58,12 +60,14 @@ type Ref struct {
 
 // Step is a step of a run.
 type Step struct {
-	Seq       int     `json:"seq"`
-	Name      string  `json:"name"`
-	Status    Status  `json:"status"`
-	Total     int     `json:"total"`
-	Done      int     `json:"done"`
-	Note      *string `json:"note"`
+	Seq    int     `json:"seq"`
+	Name   string  `json:"name"`
+	Status Status  `json:"status"`
+	Total  int     `json:"total"`
+	Done   int     `json:"done"`
+	Note   *string `json:"note"`
+	// Cause is why a skipped step did not run, or why an ended one did not do all its work; nil for a step that ran.
+	Cause     *Cause  `json:"cause"`
 	StartedAt *string `json:"started_at"`
 	EndedAt   *string `json:"ended_at"`
 }
@@ -125,6 +129,7 @@ const runCols = `r.id, r.module, r.kind, r.lane, r.title, r.trigger, r.trigger_n
 	(SELECT h.title` + blocker + `),
 	(NOT EXISTS (SELECT 1 FROM core_run_step s WHERE s.run_id = r.id)
 	 OR EXISTS (SELECT 1 FROM core_run_step s WHERE s.run_id = r.id AND s.status NOT IN ('done', 'skipped'))),
+	(SELECT count(*) FROM core_run_step s WHERE s.run_id = r.id AND s.cause IS NOT NULL AND s.cause <> '` + string(CauseNotNeeded) + `'),
 	CASE WHEN r.status IN ('running', 'stopping') THEN (SELECT l.ts FROM core_run_log l WHERE l.run_id = r.id
 		AND l.text IN ('` + LineStarted + `', '` + LineResumed + `') ORDER BY l.id DESC LIMIT 1) END`
 
@@ -151,7 +156,7 @@ func (m *Manager) scanBare(s scanner) (Run, error) {
 	var workLeft bool
 	err := s.Scan(&r.ID, &r.Module, &r.Kind, &r.Lane, &r.Title, &r.Trigger, &r.TriggerNote, &r.RequestedBy, &r.ScheduleID, &subKind,
 		&subID, &subLabel, &r.ParentID, &r.Status, &r.WaitingFor, &r.StopReason, &r.Error, &r.Total, &r.Done, &r.QueuedAt,
-		&r.StartedAt, &r.EndedAt, &r.UpdatedAt, &r.Priority, &r.Slot, &blockID, &blockTitle, &workLeft, &r.RunningSince)
+		&r.StartedAt, &r.EndedAt, &r.UpdatedAt, &r.Priority, &r.Slot, &blockID, &blockTitle, &workLeft, &r.StepsNotRun, &r.RunningSince)
 	if err != nil {
 		return Run{}, err
 	}
@@ -348,13 +353,13 @@ func (m *Manager) Get(ctx context.Context, id string) (Detail, error) {
 		return Detail{}, err
 	}
 	d := Detail{Run: r, Steps: []Step{}, Items: []ItemRow{}, Log: []LogLine{}}
-	rows, err := tx.QueryContext(ctx, `SELECT seq, name, status, total, done, note, started_at, ended_at FROM core_run_step WHERE run_id = ? ORDER BY seq`, id)
+	rows, err := tx.QueryContext(ctx, `SELECT seq, name, status, total, done, note, cause, started_at, ended_at FROM core_run_step WHERE run_id = ? ORDER BY seq`, id)
 	if err != nil {
 		return Detail{}, err
 	}
 	for rows.Next() {
 		var s Step
-		if err := rows.Scan(&s.Seq, &s.Name, &s.Status, &s.Total, &s.Done, &s.Note, &s.StartedAt, &s.EndedAt); err != nil {
+		if err := rows.Scan(&s.Seq, &s.Name, &s.Status, &s.Total, &s.Done, &s.Note, &s.Cause, &s.StartedAt, &s.EndedAt); err != nil {
 			_ = rows.Close()
 			return Detail{}, err
 		}

@@ -7,7 +7,7 @@ import { z } from 'zod'
 import { defineEndpoints } from '@/lib/contract'
 import { BEHAVIOUR_KINDS } from '@/lib/deviceTypes'
 import { JobProgress } from '@/lib/progress'
-import { RUN_STATUSES, STEP_STATUSES } from '@/lib/statusCodes'
+import { RUN_STATUSES, STEP_CAUSES, STEP_STATUSES } from '@/lib/statusCodes'
 
 const iso = z.iso.datetime()
 const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).describe('HH:MM')
@@ -175,6 +175,7 @@ export const Run = z.object({
   error: z.string().nullable().describe('What went wrong, with failed or partial'),
   total: z.number().int().min(0).describe('Units of work (addresses, devices, templates): the sum over its steps; 0 when it does not count them'),
   done: z.number().int().min(0),
+  steps_not_run: z.number().int().min(0).describe('Its steps that should have run and did not run, or not to their end (a cause other than not_needed): a run with one never ends done, it ends partial with "N steps did not run: <the first one\'s why>"'),
   queued_at: iso, started_at: iso.nullable().describe('The first start; null while it never ran'), ended_at: iso.nullable().describe('Set exactly when the state is final'), updated_at: iso,
   can_stop: z.boolean().describe('Queued, waiting or running, and the person asking may stop it (an operator)'),
   can_resume: z.boolean().describe('Waiting, or stopped with work left when its engine can go on from its steps, and the person asking may resume it (an operator; an administrator for a kind whose start is an administrator\'s, a LAN sweep)'),
@@ -182,10 +183,12 @@ export const Run = z.object({
   blocked_by: z.object({ id: z.string(), title: z.string() }).nullable().describe('With queued: the run that holds the lane it waits for; null otherwise'),
 })
 export const StepStatus = z.enum(STEP_STATUSES).describe('The run states, and skipped: the step did not run (its note says why: an engine turned off, nothing for it to check, or the run ended before it). A queued step waits for its turn')
+export const StepCause = z.enum(STEP_CAUSES).describe('Why a step did not run, or not to its end. not_needed: nothing for it to do (its engine is off, nothing to check); the others are work that should have run and make the run partial: no_time (the time of the run ran out), engine_unavailable (its engine could not run it: the scan worker is away, its image is still downloading), waited_too_long (it waited 4 hours in its engine\'s queue), upstream_not_run (a step it needs did not run), not_reached (the run ended before it)')
 export const RunStep = z.object({
   seq: z.number().int().min(1), name: z.string().describe('A phase or a range: "192.0.2.0/24", "identify services", "Find open ports (every TCP port)", "OpenVAS"'),
   status: StepStatus, total: z.number().int().min(0).describe('Units of work; an exposure scan counts each step as 1, so its run reads "3 of 8 steps"'), done: z.number().int().min(0),
   note: z.string().nullable().describe('While it runs, where it is ("finding open ports: 41%, about 9 minutes left", "1,240 of 3,600 template checks"); once it ended or was skipped, what it found or why'),
+  cause: StepCause.nullable().describe('With skipped, or an end other than done: why it did not run (to its end); null for a step that ran, and for steps recorded before causes'),
   started_at: iso.nullable(), ended_at: iso.nullable().describe('When it ended, or when it was skipped'),
 })
 export const RunItem = z.object({

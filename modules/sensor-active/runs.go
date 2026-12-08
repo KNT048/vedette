@@ -333,10 +333,14 @@ func (s *Service) doRun(ctx context.Context, spec run.Spec, work workFunc, start
 func (s *Service) doWork(ctx context.Context, spec run.Spec, fn func(ctx context.Context) error, result func(ctx context.Context, err error) run.Result,
 	startWithin time.Duration, busyReason string) error {
 	got := make(chan error, 1)
-	err := s.doRun(ctx, spec, func(ctx context.Context, _ *run.Exec) (run.Result, error) {
+	err := s.doRun(ctx, spec, func(ctx context.Context, x *run.Exec) (run.Result, error) {
 		err := fn(ctx)
 		got <- err
-		return result(ctx, err), nil
+		r := result(ctx, err)
+		if r.Status == "" || r.Status == run.Done {
+			s.endPlannedSteps(ctx, x) // its work is done: so are the steps it was planned with (core/run never counts an open step done)
+		}
+		return r, nil
 	}, startWithin, busyReason)
 	select {
 	case werr := <-got:
@@ -346,6 +350,22 @@ func (s *Service) doWork(ctx context.Context, spec run.Spec, fn func(ctx context
 			err = ErrStopped // stopped before it ran
 		}
 		return err
+	}
+}
+
+// endPlannedSteps records the steps of a run whose work ended done that are still open as done, their units as the work counted them
+// (an SNMP round counts the devices that answered).
+func (s *Service) endPlannedSteps(ctx context.Context, x *run.Exec) {
+	d, err := x.Run(ctx)
+	if err != nil {
+		s.runWrite(ctx, "read the steps", err)
+		return
+	}
+	for _, st := range d.Steps {
+		if st.Status.Ended() || st.Status == run.Skipped {
+			continue
+		}
+		s.stepEnd(ctx, x, st.Seq, run.Done, "")
 	}
 }
 

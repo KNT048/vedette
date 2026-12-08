@@ -200652,6 +200652,51 @@ func (o NilScanningGetRunsIDOKChildrenItemSubject) Or(d ScanningGetRunsIDOKChild
 	return d
 }
 
+// NewNilScanningGetRunsIDOKStepsItemCause returns new NilScanningGetRunsIDOKStepsItemCause with value set to v.
+func NewNilScanningGetRunsIDOKStepsItemCause(v ScanningGetRunsIDOKStepsItemCause) NilScanningGetRunsIDOKStepsItemCause {
+	return NilScanningGetRunsIDOKStepsItemCause{
+		Value: v,
+	}
+}
+
+// NilScanningGetRunsIDOKStepsItemCause is nullable ScanningGetRunsIDOKStepsItemCause.
+type NilScanningGetRunsIDOKStepsItemCause struct {
+	Value ScanningGetRunsIDOKStepsItemCause
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilScanningGetRunsIDOKStepsItemCause) SetTo(v ScanningGetRunsIDOKStepsItemCause) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilScanningGetRunsIDOKStepsItemCause) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilScanningGetRunsIDOKStepsItemCause) SetToNull() {
+	o.Null = true
+	var v ScanningGetRunsIDOKStepsItemCause
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilScanningGetRunsIDOKStepsItemCause) Get() (v ScanningGetRunsIDOKStepsItemCause, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilScanningGetRunsIDOKStepsItemCause) Or(d ScanningGetRunsIDOKStepsItemCause) ScanningGetRunsIDOKStepsItemCause {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewNilScanningGetRunsIDOKSubject returns new NilScanningGetRunsIDOKSubject with value set to v.
 func NewNilScanningGetRunsIDOKSubject(v ScanningGetRunsIDOKSubject) NilScanningGetRunsIDOKSubject {
 	return NilScanningGetRunsIDOKSubject{
@@ -273436,6 +273481,9 @@ type ScanningGetRunsIDOK struct {
 	Status ScanningGetRunsIDOKStatus `json:"status"`
 	// In order; a resumed run continues from the first that is not done.
 	Steps []ScanningGetRunsIDOKStepsItem `json:"steps"`
+	// Its steps that should have run and did not run, or not to their end (a cause other than not_needed):
+	// a run with one never ends done, it ends partial with "N steps did not run: <the first one's why>".
+	StepsNotRun int `json:"steps_not_run"`
 	// Why it stopped, e.g. "Stopped by ann@example.com", "Vedette restarted".
 	StopReason NilString `json:"stop_reason"`
 	// What the run is about; null for a run over several devices without one subject.
@@ -273567,6 +273615,11 @@ func (s *ScanningGetRunsIDOK) GetStatus() ScanningGetRunsIDOKStatus {
 // GetSteps returns the value of Steps.
 func (s *ScanningGetRunsIDOK) GetSteps() []ScanningGetRunsIDOKStepsItem {
 	return s.Steps
+}
+
+// GetStepsNotRun returns the value of StepsNotRun.
+func (s *ScanningGetRunsIDOK) GetStepsNotRun() int {
+	return s.StepsNotRun
 }
 
 // GetStopReason returns the value of StopReason.
@@ -273724,6 +273777,11 @@ func (s *ScanningGetRunsIDOK) SetSteps(val []ScanningGetRunsIDOKStepsItem) {
 	s.Steps = val
 }
 
+// SetStepsNotRun sets the value of StepsNotRun.
+func (s *ScanningGetRunsIDOK) SetStepsNotRun(val int) {
+	s.StepsNotRun = val
+}
+
 // SetStopReason sets the value of StopReason.
 func (s *ScanningGetRunsIDOK) SetStopReason(val NilString) {
 	s.StopReason = val
@@ -273833,6 +273891,9 @@ type ScanningGetRunsIDOKChildrenItem struct {
 	// partial: ended with part of the work done; failed; stopped: by a person, by its module turned off,
 	// or by a restart (stop_reason says which).
 	Status ScanningGetRunsIDOKChildrenItemStatus `json:"status"`
+	// Its steps that should have run and did not run, or not to their end (a cause other than not_needed):
+	// a run with one never ends done, it ends partial with "N steps did not run: <the first one's why>".
+	StepsNotRun int `json:"steps_not_run"`
 	// Why it stopped, e.g. "Stopped by ann@example.com", "Vedette restarted".
 	StopReason NilString `json:"stop_reason"`
 	// What the run is about; null for a run over several devices without one subject.
@@ -273939,6 +274000,11 @@ func (s *ScanningGetRunsIDOKChildrenItem) GetStartedAt() NilDateTime {
 // GetStatus returns the value of Status.
 func (s *ScanningGetRunsIDOKChildrenItem) GetStatus() ScanningGetRunsIDOKChildrenItemStatus {
 	return s.Status
+}
+
+// GetStepsNotRun returns the value of StepsNotRun.
+func (s *ScanningGetRunsIDOKChildrenItem) GetStepsNotRun() int {
+	return s.StepsNotRun
 }
 
 // GetStopReason returns the value of StopReason.
@@ -274069,6 +274135,11 @@ func (s *ScanningGetRunsIDOKChildrenItem) SetStartedAt(val NilDateTime) {
 // SetStatus sets the value of Status.
 func (s *ScanningGetRunsIDOKChildrenItem) SetStatus(val ScanningGetRunsIDOKChildrenItemStatus) {
 	s.Status = val
+}
+
+// SetStepsNotRun sets the value of StepsNotRun.
+func (s *ScanningGetRunsIDOKChildrenItem) SetStepsNotRun(val int) {
+	s.StepsNotRun = val
 }
 
 // SetStopReason sets the value of StopReason.
@@ -274561,7 +274632,10 @@ func (s *ScanningGetRunsIDOKStatus) UnmarshalText(data []byte) error {
 }
 
 type ScanningGetRunsIDOKStepsItem struct {
-	Done int `json:"done"`
+	// With skipped, or an end other than done: why it did not run (to its end); null for a step that ran,
+	// and for steps recorded before causes.
+	Cause NilScanningGetRunsIDOKStepsItemCause `json:"cause"`
+	Done  int                                  `json:"done"`
 	// When it ended, or when it was skipped.
 	EndedAt NilDateTime `json:"ended_at"`
 	// A phase or a range: "192.0.2.0/24", "identify services", "Find open ports (every TCP port)",
@@ -274577,6 +274651,11 @@ type ScanningGetRunsIDOKStepsItem struct {
 	Status ScanningGetRunsIDOKStepsItemStatus `json:"status"`
 	// Units of work; an exposure scan counts each step as 1, so its run reads "3 of 8 steps".
 	Total int `json:"total"`
+}
+
+// GetCause returns the value of Cause.
+func (s *ScanningGetRunsIDOKStepsItem) GetCause() NilScanningGetRunsIDOKStepsItemCause {
+	return s.Cause
 }
 
 // GetDone returns the value of Done.
@@ -274619,6 +274698,11 @@ func (s *ScanningGetRunsIDOKStepsItem) GetTotal() int {
 	return s.Total
 }
 
+// SetCause sets the value of Cause.
+func (s *ScanningGetRunsIDOKStepsItem) SetCause(val NilScanningGetRunsIDOKStepsItemCause) {
+	s.Cause = val
+}
+
 // SetDone sets the value of Done.
 func (s *ScanningGetRunsIDOKStepsItem) SetDone(val int) {
 	s.Done = val
@@ -274657,6 +274741,80 @@ func (s *ScanningGetRunsIDOKStepsItem) SetStatus(val ScanningGetRunsIDOKStepsIte
 // SetTotal sets the value of Total.
 func (s *ScanningGetRunsIDOKStepsItem) SetTotal(val int) {
 	s.Total = val
+}
+
+// Why a step did not run, or not to its end. not_needed: nothing for it to do (its engine is off,
+// nothing to check); the others are work that should have run and make the run partial: no_time (the
+// time of the run ran out), engine_unavailable (its engine could not run it: the scan worker is away,
+// its image is still downloading), waited_too_long (it waited 4 hours in its engine's queue),
+// upstream_not_run (a step it needs did not run), not_reached (the run ended before it).
+type ScanningGetRunsIDOKStepsItemCause string
+
+const (
+	ScanningGetRunsIDOKStepsItemCauseNotNeeded         ScanningGetRunsIDOKStepsItemCause = "not_needed"
+	ScanningGetRunsIDOKStepsItemCauseNoTime            ScanningGetRunsIDOKStepsItemCause = "no_time"
+	ScanningGetRunsIDOKStepsItemCauseEngineUnavailable ScanningGetRunsIDOKStepsItemCause = "engine_unavailable"
+	ScanningGetRunsIDOKStepsItemCauseWaitedTooLong     ScanningGetRunsIDOKStepsItemCause = "waited_too_long"
+	ScanningGetRunsIDOKStepsItemCauseUpstreamNotRun    ScanningGetRunsIDOKStepsItemCause = "upstream_not_run"
+	ScanningGetRunsIDOKStepsItemCauseNotReached        ScanningGetRunsIDOKStepsItemCause = "not_reached"
+)
+
+// AllValues returns all ScanningGetRunsIDOKStepsItemCause values.
+func (ScanningGetRunsIDOKStepsItemCause) AllValues() []ScanningGetRunsIDOKStepsItemCause {
+	return []ScanningGetRunsIDOKStepsItemCause{
+		ScanningGetRunsIDOKStepsItemCauseNotNeeded,
+		ScanningGetRunsIDOKStepsItemCauseNoTime,
+		ScanningGetRunsIDOKStepsItemCauseEngineUnavailable,
+		ScanningGetRunsIDOKStepsItemCauseWaitedTooLong,
+		ScanningGetRunsIDOKStepsItemCauseUpstreamNotRun,
+		ScanningGetRunsIDOKStepsItemCauseNotReached,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ScanningGetRunsIDOKStepsItemCause) MarshalText() ([]byte, error) {
+	switch s {
+	case ScanningGetRunsIDOKStepsItemCauseNotNeeded:
+		return []byte(s), nil
+	case ScanningGetRunsIDOKStepsItemCauseNoTime:
+		return []byte(s), nil
+	case ScanningGetRunsIDOKStepsItemCauseEngineUnavailable:
+		return []byte(s), nil
+	case ScanningGetRunsIDOKStepsItemCauseWaitedTooLong:
+		return []byte(s), nil
+	case ScanningGetRunsIDOKStepsItemCauseUpstreamNotRun:
+		return []byte(s), nil
+	case ScanningGetRunsIDOKStepsItemCauseNotReached:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ScanningGetRunsIDOKStepsItemCause) UnmarshalText(data []byte) error {
+	switch ScanningGetRunsIDOKStepsItemCause(data) {
+	case ScanningGetRunsIDOKStepsItemCauseNotNeeded:
+		*s = ScanningGetRunsIDOKStepsItemCauseNotNeeded
+		return nil
+	case ScanningGetRunsIDOKStepsItemCauseNoTime:
+		*s = ScanningGetRunsIDOKStepsItemCauseNoTime
+		return nil
+	case ScanningGetRunsIDOKStepsItemCauseEngineUnavailable:
+		*s = ScanningGetRunsIDOKStepsItemCauseEngineUnavailable
+		return nil
+	case ScanningGetRunsIDOKStepsItemCauseWaitedTooLong:
+		*s = ScanningGetRunsIDOKStepsItemCauseWaitedTooLong
+		return nil
+	case ScanningGetRunsIDOKStepsItemCauseUpstreamNotRun:
+		*s = ScanningGetRunsIDOKStepsItemCauseUpstreamNotRun
+		return nil
+	case ScanningGetRunsIDOKStepsItemCauseNotReached:
+		*s = ScanningGetRunsIDOKStepsItemCauseNotReached
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 // The run states, and skipped: the step did not run (its note says why: an engine turned off, nothing
@@ -274906,6 +275064,9 @@ type ScanningGetRunsOKItemsItem struct {
 	// partial: ended with part of the work done; failed; stopped: by a person, by its module turned off,
 	// or by a restart (stop_reason says which).
 	Status ScanningGetRunsOKItemsItemStatus `json:"status"`
+	// Its steps that should have run and did not run, or not to their end (a cause other than not_needed):
+	// a run with one never ends done, it ends partial with "N steps did not run: <the first one's why>".
+	StepsNotRun int `json:"steps_not_run"`
 	// Why it stopped, e.g. "Stopped by ann@example.com", "Vedette restarted".
 	StopReason NilString `json:"stop_reason"`
 	// What the run is about; null for a run over several devices without one subject.
@@ -275012,6 +275173,11 @@ func (s *ScanningGetRunsOKItemsItem) GetStartedAt() NilDateTime {
 // GetStatus returns the value of Status.
 func (s *ScanningGetRunsOKItemsItem) GetStatus() ScanningGetRunsOKItemsItemStatus {
 	return s.Status
+}
+
+// GetStepsNotRun returns the value of StepsNotRun.
+func (s *ScanningGetRunsOKItemsItem) GetStepsNotRun() int {
+	return s.StepsNotRun
 }
 
 // GetStopReason returns the value of StopReason.
@@ -275142,6 +275308,11 @@ func (s *ScanningGetRunsOKItemsItem) SetStartedAt(val NilDateTime) {
 // SetStatus sets the value of Status.
 func (s *ScanningGetRunsOKItemsItem) SetStatus(val ScanningGetRunsOKItemsItemStatus) {
 	s.Status = val
+}
+
+// SetStepsNotRun sets the value of StepsNotRun.
+func (s *ScanningGetRunsOKItemsItem) SetStepsNotRun(val int) {
+	s.StepsNotRun = val
 }
 
 // SetStopReason sets the value of StopReason.
@@ -279769,6 +279940,9 @@ type ScanningPostRunsIDResumeOK struct {
 	// partial: ended with part of the work done; failed; stopped: by a person, by its module turned off,
 	// or by a restart (stop_reason says which).
 	Status ScanningPostRunsIDResumeOKStatus `json:"status"`
+	// Its steps that should have run and did not run, or not to their end (a cause other than not_needed):
+	// a run with one never ends done, it ends partial with "N steps did not run: <the first one's why>".
+	StepsNotRun int `json:"steps_not_run"`
 	// Why it stopped, e.g. "Stopped by ann@example.com", "Vedette restarted".
 	StopReason NilString `json:"stop_reason"`
 	// What the run is about; null for a run over several devices without one subject.
@@ -279875,6 +280049,11 @@ func (s *ScanningPostRunsIDResumeOK) GetStartedAt() NilDateTime {
 // GetStatus returns the value of Status.
 func (s *ScanningPostRunsIDResumeOK) GetStatus() ScanningPostRunsIDResumeOKStatus {
 	return s.Status
+}
+
+// GetStepsNotRun returns the value of StepsNotRun.
+func (s *ScanningPostRunsIDResumeOK) GetStepsNotRun() int {
+	return s.StepsNotRun
 }
 
 // GetStopReason returns the value of StopReason.
@@ -280005,6 +280184,11 @@ func (s *ScanningPostRunsIDResumeOK) SetStartedAt(val NilDateTime) {
 // SetStatus sets the value of Status.
 func (s *ScanningPostRunsIDResumeOK) SetStatus(val ScanningPostRunsIDResumeOKStatus) {
 	s.Status = val
+}
+
+// SetStepsNotRun sets the value of StepsNotRun.
+func (s *ScanningPostRunsIDResumeOK) SetStepsNotRun(val int) {
+	s.StepsNotRun = val
 }
 
 // SetStopReason sets the value of StopReason.
@@ -280292,6 +280476,9 @@ type ScanningPostRunsIDStopOK struct {
 	// partial: ended with part of the work done; failed; stopped: by a person, by its module turned off,
 	// or by a restart (stop_reason says which).
 	Status ScanningPostRunsIDStopOKStatus `json:"status"`
+	// Its steps that should have run and did not run, or not to their end (a cause other than not_needed):
+	// a run with one never ends done, it ends partial with "N steps did not run: <the first one's why>".
+	StepsNotRun int `json:"steps_not_run"`
 	// Why it stopped, e.g. "Stopped by ann@example.com", "Vedette restarted".
 	StopReason NilString `json:"stop_reason"`
 	// What the run is about; null for a run over several devices without one subject.
@@ -280398,6 +280585,11 @@ func (s *ScanningPostRunsIDStopOK) GetStartedAt() NilDateTime {
 // GetStatus returns the value of Status.
 func (s *ScanningPostRunsIDStopOK) GetStatus() ScanningPostRunsIDStopOKStatus {
 	return s.Status
+}
+
+// GetStepsNotRun returns the value of StepsNotRun.
+func (s *ScanningPostRunsIDStopOK) GetStepsNotRun() int {
+	return s.StepsNotRun
 }
 
 // GetStopReason returns the value of StopReason.
@@ -280528,6 +280720,11 @@ func (s *ScanningPostRunsIDStopOK) SetStartedAt(val NilDateTime) {
 // SetStatus sets the value of Status.
 func (s *ScanningPostRunsIDStopOK) SetStatus(val ScanningPostRunsIDStopOKStatus) {
 	s.Status = val
+}
+
+// SetStepsNotRun sets the value of StepsNotRun.
+func (s *ScanningPostRunsIDStopOK) SetStepsNotRun(val int) {
+	s.StepsNotRun = val
 }
 
 // SetStopReason sets the value of StopReason.

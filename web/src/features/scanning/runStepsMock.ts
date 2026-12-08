@@ -15,7 +15,7 @@ const BOX = '198.51.100.2'
 
 /** A step from its start and end, in minutes ago; null start: it never started. */
 function step(seq: number, name: string, status: Step['status'], start: number | null, end: number | null, note: string | null, counted = true): Step {
-  return { seq, name, status, total: 1, done: counted && !['queued', 'running', 'waiting', 'stopping', 'stopped'].includes(status) ? 1 : 0, note,
+  return { seq, name, status, total: 1, done: counted && !['queued', 'running', 'waiting', 'stopping', 'stopped'].includes(status) ? 1 : 0, note, cause: null,
     started_at: start === null ? null : at(start), ended_at: end === null ? null : at(end) }
 }
 
@@ -40,7 +40,7 @@ function run(id: string, target: { id: string; label: string }, r: Pick<RunRow, 
   return {
     id, module: 'exposure', kind: 'exposure_scan', lane: 'exposure', title: `Scan of ${target.label}`, trigger: 'manual', trigger_note: null, requested_by: 'admin@example.com',
     schedule_id: null, subject: { kind: 'target', id: target.id, label: target.label }, parent_id: null, priority: 0, waiting_for: null, stop_reason: null, error: null,
-    total: r.steps.length, done, updated_at: r.ended_at ?? at(0), can_stop: false, can_resume: false, summary: '', blocked_by: null,
+    total: r.steps.length, done, steps_not_run: 0, updated_at: r.ended_at ?? at(0), can_stop: false, can_resume: false, summary: '', blocked_by: null,
     items: [], items_total: 0, log: logOf(r.steps), children: [], ...r,
   }
 }

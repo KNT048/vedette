@@ -23,7 +23,7 @@ import type {
 import { KINDS } from './types'
 import { cidrRange, hasHostBits, isPrivateCidr, LOCAL_RANGE_NAMES, normalizeRange, overlapping } from './validate'
 import { badUserName, declaredSoftwareOnly, nameOf, neverSeen } from './nameOf'
-import { deviceRisk } from '@/features/findings/mocks'
+import { deviceRisk, exploitedFindingsOf } from '@/features/findings/mocks'
 import { DEVICE_STATUSES } from '@/lib/statusCodes'
 import { actsAs, lookupType, TYPE_IDS } from '@/lib/deviceTypes'
 
@@ -1104,7 +1104,7 @@ export const handlers = [
       moves: { addresses: sides.reduce((n, x) => n + x.addresses.length, 0), software_new: (all as Asset[]).slice(1).reduce((n, f) => n + f.software.filter((s) => !into.software.some((t) => t.product === s.product && t.vendor === s.vendor)).length, 0),
         software_shared: (all as Asset[]).slice(1).reduce((n, f) => n + f.software.filter((s) => into.software.some((t) => t.product === s.product && t.vendor === s.vendor)).length, 0),
         readings: sides.reduce((n, x) => n + x.software, 0), open_ports: sides.reduce((n, x) => n + x.open_ports, 0), findings: sides.reduce((n, x) => n + x.findings, 0),
-        exploited: sides.reduce((n, x) => n + (x.risk?.code === 'exploited' ? x.risk.count : 0), 0) },
+        exploited: exploitedFindingsOf(sides.map((x) => x.id)) },
       refusal,
     } satisfies MergePreview)
   }),

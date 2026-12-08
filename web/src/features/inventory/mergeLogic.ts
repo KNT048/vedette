@@ -65,7 +65,7 @@ export function choiceFields(fields: ShownField[], picked: Partial<Record<MergeF
 /** An address in one word: its IP, else its MAC. */
 export const addressText = (a: Pick<DeviceAddress, 'ip' | 'mac'>) => a.ip ?? a.mac ?? ''
 
-/** The pieces of "What moves", the most urgent first, each only when there is one: exploited CVEs, findings, software lines, open
+/** The pieces of "What moves", the most urgent first, each only when there is one: exploited findings, findings, software lines, open
  *  ports, then the addresses by name (the first 3, then how many more). */
 export type MovePiece =
   | { key: 'exploited' | 'findings' | 'ports'; count: number }

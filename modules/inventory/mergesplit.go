@@ -417,7 +417,7 @@ func (s *Service) MergePreview(ctx context.Context, into string, from []string) 
 		out.Moves.OpenPorts += sd.OpenPorts
 		out.Moves.Findings += sd.Findings
 	}
-	if ec, ok := s.risk.(ExploitedCounter); ok && s.risk != nil {
+	if ec, ok := s.risk.(ExploitedCounter); ok {
 		if out.Moves.Exploited, err = ec.ExploitedFindings(ctx, from); err != nil {
 			return MergePreview{}, err
 		}

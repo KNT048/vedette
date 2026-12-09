@@ -373,7 +373,16 @@
     "lastOk": "Test at {{time}}: success. {{detail}}",
     "lastFail": "Test at {{time}}: failed. {{detail}}",
     "adminOnly": "Only admins can change this setting.",
-    "cefHint": "CEF: 7 header fields separated by |, then key=value pairs."
+    "cefHint": "CEF: 7 header fields separated by |, then key=value pairs.",
+    "groupOn": "Forwarding",
+    "groupOnLine": "Switch it on, then pick the format your SIEM reads.",
+    "groupDest": "Destination",
+    "groupDestLine": "Where the box sends each record.",
+    "groupDestLineJson": "The address that receives the POST, and the key that signs it.",
+    "groupEventsLine": "What the box copies to the SIEM.",
+    "groupSample": "Sample record",
+    "groupSampleLine": "One record as it leaves the box in this format.",
+    "unsaved": "Unsaved changes."
   },
   "titleNoLogs": "No log line received yet.",
   "boxCert": {

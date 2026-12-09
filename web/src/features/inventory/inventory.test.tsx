@@ -2103,7 +2103,7 @@ describe('inventory: English only', () => {
       ['/devices/setup?tab=sensor', () => screen.findByRole('region', { name: 'Sensor on this box' }, T)],
       ['/devices/setup?tab=snmp', () => screen.findByRole('tab', { name: /^(Engines|Advanced)$/, selected: true }, T)],
       ['/devices?add=snmp', () => screen.findByRole('dialog', { name: 'Add a device' }, T)],
-      ['/settings/declared-software', () => screen.findByRole('heading', { level: 2, name: 'Declared software' }, T)],
+      ['/settings/declared-software', () => screen.findByRole('heading', { level: 1, name: 'Declared software' }, T)],
       ['/devices/setup?tab=agents', () => screen.findByRole('table', { name: 'Enrollment tokens' }, T)],
     ]
     for (const [path, ready] of checks) {
@@ -2324,7 +2324,7 @@ describe('inventory: naming, versions, Software tab (S-INV-2)', () => {
     const user = userEvent.setup()
     asAdmin()
     renderApp('/settings/declared-software')
-    await screen.findByRole('heading', { level: 2, name: 'Declared software' }, T)
+    await screen.findByRole('heading', { level: 1, name: 'Declared software' }, T)
     await user.click(screen.getAllByRole('button', { name: 'Add software' })[0]!)
     const dlg = await screen.findByRole('dialog', { name: 'Add declared software' }, T)
     expect(within(dlg).queryByLabelText('IP address')).toBeNull()

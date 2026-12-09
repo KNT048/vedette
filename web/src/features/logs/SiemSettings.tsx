@@ -4,8 +4,8 @@ import { toast } from 'sonner'
 import { Send } from 'lucide-react'
 import { Notice, PageHeader } from '@/components/common/PageHeader'
 import { BusyNote } from '@/components/common/BusyNote'
-import { Card } from '@/components/common/Card'
 import { CodeBlock } from '@/components/common/CodeBlock'
+import { SaveBar, SettingsGroup, SettingsGroups } from '@/components/common/SettingsLayout'
 import { QueryState, RequireModule } from '@/components/common/States'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -77,54 +77,69 @@ function SiemForm({ cfg }: { cfg: SiemConfig }) {
   const toggleEvent = (ev: SiemEvent, on: boolean) => setEvents((l) => (on ? [...l, ev] : l.filter((x) => x !== ev)))
   const last = cfg.last_test
 
+  const dirty = enabled !== cfg.enabled || format !== cfg.format || host !== cfg.host || port !== String(cfg.port) || proto !== cfg.proto || url !== cfg.url
+    || secret !== '' || [...events].sort().join() !== [...cfg.events].sort().join()
+  const adminOnly = isAdmin ? undefined : t('siem.adminOnly')
+
+  // The settings template (as AI and Threat data): one group per question, title and line on the left, controls on the right; Save and
+  // Save and send test in the one save bar under the groups, which sticks to the bottom of the view while something changed.
   return (
-    <form onSubmit={onSave} className="grid max-w-2xl gap-5" noValidate>
+    <form onSubmit={onSave} className="grid gap-3" noValidate aria-label={t('common:shell.siem')}>
       {error ? <Notice tone="danger" role="alert" title={error} className="mb-0" /> : null}
       {stopped && !error ? <Notice tone="danger" role="status" title={t('siem.lostTitle')} className="mb-0">{t('siem.lostBody')}</Notice>
         : lost && !error ? <Notice tone="warn" role="status" title={t('siem.lostKeyTitle')} className="mb-0">{t('siem.lostKeyBody')}</Notice> : null}
-      <div className="flex items-center gap-3">
-        <Switch id="siem-enabled" checked={enabled} onCheckedChange={setEnabled} disabled={!isAdmin} />
-        <Label htmlFor="siem-enabled">{t('siem.enabled')}</Label>
-      </div>
-      <Segmented label={t('siem.format')} value={format} onChange={setFormat} options={(['syslog', 'cef', 'json'] as const).map((f) => ({ value: f, label: t(`siem.formats.${f}`) }))} />
-      <fieldset disabled={!isAdmin} className="grid gap-4 border-0 p-0">
-        {format === 'json' ? (
-          <>
-            <Field label={t('siem.url')} hint={t('siem.urlHint')} htmlFor="siem-url"><Input id="siem-url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://siem.acme.example/hooks/vedette" autoComplete="off" aria-describedby="siem-url-hint" /></Field>
-            <Field label={t('siem.secret')} hint={lost ? t('siem.secretLost') : cfg.secret_last4 ? t('siem.secretSaved', { last4: cfg.secret_last4 }) : t('siem.secretHint')} info={t('siem.secretHintInfo')} htmlFor="siem-secret">
-              <div className="flex gap-2">
-                <Input id="siem-secret" type="password" value={secret} onChange={(e) => setSecret(e.target.value)} autoComplete="new-password" aria-invalid={lost && !secret ? true : undefined} aria-describedby="siem-secret-hint" />
-                <Button onClick={() => setSecret(randomKey())}>{t('siem.generate')}</Button>
-              </div>
-            </Field>
-          </>
-        ) : (
-          <div className="grid gap-4 sm:grid-cols-[1fr_120px_120px]">
-            <Field label={t('siem.host')} hint={t('siem.hostHint')} htmlFor="siem-host"><Input id="siem-host" value={host} onChange={(e) => setHost(e.target.value)} autoComplete="off" aria-describedby="siem-host-hint" /></Field>
-            <Field label={t('siem.port')} htmlFor="siem-port"><Input id="siem-port" type="number" min={1} max={65535} value={port} onChange={(e) => setPort(e.target.value)} /></Field>
-            <Field label={t('siem.proto')} htmlFor="siem-proto"><Select id="siem-proto" value={proto} onChange={(e) => setProto(e.target.value as Proto)}>{(['udp', 'tcp', 'tls'] as const).map((p) => <option key={p} value={p}>{p.toUpperCase()}</option>)}</Select></Field>
+      <SettingsGroups label={t('common:shell.siem')}>
+        <SettingsGroup id="siem-forwarding" title={t('siem.groupOn')} description={t('siem.groupOnLine')}>
+          <div className="flex items-center gap-3">
+            <Switch id="siem-enabled" checked={enabled} onCheckedChange={setEnabled} disabled={!isAdmin} />
+            <Label htmlFor="siem-enabled">{t('siem.enabled')}</Label>
           </div>
-        )}
-        <div role="group" aria-labelledby="siem-events-label" className="grid gap-2">
-          <span id="siem-events-label" className="text-sm font-medium">{t('siem.events')}</span>
-          {SIEM_EVENTS.map((ev) => (
-            <div key={ev} className="flex flex-wrap items-center gap-x-2">
-              <Checkbox id={`siem-ev-${ev}`} checked={shown(ev) && events.includes(ev)} disabled={!shown(ev)} aria-describedby={shown(ev) ? undefined : 'siem-ev-honeypot-why'} onCheckedChange={(c) => toggleEvent(ev, c === true)} />
-              <Label htmlFor={`siem-ev-${ev}`} className={shown(ev) ? 'font-normal' : 'font-normal text-muted'}>{t(`siem.event.${ev}`)}</Label>
-              {shown(ev) ? null : <span id="siem-ev-honeypot-why" className="text-meta text-muted">{t('siem.noHoneypot')}</span>}
-            </div>
-          ))}
-        </div>
-      </fieldset>
-      <CodeBlock label={t('siem.sample')} code={siemSample(format)} />
-      <div className="flex flex-wrap items-center gap-2">
-        <Button type="submit" variant="primary" disabled={!isAdmin || testing} busy={save.isPending && !withTest} busyLabel={t('common:busy.saving')} title={isAdmin ? undefined : t('siem.adminOnly')}>{t('siem.save')}</Button>
-        <Button disabled={!isAdmin || (save.isPending && !withTest)} busy={testing} busyLabel={t('siem.testing')} title={isAdmin ? undefined : t('siem.adminOnly')}
+          <Segmented label={t('siem.format')} value={format} onChange={setFormat} options={(['syslog', 'cef', 'json'] as const).map((f) => ({ value: f, label: t(`siem.formats.${f}`) }))} />
+        </SettingsGroup>
+        <SettingsGroup id="siem-destination" title={t('siem.groupDest')} description={format === 'json' ? t('siem.groupDestLineJson') : t('siem.groupDestLine')}>
+          <fieldset disabled={!isAdmin} className="m-0 grid min-w-0 gap-4 border-0 p-0">
+            {format === 'json' ? (
+              <>
+                <Field label={t('siem.url')} hint={t('siem.urlHint')} htmlFor="siem-url"><Input id="siem-url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://siem.acme.example/hooks/vedette" autoComplete="off" aria-describedby="siem-url-hint" /></Field>
+                <Field label={t('siem.secret')} hint={lost ? t('siem.secretLost') : cfg.secret_last4 ? t('siem.secretSaved', { last4: cfg.secret_last4 }) : t('siem.secretHint')} info={t('siem.secretHintInfo')} htmlFor="siem-secret">
+                  <div className="flex gap-2">
+                    <Input id="siem-secret" type="password" value={secret} onChange={(e) => setSecret(e.target.value)} autoComplete="new-password" aria-invalid={lost && !secret ? true : undefined} aria-describedby="siem-secret-hint" />
+                    <Button onClick={() => setSecret(randomKey())}>{t('siem.generate')}</Button>
+                  </div>
+                </Field>
+              </>
+            ) : (
+              <div className="grid gap-4 sm:grid-cols-[1fr_120px_120px]">
+                <Field label={t('siem.host')} hint={t('siem.hostHint')} htmlFor="siem-host"><Input id="siem-host" value={host} onChange={(e) => setHost(e.target.value)} autoComplete="off" aria-describedby="siem-host-hint" /></Field>
+                <Field label={t('siem.port')} htmlFor="siem-port"><Input id="siem-port" type="number" min={1} max={65535} value={port} onChange={(e) => setPort(e.target.value)} /></Field>
+                <Field label={t('siem.proto')} htmlFor="siem-proto"><Select id="siem-proto" value={proto} onChange={(e) => setProto(e.target.value as Proto)}>{(['udp', 'tcp', 'tls'] as const).map((p) => <option key={p} value={p}>{p.toUpperCase()}</option>)}</Select></Field>
+              </div>
+            )}
+          </fieldset>
+        </SettingsGroup>
+        <SettingsGroup id="siem-events" title={t('siem.events')} description={t('siem.groupEventsLine')}>
+          <fieldset disabled={!isAdmin} aria-labelledby="siem-events-title" className="m-0 grid min-w-0 gap-2 border-0 p-0">
+            {SIEM_EVENTS.map((ev) => (
+              <div key={ev} className="flex flex-wrap items-center gap-x-2">
+                <Checkbox id={`siem-ev-${ev}`} checked={shown(ev) && events.includes(ev)} disabled={!shown(ev)} aria-describedby={shown(ev) ? undefined : 'siem-ev-honeypot-why'} onCheckedChange={(c) => toggleEvent(ev, c === true)} />
+                <Label htmlFor={`siem-ev-${ev}`} className={shown(ev) ? 'font-normal' : 'font-normal text-muted'}>{t(`siem.event.${ev}`)}</Label>
+                {shown(ev) ? null : <span id="siem-ev-honeypot-why" className="text-meta text-muted">{t('siem.noHoneypot')}</span>}
+              </div>
+            ))}
+          </fieldset>
+        </SettingsGroup>
+        <SettingsGroup id="siem-sample" title={t('siem.groupSample')} description={t('siem.groupSampleLine')}>
+          <CodeBlock label={t('siem.sample')} code={siemSample(format)} />
+        </SettingsGroup>
+      </SettingsGroups>
+      <SaveBar dirty={dirty} status={dirty ? t('siem.unsaved') : null} actions={<>
+        <Button disabled={!isAdmin || (save.isPending && !withTest)} busy={testing} busyLabel={t('siem.testing')} title={adminOnly}
           aria-describedby="siem-test-wait" onClick={(e) => onSave(e, true)}><Send />{t('siem.saveTest')}</Button>
-      </div>
+        <Button type="submit" variant="primary" disabled={!isAdmin || testing} busy={save.isPending && !withTest} busyLabel={t('common:busy.saving')} title={adminOnly}>{t('siem.save')}</Button>
+      </>} />
       {/* The test connects to the SIEM and waits for it, up to 30 s (siemTimeout × 3 on the box) */}
       <BusyNote id="siem-test-wait" busy={testing}>{t('siem.testWaiting')}</BusyNote>
-      {last ? <p role="status" className={last.ok ? 'text-sm text-ok' : 'text-sm text-danger'}>{t(last.ok ? 'siem.lastOk' : 'siem.lastFail', { time: fmtDateTime(last.at), detail: last.detail })}</p> : null}
+      {last ? <p role="status" className={last.ok ? 'px-4 text-sm text-ok' : 'px-4 text-sm text-danger'}>{t(last.ok ? 'siem.lastOk' : 'siem.lastFail', { time: fmtDateTime(last.at), detail: last.detail })}</p> : null}
     </form>
   )
 }
@@ -135,7 +150,7 @@ export default function SiemSettings() {
   return (
     <RequireModule module="logs">
       <PageHeader title={t('common:shell.siem')} meta={t('siem.description')} info={t('siem.descriptionInfo')} stories={['S-LOG-3']} />
-      <QueryState query={q}>{(cfg) => <Card className="max-w-2xl"><SiemForm cfg={cfg} /></Card>}</QueryState>
+      <QueryState query={q}>{(cfg) => <SiemForm cfg={cfg} />}</QueryState>
     </RequireModule>
   )
 }

@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { useOpenFindingsByAsset } from '@/features/findings/notRelevant'
 import { toast } from 'sonner'
 import { Pencil, Plus, Trash2 } from 'lucide-react'
-import { Section } from '@/components/common/PageHeader'
+import { PageHeader } from '@/components/common/PageHeader'
 import { DataTable, type ColumnDef } from '@/components/common/DataTable'
 import { EmptyState, ModuleOff, QueryState, RequireModule } from '@/components/common/States'
 import { Button } from '@/components/ui/button'
@@ -88,8 +88,10 @@ function Body() {
     } },
   ]
   return (
-    <Section id="declared-software" title={t('declaredPage.title')} description={t('declaredPage.description')} info={<><p>{t('declaredPage.info')}</p><p>{t('declaredPage.info2')}</p></>} stories={['S-INV-2']}
-      actions={<Button variant="primary" disabled={!can} title={needRole} onClick={() => setAdding(true)}><Plus />{t('declaredPage.add')}</Button>}>
+    // A settings page like Users: the page header holds the title (the settings menu word), its one line, the ⓘ and Add
+    <div id="declared-software">
+      <PageHeader title={t('common:shell.declared')} meta={t('declaredPage.description')} info={<><p>{t('declaredPage.info')}</p><p>{t('declaredPage.info2')}</p></>} stories={['S-INV-2']}
+        actions={<Button variant="primary" disabled={!can} title={needRole} onClick={() => setAdding(true)}><Plus />{t('declaredPage.add')}</Button>} />
       <QueryState query={q}>
         {() => (
           // none yet: the empty state under the list's search; Add stays in the section's header
@@ -116,7 +118,7 @@ function Body() {
       <AddDeviceDialog open={adding} onOpenChange={setAdding} declared />
       {editing?.sw ? <VersionDialog key={editing.d.id} sw={editing.sw} assetId={editing.d.id} onClose={() => setEditing(null)} /> : null}
       {removing ? <Remove key={removing.d.id} r={removing} onDone={() => setRemoving(null)} /> : null}
-    </Section>
+    </div>
   )
 }
 

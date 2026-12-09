@@ -1285,7 +1285,6 @@
     }
   },
   "declaredPage": {
-    "title": "Declared software",
     "description": "Products you run that are not tied to a device.",
     "info": "For example Microsoft Office, a cloud service or a branch firewall you cannot reach. They come from your answers to the weekly question, a CSV row with only a product, or Add here.",
     "info2": "Vedette matches each one against exploited vulnerabilities by its product, so they feed Findings like a device. Nothing scans them. To tie one to a machine, add the software on that device's page and remove it here.",

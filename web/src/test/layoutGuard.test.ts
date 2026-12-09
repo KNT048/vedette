@@ -247,6 +247,7 @@ const PAGE_TITLES: { entry: string; file: string; key: string }[] = [
   { entry: 'common:shell.lookup', file: 'features/feeds/LookupPage.tsx', key: 'common:shell.lookup' },
   { entry: 'common:shell.scans', file: 'features/scanning/ScanningPage.tsx', key: 'common:shell.scans' },
   { entry: 'common:shell.siem', file: 'features/logs/SiemSettings.tsx', key: 'common:shell.siem' },
+  { entry: 'common:shell.declared', file: 'features/inventory/DeclaredSoftwareSection.tsx', key: 'common:shell.declared' },
   { entry: 'common:shell.aiSettings', file: 'features/ai/AiSettings.tsx', key: 'common:shell.aiSettings' },
   { entry: 'common:shell.feedsSettings', file: 'features/feeds/FeedsSettings.tsx', key: 'common:shell.feedsSettings' },
   { entry: 'common:shell.diagnostics', file: 'features/findings/CoverageSection.tsx', key: 'common:shell.diagnostics' },
@@ -267,7 +268,6 @@ const PAGE_TITLES: { entry: string; file: string; key: string }[] = [
 /** Entries whose page keeps a heading of its own, with why. */
 const TITLE_EXEMPT: { entry: string; why: string }[] = [
   { entry: 'common:shell.home', why: 'the dashboard: its heading is the answer to "is anything I run being exploited?", not the word Home' },
-  { entry: 'common:shell.declared', why: 'a block of the device settings, drawn as a Section, not a page with its own header' },
 ]
 
 /** Files whose every DataTable has a count line (`summary`): the lists a person searches and filters. */

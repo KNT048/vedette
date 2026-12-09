@@ -151,7 +151,8 @@ function TrapIpRow({ d, smbNamed, admin, needAdmin, toggle, onEdit, onRemove }: 
       title={d.name} sub={<span className="font-mono tabular-nums">{d.ip}</span>} badges={<TrapStateDot state={d.state} />} off={!d.enabled}
       meta={[
         <>{look}<span aria-hidden>·</span>{services || t('trapIp.noServices')}{smbNamed ? <Tag>{t('trapIp.smbShare')}</Tag> : null}</>,
-        d.reason ? <span className={d.state === 'failed' || d.state === 'conflict' ? 'text-danger' : undefined}>{d.reason}</span>
+        // the box words a reason as a clause ("the host has not confirmed…"): shown on its own line, it starts as a sentence
+        d.reason ? <span className={d.state === 'failed' || d.state === 'conflict' ? 'text-danger' : undefined}>{d.reason.charAt(0).toUpperCase() + d.reason.slice(1)}</span>
           : d.last_hit_at ? <span title={fmtDateTime(d.last_hit_at)}>{t('trapIp.lastTouched', { when: fmtAgo(d.last_hit_at) })}</span> : null,
       ]}
       actions={<>

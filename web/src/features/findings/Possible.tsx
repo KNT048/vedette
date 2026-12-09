@@ -661,9 +661,11 @@ export function CheckPossible({ counts, device }: { counts: PossibleCounts; devi
     )
   }
   const n = counts.unchecked
+  // nothing left to check: no button for nothing (the status line says when the last check ran), as on each device's row
+  if (!n) return null
   const label = n > CHECK_MAX ? t('possible.check.someOf', { count: CHECK_MAX, total: n }) : t('possible.check.button', { count: n })
   return (
-    <Button ai size="sm" variant="primary" disabled={!n || !roles.operator} title={!n ? t('possible.check.nothing') : roles.needOperator ?? t('possible.check.how')}
+    <Button ai size="sm" variant="primary" disabled={!roles.operator} title={roles.needOperator ?? t('possible.check.how')}
       busy={start.isPending} busyLabel={t('common:busy.starting')}
       onClick={() => start.mutate({ device }, { onSuccess: () => toast.info(t('possible.check.started')), onError: (e) => toast.error(errMsg(e)) })}>
       {label}

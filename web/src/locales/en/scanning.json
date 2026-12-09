@@ -428,6 +428,7 @@
       "ahead_one": "Waiting for the scanner, {{count}} ahead",
       "ahead_other": "Waiting for the scanner, {{count}} ahead",
       "next": "Starts next",
+      "waitingFor": "Waiting for {{what}}",
       "etaWaiting": "should be done {{when}}"
     },
     "nextCheck": "Next check:",

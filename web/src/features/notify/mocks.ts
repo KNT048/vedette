@@ -168,7 +168,12 @@ export function openIncidents(): { open: number; urgent: number } {
 /** A saved secret is returned as a mark, never a character of it (as the box does). */
 const last4 = (v?: string) => (v ? '••••' : null)
 const shownUrl = (u?: string) => { try { const x = new URL(u ?? ''); return `${x.protocol}//${x.host}/…` } catch { return '' } }
-const pub = (c: StoredChannel): Channel => { const { secret, url, app_token, bot_token, approvals, approvers, secret_key: _k, refresh_token, ...r } = c; return { ...r, fields: c.type === 'webhook' && url ? { url: shownUrl(url) } : r.fields, secret_last4: last4(refresh_token || secret), approvals: approvals === true, approvers: approvers ?? [], approval_last4: { app_token: last4(app_token), bot_token: last4(bot_token) } } }
+/** The newest message the channel sent: the first row of it in the history (the box reads it the same way). */
+function lastDelivery(type: ChannelType): Channel['last_delivery'] {
+  const h = history().find((x) => x.channel === type)
+  return h ? { at: h.at, ok: h.ok, delayed: h.delayed } : null
+}
+const pub = (c: StoredChannel): Channel => { const { secret, url, app_token, bot_token, approvals, approvers, secret_key: _k, refresh_token, ...r } = c; return { ...r, fields: c.type === 'webhook' && url ? { url: shownUrl(url) } : r.fields, secret_last4: last4(refresh_token || secret), approvals: approvals === true, approvers: approvers ?? [], approval_last4: { app_token: last4(app_token), bot_token: last4(bot_token) }, last_delivery: lastDelivery(c.type) } }
 const HM = /^([01]\d|2[0-3]):[0-5]\d$/
 
 // Channel rules (checked 2026-11): Telegram Bot API (token <bot number>:<string>; chat_id a number, a group/supergroup channel starts with -100, a public channel @name);

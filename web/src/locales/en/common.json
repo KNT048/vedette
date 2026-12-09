@@ -101,7 +101,7 @@
     "false_positive": "False positive",
     "possible": "Maybe affected",
     "meaning": {
-      "under_attack": "Vedette saw an attack on this device in your network.",
+      "under_attack": "Vedette saw an attack on this device in your network. Isolate or patch it now.",
       "exploited": "Attackers use this in real attacks (CISA KEV, vendor and research reports). Patch now.",
       "public_exploit": "Working exploit code is published (for example on GitHub, Exploit-DB or Metasploit). No attacks are reported yet. Patch this week.",
       "critical_edge": "A critical vulnerability that needs no login, on a firewall, VPN, router or NAS: the devices attackers hit first. Patch now.",

@@ -31,7 +31,7 @@ func StatusName(layer int) string {
 func StatusMeaning(layer int) string {
 	switch layer {
 	case UrgencyUnderAttack:
-		return "Vedette saw an attack on this device in your network."
+		return "Vedette saw an attack on this device in your network. Isolate or patch it now."
 	case UrgencyExploited:
 		return "Attackers use this in real attacks (CISA KEV, vendor and research reports). Patch now."
 	case UrgencyPublicExploit:

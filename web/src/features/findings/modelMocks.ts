@@ -8,8 +8,9 @@ import { API, audit, body, currentUser, fail, guard } from '@/mocks/http'
 import { collection, newId, nowIso } from '@/mocks/db'
 import { dayOf } from '@/lib/format'
 import { assetsStore, isOn } from '@/mocks/stores'
+import { matchedVia } from '@/mocks/match'
 import { SAMPLE_SEVERITY, seedFindingRecords, seedQuestions, type FindingRecord, type QuestionRecord } from '@/mocks/seed/findings'
-import type { Asset } from '@/lib/types'
+import type { Asset, Finding } from '@/lib/types'
 import { displayName } from '@/features/inventory/nameOf'
 import { BOX_ID, isQuiet, metaStore, stateOf } from '@/features/inventory/mocks'
 import { openIncidents, sentSince } from '@/features/notify/mocks'
@@ -68,6 +69,27 @@ function expireAccepted() {
 export const unhandled = { state: 'open' as const, resolution: null, via: null, resolved_by: null, resolved_at: null, note: null, accepted_until: null, from_version: null, to_version: null }
 export const event = (actor: string, kind: FindingRecord['events'][number]['kind'], extra: Partial<FindingRecord['events'][number]> = {}) =>
   ({ ts: nowIso(), actor, kind, layer: null, resolution: null, via: null, note: null, ...extra })
+
+/** Findings the matcher just opened for a device (S-INV-2; findingsStore) become rows of the model, as on the box where both are one
+ *  table: every list shows them, and the finding page reads such a row like any other (the matcher's row only lends its evidence text).
+ *  The box's own device is left out: the sample's counts and the box notice are built on the matcher adding nothing there. */
+export function addMatched(found: Finding[]) {
+  const rows = found.flatMap((f) => {
+    const a = assetOf(f.asset_id)
+    const via = a && a.id !== BOX_ID ? matchedVia(a, f.cve) : null
+    if (!via) return []
+    const sw = via.software
+    return [{
+      id: newId('fv'), asset_id: f.asset_id, cve: f.cve, software: { id: sw.id, name: sw.display, version: sw.version },
+      verified: 'no', basis: sw.source === 'manual' ? 'statement' : 'device_version', verified_by: null, verified_at: null,
+      fix: { key: `${sw.vendor.toLowerCase()}:${sw.product.toLowerCase()}|unknown|`, kind: 'unknown', product: sw.display, version: null, ref: null, url: null },
+      ...unhandled, layer: 2, urgency_at: f.first_seen,
+      reasons: [{ layer: 2, source: 'cisa-kev', name: 'CISA KEV', date: via.added, url: 'https://www.cisa.gov/known-exploited-vulnerabilities-catalog', detail: null, due: null }],
+      internet: null, first_seen: f.first_seen, last_seen: f.last_seen, reopened: null, events: [event('system', 'created', { ts: f.first_seen })],
+    } satisfies FindingRecord]
+  })
+  if (rows.length) records.update((l) => [...rows, ...l])
+}
 
 /** The rows on devices that still exist (a removed device takes its findings with it). */
 function rows(): (FindingRecord & { asset: Asset })[] {

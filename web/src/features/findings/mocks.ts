@@ -272,7 +272,7 @@ function fromRecord(r: FindingRecord): Shown {
   // The sample keeps a findingsStore row for a few of the same device and CVE: with the same basis, its evidence (request, response) is the richer one.
   const twin = findingsStore.get().find((f) => f.asset_id === r.asset_id && f.cve === r.cve)
   const confirmed = r.verified !== 'no'
-  const basis: Finding['basis'] = r.basis === 'scan' || r.basis === 'person' ? r.basis : 'version'
+  const basis: Finding['basis'] = r.basis === 'scan' || r.basis === 'person' ? r.basis : r.basis === 'statement' ? 'product' : 'version'
   const handled = r.events.map((e) => ({ ts: e.ts, user: e.actor, action: e.kind === 'handled' ? (e.resolution ?? 'handled') : e.kind, ...(e.note ? { note: e.note } : {}) }))
   return {
     id: r.id, asset_id: r.asset_id, cve: r.cve,

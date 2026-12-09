@@ -140,8 +140,17 @@ function stepFirstLoad() {
   const next = DEFS.find((d) => d.id !== BYOK && c.builtin[d.id]?.enabled && c.builtin[d.id]?.status === 'never')
   if (!next) return
   lastStep = Date.now()
+  loadFeeds([next])
+}
+
+/** The pull of these built-in feeds finished now: they hold their records. */
+function loadFeeds(defs: typeof DEFS) {
   const now = nowIso()
-  config.update((x) => ({ ...x, builtin: { ...x.builtin, [next.id]: { ...x.builtin[next.id]!, last_fetch: now, last_success: now, records: next.records, status: 'ok', error: HELD[next.id] ?? null } } }))
+  config.update((x) => {
+    const builtin = { ...x.builtin }
+    for (const d of defs) builtin[d.id] = { ...x.builtin[d.id]!, last_fetch: now, last_success: now, records: d.records, status: 'ok', error: HELD[d.id] ?? null }
+    return { ...x, builtin }
+  })
 }
 
 /** As modules/feeds feedState for a mock that pulls at once: off, never pulled (queued), or the last pull's result. */
@@ -291,6 +300,8 @@ export const sourceHandlers = [
     const on = allFeeds(config.get()).filter((f) => f.enabled)
     const asked = on.filter((f) => f.status !== 'ok')
     const skipped = on.filter((f) => f.status === 'ok').map((f) => ({ id: f.id, name: f.name, reason: 'recent' as const, at: null }))
+    // This mock pulls at once: the built-in feeds that never loaded are loaded by the time the answer is back (as an ask on a quick box).
+    loadFeeds(DEFS.filter((d) => d.id !== BYOK && config.get().builtin[d.id]?.enabled && config.get().builtin[d.id]?.status === 'never'))
     audit('feeds.fetch_all', 'feeds', `${asked.length} asked, ${skipped.length} skipped`)
     return HttpResponse.json({ requested: asked.length, skipped }, { status: 202 })
   }),

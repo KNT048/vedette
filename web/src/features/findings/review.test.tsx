@@ -138,6 +138,32 @@ describe('AI suggestions', () => {
     expect(answered('CVE-2026-250201')).toBe(false) // another device's
   })
 
+  it('under another state a device never accepts suggestions it does not show: its button leads to them', async () => {
+    renderApp('/findings?tab=review&show=you')
+    const s = await review()
+    const rows = await within(s).findAllByTestId('device-row', {}, T)
+    for (const r of rows) expect(within(r).queryByRole('button', { name: /^Accept \d+ suggestions?$/ })).toBeNull()
+    const row = rows.find((r) => within(r).queryByRole('button', { name: /^See \d+ AI suggestions?$/ }))!
+    const name = within(row).getAllByRole('link')[0]!.textContent!
+    await userEvent.click(within(row).getByRole('button', { name: /^See \d+ AI suggestions?$/ }))
+    expect(await screen.findByRole('radio', { name: /^AI suggestions/, checked: true }, T)).toBeInTheDocument()
+    const now = (await within(s).findAllByTestId('device-row', {}, T)).find((r) => within(r).queryByRole('link', { name }))!
+    // the device is open on the suggestions the button now accepts
+    expect(within(now).getByRole('button', { name: /^Accept \d+ suggestions?$/ })).toBeInTheDocument()
+    expect(within(now).getAllByRole('button', { name: /^Open CVE-/ }).length).toBeGreaterThan(0)
+  })
+
+  it('the confirmation names what it accepts', async () => {
+    renderApp('/findings?tab=review&show=confirm')
+    const s = await review()
+    const rows = await within(s).findAllByTestId('device-row', {}, T)
+    const rt = rows.find((r) => within(r).queryByRole('link', { name: 'RT-BACKUP' }))!
+    await userEvent.click(within(rt).getByRole('button', { name: /^Accept \d+ suggestions?$/ }))
+    const dlg = await screen.findByRole('dialog', {}, T)
+    const list = within(dlg).getByRole('list', { name: 'What you accept' })
+    expect(within(list).getByText('CVE-2026-240102')).toBeInTheDocument()
+  })
+
   it('an exploited suggestion accepted on its own needs the extra tick: "I checked the evidence myself"', async () => {
     const s = await ready('CVE-2026-250218')
     await userEvent.click(within(rowOf(s, 'CVE-2026-250218')!).getByRole('button', { name: "Accept: CVE-2026-250218 doesn't affect PC-ACCOUNTS-01" }))

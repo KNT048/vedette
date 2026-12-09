@@ -730,3 +730,76 @@ func TestRetireDropsThePlaceOfASubscriberThatIsGone(t *testing.T) {
 		t.Fatal("the place of the retired subscriber is still stored")
 	}
 }
+
+// A commit wakes every subscriber, yet their reads of the log reuse the reader pool's idle connections: none is opened for the burst
+// and closed again (each such open parses the whole schema), and every subscriber still handles every event.
+func TestACommitOpensNoReaderConnectionBeyondTheIdleOnes(t *testing.T) {
+	t.Parallel()
+	e := newUnstarted(t)
+	const subscribers, commits = 20, 30
+	var handled [subscribers]atomic.Int64
+	for i := range subscribers {
+		s := events.Subscriber{Name: fmt.Sprintf("reader-%d", i), Events: []string{"core.module.enabled"}}
+		if i%2 == 0 {
+			s.Durable = true
+		} else {
+			s.ReconciledBy = events.AtStart
+		}
+		if i%5 == 0 {
+			s.Batch = func(_ context.Context, ds []events.Delivery) (int, error) {
+				handled[i].Add(int64(len(ds)))
+				return len(ds), nil
+			}
+		} else {
+			s.Handle = func(context.Context, events.Event) error {
+				handled[i].Add(1)
+				return nil
+			}
+		}
+		e.bus.Subscribe(s)
+	}
+	before := e.db.Reader().Stats().MaxIdleClosed
+	e.bus.Start() // every durable subscriber reads its stored place at once
+	e.idle()
+	for i := range commits {
+		if err := e.change(ev("core.module.enabled", fmt.Sprint(i))); err != nil {
+			t.Fatal(err)
+		}
+		e.idle()
+	}
+	if closed := e.db.Reader().Stats().MaxIdleClosed - before; closed != 0 {
+		t.Errorf("%d reader connections were opened beyond the idle ones and closed again", closed)
+	}
+	for i := range handled {
+		if n := handled[i].Load(); n != commits {
+			t.Errorf("reader-%d handled %d events, want %d", i, n, commits)
+		}
+	}
+}
+
+// A subscriber waiting for its turn to read the log ends when it is stopped: by its unsubscribe, or by the end of the bus.
+func TestASubscriberStoppedWhileWaitingForAReadEnds(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		e := newEnv(t)
+		release := events.HoldReads(e.bus)
+		defer release()
+		var calls atomic.Int64
+		nop := func(context.Context, events.Event) error { calls.Add(1); return nil }
+		unsubscribe := e.bus.Subscribe(events.Subscriber{Name: "durable", Events: []string{"core.module.enabled"}, Durable: true, Handle: nop})
+		e.bus.Subscribe(events.Subscriber{Name: "hint", Events: []string{"core.module.enabled"}, ReconciledBy: events.AtStart, Handle: nop})
+		if err := e.change(ev("core.module.enabled", "a")); err != nil {
+			t.Fatal(err)
+		}
+		synctest.Wait() // both wait for a turn: the durable one to read its stored place, the hint one to read a page
+		start := time.Now()
+		unsubscribe() // returns once its goroutine ended
+		e.bus.Stop()  // returns once every goroutine ended, or after stopWait on the bubble's clock
+		if took := time.Since(start); took != 0 {
+			t.Fatalf("stopping took %v: a subscriber kept waiting for its turn", took)
+		}
+		if n := calls.Load(); n != 0 {
+			t.Fatalf("%d handler calls while every read turn was taken", n)
+		}
+	})
+}

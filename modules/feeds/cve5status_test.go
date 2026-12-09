@@ -15,18 +15,20 @@ import (
 // is every defaultStatus word by who assigned the record. "unaffected" for the versions an entry does not list counts only from the
 // vendor's own CNA (ownCNA): a third party lists the releases it tested, and an entry that names no vendor does not say whose product
 // it is. An entry whose defaultStatus is affected states every version
-// affected, and the matcher reads it from version 0 (recordEvery); a version word alone ("all") without defaultStatus does not.
+// affected, and the matcher reads it from version 0 (recordEvery); a version word alone ("all") without defaultStatus does not. Beside
+// affected ranges that end at a version the ends speak instead (TestCVE5Status_DefaultAffectedBesideRangesThatEnd).
 func TestCVE5Status_DefaultStatusByAssigner(t *testing.T) {
 	t.Parallel()
 	ranged := `"versions":[{"version":"4.0.0","lessThan":"4.0.1","status":"affected","versionType":"semver"}]`
+	one := `"versions":[{"version":"4.0.0","status":"affected","versionType":"semver"}]`
 	for _, c := range []struct {
 		name, assigner, entry string
 		def                   string // the default_status the rows keep
 		vendorList            bool   // the product's list decides "not affected" too (matchRows' VendorList)
 		every                 bool   // the matcher reads the row as every version (from 0)
 	}{
-		{"affected, the vendor's CNA", "acme", `{"vendor":"Acme","product":"Box","defaultStatus":"affected",` + ranged + `}`, DefaultAffected, true, true},
-		{"affected, a third party", "VulnCheck", `{"vendor":"Acme","product":"Box","defaultStatus":"affected",` + ranged + `}`, DefaultAffected, true, true},
+		{"affected, the vendor's CNA", "acme", `{"vendor":"Acme","product":"Box","defaultStatus":"affected",` + one + `}`, DefaultAffected, true, true},
+		{"affected, a third party", "VulnCheck", `{"vendor":"Acme","product":"Box","defaultStatus":"affected",` + one + `}`, DefaultAffected, true, true},
 		{"unaffected, the vendor's CNA", "acme", `{"vendor":"Acme Inc.","product":"Box","defaultStatus":"unaffected",` + ranged + `}`, DefaultUnaffected, true, false},
 		{"unaffected, a third party", "VulnCheck", `{"vendor":"Acme","product":"Box","defaultStatus":"unaffected",` + ranged + `}`, DefaultUnknown, false, false},
 		{"unaffected, no vendor named", "acme", `{"vendor":"n/a","product":"Box","defaultStatus":"unaffected",` + ranged + `}`, DefaultUnknown, false, false},

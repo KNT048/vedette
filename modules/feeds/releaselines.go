@@ -218,7 +218,7 @@ type FixBound struct {
 // vendor or product name (fixAttributed: the record may spell the product its own way, in its CPE too). A product has no bound, so
 // the closing gate proves nothing for it, when any of its rows:
 //   - states no fix: an open end, a last affected release with no fix, an exact version, no version at all, a record entry that calls
-//     every version it does not list affected;
+//     every version it does not list affected (beside ranges that end at a version: its older-lines row, which ends included);
 //   - is one the generic comparison does not read: kept in the vendor's notation, lost by the record reader, a product with its own
 //     version scheme or a vendor whose versions findings compares with rules of its own (recordSkipped), limited to some models;
 //   - comes from a source that is not the vendor's: an ADP's, or a CNA's other than the product's own (VendorCNA);
@@ -378,7 +378,9 @@ func fixBoundsOf(rows []Range, times [2]string, stated map[string]map[string]tim
 
 // rowFix is the fix row r states and the update time of its source; ok is false when the row states no fix, is one the generic
 // comparison does not read, comes from a source that is not the vendor's, or its source's time is not known (FixBounds). A record row
-// of an entry whose unlisted versions are affected (defaultStatus "affected") states no fix for a line it does not list.
+// of an entry whose unlisted versions are affected (defaultStatus "affected") states no fix for a line it does not list. An entry with
+// defaultStatus "affected" beside ranges that end at a version is read as those ranges (endsAffected): its excluded ends are the
+// vendor's fixes, as NVD reads them; its older-lines row (belowStarts) ends included, so it states none.
 func rowFix(r Range, times [2]string) (fix string, at time.Time, ok bool) {
 	if !r.Generic() || r.Lost() || recordSkipped(r) || r.ModelLimited() || r.DefaultStatus == DefaultAffected {
 		return "", time.Time{}, false

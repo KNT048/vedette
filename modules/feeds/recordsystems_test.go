@@ -139,9 +139,13 @@ func TestRecordSystems_ADroppedEntryMakesTheProductAffectedOnly(t *testing.T) {
 		{"beside an entry that states every version unaffected", record(`{"vendor":"Acme","product":"Meeting App","platforms":["Windows"],` +
 			`"defaultStatus":"unaffected","versions":[{"version":"6.0","status":"unaffected"}]},` + ios), false},
 		{"beside another product's dropped entry", record(`{"vendor":"Acme","product":"Meeting SDK","versions":[{"version":"n/a","status":"affected"}]},` + ios), false},
-		{"beside an entry naming two products in its CPEs", record(`{"vendor":"Acme","product":"Meeting Suite","cpes":["cpe:2.3:a:acme:meeting_sdk:*:*:*:*:*:*:*:*",` +
+		// an entry's CPEs name the products it speaks of: two others leave the app's rows whole, one of them the app's makes them lost
+		{"beside an entry naming two other products in its CPEs", record(`{"vendor":"Acme","product":"Meeting Suite","cpes":["cpe:2.3:a:acme:meeting_sdk:*:*:*:*:*:*:*:*",` +
+			`"cpe:2.3:a:acme:meeting_server:*:*:*:*:*:*:*:*"],"versions":[{"version":"0","lessThan":"7.0.0","status":"affected"}]},` + ios), false},
+		{"beside an entry naming the app and another product in its CPEs", record(`{"vendor":"Acme","product":"Meeting Suite","cpes":["cpe:2.3:a:acme:meeting_app:*:*:*:*:*:*:*:*",` +
 			`"cpe:2.3:a:acme:meeting_server:*:*:*:*:*:*:*:*"],"versions":[{"version":"0","lessThan":"7.0.0","status":"affected"}]},` + ios), true},
-		{"an ADP's entry naming no vendor", adp(`{"vendor":"n/a","product":"Meeting App","versions":[{"version":"0","lessThan":"7.0.0","status":"affected"}]}`), true},
+		// a third party's entry naming no product the reader can tell is a statement of that third party's container only
+		{"an ADP's entry naming no vendor", adp(`{"vendor":"n/a","product":"Meeting App","versions":[{"version":"0","lessThan":"7.0.0","status":"affected"}]}`), false},
 		{"an ADP's dropped entry of the product", adp(`{"vendor":"Acme","product":"Meeting App","versions":[{"version":"unspecified","status":"affected"}]}`), true},
 		{"a dropped entry naming the product by its CPE", record(`{"vendor":"Acme","product":"Meeting App","platforms":["Windows"],` +
 			`"cpes":["cpe:2.3:a:acme:meeting_app:*:*:*:*:*:*:*:*"],"versions":[{"version":"unspecified","status":"affected"}]},` + ios), true},

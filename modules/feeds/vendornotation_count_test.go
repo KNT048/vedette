@@ -217,12 +217,13 @@ func auditNotations(t *testing.T) notationAudit {
 // Before the record notations were read (cverecord_notation.go): 115 refused products, 650 rows, 86 display-only; the 16 read
 // since are GitHub's comparators ("< 1.84.0", ">= 1.1.0, < 1.3.21") and Zyxel's ("<= 2.90(ABTQ.1)C0"). Since entries limited to
 // operating systems give rows per system (recordSystems), 8 more products are read by the generic comparison (99 refused before), all
-// 8 of them products that kept no row (17 before).
+// 8 of them products that kept no row (17 before). Since a start written as a wildcard of the end's own line is that line ("8.2.*"
+// before "8.2.31", wildcardLine), PHP's two records read by the generic comparison (91 refused, 633 rows, 70 display-only before).
 const (
-	notationRefused      = 91
-	notationRefusedRows  = 633
+	notationRefused      = 89
+	notationRefusedRows  = 625
 	notationSchemeRows   = 62
-	notationDisplayOnly  = 70
+	notationDisplayOnly  = 68
 	notationDropped      = 9
 	notationSkipVendors  = 0
 	notationSkipRows     = 139

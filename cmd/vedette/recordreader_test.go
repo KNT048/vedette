@@ -27,6 +27,8 @@ func TestRecordReader_EndToEnd(t *testing.T) {
 	php := `{"vendor":"PHP Group","product":"PHP","defaultStatus":"affected","versions":[` +
 		`{"version":"8.2.*","lessThan":"8.2.31","status":"affected","versionType":"semver"},` +
 		`{"version":"8.3.*","lessThan":"8.3.31","status":"affected","versionType":"semver"}]}`
+	lines := `{"vendor":"Acme","product":"Gateway","defaultStatus":"affected","versions":[` +
+		`{"version":"6.0","lessThan":"6.0.5","status":"affected","versionType":"semver"},{"version":"6.5","lessThan":"6.5.23","status":"affected","versionType":"semver"}]}`
 	flashCNA := `{"vendor":"n/a","product":"n/a","versions":[{"version":"n/a","status":"affected"}]}`
 	flashCISA := `{"providerMetadata":{"shortName":"CISA-ADP"},"affected":[{"vendor":"adobe","product":"flash_player",` +
 		`"cpes":["cpe:2.3:a:adobe:flash_player:*:*:*:*:*:*:*:*"],"defaultStatus":"unknown",` +
@@ -80,6 +82,34 @@ func TestRecordReader_EndToEnd(t *testing.T) {
 		{
 			name: "HPE AOS-CX CVE-2026-73768: inside a listed line", assigner: "hpe",
 			cna: hpe, vendor: "Hewlett Packard Enterprise (HPE)", product: "AOS-CX", version: "10.16.1040", want: "open",
+		},
+		{
+			name: "HPE AOS-CX CVE-2026-73768: between two listed lines, past the older one's last affected build", assigner: "hpe",
+			cna: hpe, vendor: "Hewlett Packard Enterprise (HPE)", product: "AOS-CX", version: "10.16.1060", want: "question",
+		},
+		{
+			name: "HPE AOS-CX CVE-2026-73768: past the newest line's last affected build", assigner: "hpe",
+			cna: hpe, vendor: "Hewlett Packard Enterprise (HPE)", product: "AOS-CX", version: "10.17.1025", want: "question",
+		},
+		{
+			name: "HPE AOS-CX CVE-2026-73768: a newer line than every listed one", assigner: "hpe",
+			cna: hpe, vendor: "Hewlett Packard Enterprise (HPE)", product: "AOS-CX", version: "10.19.0002", want: "question",
+		},
+		{
+			name: "two lines before their fixes, no NVD rows: above every line, the record states nothing", assigner: "VulnCheck",
+			cna: lines, vendor: "Acme", product: "Gateway", version: "7.0.1", want: "question",
+		},
+		{
+			name: "two lines before their fixes, no NVD rows: an older line", assigner: "VulnCheck",
+			cna: lines, vendor: "Acme", product: "Gateway", version: "5.4.0", want: "open",
+		},
+		{
+			name: "two lines before their fixes, no NVD rows: the lowest line's first release", assigner: "VulnCheck",
+			cna: lines, vendor: "Acme", product: "Gateway", version: "6.0", want: "open",
+		},
+		{
+			name: "two lines before their fixes, no NVD rows: inside the lowest line", assigner: "VulnCheck",
+			cna: lines, vendor: "Acme", product: "Gateway", version: "6.0.2", want: "open",
 		},
 		{
 			name: "Danfoss CVE-2026-127057: an end that names no version keeps every version affected", assigner: "VulnCheck",

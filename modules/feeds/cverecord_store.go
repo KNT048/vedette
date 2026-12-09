@@ -392,7 +392,8 @@ func callsAFixAffected(i int, rows []Range) bool {
 		if j == i || !sameRecordProduct(r, b) || !slices.Equal(r.Platforms, b.Platforms) || !b.Generic() {
 			continue
 		}
-		if b.EndExcl != "" && rangeHolds(r, b.EndExcl) || b.EndIncl != "" && b.EndIncl != b.StartIncl && rangeHolds(r, b.EndIncl) && endsAbove(r, b.EndIncl) {
+		// a row up to and including r's own start meets r there (an older-lines row, belowStarts): no fix inside r
+		if b.EndExcl != "" && rangeHolds(r, b.EndExcl) || b.EndIncl != "" && b.EndIncl != b.StartIncl && b.EndIncl != r.StartIncl && rangeHolds(r, b.EndIncl) && endsAbove(r, b.EndIncl) {
 			return true
 		}
 	}

@@ -107,6 +107,8 @@ func TestRecordRanges_ALostEntryMarksOnlyWhatItSpeaksOf(t *testing.T) {
 			map[string]bool{"meetingapp": true, "meetingserver": true}},
 		{"the CNA's placeholder: no statement", withADPs(ios+`,{"vendor":"n/a","product":"n/a","versions":[{"version":"n/a","status":"affected"}]}`, server),
 			map[string]bool{"meetingapp": false, "meetingserver": false}},
+		{"every version of a product the CNA does not name: a statement", withADPs(ios+`,{"vendor":"n/a","product":"n/a","defaultStatus":"affected"}`, server),
+			map[string]bool{"meetingapp": true, "meetingserver": true}},
 		{"a CPE 2.2 name with an encoded character is no name: a third party's entry, its own rows", withADPs(ios,
 			`{"vendor":"Acme","product":"Suite","cpes":["cpe:/a:acme:meeting%5fapp:7"],"versions":[{"version":"7","status":"affected"}]},`+sdk),
 			map[string]bool{"meetingapp": false, "meetingsdk": true}},
@@ -181,10 +183,10 @@ func TestCVE5Status_DefaultAffectedBesideRangesThatEnd(t *testing.T) {
 			[]span{{"", "6.5.23", "", DefaultUnknown}}},
 		{"HPE: each line to its last affected build, and the lines older than every listed one", "CVE-2026-73768", "hewlettpackardenterprisehpe", "aoscx",
 			[]span{{"10.18.0000", "10.18.0001", "", DefaultUnknown}, {"10.17.0000", "10.17.1021", "", DefaultUnknown}, {"10.16.0000", "10.16.1051", "", DefaultUnknown},
-				{"10.13.0000", "10.13.1180", "", DefaultUnknown}, {"10.10.0000", "10.10.1180", "", DefaultUnknown}, {"", "", "10.10.0000", DefaultUnknown}}},
+				{"10.13.0000", "10.13.1180", "", DefaultUnknown}, {"10.10.0000", "10.10.1180", "", DefaultUnknown}, {"", "10.10.0000", "", DefaultUnknown}}},
 		{"PHP: each line written as a wildcard to its fix, and the lines before", "CVE-2025-14179", "phpgroup", "php",
 			[]span{{"8.2", "", "8.2.31", DefaultUnknown}, {"8.3", "", "8.3.31", DefaultUnknown}, {"8.4", "", "8.4.21", DefaultUnknown}, {"8.5", "", "8.5.6", DefaultUnknown},
-				{"", "", "8.2", DefaultUnknown}}},
+				{"", "8.2", "", DefaultUnknown}}},
 		{"no NVD rows, before a fix", "CVE-2026-60105", "monstalimitedofnewzealand", "monstaftp", []span{{"", "", "2.14.5", DefaultUnknown}}},
 		{"no NVD rows, up to a last affected release", "CVE-2026-58455", "notifiarr", "dockwatch", []span{{"", "0.6.567", "", DefaultUnknown}}},
 		{"an end that names no version", "CVE-2026-127057", "danfoss", "aksm800", []span{{"", "", "", DefaultAffected}}},
@@ -202,7 +204,7 @@ func TestCVE5Status_DefaultAffectedBesideRangesThatEnd(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := spans(rec.Ranges); !sameSpans(got, []span{{"4.0.0", "", "4.0.1", DefaultUnknown}, {"", "", "4.0.0", DefaultUnknown}}) {
+	if got := spans(rec.Ranges); !sameSpans(got, []span{{"4.0.0", "", "4.0.1", DefaultUnknown}, {"", "4.0.0", "", DefaultUnknown}}) {
 		t.Errorf("one range from 4.0.0: %+v", got)
 	}
 	for _, r := range asRead(rec).Ranges {
@@ -211,10 +213,40 @@ func TestCVE5Status_DefaultAffectedBesideRangesThatEnd(t *testing.T) {
 			t.Errorf("a row of the range reads as every version: %+v %v", row, ok)
 		}
 	}
-	git := `{"vendor":"Acme","product":"Box","defaultStatus":"affected","versions":[{"version":"0","lessThan":"4.0.1","status":"affected","versionType":"semver"},` +
-		`{"version":"5d1a2b3","lessThan":"9f8e7d6","status":"affected","versionType":"git"}]}`
-	if rec, err := ParseCVERecord(record(git), "CVE-2026-1000"); err != nil || !sameSpans(spans(genericRows(rec.Ranges)), []span{{"", "", "", DefaultAffected}}) {
-		t.Errorf("beside a git range: %+v %v, want every version", rec.Ranges, err)
+	for name, entry := range map[string]string{
+		"beside a git range": `{"vendor":"Acme","product":"Box","defaultStatus":"affected","versions":[{"version":"0","lessThan":"4.0.1","status":"affected","versionType":"semver"},` +
+			`{"version":"5d1a2b3","lessThan":"9f8e7d6","status":"affected","versionType":"git"}]}`,
+		"beside all versions": `{"vendor":"Acme","product":"Box","defaultStatus":"affected","versions":[{"version":"0","lessThan":"4.0.1","status":"affected","versionType":"semver"},` +
+			`{"version":"all versions","status":"affected"}]}`,
+	} {
+		if rec, err := ParseCVERecord(record(entry), "CVE-2026-1000"); err != nil || !sameSpans(spans(genericRows(rec.Ranges)), []span{{"", "", "", DefaultAffected}}) {
+			t.Errorf("%s: %+v %v, want every version", name, rec.Ranges, err)
+		}
+	}
+
+	// the older-lines row ends included: no reader takes it for a fix. The exploited-list view of another product keeps every range
+	// (the row meets the lowest range at its start, it calls no fix inside it), and the vendor's excluded ends stay its fixes.
+	lines := `{"vendor":"Acme","product":"Box","defaultStatus":"affected","versions":[{"version":"6.0","lessThan":"6.0.5","status":"affected","versionType":"semver"},` +
+		`{"version":"6.5","lessThan":"6.5.23","status":"affected","versionType":"semver"}]}`
+	rec, err = ParseCVERecord(record(lines), "CVE-2026-1000")
+	if err != nil {
+		t.Fatal(err)
+	}
+	read := asRead(rec).Ranges
+	var starts []string
+	for _, row := range otherRecordRows(read, "Acme", "Box Suite") {
+		starts = append(starts, row.StartIncl+".."+row.EndExcl+row.EndIncl)
+	}
+	if !sameSpans(starts, []string{"6.0..6.0.5", "6.5..6.5.23", "..6.0"}) {
+		t.Errorf("the exploited-list view of another product: %v", starts)
+	}
+	times := [2]string{"2026-12-01T00:00:00.000Z", "2026-12-01T00:00:00.000Z"}
+	for _, r := range read {
+		r.VendorCNA = true
+		fix, _, ok := rowFix(r, times)
+		if want := r.EndExcl; ok != (want != "") || fix != want {
+			t.Errorf("row %s..%s%s: fix %q %v, want %q", r.StartIncl, r.EndExcl, r.EndIncl, fix, ok, want)
+		}
 	}
 }
 

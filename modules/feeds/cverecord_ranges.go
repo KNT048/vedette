@@ -139,10 +139,11 @@ func recordRanges(cve, assigner string, cna []cnaAffected, adps []rawContainer) 
 			if cnaDefault(a.DefaultStatus) == DefaultAffected && endsAffected(a) {
 				// "affected" for every version beside affected ranges that end at a version ("0" to "6.5.23", each line to its fix):
 				// the ends are the CNA's word on where the flaw stops, so a version past them is not stated affected; below the lowest
-				// start the CNA's "affected" stands (older lines). Only when the list reads whole as ranges: else every version, as before.
+				// start the CNA's "affected" stands (older lines). Only when the list reads whole as bounded ranges ("all versions" beside them says
+				// every version twice): else every version, as before.
 				b := a
 				b.DefaultStatus = DefaultUnknown
-				if got, _, ok := entryRows(b, reads); ok && len(got) > 0 {
+				if got, _, ok := entryRows(b, reads); ok && len(got) > 0 && !slices.ContainsFunc(got, unbounded) {
 					if rows, ok := belowStarts(got); ok {
 						a, below = b, rows
 					}
@@ -293,9 +294,14 @@ func endsAffected(a cnaAffected) bool {
 	return ends
 }
 
+// unbounded says row r has no bound at all: every version.
+func unbounded(r Range) bool {
+	return r.StartIncl == "" && r.StartExcl == "" && r.EndIncl == "" && r.EndExcl == ""
+}
+
 // belowStarts are the rows that keep a "defaultStatus: affected" entry's word below the lowest version its rows start at, one per
-// set of systems the rows name: "before" that start (or up to it, for a start that is excluded). None for rows of which one has no
-// start (the list already reaches the oldest version). ok is false when the starts cannot be ordered (the entry is then read as before).
+// set of systems the rows name: up to and including that start. None for rows of which one has no start (the list already reaches the
+// oldest version). ok is false when the starts cannot be ordered (the entry is then read as before).
 func belowStarts(rows []Range) (out []Range, ok bool) {
 	low := map[string]Range{}
 	var order []string
@@ -324,22 +330,21 @@ func belowStarts(rows []Range) (out []Range, ok bool) {
 		if open[k] {
 			continue
 		}
+		// up to and including the lowest start (that release is affected by the lowest range anyway): an excluded end would read
+		// as a fix (pastRecordFix, FixBounds), and a version above every listed line would be proved not affected
 		l := low[k]
-		b := Range{VersionType: l.VersionType, Platforms: l.Platforms, EndExcl: l.StartIncl}
-		if l.StartExcl != "" {
-			b.EndExcl, b.EndIncl = "", l.StartExcl
-		}
-		out = append(out, b)
+		out = append(out, Range{VersionType: l.VersionType, Platforms: l.Platforms, EndIncl: l.StartIncl + l.StartExcl})
 	}
 	return out, true
 }
 
-// placeholderEntry says entry a names no product and no version: vendor and product "n/a" (or none), no CPE, and every version a word
-// that is no version ("n/a", "unspecified") without a range. Records moved from the old CVE list carry one: it states nothing.
+// placeholderEntry says entry a names no product and no version: vendor and product "n/a" (or none), no CPE, versions that are all words
+// that name no version ("n/a", "unspecified") without a range, and no defaultStatus "affected". Records moved from the old CVE list carry
+// one: it states nothing.
 func placeholderEntry(a cnaAffected) bool {
 	k := RecordProductKey(a.Vendor, a.Product)
-	if !noVendor[k.Vendor] || !noVendor[k.Product] || len(a.CPEs) > 0 {
-		return false
+	if !noVendor[k.Vendor] || !noVendor[k.Product] || len(a.CPEs) > 0 || len(a.Versions) == 0 || cnaDefault(a.DefaultStatus) == DefaultAffected {
+		return false // "every version affected" of a product it does not name is a statement, as before
 	}
 	return !slices.ContainsFunc(a.Versions, func(v cnaVersion) bool {
 		return v.LessThan != nil || v.LessThanOrEqual != nil || len(v.Changes) > 0 || !saysNothing[strings.ToLower(strings.TrimSpace(v.Version))]
@@ -1051,7 +1056,11 @@ func entryVersions(a cnaAffected, reads func(start, end string, incl bool) bool)
 		case "affected":
 		case "unaffected":
 			unaffected++
-			if start := withoutProduct(strings.TrimSpace(v.Version), a); cnaVersionOK(start) && start != "0" {
+			start := withoutProduct(strings.TrimSpace(v.Version), a)
+			if line, ok := wildcardLine(start); ok {
+				start = line // "11.3.0.xxx" unaffected: that line, so a range around it is still seen as holed
+			}
+			if cnaVersionOK(start) && start != "0" {
 				fixed = append(fixed, start)
 				if v.LessThan == nil && v.LessThanOrEqual == nil {
 					lone = append(lone, start)

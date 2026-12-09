@@ -1,7 +1,7 @@
-// QA as a real user for the scan module (English-only UI), Settings > Scanning page (#850): IT operator watches and stops scans,
-// admin turns engines on and off and sets the shared safety block, director (viewer), clean install. Scan now sits where the person is:
-// Scan the LAN now is on the Network discovery card and the Devices list; Scan selected on the Devices list; Check this device now and
-// Run vulnerability checks now on the device page (slots of #849, filled by features/scanning).
+// QA as a real user for the scan module (English-only UI), the Scans page (#850): IT operator watches and stops scans,
+// admin turns engines on and off (Advanced) and sets the scan policy, director (viewer), clean install. Scan now sits where the person
+// is: Scan network now is the page's action and on the Devices list; Scan selected on the Devices list; Check this device now and the
+// safe check button under Last checks on the device page.
 // Run: pnpm exec playwright test -c playwright.qa.config.ts e2e/qa/scan.spec.ts
 import { expect, test, type Page } from '@playwright/test'
 import { collectErrors, expectAccessible, shot, turnOnModules, finishSetup } from '../helpers'
@@ -75,8 +75,8 @@ const KEY = '-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaC1rZXktdjEAAAAABG5vbm
 
 /** Start a LAN vulnerability check (Nuclei, POST /scans/runs) as its schedule or a KEV rescan would: its history, progress and Stop. */
 async function startChecks(page: Page, targets: string[]) {
-  await page.goto('/settings/scanning?tab=history') // the app (and its mock API) is up before the request
-  await expect(page.getByRole('heading', { level: 1, name: 'Scanning' })).toBeVisible()
+  await page.goto('/scans?tab=runs') // the app (and its mock API) is up before the request
+  await expect(page.getByRole('heading', { level: 1, name: 'Scans' })).toBeVisible()
   return page.evaluate(async (ids) => (await fetch('/api/v1/scans/runs', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ targets: ids }) })).status, targets)
 }
 const engine = (page: Page, name: RegExp) => page.getByRole('listitem', { name })
@@ -91,40 +91,42 @@ const no404 = (errors: string[], unexpected: () => string[]) => { expect(unexpec
 test.describe('scan: IT operator', () => {
   test.beforeEach(async ({ page }) => { await sample(page); await loginAs(page, 'u-op') })
 
-  test('Settings › Scanning: every engine by group, its memory and runs, Preview labels; the menu has no Vulnerability scans', async ({ page }) => {
+  test('Scans › Advanced: every engine by group, its memory and runs, Preview labels; the menu has no Vulnerability scans', async ({ page }) => {
     const errors = collectErrors(page)
     const nf = notFound(page)
-    await page.goto('/settings/scanning')
-    await expect(page.getByRole('heading', { level: 1, name: 'Scanning' })).toBeVisible()
+    await page.goto('/scans?tab=engines') // the engines are on Scans › Advanced
+    await expect(page.getByRole('heading', { level: 1, name: 'Scans' })).toBeVisible()
     for (const g of ['Discover', 'Identify', 'Check vulnerabilities', 'Traps']) await expect(page.getByRole('heading', { level: 2, name: g })).toBeVisible()
-    const nuclei = engine(page, /Vulnerability checks \(Nuclei\)/)
+    const nuclei = engine(page, /Safe checks \(Nuclei\)/)
     await expect(nuclei.getByText('Preview')).toBeVisible()
-    await expect(nuclei.getByText(/up to 1\.0 GB while on \(shared scan container\)/)).toBeVisible()
+    await expect(nuclei.getByText(/up to 1\.1 GB while on \(shared scan container\)/)).toBeVisible()
     await expect(nuclei.getByText(/devices checked/)).toBeVisible() // the last run, in words
     await expect(engine(page, /Service versions \(nmap\)/).getByText('Follows Network discovery (nmap)')).toBeVisible()
     await expect(nuclei.getByRole('switch')).toBeDisabled() // turning engines on or off is an administrator's
-    await expect(page.getByText('Only an administrator can turn engines on or off.')).toBeVisible()
+    await expect(page.getByText('Only an admin can turn engines on or off.')).toBeVisible()
     await expect(page.getByRole('link', { name: /Vulnerability scans/ })).toHaveCount(0)
-    await english(page, 'scanning')
+    await english(page, 'scans')
     expect(no404(errors, nf)).toEqual([])
   })
 
   test('old links land on their new place; ?tab= opens the tab; reload keeps it; an unknown tab falls back', async ({ page }) => {
     await page.goto('/scans')
-    await expect(page).toHaveURL(/\/settings\/scanning\?tab=engines$/)
-    await page.goto('/scans?tab=safety')
-    await expect(page.getByRole('tab', { name: 'Safety' })).toHaveAttribute('aria-selected', 'true')
-    await page.goto('/scans?target=a-web01') // an old link: the device page, with its buttons (slot device.actions)
-    await expect(page).toHaveURL(/\/devices\/a-web01$/)
-    await expect(page.getByRole('button', { name: 'Check this device now' })).toBeVisible()
-    await page.goto('/settings/scanning?tab=probes')
-    await expect(page.getByRole('tab', { name: 'Probe log' })).toHaveAttribute('aria-selected', 'true')
+    await expect(page.getByRole('tab', { name: 'Overview' })).toHaveAttribute('aria-selected', 'true')
+    await page.goto('/scans?tab=safety') // Safety became Scan policy
+    await expect(page).toHaveURL(/\/scans\?tab=policy$/)
+    await expect(page.getByRole('tab', { name: 'Scan policy' })).toHaveAttribute('aria-selected', 'true')
+    await page.goto('/scans?target=a-web01') // an old link: the device page, with its check buttons
+    await expect(page).toHaveURL(/\/devices\/a-web01\?tab=checks$/)
+    await expect(page.getByRole('button', { name: 'Check this device now', exact: true })).toBeVisible()
+    await page.goto('/settings/scanning?tab=probes') // the old Settings page lands on Scans; the probe log is a part of Advanced
+    await expect(page).toHaveURL(/\/scans\?tab=engines#probes$/)
+    await expect(page.getByRole('tab', { name: 'Advanced' })).toHaveAttribute('aria-selected', 'true')
     await page.reload()
-    await expect(page.getByRole('tab', { name: 'Probe log' })).toHaveAttribute('aria-selected', 'true')
-    await page.getByRole('tab', { name: 'History' }).click()
-    await expect(page).toHaveURL(/tab=history/)
-    await page.goto('/settings/scanning?tab=nonsense')
-    await expect(page.getByRole('tab', { name: 'Engines' })).toHaveAttribute('aria-selected', 'true')
+    await expect(page.getByRole('tab', { name: 'Advanced' })).toHaveAttribute('aria-selected', 'true')
+    await page.getByRole('tab', { name: 'Runs' }).click()
+    await expect(page).toHaveURL(/tab=runs/)
+    await page.goto('/scans?tab=nonsense')
+    await expect(page.getByRole('tab', { name: 'Overview' })).toHaveAttribute('aria-selected', 'true')
   })
 
   test('the Devices list: "Scan selected" checks the ticked devices and shows the run; the device page has "Check this device now" and the vulnerability check named by its count', async ({ page }) => {
@@ -133,80 +135,95 @@ test.describe('scan: IT operator', () => {
     await page.getByRole('checkbox', { name: 'Select FW-HQ' }).click()
     await page.getByRole('checkbox', { name: 'Select WEB01' }).click()
     await page.getByRole('button', { name: 'Scan selected (2)' }).click()
-    await expect(page.getByText('Check 2 devices')).toBeVisible()
+    await expect(page.getByText('Check 2 devices', { exact: true })).toBeVisible()
     await expect(page.getByRole('progressbar').first()).toBeVisible()
-    await page.goto('/devices/a-nas02') // a device with a finding a vulnerability check can run on
-    await expect(page.getByRole('button', { name: 'Check this device now' })).toBeDisabled() // one nmap run at a time
-    await expect(page.getByText('Another scan is running.')).toBeVisible()
+    await page.goto('/devices/a-nas02?tab=checks') // a device with a finding a vulnerability check can run on
+    await expect(page.getByRole('button', { name: 'Check this device now', exact: true })).toBeEnabled() // one nmap run at a time: this check waits its turn
+    await expect(page.getByTestId('forecast-line').first()).toContainText(/^Queued behind “Check 2 devices”; it starts in about \d+ minutes?$/)
     await page.getByRole('button', { name: /^Check \d+ (suspected|confirmed) findings?/ }).click()
     await expect(page.getByRole('link', { name: 'Open the run' }).first()).toBeVisible()
   })
 
-  test('a vulnerability check to the end: progress on the Nuclei card and in History, the shell indicator, per-device results, link to the finding', async ({ page }) => {
+  test('a vulnerability check to the end: progress on the Safe checks card, the shell indicator, per-device results on the run page', async ({ page }) => {
     expect(await startChecks(page, ['a-nas02'])).toBe(201) // fragile: only a person's own pick scans it
-    await page.goto('/settings/scanning')
-    const nuclei = engine(page, /Vulnerability checks \(Nuclei\)/)
+    await page.goto('/scans?tab=engines')
+    const nuclei = engine(page, /Safe checks \(Nuclei\)/)
     await expect(nuclei.getByText('Running', { exact: true })).toBeVisible()
     await expect(nuclei.getByRole('progressbar').first()).toBeVisible()
-    await expect(page.getByRole('link', { name: '1 scan running' }).first()).toHaveAttribute('href', /\/settings\/scanning\?tab=history&run=/)
-    await page.getByRole('tab', { name: 'History' }).click()
-    await expect(page.getByRole('heading', { level: 2, name: 'Device 1 of 1' })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Stop now' })).toBeVisible()
-    await expect(page.getByText(/^Last scan .*: 1 devices? checked/)).toBeVisible({ timeout: 40_000 }) // the dev mock scans a device in 15 s, read every 5 s (#830)
-    await page.getByRole('button', { name: /View results of the scan/ }).first().click()
-    const dlg = page.getByRole('dialog')
-    await expect(dlg.getByText('CVE-2022-27593: the scan template matches')).toBeVisible()
-    await expect(dlg.getByRole('link', { name: 'Open finding' }).first()).toHaveAttribute('href', /\/findings\/f-/)
-    await page.keyboard.press('Escape')
-    await expect(dlg).toHaveCount(0)
-    await page.getByRole('tab', { name: 'Probe log' }).click()
+    await expect(page.getByRole('link', { name: '1 scan running' }).first()).toBeVisible()
+    await nuclei.getByRole('link', { name: 'Open the run' }).first().click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Vulnerability checks of 1 device' })).toBeVisible()
+    await expect(page.getByRole('progressbar', { name: /^Progress of / })).toBeVisible()
+    await expect(page.getByText('Done: 1 of 1 devices')).toBeVisible({ timeout: 40_000 }) // the dev mock scans a device in 15 s, read every 5 s (#830)
+    const dev = page.getByRole('region', { name: '1 device or address' })
+    await expect(dev.getByRole('listitem')).toContainText(/CVE-2022-27593: the scan template matches/)
+    await expect(dev.getByRole('link', { name: 'NAS-PHOTOS' })).toHaveAttribute('href', '/devices/a-nas02')
+    await page.goto('/scans?tab=engines#probes')
     await expect(page.getByText(/\d+ lines now/)).toBeVisible()
   })
 
-  test('"Stop now": Stopping then Stopped within 5 seconds, unscanned devices untouched, one scan at a time', async ({ page }) => {
-    expect(await startChecks(page, ['a-web01', 'a-srvad'])).toBe(201)
-    expect(await startChecks(page, ['a-nas02'])).toBe(409) // one scan at a time on the box
-    await page.goto('/settings/scanning?tab=history')
-    await expect(page.getByRole('button', { name: 'Stop now' })).toBeVisible()
-    await page.waitForTimeout(2500) // let the first device start, so "untouched" is about the second one
+  /** Stop the running check from the Safe checks card: the card asks first, then stops. */
+  async function stopFromCard(page: Page) {
+    await engine(page, /Safe checks \(Nuclei\)/).getByRole('button', { name: 'Stop now' }).first().click() // the running one comes first, a queued one after it
+    await page.getByRole('dialog', { name: 'Stop this scan now?' }).getByRole('button', { name: 'Stop the scan' }).click()
+  }
+
+  test('a second check waits its turn behind the running one and says so', async ({ page }) => {
+    expect(await startChecks(page, ['a-web01', 'a-nas02'])).toBe(201)
+    expect(await startChecks(page, ['a-nas02'])).toBe(201) // one scan at a time on the box: the second one is queued, not refused
+    await page.goto('/scans?tab=runs')
+    await expect(page.getByRole('table', { name: 'Runs of every engine' }).getByText(/^Queued behind /).first()).toBeVisible()
+  })
+
+  test('"Stop now": the box stops within 5 seconds, devices not reached are untouched', async ({ page }) => {
+    expect(await startChecks(page, ['a-web01', 'a-nas02'])).toBe(201)
+    await page.goto('/scans?tab=engines')
+    const nuclei = engine(page, /Safe checks \(Nuclei\)/)
+    await expect(nuclei.getByRole('progressbar').first()).toBeVisible() // the first device has started, so "untouched" is about the second one
+    const states = () => page.evaluate(async () => ((await (await fetch('/api/v1/scans/runs')).json()).items as { status: string }[]).map((r) => r.status))
+    expect(await states()).toContain('running')
+    await stopFromCard(page)
     const t0 = Date.now()
-    await page.getByRole('button', { name: 'Stop now' }).click()
-    await expect(page.getByText(/^Last scan was stopped/)).toBeVisible({ timeout: 5000 })
+    await expect.poll(states, { timeout: 5000, message: 'the box stops the scan within 5 seconds' }).not.toContain('running')
     expect(Date.now() - t0, 'stopping must finish in 5 seconds or less').toBeLessThanOrEqual(5000)
+    await expect(nuclei.getByText(/, stopped\.$/)).toBeVisible({ timeout: 10_000 }) // the card reads the box every 5 seconds; its Last run line ends with the word stopped
+    await page.goto('/scans?tab=runs')
+    await page.getByRole('table', { name: 'Runs of every engine' }).getByRole('row').filter({ has: page.getByText('Stopped', { exact: true }) }).first().getByRole('link').first().click()
     await expect(page.getByText(/You pressed Stop now/).first()).toBeVisible()
     await page.reload()
-    await expect(page.getByText(/^Last scan was stopped/)).toBeVisible()
-    await page.getByRole('button', { name: /View results of the scan/ }).first().click()
-    await expect(page.getByRole('dialog').getByText(/This device was not touched/).first()).toBeVisible()
+    await expect(page.getByText(/You pressed Stop now/).first()).toBeVisible()
+    await expect(page.getByText(/This device was not touched/).first()).toBeVisible()
   })
 
   test('reload in the middle of a scan still shows progress and Stop now', async ({ page }) => {
-    expect(await startChecks(page, ['a-web01', 'a-srvad'])).toBe(201)
-    await page.goto('/settings/scanning?tab=history')
-    await expect(page.getByRole('button', { name: 'Stop now' })).toBeVisible()
+    expect(await startChecks(page, ['a-web01', 'a-nas02'])).toBe(201)
+    await page.goto('/scans?tab=engines')
+    const nuclei = engine(page, /Safe checks \(Nuclei\)/)
+    await expect(nuclei.getByRole('button', { name: 'Stop now' })).toBeVisible()
     await page.reload()
-    await expect(page.getByRole('button', { name: 'Stop now' })).toBeVisible()
-    await page.getByRole('button', { name: 'Stop now' }).click()
-    await expect(page.getByText(/^Last scan was stopped/)).toBeVisible({ timeout: 6000 })
+    await expect(nuclei.getByRole('progressbar').first()).toBeVisible()
+    await stopFromCard(page)
+    await expect(nuclei.getByText(/, stopped\.$/)).toBeVisible({ timeout: 6000 })
   })
 
   test('probe log: filter, CSV download; the auto rescan switch is admin only', async ({ page }) => {
-    await page.goto('/settings/scanning?tab=probes') // the old link lands on Scans › Advanced, its probe log
+    await page.goto('/scans?tab=engines#probes') // the probe log is a part of Scans › Advanced
     const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download CSV' }).click()])
     expect(dl.suggestedFilename()).toBe('vedette-probe-log.csv')
     await page.getByLabel('Filter by target, check, result', { exact: true }).fill('nothing-matches-this')
     await expect(page.getByText('No request matches.').first()).toBeVisible()
-    await page.goto('/settings/scanning?tab=engines#nuclei')
+    await page.goto('/scans?tab=engines#nuclei')
     await expect(page.getByRole('switch', { name: /Check again automatically when a new KEV/ })).toBeDisabled()
     await expect(page.getByText(/Requires Admin role/).first()).toBeVisible()
   })
 
-  test('keyboard: the results dialog returns focus to its button on close', async ({ page }) => {
-    await page.goto('/settings/scanning?tab=history')
-    const btn = page.getByRole('button', { name: /View results of the scan/ }).first()
+  test('keyboard: the stop dialog returns focus to its button on close', async ({ page }) => {
+    expect(await startChecks(page, ['a-web01', 'a-nas02'])).toBe(201)
+    await page.goto('/scans?tab=engines')
+    const btn = engine(page, /Safe checks \(Nuclei\)/).getByRole('button', { name: 'Stop now' })
     await btn.focus()
     await page.keyboard.press('Enter')
-    await expect(page.getByRole('dialog')).toBeVisible()
+    await expect(page.getByRole('dialog', { name: 'Stop this scan now?' })).toBeVisible()
     await page.keyboard.press('Escape')
     await expect(btn).toBeFocused()
   })
@@ -229,49 +246,60 @@ test.describe('scan: admin sets engines and the shared safety block', () => {
     await expect(disc.getByRole('switch')).toBeChecked()
   })
 
-  test('Scan the LAN now from the Network discovery card; one at a time: another check is locked with the reason and a link', async ({ page }) => {
-    await page.goto('/settings/scanning')
-    const disc = engine(page, /Network discovery \(nmap\)/)
-    await disc.getByRole('button', { name: 'Scan the LAN now' }).click()
-    await expect(disc.getByRole('progressbar').first()).toBeVisible()
-    await page.goto('/devices/a-nas02') // a device with a finding a vulnerability check can run on
-    await expect(page.getByRole('button', { name: 'Check this device now' })).toBeDisabled()
-    await expect(page.getByText('Another scan is running.')).toBeVisible()
-    await expect(page.getByRole('link', { name: 'Open the run' })).toBeVisible()
+  test('Scan network now from the page header; one at a time: another check is locked with the reason and a link', async ({ page }) => {
+    await page.goto('/scans')
+    await page.getByRole('button', { name: 'Scan network now' }).click()
+    await expect(page.getByRole('progressbar').first()).toBeVisible()
+    await page.goto('/devices/a-nas02?tab=checks') // a device with a finding a vulnerability check can run on
+    await expect(page.getByRole('button', { name: 'Check this device now', exact: true })).toBeEnabled() // not refused: it waits behind the sweep
+    await expect(page.getByTestId('forecast-line').first()).toContainText(/^Queued behind “LAN sweep .*”; it starts in about \d+ minutes?$/)
   })
 
-  test('the box itself is never part of a scan, and an excluded device is refused with the reason', async ({ page }) => {
-    await page.goto('/devices/a-box')
-    await page.getByRole('button', { name: 'Check this device now' }).click()
-    await expect(page.getByText('The Vedette box itself is never part of a scan.').first()).toBeVisible()
+  test('the box itself is never part of a scan, and says so where its check button would be', async ({ page }) => {
+    await page.goto('/devices/a-box?tab=checks')
+    await expect(page.getByText('The Vedette box itself is never part of a network scan.').first()).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Check this device now', exact: true })).toHaveCount(0)
   })
 
-  test('a deep link opens the engine\'s own settings: SNMP credentials, OpenVAS needs; OpenVAS also on External exposure', async ({ page }) => {
-    await page.goto('/settings/scanning#snmp')
-    await expect(engine(page, /SNMP reading/).getByRole('heading', { name: 'SNMP credentials' })).toBeVisible()
-    await page.goto('/settings/scanning#openvas')
+  test('a deep link opens the engine\'s own card: the devices with SNMP, OpenVAS needs; OpenVAS also on External exposure', async ({ page }) => {
+    await page.goto('/scans?tab=engines#snmp')
+    // SNMP is set up on each device's page: the card lists the devices that have it, each a link to its SNMP section
+    await expect(engine(page, /SNMP reading/).getByRole('list', { name: 'Devices with SNMP set up' }).getByRole('link', { name: 'FW-HQ' })).toHaveAttribute('href', '/devices/a-fw01#device-snmp')
+    await page.goto('/scans?tab=engines#openvas')
     await expect(engine(page, /OpenVAS deep scan/).getByText(/Memory of this box/)).toBeVisible()
-    await page.goto('/exposure')
-    await expect(page.getByRole('button', { name: 'Enable OpenVAS' })).toBeVisible()
+    await page.goto('/exposure?tab=settings') // OpenVAS is on by default: its panel on External exposure says so
+    await expect(page.getByRole('region', { name: 'Optional deep scan: OpenVAS' })).toBeVisible()
   })
 
-  test('safety: scope and commitment, fragile types; bad input shows the error, typed data kept; good input saves and persists', async ({ page }) => {
-    await page.goto('/settings/scanning?tab=safety')
-    await expect(page.getByLabel('Network ranges, one per line')).toHaveValue(/192\.168\.10\.0\/24/)
+  test('scan policy: scope and commitment, fragile types; bad input shows the error, typed data kept; good input saves and persists', async ({ page }) => {
+    await page.goto('/scans?tab=policy')
+    await expect(page.getByRole('list', { name: 'Network ranges' })).toContainText('192.168.10.0/24')
     await expect(page.getByText(/^Confirmed on .* by admin@acme\.example\.$/)).toBeVisible()
-    await expect(page.getByText(/Scans of your public targets follow their own testing terms and are not covered here yet/)).toBeVisible()
+    await expect(page.getByRole('button', { name: 'About Where the box may scan' })).toHaveAccessibleDescription(/Scans of your public targets follow their own testing terms and are not covered here yet/)
     await expect(page.getByRole('link', { name: /fragile devices? today/ })).toHaveAttribute('href', '/devices?show=fragile')
-    const excl = page.getByLabel('One IP or network per line', { exact: true })
+    const excl = page.getByRole('list', { name: 'Exclusions' })
     const save = page.getByRole('button', { name: 'Save settings' })
-    await excl.fill('192.168.10.250\nabc')
-    await save.click()
-    await expect(page.getByRole('alert')).toContainText('Exclusion "abc" is not valid')
-    await expect(excl).toHaveValue('192.168.10.250\nabc')
-    await excl.fill('192.168.10.250\n192.168.20.0/28')
+    const add = async (value: string) => {
+      await page.getByRole('button', { name: 'Add exclusion' }).click()
+      const dlg = page.getByRole('dialog', { name: 'Add an exclusion' })
+      await dlg.getByLabel('IP address or network', { exact: true }).fill(value)
+      await dlg.getByRole('button', { name: 'Add exclusion' }).click()
+      return dlg
+    }
+    const bad = await add('abc')
+    await expect(bad).toContainText('Enter one IP (192.168.10.10) or a network')
+    await expect(bad.getByLabel('IP address or network', { exact: true })).toHaveValue('abc') // what was typed stays
+    await bad.getByLabel('IP address or network', { exact: true }).fill('192.168.10.250')
+    await bad.getByRole('button', { name: 'Add exclusion' }).click()
+    await expect(bad).toHaveCount(0)
+    await add('192.168.20.0/28')
+    await expect(excl).toContainText('192.168.10.250')
+    await expect(excl).toContainText('192.168.20.0/28')
     await page.getByLabel('From', { exact: true }).fill('05:00')
     await page.getByLabel('Until', { exact: true }).fill('05:00')
     await save.click()
     await expect(page.getByRole('alert')).toContainText('cannot be the same')
+    await expect(excl).toContainText('192.168.20.0/28') // the unsaved list is still there
     await page.getByLabel('From', { exact: true }).fill('22:00')
     for (const d of [1, 2, 3, 4, 5, 6, 7]) await page.locator(`#day-${d}`).click()
     await save.click()
@@ -279,23 +307,29 @@ test.describe('scan: admin sets engines and the shared safety block', () => {
     for (const d of [1, 2, 3, 4, 5, 6, 7]) await page.locator(`#day-${d}`).click()
     await page.locator('#speed-rps').selectOption('10')
     await save.click()
-    await expect(page.getByText('Safety settings saved').first()).toBeVisible()
+    await expect(page.getByText('Scan policy saved').first()).toBeVisible()
     await page.reload()
-    await expect(page.getByLabel('One IP or network per line', { exact: true })).toHaveValue('192.168.10.250\n192.168.20.0/28')
+    await expect(page.getByRole('list', { name: 'Exclusions' })).toContainText('192.168.10.250')
+    await expect(page.getByRole('list', { name: 'Exclusions' })).toContainText('192.168.20.0/28')
     await expect(page.locator('#speed-rps')).toHaveValue('10')
     await expect(page.getByText('No changes, no denial of service')).toBeVisible()
   })
 
-  test('Nuclei schedule: a time outside the shared window is refused in place; a good one saves', async ({ page }) => {
-    await page.goto('/settings/scanning?tab=engines#nuclei')
-    const save = page.getByRole('button', { name: 'Save the schedule' })
-    await page.locator('#sch-at').fill('12:00')
-    await save.click()
-    await expect(page.getByRole('alert')).toContainText('is outside')
-    await page.locator('#sch-at').fill('23:00')
-    await save.click()
-    await expect(page.getByText('Scan settings saved').first()).toBeVisible()
-    await expect(page.getByText(/Next scan:/)).toBeVisible()
+  test('Nuclei schedule: a time outside the shared window is moved into it and says so; a time inside it is kept', async ({ page }) => {
+    await page.goto('/scans?tab=engines#nuclei')
+    await page.getByRole('button', { name: 'Change the schedule of Safe checks' }).click()
+    const dlg = page.getByRole('dialog', { name: 'Schedule: Safe checks' })
+    await dlg.getByLabel('At', { exact: true }).fill('12:00')
+    await dlg.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect(dlg).toHaveCount(0)
+    const card = engine(page, /Safe checks \(Nuclei\)/)
+    await expect(card.getByText(/at 12:00, in the scan window/)).toBeVisible()
+    await expect(card.getByText(/Next start: .*22:00/)).toBeVisible() // the window opens at 22:00: that is when it starts
+    await page.getByRole('button', { name: 'Change the schedule of Safe checks' }).click()
+    await dlg.getByLabel('At', { exact: true }).fill('23:00')
+    await dlg.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect(dlg).toHaveCount(0)
+    await expect(card.getByText(/Next start: .*23:00/)).toBeVisible()
   })
 
   // V1 does not offer the credentialed scan (no backend yet); the GUI is kept for post-v1, so the test is kept, skipped.
@@ -345,17 +379,18 @@ test.describe('scan: admin sets engines and the shared safety block', () => {
 })
 
 test.describe('scan: director (viewer)', () => {
-  test('can read engines and history; switches, stop and save are locked with a reason', async ({ page }) => {
+  test('can read engines, the policy and the runs; switches and edits are locked with a reason', async ({ page }) => {
     await sample(page)
     await loginAs(page, 'u-view')
-    await page.goto('/settings/scanning')
+    await page.goto('/scans?tab=engines')
     await expect(engine(page, /Network discovery \(nmap\)/).getByRole('switch')).toBeDisabled()
-    await expect(page.getByText('Only an administrator can turn engines on or off.')).toBeVisible()
-    await page.goto('/settings/scanning?tab=safety')
-    await expect(page.getByText('Only an administrator can change these settings')).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Save settings' })).toBeDisabled()
-    await page.goto('/settings/scanning?tab=history')
-    await expect(page.getByRole('heading', { level: 2, name: 'Scan history' })).toBeVisible()
+    await expect(page.getByText('Only an admin can turn engines on or off.')).toBeVisible()
+    await page.goto('/scans?tab=policy')
+    await expect(page.getByText('Only an admin can change these settings')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Save settings' })).toHaveCount(0) // the save is an administrator's: the page says so in one line
+    await expect(page.getByRole('button', { name: 'Add range' })).toBeDisabled()
+    await page.goto('/scans?tab=runs')
+    await expect(page.getByRole('table', { name: 'Runs of every engine' })).toBeVisible()
   })
 })
 
@@ -364,17 +399,18 @@ test.describe('scan: clean install', () => {
     const errors = collectErrors(page)
     const nf = notFound(page)
     await clean(page)
-    await page.goto('/settings/scanning?tab=safety')
+    await page.goto('/scans?tab=policy')
     await expect(page.getByText('Not confirmed yet: nothing on the LAN is scanned until you tick it.')).toBeVisible()
-    await expect(page.getByText(/Never plants a file/)).toBeVisible() // the never-do list is shown before anything runs
-    await page.goto('/settings/scanning?tab=history')
-    await expect(page.getByText('No scans yet.').first()).toBeVisible()
-    for (const tab of ['engines', 'safety', 'history', 'probes']) {
-      await page.goto(`/settings/scanning?tab=${tab}`)
+    await page.getByRole('button', { name: 'About What Vedette never does' }).click()
+    await expect(page.getByRole('dialog', { name: 'About What Vedette never does' }).getByText(/Never plants a file/)).toBeVisible() // the never-do list is there before anything runs
+    await page.goto('/scans?tab=runs')
+    await expect(page.getByText(/^No run yet\./).first()).toBeVisible()
+    for (const tab of ['overview', 'policy', 'runs', 'engines']) {
+      await page.goto(`/scans?tab=${tab}`)
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
       for (const sample of ['NAS-PHOTOS', 'FW-HQ', 'CVE-2022-27593', '192.168.10.250', '192.168.10.21']) await expect(page.locator('main'), `${tab}: ${sample}`).not.toContainText(sample)
     }
-    await page.goto('/settings/scanning?tab=engines#nuclei')
+    await page.goto('/scans?tab=engines#nuclei')
     await expect(page.getByText(/nothing runs until the scan scope commitment is ticked/)).toBeVisible()
     await page.goto('/devices')
     await expect(page.getByText('The network ranges are not confirmed yet.')).toBeVisible()
@@ -396,7 +432,7 @@ test.describe('scan: clean install', () => {
       db.scan_scanner = { available: false }
       localStorage.setItem(k, JSON.stringify(db))
     }, DB)
-    await page.goto('/settings/scanning?tab=engines#nuclei')
+    await page.goto('/scans?tab=engines#nuclei')
     await expect(page.getByText(/nothing runs while the vulnerability scanner is not available/)).toBeVisible()
   })
 })
@@ -411,8 +447,8 @@ test.describe('scan: screenshots and accessibility', () => {
       await loginAs(page, 'u-admin')
       await theme(page, t)
       const tag = `${info.project.name}-${t}`
-      for (const tab of ['engines', 'safety', 'history', 'probes']) {
-        await page.goto(`/settings/scanning?tab=${tab}`)
+      for (const tab of ['overview', 'policy', 'runs', 'engines']) {
+        await page.goto(`/scans?tab=${tab}`)
         await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible()
         await expect(page.getByRole('status').filter({ hasText: /^Loading$/ })).toHaveCount(0)
         await shot(page, 'scan', `${tab}-${tag}`)

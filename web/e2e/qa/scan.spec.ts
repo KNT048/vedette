@@ -139,7 +139,7 @@ test.describe('scan: IT operator', () => {
     await expect(page.getByRole('progressbar').first()).toBeVisible()
     await page.goto('/devices/a-nas02?tab=checks') // a device with a finding a vulnerability check can run on
     await expect(page.getByRole('button', { name: 'Check this device now', exact: true })).toBeEnabled() // one nmap run at a time: this check waits its turn
-    await expect(page.getByTestId('forecast-line').first()).toContainText(/^Queued behind “Check 2 devices”; it starts in about \d+ minutes?$/)
+    await expect(page.getByTestId('forecast-line').first()).toContainText(/^Queued behind “Check 2 devices”; it starts in about (a minute|\d+ minutes)$/)
     await page.getByRole('button', { name: /^Check \d+ (suspected|confirmed) findings?/ }).click()
     await expect(page.getByRole('link', { name: 'Open the run' }).first()).toBeVisible()
   })
@@ -252,7 +252,7 @@ test.describe('scan: admin sets engines and the shared safety block', () => {
     await expect(page.getByRole('progressbar').first()).toBeVisible()
     await page.goto('/devices/a-nas02?tab=checks') // a device with a finding a vulnerability check can run on
     await expect(page.getByRole('button', { name: 'Check this device now', exact: true })).toBeEnabled() // not refused: it waits behind the sweep
-    await expect(page.getByTestId('forecast-line').first()).toContainText(/^Queued behind “LAN sweep .*”; it starts in about \d+ minutes?$/)
+    await expect(page.getByTestId('forecast-line').first()).toContainText(/^Queued behind “LAN sweep .*”; it starts in about (a minute|\d+ minutes)$/)
   })
 
   test('the box itself is never part of a scan, and says so where its check button would be', async ({ page }) => {

@@ -61,7 +61,9 @@ type StoredAsset = ReturnType<typeof assetsStore.get>[number]
 const NO_SWITCH: Id[] = ['nmap-versions', 'snmp', 'zap']
 
 /** The box's line of a run queued behind another with a time it starts: the discovery run's own message and the forecast say it with this one function. */
-const queuedBehindLine = (behind: string, startsMs: number, now: number) => `Queued behind “${behind}”; it starts in about ${Math.max(1, Math.ceil((startsMs - now) / 60000))} minutes`
+/** The box's own words for the wait (core/run summary.go about): under 90 seconds "about a minute", else whole minutes rounded up. */
+const aboutWait = (ms: number) => (ms < 90_000 ? 'about a minute' : `about ${Math.ceil(ms / 60000)} minutes`)
+const queuedBehindLine = (behind: string, startsMs: number, now: number) => `Queued behind “${behind}”; it starts in ${aboutWait(startsMs - now)}`
 /** The same for a run whose kind cannot tell how long the run in its way takes (an external scan, a vulnerability check). */
 const queuedBehindUntilEnd = (behind: string) => `Queued behind “${behind}”; it starts when that run ends`
 

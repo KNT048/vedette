@@ -742,7 +742,7 @@ func (s *Scanner) handshake(ctx context.Context, j fetchJob) *x509.Certificate {
 
 // fetch reads "/" of a web port once, with the name in the Host header (and SNI), over a connection to the planned address only.
 // A redirect is not followed here: its Location is matched as a hint (an admin page often answers "/" with a redirect to its login);
-// only the WordPress phase reads a redirect to the same site once more.
+// a redirect to another path of the same site is read once more as a page, only to tell WordPress (followRedirects).
 func (s *Scanner) fetch(ctx context.Context, j fetchJob) answer {
 	start := j.url()
 	resp, err := s.get(ctx, j, "/")
@@ -758,8 +758,8 @@ func (s *Scanner) fetch(ctx context.Context, j fetchJob) answer {
 		location: strings.ToLower(resp.header.Get("Location")), header: map[string]bool{},
 	}
 	a.waf = wafOf(resp.status, resp.header, a.page.title, a.page.body)
-	if isWordPress(resp.status, resp.header, string(body)) { // the page as it was sent, with its Link header
-		a.wp = readWPPage(start+"/", string(body))
+	if o := j.origin(); isWordPress(o, resp.status, resp.header, string(body)) { // the page as it was sent, with its Link header
+		a.wp = readWPPage(o, start+"/", string(body))
 	}
 	for _, h := range []string{"X-Jenkins", "Kbn-Name"} {
 		a.page.header[strings.ToLower(h)] = resp.header.Get(h) != ""

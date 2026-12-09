@@ -22,6 +22,7 @@ type wpMatcher struct {
 var wpRanges = []struct{ vendor, product, cve, fixed string }{
 	{"filemanagerpro", "file_manager", "CVE-2020-25213", "6.9"},
 	{"wpfastestcache", "wp_fastest_cache", "CVE-2023-6063", "1.2.2"},
+	{"wordpress", "wordpress", "CVE-2019-8942", "4.9.9"},
 }
 
 func (m *wpMatcher) Match(_ context.Context, rows []ServiceRow) (Matches, error) {
@@ -325,8 +326,79 @@ func TestContract_INV50_WordPressIssuesGoOnlyWhenTheirSiteWasReadAgain(t *testin
 	scan(nil)
 	check("no WordPress read this run", map[string]string{cve1: "open", comp1: "open"})
 
+	dropped := fm(one, "6.9")
+	dropped.URL = "https://other.example/wp-content/plugins/wp-file-manager/readme.txt" // not a file of its site: the row is dropped
+	scan([]WPSiteRow{finished(one)}, dropped)
+	check("its row was dropped", map[string]string{cve1: "open", comp1: "open"})
+
+	scan([]WPSiteRow{{Site: one, Stopped: "subpath:/blog/"}}) // WordPress under a path: not read
+	check("WordPress under a path", map[string]string{cve1: "open", comp1: "open"})
+
 	scan([]WPSiteRow{finished(one)}) // asked, and not there any more
 	check("removed", map[string]string{cve1: "gone", comp1: "gone", cve2: "open"})
+}
+
+// INV-50: WordPress's own version is like any component: its issues go only when this run's reads of the site asked it (the page
+// named it or /wp-links-opml.php answered), never because the reads of the site finished.
+func TestContract_INV50_WordPressCoreGoesOnlyWhenItWasRead(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	e.svc.cfg.Matcher = &wpMatcher{}
+	dom := e.committedDomain()
+	site := "https://acme.example"
+	hosts := []HostRow{{Name: "acme.example", IP: ipB, Source: "dns", IPs: []HostIP{{IP: ipB, Family: "ipv4", Class: ClassPublic}}}}
+	scan := func(asked []string, rows ...WebComponentRow) {
+		t.Helper()
+		e.svc.SetRunner(&fakeRunner{content: Content{Hosts: hosts, Ports: []PortRow{}, WebComponents: rows,
+			WordPressSites: []WPSiteRow{{Site: site, Finished: true, Asked: asked}}}})
+		if _, err := e.svc.Scan(e.ctx(), "admin@acme.example", dom.ID); err != nil {
+			t.Fatal(err)
+		}
+		e.advance(ScanEvery)
+	}
+	state := func(engine IssueEngine, key string) string {
+		t.Helper()
+		var st string
+		if err := e.db.Reader().QueryRowContext(e.ctx(), `SELECT state FROM exp_issue WHERE target_id = ? AND engine = ? AND key = ?`, dom.ID, string(engine), key).Scan(&st); err != nil {
+			return "none"
+		}
+		return st
+	}
+	match, found := "CVE-2019-8942@wp:core@"+site, "wp:core@"+site
+	core := func(version string) WebComponentRow {
+		return wpRow(site, "core", "", version, "installed", "wordpress:wordpress:")
+	}
+
+	scan([]string{"core:"}, core("4.9.8"))
+	if m, f := state(EngineMatch, match), state(EngineSurface, found); m != "open" || f != "open" {
+		t.Fatalf("read at 4.9.8: match %s, found %s", m, f)
+	}
+	scan([]string{"plugin:wp-file-manager"}) // finished, WordPress's own version not asked (its OPML file skipped or not answered)
+	if m, f := state(EngineMatch, match), state(EngineSurface, found); m != "open" || f != "open" {
+		t.Fatalf("not asked: match %s, found %s", m, f)
+	}
+	scan([]string{"core:"}, core("5.0"))
+	if m, f := state(EngineMatch, match), state(EngineSurface, found); m != "gone" || f != "open" {
+		t.Fatalf("read at 5.0: match %s, found %s", m, f)
+	}
+}
+
+// INV-50: a WordPress whose own links all sit under a path is not read; it says so under "Not checked", with no "Checked" line of
+// components asked.
+func TestContract_INV50_WordPressUnderAPathSaysSo(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	e.svc.cfg.Matcher = &wpMatcher{}
+	site := "https://" + ipA
+	s := e.scanIP(Content{Ports: []PortRow{{IP: ipA, Port: 443, Service: "https"}}, WordPressSites: []WPSiteRow{{Site: site, Stopped: "subpath:/blog/"}}})
+	if want := "WordPress under /blog/ on " + site + " was not read: only a WordPress site at / is read."; !slices.Contains(lineTexts(s.NotChecked), want) {
+		t.Fatalf("not checked %q", lineTexts(s.NotChecked))
+	}
+	for _, line := range lineTexts(s.Checks) {
+		if strings.Contains(line, "WordPress") {
+			t.Fatalf("a check line of a site not read: %q", line)
+		}
+	}
 }
 
 // INV-47, INV-50: a WordPress component's CVE is its site's, never an address-level issue a domain's reuse copies.
@@ -360,7 +432,7 @@ func TestContract_INV50_WordPressRowsAreSanitized(t *testing.T) {
 		wpRow(site, "plugin", "wp-file-manager", "7.0", "installed"),  // the same component twice: the first is kept
 		wpRow("https://b.example", "plugin", "w", "1.0", "installed"), // a site the reads did not cover
 	}
-	got := sanitizeWebComponents(cases, []WPSiteRow{{Site: site}})
+	got, _ := sanitizeWebComponents(cases, []WPSiteRow{{Site: site}})
 	if len(got) != 2 {
 		t.Fatalf("kept %+v", got)
 	}
@@ -376,10 +448,28 @@ func TestContract_INV50_WordPressRowsAreSanitized(t *testing.T) {
 		{Site: "https://b.example", Finished: true, Stopped: "waf:Wordfence"},
 		{Site: "https://c.example", Finished: true, Stopped: "anything else"},
 		{Site: "https://d.example", Finished: true, SkippedByPath: -4},
+		{Site: "https://e.example", Stopped: "subpath:/blog/news/"},
+		{Site: "https://f.example", Stopped: "subpath:/<b>/"},
+		{Site: "https://g.example", Stopped: "subpath"},
 	})
-	if len(sites) != 4 || !slices.Equal(sites[0].Asked, []string{"plugin:a", "core:"}) || sites[1].Finished || sites[1].Stopped != "waf:Wordfence" ||
-		sites[2].Finished || sites[2].Stopped != "other" || !sites[3].Finished || sites[3].SkippedByPath != 0 {
+	if len(sites) != 7 || !slices.Equal(sites[0].Asked, []string{"plugin:a", "core:"}) || sites[1].Finished || sites[1].Stopped != "waf:Wordfence" ||
+		sites[2].Finished || sites[2].Stopped != "other" || !sites[3].Finished || sites[3].SkippedByPath != 0 ||
+		sites[4].Stopped != "subpath:/blog/news/" || sites[5].Stopped != "other" || sites[6].Stopped != "subpath" {
 		t.Fatalf("sites %+v", sites)
+	}
+
+	// a row dropped leaves its site not finished (every site, when it names none of their form): nothing closes on what was not kept
+	two := []WPSiteRow{{Site: site, Finished: true}, {Site: "https://b.example", Finished: true}}
+	_, after := sanitizeWebComponents([]WebComponentRow{wpRow(site, "plugin", "y", "1.0", "maybe"), wpRow("https://b.example", "plugin", "z", "1.0", "installed")}, two)
+	if after[0].Finished || !after[1].Finished || !two[0].Finished {
+		t.Fatalf("a dropped row: sites %+v (given %+v)", after, two)
+	}
+	_, after = sanitizeWebComponents([]WebComponentRow{{Site: "https://b.example/#x", Kind: "plugin", Slug: "z", Outcome: "installed"}}, two)
+	if after[0].Finished || after[1].Finished {
+		t.Fatalf("a row of no site: sites %+v", after)
+	}
+	if _, after = sanitizeWebComponents([]WebComponentRow{wpRow("https://c.example", "plugin", "z", "1.0", "maybe")}, two); !after[0].Finished || !after[1].Finished {
+		t.Fatalf("a row of a site not read: sites %+v", after)
 	}
 }
 
@@ -402,6 +492,14 @@ func TestContract_INV50_WordPressReadsThatStoppedSaySo(t *testing.T) {
 	if got := lineTexts(wpNotRead(WPSiteRow{Site: site, Finished: true, SkippedByPath: 2})); !slices.Equal(got, []string{
 		"WordPress at " + site + ": 2 components are left out because this target's settings skip their paths."}) {
 		t.Errorf("skipped: %q", got)
+	}
+	for stop, want := range map[string]string{
+		"subpath:/blog/": "WordPress under /blog/ on " + site + " was not read: only a WordPress site at / is read.",
+		"subpath":        "WordPress under another path on " + site + " was not read: only a WordPress site at / is read.",
+	} {
+		if got := lineTexts(wpNotRead(WPSiteRow{Site: site, Stopped: stop})); !slices.Equal(got, []string{want}) {
+			t.Errorf("%s: %q", stop, got)
+		}
 	}
 	if got := wpNotRead(WPSiteRow{Site: site, Finished: true}); len(got) != 0 {
 		t.Errorf("finished: %q", lineTexts(got))

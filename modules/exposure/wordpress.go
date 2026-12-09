@@ -33,8 +33,11 @@ var (
 	wpSlugRE    = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,99}$`)
 	wpVersionRE = regexp.MustCompile(`^[0-9][0-9A-Za-z.\-]{0,39}$`)
 	// wpCPERE is a component's CPE name "vendor:product:sw_edition" (sw_edition "" for any).
-	wpCPERE  = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,99}:[a-z0-9][a-z0-9._-]{0,99}:[a-z0-9._-]{0,40}$`)
-	wpWAFRE  = regexp.MustCompile(`^waf:[A-Za-z0-9][A-Za-z0-9 ._-]{0,59}$`)
+	wpCPERE = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,99}:[a-z0-9][a-z0-9._-]{0,99}:[a-z0-9._-]{0,40}$`)
+	wpWAFRE = regexp.MustCompile(`^waf:[A-Za-z0-9][A-Za-z0-9 ._-]{0,59}$`)
+	// wpSubRE is a site whose WordPress is under a path, not read: "subpath:/blog/" (at most three segments), "subpath" when the
+	// path is of no form a line can show
+	wpSubRE  = regexp.MustCompile(`^subpath(?::(?:/[A-Za-z0-9._~%-]{1,40}){1,3}/)?$`)
 	wpFroms  = []string{"readme", "style.css", "generator", "opml"}
 	wpStops  = []string{"status:429", "status:503", "conn", "cap", "time"}
 	wpKinds  = []string{"core", "plugin", "theme"}
@@ -97,19 +100,25 @@ func wpOnSite(raw, site string) bool {
 
 // sanitizeWebComponents keeps the component rows of a site the reads covered (sites, sanitized), one per site, kind and slug, each of
 // a known kind and outcome, a slug and version of their forms (a version of another form is "": installed, not read), the file read
-// on the row's own site, and CPE names of their form (INV-10); at most maxWPComponents.
-func sanitizeWebComponents(in []WebComponentRow, sites []WPSiteRow) []WebComponentRow {
+// on the row's own site, and CPE names of their form (INV-10); at most maxWPComponents. A row it drops leaves its site not Finished
+// in the sites it returns (every site, when the row names none of their form), so nothing closes on a reading that was not kept.
+func sanitizeWebComponents(in []WebComponentRow, sites []WPSiteRow) ([]WebComponentRow, []WPSiteRow) {
+	sites = slices.Clone(sites)
 	var out []WebComponentRow
 	seen := map[string]bool{}
 	for _, r := range in {
-		if len(out) >= maxWPComponents {
-			break
-		}
 		site, host, port, ok := wpSite(r.Site)
-		if !ok || !slices.ContainsFunc(sites, func(s WPSiteRow) bool { return s.Site == site }) || !slices.Contains(wpKinds, r.Kind) || !slices.Contains(wpStates, r.Outcome) || r.URL != "" && !wpOnSite(r.URL, site) {
-			continue
+		at := slices.IndexFunc(sites, func(s WPSiteRow) bool { return s.Site == site })
+		if ok && at < 0 {
+			continue // a site the reads did not cover: nothing of it closes either way
 		}
-		if r.Kind == "core" && r.Slug != "" || r.Kind != "core" && !wpSlugRE.MatchString(r.Slug) {
+		if !ok || len(out) >= maxWPComponents || !slices.Contains(wpKinds, r.Kind) || !slices.Contains(wpStates, r.Outcome) || r.URL != "" && !wpOnSite(r.URL, site) ||
+			r.Kind == "core" && r.Slug != "" || r.Kind != "core" && !wpSlugRE.MatchString(r.Slug) {
+			for i := range sites {
+				if !ok || i == at {
+					sites[i].Finished = false
+				}
+			}
 			continue
 		}
 		k := site + " " + r.Kind + ":" + r.Slug
@@ -137,7 +146,7 @@ func sanitizeWebComponents(in []WebComponentRow, sites []WPSiteRow) []WebCompone
 		}
 		out = append(out, row)
 	}
-	return out
+	return out, sites
 }
 
 // sanitizeWPSites keeps one row per valid site: the components asked of their form, why the reads stopped when it is one the surface
@@ -152,7 +161,7 @@ func sanitizeWPSites(in []WPSiteRow) []WPSiteRow {
 		row := WPSiteRow{Site: site, SkippedByPath: min(max(r.SkippedByPath, 0), 1000)}
 		switch {
 		case r.Stopped == "":
-		case slices.Contains(wpStops, r.Stopped) || wpWAFRE.MatchString(r.Stopped):
+		case slices.Contains(wpStops, r.Stopped) || wpWAFRE.MatchString(r.Stopped) || wpSubRE.MatchString(r.Stopped):
 			row.Stopped = r.Stopped
 		default:
 			row.Stopped = "other"
@@ -236,7 +245,9 @@ func (s *Service) withWebComponents(ctx context.Context, snap *vulnSet) {
 		}
 	}
 	for _, site := range snap.WordPressSites {
-		snap.Checks = append(snap.Checks, wpSiteLines(site, snap.WebComponents, matched[site.Site], failed == "", at)...)
+		if !strings.HasPrefix(site.Stopped, "subpath") { // a WordPress under a path was asked nothing: only its "Not checked" line
+			snap.Checks = append(snap.Checks, wpSiteLines(site, snap.WebComponents, matched[site.Site], failed == "", at)...)
+		}
 		snap.NotChecked = append(snap.NotChecked, wpNotRead(site)...)
 	}
 }
@@ -359,8 +370,17 @@ func wpIsAre(n int, noun string) string {
 	return plural(n, noun) + " are"
 }
 
-// wpNotRead are the "Not checked" lines of a site whose reads stopped early or left components out by the target's settings.
+// wpNotRead are the "Not checked" lines of a site whose reads stopped early or left components out by the target's settings, or
+// that was not read because its WordPress is under a path.
 func wpNotRead(site WPSiteRow) []NotCheckedRow {
+	if rest, ok := strings.CutPrefix(site.Stopped, "subpath"); ok {
+		where := "under another path"
+		if p, ok := strings.CutPrefix(rest, ":"); ok {
+			where = "under " + p
+		}
+		return []NotCheckedRow{{Kind: "wordpress", Text: clipText(fmt.Sprintf(
+			"WordPress %s on %s was not read: only a WordPress site at / is read.", where, site.Site), maxLineText)}}
+	}
 	var out []NotCheckedRow
 	if site.Stopped != "" {
 		why := map[string]string{
@@ -440,8 +460,9 @@ func wpKeyOf(e IssueEngine, key string) (component, site string, ok bool) {
 }
 
 // wpCovered says this run's WordPress reads cover a WordPress issue: they ran to the end on its site and asked about its component
-// (WordPress itself is read on every site whose reads finished), and for a match issue, the comparison ran on that site. Otherwise
-// the issue stays as it is: a site a firewall stopped, one not read this run, a component the settings left out.
+// (WordPress itself too: "core:" is asked only when its version was read from the page or /wp-links-opml.php answered), and for a
+// match issue, the comparison ran on that site. Otherwise the issue stays as it is: a site a firewall stopped, one not read this
+// run, a component the settings left out or that got no answer.
 func wpCovered(c Content, e IssueEngine, key string) bool {
 	component, site, ok := wpKeyOf(e, key)
 	if !ok {
@@ -451,7 +472,7 @@ func wpCovered(c Content, e IssueEngine, key string) bool {
 	if i < 0 || !c.WordPressSites[i].Finished {
 		return false
 	}
-	if component != "core:" && !slices.Contains(c.WordPressSites[i].Asked, component) {
+	if !slices.Contains(c.WordPressSites[i].Asked, component) {
 		return false
 	}
 	// read this run: a component the site refused to show or showed in a form that could not be read is not known to be gone (a 403 is

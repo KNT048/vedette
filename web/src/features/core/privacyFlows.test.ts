@@ -58,6 +58,9 @@ describe('Settings → Privacy flows match PRIVACY.md', () => {
     for (const text of [plain(rows.get(9)![2]!), flows['9']!.what]) {
       expect(text).toContain(sentence)
       expect(text).toContain('one at a time and at most one every two seconds (one every four at the gentle speed), at most 70 a site and 3 sites a scan')
+      expect(text).toContain('besides the component files (at most 70 a site), each site gets one read of how it answers a missing file and, when the page does not name its version, one read of /wp-links-opml.php')
+      expect(text).toContain('Redirects are not followed, except one redirect of / to another path of the same site, read once to tell WordPress.')
+      expect(text).not.toContain('Redirects are not followed. ')
     }
   })
   it('flow 9: the check of the ports the box\'s own network answers reaches no one, the same words in both (exposure INV-44)', () => {

@@ -3,7 +3,9 @@ package surface
 import (
 	"cmp"
 	"context"
+	"crypto/rand"
 	"crypto/x509"
+	"encoding/hex"
 	"io"
 	"net"
 	"net/http"
@@ -16,22 +18,28 @@ import (
 	"time"
 )
 
-// The WordPress phase of a scan (scan INV-12 (4)): after the GET / of every page, the pages that are WordPress's (isWordPress) are
-// read with passive GETs of public files: WordPress's own version (the page's generator, else /wp-links-opml.php), each plugin's
-// readme.txt and each theme's style.css that Options.WordPress names. It is how WPScan reads versions passively, and how it is kept
-// from tripping the site's own defences:
+// The WordPress phase of a scan (scan INV-12 (4b)): after the GET / of every page (and the one page read of a "/" that redirects to
+// another path of the same site, followRedirects), the pages that are WordPress's (isWordPress) are read with passive GETs of
+// public files: WordPress's own version (the page's generator, else /wp-links-opml.php), how the site answers a file it cannot have
+// (one readme of a random plugin folder, the baseline judge compares with), each plugin's readme.txt and each theme's style.css that
+// Options.WordPress names. It is how WPScan reads versions passively, and how it is kept from tripping the site's own defences:
 //
 //   - only GET, to the address, port and scheme of the page, the name in the Host header and SNI, no redirect followed, 64 KiB and
 //     pageTimeout a request; a path under a prefix of Options.SkipPaths is never asked;
-//   - one request at a time for the whole phase, at most one every two seconds (Gentle: one every four), at most maxWPRequests
-//     components a site and maxWPSites sites a scan; the phase ends within wpPhaseTimeout (and before the scan's own time cap), and
-//     a site it does not finish is stopped for "time": the scan still returns;
+//   - one request at a time for the whole phase, at most one every two seconds (Gentle: one every four); a site gets at most
+//     maxWPRequests component files, besides the one read of a missing file and, when its page names no version, the one of
+//     /wp-links-opml.php; at most maxWPSites sites a scan; the phase ends within wpPhaseTimeout (and before the scan's own time cap),
+//     and a site it does not finish is stopped for "time": the scan still returns;
 //   - a site's reads stop at a firewall's block or challenge page (it goes into Result.Blocked, for the web checks after), at 429 or
-//     503, and after wpConnErrors failed connections in a row.
+//     503, and after wpConnErrors failed connections in a row;
+//   - a site whose own links into /wp-content/ or /wp-includes/ are all under a path ("/blog/wp-content/") is not read at all (its
+//     files are not at the root these reads ask): it is stopped for "subpath:<path>".
 //
 // Every request is a probe-log row before it goes out and again after; a row that cannot be written stops the scan, unsent.
 const (
-	maxWPSites     = 3
+	maxWPSites = 3
+	// maxWPRequests is the most component files (readme.txt, style.css) asked of one site: the read of a missing file and of
+	// /wp-links-opml.php are not counted in it.
 	maxWPRequests  = 70
 	wpPhaseTimeout = 6 * time.Minute
 	wpPace         = 2 * time.Second // measured: a WordPress firewall limiting 404s to 30 a minute lets this pace through
@@ -43,19 +51,41 @@ const (
 )
 
 // wpPage is what a WordPress page said: where it was read, the version its generator names, the plugins and themes it links to and
-// the ?ver= of the plugins' assets.
+// the ?ver= of the plugins' assets, all on its own site; sub the path WordPress sits under when it is not the root (subpath).
 type wpPage struct {
 	url             string
 	core            string
 	plugins, themes []string
 	vers            map[string]string
+	sub             string
 }
 
-// readWPPage reads a page that isWordPress accepted.
-func readWPPage(pageURL, rawBody string) *wpPage {
-	p := &wpPage{url: pageURL, core: coreFromPage(rawBody), vers: pluginVers(rawBody)}
-	p.plugins, p.themes = slugsOnPage(rawBody)
+// readWPPage reads a page of o that isWordPress accepted.
+func readWPPage(o origin, pageURL, rawBody string) *wpPage {
+	p := &wpPage{url: pageURL, core: coreFromPage(rawBody), vers: pluginVers(o, rawBody), sub: subpath(wpLinks(o, rawBody))}
+	p.plugins, p.themes = slugsOnPage(o, rawBody)
 	return p
+}
+
+// stop is why a site under a path is not read: "subpath:<path>", "subpath" when the path is of no form a line can show; "" at the
+// root.
+func (p *wpPage) stop() string {
+	switch p.sub {
+	case "":
+		return ""
+	case "?":
+		return "subpath"
+	}
+	return "subpath:" + p.sub
+}
+
+// origin is the page's scheme, name and port.
+func (j fetchJob) origin() origin {
+	scheme := "http"
+	if j.port.kind == webTLS {
+		scheme = "https"
+	}
+	return origin{scheme: scheme, host: j.host, port: j.port.port}
 }
 
 func (p *wpPage) seen(c WPComponent) bool {
@@ -113,24 +143,30 @@ func (s *Scanner) wordPress(ctx context.Context, jobs []fetchJob, answers []answ
 			cands = append(cands, i)
 		}
 	}
-	// one site a name: the https page when http and https are both WordPress
+	// one site a name on the web's own ports: the https page of 443 when http on 80 and https on 443 are both WordPress; another
+	// port is a site of its own
 	secure := map[string]bool{}
 	for _, i := range cands {
-		if jobs[i].port.kind == webTLS {
+		if jobs[i].port.kind == webTLS && jobs[i].port.port == 443 {
 			secure[jobs[i].host] = true
 		}
 	}
-	cands = slices.DeleteFunc(cands, func(i int) bool { return jobs[i].port.kind == web && secure[jobs[i].host] })
+	cands = slices.DeleteFunc(cands, func(i int) bool { return jobs[i].port.port == 80 && jobs[i].port.kind == web && secure[jobs[i].host] })
 	var out wpOut
-	if len(cands) > maxWPSites {
-		out.cut, cands = len(cands)-maxWPSites, cands[:maxWPSites]
-	}
 	comps := askList(o.WordPress)
 	r := &wpReader{s: s, o: o, every: wpPace}
 	if o.Gentle {
 		r.every = gentleWPPace
 	}
+	read := 0
 	for _, i := range cands {
+		if pages[i].sub == "" { // a site under a path sends nothing, so it takes no place among the sites read
+			if read == maxWPSites {
+				out.cut++
+				continue
+			}
+			read++
+		}
 		site, err := r.read(ctx, wctx, jobs[i], pages[i], comps)
 		if err != nil {
 			return wpOut{}, err
@@ -142,8 +178,8 @@ func (s *Scanner) wordPress(ctx context.Context, jobs []fetchJob, answers []answ
 	return out, nil
 }
 
-// followRedirects reads once the path that "/" of each page in follow redirects to, a few at a time like the pages, only to tell
-// whether it is WordPress: pages[i] is set when it is.
+// followRedirects reads once the path that "/" of each page in follow redirects to: a page read like the GET / before it (a few at
+// a time, not paced like the phase's reads), only to tell whether it is WordPress: pages[i] is set when it is.
 func (s *Scanner) followRedirects(ctx, wctx context.Context, jobs []fetchJob, follow []int, path map[int]string, pages []*wpPage) error {
 	if len(follow) == 0 || wctx.Err() != nil {
 		return nil
@@ -168,8 +204,8 @@ func (s *Scanner) followRedirects(ctx, wctx context.Context, jobs []fetchJob, fo
 				return
 			}
 			probes[k].Answered = true
-			if isWordPress(resp.status, resp.header, string(resp.body)) {
-				pages[i] = readWPPage(jobs[i].url()+path[i], string(resp.body))
+			if o := jobs[i].origin(); isWordPress(o, resp.status, resp.header, string(resp.body)) {
+				pages[i] = readWPPage(o, jobs[i].url()+path[i], string(resp.body))
 			}
 		})
 	}
@@ -239,12 +275,25 @@ type wpAnswer struct {
 	stop string
 }
 
-// read reads one site: WordPress's own version, then its components, the ones its page links to first, then by name. ctx is the
-// scan's (the probe log), wctx the phase's (the requests).
+// read reads one site: WordPress's own version, then how the site answers a file it cannot have, then its components, the ones its
+// page links to first, then by name. A site whose WordPress is under a path is not read. ctx is the scan's (the probe log), wctx
+// the phase's (the requests).
 func (r *wpReader) read(ctx, wctx context.Context, j fetchJob, page *wpPage, comps []WPComponent) (WPSite, error) {
 	site := WPSite{URL: j.url(), Host: j.host, IP: j.ip, Port: j.port.port}
+	if stop := page.stop(); stop != "" {
+		site.Stopped = stop
+		return site, nil
+	}
 	fails := 0
 	get := func(path string) (wpAnswer, error) { return r.get(ctx, wctx, j, path, &fails) }
+	var ask []WPComponent
+	for _, c := range comps {
+		if skipsPath(r.o, c.path()) {
+			site.SkippedByPath++
+		} else {
+			ask = append(ask, c)
+		}
+	}
 	if page.core != "" {
 		site.Core = WPReading{Kind: "core", URL: page.url, Outcome: "installed", Version: page.core, From: "generator"}
 		site.Asked = append(site.Asked, "core:")
@@ -258,23 +307,30 @@ func (r *wpReader) read(ctx, wctx context.Context, j fetchJob, page *wpPage, com
 		case a.stop != "":
 			site.Stopped = a.stop
 			return site, nil
-		case a.resp != nil:
+		case a.resp != nil: // an answer: WordPress's own version was asked (no answer: it was not)
 			site.Asked = append(site.Asked, "core:")
 			site.Core = WPReading{Kind: "core", URL: j.url() + opmlPath, Outcome: "unreadable"}
-			switch o, _ := statusOutcome(a.resp.status); {
-			case o == outcomeDenied:
+			switch {
+			case a.resp.status == http.StatusUnauthorized || a.resp.status == http.StatusForbidden:
 				site.Core.Outcome = "denied"
 			case a.resp.status == http.StatusOK && coreFromOPML(a.resp.body) != "":
 				site.Core.Outcome, site.Core.Version, site.Core.From = "installed", coreFromOPML(a.resp.body), "opml"
 			}
 		}
 	}
-	var ask []WPComponent
-	for _, c := range comps {
-		if skipsPath(r.o, c.path()) {
-			site.SkippedByPath++
-		} else {
-			ask = append(ask, c)
+	var miss *missAnswer
+	if p := missPath(); len(ask) > 0 && !skipsPath(r.o, p) {
+		a, err := get(p)
+		switch {
+		case err != nil:
+			return WPSite{}, err
+		case a.stop != "":
+			site.Stopped = a.stop
+			return site, nil
+		case a.resp != nil: // no answer: no baseline, only 404 and 410 say a component is not there
+			shape, _, _ := readReadme(a.resp.status, a.resp.header.Get("Content-Type"), a.resp.body)
+			miss = &missAnswer{status: a.resp.status, html: looksHTML(a.resp.header.Get("Content-Type"), a.resp.body),
+				to: redirectTo(j.url()+p, a.resp.header.Get("Location")), shaped: shape != shapeOther}
 		}
 	}
 	slices.SortStableFunc(ask, func(a, b WPComponent) int {
@@ -305,24 +361,32 @@ func (r *wpReader) read(ctx, wctx context.Context, j fetchJob, page *wpPage, com
 		site.Asked = append(site.Asked, c.Kind+":"+c.Slug)
 		rd := WPReading{Kind: c.Kind, Slug: c.Slug, URL: j.url() + c.path()}
 		ctype := a.resp.header.Get("Content-Type")
-		var o readOutcome
+		var shape fileShape
 		if c.Kind == "theme" {
-			o, rd.Version = readStyle(a.resp.status, ctype, a.resp.body)
+			shape, rd.Version = readStyle(a.resp.status, ctype, a.resp.body)
 			rd.From = "style.css"
 		} else {
-			o, rd.Stable, rd.Changelog = readReadme(a.resp.status, ctype, a.resp.body)
+			shape, rd.Stable, rd.Changelog = readReadme(a.resp.status, ctype, a.resp.body)
 			rd.From, rd.Ver = "readme", page.vers[c.Slug]
 		}
+		o := judge(c.Kind, a.resp.status, looksHTML(ctype, a.resp.body), redirectTo(rd.URL, a.resp.header.Get("Location")), shape, miss)
 		if o == outcomeAbsent {
 			continue
 		}
 		rd.Outcome = o.String()
 		if o != outcomeInstalled {
-			rd.From = ""
+			rd.From, rd.Version, rd.Stable, rd.Changelog = "", "", "", ""
 		}
 		site.Readings = append(site.Readings, rd)
 	}
 	return site, nil
+}
+
+// missPath is a plugin readme no site has: a folder of 16 random hex digits.
+func missPath() string {
+	b := make([]byte, 8)
+	_, _ = rand.Read(b) // crypto/rand.Read never returns an error (Go 1.24+)
+	return "/wp-content/plugins/" + hex.EncodeToString(b) + "/readme.txt"
 }
 
 // get sends one GET of the site at the phase's pace, logged before and after. fails counts the site's failed connections in a row.

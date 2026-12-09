@@ -473,22 +473,27 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   can carry several CPE names; a product neither names is a "Not checked" line naming it, and the log line `exposure_wp_missing` with
   the count), with the target's skipped web paths; a plan that cannot be built leaves the components out and the scan says so. What
   the reads found (`Content.WebComponents`, `Content.WordPressSites`) is untrusted and only in memory: `sanitize` keeps the rows of a
-  site the reads covered, slugs `^[a-z0-9][a-z0-9-]{0,99}$`, versions `^[0-9][0-9A-Za-z.\-]{0,39}$` (another form: installed, no
-  version), the file read on the row's own site. When the scan is saved (`withVulns`, after `withWebVersions`), each component with a
+  site the reads covered, slugs `^[a-z0-9][a-z0-9_-]{0,99}$`, versions `^[0-9][0-9A-Za-z.\-]{0,39}$` (another form: installed, no
+  version), the file read on the row's own site; a row it drops leaves its site not finished (every site, when the row names no site
+  of their form), so nothing closes on a reading that was not kept. When the scan is saved (`withVulns`, after `withWebVersions`), each component with a
   version is compared once per CPE name, one Matcher call per component (`cpe:2.3:a:<vendor>:<product>:<version>:*:*:*:<sw_edition>:wordpress:*:*`,
   the adapter `cpe23` takes a full CPE 2.3 string), a plugin's version being the higher of its readme's Stable tag and first changelog
   version. A CVE matched is a row ("Version in range", never confirmed) whose summary names the file read; a CVE already listed for the
   same address, port and CVE is not listed twice. A component installed without a readable version, and one the site refused (401,
   403) or answered in another form, are "Checked" lines, never rows; a matcher missing or failing is a "Not checked" line. Each site
   has a line of components asked, found and CVEs matched, and a "Not checked" line when its reads stopped (a firewall's block page,
-  429, 503, failed connections, the request cap, the time) or the target's settings skipped paths. Issues: a component found is an
+  429, 503, failed connections, the request cap, the time) or the target's settings skipped paths. A site whose WordPress is under a
+  path (`Stopped` `subpath:<path>`, the surface scan sends it nothing) has only the "Not checked" line "WordPress under <path> on
+  <site> was not read: only a WordPress site at / is read." ("under another path" when the path is of no form a line shows). Issues: a component found is an
   `info` issue of engine `surface`, key `wp:<kind>:<slug>@<site>` (`wp:core@<site>`), with only a description and evidence (the file,
   the `?ver=` of its assets); a CVE is a `match` issue keyed `<CVE>@wp:<kind>:<slug>@<site>` (two sites never share one), severity as
   any version in range. Both go "gone" only when this scan's reads of that site finished, asked about the component, and read it as
-  absent or (a CVE) at a version the comparison ran on (`wpCovered`); a site stopped or not read, a component left out by the settings,
-  refused, or read without a version keep their issues as they are. They are of the site, not the address: a domain's reuse
+  absent or (a CVE) at a version the comparison ran on (`wpCovered`); WordPress itself is no exception: it is asked (`core:`) only
+  when the page named its version or `/wp-links-opml.php` answered. A site stopped, under a path or not read, a component left out by
+  the settings, not answered, refused, read in another form or without a version keep their issues as they are. They are of the site, not the address: a domain's reuse
   (INV-47) never copies them. No new issue field or engine (the API's issue schema is closed).
-  `TestContract_INV50_*`, `cmd/vedette` `TestWordPressPlan_*`, `TestExposureRunnerAsksWordPressComponents`,
+  `TestContract_INV50_*` (`TestContract_INV50_WordPressCoreGoesOnlyWhenItWasRead`, `TestContract_INV50_WordPressUnderAPathSaysSo`),
+  `cmd/vedette` `TestWordPressPlan_*`, `TestExposureRunnerAsksWordPressComponents`,
   `TestExposureMatcher_CPE23Strings`, `TestExposureMatcher_WordPressComponents`.
 ## Preconditions and postconditions
 

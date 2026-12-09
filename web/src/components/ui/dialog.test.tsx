@@ -1,4 +1,6 @@
-import { act, render, screen, within } from '@testing-library/react'
+import { useState } from 'react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { Dialog, DialogContent, DialogFooter } from './dialog'
 import { ApiError } from '@/lib/api'
@@ -20,6 +22,29 @@ describe('DialogContent title', () => {
     const dialog = screen.getByRole('dialog', { name: 'Add a token' })
     expect(dialog).toHaveAccessibleDescription('A fake key that alerts when used.')
     expect(dialog.textContent!.split('Add a token')).toHaveLength(2)
+  })
+})
+
+describe('DialogContent focus', () => {
+  it('a dialog that is always rendered and opened by state returns focus to the button that opened it', async () => {
+    const user = userEvent.setup()
+    const Box = () => {
+      const [open, setOpen] = useState(false)
+      return (
+        <>
+          <button type="button" onClick={() => setOpen(true)}>Stop now</button>
+          <Dialog open={open} onOpenChange={setOpen}><DialogContent title="Stop this scan?"><button type="button">Cancel</button></DialogContent></Dialog>
+        </>
+      )
+    }
+    render(<Box />)
+    const opener = screen.getByRole('button', { name: 'Stop now' })
+    opener.focus()
+    await user.keyboard('{Enter}')
+    expect(await screen.findByRole('dialog', { name: 'Stop this scan?' })).toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(opener).toHaveFocus()
   })
 })
 

@@ -683,6 +683,9 @@ test.describe('data', () => {
     // what stays on the box is said before the page leaves (the honeypot's raw log)
     const done = page.getByRole('dialog', { name: 'All data deleted' })
     await expect(done).toContainText("honeypot's raw log")
+    // the box comes back, but the notice stays readable until the administrator goes on
+    await expect(page.getByText('The box is back and first-run setup is open.')).toBeVisible()
+    await expect(done).toBeVisible()
     await done.getByRole('button', { name: 'Continue to setup' }).click()
     await expect(page).toHaveURL(/\/setup/)
     await expect(page.getByRole('heading', { level: 1, name: 'First-time Vedette setup' })).toBeVisible()
@@ -694,8 +697,8 @@ test.describe('data', () => {
     await page.getByRole('button', { name: 'Use sample data' }).click()
     await expect(h1(page)).toContainText('Today')
     await page.goto('/devices')
-    // the box itself is a sample device too: 31 + 1
-    await expect(page.getByText(/^32 devices, /)).toBeVisible()
+    // the whole sample set is back, the box itself included (the same 37 as a fresh sample session)
+    await expect(page.getByText(/^37 devices, /)).toBeVisible()
     await page.goto('/settings/data')
     await page.getByRole('button', { name: 'Restore sample data', exact: true }).click()
     await page.getByRole('button', { name: 'Restore and reload' }).click()

@@ -2,6 +2,7 @@
 // Run: pnpm exec playwright test -c playwright.qa.config.ts e2e/qa/core.spec.ts
 import { createHmac } from 'node:crypto'
 import { expect, test, type Page } from '@playwright/test'
+import { BUNDLE_IN_UI } from '../../src/lib/bundle'
 import { axeViolations, collectErrors, expectAccessible, shot, finishSetup } from '../helpers'
 import { POST_V1_IN_UI } from '../../src/lib/postV1'
 
@@ -110,9 +111,9 @@ test.describe('first-run setup', () => {
     // Setup is sent once; the optional extras and the first data load follow, then Home
     await page.getByRole('button', { name: 'Skip for now' }).click()
     await page.getByRole('button', { name: /^Go in now/ }).click()
-    // Home of a clean box: its heading is the "CISA list not fetched yet" sentence, not "Today"; the alert channel reminder shows it landed
+    // Home of a clean box: its first-run list shows it landed
     await expect(page).toHaveURL(/\/$/)
-    await expect(page.getByText('No alert channel yet')).toBeVisible()
+    await expect(page.getByText(/^Get alerts/).first()).toBeVisible({ timeout: 20_000 }) // the first-run list on Home, once its data has come (the first view of a clean box takes several seconds)
     expect(posts).toBe(1)
     noErrors(errors)
   })
@@ -212,9 +213,9 @@ test.describe('first-run setup', () => {
     await expect(h1(page)).toBeVisible()
     await expect(page).toHaveURL(/\/$/)
     // no channel yet: Home says so and links to Settings, Alert channels
-    await expect(page.getByText('No alert channel yet')).toBeVisible()
+    await expect(page.getByText(/^Get alerts/).first()).toBeVisible({ timeout: 20_000 }) // the first-run list on Home, once its data has come (the first view of a clean box takes several seconds)
     await shot(page, 'core', 'setup-home-no-channel')
-    await expect(page.getByRole('link', { name: 'Set up an alert channel' })).toHaveAttribute('href', '/settings/channels')
+    await expect(page.getByRole('link', { name: 'Set up alerts' })).toHaveAttribute('href', '/settings/channels')
 
     // scope reached the inventory module
     const inv = await page.evaluate(async () => (await (await fetch('/api/v1/inventory/settings')).json()) as { lan_ranges: string[]; active: { enabled: boolean } })
@@ -332,7 +333,9 @@ test.describe('users and roles', () => {
     await expect(page.getByText('1 active user', { exact: true })).toBeVisible() // the count is the list's toolbar line
     await shot(page, 'core', 'users-clean')
     const vis = { visible: true }
-    await expect(page.getByRole('button', { name: /Disable Alex Admin/ }).filter(vis)).toBeDisabled()
+    await page.getByRole('button', { name: 'More actions for Alex Admin' }).filter(vis).click() // the rarer actions sit in the row's menu
+    await expect(page.getByRole('menuitem', { name: /^Disable/ })).toBeDisabled()
+    await page.keyboard.press('Escape')
     await page.getByLabel('Role of Alex Admin', { exact: true }).filter(vis).selectOption('viewer')
     await expect(page.getByText(/At least one active administrator who signs in with a password must remain/).first()).toBeVisible()
     await expect(page.getByLabel('Role of Alex Admin', { exact: true }).filter(vis)).toHaveValue('admin')
@@ -373,17 +376,20 @@ test.describe('users and roles', () => {
     await page.goto('/settings/users')
     await page.getByLabel('Role of Lan IT', { exact: true }).filter(vis).selectOption('admin')
     await toastText(page, /Saved/)
-    await page.getByRole('button', { name: 'Disable Lan IT' }).filter(vis).click()
+    await page.getByRole('button', { name: 'More actions for Lan IT' }).filter(vis).click()
+    await page.getByRole('menuitem', { name: /^Disable/ }).click()
     await expect(page.getByText('Disabled').filter(vis).first()).toBeVisible()
     await logoutApi(page)
     await login(page, 'lan@example.test', lanPw) // the right password: a disabled account still cannot sign in
     await expect(page.getByText('Wrong email or password.')).toBeVisible()
     await login(page, LOGIN.email, LOGIN.password)
     await page.goto('/settings/users')
-    await page.getByRole('button', { name: 'Enable Lan IT again' }).filter(vis).click()
-    await page.getByRole('button', { name: 'Reset password of Lan IT' }).filter(vis).click()
+    await page.getByRole('button', { name: 'More actions for Lan IT' }).filter(vis).click()
+    await page.getByRole('menuitem', { name: /^Enable/ }).click()
+    const resetPassword = async () => { await page.getByRole('button', { name: 'More actions for Lan IT' }).filter(vis).click(); await page.getByRole('menuitem', { name: /^Reset password/ }).click() }
+    await resetPassword()
     await page.getByRole('button', { name: 'Cancel' }).click()
-    await page.getByRole('button', { name: 'Reset password of Lan IT' }).filter(vis).click()
+    await resetPassword()
     await page.getByRole('button', { name: 'Reset', exact: true }).click()
     await expect(page.getByRole('dialog', { name: 'Password reset' })).toBeVisible()
     await page.getByRole('button', { name: 'I have copied it' }).click()
@@ -427,7 +433,8 @@ test.describe('modules', () => {
     await expect(sw('Notifications')).toBeChecked()
     await expect(sw('Reports')).toBeChecked()
     if (!isMobile) await expect(nav.getByRole('link', { name: /^Reports/ })).toBeVisible() // on a phone the sidebar is behind the menu button
-    if (!isMobile) await expect(nav.getByRole('link', { name: /^Reports/ })).toContainText('Preview')
+    // the Preview mark sits on the module's row in Settings, not on its sidebar entry
+    await expect(page.getByRole('list', { name: 'Modules' }).getByRole('listitem').filter({ hasText: /^Reports/ })).toContainText('Preview')
     await sw('Notifications').click()
     const off = page.getByRole('dialog', { name: 'Turn off Notifications?' })
     await expect(off.getByText('Reports')).toBeVisible()
@@ -440,7 +447,8 @@ test.describe('modules', () => {
     await expect(page.getByText(/is off|off\b/i).first()).toBeVisible()
     await shot(page, 'core', 'module-off-page')
     await page.goto('/settings/modules')
-    await expect(sw('Core')).toBeDisabled()
+    await expect(sw('Core')).toHaveCount(0) // Core has no switch: it is always on
+    await expect(page.getByRole('list', { name: 'Modules' }).getByRole('listitem').filter({ hasText: /^Core/ })).toContainText('Always on')
     await page.reload()
     await expect(sw('Notifications')).toBeChecked()
     noErrors(errors)
@@ -455,17 +463,20 @@ test.describe('updates', () => {
     await page.goto('/settings/updates')
     await expect(softwareVersion(page)).toHaveText(/^1\.0\.0( |$)/)
     await shot(page, 'core', 'updates')
-    await expect(page.getByText('No updates yet.')).toBeVisible()
     await expect(page.getByRole('button', { name: /^Back to / })).toHaveCount(0)
-    await expect(page.getByRole('alert').filter({ hasText: 'known vulnerabilities' })).toBeVisible()
+    await page.getByRole('tab', { name: 'Settings' }).click() // the update history is on the Settings tab
+    await expect(page.getByText('No updates yet.')).toBeVisible()
+    await page.getByRole('tab', { name: /^Vedette/ }).click()
+    await expect(page.getByRole('alert').filter({ hasText: /known vulnerabilit(y|ies)/ })).toBeVisible()
     await page.getByRole('button', { name: 'Check for Vedette releases' }).click()
     await toastText(page, /new items/)
     await page.getByRole('button', { name: /^Update Vedette software$/ }).click()
+    await page.getByRole('dialog', { name: /^Update Vedette to / }).getByRole('button', { name: /^Update to / }).click() // it asks first, with what a restart costs
     await expect(page.getByRole('heading', { name: 'Updating Vedette software to 1.0.1' })).toBeVisible()
     await shot(page, 'core', 'updates-run')
     await toastText(page, /installed next to the old version/)
     await expect(softwareVersion(page)).toHaveText(/^1\.0\.1( |$)/)
-    await expect(page.getByRole('alert').filter({ hasText: 'known vulnerabilities' })).toHaveCount(0)
+    await expect(page.getByRole('alert').filter({ hasText: /known vulnerabilit(y|ies)/ })).toHaveCount(0)
     await page.getByRole('button', { name: /Back to 1\.0\.0/ }).click()
     await page.getByRole('button', { name: 'Cancel' }).click()
     await page.getByRole('button', { name: /Back to 1\.0\.0/ }).click()
@@ -478,18 +489,24 @@ test.describe('updates', () => {
     await page.getByRole('button', { name: 'Roll back', exact: true }).click()
     await toastText(page, /rolled back/)
     await expect(softwareVersion(page)).toHaveText(/^1\.0\.0( |$)/)
-    const dl = page.waitForEvent('download')
-    await page.getByRole('button', { name: 'Export bundle' }).click()
-    const fs = await import('node:fs')
-    const good = fs.readFileSync((await (await dl).path())!, 'utf8')
-    const bad = good.replace(/mock-sig-[0-9a-f]{8}/, 'mock-sig-00000000')
-    await page.getByLabel('Bundle file', { exact: true }).setInputFiles({ name: 'bad.json', mimeType: 'application/json', buffer: Buffer.from(bad) })
-    await toastText(page, /Invalid signature/)
-    await page.getByLabel('Bundle file', { exact: true }).setInputFiles({ name: 'junk.json', mimeType: 'application/json', buffer: Buffer.from('not json at all') })
-    await toastText(page, /not a Vedette bundle/)
-    await page.getByLabel('Bundle file', { exact: true }).setInputFiles({ name: 'good.json', mimeType: 'application/json', buffer: Buffer.from(good) })
-    await toastText(page, /Bundle imported/)
-    await expect(softwareVersion(page)).toHaveText(/^1\.0\.1( |$)/)
+    if (BUNDLE_IN_UI) { // the offline bundle is not in v1: no block on Updates, the box answers 501
+      await page.getByRole('tab', { name: 'Settings' }).click()
+      const dl = page.waitForEvent('download')
+      await page.getByRole('button', { name: 'Export bundle' }).click()
+      const fs = await import('node:fs')
+      const good = fs.readFileSync((await (await dl).path())!, 'utf8')
+      const bad = good.replace(/mock-sig-[0-9a-f]{8}/, 'mock-sig-00000000')
+      await page.getByLabel('Bundle file', { exact: true }).setInputFiles({ name: 'bad.json', mimeType: 'application/json', buffer: Buffer.from(bad) })
+      await toastText(page, /Invalid signature/)
+      await page.getByLabel('Bundle file', { exact: true }).setInputFiles({ name: 'junk.json', mimeType: 'application/json', buffer: Buffer.from('not json at all') })
+      await toastText(page, /not a Vedette bundle/)
+      await page.getByLabel('Bundle file', { exact: true }).setInputFiles({ name: 'good.json', mimeType: 'application/json', buffer: Buffer.from(good) })
+      await toastText(page, /Bundle imported/)
+      await page.getByRole('tab', { name: /^Vedette/ }).click()
+      await expect(softwareVersion(page)).toHaveText(/^1\.0\.1( |$)/)
+      await page.getByRole('tab', { name: 'Settings' }).click()
+    }
+    await page.getByRole('tab', { name: 'Settings' }).click() // the update channel is on the Settings tab
     await page.getByRole('button', { name: 'Beta' }).click()
     await expect(page.getByText(/Get new builds early/)).toBeVisible()
     await page.getByRole('button', { name: 'Stable' }).click()
@@ -527,7 +544,8 @@ test.describe('updates: system helper', () => {
     await expect(helperRow(page).getByRole('button', { name: 'About System helper' })).toHaveAccessibleDescription('If a new version does not start, the box goes back to the one before by itself.')
     await expect(helperRow(page).getByRole('button')).toHaveCount(1)
     await page.getByRole('button', { name: /^Update Vedette software$/ }).click()
-    await expect(page.getByText('Step 1 of 4: update the system helper')).toBeVisible()
+    await page.getByRole('dialog', { name: /^Update Vedette to / }).getByRole('button', { name: /^Update to / }).click() // it asks first, with what a restart costs
+    await expect(page.getByText(/Step 1 of 4:\s*update the system helper/)).toBeVisible()
     await expect(page.getByText('Updating the system helper. Vedette keeps running; settings that need the helper cannot be changed until this step ends.')).toBeVisible()
     await expect(page.getByRole('button', { name: /^Back to .*Vedette software/ })).toBeDisabled()
   }
@@ -548,7 +566,7 @@ test.describe('updates: system helper', () => {
     await updateWith(page, 'self_update_unhealthy')
     const why = 'The new system helper 1.0.1 did not start correctly, so the box went back to 1.0.0 by itself. Nothing else was changed.'
     await expect(page.getByRole('heading', { name: 'Update to 1.0.1 did not start; back on 1.0.0' })).toBeVisible()
-    await expect(page.getByText(why, { exact: true })).toBeVisible()
+    await expect(page.getByText(why, { exact: true }).first()).toBeVisible()
     await expect(helperRow(page)).toContainText('1.0.0')
     await expect(softwareVersion(page)).toHaveText(/^1\.0\.0( |$)/)
     await expect(page.getByRole('button', { name: /^Update Vedette software$/ })).toBeEnabled()
@@ -559,7 +577,7 @@ test.describe('updates: system helper', () => {
     const errors = collectErrors(page)
     await updateWith(page, 'signature_invalid')
     await expect(page.getByRole('heading', { name: 'Update of Vedette software to 1.0.1 failed' })).toBeVisible()
-    await expect(page.getByText('The system helper in this update is not signed by the Vedette release key. Nothing was installed.', { exact: true })).toBeVisible()
+    await expect(page.getByText('The system helper in this update is not signed by the Vedette release key. Nothing was installed.', { exact: true }).first()).toBeVisible()
     await expect(helperRow(page)).toContainText('1.0.0')
     await expect(softwareVersion(page)).toHaveText(/^1\.0\.0( |$)/)
     noErrors(errors)
@@ -571,11 +589,11 @@ test.describe('privacy', () => {
     const errors = collectErrors(page)
     await cleanInstall(page)
     await page.goto('/settings/privacy')
-    await expect(page.locator('header:has(h1)').first()).toContainText('connects out only for the flows listed below')
+    await expect(page.locator('header:has(h1)').first()).toContainText('Below is every data flow that goes out to the Internet.')
     await expectAccessible(page, 'privacy')
     // table on desktop, list on a phone
     await expect(isMobile ? page.getByRole('list', { name: 'Data flows that leave the box' }).getByRole('listitem') : page.getByRole('table', { name: 'Data flows that leave the box' }).locator('tbody tr')).toHaveCount(15)
-    await expect(page.getByText(/Anonymous signal: not sent\./)).toBeVisible()
+    await expect(page.getByRole('button', { name: 'About Anonymous signal' })).toHaveAccessibleDescription(/^Not sent\. The box sends no anonymous signal/) // the statement is behind the section's ⓘ
     await shot(page, 'core', 'privacy')
     await expect(page.getByRole('switch', { name: 'Send anonymous signal' })).toHaveCount(0)
     await expect(page.getByLabel('JSON, exactly what would be sent', { exact: true })).toHaveCount(0)
@@ -713,10 +731,11 @@ test.describe('viewer and operator roles', () => {
         if (role === 'viewer') await shot(page, 'core', `role-viewer-${sec}`)
       }
       await page.goto('/settings/updates')
-      const check = page.getByRole('button', { name: 'Check now' })
+      const check = page.getByRole('button', { name: 'Check for Vedette releases' })
       if (role === 'viewer') await expect(check).toBeDisabled(); else await expect(check).toBeEnabled()
-      await expect(page.getByRole('button', { name: 'Import bundle' })).toBeDisabled()
       await expect(page.getByRole('button', { name: /^Back to / }).first()).toBeDisabled()
+      await page.getByRole('tab', { name: 'Settings' }).click()
+      if (BUNDLE_IN_UI) await expect(page.getByRole('button', { name: 'Import bundle' })).toBeDisabled()
       await expect(page.getByRole('button', { name: 'Beta' })).toBeDisabled()
       await page.goto('/account')
       await expect(h1(page)).toHaveText('My account')
@@ -772,15 +791,27 @@ test.describe('look and feel', () => {
     await page.goto('/')
     await page.evaluate(() => localStorage.clear())
     await page.goto('/setup')
+    await page.getByRole('checkbox', { name: 'I have read, understood and agree to the terms of use' }).click() // The terms of use come first
+    await page.getByRole('button', { name: 'Continue' }).click()
     await shot(page, 'core', `${info.project.name}-setup`)
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1)
+    // the next control in order: only a field's own ⓘ ("About …") may sit between two fields
+    const tabTo = async (target: ReturnType<Page['locator']>) => {
+      for (let i = 0; i < 3; i++) {
+        await page.keyboard.press('Tab')
+        if (await target.evaluate((el) => el === document.activeElement)) return
+        expect(await page.evaluate(() => document.activeElement?.outerHTML.slice(0, 300) ?? ''), 'between two fields only an info button').toMatch(/aria-label="About /)
+      }
+      await expect(target).toBeFocused()
+    }
     await page.getByLabel('Organization name', { exact: true }).focus()
-    await page.keyboard.press('Tab'); await expect(page.getByLabel('Admin name', { exact: true })).toBeFocused()
-    await page.keyboard.press('Tab'); await expect(page.getByLabel('Sign-in email', { exact: true })).toBeFocused()
-    await page.keyboard.press('Tab'); await expect(page.getByLabel('Password', { exact: true })).toBeFocused()
-    await page.keyboard.press('Tab'); await expect(page.getByLabel('Repeat password', { exact: true })).toBeFocused()
-    await expect(page.getByRole('button', { name: 'Back' })).toHaveCount(0) // Step 1 has no Back
-    await page.keyboard.press('Tab'); await expect(page.getByRole('button', { name: 'Continue' })).toBeFocused()
+    await tabTo(page.locator('#s-tz')) // the box's time zone follows the organization name
+    await tabTo(page.getByLabel('Admin name', { exact: true }))
+    await tabTo(page.getByLabel('Sign-in email', { exact: true }))
+    await tabTo(page.getByLabel('Password', { exact: true }))
+    await tabTo(page.getByLabel('Repeat password', { exact: true }))
+    await tabTo(page.getByRole('button', { name: 'Back' }).last()) // the terms step comes before this one: Back goes to it, then Continue
+    await tabTo(page.getByRole('button', { name: 'Continue' }))
     // network step on a phone: rows fit, no sideways scroll
     await startClean(page)
     await next(page)

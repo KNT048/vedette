@@ -12,17 +12,17 @@
 
 ## Steps
 
-1. **Open Assets → Devices.** Each row shows the device, its risk, IP, type, where Vedette learned it (Sources) and when it was last seen.
+1. **Open Assets → Devices.** Each row shows the device, its risk, IP, type and where Vedette learned it (Sources). The line under the search box says how many devices were seen in the last hour.
 
    ![The Devices list](images/02-devices-list.webp)
 
-   ① Not added: new devices the sensor found ② Sensor and agents: the sensor, the agents and the scan scope ③ Add a device ④ Scan network now (only when you confirmed scanning) ⑤ Sources: Scan, Listening, Manual, SNMP, osquery…
+   ① Not added: new devices the sensor found ② Sensor and agents: the sensor, the agents and the scan scope ③ Add a device ④ Scan network now (only when you confirmed scanning) ⑤ Sources: Scan, Passive (listening), Manual, SNMP, osquery…
 
-2. **Add what the sensor found.** Open **Not added**. Press **Add device** on yours, **Ignore** on a device you know but need not watch, **Remove** on one you do not recognise (it comes back if it is still on the network). **Add all** takes them all.
+2. **Add what the sensor found.** Open **Not added**. Press **Add device** on yours, or **Ignore** on a device you know but need not watch (it moves to the ignored list). A device you do not recognise can be removed from the list (**More → Remove from list** on its page): discovery then keeps it out, and it waits under **Removed** in **Not added** in case you want it back. **Add all** takes them all.
 
    ![The Not added tab](images/02-to-review.webp)
 
-   ① Add all ② the three choices on one device ③ Notify me about new devices, through your alert channels
+   ① Add all ② the two choices on one device ③ Notify me about new devices, through your alert channels
 
 3. **Add a device by hand** (a firewall, a NAS, anything the sensor cannot identify): **Add a device → Manual**. Enter the IP address or host name, type the product (for example "fortigate 60f") and pick it from the list, and add the version if you know it. Press **Add**.
 
@@ -36,13 +36,13 @@
 
    ① Copy from another device reuses settings you already entered ② v2c sends the community in clear text: use v3 when the device supports it ③ when Vedette asks: in the scan window and on Check now ④ Add device and turn SNMP on
 
-5. **Install the osquery agent on a Linux or Windows server.** **Add a device → osquery**. If the Agent intake module is off, press **Turn on Agent intake** in the dialog. Pick the operating system and press **Create install command**. Copy the token somewhere safe (it is shown once), then copy the one-line command and run it as root on the server.
+5. **Install the osquery agent on a Linux or Windows server.** **Add a device → osquery**. If the Agents module is off, press **Turn on Agents** in the dialog. Pick the operating system: the dialog creates the token and the install command for it. Copy the token somewhere safe (it is shown once), then copy the one-line command and run it as root on the server.
 
    ![The osquery install command](images/02-add-osquery.webp)
 
    ① the operating system ② the token, shown once ③ the address the agent will call: change it in Settings → Box network if it is wrong ④ the one-line install command, with the script's SHA-256 under it
 
-   Each **Create install command** makes a new token; the Agents tab shows when it expires and removes the unused ones. To remove osquery from a server later, open **Remove osquery later** in the same dialog.
+   Each time you open this dialog it makes a new token; the Agents tab shows when it expires and removes the unused ones. To remove osquery from a server later, open **Remove osquery later** in the same dialog.
 
 6. **Many devices at once:** **Add a device → CSV import → Download sample file**, fill it in Excel and choose it (up to 500 rows, 200 KB).
 
@@ -53,7 +53,7 @@
 - The device appears in **Devices** with its product and version, and SNMP or osquery under **Sources**.
 - For an agent: **Devices → Sensor and agents → Agents** lists the token with **Machines enrolled** and the machine under **Machines with an agent**. An agent asks the box for its settings every 5 minutes and counts as quiet after three missed calls.
 
-  ![The Agents tab](images/02-agents.webp)
+  ![The Agents view](images/02-agents.webp)
 
   ① Agents ② the enrollment tokens: who made them, when they expire, how many machines used them ③ Remove unused tokens ④ the machines that report through an agent
 

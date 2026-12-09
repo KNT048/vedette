@@ -3,7 +3,7 @@
 // their positions, so the guidance on the images stays right when the layout moves.
 //
 //   pnpm --dir web cookbook-shots            all shots (starts its own Vite dev server with the sample data)
-//   pnpm --dir web cookbook-shots 03 04      only the shots whose name starts with 03 or 04
+//   pnpm --dir web cookbook-shots 03 04      only the shots whose name starts with 03 or 04 (readme: the README pictures in docs/images)
 //   COOKBOOK_BASE_URL=http://localhost:5173  use a dev server that already runs
 //
 // Never point it at a real box: the shots must show sample data only.
@@ -12,10 +12,11 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import net from 'node:net'
 import path from 'node:path'
 import { chromium } from '@playwright/test'
-import { SHOTS } from './cookbook-shots.list.mjs'
+import { SHOTS, README_SHOTS } from './cookbook-shots.list.mjs'
 
 const WEB = path.resolve(import.meta.dirname, '..')
 const OUT = path.resolve(WEB, '../docs/cookbook/images')
+const README_OUT = path.resolve(WEB, '../docs/images')
 // A fixed clock: the sample data is dated relative to "now", so a fixed now keeps the images stable between runs.
 const NOW = new Date('2026-11-24T09:30:00+07:00')
 const VIEWPORT = { width: 1280, height: 800 }
@@ -170,6 +171,8 @@ function helpers(page, name) {
           x0 = Math.min(x0, drawn.x - dx); y0 = Math.min(y0, drawn.y - dy); x1 = Math.max(x1, drawn.x - dx + drawn.w); y1 = Math.max(y1, drawn.y - dy + drawn.h)
         }
         const x = Math.max(0, x0), y = Math.max(0, y0)
+        // A sticky header must sit at the top of the page, not at the scroll position the marks were measured at.
+        if (!fixed) await page.evaluate(() => window.scrollTo(0, 0))
         png = await page.screenshot({ ...opts, fullPage: !fixed, clip: { x, y, width: Math.min(doc.w, x1) - x, height: Math.min(doc.h, y1, y + maxHeight) - y } })
       }
       writeFileSync(path.join(OUT, `${name}.webp`), await toWebp(png))
@@ -213,7 +216,8 @@ async function signInWithSample(page) {
 
 const filters = process.argv.slice(2)
 const todo = SHOTS.filter((s) => !filters.length || filters.some((f) => s.name.startsWith(f)))
-if (!todo.length) { console.error(`no shot matches ${filters.join(' ')}`); process.exit(2) }
+const readmeTodo = README_SHOTS.filter((s) => !filters.length || filters.some((f) => s.name.startsWith(f)))
+if (!todo.length && !readmeTodo.length) { console.error(`no shot matches ${filters.join(' ')}`); process.exit(2) }
 mkdirSync(OUT, { recursive: true })
 const server = await startServer()
 const browser = await chromium.launch()
@@ -239,6 +243,24 @@ try {
     } finally {
       if (shot.fresh) await page.context().close()
       else await page.keyboard.press('Escape').catch(() => {})
+    }
+  }
+  // The README's pictures: the Home page at twice the pixel density, in the light and the dark scheme, as PNG.
+  for (const shot of readmeTodo) {
+    const ctx = await browser.newContext({ viewport: shot.viewport, deviceScaleFactor: 2, locale: 'en-US', timezoneId: 'Asia/Ho_Chi_Minh', colorScheme: shot.scheme, reducedMotion: 'reduce', baseURL: server.base })
+    const page = await ctx.newPage()
+    try {
+      await page.clock.setFixedTime(NOW)
+      await signInWithSample(page)
+      await shot.run(page)
+      await page.mouse.move(0, 0)
+      writeFileSync(path.join(README_OUT, shot.file), await page.screenshot({ animations: 'disabled', caret: 'hide' }))
+      console.log(`ok   ${shot.name}`)
+    } catch (e) {
+      failed++
+      console.error(`FAIL ${shot.name}: ${e.message.split('\n')[0]}`)
+    } finally {
+      await ctx.close()
     }
   }
 } finally {

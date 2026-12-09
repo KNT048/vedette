@@ -41,7 +41,7 @@
 
 ## Part B: backup and restore
 
-1. **Open Settings → Data.** The box backs itself up every day and keeps the last 7 scheduled copies (**Scheduled backups**; **Change** sets the time, **Run now** makes one at once). If a scheduled backup fails, the alert channels are told. **Download backup** makes a new backup, keeps a copy on the box (listed as Manual) and saves it on your computer. The box also keeps a backup before every Vedette update, operating system update and restore.
+1. **Open Settings → Data and backups.** The box backs itself up every day and keeps the last 7 scheduled copies (**Scheduled backups**; **Change** sets the time, **Run now** makes one at once). If a scheduled backup fails, the alert channels are told. **Download backup** makes a new backup, keeps a copy on the box (listed as Manual) and saves it on your computer. The box also keeps a backup before every Vedette update, operating system update and restore.
 
    ![The Data page](images/08-data.webp)
 
@@ -63,11 +63,11 @@
 
    ① the copy kept before the restore ② your password ③ the confirmation ④ Restore
 
-4. **Move to a new box:** install Vedette on the new machine ([recipe 01](01-install-and-setup.md)). On the wizard's Account step choose **Restore from a backup**, enter the setup code, choose the backup file and enter its password (or add the key file), press **Check the backup**, then **Restore**. Sign in with your password from the old box.
+4. **Move to a new box:** install Vedette on the new machine ([recipe 01](01-install-and-setup.md)). On the wizard's Organization step choose **Restore from a backup**, enter the setup code, choose the backup file and enter its password (or add the key file), press **Check the backup**, then **Restore**. Sign in with your password from the old box.
 
 ## Part C: keep the disk from filling up (Logs module)
 
-When the **Logs** module (a Preview module) receives syslog from your devices, set how much disk the logs may take: **Intrusion detection → Logs → Retention**.
+When the **Logs** module (a Preview module) receives syslog from your devices, set how much disk the logs may take: **Detect → Logs → Retention**.
 
 1. **Keep logs for** sets the retention period. Under it, **Storage limit** is for all log sources together: 2 to 32 GB, a custom size, or **No limit**. Press **Change**, pick one and **Save** (a smaller limit says how much of the oldest logs it deletes and asks first).
 2. The tab says how many days of logs are really kept and what limits them: the retention period, the storage limit or free disk space.
@@ -76,5 +76,5 @@ When the **Logs** module (a Preview module) receives syslog from your devices, s
 ## Check that it worked
 
 - After an update: **Updates → Settings tab → Update history** lists the change and who made it, **Versions in use** shows the new version with Signature "Valid", and the sidebar shows the version you run.
-- Scheduled backups: **Settings → Data** shows the last scheduled backup and its size, and a Scheduled row a day under **Backups on this box**.
+- Scheduled backups: **Settings → Data and backups** shows the last scheduled backup and its size, and a Scheduled row a day under **Backups on this box**.
 - After a restore: the page says the backup was restored and a new "Before restore" row appears under **Backups on this box**.

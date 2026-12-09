@@ -21,17 +21,17 @@
 
 ## Steps
 
-1. **Open Settings → Alert channels.** Each channel shows its destination, its minimum level for incidents, whether it is on and when it was last tested.
+1. **Open Settings → Alert channels.** Each channel shows its destination, its minimum level for incidents, a switch to turn it on or off, and when it last sent (or that the last send failed).
 
    ![The Alert channels page](images/04-channels.webp)
 
-   ① Set up a channel ② Edit one already set up ③ Send test ④ the result of the last test ⑤ the Settings tab: daily summary, quiet hours and alert triggers ⑥ History of sent messages
+   ① Set up a channel ② Edit one already set up (press its name) ③ the ⋯ menu: Send test, Edit, Remove channel ④ when the channel last sent, or that the send failed ⑤ When alerts go out, further down the same page: alert triggers, quiet hours and the daily summary ⑥ Delivery history of sent messages
 
-2. **Email:** press **Set up** (or **Edit**). Pick the **Provider**: it fills in the server, port and encryption. Enter the username, the Send from address, the recipients (comma-separated) and the password. Choose the **Minimum level for incidents and system notices**, tick **Turn this channel on**, press **Save and send test**.
+2. **Email:** press **Set up** (or press the channel's name to edit it). Pick the **Provider**: it fills in the server, port and encryption. Enter the username, the Send from address, the recipients under **Send to** (comma-separated) and the password. Choose the **Minimum level for incidents and system notices**, tick **Turn this channel on**, press **Save and send test**.
 
    ![The Email channel form](images/04-email-form.webp)
 
-   ① Provider ② Send to ③ the minimum level for incidents and system notices: exploited findings are always sent ④ Save and send test
+   ① Provider ② Send to (the recipients) ③ the minimum level for incidents and system notices: exploited findings are always sent ④ Save and send test
 
    For Microsoft 365, pick one of the two Microsoft providers instead of a password: see **Email through Microsoft 365** below.
 
@@ -39,16 +39,16 @@
 
    ![The Telegram channel form](images/04-telegram-form.webp)
 
-   ① Bot token ② Find my chat ③ Chat ID, filled in for you ④ Save and send test
+   ① Bot token (below the chat ID) ② Find my chat ③ Chat ID, filled in for you ④ Save and send test
 
 4. **Slack:** press **Set up**, paste the **Incoming Webhook URL** (in your Slack app, turn on Incoming Webhooks and add it to a channel), give it a label such as #it-alerts if you like, and press **Save and send test**. The URL is a secret: anyone with it can post to that channel.
 
 5. **Webhook** (your own tool or a ticket system): press **Set up**, enter the **Webhook URL** (https://, or http:// only on your internal network) and a **Signing key** of at least 16 characters (**Generate random** makes one). Each request is a JSON POST signed with HMAC-SHA256 in the X-Vedette-Signature header; the key's help text says how to check it.
 
-6. **On the Settings tab:**
+6. **Under When alerts go out** (further down the same page; each change saves as you make it):
+   - **What sends an alert** (alert triggers): which kinds of event send a message, and from which severity (for example Decoy touched, Connection to a known-bad address or New device seen). What is off still shows on Incidents and on the finding. **Back to defaults** restores the standard set.
+   - **Quiet hours:** messages are held during these hours, then sent together; **Still send Critical right away** lets Critical through.
    - **Daily summary:** the time of the one message a day with everything that did not send an alert. **Change** sets it.
-   - **Quiet hours:** messages are held during these hours, then sent together; **Still send Critical right away** lets Critical through. Press **Save quiet hours**.
-   - **Alert triggers:** which kinds of event send a message, and from which severity (for example Decoy touched, Connection to a known-bad address or New device seen). What is off still shows on Incidents and on the finding. Press **Save alert triggers**.
 
 ## Email through Microsoft 365
 
@@ -93,7 +93,7 @@ Both start in the Microsoft Entra admin center. Both need a work or school mailb
 
 5. **Turn on SMTP AUTH for the mailbox,** if it is off. This sign-in sends through Microsoft's SMTP server with a token, and Microsoft turns SMTP AUTH off in many tenants. In the Microsoft 365 admin center: **Users** → **Active users** → the mailbox → **Mail** → **Manage email apps** → tick **Authenticated SMTP** → **Save changes** ([Microsoft's guide](https://learn.microsoft.com/en-us/exchange/clients-and-mobile-in-exchange-online/authenticated-client-smtp-submission)).
 
-6. **Fill in Vedette.** Open **Settings** → **Alert channels**, press **Set up** (or **Edit**) on Email, and pick the provider **Microsoft 365 (sign in as the user)**. The server, port and encryption fill in by themselves. In **Tenant ID**, replace "organizations" with the Directory (tenant) ID; in **Client ID**, paste the Application (client) ID.
+6. **Fill in Vedette.** Open **Settings** → **Alert channels**, press **Set up** (or the channel's name) on Email, and pick the provider **Microsoft 365 (sign in as the user)**. The server, port and encryption fill in by themselves. In **Tenant ID**, replace "organizations" with the Directory (tenant) ID; in **Client ID**, paste the Application (client) ID.
 
    ![The Email channel with Microsoft 365 (sign in as the user)](images/04-m365-form-provider.webp)
 
@@ -138,7 +138,7 @@ This is the same setup many administrators already use for GitLab's Microsoft Gr
 
 ### When the test fails
 
-The channel's row and the History show one sentence that says what Microsoft refused. Find it below.
+The channel's row and the Delivery history show one sentence that says what Microsoft refused. Find it below.
 
 | Vedette says | What to do |
 | --- | --- |
@@ -165,9 +165,9 @@ A changed permission can take a few minutes to reach Microsoft's servers; wait f
 ## Check that it worked
 
 - The channel's row shows "Tested …: success", and the test message arrives.
-- Later, **History** (top right of Alert channels) lists every message with its result; filter it by channel, result or kind. A failed one says why and offers **Send again**. **Not sent** at the top lists vulnerability alerts that could not go out.
+- Later, **Delivery history** (top right of Alert channels) lists every message with its result; filter it by channel, result or kind. A failed one says why and offers **Send again**. **Not sent** at the top lists vulnerability alerts that could not go out.
 
-  ![The History of sent messages](images/04-history.webp)
+  ![The Delivery history of sent messages](images/04-history.webp)
 
   ① Not sent: vulnerability alerts that could not go out ② filter by result ③ a failed message and the reason ④ Send again
 

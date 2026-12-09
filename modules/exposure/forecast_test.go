@@ -125,7 +125,7 @@ func TestForecastScanRefusesWhatThePressRefuses(t *testing.T) {
 	}
 	e3.waitScan(run.ID)
 	f, err := e3.svc.ForecastScan(e3.ctx(), who, w.ID)
-	if err != nil || f.Starts != corerun.StartsRefused || f.Reason == nil || *f.Reason != corerun.ReasonTooSoon || f.RetryAfterS == nil || *f.RetryAfterS <= 0 || *f.RetryAfterS > int(ScanEvery.Seconds()) {
+	if err != nil || f.Starts != corerun.StartsRefused || f.Reason == nil || *f.Reason != "rate_limited" || f.RetryAfterS == nil || *f.RetryAfterS <= 0 || *f.RetryAfterS > int(ScanEvery.Seconds()) {
 		t.Fatalf("a second scan at once: %+v, %v", f, err)
 	}
 	_, pressed = e3.svc.StartScan(e3.ctx(), who, w.ID, "")

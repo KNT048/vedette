@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/knt048/vedette/core/api/oas"
 	"github.com/knt048/vedette/core/api/routes"
@@ -109,7 +110,7 @@ func (h *RunHandlers) ScanningGetRunsForecast(ctx context.Context, params oas.Sc
 	}
 	subject := ""
 	if src.Subject == SubjectRequired {
-		if subject = params.SubjectID.Or(""); subject == "" {
+		if subject = strings.TrimSpace(params.SubjectID.Or("")); subject == "" {
 			return nil, apierr.Invalid("subject_id is needed for " + string(params.Action) + ": the device or target it is for.")
 		}
 	}

@@ -275765,14 +275765,14 @@ type ScanningGetRunsForecastOK struct {
 	// comes back by itself), waits_window (it waits for the scan window). A refusal says the code the
 	// press would answer with: module_off, engine_off (active discovery or scanning is off),
 	// scope_not_confirmed, scanner_unavailable (nmap, the scan container, the template pack or the SNMP
-	// reader is not there), too_soon (the same work ran a moment ago, or an external scan of the target
-	// ran in the last 10 minutes; see retry_after_s), busy (a LAN sweep is going on, or a scan of the
-	// target is queued or going: after_run is it), unknown_device, out_of_scope, not_scannable,
-	// not_approved, not_set_up, secret_lost, moved, no_ip, declared_by_hand, box, excluded (SNMP),
-	// not_verified, expired, disabled, commitment_required, no_targets, too_many, nothing_to_check
-	// (vulnerability check).
+	// reader is not there), too_soon (a LAN sweep ran in the last 10 minutes; see retry_after_s),
+	// rate_limited (an external scan of the target ran in the last 10 minutes; see retry_after_s), busy (a
+	// LAN sweep is going on, or a scan of the target is queued or going: after_run is it), unknown_device,
+	// out_of_scope, not_scannable, not_approved, not_set_up, secret_lost, moved, no_ip, declared_by_hand,
+	// box, excluded (SNMP), not_verified, expired, disabled, commitment_required, no_targets, too_many,
+	// nothing_to_check (vulnerability check).
 	Reason NilString `json:"reason"`
-	// With too_soon: in how many seconds the press is taken again; null otherwise.
+	// With too_soon or rate_limited: in how many seconds the press is taken again; null otherwise.
 	RetryAfterS NilInt `json:"retry_after_s"`
 	// Now: it gets a place at once; after: it is queued (or waits for the scan worker) and starts after
 	// the run in its way; window: it waits for the scan window to open; refused: the box would not take

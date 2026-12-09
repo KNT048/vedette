@@ -3,6 +3,7 @@ package run_test
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -85,6 +86,12 @@ func TestARunWithAStepThatDidNotRunNeverEndsDone(t *testing.T) {
 	for i, w := range want {
 		if st := d.Steps[i]; st.Status != w.st || causeOf(st) != w.cause || st.EndedAt == nil {
 			t.Errorf("step %d = %s %q ended %v, want %s %q", i+1, st.Status, causeOf(st), st.EndedAt, w.st, w.cause)
+		}
+	}
+	for i, reason := range []string{"", "Not run: the scanner for this step was not available.", "Not needed: there was nothing for this step to do.",
+		"Not finished: the time allowed for the run ran out.", "Not reached: the run ended before this step."} {
+		if got := d.Steps[i].Reason; (reason == "") != (got == nil) || got != nil && *got != reason {
+			t.Errorf("step %d reason %v, want %q", i+1, got, reason)
 		}
 	}
 	if r := b.get(p, id); r.Summary != "Partly done: 3 steps did not run: The scan worker is not connected; 1 of 5" {
@@ -359,4 +366,20 @@ func TestATopLevelRunQueuedForHoursIsNotFailed(t *testing.T) {
 		must(t, p.Stop(t.Context(), underID, run.System, ""))
 		p.waitEnded(t, underID)
 	})
+}
+
+// Every cause has a sentence of the box's own, written in one place.
+func TestEveryCauseHasAReason(t *testing.T) {
+	t.Parallel()
+	for _, c := range run.Causes {
+		if r := c.Reason(); r == "" || !strings.HasSuffix(r, ".") {
+			t.Errorf("cause %s has reason %q, want a sentence", c, r)
+		}
+	}
+	if got := run.CauseWaitedTooLong.Reason(); got != "Not run: it waited 4 hours for the scanner and was given up." {
+		t.Errorf("waited too long: %q", got)
+	}
+	if got := run.Cause("bored").Reason(); got != "" {
+		t.Errorf("an unknown cause has reason %q", got)
+	}
 }

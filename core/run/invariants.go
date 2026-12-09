@@ -76,6 +76,11 @@ var Invariants = []Invariant{
 			+ (SELECT count(*) FROM core_run_step WHERE cause IS NOT NULL AND cause NOT IN (` + quotedCauses() + `))`,
 	},
 	{
+		Name:  "runs.skipped_steps_have_a_cause",
+		Rule:  "a skipped step says why it did not run: it has a cause",
+		Query: `SELECT count(*) FROM core_run_step WHERE status = '` + string(Skipped) + `' AND cause IS NULL`,
+	},
+	{
 		Name: "runs.progress_is_the_sum_of_steps",
 		Rule: "a run with steps counts the work of its steps",
 		Query: `SELECT count(*) FROM core_run r JOIN (SELECT run_id, sum(total) AS total, sum(done) AS done FROM core_run_step GROUP BY run_id) s

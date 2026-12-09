@@ -10,19 +10,19 @@
 
 ## Steps
 
-1. **Start at Home → Fix first.** Vedette ranks the work: **Active attack** first (seen on your network), then **Exploited**, **Public exploit**, **Critical on edge**, and **No known exploit** last. Each Fix first item is one update that closes the findings under it.
+1. **Start at Home.** The headline names the one update to do first. Vedette ranks the work: **Active attack** first (seen on your network), then **Exploited**, **Public exploit**, **Critical on edge**, and **No known exploit** last. Each item, in the headline and in **After that**, is one update that closes the findings under it.
 
-   ![Home with the status counts and the Fix first list](images/03-home-fix-first.webp)
+   ![Home with the first fix, the urgency counts and the After that list](images/03-home-fix-first.webp)
 
-   ① the open findings by status ② Fix first ③ the update to install, on which device, and the CVE that makes it urgent ④ how sure Vedette is: "Confirmed" (for example, the device reports the version) or "Unconfirmed" (for example from a network banner)
+   ① the update to do first, on which device, and how many CVEs it clears ② Open the fix: the finding page ③ the open findings by urgency ④ After that: the next updates, with severity, device and number of CVEs. How sure Vedette is about a match (for example, the device reports the version, or a network banner suggests it) is under **Evidence** on the finding page (step 3)
 
-2. **Open Findings.** **By device** lists the devices with open findings; open one to see the updates that fix them. **By fix** groups the same findings per update to install. **Needs review** holds the AI suggestions for you to accept or reject (step 8) and the **Maybe affected** CVEs Vedette cannot decide from what it knows about the device, and **Closed** keeps what was dealt with. The status buttons above the list filter it.
+2. **Open Findings.** **By fix** (the default) groups the open findings per update to install; **By device** lists the devices with open findings, and opening one shows the updates that fix them. **Needs review** holds the AI suggestions for you to accept or reject (step 8) and the **Maybe affected** CVEs Vedette cannot decide from what it knows about the device, and **Closed** keeps what was dealt with. The urgency buttons above the list filter it. Press an update to see the CVEs under it.
 
-   ![The Findings list, by device](images/03-findings-list.webp)
+   ![The Findings list, by fix](images/03-findings-list.webp)
 
-   ① the views ② filter by status ③ the update that fixes this group of findings ④ Close… for the whole group ⑤ the maybe-affected CVEs
+   ① By fix or By device ② Open, Needs review (with the maybe-affected CVEs) and Closed ③ filter by urgency ④ the update that fixes this group of findings, opened to show its CVE ⑤ Close these… for the whole group
 
-3. **Open the finding** (click its CVE). The title says the device, the CVE and why it is urgent; **Evidence** says why Vedette thinks the device is affected, how sure it is (Evidence, Confidence) and how to check it yourself.
+3. **Open the finding** (click its CVE). The title says the CVE, the device and why it is urgent; **Evidence** says why Vedette thinks the device is affected, how sure it is (the Status line and the matching details) and how to check it yourself.
 
    ![The top of a finding page](images/03-finding-top.webp)
 
@@ -46,7 +46,7 @@
 
    ![The Close dialog](images/03-mark-handled.webp)
 
-   ① the five outcomes ② the note ③ Close 1 finding
+   ① the five outcomes ② the note ③ Close finding
 
 8. **CVEs Vedette cannot decide (optional, with your own AI).** Some vendors state the affected versions only on their own pages. With an AI model (**Settings → AI**, a Preview module, your provider and your key), the box fetches the vendor's public pages for such CVEs itself and sends your AI provider the page text with the CVE and the product's name, vendor and version (never device names, addresses or users); Vedette keeps an answer only when it finds the quoted sentence on the page. Under **Settings → AI**, **Check with AI** sets whether it runs by itself after each match, how thorough it is and how many tokens it may use.
    - A finding your AI found is marked **Found by AI**; one that comes from research other Vedette boxes shared is marked **Community**. Open it to see the source page and the quote. **Reject** removes it on this box: the finding closes and the CVE is maybe affected again.

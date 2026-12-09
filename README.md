@@ -15,7 +15,7 @@ Vedette is free, open-source software for a small or mid-size office. It runs on
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/screenshot-home-dark.png">
-  <img src="docs/images/screenshot-home.png" alt="The Vedette home page: open findings by kind with their trend, devices watched, alerts and incidents, how many CVEs Vedette decided or your AI researched, and the fixes to make first" width="830">
+  <img src="docs/images/screenshot-home.png" alt="The Vedette home page: the one update to do first, open findings by urgency and severity with their trend, devices affected, the next fixes, and what needs review" width="830">
 </picture>
 
 <sub>The home page, with the made-up sample data of a trial build.</sub>

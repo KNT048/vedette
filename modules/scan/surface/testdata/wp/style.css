@@ -1,0 +1,12 @@
+/*
+Theme Name: Example Theme
+Theme URI: https://theme.example/
+Author: Example Studio
+Description: A synthetic theme header written for tests.
+Requires at least: 5.0
+Version: 1.5
+License: GNU General Public License v2 or later
+Text Domain: example-theme
+*/
+
+body { margin: 0; }

@@ -21,8 +21,9 @@ type WPReading struct {
 }
 
 // WPSite is one WordPress site a scan read: its page URL, the name asked, address and port; Core the version of WordPress itself;
-// Readings the components found (Outcome set); Asked the "<kind>:<slug>" requests that were sent; SkippedByPath how many the
-// target's settings left out; Stopped why the reads stopped early ("" when they finished: "waf:<name>", "status:429",
+// Readings the components found (Outcome set); Asked the "<kind>:<slug>" requests that got an HTTP answer ("core:" for
+// WordPress's own version), so one asked with no reading is not installed and one with no answer is not concluded about;
+// SkippedByPath how many paths the target's settings left out; Stopped why the reads stopped early ("" when they finished: "waf:<name>", "status:429",
 // "status:503", "conn", "cap", "time").
 type WPSite struct {
 	URL, Host     string

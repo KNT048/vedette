@@ -72,6 +72,9 @@ func recordNotation(a cnaAffected, v cnaVersion, reads func(start, end string, i
 		}
 		return []notedVersion{c}, true
 	}
+	if line, ok := wildcardLine(n.start); ok && n.bounded && strings.HasPrefix(n.end, line+".") {
+		n.start = line // "8.2.*" before "8.2.31": the 8.2 line, up to its own end
+	}
 	if n.bounded && strings.Contains(n.end, ",") {
 		if len(v.Changes) > 0 {
 			return nil, false
@@ -353,4 +356,21 @@ func nextTrain(nums []int) string {
 		parts[i] = strconv.Itoa(x)
 	}
 	return strings.Join(parts, ".")
+}
+
+// wildcardLine is the release line a start written as a wildcard names ("8.2.*", "8.18.x", "11.3.0.xxx" give "8.2", "8.18", "11.3.0"):
+// dotted numbers before a last part that is "*" or only x's. ok is false for any other start.
+func wildcardLine(s string) (string, bool) {
+	i := strings.LastIndex(s, ".")
+	if i <= 0 {
+		return "", false
+	}
+	line, last := s[:i], s[i+1:]
+	if last != "*" && (last == "" || strings.Trim(last, "xX") != "") {
+		return "", false
+	}
+	if strings.HasPrefix(line, ".") || strings.Contains(line, "..") || strings.Trim(line, "0123456789.") != "" {
+		return "", false
+	}
+	return line, true
 }

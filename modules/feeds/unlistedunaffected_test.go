@@ -20,7 +20,7 @@ func TestUnlistedUnaffected_OnlyTheProductsOwnCNA(t *testing.T) {
 		{"unaffected, the vendor's CNA", "acme", `{"vendor":"Acme","product":"Box","defaultStatus":"unaffected",` + ranged + `}`, true},
 		{"unaffected, a third party", "VulnCheck", `{"vendor":"Acme","product":"Box","defaultStatus":"unaffected",` + ranged + `}`, false},
 		{"unaffected, no vendor named", "acme", `{"vendor":"n/a","product":"Box","defaultStatus":"unaffected",` + ranged + `}`, false},
-		{"affected, the vendor's CNA", "acme", `{"vendor":"Acme","product":"Box","defaultStatus":"affected",` + ranged + `}`, false},
+		{"affected, the vendor's CNA", "acme", `{"vendor":"Acme","product":"Box","defaultStatus":"affected","versions":[{"version":"8.0.0","status":"affected"}]}`, false},
 		{"unknown", "acme", `{"vendor":"Acme","product":"Box","defaultStatus":"unknown",` + ranged + `}`, false},
 		{"absent", "acme", `{"vendor":"Acme","product":"Box",` + ranged + `}`, false},
 	} {

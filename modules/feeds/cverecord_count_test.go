@@ -190,13 +190,15 @@ func TestCount_RecordRangesOfRecentlyListedCVEs(t *testing.T) {
 // unreadable entry, modules and processor platforms refused): 22 listed CVEs with record ranges; no device
 // matched by record ranges (they were read only for exploited CVEs without NVD ranges). Before the record notations were read
 // (cverecord_notation.go: GitHub's comparators, a product name in front, a fix per train): 23. Before entries limited to operating
-// systems were read per system (recordSystems): 28.
+// systems were read per system (recordSystems): 28. Before a wildcard start of the end's own line was read and "defaultStatus:
+// affected" beside ranges that end at a version stopped at those ends: 32 listed CVEs, 708 pairs (libexpat 2.10.0 was matched by an
+// "every version" row of a record that states its flaw up to 2.8.3).
 const (
-	listedWithRanges      = 32
-	listedViewed          = 32
+	listedWithRanges      = 34
+	listedViewed          = 34
 	listedNoNVDWithRanges = 0
 	matchedDevices        = 7
-	matchedPairs          = 708
+	matchedPairs          = 707
 	matchedKEVPairs       = 0
 )
 

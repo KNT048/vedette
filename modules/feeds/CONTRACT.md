@@ -225,12 +225,19 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   CNA list (INV-41) gives the assigner an organization whose name is the vendor's; an entry that names no vendor is no one's own). A
   CNA row stores the record's word (an ADP's and a no-vendor entry's `unaffected` is stored `unknown`), and every reader of stored ranges
   reads a third-party CNA's `unaffected` on a generic or model-limited row as `unknown` (`trustRow`: `readRanges`, `Catalogue`'s
-  `RangesComplete`, `RecordStamps`; reader `ranges-17`). A row read for matching says whether its entry's `defaultStatus` is `unaffected` as so read (`AffectedRow.DefaultUnaffected`; never for NVD's rows or a lost row), so the closing gate reads the systems of the vendor's complete list only (findings INV-14w). The reader also stores the record's own `cveMetadata.dateUpdated` (`feeds_cve.record_updated`, `Brief.RecordUpdated`; NULL while no record was read), the freshness research shared between boxes is compared by: never NVD's `modified`, which moves for NVD-only reasons. The
+  `RangesComplete`, `RecordStamps`; reader `ranges-18`). A row read for matching says whether its entry's `defaultStatus` is `unaffected` as so read (`AffectedRow.DefaultUnaffected`; never for NVD's rows or a lost row), so the closing gate reads the systems of the vendor's complete list only (findings INV-14w). The reader also stores the record's own `cveMetadata.dateUpdated` (`feeds_cve.record_updated`, `Brief.RecordUpdated`; NULL while no record was read), the freshness research shared between boxes is compared by: never NVD's `modified`, which moves for NVD-only reasons. The
   rows an older reader stored carry no assigner: migration `0003_feeds_record_trust` stores their generic `unaffected` as `unknown`
   until the whole list is read again with reader `ranges-6`, so no stale third-party list decides "not affected" in between
   (`TestCVE5Status_StoredBeforeTheReRead`). An entry whose
   `defaultStatus` is affected states every version affected: the matcher reads its row from version 0 (`recordEvery`); a version word
-  ("all") without it does not. `TestCVE5Status_DefaultStatusByAssigner`, `TestCVE5Status_EndToEnd` (cmd/vedette). The record's assigner is stored with
+  ("all") without it does not. `TestCVE5Status_DefaultStatusByAssigner`, `TestCVE5Status_EndToEnd` (cmd/vedette). Beside affected
+  ranges that end at a version (`endsAffected`: every listed version affected, one `lessThan`/`lessThanOrEqual` naming a version, not
+  "*" or a word such as "latest"; HPE, Adobe, VulnCheck and PHP write "0" to "6.5.23" so, and NVD reads the ranges) the ends speak
+  instead: the entry gives its ranges with unknown for the versions it does not list, plus one row before the lowest version the ranges
+  start at per set of systems (`belowStarts`: the CNA's "affected" for older lines stands; none when a range starts at the oldest
+  version). Only when the list reads whole as ranges and the starts can be ordered; else every version, as before (reader `ranges-18`,
+  `TestCVE5Status_DefaultAffectedBesideRangesThatEnd`, `TestRecordReader_EndToEnd` in cmd/vedette). A start written as a wildcard of
+  its end's own line ("8.2.*" before "8.2.31", `wildcardLine`) is that line ("8.2"). The record's assigner is stored with
   the CVE (`feeds_cve.assigner`, at most 64 bytes, `clipAssigner`; reader `ranges-12`), and every row read for matching says whether it
   is the row's vendor (`Range.VendorCNA`, `ownCNA`; never for an ADP row): the matcher reads a list of exact releases as the vendor's
   enumeration only then. `TestRecordAssigner_RowsSayWhetherTheVendorAssigned`. A vendor row that
@@ -291,8 +298,14 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   generic row of that product in the record, named by its CPE or by its own words (`lostKey`), is stored with version_type
   `record-lost` (`markLost`, `Range.Lost`, reader `ranges-14`): read for matching it only ever says "affected" (`AffectedOnly`, never
   `VendorList`, `AffectedRow.Lost`), its list is never complete (`Range.StatesUnlisted`), and the matcher proves nothing "not
-  affected" while such a row names the line (findings `lostRow`). An entry whose product the reader cannot tell (no vendor or product
-  it can read, a CPE list naming two products) or a container with more entries than it keeps marks every row of the record so. A
+  affected" while such a row names the line (findings `lostRow`). An entry is lost for what it speaks of, no more (reader `ranges-18`,
+  `TestRecordRanges_ALostEntryMarksOnlyWhatItSpeaksOf`): an entry whose CPEs name the products (CPE 2.3, or 2.2 as Red Hat writes
+  `cpe:/o:redhat:enterprise_linux:9`; one product or several, `cpeProducts`; a percent-encoded or packed name is none) marks those
+  products' rows. An entry of the CNA whose product the reader cannot tell otherwise (no vendor or product it can read), or a CNA
+  container with more entries than it keeps, marks every row of the record; a third party's (an ADP's) marks the rows of its own
+  container only, as `markUnread` reads it: a third party's statement does not make the CNA's list less than the vendor's word. An old
+  placeholder entry ("n/a" for vendor and product, no CPE, every version a word that names none, `placeholderEntry`) is no statement.
+  A third party's entry of the same product that the reader refuses still marks that product's rows (the product is told). A
   version of status unknown makes its entry not complete. A third party's row that calls every version on one system affected
   (defaultStatus affected) does not make the list complete: it says nothing of another system (`StatesUnlisted`, also read by the
   wiring's catalogue entries). `TestRecordSystems_ADroppedEntryMakesTheProductAffectedOnly`,

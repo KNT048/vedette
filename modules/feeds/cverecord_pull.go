@@ -109,8 +109,11 @@ const (
 	// as the record says it, read as the vendor's own word or not when the row is read (trustRow), so the CVE Program's CNA list can
 	// change that without a read of the records; "ranges-16" stores the record's own dateUpdated (feeds_cve.record_updated);
 	// "ranges-17" marks a product's rows kept in its vendor's notation as not the record's whole list when an affected entry or
-	// version of it was left out (statedRows partial: Range.Unread), and states no defaultStatus "unaffected" for them then.
-	recordReader = "ranges-17"
+	// version of it was left out (statedRows partial: Range.Unread), and states no defaultStatus "unaffected" for them then;
+	// "ranges-18" marks lost only what an unkept entry speaks of (the products its CPEs name, a third party's own container; an old
+	// "n/a" placeholder is no statement), reads defaultStatus "affected" beside ranges that end at a version as those ranges plus the
+	// versions before their lowest start, and a wildcard start of its end's own line ("8.2.*") as that line.
+	recordReader = "ranges-18"
 	// recordRereadMark marks a cursor whose whole-list read replaces every stored record, a newer one too (recordsBulk).
 	recordRereadMark = "-reread"
 )

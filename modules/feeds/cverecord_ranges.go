@@ -81,13 +81,14 @@ func recordRanges(cve, assigner string, cna []cnaAffected, adps []rawContainer) 
 	lost := map[ProductKey]bool{} // the products an entry of which the reader could not keep (lostKey)
 	allLost := false              // an entry or a container the reader could not keep names no product it can tell
 	lostIn := map[string]bool{}   // the containers (by origin) such an entry or container is in (markUnread)
-	conv := func(origin string, list []cnaAffected, fallback string) {
+	// unknown: the container holds an entry (or more entries than the reader keeps) that names no product the reader can tell
+	conv := func(origin string, list []cnaAffected, fallback string, unknown *bool) {
 		if len(list) == 0 {
 			return
 		}
 		if len(list) > recordMaxEntries {
 			skipped++
-			allLost, lostIn[origin] = true, true
+			*unknown, lostIn[origin] = true, true
 			return
 		}
 		var groups []*recordGroup
@@ -107,8 +108,18 @@ func recordRanges(cve, assigner string, cna []cnaAffected, adps []rawContainer) 
 			}
 			part, vendor, product, cpe, ok := entryIdentity(a, fallback)
 			if !ok {
+				if placeholderEntry(a) {
+					continue // "n/a" for the product and every version: no statement about any product
+				}
 				if len(a.Versions) > 0 || cnaDefault(a.DefaultStatus) == DefaultAffected { // a statement about a product it cannot tell
-					allLost, lostIn[origin] = true, true
+					if names := cpeProducts(a.CPEs); len(names) > 0 {
+						for _, n := range names { // its CPEs name the products (CPE 2.2, or more than one): only theirs are lost
+							lost[lostKey(n[0], n[1])] = true
+						}
+						lostIn[origin] = true
+					} else {
+						*unknown, lostIn[origin] = true, true
+					}
 				}
 				continue
 			}
@@ -123,16 +134,31 @@ func recordRanges(cve, assigner string, cna []cnaAffected, adps []rawContainer) 
 			if g.unusable {
 				continue
 			}
+			reads := schemeReads(part, vendor, product)
+			var below []Range
+			if cnaDefault(a.DefaultStatus) == DefaultAffected && endsAffected(a) {
+				// "affected" for every version beside affected ranges that end at a version ("0" to "6.5.23", each line to its fix):
+				// the ends are the CNA's word on where the flaw stops, so a version past them is not stated affected; below the lowest
+				// start the CNA's "affected" stands (older lines). Only when the list reads whole as ranges: else every version, as before.
+				b := a
+				b.DefaultStatus = DefaultUnknown
+				if got, _, ok := entryRows(b, reads); ok && len(got) > 0 {
+					if rows, ok := belowStarts(got); ok {
+						a, below = b, rows
+					}
+				}
+			}
 			if cnaDefault(a.DefaultStatus) == DefaultUnaffected && (origin != OriginCNA || noVendor[productid.NormVendor(a.Vendor)]) {
 				// an ADP, or an entry that names no vendor, is never the vendor's own word; a CNA's other rows keep its word, read as
 				// the vendor's own or not when they are read (trustRow); g.entries keep its word
 				a.DefaultStatus = DefaultUnknown
 			}
-			got, complete, ok := entryRows(a, schemeReads(part, vendor, product))
+			got, complete, ok := entryRows(a, reads)
 			if !ok {
 				g.unusable, g.rows = true, nil
 				continue
 			}
+			got = append(got, below...)
 			g.complete = g.complete && complete
 			if len(got) == 0 && !complete {
 				g.noRowPart = true
@@ -234,11 +260,117 @@ func recordRanges(cve, assigner string, cna []cnaAffected, adps []rawContainer) 
 			rows = append(rows, r)
 		}
 	}
-	conv(OriginCNA, cna, assigner)
+	conv(OriginCNA, cna, assigner, &allLost)
+	var adpLost [][2]int // the rows of a third party's container that holds an entry naming no product the reader can tell
 	for _, a := range adps {
-		conv(OriginADP, a.Affected, "")
+		start, unknown := len(rows), false
+		conv(OriginADP, a.Affected, "", &unknown)
+		if unknown {
+			adpLost = append(adpLost, [2]int{start, len(rows)})
+		}
 	}
-	return markUnread(markLost(rows, lost, allLost), lostIn), skipped, statedDropped
+	rows = markLost(rows, lost, allLost)
+	for _, sp := range adpLost {
+		markLost(rows[sp[0]:sp[1]], nil, true)
+	}
+	return markUnread(rows, lostIn), skipped, statedDropped
+}
+
+// endsAffected says entry a lists only affected versions, one of them a range that ends at a version ("lessThan" or "lessThanOrEqual";
+// not "*", not a word such as "latest": an end that names no version says the flaw has not stopped).
+func endsAffected(a cnaAffected) bool {
+	ends := false
+	for _, v := range a.Versions {
+		if !affectedVersion(v) {
+			return false
+		}
+		for _, e := range []*string{v.LessThan, v.LessThanOrEqual} {
+			if e != nil && cnaVersionOK(withoutProduct(strings.TrimSpace(*e), a)) {
+				ends = true
+			}
+		}
+	}
+	return ends
+}
+
+// belowStarts are the rows that keep a "defaultStatus: affected" entry's word below the lowest version its rows start at, one per
+// set of systems the rows name: "before" that start (or up to it, for a start that is excluded). None for rows of which one has no
+// start (the list already reaches the oldest version). ok is false when the starts cannot be ordered (the entry is then read as before).
+func belowStarts(rows []Range) (out []Range, ok bool) {
+	low := map[string]Range{}
+	var order []string
+	open := map[string]bool{}
+	for _, r := range rows {
+		k := strings.Join(r.Platforms, "\x00")
+		if r.StartIncl == "" && r.StartExcl == "" {
+			open[k] = true
+			continue
+		}
+		cur, seen := low[k]
+		if !seen {
+			low[k] = r
+			order = append(order, k)
+			continue
+		}
+		c, ok := cmpLead(r.StartIncl+r.StartExcl, cur.StartIncl+cur.StartExcl)
+		if !ok || c == 0 && r.StartIncl+r.StartExcl != cur.StartIncl+cur.StartExcl {
+			return nil, false
+		}
+		if c < 0 {
+			low[k] = r
+		}
+	}
+	for _, k := range order {
+		if open[k] {
+			continue
+		}
+		l := low[k]
+		b := Range{VersionType: l.VersionType, Platforms: l.Platforms, EndExcl: l.StartIncl}
+		if l.StartExcl != "" {
+			b.EndExcl, b.EndIncl = "", l.StartExcl
+		}
+		out = append(out, b)
+	}
+	return out, true
+}
+
+// placeholderEntry says entry a names no product and no version: vendor and product "n/a" (or none), no CPE, and every version a word
+// that is no version ("n/a", "unspecified") without a range. Records moved from the old CVE list carry one: it states nothing.
+func placeholderEntry(a cnaAffected) bool {
+	k := RecordProductKey(a.Vendor, a.Product)
+	if !noVendor[k.Vendor] || !noVendor[k.Product] || len(a.CPEs) > 0 {
+		return false
+	}
+	return !slices.ContainsFunc(a.Versions, func(v cnaVersion) bool {
+		return v.LessThan != nil || v.LessThanOrEqual != nil || len(v.Changes) > 0 || !saysNothing[strings.ToLower(strings.TrimSpace(v.Version))]
+	})
+}
+
+// cpeProducts are the products the CPEs of an entry name (CPE 2.3, or 2.2 as Red Hat writes them: "cpe:/o:redhat:enterprise_linux:9"),
+// nil when one of them is neither or names no product Vedette keeps.
+func cpeProducts(cpes []string) [][2]string {
+	if len(cpes) == 0 || len(cpes) > recordMaxVersions {
+		return nil
+	}
+	var out [][2]string
+	for _, c := range cpes {
+		c = strings.TrimSpace(c)
+		p, v, pr := cpeParts(c)
+		if rest, ok := strings.CutPrefix(c, "cpe:/"); ok {
+			f := strings.SplitN(rest, ":", 4)
+			if len(f) < 3 {
+				return nil
+			}
+			p, v, pr = strings.ToLower(f[0]), strings.ToLower(f[1]), strings.ToLower(f[2])
+		}
+		if p != "a" && p != "o" && p != "h" || !cpeName(v) || !cpeName(pr) || strings.ContainsAny(v+pr, "%~") {
+			return nil // a percent-encoded or packed (CPE 2.2 "~") name is not the name the catalogue keys
+		}
+		if !slices.Contains(out, [2]string{v, pr}) {
+			out = append(out, [2]string{v, pr})
+		}
+	}
+	return out
 }
 
 // lostKey names a product the same way whether an entry names it by its CPE ("acme", "meeting_app") or by its own words ("Acme",
@@ -1242,7 +1374,7 @@ func cnaVersionOK(s string) bool {
 		return false
 	}
 	for _, seg := range strings.FieldsFunc(s, func(r rune) bool { return r == '.' || r == '-' }) {
-		if strings.EqualFold(seg, "x") {
+		if strings.Trim(seg, "xX") == "" { // "x", "xxx": a wildcard, not a version
 			return false
 		}
 	}

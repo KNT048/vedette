@@ -448,7 +448,16 @@ func (s *Service) drainQueue(ctx context.Context, first bool, limit int, until t
 			return nil
 		}
 		s.expect(id)
+		// A pass already under way (its schedule starts it, not the tick) gives way to the check after its batch, as between its batches
+		// in followPass: without the turn the check queues behind the whole pass and the tick, which waits for it, with it.
+		turn := s.passUnderWay(ctx)
+		if turn {
+			s.setTurn(id, true) // before it queues
+		}
 		if err := s.resumeWaiting(ctx, id); err != nil {
+			if turn {
+				s.setTurn(id, false)
+			}
 			if errors.Is(err, run.ErrNotResumable) || errors.Is(err, run.ErrNotFound) {
 				continue // a person stopped it meanwhile
 			}
@@ -463,6 +472,13 @@ func (s *Service) drainQueue(ctx context.Context, first bool, limit int, until t
 		}
 	}
 	return nil
+}
+
+// passUnderWay says a pass of the ranges is queued for the nmap lane or holds it: one that waits (the window, the worker, work it gave
+// way to) does not, and a failed read reads as none (the check then queues as before).
+func (s *Service) passUnderWay(ctx context.Context) bool {
+	sw, err := s.liveRun(ctx, RunSweep)
+	return err == nil && sw != nil && sw.Status != run.Waiting
 }
 
 // sweepTurn is how often the driver looks, while a pass runs, for devices that wait for their check: one makes the pass give way

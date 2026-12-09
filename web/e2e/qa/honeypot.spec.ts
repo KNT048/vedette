@@ -7,6 +7,12 @@ import { DIACRITICS, finishClean, sampleStart } from './clean'
 const SMB = 'SMB (file sharing)'
 const call = (page: Page, path: string) => page.evaluate(async (p) => (await fetch(`/api/v1${p}`)).json(), path)
 const vis = (page: Page, text: string | RegExp) => page.getByText(text).locator('visible=true').first()
+/** A Trap IP's details sit behind its row: open them when they are closed. */
+async function trapDetails(page: Page, name: string) {
+  const toggle = page.getByRole('button', { name: `Show details of ${name}` })
+  if ((await toggle.count()) && (await toggle.getAttribute('aria-expanded')) === 'false') await toggle.click()
+  return page.getByLabel(`Details of Trap IP ${name}`, { exact: true })
+}
 const tab = (page: Page, name: RegExp) => page.getByRole('tab', { name }).click()
 
 test('clean install: empty page with three steps, a Trap IP added with errors under each field, test hits are labelled', async ({ page, isMobile }) => {
@@ -14,7 +20,7 @@ test('clean install: empty page with three steps, a Trap IP added with errors un
   const errors = collectErrors(page)
   await finishClean(page)
   await page.goto('/honeypot')
-  await expect(page.locator('header:has(h1)').first()).toContainText(/No Trap IP is on/)
+  await expect(page.locator('header:has(h1)').first()).toContainText(/No trap IP is on/)
   await expect(page.getByText('Get started with internal traps in three steps')).toBeVisible()
   await tab(page, /Services/)
   await expect(page.getByRole('button', { name: `Test trap ${SMB}` })).toBeDisabled()
@@ -44,12 +50,12 @@ test('clean install: empty page with three steps, a Trap IP added with errors un
   await expect(name).toBeFocused()
   await name.fill('FILESRV-OLD'); await add.click()
   await expect(page.getByText('Trap IP FILESRV-OLD added')).toBeVisible()
-  const details = page.getByLabel('Details of Trap IP FILESRV-OLD', { exact: true })
+  const details = await trapDetails(page, 'FILESRV-OLD')
   await expect(details).toContainText('SMB (file sharing) 445, RDP (remote desktop) 3389')
   await expect(details).toContainText(/which a network scanner shows as Dell/)
   await expect(details).toContainText(/macvlan/)
   await page.reload()
-  await expect(page.getByLabel('Details of Trap IP FILESRV-OLD', { exact: true })).toBeVisible()
+  await expect(await trapDetails(page, 'FILESRV-OLD')).toBeVisible()
 
   await tab(page, /Services/)
   await expect(page.locator('header:has(h1)').first()).toContainText(/No trap was hit in the last 7 days/)
@@ -78,7 +84,7 @@ test('sample: IP clash, name clash, where Trap IPs live, hit timeline, device pa
   await sampleStart(page)
   await page.goto('/honeypot?tab=trap-ips')
   await expect(page.locator('header:has(h1)').first()).toContainText(/Traps were hit 5 times in 7 days/)
-  await expect(page.getByLabel('Details of Trap IP FILESRV-OLD', { exact: true })).toContainText('vdhc0a80af0')
+  await expect(await trapDetails(page, 'FILESRV-OLD')).toContainText('vdhc0a80af0')
   await expect(page.getByText(/Last scan .* touched FILESRV-OLD, NAS-ARCHIVE, PRN-FLOOR2/)).toBeVisible()
   const devs = (await call(page, '/inventory/devices')).items as { ip: string; hostname: string | null; is_box?: boolean }[]
   const named = devs.find((d) => d.hostname && !d.is_box && d.ip.startsWith('192.168.10.'))!

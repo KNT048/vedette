@@ -107,6 +107,9 @@ test.describe('first-run setup', () => {
     await page.waitForTimeout(300) // nothing is sent behind the step
     expect(posts).toBe(0)
     await page.getByRole('button', { name: 'Finish setup' }).dblclick()
+    // Setup is sent once; the optional extras and the first data load follow, then Home
+    await page.getByRole('button', { name: 'Skip for now' }).click()
+    await page.getByRole('button', { name: /^Go in now/ }).click()
     // Home of a clean box: its heading is the "CISA list not fetched yet" sentence, not "Today"; the alert channel reminder shows it landed
     await expect(page).toHaveURL(/\/$/)
     await expect(page.getByText('No alert channel yet')).toBeVisible()
@@ -148,7 +151,8 @@ test.describe('first-run setup', () => {
     await page.getByLabel('Repeat password', { exact: true }).press('Enter') // Enter submits the step
     await expect(page.getByRole('heading', { level: 2, name: 'Network to watch' })).toBeVisible()
 
-    // step 2: empty, public range, /0, malformed, bare address, host bits, duplicates, add/remove rows
+    // step 2: empty (the box prefills its own network: clear it), public range, /0, malformed, bare address, host bits, duplicates, add/remove rows
+    await page.getByLabel('Range 1', { exact: true }).fill('')
     await next(page)
     await expect(page.getByText('Enter at least one range.')).toBeVisible()
     await page.getByLabel('Range 1', { exact: true }).fill('8.8.8.0/24')

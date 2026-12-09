@@ -237,14 +237,18 @@ func TestMigrationEndsTheOneStepOfAnOlderRunAsTheRunEnded(t *testing.T) {
 	}
 	const ts, started = "2026-12-08T15:02:13.610Z", "2026-12-08T15:02:12.120Z"
 	runs := []struct {
-		id, kind, status, errText string
-		steps, total, done        int
+		id, module, kind, status, errText string
+		steps, total, done                int
 	}{
-		{"ports", "all_ports", "failed", "No answer from the device on any port.", 1, 1, 0},
-		{"round", "snmp_read", "partial", "No answer over SNMP from FPT and 3 more", 1, 7, 3},
-		{"quiet", "snmp_read", "done", "", 1, 4, 2},
-		{"stopped", "device_check", "stopped", "", 1, 1, 0},
-		{"several", "exposure_scan", "failed", "The scan failed.", 2, 1, 0},
+		{"ports", "sensor-active", "all_ports", "failed", "No answer from the device on any port.", 1, 1, 0},
+		{"round", "sensor-active", "snmp_read", "partial", "No answer over SNMP from FPT and 3 more", 1, 7, 3},
+		{"quiet", "sensor-active", "snmp_read", "done", "", 1, 4, 2},
+		{"stopped", "sensor-active", "all_ports", "stopped", "", 1, 1, 0},
+		{"several", "sensor-active", "snmp_read", "failed", "The round failed.", 2, 1, 0},
+		// another kind's single step closed as not reached may really not have been reached: left as it is
+		{"check", "sensor-active", "device_check", "failed", "The check failed.", 1, 1, 0},
+		{"vuln", "scan", "vuln_check", "failed", "The scan was lost when Vedette restarted.", 1, 1, 0},
+		{"vulndone", "scan", "vuln_check", "done", "", 1, 4, 2},
 	}
 	err := db.Write(ctx, func(tx *sql.Tx) error {
 		for _, r := range runs {
@@ -253,8 +257,8 @@ func TestMigrationEndsTheOneStepOfAnOlderRunAsTheRunEnded(t *testing.T) {
 				errText = r.errText
 			}
 			if _, err := tx.ExecContext(ctx, `INSERT INTO core_run (id, module, kind, lane, title, trigger, requested_by, status, error,
-				queued_at, started_at, ended_at, updated_at) VALUES (?, 'sensor-active', ?, 'nmap', 'A run', 'schedule', 'system', ?, ?, ?, ?, ?, ?)`,
-				r.id, r.kind, r.status, errText, started, started, ts, ts); err != nil {
+				queued_at, started_at, ended_at, updated_at) VALUES (?, ?, ?, 'nmap', 'A run', 'schedule', 'system', ?, ?, ?, ?, ?, ?)`,
+				r.id, r.module, r.kind, r.status, errText, started, started, ts, ts); err != nil {
 				return err
 			}
 			for seq := 1; seq <= r.steps; seq++ {
@@ -273,11 +277,14 @@ func TestMigrationEndsTheOneStepOfAnOlderRunAsTheRunEnded(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := map[string]struct{ run, step, cause, note string }{
-		"ports":   {"failed", "failed", "", "No answer from the device on any port."},
-		"round":   {"partial", "partial", "", "No answer over SNMP from FPT and 3 more"},
-		"quiet":   {"done", "done", "", ""},
-		"stopped": {"stopped", "queued", "", ""},
-		"several": {"failed", "skipped", "not_reached", "Not reached: the run ended before this step."},
+		"ports":    {"failed", "failed", "", "No answer from the device on any port."},
+		"round":    {"partial", "partial", "", "No answer over SNMP from FPT and 3 more"},
+		"quiet":    {"done", "done", "", ""},
+		"stopped":  {"stopped", "queued", "", ""},
+		"several":  {"failed", "skipped", "not_reached", "Not reached: the run ended before this step."},
+		"check":    {"failed", "skipped", "not_reached", "Not reached: the run ended before this step."},
+		"vuln":     {"failed", "skipped", "not_reached", "Not reached: the run ended before this step."},
+		"vulndone": {"partial", "skipped", "not_reached", "Not reached: the run ended before this step."},
 	}
 	for id, w := range want {
 		var runStatus, stepStatus string

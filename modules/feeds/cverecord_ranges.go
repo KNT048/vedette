@@ -64,6 +64,7 @@ type recordGroup struct {
 	complete  bool // every entry of the product says what a version it does not list is
 	unusable  bool
 	noRowPart bool // an entry gave no row and does not say what an unlisted version is
+	older     bool // an entry was read as its ranges beside defaultStatus "affected" (endsAffected): affected before the lowest start
 }
 
 // recordRanges converts the CNA's affected list and each ADP's into ranges of cve (recordGroup rules above). skipped is the products
@@ -135,17 +136,21 @@ func recordRanges(cve, assigner string, cna []cnaAffected, adps []rawContainer) 
 				continue
 			}
 			reads := schemeReads(part, vendor, product)
-			var below []Range
+			older := false
 			if cnaDefault(a.DefaultStatus) == DefaultAffected && endsAffected(a) {
 				// "affected" for every version beside affected ranges that end at a version ("0" to "6.5.23", each line to its fix):
 				// the ends are the CNA's word on where the flaw stops, so a version past them is not stated affected; below the lowest
 				// start the CNA's "affected" stands (older lines). Only when the list reads whole as bounded ranges ("all versions" beside them says
 				// every version twice): else every version, as before.
-				b := a
-				b.DefaultStatus = DefaultUnknown
+				// A list that leaves a version out (a letter-release range it cannot read as ranges) is not read whole: read with
+				// "unaffected" for the rest, such an entry says it is not complete.
+				b, whole := a, a
+				b.DefaultStatus, whole.DefaultStatus = DefaultUnknown, DefaultUnaffected
 				if got, _, ok := entryRows(b, reads); ok && len(got) > 0 && !slices.ContainsFunc(got, unbounded) {
-					if rows, ok := belowStarts(got); ok {
-						a, below = b, rows
+					if _, complete, _ := entryRows(whole, reads); complete {
+						if _, ok := belowStarts(got); ok {
+							a, older = b, true
+						}
 					}
 				}
 			}
@@ -159,7 +164,7 @@ func recordRanges(cve, assigner string, cna []cnaAffected, adps []rawContainer) 
 				g.unusable, g.rows = true, nil
 				continue
 			}
-			got = append(got, below...)
+			g.older = g.older || older
 			g.complete = g.complete && complete
 			if len(got) == 0 && !complete {
 				g.noRowPart = true
@@ -252,6 +257,19 @@ func recordRanges(cve, assigner string, cna []cnaAffected, adps []rawContainer) 
 			if !g.complete && g.noRowPart {
 				for i := range g.rows {
 					g.rows[i].DefaultStatus = DefaultUnknown
+				}
+			}
+			if g.older { // before the lowest start of the product's rows, whichever entry listed it (one entry per line too)
+				below, ok := belowStarts(g.rows)
+				if !ok {
+					below = []Range{{DefaultStatus: DefaultAffected}} // the starts of the entries do not order: every version, as before
+				}
+				for _, r := range below {
+					r.CVE, r.Origin, r.Part, r.Vendor, r.Product, r.CPE = cve, origin, g.key[0], g.key[1], g.key[2], g.cpe
+					if r.DefaultStatus == "" {
+						r.DefaultStatus = DefaultUnknown
+					}
+					g.rows = append(g.rows, r)
 				}
 			}
 			rows = append(rows, g.rows...)

@@ -236,8 +236,11 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   instead: the entry gives its ranges with unknown for the versions it does not list, plus one row before the lowest version the ranges
   start at, up to and including it, per set of systems (`belowStarts`: the CNA's "affected" for older lines stands; an included end, so
   no reader takes it for a fix; none when a range starts at the oldest version). Only when the list reads whole as bounded ranges and
-  the starts can be ordered; else every version, as before. Its excluded ends are the vendor's fixes as NVD reads them (`FixBounds`,
-  `pastRecordFix`); a version above every listed line is stated by no row (reader `ranges-18`,
+  the starts can be ordered, and no version is left out (a letter-release range it cannot read); else every version, as before. The
+  older-lines row is the product's, before the lowest start of all its entries (one entry per line does not call an older line's fix
+  affected). Its excluded ends are the vendor's fixes as NVD reads them (`FixBounds`, `pastRecordFix`). A version above every listed
+  line is read as the same list without `defaultStatus` reads it: past the record's fix when a range starts at the oldest version
+  (`pastRecordFix`, as NVD reads "0 to 3.21.7, 3.22.0 to 3.22.3"), else stated by no row (a question) (reader `ranges-18`,
   `TestCVE5Status_DefaultAffectedBesideRangesThatEnd`, `TestRecordReader_EndToEnd` in cmd/vedette). A start written as a wildcard of
   its end's own line ("8.2.*" before "8.2.31", `wildcardLine`) is that line ("8.2"). The record's assigner is stored with
   the CVE (`feeds_cve.assigner`, at most 64 bytes, `clipAssigner`; reader `ranges-12`), and every row read for matching says whether it

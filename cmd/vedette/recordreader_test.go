@@ -29,6 +29,10 @@ func TestRecordReader_EndToEnd(t *testing.T) {
 		`{"version":"8.3.*","lessThan":"8.3.31","status":"affected","versionType":"semver"}]}`
 	lines := `{"vendor":"Acme","product":"Gateway","defaultStatus":"affected","versions":[` +
 		`{"version":"6.0","lessThan":"6.0.5","status":"affected","versionType":"semver"},{"version":"6.5","lessThan":"6.5.23","status":"affected","versionType":"semver"}]}`
+	perLine := `{"vendor":"Acme","product":"Gateway","defaultStatus":"affected","versions":[{"version":"6.0","lessThan":"6.0.5","status":"affected","versionType":"semver"}]},` +
+		`{"vendor":"Acme","product":"Gateway","defaultStatus":"affected","versions":[{"version":"6.5","lessThan":"6.5.23","status":"affected","versionType":"semver"}]}`
+	calico := `{"vendor":"Tigera","product":"Calico Enterprise","defaultStatus":"affected","versions":[` +
+		`{"version":"0","lessThan":"3.21.7","status":"affected","versionType":"semver"},{"version":"3.22.0","lessThan":"3.22.3","status":"affected","versionType":"semver"}]}`
 	flashCNA := `{"vendor":"n/a","product":"n/a","versions":[{"version":"n/a","status":"affected"}]}`
 	flashCISA := `{"providerMetadata":{"shortName":"CISA-ADP"},"affected":[{"vendor":"adobe","product":"flash_player",` +
 		`"cpes":["cpe:2.3:a:adobe:flash_player:*:*:*:*:*:*:*:*"],"defaultStatus":"unknown",` +
@@ -110,6 +114,22 @@ func TestRecordReader_EndToEnd(t *testing.T) {
 		{
 			name: "two lines before their fixes, no NVD rows: inside the lowest line", assigner: "VulnCheck",
 			cna: lines, vendor: "Acme", product: "Gateway", version: "6.0.2", want: "open",
+		},
+		{
+			name: "one entry per line: the newer line's entry does not call the older line's fix affected", assigner: "VulnCheck",
+			cna: perLine, vendor: "Acme", product: "Gateway", version: "6.0.5", want: "none",
+		},
+		{
+			name: "one entry per line: an older line than both", assigner: "VulnCheck",
+			cna: perLine, vendor: "Acme", product: "Gateway", version: "5.4.0", want: "open",
+		},
+		{
+			name: "Calico Enterprise CVE-2026-41185: a list from 0 and a later line, above every line, read as the list without the default", assigner: "tigera",
+			cna: calico, vendor: "Tigera", product: "Calico Enterprise", version: "3.23.0", want: "none",
+		},
+		{
+			name: "Calico Enterprise CVE-2026-41185: inside the later line", assigner: "tigera",
+			cna: calico, vendor: "Tigera", product: "Calico Enterprise", version: "3.22.1", want: "open",
 		},
 		{
 			name: "Danfoss CVE-2026-127057: an end that names no version keeps every version affected", assigner: "VulnCheck",

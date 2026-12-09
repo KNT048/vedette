@@ -216,6 +216,8 @@ func TestCVE5Status_DefaultAffectedBesideRangesThatEnd(t *testing.T) {
 	for name, entry := range map[string]string{
 		"beside a git range": `{"vendor":"Acme","product":"Box","defaultStatus":"affected","versions":[{"version":"0","lessThan":"4.0.1","status":"affected","versionType":"semver"},` +
 			`{"version":"5d1a2b3","lessThan":"9f8e7d6","status":"affected","versionType":"git"}]}`,
+		"beside a letter-release range it cannot read": `{"vendor":"Acme","product":"Box","defaultStatus":"affected","versions":[{"version":"0","lessThan":"1.0.2zl","status":"affected","versionType":"custom"},` +
+			`{"version":"1.1.1","lessThan":"1.1.1zc","status":"affected","versionType":"custom"}]}`,
 		"beside all versions": `{"vendor":"Acme","product":"Box","defaultStatus":"affected","versions":[{"version":"0","lessThan":"4.0.1","status":"affected","versionType":"semver"},` +
 			`{"version":"all versions","status":"affected"}]}`,
 	} {

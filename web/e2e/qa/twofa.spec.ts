@@ -20,6 +20,7 @@ async function scheme(page: Page, colorScheme: 'light' | 'dark') {
 }
 const h1 = (page: Page) => page.getByRole('heading', { level: 1 }).first()
 const logout = (page: Page) => page.evaluate(() => fetch('/api/v1/auth/logout', { method: 'POST' }))
+const SAM_PW = 'sam-chose-this-passphrase-42'
 const post = (page: Page, path: string, body: object = {}, method = 'POST') =>
   page.evaluate(async ([p, b, m]) => { const r = await fetch(`/api/v1${p as string}`, { method: m as string, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) }); return { status: r.status, body: (await r.json().catch(() => null)) as Record<string, unknown> | null } }, [path, body, method] as const)
 
@@ -74,8 +75,10 @@ test('authenticator app: QR and manual key, turn on, sign out, sign in with the 
   await page.goto('/settings/account?tab=sign-in')
   await expect(page.getByRole('heading', { name: 'Two-step sign-in' })).toBeVisible()
   await shot(page, 'twofa', 'account-choose-light')
-  // The current password comes first; the buttons stay disabled without it
-  await expect(page.getByRole('button', { name: 'Set up authenticator app' })).toBeDisabled()
+  // The current password comes first: without it the button refuses, at the password field
+  await page.getByRole('button', { name: 'Set up authenticator app' }).click()
+  await expect(page.getByLabel('Your current password', { exact: true })).toHaveAttribute('aria-invalid', 'true')
+  await expect(page.getByLabel('Your current password', { exact: true })).toBeFocused()
   await page.getByLabel('Your current password', { exact: true }).fill(PW)
   await page.getByRole('button', { name: 'Set up authenticator app' }).click()
 
@@ -85,8 +88,8 @@ test('authenticator app: QR and manual key, turn on, sign out, sign in with the 
   const box = await qr.boundingBox()
   expect(box!.width).toBeGreaterThanOrEqual(150)
   // black modules on white in every theme, so a phone can scan it
-  expect(await qr.locator('rect').getAttribute('fill')).toBe('#fff')
-  expect(await qr.locator('path').getAttribute('fill')).toBe('#000')
+  expect(await qr.locator('rect').getAttribute('fill')).toMatch(/^(#fff(fff)?|white)$/i)
+  expect(await qr.locator('path').getAttribute('fill')).toMatch(/^(#000(000)?|black)$/i)
   await shot(page, 'twofa', 'account-app-qr-light')
   await expectAccessible(page, 'account app setup')
   await noDiacritics(page, 'account app setup')
@@ -109,11 +112,11 @@ test('authenticator app: QR and manual key, turn on, sign out, sign in with the 
   const code = page.getByLabel('6-digit code', { exact: true })
   await expect(code).toBeVisible()
   await expect(code).toBeFocused()
-  await expect(page.getByText(/Get the code from your authenticator app/)).toBeVisible()
+  await expect(page.getByText('Enter the 6-digit code your authenticator app shows.')).toBeVisible()
   await expect(page.getByRole('button', { name: /Send a new code/ })).toHaveCount(0)
   await shot(page, 'twofa', 'login-app')
   await code.fill(totp(key))
-  await page.getByRole('button', { name: 'Sign in' }).click()
+  await page.getByRole('button', { name: 'Verify' }).click()
   await expect(h1(page)).toBeVisible()
   await expect(page).not.toHaveURL(/\/login/)
   expect(errors.filter((e) => !/does not provide an export/.test(e))).toEqual([])
@@ -127,7 +130,7 @@ test('email code: disabled on a clean install, then set up, sign in with the pre
   // clean install: no email channel yet
   const setupEmail = page.getByRole('button', { name: 'Set up email code' })
   await expect(setupEmail).toBeDisabled()
-  await expect(page.getByText(/the email alert channel, which is not set up or is turned off/)).toBeVisible()
+  await expect(page.getByText(/Email codes need a working email channel: set it up, turn it on and send a test message that succeeds first/)).toBeVisible()
   await expect(page.getByRole('link', { name: 'Open alert channels' })).toHaveAttribute('href', '/settings/channels')
   await shot(page, 'twofa', 'account-email-disabled-light')
   await expectAccessible(page, 'account email disabled')
@@ -180,10 +183,10 @@ test('email code: disabled on a clean install, then set up, sign in with the pre
   await expectAccessible(page, 'login email code (dark)')
   await scheme(page, 'light')
   await code.fill(loginCode === '000000' ? '111111' : '000000')
-  await page.getByRole('button', { name: 'Sign in' }).click()
+  await page.getByRole('button', { name: 'Verify' }).click()
   await expect(page.getByText('Wrong code. 4 tries left.')).toBeVisible()
   await code.fill(loginCode)
-  await page.getByRole('button', { name: 'Sign in' }).click()
+  await page.getByRole('button', { name: 'Verify' }).click()
   await expect(h1(page)).toBeVisible()
   await expect(page).not.toHaveURL(/\/login/)
   expect(errors.filter((e) => !/does not provide an export/.test(e))).toEqual([])
@@ -219,7 +222,10 @@ test('admin resets another user: status shows, confirm dialog, audit entry, user
   await logout(page)
   const lg = await page.evaluate(async ([e, p]) => (await fetch('/api/v1/auth/login', { method: 'POST', body: JSON.stringify({ email: e, password: p }) })).status, ['sam@testco.example', temp])
   expect(lg).toBe(200)
-  const start = await post(page, '/core/account/2fa/email/start', { password: temp })
+  // a session opened with the administrator's temporary password may only change the password: everything else is refused until then
+  expect((await post(page, '/core/account/2fa/email/start', { password: temp })).body?.error).toMatchObject({ code: 'password_change_required' })
+  expect((await post(page, '/core/account/password', { current: temp, next: SAM_PW })).status).toBe(200)
+  const start = await post(page, '/core/account/2fa/email/start', { password: SAM_PW })
   expect(start.status).toBe(200)
   expect((await post(page, '/core/account/2fa/email/confirm', { code: start.body!.preview_code })).status).toBe(200)
   await logout(page)
@@ -231,11 +237,14 @@ test('admin resets another user: status shows, confirm dialog, audit entry, user
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
   await expect(page.getByText('Email code').first()).toBeVisible()
   // the administrator cannot reset themselves: no button for a user without two-step
-  await expect(page.getByRole('button', { name: 'Reset two-step sign-in of Alex Admin' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'More actions for Alex Admin' }).click()
+  await expect(page.getByRole('menuitem', { name: 'Reset two-step sign-in…' })).toHaveCount(0)
+  await page.keyboard.press('Escape')
   await shot(page, 'twofa', 'users-status')
   await expectAccessible(page, 'users with two-step status')
   await noDiacritics(page, 'users')
-  await page.getByRole('button', { name: 'Reset two-step sign-in of Sam Operator' }).click()
+  await page.getByRole('button', { name: 'More actions for Sam Operator' }).click()
+  await page.getByRole('menuitem', { name: 'Reset two-step sign-in…' }).click()
   const dlg = page.getByRole('dialog', { name: 'Reset two-step sign-in for Sam Operator?' })
   await expect(dlg).toBeVisible()
   await shot(page, 'twofa', 'users-reset-dialog')
@@ -243,7 +252,7 @@ test('admin resets another user: status shows, confirm dialog, audit entry, user
   await scheme(page, 'dark')
   await shot(page, 'twofa', 'users-reset-dialog-dark')
   await scheme(page, 'light')
-  await dlg.getByRole('button', { name: 'Reset two-step sign-in' }).click()
+  await dlg.getByRole('button', { name: 'Reset two-step sign-in', exact: true }).click()
   await expect(page.getByText('Two-step sign-in was reset.').first()).toBeVisible()
   await expect(page.getByRole('button', { name: 'Reset two-step sign-in of Sam Operator' })).toHaveCount(0)
 
@@ -255,7 +264,7 @@ test('admin resets another user: status shows, confirm dialog, audit entry, user
 
   // Sam signs in with the password alone again
   await logout(page)
-  await login(page, 'sam@testco.example', temp)
+  await login(page, 'sam@testco.example', SAM_PW)
   await expect(page.getByLabel('6-digit code', { exact: true })).toHaveCount(0)
   await expect(page).not.toHaveURL(/\/login/)
 })

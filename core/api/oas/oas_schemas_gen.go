@@ -22355,9 +22355,9 @@ func (s *CoreGetSchedulesOwnerKeyOKLimitsFreqsItem) UnmarshalText(data []byte) e
 	}
 }
 
-// Global: it starts only inside the box's scan window (Settings › Scanning › Safety), and a due
-// time outside it waits for it to open; none: at any time; custom: only inside its own days and hours
-// (window_days, window_from, window_to), and a due time outside them moves to their next opening.
+// Global: it starts only inside the box's scan window (Scans › Scan policy), and a due time outside
+// it waits for it to open; none: at any time; custom: only inside its own days and hours (window_days,
+// window_from, window_to), and a due time outside them moves to their next opening.
 type CoreGetSchedulesOwnerKeyOKLimitsWindowsItem string
 
 const (
@@ -22427,9 +22427,9 @@ type CoreGetSchedulesOwnerKeyOKRule struct {
 	Tz OptString `json:"tz"`
 	// Weekly only.
 	Weekdays []int `json:"weekdays"`
-	// Global: it starts only inside the box's scan window (Settings › Scanning › Safety), and a due
-	// time outside it waits for it to open; none: at any time; custom: only inside its own days and hours
-	// (window_days, window_from, window_to), and a due time outside them moves to their next opening.
+	// Global: it starts only inside the box's scan window (Scans › Scan policy), and a due time outside
+	// it waits for it to open; none: at any time; custom: only inside its own days and hours (window_days,
+	// window_from, window_to), and a due time outside them moves to their next opening.
 	Window CoreGetSchedulesOwnerKeyOKRuleWindow `json:"window"`
 	// Custom window only.
 	WindowDays []int `json:"window_days"`
@@ -22614,9 +22614,9 @@ func (s *CoreGetSchedulesOwnerKeyOKRuleFreq) UnmarshalText(data []byte) error {
 	}
 }
 
-// Global: it starts only inside the box's scan window (Settings › Scanning › Safety), and a due
-// time outside it waits for it to open; none: at any time; custom: only inside its own days and hours
-// (window_days, window_from, window_to), and a due time outside them moves to their next opening.
+// Global: it starts only inside the box's scan window (Scans › Scan policy), and a due time outside
+// it waits for it to open; none: at any time; custom: only inside its own days and hours (window_days,
+// window_from, window_to), and a due time outside them moves to their next opening.
 type CoreGetSchedulesOwnerKeyOKRuleWindow string
 
 const (
@@ -41075,9 +41075,9 @@ type CorePostSchedulesPreviewReqRule struct {
 	Tz OptString `json:"tz"`
 	// Weekly only.
 	Weekdays []int `json:"weekdays"`
-	// Global: it starts only inside the box's scan window (Settings › Scanning › Safety), and a due
-	// time outside it waits for it to open; none: at any time; custom: only inside its own days and hours
-	// (window_days, window_from, window_to), and a due time outside them moves to their next opening.
+	// Global: it starts only inside the box's scan window (Scans › Scan policy), and a due time outside
+	// it waits for it to open; none: at any time; custom: only inside its own days and hours (window_days,
+	// window_from, window_to), and a due time outside them moves to their next opening.
 	Window CorePostSchedulesPreviewReqRuleWindow `json:"window"`
 	// Custom window only.
 	WindowDays []int `json:"window_days"`
@@ -41262,9 +41262,9 @@ func (s *CorePostSchedulesPreviewReqRuleFreq) UnmarshalText(data []byte) error {
 	}
 }
 
-// Global: it starts only inside the box's scan window (Settings › Scanning › Safety), and a due
-// time outside it waits for it to open; none: at any time; custom: only inside its own days and hours
-// (window_days, window_from, window_to), and a due time outside them moves to their next opening.
+// Global: it starts only inside the box's scan window (Scans › Scan policy), and a due time outside
+// it waits for it to open; none: at any time; custom: only inside its own days and hours (window_days,
+// window_from, window_to), and a due time outside them moves to their next opening.
 type CorePostSchedulesPreviewReqRuleWindow string
 
 const (
@@ -47897,9 +47897,9 @@ func (s *CorePutSchedulesOwnerKeyOKLimitsFreqsItem) UnmarshalText(data []byte) e
 	}
 }
 
-// Global: it starts only inside the box's scan window (Settings › Scanning › Safety), and a due
-// time outside it waits for it to open; none: at any time; custom: only inside its own days and hours
-// (window_days, window_from, window_to), and a due time outside them moves to their next opening.
+// Global: it starts only inside the box's scan window (Scans › Scan policy), and a due time outside
+// it waits for it to open; none: at any time; custom: only inside its own days and hours (window_days,
+// window_from, window_to), and a due time outside them moves to their next opening.
 type CorePutSchedulesOwnerKeyOKLimitsWindowsItem string
 
 const (
@@ -47969,9 +47969,9 @@ type CorePutSchedulesOwnerKeyOKRule struct {
 	Tz OptString `json:"tz"`
 	// Weekly only.
 	Weekdays []int `json:"weekdays"`
-	// Global: it starts only inside the box's scan window (Settings › Scanning › Safety), and a due
-	// time outside it waits for it to open; none: at any time; custom: only inside its own days and hours
-	// (window_days, window_from, window_to), and a due time outside them moves to their next opening.
+	// Global: it starts only inside the box's scan window (Scans › Scan policy), and a due time outside
+	// it waits for it to open; none: at any time; custom: only inside its own days and hours (window_days,
+	// window_from, window_to), and a due time outside them moves to their next opening.
 	Window CorePutSchedulesOwnerKeyOKRuleWindow `json:"window"`
 	// Custom window only.
 	WindowDays []int `json:"window_days"`
@@ -48156,9 +48156,9 @@ func (s *CorePutSchedulesOwnerKeyOKRuleFreq) UnmarshalText(data []byte) error {
 	}
 }
 
-// Global: it starts only inside the box's scan window (Settings › Scanning › Safety), and a due
-// time outside it waits for it to open; none: at any time; custom: only inside its own days and hours
-// (window_days, window_from, window_to), and a due time outside them moves to their next opening.
+// Global: it starts only inside the box's scan window (Scans › Scan policy), and a due time outside
+// it waits for it to open; none: at any time; custom: only inside its own days and hours (window_days,
+// window_from, window_to), and a due time outside them moves to their next opening.
 type CorePutSchedulesOwnerKeyOKRuleWindow string
 
 const (
@@ -48267,9 +48267,9 @@ type CorePutSchedulesOwnerKeyReqRule struct {
 	Tz OptString `json:"tz"`
 	// Weekly only.
 	Weekdays []int `json:"weekdays"`
-	// Global: it starts only inside the box's scan window (Settings › Scanning › Safety), and a due
-	// time outside it waits for it to open; none: at any time; custom: only inside its own days and hours
-	// (window_days, window_from, window_to), and a due time outside them moves to their next opening.
+	// Global: it starts only inside the box's scan window (Scans › Scan policy), and a due time outside
+	// it waits for it to open; none: at any time; custom: only inside its own days and hours (window_days,
+	// window_from, window_to), and a due time outside them moves to their next opening.
 	Window CorePutSchedulesOwnerKeyReqRuleWindow `json:"window"`
 	// Custom window only.
 	WindowDays []int `json:"window_days"`
@@ -48454,9 +48454,9 @@ func (s *CorePutSchedulesOwnerKeyReqRuleFreq) UnmarshalText(data []byte) error {
 	}
 }
 
-// Global: it starts only inside the box's scan window (Settings › Scanning › Safety), and a due
-// time outside it waits for it to open; none: at any time; custom: only inside its own days and hours
-// (window_days, window_from, window_to), and a due time outside them moves to their next opening.
+// Global: it starts only inside the box's scan window (Scans › Scan policy), and a due time outside
+// it waits for it to open; none: at any time; custom: only inside its own days and hours (window_days,
+// window_from, window_to), and a due time outside them moves to their next opening.
 type CorePutSchedulesOwnerKeyReqRuleWindow string
 
 const (
@@ -270093,7 +270093,7 @@ func (s *ScanGetScansConfigOKConfigWindow) SetTo(val string) {
 }
 
 type ScanGetScansConfigOKScope struct {
-	// The scope commitment ticked under Settings › Scanning › Safety (inventory scope_confirmed_at).
+	// The scope commitment ticked under Scans › Scan policy (inventory scope_confirmed_at).
 	Commitment NilScanGetScansConfigOKScopeCommitment `json:"commitment"`
 	Networks   []string                               `json:"networks"`
 }
@@ -275272,7 +275272,7 @@ func (s *ScanPutScansConfigOKConfigWindow) SetTo(val string) {
 }
 
 type ScanPutScansConfigOKScope struct {
-	// The scope commitment ticked under Settings › Scanning › Safety (inventory scope_confirmed_at).
+	// The scope commitment ticked under Scans › Scan policy (inventory scope_confirmed_at).
 	Commitment NilScanPutScansConfigOKScopeCommitment `json:"commitment"`
 	Networks   []string                               `json:"networks"`
 }

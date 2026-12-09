@@ -53,12 +53,12 @@ func (s *Service) safety(ctx context.Context) (Safety, error) {
 
 const (
 	// notSafetyRead is the line of a step that did not run because the shared safety settings could not be read.
-	notSafetyRead = "Not checked: the shared safety settings (Settings, Scanning, Safety) could not be read, so nothing was sent."
+	notSafetyRead = "Not checked: the shared safety settings (Scans, Scan policy) could not be read, so nothing was sent."
 	// notDeepExcluded is the line of a domain's address on the exclusion list (deep scan, INV-31).
-	notDeepExcluded = "%s is on the exclusion list under Settings, Scanning, Safety, so nothing was sent to it."
+	notDeepExcluded = "%s is on the exclusion list under Scans, Scan policy, so nothing was sent to it."
 )
 
 // errExcluded is the refusal of a scan of an IP target on the exclusion list (400 out_of_scope, as the LAN's Scan now).
 func errExcluded(ip string) *APIError {
-	return apiErr(400, "out_of_scope", "%s is on the exclusion list under Settings, Scanning, Safety, so it is not scanned. Remove it there to scan it.", ip)
+	return apiErr(400, "out_of_scope", "%s is on the exclusion list under Scans, Scan policy, so it is not scanned. Remove it there to scan it.", ip)
 }

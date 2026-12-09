@@ -183,7 +183,7 @@ func parseLan(in []string) ([]string, *apierr.Error) {
 		}
 	}
 	// The ranges become the inventory's scope (INV-15), so they obey its rule here too, before anything is written: no two overlap
-	// (inventory INV-6; same code and words as Settings › Scanning › Safety).
+	// (inventory INV-6; same code and words as Scans › Scan policy).
 	for i, a := range out {
 		for j, b := range out {
 			if i != j && netip.MustParsePrefix(a).Overlaps(netip.MustParsePrefix(b)) {
@@ -382,7 +382,7 @@ func (h *APIHandlers) CorePostCoreSetup(ctx context.Context, req *oas.CorePostCo
 				return fmt.Errorf("core: write setting %s: %w", keyPrivacy, err)
 			}
 		}
-		// The ranges and the commitment are the inventory's scope (Settings › Scanning › Safety) from now on, in this same commit (#350).
+		// The ranges and the commitment are the inventory's scope (Scans › Scan policy) from now on, in this same commit (#350).
 		if h.scope != nil {
 			if err := h.scope.SetupScope(ctx, tx, email, lan, req.Commitment.Or(false)); err != nil {
 				return err

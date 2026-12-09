@@ -760,9 +760,9 @@ func runError(err error) error {
 		}
 		return e.With("target", rr.Target).With("reason", rr.Detail)
 	case errors.Is(err, ErrDiscoveryModuleOff):
-		return apierr.New(http.StatusConflict, "module_off", "Active discovery (the sensor-active module) is off. An admin can turn it on in Settings, Scanning.")
+		return apierr.New(http.StatusConflict, "module_off", "Active discovery (the sensor-active module) is off. An admin can turn it on in Scans, Advanced.")
 	case errors.Is(err, ErrDiscoveryOff):
-		return apierr.New(http.StatusConflict, "engine_off", "Network discovery is off. Turn it on in Settings, Scanning first.")
+		return apierr.New(http.StatusConflict, "engine_off", "Network discovery is off. Turn it on in Scans, Advanced first.")
 	case errors.Is(err, ErrScopeNotConfirmed):
 		return apierr.New(http.StatusBadRequest, "scope_not_confirmed", "Tick the confirmation that these network ranges belong to your company and you are allowed to scan them. Vedette only scans within the confirmed scope.")
 	case errors.Is(err, ErrNmapBusy):

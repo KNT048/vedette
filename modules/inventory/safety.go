@@ -193,7 +193,7 @@ func (s *Service) AddExclusion(ctx context.Context, actor, raw string) (SavedSet
 			return nil
 		}
 		if len(prev.Active.Exclusions) >= MaxExclusions {
-			return badRequest("too_many_exclusions", "The exclusion list can have at most 200 lines. Remove one in Settings, Scanning, or exclude a range that covers several.")
+			return badRequest("too_many_exclusions", "The exclusion list can have at most 200 lines. Remove one in Scans, Scan policy, or exclude a range that covers several.")
 		}
 		next := prev
 		next.Active.Exclusions = append(slices.Clone(prev.Active.Exclusions), x)

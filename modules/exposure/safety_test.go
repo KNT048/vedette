@@ -60,7 +60,7 @@ func TestContract_INV30_ExcludedIPIsNotScanned(t *testing.T) {
 	e.svc.cfg.Safety = &fakeSafety{s: Safety{Exclusions: prefixes(t, "198.51.100.0/24", ipA)}}
 	_, err := e.svc.Scan(e.ctx(), "admin@acme.example", ips[0].ID)
 	wantAPI(t, err, 400, "out_of_scope")
-	if !strings.Contains(err.Error(), "exclusion list under Settings, Scanning, Safety") || run.calls != 0 {
+	if !strings.Contains(err.Error(), "exclusion list under Scans, Scan policy") || run.calls != 0 {
 		t.Fatalf("err = %v, runner calls = %d", err, run.calls)
 	}
 	if !slices.ContainsFunc(e.audits(), func(a auditRow) bool {
@@ -90,7 +90,7 @@ func TestContract_INV30_DeepScanSkipsExcludedAddresses(t *testing.T) {
 	if slices.Contains(d.seams.serviceIPs(), ipB) || len(d.seams.serviceIPs()) == 0 {
 		t.Fatalf("services asked for %v", d.seams.serviceIPs())
 	}
-	if deepOf(s, ipB).Deep != DeepRefused || !hasLine(s, "is on the exclusion list under Settings, Scanning, Safety, so nothing was sent to it.") {
+	if deepOf(s, ipB).Deep != DeepRefused || !hasLine(s, "is on the exclusion list under Scans, Scan policy, so nothing was sent to it.") {
 		t.Fatalf("ipB = %+v, lines = %+v", deepOf(s, ipB), s.NotChecked)
 	}
 }
@@ -114,7 +114,7 @@ func TestContract_INV30_DomainSkipsExcludedAddresses(t *testing.T) {
 		}
 	}
 	d.seams.mu.Unlock()
-	if !hasLine(s, ipB+" is on the exclusion list under Settings, Scanning, Safety, so nothing was sent to it.") {
+	if !hasLine(s, ipB+" is on the exclusion list under Scans, Scan policy, so nothing was sent to it.") {
 		t.Fatalf("lines = %+v", s.NotChecked)
 	}
 	ok, err := d.svc.ScannableIP(d.ctx(), "admin@acme.example", netip.MustParseAddr(ipA))

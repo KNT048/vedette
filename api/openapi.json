@@ -106540,7 +106540,7 @@
                               "type": "null"
                             }
                           ],
-                          "description": "The scope commitment ticked under Settings › Scanning › Safety (inventory scope_confirmed_at)"
+                          "description": "The scope commitment ticked under Scans › Scan policy (inventory scope_confirmed_at)"
                         }
                       },
                       "required": [
@@ -106789,7 +106789,7 @@
                               "type": "null"
                             }
                           ],
-                          "description": "The scope commitment ticked under Settings › Scanning › Safety (inventory scope_confirmed_at)"
+                          "description": "The scope commitment ticked under Scans › Scan policy (inventory scope_confirmed_at)"
                         }
                       },
                       "required": [
@@ -109280,7 +109280,7 @@
                             "none",
                             "custom"
                           ],
-                          "description": "global: it starts only inside the box's scan window (Settings › Scanning › Safety), and a due time outside it waits for it to open; none: at any time; custom: only inside its own days and hours (window_days, window_from, window_to), and a due time outside them moves to their next opening"
+                          "description": "global: it starts only inside the box's scan window (Scans › Scan policy), and a due time outside it waits for it to open; none: at any time; custom: only inside its own days and hours (window_days, window_from, window_to), and a due time outside them moves to their next opening"
                         },
                         "window_days": {
                           "anyOf": [
@@ -109471,7 +109471,7 @@
                               "none",
                               "custom"
                             ],
-                            "description": "global: it starts only inside the box's scan window (Settings › Scanning › Safety), and a due time outside it waits for it to open; none: at any time; custom: only inside its own days and hours (window_days, window_from, window_to), and a due time outside them moves to their next opening"
+                            "description": "global: it starts only inside the box's scan window (Scans › Scan policy), and a due time outside it waits for it to open; none: at any time; custom: only inside its own days and hours (window_days, window_from, window_to), and a due time outside them moves to their next opening"
                           },
                           "description": "The window modes its owner allows"
                         },
@@ -109677,7 +109677,7 @@
                           "none",
                           "custom"
                         ],
-                        "description": "global: it starts only inside the box's scan window (Settings › Scanning › Safety), and a due time outside it waits for it to open; none: at any time; custom: only inside its own days and hours (window_days, window_from, window_to), and a due time outside them moves to their next opening"
+                        "description": "global: it starts only inside the box's scan window (Scans › Scan policy), and a due time outside it waits for it to open; none: at any time; custom: only inside its own days and hours (window_days, window_from, window_to), and a due time outside them moves to their next opening"
                       },
                       "window_days": {
                         "anyOf": [
@@ -109883,7 +109883,7 @@
                             "none",
                             "custom"
                           ],
-                          "description": "global: it starts only inside the box's scan window (Settings › Scanning › Safety), and a due time outside it waits for it to open; none: at any time; custom: only inside its own days and hours (window_days, window_from, window_to), and a due time outside them moves to their next opening"
+                          "description": "global: it starts only inside the box's scan window (Scans › Scan policy), and a due time outside it waits for it to open; none: at any time; custom: only inside its own days and hours (window_days, window_from, window_to), and a due time outside them moves to their next opening"
                         },
                         "window_days": {
                           "anyOf": [
@@ -110074,7 +110074,7 @@
                               "none",
                               "custom"
                             ],
-                            "description": "global: it starts only inside the box's scan window (Settings › Scanning › Safety), and a due time outside it waits for it to open; none: at any time; custom: only inside its own days and hours (window_days, window_from, window_to), and a due time outside them moves to their next opening"
+                            "description": "global: it starts only inside the box's scan window (Scans › Scan policy), and a due time outside it waits for it to open; none: at any time; custom: only inside its own days and hours (window_days, window_from, window_to), and a due time outside them moves to their next opening"
                           },
                           "description": "The window modes its owner allows"
                         },
@@ -110318,7 +110318,7 @@
                           "none",
                           "custom"
                         ],
-                        "description": "global: it starts only inside the box's scan window (Settings › Scanning › Safety), and a due time outside it waits for it to open; none: at any time; custom: only inside its own days and hours (window_days, window_from, window_to), and a due time outside them moves to their next opening"
+                        "description": "global: it starts only inside the box's scan window (Scans › Scan policy), and a due time outside it waits for it to open; none: at any time; custom: only inside its own days and hours (window_days, window_from, window_to), and a due time outside them moves to their next opening"
                       },
                       "window_days": {
                         "anyOf": [

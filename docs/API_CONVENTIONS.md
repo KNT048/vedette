@@ -276,10 +276,10 @@ Codes built by a validation function with its own table (`response/state.ts` `ch
 | `locked` | 400 | "Write tools need approval" is always on. A tool that changes something can only run through an action a person approves | `PUT /ai/hooks/builtin/{id}` |
 | `missing_dependencies` | 400/409 | Module ${id} also needs: ${lacking.join(', ')}. | `PATCH /modules/{id}`; `POST /core/setup`; `PATCH /scanning/engines/{id}` |
 | `no_code` | 400 | No code is waiting. Ask for a new code. | module core (shared validator) |
-| `commitment_required` | 400 | (operator) ${t.value} has not been confirmed yet. An administrator must run the first scan: it records that your company owns ${t.value} and that the scan is authorized. (administrator, no `notice_version`) The first scan of ${t.value} records a confirmation, so the request must carry notice_version of the sentence shown next to Scan now. (`POST /scans/runs`: Vedette does not scan until the scope commitment is ticked. Do it under Settings › Scanning › Safety.) | `POST /exposure/tree/{id}/scan`; `POST /scans/runs` |
+| `commitment_required` | 400 | (operator) ${t.value} has not been confirmed yet. An administrator must run the first scan: it records that your company owns ${t.value} and that the scan is authorized. (administrator, no `notice_version`) The first scan of ${t.value} records a confirmation, so the request must carry notice_version of the sentence shown next to Scan now. (`POST /scans/runs`: Vedette does not scan until the scope commitment is ticked. Do it under Scans › Scan policy.) | `POST /exposure/tree/{id}/scan`; `POST /scans/runs` |
 | `no_days` | 400 | Pick at least one day for the maintenance window. | `PATCH /core/updates/os/settings`; `PUT /inventory/settings` |
 | `no_index_profile` | 400 | Choose an AI profile for the index before adding documents. | `POST /ai/knowledge` |
-| `no_lan` | 400 | Add your LAN range first (Settings › Scanning › Safety), so Vedette knows which network the Trap IPs go on. | `POST /honeypot/trap-ips`; `PUT /honeypot/trap-ips/{id}` |
+| `no_lan` | 400 | Add your LAN range first (Scans › Scan policy), so Vedette knows which network the Trap IPs go on. | `POST /honeypot/trap-ips`; `PUT /honeypot/trap-ips/{id}` |
 | `no_pack` | 400 | This CVE has no confirmed recommendation yet, so there is nothing to mark as applied. | `POST /findings/{id}/applied` |
 | `no_prefix` | 400 | "${r}" has no prefix length. Add it so Vedette scans the right size of network, for example ${r}/24 or ${r}/25. | `PUT /inventory/settings` |
 | `no_ranges` | 400 | Active scanning needs at least one network range. | `PUT /inventory/settings` |
@@ -438,7 +438,7 @@ Codes built by a validation function with its own table (`response/state.ts` `ch
 | `duplicate_software` | 409 | This software is already on the device. | `POST /inventory/devices/{id}/software` |
 | `email_channel_not_ready` | 409 | Email codes need a working email alert channel. An administrator has to set it up, turn it on and send a test message that succeeds. | `POST /core/account/2fa/email/confirm`; `POST /core/account/2fa/email/start` |
 | `email_in_use` | 409 | A Vedette account already uses ${email} and does not belong to this SSO identity. Use another email at the identity provider, or ask an administrator. | `POST /auth/oidc/callback` |
-| `engine_off` | 409 | Network discovery is off. Turn it on in Settings, Scanning first. (active discovery's own switch, not a module) | `POST /scanning/engines/nmap-discovery/run` |
+| `engine_off` | 409 | Network discovery is off. Turn it on in Scans, Advanced first. (active discovery's own switch, not a module) | `POST /scanning/engines/nmap-discovery/run` |
 | `execution_off` | 409 | Execution is off (Settings, AI response). | `POST /response/actions/{id}/chat-decision`; `POST /response/proposals/{id}/request`; `POST /response/incidents/{id}/request` |
 | `exists` | 409 | This target already has a scan account. | `POST /scans/credentialed` |
 | `expired` | 409 | Verification of ${t.value} has expired. Verify it again first. | `POST /exposure/tree/{id}/scan` |

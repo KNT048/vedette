@@ -117,8 +117,8 @@ function nextOpening(days: number[], from: string): string | null {
 function discoveryGate(targets: string[]): { error: { status: number; code: string; message: string; extra: Record<string, unknown> } } | { picked: StoredAsset[] } {
   const err = (status: number, code: string, message: string, extra: Record<string, unknown> = {}) => ({ error: { status, code, message, extra } })
   const st = inventorySettingsStore.get()
-  if (!isOn('sensor-active')) return err(409, 'module_off', 'Active discovery (module sensor-active) is off. An admin can turn it on in Settings, Scanning.')
-  if (!st.active.enabled) return err(409, 'engine_off', 'Network discovery is off. Turn it on in Settings, Scanning first.')
+  if (!isOn('sensor-active')) return err(409, 'module_off', 'Active discovery (module sensor-active) is off. An admin can turn it on in Scans, Advanced.')
+  if (!st.active.enabled) return err(409, 'engine_off', 'Network discovery is off. Turn it on in Scans, Advanced first.')
   if (!st.scope_confirmed_at) return err(400, 'scope_not_confirmed', 'Tick the confirmation that these network ranges belong to your company and you are allowed to scan them. Vedette only scans within the confirmed scope.')
   if (targets.length === 0 && discoveryRuns().some((r) => r.target_id === null && r.label.startsWith('LAN sweep'))) return err(409, 'busy', 'A LAN sweep is already going on: it is the answer. Follow it on the Runs tab.')
   const assets = assetsStore.get()
@@ -759,7 +759,7 @@ export const handlers = [
     if (!IPV4_RE.test(x) && !(CIDR_RE.test(x) && masked(x) === x)) return fail(400, 'bad_exclusion', `Exclusion "${x.slice(0, 30)}" is not valid. Enter an IP (192.168.10.10) or a valid range (192.168.10.0/28).`)
     const st = inventorySettingsStore.get()
     if (coveredBy(x, st.active.exclusions)) return HttpResponse.json(scanningView().safety)
-    if (st.active.exclusions.length >= 200) return fail(400, 'too_many_exclusions', 'The exclusion list can have at most 200 lines. Remove one in Settings, Scanning, or exclude a range that covers several.')
+    if (st.active.exclusions.length >= 200) return fail(400, 'too_many_exclusions', 'The exclusion list can have at most 200 lines. Remove one in Scans, Scan policy, or exclude a range that covers several.')
     const exclusions = [...st.active.exclusions, x]
     inventorySettingsStore.set({ ...st, active: { ...st.active, exclusions } })
     audit('inventory.settings', 'scan scope', `added exclusion ${x}: ${exclusions.length} exclusions`)

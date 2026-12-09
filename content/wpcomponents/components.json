@@ -1,1 +1,243 @@
-[]
+[
+ {
+  "cpe_vendor": "awesomemotive",
+  "cpe_product": "duplicator",
+  "sw_edition": "lite",
+  "kind": "plugin",
+  "slug": "duplicator",
+  "source": "https://wordpress.org/plugins/duplicator/"
+ },
+ {
+  "cpe_vendor": "awesomemotive",
+  "cpe_product": "duplicator",
+  "sw_edition": "pro",
+  "kind": "plugin",
+  "slug": "duplicator-pro",
+  "source": "https://wpscan.com/plugin/duplicator-pro/"
+ },
+ {
+  "cpe_vendor": "bplugins",
+  "cpe_product": "html5_video_player",
+  "kind": "plugin",
+  "slug": "html5-video-player",
+  "source": "https://wordpress.org/plugins/html5-video-player/"
+ },
+ {
+  "cpe_vendor": "cpanel",
+  "cpe_product": "wp_squared",
+  "kind": "none",
+  "source": "https://wpsquared.com/"
+ },
+ {
+  "cpe_vendor": "crmperks",
+  "cpe_product": "wp_gravity_forms_constant_contact_plugin",
+  "kind": "plugin",
+  "slug": "gf-constant-contact",
+  "source": "https://wordpress.org/plugins/gf-constant-contact/"
+ },
+ {
+  "cpe_vendor": "crmperks",
+  "cpe_product": "wp_gravity_forms_salesforce",
+  "kind": "plugin",
+  "slug": "gf-salesforce-crmperks",
+  "source": "https://wordpress.org/plugins/gf-salesforce-crmperks/"
+ },
+ {
+  "cpe_vendor": "davidlingren",
+  "cpe_product": "media_library_assistant",
+  "kind": "plugin",
+  "slug": "media-library-assistant",
+  "source": "https://wordpress.org/plugins/media-library-assistant/"
+ },
+ {
+  "cpe_vendor": "deconf",
+  "cpe_product": "analytics_insights",
+  "kind": "plugin",
+  "slug": "analytics-insights",
+  "source": "https://wordpress.org/plugins/analytics-insights/"
+ },
+ {
+  "cpe_vendor": "flothemes",
+  "cpe_product": "flo-launch",
+  "kind": "plugin",
+  "slug": "flo-launch",
+  "source": "https://wpscan.com/vulnerability/822cac2c-decd-4aa4-9e8e-1ba2d0c080ce/"
+ },
+ {
+  "cpe_vendor": "geminilabs",
+  "cpe_product": "site_reviews",
+  "kind": "plugin",
+  "slug": "site-reviews",
+  "source": "https://wordpress.org/plugins/site-reviews/"
+ },
+ {
+  "cpe_vendor": "ht_slider_range_for_amazon_affiliates_project",
+  "cpe_product": "ht_slider_range_for_amazon_affiliates",
+  "kind": "plugin",
+  "slug": "slider-range-htapps",
+  "source": "https://wordpress.org/plugins/slider-range-htapps/"
+ },
+ {
+  "cpe_vendor": "kriesi",
+  "cpe_product": "enfold",
+  "kind": "theme",
+  "slug": "enfold",
+  "source": "https://wpscan.com/theme/enfold/"
+ },
+ {
+  "cpe_vendor": "litespeedtech",
+  "cpe_product": "litespeed_cache",
+  "kind": "plugin",
+  "slug": "litespeed-cache",
+  "source": "https://wordpress.org/plugins/litespeed-cache/"
+ },
+ {
+  "cpe_vendor": "loginizer",
+  "cpe_product": "loginizer",
+  "kind": "plugin",
+  "slug": "loginizer",
+  "source": "https://wordpress.org/plugins/loginizer/"
+ },
+ {
+  "cpe_vendor": "mappresspro",
+  "cpe_product": "mappress",
+  "kind": "plugin",
+  "slug": "mappress-google-maps-for-wordpress",
+  "source": "https://wordpress.org/plugins/mappress-google-maps-for-wordpress/"
+ },
+ {
+  "cpe_vendor": "noptin",
+  "cpe_product": "noptin",
+  "kind": "plugin",
+  "slug": "newsletter-optin-box",
+  "source": "https://wordpress.org/plugins/newsletter-optin-box/"
+ },
+ {
+  "cpe_vendor": "ptwooplugins",
+  "cpe_product": "invoicing_with_invoicexpress_for_woocommerce",
+  "kind": "plugin",
+  "slug": "woo-billing-with-invoicexpress",
+  "source": "https://wordpress.org/plugins/woo-billing-with-invoicexpress/"
+ },
+ {
+  "cpe_vendor": "qantumthemes",
+  "cpe_product": "kentharadio",
+  "kind": "plugin",
+  "slug": "qt-kentharadio",
+  "source": "https://wpscan.com/plugin/qt-kentharadio/"
+ },
+ {
+  "cpe_vendor": "qantumthemes",
+  "cpe_product": "onair2",
+  "kind": "theme",
+  "slug": "onair2",
+  "source": "https://wpscan.com/theme/onair2/"
+ },
+ {
+  "cpe_vendor": "qiwi",
+  "cpe_product": "woo-qiwi-payment-gateway",
+  "kind": "plugin",
+  "slug": "woo-qiwi-payment-gateway",
+  "source": "https://wordpress.org/plugins/woo-qiwi-payment-gateway/"
+ },
+ {
+  "cpe_vendor": "redux",
+  "cpe_product": "gutenberg_template_library_\\&_redux_framework",
+  "kind": "plugin",
+  "slug": "redux-framework",
+  "source": "https://wordpress.org/plugins/redux-framework/"
+ },
+ {
+  "cpe_vendor": "schiocco",
+  "cpe_product": "support_board",
+  "kind": "plugin",
+  "slug": "supportboard",
+  "source": "https://wpscan.com/plugin/supportboard/"
+ },
+ {
+  "cpe_vendor": "shopello_api_project",
+  "cpe_product": "shopello_api",
+  "kind": "plugin",
+  "slug": "shopello",
+  "source": "https://wordpress.org/plugins/shopello/"
+ },
+ {
+  "cpe_vendor": "stellarwp",
+  "cpe_product": "the_events_calendar",
+  "kind": "plugin",
+  "slug": "the-events-calendar",
+  "source": "https://wordpress.org/plugins/the-events-calendar/"
+ },
+ {
+  "cpe_vendor": "sygnoos",
+  "cpe_product": "popup_builder",
+  "kind": "plugin",
+  "slug": "popup-builder",
+  "source": "https://wordpress.org/plugins/popup-builder/"
+ },
+ {
+  "cpe_vendor": "teamleade",
+  "cpe_product": "teamleader_crm_forms",
+  "kind": "plugin",
+  "slug": "teamleader-form-integration",
+  "source": "https://wordpress.org/plugins/teamleader-form-integration/"
+ },
+ {
+  "cpe_vendor": "templateinvaders",
+  "cpe_product": "ti_woocommerce_wishlist",
+  "kind": "plugin",
+  "slug": "ti-woocommerce-wishlist",
+  "source": "https://wordpress.org/plugins/ti-woocommerce-wishlist/"
+ },
+ {
+  "cpe_vendor": "templateinvaders",
+  "cpe_product": "ti_woocommerce_wishlist",
+  "sw_edition": "pro",
+  "kind": "plugin",
+  "slug": "ti-woocommerce-wishlist-premium",
+  "source": "https://wpscan.com/plugin/ti-woocommerce-wishlist-premium/"
+ },
+ {
+  "cpe_vendor": "userproplugin",
+  "cpe_product": "userpro",
+  "kind": "plugin",
+  "slug": "userpro",
+  "source": "https://wpscan.com/plugin/userpro/"
+ },
+ {
+  "cpe_vendor": "vanquish",
+  "cpe_product": "woocommerce_customers_manager",
+  "kind": "plugin",
+  "slug": "woocommerce-customers-manager",
+  "source": "https://wpscan.com/vulnerability/0baedd8d-2bbe-4091-bec4-f99e25d7290d/"
+ },
+ {
+  "cpe_vendor": "varktech",
+  "cpe_product": "pricing_deals_for_woocommerce",
+  "kind": "plugin",
+  "slug": "pricing-deals-for-woocommerce",
+  "source": "https://wordpress.org/plugins/pricing-deals-for-woocommerce/"
+ },
+ {
+  "cpe_vendor": "wpfastestcache",
+  "cpe_product": "wp_fastest_cache",
+  "kind": "plugin",
+  "slug": "wp-fastest-cache",
+  "source": "https://wordpress.org/plugins/wp-fastest-cache/"
+ },
+ {
+  "cpe_vendor": "wpforms",
+  "cpe_product": "wp_mail_smtp",
+  "sw_edition": "pro",
+  "kind": "plugin",
+  "slug": "wp-mail-smtp-pro",
+  "source": "https://wpscan.com/plugin/wp-mail-smtp-pro/"
+ },
+ {
+  "cpe_vendor": "xtemos",
+  "cpe_product": "woodmart",
+  "kind": "theme",
+  "slug": "woodmart",
+  "source": "https://wpscan.com/theme/woodmart/"
+ }
+]

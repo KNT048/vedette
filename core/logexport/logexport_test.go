@@ -7,9 +7,7 @@ import (
 	"io"
 	"os"
 	"runtime"
-	"runtime/debug"
 	"strings"
-	"sync/atomic"
 	"testing"
 	"time"
 
@@ -255,63 +253,71 @@ func TestCloseRemovesTheSpool(t *testing.T) {
 	}
 }
 
-// A big log costs disk, not memory: 100,000 rows (about 33 MB of file) are read and written through while the heap
-// stays far below the size of the file. GC is made eager so garbage does not hide a buffered file.
+// A big log costs disk, not memory: 100,000 rows (about 33 MB of file) are read and written through while what the
+// export keeps stays far below the size of the file. The heap is weighed after a collection, at the last row the
+// source writes (a writer that kept rows would hold them all then) and half way through the reading (a reader that
+// loaded the spool would hold it then): garbage not yet collected does not count, so how busy the machine is does not
+// change the result.
 func TestALargeLogStaysInBoundedMemory(t *testing.T) {
 	if testing.Short() {
 		t.Skip("large")
 	}
-	defer debug.SetGCPercent(debug.SetGCPercent(10))
 	const n = 100_000
+	live := func() uint64 {
+		var m runtime.MemStats
+		runtime.GC()
+		runtime.ReadMemStats(&m)
+		return m.HeapAlloc
+	}
+	var kept uint64
+	weigh := func() { kept = max(kept, live()) }
 	r := logexport.New()
 	r.Register("audit", func(_ context.Context, _, _ time.Time, w io.Writer) error {
 		for i := range n {
+			if i == n-1 {
+				weigh()
+			}
 			if _, err := fmt.Fprintf(w, "{\"id\":\"au-%d\",\"ts\":\"2026-11-09T08:00:00.000Z\",\"detail\":\"%s\",\"password\":\"x\"}\n", i, strings.Repeat("d", 250)); err != nil {
 				return err
 			}
 		}
 		return nil
 	})
-	var peak atomic.Uint64
-	stop := make(chan struct{})
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		var m runtime.MemStats
-		for {
-			select {
-			case <-stop:
-				return
-			case <-time.After(2 * time.Millisecond):
-				runtime.ReadMemStats(&m)
-				if m.HeapAlloc > peak.Load() {
-					peak.Store(m.HeapAlloc)
-				}
-			}
-		}
-	}()
-	runtime.GC()
-	var base runtime.MemStats
-	runtime.ReadMemStats(&base)
+	base := live()
 	for _, format := range []logexport.Format{logexport.JSON, logexport.CSV} {
 		e, err := r.Build(t.Context(), logexport.Request{Categories: []string{"audit"}, Format: format, MaxBytes: 1 << 30, Dir: t.TempDir()})
 		if err != nil {
 			t.Fatal(err)
 		}
-		size, err := io.Copy(io.Discard, e)
+		half := &weighAt{at: 15 << 20, weigh: weigh}
+		size, err := io.Copy(half, e)
 		if err != nil {
 			t.Fatal(err)
 		}
 		_ = e.Close()
-		if e.Rows != n || size < 25<<20 {
-			t.Fatalf("%s: rows = %d, bytes = %d", format, e.Rows, size)
+		if e.Rows != n || size < 25<<20 || !half.done {
+			t.Fatalf("%s: rows = %d, bytes = %d, weighed while reading = %v", format, e.Rows, size, half.done)
 		}
 	}
-	close(stop)
-	<-done
-	if grown := peak.Load() - min(peak.Load(), base.HeapAlloc); grown > 12<<20 {
-		t.Fatalf("the heap grew by %d MB while a 33 MB file went through", grown>>20)
+	if grown := kept - min(kept, base); grown > 12<<20 {
+		t.Fatalf("the export kept %d MB while a 33 MB file went through", grown>>20)
 	}
+}
+
+// weighAt discards what it is given and calls weigh once, when the bytes so far first reach at.
+type weighAt struct {
+	at, seen int64
+	weigh    func()
+	done     bool
+}
+
+func (w *weighAt) Write(p []byte) (int, error) {
+	w.seen += int64(len(p))
+	if !w.done && w.seen >= w.at {
+		w.done = true
+		w.weigh()
+	}
+	return len(p), nil
 }
 
 func readDir(dir string) ([]string, error) {

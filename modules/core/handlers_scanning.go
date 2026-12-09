@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/knt048/vedette/core/api/apijson"
@@ -249,11 +250,22 @@ type ScanningConfig struct {
 	History   func(ctx context.Context, asset string) ([]HistoryRun, error)   // the runs of GET /scanning/history (asset "": every run; a device id: the runs that reached it), newest first; nil: none
 	TimeZone  func(ctx context.Context) string                                // the organization's zone; nil or "": UTC
 	MemoryMB  func() (int, bool)                                              // MemTotal of the box; nil or false: unknown
+	// Outlook is what the box does with a device now and next (GET /scanning/history?asset=); nil: nothing known.
+	Outlook func(ctx context.Context, asset string) (DeviceOutlook, error)
+	// Plan are the modules' steps of the next scan window's plan (GET /scanning plan); none: a plan without steps.
+	Plan []PlanSource
+	// Clock is the time the plan's window is found from; nil: the box's clock.
+	Clock func() time.Time
 }
 
 // ScanningHandlers implements GET /scanning, PUT /scanning/safety, POST /scanning/safety/ranges and /exclusions, PATCH /scanning/engines/{id} and POST
 // /scanning/engines/nmap-discovery/run. Embed it in the composite handler.
-type ScanningHandlers struct{ cfg ScanningConfig }
+type ScanningHandlers struct {
+	cfg ScanningConfig
+	// planMemo is the last steps of the plan (planItems), under planMu.
+	planMu   sync.Mutex
+	planMemo *planMemo
+}
 
 // NewScanningHandlers returns the handlers.
 func NewScanningHandlers(c ScanningConfig) (*ScanningHandlers, error) {
@@ -339,6 +351,7 @@ type scanningView struct {
 		MemoryMB   *int `json:"memory_mb"`
 		ReservedMB int  `json:"reserved_mb"`
 	} `json:"box"`
+	Plan *planView `json:"plan"`
 }
 
 func strOrNil(s string) *string {
@@ -445,6 +458,7 @@ func (h *ScanningHandlers) view(ctx context.Context) (scanningView, error) {
 			v.Box.MemoryMB = &mb
 		}
 	}
+	v.Plan = h.plan(ctx, st, v.Safety.Window.TimeZone)
 	return v, nil
 }
 
@@ -472,8 +486,17 @@ func (h *ScanningHandlers) ScanningGetScanningHistory(ctx context.Context, param
 		Outcome   string  `json:"outcome"`
 		Text      string  `json:"text"`
 	}
+	type nowView struct {
+		RunID string  `json:"run_id"`
+		State string  `json:"state"`
+		Ahead int     `json:"ahead"`
+		ETAAt *string `json:"eta_at"`
+	}
 	out := struct {
-		Items []item `json:"items"`
+		Items           []item   `json:"items"`
+		Now             *nowView `json:"now"`
+		NextCheckAt     *string  `json:"next_check_at"`
+		NextFullPortsAt *string  `json:"next_full_ports_at"`
 	}{Items: []item{}}
 	if h.cfg.History != nil {
 		runs, err := h.cfg.History(ctx, params.Asset.Or(""))
@@ -492,6 +515,20 @@ func (h *ScanningHandlers) ScanningGetScanningHistory(ctx context.Context, param
 			}
 			out.Items = append(out.Items, it)
 		}
+	}
+	if asset := params.Asset.Or(""); asset != "" && h.cfg.Outlook != nil {
+		o, err := h.cfg.Outlook(ctx, asset)
+		if err != nil {
+			return nil, err
+		}
+		if n := o.Now; n != nil {
+			state := "waiting"
+			if n.Running {
+				state = "running"
+			}
+			out.Now = &nowView{RunID: n.RunID, State: state, Ahead: n.Ahead, ETAAt: tsOrNil(n.EndsAt)}
+		}
+		out.NextCheckAt, out.NextFullPortsAt = tsOrNil(o.NextCheckAt), tsOrNil(o.NextFullPortsAt)
 	}
 	return encode[oas.ScanningGetScanningHistoryOK](out)
 }

@@ -2857,7 +2857,8 @@ type Handler interface {
 	// ScanningGetScanning implements scanning_get_scanning operation.
 	//
 	// Every scanning engine with its switch, state, memory cost, last and next run, the jobs running now,
-	// and the shared safety settings (scope, window, speed, exclusions, fragile types).
+	// the shared safety settings (scope, window, speed, exclusions, fragile types) and the plan of the
+	// next scan window.
 	//
 	// GET /scanning
 	ScanningGetScanning(ctx context.Context) (*ScanningGetScanningOK, error)
@@ -2866,7 +2867,8 @@ type Handler interface {
 	// Every run of the LAN engines (discovery sweeps, device identifications, SNMP reads) and every stored
 	// scan of a public target, newest first, at most 200, with its outcome in words. The vulnerability
 	// checks keep their own list (GET /scans/runs). Answers whether or not the Vulnerability scans module
-	// is on.
+	// is on. With asset it also tells the device's check state now and the box's next checks of it (now,
+	// next_check_at, next_full_ports_at): the box's own times, null when it cannot tell.
 	//
 	// GET /scanning/history
 	ScanningGetScanningHistory(ctx context.Context, params ScanningGetScanningHistoryParams) (*ScanningGetScanningHistoryOK, error)

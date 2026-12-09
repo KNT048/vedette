@@ -478,33 +478,9 @@ func (s *Service) startScheduled(ctx context.Context, tx *sql.Tx, f schedule.Fir
 	if !s.scannerReady(ctx) {
 		return "", schedule.Hold(msgScannerDown)
 	}
-	devs, err := s.cfg.Inventory.Devices(ctx)
+	ids, first, allowed, err := s.scheduledTargets(ctx, st)
 	if err != nil {
 		return "", err
-	}
-	auto, err := s.policies(ctx, devs, false) // one batch read
-	if err != nil {
-		return "", err
-	}
-	counts, _, err := s.checkCounts(ctx)
-	if err != nil {
-		return "", err
-	}
-	var ids []string
-	var first Current
-	allowed := 0
-	for _, d := range devs {
-		if why, _ := fold(st, d, auto[d.ID]); why != "" {
-			continue
-		}
-		allowed++
-		if !counts[d.ID].any() || len(ids) == MaxRunTargets { // nothing a check could confirm, rule out or check again
-			continue
-		}
-		if len(ids) == 0 {
-			first = Current{Label: d.Label, IP: d.IP}
-		}
-		ids = append(ids, d.ID)
 	}
 	if len(ids) == 0 {
 		reason := "No device may be checked without someone picking it, so there was nothing to check."
@@ -635,4 +611,47 @@ func (s *Service) forgetPending(ctx context.Context) {
 		delete(s.pending, id)
 		s.mu.Unlock()
 	}
+}
+
+// scheduledTargets are the devices the regular check covers: every device that may be scanned without a pick and has something a
+// check could confirm, rule out or check again, at most MaxRunTargets; first is the first of them, allowed how many devices may be
+// scanned at all. startScheduled and ScheduledDevices read it, so the plan says what the run then does.
+func (s *Service) scheduledTargets(ctx context.Context, st Settings) (ids []string, first Current, allowed int, err error) {
+	devs, err := s.cfg.Inventory.Devices(ctx)
+	if err != nil {
+		return nil, Current{}, 0, err
+	}
+	auto, err := s.policies(ctx, devs, false) // one batch read
+	if err != nil {
+		return nil, Current{}, 0, err
+	}
+	counts, _, err := s.checkCounts(ctx)
+	if err != nil {
+		return nil, Current{}, 0, err
+	}
+	for _, d := range devs {
+		if why, _ := fold(st, d, auto[d.ID]); why != "" {
+			continue
+		}
+		allowed++
+		if !counts[d.ID].any() || len(ids) == MaxRunTargets { // nothing a check could confirm, rule out or check again
+			continue
+		}
+		if len(ids) == 0 {
+			first = Current{Label: d.Label, IP: d.IP}
+		}
+		ids = append(ids, d.ID)
+	}
+	return ids, first, allowed, nil
+}
+
+// ScheduledDevices is how many devices the next regular check covers (what startScheduled would check now); 0 when none. Read only: the
+// plan of the scan window shows it.
+func (s *Service) ScheduledDevices(ctx context.Context) (int, error) {
+	st, err := s.settings(ctx, s.cfg.DB.Reader())
+	if err != nil {
+		return 0, err
+	}
+	ids, _, _, err := s.scheduledTargets(ctx, st)
+	return len(ids), err
 }

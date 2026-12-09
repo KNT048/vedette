@@ -23,7 +23,9 @@ const list = (by: 'fix' | 'device') => screen.findByRole('region', { name: `Open
 /** The fix rows of a list (each opens onto its CVE rows), in order. */
 const fixRows = (root: HTMLElement) => [...root.querySelectorAll<HTMLButtonElement>('button.lt-fix')]
 const countOf = (row: Element) => num(row.querySelector('.lt-num')?.textContent, /^([\d,]+)/)
-const sum = (rows: Element[]) => rows.reduce((n, r) => n + countOf(r), 0)
+/** The chips count the devices' findings: the groups of the public addresses (tagged External) carry their own counts, apart. */
+const external = (row: Element) => !!row.querySelector('[title="On one of your public addresses, found by the External exposure scan"]')
+const sum = (rows: Element[]) => rows.filter((r) => !external(r)).reduce((n, r) => n + countOf(r), 0)
 /** A device of By device, opened: its summary row (with its count) and its fix rows. Devices start closed. */
 const deviceSection = async (name: string) => {
   const rows = await within(await list('device')).findAllByTestId('device-row', {}, T)
@@ -330,7 +332,8 @@ describe('Findings › Open: an alert\'s link names several statuses', () => {
     const hot = records.get().find((r) => r.state === 'open' && r.layer === 2)!
     records.update((all) => all.map((r) => r.id === hot.id ? { ...r, layer: 1 } : r))
     renderApp('/findings?tab=device&status=under_attack,exploited') // the link the digest and alerts build
-    const both = await waitFor(() => chip(/^Active attack or Exploited/), T)
+    // the chip is drawn before the counts arrive: wait for its count
+    const both = await waitFor(() => { const c = chip(/^Active attack or Exploited/); if (Number.isNaN(num(c.textContent, /(\d[\d,]*)$/))) throw new Error('no count'); return c }, T)
     expect(both).toHaveAttribute('aria-checked', 'true')
     const n = num(both.textContent, /(\d[\d,]*)$/)
     const one = (re: RegExp) => { const c = within(screen.getByRole('radiogroup', { name: 'Filter by urgency' })).queryByRole('radio', { name: re }); return c ? num(c.textContent, /(\d[\d,]*)$/) : 0 }

@@ -36,7 +36,7 @@ export function useRows<K extends keyof Rows>(id: string, kind: K, o: { enabled?
   })
 }
 
-/** The open issues of every public target that carry an exploited CVE (Findings' public band): read only when asked for, and never
+/** The open issues of every public target that carry an exploited CVE (Findings' External groups): read only while they are shown, and never
  *  while External exposure is off (the caller passes `enabled`). */
 export const useExploitedIssues = (enabled: boolean) => useQuery({
   queryKey: ['exposure', 'exploited'], queryFn: () => api.get<ExploitedIssues>('/exposure/issues/exploited'), enabled, retry: false,

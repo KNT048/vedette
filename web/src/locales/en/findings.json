@@ -1481,24 +1481,18 @@
     "confirm": "Accept",
     "reject": "Reject"
   },
-  "public": {
-    "title": "Exploited vulnerabilities on your public addresses",
-    "countWord_one": "vulnerability",
-    "countWord_other": "vulnerabilities",
+  "external": {
     "split": "{{strong}} with strong evidence, {{weak}} may be false alarms",
     "allSure_one": "Strong evidence",
     "allSure_other": "All {{count}} with strong evidence",
     "noneSure_one": "No strong evidence: may be a false alarm",
     "noneSure_other": "None with strong evidence: each may be a false alarm",
-    "none": "No exploited vulnerability on your public addresses.",
     "off": "External exposure is off: public addresses are not checked.",
     "turnOn": "Turn it on",
-    "loading": "Loading the exploited vulnerabilities on your public addresses",
+    "toggle": "Show or hide the exploited vulnerabilities of {{target}}",
     "seen": "seen {{when}}",
     "moreCves_one": "{{count}} more CVE: the issue lists it",
     "moreCves_other": "{{count}} more CVEs: the issue lists them",
-    "shown": "{{shown}} of {{total}} shown",
-    "showAll": "Show all {{count}}",
     "closeThere": "Close them in External exposure"
   }
 }

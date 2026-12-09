@@ -64,6 +64,8 @@ type candidate struct {
 	namesCVE string // "yes" or "no": the page's text names the CVE; "" when the page was not read this run
 	vendor   string // how the page is the vendor's own domain; "" when it is not
 	final    string // the address the page was read from after redirects this run; "" when the address asked, or not read
+	class    string // what kind of page the quote is on, for the report (pageVendor ...); set by decide
+	context  string // the text around the quote on the page or record read this run (contextAround); "" when not read
 }
 
 // group is the candidates that state the same fact (communityfeed.GroupKey).
@@ -85,6 +87,8 @@ type entry struct {
 	why      string
 	vendor   string
 	namesCVE string
+	class    string
+	context  string
 	inFeed   bool
 	sent     string
 	both     bool // the product has affected and unaffected claims of the CVE (bothStatuses)
@@ -93,6 +97,9 @@ type entry struct {
 type change struct {
 	old, new communityfeed.FeedClaim
 	what     string
+	class    string // of the evidence the group would publish (its representative), for the report
+	namesCVE string
+	context  string
 }
 
 // conflict is the claims held back on one point: the same bounds (or one page's default) stated both affected and unaffected.
@@ -131,8 +138,9 @@ type report struct {
 	held           []entry
 	conflicts      []conflict
 	groups         int
-	withdrawals    []*withdrawal // every valid withdrawal of the maintainer's files, with what it did this run
-	withdrawn      []removal     // the reviewed claims the withdrawals removed
+	withdrawals    []*withdrawal               // every valid withdrawal of the maintainer's files, with what it did this run
+	withdrawn      []removal                   // the reviewed claims the withdrawals removed
+	records        map[string]*evidence.Record // the CVE records read this run, by CVE: the report quotes their text
 }
 
 // aggregate reads the current feed at outPath (none yet, or "": an empty feed), the submissions under subsDir ("": none), the
@@ -187,6 +195,7 @@ func (a *aggregator) aggregate(ctx context.Context, subsDir, outPath string) (*r
 	}
 	records := map[string]*evidence.Record{}
 	a.fetchRecords(ctx, byNeed(recordNeed, a.now().UTC().Format(time.DateOnly)), records, rep)
+	rep.records = records
 	cnas := a.readCNAs(ctx, rep)
 
 	pages := a.fetchAll(ctx, a.pageQueue(subs.claims, known, support, records, cnas), evidence.Slot, maxPagesPerDomain, a.hostGap)
@@ -213,6 +222,7 @@ func (a *aggregator) aggregate(ctx context.Context, subsDir, outPath string) (*r
 				rep.notFound = append(rep.notFound, notFound{claim: s, where: "not in the CVE record's text"})
 				continue
 			}
+			c.context = contextAround(rec.CNAText()+"\n"+rec.ADPText(), s.Quote)
 		case known[s.URL+"\x00"+s.Quote]:
 			c.where = "feed"
 			rep.alreadyChecked++
@@ -231,7 +241,7 @@ func (a *aggregator) aggregate(ctx context.Context, subsDir, outPath string) (*r
 				rep.notFound = append(rep.notFound, notFound{claim: s, where: "not on the page"})
 				continue
 			}
-			c.where, c.namesCVE, c.final = "page", "no", p.final
+			c.where, c.namesCVE, c.final, c.context = "page", "no", p.final, contextAround(p.text, s.Quote)
 			if evidence.NamesCVE(p.text, s.CVE) {
 				c.namesCVE = "yes"
 			}
@@ -568,11 +578,12 @@ func decide(g *group, records map[string]*evidence.Record, cnas *feeds.CNAIndex,
 				m.vendor = "" // redirected off the vendor's site: the page read is not the vendor's
 			}
 		}
+		own := evidence.OwnRecord(m.Product, rec, cnas)
+		rereadable := m.where == "record" || evidence.Rereadable(m.URL, rec, own) && (m.final == "" || evidence.Rereadable(m.final, rec, own))
+		m.class = pageClass(*m, rereadable)
 		if m.vendor != "" {
 			vendor = append(vendor, *m)
 		}
-		own := evidence.OwnRecord(m.Product, rec, cnas)
-		rereadable := m.where == "record" || evidence.Rereadable(m.URL, rec, own) && (m.final == "" || evidence.Rereadable(m.final, rec, own))
 		if rereadable {
 			counted = append(counted, *m)
 		}
@@ -761,7 +772,7 @@ func merge(feed []communityfeed.FeedClaim, groups []*group, rep *report) []commu
 	}
 	for _, g := range groups {
 		e := entry{claim: feedClaim(g.rep.Claim, g.contributors), why: cmp.Or(g.accepted, g.held), vendor: g.rep.vendor, namesCVE: g.rep.namesCVE,
-			sent: g.sent}
+			sent: g.sent, class: g.rep.class, context: g.rep.context}
 		switch {
 		case g.conflict, g.withdrawn:
 			continue
@@ -787,7 +798,8 @@ func merge(feed []communityfeed.FeedClaim, groups []*group, rep *report) []commu
 			upd.Contributors = g.contributors
 		}
 		if len(what) > 0 && !bytes.Equal(canonical(upd), canonical(claims[i])) {
-			rep.updated = append(rep.updated, change{old: claims[i], new: upd, what: strings.Join(what, ", ")})
+			rep.updated = append(rep.updated, change{old: claims[i], new: upd, what: strings.Join(what, ", "), class: g.rep.class,
+				namesCVE: g.rep.namesCVE, context: g.rep.context})
 			claims[i] = upd
 		}
 	}

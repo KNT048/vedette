@@ -40,7 +40,7 @@ var (
 	// path is of no form a line can show
 	wpSubRE  = regexp.MustCompile(`^subpath(?::(?:/[A-Za-z0-9._~%-]{1,40}){1,3}/)?$`)
 	wpFroms  = []string{"readme", "style.css", "generator", "opml"}
-	wpStops  = []string{"status:429", "status:503", "conn", "cap", "time", "settings"}
+	wpStops  = []string{"status:429", "status:503", "conn", "cap", "time", "settings", "port"}
 	wpKinds  = []string{"core", "plugin", "theme"}
 	wpStates = []string{"installed", "denied", "unreadable"}
 )
@@ -97,9 +97,9 @@ func wpSiteKey(site string) string {
 }
 
 // wpNotStarted says the reads of a site never started: WordPress under a path, or the settings of the box's own target at its
-// address could not be read. Such a site takes no place among the sites read and has no "Checked" line.
+// address could not be read or skip its port. Such a site takes no place among the sites read and has no "Checked" line.
 func wpNotStarted(stopped string) bool {
-	return strings.HasPrefix(stopped, "subpath") || stopped == "settings"
+	return strings.HasPrefix(stopped, "subpath") || stopped == "settings" || stopped == "port"
 }
 
 // wpOnSite says raw is a URL of site (the same scheme, host and port) with a path, printable and short.
@@ -165,31 +165,32 @@ func sanitizeWebComponents(in []WebComponentRow, sites []WPSiteRow) ([]WebCompon
 
 // sanitizeWPSites keeps one row per valid site and site key (the first: the surface scan reads one site of a name on 80 and 443, and
 // the rows of a second one are then dropped with it), the components asked of their form, why the reads stopped when it is one the
-// surface scan gives (any other is kept as stopped, never as finished), and Finished only when they did not stop (INV-10).
+// surface scan gives (any other is kept as stopped, never as finished), and Finished only when they did not stop (INV-10). The rows
+// of the sites read come first: a site whose reads never started (wpNotStarted) takes a place only when one is left, and never the
+// place of a site read under the same key.
 func sanitizeWPSites(in []WPSiteRow) []WPSiteRow {
 	var out []WPSiteRow
-	for _, r := range in {
-		site, _, _, ok := wpSite(r.Site)
-		if !ok || len(out) >= maxWPSites || slices.ContainsFunc(out, func(o WPSiteRow) bool { return wpSiteKey(o.Site) == wpSiteKey(site) }) {
-			continue
-		}
-		row := WPSiteRow{Site: site, SkippedByPath: min(max(r.SkippedByPath, 0), 1000)}
-		switch {
-		case r.Stopped == "":
-		case slices.Contains(wpStops, r.Stopped) || wpWAFRE.MatchString(r.Stopped) || wpSubRE.MatchString(r.Stopped):
-			row.Stopped = r.Stopped
-		default:
-			row.Stopped = "other"
-		}
-		row.Finished = r.Finished && row.Stopped == ""
-		for _, a := range r.Asked {
-			kind, slug, _ := strings.Cut(a, ":")
-			valid := kind == "core" && slug == "" || (kind == "plugin" || kind == "theme") && wpSlugRE.MatchString(slug)
-			if valid && len(row.Asked) < maxWPAsked && !slices.Contains(row.Asked, a) {
-				row.Asked = append(row.Asked, a)
+	for _, notStarted := range []bool{false, true} {
+		for _, r := range in {
+			stop := r.Stopped
+			if stop != "" && !slices.Contains(wpStops, stop) && !wpWAFRE.MatchString(stop) && !wpSubRE.MatchString(stop) {
+				stop = "other"
 			}
+			site, _, _, ok := wpSite(r.Site)
+			if !ok || wpNotStarted(stop) != notStarted || len(out) >= maxWPSites ||
+				slices.ContainsFunc(out, func(o WPSiteRow) bool { return wpSiteKey(o.Site) == wpSiteKey(site) }) {
+				continue
+			}
+			row := WPSiteRow{Site: site, Stopped: stop, Finished: r.Finished && stop == "", SkippedByPath: min(max(r.SkippedByPath, 0), 1000)}
+			for _, a := range r.Asked {
+				kind, slug, _ := strings.Cut(a, ":")
+				valid := kind == "core" && slug == "" || (kind == "plugin" || kind == "theme") && wpSlugRE.MatchString(slug)
+				if valid && len(row.Asked) < maxWPAsked && !slices.Contains(row.Asked, a) {
+					row.Asked = append(row.Asked, a)
+				}
+			}
+			out = append(out, row)
 		}
-		out = append(out, row)
 	}
 	return out
 }
@@ -386,11 +387,17 @@ func wpIsAre(n int, noun string) string {
 }
 
 // wpNotRead are the "Not checked" lines of a site whose reads stopped early or left components out by the target's settings, or
-// that was not read because its WordPress is under a path or the settings of the box's own target at its address could not be read.
+// that was not read because its WordPress is under a path or the settings of the box's own target at its address could not be read
+// or skip its port.
 func wpNotRead(site WPSiteRow) []NotCheckedRow {
-	if site.Stopped == "settings" {
+	switch site.Stopped {
+	case "settings":
 		return []NotCheckedRow{{Kind: "wordpress", Text: clipText(fmt.Sprintf(
 			"WordPress at %s was not read: its address is also an IP target of this box, and that target's stored deep-scan settings cannot be read. Save that target's settings again.", site.Site), maxLineText)}}
+	case "port":
+		_, _, port, _ := wpSite(site.Site)
+		return []NotCheckedRow{{Kind: "wordpress", Text: clipText(fmt.Sprintf(
+			"WordPress at %s was not read: its address is also an IP target of this box, and that target's settings skip port %d.", site.Site, port), maxLineText)}}
 	}
 	if rest, ok := strings.CutPrefix(site.Stopped, "subpath"); ok {
 		where := "under another path"

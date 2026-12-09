@@ -249,7 +249,7 @@ func wpContent(c *exposure.Content, r surface.Result, plan wpPlan, planErr error
 		}
 		read := 0
 		for _, site := range r.WordPress {
-			if !strings.HasPrefix(site.Stopped, "subpath") && site.Stopped != "settings" { // neither takes a place
+			if !site.NotStarted() { // a site sent nothing takes no place
 				read++
 			}
 		}

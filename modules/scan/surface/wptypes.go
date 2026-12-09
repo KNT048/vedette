@@ -1,6 +1,9 @@
 package surface
 
-import "net/netip"
+import (
+	"net/netip"
+	"strings"
+)
 
 // WPComponent is a WordPress plugin or theme to ask a site about: Kind "plugin" or "theme", Slug its folder under /wp-content.
 type WPComponent struct{ Kind, Slug string }
@@ -25,8 +28,8 @@ type WPReading struct {
 // WordPress's own version, when the page named it or /wp-links-opml.php answered), so one asked with no reading is not installed
 // (404, 410, or the site's own answer to a missing file) and one with no answer is not concluded about; SkippedByPath how many
 // paths the target's settings left out; Stopped why the reads stopped early ("" when they finished: "waf:<name>", "status:429",
-// "status:503", "conn", "cap", "time"), or that they never started because WordPress is under a path ("subpath:/blog/", "subpath")
-// or the settings of the box's own target at its address could not be read ("settings").
+// "status:503", "conn", "cap", "time"), or that they never started (NotStarted) because WordPress is under a path ("subpath:/blog/",
+// "subpath"), the settings of the box's own target at its address could not be read ("settings") or skip its port ("port").
 type WPSite struct {
 	URL, Host     string
 	IP            netip.Addr
@@ -36,4 +39,10 @@ type WPSite struct {
 	Asked         []string
 	SkippedByPath int
 	Stopped       string
+}
+
+// NotStarted says the site's reads never started (WordPress under a path, or the settings of the box's own target at its address):
+// it was sent nothing, and it takes no place among the sites a scan reads (Result.WordPressCut).
+func (s WPSite) NotStarted() bool {
+	return strings.HasPrefix(s.Stopped, "subpath") || s.Stopped == "settings" || s.Stopped == "port"
 }

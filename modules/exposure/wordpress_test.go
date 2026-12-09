@@ -517,9 +517,28 @@ func TestContract_INV50_WordPressRowsAreSanitized(t *testing.T) {
 	})
 	if len(sites) != 8 || !slices.Equal(sites[0].Asked, []string{"plugin:a", "core:"}) || sites[1].Finished || sites[1].Stopped != "waf:Wordfence" ||
 		sites[2].Finished || sites[2].Stopped != "other" || !sites[3].Finished || sites[3].SkippedByPath != 0 ||
-		sites[4].Stopped != "subpath:/blog/news/" || sites[5].Stopped != "other" || sites[6].Stopped != "subpath" ||
+		sites[4].Site != "https://f.example" || sites[4].Stopped != "other" || // a stop of no known form: read, stopped
+		sites[5].Stopped != "subpath:/blog/news/" || sites[6].Stopped != "subpath" ||
 		sites[7].Site != "http://acme.example:8080" || sites[7].Finished || sites[7].Stopped != "settings" {
 		t.Fatalf("sites %+v", sites)
+	}
+
+	// the sites read come first: the rows of sites whose reads never started take the places left, and never a read site's key
+	var many []WPSiteRow
+	for i := range maxWPSites {
+		many = append(many, WPSiteRow{Site: fmt.Sprintf("https://n%d.example", i), Stopped: []string{"subpath:/blog/", "settings", "port"}[i%3]})
+	}
+	many = append(many, WPSiteRow{Site: "https://n0.example:443", Finished: true, Asked: []string{"core:"}}, WPSiteRow{Site: "https://r1.example", Finished: true},
+		WPSiteRow{Site: "https://r2.example", Stopped: "cap"})
+	sites = sanitizeWPSites(many)
+	var kept []string
+	for _, r := range sites {
+		kept = append(kept, r.Site+" "+r.Stopped)
+	}
+	want := []string{"https://n0.example ", "https://r1.example ", "https://r2.example cap", "https://n1.example settings", "https://n2.example port",
+		"https://n3.example subpath:/blog/", "https://n4.example settings", "https://n5.example port", "https://n6.example subpath:/blog/", "https://n7.example settings"}
+	if !slices.Equal(kept, want) || !sites[0].Finished || !slices.Equal(sites[0].Asked, []string{"core:"}) {
+		t.Fatalf("read sites first: %q", kept)
 	}
 
 	// a row dropped leaves its site not finished (every site, when it names none of their form): nothing closes on what was not kept
@@ -568,6 +587,14 @@ func TestContract_INV50_WordPressReadsThatStoppedSaySo(t *testing.T) {
 	if got := lineTexts(wpNotRead(WPSiteRow{Site: site, Stopped: "settings"})); !slices.Equal(got, []string{"WordPress at " + site +
 		" was not read: its address is also an IP target of this box, and that target's stored deep-scan settings cannot be read. Save that target's settings again."}) {
 		t.Errorf("settings: %q", got)
+	}
+	for at, want := range map[string]string{
+		site:                       "WordPress at " + site + " was not read: its address is also an IP target of this box, and that target's settings skip port 443.",
+		"http://acme.example:8443": "WordPress at http://acme.example:8443 was not read: its address is also an IP target of this box, and that target's settings skip port 8443.",
+	} {
+		if got := lineTexts(wpNotRead(WPSiteRow{Site: at, Stopped: "port"})); !slices.Equal(got, []string{want}) {
+			t.Errorf("port: %q", got)
+		}
 	}
 	if got := wpNotRead(WPSiteRow{Site: site, Finished: true}); len(got) != 0 {
 		t.Errorf("finished: %q", lineTexts(got))

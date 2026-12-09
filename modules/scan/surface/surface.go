@@ -85,12 +85,14 @@ type Options struct {
 	WordPress []WPComponent
 	// AtAddress is, on a domain's scan, the settings of the box's own target at an address (its IP target), when it has one: its web
 	// paths to skip and its speed add to these for the WordPress reads of a site at that address (the read of a redirect of "/"
-	// too). An error says they could not be read: nothing is read there (WPSite.Stopped "settings"). nil: none.
+	// too), and a site on a port it skips is not read (WPSite.Stopped "port"). An error says they could not be read: nothing is read
+	// there (WPSite.Stopped "settings"). nil: none.
 	AtAddress func(ctx context.Context, ip netip.Addr) (AddrSettings, error)
 }
 
 // AddrSettings are what the box's own target at an address adds to a scan's Options for the WordPress reads of a site there.
 type AddrSettings struct {
+	SkipPorts []int
 	SkipPaths []string
 	Gentle    bool
 }

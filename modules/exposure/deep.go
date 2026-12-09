@@ -118,25 +118,25 @@ func (s *Service) deepGate(ctx context.Context, st ScanTarget, ip netip.Addr) (S
 	return withSettings(st, it.Deep), "", nil
 }
 
-// IPTargetWebSettings are the web paths to skip and the speed of the box's IP target at ip, when ip is one (none otherwise): on a
-// domain's scan, what the surface scan's WordPress reads of a site at that address take on top of the domain's own (INV-50), as the
-// deep steps (deepGate) and ZAP do. An error when they cannot be read (the store failed, or the stored settings are not readable):
-// nothing is read there then.
-func (s *Service) IPTargetWebSettings(ctx context.Context, ip netip.Addr) (skipPaths []string, gentle bool, err error) {
+// IPTargetWebSettings are the ports and web paths to skip and the speed of the box's IP target at ip, when ip is one (none
+// otherwise): on a domain's scan, what the surface scan's WordPress reads of a site at that address take on top of the domain's own
+// (INV-50; a site on a port skipped is not read), as the deep steps (deepGate) and ZAP do. An error when they cannot be read (the
+// store failed, or the stored settings are not readable): nothing is read there then.
+func (s *Service) IPTargetWebSettings(ctx context.Context, ip netip.Addr) (skipPorts []int, skipPaths []string, gentle bool, err error) {
 	ip = ip.Unmap()
 	if !ip.Is4() {
-		return nil, false, nil
+		return nil, nil, false, nil
 	}
 	it, found, err := loadTargetByValue(ctx, s.cfg.DB.Reader(), ip.String())
 	switch {
 	case err != nil:
-		return nil, false, fmt.Errorf("exposure: the settings of the IP target %s: %w", ip, err)
+		return nil, nil, false, fmt.Errorf("exposure: the settings of the IP target %s: %w", ip, err)
 	case !found || it.Kind != KindIP:
-		return nil, false, nil
+		return nil, nil, false, nil
 	case it.Deep.Problem != nil:
-		return nil, false, fmt.Errorf("exposure: the settings of the IP target %s cannot be read: %s", ip, *it.Deep.Problem)
+		return nil, nil, false, fmt.Errorf("exposure: the settings of the IP target %s cannot be read: %s", ip, *it.Deep.Problem)
 	}
-	return slices.Clone(it.Deep.SkipPaths), it.Deep.Gentle(), nil
+	return slices.Clone(it.Deep.SkipPorts), slices.Clone(it.Deep.SkipPaths), it.Deep.Gentle(), nil
 }
 
 // withSettings narrows a step by the deep-scan settings of a second target that holds its address (the box's IP target reached

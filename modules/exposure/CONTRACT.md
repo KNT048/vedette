@@ -472,7 +472,9 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   that target WordPress (CPE target_sw `wordpress`: `content/wpcomponents` first, then the folder the CVE's references name; one folder
   can carry several CPE names; a product neither names is a "Not checked" line naming it, and the log line `exposure_wp_missing` with
   the count), with the target's skipped web paths and, on a domain's scan, for a site at an address that is also an IP target of this
-  box, that target's skipped web paths and speed too (`IPTargetWebSettings`, read like `deepGate` reads them; settings that cannot be
+  box, that target's skipped ports and web paths and speed too (`IPTargetWebSettings`, read like `deepGate` reads them; a site on a
+  port it skips is not read, `Stopped` `port`, the "Not checked" line "WordPress at <site> was not read: its address is also an IP
+  target of this box, and that target's settings skip port <port>."; settings that cannot be
   read → the site is not read, `Stopped` `settings`, the "Not checked" line "WordPress at <site> was not read: its address is also an IP
   target of this box, and that target's stored deep-scan settings cannot be read. …"); a plan that cannot be built leaves the components
   out and the scan says so. What
@@ -485,7 +487,10 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   version. A CVE matched is a row ("Version in range", never confirmed) whose summary names the file read; a CVE already listed for the
   same address, port and CVE is not listed twice. A component installed without a readable version (one the site's page links to is
   never absent: when its file is not there it is installed, version unread), and one the site refused (401, 403) or answered in
-  another form, are "Checked" lines, never rows; a matcher missing or failing is a "Not checked" line. Each site
+  another form, are "Checked" lines, never rows. A component found only because the home page links to it (its file missing) is
+  found while the page links to it: its `info` issue may close when the page stops linking it (a finished read then takes it as
+  absent) and open again when the page links it again; its exploited-CVE issue is not affected (a CVE is matched only on a version
+  read from the file, which such a component does not have); a matcher missing or failing is a "Not checked" line. Each site
   has a line of components asked, found and CVEs matched, and a "Not checked" line when its reads stopped (a firewall's block page,
   429, 503, failed connections, the request cap, the time) or the target's settings skipped paths. A site whose WordPress is under a
   path (`Stopped` `subpath:<path>`, the surface scan sends it nothing) has only the "Not checked" line "WordPress under <path> on
@@ -493,7 +498,9 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   `info` issue of engine `surface`, key `wp:<kind>:<slug>@<site key>` (`wp:core@<site key>`), with only a description and evidence
   (the file, the `?ver=` of its assets); a CVE is a `match` issue keyed `<CVE>@wp:<kind>:<slug>@<site key>` (two sites never share
   one), severity as any version in range. The site key is the host (name or IPv4) for http on 80 and https on 443, so the two are one
-  site whichever a scan read, and `host:port` on any other port (`wpSiteKey`; `sanitize` keeps one site a key). Both are bound to no
+  site whichever a scan read, and `host:port` on any other port (`wpSiteKey`; `sanitize` keeps one site a key, the sites read
+  first: a site whose reads never started, `subpath`, `settings` or `port` (`wpNotStarted`), takes only a place the sites read left
+  of the 10 a scan, never one of a site read under the same key). Both are bound to no
   service: the same issue whichever port the site was read on, and a port that closes never closes them. Both go "gone" only when this scan's reads of that site finished, asked about the component, and read it as
   absent or (a CVE) at a version the comparison ran on (`wpCovered`); WordPress itself is no exception: it is asked (`core:`) only
   when the page named its version or `/wp-links-opml.php` answered. A site stopped, under a path or not read, a component left out by

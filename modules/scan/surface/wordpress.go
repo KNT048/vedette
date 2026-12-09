@@ -357,6 +357,18 @@ func looksHTML(contentType string, body []byte) bool {
 	return bytes.HasPrefix(trimText(body), []byte("<"))
 }
 
+// looksCSS says whether an answer is a stylesheet: a 200 that is not a web page, sent as text/css or holding ".wp-core-ui" (the class
+// every rule of WordPress's button styles, controlPath, sits under).
+func looksCSS(status int, contentType string, body []byte) bool {
+	if status != http.StatusOK || looksHTML(contentType, body) {
+		return false
+	}
+	if mt, _, err := mime.ParseMediaType(contentType); err == nil && mt == "text/css" {
+		return true
+	}
+	return bytes.Contains(body, []byte(".wp-core-ui"))
+}
+
 // trimText drops a byte-order mark and the white space around a file.
 func trimText(b []byte) []byte {
 	return bytes.TrimSpace(bytes.TrimPrefix(bytes.TrimSpace(b), []byte("\xef\xbb\xbf")))

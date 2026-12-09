@@ -439,7 +439,7 @@ func scanRunner(d deps) exposure.Runner {
 		scope: func(ctx context.Context, actor string, ip netip.Addr) (bool, error) {
 			return exposureService(d).ScannableIP(ctx, actor, ip)
 		},
-		ipSettings: func(ctx context.Context, ip netip.Addr) ([]string, bool, error) {
+		ipSettings: func(ctx context.Context, ip netip.Addr) ([]int, []string, bool, error) {
 			return exposureService(d).IPTargetWebSettings(ctx, ip)
 		},
 	}
@@ -501,9 +501,9 @@ type exposureRunner struct {
 	log   *slog.Logger
 	// wordpress builds the WordPress components a scan asks about (wpcomponents.go); nil: none, only WordPress itself is read.
 	wordpress func(ctx context.Context) (wpPlan, error)
-	// ipSettings are the web paths to skip and the speed of the box's IP target at an address (exposure IPTargetWebSettings): on a
-	// domain's scan they add to the domain's for the WordPress reads of a site there. nil: none.
-	ipSettings func(ctx context.Context, ip netip.Addr) (skipPaths []string, gentle bool, err error)
+	// ipSettings are the ports and web paths to skip and the speed of the box's IP target at an address (exposure
+	// IPTargetWebSettings): on a domain's scan they add to the domain's for the WordPress reads of a site there. nil: none.
+	ipSettings func(ctx context.Context, ip netip.Addr) (skipPorts []int, skipPaths []string, gentle bool, err error)
 
 	mu      sync.Mutex
 	running map[*int]context.CancelCauseFunc // the scans that run now, stopped when the module is switched off
@@ -546,13 +546,13 @@ func (r *exposureRunner) Scan(ctx context.Context, t exposure.ScanTarget) (expos
 		for _, h := range t.Known { // the names earlier scans listed: looked up in place of crt.sh's when it gives no answer
 			names.Known = append(names.Known, surface.KnownName{Name: h.Name, Source: h.Source})
 		}
-		if r.ipSettings != nil { // a name on the box's own IP target: that target's web paths and speed bind its WordPress reads too
+		if r.ipSettings != nil { // a name on the box's own IP target: that target's ports, web paths and speed bind its WordPress reads too
 			opts.AtAddress = func(ctx context.Context, ip netip.Addr) (surface.AddrSettings, error) {
-				paths, gentle, err := r.ipSettings(ctx, ip)
+				ports, paths, gentle, err := r.ipSettings(ctx, ip)
 				if err != nil {
 					r.log.ErrorContext(ctx, "exposure_scan_ip_settings_failed", "ip", ip.String(), "error", err)
 				}
-				return surface.AddrSettings{SkipPaths: paths, Gentle: gentle}, err
+				return surface.AddrSettings{SkipPorts: ports, SkipPaths: paths, Gentle: gentle}, err
 			}
 		}
 		res, err = r.scan.DomainWith(ctx, t.Value, names, func(ctx context.Context, ip netip.Addr) bool {

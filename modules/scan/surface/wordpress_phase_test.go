@@ -8,6 +8,7 @@ import (
 	"maps"
 	"net/http"
 	"net/netip"
+	"net/url"
 	"regexp"
 	"slices"
 	"strings"
@@ -136,6 +137,9 @@ func plugins(slugs ...string) []WPComponent {
 
 func readme(path string) string { return "/wp-content/plugins/" + path + "/readme.txt" }
 
+// buttons is the answer of a WordPress site to controlPath: its button styles.
+var buttons = httpAnswer(200, "text/css", "/*! This file is auto-generated */.wp-core-ui .button-group{position:relative;display:inline-block}")
+
 // A WordPress site: WordPress's own version from the page, then how it answers a file it cannot have, then the components the page
 // links to, then the others by name, one every two seconds, each logged before it is sent. A component that is not there is asked
 // and has no reading.
@@ -201,7 +205,7 @@ func TestWordPressSoft404AndDenied(t *testing.T) {
 		soft := httpAnswer(200, "text/html; charset=UTF-8", string(wpFile(t, "soft404.html")))
 		w := &wpServer{home: wpHome(t), other: func(string, int) string { return soft },
 			files: map[string]string{readme("zeta-forms"): httpAnswer(200, "text/plain", string(wpFile(t, "readme-stable.txt"))),
-				"/wp-content/themes/example-theme/style.css": httpAnswer(200, "text/css", string(wpFile(t, "style.css")))}}
+				"/wp-content/themes/example-theme/style.css": httpAnswer(200, "text/css", string(wpFile(t, "style.css"))), controlPath: buttons}}
 		res, err := scanWP(t, w, &probeLog{}, Options{WordPress: append(plugins("alpha-gallery", "beta-tools", "zeta-forms"), WPComponent{"theme", "example-theme"})})
 		if err != nil {
 			t.Fatal(err)
@@ -209,7 +213,7 @@ func TestWordPressSoft404AndDenied(t *testing.T) {
 		if len(res.WordPress) != 1 || len(res.WordPress[0].Asked) != 5 || res.WordPress[0].Stopped != "" {
 			t.Fatalf("soft 404: %+v", res.WordPress)
 		}
-		if got, want := w.asked(), []string{"/", "miss", "/wp-content/themes/example-theme/style.css", readme("zeta-forms"), readme("alpha-gallery"), readme("beta-tools"), "miss"}; !slices.Equal(got, want) {
+		if got, want := w.asked(), []string{"/", "miss", "/wp-content/themes/example-theme/style.css", readme("zeta-forms"), readme("alpha-gallery"), readme("beta-tools"), "miss", controlPath}; !slices.Equal(got, want) {
 			t.Fatalf("soft 404 paths %q", got)
 		}
 		if r := res.WordPress[0].Readings; len(r) != 2 || r[0].Slug != "example-theme" || r[1].Slug != "zeta-forms" || r[1].Outcome != "installed" || r[1].Stable != "6.0" {
@@ -246,7 +250,7 @@ func TestWordPressTellsAMissingFile(t *testing.T) {
 			name  string
 			files map[string]string
 			other func(path string, n int) string
-			again bool // the missing file is read again after the components
+			again bool // the missing file is read again after the components, and controlPath
 			want  map[string]string
 		}{
 			{name: "mod_security's 406 while misses are 404",
@@ -256,14 +260,14 @@ func TestWordPressTellsAMissingFile(t *testing.T) {
 				files: map[string]string{readme("a1"): httpAnswer(301, "text/html", "<html>Moved</html>", "Location: /")},
 				want:  map[string]string{"a1": "unreadable", "zeta-forms": "installed"}},
 			{name: "every miss redirected home",
-				files: map[string]string{readme("zeta-forms"): installed},
+				files: map[string]string{readme("zeta-forms"): installed, controlPath: buttons},
 				other: func(string, int) string {
 					return httpAnswer(301, "text/html", "<html>Moved</html>", "Location: http://"+wpIP+"/")
 				},
 				again: true,
 				want:  map[string]string{"zeta-forms": "installed"}},
 			{name: "every miss a page of the site's own",
-				files: map[string]string{readme("zeta-forms"): installed},
+				files: map[string]string{readme("zeta-forms"): installed, controlPath: buttons},
 				other: func(string, int) string { return httpAnswer(200, "text/html", "<html><title>Not here</title></html>") },
 				again: true,
 				want:  map[string]string{"zeta-forms": "installed"}},
@@ -283,7 +287,7 @@ func TestWordPressTellsAMissingFile(t *testing.T) {
 			}
 			want := reads
 			if c.again {
-				want = append(slices.Clone(reads), "miss")
+				want = append(slices.Clone(reads), "miss", controlPath)
 			}
 			if got := w.asked(); !slices.Equal(got, want) {
 				t.Fatalf("%s: paths %q", c.name, got)
@@ -334,7 +338,7 @@ func TestWordPressMissingFileReadAgain(t *testing.T) {
 			{"no answer", "", map[string]string{"zeta-forms": "installed", "a1": "unreadable", "a2": "unreadable"}},
 		} {
 			misses := 0
-			w := &wpServer{home: wpHome(t), files: map[string]string{readme("zeta-forms"): installed}, other: func(p string, _ int) string {
+			w := &wpServer{home: wpHome(t), files: map[string]string{readme("zeta-forms"): installed, controlPath: buttons}, other: func(p string, _ int) string {
 				if missRE.MatchString(p) {
 					if misses++; misses == 2 {
 						return c.end
@@ -346,7 +350,11 @@ func TestWordPressMissingFileReadAgain(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got := w.asked(); !slices.Equal(got, []string{"/", "miss", readme("zeta-forms"), readme("a1"), readme("a2"), "miss"}) {
+			want := []string{"/", "miss", readme("zeta-forms"), readme("a1"), readme("a2"), "miss"}
+			if c.end == soft { // the same answer: then the file every WordPress has
+				want = append(want, controlPath)
+			}
+			if got := w.asked(); !slices.Equal(got, want) {
 				t.Fatalf("%s: paths %q", c.name, got)
 			}
 			site := res.WordPress[0]
@@ -355,6 +363,83 @@ func TestWordPressMissingFileReadAgain(t *testing.T) {
 				got[r.Slug] = r.Outcome
 			}
 			if !maps.Equal(got, c.want) || site.Stopped != "" || len(site.Asked) != 4 {
+				t.Errorf("%s: outcomes %v, site %+v", c.name, got, site)
+			}
+		}
+	})
+}
+
+// When answers were absent for being like the missing file, a file every WordPress has is read with the missing file's second read:
+// a front layer that answers every path alike (one redirect, its query aside; one page; one stylesheet) answers it like the missing
+// file or not with the file, and every answer like the missing file is unreadable then. So when that read is left out by the
+// settings or gets no answer. A site with soft 404s and the file keeps its absents; one with plain 404s never needs the read.
+func TestWordPressAFileEveryWordPressHas(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		soft := httpAnswer(200, "text/html", "<html><title>Not here</title></html>")
+		unreadable := map[string]string{"a1": "unreadable", "a2": "unreadable"}
+		again := []string{"/", "miss", readme("a1"), readme("a2"), "miss", controlPath}
+		for _, c := range []struct {
+			name  string
+			files map[string]string
+			other func(path string, n int) string
+			skip  []string
+			paths []string
+			want  map[string]string
+		}{
+			{name: "every path the same redirect to a login",
+				other: func(p string, _ int) string {
+					return httpAnswer(302, "text/html", "", "Location: /wp-login.php?redirect_to="+url.QueryEscape(p))
+				},
+				paths: again, want: unreadable},
+			{name: "every path the same page",
+				other: func(string, int) string { return soft },
+				paths: again, want: unreadable},
+			{name: "every path the same stylesheet",
+				other: func(string, int) string { return httpAnswer(200, "text/css", "body{margin:0}") },
+				paths: again, want: unreadable},
+			{name: "the file of another kind",
+				files: map[string]string{controlPath: httpAnswer(200, "application/octet-stream", "\x00\x01")},
+				other: func(string, int) string { return soft },
+				paths: again, want: unreadable},
+			{name: "the file left out by the settings",
+				files: map[string]string{controlPath: buttons},
+				other: func(string, int) string { return soft },
+				skip:  []string{"/wp-includes/"},
+				paths: again[:5], want: unreadable},
+			{name: "no answer to the file",
+				other: func(p string, _ int) string {
+					if p == controlPath {
+						return "" // the connection closes with no answer
+					}
+					return soft
+				},
+				paths: again, want: unreadable},
+			{name: "soft 404s and the file",
+				files: map[string]string{controlPath: buttons},
+				other: func(string, int) string { return soft },
+				paths: again, want: map[string]string{}},
+			{name: "the file named by its rules alone",
+				files: map[string]string{controlPath: httpAnswer(200, "text/plain", "/*! This file is auto-generated */.wp-core-ui .button{display:inline-block}")},
+				other: func(string, int) string { return soft },
+				paths: again, want: map[string]string{}},
+			{name: "plain 404s",
+				paths: again[:4], want: map[string]string{}},
+		} {
+			w := &wpServer{home: wpHome(t), files: c.files, other: c.other}
+			res, err := scanWP(t, w, &probeLog{}, Options{SkipPaths: c.skip, WordPress: plugins("a1", "a2")})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := w.asked(); !slices.Equal(got, c.paths) {
+				t.Errorf("%s: paths %q", c.name, got)
+			}
+			site := res.WordPress[0]
+			got := map[string]string{}
+			for _, r := range site.Readings {
+				got[r.Slug] = r.Outcome
+			}
+			if !maps.Equal(got, c.want) || site.Stopped != "" || !slices.Equal(site.Asked, []string{"core:", "plugin:a1", "plugin:a2"}) {
 				t.Errorf("%s: outcomes %v, site %+v", c.name, got, site)
 			}
 		}
@@ -442,6 +527,66 @@ func TestWordPressTakesTheSettingsOfTheAddress(t *testing.T) {
 		}})
 		if !slices.Equal(w.asked(), []string{"/"}) || len(res.WordPress) != 1 || res.WordPress[0].Stopped != "settings" || res.WordPressCut != 0 {
 			t.Fatalf("unreadable settings: paths %q, sites %+v", w.asked(), res.WordPress)
+		}
+	})
+}
+
+// On a domain's scan, a site on a port the settings of the box's own target at its address skip is sent nothing (nor the read of a
+// redirect of "/" there): its row says so and takes no place among the sites read, and http on 80 is read when https on 443 is
+// the port skipped. Settings that cannot be read: a "/" that redirects within its site is not read either, and its row says why.
+func TestWordPressSkipsThePortsOfTheAddress(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		dns := fakeResolver{"acme.example": addrs("203.0.113.10")}
+		none := func(context.Context, netip.Addr) bool { return false }
+		skip := func(ports ...int) func(context.Context, netip.Addr) (AddrSettings, error) {
+			return func(context.Context, netip.Addr) (AddrSettings, error) { return AddrSettings{SkipPorts: ports}, nil }
+		}
+		scan := func(open map[string]handler, at func(context.Context, netip.Addr) (AddrSettings, error)) Result {
+			t.Helper()
+			res, err := newScanner(t, &fakeNet{open: open}, dns, nil, &probeLog{}).DomainWith(t.Context(), "acme.example", Names{}, none,
+				Options{AtAddress: at, WordPress: plugins("a1")})
+			if err != nil {
+				t.Fatal(err)
+			}
+			return res
+		}
+		stops := func(res Result) map[string]string {
+			out := map[string]string{}
+			for _, s := range res.WordPress {
+				out[s.URL] = s.Stopped
+			}
+			return out
+		}
+
+		plain := &wpServer{home: wpHome(t)}
+		res := scan(map[string]handler{"203.0.113.10:80": plain.handler()}, skip(80))
+		if !slices.Equal(plain.asked(), []string{"/"}) || !maps.Equal(stops(res), map[string]string{"http://acme.example": "port"}) ||
+			!res.WordPress[0].NotStarted() || res.WordPressCut != 0 {
+			t.Fatalf("its port skipped: paths %q, sites %+v", plain.asked(), res.WordPress)
+		}
+
+		plain = &wpServer{home: wpHome(t)}
+		secure := &wpServer{home: wpHome(t), scheme: "https"}
+		res = scan(map[string]handler{"203.0.113.10:80": plain.handler(), "203.0.113.10:443": overTLS(selfSigned(t, "acme.example", ""), secure.handler())}, skip(443))
+		if !slices.Equal(plain.asked(), []string{"/", "miss", readme("a1")}) || !slices.Equal(secure.asked(), []string{"/"}) ||
+			!maps.Equal(stops(res), map[string]string{"http://acme.example": "", "https://acme.example": "port"}) {
+			t.Fatalf("443 skipped: http %q, https %q, sites %+v", plain.asked(), secure.asked(), res.WordPress)
+		}
+
+		redirect := func() *wpServer {
+			return &wpServer{home: httpAnswer(301, "text/html", "", "Location: /vi/"), files: map[string]string{"/vi/": wpHome(t)}}
+		}
+		w := redirect()
+		if res := scan(map[string]handler{"203.0.113.10:80": w.handler()}, skip(80)); !slices.Equal(w.asked(), []string{"/"}) || len(res.WordPress) != 0 {
+			t.Fatalf("a redirect on a port skipped: paths %q, sites %+v", w.asked(), res.WordPress)
+		}
+		w = redirect()
+		res = scan(map[string]handler{"203.0.113.10:80": w.handler()}, func(context.Context, netip.Addr) (AddrSettings, error) {
+			return AddrSettings{}, errors.New("the settings are unreadable")
+		})
+		if !slices.Equal(w.asked(), []string{"/"}) || !maps.Equal(stops(res), map[string]string{"http://acme.example": "settings"}) || res.WordPressCut != 0 {
+			t.Fatalf("a redirect, the settings unreadable: paths %q, sites %+v", w.asked(), res.WordPress)
 		}
 	})
 }

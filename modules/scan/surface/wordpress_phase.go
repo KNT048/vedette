@@ -22,16 +22,20 @@ import (
 // another path of the same site, followRedirects), the pages that are WordPress's (isWordPress) are read with passive GETs of
 // public files: WordPress's own version (the page's generator, else /wp-links-opml.php), how the site answers a file it cannot have
 // (one readme of a random plugin folder, the baseline judge compares with), each plugin's readme.txt and each theme's style.css that
-// Options.WordPress names. It is how WPScan reads versions passively, and how it is kept from tripping the site's own defences:
+// Options.WordPress names, and, when an answer was taken as absent for being like the missing file, that file again and one file
+// every WordPress has (controlPath). It is how WPScan reads versions passively, and how it is kept from tripping the site's own
+// defences:
 //
 //   - only GET, to the address, port and scheme of the page, the name in the Host header and SNI, no redirect followed, 64 KiB and
 //     pageTimeout a request; a path under a prefix of Options.SkipPaths is never asked, nor, on a domain's scan, one under a prefix
-//     the box's own target at the site's address skips (Options.AtAddress; settings that cannot be read: the site is not read);
+//     the box's own target at the site's address skips (Options.AtAddress), nor a site on a port that target skips (WPSite.Stopped
+//     "port"); settings that cannot be read: the site is not read ("settings");
 //   - one request at a time for the whole phase, at most one every two seconds (Gentle, the target's or that of the box's own
 //     target at the site's address: one every four); a site gets at most maxWPRequests component files, besides the reads of a
-//     missing file (one before them, and one after them when an answer was taken as absent for being like it) and, when its page
-//     names no version, the one of /wp-links-opml.php; at most maxWPSites sites a scan; the phase ends within wpPhaseTimeout (and
-//     before the scan's own time cap), and a site it does not finish is stopped for "time": the scan still returns;
+//     missing file (one before them, and one after them when an answer was taken as absent for being like it, with one of
+//     controlPath) and, when its page names no version, the one of /wp-links-opml.php; at most maxWPSites sites a scan; the phase
+//     ends within wpPhaseTimeout (and before the scan's own time cap), and a site it does not finish is stopped for "time": the
+//     scan still returns;
 //   - a site's reads stop at a firewall's block or challenge page (it goes into Result.Blocked, for the web checks after), at 429 or
 //     503, and after wpConnErrors failed connections in a row;
 //   - a site whose own links into /wp-content/ or /wp-includes/ are all under a path ("/blog/wp-content/") is not read at all (its
@@ -40,8 +44,8 @@ import (
 // Every request is a probe-log row before it goes out and again after; a row that cannot be written stops the scan, unsent.
 const (
 	maxWPSites = 3
-	// maxWPRequests is the most component files (readme.txt, style.css) asked of one site: the read of a missing file and of
-	// /wp-links-opml.php are not counted in it.
+	// maxWPRequests is the most component files (readme.txt, style.css) asked of one site: the reads of a missing file, of
+	// controlPath and of /wp-links-opml.php are not counted in it.
 	maxWPRequests  = 70
 	wpPhaseTimeout = 6 * time.Minute
 	wpPace         = 2 * time.Second // measured: a WordPress firewall limiting 404s to 30 a minute lets this pace through
@@ -50,6 +54,9 @@ const (
 	// wpReserve is what the phase leaves of the scan's time cap, for the probe-log rows after it.
 	wpReserve = 10 * time.Second
 	opmlPath  = "/wp-links-opml.php"
+	// controlPath is a file every WordPress site has and serves to anyone (the button styles of its login page): a site that does
+	// not answer it with a stylesheet, or answers it like a file it cannot have, does not tell files apart (read, controlOK).
+	controlPath = "/wp-includes/css/buttons.min.css"
 )
 
 // wpPage is what a WordPress page said: where it was read, the version its generator names, the plugins and themes it links to and
@@ -132,7 +139,10 @@ func (s *Scanner) wordPress(ctx context.Context, jobs []fetchJob, answers []answ
 			pages[i] = a.wp
 		default:
 			if p, ok := sameSitePath(jobs[i], a.status, a.locationRaw); ok {
-				if so, known := at(jobs[i].ip); known && !skipsPath(so, p) {
+				switch so, known := at(jobs[i].ip); {
+				case !known: // not read, so not known to be WordPress: its site row says nothing was read there, and why
+					pages[i] = &wpPage{url: jobs[i].url() + p}
+				case !so.skips(jobs[i].port.port) && !skipsPath(so, p):
 					follow = append(follow, i)
 					followPath[i] = p
 				}
@@ -148,11 +158,11 @@ func (s *Scanner) wordPress(ctx context.Context, jobs []fetchJob, answers []answ
 			cands = append(cands, i)
 		}
 	}
-	// one site a name on the web's own ports: the https page of 443 when http on 80 and https on 443 are both WordPress; another
-	// port is a site of its own
+	// one site a name on the web's own ports: the https page of 443 when http on 80 and https on 443 are both WordPress (unless the
+	// settings of the box's own target at the address skip 443: then the http one is read); another port is a site of its own
 	secure := map[string]bool{}
 	for _, i := range cands {
-		if jobs[i].port.kind == webTLS && jobs[i].port.port == 443 {
+		if so, _ := at(jobs[i].ip); jobs[i].port.kind == webTLS && jobs[i].port.port == 443 && !so.skips(443) {
 			secure[jobs[i].host] = true
 		}
 	}
@@ -168,6 +178,9 @@ func (s *Scanner) wordPress(ctx context.Context, jobs []fetchJob, answers []answ
 		case pages[i].sub != "": // a site under a path sends nothing, so it takes no place among the sites read
 		case !known: // nor one whose address's settings could not be read
 			out.sites = append(out.sites, WPSite{URL: j.url(), Host: j.host, IP: j.ip, Port: j.port.port, Stopped: "settings"})
+			continue
+		case so.skips(j.port.port): // nor one on a port they skip
+			out.sites = append(out.sites, WPSite{URL: j.url(), Host: j.host, IP: j.ip, Port: j.port.port, Stopped: "port"})
 			continue
 		case read == maxWPSites:
 			out.cut++
@@ -249,9 +262,9 @@ func sameSitePath(j fetchJob, status int, location string) (string, bool) {
 	return p, true
 }
 
-// siteOptions are the options of the reads of the sites at an address: o's, with the web paths to skip and the speed of the box's own
-// target at that address added (Options.AtAddress, asked once an address; its caller logs a failure); false when those could not be
-// read: nothing is read there.
+// siteOptions are the options of the reads of the sites at an address: o's, with the ports and web paths to skip and the speed of the
+// box's own target at that address added (Options.AtAddress, asked once an address; its caller logs a failure); false when those
+// could not be read: nothing is read there.
 func siteOptions(ctx context.Context, o Options) func(netip.Addr) (Options, bool) {
 	type got struct {
 		o  Options
@@ -268,6 +281,7 @@ func siteOptions(ctx context.Context, o Options) func(netip.Addr) (Options, bool
 		g := got{o: o}
 		if set, err := o.AtAddress(ctx, ip); err == nil {
 			g.ok = true
+			g.o.SkipPorts = append(slices.Clone(o.SkipPorts), set.SkipPorts...)
 			g.o.SkipPaths = append(slices.Clone(o.SkipPaths), set.SkipPaths...)
 			g.o.Gentle = o.Gentle || set.Gentle
 		}
@@ -314,8 +328,10 @@ type wpAnswer struct {
 //
 // Each answer is judged once all are in. A component the page links to is never absent: when its file is not there it is installed,
 // its version not read (From "page"). The answer to the missing file is trusted only while it tells files apart: when a component
-// the page links to got the same answer, or the missing file read again after the components (when some answer was absent for being
-// like it) is answered otherwise or not at all, every answer like it is unreadable.
+// the page links to got the same answer, or, when some answer was absent for being like it, the missing file read again after the
+// components is answered otherwise or not at all, or controlPath read then is not answered with a stylesheet unlike that answer
+// (a front layer that answers every path alike: one page, one redirect), every answer like it is unreadable. A read of either that
+// the settings skip proves nothing: the answers like it are unreadable then too.
 func (r *wpReader) read(ctx, wctx context.Context, j fetchJob, page *wpPage, comps []WPComponent, o Options) (WPSite, error) {
 	site := WPSite{URL: j.url(), Host: j.host, IP: j.ip, Port: j.port.port}
 	if stop := page.stop(); stop != "" {
@@ -423,20 +439,33 @@ func (r *wpReader) read(ctx, wctx context.Context, j fetchJob, page *wpPage, com
 		got = append(got, g)
 	}
 	if !blind && site.Stopped == "" && slices.ContainsFunc(got, func(g answered) bool { return g.like }) {
-		// the missing file again: an answer that changed since (a firewall that began to redirect, an origin that went down) or none
-		// says the answers like the first one were not the site's "not here"
-		p := missPath()
-		blind = true
-		if !skipsPath(o, p) {
-			a, err := get(p)
+		// check reads path: blind unless the read is sent and answered as a site that tells files apart answers it (ok)
+		check := func(path string, ok func(*reply) bool) (bool, error) {
+			if skipsPath(o, path) {
+				return true, nil
+			}
+			a, err := get(path)
 			switch {
 			case err != nil:
-				return WPSite{}, err
+				return true, err
 			case a.stop != "":
 				site.Stopped = a.stop
 			case a.resp != nil:
-				blind = *missOf(j, p, a.resp) != *miss
+				return !ok(a.resp), nil
 			}
+			return true, nil
+		}
+		// the missing file again: an answer that changed since (a firewall that began to redirect, an origin that went down) or none
+		// says the answers like the first one were not the site's "not here"; then a file every WordPress has: answered like a missing
+		// file, or not with a stylesheet, it says the site answers every path alike (a login wall's redirect, one page for all)
+		p := missPath()
+		var err error
+		blind, err = check(p, func(resp *reply) bool { return *missOf(j, p, resp) == *miss })
+		if err == nil && !blind && site.Stopped == "" {
+			blind, err = check(controlPath, func(resp *reply) bool { return controlOK(j, resp, miss) })
+		}
+		if err != nil {
+			return WPSite{}, err
 		}
 	}
 	for _, g := range got {
@@ -457,6 +486,13 @@ func (r *wpReader) read(ctx, wctx context.Context, j fetchJob, page *wpPage, com
 		site.Readings = append(site.Readings, g.rd)
 	}
 	return site, nil
+}
+
+// controlOK says the answer to controlPath is the file: a stylesheet (looksCSS) that is not the site's answer to a missing file.
+func controlOK(j fetchJob, resp *reply, miss *missAnswer) bool {
+	ctype := resp.header.Get("Content-Type")
+	html := looksHTML(ctype, resp.body)
+	return looksCSS(resp.status, ctype, resp.body) && !miss.same(resp.status, html, redirectTo(j.url()+controlPath, resp.header.Get("Location")))
 }
 
 // missOf is how the site answered the read of a missing file at path.

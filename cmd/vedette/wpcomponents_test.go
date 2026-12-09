@@ -197,9 +197,10 @@ func TestExposureRunnerAsksWordPressComponents(t *testing.T) {
 	}
 }
 
-// On a domain's scan, the WordPress reads of a site on the box's own IP target take that target's web paths to skip and speed
-// (exposure's IPTargetWebSettings); settings that cannot be read reach the surface scan as an error (it reads nothing there). An IP
-// target's own scan carries its settings already. A site not read for its settings takes no place among the sites read.
+// On a domain's scan, the WordPress reads of a site on the box's own IP target take that target's ports and web paths to skip and
+// speed (exposure's IPTargetWebSettings); settings that cannot be read reach the surface scan as an error (it reads nothing there).
+// An IP target's own scan carries its settings already. A site not read for its settings (unreadable, or its port skipped) takes no
+// place among the sites read.
 func TestExposureRunnerHandsTheAddressSettingsToTheWordPressReads(t *testing.T) {
 	t.Parallel()
 	box := netip.MustParseAddr("203.0.113.10")
@@ -207,12 +208,12 @@ func TestExposureRunnerHandsTheAddressSettingsToTheWordPressReads(t *testing.T) 
 	f := &fakeSurface{}
 	r := &exposureRunner{on: func() bool { return true }, scan: f, scope: func(context.Context, string, netip.Addr) (bool, error) { return true, nil },
 		log: slog.New(slog.DiscardHandler), running: map[*int]context.CancelCauseFunc{},
-		ipSettings: func(_ context.Context, ip netip.Addr) ([]string, bool, error) {
+		ipSettings: func(_ context.Context, ip netip.Addr) ([]int, []string, bool, error) {
 			asked = append(asked, ip)
 			if ip == box {
-				return []string{"/wp-content/plugins/x/"}, true, nil
+				return []int{8443}, []string{"/wp-content/plugins/x/"}, true, nil
 			}
-			return nil, false, errors.New("the store is down")
+			return nil, nil, false, errors.New("the store is down")
 		}}
 	if _, err := r.Scan(t.Context(), exposure.ScanTarget{ID: "xt-1", Kind: exposure.KindDomain, Value: "acme.example"}); err != nil {
 		t.Fatal(err)
@@ -220,7 +221,8 @@ func TestExposureRunnerHandsTheAddressSettingsToTheWordPressReads(t *testing.T) 
 	if f.opts.AtAddress == nil {
 		t.Fatal("a domain's scan has no settings of its addresses")
 	}
-	if got, err := f.opts.AtAddress(t.Context(), box); err != nil || !got.Gentle || !slices.Equal(got.SkipPaths, []string{"/wp-content/plugins/x/"}) {
+	if got, err := f.opts.AtAddress(t.Context(), box); err != nil || !got.Gentle || !slices.Equal(got.SkipPorts, []int{8443}) ||
+		!slices.Equal(got.SkipPaths, []string{"/wp-content/plugins/x/"}) {
 		t.Fatalf("the box's IP target: %+v %v", got, err)
 	}
 	if _, err := f.opts.AtAddress(t.Context(), netip.MustParseAddr("203.0.113.11")); err == nil {
@@ -237,11 +239,12 @@ func TestExposureRunnerHandsTheAddressSettingsToTheWordPressReads(t *testing.T) 
 	wpContent(&c, surface.Result{WordPressCut: 1, WordPress: []surface.WPSite{
 		{URL: "https://acme.example", Host: "acme.example", IP: box, Port: 443},
 		{URL: "https://www.acme.example", Host: "www.acme.example", IP: netip.MustParseAddr("203.0.113.11"), Port: 443, Stopped: "settings"},
+		{URL: "http://shop.acme.example:8443", Host: "shop.acme.example", IP: box, Port: 8443, Stopped: "port"},
 	}}, wpPlan{}, nil)
 	if len(c.NotChecked) != 1 || c.NotChecked[0].Text != "1 more WordPress site was found and not read: a scan reads the plugins and themes of at most 1 site." {
 		t.Fatalf("not checked %+v", c.NotChecked)
 	}
-	if len(c.WordPressSites) != 2 || c.WordPressSites[1].Finished || c.WordPressSites[1].Stopped != "settings" {
+	if len(c.WordPressSites) != 3 || c.WordPressSites[1].Finished || c.WordPressSites[1].Stopped != "settings" || c.WordPressSites[2].Stopped != "port" {
 		t.Fatalf("sites %+v", c.WordPressSites)
 	}
 }

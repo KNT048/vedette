@@ -728,6 +728,7 @@ func TestTheInvariantsCountBrokenRows(t *testing.T) {
 		"runs.waiting_for_only_while_waiting": 1,
 		"runs.known_status":                   1,
 		"runs.progress_is_the_sum_of_steps":   1,
+		"runs.skipped_steps_have_a_cause":     0,
 	}
 	for _, inv := range run.Invariants {
 		var n int

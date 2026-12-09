@@ -1,6 +1,7 @@
 package run
 
 import (
+	"math"
 	"regexp"
 	"slices"
 	"strings"
@@ -61,6 +62,26 @@ var Causes = []Cause{CauseNotNeeded, CauseNoTime, CauseEngineUnavailable, CauseW
 
 // Valid reports whether c is one of Causes.
 func (c Cause) Valid() bool { return slices.Contains(Causes, c) }
+
+// Reason is the box's sentence for a step that did not run, or not to its end, for cause c: one short plain sentence the pages show
+// as it is. The step's note keeps the detail ("The scan worker is not connected"). It is the one place the sentences are written.
+func (c Cause) Reason() string {
+	switch c {
+	case CauseNotNeeded:
+		return "Not needed: there was nothing for this step to do."
+	case CauseNoTime:
+		return "Not finished: the time allowed for the run ran out."
+	case CauseEngineUnavailable:
+		return "Not run: the scanner for this step was not available."
+	case CauseWaitedTooLong:
+		return "Not run: it waited " + durationWords(QueueLimit, math.Round) + " for the scanner and was given up."
+	case CauseUpstreamNotRun:
+		return "Not run: a step it needs the results of did not run."
+	case CauseNotReached:
+		return "Not reached: the run ended before this step."
+	}
+	return ""
+}
 
 // noteNotReached is the note of a step a run ended before (CauseNotReached), when it had none.
 const noteNotReached = "Not reached: the run ended before this step."

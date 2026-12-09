@@ -204,6 +204,15 @@ func (s *Service) checkHold(ctx context.Context, r run.Run) (time.Duration, bool
 	return max(left, time.Minute), true
 }
 
+// checkEndsIn is how long a running device check is expected to take until it ends (run.Kind.EndsIn): what checkHold gives, which for
+// a running check is the time that is left of it.
+func (s *Service) checkEndsIn(ctx context.Context, r run.Run) (time.Duration, bool) {
+	if r.Status != run.Running {
+		return 0, false
+	}
+	return s.checkHold(ctx, r)
+}
+
 // expectedCheck is how long check r is expected to take: as long as the recent checks of its own device took (a device with many open
 // services takes far longer than the box's middle figure: 8 minutes against 3), else how long a check takes on this box (typicalCheck).
 func (s *Service) expectedCheck(ctx context.Context, r run.Run) time.Duration {

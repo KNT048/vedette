@@ -189,6 +189,7 @@ export const RunStep = z.object({
   status: StepStatus, total: z.number().int().min(0).describe('Units of work; an exposure scan counts each step as 1, so its run reads "3 of 8 steps"'), done: z.number().int().min(0),
   note: z.string().nullable().describe('While it runs, where it is ("finding open ports: 41%, about 9 minutes left", "1,240 of 3,600 template checks"); once it ended or was skipped, what it found or why'),
   cause: StepCause.nullable().describe('With skipped, or an end other than done: why it did not run (to its end); null for a step that ran, and for steps recorded before causes'),
+  reason: z.string().nullable().describe('The box\'s one plain sentence for the cause ("Not needed: there was nothing for this step to do.", "Not run: it waited 4 hours for the scanner and was given up."); null with no cause. Pages show it; note stays the detail'),
   started_at: iso.nullable(), ended_at: iso.nullable().describe('When it ended, or when it was skipped'),
 })
 export const RunItem = z.object({
@@ -210,15 +211,30 @@ export const RunList = z.object({
   total: z.number().int().min(0).describe('Runs that match the filters, every page'),
 })
 const runParam = z.object({ id: z.string().max(96) })
+const RunPriorityWord = z.enum(['person', 'scheduled', 'background']).describe('person: a person asked for it; scheduled: a schedule came due; background: the box started it (a new device, the weekly scan of every port)')
+export const EnginePlaceRun = z.object({
+  id: z.string(), title: z.string(), kind: word,
+  priority: RunPriorityWord,
+  requested_by: z.string().nullable().describe('Who asked (an email); null for a run the box started itself'),
+  started_at: iso.describe('When its current turn began'),
+  progress: z.object({ done: z.number().int().min(0), total: z.number().int().min(1) }).nullable().describe('Its counted work; null while it does not count'),
+  eta_at: iso.nullable().describe('When the run is expected to end, from the box\'s own estimate; null when the box cannot tell (it never guesses). Today only a device check and a LAN sweep that fits one scan window have one'),
+})
+export const EnginePlace = z.object({
+  kept_for: z.literal('people').nullable().describe('people: the second place of a lane that has one, which takes only a run a person asked for, so it never waits behind background work; null for a place open to every run'),
+  run: EnginePlaceRun.nullable().describe('The run in this place; null while the place is free'),
+})
 export const RunEngine = z.object({
-  lane: word.describe('The engine lane: nmap, nuclei, snmp, … (a lane whose module said how it runs work at once)'),
-  running: z.array(z.object({ id: z.string(), title: z.string() })).describe('The runs it runs now: the one in slot 0 first, then a person\'s run in the person slot'),
-  queued: z.object({
-    person: z.number().int().min(0).describe('Queued runs a person asked for: they start first'),
+  id: word.describe('The engine lane: nmap, nuclei, snmp, … (a lane whose module said how it runs work at once)'),
+  places: z.array(EnginePlace).min(1).max(2).describe('One per place of the lane, in order: place 0, then the people place when the lane has one'),
+  waiting: z.object({
+    people: z.number().int().min(0).describe('Queued runs a person asked for: they start first'),
     scheduled: z.number().int().min(0),
     background: z.number().int().min(0).describe('Queued background work the box started (new devices, the weekly scan of every port)'),
-  }).describe('The runs waiting in its queue, by priority; a run waiting for something else (the scan window) is not counted'),
-  background_left: z.string().describe('How long its queued and waiting background work will keep it, in words ("about 25 minutes"); empty when there is none or it cannot be told'),
+    next: z.object({ id: z.string(), title: z.string(), why: z.string().describe('The box\'s sentence on why it has not started: "Queued behind “Check of BN340”; it starts in about 4 minutes"') }).nullable()
+      .describe('The first run the lane starts (by priority, then the oldest); null when none is queued'),
+  }).describe('The runs queued in the lane, by priority. A run paused in the waiting state (the scan window, a person to resume it) holds no place in line: it is not counted and is never next'),
+  background_eta_at: iso.nullable().describe('When the background work queued or waiting in the lane will be done: now plus the time each run will keep the lane; null when there is none or the box cannot tell for one of them'),
 })
 
 export const endpoints = defineEndpoints([
@@ -231,7 +247,7 @@ export const endpoints = defineEndpoints([
       limit: z.string().regex(/^[0-9]{1,3}$/).optional().describe('Rows of the page, 1 to 200 (default and above: 200)'),
     }),
     response: RunList, example: { query: { q: '', offset: '0', limit: '25' } } },
-  { method: 'get', path: '/runs/engines', summary: 'What each scan engine is doing: the runs it runs now (a person\'s run beside background work in its person slot) and the runs queued in it by priority, with how long its background work has left', stories: ['S-SCAN-4'], role: 'viewer',
+  { method: 'get', path: '/runs/engines', summary: 'What each scan engine is doing: its places (a person\'s run beside background work in the people place), the runs queued in it by priority with the one that starts next and why it has not, and when its background work will be done', stories: ['S-SCAN-4'], role: 'viewer',
     response: z.object({ items: z.array(RunEngine) }) },
   { method: 'get', path: '/runs/{id}', summary: 'One run: who or what started it and what it is about, its state with the reason when it waits or stopped, its progress per step, the devices it touched, the tail of its log and the runs under it. 404 not_found', stories: ['S-SCAN-4'], role: 'viewer', params: runParam, response: RunDetail, example: { params: { id: 'run-m1' } } },
   { method: 'post', path: '/runs/{id}/stop', summary: 'Stop a run and the runs under it: a queued or waiting run stops at once, a running one is stopping until its work ends. Audited (scanning.run_stop). Answers the run as it is now; a run already stopping answers as it is. 404 not_found; 409 not_running (it has already ended)', stories: ['S-SCAN-4'], role: 'operator', params: runParam, response: Run },

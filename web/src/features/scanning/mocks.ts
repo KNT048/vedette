@@ -11,9 +11,9 @@ import { mockDeviceProgress } from '@/lib/progress'
 import { BOX_ID, inventorySettingsStore, SAFETY_CHANGED, safetyVersion, snmpStore } from '@/features/inventory/mocks'
 import { cidrRange, isPrivateCidr, LOCAL_RANGE_NAMES, normalizeRange, overlapping } from '@/features/inventory/validate'
 import { exposureMockRun, greenboneMock } from '@/features/exposure/mocks'
-import { exposureStepRuns } from './runStepsMock'
+import { exposureStepRuns, REASONS } from './runStepsMock'
 import { lastScanRun, liveScanRuns, runs as scanRunStore } from '@/features/scan/mocks'
-import type { DiscoveryRunInput, Engine, EngineId, EnginePatch, ExclusionAdd, HistoryRun, RangeAdd, Run as RunSchema, RunDetail, RunningJob, RunStatus, Scanning, SafetyInput } from './contract'
+import type { DiscoveryRunInput, RunEngine, Engine, EngineId, EnginePatch, ExclusionAdd, HistoryRun, RangeAdd, Run as RunSchema, RunDetail, RunningJob, RunStatus, Scanning, SafetyInput } from './contract'
 
 type EngineT = z.infer<typeof Engine>
 type Id = z.infer<typeof EngineId>
@@ -230,6 +230,7 @@ const SCOPE_NOT_CONFIRMED = 'Tick the confirmation that these network ranges bel
 // vulnerability checks, an exposure scan with an engine step under it, and an SNMP read a restart stopped.
 type RunRow = z.infer<typeof RunDetail>
 type RunState = z.infer<typeof RunStatus>
+type EngineRow = z.infer<typeof RunEngine>
 const minAgo = (m: number) => new Date(Date.now() - m * 60_000).toISOString()
 const runBase = (r: Partial<RunRow> & Pick<RunRow, 'id' | 'module' | 'kind' | 'lane' | 'title' | 'status' | 'queued_at'>): RunRow => ({
   trigger: 'manual', trigger_note: null, requested_by: 'admin@acme.example', schedule_id: null, subject: null, parent_id: null, priority: 0,
@@ -241,8 +242,8 @@ export const runsStore = collection<RunRow[]>('core_runs', () => [
     status: 'waiting', waiting_for: 'the scan window (opens 23:00)', queued_at: minAgo(1500), started_at: minAgo(1499), updated_at: minAgo(1020),
     total: 256 + 65536, done: 256 + 6272,
     steps: [
-      { seq: 1, name: '192.0.2.0/24', status: 'done', total: 256, done: 256, note: '12 hosts answered', cause: null, started_at: minAgo(1499), ended_at: minAgo(1490) },
-      { seq: 2, name: '10.20.0.0/16', status: 'waiting', total: 65536, done: 6272, note: 'About 9 more nights at 50 packets/s', cause: null, started_at: minAgo(1490), ended_at: null },
+      { seq: 1, name: '192.0.2.0/24', status: 'done', total: 256, done: 256, note: '12 hosts answered', cause: null, reason: null, started_at: minAgo(1499), ended_at: minAgo(1490) },
+      { seq: 2, name: '10.20.0.0/16', status: 'waiting', total: 65536, done: 6272, note: 'About 9 more nights at 50 packets/s', cause: null, reason: null, started_at: minAgo(1490), ended_at: null },
     ],
     items: [
       { seq: 1, subject_kind: 'device', subject_id: 'a-fw01', label: 'FW-HQ', outcome: 'found', note: null },
@@ -257,13 +258,13 @@ export const runsStore = collection<RunRow[]>('core_runs', () => [
     ] }),
   runBase({ id: 'run-m2', module: 'sensor-active', kind: 'device_check', lane: 'nmap', title: 'Check NAS-PHOTOS',
     subject: { kind: 'device', id: 'a-nas02', label: 'NAS-PHOTOS' }, status: 'running', queued_at: minAgo(3), started_at: minAgo(3), updated_at: minAgo(1),
-    total: 5, done: 3, steps: [{ seq: 1, name: 'identify services', status: 'running', total: 5, done: 3, note: null, cause: null, started_at: minAgo(3), ended_at: null }],
+    total: 5, done: 3, steps: [{ seq: 1, name: 'identify services', status: 'running', total: 5, done: 3, note: null, cause: null, reason: null, started_at: minAgo(3), ended_at: null }],
     log: [{ ts: minAgo(3), level: 'info', text: 'Started' }] }),
   runBase({ id: 'run-m3', module: 'sensor-active', kind: 'device_check', lane: 'nmap', title: 'Check WEB01',
     subject: { kind: 'device', id: 'a-web01', label: 'WEB01' }, status: 'queued', queued_at: minAgo(2) }),
   runBase({ id: 'run-m4', module: 'scan', kind: 'vuln_check', lane: 'nuclei', title: 'Vulnerability checks of 12 devices', trigger: 'schedule', requested_by: 'system',
     status: 'done', queued_at: minAgo(600), started_at: minAgo(600), ended_at: minAgo(540), updated_at: minAgo(540), total: 12, done: 12,
-    steps: [{ seq: 1, name: 'safe checks', status: 'done', total: 12, done: 12, note: '2 findings confirmed', cause: null, started_at: minAgo(600), ended_at: minAgo(540) }],
+    steps: [{ seq: 1, name: 'safe checks', status: 'done', total: 12, done: 12, note: '2 findings confirmed', cause: null, reason: null, started_at: minAgo(600), ended_at: minAgo(540) }],
     log: [{ ts: minAgo(600), level: 'info', text: 'Started' }, { ts: minAgo(540), level: 'info', text: 'Done' }] }),
   runBase({ id: 'run-m5', module: 'exposure', kind: 'exposure_scan', lane: 'exposure', title: 'Scan of www.example.com',
     subject: { kind: 'target', id: 'et-1', label: 'www.example.com' }, status: 'done', queued_at: minAgo(300), started_at: minAgo(300), ended_at: minAgo(260), updated_at: minAgo(260),
@@ -288,11 +289,12 @@ export const runsStore = collection<RunRow[]>('core_runs', () => [
   // "Scan the LAN now" that the box ended as done while its second range never ran: the scanner was busy with another run and the
   // hour a person's sweep may run outside the window ran out (the case a run page must not call finished)
   runBase({ id: 'run-m8', module: 'sensor-active', kind: 'lan_sweep', lane: 'nmap', title: 'LAN sweep of 192.168.10.0/24, 192.168.20.0/24, 10.20.0.0/22',
-    status: 'done', queued_at: minAgo(420), started_at: minAgo(418), ended_at: minAgo(358), updated_at: minAgo(358), total: 254 + 254 + 1022, done: 254 + 254 + 1022,
+    status: 'partial', error: '1 step did not run: Not reached: the scanner was busy with another run until the hour this sweep may run outside the scan window ran out. The next window sweeps it.', steps_not_run: 1,
+    queued_at: minAgo(420), started_at: minAgo(418), ended_at: minAgo(358), updated_at: minAgo(358), total: 254 + 254 + 1022, done: 254 + 254 + 1022,
     steps: [
-      { seq: 1, name: '192.168.10.0/24', status: 'done', total: 254, done: 254, note: '14 hosts answered, 1 new device', cause: null, started_at: minAgo(418), ended_at: minAgo(409) },
-      { seq: 2, name: '192.168.20.0/24', status: 'done', total: 254, done: 254, note: '41 hosts answered, 9 new devices', cause: null, started_at: minAgo(409), ended_at: minAgo(395) },
-      { seq: 3, name: '10.20.0.0/22', status: 'skipped', total: 1022, done: 1022, note: 'Not reached: the scanner was busy with another run until the hour this sweep may run outside the scan window ran out. The next window sweeps it.', cause: null, started_at: null, ended_at: minAgo(358) },
+      { seq: 1, name: '192.168.10.0/24', status: 'done', total: 254, done: 254, note: '14 hosts answered, 1 new device', cause: null, reason: null, started_at: minAgo(418), ended_at: minAgo(409) },
+      { seq: 2, name: '192.168.20.0/24', status: 'done', total: 254, done: 254, note: '41 hosts answered, 9 new devices', cause: null, reason: null, started_at: minAgo(409), ended_at: minAgo(395) },
+      { seq: 3, name: '10.20.0.0/22', status: 'skipped', total: 1022, done: 1022, note: 'Not reached: the scanner was busy with another run until the hour this sweep may run outside the scan window ran out. The next window sweeps it.', cause: 'no_time', reason: REASONS.no_time, started_at: null, ended_at: minAgo(358) },
     ],
     items: [
       { seq: 1, subject_kind: 'host', subject_id: null, label: '192.168.20.144', outcome: 'new', note: 'Answered on 22, 80 and 443' },
@@ -354,6 +356,28 @@ function engineRuns(): RunRow[] {
   }
   return out
 }
+/**
+ * GET /runs/engines on a busy box: the nmap lane runs a background check of a device in place 0 and a person's scan in the people place,
+ * with one person's check and five background ones waiting (the box says why the next one has not started); the nuclei lane is free.
+ * Every time is the box's: the check of the printer has an end time (its kind can tell), the person's scan has none (it cannot).
+ */
+export function enginesMock(): EngineRow[] {
+  const at = (min: number) => new Date(Date.now() + min * 60_000).toISOString()
+  return [
+    { id: 'nmap',
+      places: [
+        { kept_for: null, run: { id: 'run-e1', title: 'Check of Printer-2F', kind: 'device_check', priority: 'background', requested_by: null,
+          started_at: at(-3), progress: null, eta_at: at(4) } },
+        { kept_for: 'people', run: { id: 'run-e2', title: 'Check of 10.20.0.0/22', kind: 'lan_sweep', priority: 'person', requested_by: 'admin@acme.example',
+          started_at: at(-12), progress: { done: 310, total: 1022 }, eta_at: null } },
+      ],
+      waiting: { people: 1, scheduled: 0, background: 5,
+        next: { id: 'run-e3', title: 'Check of BN340', why: 'Queued behind “Check of Printer-2F”; it starts within about 4 minutes' } },
+      background_eta_at: at(34) },
+    { id: 'nuclei', places: [{ kept_for: null, run: null }], waiting: { people: 0, scheduled: 0, background: 0, next: null }, background_eta_at: null },
+  ]
+}
+
 /** Every run GET /runs knows: the runs of runsStore, then the engines' own (an id held by both is runsStore's). */
 function allRunRows(): RunRow[] {
   const own = runsStore.get()
@@ -412,17 +436,10 @@ const runHandlers = [
     const limit = Math.min(200, Math.max(1, Number(p('limit') || 200)))
     return HttpResponse.json({ items: rows.slice(offset, offset + limit).map(runSummary), total: rows.length })
   }),
-  http.get(`${API}/runs/engines`, () => { // before /runs/:id: the box's engine lanes, from the runs the mock holds
+  http.get(`${API}/runs/engines`, () => { // before /runs/:id: the box's engine lanes
     const denied = guard('viewer')
     if (denied) return denied
-    const all = allRunRows()
-    const items = ['nmap', 'nuclei', 'snmp'].map((lane) => {
-      const inLane = all.filter((r) => r.lane === lane)
-      const queued = (p: number) => inLane.filter((r) => r.status === 'queued' && r.priority === p).length
-      return { lane, running: inLane.filter((r) => r.status === 'running' || r.status === 'stopping').map((r) => ({ id: r.id, title: r.title })),
-        queued: { person: queued(0), scheduled: queued(1), background: queued(2) }, background_left: '' }
-    })
-    return HttpResponse.json({ items })
+    return HttpResponse.json({ items: enginesMock() })
   }),
   http.get(`${API}/runs/:id`, ({ params }) => {
     const denied = guard('viewer')

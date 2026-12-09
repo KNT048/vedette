@@ -589,6 +589,23 @@ func (s *Service) sweepHold(ctx context.Context, r run.Run) (time.Duration, bool
 	return s.sweepTime(ctx, st, min(MaxBatch, max(r.Total-r.Done, 0))), true
 }
 
+// sweepEndsIn is how long a running pass is expected to take until its addresses are all done (run.Kind.EndsIn): the time the rest of
+// them take at the settings' rate. Unknown when that is longer than one scan window (the pass pauses between windows).
+func (s *Service) sweepEndsIn(ctx context.Context, r run.Run) (time.Duration, bool) {
+	if r.Status != run.Running || r.Total <= 0 || r.Done >= r.Total {
+		return 0, false
+	}
+	st, err := s.inv.Settings(ctx)
+	if err != nil || st.Rate < 1 {
+		return 0, false
+	}
+	need := s.sweepTime(ctx, st, r.Total-r.Done)
+	if win := st.windowLength(); win > 0 && need > win {
+		return 0, false
+	}
+	return max(need, time.Minute), true
+}
+
 // roundWords writes d for an "about": "40 minutes" (rounded up) or "3 hours" (rounded to the nearest: 3 hours and 10 minutes is not
 // "about 4 hours").
 func roundWords(d time.Duration) string {

@@ -22600,7 +22600,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 								switch method {
 								case "GET":
 									r.name = ScanningGetRunsEnginesOperation
-									r.summary = "What each scan engine is doing: the runs it runs now (a person's run beside background work in its person slot) and the runs queued in it by priority, with how long its background work has left"
+									r.summary = "What each scan engine is doing: its places (a person's run beside background work in the people place), the runs queued in it by priority with the one that starts next and why it has not, and when its background work will be done"
 									r.operationID = "scanning_get_runs_engines"
 									r.operationGroup = ""
 									r.pathPattern = "/runs/engines"

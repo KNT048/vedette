@@ -316578,6 +316578,138 @@ func (s *NilScanPutScansConfigOKScopeCommitment) UnmarshalJSON(data []byte) erro
 	return s.Decode(d)
 }
 
+// Encode encodes ScanningGetRunsEnginesOKItemsItemPlacesItemRun as json.
+func (o NilScanningGetRunsEnginesOKItemsItemPlacesItemRun) Encode(e *jx.Encoder) {
+	if o.Null {
+		e.Null()
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes ScanningGetRunsEnginesOKItemsItemPlacesItemRun from json.
+func (o *NilScanningGetRunsEnginesOKItemsItemPlacesItemRun) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode NilScanningGetRunsEnginesOKItemsItemPlacesItemRun to nil")
+	}
+	if d.Next() == jx.Null {
+		if err := d.Null(); err != nil {
+			return err
+		}
+
+		var v ScanningGetRunsEnginesOKItemsItemPlacesItemRun
+		o.Value = v
+		o.Null = true
+		return nil
+	}
+	o.Null = false
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s NilScanningGetRunsEnginesOKItemsItemPlacesItemRun) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *NilScanningGetRunsEnginesOKItemsItemPlacesItemRun) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes ScanningGetRunsEnginesOKItemsItemPlacesItemRunProgress as json.
+func (o NilScanningGetRunsEnginesOKItemsItemPlacesItemRunProgress) Encode(e *jx.Encoder) {
+	if o.Null {
+		e.Null()
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes ScanningGetRunsEnginesOKItemsItemPlacesItemRunProgress from json.
+func (o *NilScanningGetRunsEnginesOKItemsItemPlacesItemRunProgress) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode NilScanningGetRunsEnginesOKItemsItemPlacesItemRunProgress to nil")
+	}
+	if d.Next() == jx.Null {
+		if err := d.Null(); err != nil {
+			return err
+		}
+
+		var v ScanningGetRunsEnginesOKItemsItemPlacesItemRunProgress
+		o.Value = v
+		o.Null = true
+		return nil
+	}
+	o.Null = false
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s NilScanningGetRunsEnginesOKItemsItemPlacesItemRunProgress) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *NilScanningGetRunsEnginesOKItemsItemPlacesItemRunProgress) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes ScanningGetRunsEnginesOKItemsItemWaitingNext as json.
+func (o NilScanningGetRunsEnginesOKItemsItemWaitingNext) Encode(e *jx.Encoder) {
+	if o.Null {
+		e.Null()
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes ScanningGetRunsEnginesOKItemsItemWaitingNext from json.
+func (o *NilScanningGetRunsEnginesOKItemsItemWaitingNext) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode NilScanningGetRunsEnginesOKItemsItemWaitingNext to nil")
+	}
+	if d.Next() == jx.Null {
+		if err := d.Null(); err != nil {
+			return err
+		}
+
+		var v ScanningGetRunsEnginesOKItemsItemWaitingNext
+		o.Value = v
+		o.Null = true
+		return nil
+	}
+	o.Null = false
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s NilScanningGetRunsEnginesOKItemsItemWaitingNext) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *NilScanningGetRunsEnginesOKItemsItemWaitingNext) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes ScanningGetRunsIDOKBlockedBy as json.
 func (o NilScanningGetRunsIDOKBlockedBy) Encode(e *jx.Encoder) {
 	if o.Null {
@@ -440115,32 +440247,32 @@ func (s *ScanningGetRunsEnginesOKItemsItem) Encode(e *jx.Encoder) {
 // encodeFields encodes fields.
 func (s *ScanningGetRunsEnginesOKItemsItem) encodeFields(e *jx.Encoder) {
 	{
-		e.FieldStart("background_left")
-		e.Str(s.BackgroundLeft)
+		e.FieldStart("background_eta_at")
+		s.BackgroundEtaAt.Encode(e, json.EncodeDateTime)
 	}
 	{
-		e.FieldStart("lane")
-		e.Str(s.Lane)
+		e.FieldStart("id")
+		e.Str(s.ID)
 	}
 	{
-		e.FieldStart("queued")
-		s.Queued.Encode(e)
-	}
-	{
-		e.FieldStart("running")
+		e.FieldStart("places")
 		e.ArrStart()
-		for _, elem := range s.Running {
+		for _, elem := range s.Places {
 			elem.Encode(e)
 		}
 		e.ArrEnd()
 	}
+	{
+		e.FieldStart("waiting")
+		s.Waiting.Encode(e)
+	}
 }
 
 var jsonFieldsNameOfScanningGetRunsEnginesOKItemsItem = [4]string{
-	0: "background_left",
-	1: "lane",
-	2: "queued",
-	3: "running",
+	0: "background_eta_at",
+	1: "id",
+	2: "places",
+	3: "waiting",
 }
 
 // Decode decodes ScanningGetRunsEnginesOKItemsItem from json.
@@ -440152,57 +440284,55 @@ func (s *ScanningGetRunsEnginesOKItemsItem) Decode(d *jx.Decoder) error {
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
-		case "background_left":
+		case "background_eta_at":
 			requiredBitSet[0] |= 1 << 0
 			if err := func() error {
-				v, err := d.Str()
-				s.BackgroundLeft = string(v)
-				if err != nil {
+				if err := s.BackgroundEtaAt.Decode(d, json.DecodeDateTime); err != nil {
 					return err
 				}
 				return nil
 			}(); err != nil {
-				return errors.Wrap(err, "decode field \"background_left\"")
+				return errors.Wrap(err, "decode field \"background_eta_at\"")
 			}
-		case "lane":
+		case "id":
 			requiredBitSet[0] |= 1 << 1
 			if err := func() error {
 				v, err := d.Str()
-				s.Lane = string(v)
+				s.ID = string(v)
 				if err != nil {
 					return err
 				}
 				return nil
 			}(); err != nil {
-				return errors.Wrap(err, "decode field \"lane\"")
+				return errors.Wrap(err, "decode field \"id\"")
 			}
-		case "queued":
+		case "places":
 			requiredBitSet[0] |= 1 << 2
 			if err := func() error {
-				if err := s.Queued.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"queued\"")
-			}
-		case "running":
-			requiredBitSet[0] |= 1 << 3
-			if err := func() error {
-				s.Running = make([]ScanningGetRunsEnginesOKItemsItemRunningItem, 0)
+				s.Places = make([]ScanningGetRunsEnginesOKItemsItemPlacesItem, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
-					var elem ScanningGetRunsEnginesOKItemsItemRunningItem
+					var elem ScanningGetRunsEnginesOKItemsItemPlacesItem
 					if err := elem.Decode(d); err != nil {
 						return err
 					}
-					s.Running = append(s.Running, elem)
+					s.Places = append(s.Places, elem)
 					return nil
 				}); err != nil {
 					return err
 				}
 				return nil
 			}(); err != nil {
-				return errors.Wrap(err, "decode field \"running\"")
+				return errors.Wrap(err, "decode field \"places\"")
+			}
+		case "waiting":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				if err := s.Waiting.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"waiting\"")
 			}
 		default:
 			return errors.Errorf("unexpected field %q", k)
@@ -440261,90 +440391,69 @@ func (s *ScanningGetRunsEnginesOKItemsItem) UnmarshalJSON(data []byte) error {
 }
 
 // Encode implements json.Marshaler.
-func (s *ScanningGetRunsEnginesOKItemsItemQueued) Encode(e *jx.Encoder) {
+func (s *ScanningGetRunsEnginesOKItemsItemPlacesItem) Encode(e *jx.Encoder) {
 	e.ObjStart()
 	s.encodeFields(e)
 	e.ObjEnd()
 }
 
 // encodeFields encodes fields.
-func (s *ScanningGetRunsEnginesOKItemsItemQueued) encodeFields(e *jx.Encoder) {
+func (s *ScanningGetRunsEnginesOKItemsItemPlacesItem) encodeFields(e *jx.Encoder) {
 	{
-		e.FieldStart("background")
-		e.Int(s.Background)
+		e.FieldStart("kept_for")
+		s.KeptFor.Encode(e)
 	}
 	{
-		e.FieldStart("person")
-		e.Int(s.Person)
-	}
-	{
-		e.FieldStart("scheduled")
-		e.Int(s.Scheduled)
+		e.FieldStart("run")
+		s.Run.Encode(e)
 	}
 }
 
-var jsonFieldsNameOfScanningGetRunsEnginesOKItemsItemQueued = [3]string{
-	0: "background",
-	1: "person",
-	2: "scheduled",
+var jsonFieldsNameOfScanningGetRunsEnginesOKItemsItemPlacesItem = [2]string{
+	0: "kept_for",
+	1: "run",
 }
 
-// Decode decodes ScanningGetRunsEnginesOKItemsItemQueued from json.
-func (s *ScanningGetRunsEnginesOKItemsItemQueued) Decode(d *jx.Decoder) error {
+// Decode decodes ScanningGetRunsEnginesOKItemsItemPlacesItem from json.
+func (s *ScanningGetRunsEnginesOKItemsItemPlacesItem) Decode(d *jx.Decoder) error {
 	if s == nil {
-		return errors.New("invalid: unable to decode ScanningGetRunsEnginesOKItemsItemQueued to nil")
+		return errors.New("invalid: unable to decode ScanningGetRunsEnginesOKItemsItemPlacesItem to nil")
 	}
 	var requiredBitSet [1]uint8
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
-		case "background":
+		case "kept_for":
 			requiredBitSet[0] |= 1 << 0
 			if err := func() error {
-				v, err := d.Int()
-				s.Background = int(v)
-				if err != nil {
+				if err := s.KeptFor.Decode(d); err != nil {
 					return err
 				}
 				return nil
 			}(); err != nil {
-				return errors.Wrap(err, "decode field \"background\"")
+				return errors.Wrap(err, "decode field \"kept_for\"")
 			}
-		case "person":
+		case "run":
 			requiredBitSet[0] |= 1 << 1
 			if err := func() error {
-				v, err := d.Int()
-				s.Person = int(v)
-				if err != nil {
+				if err := s.Run.Decode(d); err != nil {
 					return err
 				}
 				return nil
 			}(); err != nil {
-				return errors.Wrap(err, "decode field \"person\"")
-			}
-		case "scheduled":
-			requiredBitSet[0] |= 1 << 2
-			if err := func() error {
-				v, err := d.Int()
-				s.Scheduled = int(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"scheduled\"")
+				return errors.Wrap(err, "decode field \"run\"")
 			}
 		default:
 			return errors.Errorf("unexpected field %q", k)
 		}
 		return nil
 	}); err != nil {
-		return errors.Wrap(err, "decode ScanningGetRunsEnginesOKItemsItemQueued")
+		return errors.Wrap(err, "decode ScanningGetRunsEnginesOKItemsItemPlacesItem")
 	}
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00000111,
+		0b00000011,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -440356,8 +440465,8 @@ func (s *ScanningGetRunsEnginesOKItemsItemQueued) Decode(d *jx.Decoder) error {
 				bitIdx := bits.TrailingZeros8(result)
 				fieldIdx := i*8 + bitIdx
 				var name string
-				if fieldIdx < len(jsonFieldsNameOfScanningGetRunsEnginesOKItemsItemQueued) {
-					name = jsonFieldsNameOfScanningGetRunsEnginesOKItemsItemQueued[fieldIdx]
+				if fieldIdx < len(jsonFieldsNameOfScanningGetRunsEnginesOKItemsItemPlacesItem) {
+					name = jsonFieldsNameOfScanningGetRunsEnginesOKItemsItemPlacesItem[fieldIdx]
 				} else {
 					name = strconv.Itoa(fieldIdx)
 				}
@@ -440378,27 +440487,534 @@ func (s *ScanningGetRunsEnginesOKItemsItemQueued) Decode(d *jx.Decoder) error {
 }
 
 // MarshalJSON implements stdjson.Marshaler.
-func (s *ScanningGetRunsEnginesOKItemsItemQueued) MarshalJSON() ([]byte, error) {
+func (s *ScanningGetRunsEnginesOKItemsItemPlacesItem) MarshalJSON() ([]byte, error) {
 	e := jx.Encoder{}
 	s.Encode(&e)
 	return e.Bytes(), nil
 }
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *ScanningGetRunsEnginesOKItemsItemQueued) UnmarshalJSON(data []byte) error {
+func (s *ScanningGetRunsEnginesOKItemsItemPlacesItem) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
 
 // Encode implements json.Marshaler.
-func (s *ScanningGetRunsEnginesOKItemsItemRunningItem) Encode(e *jx.Encoder) {
+func (s *ScanningGetRunsEnginesOKItemsItemPlacesItemRun) Encode(e *jx.Encoder) {
 	e.ObjStart()
 	s.encodeFields(e)
 	e.ObjEnd()
 }
 
 // encodeFields encodes fields.
-func (s *ScanningGetRunsEnginesOKItemsItemRunningItem) encodeFields(e *jx.Encoder) {
+func (s *ScanningGetRunsEnginesOKItemsItemPlacesItemRun) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("eta_at")
+		s.EtaAt.Encode(e, json.EncodeDateTime)
+	}
+	{
+		e.FieldStart("id")
+		e.Str(s.ID)
+	}
+	{
+		e.FieldStart("kind")
+		e.Str(s.Kind)
+	}
+	{
+		e.FieldStart("priority")
+		s.Priority.Encode(e)
+	}
+	{
+		e.FieldStart("progress")
+		s.Progress.Encode(e)
+	}
+	{
+		e.FieldStart("requested_by")
+		s.RequestedBy.Encode(e)
+	}
+	{
+		e.FieldStart("started_at")
+		json.EncodeDateTime(e, s.StartedAt)
+	}
+	{
+		e.FieldStart("title")
+		e.Str(s.Title)
+	}
+}
+
+var jsonFieldsNameOfScanningGetRunsEnginesOKItemsItemPlacesItemRun = [8]string{
+	0: "eta_at",
+	1: "id",
+	2: "kind",
+	3: "priority",
+	4: "progress",
+	5: "requested_by",
+	6: "started_at",
+	7: "title",
+}
+
+// Decode decodes ScanningGetRunsEnginesOKItemsItemPlacesItemRun from json.
+func (s *ScanningGetRunsEnginesOKItemsItemPlacesItemRun) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ScanningGetRunsEnginesOKItemsItemPlacesItemRun to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "eta_at":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				if err := s.EtaAt.Decode(d, json.DecodeDateTime); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"eta_at\"")
+			}
+		case "id":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.ID = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"id\"")
+			}
+		case "kind":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Str()
+				s.Kind = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"kind\"")
+			}
+		case "priority":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				if err := s.Priority.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"priority\"")
+			}
+		case "progress":
+			requiredBitSet[0] |= 1 << 4
+			if err := func() error {
+				if err := s.Progress.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"progress\"")
+			}
+		case "requested_by":
+			requiredBitSet[0] |= 1 << 5
+			if err := func() error {
+				if err := s.RequestedBy.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"requested_by\"")
+			}
+		case "started_at":
+			requiredBitSet[0] |= 1 << 6
+			if err := func() error {
+				v, err := json.DecodeDateTime(d)
+				s.StartedAt = v
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"started_at\"")
+			}
+		case "title":
+			requiredBitSet[0] |= 1 << 7
+			if err := func() error {
+				v, err := d.Str()
+				s.Title = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"title\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode ScanningGetRunsEnginesOKItemsItemPlacesItemRun")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b11111111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfScanningGetRunsEnginesOKItemsItemPlacesItemRun) {
+					name = jsonFieldsNameOfScanningGetRunsEnginesOKItemsItemPlacesItemRun[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *ScanningGetRunsEnginesOKItemsItemPlacesItemRun) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ScanningGetRunsEnginesOKItemsItemPlacesItemRun) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes ScanningGetRunsEnginesOKItemsItemPlacesItemRunPriority as json.
+func (s ScanningGetRunsEnginesOKItemsItemPlacesItemRunPriority) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes ScanningGetRunsEnginesOKItemsItemPlacesItemRunPriority from json.
+func (s *ScanningGetRunsEnginesOKItemsItemPlacesItemRunPriority) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ScanningGetRunsEnginesOKItemsItemPlacesItemRunPriority to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch ScanningGetRunsEnginesOKItemsItemPlacesItemRunPriority(v) {
+	case ScanningGetRunsEnginesOKItemsItemPlacesItemRunPriorityPerson:
+		*s = ScanningGetRunsEnginesOKItemsItemPlacesItemRunPriorityPerson
+	case ScanningGetRunsEnginesOKItemsItemPlacesItemRunPriorityScheduled:
+		*s = ScanningGetRunsEnginesOKItemsItemPlacesItemRunPriorityScheduled
+	case ScanningGetRunsEnginesOKItemsItemPlacesItemRunPriorityBackground:
+		*s = ScanningGetRunsEnginesOKItemsItemPlacesItemRunPriorityBackground
+	default:
+		*s = ScanningGetRunsEnginesOKItemsItemPlacesItemRunPriority(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s ScanningGetRunsEnginesOKItemsItemPlacesItemRunPriority) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ScanningGetRunsEnginesOKItemsItemPlacesItemRunPriority) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *ScanningGetRunsEnginesOKItemsItemPlacesItemRunProgress) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *ScanningGetRunsEnginesOKItemsItemPlacesItemRunProgress) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("done")
+		e.Int(s.Done)
+	}
+	{
+		e.FieldStart("total")
+		e.Int(s.Total)
+	}
+}
+
+var jsonFieldsNameOfScanningGetRunsEnginesOKItemsItemPlacesItemRunProgress = [2]string{
+	0: "done",
+	1: "total",
+}
+
+// Decode decodes ScanningGetRunsEnginesOKItemsItemPlacesItemRunProgress from json.
+func (s *ScanningGetRunsEnginesOKItemsItemPlacesItemRunProgress) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ScanningGetRunsEnginesOKItemsItemPlacesItemRunProgress to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "done":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Int()
+				s.Done = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"done\"")
+			}
+		case "total":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Int()
+				s.Total = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"total\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode ScanningGetRunsEnginesOKItemsItemPlacesItemRunProgress")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfScanningGetRunsEnginesOKItemsItemPlacesItemRunProgress) {
+					name = jsonFieldsNameOfScanningGetRunsEnginesOKItemsItemPlacesItemRunProgress[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *ScanningGetRunsEnginesOKItemsItemPlacesItemRunProgress) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ScanningGetRunsEnginesOKItemsItemPlacesItemRunProgress) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *ScanningGetRunsEnginesOKItemsItemWaiting) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *ScanningGetRunsEnginesOKItemsItemWaiting) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("background")
+		e.Int(s.Background)
+	}
+	{
+		e.FieldStart("next")
+		s.Next.Encode(e)
+	}
+	{
+		e.FieldStart("people")
+		e.Int(s.People)
+	}
+	{
+		e.FieldStart("scheduled")
+		e.Int(s.Scheduled)
+	}
+}
+
+var jsonFieldsNameOfScanningGetRunsEnginesOKItemsItemWaiting = [4]string{
+	0: "background",
+	1: "next",
+	2: "people",
+	3: "scheduled",
+}
+
+// Decode decodes ScanningGetRunsEnginesOKItemsItemWaiting from json.
+func (s *ScanningGetRunsEnginesOKItemsItemWaiting) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ScanningGetRunsEnginesOKItemsItemWaiting to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "background":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Int()
+				s.Background = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"background\"")
+			}
+		case "next":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				if err := s.Next.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"next\"")
+			}
+		case "people":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Int()
+				s.People = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"people\"")
+			}
+		case "scheduled":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				v, err := d.Int()
+				s.Scheduled = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"scheduled\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode ScanningGetRunsEnginesOKItemsItemWaiting")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00001111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfScanningGetRunsEnginesOKItemsItemWaiting) {
+					name = jsonFieldsNameOfScanningGetRunsEnginesOKItemsItemWaiting[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *ScanningGetRunsEnginesOKItemsItemWaiting) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ScanningGetRunsEnginesOKItemsItemWaiting) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *ScanningGetRunsEnginesOKItemsItemWaitingNext) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *ScanningGetRunsEnginesOKItemsItemWaitingNext) encodeFields(e *jx.Encoder) {
 	{
 		e.FieldStart("id")
 		e.Str(s.ID)
@@ -440407,17 +441023,22 @@ func (s *ScanningGetRunsEnginesOKItemsItemRunningItem) encodeFields(e *jx.Encode
 		e.FieldStart("title")
 		e.Str(s.Title)
 	}
+	{
+		e.FieldStart("why")
+		e.Str(s.Why)
+	}
 }
 
-var jsonFieldsNameOfScanningGetRunsEnginesOKItemsItemRunningItem = [2]string{
+var jsonFieldsNameOfScanningGetRunsEnginesOKItemsItemWaitingNext = [3]string{
 	0: "id",
 	1: "title",
+	2: "why",
 }
 
-// Decode decodes ScanningGetRunsEnginesOKItemsItemRunningItem from json.
-func (s *ScanningGetRunsEnginesOKItemsItemRunningItem) Decode(d *jx.Decoder) error {
+// Decode decodes ScanningGetRunsEnginesOKItemsItemWaitingNext from json.
+func (s *ScanningGetRunsEnginesOKItemsItemWaitingNext) Decode(d *jx.Decoder) error {
 	if s == nil {
-		return errors.New("invalid: unable to decode ScanningGetRunsEnginesOKItemsItemRunningItem to nil")
+		return errors.New("invalid: unable to decode ScanningGetRunsEnginesOKItemsItemWaitingNext to nil")
 	}
 	var requiredBitSet [1]uint8
 
@@ -440447,17 +441068,29 @@ func (s *ScanningGetRunsEnginesOKItemsItemRunningItem) Decode(d *jx.Decoder) err
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"title\"")
 			}
+		case "why":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Str()
+				s.Why = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"why\"")
+			}
 		default:
 			return errors.Errorf("unexpected field %q", k)
 		}
 		return nil
 	}); err != nil {
-		return errors.Wrap(err, "decode ScanningGetRunsEnginesOKItemsItemRunningItem")
+		return errors.Wrap(err, "decode ScanningGetRunsEnginesOKItemsItemWaitingNext")
 	}
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00000011,
+		0b00000111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -440469,8 +441102,8 @@ func (s *ScanningGetRunsEnginesOKItemsItemRunningItem) Decode(d *jx.Decoder) err
 				bitIdx := bits.TrailingZeros8(result)
 				fieldIdx := i*8 + bitIdx
 				var name string
-				if fieldIdx < len(jsonFieldsNameOfScanningGetRunsEnginesOKItemsItemRunningItem) {
-					name = jsonFieldsNameOfScanningGetRunsEnginesOKItemsItemRunningItem[fieldIdx]
+				if fieldIdx < len(jsonFieldsNameOfScanningGetRunsEnginesOKItemsItemWaitingNext) {
+					name = jsonFieldsNameOfScanningGetRunsEnginesOKItemsItemWaitingNext[fieldIdx]
 				} else {
 					name = strconv.Itoa(fieldIdx)
 				}
@@ -440491,14 +441124,14 @@ func (s *ScanningGetRunsEnginesOKItemsItemRunningItem) Decode(d *jx.Decoder) err
 }
 
 // MarshalJSON implements stdjson.Marshaler.
-func (s *ScanningGetRunsEnginesOKItemsItemRunningItem) MarshalJSON() ([]byte, error) {
+func (s *ScanningGetRunsEnginesOKItemsItemWaitingNext) MarshalJSON() ([]byte, error) {
 	e := jx.Encoder{}
 	s.Encode(&e)
 	return e.Bytes(), nil
 }
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *ScanningGetRunsEnginesOKItemsItemRunningItem) UnmarshalJSON(data []byte) error {
+func (s *ScanningGetRunsEnginesOKItemsItemWaitingNext) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -442541,6 +443174,10 @@ func (s *ScanningGetRunsIDOKStepsItem) encodeFields(e *jx.Encoder) {
 		s.Note.Encode(e)
 	}
 	{
+		e.FieldStart("reason")
+		s.Reason.Encode(e)
+	}
+	{
 		e.FieldStart("seq")
 		e.Int(s.Seq)
 	}
@@ -442558,16 +443195,17 @@ func (s *ScanningGetRunsIDOKStepsItem) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfScanningGetRunsIDOKStepsItem = [9]string{
+var jsonFieldsNameOfScanningGetRunsIDOKStepsItem = [10]string{
 	0: "cause",
 	1: "done",
 	2: "ended_at",
 	3: "name",
 	4: "note",
-	5: "seq",
-	6: "started_at",
-	7: "status",
-	8: "total",
+	5: "reason",
+	6: "seq",
+	7: "started_at",
+	8: "status",
+	9: "total",
 }
 
 // Decode decodes ScanningGetRunsIDOKStepsItem from json.
@@ -442633,8 +443271,18 @@ func (s *ScanningGetRunsIDOKStepsItem) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"note\"")
 			}
-		case "seq":
+		case "reason":
 			requiredBitSet[0] |= 1 << 5
+			if err := func() error {
+				if err := s.Reason.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"reason\"")
+			}
+		case "seq":
+			requiredBitSet[0] |= 1 << 6
 			if err := func() error {
 				v, err := d.Int()
 				s.Seq = int(v)
@@ -442646,7 +443294,7 @@ func (s *ScanningGetRunsIDOKStepsItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"seq\"")
 			}
 		case "started_at":
-			requiredBitSet[0] |= 1 << 6
+			requiredBitSet[0] |= 1 << 7
 			if err := func() error {
 				if err := s.StartedAt.Decode(d, json.DecodeDateTime); err != nil {
 					return err
@@ -442656,7 +443304,7 @@ func (s *ScanningGetRunsIDOKStepsItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"started_at\"")
 			}
 		case "status":
-			requiredBitSet[0] |= 1 << 7
+			requiredBitSet[1] |= 1 << 0
 			if err := func() error {
 				if err := s.Status.Decode(d); err != nil {
 					return err
@@ -442666,7 +443314,7 @@ func (s *ScanningGetRunsIDOKStepsItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"status\"")
 			}
 		case "total":
-			requiredBitSet[1] |= 1 << 0
+			requiredBitSet[1] |= 1 << 1
 			if err := func() error {
 				v, err := d.Int()
 				s.Total = int(v)
@@ -442688,7 +443336,7 @@ func (s *ScanningGetRunsIDOKStepsItem) Decode(d *jx.Decoder) error {
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
 		0b11111111,
-		0b00000001,
+		0b00000011,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

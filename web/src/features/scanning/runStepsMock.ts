@@ -9,13 +9,24 @@ import type { RunDetail } from './contract'
 type RunRow = z.infer<typeof RunDetail>
 type Step = RunRow['steps'][number]
 type Line = RunRow['log'][number]
+type Cause = NonNullable<Step['cause']>
+
+/** The box's sentence for each cause (core/run Cause.Reason): the mocks answer what the box would. */
+export const REASONS: Record<Cause, string> = {
+  not_needed: 'Not needed: there was nothing for this step to do.',
+  no_time: 'Not finished: the time allowed for the run ran out.',
+  engine_unavailable: 'Not run: the scanner for this step was not available.',
+  waited_too_long: 'Not run: it waited 4 hours for the scanner and was given up.',
+  upstream_not_run: 'Not run: a step it needs the results of did not run.',
+  not_reached: 'Not reached: the run ended before this step.',
+}
 
 const at = (min: number) => new Date(Date.now() - min * 60_000).toISOString()
 const BOX = '198.51.100.2'
 
 /** A step from its start and end, in minutes ago; null start: it never started. */
-function step(seq: number, name: string, status: Step['status'], start: number | null, end: number | null, note: string | null, counted = true): Step {
-  return { seq, name, status, total: 1, done: counted && !['queued', 'running', 'waiting', 'stopping', 'stopped'].includes(status) ? 1 : 0, note, cause: null,
+function step(seq: number, name: string, status: Step['status'], start: number | null, end: number | null, note: string | null, counted = true, cause: Cause | null = null): Step {
+  return { seq, name, status, total: 1, done: counted && !['queued', 'running', 'waiting', 'stopping', 'stopped'].includes(status) ? 1 : 0, note, cause, reason: cause ? REASONS[cause] : null,
     started_at: start === null ? null : at(start), ended_at: end === null ? null : at(end) }
 }
 
@@ -71,10 +82,10 @@ const finished = (): RunRow => run('run-x14-2', box, {
     step(2, 'Common ports, web pages and certificates', 'done', 288, 287, '5 ports open of the commonly exposed ones.'),
     step(3, 'Find open ports (every TCP port)', 'done', 287, 271, '6 open TCP ports found.'),
     step(4, "Identify services and run nmap's scripts", 'done', 271, 265, "Service identification (nmap -sV) on 6 TCP ports: 6 named by a probe. nmap's scripts: 14 results, none saying VULNERABLE."),
-    step(5, 'Templates (nuclei)', 'partial', 265, 250, 'deep templates ran, 3 matched; port 9443 stopped answering: 2,156 of its 2,161 templates got no answer, so they say nothing about it.'),
-    step(6, 'Passive web scan (ZAP)', 'skipped', null, 250, 'Passive web scan (ZAP) did not run: its image is being downloaded. It runs in the next scan.'),
+    step(5, 'Templates (nuclei)', 'partial', 265, 250, 'deep templates ran, 3 matched; port 9443 stopped answering: 2,156 of its 2,161 templates got no answer, so they say nothing about it.', true, 'engine_unavailable'),
+    step(6, 'Passive web scan (ZAP)', 'skipped', null, 250, 'Passive web scan (ZAP) did not run: its image is being downloaded. It runs in the next scan.', true, 'engine_unavailable'),
     step(7, 'Compare with exploited CVEs and save the results', 'done', 250, 250, '6 open services (1 new, 0 closed), 2 open issues (0 new).'),
-    step(8, 'OpenVAS', 'failed', 250, 193, 'OpenVAS did not finish within 90 minutes, so its results are not shown. The results of the other steps are kept.'),
+    step(8, 'OpenVAS', 'failed', 250, 193, 'OpenVAS did not finish within 90 minutes, so its results are not shown. The results of the other steps are kept.', true, 'no_time'),
   ],
 })
 
@@ -85,12 +96,12 @@ const domain = (): RunRow => run('run-x11-2', { id: 'xt-11', label: 'example.com
     step(1, 'Check ownership, terms and safety rules', 'done', 1440, 1440, 'Deep scan: the testing terms are accepted.'),
     step(2, 'Find names and check their web pages', 'done', 1440, 1437, '5 names found, on 4 addresses.'),
     step(3, 'Deep scan of 203.0.113.20 (example.com, www.example.com)', 'done', 1437, 1418, 'Service identification (nmap -sV) on 3 TCP ports: 3 named by a probe.'),
-    step(4, 'Deep scan of 203.0.113.21 (mail.example.com)', 'partial', 1418, 1404, 'nmap did not finish on this address, so nothing is known of its ports this time; its earlier ports are kept.'),
-    step(5, 'Addresses left for the next scans', 'skipped', null, 1404, '2 addresses wait for the next scans: one scan deep-scans at most 2 addresses, those scanned longest ago first.'),
+    step(4, 'Deep scan of 203.0.113.21 (mail.example.com)', 'partial', 1418, 1404, 'nmap did not finish on this address, so nothing is known of its ports this time; its earlier ports are kept.', true, 'engine_unavailable'),
+    step(5, 'Addresses left for the next scans', 'skipped', null, 1404, '2 addresses wait for the next scans: one scan deep-scans at most 2 addresses, those scanned longest ago first.', true, 'not_needed'),
     step(6, 'Templates (nuclei)', 'done', 1404, 1404, 'deep templates ran, 1 matched'),
     step(7, 'Passive web scan (ZAP)', 'done', 1404, 1399, 'ZAP scanned 2 pages, 1 alert'),
     step(8, 'Compare with exploited CVEs and save the results', 'done', 1399, 1398, '3 open services (0 new, 0 closed), 2 open issues (1 new).'),
-    step(9, 'OpenVAS', 'skipped', null, 1398, 'Optional deep scan with OpenVAS is off. An administrator can turn it on under Settings on the External exposure page.'),
+    step(9, 'OpenVAS', 'skipped', null, 1398, 'Optional deep scan with OpenVAS is off. An administrator can turn it on under Settings on the External exposure page.', true, 'not_needed'),
   ],
 })
 

@@ -67,7 +67,10 @@ type Step struct {
 	Done   int     `json:"done"`
 	Note   *string `json:"note"`
 	// Cause is why a skipped step did not run, or why an ended one did not do all its work; nil for a step that ran.
-	Cause     *Cause  `json:"cause"`
+	Cause *Cause `json:"cause"`
+	// Reason is the box's one sentence for the cause ("Not needed: there was nothing for this step to do."); nil with no cause. Note
+	// stays the detail.
+	Reason    *string `json:"reason"`
 	StartedAt *string `json:"started_at"`
 	EndedAt   *string `json:"ended_at"`
 }
@@ -362,6 +365,11 @@ func (m *Manager) Get(ctx context.Context, id string) (Detail, error) {
 		if err := rows.Scan(&s.Seq, &s.Name, &s.Status, &s.Total, &s.Done, &s.Note, &s.Cause, &s.StartedAt, &s.EndedAt); err != nil {
 			_ = rows.Close()
 			return Detail{}, err
+		}
+		if s.Cause != nil {
+			if r := s.Cause.Reason(); r != "" {
+				s.Reason = &r
+			}
 		}
 		d.Steps = append(d.Steps, s)
 	}

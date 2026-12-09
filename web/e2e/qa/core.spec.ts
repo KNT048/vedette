@@ -215,7 +215,7 @@ test.describe('first-run setup', () => {
     // no channel yet: Home says so and links to Settings, Alert channels
     await expect(page.getByText(/^Get alerts/).first()).toBeVisible({ timeout: 20_000 }) // the first-run list on Home, once its data has come (the first view of a clean box takes several seconds)
     await shot(page, 'core', 'setup-home-no-channel')
-    await expect(page.getByRole('link', { name: 'Set up alerts' })).toHaveAttribute('href', '/settings/channels')
+    await expect(page.getByRole('link', { name: 'Set up alerts' })).toHaveAttribute('href', '/settings/channels#channels')
 
     // scope reached the inventory module
     const inv = await page.evaluate(async () => (await (await fetch('/api/v1/inventory/settings')).json()) as { lan_ranges: string[]; active: { enabled: boolean } })

@@ -168,6 +168,18 @@ func (ks *keySet) trust() (release.Trust, error) {
 		minisignPub(ks.backupID, ks.backup.Public().(ed25519.PublicKey)), pem)
 }
 
+// releaseKey is the active minisign public key of the release, as this program was built with it (go run, no overlay).
+func releaseKey() (string, error) {
+	active, _, testOnly := release.EmbeddedMinisignKeys()
+	if testOnly || active == "" {
+		return "", errors.New("keys: this program was not built with the release keys; run it without the test overlay")
+	}
+	if _, err := release.ParseMinisignPublicKey(active); err != nil {
+		return "", fmt.Errorf("keys: the release key: %w", err)
+	}
+	return active, nil
+}
+
 // keysProd is the replacement of internal/release/keys_prod.go: the same function, other keys, testOnly false.
 const keysProd = `//go:build !releasetestkeys
 
@@ -209,8 +221,15 @@ func cmdKeys(args []string) error {
 	if err != nil {
 		return err
 	}
-	src := fmt.Sprintf(keysProd, minisignPub(ks.activeID, ks.active.Public().(ed25519.PublicKey)),
-		minisignPub(ks.backupID, ks.backup.Public().(ed25519.PublicKey)), cos)
+	// The backup slot holds the real release key: a test build then still verifies the content the release key signs (the
+	// mitigation packs, the community feed: VerifyContent takes the active or the backup key), so a test box shows the same
+	// guidance a customer's does. Everything of the test channel (index, manifest, images) is signed with the throwaway active
+	// key only; the throwaway backup key signs nothing.
+	rel, err := releaseKey()
+	if err != nil {
+		return err
+	}
+	src := fmt.Sprintf(keysProd, minisignPub(ks.activeID, ks.active.Public().(ed25519.PublicKey)), rel, cos)
 	gen := filepath.Join(*out, "keys_prod.go")
 	if err := os.WriteFile(gen, []byte(src), 0o600); err != nil {
 		return err

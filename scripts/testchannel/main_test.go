@@ -1,12 +1,14 @@
 package main
 
 import (
+	"crypto/ed25519"
 	"crypto/sha256"
 	"encoding/hex"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -43,6 +45,11 @@ func TestSignedDocumentsVerifyWithTheProductionVerifiers(t *testing.T) {
 	ks, err := loadKeySet(keyDir)
 	if err != nil {
 		t.Fatal(err)
+	}
+	// the test build trusts the real release key as its backup (packs and the community feed verify), never the throwaway backup
+	rel, _, _ := release.EmbeddedMinisignKeys()
+	if !strings.Contains(string(gen), strconv.Quote(rel)) || strings.Contains(string(gen), strconv.Quote(minisignPub(ks.backupID, ks.backup.Public().(ed25519.PublicKey)))) {
+		t.Fatal("generated source must hold the release key in the backup slot")
 	}
 	core := blob(t, blobs, `{"mediaType":"application/vnd.oci.image.index.v1+json","manifests":[]}`)
 	spec := signSpec{keys: ks, version: "0.0.1-test.1", platform: "linux/amd64", blobs: blobs, images: map[string]string{"core": core},

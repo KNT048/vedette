@@ -4,6 +4,7 @@
 // title yields first, down to a few words: how it was found (proved, or may be a false alarm) and when it was seen stay whole.
 // While External exposure is off, one quiet line says the public addresses are not checked, and nothing of the module is asked for.
 import { useState } from 'react'
+import { Button } from '@/components/ui/button'
 import { useNavigate, useSearchParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { CveRow, FixRow, ListActions, ListSkeleton, ListTable } from '@/components/common/ListTable'
@@ -16,6 +17,8 @@ import { useOverview } from './api'
 import { when } from './sections'
 
 const fmt = (n: number) => n.toLocaleString('en-US')
+/** Rows the open band lists before "Show all". */
+const FIRST = 10
 
 export function PublicBand() {
   const { t } = useTranslation('findings')
@@ -52,12 +55,14 @@ function PublicRows() {
   const navigate = useNavigate()
   const how = useHowFound()
   const q = useExploitedIssues(true)
+  const [all, setAll] = useState(false)
   if (q.isPending) return <ListSkeleton rows={3} label={t('public.loading')} />
   if (q.isError) return <div className="p-4"><ErrorState error={q.error} onRetry={() => void q.refetch()} /></div>
   const { items, total } = q.data
+  const shown = all ? items : items.slice(0, FIRST) // the strongest and most severe first: the rest one press away, so the list below stays in sight
   return (
     <>
-      {items.map((i) => (
+      {shown.map((i) => (
         <CveRow key={i.issue_id} cve={i.cves[0]!} status="exploited" severity={i.severity} device={whereOf(i)} deviceTitle={`${whereOf(i)} (${i.target.value})`}
           note={`${how(i)} · ${t('public.seen', { when: when(i.last_seen) })}`} onOpen={() => navigate(issueLink(i))}>
           {i.cves.length > 1 ? <span title={t('public.moreCves', { count: i.cves.length - 1 })} className="shrink-0 text-caption font-semibold text-muted tabular-nums">+{fmt(i.cves.length - 1)}</span> : null}
@@ -65,7 +70,8 @@ function PublicRows() {
         </CveRow>
       ))}
       <ListActions>
-        {total > items.length ? <span className="text-meta text-faint">{t('public.shown', { shown: fmt(items.length), total: fmt(total) })}</span> : null}
+        {shown.length < items.length ? <Button size="sm" variant="ghost" onClick={() => setAll(true)}>{t('public.showAll', { count: items.length })}</Button> : null}
+        {total > shown.length && shown.length === items.length ? <span className="text-meta text-faint">{t('public.shown', { shown: fmt(items.length), total: fmt(total) })}</span> : null}
         <TextLink to="/exposure">{t('public.closeThere')}</TextLink>
       </ListActions>
     </>

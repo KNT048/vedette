@@ -34,6 +34,19 @@ describe('findings: the public addresses band', () => {
     expect(o.open.findings).toBe(Object.values(o.open.by_status).reduce((a, n) => a + n, 0))
   })
 
+  it('a long list shows its first 10, the strongest first; Show all lists the rest in place', async () => {
+    sessionStore.set({ userId: 'u-admin' })
+    const one = (await api.get<ExploitedIssues>('/exposure/issues/exploited')).items[0]!
+    const items = Array.from({ length: 13 }, (_, n) => ({ ...one, issue_id: `xi-many-${n}`, cves: [`CVE-2026-${String(9000 + n)}`] }))
+    server.use(http.get('*/api/v1/exposure/issues/exploited', () => HttpResponse.json({ items, total: items.length })))
+    renderApp('/findings?tab=open&public=open')
+    const b = await band()
+    expect(await within(b).findAllByRole('button', { name: /CVE-/ })).toHaveLength(10)
+    await userEvent.click(within(b).getByRole('button', { name: 'Show all 13' }))
+    expect(within(b).getAllByRole('button', { name: /CVE-/ })).toHaveLength(13)
+    expect(within(b).queryByRole('button', { name: /^Show all/ })).toBeNull()
+  })
+
   it('shows the count above the list, reads the issues only when opened, one row each with how it was found; a row opens the issue', async () => {
     const r = recordRequests()
     try {

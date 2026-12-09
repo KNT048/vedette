@@ -306,6 +306,7 @@ func TestStorageLimitOverHTTP(t *testing.T) {
 func TestTheConfigMigrationGivesAnExistingBox4GB(t *testing.T) {
 	t.Parallel()
 	db := storetest.New(t)
+	// migrates on purpose: the migration runs onto rows the test put there first, or onto the separate logs volume file
 	if err := store.Migrate(t.Context(), db, "core", core.Migrations); err != nil {
 		t.Fatal(err)
 	}
@@ -318,6 +319,7 @@ func TestTheConfigMigrationGivesAnExistingBox4GB(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
+	// migrates on purpose: the migration runs onto rows the test put there first, or onto the separate logs volume file
 	if err := store.Migrate(t.Context(), db, "logs", ConfigMigrations); err != nil {
 		t.Fatal(err)
 	}
@@ -335,6 +337,7 @@ func newIncrementalEnv(t *testing.T) *env {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = vol.Close() })
+	// migrates on purpose: the migration runs onto rows the test put there first, or onto the separate logs volume file
 	if err := store.Migrate(t.Context(), vol, "logs", VolumeMigrations); err != nil {
 		t.Fatal(err)
 	}

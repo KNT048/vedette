@@ -15,6 +15,7 @@ import (
 func TestUpgradeTurnsTheFilledInProfileLimitIntoNone(t *testing.T) {
 	ctx := t.Context()
 	db := storetest.New(t)
+	// migrates on purpose: the migration runs onto rows the test put there first
 	if err := store.Migrate(ctx, db, "core", core.Migrations); err != nil {
 		t.Fatal(err)
 	}
@@ -34,6 +35,7 @@ func TestUpgradeTurnsTheFilledInProfileLimitIntoNone(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	// migrates on purpose: the migration runs onto rows the test put there first
 	if err := store.Migrate(ctx, db, "ai", ai.Migrations); err != nil {
 		t.Fatal(err)
 	}

@@ -149,12 +149,8 @@ type composite struct {
 
 func newRig(t *testing.T) *rig {
 	t.Helper()
-	db := storetest.New(t)
-	for _, m := range []storetest.Migration{{Module: "core", FS: core.Migrations}, {Module: "inventory", FS: inventory.Migrations}, {Module: "findings", FS: findings.Migrations}, {Module: "mitigation", FS: Migrations}} {
-		if err := store.Migrate(t.Context(), db, m.Module, m.FS); err != nil {
-			t.Fatal(err)
-		}
-	}
+	migs := []storetest.Migration{{Module: "core", FS: core.Migrations}, {Module: "inventory", FS: inventory.Migrations}, {Module: "findings", FS: findings.Migrations}, {Module: "mitigation", FS: Migrations}}
+	db := storetest.Migrated(t, migs...)
 	findingstest.ParentRows(t, db)
 	log := slog.New(slog.DiscardHandler)
 	clock := func() time.Time { return t0 }

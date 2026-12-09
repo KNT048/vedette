@@ -57,12 +57,12 @@ func AssertMigrationsUsePrefix(t testing.TB, module string, fsys fs.FS, prefix s
 	db := New(t)
 	ctx := t.Context()
 	for _, m := range base {
-		if err := store.Migrate(ctx, db, m.Module, m.FS); err != nil {
+		if err := store.Migrate(ctx, db, m.Module, m.FS); err != nil { // migrates on purpose: the test snapshots the database around each step
 			t.Fatalf("storetest: migrate base %s: %v", m.Module, err)
 		}
 	}
 	beforeObjs, beforeSums := snapshot(t, db)
-	if err := store.Migrate(ctx, db, module, fsys); err != nil {
+	if err := store.Migrate(ctx, db, module, fsys); err != nil { // migrates on purpose: the rows before and after this step are compared
 		t.Fatalf("storetest: migrate %s: %v", module, err)
 	}
 	afterObjs, afterSums := snapshot(t, db)
@@ -254,16 +254,12 @@ func checksum(t testing.TB, db *store.DB, table string) string {
 	return fmt.Sprintf("%d:%x", len(lines), h)
 }
 
-// NewMigrated is New plus the migrations of one module read from dir (a path relative to the
+// NewMigrated is New plus the migrations (copied from a per-process template, see Migrated) of one module read from dir (a path relative to the
 // test's working directory, e.g. "../../modules/core/migrations/sqlite"). Library packages under
 // core/ cannot import modules/, so their tests load the SQL files from disk instead.
 func NewMigrated(t testing.TB, module, dir string) *store.DB {
 	t.Helper()
-	db := New(t)
-	if err := store.Migrate(t.Context(), db, module, os.DirFS(dir)); err != nil {
-		t.Fatalf("storetest: migrate %s: %v", module, err)
-	}
-	return db
+	return Migrated(t, Migration{Module: module, FS: os.DirFS(dir)})
 }
 
 // Migrated is New plus migs applied in order, from a copy: the migrations run once per test process for each list (keyed by module
@@ -361,7 +357,7 @@ func buildTemplate(t testing.TB, migs []Migration) ([]byte, error) {
 		return nil, err
 	}
 	for _, m := range migs {
-		if err := store.Migrate(ctx, db, m.Module, m.FS); err != nil {
+		if err := store.Migrate(ctx, db, m.Module, m.FS); err != nil { // migrates on purpose: this builds the per-process template
 			_ = db.Close()
 			return nil, fmt.Errorf("%s: %w", m.Module, err)
 		}

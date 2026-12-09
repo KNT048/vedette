@@ -21,7 +21,7 @@ import (
 	"github.com/knt048/vedette/core/api/routes"
 	"github.com/knt048/vedette/core/auth"
 	"github.com/knt048/vedette/core/auth/authtest"
-	"github.com/knt048/vedette/core/store"
+	"github.com/knt048/vedette/core/store/storetest"
 	authoidc "github.com/knt048/vedette/modules/auth-oidc"
 )
 
@@ -178,10 +178,7 @@ func newWorld(t *testing.T) *world { return newWorldBase(t, nil) }
 // certificate.
 func newWorldBase(t *testing.T, base http.RoundTripper) *world {
 	t.Helper()
-	env := authtest.New(t)
-	if err := store.Migrate(t.Context(), env.DB, "auth-oidc", authoidc.Migrations); err != nil {
-		t.Fatal(err)
-	}
+	env := authtest.NewWith(t, []storetest.Migration{{Module: "auth-oidc", FS: authoidc.Migrations}})
 	idp := newFakeIDP(t)
 	if base == nil {
 		base = idp.srv.Client().Transport

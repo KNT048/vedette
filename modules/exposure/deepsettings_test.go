@@ -69,6 +69,7 @@ func TestDeepSettings_MigrationUpOnABoxShapedDatabase(t *testing.T) {
 	t.Parallel()
 	db := storetest.New(t)
 	ctx := t.Context()
+	// migrates on purpose: the migration runs onto rows the test put there first
 	if err := store.Migrate(ctx, db, "core", core.Migrations); err != nil {
 		t.Fatal(err)
 	}
@@ -96,6 +97,7 @@ func TestDeepSettings_MigrationUpOnABoxShapedDatabase(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
+	// migrates on purpose: the migration runs onto rows the test put there first
 	if err := store.Migrate(ctx, db, "exposure", Migrations); err != nil {
 		t.Fatalf("0002 on a box's data: %v", err)
 	}
@@ -177,6 +179,7 @@ func TestDeepSettings_BackupAndRestoreCarryTheTable(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = restored.Close() })
 	for _, m := range []storetest.Migration{{Module: "core", FS: core.Migrations}, {Module: "exposure", FS: Migrations}} {
+		// migrates on purpose: the migration runs onto rows the test put there first
 		if err := store.Migrate(e.ctx(), restored, m.Module, m.FS); err != nil {
 			t.Fatal(err)
 		}

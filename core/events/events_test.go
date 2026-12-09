@@ -38,10 +38,7 @@ func newEnv(t *testing.T, opts ...events.Option) *env {
 // newUnstarted is newEnv before the bus is started, as main has it while it builds the services.
 func newUnstarted(t *testing.T, opts ...events.Option) *env {
 	t.Helper()
-	db := storetest.New(t)
-	if err := store.Migrate(t.Context(), db, "core", os.DirFS(coreMigrations)); err != nil {
-		t.Fatal(err)
-	}
+	db := storetest.Migrated(t, storetest.Migration{Module: "core", FS: os.DirFS(coreMigrations)})
 	e := &env{t: t, db: db}
 	e.bus = events.NewBus(t.Context(), slog.New(slog.DiscardHandler), db, opts...)
 	t.Cleanup(e.bus.Stop) // before the database closes

@@ -19,6 +19,7 @@ func TestMigrationFixChannelKeepsTheStoredFindings(t *testing.T) {
 	ctx := t.Context()
 	db := storetest.New(t)
 	for _, m := range []storetest.Migration{{Module: "core", FS: core.Migrations}, {Module: "inventory", FS: inventory.Migrations}} {
+		// migrates on purpose: the test is about this migration on pre-filled data
 		if err := store.Migrate(ctx, db, m.Module, m.FS); err != nil {
 			t.Fatal(err)
 		}
@@ -48,6 +49,7 @@ func TestMigrationFixChannelKeepsTheStoredFindings(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	// migrates on purpose: the test is about this migration on pre-filled data
 	if err := store.Migrate(ctx, db, "findings", Migrations); err != nil {
 		t.Fatal(err)
 	}

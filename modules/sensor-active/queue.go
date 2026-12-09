@@ -31,9 +31,16 @@ var ErrWaitedTooLong = errors.New("sensoractive: the scanner's queue did not rea
 var ErrBoundEnded = fmt.Errorf("sensoractive: the job ran past the time its caller gave it: %w", context.DeadlineExceeded)
 
 // boundEnded is err as the caller of a job sees it: a job its bound ended (ctx is the job's run context, whose only deadline is that
-// bound) is ErrBoundEnded, whatever the job said.
+// bound) is ErrBoundEnded, whatever the job said. The deadline is read from the clock too: a job's own timeout that ends at the same
+// moment (nmap's, cut to what is left of the bound) may fire before ctx's, so the job returns while ctx does not say so yet.
 func boundEnded(ctx context.Context, err error) error {
-	if err != nil && errors.Is(ctx.Err(), context.DeadlineExceeded) {
+	if err == nil {
+		return nil
+	}
+	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+		return ErrBoundEnded
+	}
+	if d, ok := ctx.Deadline(); ok && !time.Now().Before(d) {
 		return ErrBoundEnded
 	}
 	return err

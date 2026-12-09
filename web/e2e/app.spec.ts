@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { axeViolations, collectErrors, expectAccessible, startWithSample } from './helpers'
+import { axeViolations, collectErrors, expectAccessible, openAccountMenu, startWithSample } from './helpers'
 import { POST_V1_IN_UI } from '../src/lib/postV1'
 
 // Every page in the sidebar plus the main detail pages. Checks: a heading, no console errors, a clean axe run (contrast included).
@@ -38,8 +38,7 @@ test('every page opens without errors and is accessible', async ({ page }) => {
   expect(errors).toEqual([])
 })
 
-test('a user works in the GUI: declares a device, handles a finding, signs out and back in', async ({ page, isMobile }) => {
-  test.skip(isMobile, 'the account menu on a phone is checked by a separate test')
+test('a user works in the GUI: declares a device, handles a finding, signs out and back in', async ({ page }) => {
   await startWithSample(page)
   // "I have this" on a newly exploited product adds a hand-declared device
   await page.getByRole('button', { name: 'I have this' }).first().click()
@@ -53,7 +52,7 @@ test('a user works in the GUI: declares a device, handles a finding, signs out a
   await expect(page.getByText('Confirmed · safe check', { exact: true }).first()).toBeVisible()
   // sign out, sign in with a view-only account
   await page.goto('/')
-  await page.getByRole('button', { name: /Account/ }).first().click()
+  await openAccountMenu(page)
   await page.getByRole('menuitem', { name: 'Sign out' }).click()
   await expect(page).toHaveURL(/\/login/)
   await page.getByLabel('Email', { exact: true }).fill('director@acme.example')
@@ -63,10 +62,9 @@ test('a user works in the GUI: declares a device, handles a finding, signs out a
   await expect(page.getByRole('button', { name: 'I have this' }).first()).toBeDisabled()
 })
 
-test('dark theme is readable and accessible', async ({ page, isMobile }) => {
-  test.skip(isMobile, 'same as desktop')
+test('dark theme is readable and accessible', async ({ page }) => {
   await startWithSample(page)
-  await page.getByRole('button', { name: /Account/ }).first().click()
+  await openAccountMenu(page)
   await page.getByRole('menuitemradio', { name: 'Dark' }).click()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
   await expectAccessible(page, 'home dark')
@@ -77,8 +75,8 @@ test('phone: open the menu, go to Devices, the table scrolls inside its frame', 
   await startWithSample(page)
   await page.getByRole('button', { name: 'Open menu' }).click()
   await page.getByRole('button', { name: /^Assets/ }).click() // docs/UI.md §2: groups start closed except the current page's
-  await page.getByRole('link', { name: 'Devices' }).click()
-  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  await page.getByRole('link', { name: 'Devices', exact: true }).click() // exact: the Findings link's tooltip also says "devices"
+  await expect(page.getByRole('heading', { level: 1, name: 'Devices' })).toBeVisible()
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
   expect(overflow, 'the page must not scroll horizontally').toBeLessThanOrEqual(1)
 })

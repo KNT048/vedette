@@ -118,7 +118,7 @@ test.describe('first-run setup', () => {
     noErrors(errors)
   })
 
-  test('mistakes at every step, fixes, finish; every page is empty with no sample data', async ({ page }) => {
+  test('mistakes at every step, fixes, finish; every page is empty with no sample data', async ({ page, isMobile }) => {
     test.setTimeout(240_000)
     const errors = collectErrors(page)
     await page.goto('/')
@@ -207,7 +207,8 @@ test.describe('first-run setup', () => {
     await page.getByRole('radio', { name: /Mid-size business/ }).click()
     await shot(page, 'core', 'setup-3')
     // Six steps: Modules finishes setup, then the optional extras and the first data load
-    await expect(page.getByRole('list', { name: 'Setup steps' }).getByRole('listitem')).toHaveCount(6)
+    if (isMobile) await expect(page.getByRole('progressbar', { name: 'Setup steps' })).toHaveAttribute('aria-valuemax', '6') // the phone shows a progress bar, not the step list
+    else await expect(page.getByRole('list', { name: 'Setup steps' }).getByRole('listitem')).toHaveCount(6)
     await expect(page.getByRole('button', { name: 'Continue' })).toHaveCount(0)
     await finishSetup(page)
     await expect(h1(page)).toBeVisible()
@@ -526,8 +527,8 @@ test.describe('updates', () => {
 
 // S-CORE-2: the system helper is the first step of the software run. The mock's outcome is set in its store (no button).
 test.describe('updates: system helper', () => {
-  test.skip(({ isMobile }) => isMobile, 'desktop only')
-  const helperRow = (page: Page) => page.locator('#vedette tbody tr').filter({ hasText: /^System helper/ })
+  // a table row on desktop, a list item on a phone
+  const helperRow = (page: Page) => page.locator('#vedette tbody tr, #vedette li').filter({ hasText: /^System helper/ })
   async function updateWith(page: Page, code: string | null) {
     // Before the app's code on every load: a patch written while the app runs is lost when the mock saves its own copy.
     await page.addInitScript((c) => {
@@ -550,14 +551,14 @@ test.describe('updates: system helper', () => {
     await expect(page.getByRole('button', { name: /^Back to .*Vedette software/ })).toBeDisabled()
   }
 
-  test('success: the helper is updated first, then the images', async ({ page }) => {
+  test('success: the helper is updated first, then the images', async ({ page, isMobile }) => {
     const errors = collectErrors(page)
     await updateWith(page, null)
     await expect(helperRow(page)).toContainText('1.0.1')
     await toastText(page, /installed next to the old version/)
     await expect(softwareVersion(page)).toHaveText(/^1\.0\.1( |$)/)
     await page.getByRole('tab', { name: 'Settings' }).click()
-    await expect(page.getByRole('table', { name: 'Update history' })).toContainText(/System helper.*Update.*1\.0\.0 > 1\.0\.1/)
+    await expect(page.getByRole(isMobile ? 'list' : 'table', { name: 'Update history' })).toContainText(/System helper.*Update.*1\.0\.0 > 1\.0\.1/)
     noErrors(errors)
   })
 
@@ -750,11 +751,13 @@ test.describe('viewer and operator roles', () => {
     })
   }
 
-  test('unknown settings section and the settings index', async ({ page }) => {
+  test('unknown settings section and the settings index', async ({ page, isMobile }) => {
     await sampleAs(page, SAMPLE.viewer)
     await page.goto('/settings/nothing-here')
     await expect(page.getByText('No such settings section')).toBeVisible()
     await page.goto('/settings')
+    // Wide screens open the first section; a phone shows the index of sections, and its first entry opens the same one
+    if (isMobile) await page.getByRole('navigation', { name: 'Settings sections' }).getByRole('link', { name: /^General/ }).click()
     await expect(page).toHaveURL(/\/settings\/general/)
   })
 })

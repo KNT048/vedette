@@ -78,7 +78,7 @@ for (const theme of THEMES) {
     console.log('FINDINGS PAGE (mitigation off)', text.slice(0, 1200))
     expect(text, 'findings list still shows its fixes').toMatch(/Update .* to |Install /)
     expect(text, 'findings page says the whole module is off').not.toMatch(/module is off.*findings|Findings (is|are) off/i)
-    await page.getByRole('region', { name: 'Open findings by fix' }).getByRole('button', { name: / \d+$/ }).first().click()
+    await page.getByRole('region', { name: 'Open findings by fix' }).getByRole('button', { name: / \d+( CVEs?)?$/ }).filter({ hasNotText: 'External' }).first().click() // a device's fix: a public address's own group opens another view
     await page.getByRole('button', { name: /^\S+ CVE-\d{4}-\d+/ }).first().click()
     await page.getByRole('dialog').getByRole('link', { name: 'Open the full page' }).first().click()
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()

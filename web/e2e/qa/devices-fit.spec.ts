@@ -29,7 +29,7 @@ async function seed(page: Page) {
 
 for (const width of [1280, 1366, 1440]) {
   test(`devices table fits without sideways scroll at ${width}`, async ({ page }, info) => {
-    test.skip(info.project.name !== 'desktop')
+    test.skip(info.project.name !== 'desktop', 'laptop window widths (1280-1440 px): a phone shows cards, not this table')
     await page.setViewportSize({ width, height: 800 })
     await seed(page)
     const table = page.getByRole('table', { name: 'Device list' })

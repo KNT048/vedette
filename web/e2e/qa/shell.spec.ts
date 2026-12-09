@@ -33,8 +33,7 @@ test('home, lookup, CVE, 404: readable and clickable', async ({ page }, info) =>
   expect(errors, errors.join('\n')).toEqual([])
 })
 
-test('dark + English, keyboard', async ({ page, isMobile }, info) => {
-  test.skip(isMobile, 'the user menu is inside the phone menu; checked separately')
+test('dark + English, keyboard', async ({ page }, info) => {
   await page.emulateMedia({ colorScheme: 'dark' })
   await startWithSample(page)
   await expect(page.getByRole('heading', { level: 1, name: /Today/ })).toBeVisible()

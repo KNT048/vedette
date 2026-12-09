@@ -112,3 +112,12 @@ export async function turnOnModules(page: Page, names: string[]) {
 
 /** Every preview module (scan, honeypot, logs, ai, reports): what the mid-size bundle used to turn on. */
 export const PREVIEW_NAMES = ['Safe checks', 'Traps', 'Logs', 'AI', 'Reports']
+
+/** Open the account menu: its button is in the top bar on a wide screen and inside the navigation menu on a phone. */
+export async function openAccountMenu(page: Page) {
+  const burger = page.getByRole('button', { name: 'Open menu' })
+  const account = page.getByRole('button', { name: /Account/ }).first()
+  await expect(burger.or(account)).toBeVisible() // the page has drawn its top bar
+  if (await burger.isVisible()) await burger.click()
+  await account.click()
+}

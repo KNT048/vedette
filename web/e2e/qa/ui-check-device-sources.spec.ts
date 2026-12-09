@@ -17,7 +17,7 @@ async function observations(page: Page): Promise<Obs[]> {
     await expect(items.first()).toBeVisible()
     const cards = await items.evaluateAll((lis) => lis.map((l) => (l as HTMLElement).innerText.replace(/\s+/g, ' ').trim()))
     return cards.map((c) => {
-      const m = /^([^:]+): (.*?)(?: In use)? (Manual|Added by hand|Agent|SNMP|Active scan|Passive|Listening|Scan|Nmap)\b/i.exec(c)
+      const m = /^([^:]+): (.*?)(?: In use)? (Manual|Added by hand|Agent|SNMP|Active scan|Network scan guess|Passive|Listening|Scan|Nmap)\b/i.exec(c)
       return { field: m?.[1] ?? c, value: m?.[2] ?? c, source: SRC(m?.[3] ?? ''), current: /\bIn use\b/.test(c) }
     })
   }

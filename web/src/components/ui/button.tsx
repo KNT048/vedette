@@ -8,7 +8,7 @@ import { AiCost } from '@/components/common/AiCost'
 
 const buttonVariants = cva(
   // A busy button keeps its full colour (it is working, not unavailable): only a disabled one that is not busy fades
-  'inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md font-medium no-underline transition-[background-color,box-shadow,color] duration-100 disabled:pointer-events-none [&:disabled:not([aria-busy=true])]:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0',
+  'inline-flex items-center justify-center gap-1.5 whitespace-nowrap max-sm:max-w-full max-sm:whitespace-normal max-sm:text-center rounded-md font-medium no-underline transition-[background-color,box-shadow,color] duration-100 disabled:pointer-events-none [&:disabled:not([aria-busy=true])]:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0',
   {
     variants: {
       variant: {
@@ -19,7 +19,7 @@ const buttonVariants = cva(
         link: 'h-auto px-0 text-accent underline-offset-3 hover:underline',
       },
       // 36 px on a phone (a finger), 32 px from sm; sm is 32/28, icon is square
-      size: { sm: 'h-8 px-2.5 text-meta sm:h-7 [&_svg]:size-3.5', md: 'h-9 px-3.5 text-sm sm:h-8', lg: 'h-10 px-4 text-sm', icon: 'size-9 sm:size-8' },
+      size: { sm: 'h-8 max-sm:h-auto max-sm:min-h-8 max-sm:py-1 px-2.5 text-meta sm:h-7 [&_svg]:size-3.5', md: 'h-9 max-sm:h-auto max-sm:min-h-9 max-sm:py-1.5 px-3.5 text-sm sm:h-8', lg: 'h-10 max-sm:h-auto max-sm:min-h-10 max-sm:py-2 px-4 text-sm', icon: 'size-9 sm:size-8' },
     },
     defaultVariants: { variant: 'secondary', size: 'md' },
   },

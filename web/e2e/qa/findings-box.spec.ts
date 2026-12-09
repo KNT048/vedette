@@ -51,7 +51,7 @@ const toast = (page: Page, re: RegExp) => expect(page.locator('[data-sonner-toas
 const noHScroll = async (page: Page, where: string) =>
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${where}: horizontal scroll`).toBeLessThanOrEqual(1)
 /** The cards of the Open list: one per fix (By fix) or one per software line inside a device (By device). */
-const fixCards = (page: Page) => page.getByRole('region', { name: /^Open findings by (fix|device)$/ }).getByRole('button', { name: / \d+$/ })
+const fixCards = (page: Page) => page.getByRole('region', { name: /^Open findings by (fix|device)$/ }).getByRole('button', { name: / \d+( CVEs?)?$/ })
 const search = (page: Page) => page.getByRole('searchbox', { name: 'Search the open findings' })
 /** The number of open findings: the All urgency chip of the Open list ("All 20"). */
 const openCount = async (page: Page) => {
@@ -127,8 +127,9 @@ test.describe('findings: list (S-MIT-1)', () => {
 
   test('a viewer reads the list', async ({ page }) => {
     await start(page, 'viewer')
-    await expect(fixCards(page).first()).toBeVisible()
-    await fixCards(page).first().click()
+    const deviceFix = fixCards(page).filter({ hasNotText: 'External' }).first() // a public address's own group has no Close buttons
+    await expect(deviceFix).toBeVisible()
+    await deviceFix.click()
     const closers = page.getByRole('button', { name: /^Close .+ on .+/ })
     await expect(closers.first()).toBeVisible()
     for (const b of await closers.all()) await expect(b).toBeDisabled()
@@ -365,7 +366,7 @@ test.describe('findings: device panel, missing finding, signed out', () => {
     await expect(page.getByRole('tab', { name: /^Findings/ })).toHaveAttribute('aria-selected', 'true') // the device page opens on its findings
     const panel = page.getByRole('region', { name: 'Findings on this device' })
     await expect(panel).toBeVisible()
-    await panel.getByRole('button', { name: / \d+$/ }).first().click()
+    await panel.getByRole('button', { name: / \d+( CVEs?)?$/ }).first().click()
     await page.getByRole('button', { name: new RegExp(`^\\S+ ${PACK_CVE}`) }).click()
     await page.getByRole('dialog', { name: PACK_CVE }).getByRole('link', { name: 'Open the full page' }).first().click()
     await expect(page).toHaveURL(/\/findings\/[^/]+$/)

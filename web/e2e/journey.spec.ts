@@ -1,8 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { collectErrors, PREVIEW_NAMES, turnOnModules, finishSetup, loadThreatData } from './helpers'
 
-// Real-user journey across modules on a clean install (no sample data). Desktop only; the module specs cover phones.
-test.skip(({ isMobile }) => isMobile, 'desktop journey')
+// Real-user journey across modules on a clean install (no sample data), on a laptop and on a phone.
 test.describe.configure({ timeout: 150_000 })
 
 const shot = (page: Page, name: string) => page.screenshot({ path: `qa-shots/journey/${name}.png`, fullPage: true })

@@ -18,3 +18,6 @@ export type RunList = z.infer<typeof C.RunList>
 export type RunStatus = z.infer<typeof C.RunStatus>
 export type RunStep = z.infer<typeof C.RunStep>
 export type StepStatus = z.infer<typeof C.StepStatus>
+export type RunEngine = z.infer<typeof C.RunEngine>
+export type EnginePlace = z.infer<typeof C.EnginePlace>
+export type StepCause = z.infer<typeof C.StepCause>

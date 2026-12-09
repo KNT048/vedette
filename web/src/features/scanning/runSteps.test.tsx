@@ -40,13 +40,13 @@ describe('the steps of a run', () => {
     expect(within(items[7]!).getAllByText(/Failed/).length).toBeGreaterThan(0)
     expect(within(items[7]!).getByText(/OpenVAS did not finish within 90 minutes/)).toHaveClass('text-danger')
     // a step that did not run is never counted as finished: 7 of the 8 ran, the skipped one says why
-    expect(screen.getByText('7 of 8 steps ran · 1 skipped: Passive web scan (ZAP) did not run: its image is being downloaded · 1 failed · 1 partly done')).toBeInTheDocument()
+    expect(screen.getByText('7 of 8 steps ran · 3 steps did not run · 1 failed · 1 partly done')).toBeInTheDocument()
   })
 
   it('a run the box ended as done with a step that never ran is not green, and says what did not run and why', async () => {
     renderApp('/runs/run-m8')
     const items = await stepsOf('LAN sweep of 192.168.10.0/24, 192.168.20.0/24, 10.20.0.0/22')
-    expect(screen.getByText('2 of 3 steps ran · 1 skipped: Not reached: the scanner was busy with another run until the hour this sweep may run outside the scan window ran out')).toBeInTheDocument()
+    expect(screen.getByText('2 of 3 steps ran · 1 step did not run: Not reached: the scanner was busy with another run until the hour this sweep may run outside the scan window ran out')).toBeInTheDocument()
     const chip = screen.getAllByText('Done').find((el) => !el.classList.contains('sr-only'))!
     expect(chip.className).not.toMatch(/text-ok/)
     // the skipped range shows no "1,022 of 1,022": it counted nothing

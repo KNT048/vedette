@@ -7,14 +7,14 @@ import { Section } from '@/components/common/PageHeader'
 import { QueryState } from '@/components/common/States'
 import { Tag, type TagTone } from '@/components/common/Tag'
 import { TextLink } from '@/components/common/TextLink'
-import { JobProgress } from '@/components/progress/JobProgress'
 import { fmtAgo, fmtDateTime, fmtWhen } from '@/lib/format'
 import { useCan } from '@/lib/session'
 import { cn } from '@/lib/utils'
-import { useRunList, useScopeCost } from './api'
+import { runMoves, useRunList, useScopeCost } from './api'
 import { SetupFix } from './EnginesTab'
 import { ScopeButton } from './Fixes'
 import { runHref, runsHref } from './places'
+import { ScannersNow } from './ScannersNow'
 import { RunStateChip, useKindLabel, useStartedBy } from './RunParts'
 import type { Engine, EngineId, Scanning } from './types'
 
@@ -91,22 +91,6 @@ function NeedsYou({ d }: { d: Scanning }) {
           : <p className="flex items-center gap-2 text-sm text-muted"><CircleCheck aria-hidden className="size-4 text-ok" />{t('overview.nothingNeeded')}</p>}
         {review.length ? rows(review, t('overview.reviewTitle')) : null}
       </div>
-    </Section>
-  )
-}
-
-function RunningNow({ d }: { d: Scanning }) {
-  const { t } = useTranslation('scanning')
-  if (!d.running.length) return null
-  return (
-    <Section id="running" title={t('overview.runningTitle')}>
-      <RowList boxed label={t('overview.runningTitle')}>
-        {d.running.map((j) => (
-          <ListRow key={j.id} title={j.label} to={runHref(j.id, 'scans')} sub={t(`engines.${j.engine}.name`)} badges={j.queued ? <Tag>{t('runs.status.queued')}</Tag> : null}>
-            {j.queued ? <p className="text-meta text-muted">{j.progress?.message ?? t('scanNow.queued')}</p> : <JobProgress progress={j.progress} />}
-          </ListRow>
-        ))}
-      </RowList>
     </Section>
   )
 }
@@ -188,7 +172,8 @@ function WindowOrder({ d }: { d: Scanning }) {
   )
 }
 
-const RECENT = { q: '', kind: '', status: '', device: '', offset: 0, limit: 5 }
+// the runs going now are on the board above: this list is what ended (or waits), so a run is not named twice on the page
+const RECENT = { q: '', kind: '', status: '', device: '', offset: 0, limit: 10 }
 
 function RecentRuns() {
   const { t } = useTranslation('scanning')
@@ -198,9 +183,9 @@ function RecentRuns() {
   return (
     <Section id="recent" title={t('overview.recentTitle')} actions={<TextLink to={runsHref()} className="text-meta">{t('overview.allRuns')}</TextLink>}>
       <QueryState query={q}>
-        {(l) => l.items.length ? (
+        {(l) => l.items.some((r) => !runMoves(r.status)) ? (
           <RowList boxed label={t('overview.recentTitle')}>
-            {l.items.map((r) => (
+            {l.items.filter((r) => !runMoves(r.status)).slice(0, 5).map((r) => (
               <ListRow key={r.id} title={r.title} to={runHref(r.id, 'scans')} badges={<RunStateChip status={r.status} />}
                 meta={[<span key="m">{kind(r.kind)} · {by(r)} · <span title={fmtDateTime(r.started_at ?? r.queued_at)}>{fmtAgo(r.started_at ?? r.queued_at)}</span></span>,
                   r.status === 'done' ? null : r.summary]} />
@@ -216,7 +201,7 @@ export function Overview({ d }: { d: Scanning }) {
   return (
     <div className="grid gap-2">
       <NeedsYou d={d} />
-      <RunningNow d={d} />
+      <ScannersNow />
       <WindowOrder d={d} />
       <RecentRuns />
     </div>

@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, ApiError } from '@/lib/api'
-import type { EngineId, HistoryRun, Run, RunDetail, RunList, RunStatus, RunningJob, Safety, SafetyInput, SafetySaved, Scanning, ScopeCost, ScopeCostInput } from './types'
+import type { EngineId, HistoryRun, RunEngine, Run, RunDetail, RunList, RunStatus, RunningJob, Safety, SafetyInput, SafetySaved, Scanning, ScopeCost, ScopeCostInput } from './types'
 import type { z } from 'zod'
 import type { RangeAdd } from './contract'
 
@@ -11,6 +11,13 @@ export const scanningPoll = { runningMs: 5000, idleMs: 30_000 }
 export const useScanning = (enabled = true) => useQuery({
   queryKey: ['scanning'], queryFn: () => api.get<Scanning>('/scanning'), enabled,
   refetchInterval: (q) => (q.state.data?.running.length ? scanningPoll.runningMs : scanningPoll.idleMs),
+})
+
+/** GET /runs/engines: what each scan engine is doing now (its places, what waits and why), read again every 10 s while the page is
+ *  visible (TanStack's default stops a hidden tab). Tests shorten it. */
+export const enginesPoll = { ms: 10_000 }
+export const useRunEngines = () => useQuery({
+  queryKey: ['scanning', 'engines'], queryFn: () => api.get<{ items: RunEngine[] }>('/runs/engines'), refetchInterval: () => enginesPoll.ms,
 })
 
 /** GET /scanning/history: the LAN runs and public scans with their outcome; every 30 s while the tab is open. With an

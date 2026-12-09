@@ -13,7 +13,7 @@ import { ApiError } from '@/lib/api'
 import { fmtDateTime, fmtNumber } from '@/lib/format'
 import { useNavPlace } from '@/lib/navPlace'
 import { useRun, useRunAction } from './api'
-import { fromScans, runHref, runPlace, runsHref, SCANS, type RunPlace } from './places'
+import { fromScans, laneEngine, runHref, runPlace, runsHref, SCANS, type RunPlace } from './places'
 import { RunBar, RunStateChip, tallySteps, useKindLabel, useStartedBy, useStepsLine } from './RunParts'
 import { RunSteps } from './RunSteps'
 import { runMoves, runWaits } from './api'
@@ -82,8 +82,9 @@ function Actions({ r }: { r: RunDetail }) {
     <div className="flex flex-wrap items-center gap-2">
       {r.can_resume ? (
         <Button busy={act.isPending && act.variables?.action === 'resume'} busyLabel={t('common:busy.starting')} onClick={resume}>
-          {/* a run that waits has not stopped: the button starts it now instead of at its turn, "Resume" is for a stopped run */}
-          <Play />{t(r.status === 'waiting' ? 'runs.startNow' : 'runs.resume')}
+          {/* a run that waits has not stopped: the button starts it now instead of at its turn; a run with steps that did not run names what
+              the button does, once for the whole run; "Resume" is for a stopped run */}
+          <Play />{t(r.status === 'waiting' ? 'runs.startNow' : r.steps_not_run > 0 ? 'runs.runRemaining' : 'runs.resume')}
         </Button>
       ) : null}
       {r.can_stop ? (
@@ -127,11 +128,11 @@ function Body({ r, crumbs }: { r: RunDetail; crumbs: Crumb[] }) {
           <RunStateChip status={r.status} steps={r.steps} />
           {/* the box's line while the run goes on or waits (its place in line, when it starts); once it ended with steps, the steps
               say what ran, so a "Done" never covers a step that did not run */}
-          <span className="text-meta">{showSummary ? r.summary : stepsLine(r.steps)}</span>
+          <span className="text-meta">{showSummary ? r.summary : stepsLine(r.steps, r.steps_not_run)}</span>
         </div>
         {ended && !showSummary && r.error ? <p className="text-meta text-warn">{r.error}</p> : null}
         {/* a run that ended otherwise keeps the box's line (why it stopped or failed) and adds what its steps did */}
-        {ended && showSummary && r.steps.length > 1 ? <p className="text-meta text-muted">{stepsLine(r.steps)}</p> : null}
+        {ended && showSummary && r.steps.length > 1 ? <p className="text-meta text-muted">{stepsLine(r.steps, r.steps_not_run)}</p> : null}
         <Blocker r={r} />
         {r.total > 0 && !ended ? (
           <div className="grid max-w-xl gap-1 text-meta">
@@ -149,7 +150,7 @@ function Body({ r, crumbs }: { r: RunDetail; crumbs: Crumb[] }) {
       {r.steps.length > 1 || r.steps.some((s) => s.note) ? (
         <Part id="run-steps" title={report ? t('runs.stepsCount', { count: r.steps.length }) : t('runs.steps')} fold={report}>
           <Card flush>
-            <RunSteps steps={r.steps} label={t('runs.stepsOf', { title: r.title })} />
+            <RunSteps steps={r.steps} engine={laneEngine(r.lane)} label={t('runs.stepsOf', { title: r.title })} />
           </Card>
         </Part>
       ) : null}

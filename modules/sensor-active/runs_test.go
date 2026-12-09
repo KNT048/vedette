@@ -426,6 +426,51 @@ func TestRunsTheQueueTakesTurnsWithThePass(t *testing.T) {
 	}
 }
 
+// A device queued while a pass its schedule started already runs, before the tick reads the queue, also takes its turn after the
+// pass's batch: the tick's first checks give it its turn, so neither the check nor the tick waits for the whole pass.
+func TestRunsADeviceQueuedBeforeTheTickTakesItsTurnWithThePass(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t, fakeOpts{}, func(e *env) {
+		e.inv.set(func(s *sa.Settings) { s.LANRanges = []string{"192.168.10.0/25"} })
+	})
+	held := &sweepHeld{heldProber: newHeld()}
+	e.withProber(held)
+	if _, err := comesDue(e); err != nil { // the sweep's schedule queues the pass; it starts without a tick
+		t.Fatal(err)
+	}
+	<-held.started // the pass's first batch is in nmap
+	e.inv.mu.Lock()
+	e.inv.assets["a-new"] = netip.MustParseAddr("192.168.10.40")
+	e.inv.mu.Unlock()
+	if err := e.svc.Enqueue(e.ctx(), "a-new", "discovered"); err != nil {
+		t.Fatal(err)
+	}
+	tick := make(chan error, 1)
+	go func() { tick <- e.svc.Tick(e.ctx()) }()
+	waitFor(t, "the tick to queue the device behind the running pass", func() bool {
+		return e.count(`SELECT count(*) FROM core_run WHERE kind = 'device_check' AND subject_id = 'a-new' AND status = 'queued'`) == 1
+	})
+	close(held.release)
+	if err := <-tick; err != nil {
+		t.Fatal(err)
+	}
+	if s := sweepRuns(e)[0]; s.Status != run.Done || s.Done != 126 {
+		t.Fatalf("the pass: %+v", s)
+	}
+	var order []string
+	for _, c := range held.calls() {
+		switch {
+		case slices.Contains(c, "-sn"):
+			order = append(order, "sweep "+targetsOf(c)[0])
+		case slices.Contains(c, "192.168.10.40"):
+			order = append(order, "check")
+		}
+	}
+	if i, j := slices.Index(order, "check"), slices.Index(order, "sweep 192.168.10.65"); i < 0 || j < 0 || i > j {
+		t.Fatalf("order %q: want the check between the two batches", order)
+	}
+}
+
 // In the next window a pass that waits goes on before the devices beyond the first checks' cap: a device takes its turn only after
 // a batch of the pass, so the pass is never held behind the whole queue.
 func TestRunsAWaitingPassGoesOnBeforeTheRestOfTheQueue(t *testing.T) {

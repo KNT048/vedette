@@ -40,7 +40,7 @@ describe('findings: the public addresses band', () => {
       renderApp('/findings')
       const b = await band()
       const toggle = within(b).getByRole('button', { name: new RegExp(TITLE) })
-      expect(toggle).toHaveTextContent('2 confirmed, 4 may be false alarms')
+      expect(toggle).toHaveTextContent('2 with strong evidence, 4 may be false alarms')
       expect(toggle).toHaveTextContent(/6/)
       expect(toggle).toHaveAttribute('aria-expanded', 'false')
       // the band sits above the list's toolbar, apart from By fix

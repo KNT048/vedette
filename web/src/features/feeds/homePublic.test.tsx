@@ -121,7 +121,7 @@ describe('home: the exploited vulnerabilities on the public addresses', () => {
     const posture = await screen.findByRole('region', { name: 'Your posture' })
     expect(posture.textContent).toContain(`Open findings${o.open.findings.toLocaleString('en-US')}`)
     expect(posture.textContent).toContain('Public addresses6exploited vulnerabilities')
-    expect(within(posture).getByText('2 confirmed, 4 may be false alarms')).toBeInTheDocument()
+    expect(within(posture).getByText('2 with strong evidence, 4 may be false alarms')).toBeInTheDocument()
     expect(within(posture).getByRole('link', { name: 'exploited vulnerabilities' })).toHaveAttribute('href', '/findings?tab=open&public=open')
     await expectNoA11yViolations()
   })

@@ -1485,7 +1485,7 @@
     "title": "Exploited vulnerabilities on your public addresses",
     "countWord_one": "vulnerability",
     "countWord_other": "vulnerabilities",
-    "split": "{{strong}} confirmed, {{weak}} may be false alarms",
+    "split": "{{strong}} with strong evidence, {{weak}} may be false alarms",
     "allSure_one": "Confirmed",
     "allSure_other": "All {{count}} confirmed",
     "noneSure_one": "Not confirmed: may be a false alarm",

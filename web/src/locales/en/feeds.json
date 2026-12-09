@@ -63,7 +63,7 @@
       "public": "Public addresses",
       "publicUnit_one": "exploited vulnerability",
       "publicUnit_other": "exploited vulnerabilities",
-      "publicSplit": "{{strong}} confirmed, {{weak}} may be false alarms",
+      "publicSplit": "{{strong}} with strong evidence, {{weak}} may be false alarms",
       "publicAllSure_one": "Confirmed",
       "publicAllSure_other": "All {{count}} confirmed",
       "publicNoneSure_one": "Not confirmed: may be a false alarm",

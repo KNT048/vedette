@@ -181,6 +181,8 @@
     .lt-main > [role='img'] { align-self: flex-start; margin-top: 2px; }
     .lt-title { white-space: normal; flex: 1 1 0; }
     .lt-note, .lt-fix .lt-note { flex-basis: 100%; min-width: 0; padding-left: 26px; }
+    /* a tagged fix wraps too: its note goes on its own line, never squeezing the title */
+    .lt-fix .lt-main:has(> .lt-tag) { flex-wrap: wrap; }
     .lt-lead { align-self: start; height: 20px; }
     .lt-cve .lt-lead { align-self: stretch; height: auto; }
     .lt-cve .lt-lead::after { top: 12px; }

@@ -22809,7 +22809,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 								switch method {
 								case "GET":
 									r.name = ScanningGetScanningOperation
-									r.summary = "Every scanning engine with its switch, state, memory cost, last and next run, the jobs running now, and the shared safety settings (scope, window, speed, exclusions, fragile types)"
+									r.summary = "Every scanning engine with its switch, state, memory cost, last and next run, the jobs running now, the shared safety settings (scope, window, speed, exclusions, fragile types) and the plan of the next scan window"
 									r.operationID = "scanning_get_scanning"
 									r.operationGroup = ""
 									r.pathPattern = "/scanning"
@@ -22911,7 +22911,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 										switch method {
 										case "GET":
 											r.name = ScanningGetScanningHistoryOperation
-											r.summary = "Every run of the LAN engines (discovery sweeps, device identifications, SNMP reads) and every stored scan of a public target, newest first, at most 200, with its outcome in words. The vulnerability checks keep their own list (GET /scans/runs). Answers whether or not the Vulnerability scans module is on"
+											r.summary = "Every run of the LAN engines (discovery sweeps, device identifications, SNMP reads) and every stored scan of a public target, newest first, at most 200, with its outcome in words. The vulnerability checks keep their own list (GET /scans/runs). Answers whether or not the Vulnerability scans module is on. With asset it also tells the device's check state now and the box's next checks of it (now, next_check_at, next_full_ports_at): the box's own times, null when it cannot tell"
 											r.operationID = "scanning_get_scanning_history"
 											r.operationGroup = ""
 											r.pathPattern = "/scanning/history"

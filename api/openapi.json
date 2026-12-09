@@ -103220,7 +103220,7 @@
     "/scanning": {
       "get": {
         "operationId": "scanning_get_scanning",
-        "summary": "Every scanning engine with its switch, state, memory cost, last and next run, the jobs running now, and the shared safety settings (scope, window, speed, exclusions, fragile types)",
+        "summary": "Every scanning engine with its switch, state, memory cost, last and next run, the jobs running now, the shared safety settings (scope, window, speed, exclusions, fragile types) and the plan of the next scan window",
         "tags": [
           "scanning"
         ],
@@ -103879,13 +103879,115 @@
                         "reserved_mb"
                       ],
                       "additionalProperties": false
+                    },
+                    "plan": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "window_from_at": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                              "description": "The next scan window's opening, or the one that is open now (an absolute time, in the organization's zone when read); on a day without a window, the next window"
+                            },
+                            "window_to_at": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            },
+                            "items": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "step": {
+                                    "type": "string",
+                                    "enum": [
+                                      "first",
+                                      "snmp",
+                                      "sweep",
+                                      "checks",
+                                      "weekly_full",
+                                      "vuln",
+                                      "external"
+                                    ],
+                                    "description": "first: the first checks of devices no check ever reached (up to 25 a window, before the sweep); snmp: the round of SNMP reads; sweep: the network sweep (the pass that is going on, or the one its schedule starts in this window); checks: the device checks the queue holds and the scans devices are owed; weekly_full: the weekly scan of every port, as many devices as fit the window; vuln: the safe vulnerability checks of the LAN devices; external: the scans of the public targets the box scans by itself"
+                                  },
+                                  "devices": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991,
+                                    "description": "How many devices (a sweep: addresses; external: targets) the step will cover in this window"
+                                  },
+                                  "est_start_at": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "format": "date-time",
+                                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ],
+                                    "description": "When the step is expected to start, from the window's open and the estimates of the steps before it; null when a step before it cannot tell how long it takes"
+                                  },
+                                  "est_minutes": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ],
+                                    "description": "How long the step is expected to take, from what this box's own recent runs of it took or the rate it scans at; null when the box has no estimate (never a guess)"
+                                  },
+                                  "gives_way": {
+                                    "type": "boolean",
+                                    "description": "True when a person's scan started during the step takes the scanner first and the step goes on after it (background work); false when the person's scan does not touch it"
+                                  }
+                                },
+                                "required": [
+                                  "step",
+                                  "devices",
+                                  "est_start_at",
+                                  "est_minutes",
+                                  "gives_way"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "description": "What the box will do in the window, in order; a step with nothing to do in it is left out. These are the box's own estimates: a time it cannot tell is null, and the page never estimates one"
+                            },
+                            "overruns": {
+                              "type": "boolean",
+                              "description": "True when a step's estimate (start and minutes both known) ends after the window does: what is left goes on in the next window"
+                            }
+                          },
+                          "required": [
+                            "window_from_at",
+                            "window_to_at",
+                            "items",
+                            "overruns"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "What the next scan window will run, from the box's own estimates (ScanPlan); null when no window is set"
                     }
                   },
                   "required": [
                     "safety",
                     "engines",
                     "running",
-                    "box"
+                    "box",
+                    "plan"
                   ],
                   "additionalProperties": false
                 }
@@ -104611,13 +104713,115 @@
                         "reserved_mb"
                       ],
                       "additionalProperties": false
+                    },
+                    "plan": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "window_from_at": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                              "description": "The next scan window's opening, or the one that is open now (an absolute time, in the organization's zone when read); on a day without a window, the next window"
+                            },
+                            "window_to_at": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            },
+                            "items": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "step": {
+                                    "type": "string",
+                                    "enum": [
+                                      "first",
+                                      "snmp",
+                                      "sweep",
+                                      "checks",
+                                      "weekly_full",
+                                      "vuln",
+                                      "external"
+                                    ],
+                                    "description": "first: the first checks of devices no check ever reached (up to 25 a window, before the sweep); snmp: the round of SNMP reads; sweep: the network sweep (the pass that is going on, or the one its schedule starts in this window); checks: the device checks the queue holds and the scans devices are owed; weekly_full: the weekly scan of every port, as many devices as fit the window; vuln: the safe vulnerability checks of the LAN devices; external: the scans of the public targets the box scans by itself"
+                                  },
+                                  "devices": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991,
+                                    "description": "How many devices (a sweep: addresses; external: targets) the step will cover in this window"
+                                  },
+                                  "est_start_at": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "format": "date-time",
+                                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ],
+                                    "description": "When the step is expected to start, from the window's open and the estimates of the steps before it; null when a step before it cannot tell how long it takes"
+                                  },
+                                  "est_minutes": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ],
+                                    "description": "How long the step is expected to take, from what this box's own recent runs of it took or the rate it scans at; null when the box has no estimate (never a guess)"
+                                  },
+                                  "gives_way": {
+                                    "type": "boolean",
+                                    "description": "True when a person's scan started during the step takes the scanner first and the step goes on after it (background work); false when the person's scan does not touch it"
+                                  }
+                                },
+                                "required": [
+                                  "step",
+                                  "devices",
+                                  "est_start_at",
+                                  "est_minutes",
+                                  "gives_way"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "description": "What the box will do in the window, in order; a step with nothing to do in it is left out. These are the box's own estimates: a time it cannot tell is null, and the page never estimates one"
+                            },
+                            "overruns": {
+                              "type": "boolean",
+                              "description": "True when a step's estimate (start and minutes both known) ends after the window does: what is left goes on in the next window"
+                            }
+                          },
+                          "required": [
+                            "window_from_at",
+                            "window_to_at",
+                            "items",
+                            "overruns"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "What the next scan window will run, from the box's own estimates (ScanPlan); null when no window is set"
                     }
                   },
                   "required": [
                     "safety",
                     "engines",
                     "running",
-                    "box"
+                    "box",
+                    "plan"
                   ],
                   "additionalProperties": false
                 }
@@ -104900,7 +105104,7 @@
     "/scanning/history": {
       "get": {
         "operationId": "scanning_get_scanning_history",
-        "summary": "Every run of the LAN engines (discovery sweeps, device identifications, SNMP reads) and every stored scan of a public target, newest first, at most 200, with its outcome in words. The vulnerability checks keep their own list (GET /scans/runs). Answers whether or not the Vulnerability scans module is on",
+        "summary": "Every run of the LAN engines (discovery sweeps, device identifications, SNMP reads) and every stored scan of a public target, newest first, at most 200, with its outcome in words. The vulnerability checks keep their own list (GET /scans/runs). Answers whether or not the Vulnerability scans module is on. With asset it also tells the device's check state now and the box's next checks of it (now, next_check_at, next_full_ports_at): the box's own times, null when it cannot tell",
         "tags": [
           "scanning"
         ],
@@ -105032,10 +105236,90 @@
                         ],
                         "additionalProperties": false
                       }
+                    },
+                    "now": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "run_id": {
+                              "type": "string",
+                              "description": "The device check (a run of core/run: GET /runs/{id})"
+                            },
+                            "state": {
+                              "type": "string",
+                              "enum": [
+                                "running",
+                                "waiting"
+                              ],
+                              "description": "running: the scanner is checking it now; waiting: the check is queued for the scanner, or waits for its turn in the scan window"
+                            },
+                            "ahead": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991,
+                              "description": "How many runs the box takes before it: 0 while running; waiting: the runs queued before it in its lane (those that wait for the window: the checks that were queued before it)"
+                            },
+                            "eta_at": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "When the box expects this check to end (running: from what is left of it; waiting: when it starts plus how long a check of this device takes); null when it cannot tell"
+                            }
+                          },
+                          "required": [
+                            "run_id",
+                            "state",
+                            "ahead",
+                            "eta_at"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "With asset: the live check of that device (running, or queued or waiting), null when there is none and without asset"
+                    },
+                    "next_check_at": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "With asset: when the box will next check the device by itself (its first check, a scan it is owed, or its weekly scan of every port, whichever is first, moved into the scan window); null when it cannot tell or the box never checks it again by itself (a fragile, unclassified or never-scan device after its gentle scan, scanning off, the device out of scope)"
+                    },
+                    "next_full_ports_at": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "With asset: when the box will next scan every port of the device (the weekly scan, a week after the last one, moved into the scan window); null when the device never gets it (fragile, unclassified, never-scan, no network scan) or scanning is off"
                     }
                   },
                   "required": [
-                    "items"
+                    "items",
+                    "now",
+                    "next_check_at",
+                    "next_full_ports_at"
                   ],
                   "additionalProperties": false
                 }

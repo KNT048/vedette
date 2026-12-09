@@ -221,7 +221,9 @@ function LineGroup({ l, open, onToggle, openId, onOpen, onConfirm }: { l: Line; 
 }
 
 /** One device: its summary row (name, kind, address, the bar of its states, Check with AI, Confirm N answers) opening onto its lines. */
-function DeviceGroup({ d, isOpen, toggle, openId, onOpen, onConfirm }: { d: Device; isOpen: (k: string) => boolean; toggle: (k: string) => void; openId: string; onOpen: (it: Item) => void; onConfirm: (rows: PossibleRow[]) => void }) {
+function DeviceGroup({ d, picked, isOpen, toggle, openId, onOpen, onConfirm, onSeeAnswers }: { d: Device; picked: ReviewState; isOpen: (k: string) => boolean; toggle: (k: string) => void; openId: string; onOpen: (it: Item) => void; onConfirm: (rows: PossibleRow[]) => void
+  /** Shows the device's AI answers: the filter on them, the device open. */
+  onSeeAnswers: () => void }) {
   const { t } = useTranslation('findings')
   const roles = useRoles()
   const answers = d.all.filter((i) => i.state === 'confirm').map((i) => i.r)
@@ -234,7 +236,10 @@ function DeviceGroup({ d, isOpen, toggle, openId, onOpen, onConfirm }: { d: Devi
       aside={<StateBar items={d.all} />}
       actions={<>
         <CheckWithAiButton device={d.device.id} count={checkable} />
-        {answers.length ? <Button size="sm" variant="primary" disabled={!roles.operator} title={roles.needOperator} onClick={() => onConfirm(answers)}>{t('nr.confirmN', { count: answers.length })}</Button> : null}
+        {/* an action applies to the rows it sits over: the answers are accepted where they are shown; under another state the button
+            only leads to them, so nothing is accepted unseen */}
+        {answers.length && picked === 'confirm' ? <Button size="sm" variant="primary" disabled={!roles.operator} title={roles.needOperator} onClick={() => onConfirm(answers)}>{t('nr.confirmN', { count: answers.length })}</Button>
+          : answers.length ? <Button size="sm" onClick={onSeeAnswers}>{t('nr.seeAnswers', { count: answers.length })}</Button> : null}
       </>}
       open={isOpen(key)} onToggle={() => toggle(key)} toggleLabel={t('possible.toggleDevice', { device: d.device.name })}>
       {d.lines.map((l) => <LineGroup key={l.key} l={l} open={isOpen(l.key)} onToggle={() => toggle(l.key)} openId={openId} onOpen={onOpen} onConfirm={(r) => onConfirm([r])} />)}
@@ -292,7 +297,14 @@ export function NeedsReview({ show, onShow, device = '' }: { show: string | null
             {picked === 'confirm' && review.isPending ? <ListSkeleton /> : devices.length ? (
               <ListTable label={t(`nr.state.${picked}`)} devices={false}>
                 <ListHead first={t('open.colDevice')} devices="" count={t('open.colCount')} />
-                {devices.map((d) => <DeviceGroup key={d.device.id} d={d} isOpen={(k) => open.has(k)} toggle={toggle} openId={detail ? rowKey(detail.r) : ''} onOpen={setDetail} onConfirm={setConfirming} />)}
+                {devices.map((d) => <DeviceGroup key={d.device.id} d={d} picked={picked} isOpen={(k) => open.has(k)} toggle={toggle} openId={detail ? rowKey(detail.r) : ''} onOpen={setDetail} onConfirm={setConfirming}
+                  onSeeAnswers={() => {
+                    // the device and its lines open on the suggestions, so they are in view at once
+                    const rows = d.all.filter((i) => i.state === 'confirm').map((i) => i.r)
+                    setSearch('')
+                    setOpen((o) => new Set([...o, `device:${d.device.id}`, ...linesOf(rows).map((l) => `line:${l.key}`)]))
+                    onShow('confirm')
+                  }} />)}
               </ListTable>
             ) : needle ? <EmptyState icon={Search} title={t('open.noMatch')} action={<Button size="sm" onClick={() => setSearch('')}>{t('open.clear')}</Button>} />
               : <EmptyState icon={Inbox} title={t(all.length ? `nr.empty.${picked}` : 'nr.empty.all')} />}

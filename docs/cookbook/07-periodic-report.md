@@ -15,9 +15,9 @@
 
    ![The Report tab](images/07-report.webp)
 
-   ① whether it is sent automatically ② Print / Save PDF ③ Send now ④ Do these first
+   ① whether it is sent automatically (Set up sending opens the schedule) ② Print / Save PDF ③ Send now ④ Do these first
 
-2. **Choose the content:** tab **Settings**. Set the report title, the period (last 7 days, last 30 days or the last calendar month), how open findings are grouped (by device or by CVE), the sections and the recipients (up to 20). Press **Save**.
+2. **Choose the content:** tab **Settings**. Set the report title, the period (last 7 days, last 30 days or the last calendar month), the sections, what the figures count (devices not added, findings closed as not relevant, charts) and the recipients (up to 20). Press **Save**.
 
    ![The report settings](images/07-report-settings.webp)
 

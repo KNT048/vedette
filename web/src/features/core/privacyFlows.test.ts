@@ -39,7 +39,7 @@ describe('Settings → Privacy flows match PRIVACY.md', () => {
   it('flow 9: ownership is checked once when the scan starts, and the name check is not Greenbone\'s', () => {
     expect(plain(rows.get(9)![2]!)).toContain('The scan itself goes only to your own verified targets, checked once when the scan starts (their proof passed within the last 90 days)')
     expect(flows['9']!.what).toContain('The scan itself goes only to your own verified targets, checked once when the scan starts (proven within the last 90 days)')
-    expect(flows['9']!.what).toMatch(/one probe-log row for the run written before it starts\. For the names of your domain, one web-page check by name on ports 80 and 443\./)
+    expect(flows['9']!.what).toMatch(/one request-log row for the run written before it starts\. For the names of your domain, one web-page check by name on ports 80 and 443\./)
   })
   it('flow 9: the DNS lookups of a domain scan go through the box\'s resolver, the same words in both (exposure INV-27)', () => {
     const sentence = "through this box's own DNS resolver (and from it the domain's DNS provider), the box looks up the A, AAAA and CNAME records"
@@ -102,7 +102,7 @@ describe('Settings → Privacy flows match PRIVACY.md', () => {
     expect(note.bodyInfo).toBe(plain(md!))
     expect(note.bodyInfo).toContain('only the domain: the name and the address are cut on the device')
     expect(note.bodyInfo).toContain('sends none of it anywhere, with one exception')
-    expect(note.bodyInfo).toContain('your own AI profile when it identifies software')
+    expect(note.bodyInfo).toContain('your own AI model when it identifies software')
   })
   it('PRIVACY.md has container-only rows only for the flows the page swaps', () => expect([...containerRows.keys()]).toEqual([6, 10]))
   it.each([...rows.keys()])('flow %i names every host of its "Where to" cell', (id) => {

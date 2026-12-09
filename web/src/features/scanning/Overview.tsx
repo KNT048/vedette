@@ -7,16 +7,18 @@ import { Section } from '@/components/common/PageHeader'
 import { QueryState } from '@/components/common/States'
 import { Tag, type TagTone } from '@/components/common/Tag'
 import { TextLink } from '@/components/common/TextLink'
-import { fmtAgo, fmtDateTime, fmtWhen } from '@/lib/format'
+import { dayOf, fmtAgo, fmtDateTime, fmtTime, fmtWeekdayDay, fmtWhen } from '@/lib/format'
+import { useNow } from '@/lib/useNow'
 import { useCan } from '@/lib/session'
 import { cn } from '@/lib/utils'
+import { span } from './ScannersNow'
 import { runMoves, useRunList, useScopeCost } from './api'
 import { SetupFix } from './EnginesTab'
 import { ScopeButton } from './Fixes'
 import { runHref, runsHref } from './places'
 import { ScannersNow } from './ScannersNow'
 import { RunStateChip, useKindLabel, useStartedBy } from './RunParts'
-import type { Engine, EngineId, Scanning } from './types'
+import type { Engine, EngineId, PlanItem, Scanning } from './types'
 
 // The first tab of Scans: what needs the admin, what runs now, what the scan window runs and in what order, and the
 // last runs. The order is the box's (sensor-active INV-27/INV-29 and the schedules of scan and exposure): inside each window the
@@ -91,8 +93,27 @@ function NeedsYou({ d }: { d: Scanning }) {
   )
 }
 
+const UNIT = { sweep: 'addresses', external: 'targets' } as const
+
+/** What the box says of a step tonight: "≈ 22:05 · about 30 min · 28 devices". A part it cannot tell (null) is left out. */
+function PlanLine({ item }: { item: PlanItem }) {
+  const { t } = useTranslation('scanning')
+  const parts: ReactNode[] = []
+  if (item.est_start_at) parts.push(<span key="at" title={fmtDateTime(item.est_start_at)}>{t('overview.plan.at', { time: fmtTime(item.est_start_at) })}</span>)
+  if (item.est_minutes !== null) parts.push(<span key="min">{t('overview.plan.minutes', { d: span(t, item.est_minutes) })}</span>)
+  parts.push(<span key="n">{t(`overview.plan.${UNIT[item.step as keyof typeof UNIT] ?? 'devices'}`, { count: item.devices })}</span>)
+  return (
+    <p className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-meta tabular-nums text-ink">
+      {parts.flatMap((x, i) => (i ? [<span key={`s${i}`} aria-hidden className="text-faint">·</span>, x] : [x]))}
+      {item.gives_way ? <Tag tone="neutral">{t('overview.plan.givesWay')}</Tag> : null}
+    </p>
+  )
+}
+
 /** One step of the window, numbered in the order the box runs it. */
-function Step({ n, title, what, e, last = true, next }: { n: number; title: string; what: string; e?: Engine; last?: boolean; next?: string | null }) {
+function Step({ n, title, what, e, last = true, next, plan, extra }: { n: number; title: string; what: string; e?: Engine; last?: boolean; next?: string | null
+  /** The box's plan for tonight: undefined when no window is set (the card stays as it was), null when the step has nothing to do. */
+  plan?: PlanItem | null; extra?: PlanItem | null }) {
   const { t } = useTranslation('scanning')
   const off = !!e && !e.enabled
   const lr = e?.enabled && last ? e.last_run : null
@@ -108,6 +129,14 @@ function Step({ n, title, what, e, last = true, next }: { n: number; title: stri
           {e ? <span className="text-meta text-faint">{t(`engines.${e.id}.name`)}</span> : null}
         </div>
         <p className="text-meta text-muted">{what}</p>
+        {plan ? <PlanLine item={plan} /> : null}
+        {extra ? (
+          <p className="flex flex-wrap items-center gap-x-1.5 text-meta tabular-nums text-ink">
+            <span>{t('overview.plan.weekly', { count: extra.devices })}{extra.est_minutes !== null ? `, ${t('overview.plan.minutes', { d: span(t, extra.est_minutes) })}` : ''}</span>
+            {extra.gives_way ? <Tag tone="neutral">{t('overview.plan.givesWay')}</Tag> : null}
+          </p>
+        ) : null}
+        {plan === null && !extra ? <p className="text-meta text-muted">{t('overview.plan.nothing')}</p> : null}
         {lr || next ? (
           <p className="flex flex-wrap gap-x-4 gap-y-0.5 text-meta text-faint">
             {lr ? <span title={fmtDateTime(lr.at)}>{t(`overview.last.${lr.outcome}`, { when: fmtAgo(lr.at) })}: {lr.text}</span> : null}
@@ -130,25 +159,48 @@ function WindowOrder({ d }: { d: Scanning }) {
   const ext = [e('zap'), e('openvas')].filter((x): x is Engine => !!x)
   // the public scans have two engines: the step reads as on while either is, and names both
   const extOn = ext.find((x) => x.enabled) ?? ext[0]
+  // the box's plan for the next window: a step it leaves out has nothing to do; with no plan (no window set) the card is as it was
+  const plan = d.plan
+  const item = (k: PlanItem['step']) => (plan ? plan.items.find((i) => i.step === k) ?? null : undefined)
+  const checks = item('checks')
+  const weekly = item('weekly_full') ?? null
+  const now = useNow()
+  const nextDay = plan && dayOf(plan.window_from_at) !== dayOf(new Date(now).toISOString())
+  // the safe checks' own schedule: with a plan, a run inside the planned window is already told by the plan (its time, or that it has
+  // nothing to do), so only a later one is named
+  const nuclei = e('nuclei')
+  const vulnAt = nuclei?.enabled ? nuclei.next_run_at : null
+  const vulnNext = vulnAt && plan && Date.parse(vulnAt) < Date.parse(plan.window_to_at) ? null : vulnAt
   return (
     <Section id="window-order" title={t('overview.orderTitle')} description={t('overview.orderDescription')}
       actions={admin ? <TextLink to="/scans?tab=policy#window" className="text-meta">{t('overview.changeWindow')}</TextLink> : null}>
       <Card flush>
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 rounded-t-lg border-b border-rule bg-subtle px-4 py-2.5 sm:px-5">
+          {plan && nextDay ? (
+            <p className="text-sm text-ink">
+              <span className="font-semibold">{t('overview.plan.nextWindow')}</span>
+              <span className="mx-1.5 text-faint">·</span>
+              <span className="tabular-nums">{fmtWeekdayDay(plan.window_from_at)}, {fmtTime(plan.window_from_at)} → {fmtTime(plan.window_to_at)}</span>
+              <span className="ml-1.5 text-meta text-faint">{w.time_zone}</span>
+            </p>
+          ) : (
           <p className="text-sm text-ink">
             <span className="font-semibold">{days(w.days)}</span>
             <span className="mx-1.5 text-faint">·</span>
             <span className="tabular-nums">{w.from} → {w.to}</span>
             <span className="ml-1.5 text-meta text-faint">{w.time_zone}</span>
           </p>
+          )}
         </div>
+        {plan ? <p className="border-b border-rule px-4 py-2 text-meta text-muted sm:px-5">{t('overview.plan.rule')}</p> : null}
+        {plan?.overruns ? <p role="status" className="border-b border-rule px-4 py-2 text-meta text-warn sm:px-5">{t('overview.plan.overruns')}</p> : null}
         <ol aria-label={t('overview.orderTitle')} className="divide-y divide-rule">
-          <Step n={1} title={t('overview.step.first')} what={t('overview.step.firstWhat')} e={e('nmap-versions')} last={false} />
-          <Step n={2} title={t('overview.step.snmp')} what={t('overview.step.snmpWhat')} e={e('snmp')} />
-          <Step n={3} title={t('overview.step.sweep')} what={t('overview.step.sweepWhat')} e={disc} />
-          <Step n={4} title={t('overview.step.checks')} what={t('overview.step.checksWhat')} e={e('nmap-versions')} />
-          <Step n={5} title={t('overview.step.vuln')} what={t('overview.step.vulnWhat')} e={e('nuclei')} next={e('nuclei')?.enabled ? e('nuclei')?.next_run_at : null} />
-          <Step n={6} title={t('overview.step.external')} what={t('overview.step.externalWhat')} e={extOn} last={false} />
+          <Step n={1} title={t('overview.step.first')} what={t('overview.step.firstWhat')} e={e('nmap-versions')} last={false} plan={item('first')} />
+          <Step n={2} title={t('overview.step.snmp')} what={t('overview.step.snmpWhat')} e={e('snmp')} plan={item('snmp')} />
+          <Step n={3} title={t('overview.step.sweep')} what={t('overview.step.sweepWhat')} e={disc} plan={item('sweep')} />
+          <Step n={4} title={t('overview.step.checks')} what={t('overview.step.checksWhat')} e={e('nmap-versions')} plan={plan && !checks && weekly ? undefined : checks} extra={weekly} />
+          <Step n={5} title={t('overview.step.vuln')} what={t('overview.step.vulnWhat')} e={e('nuclei')} next={vulnNext} plan={item('vuln')} />
+          <Step n={6} title={t('overview.step.external')} what={t('overview.step.externalWhat')} e={extOn} last={false} plan={item('external')} />
         </ol>
         <div className="grid gap-1.5 rounded-b-lg border-t border-rule bg-subtle px-4 py-3 text-meta text-muted sm:px-5">
           <p><span className="font-medium text-ink">{t('overview.anyTime')}</span> {t('overview.anyTimeWhat')}</p>

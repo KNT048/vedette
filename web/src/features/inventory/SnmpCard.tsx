@@ -17,6 +17,8 @@ import { fmtDateTime, fmtRelative } from '@/lib/format'
 import { useModuleEnabled } from '@/lib/modules'
 import { useCan } from '@/lib/session'
 import { cn } from '@/lib/utils'
+import { useForecast } from '@/features/scanning/api'
+import { ForecastLine, isRefused } from '@/features/scanning/ForecastLine'
 import { ScopeButton } from '@/features/scanning/Fixes'
 import { useDeviceAction, useDeviceSnmp, useDeviceSnmpActions, useDeviceSources, useDismissSnmpNotices, useSnmp } from './api'
 import { errMsg } from './kinds'
@@ -85,14 +87,19 @@ export function useSnmpSource(d: DeviceDetail, enabled: boolean) {
   }
   // the routes answer 404 module_off while active discovery is off (the module list may lag a moment): no SNMP row content then
   const off = q.error instanceof ApiError && q.error.status === 404
-  return { q, list, act, editing, setEditing, removing, setRemoving, checking, setChecking, checked, setChecked, check, name, off }
+  // what the box says a Check now would do (GET /runs/forecast); asked only for a device whose SNMP is set up, the one a Check now exists for
+  const forecast = useForecast('snmp_read', id, enabled && !off && !!q.data && q.data.state !== 'not_set_up').data
+  const refused = isRefused(forecast)
+  return { forecast, refused, q, list, act, editing, setEditing, removing, setRemoving, checking, setChecking, checked, setChecked, check, name, off }
 }
 export type SnmpSource = ReturnType<typeof useSnmpSource>
 
 /** Why SNMP sends nothing to the device now, under its row, with the fix where it can be made (moved, secret lost, switched off…). */
 export function SnmpBlockedLine({ d, src }: { d: DeviceDetail; src: SnmpSource }) {
   const s = src.q.data
-  if (src.off || !s?.blocked) return null
+  if (src.off) return null
+  // the device's own reason comes with its fix (Edit, the scope); the box's forecast speaks only when that has nothing to say
+  if (!s?.blocked) return <ForecastLine forecast={src.forecast} id="snmp-forecast" className="px-3" />
   return <Blocked d={d} s={s} onEdit={() => src.setEditing(true)} />
 }
 
@@ -125,7 +132,7 @@ export function SnmpDialogs({ d, src }: { d: DeviceDetail; src: SnmpSource }) {
                 <Button onClick={() => { src.setChecking(false); src.setRemoving(true) }}><Trash2 />{t('deviceSnmp.remove')}</Button>
               </span>
             ) : null}
-            <Button busy={act.check.isPending} busyLabel={t('common:busy.checking')} onClick={src.check}>{t('deviceSnmp.check.again')}</Button>
+            <Button disabled={src.refused} busy={act.check.isPending} busyLabel={t('common:busy.checking')} onClick={src.check}>{t('deviceSnmp.check.again')}</Button>
             <DialogClose asChild><Button variant="primary">{t('common:close')}</Button></DialogClose>
           </DialogFooter>
         </DialogContent>

@@ -118,10 +118,10 @@
     "backup": {
       "name": "Backups",
       "failed": "The last scheduled backup failed",
-      "none": "No backup yet",
+      "none": "No scheduled backup yet",
       "noneDetail": "Download one, or wait for the scheduled backup.",
-      "old": "Last backup {{ago}}",
-      "last": "Last backup {{ago}}"
+      "old": "Last scheduled backup {{ago}}",
+      "last": "Last scheduled backup {{ago}}"
     },
     "feeds": {
       "name": "Threat data",

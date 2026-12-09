@@ -14,7 +14,7 @@ const row = async (id: string) => {
 describe('system health rows from the box status', () => {
   it('a viewer sees the backup, matching and disk rows', async () => {
     renderApp('/settings/system', { role: 'viewer' })
-    expect((await row('backup')).textContent).toMatch(/Last backup/)
+    expect((await row('backup')).textContent).toMatch(/Last scheduled backup/)
     expect((await row('match')).textContent).toMatch(/Matched/)
     expect((await row('disk')).textContent).toMatch(/free of/)
   })

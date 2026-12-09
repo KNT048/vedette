@@ -147,7 +147,7 @@ describe('core: initial setup', () => {
     await u.click(screen.getByRole('button', { name: 'Finish setup' }))
     await u.click(await screen.findByRole('button', { name: 'Skip for now' })) // the optional last step
     await u.click(await screen.findByRole('button', { name: /^Go in now/ })) // Load data: the first load goes on in the background
-    expect(await screen.findByRole('heading', { level: 1, name: /^Today/ })).toBeInTheDocument()
+    await screen.findByRole('heading', { level: 1, name: /^Today/ }) // Home is shown (its loading heading is replaced once its data arrives, so the element itself is not kept)
     expect(orgStore.get().setup_complete).toBe(true)
     expect(orgStore.get().name).toBe('ABC Company')
     expect(orgStore.get().timezone).toBe('Asia/Ho_Chi_Minh')
@@ -195,7 +195,7 @@ describe('core: initial setup', () => {
     await u.click(await screen.findByRole('button', { name: 'Finish setup' }))
     await u.click(await screen.findByRole('button', { name: 'Skip for now' })) // the optional last step
     await u.click(await screen.findByRole('button', { name: /^Go in now/ })) // Load data: the first load goes on in the background
-    expect(await screen.findByRole('heading', { level: 1, name: /^Today/ })).toBeInTheDocument()
+    await screen.findByRole('heading', { level: 1, name: /^Today/ }) // Home is shown (its loading heading is replaced once its data arrives, so the element itself is not kept)
     expect(orgStore.get().setup_complete).toBe(true)
     // A new box has no device yet: Home's first-run card holds the reminder as its "Get alerts" step (#825), linked to the channel list.
     const card = await screen.findByRole('region', { name: 'Get started' })
@@ -238,7 +238,7 @@ describe('core: initial setup', () => {
     await u.click(await screen.findByRole('button', { name: 'Finish setup' }))
     await u.click(await screen.findByRole('button', { name: 'Skip for now' })) // the optional last step
     await u.click(await screen.findByRole('button', { name: /^Go in now/ })) // Load data: the first load goes on in the background
-    expect(await screen.findByRole('heading', { level: 1, name: /^Today/ })).toBeInTheDocument()
+    await screen.findByRole('heading', { level: 1, name: /^Today/ }) // Home is shown (its loading heading is replaced once its data arrives, so the element itself is not kept)
     expect(orgStore.get().setup_complete).toBe(true)
   })
 
@@ -273,7 +273,7 @@ describe('core: initial setup', () => {
     // something was added: the way on is Continue, not Skip
     await u.click(screen.getByRole('button', { name: 'Continue' }))
     await u.click(await screen.findByRole('button', { name: /^Go in now/ })) // Load data
-    expect(await screen.findByRole('heading', { level: 1, name: /^Today/ })).toBeInTheDocument()
+    await screen.findByRole('heading', { level: 1, name: /^Today/ }) // Home is shown (its loading heading is replaced once its data arrives, so the element itself is not kept)
   })
 
   /** Through the first four steps to Finish setup, with the default bundle. */
@@ -312,7 +312,7 @@ describe('core: initial setup', () => {
     expect(await screen.findByRole('heading', { level: 2, name: 'Load the vulnerability data' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { level: 2, name: 'Connect what you already have' })).toBeNull()
     await u.click(screen.getByRole('button', { name: /^Go in now/ }))
-    expect(await screen.findByRole('heading', { level: 1, name: /^Today/ })).toBeInTheDocument()
+    await screen.findByRole('heading', { level: 1, name: /^Today/ }) // Home is shown (its loading heading is replaced once its data arrives, so the element itself is not kept)
     expect(orgStore.get().setup_complete).toBe(true)
   })
 
@@ -346,7 +346,7 @@ describe('core: initial setup', () => {
       await u.click(screen.getByRole('button', { name: 'Finish setup' }))
       await u.click(await screen.findByRole('button', { name: 'Skip for now' })) // the optional last step
       await u.click(await screen.findByRole('button', { name: /^Go in now/ })) // Load data: the first load goes on in the background
-      expect(await screen.findByRole('heading', { level: 1, name: /^Today/ })).toBeInTheDocument()
+      await screen.findByRole('heading', { level: 1, name: /^Today/ }) // Home is shown (its loading heading is replaced once its data arrives, so the element itself is not kept)
       expect(posts).toBe(1)
     } finally { server.events.removeListener('request:start', seen) }
   })
@@ -424,7 +424,7 @@ describe('core: initial setup', () => {
     renderApp('/setup', { role: null, setupComplete: false })
     await acceptTerms(u)
     await u.click(await screen.findByRole('button', { name: 'Use sample data' }))
-    expect(await screen.findByRole('heading', { level: 1, name: /^Today/ })).toBeInTheDocument()
+    await screen.findByRole('heading', { level: 1, name: /^Today/ }) // Home is shown (its loading heading is replaced once its data arrives, so the element itself is not kept)
     expect(orgStore.get().setup_complete).toBe(true)
     expect(usersStore.get().find((x) => x.id === sessionStore.get().userId)?.email).toBe('admin@acme.example')
   })
@@ -1022,7 +1022,7 @@ describe('core: two-step sign-in', () => {
     await u.clear(code)
     await u.type(code, await totpAt(st.secret, Date.now()))
     await u.click(screen.getByRole('button', { name: 'Verify' }))
-    expect(await screen.findByRole('heading', { level: 1, name: /^Today/ })).toBeInTheDocument()
+    await screen.findByRole('heading', { level: 1, name: /^Today/ }) // Home is shown (its loading heading is replaced once its data arrives, so the element itself is not kept)
     expect(sessionStore.get().userId).toBe('u-admin')
   })
 
@@ -2161,7 +2161,7 @@ describe('core: two-step sign-in, email code method', () => {
     await waitFor(() => expect(screen.getByTestId('preview-code')).toHaveTextContent(fresh))
     await u.type(screen.getByLabelText('6-digit code'), fresh)
     await u.click(screen.getByRole('button', { name: 'Verify' }))
-    expect(await screen.findByRole('heading', { level: 1, name: /^Today/ })).toBeInTheDocument()
+    await screen.findByRole('heading', { level: 1, name: /^Today/ }) // Home is shown (its loading heading is replaced once its data arrives, so the element itself is not kept)
     expect(sessionStore.get().userId).toBe('u-op')
     // single use: the same code does nothing the second time
     sessionStore.set({ userId: null })

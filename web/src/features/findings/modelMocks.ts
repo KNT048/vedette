@@ -319,7 +319,7 @@ function handledList(p: URLSearchParams): HandledList {
 }
 
 /** The evidence behind the exploited open findings: how many, which sources name them (once per finding), and the newest reason. */
-function exploitedEvidence(open: FindingRecord[]): NonNullable<Overview['exploited']> {
+function exploitedEvidence(open: ReturnType<typeof openRows>): NonNullable<Overview['exploited']> {
   const hits = open.filter((r) => r.layer <= 2)
   const counts = new Map<string, number>()
   let newest: NonNullable<Overview['exploited']>['newest'] = null

@@ -68,15 +68,11 @@ function NeedsYou({ d }: { d: Scanning }) {
       title: t('overview.todo.nights', { count: cost.windows }), why: t('overview.todo.nightsWhy', { addresses: cost.addresses.toLocaleString('en-US') }),
       fix: <TextLink to="/scans?tab=policy#speed">{t('overview.todo.nightsFix')}</TextLink> })
   }
-  if (d.box.memory_mb && d.box.reserved_mb > d.box.memory_mb) {
-    todos.push({ key: 'memory', tone: 'neutral', tag: t('overview.todo.check'), title: t('box.overTitle'), why: null,
-      fix: <TextLink to="/scans?tab=engines">{t('overview.todo.memoryFix')}</TextLink> })
-  }
   if (s.fragile.devices > 0) {
     todos.push({ key: 'fragile', tone: 'neutral', tag: t('overview.todo.check'), title: t('overview.todo.fragile', { count: s.fragile.devices }), why: t('overview.todo.fragileWhy'),
       fix: <TextLink to="/devices?show=fragile">{t('overview.todo.fragileFix')}</TextLink> })
   }
-  const isReview = (x: Todo) => x.key === 'fragile' || x.key === 'memory'
+  const isReview = (x: Todo) => x.key === 'fragile'
   const work = todos.filter((x) => !isReview(x))
   const review = todos.filter(isReview)
   const rows = (list: Todo[], label: string) => (

@@ -489,7 +489,9 @@ func TestUpdateApplyPullsEveryServiceSwitchesCoreFirstThenTheOthers(t *testing.T
 	e, fh := newRunEnv(t, lockstep("1.3.0", "1.2.0"), "1.3.0", true)
 	r := e.admin.post("/core/updates/apply", map[string]any{"component": "software"})
 	wantOK(t, r, 200)
-	if run := runOf(t, r); run["status"] != "running" || run["action"] != "update" || run["from"] != "1.3.0" || run["to"] != "1.4.0" || steps(run) != "download,restart,start" {
+	// The answer is the updates state when it is read (contract: UpdatesState): the fake host can finish the whole run before
+	// that, so the run is going or already done, never anything else, and it is this update.
+	if run := runOf(t, r); (run["status"] != "running" && run["status"] != "done") || run["action"] != "update" || run["from"] != "1.3.0" || run["to"] != "1.4.0" || steps(run) != "download,restart,start" {
 		t.Fatalf("run at the start = %v", run)
 	}
 	run := endedRun(t, e)

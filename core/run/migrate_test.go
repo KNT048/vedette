@@ -222,3 +222,82 @@ func TestMigrationGivesOldSkippedStepsTheirCause(t *testing.T) {
 		}
 	}
 }
+
+// A single-step run of an older release (the weekly scan of every port of a device, an SNMP round) left its one step open when it
+// ended. That step is the run's whole work, so after every migration it ended as the run did: a failed scan's step failed with the
+// run's error, a round partly done is partly done with its count, and a done run whose step had not counted all its work is done,
+// not partly done for a step "not reached". A stopped run and a run of several steps keep their steps as before.
+func TestMigrationEndsTheOneStepOfAnOlderRunAsTheRunEnded(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	db := storetest.New(t)
+	fsys := os.DirFS(coreMigrations)
+	if err := store.MigrateTo(ctx, db, "core", fsys, 2); err != nil {
+		t.Fatal(err)
+	}
+	const ts, started = "2026-12-08T15:02:13.610Z", "2026-12-08T15:02:12.120Z"
+	runs := []struct {
+		id, kind, status, errText string
+		steps, total, done        int
+	}{
+		{"ports", "all_ports", "failed", "No answer from the device on any port.", 1, 1, 0},
+		{"round", "snmp_read", "partial", "No answer over SNMP from FPT and 3 more", 1, 7, 3},
+		{"quiet", "snmp_read", "done", "", 1, 4, 2},
+		{"stopped", "device_check", "stopped", "", 1, 1, 0},
+		{"several", "exposure_scan", "failed", "The scan failed.", 2, 1, 0},
+	}
+	err := db.Write(ctx, func(tx *sql.Tx) error {
+		for _, r := range runs {
+			var errText any
+			if r.errText != "" {
+				errText = r.errText
+			}
+			if _, err := tx.ExecContext(ctx, `INSERT INTO core_run (id, module, kind, lane, title, trigger, requested_by, status, error,
+				queued_at, started_at, ended_at, updated_at) VALUES (?, 'sensor-active', ?, 'nmap', 'A run', 'schedule', 'system', ?, ?, ?, ?, ?, ?)`,
+				r.id, r.kind, r.status, errText, started, started, ts, ts); err != nil {
+				return err
+			}
+			for seq := 1; seq <= r.steps; seq++ {
+				if _, err := tx.ExecContext(ctx, `INSERT INTO core_run_step (run_id, seq, name, status, total, done) VALUES (?, ?, 'A step', 'queued', ?, ?)`,
+					r.id, seq, r.total, r.done); err != nil {
+					return err
+				}
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Migrate(ctx, db, "core", fsys); err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]struct{ run, step, cause, note string }{
+		"ports":   {"failed", "failed", "", "No answer from the device on any port."},
+		"round":   {"partial", "partial", "", "No answer over SNMP from FPT and 3 more"},
+		"quiet":   {"done", "done", "", ""},
+		"stopped": {"stopped", "queued", "", ""},
+		"several": {"failed", "skipped", "not_reached", "Not reached: the run ended before this step."},
+	}
+	for id, w := range want {
+		var runStatus, stepStatus string
+		var cause, note, stepStarted *string
+		if err := db.Reader().QueryRowContext(ctx, `SELECT r.status, s.status, s.cause, s.note, s.started_at FROM core_run r
+			JOIN core_run_step s ON s.run_id = r.id AND s.seq = 1 WHERE r.id = ?`, id).Scan(&runStatus, &stepStatus, &cause, &note, &stepStarted); err != nil {
+			t.Fatalf("%s: %v", id, err)
+		}
+		str := func(p *string) string {
+			if p == nil {
+				return ""
+			}
+			return *p
+		}
+		if runStatus != w.run || stepStatus != w.step || str(cause) != w.cause || str(note) != w.note {
+			t.Errorf("%s: run %s, step %s cause %q note %q; want run %s, step %s cause %q note %q", id, runStatus, stepStatus, str(cause), str(note),
+				w.run, w.step, w.cause, w.note)
+		}
+		if ended := w.step == "failed" || w.step == "partial" || w.step == "done"; ended && str(stepStarted) != started {
+			t.Errorf("%s: step started %q, want the run's start %q", id, str(stepStarted), started)
+		}
+	}
+}

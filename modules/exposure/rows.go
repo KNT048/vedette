@@ -159,6 +159,30 @@ type IssueDetail struct {
 	ZAP *IssueZAP `json:"zap,omitempty"`
 }
 
+// storedDetail is an issue's detail as exp_issue.detail stores it: IssueDetail (what the issue lists show) and what only the exploited
+// band reads (ExploitedIssues): Match, on an issue of the match engine, how the CVE was matched; OpenVAS, on an issue of the openvas
+// engine, the result's quality of detection. Both nil on the other engines and on an issue stored before they were kept.
+type storedDetail struct {
+	IssueDetail
+	Match   *IssueMatch   `json:"match,omitempty"`
+	OpenVAS *IssueOpenVAS `json:"openvas,omitempty"`
+}
+
+// IssueMatch is how a match issue's CVE was matched: VulnRow's basis and backport, and the product, version and first fixed release
+// the matcher read (empty when it read none).
+type IssueMatch struct {
+	Basis    string `json:"basis"`
+	Backport bool   `json:"backport,omitempty"`
+	Product  string `json:"product,omitempty"`
+	Version  string `json:"version,omitempty"`
+	FixedIn  string `json:"fixed_in,omitempty"`
+}
+
+// IssueOpenVAS is an OpenVAS result's quality of detection (70 to 100 for a result an issue is written for, GreenboneMinQoD).
+type IssueOpenVAS struct {
+	QoD int `json:"qod"`
+}
+
 // IssueZAP is ZAP's rating of an alert: Risk high, medium, low or info; Confidence low, medium, high or confirmed; Pass passive (the
 // baseline read it in the pages) or active (an attack request of the active scan showed it).
 type IssueZAP struct {

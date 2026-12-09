@@ -61,10 +61,7 @@ func TestCVE5Status_DefaultStatusByAssigner(t *testing.T) {
 func TestMigration0003_StoredUnaffectedWaitsForTheReRead(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
-	db := storetest.New(t)
-	if err := store.Migrate(ctx, db, "core", core.Migrations); err != nil {
-		t.Fatal(err)
-	}
+	db := storetest.Migrated(t, storetest.Migration{Module: "core", FS: core.Migrations})
 	if err := store.MigrateTo(ctx, db, "feeds", Migrations, 2); err != nil {
 		t.Fatal(err)
 	}
@@ -87,6 +84,7 @@ VALUES (?, 'CVE-2026-3008', ?, '', 'notepad', 'notepad', '', '8.9.3', '', '8.9.3
 		}
 		return nil
 	})
+	// migrates on purpose: the test stops the feeds migration at version 2 and runs the rest onto rows it put there
 	if err := store.Migrate(ctx, db, "feeds", Migrations); err != nil {
 		t.Fatal(err)
 	}

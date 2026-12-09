@@ -221,14 +221,7 @@ type option func(*env)
 
 func newEnv(t *testing.T, opts ...option) *env {
 	t.Helper()
-	db := storetest.New(t)
-	ctx := t.Context()
-	if err := store.Migrate(ctx, db, "core", core.Migrations); err != nil {
-		t.Fatal(err)
-	}
-	if err := store.Migrate(ctx, db, "honeypot", honeypot.Migrations); err != nil {
-		t.Fatal(err)
-	}
+	db := storetest.Migrated(t, storetest.Migration{Module: "core", FS: core.Migrations}, storetest.Migration{Module: "honeypot", FS: honeypot.Migrations})
 	sec, err := secrets.New([]byte("0123456789abcdef0123456789abcdef"))
 	if err != nil {
 		t.Fatal(err)

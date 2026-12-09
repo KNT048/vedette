@@ -170,6 +170,16 @@ func (h *ExposureHandlers) ExposureGetExposureTreeIDIssues(ctx context.Context, 
 	return into[oas.ExposureGetExposureTreeIDIssuesOK](items[IssueView]{v})
 }
 
+// ExposureGetExposureIssuesExploited implements exposure_get_exposure_issues_exploited (viewer): the open issues that name a CVE an
+// exploited list names now, for Home and the band of Findings.
+func (h *ExposureHandlers) ExposureGetExposureIssuesExploited(ctx context.Context) (*oas.ExposureGetExposureIssuesExploitedOK, error) {
+	v, err := h.svc.ExploitedIssues(ctx)
+	if err != nil {
+		return nil, ToAPIError(err)
+	}
+	return into[oas.ExposureGetExposureIssuesExploitedOK](v)
+}
+
 // ExposurePostExposureTreeIDScan implements exposure_post_exposure_tree_id_scan (operator): Scan now queues a run of the node; 202 with
 // the scan. The refusals are the scan gate's (proof, consent, switches).
 func (h *ExposureHandlers) ExposurePostExposureTreeIDScan(ctx context.Context, req oas.OptExposurePostExposureTreeIDScanReq, params oas.ExposurePostExposureTreeIDScanParams) (*oas.ExposurePostExposureTreeIDScanAccepted, error) {

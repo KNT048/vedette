@@ -1,18 +1,22 @@
 package feeds
 
 import (
+	"database/sql"
 	"fmt"
 	"log/slog"
 	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/knt048/vedette/core/audit"
 	"github.com/knt048/vedette/core/jobs"
+	"github.com/knt048/vedette/core/server/servertest"
 )
 
 // onlyLoopback lets a test reach its own origin and fails on any other host: no real network in tests. The origin is
@@ -126,18 +130,41 @@ func pullEnv(t *testing.T) (*env, *origin) {
 	return e, o
 }
 
-// only turns every built-in feed off except the given ones (so the job contacts nothing else).
+// only turns every built-in feed off except the given ones (so the job contacts nothing else). It applies the same switch as the PUT
+// handler (Service.applySwitch and afterSwitch) and writes the same audit entry, but in one write, not ninety-one requests; the
+// tests of the PUT path itself use e.put.
 func (e *env) only(ids ...string) {
 	e.t.Helper()
-	for _, b := range BuiltinSources() {
-		on := false
-		for _, id := range ids {
-			on = on || id == b.ID
+	ctx := e.t.Context()
+	admin := servertest.StandardUsers()["admin"].Email
+	var afters []switchAfter
+	err := writeDB(ctx, e.svc.DB, func(tx *sql.Tx) error {
+		afters = nil
+		for _, b := range BuiltinSources() {
+			on := slices.Contains(ids, b.ID)
+			cur, err := sourceTx(ctx, tx, b.ID)
+			if err != nil {
+				return err
+			}
+			if on && isBYOK(b.ID) && cur.SecretID == nil {
+				return fmt.Errorf("%s needs its API key before it can be turned on", b.ID)
+			}
+			after, err := e.svc.applySwitch(ctx, tx, cur, on, cur.URL)
+			if err != nil {
+				return err
+			}
+			afters = append(afters, after)
+			if err := e.svc.Audit.Append(ctx, tx, audit.Entry{User: admin, Action: "feeds.update", Target: cur.Name, Detail: map[bool]string{true: "enabled", false: "disabled"}[on]}); err != nil {
+				return err
+			}
 		}
-		c, body := e.put(b.ID, fmt.Sprintf(`{"enabled":%v}`, on))
-		if c != 200 {
-			e.t.Fatalf("%s: %d %v", b.ID, c, body)
-		}
+		return nil
+	})
+	if err != nil {
+		e.t.Fatalf("only %v: %v", ids, err)
+	}
+	for _, a := range afters {
+		e.svc.afterSwitch(ctx, a)
 	}
 }
 

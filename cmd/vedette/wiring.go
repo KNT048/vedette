@@ -1581,14 +1581,14 @@ func buildServices(ctx context.Context, d *deps) error {
 	if d.Reg != nil {
 		gate = d.Reg
 	}
-	d.FindingHandlers = findings.NewFindingHandlers(d.Findings, inv, feed, gate)
-	d.FindingHandlers.SetServiceContext(ctx) // the kept lists' background ends with the service
+	d.FindingHandlers = findings.NewFindingHandlers(ctx, d.Findings, inv, feed, gate) // their background ends with the service
 	// Home's one read (GET /findings/overview; also the shell's nav badges) carries inventory's device counts and notify's sent
 	// messages and open incidents; findings imports neither.
 	home := findings.HomeSources{Alerts: notifySvc.SentSince, Incidents: notifySvc.OpenIncidents}
 	if d.Inventory != nil {
 		home.Devices = d.Inventory.DeviceCounts
 	}
+	home.Public = publicExploited(*d) // External exposure's exploited issues, counted apart from the findings
 	d.FindingHandlers.SetHome(home)
 	d.FindingHandlers.SetScanReach(scanReach(d))
 	// The ai service comes before mitigation: mitigation reaches the AI only through this door (mitigation.AI), and the door is

@@ -69,6 +69,12 @@ type (
 		Template       string  `json:"template"`
 		TemplateResult string  `json:"template_result"`
 		QoD            int     `json:"qod,omitempty"` // basis "greenbone": Greenbone's quality of detection (INV-25)
+		// Product, Version and FixedIn: the product as the service or the site's component names it, the version the matcher compared
+		// and the first release that carries the fix (the matched range's excluded end); empty when the matcher read none. Kept with the
+		// match issue (IssueMatch); the snapshot's table of exploited CVEs does not show them.
+		Product string `json:"product,omitempty"`
+		Version string `json:"version,omitempty"`
+		FixedIn string `json:"fixed_in,omitempty"`
 		// Site and Component: a row of a WordPress component's version (wordpress.go): the site it was read on and "<kind>:<slug>"
 		// ("core:" for WordPress itself). Its issue is keyed by site, and goes only by the coverage of that site's reads. Not stored.
 		Site      string `json:"-"`

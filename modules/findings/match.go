@@ -198,7 +198,8 @@ type Affected struct {
 	CPE   string // CPE 2.3 criteria; a malformed one is ignored
 	Range VersionRange
 	// AffectedOnly: a CVE record row read beside NVD's whose product's list is not complete (feeds matchRows): a version inside it is
-	// affected, a version outside it proves nothing (the record and NVD disagree: the affected answer wins). VendorList: a row of a
+	// affected, a version outside it proves nothing (the record and NVD disagree: the affected answer wins), except a row across release
+	// lines beside NVD's fix of the version's own line (asideReader). VendorList: a row of a
 	// record list that states what every unlisted version is (complete): an exact version it lists decides like a range.
 	AffectedOnly, VendorList bool
 	// Lost: a CVE record row of a product an entry of which the record reader could not keep (feeds Range.Lost): beside AffectedOnly,
@@ -2084,6 +2085,11 @@ func judgeRanges(a Asset, s Software, in swInfo, v Vuln, key []identity, now tim
 		if b := in.installClause(v, key, nil); b != "" && proof == proofRange && !isWin {
 			note = strings.Replace(note, ". Vedette closed this", fmt.Sprintf(" (NVD's rows for other builds do not apply: %s). Vedette closed this", b), 1)
 		}
+		if proof == proofRange && agreed == "" {
+			if c := asideClause(in, v, key); c != "" {
+				note = strings.Replace(note, ". Vedette closed this", c+". Vedette closed this", 1)
+			}
+		}
 		if agreed != "" {
 			note = "Not affected: " + agreed + ". Vedette closed this by itself and reopens it if a later match says the device is affected."
 		}
@@ -2571,6 +2577,7 @@ func pinnedInside(in swInfo, v Vuln, key []identity) (r VersionRange, editions s
 	byProduct := map[string]*state{}
 	var order []string
 	sib := siblingsOf(&v)
+	ar := newAsideReader(in, &v, key, sib)
 	for _, af := range v.Affected {
 		c, err := af.cpe()
 		if err != nil || c.Part.Kind == NA {
@@ -2582,6 +2589,9 @@ func pinnedInside(in swInfo, v Vuln, key []identity) (r VersionRange, editions s
 		}
 		if !own {
 			continue
+		}
+		if ar.asideOf(af) {
+			continue // a record row across lines beside a fix of the version's own line: it says nothing of this version
 		}
 		c, applies := in.install.judge(c, in.cpe, in.hasCPE, sib)
 		if !applies {
@@ -2736,6 +2746,7 @@ func decide(in swInfo, v Vuln, key []identity) (t Tri, within VersionRange, ever
 	var jl junosList
 	var nos []Affected // the rows of the line's own that said No: a list of exact releases among them proves only as exactListProves says
 	sib := siblingsOf(&v)
+	ar := newAsideReader(in, &v, key, sib) // record rows across lines beside a fix of the version's own line (asideReader)
 	for _, af := range v.Affected {
 		c, err := af.cpe()
 		if err != nil || c.Part.Kind == NA {
@@ -2751,7 +2762,7 @@ func decide(in swInfo, v Vuln, key []identity) (t Tri, within VersionRange, ever
 			continue // the row is not about this install (NA), or it only repeats a bounded row's "and earlier" (legacy NVD)
 		}
 		if af.AffectedOnly || af.Lost { // only "affected" counts from it, and only for a version it states: outside it, it neither applies nor proves
-			if t, r := in.eval(c, af.Range, in.ver, sib); t == Yes && own && versionEvidence(af) {
+			if t, r := in.eval(c, af.Range, in.ver, sib); t == Yes && own && versionEvidence(af) && !ar.asideOf(af) {
 				if yes == nil || explainsBetter(r, *yes) {
 					yes = &r
 				}

@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io/fs"
 	"log/slog"
 	"net/http"
 	"reflect"
@@ -16,7 +15,6 @@ import (
 	"github.com/knt048/vedette/core/apierr"
 	"github.com/knt048/vedette/core/audit"
 	"github.com/knt048/vedette/core/secrets"
-	"github.com/knt048/vedette/core/store"
 	"github.com/knt048/vedette/core/store/storetest"
 	"github.com/knt048/vedette/modules/ai"
 	"github.com/knt048/vedette/modules/ai/provider"
@@ -44,12 +42,7 @@ func (p *readProvider) Complete(_ context.Context, req provider.Request) (provid
 // carries the institute's phone number is read; the reading switched off still stops the check.
 func TestPossibleChecker_ARefusedCallIsTheItemsAlone(t *testing.T) {
 	ctx := t.Context()
-	db := storetest.New(t)
-	for name, m := range map[string]fs.FS{"core": core.Migrations, "ai": ai.Migrations} {
-		if err := store.Migrate(ctx, db, name, m); err != nil {
-			t.Fatal(err)
-		}
-	}
+	db := storetest.Migrated(t, storetest.Migration{Module: "core", FS: core.Migrations}, storetest.Migration{Module: "ai", FS: ai.Migrations})
 	sec, err := secrets.New([]byte("0123456789abcdef0123456789abcdef"))
 	if err != nil {
 		t.Fatal(err)

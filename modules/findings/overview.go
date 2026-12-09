@@ -119,6 +119,7 @@ type Overview struct {
 	Exploited   ExploitedEvidence `json:"exploited"`
 	Input       int               `json:"input"`
 	Possible    PossibleCounts    `json:"possible"` // possible CVEs counted apart from the open findings
+	Public      *PublicExploited  `json:"public"`   // External exposure's exploited issues, read at every call; null while it is off
 	Held        []HeldCount       `json:"held"`     // of the open findings, those held open by the closing gate, by cause
 	First       []FirstItem       `json:"first"`
 	Trend       []int             `json:"trend"`
@@ -193,6 +194,17 @@ func (h *FindingHandlers) Overview(ctx context.Context) (*Overview, error) {
 		}
 		o.Incidents = &SummaryIncidents{Open: open, Urgent: urgent}
 	}
+	o.Public = nil // never from a kept answer: exposure's issues are read now, so they follow every scan and every handling at once
+	if src.Public != nil {
+		p, err := src.Public(ctx)
+		if err != nil {
+			return nil, fmt.Errorf("findings: overview: reading the public exploited issues: %w", err)
+		}
+		if p != nil && len(p.Items) > PublicTop {
+			p.Items = p.Items[:PublicTop]
+		}
+		o.Public = p
+	}
 	return &o, nil
 }
 
@@ -256,24 +268,29 @@ func (h *FindingHandlers) afterWrite(ctx context.Context) {
 
 // wakeRefresher makes sure a refresher runs, unless the last computation failed and its wait is not over; a running one covers this
 // call. afterWrite: wait for the writes to be quiet first (a request's wake computes at once). The refresher outlives the request or
-// write that started it: it keeps ctx's values, not its end.
+// write that started it: it keeps ctx's values and ends with the service, as the kept lists' refresher does (keptReads.life).
 func (h *FindingHandlers) wakeRefresher(ctx context.Context, afterWrite bool) {
 	h.mu.RLock()
 	wait := h.svc.now().Before(h.retryAt)
 	h.mu.RUnlock()
 	if !wait && h.refreshing.CompareAndSwap(false, true) {
-		go h.refresher(store.Detach(ctx), afterWrite)
+		go h.refresher(h.kept.life(ctx), afterWrite)
 	}
 }
 
 // refresher waits, after a write, until no write came for overviewQuiet (at most overviewMaxWait: a match pass writes device after
 // device), computes the answer, and goes again while writes came during the computation; then it ends. A failure ends it too: the
-// next request after the wait tries again.
+// next request after the wait tries again. The service stopping (base) ends it at once: nothing is computed after it.
 func (h *FindingHandlers) refresher(base context.Context, quiet bool) {
 	for {
 		seen, start := h.refreshAsks.Load(), time.Now()
 		for quiet {
-			<-time.After(overviewQuiet)
+			select {
+			case <-base.Done():
+				h.refreshing.Store(false)
+				return
+			case <-time.After(overviewQuiet):
+			}
 			n := h.refreshAsks.Load()
 			if n == seen || time.Since(start) >= overviewMaxWait {
 				seen = n
@@ -281,12 +298,16 @@ func (h *FindingHandlers) refresher(base context.Context, quiet bool) {
 			}
 			seen = n
 		}
+		if base.Err() != nil { // the service stopped before the computation: a stopping core reads nothing more
+			h.refreshing.Store(false)
+			return
+		}
 		h.mu.RLock()
 		src := h.home
 		h.mu.RUnlock()
 		ctx, cancel := context.WithTimeout(base, overviewTimeout)
 		_, err := h.refreshOverview(ctx, src)
-		if err != nil {
+		if err != nil && base.Err() == nil { // the service stopping is no failure to report
 			h.svc.cfg.Log.WarnContext(ctx, "findings: computing Home's overview in the background failed", "error", err)
 		}
 		cancel()

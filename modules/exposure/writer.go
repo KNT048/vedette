@@ -80,7 +80,9 @@ type issueIn struct {
 	severity string
 	cves     []string
 	detail   IssueDetail
-	reused   bool // a finding of the run a domain's step reused (INV-47): it adds and keeps, never opens again what was closed or fixed
+	match    *IssueMatch   // stored with the detail (storedDetail): how a match issue's CVE was matched
+	openvas  *IssueOpenVAS // stored with the detail: an OpenVAS result's QoD
+	reused   bool          // a finding of the run a domain's step reused (INV-47): it adds and keeps, never opens again what was closed or fixed
 }
 
 // writeScan writes the rows of one scan in tx, with its exposure.scan audit row, and returns what changed.
@@ -834,7 +836,8 @@ func matchIssues(rows []VulnRow) []issueIn {
 		}
 		in := issueIn{engine: EngineMatch, key: key, port: port, severity: sev, cves: []string{r.CVE},
 			title:  clipText(firstOf(r.Name, r.CVE), 300),
-			detail: IssueDetail{Description: r.Summary, Evidence: []string{fmt.Sprintf("%s:%d (%s)", r.IP, r.Port, r.Basis)}}}
+			detail: IssueDetail{Description: r.Summary, Evidence: []string{fmt.Sprintf("%s:%d (%s)", r.IP, r.Port, r.Basis)}},
+			match:  &IssueMatch{Basis: r.Basis, Backport: r.Backport != "", Product: clipText(r.Product, 200), Version: clipText(r.Version, 100), FixedIn: clipText(r.FixedIn, 100)}}
 		if _, err := netip.ParseAddr(r.IP); err == nil {
 			in.ip = r.IP
 		} else {
@@ -863,8 +866,9 @@ func openvasIssue(r GreenboneRow) issueIn {
 		key = r.OID + ":" + strconv.Itoa(greenbonePort(r.Port)) + "@" + ipKey(r.IP)
 	}
 	return issueIn{engine: EngineOpenVAS, key: key, ip: r.IP, port: greenbonePort(r.Port), severity: sev, cves: r.CVEs,
-		title:  clipText(firstOf(r.Name, r.OID), 300),
-		detail: IssueDetail{Description: firstOf(r.Description, gmpDescription(r.Name, "", "")), Solution: r.Solution, Evidence: []string{strings.TrimSpace(r.IP + " " + r.Port)}}}
+		title:   clipText(firstOf(r.Name, r.OID), 300),
+		detail:  IssueDetail{Description: firstOf(r.Description, gmpDescription(r.Name, "", "")), Solution: r.Solution, Evidence: []string{strings.TrimSpace(r.IP + " " + r.Port)}},
+		openvas: &IssueOpenVAS{QoD: r.QoD}}
 }
 
 // reopenedIssue is an issue a person marked patched or mitigated that a scan reported again: the flaw is still there, so it is open
@@ -915,7 +919,7 @@ func writeIssues(ctx context.Context, tx *sql.Tx, target, runID, at string, host
 			return nil, nil, err
 		}
 		in.detail.Evidence = nz(in.detail.Evidence)
-		detail, err := json.Marshal(in.detail)
+		detail, err := json.Marshal(storedDetail{IssueDetail: in.detail, Match: in.match, OpenVAS: in.openvas})
 		if err != nil {
 			return nil, nil, err
 		}

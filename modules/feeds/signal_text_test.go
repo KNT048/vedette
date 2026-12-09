@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"fmt"
 	"net/http"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -548,19 +549,22 @@ func TestProseParsers_HostileShapesStayLinear(t *testing.T) { //nolint:parallelt
 		maxRatio = 24 // linear gives about 8, quadratic about 64
 		floor    = time.Millisecond
 	)
-	// best of three runs: a pause of the runner adds time to one run, never takes any away
-	best := func(f func()) time.Duration {
-		d := time.Duration(1 << 62)
-		for range 3 {
-			start := time.Now()
-			f()
-			d = min(d, time.Since(start))
-		}
-		return d
+	// Best of five runs of each size, the two sizes taking turns and each run starting after a collection: a pause of the runner
+	// or a slow stretch of a shared machine adds time to some runs, never takes any away, and falls on both sizes alike.
+	timed := func(f func()) time.Duration {
+		runtime.GC()
+		start := time.Now()
+		f()
+		return time.Since(start)
 	}
 	linear := func(name string, shape func(n int) func()) {
 		t.Helper()
-		full, part := best(shape(scale)), best(shape(1))
+		fullRun, partRun := shape(scale), shape(1)
+		full, part := time.Duration(1<<62), time.Duration(1<<62)
+		for range 5 {
+			part = min(part, timed(partRun))
+			full = min(full, timed(fullRun))
+		}
 		if full > maxRatio*max(part, floor) {
 			t.Errorf("%s: %v at full size, %v at 1/%d: grows faster than the input", name, full, part, scale)
 		}

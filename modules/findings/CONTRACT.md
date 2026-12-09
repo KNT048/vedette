@@ -774,7 +774,23 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
 - **INV-4a** Version ranges come from feeds' match set (NVD's with the CVE record's CNA rows beside them, else the record's). A record
   row beside NVD's that is not its vendor's complete list (`Affected.AffectedOnly`) only ever makes a version affected, and only a version
   it states: outside it, it neither applies nor proves "not affected" (`decide`, and `viaNVD` never closes on a reach only such a row
-  gives). A row of a complete record list (`VendorList`) decides both ways, an exact release it lists too (`nvdNames`). A finding the
+  gives). Inside it, it does not call the version affected when it spans release lines and a row that decides states the fix of the
+  version's own line, which the version is at or past (`asideReader`: one record range for every line, "before 7.1.2", beside NVD's
+  range per line, "5.5.0" before "5.5.22", on 5.5.25). The line is read from the rows' own ranges (`rowsLine`, `onRowLine`,
+  `onEndLine`, as `unlistedLine` reads it: a major line, a line of three numbers); the fix must come from a row of the line's own
+  product and build (`entryFor` own, `install.judge`, its pins, not another system's), must not be where the version's line starts
+  ("before 6.0.0" of 6.0.3, `opensLine`), no row of the line may list a release at or after it affected (the fix did not hold), and NVD
+  must state lines (the fix's row starts on the line, or the rows that decide fix two lines or more). The record row stands whenever it
+  speaks for the version's line itself: its end on that line or that one release, its start on that line at or past the fix (the flaw
+  came back), or its end the first release of a line above with no line NVD names between ("before 7.2.0"); a row of the vendor's own
+  complete list (`VendorCNA` with `DefaultUnaffected`) and a row with no version (`versionEvidence`) always stand. `decide`,
+  `pinnedInside` and the closing gate's `rangeProofs` (INV-14v) read a row set aside alike (the gate draws no "affected" from it and
+  widens no fix with it), so whether a finding such a row alone opened closes is the gate's own reading of the rows that decide; a lost
+  row keeps it open (`lostRow`). The "not affected" note names the range set aside and the fix of the line (`asideClause`)
+  (`TestDecide_ARecordRowAcrossTrainsYieldsToAFixOnTheVersionsTrain`, `TestDecide_ARecordRowStillSpeaksForItsOwnBranch`,
+  `TestDecide_AFixOfAnotherSystemsBuildLeavesTheRecordRow`, `TestGate_ARecordRowAcrossLinesSetAsideLetsTheLinesFixClose`,
+  `TestGate_ARecordRowWithNoVersionIsNotSetAside`, `TestAside_TheRowsThatStand`,
+  `TestMatch_AFindingTheRecordAloneOpenedClosesOnTheBranchFix`; cost: `BenchmarkMatchAsset_RecordRowsAcrossLines`). A row of a complete record list (`VendorList`) decides both ways, an exact release it lists too (`nvdNames`). A finding the
   record's rows alone call affected stores `range_origin` `cna` (`recordDecided`). A line with no usable version that cannot be decided is
   a question, not a finding. A row inside one release branch that is not the version's and does not compare with it (VLC's `0.4.3-ac3`
   against 3.0.20, `otherBranch`) is set aside: the rows that compare decide, and rows set aside alone decide nothing
@@ -1119,7 +1135,7 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   `TestGateShadow_AnArchitectureOfReleasePracticeProvesNothing`, `TestGateShadow_ARowSpeaksForTheReleaseItNames`,
   `TestRowOfAnotherRelease`, `TestGate_NVDStatesAnotherPlatformOnlyByExclusion`, `TestGateMatrix_LayerA` (`oFormatKind`,
   `oNVDPlatform`).
-- **INV-14w** The vendor's own CVE record speaks for the versions and the systems it lists (closing gate, `rangeProofs`). A record
+- **INV-14w** The vendor's own CVE record speaks for the versions and the systems it lists (closing gate, `rangeProofs`). A row of such a list read beside NVD's rows is never set aside by NVD's fix of a line (INV-4a). A record
   every entry of which for the product comes from the product's own CNA with `defaultStatus` "unaffected" (feeds reads it as a
   complete list: `Affected.VendorList`; a third party's "unaffected" is read as unknown, an ADP's is never read so) lists every
   affected version: each row is an affected statement and every other version of the product is stated unaffected (`stated_unaffected`,
@@ -1241,6 +1257,10 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   newest such reason. A request never waits for the counting once one answer exists:
   the last one is kept across a restart and served at once; after a change of the findings it is `stale` while the next is counted in
   the background (only while Home was asked for in the last 5 minutes); after 3 failed countings in a row a request gets the error.
+  `public` is External exposure's open issues that name an exploited CVE (`HomeSources.Public`, exposure INV-51), counted
+  apart from the findings like `possible` and never in `open`: read at every call, never from a kept answer, so a scan or a handling
+  shows at once; the first `PublicTop` of exposure's order; null while the exposure module is off or no source is wired
+  (`TestOverview_PublicExploitedReadAtEveryCall`). findings reads none of its fields.
 - **INV-45** The Findings page's first lists (`GET /findings/devices` and `/fixes` first page with no filter, `/possible` and `/review`
   with limit 1 and read whole) answer from kept answers, never computing on a person's request once the box has one: each is computed
   again in the background after every change of the findings, every pull that moved the feeds and every change of a device inventory
@@ -1250,6 +1270,9 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   than a minute is renewed silently; after 3 failed computations in a row a request gets the error. Only a box that never kept one of
   them answers 503 `findings_preparing` (`done`, `total`) for it while it is computed. Every other list state is computed on the
   request. The answers are those of the same functions on the request path.
+  This background (the kept lists' and Home's, INV-23) lives as long as the service context given to `NewFindingHandlers`: when it
+  ends, a refresher waiting for quiet writes ends at once, nothing is computed after it, and a computation it cut short is no failure
+  to report (`TestKeptLists_TheServiceStoppingEndsTheBackground`, `TestOverview_TheServiceStoppingEndsTheBackground`).
 - **INV-30** Findings of a device not yet added show, marked; an ignored device's findings are listed only under Ignored, and readers
   of one finding outside its page answer "not found" for them.
 

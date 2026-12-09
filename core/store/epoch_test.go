@@ -94,6 +94,7 @@ func TestMigrateAllRefusesADatabaseItCannotRunOn(t *testing.T) {
 	}{
 		// a build from before the epoch: its migration tables, no epoch row
 		"no epoch row": {func(t *testing.T, db *store.DB) {
+			// migrates on purpose: the test is about the schema epoch the migrations leave
 			if err := store.Migrate(t.Context(), db, "aaa", sets[0].FS); err != nil {
 				t.Fatal(err)
 			}
@@ -191,6 +192,7 @@ func oldStamp(t *testing.T, db *store.DB, sets []store.MigrationSet) {
 )`)
 	exec(t, db, fmt.Sprintf(`INSERT INTO core_schema_epoch (id, epoch, rev) VALUES (1, %d, '%s')`, store.SchemaEpoch, hex.EncodeToString(h.Sum(nil))))
 	for _, s := range sets {
+		// migrates on purpose: the test is about the schema epoch the migrations leave
 		if err := store.Migrate(t.Context(), db, s.Module, s.FS); err != nil {
 			t.Fatal(err)
 		}

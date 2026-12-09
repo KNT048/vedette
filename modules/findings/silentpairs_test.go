@@ -305,7 +305,7 @@ func TestInput_DistributionSilenceIsNotAnInputItem(t *testing.T) {
 	if in.Total != 0 {
 		t.Errorf("Needs your input lists %d items, want none: %+v", in.Total, in.Items)
 	}
-	o, err := NewFindingHandlers(e.svc, e.inv, e.feeds, nil).Overview(t.Context())
+	o, err := NewFindingHandlers(t.Context(), e.svc, e.inv, e.feeds, nil).Overview(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}

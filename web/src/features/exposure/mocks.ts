@@ -688,6 +688,11 @@ const treeHandlers = [
     return HttpResponse.json({ items })
   }),
 
+  http.get(`${API}/exposure/issues/exploited`, () => {
+    const denied = guard('viewer'); if (denied) return denied
+    return HttpResponse.json({ items: [], total: 0 }) // sample data comes with the Home and Findings screens that show them
+  }),
+
   http.post(`${API}/exposure/issues/handle`, async ({ request }) => {
     const denied = guard('operator'); if (denied) return denied
     const b = await body<{ ids: string[]; resolution: Resolution; note: string; accepted_until?: string }>(request)

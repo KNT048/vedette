@@ -362,7 +362,7 @@ func TestHeld_TheCauseIsShownAndCountedOnHome(t *testing.T) {
 	if b, _ := json.Marshal(v.JSON()); strings.Contains(string(b), `"recheck"`) {
 		t.Errorf("the view sends the stored mark: %s", b)
 	}
-	o, err := NewFindingHandlers(e.svc, e.inv, e.feeds, nil).Overview(t.Context())
+	o, err := NewFindingHandlers(t.Context(), e.svc, e.inv, e.feeds, nil).Overview(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}

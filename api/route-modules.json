@@ -76,6 +76,7 @@
   "GET /detection/alerts/{id}": "ids",
   "GET /detection/overview": "core",
   "GET /exposure/greenbone": "exposure",
+  "GET /exposure/issues/exploited": "exposure",
   "GET /exposure/scans/{run_id}/report": "exposure",
   "GET /exposure/tree": "exposure",
   "GET /exposure/tree/{id}": "exposure",

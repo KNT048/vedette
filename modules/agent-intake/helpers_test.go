@@ -86,17 +86,7 @@ const boxURL = "https://" + boxAddr + ":8443"
 
 func newWorld(t *testing.T, opts ...func(*agentintake.Config)) *world {
 	t.Helper()
-	db := storetest.New(t)
-	ctx := t.Context()
-	if err := store.Migrate(ctx, db, "core", core.Migrations); err != nil {
-		t.Fatal(err)
-	}
-	if err := store.Migrate(ctx, db, "inventory", inventory.Migrations); err != nil {
-		t.Fatal(err)
-	}
-	if err := store.Migrate(ctx, db, "agent-intake", agentintake.Migrations); err != nil {
-		t.Fatal(err)
-	}
+	db := storetest.Migrated(t, storetest.Migration{Module: "core", FS: core.Migrations}, storetest.Migration{Module: "inventory", FS: inventory.Migrations}, storetest.Migration{Module: "agent-intake", FS: agentintake.Migrations})
 	clk := &clock{t: time.Date(2026, 11, 11, 8, 0, 0, 0, time.UTC)}
 	aud := audit.New(clk.Now)
 	logs := &bytes.Buffer{}

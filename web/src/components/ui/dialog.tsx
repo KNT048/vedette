@@ -1,4 +1,4 @@
-import { useState, type ComponentProps, type ReactNode } from 'react'
+import { useRef, useState, type ComponentProps, type ReactNode } from 'react'
 import { Dialog as DialogPrimitive } from 'radix-ui'
 import { X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -11,18 +11,29 @@ export const DialogTrigger = DialogPrimitive.Trigger
 export const DialogClose = DialogPrimitive.Close
 
 /** `description`: one short line (about 12 words); a long explanation goes into `info` (ⓘ next to the heading, #824). */
-export function DialogContent({ className, children, title, description, info, wide, onCloseAutoFocus, ...props }: ComponentProps<typeof DialogPrimitive.Content> & { title: string; description?: ReactNode; info?: ReactNode; wide?: boolean }) {
+export function DialogContent({ className, children, title, description, info, wide, onOpenAutoFocus, onCloseAutoFocus, ...props }: ComponentProps<typeof DialogPrimitive.Content> & { title: string; description?: ReactNode; info?: ReactNode; wide?: boolean }) {
   const { t } = useTranslation()
   // A dialog opened by state (no DialogTrigger): Radix does not know where to return focus when it closes.
-  // Remember the element that had focus when it opened and return focus to it (WCAG 2.4.3).
-  const [opener] = useState(() => (typeof document !== 'undefined' ? (document.activeElement as HTMLElement | null) : null))
+  // Remember the element that had focus when it opened and return focus to it (WCAG 2.4.3). It is read when the content opens, not
+  // when this component first renders: `<Dialog open={x}><DialogContent>` renders it long before the dialog is opened.
+  // A field with autoFocus inside it has taken focus by then, and Radix then sends no open event at all: the element that had focus
+  // at first render is the opener in that case.
+  const [first] = useState(() => (typeof document !== 'undefined' ? (document.activeElement as HTMLElement | null) : null))
+  const opener = useRef<HTMLElement | null>(null)
   return (
     <DialogPrimitive.Portal>
       <DialogPrimitive.Overlay className="fixed inset-0 z-40 bg-scrim animate-fade data-[state=closed]:animate-fade-out" />
       <DialogPrimitive.Content
+        onOpenAutoFocus={(e) => {
+          const now = document.activeElement as HTMLElement | null
+          opener.current = now && e.currentTarget instanceof Node && e.currentTarget.contains(now) ? first : now
+          onOpenAutoFocus?.(e)
+        }}
         onCloseAutoFocus={(e) => {
           onCloseAutoFocus?.(e)
-          if (!e.defaultPrevented && opener && opener !== document.body && document.contains(opener)) { e.preventDefault(); opener.focus() }
+          const back = opener.current ?? first
+          opener.current = null // the next opening reads it again
+          if (!e.defaultPrevented && back && back !== document.body && document.contains(back)) { e.preventDefault(); back.focus() }
         }}
         className={cn('fixed left-1/2 top-1/2 z-50 grid max-h-[90vh] w-[calc(100vw-32px)] -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto rounded-xl bg-surface p-5 shadow-lg animate-dialog-in data-[state=closed]:animate-dialog-out sm:p-6', wide ? 'max-w-3xl' : 'max-w-lg', className)}
         // No description: say so to Radix instead of repeating the title as hidden text, which a screen reader then reads

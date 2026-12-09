@@ -76,8 +76,8 @@ test('clean install: no sample targets, the box finds its two IPs by itself; a d
   await expect(page).toHaveURL(/\/exposure\/xt-/)
   const url = page.url().split('?')[0]!
   const id = url.split('/').pop()!
-  await expect(page.locator('header:has(h1)').first()).toContainText('shop-test.example needs ownership proof before it can be scanned')
-  const scan = page.getByRole('button', { name: 'Scan now', exact: true })
+  await expect(page.locator('header:has(h1)').first()).toContainText('Not verified') // the one status of the target, in its header
+  const scan = page.getByRole('button', { name: 'Deep scan now', exact: true }) // the testing terms are accepted by default: every scan is a deep scan
   await expect(scan).toBeDisabled()
   await expect(page.getByText('Cannot scan yet: shop-test.example has no ownership proof. Prove it on the Ownership tab.')).toBeVisible()
   const ownership = page.getByRole('tabpanel', { name: /^Ownership/ })
@@ -97,27 +97,29 @@ test('clean install: no sample targets, the box finds its two IPs by itself; a d
   await page.clock.fastForward('00:31')
   await ownership.getByRole('button', { name: 'Check', exact: true }).click()
   await expect(ownership.getByRole('status').filter({ hasText: /^Found/ })).toBeVisible()
-  await expect(page.locator('header:has(h1)').first()).toContainText('shop-test.example is ready for its first scan')
+  await expect(page.locator('header:has(h1)').first()).toContainText('Verified')
+  await expect(page.getByText(/^Cannot scan yet: shop-test\.example has no ownership proof/)).toHaveCount(0) // proven: nothing in the way but the first confirmation
 
   // Proven but not confirmed, administrator without two-step sign-in: no scan, in the button (with the way to turn it on) and in the API.
+  const confirm = page.getByRole('dialog', { name: 'Confirm and scan shop-test.example' })
   await scan.click()
+  await confirm.getByRole('button', { name: 'Confirm and scan', exact: true }).click()
   await expect(page.getByRole('alert').filter({ hasText: 'Turn on two-step sign-in' })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Turn on two-step sign-in' })).toHaveAttribute('href', '/settings/account?tab=sign-in#two-step')
   const blocked = await api(page, 'POST', `/exposure/tree/${id}/scan`, { notice_version: NOTICE })
   expect(blocked.status).toBe(403)
   expect(blocked.body.error.code).toBe('twofa_required')
 
-  // With two-step sign-in on, the sentence stands next to the button; there is no tick box for it. Scan now records it.
+  // With two-step sign-in on, the first Scan now shows the sentence in a dialog before it records it; there is no tick box for it.
   await turnOnTwoStep(page, 'a-very-long-password-123')
   await page.reload()
-  const note = page.getByRole('note', { name: 'Pressing Scan now records this confirmation' })
-  await expect(note).toContainText('By choosing Scan now I confirm that my company owns shop-test.example')
-  await expect(note).toContainText(ASIS_PART)
+  await scan.click()
+  await expect(confirm).toContainText('By choosing Scan now I confirm that my company owns shop-test.example')
+  await expect(confirm).toContainText(ASIS_PART)
   await expect(page.getByRole('checkbox', { name: /I confirm/ })).toHaveCount(0)
   await shot(page, 'exposure', `commitment-${size}`)
-  await expect(scan).toBeEnabled()
-  await scan.click()
-  await expect(note).toHaveCount(0) // recorded: the next scans need no confirmation
+  await confirm.getByRole('button', { name: 'Confirm and scan', exact: true }).click()
+  await expect(confirm).toHaveCount(0) // recorded: the next scans need no confirmation
   await page.getByRole('tab', { name: /^Ownership/ }).click()
   await expect(page.getByText(/Confirmed by admin@testco\.example on .*, by pressing Scan now\./)).toBeVisible()
   await page.getByRole('tab', { name: 'Scans' }).click()
@@ -289,7 +291,7 @@ test('clean install: Detect now refuses private and CGNAT results; a public IP g
   await page.goto('/exposure?tab=targets')
   await link(page, '198.51.100.7').click()
   await expect(page).toHaveURL(/\/exposure\/xt-/)
-  await expect(page.locator('header:has(h1)').first()).toContainText('198.51.100.7 is ready for its first scan')
+  await expect(page.locator('header:has(h1)').first()).toContainText('Verified')
   await page.getByRole('tab', { name: /^Ownership/ }).click()
   const ownership = page.getByRole('tabpanel', { name: /^Ownership/ })
   await expect(ownership.getByText('This IP is proved because this box reaches the Internet through it.')).toBeVisible()
@@ -297,11 +299,11 @@ test('clean install: Detect now refuses private and CGNAT results; a public IP g
   await expect(ownership.getByText('Expires on')).toBeVisible()
   await expect(ownership.getByText('Valid', { exact: true })).toBeVisible()
 
-  // Wrong route: the box now goes out elsewhere, so Verify again explains what to do, and Scan now waits for the proof.
+  // Wrong route: the box now goes out elsewhere, so Verify again explains what to do and the header says the last check failed.
   await setEgress(page, '198.51.100.8')
   await ownership.getByRole('button', { name: 'Verify again', exact: true }).click()
   await expect(ownership.getByText('This box currently reaches the Internet via 198.51.100.8, not 198.51.100.7. Ask your admin to route the box through 198.51.100.7 (for example switch WAN), then verify again.')).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Scan now', exact: true })).toBeDisabled()
+  await expect(page.locator('header:has(h1)').first()).toContainText('Last check failed') // the proof stands until it expires; the box checks it again when a scan starts
   await shot(page, 'exposure', `ip-wrong-route-${isMobile ? 'mobile' : 'desktop'}`)
   await expectAccessible(page, 'ip target wrong route')
   await setEgress(page, '198.51.100.7')
@@ -311,8 +313,9 @@ test('clean install: Detect now refuses private and CGNAT results; a public IP g
   // The administrator's first Scan now (two-step sign-in on) records the confirmation; the run goes to the Scans tab.
   await turnOnTwoStep(page, 'a-very-long-password-123')
   await page.reload()
-  await page.getByRole('button', { name: 'Scan now', exact: true }).click()
-  await expect(page.getByRole('note', { name: 'Pressing Scan now records this confirmation' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Deep scan now', exact: true }).click()
+  await page.getByRole('dialog', { name: 'Confirm and scan 198.51.100.7' }).getByRole('button', { name: 'Confirm and scan', exact: true }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
   await page.getByRole('tab', { name: /^Ownership/ }).click()
   await expect(page.getByText(/Confirmed by admin@testco\.example on .*, by pressing Scan now\./)).toBeVisible()
   await page.getByRole('tab', { name: 'Scans' }).click()
@@ -330,30 +333,31 @@ test('sample: a domain without its TXT record and a typed IP without proof canno
   const errors = collectErrors(page)
   await sampleStart(page)
   await page.goto('/exposure')
-  await expect(page.locator('header:has(h1)').first()).toContainText(/^\d+ open issues on your Internet-facing targets$/)
+  await expect(page.locator('header:has(h1)').first()).toContainText(/\d+ open issues/)
   await expect(link(page, '198.51.100.2')).toBeVisible()
-  await expect(targets(page)).toContainText(/git\.example\.com\s*under example\.com\s*Covered\s*by the proof of example\.com/)
+  await expect(targets(page)).toContainText(/git\.example\.com\s*under example\.com\s*Verified\s*by the proof of example\.com/)
   await shot(page, 'exposure', `list-${isMobile ? 'mobile' : 'desktop'}`)
   await expectAccessible(page, 'exposure list')
 
   // A domain whose TXT record was not found: locked, with the reason, and the API says the same.
   await page.goto('/exposure/xt-13?tab=ownership')
-  await expect(page.locator('header:has(h1)').first()).toContainText('shop.example.net needs ownership proof before it can be scanned')
-  await expect(page.getByRole('button', { name: 'Scan now', exact: true })).toBeDisabled()
+  await expect(page.locator('header:has(h1)').first()).toContainText('Not verified')
+  await expect(page.getByRole('button', { name: /^(Deep scan|Scan) now$/ })).toBeDisabled()
   await expect(page.getByRole('tabpanel', { name: /^Ownership/ }).getByRole('status').filter({ hasText: /^Not found/ })).toBeVisible()
   expect((await api(page, 'POST', '/exposure/tree/xt-13/scan')).body.error.code).toBe('not_verified')
   await shot(page, 'exposure', `domain-unproved-${isMobile ? 'mobile' : 'desktop'}`)
 
   // An IP typed in by a person: proved by a token file or a reverse DNS name, never scanned before.
   await page.goto('/exposure/xt-15?tab=ownership')
-  await expect(page.locator('header:has(h1)').first()).toContainText('198.51.100.3 needs ownership proof before it can be scanned')
-  await expect(page.getByRole('button', { name: 'Scan now', exact: true })).toBeDisabled()
+  await expect(page.locator('header:has(h1)').first()).toContainText('Not verified')
+  await expect(page.getByRole('button', { name: /^(Deep scan|Scan) now$/ })).toBeDisabled()
   await expect(page.getByText('Prove this address is yours with a token file served on it, or with a reverse DNS name.')).toBeVisible()
   expect((await api(page, 'POST', '/exposure/tree/xt-15/scan')).body.error.code).toBe('not_verified')
 
   // A name under a proven domain is covered by its proof; its results are there, and Scan now queues a run.
   await page.goto('/exposure/xt-12')
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^git\.example\.com: \d+ open issues?$/)
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('git.example.com')
+  await expect(page.getByRole('tab', { name: /^Issues \d+ open issues?$/ })).toBeVisible() // the count is on the tab
   await expect(tableOrList(page, 'Issues of git.example.com')).toBeVisible()
   await page.getByRole('tab', { name: /^Services/ }).click()
   await expect(page.getByRole('tabpanel', { name: /^Services/ }).getByRole('table').or(page.getByRole('tabpanel', { name: /^Services/ }).getByRole('list')).first()).toBeVisible()
@@ -361,8 +365,9 @@ test('sample: a domain without its TXT record and a typed IP without proof canno
   const scan = page.getByRole('button', { name: /^(Deep scan|Scan) now$/ })
   await expect(scan).toBeEnabled()
   await scan.click()
-  await page.getByRole('tab', { name: 'Scans' }).click()
-  await expect(page.getByRole('tabpanel', { name: 'Scans' }).getByText(/Running|Queued/).first()).toBeVisible()
+  await page.getByRole('dialog', { name: 'Deep scan git.example.com' }).getByRole('button', { name: 'Start deep scan' }).click() // a deep scan asks once, with the one warning
+  await page.getByRole('tab', { name: /^Scan(s|ning)$/ }).click() // the tab reads Scanning while a run goes on
+  await expect(page.getByRole('tabpanel', { name: /^Scan(s|ning)$/ }).getByText(/Running|Queued/).first()).toBeVisible()
   expect((await api(page, 'POST', '/exposure/tree/xt-12/scan')).body.error.code).toBe('busy') // one run of a target at a time
   expect(errors).toEqual([])
 })

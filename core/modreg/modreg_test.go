@@ -38,10 +38,7 @@ type rig struct {
 
 func newRig(t *testing.T) *rig {
 	t.Helper()
-	db := storetest.New(t)
-	if err := store.Migrate(t.Context(), db, "core", os.DirFS("../../modules/core/migrations/sqlite")); err != nil {
-		t.Fatal(err)
-	}
+	db := storetest.Migrated(t, storetest.Migration{Module: "core", FS: os.DirFS("../../modules/core/migrations/sqlite")})
 	return &rig{t: t, db: db, reg: newRegistry(t, db)}
 }
 
@@ -199,10 +196,7 @@ func TestNeedsHostOnContainerOnly(t *testing.T) {
 	fx := map[string]string{"core": coreYAML, "hp": "id: hp\ntier: optional\ndefault: off\nneeds_host: true\ndepends: [core]\n",
 		"uses": "id: uses\ntier: optional\ndefault: off\ndepends: [core, hp]\n"}
 	for _, container := range []bool{true, false} {
-		db := storetest.New(t)
-		if err := store.Migrate(t.Context(), db, "core", os.DirFS("../../modules/core/migrations/sqlite")); err != nil {
-			t.Fatal(err)
-		}
+		db := storetest.NewMigrated(t, "core", "../../modules/core/migrations/sqlite")
 		reg, err := modreg.New(t.Context(), modreg.Config{DB: db, Audit: audit.New(nil), Manifests: fsOf(fx), Version: "test", Log: slog.New(slog.DiscardHandler), ContainerOnly: container})
 		if err != nil {
 			t.Fatal(err)

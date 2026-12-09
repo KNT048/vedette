@@ -4,7 +4,7 @@
 import { http, HttpResponse } from 'msw'
 import type { z } from 'zod'
 import { API, audit, body, CIDR_RE, currentUser, fail, guard, IPV4_RE } from '@/mocks/http'
-import { collection, newId, nowIso } from '@/mocks/db'
+import { collection, dataMode, newId, nowIso } from '@/mocks/db'
 import { assetsStore, installStore, isOn, modulesStore } from '@/mocks/stores'
 import type { ModuleId } from '@/lib/modules'
 import { mockDeviceProgress } from '@/lib/progress'
@@ -60,7 +60,6 @@ const DEFS: Def[] = [
 type StoredAsset = ReturnType<typeof assetsStore.get>[number]
 const NO_SWITCH: Id[] = ['nmap-versions', 'snmp', 'zap']
 
-/** The box's line of a run queued behind another with a time it starts: the discovery run's own message and the forecast say it with this one function. */
 /** A vulnerability check's items as the box stores them (modules/scan runrows.go): each device with its check's result, then the
  *  finding the check confirmed, labelled by its template. */
 const vulnItems = (rows: { target_id: string; label: string; template: string | null; result: string; finding_id: string | null; note: string }[]) =>
@@ -68,7 +67,10 @@ const vulnItems = (rows: { target_id: string; label: string; template: string | 
     { subject_kind: 'device', subject_id: x.target_id, label: x.label, outcome: x.result, note: x.note },
     ...(x.finding_id ? [{ subject_kind: 'finding', subject_id: x.finding_id, label: x.template ?? 'no template', outcome: x.template ? 'template' : 'no_template', note: null }] : []),
   ]).map((it, i) => ({ seq: i + 1, ...it }))
-const queuedBehindLine = (behind: string, startsMs: number, now: number) => `Queued behind “${behind}”; it starts in about ${Math.max(1, Math.ceil((startsMs - now) / 60000))} minutes`
+/** The box's own words for the wait (core/run summary.go about): under 90 seconds "about a minute", else whole minutes rounded up. */
+const aboutWait = (ms: number) => (ms < 90_000 ? 'about a minute' : `about ${Math.ceil(ms / 60000)} minutes`)
+/** The box's line of a run queued behind another with a time it starts: the discovery run's own message and the forecast say it with this one function. */
+const queuedBehindLine = (behind: string, startsMs: number, now: number) => `Queued behind “${behind}”; it starts in ${aboutWait(startsMs - now)}`
 /** The same for a run whose kind cannot tell how long the run in its way takes (an external scan, a vulnerability check). */
 const queuedBehindUntilEnd = (behind: string) => `Queued behind “${behind}”; it starts when that run ends`
 
@@ -445,6 +447,11 @@ function engineRuns(): RunRow[] {
  */
 export function enginesMock(): EngineRow[] {
   const at = (min: number) => new Date(Date.now() + min * 60_000).toISOString()
+  // a clean install has run nothing: every lane is free (no invented runs, requesters or counts)
+  if (dataMode() === 'clean') {
+    const free = { waiting: { people: 0, scheduled: 0, background: 0, next: null }, background_eta_at: null }
+    return [{ id: 'nmap', places: [{ kept_for: null, run: null }, { kept_for: 'people', run: null }], ...free }, { id: 'nuclei', places: [{ kept_for: null, run: null }], ...free }]
+  }
   return [
     { id: 'nmap',
       places: [

@@ -1588,7 +1588,7 @@ func buildServices(ctx context.Context, d *deps) error {
 	if d.Inventory != nil {
 		home.Devices = d.Inventory.DeviceCounts
 	}
-	home.Public = publicExploited(*d) // External exposure's exploited issues (S-EXP-2b), counted apart from the findings
+	home.Public = publicExploited(*d) // External exposure's exploited issues, counted apart from the findings
 	d.FindingHandlers.SetHome(home)
 	d.FindingHandlers.SetScanReach(scanReach(d))
 	// The ai service comes before mitigation: mitigation reaches the AI only through this door (mitigation.AI), and the door is

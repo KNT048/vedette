@@ -19849,9 +19849,9 @@ func (s *Server) handleExposureGetExposureGreenboneRequest(args [0]string, argsE
 
 // handleExposureGetExposureIssuesExploitedRequest handles exposure_get_exposure_issues_exploited operation.
 //
-// Open issues of verified public targets that name a CVE an exploited list names now (the band of
-// Findings and the public candidates of Home): strong first, then the most severe, then ransomware,
-// then the last seen first, at most 500. 409 module_off while external exposure is off.
+// Open issues of the public targets that name a CVE an exploited list names now (the band of Findings
+// and the public candidates of Home): strong first, then the most severe, then ransomware, then the
+// last seen first, at most 500. 404 while External exposure is off, as every route of the module.
 //
 // GET /exposure/issues/exploited
 func (s *Server) handleExposureGetExposureIssuesExploitedRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -19920,7 +19920,7 @@ func (s *Server) handleExposureGetExposureIssuesExploitedRequest(args [0]string,
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    ExposureGetExposureIssuesExploitedOperation,
-			OperationSummary: "Open issues of verified public targets that name a CVE an exploited list names now (the band of Findings and the public candidates of Home): strong first, then the most severe, then ransomware, then the last seen first, at most 500. 409 module_off while external exposure is off",
+			OperationSummary: "Open issues of the public targets that name a CVE an exploited list names now (the band of Findings and the public candidates of Home): strong first, then the most severe, then ransomware, then the last seen first, at most 500. 404 while External exposure is off, as every route of the module",
 			OperationID:      "exposure_get_exposure_issues_exploited",
 			Body:             nil,
 			RawBody:          rawBody,

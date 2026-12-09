@@ -23,7 +23,7 @@ type HomeSources struct {
 	Devices   func(ctx context.Context) (total, pending int, err error)
 	Alerts    func(ctx context.Context, since time.Time) (sent, failed int, err error)
 	Incidents func(ctx context.Context) (open, urgent int, err error)
-	// Public is External exposure's open issues of verified public targets that name an exploited CVE (S-EXP-2b), counted apart from
+	// Public is External exposure's open issues of public targets that name an exploited CVE, counted apart from
 	// the findings; nil (no source, or the module off) answers null.
 	Public func(ctx context.Context) (*PublicExploited, error)
 }

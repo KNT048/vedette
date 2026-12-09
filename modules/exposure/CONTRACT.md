@@ -513,11 +513,11 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   `TestContract_INV50_WordPressHTTPAndHTTPSAreOneSite`), `TestDeepSettings_WordPressReadsTakeTheIPTargetsWebSettings`,
   `cmd/vedette` `TestWordPressPlan_*`, `TestExposureRunnerAsksWordPressComponents`, `TestExposureRunnerHandsTheAddressSettingsToTheWordPressReads`,
   `TestExposureMatcher_CPE23Strings`, `TestExposureMatcher_WordPressComponents`.
-- **INV-51** (S-EXP-2b; `exploited.go`, `writer.go`, `reuse.go`; `cmd/vedette` `publicExploited`, `exposurematch.go`) **The open issues
+- **INV-51** (S-EXP-2; `exploited.go`, `writer.go`, `reuse.go`; `cmd/vedette` `publicExploited`, `exposurematch.go`) **The open issues
   that name a CVE an exploited list names now are one list for Home and Findings, each with how it was found.** `ExploitedIssues` (`GET
   /exposure/issues/exploited`, and Home's `public` through findings' `HomeSources.Public`) reads every open issue with a CVE, keeps
-  the CVEs today's lists carry (the Matcher's `ExploitedLookup`, with the ransomware flag; else `Config.Exploited`), and states its
-  basis: a match issue's own (`version`, `product`, `js_library`, `template`), `template` for nuclei and for an nmap script that
+  the CVEs exploited now by the rule the exposure alerts use (`Config.Exploited`), with the exploited list's ransomware flag (the Matcher's `ExploitedLookup`; Feeds off leaves it false), an unreadable row skipped and logged, and states its
+  basis: a match issue's own (`version`, `product`, `js_library`, `template`), `template` for nuclei, an nmap script or a ZAP active rule that
   confirmed the finding, `openvas` with the result's QoD. Strong: a version without a distribution's possible backport, a template, or
   OpenVAS at QoD 95 or more (an active check; a banner's version is 80). The order is strong, severity, ransomware, then the last seen
   first; at most 500 with the total. A match issue stores how it was matched and an OpenVAS one its QoD in its detail

@@ -51024,9 +51024,10 @@ type ExposureGetExposureIssuesExploitedOKItemsItem struct {
 	Backport bool `json:"backport"`
 	// How it was found: version (a version the service or a file of the site states is inside the CVE's
 	// range), product (only the product name matched), js_library (a JavaScript library the page loads),
-	// template (a safe check confirmed it by the answer), openvas (an OpenVAS result).
+	// template (a check confirmed it by the answer: a nuclei template, an nmap script, a ZAP active rule),
+	// openvas (an OpenVAS result).
 	Basis ExposureGetExposureIssuesExploitedOKItemsItemBasis `json:"basis"`
-	// The issue's CVEs an exploited list names, as the lists are read when asked.
+	// The issue's CVEs exploited now (the rule of the exploited alerts), as read when asked.
 	Cves      []string  `json:"cves"`
 	FirstSeen time.Time `json:"first_seen"`
 	// The first release that carries the fix, when the CVE's range has an excluded end ("before 6.9":
@@ -51229,7 +51230,8 @@ func (s *ExposureGetExposureIssuesExploitedOKItemsItem) SetVersion(val NilString
 
 // How it was found: version (a version the service or a file of the site states is inside the CVE's
 // range), product (only the product name matched), js_library (a JavaScript library the page loads),
-// template (a safe check confirmed it by the answer), openvas (an OpenVAS result).
+// template (a check confirmed it by the answer: a nuclei template, an nmap script, a ZAP active rule),
+// openvas (an OpenVAS result).
 type ExposureGetExposureIssuesExploitedOKItemsItemBasis string
 
 const (
@@ -103894,8 +103896,8 @@ func (s *FindingsGetFindingsOverviewOKPossibleCauses) SetVersionNeeded(val int) 
 }
 
 type FindingsGetFindingsOverviewOKPublic struct {
-	// Open issues of verified public targets (External exposure) that name a CVE an exploited list names
-	// now, one per issue (a CVE on a port): counted apart from the open findings, like possible.
+	// Open issues of the public targets (External exposure) that name a CVE an exploited list names now,
+	// one per issue (a CVE on a port): counted apart from the open findings, like possible.
 	Exploited int `json:"exploited"`
 	// The first of them, as GET /exposure/issues/exploited orders them (same fields as ExploitedIssue).
 	Items []FindingsGetFindingsOverviewOKPublicItemsItem `json:"items"`

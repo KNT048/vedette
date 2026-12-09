@@ -1241,7 +1241,7 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   newest such reason. A request never waits for the counting once one answer exists:
   the last one is kept across a restart and served at once; after a change of the findings it is `stale` while the next is counted in
   the background (only while Home was asked for in the last 5 minutes); after 3 failed countings in a row a request gets the error.
-  `public` (S-EXP-2b) is External exposure's open issues that name an exploited CVE (`HomeSources.Public`, exposure INV-51), counted
+  `public` is External exposure's open issues that name an exploited CVE (`HomeSources.Public`, exposure INV-51), counted
   apart from the findings like `possible` and never in `open`: read at every call, never from a kept answer, so a scan or a handling
   shows at once; the first `PublicTop` of exposure's order; null while the exposure module is off or no source is wired
   (`TestOverview_PublicExploitedReadAtEveryCall`). findings reads none of its fields.

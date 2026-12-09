@@ -761,7 +761,7 @@ export const Overview = z.object({
   }),
   possible: PossibleCounts.describe('Possible CVEs (Vedette cannot decide them), counted apart from the open findings: "158 open findings · 16 possible"'),
   public: z.object({
-    exploited: z.number().int().min(0).describe('Open issues of verified public targets (External exposure) that name a CVE an exploited list names now, one per issue (a CVE on a port): counted apart from the open findings, like possible'),
+    exploited: z.number().int().min(0).describe('Open issues of the public targets (External exposure) that name a CVE an exploited list names now, one per issue (a CVE on a port): counted apart from the open findings, like possible'),
     strong: z.number().int().min(0).describe('Of them, the proved ones (ExploitedIssue.strong: basis version without backport, template, or OpenVAS with QoD 95 or more)'),
     items: z.array(z.object({
       issue_id: z.string(),

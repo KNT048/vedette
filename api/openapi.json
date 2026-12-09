@@ -25733,7 +25733,7 @@
     "/exposure/issues/exploited": {
       "get": {
         "operationId": "exposure_get_exposure_issues_exploited",
-        "summary": "Open issues of verified public targets that name a CVE an exploited list names now (the band of Findings and the public candidates of Home): strong first, then the most severe, then ransomware, then the last seen first, at most 500. 409 module_off while external exposure is off",
+        "summary": "Open issues of the public targets that name a CVE an exploited list names now (the band of Findings and the public candidates of Home): strong first, then the most severe, then ransomware, then the last seen first, at most 500. 404 while External exposure is off, as every route of the module",
         "tags": [
           "exposure"
         ],
@@ -25807,7 +25807,7 @@
                               "type": "string",
                               "pattern": "^CVE-\\d{4}-\\d{4,}$"
                             },
-                            "description": "The issue's CVEs an exploited list names, as the lists are read when asked"
+                            "description": "The issue's CVEs exploited now (the rule of the exploited alerts), as read when asked"
                           },
                           "title": {
                             "type": "string"
@@ -25831,7 +25831,7 @@
                               "template",
                               "openvas"
                             ],
-                            "description": "How it was found: version (a version the service or a file of the site states is inside the CVE's range), product (only the product name matched), js_library (a JavaScript library the page loads), template (a safe check confirmed it by the answer), openvas (an OpenVAS result)"
+                            "description": "How it was found: version (a version the service or a file of the site states is inside the CVE's range), product (only the product name matched), js_library (a JavaScript library the page loads), template (a check confirmed it by the answer: a nuclei template, an nmap script, a ZAP active rule), openvas (an OpenVAS result)"
                           },
                           "backport": {
                             "type": "boolean",
@@ -54461,7 +54461,7 @@
                               "type": "integer",
                               "minimum": 0,
                               "maximum": 9007199254740991,
-                              "description": "Open issues of verified public targets (External exposure) that name a CVE an exploited list names now, one per issue (a CVE on a port): counted apart from the open findings, like possible"
+                              "description": "Open issues of the public targets (External exposure) that name a CVE an exploited list names now, one per issue (a CVE on a port): counted apart from the open findings, like possible"
                             },
                             "strong": {
                               "type": "integer",

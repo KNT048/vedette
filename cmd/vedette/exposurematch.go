@@ -284,25 +284,49 @@ func cpeBase(cpe string) string {
 }
 
 // cpe23 turns the CPE 2.2 URI nmap prints ("cpe:/a:apache:http_server:2.4.49") into a CPE 2.3 string with the other attributes
-// "*". Only plain URIs are taken (letters, digits, '.', '_', '-'); a percent-encoded or packed one gives "" (not compared).
+// "*". Only plain URIs are taken (letters, digits, '.', '_', '-'); a percent-encoded or packed one gives "" (not compared). A full
+// CPE 2.3 string (exposure's WordPress components: "cpe:2.3:a:<vendor>:<product>:<version>:*:*:*:<sw_edition>:wordpress:*:*") is
+// taken as it is under the same rule: its 11 attributes each "*" or plain, never quoted characters or wildcards inside a value.
 func cpe23(uri string) string {
-	rest, ok := strings.CutPrefix(strings.ToLower(uri), "cpe:/")
-	if !ok {
-		return ""
-	}
-	f := strings.Split(rest, ":")
-	if len(f) < 3 || len(f) > 7 {
-		return ""
-	}
-	attrs := []string{"*", "*", "*", "*", "*", "*", "*", "*", "*", "*", "*"}
-	for i, v := range f {
+	plain := func(v string) bool {
 		for _, r := range v {
 			if (r < 'a' || r > 'z') && (r < '0' || r > '9') && r != '.' && r != '_' && r != '-' {
-				return ""
+				return false
 			}
 		}
-		if v != "" {
+		return true
+	}
+	attrs := []string{"*", "*", "*", "*", "*", "*", "*", "*", "*", "*", "*"}
+	if rest, ok := strings.CutPrefix(strings.ToLower(uri), "cpe:2.3:"); ok {
+		f := strings.Split(rest, ":")
+		if len(f) != len(attrs) {
+			return ""
+		}
+		for i, v := range f {
+			if v == "" || v != "*" && !plain(v) {
+				return ""
+			}
 			attrs[i] = v
+		}
+		if attrs[1] == "-" || attrs[2] == "-" {
+			return ""
+		}
+	} else {
+		rest, ok := strings.CutPrefix(strings.ToLower(uri), "cpe:/")
+		if !ok {
+			return ""
+		}
+		f := strings.Split(rest, ":")
+		if len(f) < 3 || len(f) > 7 {
+			return ""
+		}
+		for i, v := range f {
+			if !plain(v) {
+				return ""
+			}
+			if v != "" {
+				attrs[i] = v
+			}
 		}
 	}
 	if (attrs[0] != "a" && attrs[0] != "o" && attrs[0] != "h") || attrs[1] == "*" || attrs[2] == "*" {

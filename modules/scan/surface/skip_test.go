@@ -103,7 +103,7 @@ func TestGentleDialsSlower(t *testing.T) {
 		t.Fatal("pace")
 	}
 	// the scan's worst case at the gentle rate: the port scan of 20 addresses, the rest as at the normal rate (the comment of scanTimeout)
-	if extra := time.Duration(20*len(commonPorts))*time.Second/gentleDialRate - time.Duration(20*len(commonPorts))*time.Second/dialRate; 271*time.Second+extra > scanTimeout {
-		t.Fatalf("a gentle scan's worst case is over scanTimeout by %s", 271*time.Second+extra-scanTimeout)
+	if extra := time.Duration(20*len(commonPorts))*time.Second/gentleDialRate - time.Duration(20*len(commonPorts))*time.Second/dialRate; 271*time.Second+wpPhaseTimeout+wpReserve+extra > scanTimeout {
+		t.Fatalf("a gentle scan's worst case is over scanTimeout by %s", 271*time.Second+wpPhaseTimeout+wpReserve+extra-scanTimeout)
 	}
 }

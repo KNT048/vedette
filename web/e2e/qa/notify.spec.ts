@@ -196,6 +196,7 @@ test.describe('notify: alert channels (S-NOT-1)', () => {
   })
 
   test('Zalo OA: needs OA ID, recipient and a refresh token with its Secret key and App ID; each missing piece is reported at its field', async ({ page }) => {
+    test.skip(true, "Zalo OA is hidden from Alert channels on purpose since #1344 (useChannels filters 'zalo' and 'zalo-personal')")
     await startWithSample(page)
     await page.goto('/settings/channels')
     await page.getByRole('button', { name: 'Set up Zalo OA' }).click()
@@ -309,6 +310,7 @@ test.describe('notify: alert channels (S-NOT-1)', () => {
 
 test.describe('notify: approvers per channel and Zalo personal', () => {
   test('each channel type shows its own fields; Zalo OA and webhook say they only send a link', async ({ page }) => {
+    test.skip(true, "Zalo OA is hidden from Alert channels on purpose since #1344 (useChannels filters 'zalo' and 'zalo-personal')")
     // V1 does not offer AI response, so a channel without approvals has no Approvals section at all; Slack (approvals on
     // in the sample data) can still turn them off
     const noApprovals = (d: ReturnType<Page['getByRole']>) => POST_V1_IN_UI ? expect(d.getByText(/This channel cannot take approvals/)).toBeVisible() : expect(d.getByText('Approvals', { exact: true })).toHaveCount(0)
@@ -403,7 +405,7 @@ test.describe('notify: clean install', () => {
     await expect(page.getByRole('dialog')).toBeVisible()
     await page.keyboard.press('Escape')
     await page.goto('/settings/channels')
-    await expect(page.getByRole('button', { name: /^Set up (Telegram|Slack|Zalo OA|Zalo personal|Email|Webhook)$/ })).toHaveCount(6)
+    await expect(page.getByRole('button', { name: /^Set up (Telegram|Slack|Email|Webhook)$/ })).toHaveCount(4)
     await expect(page.locator('main')).not.toContainText(/acme\.example|-1002145678901/)
     await shot(page, 'notify', 'clean-channels')
     await expectAccessible(page, 'channels clean')

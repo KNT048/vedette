@@ -134,6 +134,7 @@ func moduleTables(t *testing.T) (owner map[string]string, tables []storetest.Sch
 	db := storetest.New(t)
 	owner = map[string]string{}
 	for _, s := range migrationSets(wiredModules()) {
+		// migrates on purpose: the owner of each table is read after each module
 		if err := store.Migrate(t.Context(), db, s.Module, s.FS); err != nil {
 			t.Fatal(err)
 		}

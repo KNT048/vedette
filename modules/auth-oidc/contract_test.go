@@ -558,6 +558,7 @@ func TestContract_FORBID2_NothingSecretInTheLog(t *testing.T) {
 
 func storeMigrate(t *testing.T, env *authtest.Env) error {
 	t.Helper()
+	// migrates on purpose: a second run of the module migration on a database that has it
 	return store.Migrate(t.Context(), env.DB, "auth-oidc", authoidc.Migrations)
 }
 

@@ -17,16 +17,7 @@ import (
 func TestAttacksSeen_FirstAndLatestAlertPerCVE(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
-	db := storetest.New(t)
-	if err := store.Migrate(ctx, db, "core", core.Migrations); err != nil {
-		t.Fatal(err)
-	}
-	if err := store.Migrate(ctx, db, "inventory", inventory.Migrations); err != nil {
-		t.Fatal(err)
-	}
-	if err := store.Migrate(ctx, db, "ids", idsmodule.Migrations); err != nil {
-		t.Fatal(err)
-	}
+	db := storetest.Migrated(t, storetest.Migration{Module: "core", FS: core.Migrations}, storetest.Migration{Module: "inventory", FS: inventory.Migrations}, storetest.Migration{Module: "ids", FS: idsmodule.Migrations})
 	now := time.Now().UTC().Truncate(time.Millisecond)
 	plant := func(id, dst string, first, last time.Time, cve string) {
 		t.Helper()

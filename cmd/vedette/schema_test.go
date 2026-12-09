@@ -70,6 +70,7 @@ func writeSchema(t *testing.T, b *strings.Builder, file string, sets []store.Mig
 	}
 	section("schema epoch (core/store)")
 	for _, s := range sets {
+		// migrates on purpose: the test records the schema module by module
 		if err := store.Migrate(t.Context(), db, s.Module, s.FS); err != nil {
 			t.Fatal(err)
 		}

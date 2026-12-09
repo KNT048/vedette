@@ -13,7 +13,6 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"crypto/x509/pkix"
-	"io/fs"
 	"log/slog"
 	"math/big"
 	"net"
@@ -26,7 +25,6 @@ import (
 
 	"github.com/knt048/vedette/core/audit"
 	"github.com/knt048/vedette/core/secrets"
-	"github.com/knt048/vedette/core/store"
 	"github.com/knt048/vedette/core/store/storetest"
 	"github.com/knt048/vedette/modules/ai"
 	"github.com/knt048/vedette/modules/ai/provider"
@@ -136,12 +134,7 @@ func (e2eNewsModel) Complete(context.Context, provider.Request) (provider.Respon
 func TestE2ENewsFakeInternet(t *testing.T) {
 	ctx := context.Background()
 	pages := startE2ENews(t)
-	db := storetest.New(t)
-	for name, m := range map[string]fs.FS{"core": core.Migrations, "ai": ai.Migrations} {
-		if err := store.Migrate(ctx, db, name, m); err != nil {
-			t.Fatal(err)
-		}
-	}
+	db := storetest.Migrated(t, storetest.Migration{Module: "core", FS: core.Migrations}, storetest.Migration{Module: "ai", FS: ai.Migrations})
 	sec, err := secrets.New([]byte("0123456789abcdef0123456789abcdef"))
 	if err != nil {
 		t.Fatal(err)

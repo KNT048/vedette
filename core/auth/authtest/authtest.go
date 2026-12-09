@@ -146,10 +146,15 @@ type Env struct {
 // the Service is built (for example MaxHashing).
 func New(t testing.TB, modify ...func(*auth.Config)) *Env {
 	t.Helper()
-	db := storetest.New(t)
-	if err := store.Migrate(t.Context(), db, "core", os.DirFS(migrationsDir(t))); err != nil {
-		t.Fatal(err)
-	}
+	return NewWith(t, nil, modify...)
+}
+
+// NewWith is New on a database that also has the migrations of other modules (applied after core's, from the same per-process
+// template as storetest.Migrated).
+func NewWith(t testing.TB, others []storetest.Migration, modify ...func(*auth.Config)) *Env {
+	t.Helper()
+	migs := append([]storetest.Migration{{Module: "core", FS: os.DirFS(migrationsDir(t))}}, others...)
+	db := storetest.Migrated(t, migs...)
 	sec, err := secrets.New(bytes.Repeat([]byte{9}, secrets.KeySize))
 	if err != nil {
 		t.Fatal(err)

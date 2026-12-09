@@ -69,6 +69,7 @@ func TestDeepSettings_MigrationUpOnABoxShapedDatabase(t *testing.T) {
 	t.Parallel()
 	db := storetest.New(t)
 	ctx := t.Context()
+	// migrates on purpose: the migration runs onto rows the test put there first
 	if err := store.Migrate(ctx, db, "core", core.Migrations); err != nil {
 		t.Fatal(err)
 	}
@@ -96,6 +97,7 @@ func TestDeepSettings_MigrationUpOnABoxShapedDatabase(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
+	// migrates on purpose: the migration runs onto rows the test put there first
 	if err := store.Migrate(ctx, db, "exposure", Migrations); err != nil {
 		t.Fatalf("0002 on a box's data: %v", err)
 	}
@@ -177,6 +179,7 @@ func TestDeepSettings_BackupAndRestoreCarryTheTable(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = restored.Close() })
 	for _, m := range []storetest.Migration{{Module: "core", FS: core.Migrations}, {Module: "exposure", FS: Migrations}} {
+		// migrates on purpose: the migration runs onto rows the test put there first
 		if err := store.Migrate(e.ctx(), restored, m.Module, m.FS); err != nil {
 			t.Fatal(err)
 		}
@@ -584,6 +587,26 @@ func TestDeepSettings_ADomainOnTheBoxIPTakesBothTargetsSettings(t *testing.T) {
 	d.garble(box.ID, `skip_ports = 'x'`)
 	if _, line, err := d.svc.deepGate(d.ctx(), st, netip.MustParseAddr(ipA)); err == nil && line != deepSettingsUnread {
 		t.Fatalf("unreadable settings of the address's target: %q %v", line, err)
+	}
+}
+
+// INV-50: the WordPress reads of a domain's name on the box's own IP take that IP target's ports and web paths to skip and its speed;
+// an address that is no IP target adds nothing; settings that cannot be read are an error (nothing is read there).
+func TestDeepSettings_WordPressReadsTakeTheIPTargetsWebSettings(t *testing.T) {
+	t.Parallel()
+	d := newDeepEnv(t)
+	box := d.loadTarget(d.idOfIP(ipA))
+	d.deepRow(box.ID, false, true, true, true, true, SpeedGentle, "[8443]", `["/admin","/wp-content/plugins/x/"]`)
+	ports, paths, gentle, err := d.svc.IPTargetWebSettings(d.ctx(), netip.MustParseAddr(ipA))
+	if err != nil || !gentle || !slices.Equal(ports, []int{8443}) || !slices.Equal(paths, []string{"/admin", "/wp-content/plugins/x/"}) {
+		t.Fatalf("the box's IP target: %v %v %v %v", ports, paths, gentle, err)
+	}
+	if ports, paths, gentle, err := d.svc.IPTargetWebSettings(d.ctx(), netip.MustParseAddr("198.51.100.77")); err != nil || gentle || len(ports) != 0 || len(paths) != 0 {
+		t.Fatalf("an address that is no target: %v %v %v %v", ports, paths, gentle, err)
+	}
+	d.garble(box.ID, `skip_ports = 'x'`)
+	if _, _, _, err := d.svc.IPTargetWebSettings(d.ctx(), netip.MustParseAddr(ipA)); err == nil {
+		t.Fatal("the unreadable settings of the address's target gave none")
 	}
 }
 

@@ -38,3 +38,40 @@ func TestPublishedOfReadsEveryAskedCVEAcrossChunks(t *testing.T) {
 		t.Fatalf("nothing asked: %v %v", got, err)
 	}
 }
+
+// RefURLs answers the reference URLs of every CVE asked for, across more than one chunk, sorted, and leaves out a CVE with none.
+func TestRefURLsReadsEveryAskedCVEAcrossChunks(t *testing.T) {
+	t.Parallel()
+	s, db := newStore(t)
+	n := publishedChunk + 3
+	write(t, db, func(tx *sql.Tx) error {
+		for i := range n {
+			cve := fmt.Sprintf("CVE-2024-%05d", i)
+			if _, err := tx.ExecContext(t.Context(), `INSERT INTO feeds_cve (cve, updated_at) VALUES (?, '2026-11-01T00:00:00.000Z')`, cve); err != nil {
+				return err
+			}
+			for _, u := range []string{"https://wordpress.org/plugins/b-plugin/", "https://a.example/advisory"} {
+				if _, err := tx.ExecContext(t.Context(), `INSERT INTO feeds_cve_ref (cve, url, source) VALUES (?, ?, 'nvd')`, cve, u); err != nil {
+					return err
+				}
+			}
+		}
+		_, err := tx.ExecContext(t.Context(), `INSERT INTO feeds_cve (cve, updated_at) VALUES ('CVE-2099-0001', '2026-11-01T00:00:00.000Z')`)
+		return err
+	})
+	ask := []string{"CVE-2099-0001"} // no reference
+	for i := range n {
+		ask = append(ask, fmt.Sprintf("CVE-2024-%05d", i))
+	}
+	got, err := s.RefURLs(t.Context(), ask)
+	if err != nil {
+		t.Fatal(err)
+	}
+	last := got[fmt.Sprintf("CVE-2024-%05d", n-1)]
+	if len(got) != n || len(last) != 2 || last[0] != "https://a.example/advisory" || last[1] != "https://wordpress.org/plugins/b-plugin/" {
+		t.Fatalf("got %d of %d, last %q", len(got), n, last)
+	}
+	if _, ok := got["CVE-2099-0001"]; ok {
+		t.Fatal("a CVE with no reference has some")
+	}
+}

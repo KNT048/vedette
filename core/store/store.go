@@ -159,22 +159,26 @@ func openPool(abs string, writer, incremental bool) (*sql.DB, error) {
 		// A closed connection takes its page cache with it, so keep a few open (database/sql keeps 2 by default and closes the
 		// rest as soon as they are returned) and let them go after a quiet spell. There is deliberately no open-connection cap:
 		// some read paths hold a reader connection while asking the pool for a second one, and a cap could deadlock them (TestReaderPoolServesNestedReadsWithoutACap).
-		db.SetMaxIdleConns(readerIdleConns)
+		db.SetMaxIdleConns(ReaderIdleConns)
 		db.SetConnMaxIdleTime(readerIdleTime)
 	}
 	return db, nil
 }
 
 // Reader pool sizing. Page cache = readerCacheKiB per open connection (a connection only fills it with pages it has read, so it is
-// also capped by the database size); connections beyond readerIdleConns close when returned. The mmap window is shared file cache,
+// also capped by the database size); connections beyond ReaderIdleConns close when returned. The mmap window is shared file cache,
 // not per-connection memory; note that a disk I/O error or an outside truncation of the file under a mapping is a SIGBUS (the
 // process dies and the service manager restarts it) instead of an SQLite error.
 const (
 	readerCacheKiB  = 16 * 1024
 	readerMmapBytes = 256 << 20
-	readerIdleConns = 4
 	readerIdleTime  = 5 * time.Minute
 )
+
+// ReaderIdleConns is how many connections the reader pool keeps open between reads. A read that finds them all busy opens a new
+// connection, which is closed again when it is returned: opening one applies the DSN pragmas and parses the whole schema, and its page
+// cache is lost. Code that starts many reads at once (the event bus) keeps its share of the pool below this number.
+const ReaderIdleConns = 4
 
 // verifyWAL reads the journal mode back: a DSN pragma that the driver ignored must not go unnoticed.
 func verifyWAL(ctx context.Context, w *sql.DB) error {

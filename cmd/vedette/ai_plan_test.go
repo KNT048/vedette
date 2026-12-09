@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
-	"io/fs"
 	"log/slog"
 	"os"
 	"strings"
@@ -16,7 +15,6 @@ import (
 	"github.com/knt048/vedette/core/apierr"
 	"github.com/knt048/vedette/core/audit"
 	"github.com/knt048/vedette/core/secrets"
-	"github.com/knt048/vedette/core/store"
 	"github.com/knt048/vedette/core/store/storetest"
 	"github.com/knt048/vedette/modules/ai"
 	"github.com/knt048/vedette/modules/ai/provider"
@@ -98,12 +96,7 @@ func TestLiveResponsePlan(t *testing.T) {
 		t.Skip("set VEDETTE_LIVE_AI=1 and ANTHROPIC_API_KEY to run the live AI test")
 	}
 	ctx := t.Context()
-	db := storetest.New(t)
-	for name, m := range map[string]fs.FS{"core": core.Migrations, "ai": ai.Migrations, "response": response.Migrations} {
-		if err := store.Migrate(ctx, db, name, m); err != nil {
-			t.Fatal(err)
-		}
-	}
+	db := storetest.Migrated(t, storetest.Migration{Module: "core", FS: core.Migrations}, storetest.Migration{Module: "ai", FS: ai.Migrations}, storetest.Migration{Module: "response", FS: response.Migrations})
 	sec, err := secrets.New([]byte("0123456789abcdef0123456789abcdef"))
 	if err != nil {
 		t.Fatal(err)
@@ -163,12 +156,7 @@ func (p *planProvider) Complete(_ context.Context, req provider.Request) (provid
 // of what was sent links the proposals and the requests.
 func TestPlannerListsTheBoxReadsAndRecordsWhatWasSent(t *testing.T) {
 	ctx := t.Context()
-	db := storetest.New(t)
-	for name, m := range map[string]fs.FS{"core": core.Migrations, "ai": ai.Migrations} {
-		if err := store.Migrate(ctx, db, name, m); err != nil {
-			t.Fatal(err)
-		}
-	}
+	db := storetest.Migrated(t, storetest.Migration{Module: "core", FS: core.Migrations}, storetest.Migration{Module: "ai", FS: ai.Migrations})
 	sec, err := secrets.New([]byte("0123456789abcdef0123456789abcdef"))
 	if err != nil {
 		t.Fatal(err)

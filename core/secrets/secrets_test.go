@@ -791,6 +791,7 @@ func TestOpenOrCreateLeavesTheKeyAloneOnOtherErrors(t *testing.T) {
 	}
 	t.Run("newer key version", func(t *testing.T) {
 		t.Parallel()
+		ctx := t.Context() // this subtest's own context, not the parent test's
 		s, db := newStore(t)
 		const purpose = "core_device_cookie.key"
 		_, err := s.OpenOrCreate(ctx, db, purpose, 32)
@@ -811,6 +812,7 @@ func TestOpenOrCreateLeavesTheKeyAloneOnOtherErrors(t *testing.T) {
 	})
 	t.Run("restricted purpose", func(t *testing.T) {
 		t.Parallel()
+		ctx := t.Context() // this subtest's own context, not the parent test's
 		s, db := newStore(t)
 		const purpose = "restricted.box_key"
 		id, ct := resealed(ctx, t, s, db, purpose)
@@ -824,6 +826,7 @@ func TestOpenOrCreateLeavesTheKeyAloneOnOtherErrors(t *testing.T) {
 	})
 	t.Run("cancelled context", func(t *testing.T) {
 		t.Parallel()
+		ctx := t.Context() // this subtest's own context, not the parent test's
 		s, db := newStore(t)
 		const purpose = "core_device_cookie.key"
 		id, ct := resealed(ctx, t, s, db, purpose)
@@ -836,6 +839,7 @@ func TestOpenOrCreateLeavesTheKeyAloneOnOtherErrors(t *testing.T) {
 	})
 	t.Run("database error", func(t *testing.T) {
 		t.Parallel()
+		ctx := t.Context() // this subtest's own context, not the parent test's
 		s, db := newStore(t)
 		const purpose = "core_device_cookie.key"
 		resealed(ctx, t, s, db, purpose)

@@ -3,6 +3,7 @@
 package storetest
 
 import (
+	"context"
 	"crypto/sha256"
 	"errors"
 	"fmt"
@@ -57,12 +58,12 @@ func AssertMigrationsUsePrefix(t testing.TB, module string, fsys fs.FS, prefix s
 	db := New(t)
 	ctx := t.Context()
 	for _, m := range base {
-		if err := store.Migrate(ctx, db, m.Module, m.FS); err != nil {
+		if err := store.Migrate(ctx, db, m.Module, m.FS); err != nil { // migrates on purpose: the test snapshots the database around each step
 			t.Fatalf("storetest: migrate base %s: %v", m.Module, err)
 		}
 	}
 	beforeObjs, beforeSums := snapshot(t, db)
-	if err := store.Migrate(ctx, db, module, fsys); err != nil {
+	if err := store.Migrate(ctx, db, module, fsys); err != nil { // migrates on purpose: the rows before and after this step are compared
 		t.Fatalf("storetest: migrate %s: %v", module, err)
 	}
 	afterObjs, afterSums := snapshot(t, db)
@@ -254,16 +255,12 @@ func checksum(t testing.TB, db *store.DB, table string) string {
 	return fmt.Sprintf("%d:%x", len(lines), h)
 }
 
-// NewMigrated is New plus the migrations of one module read from dir (a path relative to the
+// NewMigrated is New plus the migrations (copied from a per-process template, see Migrated) of one module read from dir (a path relative to the
 // test's working directory, e.g. "../../modules/core/migrations/sqlite"). Library packages under
 // core/ cannot import modules/, so their tests load the SQL files from disk instead.
 func NewMigrated(t testing.TB, module, dir string) *store.DB {
 	t.Helper()
-	db := New(t)
-	if err := store.Migrate(t.Context(), db, module, os.DirFS(dir)); err != nil {
-		t.Fatalf("storetest: migrate %s: %v", module, err)
-	}
-	return db
+	return Migrated(t, Migration{Module: module, FS: os.DirFS(dir)})
 }
 
 // Migrated is New plus migs applied in order, from a copy: the migrations run once per test process for each list (keyed by module
@@ -272,7 +269,16 @@ func NewMigrated(t testing.TB, module, dir string) *store.DB {
 // cmd/vedette/tpldb_test.go). The database is in the state store.Migrate of each one leaves; nothing is shared between tests.
 func Migrated(t testing.TB, migs ...Migration) *store.DB {
 	t.Helper()
-	b, err := template(t, migs)
+	return Prepared(t, "", nil, migs...)
+}
+
+// Prepared is Migrated plus one more step on the migrated database, run once per test process for each (name, migs) pair: it is
+// for state every test of a package starts from (rows a service seeds at start). name says which step this is and must be the same
+// for the same step in every test; prepare receives the database before it is closed into the template and must give the same
+// state whichever test runs it. A test that needs a different state uses Migrated.
+func Prepared(t testing.TB, name string, prepare func(context.Context, *store.DB) error, migs ...Migration) *store.DB {
+	t.Helper()
+	b, err := template(t, migs, name, prepare)
 	if err != nil {
 		t.Fatalf("storetest: migrate: %v", err)
 	}
@@ -304,11 +310,12 @@ var (
 )
 
 // template returns the bytes of a closed database that migs were applied to, building it on the first call for that list.
-func template(t testing.TB, migs []Migration) ([]byte, error) {
+func template(t testing.TB, migs []Migration, name string, prepare func(context.Context, *store.DB) error) ([]byte, error) {
 	key, err := templateKey(migs)
 	if err != nil {
 		return nil, err
 	}
+	key += "\n" + name
 	templatesMu.Lock()
 	m := templates[key]
 	if m == nil {
@@ -316,7 +323,7 @@ func template(t testing.TB, migs []Migration) ([]byte, error) {
 		templates[key] = m
 	}
 	templatesMu.Unlock()
-	m.once.Do(func() { m.b, m.err = buildTemplate(t, migs) })
+	m.once.Do(func() { m.b, m.err = buildTemplate(t, migs, prepare) })
 	if m.err == nil && len(m.b) == 0 {
 		return nil, errors.New("the template database was not built (an earlier build panicked)")
 	}
@@ -348,7 +355,7 @@ func templateKey(migs []Migration) (string, error) {
 	return fmt.Sprintf("%x", h.Sum(nil)), nil
 }
 
-func buildTemplate(t testing.TB, migs []Migration) ([]byte, error) {
+func buildTemplate(t testing.TB, migs []Migration, prepare func(context.Context, *store.DB) error) ([]byte, error) {
 	ctx := t.Context() // alive for the whole build: it runs inside the calling test (sync.Once), before the test can end
 	dir, err := os.MkdirTemp("", "vedette-storetest-")
 	if err != nil {
@@ -361,9 +368,15 @@ func buildTemplate(t testing.TB, migs []Migration) ([]byte, error) {
 		return nil, err
 	}
 	for _, m := range migs {
-		if err := store.Migrate(ctx, db, m.Module, m.FS); err != nil {
+		if err := store.Migrate(ctx, db, m.Module, m.FS); err != nil { // migrates on purpose: this builds the per-process template
 			_ = db.Close()
 			return nil, fmt.Errorf("%s: %w", m.Module, err)
+		}
+	}
+	if prepare != nil {
+		if err := prepare(ctx, db); err != nil {
+			_ = db.Close()
+			return nil, fmt.Errorf("prepare: %w", err)
 		}
 	}
 	if err := db.Close(); err != nil {

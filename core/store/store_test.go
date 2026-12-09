@@ -248,11 +248,12 @@ func objects(ctx context.Context, t *testing.T, db *store.DB) []string {
 
 func TestMigrate(t *testing.T) {
 	t.Parallel()
-	ctx := t.Context()
 
 	t.Run("applies, records in the module version table, is idempotent", func(t *testing.T) {
 		t.Parallel()
+		ctx := t.Context() // this subtest's own context, not the parent test's
 		db := storetest.New(t)
+		// migrates on purpose: the test is about the migration runner
 		if err := store.Migrate(ctx, db, "my-mod", migrations(goodMigration)); err != nil {
 			t.Fatal(err)
 		}
@@ -269,6 +270,7 @@ func TestMigrate(t *testing.T) {
 		if versions != 1 {
 			t.Fatalf("version rows for 1 = %d, want 1", versions)
 		}
+		// migrates on purpose: the test is about the migration runner
 		if err := store.Migrate(ctx, db, "my-mod", migrations(goodMigration)); err != nil {
 			t.Fatalf("second run: %v", err)
 		}
@@ -285,12 +287,15 @@ func TestMigrate(t *testing.T) {
 
 	t.Run("two modules keep separate version tables", func(t *testing.T) {
 		t.Parallel()
+		ctx := t.Context() // this subtest's own context, not the parent test's
 		db := storetest.New(t)
 		a := migrations("-- +goose Up\nCREATE TABLE aaa_t (x);\n")
 		b := migrations("-- +goose Up\nCREATE TABLE bbb_t (x);\n")
+		// migrates on purpose: the test is about the migration runner
 		if err := store.Migrate(ctx, db, "aaa", a); err != nil {
 			t.Fatal(err)
 		}
+		// migrates on purpose: the test is about the migration runner
 		if err := store.Migrate(ctx, db, "bbb", b); err != nil {
 			t.Fatal(err)
 		}
@@ -304,8 +309,10 @@ func TestMigrate(t *testing.T) {
 
 	t.Run("rejects bad module ids", func(t *testing.T) {
 		t.Parallel()
+		ctx := t.Context() // this subtest's own context, not the parent test's
 		db := storetest.New(t)
 		for _, id := range []string{"", "Core", "1abc", "a b", "a;drop", "a_b", "-a", "a/b", "abcdefghijklmnopqrstuvwxyzabcdefg"} {
+			// migrates on purpose: the test is about the migration runner
 			err := store.Migrate(ctx, db, id, migrations(goodMigration))
 			if !errors.Is(err, store.ErrMigration) {
 				t.Errorf("module %q: err = %v, want ErrMigration", id, err)
@@ -315,8 +322,10 @@ func TestMigrate(t *testing.T) {
 
 	t.Run("forward-only: a Down section is refused and nothing runs", func(t *testing.T) {
 		t.Parallel()
+		ctx := t.Context() // this subtest's own context, not the parent test's
 		db := storetest.New(t)
 		withDown := goodMigration + "-- +goose Down\nDROP TABLE zed_thing;\n"
+		// migrates on purpose: the test is about the migration runner
 		err := store.Migrate(ctx, db, "zed", migrations(withDown))
 		if !errors.Is(err, store.ErrMigration) {
 			t.Fatalf("err = %v, want ErrMigration", err)
@@ -328,8 +337,10 @@ func TestMigrate(t *testing.T) {
 
 	t.Run("a failing migration leaves no partial schema", func(t *testing.T) {
 		t.Parallel()
+		ctx := t.Context() // this subtest's own context, not the parent test's
 		db := storetest.New(t)
 		bad := "-- +goose Up\nCREATE TABLE zed_ok (x);\nCREATE TABLE zed_ok (x);\n"
+		// migrates on purpose: the test is about the migration runner
 		if err := store.Migrate(ctx, db, "zed", migrations(bad)); err == nil {
 			t.Fatal("expected error")
 		}
@@ -706,10 +717,12 @@ func TestMigrateStartsOnADatabaseNewerThanTheBinary(t *testing.T) {
 		"0001_init.sql": {Data: []byte(goodMigration)},
 		"0002_more.sql": {Data: []byte("-- +goose Up\nCREATE TABLE zed_more (id TEXT PRIMARY KEY);\n")},
 	}
+	// migrates on purpose: the test is about the migration runner
 	if err := store.Migrate(ctx, db, "my-mod", newer); err != nil {
 		t.Fatal(err)
 	}
 	before := objects(ctx, t, db)
+	// migrates on purpose: the test is about the migration runner
 	if err := store.Migrate(ctx, db, "my-mod", migrations(goodMigration)); err != nil { // the older binary: only 0001
 		t.Fatalf("an older binary must start on a newer database: %v", err)
 	}
@@ -730,6 +743,7 @@ func TestModuleSinceIsTheFirstMigration(t *testing.T) {
 		t.Fatalf("before any migration: %v, %v; want zero, nil", at, err)
 	}
 	before := time.Now().UTC().Add(-time.Minute)
+	// migrates on purpose: the test is about the migration runner
 	if err := store.Migrate(ctx, db, "my-mod", migrations(goodMigration)); err != nil {
 		t.Fatal(err)
 	}

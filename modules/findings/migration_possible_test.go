@@ -19,6 +19,7 @@ func TestMigration3_KeepsTheRowsOfTheReleaseBefore(t *testing.T) {
 	ctx := t.Context()
 	db := storetest.New(t)
 	for _, m := range []storetest.Migration{{Module: "core", FS: core.Migrations}, {Module: "inventory", FS: inventory.Migrations}} {
+		// migrates on purpose: the test is about this migration on pre-filled data
 		if err := store.Migrate(ctx, db, m.Module, m.FS); err != nil {
 			t.Fatal(err)
 		}
@@ -38,6 +39,7 @@ func TestMigration3_KeepsTheRowsOfTheReleaseBefore(t *testing.T) {
 		('q-2', 'a-1', 's-1', NULL, 'older_line', '{"cve_list":["CVE-2026-1002","CVE-2026-1003"],"line":"15.1"}', 2, '2026-11-01T00:00:00.000Z', 'not_affected', 'ana@example.com', '2026-11-02T00:00:00.000Z'),
 		('q-3', 'a-1', 's-1', NULL, 'version_needed', '{"cve_list":["CVE-2026-1004"]}', 1, '2026-11-01T00:00:00.000Z', NULL, NULL, NULL)`)
 	before := storetestChecksum(t, db)
+	// migrates on purpose: the test is about this migration on pre-filled data
 	if err := store.Migrate(ctx, db, "findings", Migrations); err != nil {
 		t.Fatal(err)
 	}

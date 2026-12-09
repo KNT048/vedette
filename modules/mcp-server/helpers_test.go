@@ -164,13 +164,7 @@ type world struct {
 
 func newWorld(t *testing.T) *world {
 	t.Helper()
-	db := storetest.New(t)
-	if err := store.Migrate(t.Context(), db, "core", core.Migrations); err != nil {
-		t.Fatal(err)
-	}
-	if err := store.Migrate(t.Context(), db, mcpserver.ModuleID, mcpserver.Migrations); err != nil {
-		t.Fatal(err)
-	}
+	db := storetest.Migrated(t, storetest.Migration{Module: "core", FS: core.Migrations}, storetest.Migration{Module: mcpserver.ModuleID, FS: mcpserver.Migrations})
 	w := &world{t: t, db: db, src: sampleSource(), clock: &clock{now: t0}, sw: &switches{}}
 	w.sw.on.Store(true)
 	svc, err := mcpserver.New(mcpserver.Config{DB: db, Audit: audit.New(w.clock.Now), Log: slog.New(slog.DiscardHandler), Clock: w.clock.Now, Source: w.src, Modules: w.sw,

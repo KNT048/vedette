@@ -40,10 +40,7 @@ func TestMain(m *testing.M) {
 
 func migrated(t *testing.T) *store.DB {
 	t.Helper()
-	db := storetest.New(t)
-	if err := store.Migrate(t.Context(), db, "core", core.Migrations); err != nil {
-		t.Fatal(err)
-	}
+	db := storetest.Migrated(t, storetest.Migration{Module: "core", FS: core.Migrations})
 	return db
 }
 
@@ -350,11 +347,13 @@ func TestContract_Migrations(t *testing.T) {
 			return b.String()
 		}
 		for range 2 {
+			// migrates on purpose: the test repeats the core migration on a migrated database
 			if err := store.Migrate(t.Context(), db, "core", core.Migrations); err != nil {
 				t.Fatal(err)
 			}
 		}
 		after := snapshot()
+		// migrates on purpose: the test repeats the core migration on a migrated database
 		if err := store.Migrate(t.Context(), db, "core", core.Migrations); err != nil {
 			t.Fatal(err)
 		}

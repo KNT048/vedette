@@ -29,6 +29,7 @@ export function BoxRestarting() {
   const { t } = useTranslation('core')
   const qc = useQueryClient()
   const [gaveUp, setGaveUp] = useState(false)
+  const [ready, setReady] = useState(false)
   const kept = keptNow
   useEffect(() => {
     void qc.cancelQueries()
@@ -40,14 +41,16 @@ export function BoxRestarting() {
       let open = false
       try { open = !(await api.get<SetupStatus>('/setup')).complete } catch { /* the box is down or restarting: keep waiting */ }
       if (stop) return
-      if (open) { nav.toSetup(); return }
+      // the box is back: straight on to setup, unless the page lists what was not deleted; then the administrator reads it and
+      // goes on with "Continue to setup" (moving on by itself took the list away within a second)
+      if (open) { if (kept.length) setReady(true); else nav.toSetup(); return }
       if (Date.now() - started > GIVE_UP_MS) { setGaveUp(true); return }
       timer = setTimeout(() => void poll(nextDelay(delay)), delay)
     }
     void poll(restartWait.firstMs)
     return () => { stop = true; clearTimeout(timer) }
-  }, [qc])
-  const wait = gaveUp ? (
+  }, [qc, kept.length])
+  const wait = ready ? <p role="status" className="text-sm font-medium">{t('data.purge.done.ready')}</p> : gaveUp ? (
     <>
       <p role="alert" className="text-sm">{t('data.purge.restarting.slow')}</p>
       <div><Button variant="primary" onClick={() => nav.reload()}>{t('data.purge.restarting.reload')}</Button></div>
@@ -69,7 +72,7 @@ export function BoxRestarting() {
           <p className="text-sm">{t('data.purge.done.body')}</p>
           <ul className="list-disc pl-5 text-sm">{kept.map((k) => <li key={k}>{t(`data.purge.done.kept.${k}`)}</li>)}</ul>
           {wait}
-          <div><Button variant="danger" onClick={() => nav.toSetup()}>{t('data.purge.done.continue')}</Button></div>
+          <div><Button variant={ready ? 'primary' : 'danger'} onClick={() => nav.toSetup()}>{t('data.purge.done.continue')}</Button></div>
         </div>
       ) : <div className="grid max-w-md gap-3">{wait}</div>}
     </main>

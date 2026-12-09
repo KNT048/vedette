@@ -41,7 +41,7 @@ func TestSlugFromRefs(t *testing.T) {
 		{"forbidden wordpress", []string{"https://patchstack.com/database/wordpress"}, "", "", false},
 		{"forbidden plugin", []string{"https://wordpress.org/plugins/plugin"}, "", "", false},
 		{"forbidden theme", []string{"https://wordpress.org/themes/theme"}, "", "", false},
-		{"bad characters", []string{"https://wordpress.org/plugins/a_b"}, "", "", false},
+		{"bad characters", []string{"https://wordpress.org/plugins/A.B"}, "", "", false},
 		{"too long", []string{"https://wordpress.org/plugins/" + strings.Repeat("a", 101)}, "", "", false},
 		{"unknown then known", []string{"https://example.com/x", "https://wordpress.org/plugins/ok/"}, KindPlugin, "ok", true},
 	}

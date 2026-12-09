@@ -23,7 +23,7 @@ import (
 //
 //   - only GET, to the address, port and scheme of the page, the name in the Host header and SNI, no redirect followed, 64 KiB and
 //     pageTimeout a request; a path under a prefix of Options.SkipPaths is never asked;
-//   - one request at a time for the whole phase, at most one a second (Gentle: one every two seconds), at most maxWPRequests
+//   - one request at a time for the whole phase, at most one every two seconds (Gentle: one every four), at most maxWPRequests
 //     components a site and maxWPSites sites a scan; the phase ends within wpPhaseTimeout (and before the scan's own time cap), and
 //     a site it does not finish is stopped for "time": the scan still returns;
 //   - a site's reads stop at a firewall's block or challenge page (it goes into Result.Blocked, for the web checks after), at 429 or
@@ -33,9 +33,9 @@ import (
 const (
 	maxWPSites     = 3
 	maxWPRequests  = 70
-	wpPhaseTimeout = 4 * time.Minute
-	wpPace         = time.Second
-	gentleWPPace   = 2 * time.Second
+	wpPhaseTimeout = 6 * time.Minute
+	wpPace         = 2 * time.Second // measured: a WordPress firewall limiting 404s to 30 a minute lets this pace through
+	gentleWPPace   = 4 * time.Second
 	wpConnErrors   = 3
 	// wpReserve is what the phase leaves of the scan's time cap, for the probe-log rows after it.
 	wpReserve = 10 * time.Second

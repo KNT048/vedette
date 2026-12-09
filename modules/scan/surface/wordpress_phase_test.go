@@ -140,7 +140,7 @@ func TestWordPressSiteIsRead(t *testing.T) {
 			t.Fatalf("paths %q\nwant %q", got, want)
 		}
 		for _, g := range w.gaps() {
-			if g < time.Second {
+			if g < wpPace {
 				t.Fatalf("requests %s apart: %v", g, w.gaps())
 			}
 		}
@@ -294,7 +294,7 @@ func TestWordPressSitesOfADomain(t *testing.T) {
 		}
 		w.mu.Unlock()
 		for i := 1; i < len(reads); i++ {
-			if d := reads[i].Sub(reads[i-1]); d < time.Second {
+			if d := reads[i].Sub(reads[i-1]); d < wpPace {
 				t.Fatalf("reads of two sites %s apart", d)
 			}
 		}
@@ -364,7 +364,7 @@ func TestWordPressGentlePace(t *testing.T) {
 			t.Fatal(err)
 		}
 		g := w.gaps()
-		if len(g) != 2 || slices.ContainsFunc(g, func(d time.Duration) bool { return d < 2*time.Second || d > 2*time.Second+time.Millisecond }) {
+		if len(g) != 2 || slices.ContainsFunc(g, func(d time.Duration) bool { return d < gentleWPPace || d > gentleWPPace+time.Millisecond }) {
 			t.Fatalf("gaps %v", g)
 		}
 	})

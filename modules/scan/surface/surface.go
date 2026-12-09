@@ -52,8 +52,8 @@ import (
 // 2 × maxNames HTTP checks, and the port scan covers only verified IP targets (exposure holds at most 20). The time cap is the
 // sum of the phases at their worst, so it stops a scan only when something hangs: crt.sh twice at ctTimeout (90 s), the DNS phase
 // (dnsBudget, 60 s, which cuts itself short and says so), the port scan (20 addresses × 99 ports at dialRate, about 8 s), the
-// pages (2 × maxNames at pageTimeout, pageParallel at a time, about 113 s), the WordPress phase (wpPhaseTimeout, 240 s, which ends
-// itself and says so, at least wpReserve before scanTimeout): about 511 s, under scanTimeout.
+// pages (2 × maxNames at pageTimeout, pageParallel at a time, about 113 s), the WordPress phase (wpPhaseTimeout, 360 s, which ends
+// itself and says so, at least wpReserve before scanTimeout): about 631 s, under scanTimeout.
 const (
 	maxPageBody     = 64 << 10 // bytes read of a page
 	dialTimeout     = 1500 * time.Millisecond
@@ -64,7 +64,7 @@ const (
 	resolveTimeout  = 5 * time.Second
 	resolveParallel = 32
 	ctTimeout       = 45 * time.Second
-	scanTimeout     = 9 * time.Minute
+	scanTimeout     = 11 * time.Minute
 	// The gentle speed of a target's deep-scan settings: a third of dialRate, fewer connects at once. The port scan of 20 addresses
 	// then takes about 20 s instead of 7: the worst case above stays under scanTimeout. The pages are as they are (one GET of / a web
 	// port).

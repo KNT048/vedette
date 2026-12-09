@@ -18,12 +18,12 @@ import (
 
 var (
 	versionRE = regexp.MustCompile(`^[0-9][0-9A-Za-z.\-]{0,39}$`)
-	slugRE    = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,99}$`)
+	slugRE    = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,99}$`)
 
 	metaRE  = regexp.MustCompile(`(?is)<meta\b[^>]{0,1000}>`)
 	attrRE  = regexp.MustCompile(`(?is)([a-z-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))`)
 	opmlRE  = regexp.MustCompile(`generator="WordPress/([^"]{1,64})"`)
-	assetRE = regexp.MustCompile(`/wp-content/(plugins|themes)/([a-z0-9][a-z0-9-]{0,99})/([^"'\s<>()\\]{0,400})`)
+	assetRE = regexp.MustCompile(`/wp-content/(plugins|themes)/([a-z0-9][a-z0-9_-]{0,99})/([^"'\s<>()\\]{0,400})`)
 
 	readmeTitleRE = regexp.MustCompile(`^===\s*.+\s*===$`)
 	sectionRE     = regexp.MustCompile(`^==[^=].*==$`)

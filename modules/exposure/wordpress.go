@@ -30,7 +30,7 @@ const (
 )
 
 var (
-	wpSlugRE    = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,99}$`)
+	wpSlugRE    = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,99}$`)
 	wpVersionRE = regexp.MustCompile(`^[0-9][0-9A-Za-z.\-]{0,39}$`)
 	// wpCPERE is a component's CPE name "vendor:product:sw_edition" (sw_edition "" for any).
 	wpCPERE  = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,99}:[a-z0-9][a-z0-9._-]{0,99}:[a-z0-9._-]{0,40}$`)

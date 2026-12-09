@@ -82,7 +82,7 @@ func lookupIn(table map[string]Component, vendor, product, swEdition string) (Co
 	return found, n == 1
 }
 
-var slugRE = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,99}$`)
+var slugRE = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,99}$`)
 
 var forbiddenSlug = map[string]bool{"vulnerability": true, "wordpress": true, "plugin": true, "theme": true}
 

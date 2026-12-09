@@ -315,10 +315,13 @@ type addrIssue struct {
 func (x addrIssue) id() string { return string(x.engine) + "|" + x.key + "|" + fmt.Sprint(x.port) }
 
 // addressLevel says an issue is of the address-level layer: nmap's scripts (the first run and the disruptive one), OpenVAS, and the
-// comparison with exploited CVEs (which reads the services that layer identified).
+// comparison with exploited CVEs (which reads the services that layer identified), except a CVE of a WordPress component, which is
+// of its site (INV-50): the domain's own surface scan reads it.
 func addressLevel(e IssueEngine, key string) bool {
 	switch e {
-	case EngineOpenVAS, EngineMatch:
+	case EngineMatch:
+		return !strings.Contains(key, keyWPMatch)
+	case EngineOpenVAS:
 		return true
 	case EngineSurface:
 		return strings.HasPrefix(key, keyScript) || strings.HasPrefix(key, keyScriptDisruptive)

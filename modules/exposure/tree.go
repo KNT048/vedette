@@ -597,6 +597,13 @@ func issueName(e IssueEngine, key string) string {
 		if _, site, ok := strings.Cut(key, "@"); ok {
 			host = urlHost(site)
 		}
+	default:
+		if _, site, ok := wpKeyOf(e, key); ok { // a WordPress component's issue: its site is the name, or "name:port"
+			host = site
+			if h, _, err := net.SplitHostPort(site); err == nil {
+				host = h
+			}
+		}
 	}
 	if _, err := netip.ParseAddr(host); err == nil {
 		return ""

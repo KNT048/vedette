@@ -496,7 +496,9 @@ func TestKnownNamesAreBounded(t *testing.T) {
 	}
 }
 
-// A redirect is never followed (one GET of "/"): its Location is matched as a hint, and nothing but the planned address is dialed.
+// A redirect is not followed as a browser would: its Location is matched as a hint, a redirect to a path of the same site is read
+// once more (only to tell WordPress, TestWordPressBehindARedirect) and never further, a redirect elsewhere not at all, and nothing but
+// the planned address is dialed.
 func TestRedirectsAreNotFollowed(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -517,7 +519,7 @@ func TestRedirectsAreNotFollowed(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !slices.Equal(paths, []string{"/"}) {
+		if !slices.Equal(paths, []string{"/", "/webfig/"}) {
 			t.Fatalf("paths asked %v", paths)
 		}
 		if len(got.Admin) != 1 || got.Admin[0].Product != "MikroTik RouterOS" || got.Admin[0].URL != "http://203.0.113.7" {

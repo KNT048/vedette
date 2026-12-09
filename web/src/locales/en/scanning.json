@@ -301,6 +301,12 @@
     "unsaved": "Unsaved changes",
     "discard": "Discard"
   },
+  "forecast": {
+    "retrySeconds_one": "You can press it again in {{count}} second.",
+    "retrySeconds_other": "You can press it again in {{count}} seconds.",
+    "retryMinutes_one": "You can press it again in about {{count}} minute.",
+    "retryMinutes_other": "You can press it again in about {{count}} minutes."
+  },
   "scanNow": {
     "device": "Check this device now",
     "selected_one": "Scan selected ({{count}})",
@@ -417,6 +423,15 @@
   "lastChecks": {
     "title": "Last checks",
     "see": "Open the run",
+    "now": {
+      "running": "Being checked now",
+      "ahead_one": "Waiting for the scanner, {{count}} ahead",
+      "ahead_other": "Waiting for the scanner, {{count}} ahead",
+      "next": "Starts next",
+      "etaWaiting": "should be done {{when}}"
+    },
+    "nextCheck": "Next check:",
+    "nextFull": "All ports:",
     "never": "Never",
     "off": "Off",
     "kind": {
@@ -444,6 +459,8 @@
     "allRuns": "All runs of this device"
   },
   "runs": {
+    "scanAgain": "Scan again",
+    "openNewRun": "Open the new run",
     "pageTitle": "Run",
     "caption": "Runs of every engine",
     "summary_one": "{{count}} run",
@@ -657,6 +674,23 @@
       "hourMin": "{{h}} h {{m}} min"
     },
     "orderTitle": "What each scan window runs, in order",
+    "plan": {
+      "rule": "Scans a person starts go first; background steps give way and go on after.",
+      "givesWay": "Gives way to your scans",
+      "nothing": "Nothing to do in this window",
+      "overruns": "Tonight's work does not fit the window; what is left goes on in the next window.",
+      "nextWindow": "Next window",
+      "at": "≈ {{time}}",
+      "minutes": "about {{d}}",
+      "devices_one": "{{count}} device",
+      "devices_other": "{{count}} devices",
+      "addresses_one": "{{count}} address",
+      "addresses_other": "{{count}} addresses",
+      "targets_one": "{{count}} target",
+      "targets_other": "{{count}} targets",
+      "weekly_one": "Weekly scan of every port: {{count}} device",
+      "weekly_other": "Weekly scan of every port: {{count}} devices"
+    },
     "orderDescription": "One step after the other, inside the window and the safety settings.",
     "changeWindow": "Change the window",
     "last": {

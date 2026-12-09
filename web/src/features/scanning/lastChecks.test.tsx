@@ -305,7 +305,7 @@ describe('Last checks never points at a button the device page does not show', (
     renderApp('/devices/a-man1?tab=checks')
     const section = await lastChecks()
     await within(section).findByRole('group', { name: VULN }, T)
-    expect(await within(section).findAllByText('Not approved in the inventory, so not scanned', undefined, T)).toHaveLength(1)
+    expect(await within(section).findAllByText('Vulnerability checks start once the device is added', undefined, T)).toHaveLength(1)
     expect(screen.queryAllByRole('button', { name: VULN_BUTTON })).toHaveLength(0)
     expect(screen.getAllByRole('button', { name: 'Check this device now' }).length).toBeGreaterThan(0)
     expect(within(screen.getByRole('group', { name: IDENT })).getByText(/Check this device now” above runs it/)).toBeInTheDocument()

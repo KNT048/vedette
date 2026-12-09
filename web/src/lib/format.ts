@@ -147,3 +147,20 @@ export function fmtAgo(iso: string | null | undefined, now = Date.now()) {
   if (!iso) return '–'
   return now - new Date(iso).getTime() > 14 * 86400e3 ? fmtDate(iso) : fmtRelative(iso, now)
 }
+
+/** A moment ahead in words and a time: "today 22:30", "tomorrow 02:00", "Thu 22:30" within the week, else "Thu 17 Dec, 22:30".
+ *  The exact date and time belong in the hover text (fmtDateTime). */
+export function fmtDayTime(iso: string | null | undefined, now = new Date()) {
+  if (!iso) return '–'
+  const clock = fmtTime(iso)
+  const day = dayOf(iso)
+  if (day === dayOf(now.toISOString())) return `today ${clock}`
+  if (day === dayOf(new Date(now.getTime() + 86400e3).toISOString())) return `tomorrow ${clock}`
+  const ahead = (Date.parse(iso) - now.getTime()) / 86400e3
+  if (ahead > 0 && ahead < 6) return `${write(iso, { weekday: 'short' })} ${clock}`
+  return `${write(iso, { weekday: 'short', day: 'numeric', month: 'short' })}, ${clock}`
+}
+/** "Fri 9 Dec": the weekday and day of a moment in the organization's zone. */
+export function fmtWeekdayDay(iso: string) {
+  return write(iso, { weekday: 'short', day: 'numeric', month: 'short' })
+}

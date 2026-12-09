@@ -1,8 +1,8 @@
 import { useState, type ReactNode } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { OctagonX, Play } from 'lucide-react'
+import { OctagonX, Play, RotateCcw } from 'lucide-react'
 import { Card } from '@/components/common/Card'
 import { KeyValue, PageHeader, Section } from '@/components/common/PageHeader'
 import { EmptyState, ErrorState, Loading } from '@/components/common/States'
@@ -12,7 +12,10 @@ import type { Crumb } from '@/components/common/Breadcrumbs'
 import { ApiError } from '@/lib/api'
 import { fmtDateTime, fmtNumber } from '@/lib/format'
 import { useNavPlace } from '@/lib/navPlace'
-import { useRun, useRunAction } from './api'
+import { useForecast, useRun, useRunAction } from './api'
+import { ForecastLine, isRefused } from './ForecastLine'
+import { useScanNode } from '@/features/exposure/api'
+import { useCan } from '@/lib/session'
 import { fromScans, laneEngine, runHref, runPlace, runsHref, SCANS, type RunPlace } from './places'
 import { RunBar, RunStateChip, tallySteps, useKindLabel, useStartedBy, useStepsLine } from './RunParts'
 import { RunSteps } from './RunSteps'
@@ -77,9 +80,11 @@ function Actions({ r }: { r: RunDetail }) {
   // Resume is a button: a refusal toasts. Stop is confirmed in a dialog, which shows a refusal and stays open.
   const resume = () => act.mutate({ id: r.id, action: 'resume' }, { onSuccess: ok('resume'), onError: (e) => toast.error(errMsg(e)) })
   const stop = () => act.mutate({ id: r.id, action: 'stop' }, { onSuccess: ok('stop') })
-  if (!r.can_stop && !r.can_resume) return null
+  const again = r.kind === 'exposure_scan' && r.status === 'partial' && !r.can_resume && r.subject?.kind === 'target'
+  if (!r.can_stop && !r.can_resume && !again) return null
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="flex flex-wrap items-start gap-2">
+      {again && r.subject ? <ScanAgain targetId={r.subject.id} value={r.subject.label} /> : null}
       {r.can_resume ? (
         <Button busy={act.isPending && act.variables?.action === 'resume'} busyLabel={t('common:busy.starting')} onClick={resume}>
           {/* a run that waits has not stopped: the button starts it now instead of at its turn; a run with steps that did not run names what
@@ -98,6 +103,29 @@ function Actions({ r }: { r: RunDetail }) {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+    </div>
+  )
+}
+
+/** A public scan that ended partly done and cannot go on: a new scan of the same target through the press the target page uses (the box
+ *  starts a whole new run; single steps are not run again). The box's forecast of that press shows under the button. */
+function ScanAgain({ targetId, value }: { targetId: string; value: string }) {
+  const { t } = useTranslation('scanning')
+  const { t: te } = useTranslation('exposure')
+  const navigate = useNavigate()
+  const operator = useCan('operator')
+  const scan = useScanNode()
+  const forecast = useForecast('external_scan', targetId, !scan.isPending).data
+  return (
+    <div className="grid min-w-0 gap-1.5">
+      <Button disabled={!operator || isRefused(forecast)} busy={scan.isPending} busyLabel={t('common:busy.starting')} title={operator ? undefined : t('common:needRole', { role: t('common:role.operator') })}
+        onClick={() => scan.mutate({ id: targetId }, {
+          onSuccess: (s) => toast.success(te(s.status === 'queued' ? 'run.queuedToast' : 'run.startedToast', { value }), { action: { label: t('runs.openNewRun'), onClick: () => navigate(runHref(s.run_id)) } }),
+          onError: (e) => toast.error(errMsg(e)),
+        })}>
+        <RotateCcw />{t('runs.scanAgain')}
+      </Button>
+      <ForecastLine forecast={forecast} />
     </div>
   )
 }

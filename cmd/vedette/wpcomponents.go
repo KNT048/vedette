@@ -242,14 +242,14 @@ func wpContent(c *exposure.Content, r surface.Result, plan wpPlan, planErr error
 	} else if len(plan.Missing) > 0 {
 		c.NotChecked = append(c.NotChecked, exposure.NotCheckedRow{Kind: "wordpress", Text: wpMissingLine(plan.Missing)})
 	}
-	if r.WordPressCut > 0 { // the scan read as many sites as it reads (surface's cap): the sites of r.WordPress not under a path
+	if r.WordPressCut > 0 { // the scan read as many sites as it reads (surface's cap): the sites of r.WordPress it started to read
 		were := "sites were"
 		if r.WordPressCut == 1 {
 			were = "site was"
 		}
 		read := 0
 		for _, site := range r.WordPress {
-			if !strings.HasPrefix(site.Stopped, "subpath") {
+			if !strings.HasPrefix(site.Stopped, "subpath") && site.Stopped != "settings" { // neither takes a place
 				read++
 			}
 		}

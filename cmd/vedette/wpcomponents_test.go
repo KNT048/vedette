@@ -197,6 +197,55 @@ func TestExposureRunnerAsksWordPressComponents(t *testing.T) {
 	}
 }
 
+// On a domain's scan, the WordPress reads of a site on the box's own IP target take that target's web paths to skip and speed
+// (exposure's IPTargetWebSettings); settings that cannot be read reach the surface scan as an error (it reads nothing there). An IP
+// target's own scan carries its settings already. A site not read for its settings takes no place among the sites read.
+func TestExposureRunnerHandsTheAddressSettingsToTheWordPressReads(t *testing.T) {
+	t.Parallel()
+	box := netip.MustParseAddr("203.0.113.10")
+	var asked []netip.Addr
+	f := &fakeSurface{}
+	r := &exposureRunner{on: func() bool { return true }, scan: f, scope: func(context.Context, string, netip.Addr) (bool, error) { return true, nil },
+		log: slog.New(slog.DiscardHandler), running: map[*int]context.CancelCauseFunc{},
+		ipSettings: func(_ context.Context, ip netip.Addr) ([]string, bool, error) {
+			asked = append(asked, ip)
+			if ip == box {
+				return []string{"/wp-content/plugins/x/"}, true, nil
+			}
+			return nil, false, errors.New("the store is down")
+		}}
+	if _, err := r.Scan(t.Context(), exposure.ScanTarget{ID: "xt-1", Kind: exposure.KindDomain, Value: "acme.example"}); err != nil {
+		t.Fatal(err)
+	}
+	if f.opts.AtAddress == nil {
+		t.Fatal("a domain's scan has no settings of its addresses")
+	}
+	if got, err := f.opts.AtAddress(t.Context(), box); err != nil || !got.Gentle || !slices.Equal(got.SkipPaths, []string{"/wp-content/plugins/x/"}) {
+		t.Fatalf("the box's IP target: %+v %v", got, err)
+	}
+	if _, err := f.opts.AtAddress(t.Context(), netip.MustParseAddr("203.0.113.11")); err == nil {
+		t.Fatal("settings that could not be read gave none")
+	}
+	if !slices.Equal(asked, []netip.Addr{box, netip.MustParseAddr("203.0.113.11")}) {
+		t.Fatalf("asked %v", asked)
+	}
+	if _, err := r.Scan(t.Context(), exposure.ScanTarget{ID: "xt-2", Kind: exposure.KindIP, Value: "203.0.113.10"}); err != nil || f.opts.AtAddress != nil {
+		t.Fatalf("an IP target's scan: %v %v", f.opts.AtAddress != nil, err)
+	}
+
+	var c exposure.Content
+	wpContent(&c, surface.Result{WordPressCut: 1, WordPress: []surface.WPSite{
+		{URL: "https://acme.example", Host: "acme.example", IP: box, Port: 443},
+		{URL: "https://www.acme.example", Host: "www.acme.example", IP: netip.MustParseAddr("203.0.113.11"), Port: 443, Stopped: "settings"},
+	}}, wpPlan{}, nil)
+	if len(c.NotChecked) != 1 || c.NotChecked[0].Text != "1 more WordPress site was found and not read: a scan reads the plugins and themes of at most 1 site." {
+		t.Fatalf("not checked %+v", c.NotChecked)
+	}
+	if len(c.WordPressSites) != 2 || c.WordPressSites[1].Finished || c.WordPressSites[1].Stopped != "settings" {
+		t.Fatalf("sites %+v", c.WordPressSites)
+	}
+}
+
 // A full CPE 2.3 string is taken as it is when every attribute is "*" or plain, and refused otherwise, as strictly as a 2.2 URI.
 func TestExposureMatcher_CPE23Strings(t *testing.T) {
 	t.Parallel()

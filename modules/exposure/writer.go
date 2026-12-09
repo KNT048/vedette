@@ -824,15 +824,15 @@ func matchIssues(rows []VulnRow) []issueIn {
 		if r.Basis == "product" || r.Basis == "js_library" || r.Backport != "" {
 			sev = "high" // only the product matched, or a distribution may have backported the fix: not proved
 		}
-		key := r.CVE
-		if r.Site != "" { // a WordPress component's CVE is its site's (INV-50): two sites never share one issue
+		key, port := r.CVE, r.Port
+		if r.Site != "" { // a WordPress component's CVE is its site's (INV-50): two sites never share one issue, and it is bound to no service
 			kind, slug, _ := strings.Cut(r.Component, ":")
-			key = r.CVE + keyWPMatch + kind + ":" + slug + "@" + r.Site
+			key, port = r.CVE+keyWPMatch+kind+":"+slug+"@"+wpSiteKey(r.Site), 0
 			if kind == "core" {
-				key = r.CVE + keyWPMatch + "core@" + r.Site
+				key = r.CVE + keyWPMatch + "core@" + wpSiteKey(r.Site)
 			}
 		}
-		in := issueIn{engine: EngineMatch, key: key, port: r.Port, severity: sev, cves: []string{r.CVE},
+		in := issueIn{engine: EngineMatch, key: key, port: port, severity: sev, cves: []string{r.CVE},
 			title:  clipText(firstOf(r.Name, r.CVE), 300),
 			detail: IssueDetail{Description: r.Summary, Evidence: []string{fmt.Sprintf("%s:%d (%s)", r.IP, r.Port, r.Basis)}}}
 		if _, err := netip.ParseAddr(r.IP); err == nil {

@@ -17,8 +17,9 @@ import (
 // exploited plugins and themes core asks it about (Content.WebComponents), and what its reads covered on each site
 // (Content.WordPressSites). Both are untrusted (a site's own files), limited by sanitize, and live only in memory for the scan that
 // read them: withWebComponents compares each version with the exploited CVEs when the scan is saved (INV-20), and the writer keeps a
-// component found as a surface issue and each CVE matched on it as a match issue, both keyed by site, closed only by a later run
-// whose reads of that site finished and asked about that component, and that read it as absent or (for a CVE) read its version.
+// component found as a surface issue and each CVE matched on it as a match issue, both keyed by site (wpSiteKey: http and https of
+// a name are one site) and bound to no service, closed only by a later run whose reads of that site finished and asked about that
+// component, and that read it as absent or (for a CVE) read its version.
 
 // The limits of what the WordPress reads hand over (INV-10): the surface scan reads at most 3 sites and 70 components a site.
 const (
@@ -39,13 +40,13 @@ var (
 	// path is of no form a line can show
 	wpSubRE  = regexp.MustCompile(`^subpath(?::(?:/[A-Za-z0-9._~%-]{1,40}){1,3}/)?$`)
 	wpFroms  = []string{"readme", "style.css", "generator", "opml"}
-	wpStops  = []string{"status:429", "status:503", "conn", "cap", "time"}
+	wpStops  = []string{"status:429", "status:503", "conn", "cap", "time", "settings"}
 	wpKinds  = []string{"core", "plugin", "theme"}
 	wpStates = []string{"installed", "denied", "unreadable"}
 )
 
-// The key spaces of WordPress issues: a component found, "wp:<kind>:<slug>@<site>" ("wp:core@<site>"), engine surface; a CVE matched
-// on one, "<CVE>@wp:<kind>:<slug>@<site>", engine match.
+// The key spaces of WordPress issues: a component found, "wp:<kind>:<slug>@<site key>" ("wp:core@<site key>"), engine surface; a CVE
+// matched on one, "<CVE>@wp:<kind>:<slug>@<site key>", engine match (wpSiteKey).
 const (
 	keyWP      = "wp:"
 	keyWPMatch = "@wp:"
@@ -86,6 +87,19 @@ func wpSite(raw string) (site, host string, port int, ok bool) {
 		port = n
 	}
 	return site, host, port, true
+}
+
+// wpSiteKey is how a canonical site (wpSite) is named in its issues' keys: its host for http on 80 and https on 443, so the two are
+// one site whichever of them a scan read (it reads one a name: https when both are WordPress); "host:port" on another port.
+func wpSiteKey(site string) string {
+	_, rest, _ := strings.Cut(site, "://")
+	return rest
+}
+
+// wpNotStarted says the reads of a site never started: WordPress under a path, or the settings of the box's own target at its
+// address could not be read. Such a site takes no place among the sites read and has no "Checked" line.
+func wpNotStarted(stopped string) bool {
+	return strings.HasPrefix(stopped, "subpath") || stopped == "settings"
 }
 
 // wpOnSite says raw is a URL of site (the same scheme, host and port) with a path, printable and short.
@@ -149,13 +163,14 @@ func sanitizeWebComponents(in []WebComponentRow, sites []WPSiteRow) ([]WebCompon
 	return out, sites
 }
 
-// sanitizeWPSites keeps one row per valid site: the components asked of their form, why the reads stopped when it is one the surface
-// scan gives (any other is kept as stopped, never as finished), and Finished only when they did not stop (INV-10).
+// sanitizeWPSites keeps one row per valid site and site key (the first: the surface scan reads one site of a name on 80 and 443, and
+// the rows of a second one are then dropped with it), the components asked of their form, why the reads stopped when it is one the
+// surface scan gives (any other is kept as stopped, never as finished), and Finished only when they did not stop (INV-10).
 func sanitizeWPSites(in []WPSiteRow) []WPSiteRow {
 	var out []WPSiteRow
 	for _, r := range in {
 		site, _, _, ok := wpSite(r.Site)
-		if !ok || len(out) >= maxWPSites || slices.ContainsFunc(out, func(o WPSiteRow) bool { return o.Site == site }) {
+		if !ok || len(out) >= maxWPSites || slices.ContainsFunc(out, func(o WPSiteRow) bool { return wpSiteKey(o.Site) == wpSiteKey(site) }) {
 			continue
 		}
 		row := WPSiteRow{Site: site, SkippedByPath: min(max(r.SkippedByPath, 0), 1000)}
@@ -245,7 +260,7 @@ func (s *Service) withWebComponents(ctx context.Context, snap *vulnSet) {
 		}
 	}
 	for _, site := range snap.WordPressSites {
-		if !strings.HasPrefix(site.Stopped, "subpath") { // a WordPress under a path was asked nothing: only its "Not checked" line
+		if !wpNotStarted(site.Stopped) { // a site whose reads never started was asked nothing: only its "Not checked" line
 			snap.Checks = append(snap.Checks, wpSiteLines(site, snap.WebComponents, matched[site.Site], failed == "", at)...)
 		}
 		snap.NotChecked = append(snap.NotChecked, wpNotRead(site)...)
@@ -371,8 +386,12 @@ func wpIsAre(n int, noun string) string {
 }
 
 // wpNotRead are the "Not checked" lines of a site whose reads stopped early or left components out by the target's settings, or
-// that was not read because its WordPress is under a path.
+// that was not read because its WordPress is under a path or the settings of the box's own target at its address could not be read.
 func wpNotRead(site WPSiteRow) []NotCheckedRow {
+	if site.Stopped == "settings" {
+		return []NotCheckedRow{{Kind: "wordpress", Text: clipText(fmt.Sprintf(
+			"WordPress at %s was not read: its address is also an IP target of this box, and that target's stored deep-scan settings cannot be read. Save that target's settings again.", site.Site), maxLineText)}}
+	}
 	if rest, ok := strings.CutPrefix(site.Stopped, "subpath"); ok {
 		where := "under another path"
 		if p, ok := strings.CutPrefix(rest, ":"); ok {
@@ -406,18 +425,20 @@ func wpNotRead(site WPSiteRow) []NotCheckedRow {
 	return out
 }
 
-// wpIssues are the WordPress components found installed: one surface issue per component and site, severity info, its description
-// and the file read as evidence (with the ?ver= of its assets on the page when there is one). Only the fields every issue has.
+// wpIssues are the WordPress components found installed: one surface issue per component and site (its key, wpSiteKey), severity
+// info, its description and the file read as evidence (with the ?ver= of its assets on the page when there is one). Only the fields
+// every issue has. An issue of a site is bound to no service: whichever port the site was read on, it is the same issue, and only a
+// later read of its site closes it (wpCovered), never a port that closed.
 func wpIssues(rows []WebComponentRow) []issueIn {
 	var out []issueIn
 	for _, c := range rows {
 		if c.Outcome != "installed" {
 			continue
 		}
-		key := keyWP + c.Kind + ":" + c.Slug + "@" + c.Site
+		key := keyWP + c.Kind + ":" + c.Slug + "@" + wpSiteKey(c.Site)
 		what := wpProductName(c)
 		if c.Kind == "core" {
-			key = keyWP + "core@" + c.Site
+			key = keyWP + "core@" + wpSiteKey(c.Site)
 		}
 		title, desc := what+" is installed", what+" is installed on "+c.Site+"; its version could not be read."
 		if c.Version != "" {
@@ -428,20 +449,14 @@ func wpIssues(rows []WebComponentRow) []issueIn {
 		if c.Ver != "" {
 			evidence = append(evidence, "?ver="+c.Ver)
 		}
-		in := issueIn{engine: EngineSurface, key: key, port: c.Port, severity: "info", title: clipText(title, 300),
-			detail: IssueDetail{Description: desc, Evidence: evidence}}
-		if _, err := netip.ParseAddr(c.Host); err == nil {
-			in.ip = c.Host
-		} else {
-			in.host = c.Host
-		}
-		out = append(out, in)
+		out = append(out, issueIn{engine: EngineSurface, key: key, severity: "info", title: clipText(title, 300),
+			detail: IssueDetail{Description: desc, Evidence: evidence}})
 	}
 	return out
 }
 
-// wpKeyOf is the component ("plugin:<slug>", "theme:<slug>", "core:") and site of a WordPress issue key: after "wp:" of a surface
-// key, after "@wp:" of a match key. ok is false for any other key.
+// wpKeyOf is the component ("plugin:<slug>", "theme:<slug>", "core:") and site key (wpSiteKey) of a WordPress issue key: after "wp:"
+// of a surface key, after "@wp:" of a match key. ok is false for any other key.
 func wpKeyOf(e IssueEngine, key string) (component, site string, ok bool) {
 	var rest string
 	switch {
@@ -459,19 +474,20 @@ func wpKeyOf(e IssueEngine, key string) (component, site string, ok bool) {
 	return component, site, ok && site != ""
 }
 
-// wpCovered says this run's WordPress reads cover a WordPress issue: they ran to the end on its site and asked about its component
-// (WordPress itself too: "core:" is asked only when its version was read from the page or /wp-links-opml.php answered), and for a
-// match issue, the comparison ran on that site. Otherwise the issue stays as it is: a site a firewall stopped, one not read this
-// run, a component the settings left out or that got no answer.
+// wpCovered says this run's WordPress reads cover a WordPress issue: they ran to the end on its site (the one of its site key, over
+// http or https) and asked about its component (WordPress itself too: "core:" is asked only when its version was read from the page
+// or /wp-links-opml.php answered), and for a match issue, the comparison ran on that site. Otherwise the issue stays as it is: a
+// site a firewall stopped, one not read this run, a component the settings left out or that got no answer.
 func wpCovered(c Content, e IssueEngine, key string) bool {
-	component, site, ok := wpKeyOf(e, key)
+	component, siteKey, ok := wpKeyOf(e, key)
 	if !ok {
 		return false
 	}
-	i := slices.IndexFunc(c.WordPressSites, func(r WPSiteRow) bool { return r.Site == site })
+	i := slices.IndexFunc(c.WordPressSites, func(r WPSiteRow) bool { return wpSiteKey(r.Site) == siteKey })
 	if i < 0 || !c.WordPressSites[i].Finished {
 		return false
 	}
+	site := c.WordPressSites[i].Site
 	if !slices.Contains(c.WordPressSites[i].Asked, component) {
 		return false
 	}

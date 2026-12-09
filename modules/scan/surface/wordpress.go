@@ -17,7 +17,8 @@ import (
 // linear-time regular expressions on at most maxPageBody bytes. A reader says a component is installed only on the shape of its own
 // file; whether an answer of another shape means "not there" is judged against how the same site answers a file it cannot have
 // (judge, missAnswer), so a site that answers every path with a page of its own (a soft 404) neither shows components nor hides
-// them. Every version returned passes versionRE, every folder name slugRE; anything else is dropped (fail closed).
+// them, and one that fails every request (a 5xx, a firewall rule's 4xx) hides none. Every version returned passes versionRE, every
+// folder name slugRE; anything else is dropped (fail closed).
 
 var (
 	versionRE = regexp.MustCompile(`^[0-9][0-9A-Za-z.\-]{0,39}$`)
@@ -58,7 +59,7 @@ const versionTok = `[0-9]+(?:\.[0-9A-Za-z]+)+(?:-[0-9A-Za-z.]+)?`
 type readOutcome int
 
 const (
-	outcomeAbsent     readOutcome = iota // 404 or 410, or the answer the site gives a file it cannot have (missAnswer)
+	outcomeAbsent     readOutcome = iota // 404 or 410, or the 200 or redirect the site gives a file it cannot have (missAnswer)
 	outcomeInstalled                     // the file, in its own shape
 	outcomeDenied                        // 401 or 403: there may be a component, the site would not say
 	outcomeUnreadable                    // any other answer: a server error, another 3xx or 4xx, a page or a file of another shape
@@ -96,18 +97,26 @@ type missAnswer struct {
 	shaped bool
 }
 
-// same says an answer is the site's answer to a missing file: the same status and kind (page or not) and, for a redirect, the same
-// place.
+// same says an answer is the site's "not here" for a missing file: a 200 of the same kind (page or not) as its 200 for one (a soft
+// 404), or a redirect to the same place as its redirect. Any other status says nothing even when it is the same: a site that answers
+// every request with a 5xx or a firewall rule's 4xx is failing, not missing every file.
 func (m *missAnswer) same(status int, html bool, to string) bool {
 	if m == nil || m.status != status || m.html != html {
 		return false
 	}
-	return status < 300 || status > 399 || to != "" && m.to == to
+	switch {
+	case status == http.StatusOK:
+		return true
+	case status >= 300 && status <= 399:
+		return to != "" && m.to == to
+	}
+	return false
 }
 
 // judge is what one answer for a component's file says. 404 and 410 are absent; the file's own shape is installed (unless the
-// site's answer to a missing readme had that shape too); 401 and 403 are denied, never absent; an answer the same as the site's to a
-// missing file (miss, nil when that read got no answer) is absent; anything else is unreadable, never absent.
+// site's answer to a missing readme had that shape too); 401 and 403 are denied, never absent; a 200 or redirect the same as the
+// site's to a missing file (miss, nil when that read got no answer; missAnswer.same) is absent; anything else (a 5xx or another 4xx
+// even when the missing file got the same) is unreadable, never absent.
 func judge(kind string, status int, html bool, to string, shape fileShape, miss *missAnswer) readOutcome {
 	switch {
 	case status == http.StatusNotFound || status == http.StatusGone:

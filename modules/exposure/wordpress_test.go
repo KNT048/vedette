@@ -166,22 +166,25 @@ func TestContract_INV50_WordPressComponentsAreMatchedWhenSaved(t *testing.T) {
 	}
 	for _, x := range issues {
 		keys[string(x.Engine)+" "+x.Key] = x.Severity
-		if x.Key == "wp:plugin:wp-file-manager@"+site && !slices.Equal(x.Detail.Evidence, []string{fm.URL, "?ver=6.0"}) {
+		if x.Key == "wp:plugin:wp-file-manager@"+ipA && !slices.Equal(x.Detail.Evidence, []string{fm.URL, "?ver=6.0"}) {
 			t.Errorf("evidence %q", x.Detail.Evidence)
 		}
+		if strings.Contains(x.Key, "wp:") && x.ServiceID != nil {
+			t.Errorf("issue %s is bound to the service %s: a site's issue is of no port", x.Key, *x.ServiceID)
+		}
 	}
-	for k, sev := range map[string]string{
-		"match CVE-2020-25213@wp:plugin:wp-file-manager@" + site: "critical",
-		"match CVE-2023-6063@wp:plugin:wp-fastest-cache@" + site: "critical",
-		"surface wp:core@" + site:                                "info",
-		"surface wp:plugin:wp-file-manager@" + site:              "info",
-		"surface wp:theme:astra@" + site:                         "info",
+	for k, sev := range map[string]string{ // keyed by the site's host: https on 443 and http on 80 are one site
+		"match CVE-2020-25213@wp:plugin:wp-file-manager@" + ipA: "critical",
+		"match CVE-2023-6063@wp:plugin:wp-fastest-cache@" + ipA: "critical",
+		"surface wp:core@" + ipA:                                "info",
+		"surface wp:plugin:wp-file-manager@" + ipA:              "info",
+		"surface wp:theme:astra@" + ipA:                         "info",
 	} {
 		if keys[k] != sev {
 			t.Errorf("issue %q: severity %q, want %q (all %v)", k, keys[k], sev, keys)
 		}
 	}
-	if _, ok := keys["surface wp:plugin:wp-hidden@"+site]; ok {
+	if _, ok := keys["surface wp:plugin:wp-hidden@"+ipA]; ok {
 		t.Error("a component the site refused to show is an issue")
 	}
 	if len(keys) != 6 {
@@ -274,8 +277,8 @@ func TestContract_INV50_WordPressIssuesGoOnlyWhenTheirSiteWasReadAgain(t *testin
 		}
 		return st
 	}
-	cve1, cve2 := "CVE-2020-25213@wp:plugin:wp-file-manager@"+one, "CVE-2020-25213@wp:plugin:wp-file-manager@"+two
-	comp1 := "wp:plugin:wp-file-manager@" + one
+	cve1, cve2 := "CVE-2020-25213@wp:plugin:wp-file-manager@acme.example", "CVE-2020-25213@wp:plugin:wp-file-manager@www.acme.example"
+	comp1 := "wp:plugin:wp-file-manager@acme.example"
 	fm := func(site, version string) WebComponentRow {
 		return wpRow(site, "plugin", "wp-file-manager", version, "installed", wpFM)
 	}
@@ -338,6 +341,64 @@ func TestContract_INV50_WordPressIssuesGoOnlyWhenTheirSiteWasReadAgain(t *testin
 	check("removed", map[string]string{cve1: "gone", comp1: "gone", cve2: "open"})
 }
 
+// INV-50: http on 80 and https on 443 of an address or name are one site for its issues, which are bound to no port: an issue
+// opened when a scan read the site over http is the same issue when a later scan reads it over https (never closed and opened
+// again), and goes when that read finds the component gone.
+func TestContract_INV50_WordPressHTTPAndHTTPSAreOneSite(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	e.svc.cfg.Matcher = &wpMatcher{}
+	plain, secure := "http://"+ipA, "https://"+ipA
+	content := func(site string, rows ...WebComponentRow) Content {
+		return Content{Ports: []PortRow{{IP: ipA, Port: 80, Service: "http"}, {IP: ipA, Port: 443, Service: "https"}}, WebComponents: rows,
+			WordPressSites: []WPSiteRow{{Site: site, Finished: true, Asked: []string{"plugin:wp-file-manager"}}}}
+	}
+	fm := func(site string, port int) WebComponentRow {
+		r := wpRow(site, "plugin", "wp-file-manager", "6.0", "installed", wpFM)
+		r.Port = port
+		return r
+	}
+	type row struct {
+		id, state string
+		bound     bool
+	}
+	issue := func(engine IssueEngine, key string) row {
+		t.Helper()
+		var r row
+		if err := e.db.Reader().QueryRowContext(e.ctx(), `SELECT id, state, service_id IS NOT NULL FROM exp_issue WHERE engine = ? AND key = ?`,
+			string(engine), key).Scan(&r.id, &r.state, &r.bound); err != nil {
+			t.Fatalf("%s: %v", key, err)
+		}
+		return r
+	}
+	cve, comp := "CVE-2020-25213@wp:plugin:wp-file-manager@"+ipA, "wp:plugin:wp-file-manager@"+ipA
+	scan := func(c Content) {
+		t.Helper()
+		e.advance(ScanEvery)
+		e.svc.SetRunner(&fakeRunner{content: c})
+		if _, err := e.svc.Scan(e.ctx(), "admin@acme.example", e.detectedID()); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	e.scanIP(content(plain, fm(plain, 80)))
+	m, f := issue(EngineMatch, cve), issue(EngineSurface, comp)
+	if m.state != IssueOpen || f.state != IssueOpen || m.bound || f.bound {
+		t.Fatalf("read over http: match %+v, found %+v", m, f)
+	}
+	scan(content(secure, fm(secure, 443)))
+	if gm, gf := issue(EngineMatch, cve), issue(EngineSurface, comp); gm != m || gf != f {
+		t.Fatalf("read over https: match %+v, found %+v (were %+v, %+v)", gm, gf, m, f)
+	}
+	if n := e.count(`SELECT count(*) FROM exp_issue WHERE key LIKE '%wp:plugin:wp-file-manager@%'`); n != 2 {
+		t.Fatalf("%d issues of the plugin, want 2", n)
+	}
+	scan(content(secure)) // asked over https, not there any more
+	if gm, gf := issue(EngineMatch, cve), issue(EngineSurface, comp); gm.state != IssueGone || gf.state != IssueGone {
+		t.Fatalf("gone over https: match %+v, found %+v", gm, gf)
+	}
+}
+
 // INV-50: WordPress's own version is like any component: its issues go only when this run's reads of the site asked it (the page
 // named it or /wp-links-opml.php answered), never because the reads of the site finished.
 func TestContract_INV50_WordPressCoreGoesOnlyWhenItWasRead(t *testing.T) {
@@ -364,7 +425,7 @@ func TestContract_INV50_WordPressCoreGoesOnlyWhenItWasRead(t *testing.T) {
 		}
 		return st
 	}
-	match, found := "CVE-2019-8942@wp:core@"+site, "wp:core@"+site
+	match, found := "CVE-2019-8942@wp:core@acme.example", "wp:core@acme.example"
 	core := func(version string) WebComponentRow {
 		return wpRow(site, "core", "", version, "installed", "wordpress:wordpress:")
 	}
@@ -404,7 +465,7 @@ func TestContract_INV50_WordPressUnderAPathSaysSo(t *testing.T) {
 // INV-47, INV-50: a WordPress component's CVE is its site's, never an address-level issue a domain's reuse copies.
 func TestContract_INV50_WordPressIssuesAreNotAddressLevel(t *testing.T) {
 	t.Parallel()
-	if addressLevel(EngineMatch, "CVE-2020-25213@wp:plugin:wp-file-manager@https://acme.example") || addressLevel(EngineSurface, "wp:core@https://acme.example") {
+	if addressLevel(EngineMatch, "CVE-2020-25213@wp:plugin:wp-file-manager@acme.example") || addressLevel(EngineSurface, "wp:core@acme.example") {
 		t.Fatal("a WordPress issue is address-level")
 	}
 	if !addressLevel(EngineMatch, "CVE-2021-41773") {
@@ -445,16 +506,19 @@ func TestContract_INV50_WordPressRowsAreSanitized(t *testing.T) {
 	sites := sanitizeWPSites([]WPSiteRow{
 		{Site: site, Finished: true, Asked: []string{"plugin:a", "plugin:a", "theme:B", "core:", "plugin:", "x:y"}},
 		{Site: "https://acme.example/", Finished: true}, // the same site again
+		{Site: "http://acme.example", Finished: true},   // and over http: the same site key
 		{Site: "https://b.example", Finished: true, Stopped: "waf:Wordfence"},
 		{Site: "https://c.example", Finished: true, Stopped: "anything else"},
 		{Site: "https://d.example", Finished: true, SkippedByPath: -4},
 		{Site: "https://e.example", Stopped: "subpath:/blog/news/"},
 		{Site: "https://f.example", Stopped: "subpath:/<b>/"},
 		{Site: "https://g.example", Stopped: "subpath"},
+		{Site: "http://acme.example:8080", Finished: true, Stopped: "settings"}, // another port: a site of its own
 	})
-	if len(sites) != 7 || !slices.Equal(sites[0].Asked, []string{"plugin:a", "core:"}) || sites[1].Finished || sites[1].Stopped != "waf:Wordfence" ||
+	if len(sites) != 8 || !slices.Equal(sites[0].Asked, []string{"plugin:a", "core:"}) || sites[1].Finished || sites[1].Stopped != "waf:Wordfence" ||
 		sites[2].Finished || sites[2].Stopped != "other" || !sites[3].Finished || sites[3].SkippedByPath != 0 ||
-		sites[4].Stopped != "subpath:/blog/news/" || sites[5].Stopped != "other" || sites[6].Stopped != "subpath" {
+		sites[4].Stopped != "subpath:/blog/news/" || sites[5].Stopped != "other" || sites[6].Stopped != "subpath" ||
+		sites[7].Site != "http://acme.example:8080" || sites[7].Finished || sites[7].Stopped != "settings" {
 		t.Fatalf("sites %+v", sites)
 	}
 
@@ -500,6 +564,10 @@ func TestContract_INV50_WordPressReadsThatStoppedSaySo(t *testing.T) {
 		if got := lineTexts(wpNotRead(WPSiteRow{Site: site, Stopped: stop})); !slices.Equal(got, []string{want}) {
 			t.Errorf("%s: %q", stop, got)
 		}
+	}
+	if got := lineTexts(wpNotRead(WPSiteRow{Site: site, Stopped: "settings"})); !slices.Equal(got, []string{"WordPress at " + site +
+		" was not read: its address is also an IP target of this box, and that target's stored deep-scan settings cannot be read. Save that target's settings again."}) {
+		t.Errorf("settings: %q", got)
 	}
 	if got := wpNotRead(WPSiteRow{Site: site, Finished: true}); len(got) != 0 {
 		t.Errorf("finished: %q", lineTexts(got))

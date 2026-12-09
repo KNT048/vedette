@@ -83,6 +83,16 @@ type Options struct {
 	// WordPress are the plugin and theme folders to ask a WordPress site about (the exploited ones, from core). Empty: only the
 	// version of WordPress itself is read.
 	WordPress []WPComponent
+	// AtAddress is, on a domain's scan, the settings of the box's own target at an address (its IP target), when it has one: its web
+	// paths to skip and its speed add to these for the WordPress reads of a site at that address (the read of a redirect of "/"
+	// too). An error says they could not be read: nothing is read there (WPSite.Stopped "settings"). nil: none.
+	AtAddress func(ctx context.Context, ip netip.Addr) (AddrSettings, error)
+}
+
+// AddrSettings are what the box's own target at an address adds to a scan's Options for the WordPress reads of a site there.
+type AddrSettings struct {
+	SkipPaths []string
+	Gentle    bool
 }
 
 func (o Options) skips(port int) bool { return slices.Contains(o.SkipPorts, port) }

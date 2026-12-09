@@ -587,6 +587,26 @@ func TestDeepSettings_ADomainOnTheBoxIPTakesBothTargetsSettings(t *testing.T) {
 	}
 }
 
+// INV-50: the WordPress reads of a domain's name on the box's own IP take that IP target's web paths to skip and its speed; an
+// address that is no IP target adds nothing; settings that cannot be read are an error (nothing is read there).
+func TestDeepSettings_WordPressReadsTakeTheIPTargetsWebSettings(t *testing.T) {
+	t.Parallel()
+	d := newDeepEnv(t)
+	box := d.loadTarget(d.idOfIP(ipA))
+	d.deepRow(box.ID, false, true, true, true, true, SpeedGentle, "[8443]", `["/admin","/wp-content/plugins/x/"]`)
+	paths, gentle, err := d.svc.IPTargetWebSettings(d.ctx(), netip.MustParseAddr(ipA))
+	if err != nil || !gentle || !slices.Equal(paths, []string{"/admin", "/wp-content/plugins/x/"}) {
+		t.Fatalf("the box's IP target: %v %v %v", paths, gentle, err)
+	}
+	if paths, gentle, err := d.svc.IPTargetWebSettings(d.ctx(), netip.MustParseAddr("198.51.100.77")); err != nil || gentle || len(paths) != 0 {
+		t.Fatalf("an address that is no target: %v %v %v", paths, gentle, err)
+	}
+	d.garble(box.ID, `skip_ports = 'x'`)
+	if _, _, err := d.svc.IPTargetWebSettings(d.ctx(), netip.MustParseAddr(ipA)); err == nil {
+		t.Fatal("the unreadable settings of the address's target gave none")
+	}
+}
+
 // No row: a person's scan of the box's own IP runs every disruptive group but the denial-of-service checks, and the check step says so.
 func TestDeepSettings_TheDefaultsLeaveOutTheDenialOfServiceChecks(t *testing.T) {
 	t.Parallel()

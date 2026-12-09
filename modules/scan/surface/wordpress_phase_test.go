@@ -193,14 +193,15 @@ func TestWordPressSiteIsRead(t *testing.T) {
 	})
 }
 
-// A site that answers every path with a page of its own (a soft 404, its answer to a missing file too) has nothing installed but
-// the file it has; one that refuses a readme (403) has a component it would not show.
+// A site that answers every path with a page of its own (a soft 404, its answer to a missing file too, asked again after the
+// components) has nothing installed but the files it has; one that refuses a readme (403) has a component it would not show.
 func TestWordPressSoft404AndDenied(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		soft := httpAnswer(200, "text/html; charset=UTF-8", string(wpFile(t, "soft404.html")))
 		w := &wpServer{home: wpHome(t), other: func(string, int) string { return soft },
-			files: map[string]string{readme("zeta-forms"): httpAnswer(200, "text/plain", string(wpFile(t, "readme-stable.txt")))}}
+			files: map[string]string{readme("zeta-forms"): httpAnswer(200, "text/plain", string(wpFile(t, "readme-stable.txt"))),
+				"/wp-content/themes/example-theme/style.css": httpAnswer(200, "text/css", string(wpFile(t, "style.css")))}}
 		res, err := scanWP(t, w, &probeLog{}, Options{WordPress: append(plugins("alpha-gallery", "beta-tools", "zeta-forms"), WPComponent{"theme", "example-theme"})})
 		if err != nil {
 			t.Fatal(err)
@@ -208,7 +209,10 @@ func TestWordPressSoft404AndDenied(t *testing.T) {
 		if len(res.WordPress) != 1 || len(res.WordPress[0].Asked) != 5 || res.WordPress[0].Stopped != "" {
 			t.Fatalf("soft 404: %+v", res.WordPress)
 		}
-		if r := res.WordPress[0].Readings; len(r) != 1 || r[0].Slug != "zeta-forms" || r[0].Outcome != "installed" || r[0].Stable != "6.0" {
+		if got, want := w.asked(), []string{"/", "miss", "/wp-content/themes/example-theme/style.css", readme("zeta-forms"), readme("alpha-gallery"), readme("beta-tools"), "miss"}; !slices.Equal(got, want) {
+			t.Fatalf("soft 404 paths %q", got)
+		}
+		if r := res.WordPress[0].Readings; len(r) != 2 || r[0].Slug != "example-theme" || r[1].Slug != "zeta-forms" || r[1].Outcome != "installed" || r[1].Stable != "6.0" {
 			t.Fatalf("soft 404 readings: %+v", r)
 		}
 		w = &wpServer{home: wpHome(t), files: map[string]string{readme("alpha-gallery"): httpAnswer(403, "text/html", "<h1>Forbidden</h1>")}}
@@ -237,27 +241,31 @@ func TestWordPressTellsAMissingFile(t *testing.T) {
 			}
 			return out
 		}
+		reads := []string{"/", "miss", readme("zeta-forms"), readme("a1"), readme("a2")}
 		for _, c := range []struct {
 			name  string
 			files map[string]string
 			other func(path string, n int) string
+			again bool // the missing file is read again after the components
 			want  map[string]string
 		}{
 			{name: "mod_security's 406 while misses are 404",
 				files: map[string]string{readme("a1"): httpAnswer(406, "text/html", "<html><title>406 Not Acceptable</title><body>Not Acceptable</body></html>")},
-				want:  map[string]string{"a1": "unreadable"}},
+				want:  map[string]string{"a1": "unreadable", "zeta-forms": "installed"}},
 			{name: "a readme redirected home while misses are 404",
 				files: map[string]string{readme("a1"): httpAnswer(301, "text/html", "<html>Moved</html>", "Location: /")},
-				want:  map[string]string{"a1": "unreadable"}},
+				want:  map[string]string{"a1": "unreadable", "zeta-forms": "installed"}},
 			{name: "every miss redirected home",
 				files: map[string]string{readme("zeta-forms"): installed},
 				other: func(string, int) string {
 					return httpAnswer(301, "text/html", "<html>Moved</html>", "Location: http://"+wpIP+"/")
 				},
-				want: map[string]string{"zeta-forms": "installed"}},
+				again: true,
+				want:  map[string]string{"zeta-forms": "installed"}},
 			{name: "every miss a page of the site's own",
 				files: map[string]string{readme("zeta-forms"): installed},
 				other: func(string, int) string { return httpAnswer(200, "text/html", "<html><title>Not here</title></html>") },
+				again: true,
 				want:  map[string]string{"zeta-forms": "installed"}},
 			{name: "no answer to the read of a missing file",
 				other: func(p string, _ int) string {
@@ -273,13 +281,167 @@ func TestWordPressTellsAMissingFile(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got := w.asked(); !slices.Equal(got, []string{"/", "miss", readme("zeta-forms"), readme("a1"), readme("a2")}) {
+			want := reads
+			if c.again {
+				want = append(slices.Clone(reads), "miss")
+			}
+			if got := w.asked(); !slices.Equal(got, want) {
 				t.Fatalf("%s: paths %q", c.name, got)
 			}
 			site := res.WordPress[0]
 			if got := outcomes(site); !maps.Equal(got, c.want) || site.Stopped != "" || len(site.Asked) != 4 {
 				t.Errorf("%s: outcomes %v, site %+v", c.name, got, site)
 			}
+		}
+	})
+}
+
+// An origin that fails every request (a 502 for the missing file and for every readme alike) hides nothing: nothing is absent.
+func TestWordPressFailingOriginHidesNothing(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		w := &wpServer{home: wpHome(t), other: func(string, int) string { return httpAnswer(502, "text/html", "<html><body>Bad Gateway</body></html>") }}
+		res, err := scanWP(t, w, &probeLog{}, Options{WordPress: plugins("a1", "a2", "zeta-forms")})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := w.asked(); !slices.Equal(got, []string{"/", "miss", readme("zeta-forms"), readme("a1"), readme("a2")}) {
+			t.Fatalf("paths %q", got)
+		}
+		site := res.WordPress[0]
+		if site.Stopped != "" || len(site.Asked) != 4 || len(site.Readings) != 3 ||
+			slices.ContainsFunc(site.Readings, func(r WPReading) bool { return r.Outcome != "unreadable" }) {
+			t.Fatalf("site %+v", site)
+		}
+	})
+}
+
+// The missing file is read again after the components when an answer was absent for being like it: an answer that changed since
+// (a firewall that began to redirect) or none makes every such answer unreadable; the same answer keeps them absent.
+func TestWordPressMissingFileReadAgain(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		soft := httpAnswer(200, "text/html", "<html><title>Not here</title></html>")
+		installed := httpAnswer(200, "text/plain", string(wpFile(t, "readme-stable.txt")))
+		for _, c := range []struct {
+			name string
+			end  string // the second answer to a missing file
+			want map[string]string
+		}{
+			{"the same answer", soft, map[string]string{"zeta-forms": "installed"}},
+			{"a redirect to a login", httpAnswer(302, "text/html", "", "Location: /login"), map[string]string{"zeta-forms": "installed", "a1": "unreadable", "a2": "unreadable"}},
+			{"a page that is not a web page", httpAnswer(200, "text/plain", "gone"), map[string]string{"zeta-forms": "installed", "a1": "unreadable", "a2": "unreadable"}},
+			{"no answer", "", map[string]string{"zeta-forms": "installed", "a1": "unreadable", "a2": "unreadable"}},
+		} {
+			misses := 0
+			w := &wpServer{home: wpHome(t), files: map[string]string{readme("zeta-forms"): installed}, other: func(p string, _ int) string {
+				if missRE.MatchString(p) {
+					if misses++; misses == 2 {
+						return c.end
+					}
+				}
+				return soft
+			}}
+			res, err := scanWP(t, w, &probeLog{}, Options{WordPress: plugins("a1", "a2", "zeta-forms")})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := w.asked(); !slices.Equal(got, []string{"/", "miss", readme("zeta-forms"), readme("a1"), readme("a2"), "miss"}) {
+				t.Fatalf("%s: paths %q", c.name, got)
+			}
+			site := res.WordPress[0]
+			got := map[string]string{}
+			for _, r := range site.Readings {
+				got[r.Slug] = r.Outcome
+			}
+			if !maps.Equal(got, c.want) || site.Stopped != "" || len(site.Asked) != 4 {
+				t.Errorf("%s: outcomes %v, site %+v", c.name, got, site)
+			}
+		}
+	})
+}
+
+// A component the home page links to is never absent: when its file is not there it is installed, its version not read, the page
+// its evidence. When its file is answered like the missing file, that answer tells nothing on the site: every answer like it is
+// unreadable.
+func TestWordPressComponentsThePageLinksTo(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		page := WPReading{Kind: "plugin", Slug: "zeta-forms", URL: "http://" + wpIP + "/", Outcome: "installed", From: "page", Ver: "2.4.1"}
+		w := &wpServer{home: wpHome(t)} // every file 404, its readme too
+		res, err := scanWP(t, w, &probeLog{}, Options{WordPress: plugins("a1", "zeta-forms")})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if r := res.WordPress[0].Readings; !slices.Equal(r, []WPReading{page}) {
+			t.Fatalf("its readme 404: readings %+v", r)
+		}
+
+		soft := httpAnswer(200, "text/html", "<html><title>Not here</title></html>")
+		w = &wpServer{home: wpHome(t), other: func(string, int) string { return soft }}
+		res, err = scanWP(t, w, &probeLog{}, Options{WordPress: plugins("a1", "zeta-forms")})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := w.asked(); !slices.Equal(got, []string{"/", "miss", readme("zeta-forms"), readme("a1")}) {
+			t.Fatalf("like the missing file: paths %q", got)
+		}
+		want := []WPReading{page, {Kind: "plugin", Slug: "a1", URL: "http://" + wpIP + readme("a1"), Outcome: "unreadable"}}
+		if r := res.WordPress[0].Readings; !slices.Equal(r, want) || res.WordPress[0].Stopped != "" {
+			t.Fatalf("like the missing file: site %+v", res.WordPress[0])
+		}
+	})
+}
+
+// On a domain's scan, the settings of the box's own target at a site's address add to the domain's: its web paths to skip are never
+// asked (the read of a redirect of "/" neither) and its gentle speed paces that site. Settings that cannot be read: nothing is read.
+func TestWordPressTakesTheSettingsOfTheAddress(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		box := netip.MustParseAddr("203.0.113.10")
+		var askedAt []netip.Addr
+		at := func(_ context.Context, ip netip.Addr) (AddrSettings, error) {
+			askedAt = append(askedAt, ip)
+			if ip != box {
+				return AddrSettings{}, nil
+			}
+			return AddrSettings{SkipPaths: []string{"/wp-content/plugins/a1/", "/vi/"}, Gentle: true}, nil
+		}
+		dns := fakeResolver{"acme.example": addrs("203.0.113.10")}
+		none := func(context.Context, netip.Addr) bool { return false }
+		scan := func(w *wpServer, o Options) Result {
+			t.Helper()
+			n := &fakeNet{open: map[string]handler{"203.0.113.10:80": w.handler()}}
+			res, err := newScanner(t, n, dns, nil, &probeLog{}).DomainWith(t.Context(), "acme.example", Names{}, none, o)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return res
+		}
+		w := &wpServer{home: wpHome(t)}
+		res := scan(w, Options{SkipPaths: []string{"/wp-content/themes/"}, AtAddress: at,
+			WordPress: append(plugins("a1", "a2", "a3"), WPComponent{"theme", "example-theme"})})
+		if got := w.asked(); !slices.Equal(got, []string{"/", "miss", readme("a2"), readme("a3")}) {
+			t.Fatalf("paths %q", got)
+		}
+		if len(res.WordPress) != 1 || res.WordPress[0].SkippedByPath != 2 || !slices.Equal(askedAt, []netip.Addr{box}) {
+			t.Fatalf("sites %+v, settings asked at %v", res.WordPress, askedAt)
+		}
+		if g := w.gaps(); len(g) != 2 || slices.ContainsFunc(g, func(d time.Duration) bool { return d < gentleWPPace }) {
+			t.Fatalf("gaps %v", g)
+		}
+
+		w = &wpServer{home: httpAnswer(301, "text/html", "", "Location: /vi/"), files: map[string]string{"/vi/": wpHome(t)}}
+		if res := scan(w, Options{AtAddress: at, WordPress: plugins("a2")}); !slices.Equal(w.asked(), []string{"/"}) || len(res.WordPress) != 0 {
+			t.Fatalf("a redirect to a path the address skips: paths %q, sites %+v", w.asked(), res.WordPress)
+		}
+
+		w = &wpServer{home: wpHome(t)}
+		res = scan(w, Options{WordPress: plugins("a2"), AtAddress: func(context.Context, netip.Addr) (AddrSettings, error) {
+			return AddrSettings{}, errors.New("the settings are unreadable")
+		}})
+		if !slices.Equal(w.asked(), []string{"/"}) || len(res.WordPress) != 1 || res.WordPress[0].Stopped != "settings" || res.WordPressCut != 0 {
+			t.Fatalf("unreadable settings: paths %q, sites %+v", w.asked(), res.WordPress)
 		}
 	})
 }

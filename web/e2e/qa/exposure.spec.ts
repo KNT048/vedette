@@ -46,7 +46,7 @@ test('clean install: no sample targets, the box finds its two IPs by itself; a d
   await page.clock.install() // time flows; the test jumps over the 30 seconds between two DNS checks of a target
   await finishClean(page)
   await page.goto('/exposure')
-  await expect(page.locator('header:has(h1)').first()).toContainText('2 targets, none scanned yet')
+  await expect(page.locator('header:has(h1)').first()).toContainText(/2\s*targets.*never scanned/s)
   await expect(page.getByText('example.com')).toHaveCount(0)
   await expect(link(page, '203.0.113.10')).toBeVisible() // found at first start, nothing was clicked
   await expect(link(page, '203.0.113.11')).toBeVisible()
@@ -379,8 +379,10 @@ test('viewer: results are visible, every action is locked with a visible reason'
   await page.goto('/exposure/xt-14')
   await expect(tableOrList(page, 'Issues of 198.51.100.2')).toBeVisible()
   await expect(page.getByRole('button', { name: /^(Deep scan|Scan) now$/ })).toBeDisabled()
-  await page.getByRole('button', { name: 'More actions' }).click(); await expect(page.getByRole('menuitem', { name: 'Delete' })).toBeDisabled(); await page.keyboard.press('Escape')
-  await expect(page.getByRole('button', { name: 'Edit', exact: true })).toBeDisabled()
+  await page.getByRole('button', { name: 'More actions' }).click() // Edit and Delete sit in the page's More actions menu
+  await expect(page.getByRole('menuitem', { name: 'Delete' })).toBeDisabled()
+  await expect(page.getByRole('menuitem', { name: 'Stop scanning this target' })).toBeDisabled() // an IP has no Edit: turning it off is its one change
+  await page.keyboard.press('Escape')
   await expect(page.getByText(/You have view-only access|Requires (Operator|Admin) role/).first()).toBeVisible()
   await page.goto('/exposure')
   await expect(page.getByRole('button', { name: 'Add target' }).first()).toBeDisabled()

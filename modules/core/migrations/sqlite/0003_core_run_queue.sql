@@ -53,6 +53,3 @@ UPDATE core_run_step SET status = 'skipped', cause = 'not_reached',
     ended_at = (SELECT r.ended_at FROM core_run r WHERE r.id = core_run_step.run_id)
 WHERE status IN ('queued', 'running', 'waiting')
     AND run_id IN (SELECT id FROM core_run WHERE status IN ('done', 'partial', 'failed'));
-
--- A step skipped before causes existed was skipped because there was nothing for it to do: every skipped step has a cause.
-UPDATE core_run_step SET cause = 'not_needed' WHERE status = 'skipped' AND cause IS NULL;

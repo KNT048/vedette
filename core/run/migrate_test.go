@@ -147,3 +147,64 @@ func show[T any](p *T) any {
 	}
 	return *p
 }
+
+// A step skipped before steps had a cause gets the cause its note states, and a run that ended done while such a step should have
+// run is partly done: an external scan that once reported every step finished while service identification never ran (nmap busy)
+// no longer reads as done.
+func TestMigrationGivesOldSkippedStepsTheirCause(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	db := storetest.New(t)
+	fsys := os.DirFS(coreMigrations)
+	if err := store.MigrateTo(ctx, db, "core", fsys, 3); err != nil {
+		t.Fatal(err)
+	}
+	const ts = "2026-03-02T10:00:00.000Z"
+	steps := []struct {
+		run, note, want string
+	}{
+		{"scan", "Service identification (nmap -sV) did not run: the scan container's nmap was busy with another scan. Scan again.", "engine_unavailable"},
+		{"scan", "Safe templates for exploited vulnerabilities did not run: service identification did not run or did not finish", "upstream_not_run"},
+		{"quiet", "Not needed: the target has no web page", "not_needed"},
+		{"short", "Not started: too little time was left in the window", "no_time"},
+	}
+	err := db.Write(ctx, func(tx *sql.Tx) error {
+		for _, id := range []string{"scan", "quiet", "short"} {
+			if _, err := tx.ExecContext(ctx, `INSERT INTO core_run (id, module, kind, lane, title, trigger, requested_by, status, queued_at, ended_at, updated_at)
+				VALUES (?, 'exposure', 'exposure_scan', 'exposure', 'A run', 'manual', 'ann@example.com', 'done', ?, ?, ?)`, id, ts, ts, ts); err != nil {
+				return err
+			}
+		}
+		for i, s := range steps {
+			if _, err := tx.ExecContext(ctx, `INSERT INTO core_run_step (run_id, seq, name, status, note, ended_at) VALUES (?, ?, 'A step', 'skipped', ?, ?)`,
+				s.run, i+1, s.note, ts); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Migrate(ctx, db, "core", fsys); err != nil {
+		t.Fatal(err)
+	}
+	for i, s := range steps {
+		var cause string
+		if err := db.Reader().QueryRowContext(ctx, `SELECT cause FROM core_run_step WHERE run_id = ? AND seq = ?`, s.run, i+1).Scan(&cause); err != nil {
+			t.Fatal(err)
+		}
+		if cause != s.want {
+			t.Errorf("%q: cause %s, want %s", s.note, cause, s.want)
+		}
+	}
+	for id, want := range map[string]string{"scan": "partial", "quiet": "done", "short": "partial"} {
+		var status string
+		if err := db.Reader().QueryRowContext(ctx, `SELECT status FROM core_run WHERE id = ?`, id).Scan(&status); err != nil {
+			t.Fatal(err)
+		}
+		if status != want {
+			t.Errorf("run %s: %s, want %s", id, status, want)
+		}
+	}
+}

@@ -111,7 +111,8 @@ function EngineCard({ e, name }: { e: RunEngine; name: string }) {
 export function ScannersNow() {
   const { t } = useTranslation('scanning')
   const q = useRunEngines()
-  const name = (id: string) => t(`engines.${id}.name`, { defaultValue: id })
+  // a lane shared by several engines (nmap: discovery and device checks) has its own name; one engine's lane takes the engine's
+  const name = (id: string) => t(`overview.board.lane.${id}`, { defaultValue: t(`engines.${id}.name`, { defaultValue: id }) })
   return (
     <Section id="running" title={t('overview.runningTitle')}>
       <QueryState query={q}>

@@ -643,6 +643,7 @@
     },
     "runningTitle": "Scanners now",
     "board": {
+      "lane": { "nmap": "Network scanner (nmap)" },
       "allFree": "Every scanner is free",
       "free": "Free",
       "freeEngine": "{{name}} · free",

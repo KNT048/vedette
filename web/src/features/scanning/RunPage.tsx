@@ -118,7 +118,9 @@ function Body({ r, crumbs }: { r: RunDetail; crumbs: Crumb[] }) {
   const report = r.kind === 'exposure_scan'
   // a run that ended and has steps is told by its steps (tallySteps); a run that goes on, waits, or counts no steps by the box's line
   const ended = !runMoves(r.status) && !runWaits(r.status)
-  const showSummary = r.status !== 'done' || tallySteps(r.steps).count === 0
+  // a run that ended partly done because steps did not run is told by its steps too: each says why, so the box's line would repeat it
+  const toldBySteps = tallySteps(r.steps).count > 0 && (r.status === 'done' || (r.status === 'partial' && r.steps_not_run > 0))
+  const showSummary = !toldBySteps
   return (
     <>
       <PageHeader breadcrumbs={crumbs} title={r.title} meta={`${kindLabel(r.kind)} · ${startedBy(r)}`} actions={<Actions r={r} />} stories={['S-SCAN-4']} />
@@ -128,9 +130,9 @@ function Body({ r, crumbs }: { r: RunDetail; crumbs: Crumb[] }) {
           <RunStateChip status={r.status} steps={r.steps} />
           {/* the box's line while the run goes on or waits (its place in line, when it starts); once it ended with steps, the steps
               say what ran, so a "Done" never covers a step that did not run */}
-          <span className="text-meta">{showSummary ? r.summary : stepsLine(r.steps, r.steps_not_run)}</span>
+          <span className="text-meta">{showSummary ? r.summary : stepsLine(r.steps, r.steps_not_run, true)}</span>
         </div>
-        {ended && !showSummary && r.error ? <p className="text-meta text-warn">{r.error}</p> : null}
+        {ended && !showSummary && r.status === 'done' && r.error ? <p className="text-meta text-warn">{r.error}</p> : null}
         {/* a run that ended otherwise keeps the box's line (why it stopped or failed) and adds what its steps did */}
         {ended && showSummary && r.steps.length > 1 ? <p className="text-meta text-muted">{stepsLine(r.steps, r.steps_not_run)}</p> : null}
         <Blocker r={r} />

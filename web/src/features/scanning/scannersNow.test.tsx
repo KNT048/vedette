@@ -21,7 +21,7 @@ describe('the Scanners now board', () => {
     sessionStore.set({ userId: 'u-admin' })
     renderApp('/scans')
     const sec = within(await board())
-    const card = (await sec.findByRole('heading', { name: 'nmap' }, T)).closest('div')!.parentElement!
+    const card = (await sec.findByRole('heading', { name: 'Network scanner (nmap)' }, T)).closest('div')!.parentElement!
     const c = within(card as HTMLElement)
     // the shared place: a background check with the box's end time (hover has the exact time)
     expect(c.getByRole('link', { name: 'Check of Printer-2F' })).toHaveAttribute('href', '/runs/run-e1?from=scans')

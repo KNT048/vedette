@@ -43,12 +43,15 @@ describe('the steps of a run', () => {
     expect(screen.getByText('7 of 8 steps ran · 3 steps did not run · 1 failed · 1 partly done')).toBeInTheDocument()
   })
 
-  it('a run the box ended as done with a step that never ran is not green, and says what did not run and why', async () => {
+  it('a run that ended with a step that never ran is partly done, names that step once and lets the step say why', async () => {
     renderApp('/runs/run-m8')
     const items = await stepsOf('LAN sweep of 192.168.10.0/24, 192.168.20.0/24, 10.20.0.0/22')
-    expect(screen.getByText('2 of 3 steps ran · 1 step did not run: Not reached: the scanner was busy with another run until the hour this sweep may run outside the scan window ran out')).toBeInTheDocument()
-    const chip = screen.getAllByText('Done').find((el) => !el.classList.contains('sr-only'))!
-    expect(chip.className).not.toMatch(/text-ok/)
+    // the header names the step; the why is said once, on the step (its cause label and the box's sentence)
+    expect(screen.getByText('2 of 3 steps ran · 1 step did not run: 10.20.0.0/22')).toBeInTheDocument()
+    expect(screen.queryByText(/^Partly done: 1 step did not run/)).toBeNull()
+    expect(screen.getAllByText('Partly done').find((el) => !el.classList.contains('sr-only'))).toBeDefined()
+    expect(within(items[2]!).getByText('Out of time')).toBeInTheDocument()
+    expect(within(items[2]!).getByText('Not finished: the time allowed for the run ran out.')).toBeInTheDocument()
     // the skipped range shows no "1,022 of 1,022": it counted nothing
     expect(within(items[2]!).queryByText(/of 1,022/)).toBeNull()
     expect(within(items[2]!).getAllByText(/Skipped/).length).toBeGreaterThan(0)

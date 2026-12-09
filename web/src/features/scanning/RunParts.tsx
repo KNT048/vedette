@@ -37,14 +37,15 @@ export const hasGaps = (x: StepTally) => x.skipped.length + x.failed + x.partial
  *  are named, and each row says why. Steps that were not needed are not counted. */
 export function useStepsLine() {
   const { t } = useTranslation('scanning')
-  return (steps: RunStep[], notRun?: number): string => {
+  // `named`: the page lists the steps with their causes, so the line names the steps that did not run instead of repeating why
+  return (steps: RunStep[], notRun?: number, named = false): string => {
     const x = tallySteps(steps)
     const why = (s: RunStep) => { const w = s.note ?? s.reason; return w ? w.split(/(?<=\.)\s/)[0]!.replace(/\.$/, '') : s.name }
     const parts = [t('runs.stepsRan', { ran: x.ran, count: x.count })]
     if (x.live) parts.push(t('runs.stepsLive', { count: x.live }))
     if (x.waiting) parts.push(t('runs.stepsWaiting', { count: x.waiting }))
     const missing = notRun ?? x.skipped.length
-    if (missing === 1 && x.skipped.length === 1) parts.push(t('runs.stepsNotRunWhy', { count: 1, why: why(x.skipped[0]!) }))
+    if (missing === 1 && x.skipped.length === 1 && !named) parts.push(t('runs.stepsNotRunWhy', { count: 1, why: why(x.skipped[0]!) }))
     else if (missing && missing === x.skipped.length) parts.push(t('runs.stepsNotRunList', { count: missing, list: x.skipped.map((s) => s.name).join(', ') }))
     else if (missing) parts.push(t('runs.stepsNotRun', { count: missing }))
     if (x.failed) parts.push(t('runs.stepsFailed', { count: x.failed }))

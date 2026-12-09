@@ -50,24 +50,29 @@ const h1 = (page: Page) => page.getByRole('heading', { level: 1 }).first()
 const toast = (page: Page, re: RegExp) => expect(page.locator('[data-sonner-toast]').filter({ hasText: re }).first()).toBeVisible()
 const noHScroll = async (page: Page, where: string) =>
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${where}: horizontal scroll`).toBeLessThanOrEqual(1)
-const byDevice = (page: Page) => page.getByRole('tabpanel', { name: 'By device' })
-/** One card per device with open findings: table rows on a wide screen, a list on a phone. */
-const devicesOf = (page: Page) => byDevice(page).getByRole('article')
-const search = (page: Page) => byDevice(page).getByRole('searchbox', { name: 'Search devices, software or CVEs' })
-const summary = (page: Page) => byDevice(page).getByRole('status').filter({ hasText: /open findings? on \d+ devices?$/ })
+/** The cards of the Open list: one per fix (By fix) or one per software line inside a device (By device). */
+const fixCards = (page: Page) => page.getByRole('region', { name: /^Open findings by (fix|device)$/ }).getByRole('button', { name: / \d+$/ })
+const search = (page: Page) => page.getByRole('searchbox', { name: 'Search the open findings' })
+/** The number of open findings: the All urgency chip of the Open list ("All 20"). */
+const openCount = async (page: Page) => {
+  const all = page.getByRole('radio', { name: /^All \d+$/ })
+  await expect(all).toBeVisible()
+  return Number((await all.innerText()).match(/\d+$/)![0])
+}
 
-/** The id of the first finding of a CVE (pack) or of any other CVE (no pack), read from the CVE links of By device. */
+/** The id of the first finding of a CVE (pack) or of any other CVE (no pack), read from the lists' own API (the same on the mock and on the box). */
 async function findingId(page: Page, which: 'pack' | 'nopack'): Promise<string> {
   const cve = which === 'pack' ? PACK_CVE : NOPACK_CVE
-  await page.goto(cve ? `/findings?tab=device&by-device.q=${cve}` : '/findings?tab=device')
-  await expect(page.locator('header:has(h1)').first()).toContainText(/^\d+ open findings?$/)
-  const links = byDevice(page).getByRole('link', { name: /^CVE-\d{4}-\d+$/ })
-  await expect(links.first()).toBeVisible()
-  for (const a of await links.all()) {
-    const isPack = (await a.innerText()).trim() === PACK_CVE
-    if ((which === 'pack') === isPack) return (await a.getAttribute('href'))!.replace('/findings/', '')
-  }
-  throw new Error(`no ${which} finding on the page`)
+  await page.goto('/findings')
+  await expect(page.getByRole('radio', { name: /^All \d+$/ })).toBeVisible()
+  const rows = await page.evaluate(async (q) => {
+    const r = await fetch(`/api/v1/findings/devices?limit=100${q ? `&q=${q}` : ''}`)
+    const body = (await r.json()) as { items: { blocks: { findings: { id: string; cve: string }[] }[] }[] }
+    return body.items.flatMap((d) => d.blocks.flatMap((b) => b.findings))
+  }, cve)
+  const found = rows.find((f) => (which === 'pack') === (f.cve === PACK_CVE))
+  if (!found) throw new Error(`no ${which} finding on the box`)
+  return found.id
 }
 /** Put the finding back to open when a test left it closed. */
 async function reopen(page: Page, id: string) {
@@ -77,52 +82,62 @@ async function reopen(page: Page, id: string) {
 }
 
 test.describe('findings: list (S-MIT-1)', () => {
-  test('headline, status filter, Handled, an older CVE link, search, open a row, Back, reload', async ({ page }, info) => {
+  test('headline, status filter, Closed, an older CVE link, search, open a row, Back, reload', async ({ page }, info) => {
     const errors = collectErrors(page)
     await start(page, 'operator')
-    await expect(page.locator('header:has(h1)').first()).toContainText(/^\d+ open findings?$/)
-    const open = Number((await h1(page).innerText()).split(' ')[0])
-    await expect(summary(page)).toHaveText(new RegExp(`^${open} open findings? on \\d+ devices?$`)) // the headline and the list agree
-    await expect(devicesOf(page).first()).toBeVisible()
+    const open = await openCount(page)
+    const all = page.getByRole('radio', { name: /^All \d+$/ })
+    await all.click()
+    await expect(all).toBeChecked()
+    await expect(fixCards(page).first()).toBeVisible()
+    const headline = (await page.locator('header:has(h1)').first().innerText()).match(/(\d+) fixes? clear everything open on (\d+) devices?/)
+    expect(headline, 'the headline says how many fixes clear the open findings').not.toBeNull()
     await shot(page, 'findings-box', `${info.project.name}-list`)
-    const exploited = byDevice(page).getByRole('button', { name: /^Exploited in the wild \d+$/ })
+    const exploited = page.getByRole('radio', { name: /^Exploited \d+$/ })
     const n = Number((await exploited.innerText()).match(/\d+$/)![0])
     await exploited.click()
-    await expect(exploited).toHaveAttribute('aria-pressed', 'true')
+    await expect(exploited).toBeChecked()
     await expect(page).toHaveURL(/status=exploited/)
-    await expect(summary(page)).toHaveText(new RegExp(`^${n} open findings? on`))
-    await byDevice(page).getByRole('button', { name: 'Show all statuses' }).click()
-    await expect(summary(page)).toHaveText(new RegExp(`^${open} open findings? on`))
-    await page.getByRole('tab', { name: /^Handled/ }).click()
-    await expect(page.getByRole('tabpanel', { name: 'Handled' })).toBeVisible()
-    await page.goto(`/findings?cve=${PACK_CVE.toLowerCase()}`) // an older link, lower case in the address bar: By device searched for it
+    expect(n).toBeLessThanOrEqual(open)
+    await all.click()
+    await expect(all).toBeChecked()
+    expect(await openCount(page)).toBe(open) // the chip does not change with the filter
+    await page.getByRole('tab', { name: 'Closed' }).click()
+    await expect(page.getByRole('tabpanel', { name: 'Closed' })).toBeVisible()
+    await page.goto(`/findings?cve=${PACK_CVE.toLowerCase()}`) // an older link, lower case in the address bar: the Open list searched for it
     await expect(search(page)).toHaveValue(PACK_CVE)
-    await expect(devicesOf(page).first()).toBeVisible()
-    for (const a of await byDevice(page).getByRole('link', { name: /^CVE-\d{4}-\d+$/ }).all()) await expect(a).toHaveText(PACK_CVE)
+    await expect(fixCards(page).first()).toBeVisible()
     await search(page).fill('CVE-1999-0001')
-    await expect(summary(page)).toHaveText('0 open findings on 0 devices')
-    await page.goto(`/findings?tab=device&by-device.q=${PACK_CVE}`) // the full list can be long on the box: open the one that matters through the search
-    await byDevice(page).getByRole('link', { name: PACK_CVE }).first().click()
+    await expect(page.getByText('No findings match')).toBeVisible()
+    await page.goto(`/findings?tab=open&q=${PACK_CVE}`) // the full list can be long on the box: open the one that matters through the search
+    await fixCards(page).first().click()
+    await page.getByRole('button', { name: new RegExp(`^\\S+ ${PACK_CVE}`) }).click()
+    await page.getByRole('dialog', { name: PACK_CVE }).getByRole('link', { name: 'Open the full page' }).first().click()
     await expect(page).toHaveURL(/\/findings\/[^/]+$/)
     await expect(h1(page)).toContainText(PACK_CVE)
-    await page.goBack()
-    await expect(page).toHaveURL(/by-device\.q=/)
+    await page.goBack() // back to the list with the finding still open beside it
+    await expect(page).toHaveURL(/q=CVE-2022-27593/i)
+    await expect(page.getByRole('dialog', { name: PACK_CVE })).toBeVisible()
     await page.reload()
-    await expect(page.locator('header:has(h1)').first()).toContainText(/^\d+ open findings?$/)
+    await expect(page.getByRole('dialog', { name: PACK_CVE })).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(search(page)).toHaveValue(PACK_CVE)
     expect(errors, errors.join('\n')).toEqual([])
   })
 
   test('a viewer reads the list', async ({ page }) => {
     await start(page, 'viewer')
-    await expect(page.locator('header:has(h1)').first()).toContainText(/^\d+ open findings?$/)
-    await expect(byDevice(page).getByRole('link', { name: /^CVE-\d{4}-\d+$/ }).first()).toBeVisible()
-    for (const b of await page.getByRole('button', { name: /^Mark (these )?as handled: / }).all()) await expect(b).toBeDisabled()
+    await expect(fixCards(page).first()).toBeVisible()
+    await fixCards(page).first().click()
+    const closers = page.getByRole('button', { name: /^Close .+ on .+/ })
+    await expect(closers.first()).toBeVisible()
+    for (const b of await closers.all()) await expect(b).toBeDisabled()
   })
 
   test('phone: no sideways scroll on the list and on a finding', async ({ page, isMobile }) => {
     test.skip(!isMobile, 'phone only')
     await start(page, 'operator')
-    await expect(page.locator('header:has(h1)').first()).toContainText(/^\d+ open findings?$/)
+    await expect(fixCards(page).first()).toBeVisible()
     await noHScroll(page, 'list')
     const id = await findingId(page, 'pack')
     await page.goto(`/findings/${id}`)
@@ -205,7 +220,7 @@ test.describe('findings: What to do with a confirmed pack (S-MIT-1)', () => {
     await start(page, 'viewer')
     await page.goto(`/findings/${await findingId(page, 'pack')}`)
     await expect(page.getByText('Vedette-reviewed', { exact: true }).first()).toBeVisible()
-    const mark = page.getByRole('button', { name: /Mark as handled|Reopen finding/ })
+    const mark = page.getByRole('button', { name: /^(Close…|Reopen finding)$/ })
     await expect(mark).toBeDisabled()
     await expect(mark).toHaveAttribute('title', /Operator/)
     for (const b of await page.getByRole('button', { name: 'Applied', exact: true }).all()) { await expect(b).toBeDisabled(); await expect(b).toHaveAttribute('title', /Operator/) }
@@ -214,8 +229,9 @@ test.describe('findings: What to do with a confirmed pack (S-MIT-1)', () => {
   test('links: the device, the CVE page, "Rescan this device"', async ({ page }) => {
     await start(page, 'operator')
     await page.goto(`/findings/${await findingId(page, 'pack')}`)
-    await expect(page.getByRole('link', { name: 'Rescan this device' })).toHaveAttribute('href', /^\/devices\/[^/?]+$/)
-    await page.getByRole('link', { name: new RegExp(`Open ${PACK_CVE} page`) }).click()
+    await expect(page.getByRole('button', { name: 'Check this device now' })).toBeVisible() // the rescan is a button now (what it does is the Scans work)
+    await expect(page.getByRole('complementary', { name: 'Device and history' }).getByRole('link').first()).toHaveAttribute('href', /^\/devices\/[^/?]+$/)
+    await page.getByRole('link', { name: new RegExp(`Everything about ${PACK_CVE}`) }).click()
     await expect(page).toHaveURL(new RegExp(`/cve/${PACK_CVE}`))
     await expect(h1(page)).toContainText(PACK_CVE)
   })
@@ -227,7 +243,7 @@ test.describe('findings: no pack yet, and the AI (S-MIT-1, S-AI-2)', () => {
     await start(page, 'operator')
     await page.goto(`/findings/${await findingId(page, 'nopack')}`)
     await expect(page.getByText('No Vedette-reviewed recommendation yet')).toBeVisible()
-    await expect(page.getByText(/CISA's required action when it added this vulnerability on/)).toBeVisible()
+    await expect(page.getByText(/What CISA asks/)).toBeVisible()
     await expect(page.locator('blockquote').first()).not.toBeEmpty()
     await expect(page.locator('main a[target="_blank"]').first()).toBeVisible()
     // mitigation INV-8: the general checks, labelled as not a recommendation for the CVE; no generated firewall config
@@ -235,17 +251,15 @@ test.describe('findings: no pack yet, and the AI (S-MIT-1, S-AI-2)', () => {
     await expect(page.getByTestId('general-checks')).toBeVisible()
     await shot(page, 'findings-box', `${info.project.name}-nopack`)
     const ask = page.getByRole('button', { name: 'Ask AI', exact: true })
-    const explain = page.getByRole('button', { name: 'Explain', exact: true })
     if (REAL) { // no AI is wired to the box yet (mitigation's AI port answers "unavailable")
       await expect(ask).toBeDisabled()
-      await expect(explain).toBeDisabled()
-      await expect(page.getByText('The AI assistant is off, or no AI profile is assigned to this job.').first()).toBeVisible()
-      await expect(page.getByRole('link', { name: 'Open AI assistant settings' }).first()).toHaveAttribute('href', '/settings/ai#ai-profiles')
+      await expect(page.getByText('AI is off, or no AI model is set for this task.').first()).toBeVisible()
+      await expect(page.getByRole('link', { name: 'Open AI settings' }).first()).toHaveAttribute('href', '/settings/ai#ai-profiles')
     } else {
       await ask.click()
       await expect(page.getByText(/AI-generated/).locator('visible=true').first()).toBeVisible() // the no-pack note's "AI-generated" mention is behind its ⓘ; the label on the answer must show
       await page.reload()
-      await expect(page.getByRole('button', { name: /^Ask my AI again$/ })).toHaveCount(1)
+      await expect(page.getByRole('button', { name: 'Ask AI again' })).toHaveCount(1)
     }
     expect(errors, errors.join('\n')).toEqual([])
   })
@@ -254,15 +268,14 @@ test.describe('findings: no pack yet, and the AI (S-MIT-1, S-AI-2)', () => {
     await start(page, 'viewer')
     await page.goto(`/findings/${await findingId(page, 'nopack')}`)
     await expect(page.getByRole('button', { name: 'Ask AI', exact: true })).toBeDisabled()
-    await expect(page.getByRole('button', { name: 'Explain', exact: true })).toBeDisabled()
   })
 })
 
 test.describe('findings: status dialog (S-MIT-1)', () => {
   // The form matrix: the chosen status decides whether a note is needed; each is saved, shown, kept after a reload, and reopened.
   const ACTIONS = [
-    { radio: /^Patched/, headline: /is patched/, note: false },
-    { radio: /^Mitigated/, headline: /is mitigated/, note: false },
+    { radio: /^Patched/, headline: /: CVE-\d{4}-\d+ is patched$/, note: false },
+    { radio: /^Mitigated/, headline: /: CVE-\d{4}-\d+ is mitigated/, note: false },
     { radio: /^False positive/, headline: /marked as false positive/, note: true },
     { radio: /^Not relevant/, headline: /marked as not relevant/, note: true },
   ]
@@ -276,20 +289,21 @@ test.describe('findings: status dialog (S-MIT-1)', () => {
       const open = page.getByRole('button', { name: 'Close…' })
       await open.click()
       const dlg = page.getByRole('dialog')
-      await expect(dlg.getByLabel(/Note \(optional\)/)).toBeVisible() // Patched is chosen first
+      await expect(dlg.getByRole('textbox', { name: 'Note (optional)' })).toBeVisible() // no reason is chosen for the person
       await dlg.getByRole('radio', { name: a.radio }).click()
-      await expect(dlg.getByLabel(a.note ? /Note: why \(required\)/ : /Note \(optional\)/)).toBeVisible()
+      const field = dlg.getByRole('textbox', { name: a.note ? 'Reason (required)' : 'Note (optional)' })
+      await expect(field).toBeVisible()
       if (a.note) {
-        await dlg.getByRole('button', { name: 'Mark 1 finding' }).click()
+        await dlg.getByRole('button', { name: 'Close finding' }).click()
         await expect(dlg.getByText(/at least 3 characters/)).toBeVisible()
-        await dlg.getByLabel(/Note/).fill('ab')
-        await dlg.getByRole('button', { name: 'Mark 1 finding' }).click()
+        await field.fill('ab')
+        await dlg.getByRole('button', { name: 'Close finding' }).click()
         await expect(dlg.getByText(/at least 3 characters/)).toBeVisible()
       }
       const note = `checked by hand, ${a.radio.source}`
-      await dlg.getByLabel(/Note/).fill(note)
-      await dlg.getByRole('button', { name: 'Mark 1 finding' }).click()
-      await toast(page, /Marked 1 finding/)
+      await field.fill(note)
+      await dlg.getByRole('button', { name: 'Close finding' }).click()
+      await toast(page, /Closed 1 finding/)
       await expect(dlg).toHaveCount(0)
       await expect(h1(page)).toHaveText(a.headline)
       await expect(page.getByText(note).first()).toBeVisible()
@@ -299,7 +313,7 @@ test.describe('findings: status dialog (S-MIT-1)', () => {
       await expect(page.getByRole('button', { name: 'Close…' })).toHaveCount(0)
       await page.getByRole('button', { name: 'Reopen finding' }).click()
       await toast(page, /Finding reopened/)
-      await expect(h1(page)).toHaveText(/may be affected|has a confirmed vulnerability/)
+      await expect(h1(page)).toHaveText(/ on .* (is exploited|has a public exploit|is critical on an edge device|has no known exploit|is under attack)| may affect /)
       await expect(page.getByText('Reopened').first()).toBeVisible()
       expect(errors, errors.join('\n')).toEqual([])
     })
@@ -325,8 +339,8 @@ test.describe('findings: status dialog (S-MIT-1)', () => {
     await expect(dlg).toHaveCount(0)
     await expect(btn).toBeFocused()
     await btn.click()
-    await dlg.getByLabel(/Note/).fill('x'.repeat(600))
-    expect((await dlg.getByLabel(/Note/).inputValue()).length).toBe(500)
+    await dlg.getByRole('textbox').fill('x'.repeat(600))
+    expect((await dlg.getByRole('textbox').inputValue()).length).toBe(500)
     await dlg.getByRole('button', { name: 'Cancel' }).click()
     await expect(dlg).toHaveCount(0)
     await expect(h1(page)).toHaveText(heading)
@@ -335,7 +349,7 @@ test.describe('findings: status dialog (S-MIT-1)', () => {
   test('a viewer cannot change the status', async ({ page }) => {
     await start(page, 'viewer')
     await page.goto(`/findings/${await findingId(page, 'nopack')}`)
-    const mark = page.getByRole('button', { name: /Mark as handled|Reopen finding/ })
+    const mark = page.getByRole('button', { name: /^(Close…|Reopen finding)$/ })
     await expect(mark).toBeDisabled()
     await expect(mark).toHaveAttribute('title', /Operator/)
   })
@@ -345,13 +359,15 @@ test.describe('findings: device panel, missing finding, signed out', () => {
   test('the device page lists the findings of that device and links to them', async ({ page }) => {
     await start(page, 'operator')
     await page.goto(`/findings/${await findingId(page, 'pack')}`)
-    await page.getByRole('region', { name: 'Device' }).getByRole('link').first().click()
+    await page.getByRole('complementary', { name: 'Device and history' }).getByRole('link').first().click()
     await expect(page).toHaveURL(/\/devices\/[^/]+$/)
     await page.getByRole('tab', { name: /^Findings/ }).click()
-    await expect(page).toHaveURL(/tab=findings/)
+    await expect(page.getByRole('tab', { name: /^Findings/ })).toHaveAttribute('aria-selected', 'true') // the device page opens on its findings
     const panel = page.getByRole('region', { name: 'Findings on this device' })
     await expect(panel).toBeVisible()
-    await panel.getByRole('link', { name: PACK_CVE }).click()
+    await panel.getByRole('button', { name: / \d+$/ }).first().click()
+    await page.getByRole('button', { name: new RegExp(`^\\S+ ${PACK_CVE}`) }).click()
+    await page.getByRole('dialog', { name: PACK_CVE }).getByRole('link', { name: 'Open the full page' }).first().click()
     await expect(page).toHaveURL(/\/findings\/[^/]+$/)
     await expect(h1(page)).toContainText(PACK_CVE)
   })

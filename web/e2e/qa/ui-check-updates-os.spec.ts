@@ -1,6 +1,9 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Locator } from '@playwright/test'
 import { collectErrors, expectAccessible } from '../helpers'
 import { begin, noHScroll, stepper, THEMES } from './ui-check-shared'
+
+/** The text behind every ⓘ button of a scope (it is the button's description, not on screen until opened). */
+const infoTexts = (scope: Locator) => scope.getByRole('button', { name: /^About/ }).evaluateAll((bs) => bs.map((b) => Array.from(document.getElementById(b.getAttribute('aria-describedby') ?? '')?.querySelectorAll('p') ?? []).map((x) => x.textContent ?? '').join(' ')).join('\n'))
 
 // "As the admin I update the operating system of the box and want to know what does it."
 // Settings -> Updates -> Operating system: the privileged helper is named `vedette-host`, never `vedette-updater`.
@@ -12,11 +15,13 @@ for (const theme of THEMES) {
     await page.goto('/settings/updates')
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
     await shot('updates')
-    const osHeading = page.getByRole('heading', { name: /Operating system/i }).first()
-    await osHeading.scrollIntoViewIfNeeded()
+    await page.getByRole('tab', { name: /^Operating system/ }).click() // the operating system has its own tab
+    await expect(page.getByRole('tabpanel', { name: /^Operating system/ })).toBeVisible()
     await shot('os-section')
     let text = await page.locator('main').innerText()
-    expect(text, 'helper named in the OS section').toMatch(/vedette-host/)
+    // the helper is named behind the section's ⓘ: read the text of every ⓘ of the tab
+    const behind = await infoTexts(page.getByRole('tabpanel'))
+    expect(`${text}\n${behind}`, 'helper named in the OS section').toMatch(/vedette-host/)
     expect(text).not.toMatch(/vedette-updater|updater/i)
     // run an install: the run log lines come from vedette-host
     const install = page.getByRole('button', { name: /Install (security|all|\d)/i }).first()
@@ -44,8 +49,9 @@ for (const theme of THEMES) {
       expect(await page.locator('main').innerText(), `${p}`).not.toMatch(/vedette-updater|\bupdater\b/i)
     }
     await page.goto('/settings/network')
+    await expect(page.getByRole('heading', { level: 1, name: 'Box network' })).toBeVisible()
     await shot('network')
-    await expect(page.getByText(/applied by vedette-host/), 'Box network names the helper').toBeVisible()
+    expect(`${await page.locator('main').innerText()}\n${await infoTexts(page.locator('main'))}`, 'Box network names the helper').toMatch(/applied by vedette-host/)
     expect(await page.locator('main').innerText()).not.toMatch(/updater/i)
     await noHScroll(page, 'network')
     await expectAccessible(page, 'box network')

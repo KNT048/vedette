@@ -78,6 +78,17 @@ export async function finishSetup(page: Page) {
   await page.getByRole('button', { name: /^Go in now/ }).click()
 }
 
+/** A clean box loads its threat data in the background for a while after setup; a spec that needs findings asks for the load
+ *  as the admin would (Settings -> Threat data -> Fetch all) and waits until Findings no longer says the data is being prepared. */
+export async function loadThreatData(page: Page) {
+  await page.goto('/settings/feeds')
+  await page.getByRole('button', { name: 'Fetch all' }).click()
+  await expect(page.getByText(/feeds? will be fetched now|Nothing to fetch/).first()).toBeVisible()
+  await page.goto('/findings')
+  await expect(page.getByRole('heading', { level: 1, name: 'Findings' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Preparing the vulnerability data' })).toBeHidden()
+}
+
 /** Take a screenshot to look at by eye; the qa-shots/ folder is not committed. */
 export async function shot(page: Page, mod: string, name: string) {
   await page.screenshot({ path: `qa-shots/${mod}/${name}.png`, fullPage: true })

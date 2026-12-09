@@ -4,10 +4,10 @@ import { begin, noHScroll, stepper, THEMES } from './ui-check-shared'
 
 // "As the IT operator I open a device whose sources disagree and want to know which value Vedette uses and why."
 // Devices -> a device's details. Source priority: manual > agent > snmp > nmap/scan > passive; other values still listed.
-const RANK: Record<string, number> = { manual: 5, agent: 4, snmp: 3, 'active scan': 2, nmap: 2, scan: 2, passive: 1 }
+const RANK: Record<string, number> = { manual: 5, agent: 4, snmp: 3, 'active scan': 2, nmap: 2, scan: 2, passive: 1, listening: 1 }
 type Obs = { field: string; value: string; source: string; current: boolean }
 
-const SRC = (s: string) => s.replace(/\(.*$/, '').trim().toLowerCase().replace('added by hand', 'manual')
+const SRC = (s: string) => s.replace(/\(.*$/, '').trim().toLowerCase().replace('added by hand', 'manual').replace('network scan guess', 'active scan')
 
 /** Desktop: a table. Phone: a list of cards ("Field: value", source, "In use"). Both are read the way a person reads them. */
 async function observations(page: Page): Promise<Obs[]> {
@@ -17,7 +17,7 @@ async function observations(page: Page): Promise<Obs[]> {
     await expect(items.first()).toBeVisible()
     const cards = await items.evaluateAll((lis) => lis.map((l) => (l as HTMLElement).innerText.replace(/\s+/g, ' ').trim()))
     return cards.map((c) => {
-      const m = /^([^:]+): (.*?)(?: In use)? (Manual|Added by hand|Agent|SNMP|Active scan|Passive|Scan|Nmap)\b/i.exec(c)
+      const m = /^([^:]+): (.*?)(?: In use)? (Manual|Added by hand|Agent|SNMP|Active scan|Passive|Listening|Scan|Nmap)\b/i.exec(c)
       return { field: m?.[1] ?? c, value: m?.[2] ?? c, source: SRC(m?.[3] ?? ''), current: /\bIn use\b/.test(c) }
     })
   }
@@ -34,7 +34,7 @@ for (const theme of THEMES) {
     // sample devices with disagreeing sources: agent vs passive, SNMP vs passive, active scan vs passive
     for (const [id, winner, loser] of [['a-box', 'agent', 'passive'], ['a-fw01', 'snmp', 'passive'], ['a-nas01', 'active scan', 'passive']] as const) {
       await page.goto(`/devices/${id}?tab=observations`)
-      await expect(page.getByRole('heading', { name: 'All observations' })).toBeVisible()
+      await expect(page.getByRole('region', { name: 'All observations' })).toBeVisible()
       await shot(`${id}`)
       const obs = await observations(page)
       const os = obs.filter((o) => o.field === 'Operating system')
@@ -53,7 +53,7 @@ for (const theme of THEMES) {
     }
     // the page's own explanation of the rule must match the priority rule
     await page.goto('/devices/a-fw01?tab=observations')
-    await expect(page.getByRole('heading', { name: 'All observations' })).toBeVisible()
+    await expect(page.getByRole('region', { name: 'All observations' })).toBeVisible()
     // #824: the explanation is behind the section's ⓘ; read it from the ⓘ's description, one line per paragraph
     const why = page.getByRole('button', { name: 'About All observations', exact: true })
     const behind = await why.evaluate((b) => Array.from(document.getElementById(b.getAttribute('aria-describedby') ?? '')?.querySelectorAll('p') ?? []).map((x) => x.textContent ?? '').join('\n'))
@@ -72,11 +72,11 @@ for (const theme of THEMES) {
     const manual = kinds.find((o) => o.source === 'manual')
     expect(manual?.value).toBe('Router')
     expect(manual?.current).toBe(true)
-    expect(kinds.filter((o) => o.source === 'passive')).toHaveLength(1)
-    expect(kinds.find((o) => o.source === 'passive')!.current).toBe(false)
-    await expect(page.getByText('FW-HQ: Router').first()).toBeVisible() // the header follows the value in use
+    expect(kinds.filter((o) => o.source === 'listening')).toHaveLength(1)
+    expect(kinds.find((o) => o.source === 'listening')!.current).toBe(false)
+    await expect(page.locator('main header:has(h1)').first()).toContainText(/Router.*192\.168\.10\.1/) // the header follows the value in use
     await page.reload()
-    await expect(page.getByText('FW-HQ: Router').first()).toBeVisible()
+    await expect(page.locator('main header:has(h1)').first()).toContainText(/Router.*192\.168\.10\.1/)
     await noHScroll(page, 'device')
     await expectAccessible(page, 'device details')
     expect(errors.filter((e) => !/status of (4|5)\d\d/.test(e))).toEqual([])

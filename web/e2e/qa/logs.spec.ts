@@ -51,11 +51,13 @@ async function cleanInstall(page: Page, lan = '192.168.10.0/24') {
 }
 /** Switch the mock session to another account (u-view = view only). */
 async function asUser(page: Page, userId: string) {
-  await page.evaluate((u) => {
-    const k = 'vedette-mock-db-v4'
-    const db = JSON.parse(localStorage.getItem(k) ?? '{}')
-    db.core_session = { userId: u }
-    localStorage.setItem(k, JSON.stringify(db))
+  // before every page load: a late write of the page already open cannot put the old session back
+  await page.addInitScript((u) => {
+    try {
+      const k = 'vedette-mock-db-v4'
+      const raw = localStorage.getItem(k)
+      if (raw) { const db = JSON.parse(raw); db.core_session = { userId: u }; localStorage.setItem(k, JSON.stringify(db)) }
+    } catch { /* no storage: the page keeps its session */ }
   }, userId)
   await page.reload()
 }
@@ -75,8 +77,8 @@ test.describe('logs: log sources (S-LOG-1)', () => {
   test('add with errors, add correctly, see the setup, duplicate IP, edit, delete with confirmation, still there after reload', async ({ page, isMobile }) => {
     const errors = collectErrors(page)
     await startWithSample(page)
-    await page.goto('/logs')
-    await expect(page.locator('header:has(h1)').first()).toContainText('Today:')
+    await page.goto('/logs?tab=sources')
+    await expect(page.locator('header:has(h1)').first()).toContainText(/\d+ of \d+ sending/)
     // 3 clicks: Add, pick the type, fill in and submit
     const d = await pickKind(page, 'forti', /FortiGate/)
     await expect(d.getByText('Device type: FortiGate (FortiOS)')).toBeVisible()
@@ -126,7 +128,7 @@ test.describe('logs: log sources (S-LOG-1)', () => {
     await page.reload()
     await expect(rowOf('FW-CHANGED')).toBeVisible()
     await page.getByRole('button', { name: 'Delete FW-CHANGED' }).click()
-    await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Delete', exact: true }).click()
     await expect(page.getByText('FW-CHANGED')).toHaveCount(0)
     await noHorizontalScroll(page)
     expect(errors).toEqual([])
@@ -134,7 +136,7 @@ test.describe('logs: log sources (S-LOG-1)', () => {
 
   test('the picker lists all 48 device types in 8 groups, filters, says when nothing matches, and Enter picks a single match', async ({ page }) => {
     await startWithSample(page)
-    await page.goto('/logs')
+    await page.goto('/logs?tab=sources')
     await page.getByRole('button', { name: 'Add log source' }).first().click()
     const d = page.getByRole('dialog')
     await expect(d.getByRole('region')).toHaveCount(8)
@@ -156,7 +158,7 @@ test.describe('logs: log sources (S-LOG-1)', () => {
   test('every vendor guide opens with its key command and no raw i18n key or Vietnamese text', async ({ page }) => {
     test.setTimeout(240_000)
     await startWithSample(page)
-    await page.goto('/logs')
+    await page.goto('/logs?tab=sources')
     const cases: [string, RegExp, string[]][] = [
       ['sophos', /Sophos Firewall/, ['Log settings', 'Device standard format']],
       ['palo', /Palo Alto/, ['Device, Server Profiles, Syslog', 'LOG_USER']],
@@ -220,7 +222,7 @@ test.describe('logs: log sources (S-LOG-1)', () => {
 
   test('the setup dialog fits a phone screen and keeps keyboard focus inside', async ({ page, isMobile }) => {
     await startWithSample(page)
-    await page.goto('/logs')
+    await page.goto('/logs?tab=sources')
     await page.getByRole('button', { name: 'Device setup for SRV-AD' }).click()
     const d = page.getByRole('dialog')
     await expect(d).toContainText('xm_syslog')
@@ -242,19 +244,23 @@ test.describe('logs: digest, event search, retention', () => {
     const errors = collectErrors(page)
     await startWithSample(page)
     await page.goto('/logs')
+    // the digest is one list at a time, chosen by the Show filter; each choice counts its rows
+    const show = page.getByRole('radiogroup', { name: 'Show' })
     await expect(page.getByRole('table', { name: 'Connections to bad IPs or domains' })).toBeVisible()
+    await show.getByRole('radio', { name: /^New log types 3$/ }).click()
     await expect(page.getByRole('table', { name: 'New log types' })).toBeVisible()
+    await show.getByRole('radio', { name: /^Spikes 2$/ }).click()
     await expect(page.getByRole('table', { name: 'Log types with a spike' })).toBeVisible()
-    // the number in the heading matches the row count
-    expect(await page.locator('header:has(h1)').first().innerText()).toMatch(/3 connections.*3 new log types.*2 spikes/)
+    await show.getByRole('radio', { name: 'All lines' }).click()
     await page.getByLabel('Keyword', { exact: true }).fill('no-such-line-anywhere')
     await expect(visible(page.getByText('No matching line'))).toBeVisible()
-    await expect(page.getByText('0 of 0 matching lines')).toBeVisible()
+    await expect(page.getByText('0 matching lines in this time range.')).toBeVisible()
     await page.getByLabel('Keyword', { exact: true }).fill('185.220.101.47')
     await expect(visible(page.getByText(/dstip=185\.220\.101\.47/))).toBeVisible()
     await page.getByLabel('Keyword', { exact: true }).fill('')
     await page.getByRole('button', { name: '1 hour' }).click()
     await page.getByLabel('Source', { exact: true }).selectOption({ label: 'RT-BACKUP' })
+    await page.goto('/logs?tab=retention') // the retention has its own page
     await page.getByLabel('Keep logs for', { exact: true }).selectOption('90')
     await expect(page.getByText('Log retention saved.')).toBeVisible()
     await page.reload()
@@ -265,12 +271,16 @@ test.describe('logs: digest, event search, retention', () => {
   test('links to lookup and back work', async ({ page }) => {
     await startWithSample(page)
     await page.goto('/logs')
-    await page.getByRole('link', { name: 'Look up 185.220.101.47' }).click()
-    await expect(page).toHaveURL(/\/lookup\?q=185\.220\.101\.47/)
+    // a bad destination leads to its log lines (the Look up link of before is gone on purpose); the IP's own page is the search box's
+    await page.getByRole('link', { name: 'Show the log lines of 185.220.101.47' }).click()
+    await expect(page).toHaveURL(/\/logs\?view=events&events\.q=185\.220\.101\.47/)
     await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible()
     await page.goBack()
     await expect(page).toHaveURL(/\/logs/)
-    await expect(page.locator('header:has(h1)').first()).toContainText('Today:')
+    await expect(page.getByRole('table', { name: 'Connections to bad IPs or domains' })).toBeVisible()
+    await page.getByRole('searchbox', { name: 'Search this box' }).fill('185.220.101.47')
+    await page.keyboard.press('Enter')
+    await expect(page).toHaveURL(/\/lookup\?q=185\.220\.101\.47/)
   })
 })
 
@@ -322,10 +332,11 @@ test.describe('logs: SIEM forwarding (S-LOG-3)', () => {
 test('viewer: change buttons are disabled with a reason', async ({ page }) => {
   await startWithSample(page)
   await asUser(page, 'u-view')
-  await page.goto('/logs')
+  await page.goto('/logs?tab=sources')
   const add = page.getByRole('button', { name: 'Add log source' })
   await expect(add).toBeDisabled()
   await expect(add).toHaveAttribute('title', /Admin/)
+  await page.goto('/logs?tab=retention')
   await expect(page.getByLabel('Keep logs for', { exact: true })).toBeDisabled()
 })
 
@@ -333,8 +344,8 @@ test.describe('logs: clean install', () => {
   test('every part says what to do first, with no sample data', async ({ page }) => {
     const errors = collectErrors(page)
     await cleanInstall(page, '10.142.0.0/24')
-    await page.goto('/logs')
-    await expect(page.locator('header:has(h1)').first()).toContainText('No device is sending logs to the box yet')
+    await page.goto('/logs?tab=sources')
+    await expect(page.locator('header:has(h1)').first()).toContainText('0 of 0 sending')
     await expect(page.getByText('No log sources yet')).toBeVisible()
     await expect(page.getByRole('button', { name: 'Add log source' }).first()).toBeVisible()
     await expect(page.locator('main')).not.toContainText(/192\.168\.10\.(1|2|10)\b|FW-HQ|RT-BACKUP|SRV-AD|185\.220/)
@@ -349,9 +360,10 @@ test.describe('logs: clean install', () => {
     await expect(page.getByRole('dialog', { name: /Set up FW-NEW/ })).toContainText('set server "10.142.0.250"')
     await expect(page.getByRole('dialog')).not.toContainText('192.168.10.250')
     await page.keyboard.press('Escape')
+    await expect(page.locator('header:has(h1)').first()).toContainText('0 of 1 sending')
+    await page.goto('/logs') // the digest page: with no line received it says so, and offers no empty tables
     await expect(page.locator('header:has(h1)').first()).toContainText('No log line received yet')
     await expect(page.getByText('No logs to analyse yet')).toBeVisible()
-    await expect(visible(page.getByText('No log line in this range yet'))).toBeVisible()
     await shot(page, 'logs', 'clean-one-source')
     // axe does not run here: the AI panel (slot logs.panels, ai module) belongs to the ai module.
     expect(errors).toEqual([])
@@ -382,6 +394,7 @@ test.describe('logs: look and feel', () => {
   test('100+ events: paging works and the layout holds', async ({ page }) => {
     await startWithSample(page)
     await page.goto('/logs')
+    await page.getByRole('radio', { name: 'All lines' }).click()
     await page.getByRole('button', { name: '7 days' }).click()
     await expect(page.getByText(/\d+ of \d+ matching lines/)).toBeVisible()
     await noHorizontalScroll(page)

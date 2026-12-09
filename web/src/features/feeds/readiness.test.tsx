@@ -41,3 +41,18 @@ describe('Data readiness panel', () => {
     expect(screen.queryByText('No open findings')).not.toBeInTheDocument()
   })
 })
+
+describe('a box that never loaded its feeds, asked to fetch every feed', () => {
+  it('has loaded each feed that never loaded by the time the answer is back, so Fetch all ends the first load', async () => {
+    const { api } = await import('@/lib/api')
+    const { collection } = await import('@/mocks/db')
+    const { sessionStore } = await import('@/mocks/stores')
+    sessionStore.set({ userId: 'u-admin' })
+    await api.get('/feeds/sources') // the feed table exists before the test edits it
+    type Held = Record<string, { status: string; last_fetch: string | null; last_success: string | null; records: number | null; error: string | null }>
+    collection<{ builtin: Held }>('feeds_config', () => ({ builtin: {} })).update((x) => ({ ...x, builtin: Object.fromEntries(Object.entries(x.builtin).map(([k, v]) => [k, { ...v, status: 'never', last_fetch: null, last_success: null, records: null, error: null }])) }))
+    expect((await api.get<Readiness>('/feeds/readiness')).ready).toBe(false)
+    await api.post('/feeds/fetch-all', {})
+    expect((await api.get<Readiness>('/feeds/readiness')).ready).toBe(true)
+  })
+})

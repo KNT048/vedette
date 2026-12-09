@@ -1,8 +1,8 @@
 // QA as a real user for the findings module (English-only UI): IT operator, director (viewer), first-time clean install.
 // The list groups the open findings by device (and by fix); every CVE in it opens its own finding page.
 // Independent spec that builds its own data; run: pnpm exec playwright test -c playwright.qa.config.ts e2e/qa/findings.spec.ts
-import { expect, test, type Page } from '@playwright/test'
-import { collectErrors, expectAccessible, shot, finishSetup } from '../helpers'
+import { expect, test, type Locator, type Page } from '@playwright/test'
+import { collectErrors, expectAccessible, shot, finishSetup, loadThreatData } from '../helpers'
 
 const DB = 'vedette-mock-db-v4'
 const DIACRITICS = /[àáảãạăằắẳẵặâầấẩẫậèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵđ]/i
@@ -71,62 +71,70 @@ const english = async (page: Page, where: string) => {
   const text = await page.evaluate(() => document.body.innerText)
   expect(text.match(DIACRITICS)?.[0] ?? null, `${where}: Vietnamese text left in the UI`).toBeNull()
 }
-/** The headline count of the list ("16 open findings"). */
+/** The number of open findings: the All urgency chip of the Open list ("All 20"). */
 async function openCount(page: Page) {
   await page.goto('/findings')
-  const h = page.getByRole('heading', { level: 1 })
-  await expect(h).toHaveText(/^\d+ open findings?$/)
-  return Number((await h.innerText()).split(' ')[0])
+  const all = page.getByRole('radio', { name: /^All \d+$/ })
+  await expect(all).toBeVisible()
+  return Number((await all.innerText()).match(/\d+$/)![0])
 }
+/** The count at the end of a card's name ("Exploited Update Photo Station to 6.0.22 6.0.20 installed Critical NAS-PHOTOS 1"): its findings. */
+const cardCount = async (cards: Locator) => (await cards.all()).reduce(async (sum, c) => (await sum) + Number(((await c.getAttribute('aria-label')) ?? (await c.innerText())).match(/(\d+)\s*$/)![1]), Promise.resolve(0))
 
 test.describe('findings: IT operator', () => {
   test.beforeEach(async ({ page }) => { await sample(page); await loginAs(page, 'u-op') })
 
-  test('list: headline matches the rows, status filter, By fix, Handled, an older ?cve= link, open a CVE, Back, reload', async ({ page }) => {
+  test('list: headline matches the rows, status filter, By fix, Closed, an older ?cve= link, open a CVE, Back, reload', async ({ page }) => {
     const errors = collectErrors(page)
     const open = await openCount(page)
-    const panel = page.getByRole('tabpanel', { name: 'By device' })
-    const summary = panel.getByRole('status').filter({ hasText: /open findings? on \d+ devices?/ })
-    const devices = panel.getByRole('article') // one card per device: table rows on a wide screen, a list on a phone
-    // The headline, the line above the list and the device rows tell the same numbers
-    await expect(summary).toHaveText(new RegExp(`^${open} open findings? on \\d+ devices?$`))
-    const onDevices = Number((await summary.innerText()).match(/on (\d+) device/)![1])
-    await expect(devices).toHaveCount(onDevices)
+    const fixCards = page.getByRole('region', { name: 'Open findings by fix' }).getByRole('button', { name: / \d+$/ })
+    const deviceRows = page.getByRole('button', { name: /^Show or hide the findings of / })
+    // The headline, the All chip and the fix cards tell the same numbers
+    const all = page.getByRole('radio', { name: /^All \d+$/ })
+    await all.click()
+    await expect(all).toBeChecked()
+    expect(await cardCount(fixCards)).toBe(open)
+    const headline = (await page.locator('header:has(h1)').first().innerText()).match(/(\d+) fixes? clear everything open on (\d+) devices?/)!
+    expect(await fixCards.count(), 'the headline counts the fix cards').toBe(Number(headline[1]))
+    await page.getByRole('button', { name: 'By device' }).click()
+    await expect(deviceRows).toHaveCount(Number(headline[2]))
+    await page.getByRole('button', { name: 'By fix' }).click()
 
-    // One status: the number on the toggle is what the list then holds; the URL keeps it
-    const exploited = panel.getByRole('button', { name: /^Exploited in the wild \d+$/ })
+    // One status: the number on the chip is what the list then holds; the URL keeps it
+    const exploited = page.getByRole('radio', { name: /^Exploited \d+$/ })
     const n = Number((await exploited.innerText()).match(/\d+$/)![0])
     await exploited.click()
-    await expect(exploited).toHaveAttribute('aria-pressed', 'true')
+    await expect(exploited).toBeChecked()
     await expect(page).toHaveURL(/status=exploited/)
-    await expect(summary).toHaveText(new RegExp(`^${n} open findings? on`))
-    await panel.getByRole('button', { name: 'Show all statuses' }).click()
-    await expect(summary).toHaveText(new RegExp(`^${open} open findings? on`))
+    expect(await cardCount(fixCards)).toBe(n)
+    await all.click()
+    await expect(all).toBeChecked()
+    expect(await cardCount(fixCards)).toBe(open)
 
-    // By fix and Handled are tabs of the same screen
-    await page.getByRole('tab', { name: 'By fix' }).click()
-    await expect(page.getByRole('tabpanel', { name: 'By fix' }).getByRole('button', { name: /^Update Photo Station to 6\.0\.22 1 device, 1 finding$/ })).toBeVisible()
-    await page.getByRole('tab', { name: 'Handled' }).click()
-    await expect(page.getByRole('tabpanel', { name: 'Handled' }).getByText('CVE-2025-21333').first()).toBeVisible()
+    // By device and Closed are the same screen
+    await page.getByRole('button', { name: 'By device' }).click()
+    await expect(page).toHaveURL(/group=device/)
+    await page.getByRole('tab', { name: 'Closed' }).click()
+    await expect(page.getByRole('tabpanel', { name: 'Closed' }).getByText('CVE-2025-21333').first()).toBeVisible()
 
-    // An older link to one CVE opens By device searched for it: only the NAS is left
+    // An older link to one CVE opens the Open list searched for it: only the NAS is left
     await page.goto('/findings?cve=cve-2022-27593')
-    await expect(page).toHaveURL(/tab=device/)
-    await expect(panel.getByRole('searchbox', { name: 'Search devices, software or CVEs' })).toHaveValue('CVE-2022-27593')
-    await expect(devices).toHaveCount(1)
-    await expect(devices.first()).toContainText('NAS-PHOTOS')
-    await panel.getByRole('searchbox', { name: 'Search devices, software or CVEs' }).fill('')
-    await expect(devices).toHaveCount(onDevices)
+    await expect(page).toHaveURL(/tab=open/)
+    await expect(page.getByRole('searchbox', { name: 'Search the open findings' })).toHaveValue('CVE-2022-27593')
+    await expect(fixCards).toHaveCount(1)
+    await expect(fixCards.first()).toContainText('NAS-PHOTOS')
 
     // Every CVE in the list opens its own finding; Back returns to the list; the page survives a reload
-    await panel.getByRole('link', { name: 'CVE-2022-27593' }).click()
+    await fixCards.first().click()
+    await page.getByRole('button', { name: /^Exploited CVE-2022-27593/ }).click()
+    await page.getByRole('dialog', { name: 'CVE-2022-27593' }).getByRole('link', { name: 'Open the full page' }).first().click()
     await expect(page).toHaveURL(new RegExp(`${NAS}$`))
     await expect(page.getByRole('heading', { level: 1 })).toContainText('NAS-PHOTOS')
     await page.goBack()
     await expect(page).toHaveURL(/\/findings(\?|$)/)
     await page.goto(NAS)
     await page.reload()
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('NAS-PHOTOS has a confirmed vulnerability (CVE-2022-27593) that is being exploited in the wild')
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('CVE-2022-27593 on NAS-PHOTOS is exploited')
     await english(page, 'NAS finding')
     expect(errors).toEqual([])
   })
@@ -137,33 +145,36 @@ test.describe('findings: IT operator', () => {
     await page.getByRole('button', { name: 'Close…' }).click()
     const dlg = page.getByRole('dialog')
     await expect(dlg).toBeVisible()
-    await expect(dlg).toContainText('Acts on 1 finding (1 CVE) on one device: WEB01.')
+    await expect(dlg).toContainText('On WEB01.')
     await page.keyboard.press('Escape')
     await expect(dlg).toHaveCount(0)
     await page.getByRole('button', { name: 'Close…' }).click()
     await dlg.getByRole('radio', { name: /False positive/ }).click()
-    await dlg.getByRole('button', { name: 'Mark 1 finding' }).click()
+    await dlg.getByRole('button', { name: 'Close finding' }).click()
     await expect(dlg.getByText(/at least 3 characters/)).toBeVisible()
-    await dlg.getByLabel(/Note/).fill('ab')
-    await dlg.getByRole('button', { name: 'Mark 1 finding' }).click()
+    await dlg.getByRole('textbox', { name: /^(Note \(optional\)|Reason \(required\))$/ }).fill('ab')
+    await dlg.getByRole('button', { name: 'Close finding' }).click()
     await expect(dlg.getByText(/at least 3 characters/)).toBeVisible()
-    await expect(dlg.getByLabel(/Note/)).toHaveValue('ab') // the typed text is kept
-    await dlg.getByLabel(/Note/).fill('WordPress already updated, checked by hand')
-    await dlg.getByRole('button', { name: 'Mark 1 finding' }).click()
+    await expect(dlg.getByRole('textbox', { name: /^(Note \(optional\)|Reason \(required\))$/ })).toHaveValue('ab') // the typed text is kept
+    await dlg.getByRole('textbox', { name: /^(Note \(optional\)|Reason \(required\))$/ }).fill('WordPress already updated, checked by hand')
+    await dlg.getByRole('button', { name: 'Close finding' }).click()
     await expect(dlg).toHaveCount(0)
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('WEB01: CVE-2026-119977 marked as false positive')
     await expect(page.getByTestId('closed-notice').getByText('WordPress already updated, checked by hand')).toBeVisible()
-    await expect(page.getByRole('region', { name: 'History' }).getByText('WordPress already updated, checked by hand')).toBeVisible()
+    await expect(page.getByRole('complementary', { name: 'Device and history' }).getByText('WordPress already updated, checked by hand')).toBeVisible()
     await page.reload()
     await expect(page.getByRole('heading', { level: 1 })).toContainText('false positive')
     expect(await openCount(page)).toBe(before - 1)
-    await page.getByRole('tab', { name: 'Handled' }).click()
-    await expect(page.getByRole('tabpanel', { name: 'Handled' }).getByText('CVE-2026-119977').first()).toBeVisible()
+    await page.getByRole('tab', { name: 'Closed' }).click()
+    await expect(page.getByRole('tabpanel', { name: 'Closed' }).getByText('CVE-2026-119977').first()).toBeVisible()
     await page.goto(WP)
     await page.getByRole('button', { name: 'Reopen finding' }).click()
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('WEB01 has a confirmed vulnerability (CVE-2026-119977) with a public exploit available')
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('CVE-2026-119977 on WEB01 has a public exploit')
     await page.getByRole('button', { name: 'Close…' }).click()
-    await dlg.getByRole('button', { name: 'Mark 1 finding' }).click() // Patched is the default
+    await dlg.getByRole('button', { name: 'Close finding' }).click() // no reason is chosen for the person: closing asks for one
+    await expect(dlg.getByRole('alert')).toHaveText('Choose why you close it.')
+    await dlg.getByRole('radio', { name: /^Patched/ }).click()
+    await dlg.getByRole('button', { name: 'Close finding' }).click()
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('WEB01: CVE-2026-119977 is patched')
   })
 
@@ -211,12 +222,14 @@ test.describe('findings: IT operator', () => {
 
   test('links: device, CVE page, rescan; the device page lists its findings; a missing finding says so', async ({ page }) => {
     await page.goto(NAS)
-    await expect(page.getByRole('link', { name: 'Rescan this device' })).toHaveAttribute('href', '/devices/a-nas02')
-    await expect(page.getByRole('region', { name: 'Device' }).getByRole('link', { name: 'NAS-PHOTOS' })).toHaveAttribute('href', '/devices/a-nas02')
-    await page.getByRole('link', { name: /Open CVE-2022-27593 page/ }).click()
+    await expect(page.getByRole('button', { name: 'Check this device now' })).toBeVisible() // the rescan is a button now (what it does is the Scans work)
+    await expect(page.getByRole('complementary', { name: 'Device and history' }).getByRole('link', { name: 'NAS-PHOTOS' })).toHaveAttribute('href', '/devices/a-nas02')
+    await page.getByRole('link', { name: /Everything about CVE-2022-27593/ }).click()
     await expect(page).toHaveURL(/\/cve\/CVE-2022-27593/)
     await page.goto('/devices/a-nas02?tab=findings')
-    await page.getByRole('tabpanel').getByRole('link', { name: 'CVE-2022-27593' }).click()
+    await page.getByRole('tabpanel').getByRole('button', { name: /^Exploited Update Photo Station/ }).click()
+    await page.getByRole('button', { name: /^Exploited CVE-2022-27593/ }).click()
+    await page.getByRole('dialog', { name: 'CVE-2022-27593' }).getByRole('link', { name: 'Open the full page' }).first().click()
     await expect(page).toHaveURL(new RegExp(`${NAS}$`))
     await expect(page.getByRole('heading', { level: 1 })).toContainText('NAS-PHOTOS')
     await page.goto('/findings/does-not-exist')
@@ -262,12 +275,12 @@ test.describe('findings: clean install', () => {
   test('no sample findings: the empty screen says what to do first; a sample finding link says it does not exist', async ({ page }) => {
     const errors = collectErrors(page)
     await clean(page)
-    await page.goto('/findings')
+    await loadThreatData(page) // until the first load is done Findings says the data is still loading, which is not "nothing found"
     await expect(page.locator('header:has(h1)').first()).toContainText('No open findings')
     await expect(page.locator('body')).not.toContainText('NAS')
     await expect(page.getByRole('link', { name: 'Open Devices' }).first()).toHaveAttribute('href', '/devices')
-    await expect(page.getByRole('link', { name: 'Open Settings, Scanning' }).first()).toHaveAttribute('href', '/settings/scanning')
-    await page.getByRole('tab', { name: 'Handled' }).click()
+    await expect(page.getByRole('link', { name: 'Open Scans' }).first()).toHaveAttribute('href', '/scans')
+    await page.getByRole('tab', { name: 'Closed' }).click()
     await expect(page.locator('body')).not.toContainText('CVE-2025-21333')
     await english(page, 'clean findings')
     await page.goto(NAS)

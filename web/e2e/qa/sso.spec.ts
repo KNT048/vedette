@@ -232,12 +232,16 @@ test('D: refusals have a clear sentence and a way back', async ({ page, context 
 
   // the admin removes the only group row; the same person is now refused
   await loginPw(page)
-  await page.goto('/settings/users')
-  await expect(page.getByLabel('Group name, row 1', { exact: true })).toHaveValue(GROUP)
-  await page.getByRole('button', { name: 'Remove row 1' }).click()
-  await expect(page.getByLabel('Group name, row 1', { exact: true })).toHaveCount(0)
-  await oidcForm(page).getByRole('button', { name: 'Save', exact: true }).click()
-  await expect(page.getByText('Saved', { exact: true }).first()).toBeVisible()
+  if (POST_V1_IN_UI) { // the settings form is part of the build
+    await page.goto('/settings/users')
+    await expect(page.getByLabel('Group name, row 1', { exact: true })).toHaveValue(GROUP)
+    await page.getByRole('button', { name: 'Remove row 1' }).click()
+    await expect(page.getByLabel('Group name, row 1', { exact: true })).toHaveCount(0)
+    await oidcForm(page).getByRole('button', { name: 'Save', exact: true }).click()
+    await expect(page.getByText('Saved', { exact: true }).first()).toBeVisible()
+  } else { // the SSO settings are not offered in this build (post-v1): the same change through the API
+    await configureViaApi(page, [])
+  }
   await look(page, info, 'd4-group-row-removed')
   await logout(page)
   await page.goto('/login')

@@ -7,6 +7,7 @@ import kev from './fixtures/kev.json'
 import { newId, nowIso } from './db'
 import { assetsStore, findingsStore } from './stores'
 import { kevAged } from './tiers'
+import { addMatched } from '@/features/findings/modelMocks'
 import type { Asset, Finding } from '@/lib/types'
 
 interface Kev { cve: string; vendor: string; product: string; ransomware: boolean; epss: number; has_template: boolean; date_added: string }
@@ -24,6 +25,13 @@ function keyed(s: Sw, v: Kev): boolean {
   const vendor = `${v.vendor}|`.toLowerCase()
   const key = `${v.vendor}|${v.product}`.toLowerCase()
   return multi ? s.kev.some((k) => k.startsWith(vendor)) : s.kev.includes(key)
+}
+
+/** The software row of a device a matched exploited CVE was found through, and the day the list added the CVE. */
+export function matchedVia(a: Asset, cve: string): { software: Sw; added: string } | null {
+  const v = vulns.find((x) => x.cve === cve)
+  const software = v && liveSoftware(a).find((x) => usableVersion(x.version) && keyed(x, v))
+  return v && software ? { software, added: v.date_added } : null
 }
 
 export function matchAssetToKev(assetId: string): number {
@@ -54,7 +62,7 @@ export function matchAssetToKev(assetId: string): number {
       history: [{ ts: now, user: 'system', action: 'created', note: `Matched product ${s.display}` }],
     })
   }
-  if (fresh.length) findingsStore.update((l) => [...fresh, ...l])
+  if (fresh.length) { findingsStore.update((l) => [...fresh, ...l]); addMatched(fresh) }
   return fresh.length
 }
 

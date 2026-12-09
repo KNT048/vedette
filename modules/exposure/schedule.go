@@ -138,10 +138,15 @@ func (s *Service) startScheduled(ctx context.Context, tx *sql.Tx, f schedule.Fir
 	return s.createScanRun(ctx, tx, t, f.Trigger, by, f.ScheduleID)
 }
 
+// scanSpec is the run of a scan of t.
+func scanSpec(t Target, trigger corerun.Trigger, by, scheduleID string) corerun.Spec {
+	return corerun.Spec{Module: ModuleID, Kind: RunKind, Title: "External scan of " + t.Value,
+		Trigger: trigger, RequestedBy: by, ScheduleID: scheduleID, Subject: &corerun.Subject{Kind: "target", ID: t.ID, Label: t.Value}}
+}
+
 // createScanRun creates, in tx, the run of a scan of t with its exp_scan row; the run starts when the lane is free.
 func (s *Service) createScanRun(ctx context.Context, tx *sql.Tx, t Target, trigger corerun.Trigger, by, scheduleID string) (string, error) {
-	runID, err := s.cfg.Runs.CreateTx(ctx, tx, corerun.Spec{Module: ModuleID, Kind: RunKind, Title: "External scan of " + t.Value,
-		Trigger: trigger, RequestedBy: by, ScheduleID: scheduleID, Subject: &corerun.Subject{Kind: "target", ID: t.ID, Label: t.Value}})
+	runID, err := s.cfg.Runs.CreateTx(ctx, tx, scanSpec(t, trigger, by, scheduleID))
 	if err != nil {
 		return "", err
 	}

@@ -771,7 +771,7 @@ function injectSample(feed: 'osquery' | 'wazuh'): { devices: number; software: n
 
 // ---- SNMP per device (S-INV-1; module sensor-active, table prefix sa_) ----
 // Secrets live only in this store (the box encrypts them with core/secrets); every response goes through publicSnmp.
-interface StoredSnmp {
+export interface StoredSnmp {
   device_id: string; read_from: string; read_from_default: boolean; version: SnmpVersion; username: string | null; auth: SnmpAuth | null; priv: SnmpPriv | null
   port: number; community?: string; auth_password?: string; priv_password?: string; secret_lost: boolean
   last_checked_at: string | null; last_answer_at: string | null; last_reason: SnmpReason | null; answer: SnmpAnswer | null; updated_at: string
@@ -815,6 +815,21 @@ const SNMP_MSG: Partial<Record<SnmpReason, (s: StoredSnmp, a: Asset) => string>>
   moved: (s, a) => `${deviceName(a) || 'This device'} is now at ${a.ip}, but its SNMP reads go only to ${s.read_from}, the address it had when SNMP was set up. If it is still the same device, check on the device itself that ${a.ip} is its address now (a copied network card looks the same), then open Edit and set Read from to ${a.ip} (type the community or passwords again). Nothing is sent until then.`,
   secret_lost: () => SNMP_LOST,
 }
+/**
+ * What a Check now on the SNMP of device `id` meets before anything is sent: an answer that is an error (no device, SNMP not set up, its secret
+ * lost), else the device, its SNMP settings and why the box sends nothing now (null when it sends). The check and GET /runs/forecast
+ * (scanning feature) both read it, as the box's CheckSNMP and its forecast share snmpCheckTarget and snmpRefusal.
+ */
+export function snmpCheckGate(id: string): { error: { status: number; code: string; message: string } } | { a: Asset; s: StoredSnmp; blocked: SnmpReason | null } {
+  const a = allAssets().find((x) => x.id === id)
+  if (!a) return { error: { status: 404, code: 'not_found', message: 'There is no device with this id.' } }
+  const s = snmpStore.get().find((x) => x.device_id === a.id)
+  if (!s) return { error: { status: 409, code: 'not_set_up', message: 'SNMP is not set up for this device: set it up first.' } }
+  if (s.secret_lost) return { error: { status: 409, code: 'secret_lost', message: `${SNMP_LOST} Nothing was sent.` } }
+  return { a, s, blocked: snmpBlocked(s, a) }
+}
+/** The box's words for a reason a Check now answers with, for the device `a` and its settings `s`. */
+export const snmpReasonWords = (reason: SnmpReason, s: StoredSnmp, a: Asset): string => SNMP_MSG[reason]?.(s, a) ?? reason
 /** Why the box sends nothing to this device now (DeviceSnmp.blocked), or null. */
 function snmpBlocked(s: StoredSnmp, a: Asset): SnmpReason | null {
   const st = loadSettings()
@@ -1935,12 +1950,9 @@ export const handlers = [
   http.post(`${API}/inventory/snmp/devices/:id/check`, ({ params }) => {
     const denied = guard('admin'); if (denied) return denied
     if (!isOn('sensor-active')) return snmpOff()
-    const a = allAssets().find((x) => x.id === params.id)
-    if (!a) return fail(404, 'not_found', 'There is no device with this id.')
-    const s = snmpStore.get().find((x) => x.device_id === a.id)
-    if (!s) return fail(409, 'not_set_up', 'SNMP is not set up for this device: set it up first.')
-    if (s.secret_lost) return fail(409, 'secret_lost', `${SNMP_LOST} Nothing was sent.`)
-    const blocked = snmpBlocked(s, a)
+    const gate = snmpCheckGate(String(params.id))
+    if ('error' in gate) return fail(gate.error.status, gate.error.code, gate.error.message)
+    const { a, s, blocked } = gate
     const reason: SnmpReason = blocked ?? (s.version === 'v3' || s.community === 'public' ? 'ok' : 'no_answer')
     let answer: SnmpAnswer | null = null
     if (reason === 'ok') {

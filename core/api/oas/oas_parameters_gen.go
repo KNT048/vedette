@@ -18220,6 +18220,149 @@ func decodeScanningGetRunsParams(args [0]string, argsEscaped bool, r *http.Reque
 	return params, nil
 }
 
+// ScanningGetRunsForecastParams is parameters of scanning_get_runs_forecast operation.
+type ScanningGetRunsForecastParams struct {
+	Action    ScanningGetRunsForecastAction
+	SubjectID OptString `json:",omitempty,omitzero"`
+}
+
+func unpackScanningGetRunsForecastParams(packed middleware.Parameters) (params ScanningGetRunsForecastParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "action",
+			In:   "query",
+		}
+		params.Action = packed[key].(ScanningGetRunsForecastAction)
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "subject_id",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.SubjectID = v.(OptString)
+		}
+	}
+	return params
+}
+
+func decodeScanningGetRunsForecastParams(args [0]string, argsEscaped bool, r *http.Request) (params ScanningGetRunsForecastParams, _ error) {
+	q := uri.NewQueryDecoder(r.URL.Query())
+	// Decode query: action.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "action",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.Action = ScanningGetRunsForecastAction(c)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if err := params.Action.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "action",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: subject_id.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "subject_id",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotSubjectIDVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotSubjectIDVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.SubjectID.SetTo(paramsDotSubjectIDVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.SubjectID.Get(); ok {
+					if err := func() error {
+						if err := (validate.String{
+							MinLength:     0,
+							MinLengthSet:  false,
+							MaxLength:     96,
+							MaxLengthSet:  true,
+							Email:         false,
+							Hostname:      false,
+							Regex:         nil,
+							MinNumeric:    0,
+							MinNumericSet: false,
+							MaxNumeric:    0,
+							MaxNumericSet: false,
+						}).Validate(string(value)); err != nil {
+							return errors.Wrap(err, "string")
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "subject_id",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
 // ScanningGetRunsIDParams is parameters of scanning_get_runs_id operation.
 type ScanningGetRunsIDParams struct {
 	ID string

@@ -201742,6 +201742,51 @@ func (o NilScanningGetRunsEnginesOKItemsItemWaitingNext) Or(d ScanningGetRunsEng
 	return d
 }
 
+// NewNilScanningGetRunsForecastOKAfterRun returns new NilScanningGetRunsForecastOKAfterRun with value set to v.
+func NewNilScanningGetRunsForecastOKAfterRun(v ScanningGetRunsForecastOKAfterRun) NilScanningGetRunsForecastOKAfterRun {
+	return NilScanningGetRunsForecastOKAfterRun{
+		Value: v,
+	}
+}
+
+// NilScanningGetRunsForecastOKAfterRun is nullable ScanningGetRunsForecastOKAfterRun.
+type NilScanningGetRunsForecastOKAfterRun struct {
+	Value ScanningGetRunsForecastOKAfterRun
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilScanningGetRunsForecastOKAfterRun) SetTo(v ScanningGetRunsForecastOKAfterRun) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilScanningGetRunsForecastOKAfterRun) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilScanningGetRunsForecastOKAfterRun) SetToNull() {
+	o.Null = true
+	var v ScanningGetRunsForecastOKAfterRun
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilScanningGetRunsForecastOKAfterRun) Get() (v ScanningGetRunsForecastOKAfterRun, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilScanningGetRunsForecastOKAfterRun) Or(d ScanningGetRunsForecastOKAfterRun) ScanningGetRunsForecastOKAfterRun {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewNilScanningGetRunsIDOKBlockedBy returns new NilScanningGetRunsIDOKBlockedBy with value set to v.
 func NewNilScanningGetRunsIDOKBlockedBy(v ScanningGetRunsIDOKBlockedBy) NilScanningGetRunsIDOKBlockedBy {
 	return NilScanningGetRunsIDOKBlockedBy{
@@ -275634,6 +275679,262 @@ func (s *ScanningGetRunsEnginesOKItemsItemWaitingNext) SetTitle(val string) {
 // SetWhy sets the value of Why.
 func (s *ScanningGetRunsEnginesOKItemsItemWaitingNext) SetWhy(val string) {
 	s.Why = val
+}
+
+// Device_check: Check this device now (subject_id: the device); lan_sweep: Scan the LAN now;
+// external_scan: Scan now on a public target (subject_id: the target); snmp_read: Check now on a
+// device's SNMP (subject_id: the device); vuln_check: Scan now for vulnerabilities (subject_id: the
+// device).
+type ScanningGetRunsForecastAction string
+
+const (
+	ScanningGetRunsForecastActionDeviceCheck  ScanningGetRunsForecastAction = "device_check"
+	ScanningGetRunsForecastActionLanSweep     ScanningGetRunsForecastAction = "lan_sweep"
+	ScanningGetRunsForecastActionExternalScan ScanningGetRunsForecastAction = "external_scan"
+	ScanningGetRunsForecastActionSnmpRead     ScanningGetRunsForecastAction = "snmp_read"
+	ScanningGetRunsForecastActionVulnCheck    ScanningGetRunsForecastAction = "vuln_check"
+)
+
+// AllValues returns all ScanningGetRunsForecastAction values.
+func (ScanningGetRunsForecastAction) AllValues() []ScanningGetRunsForecastAction {
+	return []ScanningGetRunsForecastAction{
+		ScanningGetRunsForecastActionDeviceCheck,
+		ScanningGetRunsForecastActionLanSweep,
+		ScanningGetRunsForecastActionExternalScan,
+		ScanningGetRunsForecastActionSnmpRead,
+		ScanningGetRunsForecastActionVulnCheck,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ScanningGetRunsForecastAction) MarshalText() ([]byte, error) {
+	switch s {
+	case ScanningGetRunsForecastActionDeviceCheck:
+		return []byte(s), nil
+	case ScanningGetRunsForecastActionLanSweep:
+		return []byte(s), nil
+	case ScanningGetRunsForecastActionExternalScan:
+		return []byte(s), nil
+	case ScanningGetRunsForecastActionSnmpRead:
+		return []byte(s), nil
+	case ScanningGetRunsForecastActionVulnCheck:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ScanningGetRunsForecastAction) UnmarshalText(data []byte) error {
+	switch ScanningGetRunsForecastAction(data) {
+	case ScanningGetRunsForecastActionDeviceCheck:
+		*s = ScanningGetRunsForecastActionDeviceCheck
+		return nil
+	case ScanningGetRunsForecastActionLanSweep:
+		*s = ScanningGetRunsForecastActionLanSweep
+		return nil
+	case ScanningGetRunsForecastActionExternalScan:
+		*s = ScanningGetRunsForecastActionExternalScan
+		return nil
+	case ScanningGetRunsForecastActionSnmpRead:
+		*s = ScanningGetRunsForecastActionSnmpRead
+		return nil
+	case ScanningGetRunsForecastActionVulnCheck:
+		*s = ScanningGetRunsForecastActionVulnCheck
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ScanningGetRunsForecastOK struct {
+	// The run it would wait behind (the one in its way), with a link to it; null when none is, or the
+	// reason is not one run.
+	AfterRun NilScanningGetRunsForecastOKAfterRun `json:"after_run"`
+	// Runs queued before it in the same engine: 0 means it is next once the run in its way ends.
+	Ahead int `json:"ahead"`
+	// The exact sentence the press would answer with in this state: the queued run's own summary ("Queued
+	// behind “Check of BN340” and 1 run queued before it (2nd in line); it starts in about 4
+	// minutes"), or the words of the refusal. Empty with now. The page shows it as it is and never writes
+	// its own.
+	Message string `json:"message"`
+	// Null with now. Why it does not start at once: engine_full (every place it may use is held),
+	// same_device (the engine is checking the same device, or the device already has this check queued or
+	// going), needs_update (the scan worker runs one job at a time until its container is updated),
+	// module_off (its module is turned off), scanner_restarting (the scan worker has not reported yet: it
+	// comes back by itself), waits_window (it waits for the scan window). A refusal says the code the
+	// press would answer with: module_off, engine_off (active discovery or scanning is off),
+	// scope_not_confirmed, scanner_unavailable (nmap, the scan container, the template pack or the SNMP
+	// reader is not there), too_soon (a LAN sweep ran in the last 10 minutes; see retry_after_s),
+	// rate_limited (an external scan of the target ran in the last 10 minutes; see retry_after_s), busy (a
+	// LAN sweep is going on, or a scan of the target is queued or going: after_run is it), unknown_device,
+	// out_of_scope, not_scannable, not_approved, not_set_up, secret_lost, moved, no_ip, declared_by_hand,
+	// box, excluded (SNMP), not_verified, expired, disabled, commitment_required, no_targets, too_many,
+	// nothing_to_check (vulnerability check).
+	Reason NilString `json:"reason"`
+	// With too_soon or rate_limited: in how many seconds the press is taken again; null otherwise.
+	RetryAfterS NilInt `json:"retry_after_s"`
+	// Now: it gets a place at once; after: it is queued (or waits for the scan worker) and starts after
+	// the run in its way; window: it waits for the scan window to open; refused: the box would not take
+	// it, reason and message say why and the button is disabled.
+	Starts ScanningGetRunsForecastOKStarts `json:"starts"`
+	// When it would start, in seconds from now, from the box's own count (how long each run in front of it
+	// holds the engine); null when the box cannot tell (a run in its way does not know how long it takes).
+	// Never a guess.
+	WaitS NilInt `json:"wait_s"`
+}
+
+// GetAfterRun returns the value of AfterRun.
+func (s *ScanningGetRunsForecastOK) GetAfterRun() NilScanningGetRunsForecastOKAfterRun {
+	return s.AfterRun
+}
+
+// GetAhead returns the value of Ahead.
+func (s *ScanningGetRunsForecastOK) GetAhead() int {
+	return s.Ahead
+}
+
+// GetMessage returns the value of Message.
+func (s *ScanningGetRunsForecastOK) GetMessage() string {
+	return s.Message
+}
+
+// GetReason returns the value of Reason.
+func (s *ScanningGetRunsForecastOK) GetReason() NilString {
+	return s.Reason
+}
+
+// GetRetryAfterS returns the value of RetryAfterS.
+func (s *ScanningGetRunsForecastOK) GetRetryAfterS() NilInt {
+	return s.RetryAfterS
+}
+
+// GetStarts returns the value of Starts.
+func (s *ScanningGetRunsForecastOK) GetStarts() ScanningGetRunsForecastOKStarts {
+	return s.Starts
+}
+
+// GetWaitS returns the value of WaitS.
+func (s *ScanningGetRunsForecastOK) GetWaitS() NilInt {
+	return s.WaitS
+}
+
+// SetAfterRun sets the value of AfterRun.
+func (s *ScanningGetRunsForecastOK) SetAfterRun(val NilScanningGetRunsForecastOKAfterRun) {
+	s.AfterRun = val
+}
+
+// SetAhead sets the value of Ahead.
+func (s *ScanningGetRunsForecastOK) SetAhead(val int) {
+	s.Ahead = val
+}
+
+// SetMessage sets the value of Message.
+func (s *ScanningGetRunsForecastOK) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetReason sets the value of Reason.
+func (s *ScanningGetRunsForecastOK) SetReason(val NilString) {
+	s.Reason = val
+}
+
+// SetRetryAfterS sets the value of RetryAfterS.
+func (s *ScanningGetRunsForecastOK) SetRetryAfterS(val NilInt) {
+	s.RetryAfterS = val
+}
+
+// SetStarts sets the value of Starts.
+func (s *ScanningGetRunsForecastOK) SetStarts(val ScanningGetRunsForecastOKStarts) {
+	s.Starts = val
+}
+
+// SetWaitS sets the value of WaitS.
+func (s *ScanningGetRunsForecastOK) SetWaitS(val NilInt) {
+	s.WaitS = val
+}
+
+type ScanningGetRunsForecastOKAfterRun struct {
+	ID    string `json:"id"`
+	Title string `json:"title"`
+}
+
+// GetID returns the value of ID.
+func (s *ScanningGetRunsForecastOKAfterRun) GetID() string {
+	return s.ID
+}
+
+// GetTitle returns the value of Title.
+func (s *ScanningGetRunsForecastOKAfterRun) GetTitle() string {
+	return s.Title
+}
+
+// SetID sets the value of ID.
+func (s *ScanningGetRunsForecastOKAfterRun) SetID(val string) {
+	s.ID = val
+}
+
+// SetTitle sets the value of Title.
+func (s *ScanningGetRunsForecastOKAfterRun) SetTitle(val string) {
+	s.Title = val
+}
+
+// Now: it gets a place at once; after: it is queued (or waits for the scan worker) and starts after
+// the run in its way; window: it waits for the scan window to open; refused: the box would not take
+// it, reason and message say why and the button is disabled.
+type ScanningGetRunsForecastOKStarts string
+
+const (
+	ScanningGetRunsForecastOKStartsNow     ScanningGetRunsForecastOKStarts = "now"
+	ScanningGetRunsForecastOKStartsAfter   ScanningGetRunsForecastOKStarts = "after"
+	ScanningGetRunsForecastOKStartsWindow  ScanningGetRunsForecastOKStarts = "window"
+	ScanningGetRunsForecastOKStartsRefused ScanningGetRunsForecastOKStarts = "refused"
+)
+
+// AllValues returns all ScanningGetRunsForecastOKStarts values.
+func (ScanningGetRunsForecastOKStarts) AllValues() []ScanningGetRunsForecastOKStarts {
+	return []ScanningGetRunsForecastOKStarts{
+		ScanningGetRunsForecastOKStartsNow,
+		ScanningGetRunsForecastOKStartsAfter,
+		ScanningGetRunsForecastOKStartsWindow,
+		ScanningGetRunsForecastOKStartsRefused,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ScanningGetRunsForecastOKStarts) MarshalText() ([]byte, error) {
+	switch s {
+	case ScanningGetRunsForecastOKStartsNow:
+		return []byte(s), nil
+	case ScanningGetRunsForecastOKStartsAfter:
+		return []byte(s), nil
+	case ScanningGetRunsForecastOKStartsWindow:
+		return []byte(s), nil
+	case ScanningGetRunsForecastOKStartsRefused:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ScanningGetRunsForecastOKStarts) UnmarshalText(data []byte) error {
+	switch ScanningGetRunsForecastOKStarts(data) {
+	case ScanningGetRunsForecastOKStartsNow:
+		*s = ScanningGetRunsForecastOKStartsNow
+		return nil
+	case ScanningGetRunsForecastOKStartsAfter:
+		*s = ScanningGetRunsForecastOKStartsAfter
+		return nil
+	case ScanningGetRunsForecastOKStartsWindow:
+		*s = ScanningGetRunsForecastOKStartsWindow
+		return nil
+	case ScanningGetRunsForecastOKStartsRefused:
+		*s = ScanningGetRunsForecastOKStartsRefused
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 type ScanningGetRunsIDOK struct {

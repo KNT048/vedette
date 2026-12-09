@@ -93,6 +93,19 @@ type LaneSpec struct {
 type Admission struct {
 	OK  bool
 	Why string // with !OK: why it cannot start now, in words ("Waiting for “Check of printer”: it is checking the same device")
+	// Reason, with !OK, is the stable word for Why that GET /runs/forecast gives (ReasonSameDevice, ReasonNeedsUpdate); empty is
+	// ReasonEngineFull.
+	Reason string
+	// Behind, with !OK, is the id of the live run in the way, when there is one that Why is about; empty when it is not one run.
+	Behind string
+}
+
+// admitWhy is the words of a refusal by a lane's Admit, as the run's summary shows them: clipped, or the default.
+func admitWhy(a Admission) string {
+	if w := clip(a.Why, 200); w != "" {
+		return w
+	}
+	return lineAdmitDefault
 }
 
 // lineAdmitDefault is the summary of a run a lane's Admit refused without saying why.
@@ -197,13 +210,19 @@ func priorityOf(ctx context.Context, tx *sql.Tx, s Spec) (Priority, error) {
 		}
 		// no such parent: the insert's foreign key refuses the run
 	}
+	return ownPriority(s), nil
+}
+
+// ownPriority is the priority of a run of spec s that is not a step of another run: a person's for a run a person asked for,
+// Scheduled for a schedule's, Background otherwise.
+func ownPriority(s Spec) Priority {
 	switch {
 	case s.Trigger == Manual && s.RequestedBy != System:
-		return Person, nil
+		return Person
 	case s.Trigger == Schedule:
-		return Scheduled, nil
+		return Scheduled
 	}
-	return Background, nil
+	return Background
 }
 
 // Spec is a run to create.

@@ -379,6 +379,34 @@ function keyLast4(raw: string): string | { error: string } {
 
 const NOT_FOUND = () => fail(404, 'not_found', 'No such item.')
 
+/**
+ * Every refusal of a person's Scan now of `targets` that is read before anything starts, in the order the box gives them, or the devices that
+ * are checked (a device with nothing a check could confirm, rule out or check again is not part of the run). POST /scans/runs and GET /runs/forecast
+ * (scanning feature) both read it, as the box's StartRun and its forecast share planRun.
+ */
+export function planManualRun(picks: unknown): { error: { status: number; code: string; message: string } } | { ids: string[]; title: string } {
+  const err = (status: number, code: string, message: string) => ({ error: { status, code, message } })
+  if (!scope.get().commitment) return err(400, 'commitment_required', 'Vedette does not scan until the scope commitment is ticked. Do it under Scans › Scan policy.')
+  if (!Array.isArray(picks) || !picks.length) return err(400, 'no_targets', 'Choose at least one device to scan.')
+  if (picks.length > 200) return err(400, 'too_many', 'A scan can include at most 200 devices.')
+  const all = targets()
+  const picked = [...new Set(picks.map(String))]
+  for (const id of picked) {
+    const t = all.find((x) => x.id === id)
+    if (!t) return err(400, 'unknown_target', `There is no target "${id.slice(0, 40)}" in the scan list.`)
+    if (!t.selectable) return err(400, 'out_of_scope', `${t.label} (${t.ip}) ${reasonOf(t.reason)}, so it cannot be scanned.`)
+  }
+  // External targets are not scanned yet (not_supported above). When they are, exposure's CheckScannable (is the stored proof proven) runs here, right before the scan.
+  if (!scannerStore.get().available) return err(503, 'scanner_unavailable', SCANNER_DOWN)
+  // the box's one rule (scan checkCount): a device with nothing a check could confirm, rule out or check again is not part of the run
+  const ids = picked.filter((id) => { const t = all.find((x) => x.id === id)!; return t.checkable + t.again > 0 })
+  if (!ids.length) {
+    const one = picked.length === 1 ? all.find((x) => x.id === picked[0])!.label : `these ${picked.length} devices`
+    return err(400, 'nothing_to_check', `Nothing to check on ${one}: no safe check exists for ${picked.length === 1 ? 'its' : 'their'} findings yet, so no vulnerability check started.`)
+  }
+  return { ids, title: `Vulnerability checks of ${ids.length} device${ids.length === 1 ? '' : 's'}` }
+}
+
 export const handlers = [
   http.get(`${API}/scans/config`, () => { const d = guard('viewer'); return d ?? HttpResponse.json(configResponse()) }),
 
@@ -413,26 +441,10 @@ export const handlers = [
 
   http.post(`${API}/scans/runs`, async ({ request }) => {
     const d = guard('operator'); if (d) return d
-    const sc = scope.get()
-    if (!sc.commitment) return fail(400, 'commitment_required', 'Vedette does not scan until the scope commitment is ticked. Do it under Scans › Scan policy.')
     const b = await body<{ targets: string[] }>(request)
-    if (!Array.isArray(b.targets) || !b.targets.length) return fail(400, 'no_targets', 'Choose at least one device to scan.')
-    if (b.targets.length > 200) return fail(400, 'too_many', 'A scan can include at most 200 devices.')
-    const all = targets()
-    const picked = [...new Set(b.targets.map(String))]
-    for (const id of picked) {
-      const t = all.find((x) => x.id === id)
-      if (!t) return fail(400, 'unknown_target', `There is no target "${id.slice(0, 40)}" in the scan list.`)
-      if (!t.selectable) return fail(400, 'out_of_scope', `${t.label} (${t.ip}) ${reasonOf(t.reason)}, so it cannot be scanned.`)
-    }
-    // External targets are not scanned yet (not_supported above). When they are, exposure's CheckScannable (is the stored proof proven) runs here, right before the scan.
-    if (!scannerStore.get().available) return fail(503, 'scanner_unavailable', SCANNER_DOWN)
-    // the box's one rule (scan checkCount): a device with nothing a check could confirm, rule out or check again is not part of the run
-    const ids = picked.filter((id) => { const t = all.find((x) => x.id === id)!; return t.checkable + t.again > 0 })
-    if (!ids.length) {
-      const one = picked.length === 1 ? all.find((x) => x.id === picked[0])!.label : `these ${picked.length} devices`
-      return fail(400, 'nothing_to_check', `Nothing to check on ${one}: no safe check exists for ${picked.length === 1 ? 'its' : 'their'} findings yet, so no vulnerability check started.`)
-    }
+    const plan = planManualRun(b.targets)
+    if ('error' in plan) return fail(plan.error.status, plan.error.code, plan.error.message)
+    const { ids } = plan
     const r = startRun(ids, 'manual', null, who())
     audit('scan.start', r.id, `${ids.length} targets`)
     return HttpResponse.json(strip(r), { status: 201 })

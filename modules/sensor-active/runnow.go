@@ -236,46 +236,19 @@ func (s *Service) manualLive(ctx context.Context) (*run.Run, error) {
 // or going keeps that one (its run is answered, nothing new is queued or recorded). record writes the person's consent (the audit
 // row) in the transaction that queues the runs: its error refuses the run and nothing is queued. by is the person.
 func (s *Service) StartManual(ctx context.Context, by string, targets []string, record func(tx *sql.Tx, m ManualRun) error) (ManualRun, error) {
-	if s.off.Load() {
-		return ManualRun{}, ErrStopped
-	}
-	if len(targets) > MaxManualTargets {
-		return ManualRun{}, &TargetError{Target: targets[MaxManualTargets], Reason: RefuseNotAllowed, Detail: "too_many"}
-	}
-	st, err := s.inv.Settings(ctx)
+	g, err := s.manualGate(ctx, targets)
 	if err != nil {
 		return ManualRun{}, err
 	}
-	if err := st.allowed(); err != nil {
-		return ManualRun{}, err
-	}
-	// A scan worker that has not reported (right after a restart of core or of the scan container) comes back by itself: a person's
-	// checks wait for it, as the window's do, and the window's driver starts them once it reports (resumePersonsChecks). A sweep, and
-	// a scanner that cannot run nmap at all, are refused.
-	wait := ""
-	if err := s.available(ctx); err != nil {
-		if len(targets) == 0 || !s.workerAbsent() {
-			return ManualRun{}, err
-		}
-		wait = waitWorker
-	}
-	ids, ip, err := s.checkTargets(ctx, st, targets)
-	if err != nil {
-		return ManualRun{}, err
-	}
+	st, ids, ip, wait := g.st, g.ids, g.ip, g.wait
 	now := s.clock()
 	m := ManualRun{Assets: ids, IP: ip, Ranges: slices.Clone(st.LANRanges), StartedAt: now, Until: now.Add(manualFor)}
 	if len(ids) == 0 {
-		sw, err := s.liveRun(ctx, RunSweep)
+		// the pass going on is the answer (ErrSlotBusy: no second consent, no second pass), and a sweep within SweepGap of the last is
+		// refused: read in this order, so a person's sweep that started at once in the person slot, pressed again a moment later, is
+		// told it goes on, not that one ran too recently
+		sw, err := s.manualSweepGate(ctx)
 		if err != nil {
-			return ManualRun{}, err
-		}
-		if sw != nil && (sw.Status != run.Waiting || s.goesOnAfterOthers(ctx, *sw)) {
-			// the pass going on is the answer: no second consent, no second pass. Read before the gap: a person's sweep may start at
-			// once in the person slot, and one pressed a moment later is told it goes on, not that one ran too recently
-			return ManualRun{}, ErrSlotBusy
-		}
-		if err := s.sweepGap(ctx); err != nil {
 			return ManualRun{}, err
 		}
 		if sw != nil && s.passFitsAnHour(ctx, st) {
@@ -306,7 +279,7 @@ func (s *Service) StartManual(ctx context.Context, by string, targets []string, 
 			if m.Progress != nil && m.Progress.Message != nil {
 				// the answer says plainly that the old pass goes on, and how far it got, before what it waits for now; how far is the
 				// cursor read while it waited (sw): once resumed it may already be sending its next batch
-				msg := join([]string{"Goes on with the pass that was waiting, from where it stopped (" + run.Count(sw.Done, sw.Total, unitAddresses) + " done)", *m.Progress.Message})
+				msg := join([]string{goesOnWith(*sw), *m.Progress.Message})
 				m.Progress.Message = &msg
 			}
 			return m, nil
@@ -354,8 +327,7 @@ func (s *Service) StartManual(ctx context.Context, by string, targets []string, 
 				continue
 			}
 			lbl := labels[i]
-			rid, err := s.runs.CreateTx(ctx, tx, run.Spec{Module: ModuleID, Kind: RunCheck, Title: "Check of " + lbl, Trigger: run.Manual,
-				RequestedBy: by, Subject: &run.Subject{Kind: "device", ID: id, Label: lbl}, Steps: []run.StepPlan{{Name: lbl, Total: 1}}, WaitingFor: wait})
+			rid, err := s.runs.CreateTx(ctx, tx, checkSpec(by, lbl, id, wait))
 			if err != nil {
 				return err
 			}
@@ -377,6 +349,71 @@ func (s *Service) StartManual(ctx context.Context, by string, targets []string, 
 	return m, nil
 }
 
+// manualGateResult is what a person's run reads before anything is queued.
+type manualGateResult struct {
+	st   Settings
+	ids  []string   // the devices to check, in order; empty for a sweep
+	ip   netip.Addr // the address of the only device when there is one
+	wait string     // what a check waits for instead of queueing ("" when it does not): the scan worker that has not reported yet
+}
+
+// manualGate is every rule of a person's run that holds whatever the queue looks like, checked before anything is queued (StartManual) or
+// forecast (ForecastManual): the module on, at most MaxManualTargets, active scanning on, the scope confirmed, the scanner present
+// (a check may wait for a worker that has not reported yet, a sweep may not), and per target the device exists, is in scope and may be
+// checked. It writes nothing.
+func (s *Service) manualGate(ctx context.Context, targets []string) (manualGateResult, error) {
+	if s.off.Load() {
+		return manualGateResult{}, ErrStopped
+	}
+	if len(targets) > MaxManualTargets {
+		return manualGateResult{}, &TargetError{Target: targets[MaxManualTargets], Reason: RefuseNotAllowed, Detail: "too_many"}
+	}
+	st, err := s.inv.Settings(ctx)
+	if err != nil {
+		return manualGateResult{}, err
+	}
+	if err := st.allowed(); err != nil {
+		return manualGateResult{}, err
+	}
+	// A scan worker that has not reported (right after a restart of core or of the scan container) comes back by itself: a person's
+	// checks wait for it, as the window's do, and the window's driver starts them once it reports (resumePersonsChecks). A sweep, and
+	// a scanner that cannot run nmap at all, are refused.
+	wait := ""
+	if err := s.available(ctx); err != nil {
+		if len(targets) == 0 || !s.workerAbsent() {
+			return manualGateResult{}, err
+		}
+		wait = waitWorker
+	}
+	ids, ip, err := s.checkTargets(ctx, st, targets)
+	if err != nil {
+		return manualGateResult{}, err
+	}
+	return manualGateResult{st: st, ids: ids, ip: ip, wait: wait}, nil
+}
+
+// manualSweepGate is the refusals of a person's sweep read before anything is written: a pass going on, or one that gave way and goes on
+// by itself, is the answer (ErrSlotBusy); a sweep started within SweepGap of the last is refused (*TooSoonError). It returns the pass that
+// waits for a person or the window, nil when there is none.
+func (s *Service) manualSweepGate(ctx context.Context) (*run.Run, error) {
+	sw, err := s.liveRun(ctx, RunSweep)
+	if err != nil {
+		return nil, err
+	}
+	if sw != nil && (sw.Status != run.Waiting || s.goesOnAfterOthers(ctx, *sw)) {
+		return nil, ErrSlotBusy
+	}
+	if err := s.sweepGap(ctx); err != nil {
+		return nil, err
+	}
+	return sw, nil
+}
+
+// goesOnWith is how the answer to a Scan the LAN now that goes on with the pass that waits begins: before what the pass waits for now.
+func goesOnWith(sw run.Run) string {
+	return "Goes on with the pass that was waiting, from where it stopped (" + run.Count(sw.Done, sw.Total, unitAddresses) + " done)"
+}
+
 // replacedReason is the stop reason of a waiting pass that a person's Scan the LAN now replaced with a fresh one.
 const replacedReason = "A person started a new sweep of the whole scope instead"
 
@@ -394,7 +431,9 @@ func (s *Service) goesOnAfterOthers(ctx context.Context, sw run.Run) bool {
 }
 
 // personChecks is, by device, the person's check of it that is queued, waiting for the scan worker or going now.
-func (s *Service) personChecks(ctx context.Context, tx *sql.Tx) (map[string]string, error) {
+func (s *Service) personChecks(ctx context.Context, tx interface {
+	QueryContext(ctx context.Context, q string, args ...any) (*sql.Rows, error)
+}) (map[string]string, error) {
 	rows, err := tx.QueryContext(ctx, `SELECT subject_id, id FROM core_run WHERE module = ? AND kind = ? AND trigger = 'manual'
 		AND parent_id IS NULL AND subject_kind = 'device' AND status IN ('queued', 'waiting', 'running', 'stopping')`, ModuleID, RunCheck)
 	if err != nil {
@@ -410,6 +449,12 @@ func (s *Service) personChecks(ctx context.Context, tx *sql.Tx) (map[string]stri
 		out[dev] = id
 	}
 	return out, rows.Err()
+}
+
+// checkSpec is the run of a person's check of device id (label lbl), created waiting for wait when that is not empty.
+func checkSpec(by, lbl, id, wait string) run.Spec {
+	return run.Spec{Module: ModuleID, Kind: RunCheck, Title: "Check of " + lbl, Trigger: run.Manual, RequestedBy: by,
+		Subject: &run.Subject{Kind: "device", ID: id, Label: lbl}, Steps: []run.StepPlan{{Name: lbl, Total: 1}}, WaitingFor: wait}
 }
 
 // runView is the progress of a run as the engine cards show it: its phase, its count and its line of words.

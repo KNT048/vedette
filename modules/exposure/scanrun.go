@@ -303,6 +303,15 @@ func (s *Service) StartScan(ctx context.Context, who Actor, id, noticeVersion st
 	return v, nil
 }
 
+// scanBlock is the refusal of a scan of t whose gate said reason (INV-1), or the shared safety block when the gate passes (INV-31): read
+// before anything is sent, for every kind of target. nil lets the scan be queued.
+func (s *Service) scanBlock(ctx context.Context, t Target, reason BlockedReason) error {
+	if reason == "" {
+		return s.checkSafety(ctx, t)
+	}
+	return s.refusal(t, reason, s.clock())
+}
+
 func cmpErr(err, other error) error {
 	if err != nil {
 		return err
@@ -324,11 +333,7 @@ func (s *Service) startScan(ctx context.Context, who Actor, id, noticeVersion st
 			return "", nil, t, fmt.Errorf("exposure: scanning %s: %w", t.Value, err)
 		}
 	}
-	if reason == "" { // INV-31: the shared block is read before anything is sent, for every kind of target
-		err = s.checkSafety(ctx, t)
-	} else {
-		err = s.refusal(t, reason, s.clock())
-	}
+	err = s.scanBlock(ctx, t, reason)
 	var runID string
 	var x *scanExec
 	if err == nil {
@@ -345,26 +350,15 @@ func (s *Service) startScan(ctx context.Context, who Actor, id, noticeVersion st
 // of t queued or running (409 busy), the same target within ScanEvery (429). OpenVAS's feed update is no refusal: the scan is queued
 // and waits for it when it starts (waitFeedSync).
 func (s *Service) queueScan(ctx context.Context, user string, t Target) (string, *scanExec, error) {
-	if s.scanRunner() == nil || s.cfg.Runs == nil {
-		return "", nil, ErrNotImplemented
-	}
-	s.runMu.Lock()
-	off := s.off || s.closed
-	s.runMu.Unlock()
-	if off {
-		return "", nil, ErrModuleOff
+	if err := s.scanQueueable(); err != nil {
+		return "", nil, err
 	}
 	now := s.clock()
 	var runID string
 	var x *scanExec
 	err := s.write(ctx, func(tx *sql.Tx, _ func(string, any)) error {
-		if _, live := s.activeRunTx(ctx, tx, t.ID); live {
-			return errScanBusyFor(t.Value)
-		}
-		if last, ok := s.lastAsked(ctx, tx, t.ID); ok && now.Sub(last) < ScanEvery && !last.After(now) {
-			next := last.Add(ScanEvery)
-			return apiErr(429, "rate_limited", "%s was scanned at %s. Scan it again after %s: at most one scan of a target every %d minutes.",
-				t.Value, s.momentText(last), s.momentText(next), int(ScanEvery/time.Minute))
+		if rep := s.scanRepeat(ctx, tx, t, now); rep != nil {
+			return rep.err
 		}
 		fresh, err := loadTarget(ctx, tx, t.ID)
 		if err != nil {
@@ -385,6 +379,41 @@ func (s *Service) queueScan(ctx context.Context, user string, t Target) (string,
 		s.runMu.Unlock()
 	}
 	return runID, x, err
+}
+
+// scanQueueable refuses a scan the module cannot take at all: no runner or no run manager (501), the module off.
+func (s *Service) scanQueueable() error {
+	if s.scanRunner() == nil || s.cfg.Runs == nil {
+		return ErrNotImplemented
+	}
+	s.runMu.Lock()
+	off := s.off || s.closed
+	s.runMu.Unlock()
+	if off {
+		return ErrModuleOff
+	}
+	return nil
+}
+
+// repeatRefusal is the refusal of a scan that repeats one (scanRepeat).
+type repeatRefusal struct {
+	err    *APIError
+	active string        // with busy: the run that is queued or going
+	retry  time.Duration // with rate_limited: how long until the target may be scanned again
+}
+
+// scanRepeat refuses a scan of t that repeats one: one queued or running (409 busy) or the same target within ScanEvery (429
+// rate_limited); nil when it does not. It reads through q and writes nothing.
+func (s *Service) scanRepeat(ctx context.Context, q querier, t Target, now time.Time) *repeatRefusal {
+	if id, live := s.activeRunTx(ctx, q, t.ID); live {
+		return &repeatRefusal{err: errScanBusyFor(t.Value), active: id}
+	}
+	if last, ok := s.lastAsked(ctx, q, t.ID); ok && now.Sub(last) < ScanEvery && !last.After(now) {
+		next := last.Add(ScanEvery)
+		return &repeatRefusal{err: apiErr(429, "rate_limited", "%s was scanned at %s. Scan it again after %s: at most one scan of a target every %d minutes.",
+			t.Value, s.momentText(last), s.momentText(next), int(ScanEvery/time.Minute)), retry: next.Sub(now)}
+	}
+	return nil
 }
 
 func errScanBusyFor(value string) *APIError {

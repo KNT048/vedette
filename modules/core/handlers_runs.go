@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/knt048/vedette/core/api/oas"
 	"github.com/knt048/vedette/core/api/routes"
@@ -13,12 +14,22 @@ import (
 	"github.com/knt048/vedette/core/server"
 )
 
-// RunHandlers serve the runs of every engine (core/run): GET /runs, GET /runs/engines, GET /runs/{id}, POST /runs/{id}/stop and /resume. Core
-// serves them so the Runs tab and every "Open the run" link answer while any engine's module is off.
-type RunHandlers struct{ runs *run.Manager }
+// RunHandlers serve the runs of every engine (core/run): GET /runs, GET /runs/engines, GET /runs/forecast, GET /runs/{id}, POST
+// /runs/{id}/stop and /resume. Core serves them so the Runs tab and every "Open the run" link answer while any engine's module is off.
+type RunHandlers struct {
+	runs      *run.Manager
+	forecasts map[string]ForecastSource
+}
 
 // NewRunHandlers returns the handlers over the box's run manager.
 func NewRunHandlers(m *run.Manager) *RunHandlers { return &RunHandlers{runs: m} }
+
+// WithForecasts gives GET /runs/forecast the engines that answer for each action (core imports no module: cmd/vedette wires them).
+// An action with no source answers 501.
+func (h *RunHandlers) WithForecasts(src map[string]ForecastSource) *RunHandlers {
+	h.forecasts = src
+	return h
+}
 
 // ScanningGetRuns implements GET /runs (viewer): one page of runs, newest first.
 func (h *RunHandlers) ScanningGetRuns(ctx context.Context, params oas.ScanningGetRunsParams) (*oas.ScanningGetRunsOK, error) {
@@ -50,6 +61,75 @@ func (h *RunHandlers) ScanningGetRunsEngines(ctx context.Context) (*oas.Scanning
 	return encode[oas.ScanningGetRunsEnginesOK](struct {
 		Items []run.Engine `json:"items"`
 	}{items})
+}
+
+// ForecastSource answers one action of GET /runs/forecast for the person asking.
+type ForecastSource struct {
+	// Admin says only an administrator may press the action (an operator is answered 403): the role is the one of the action's own route.
+	Admin bool
+	// Subject says what subject_id the action takes.
+	Subject ForecastSubject
+	// Forecast is what pressing the action for subject (a device or target id; "" when it takes none) as person by would do now. It
+	// writes nothing. An error that is an *apierr.Error with a refusal's status (400, 409, 429, 503) is a refused forecast with that
+	// error's code and message, so the page shows the words the press answers with; any other error is the call's own.
+	Forecast func(ctx context.Context, by, subject string) (run.Forecast, error)
+}
+
+// ForecastSubject is what subject_id an action of GET /runs/forecast takes.
+type ForecastSubject int
+
+// The subjects of the actions.
+const (
+	SubjectRequired ForecastSubject = iota // a device or target id: 400 invalid without it
+	SubjectNone                            // none: it is ignored
+)
+
+// The actions of GET /runs/forecast.
+const (
+	ActionDeviceCheck  = "device_check"
+	ActionLANSweep     = "lan_sweep"
+	ActionExternalScan = "external_scan"
+	ActionSNMPRead     = "snmp_read"
+	ActionVulnCheck    = "vuln_check"
+)
+
+// ScanningGetRunsForecast implements GET /runs/forecast (operator; administrator for the actions only an administrator presses): what
+// pressing the "… now" button of an action would do right now. It asks the engine behind the action, which reads the same refusals and
+// the same queue as the press and words the answer with the summary a queued run shows, and it changes nothing: no run, no audit row.
+func (h *RunHandlers) ScanningGetRunsForecast(ctx context.Context, params oas.ScanningGetRunsForecastParams) (*oas.ScanningGetRunsForecastOK, error) {
+	p, ok := server.PrincipalFrom(ctx)
+	if !ok {
+		return nil, apierr.Unauthenticated()
+	}
+	src, ok := h.forecasts[string(params.Action)]
+	if !ok || src.Forecast == nil {
+		return nil, apierr.NotImplemented()
+	}
+	if src.Admin && p.Role != routes.Admin {
+		return nil, apierr.Forbidden()
+	}
+	subject := ""
+	if src.Subject == SubjectRequired {
+		if subject = strings.TrimSpace(params.SubjectID.Or("")); subject == "" {
+			return nil, apierr.Invalid("subject_id is needed for " + string(params.Action) + ": the device or target it is for.")
+		}
+	}
+	f, err := src.Forecast(ctx, p.Email, subject)
+	var ae *apierr.Error
+	if errors.As(err, &ae) && refusalStatus(ae.Status) && ae.Code != apierr.CodeInvalid {
+		f = run.Refused(ae.Code, ae.Message)
+		if secs, ok := ae.Extra["retry_after"].(int); ok && secs > 0 {
+			f.RetryAfterS = &secs
+		}
+	} else if err != nil {
+		return nil, err
+	}
+	return encode[oas.ScanningGetRunsForecastOK](f)
+}
+
+// refusalStatus says an answer with this status is a press the box refuses (not a failure of the box or of the request).
+func refusalStatus(status int) bool {
+	return status == http.StatusBadRequest || status == http.StatusConflict || status == http.StatusTooManyRequests || status == http.StatusServiceUnavailable
 }
 
 // ScanningGetRunsID implements GET /runs/{id} (viewer): the run page.

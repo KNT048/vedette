@@ -83,20 +83,20 @@ func (s *Service) engineSlots(lane string) int {
 // one of them checks. It reads only what the process holds in memory (the work handed with a run, the jobs in progress), never the
 // database: core calls it outside its write transaction and checks the slot again when it starts the run.
 func (s *Service) admit(_ context.Context, cand run.Run, live []run.Run) run.Admission {
-	slot := 0
+	slot, inSlot0 := 0, ""
 	for _, l := range live {
 		if slotOfRun(l) == 0 {
-			slot = 1
+			slot, inSlot0 = 1, l.ID
 		}
 	}
 	if slot >= s.engineSlots(cand.Lane) {
-		return run.Admission{Why: whyOneSlot}
+		return run.Admission{Why: whyOneSlot, Reason: run.ReasonNeedsUpdate, Behind: inSlot0}
 	}
 	mine := s.targetsOf(cand)
 	for _, l := range live {
 		for t := range s.targetsOf(l) {
 			if mine[t] {
-				return run.Admission{Why: fmt.Sprintf(whySameDevice, l.Title)}
+				return run.Admission{Why: fmt.Sprintf(whySameDevice, l.Title), Reason: run.ReasonSameDevice, Behind: l.ID}
 			}
 		}
 	}

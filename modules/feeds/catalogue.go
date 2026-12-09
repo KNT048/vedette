@@ -1433,6 +1433,35 @@ func (s *Store) PublishedOf(ctx context.Context, cves []string) (map[string]stri
 	return out, nil
 }
 
+// RefURLs returns the reference URLs the catalogue keeps for each of these CVEs (feeds_cve_ref, every source), sorted; a CVE with none
+// is absent. One query per publishedChunk CVEs. The URLs are the records' own text: untrusted, a reader parses them fail-closed.
+func (s *Store) RefURLs(ctx context.Context, cves []string) (map[string][]string, error) {
+	out := map[string][]string{}
+	for chunk := range slices.Chunk(cves, publishedChunk) {
+		part, err := json.Marshal(chunk)
+		if err != nil {
+			return nil, fmt.Errorf("feeds: read reference urls: %w", err)
+		}
+		rows, err := s.db.Reader().QueryContext(ctx, `SELECT DISTINCT r.cve, r.url FROM json_each(?) j JOIN feeds_cve_ref r ON r.cve = j.value
+			ORDER BY r.cve, r.url`, string(part))
+		if err != nil {
+			return nil, fmt.Errorf("feeds: read reference urls: %w", err)
+		}
+		for rows.Next() {
+			var c, u string
+			if err := rows.Scan(&c, &u); err != nil {
+				_ = rows.Close()
+				return nil, fmt.Errorf("feeds: read reference urls: %w", err)
+			}
+			out[c] = append(out[c], u)
+		}
+		if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+			return nil, fmt.Errorf("feeds: read reference urls: %w", err)
+		}
+	}
+	return out, nil
+}
+
 // publishedOf is the day one CVE was published ("2017-03-14"), nil when the catalogue has none.
 func (s *Store) publishedOf(ctx context.Context, cve string) (*string, error) {
 	got, err := s.PublishedOf(ctx, []string{cve})

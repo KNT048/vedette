@@ -333,7 +333,8 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   `TestObservationMatrix` `external_waf_l7/*`, `TestWAF_*`, `modules/scan/surface` `TestWAFBlockPages`,
   `TestDomainScanSaysWhichPagesAFirewallBlocked`, `cmd/vedette` `TestExposureRunnerPassesTheBlockedPages`.
 - **INV-19** Service identification runs before results are stored.
-- **INV-20** Exploited CVEs of a service are matched at scan time through findings' matcher (`Config.Matcher`).
+- **INV-20** Exploited CVEs of a service are matched at scan time through findings' matcher (`Config.Matcher`). So are the versions
+  of the WordPress components the surface scan read (INV-50): a new exploited CVE shows on them at the next scan.
 - **INV-23** nuclei templates run only for exploited CVEs matched on a service identified in this run.
   A deep scan's templates speak HTTP to a port whose name nmap gives as a web service (`schemeOf`) and also to a port nmap could not
   name a web service ("ssl/unknown") when the same scan's page request on it got an HTTP answer, https with TLS or a certificate
@@ -465,6 +466,30 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   to build, store or mail it never fails the scan. `TestScanReport_KeptWithEachScanAndEmailedWhenAsked`, `TestScanReport_RiskOf`.
 
 - **INV-49** (S-SCAN-4; `forecast.go`, `scan.go` `scanBlock`, `scanrun.go` `scanQueueable`/`scanRepeat`; core INV-41): **a person is told what Scan now would do before pressing it, and a forecast writes nothing.** `ForecastScan` (core's `GET /runs/forecast`, action `external_scan`, operator's) is `StartScan` up to its first write: the gate, the shared safety block (`scanBlock`), the module being on and not switched off (`scanQueueable`) and the repeat rules (`scanRepeat`: 409 `busy` while a scan of the target is queued or going, with that run as the run in the way, and 429 `rate_limited` within `ScanEvery`, forecast as `rate_limited` with the seconds until it may be asked again), all read by the functions the press calls, then `core/run` `Forecast` places the run (one scan at a time: another target's scan holds the lane) and words it with the summary a queued run shows. The refusals come back as the same errors the press returns, so the words are the press's; an administrator's first scan of a target with no commitment is not refused (that press is the confirmation) and the forecast records none. No run, audit row, consent or `exp_scan` row is written (`TestForecastScanNowAfterAndBusyWithTheSentenceOfThePress`, `TestForecastScanRefusesWhatThePressRefuses`).
+- **INV-50** (S-EXP-2; `wordpress.go`, `writer.go`, `reuse.go`; `cmd/vedette` `wpcomponents.go`) **The versions of WordPress and of the
+  exploited plugins and themes on a target's WordPress sites are compared with the exploited CVEs, and their issues close only where a
+  later scan read them again.** cmd/vedette asks the surface scan about the plugin and theme folders of the exploited list's entries
+  that target WordPress (CPE target_sw `wordpress`: `content/wpcomponents` first, then the folder the CVE's references name; one folder
+  can carry several CPE names; a product neither names is a "Not checked" line naming it, and the log line `exposure_wp_missing` with
+  the count), with the target's skipped web paths; a plan that cannot be built leaves the components out and the scan says so. What
+  the reads found (`Content.WebComponents`, `Content.WordPressSites`) is untrusted and only in memory: `sanitize` keeps the rows of a
+  site the reads covered, slugs `^[a-z0-9][a-z0-9-]{0,99}$`, versions `^[0-9][0-9A-Za-z.\-]{0,39}$` (another form: installed, no
+  version), the file read on the row's own site. When the scan is saved (`withVulns`, after `withWebVersions`), each component with a
+  version is compared once per CPE name, one Matcher call per component (`cpe:2.3:a:<vendor>:<product>:<version>:*:*:*:<sw_edition>:wordpress:*:*`,
+  the adapter `cpe23` takes a full CPE 2.3 string), a plugin's version being the higher of its readme's Stable tag and first changelog
+  version. A CVE matched is a row ("Version in range", never confirmed) whose summary names the file read; a CVE already listed for the
+  same address, port and CVE is not listed twice. A component installed without a readable version, and one the site refused (401,
+  403) or answered in another form, are "Checked" lines, never rows; a matcher missing or failing is a "Not checked" line. Each site
+  has a line of components asked, found and CVEs matched, and a "Not checked" line when its reads stopped (a firewall's block page,
+  429, 503, failed connections, the request cap, the time) or the target's settings skipped paths. Issues: a component found is an
+  `info` issue of engine `surface`, key `wp:<kind>:<slug>@<site>` (`wp:core@<site>`), with only a description and evidence (the file,
+  the `?ver=` of its assets); a CVE is a `match` issue keyed `<CVE>@wp:<kind>:<slug>@<site>` (two sites never share one), severity as
+  any version in range. Both go "gone" only when this scan's reads of that site finished, asked about the component, and read it as
+  absent or (a CVE) at a version the comparison ran on (`wpCovered`); a site stopped or not read, a component left out by the settings,
+  refused, or read without a version keep their issues as they are. They are of the site, not the address: a domain's reuse
+  (INV-47) never copies them. No new issue field or engine (the API's issue schema is closed).
+  `TestContract_INV50_*`, `cmd/vedette` `TestWordPressPlan_*`, `TestExposureRunnerAsksWordPressComponents`,
+  `TestExposureMatcher_CPE23Strings`, `TestExposureMatcher_WordPressComponents`.
 ## Preconditions and postconditions
 
 - **PRE-1 / POST-1** `StartScan`: operator and INV-1 (first scan of a target: INV-17); when the run ends, its rows are written and

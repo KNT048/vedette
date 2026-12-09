@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/netip"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -439,6 +440,18 @@ func scanRunner(d deps) exposure.Runner {
 			return exposureService(d).ScannableIP(ctx, actor, ip)
 		},
 	}
+	// The WordPress components to ask about come from the same exploited list exposure's matcher compares with (exposureFeeds) and
+	// the references of its WordPress CVEs (feeds RefURLs), read when a scan starts.
+	vulns, _ := exposureFeeds(d)
+	r.wordpress = func(ctx context.Context) (wpPlan, error) {
+		return buildWordPressPlan(ctx, vulns, func(ctx context.Context, cves []string) (map[string][]string, error) {
+			svc, err := feedsService(d)
+			if err != nil {
+				return nil, err
+			}
+			return svc.Store().RefURLs(ctx, cves)
+		})
+	}
 	s, err := surface.New(surface.Config{Public: exposure.IsPublicIPv4, Probes: scanProbeLog{d: d}, Log: d.Log})
 	if err != nil { // only a missing dependency: a programming error in serve
 		panic("vedette: " + err.Error())
@@ -483,6 +496,8 @@ type exposureRunner struct {
 	scan  surfaceScan
 	scope func(ctx context.Context, actor string, ip netip.Addr) (bool, error)
 	log   *slog.Logger
+	// wordpress builds the WordPress components a scan asks about (wpcomponents.go); nil: none, only WordPress itself is read.
+	wordpress func(ctx context.Context) (wpPlan, error)
 
 	mu      sync.Mutex
 	running map[*int]context.CancelCauseFunc // the scans that run now, stopped when the module is switched off
@@ -514,7 +529,10 @@ func (r *exposureRunner) Scan(ctx context.Context, t exposure.ScanTarget) (expos
 	}
 	var res surface.Result
 	var err error
-	opts := surface.Options{SkipPorts: t.SkipPorts, Gentle: t.Gentle} // a port the target's settings skip is never dialled
+	// a port the target's settings skip is never dialled, a web path they skip never requested
+	opts := surface.Options{SkipPorts: t.SkipPorts, Gentle: t.Gentle, SkipPaths: slices.Clone(t.SkipPaths)}
+	plan, planErr := r.wordPressPlan(ctx)
+	opts.WordPress = plan.Asks
 	switch t.Kind {
 	case exposure.KindDomain:
 		// t.Names: the names this target scans; its enabled children's names and the ones its scope leaves out are listed, not probed
@@ -553,7 +571,31 @@ func (r *exposureRunner) Scan(ctx context.Context, t exposure.ScanTarget) (expos
 	default:
 		return exposure.Content{}, err
 	}
-	return contentOf(res), nil
+	c := contentOf(res)
+	wpContent(&c, res, plan, planErr)
+	return c, nil
+}
+
+// wordPressPlan is the plan of this scan's WordPress reads; a plan that cannot be built leaves the components out (the scan runs, and
+// says so when it finds a WordPress site), and the products it cannot ask about are logged with their count.
+func (r *exposureRunner) wordPressPlan(ctx context.Context) (wpPlan, error) {
+	plan := wpPlan{CPEs: map[string][]string{wpCoreKey: {wpCoreCPE}}}
+	if r.wordpress == nil {
+		return plan, nil
+	}
+	got, err := r.wordpress(ctx)
+	if err != nil {
+		r.log.WarnContext(ctx, "exposure_wp_plan_failed", "error", err)
+		return plan, err
+	}
+	if len(got.Missing) > 0 {
+		names := make([]string, 0, len(got.Missing))
+		for _, m := range got.Missing {
+			names = append(names, m.Vendor+":"+m.Product)
+		}
+		r.log.WarnContext(ctx, "exposure_wp_missing", "count", len(got.Missing), "products", strings.Join(names, " "))
+	}
+	return got, nil
 }
 
 // contentOf is a surface result in exposure's shape; exposure limits it again before storing it (INV-10).

@@ -723,6 +723,7 @@ func (s *Service) withVulns(ctx context.Context, snap *vulnSet) bool {
 	snap.Vulns, snap.VersionGaps = []VulnRow{}, []GapRow{}
 	ran := s.withServiceVulns(ctx, snap)
 	s.withWebVersions(ctx, snap)    // The rule list and the versions ZAP read, after the services
+	s.withWebComponents(ctx, snap)  // INV-50: the versions of the WordPress components the surface scan read
 	s.withGreenboneVulns(ctx, snap) // INV-25: after every other row, never changing one
 	return ran
 }

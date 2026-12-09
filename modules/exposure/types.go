@@ -333,6 +333,9 @@ type Content struct {
 	// issues), never in the API.
 	WebComponents  []WebComponentRow `json:"-"`
 	WordPressSites []WPSiteRow       `json:"-"`
+	// wpCompared are the WordPress sites whose components the comparison with exploited CVEs read this run (withWebComponents): a
+	// WordPress match issue closes only on one of them (wpCovered).
+	wpCompared map[string]bool
 	// WebPages are the pages ZAP scanned this run (it answered for them): a ZAP alert of another page that no longer comes is not
 	// "gone", since ZAP did not look there.
 	WebPages []string `json:"-"`

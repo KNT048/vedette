@@ -5,10 +5,6 @@ import (
 	"maps"
 	"slices"
 	"testing"
-
-	"github.com/knt048/vedette/core/store"
-	"github.com/knt048/vedette/core/store/storetest"
-	"github.com/knt048/vedette/modules/core"
 )
 
 // A record tagged unsupported when assigned carries the CVE Program's mark at the start of its description, in any case; a record that
@@ -16,13 +12,7 @@ import (
 func TestStore_UnsupportedWhenAssignedReadsTheRecordsMark(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
-	db := storetest.New(t)
-	if err := store.Migrate(ctx, db, "core", core.Migrations); err != nil {
-		t.Fatal(err)
-	}
-	if err := store.Migrate(ctx, db, "feeds", Migrations); err != nil {
-		t.Fatal(err)
-	}
+	db := migratedDB(t)
 	rows := map[string]string{
 		"CVE-2026-4001": "** UNSUPPORTED WHEN ASSIGNED ** A flaw in Quillfeather Mail 2.x.",
 		"CVE-2026-4002": "** Unsupported When Assigned ** A flaw in Quillfeather Mail 3.x.",
@@ -52,13 +42,7 @@ func TestStore_UnsupportedWhenAssignedReadsTheRecordsMark(t *testing.T) {
 func TestStore_ExploitationSignalledReadsEverySignalOfAnyAge(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
-	db := storetest.New(t)
-	if err := store.Migrate(ctx, db, "core", core.Migrations); err != nil {
-		t.Fatal(err)
-	}
-	if err := store.Migrate(ctx, db, "feeds", Migrations); err != nil {
-		t.Fatal(err)
-	}
+	db := migratedDB(t)
 	const recent = "2026-11-27T00:00:00.000Z"
 	signals := []struct {
 		cve, kind, source, firstSeen string

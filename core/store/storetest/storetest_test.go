@@ -1,10 +1,12 @@
 package storetest_test
 
 import (
+	"context"
 	"database/sql"
 	"fmt"
 	"runtime"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"testing/fstest"
 
@@ -125,6 +127,40 @@ func TestMigratedCopiesATemplatePerList(t *testing.T) {
 	}
 	if got := tables(two); got != "m_a" {
 		t.Fatalf("tables %q, want m_a", got)
+	}
+}
+
+// Prepared runs its step once per process for a name: every copy has the step's rows, the step does not run again, and a test using
+// Migrated does not see them.
+func TestPreparedRunsItsStepOncePerName(t *testing.T) {
+	t.Parallel()
+	a := storetest.Migration{Module: "p", FS: fstest.MapFS{"0001_a.sql": {Data: []byte("-- +goose Up\nCREATE TABLE p_a (x INTEGER);\n")}}}
+	var runs atomic.Int32
+	seed := func(ctx context.Context, db *store.DB) error {
+		runs.Add(1)
+		return db.Write(ctx, func(tx *sql.Tx) error {
+			_, err := tx.ExecContext(ctx, `INSERT INTO p_a (x) VALUES (7)`)
+			return err
+		})
+	}
+	rows := func(db *store.DB) int {
+		t.Helper()
+		var n int
+		if err := db.Reader().QueryRowContext(t.Context(), `SELECT count(*) FROM p_a`).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	for range 3 {
+		if got := rows(storetest.Prepared(t, "seeded", seed, a)); got != 1 {
+			t.Fatalf("a prepared copy has %d rows, want 1", got)
+		}
+	}
+	if got := runs.Load(); got != 1 {
+		t.Fatalf("the step ran %d times, want 1", got)
+	}
+	if got := rows(storetest.Migrated(t, a)); got != 0 {
+		t.Fatalf("a plain migrated copy has %d rows, want 0", got)
 	}
 }
 

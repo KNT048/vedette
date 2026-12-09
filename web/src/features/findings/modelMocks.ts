@@ -380,6 +380,7 @@ export function overview(): Overview {
     devices: { total: assets.filter((a) => stateOf(a) === 'added').length, not_added: assets.filter((a) => stateOf(a) === 'review').length, by_status: byStatus, affected },
     input: inputItems().filter((i) => i.kind !== 'devices_not_added').length,
     possible: possibleCounts(),
+    public: null, // the external exposure counts: sample data comes with the Home and Findings screens that show them
     held: heldCounts(open),
     first, trend, trend_start: dayOf(new Date(Date.now() - (TREND_DAYS - 1) * 864e5).toISOString()),
     alerts: notifyOn ? { ...sentSince(new Date(Date.now() - 7 * 864e5).toISOString()), days: 7 } : null,

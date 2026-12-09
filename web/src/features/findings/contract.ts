@@ -224,6 +224,7 @@ export const PAGE_DEFAULT = 20
 export const PAGE_MAX = 100
 /** Home's "Fix first" list and its trend. */
 export const FIRST_TOP = 5
+export const PUBLIC_TOP = 5
 export const TREND_DAYS = 30
 
 export const DeviceRef = z.object({
@@ -759,6 +760,20 @@ export const Overview = z.object({
     affected: StatusCounts.describe('Devices with an open finding by their most urgent status, the Vedette box included (it carries no badge, but its findings count like any device\'s): "3 open findings on 1 device"'),
   }),
   possible: PossibleCounts.describe('Possible CVEs (Vedette cannot decide them), counted apart from the open findings: "158 open findings · 16 possible"'),
+  public: z.object({
+    exploited: z.number().int().min(0).describe('Open issues of the public targets (External exposure) that name a CVE an exploited list names now, one per issue (a CVE on a port): counted apart from the open findings, like possible'),
+    strong: z.number().int().min(0).describe('Of them, the proved ones (ExploitedIssue.strong: basis version without backport, template, or OpenVAS with QoD 95 or more)'),
+    items: z.array(z.object({
+      issue_id: z.string(),
+      target: z.object({ id: z.string(), value: z.string(), kind: z.enum(['domain', 'ip']) }),
+      host: z.string(), port: z.number().int().min(1).max(65535).nullable(),
+      cves: z.array(cve).min(1), title: z.string(), severity: Severity,
+      basis: z.enum(['version', 'product', 'js_library', 'template', 'openvas']), backport: z.boolean(),
+      qod: z.number().int().min(0).max(100).nullable(), strong: z.boolean(), ransomware: z.boolean(),
+      product: z.string().nullable(), version: z.string().nullable(), fixed_in: z.string().nullable(),
+      first_seen: iso, last_seen: iso,
+    })).max(PUBLIC_TOP).describe('The first of them, as GET /exposure/issues/exploited orders them (same fields as ExploitedIssue)'),
+  }).nullable().describe('null while External exposure is off (nothing of it is read)'),
   held: z.array(z.object({ cause: HeldCause, count: z.number().int().min(1) })).describe('Of the open findings (devices not ignored), those held open because nothing proves them gone, by cause, the most first; empty when none'),
   input: z.number().int().min(0).describe('Devices that wait for an answer in Needs your input: one per device card or device not added that has findings; the one card of devices not added with no finding is a review and is not counted'),
   first: z.array(FirstItem).max(FIRST_TOP).describe('Fix first: the most urgent fix blocks across devices, then the most findings'),

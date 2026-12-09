@@ -119,6 +119,7 @@ type Overview struct {
 	Exploited   ExploitedEvidence `json:"exploited"`
 	Input       int               `json:"input"`
 	Possible    PossibleCounts    `json:"possible"` // possible CVEs counted apart from the open findings
+	Public      *PublicExploited  `json:"public"`   // External exposure's exploited issues, read at every call; null while it is off
 	Held        []HeldCount       `json:"held"`     // of the open findings, those held open by the closing gate, by cause
 	First       []FirstItem       `json:"first"`
 	Trend       []int             `json:"trend"`
@@ -192,6 +193,17 @@ func (h *FindingHandlers) Overview(ctx context.Context) (*Overview, error) {
 			return nil, fmt.Errorf("findings: overview: counting incidents: %w", err)
 		}
 		o.Incidents = &SummaryIncidents{Open: open, Urgent: urgent}
+	}
+	o.Public = nil // never from a kept answer: exposure's issues are read now, so they follow every scan and every handling at once
+	if src.Public != nil {
+		p, err := src.Public(ctx)
+		if err != nil {
+			return nil, fmt.Errorf("findings: overview: reading the public exploited issues: %w", err)
+		}
+		if p != nil && len(p.Items) > PublicTop {
+			p.Items = p.Items[:PublicTop]
+		}
+		o.Public = p
 	}
 	return &o, nil
 }

@@ -177,6 +177,12 @@ func (m exposureMatcher) match(ctx context.Context, svcs []exposure.ServiceRow) 
 			}
 			row := exposure.VulnRow{IP: s.IP, Port: s.Port, CVE: x.CVE, Basis: string(x.Basis), Summary: x.Evidence.Summary}
 			kevRow(&row, *v)
+			if l, ok := sw[x.SoftwareID]; ok { // what Home's headline names: update <product> to <fixed_in> on <address:port>
+				row.Product, row.Version = l.Display, l.Version
+				if f := findings.FixOf(a, l, *v); f.Kind == findings.FixUpdate || f.Kind == findings.FixFeatureUpdate {
+					row.FixedIn = f.Version
+				}
+			}
 			out.Vulns = append(out.Vulns, row)
 		}
 		for _, x := range res.OtherPlatform { // The banner names another platform than the one the CVE affects

@@ -153,6 +153,7 @@ const (
 	ExposureDeleteExposureBoxIPIgnoredIPOperation            OperationName = "ExposureDeleteExposureBoxIPIgnoredIP"
 	ExposureDeleteExposureTreeIDOperation                    OperationName = "ExposureDeleteExposureTreeID"
 	ExposureGetExposureGreenboneOperation                    OperationName = "ExposureGetExposureGreenbone"
+	ExposureGetExposureIssuesExploitedOperation              OperationName = "ExposureGetExposureIssuesExploited"
 	ExposureGetExposureScansRunIDReportOperation             OperationName = "ExposureGetExposureScansRunIDReport"
 	ExposureGetExposureTreeOperation                         OperationName = "ExposureGetExposureTree"
 	ExposureGetExposureTreeIDOperation                       OperationName = "ExposureGetExposureTreeID"

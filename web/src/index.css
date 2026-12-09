@@ -153,6 +153,10 @@
   .lt-fix .lt-main { flex-wrap: wrap; height: 20px; align-content: flex-start; }
   .lt-title { flex: 0 0 auto; max-width: calc(100% - 26px); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .lt-fix .lt-note { min-width: 72px; }
+  /* A tag before a fix's title keeps its words on the one line; the title yields to it (an ellipsis, the whole title on hover). */
+  .lt-tag { display: flex; flex: none; }
+  .lt-fix .lt-main:has(> .lt-tag) { flex-wrap: nowrap; }
+  .lt-main:has(> .lt-tag) .lt-title { flex: 0 1 auto; }
   .lt-note { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .lt-device-main { grid-column: 1 / 5; }
   /* A device's summary row keeps its name, kind, address and urgency; the note (its first fix) yields. The rows it opens sit a step in. */

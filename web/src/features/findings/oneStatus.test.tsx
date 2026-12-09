@@ -5,6 +5,7 @@ import { fireEvent, render, renderHook, screen, waitFor, within } from '@testing
 import userEvent from '@testing-library/user-event'
 import '@/lib/i18n'
 import { renderApp } from '@/test/render'
+import { modulesStore } from '@/mocks/stores'
 import { Counter } from '@/components/common/Counter'
 import { pageSizes } from '@/components/common/Pager'
 import { ReopenedLine } from '@/components/common/status/ReopenedLine'
@@ -31,6 +32,8 @@ describe('a finding reads the same in every list', () => {
   })
 
   it('Home: the first fix says its cause\'s status and why now; each CVE of the next fixes says its evidence', async () => {
+    // External exposure off: a proved issue of the sample's public addresses would lead Home (homePublic.test.tsx covers that headline)
+    modulesStore.update((l) => l.map((m) => (m.id === 'exposure' ? { ...m, enabled: false } : m)))
     renderApp('/')
     const h1 = await screen.findByRole('heading', { level: 1, name: /^Today: / }, T)
     // the marker and the reason sit in the headline's lead line, above the title

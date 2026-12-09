@@ -111,7 +111,7 @@ describe('exposure tree', () => {
 
   it('handles open issues with the shared resolutions and reopens handled ones', async () => {
     const issues = async () => ((await call('GET', '/exposure/tree/xt-11/issues')).json as { items: unknown[] }).items.map((i) => parsed(Issue, i))
-    expect((await issues()).map((i) => i.severity)).toEqual(['high', 'medium', 'medium', 'low'])
+    expect((await issues()).map((i) => i.severity)).toEqual(['critical', 'high', 'high', 'high', 'medium', 'medium', 'medium', 'low'])
     const git = ((await call('GET', '/exposure/tree/xt-12/issues')).json as { items: unknown[] }).items.map((i) => parsed(Issue, i))
     expect(git.find((i) => i.id === 'xi-5')!.cves).toEqual([{ cve: 'CVE-2025-26791', severity: expect.objectContaining({ band: 'medium' }) }])
     const code = async (b: unknown) => ((await call('POST', '/exposure/issues/handle', b)).json as { error: { code: string } }).error.code

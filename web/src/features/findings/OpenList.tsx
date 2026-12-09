@@ -30,6 +30,7 @@ import { PAGE_DEFAULT } from './contract'
 import { AiFoundCount } from './FoundByAi'
 import { HandleDialog, type HandleRow } from './HandleDialog'
 import { NotAdded } from './NotAdded'
+import { PublicBand } from './PublicBand'
 import { asAsset, FixLink, shortLine, useFixTitle } from './parts'
 import { when } from './sections'
 import type { CveRow as Row, DeviceCard, DeviceRef, FixBlock, FixCard, SeverityCounts } from './types'
@@ -105,6 +106,8 @@ export function OpenList({ state: asked, set, activeId, onOpen, deviceName, pend
     <div className="grid gap-3">
       <DataReadinessCard />
       <BackgroundLoadNote />
+      {/* the public addresses' exploited issues, apart from the devices' findings: not on one device's list */}
+      {device ? null : <PublicBand />}
       <ListToolbar label={t('open.filters')} searchEnd search={{ value: q, onChange: (v) => set({ q: v }), label: t('open.search'), placeholder: t('open.searchPlaceholder') }}>
         <FilterChips label={t('open.filter')} value={pending ? '' : status || 'all'} onChange={(v) => set({ status: v })} options={chips} />
         {device && !onPage ? (

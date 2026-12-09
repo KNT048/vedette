@@ -31,6 +31,8 @@ import { useChannels } from '@/features/notify/api'
 import type { RunningJob } from '@/features/scanning/contract'
 import { KEY, SCANNING_KEY, affectedDevices, isFirstRun, knownDevices, useHome, useScanning } from './homeSummary'
 import { useClosedThisWeek } from './homeData'
+import { homeOrder, type HomeItem, type PublicItem } from './homeLead'
+import { issueLink, useHowFound, useIssueAction, whereOf } from '@/features/exposure/exploited'
 import { DataReadinessCard, useStillLoading } from './DataReadiness'
 import { whenOf } from './when'
 
@@ -99,14 +101,40 @@ function NextAction({ item }: { item: FirstItem }) {
   )
 }
 
+/** The headline when a proved exploited issue on a public address is first: the update to make, where, why now (anyone on the
+ *  Internet can reach it) and how Vedette knows; the button opens the issue on its target's page, where it is closed. */
+function PublicAction({ item }: { item: PublicItem }) {
+  const { t } = useTranslation('feeds')
+  const action = useIssueAction()
+  const how = useHowFound()
+  const band = t(`common:severity.${item.severity}`).toLowerCase()
+  return (
+    <PageHeader
+      lead={<>
+        <UrgencyMarker status="exploited" />
+        <span>{t('home.public.why', { how: how(item) })}</span>
+        {item.ransomware ? <Tag tone="danger" title={t('common:publicIssue.ransomwareHint')}>{t('common:publicIssue.ransomware')}</Tag> : null}
+      </>}
+      title={<Title>{action(item)}{' '}<Link to={`/exposure/${encodeURIComponent(item.target.id)}?tab=issues`} className="font-medium text-faint underline-offset-4 hover:text-muted hover:underline">{t('home.on', { device: whereOf(item) })}</Link></Title>}
+      summary={<>
+        {t('home.doFirst')}{' '}
+        {t('home.public.closes', { count: item.cves.length, cve: item.cves[0], band })}
+        {item.version ? ` ${t('home.installedNow', { version: item.version })}` : ''}
+      </>}
+      actions={<Button asChild variant="primary"><Link to={issueLink(item)}>{t('home.openIssue')}<ArrowRight aria-hidden /></Link></Button>}
+    />
+  )
+}
+
 /** The headline when nothing is first to fix: all clear, or why Vedette cannot say so yet. */
 function Calm({ o, kevNotice }: { o: Overview; kevNotice: ReactNode }) {
   const { t } = useTranslation('feeds')
   const loading = useStillLoading()
   if (loading) return <PageHeader title={<Title>{t('readiness.noFindingsYet')}</Title>} summary={t('readiness.noFindingsYetBody')} />
   if (kevNotice) return <PageHeader title={<Title>{t('home.cannotSay')}</Title>} summary={kevNotice} />
+  // an exploited issue on a public address that is not proved does not lead, but it is not "all clear" either: the tile counts it
   return (
-    <PageHeader lead={<Tag tone="ok" icon={ShieldCheck}>{t('home.allClear')}</Tag>}
+    <PageHeader lead={o.public?.exploited ? undefined : <Tag tone="ok" icon={ShieldCheck}>{t('home.allClear')}</Tag>}
       title={<Title>{o.open.findings ? t('home.nothingExploited') : t('dash.emptyTitle')}</Title>}
       summary={o.open.findings ? t('home.canWait') : t('dash.emptyBody', { count: o.devices.total })} />
   )
@@ -155,8 +183,11 @@ function Posture({ o, signals }: { o: Overview; signals: boolean }) {
   // Optional in the answer: absent means the box has not counted it yet, not zero.
   const s = signals ? o.open.by_severity : { critical: 0, high: 0, medium: 0, low: 0, none: 0, unscored: 0 }
   const bands: Part[] = BANDS.map((b) => ({ key: b, label: t(`home.band.${b}`), value: s ? (b === 'unscored' ? s.unscored + s.none : s[b]) : 0, tone: BAND_TONE[b] }))
+  const pub = o.public
+  // four tiles in a row from lg; on a tablet two by two, so the severity legend keeps its columns
+  const four = 'md:max-lg:grid-flow-row md:max-lg:grid-cols-2 md:max-lg:[&>*:nth-child(3)]:border-l-0 md:max-lg:[&>*:nth-child(n+3)]:border-t lg:grid-cols-[1.5fr_1fr_1fr_1fr]'
   return (
-    <StatGroup label={t('dash.label')} className="mb-8 md:grid-cols-[1.7fr_1fr_1fr]">
+    <StatGroup label={t('dash.label')} className={cn('mb-8', pub ? four : 'md:grid-cols-[1.7fr_1fr_1fr]')}>
       <Stat label={t('home.stat.open')} value={fmtNumber(o.open.findings)} trend={<Trend o={o} />}
         foot={closed.data ? <Link to="/findings?tab=handled" className="font-medium text-ok no-underline hover:underline">{t('home.closed', { count: closed.data, formatted: fmtNumber(closed.data) })}</Link> : null}>
         {o.open.findings ? (
@@ -179,7 +210,22 @@ function Posture({ o, signals }: { o: Overview; signals: boolean }) {
         foot={o.fixes ? t('home.stat.fixes', { count: o.fixes.total, formatted: fmtNumber(o.fixes.total), exploited: fmtNumber(o.fixes.exploited) }) : null}>
         <Meter value={affected} max={o.devices.total} />
       </Stat>
+      {pub ? <PublicStat pub={pub} /> : null}
     </StatGroup>
+  )
+}
+
+/** The exploited issues on the public addresses, counted apart from the devices' open findings (one machine may be in both), and how
+ *  many are proved; the unit opens them in Findings. Shown only while External exposure is on. */
+function PublicStat({ pub }: { pub: NonNullable<Overview['public']> }) {
+  const { t } = useTranslation('feeds')
+  const n = pub.exploited
+  const weak = n - pub.strong
+  const foot = !n ? t('home.stat.publicNone') : !weak ? t('home.stat.publicAllSure', { count: n }) : !pub.strong ? t('home.stat.publicNoneSure', { count: n })
+    : t('home.stat.publicSplit', { strong: fmtNumber(pub.strong), weak: fmtNumber(weak) })
+  return (
+    <Stat label={t('home.stat.public')} value={fmtNumber(n)} tone={n ? 'danger' : undefined} foot={foot}
+      unit={<Link to="/findings?tab=open&public=open" className="no-underline hover:text-muted hover:underline">{t('home.stat.publicUnit', { count: n })}</Link>} />
   )
 }
 
@@ -208,11 +254,24 @@ function NextFix({ item, open, onToggle }: { item: FirstItem; open: boolean; onT
   )
 }
 
-/** "After that": the fixes after the headline's, in the shared list rows, under their urgency sections. */
-function AfterThat({ o }: { o: Overview }) {
+/** A proved exploited issue on a public address among the fixes: the update in words, "Public" and where; the row opens the issue. */
+function NextPublic({ item }: { item: PublicItem }) {
+  const { t } = useTranslation()
+  const navigate = useNavigate()
+  const action = useIssueAction()
+  return (
+    <FixRow title={action(item)} tag={<Tag title={t('publicIssue.publicHint')}>{t('publicIssue.public')}</Tag>} status="exploited" severity={item.severity}
+      devices={[whereOf(item)]} count={item.cves.length} onOpen={() => navigate(issueLink(item))} />
+  )
+}
+
+const keyOf = (x: HomeItem) => (x.kind === 'lan' ? `${x.item.device.id}/${x.item.block.fix.key}` : `public/${x.item.issue_id}`)
+
+/** "After that": the fixes after the headline's and the proved exploited issues on the public addresses, in Home's order, in the
+ *  shared list rows under their urgency sections. */
+function AfterThat({ o, rest }: { o: Overview; rest: HomeItem[] }) {
   const { t } = useTranslation('feeds')
   const [open, setOpen] = useState<Set<string>>(new Set())
-  const rest = o.first.slice(1)
   const toggle = (k: string) => setOpen((s) => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n })
   return (
     <Section id="after-that" title={t('home.after.title')} description={t('home.after.line')} info={t('dash.fixFirstInfo')}
@@ -221,11 +280,11 @@ function AfterThat({ o }: { o: Overview }) {
         <ListTable label={t('home.after.list')}>
           <ListHead first={t('home.after.fix')} />
           {rest.map((f, i) => {
-            const k = `${f.device.id}/${f.block.fix.key}`
+            const k = keyOf(f)
             return (
               <div key={k}>
-                {i === 0 || rest[i - 1]!.block.status !== f.block.status ? <ListSection status={f.block.status} /> : null}
-                <NextFix item={f} open={open.has(k)} onToggle={() => toggle(k)} />
+                {i === 0 || rest[i - 1]!.status !== f.status ? <ListSection status={f.status} /> : null}
+                {f.kind === 'lan' ? <NextFix item={f.item} open={open.has(k)} onToggle={() => toggle(k)} /> : <NextPublic item={f.item} />}
               </div>
             )
           })}
@@ -270,12 +329,12 @@ function Waiting({ o }: { o: Overview }) {
 }
 
 /** The evidence behind the exploited findings: the newest signal (unless it is the headline's) and the sources, with how many each names. */
-function Signals({ o }: { o: Overview }) {
+function Signals({ o, lead: head }: { o: Overview; lead: HomeItem }) {
   const { t } = useTranslation('feeds')
   const ex = o.exploited
   if (!ex || !ex.by_source.length) return null
   const newest = ex.newest
-  const lead = o.first[0] ? causeOf(o.first[0]).finding.id : null
+  const lead = head.kind === 'lan' ? causeOf(head.item).finding.id : null
   return (
     <Section id="signals" title={t('home.sig.title')} info={t('home.sig.info')}>
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2.5 text-meta">
@@ -480,10 +539,10 @@ function Dashboard({ s, kevNotice, notices, prompts }: { s: Overview; kevNotice:
       </>
     )
   }
-  const lead = s.first[0]
+  const { lead, next } = homeOrder(s)
   return (
     <>
-      {lead ? <NextAction item={lead} /> : <Calm o={s} kevNotice={kevNotice} />}
+      {lead?.kind === 'lan' ? <NextAction item={lead.item} /> : lead ? <PublicAction item={lead.item} /> : <Calm o={s} kevNotice={kevNotice} />}
       {notices}{card ? null : prompts}
       {/* the box answered with its kept counts while it counts newer ones (after a restart, a change of the findings) */}
       <DataReadinessCard className="mb-6" />
@@ -502,8 +561,8 @@ function Dashboard({ s, kevNotice, notices, prompts }: { s: Overview; kevNotice:
       {lead ? (
         <div className="grid gap-x-8 lg:grid-cols-[minmax(0,1fr)_minmax(280px,340px)]">
           <div className="min-w-0">
-            <AfterThat o={s} />
-            {s.open.by_status.exploited + s.open.by_status.under_attack > 0 ? <Signals o={s} /> : null}
+            <AfterThat o={s} rest={next} />
+            {s.open.by_status.exploited + s.open.by_status.under_attack > 0 ? <Signals o={s} lead={lead} /> : null}
           </div>
           <aside aria-label={t('home.aside')} className="min-w-0"><Waiting o={s} /></aside>
         </div>

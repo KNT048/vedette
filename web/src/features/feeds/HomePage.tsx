@@ -304,8 +304,8 @@ export default function HomePage() {
   const summary = useHome(findingsOn === true)
   const { noClaim } = useKevNotice()
   const s = summary.data
-  // the CVEs Home's headline and "After that" list as fixes: the board does not name them again
-  const shown = new Set((s?.first ?? []).flatMap((f) => f.block.findings.map((x) => x.cve)))
+  // the CVEs Home's headline and "After that" list as fixes or as issues of the public addresses: the board does not name them again
+  const shown = new Set([...(s?.first ?? []).flatMap((f) => f.block.findings.map((x) => x.cve)), ...(s?.public?.items ?? []).filter((i) => i.strong).flatMap((i) => i.cves)])
   return (
     <>
       <HomeDashboard kevNotice={noClaim} notices={<AiBudgetPrompt />} prompts={<AlertChannelPrompt />} />

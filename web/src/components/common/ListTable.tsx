@@ -69,10 +69,11 @@ export function DeviceNames({ names }: { names: string[] }) {
  * A fix: one row that opens onto its CVE rows (`children`, drawn when `open`). The glyph says its urgency, `title` the fix in words
  * ("Update OpenSSH to 10.6"), `note` the installed version (it yields first when the row is narrow), then the worst severity, the
  * devices and how many CVEs it clears. A row that leads to a page instead (`onOpen`, no `children`) has no chevron: its `rank` (the
- * order to act in) stands in the lead. `countWord` names what the count counts on a phone (default "CVEs").
+ * order to act in) stands in the lead. `countWord` names what the count counts on a phone (default "CVEs"). `tag`: a short label
+ * before the title (Home's "Public" on an issue of a public address); it keeps its words and the title yields instead.
  */
-export function FixRow({ title, note, status, severity, devices = [], count, open = false, onToggle, onOpen, rank, countWord, children }: {
-  title: string; note?: ReactNode; status: OpenFindingStatus; severity?: SeverityValue | Band | null; devices?: string[]; count: number
+export function FixRow({ title, note, tag, status, severity, devices = [], count, open = false, onToggle, onOpen, rank, countWord, children }: {
+  title: string; note?: ReactNode; tag?: ReactNode; status: OpenFindingStatus; severity?: SeverityValue | Band | null; devices?: string[]; count: number
   open?: boolean; onToggle?: () => void; onOpen?: () => void; rank?: number; countWord?: string; children?: ReactNode
 }) {
   const { t } = useTranslation()
@@ -87,6 +88,7 @@ export function FixRow({ title, note, status, severity, devices = [], count, ope
           : <ChevronRight aria-hidden strokeWidth={2.2} className={cn('size-3.5 text-faint transition-transform duration-(--motion-base) ease-out', open && 'rotate-90 text-ink')} />}</span>
         <span className="lt-main">
           <UrgencyGlyph status={status} />
+          {tag ? <span className="lt-tag">{tag}</span> : null}
           <strong title={title} className="lt-title font-medium text-ink">{title}</strong>
           {note ? <span className="lt-note text-caption text-faint">{note}</span> : null}
         </span>

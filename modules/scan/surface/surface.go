@@ -74,6 +74,11 @@ const (
 type Options struct {
 	SkipPorts []int
 	Gentle    bool
+	// SkipPaths are URL path prefixes the WordPress reads leave out (the target's deep-scan settings): never requested, counted.
+	SkipPaths []string
+	// WordPress are the plugin and theme folders to ask a WordPress site about (the exploited ones, from core). Empty: only the
+	// version of WordPress itself is read.
+	WordPress []WPComponent
 }
 
 func (o Options) skips(port int) bool { return slices.Contains(o.SkipPorts, port) }
@@ -233,6 +238,9 @@ type (
 		// Blocked are the pages whose GET / got a web application firewall's block or challenge page instead of the site (wafOf): the
 		// firewall answers the box itself, so a later web check there would test that page.
 		Blocked []Blocked
+		// WordPress are the WordPress sites read (at most maxWPSites); WordPressCut how many more were found and not read.
+		WordPress    []WPSite
+		WordPressCut int
 	}
 	// Blocked is one page a firewall answered with its block or challenge page: its URL, the name (or IP) and address it was asked
 	// at, the status and the firewall.

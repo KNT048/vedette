@@ -328,6 +328,11 @@ type Content struct {
 	NotChecked  []NotCheckedRow `json:"not_checked"`
 	WebFindings []WebFindingRow `json:"web_findings"` // INV-24: alerts of the passive web scan (ZAP), not exploited CVEs
 	Greenbone   []GreenboneRow  `json:"greenbone"`    // INV-25: results of the optional deep scan (Greenbone, QoD >= 70 plus configuration facts)
+	// WebComponents are the WordPress core, plugins and themes the surface scan read on WordPress sites (wordpress.go), and
+	// WordPressSites what each site's reads covered: only in memory for the scan that read them (matched in withVulns, stored as
+	// issues), never in the API.
+	WebComponents  []WebComponentRow `json:"-"`
+	WordPressSites []WPSiteRow       `json:"-"`
 	// WebPages are the pages ZAP scanned this run (it answered for them): a ZAP alert of another page that no longer comes is not
 	// "gone", since ZAP did not look there.
 	WebPages []string `json:"-"`
@@ -384,4 +389,29 @@ type IgnoredIP struct {
 	Value     string `json:"value"`
 	IgnoredBy string `json:"ignored_by"`
 	IgnoredAt string `json:"ignored_at"`
+}
+
+// WebComponentRow is one WordPress component a site answered for: Site the page URL ("https://name"), Host the name (or IP) and IP,
+// Port; Kind "core", "plugin" or "theme" and Slug its folder ("" for core); Version the version read ("" when it is installed and
+// no version could be read), From how ("readme", "style.css", "generator", "opml"), URL the file read; CPEs the "vendor:product:
+// sw_edition" names exploited lists give it; Outcome "installed", "denied" or "unreadable"; Ver the ?ver= of its assets (evidence).
+type WebComponentRow struct {
+	Site, Host, IP string
+	Port           int
+	Kind, Slug     string
+	Version, From  string
+	URL            string
+	CPEs           []string
+	Outcome        string
+	Ver            string
+}
+
+// WPSiteRow is what a scan's WordPress reads covered on one site: Finished when they ran to the end, Asked the "<kind>:<slug>" read,
+// Stopped why they ended early, SkippedByPath how many the target's settings left out.
+type WPSiteRow struct {
+	Site          string
+	Finished      bool
+	Asked         []string
+	Stopped       string
+	SkippedByPath int
 }

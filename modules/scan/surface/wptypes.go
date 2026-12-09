@@ -1,0 +1,36 @@
+package surface
+
+import "net/netip"
+
+// WPComponent is a WordPress plugin or theme to ask a site about: Kind "plugin" or "theme", Slug its folder under /wp-content.
+type WPComponent struct{ Kind, Slug string }
+
+// WPReading is what one read of a WordPress site said. Kind "core", "plugin" or "theme"; URL the file read; Outcome "installed",
+// "denied" (401/403) or "unreadable" (an answer of the wrong shape). A plugin's version is in Stable (its readme's Stable tag) and
+// Changelog (the first version under its Changelog), which exposure compares; a theme's and WordPress's own in Version. From says
+// where the version came from: "readme", "style.css", "generator" or "opml". Ver is the ?ver= of the plugin's assets on the home page,
+// kept as evidence only.
+type WPReading struct {
+	Kind, Slug, URL string
+	Outcome         string
+	Stable          string
+	Changelog       string
+	Version         string
+	From            string
+	Ver             string
+}
+
+// WPSite is one WordPress site a scan read: its page URL, the name asked, address and port; Core the version of WordPress itself;
+// Readings the components found (Outcome set); Asked the "<kind>:<slug>" requests that were sent; SkippedByPath how many the
+// target's settings left out; Stopped why the reads stopped early ("" when they finished: "waf:<name>", "status:429",
+// "status:503", "conn", "cap", "time").
+type WPSite struct {
+	URL, Host     string
+	IP            netip.Addr
+	Port          int
+	Core          WPReading
+	Readings      []WPReading
+	Asked         []string
+	SkippedByPath int
+	Stopped       string
+}

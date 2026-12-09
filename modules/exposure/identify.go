@@ -69,6 +69,10 @@ type (
 		Template       string  `json:"template"`
 		TemplateResult string  `json:"template_result"`
 		QoD            int     `json:"qod,omitempty"` // basis "greenbone": Greenbone's quality of detection (INV-25)
+		// Site and Component: a row of a WordPress component's version (wordpress.go): the site it was read on and "<kind>:<slug>"
+		// ("core:" for WordPress itself). Its issue is keyed by site, and goes only by the coverage of that site's reads. Not stored.
+		Site      string `json:"-"`
+		Component string `json:"-"`
 	}
 	// GapRow is a service whose product has exploited CVEs that only a version would decide, and nmap read no version.
 	GapRow struct {

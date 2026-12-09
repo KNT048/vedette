@@ -37,7 +37,7 @@ func newHTTPEnv(t *testing.T) *httpEnv {
 	t.Helper()
 	e := newEnv(t)
 	gate := servertest.NewGate()
-	fh := NewFindingHandlers(e.svc, e.inv, e.feeds, gate)
+	fh := NewFindingHandlers(t.Context(), e.svc, e.inv, e.feeds, gate)
 	fh.kept.inline = true // what the lists say; keptreads_test.go tests when they are computed
 	h, err := server.New(server.Config{
 		API:     findingsOnly{Fallback: server.Fallback{Log: slog.New(slog.DiscardHandler)}, FindingHandlers: fh},

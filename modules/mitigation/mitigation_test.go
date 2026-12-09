@@ -167,7 +167,7 @@ func newRig(t *testing.T) *rig {
 	if r.svc, err = findings.NewService(findings.ServiceConfig{DB: db, Audit: a, Inventory: r.inv, Feeds: fakeFeeds{}, Log: log, Clock: clock}); err != nil {
 		t.Fatal(err)
 	}
-	fh := findings.NewFindingHandlers(r.svc, r.inv, fakeFeeds{}, r.gate)
+	fh := findings.NewFindingHandlers(t.Context(), r.svc, r.inv, fakeFeeds{}, r.gate)
 	prov, err := NewProvider(db, r.vendors, r.ai)
 	if err != nil {
 		t.Fatal(err)
@@ -794,7 +794,7 @@ func TestConstructorsRefuseMissingDependencies(t *testing.T) {
 		t.Error("NewProvider accepted a nil AI")
 	}
 	a := audit.New(nil)
-	fh := findings.NewFindingHandlers(r.svc, r.inv, fakeFeeds{}, r.gate)
+	fh := findings.NewFindingHandlers(t.Context(), r.svc, r.inv, fakeFeeds{}, r.gate)
 	for name, args := range map[string][]any{"db": {nil, a, r.svc, fh, r.ai}, "audit": {r.db, nil, r.svc, fh, r.ai}, "findings": {r.db, a, nil, fh, r.ai}, "details": {r.db, a, r.svc, nil, r.ai}, "ai": {r.db, a, r.svc, fh, nil}} {
 		var (
 			db  *store.DB

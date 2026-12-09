@@ -48,7 +48,7 @@ func keptListsEnv(t *testing.T) (*httpEnv, *FindingHandlers) {
 	t.Helper()
 	e := newHTTPEnv(t)
 	e.seed()
-	return e, NewFindingHandlers(e.svc, e.inv, e.feeds, nil)
+	return e, NewFindingHandlers(t.Context(), e.svc, e.inv, e.feeds, nil)
 }
 
 // personCtx is a person's request: what a write made in it shows at once.
@@ -109,8 +109,6 @@ func TestKeptLists_APersonsActionShowsAtOnceTheSystemsInTheBackground(t *testing
 		if n, stale := mustByDevice(t, fh); n != 1 || stale || time.Since(start) != 0 {
 			t.Fatalf("after the person's action: open %d stale %v after %v, want the new 1 at once", n, stale, time.Since(start))
 		}
-		<-time.After(overviewQuiet)
-		synctest.Wait()
 	})
 }
 
@@ -187,7 +185,7 @@ func TestKeptLists_KeptAcrossARestart(t *testing.T) {
 		fh.StartKept(t.Context())
 		synctest.Wait()
 		ignoreSeeded(e)
-		restarted := NewFindingHandlers(e.svc, e.inv, e.feeds, nil) // nothing kept in memory
+		restarted := NewFindingHandlers(t.Context(), e.svc, e.inv, e.feeds, nil) // nothing kept in memory
 		start := time.Now()
 		if n, stale := mustByDevice(t, restarted); n != 1 || !stale || time.Since(start) != 0 {
 			t.Fatalf("after a restart: open %d stale %v after %v, want the kept 1, stale, at once", n, stale, time.Since(start))
@@ -208,7 +206,7 @@ func TestKeptLists_KeptAcrossARestart(t *testing.T) {
 		}); err != nil {
 			t.Fatal(err)
 		}
-		if _, _, err := byDevice(t, NewFindingHandlers(e.svc, e.inv, e.feeds, nil), ""); !preparing(err) {
+		if _, _, err := byDevice(t, NewFindingHandlers(t.Context(), e.svc, e.inv, e.feeds, nil), ""); !preparing(err) {
 			t.Fatalf("a kept body of another shape: %v, want the list prepared again", err)
 		}
 		synctest.Wait()
@@ -318,14 +316,9 @@ func TestKeptLists_AListNeverKeptThatFailsSaysSo(t *testing.T) {
 func TestKeptLists_APersonsActionRightAfterARestart(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		e, fh := keptListsEnv(t)
-		// the service's life: stopping it ends the refreshers, which would otherwise outlive the test's bubble
-		service, stop := context.WithCancel(t.Context())
-		defer func() { stop(); synctest.Wait() }()
-		fh.SetServiceContext(service)
 		fh.StartKept(t.Context())
 		synctest.Wait()
-		restarted := NewFindingHandlers(e.svc, e.inv, e.feeds, nil)
-		restarted.SetServiceContext(service)
+		restarted := NewFindingHandlers(t.Context(), e.svc, e.inv, e.feeds, nil)
 		restarted.StartKept(t.Context()) // reads the kept answers back
 		ignoreSeeded(e)
 		e.svc.changed(personCtx(t))
@@ -378,8 +371,6 @@ func TestKeptLists_AnOlderComputationNeverReplacesANewerAnswer(t *testing.T) {
 		if n, stale := mustByDevice(t, fh); n != 0 || stale {
 			t.Fatalf("after the older computation ended: open %d stale %v, want the newer 0 kept", n, stale)
 		}
-		<-time.After(overviewQuiet)
-		synctest.Wait()
 	})
 }
 
@@ -387,9 +378,9 @@ func TestKeptLists_AnOlderComputationNeverReplacesANewerAnswer(t *testing.T) {
 // after it.
 func TestKeptLists_TheServiceStoppingEndsTheBackground(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		e, fh := keptListsEnv(t)
+		e, _ := keptListsEnv(t)
 		service, stop := context.WithCancel(t.Context())
-		fh.SetServiceContext(service)
+		fh := NewFindingHandlers(service, e.svc, e.inv, e.feeds, nil)
 		fh.StartKept(t.Context())
 		synctest.Wait()
 		ignoreSeeded(e)

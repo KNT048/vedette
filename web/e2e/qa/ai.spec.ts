@@ -23,6 +23,14 @@ const device = (page: Page) => (page.viewportSize()?.width ?? 1366) < 700 ? 'mob
 const noVietnamese = async (page: Page) => expect(await page.locator('body').innerText()).not.toMatch(DIACRITICS)
 const addProfile = (page: Page) => page.getByRole('button', { name: 'Add AI model' }).first().click()
 
+/** The saved key is shown by its last 4 characters only, in the model's own edit dialog. */
+async function expectStoredKey(page: Page, name: string, last4: string) {
+  await page.getByRole('button', { name: `Edit ${name}` }).click()
+  await expect(page.getByRole('dialog').getByText(`A key ending in ${last4} is stored.`)).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+}
+
 // The server address sits under "Advanced": open it once per dialog before filling it.
 const openAdvanced = async (dlg: Locator) => {
   if (!(await dlg.locator('#pf-base_url').isVisible())) await dlg.getByText('Advanced', { exact: true }).click()
@@ -33,9 +41,9 @@ test.describe('ai: clean install', () => {
     const errors = collectErrors(page)
     await finishClean(page)
     await page.goto('/assistant')
-    await expect(page.locator('header:has(h1)').first()).toContainText('No AI profile yet')
-    await expect(page.getByRole('button', { name: 'About No AI profile yet' }).first()).toHaveAccessibleDescription(/^Add an AI profile \(provider, model and key\) to use this\./) // #824: behind the empty state's ⓘ
-    await expect(page.getByRole('link', { name: 'Open Settings, AI assistant' })).toBeVisible()
+    await expect(page.getByText('No AI model yet').first()).toBeVisible()
+    await expect(page.getByRole('button', { name: 'About No AI model yet' }).first()).toHaveAccessibleDescription(/^Add an AI model \(provider, model and key\) to use this\./) // #824: behind the empty state's ⓘ
+    await expect(page.getByRole('link', { name: 'Open Settings, AI' })).toBeVisible()
     await expect(page.getByRole('region', { name: 'Token meter' })).toHaveCount(0) // not connected and never run: no zero is shown
     await expect(page.getByText('claude-haiku')).toHaveCount(0)
     await shot(page, 'ai', `assistant-clean-${device(page)}`)
@@ -43,8 +51,8 @@ test.describe('ai: clean install', () => {
     await noHorizontalScroll(page)
     await noVietnamese(page)
     await page.goto('/cve/CVE-2022-27593')
-    await expect(page.getByText('No AI profile yet').first()).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Explain', exact: true })).toBeDisabled()
+    await expect(page.getByText('No AI model yet').first()).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Ask AI', exact: true })).toBeDisabled()
     expect(errors).toEqual([])
   })
 
@@ -52,19 +60,19 @@ test.describe('ai: clean install', () => {
     const errors = collectErrors(page)
     await finishClean(page)
     await page.goto('/settings/ai')
-    await expect(page.getByText('No AI profile yet').first()).toBeVisible()
-    await expect(page.getByText('No usable profile to assign')).toBeVisible()
+    await expect(page.getByText('No AI model yet').first()).toBeVisible()
+    await expect(page.getByText('No usable model to assign')).toBeVisible()
     await shot(page, 'ai', `settings-clean-${device(page)}`)
     await expectAccessible(page, 'settings, clean')
     await addProfile(page)
     const dlg = page.getByRole('dialog', { name: 'Add AI model' })
-    await expect(dlg.getByLabel('Model', { exact: true })).toHaveValue('claude-haiku-5-5') // the model is never left empty
+    await expect(dlg.getByLabel('Model ID', { exact: true })).toHaveValue('claude-haiku-5-5') // the model is never left empty
     await expect(dlg.getByRole('radio', { name: /Inside your network/ })).toBeDisabled() // Anthropic runs in the cloud only
-    await dlg.getByLabel('Profile name', { exact: true }).fill('Claude Haiku')
+    await dlg.getByLabel('Name', { exact: true }).fill('Claude Haiku')
     await dlg.getByRole('checkbox', { name: /I understand/ }).check()
-    await dlg.getByRole('button', { name: 'Add profile' }).click()
+    await dlg.getByRole('button', { name: 'Add AI model' }).click()
     await expect(dlg.getByText(/Enter the provider's API key/)).toBeVisible()
-    await expect(dlg.getByLabel('Profile name', { exact: true })).toHaveValue('Claude Haiku') // typed data is not lost
+    await expect(dlg.getByLabel('Name', { exact: true })).toHaveValue('Claude Haiku') // typed data is not lost
     await dlg.getByLabel('API key', { exact: true }).fill('abc def')
     await dlg.getByRole('button', { name: 'Test connection' }).click()
     await expect(dlg.getByText(/too short or contains spaces/)).toBeVisible()
@@ -79,20 +87,26 @@ test.describe('ai: clean install', () => {
     await dlg.getByLabel('Server address', { exact: true }).fill('https://api.anthropic.com')
     await dlg.getByRole('button', { name: 'Test connection' }).click()
     await expect(dlg.getByText('Connected')).toBeVisible()
-    await dlg.getByLabel('Monthly budget for this profile (tokens)', { exact: true }).fill('50')
-    await dlg.getByRole('button', { name: 'Add profile' }).click()
-    await expect(dlg.getByText(/The budget must be a whole number/)).toBeVisible()
-    await dlg.getByLabel('Monthly budget for this profile (tokens)', { exact: true }).fill('20000')
+    await openAdvanced(dlg)
+    await dlg.getByLabel('Give this model its own monthly limit').check()
+    await dlg.getByLabel('Own monthly limit (tokens)', { exact: true }).fill('0') // any whole number from 1 is a limit
+    await dlg.getByRole('button', { name: 'Add AI model' }).click()
+    await expect(dlg.getByText(/The limit must be a whole number/)).toBeVisible()
+    await dlg.getByLabel('Own monthly limit (tokens)', { exact: true }).fill('20000')
     await dlg.getByLabel('API key', { exact: true }).press('Enter') // Enter submits the form
-    await expect(page.getByText('AI profile added').first()).toBeVisible()
-    await expect(page.getByRole('region', { name: 'AI profiles' }).getByText('Key ends in 9z9z')).toBeVisible()
+    await expect(page.getByText('AI model added').first()).toBeVisible()
+    await expectStoredKey(page, 'Claude Haiku', '9z9z')
     await page.reload()
-    await expect(page.getByRole('region', { name: 'AI profiles' }).getByText('Key ends in 9z9z')).toBeVisible()
+    await expectStoredKey(page, 'Claude Haiku', '9z9z')
     await expect(page.getByText('sk-ant-demo-key')).toHaveCount(0) // the key is never shown again
     // a job with no primary profile takes the new profile: usable at once
-    await expect(page.getByLabel('Primary profile for Ask your data', { exact: true })).toHaveValue(/.+/)
+    await expect(page.getByText(/^All tasks use /)).toBeVisible()
+    await page.getByRole('button', { name: 'Route tasks' }).click() // the table of tasks is one click away
+    await expect(page.getByLabel('Primary model for Ask your data', { exact: true })).toHaveValue(/.+/)
     await page.goto('/assistant')
-    await expect(page.locator('header:has(h1)').first()).toContainText('tokens used this month')
+    await page.goto('/assistant/usage') // the month's token count is on the Usage page
+    await expect(page.getByLabel('Tokens used this month against the monthly budget').first()).toBeVisible()
+    await page.goto('/assistant')
     await page.getByRole('button', { name: 'Which machines still expose RDP?' }).click()
     // a clean install already lists the box itself as its first device (inventory mock, 830c3ad), so the answer comes from one device; the empty-inventory answer is covered by vitest
     await expect(page.getByText(/No device in the inventory has RDP/)).toBeVisible()
@@ -190,33 +204,34 @@ test.describe('ai: sample data', () => {
   test('job routing: privacy rule clears cloud profiles for internal data and greys them out; suggestion; save; persists', async ({ page }) => {
     await sampleStart(page)
     await page.goto('/settings/ai')
-    const rule = page.getByRole('switch', { name: 'Logs and device data go only to profiles inside your network' })
-    await expect(page.getByText('Logs and device data go only to profiles inside your network', { exact: true }).locator('xpath=..').getByRole('button', { name: 'More about this' })).toHaveAccessibleDescription(/Tasks on public data \(CVE news, translating vendor advisories\) may still use cloud profiles/) // #824: behind the rule's ⓘ
+    const rule = page.getByRole('switch', { name: 'Logs and device data go only to models inside your network' })
+    await expect(page.getByText('Logs and device data go only to models inside your network', { exact: true }).locator('xpath=..').getByRole('button', { name: 'More about this' })).toHaveAccessibleDescription(/Tasks on public data \(CVE news, translating vendor advisories\) may still use cloud models/) // #824: behind the rule's ⓘ
     await rule.click()
-    await expect(page.getByText(/cloud assignment\(s\) were cleared/)).toBeVisible()
-    await expect(page.getByLabel('Primary profile for Explain findings', { exact: true })).toHaveValue('') // both the primary and the fallback are cloud
+    await expect(page.getByText(/The rule cleared \d+ cloud assignments?/)).toBeVisible()
+    await expect(page.getByLabel('Primary model for Explain findings', { exact: true })).toHaveValue('') // both the primary and the fallback are cloud
     const optionsOf = (label: string) => page.getByLabel(label).locator('option')
-    await expect(optionsOf('Primary profile for Ask your data').filter({ hasText: 'Claude Haiku' })).toBeDisabled()
-    await expect(optionsOf('Primary profile for Ask your data').filter({ hasText: 'Claude Haiku' })).toContainText('cloud, not allowed for internal data')
-    await expect(optionsOf('Primary profile for CVE news').filter({ hasText: 'Claude Haiku' })).toBeEnabled()
+    await expect(optionsOf('Primary model for Ask your data').filter({ hasText: 'Claude Haiku' })).toBeDisabled()
+    await expect(optionsOf('Primary model for Ask your data').filter({ hasText: 'Claude Haiku' })).toContainText('cloud, not allowed for internal data')
+    await expect(optionsOf('Primary model for CVE news').filter({ hasText: 'Claude Haiku' })).toBeEnabled()
     await page.getByRole('button', { name: 'Apply suggestion' }).click()
     await expect(page.getByText(/Suggestion applied below/)).toBeVisible()
-    await expect(page.getByLabel('Primary profile for Explain findings', { exact: true })).toHaveValue(/.+/)
+    await expect(page.getByLabel('Primary model for Explain findings', { exact: true })).toHaveValue(/.+/)
     await shot(page, 'ai', `routing-${device(page)}`)
     await expectAccessible(page, 'routing')
-    await page.getByRole('button', { name: 'Save routing' }).click()
-    await expect(page.getByText('Job routing saved').first()).toBeVisible()
+    await page.getByRole('button', { name: 'Save changes' }).click()
+    await expect(page.getByText('Routing saved').first()).toBeVisible()
     await page.reload()
     await expect(rule).toBeChecked()
-    await expect(page.getByLabel('Primary profile for Explain findings', { exact: true })).toHaveValue(/.+/)
+    await expect(page.getByLabel('Primary model for Explain findings', { exact: true })).toHaveValue(/.+/)
     // the privacy rule blocks sending internal data to the cloud: the question still runs through the internal profile
     await page.goto('/assistant')
     await page.getByRole('button', { name: 'Which machines still expose RDP?' }).click()
+    await page.getByText('How this was answered', { exact: true }).first().click()
     await expect(page.getByText(/Model qwen3:8b \(Company Ollama server\)/)).toBeVisible()
     // remove the primary profile: the fallback needs a primary profile
     await page.goto('/settings/ai')
-    await page.getByLabel('Primary profile for Weekly report comments', { exact: true }).selectOption({ label: 'None' })
-    await expect(page.getByLabel('Fallback profile for Weekly report comments', { exact: true })).toBeDisabled()
+    await page.getByLabel('Primary model for Weekly report comments', { exact: true }).selectOption({ label: 'None' })
+    await expect(page.getByLabel('Fallback model for Weekly report comments', { exact: true })).toBeDisabled()
   })
 
   test('fallback: when the primary stops answering the fallback takes over and the run log and the answer say so', async ({ page }) => {
@@ -229,11 +244,12 @@ test.describe('ai: sample data', () => {
     await dlg.getByLabel('API key', { exact: true }).fill('sk-ant-demo-key-9z9z') // another address needs the key again (the stored key never follows it)
     await dlg.getByRole('checkbox', { name: /I understand/ }).check()
     await dlg.getByRole('button', { name: 'Save', exact: true }).click()
-    await expect(page.getByText('AI profile saved').first()).toBeVisible()
+    await expect(page.getByText('AI model saved').first()).toBeVisible()
     await page.goto('/assistant')
     await page.getByRole('button', { name: 'Which machines still expose RDP?' }).click()
+    await page.getByText('How this was answered', { exact: true }).first().click()
     await expect(page.getByText(/Model qwen3:8b \(Company Ollama server\)/)).toBeVisible() // the fallback of "Ask your data"
-    await page.getByRole('tab', { name: 'Usage', exact: true }).click()
+    await page.getByRole('link', { name: 'Usage', exact: true }).click()
     const log = page.getByRole('table', { name: 'Log of AI calls' })
     await expect(log.getByText('Fallback used').first()).toBeVisible()
     await shot(page, 'ai', `fallback-${device(page)}`)
@@ -243,12 +259,15 @@ test.describe('ai: sample data', () => {
     const errors = collectErrors(page)
     await sampleStart(page)
     await page.goto('/assistant')
-    await expect(page.locator('header:has(h1)').first()).toContainText('tokens used this month')
-    for (const [q, re] of [['Which machines still expose RDP?', /devices? (has|have) RDP/], ['Which devices are not approved yet?', /devices? (is|are) not approved yet/], ['Which findings are confirmed?', /findings? (is|are) confirmed/], ['Which NAS has findings?', /There (is|are) \d+ NAS/], ['Which cameras are Hikvision?', /cameras? and recorders?/], ['Which machines run an operating system near end of support?', /out of support or about to be/]] as const) {
+    await page.goto('/assistant/usage') // the month's token count is on the Usage page
+    await expect(page.getByLabel('Tokens used this month against the monthly budget').first()).toBeVisible()
+    await page.goto('/assistant')
+    for (const [q, re] of [['Which machines still expose RDP?', /devices? (has|have) RDP/], ['Which devices are not added yet?', /devices? (is|are) not added yet/], ['Which findings are confirmed?', /findings? (is|are) confirmed/], ['Which NAS has findings?', /There (is|are) \d+ NAS/], ['Which cameras are Hikvision?', /cameras? and recorders?/], ['Which machines run an operating system near end of support?', /out of support or about to be/]] as const) {
       await page.getByRole('button', { name: 'New conversation' }).click() // the suggestions start a conversation
       await page.getByText('Suggested questions').click()
       await page.getByRole('button', { name: q }).click()
       await expect(page.getByText(re).first()).toBeVisible()
+      await page.getByText('How this was answered', { exact: true }).last().click()
       await expect(page.getByRole('region').filter({ hasText: 'You asked:' }).getByText('Read-only tools called')).toBeVisible()
     }
     await shot(page, 'ai', `assistant-answer-${device(page)}`)
@@ -260,13 +279,13 @@ test.describe('ai: sample data', () => {
     await box.fill('What is the weather today?')
     await box.press('Enter')
     await expect(page.getByText(/so there is no answer/)).toBeVisible()
-    await expect(page.getByText(/Result table/)).toHaveCount(0)
+    await expect(page.getByRole('region').filter({ hasText: 'You asked:' }).filter({ hasText: 'What is the weather today?' }).last().getByText(/Result table/)).toHaveCount(0) // an answer with nothing in the data has no table
     await box.fill('ab')
     await expect(page.getByRole('button', { name: 'Ask', exact: true })).toBeDisabled()
     await page.reload()
     const list = page.getByRole('navigation', { name: 'Your conversations' })
     await expect(list.getByRole('button', { name: /^Which machines run an operating system/ })).toHaveAttribute('aria-current', 'page') // ?c= keeps it open
-    await list.getByRole('button', { name: /^Which devices are not approved yet\?/ }).click()
+    await list.getByRole('button', { name: /^Which devices are not added yet\?/ }).click()
     await page.getByRole('table', { name: /Results for the question/ }).getByRole('link').first().click()
     await expect(page).toHaveURL(/\/devices\//)
     await noVietnamese(page)
@@ -276,20 +295,20 @@ test.describe('ai: sample data', () => {
   test('monthly budget: used up, every question is blocked with why and the fix; the level stays', async ({ page }) => {
     const errors = collectErrors(page)
     await sampleStart(page)
-    await page.goto('/settings/ai')
-    await page.getByLabel('Monthly AI budget for all profiles together (tokens)', { exact: true }).fill('1000')
+    await page.goto('/settings/ai?tab=budgets') // the budget and the level are on Budgets and limits
+    await page.getByLabel('Monthly AI budget for all models together (tokens)', { exact: true }).fill('1000')
     await page.getByRole('radio', { name: /Maximum/ }).check()
-    await page.getByRole('form', { name: 'Token level' }).getByRole('button', { name: 'Save', exact: true }).click()
-    await expect(page.getByText('Token level saved').first()).toBeVisible()
+    await page.getByRole('button', { name: 'Save changes' }).click() // the budget and the level save together
+    await expect(page.getByText('AI settings saved').first()).toBeVisible()
     await page.goto('/assistant')
     await page.getByRole('button', { name: 'Which machines still expose RDP?' }).click()
-    await page.getByRole('button', { name: 'Which devices are not approved yet?' }).click() // by now the month has passed 1,000 tokens, whatever the date
-    await expect(page.getByRole('alert')).toContainText("This month's AI budget of 1,000 tokens is used up")
-    await page.getByRole('tab', { name: 'Usage', exact: true }).click()
+    // by now the month has passed 1,000 tokens, whatever the date
+    await expect(page.getByRole('alert').first()).toContainText("This month's AI budget is used up")
+    await page.getByRole('link', { name: 'Usage', exact: true }).click()
     await expect(page.getByText(/This month's budget is used up/)).toBeVisible()
     await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '1000')
     await shot(page, 'ai', `assistant-capped-${device(page)}`)
-    await page.goto('/settings/ai')
+    await page.goto('/settings/ai?tab=budgets')
     await expect(page.getByRole('radio', { name: /Maximum/ })).toBeChecked() // the monthly budget does not lower the level
     expect(errors).toEqual([])
   })
@@ -298,13 +317,15 @@ test.describe('ai: sample data', () => {
     const errors = collectErrors(page)
     await sampleStart(page)
     await page.goto('/cve/CVE-2022-27593')
-    await page.getByRole('button', { name: 'Explain', exact: true }).click()
+    await page.getByRole('button', { name: 'Ask AI', exact: true }).click()
     await expect(page.getByText('You are affected').or(page.getByText(/You may be affected/)).filter({ visible: true }).first()).toBeVisible() // #824: the panel's ⓘ text names both verdicts too
     await expect(page.getByText('AI-generated · review before use').first()).toBeVisible()
+    await page.getByText('How this was made', { exact: true }).first().click()
     await expect(page.getByText(/Model claude-sonnet-5-5 \(Claude Sonnet\)/)).toBeVisible()
     await page.reload()
     await expect(page.getByText(/Saved result from/)).toBeVisible()
-    await page.getByRole('button', { name: 'Fetch and summarise news' }).click()
+    await page.getByLabel('Include latest news', { exact: true }).check() // the news is part of the question now
+    await page.getByRole('button', { name: 'Ask again' }).click()
     await expect(page.getByText('Sources the box fetched')).toBeVisible()
     await expect(page.getByText('Could not fetch').first()).toBeVisible()
     await shot(page, 'ai', `cve-panels-${device(page)}`)
@@ -312,6 +333,7 @@ test.describe('ai: sample data', () => {
     await page.goto('/logs')
     await expect(page.getByText('AI log digest')).toBeVisible()
     await expect(page.getByText(/is under RDP password guessing/)).toBeVisible()
+    await page.getByText('How this was made', { exact: true }).first().click()
     await expect(page.getByText(/Model qwen3:8b \(Company Ollama server\)/)).toBeVisible()
     await page.getByRole('button', { name: 'Regenerate now' }).click()
     await expect(page.getByText(/Summarised /)).toBeVisible()
@@ -352,7 +374,7 @@ test.describe('ai: sample data', () => {
     }).toPass({ timeout: 60_000 })
     await expect(s).toBeDisabled()
     await expect(page.getByRole('button', { name: 'Ask', exact: true })).toBeDisabled()
-    await page.getByRole('tab', { name: 'Usage', exact: true }).click()
+    await page.getByRole('link', { name: 'Usage', exact: true }).click()
     await expect(page.getByRole('progressbar')).toBeVisible()
     await page.goto('/settings/ai')
     await expect(page.getByText(/Admin/).first()).toBeVisible() // the AI settings page is admin only: it says which role is needed

@@ -54172,8 +54172,9 @@ func (s *Server) handleScanningGetRunsRequest(args [0]string, argsEscaped bool, 
 
 // handleScanningGetRunsEnginesRequest handles scanning_get_runs_engines operation.
 //
-// What each scan engine is doing: the runs it runs now (a person's run beside background work in its
-// person slot) and the runs queued in it by priority, with how long its background work has left.
+// What each scan engine is doing: its places (a person's run beside background work in the people
+// place), the runs queued in it by priority with the one that starts next and why it has not, and when
+// its background work will be done.
 //
 // GET /runs/engines
 func (s *Server) handleScanningGetRunsEnginesRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -54242,7 +54243,7 @@ func (s *Server) handleScanningGetRunsEnginesRequest(args [0]string, argsEscaped
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    ScanningGetRunsEnginesOperation,
-			OperationSummary: "What each scan engine is doing: the runs it runs now (a person's run beside background work in its person slot) and the runs queued in it by priority, with how long its background work has left",
+			OperationSummary: "What each scan engine is doing: its places (a person's run beside background work in the people place), the runs queued in it by priority with the one that starts next and why it has not, and when its background work will be done",
 			OperationID:      "scanning_get_runs_engines",
 			Body:             nil,
 			RawBody:          rawBody,

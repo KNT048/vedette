@@ -201607,6 +201607,141 @@ func (o NilScanPutScansConfigOKScopeCommitment) Or(d ScanPutScansConfigOKScopeCo
 	return d
 }
 
+// NewNilScanningGetRunsEnginesOKItemsItemPlacesItemRun returns new NilScanningGetRunsEnginesOKItemsItemPlacesItemRun with value set to v.
+func NewNilScanningGetRunsEnginesOKItemsItemPlacesItemRun(v ScanningGetRunsEnginesOKItemsItemPlacesItemRun) NilScanningGetRunsEnginesOKItemsItemPlacesItemRun {
+	return NilScanningGetRunsEnginesOKItemsItemPlacesItemRun{
+		Value: v,
+	}
+}
+
+// NilScanningGetRunsEnginesOKItemsItemPlacesItemRun is nullable ScanningGetRunsEnginesOKItemsItemPlacesItemRun.
+type NilScanningGetRunsEnginesOKItemsItemPlacesItemRun struct {
+	Value ScanningGetRunsEnginesOKItemsItemPlacesItemRun
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilScanningGetRunsEnginesOKItemsItemPlacesItemRun) SetTo(v ScanningGetRunsEnginesOKItemsItemPlacesItemRun) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilScanningGetRunsEnginesOKItemsItemPlacesItemRun) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilScanningGetRunsEnginesOKItemsItemPlacesItemRun) SetToNull() {
+	o.Null = true
+	var v ScanningGetRunsEnginesOKItemsItemPlacesItemRun
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilScanningGetRunsEnginesOKItemsItemPlacesItemRun) Get() (v ScanningGetRunsEnginesOKItemsItemPlacesItemRun, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilScanningGetRunsEnginesOKItemsItemPlacesItemRun) Or(d ScanningGetRunsEnginesOKItemsItemPlacesItemRun) ScanningGetRunsEnginesOKItemsItemPlacesItemRun {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilScanningGetRunsEnginesOKItemsItemPlacesItemRunProgress returns new NilScanningGetRunsEnginesOKItemsItemPlacesItemRunProgress with value set to v.
+func NewNilScanningGetRunsEnginesOKItemsItemPlacesItemRunProgress(v ScanningGetRunsEnginesOKItemsItemPlacesItemRunProgress) NilScanningGetRunsEnginesOKItemsItemPlacesItemRunProgress {
+	return NilScanningGetRunsEnginesOKItemsItemPlacesItemRunProgress{
+		Value: v,
+	}
+}
+
+// NilScanningGetRunsEnginesOKItemsItemPlacesItemRunProgress is nullable ScanningGetRunsEnginesOKItemsItemPlacesItemRunProgress.
+type NilScanningGetRunsEnginesOKItemsItemPlacesItemRunProgress struct {
+	Value ScanningGetRunsEnginesOKItemsItemPlacesItemRunProgress
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilScanningGetRunsEnginesOKItemsItemPlacesItemRunProgress) SetTo(v ScanningGetRunsEnginesOKItemsItemPlacesItemRunProgress) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilScanningGetRunsEnginesOKItemsItemPlacesItemRunProgress) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilScanningGetRunsEnginesOKItemsItemPlacesItemRunProgress) SetToNull() {
+	o.Null = true
+	var v ScanningGetRunsEnginesOKItemsItemPlacesItemRunProgress
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilScanningGetRunsEnginesOKItemsItemPlacesItemRunProgress) Get() (v ScanningGetRunsEnginesOKItemsItemPlacesItemRunProgress, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilScanningGetRunsEnginesOKItemsItemPlacesItemRunProgress) Or(d ScanningGetRunsEnginesOKItemsItemPlacesItemRunProgress) ScanningGetRunsEnginesOKItemsItemPlacesItemRunProgress {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilScanningGetRunsEnginesOKItemsItemWaitingNext returns new NilScanningGetRunsEnginesOKItemsItemWaitingNext with value set to v.
+func NewNilScanningGetRunsEnginesOKItemsItemWaitingNext(v ScanningGetRunsEnginesOKItemsItemWaitingNext) NilScanningGetRunsEnginesOKItemsItemWaitingNext {
+	return NilScanningGetRunsEnginesOKItemsItemWaitingNext{
+		Value: v,
+	}
+}
+
+// NilScanningGetRunsEnginesOKItemsItemWaitingNext is nullable ScanningGetRunsEnginesOKItemsItemWaitingNext.
+type NilScanningGetRunsEnginesOKItemsItemWaitingNext struct {
+	Value ScanningGetRunsEnginesOKItemsItemWaitingNext
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilScanningGetRunsEnginesOKItemsItemWaitingNext) SetTo(v ScanningGetRunsEnginesOKItemsItemWaitingNext) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilScanningGetRunsEnginesOKItemsItemWaitingNext) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilScanningGetRunsEnginesOKItemsItemWaitingNext) SetToNull() {
+	o.Null = true
+	var v ScanningGetRunsEnginesOKItemsItemWaitingNext
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilScanningGetRunsEnginesOKItemsItemWaitingNext) Get() (v ScanningGetRunsEnginesOKItemsItemWaitingNext, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilScanningGetRunsEnginesOKItemsItemWaitingNext) Or(d ScanningGetRunsEnginesOKItemsItemWaitingNext) ScanningGetRunsEnginesOKItemsItemWaitingNext {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewNilScanningGetRunsIDOKBlockedBy returns new NilScanningGetRunsIDOKBlockedBy with value set to v.
 func NewNilScanningGetRunsIDOKBlockedBy(v ScanningGetRunsIDOKBlockedBy) NilScanningGetRunsIDOKBlockedBy {
 	return NilScanningGetRunsIDOKBlockedBy{
@@ -275158,121 +275293,347 @@ func (s *ScanningGetRunsEnginesOK) SetItems(val []ScanningGetRunsEnginesOKItemsI
 }
 
 type ScanningGetRunsEnginesOKItemsItem struct {
-	// How long its queued and waiting background work will keep it, in words ("about 25 minutes"); empty
-	// when there is none or it cannot be told.
-	BackgroundLeft string `json:"background_left"`
+	// When the background work queued or waiting in the lane will be done: now plus the time each run will
+	// keep the lane; null when there is none or the box cannot tell for one of them.
+	BackgroundEtaAt NilDateTime `json:"background_eta_at"`
 	// The engine lane: nmap, nuclei, snmp, … (a lane whose module said how it runs work at once).
-	Lane string `json:"lane"`
-	// The runs waiting in its queue, by priority; a run waiting for something else (the scan window) is
-	// not counted.
-	Queued ScanningGetRunsEnginesOKItemsItemQueued `json:"queued"`
-	// The runs it runs now: the one in slot 0 first, then a person's run in the person slot.
-	Running []ScanningGetRunsEnginesOKItemsItemRunningItem `json:"running"`
+	ID string `json:"id"`
+	// One per place of the lane, in order: place 0, then the people place when the lane has one.
+	Places []ScanningGetRunsEnginesOKItemsItemPlacesItem `json:"places"`
+	// The runs queued in the lane, by priority. A run paused in the waiting state (the scan window, a
+	// person to resume it) holds no place in line: it is not counted and is never next.
+	Waiting ScanningGetRunsEnginesOKItemsItemWaiting `json:"waiting"`
 }
 
-// GetBackgroundLeft returns the value of BackgroundLeft.
-func (s *ScanningGetRunsEnginesOKItemsItem) GetBackgroundLeft() string {
-	return s.BackgroundLeft
+// GetBackgroundEtaAt returns the value of BackgroundEtaAt.
+func (s *ScanningGetRunsEnginesOKItemsItem) GetBackgroundEtaAt() NilDateTime {
+	return s.BackgroundEtaAt
 }
 
-// GetLane returns the value of Lane.
-func (s *ScanningGetRunsEnginesOKItemsItem) GetLane() string {
-	return s.Lane
+// GetID returns the value of ID.
+func (s *ScanningGetRunsEnginesOKItemsItem) GetID() string {
+	return s.ID
 }
 
-// GetQueued returns the value of Queued.
-func (s *ScanningGetRunsEnginesOKItemsItem) GetQueued() ScanningGetRunsEnginesOKItemsItemQueued {
-	return s.Queued
+// GetPlaces returns the value of Places.
+func (s *ScanningGetRunsEnginesOKItemsItem) GetPlaces() []ScanningGetRunsEnginesOKItemsItemPlacesItem {
+	return s.Places
 }
 
-// GetRunning returns the value of Running.
-func (s *ScanningGetRunsEnginesOKItemsItem) GetRunning() []ScanningGetRunsEnginesOKItemsItemRunningItem {
-	return s.Running
+// GetWaiting returns the value of Waiting.
+func (s *ScanningGetRunsEnginesOKItemsItem) GetWaiting() ScanningGetRunsEnginesOKItemsItemWaiting {
+	return s.Waiting
 }
 
-// SetBackgroundLeft sets the value of BackgroundLeft.
-func (s *ScanningGetRunsEnginesOKItemsItem) SetBackgroundLeft(val string) {
-	s.BackgroundLeft = val
+// SetBackgroundEtaAt sets the value of BackgroundEtaAt.
+func (s *ScanningGetRunsEnginesOKItemsItem) SetBackgroundEtaAt(val NilDateTime) {
+	s.BackgroundEtaAt = val
 }
 
-// SetLane sets the value of Lane.
-func (s *ScanningGetRunsEnginesOKItemsItem) SetLane(val string) {
-	s.Lane = val
+// SetID sets the value of ID.
+func (s *ScanningGetRunsEnginesOKItemsItem) SetID(val string) {
+	s.ID = val
 }
 
-// SetQueued sets the value of Queued.
-func (s *ScanningGetRunsEnginesOKItemsItem) SetQueued(val ScanningGetRunsEnginesOKItemsItemQueued) {
-	s.Queued = val
+// SetPlaces sets the value of Places.
+func (s *ScanningGetRunsEnginesOKItemsItem) SetPlaces(val []ScanningGetRunsEnginesOKItemsItemPlacesItem) {
+	s.Places = val
 }
 
-// SetRunning sets the value of Running.
-func (s *ScanningGetRunsEnginesOKItemsItem) SetRunning(val []ScanningGetRunsEnginesOKItemsItemRunningItem) {
-	s.Running = val
+// SetWaiting sets the value of Waiting.
+func (s *ScanningGetRunsEnginesOKItemsItem) SetWaiting(val ScanningGetRunsEnginesOKItemsItemWaiting) {
+	s.Waiting = val
 }
 
-// The runs waiting in its queue, by priority; a run waiting for something else (the scan window) is
-// not counted.
-type ScanningGetRunsEnginesOKItemsItemQueued struct {
+type ScanningGetRunsEnginesOKItemsItemPlacesItem struct {
+	// People: the second place of a lane that has one, which takes only a run a person asked for, so it
+	// never waits behind background work; null for a place open to every run.
+	KeptFor NilString `json:"kept_for"`
+	// The run in this place; null while the place is free.
+	Run NilScanningGetRunsEnginesOKItemsItemPlacesItemRun `json:"run"`
+}
+
+// GetKeptFor returns the value of KeptFor.
+func (s *ScanningGetRunsEnginesOKItemsItemPlacesItem) GetKeptFor() NilString {
+	return s.KeptFor
+}
+
+// GetRun returns the value of Run.
+func (s *ScanningGetRunsEnginesOKItemsItemPlacesItem) GetRun() NilScanningGetRunsEnginesOKItemsItemPlacesItemRun {
+	return s.Run
+}
+
+// SetKeptFor sets the value of KeptFor.
+func (s *ScanningGetRunsEnginesOKItemsItemPlacesItem) SetKeptFor(val NilString) {
+	s.KeptFor = val
+}
+
+// SetRun sets the value of Run.
+func (s *ScanningGetRunsEnginesOKItemsItemPlacesItem) SetRun(val NilScanningGetRunsEnginesOKItemsItemPlacesItemRun) {
+	s.Run = val
+}
+
+type ScanningGetRunsEnginesOKItemsItemPlacesItemRun struct {
+	// When the run is expected to end, from the box's own estimate; null when the box cannot tell (it
+	// never guesses). Today only a device check and a LAN sweep that fits one scan window have one.
+	EtaAt NilDateTime `json:"eta_at"`
+	ID    string      `json:"id"`
+	Kind  string      `json:"kind"`
+	// Person: a person asked for it; scheduled: a schedule came due; background: the box started it (a new
+	// device, the weekly scan of every port).
+	Priority ScanningGetRunsEnginesOKItemsItemPlacesItemRunPriority `json:"priority"`
+	// Its counted work; null while it does not count.
+	Progress NilScanningGetRunsEnginesOKItemsItemPlacesItemRunProgress `json:"progress"`
+	// Who asked (an email); null for a run the box started itself.
+	RequestedBy NilString `json:"requested_by"`
+	// When its current turn began.
+	StartedAt time.Time `json:"started_at"`
+	Title     string    `json:"title"`
+}
+
+// GetEtaAt returns the value of EtaAt.
+func (s *ScanningGetRunsEnginesOKItemsItemPlacesItemRun) GetEtaAt() NilDateTime {
+	return s.EtaAt
+}
+
+// GetID returns the value of ID.
+func (s *ScanningGetRunsEnginesOKItemsItemPlacesItemRun) GetID() string {
+	return s.ID
+}
+
+// GetKind returns the value of Kind.
+func (s *ScanningGetRunsEnginesOKItemsItemPlacesItemRun) GetKind() string {
+	return s.Kind
+}
+
+// GetPriority returns the value of Priority.
+func (s *ScanningGetRunsEnginesOKItemsItemPlacesItemRun) GetPriority() ScanningGetRunsEnginesOKItemsItemPlacesItemRunPriority {
+	return s.Priority
+}
+
+// GetProgress returns the value of Progress.
+func (s *ScanningGetRunsEnginesOKItemsItemPlacesItemRun) GetProgress() NilScanningGetRunsEnginesOKItemsItemPlacesItemRunProgress {
+	return s.Progress
+}
+
+// GetRequestedBy returns the value of RequestedBy.
+func (s *ScanningGetRunsEnginesOKItemsItemPlacesItemRun) GetRequestedBy() NilString {
+	return s.RequestedBy
+}
+
+// GetStartedAt returns the value of StartedAt.
+func (s *ScanningGetRunsEnginesOKItemsItemPlacesItemRun) GetStartedAt() time.Time {
+	return s.StartedAt
+}
+
+// GetTitle returns the value of Title.
+func (s *ScanningGetRunsEnginesOKItemsItemPlacesItemRun) GetTitle() string {
+	return s.Title
+}
+
+// SetEtaAt sets the value of EtaAt.
+func (s *ScanningGetRunsEnginesOKItemsItemPlacesItemRun) SetEtaAt(val NilDateTime) {
+	s.EtaAt = val
+}
+
+// SetID sets the value of ID.
+func (s *ScanningGetRunsEnginesOKItemsItemPlacesItemRun) SetID(val string) {
+	s.ID = val
+}
+
+// SetKind sets the value of Kind.
+func (s *ScanningGetRunsEnginesOKItemsItemPlacesItemRun) SetKind(val string) {
+	s.Kind = val
+}
+
+// SetPriority sets the value of Priority.
+func (s *ScanningGetRunsEnginesOKItemsItemPlacesItemRun) SetPriority(val ScanningGetRunsEnginesOKItemsItemPlacesItemRunPriority) {
+	s.Priority = val
+}
+
+// SetProgress sets the value of Progress.
+func (s *ScanningGetRunsEnginesOKItemsItemPlacesItemRun) SetProgress(val NilScanningGetRunsEnginesOKItemsItemPlacesItemRunProgress) {
+	s.Progress = val
+}
+
+// SetRequestedBy sets the value of RequestedBy.
+func (s *ScanningGetRunsEnginesOKItemsItemPlacesItemRun) SetRequestedBy(val NilString) {
+	s.RequestedBy = val
+}
+
+// SetStartedAt sets the value of StartedAt.
+func (s *ScanningGetRunsEnginesOKItemsItemPlacesItemRun) SetStartedAt(val time.Time) {
+	s.StartedAt = val
+}
+
+// SetTitle sets the value of Title.
+func (s *ScanningGetRunsEnginesOKItemsItemPlacesItemRun) SetTitle(val string) {
+	s.Title = val
+}
+
+// Person: a person asked for it; scheduled: a schedule came due; background: the box started it (a new
+// device, the weekly scan of every port).
+type ScanningGetRunsEnginesOKItemsItemPlacesItemRunPriority string
+
+const (
+	ScanningGetRunsEnginesOKItemsItemPlacesItemRunPriorityPerson     ScanningGetRunsEnginesOKItemsItemPlacesItemRunPriority = "person"
+	ScanningGetRunsEnginesOKItemsItemPlacesItemRunPriorityScheduled  ScanningGetRunsEnginesOKItemsItemPlacesItemRunPriority = "scheduled"
+	ScanningGetRunsEnginesOKItemsItemPlacesItemRunPriorityBackground ScanningGetRunsEnginesOKItemsItemPlacesItemRunPriority = "background"
+)
+
+// AllValues returns all ScanningGetRunsEnginesOKItemsItemPlacesItemRunPriority values.
+func (ScanningGetRunsEnginesOKItemsItemPlacesItemRunPriority) AllValues() []ScanningGetRunsEnginesOKItemsItemPlacesItemRunPriority {
+	return []ScanningGetRunsEnginesOKItemsItemPlacesItemRunPriority{
+		ScanningGetRunsEnginesOKItemsItemPlacesItemRunPriorityPerson,
+		ScanningGetRunsEnginesOKItemsItemPlacesItemRunPriorityScheduled,
+		ScanningGetRunsEnginesOKItemsItemPlacesItemRunPriorityBackground,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ScanningGetRunsEnginesOKItemsItemPlacesItemRunPriority) MarshalText() ([]byte, error) {
+	switch s {
+	case ScanningGetRunsEnginesOKItemsItemPlacesItemRunPriorityPerson:
+		return []byte(s), nil
+	case ScanningGetRunsEnginesOKItemsItemPlacesItemRunPriorityScheduled:
+		return []byte(s), nil
+	case ScanningGetRunsEnginesOKItemsItemPlacesItemRunPriorityBackground:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ScanningGetRunsEnginesOKItemsItemPlacesItemRunPriority) UnmarshalText(data []byte) error {
+	switch ScanningGetRunsEnginesOKItemsItemPlacesItemRunPriority(data) {
+	case ScanningGetRunsEnginesOKItemsItemPlacesItemRunPriorityPerson:
+		*s = ScanningGetRunsEnginesOKItemsItemPlacesItemRunPriorityPerson
+		return nil
+	case ScanningGetRunsEnginesOKItemsItemPlacesItemRunPriorityScheduled:
+		*s = ScanningGetRunsEnginesOKItemsItemPlacesItemRunPriorityScheduled
+		return nil
+	case ScanningGetRunsEnginesOKItemsItemPlacesItemRunPriorityBackground:
+		*s = ScanningGetRunsEnginesOKItemsItemPlacesItemRunPriorityBackground
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ScanningGetRunsEnginesOKItemsItemPlacesItemRunProgress struct {
+	Done  int `json:"done"`
+	Total int `json:"total"`
+}
+
+// GetDone returns the value of Done.
+func (s *ScanningGetRunsEnginesOKItemsItemPlacesItemRunProgress) GetDone() int {
+	return s.Done
+}
+
+// GetTotal returns the value of Total.
+func (s *ScanningGetRunsEnginesOKItemsItemPlacesItemRunProgress) GetTotal() int {
+	return s.Total
+}
+
+// SetDone sets the value of Done.
+func (s *ScanningGetRunsEnginesOKItemsItemPlacesItemRunProgress) SetDone(val int) {
+	s.Done = val
+}
+
+// SetTotal sets the value of Total.
+func (s *ScanningGetRunsEnginesOKItemsItemPlacesItemRunProgress) SetTotal(val int) {
+	s.Total = val
+}
+
+// The runs queued in the lane, by priority. A run paused in the waiting state (the scan window, a
+// person to resume it) holds no place in line: it is not counted and is never next.
+type ScanningGetRunsEnginesOKItemsItemWaiting struct {
 	// Queued background work the box started (new devices, the weekly scan of every port).
 	Background int `json:"background"`
+	// The first run the lane starts (by priority, then the oldest); null when none is queued.
+	Next NilScanningGetRunsEnginesOKItemsItemWaitingNext `json:"next"`
 	// Queued runs a person asked for: they start first.
-	Person    int `json:"person"`
+	People    int `json:"people"`
 	Scheduled int `json:"scheduled"`
 }
 
 // GetBackground returns the value of Background.
-func (s *ScanningGetRunsEnginesOKItemsItemQueued) GetBackground() int {
+func (s *ScanningGetRunsEnginesOKItemsItemWaiting) GetBackground() int {
 	return s.Background
 }
 
-// GetPerson returns the value of Person.
-func (s *ScanningGetRunsEnginesOKItemsItemQueued) GetPerson() int {
-	return s.Person
+// GetNext returns the value of Next.
+func (s *ScanningGetRunsEnginesOKItemsItemWaiting) GetNext() NilScanningGetRunsEnginesOKItemsItemWaitingNext {
+	return s.Next
+}
+
+// GetPeople returns the value of People.
+func (s *ScanningGetRunsEnginesOKItemsItemWaiting) GetPeople() int {
+	return s.People
 }
 
 // GetScheduled returns the value of Scheduled.
-func (s *ScanningGetRunsEnginesOKItemsItemQueued) GetScheduled() int {
+func (s *ScanningGetRunsEnginesOKItemsItemWaiting) GetScheduled() int {
 	return s.Scheduled
 }
 
 // SetBackground sets the value of Background.
-func (s *ScanningGetRunsEnginesOKItemsItemQueued) SetBackground(val int) {
+func (s *ScanningGetRunsEnginesOKItemsItemWaiting) SetBackground(val int) {
 	s.Background = val
 }
 
-// SetPerson sets the value of Person.
-func (s *ScanningGetRunsEnginesOKItemsItemQueued) SetPerson(val int) {
-	s.Person = val
+// SetNext sets the value of Next.
+func (s *ScanningGetRunsEnginesOKItemsItemWaiting) SetNext(val NilScanningGetRunsEnginesOKItemsItemWaitingNext) {
+	s.Next = val
+}
+
+// SetPeople sets the value of People.
+func (s *ScanningGetRunsEnginesOKItemsItemWaiting) SetPeople(val int) {
+	s.People = val
 }
 
 // SetScheduled sets the value of Scheduled.
-func (s *ScanningGetRunsEnginesOKItemsItemQueued) SetScheduled(val int) {
+func (s *ScanningGetRunsEnginesOKItemsItemWaiting) SetScheduled(val int) {
 	s.Scheduled = val
 }
 
-type ScanningGetRunsEnginesOKItemsItemRunningItem struct {
+type ScanningGetRunsEnginesOKItemsItemWaitingNext struct {
 	ID    string `json:"id"`
 	Title string `json:"title"`
+	// The box's sentence on why it has not started: "Queued behind “Check of BN340”; it starts in
+	// about 4 minutes".
+	Why string `json:"why"`
 }
 
 // GetID returns the value of ID.
-func (s *ScanningGetRunsEnginesOKItemsItemRunningItem) GetID() string {
+func (s *ScanningGetRunsEnginesOKItemsItemWaitingNext) GetID() string {
 	return s.ID
 }
 
 // GetTitle returns the value of Title.
-func (s *ScanningGetRunsEnginesOKItemsItemRunningItem) GetTitle() string {
+func (s *ScanningGetRunsEnginesOKItemsItemWaitingNext) GetTitle() string {
 	return s.Title
 }
 
+// GetWhy returns the value of Why.
+func (s *ScanningGetRunsEnginesOKItemsItemWaitingNext) GetWhy() string {
+	return s.Why
+}
+
 // SetID sets the value of ID.
-func (s *ScanningGetRunsEnginesOKItemsItemRunningItem) SetID(val string) {
+func (s *ScanningGetRunsEnginesOKItemsItemWaitingNext) SetID(val string) {
 	s.ID = val
 }
 
 // SetTitle sets the value of Title.
-func (s *ScanningGetRunsEnginesOKItemsItemRunningItem) SetTitle(val string) {
+func (s *ScanningGetRunsEnginesOKItemsItemWaitingNext) SetTitle(val string) {
 	s.Title = val
+}
+
+// SetWhy sets the value of Why.
+func (s *ScanningGetRunsEnginesOKItemsItemWaitingNext) SetWhy(val string) {
+	s.Why = val
 }
 
 type ScanningGetRunsIDOK struct {
@@ -276485,7 +276846,11 @@ type ScanningGetRunsIDOKStepsItem struct {
 	Name string `json:"name"`
 	// While it runs, where it is ("finding open ports: 41%, about 9 minutes left", "1,240 of 3,600
 	// template checks"); once it ended or was skipped, what it found or why.
-	Note      NilString   `json:"note"`
+	Note NilString `json:"note"`
+	// The box's one plain sentence for the cause ("Not needed: there was nothing for this step to do.",
+	// "Not run: it waited 4 hours for the scanner and was given up."); null with no cause. Pages show it;
+	// note stays the detail.
+	Reason    NilString   `json:"reason"`
 	Seq       int         `json:"seq"`
 	StartedAt NilDateTime `json:"started_at"`
 	// The run states, and skipped: the step did not run (its note says why: an engine turned off, nothing
@@ -276518,6 +276883,11 @@ func (s *ScanningGetRunsIDOKStepsItem) GetName() string {
 // GetNote returns the value of Note.
 func (s *ScanningGetRunsIDOKStepsItem) GetNote() NilString {
 	return s.Note
+}
+
+// GetReason returns the value of Reason.
+func (s *ScanningGetRunsIDOKStepsItem) GetReason() NilString {
+	return s.Reason
 }
 
 // GetSeq returns the value of Seq.
@@ -276563,6 +276933,11 @@ func (s *ScanningGetRunsIDOKStepsItem) SetName(val string) {
 // SetNote sets the value of Note.
 func (s *ScanningGetRunsIDOKStepsItem) SetNote(val NilString) {
 	s.Note = val
+}
+
+// SetReason sets the value of Reason.
+func (s *ScanningGetRunsIDOKStepsItem) SetReason(val NilString) {
+	s.Reason = val
 }
 
 // SetSeq sets the value of Seq.

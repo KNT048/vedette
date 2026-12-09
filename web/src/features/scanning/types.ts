@@ -17,6 +17,7 @@ export type ScanPlan = NonNullable<Scanning['plan']>
 export type PlanItem = z.infer<typeof C.PlanItem>
 export type Run = z.infer<typeof C.Run>
 export type RunDetail = z.infer<typeof C.RunDetail>
+export type RunItem = z.infer<typeof C.RunItem>
 export type RunList = z.infer<typeof C.RunList>
 export type RunStatus = z.infer<typeof C.RunStatus>
 export type RunStep = z.infer<typeof C.RunStep>

@@ -61,6 +61,13 @@ type StoredAsset = ReturnType<typeof assetsStore.get>[number]
 const NO_SWITCH: Id[] = ['nmap-versions', 'snmp', 'zap']
 
 /** The box's line of a run queued behind another with a time it starts: the discovery run's own message and the forecast say it with this one function. */
+/** A vulnerability check's items as the box stores them (modules/scan runrows.go): each device with its check's result, then the
+ *  finding the check confirmed, labelled by its template. */
+const vulnItems = (rows: { target_id: string; label: string; template: string | null; result: string; finding_id: string | null; note: string }[]) =>
+  rows.flatMap((x) => [
+    { subject_kind: 'device', subject_id: x.target_id, label: x.label, outcome: x.result, note: x.note },
+    ...(x.finding_id ? [{ subject_kind: 'finding', subject_id: x.finding_id, label: x.template ?? 'no template', outcome: x.template ? 'template' : 'no_template', note: null }] : []),
+  ]).map((it, i) => ({ seq: i + 1, ...it }))
 const queuedBehindLine = (behind: string, startsMs: number, now: number) => `Queued behind “${behind}”; it starts in about ${Math.max(1, Math.ceil((startsMs - now) / 60000))} minutes`
 /** The same for a run whose kind cannot tell how long the run in its way takes (an external scan, a vulnerability check). */
 const queuedBehindUntilEnd = (behind: string) => `Queued behind “${behind}”; it starts when that run ends`
@@ -411,8 +418,7 @@ function engineRuns(): RunRow[] {
       trigger: r.trigger === 'manual' ? 'manual' : r.trigger === 'schedule' ? 'schedule' : 'event', trigger_note: r.trigger_note, requested_by: r.started_by,
       status: r.status === 'auto_stopped' ? 'stopped' : r.status, stop_reason: r.stop_reason, total: r.total, done: r.done,
       queued_at: r.started_at, started_at: r.started_at, ended_at: r.ended_at, updated_at: r.ended_at ?? now,
-      items: r.results.map((x, i) => ({ seq: i + 1, subject_kind: 'device', subject_id: x.target_id, label: x.label, outcome: x.result === 'matched' ? 'found' : 'checked', note: x.note })),
-      items_total: r.results.length })))
+      items: vulnItems(r.results), items_total: vulnItems(r.results).length })))
   }
   const ex = exposureMockRun()
   if (ex) {

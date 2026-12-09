@@ -568,7 +568,7 @@ test.describe('Admin: scan scope, sensor, agents', () => {
     await expect(page.getByText('••••pass')).toBeVisible()
     await expect(page.getByText('s3cret-pass')).toHaveCount(0)
     await page.getByRole('button', { name: 'Send sample data', exact: true }).click()
-    await expect(page.getByText(/agents, \d+ packages/)).toBeVisible()
+    await expect(page.getByRole('tabpanel').getByText(/agents, \d+ packages/)).toBeVisible() // the tab label says it too
     await page.getByRole('button', { name: 'Disconnect' }).click()
     await page.getByRole('dialog').getByRole('button', { name: 'Disconnect' }).click()
     await expect(page.getByRole('button', { name: 'Connect Wazuh' })).toBeVisible()

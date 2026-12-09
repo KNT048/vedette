@@ -40,6 +40,16 @@ describe('the device page says whether the device is being checked and when its 
     expect(await screen.findByText('Waiting for the scanner, 2 ahead', undefined, T)).toBeInTheDocument()
   })
 
+  it('a waiting check is told once, by the line above, and its row keeps the check before it', async () => {
+    answer({
+      now: { run_id: 'run-9', state: 'waiting', ahead: 3, eta_at: null },
+      items: [{ id: 'run-9', kind: 'device', engine: 'nmap-versions', label: 'A device', outcome: 'running', text: 'Running', trigger: 'automatic', target_id: null, started_at: new Date(Date.now() - 3600e3).toISOString(), ended_at: null }],
+    })
+    await open()
+    expect(await screen.findByText('Waiting for the scanner, 3 ahead', undefined, T)).toBeInTheDocument()
+    expect(screen.queryByText('Running')).toBeNull()
+  })
+
   it('a check that waits with nobody ahead starts next', async () => {
     answer({ now: { run_id: 'run-9', state: 'waiting', ahead: 0, eta_at: null } })
     await open()
@@ -76,9 +86,11 @@ describe('Scans Overview says what the next scan window runs and roughly when', 
     ],
     ...over,
   })
-  const open = async (p: ScanPlan | null) => {
+  const open = async (p: ScanPlan | null, nucleiNext?: string) => {
     sessionStore.set({ userId: 'u-admin' })
-    server.use(http.get('*/api/v1/scanning', () => HttpResponse.json({ ...scanningView(), plan: p })))
+    const v = scanningView()
+    const engines = nucleiNext === undefined ? v.engines : v.engines.map((e) => (e.id === 'nuclei' ? { ...e, enabled: true, next_run_at: nucleiNext } : e))
+    server.use(http.get('*/api/v1/scanning', () => HttpResponse.json({ ...v, engines, plan: p })))
     renderApp('/scans')
     return within(await screen.findByRole('list', { name: 'What each scan window runs, in order' }, T))
   }
@@ -102,6 +114,19 @@ describe('Scans Overview says what the next scan window runs and roughly when', 
     for (const i of [1, 4, 5]) expect(rows[i]).toHaveTextContent('Nothing to do in this window')
     expect(rows[3]).not.toHaveTextContent('Nothing to do in this window')
     expect(screen.getAllByText('Scans a person starts go first; background steps give way and go on after.')).toHaveLength(1)
+  })
+
+  it('the safe checks name their next run only when it falls after the planned window', async () => {
+    const p = plan({})
+    const rows = (await open(p, p.window_from_at)).getAllByRole('listitem')
+    // due inside the window with nothing to check: the plan already says so, a "Next" time beside it would read as work
+    expect(rows[4]).toHaveTextContent('Nothing to do in this window')
+    expect(rows[4]).not.toHaveTextContent('Next:')
+  })
+
+  it('the safe checks\' run after the planned window is named', async () => {
+    const rows = (await open(plan({}), at(60))).getAllByRole('listitem')
+    expect(rows[4]).toHaveTextContent('Next:')
   })
 
   it('warns when tonight\'s work does not fit, and only then', async () => {

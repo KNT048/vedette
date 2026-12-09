@@ -142,7 +142,8 @@ export function LastChecks(props: Record<string, unknown>) {
   const items = history.data?.items ?? []
   // a check going now is shown once, live, by the actions above (its progress and its "Open the run"): the row keeps the last one
   // before it, so one run never reads both Queued and Running, nor gets two links on this page
-  const live = new Set((scanning.data?.running ?? []).map((j) => j.id))
+  // (a check waiting for its turn or the window too: the line above says so, so its row never reads Running)
+  const live = new Set([...(scanning.data?.running ?? []).map((j) => j.id), ...(history.data?.now ? [history.data.now.run_id] : [])])
   const ident = items.find((r) => r.kind === 'device' && !live.has(r.id))
   const snmp = items.find((r) => r.kind === 'snmp')
   const last = runs.data?.items[0]

@@ -166,6 +166,11 @@ function WindowOrder({ d }: { d: Scanning }) {
   const weekly = item('weekly_full') ?? null
   const now = useNow()
   const nextDay = plan && dayOf(plan.window_from_at) !== dayOf(new Date(now).toISOString())
+  // the safe checks' own schedule: with a plan, a run inside the planned window is already told by the plan (its time, or that it has
+  // nothing to do), so only a later one is named
+  const nuclei = e('nuclei')
+  const vulnAt = nuclei?.enabled ? nuclei.next_run_at : null
+  const vulnNext = vulnAt && plan && Date.parse(vulnAt) < Date.parse(plan.window_to_at) ? null : vulnAt
   return (
     <Section id="window-order" title={t('overview.orderTitle')} description={t('overview.orderDescription')}
       actions={admin ? <TextLink to="/scans?tab=policy#window" className="text-meta">{t('overview.changeWindow')}</TextLink> : null}>
@@ -194,7 +199,7 @@ function WindowOrder({ d }: { d: Scanning }) {
           <Step n={2} title={t('overview.step.snmp')} what={t('overview.step.snmpWhat')} e={e('snmp')} plan={item('snmp')} />
           <Step n={3} title={t('overview.step.sweep')} what={t('overview.step.sweepWhat')} e={disc} plan={item('sweep')} />
           <Step n={4} title={t('overview.step.checks')} what={t('overview.step.checksWhat')} e={e('nmap-versions')} plan={plan && !checks && weekly ? undefined : checks} extra={weekly} />
-          <Step n={5} title={t('overview.step.vuln')} what={t('overview.step.vulnWhat')} e={e('nuclei')} next={e('nuclei')?.enabled ? e('nuclei')?.next_run_at : null} plan={item('vuln')} />
+          <Step n={5} title={t('overview.step.vuln')} what={t('overview.step.vulnWhat')} e={e('nuclei')} next={vulnNext} plan={item('vuln')} />
           <Step n={6} title={t('overview.step.external')} what={t('overview.step.externalWhat')} e={extOn} last={false} plan={item('external')} />
         </ol>
         <div className="grid gap-1.5 rounded-b-lg border-t border-rule bg-subtle px-4 py-3 text-meta text-muted sm:px-5">

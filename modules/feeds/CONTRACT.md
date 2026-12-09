@@ -211,7 +211,8 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   `KevAffected`), NVD's rows lead and the CNA's rows of the CVE record are read beside them, as CVE JSON 5 states a version's status (the
   entry that names it, else the entry's `defaultStatus`, else unknown; cve-schema `versions.md`): a version either calls affected is
   affected. A CNA row whose product's list is complete (every row says what an unlisted version is) also decides "not affected"
-  (`VendorList`); any other CNA row beside NVD's only says "affected" (`AffectedOnly`), and only for a version it states. In the
+  (`VendorList`); any other CNA row beside NVD's only says "affected" (`AffectedOnly`), and only for a version it states (findings
+  INV-4a sets such a row aside where it spans release lines and NVD states the fix of the version's own line). In the
   exploited-list view a CNA row of a product the list's entry does not name ("MongoDB and MongoDB Server" beside the record's "MongoDB
   Server") is read beside NVD's too, only ever "affected" whatever its list (`otherRecordRows`): the list's wording never drops the
   record's word that a version is affected, and never lets another product's list close an exploited CVE

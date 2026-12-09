@@ -2,6 +2,7 @@ package findings
 
 import (
 	"cmp"
+	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -394,11 +395,6 @@ func unlistedLine(in swInfo, v Vuln, key []identity) bool {
 		}
 	}
 	var own []Affected // the rows that name the line, as decide reads them
-	// line is how many leading numbers name a release line in the rows' own ranges: the fewest that the start and end of a range on one
-	// line share ("7.6.0" to "7.6.2": 2), else 1 (every range spans lines, as "141.0.0" to "153.4.0" does: major lines). The ranges
-	// that start on the version's own first number say it first (majorLine): a later major's lines ("8.0.0" to "8.3.1") say nothing
-	// of how the version's major splits ("3.0.0" to "3.0.5" beside "3.2.0" to "3.2.4": 3.1 is a line of its own).
-	line, majorLine := 0, 0
 	for _, af := range v.Affected {
 		c, err := af.cpe()
 		if err != nil || af.Lost {
@@ -408,20 +404,8 @@ func unlistedLine(in swInfo, v Vuln, key []identity) bool {
 			continue
 		}
 		own = append(own, af)
-		if start := cmp.Or(af.Range.StartIncl, af.Range.StartExcl); start != "" && !isPlaceholder(start) {
-			if _, _, exact := exactRow(af); !exact {
-				if n := sharedNumbers(start, cmp.Or(af.Range.EndExcl, af.Range.EndIncl)); n > 0 {
-					if line == 0 || n < line {
-						line = n
-					}
-					if sameLine(start, in.ver) && (majorLine == 0 || n < majorLine) {
-						majorLine = n
-					}
-				}
-			}
-		}
 	}
-	line = max(cmp.Or(majorLine, line), 1)
+	line := rowsLine(own, in.ver)
 	var lowest string   // the lowest start of a range above the version
 	lowestLine := false // that start is the first release of a line
 	for _, af := range own {
@@ -465,6 +449,32 @@ func unlistedLine(in swInfo, v Vuln, key []identity) bool {
 		}
 	}
 	return lowest != "" && lowestLine
+}
+
+// rowsLine is how many leading numbers name a release line in the rows' own ranges: the fewest that the start and end of a range on
+// one line share ("7.6.0" to "7.6.2": 2), else 1 (every range spans lines, as "141.0.0" to "153.4.0" does: major lines). The ranges that
+// start on the version's own first number say it first: a later major's lines ("8.0.0" to "8.3.1") say nothing of how the version's
+// major splits ("3.0.0" to "3.0.5" beside "3.2.0" to "3.2.4": 3.1 is a line of its own).
+func rowsLine(rows []Affected, ver string) int {
+	line, majorLine := 0, 0
+	for _, af := range rows {
+		start := cmp.Or(af.Range.StartIncl, af.Range.StartExcl)
+		if start == "" || isPlaceholder(start) {
+			continue
+		}
+		if _, _, exact := exactRow(af); exact {
+			continue
+		}
+		if n := sharedNumbers(start, cmp.Or(af.Range.EndExcl, af.Range.EndIncl)); n > 0 {
+			if line == 0 || n < line {
+				line = n
+			}
+			if sameLine(start, ver) && (majorLine == 0 || n < majorLine) {
+				majorLine = n
+			}
+		}
+	}
+	return max(cmp.Or(majorLine, line), 1)
 }
 
 // rowLine is the count of leading numbers that name the release line of a range from start to end: the numbers both share, at least the
@@ -539,4 +549,251 @@ func onEndLine(ver, end string, n int) bool {
 		n = max(len(pe.rel)-1, 1)
 	}
 	return len(pv.rel) >= n && len(pe.rel) >= n && slices.Equal(pv.rel[:n], pe.rel[:n])
+}
+
+// asideReader reads, for one pair, whether a record row read beside the rows that decide (AffectedOnly: a CVE record row of a list that
+// is not the vendor's whole word) calls the line's version affected although the version is inside it. It does not when the row spans
+// release lines and a row that decides states the fix of the version's own line, which the version is at or past. A CVE record often
+// gives one range for every line ("before 7.1.2") where NVD gives one per line ("5.5.0" before "5.5.22", "7.1.0" before "7.1.2"); the
+// range that names the version's own line is the more precise word about it, as OSV reads a fix on the version's branch.
+//
+// The row stands whenever the record speaks for the version's line itself, as when the two disagree there NVD may lag:
+//   - its end is on the version's line ("before 5.5.30" beside NVD's "5.5.22"), or it is that one release;
+//   - its start is on the version's line at or past NVD's fix (the flaw came back: "5.5.24" and later);
+//   - its end is the first release of a line above the version's, and no row that decides names a line between them ("before 7.2.0":
+//     every 7.1 release, whatever NVD states for 7.1).
+//
+// The fix must come from a row of the line's own product and build (entryFor own; its system, edition and pins: install.judge), not set
+// aside itself (naVersionApart, earlierMarker), and not where the version's line starts ("before 6.0.0" of 6.0.3: opensLine); no row of
+// the line may list a release at or after it affected (the fix did not hold, as fixTrainReadings reads it: "10.15.7" with a security
+// update beside "before 10.15.7"); and NVD must state lines: the row of the fix starts on the version's line, or the rows that decide fix
+// two lines or more. A single range from no start ("before 7.1.2") beside a record's other end decides nothing here. The line is read
+// from the rows' own ranges (rowsLine, onRowLine, onEndLine: "115.17.0" is on the line of "before 115.16.0" beside a range from 128.0,
+// "1.0.2.11" is not on the line of "1.0.1" before "1.0.1.21").
+//
+// A row of the vendor's own complete list (VendorCNA with DefaultUnaffected, read beside NVD's as the named product's VendorList row is)
+// and a row with no version at all (versionEvidence) are never set aside. The fix of the version's line is read once per reader, on the
+// first row that needs it: decide, pinnedInside, rangeProofs and the note each read the pair's rows through one reader.
+type asideReader struct {
+	in  swInfo
+	v   *Vuln
+	key []identity
+	sib *siblings
+	// read: the fix of the version's line was read; fix is "" when no row that decides states one that may set a record row aside
+	read bool
+	fix  string
+	n    int        // how many leading numbers name the version's line
+	vl   []uint64   // the version's line (its first n numbers)
+	dec  []Affected // the rows that decide the line's own build
+}
+
+func newAsideReader(in swInfo, v *Vuln, key []identity, sib *siblings) *asideReader {
+	return &asideReader{in: in, v: v, key: key, sib: sib}
+}
+
+// aside says record row af is set aside for the pair, with the fix of the version's line that sets it aside.
+func (ar *asideReader) aside(af Affected) (string, bool) {
+	in := ar.in
+	if !af.AffectedOnly || af.VendorCNA && af.DefaultUnaffected || !versionEvidence(af) || !versionKnown(in.ver) {
+		return "", false // a row of the vendor's whole list, or with no version, reads as it states
+	}
+	ac, err := af.cpe()
+	if err != nil {
+		return "", false
+	}
+	if own, _, _ := entryFor(ac, in, ar.key); !own {
+		return "", false // a row only the exploited list's key reaches: decide never reads its "affected" (decide)
+	}
+	if t, _ := in.eval(ac, af.Range, in.ver, ar.sib); t != Yes {
+		return "", false // the row does not hold the version: nothing to set aside
+	}
+	if !ar.read {
+		ar.read = true
+		ar.lineFix()
+	}
+	if ar.fix == "" {
+		return "", false
+	}
+	n, vl := ar.n, ar.vl
+	end := cmp.Or(af.Range.EndExcl, af.Range.EndIncl)
+	if af.Range.IsZero() {
+		end, _ = ac.Version.Literal()
+	}
+	if end != "" {
+		el := lead(end, n)
+		if el == nil || slices.Equal(el, vl) {
+			return "", false // the record's end is on the version's line, or does not read: its word there
+		}
+		if firstRelease(end, n) && slices.Compare(el, vl) > 0 && !lineBetween(ar.dec, vl, el, n) {
+			return "", false // "before 7.2.0": every release of the lines below, the version's included
+		}
+	}
+	if start := cmp.Or(af.Range.StartIncl, af.Range.StartExcl); start != "" && !isPlaceholder(start) {
+		sl := lead(start, n)
+		if sl == nil {
+			return "", false
+		}
+		if o, ok := compareBound(start, ar.fix); slices.Equal(sl, vl) && (!ok || o >= 0) {
+			return "", false // the record says the flaw is in the line again at or past the fix
+		}
+	}
+	return ar.fix, true
+}
+
+// asideOf is aside without the fix.
+func (ar *asideReader) asideOf(af Affected) bool {
+	_, ok := ar.aside(af)
+	return ok
+}
+
+// lineFix reads the fix of the version's line from the rows that decide the line's own build (ar.fix "" when none may set a row aside).
+func (ar *asideReader) lineFix() {
+	in, v := ar.in, ar.v
+	var cpes []CPE // the parsed name of each row of ar.dec
+	for _, d := range v.Affected {
+		if d.AffectedOnly {
+			continue
+		}
+		c, err := d.cpe()
+		if err != nil || c.Part.Kind == NA {
+			continue
+		}
+		if own, _, _ := entryFor(c, in, ar.key); !own || otherSystem(in, c) || naVersionApart(c, in.ver, v.Affected) ||
+			earlierMarker(c, d, v.Affected) || !buildRow(in, c, d.Range, ar.sib) {
+			continue
+		}
+		ar.dec, cpes = append(ar.dec, d), append(cpes, c)
+	}
+	line := rowsLine(ar.dec, in.ver)
+	fix, n, started := "", 0, false // the fix of the version's line, how many numbers name the line, the fix's row starts on it
+	var fixed [][]uint64            // the lines the rows that decide fix
+	for i, d := range ar.dec {
+		r := d.Range
+		if r.EndExcl == "" {
+			continue // no fix stated (an included end is the last release known affected)
+		}
+		start := cmp.Or(r.StartIncl, r.StartExcl)
+		hasStart := start != "" && !isPlaceholder(start)
+		k := line
+		if hasStart && sharedNumbers(start, r.EndExcl) > 0 {
+			k, _ = rowLine(start, r.EndExcl)
+		}
+		if p := lead(r.EndExcl, k); p != nil && !slices.ContainsFunc(fixed, func(f []uint64) bool { return slices.Equal(f, p) }) {
+			fixed = append(fixed, p)
+		}
+		if !pastEnd(r, in.ver) || opensLine(r.EndExcl, in.ver) {
+			continue // not past it, or its end is where the version's line starts ("before 6.0.0" of 6.0.3): no fix of that line
+		}
+		on := false
+		if !hasStart {
+			on = onEndLine(in.ver, r.EndExcl, line)
+		} else if o, ok := compareBound(in.ver, start); ok && o >= 0 {
+			on = onRowLine(in.ver, start, r.EndExcl, line)
+		}
+		if !on {
+			continue
+		}
+		if t, _ := in.eval(cpes[i], r, in.ver, ar.sib); t != No {
+			continue
+		}
+		if fix == "" || compareOr(r.EndExcl, fix) > 0 {
+			fix, n = r.EndExcl, k
+			started = hasStart && slices.Equal(lead(start, k), lead(in.ver, k))
+		}
+	}
+	if fix == "" || !started && len(fixed) < 2 {
+		return
+	}
+	vl := lead(in.ver, n)
+	if vl == nil {
+		return
+	}
+	for _, d := range ar.dec { // a release of the line at or after the fix listed affected: the fix did not hold (fixTrainReadings)
+		if rel, _, ok := exactRow(d); ok {
+			if slices.Equal(lead(rel, n), vl) && compareOr(rel, fix) >= 0 {
+				return
+			}
+			continue
+		}
+		for _, b := range []string{d.Range.StartIncl, d.Range.StartExcl, d.Range.EndIncl} {
+			if b != "" && !isPlaceholder(b) && slices.Equal(lead(b, n), vl) && compareOr(b, fix) >= 0 {
+				return
+			}
+		}
+	}
+	ar.fix, ar.n, ar.vl = fix, n, vl
+}
+
+// asideClause is the words a "not affected" note adds when a record row that holds the version was set aside, so the note does not
+// read as if the record's range were overlooked; "" when none was.
+func asideClause(in swInfo, v Vuln, key []identity) string {
+	ar := newAsideReader(in, &v, key, siblingsOf(&v))
+	for _, af := range v.Affected {
+		if fix, ok := ar.aside(af); ok {
+			return fmt.Sprintf("; the CVE record's range %s spans release lines, and the range of this version's line ends at %s", clean(af.Range.String()), clean(fix))
+		}
+	}
+	return ""
+}
+
+// buildRow says row c (with range r) is about the line's own build: its install attributes keep it (install.judge), its edition is
+// not one the CVE's rows leave unspoken for the line (unspoken), and every attribute it pins is one the line states alike.
+func buildRow(in swInfo, c CPE, r VersionRange, sib *siblings) bool {
+	if !pinsBuild(c) {
+		return true // a row that pins no build is about every build
+	}
+	if in.install.unspoken(c, r, in.cpe, in.hasCPE, sib) {
+		return false
+	}
+	j, ok := in.install.judge(c, in.cpe, in.hasCPE, sib)
+	if !ok {
+		return false
+	}
+	j.Version, j.Update = Attr{Kind: Any}, Attr{Kind: Any}
+	t, _ := evalAffected(j, VersionRange{}, in.ver, in.cpe, in.hasCPE)
+	return t == Yes
+}
+
+// lead is the first n numbers of version s, nil when s does not read as numbers or has fewer.
+func lead(s string, n int) []uint64 {
+	p, ok := parseVersion(s)
+	if !ok || n < 1 || len(p.rel) < n {
+		return nil
+	}
+	return p.rel[:n]
+}
+
+// firstRelease says s is the first release of its line of n numbers: every number after them is 0 ("7.2.0", "7.2", "27").
+func firstRelease(s string, n int) bool {
+	p, ok := parseVersion(s)
+	return ok && len(p.rel) >= n && !slices.ContainsFunc(p.rel[n:], func(x uint64) bool { return x != 0 })
+}
+
+// opensLine says end is the first release of a line the version is on: its numbers after the first m are zeros, at least one, and the
+// version starts with the same m numbers ("6.0.0" and "6.0" of 6.0.3, "5.6.0" of 5.6.3). A range that ends there says nothing of that
+// line: it is the line below it that the range is about.
+func opensLine(end, ver string) bool {
+	e, okE := parseVersion(end)
+	v, okV := parseVersion(ver)
+	if !okE || !okV {
+		return false
+	}
+	for m := 1; m < len(e.rel); m++ {
+		if len(v.rel) >= m && slices.Equal(e.rel[:m], v.rel[:m]) && !slices.ContainsFunc(e.rel[m:], func(x uint64) bool { return x != 0 }) {
+			return true
+		}
+	}
+	return false
+}
+
+// lineBetween says a row of rows names a line of n numbers above line lo and below line hi (its start or its end).
+func lineBetween(rows []Affected, lo, hi []uint64, n int) bool {
+	return slices.ContainsFunc(rows, func(d Affected) bool {
+		for _, b := range []string{d.Range.StartIncl, d.Range.StartExcl, d.Range.EndExcl, d.Range.EndIncl} {
+			if l := lead(b, n); l != nil && slices.Compare(l, lo) > 0 && slices.Compare(l, hi) < 0 {
+				return true
+			}
+		}
+		return false
+	})
 }

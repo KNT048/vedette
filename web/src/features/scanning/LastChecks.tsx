@@ -10,14 +10,15 @@ import { useDevice, useDeviceSnmp, useDeviceSourceRows } from '@/features/invent
 import { useDeviceRuns, useScanConfig } from '@/features/scan/api'
 import { RunStatusChip, runOutcome } from '@/features/scan/shared'
 import type { ScanRun } from '@/features/scan/types'
-import { fmtDateTime, fmtRelative } from '@/lib/format'
+import { fmtDateTime, fmtDayTime, fmtRelative } from '@/lib/format'
 import { useModuleEnabled, useModules } from '@/lib/modules'
 import { useCan } from '@/lib/session'
 import { useScanning, useScanningHistory } from './api'
-import type { HistoryRun } from './types'
+import type { DeviceCheckNow, HistoryRun } from './types'
 import { scanRefusal, useDeviceButtons, type DeviceRefusal } from './canScan'
 import { runHref, runsHref } from './places'
 import { hasSnmpCard, hasSourcesCard } from '@/features/inventory/nameOf'
+import { Left } from './ScannersNow'
 import { DeviceActions, ScanOffSeeSources } from './DeviceActions'
 import { useVulnCheckable, vulnLabel } from '@/features/scan/vulnCount'
 
@@ -53,6 +54,34 @@ function Row({ title, when, children, href }: { title: string; when: string | nu
         {children}
         {href ? <Link to={href} className={link}>{t('lastChecks.see')}</Link> : null}
       </div>
+    </div>
+  )
+}
+
+/** Whether this device is being checked now (or waits for the scanner) and when the box checks it next: the box's own state and
+ *  times; a time it cannot tell is left out, never guessed. Nothing at all when there is nothing to say. */
+function Outlook({ now, nextCheck, nextFull }: { now: DeviceCheckNow | null | undefined; nextCheck: string | null | undefined; nextFull: string | null | undefined }) {
+  const { t } = useTranslation('scanning')
+  if (!now && !nextCheck && !nextFull) return null
+  const when = (iso: string) => <time dateTime={iso} title={fmtDateTime(iso)}>{fmtDayTime(iso)}</time>
+  return (
+    <div className="grid gap-1 pb-3 text-meta">
+      {now ? (
+        <p className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+          <span className="font-medium text-ink">
+            {now.state === 'running' ? t('lastChecks.now.running') : now.ahead > 0 ? t('lastChecks.now.ahead', { count: now.ahead }) : t('lastChecks.now.next')}
+          </span>
+          {now.state === 'running' ? <Left eta={now.eta_at} />
+            : now.eta_at ? <span title={fmtDateTime(now.eta_at)}>{t('lastChecks.now.etaWaiting', { when: fmtDayTime(now.eta_at) })}</span> : null}
+          <Link to={runHref(now.run_id)} className={link}>{t('lastChecks.see')}</Link>
+        </p>
+      ) : null}
+      {nextCheck || nextFull ? (
+        <p className="flex flex-wrap gap-x-3 gap-y-0.5 text-muted">
+          {nextCheck ? <span>{t('lastChecks.nextCheck')} {when(nextCheck)}</span> : null}
+          {nextFull ? <span>{t('lastChecks.nextFull')} {when(nextFull)}</span> : null}
+        </p>
+      ) : null}
     </div>
   )
 }
@@ -150,6 +179,7 @@ export function LastChecks(props: Record<string, unknown>) {
         <Card className="divide-y divide-rule">
           {loading ? <p className="text-meta text-muted">{t('common:loading')}</p> : (
             <>
+              <Outlook now={history.data?.now} nextCheck={history.data?.next_check_at} nextFull={history.data?.next_full_ports_at} />
               <Row title={t('lastChecks.kind.identify')} when={ident?.started_at ?? null} href={ident ? runHref(ident.id) : undefined}>
                 {ident ? <HistoryOutcome r={ident} /> : neverIdentify}
               </Row>

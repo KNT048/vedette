@@ -17,14 +17,14 @@ import type { EnginePlace, RunEngine } from './types'
 const busy = (e: RunEngine) => e.places.some((p) => p.run) || e.waiting.people + e.waiting.scheduled + e.waiting.background > 0 || !!e.waiting.next
 
 /** "12 min", "1 h", "1 h 5 min". */
-function span(t: TFunction<'scanning'>, min: number): string {
+export function span(t: TFunction<'scanning'>, min: number): string {
   if (min < 60) return t('overview.board.minutes', { m: min })
   const h = Math.floor(min / 60)
   return min % 60 ? t('overview.board.hourMin', { h, m: min % 60 }) : t('overview.board.hours', { h })
 }
 
 /** "about 4 min left" from the box's end time (the full time is the hover text). Nothing when the box cannot tell. */
-function Left({ eta }: { eta: string | null }) {
+export function Left({ eta }: { eta: string | null }) {
   const { t } = useTranslation('scanning')
   const now = useNow()
   if (!eta) return null

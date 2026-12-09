@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, ApiError } from '@/lib/api'
-import type { EngineId, ForecastAction, HistoryRun, RunForecast, RunEngine, Run, RunDetail, RunList, RunStatus, RunningJob, Safety, SafetyInput, SafetySaved, Scanning, ScopeCost, ScopeCostInput } from './types'
+import type { DeviceCheckNow, EngineId, ForecastAction, HistoryRun, RunForecast, RunEngine, Run, RunDetail, RunList, RunStatus, RunningJob, Safety, SafetyInput, SafetySaved, Scanning, ScopeCost, ScopeCostInput } from './types'
 import type { z } from 'zod'
 import type { RangeAdd } from './contract'
 import { useCan } from '@/lib/session'
@@ -38,12 +38,17 @@ export function useForecast(action: ForecastAction, subjectId: string | null | u
   })
 }
 
+/** The answer of GET /scanning/history; with an asset it also carries that device's check state and the box's next checks of it
+ *  (its own estimates, null when it cannot tell). */
+export type HistoryAnswer = { items: HistoryRun[]; now?: DeviceCheckNow | null; next_check_at?: string | null; next_full_ports_at?: string | null }
+
 /** GET /scanning/history: the LAN runs and public scans with their outcome; every 30 s while the tab is open. With an
  *  asset, only the runs that reached that device: its checks and the SNMP reads that asked it. */
 export const useScanningHistory = (asset?: string | null) => useQuery({
   queryKey: asset ? ['scanning', 'history', asset] : ['scanning', 'history'],
-  queryFn: () => api.get<{ items: HistoryRun[] }>(asset ? `/scanning/history?asset=${encodeURIComponent(asset)}` : '/scanning/history'),
-  refetchInterval: 30_000,
+  queryFn: () => api.get<HistoryAnswer>(asset ? `/scanning/history?asset=${encodeURIComponent(asset)}` : '/scanning/history'),
+  // a device whose check is running or waiting is read again about every 15 s, so its time left and place in the line stay true
+  refetchInterval: (q) => (q.state.data?.now ? 15_000 : 30_000),
 })
 
 function useRefresh() {

@@ -4020,6 +4020,25 @@ func (UnimplementedHandler) ScanningGetRunsEngines(ctx context.Context) (r *Scan
 	return r, ht.ErrNotImplemented
 }
 
+// ScanningGetRunsForecast implements scanning_get_runs_forecast operation.
+//
+// What pressing a "… now" button would do right now, before the person presses it: the work starts
+// at once, or it is queued behind a run (which, how many are before it, why and about how long), or
+// the box would refuse it (the reason and the sentence the press answers with, so the button is
+// disabled). The box computes it with the rules the press itself uses (priority, the people place, the
+// engine's own admission, the safety rules) and words it with the same function that writes the queued
+// run's summary, so message is exactly what the press then answers. It changes nothing: no run, no
+// audit row, no consent. subject_id is required for device_check, snmp_read, external_scan and
+// vuln_check (400 invalid without it) and left out for lan_sweep. The role is the one that may press
+// the action: lan_sweep, device_check and snmp_read an administrator (403 forbidden for an operator),
+// external_scan and vuln_check an operator. 404 not_found for an snmp_read of a device that does not
+// exist.
+//
+// GET /runs/forecast
+func (UnimplementedHandler) ScanningGetRunsForecast(ctx context.Context, params ScanningGetRunsForecastParams) (r *ScanningGetRunsForecastOK, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // ScanningGetRunsID implements scanning_get_runs_id operation.
 //
 // One run: who or what started it and what it is about, its state with the reason when it waits or

@@ -1,8 +1,10 @@
 package run
 
 import (
+	"cmp"
 	"context"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -24,15 +26,13 @@ func (m *Manager) summary(ctx context.Context, r Run) string {
 	}
 	switch r.Status {
 	case Queued:
-		why := m.whyQueued(r.ID)
-		switch {
-		case why != "": // its lane's Admit keeps it queued: the module's words say why
+		if why := m.whyQueued(r.ID); why != "" { // its lane's Admit keeps it queued: the module's words say why
 			return why
-		case r.BlockedBy != nil:
-			return m.queuedBehind(ctx, r)
-		case m.cfg.Gate != nil && !m.cfg.Gate.Enabled(r.Module):
-			return "Queued; it starts when its module is turned on again"
-		case r.StartedAt != nil:
+		}
+		if p := m.place(ctx, r); p.message != "" {
+			return p.message
+		}
+		if r.StartedAt != nil {
 			return join("Queued to go on where it stopped", count)
 		}
 		return "Queued; it starts in a moment"
@@ -75,24 +75,67 @@ func (m *Manager) summary(ctx context.Context, r Run) string {
 	return string(r.Status)
 }
 
+// placement is where a queued run stands in its lane: the one answer that a queued run's summary (summary) and GET /runs/forecast (Forecast,
+// for a run that is not written) are both made from, so the words a person reads before pressing are the words the box gives after.
+type placement struct {
+	cause   string        // why it does not start at once (ReasonEngineFull, a lane's own, ReasonModuleOff); "" when it does
+	after   *Ref          // the run in its way, nil when there is none or it is not one run
+	ahead   int           // the runs queued before it
+	wait    time.Duration // when it starts, from now; meaningful with known
+	known   bool          // the box can tell wait (never a bound such as "within about 9 minutes")
+	message string        // the summary of a queued run that waits; "" when it starts at once
+}
+
+// place reads lane of queued run r now and decides what the dispatcher would do with it: which slot it may use, whether its lane's
+// Admit takes it, and otherwise the run it waits behind, the runs queued before it and, as far as their kinds can tell (Kind.Hold),
+// when it starts. r need not be written: a run being forecast has no id and stands last of its priority.
+func (m *Manager) place(ctx context.Context, r Run) placement {
+	spec, _ := m.lane(r.Lane)
+	live := m.liveIn(ctx, r.Lane, r.ID)
+	ls := laneState{spec: spec, live: live}
+	for _, l := range live {
+		ls.held[min(max(slotOf(l), 0), 1)] = true
+	}
+	if ls.freeSlot(r) < 0 {
+		for _, l := range live {
+			if slotOf(l) == 0 { // the run in slot 0, as the blocker of a read run says
+				ahead := m.queuedAhead(ctx, r)
+				text, wait, known := m.queuedBehind(ctx, r, l, live, ahead)
+				return placement{cause: ReasonEngineFull, after: &Ref{ID: l.ID, Title: l.Title}, ahead: len(ahead), wait: wait, known: known, message: text}
+			}
+		}
+	}
+	if m.cfg.Gate != nil && !m.cfg.Gate.Enabled(r.Module) {
+		return placement{cause: ReasonModuleOff, message: "Queued; it starts when its module is turned on again"}
+	}
+	if spec.Admit != nil {
+		if a := m.admit(ctx, spec, r, live); !a.OK {
+			p := placement{cause: cmp.Or(a.Reason, ReasonEngineFull), ahead: len(m.queuedAhead(ctx, r)), message: admitWhy(a)}
+			if i := slices.IndexFunc(live, func(l Run) bool { return l.ID == a.Behind }); a.Behind != "" && i >= 0 {
+				p.after = &Ref{ID: live[i].ID, Title: live[i].Title}
+			}
+			return p
+		}
+	}
+	return placement{}
+}
+
 // queuedBehind is the summary of a queued run whose lane another run holds: the run in its way, the runs queued ahead of it (its place
 // in line) and, as far as their kinds can tell (Kind.Hold), when it starts: "Queued behind “LAN sweep of 10.20.0.0/16” and 2 runs
-// queued before it (3rd in line); it starts in about 25 minutes".
-func (m *Manager) queuedBehind(ctx context.Context, r Run) string {
-	head := "Queued behind " + quote(r.BlockedBy.Title)
-	ahead := m.queuedAhead(ctx, r)
+// queued before it (3rd in line); it starts in about 25 minutes". known says the time is the box's own count, not a bound.
+func (m *Manager) queuedBehind(ctx context.Context, r, blocker Run, live, ahead []Run) (text string, wait time.Duration, known bool) {
+	head := "Queued behind " + quote(blocker.Title)
 	if l, ok := m.lane(r.Lane); ok && l.PersonSlot && r.Priority == Person {
-		return m.queuedForTwo(ctx, r, head, ahead)
+		return m.queuedForTwo(ctx, head, ahead, live)
 	}
-	var wait time.Duration
 	unknown := 0
-	if d, ok := m.holdOf(ctx, r.BlockedBy.ID, nil); ok {
+	if d, ok := m.holdOf(ctx, &blocker); ok {
 		wait += d
 	} else {
 		unknown++
 	}
 	for i := range ahead {
-		if d, ok := m.holdOf(ctx, "", &ahead[i]); ok {
+		if d, ok := m.holdOf(ctx, &ahead[i]); ok {
 			wait += d
 		} else {
 			unknown++
@@ -100,12 +143,12 @@ func (m *Manager) queuedBehind(ctx context.Context, r Run) string {
 	}
 	if len(ahead) == 0 {
 		if unknown == 0 {
-			return head + "; it starts in " + about(wait)
+			return head + "; it starts in " + about(wait), wait, true
 		}
-		if left := m.blockerLeft(ctx, r.BlockedBy.ID); left != "" { // its kind tells its time left in words only
-			return head + ", which has " + left + "; it starts when that run ends"
+		if left := m.blockerLeft(ctx, blocker.ID); left != "" { // its kind tells its time left in words only
+			return head + ", which has " + left + "; it starts when that run ends", 0, false
 		}
-		return head + "; it starts when that run ends"
+		return head + "; it starts when that run ends", 0, false
 	}
 	runs := "1 run"
 	if len(ahead) > 1 {
@@ -114,34 +157,34 @@ func (m *Manager) queuedBehind(ctx context.Context, r Run) string {
 	head += " and " + runs + " queued before it (" + ordinal(len(ahead)+1) + " in line)"
 	switch {
 	case unknown == 0:
-		return head + "; it starts in " + about(wait)
+		return head + "; it starts in " + about(wait), wait, true
 	case unknown < len(ahead)+1 && wait >= time.Minute:
-		return head + "; it starts in more than " + durationWords(wait, math.Floor)
+		return head + "; it starts in more than " + durationWords(wait, math.Floor), 0, false
 	}
-	return head + "; it starts when they end"
+	return head + "; it starts when they end", 0, false
 }
 
 // queuedForTwo is queuedBehind for a person's run in a lane with a person slot: both slots serve it and every run ahead of it (all a
-// person's too), so the line moves as two queues. Each run ahead takes the slot that is free first, and r starts when the first slot
-// is free after them: "Queued behind “Check of printer” and 2 runs queued before it (3rd in line); it starts in about 9 minutes". When
-// a run in the way cannot tell how long it holds its slot, the line says what it knows: a time it starts within when only the other
-// slot's holder cannot tell (one slot alone would serve the line in that time), else when they end.
-func (m *Manager) queuedForTwo(ctx context.Context, r Run, head string, ahead []Run) string {
+// person's too), so the line moves as two queues. Each run ahead takes the slot that is free first, and the run starts when the first
+// slot is free after them: "Queued behind “Check of printer” and 2 runs queued before it (3rd in line); it starts in about 9 minutes".
+// When a run in the way cannot tell how long it holds its slot, the line says what it knows: a time it starts within when only the
+// other slot's holder cannot tell (one slot alone would serve the line in that time), else when they end.
+func (m *Manager) queuedForTwo(ctx context.Context, head string, ahead, live []Run) (text string, wait time.Duration, known bool) {
 	var free [2]time.Duration
-	known := [2]bool{true, true} // a slot no run holds is free now
-	for _, l := range m.liveIn(ctx, r.Lane, r.ID) {
+	tells := [2]bool{true, true} // a slot no run holds is free now
+	for _, l := range live {
 		i := 0
 		if l.Slot != nil && *l.Slot == 1 {
 			i = 1
 		}
-		free[i], known[i] = m.holdOf(ctx, "", &l)
+		free[i], tells[i] = m.holdOf(ctx, &l)
 	}
 	unknownAhead := false
 	for i := range ahead {
-		d, ok := m.holdOf(ctx, "", &ahead[i])
+		d, ok := m.holdOf(ctx, &ahead[i])
 		unknownAhead = unknownAhead || !ok
 		j := 0 // the slot that is free first takes it; one that cannot tell is free last
-		if !known[0] || known[1] && free[1] < free[0] {
+		if !tells[0] || tells[1] && free[1] < free[0] {
 			j = 1
 		}
 		free[j] += d
@@ -154,19 +197,20 @@ func (m *Manager) queuedForTwo(ctx context.Context, r Run, head string, ahead []
 		head += " and " + runs + " queued before it (" + ordinal(len(ahead)+1) + " in line)"
 	}
 	switch {
-	case unknownAhead || !known[0] && !known[1]:
+	case unknownAhead || !tells[0] && !tells[1]:
 		if len(ahead) == 0 {
-			return head + "; it starts when one of the runs in its way ends"
+			return head + "; it starts when one of the runs in its way ends", 0, false
 		}
-		return head + "; it starts when they end"
-	case !known[0] || !known[1]: // one slot that tells is enough to bound it
+		return head + "; it starts when they end", 0, false
+	case !tells[0] || !tells[1]: // one slot that tells is enough to bound it
 		at := free[0]
-		if !known[0] {
+		if !tells[0] {
 			at = free[1]
 		}
-		return head + "; it starts within " + about(at)
+		return head + "; it starts within " + about(at), 0, false
 	}
-	return head + "; it starts in " + about(min(free[0], free[1]))
+	d := min(free[0], free[1])
+	return head + "; it starts in " + about(d), d, true
 }
 
 // liveIn are the runs that hold a slot of lane now (running or stopping), but except.
@@ -195,9 +239,13 @@ func (m *Manager) liveIn(ctx context.Context, lane, except string) []Run {
 // oldest queued first), leaving out those that wait for their module to be turned on or whose kind this process does not know. Read without their
 // own summaries.
 func (m *Manager) queuedAhead(ctx context.Context, r Run) []Run {
-	rows, err := m.cfg.DB.Reader().QueryContext(ctx, `SELECT `+runCols+` FROM core_run r WHERE r.status = 'queued' AND r.lane = ?1 AND r.id <> ?2
+	query := `SELECT ` + runCols + ` FROM core_run r WHERE r.status = 'queued' AND r.lane = ?1 AND r.id <> ?2
 		AND (r.priority < ?5 OR (r.priority = ?5 AND (r.queued_at < ?3 OR (r.queued_at = ?3 AND r.rowid < (SELECT rowid FROM core_run WHERE id = ?2)))))
-		ORDER BY r.priority, r.queued_at, r.rowid LIMIT ?4`, r.Lane, r.ID, r.QueuedAt, MaxPage, int(r.Priority))
+		ORDER BY r.priority, r.queued_at, r.rowid LIMIT ?4`
+	if r.ID == "" { // a run that is not written (Forecast) stands last of its priority: every run of its priority or before is ahead
+		query = `SELECT ` + runCols + ` FROM core_run r WHERE r.status = 'queued' AND r.lane = ?1 AND r.id <> ?2 AND r.priority <= ?5 ORDER BY r.priority, r.queued_at, r.rowid LIMIT ?4`
+	}
+	rows, err := m.cfg.DB.Reader().QueryContext(ctx, query, r.Lane, r.ID, r.QueuedAt, MaxPage, int(r.Priority))
 	if err != nil {
 		return nil
 	}
@@ -219,15 +267,8 @@ func (m *Manager) queuedAhead(ctx context.Context, r Run) []Run {
 	return out
 }
 
-// holdOf is Kind.Hold of run a, or of run id read now when a is nil; ok is false when its kind gives none or it cannot be read.
-func (m *Manager) holdOf(ctx context.Context, id string, a *Run) (time.Duration, bool) {
-	if a == nil {
-		r, err := m.scanBare(m.cfg.DB.Reader().QueryRowContext(ctx, `SELECT `+runCols+` FROM core_run r WHERE r.id = ?`, id))
-		if err != nil {
-			return 0, false
-		}
-		a = &r
-	}
+// holdOf is Kind.Hold of run a; ok is false when its kind gives none.
+func (m *Manager) holdOf(ctx context.Context, a *Run) (time.Duration, bool) {
 	k, ok := m.kind(a.Module, a.Kind)
 	if !ok || k.Hold == nil {
 		return 0, false

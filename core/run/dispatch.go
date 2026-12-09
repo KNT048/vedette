@@ -289,10 +289,7 @@ func (m *Manager) dispatch(ctx context.Context) error {
 		}
 		if l.spec.Admit != nil {
 			if a := m.admit(ctx, l.spec, q, l.live); !a.OK {
-				why[q.ID] = clip(a.Why, 200)
-				if why[q.ID] == "" {
-					why[q.ID] = lineAdmitDefault
-				}
+				why[q.ID] = admitWhy(a)
 				l.inTheWay(q, k, giveWay)
 				continue
 			}

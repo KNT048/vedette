@@ -859,25 +859,32 @@ func (r discoveryRunner) Run(ctx context.Context, actor string, targets []string
 		}
 		return record(tx, c)
 	})
+	if err == nil {
+		return manualJob(m), nil
+	}
+	return core.RunningJob{}, discoveryErr(err)
+}
+
+// discoveryErr is the refusal of core (core.RunError turns it into the answer) that a refusal of sensor-active's StartManual, or of its
+// forecast, stands for; any other error is returned as it is. Both the press and GET /runs/forecast map through it.
+func discoveryErr(err error) error {
 	var te *sensoractive.TargetError
 	var soon *sensoractive.TooSoonError
 	switch {
-	case err == nil:
-		return manualJob(m), nil
 	case errors.As(err, &te):
-		return core.RunningJob{}, &core.RunRefusal{Target: te.Target, Code: te.Reason, Detail: te.Detail}
+		return &core.RunRefusal{Target: te.Target, Code: te.Reason, Detail: te.Detail}
 	case errors.As(err, &soon):
-		return core.RunningJob{}, &core.RunTooSoon{RetryAfter: soon.RetryAfter}
+		return &core.RunTooSoon{RetryAfter: soon.RetryAfter}
 	case errors.Is(err, sensoractive.ErrStopped):
-		return core.RunningJob{}, core.ErrDiscoveryModuleOff // the module was turned off while the run was checked
+		return core.ErrDiscoveryModuleOff // the module was turned off while the run was checked
 	case errors.Is(err, sensoractive.ErrScanningOff):
-		return core.RunningJob{}, core.ErrDiscoveryOff
+		return core.ErrDiscoveryOff
 	case errors.Is(err, sensoractive.ErrScopeNotConfirmed), errors.Is(err, sensoractive.ErrNoRanges):
-		return core.RunningJob{}, core.ErrScopeNotConfirmed
+		return core.ErrScopeNotConfirmed
 	case errors.Is(err, sensoractive.ErrUnavailable):
-		return core.RunningJob{}, core.ErrNmapUnavailable
+		return core.ErrNmapUnavailable
 	case errors.Is(err, sensoractive.ErrSlotBusy):
-		return core.RunningJob{}, core.ErrNmapBusy
+		return core.ErrNmapBusy
 	}
-	return core.RunningJob{}, err
+	return err
 }

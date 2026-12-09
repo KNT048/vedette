@@ -947,32 +947,15 @@ type snmpTarget struct {
 // the window. It answers what the device said, recorded on the device, or a plain reason; one audit row says who checked which
 // device. 409 not_set_up, and secret_lost when its saved secret this box cannot open: nothing is sent.
 func (s *Service) CheckSNMP(ctx context.Context, actor, id string) (SNMPCheckResult, error) {
-	if s.secrets == nil {
-		return SNMPCheckResult{}, snmpOff()
-	}
-	a, err := s.inv.Asset(ctx, id)
-	if errors.Is(err, ErrNotFound) {
-		return SNMPCheckResult{}, apierr.New(404, "not_found", "There is no device with this id.")
-	}
+	a, row, err := s.snmpCheckTarget(ctx, id)
 	if err != nil {
 		return SNMPCheckResult{}, err
 	}
-	row, err := s.snmpRow(ctx, s.db.Reader(), id)
+	res, err := s.checkSNMP(ctx, actor, label(a), row)
 	if err != nil {
 		return SNMPCheckResult{}, err
 	}
-	if row == nil {
-		return SNMPCheckResult{}, apierr.New(409, SNMPNotSetUp, "SNMP is not set up for this device: set it up first.")
-	}
-	// Only a lost secret is refused here; any other failure to open one is reported where the job is built, as before.
-	if lost, _ := s.snmpLost(ctx, s.db.Reader(), *row); lost {
-		return SNMPCheckResult{}, snmpSecretLost()
-	}
-	res, err := s.checkSNMP(ctx, actor, label(a), *row)
-	if err != nil {
-		return SNMPCheckResult{}, err
-	}
-	res.Message = snmpMessage(res.Reason, deviceName(a), a.IP, *row, res.Message)
+	res.Message = snmpMessage(res.Reason, deviceName(a), a.IP, row, res.Message)
 	res.OK = res.Reason == SNMPOK
 	wctx := store.Detach(ctx) // the check happened: its audit row is written even when the caller has gone
 	werr := s.db.Write(wctx, func(tx *sql.Tx) error {
@@ -985,32 +968,79 @@ func (s *Service) CheckSNMP(ctx context.Context, actor, id string) (SNMPCheckRes
 	return res, err
 }
 
-func (s *Service) checkSNMP(ctx context.Context, actor, lbl string, row snmpRow) (SNMPCheckResult, error) {
+// snmpCheckTarget is the device of a Check now and its SNMP settings, or the refusal that needs no look at the scan settings: SNMP not in
+// this build, no such device (404 not_found), SNMP not set up for it (409 not_set_up), its saved secret lost (409 secret_lost). Only a
+// lost secret is refused here; any other failure to open one is reported where the job is built. It writes nothing.
+func (s *Service) snmpCheckTarget(ctx context.Context, id string) (Asset, snmpRow, error) {
+	if s.secrets == nil {
+		return Asset{}, snmpRow{}, snmpOff()
+	}
+	a, err := s.inv.Asset(ctx, id)
+	if errors.Is(err, ErrNotFound) {
+		return Asset{}, snmpRow{}, apierr.New(404, "not_found", "There is no device with this id.")
+	}
+	if err != nil {
+		return Asset{}, snmpRow{}, err
+	}
+	row, err := s.snmpRow(ctx, s.db.Reader(), id)
+	if err != nil {
+		return Asset{}, snmpRow{}, err
+	}
+	if row == nil {
+		return Asset{}, snmpRow{}, apierr.New(409, SNMPNotSetUp, "SNMP is not set up for this device: set it up first.")
+	}
+	if lost, _ := s.snmpLost(ctx, s.db.Reader(), *row); lost {
+		return Asset{}, snmpRow{}, snmpSecretLost()
+	}
+	return a, *row, nil
+}
+
+// snmpRefusal is the refusal of a Check now of the device of row that is answered as a result (not an error), or a zero Reason when
+// nothing refuses it: the inventory's policy and the scan settings (why is the policy's own word, for the caller that reports a blocked
+// scan), and the SNMP reader being ready. It writes and sends nothing.
+func (s *Service) snmpRefusal(ctx context.Context, row snmpRow) (res SNMPCheckResult, why string, err error) {
 	box, err := s.inv.BoxIPs(ctx)
 	if err != nil {
-		return SNMPCheckResult{}, err
+		return SNMPCheckResult{}, "", err
 	}
 	st, err := s.inv.Settings(ctx)
 	if err != nil {
-		return SNMPCheckResult{}, err
+		return SNMPCheckResult{}, "", err
 	}
-	var res SNMPCheckResult
-	why, err := s.snmpAllowed(ctx, row, box, newScope(st))
+	why, err = s.snmpAllowed(ctx, row, box, newScope(st))
 	switch {
 	case errors.Is(err, ErrNotFound):
-		return SNMPCheckResult{}, apierr.New(404, "not_found", "There is no device with this id.")
+		return SNMPCheckResult{}, "", apierr.New(404, "not_found", "There is no device with this id.")
 	case err != nil:
-		return SNMPCheckResult{}, err
+		return SNMPCheckResult{}, "", err
 	case why != "":
-		s.blocked(ctx, row.AssetID, why)
 		res.Reason = why
 		if !slices.Contains(snmpRefusals, why) { // a refusal of the inventory this list does not know yet: say it in words
 			res.Reason, res.Message = SNMPUnavailable, "the inventory's scan policy refuses this device ("+why+")"
 		}
-		return res, nil
+		return res, why, nil
 	}
 	if ready, msg := s.SNMPStatus(); !ready {
 		res.Reason, res.Message = SNMPUnavailable, msg
+	}
+	return res, "", nil
+}
+
+// snmpCheckSpec is the run of a person's Check now of the SNMP of device id.
+func snmpCheckSpec(actor, lbl, id string) run.Spec {
+	return run.Spec{Kind: RunSNMP, Title: "SNMP read of " + lbl, Trigger: run.Manual, RequestedBy: actor,
+		Subject: &run.Subject{Kind: "device", ID: id, Label: lbl}, Steps: []run.StepPlan{{Name: lbl, Total: 1}}}
+}
+
+func (s *Service) checkSNMP(ctx context.Context, actor, lbl string, row snmpRow) (SNMPCheckResult, error) {
+	res, why, err := s.snmpRefusal(ctx, row)
+	if err != nil {
+		return SNMPCheckResult{}, err
+	}
+	if why != "" {
+		s.blocked(ctx, row.AssetID, why)
+	}
+	if res.Reason != "" {
 		return res, nil
 	}
 	got := make(chan []sensorlink.SNMPAnswer, 1) // the work hands its answers over: the caller may stop waiting before the work ends
@@ -1030,8 +1060,7 @@ func (s *Service) checkSNMP(ctx context.Context, actor, lbl string, row snmpRow)
 		}
 		return run.Result{}
 	}
-	err = s.doWork(ctx, run.Spec{Kind: RunSNMP, Title: "SNMP read of " + lbl, Trigger: run.Manual, RequestedBy: actor,
-		Subject: &run.Subject{Kind: "device", ID: row.AssetID, Label: lbl}, Steps: []run.StepPlan{{Name: lbl, Total: 1}}},
+	err = s.doWork(ctx, snmpCheckSpec(actor, lbl, row.AssetID),
 		func(ctx context.Context) error {
 			jobID, err := s.startJob(ctx, KindSNMP, snmpReasonTest, 1)
 			if err != nil {

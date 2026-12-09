@@ -56,6 +56,11 @@ Routes, detection and scans stop; tables stay. The scan module gets no external 
 - **notify** (`SendReportToChannel`): the email channel's own recipients; the message is not in the alert history.
 - **PRIVACY flow 5** and Settings › Privacy name the report mail; a change of what it carries changes both.
 
+## Modifying: the forecast of Scan now (`forecast.go`, `scanBlock`, `scanQueueable`, `scanRepeat`, `scanSpec`; INV-49)
+- **`startScan` and `ForecastScan` share their checks.** A refusal added to the gate, the safety block, the module switch or the repeat rules goes into `scanBlock`, `scanQueueable` or `scanRepeat` (read through a `querier`, never writing), not inline in `queueScan`. `scanSpec` is the run both create or place.
+- **An administrator's first scan** with no commitment is the confirmation itself (`confirmByScan`): the forecast does not record one and does not refuse it; anyone else's is refused with the press's `commitment_required`.
+- **A rate-limited press** is forecast as `too_soon` with `retry_after_s` (the rest of `ScanEvery`), its message the press's 429.
+
 ## Modifying: the module's events (core/events, the event log)
 
 - `Publisher` is `AddTx(ctx, tx, events.Event)`: `write` writes the events a change emits in its own transaction (`exposure.scan.written` has a durable reader), so an event over the event log's cap would roll the scan back: `ScanWrittenEvent` carries the counts and at most `MaxEventRows` slim rows per list (`OpenedPort`, `NewIssue`); raising it or adding a field with unbounded data is checked by `TestScanWrittenEventStaysSmallWithTheMostAScanCanOpen`; `cmd/vedette` `exposurePortsOpened` (the durable reader `response.ports`) writes the ports of a scan in one write with its `Claim`.

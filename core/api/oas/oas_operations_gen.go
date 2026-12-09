@@ -401,6 +401,7 @@ const (
 	ScanPutScansConfigOperation                              OperationName = "ScanPutScansConfig"
 	ScanningGetRunsOperation                                 OperationName = "ScanningGetRuns"
 	ScanningGetRunsEnginesOperation                          OperationName = "ScanningGetRunsEngines"
+	ScanningGetRunsForecastOperation                         OperationName = "ScanningGetRunsForecast"
 	ScanningGetRunsIDOperation                               OperationName = "ScanningGetRunsID"
 	ScanningGetScanningOperation                             OperationName = "ScanningGetScanning"
 	ScanningGetScanningHistoryOperation                      OperationName = "ScanningGetScanningHistory"

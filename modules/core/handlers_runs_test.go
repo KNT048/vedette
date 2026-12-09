@@ -3,10 +3,12 @@ package core_test
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"log/slog"
 	"net/http"
 	"testing"
 
+	"github.com/knt048/vedette/core/apierr"
 	"github.com/knt048/vedette/core/audit"
 	"github.com/knt048/vedette/core/modreg"
 	"github.com/knt048/vedette/core/run"
@@ -23,6 +25,12 @@ type runsComposite struct {
 
 // newRunsStack serves the runs routes over a real run manager that is not started, so the runs it holds stay queued.
 func newRunsStack(t *testing.T) (*stack, *run.Manager) {
+	t.Helper()
+	return newRunsStackFor(t, nil)
+}
+
+// newRunsStackFor is newRunsStack whose GET /runs/forecast asks the sources of forecasts, which get the manager to place the runs.
+func newRunsStackFor(t *testing.T, forecasts func(m *run.Manager) map[string]core.ForecastSource) (*stack, *run.Manager) {
 	t.Helper()
 	db := migrated(t)
 	log := slog.New(slog.DiscardHandler)
@@ -47,7 +55,11 @@ func newRunsStack(t *testing.T) (*stack, *run.Manager) {
 		}
 	}
 	s := &stack{t: t, db: db, reg: reg}
-	s.h, err = server.New(server.Config{API: runsComposite{Fallback: server.Fallback{Log: log}, RunHandlers: core.NewRunHandlers(m)}, Auth: &servertest.Auth{Users: servertest.StandardUsers()}, Modules: reg, Log: log})
+	handlers := core.NewRunHandlers(m)
+	if forecasts != nil {
+		handlers.WithForecasts(forecasts(m))
+	}
+	s.h, err = server.New(server.Config{API: runsComposite{Fallback: server.Fallback{Log: log}, RunHandlers: handlers}, Auth: &servertest.Auth{Users: servertest.StandardUsers()}, Modules: reg, Log: log})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -187,5 +199,93 @@ func TestRuns_EnginesAnswersTheQueueOfEachEngine(t *testing.T) {
 	}
 	if code, _ := s.call("GET", "/runs/engines", "", ""); code != http.StatusUnauthorized {
 		t.Errorf("GET /runs/engines without a session = %d, want 401", code)
+	}
+}
+
+// GET /runs/forecast: the role of each action is the role that may press it, subject_id is required where the action takes one, a refusal
+// of the press is a refused forecast with the code and the words the press answers with, any other error is the call's own, an action nobody
+// answers for is 501, and no forecast writes a run or an audit row.
+func TestRuns_Forecast(t *testing.T) {
+	t.Parallel()
+	s, m := newRunsStackFor(t, func(m *run.Manager) map[string]core.ForecastSource {
+		device := func(ctx context.Context, by, subject string) (run.Forecast, error) {
+			switch subject {
+			case "off":
+				return run.Forecast{}, apierr.New(http.StatusConflict, "module_off", "Active discovery (the sensor-active module) is off.")
+			case "soon":
+				return run.Forecast{}, apierr.New(http.StatusConflict, "too_soon", "The network was swept a moment ago.").With("retry_after", 240)
+			case "gone":
+				return run.Forecast{}, apierr.NotFound()
+			case "broken":
+				return run.Forecast{}, errors.New("the database is away")
+			case "invalid":
+				return run.Forecast{}, apierr.Invalid("not a device")
+			}
+			return m.Forecast(ctx, run.Spec{Module: "sensor-active", Kind: "device_check", Title: "Check of " + subject, Trigger: run.Manual, RequestedBy: by,
+				Subject: &run.Subject{Kind: "device", ID: subject, Label: subject}})
+		}
+		return map[string]core.ForecastSource{
+			core.ActionDeviceCheck: {Admin: true, Subject: core.SubjectRequired, Forecast: device},
+			core.ActionLANSweep: {Admin: true, Subject: core.SubjectNone, Forecast: func(ctx context.Context, by, _ string) (run.Forecast, error) {
+				return m.Forecast(ctx, run.Spec{Module: "sensor-active", Kind: "lan_sweep", Title: "LAN sweep of 192.0.2.0/24", Trigger: run.Manual, RequestedBy: by})
+			}},
+			core.ActionExternalScan: {Subject: core.SubjectRequired, Forecast: device},
+		}
+	})
+	if _, err := m.Create(t.Context(), run.Spec{Module: "sensor-active", Kind: "lan_sweep", Title: "LAN sweep of 198.51.100.0/24", Trigger: run.Schedule, RequestedBy: run.System}); err != nil {
+		t.Fatal(err)
+	}
+	writes := func() [2]int {
+		return [2]int{count(t, s.db, `SELECT count(*) FROM core_run`), count(t, s.db, `SELECT count(*) FROM core_audit`)}
+	}
+	before := writes()
+	errCode := func(body map[string]any) any { return body["error"].(map[string]any)["code"] }
+
+	if code, _ := s.call("GET", "/runs/forecast?action=device_check&subject_id=a-1", "viewer", ""); code != http.StatusForbidden {
+		t.Errorf("a viewer's forecast = %d, want 403", code)
+	}
+	if code, _ := s.call("GET", "/runs/forecast?action=device_check&subject_id=a-1", "operator", ""); code != http.StatusForbidden {
+		t.Errorf("an operator's forecast of an action only an administrator presses = %d, want 403", code)
+	}
+	if code, body := s.call("GET", "/runs/forecast?action=external_scan&subject_id=t-1", "operator", ""); code != http.StatusOK || body["starts"] != "now" || body["message"] != "" || body["reason"] != nil {
+		t.Errorf("an operator's forecast of an operator's action = %d %v", code, body)
+	}
+	if code, body := s.call("GET", "/runs/forecast?action=device_check", "admin", ""); code != http.StatusBadRequest || errCode(body) != "invalid" {
+		t.Errorf("no subject = %d %v, want 400 invalid", code, body)
+	}
+	if code, _ := s.call("GET", "/runs/forecast?action=nothing", "admin", ""); code != http.StatusBadRequest {
+		t.Errorf("an unknown action = %d, want 400", code)
+	}
+	if code, _ := s.call("GET", "/runs/forecast?action=vuln_check&subject_id=a-1", "admin", ""); code != http.StatusNotImplemented {
+		t.Errorf("an action nobody answers for = %d, want 501", code)
+	}
+	// a sweep a schedule queued holds slot 0 of the nmap lane; a person's sweep starts beside it in the people place
+	code, body := s.call("GET", "/runs/forecast?action=lan_sweep", "admin", "")
+	if code != http.StatusOK || body["starts"] != "now" {
+		t.Errorf("a person's sweep beside a scheduled one = %d %v, want now", code, body)
+	}
+	for _, c := range []struct {
+		subject, starts, reason string
+		retry                   any
+	}{
+		{"off", "refused", "module_off", nil},
+		{"soon", "refused", "too_soon", 240.0},
+	} {
+		code, body := s.call("GET", "/runs/forecast?action=device_check&subject_id="+c.subject, "admin", "")
+		if code != http.StatusOK || body["starts"] != c.starts || body["reason"] != c.reason || body["retry_after_s"] != c.retry || body["message"] == "" {
+			t.Errorf("%s: %d %v", c.subject, code, body)
+		}
+	}
+	if code, _ := s.call("GET", "/runs/forecast?action=device_check&subject_id=gone", "admin", ""); code != http.StatusNotFound {
+		t.Errorf("an error that is not a refusal keeps its status: %d, want 404", code)
+	}
+	if code, _ := s.call("GET", "/runs/forecast?action=device_check&subject_id=invalid", "admin", ""); code != http.StatusBadRequest {
+		t.Errorf("an invalid request: %d, want 400", code)
+	}
+	if code, _ := s.call("GET", "/runs/forecast?action=device_check&subject_id=broken", "admin", ""); code != http.StatusInternalServerError {
+		t.Errorf("a failure of the box: %d, want 500", code)
+	}
+	if writes() != before {
+		t.Errorf("runs and audit rows %v before, %v after the forecasts", before, writes())
 	}
 }

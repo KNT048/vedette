@@ -453,22 +453,22 @@ var (
 	rn452AllowedHeaders = map[string]string{
 		"PUT": "Content-Type",
 	}
-	rn517AllowedHeaders = map[string]string{
-		"POST": "Content-Type",
-	}
-	rn513AllowedHeaders = map[string]string{
-		"PATCH": "Content-Type",
-	}
-	rn523AllowedHeaders = map[string]string{
-		"PUT": "Content-Type",
-	}
 	rn518AllowedHeaders = map[string]string{
 		"POST": "Content-Type",
 	}
-	rn520AllowedHeaders = map[string]string{
+	rn514AllowedHeaders = map[string]string{
+		"PATCH": "Content-Type",
+	}
+	rn524AllowedHeaders = map[string]string{
+		"PUT": "Content-Type",
+	}
+	rn519AllowedHeaders = map[string]string{
 		"POST": "Content-Type",
 	}
-	rn522AllowedHeaders = map[string]string{
+	rn521AllowedHeaders = map[string]string{
+		"POST": "Content-Type",
+	}
+	rn523AllowedHeaders = map[string]string{
 		"POST": "Content-Type",
 	}
 	rn491AllowedHeaders = map[string]string{
@@ -11013,6 +11013,32 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 							}
 
 							elem = origElem
+						case 'f': // Prefix: "forecast"
+							origElem := elem
+							if l := len("forecast"); len(elem) >= l && elem[0:l] == "forecast" {
+								elem = elem[l:]
+							} else {
+								break
+							}
+
+							if len(elem) == 0 {
+								// Leaf node.
+								switch r.Method {
+								case "GET":
+									s.handleScanningGetRunsForecastRequest([0]string{}, elemIsEscaped, w, r)
+								default:
+									s.notAllowed(w, r, notAllowedParams{
+										allowedMethods: "GET",
+										allowedHeaders: nil,
+										acceptPost:     "",
+										acceptPatch:    "",
+									})
+								}
+
+								return
+							}
+
+							elem = origElem
 						}
 						// Param: "id"
 						// Match until "/"
@@ -11215,7 +11241,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 											default:
 												s.notAllowed(w, r, notAllowedParams{
 													allowedMethods: "POST",
-													allowedHeaders: rn517AllowedHeaders,
+													allowedHeaders: rn518AllowedHeaders,
 													acceptPost:     "application/json",
 													acceptPatch:    "",
 												})
@@ -11245,7 +11271,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 										default:
 											s.notAllowed(w, r, notAllowedParams{
 												allowedMethods: "PATCH",
-												allowedHeaders: rn513AllowedHeaders,
+												allowedHeaders: rn514AllowedHeaders,
 												acceptPost:     "",
 												acceptPatch:    "application/json",
 											})
@@ -11294,7 +11320,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 										default:
 											s.notAllowed(w, r, notAllowedParams{
 												allowedMethods: "PUT",
-												allowedHeaders: rn523AllowedHeaders,
+												allowedHeaders: rn524AllowedHeaders,
 												acceptPost:     "",
 												acceptPatch:    "",
 											})
@@ -11343,7 +11369,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 													default:
 														s.notAllowed(w, r, notAllowedParams{
 															allowedMethods: "POST",
-															allowedHeaders: rn518AllowedHeaders,
+															allowedHeaders: rn519AllowedHeaders,
 															acceptPost:     "application/json",
 															acceptPatch:    "",
 														})
@@ -11368,7 +11394,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 													default:
 														s.notAllowed(w, r, notAllowedParams{
 															allowedMethods: "POST",
-															allowedHeaders: rn520AllowedHeaders,
+															allowedHeaders: rn521AllowedHeaders,
 															acceptPost:     "application/json",
 															acceptPatch:    "",
 														})
@@ -11395,7 +11421,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 												default:
 													s.notAllowed(w, r, notAllowedParams{
 														allowedMethods: "POST",
-														allowedHeaders: rn522AllowedHeaders,
+														allowedHeaders: rn523AllowedHeaders,
 														acceptPost:     "application/json",
 														acceptPatch:    "",
 													})
@@ -22604,6 +22630,32 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 									r.operationID = "scanning_get_runs_engines"
 									r.operationGroup = ""
 									r.pathPattern = "/runs/engines"
+									r.args = args
+									r.count = 0
+									return r, true
+								default:
+									return
+								}
+							}
+
+							elem = origElem
+						case 'f': // Prefix: "forecast"
+							origElem := elem
+							if l := len("forecast"); len(elem) >= l && elem[0:l] == "forecast" {
+								elem = elem[l:]
+							} else {
+								break
+							}
+
+							if len(elem) == 0 {
+								// Leaf node.
+								switch method {
+								case "GET":
+									r.name = ScanningGetRunsForecastOperation
+									r.summary = "What pressing a \"… now\" button would do right now, before the person presses it: the work starts at once, or it is queued behind a run (which, how many are before it, why and about how long), or the box would refuse it (the reason and the sentence the press answers with, so the button is disabled). The box computes it with the rules the press itself uses (priority, the people place, the engine's own admission, the safety rules) and words it with the same function that writes the queued run's summary, so message is exactly what the press then answers. It changes nothing: no run, no audit row, no consent. subject_id is required for device_check, snmp_read, external_scan and vuln_check (400 invalid without it) and left out for lan_sweep. The role is the one that may press the action: lan_sweep, device_check and snmp_read an administrator (403 forbidden for an operator), external_scan and vuln_check an operator. 404 not_found for an snmp_read of a device that does not exist"
+									r.operationID = "scanning_get_runs_forecast"
+									r.operationGroup = ""
+									r.pathPattern = "/runs/forecast"
 									r.args = args
 									r.count = 0
 									return r, true

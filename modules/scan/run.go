@@ -144,25 +144,35 @@ func (s *Service) scannerReady(ctx context.Context) bool { return s.cfg.Pack != 
 // it is audited with the person and the ids. A check that is queued or running already is no refusal: this one is queued after it
 // (the scan lane runs one at a time) and starts when it ends.
 func (s *Service) StartRun(ctx context.Context, user string, ids []string) (RunView, error) {
+	sp, err := s.planRun(ctx, user, ids)
+	if err != nil {
+		return RunView{}, err
+	}
+	return s.start(ctx, sp)
+}
+
+// planRun is every refusal of a person's Scan now, read before anything is written (StartRun, ForecastRun), and the run it starts:
+// the commitment, 1..200 known targets that can be picked (INV-1..INV-3), the scanner ready, and at least one check that applies.
+func (s *Service) planRun(ctx context.Context, user string, ids []string) (runSpec, error) {
 	sc, err := s.cfg.Inventory.Scope(ctx)
 	if err != nil {
-		return RunView{}, fmt.Errorf("scan: reading the scope: %w", err)
+		return runSpec{}, fmt.Errorf("scan: reading the scope: %w", err)
 	}
 	if sc.ConfirmedAt == "" {
-		return RunView{}, errCommitment
+		return runSpec{}, errCommitment
 	}
 	if len(ids) == 0 {
-		return RunView{}, errNoTargets
+		return runSpec{}, errNoTargets
 	}
 	if len(ids) > MaxRunTargets {
-		return RunView{}, errTooMany
+		return runSpec{}, errTooMany
 	}
 	if s.cfg.Runs == nil {
-		return RunView{}, errors.New("scan: no run manager is wired")
+		return runSpec{}, errors.New("scan: no run manager is wired")
 	}
 	all, err := s.Targets(ctx) // one batch policy read for every device
 	if err != nil {
-		return RunView{}, err
+		return runSpec{}, err
 	}
 	byID := make(map[string]TargetView, len(all))
 	for _, t := range all {
@@ -176,10 +186,10 @@ func (s *Service) StartRun(ctx context.Context, user string, ids []string) (RunV
 		}
 		t, ok := byID[id]
 		if !ok {
-			return RunView{}, unknownTarget(id)
+			return runSpec{}, unknownTarget(id)
 		}
 		if !t.Selectable {
-			return RunView{}, refusal(t)
+			return runSpec{}, refusal(t)
 		}
 		if !t.checks().any() { // nothing a check could confirm, rule out or check again: not part of the run
 			nothing = append(nothing, id)
@@ -194,16 +204,28 @@ func (s *Service) StartRun(ctx context.Context, user string, ids []string) (RunV
 		}
 	}
 	if !s.scannerReady(ctx) {
-		return RunView{}, ErrScannerUnavailable
+		return runSpec{}, ErrScannerUnavailable
 	}
 	if len(chosen) == 0 {
 		labels := make([]string, len(nothing))
 		for i, id := range nothing {
 			labels[i] = byID[id].Label
 		}
-		return RunView{}, errNothingToCheck(labels)
+		return runSpec{}, errNothingToCheck(labels)
 	}
-	return s.start(ctx, runSpec{trigger: "manual", user: user, ids: chosen, picked: picked, first: first})
+	return runSpec{trigger: "manual", user: user, ids: chosen, picked: picked, first: first}, nil
+}
+
+// ForecastRun says what a person's Scan now of ids would do for user: the refusals StartRun makes (the same errors), else where the check
+// would stand in the scan lane: it is queued behind a check that holds the lane, never refused for it. Nothing is written: no run, no audit
+// row, no consent.
+func (s *Service) ForecastRun(ctx context.Context, user string, ids []string) (run.Forecast, error) {
+	sp, err := s.planRun(ctx, user, ids)
+	if err != nil {
+		return run.Forecast{}, err
+	}
+	spec := s.runSpecOf(ctx, sp)
+	return s.cfg.Runs.Forecast(ctx, spec)
 }
 
 // runSpec is what a run is started with.
@@ -280,9 +302,9 @@ func (s *Service) start(ctx context.Context, sp runSpec) (RunView, error) {
 	return s.Run(ctx, id)
 }
 
-// startTx writes the run with its steps and audit rows inside tx and keeps what it was started with for the moment core/run
-// begins it, which is after the commit. The schedule of the checks starts its runs this way, inside its own transaction.
-func (s *Service) startTx(ctx context.Context, tx *sql.Tx, sp runSpec) (string, error) {
+// runSpecOf is the run sp starts: its title, the step per device named by the device's label, and its subject when it is about one
+// device.
+func (s *Service) runSpecOf(ctx context.Context, sp runSpec) run.Spec {
 	devs, _ := s.devicesByID(ctx) // for the names of the steps; a failed read names them by id
 	labels := make([]string, len(sp.ids))
 	steps := make([]run.StepPlan, len(sp.ids))
@@ -300,6 +322,13 @@ func (s *Service) startTx(ctx context.Context, tx *sql.Tx, sp runSpec) (string, 
 	if len(sp.ids) == 1 {
 		spec.Subject = &run.Subject{Kind: "device", ID: sp.ids[0], Label: labels[0]}
 	}
+	return spec
+}
+
+// startTx writes the run with its steps and audit rows inside tx and keeps what it was started with for the moment core/run
+// begins it, which is after the commit. The schedule of the checks starts its runs this way, inside its own transaction.
+func (s *Service) startTx(ctx context.Context, tx *sql.Tx, sp runSpec) (string, error) {
+	spec := s.runSpecOf(ctx, sp)
 	if sp.trigger != "manual" { // a schedule or a KEV rescan holds its due time instead of queueing behind a check; a person's is queued
 		if busy, err := s.activeRun(ctx, tx); err != nil {
 			return "", err

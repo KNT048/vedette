@@ -54298,6 +54298,161 @@ func (s *Server) handleScanningGetRunsEnginesRequest(args [0]string, argsEscaped
 	}
 }
 
+// handleScanningGetRunsForecastRequest handles scanning_get_runs_forecast operation.
+//
+// What pressing a "… now" button would do right now, before the person presses it: the work starts
+// at once, or it is queued behind a run (which, how many are before it, why and about how long), or
+// the box would refuse it (the reason and the sentence the press answers with, so the button is
+// disabled). The box computes it with the rules the press itself uses (priority, the people place, the
+// engine's own admission, the safety rules) and words it with the same function that writes the queued
+// run's summary, so message is exactly what the press then answers. It changes nothing: no run, no
+// audit row, no consent. subject_id is required for device_check, snmp_read, external_scan and
+// vuln_check (400 invalid without it) and left out for lan_sweep. The role is the one that may press
+// the action: lan_sweep, device_check and snmp_read an administrator (403 forbidden for an operator),
+// external_scan and vuln_check an operator. 404 not_found for an snmp_read of a device that does not
+// exist.
+//
+// GET /runs/forecast
+func (s *Server) handleScanningGetRunsForecastRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: ScanningGetRunsForecastOperation,
+			ID:   "scanning_get_runs_forecast",
+		}
+	)
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			sctx, ok, err := s.securitySession(ctx, ScanningGetRunsForecastOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "Session",
+					Err:              err,
+				}
+				if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w); encodeErr != nil {
+					defer recordError("Security:Session", err)
+				}
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			err = &ogenerrors.SecurityError{
+				OperationContext: opErrContext,
+				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
+			}
+			if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w); encodeErr != nil {
+				defer recordError("Security", err)
+			}
+			return
+		}
+	}
+	params, err := decodeScanningGetRunsForecastParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response *ScanningGetRunsForecastOK
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    ScanningGetRunsForecastOperation,
+			OperationSummary: "What pressing a \"… now\" button would do right now, before the person presses it: the work starts at once, or it is queued behind a run (which, how many are before it, why and about how long), or the box would refuse it (the reason and the sentence the press answers with, so the button is disabled). The box computes it with the rules the press itself uses (priority, the people place, the engine's own admission, the safety rules) and words it with the same function that writes the queued run's summary, so message is exactly what the press then answers. It changes nothing: no run, no audit row, no consent. subject_id is required for device_check, snmp_read, external_scan and vuln_check (400 invalid without it) and left out for lan_sweep. The role is the one that may press the action: lan_sweep, device_check and snmp_read an administrator (403 forbidden for an operator), external_scan and vuln_check an operator. 404 not_found for an snmp_read of a device that does not exist",
+			OperationID:      "scanning_get_runs_forecast",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "action",
+					In:   "query",
+				}: params.Action,
+				{
+					Name: "subject_id",
+					In:   "query",
+				}: params.SubjectID,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = ScanningGetRunsForecastParams
+			Response = *ScanningGetRunsForecastOK
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackScanningGetRunsForecastParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.ScanningGetRunsForecast(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.ScanningGetRunsForecast(ctx, params)
+	}
+	if err != nil {
+		if errRes, ok := errors.Into[*ErrorStatusCode](err); ok {
+			if err := encodeErrorResponse(errRes, w); err != nil {
+				defer recordError("Internal", err)
+			}
+			return
+		}
+		if errors.Is(err, ht.ErrNotImplemented) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+		if err := encodeErrorResponse(s.h.NewError(ctx, err), w); err != nil {
+			defer recordError("Internal", err)
+		}
+		return
+	}
+
+	if err := encodeScanningGetRunsForecastResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleScanningGetRunsIDRequest handles scanning_get_runs_id operation.
 //
 // One run: who or what started it and what it is about, its state with the reason when it waits or

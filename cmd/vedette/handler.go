@@ -72,7 +72,7 @@ func newHandler(ctx context.Context, d deps) handler {
 		Fallback:         server.Fallback{Log: d.Log},
 		ModuleHandlers:   core.NewModuleHandlers(d.DB, d.Reg),
 		ScanningHandlers: scanningHandlers(d), // #850: Settings › Scanning; its ports find the module services when asked
-		RunHandlers:      core.NewRunHandlers(d.Runs),
+		RunHandlers:      core.NewRunHandlers(d.Runs).WithForecasts(runForecasts(d)),
 		ScheduleHandlers: core.NewScheduleHandlers(d.Schedules),
 		APIHandlers:      d.Core,
 		OIDCHandlers:     authoidc.NewHandlers(d.OIDC),

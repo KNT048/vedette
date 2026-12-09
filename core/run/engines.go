@@ -144,7 +144,7 @@ func (m *Manager) Engines(ctx context.Context) ([]Engine, error) {
 				continue
 			}
 			some = true
-			if d, ok := m.holdOf(ctx, "", &r); ok {
+			if d, ok := m.holdOf(ctx, &r); ok {
 				left += d
 			} else {
 				known = false

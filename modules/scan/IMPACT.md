@@ -27,6 +27,10 @@
 - `scan.Inventory.VulnScanPolicies` is `inventory.VulnScanPolicies` through the `cmd/vedette` adapter (batched by `inventory.MaxPolicyBatch`); changing the rule in `inventory.decideVuln` changes both paths (single device and batch) together. Adding/removing a `ScanTarget` field → `contract.ts` + `api/openapi.json` + ogen.
 - `ScanTarget.box`: `scan.Device.Box` from inventory's `is_box` (`cmd/vedette/scan.go`); `DeviceActions.tsx` and `VulnChecksButton.tsx` read it (and `pick_only`) so it is not pre-ticked; changing it means updating `contract.ts` + `api/openapi.json` + ogen at the same time.
 
+## Modifying: `planRun`, `ForecastRun`, `runSpecOf` (the forecast of Scan now; INV-49)
+- **`StartRun` and `ForecastRun` share `planRun`**: a refusal added to the start goes there, so the forecast shows it too. `runSpecOf` is the run (title, steps, subject) that `startTx` writes and the forecast places; changing a title changes the queued line of the forecast with it.
+- A forecast writes no run, audit row or pick; `planRun` must stay read-only.
+
 ## Modifying: `scan.Identifier`, `IdentRow`, `ScanRun.identification` (INV-13)
 - **sensor-active** (`IdentifyDevice`, the `Why` codes), the `scanIdentify` adapter in `cmd/vedette/scan.go`; **SPA** (`LastChecks.tsx`, `DeviceActions.tsx`, `shared.tsx`), `contract.ts` `IdentReason`/`RunIdentRow`, the mock's `IDENT_NOTE`/`identOne` (the same text as `identNote`), `api/openapi.json` + ogen. Changing a reason or text: update all four places in the same commit.
 

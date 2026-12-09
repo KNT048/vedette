@@ -698,6 +698,10 @@ func clipRunes(s string, n int) string {
 	return s
 }
 
+// DiscoveryRefusal turns a refusal of DiscoveryRunner.Run (or of the forecast of the same press) into the API's answer, the one the press
+// gives.
+func DiscoveryRefusal(err error) error { return runError(err) }
+
 // runError turns a refusal of DiscoveryRunner.Run into the API's answer.
 func runError(err error) error {
 	var rr *RunRefusal

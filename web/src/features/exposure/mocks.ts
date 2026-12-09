@@ -851,6 +851,28 @@ export const handlers = [
 // Shared inside the mock layer: the scan module only scans external targets that are verified (IPs: seen by the box within 30 days).
 // Reading the targets also runs the automatic check when it is due, as the box's job would have by now, so the scan page of a clean install lists the IPs the box found.
 /** The tree and its rows, for tests that set a node up (its terms, the addresses its last scans saw). */
+/**
+ * What a press of Scan now on target `id` meets, for GET /runs/forecast (scanning feature): null when there is no such target; else why the
+ * scan is refused (the same answers as POST /exposure/tree/:id/scan, in its order, for the person asking), the scan of the target that is
+ * queued or going, and the scan that holds the one lane (a scan runs one at a time on the box).
+ */
+export function externalScanState(id: string): null | { value: string; refusal: { status: number; code: string; message: string } | null; own: { id: string; title: string } | null; running: { id: string; title: string } | null } {
+  const n = nodeOf(id)
+  if (!n) return null
+  advanceRuns()
+  const v = nodeView(n)
+  let refusal: { status: number; code: string; message: string } | null = null
+  if (v.blocked === 'disabled') refusal = { status: 409, code: 'disabled', message: `${n.value} is turned off. Turn it on to scan it.` }
+  else if (v.blocked === 'proof') refusal = { status: 409, code: 'not_verified', message: `${n.value} has no ownership proof, so it cannot be scanned. Prove it first.` }
+  else if (v.blocked === 'no_commitment' && currentUser()?.role !== 'admin') {
+    refusal = { status: 400, code: 'commitment_required', message: `${n.value} has not been confirmed yet. An administrator must run the first scan: it records that your company owns ${n.value} and that the scan is authorized.` }
+  }
+  const scans = treeRows.get().scans
+  const own = scans.find((s) => s.target_id === n.id && LIVE.includes(s.status))
+  const held = scans.find((s) => s.status === 'running')
+  const titleOf = (targetId: string) => `External scan of ${nodeOf(targetId)?.value ?? targetId}`
+  return { value: n.value, refusal, own: own ? { id: own.run_id, title: titleOf(own.target_id) } : null, running: held ? { id: held.run_id, title: titleOf(held.target_id) } : null }
+}
 export const exposureTreeStore: Collection<StoredNode[]> = tree
 export const exposureTreeRowsStore: Collection<TreeRows> = treeRows
 export const exposureTargetsStore: Collection<StoredTarget[]> = { get: () => { autoDetectIfDue(); return targets.get() }, set: (v) => targets.set(v), update: (fn) => targets.update(fn) }

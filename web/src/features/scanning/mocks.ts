@@ -8,12 +8,12 @@ import { collection, newId, nowIso } from '@/mocks/db'
 import { assetsStore, installStore, isOn, modulesStore } from '@/mocks/stores'
 import type { ModuleId } from '@/lib/modules'
 import { mockDeviceProgress } from '@/lib/progress'
-import { BOX_ID, inventorySettingsStore, SAFETY_CHANGED, safetyVersion, snmpStore } from '@/features/inventory/mocks'
+import { BOX_ID, inventorySettingsStore, SAFETY_CHANGED, safetyVersion, snmpCheckGate, snmpReasonWords, snmpStore } from '@/features/inventory/mocks'
 import { cidrRange, isPrivateCidr, LOCAL_RANGE_NAMES, normalizeRange, overlapping } from '@/features/inventory/validate'
-import { exposureMockRun, greenboneMock } from '@/features/exposure/mocks'
+import { exposureMockRun, externalScanState, greenboneMock } from '@/features/exposure/mocks'
 import { exposureStepRuns, REASONS } from './runStepsMock'
-import { lastScanRun, liveScanRuns, runs as scanRunStore } from '@/features/scan/mocks'
-import type { DiscoveryRunInput, RunEngine, Engine, EngineId, EnginePatch, ExclusionAdd, HistoryRun, RangeAdd, Run as RunSchema, RunDetail, RunningJob, RunStatus, Scanning, SafetyInput } from './contract'
+import { lastScanRun, liveScanRuns, planManualRun, runs as scanRunStore } from '@/features/scan/mocks'
+import type { DiscoveryRunInput, ForecastAction, RunEngine, RunForecast, Engine, EngineId, EnginePatch, ExclusionAdd, HistoryRun, RangeAdd, Run as RunSchema, RunDetail, RunningJob, RunStatus, Scanning, SafetyInput } from './contract'
 
 type EngineT = z.infer<typeof Engine>
 type Id = z.infer<typeof EngineId>
@@ -57,7 +57,13 @@ const DEFS: Def[] = [
   { id: 'openvas', group: 'vuln', module: 'exposure', cost: { ram_mb: 4000, while: 'on', container: null } },
   { id: 'honeypot', group: 'traps', module: 'honeypot', preview: true, cost: { ram_mb: 256, while: 'on', container: null } },
 ]
+type StoredAsset = ReturnType<typeof assetsStore.get>[number]
 const NO_SWITCH: Id[] = ['nmap-versions', 'snmp', 'zap']
+
+/** The box's line of a run queued behind another with a time it starts: the discovery run's own message and the forecast say it with this one function. */
+const queuedBehindLine = (behind: string, startsMs: number, now: number) => `Queued behind “${behind}”; it starts in about ${Math.max(1, Math.ceil((startsMs - now) / 60000))} minutes`
+/** The same for a run whose kind cannot tell how long the run in its way takes (an external scan, a vulnerability check). */
+const queuedBehindUntilEnd = (behind: string) => `Queued behind “${behind}”; it starts when that run ends`
 
 /** The discovery runs a person started (POST …/nmap-discovery/run). */
 function discoveryRuns(): Run[] {
@@ -67,7 +73,7 @@ function discoveryRuns(): Run[] {
   return kept.map(({ ends_ms, starts_ms, behind, ...r }) => {
     if (starts_ms && behind && now < starts_ms) {
       const p = mockDeviceProgress(now, 0, now)
-      return { ...r, queued: true, progress: { ...p, message: `Queued behind “${behind}”; it starts in about ${Math.max(1, Math.ceil((starts_ms - now) / 60000))} minutes` } }
+      return { ...r, queued: true, progress: { ...p, message: queuedBehindLine(behind, starts_ms, now) } }
     }
     const started = starts_ms ?? Date.parse(r.started_at)
     return { ...r, queued: false, progress: mockDeviceProgress(started, (now - started) / (ends_ms - started), now) }
@@ -94,6 +100,31 @@ function nextOpening(days: number[], from: string): string | null {
     if (days.includes(wd) && d.getTime() > local.getTime()) return new Date(d.getTime() - OFFSET).toISOString()
   }
   return null
+}
+
+/**
+ * Every refusal of "Scan the LAN now" (no targets) or "Check this device now" (targets) that is read before anything is queued, in the box's
+ * order, or the devices to check. POST …/nmap-discovery/run and GET /runs/forecast both read it, as the box's StartManual and its forecast
+ * share manualGate. The scanner being busy is never a refusal (the run is queued); a second LAN sweep while one goes on is the one.
+ */
+function discoveryGate(targets: string[]): { error: { status: number; code: string; message: string; extra: Record<string, unknown> } } | { picked: StoredAsset[] } {
+  const err = (status: number, code: string, message: string, extra: Record<string, unknown> = {}) => ({ error: { status, code, message, extra } })
+  const st = inventorySettingsStore.get()
+  if (!isOn('sensor-active')) return err(409, 'module_off', 'Active discovery (module sensor-active) is off. An admin can turn it on in Settings, Scanning.')
+  if (!st.active.enabled) return err(409, 'engine_off', 'Network discovery is off. Turn it on in Settings, Scanning first.')
+  if (!st.scope_confirmed_at) return err(400, 'scope_not_confirmed', 'Tick the confirmation that these network ranges belong to your company and you are allowed to scan them. Vedette only scans within the confirmed scope.')
+  if (targets.length === 0 && discoveryRuns().some((r) => r.target_id === null && r.label.startsWith('LAN sweep'))) return err(409, 'busy', 'A LAN sweep is already going on: it is the answer. Follow it on the Runs tab.')
+  const assets = assetsStore.get()
+  const picked: StoredAsset[] = []
+  for (const t of targets) {
+    const a = assets.find((x) => x.id === t || x.ip === t)
+    if (!a) return err(400, 'unknown_device', `No device has the address or id ${t.slice(0, 40)}. Let discovery find it first, or add it under Devices.`, { target: t })
+    if (!a.ip || a.ip === '—') return err(400, 'not_scannable', `${a.hostname ?? a.id} has no IP address, so it cannot be checked.`, { target: t })
+    if (a.id === BOX_ID) return err(400, 'out_of_scope', 'The Vedette box itself is never part of a scan.', { target: t })
+    if (st.active.exclusions.includes(a.ip)) return err(400, 'out_of_scope', `${a.ip} is outside the confirmed scope or excluded.`, { target: t })
+    picked.push(a)
+  }
+  return { picked }
 }
 
 /** Queues a run a person asked for (behind the last one going, saying so) with its History rows; returns its id. */
@@ -378,6 +409,71 @@ export function enginesMock(): EngineRow[] {
   ]
 }
 
+type Forecast = z.infer<typeof RunForecast>
+const NOW_FORECAST: Forecast = { starts: 'now', reason: null, after_run: null, ahead: 0, wait_s: null, retry_after_s: null, message: '' }
+const refusedForecast = (reason: string, message: string, more: Partial<Forecast> = {}): Forecast => ({ ...NOW_FORECAST, starts: 'refused', reason, message, ...more })
+const FORECAST_ADMIN: Array<z.infer<typeof ForecastAction>> = ['device_check', 'lan_sweep', 'snmp_read']
+const needsSubject = { error: { status: 400, code: 'invalid', message: 'subject_id is needed for this action.' } } as const
+
+/**
+ * GET /runs/forecast: what a press of the action's button would do now, read from the same stores the presses read, with the words the press
+ * answers with (the discovery run's queued line, the queued run's summary), and nothing written. Either an error answer or the forecast.
+ */
+function forecastMock(action: z.infer<typeof ForecastAction>, subject: string | undefined): { error: { status: number; code: string; message: string } } | { forecast: Forecast } {
+  const done = (forecast: Forecast) => ({ forecast })
+  const now = Date.now()
+  switch (action) {
+    case 'device_check':
+    case 'lan_sweep': {
+      if (action === 'device_check' && !subject) return needsSubject
+      const gate = discoveryGate(action === 'device_check' ? [subject!] : [])
+      if ('error' in gate) return done(refusedForecast(gate.error.code, gate.error.message))
+      const going = runs.get().filter((r) => r.ends_ms > now)
+      const dev = gate.picked[0]
+      const same = dev ? going.find((r) => r.target_id === dev.id) : undefined
+      if (same) { // a device that already has a check keeps it: asking again shows it
+        const view = discoveryRuns().find((r) => r.id === same.id)
+        return done({ ...NOW_FORECAST, starts: 'after', reason: 'same_device', after_run: { id: same.id, title: same.label }, message: view?.progress?.message ?? 'Running' }) // a running check's own line, as GET /runs/{id} reads it
+      }
+      const last = going.at(-1)
+      if (!last) return done(NOW_FORECAST)
+      const begins = Math.max(now, last.ends_ms)
+      return done({ ...NOW_FORECAST, starts: 'after', reason: 'engine_full', after_run: { id: last.id, title: last.label },
+        ahead: going.filter((r) => r.starts_ms && r.starts_ms > now).length, wait_s: Math.ceil((begins - now) / 1000), message: queuedBehindLine(last.label, begins, now) })
+    }
+    case 'snmp_read': {
+      if (!subject) return needsSubject
+      if (!isOn('sensor-active')) return done(refusedForecast('module_off', 'Active discovery is off, so SNMP is not used. An admin can turn it on in Settings, Modules.'))
+      const gate = snmpCheckGate(subject)
+      if ('error' in gate) return gate.error.status === 404 ? gate : done(refusedForecast(gate.error.code, gate.error.message))
+      if (gate.blocked) return done(refusedForecast(gate.blocked === 'scanning_off' ? 'engine_off' : gate.blocked, snmpReasonWords(gate.blocked, gate.s, gate.a)))
+      const reads = runsStore.get().filter((r) => r.kind === 'snmp_read' && (r.status === 'running' || r.status === 'queued'))
+      const same = reads.find((r) => r.subject?.id === subject)
+      if (same) return done({ ...NOW_FORECAST, starts: 'after', reason: 'same_device', after_run: { id: same.id, title: same.title }, message: runDetail(same.id)?.summary ?? '' })
+      const holder = reads.find((r) => r.status === 'running')
+      return done(holder ? { ...NOW_FORECAST, starts: 'after', reason: 'engine_full', after_run: { id: holder.id, title: holder.title }, ahead: reads.length - 1, message: queuedBehindUntilEnd(holder.title) } : NOW_FORECAST)
+    }
+    case 'external_scan': {
+      if (!subject) return needsSubject
+      const st = externalScanState(subject)
+      if (!st) return { error: { status: 404, code: 'not_found', message: 'No such target. It may have been deleted.' } }
+      if (st.refusal) return done(refusedForecast(st.refusal.code, st.refusal.message))
+      if (st.own) return done(refusedForecast('busy', `A scan of ${st.value} is already queued or running.`, { after_run: st.own }))
+      return done(st.running ? { ...NOW_FORECAST, starts: 'after', reason: 'engine_full', after_run: st.running, message: queuedBehindUntilEnd(st.running.title) } : NOW_FORECAST)
+    }
+    case 'vuln_check': {
+      if (!subject) return needsSubject
+      const plan = planManualRun([subject])
+      if ('error' in plan) return done(refusedForecast(plan.error.code, plan.error.message))
+      const going = liveScanRuns()
+      const holder = going.find((r) => r.status !== 'queued')
+      if (!holder) return done(NOW_FORECAST)
+      const title = `Vulnerability checks of ${holder.total} device${holder.total === 1 ? '' : 's'}`
+      return done({ ...NOW_FORECAST, starts: 'after', reason: 'engine_full', after_run: { id: holder.id, title }, ahead: going.length - 1, message: queuedBehindUntilEnd(title) })
+    }
+  }
+}
+
 /** Every run GET /runs knows: the runs of runsStore, then the engines' own (an id held by both is runsStore's). */
 function allRunRows(): RunRow[] {
   const own = runsStore.get()
@@ -440,6 +536,19 @@ const runHandlers = [
     const denied = guard('viewer')
     if (denied) return denied
     return HttpResponse.json({ items: enginesMock() })
+  }),
+  http.get(`${API}/runs/forecast`, ({ request }) => { // before /runs/:id
+    const denied = guard('operator')
+    if (denied) return denied
+    const u = new URL(request.url)
+    const action = u.searchParams.get('action') as z.infer<typeof ForecastAction>
+    if (!['device_check', 'lan_sweep', 'external_scan', 'snmp_read', 'vuln_check'].includes(action)) return fail(400, 'invalid', 'action is one of device_check, lan_sweep, external_scan, snmp_read, vuln_check.')
+    if (FORECAST_ADMIN.includes(action)) { // the role that may press it
+      const d = guard('admin')
+      if (d) return d
+    }
+    const r = forecastMock(action, u.searchParams.get('subject_id') ?? undefined)
+    return 'error' in r ? fail(r.error.status, r.error.code, r.error.message) : HttpResponse.json(r.forecast)
   }),
   http.get(`${API}/runs/:id`, ({ params }) => {
     const denied = guard('viewer')
@@ -619,23 +728,9 @@ export const handlers = [
     const denied = guard('admin'); if (denied) return denied
     const b = await body<z.infer<typeof DiscoveryRunInput>>(request)
     const st = inventorySettingsStore.get()
-    if (!isOn('sensor-active')) return fail(409, 'module_off', 'Active discovery (module sensor-active) is off. An admin can turn it on in Settings, Scanning.')
-    if (!st.active.enabled) return fail(409, 'engine_off', 'Network discovery is off. Turn it on in Settings, Scanning first.')
-    if (!st.scope_confirmed_at) return fail(400, 'scope_not_confirmed', 'Tick the confirmation that these network ranges belong to your company and you are allowed to scan them. Vedette only scans within the confirmed scope.')
-    const targets = b.targets ?? []
-    const going = discoveryRuns()
-    // never refused because the scanner is busy (the box queues it); a second LAN sweep while one goes on is the one refusal
-    if (targets.length === 0 && going.some((r) => r.target_id === null && r.label.startsWith('LAN sweep'))) return fail(409, 'busy', 'A LAN sweep is already going on: it is the answer. Follow it on the Runs tab.')
-    const assets = assetsStore.get()
-    const picked: typeof assets = []
-    for (const t of targets) {
-      const a = assets.find((x) => x.id === t || x.ip === t)
-      if (!a) return fail(400, 'unknown_device', `No device has the address or id ${t.slice(0, 40)}. Let discovery find it first, or add it under Devices.`, { target: t })
-      if (!a.ip || a.ip === '—') return fail(400, 'not_scannable', `${a.hostname ?? a.id} has no IP address, so it cannot be checked.`, { target: t })
-      if (a.id === BOX_ID) return fail(400, 'out_of_scope', 'The Vedette box itself is never part of a scan.', { target: t })
-      if (st.active.exclusions.includes(a.ip)) return fail(400, 'out_of_scope', `${a.ip} is outside the confirmed scope or excluded.`, { target: t })
-      picked.push(a)
-    }
+    const gate = discoveryGate(b.targets ?? [])
+    if ('error' in gate) return fail(gate.error.status, gate.error.code, gate.error.message, gate.error.extra)
+    const { picked } = gate
     // asked again: the run it already has, nothing new
     const same = picked.length === 1 ? runs.get().find((r) => r.target_id === picked[0]!.id && r.ends_ms > Date.now()) : undefined
     const id = same?.id ?? queueRun(picked, st.lan_ranges)

@@ -13,17 +13,19 @@ const PAGES = [
   { path: '/reports', second: 'Data protection assessment', id: 'pdpl', other: 'Report' },
   // The other core-side pages on the frame
   { path: '/honeypot', second: 'Bait tokens', id: 'tokens', other: 'Hits' },
-  // exposure: the list and one IP target (Results is the first tab, Ownership the second)
+  // exposure: the list and one IP target (Issues is the first tab; Ownership the last)
   { path: '/exposure', second: 'Settings', id: 'settings', other: 'Targets' },
-  { path: '/exposure/xt-2', second: 'Ownership', id: 'ownership', other: 'Results' },
+  { path: '/exposure/xt-14', second: 'Ownership', id: 'ownership', other: 'Issues' },
   { path: '/devices/a-nas02', second: 'Software', id: 'software', other: 'Observations' },
   // Long Settings sections and the setup page split into tabs
   { path: '/settings/network', second: 'Box address', id: 'box-address', other: 'Time' },
-  { path: '/devices/setup', second: 'Agents', id: 'agents', other: 'Scope' },
+  { path: '/devices/setup', second: 'Agents', id: 'agents', other: 'Sensor' }, // the scan scope moved to Scans › Scan policy
   // Logs, Incidents, Ask AI and My account have no tab row any more: Logs and Incidents filter one list, Usage and the account
   // are pages of their own
 ] as const
 
+/** A tab by its name: a tab with a count reads "Software 1 software", so the name starts with the label. */
+const tabNamed = (page: Page, name: string) => page.getByRole('tab', { name: new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}( |$)`) })
 const device = (page: Page) => ((page.viewportSize()?.width ?? 1366) < 600 ? 'phone' : 'desktop')
 const noHScroll = async (page: Page, where: string) =>
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${where}: horizontal page scroll`).toBeLessThanOrEqual(1)
@@ -38,14 +40,14 @@ test.describe('page frame (S-UI-1)', () => {
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
       const tablist = page.getByRole('tablist')
       await expect(tablist).toBeVisible()
-      await tablist.getByRole('tab', { name: p.second, exact: true }).click()
+      await tabNamed(page, p.second).click()
       await expect(page).toHaveURL(new RegExp(`\\?tab=${p.id}$`))
       await page.reload()
-      await expect(page.getByRole('tab', { name: p.second, exact: true })).toHaveAttribute('aria-selected', 'true')
+      await expect(tabNamed(page, p.second)).toHaveAttribute('aria-selected', 'true')
       await page.goto('/lookup')
       await page.goBack()
       await expect(page).toHaveURL(new RegExp(`\\?tab=${p.id}$`))
-      await expect(page.getByRole('tab', { name: p.second, exact: true })).toHaveAttribute('aria-selected', 'true')
+      await expect(tabNamed(page, p.second)).toHaveAttribute('aria-selected', 'true')
       await noHScroll(page, p.path)
       // the open tab sits in the visible part of the tab row (phone: the tab row scrolls to it by itself)
       const inView = await page.evaluate(() => {
@@ -74,14 +76,15 @@ test.describe('page frame (S-UI-1)', () => {
   test('old #section links of the tabbed pages open their tab through ?tab= and keep other parameters', async ({ page }) => {
     await page.goto('/devices/setup?from=ways#agents')
     await expect(page).toHaveURL(/\/devices\/setup\?from=ways&tab=agents$/)
-    await expect(page.getByRole('tab', { name: 'Agents', exact: true })).toHaveAttribute('aria-selected', 'true')
-    await page.goto('/devices/setup#snmp')
-    await expect(page.getByRole('tab', { name: 'SNMP', exact: true })).toHaveAttribute('aria-selected', 'true')
+    await expect(tabNamed(page, 'Agents')).toHaveAttribute('aria-selected', 'true')
+    await page.goto('/devices/setup#snmp') // SNMP is set up per device now; the old link lands on its card in Scans
+    await expect(page).toHaveURL(/\/scans\?tab=engines#snmp$/)
     await page.goto('/settings/network#box-address')
     await expect(page).toHaveURL(/\/settings\/network\?tab=box-address$/)
-    await page.goto('/account#two-step') // the two-step prompt's old link, through the /account redirect
-    await expect(page).toHaveURL(/\/settings\/account\?tab=sign-in$/)
-    await expect(page.getByRole('tab', { name: 'Sign-in and two-step' })).toHaveAttribute('aria-selected', 'true')
+    // My account is one page now (the user menu's): the old /settings/account links land on it with their query and anchor
+    await page.goto('/settings/account?tab=sign-in#two-step')
+    await expect(page).toHaveURL(/\/account\?tab=sign-in#two-step$/)
+    await expect(page.locator('#two-step')).toBeVisible()
   })
 
   // UI-4: on a page longer than the window the menu column keeps its background and rule all the way down (full-page captures included).

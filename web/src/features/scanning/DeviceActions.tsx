@@ -51,7 +51,7 @@ export function DevicesActions({ selectedIds, selected, clearSelection }: { sele
     <div className="grid gap-2">
       <div className="flex flex-wrap items-start gap-3">
         {ok.length ? <ScanNowButton targets={ok} size="sm" label={t('scanNow.selected', { count: ok.length })} /> : null}
-        <ScanNowButton targets="lan" size="sm" variant="secondary" />
+        <ScanNowButton targets="lan" size="sm" variant="secondary" forecast />
         {selectedIds.length ? <SelectedVulnChecks selectedIds={selectedIds} /> : null}
       </div>
       {note ? <p className="text-meta text-muted" role="status">{note}</p> : null}
@@ -122,7 +122,7 @@ export function DeviceActions({ assetId, asset: d }: { assetId: string; /** The 
         : r ? <p className="text-meta text-muted">{t(`selection.device.${r}`)}</p> : (
         // what the button does sits behind its info icon (and is the button's description for screen readers)
         <span className="inline-flex items-start gap-1">
-          <ScanNowButton targets={[assetId]} size="sm" describedBy={hint} />
+          <ScanNowButton targets={[assetId]} size="sm" describedBy={hint} forecast />
           <InfoTip topic={t('scanNow.device')} className="sm:mt-1">{t('hint.identify')}</InfoTip>
           <span id={hint} hidden>{t('hint.identify')}</span>
         </span>

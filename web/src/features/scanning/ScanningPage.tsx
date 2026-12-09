@@ -88,7 +88,7 @@ function Page({ d }: { d: Scanning }) {
   return (
     <>
       <PageHeader title={t('common:shell.scans')} summary={summary} info={<><p>{t('page.info')}</p><p>{t('page.infoContext')}</p></>}
-        actions={canSweep ? <ScanNowButton targets="lan" size="sm" showProgress={false} /> : null}
+        actions={canSweep ? <ScanNowButton targets="lan" size="sm" showProgress={false} forecast /> : null}
         stories={['S-SCAN-1', 'S-SCAN-2', 'S-SCAN-3', 'S-SCAN-4', 'S-INV-1']} />
       <PageTabs label={t('page.tabs')} tabs={[
         { id: 'overview', label: t('page.tab.overview'), panel: <Overview d={d} /> },

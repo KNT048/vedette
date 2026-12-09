@@ -21,3 +21,5 @@ export type StepStatus = z.infer<typeof C.StepStatus>
 export type RunEngine = z.infer<typeof C.RunEngine>
 export type EnginePlace = z.infer<typeof C.EnginePlace>
 export type StepCause = z.infer<typeof C.StepCause>
+export type RunForecast = z.infer<typeof C.RunForecast>
+export type ForecastAction = z.infer<typeof C.ForecastAction>

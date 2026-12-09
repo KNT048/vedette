@@ -301,6 +301,12 @@
     "unsaved": "Unsaved changes",
     "discard": "Discard"
   },
+  "forecast": {
+    "retrySeconds_one": "You can press it again in {{count}} second.",
+    "retrySeconds_other": "You can press it again in {{count}} seconds.",
+    "retryMinutes_one": "You can press it again in about {{count}} minute.",
+    "retryMinutes_other": "You can press it again in about {{count}} minutes."
+  },
   "scanNow": {
     "device": "Check this device now",
     "selected_one": "Scan selected ({{count}})",
@@ -444,6 +450,8 @@
     "allRuns": "All runs of this device"
   },
   "runs": {
+    "scanAgain": "Scan again",
+    "openNewRun": "Open the new run",
     "pageTitle": "Run",
     "caption": "Runs of every engine",
     "summary_one": "{{count}} run",

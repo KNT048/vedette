@@ -51,7 +51,7 @@ var (
 	// looked up again, and a snapshot without the names would say they are gone.
 	ErrDNSDown = apiErr(502, "unreachable", "The box's DNS resolver gave no answer for this domain, so the scan stopped and nothing was saved. Check the box's DNS settings, then try again in a few minutes.")
 	// ErrScanTooLong: the scan hit its time cap.
-	ErrScanTooLong = apiErr(502, "unreachable", "The scan did not finish within 5 minutes, so nothing was saved. Try again later.")
+	ErrScanTooLong = apiErr(502, "unreachable", "The scan did not finish within 11 minutes, so nothing was saved. Try again later.")
 	// ErrScanBusy: another scan runs on the box (one at a time).
 	ErrScanBusy = apiErr(409, "busy", "Another external scan is running on this box. Wait for it to finish, then try again.")
 	// ErrModuleOff: the Exposure module was switched off while the scan's gate was running.

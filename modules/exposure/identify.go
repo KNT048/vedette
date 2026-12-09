@@ -69,6 +69,10 @@ type (
 		Template       string  `json:"template"`
 		TemplateResult string  `json:"template_result"`
 		QoD            int     `json:"qod,omitempty"` // basis "greenbone": Greenbone's quality of detection (INV-25)
+		// Site and Component: a row of a WordPress component's version (wordpress.go): the site it was read on and "<kind>:<slug>"
+		// ("core:" for WordPress itself). Its issue is keyed by site, and goes only by the coverage of that site's reads. Not stored.
+		Site      string `json:"-"`
+		Component string `json:"-"`
 	}
 	// GapRow is a service whose product has exploited CVEs that only a version would decide, and nmap read no version.
 	GapRow struct {
@@ -719,6 +723,7 @@ func (s *Service) withVulns(ctx context.Context, snap *vulnSet) bool {
 	snap.Vulns, snap.VersionGaps = []VulnRow{}, []GapRow{}
 	ran := s.withServiceVulns(ctx, snap)
 	s.withWebVersions(ctx, snap)    // The rule list and the versions ZAP read, after the services
+	s.withWebComponents(ctx, snap)  // INV-50: the versions of the WordPress components the surface scan read
 	s.withGreenboneVulns(ctx, snap) // INV-25: after every other row, never changing one
 	return ran
 }

@@ -174,7 +174,8 @@ test.describe('P2 IT person, day to day: list, add manually, CSV, detail', () =>
     await page.getByRole('button', { name: 'Add a device' }).click()
     const dialog = page.getByRole('dialog')
     await dialog.getByRole('button', { name: /Can't find it/ }).click()
-    await expect(dialog.getByRole('button', { name: 'Add', exact: true })).toBeDisabled()
+    await dialog.getByRole('button', { name: 'Add', exact: true }).click() // nothing entered yet: the form refuses (it stays open; the count below shows nothing was added)
+    await expect(dialog).toBeVisible()
     await dialog.getByLabel('Maker', { exact: true }).fill('Fortinet')
     await dialog.getByLabel('Product', { exact: true }).fill('FortiGate-Lab')
     await shot(page, 'inventory', 'add-custom')
@@ -251,30 +252,36 @@ test.describe('P2 IT person, day to day: list, add manually, CSV, detail', () =>
     await dialog.getByRole('button', { name: 'Add', exact: true }).click()
     await expect(dialog).toBeHidden()
     await expect(page.getByText('WordPress').first()).toBeVisible()
-    await page.getByRole('button', { name: /^Remove WordPress from the device$/ }).first().click()
-    await expect(page.getByRole('button', { name: /^Remove WordPress from the device$/ })).toHaveCount(0)
+    await page.getByRole('button', { name: /^Actions for WordPress/ }).first().click() // a software row's actions sit in its menu
+    await page.getByRole('menuitem', { name: /^Remove/ }).click()
+    await expect(page.getByRole('button', { name: /^Actions for WordPress/ })).toHaveCount(0)
   })
 
-  test('not added yet: add, flag as unknown; removing a device with findings says so; Escape and Cancel keep it', async ({ page }) => {
+  test('not added yet: add, ignore; removing a device with findings says so; Escape and Cancel keep it', async ({ page }) => {
     await page.goto('/devices?tab=review') // #849: devices found but not approved are the To review list
-    const pending = page.getByRole('list', { name: /new devices not added yet/ })
+    const pending = page.getByRole('list', { name: /new devices not added/ })
     await expect(pending.getByRole('listitem')).toHaveCount(2)
-    await pending.getByRole('button', { name: 'Mark unknown' }).first().click()
-    await expect(pending.getByText('Marked unknown').first()).toBeVisible()
-    await pending.getByRole('button', { name: /^Add .+ to your devices$/ }).first().click()
-    await expect(countLine(page)).toContainText('1 not added yet')
+    // a device nobody recognises is not flagged "unknown" any more: it is ignored (after a confirmation), or added
+    await pending.getByRole('button', { name: 'Ignore' }).first().click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Ignore device' }).click()
+    const one = page.getByRole('list', { name: /1 new device not added/ })
+    await expect(one.getByRole('listitem')).toHaveCount(1)
+    await one.getByRole('button', { name: /^Add .+ to your devices$/ }).click()
+    await page.getByRole('tab', { name: /^Ignored/ }).click() // the ignored device is listed there, with a way back
+    await expect(page.getByRole('list', { name: 'Ignored devices' }).getByRole('button', { name: 'Stop ignoring' })).toBeVisible()
     await page.goto('/devices/a-nas02')
-    await page.getByRole('button', { name: 'Remove from list' }).click()
+    const openRemove = async () => { await page.getByRole('button', { name: 'More' }).click(); await page.getByRole('menuitem', { name: 'Remove from list' }).click() } // in the page's More menu
+    await openRemove()
     const dlg = page.getByRole('dialog')
     // the wording of #836 (on main): the count, and that removing the device removes its findings
     await expect(dlg).toContainText(/This device has \d+ findings?; removing the device removes (it|them) too\./)
     await shot(page, 'inventory', 'delete-with-findings')
     await page.keyboard.press('Escape')
     await expect(dlg).toBeHidden()
-    await page.getByRole('button', { name: 'Remove from list' }).click()
+    await openRemove()
     await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
     await expect(page).toHaveURL(/a-nas02/)
-    await page.getByRole('button', { name: 'Remove from list' }).click()
+    await openRemove()
     await page.getByRole('dialog').getByRole('button', { name: 'Remove from list' }).click()
     await expect(page).toHaveURL(/\/devices$/)
     await page.goto('/devices/a-nas02')
@@ -293,11 +300,12 @@ test.describe('P1 director, view only', () => {
     await expect(b).toBeDisabled()
     await expect(b).toHaveAttribute('title', /Operator/)
     await expect(page.getByRole('button', { name: 'Export CSV' })).toBeEnabled()
-    await expect(page.getByRole('link', { name: 'Device discovery settings' })).toHaveCount(0)
+    await expect(page.getByRole('link', { name: 'Sensor and agents' })).toHaveCount(0)
     await page.goto('/devices/setup')
     await expect(page.getByText('You do not have access to this page')).toBeVisible()
     await page.goto('/devices/a-nas02')
-    await expect(page.getByRole('button', { name: 'Remove from list' })).toBeDisabled()
+    await page.getByRole('button', { name: 'More' }).click()
+    await expect(page.getByRole('menuitem', { name: 'Remove from list' })).toBeDisabled()
   })
 })
 
@@ -424,7 +432,7 @@ test.describe('Admin: scan scope, sensor, agents', () => {
   test('the sensor on this box: shows the SPAN status it already has and links to Settings → Box network; no multi-site controls', async ({ page }) => {
     const errors = collectErrors(page)
     await page.goto('/devices/setup?tab=sensor')
-    await expect(page.getByRole('heading', { name: 'Sensor on this box' })).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Sensor on this box' })).toBeVisible()
     await expect(page.getByRole('button', { name: /another site/ })).toHaveCount(0)
     await expect(page.getByText(/enrol|enroll/i)).toHaveCount(0)
     await page.getByRole('button', { name: 'Configure sensor vedette-hq' }).click()
@@ -449,9 +457,9 @@ test.describe('Admin: scan scope, sensor, agents', () => {
     await enableModule(page, 'agent-intake')
     // item 26b: /devices leads to the setup page, and the packages are on the page itself (step 1) before any token exists
     await page.goto('/devices')
-    await page.getByRole('link', { name: 'Device discovery settings' }).click()
+    await page.getByRole('link', { name: 'Sensor and agents' }).click()
     await expect(page).toHaveURL(/\/devices\/setup$/)
-    await page.getByRole('tab', { name: 'Agents', exact: true }).click() // agents have their own tab
+    await page.getByRole('tab', { name: /^Agents/ }).click() // agents have their own tab
     await expect(page).toHaveURL(/\/devices\/setup\?tab=agents$/)
     await expect(page.getByText('Use osquery on your Linux and Windows PCs and servers. Already run Wazuh? Connect its API instead.').first()).toBeVisible()
     const pkgTable = page.getByRole('table', { name: 'osquery packages this box serves' })
@@ -515,7 +523,7 @@ test.describe('Admin: scan scope, sensor, agents', () => {
 
   test('Wazuh: read-only user steps, test connection errors, connect, sample sync, disconnect; nothing installed on agents', async ({ page }) => {
     await enableModule(page, 'agent-intake')
-    await page.goto('/devices/setup?tab=agents')
+    await page.goto('/devices/setup?tab=wazuh') // Wazuh has its own tab
     await expect(page.getByRole('button', { name: 'About Wazuh', exact: true })).toHaveAccessibleDescription(/Nothing is installed on your agent machines/) // #824: behind the section's ⓘ
     await page.getByRole('button', { name: 'Connect Wazuh' }).click()
     const dlg = page.getByRole('dialog')

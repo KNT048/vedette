@@ -321,11 +321,11 @@ export const runsStore = collection<RunRow[]>('core_runs', () => [
   // hour a person's sweep may run outside the window ran out (the case a run page must not call finished)
   runBase({ id: 'run-m8', module: 'sensor-active', kind: 'lan_sweep', lane: 'nmap', title: 'LAN sweep of 192.168.10.0/24, 192.168.20.0/24, 10.20.0.0/22',
     status: 'partial', error: '1 step did not run: Not reached: the scanner was busy with another run until the hour this sweep may run outside the scan window ran out. The next window sweeps it.', steps_not_run: 1,
-    queued_at: minAgo(420), started_at: minAgo(418), ended_at: minAgo(358), updated_at: minAgo(358), total: 254 + 254 + 1022, done: 254 + 254 + 1022,
+    queued_at: minAgo(420), started_at: minAgo(418), ended_at: minAgo(358), updated_at: minAgo(358), total: 254 + 254 + 1022, done: 254 + 254,
     steps: [
       { seq: 1, name: '192.168.10.0/24', status: 'done', total: 254, done: 254, note: '14 hosts answered, 1 new device', cause: null, reason: null, started_at: minAgo(418), ended_at: minAgo(409) },
       { seq: 2, name: '192.168.20.0/24', status: 'done', total: 254, done: 254, note: '41 hosts answered, 9 new devices', cause: null, reason: null, started_at: minAgo(409), ended_at: minAgo(395) },
-      { seq: 3, name: '10.20.0.0/22', status: 'skipped', total: 1022, done: 1022, note: 'Not reached: the scanner was busy with another run until the hour this sweep may run outside the scan window ran out. The next window sweeps it.', cause: 'no_time', reason: REASONS.no_time, started_at: null, ended_at: minAgo(358) },
+      { seq: 3, name: '10.20.0.0/22', status: 'skipped', total: 1022, done: 0, note: 'Not reached: the scanner was busy with another run until the hour this sweep may run outside the scan window ran out. The next window sweeps it.', cause: 'no_time', reason: REASONS.no_time, started_at: null, ended_at: minAgo(358) },
     ],
     items: [
       { seq: 1, subject_kind: 'host', subject_id: null, label: '192.168.20.144', outcome: 'new', note: 'Answered on 22, 80 and 443' },

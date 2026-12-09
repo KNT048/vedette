@@ -1,10 +1,12 @@
 import { useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter } from '@/components/ui/dialog'
 import { ScanNowButton } from '@/features/scanning/ScanNow'
+import { useSchedule } from '@/components/schedule/api'
+import { fmtInZone } from '@/components/schedule/ScheduleFields'
 import { fmtDateTime, fmtRelative } from '@/lib/format'
 import { useCan } from '@/lib/session'
 import { isLive, useScanNode } from './api'
@@ -117,6 +119,7 @@ export function ScanBar({ node, flow }: { node: TargetNode; flow: Flow }) {
       {flow.blocked ? <p id="scan-reason" className="text-warn">{flow.blocked}</p> : !node.deep ? <p className="text-muted">{scope}</p> : null}
       {flow.notice ? <p className="text-muted">{t('scan.noticeFirst')}</p> : null}
       <LastScan node={node} />
+      <NextScan node={node} />
     </div>
   )
 }
@@ -139,6 +142,28 @@ function LastScan({ node }: { node: TargetNode }) {
       {s.status !== 'done' ? <RunState scan={s} /> : null}
       {why ? <span className={s.status === 'failed' ? 'text-danger' : undefined}>{why}</span> : result ? <span>{result}</span> : null}
       <Link className="link" to={runHref(s.run_id)}>{t('run.open')}</Link>
+    </p>
+  )
+}
+
+/** When the box scans the target next by itself, on every tab, and the way to its schedule (the Scans tab's first section). The Scans
+ *  tab shows the schedule itself, so the line is left out there. */
+function NextScan({ node }: { node: TargetNode }) {
+  const { t } = useTranslation('exposure')
+  const [params] = useSearchParams()
+  const onScans = params.get('tab') === 'scans'
+  const q = useSchedule(node.schedule_key, !onScans)
+  const s = q.data
+  if (onScans || !s) return null
+  const paused = !!s.paused_until && Date.parse(s.paused_until) > Date.now()
+  const text = !s.enabled ? t('schedule.off')
+    : paused ? t('schedule.pausedUntil', { date: fmtInZone(s.paused_until!, s.zone) })
+      : s.waiting_for ? t('schedule.waiting', { what: s.waiting_for })
+        : s.upcoming[0] ? t('schedule.next', { time: fmtInZone(s.upcoming[0], s.zone) }) : t('schedule.noNext')
+  return (
+    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-muted">
+      <span>{text}</span>
+      <Link className="link" to={`?tab=scans#schedule`}>{t(s.enabled ? 'schedule.open' : 'schedule.set')}</Link>
     </p>
   )
 }

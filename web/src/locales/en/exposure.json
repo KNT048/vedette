@@ -712,7 +712,16 @@
   },
   "schedule": {
     "name": "Scans of {{value}}",
-    "neverDisruptive": "Scheduled scans never run risky checks."
+    "neverDisruptive": "When the box scans this target by itself. Scheduled scans never run risky checks.",
+    "title": "Schedule",
+    "history": "Scan history",
+    "next": "Next scan: {{time}}",
+    "pausedUntil": "Scheduled scans paused until {{date}}",
+    "waiting": "A scheduled scan is due and waits for: {{what}}",
+    "noNext": "No scheduled scan is coming",
+    "off": "No scheduled scans",
+    "open": "Schedule",
+    "set": "Set a schedule"
   },
   "deepSettings": {
     "button": "Deep scan settings",

@@ -16,18 +16,23 @@ export function DialogContent({ className, children, title, description, info, w
   // A dialog opened by state (no DialogTrigger): Radix does not know where to return focus when it closes.
   // Remember the element that had focus when it opened and return focus to it (WCAG 2.4.3). It is read when the content opens, not
   // when this component first renders: `<Dialog open={x}><DialogContent>` renders it long before the dialog is opened.
+  // A field with autoFocus inside it has taken focus by then, and Radix then sends no open event at all: the element that had focus
+  // at first render is the opener in that case.
+  const [first] = useState(() => (typeof document !== 'undefined' ? (document.activeElement as HTMLElement | null) : null))
   const opener = useRef<HTMLElement | null>(null)
   return (
     <DialogPrimitive.Portal>
       <DialogPrimitive.Overlay className="fixed inset-0 z-40 bg-scrim animate-fade data-[state=closed]:animate-fade-out" />
       <DialogPrimitive.Content
         onOpenAutoFocus={(e) => {
-          opener.current = document.activeElement as HTMLElement | null
+          const now = document.activeElement as HTMLElement | null
+          opener.current = now && e.currentTarget instanceof Node && e.currentTarget.contains(now) ? first : now
           onOpenAutoFocus?.(e)
         }}
         onCloseAutoFocus={(e) => {
           onCloseAutoFocus?.(e)
-          const back = opener.current
+          const back = opener.current ?? first
+          opener.current = null // the next opening reads it again
           if (!e.defaultPrevented && back && back !== document.body && document.contains(back)) { e.preventDefault(); back.focus() }
         }}
         className={cn('fixed left-1/2 top-1/2 z-50 grid max-h-[90vh] w-[calc(100vw-32px)] -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto rounded-xl bg-surface p-5 shadow-lg animate-dialog-in data-[state=closed]:animate-dialog-out sm:p-6', wide ? 'max-w-3xl' : 'max-w-lg', className)}

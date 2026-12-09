@@ -57,9 +57,11 @@ export function DistributionBar({ parts, label, className }: { parts: Part[]; la
 
 /** The key of a DistributionBar: a swatch, the words and the count of each part. `onPick` makes each part a filter of the list it
  *  counts; `grid` sets them in two columns with the counts aligned. A part at zero is dimmed, not dropped, in a grid. */
+// A grid legend keeps two columns only while each one holds a label and a four-digit count (7rem); a narrower tile (four tiles in a
+// row on a laptop) gets one column, so a number never runs into the next label.
 export function Legend({ parts, onPick, grid = false, hot }: { parts: Part[]; onPick?: (key: string) => void; grid?: boolean; hot?: (key: string) => boolean }) {
   return (
-    <ul className={cn(grid ? 'grid grid-cols-2 gap-x-4 gap-y-0.5' : 'flex flex-wrap gap-x-4.5 gap-y-1')}>
+    <ul className={cn(grid ? 'grid grid-cols-[repeat(auto-fit,minmax(min(100%,7rem),1fr))] gap-x-4 gap-y-0.5' : 'flex flex-wrap gap-x-4.5 gap-y-1')}>
       {parts.map((p) => {
         const inner = (
           <>
@@ -68,7 +70,9 @@ export function Legend({ parts, onPick, grid = false, hot }: { parts: Part[]; on
             <b className={cn('font-semibold tabular-nums', grid && 'ml-auto', hot?.(p.key) ? 'text-danger' : 'text-ink')}>{p.value.toLocaleString('en-US')}</b>
           </>
         )
-        const row = 'inline-flex h-6 w-full items-center gap-1.75 whitespace-nowrap text-meta text-muted'
+        // full width only in the grid (the count sits at the column's end); a wrapped legend's item is as wide as its words, so a
+        // pick button's negative margin never squeezes its own text
+        const row = cn('inline-flex h-6 items-center gap-1.75 whitespace-nowrap text-meta text-muted', grid && 'w-full')
         return (
           <li key={p.key} className={cn(grid && p.value === 0 && 'opacity-50')}>
             {onPick ? <button type="button" onClick={() => onPick(p.key)} className={cn(row, '-mx-1.5 rounded-sm px-1.5 hover:bg-sunken hover:text-ink')}>{inner}</button>

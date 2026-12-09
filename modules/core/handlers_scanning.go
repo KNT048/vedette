@@ -518,8 +518,9 @@ func (h *ScanningHandlers) ScanningGetScanningHistory(ctx context.Context, param
 	}
 	if asset := params.Asset.Or(""); asset != "" && h.cfg.Outlook != nil {
 		o, err := h.cfg.Outlook(ctx, asset)
-		if err != nil {
-			return nil, err
+		if err != nil { // the list of runs still loads: the device's state and next checks are unknown
+			h.cfg.Log.WarnContext(ctx, "scanning: reading a device's check state and next checks failed", "asset", asset, "error", err)
+			o = DeviceOutlook{}
 		}
 		if n := o.Now; n != nil {
 			state := "waiting"

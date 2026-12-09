@@ -39,3 +39,6 @@ func SetBeforeBackground(s *Service, fn func()) { s.beforeBackground = fn }
 
 // WaitBackground waits for the heartbeat passes that were started (Close waits for them the same way).
 func WaitBackground(s *Service) { s.bg.Wait() }
+
+// MarkOwedQueued says the window's queue already ran in the window that started at start (as Tick does).
+func MarkOwedQueued(s *Service, start time.Time) { s.owedQueued.Store(&start) }

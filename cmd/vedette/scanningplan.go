@@ -22,7 +22,7 @@ func (e scanningEngines) outlook(ctx context.Context, asset string) (core.Device
 	if err != nil {
 		return core.DeviceOutlook{}, nil //nolint:nilerr // no scan container link in this build: nothing is known
 	}
-	o, err := svc.DeviceOutlook(ctx, asset)
+	o, err := svc.DeviceOutlook(ctx, asset, nextStart(ctx, e.d, sensoractive.ScheduleKey))
 	if err != nil {
 		return core.DeviceOutlook{}, err
 	}

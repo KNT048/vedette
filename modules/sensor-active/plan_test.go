@@ -47,6 +47,26 @@ func (e *env) weekly(id string, hoursAgo int) {
 	e.exec(fmt.Sprintf(`INSERT INTO sa_all_ports (asset_id, last_at, outcome) VALUES ('%s', '%s', 'done')`, id, at))
 }
 
+// onDay is a time inside the scan window (01:00-05:00) of the given day of November: the round starts its devices after the window's
+// first checks, so a device's weekly time is in the window, not at its opening.
+func onDay(t *testing.T, what string, got *time.Time, day int) {
+	t.Helper()
+	if got == nil || got.Before(local(day, 1, 0)) || got.After(local(day, 5, 0)) {
+		t.Errorf("%s: %v, want inside the window of the %dth", what, got, day)
+	}
+}
+
+// weeklyRuns records two weekly runs of 50 minutes: the box then knows how long its round takes per device.
+func (e *env) weeklyRuns() {
+	e.t.Helper()
+	for i := range 2 {
+		at := e.baseTime().Add(-time.Duration(40+i) * time.Hour)
+		e.exec(fmt.Sprintf(`INSERT INTO core_run (id, module, kind, lane, title, trigger, requested_by, status, total, done, queued_at, started_at, ended_at, updated_at)
+			VALUES ('weekly-%d', 'sensor-active', 'all_ports', 'nmap', 'a run', 'schedule', 'system', 'done', 1, 1, '%s', '%s', '%s', '%s')`,
+			i, store.FormatTS(at), store.FormatTS(at), store.FormatTS(at.Add(50*time.Minute)), store.FormatTS(at.Add(50*time.Minute))))
+	}
+}
+
 func sameAt(t *testing.T, what string, got *time.Time, want time.Time) {
 	t.Helper()
 	if got == nil || !got.Equal(want) {
@@ -59,7 +79,7 @@ func sameAt(t *testing.T, what string, got *time.Time, want time.Time) {
 func TestContract_INV46_DeviceOutlookNowRunningWaitingOrNone(t *testing.T) {
 	t.Parallel()
 	e := planEnv(t)
-	o, err := e.svc.DeviceOutlook(e.ctx(), "a-web")
+	o, err := e.svc.DeviceOutlook(e.ctx(), "a-web", nil)
 	if err != nil || o.Now != nil {
 		t.Fatalf("no live check: %+v, %v", o, err)
 	}
@@ -70,7 +90,7 @@ func TestContract_INV46_DeviceOutlookNowRunningWaitingOrNone(t *testing.T) {
 		}
 	}
 	for i, id := range []string{"a-web", "a-printer"} {
-		o, err := e.svc.DeviceOutlook(e.ctx(), id)
+		o, err := e.svc.DeviceOutlook(e.ctx(), id, nil)
 		if err != nil || o.Now == nil || o.Now.Running || o.Now.Ahead != i || o.Now.EndsAt != nil || o.Now.RunID == "" {
 			t.Fatalf("%s waits for the window with %d ahead: %+v, %v", id, i, o.Now, err)
 		}
@@ -96,21 +116,21 @@ func TestContract_INV46_DeviceOutlookNowRunningWaitingOrNone(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	run, err := e.svc.DeviceOutlook(e.ctx(), "a-web")
+	run, err := e.svc.DeviceOutlook(e.ctx(), "a-web", nil)
 	if err != nil || run.Now == nil || !run.Now.Running || run.Now.Ahead != 0 || run.Now.EndsAt == nil || !run.Now.EndsAt.After(e.clock()) {
 		t.Fatalf("a-web runs: %+v, %v", run.Now, err)
 	}
-	third, err := e.svc.DeviceOutlook(e.ctx(), "a-third")
+	third, err := e.svc.DeviceOutlook(e.ctx(), "a-third", nil)
 	if err != nil || third.Now == nil || third.Now.Running || third.Now.Ahead != 0 || third.Now.EndsAt == nil || !third.Now.EndsAt.After(*run.Now.EndsAt) {
 		t.Fatalf("a-third is first in line, ends after the run it waits for: %+v (%+v), %v", third.Now, run.Now, err)
 	}
-	fourth, err := e.svc.DeviceOutlook(e.ctx(), "a-fourth")
+	fourth, err := e.svc.DeviceOutlook(e.ctx(), "a-fourth", nil)
 	if err != nil || fourth.Now == nil || fourth.Now.Running || fourth.Now.Ahead != 1 {
 		t.Fatalf("a-fourth has a-third ahead: %+v, %v", fourth.Now, err)
 	}
 	close(held.release)
 	waitManual(t, e)
-	if o, err := e.svc.DeviceOutlook(e.ctx(), "a-web"); err != nil || o.Now != nil {
+	if o, err := e.svc.DeviceOutlook(e.ctx(), "a-web", nil); err != nil || o.Now != nil {
 		t.Fatalf("after its check ended: %+v, %v", o.Now, err)
 	}
 }
@@ -131,6 +151,7 @@ func TestContract_INV46_DeviceOutlookNextChecks(t *testing.T) {
 	})
 	// a-web: never checked. a-printer: checked normally two days ago, its weekly scan 3 days ago. a-third: only a gentle look 10 days
 	// ago (owed its normal scan), weekly 1 day ago. a-fourth (fragile) and a-unknown: their look done, a weekly never due.
+	e.weeklyRuns()
 	e.checked("a-printer", "normal", 48)
 	e.weekly("a-printer", 72)
 	e.checked("a-third", "gentle", 240)
@@ -142,7 +163,7 @@ func TestContract_INV46_DeviceOutlookNextChecks(t *testing.T) {
 	window := local(10, 1, 0) // the next window opens on Tuesday at 01:00
 	read := func(id string) sa.DeviceOutlook {
 		t.Helper()
-		o, err := e.svc.DeviceOutlook(e.ctx(), id)
+		o, err := e.svc.DeviceOutlook(e.ctx(), id, nil)
 		if err != nil {
 			t.Fatal(id, err)
 		}
@@ -150,22 +171,22 @@ func TestContract_INV46_DeviceOutlookNextChecks(t *testing.T) {
 	}
 	if o := read("a-web"); true {
 		sameAt(t, "never checked: next check", o.NextCheckAt, window)
-		sameAt(t, "never checked: weekly scan", o.NextFullPortsAt, window)
+		onDay(t, "never checked: weekly scan", o.NextFullPortsAt, 10)
 	}
 	if o := read("a-printer"); true { // nothing is owed: its next scan is the weekly one, 4 days from now, then the next window
-		sameAt(t, "checked: weekly scan", o.NextFullPortsAt, local(14, 1, 0))
-		sameAt(t, "checked: next check is the weekly scan", o.NextCheckAt, local(14, 1, 0))
+		onDay(t, "checked: weekly scan", o.NextFullPortsAt, 14)
+		onDay(t, "checked: next check is the weekly scan", o.NextCheckAt, 14)
 	}
 	if o := read("a-third"); true { // owed its normal scan: the window's queue takes it before the weekly scan
 		sameAt(t, "owed: next check", o.NextCheckAt, window)
-		sameAt(t, "owed: weekly scan", o.NextFullPortsAt, local(16, 1, 0))
+		onDay(t, "owed: weekly scan", o.NextFullPortsAt, 16)
 	}
 	for _, id := range []string{"a-fourth", "a-unknown", "a-never"} {
 		if o := read(id); o.NextCheckAt != nil || o.NextFullPortsAt != nil || o.Now != nil {
 			t.Errorf("%s is not checked again by the box: %+v", id, o)
 		}
 	}
-	if o, err := e.svc.DeviceOutlook(e.ctx(), "a-nobody"); err != nil || o.NextCheckAt != nil || o.NextFullPortsAt != nil || o.Now != nil {
+	if o, err := e.svc.DeviceOutlook(e.ctx(), "a-nobody", nil); err != nil || o.NextCheckAt != nil || o.NextFullPortsAt != nil || o.Now != nil {
 		t.Errorf("an unknown device: %+v, %v", o, err)
 	}
 
@@ -178,12 +199,12 @@ func TestContract_INV46_DeviceOutlookNextChecks(t *testing.T) {
 
 	// inside the window the first check is now; the weekly scan needs room for a whole run (2 hours), so with an hour left it waits
 	e.setBase(local(10, 2, 0))
-	if o := read("a-web"); o.NextCheckAt == nil || o.NextCheckAt.After(e.clock().Add(time.Second)) || o.NextFullPortsAt == nil || o.NextFullPortsAt.After(e.clock().Add(time.Second)) {
+	if o := read("a-web"); o.NextCheckAt == nil || o.NextCheckAt.After(e.clock().Add(time.Second)) || o.NextFullPortsAt == nil || o.NextFullPortsAt.Before(e.clock()) || o.NextFullPortsAt.After(local(10, 5, 0)) {
 		t.Errorf("inside the window with room: %+v", o)
 	}
 	e.setBase(local(10, 4, 0))
 	o := read("a-web")
-	sameAt(t, "an hour left: the weekly scan waits for the next window", o.NextFullPortsAt, local(11, 1, 0))
+	onDay(t, "an hour left: the weekly scan waits for the next window", o.NextFullPortsAt, 11)
 	if o.NextCheckAt == nil || o.NextCheckAt.After(e.clock().Add(time.Second)) {
 		t.Errorf("an hour left: the first check is still now: %v", o.NextCheckAt)
 	}
@@ -346,5 +367,107 @@ func TestContract_INV46_WindowPlanNothingToDo(t *testing.T) {
 	steps, err := e.svc.WindowPlan(e.ctx(), planWindow())
 	if err != nil || len(steps) != 0 {
 		t.Fatalf("nothing to do: %+v, %v", steps, err)
+	}
+}
+
+// The window's queue looks at what the devices are owed once per window: what becomes owed after it ran is queued when the next window
+// opens, so neither a device's next check nor the open window's plan counts it as tonight's.
+func TestContract_INV46_OwedAfterThisWindowsQueueWaitsForTheNextWindow(t *testing.T) {
+	t.Parallel()
+	inside := func(e *env) { e.setBase(local(10, 2, 0)) }
+	// before the queue ran in the open window, a device no check reached is checked now and is in the plan's first step
+	e := planEnv(t, inside)
+	o, err := e.svc.DeviceOutlook(e.ctx(), "a-web", nil)
+	if err != nil || o.NextCheckAt == nil || o.NextCheckAt.After(e.clock().Add(time.Second)) {
+		t.Fatalf("the queue has not run in this window: %+v, %v", o.NextCheckAt, err)
+	}
+	steps, err := e.svc.WindowPlan(e.ctx(), planWindow())
+	if err != nil || step(t, steps, "first").Devices != 4 {
+		t.Fatalf("the plan counts every device no check reached: %+v, %v", steps, err)
+	}
+	// after it ran, a device that is not queued is for the next window
+	e = planEnv(t, inside)
+	sa.MarkOwedQueued(e.svc, local(10, 1, 0))
+	o, err = e.svc.DeviceOutlook(e.ctx(), "a-web", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sameAt(t, "owed after the queue ran", o.NextCheckAt, local(11, 1, 0))
+	if steps, err = e.svc.WindowPlan(e.ctx(), planWindow()); err != nil || has(steps, "first") || has(steps, "checks") {
+		t.Fatalf("the open window's plan counts only what is queued: %+v, %v", steps, err)
+	}
+	// one that is queued is still in it
+	if err := e.svc.Enqueue(e.ctx(), "a-web", "discovered"); err != nil {
+		t.Fatal(err)
+	}
+	if steps, err = e.svc.WindowPlan(e.ctx(), sa.PlanInput{From: local(10, 1, 0), To: local(10, 5, 1)}); err != nil || step(t, steps, "first").Devices != 1 {
+		t.Fatalf("a queued device is in the plan: %+v, %v", steps, err)
+	}
+}
+
+func has(steps []sa.PlanStep, name string) bool {
+	for _, s := range steps {
+		if s.Step == name {
+			return true
+		}
+	}
+	return false
+}
+
+// A step before the sweep with no time leaves the sweep's start empty, whatever its schedule says.
+func TestContract_INV46_SweepStartIsNullAfterAStepWithNoTime(t *testing.T) {
+	t.Parallel()
+	w := newSNMPWorld(t, &fakeReader{})
+	w.set("a-sw", v2c("community-1")) // the SNMP round has no run of its own to read a time from
+	at := local(10, 2, 0)
+	steps, err := w.svc.WindowPlan(w.t.Context(), sa.PlanInput{From: local(10, 1, 0), To: local(10, 5, 0), SweepAt: &at})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s := step(t, steps, "snmp"); s.Minutes != nil || s.Start == nil {
+		t.Fatalf("snmp: %+v", s)
+	}
+	if s := step(t, steps, "sweep"); s.Devices != 64 || s.Start != nil || s.Minutes == nil {
+		t.Fatalf("the sweep has a length but no start: %+v", s)
+	}
+}
+
+// Many devices are due their weekly scan: the round takes them one at a time, as many as the window has room for. A device's answer is
+// its place in the plan's own order: the ones the window reaches get their time, the rest none, and the two agree.
+func TestContract_INV46_NextFullPortsFollowsTheDevicesPlaceInTheRound(t *testing.T) {
+	t.Parallel()
+	e := planEnv(t, func(e *env) {
+		for _, id := range []string{"a-web", "a-printer", "a-third", "a-fourth"} {
+			delete(e.inv.assets, id)
+		}
+		for i := range 12 {
+			e.inv.assets[fmt.Sprintf("a-d%02d", i)] = netip.MustParseAddr(fmt.Sprintf("192.168.10.%d", 40+i))
+		}
+	})
+	for i := range 12 {
+		id := fmt.Sprintf("a-d%02d", i)
+		e.checked(id, "normal", 48)
+		e.weekly(id, 400+i) // the higher the number, the older: the round takes a-d11 first
+	}
+	e.weeklyRuns() // a weekly run takes 50 minutes on this box
+	steps, err := e.svc.WindowPlan(e.ctx(), planWindow())
+	if err != nil {
+		t.Fatal(err)
+	}
+	covered := step(t, steps, "weekly_full").Devices // 4 hours, 2 hours needed to start: three runs
+	if covered != 3 {
+		t.Fatalf("the plan covers %d devices, want 3", covered)
+	}
+	for rank := range 12 {
+		id := fmt.Sprintf("a-d%02d", 11-rank)
+		o, err := e.svc.DeviceOutlook(e.ctx(), id, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if rank < covered {
+			sameAt(t, id+" weekly", o.NextFullPortsAt, local(10, 1, 0).Add(time.Duration(rank)*50*time.Minute))
+		} else if o.NextFullPortsAt != nil {
+			t.Errorf("%s is not reached in the window the box can plan: %v", id, o.NextFullPortsAt)
+		}
 	}
 }

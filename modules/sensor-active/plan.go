@@ -49,8 +49,9 @@ type DeviceOutlook struct {
 	NextFullPortsAt *time.Time
 }
 
-// DeviceOutlook reads DeviceOutlook of device id. An unknown device has none. Nothing is written.
-func (s *Service) DeviceOutlook(ctx context.Context, id string) (DeviceOutlook, error) {
+// DeviceOutlook reads DeviceOutlook of device id; sweepAt is the next start of the sweep's schedule (nil: none), which the plan of the
+// window the weekly scan falls in needs. An unknown device has none. Nothing is written.
+func (s *Service) DeviceOutlook(ctx context.Context, id string, sweepAt *time.Time) (DeviceOutlook, error) {
 	var out DeviceOutlook
 	now, err := s.checkNow(ctx, id)
 	if err != nil {
@@ -77,7 +78,7 @@ func (s *Service) DeviceOutlook(ctx context.Context, id string) (DeviceOutlook, 
 	if !dec.Allowed || dec.Never {
 		return out, nil
 	}
-	if out.NextFullPortsAt, err = s.nextFullPorts(ctx, st, dec, id); err != nil {
+	if out.NextFullPortsAt, err = s.nextFullPorts(ctx, st, dec, id, sweepAt); err != nil {
 		return out, err
 	}
 	var owedAt *time.Time
@@ -132,19 +133,44 @@ func (s *Service) nextOwed(ctx context.Context, st Settings, dec Decision, id st
 		return nil, err
 	}
 	if owedReason(dec, o) != "" {
-		return s.inWindow(st, s.clock(), 0), nil
+		return s.afterQueue(st, s.inWindow(st, s.clock(), 0)), nil
 	}
 	// A normal scan was made lately: the next one is owed once it is owedRetry old (only a device that had a gentle look).
 	if o.queuedNow == 0 && o.busy > 0 && o.gentle > 0 && !dec.Fragile && !dec.Unclassified && !dec.FirstGentle && o.lastNormal != "" {
 		if last, err := time.Parse(time.RFC3339Nano, o.lastNormal); err == nil {
-			return s.inWindow(st, last.Add(owedRetry), 0), nil
+			return s.afterQueue(st, s.inWindow(st, last.Add(owedRetry), 0)), nil
 		}
 	}
 	return nil, nil
 }
 
-// nextFullPorts is when the weekly scan of every port of device id is next made; nil when the policy gives the device none.
-func (s *Service) nextFullPorts(ctx context.Context, st Settings, dec Decision, id string) (*time.Time, error) {
+// queueRanIn says the window's queue already looked at what the devices are owed in the window that is open now (queueOwedNormal runs
+// once per window); end is when that window closes.
+func (s *Service) queueRanIn(st Settings) (end time.Time, ran bool) {
+	start, end, ok := st.window(s.local())
+	if !ok {
+		return time.Time{}, false
+	}
+	p := s.owedQueued.Load()
+	return end, p != nil && p.Equal(start)
+}
+
+// afterQueue moves a time at which a device is owed a check out of the open window when the queue already ran in it: what became owed
+// after that is queued when the next window opens.
+func (s *Service) afterQueue(st Settings, at *time.Time) *time.Time {
+	if at == nil {
+		return nil
+	}
+	if end, ran := s.queueRanIn(st); ran && at.Before(end) {
+		return s.inWindow(st, end, 0)
+	}
+	return at
+}
+
+// nextFullPorts is when the weekly scan of every port of device id is next made; nil when the policy gives the device none, and when the
+// box cannot tell: the round takes one device at a time, so the device's place in it (the plan's own order and room) decides whether it
+// is reached in the window it falls due in, and when.
+func (s *Service) nextFullPorts(ctx context.Context, st Settings, dec Decision, id string, sweepAt *time.Time) (*time.Time, error) {
 	if _, why := allPortsPlan(dec, st); why != "" {
 		return nil, nil
 	}
@@ -153,7 +179,37 @@ func (s *Service) nextFullPorts(ctx context.Context, st Settings, dec Decision, 
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return nil, fmt.Errorf("sensoractive: read the weekly scan of a device: %w", err)
 	}
-	return s.inWindow(st, s.fullDueAt(last, outcome, id, st), nmapargv.AllPortsWindowRoom), nil
+	at := s.inWindow(st, s.fullDueAt(last, outcome, id, st), nmapargv.AllPortsWindowRoom)
+	if at == nil {
+		return nil, nil
+	}
+	start, end, ok := st.scanWindow().Span(at.In(s.zone()), s.zone())
+	if !ok {
+		return nil, nil
+	}
+	pl, err := s.planOf(ctx, PlanInput{From: start, To: end, SweepAt: sweepAt})
+	if err != nil {
+		return nil, err
+	}
+	idx := slices.Index(pl.weekly, id)
+	if idx < 0 {
+		return nil, nil // the window has no room for it: the round reaches it in a later window, which the box cannot tell yet
+	}
+	var from *time.Time
+	for _, p := range pl.steps {
+		if p.Step == PlanWeeklyFull {
+			from = p.Start
+		}
+	}
+	if from == nil || (idx > 0 && !pl.perKnown) {
+		return nil, nil
+	}
+	t := from.Add(time.Duration(idx) * pl.per)
+	if t.Before(*at) {
+		t = *at
+	}
+	t = t.UTC()
+	return &t, nil
 }
 
 // fullDueAt is when device id's weekly scan falls due: now when it never had one (or its last is a week old), else a week after it. A
@@ -226,21 +282,66 @@ type PlanStep struct {
 // WindowPlan is the steps the window [in.From, in.To) runs, in the order Tick runs them, with what each covers and, where the box has an
 // estimate, when it starts and how long it takes. A step with nothing to do in the window is left out; no steps while scanning is off,
 // the scope is not confirmed or the module is off. A start is the window's opening (or now, inside it) plus the estimates of the steps
-// before it, and nil when one of them has none. Nothing is written. It reads every device: the caller keeps the answer for a while.
+// before it, and nil when one of them has none. Nothing is written. It reads every device: the answer is kept 30 s.
 func (s *Service) WindowPlan(ctx context.Context, in PlanInput) ([]PlanStep, error) {
-	return s.windowPlan(ctx, in)
+	p, err := s.planOf(ctx, in)
+	return slices.Clone(p.steps), err
 }
 
-func (s *Service) windowPlan(ctx context.Context, in PlanInput) ([]PlanStep, error) {
+// planned is a plan with what the device answers need of its weekly step: the devices it covers in the round's order and the time one
+// takes (perKnown: the box has one).
+type planned struct {
+	steps    []PlanStep
+	weekly   []string
+	per      time.Duration
+	perKnown bool
+}
+
+// planFor is how long a plan is kept: it reads every device, and the device page asks again every few seconds.
+const planFor = 30 * time.Second
+
+type planMemo struct {
+	in PlanInput
+	at time.Time
+	p  planned
+}
+
+func sameTime(a, b *time.Time) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return a.Equal(*b)
+}
+
+// planOf is plan(in), kept planFor for the same window and sweep time.
+func (s *Service) planOf(ctx context.Context, in PlanInput) (planned, error) {
+	s.mu.Lock()
+	if m := s.planMemo; m != nil && s.clock().Sub(m.at) < planFor && m.in.From.Equal(in.From) && m.in.To.Equal(in.To) && sameTime(m.in.SweepAt, in.SweepAt) {
+		p := m.p
+		s.mu.Unlock()
+		return p, nil
+	}
+	s.mu.Unlock()
+	p, err := s.plan(ctx, in)
+	if err != nil {
+		return planned{}, err
+	}
+	s.mu.Lock()
+	s.planMemo = &planMemo{in: in, at: s.clock(), p: p}
+	s.mu.Unlock()
+	return p, nil
+}
+
+func (s *Service) plan(ctx context.Context, in PlanInput) (planned, error) {
 	if s.off.Load() {
-		return nil, nil
+		return planned{}, nil
 	}
 	st, err := s.inv.Settings(ctx)
 	if err != nil {
-		return nil, err
+		return planned{}, err
 	}
 	if st.allowed() != nil || !in.To.After(in.From) {
-		return nil, nil
+		return planned{}, nil
 	}
 	now := s.clock()
 	begin := in.From
@@ -248,18 +349,20 @@ func (s *Service) windowPlan(ctx context.Context, in PlanInput) ([]PlanStep, err
 		begin = now // inside the window: what is left of it
 	}
 	if !begin.Before(in.To) {
-		return nil, nil
+		return planned{}, nil
 	}
 	open := !now.Before(in.From)
+	_, queueRan := s.queueRanIn(st)
+	queueRan = queueRan && open // this window's queue already ran: what became owed since waits for the next window
 	// What every device is owed, read once. first: no check reached it yet; checks: the other checks queued or owed.
 	addrs, err := s.inv.Addresses(ctx)
 	if err != nil {
-		return nil, err
+		return planned{}, err
 	}
 	since := store.FormatTS(now.Add(-owedRetry))
 	last, err := s.weeklyTimes(ctx)
 	if err != nil {
-		return nil, err
+		return planned{}, err
 	}
 	var first, rest, weekly []string
 	for _, id := range addrs {
@@ -268,22 +371,22 @@ func (s *Service) windowPlan(ctx context.Context, in PlanInput) ([]PlanStep, err
 			continue
 		}
 		if err != nil {
-			return nil, err
+			return planned{}, err
 		}
 		if !dec.Allowed || dec.Never {
 			continue
 		}
 		o, err := s.owedState(ctx, id, since)
 		if err != nil {
-			return nil, err
+			return planned{}, err
 		}
 		s.mu.Lock()
 		tried := s.owedTried[id]
 		s.mu.Unlock()
 		switch {
-		case o.checked == 0 && (o.queuedNow > 0 || !tried):
+		case o.checked == 0 && (o.queuedNow > 0 || (!tried && !queueRan)):
 			first = append(first, id)
-		case o.queuedNow > 0 || (!tried && owedReason(dec, o) != ""):
+		case o.queuedNow > 0 || (!tried && !queueRan && owedReason(dec, o) != ""):
 			rest = append(rest, id)
 		}
 		if _, why := allPortsPlan(dec, st); why == "" {
@@ -335,7 +438,7 @@ func (s *Service) windowPlan(ctx context.Context, in PlanInput) ([]PlanStep, err
 
 	// 2. the round of SNMP reads, once a window
 	if n, err := s.planSNMP(ctx, open, st, now); err != nil {
-		return nil, err
+		return planned{}, err
 	} else if n > 0 {
 		per, ok := s.perItem(ctx, RunSNMP)
 		var d *time.Duration
@@ -350,7 +453,7 @@ func (s *Service) windowPlan(ctx context.Context, in PlanInput) ([]PlanStep, err
 	if st.Rate > 0 {
 		sw, err := s.liveRun(ctx, RunSweep)
 		if err != nil {
-			return nil, err
+			return planned{}, err
 		}
 		switch {
 		case sw != nil && sw.Priority != run.Person:
@@ -361,11 +464,15 @@ func (s *Service) windowPlan(ctx context.Context, in PlanInput) ([]PlanStep, err
 		case in.SweepAt != nil && !in.SweepAt.Before(in.From) && in.SweepAt.Before(in.To):
 			if n := newScope(st).count(); n > 0 {
 				d := s.sweepTime(ctx, st, n)
-				at := *in.SweepAt
-				if cursor != nil && cursor.After(at) {
-					at = *cursor
+				var at *time.Time // a step before it with no length leaves its start unknown, schedule or not
+				if cursor != nil {
+					t := *in.SweepAt
+					if cursor.After(t) {
+						t = *cursor
+					}
+					at = &t
 				}
-				add(PlanSweep, n, &at, &d, true)
+				add(PlanSweep, n, at, &d, true)
 			}
 		}
 	}
@@ -385,6 +492,7 @@ func (s *Service) windowPlan(ctx context.Context, in PlanInput) ([]PlanStep, err
 	}
 
 	// 5. the weekly scans of every port, one device at a time while the window has room for a whole run
+	res := planned{}
 	if len(weekly) > 0 && st.Rate >= nmapargv.AllPortsMinRate {
 		per, known := s.perItem(ctx, RunAllPorts)
 		n := len(weekly)
@@ -403,9 +511,11 @@ func (s *Service) windowPlan(ctx context.Context, in PlanInput) ([]PlanStep, err
 				d = &t
 			}
 			add(PlanWeeklyFull, n, cursor, d, true)
+			res.weekly, res.per, res.perKnown = weekly[:n], per, known
 		}
 	}
-	return out, nil
+	res.steps = out
+	return res, nil
 }
 
 // planSNMP is how many devices the window's round of SNMP reads covers: none when no round is set up, or when this window's round

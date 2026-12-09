@@ -179,3 +179,23 @@ func TestContract_INV46_HistoryOutlook(t *testing.T) {
 		t.Errorf("without asset: %+v, source asked %v", all, asked)
 	}
 }
+
+// A device's outlook that cannot be read does not fail the list of its runs: the state and next checks are null.
+func TestContract_INV46_HistoryAnswersWhenTheOutlookFails(t *testing.T) {
+	st := core.Safety{Days: []int{1}, From: "01:00", To: "05:00", Version: "v1"}
+	h := planHandlers(t, st, at(12, 0, 9), func(c *core.ScanningConfig) {
+		c.History = func(context.Context, string) ([]core.HistoryRun, error) {
+			return []core.HistoryRun{{ID: "r1", Kind: "device", Engine: "nmap-versions", Trigger: "person", Label: "10.0.0.1", StartedAt: at(1, 0, 8), Outcome: "ok"}}, nil
+		}
+		c.Outlook = func(context.Context, string) (core.DeviceOutlook, error) {
+			return core.DeviceOutlook{}, errors.New("unreadable")
+		}
+	})
+	got, err := h.ScanningGetScanningHistory(t.Context(), oas.ScanningGetScanningHistoryParams{Asset: oas.NewOptString("a-1")})
+	if err != nil || len(got.Items) != 1 || got.Items[0].ID != "r1" {
+		t.Fatalf("the runs still load: %+v, %v", got, err)
+	}
+	if _, ok := got.Now.Get(); ok || !got.NextCheckAt.Null || !got.NextFullPortsAt.Null {
+		t.Errorf("an unreadable outlook is null: %+v", got)
+	}
+}

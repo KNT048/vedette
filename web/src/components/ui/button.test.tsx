@@ -56,6 +56,20 @@ describe('Button busy state (docs/UI.md §8)', () => {
   })
 })
 
+describe('Button on a phone', () => {
+  it('never grows past its container: a long label wraps there (max-sm), and every size is a minimum height, not a fixed one', () => {
+    for (const size of ['sm', 'md', 'lg'] as const) {
+      const { unmount } = render(<Button size={size}>Check 1 unconfirmed and 1 confirmed findings</Button>)
+      const cls = screen.getByRole('button').className
+      expect(cls).toContain('max-sm:max-w-full')
+      expect(cls).toContain('max-sm:whitespace-normal')
+      expect(cls).toMatch(/max-sm:h-auto/)
+      expect(cls).toMatch(/max-sm:min-h-\d+/)
+      unmount()
+    }
+  })
+})
+
 describe('BusyNote', () => {
   afterEach(() => { vi.useRealTimers() })
 

@@ -3,9 +3,10 @@ package main
 import "testing"
 
 // skipUnderRace skips a test that checks data through the database at volume in one goroutine. The SQLite driver is Go translated
-// from C, so the race detector instruments every memory access of the database and such a test runs about 15 times slower (one went
-// from 6 s to 109 s), while it gives the detector no concurrency to look at. It still runs on every pull request, which tests without
-// -race; the daily -race run keeps the tests that exercise goroutines.
+// from C, so the race detector instruments every memory access of the database, while such a test gives the detector no
+// concurrency to look at. It still runs on every pull request, which tests without -race. Only the two tests that cost the most
+// under -race skip it: about 48 s each, run alone with two CPUs, which twice over (-count=2) would take this package, already
+// the slowest of the daily run, past 60 % of its time limit.
 func skipUnderRace(t *testing.T) {
 	t.Helper()
 	if underRace {

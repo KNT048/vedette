@@ -30,15 +30,15 @@
 
    ① Ownership ② the proof this target needs ③ the TXT record to add ④ Check
 
-4. **Scan it.** Once the target is verified, its page says what a scan does: every scan is a deep scan (every TCP port, service versions, safe checks, web scanning and OpenVAS when it is on), and a scan you start also runs the disruptive checks. Press **Deep scan now**. The first time, Vedette shows the sentence you confirm (that your company owns the target and that you may scan it) and keeps who confirmed it and when; press **Confirm and scan**. Later deep scans ask once more before they start, because a deep scan can load the router or firewall in front of the target: press **Start deep scan**.
+4. **Scan it.** Once the target is verified, press **Deep scan now**. Every scan is a deep scan (every TCP port, service versions, safe checks, web scanning and OpenVAS when it is on), and a scan you start also runs the disruptive checks. The first time, Vedette shows the sentence you confirm (that your company owns the target and that you may scan it) and keeps who confirmed it and when; press **Confirm and scan**. Later deep scans ask once more before they start, because a deep scan can load the router or firewall in front of the target: press **Start deep scan**.
 
    ![A target page](images/05-target.webp)
 
-   ① Deep scan now ② what the scan does ③ Deep scan settings ④ the tabs: Issues, Services, Names (for a domain), Scans, Ownership ⑤ the schedule, on the Scans tab
+   ① Deep scan now ② the last scan and its state ③ the ⋯ menu: Deep scan settings, Stop scanning this target, Delete ④ the tabs: Issues, Services, Names (for a domain), Scans, Ownership ⑤ the schedule, on the Scans tab
 
-   The box also scans each target by itself on a schedule: **Scans → Change** sets how often and when. Scheduled scans never run the risky checks. **Scan this target** turns both off for a target without removing it.
+   The box also scans each target by itself on a schedule: On the **Scans** tab, **Schedule → Change** sets how often and when. Scheduled scans never run the risky checks. **Stop scanning this target** (in the ⋯ menu) turns both off for a target without removing it.
 
-5. **Choose how hard it may hit** (optional): **Deep scan settings**. Turn off a group of checks for a production router, a fragile device or a site with a delete link, slow it down with **Gentle**, and list ports or web paths no scan engine may touch. Tick **Email the report after each scan** to have each scan's report mailed to the email channel's recipients (the email channel must be on, [recipe 04](04-alerts-email-telegram-zalo.md)). Press **Save settings**.
+5. **Choose how hard it may hit** (optional): **Deep scan settings** in the ⋯ menu of the target. Turn off a group of checks for a production router, a fragile device or a site with a delete link, slow it down with **Gentle**, and list ports or web paths no scan engine may touch. Tick **Email the report after each scan** to have each scan's report mailed to the email channel's recipients (the email channel must be on, [recipe 04](04-alerts-email-telegram-zalo.md)). Press **Save settings**.
 
    ![The Deep scan settings dialog](images/05-deep-settings.webp)
 

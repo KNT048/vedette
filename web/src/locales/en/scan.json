@@ -31,7 +31,7 @@
     "tooMany": "A scan can include at most {{max}} devices; {{count}} are selected. Narrow the selection, then scan the rest in a second run."
   },
   "reason": {
-    "unapproved": "Not approved in the inventory, so not scanned",
+    "unapproved": "Vulnerability checks start once the device is added",
     "excluded": "In the exclusion list",
     "out_of_scope": "Outside the confirmed scope",
     "no_ip": "No IP address, so it cannot be scanned. Add its IP on the device page",

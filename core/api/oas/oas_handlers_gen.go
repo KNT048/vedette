@@ -54599,7 +54599,8 @@ func (s *Server) handleScanningGetRunsIDRequest(args [1]string, argsEscaped bool
 // handleScanningGetScanningRequest handles scanning_get_scanning operation.
 //
 // Every scanning engine with its switch, state, memory cost, last and next run, the jobs running now,
-// and the shared safety settings (scope, window, speed, exclusions, fragile types).
+// the shared safety settings (scope, window, speed, exclusions, fragile types) and the plan of the
+// next scan window.
 //
 // GET /scanning
 func (s *Server) handleScanningGetScanningRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -54668,7 +54669,7 @@ func (s *Server) handleScanningGetScanningRequest(args [0]string, argsEscaped bo
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    ScanningGetScanningOperation,
-			OperationSummary: "Every scanning engine with its switch, state, memory cost, last and next run, the jobs running now, and the shared safety settings (scope, window, speed, exclusions, fragile types)",
+			OperationSummary: "Every scanning engine with its switch, state, memory cost, last and next run, the jobs running now, the shared safety settings (scope, window, speed, exclusions, fragile types) and the plan of the next scan window",
 			OperationID:      "scanning_get_scanning",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -54728,7 +54729,8 @@ func (s *Server) handleScanningGetScanningRequest(args [0]string, argsEscaped bo
 // Every run of the LAN engines (discovery sweeps, device identifications, SNMP reads) and every stored
 // scan of a public target, newest first, at most 200, with its outcome in words. The vulnerability
 // checks keep their own list (GET /scans/runs). Answers whether or not the Vulnerability scans module
-// is on.
+// is on. With asset it also tells the device's check state now and the box's next checks of it (now,
+// next_check_at, next_full_ports_at): the box's own times, null when it cannot tell.
 //
 // GET /scanning/history
 func (s *Server) handleScanningGetScanningHistoryRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -54807,7 +54809,7 @@ func (s *Server) handleScanningGetScanningHistoryRequest(args [0]string, argsEsc
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    ScanningGetScanningHistoryOperation,
-			OperationSummary: "Every run of the LAN engines (discovery sweeps, device identifications, SNMP reads) and every stored scan of a public target, newest first, at most 200, with its outcome in words. The vulnerability checks keep their own list (GET /scans/runs). Answers whether or not the Vulnerability scans module is on",
+			OperationSummary: "Every run of the LAN engines (discovery sweeps, device identifications, SNMP reads) and every stored scan of a public target, newest first, at most 200, with its outcome in words. The vulnerability checks keep their own list (GET /scans/runs). Answers whether or not the Vulnerability scans module is on. With asset it also tells the device's check state now and the box's next checks of it (now, next_check_at, next_full_ports_at): the box's own times, null when it cannot tell",
 			OperationID:      "scanning_get_scanning_history",
 			Body:             nil,
 			RawBody:          rawBody,

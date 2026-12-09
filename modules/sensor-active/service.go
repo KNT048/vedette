@@ -140,6 +140,8 @@ type Service struct {
 	typicalAt time.Time
 	// deviceTook is, by device, how long its own recent checks took and when that was read (deviceCheck), under mu.
 	deviceTook map[string]tookAt
+	// planMemo is the last window plan (planOf), under mu.
+	planMemo *planMemo
 
 	mu sync.Mutex
 	// curs is the engine work in progress, by run id ("" for work outside a run): one for each slot of the nmap lane at most. Stop,

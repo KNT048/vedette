@@ -1276,6 +1276,9 @@
     "dialogTitle_other": "Accept {{count}} AI suggestions?",
     "dialogBody_one": "Marks it not affected. It moves to Closed, where it can be asked again.",
     "dialogBody_other": "Marks all {{count}} not affected. They move to Closed, where each can be asked again.",
+    "dialogList": "What you accept",
+    "dialogMore_one": "and {{count}} more",
+    "dialogMore_other": "and {{count}} more",
     "dialogExploited_one": "{{count}} of them is on an exploited list. It's accepted only because you chose it.",
     "dialogExploited_other": "{{count}} of them are on an exploited list. They're accepted only because you chose them.",
     "submit_one": "Accept {{count}}",
@@ -1453,6 +1456,8 @@
       "how_one": "Checks this device's {{count}} CVE: vendor advisories first, the AI only for the rest.",
       "how_other": "Checks this device's {{count}} CVEs: vendor advisories first, the AI only for the rest."
     },
+    "seeAnswers_one": "See {{count}} AI suggestion",
+    "seeAnswers_other": "See {{count}} AI suggestions",
     "confirmN_one": "Accept {{count}} suggestion",
     "confirmN_other": "Accept {{count}} suggestions",
     "confirmAll_one": "Accept {{count}} suggestion",

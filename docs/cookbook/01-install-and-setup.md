@@ -31,9 +31,9 @@
 
    ① the steps of the wizard ② the tick box ③ Continue
 
-4. **Account** (step 2). Enter the setup code, the organization name, the time zone (every page, mail, schedule and report of the box uses it), your name, your sign-in email and a password of at least 12 characters.
+4. **Organization** (step 2). Enter the setup code, the organization name, the time zone (every page, mail, schedule and report of the box uses it), your name, your sign-in email and a password of at least 12 characters.
 
-   ![The Account step with its setup code field](images/01-setup-account.webp)
+   ![The Organization step with its setup code field](images/01-setup-account.webp)
 
    ① **Use sample data** opens a demo box with made-up devices instead (nothing is scanned) ② **Restore from a backup** brings back the data of an old box (recipe 08) ③ the setup code: lost it? run `journalctl -u vedette-core | grep setup_code` on the box ④ the time zone ⑤ the password
 
@@ -63,11 +63,11 @@
 
 ## Check that it worked
 
-You land on **Home**. **Today at a glance** answers the first question: how many findings are open on how many devices, by status, and how that changed. Under it, **Fix first** lists the updates to install first, and **Newly exploited** says when the CISA list of exploited vulnerabilities was last checked.
+You land on **Home**. The headline at the top names the one update to do first, and **Open the fix** takes you to it. Under it, **Your posture** answers the first question: how many findings are open, by urgency and by severity, how that changed, and on how many devices. **After that** lists the next updates, most urgent first; **Needs review** counts what waits for you; **Newly exploited** lists the products CISA has just added to its exploited list, by what Vedette knows about them on your network.
 
 ![Home after setup](images/01-home.webp)
 
-① today at a glance: open findings, devices watched, alerts sent, open incidents ② how many CVEs Vedette decided, how many your AI checked, how many are maybe affected ③ Fix first ④ when the exploited list was last checked
+① the update to do first ② your posture: open findings by urgency and severity, devices affected ③ After that: the next fixes ④ Needs review: incidents, alerts not delivered, devices that need your answer ⑤ Newly exploited: the products on your devices
 
 Within the first hour **Devices** starts to fill with what the sensor hears. **Settings → General** shows when the terms of use were accepted. Home also asks you to turn on two-step sign-in for your admin account: do it, an external scan needs it ([recipe 05](05-external-exposure-scan.md)).
 

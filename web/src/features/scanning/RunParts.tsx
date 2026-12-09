@@ -18,7 +18,9 @@ export function RunStateChip({ status, steps }: { status: RunStatus; steps?: Run
 /** The steps of a run counted by what really happened: ran (ended after it started, whatever its outcome), skipped (did not run),
  *  going now, waiting their turn, and of those that ran, how many failed, ended partly or were stopped. */
 export type StepTally = { count: number; ran: number; skipped: RunStep[]; live: number; waiting: number; failed: number; partial: number; stopped: number }
-export function tallySteps(steps: RunStep[]): StepTally {
+export function tallySteps(all: RunStep[]): StepTally {
+  // a step the box calls not needed (nothing for it to do) is neither run nor missing: it is not counted at all
+  const steps = all.filter((s) => s.cause !== 'not_needed')
   const by = (...st: RunStep['status'][]) => steps.filter((s) => st.includes(s.status))
   return {
     count: steps.length,
@@ -30,18 +32,22 @@ export function tallySteps(steps: RunStep[]): StepTally {
 }
 export const hasGaps = (x: StepTally) => x.skipped.length + x.failed + x.partial + x.stopped > 0
 
-/** "7 of 9 steps ran · 2 skipped: OpenVAS, ZAP · 1 failed": never "finished" for a step that did not run. One skipped step says why
- *  (the first sentence of its note); several are named, and each row says why. */
+/** "7 of 9 steps ran · 2 steps did not run: OpenVAS, ZAP · 1 failed": never "finished" for a step that did not run. `notRun` is the box's
+ *  own count (Run.steps_not_run); one step that did not run says why (the first sentence of its note, else the box's sentence); several
+ *  are named, and each row says why. Steps that were not needed are not counted. */
 export function useStepsLine() {
   const { t } = useTranslation('scanning')
-  return (steps: RunStep[]): string => {
+  // `named`: the page lists the steps with their causes, so the line names the steps that did not run instead of repeating why
+  return (steps: RunStep[], notRun?: number, named = false): string => {
     const x = tallySteps(steps)
-    const why = (s: RunStep) => (s.note ? s.note.split(/(?<=\.)\s/)[0]!.replace(/\.$/, '') : s.name)
+    const why = (s: RunStep) => { const w = s.note ?? s.reason; return w ? w.split(/(?<=\.)\s/)[0]!.replace(/\.$/, '') : s.name }
     const parts = [t('runs.stepsRan', { ran: x.ran, count: x.count })]
     if (x.live) parts.push(t('runs.stepsLive', { count: x.live }))
     if (x.waiting) parts.push(t('runs.stepsWaiting', { count: x.waiting }))
-    if (x.skipped.length === 1) parts.push(t('runs.stepsSkippedWhy', { why: why(x.skipped[0]!) }))
-    else if (x.skipped.length) parts.push(t('runs.stepsSkipped', { count: x.skipped.length, list: x.skipped.map((s) => s.name).join(', ') }))
+    const missing = notRun ?? x.skipped.length
+    if (missing === 1 && x.skipped.length === 1 && !named) parts.push(t('runs.stepsNotRunWhy', { count: 1, why: why(x.skipped[0]!) }))
+    else if (missing && missing === x.skipped.length) parts.push(t('runs.stepsNotRunList', { count: missing, list: x.skipped.map((s) => s.name).join(', ') }))
+    else if (missing) parts.push(t('runs.stepsNotRun', { count: missing }))
     if (x.failed) parts.push(t('runs.stepsFailed', { count: x.failed }))
     if (x.partial) parts.push(t('runs.stepsPartial', { count: x.partial }))
     if (x.stopped) parts.push(t('runs.stepsStopped', { count: x.stopped }))

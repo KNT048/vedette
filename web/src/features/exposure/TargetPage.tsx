@@ -9,6 +9,7 @@ import { Tag } from '@/components/common/Tag'
 import { fmtDate } from '@/lib/format'
 import { Breadcrumbs } from '@/components/common/Breadcrumbs'
 import { PageHeader, Section } from '@/components/common/PageHeader'
+import { Card } from '@/components/common/Card'
 import { PageTabs } from '@/components/common/PageFrame'
 import { QueryState, RequireModule } from '@/components/common/States'
 import { Chip } from '@/components/common/StatusChip'
@@ -133,7 +134,7 @@ function TargetView({ node }: { node: TargetNode }) {
         { id: 'issues', label: t('tabs.issues'), badge: c.issues > 0 ? { count: c.issues, label: t('tabs.issuesCount'), tone: 'off' as const } : undefined, panel: <IssuesPanel node={node} /> },
         { id: 'services', label: t('tabs.services'), badge: c.services > 0 ? { count: c.services, label: t('tabs.servicesCount'), tone: 'off' as const } : undefined, panel: <ServicesPanel node={node} gateway={boxIp(node) ? tree.data?.gateway ?? null : null} /> },
         ...(domain ? [{ id: 'names', label: t('tabs.names'), panel: <NamesPanel node={node} onEdit={() => setEditing(true)} /> }] : []),
-        { id: 'scans', label: live ? t('tabs.scanning') : t('tabs.scans'), highlight: live, panel: <div className="grid gap-6"><ScanSchedule node={node} /><ScansPanel node={node} /></div> },
+        { id: 'scans', label: live ? t('tabs.scanning') : t('tabs.scans'), highlight: live, panel: <div className="grid gap-2"><ScanSchedule node={node} /><Section id="history" title={t('schedule.history')}><ScansPanel node={node} /></Section></div> },
         { id: 'ownership', label: t('tabs.ownership'), badge: needsProof(node) ? { count: 1, label: t('tabs.needsYou') } : undefined, panel: <>
           <Section id="step-verify" label={t('proof.title')} description={t(`proof.description.${domain ? 'domain' : boxIp(node) ? 'boxIp' : 'ip'}`)} info={t(`proof.descriptionInfo.${domain ? 'domain' : boxIp(node) ? 'boxIp' : 'ip'}`)}>
             <ProofPanel node={node} />
@@ -164,9 +165,8 @@ function TargetView({ node }: { node: TargetNode }) {
 function ScanSchedule({ node }: { node: TargetNode }) {
   const { t } = useTranslation('exposure')
   return (
-    <section aria-label={t('schedule.name', { value: node.value })} className="grid gap-1">
-      <ScheduleEditor ownerKey={node.schedule_key} name={t('schedule.name', { value: node.value })} runNow={false} />
-      <p className="text-meta text-muted">{t('schedule.neverDisruptive')}</p>
-    </section>
+    <Section id="schedule" title={t('schedule.title')} description={t('schedule.neverDisruptive')}>
+      <Card><ScheduleEditor ownerKey={node.schedule_key} name={t('schedule.name', { value: node.value })} runNow={false} /></Card>
+    </Section>
   )
 }

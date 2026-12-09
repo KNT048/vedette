@@ -104,13 +104,8 @@
   "settingsOf": "Settings of {{name}}",
   "adminOnly": "Only an admin can turn engines on or off.",
   "box": {
-    "memory": "Engines that are on: up to {{used}} of this box's {{total}} of memory.",
-    "memoryInfo": "Upper limits, Vedette's core included: the engines use less most of the time.",
-    "overTitle": "The engines' memory limits add up to more than this box has",
-    "over": "If Vedette's core and every engine that is on reached their limits at the same time, they would need {{used}}; this box has {{total}}. The limits are upper bounds, not what they use all the time, so this is fine while the box stays responsive. If the box slows down or a scan stops for lack of memory, turn off an engine you do not need.",
-    "overViewer": "If Vedette's core and every engine that is on reached their limits at the same time, they would need {{used}}; this box has {{total}}. The limits are upper bounds, not what they use all the time, so this is fine while the box stays responsive. If the box slows down, an admin can turn off an engine that is not needed.",
-    "biggest": "{{name}} holds the most while it is on: up to {{size}}.",
-    "goTo": "Go to the {{name}} switch"
+    "memory": "Memory limits of the engines that are on: {{used}} in all; this box has {{total}}.",
+    "memoryInfo": "Upper limits, Vedette's core included. The engines use far less most of the time and rarely reach their limits together, so a sum above the box's memory is normal: an 8 GB box runs every engine. Vedette refuses to turn on an engine the memory cannot hold."
   },
   "cost": {
     "on": "up to {{size}} while on",
@@ -306,6 +301,12 @@
     "unsaved": "Unsaved changes",
     "discard": "Discard"
   },
+  "forecast": {
+    "retrySeconds_one": "You can press it again in {{count}} second.",
+    "retrySeconds_other": "You can press it again in {{count}} seconds.",
+    "retryMinutes_one": "You can press it again in about {{count}} minute.",
+    "retryMinutes_other": "You can press it again in about {{count}} minutes."
+  },
   "scanNow": {
     "device": "Check this device now",
     "selected_one": "Scan selected ({{count}})",
@@ -422,6 +423,15 @@
   "lastChecks": {
     "title": "Last checks",
     "see": "Open the run",
+    "now": {
+      "running": "Being checked now",
+      "ahead_one": "Waiting for the scanner, {{count}} ahead",
+      "ahead_other": "Waiting for the scanner, {{count}} ahead",
+      "next": "Starts next",
+      "etaWaiting": "should be done {{when}}"
+    },
+    "nextCheck": "Next check:",
+    "nextFull": "All ports:",
     "never": "Never",
     "off": "Off",
     "kind": {
@@ -449,6 +459,8 @@
     "allRuns": "All runs of this device"
   },
   "runs": {
+    "scanAgain": "Scan again",
+    "openNewRun": "Open the new run",
     "pageTitle": "Run",
     "caption": "Runs of every engine",
     "summary_one": "{{count}} run",
@@ -548,6 +560,22 @@
       "stopped": "Stopped",
       "skipped": "Skipped"
     },
+    "cause": {
+      "not_needed": "Not needed",
+      "engine_unavailable": "Scanner not available",
+      "waited_too_long": "Waited over 4 hours",
+      "no_time": "Out of time",
+      "upstream_not_run": "Earlier step did not run",
+      "not_reached": "Not reached"
+    },
+    "openEngine": "Open the scanner",
+    "runRemaining": "Run the remaining steps",
+    "stepsNotRunWhy_one": "{{count}} step did not run: {{why}}",
+    "stepsNotRunWhy_other": "{{count}} steps did not run: {{why}}",
+    "stepsNotRun_one": "{{count}} step did not run",
+    "stepsNotRun_other": "{{count}} steps did not run",
+    "stepsNotRunList_one": "{{count}} step did not run: {{list}}",
+    "stepsNotRunList_other": "{{count}} steps did not run: {{list}}",
     "step": {
       "seconds": "{{s}} s",
       "minutes": "{{m}} min",
@@ -584,9 +612,6 @@
     "stepsLive_other": "{{count}} running",
     "stepsWaiting_one": "{{count}} to go",
     "stepsWaiting_other": "{{count}} to go",
-    "stepsSkippedWhy": "1 skipped: {{why}}",
-    "stepsSkipped_one": "{{count}} skipped: {{list}}",
-    "stepsSkipped_other": "{{count}} skipped: {{list}}",
     "stepsPartial_one": "{{count}} partly done",
     "stepsPartial_other": "{{count}} partly done",
     "stepsStopped_one": "{{count}} stopped",
@@ -622,14 +647,50 @@
       "nights_other": "One network scan of your ranges needs {{count}} scan windows",
       "nightsWhy": "{{addresses}} addresses at the speed set. The scan goes on each night where it stopped.",
       "nightsFix": "Change the speed or window",
-      "memoryFix": "See the engines",
       "fragile_one": "{{count}} device is treated as fragile",
       "fragile_other": "{{count}} devices are treated as fragile",
       "fragileWhy": "Scanned once, gently, when first seen, then only listened to. Check that the list is right.",
       "fragileFix": "Review them"
     },
-    "runningTitle": "Running now",
+    "runningTitle": "Scanners now",
+    "board": {
+      "lane": { "nmap": "Network scanner (nmap)" },
+      "allFree": "Every scanner is free",
+      "free": "Free",
+      "freeEngine": "{{name}} · free",
+      "keptForPeople": "Kept for people",
+      "shared": "Shared",
+      "scheduled": "Scheduled",
+      "timeLeft": "about {{d}} left",
+      "almostDone": "less than a minute left",
+      "waiting": "Waiting",
+      "waitingPeople": "{{count}} from people",
+      "waitingScheduled": "{{count}} scheduled",
+      "waitingBackground": "{{count}} background",
+      "next": "Next",
+      "backgroundDone": "Background work done in about {{d}}",
+      "minutes": "{{m}} min",
+      "hours": "{{h}} h",
+      "hourMin": "{{h}} h {{m}} min"
+    },
     "orderTitle": "What each scan window runs, in order",
+    "plan": {
+      "rule": "Scans a person starts go first; background steps give way and go on after.",
+      "givesWay": "Gives way to your scans",
+      "nothing": "Nothing to do in this window",
+      "overruns": "Tonight's work does not fit the window; what is left goes on in the next window.",
+      "nextWindow": "Next window",
+      "at": "≈ {{time}}",
+      "minutes": "about {{d}}",
+      "devices_one": "{{count}} device",
+      "devices_other": "{{count}} devices",
+      "addresses_one": "{{count}} address",
+      "addresses_other": "{{count}} addresses",
+      "targets_one": "{{count}} target",
+      "targets_other": "{{count}} targets",
+      "weekly_one": "Weekly scan of every port: {{count}} device",
+      "weekly_other": "Weekly scan of every port: {{count}} devices"
+    },
     "orderDescription": "One step after the other, inside the window and the safety settings.",
     "changeWindow": "Change the window",
     "last": {

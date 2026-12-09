@@ -13,7 +13,7 @@ import { cidrRange, isPrivateCidr, LOCAL_RANGE_NAMES, normalizeRange, overlappin
 import { exposureMockRun, externalScanState, greenboneMock } from '@/features/exposure/mocks'
 import { exposureStepRuns, REASONS } from './runStepsMock'
 import { lastScanRun, liveScanRuns, planManualRun, runs as scanRunStore } from '@/features/scan/mocks'
-import type { DiscoveryRunInput, ForecastAction, RunEngine, RunForecast, Engine, EngineId, EnginePatch, ExclusionAdd, HistoryRun, RangeAdd, Run as RunSchema, RunDetail, RunningJob, RunStatus, Scanning, SafetyInput } from './contract'
+import type { DiscoveryRunInput, ForecastAction, RunEngine, RunForecast, Engine, EngineId, EnginePatch, ExclusionAdd, HistoryRun, RangeAdd, Run as RunSchema, RunDetail, RunningJob, RunStatus, Scanning, SafetyInput, DeviceCheckNow } from './contract'
 
 type EngineT = z.infer<typeof Engine>
 type Id = z.infer<typeof EngineId>
@@ -194,6 +194,50 @@ function engine(d: Def, running: Run[]): EngineT {
   }
 }
 
+/**
+ * The plan of the next scan window (Scanning.plan), as the box works it out: the window's absolute times, then the steps of the
+ * window in order with what each will cover. The first step starts when the window opens; a step starts when the one before it is
+ * done, and a step that cannot tell its time (the SNMP round: this box has no figure for it yet) leaves every start after it null.
+ * The vulnerability and public-scan steps follow their own schedules, so they appear only when their next start is inside the window.
+ */
+function scanPlan(st: ReturnType<typeof inventorySettingsStore.get>, engines: EngineT[]): z.infer<typeof Scanning>['plan'] {
+  const days = st.active.days.length ? st.active.days : [1, 2, 3, 4, 5, 6, 7]
+  const open = nextOpening(days, st.active.from)
+  if (!open || st.active.from === st.active.to) return null
+  const mins = (t: string) => { const [h, m] = t.split(':').map(Number) as [number, number]; return h * 60 + m }
+  const length = ((mins(st.active.to) - mins(st.active.from) + 1440) % 1440) * 60_000
+  const from = Date.parse(open)
+  const to = from + length
+  const devices = assetsStore.get().filter((a) => a.id !== BOX_ID)
+  const e = (id: Id) => engines.find((x) => x.id === id)
+  type Item = z.infer<typeof Scanning>['plan'] extends infer P ? P extends { items: Array<infer I> } ? I : never : never
+  const items: Item[] = []
+  let cursor: number | null = from
+  const add = (step: Item['step'], n: number, minutes: number | null, givesWay: boolean, at?: number) => {
+    if (n === 0) return
+    const start = at === undefined ? cursor : cursor === null ? at : Math.max(at, cursor)
+    items.push({ step, devices: n, est_start_at: start === null ? null : new Date(start).toISOString(), est_minutes: minutes, gives_way: givesWay })
+    cursor = start === null || minutes === null ? null : start + minutes * 60_000
+  }
+  if (e('nmap-discovery')?.enabled && st.scope_confirmed_at) {
+    add('first', Math.min(devices.length, 2), Math.min(devices.length, 2) * 3, true)
+    add('snmp', snmpStore.get().length, null, false)
+    const cost = scopeCost(st.lan_ranges, st.active.exclusions, days, st.active.from, st.active.to, st.active.rate)
+    add('sweep', cost.addresses, Math.ceil(cost.pass_seconds / 60), true)
+    add('checks', Math.min(devices.length, 6), Math.min(devices.length, 6) * 3, true)
+    add('weekly_full', Math.min(devices.length, 3), null, true)
+  }
+  const within = (iso: string | null | undefined) => (iso && Date.parse(iso) >= from && Date.parse(iso) < to ? Date.parse(iso) : null)
+  const vuln = e('nuclei')
+  const vulnAt = vuln?.enabled ? within(vuln.next_run_at) : null
+  if (vulnAt !== null) add('vuln', devices.length, null, false, vulnAt)
+  const zap = e('zap')
+  const zapAt = zap?.enabled ? within(zap.next_run_at) : null
+  if (zapAt !== null) add('external', 1, null, false, zapAt)
+  const overruns = items.some((i) => i.est_start_at !== null && i.est_minutes !== null && Date.parse(i.est_start_at) + i.est_minutes * 60_000 > to)
+  return { window_from_at: new Date(from).toISOString(), window_to_at: new Date(to).toISOString(), items, overruns }
+}
+
 export function scanningView(): z.infer<typeof Scanning> {
   const st = inventorySettingsStore.get()
   const running = live()
@@ -216,6 +260,7 @@ export function scanningView(): z.infer<typeof Scanning> {
       version: safetyVersion(),
     },
     engines, running, box: { memory_mb: 7680, reserved_mb: reserved },
+    plan: scanPlan(st, engines),
   }
 }
 
@@ -321,11 +366,11 @@ export const runsStore = collection<RunRow[]>('core_runs', () => [
   // hour a person's sweep may run outside the window ran out (the case a run page must not call finished)
   runBase({ id: 'run-m8', module: 'sensor-active', kind: 'lan_sweep', lane: 'nmap', title: 'LAN sweep of 192.168.10.0/24, 192.168.20.0/24, 10.20.0.0/22',
     status: 'partial', error: '1 step did not run: Not reached: the scanner was busy with another run until the hour this sweep may run outside the scan window ran out. The next window sweeps it.', steps_not_run: 1,
-    queued_at: minAgo(420), started_at: minAgo(418), ended_at: minAgo(358), updated_at: minAgo(358), total: 254 + 254 + 1022, done: 254 + 254 + 1022,
+    queued_at: minAgo(420), started_at: minAgo(418), ended_at: minAgo(358), updated_at: minAgo(358), total: 254 + 254 + 1022, done: 254 + 254,
     steps: [
       { seq: 1, name: '192.168.10.0/24', status: 'done', total: 254, done: 254, note: '14 hosts answered, 1 new device', cause: null, reason: null, started_at: minAgo(418), ended_at: minAgo(409) },
       { seq: 2, name: '192.168.20.0/24', status: 'done', total: 254, done: 254, note: '41 hosts answered, 9 new devices', cause: null, reason: null, started_at: minAgo(409), ended_at: minAgo(395) },
-      { seq: 3, name: '10.20.0.0/22', status: 'skipped', total: 1022, done: 1022, note: 'Not reached: the scanner was busy with another run until the hour this sweep may run outside the scan window ran out. The next window sweeps it.', cause: 'no_time', reason: REASONS.no_time, started_at: null, ended_at: minAgo(358) },
+      { seq: 3, name: '10.20.0.0/22', status: 'skipped', total: 1022, done: 0, note: 'Not reached: the scanner was busy with another run until the hour this sweep may run outside the scan window ran out. The next window sweeps it.', cause: 'no_time', reason: REASONS.no_time, started_at: null, ended_at: minAgo(358) },
     ],
     items: [
       { seq: 1, subject_kind: 'host', subject_id: null, label: '192.168.20.144', outcome: 'new', note: 'Answered on 22, 80 and 443' },
@@ -588,6 +633,26 @@ const runHandlers = [
   }),
 ]
 
+type Outlook = { now: z.infer<typeof DeviceCheckNow> | null; next_check_at: string | null; next_full_ports_at: string | null }
+const NO_OUTLOOK: Outlook = { now: null, next_check_at: null, next_full_ports_at: null }
+/**
+ * What GET /scanning/history?asset= says of a device beside its runs: its check going on or queued now, and when the box checks it next
+ * by itself, in the box's rules: a device whose safety rules stop regular scans (fragile, never) gets no later check and no weekly scan,
+ * every other device is next checked and scanned over every port when the next window opens. Without the network scan on, nothing.
+ */
+function deviceOutlook(id: string): Outlook {
+  const a = assetsStore.get().find((x) => x.id === id)
+  const st = inventorySettingsStore.get()
+  if (!a || !st.active.enabled || !st.scope_confirmed_at) return NO_OUTLOOK
+  const mine = live().find((r) => r.target_id === id)
+  const now: Outlook['now'] = !mine ? null
+    : mine.queued ? { run_id: mine.id, state: 'waiting', ahead: 1, eta_at: null }
+      : { run_id: mine.id, state: 'running', ahead: 0, eta_at: new Date(Date.now() + 3 * 60_000).toISOString() }
+  if (a.fragile) return { now, next_check_at: null, next_full_ports_at: null }
+  const open = nextOpening(st.active.days.length ? st.active.days : [1, 2, 3, 4, 5, 6, 7], st.active.from)
+  return { now, next_check_at: open, next_full_ports_at: open }
+}
+
 export const handlers = [
   ...runHandlers,
   http.get(`${API}/scanning`, () => guard('viewer') ?? HttpResponse.json(scanningView())),
@@ -602,7 +667,7 @@ export const handlers = [
     const ofDevice = (r: HistoryRow) => r.kind === 'device' ? ip !== '—' && (reached.get()[r.id] ?? []).includes(ip!)
       : r.kind === 'snmp' && readFrom !== null && (reached.get()[r.id] ?? []).includes(readFrom)
     const rows = ip === null ? historyStore.get() : historyStore.get().filter(ofDevice)
-    return HttpResponse.json({ items: [...rows].sort((a, b) => b.started_at.localeCompare(a.started_at)) })
+    return HttpResponse.json({ items: [...rows].sort((a, b) => b.started_at.localeCompare(a.started_at)), ...(asset === null ? NO_OUTLOOK : deviceOutlook(asset)) })
   }),
 
   http.put(`${API}/scanning/safety`, async ({ request }) => {

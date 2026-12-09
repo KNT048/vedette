@@ -56,28 +56,11 @@ func (s *Service) queueOwedNormal(ctx context.Context, windowStart time.Time) er
 		if !dec.Allowed || dec.Never {
 			continue
 		}
-		var checked, queuedNow, busy, gentle int
-		err = s.db.Reader().QueryRowContext(ctx, `SELECT
-			(SELECT count(*) FROM sa_probe p JOIN core_run r ON r.id = p.run_id WHERE r.module = ?3 AND r.subject_kind = 'device' AND r.subject_id = ?1
-				AND p.shape IN ('gentle', 'gentle_titles')),
-			(SELECT count(*) FROM sa_probe p JOIN core_run r ON r.id = p.run_id WHERE r.module = ?3 AND r.subject_kind = 'device' AND r.subject_id = ?1
-				AND p.shape IN ('normal', 'versions') AND p.time >= ?2),
-			(SELECT count(*) FROM core_run WHERE module = ?3 AND kind = ?4 AND subject_kind = 'device' AND subject_id = ?1 AND status IN ('queued', 'waiting', 'running')),
-			(SELECT count(*) FROM core_run r WHERE r.module = ?3 AND r.kind = ?4 AND r.subject_kind = 'device' AND r.subject_id = ?1
-				AND r.status IN ('done', 'partial', 'failed') AND EXISTS (SELECT 1 FROM sa_probe p WHERE p.run_id = r.id))`,
-			id, since, ModuleID, RunCheck).Scan(&gentle, &busy, &queuedNow, &checked)
+		o, err := s.owedState(ctx, id, since)
 		if err != nil {
-			return fmt.Errorf("sensoractive: read the scans of a device: %w", err)
+			return err
 		}
-		reason := ""
-		switch {
-		case queuedNow > 0:
-		case checked == 0: // no check of this device yet, whatever made it scannable (INV-27): its first one is tonight's, not the weekly round's
-			reason = "first_check"
-		case !dec.Fragile && !dec.Unclassified && !dec.FirstGentle && gentle > 0 && busy == 0:
-			// only a device whose look so far was gentle: any other device's scan is the queue's and the weekly round's
-			reason = "normal_owed"
-		}
+		reason := owedReason(dec, o)
 		if reason != "" {
 			if err := s.Enqueue(ctx, id, reason); err != nil {
 				return err
@@ -90,4 +73,48 @@ func (s *Service) queueOwedNormal(ctx context.Context, windowStart time.Time) er
 	w := windowStart
 	s.owedQueued.Store(&w)
 	return nil
+}
+
+// owed is what the box has done for a device and is queueing for it: the one read the window's queue (queueOwedNormal) and the plan of
+// the window (WindowPlan, DeviceOutlook) both ask, so what the plan says is what the queue then does.
+type owed struct {
+	checked    int    // device checks of it that ended and left a probe row
+	gentle     int    // its gentle probes, ever
+	busy       int    // its normal or versions probes since the owedRetry before now
+	queuedNow  int    // device checks of it queued, waiting or running now
+	lastNormal string // when its latest normal or versions probe was sent (store timestamp); "" when it has none
+}
+
+// owedState reads owed of device id; since is the time before which a normal or versions scan no longer counts as recent.
+func (s *Service) owedState(ctx context.Context, id string, since string) (owed, error) {
+	var o owed
+	err := s.db.Reader().QueryRowContext(ctx, `SELECT
+		(SELECT count(*) FROM sa_probe p JOIN core_run r ON r.id = p.run_id WHERE r.module = ?3 AND r.subject_kind = 'device' AND r.subject_id = ?1
+			AND p.shape IN ('gentle', 'gentle_titles')),
+		(SELECT count(*) FROM sa_probe p JOIN core_run r ON r.id = p.run_id WHERE r.module = ?3 AND r.subject_kind = 'device' AND r.subject_id = ?1
+			AND p.shape IN ('normal', 'versions') AND p.time >= ?2),
+		(SELECT count(*) FROM core_run WHERE module = ?3 AND kind = ?4 AND subject_kind = 'device' AND subject_id = ?1 AND status IN ('queued', 'waiting', 'running')),
+		(SELECT count(*) FROM core_run r WHERE r.module = ?3 AND r.kind = ?4 AND r.subject_kind = 'device' AND r.subject_id = ?1
+			AND r.status IN ('done', 'partial', 'failed') AND EXISTS (SELECT 1 FROM sa_probe p WHERE p.run_id = r.id)),
+		(SELECT coalesce(max(p.time), '') FROM sa_probe p JOIN core_run r ON r.id = p.run_id WHERE r.module = ?3 AND r.subject_kind = 'device' AND r.subject_id = ?1
+			AND p.shape IN ('normal', 'versions'))`,
+		id, since, ModuleID, RunCheck).Scan(&o.gentle, &o.busy, &o.queuedNow, &o.checked, &o.lastNormal)
+	if err != nil {
+		return owed{}, fmt.Errorf("sensoractive: read the scans of a device: %w", err)
+	}
+	return o, nil
+}
+
+// owedReason is why the window queues a check for a device that has none queued: "first_check" (no check reached it yet),
+// "normal_owed" (only a gentle look so far, and no normal scan in the last owedRetry), or "" (nothing is owed, or one is queued).
+func owedReason(dec Decision, o owed) string {
+	switch {
+	case o.queuedNow > 0:
+	case o.checked == 0: // no check of this device yet, whatever made it scannable (INV-27): its first one is tonight's, not the weekly round's
+		return "first_check"
+	case !dec.Fragile && !dec.Unclassified && !dec.FirstGentle && o.gentle > 0 && o.busy == 0:
+		// only a device whose look so far was gentle: any other device's scan is the queue's and the weekly round's
+		return "normal_owed"
+	}
+	return ""
 }

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { Link, useLocation } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -10,7 +10,8 @@ import { Tooltip } from '@/components/ui/tooltip'
 import type { JobProgress as Progress } from '@/lib/progress'
 import { useCan } from '@/lib/session'
 import { cn } from '@/lib/utils'
-import { useRunDiscovery, useScanning } from './api'
+import { useForecast, useRunDiscovery, useScanning } from './api'
+import { ForecastLine, isRefused } from './ForecastLine'
 import { ScopeButton } from './Fixes'
 import { isHere, runHref, runsHref } from './places'
 import { runningLabel } from './runningLabel'
@@ -37,7 +38,7 @@ export type ScanNowJob = Look & {
 }
 /** A LAN check with nmap (POST /scanning/engines/nmap-discovery/run): device ids or IPs (a device page, the Devices list
  *  selection) or the whole LAN scope, which the server resolves (never the box, never outside the scope or the exclusions). */
-export type ScanNowLan = Look & { targets: string[] | 'lan'; /** Show the progress under the button while its run goes on, and a link to a run in its way (default true); off where the page shows the runs itself or the button repeats on rows. */ showProgress?: boolean }
+export type ScanNowLan = Look & { targets: string[] | 'lan'; /** Show the progress under the button while its run goes on, and a link to a run in its way (default true); off where the page shows the runs itself or the button repeats on rows. */ showProgress?: boolean; /** The page's main button: ask the box what the press would do (a LAN sweep, or one device) and say it under the button; a press it would refuse disables the button. Off on rows, menus and selections. */ forecast?: boolean }
 
 /**
  * #850: Scan now where the person is (S-INV-1, S-SCAN-1): "Check this device now" (one device), "Scan selected (N)", "Scan the LAN
@@ -62,7 +63,7 @@ function JobButton({ label, runningLabel, variant = 'primary', size, className, 
   )
 }
 
-function LanButton({ targets, label, variant = 'primary', size, className, showProgress = true, describedBy }: ScanNowLan) {
+function LanButton({ targets, label, variant = 'primary', size, className, showProgress = true, describedBy, forecast = false }: ScanNowLan) {
   const { t } = useTranslation('scanning')
   const admin = useCan('admin')
   const q = useScanning()
@@ -91,10 +92,15 @@ function LanButton({ targets, label, variant = 'primary', size, className, showP
     : sweeping ? t(sweeping.queued ? 'scanNow.sweepQueued' : 'scanNow.sweepRunning')
     : targets !== 'lan' && ids.length === 0 ? t('scanNow.none')
     : ids.length > MAX_RUN_TARGETS ? t('scanNow.tooMany', { max: MAX_RUN_TARGETS, count: ids.length }) : null
+  // what the box says a press would do now: asked only for the one thing this button does, when nothing local already says no and no run of ours goes on
+  const f = useForecast(targets === 'lan' ? 'lan_sweep' : 'device_check', targets === 'lan' ? null : ids[0], forecast && !!disc && !blocked && !ours && (targets === 'lan' || ids.length === 1))
+  const said = forecast && !blocked && !ours && !run.isPending ? f.data : undefined
+  const refused = isRefused(said)
+  const forecastId = useId()
   return (
     <div className={cn('grid min-w-0 gap-2', className)}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <Button variant={variant} size={size} disabled={!q.data || !!blocked} busy={run.isPending || !!ours} busyLabel={t(queued ? 'scanNow.queued' : 'scanNow.running')} aria-describedby={describedBy}
+        <Button variant={variant} size={size} disabled={!q.data || !!blocked || refused} busy={run.isPending || !!ours} busyLabel={t(queued ? 'scanNow.queued' : 'scanNow.running')} aria-describedby={[describedBy, refused ? forecastId : null].filter(Boolean).join(' ') || undefined}
           onClick={() => run.mutate(targets === 'lan' ? undefined : ids, {
             onSuccess: (j) => {
               setMine(j.id)
@@ -118,6 +124,7 @@ function LanButton({ targets, label, variant = 'primary', size, className, showP
           </span>
         ) : null}
       </div>
+      {said ? <ForecastLine forecast={said} id={forecastId} /> : null}
       {finished ? <p role="status" className="text-meta text-muted">{t('scanNow.finished')} <Link to={targets === 'lan' || ids.length !== 1 ? '/devices' : `/devices/${encodeURIComponent(ids[0]!)}`} className="link">{t(targets === 'lan' || ids.length !== 1 ? 'scanNow.seeDevices' : 'scanNow.seeDevice')}</Link></p> : null}
       {ours && showProgress ? (
         <Card className="grid gap-2">

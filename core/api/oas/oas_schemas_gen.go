@@ -202102,6 +202102,51 @@ func (o NilScanningGetRunsOKItemsItemSubject) Or(d ScanningGetRunsOKItemsItemSub
 	return d
 }
 
+// NewNilScanningGetScanningHistoryOKNow returns new NilScanningGetScanningHistoryOKNow with value set to v.
+func NewNilScanningGetScanningHistoryOKNow(v ScanningGetScanningHistoryOKNow) NilScanningGetScanningHistoryOKNow {
+	return NilScanningGetScanningHistoryOKNow{
+		Value: v,
+	}
+}
+
+// NilScanningGetScanningHistoryOKNow is nullable ScanningGetScanningHistoryOKNow.
+type NilScanningGetScanningHistoryOKNow struct {
+	Value ScanningGetScanningHistoryOKNow
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilScanningGetScanningHistoryOKNow) SetTo(v ScanningGetScanningHistoryOKNow) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilScanningGetScanningHistoryOKNow) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilScanningGetScanningHistoryOKNow) SetToNull() {
+	o.Null = true
+	var v ScanningGetScanningHistoryOKNow
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilScanningGetScanningHistoryOKNow) Get() (v ScanningGetScanningHistoryOKNow, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilScanningGetScanningHistoryOKNow) Or(d ScanningGetScanningHistoryOKNow) ScanningGetScanningHistoryOKNow {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewNilScanningGetScanningOKEnginesItemFollows returns new NilScanningGetScanningOKEnginesItemFollows with value set to v.
 func NewNilScanningGetScanningOKEnginesItemFollows(v ScanningGetScanningOKEnginesItemFollows) NilScanningGetScanningOKEnginesItemFollows {
 	return NilScanningGetScanningOKEnginesItemFollows{
@@ -202186,6 +202231,51 @@ func (o NilScanningGetScanningOKEnginesItemLastRun) Get() (v ScanningGetScanning
 
 // Or returns value if set, or given parameter if does not.
 func (o NilScanningGetScanningOKEnginesItemLastRun) Or(d ScanningGetScanningOKEnginesItemLastRun) ScanningGetScanningOKEnginesItemLastRun {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilScanningGetScanningOKPlan returns new NilScanningGetScanningOKPlan with value set to v.
+func NewNilScanningGetScanningOKPlan(v ScanningGetScanningOKPlan) NilScanningGetScanningOKPlan {
+	return NilScanningGetScanningOKPlan{
+		Value: v,
+	}
+}
+
+// NilScanningGetScanningOKPlan is nullable ScanningGetScanningOKPlan.
+type NilScanningGetScanningOKPlan struct {
+	Value ScanningGetScanningOKPlan
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilScanningGetScanningOKPlan) SetTo(v ScanningGetScanningOKPlan) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilScanningGetScanningOKPlan) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilScanningGetScanningOKPlan) SetToNull() {
+	o.Null = true
+	var v ScanningGetScanningOKPlan
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilScanningGetScanningOKPlan) Get() (v ScanningGetScanningOKPlan, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilScanningGetScanningOKPlan) Or(d ScanningGetScanningOKPlan) ScanningGetScanningOKPlan {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -202366,6 +202456,51 @@ func (o NilScanningPatchScanningEnginesIDOKEnginesItemLastRun) Get() (v Scanning
 
 // Or returns value if set, or given parameter if does not.
 func (o NilScanningPatchScanningEnginesIDOKEnginesItemLastRun) Or(d ScanningPatchScanningEnginesIDOKEnginesItemLastRun) ScanningPatchScanningEnginesIDOKEnginesItemLastRun {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilScanningPatchScanningEnginesIDOKPlan returns new NilScanningPatchScanningEnginesIDOKPlan with value set to v.
+func NewNilScanningPatchScanningEnginesIDOKPlan(v ScanningPatchScanningEnginesIDOKPlan) NilScanningPatchScanningEnginesIDOKPlan {
+	return NilScanningPatchScanningEnginesIDOKPlan{
+		Value: v,
+	}
+}
+
+// NilScanningPatchScanningEnginesIDOKPlan is nullable ScanningPatchScanningEnginesIDOKPlan.
+type NilScanningPatchScanningEnginesIDOKPlan struct {
+	Value ScanningPatchScanningEnginesIDOKPlan
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilScanningPatchScanningEnginesIDOKPlan) SetTo(v ScanningPatchScanningEnginesIDOKPlan) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilScanningPatchScanningEnginesIDOKPlan) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilScanningPatchScanningEnginesIDOKPlan) SetToNull() {
+	o.Null = true
+	var v ScanningPatchScanningEnginesIDOKPlan
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilScanningPatchScanningEnginesIDOKPlan) Get() (v ScanningPatchScanningEnginesIDOKPlan, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilScanningPatchScanningEnginesIDOKPlan) Or(d ScanningPatchScanningEnginesIDOKPlan) ScanningPatchScanningEnginesIDOKPlan {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -278168,6 +278303,18 @@ func (s *ScanningGetRunsStatus) UnmarshalText(data []byte) error {
 
 type ScanningGetScanningHistoryOK struct {
 	Items []ScanningGetScanningHistoryOKItemsItem `json:"items"`
+	// With asset: when the box will next check the device by itself (its first check, a scan it is owed,
+	// or its weekly scan of every port, whichever is first, moved into the scan window); null when it
+	// cannot tell or the box never checks it again by itself (a fragile, unclassified or never-scan device
+	// after its gentle scan, scanning off, the device out of scope).
+	NextCheckAt NilDateTime `json:"next_check_at"`
+	// With asset: when the box will next scan every port of the device (the weekly scan, a week after the
+	// last one, moved into the scan window); null when the device never gets it (fragile, unclassified,
+	// never-scan, no network scan) or scanning is off.
+	NextFullPortsAt NilDateTime `json:"next_full_ports_at"`
+	// With asset: the live check of that device (running, or queued or waiting), null when there is none
+	// and without asset.
+	Now NilScanningGetScanningHistoryOKNow `json:"now"`
 }
 
 // GetItems returns the value of Items.
@@ -278175,9 +278322,39 @@ func (s *ScanningGetScanningHistoryOK) GetItems() []ScanningGetScanningHistoryOK
 	return s.Items
 }
 
+// GetNextCheckAt returns the value of NextCheckAt.
+func (s *ScanningGetScanningHistoryOK) GetNextCheckAt() NilDateTime {
+	return s.NextCheckAt
+}
+
+// GetNextFullPortsAt returns the value of NextFullPortsAt.
+func (s *ScanningGetScanningHistoryOK) GetNextFullPortsAt() NilDateTime {
+	return s.NextFullPortsAt
+}
+
+// GetNow returns the value of Now.
+func (s *ScanningGetScanningHistoryOK) GetNow() NilScanningGetScanningHistoryOKNow {
+	return s.Now
+}
+
 // SetItems sets the value of Items.
 func (s *ScanningGetScanningHistoryOK) SetItems(val []ScanningGetScanningHistoryOKItemsItem) {
 	s.Items = val
+}
+
+// SetNextCheckAt sets the value of NextCheckAt.
+func (s *ScanningGetScanningHistoryOK) SetNextCheckAt(val NilDateTime) {
+	s.NextCheckAt = val
+}
+
+// SetNextFullPortsAt sets the value of NextFullPortsAt.
+func (s *ScanningGetScanningHistoryOK) SetNextFullPortsAt(val NilDateTime) {
+	s.NextFullPortsAt = val
+}
+
+// SetNow sets the value of Now.
+func (s *ScanningGetScanningHistoryOK) SetNow(val NilScanningGetScanningHistoryOKNow) {
+	s.Now = val
 }
 
 type ScanningGetScanningHistoryOKItemsItem struct {
@@ -278602,10 +278779,110 @@ func (s *ScanningGetScanningHistoryOKItemsItemTrigger) UnmarshalText(data []byte
 	}
 }
 
+type ScanningGetScanningHistoryOKNow struct {
+	// How many runs the box takes before it: 0 while running; waiting: the runs queued before it in its
+	// lane (those that wait for the window: the checks that were queued before it).
+	Ahead int `json:"ahead"`
+	// When the box expects this check to end (running: from what is left of it; waiting: when it starts
+	// plus how long a check of this device takes); null when it cannot tell.
+	EtaAt NilDateTime `json:"eta_at"`
+	// The device check (a run of core/run: GET /runs/{id}).
+	RunID string `json:"run_id"`
+	// Running: the scanner is checking it now; waiting: the check is queued for the scanner, or waits for
+	// its turn in the scan window.
+	State ScanningGetScanningHistoryOKNowState `json:"state"`
+}
+
+// GetAhead returns the value of Ahead.
+func (s *ScanningGetScanningHistoryOKNow) GetAhead() int {
+	return s.Ahead
+}
+
+// GetEtaAt returns the value of EtaAt.
+func (s *ScanningGetScanningHistoryOKNow) GetEtaAt() NilDateTime {
+	return s.EtaAt
+}
+
+// GetRunID returns the value of RunID.
+func (s *ScanningGetScanningHistoryOKNow) GetRunID() string {
+	return s.RunID
+}
+
+// GetState returns the value of State.
+func (s *ScanningGetScanningHistoryOKNow) GetState() ScanningGetScanningHistoryOKNowState {
+	return s.State
+}
+
+// SetAhead sets the value of Ahead.
+func (s *ScanningGetScanningHistoryOKNow) SetAhead(val int) {
+	s.Ahead = val
+}
+
+// SetEtaAt sets the value of EtaAt.
+func (s *ScanningGetScanningHistoryOKNow) SetEtaAt(val NilDateTime) {
+	s.EtaAt = val
+}
+
+// SetRunID sets the value of RunID.
+func (s *ScanningGetScanningHistoryOKNow) SetRunID(val string) {
+	s.RunID = val
+}
+
+// SetState sets the value of State.
+func (s *ScanningGetScanningHistoryOKNow) SetState(val ScanningGetScanningHistoryOKNowState) {
+	s.State = val
+}
+
+// Running: the scanner is checking it now; waiting: the check is queued for the scanner, or waits for
+// its turn in the scan window.
+type ScanningGetScanningHistoryOKNowState string
+
+const (
+	ScanningGetScanningHistoryOKNowStateRunning ScanningGetScanningHistoryOKNowState = "running"
+	ScanningGetScanningHistoryOKNowStateWaiting ScanningGetScanningHistoryOKNowState = "waiting"
+)
+
+// AllValues returns all ScanningGetScanningHistoryOKNowState values.
+func (ScanningGetScanningHistoryOKNowState) AllValues() []ScanningGetScanningHistoryOKNowState {
+	return []ScanningGetScanningHistoryOKNowState{
+		ScanningGetScanningHistoryOKNowStateRunning,
+		ScanningGetScanningHistoryOKNowStateWaiting,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ScanningGetScanningHistoryOKNowState) MarshalText() ([]byte, error) {
+	switch s {
+	case ScanningGetScanningHistoryOKNowStateRunning:
+		return []byte(s), nil
+	case ScanningGetScanningHistoryOKNowStateWaiting:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ScanningGetScanningHistoryOKNowState) UnmarshalText(data []byte) error {
+	switch ScanningGetScanningHistoryOKNowState(data) {
+	case ScanningGetScanningHistoryOKNowStateRunning:
+		*s = ScanningGetScanningHistoryOKNowStateRunning
+		return nil
+	case ScanningGetScanningHistoryOKNowStateWaiting:
+		*s = ScanningGetScanningHistoryOKNowStateWaiting
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 type ScanningGetScanningOK struct {
 	Box ScanningGetScanningOKBox `json:"box"`
 	// Every engine of this version, in display order; post-v1 ones (credentialed scans) are not listed.
 	Engines []ScanningGetScanningOKEnginesItem `json:"engines"`
+	// What the next scan window will run, from the box's own estimates (ScanPlan); null when no window is
+	// set.
+	Plan NilScanningGetScanningOKPlan `json:"plan"`
 	// Jobs running or queued now across engines (queued tells which), for the "1 scan running, 1 queued"
 	// indicator of the top bar.
 	Running []ScanningGetScanningOKRunningItem `json:"running"`
@@ -278620,6 +278897,11 @@ func (s *ScanningGetScanningOK) GetBox() ScanningGetScanningOKBox {
 // GetEngines returns the value of Engines.
 func (s *ScanningGetScanningOK) GetEngines() []ScanningGetScanningOKEnginesItem {
 	return s.Engines
+}
+
+// GetPlan returns the value of Plan.
+func (s *ScanningGetScanningOK) GetPlan() NilScanningGetScanningOKPlan {
+	return s.Plan
 }
 
 // GetRunning returns the value of Running.
@@ -278640,6 +278922,11 @@ func (s *ScanningGetScanningOK) SetBox(val ScanningGetScanningOKBox) {
 // SetEngines sets the value of Engines.
 func (s *ScanningGetScanningOK) SetEngines(val []ScanningGetScanningOKEnginesItem) {
 	s.Engines = val
+}
+
+// SetPlan sets the value of Plan.
+func (s *ScanningGetScanningOK) SetPlan(val NilScanningGetScanningOKPlan) {
+	s.Plan = val
 }
 
 // SetRunning sets the value of Running.
@@ -279518,6 +279805,212 @@ func (s *ScanningGetScanningOKEnginesItemState) UnmarshalText(data []byte) error
 		return nil
 	case ScanningGetScanningOKEnginesItemStateUnavailable:
 		*s = ScanningGetScanningOKEnginesItemStateUnavailable
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ScanningGetScanningOKPlan struct {
+	// What the box will do in the window, in order; a step with nothing to do in it is left out. These are
+	// the box's own estimates: a time it cannot tell is null, and the page never estimates one.
+	Items []ScanningGetScanningOKPlanItemsItem `json:"items"`
+	// True when a step's estimate (start and minutes both known) ends after the window does: what is left
+	// goes on in the next window.
+	Overruns bool `json:"overruns"`
+	// The next scan window's opening, or the one that is open now (an absolute time, in the organization's
+	// zone when read); on a day without a window, the next window.
+	WindowFromAt time.Time `json:"window_from_at"`
+	WindowToAt   time.Time `json:"window_to_at"`
+}
+
+// GetItems returns the value of Items.
+func (s *ScanningGetScanningOKPlan) GetItems() []ScanningGetScanningOKPlanItemsItem {
+	return s.Items
+}
+
+// GetOverruns returns the value of Overruns.
+func (s *ScanningGetScanningOKPlan) GetOverruns() bool {
+	return s.Overruns
+}
+
+// GetWindowFromAt returns the value of WindowFromAt.
+func (s *ScanningGetScanningOKPlan) GetWindowFromAt() time.Time {
+	return s.WindowFromAt
+}
+
+// GetWindowToAt returns the value of WindowToAt.
+func (s *ScanningGetScanningOKPlan) GetWindowToAt() time.Time {
+	return s.WindowToAt
+}
+
+// SetItems sets the value of Items.
+func (s *ScanningGetScanningOKPlan) SetItems(val []ScanningGetScanningOKPlanItemsItem) {
+	s.Items = val
+}
+
+// SetOverruns sets the value of Overruns.
+func (s *ScanningGetScanningOKPlan) SetOverruns(val bool) {
+	s.Overruns = val
+}
+
+// SetWindowFromAt sets the value of WindowFromAt.
+func (s *ScanningGetScanningOKPlan) SetWindowFromAt(val time.Time) {
+	s.WindowFromAt = val
+}
+
+// SetWindowToAt sets the value of WindowToAt.
+func (s *ScanningGetScanningOKPlan) SetWindowToAt(val time.Time) {
+	s.WindowToAt = val
+}
+
+type ScanningGetScanningOKPlanItemsItem struct {
+	// How many devices (a sweep: addresses; external: targets) the step will cover in this window.
+	Devices int `json:"devices"`
+	// How long the step is expected to take, from what this box's own recent runs of it took or the rate
+	// it scans at; null when the box has no estimate (never a guess).
+	EstMinutes NilInt `json:"est_minutes"`
+	// When the step is expected to start, from the window's open and the estimates of the steps before it;
+	// null when a step before it cannot tell how long it takes.
+	EstStartAt NilDateTime `json:"est_start_at"`
+	// True when a person's scan started during the step takes the scanner first and the step goes on after
+	// it (background work); false when the person's scan does not touch it.
+	GivesWay bool `json:"gives_way"`
+	// First: the first checks of devices no check ever reached (up to 25 a window, before the sweep);
+	// snmp: the round of SNMP reads; sweep: the network sweep (the pass that is going on, or the one its
+	// schedule starts in this window); checks: the device checks the queue holds and the scans devices are
+	// owed; weekly_full: the weekly scan of every port, as many devices as fit the window; vuln: the safe
+	// vulnerability checks of the LAN devices; external: the scans of the public targets the box scans by
+	// itself.
+	Step ScanningGetScanningOKPlanItemsItemStep `json:"step"`
+}
+
+// GetDevices returns the value of Devices.
+func (s *ScanningGetScanningOKPlanItemsItem) GetDevices() int {
+	return s.Devices
+}
+
+// GetEstMinutes returns the value of EstMinutes.
+func (s *ScanningGetScanningOKPlanItemsItem) GetEstMinutes() NilInt {
+	return s.EstMinutes
+}
+
+// GetEstStartAt returns the value of EstStartAt.
+func (s *ScanningGetScanningOKPlanItemsItem) GetEstStartAt() NilDateTime {
+	return s.EstStartAt
+}
+
+// GetGivesWay returns the value of GivesWay.
+func (s *ScanningGetScanningOKPlanItemsItem) GetGivesWay() bool {
+	return s.GivesWay
+}
+
+// GetStep returns the value of Step.
+func (s *ScanningGetScanningOKPlanItemsItem) GetStep() ScanningGetScanningOKPlanItemsItemStep {
+	return s.Step
+}
+
+// SetDevices sets the value of Devices.
+func (s *ScanningGetScanningOKPlanItemsItem) SetDevices(val int) {
+	s.Devices = val
+}
+
+// SetEstMinutes sets the value of EstMinutes.
+func (s *ScanningGetScanningOKPlanItemsItem) SetEstMinutes(val NilInt) {
+	s.EstMinutes = val
+}
+
+// SetEstStartAt sets the value of EstStartAt.
+func (s *ScanningGetScanningOKPlanItemsItem) SetEstStartAt(val NilDateTime) {
+	s.EstStartAt = val
+}
+
+// SetGivesWay sets the value of GivesWay.
+func (s *ScanningGetScanningOKPlanItemsItem) SetGivesWay(val bool) {
+	s.GivesWay = val
+}
+
+// SetStep sets the value of Step.
+func (s *ScanningGetScanningOKPlanItemsItem) SetStep(val ScanningGetScanningOKPlanItemsItemStep) {
+	s.Step = val
+}
+
+// First: the first checks of devices no check ever reached (up to 25 a window, before the sweep);
+// snmp: the round of SNMP reads; sweep: the network sweep (the pass that is going on, or the one its
+// schedule starts in this window); checks: the device checks the queue holds and the scans devices are
+// owed; weekly_full: the weekly scan of every port, as many devices as fit the window; vuln: the safe
+// vulnerability checks of the LAN devices; external: the scans of the public targets the box scans by
+// itself.
+type ScanningGetScanningOKPlanItemsItemStep string
+
+const (
+	ScanningGetScanningOKPlanItemsItemStepFirst      ScanningGetScanningOKPlanItemsItemStep = "first"
+	ScanningGetScanningOKPlanItemsItemStepSnmp       ScanningGetScanningOKPlanItemsItemStep = "snmp"
+	ScanningGetScanningOKPlanItemsItemStepSweep      ScanningGetScanningOKPlanItemsItemStep = "sweep"
+	ScanningGetScanningOKPlanItemsItemStepChecks     ScanningGetScanningOKPlanItemsItemStep = "checks"
+	ScanningGetScanningOKPlanItemsItemStepWeeklyFull ScanningGetScanningOKPlanItemsItemStep = "weekly_full"
+	ScanningGetScanningOKPlanItemsItemStepVuln       ScanningGetScanningOKPlanItemsItemStep = "vuln"
+	ScanningGetScanningOKPlanItemsItemStepExternal   ScanningGetScanningOKPlanItemsItemStep = "external"
+)
+
+// AllValues returns all ScanningGetScanningOKPlanItemsItemStep values.
+func (ScanningGetScanningOKPlanItemsItemStep) AllValues() []ScanningGetScanningOKPlanItemsItemStep {
+	return []ScanningGetScanningOKPlanItemsItemStep{
+		ScanningGetScanningOKPlanItemsItemStepFirst,
+		ScanningGetScanningOKPlanItemsItemStepSnmp,
+		ScanningGetScanningOKPlanItemsItemStepSweep,
+		ScanningGetScanningOKPlanItemsItemStepChecks,
+		ScanningGetScanningOKPlanItemsItemStepWeeklyFull,
+		ScanningGetScanningOKPlanItemsItemStepVuln,
+		ScanningGetScanningOKPlanItemsItemStepExternal,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ScanningGetScanningOKPlanItemsItemStep) MarshalText() ([]byte, error) {
+	switch s {
+	case ScanningGetScanningOKPlanItemsItemStepFirst:
+		return []byte(s), nil
+	case ScanningGetScanningOKPlanItemsItemStepSnmp:
+		return []byte(s), nil
+	case ScanningGetScanningOKPlanItemsItemStepSweep:
+		return []byte(s), nil
+	case ScanningGetScanningOKPlanItemsItemStepChecks:
+		return []byte(s), nil
+	case ScanningGetScanningOKPlanItemsItemStepWeeklyFull:
+		return []byte(s), nil
+	case ScanningGetScanningOKPlanItemsItemStepVuln:
+		return []byte(s), nil
+	case ScanningGetScanningOKPlanItemsItemStepExternal:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ScanningGetScanningOKPlanItemsItemStep) UnmarshalText(data []byte) error {
+	switch ScanningGetScanningOKPlanItemsItemStep(data) {
+	case ScanningGetScanningOKPlanItemsItemStepFirst:
+		*s = ScanningGetScanningOKPlanItemsItemStepFirst
+		return nil
+	case ScanningGetScanningOKPlanItemsItemStepSnmp:
+		*s = ScanningGetScanningOKPlanItemsItemStepSnmp
+		return nil
+	case ScanningGetScanningOKPlanItemsItemStepSweep:
+		*s = ScanningGetScanningOKPlanItemsItemStepSweep
+		return nil
+	case ScanningGetScanningOKPlanItemsItemStepChecks:
+		*s = ScanningGetScanningOKPlanItemsItemStepChecks
+		return nil
+	case ScanningGetScanningOKPlanItemsItemStepWeeklyFull:
+		*s = ScanningGetScanningOKPlanItemsItemStepWeeklyFull
+		return nil
+	case ScanningGetScanningOKPlanItemsItemStepVuln:
+		*s = ScanningGetScanningOKPlanItemsItemStepVuln
+		return nil
+	case ScanningGetScanningOKPlanItemsItemStepExternal:
+		*s = ScanningGetScanningOKPlanItemsItemStepExternal
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -280551,6 +281044,9 @@ type ScanningPatchScanningEnginesIDOK struct {
 	Box ScanningPatchScanningEnginesIDOKBox `json:"box"`
 	// Every engine of this version, in display order; post-v1 ones (credentialed scans) are not listed.
 	Engines []ScanningPatchScanningEnginesIDOKEnginesItem `json:"engines"`
+	// What the next scan window will run, from the box's own estimates (ScanPlan); null when no window is
+	// set.
+	Plan NilScanningPatchScanningEnginesIDOKPlan `json:"plan"`
 	// Jobs running or queued now across engines (queued tells which), for the "1 scan running, 1 queued"
 	// indicator of the top bar.
 	Running []ScanningPatchScanningEnginesIDOKRunningItem `json:"running"`
@@ -280565,6 +281061,11 @@ func (s *ScanningPatchScanningEnginesIDOK) GetBox() ScanningPatchScanningEngines
 // GetEngines returns the value of Engines.
 func (s *ScanningPatchScanningEnginesIDOK) GetEngines() []ScanningPatchScanningEnginesIDOKEnginesItem {
 	return s.Engines
+}
+
+// GetPlan returns the value of Plan.
+func (s *ScanningPatchScanningEnginesIDOK) GetPlan() NilScanningPatchScanningEnginesIDOKPlan {
+	return s.Plan
 }
 
 // GetRunning returns the value of Running.
@@ -280585,6 +281086,11 @@ func (s *ScanningPatchScanningEnginesIDOK) SetBox(val ScanningPatchScanningEngin
 // SetEngines sets the value of Engines.
 func (s *ScanningPatchScanningEnginesIDOK) SetEngines(val []ScanningPatchScanningEnginesIDOKEnginesItem) {
 	s.Engines = val
+}
+
+// SetPlan sets the value of Plan.
+func (s *ScanningPatchScanningEnginesIDOK) SetPlan(val NilScanningPatchScanningEnginesIDOKPlan) {
+	s.Plan = val
 }
 
 // SetRunning sets the value of Running.
@@ -281463,6 +281969,212 @@ func (s *ScanningPatchScanningEnginesIDOKEnginesItemState) UnmarshalText(data []
 		return nil
 	case ScanningPatchScanningEnginesIDOKEnginesItemStateUnavailable:
 		*s = ScanningPatchScanningEnginesIDOKEnginesItemStateUnavailable
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ScanningPatchScanningEnginesIDOKPlan struct {
+	// What the box will do in the window, in order; a step with nothing to do in it is left out. These are
+	// the box's own estimates: a time it cannot tell is null, and the page never estimates one.
+	Items []ScanningPatchScanningEnginesIDOKPlanItemsItem `json:"items"`
+	// True when a step's estimate (start and minutes both known) ends after the window does: what is left
+	// goes on in the next window.
+	Overruns bool `json:"overruns"`
+	// The next scan window's opening, or the one that is open now (an absolute time, in the organization's
+	// zone when read); on a day without a window, the next window.
+	WindowFromAt time.Time `json:"window_from_at"`
+	WindowToAt   time.Time `json:"window_to_at"`
+}
+
+// GetItems returns the value of Items.
+func (s *ScanningPatchScanningEnginesIDOKPlan) GetItems() []ScanningPatchScanningEnginesIDOKPlanItemsItem {
+	return s.Items
+}
+
+// GetOverruns returns the value of Overruns.
+func (s *ScanningPatchScanningEnginesIDOKPlan) GetOverruns() bool {
+	return s.Overruns
+}
+
+// GetWindowFromAt returns the value of WindowFromAt.
+func (s *ScanningPatchScanningEnginesIDOKPlan) GetWindowFromAt() time.Time {
+	return s.WindowFromAt
+}
+
+// GetWindowToAt returns the value of WindowToAt.
+func (s *ScanningPatchScanningEnginesIDOKPlan) GetWindowToAt() time.Time {
+	return s.WindowToAt
+}
+
+// SetItems sets the value of Items.
+func (s *ScanningPatchScanningEnginesIDOKPlan) SetItems(val []ScanningPatchScanningEnginesIDOKPlanItemsItem) {
+	s.Items = val
+}
+
+// SetOverruns sets the value of Overruns.
+func (s *ScanningPatchScanningEnginesIDOKPlan) SetOverruns(val bool) {
+	s.Overruns = val
+}
+
+// SetWindowFromAt sets the value of WindowFromAt.
+func (s *ScanningPatchScanningEnginesIDOKPlan) SetWindowFromAt(val time.Time) {
+	s.WindowFromAt = val
+}
+
+// SetWindowToAt sets the value of WindowToAt.
+func (s *ScanningPatchScanningEnginesIDOKPlan) SetWindowToAt(val time.Time) {
+	s.WindowToAt = val
+}
+
+type ScanningPatchScanningEnginesIDOKPlanItemsItem struct {
+	// How many devices (a sweep: addresses; external: targets) the step will cover in this window.
+	Devices int `json:"devices"`
+	// How long the step is expected to take, from what this box's own recent runs of it took or the rate
+	// it scans at; null when the box has no estimate (never a guess).
+	EstMinutes NilInt `json:"est_minutes"`
+	// When the step is expected to start, from the window's open and the estimates of the steps before it;
+	// null when a step before it cannot tell how long it takes.
+	EstStartAt NilDateTime `json:"est_start_at"`
+	// True when a person's scan started during the step takes the scanner first and the step goes on after
+	// it (background work); false when the person's scan does not touch it.
+	GivesWay bool `json:"gives_way"`
+	// First: the first checks of devices no check ever reached (up to 25 a window, before the sweep);
+	// snmp: the round of SNMP reads; sweep: the network sweep (the pass that is going on, or the one its
+	// schedule starts in this window); checks: the device checks the queue holds and the scans devices are
+	// owed; weekly_full: the weekly scan of every port, as many devices as fit the window; vuln: the safe
+	// vulnerability checks of the LAN devices; external: the scans of the public targets the box scans by
+	// itself.
+	Step ScanningPatchScanningEnginesIDOKPlanItemsItemStep `json:"step"`
+}
+
+// GetDevices returns the value of Devices.
+func (s *ScanningPatchScanningEnginesIDOKPlanItemsItem) GetDevices() int {
+	return s.Devices
+}
+
+// GetEstMinutes returns the value of EstMinutes.
+func (s *ScanningPatchScanningEnginesIDOKPlanItemsItem) GetEstMinutes() NilInt {
+	return s.EstMinutes
+}
+
+// GetEstStartAt returns the value of EstStartAt.
+func (s *ScanningPatchScanningEnginesIDOKPlanItemsItem) GetEstStartAt() NilDateTime {
+	return s.EstStartAt
+}
+
+// GetGivesWay returns the value of GivesWay.
+func (s *ScanningPatchScanningEnginesIDOKPlanItemsItem) GetGivesWay() bool {
+	return s.GivesWay
+}
+
+// GetStep returns the value of Step.
+func (s *ScanningPatchScanningEnginesIDOKPlanItemsItem) GetStep() ScanningPatchScanningEnginesIDOKPlanItemsItemStep {
+	return s.Step
+}
+
+// SetDevices sets the value of Devices.
+func (s *ScanningPatchScanningEnginesIDOKPlanItemsItem) SetDevices(val int) {
+	s.Devices = val
+}
+
+// SetEstMinutes sets the value of EstMinutes.
+func (s *ScanningPatchScanningEnginesIDOKPlanItemsItem) SetEstMinutes(val NilInt) {
+	s.EstMinutes = val
+}
+
+// SetEstStartAt sets the value of EstStartAt.
+func (s *ScanningPatchScanningEnginesIDOKPlanItemsItem) SetEstStartAt(val NilDateTime) {
+	s.EstStartAt = val
+}
+
+// SetGivesWay sets the value of GivesWay.
+func (s *ScanningPatchScanningEnginesIDOKPlanItemsItem) SetGivesWay(val bool) {
+	s.GivesWay = val
+}
+
+// SetStep sets the value of Step.
+func (s *ScanningPatchScanningEnginesIDOKPlanItemsItem) SetStep(val ScanningPatchScanningEnginesIDOKPlanItemsItemStep) {
+	s.Step = val
+}
+
+// First: the first checks of devices no check ever reached (up to 25 a window, before the sweep);
+// snmp: the round of SNMP reads; sweep: the network sweep (the pass that is going on, or the one its
+// schedule starts in this window); checks: the device checks the queue holds and the scans devices are
+// owed; weekly_full: the weekly scan of every port, as many devices as fit the window; vuln: the safe
+// vulnerability checks of the LAN devices; external: the scans of the public targets the box scans by
+// itself.
+type ScanningPatchScanningEnginesIDOKPlanItemsItemStep string
+
+const (
+	ScanningPatchScanningEnginesIDOKPlanItemsItemStepFirst      ScanningPatchScanningEnginesIDOKPlanItemsItemStep = "first"
+	ScanningPatchScanningEnginesIDOKPlanItemsItemStepSnmp       ScanningPatchScanningEnginesIDOKPlanItemsItemStep = "snmp"
+	ScanningPatchScanningEnginesIDOKPlanItemsItemStepSweep      ScanningPatchScanningEnginesIDOKPlanItemsItemStep = "sweep"
+	ScanningPatchScanningEnginesIDOKPlanItemsItemStepChecks     ScanningPatchScanningEnginesIDOKPlanItemsItemStep = "checks"
+	ScanningPatchScanningEnginesIDOKPlanItemsItemStepWeeklyFull ScanningPatchScanningEnginesIDOKPlanItemsItemStep = "weekly_full"
+	ScanningPatchScanningEnginesIDOKPlanItemsItemStepVuln       ScanningPatchScanningEnginesIDOKPlanItemsItemStep = "vuln"
+	ScanningPatchScanningEnginesIDOKPlanItemsItemStepExternal   ScanningPatchScanningEnginesIDOKPlanItemsItemStep = "external"
+)
+
+// AllValues returns all ScanningPatchScanningEnginesIDOKPlanItemsItemStep values.
+func (ScanningPatchScanningEnginesIDOKPlanItemsItemStep) AllValues() []ScanningPatchScanningEnginesIDOKPlanItemsItemStep {
+	return []ScanningPatchScanningEnginesIDOKPlanItemsItemStep{
+		ScanningPatchScanningEnginesIDOKPlanItemsItemStepFirst,
+		ScanningPatchScanningEnginesIDOKPlanItemsItemStepSnmp,
+		ScanningPatchScanningEnginesIDOKPlanItemsItemStepSweep,
+		ScanningPatchScanningEnginesIDOKPlanItemsItemStepChecks,
+		ScanningPatchScanningEnginesIDOKPlanItemsItemStepWeeklyFull,
+		ScanningPatchScanningEnginesIDOKPlanItemsItemStepVuln,
+		ScanningPatchScanningEnginesIDOKPlanItemsItemStepExternal,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ScanningPatchScanningEnginesIDOKPlanItemsItemStep) MarshalText() ([]byte, error) {
+	switch s {
+	case ScanningPatchScanningEnginesIDOKPlanItemsItemStepFirst:
+		return []byte(s), nil
+	case ScanningPatchScanningEnginesIDOKPlanItemsItemStepSnmp:
+		return []byte(s), nil
+	case ScanningPatchScanningEnginesIDOKPlanItemsItemStepSweep:
+		return []byte(s), nil
+	case ScanningPatchScanningEnginesIDOKPlanItemsItemStepChecks:
+		return []byte(s), nil
+	case ScanningPatchScanningEnginesIDOKPlanItemsItemStepWeeklyFull:
+		return []byte(s), nil
+	case ScanningPatchScanningEnginesIDOKPlanItemsItemStepVuln:
+		return []byte(s), nil
+	case ScanningPatchScanningEnginesIDOKPlanItemsItemStepExternal:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ScanningPatchScanningEnginesIDOKPlanItemsItemStep) UnmarshalText(data []byte) error {
+	switch ScanningPatchScanningEnginesIDOKPlanItemsItemStep(data) {
+	case ScanningPatchScanningEnginesIDOKPlanItemsItemStepFirst:
+		*s = ScanningPatchScanningEnginesIDOKPlanItemsItemStepFirst
+		return nil
+	case ScanningPatchScanningEnginesIDOKPlanItemsItemStepSnmp:
+		*s = ScanningPatchScanningEnginesIDOKPlanItemsItemStepSnmp
+		return nil
+	case ScanningPatchScanningEnginesIDOKPlanItemsItemStepSweep:
+		*s = ScanningPatchScanningEnginesIDOKPlanItemsItemStepSweep
+		return nil
+	case ScanningPatchScanningEnginesIDOKPlanItemsItemStepChecks:
+		*s = ScanningPatchScanningEnginesIDOKPlanItemsItemStepChecks
+		return nil
+	case ScanningPatchScanningEnginesIDOKPlanItemsItemStepWeeklyFull:
+		*s = ScanningPatchScanningEnginesIDOKPlanItemsItemStepWeeklyFull
+		return nil
+	case ScanningPatchScanningEnginesIDOKPlanItemsItemStepVuln:
+		*s = ScanningPatchScanningEnginesIDOKPlanItemsItemStepVuln
+		return nil
+	case ScanningPatchScanningEnginesIDOKPlanItemsItemStepExternal:
+		*s = ScanningPatchScanningEnginesIDOKPlanItemsItemStepExternal
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)

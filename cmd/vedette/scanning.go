@@ -44,6 +44,8 @@ func scanningHandlers(d deps) *core.ScanningHandlers {
 				WeekWindows: c.WeekWindows, FitsWindow: c.Windows <= 1, FitsWeek: c.FitsWeek()}, nil
 		},
 		History: e.history, // scanninghistory.go
+		Outlook: e.outlook, // scanningplan.go
+		Plan:    e.planSources(),
 		TimeZone: func(ctx context.Context) string {
 			if d.Core == nil {
 				return ""

@@ -83,8 +83,9 @@ type (
 // container, S-EXP-2). The scan calls it after the runner, only for an IP target that passed the gate (INV-1, INV-13); ip is that
 // target. The implementation keeps its own fences (the worker checks again that ip is the box's own egress) and writes every probe
 // to the probe log before it is sent (LEGAL §3). Services are untrusted; Ports is how many TCP ports it probed and Probed which ones
-// (INV-22 counts a port as checked only by a scan that probed it). A step that could not run for a reason the page may show (the
-// module is off, the scanner is busy) returns *Unavailable.
+// (INV-22 counts a port as checked only by a scan that probed it). A call that did not run for a reason the page may show returns
+// *NotNeeded (the module is off) or *NotRun (the scan worker is away or older). The step's bound comes with ctx (StepBound): the
+// scanner counts it from when nmap is granted to the call, and a call it ended returns context.DeadlineExceeded.
 type ServiceScanner interface {
 	ScanServices(ctx context.Context, t ScanTarget, ip netip.Addr) (ServiceScan, error)
 }
@@ -94,7 +95,7 @@ type ServiceScanner interface {
 // most commonports.MaxBelievableOpen). The scan leaves out of the second run the ports the target's settings skip and those its own
 // network answers (INV-44), and does not start it when no port is left. ScanOpenPorts returns ErrPortsFirstUnsupported when the
 // scan container runs the deep scan in one run only (an older worker): the scan then calls ScanServices, as before. Errors are
-// ScanServices' (*Unavailable, ErrServicesTimedOut, ErrAnswersEverywhere: more than commonports.MaxBelievableOpen ports open).
+// ScanServices' (*NotNeeded, *NotRun, ErrServicesTimedOut, ErrAnswersEverywhere: more than commonports.MaxBelievableOpen ports open).
 type PortsFirstScanner interface {
 	ScanOpenPorts(ctx context.Context, t ScanTarget, ip netip.Addr) (OpenPorts, error)
 	ScanOpenServices(ctx context.Context, t ScanTarget, ip netip.Addr, ports []int) (ServiceScan, error)
@@ -169,7 +170,7 @@ func (r ScriptRow) vulnerable() bool {
 
 // Matcher compares identified services with the exploited CVEs: the CISA KEV list with the NVD version ranges the feeds keep
 // (exploited CVEs only). It is pure with respect to exposure: it reads the list and returns rows, it stores nothing. A
-// list that cannot be read for a reason the page may show returns *Unavailable.
+// list that cannot be read for a reason the page may show returns *NotNeeded (the Feeds module is off) or *NotRun.
 type Matcher interface {
 	Match(ctx context.Context, services []ServiceRow) (Matches, error)
 }
@@ -195,16 +196,6 @@ type RuledOutRow struct {
 	CVE    string
 	Reason string
 }
-
-// Unavailable is the error of a ServiceScanner or a Matcher whose step did not run, with a reason the page shows as is. Any other
-// error is logged and shown as a failure without its text. Pending says the engine is on but not ready yet (its image is still
-// downloading): the step is skipped with the reason, and the run ends partly done, never done.
-type Unavailable struct {
-	Reason  string
-	Pending bool
-}
-
-func (e *Unavailable) Error() string { return e.Reason }
 
 // The errors of a ServiceScanner whose nmap ran but whose result says nothing about the services:
 // ErrAnswersEverywhere, the address answered on more than commonports.MaxBelievableOpen
@@ -262,6 +253,49 @@ const (
 	FullPortsLimit      = 36 * time.Minute
 	FullListLimit       = 30 * time.Minute
 )
+
+// stepBoundKey carries the bound of an engine call (withStepBound); engineStepKey the step that makes it.
+type (
+	stepBoundKey  struct{}
+	engineStepKey struct{}
+)
+
+// withStepBound gives the engine calls made with ctx the bound of their step key, d. The scanner applies it from the moment its engine
+// is granted to the call: a wait in the engine's queue behind other scans does not count, so exposure never cuts the call itself. A
+// call its bound ended returns context.DeadlineExceeded while ctx goes on. While the call waits for its engine, the step shows why
+// (EngineWait).
+func withStepBound(ctx context.Context, key string, d time.Duration) context.Context {
+	return context.WithValue(context.WithValue(ctx, stepBoundKey{}, d), engineStepKey{}, key)
+}
+
+// EngineWait is how an engine call made with ctx shows its wait for its engine on the step that makes it: queued sets the step's
+// note to the line of the queued job (its place in line, or what keeps it), granted clears it once the engine runs the job (its
+// own progress reports take over from there). Both are quick, and do nothing outside a scan's step.
+func EngineWait(ctx context.Context) (queued func(line string), granted func()) {
+	say := func(string) {}
+	if rs := runStepsOf(ctx); rs != nil {
+		key, _ := ctx.Value(engineStepKey{}).(string)
+		if key != "" {
+			say = func(note string) {
+				k := key
+				if k == stepKeyPorts && rs.state(stepKeyServices) == corerun.Running { // the deep scan's run on open ports
+					k = stepKeyServices
+				}
+				rs.say(k, note)
+			}
+		}
+	} else if a, ok := ctx.Value(addressStepKey{}).(addressSink); ok { // the step of one of a domain's addresses
+		say = func(note string) { a.rs.say(a.key, note) }
+	}
+	return say, func() { say("") }
+}
+
+// StepBound is the bound of the engine call ctx carries (withStepBound), counted from when the engine is granted to the call; ok
+// false when exposure gave none (the scanner's own default holds then).
+func StepBound(ctx context.Context) (time.Duration, bool) {
+	d, ok := ctx.Value(stepBoundKey{}).(time.Duration)
+	return d, ok && d > 0
+}
 
 // The lines of a deep scan's service step, with its own bounds in them (%d minutes).
 const (
@@ -411,14 +445,13 @@ func (s *Service) identifyIP(ctx context.Context, st ScanTarget, ip netip.Addr, 
 		rs.skip(ctx, stepKeyServices, notAnswersEverywhere)
 		return c, nil
 	}
-	sctx, cancel := context.WithTimeout(ctx, limit)
-	defer cancel()
 	rs.start(ctx, stepKeyPorts)
-	res, split, err := s.scanServices(sctx, st, ip, c.Ports)
+	// The step's bound goes with the call: the scanner counts it from when nmap is granted to it, never the wait in nmap's queue.
+	res, split, err := s.scanServices(withStepBound(ctx, stepKeyPorts, limit), st, ip, c.Ports)
 	if split {
 		gaveUp = fmt.Sprintf(notDeepGaveUpSplit, int(FullPortsLimit/time.Minute), int(FullListLimit/time.Minute))
 	}
-	var un *Unavailable
+	reason, cause, notRan := whyNot(err)
 	switch {
 	case err == nil:
 		got := []ServiceRow{}
@@ -511,12 +544,14 @@ func (s *Service) identifyIP(ctx context.Context, st ScanTarget, ip netip.Addr, 
 		c.NotChecked = append(c.NotChecked, NotCheckedRow{Kind: "services", Text: gaveUp})
 		rs.endFirstOpen(ctx, corerun.Failed, gaveUp, stepKeyPorts, stepKeyServices)
 		s.identificationCut(ctx, ip, gaveUp)
-	case errors.As(err, &un):
-		why := "Service identification (nmap -sV) did not run: " + clipText(un.Reason, 200)
+	case notRan:
+		why := "Service identification (nmap -sV) did not run: " + clipText(reason, 200)
 		c.NotChecked = append(c.NotChecked, NotCheckedRow{Kind: "services", Text: why})
-		rs.skip(ctx, stepKeyPorts, why) // not a failure of the scan: the box cannot run it now, and says why
-		rs.skip(ctx, stepKeyServices, why)
-	case sctx.Err() != nil:
+		// Not needed (the module off, no capability): an intentional skip. Not run (the worker away or older): the run says so, and
+		// the templates, which need the services, did not run because of it.
+		rs.skipFor(ctx, stepKeyPorts, cause, why)
+		rs.skipFor(ctx, stepKeyServices, cause, why)
+	case errors.Is(err, context.DeadlineExceeded): // the step's bound, counted from when nmap was granted to it
 		c.NotChecked = append(c.NotChecked, NotCheckedRow{Kind: "services", Text: slow})
 		rs.endFirstOpen(ctx, corerun.Failed, slow, stepKeyPorts, stepKeyServices)
 		s.identificationCut(ctx, ip, slow)
@@ -528,6 +563,9 @@ func (s *Service) identifyIP(ctx context.Context, st ScanTarget, ip netip.Addr, 
 	}
 	if err != nil {
 		notDeep()
+		if !notRan || cause != corerun.CauseNotNeeded { // identification should have run and did not finish: so did not the templates, which need it
+			rs.causeOn(stepKeyNuclei, corerun.CauseUpstreamNotRun)
+		}
 	}
 	return s.runTemplates(ctx, st, ip, c) // INV-23: safe templates for the exploited CVEs the services match
 }
@@ -694,10 +732,10 @@ func (s *Service) withServiceVulns(ctx context.Context, snap *vulnSet) bool {
 		return false
 	}
 	m, err := s.cfg.Matcher.Match(ctx, snap.Services)
-	var un *Unavailable
+	reason, _, notRan := whyNot(err)
 	switch {
-	case errors.As(err, &un):
-		snap.NotChecked = append(snap.NotChecked, NotCheckedRow{Kind: "cve", Text: "The identified services were not compared with exploited vulnerabilities: " + clipText(un.Reason, 200)})
+	case notRan:
+		snap.NotChecked = append(snap.NotChecked, NotCheckedRow{Kind: "cve", Text: "The identified services were not compared with exploited vulnerabilities: " + clipText(reason, 200)})
 		return false
 	case err != nil:
 		s.cfg.Log.ErrorContext(ctx, "exposure: comparing services with exploited vulnerabilities failed", "snapshot", snap.ID, "error", err)

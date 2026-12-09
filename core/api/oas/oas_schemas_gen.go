@@ -161419,7 +161419,6 @@ const (
 	InventoryGetInventorySnmpDevicesIDOKBlockedReasonMoved             InventoryGetInventorySnmpDevicesIDOKBlockedReason = "moved"
 	InventoryGetInventorySnmpDevicesIDOKBlockedReasonSecretLost        InventoryGetInventorySnmpDevicesIDOKBlockedReason = "secret_lost"
 	InventoryGetInventorySnmpDevicesIDOKBlockedReasonUnavailable       InventoryGetInventorySnmpDevicesIDOKBlockedReason = "unavailable"
-	InventoryGetInventorySnmpDevicesIDOKBlockedReasonBusy              InventoryGetInventorySnmpDevicesIDOKBlockedReason = "busy"
 )
 
 // AllValues returns all InventoryGetInventorySnmpDevicesIDOKBlockedReason values.
@@ -161444,7 +161443,6 @@ func (InventoryGetInventorySnmpDevicesIDOKBlockedReason) AllValues() []Inventory
 		InventoryGetInventorySnmpDevicesIDOKBlockedReasonMoved,
 		InventoryGetInventorySnmpDevicesIDOKBlockedReasonSecretLost,
 		InventoryGetInventorySnmpDevicesIDOKBlockedReasonUnavailable,
-		InventoryGetInventorySnmpDevicesIDOKBlockedReasonBusy,
 	}
 }
 
@@ -161488,8 +161486,6 @@ func (s InventoryGetInventorySnmpDevicesIDOKBlockedReason) MarshalText() ([]byte
 	case InventoryGetInventorySnmpDevicesIDOKBlockedReasonSecretLost:
 		return []byte(s), nil
 	case InventoryGetInventorySnmpDevicesIDOKBlockedReasonUnavailable:
-		return []byte(s), nil
-	case InventoryGetInventorySnmpDevicesIDOKBlockedReasonBusy:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -161556,9 +161552,6 @@ func (s *InventoryGetInventorySnmpDevicesIDOKBlockedReason) UnmarshalText(data [
 	case InventoryGetInventorySnmpDevicesIDOKBlockedReasonUnavailable:
 		*s = InventoryGetInventorySnmpDevicesIDOKBlockedReasonUnavailable
 		return nil
-	case InventoryGetInventorySnmpDevicesIDOKBlockedReasonBusy:
-		*s = InventoryGetInventorySnmpDevicesIDOKBlockedReasonBusy
-		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
@@ -161588,7 +161581,6 @@ const (
 	InventoryGetInventorySnmpDevicesIDOKLastReasonMoved             InventoryGetInventorySnmpDevicesIDOKLastReason = "moved"
 	InventoryGetInventorySnmpDevicesIDOKLastReasonSecretLost        InventoryGetInventorySnmpDevicesIDOKLastReason = "secret_lost"
 	InventoryGetInventorySnmpDevicesIDOKLastReasonUnavailable       InventoryGetInventorySnmpDevicesIDOKLastReason = "unavailable"
-	InventoryGetInventorySnmpDevicesIDOKLastReasonBusy              InventoryGetInventorySnmpDevicesIDOKLastReason = "busy"
 )
 
 // AllValues returns all InventoryGetInventorySnmpDevicesIDOKLastReason values.
@@ -161613,7 +161605,6 @@ func (InventoryGetInventorySnmpDevicesIDOKLastReason) AllValues() []InventoryGet
 		InventoryGetInventorySnmpDevicesIDOKLastReasonMoved,
 		InventoryGetInventorySnmpDevicesIDOKLastReasonSecretLost,
 		InventoryGetInventorySnmpDevicesIDOKLastReasonUnavailable,
-		InventoryGetInventorySnmpDevicesIDOKLastReasonBusy,
 	}
 }
 
@@ -161657,8 +161648,6 @@ func (s InventoryGetInventorySnmpDevicesIDOKLastReason) MarshalText() ([]byte, e
 	case InventoryGetInventorySnmpDevicesIDOKLastReasonSecretLost:
 		return []byte(s), nil
 	case InventoryGetInventorySnmpDevicesIDOKLastReasonUnavailable:
-		return []byte(s), nil
-	case InventoryGetInventorySnmpDevicesIDOKLastReasonBusy:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -161724,9 +161713,6 @@ func (s *InventoryGetInventorySnmpDevicesIDOKLastReason) UnmarshalText(data []by
 		return nil
 	case InventoryGetInventorySnmpDevicesIDOKLastReasonUnavailable:
 		*s = InventoryGetInventorySnmpDevicesIDOKLastReasonUnavailable
-		return nil
-	case InventoryGetInventorySnmpDevicesIDOKLastReasonBusy:
-		*s = InventoryGetInventorySnmpDevicesIDOKLastReasonBusy
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -162096,7 +162082,6 @@ const (
 	InventoryGetInventorySnmpOKDevicesItemBlockedReasonMoved             InventoryGetInventorySnmpOKDevicesItemBlockedReason = "moved"
 	InventoryGetInventorySnmpOKDevicesItemBlockedReasonSecretLost        InventoryGetInventorySnmpOKDevicesItemBlockedReason = "secret_lost"
 	InventoryGetInventorySnmpOKDevicesItemBlockedReasonUnavailable       InventoryGetInventorySnmpOKDevicesItemBlockedReason = "unavailable"
-	InventoryGetInventorySnmpOKDevicesItemBlockedReasonBusy              InventoryGetInventorySnmpOKDevicesItemBlockedReason = "busy"
 )
 
 // AllValues returns all InventoryGetInventorySnmpOKDevicesItemBlockedReason values.
@@ -162121,7 +162106,6 @@ func (InventoryGetInventorySnmpOKDevicesItemBlockedReason) AllValues() []Invento
 		InventoryGetInventorySnmpOKDevicesItemBlockedReasonMoved,
 		InventoryGetInventorySnmpOKDevicesItemBlockedReasonSecretLost,
 		InventoryGetInventorySnmpOKDevicesItemBlockedReasonUnavailable,
-		InventoryGetInventorySnmpOKDevicesItemBlockedReasonBusy,
 	}
 }
 
@@ -162165,8 +162149,6 @@ func (s InventoryGetInventorySnmpOKDevicesItemBlockedReason) MarshalText() ([]by
 	case InventoryGetInventorySnmpOKDevicesItemBlockedReasonSecretLost:
 		return []byte(s), nil
 	case InventoryGetInventorySnmpOKDevicesItemBlockedReasonUnavailable:
-		return []byte(s), nil
-	case InventoryGetInventorySnmpOKDevicesItemBlockedReasonBusy:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -162232,9 +162214,6 @@ func (s *InventoryGetInventorySnmpOKDevicesItemBlockedReason) UnmarshalText(data
 		return nil
 	case InventoryGetInventorySnmpOKDevicesItemBlockedReasonUnavailable:
 		*s = InventoryGetInventorySnmpOKDevicesItemBlockedReasonUnavailable
-		return nil
-	case InventoryGetInventorySnmpOKDevicesItemBlockedReasonBusy:
-		*s = InventoryGetInventorySnmpOKDevicesItemBlockedReasonBusy
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -167250,7 +167229,6 @@ const (
 	InventoryPostInventorySnmpDevicesIDCheckOKReasonMoved             InventoryPostInventorySnmpDevicesIDCheckOKReason = "moved"
 	InventoryPostInventorySnmpDevicesIDCheckOKReasonSecretLost        InventoryPostInventorySnmpDevicesIDCheckOKReason = "secret_lost"
 	InventoryPostInventorySnmpDevicesIDCheckOKReasonUnavailable       InventoryPostInventorySnmpDevicesIDCheckOKReason = "unavailable"
-	InventoryPostInventorySnmpDevicesIDCheckOKReasonBusy              InventoryPostInventorySnmpDevicesIDCheckOKReason = "busy"
 )
 
 // AllValues returns all InventoryPostInventorySnmpDevicesIDCheckOKReason values.
@@ -167275,7 +167253,6 @@ func (InventoryPostInventorySnmpDevicesIDCheckOKReason) AllValues() []InventoryP
 		InventoryPostInventorySnmpDevicesIDCheckOKReasonMoved,
 		InventoryPostInventorySnmpDevicesIDCheckOKReasonSecretLost,
 		InventoryPostInventorySnmpDevicesIDCheckOKReasonUnavailable,
-		InventoryPostInventorySnmpDevicesIDCheckOKReasonBusy,
 	}
 }
 
@@ -167319,8 +167296,6 @@ func (s InventoryPostInventorySnmpDevicesIDCheckOKReason) MarshalText() ([]byte,
 	case InventoryPostInventorySnmpDevicesIDCheckOKReasonSecretLost:
 		return []byte(s), nil
 	case InventoryPostInventorySnmpDevicesIDCheckOKReasonUnavailable:
-		return []byte(s), nil
-	case InventoryPostInventorySnmpDevicesIDCheckOKReasonBusy:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -167386,9 +167361,6 @@ func (s *InventoryPostInventorySnmpDevicesIDCheckOKReason) UnmarshalText(data []
 		return nil
 	case InventoryPostInventorySnmpDevicesIDCheckOKReasonUnavailable:
 		*s = InventoryPostInventorySnmpDevicesIDCheckOKReasonUnavailable
-		return nil
-	case InventoryPostInventorySnmpDevicesIDCheckOKReasonBusy:
-		*s = InventoryPostInventorySnmpDevicesIDCheckOKReasonBusy
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -167859,7 +167831,6 @@ const (
 	InventoryPostInventorySnmpDevicesIDCheckOKSnmpBlockedReasonMoved             InventoryPostInventorySnmpDevicesIDCheckOKSnmpBlockedReason = "moved"
 	InventoryPostInventorySnmpDevicesIDCheckOKSnmpBlockedReasonSecretLost        InventoryPostInventorySnmpDevicesIDCheckOKSnmpBlockedReason = "secret_lost"
 	InventoryPostInventorySnmpDevicesIDCheckOKSnmpBlockedReasonUnavailable       InventoryPostInventorySnmpDevicesIDCheckOKSnmpBlockedReason = "unavailable"
-	InventoryPostInventorySnmpDevicesIDCheckOKSnmpBlockedReasonBusy              InventoryPostInventorySnmpDevicesIDCheckOKSnmpBlockedReason = "busy"
 )
 
 // AllValues returns all InventoryPostInventorySnmpDevicesIDCheckOKSnmpBlockedReason values.
@@ -167884,7 +167855,6 @@ func (InventoryPostInventorySnmpDevicesIDCheckOKSnmpBlockedReason) AllValues() [
 		InventoryPostInventorySnmpDevicesIDCheckOKSnmpBlockedReasonMoved,
 		InventoryPostInventorySnmpDevicesIDCheckOKSnmpBlockedReasonSecretLost,
 		InventoryPostInventorySnmpDevicesIDCheckOKSnmpBlockedReasonUnavailable,
-		InventoryPostInventorySnmpDevicesIDCheckOKSnmpBlockedReasonBusy,
 	}
 }
 
@@ -167928,8 +167898,6 @@ func (s InventoryPostInventorySnmpDevicesIDCheckOKSnmpBlockedReason) MarshalText
 	case InventoryPostInventorySnmpDevicesIDCheckOKSnmpBlockedReasonSecretLost:
 		return []byte(s), nil
 	case InventoryPostInventorySnmpDevicesIDCheckOKSnmpBlockedReasonUnavailable:
-		return []byte(s), nil
-	case InventoryPostInventorySnmpDevicesIDCheckOKSnmpBlockedReasonBusy:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -167996,9 +167964,6 @@ func (s *InventoryPostInventorySnmpDevicesIDCheckOKSnmpBlockedReason) UnmarshalT
 	case InventoryPostInventorySnmpDevicesIDCheckOKSnmpBlockedReasonUnavailable:
 		*s = InventoryPostInventorySnmpDevicesIDCheckOKSnmpBlockedReasonUnavailable
 		return nil
-	case InventoryPostInventorySnmpDevicesIDCheckOKSnmpBlockedReasonBusy:
-		*s = InventoryPostInventorySnmpDevicesIDCheckOKSnmpBlockedReasonBusy
-		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
@@ -168028,7 +167993,6 @@ const (
 	InventoryPostInventorySnmpDevicesIDCheckOKSnmpLastReasonMoved             InventoryPostInventorySnmpDevicesIDCheckOKSnmpLastReason = "moved"
 	InventoryPostInventorySnmpDevicesIDCheckOKSnmpLastReasonSecretLost        InventoryPostInventorySnmpDevicesIDCheckOKSnmpLastReason = "secret_lost"
 	InventoryPostInventorySnmpDevicesIDCheckOKSnmpLastReasonUnavailable       InventoryPostInventorySnmpDevicesIDCheckOKSnmpLastReason = "unavailable"
-	InventoryPostInventorySnmpDevicesIDCheckOKSnmpLastReasonBusy              InventoryPostInventorySnmpDevicesIDCheckOKSnmpLastReason = "busy"
 )
 
 // AllValues returns all InventoryPostInventorySnmpDevicesIDCheckOKSnmpLastReason values.
@@ -168053,7 +168017,6 @@ func (InventoryPostInventorySnmpDevicesIDCheckOKSnmpLastReason) AllValues() []In
 		InventoryPostInventorySnmpDevicesIDCheckOKSnmpLastReasonMoved,
 		InventoryPostInventorySnmpDevicesIDCheckOKSnmpLastReasonSecretLost,
 		InventoryPostInventorySnmpDevicesIDCheckOKSnmpLastReasonUnavailable,
-		InventoryPostInventorySnmpDevicesIDCheckOKSnmpLastReasonBusy,
 	}
 }
 
@@ -168097,8 +168060,6 @@ func (s InventoryPostInventorySnmpDevicesIDCheckOKSnmpLastReason) MarshalText() 
 	case InventoryPostInventorySnmpDevicesIDCheckOKSnmpLastReasonSecretLost:
 		return []byte(s), nil
 	case InventoryPostInventorySnmpDevicesIDCheckOKSnmpLastReasonUnavailable:
-		return []byte(s), nil
-	case InventoryPostInventorySnmpDevicesIDCheckOKSnmpLastReasonBusy:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -168164,9 +168125,6 @@ func (s *InventoryPostInventorySnmpDevicesIDCheckOKSnmpLastReason) UnmarshalText
 		return nil
 	case InventoryPostInventorySnmpDevicesIDCheckOKSnmpLastReasonUnavailable:
 		*s = InventoryPostInventorySnmpDevicesIDCheckOKSnmpLastReasonUnavailable
-		return nil
-	case InventoryPostInventorySnmpDevicesIDCheckOKSnmpLastReasonBusy:
-		*s = InventoryPostInventorySnmpDevicesIDCheckOKSnmpLastReasonBusy
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -170190,7 +170148,6 @@ const (
 	InventoryPutInventorySnmpDevicesIDOKBlockedReasonMoved             InventoryPutInventorySnmpDevicesIDOKBlockedReason = "moved"
 	InventoryPutInventorySnmpDevicesIDOKBlockedReasonSecretLost        InventoryPutInventorySnmpDevicesIDOKBlockedReason = "secret_lost"
 	InventoryPutInventorySnmpDevicesIDOKBlockedReasonUnavailable       InventoryPutInventorySnmpDevicesIDOKBlockedReason = "unavailable"
-	InventoryPutInventorySnmpDevicesIDOKBlockedReasonBusy              InventoryPutInventorySnmpDevicesIDOKBlockedReason = "busy"
 )
 
 // AllValues returns all InventoryPutInventorySnmpDevicesIDOKBlockedReason values.
@@ -170215,7 +170172,6 @@ func (InventoryPutInventorySnmpDevicesIDOKBlockedReason) AllValues() []Inventory
 		InventoryPutInventorySnmpDevicesIDOKBlockedReasonMoved,
 		InventoryPutInventorySnmpDevicesIDOKBlockedReasonSecretLost,
 		InventoryPutInventorySnmpDevicesIDOKBlockedReasonUnavailable,
-		InventoryPutInventorySnmpDevicesIDOKBlockedReasonBusy,
 	}
 }
 
@@ -170259,8 +170215,6 @@ func (s InventoryPutInventorySnmpDevicesIDOKBlockedReason) MarshalText() ([]byte
 	case InventoryPutInventorySnmpDevicesIDOKBlockedReasonSecretLost:
 		return []byte(s), nil
 	case InventoryPutInventorySnmpDevicesIDOKBlockedReasonUnavailable:
-		return []byte(s), nil
-	case InventoryPutInventorySnmpDevicesIDOKBlockedReasonBusy:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -170327,9 +170281,6 @@ func (s *InventoryPutInventorySnmpDevicesIDOKBlockedReason) UnmarshalText(data [
 	case InventoryPutInventorySnmpDevicesIDOKBlockedReasonUnavailable:
 		*s = InventoryPutInventorySnmpDevicesIDOKBlockedReasonUnavailable
 		return nil
-	case InventoryPutInventorySnmpDevicesIDOKBlockedReasonBusy:
-		*s = InventoryPutInventorySnmpDevicesIDOKBlockedReasonBusy
-		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
@@ -170359,7 +170310,6 @@ const (
 	InventoryPutInventorySnmpDevicesIDOKLastReasonMoved             InventoryPutInventorySnmpDevicesIDOKLastReason = "moved"
 	InventoryPutInventorySnmpDevicesIDOKLastReasonSecretLost        InventoryPutInventorySnmpDevicesIDOKLastReason = "secret_lost"
 	InventoryPutInventorySnmpDevicesIDOKLastReasonUnavailable       InventoryPutInventorySnmpDevicesIDOKLastReason = "unavailable"
-	InventoryPutInventorySnmpDevicesIDOKLastReasonBusy              InventoryPutInventorySnmpDevicesIDOKLastReason = "busy"
 )
 
 // AllValues returns all InventoryPutInventorySnmpDevicesIDOKLastReason values.
@@ -170384,7 +170334,6 @@ func (InventoryPutInventorySnmpDevicesIDOKLastReason) AllValues() []InventoryPut
 		InventoryPutInventorySnmpDevicesIDOKLastReasonMoved,
 		InventoryPutInventorySnmpDevicesIDOKLastReasonSecretLost,
 		InventoryPutInventorySnmpDevicesIDOKLastReasonUnavailable,
-		InventoryPutInventorySnmpDevicesIDOKLastReasonBusy,
 	}
 }
 
@@ -170428,8 +170377,6 @@ func (s InventoryPutInventorySnmpDevicesIDOKLastReason) MarshalText() ([]byte, e
 	case InventoryPutInventorySnmpDevicesIDOKLastReasonSecretLost:
 		return []byte(s), nil
 	case InventoryPutInventorySnmpDevicesIDOKLastReasonUnavailable:
-		return []byte(s), nil
-	case InventoryPutInventorySnmpDevicesIDOKLastReasonBusy:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -170495,9 +170442,6 @@ func (s *InventoryPutInventorySnmpDevicesIDOKLastReason) UnmarshalText(data []by
 		return nil
 	case InventoryPutInventorySnmpDevicesIDOKLastReasonUnavailable:
 		*s = InventoryPutInventorySnmpDevicesIDOKLastReasonUnavailable
-		return nil
-	case InventoryPutInventorySnmpDevicesIDOKLastReasonBusy:
-		*s = InventoryPutInventorySnmpDevicesIDOKLastReasonBusy
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -201792,6 +201736,51 @@ func (o NilScanningGetRunsIDOKChildrenItemSubject) Get() (v ScanningGetRunsIDOKC
 
 // Or returns value if set, or given parameter if does not.
 func (o NilScanningGetRunsIDOKChildrenItemSubject) Or(d ScanningGetRunsIDOKChildrenItemSubject) ScanningGetRunsIDOKChildrenItemSubject {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilScanningGetRunsIDOKStepsItemCause returns new NilScanningGetRunsIDOKStepsItemCause with value set to v.
+func NewNilScanningGetRunsIDOKStepsItemCause(v ScanningGetRunsIDOKStepsItemCause) NilScanningGetRunsIDOKStepsItemCause {
+	return NilScanningGetRunsIDOKStepsItemCause{
+		Value: v,
+	}
+}
+
+// NilScanningGetRunsIDOKStepsItemCause is nullable ScanningGetRunsIDOKStepsItemCause.
+type NilScanningGetRunsIDOKStepsItemCause struct {
+	Value ScanningGetRunsIDOKStepsItemCause
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilScanningGetRunsIDOKStepsItemCause) SetTo(v ScanningGetRunsIDOKStepsItemCause) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilScanningGetRunsIDOKStepsItemCause) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilScanningGetRunsIDOKStepsItemCause) SetToNull() {
+	o.Null = true
+	var v ScanningGetRunsIDOKStepsItemCause
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilScanningGetRunsIDOKStepsItemCause) Get() (v ScanningGetRunsIDOKStepsItemCause, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilScanningGetRunsIDOKStepsItemCause) Or(d ScanningGetRunsIDOKStepsItemCause) ScanningGetRunsIDOKStepsItemCause {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -270431,8 +270420,8 @@ func (s *ScanGetScansProbesOKItemsItemResult) UnmarshalText(data []byte) error {
 }
 
 type ScanGetScansRunsOK struct {
-	// True while the scanner still works on a run that already shows stopped; a new scan is refused (409
-	// already_running) until it is free.
+	// True while the scanner still works on a run that already shows stopped; a new scan is queued and
+	// sends nothing until it is free.
 	EngineBusy bool                          `json:"engine_busy"`
 	Items      []ScanGetScansRunsOKItemsItem `json:"items"`
 }
@@ -270468,15 +270457,18 @@ type ScanGetScansRunsOKItemsItem struct {
 	Matched        int                                             `json:"matched"`
 	// How far the current device is (#830): its phase, how far into it, an estimate of its end. Set while
 	// the run is running or stopping in this process; null otherwise.
-	Progress    NilScanGetScansRunsOKItemsItemProgress   `json:"progress"`
-	Results     []ScanGetScansRunsOKItemsItemResultsItem `json:"results"`
-	StartedAt   time.Time                                `json:"started_at"`
-	StartedBy   string                                   `json:"started_by"`
-	Status      ScanGetScansRunsOKItemsItemStatus        `json:"status"`
-	StopReason  NilString                                `json:"stop_reason"`
-	Total       int                                      `json:"total"`
-	Trigger     ScanGetScansRunsOKItemsItemTrigger       `json:"trigger"`
-	TriggerNote NilString                                `json:"trigger_note"`
+	Progress  NilScanGetScansRunsOKItemsItemProgress   `json:"progress"`
+	Results   []ScanGetScansRunsOKItemsItemResultsItem `json:"results"`
+	StartedAt time.Time                                `json:"started_at"`
+	StartedBy string                                   `json:"started_by"`
+	// Queued: waits for the scan before it to end (a second Scan now queues behind it, never refused);
+	// running; stopping: Stop now was asked and the scan is ending; done; stopped; auto_stopped: ended
+	// early (a window that closed, an unresponsive device).
+	Status      ScanGetScansRunsOKItemsItemStatus  `json:"status"`
+	StopReason  NilString                          `json:"stop_reason"`
+	Total       int                                `json:"total"`
+	Trigger     ScanGetScansRunsOKItemsItemTrigger `json:"trigger"`
+	TriggerNote NilString                          `json:"trigger_note"`
 }
 
 // GetCurrent returns the value of Current.
@@ -270672,8 +270664,9 @@ type ScanGetScansRunsOKItemsItemIdentificationItem struct {
 	// monthly update level: shown, never matched until a person adds it with its full version),
 	// os_low_confidence (OS guess under 85%), scope_not_confirmed, box (the box or a decoy),
 	// regular_scan_never, gentle_only (fragile: gentle scan only), timed_out (scan incomplete: nmap gave
-	// up on the host), busy (discovery was running nmap), unavailable (nmap not available or Active
-	// discovery off), declared_by_hand, scanning_off, not_approved, out_of_scope, no_ip, not_scanned.
+	// up on the host), busy (older runs only: discovery was running nmap; identification now waits for
+	// it), unavailable (nmap not available or Active discovery off), declared_by_hand, scanning_off,
+	// not_approved, out_of_scope, no_ip, not_scanned.
 	Reason   NilScanGetScansRunsOKItemsItemIdentificationItemReason `json:"reason"`
 	TargetID string                                                 `json:"target_id"`
 }
@@ -271325,9 +271318,13 @@ func (s *ScanGetScansRunsOKItemsItemResultsItemResult) UnmarshalText(data []byte
 	}
 }
 
+// Queued: waits for the scan before it to end (a second Scan now queues behind it, never refused);
+// running; stopping: Stop now was asked and the scan is ending; done; stopped; auto_stopped: ended
+// early (a window that closed, an unresponsive device).
 type ScanGetScansRunsOKItemsItemStatus string
 
 const (
+	ScanGetScansRunsOKItemsItemStatusQueued      ScanGetScansRunsOKItemsItemStatus = "queued"
 	ScanGetScansRunsOKItemsItemStatusRunning     ScanGetScansRunsOKItemsItemStatus = "running"
 	ScanGetScansRunsOKItemsItemStatusStopping    ScanGetScansRunsOKItemsItemStatus = "stopping"
 	ScanGetScansRunsOKItemsItemStatusDone        ScanGetScansRunsOKItemsItemStatus = "done"
@@ -271338,6 +271335,7 @@ const (
 // AllValues returns all ScanGetScansRunsOKItemsItemStatus values.
 func (ScanGetScansRunsOKItemsItemStatus) AllValues() []ScanGetScansRunsOKItemsItemStatus {
 	return []ScanGetScansRunsOKItemsItemStatus{
+		ScanGetScansRunsOKItemsItemStatusQueued,
 		ScanGetScansRunsOKItemsItemStatusRunning,
 		ScanGetScansRunsOKItemsItemStatusStopping,
 		ScanGetScansRunsOKItemsItemStatusDone,
@@ -271349,6 +271347,8 @@ func (ScanGetScansRunsOKItemsItemStatus) AllValues() []ScanGetScansRunsOKItemsIt
 // MarshalText implements encoding.TextMarshaler.
 func (s ScanGetScansRunsOKItemsItemStatus) MarshalText() ([]byte, error) {
 	switch s {
+	case ScanGetScansRunsOKItemsItemStatusQueued:
+		return []byte(s), nil
 	case ScanGetScansRunsOKItemsItemStatusRunning:
 		return []byte(s), nil
 	case ScanGetScansRunsOKItemsItemStatusStopping:
@@ -271367,6 +271367,9 @@ func (s ScanGetScansRunsOKItemsItemStatus) MarshalText() ([]byte, error) {
 // UnmarshalText implements encoding.TextUnmarshaler.
 func (s *ScanGetScansRunsOKItemsItemStatus) UnmarshalText(data []byte) error {
 	switch ScanGetScansRunsOKItemsItemStatus(data) {
+	case ScanGetScansRunsOKItemsItemStatusQueued:
+		*s = ScanGetScansRunsOKItemsItemStatusQueued
+		return nil
 	case ScanGetScansRunsOKItemsItemStatusRunning:
 		*s = ScanGetScansRunsOKItemsItemStatusRunning
 		return nil
@@ -272785,15 +272788,18 @@ type ScanPostScansRunsCreated struct {
 	Matched        int                                          `json:"matched"`
 	// How far the current device is (#830): its phase, how far into it, an estimate of its end. Set while
 	// the run is running or stopping in this process; null otherwise.
-	Progress    NilScanPostScansRunsCreatedProgress   `json:"progress"`
-	Results     []ScanPostScansRunsCreatedResultsItem `json:"results"`
-	StartedAt   time.Time                             `json:"started_at"`
-	StartedBy   string                                `json:"started_by"`
-	Status      ScanPostScansRunsCreatedStatus        `json:"status"`
-	StopReason  NilString                             `json:"stop_reason"`
-	Total       int                                   `json:"total"`
-	Trigger     ScanPostScansRunsCreatedTrigger       `json:"trigger"`
-	TriggerNote NilString                             `json:"trigger_note"`
+	Progress  NilScanPostScansRunsCreatedProgress   `json:"progress"`
+	Results   []ScanPostScansRunsCreatedResultsItem `json:"results"`
+	StartedAt time.Time                             `json:"started_at"`
+	StartedBy string                                `json:"started_by"`
+	// Queued: waits for the scan before it to end (a second Scan now queues behind it, never refused);
+	// running; stopping: Stop now was asked and the scan is ending; done; stopped; auto_stopped: ended
+	// early (a window that closed, an unresponsive device).
+	Status      ScanPostScansRunsCreatedStatus  `json:"status"`
+	StopReason  NilString                       `json:"stop_reason"`
+	Total       int                             `json:"total"`
+	Trigger     ScanPostScansRunsCreatedTrigger `json:"trigger"`
+	TriggerNote NilString                       `json:"trigger_note"`
 }
 
 // GetCurrent returns the value of Current.
@@ -272989,8 +272995,9 @@ type ScanPostScansRunsCreatedIdentificationItem struct {
 	// monthly update level: shown, never matched until a person adds it with its full version),
 	// os_low_confidence (OS guess under 85%), scope_not_confirmed, box (the box or a decoy),
 	// regular_scan_never, gentle_only (fragile: gentle scan only), timed_out (scan incomplete: nmap gave
-	// up on the host), busy (discovery was running nmap), unavailable (nmap not available or Active
-	// discovery off), declared_by_hand, scanning_off, not_approved, out_of_scope, no_ip, not_scanned.
+	// up on the host), busy (older runs only: discovery was running nmap; identification now waits for
+	// it), unavailable (nmap not available or Active discovery off), declared_by_hand, scanning_off,
+	// not_approved, out_of_scope, no_ip, not_scanned.
 	Reason   NilScanPostScansRunsCreatedIdentificationItemReason `json:"reason"`
 	TargetID string                                              `json:"target_id"`
 }
@@ -273642,9 +273649,13 @@ func (s *ScanPostScansRunsCreatedResultsItemResult) UnmarshalText(data []byte) e
 	}
 }
 
+// Queued: waits for the scan before it to end (a second Scan now queues behind it, never refused);
+// running; stopping: Stop now was asked and the scan is ending; done; stopped; auto_stopped: ended
+// early (a window that closed, an unresponsive device).
 type ScanPostScansRunsCreatedStatus string
 
 const (
+	ScanPostScansRunsCreatedStatusQueued      ScanPostScansRunsCreatedStatus = "queued"
 	ScanPostScansRunsCreatedStatusRunning     ScanPostScansRunsCreatedStatus = "running"
 	ScanPostScansRunsCreatedStatusStopping    ScanPostScansRunsCreatedStatus = "stopping"
 	ScanPostScansRunsCreatedStatusDone        ScanPostScansRunsCreatedStatus = "done"
@@ -273655,6 +273666,7 @@ const (
 // AllValues returns all ScanPostScansRunsCreatedStatus values.
 func (ScanPostScansRunsCreatedStatus) AllValues() []ScanPostScansRunsCreatedStatus {
 	return []ScanPostScansRunsCreatedStatus{
+		ScanPostScansRunsCreatedStatusQueued,
 		ScanPostScansRunsCreatedStatusRunning,
 		ScanPostScansRunsCreatedStatusStopping,
 		ScanPostScansRunsCreatedStatusDone,
@@ -273666,6 +273678,8 @@ func (ScanPostScansRunsCreatedStatus) AllValues() []ScanPostScansRunsCreatedStat
 // MarshalText implements encoding.TextMarshaler.
 func (s ScanPostScansRunsCreatedStatus) MarshalText() ([]byte, error) {
 	switch s {
+	case ScanPostScansRunsCreatedStatusQueued:
+		return []byte(s), nil
 	case ScanPostScansRunsCreatedStatusRunning:
 		return []byte(s), nil
 	case ScanPostScansRunsCreatedStatusStopping:
@@ -273684,6 +273698,9 @@ func (s ScanPostScansRunsCreatedStatus) MarshalText() ([]byte, error) {
 // UnmarshalText implements encoding.TextUnmarshaler.
 func (s *ScanPostScansRunsCreatedStatus) UnmarshalText(data []byte) error {
 	switch ScanPostScansRunsCreatedStatus(data) {
+	case ScanPostScansRunsCreatedStatusQueued:
+		*s = ScanPostScansRunsCreatedStatusQueued
+		return nil
 	case ScanPostScansRunsCreatedStatusRunning:
 		*s = ScanPostScansRunsCreatedStatusRunning
 		return nil
@@ -273763,15 +273780,18 @@ type ScanPostScansRunsIDStopOK struct {
 	Matched        int                                           `json:"matched"`
 	// How far the current device is (#830): its phase, how far into it, an estimate of its end. Set while
 	// the run is running or stopping in this process; null otherwise.
-	Progress    NilScanPostScansRunsIDStopOKProgress   `json:"progress"`
-	Results     []ScanPostScansRunsIDStopOKResultsItem `json:"results"`
-	StartedAt   time.Time                              `json:"started_at"`
-	StartedBy   string                                 `json:"started_by"`
-	Status      ScanPostScansRunsIDStopOKStatus        `json:"status"`
-	StopReason  NilString                              `json:"stop_reason"`
-	Total       int                                    `json:"total"`
-	Trigger     ScanPostScansRunsIDStopOKTrigger       `json:"trigger"`
-	TriggerNote NilString                              `json:"trigger_note"`
+	Progress  NilScanPostScansRunsIDStopOKProgress   `json:"progress"`
+	Results   []ScanPostScansRunsIDStopOKResultsItem `json:"results"`
+	StartedAt time.Time                              `json:"started_at"`
+	StartedBy string                                 `json:"started_by"`
+	// Queued: waits for the scan before it to end (a second Scan now queues behind it, never refused);
+	// running; stopping: Stop now was asked and the scan is ending; done; stopped; auto_stopped: ended
+	// early (a window that closed, an unresponsive device).
+	Status      ScanPostScansRunsIDStopOKStatus  `json:"status"`
+	StopReason  NilString                        `json:"stop_reason"`
+	Total       int                              `json:"total"`
+	Trigger     ScanPostScansRunsIDStopOKTrigger `json:"trigger"`
+	TriggerNote NilString                        `json:"trigger_note"`
 }
 
 // GetCurrent returns the value of Current.
@@ -273967,8 +273987,9 @@ type ScanPostScansRunsIDStopOKIdentificationItem struct {
 	// monthly update level: shown, never matched until a person adds it with its full version),
 	// os_low_confidence (OS guess under 85%), scope_not_confirmed, box (the box or a decoy),
 	// regular_scan_never, gentle_only (fragile: gentle scan only), timed_out (scan incomplete: nmap gave
-	// up on the host), busy (discovery was running nmap), unavailable (nmap not available or Active
-	// discovery off), declared_by_hand, scanning_off, not_approved, out_of_scope, no_ip, not_scanned.
+	// up on the host), busy (older runs only: discovery was running nmap; identification now waits for
+	// it), unavailable (nmap not available or Active discovery off), declared_by_hand, scanning_off,
+	// not_approved, out_of_scope, no_ip, not_scanned.
 	Reason   NilScanPostScansRunsIDStopOKIdentificationItemReason `json:"reason"`
 	TargetID string                                               `json:"target_id"`
 }
@@ -274620,9 +274641,13 @@ func (s *ScanPostScansRunsIDStopOKResultsItemResult) UnmarshalText(data []byte) 
 	}
 }
 
+// Queued: waits for the scan before it to end (a second Scan now queues behind it, never refused);
+// running; stopping: Stop now was asked and the scan is ending; done; stopped; auto_stopped: ended
+// early (a window that closed, an unresponsive device).
 type ScanPostScansRunsIDStopOKStatus string
 
 const (
+	ScanPostScansRunsIDStopOKStatusQueued      ScanPostScansRunsIDStopOKStatus = "queued"
 	ScanPostScansRunsIDStopOKStatusRunning     ScanPostScansRunsIDStopOKStatus = "running"
 	ScanPostScansRunsIDStopOKStatusStopping    ScanPostScansRunsIDStopOKStatus = "stopping"
 	ScanPostScansRunsIDStopOKStatusDone        ScanPostScansRunsIDStopOKStatus = "done"
@@ -274633,6 +274658,7 @@ const (
 // AllValues returns all ScanPostScansRunsIDStopOKStatus values.
 func (ScanPostScansRunsIDStopOKStatus) AllValues() []ScanPostScansRunsIDStopOKStatus {
 	return []ScanPostScansRunsIDStopOKStatus{
+		ScanPostScansRunsIDStopOKStatusQueued,
 		ScanPostScansRunsIDStopOKStatusRunning,
 		ScanPostScansRunsIDStopOKStatusStopping,
 		ScanPostScansRunsIDStopOKStatusDone,
@@ -274644,6 +274670,8 @@ func (ScanPostScansRunsIDStopOKStatus) AllValues() []ScanPostScansRunsIDStopOKSt
 // MarshalText implements encoding.TextMarshaler.
 func (s ScanPostScansRunsIDStopOKStatus) MarshalText() ([]byte, error) {
 	switch s {
+	case ScanPostScansRunsIDStopOKStatusQueued:
+		return []byte(s), nil
 	case ScanPostScansRunsIDStopOKStatusRunning:
 		return []byte(s), nil
 	case ScanPostScansRunsIDStopOKStatusStopping:
@@ -274662,6 +274690,9 @@ func (s ScanPostScansRunsIDStopOKStatus) MarshalText() ([]byte, error) {
 // UnmarshalText implements encoding.TextUnmarshaler.
 func (s *ScanPostScansRunsIDStopOKStatus) UnmarshalText(data []byte) error {
 	switch ScanPostScansRunsIDStopOKStatus(data) {
+	case ScanPostScansRunsIDStopOKStatusQueued:
+		*s = ScanPostScansRunsIDStopOKStatusQueued
+		return nil
 	case ScanPostScansRunsIDStopOKStatusRunning:
 		*s = ScanPostScansRunsIDStopOKStatusRunning
 		return nil
@@ -275112,6 +275143,138 @@ func (s *ScanPutScansConfigReqWindow) SetTo(val OptString) {
 	s.To = val
 }
 
+type ScanningGetRunsEnginesOK struct {
+	Items []ScanningGetRunsEnginesOKItemsItem `json:"items"`
+}
+
+// GetItems returns the value of Items.
+func (s *ScanningGetRunsEnginesOK) GetItems() []ScanningGetRunsEnginesOKItemsItem {
+	return s.Items
+}
+
+// SetItems sets the value of Items.
+func (s *ScanningGetRunsEnginesOK) SetItems(val []ScanningGetRunsEnginesOKItemsItem) {
+	s.Items = val
+}
+
+type ScanningGetRunsEnginesOKItemsItem struct {
+	// How long its queued and waiting background work will keep it, in words ("about 25 minutes"); empty
+	// when there is none or it cannot be told.
+	BackgroundLeft string `json:"background_left"`
+	// The engine lane: nmap, nuclei, snmp, … (a lane whose module said how it runs work at once).
+	Lane string `json:"lane"`
+	// The runs waiting in its queue, by priority; a run waiting for something else (the scan window) is
+	// not counted.
+	Queued ScanningGetRunsEnginesOKItemsItemQueued `json:"queued"`
+	// The runs it runs now: the one in slot 0 first, then a person's run in the person slot.
+	Running []ScanningGetRunsEnginesOKItemsItemRunningItem `json:"running"`
+}
+
+// GetBackgroundLeft returns the value of BackgroundLeft.
+func (s *ScanningGetRunsEnginesOKItemsItem) GetBackgroundLeft() string {
+	return s.BackgroundLeft
+}
+
+// GetLane returns the value of Lane.
+func (s *ScanningGetRunsEnginesOKItemsItem) GetLane() string {
+	return s.Lane
+}
+
+// GetQueued returns the value of Queued.
+func (s *ScanningGetRunsEnginesOKItemsItem) GetQueued() ScanningGetRunsEnginesOKItemsItemQueued {
+	return s.Queued
+}
+
+// GetRunning returns the value of Running.
+func (s *ScanningGetRunsEnginesOKItemsItem) GetRunning() []ScanningGetRunsEnginesOKItemsItemRunningItem {
+	return s.Running
+}
+
+// SetBackgroundLeft sets the value of BackgroundLeft.
+func (s *ScanningGetRunsEnginesOKItemsItem) SetBackgroundLeft(val string) {
+	s.BackgroundLeft = val
+}
+
+// SetLane sets the value of Lane.
+func (s *ScanningGetRunsEnginesOKItemsItem) SetLane(val string) {
+	s.Lane = val
+}
+
+// SetQueued sets the value of Queued.
+func (s *ScanningGetRunsEnginesOKItemsItem) SetQueued(val ScanningGetRunsEnginesOKItemsItemQueued) {
+	s.Queued = val
+}
+
+// SetRunning sets the value of Running.
+func (s *ScanningGetRunsEnginesOKItemsItem) SetRunning(val []ScanningGetRunsEnginesOKItemsItemRunningItem) {
+	s.Running = val
+}
+
+// The runs waiting in its queue, by priority; a run waiting for something else (the scan window) is
+// not counted.
+type ScanningGetRunsEnginesOKItemsItemQueued struct {
+	// Queued background work the box started (new devices, the weekly scan of every port).
+	Background int `json:"background"`
+	// Queued runs a person asked for: they start first.
+	Person    int `json:"person"`
+	Scheduled int `json:"scheduled"`
+}
+
+// GetBackground returns the value of Background.
+func (s *ScanningGetRunsEnginesOKItemsItemQueued) GetBackground() int {
+	return s.Background
+}
+
+// GetPerson returns the value of Person.
+func (s *ScanningGetRunsEnginesOKItemsItemQueued) GetPerson() int {
+	return s.Person
+}
+
+// GetScheduled returns the value of Scheduled.
+func (s *ScanningGetRunsEnginesOKItemsItemQueued) GetScheduled() int {
+	return s.Scheduled
+}
+
+// SetBackground sets the value of Background.
+func (s *ScanningGetRunsEnginesOKItemsItemQueued) SetBackground(val int) {
+	s.Background = val
+}
+
+// SetPerson sets the value of Person.
+func (s *ScanningGetRunsEnginesOKItemsItemQueued) SetPerson(val int) {
+	s.Person = val
+}
+
+// SetScheduled sets the value of Scheduled.
+func (s *ScanningGetRunsEnginesOKItemsItemQueued) SetScheduled(val int) {
+	s.Scheduled = val
+}
+
+type ScanningGetRunsEnginesOKItemsItemRunningItem struct {
+	ID    string `json:"id"`
+	Title string `json:"title"`
+}
+
+// GetID returns the value of ID.
+func (s *ScanningGetRunsEnginesOKItemsItemRunningItem) GetID() string {
+	return s.ID
+}
+
+// GetTitle returns the value of Title.
+func (s *ScanningGetRunsEnginesOKItemsItemRunningItem) GetTitle() string {
+	return s.Title
+}
+
+// SetID sets the value of ID.
+func (s *ScanningGetRunsEnginesOKItemsItemRunningItem) SetID(val string) {
+	s.ID = val
+}
+
+// SetTitle sets the value of Title.
+func (s *ScanningGetRunsEnginesOKItemsItemRunningItem) SetTitle(val string) {
+	s.Title = val
+}
+
 type ScanningGetRunsIDOK struct {
 	// With queued: the run that holds the lane it waits for; null otherwise.
 	BlockedBy NilScanningGetRunsIDOKBlockedBy `json:"blocked_by"`
@@ -275142,6 +275305,10 @@ type ScanningGetRunsIDOK struct {
 	Module string `json:"module"`
 	// The run this one is a step of (an engine step of an exposure scan).
 	ParentID NilString `json:"parent_id"`
+	// Its place in its lane's queue: 0 a person asked for it (or for the run it is a step of, or resumed
+	// it), 1 a schedule came due, 2 background work the box started; a lane starts the lowest first, then
+	// the oldest.
+	Priority int       `json:"priority"`
 	QueuedAt time.Time `json:"queued_at"`
 	// Who asked (an email), or system.
 	RequestedBy string `json:"requested_by"`
@@ -275156,6 +275323,9 @@ type ScanningGetRunsIDOK struct {
 	Status ScanningGetRunsIDOKStatus `json:"status"`
 	// In order; a resumed run continues from the first that is not done.
 	Steps []ScanningGetRunsIDOKStepsItem `json:"steps"`
+	// Its steps that should have run and did not run, or not to their end (a cause other than not_needed):
+	// a run with one never ends done, it ends partial with "N steps did not run: <the first one's why>".
+	StepsNotRun int `json:"steps_not_run"`
 	// Why it stopped, e.g. "Stopped by ann@example.com", "Vedette restarted".
 	StopReason NilString `json:"stop_reason"`
 	// What the run is about; null for a run over several devices without one subject.
@@ -275254,6 +275424,11 @@ func (s *ScanningGetRunsIDOK) GetParentID() NilString {
 	return s.ParentID
 }
 
+// GetPriority returns the value of Priority.
+func (s *ScanningGetRunsIDOK) GetPriority() int {
+	return s.Priority
+}
+
 // GetQueuedAt returns the value of QueuedAt.
 func (s *ScanningGetRunsIDOK) GetQueuedAt() time.Time {
 	return s.QueuedAt
@@ -275282,6 +275457,11 @@ func (s *ScanningGetRunsIDOK) GetStatus() ScanningGetRunsIDOKStatus {
 // GetSteps returns the value of Steps.
 func (s *ScanningGetRunsIDOK) GetSteps() []ScanningGetRunsIDOKStepsItem {
 	return s.Steps
+}
+
+// GetStepsNotRun returns the value of StepsNotRun.
+func (s *ScanningGetRunsIDOK) GetStepsNotRun() int {
+	return s.StepsNotRun
 }
 
 // GetStopReason returns the value of StopReason.
@@ -275404,6 +275584,11 @@ func (s *ScanningGetRunsIDOK) SetParentID(val NilString) {
 	s.ParentID = val
 }
 
+// SetPriority sets the value of Priority.
+func (s *ScanningGetRunsIDOK) SetPriority(val int) {
+	s.Priority = val
+}
+
 // SetQueuedAt sets the value of QueuedAt.
 func (s *ScanningGetRunsIDOK) SetQueuedAt(val time.Time) {
 	s.QueuedAt = val
@@ -275432,6 +275617,11 @@ func (s *ScanningGetRunsIDOK) SetStatus(val ScanningGetRunsIDOKStatus) {
 // SetSteps sets the value of Steps.
 func (s *ScanningGetRunsIDOK) SetSteps(val []ScanningGetRunsIDOKStepsItem) {
 	s.Steps = val
+}
+
+// SetStepsNotRun sets the value of StepsNotRun.
+func (s *ScanningGetRunsIDOK) SetStepsNotRun(val int) {
+	s.StepsNotRun = val
 }
 
 // SetStopReason sets the value of StopReason.
@@ -275527,6 +275717,10 @@ type ScanningGetRunsIDOKChildrenItem struct {
 	Module string `json:"module"`
 	// The run this one is a step of (an engine step of an exposure scan).
 	ParentID NilString `json:"parent_id"`
+	// Its place in its lane's queue: 0 a person asked for it (or for the run it is a step of, or resumed
+	// it), 1 a schedule came due, 2 background work the box started; a lane starts the lowest first, then
+	// the oldest.
+	Priority int       `json:"priority"`
 	QueuedAt time.Time `json:"queued_at"`
 	// Who asked (an email), or system.
 	RequestedBy string `json:"requested_by"`
@@ -275539,6 +275733,9 @@ type ScanningGetRunsIDOKChildrenItem struct {
 	// partial: ended with part of the work done; failed; stopped: by a person, by its module turned off,
 	// or by a restart (stop_reason says which).
 	Status ScanningGetRunsIDOKChildrenItemStatus `json:"status"`
+	// Its steps that should have run and did not run, or not to their end (a cause other than not_needed):
+	// a run with one never ends done, it ends partial with "N steps did not run: <the first one's why>".
+	StepsNotRun int `json:"steps_not_run"`
 	// Why it stopped, e.g. "Stopped by ann@example.com", "Vedette restarted".
 	StopReason NilString `json:"stop_reason"`
 	// What the run is about; null for a run over several devices without one subject.
@@ -275617,6 +275814,11 @@ func (s *ScanningGetRunsIDOKChildrenItem) GetParentID() NilString {
 	return s.ParentID
 }
 
+// GetPriority returns the value of Priority.
+func (s *ScanningGetRunsIDOKChildrenItem) GetPriority() int {
+	return s.Priority
+}
+
 // GetQueuedAt returns the value of QueuedAt.
 func (s *ScanningGetRunsIDOKChildrenItem) GetQueuedAt() time.Time {
 	return s.QueuedAt
@@ -275640,6 +275842,11 @@ func (s *ScanningGetRunsIDOKChildrenItem) GetStartedAt() NilDateTime {
 // GetStatus returns the value of Status.
 func (s *ScanningGetRunsIDOKChildrenItem) GetStatus() ScanningGetRunsIDOKChildrenItemStatus {
 	return s.Status
+}
+
+// GetStepsNotRun returns the value of StepsNotRun.
+func (s *ScanningGetRunsIDOKChildrenItem) GetStepsNotRun() int {
+	return s.StepsNotRun
 }
 
 // GetStopReason returns the value of StopReason.
@@ -275742,6 +275949,11 @@ func (s *ScanningGetRunsIDOKChildrenItem) SetParentID(val NilString) {
 	s.ParentID = val
 }
 
+// SetPriority sets the value of Priority.
+func (s *ScanningGetRunsIDOKChildrenItem) SetPriority(val int) {
+	s.Priority = val
+}
+
 // SetQueuedAt sets the value of QueuedAt.
 func (s *ScanningGetRunsIDOKChildrenItem) SetQueuedAt(val time.Time) {
 	s.QueuedAt = val
@@ -275765,6 +275977,11 @@ func (s *ScanningGetRunsIDOKChildrenItem) SetStartedAt(val NilDateTime) {
 // SetStatus sets the value of Status.
 func (s *ScanningGetRunsIDOKChildrenItem) SetStatus(val ScanningGetRunsIDOKChildrenItemStatus) {
 	s.Status = val
+}
+
+// SetStepsNotRun sets the value of StepsNotRun.
+func (s *ScanningGetRunsIDOKChildrenItem) SetStepsNotRun(val int) {
+	s.StepsNotRun = val
 }
 
 // SetStopReason sets the value of StopReason.
@@ -276257,7 +276474,10 @@ func (s *ScanningGetRunsIDOKStatus) UnmarshalText(data []byte) error {
 }
 
 type ScanningGetRunsIDOKStepsItem struct {
-	Done int `json:"done"`
+	// With skipped, or an end other than done: why it did not run (to its end); null for a step that ran,
+	// and for steps recorded before causes.
+	Cause NilScanningGetRunsIDOKStepsItemCause `json:"cause"`
+	Done  int                                  `json:"done"`
 	// When it ended, or when it was skipped.
 	EndedAt NilDateTime `json:"ended_at"`
 	// A phase or a range: "192.0.2.0/24", "identify services", "Find open ports (every TCP port)",
@@ -276273,6 +276493,11 @@ type ScanningGetRunsIDOKStepsItem struct {
 	Status ScanningGetRunsIDOKStepsItemStatus `json:"status"`
 	// Units of work; an exposure scan counts each step as 1, so its run reads "3 of 8 steps".
 	Total int `json:"total"`
+}
+
+// GetCause returns the value of Cause.
+func (s *ScanningGetRunsIDOKStepsItem) GetCause() NilScanningGetRunsIDOKStepsItemCause {
+	return s.Cause
 }
 
 // GetDone returns the value of Done.
@@ -276315,6 +276540,11 @@ func (s *ScanningGetRunsIDOKStepsItem) GetTotal() int {
 	return s.Total
 }
 
+// SetCause sets the value of Cause.
+func (s *ScanningGetRunsIDOKStepsItem) SetCause(val NilScanningGetRunsIDOKStepsItemCause) {
+	s.Cause = val
+}
+
 // SetDone sets the value of Done.
 func (s *ScanningGetRunsIDOKStepsItem) SetDone(val int) {
 	s.Done = val
@@ -276353,6 +276583,80 @@ func (s *ScanningGetRunsIDOKStepsItem) SetStatus(val ScanningGetRunsIDOKStepsIte
 // SetTotal sets the value of Total.
 func (s *ScanningGetRunsIDOKStepsItem) SetTotal(val int) {
 	s.Total = val
+}
+
+// Why a step did not run, or not to its end. not_needed: nothing for it to do (its engine is off,
+// nothing to check); the others are work that should have run and make the run partial: no_time (the
+// time of the run ran out), engine_unavailable (its engine could not run it: the scan worker is away,
+// its image is still downloading), waited_too_long (it waited 4 hours in its engine's queue),
+// upstream_not_run (a step it needs did not run), not_reached (the run ended before it).
+type ScanningGetRunsIDOKStepsItemCause string
+
+const (
+	ScanningGetRunsIDOKStepsItemCauseNotNeeded         ScanningGetRunsIDOKStepsItemCause = "not_needed"
+	ScanningGetRunsIDOKStepsItemCauseNoTime            ScanningGetRunsIDOKStepsItemCause = "no_time"
+	ScanningGetRunsIDOKStepsItemCauseEngineUnavailable ScanningGetRunsIDOKStepsItemCause = "engine_unavailable"
+	ScanningGetRunsIDOKStepsItemCauseWaitedTooLong     ScanningGetRunsIDOKStepsItemCause = "waited_too_long"
+	ScanningGetRunsIDOKStepsItemCauseUpstreamNotRun    ScanningGetRunsIDOKStepsItemCause = "upstream_not_run"
+	ScanningGetRunsIDOKStepsItemCauseNotReached        ScanningGetRunsIDOKStepsItemCause = "not_reached"
+)
+
+// AllValues returns all ScanningGetRunsIDOKStepsItemCause values.
+func (ScanningGetRunsIDOKStepsItemCause) AllValues() []ScanningGetRunsIDOKStepsItemCause {
+	return []ScanningGetRunsIDOKStepsItemCause{
+		ScanningGetRunsIDOKStepsItemCauseNotNeeded,
+		ScanningGetRunsIDOKStepsItemCauseNoTime,
+		ScanningGetRunsIDOKStepsItemCauseEngineUnavailable,
+		ScanningGetRunsIDOKStepsItemCauseWaitedTooLong,
+		ScanningGetRunsIDOKStepsItemCauseUpstreamNotRun,
+		ScanningGetRunsIDOKStepsItemCauseNotReached,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ScanningGetRunsIDOKStepsItemCause) MarshalText() ([]byte, error) {
+	switch s {
+	case ScanningGetRunsIDOKStepsItemCauseNotNeeded:
+		return []byte(s), nil
+	case ScanningGetRunsIDOKStepsItemCauseNoTime:
+		return []byte(s), nil
+	case ScanningGetRunsIDOKStepsItemCauseEngineUnavailable:
+		return []byte(s), nil
+	case ScanningGetRunsIDOKStepsItemCauseWaitedTooLong:
+		return []byte(s), nil
+	case ScanningGetRunsIDOKStepsItemCauseUpstreamNotRun:
+		return []byte(s), nil
+	case ScanningGetRunsIDOKStepsItemCauseNotReached:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ScanningGetRunsIDOKStepsItemCause) UnmarshalText(data []byte) error {
+	switch ScanningGetRunsIDOKStepsItemCause(data) {
+	case ScanningGetRunsIDOKStepsItemCauseNotNeeded:
+		*s = ScanningGetRunsIDOKStepsItemCauseNotNeeded
+		return nil
+	case ScanningGetRunsIDOKStepsItemCauseNoTime:
+		*s = ScanningGetRunsIDOKStepsItemCauseNoTime
+		return nil
+	case ScanningGetRunsIDOKStepsItemCauseEngineUnavailable:
+		*s = ScanningGetRunsIDOKStepsItemCauseEngineUnavailable
+		return nil
+	case ScanningGetRunsIDOKStepsItemCauseWaitedTooLong:
+		*s = ScanningGetRunsIDOKStepsItemCauseWaitedTooLong
+		return nil
+	case ScanningGetRunsIDOKStepsItemCauseUpstreamNotRun:
+		*s = ScanningGetRunsIDOKStepsItemCauseUpstreamNotRun
+		return nil
+	case ScanningGetRunsIDOKStepsItemCauseNotReached:
+		*s = ScanningGetRunsIDOKStepsItemCauseNotReached
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 // The run states, and skipped: the step did not run (its note says why: an engine turned off, nothing
@@ -276586,6 +276890,10 @@ type ScanningGetRunsOKItemsItem struct {
 	Module string `json:"module"`
 	// The run this one is a step of (an engine step of an exposure scan).
 	ParentID NilString `json:"parent_id"`
+	// Its place in its lane's queue: 0 a person asked for it (or for the run it is a step of, or resumed
+	// it), 1 a schedule came due, 2 background work the box started; a lane starts the lowest first, then
+	// the oldest.
+	Priority int       `json:"priority"`
 	QueuedAt time.Time `json:"queued_at"`
 	// Who asked (an email), or system.
 	RequestedBy string `json:"requested_by"`
@@ -276598,6 +276906,9 @@ type ScanningGetRunsOKItemsItem struct {
 	// partial: ended with part of the work done; failed; stopped: by a person, by its module turned off,
 	// or by a restart (stop_reason says which).
 	Status ScanningGetRunsOKItemsItemStatus `json:"status"`
+	// Its steps that should have run and did not run, or not to their end (a cause other than not_needed):
+	// a run with one never ends done, it ends partial with "N steps did not run: <the first one's why>".
+	StepsNotRun int `json:"steps_not_run"`
 	// Why it stopped, e.g. "Stopped by ann@example.com", "Vedette restarted".
 	StopReason NilString `json:"stop_reason"`
 	// What the run is about; null for a run over several devices without one subject.
@@ -276676,6 +276987,11 @@ func (s *ScanningGetRunsOKItemsItem) GetParentID() NilString {
 	return s.ParentID
 }
 
+// GetPriority returns the value of Priority.
+func (s *ScanningGetRunsOKItemsItem) GetPriority() int {
+	return s.Priority
+}
+
 // GetQueuedAt returns the value of QueuedAt.
 func (s *ScanningGetRunsOKItemsItem) GetQueuedAt() time.Time {
 	return s.QueuedAt
@@ -276699,6 +277015,11 @@ func (s *ScanningGetRunsOKItemsItem) GetStartedAt() NilDateTime {
 // GetStatus returns the value of Status.
 func (s *ScanningGetRunsOKItemsItem) GetStatus() ScanningGetRunsOKItemsItemStatus {
 	return s.Status
+}
+
+// GetStepsNotRun returns the value of StepsNotRun.
+func (s *ScanningGetRunsOKItemsItem) GetStepsNotRun() int {
+	return s.StepsNotRun
 }
 
 // GetStopReason returns the value of StopReason.
@@ -276801,6 +277122,11 @@ func (s *ScanningGetRunsOKItemsItem) SetParentID(val NilString) {
 	s.ParentID = val
 }
 
+// SetPriority sets the value of Priority.
+func (s *ScanningGetRunsOKItemsItem) SetPriority(val int) {
+	s.Priority = val
+}
+
 // SetQueuedAt sets the value of QueuedAt.
 func (s *ScanningGetRunsOKItemsItem) SetQueuedAt(val time.Time) {
 	s.QueuedAt = val
@@ -276824,6 +277150,11 @@ func (s *ScanningGetRunsOKItemsItem) SetStartedAt(val NilDateTime) {
 // SetStatus sets the value of Status.
 func (s *ScanningGetRunsOKItemsItem) SetStatus(val ScanningGetRunsOKItemsItemStatus) {
 	s.Status = val
+}
+
+// SetStepsNotRun sets the value of StepsNotRun.
+func (s *ScanningGetRunsOKItemsItem) SetStepsNotRun(val int) {
+	s.StepsNotRun = val
 }
 
 // SetStopReason sets the value of StopReason.
@@ -281437,6 +281768,10 @@ type ScanningPostRunsIDResumeOK struct {
 	Module string `json:"module"`
 	// The run this one is a step of (an engine step of an exposure scan).
 	ParentID NilString `json:"parent_id"`
+	// Its place in its lane's queue: 0 a person asked for it (or for the run it is a step of, or resumed
+	// it), 1 a schedule came due, 2 background work the box started; a lane starts the lowest first, then
+	// the oldest.
+	Priority int       `json:"priority"`
 	QueuedAt time.Time `json:"queued_at"`
 	// Who asked (an email), or system.
 	RequestedBy string `json:"requested_by"`
@@ -281449,6 +281784,9 @@ type ScanningPostRunsIDResumeOK struct {
 	// partial: ended with part of the work done; failed; stopped: by a person, by its module turned off,
 	// or by a restart (stop_reason says which).
 	Status ScanningPostRunsIDResumeOKStatus `json:"status"`
+	// Its steps that should have run and did not run, or not to their end (a cause other than not_needed):
+	// a run with one never ends done, it ends partial with "N steps did not run: <the first one's why>".
+	StepsNotRun int `json:"steps_not_run"`
 	// Why it stopped, e.g. "Stopped by ann@example.com", "Vedette restarted".
 	StopReason NilString `json:"stop_reason"`
 	// What the run is about; null for a run over several devices without one subject.
@@ -281527,6 +281865,11 @@ func (s *ScanningPostRunsIDResumeOK) GetParentID() NilString {
 	return s.ParentID
 }
 
+// GetPriority returns the value of Priority.
+func (s *ScanningPostRunsIDResumeOK) GetPriority() int {
+	return s.Priority
+}
+
 // GetQueuedAt returns the value of QueuedAt.
 func (s *ScanningPostRunsIDResumeOK) GetQueuedAt() time.Time {
 	return s.QueuedAt
@@ -281550,6 +281893,11 @@ func (s *ScanningPostRunsIDResumeOK) GetStartedAt() NilDateTime {
 // GetStatus returns the value of Status.
 func (s *ScanningPostRunsIDResumeOK) GetStatus() ScanningPostRunsIDResumeOKStatus {
 	return s.Status
+}
+
+// GetStepsNotRun returns the value of StepsNotRun.
+func (s *ScanningPostRunsIDResumeOK) GetStepsNotRun() int {
+	return s.StepsNotRun
 }
 
 // GetStopReason returns the value of StopReason.
@@ -281652,6 +282000,11 @@ func (s *ScanningPostRunsIDResumeOK) SetParentID(val NilString) {
 	s.ParentID = val
 }
 
+// SetPriority sets the value of Priority.
+func (s *ScanningPostRunsIDResumeOK) SetPriority(val int) {
+	s.Priority = val
+}
+
 // SetQueuedAt sets the value of QueuedAt.
 func (s *ScanningPostRunsIDResumeOK) SetQueuedAt(val time.Time) {
 	s.QueuedAt = val
@@ -281675,6 +282028,11 @@ func (s *ScanningPostRunsIDResumeOK) SetStartedAt(val NilDateTime) {
 // SetStatus sets the value of Status.
 func (s *ScanningPostRunsIDResumeOK) SetStatus(val ScanningPostRunsIDResumeOKStatus) {
 	s.Status = val
+}
+
+// SetStepsNotRun sets the value of StepsNotRun.
+func (s *ScanningPostRunsIDResumeOK) SetStepsNotRun(val int) {
+	s.StepsNotRun = val
 }
 
 // SetStopReason sets the value of StopReason.
@@ -281946,6 +282304,10 @@ type ScanningPostRunsIDStopOK struct {
 	Module string `json:"module"`
 	// The run this one is a step of (an engine step of an exposure scan).
 	ParentID NilString `json:"parent_id"`
+	// Its place in its lane's queue: 0 a person asked for it (or for the run it is a step of, or resumed
+	// it), 1 a schedule came due, 2 background work the box started; a lane starts the lowest first, then
+	// the oldest.
+	Priority int       `json:"priority"`
 	QueuedAt time.Time `json:"queued_at"`
 	// Who asked (an email), or system.
 	RequestedBy string `json:"requested_by"`
@@ -281958,6 +282320,9 @@ type ScanningPostRunsIDStopOK struct {
 	// partial: ended with part of the work done; failed; stopped: by a person, by its module turned off,
 	// or by a restart (stop_reason says which).
 	Status ScanningPostRunsIDStopOKStatus `json:"status"`
+	// Its steps that should have run and did not run, or not to their end (a cause other than not_needed):
+	// a run with one never ends done, it ends partial with "N steps did not run: <the first one's why>".
+	StepsNotRun int `json:"steps_not_run"`
 	// Why it stopped, e.g. "Stopped by ann@example.com", "Vedette restarted".
 	StopReason NilString `json:"stop_reason"`
 	// What the run is about; null for a run over several devices without one subject.
@@ -282036,6 +282401,11 @@ func (s *ScanningPostRunsIDStopOK) GetParentID() NilString {
 	return s.ParentID
 }
 
+// GetPriority returns the value of Priority.
+func (s *ScanningPostRunsIDStopOK) GetPriority() int {
+	return s.Priority
+}
+
 // GetQueuedAt returns the value of QueuedAt.
 func (s *ScanningPostRunsIDStopOK) GetQueuedAt() time.Time {
 	return s.QueuedAt
@@ -282059,6 +282429,11 @@ func (s *ScanningPostRunsIDStopOK) GetStartedAt() NilDateTime {
 // GetStatus returns the value of Status.
 func (s *ScanningPostRunsIDStopOK) GetStatus() ScanningPostRunsIDStopOKStatus {
 	return s.Status
+}
+
+// GetStepsNotRun returns the value of StepsNotRun.
+func (s *ScanningPostRunsIDStopOK) GetStepsNotRun() int {
+	return s.StepsNotRun
 }
 
 // GetStopReason returns the value of StopReason.
@@ -282161,6 +282536,11 @@ func (s *ScanningPostRunsIDStopOK) SetParentID(val NilString) {
 	s.ParentID = val
 }
 
+// SetPriority sets the value of Priority.
+func (s *ScanningPostRunsIDStopOK) SetPriority(val int) {
+	s.Priority = val
+}
+
 // SetQueuedAt sets the value of QueuedAt.
 func (s *ScanningPostRunsIDStopOK) SetQueuedAt(val time.Time) {
 	s.QueuedAt = val
@@ -282184,6 +282564,11 @@ func (s *ScanningPostRunsIDStopOK) SetStartedAt(val NilDateTime) {
 // SetStatus sets the value of Status.
 func (s *ScanningPostRunsIDStopOK) SetStatus(val ScanningPostRunsIDStopOKStatus) {
 	s.Status = val
+}
+
+// SetStepsNotRun sets the value of StepsNotRun.
+func (s *ScanningPostRunsIDStopOK) SetStepsNotRun(val int) {
+	s.StepsNotRun = val
 }
 
 // SetStopReason sets the value of StopReason.

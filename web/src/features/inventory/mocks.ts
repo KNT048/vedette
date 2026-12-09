@@ -814,7 +814,6 @@ const SNMP_MSG: Partial<Record<SnmpReason, (s: StoredSnmp, a: Asset) => string>>
   regular_scan_never: () => 'This device is set to never be scanned.',
   moved: (s, a) => `${deviceName(a) || 'This device'} is now at ${a.ip}, but its SNMP reads go only to ${s.read_from}, the address it had when SNMP was set up. If it is still the same device, check on the device itself that ${a.ip} is its address now (a copied network card looks the same), then open Edit and set Read from to ${a.ip} (type the community or passwords again). Nothing is sent until then.`,
   secret_lost: () => SNMP_LOST,
-  busy: () => 'SNMP reads are running for the scan window right now. Try again in a minute.',
 }
 /** Why the box sends nothing to this device now (DeviceSnmp.blocked), or null. */
 function snmpBlocked(s: StoredSnmp, a: Asset): SnmpReason | null {

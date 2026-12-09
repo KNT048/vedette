@@ -249,12 +249,12 @@ func TestLiveness_APortThatStopsAnsweringMakesTheStepIncomplete(t *testing.T) {
 func TestEngineImage_AStepWhoseImageIsDownloadingIsSkippedAndTheRunSaysSo(t *testing.T) {
 	t.Parallel()
 	e := stepsEnv(t)
-	e.svc.cfg.Web = &fakeWeb{report: cleanReport, err: &Unavailable{Reason: "the ZAP image is still downloading; it will run in the next scan.", Pending: true}}
+	e.svc.cfg.Web = &fakeWeb{report: cleanReport, err: &NotRun{Reason: "the ZAP image is still downloading; it will run in the next scan.", Cause: corerun.CauseEngineUnavailable}}
 	s := e.scanIP(gbOpen())
 	d := e.runDetail(e.ctx(), s.RunID)
 	zap := stepOf(t, d, stepNameZAP)
-	if zap.Status != corerun.Skipped || !strings.Contains(noteOf(zap), "still downloading; it will run in the next scan") {
-		t.Fatalf("ZAP step = %s %q", zap.Status, noteOf(zap))
+	if zap.Status != corerun.Skipped || !strings.Contains(noteOf(zap), "still downloading; it will run in the next scan") || zap.Cause == nil || *zap.Cause != corerun.CauseEngineUnavailable {
+		t.Fatalf("ZAP step = %s %q %v", zap.Status, noteOf(zap), zap.Cause)
 	}
 	if d.Status != corerun.Partial || !strings.Contains(d.Summary, "still downloading") {
 		t.Fatalf("run = %s %q", d.Status, d.Summary)

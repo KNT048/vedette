@@ -390,14 +390,18 @@ func leftWords(d time.Duration) string {
 }
 
 // allPortsHold is how long the weekly scan of every port keeps the nmap lane from a run queued behind it (run.Kind.Hold): no time, it
-// gives the lane up at once (allPortsGiveWay; a queued one never starts nmap while other work waits).
+// gives its slot up at once to a run that outranks it (allPortsGiveWay; a queued one never starts nmap while such a run waits).
 func (s *Service) allPortsHold(_ context.Context, r run.Run) (time.Duration, bool) {
 	return 0, r.Status == run.Running || r.Status == run.Queued
 }
 
-// allPortsGiveWay stops the weekly scan of every port that holds the nmap lane: another run is queued behind it (run.Kind.GiveWay,
-// told once that run is committed). It stays due.
-func (s *Service) allPortsGiveWay(context.Context, string) { s.stopWeekly() }
+// allPortsGiveWay stops weekly scan id of every port when a run that outranks it is queued behind it and can start only once it gives
+// its slot up (run.Kind.GiveWay, told once that run is committed; outrankedBy). It stays due. Work that does not outrank it waits.
+func (s *Service) allPortsGiveWay(ctx context.Context, id string) {
+	if q, err := s.outrankedBy(ctx, id); err == nil && q != nil {
+		s.stopWeekly(id)
+	}
+}
 
 // allPortsSends is the most probes the weekly discovery sends: every TCP port, a dropped one twice (--max-retries 1).
 const allPortsSends = 2 * 65535
@@ -415,7 +419,7 @@ func (s *Service) allPortsEstimate(ctx context.Context, r run.Run) string {
 	s.mu.Lock()
 	var rate int
 	var from time.Time
-	if c := s.cur; c != nil && c.weekly && c.runID == r.ID {
+	if c := s.curs[r.ID]; c != nil && c.weekly {
 		rate, from = c.pace, c.paceFrom
 	}
 	s.mu.Unlock()

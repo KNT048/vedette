@@ -7,7 +7,7 @@ import { z } from 'zod'
 import { defineEndpoints } from '@/lib/contract'
 import { BEHAVIOUR_KINDS } from '@/lib/deviceTypes'
 import { JobProgress } from '@/lib/progress'
-import { RUN_STATUSES, STEP_STATUSES } from '@/lib/statusCodes'
+import { RUN_STATUSES, STEP_CAUSES, STEP_STATUSES } from '@/lib/statusCodes'
 
 const iso = z.iso.datetime()
 const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).describe('HH:MM')
@@ -168,12 +168,14 @@ export const Run = z.object({
   schedule_id: z.string().nullable().describe('The schedule that came due, with trigger schedule'),
   subject: RunSubject.nullable().describe('What the run is about; null for a run over several devices without one subject'),
   parent_id: z.string().nullable().describe('The run this one is a step of (an engine step of an exposure scan)'),
+  priority: z.number().int().min(0).max(2).describe('Its place in its lane\'s queue: 0 a person asked for it (or for the run it is a step of, or resumed it), 1 a schedule came due, 2 background work the box started; a lane starts the lowest first, then the oldest'),
   status: RunStatus,
   waiting_for: z.string().nullable().describe('Set only while waiting, e.g. "the scan window (opens 23:00)"'),
   stop_reason: z.string().nullable().describe('Why it stopped, e.g. "Stopped by ann@example.com", "Vedette restarted"'),
   error: z.string().nullable().describe('What went wrong, with failed or partial'),
   total: z.number().int().min(0).describe('Units of work (addresses, devices, templates): the sum over its steps; 0 when it does not count them'),
   done: z.number().int().min(0),
+  steps_not_run: z.number().int().min(0).describe('Its steps that should have run and did not run, or not to their end (a cause other than not_needed): a run with one never ends done, it ends partial with "N steps did not run: <the first one\'s why>"'),
   queued_at: iso, started_at: iso.nullable().describe('The first start; null while it never ran'), ended_at: iso.nullable().describe('Set exactly when the state is final'), updated_at: iso,
   can_stop: z.boolean().describe('Queued, waiting or running, and the person asking may stop it (an operator)'),
   can_resume: z.boolean().describe('Waiting, or stopped with work left when its engine can go on from its steps, and the person asking may resume it (an operator; an administrator for a kind whose start is an administrator\'s, a LAN sweep)'),
@@ -181,10 +183,12 @@ export const Run = z.object({
   blocked_by: z.object({ id: z.string(), title: z.string() }).nullable().describe('With queued: the run that holds the lane it waits for; null otherwise'),
 })
 export const StepStatus = z.enum(STEP_STATUSES).describe('The run states, and skipped: the step did not run (its note says why: an engine turned off, nothing for it to check, or the run ended before it). A queued step waits for its turn')
+export const StepCause = z.enum(STEP_CAUSES).describe('Why a step did not run, or not to its end. not_needed: nothing for it to do (its engine is off, nothing to check); the others are work that should have run and make the run partial: no_time (the time of the run ran out), engine_unavailable (its engine could not run it: the scan worker is away, its image is still downloading), waited_too_long (it waited 4 hours in its engine\'s queue), upstream_not_run (a step it needs did not run), not_reached (the run ended before it)')
 export const RunStep = z.object({
   seq: z.number().int().min(1), name: z.string().describe('A phase or a range: "192.0.2.0/24", "identify services", "Find open ports (every TCP port)", "OpenVAS"'),
   status: StepStatus, total: z.number().int().min(0).describe('Units of work; an exposure scan counts each step as 1, so its run reads "3 of 8 steps"'), done: z.number().int().min(0),
   note: z.string().nullable().describe('While it runs, where it is ("finding open ports: 41%, about 9 minutes left", "1,240 of 3,600 template checks"); once it ended or was skipped, what it found or why'),
+  cause: StepCause.nullable().describe('With skipped, or an end other than done: why it did not run (to its end); null for a step that ran, and for steps recorded before causes'),
   started_at: iso.nullable(), ended_at: iso.nullable().describe('When it ended, or when it was skipped'),
 })
 export const RunItem = z.object({
@@ -206,6 +210,16 @@ export const RunList = z.object({
   total: z.number().int().min(0).describe('Runs that match the filters, every page'),
 })
 const runParam = z.object({ id: z.string().max(96) })
+export const RunEngine = z.object({
+  lane: word.describe('The engine lane: nmap, nuclei, snmp, … (a lane whose module said how it runs work at once)'),
+  running: z.array(z.object({ id: z.string(), title: z.string() })).describe('The runs it runs now: the one in slot 0 first, then a person\'s run in the person slot'),
+  queued: z.object({
+    person: z.number().int().min(0).describe('Queued runs a person asked for: they start first'),
+    scheduled: z.number().int().min(0),
+    background: z.number().int().min(0).describe('Queued background work the box started (new devices, the weekly scan of every port)'),
+  }).describe('The runs waiting in its queue, by priority; a run waiting for something else (the scan window) is not counted'),
+  background_left: z.string().describe('How long its queued and waiting background work will keep it, in words ("about 25 minutes"); empty when there is none or it cannot be told'),
+})
 
 export const endpoints = defineEndpoints([
   { method: 'get', path: '/runs', summary: 'Every run of every engine, newest first: LAN sweeps, device checks, SNMP reads, vulnerability checks, exposure scans and their engine steps. Filtered by module, kind, state and subject (a device\'s runs: subject_kind=device and subject_id); searched over the title, the subject\'s name, who asked and the id; paged by offset and limit (at most 200). A run is kept 400 days after it ended', stories: ['S-SCAN-4'], role: 'viewer',
@@ -217,6 +231,8 @@ export const endpoints = defineEndpoints([
       limit: z.string().regex(/^[0-9]{1,3}$/).optional().describe('Rows of the page, 1 to 200 (default and above: 200)'),
     }),
     response: RunList, example: { query: { q: '', offset: '0', limit: '25' } } },
+  { method: 'get', path: '/runs/engines', summary: 'What each scan engine is doing: the runs it runs now (a person\'s run beside background work in its person slot) and the runs queued in it by priority, with how long its background work has left', stories: ['S-SCAN-4'], role: 'viewer',
+    response: z.object({ items: z.array(RunEngine) }) },
   { method: 'get', path: '/runs/{id}', summary: 'One run: who or what started it and what it is about, its state with the reason when it waits or stopped, its progress per step, the devices it touched, the tail of its log and the runs under it. 404 not_found', stories: ['S-SCAN-4'], role: 'viewer', params: runParam, response: RunDetail, example: { params: { id: 'run-m1' } } },
   { method: 'post', path: '/runs/{id}/stop', summary: 'Stop a run and the runs under it: a queued or waiting run stops at once, a running one is stopping until its work ends. Audited (scanning.run_stop). Answers the run as it is now; a run already stopping answers as it is. 404 not_found; 409 not_running (it has already ended)', stories: ['S-SCAN-4'], role: 'operator', params: runParam, response: Run },
   { method: 'post', path: '/runs/{id}/resume', summary: 'Resume a run that waits, or one that was stopped with work left when its engine can go on from its steps (can_resume): it is queued again and continues from the first step that is not done. A run whose start needs an administrator (a LAN sweep) needs one to resume (403 forbidden otherwise). Audited (scanning.run_resume). Answers the run as it is now. 404 not_found; 409 not_resumable', stories: ['S-SCAN-4'], role: 'operator', params: runParam, response: Run },

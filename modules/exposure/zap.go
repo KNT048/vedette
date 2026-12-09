@@ -34,9 +34,10 @@ import (
 // own egress (IP target), or that the domain's TXT token is still there and the name still points at IP (domain; the host resolves it
 // only to check). ZAP runs with -silent (no unsolicited requests, no add-on
 // update), never -a (active scan) and never -u. zap-baseline.py exits 0, 1 (a FAIL rule matched) or 2 (a WARN rule matched) with a
-// report on success: all three are success when the report is there; 3 or no report is an error. The report is untrusted. A step that
-// could not run for a reason the page may show (not set up, busy, the image is not pulled) returns *Unavailable; a reason that holds
-// for this page only (its name now points elsewhere) returns *PageSkipped, and the other pages still run.
+// report on success: all three are success when the report is there; 3 or no report is an error. The report is untrusted. A call that
+// could not run for a reason that holds for the other pages too returns *NotNeeded (no host helper, the target's settings leave
+// nothing to scan) or *NotRun (the host helper is older, ZAP's image is still downloading, an earlier ZAP run still holds the host); a
+// reason that holds for this page only (its name now points elsewhere) returns *PageSkipped, and the other pages still run.
 type WebScanner interface {
 	Baseline(ctx context.Context, t ScanTarget, page WebPage) (WebScan, error)
 }
@@ -835,22 +836,21 @@ func (s *Service) webPassive(ctx context.Context, st ScanTarget, c Content, act 
 			}
 			continue
 		}
-		var un *Unavailable
+		reason, cause, notRan := whyNot(err)
 		var skip *PageSkipped
 		switch {
 		case ctx.Err() != nil: // the run was stopped: nothing is stored, and the step reads as stopped (begin without end)
 			return c, err
-		case errors.As(err, &skip), errors.As(err, &un): // ZAP did not run there (unavailable, not running): not a run of the step
+		case errors.As(err, &skip), notRan: // ZAP did not run there (not needed, could not run): not a run of the step
 			steps.end(StepZAP, callSkipped, 0, s.clock())
 		default:
 			steps.end(StepZAP, callFailed, 0, s.clock())
 		}
 		switch {
-		case errors.As(err, &un):
-			c.NotChecked = append(c.NotChecked, NotCheckedRow{Kind: "web", Text: clipText("Passive web scan (ZAP) did not run: "+un.Reason, maxLineText)})
-			if un.Pending { // the engine's image is not on the box yet: the run did not do what it should have, and says so
-				rs.problem("Passive web scan (ZAP) did not run: " + un.Reason)
-			}
+		case notRan:
+			line := clipText("Passive web scan (ZAP) did not run: "+reason, maxLineText)
+			c.NotChecked = append(c.NotChecked, NotCheckedRow{Kind: "web", Text: line})
+			notRunOn(ctx, stepKeyZAP, cause, line)    // it should have run (its image still downloading, the host busy): the step and the run say so
 			skipped = append(skipped, pages[i+1:]...) // the same reason holds for the pages not tried: one line, and the pages already scanned stay recorded
 		case errors.As(err, &skip): // this page only: the next pages still run
 			c.NotChecked = append(c.NotChecked, NotCheckedRow{Kind: "web", Text: clipText(page.URL+": passive web scan (ZAP) did not run: "+skip.Reason, maxLineText)})

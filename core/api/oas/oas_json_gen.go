@@ -269406,8 +269406,6 @@ func (s *InventoryGetInventorySnmpDevicesIDOKBlockedReason) Decode(d *jx.Decoder
 		*s = InventoryGetInventorySnmpDevicesIDOKBlockedReasonSecretLost
 	case InventoryGetInventorySnmpDevicesIDOKBlockedReasonUnavailable:
 		*s = InventoryGetInventorySnmpDevicesIDOKBlockedReasonUnavailable
-	case InventoryGetInventorySnmpDevicesIDOKBlockedReasonBusy:
-		*s = InventoryGetInventorySnmpDevicesIDOKBlockedReasonBusy
 	default:
 		*s = InventoryGetInventorySnmpDevicesIDOKBlockedReason(v)
 	}
@@ -269482,8 +269480,6 @@ func (s *InventoryGetInventorySnmpDevicesIDOKLastReason) Decode(d *jx.Decoder) e
 		*s = InventoryGetInventorySnmpDevicesIDOKLastReasonSecretLost
 	case InventoryGetInventorySnmpDevicesIDOKLastReasonUnavailable:
 		*s = InventoryGetInventorySnmpDevicesIDOKLastReasonUnavailable
-	case InventoryGetInventorySnmpDevicesIDOKLastReasonBusy:
-		*s = InventoryGetInventorySnmpDevicesIDOKLastReasonBusy
 	default:
 		*s = InventoryGetInventorySnmpDevicesIDOKLastReason(v)
 	}
@@ -270196,8 +270192,6 @@ func (s *InventoryGetInventorySnmpOKDevicesItemBlockedReason) Decode(d *jx.Decod
 		*s = InventoryGetInventorySnmpOKDevicesItemBlockedReasonSecretLost
 	case InventoryGetInventorySnmpOKDevicesItemBlockedReasonUnavailable:
 		*s = InventoryGetInventorySnmpOKDevicesItemBlockedReasonUnavailable
-	case InventoryGetInventorySnmpOKDevicesItemBlockedReasonBusy:
-		*s = InventoryGetInventorySnmpOKDevicesItemBlockedReasonBusy
 	default:
 		*s = InventoryGetInventorySnmpOKDevicesItemBlockedReason(v)
 	}
@@ -279244,8 +279238,6 @@ func (s *InventoryPostInventorySnmpDevicesIDCheckOKReason) Decode(d *jx.Decoder)
 		*s = InventoryPostInventorySnmpDevicesIDCheckOKReasonSecretLost
 	case InventoryPostInventorySnmpDevicesIDCheckOKReasonUnavailable:
 		*s = InventoryPostInventorySnmpDevicesIDCheckOKReasonUnavailable
-	case InventoryPostInventorySnmpDevicesIDCheckOKReasonBusy:
-		*s = InventoryPostInventorySnmpDevicesIDCheckOKReasonBusy
 	default:
 		*s = InventoryPostInventorySnmpDevicesIDCheckOKReason(v)
 	}
@@ -280112,8 +280104,6 @@ func (s *InventoryPostInventorySnmpDevicesIDCheckOKSnmpBlockedReason) Decode(d *
 		*s = InventoryPostInventorySnmpDevicesIDCheckOKSnmpBlockedReasonSecretLost
 	case InventoryPostInventorySnmpDevicesIDCheckOKSnmpBlockedReasonUnavailable:
 		*s = InventoryPostInventorySnmpDevicesIDCheckOKSnmpBlockedReasonUnavailable
-	case InventoryPostInventorySnmpDevicesIDCheckOKSnmpBlockedReasonBusy:
-		*s = InventoryPostInventorySnmpDevicesIDCheckOKSnmpBlockedReasonBusy
 	default:
 		*s = InventoryPostInventorySnmpDevicesIDCheckOKSnmpBlockedReason(v)
 	}
@@ -280188,8 +280178,6 @@ func (s *InventoryPostInventorySnmpDevicesIDCheckOKSnmpLastReason) Decode(d *jx.
 		*s = InventoryPostInventorySnmpDevicesIDCheckOKSnmpLastReasonSecretLost
 	case InventoryPostInventorySnmpDevicesIDCheckOKSnmpLastReasonUnavailable:
 		*s = InventoryPostInventorySnmpDevicesIDCheckOKSnmpLastReasonUnavailable
-	case InventoryPostInventorySnmpDevicesIDCheckOKSnmpLastReasonBusy:
-		*s = InventoryPostInventorySnmpDevicesIDCheckOKSnmpLastReasonBusy
 	default:
 		*s = InventoryPostInventorySnmpDevicesIDCheckOKSnmpLastReason(v)
 	}
@@ -283608,8 +283596,6 @@ func (s *InventoryPutInventorySnmpDevicesIDOKBlockedReason) Decode(d *jx.Decoder
 		*s = InventoryPutInventorySnmpDevicesIDOKBlockedReasonSecretLost
 	case InventoryPutInventorySnmpDevicesIDOKBlockedReasonUnavailable:
 		*s = InventoryPutInventorySnmpDevicesIDOKBlockedReasonUnavailable
-	case InventoryPutInventorySnmpDevicesIDOKBlockedReasonBusy:
-		*s = InventoryPutInventorySnmpDevicesIDOKBlockedReasonBusy
 	default:
 		*s = InventoryPutInventorySnmpDevicesIDOKBlockedReason(v)
 	}
@@ -283684,8 +283670,6 @@ func (s *InventoryPutInventorySnmpDevicesIDOKLastReason) Decode(d *jx.Decoder) e
 		*s = InventoryPutInventorySnmpDevicesIDOKLastReasonSecretLost
 	case InventoryPutInventorySnmpDevicesIDOKLastReasonUnavailable:
 		*s = InventoryPutInventorySnmpDevicesIDOKLastReasonUnavailable
-	case InventoryPutInventorySnmpDevicesIDOKLastReasonBusy:
-		*s = InventoryPutInventorySnmpDevicesIDOKLastReasonBusy
 	default:
 		*s = InventoryPutInventorySnmpDevicesIDOKLastReason(v)
 	}
@@ -316722,6 +316706,50 @@ func (s NilScanningGetRunsIDOKChildrenItemSubject) MarshalJSON() ([]byte, error)
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *NilScanningGetRunsIDOKChildrenItemSubject) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes ScanningGetRunsIDOKStepsItemCause as json.
+func (o NilScanningGetRunsIDOKStepsItemCause) Encode(e *jx.Encoder) {
+	if o.Null {
+		e.Null()
+		return
+	}
+	e.Str(string(o.Value))
+}
+
+// Decode decodes ScanningGetRunsIDOKStepsItemCause from json.
+func (o *NilScanningGetRunsIDOKStepsItemCause) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode NilScanningGetRunsIDOKStepsItemCause to nil")
+	}
+	if d.Next() == jx.Null {
+		if err := d.Null(); err != nil {
+			return err
+		}
+
+		var v ScanningGetRunsIDOKStepsItemCause
+		o.Value = v
+		o.Null = true
+		return nil
+	}
+	o.Null = false
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s NilScanningGetRunsIDOKStepsItemCause) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *NilScanningGetRunsIDOKStepsItemCause) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -434298,6 +434326,8 @@ func (s *ScanGetScansRunsOKItemsItemStatus) Decode(d *jx.Decoder) error {
 	}
 	// Try to use constant string.
 	switch ScanGetScansRunsOKItemsItemStatus(v) {
+	case ScanGetScansRunsOKItemsItemStatusQueued:
+		*s = ScanGetScansRunsOKItemsItemStatusQueued
 	case ScanGetScansRunsOKItemsItemStatusRunning:
 		*s = ScanGetScansRunsOKItemsItemStatusRunning
 	case ScanGetScansRunsOKItemsItemStatusStopping:
@@ -437346,6 +437376,8 @@ func (s *ScanPostScansRunsCreatedStatus) Decode(d *jx.Decoder) error {
 	}
 	// Try to use constant string.
 	switch ScanPostScansRunsCreatedStatus(v) {
+	case ScanPostScansRunsCreatedStatusQueued:
+		*s = ScanPostScansRunsCreatedStatusQueued
 	case ScanPostScansRunsCreatedStatusRunning:
 		*s = ScanPostScansRunsCreatedStatusRunning
 	case ScanPostScansRunsCreatedStatusStopping:
@@ -438738,6 +438770,8 @@ func (s *ScanPostScansRunsIDStopOKStatus) Decode(d *jx.Decoder) error {
 	}
 	// Try to use constant string.
 	switch ScanPostScansRunsIDStopOKStatus(v) {
+	case ScanPostScansRunsIDStopOKStatusQueued:
+		*s = ScanPostScansRunsIDStopOKStatusQueued
 	case ScanPostScansRunsIDStopOKStatusRunning:
 		*s = ScanPostScansRunsIDStopOKStatusRunning
 	case ScanPostScansRunsIDStopOKStatusStopping:
@@ -439966,6 +440000,510 @@ func (s *ScanPutScansConfigReqWindow) UnmarshalJSON(data []byte) error {
 }
 
 // Encode implements json.Marshaler.
+func (s *ScanningGetRunsEnginesOK) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *ScanningGetRunsEnginesOK) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("items")
+		e.ArrStart()
+		for _, elem := range s.Items {
+			elem.Encode(e)
+		}
+		e.ArrEnd()
+	}
+}
+
+var jsonFieldsNameOfScanningGetRunsEnginesOK = [1]string{
+	0: "items",
+}
+
+// Decode decodes ScanningGetRunsEnginesOK from json.
+func (s *ScanningGetRunsEnginesOK) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ScanningGetRunsEnginesOK to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "items":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				s.Items = make([]ScanningGetRunsEnginesOKItemsItem, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem ScanningGetRunsEnginesOKItemsItem
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.Items = append(s.Items, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"items\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode ScanningGetRunsEnginesOK")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000001,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfScanningGetRunsEnginesOK) {
+					name = jsonFieldsNameOfScanningGetRunsEnginesOK[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *ScanningGetRunsEnginesOK) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ScanningGetRunsEnginesOK) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *ScanningGetRunsEnginesOKItemsItem) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *ScanningGetRunsEnginesOKItemsItem) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("background_left")
+		e.Str(s.BackgroundLeft)
+	}
+	{
+		e.FieldStart("lane")
+		e.Str(s.Lane)
+	}
+	{
+		e.FieldStart("queued")
+		s.Queued.Encode(e)
+	}
+	{
+		e.FieldStart("running")
+		e.ArrStart()
+		for _, elem := range s.Running {
+			elem.Encode(e)
+		}
+		e.ArrEnd()
+	}
+}
+
+var jsonFieldsNameOfScanningGetRunsEnginesOKItemsItem = [4]string{
+	0: "background_left",
+	1: "lane",
+	2: "queued",
+	3: "running",
+}
+
+// Decode decodes ScanningGetRunsEnginesOKItemsItem from json.
+func (s *ScanningGetRunsEnginesOKItemsItem) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ScanningGetRunsEnginesOKItemsItem to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "background_left":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.BackgroundLeft = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"background_left\"")
+			}
+		case "lane":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.Lane = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"lane\"")
+			}
+		case "queued":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				if err := s.Queued.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"queued\"")
+			}
+		case "running":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				s.Running = make([]ScanningGetRunsEnginesOKItemsItemRunningItem, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem ScanningGetRunsEnginesOKItemsItemRunningItem
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.Running = append(s.Running, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"running\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode ScanningGetRunsEnginesOKItemsItem")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00001111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfScanningGetRunsEnginesOKItemsItem) {
+					name = jsonFieldsNameOfScanningGetRunsEnginesOKItemsItem[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *ScanningGetRunsEnginesOKItemsItem) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ScanningGetRunsEnginesOKItemsItem) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *ScanningGetRunsEnginesOKItemsItemQueued) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *ScanningGetRunsEnginesOKItemsItemQueued) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("background")
+		e.Int(s.Background)
+	}
+	{
+		e.FieldStart("person")
+		e.Int(s.Person)
+	}
+	{
+		e.FieldStart("scheduled")
+		e.Int(s.Scheduled)
+	}
+}
+
+var jsonFieldsNameOfScanningGetRunsEnginesOKItemsItemQueued = [3]string{
+	0: "background",
+	1: "person",
+	2: "scheduled",
+}
+
+// Decode decodes ScanningGetRunsEnginesOKItemsItemQueued from json.
+func (s *ScanningGetRunsEnginesOKItemsItemQueued) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ScanningGetRunsEnginesOKItemsItemQueued to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "background":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Int()
+				s.Background = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"background\"")
+			}
+		case "person":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Int()
+				s.Person = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"person\"")
+			}
+		case "scheduled":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Int()
+				s.Scheduled = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"scheduled\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode ScanningGetRunsEnginesOKItemsItemQueued")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfScanningGetRunsEnginesOKItemsItemQueued) {
+					name = jsonFieldsNameOfScanningGetRunsEnginesOKItemsItemQueued[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *ScanningGetRunsEnginesOKItemsItemQueued) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ScanningGetRunsEnginesOKItemsItemQueued) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *ScanningGetRunsEnginesOKItemsItemRunningItem) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *ScanningGetRunsEnginesOKItemsItemRunningItem) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("id")
+		e.Str(s.ID)
+	}
+	{
+		e.FieldStart("title")
+		e.Str(s.Title)
+	}
+}
+
+var jsonFieldsNameOfScanningGetRunsEnginesOKItemsItemRunningItem = [2]string{
+	0: "id",
+	1: "title",
+}
+
+// Decode decodes ScanningGetRunsEnginesOKItemsItemRunningItem from json.
+func (s *ScanningGetRunsEnginesOKItemsItemRunningItem) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ScanningGetRunsEnginesOKItemsItemRunningItem to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "id":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.ID = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"id\"")
+			}
+		case "title":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.Title = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"title\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode ScanningGetRunsEnginesOKItemsItemRunningItem")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfScanningGetRunsEnginesOKItemsItemRunningItem) {
+					name = jsonFieldsNameOfScanningGetRunsEnginesOKItemsItemRunningItem[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *ScanningGetRunsEnginesOKItemsItemRunningItem) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ScanningGetRunsEnginesOKItemsItemRunningItem) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
 func (s *ScanningGetRunsIDOK) Encode(e *jx.Encoder) {
 	e.ObjStart()
 	s.encodeFields(e)
@@ -440047,6 +440585,10 @@ func (s *ScanningGetRunsIDOK) encodeFields(e *jx.Encoder) {
 		s.ParentID.Encode(e)
 	}
 	{
+		e.FieldStart("priority")
+		e.Int(s.Priority)
+	}
+	{
 		e.FieldStart("queued_at")
 		json.EncodeDateTime(e, s.QueuedAt)
 	}
@@ -440073,6 +440615,10 @@ func (s *ScanningGetRunsIDOK) encodeFields(e *jx.Encoder) {
 			elem.Encode(e)
 		}
 		e.ArrEnd()
+	}
+	{
+		e.FieldStart("steps_not_run")
+		e.Int(s.StepsNotRun)
 	}
 	{
 		e.FieldStart("stop_reason")
@@ -440112,7 +440658,7 @@ func (s *ScanningGetRunsIDOK) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfScanningGetRunsIDOK = [30]string{
+var jsonFieldsNameOfScanningGetRunsIDOK = [32]string{
 	0:  "blocked_by",
 	1:  "can_resume",
 	2:  "can_stop",
@@ -440128,21 +440674,23 @@ var jsonFieldsNameOfScanningGetRunsIDOK = [30]string{
 	12: "log",
 	13: "module",
 	14: "parent_id",
-	15: "queued_at",
-	16: "requested_by",
-	17: "schedule_id",
-	18: "started_at",
-	19: "status",
-	20: "steps",
-	21: "stop_reason",
-	22: "subject",
-	23: "summary",
-	24: "title",
-	25: "total",
-	26: "trigger",
-	27: "trigger_note",
-	28: "updated_at",
-	29: "waiting_for",
+	15: "priority",
+	16: "queued_at",
+	17: "requested_by",
+	18: "schedule_id",
+	19: "started_at",
+	20: "status",
+	21: "steps",
+	22: "steps_not_run",
+	23: "stop_reason",
+	24: "subject",
+	25: "summary",
+	26: "title",
+	27: "total",
+	28: "trigger",
+	29: "trigger_note",
+	30: "updated_at",
+	31: "waiting_for",
 }
 
 // Decode decodes ScanningGetRunsIDOK from json.
@@ -440344,8 +440892,20 @@ func (s *ScanningGetRunsIDOK) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"parent_id\"")
 			}
-		case "queued_at":
+		case "priority":
 			requiredBitSet[1] |= 1 << 7
+			if err := func() error {
+				v, err := d.Int()
+				s.Priority = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"priority\"")
+			}
+		case "queued_at":
+			requiredBitSet[2] |= 1 << 0
 			if err := func() error {
 				v, err := json.DecodeDateTime(d)
 				s.QueuedAt = v
@@ -440357,7 +440917,7 @@ func (s *ScanningGetRunsIDOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"queued_at\"")
 			}
 		case "requested_by":
-			requiredBitSet[2] |= 1 << 0
+			requiredBitSet[2] |= 1 << 1
 			if err := func() error {
 				v, err := d.Str()
 				s.RequestedBy = string(v)
@@ -440369,7 +440929,7 @@ func (s *ScanningGetRunsIDOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"requested_by\"")
 			}
 		case "schedule_id":
-			requiredBitSet[2] |= 1 << 1
+			requiredBitSet[2] |= 1 << 2
 			if err := func() error {
 				if err := s.ScheduleID.Decode(d); err != nil {
 					return err
@@ -440379,7 +440939,7 @@ func (s *ScanningGetRunsIDOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"schedule_id\"")
 			}
 		case "started_at":
-			requiredBitSet[2] |= 1 << 2
+			requiredBitSet[2] |= 1 << 3
 			if err := func() error {
 				if err := s.StartedAt.Decode(d, json.DecodeDateTime); err != nil {
 					return err
@@ -440389,7 +440949,7 @@ func (s *ScanningGetRunsIDOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"started_at\"")
 			}
 		case "status":
-			requiredBitSet[2] |= 1 << 3
+			requiredBitSet[2] |= 1 << 4
 			if err := func() error {
 				if err := s.Status.Decode(d); err != nil {
 					return err
@@ -440399,7 +440959,7 @@ func (s *ScanningGetRunsIDOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"status\"")
 			}
 		case "steps":
-			requiredBitSet[2] |= 1 << 4
+			requiredBitSet[2] |= 1 << 5
 			if err := func() error {
 				s.Steps = make([]ScanningGetRunsIDOKStepsItem, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -440416,8 +440976,20 @@ func (s *ScanningGetRunsIDOK) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"steps\"")
 			}
+		case "steps_not_run":
+			requiredBitSet[2] |= 1 << 6
+			if err := func() error {
+				v, err := d.Int()
+				s.StepsNotRun = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"steps_not_run\"")
+			}
 		case "stop_reason":
-			requiredBitSet[2] |= 1 << 5
+			requiredBitSet[2] |= 1 << 7
 			if err := func() error {
 				if err := s.StopReason.Decode(d); err != nil {
 					return err
@@ -440427,7 +440999,7 @@ func (s *ScanningGetRunsIDOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"stop_reason\"")
 			}
 		case "subject":
-			requiredBitSet[2] |= 1 << 6
+			requiredBitSet[3] |= 1 << 0
 			if err := func() error {
 				if err := s.Subject.Decode(d); err != nil {
 					return err
@@ -440437,7 +441009,7 @@ func (s *ScanningGetRunsIDOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"subject\"")
 			}
 		case "summary":
-			requiredBitSet[2] |= 1 << 7
+			requiredBitSet[3] |= 1 << 1
 			if err := func() error {
 				v, err := d.Str()
 				s.Summary = string(v)
@@ -440449,7 +441021,7 @@ func (s *ScanningGetRunsIDOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"summary\"")
 			}
 		case "title":
-			requiredBitSet[3] |= 1 << 0
+			requiredBitSet[3] |= 1 << 2
 			if err := func() error {
 				v, err := d.Str()
 				s.Title = string(v)
@@ -440461,7 +441033,7 @@ func (s *ScanningGetRunsIDOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"title\"")
 			}
 		case "total":
-			requiredBitSet[3] |= 1 << 1
+			requiredBitSet[3] |= 1 << 3
 			if err := func() error {
 				v, err := d.Int()
 				s.Total = int(v)
@@ -440473,7 +441045,7 @@ func (s *ScanningGetRunsIDOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"total\"")
 			}
 		case "trigger":
-			requiredBitSet[3] |= 1 << 2
+			requiredBitSet[3] |= 1 << 4
 			if err := func() error {
 				if err := s.Trigger.Decode(d); err != nil {
 					return err
@@ -440483,7 +441055,7 @@ func (s *ScanningGetRunsIDOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"trigger\"")
 			}
 		case "trigger_note":
-			requiredBitSet[3] |= 1 << 3
+			requiredBitSet[3] |= 1 << 5
 			if err := func() error {
 				if err := s.TriggerNote.Decode(d); err != nil {
 					return err
@@ -440493,7 +441065,7 @@ func (s *ScanningGetRunsIDOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"trigger_note\"")
 			}
 		case "updated_at":
-			requiredBitSet[3] |= 1 << 4
+			requiredBitSet[3] |= 1 << 6
 			if err := func() error {
 				v, err := json.DecodeDateTime(d)
 				s.UpdatedAt = v
@@ -440505,7 +441077,7 @@ func (s *ScanningGetRunsIDOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"updated_at\"")
 			}
 		case "waiting_for":
-			requiredBitSet[3] |= 1 << 5
+			requiredBitSet[3] |= 1 << 7
 			if err := func() error {
 				if err := s.WaitingFor.Decode(d); err != nil {
 					return err
@@ -440527,7 +441099,7 @@ func (s *ScanningGetRunsIDOK) Decode(d *jx.Decoder) error {
 		0b11111111,
 		0b11111111,
 		0b11111111,
-		0b00111111,
+		0b11111111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -440740,6 +441312,10 @@ func (s *ScanningGetRunsIDOKChildrenItem) encodeFields(e *jx.Encoder) {
 		s.ParentID.Encode(e)
 	}
 	{
+		e.FieldStart("priority")
+		e.Int(s.Priority)
+	}
+	{
 		e.FieldStart("queued_at")
 		json.EncodeDateTime(e, s.QueuedAt)
 	}
@@ -440758,6 +441334,10 @@ func (s *ScanningGetRunsIDOKChildrenItem) encodeFields(e *jx.Encoder) {
 	{
 		e.FieldStart("status")
 		s.Status.Encode(e)
+	}
+	{
+		e.FieldStart("steps_not_run")
+		e.Int(s.StepsNotRun)
 	}
 	{
 		e.FieldStart("stop_reason")
@@ -440797,7 +441377,7 @@ func (s *ScanningGetRunsIDOKChildrenItem) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfScanningGetRunsIDOKChildrenItem = [25]string{
+var jsonFieldsNameOfScanningGetRunsIDOKChildrenItem = [27]string{
 	0:  "blocked_by",
 	1:  "can_resume",
 	2:  "can_stop",
@@ -440809,20 +441389,22 @@ var jsonFieldsNameOfScanningGetRunsIDOKChildrenItem = [25]string{
 	8:  "lane",
 	9:  "module",
 	10: "parent_id",
-	11: "queued_at",
-	12: "requested_by",
-	13: "schedule_id",
-	14: "started_at",
-	15: "status",
-	16: "stop_reason",
-	17: "subject",
-	18: "summary",
-	19: "title",
-	20: "total",
-	21: "trigger",
-	22: "trigger_note",
-	23: "updated_at",
-	24: "waiting_for",
+	11: "priority",
+	12: "queued_at",
+	13: "requested_by",
+	14: "schedule_id",
+	15: "started_at",
+	16: "status",
+	17: "steps_not_run",
+	18: "stop_reason",
+	19: "subject",
+	20: "summary",
+	21: "title",
+	22: "total",
+	23: "trigger",
+	24: "trigger_note",
+	25: "updated_at",
+	26: "waiting_for",
 }
 
 // Decode decodes ScanningGetRunsIDOKChildrenItem from json.
@@ -440958,8 +441540,20 @@ func (s *ScanningGetRunsIDOKChildrenItem) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"parent_id\"")
 			}
-		case "queued_at":
+		case "priority":
 			requiredBitSet[1] |= 1 << 3
+			if err := func() error {
+				v, err := d.Int()
+				s.Priority = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"priority\"")
+			}
+		case "queued_at":
+			requiredBitSet[1] |= 1 << 4
 			if err := func() error {
 				v, err := json.DecodeDateTime(d)
 				s.QueuedAt = v
@@ -440971,7 +441565,7 @@ func (s *ScanningGetRunsIDOKChildrenItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"queued_at\"")
 			}
 		case "requested_by":
-			requiredBitSet[1] |= 1 << 4
+			requiredBitSet[1] |= 1 << 5
 			if err := func() error {
 				v, err := d.Str()
 				s.RequestedBy = string(v)
@@ -440983,7 +441577,7 @@ func (s *ScanningGetRunsIDOKChildrenItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"requested_by\"")
 			}
 		case "schedule_id":
-			requiredBitSet[1] |= 1 << 5
+			requiredBitSet[1] |= 1 << 6
 			if err := func() error {
 				if err := s.ScheduleID.Decode(d); err != nil {
 					return err
@@ -440993,7 +441587,7 @@ func (s *ScanningGetRunsIDOKChildrenItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"schedule_id\"")
 			}
 		case "started_at":
-			requiredBitSet[1] |= 1 << 6
+			requiredBitSet[1] |= 1 << 7
 			if err := func() error {
 				if err := s.StartedAt.Decode(d, json.DecodeDateTime); err != nil {
 					return err
@@ -441003,7 +441597,7 @@ func (s *ScanningGetRunsIDOKChildrenItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"started_at\"")
 			}
 		case "status":
-			requiredBitSet[1] |= 1 << 7
+			requiredBitSet[2] |= 1 << 0
 			if err := func() error {
 				if err := s.Status.Decode(d); err != nil {
 					return err
@@ -441012,8 +441606,20 @@ func (s *ScanningGetRunsIDOKChildrenItem) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"status\"")
 			}
+		case "steps_not_run":
+			requiredBitSet[2] |= 1 << 1
+			if err := func() error {
+				v, err := d.Int()
+				s.StepsNotRun = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"steps_not_run\"")
+			}
 		case "stop_reason":
-			requiredBitSet[2] |= 1 << 0
+			requiredBitSet[2] |= 1 << 2
 			if err := func() error {
 				if err := s.StopReason.Decode(d); err != nil {
 					return err
@@ -441023,7 +441629,7 @@ func (s *ScanningGetRunsIDOKChildrenItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"stop_reason\"")
 			}
 		case "subject":
-			requiredBitSet[2] |= 1 << 1
+			requiredBitSet[2] |= 1 << 3
 			if err := func() error {
 				if err := s.Subject.Decode(d); err != nil {
 					return err
@@ -441033,7 +441639,7 @@ func (s *ScanningGetRunsIDOKChildrenItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"subject\"")
 			}
 		case "summary":
-			requiredBitSet[2] |= 1 << 2
+			requiredBitSet[2] |= 1 << 4
 			if err := func() error {
 				v, err := d.Str()
 				s.Summary = string(v)
@@ -441045,7 +441651,7 @@ func (s *ScanningGetRunsIDOKChildrenItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"summary\"")
 			}
 		case "title":
-			requiredBitSet[2] |= 1 << 3
+			requiredBitSet[2] |= 1 << 5
 			if err := func() error {
 				v, err := d.Str()
 				s.Title = string(v)
@@ -441057,7 +441663,7 @@ func (s *ScanningGetRunsIDOKChildrenItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"title\"")
 			}
 		case "total":
-			requiredBitSet[2] |= 1 << 4
+			requiredBitSet[2] |= 1 << 6
 			if err := func() error {
 				v, err := d.Int()
 				s.Total = int(v)
@@ -441069,7 +441675,7 @@ func (s *ScanningGetRunsIDOKChildrenItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"total\"")
 			}
 		case "trigger":
-			requiredBitSet[2] |= 1 << 5
+			requiredBitSet[2] |= 1 << 7
 			if err := func() error {
 				if err := s.Trigger.Decode(d); err != nil {
 					return err
@@ -441079,7 +441685,7 @@ func (s *ScanningGetRunsIDOKChildrenItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"trigger\"")
 			}
 		case "trigger_note":
-			requiredBitSet[2] |= 1 << 6
+			requiredBitSet[3] |= 1 << 0
 			if err := func() error {
 				if err := s.TriggerNote.Decode(d); err != nil {
 					return err
@@ -441089,7 +441695,7 @@ func (s *ScanningGetRunsIDOKChildrenItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"trigger_note\"")
 			}
 		case "updated_at":
-			requiredBitSet[2] |= 1 << 7
+			requiredBitSet[3] |= 1 << 1
 			if err := func() error {
 				v, err := json.DecodeDateTime(d)
 				s.UpdatedAt = v
@@ -441101,7 +441707,7 @@ func (s *ScanningGetRunsIDOKChildrenItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"updated_at\"")
 			}
 		case "waiting_for":
-			requiredBitSet[3] |= 1 << 0
+			requiredBitSet[3] |= 1 << 2
 			if err := func() error {
 				if err := s.WaitingFor.Decode(d); err != nil {
 					return err
@@ -441123,7 +441729,7 @@ func (s *ScanningGetRunsIDOKChildrenItem) Decode(d *jx.Decoder) error {
 		0b11111111,
 		0b11111111,
 		0b11111111,
-		0b00000001,
+		0b00000111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -441915,6 +442521,10 @@ func (s *ScanningGetRunsIDOKStepsItem) Encode(e *jx.Encoder) {
 // encodeFields encodes fields.
 func (s *ScanningGetRunsIDOKStepsItem) encodeFields(e *jx.Encoder) {
 	{
+		e.FieldStart("cause")
+		s.Cause.Encode(e)
+	}
+	{
 		e.FieldStart("done")
 		e.Int(s.Done)
 	}
@@ -441948,15 +442558,16 @@ func (s *ScanningGetRunsIDOKStepsItem) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfScanningGetRunsIDOKStepsItem = [8]string{
-	0: "done",
-	1: "ended_at",
-	2: "name",
-	3: "note",
-	4: "seq",
-	5: "started_at",
-	6: "status",
-	7: "total",
+var jsonFieldsNameOfScanningGetRunsIDOKStepsItem = [9]string{
+	0: "cause",
+	1: "done",
+	2: "ended_at",
+	3: "name",
+	4: "note",
+	5: "seq",
+	6: "started_at",
+	7: "status",
+	8: "total",
 }
 
 // Decode decodes ScanningGetRunsIDOKStepsItem from json.
@@ -441964,12 +442575,22 @@ func (s *ScanningGetRunsIDOKStepsItem) Decode(d *jx.Decoder) error {
 	if s == nil {
 		return errors.New("invalid: unable to decode ScanningGetRunsIDOKStepsItem to nil")
 	}
-	var requiredBitSet [1]uint8
+	var requiredBitSet [2]uint8
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
-		case "done":
+		case "cause":
 			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				if err := s.Cause.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"cause\"")
+			}
+		case "done":
+			requiredBitSet[0] |= 1 << 1
 			if err := func() error {
 				v, err := d.Int()
 				s.Done = int(v)
@@ -441981,7 +442602,7 @@ func (s *ScanningGetRunsIDOKStepsItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"done\"")
 			}
 		case "ended_at":
-			requiredBitSet[0] |= 1 << 1
+			requiredBitSet[0] |= 1 << 2
 			if err := func() error {
 				if err := s.EndedAt.Decode(d, json.DecodeDateTime); err != nil {
 					return err
@@ -441991,7 +442612,7 @@ func (s *ScanningGetRunsIDOKStepsItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"ended_at\"")
 			}
 		case "name":
-			requiredBitSet[0] |= 1 << 2
+			requiredBitSet[0] |= 1 << 3
 			if err := func() error {
 				v, err := d.Str()
 				s.Name = string(v)
@@ -442003,7 +442624,7 @@ func (s *ScanningGetRunsIDOKStepsItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"name\"")
 			}
 		case "note":
-			requiredBitSet[0] |= 1 << 3
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				if err := s.Note.Decode(d); err != nil {
 					return err
@@ -442013,7 +442634,7 @@ func (s *ScanningGetRunsIDOKStepsItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"note\"")
 			}
 		case "seq":
-			requiredBitSet[0] |= 1 << 4
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				v, err := d.Int()
 				s.Seq = int(v)
@@ -442025,7 +442646,7 @@ func (s *ScanningGetRunsIDOKStepsItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"seq\"")
 			}
 		case "started_at":
-			requiredBitSet[0] |= 1 << 5
+			requiredBitSet[0] |= 1 << 6
 			if err := func() error {
 				if err := s.StartedAt.Decode(d, json.DecodeDateTime); err != nil {
 					return err
@@ -442035,7 +442656,7 @@ func (s *ScanningGetRunsIDOKStepsItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"started_at\"")
 			}
 		case "status":
-			requiredBitSet[0] |= 1 << 6
+			requiredBitSet[0] |= 1 << 7
 			if err := func() error {
 				if err := s.Status.Decode(d); err != nil {
 					return err
@@ -442045,7 +442666,7 @@ func (s *ScanningGetRunsIDOKStepsItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"status\"")
 			}
 		case "total":
-			requiredBitSet[0] |= 1 << 7
+			requiredBitSet[1] |= 1 << 0
 			if err := func() error {
 				v, err := d.Int()
 				s.Total = int(v)
@@ -442065,8 +442686,9 @@ func (s *ScanningGetRunsIDOKStepsItem) Decode(d *jx.Decoder) error {
 	}
 	// Validate required fields.
 	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
+	for i, mask := range [2]uint8{
 		0b11111111,
+		0b00000001,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -442108,6 +442730,54 @@ func (s *ScanningGetRunsIDOKStepsItem) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *ScanningGetRunsIDOKStepsItem) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes ScanningGetRunsIDOKStepsItemCause as json.
+func (s ScanningGetRunsIDOKStepsItemCause) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes ScanningGetRunsIDOKStepsItemCause from json.
+func (s *ScanningGetRunsIDOKStepsItemCause) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ScanningGetRunsIDOKStepsItemCause to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch ScanningGetRunsIDOKStepsItemCause(v) {
+	case ScanningGetRunsIDOKStepsItemCauseNotNeeded:
+		*s = ScanningGetRunsIDOKStepsItemCauseNotNeeded
+	case ScanningGetRunsIDOKStepsItemCauseNoTime:
+		*s = ScanningGetRunsIDOKStepsItemCauseNoTime
+	case ScanningGetRunsIDOKStepsItemCauseEngineUnavailable:
+		*s = ScanningGetRunsIDOKStepsItemCauseEngineUnavailable
+	case ScanningGetRunsIDOKStepsItemCauseWaitedTooLong:
+		*s = ScanningGetRunsIDOKStepsItemCauseWaitedTooLong
+	case ScanningGetRunsIDOKStepsItemCauseUpstreamNotRun:
+		*s = ScanningGetRunsIDOKStepsItemCauseUpstreamNotRun
+	case ScanningGetRunsIDOKStepsItemCauseNotReached:
+		*s = ScanningGetRunsIDOKStepsItemCauseNotReached
+	default:
+		*s = ScanningGetRunsIDOKStepsItemCause(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s ScanningGetRunsIDOKStepsItemCause) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ScanningGetRunsIDOKStepsItemCause) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -442515,6 +443185,10 @@ func (s *ScanningGetRunsOKItemsItem) encodeFields(e *jx.Encoder) {
 		s.ParentID.Encode(e)
 	}
 	{
+		e.FieldStart("priority")
+		e.Int(s.Priority)
+	}
+	{
 		e.FieldStart("queued_at")
 		json.EncodeDateTime(e, s.QueuedAt)
 	}
@@ -442533,6 +443207,10 @@ func (s *ScanningGetRunsOKItemsItem) encodeFields(e *jx.Encoder) {
 	{
 		e.FieldStart("status")
 		s.Status.Encode(e)
+	}
+	{
+		e.FieldStart("steps_not_run")
+		e.Int(s.StepsNotRun)
 	}
 	{
 		e.FieldStart("stop_reason")
@@ -442572,7 +443250,7 @@ func (s *ScanningGetRunsOKItemsItem) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfScanningGetRunsOKItemsItem = [25]string{
+var jsonFieldsNameOfScanningGetRunsOKItemsItem = [27]string{
 	0:  "blocked_by",
 	1:  "can_resume",
 	2:  "can_stop",
@@ -442584,20 +443262,22 @@ var jsonFieldsNameOfScanningGetRunsOKItemsItem = [25]string{
 	8:  "lane",
 	9:  "module",
 	10: "parent_id",
-	11: "queued_at",
-	12: "requested_by",
-	13: "schedule_id",
-	14: "started_at",
-	15: "status",
-	16: "stop_reason",
-	17: "subject",
-	18: "summary",
-	19: "title",
-	20: "total",
-	21: "trigger",
-	22: "trigger_note",
-	23: "updated_at",
-	24: "waiting_for",
+	11: "priority",
+	12: "queued_at",
+	13: "requested_by",
+	14: "schedule_id",
+	15: "started_at",
+	16: "status",
+	17: "steps_not_run",
+	18: "stop_reason",
+	19: "subject",
+	20: "summary",
+	21: "title",
+	22: "total",
+	23: "trigger",
+	24: "trigger_note",
+	25: "updated_at",
+	26: "waiting_for",
 }
 
 // Decode decodes ScanningGetRunsOKItemsItem from json.
@@ -442733,8 +443413,20 @@ func (s *ScanningGetRunsOKItemsItem) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"parent_id\"")
 			}
-		case "queued_at":
+		case "priority":
 			requiredBitSet[1] |= 1 << 3
+			if err := func() error {
+				v, err := d.Int()
+				s.Priority = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"priority\"")
+			}
+		case "queued_at":
+			requiredBitSet[1] |= 1 << 4
 			if err := func() error {
 				v, err := json.DecodeDateTime(d)
 				s.QueuedAt = v
@@ -442746,7 +443438,7 @@ func (s *ScanningGetRunsOKItemsItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"queued_at\"")
 			}
 		case "requested_by":
-			requiredBitSet[1] |= 1 << 4
+			requiredBitSet[1] |= 1 << 5
 			if err := func() error {
 				v, err := d.Str()
 				s.RequestedBy = string(v)
@@ -442758,7 +443450,7 @@ func (s *ScanningGetRunsOKItemsItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"requested_by\"")
 			}
 		case "schedule_id":
-			requiredBitSet[1] |= 1 << 5
+			requiredBitSet[1] |= 1 << 6
 			if err := func() error {
 				if err := s.ScheduleID.Decode(d); err != nil {
 					return err
@@ -442768,7 +443460,7 @@ func (s *ScanningGetRunsOKItemsItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"schedule_id\"")
 			}
 		case "started_at":
-			requiredBitSet[1] |= 1 << 6
+			requiredBitSet[1] |= 1 << 7
 			if err := func() error {
 				if err := s.StartedAt.Decode(d, json.DecodeDateTime); err != nil {
 					return err
@@ -442778,7 +443470,7 @@ func (s *ScanningGetRunsOKItemsItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"started_at\"")
 			}
 		case "status":
-			requiredBitSet[1] |= 1 << 7
+			requiredBitSet[2] |= 1 << 0
 			if err := func() error {
 				if err := s.Status.Decode(d); err != nil {
 					return err
@@ -442787,8 +443479,20 @@ func (s *ScanningGetRunsOKItemsItem) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"status\"")
 			}
+		case "steps_not_run":
+			requiredBitSet[2] |= 1 << 1
+			if err := func() error {
+				v, err := d.Int()
+				s.StepsNotRun = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"steps_not_run\"")
+			}
 		case "stop_reason":
-			requiredBitSet[2] |= 1 << 0
+			requiredBitSet[2] |= 1 << 2
 			if err := func() error {
 				if err := s.StopReason.Decode(d); err != nil {
 					return err
@@ -442798,7 +443502,7 @@ func (s *ScanningGetRunsOKItemsItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"stop_reason\"")
 			}
 		case "subject":
-			requiredBitSet[2] |= 1 << 1
+			requiredBitSet[2] |= 1 << 3
 			if err := func() error {
 				if err := s.Subject.Decode(d); err != nil {
 					return err
@@ -442808,7 +443512,7 @@ func (s *ScanningGetRunsOKItemsItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"subject\"")
 			}
 		case "summary":
-			requiredBitSet[2] |= 1 << 2
+			requiredBitSet[2] |= 1 << 4
 			if err := func() error {
 				v, err := d.Str()
 				s.Summary = string(v)
@@ -442820,7 +443524,7 @@ func (s *ScanningGetRunsOKItemsItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"summary\"")
 			}
 		case "title":
-			requiredBitSet[2] |= 1 << 3
+			requiredBitSet[2] |= 1 << 5
 			if err := func() error {
 				v, err := d.Str()
 				s.Title = string(v)
@@ -442832,7 +443536,7 @@ func (s *ScanningGetRunsOKItemsItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"title\"")
 			}
 		case "total":
-			requiredBitSet[2] |= 1 << 4
+			requiredBitSet[2] |= 1 << 6
 			if err := func() error {
 				v, err := d.Int()
 				s.Total = int(v)
@@ -442844,7 +443548,7 @@ func (s *ScanningGetRunsOKItemsItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"total\"")
 			}
 		case "trigger":
-			requiredBitSet[2] |= 1 << 5
+			requiredBitSet[2] |= 1 << 7
 			if err := func() error {
 				if err := s.Trigger.Decode(d); err != nil {
 					return err
@@ -442854,7 +443558,7 @@ func (s *ScanningGetRunsOKItemsItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"trigger\"")
 			}
 		case "trigger_note":
-			requiredBitSet[2] |= 1 << 6
+			requiredBitSet[3] |= 1 << 0
 			if err := func() error {
 				if err := s.TriggerNote.Decode(d); err != nil {
 					return err
@@ -442864,7 +443568,7 @@ func (s *ScanningGetRunsOKItemsItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"trigger_note\"")
 			}
 		case "updated_at":
-			requiredBitSet[2] |= 1 << 7
+			requiredBitSet[3] |= 1 << 1
 			if err := func() error {
 				v, err := json.DecodeDateTime(d)
 				s.UpdatedAt = v
@@ -442876,7 +443580,7 @@ func (s *ScanningGetRunsOKItemsItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"updated_at\"")
 			}
 		case "waiting_for":
-			requiredBitSet[3] |= 1 << 0
+			requiredBitSet[3] |= 1 << 2
 			if err := func() error {
 				if err := s.WaitingFor.Decode(d); err != nil {
 					return err
@@ -442898,7 +443602,7 @@ func (s *ScanningGetRunsOKItemsItem) Decode(d *jx.Decoder) error {
 		0b11111111,
 		0b11111111,
 		0b11111111,
-		0b00000001,
+		0b00000111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -449330,6 +450034,10 @@ func (s *ScanningPostRunsIDResumeOK) encodeFields(e *jx.Encoder) {
 		s.ParentID.Encode(e)
 	}
 	{
+		e.FieldStart("priority")
+		e.Int(s.Priority)
+	}
+	{
 		e.FieldStart("queued_at")
 		json.EncodeDateTime(e, s.QueuedAt)
 	}
@@ -449348,6 +450056,10 @@ func (s *ScanningPostRunsIDResumeOK) encodeFields(e *jx.Encoder) {
 	{
 		e.FieldStart("status")
 		s.Status.Encode(e)
+	}
+	{
+		e.FieldStart("steps_not_run")
+		e.Int(s.StepsNotRun)
 	}
 	{
 		e.FieldStart("stop_reason")
@@ -449387,7 +450099,7 @@ func (s *ScanningPostRunsIDResumeOK) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfScanningPostRunsIDResumeOK = [25]string{
+var jsonFieldsNameOfScanningPostRunsIDResumeOK = [27]string{
 	0:  "blocked_by",
 	1:  "can_resume",
 	2:  "can_stop",
@@ -449399,20 +450111,22 @@ var jsonFieldsNameOfScanningPostRunsIDResumeOK = [25]string{
 	8:  "lane",
 	9:  "module",
 	10: "parent_id",
-	11: "queued_at",
-	12: "requested_by",
-	13: "schedule_id",
-	14: "started_at",
-	15: "status",
-	16: "stop_reason",
-	17: "subject",
-	18: "summary",
-	19: "title",
-	20: "total",
-	21: "trigger",
-	22: "trigger_note",
-	23: "updated_at",
-	24: "waiting_for",
+	11: "priority",
+	12: "queued_at",
+	13: "requested_by",
+	14: "schedule_id",
+	15: "started_at",
+	16: "status",
+	17: "steps_not_run",
+	18: "stop_reason",
+	19: "subject",
+	20: "summary",
+	21: "title",
+	22: "total",
+	23: "trigger",
+	24: "trigger_note",
+	25: "updated_at",
+	26: "waiting_for",
 }
 
 // Decode decodes ScanningPostRunsIDResumeOK from json.
@@ -449548,8 +450262,20 @@ func (s *ScanningPostRunsIDResumeOK) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"parent_id\"")
 			}
-		case "queued_at":
+		case "priority":
 			requiredBitSet[1] |= 1 << 3
+			if err := func() error {
+				v, err := d.Int()
+				s.Priority = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"priority\"")
+			}
+		case "queued_at":
+			requiredBitSet[1] |= 1 << 4
 			if err := func() error {
 				v, err := json.DecodeDateTime(d)
 				s.QueuedAt = v
@@ -449561,7 +450287,7 @@ func (s *ScanningPostRunsIDResumeOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"queued_at\"")
 			}
 		case "requested_by":
-			requiredBitSet[1] |= 1 << 4
+			requiredBitSet[1] |= 1 << 5
 			if err := func() error {
 				v, err := d.Str()
 				s.RequestedBy = string(v)
@@ -449573,7 +450299,7 @@ func (s *ScanningPostRunsIDResumeOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"requested_by\"")
 			}
 		case "schedule_id":
-			requiredBitSet[1] |= 1 << 5
+			requiredBitSet[1] |= 1 << 6
 			if err := func() error {
 				if err := s.ScheduleID.Decode(d); err != nil {
 					return err
@@ -449583,7 +450309,7 @@ func (s *ScanningPostRunsIDResumeOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"schedule_id\"")
 			}
 		case "started_at":
-			requiredBitSet[1] |= 1 << 6
+			requiredBitSet[1] |= 1 << 7
 			if err := func() error {
 				if err := s.StartedAt.Decode(d, json.DecodeDateTime); err != nil {
 					return err
@@ -449593,7 +450319,7 @@ func (s *ScanningPostRunsIDResumeOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"started_at\"")
 			}
 		case "status":
-			requiredBitSet[1] |= 1 << 7
+			requiredBitSet[2] |= 1 << 0
 			if err := func() error {
 				if err := s.Status.Decode(d); err != nil {
 					return err
@@ -449602,8 +450328,20 @@ func (s *ScanningPostRunsIDResumeOK) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"status\"")
 			}
+		case "steps_not_run":
+			requiredBitSet[2] |= 1 << 1
+			if err := func() error {
+				v, err := d.Int()
+				s.StepsNotRun = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"steps_not_run\"")
+			}
 		case "stop_reason":
-			requiredBitSet[2] |= 1 << 0
+			requiredBitSet[2] |= 1 << 2
 			if err := func() error {
 				if err := s.StopReason.Decode(d); err != nil {
 					return err
@@ -449613,7 +450351,7 @@ func (s *ScanningPostRunsIDResumeOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"stop_reason\"")
 			}
 		case "subject":
-			requiredBitSet[2] |= 1 << 1
+			requiredBitSet[2] |= 1 << 3
 			if err := func() error {
 				if err := s.Subject.Decode(d); err != nil {
 					return err
@@ -449623,7 +450361,7 @@ func (s *ScanningPostRunsIDResumeOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"subject\"")
 			}
 		case "summary":
-			requiredBitSet[2] |= 1 << 2
+			requiredBitSet[2] |= 1 << 4
 			if err := func() error {
 				v, err := d.Str()
 				s.Summary = string(v)
@@ -449635,7 +450373,7 @@ func (s *ScanningPostRunsIDResumeOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"summary\"")
 			}
 		case "title":
-			requiredBitSet[2] |= 1 << 3
+			requiredBitSet[2] |= 1 << 5
 			if err := func() error {
 				v, err := d.Str()
 				s.Title = string(v)
@@ -449647,7 +450385,7 @@ func (s *ScanningPostRunsIDResumeOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"title\"")
 			}
 		case "total":
-			requiredBitSet[2] |= 1 << 4
+			requiredBitSet[2] |= 1 << 6
 			if err := func() error {
 				v, err := d.Int()
 				s.Total = int(v)
@@ -449659,7 +450397,7 @@ func (s *ScanningPostRunsIDResumeOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"total\"")
 			}
 		case "trigger":
-			requiredBitSet[2] |= 1 << 5
+			requiredBitSet[2] |= 1 << 7
 			if err := func() error {
 				if err := s.Trigger.Decode(d); err != nil {
 					return err
@@ -449669,7 +450407,7 @@ func (s *ScanningPostRunsIDResumeOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"trigger\"")
 			}
 		case "trigger_note":
-			requiredBitSet[2] |= 1 << 6
+			requiredBitSet[3] |= 1 << 0
 			if err := func() error {
 				if err := s.TriggerNote.Decode(d); err != nil {
 					return err
@@ -449679,7 +450417,7 @@ func (s *ScanningPostRunsIDResumeOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"trigger_note\"")
 			}
 		case "updated_at":
-			requiredBitSet[2] |= 1 << 7
+			requiredBitSet[3] |= 1 << 1
 			if err := func() error {
 				v, err := json.DecodeDateTime(d)
 				s.UpdatedAt = v
@@ -449691,7 +450429,7 @@ func (s *ScanningPostRunsIDResumeOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"updated_at\"")
 			}
 		case "waiting_for":
-			requiredBitSet[3] |= 1 << 0
+			requiredBitSet[3] |= 1 << 2
 			if err := func() error {
 				if err := s.WaitingFor.Decode(d); err != nil {
 					return err
@@ -449713,7 +450451,7 @@ func (s *ScanningPostRunsIDResumeOK) Decode(d *jx.Decoder) error {
 		0b11111111,
 		0b11111111,
 		0b11111111,
-		0b00000001,
+		0b00000111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -450150,6 +450888,10 @@ func (s *ScanningPostRunsIDStopOK) encodeFields(e *jx.Encoder) {
 		s.ParentID.Encode(e)
 	}
 	{
+		e.FieldStart("priority")
+		e.Int(s.Priority)
+	}
+	{
 		e.FieldStart("queued_at")
 		json.EncodeDateTime(e, s.QueuedAt)
 	}
@@ -450168,6 +450910,10 @@ func (s *ScanningPostRunsIDStopOK) encodeFields(e *jx.Encoder) {
 	{
 		e.FieldStart("status")
 		s.Status.Encode(e)
+	}
+	{
+		e.FieldStart("steps_not_run")
+		e.Int(s.StepsNotRun)
 	}
 	{
 		e.FieldStart("stop_reason")
@@ -450207,7 +450953,7 @@ func (s *ScanningPostRunsIDStopOK) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfScanningPostRunsIDStopOK = [25]string{
+var jsonFieldsNameOfScanningPostRunsIDStopOK = [27]string{
 	0:  "blocked_by",
 	1:  "can_resume",
 	2:  "can_stop",
@@ -450219,20 +450965,22 @@ var jsonFieldsNameOfScanningPostRunsIDStopOK = [25]string{
 	8:  "lane",
 	9:  "module",
 	10: "parent_id",
-	11: "queued_at",
-	12: "requested_by",
-	13: "schedule_id",
-	14: "started_at",
-	15: "status",
-	16: "stop_reason",
-	17: "subject",
-	18: "summary",
-	19: "title",
-	20: "total",
-	21: "trigger",
-	22: "trigger_note",
-	23: "updated_at",
-	24: "waiting_for",
+	11: "priority",
+	12: "queued_at",
+	13: "requested_by",
+	14: "schedule_id",
+	15: "started_at",
+	16: "status",
+	17: "steps_not_run",
+	18: "stop_reason",
+	19: "subject",
+	20: "summary",
+	21: "title",
+	22: "total",
+	23: "trigger",
+	24: "trigger_note",
+	25: "updated_at",
+	26: "waiting_for",
 }
 
 // Decode decodes ScanningPostRunsIDStopOK from json.
@@ -450368,8 +451116,20 @@ func (s *ScanningPostRunsIDStopOK) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"parent_id\"")
 			}
-		case "queued_at":
+		case "priority":
 			requiredBitSet[1] |= 1 << 3
+			if err := func() error {
+				v, err := d.Int()
+				s.Priority = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"priority\"")
+			}
+		case "queued_at":
+			requiredBitSet[1] |= 1 << 4
 			if err := func() error {
 				v, err := json.DecodeDateTime(d)
 				s.QueuedAt = v
@@ -450381,7 +451141,7 @@ func (s *ScanningPostRunsIDStopOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"queued_at\"")
 			}
 		case "requested_by":
-			requiredBitSet[1] |= 1 << 4
+			requiredBitSet[1] |= 1 << 5
 			if err := func() error {
 				v, err := d.Str()
 				s.RequestedBy = string(v)
@@ -450393,7 +451153,7 @@ func (s *ScanningPostRunsIDStopOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"requested_by\"")
 			}
 		case "schedule_id":
-			requiredBitSet[1] |= 1 << 5
+			requiredBitSet[1] |= 1 << 6
 			if err := func() error {
 				if err := s.ScheduleID.Decode(d); err != nil {
 					return err
@@ -450403,7 +451163,7 @@ func (s *ScanningPostRunsIDStopOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"schedule_id\"")
 			}
 		case "started_at":
-			requiredBitSet[1] |= 1 << 6
+			requiredBitSet[1] |= 1 << 7
 			if err := func() error {
 				if err := s.StartedAt.Decode(d, json.DecodeDateTime); err != nil {
 					return err
@@ -450413,7 +451173,7 @@ func (s *ScanningPostRunsIDStopOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"started_at\"")
 			}
 		case "status":
-			requiredBitSet[1] |= 1 << 7
+			requiredBitSet[2] |= 1 << 0
 			if err := func() error {
 				if err := s.Status.Decode(d); err != nil {
 					return err
@@ -450422,8 +451182,20 @@ func (s *ScanningPostRunsIDStopOK) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"status\"")
 			}
+		case "steps_not_run":
+			requiredBitSet[2] |= 1 << 1
+			if err := func() error {
+				v, err := d.Int()
+				s.StepsNotRun = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"steps_not_run\"")
+			}
 		case "stop_reason":
-			requiredBitSet[2] |= 1 << 0
+			requiredBitSet[2] |= 1 << 2
 			if err := func() error {
 				if err := s.StopReason.Decode(d); err != nil {
 					return err
@@ -450433,7 +451205,7 @@ func (s *ScanningPostRunsIDStopOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"stop_reason\"")
 			}
 		case "subject":
-			requiredBitSet[2] |= 1 << 1
+			requiredBitSet[2] |= 1 << 3
 			if err := func() error {
 				if err := s.Subject.Decode(d); err != nil {
 					return err
@@ -450443,7 +451215,7 @@ func (s *ScanningPostRunsIDStopOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"subject\"")
 			}
 		case "summary":
-			requiredBitSet[2] |= 1 << 2
+			requiredBitSet[2] |= 1 << 4
 			if err := func() error {
 				v, err := d.Str()
 				s.Summary = string(v)
@@ -450455,7 +451227,7 @@ func (s *ScanningPostRunsIDStopOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"summary\"")
 			}
 		case "title":
-			requiredBitSet[2] |= 1 << 3
+			requiredBitSet[2] |= 1 << 5
 			if err := func() error {
 				v, err := d.Str()
 				s.Title = string(v)
@@ -450467,7 +451239,7 @@ func (s *ScanningPostRunsIDStopOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"title\"")
 			}
 		case "total":
-			requiredBitSet[2] |= 1 << 4
+			requiredBitSet[2] |= 1 << 6
 			if err := func() error {
 				v, err := d.Int()
 				s.Total = int(v)
@@ -450479,7 +451251,7 @@ func (s *ScanningPostRunsIDStopOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"total\"")
 			}
 		case "trigger":
-			requiredBitSet[2] |= 1 << 5
+			requiredBitSet[2] |= 1 << 7
 			if err := func() error {
 				if err := s.Trigger.Decode(d); err != nil {
 					return err
@@ -450489,7 +451261,7 @@ func (s *ScanningPostRunsIDStopOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"trigger\"")
 			}
 		case "trigger_note":
-			requiredBitSet[2] |= 1 << 6
+			requiredBitSet[3] |= 1 << 0
 			if err := func() error {
 				if err := s.TriggerNote.Decode(d); err != nil {
 					return err
@@ -450499,7 +451271,7 @@ func (s *ScanningPostRunsIDStopOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"trigger_note\"")
 			}
 		case "updated_at":
-			requiredBitSet[2] |= 1 << 7
+			requiredBitSet[3] |= 1 << 1
 			if err := func() error {
 				v, err := json.DecodeDateTime(d)
 				s.UpdatedAt = v
@@ -450511,7 +451283,7 @@ func (s *ScanningPostRunsIDStopOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"updated_at\"")
 			}
 		case "waiting_for":
-			requiredBitSet[3] |= 1 << 0
+			requiredBitSet[3] |= 1 << 2
 			if err := func() error {
 				if err := s.WaitingFor.Decode(d); err != nil {
 					return err
@@ -450533,7 +451305,7 @@ func (s *ScanningPostRunsIDStopOK) Decode(d *jx.Decoder) error {
 		0b11111111,
 		0b11111111,
 		0b11111111,
-		0b00000001,
+		0b00000111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

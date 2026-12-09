@@ -99,7 +99,8 @@ func (s *Service) withShownOS(ctx context.Context, runs []RunView) {
 // maxFoundLines bounds IdentRow.Found (contract.ts: at most 20).
 const maxFoundLines = 20
 
-// identNote is the note of each reason (contract.ts IdentReason), and of a device that was identified ("").
+// identNote is the note of each reason (contract.ts IdentReason), and of a device that was identified (""). busy is only in runs made
+// before identification waited for its turn in nmap's queue: it is never given now.
 var identNote = map[string]string{
 	"":                    "Recorded on the device page. Software with a version is compared with the CISA list of exploited flaws; an operating system nmap only guessed is not, until you add it with its version there.",
 	"os_unconfirmed":      "nmap only guessed the operating system and no service gave a version, so nothing is compared with the CISA list yet: a guess would flag every flaw of that system. Add the operating system and its version on the device page to check it.",
@@ -143,6 +144,7 @@ func identReason(why string) string {
 const (
 	noteIdentStopped     = "Stopped while this device was being identified: nothing new was recorded."
 	noteIdentInterrupted = "The device, the discovery settings or Active discovery changed while it was being identified, so it was stopped and this device was not checked in this scan. Scan it again."
+	noteIdentWaited      = "The network scanner did not get to this device in 4 hours of other scans, so it was not identified; what was already known was checked. Scan it again."
 )
 
 // identRow is the row of d for a reason ("" when software was recorded).
@@ -173,14 +175,11 @@ func skippedRow(d Device, why string) IdentRow {
 
 // identify runs the identification of d for a Scan now run. end is "" to check the device, "stopped" when the run's Stop now
 // cut it short (the run then stops as during a nuclei job), "skip" when sensor-active stopped it by itself (the device is not checked,
-// the run goes on, review M2). A failure is logged and said as unavailable: the check of what is known goes on. busy is the run's:
-// once discovery was busy, the rest of the run says busy at once instead of waiting for it device by device (review M3).
-func (s *Service) identify(ctx context.Context, d Device, busy *bool) (row IdentRow, end string) {
+// the run goes on, review M2). A failure is logged and said as unavailable: the check of what is known goes on. Each device is
+// identified on its own: the identifier waits for nmap's queue, so one device's answer never makes the rest of the run skip theirs.
+func (s *Service) identify(ctx context.Context, d Device) (row IdentRow, end string) {
 	if s.cfg.Identify == nil {
 		return identRow(d, nil, "unavailable"), ""
-	}
-	if busy != nil && *busy {
-		return identRow(d, nil, "busy"), ""
 	}
 	got, err := s.cfg.Identify.Identify(ctx, d.ID)
 	switch {
@@ -192,12 +191,13 @@ func (s *Service) identify(ctx context.Context, d Device, busy *bool) (row Ident
 		r := identRow(d, nil, "not_scanned")
 		r.Note = noteIdentInterrupted
 		return r, "skip"
+	case errors.Is(err, ErrWaitedTooLong): // nmap never got to it: what is known is checked, and the device's step says so
+		r := identRow(d, nil, "not_scanned")
+		r.Note = noteIdentWaited
+		return r, ""
 	case err != nil:
 		s.cfg.Log.ErrorContext(ctx, "scan: identifying a device failed", "asset", d.ID, "error", err)
 		return identRow(d, nil, "unavailable"), ""
-	}
-	if got.Why == "busy" && busy != nil {
-		*busy = true
 	}
 	return identRow(d, got.Found, got.Why), ""
 }

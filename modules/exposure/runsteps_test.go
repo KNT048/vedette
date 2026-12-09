@@ -106,7 +106,7 @@ func TestRunSteps_ASkippedStepSaysWhy(t *testing.T) {
 	if _, err := e.svc.SetGreenbone(e.ctx(), "admin@acme.example", false); err != nil {
 		t.Fatal(err)
 	}
-	e.svc.cfg.Services = &fakeServices{err: &Unavailable{Reason: "the Active discovery module is off."}}
+	e.svc.cfg.Services = &fakeServices{err: &NotNeeded{Reason: "the Active discovery module is off."}}
 	s := e.scanIP(gbOpen())
 	d := e.runDetail(e.ctx(), s.RunID)
 	off := "Service identification (nmap -sV) did not run: the Active discovery module is off."

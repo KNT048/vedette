@@ -13,7 +13,7 @@ import (
 	"github.com/knt048/vedette/core/server"
 )
 
-// RunHandlers serve the runs of every engine (core/run): GET /runs, GET /runs/{id}, POST /runs/{id}/stop and /resume. Core
+// RunHandlers serve the runs of every engine (core/run): GET /runs, GET /runs/engines, GET /runs/{id}, POST /runs/{id}/stop and /resume. Core
 // serves them so the Runs tab and every "Open the run" link answer while any engine's module is off.
 type RunHandlers struct{ runs *run.Manager }
 
@@ -39,6 +39,17 @@ func (h *RunHandlers) ScanningGetRuns(ctx context.Context, params oas.ScanningGe
 		Items []run.Run `json:"items"`
 		Total int       `json:"total"`
 	}{items, total})
+}
+
+// ScanningGetRunsEngines implements GET /runs/engines (viewer): what each engine lane runs now and what is queued in it.
+func (h *RunHandlers) ScanningGetRunsEngines(ctx context.Context) (*oas.ScanningGetRunsEnginesOK, error) {
+	items, err := h.runs.Engines(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return encode[oas.ScanningGetRunsEnginesOK](struct {
+		Items []run.Engine `json:"items"`
+	}{items})
 }
 
 // ScanningGetRunsID implements GET /runs/{id} (viewer): the run page.

@@ -3,7 +3,6 @@ package exposure
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"net/url"
 	"regexp"
@@ -479,12 +478,11 @@ func jsSummary(port int, product, version, cve string) string {
 		"A library version alone does not show that the site uses the affected function; the risk is to visitors' browsers, not the server. Update the library.", port, product, version, cve)
 }
 
-// webVersionsFailed is the "Not checked" line of a comparison that did not run: the reason of an *Unavailable as is (the Feeds module
-// is off: trying again does not help), otherwise the error is logged and the line says to try again.
+// webVersionsFailed is the "Not checked" line of a comparison that did not run: the reason of a *NotNeeded or *NotRun as is (the Feeds
+// module is off: trying again does not help), otherwise the error is logged and the line says to try again.
 func (s *Service) webVersionsFailed(ctx context.Context, snap *vulnSet, err error) string {
-	var un *Unavailable
-	if errors.As(err, &un) {
-		return "Versions ZAP read on the web pages were not compared with exploited vulnerabilities: " + clipText(un.Reason, 200)
+	if reason, _, ok := whyNot(err); ok {
+		return "Versions ZAP read on the web pages were not compared with exploited vulnerabilities: " + clipText(reason, 200)
 	}
 	s.cfg.Log.ErrorContext(ctx, "exposure: comparing the versions ZAP read with exploited vulnerabilities failed", "snapshot", snap.ID, "error", err)
 	return notWebVersionsFail

@@ -16,6 +16,7 @@ import (
 	"time"
 
 	vprogress "github.com/knt048/vedette/core/progress"
+	corerun "github.com/knt048/vedette/core/run"
 	"github.com/knt048/vedette/core/store"
 	"github.com/knt048/vedette/modules/scan/commonports"
 )
@@ -36,7 +37,7 @@ import (
 // services, Greenbone's own feed workflow); gvmd then loads the new data by itself. The SCAP and CERT data are off: the scan
 // reads CVE ids from the vulnerability tests' own references, readiness never waits for those feeds, and the client never sends the
 // commands that need them (get_info, get_resource_names; TestContract_INV25_NeedsNoSCAPOrCERTData).
-// A step that cannot run for a reason the page may show returns *Unavailable.
+// A call that cannot run for a reason the page may show returns *NotRun (or *NotNeeded); a dial before OpenVAS is up says *NotRun.
 type GreenboneHost interface {
 	Up(ctx context.Context) error
 	Down(ctx context.Context) error
@@ -482,9 +483,8 @@ func (s *Service) SetGreenbone(ctx context.Context, user string, enabled bool) (
 	if err := s.cfg.Greenbone.Down(dctx); err != nil {
 		s.cfg.Log.ErrorContext(ctx, "exposure: stopping Greenbone failed", "error", err)
 		why := "the box log has the error"
-		var un *Unavailable
-		if errors.As(err, &un) {
-			why = clipText(un.Reason, 200)
+		if reason, _, ok := whyNot(err); ok {
+			why = clipText(reason, 200)
 		}
 		return GreenboneView{}, apiErr(502, "host_error", "OpenVAS is off for scans, but its containers did not stop: %s.", strings.TrimSuffix(why, "."))
 	}
@@ -687,9 +687,8 @@ func (s *Service) gbStartUp(ctx context.Context) {
 		default:
 			s.cfg.Log.ErrorContext(uctx, "exposure: starting Greenbone failed", "error", err)
 			g.upErr = "OpenVAS could not be started. The box log has the error."
-			var un *Unavailable
-			if errors.As(err, &un) {
-				g.upErr = "OpenVAS could not be started: " + clipText(un.Reason, 200)
+			if reason, _, ok := whyNot(err); ok {
+				g.upErr = "OpenVAS could not be started: " + clipText(reason, 200)
 			}
 		}
 	}()
@@ -941,6 +940,9 @@ type gbOutcome struct {
 	// engine not available, no probe log): the run ends partly done with them. Nothing to scan (gbPortsLine) and a refusal of the
 	// gate, the terms, the own IP or the domain fence are decisions, not misses: a plain skip.
 	missed []string
+	// cause is why a missed scan did not run when OpenVAS itself could not run it (a *NotRun before the task started: an earlier scan
+	// still stopping after the wait for it, a scan config OpenVAS did not keep): the step keeps it. "" otherwise.
+	cause corerun.Cause
 }
 
 // gbRunOf is the state of OpenVAS over several addresses of a domain: stopped, else ended, else partial, else done, else failed,
@@ -1050,7 +1052,7 @@ func (s *Service) greenboneAt(ctx context.Context, st ScanTarget, ip netip.Addr,
 		}
 		return out, nil
 	}
-	var un *Unavailable
+	reason, cause, notRan := whyNot(err)
 	switch {
 	case err == nil:
 	case ctx.Err() != nil: // the run was stopped
@@ -1063,8 +1065,9 @@ func (s *Service) greenboneAt(ctx context.Context, st ScanTarget, ip netip.Addr,
 		return add(GBRunNotRun, notGBNoLog, "not done: the probe log could not be written")
 	case errors.Is(err, errGBCap):
 		return add(GBRunFailed, notGBSlow, "not done: did not finish within 90 minutes, and its report could not be read")
-	case errors.As(err, &un): // before the task started: leftovers still stopping, a config that does not hold
-		return add(GBRunNotRun, "OpenVAS did not scan: "+un.Reason, "not done: "+un.Reason)
+	case notRan: // before the task started: leftovers still stopping after the wait, a config that does not hold
+		out.cause = cause
+		return add(GBRunNotRun, "OpenVAS did not scan: "+reason, "not done: "+reason)
 	case errors.Is(err, errGMPSlow):
 		return add(GBRunFailed, notGBSlowAnswer, "not done: no answer in time")
 	case errors.Is(err, ErrGMPBad):
@@ -1184,20 +1187,17 @@ func gbProbePorts(ports []int) string {
 	return fmt.Sprintf("%s,… (%d ports)", r[:cut], len(ports))
 }
 
-// runGreenbone is one scan over GMP: Vedette's leftover tasks, targets and port lists removed first, the config of the scan's level,
-// a port list of exactly the open ports, a target of exactly ip, a task, the probe log row, start, a poll every
-// `poll` until gvmd ends it, then the report (QoD >= GreenboneMinQoD). At most limit: when it passes with the task running, the task
-// is stopped and what it had found by then is read; a stop of the run (ctx) reads nothing. The task, its report, the target
-// and the port list are deleted afterwards (stopped first when cut short), and what could not be is in the result's problems.
+// runGreenbone is one scan over GMP: Vedette's leftover tasks, targets and port lists removed first (an earlier task still stopping
+// is waited for, at most gbStopBudget), the config of the scan's level, a port list of exactly the open ports, a target of exactly
+// ip, a task, the probe log row, start, a poll every `poll` until gvmd ends it, then the report (QoD >= GreenboneMinQoD). At most
+// limit, counted once OpenVAS is free for this scan (after the leftovers): when it passes with the task running, the task is stopped
+// and what it had found by then is read; a stop of the run (ctx) reads nothing. The task, its report, the target and the port list
+// are deleted afterwards (stopped first when cut short), and what could not be is in the result's problems.
 func (s *Service) runGreenbone(ctx context.Context, limit time.Duration, st ScanTarget, ip netip.Addr, ports []int, plog GreenboneProbeLog, poll time.Duration) (res gbResult, err error) {
-	gctx, cancel := context.WithTimeout(ctx, limit)
-	defer cancel()
-	defer func() { // the cap, not a stop of the run, ended it and nothing could be read
-		if err != nil && ctx.Err() == nil && gctx.Err() != nil && !errors.Is(err, errGBNoLog) {
-			err = errGBCap
-		}
-	}()
-	dctx, dcancel := context.WithTimeout(gctx, gbDialTimeout)
+	// The session and the wait for an earlier task: bounded on their own, never counted in the cap.
+	pctx, pcancel := context.WithTimeout(ctx, gbDialTimeout+gbProbeBudget+gbStopBudget)
+	defer pcancel()
+	dctx, dcancel := context.WithTimeout(pctx, gbDialTimeout)
 	conn, login, err := s.cfg.Greenbone.Dial(dctx)
 	dcancel()
 	if err != nil {
@@ -1205,12 +1205,20 @@ func (s *Service) runGreenbone(ctx context.Context, limit time.Duration, st Scan
 	}
 	defer func() { _ = conn.Close() }()
 	g := &gmpConn{conn: conn}
-	if err := g.authenticate(gctx, login); err != nil {
+	if err := g.authenticate(pctx, login); err != nil {
 		return res, err
 	}
-	if res.problems, err = g.leftovers(gctx, login.User); err != nil { // never a second task of Vedette's beside one still running
+	if res.problems, err = g.leftovers(pctx, login.User, poll); err != nil { // never a second task of Vedette's beside one still running
 		return res, err
 	}
+	pcancel()
+	gctx, cancel := context.WithTimeout(ctx, limit)
+	defer cancel()
+	defer func() { // the cap, not a stop of the run, ended it and nothing could be read
+		if err != nil && ctx.Err() == nil && gctx.Err() != nil && !errors.Is(err, errGBNoLog) {
+			err = errGBCap
+		}
+	}()
 	lv := levelOf(st.Mode)
 	config, err := g.levelConfig(gctx, login.User, lv)
 	if err != nil {
@@ -1575,10 +1583,10 @@ func (s *Service) withGreenboneVulns(ctx context.Context, snap *vulnSet) {
 		return
 	}
 	kev, err := lk.Exploited(ctx, ids)
-	var un *Unavailable
+	reason, _, notRan := whyNot(err)
 	switch {
-	case errors.As(err, &un):
-		snap.NotChecked = append(snap.NotChecked, NotCheckedRow{Kind: "greenbone", Text: "The CVEs OpenVAS named were not compared with exploited vulnerabilities: " + clipText(un.Reason, 200)})
+	case notRan:
+		snap.NotChecked = append(snap.NotChecked, NotCheckedRow{Kind: "greenbone", Text: "The CVEs OpenVAS named were not compared with exploited vulnerabilities: " + clipText(reason, 200)})
 		return
 	case err != nil:
 		s.cfg.Log.ErrorContext(ctx, "exposure: comparing Greenbone's CVEs with exploited vulnerabilities failed", "snapshot", snap.ID, "error", err)
@@ -1724,7 +1732,7 @@ func (s *Service) RunGreenboneSync(ctx context.Context) error {
 	g.loadAt, g.probeAt = s.clock(), time.Time{} // gvmd now loads the new data: a slow answer is "loading", and the page asks again
 	off := g.off
 	g.mu.Unlock()
-	var un *Unavailable
+	reason, _, notRan := whyNot(err)
 	switch {
 	case err == nil:
 		return s.recordSync(ctx, true, "Updated: the OpenVAS feed images were pulled, and OpenVAS now loads the new tests.")
@@ -1732,8 +1740,8 @@ func (s *Service) RunGreenboneSync(ctx context.Context) error {
 		return s.recordSync(ctx, false, "Not updated: it was stopped (OpenVAS was turned off, or the box or the module stopped).")
 	case sctx.Err() != nil:
 		return s.recordSync(ctx, false, "Not updated: it did not finish within 60 minutes.")
-	case errors.As(err, &un):
-		return s.recordSync(ctx, false, "Not updated: "+clipText(un.Reason, 200))
+	case notRan:
+		return s.recordSync(ctx, false, "Not updated: "+clipText(reason, 200))
 	}
 	s.cfg.Log.ErrorContext(ctx, "exposure: updating Greenbone's feed failed", "error", err)
 	return s.recordSync(ctx, false, "Not updated: the update failed. The box log has the error.")
@@ -1754,13 +1762,6 @@ func (s *Service) recordSync(ctx context.Context, ok bool, note string) error {
 		}
 		return s.audit(wctx, tx, SystemUser, "exposure.greenbone_sync", "OpenVAS", note)
 	})
-}
-
-// errScanFeedSync is the 409 busy of a scan asked while the feed update holds the slot: the real bound, and when it
-// started.
-func (s *Service) errScanFeedSync(started time.Time) *APIError {
-	return apiErr(409, "busy", "OpenVAS is loading its weekly feed update (started %s), which holds the box's scanner while it runs, at most %d minutes. Try the scan again after it.",
-		s.momentText(started), int(gbSyncTimeout/time.Minute))
 }
 
 // waitSync waits, at most gbSyncStopWait, for a feed update that was just cancelled to end: the host must not pull or

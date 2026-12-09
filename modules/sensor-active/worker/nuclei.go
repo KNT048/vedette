@@ -36,7 +36,16 @@ const (
 type nucleiConfig struct {
 	on             bool
 	index, tmplDir string
-	runHome        string // HOME of a run: emptied before every run
+	// runHome is the HOME of a run in each process slot: emptied before every run, never shared by two runs at once.
+	runHome [sensorlink.MaxNucleiJobs]string
+}
+
+// nucleiName is the allowlist entry of the process slot: each has its own HOME in its environment.
+func nucleiName(slot int) string {
+	if slot == 0 {
+		return nucleiBin
+	}
+	return nucleiBin + "-" + strconv.Itoa(slot)
 }
 
 // newNuclei returns the allowlist entries of nuclei (none when the worker is not set up for it) and its configuration.
@@ -47,20 +56,29 @@ func newNuclei(c Config) ([]exec.Binary, nucleiConfig, error) {
 	if !filepath.IsAbs(c.NucleiIndex) || !filepath.IsAbs(c.NucleiHome) {
 		return nil, nucleiConfig{}, errors.New("nuclei needs an absolute index path and an absolute home directory")
 	}
-	nc := nucleiConfig{on: true, index: c.NucleiIndex, tmplDir: c.TemplatesDir, runHome: filepath.Join(c.NucleiHome, "run")}
+	nc := nucleiConfig{on: true, index: c.NucleiIndex, tmplDir: c.TemplatesDir}
 	if nc.tmplDir == "" {
 		nc.tmplDir = nucleiargv.TemplatesDir
 	}
 	probeHome := filepath.Join(c.NucleiHome, "probe")
-	for _, d := range []string{c.NucleiHome, nc.runHome, probeHome} {
+	dirs := []string{c.NucleiHome, probeHome}
+	var bins []exec.Binary
+	for i := range nc.runHome {
+		nc.runHome[i] = filepath.Join(c.NucleiHome, "run")
+		if i > 0 {
+			nc.runHome[i] += "-" + strconv.Itoa(i)
+		}
+		dirs = append(dirs, nc.runHome[i])
+		// stderr is never posted: it holds nuclei's error log (-elog), counted per target into host_errors; at most 1 MiB is kept
+		// in memory, and it cannot make a run "truncated"
+		bins = append(bins, exec.Binary{Name: nucleiName(i), Path: c.NucleiPath, Validate: nucleiargv.Validate, MaxOutput: nucleiargv.MaxOutput, MaxStderr: nucleiout.MaxErrorLog, Env: []string{"HOME=" + nc.runHome[i]}})
+	}
+	for _, d := range dirs {
 		if err := os.MkdirAll(d, 0o700); err != nil {
 			return nil, nucleiConfig{}, fmt.Errorf("nuclei home: %w", err)
 		}
 	}
-	return []exec.Binary{
-		{Name: nucleiBin, Path: c.NucleiPath, Validate: nucleiargv.Validate, MaxOutput: nucleiargv.MaxOutput, MaxStderr: nucleiout.MaxErrorLog, Env: []string{"HOME=" + nc.runHome}}, // stderr is never posted: it holds nuclei's error log (-elog), counted per target into host_errors; at most 1 MiB is kept in memory, and it cannot make a run "truncated"
-		{Name: nucleiVer, Path: c.NucleiPath, Validate: validNucleiVersionArgs, MaxOutput: 64 << 10, Env: []string{"HOME=" + probeHome}},
-	}, nc, nil
+	return append(bins, exec.Binary{Name: nucleiVer, Path: c.NucleiPath, Validate: validNucleiVersionArgs, MaxOutput: 64 << 10, Env: []string{"HOME=" + probeHome}}), nc, nil
 }
 
 func validNucleiVersionArgs(args []string) error {
@@ -234,12 +252,14 @@ func checkFile(dir string, t pack.Template) ([]byte, error) {
 	return body, nil
 }
 
-// freshHome empties nuclei's HOME (a directory on a tmpfs): nothing a run, or an image layer, left in it is read.
-func (w *Worker) freshHome() error {
-	if err := os.RemoveAll(w.nucleiCfg.runHome); err != nil {
+// freshHome empties the HOME of a process slot's nuclei (a directory on a tmpfs): nothing a run, or an image layer, left in it is
+// read.
+func (w *Worker) freshHome(slot int) error {
+	home := w.nucleiCfg.runHome[slot]
+	if err := os.RemoveAll(home); err != nil {
 		return err
 	}
-	return os.Mkdir(w.nucleiCfg.runHome, 0o700)
+	return os.Mkdir(home, 0o700)
 }
 
 // executeNuclei re-checks a nuclei job, runs the pinned nuclei and returns the result to post. The environment of the program
@@ -259,7 +279,7 @@ func (w *Worker) executeNuclei(ctx, jctx context.Context, cur *activeJob) *senso
 	}
 	rctx, cancel := context.WithTimeout(jctx, time.Duration(cur.job.TimeoutS)*time.Second)
 	defer cancel()
-	if err := w.freshHome(); err != nil {
+	if err := w.freshHome(cur.slot); err != nil {
 		w.log.WarnContext(ctx, "sensor_active_exec_failed", "id", cur.job.ID, "error", err)
 		return &sensorlink.JobResult{Status: "failed", Reason: "exec_failed", ExitCode: -1}
 	}
@@ -276,7 +296,7 @@ func (w *Worker) executeNuclei(ctx, jctx context.Context, cur *activeJob) *senso
 // runNuclei runs nuclei with its progress reported (#830).
 func (w *Worker) runNuclei(ctx context.Context, cur *activeJob, argv []string) (exec.Result, error) {
 	rep := &reporter{}
-	return w.runReporting(ctx, cur.job.ID, nucleiBin, argv, nucleiWatch(cur.job.Nuclei, rep), rep)
+	return w.runReporting(ctx, cur.job.ID, nucleiName(cur.slot), argv, nucleiWatch(cur.job.Nuclei, rep), rep)
 }
 
 func hostErrors(stderr []byte, nj *sensorlink.NucleiJob) []sensorlink.HostError {

@@ -8,8 +8,8 @@ import (
 	"github.com/knt048/vedette/core/api/oas"
 )
 
-// A worker that does not stop keeps the engine busy: the run shows stopped within 5 s, but no new run starts
-// until the engine has returned (POST-2, FORBID-3).
+// A worker that does not stop keeps the engine busy: the run shows stopped within 5 s, and a new Scan now is queued, never
+// refused, but sends nothing until the engine has returned (POST-2, FORBID-3).
 func TestReview_M2_NoNewRunWhileTheEngineIsBusy(t *testing.T) {
 	t.Parallel()
 	r := newRunEnv(t)
@@ -28,26 +28,22 @@ func TestReview_M2_NoNewRunWhileTheEngineIsBusy(t *testing.T) {
 	if d := time.Since(t0); d > 5*time.Second || r.run(v.ID).Status != "stopped" {
 		t.Fatalf("stopped after %s: %+v", d, r.run(v.ID))
 	}
-	_, err := r.svc.StartRun(r.ctx(), "it@acme.example", []string{"a-web01"})
-	wantAPI(t, err, 409, "already_running")
-	close(release)
-	tick := time.NewTicker(10 * time.Millisecond)
-	defer tick.Stop()
-	timeout := time.After(5 * time.Second)
-	for r.svc.engineBusy() {
-		select {
-		case <-tick.C:
-		case <-timeout:
-			t.Fatal("the engine stayed busy after the worker returned")
-		}
-	}
 	r.eng.mu.Lock()
-	r.eng.stubborn, r.eng.blocked = nil, false
+	r.eng.stubborn, r.eng.blocked = nil, false // the next job is answered; the stubborn one still holds the engine
 	r.eng.mu.Unlock()
-	if _, err := r.svc.StartRun(r.ctx(), "it@acme.example", []string{"a-web01"}); err != nil {
-		t.Fatalf("after the engine returned: %v", err)
+	next, err := r.svc.StartRun(r.ctx(), "it@acme.example", []string{"a-web01"})
+	if err != nil {
+		t.Fatalf("a Scan now while the engine is busy was refused: %v", err)
 	}
+	r.waitLog(next.ID, "Waiting for the scanner to finish the scan that was stopped before this one.")
+	if n := len(r.eng.sent()); n != 1 || !r.svc.engineBusy() {
+		t.Fatalf("%d jobs sent while the engine was busy (busy %v)", n, r.svc.engineBusy())
+	}
+	close(release)
 	r.wait()
+	if n := len(r.eng.sent()); n != 2 || r.run(next.ID).Status != "done" || r.svc.engineBusy() {
+		t.Fatalf("after the engine returned: %d jobs, %+v", n, r.run(next.ID))
+	}
 }
 
 // GET /scans/runs says engine_busy while the engine has not returned from a run that already shows stopped,

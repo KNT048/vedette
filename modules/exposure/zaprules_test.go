@@ -244,7 +244,7 @@ func TestContract_INV24_ZAPVersionsBecomeExploitedRows(t *testing.T) {
 
 	// The list cannot be read: a "Not checked" line, never "no exploited CVE"; a reason the page may show is said as is, since trying
 	// again does not help while the Feeds module is off.
-	m.lookErr = &Unavailable{Reason: "the Feeds module is off."}
+	m.lookErr = &NotNeeded{Reason: "the Feeds module is off."}
 	snap := vulnSet{Content: s.Content}
 	e.svc.withVulns(e.ctx(), &snap)
 	if n := notChecked(ScanResult{Content: snap.Content}); !slices.Contains(n, "Versions ZAP read on the web pages were not compared with exploited vulnerabilities: the Feeds module is off.") || slices.Contains(n, notWebVersionsFail) {

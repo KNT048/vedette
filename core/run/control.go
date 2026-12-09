@@ -18,9 +18,9 @@ func (m *Manager) Stop(ctx context.Context, id, by, reason string) error {
 	if reason == "" {
 		reason = "Stopped by " + by
 	}
-	var cancel []string
+	var cancel, stopped []string
 	err := m.cfg.DB.Write(ctx, func(tx *sql.Tx) error {
-		cancel = cancel[:0]
+		cancel, stopped = cancel[:0], stopped[:0]
 		st, title, err := statusOf(ctx, tx, id)
 		if err != nil {
 			return err
@@ -33,6 +33,7 @@ func (m *Manager) Stop(ctx context.Context, id, by, reason string) error {
 			return err
 		}
 		now := m.now()
+		stopped = ids
 		for _, rid := range ids {
 			c, err := m.stopTx(ctx, tx, rid, reason, now)
 			if err != nil {
@@ -50,6 +51,11 @@ func (m *Manager) Stop(ctx context.Context, id, by, reason string) error {
 	if err != nil {
 		return err
 	}
+	m.mu.Lock()
+	for _, rid := range stopped {
+		delete(m.why, rid) // a run that is not queued any more waits for no admission
+	}
+	m.mu.Unlock()
 	for _, rid := range cancel {
 		m.mu.Lock()
 		c, ok := m.live[rid]
@@ -85,11 +91,15 @@ func (m *Manager) stopTx(ctx context.Context, tx *sql.Tx, id, reason, now string
 	if err != nil {
 		return false, err
 	}
+	if err := m.closeSteps(ctx, tx, id, Stopped, now, noteNotReached); err != nil {
+		return false, err
+	}
 	return false, logTx(ctx, tx, id, now, Warn, "Stopped: "+reason)
 }
 
 // Resume queues again a run that is waiting, or that was stopped with work left when its kind can go on from its steps
-// (CanResume). A person's resume is audited (scanning.run_resume). ErrNotFound or ErrNotResumable.
+// (CanResume). A person's resume is audited (scanning.run_resume) and makes the run a person's (Priority Person), with the runs under
+// it that have not ended: the person waits for it now. ErrNotFound or ErrNotResumable.
 func (m *Manager) Resume(ctx context.Context, id, by string) error {
 	return m.resume(ctx, id, by, false)
 }
@@ -122,7 +132,13 @@ func (m *Manager) resume(ctx context.Context, id, by string, onlyWaiting bool) e
 		if err := logTx(ctx, tx, id, now, Info, text); err != nil {
 			return err
 		}
-		if by != System && m.cfg.Audit != nil {
+		if by == System {
+			return nil
+		}
+		if err := raise(ctx, tx, id); err != nil {
+			return err
+		}
+		if m.cfg.Audit != nil {
 			return m.cfg.Audit.Append(ctx, tx, audit.Entry{User: by, Action: "scanning.run_resume", Target: id, Detail: clip(r.Title, 500)})
 		}
 		return nil
@@ -192,10 +208,28 @@ func (m *Manager) GiveUp(ctx context.Context, id, errText string) error {
 	})
 }
 
+// raise makes run id a person's run (Priority Person), with the runs under it that are queued, waiting or live.
+func raise(ctx context.Context, tx *sql.Tx, id string) error {
+	ids, err := tree(ctx, tx, id)
+	if err != nil {
+		return err
+	}
+	for i, rid := range ids {
+		cond := ""
+		if i > 0 { // ids[0] is the run itself
+			cond = ` AND status IN ('` + string(Queued) + `', '` + string(Waiting) + `', '` + string(Running) + `', '` + string(Stopping) + `')`
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE core_run SET priority = ? WHERE id = ? AND priority <> ?`+cond, int(Person), rid, int(Person)); err != nil {
+			return fmt.Errorf("run: raise %s: %w", rid, err)
+		}
+	}
+	return nil
+}
+
 // requeue puts a run back in the queue; its steps that are not done start again (stopped, failed and waiting steps queue).
 func (m *Manager) requeue(ctx context.Context, tx *sql.Tx, id, now string) error {
 	_, err := tx.ExecContext(ctx, `UPDATE core_run SET status = ?, waiting_for = NULL, stop_reason = NULL, error = NULL, ended_at = NULL,
-		updated_at = ? WHERE id = ?`, string(Queued), now, id)
+		slot = NULL, updated_at = ? WHERE id = ?`, string(Queued), now, id)
 	if err != nil {
 		return err
 	}
@@ -241,12 +275,12 @@ func (m *Manager) Recover(ctx context.Context) error {
 			if l.st == Stopping {
 				reason = "" // keep the person's
 			}
-			_, err := tx.ExecContext(ctx, `UPDATE core_run SET status = ?, stop_reason = COALESCE(?, stop_reason, ?), ended_at = ?, updated_at = ? WHERE id = ?`,
+			_, err := tx.ExecContext(ctx, `UPDATE core_run SET status = ?, stop_reason = COALESCE(?, stop_reason, ?), ended_at = ?, updated_at = ?, slot = NULL WHERE id = ?`,
 				string(Stopped), nullable(reason, 500), RestartReason, now, now, l.id)
 			if err != nil {
 				return fmt.Errorf("run: recover %s: %w", l.id, err)
 			}
-			if err := settleSteps(ctx, tx, l.id, Stopped, now); err != nil {
+			if err := m.settleSteps(ctx, tx, l.id, Stopped, now, notReachedRestart); err != nil { // a kind that cannot go on closes its steps
 				return err
 			}
 			logReason := RestartReason
@@ -255,12 +289,6 @@ func (m *Manager) Recover(ctx context.Context) error {
 			}
 			if err := logTx(ctx, tx, l.id, now, Warn, "Stopped: "+logReason); err != nil {
 				return err
-			}
-			if k, ok := m.kind(l.module, l.kind); ok && !k.Resumable { // it cannot go on: no step waits for a turn it will never get
-				if _, err := tx.ExecContext(ctx, `UPDATE core_run_step SET status = ?, note = COALESCE(note, ?), ended_at = ? WHERE run_id = ? AND status IN (?, ?)`,
-					string(Skipped), notReachedRestart, now, l.id, string(Queued), string(Waiting)); err != nil {
-					return err
-				}
 			}
 			if l.st != Running {
 				continue

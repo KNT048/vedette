@@ -410,6 +410,7 @@ func (s *Service) greenboneDomain(ctx context.Context, st ScanTarget, addrs []de
 		for _, m := range o.missed {
 			out.missed = append(out.missed, clipText(a.label()+": "+m, maxLineText))
 		}
+		out.cause = cmp.Or(out.cause, o.cause)
 		if o.audit != "" {
 			audits = append(audits, a.ip.String()+": "+o.audit)
 		}

@@ -2796,7 +2796,7 @@ type Handler interface {
 	//
 	// Scan the chosen targets now (only inside the confirmed scope, with the commitment ticked); a chosen
 	// device with nothing to check (checkable and again both 0) is left out, and 400 nothing_to_check when
-	// none has anything.
+	// none has anything. A check already queued or running is no refusal: this one is queued after it.
 	//
 	// POST /scans/runs
 	ScanPostScansRuns(ctx context.Context, req *ScanPostScansRunsReq) (*ScanPostScansRunsCreated, error)
@@ -2822,6 +2822,13 @@ type Handler interface {
 	//
 	// GET /runs
 	ScanningGetRuns(ctx context.Context, params ScanningGetRunsParams) (*ScanningGetRunsOK, error)
+	// ScanningGetRunsEngines implements scanning_get_runs_engines operation.
+	//
+	// What each scan engine is doing: the runs it runs now (a person's run beside background work in its
+	// person slot) and the runs queued in it by priority, with how long its background work has left.
+	//
+	// GET /runs/engines
+	ScanningGetRunsEngines(ctx context.Context) (*ScanningGetRunsEnginesOK, error)
 	// ScanningGetRunsID implements scanning_get_runs_id operation.
 	//
 	// One run: who or what started it and what it is about, its state with the reason when it waits or

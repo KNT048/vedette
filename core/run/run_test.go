@@ -202,32 +202,38 @@ func create(t *testing.T, p *process, s run.Spec) string {
 	return id
 }
 
-// The database itself refuses a second live run in a lane: the partial unique index, not the dispatcher's bookkeeping.
-func TestOneLiveRunPerLaneIsHeldByTheDatabase(t *testing.T) {
+// The database itself refuses a second live run in a slot of a lane: the partial unique index, not the dispatcher's bookkeeping. A
+// live row that names no slot (written by a release before slots) holds slot 0.
+func TestOneLiveRunPerSlotIsHeldByTheDatabase(t *testing.T) {
 	t.Parallel()
 	b := newBox(t)
-	insert := func(id, lane string, st run.Status) error {
+	insert := func(id, lane string, st run.Status, slot any) error {
 		return b.db.Write(t.Context(), func(tx *sql.Tx) error {
-			_, err := tx.ExecContext(t.Context(), `INSERT INTO core_run (id, module, kind, lane, title, trigger, requested_by, status, queued_at, updated_at)
-				VALUES (?, 'sensor-active', 'lan_sweep', ?, 'LAN sweep', 'manual', 'system', ?, '2026-03-02T10:00:00.000Z', '2026-03-02T10:00:00.000Z')`, id, lane, string(st))
+			_, err := tx.ExecContext(t.Context(), `INSERT INTO core_run (id, module, kind, lane, title, trigger, requested_by, status, slot, priority, queued_at, updated_at)
+				VALUES (?, 'sensor-active', 'lan_sweep', ?, 'LAN sweep', 'manual', 'ann@example.com', ?, ?, 0, '2026-03-02T10:00:00.000Z', '2026-03-02T10:00:00.000Z')`,
+				id, lane, string(st), slot)
 			return err
 		})
 	}
 	for _, c := range []struct {
 		id, lane string
 		st       run.Status
+		slot     any
 		refused  bool
 	}{
-		{"run-1", "nmap", run.Running, false},
-		{"run-2", "nmap", run.Running, true},  // the lane is held
-		{"run-3", "nmap", run.Stopping, true}, // stopping holds it too
-		{"run-4", "nmap", run.Queued, false},  // the queue is not limited
-		{"run-5", "nmap", run.Waiting, false},
-		{"run-6", "nuclei", run.Running, false}, // another lane
+		{"run-1", "nmap", run.Running, 0, false},
+		{"run-2", "nmap", run.Running, 0, true},    // the slot is held
+		{"run-3", "nmap", run.Stopping, 0, true},   // stopping holds it too
+		{"run-3b", "nmap", run.Running, nil, true}, // a row without a slot is in slot 0
+		{"run-4", "nmap", run.Queued, nil, false},  // the queue is not limited
+		{"run-5", "nmap", run.Waiting, nil, false},
+		{"run-6", "nuclei", run.Running, nil, false}, // another lane
+		{"run-7", "nmap", run.Running, 1, false},     // the person slot
+		{"run-8", "nmap", run.Stopping, 1, true},
 	} {
-		err := insert(c.id, c.lane, c.st)
+		err := insert(c.id, c.lane, c.st, c.slot)
 		if got := store.IsUniqueViolation(err); got != c.refused {
-			t.Errorf("%s in lane %s as %s: refused = %v (%v), want %v", c.id, c.lane, c.st, got, err, c.refused)
+			t.Errorf("%s in lane %s as %s in slot %v: refused = %v (%v), want %v", c.id, c.lane, c.st, c.slot, got, err, c.refused)
 		}
 	}
 	// Moving a queued run to running while another runs is refused the same way.
@@ -706,8 +712,18 @@ func TestTheInvariantsCountBrokenRows(t *testing.T) {
 		('r4', 'scan', 'k', 'm', 't', 'manual', 'system', 'queued', 'x', NULL, 5, 0, ` + ts + `, ` + ts + `),
 		('r5', 'scan', 'k', 'm', 't', 'manual', 'system', 'paused', NULL, NULL, 0, 0, ` + ts + `, ` + ts + `)`)
 	exec(`INSERT INTO core_run_step (run_id, seq, name, status, total, done) VALUES ('r4', 1, 's', 'queued', 4, 0)`)
+	exec(`INSERT INTO core_run (id, module, kind, lane, title, trigger, requested_by, status, slot, priority, queued_at, updated_at) VALUES
+		('r6', 'scan', 'k', 'n', 't', 'event', 'system', 'running', 1, 2, ` + ts + `, ` + ts + `),
+		('r8', 'scan', 'k', 'o', 't', 'event', 'system', 'queued', NULL, 5, ` + ts + `, ` + ts + `)`)
+	exec(cols + `('r7', 'scan', 'k', 'm', 't', 'manual', 'system', 'done', NULL, ` + ts + `, 0, 0, ` + ts + `, ` + ts + `)`)
+	exec(`INSERT INTO core_run_step (run_id, seq, name, status, total, done, cause) VALUES ('r7', 1, 's', 'skipped', 0, 0, 'no_time'),
+		('r3', 1, 's', 'queued', 0, 0, NULL)`)
 	want := map[string]int{
-		"runs.one_live_per_lane":              1,
+		"runs.done_ran_every_step":            1,
+		"runs.ended_steps_closed":             1,
+		"runs.known_priority_slot_and_cause":  1,
+		"runs.one_live_per_slot":              1,
+		"runs.person_slot_only_for_people":    1,
 		"runs.ended_have_ended_at":            1,
 		"runs.waiting_for_only_while_waiting": 1,
 		"runs.known_status":                   1,

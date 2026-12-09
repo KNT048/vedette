@@ -266,15 +266,17 @@ func (s *Service) StartManual(ctx context.Context, by string, targets []string, 
 	now := s.clock()
 	m := ManualRun{Assets: ids, IP: ip, Ranges: slices.Clone(st.LANRanges), StartedAt: now, Until: now.Add(manualFor)}
 	if len(ids) == 0 {
-		if err := s.sweepGap(ctx); err != nil {
-			return ManualRun{}, err
-		}
 		sw, err := s.liveRun(ctx, RunSweep)
 		if err != nil {
 			return ManualRun{}, err
 		}
 		if sw != nil && (sw.Status != run.Waiting || s.goesOnAfterOthers(ctx, *sw)) {
-			return ManualRun{}, ErrSlotBusy // the pass going on is the answer: no second consent, no second pass
+			// the pass going on is the answer: no second consent, no second pass. Read before the gap: a person's sweep may start at
+			// once in the person slot, and one pressed a moment later is told it goes on, not that one ran too recently
+			return ManualRun{}, ErrSlotBusy
+		}
+		if err := s.sweepGap(ctx); err != nil {
+			return ManualRun{}, err
 		}
 		if sw != nil && s.passFitsAnHour(ctx, st) {
 			// The waiting pass covers a scope one person's hour sweeps whole: a fresh pass now is truer than going on with one whose
@@ -586,7 +588,10 @@ func (s *Service) Engine(ctx context.Context) (EngineView, error) {
 		}
 	}
 	s.mu.Lock()
-	if c := s.cur; c != nil && !c.external {
+	for _, c := range s.curs { // the LAN job that started first, when two run
+		if c.external || v.Current != nil && !c.started.Before(v.Current.StartedAt) {
+			continue
+		}
 		kind := KindDevice
 		if c.asset == "" && !c.picked {
 			kind = KindSweep

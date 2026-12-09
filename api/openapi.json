@@ -70934,8 +70934,7 @@
                                       "no_ip",
                                       "moved",
                                       "secret_lost",
-                                      "unavailable",
-                                      "busy"
+                                      "unavailable"
                                     ],
                                     "description": "ok, no_answer, auth_failed, unknown_user, error: what the device did. The others: why nothing was sent (the device or the box refuses it now)"
                                   },
@@ -71251,8 +71250,7 @@
                             "no_ip",
                             "moved",
                             "secret_lost",
-                            "unavailable",
-                            "busy"
+                            "unavailable"
                           ],
                           "description": "ok, no_answer, auth_failed, unknown_user, error: what the device did. The others: why nothing was sent (the device or the box refuses it now)"
                         },
@@ -71355,8 +71353,7 @@
                                 "no_ip",
                                 "moved",
                                 "secret_lost",
-                                "unavailable",
-                                "busy"
+                                "unavailable"
                               ],
                               "description": "ok, no_answer, auth_failed, unknown_user, error: what the device did. The others: why nothing was sent (the device or the box refuses it now)"
                             },
@@ -71688,8 +71685,7 @@
                             "no_ip",
                             "moved",
                             "secret_lost",
-                            "unavailable",
-                            "busy"
+                            "unavailable"
                           ],
                           "description": "ok, no_answer, auth_failed, unknown_user, error: what the device did. The others: why nothing was sent (the device or the box refuses it now)"
                         },
@@ -71792,8 +71788,7 @@
                                 "no_ip",
                                 "moved",
                                 "secret_lost",
-                                "unavailable",
-                                "busy"
+                                "unavailable"
                               ],
                               "description": "ok, no_answer, auth_failed, unknown_user, error: what the device did. The others: why nothing was sent (the device or the box refuses it now)"
                             },
@@ -71920,8 +71915,7 @@
                         "no_ip",
                         "moved",
                         "secret_lost",
-                        "unavailable",
-                        "busy"
+                        "unavailable"
                       ],
                       "description": "ok, no_answer, auth_failed, unknown_user, error: what the device did. The others: why nothing was sent (the device or the box refuses it now)"
                     },
@@ -72151,8 +72145,7 @@
                                 "no_ip",
                                 "moved",
                                 "secret_lost",
-                                "unavailable",
-                                "busy"
+                                "unavailable"
                               ],
                               "description": "ok, no_answer, auth_failed, unknown_user, error: what the device did. The others: why nothing was sent (the device or the box refuses it now)"
                             },
@@ -72255,8 +72248,7 @@
                                     "no_ip",
                                     "moved",
                                     "secret_lost",
-                                    "unavailable",
-                                    "busy"
+                                    "unavailable"
                                   ],
                                   "description": "ok, no_answer, auth_failed, unknown_user, error: what the device did. The others: why nothing was sent (the device or the box refuses it now)"
                                 },
@@ -101273,6 +101265,12 @@
                               "null"
                             ]
                           },
+                          "priority": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 2,
+                            "description": "Its place in its lane's queue: 0 a person asked for it (or for the run it is a step of, or resumed it), 1 a schedule came due, 2 background work the box started; a lane starts the lowest first, then the oldest"
+                          },
                           "status": {
                             "type": "string",
                             "enum": [
@@ -101318,6 +101316,12 @@
                             "type": "integer",
                             "minimum": 0,
                             "maximum": 9007199254740991
+                          },
+                          "steps_not_run": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991,
+                            "description": "Its steps that should have run and did not run, or not to their end (a cause other than not_needed): a run with one never ends done, it ends partial with \"N steps did not run: <the first one's why>\""
                           },
                           "queued_at": {
                             "type": "string",
@@ -101404,12 +101408,14 @@
                           "schedule_id",
                           "subject",
                           "parent_id",
+                          "priority",
                           "status",
                           "waiting_for",
                           "stop_reason",
                           "error",
                           "total",
                           "done",
+                          "steps_not_run",
                           "queued_at",
                           "started_at",
                           "ended_at",
@@ -101569,6 +101575,12 @@
                         "null"
                       ]
                     },
+                    "priority": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 2,
+                      "description": "Its place in its lane's queue: 0 a person asked for it (or for the run it is a step of, or resumed it), 1 a schedule came due, 2 background work the box started; a lane starts the lowest first, then the oldest"
+                    },
                     "status": {
                       "type": "string",
                       "enum": [
@@ -101614,6 +101626,12 @@
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 9007199254740991
+                    },
+                    "steps_not_run": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "Its steps that should have run and did not run, or not to their end (a cause other than not_needed): a run with one never ends done, it ends partial with \"N steps did not run: <the first one's why>\""
                     },
                     "queued_at": {
                       "type": "string",
@@ -101734,6 +101752,26 @@
                               "null"
                             ]
                           },
+                          "cause": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "not_needed",
+                                  "no_time",
+                                  "engine_unavailable",
+                                  "waited_too_long",
+                                  "upstream_not_run",
+                                  "not_reached"
+                                ],
+                                "description": "Why a step did not run, or not to its end. not_needed: nothing for it to do (its engine is off, nothing to check); the others are work that should have run and make the run partial: no_time (the time of the run ran out), engine_unavailable (its engine could not run it: the scan worker is away, its image is still downloading), waited_too_long (it waited 4 hours in its engine's queue), upstream_not_run (a step it needs did not run), not_reached (the run ended before it)"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "With skipped, or an end other than done: why it did not run (to its end); null for a step that ran, and for steps recorded before causes"
+                          },
                           "started_at": {
                             "anyOf": [
                               {
@@ -101767,6 +101805,7 @@
                           "total",
                           "done",
                           "note",
+                          "cause",
                           "started_at",
                           "ended_at"
                         ],
@@ -101953,6 +101992,12 @@
                               "null"
                             ]
                           },
+                          "priority": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 2,
+                            "description": "Its place in its lane's queue: 0 a person asked for it (or for the run it is a step of, or resumed it), 1 a schedule came due, 2 background work the box started; a lane starts the lowest first, then the oldest"
+                          },
                           "status": {
                             "type": "string",
                             "enum": [
@@ -101998,6 +102043,12 @@
                             "type": "integer",
                             "minimum": 0,
                             "maximum": 9007199254740991
+                          },
+                          "steps_not_run": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991,
+                            "description": "Its steps that should have run and did not run, or not to their end (a cause other than not_needed): a run with one never ends done, it ends partial with \"N steps did not run: <the first one's why>\""
                           },
                           "queued_at": {
                             "type": "string",
@@ -102084,12 +102135,14 @@
                           "schedule_id",
                           "subject",
                           "parent_id",
+                          "priority",
                           "status",
                           "waiting_for",
                           "stop_reason",
                           "error",
                           "total",
                           "done",
+                          "steps_not_run",
                           "queued_at",
                           "started_at",
                           "ended_at",
@@ -102116,12 +102169,14 @@
                     "schedule_id",
                     "subject",
                     "parent_id",
+                    "priority",
                     "status",
                     "waiting_for",
                     "stop_reason",
                     "error",
                     "total",
                     "done",
+                    "steps_not_run",
                     "queued_at",
                     "started_at",
                     "ended_at",
@@ -102271,6 +102326,12 @@
                         "null"
                       ]
                     },
+                    "priority": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 2,
+                      "description": "Its place in its lane's queue: 0 a person asked for it (or for the run it is a step of, or resumed it), 1 a schedule came due, 2 background work the box started; a lane starts the lowest first, then the oldest"
+                    },
                     "status": {
                       "type": "string",
                       "enum": [
@@ -102316,6 +102377,12 @@
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 9007199254740991
+                    },
+                    "steps_not_run": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "Its steps that should have run and did not run, or not to their end (a cause other than not_needed): a run with one never ends done, it ends partial with \"N steps did not run: <the first one's why>\""
                     },
                     "queued_at": {
                       "type": "string",
@@ -102402,12 +102469,14 @@
                     "schedule_id",
                     "subject",
                     "parent_id",
+                    "priority",
                     "status",
                     "waiting_for",
                     "stop_reason",
                     "error",
                     "total",
                     "done",
+                    "steps_not_run",
                     "queued_at",
                     "started_at",
                     "ended_at",
@@ -102552,6 +102621,12 @@
                         "null"
                       ]
                     },
+                    "priority": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 2,
+                      "description": "Its place in its lane's queue: 0 a person asked for it (or for the run it is a step of, or resumed it), 1 a schedule came due, 2 background work the box started; a lane starts the lowest first, then the oldest"
+                    },
                     "status": {
                       "type": "string",
                       "enum": [
@@ -102597,6 +102672,12 @@
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 9007199254740991
+                    },
+                    "steps_not_run": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "Its steps that should have run and did not run, or not to their end (a cause other than not_needed): a run with one never ends done, it ends partial with \"N steps did not run: <the first one's why>\""
                     },
                     "queued_at": {
                       "type": "string",
@@ -102683,12 +102764,14 @@
                     "schedule_id",
                     "subject",
                     "parent_id",
+                    "priority",
                     "status",
                     "waiting_for",
                     "stop_reason",
                     "error",
                     "total",
                     "done",
+                    "steps_not_run",
                     "queued_at",
                     "started_at",
                     "ended_at",
@@ -102697,6 +102780,120 @@
                     "can_resume",
                     "summary",
                     "blocked_by"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/runs/engines": {
+      "get": {
+        "operationId": "scanning_get_runs_engines",
+        "summary": "What each scan engine is doing: the runs it runs now (a person's run beside background work in its person slot) and the runs queued in it by priority, with how long its background work has left",
+        "tags": [
+          "scanning"
+        ],
+        "x-stories": [
+          "S-SCAN-4"
+        ],
+        "x-min-role": "viewer",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "lane": {
+                            "type": "string",
+                            "pattern": "^[a-z0-9_]{1,40}$",
+                            "description": "The engine lane: nmap, nuclei, snmp, … (a lane whose module said how it runs work at once)"
+                          },
+                          "running": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "title": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "title"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "description": "The runs it runs now: the one in slot 0 first, then a person's run in the person slot"
+                          },
+                          "queued": {
+                            "type": "object",
+                            "properties": {
+                              "person": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991,
+                                "description": "Queued runs a person asked for: they start first"
+                              },
+                              "scheduled": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "background": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991,
+                                "description": "Queued background work the box started (new devices, the weekly scan of every port)"
+                              }
+                            },
+                            "required": [
+                              "person",
+                              "scheduled",
+                              "background"
+                            ],
+                            "additionalProperties": false,
+                            "description": "The runs waiting in its queue, by priority; a run waiting for something else (the scan window) is not counted"
+                          },
+                          "background_left": {
+                            "type": "string",
+                            "description": "How long its queued and waiting background work will keep it, in words (\"about 25 minutes\"); empty when there is none or it cannot be told"
+                          }
+                        },
+                        "required": [
+                          "lane",
+                          "running",
+                          "queued",
+                          "background_left"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
                   ],
                   "additionalProperties": false
                 }
@@ -106806,12 +107003,14 @@
                           "status": {
                             "type": "string",
                             "enum": [
+                              "queued",
                               "running",
                               "stopping",
                               "done",
                               "stopped",
                               "auto_stopped"
-                            ]
+                            ],
+                            "description": "queued: waits for the scan before it to end (a second Scan now queues behind it, never refused); running; stopping: Stop now was asked and the scan is ending; done; stopped; auto_stopped: ended early (a window that closed, an unresponsive device)"
                           },
                           "total": {
                             "type": "integer",
@@ -107113,7 +107312,7 @@
                                       "type": "null"
                                     }
                                   ],
-                                  "description": "null: software with a version was recorded and compared with the KEV list. Otherwise why nothing was: host_down (no answer), no_open_ports (all closed), filtered (scan incomplete: the device answered but no port it was asked about did; the device or a firewall dropped or slowed the probes; never shown as a fact that it filters), no_version (services gave no product or version), os_unconfirmed (only an OS guess: shown, never matched until a person adds the OS with its version), os_no_patch_level (the device named its Windows release and build in its NTLM answer, not its monthly update level: shown, never matched until a person adds it with its full version), os_low_confidence (OS guess under 85%), scope_not_confirmed, box (the box or a decoy), regular_scan_never, gentle_only (fragile: gentle scan only), timed_out (scan incomplete: nmap gave up on the host), busy (discovery was running nmap), unavailable (nmap not available or Active discovery off), declared_by_hand, scanning_off, not_approved, out_of_scope, no_ip, not_scanned"
+                                  "description": "null: software with a version was recorded and compared with the KEV list. Otherwise why nothing was: host_down (no answer), no_open_ports (all closed), filtered (scan incomplete: the device answered but no port it was asked about did; the device or a firewall dropped or slowed the probes; never shown as a fact that it filters), no_version (services gave no product or version), os_unconfirmed (only an OS guess: shown, never matched until a person adds the OS with its version), os_no_patch_level (the device named its Windows release and build in its NTLM answer, not its monthly update level: shown, never matched until a person adds it with its full version), os_low_confidence (OS guess under 85%), scope_not_confirmed, box (the box or a decoy), regular_scan_never, gentle_only (fragile: gentle scan only), timed_out (scan incomplete: nmap gave up on the host), busy (older runs only: discovery was running nmap; identification now waits for it), unavailable (nmap not available or Active discovery off), declared_by_hand, scanning_off, not_approved, out_of_scope, no_ip, not_scanned"
                                 },
                                 "note": {
                                   "type": "string",
@@ -107155,7 +107354,7 @@
                     },
                     "engine_busy": {
                       "type": "boolean",
-                      "description": "true while the scanner still works on a run that already shows stopped; a new scan is refused (409 already_running) until it is free"
+                      "description": "true while the scanner still works on a run that already shows stopped; a new scan is queued and sends nothing until it is free"
                     }
                   },
                   "required": [
@@ -107181,7 +107380,7 @@
       },
       "post": {
         "operationId": "scan_post_scans_runs",
-        "summary": "Scan the chosen targets now (only inside the confirmed scope, with the commitment ticked); a chosen device with nothing to check (checkable and again both 0) is left out, and 400 nothing_to_check when none has anything",
+        "summary": "Scan the chosen targets now (only inside the confirmed scope, with the commitment ticked); a chosen device with nothing to check (checkable and again both 0) is left out, and 400 nothing_to_check when none has anything. A check already queued or running is no refusal: this one is queued after it",
         "tags": [
           "scan"
         ],
@@ -107261,12 +107460,14 @@
                     "status": {
                       "type": "string",
                       "enum": [
+                        "queued",
                         "running",
                         "stopping",
                         "done",
                         "stopped",
                         "auto_stopped"
-                      ]
+                      ],
+                      "description": "queued: waits for the scan before it to end (a second Scan now queues behind it, never refused); running; stopping: Stop now was asked and the scan is ending; done; stopped; auto_stopped: ended early (a window that closed, an unresponsive device)"
                     },
                     "total": {
                       "type": "integer",
@@ -107568,7 +107769,7 @@
                                 "type": "null"
                               }
                             ],
-                            "description": "null: software with a version was recorded and compared with the KEV list. Otherwise why nothing was: host_down (no answer), no_open_ports (all closed), filtered (scan incomplete: the device answered but no port it was asked about did; the device or a firewall dropped or slowed the probes; never shown as a fact that it filters), no_version (services gave no product or version), os_unconfirmed (only an OS guess: shown, never matched until a person adds the OS with its version), os_no_patch_level (the device named its Windows release and build in its NTLM answer, not its monthly update level: shown, never matched until a person adds it with its full version), os_low_confidence (OS guess under 85%), scope_not_confirmed, box (the box or a decoy), regular_scan_never, gentle_only (fragile: gentle scan only), timed_out (scan incomplete: nmap gave up on the host), busy (discovery was running nmap), unavailable (nmap not available or Active discovery off), declared_by_hand, scanning_off, not_approved, out_of_scope, no_ip, not_scanned"
+                            "description": "null: software with a version was recorded and compared with the KEV list. Otherwise why nothing was: host_down (no answer), no_open_ports (all closed), filtered (scan incomplete: the device answered but no port it was asked about did; the device or a firewall dropped or slowed the probes; never shown as a fact that it filters), no_version (services gave no product or version), os_unconfirmed (only an OS guess: shown, never matched until a person adds the OS with its version), os_no_patch_level (the device named its Windows release and build in its NTLM answer, not its monthly update level: shown, never matched until a person adds it with its full version), os_low_confidence (OS guess under 85%), scope_not_confirmed, box (the box or a decoy), regular_scan_never, gentle_only (fragile: gentle scan only), timed_out (scan incomplete: nmap gave up on the host), busy (older runs only: discovery was running nmap; identification now waits for it), unavailable (nmap not available or Active discovery off), declared_by_hand, scanning_off, not_approved, out_of_scope, no_ip, not_scanned"
                           },
                           "note": {
                             "type": "string",
@@ -107692,12 +107893,14 @@
                     "status": {
                       "type": "string",
                       "enum": [
+                        "queued",
                         "running",
                         "stopping",
                         "done",
                         "stopped",
                         "auto_stopped"
-                      ]
+                      ],
+                      "description": "queued: waits for the scan before it to end (a second Scan now queues behind it, never refused); running; stopping: Stop now was asked and the scan is ending; done; stopped; auto_stopped: ended early (a window that closed, an unresponsive device)"
                     },
                     "total": {
                       "type": "integer",
@@ -107999,7 +108202,7 @@
                                 "type": "null"
                               }
                             ],
-                            "description": "null: software with a version was recorded and compared with the KEV list. Otherwise why nothing was: host_down (no answer), no_open_ports (all closed), filtered (scan incomplete: the device answered but no port it was asked about did; the device or a firewall dropped or slowed the probes; never shown as a fact that it filters), no_version (services gave no product or version), os_unconfirmed (only an OS guess: shown, never matched until a person adds the OS with its version), os_no_patch_level (the device named its Windows release and build in its NTLM answer, not its monthly update level: shown, never matched until a person adds it with its full version), os_low_confidence (OS guess under 85%), scope_not_confirmed, box (the box or a decoy), regular_scan_never, gentle_only (fragile: gentle scan only), timed_out (scan incomplete: nmap gave up on the host), busy (discovery was running nmap), unavailable (nmap not available or Active discovery off), declared_by_hand, scanning_off, not_approved, out_of_scope, no_ip, not_scanned"
+                            "description": "null: software with a version was recorded and compared with the KEV list. Otherwise why nothing was: host_down (no answer), no_open_ports (all closed), filtered (scan incomplete: the device answered but no port it was asked about did; the device or a firewall dropped or slowed the probes; never shown as a fact that it filters), no_version (services gave no product or version), os_unconfirmed (only an OS guess: shown, never matched until a person adds the OS with its version), os_no_patch_level (the device named its Windows release and build in its NTLM answer, not its monthly update level: shown, never matched until a person adds it with its full version), os_low_confidence (OS guess under 85%), scope_not_confirmed, box (the box or a decoy), regular_scan_never, gentle_only (fragile: gentle scan only), timed_out (scan incomplete: nmap gave up on the host), busy (older runs only: discovery was running nmap; identification now waits for it), unavailable (nmap not available or Active discovery off), declared_by_hand, scanning_off, not_approved, out_of_scope, no_ip, not_scanned"
                           },
                           "note": {
                             "type": "string",

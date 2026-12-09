@@ -263,3 +263,51 @@ func TestTheLineOfARunningRunOfOneItem(t *testing.T) {
 	g.release <- run.Result{}
 	p.waitEnded(t, id)
 }
+
+// A person's line in a lane with a person slot moves as two queues: both slots serve it and the runs ahead of it, each taking the slot
+// that is free first, so the time it says is when the first slot is free after them, never the sum of everything as if one slot served
+// the line. When the other slot's holder cannot tell its time, the line gives a time it starts within.
+func TestAPersonsLineInTwoSlotsAddsUpAsTwoQueues(t *testing.T) {
+	t.Parallel()
+	b := newBox(t)
+	g := newGated()
+	holds := map[string]time.Duration{"Check of printer": 4 * time.Minute, "Check of router": 10 * time.Minute, "Check 1": 6 * time.Minute,
+		"Check 2": 6 * time.Minute}
+	k := g.kind("sensor-active", "device_check", "nmap", false)
+	k.Hold = func(_ context.Context, r run.Run) (time.Duration, bool) {
+		d, ok := holds[r.Title]
+		return d, ok
+	}
+	p := b.process(nil, k)
+	lanes(t, p, map[string]run.LaneSpec{"nmap": {PersonSlot: true}})
+	p.start(t)
+	create(t, p, spec("sensor-active", "device_check", "Check of printer")) // slot 0: free in 4 minutes
+	g.waitStarted(t)
+	create(t, p, spec("sensor-active", "device_check", "Check of router")) // slot 1: free in 10 minutes
+	g.waitStarted(t)
+	ids := make([]string, 3)
+	for i := range ids {
+		b.clock.Advance(time.Second)
+		ids[i] = create(t, p, spec("sensor-active", "device_check", fmt.Sprintf("Check %d", i+1)))
+	}
+	// Check 1 takes slot 0 at 4 (until 10); Check 2 one of the slots free at 10 (until 16); Check 3 starts at 10.
+	for i, want := range map[int]string{
+		0: "it starts in about 4 minutes",
+		1: "(2nd in line); it starts in about 10 minutes",
+		2: "(3rd in line); it starts in about 10 minutes",
+	} {
+		if r := b.get(p, ids[i]); !strings.HasSuffix(r.Summary, want) {
+			t.Errorf("%d: %q, want …%q", i+1, r.Summary, want)
+		}
+	}
+	delete(holds, "Check of router") // the other slot's holder cannot tell: slot 0 alone serves the line in 16 minutes at most
+	if r := b.get(p, ids[2]); !strings.HasSuffix(r.Summary, "(3rd in line); it starts within about 16 minutes") {
+		t.Errorf("with a holder that cannot tell: %q", r.Summary)
+	}
+	for range ids {
+		g.release <- run.Result{}
+	}
+	for range 2 {
+		g.release <- run.Result{}
+	}
+}

@@ -3,12 +3,12 @@ package main
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"net/netip"
 	"regexp"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/knt048/vedette/content/nucleipack"
 	"github.com/knt048/vedette/host/api"
@@ -324,7 +324,7 @@ func TestExposureGroups_NmapDisruptiveRunsTheGroupsAllowed(t *testing.T) {
 	t.Parallel()
 	var sent [][]int
 	var groups []nmapargv.Groups
-	sc := exposureServiceScan{scanDisruptive: func(_ context.Context, _ netip.Addr, p []int, set sensoractive.DeepSettings) (sensoractive.External, error) {
+	sc := exposureServiceScan{scanDisruptive: func(_ context.Context, _ netip.Addr, p []int, set sensoractive.DeepSettings, _ time.Duration) (sensoractive.External, error) {
 		sent, groups = append(sent, p), append(groups, set.Groups)
 		return sensoractive.External{}, nil
 	}}
@@ -340,8 +340,8 @@ func TestExposureGroups_NmapDisruptiveRunsTheGroupsAllowed(t *testing.T) {
 		}
 	}
 	none := exposure.ScanMode{Full: true, WebActive: true, Off: exposure.GroupDoS | exposure.GroupLogins | exposure.GroupChange}
-	var un *exposure.Unavailable
-	if _, err := sc.ScanDisruptive(t.Context(), exposure.ScanTarget{ID: "t1", Mode: none}, ownPublicIP, []int{22}); !errors.As(err, &un) {
+	var un whyNot
+	if _, err := sc.ScanDisruptive(t.Context(), exposure.ScanTarget{ID: "t1", Mode: none}, ownPublicIP, []int{22}); !asWhy(err, &un) {
 		t.Errorf("every disruptive group off: %v", err)
 	}
 	sent = nil

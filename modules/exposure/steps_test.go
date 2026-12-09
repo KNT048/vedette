@@ -201,7 +201,7 @@ func TestContract_INV30_AnUnavailableEngineIsNotARun(t *testing.T) {
 			e := stepsEnv(t)
 			e.scanIP(gbOpen())
 			first := e.engineRuns()
-			un := &Unavailable{Reason: "the scan container is not available"}
+			un := &NotRun{Reason: "the scan container is not available"}
 			if engine == StepZAP {
 				e.svc.cfg.Web = &fakeWeb{report: cleanReport, err: un}
 			} else {

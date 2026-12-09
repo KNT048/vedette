@@ -72,6 +72,7 @@ type fakeGVM struct {
 	inUse       bool            // modify_config refused: a task uses the config
 	leftover    string          // the state of a task an earlier scan left behind; "" none
 	fail        map[string]bool // commands answered with 400
+	failN       map[string]int  // commands answered with 400 this many more times
 	hang        map[string]bool // commands never answered
 	onPoll      func()          // runs (without the lock) at each poll of the task
 	bodies      []string        // every command's attributes and body
@@ -169,6 +170,10 @@ func (f *fakeGVM) answer(cmd string, body string) string {
 		return ""
 	}
 	if f.fail[cmd] {
+		return "<" + cmd + `_response status="400" status_text="Bogus"/>`
+	}
+	if f.failN[cmd] > 0 {
+		f.failN[cmd]--
 		return "<" + cmd + `_response status="400" status_text="Bogus"/>`
 	}
 	ok := func(inner string) string {
@@ -849,13 +854,13 @@ func TestContract_INV25_StateMachine(t *testing.T) {
 		t.Fatalf("audit = %q", details)
 	}
 	// Up fails: error with the reason, until it is turned off and on again
-	h.with(func(h *fakeGB) { h.dialErr, h.upErr = nil, &Unavailable{Reason: "the images could not be pulled"} })
+	h.with(func(h *fakeGB) { h.dialErr, h.upErr = nil, &NotRun{Reason: "the images could not be pulled"} })
 	e.enable()
 	if v := e.gbState(); v.State != GBError || str(v.Reason) != "OpenVAS could not be started: the images could not be pulled" {
 		t.Fatalf("up failed = %+v", v)
 	}
 	// Down fails: 502 host_error, and scans no longer use it
-	h.with(func(h *fakeGB) { h.downErr = &Unavailable{Reason: "podman is not answering"} })
+	h.with(func(h *fakeGB) { h.downErr = &NotRun{Reason: "podman is not answering"} })
 	_, err = e.svc.SetGreenbone(e.ctx(), "admin@acme.example", false)
 	wantAPI(t, err, 502, "host_error")
 	if on, _, _, _ := loadGreenbone(e.ctx(), e.db.Reader()); on {
@@ -1302,7 +1307,8 @@ func TestContract_INV25_SafeConfigFailsClosed(t *testing.T) {
 
 // A task an earlier scan left running is stopped and deleted before a new one starts (its target and port list too); a task or
 // port list of another GMP user is not touched;
-// one that cannot be deleted while it stops blocks the new task; a failed cleanup is logged, audited and said on the page.
+// one that cannot be deleted while it stops blocks the new task (TestOpenVASStillStoppingWaitsThenRuns); a failed cleanup is logged,
+// audited and said on the page.
 func TestContract_INV25_LeftoversAndCleanup(t *testing.T) {
 	t.Parallel()
 	e, h := gbEnv(t)
@@ -1315,13 +1321,6 @@ func TestContract_INV25_LeftoversAndCleanup(t *testing.T) {
 	// Its leftover port list too (after the targets), never another user's
 	if !h.gvm.touched("99999999-eeee-4fff-8000-111111111111") || h.gvm.touched("88888888-eeee-4fff-8000-111111111111") {
 		t.Fatalf("cmds %q, bodies %q", h.gvm.cmds, h.gvm.bodies)
-	}
-	e2, h2 := gbEnv(t)
-	e2.enable()
-	h2.gvm.with(func(g *fakeGVM) { g.leftover, g.fail = "Stop Requested", map[string]bool{"delete_task": true} })
-	s2 := e2.scanIP(gbOpen())
-	if h2.gvm.seen("create_task") || !slices.ContainsFunc(notChecked(s2), func(l string) bool { return strings.Contains(l, "still stopping") }) {
-		t.Fatalf("cmds %q, not checked %q", h2.gvm.cmds, notChecked(s2))
 	}
 	e3, h3 := gbEnv(t)
 	e3.enable()
@@ -1559,8 +1558,8 @@ func TestContract_INV25_LowIsAHardeningNote(t *testing.T) {
 	}
 }
 
-// The feed is updated a week after Greenbone was enabled, then weekly; never while a scan holds the slot, and no scan starts
-// while it runs; the state is "loading" meanwhile; below 30 GB free it is refused and says why, and tried again a day later; each
+// The feed is updated a week after Greenbone was enabled, then weekly; never while a scan holds the slot, and a scan asked while it
+// runs is queued and waits for it (TestFeedSyncMakesTheScanWaitNotRefuse); the state is "loading" meanwhile; below 30 GB free it is refused and says why, and tried again a day later; each
 // update tried is one audit row, and the setting shows the last and the next.
 func TestContract_INV25_WeeklyFeedUpdate(t *testing.T) {
 	t.Parallel()
@@ -1599,20 +1598,21 @@ func TestContract_INV25_WeeklyFeedUpdate(t *testing.T) {
 	e.svc.SetRunner(&fakeRunner{content: Content{}})
 	var during GreenboneView
 	var scanErr error
+	var queued ScanRun
 	h.with(func(h *fakeGB) {
 		h.onSync = func() {
 			during, _ = e.svc.GreenboneSetting(e.ctx())
-			_, scanErr = e.svc.Scan(e.ctx(), "admin@acme.example", ips[0].ID)
+			queued, scanErr = e.svc.StartScan(e.ctx(), Actor{Email: "admin@acme.example"}, ips[0].ID, "")
 		}
 	})
 	run()
 	if h.syncCount() != 1 || during.State != GBLoading || str(during.Reason) != "OpenVAS is loading its weekly feed update" {
 		t.Fatalf("syncs %d, during = %+v", h.syncCount(), during)
 	}
-	wantAPI(t, scanErr, 409, "busy")
-	if ae := (*APIError)(nil); !errors.As(scanErr, &ae) || !strings.Contains(ae.Message, "at most 60 minutes") || !strings.Contains(ae.Message, "(started ") {
-		t.Fatalf("busy = %v", scanErr)
+	if scanErr != nil { // queued, never refused: it waited for the update and ran after it
+		t.Fatalf("a scan asked during the feed update: %v", scanErr)
 	}
+	e.waitScan(queued.ID)
 	v := e.gbState()
 	if v.FeedSync.OK == nil || !*v.FeedSync.OK || v.FeedSync.LastAt == nil || v.FeedSync.NextAt == nil {
 		t.Fatalf("feed sync = %+v", v.FeedSync)
@@ -1903,4 +1903,51 @@ func TestContract_INV25_OpenVASScansAProvenIPTheBoxDoesNotGoOutThroughNow(t *tes
 	if !h.gvm.seen("create_target") || !h.gvm.seen("create_task") {
 		t.Fatalf("cmds %q, not checked %q", h.gvm.cmds, notChecked(s))
 	}
+}
+
+// An earlier task of Vedette's that is still stopping makes the new OpenVAS scan wait for it (asked again every poll), never refuse
+// at once: once gvmd lets it go the scan runs, its 90-minute cap counted from then. When it is still there after 5 minutes nothing is
+// started, the step fails with the cause engine_unavailable and the run ends partly done (testing/synctest: the wait is the real 5
+// minutes on the bubble's clock).
+func TestOpenVASStillStoppingWaitsThenRuns(t *testing.T) {
+	t.Parallel()
+	t.Run("it stops within the wait", func(t *testing.T) {
+		t.Parallel()
+		synctest.Test(t, func(t *testing.T) {
+			e, h := gbEnv(t)
+			e.enable()
+			e.svc.gb().poll = gbPollDefault
+			h.gvm.with(func(g *fakeGVM) { g.leftover, g.failN = "Stop Requested", map[string]int{"delete_task": 3} })
+			s := e.scanIP(gbOpen())
+			if !h.gvm.seen("create_task") || len(s.Greenbone) != 4 || s.GreenboneRun.State != GBRunDone {
+				t.Fatalf("run %+v, rows %d, not checked %q, cmds %q", s.GreenboneRun, len(s.Greenbone), notChecked(s), h.gvm.cmds)
+			}
+			d := e.runDetail(e.ctx(), s.RunID)
+			if gb := stepOf(t, d, stepNameOpenVAS); gb.Status != corerun.Done || gb.Cause != nil {
+				t.Fatalf("OpenVAS step %s %v %q", gb.Status, gb.Cause, noteOf(gb))
+			}
+		})
+	})
+	t.Run("it is still stopping after the wait", func(t *testing.T) {
+		t.Parallel()
+		synctest.Test(t, func(t *testing.T) {
+			e, h := gbEnv(t)
+			e.enable()
+			e.svc.gb().poll = gbPollDefault
+			h.gvm.with(func(g *fakeGVM) { g.leftover, g.fail = "Stop Requested", map[string]bool{"delete_task": true} })
+			start := time.Now()
+			s := e.scanIP(gbOpen())
+			if waited := time.Since(start); waited < gbStopBudget {
+				t.Fatalf("gave up after %s", waited)
+			}
+			if h.gvm.seen("create_task") || !slices.ContainsFunc(notChecked(s), func(l string) bool { return strings.Contains(l, "still stopping after 5 minutes") }) {
+				t.Fatalf("cmds %q, not checked %q", h.gvm.cmds, notChecked(s))
+			}
+			d := e.runDetail(e.ctx(), s.RunID)
+			gb := stepOf(t, d, stepNameOpenVAS)
+			if gb.Status != corerun.Failed || gb.Cause == nil || *gb.Cause != corerun.CauseEngineUnavailable || d.Status != corerun.Partial {
+				t.Fatalf("OpenVAS step %s %v %q, run %s", gb.Status, gb.Cause, noteOf(gb), d.Status)
+			}
+		})
+	})
 }

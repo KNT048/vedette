@@ -34,13 +34,13 @@ type fakeCore struct {
 	instance      string
 	queue         []sensorlink.Job
 	cancel        []string
-	handed        string // the job handed out and not yet answered
-	running       string // what the latest poll said the worker runs
+	handed        map[string]bool // the jobs handed out and not yet answered
+	running       string          // what the latest poll said the worker runs
 	polls         int
 	failPoll      error // when set, Jobs fails with it
 	rejectResults error // when set, JobResult answers with it
 	resultCalls   int
-	pushBusy      bool // hand out a job even to a busy worker (the busy test)
+	pushBusy      bool // hand out every job at once, even to a busy worker (the tests of several jobs at once)
 	results       chan result
 	beats         chan sensorlink.ActiveHeartbeat
 	progress      chan progressReport // #830: what the worker reported while a job ran
@@ -58,7 +58,7 @@ type result struct {
 }
 
 func newCore() *fakeCore {
-	return &fakeCore{instance: strings.Repeat("a", 32), results: make(chan result, 64), beats: make(chan sensorlink.ActiveHeartbeat, 64), progress: make(chan progressReport, 64)}
+	return &fakeCore{instance: strings.Repeat("a", 32), handed: map[string]bool{}, results: make(chan result, 64), beats: make(chan sensorlink.ActiveHeartbeat, 64), progress: make(chan progressReport, 64)}
 }
 
 func (c *fakeCore) push(j sensorlink.Job) {
@@ -100,13 +100,24 @@ func (c *fakeCore) Jobs(ctx context.Context, wait time.Duration, ids []string) (
 			c.mu.Unlock()
 			return rep, err
 		}
-		if len(c.queue) > 0 && (running == "" || c.pushBusy) { // like the dispatcher: a job only to a worker that holds none
+		switch {
+		case c.pushBusy: // every queued job in one reply, whatever the worker runs
+			for _, j := range c.queue {
+				rep.Jobs = append(rep.Jobs, j)
+				c.handed[j.ID] = true
+			}
+			c.queue = nil
+		case len(c.queue) > 0 && running == "": // like a dispatcher of one slot: a job only to a worker that holds none
 			rep.Jobs = append(rep.Jobs, c.queue[0])
-			c.handed = c.queue[0].ID
+			c.handed[c.queue[0].ID] = true
 			c.queue = c.queue[1:]
 		}
-		ready := len(rep.Jobs) > 0 || len(rep.Cancel) > 0 || (running != "" && c.handed != running && !c.pushBusy) // the dispatcher answers a poll naming a finished job at once
-		c.cancel = nil                                                                                             // a cancel goes out once, as the dispatcher's does
+		finished := false // the dispatcher answers a poll naming a finished job at once
+		for _, id := range ids {
+			finished = finished || !c.handed[id]
+		}
+		ready := len(rep.Jobs) > 0 || len(rep.Cancel) > 0 || (finished && !c.pushBusy)
+		c.cancel = nil // a cancel goes out once, as the dispatcher's does
 		c.mu.Unlock()
 		if ready || time.Now().After(deadline) || ctx.Err() != nil {
 			return rep, nil
@@ -121,7 +132,7 @@ func (c *fakeCore) Jobs(ctx context.Context, wait time.Duration, ids []string) (
 func (c *fakeCore) JobRunning(id string) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return c.handed == id
+	return c.handed[id]
 }
 
 func (c *fakeCore) JobResult(_ context.Context, id string, r *sensorlink.JobResult) error {
@@ -132,11 +143,11 @@ func (c *fakeCore) JobResult(_ context.Context, id string, r *sensorlink.JobResu
 		c.mu.Unlock()
 		return err
 	}
-	if c.handed != id {
+	if !c.handed[id] {
 		c.mu.Unlock()
 		return sensorlink.NewError(sensorlink.CodeUnknownJob)
 	}
-	c.handed = ""
+	delete(c.handed, id)
 	c.mu.Unlock()
 	c.results <- result{id: id, res: *r, xml: r.XML()}
 	return nil
@@ -296,6 +307,18 @@ const printXML = `cat <<'EOF'
 EOF
 `
 
+// holdUntilReleased waits until the test calls releaseRuns, so several runs are seen running at once.
+const holdUntilReleased = `while [ ! -f "$DIR/release" ]; do sleep 0.02; done
+`
+
+// releaseRuns lets every run of holdUntilReleased go on.
+func releaseRuns(t *testing.T, nm *fakeNmap) {
+	t.Helper()
+	if err := os.WriteFile(filepath.Join(nm.dir, "release"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // sleeper starts a grandchild, ignores SIGTERM and never finishes.
 const sleeper = `trap '' TERM
 sleep 300 &
@@ -393,6 +416,7 @@ func job(id string, targets ...string) sensorlink.Job {
 const (
 	id1 = "00000000000000000000000000000001"
 	id2 = "00000000000000000000000000000002"
+	id3 = "00000000000000000000000000000003"
 )
 
 // A job runs with the argv the worker built, and its result carries the XML and the exit code ((5)).
@@ -477,24 +501,54 @@ func TestRunsAPortVersionsJob(t *testing.T) {
 	waitFor(t, "running to clear", func() bool { return r.core.runningNow() == "" })
 }
 
-// A job that arrives while another runs is refused as busy, and the first one is not disturbed.
-func TestBusyRefusesTheSecondJob(t *testing.T) {
+// Two nmap jobs run at once, each in its own process.
+func TestWorkerRunsTwoNmapJobsAtOnce(t *testing.T) {
 	t.Parallel()
-	nm := writeNmap(t, sleeper)
+	nm := writeNmap(t, holdUntilReleased+printXML)
 	r := start(t, nm)
-	r.core.push(job(id1))
-	waitFor(t, "nmap to start", func() bool { return nm.argvLog() != "" })
-	waitFor(t, "poll to carry running", func() bool { return r.core.runningNow() == id1 })
 	r.core.mu.Lock()
 	r.core.pushBusy = true
 	r.core.mu.Unlock()
-	r.core.push(job(id2)) // pushed while the first still runs; core's JobRunning follows the latest job handed out
+	r.core.push(job(id1))
+	r.core.push(job(id2))
+	waitFor(t, "both nmap to start", func() bool { return strings.Count(nm.argvLog(), "-oX") == 2 })
+	waitFor(t, "the poll to name both", func() bool { return len(strings.Split(r.core.runningNow(), ",")) == 2 })
+	releaseRuns(t, nm)
+	got := map[string]string{}
+	for range 2 {
+		res := r.core.next(t)
+		got[res.id] = res.res.Status
+	}
+	if got[id1] != "done" || got[id2] != "done" {
+		t.Fatalf("results = %v", got)
+	}
+}
+
+// A third nmap job while two run is refused as busy, and the two are not disturbed.
+func TestWorkerRefusesAThirdNmapJob(t *testing.T) {
+	t.Parallel()
+	nm := writeNmap(t, holdUntilReleased+printXML)
+	r := start(t, nm)
+	r.core.mu.Lock()
+	r.core.pushBusy = true
+	r.core.mu.Unlock()
+	r.core.push(job(id1))
+	r.core.push(job(id2))
+	waitFor(t, "both nmap to start", func() bool { return strings.Count(nm.argvLog(), "-oX") == 2 })
+	waitFor(t, "the poll to name both", func() bool { return len(strings.Split(r.core.runningNow(), ",")) == 2 })
+	r.core.push(job(id3))
 	got := r.core.next(t)
-	if got.id != id2 || got.res.Status != "refused" || got.res.Reason != "busy" {
+	if got.id != id3 || got.res.Status != "refused" || got.res.Reason != "busy" {
 		t.Fatalf("result = %+v", got)
 	}
-	if n := strings.Count(nm.argvLog(), "-oX"); n != 1 {
+	if n := strings.Count(nm.argvLog(), "-oX"); n != 2 {
 		t.Fatalf("nmap ran %d times", n)
+	}
+	releaseRuns(t, nm)
+	for range 2 {
+		if res := r.core.next(t); res.res.Status != "done" {
+			t.Fatalf("result = %+v", res)
+		}
 	}
 }
 
@@ -620,6 +674,21 @@ func TestHeartbeatReportsNmap(t *testing.T) {
 	case <-r.core.beats:
 	case <-time.After(10 * time.Second):
 		t.Fatal("no second heartbeat")
+	}
+}
+
+// Protocol 6: the heartbeat says how many nmap and nuclei jobs the worker runs at once, so core hands out a second one only to
+// a worker that takes it.
+func TestHeartbeatReportsSlots(t *testing.T) {
+	t.Parallel()
+	r := start(t, writeNmap(t, printXML))
+	select {
+	case hb := <-r.core.beats:
+		if hb.Slots == nil || hb.Slots.Nmap != sensorlink.MaxNmapJobs || hb.Slots.Nuclei != sensorlink.MaxNucleiJobs || !hb.SNMP {
+			t.Fatalf("heartbeat = %+v, slots %+v", hb, hb.Slots)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("no heartbeat")
 	}
 }
 

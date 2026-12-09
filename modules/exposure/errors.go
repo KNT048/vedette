@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/knt048/vedette/core/apierr"
+	corerun "github.com/knt048/vedette/core/run"
 )
 
 // APIError maps 1:1 to an error code of the exposure endpoints (web/src/features/exposure/mocks.ts).
@@ -148,3 +149,46 @@ var (
 	ErrBadIP              = apiErr(400, "bad_value", "Not a valid IPv4 address.")
 	ErrNotIgnored         = apiErr(404, "not_found", "This IP is not on the Ignored list.")
 )
+
+// NotNeeded is the error of an engine call (a ServiceScanner, a TemplateScanner, a WebScanner, a Matcher, OpenVAS) that did not run
+// because there was nothing for it to do in this scan, with a reason the page shows as is: its module or feature is off, the testing
+// terms do not allow it, nothing is left to scan, or the box has no engine of that kind. Its step is skipped as not needed (core/run
+// CauseNotNeeded) and the run can still end done.
+type NotNeeded struct {
+	Reason string
+}
+
+func (e *NotNeeded) Error() string { return e.Reason }
+
+// NotRun is the error of an engine call that should have run and could not, with a reason the page shows as is and why (Cause): the
+// scan worker is away or older than Vedette, the engine's image is still downloading, OpenVAS was still stopping an earlier scan
+// after the wait for it, no time was left. Its step is skipped (or ends) with that cause, and the run ends partly done, never done.
+// A zero Cause is corerun.CauseEngineUnavailable. Any error that is neither NotNeeded nor NotRun is logged and shown as a failure
+// without its text.
+type NotRun struct {
+	Reason string
+	Cause  corerun.Cause
+}
+
+func (e *NotRun) Error() string { return e.Reason }
+
+// cause is e's cause, CauseEngineUnavailable when none was given.
+func (e *NotRun) cause() corerun.Cause {
+	if e.Cause == "" || !e.Cause.Valid() || e.Cause == corerun.CauseNotNeeded {
+		return corerun.CauseEngineUnavailable
+	}
+	return e.Cause
+}
+
+// whyNot is why an engine call did not run: its reason and cause (CauseNotNeeded for a NotNeeded), ok false for any other error.
+func whyNot(err error) (reason string, cause corerun.Cause, ok bool) {
+	var nr *NotRun
+	if errors.As(err, &nr) {
+		return nr.Reason, nr.cause(), true
+	}
+	var nn *NotNeeded
+	if errors.As(err, &nn) {
+		return nn.Reason, corerun.CauseNotNeeded, true
+	}
+	return "", "", false
+}

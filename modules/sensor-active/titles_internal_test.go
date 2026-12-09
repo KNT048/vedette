@@ -33,9 +33,9 @@ func TestTitlesScanStopsWhenTheDeviceTurnsFragile(t *testing.T) {
 		{"plain gentle, made fragile", nmapargv.Gentle, fragile, false},
 	} {
 		stopped := false
-		s := &Service{inv: policyOnly{dec: c.dec}}
-		s.cur = &running{cancel: func() { stopped = true }, asset: "a-1", rate: 1}
-		s.setKind(c.kind)
+		s := &Service{inv: policyOnly{dec: c.dec}, curs: map[string]*running{}}
+		s.curs[""] = &running{cancel: func() { stopped = true }, asset: "a-1", rate: 1}
+		s.setKind(t.Context(), c.kind)
 		if err := s.AssetChanged(t.Context(), "a-1"); err != nil {
 			t.Fatal(err)
 		}

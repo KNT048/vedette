@@ -18,9 +18,7 @@ type boundServices struct {
 }
 
 func (b *boundServices) ScanServices(ctx context.Context, t ScanTarget, ip netip.Addr) (ServiceScan, error) {
-	if d, ok := ctx.Deadline(); ok {
-		b.given = time.Until(d)
-	}
+	b.given, _ = StepBound(ctx) // the step's bound goes with the call, counted from when nmap is granted to it
 	return b.fakeServices.ScanServices(ctx, t, ip)
 }
 

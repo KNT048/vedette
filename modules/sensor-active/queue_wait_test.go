@@ -12,64 +12,13 @@ import (
 	"time"
 
 	"github.com/knt048/vedette/core/run"
-	"github.com/knt048/vedette/core/schedule"
 	"github.com/knt048/vedette/core/sensorlink"
 	sa "github.com/knt048/vedette/modules/sensor-active"
 )
 
-// The weekly scan of every port gives the lane up to a run queued in it even when the two start at the same moment: a run queued in a
-// transaction that commits only after the weekly scan looked at the lane (and found it free) still makes it give way, instead of
-// waiting behind it for up to an hour and a half.
-func TestQueueAWeeklyScanStartingWhileARunIsQueuedStillGivesWay(t *testing.T) {
-	t.Parallel()
-	e := allPortsEnv(t)
-	_, p := newBlockingWeekly(t)
-	e.withProber(p)
-	release := sa.HoldRunLock(e.svc) // the weekly run starts, then waits before it looks at the lane
-	var releaseOnce sync.Once
-	defer releaseOnce.Do(release)
-	tick := runTick(e)
-	waitFor(t, "the weekly run to start", func() bool {
-		return e.count(`SELECT count(*) FROM core_run WHERE kind = 'all_ports' AND status = 'running'`) == 1
-	})
-	weekly := e.str(`SELECT id FROM core_run WHERE kind = 'all_ports'`)
-	looked := make(chan struct{})
-	var once sync.Once
-	e.inv.mu.Lock()
-	e.inv.onPolicy = func(string) { once.Do(func() { close(looked) }) } // after its look at the lane, before nmap
-	e.inv.mu.Unlock()
-	var sweep string
-	err := e.db.Write(e.ctx(), func(tx *sql.Tx) error {
-		var err error
-		sweep, err = e.svc.ScheduleOwner().Start(e.ctx(), tx, schedule.Fire{OwnerKey: sa.ScheduleKey, Trigger: run.Schedule, By: run.System})
-		if err != nil {
-			return err
-		}
-		releaseOnce.Do(release)
-		select {
-		case <-looked: // the weekly run found the lane free: the sweep is not committed yet
-			return nil
-		case <-time.After(30 * time.Second):
-			return errors.New("the weekly run never read its device's policy")
-		}
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if r := waitRun(t, e, weekly, run.Done, run.Partial, run.Failed, run.Stopped); r.Status != run.Partial || !strings.Contains(r.Summary, "gave way") {
-		t.Fatalf("the weekly run: %+v", r)
-	}
-	if err := <-tick; err != nil {
-		t.Fatal(err)
-	}
-	if r := waitRun(t, e, sweep, run.Done, run.Partial, run.Failed, run.Stopped, run.Waiting); r.Status != run.Done {
-		t.Fatalf("the sweep queued behind the weekly run: %+v", r)
-	}
-}
-
-// "Scan the LAN now" pressed again while the person's sweep has given way to a check is the sweep going on: refused as busy, with no
-// second consent and no second resume; the pass goes on by itself once the check is done.
-func TestQueueScanTheLANNowAgainWhileThePassGaveWay(t *testing.T) {
+// "Scan the LAN now" pressed again while the person's sweep runs beside a person's check (the check in the person slot) is the sweep
+// going on: refused as busy, with no second consent and no resume; the pass goes on to its end.
+func TestQueueScanTheLANNowAgainWhileThePassRunsBesideACheck(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t, fakeOpts{}, outsideWindow, func(e *env) {
 		e.inv.set(func(s *sa.Settings) { s.LANRanges = []string{"192.168.10.0/25"} })
@@ -77,12 +26,15 @@ func TestQueueScanTheLANNowAgainWhileThePassGaveWay(t *testing.T) {
 	e.sweptBefore()
 	firstBatch, check := make(chan struct{}), make(chan struct{})
 	batchHeld, checkHeld := make(chan struct{}), make(chan struct{})
-	var batchOnce, checkOnce sync.Once
+	var batchOnce, checkOnce, nextOnce sync.Once
+	nextBatch := make(chan struct{})
 	e.withProber(probeFunc(func(ctx context.Context, argv []string) (sa.Output, error) {
 		var started, held chan struct{}
 		switch {
 		case slices.Contains(argv, "-sn") && targetsOf(argv)[0] == "192.168.10.1":
 			batchOnce.Do(func() { started, held = firstBatch, batchHeld })
+		case slices.Contains(argv, "-sn"): // the pass's next batch stays in nmap until the check ends: the pass is still running
+			nextOnce.Do(func() { started, held = nextBatch, checkHeld })
 		case !slices.Contains(argv, "-sn") && slices.Contains(argv, "192.168.10.20"):
 			checkOnce.Do(func() { started, held = check, checkHeld })
 		}
@@ -109,18 +61,20 @@ func TestQueueScanTheLANNowAgainWhileThePassGaveWay(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitClosed(t, firstBatch, "the sweep's first batch")
-	if _, err := e.svc.StartManual(e.ctx(), "ann@example.com", []string{"a-web"}, record); err != nil {
+	c, err := e.svc.StartManual(e.ctx(), "ann@example.com", []string{"a-web"}, record)
+	if err != nil {
 		t.Fatal(err)
 	}
-	close(batchHeld)
-	waitClosed(t, check, "the person's check") // the pass gave way to it
-	if r := waitRun(t, e, m.ID, run.Waiting); r.Status != run.Waiting {
-		t.Fatalf("the pass: %+v", r)
-	}
-	e.setBase(local(9, 12, 11)) // past the gap between two sweeps, within the person's hour
+	waitFor(t, "the person's check to run beside the pass", func() bool { // in the person slot
+		r, err := e.svc.Runs().Read(e.ctx(), c.ID)
+		return err == nil && r.Status == run.Running
+	})
+	close(batchHeld)                           // its nmap job waits for the batch that covers the device's address
+	waitClosed(t, check, "the person's check") // then runs beside the pass
+	e.setBase(local(9, 12, 11))                // past the gap between two sweeps, within the person's hour
 	_, err = e.svc.StartManual(e.ctx(), "ann@example.com", nil, record)
 	if !errors.Is(err, sa.ErrSlotBusy) {
-		t.Fatalf("Scan the LAN now again while the pass gave way: %v, want busy", err)
+		t.Fatalf("Scan the LAN now again while the pass runs: %v, want busy", err)
 	}
 	mu.Lock()
 	n := consents
@@ -128,7 +82,7 @@ func TestQueueScanTheLANNowAgainWhileThePassGaveWay(t *testing.T) {
 	if n != 2 {
 		t.Fatalf("%d consents recorded, want 2 (the sweep and the check)", n)
 	}
-	if r, _ := e.svc.Runs().Read(e.ctx(), m.ID); r.Status != run.Waiting {
+	if r, _ := e.svc.Runs().Read(e.ctx(), m.ID); r.Status.Ended() || r.Status == run.Waiting {
 		t.Fatalf("the pass after the second press: %+v", r)
 	}
 	if n := e.count(`SELECT count(*) FROM core_run_log WHERE text LIKE 'Resumed by%'`); n != 0 {

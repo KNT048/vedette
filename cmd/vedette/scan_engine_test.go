@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -203,7 +204,7 @@ func startS5(t *testing.T, body string, corePack func([]byte) []byte) *s5Env {
 		t.Fatal(err)
 	}
 	svc, err := scan.NewService(scan.Config{DB: db, Audit: audit.New(nil), Inventory: inv, Findings: fs, Log: log, Pack: ix, Runs: runs,
-		Engine: orderEngine{Engine: scanEngine{d}, t: t, db: db, inv: inv}})
+		Engine: orderEngine{Engine: scanEngine{ready: d, run: d.RunNuclei}, t: t, db: db, inv: inv}}) // the wire; the queue is sensor-active's
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -245,7 +246,7 @@ func (e *s5Env) scanToEnd(t *testing.T) scan.RunView {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got.Status != "running" && got.Status != "stopping" {
+		if got.Status != "queued" && got.Status != "running" && got.Status != "stopping" {
 			return got
 		}
 		if time.Now().After(deadline) {
@@ -295,5 +296,20 @@ func TestScanEngineAnotherPackStopsTheRun(t *testing.T) {
 	}
 	if len(e.fs.confirmed) != 0 {
 		t.Fatalf("confirmed: %v", e.fs.confirmed)
+	}
+}
+
+// A nuclei job sensor-active stopped stops the whole vulnerability check only when the module was turned off (no job runs now);
+// stopped on its own, only that device has no result and the run goes on.
+func TestScanEngineStoppedJobStopsTheRunOnlyWhenTheModuleIsOff(t *testing.T) {
+	t.Parallel()
+	stopped := func(context.Context, sensoractive.NucleiRequest) (nucleiout.Outcome, error) {
+		return nucleiout.Outcome{}, sensoractive.ErrStopped
+	}
+	for off, want := range map[bool]error{true: scan.ErrEngineDown, false: scan.ErrJobStopped} {
+		e := scanEngine{run: stopped, off: func() bool { return off }}
+		if _, err := e.Run(t.Context(), scan.Job{}); !errors.Is(err, want) {
+			t.Errorf("module off %v: err = %v, want %v", off, err, want)
+		}
 	}
 }

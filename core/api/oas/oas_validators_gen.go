@@ -87972,8 +87972,6 @@ func (s InventoryGetInventorySnmpDevicesIDOKBlockedReason) Validate() error {
 		return nil
 	case "unavailable":
 		return nil
-	case "busy":
-		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -88018,8 +88016,6 @@ func (s InventoryGetInventorySnmpDevicesIDOKLastReason) Validate() error {
 	case "secret_lost":
 		return nil
 	case "unavailable":
-		return nil
-	case "busy":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -88266,8 +88262,6 @@ func (s InventoryGetInventorySnmpOKDevicesItemBlockedReason) Validate() error {
 	case "secret_lost":
 		return nil
 	case "unavailable":
-		return nil
-	case "busy":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -91571,8 +91565,6 @@ func (s InventoryPostInventorySnmpDevicesIDCheckOKReason) Validate() error {
 		return nil
 	case "unavailable":
 		return nil
-	case "busy":
-		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -91793,8 +91785,6 @@ func (s InventoryPostInventorySnmpDevicesIDCheckOKSnmpBlockedReason) Validate() 
 		return nil
 	case "unavailable":
 		return nil
-	case "busy":
-		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -91839,8 +91829,6 @@ func (s InventoryPostInventorySnmpDevicesIDCheckOKSnmpLastReason) Validate() err
 	case "secret_lost":
 		return nil
 	case "unavailable":
-		return nil
-	case "busy":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -93109,8 +93097,6 @@ func (s InventoryPutInventorySnmpDevicesIDOKBlockedReason) Validate() error {
 		return nil
 	case "unavailable":
 		return nil
-	case "busy":
-		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -93155,8 +93141,6 @@ func (s InventoryPutInventorySnmpDevicesIDOKLastReason) Validate() error {
 	case "secret_lost":
 		return nil
 	case "unavailable":
-		return nil
-	case "busy":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -135503,6 +135487,8 @@ func (s ScanGetScansRunsOKItemsItemResultsItemResult) Validate() error {
 
 func (s ScanGetScansRunsOKItemsItemStatus) Validate() error {
 	switch s {
+	case "queued":
+		return nil
 	case "running":
 		return nil
 	case "stopping":
@@ -136578,6 +136564,8 @@ func (s ScanPostScansRunsCreatedResultsItemResult) Validate() error {
 
 func (s ScanPostScansRunsCreatedStatus) Validate() error {
 	switch s {
+	case "queued":
+		return nil
 	case "running":
 		return nil
 	case "stopping":
@@ -137106,6 +137094,8 @@ func (s ScanPostScansRunsIDStopOKResultsItemResult) Validate() error {
 
 func (s ScanPostScansRunsIDStopOKStatus) Validate() error {
 	switch s {
+	case "queued":
+		return nil
 	case "running":
 		return nil
 	case "stopping":
@@ -137663,6 +137653,178 @@ func (s *ScanPutScansConfigReqWindow) Validate() error {
 	return nil
 }
 
+func (s *ScanningGetRunsEnginesOK) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if s.Items == nil {
+			return errors.New("nil is invalid value")
+		}
+		var failures []validate.FieldError
+		for i, elem := range s.Items {
+			if err := func() error {
+				if err := elem.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				failures = append(failures, validate.FieldError{
+					Name:  fmt.Sprintf("[%d]", i),
+					Error: err,
+				})
+			}
+		}
+		if len(failures) > 0 {
+			return &validate.Error{Fields: failures}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "items",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s *ScanningGetRunsEnginesOKItemsItem) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := (validate.String{
+			MinLength:     0,
+			MinLengthSet:  false,
+			MaxLength:     0,
+			MaxLengthSet:  false,
+			Email:         false,
+			Hostname:      false,
+			Regex:         regexMap["^[a-z0-9_]{1,40}$"],
+			MinNumeric:    0,
+			MinNumericSet: false,
+			MaxNumeric:    0,
+			MaxNumericSet: false,
+		}).Validate(string(s.Lane)); err != nil {
+			return errors.Wrap(err, "string")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "lane",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := s.Queued.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "queued",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if s.Running == nil {
+			return errors.New("nil is invalid value")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "running",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s *ScanningGetRunsEnginesOKItemsItemQueued) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := (validate.Int{
+			MinSet:        true,
+			Min:           0,
+			MaxSet:        true,
+			Max:           9007199254740991,
+			MinExclusive:  false,
+			MaxExclusive:  false,
+			MultipleOfSet: false,
+			MultipleOf:    0,
+			Pattern:       nil,
+		}).Validate(int64(s.Background)); err != nil {
+			return errors.Wrap(err, "int")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "background",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := (validate.Int{
+			MinSet:        true,
+			Min:           0,
+			MaxSet:        true,
+			Max:           9007199254740991,
+			MinExclusive:  false,
+			MaxExclusive:  false,
+			MultipleOfSet: false,
+			MultipleOf:    0,
+			Pattern:       nil,
+		}).Validate(int64(s.Person)); err != nil {
+			return errors.Wrap(err, "int")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "person",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := (validate.Int{
+			MinSet:        true,
+			Min:           0,
+			MaxSet:        true,
+			Max:           9007199254740991,
+			MinExclusive:  false,
+			MaxExclusive:  false,
+			MultipleOfSet: false,
+			MultipleOf:    0,
+			Pattern:       nil,
+		}).Validate(int64(s.Scheduled)); err != nil {
+			return errors.Wrap(err, "int")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "scheduled",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
 func (s *ScanningGetRunsIDOK) Validate() error {
 	if s == nil {
 		return validate.ErrNilPointer
@@ -137858,6 +138020,27 @@ func (s *ScanningGetRunsIDOK) Validate() error {
 		})
 	}
 	if err := func() error {
+		if err := (validate.Int{
+			MinSet:        true,
+			Min:           0,
+			MaxSet:        true,
+			Max:           2,
+			MinExclusive:  false,
+			MaxExclusive:  false,
+			MultipleOfSet: false,
+			MultipleOf:    0,
+			Pattern:       nil,
+		}).Validate(int64(s.Priority)); err != nil {
+			return errors.Wrap(err, "int")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "priority",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if err := s.Status.Validate(); err != nil {
 			return err
 		}
@@ -137893,6 +138076,27 @@ func (s *ScanningGetRunsIDOK) Validate() error {
 	}(); err != nil {
 		failures = append(failures, validate.FieldError{
 			Name:  "steps",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := (validate.Int{
+			MinSet:        true,
+			Min:           0,
+			MaxSet:        true,
+			Max:           9007199254740991,
+			MinExclusive:  false,
+			MaxExclusive:  false,
+			MultipleOfSet: false,
+			MultipleOf:    0,
+			Pattern:       nil,
+		}).Validate(int64(s.StepsNotRun)); err != nil {
+			return errors.Wrap(err, "int")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "steps_not_run",
 			Error: err,
 		})
 	}
@@ -138026,6 +138230,27 @@ func (s *ScanningGetRunsIDOKChildrenItem) Validate() error {
 		})
 	}
 	if err := func() error {
+		if err := (validate.Int{
+			MinSet:        true,
+			Min:           0,
+			MaxSet:        true,
+			Max:           2,
+			MinExclusive:  false,
+			MaxExclusive:  false,
+			MultipleOfSet: false,
+			MultipleOf:    0,
+			Pattern:       nil,
+		}).Validate(int64(s.Priority)); err != nil {
+			return errors.Wrap(err, "int")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "priority",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if err := s.Status.Validate(); err != nil {
 			return err
 		}
@@ -138033,6 +138258,27 @@ func (s *ScanningGetRunsIDOKChildrenItem) Validate() error {
 	}(); err != nil {
 		failures = append(failures, validate.FieldError{
 			Name:  "status",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := (validate.Int{
+			MinSet:        true,
+			Min:           0,
+			MaxSet:        true,
+			Max:           9007199254740991,
+			MinExclusive:  false,
+			MaxExclusive:  false,
+			MultipleOfSet: false,
+			MultipleOf:    0,
+			Pattern:       nil,
+		}).Validate(int64(s.StepsNotRun)); err != nil {
+			return errors.Wrap(err, "int")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "steps_not_run",
 			Error: err,
 		})
 	}
@@ -138308,6 +138554,24 @@ func (s *ScanningGetRunsIDOKStepsItem) Validate() error {
 
 	var failures []validate.FieldError
 	if err := func() error {
+		if value, ok := s.Cause.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "cause",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if err := (validate.Int{
 			MinSet:        true,
 			Min:           0,
@@ -138385,6 +138649,25 @@ func (s *ScanningGetRunsIDOKStepsItem) Validate() error {
 		return &validate.Error{Fields: failures}
 	}
 	return nil
+}
+
+func (s ScanningGetRunsIDOKStepsItemCause) Validate() error {
+	switch s {
+	case "not_needed":
+		return nil
+	case "no_time":
+		return nil
+	case "engine_unavailable":
+		return nil
+	case "waited_too_long":
+		return nil
+	case "upstream_not_run":
+		return nil
+	case "not_reached":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
 }
 
 func (s ScanningGetRunsIDOKStepsItemStatus) Validate() error {
@@ -138603,6 +138886,27 @@ func (s *ScanningGetRunsOKItemsItem) Validate() error {
 		})
 	}
 	if err := func() error {
+		if err := (validate.Int{
+			MinSet:        true,
+			Min:           0,
+			MaxSet:        true,
+			Max:           2,
+			MinExclusive:  false,
+			MaxExclusive:  false,
+			MultipleOfSet: false,
+			MultipleOf:    0,
+			Pattern:       nil,
+		}).Validate(int64(s.Priority)); err != nil {
+			return errors.Wrap(err, "int")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "priority",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if err := s.Status.Validate(); err != nil {
 			return err
 		}
@@ -138610,6 +138914,27 @@ func (s *ScanningGetRunsOKItemsItem) Validate() error {
 	}(); err != nil {
 		failures = append(failures, validate.FieldError{
 			Name:  "status",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := (validate.Int{
+			MinSet:        true,
+			Min:           0,
+			MaxSet:        true,
+			Max:           9007199254740991,
+			MinExclusive:  false,
+			MaxExclusive:  false,
+			MultipleOfSet: false,
+			MultipleOf:    0,
+			Pattern:       nil,
+		}).Validate(int64(s.StepsNotRun)); err != nil {
+			return errors.Wrap(err, "int")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "steps_not_run",
 			Error: err,
 		})
 	}
@@ -141392,6 +141717,27 @@ func (s *ScanningPostRunsIDResumeOK) Validate() error {
 		})
 	}
 	if err := func() error {
+		if err := (validate.Int{
+			MinSet:        true,
+			Min:           0,
+			MaxSet:        true,
+			Max:           2,
+			MinExclusive:  false,
+			MaxExclusive:  false,
+			MultipleOfSet: false,
+			MultipleOf:    0,
+			Pattern:       nil,
+		}).Validate(int64(s.Priority)); err != nil {
+			return errors.Wrap(err, "int")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "priority",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if err := s.Status.Validate(); err != nil {
 			return err
 		}
@@ -141399,6 +141745,27 @@ func (s *ScanningPostRunsIDResumeOK) Validate() error {
 	}(); err != nil {
 		failures = append(failures, validate.FieldError{
 			Name:  "status",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := (validate.Int{
+			MinSet:        true,
+			Min:           0,
+			MaxSet:        true,
+			Max:           9007199254740991,
+			MinExclusive:  false,
+			MaxExclusive:  false,
+			MultipleOfSet: false,
+			MultipleOf:    0,
+			Pattern:       nil,
+		}).Validate(int64(s.StepsNotRun)); err != nil {
+			return errors.Wrap(err, "int")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "steps_not_run",
 			Error: err,
 		})
 	}
@@ -141603,6 +141970,27 @@ func (s *ScanningPostRunsIDStopOK) Validate() error {
 		})
 	}
 	if err := func() error {
+		if err := (validate.Int{
+			MinSet:        true,
+			Min:           0,
+			MaxSet:        true,
+			Max:           2,
+			MinExclusive:  false,
+			MaxExclusive:  false,
+			MultipleOfSet: false,
+			MultipleOf:    0,
+			Pattern:       nil,
+		}).Validate(int64(s.Priority)); err != nil {
+			return errors.Wrap(err, "int")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "priority",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if err := s.Status.Validate(); err != nil {
 			return err
 		}
@@ -141610,6 +141998,27 @@ func (s *ScanningPostRunsIDStopOK) Validate() error {
 	}(); err != nil {
 		failures = append(failures, validate.FieldError{
 			Name:  "status",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := (validate.Int{
+			MinSet:        true,
+			Min:           0,
+			MaxSet:        true,
+			Max:           9007199254740991,
+			MinExclusive:  false,
+			MaxExclusive:  false,
+			MultipleOfSet: false,
+			MultipleOf:    0,
+			Pattern:       nil,
+		}).Validate(int64(s.StepsNotRun)); err != nil {
+			return errors.Wrap(err, "int")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "steps_not_run",
 			Error: err,
 		})
 	}

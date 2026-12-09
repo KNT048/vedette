@@ -275,7 +275,7 @@ func seedRun(ctx context.Context, tx *sql.Tx, id, st, at string, ids ...string) 
 		ended = at
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO core_run (id, module, kind, lane, title, trigger, requested_by, status, total, done, queued_at, started_at, ended_at, updated_at)
-VALUES (?1, 'scan', 'vuln_check', 'nuclei', 'Vulnerability check', 'manual', 'x', ?2, ?3, 0, ?4, ?4, ?5, ?4)`, id, st, len(ids), at, ended); err != nil {
+VALUES (?1, 'scan', 'vuln_check', 'scan', 'Vulnerability check', 'manual', 'x', ?2, ?3, 0, ?4, ?4, ?5, ?4)`, id, st, len(ids), at, ended); err != nil {
 		return err
 	}
 	for i, d := range ids {

@@ -30,3 +30,10 @@ export type RunStatusCode = (typeof RUN_STATUSES)[number]
 /** A step's state (core/run StepStatuses): the run states, and skipped for a step that did not run (its note says why). */
 export const STEP_STATUSES = [...RUN_STATUSES, 'skipped'] as const
 export type StepStatusCode = (typeof STEP_STATUSES)[number]
+
+/** Why a step did not run, or not to its end (core/run Causes). not_needed: nothing for it to do (the run can still be done); the
+ *  others are work that should have run, so the run ends partly done: no_time (the run's time ran out), engine_unavailable (its engine
+ *  could not run it), waited_too_long (it waited 4 hours in its engine's queue), upstream_not_run (a step it needs did not run),
+ *  not_reached (the run ended before it). */
+export const STEP_CAUSES = ['not_needed', 'no_time', 'engine_unavailable', 'waited_too_long', 'upstream_not_run', 'not_reached'] as const
+export type StepCauseCode = (typeof STEP_CAUSES)[number]

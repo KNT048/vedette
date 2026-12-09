@@ -10,7 +10,7 @@ import (
 
 // The template step of a Full scan.
 
-// deadlineTemplates records the time left before the step's bound when it is called.
+// deadlineTemplates records the step's bound it is given (counted from when nuclei is granted to the call).
 type deadlineTemplates struct {
 	*fakeTemplates
 	left time.Duration
@@ -18,9 +18,7 @@ type deadlineTemplates struct {
 }
 
 func (d *deadlineTemplates) ScanTemplates(ctx context.Context, t ScanTarget, ip netip.Addr, jobs []TemplateJob) (TemplateScan, error) {
-	if dl, ok := ctx.Deadline(); ok {
-		d.left = time.Until(dl)
-	}
+	d.left, _ = StepBound(ctx)
 	d.mode = t.Mode
 	return d.fakeTemplates.ScanTemplates(ctx, t, ip, jobs)
 }

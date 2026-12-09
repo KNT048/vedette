@@ -58,7 +58,7 @@ func (x *Exec) AddStep(ctx context.Context, name string, total int) (int, error)
 // StartStep marks a step running.
 func (x *Exec) StartStep(ctx context.Context, seq int) error {
 	return x.write(ctx, func(tx *sql.Tx, now string) error {
-		return x.updateStep(ctx, tx, seq, `UPDATE core_run_step SET status = ?, started_at = COALESCE(started_at, ?), ended_at = NULL
+		return x.updateStep(ctx, tx, seq, `UPDATE core_run_step SET status = ?, started_at = COALESCE(started_at, ?), ended_at = NULL, cause = NULL
 			WHERE run_id = ? AND seq = ?`, string(Running), now, x.id, seq)
 	})
 }
@@ -83,18 +83,40 @@ func (x *Exec) EndStep(ctx context.Context, seq int, st Status, note string) err
 		return fmt.Errorf("%w: a step ends done, partial, failed or stopped, not %q", ErrInvalid, st)
 	}
 	return x.write(ctx, func(tx *sql.Tx, now string) error {
-		return x.updateStep(ctx, tx, seq, `UPDATE core_run_step SET status = ?, note = ?, ended_at = ? WHERE run_id = ? AND seq = ?`,
+		return x.updateStep(ctx, tx, seq, `UPDATE core_run_step SET status = ?, cause = NULL, note = ?, ended_at = ? WHERE run_id = ? AND seq = ?`,
 			string(st), nullable(note, 500), now, x.id, seq)
 	})
 }
 
-// SkipStep records that a step did not run, with why in note (an engine turned off, nothing for it to check, the run ended before
-// it). Its done is left as it is: a step skipped because there was nothing to do can be counted as done first (Progress), one the run
-// never reached is not.
+// SkipStep records that a step did not run because there was nothing for it to do (CauseNotNeeded), with why in note (an engine turned
+// off, nothing for it to check). Its done is left as it is: a step skipped because there was nothing to do can be counted as done first
+// (Progress). A step that should have run and could not is SkipStepFor's.
 func (x *Exec) SkipStep(ctx context.Context, seq int, note string) error {
+	return x.SkipStepFor(ctx, seq, CauseNotNeeded, note)
+}
+
+// SkipStepFor records that a step did not run, for cause c, with why in note ("The scan worker is not connected"). Every cause but
+// CauseNotNeeded makes the run partly done when its work returns done (finish). ErrInvalid for a cause that is not one of Causes.
+func (x *Exec) SkipStepFor(ctx context.Context, seq int, c Cause, note string) error {
+	if !c.Valid() {
+		return fmt.Errorf("%w: step cause %q", ErrInvalid, c)
+	}
 	return x.write(ctx, func(tx *sql.Tx, now string) error {
-		return x.updateStep(ctx, tx, seq, `UPDATE core_run_step SET status = ?, note = ?, ended_at = ? WHERE run_id = ? AND seq = ?`,
-			string(Skipped), nullable(note, 500), now, x.id, seq)
+		return x.updateStep(ctx, tx, seq, `UPDATE core_run_step SET status = ?, cause = ?, note = ?, ended_at = ? WHERE run_id = ? AND seq = ?`,
+			string(Skipped), string(c), nullable(note, 500), now, x.id, seq)
+	})
+}
+
+// EndStepFor records that a step ended (Partial, Failed or Stopped) without doing all its work, for cause c, with why in note (the
+// time ran out: CauseNoTime). Like SkipStepFor, a cause other than CauseNotNeeded makes the run partly done when its work returns done.
+// ErrInvalid for a state that is not an end other than Done, or a cause that is not one of Causes.
+func (x *Exec) EndStepFor(ctx context.Context, seq int, st Status, c Cause, note string) error {
+	if !st.Ended() || st == Done || !c.Valid() {
+		return fmt.Errorf("%w: a step ends partial, failed or stopped with a known cause, not %q for %q", ErrInvalid, st, c)
+	}
+	return x.write(ctx, func(tx *sql.Tx, now string) error {
+		return x.updateStep(ctx, tx, seq, `UPDATE core_run_step SET status = ?, cause = ?, note = ?, ended_at = ? WHERE run_id = ? AND seq = ?`,
+			string(st), string(c), nullable(note, 500), now, x.id, seq)
 	})
 }
 

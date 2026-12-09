@@ -173,7 +173,8 @@ var guardPackages = []string{
 	"modules/scan/nucleiargv",      // leaf-package checks read the packages they must not import from
 	"modules/scan/nucleiout",
 	"modules/scan/pack",
-	"scripts/ci", // the classifier's own guards
+	"modules/sensor-active", // no give-up timer or busy answer comes back in the engine packages
+	"scripts/ci",            // the classifier's own guards
 	"scripts/release",
 }
 

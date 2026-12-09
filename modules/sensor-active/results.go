@@ -440,7 +440,7 @@ func servicesOf(h host) []observe.Service {
 
 // Why a device scan recorded no software with a version (Identification.Why), in nmap's terms. Without it the vulnerability
 // scan has nothing to compare with the KEV list. IdentifyDevice also passes the inventory's refusal reasons (box, declared_by_hand,
-// no_ip, out_of_scope, scope_not_confirmed, regular_scan_never, scanning_off) and its own WhyBusy and WhyUnavailable.
+// no_ip, out_of_scope, scope_not_confirmed, regular_scan_never, scanning_off) and its own WhyUnavailable.
 const (
 	WhyHostDown    = "host_down"     // no answer at all: off, asleep, gone, or a firewall drops even the ARP/ping
 	WhyNoOpenPorts = "no_open_ports" // answered, but every port tried was closed
@@ -454,7 +454,6 @@ const (
 	WhyOSNoPatch   = "os_no_patch_level" // the device named its Windows release (NTLM), not its monthly update level
 	WhyGentleOnly  = "gentle_only"       // fragile: only the gentle scan ran (no -sV, no -O), which never records software
 	WhyTimedOut    = "timed_out"         // nmap's host timeout ended the scan before it printed ports
-	WhyBusy        = "busy"              // discovery, or an exposure scan of the public IP (up to an hour when deep), was running nmap; one nmap at a time, so nothing ran
 	WhyUnavailable = "unavailable"       // nmap is not available (the worker in the scan container)
 )
 

@@ -15,21 +15,24 @@ import (
 )
 
 // Every piece of work of the module is a run of core/run (DB-DESIGN core_run): the run is its record (the Runs tab, the run page,
-// every "Open the run"), its queue (the queued and waiting rows survive a restart) and its lane (one live run per lane, held by the
-// database). The nmap work shares the lane nmap, so a person's check that meets a sweep is a queued run that says what it waits for;
-// the SNMP reads have their own lane.
+// every "Open the run"), its queue (the queued and waiting rows survive a restart, in the order of their priority) and its lane. The
+// nmap work shares the lane nmap and the nuclei jobs the lane nuclei: each has slot 0 for any run and slot 1 for a person's run only
+// (queue.go), so a person's check starts beside background work and a background run never waits behind more than one other. The
+// SNMP reads have their own lane, one at a time. No engine job waits anywhere else: no lock of the module's own, no give-up timer.
 const (
 	// ModuleID is the module's id: the module of its runs.
 	ModuleID = "sensor-active"
 
-	RunSweep    = "lan_sweep"    // one pass over the confirmed ranges, across windows: a step per range, its done count the cursor
-	RunCheck    = "device_check" // the nmap check of one device: the window's queue, a person's check, Scan now's identification
-	RunSNMP     = "snmp_read"    // the window's SNMP round, or the read of one device a person asked for
-	RunAllPorts = "all_ports"    // the weekly scan of every port of one device
-	RunService  = "service_scan" // the nmap -sV of one public address for an exposure scan
+	RunSweep    = "lan_sweep"     // one pass over the confirmed ranges, across windows: a step per range, its done count the cursor
+	RunCheck    = "device_check"  // the nmap check of one device: the window's queue, a person's check, Scan now's identification
+	RunSNMP     = "snmp_read"     // the window's SNMP round, or the read of one device a person asked for
+	RunAllPorts = "all_ports"     // the weekly scan of every port of one device
+	RunService  = "service_scan"  // the nmap -sV of one public address for an exposure scan
+	RunTemplate = "template_scan" // one nuclei job: a vulnerability check's templates on its targets
 
-	laneNmap = "nmap"
-	laneSNMP = "snmp"
+	laneNmap   = "nmap"
+	laneNuclei = "nuclei"
+	laneSNMP   = "snmp"
 )
 
 // Words of the runs' units, for the line each run reads as (run.Kind.Unit).
@@ -48,6 +51,10 @@ type workFunc func(ctx context.Context, x *run.Exec) (run.Result, error)
 type pending struct {
 	values context.Context // the caller's context, for its values only (a progress sink, the deadline marks)
 	work   workFunc
+	// targets are what the work probes beyond its subject ("address:8.8.8.8"): the lane's admission keeps two jobs off one device
+	targets []string
+	// bound is how long the work's engine job may take (the caller's budget), counted from when it starts; 0: none
+	bound time.Duration
 }
 
 // outcome is how a run's work ended, for the caller that waits for it (await).
@@ -74,11 +81,17 @@ func (s *Service) registerKinds() error {
 		{Module: ModuleID, Name: RunAllPorts, Lane: laneNmap, Unit: unitDevices, Estimate: s.allPortsEstimate, Hold: s.allPortsHold,
 			GiveWay: s.allPortsGiveWay, Run: s.runOf(s.runAllPorts)},
 		{Module: ModuleID, Name: RunSNMP, Lane: laneSNMP, Unit: unitDevices, Run: s.runOf(s.runSNMP)},
-		{Module: ModuleID, Name: RunService, Lane: laneNmap, Run: s.runOf(nil)},
+		{Module: ModuleID, Name: RunService, Lane: laneNmap, Hold: s.boundHold, Run: s.runOf(nil)},
+		{Module: ModuleID, Name: RunTemplate, Lane: laneNuclei, Hold: s.boundHold, Run: s.runOf(nil)},
 	}
 	for _, k := range kinds {
 		k.Ended = s.runEnded
 		if err := s.runs.Register(k); err != nil {
+			return err
+		}
+	}
+	for _, lane := range []string{laneNmap, laneNuclei} { // the snmp lane keeps one slot: the scan worker runs one SNMP job
+		if err := s.runs.RegisterLane(lane, run.LaneSpec{PersonSlot: true, Admit: s.admit}); err != nil {
 			return err
 		}
 	}
@@ -93,10 +106,11 @@ func (s *Service) runOf(self workFunc) func(ctx context.Context, x *run.Exec) (r
 		s.mu.Lock()
 		p := s.pend[x.ID()]
 		delete(s.pend, x.ID())
+		delete(s.turns, x.ID()) // a check given its turn has it now
 		s.mu.Unlock()
-		work, values := self, context.Context(nil)
+		work, values, bound := self, context.Context(nil), time.Duration(0)
 		if p != nil {
-			work, values = p.work, p.values
+			work, values, bound = p.work, p.values, p.bound
 		}
 		if work == nil {
 			return run.Result{Status: run.Failed, Error: noteLost}, nil
@@ -116,7 +130,15 @@ func (s *Service) runOf(self workFunc) func(ctx context.Context, x *run.Exec) (r
 			ctx = progress.WithSink(ctx, s.runSink(x.ID()))
 			defer s.dropProgress(x.ID())
 		}
-		res, err = work(context.WithValue(ctx, execKey{}, x), x)
+		if bound > 0 { // the caller's budget starts now, when the engine is granted, never while the run waited in the queue
+			var cancel context.CancelFunc
+			ctx, cancel = context.WithTimeout(ctx, bound)
+			defer cancel()
+			s.setBoundEnd(x.ID(), s.clock().Add(bound))
+			defer s.setBoundEnd(x.ID(), time.Time{})
+		}
+		Granted(ctx) // its caller's grant note (WithGrantNote): the engine is the run's from now
+		res, err = work(context.WithValue(s.withSlotOf(ctx, x.ID()), execKey{}, x), x)
 		if ctx.Err() != nil && err == nil && (res.Status == "" || res.Status == run.Done) {
 			// stopped while it worked: what it read cannot be told from a run cut short, so it ends stopped, never done
 			res = run.Result{Status: run.Partial, Error: "stopped"}
@@ -145,6 +167,7 @@ func (s *Service) stopForModuleOff(ctx context.Context, id string) {
 func (s *Service) runEnded(ctx context.Context, id string) {
 	ctx, cancel := context.WithTimeout(ctx, workerReportedFor) // the box's Close waits for it, like the worker's report
 	defer cancel()
+	s.setTurn(id, false) // a check given its turn that ended or waits again before it started has no turn left
 	if st, err := s.inv.Settings(ctx); err == nil && st.allowed() == nil && s.available(ctx) == nil {
 		s.resumePersonsChecks(ctx)
 		s.resumePersonsPass(ctx)
@@ -152,17 +175,18 @@ func (s *Service) runEnded(ctx context.Context, id string) {
 	s.resumeYielded(ctx, id)
 }
 
-// resumeYielded queues again the pass that gave way to other work in the nmap lane (sweepMayGoOn), once the run that ends now was the
-// last one waiting for the lane and the pass may go on now: in the window, or within the hour of a person's sweep or of a new box's
+// resumeYielded queues again the pass that gave way to work that outranks it in the nmap lane (sweepMayGoOn), once no run that
+// outranks it is left queued and the pass may go on now: in the window, or within the hour of a person's sweep or of a new box's
 // first pass. Outside them the pass keeps waiting for the window (the window's driver resumes it then). It is every kind's Ended, so it
-// reads the state the ending run recorded; the pass's own recorded wait counts too (the work it gave way to may have ended first).
+// reads the state the ending run recorded; the pass's own recorded wait counts too (the work it gave way to may have started first).
+// Queued again, the pass takes its place by priority: whatever still outranks it starts first.
 func (s *Service) resumeYielded(ctx context.Context, ending string) {
 	sw, err := s.liveRun(ctx, RunSweep)
 	if err != nil || sw == nil || sw.Status != run.Waiting || !s.isYielded(sw.ID) {
 		return
 	}
-	if other, _, err := s.laneBusy(ctx, ending); err != nil || other != "" {
-		return // more work waits for the lane: the last of it resumes the pass
+	if other, err := s.ahead(ctx, sw.Priority, ending); err != nil || other != "" {
+		return // more work that outranks it waits for the lane: the end of the last of it resumes the pass
 	}
 	if s.sweepWait(withManualUntil(ctx, s.sweepUntil(ctx, *sw))).Status == run.Waiting {
 		return
@@ -188,10 +212,15 @@ func (s *Service) tell(id string, o outcome) {
 // submit queues a run (or creates it waiting, spec.WaitingFor) with its work, in one transaction with inTx (nil: none). work nil:
 // the kind's own work runs it.
 func (s *Service) submit(ctx context.Context, spec run.Spec, work workFunc, inTx func(tx *sql.Tx, id string) error) (string, error) {
+	return s.submitFor(ctx, spec, &pending{work: work}, inTx)
+}
+
+// submitFor is submit with the work p (nil, or p.work nil: the kind's own work), its targets and its bound.
+func (s *Service) submitFor(ctx context.Context, spec run.Spec, p *pending, inTx func(tx *sql.Tx, id string) error) (string, error) {
 	var id string
 	err := s.db.Write(ctx, func(tx *sql.Tx) error {
 		var err error
-		id, err = s.submitTx(ctx, tx, spec, work, inTx)
+		id, err = s.submitTx(ctx, tx, spec, p, inTx)
 		return err
 	})
 	if err != nil {
@@ -206,8 +235,8 @@ func (s *Service) submit(ctx context.Context, spec run.Spec, work workFunc, inTx
 	return id, nil
 }
 
-// submitTx is submit inside the caller's transaction: the schedule of the sweep queues its run in its own.
-func (s *Service) submitTx(ctx context.Context, tx *sql.Tx, spec run.Spec, work workFunc, inTx func(tx *sql.Tx, id string) error) (string, error) {
+// submitTx is submitFor inside the caller's transaction: the schedule of the sweep queues its run in its own.
+func (s *Service) submitTx(ctx context.Context, tx *sql.Tx, spec run.Spec, p *pending, inTx func(tx *sql.Tx, id string) error) (string, error) {
 	spec.Module = ModuleID
 	if spec.RequestedBy == "" {
 		spec.RequestedBy = run.System
@@ -227,22 +256,21 @@ func (s *Service) submitTx(ctx context.Context, tx *sql.Tx, spec run.Spec, work 
 			return id, err
 		}
 	}
-	if work != nil { // before the commit: the dispatcher cannot start the run before it, and then finds its work and its caller
+	if p != nil && p.work != nil { // before the commit: the dispatcher cannot start the run before it, and then finds its work and its caller
 		s.mu.Lock()
-		s.pend[id] = &pending{values: store.Detach(ctx), work: work}
+		s.pend[id] = &pending{values: store.Detach(ctx), work: p.work, targets: p.targets, bound: p.bound}
 		s.mu.Unlock()
 		s.expect(id)
 	}
 	return id, nil
 }
 
-// errNotStarted says a run a caller waited for did not start within its time: it was stopped while still queued.
-var errNotStarted = errors.New("sensoractive: the run did not start in time")
-
 // await waits until run id has ended or waits for something (or ctx ends) and returns it as stored then, with how its work
-// ended when this process ran it. startWithin > 0 stops it, with the reason busyReason, when it is still queued after that long
-// (errNotStarted). stopOnCancel stops it when ctx ends first (a caller that gives up); the window's driver leaves it to run.
-func (s *Service) await(ctx context.Context, id string, startWithin time.Duration, busyReason string, stopOnCancel bool) (r run.Run, got *outcome, err error) {
+// ended when this process ran it. A queued run waits for its turn as long as it takes: no timer gives up on it (its lane's safety
+// net, run.QueueLimit, fails a step of a live run that waited 4 hours). onWait, when set, is told the run's line while it is queued
+// (its place in line, or why its lane keeps it), each time it changes. stopOnCancel stops it when ctx ends first (a caller that
+// gives up); the window's driver leaves it to run.
+func (s *Service) await(ctx context.Context, id string, onWait func(line string), stopOnCancel bool) (r run.Run, got *outcome, err error) {
 	ch := s.expect(id)
 	defer func() {
 		s.mu.Lock()
@@ -252,22 +280,28 @@ func (s *Service) await(ctx context.Context, id string, startWithin time.Duratio
 		}
 		s.mu.Unlock()
 	}()
-	var give <-chan time.Time
-	if startWithin > 0 {
-		t := time.NewTimer(startWithin)
-		defer t.Stop()
-		give = t.C
-	}
 	poll := time.NewTicker(250 * time.Millisecond) // a run stopped while queued never runs: only its row says so
 	defer poll.Stop()
 	bg := store.Detach(ctx)
+	told := ""
 	for {
 		r, err = s.runs.Read(bg, id)
 		if err != nil {
 			return r, got, err
 		}
 		if r.Status.Ended() || r.Status == run.Waiting {
+			if got == nil { // the work hands its end over before core records it: an end read first still has it waiting here
+				select {
+				case o := <-ch:
+					got = &o
+				default:
+				}
+			}
 			return r, got, nil
+		}
+		if onWait != nil && r.Status == run.Queued && r.Summary != told {
+			told = r.Summary
+			onWait(told)
 		}
 		select {
 		case o := <-ch:
@@ -283,17 +317,6 @@ func (s *Service) await(ctx context.Context, id string, startWithin time.Duratio
 				}
 			}
 			return r, got, ctx.Err()
-		case <-give:
-			give = nil
-			if r.Status == run.Queued {
-				if err := s.runs.Stop(bg, id, run.System, busyReason); err != nil && !errors.Is(err, run.ErrEnded) {
-					return r, got, err
-				}
-				r, _ = s.runs.Read(bg, id)
-				if r.Status == run.Stopped {
-					return r, got, errNotStarted
-				}
-			}
 		case <-poll.C:
 		}
 	}
@@ -312,32 +335,52 @@ func (s *Service) expect(id string) chan outcome {
 	return ch
 }
 
-// doRun submits a run with its work and waits for it, as await does; the work's own error is returned when it ran.
-func (s *Service) doRun(ctx context.Context, spec run.Spec, work workFunc, startWithin time.Duration, busyReason string) error {
-	id, err := s.submit(ctx, spec, work, nil)
+// workOpts are how a caller's work runs in its lane (doRun, doWork).
+type workOpts struct {
+	// targets are what the work probes beyond the run's subject ("address:8.8.8.8"), for the lane's admission.
+	targets []string
+	// bound is how long the work may take once its engine is granted (it starts); 0: the caller's own deadline only.
+	bound time.Duration
+	// onWait is told the run's line while it is queued (await); nil: the caller's queue note (WithQueueNote), if it set one.
+	onWait func(line string)
+}
+
+// doRun submits a run with its work and waits for it, as await does; the work's own error is returned when it ran. A run that
+// never ran because its lane's safety net failed it is ErrWaitedTooLong.
+func (s *Service) doRun(ctx context.Context, spec run.Spec, work workFunc, o workOpts) error {
+	id, err := s.submitFor(ctx, spec, &pending{work: work, targets: o.targets, bound: o.bound}, nil)
 	if err != nil {
 		return err
 	}
-	_, got, err := s.await(ctx, id, startWithin, busyReason, true)
+	onWait := o.onWait
+	if onWait == nil {
+		onWait = queueNoteOf(ctx)
+	}
+	r, got, err := s.await(ctx, id, onWait, true)
 	if err != nil {
 		return err
 	}
 	if got != nil && got.err != nil {
 		return got.err
 	}
+	if got == nil && r.Status == run.Failed {
+		return ErrWaitedTooLong
+	}
 	return nil
 }
 
-// doWork runs fn as the work of a run made from spec and waits for it, as doRun does, and returns fn's own error (nil when it did
-// not run: errNotStarted, or the run's error). result maps fn's error to how the run ends.
+// doWork runs fn as the work of a run made from spec and waits for it, as doRun does, and returns fn's own error (when it did not
+// run: ErrStopped, ErrWaitedTooLong, or the run's error). result maps fn's error to how the run ends.
 func (s *Service) doWork(ctx context.Context, spec run.Spec, fn func(ctx context.Context) error, result func(ctx context.Context, err error) run.Result,
-	startWithin time.Duration, busyReason string) error {
+	o workOpts) error {
 	got := make(chan error, 1)
-	err := s.doRun(ctx, spec, func(ctx context.Context, _ *run.Exec) (run.Result, error) {
+	err := s.doRun(ctx, spec, func(ctx context.Context, x *run.Exec) (run.Result, error) {
 		err := fn(ctx)
 		got <- err
-		return result(ctx, err), nil
-	}, startWithin, busyReason)
+		r := result(ctx, err)
+		s.endPlannedSteps(ctx, x, r) // the steps it was planned with end with it (core/run never counts an open step done)
+		return r, nil
+	}, o)
 	select {
 	case werr := <-got:
 		return werr
@@ -346,6 +389,31 @@ func (s *Service) doWork(ctx context.Context, spec run.Spec, fn func(ctx context
 			err = ErrStopped // stopped before it ran
 		}
 		return err
+	}
+}
+
+// endPlannedSteps records the steps of a run whose work ended with res that are still open as ending the same way: done, partly
+// done or failed with the run's error as their note, their units as the work counted them (an SNMP round counts the devices that
+// answered). A run that waits keeps them open: it goes on.
+func (s *Service) endPlannedSteps(ctx context.Context, x *run.Exec, res run.Result) {
+	st, note := res.Status, res.Error
+	switch st {
+	case "", run.Done:
+		st, note = run.Done, ""
+	case run.Partial, run.Failed:
+	default:
+		return
+	}
+	d, err := x.Run(store.Detach(ctx)) // a stopped run's steps end too
+	if err != nil {
+		s.runWrite(ctx, "read the steps", err)
+		return
+	}
+	for _, step := range d.Steps {
+		if step.Status.Ended() || step.Status == run.Skipped {
+			continue
+		}
+		s.stepEnd(ctx, x, step.Seq, st, note)
 	}
 }
 
@@ -365,21 +433,6 @@ func (s *Service) liveRun(ctx context.Context, kind string) (*run.Run, error) {
 		return nil, err
 	}
 	return &r, nil
-}
-
-// laneBusy says another run than except is queued, running or stopping in the nmap lane: a sweep gives way to it between batches,
-// and the window's driver does not resume work while it waits.
-func (s *Service) laneBusy(ctx context.Context, except string) (string, string, error) {
-	var id, title string
-	err := s.db.Reader().QueryRowContext(ctx, `SELECT id, title FROM core_run WHERE lane = ? AND id <> ? AND status IN ('queued', 'running', 'stopping')
-		ORDER BY CASE status WHEN 'queued' THEN 1 ELSE 0 END, queued_at, rowid LIMIT 1`, laneNmap, except).Scan(&id, &title)
-	if errors.Is(err, sql.ErrNoRows) {
-		return "", "", nil
-	}
-	if err != nil {
-		return "", "", fmt.Errorf("sensoractive: read the runs: %w", err)
-	}
-	return id, title, nil
 }
 
 // windowWait is what a run of the window waits for while it is closed: "the scan window (opens 23 Nov 2026, 23:00)", in the

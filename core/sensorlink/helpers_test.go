@@ -206,6 +206,8 @@ type fakeBackend struct {
 	running func(id string) bool
 	// meta receives the mirror-port metadata; nil accepts it.
 	meta func(ctx context.Context, r *sensorlink.MetadataRequest) error
+	// beat receives the heartbeats of the active role; nil accepts them.
+	beat func(hb *sensorlink.ActiveHeartbeat)
 }
 
 func (b *fakeBackend) JobRunning(id string) bool {
@@ -249,8 +251,11 @@ func (b *fakeBackend) PassiveHeartbeat(context.Context, *sensorlink.PassiveHeart
 	b.called("heartbeat.passive")
 	return instanceID, nil
 }
-func (b *fakeBackend) ActiveHeartbeat(context.Context, *sensorlink.ActiveHeartbeat) (string, error) {
+func (b *fakeBackend) ActiveHeartbeat(_ context.Context, hb *sensorlink.ActiveHeartbeat) (string, error) {
 	b.called("heartbeat.active")
+	if b.beat != nil {
+		b.beat(hb)
+	}
 	return instanceID, nil
 }
 func (b *fakeBackend) Jobs(ctx context.Context, wait time.Duration, running []string) (sensorlink.JobsReply, error) {

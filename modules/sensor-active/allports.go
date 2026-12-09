@@ -77,14 +77,17 @@ func allPortsPlan(dec Decision, st Settings) (rate int, why string) {
 }
 
 // allPortsRound runs the weekly scans that are due while the window has room for one (Tick, after the queue and SNMP), one device at
-// a time: the run lock is let go between devices, and no device starts while a Scan now identification or an exposure scan waits
-// for it. A run stopped (window, settings, a person's scan) leaves its device due: a later tick of the window, or the next window,
+// a time: no device starts while a run that outranks the weekly scan waits in the nmap lane, or while slot 0 of the lane is held
+// (the round never waits behind other work: it goes on at the next tick). A run stopped (window, settings, a person's scan) leaves its device due: a later tick of the window, or the next window,
 // tries again. A device that answers on every port counts as done for the week. A run that failed otherwise, or whose end could not
 // be recorded, is tried once more in the next window (held for the rest of this one), then waits for the next week (review r2 M1).
 func (s *Service) allPortsRound(ctx context.Context) error {
 	for ctx.Err() == nil {
-		if other, _, err := s.laneBusy(ctx, ""); err != nil || other != "" {
+		if other, err := s.ahead(ctx, run.Scheduled, ""); err != nil || other != "" {
 			return err // a person's check or a scan for exposure waits for the lane: it goes first, the round goes on at the next tick
+		}
+		if held, err := s.slotZeroHeld(ctx, laneNmap); err != nil || held {
+			return err // other work holds the lane: the round goes on at the next tick
 		}
 		st, err := s.permit(ctx)
 		if err != nil {
@@ -103,7 +106,7 @@ func (s *Service) allPortsRound(ctx context.Context) error {
 		err = s.doWork(ctx, run.Spec{Kind: RunAllPorts, Title: "Scan of every port of " + lbl, Trigger: run.Schedule,
 			Subject: &run.Subject{Kind: "device", ID: id, Label: lbl}, Steps: []run.StepPlan{{Name: lbl, Total: 1}}},
 			func(ctx context.Context) error { return s.scanDevice(ctx, id, "all_ports", true) },
-			func(ctx context.Context, err error) run.Result { return s.allPortsResult(ctx, id, err) }, 0, "")
+			func(ctx context.Context, err error) run.Result { return s.allPortsResult(ctx, id, err) }, workOpts{})
 		switch {
 		case err == nil:
 			err = s.markAllPorts(ctx, id, allPortsDone)

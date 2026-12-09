@@ -41,6 +41,7 @@
     "not_supported": "External targets are not scanned yet"
   },
   "runStatus": {
+    "queued": "Queued",
     "running": "Running",
     "stopping": "Stopping",
     "done": "Done",

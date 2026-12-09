@@ -1,0 +1,149 @@
+package run_test
+
+import (
+	"database/sql"
+	"os"
+	"testing"
+
+	"github.com/knt048/vedette/core/store"
+	"github.com/knt048/vedette/core/store/storetest"
+)
+
+// The migration that brings priorities, lane slots and step causes gives the runs a box already has what the new code reads: a
+// person's run goes first, a scheduled one next, a child run as its root; a live run holds slot 0; the vulnerability checks move to
+// a lane of their own; and no ended run keeps a step that waits for a turn, except a stopped run that a person can still resume.
+func TestMigrationBackfillsPriorityAndSettlesStaleSteps(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	db := storetest.New(t)
+	fsys := os.DirFS(coreMigrations)
+	if err := store.MigrateTo(ctx, db, "core", fsys, 2); err != nil {
+		t.Fatal(err)
+	}
+	const ts = "2026-03-02T10:00:00.000Z"
+	runs := []struct{ id, module, kind, lane, trigger, by, status, parent string }{
+		{"person", "exposure", "exposure_scan", "exposure", "manual", "ann@example.com", "running", ""},
+		{"child", "sensor-active", "service_scan", "nmap", "manual", "system", "queued", "person"},
+		{"grandchild", "sensor-active", "service_scan", "nmap_x", "event", "system", "queued", "child"},
+		{"boxmanual", "sensor-active", "lan_sweep", "nmap", "manual", "system", "queued", ""},
+		{"scheduled", "scan", "vuln_check", "nuclei", "schedule", "system", "stopping", ""},
+		{"event", "sensor-active", "device_check", "nmap", "event", "system", "running", ""},
+		{"done", "sensor-active", "device_check", "nmap", "event", "system", "done", ""},
+		{"failed", "sensor-active", "all_ports", "nmap", "event", "system", "failed", ""},
+		{"stopped", "sensor-active", "lan_sweep", "nmap", "manual", "ann@example.com", "stopped", ""},
+	}
+	type step struct {
+		run          string
+		seq          int
+		status       string
+		total, done  int
+		wantStatus   string
+		wantCause    *string
+		wantEndedSet bool
+	}
+	notReached := "not_reached"
+	steps := []step{
+		{"done", 1, "done", 1, 1, "done", nil, true},
+		{"done", 2, "queued", 3, 3, "done", nil, true},            // all its work was done: it is done
+		{"done", 3, "queued", 0, 0, "skipped", &notReached, true}, // nothing done: never reached
+		{"done", 4, "running", 2, 1, "skipped", &notReached, true},
+		{"done", 5, "waiting", 2, 0, "skipped", &notReached, true},
+		{"failed", 1, "queued", 1, 0, "skipped", &notReached, true},
+		{"failed", 2, "queued", 2, 2, "done", nil, true},
+		{"stopped", 1, "done", 1, 1, "done", nil, true},
+		{"stopped", 2, "queued", 1, 0, "queued", nil, false}, // a stopped run keeps its cursor: Resume still shows
+		{"event", 1, "queued", 1, 0, "queued", nil, false},   // a live run is left alone
+	}
+	err := db.Write(ctx, func(tx *sql.Tx) error {
+		for _, r := range runs {
+			var parent, ended any
+			if r.parent != "" {
+				parent = r.parent
+			}
+			if r.status == "done" || r.status == "failed" || r.status == "stopped" {
+				ended = ts
+			}
+			if _, err := tx.ExecContext(ctx, `INSERT INTO core_run (id, module, kind, lane, title, trigger, requested_by, parent_id, status,
+				queued_at, ended_at, updated_at) VALUES (?, ?, ?, ?, 'A run', ?, ?, ?, ?, ?, ?, ?)`,
+				r.id, r.module, r.kind, r.lane, r.trigger, r.by, parent, r.status, ts, ended, ts); err != nil {
+				return err
+			}
+		}
+		for _, s := range steps {
+			var ended any
+			if s.status == "done" {
+				ended = ts
+			}
+			if _, err := tx.ExecContext(ctx, `INSERT INTO core_run_step (run_id, seq, name, status, total, done, ended_at) VALUES (?, ?, 'A step', ?, ?, ?, ?)`,
+				s.run, s.seq, s.status, s.total, s.done, ended); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Migrate(ctx, db, "core", fsys); err != nil {
+		t.Fatal(err)
+	}
+
+	want := map[string]struct {
+		priority int
+		slot     *int
+		lane     string
+	}{
+		"person":     {0, ptr(0), "exposure"},
+		"child":      {0, nil, "nmap"},
+		"grandchild": {0, nil, "nmap_x"},
+		"boxmanual":  {2, nil, "nmap"},
+		"scheduled":  {1, ptr(0), "scan"},
+		"event":      {2, ptr(0), "nmap"},
+		"done":       {2, nil, "nmap"},
+		"failed":     {2, nil, "nmap"},
+		"stopped":    {0, nil, "nmap"},
+	}
+	for id, w := range want {
+		var priority int
+		var slot *int
+		var lane string
+		if err := db.Reader().QueryRowContext(ctx, `SELECT priority, slot, lane FROM core_run WHERE id = ?`, id).Scan(&priority, &slot, &lane); err != nil {
+			t.Fatalf("%s: %v", id, err)
+		}
+		if priority != w.priority || !samePtr(slot, w.slot) || lane != w.lane {
+			t.Errorf("%s: priority %d, slot %v, lane %s; want %d, %v, %s", id, priority, show(slot), lane, w.priority, show(w.slot), w.lane)
+		}
+	}
+	for _, s := range steps {
+		var status string
+		var cause, ended *string
+		if err := db.Reader().QueryRowContext(ctx, `SELECT status, cause, ended_at FROM core_run_step WHERE run_id = ? AND seq = ?`, s.run, s.seq).
+			Scan(&status, &cause, &ended); err != nil {
+			t.Fatal(err)
+		}
+		if status != s.wantStatus || !samePtr(cause, s.wantCause) || (ended != nil) != s.wantEndedSet {
+			t.Errorf("step %d of %s: %s, cause %v, ended %v; want %s, cause %v, ended %v", s.seq, s.run, status, show(cause), ended != nil,
+				s.wantStatus, show(s.wantCause), s.wantEndedSet)
+		}
+	}
+	// The database keeps one live run per slot of a lane, and a row that names no slot counts as slot 0 (a writer that predates slots).
+	err = db.Write(ctx, func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(ctx, `INSERT INTO core_run (id, module, kind, lane, title, trigger, requested_by, status, queued_at, updated_at)
+			VALUES ('second', 'sensor-active', 'lan_sweep', 'nmap', 'A run', 'manual', 'system', 'running', ?, ?)`, ts, ts)
+		return err
+	})
+	if !store.IsUniqueViolation(err) {
+		t.Errorf("a second live run without a slot in a lane whose slot 0 is held: %v, want a unique violation", err)
+	}
+}
+
+func ptr[T any](v T) *T { return &v }
+
+func samePtr[T comparable](a, b *T) bool { return (a == nil) == (b == nil) && (a == nil || *a == *b) }
+
+func show[T any](p *T) any {
+	if p == nil {
+		return "nil"
+	}
+	return *p
+}

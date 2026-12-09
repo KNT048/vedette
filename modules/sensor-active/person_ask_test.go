@@ -154,11 +154,12 @@ func TestAPassLeftWaitingForTheWorkerSaysItWaitsForTheWindow(t *testing.T) {
 	}
 }
 
-// A person's check queued behind another when Vedette restarts, and dispatched while the scan worker has not reported yet, waits for
-// it without having started: its Started time is when it really began, after the worker reported, not the restart.
+// A person's check queued behind two others (both slots of the lane) when Vedette restarts, and dispatched while the scan worker has
+// not reported yet, waits for it without having started: its Started time is when it really began, after the worker reported, not
+// the restart.
 func TestACheckThatOnlyWaitedForTheWorkerHasNotStarted(t *testing.T) {
 	t.Parallel()
-	e := newEnv(t, fakeOpts{}, outsideWindow)
+	e := newEnv(t, fakeOpts{}, outsideWindow, func(e *env) { e.inv.assets["a-third"] = netip.MustParseAddr("192.168.10.31") })
 	e.sweptBefore()
 	g := newGate()
 	e.withProber(g)
@@ -167,7 +168,11 @@ func TestACheckThatOnlyWaitedForTheWorkerHasNotStarted(t *testing.T) {
 		t.Fatal(err)
 	}
 	g.wait(t, 1)
-	second, err := e.svc.StartManual(e.ctx(), "ann@example.com", []string{"a-printer"}, nil)
+	if _, err := e.svc.StartManual(e.ctx(), "ann@example.com", []string{"a-printer"}, nil); err != nil {
+		t.Fatal(err)
+	}
+	g.wait(t, 2) // in the person slot
+	second, err := e.svc.StartManual(e.ctx(), "ann@example.com", []string{"a-third"}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

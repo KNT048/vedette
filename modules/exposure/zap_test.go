@@ -317,7 +317,7 @@ func TestContract_INV24_DomainNamesOnWebPortsOnly(t *testing.T) {
 	}
 }
 
-// INV-24: the seam's wording. No scanner: one "not set up" line. *Unavailable: its reason, one line for the scan. A report that cannot
+// INV-24: the seam's wording. No scanner: one "not set up" line. *NotNeeded or *NotRun: its reason, one line for the scan. A report that cannot
 // be read, a page ZAP did not see, and a failure each say so and keep the rest; none reads as "no alerts".
 func TestContract_INV24_SeamWording(t *testing.T) {
 	t.Parallel()
@@ -335,7 +335,7 @@ func TestContract_INV24_SeamWording(t *testing.T) {
 	if s := run(t, nil); !slices.Contains(notChecked(s), "Passive web scan (ZAP) is not set up on this box yet.") || slices.Contains(checkKinds(s), "web") {
 		t.Fatalf("not set up: %q", notChecked(s))
 	}
-	if s := run(t, &fakeWeb{err: &Unavailable{Reason: "the ZAP image is not pulled yet"}}); !has(s, "Passive web scan (ZAP) did not run: the ZAP image is not pulled yet") {
+	if s := run(t, &fakeWeb{err: &NotRun{Reason: "the ZAP image is not pulled yet"}}); !has(s, "Passive web scan (ZAP) did not run: the ZAP image is not pulled yet") {
 		t.Fatalf("unavailable: %q", notChecked(s))
 	}
 	if s := run(t, &fakeWeb{err: errors.New("podman: exit 1 secret-path")}); !has(s, "failed, so the page was not checked") || has(s, "secret-path") {
@@ -406,7 +406,7 @@ func TestContract_INV24_SampleURLsHaveNoQueryOrFragment(t *testing.T) {
 func TestContract_INV24_AnUnavailablePageKeepsTheEarlierOnes(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
-	w := &fakeWeb{report: cleanReport, errAt: map[int]error{1: &Unavailable{Reason: "busy"}}}
+	w := &fakeWeb{report: cleanReport, errAt: map[int]error{1: &NotRun{Reason: "busy"}}}
 	e.wire(w)
 	e.svc.cfg.Services = &fakeServices{scan: ServiceScan{Services: webServices()}}
 	s := e.scanIP(Content{})

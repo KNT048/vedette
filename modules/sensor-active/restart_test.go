@@ -52,8 +52,8 @@ func (g *gateProber) wait(t *testing.T, n int) {
 	}
 }
 
-// A restart while a person's check runs and the person's sweep waits for it: after the restart neither fails nor sticks while the scan
-// worker has not reported yet; both wait for it and go on when it reports.
+// A restart while a person's check runs beside the person's sweep (the check in the person slot): after the restart neither fails nor
+// sticks while the scan worker has not reported yet; both wait for it and go on when it reports.
 func TestRestartPersonsRunsWaitForTheWorkerAndGoOn(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t, fakeOpts{}, outsideWindow, func(e *env) {
@@ -72,8 +72,8 @@ func TestRestartPersonsRunsWaitForTheWorkerAndGoOn(t *testing.T) {
 		t.Fatal(err)
 	}
 	close(g.open)
-	g.wait(t, 2) // the sweep gave way after its batch; the check is in nmap
-	if r := waitRun(t, e, sw.ID, run.Waiting); r.Done != 64 {
+	g.wait(t, 3) // the check is in nmap beside the sweep, whose second batch is in nmap too
+	if r := runWhen(t, e, sw.ID, func(r run.Run) bool { return r.Done == 64 }); r.Status != run.Running {
 		t.Fatalf("the sweep before the restart: %+v", r)
 	}
 	w := &reportingWorker{}
@@ -120,9 +120,9 @@ func (w *reportsWhileRefused) Probe(context.Context, []string) (sa.Output, error
 	return sa.Output{}, sa.ErrWorkerUnavailable
 }
 
-// After a restart, a person's sweep that gave way to a check goes on from the check's end and meets the absent scan worker. The
-// worker's first report lands in the middle of that batch: the report's pass sees the sweep still running and leaves it. The
-// sweep's wait for the worker, recorded after that pass, is still woken: the check goes, then the sweep ends done.
+// After a restart, a person's sweep that ran beside a check goes on from its cursor and meets the absent scan worker. The worker's first
+// report lands in the middle of a batch: the report's pass sees the sweep still running and leaves it. The sweep's wait for the
+// worker, recorded after that pass, is still woken: the check and the sweep end done.
 func TestRestartAReportWhileThePassIsRefusedStillWakesIt(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t, fakeOpts{}, outsideWindow, func(e *env) {
@@ -141,8 +141,8 @@ func TestRestartAReportWhileThePassIsRefusedStillWakesIt(t *testing.T) {
 		t.Fatal(err)
 	}
 	close(g.open)
-	g.wait(t, 2) // the sweep gave way after its first batch; the check is in nmap
-	waitRun(t, e, sw.ID, run.Waiting)
+	g.wait(t, 3) // the check is in nmap beside the sweep's second batch
+	runWhen(t, e, sw.ID, func(r run.Run) bool { return r.Done == 64 })
 	w := &reportsWhileRefused{ready: make(chan struct{})}
 	e.withProber(w) // core restarts; the scan worker has not reported yet
 	w.svc.Store(e.svc)
@@ -264,7 +264,7 @@ func TestRestartEveryPersonsRunEndsTrue(t *testing.T) {
 			g.wait(t, 1)
 			return []string{m.ID}
 		}},
-		{"a check queued behind another", func(t *testing.T, e *env) []string {
+		{"two checks, the second in the person slot", func(t *testing.T, e *env) []string {
 			g := held(e)
 			a, err := e.svc.StartManual(e.ctx(), "ann@example.com", []string{"a-printer"}, nil)
 			if err != nil {
@@ -306,7 +306,7 @@ func TestRestartEveryPersonsRunEndsTrue(t *testing.T) {
 			waitRun(t, e, m.ID, run.Waiting)
 			return []string{m.ID}
 		}},
-		{"a sweep that gave way to a running check", func(t *testing.T, e *env) []string {
+		{"a sweep running beside a check", func(t *testing.T, e *env) []string {
 			g := held(e)
 			sw, err := e.svc.StartManual(e.ctx(), "ann@example.com", nil, nil)
 			if err != nil {
@@ -318,8 +318,8 @@ func TestRestartEveryPersonsRunEndsTrue(t *testing.T) {
 				t.Fatal(err)
 			}
 			close(g.open)
-			g.wait(t, 2)
-			waitRun(t, e, sw.ID, run.Waiting)
+			g.wait(t, 3)
+			runWhen(t, e, sw.ID, func(r run.Run) bool { return r.Done == 64 })
 			return []string{sw.ID, ck.ID}
 		}},
 	}

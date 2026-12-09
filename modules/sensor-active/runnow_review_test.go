@@ -143,13 +143,14 @@ func TestReview857_ASweepFollowsTheSettingsWhileItRuns(t *testing.T) {
 }
 
 // Each device of a person's check is its own run, checked again right before nmap: a device that moved out of the scope while the
-// others ran is refused by its own check and nothing is sent to it.
+// others ran is refused by its own check and nothing is sent to it. Two of the three run at once (both slots of the nmap lane); the
+// third waits for one of them.
 func TestReview857_ADeviceCheckHasAnHourAndRechecksEachDevice(t *testing.T) {
 	t.Parallel()
 	d := newDriven(t, func(e *env) { e.inv.assets["a-third"] = netip.MustParseAddr("192.168.10.31") })
-	d.onRun = func(n int, argv []string) {
-		if slices.Contains(targetsOf(argv), "192.168.10.20") && n == 1 {
-			d.inv.set(func(st *sa.Settings) { st.Exclusions = []string{"192.168.10.30"} }) // a-printer leaves the scope
+	d.onRun = func(n int, _ []string) {
+		if n == 1 {
+			d.inv.set(func(st *sa.Settings) { st.Exclusions = []string{"192.168.10.31"} }) // a-third leaves the scope
 		}
 	}
 	if _, err := d.svc.StartManual(d.ctx(), "admin@example.com", []string{"a-web", "a-printer", "a-third"}, nil); err != nil {
@@ -157,8 +158,8 @@ func TestReview857_ADeviceCheckHasAnHourAndRechecksEachDevice(t *testing.T) {
 	}
 	waitManual(t, d.env)
 	c := d.calls()
-	if !probed(c, "192.168.10.20") || probed(c, "192.168.10.30") || !probed(c, "192.168.10.31") {
-		t.Fatalf("commands %q: want .20 and .31, never .30 (excluded while the run went on)", c)
+	if !probed(c, "192.168.10.20") || !probed(c, "192.168.10.30") || probed(c, "192.168.10.31") {
+		t.Fatalf("commands %q: want .20 and .30, never .31 (excluded while the others ran)", c)
 	}
 }
 

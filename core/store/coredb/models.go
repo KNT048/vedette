@@ -144,6 +144,8 @@ type CoreRun struct {
 	StartedAt    *string
 	EndedAt      *string
 	UpdatedAt    string
+	Priority     int64
+	Slot         *int64
 }
 
 type CoreRunItem struct {
@@ -174,6 +176,7 @@ type CoreRunStep struct {
 	Note      *string
 	StartedAt *string
 	EndedAt   *string
+	Cause     *string
 }
 
 type CoreSchedule struct {

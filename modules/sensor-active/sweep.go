@@ -186,12 +186,10 @@ func (s *Service) sweepSpec(ctx context.Context, st Settings, base run.Spec) (ru
 
 // runSweep is the work of a lan_sweep run: every step not done, from its cursor, in batches of MaxBatch addresses that the settings
 // put in scope and the inventory does not protect (INV-1). The settings are read again before every batch (and inside probe); the
-// run waits when the window closes, when scanning is off or the scope unconfirmed, and between two batches when another run asked
-// for the nmap lane (a person's check goes first, then the sweep goes on from its cursor). Hosts found are recorded in the inventory
+// run waits when the window closes, when scanning is off or the scope unconfirmed, and between two batches when a run that outranks it
+// cannot start until it gives its slot up (a person's check goes first, then the sweep goes on from its cursor). Hosts found are recorded in the inventory
 // by MAC; devices that are new there reach the queue through inventory.asset.discovered.
 func (s *Service) runSweep(ctx context.Context, x *run.Exec) (run.Result, error) {
-	s.lockRun(ctx)
-	defer s.runMu.Unlock()
 	s.setYielded(x.ID(), false) // it goes on: the give-way that marked it is over (it marks itself again if it gives way again)
 	d, err := x.Run(ctx)
 	if err != nil {
@@ -202,8 +200,8 @@ func (s *Service) runSweep(ctx context.Context, x *run.Exec) (run.Result, error)
 	// a person's pass runs outside the window for its hour; a stop of the work in progress stops one batch (batchCtx), none before the first
 	cur := &running{cancel: func() {}, runID: x.ID(), until: s.sweepUntil(ctx, d.Run)}
 	jctx = withManualUntil(jctx, cur.until)
-	s.setCur(cur)
-	defer s.setCur(nil)
+	s.setCur(ctx, cur)
+	defer s.setCur(ctx, nil)
 	macs, err := s.knownMACs(jctx)
 	if err != nil {
 		return run.Result{}, err
@@ -378,7 +376,8 @@ func (s *Service) addNewRanges(ctx context.Context, x *run.Exec) ([]run.Step, er
 }
 
 // sweepMayGoOn says whether the sweep waits now instead of sending its next batch, and for what: the settings no longer allow it,
-// the window closed, or another run asked for the nmap lane.
+// the window closed, or a run that outranks it cannot start until the sweep gives its slot up (outrankedBy). Work that does not
+// outrank the sweep waits for it; a person's run starts beside it in the person slot.
 // sent: the pass sent a batch since it last started; it gives way only then, so it always moves between two turns of other work.
 func (s *Service) sweepMayGoOn(ctx context.Context, x *run.Exec, sent bool) (run.Result, bool) {
 	if ctx.Err() != nil {
@@ -390,9 +389,9 @@ func (s *Service) sweepMayGoOn(ctx context.Context, x *run.Exec, sent bool) (run
 	if !sent {
 		return run.Result{}, false
 	}
-	if _, title, err := s.laneBusy(ctx, x.ID()); err == nil && title != "" {
+	if q, err := s.outrankedBy(ctx, x.ID()); err == nil && q != nil {
 		s.setYielded(x.ID(), true)
-		return run.Result{Status: run.Waiting, WaitingFor: "“" + title + "” to finish (it goes first; the sweep then goes on)"}, true
+		return run.Result{Status: run.Waiting, WaitingFor: "“" + q.Title + "” to finish (it goes first; the sweep then goes on)"}, true
 	}
 	return run.Result{}, false
 }

@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"log/slog"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	"github.com/knt048/vedette/core/audit"
@@ -72,9 +71,16 @@ type Service struct {
 	// the device may no longer be scanned (its network scan turned off).
 	dev *devRun
 
-	// busy counts Engine.Run calls that have not returned. After Stop now the run may show stopped before the worker
-	// confirms (stopGrace), but no run starts while nuclei may still be running (POST-2, FORBID-3; review M2).
-	busy atomic.Int32
+	// eng counts the Engine.Run calls that have not returned. After Stop now the run may show stopped before the worker
+	// confirms (stopGrace): the next run, queued meanwhile, waits for them before its first job (POST-2, FORBID-3; review M2).
+	eng engineCalls
+}
+
+// engineCalls are the Engine.Run calls that have not returned; free is closed when the last one returns (nil while none is open).
+type engineCalls struct {
+	mu   sync.Mutex
+	open int
+	free chan struct{}
 }
 
 // NewService returns the service. DB, Audit, Inventory and Log are required.

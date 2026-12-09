@@ -4,6 +4,21 @@ All notable changes to Vedette are recorded here. Format: [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Upgrade notes
+- A sensor on another machine must run Vedette 1.1.1 or later before the box takes this update: the box now accepts sensors of its own release and of 1.1.1 and 1.1.2, and refuses older ones until they are updated.
+
+### Changed
+- The scan container runs two scans of each engine (nmap and nuclei) at once. A scan you start gets the second place at once, beside the background work, instead of waiting for it; background work still runs one at a time.
+- Scans that wait for an engine wait in its queue, in order: scans a person started first, then scheduled ones, then background work. A waiting scan says where it is in line and about when it starts, and a step of a scan that waits shows the same line.
+- A second Scan now on the vulnerability checks, or one asked while the scanner finishes a stopped scan, is queued behind it instead of refused, and the scan list shows it as Queued.
+- An external scan asked while OpenVAS updates its feed is queued and runs when the update ends, instead of being refused.
+
+### Fixed
+- A scan you start no longer waits behind, or is skipped because of, the first checks of newly found devices. Before, an external scan could report every step finished while service identification had given up after a fixed wait.
+- A run with a step that could not run (the scanner unavailable, no time left, too long in the queue) ends Partly done and the step says why. Before, such a run could end Done.
+- The time limit of a step, or of a device in a vulnerability check, counts from when its scanner starts it, never the time it waited in the queue.
+- A device's identification in Scan now, and SNMP Check now during the scan window, wait for their turn instead of answering busy.
+
 ## [1.1.2] - 2026-12-07
 
 Published on the stable channel. A reliability and speed release: no new screens. Boxes on 1.0.0 or 1.1.1 update in place from Settings → Updates.

@@ -35,8 +35,9 @@ func (f *fakeIdentify) askedIDs() []string {
 }
 
 // Review M2: sensor-active stopping an identification by itself (the device or the settings changed) skips that device with its
-// reason and the run goes on; review M3: once discovery was busy, the rest of the run says busy without asking again.
-func TestScanNowInterruptedAndBusyIdentification(t *testing.T) {
+// reason and the run goes on; a device whose identifier answered busy says so, and the devices after it are still asked
+// (TestIdentificationNeverLatchesBusy).
+func TestScanNowInterruptedIdentification(t *testing.T) {
 	t.Parallel()
 	r := newRunEnv(t)
 	r.giveCheck("a-srv")
@@ -54,13 +55,29 @@ func TestScanNowInterruptedAndBusyIdentification(t *testing.T) {
 	if got := identOf(v, "a-web01"); got == nil || got.Reason == nil || *got.Reason != "not_scanned" || got.Note != noteIdentInterrupted {
 		t.Errorf("a-web01 identification = %+v", got)
 	}
-	for _, dev := range []string{"a-srv", "a-nas02"} {
-		if got := identOf(v, dev); got == nil || got.Reason == nil || *got.Reason != "busy" {
-			t.Errorf("%s identification = %+v, want busy", dev, got)
-		}
+	if got := identOf(v, "a-srv"); got == nil || got.Reason == nil || *got.Reason != "busy" {
+		t.Errorf("a-srv identification = %+v, want busy", got)
 	}
-	if asked := id.askedIDs(); !slices.Equal(asked, []string{"a-web01", "a-srv"}) {
-		t.Errorf("asked %v: after busy the run must not ask (and wait) again", asked)
+}
+
+// One device's identification that answered busy (an identifier that does not wait yet) never makes the rest of the run skip
+// theirs: each device is asked and says its own outcome.
+func TestIdentificationNeverLatchesBusy(t *testing.T) {
+	t.Parallel()
+	r := newRunEnv(t)
+	r.giveCheck("a-srv")
+	id := &fakeIdentify{answer: map[string]Identification{"a-web01": {Why: "busy"}, "a-srv": {Why: "no_version"}, "a-nas02": {Why: "gentle_only"}}}
+	r.svc.cfg.Identify = id
+	v := r.start("a-web01", "a-srv", "a-nas02")
+	r.wait()
+	v = r.run(v.ID)
+	if asked := id.askedIDs(); !slices.Equal(asked, []string{"a-web01", "a-srv", "a-nas02"}) {
+		t.Fatalf("asked %v, want every device", asked)
+	}
+	for dev, want := range map[string]string{"a-web01": "busy", "a-srv": "no_version", "a-nas02": "gentle_only"} {
+		if got := identOf(v, dev); got == nil || got.Reason == nil || *got.Reason != want {
+			t.Errorf("%s identification = %+v, want %s", dev, got, want)
+		}
 	}
 }
 

@@ -144,7 +144,7 @@ func TestContract_INV2_CommitmentAndScanner(t *testing.T) {
 	}
 }
 
-// INV-3: one run at a time, 1..200 known targets.
+// INV-3: one run at a time (a second Scan now is queued behind it: TestASecondScanNowQueues), 1..200 known targets.
 func TestContract_INV3_OneRunAndLimits(t *testing.T) {
 	t.Parallel()
 	r := newRunEnv(t)
@@ -159,12 +159,14 @@ func TestContract_INV3_OneRunAndLimits(t *testing.T) {
 	}
 	started := r.eng.blockRuns()
 	v := r.start("a-web01", "a-web01") // a repeated id counts once
+	// queued until core/run starts it a moment later
+	if v.Status != "queued" && v.Status != "running" {
+		t.Fatalf("POST-1 answered %+v", v)
+	}
 	<-started
-	if v.Total != 1 || v.Status != "running" || v.Done != 0 || v.Current == nil || v.Current.Label != "WEB01" {
+	if v = r.run(v.ID); v.Total != 1 || v.Status != "running" || v.Done != 0 || v.Current == nil || v.Current.Label != "WEB01" {
 		t.Fatalf("POST-1: %+v", v)
 	}
-	_, err = r.svc.StartRun(r.ctx(), "it@acme.example", []string{"a-nas02"})
-	wantAPI(t, err, 409, "already_running")
 	// the database refuses a second live run whatever the code does
 	err = r.db.Write(r.ctx(), func(tx *sql.Tx) error {
 		return seedRun(r.ctx(), tx, "run-x", "running", "2026-11-10T10:00:00.000Z", "a")
@@ -469,7 +471,7 @@ func TestHandlers_RunEndpoints(t *testing.T) {
 	r.eng.mu.Unlock()
 	code, b := h.call("POST", "/scans/runs", "operator", `{"targets":["a-nas02"]}`)
 	close(release)
-	if code != 201 || b["status"] != "running" || b["trigger"] != "manual" {
+	if code != 201 || (b["status"] != "queued" && b["status"] != "running") || b["trigger"] != "manual" { // queued until core/run starts it
 		t.Fatalf("POST: %d %v", code, b)
 	}
 	r.wait()

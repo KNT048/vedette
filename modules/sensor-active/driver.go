@@ -128,6 +128,11 @@ const (
 // workerReported is the scan worker's heartbeat (workerReporter.OnReport): the person's checks that wait for it start now, on a goroutine
 // of their own (the heartbeat must not wait), one pass at a time.
 func (s *Service) workerReported() {
+	// A worker that now runs two jobs of an engine (after an update) frees the person slots its lanes refused (admit): the queue is
+	// looked at again now rather than at core's next round.
+	if slots := int64(s.engineSlots(laneNmap)<<8 | s.engineSlots(laneNuclei)); s.slotsSeen.Swap(slots) != slots {
+		s.runs.Kick()
+	}
 	if !s.waking.CompareAndSwap(false, true) {
 		return
 	}
@@ -178,9 +183,9 @@ func (s *Service) resumePersonsPass(ctx context.Context) {
 		return // the settings no longer allow it: it waits for them
 	}
 	// Marked before the lane is read: the work in the lane may end between the read and the mark, and its end resumes only a pass that
-	// is already marked (resumeYielded). Marked first, either this read sees the lane free or that end sees the mark.
+	// is already marked (resumeYielded). Marked first, either this read sees no run that outranks it or that end sees the mark.
 	s.setYielded(sw.ID, true)
-	if other, _, err := s.laneBusy(ctx, sw.ID); err != nil || other != "" {
+	if other, err := s.ahead(ctx, sw.Priority, sw.ID); err != nil || other != "" {
 		return
 	}
 	if err := s.resumeWaiting(ctx, sw.ID); err != nil && !errors.Is(err, run.ErrNotResumable) {
@@ -449,7 +454,7 @@ func (s *Service) drainQueue(ctx context.Context, first bool, limit int, until t
 			}
 			return err
 		}
-		r, _, err := s.await(ctx, id, 0, "", false)
+		r, _, err := s.await(ctx, id, nil, false)
 		if err != nil {
 			return nil //nolint:nilerr // the tick ends with its context; the run goes on
 		}
@@ -499,7 +504,7 @@ func (s *Service) followPass(ctx context.Context, id string, turns, resumeOnce b
 			if s.sweepWait(withManualUntil(ctx, s.sweepUntil(ctx, r))).Status == run.Waiting {
 				return r, nil // the window closed, or the settings do not allow it now
 			}
-			if other, _, err := s.laneBusy(ctx, id); err != nil {
+			if other, err := s.ahead(ctx, r.Priority, id); err != nil {
 				return r, err
 			} else if other != "" { // the work it gave way to goes first
 				s.awaitTurn(ctx, other)
@@ -521,7 +526,9 @@ func (s *Service) followPass(ctx context.Context, id string, turns, resumeOnce b
 		if turns && s.available(ctx) == nil { // a device waiting for its check makes the pass give way after its batch
 			if next, err := s.nextWaitingCheck(ctx); err == nil && next != "" && !tried[next] {
 				tried[next] = true
+				s.setTurn(next, true) // before it queues: the pass gives way to it after its batch, whatever its priority
 				if err := s.resumeWaiting(ctx, next); err != nil && !errors.Is(err, run.ErrNotResumable) {
+					s.setTurn(next, false)
 					return r, err
 				}
 			}
@@ -535,7 +542,7 @@ func (s *Service) followPass(ctx context.Context, id string, turns, resumeOnce b
 func (s *Service) awaitTurn(ctx context.Context, id string) {
 	tctx, cancel := context.WithTimeout(ctx, sweepTurn)
 	defer cancel()
-	_, _, _ = s.await(tctx, id, 0, "", false)
+	_, _, _ = s.await(tctx, id, nil, false)
 }
 
 // nextWaitingCheck is the oldest device check of the window that waits for its turn, "" when none.
@@ -773,10 +780,11 @@ func identResult(got Identification, err error) run.Result {
 // IdentifyDevice identifies one device for the vulnerability check a person started with Scan now: a device check run (a step of
 // the vulnerability check's run), queued in the nmap lane, with the scan shape of pickedPlan and at once (the window does not
 // apply, as for Scan now itself). Every other rule of a device scan holds: scanning on, scope confirmed, the device's address in
-// scope right before the command line is built (INV-1), the probe log (INV-9), one nmap at a time, the stop on a change of settings
-// or of the device. A sweep gives way to it between two batches; when the lane does not come free within busyWait the check is
-// stopped and the result says busy. The result says what was recorded, or why nothing was; err is ErrStopped when the run was
-// stopped, or a failure of nmap, the worker or storage.
+// scope right before the command line is built (INV-1), the probe log (INV-9), the stop on a change of settings or of the device. It
+// is a person's run (the priority of the run it is a step of, else a person's): it starts at once in the person slot of the lane
+// beside background work, else waits its turn for as long as it takes, and never answers busy. Background work of the same device
+// gives way to it. The result says what was recorded, or why nothing was; err is ErrStopped when the run was stopped,
+// ErrWaitedTooLong when it waited 4 hours in the queue, or a failure of nmap, the worker or storage.
 func (s *Service) IdentifyDevice(ctx context.Context, assetID string) (Identification, error) {
 	if s.off.Load() {
 		return Identification{}, ErrStopped
@@ -802,12 +810,10 @@ func (s *Service) IdentifyDevice(ctx context.Context, assetID string) (Identific
 		}
 		return r, nil
 	}
-	err := s.doRun(ctx, run.Spec{Kind: RunCheck, Title: "Check of " + lbl, Trigger: run.Manual, RequestedBy: by,
+	err := s.doRun(ctx, run.Spec{Kind: RunCheck, Title: "Check of " + lbl, Trigger: run.Manual, RequestedBy: by, Priority: personWhenAlone(ctx),
 		Subject: &run.Subject{Kind: "device", ID: assetID, Label: lbl}, Steps: []run.StepPlan{{Name: lbl, Total: 1}}},
-		work, busyWait, "The scanner stayed busy, so this check did not start; the device is checked in the scan window")
+		work, workOpts{})
 	switch {
-	case errors.Is(err, errNotStarted):
-		return Identification{Why: WhyBusy}, nil
 	case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
 		return Identification{}, ErrStopped
 	}
@@ -831,5 +837,7 @@ func (s *Service) runAllPorts(ctx context.Context, x *run.Exec) (run.Result, err
 	if d.Subject == nil {
 		return run.Result{Status: run.Failed, Error: "the run names no device"}, nil
 	}
-	return s.allPortsResult(ctx, d.Subject.ID, s.scanDevice(ctx, d.Subject.ID, "all_ports", true)), nil
+	res := s.allPortsResult(ctx, d.Subject.ID, s.scanDevice(ctx, d.Subject.ID, "all_ports", true))
+	s.endPlannedSteps(ctx, x, res) // its step ends with it, done or not
+	return res, nil
 }

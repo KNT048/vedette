@@ -101,16 +101,13 @@ type Service struct {
 	// and a sweep over a /16 with random MACs would otherwise mint 65k devices. In memory, like the passive sensor's.
 	budget *capture.FloodBudget
 
-	runMu sync.Mutex // one nmap job at a time on the box
-
 	secrets *secrets.Store
 	audit   *audit.Log
 	snmp    SNMPReader
-	snmpMu  sync.Mutex // one snmp job at a time (a Test or a batch of the window's round)
 
 	ver atomic.Uint64 // bumped by every SettingsChanged; a run that sees it move before nmap starts stops
-	// stops is bumped by every Stop (the module turned off): a picked run or an external one that was still waiting for runMu when
-	// it came sees it move once it has the lock, and stops instead of starting (#723).
+	// stops is bumped by every Stop (the module turned off): a picked run that sees it move between two tries stops instead of
+	// starting again (#723).
 	stops atomic.Uint64
 	// off is set by Stop and cleared by Resume (the module turned on again): while it is set no SNMP batch sends anything, whatever
 	// generation a read or a round captured (SYS-5; #855: a Stop that came before the batch registered had nothing to
@@ -131,6 +128,8 @@ type Service struct {
 	bgMu   sync.Mutex
 	closed bool
 	waking atomic.Bool // a workerReported pass is going on: another heartbeat meanwhile starts none
+	// slotsSeen is the scan worker's slots (nmap<<8 | nuclei) at its latest report: a change kicks the run queue (workerReported)
+	slotsSeen atomic.Int64
 	// since is when this process started: a person's check waits personWaitMax for the scan worker from then at the earliest, since
 	// the worker starts with it (resumePersonsChecks).
 	since  time.Time
@@ -142,9 +141,15 @@ type Service struct {
 	// deviceTook is, by device, how long its own recent checks took and when that was read (deviceCheck), under mu.
 	deviceTook map[string]tookAt
 
-	mu      sync.Mutex
-	cur     *running // the job holding runMu, for SettingsChanged
-	snmpCur *snmpRun // the snmp batch holding snmpMu, for SettingsChanged, AssetChanged and Stop
+	mu sync.Mutex
+	// curs is the engine work in progress, by run id ("" for work outside a run): one for each slot of the nmap lane at most. Stop,
+	// SettingsChanged and AssetChanged read every one of them; the lanes' admission (admit) reads which devices they check.
+	curs map[string]*running
+	// boundEnds is when the bound of a running service scan or nuclei job ends, by run (its Hold: boundHold).
+	boundEnds map[string]time.Time
+	// turns are the device checks the window's driver gave their turn between two batches of the pass, until they start (goesFirst).
+	turns   map[string]bool
+	snmpCur *snmpRun // the snmp batch in progress (the snmp lane runs one at a time), for SettingsChanged, AssetChanged and Stop
 	// allPortsHeld are the devices whose weekly run failed in the window that started at allPortsHeldIn: the round leaves them
 	// to the next window.
 	allPortsHeld   map[string]bool
@@ -249,7 +254,7 @@ func New(cfg Config) (*Service, error) {
 	if cfg.DB == nil || cfg.Inventory == nil || cfg.Observe == nil || cfg.Software == nil {
 		return nil, errors.New("sensoractive: New needs DB, Inventory, Observe and Software")
 	}
-	s := &Service{pend: map[string]*pending{}, waits: map[string]chan outcome{}, db: cfg.DB, inv: cfg.Inventory, obs: cfg.Observe, sw: cfg.Software, svc: cfg.Services, events: cfg.Events, path: cfg.NmapPath, clock: cfg.Clock, log: cfg.Log, loc: cfg.Location, budget: capture.NewFloodBudgetLimits(sweepNewPerMinute, sweepNewPerHour)}
+	s := &Service{pend: map[string]*pending{}, curs: map[string]*running{}, waits: map[string]chan outcome{}, db: cfg.DB, inv: cfg.Inventory, obs: cfg.Observe, sw: cfg.Software, svc: cfg.Services, events: cfg.Events, path: cfg.NmapPath, clock: cfg.Clock, log: cfg.Log, loc: cfg.Location, budget: capture.NewFloodBudgetLimits(sweepNewPerMinute, sweepNewPerHour)}
 	if s.clock == nil {
 		s.clock = time.Now
 	}
@@ -496,8 +501,10 @@ func (s *Service) probe(ctx context.Context, jobID string, kind nmapargv.Kind, r
 		return nil, err
 	}
 	v0 := s.ver.Load()
-	s.setTargets(targets, rate)
-	defer s.setTargets(nil, 0)
+	if err := s.claimTargets(ctx, kind, targets, rate); err != nil { // a device's scan never starts on an address a sweep batch probes
+		return nil, err
+	}
+	defer s.setTargets(ctx, nil, 0)
 
 	st, err := s.inv.Settings(ctx)
 	if err == nil {
@@ -506,7 +513,7 @@ func (s *Service) probe(ctx context.Context, jobID string, kind nmapargv.Kind, r
 	if err != nil {
 		return nil, s.stopFor(err)
 	}
-	picked := s.isPicked()
+	picked := s.isPicked(ctx)
 	end, ok := s.windowNow(ctx, st)
 	if !ok && !picked {
 		return nil, ErrStopped
@@ -520,8 +527,8 @@ func (s *Service) probe(ctx context.Context, jobID string, kind nmapargv.Kind, r
 	// could not compare a move with them; a move before this read is seen here, one after it reaches checkRun.
 	s.mu.Lock()
 	var asset string
-	if s.cur != nil {
-		asset = s.cur.asset
+	if c := s.curs[runIDOf(ctx)]; c != nil {
+		asset = c.asset
 	}
 	s.mu.Unlock()
 	if asset != "" {
@@ -560,13 +567,13 @@ func (s *Service) probe(ctx context.Context, jobID string, kind nmapargv.Kind, r
 	if timeout <= 0 || ctx.Err() != nil {
 		return nil, ErrStopped
 	}
-	s.setDeadline(s.clock().Add(timeout))
+	s.setDeadline(ctx, s.clock().Add(timeout))
 	probeID, err := s.insertProbe(ctx, jobID, kind, rate, targets, probeNote{}, ports...)
 	if err != nil {
 		return nil, err
 	}
 	if ctx.Err() != nil || s.ver.Load() != v0 {
-		why := s.curWhy()
+		why := s.curWhy(ctx)
 		if why == nil && ctx.Err() == nil {
 			why = errSettingsMoved // the settings changed between their check and nmap: the run reads them again
 		}
@@ -576,10 +583,10 @@ func (s *Service) probe(ctx context.Context, jobID string, kind nmapargv.Kind, r
 
 	rctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	res, runErr := s.prober.Probe(rctx, args)
+	res, runErr := s.probeIn(rctx, args)
 	all, result, err := runOutcome(ctx, rctx, res, runErr)
 	if result == stoppedText && !errors.Is(err, errDeadline) {
-		if why := s.curWhy(); why != nil {
+		if why := s.curWhy(ctx); why != nil {
 			result, err = stoppedLine(why), why
 		}
 	}
@@ -666,23 +673,59 @@ func (s *Service) stopFor(err error) error {
 	return err
 }
 
-func (s *Service) setTargets(t []netip.Addr, rate int) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.cur != nil {
-		s.cur.targets, s.cur.rate = t, rate
+// claimTargets publishes t as the targets of ctx's run. A device's scan (any shape but the sweep) waits, checking each second, until
+// no other job in progress has one of its addresses: a sweep batch in the other nmap slot ends within its batch, and two scans of one
+// device never run at once (INV-28's admission). A sweep batch never waits: its host discovery sends a few packets to each address
+// (nmapargv.SweepProbes), and a batch held behind a device's long scan (the weekly scan of every port runs for up to an hour) would
+// hold a person's "Scan the LAN now" for that long. Nothing a scan waits on waits for it: a batch does not wait at all, and a
+// device's scan is kept from another one by admission. ErrStopped when ctx ends first.
+func (s *Service) claimTargets(ctx context.Context, kind nmapargv.Kind, t []netip.Addr, rate int) error {
+	id := runIDOf(ctx)
+	for {
+		s.mu.Lock()
+		busy := false
+		for rid, c := range s.curs {
+			if rid != id && slices.ContainsFunc(c.targets, func(a netip.Addr) bool {
+				return slices.ContainsFunc(t, func(b netip.Addr) bool { return a.Unmap() == b.Unmap() })
+			}) {
+				busy = true
+				break
+			}
+		}
+		if !busy || kind == nmapargv.Sweep {
+			if c := s.curs[id]; c != nil {
+				c.targets, c.rate = t, rate
+			}
+			s.mu.Unlock()
+			return nil
+		}
+		s.mu.Unlock()
+		select {
+		case <-ctx.Done():
+			return ErrStopped
+		case <-time.After(time.Second):
+		}
 	}
 }
 
-// Stop cancels the run in progress, whatever it is: the module was turned off (SYS-5). The scheduler stops the jobs it runs; an
+func (s *Service) setTargets(ctx context.Context, t []netip.Addr, rate int) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if c := s.curs[runIDOf(ctx)]; c != nil {
+		c.targets, c.rate = t, rate
+	}
+}
+
+// Stop cancels the work in progress, every job of it: the module was turned off (SYS-5). The scheduler stops the jobs it runs; an
 // identification for Scan now runs on the scan module's goroutine, so only this reaches it.
 func (s *Service) Stop() {
 	s.stops.Add(1)
 	s.off.Store(true) // before snmpCur is read under s.mu: a batch registering now either is seen here or sees off (snmpBatch)
+	curs := s.allCurs()
 	s.mu.Lock()
-	cur, snmp := s.cur, s.snmpCur
+	snmp := s.snmpCur
 	s.mu.Unlock()
-	if cur != nil {
+	for _, cur := range curs {
 		s.stopCur(cur, errModuleOff)
 	}
 	// its runs that have not ended stop too: on the box core/run does it when the module switch moves; a manager of the service's own
@@ -703,19 +746,31 @@ func (s *Service) Resume() {
 	}
 }
 
-// isPicked says the registered run is an identification a person asked for (running.picked).
-func (s *Service) isPicked() bool {
+// isPicked says the work of ctx's run is an identification a person asked for (running.picked).
+func (s *Service) isPicked(ctx context.Context) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.cur != nil && s.cur.picked
+	c := s.curs[runIDOf(ctx)]
+	return c != nil && c.picked
 }
 
-func (s *Service) setDeadline(t time.Time) {
+func (s *Service) setDeadline(ctx context.Context, t time.Time) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.cur != nil {
-		s.cur.deadline = t
+	if c := s.curs[runIDOf(ctx)]; c != nil {
+		c.deadline = t
 	}
+}
+
+// allCurs is the engine work in progress now.
+func (s *Service) allCurs() []*running {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := make([]*running, 0, len(s.curs))
+	for _, c := range s.curs {
+		out = append(out, c)
+	}
+	return out
 }
 
 // compactTargets writes the addresses of a batch, in the order they were sent, as merged ranges: "a-b,c,d-e". A
@@ -923,30 +978,36 @@ func (s *Service) recordSweep(ctx context.Context, hosts []host, batch []netip.A
 	return fresh, nil
 }
 
-// setKind records the command shape of the device run in progress (and whether it is a gentle one).
-func (s *Service) setKind(k nmapargv.Kind) {
+// setKind records the command shape of the device run of ctx (and whether it is a gentle one).
+func (s *Service) setKind(ctx context.Context, k nmapargv.Kind) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.cur != nil {
-		s.cur.kind, s.cur.gentle = k, k.IsGentle()
+	if c := s.curs[runIDOf(ctx)]; c != nil {
+		c.kind, c.gentle = k, k.IsGentle()
 	}
 }
 
-func (s *Service) setAsset(id string) {
+func (s *Service) setAsset(ctx context.Context, id string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.cur != nil {
-		s.cur.asset = id
+	if c := s.curs[runIDOf(ctx)]; c != nil {
+		c.asset = id
 	}
 }
 
-func (s *Service) setCur(r *running) {
+// setCur registers r as the work in progress of ctx's run; nil takes it away.
+func (s *Service) setCur(ctx context.Context, r *running) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if r != nil && r.started.IsZero() {
+	id := runIDOf(ctx)
+	if r == nil {
+		delete(s.curs, id)
+		return
+	}
+	if r.started.IsZero() {
 		r.started = s.clock()
 	}
-	s.cur = r
+	s.curs[id] = r
 }
 
 // runIDOf is the id of ctx's run, "" outside one.
@@ -990,15 +1051,13 @@ func (s *Service) ScanDevice(ctx context.Context, assetID, reason string) error 
 				return run.Result{Status: run.Partial, Error: "Not done: it waits for " + r.WaitingFor}
 			}
 			return r
-		}, 0, "")
+		}, workOpts{})
 }
 
 // scanDevice is ScanDevice; all makes it the weekly scan of every port (nmapargv.AllPorts), which only a device that is not
 // fragile, not of unknown kind and past its gentle scan gets (allPortsPlan): any other answer of the policy is ErrBlocked, nothing
 // sent.
 func (s *Service) scanDevice(ctx context.Context, assetID, reason string, all bool) error {
-	s.lockRun(ctx)
-	defer s.runMu.Unlock()
 	jctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	// The weekly run is registered with its kind before its policy is read, so a change of the device in between
@@ -1007,10 +1066,10 @@ func (s *Service) scanDevice(ctx context.Context, assetID, reason string, all bo
 	if all {
 		cur.kind = nmapargv.AllPorts
 	}
-	s.setCur(cur)
-	defer s.setCur(nil)
-	if all { // other work waits for the nmap lane (a person's check, a scan for exposure): it goes first
-		if other, _, err := s.laneBusy(jctx, runIDOf(ctx)); err == nil && other != "" {
+	s.setCur(ctx, cur)
+	defer s.setCur(ctx, nil)
+	if all { // work that outranks it waits for its slot (a person's check of the same device): it goes first
+		if q, err := s.outrankedBy(jctx, runIDOf(ctx)); err == nil && q != nil {
 			return ErrStopped
 		}
 	}
@@ -1053,7 +1112,7 @@ func (s *Service) scanDevice(ctx context.Context, assetID, reason string, all bo
 	}
 	in := false
 	if asset.IP.IsValid() {
-		s.setTargets([]netip.Addr{asset.IP}, st.Rate)
+		s.setTargets(ctx, []netip.Addr{asset.IP}, st.Rate)
 		if in, err = s.inv.InScope(jctx, asset.IP); err != nil {
 			return stopped(err)
 		}
@@ -1086,7 +1145,7 @@ func (s *Service) scanDevice(ctx context.Context, assetID, reason string, all bo
 		}
 		kind, rate = nmapargv.AllPorts, r
 	}
-	s.setKind(kind)
+	s.setKind(ctx, kind)
 
 	id, err := s.startJob(ctx, KindDevice, reason, 1)
 	if err != nil {
@@ -1108,7 +1167,7 @@ func (s *Service) scanDevice(ctx context.Context, assetID, reason string, all bo
 	if err != nil {
 		err = stopped(err) // a cancel (a person's scan, a change of the device or the settings) is a stop, never a failure
 	}
-	s.setAsset("") // nmap is done: a change of the device now has nothing to stop
+	s.setAsset(ctx, "") // nmap is done: a change of the device now has nothing to stop
 	if err == nil {
 		// nmap finished: the gentle scan happened, whatever becomes of recording its results
 		var markErr error
@@ -1500,31 +1559,10 @@ func pickedPlan(dec Decision, rate int) (kind nmapargv.Kind, r int, why string) 
 	return 0, 0, dec.Reason
 }
 
-// busyWait is how long an identification waits for discovery's nmap run to end: the scan of one device, or a small sweep, ends
-// within it; between the devices of its queue, discovery lets go of the lock.
-const busyWait = 2 * time.Minute
-
-// lockRun takes runMu for a run of the window (a sweep or a queued device), waiting as long as it takes. A deep
-// scan of the box's public IP for exposure (nmapargv.ExternalFull) holds the slot for up to an hour; the window's runs then wait
-// for it and go on afterwards with the window and the settings checked again (permit, probe), and the log says why they started
-// late. A Scan now of a device does not wait that long: IdentifyDevice says busy after busyWait.
-func (s *Service) lockRun(ctx context.Context) {
-	if s.runMu.TryLock() {
-		return
-	}
+// stopWeekly cancels the weekly scan of every port that run id does, if it does one.
+func (s *Service) stopWeekly(id string) {
 	s.mu.Lock()
-	ext := s.cur != nil && s.cur.external
-	s.mu.Unlock()
-	if ext {
-		s.log.InfoContext(ctx, "sensoractive: waiting for the nmap slot: an exposure scan of the box's public IP holds it (a deep scan takes up to an hour)")
-	}
-	s.runMu.Lock()
-}
-
-// stopWeekly cancels the weekly scan of every port that holds the slot, if one does.
-func (s *Service) stopWeekly() {
-	s.mu.Lock()
-	cur := s.cur
+	cur := s.curs[id]
 	s.mu.Unlock()
 	if cur != nil && cur.weekly {
 		s.stopCur(cur, errGaveWay)
@@ -1535,10 +1573,8 @@ func (s *Service) stopWeekly() {
 // shape of pickedPlan, at once whatever the window, every other rule of a device scan (IdentifyDevice).
 func (s *Service) identifyIn(ctx context.Context, assetID string) (Identification, error) {
 	stops := s.stops.Load()
-	s.lockRun(ctx)
-	defer s.runMu.Unlock()
 	for try := 1; ; try++ {
-		if s.stops.Load() != stops || ctx.Err() != nil { // the module was turned off while it waited (#723)
+		if s.stops.Load() != stops || ctx.Err() != nil { // the module was turned off between two tries (#723)
 			return Identification{}, ErrStopped
 		}
 		got, err := s.identifyOnce(ctx, assetID, try < maxIdentifyTries)
@@ -1555,13 +1591,13 @@ func (s *Service) identifyIn(ctx context.Context, assetID string) (Identificatio
 // maxIdentifyTries bounds how often a person's check starts again after a stop it can go on after (canGoOn).
 const maxIdentifyTries = 3
 
-// identifyOnce is one try of identifyIn, under runMu; more says another try may follow it.
+// identifyOnce is one try of identifyIn; more says another try may follow it.
 func (s *Service) identifyOnce(ctx context.Context, assetID string, more bool) (Identification, error) {
 	jctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	cur := &running{cancel: cancel, asset: assetID, picked: true, runID: runIDOf(ctx)}
-	s.setCur(cur)
-	defer s.setCur(nil)
+	s.setCur(ctx, cur)
+	defer s.setCur(ctx, nil)
 	stopped := func(err error) error {
 		if jctx.Err() != nil {
 			return cmpErr(s.whyStopped(cur), ErrStopped)
@@ -1602,7 +1638,7 @@ func (s *Service) identifyOnce(ctx context.Context, assetID string, more bool) (
 	if !asset.IP.IsValid() {
 		return refuse("no_ip")
 	}
-	s.setTargets([]netip.Addr{asset.IP}, rate)
+	s.setTargets(ctx, []netip.Addr{asset.IP}, rate)
 	if in, err := s.inv.InScope(jctx, asset.IP); err != nil {
 		return Identification{}, stopped(err)
 	} else if !in {
@@ -1626,13 +1662,13 @@ func (s *Service) identifyOnce(ctx context.Context, assetID string, more bool) (
 	if slices.Contains(protected, asset.IP) && dec.Reason != reasonFragilePassive && dec.Reason != reasonUnclassifiedPassive {
 		return refuse(reasonBox)
 	}
-	s.setKind(kind)
+	s.setKind(ctx, kind)
 	id, err := s.startJob(ctx, KindDevice, "scan_now", 1)
 	if err != nil {
 		return Identification{}, err
 	}
 	hosts, recKind, extraFailed, err := s.probeDevice(jctx, id, kind, rate, asset.IP)
-	s.setAsset("")
+	s.setAsset(ctx, "")
 	if err == nil {
 		var markErr error
 		if dec.FirstGentle && kind.IsGentle() {
@@ -1666,9 +1702,9 @@ func (s *Service) identifyOnce(ctx context.Context, assetID string, more bool) (
 }
 
 // SettingsChanged reacts to inventory.settings.changed: it bumps the settings version (a run that has not
-// started nmap yet sees it and stops), and if a run is registered and the settings no longer allow it (scanning
-// off, scope unconfirmed, outside the window, a lower rate, an address of the run out of scope), it is stopped
-// now. The next batch reads the new settings by itself.
+// started nmap yet sees it and stops), and every job in progress the settings no longer allow (scanning off, scope unconfirmed,
+// outside the window, a lower rate, an address of the run out of scope) is stopped now: both jobs of the nmap lane when both are
+// affected. The next batch reads the new settings by itself.
 func (s *Service) SettingsChanged(ctx context.Context) error {
 	s.ver.Add(1)
 	// A range added or changed, the window or the rate: the devices it now covers owe their first check, so the next window tick
@@ -1678,24 +1714,29 @@ func (s *Service) SettingsChanged(ctx context.Context) error {
 	s.owedTried = nil
 	s.mu.Unlock()
 	s.snmpChanged(ctx, "")
-	s.mu.Lock()
-	cur := s.cur
-	var targets []netip.Addr
-	var rate int
-	var deadline time.Time
-	var picked, external bool
-	var until time.Time
-	if cur != nil {
-		targets, rate, deadline, picked, external, until = slices.Clone(cur.targets), cur.rate, cur.deadline, cur.picked, cur.external, cur.until
-	}
-	s.mu.Unlock()
-	if cur == nil || external { // an external run is not under the LAN settings
+	curs := s.allCurs()
+	if len(curs) == 0 {
 		return nil
 	}
 	st, err := s.inv.Settings(ctx)
-	if err != nil {
+	var errs []error
+	for _, cur := range curs {
+		errs = append(errs, s.settingsChangedFor(ctx, cur, st, err))
+	}
+	return errors.Join(errs...)
+}
+
+// settingsChangedFor is SettingsChanged for one job in progress, cur, under the settings st just read (stErr: they could not be).
+func (s *Service) settingsChangedFor(ctx context.Context, cur *running, st Settings, stErr error) error {
+	s.mu.Lock()
+	targets, rate, deadline, picked, external, until := slices.Clone(cur.targets), cur.rate, cur.deadline, cur.picked, cur.external, cur.until
+	s.mu.Unlock()
+	if external { // an external run is not under the LAN settings
+		return nil
+	}
+	if stErr != nil {
 		s.stopCur(cur, errSettingsUnread) // fail closed
-		return err
+		return stErr
 	}
 	if err := st.allowed(); err != nil {
 		s.stopCur(cur, settingsStop(err))
@@ -1721,7 +1762,7 @@ func (s *Service) SettingsChanged(ctx context.Context) error {
 	s.mu.Lock()
 	asset := cur.asset
 	s.mu.Unlock()
-	return s.checkRun(ctx, asset)
+	return s.checkRunOf(ctx, cur, asset)
 }
 
 // AssetChanged reacts to inventory.asset.updated and .deleted: if the device being scanned now left the address the run probes
@@ -1761,8 +1802,16 @@ func (s *Service) checkSweep(ctx context.Context, cur *running, assetID string, 
 // (AssetChanged; SettingsChanged too, since a change of the fragile kinds or the regular-scan kinds changes devices without an
 // event of their own).
 func (s *Service) checkRun(ctx context.Context, assetID string) error {
+	var errs []error
+	for _, cur := range s.allCurs() {
+		errs = append(errs, s.checkRunOf(ctx, cur, assetID))
+	}
+	return errors.Join(errs...)
+}
+
+// checkRunOf is checkRun for one job in progress, cur.
+func (s *Service) checkRunOf(ctx context.Context, cur *running, assetID string) error {
 	s.mu.Lock()
-	cur := s.cur
 	var gentle, picked, weekly bool
 	var rate int
 	var kind nmapargv.Kind

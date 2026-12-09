@@ -24,6 +24,7 @@ type T = (key: string, opts?: Record<string, unknown>) => string
  * says how many were identified.
  */
 export function runOutcome(r: ScanRun, t: T): string {
+  if (r.status === 'queued') return t('runStatus.queued')
   if (r.status === 'running' || r.status === 'stopping') return t('outcome.running')
   const devices = new Set(r.results.map((x) => x.target_id)).size
   let body: string

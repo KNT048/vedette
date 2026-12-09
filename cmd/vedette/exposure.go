@@ -14,6 +14,7 @@ import (
 	"github.com/knt048/vedette/core/store"
 	hostclient "github.com/knt048/vedette/host/client"
 	"github.com/knt048/vedette/modules/exposure"
+	"github.com/knt048/vedette/modules/findings"
 	"github.com/knt048/vedette/modules/notify"
 )
 
@@ -180,5 +181,26 @@ func exposureAlert(d deps) func(ctx context.Context, a exposure.Alert) error {
 			return nil
 		}
 		return err
+	}
+}
+
+// publicExploited is findings' HomeSources.Public: exposure's open issues that name an exploited CVE, read at every call of Home's
+// overview, as findings states them (findings imports no exposure). nil while the exposure module is off: Home says so.
+func publicExploited(d deps) func(ctx context.Context) (*findings.PublicExploited, error) {
+	return func(ctx context.Context) (*findings.PublicExploited, error) {
+		if d.Reg != nil && !d.Reg.Enabled(exposure.ModuleID) {
+			return nil, nil
+		}
+		v, err := exposureService(d).ExploitedIssues(ctx)
+		if err != nil {
+			return nil, err
+		}
+		out := &findings.PublicExploited{Exploited: v.Total, Strong: v.Strong, Items: []findings.PublicIssue{}}
+		for _, x := range v.Items[:min(len(v.Items), findings.PublicTop)] {
+			out.Items = append(out.Items, findings.PublicIssue{IssueID: x.IssueID, Target: findings.PublicTarget(x.Target), Host: x.Host, Port: x.Port,
+				CVEs: x.CVEs, Title: x.Title, Severity: x.Severity, Basis: x.Basis, Backport: x.Backport, QoD: x.QoD, Strong: x.Strong,
+				Ransomware: x.Ransomware, Product: x.Product, Version: x.Version, FixedIn: x.FixedIn, FirstSeen: x.FirstSeen, LastSeen: x.LastSeen})
+		}
+		return out, nil
 	}
 }

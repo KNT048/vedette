@@ -356,9 +356,11 @@ func issuesAt(ctx context.Context, q querier, target, ip, lastRun string, stD Sc
 		if x.port > 0 {
 			in.ip = ip
 		}
-		if json.Unmarshal([]byte(cves), &in.cves) != nil || json.Unmarshal([]byte(detail), &in.detail) != nil {
+		var d storedDetail
+		if json.Unmarshal([]byte(cves), &in.cves) != nil || json.Unmarshal([]byte(detail), &d) != nil {
 			return nil, nil, fmt.Errorf("issue %s %s: unreadable detail", x.engine, x.key)
 		}
+		in.detail, in.match, in.openvas = d.IssueDetail, d.Match, d.OpenVAS // a reused issue keeps how it was found (storedDetail)
 		out, ins = append(out, x), append(ins, in)
 	}
 	return out, ins, rows.Err()

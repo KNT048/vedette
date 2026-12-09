@@ -50991,6 +50991,447 @@ func (s *ExposureGetExposureGreenboneOKState) UnmarshalText(data []byte) error {
 	}
 }
 
+type ExposureGetExposureIssuesExploitedOK struct {
+	// Strong first, then the most severe, then ransomware, then the last seen first.
+	Items []ExposureGetExposureIssuesExploitedOKItemsItem `json:"items"`
+	// Every such issue: more than items when the list stops at 500.
+	Total int `json:"total"`
+}
+
+// GetItems returns the value of Items.
+func (s *ExposureGetExposureIssuesExploitedOK) GetItems() []ExposureGetExposureIssuesExploitedOKItemsItem {
+	return s.Items
+}
+
+// GetTotal returns the value of Total.
+func (s *ExposureGetExposureIssuesExploitedOK) GetTotal() int {
+	return s.Total
+}
+
+// SetItems sets the value of Items.
+func (s *ExposureGetExposureIssuesExploitedOK) SetItems(val []ExposureGetExposureIssuesExploitedOKItemsItem) {
+	s.Items = val
+}
+
+// SetTotal sets the value of Total.
+func (s *ExposureGetExposureIssuesExploitedOK) SetTotal(val int) {
+	s.Total = val
+}
+
+type ExposureGetExposureIssuesExploitedOKItemsItem struct {
+	// Basis version only: the version is a distribution's, which may carry the fix under the same number;
+	// false otherwise.
+	Backport bool `json:"backport"`
+	// How it was found: version (a version the service or a file of the site states is inside the CVE's
+	// range), product (only the product name matched), js_library (a JavaScript library the page loads),
+	// template (a safe check confirmed it by the answer), openvas (an OpenVAS result).
+	Basis ExposureGetExposureIssuesExploitedOKItemsItemBasis `json:"basis"`
+	// The issue's CVEs an exploited list names, as the lists are read when asked.
+	Cves      []string  `json:"cves"`
+	FirstSeen time.Time `json:"first_seen"`
+	// The first release that carries the fix, when the CVE's range has an excluded end ("before 6.9":
+	// 6.9); null when the range states none ("up to 2.4.48") or the engine gives none.
+	FixedIn NilString `json:"fixed_in"`
+	// Where it was seen: the address, or a name under a domain target, of the service; the target itself
+	// for an issue about it as a whole.
+	Host     string    `json:"host"`
+	IssueID  string    `json:"issue_id"`
+	LastSeen time.Time `json:"last_seen"`
+	// The port of the service it was seen on; null when it is about the host as a whole.
+	Port NilInt `json:"port"`
+	// The product as the service or the site's component names it ("wp-file-manager", "Apache httpd");
+	// null when the engine names none (template, openvas) and on an issue stored before it was kept.
+	Product NilString `json:"product"`
+	// Basis openvas only: OpenVAS's quality of detection; null otherwise, and on an issue stored before it
+	// was kept.
+	Qod NilInt `json:"qod"`
+	// One of its CVEs is one the exploited list marks as used in ransomware campaigns.
+	Ransomware bool                                                  `json:"ransomware"`
+	Severity   ExposureGetExposureIssuesExploitedOKItemsItemSeverity `json:"severity"`
+	// Proved enough to lead Home: basis version without backport, template, or openvas with qod 95 or more
+	// (a check that confirmed the flaw); the others may be a false alarm.
+	Strong bool                                                `json:"strong"`
+	Target ExposureGetExposureIssuesExploitedOKItemsItemTarget `json:"target"`
+	Title  string                                              `json:"title"`
+	// The version read; null as product.
+	Version NilString `json:"version"`
+}
+
+// GetBackport returns the value of Backport.
+func (s *ExposureGetExposureIssuesExploitedOKItemsItem) GetBackport() bool {
+	return s.Backport
+}
+
+// GetBasis returns the value of Basis.
+func (s *ExposureGetExposureIssuesExploitedOKItemsItem) GetBasis() ExposureGetExposureIssuesExploitedOKItemsItemBasis {
+	return s.Basis
+}
+
+// GetCves returns the value of Cves.
+func (s *ExposureGetExposureIssuesExploitedOKItemsItem) GetCves() []string {
+	return s.Cves
+}
+
+// GetFirstSeen returns the value of FirstSeen.
+func (s *ExposureGetExposureIssuesExploitedOKItemsItem) GetFirstSeen() time.Time {
+	return s.FirstSeen
+}
+
+// GetFixedIn returns the value of FixedIn.
+func (s *ExposureGetExposureIssuesExploitedOKItemsItem) GetFixedIn() NilString {
+	return s.FixedIn
+}
+
+// GetHost returns the value of Host.
+func (s *ExposureGetExposureIssuesExploitedOKItemsItem) GetHost() string {
+	return s.Host
+}
+
+// GetIssueID returns the value of IssueID.
+func (s *ExposureGetExposureIssuesExploitedOKItemsItem) GetIssueID() string {
+	return s.IssueID
+}
+
+// GetLastSeen returns the value of LastSeen.
+func (s *ExposureGetExposureIssuesExploitedOKItemsItem) GetLastSeen() time.Time {
+	return s.LastSeen
+}
+
+// GetPort returns the value of Port.
+func (s *ExposureGetExposureIssuesExploitedOKItemsItem) GetPort() NilInt {
+	return s.Port
+}
+
+// GetProduct returns the value of Product.
+func (s *ExposureGetExposureIssuesExploitedOKItemsItem) GetProduct() NilString {
+	return s.Product
+}
+
+// GetQod returns the value of Qod.
+func (s *ExposureGetExposureIssuesExploitedOKItemsItem) GetQod() NilInt {
+	return s.Qod
+}
+
+// GetRansomware returns the value of Ransomware.
+func (s *ExposureGetExposureIssuesExploitedOKItemsItem) GetRansomware() bool {
+	return s.Ransomware
+}
+
+// GetSeverity returns the value of Severity.
+func (s *ExposureGetExposureIssuesExploitedOKItemsItem) GetSeverity() ExposureGetExposureIssuesExploitedOKItemsItemSeverity {
+	return s.Severity
+}
+
+// GetStrong returns the value of Strong.
+func (s *ExposureGetExposureIssuesExploitedOKItemsItem) GetStrong() bool {
+	return s.Strong
+}
+
+// GetTarget returns the value of Target.
+func (s *ExposureGetExposureIssuesExploitedOKItemsItem) GetTarget() ExposureGetExposureIssuesExploitedOKItemsItemTarget {
+	return s.Target
+}
+
+// GetTitle returns the value of Title.
+func (s *ExposureGetExposureIssuesExploitedOKItemsItem) GetTitle() string {
+	return s.Title
+}
+
+// GetVersion returns the value of Version.
+func (s *ExposureGetExposureIssuesExploitedOKItemsItem) GetVersion() NilString {
+	return s.Version
+}
+
+// SetBackport sets the value of Backport.
+func (s *ExposureGetExposureIssuesExploitedOKItemsItem) SetBackport(val bool) {
+	s.Backport = val
+}
+
+// SetBasis sets the value of Basis.
+func (s *ExposureGetExposureIssuesExploitedOKItemsItem) SetBasis(val ExposureGetExposureIssuesExploitedOKItemsItemBasis) {
+	s.Basis = val
+}
+
+// SetCves sets the value of Cves.
+func (s *ExposureGetExposureIssuesExploitedOKItemsItem) SetCves(val []string) {
+	s.Cves = val
+}
+
+// SetFirstSeen sets the value of FirstSeen.
+func (s *ExposureGetExposureIssuesExploitedOKItemsItem) SetFirstSeen(val time.Time) {
+	s.FirstSeen = val
+}
+
+// SetFixedIn sets the value of FixedIn.
+func (s *ExposureGetExposureIssuesExploitedOKItemsItem) SetFixedIn(val NilString) {
+	s.FixedIn = val
+}
+
+// SetHost sets the value of Host.
+func (s *ExposureGetExposureIssuesExploitedOKItemsItem) SetHost(val string) {
+	s.Host = val
+}
+
+// SetIssueID sets the value of IssueID.
+func (s *ExposureGetExposureIssuesExploitedOKItemsItem) SetIssueID(val string) {
+	s.IssueID = val
+}
+
+// SetLastSeen sets the value of LastSeen.
+func (s *ExposureGetExposureIssuesExploitedOKItemsItem) SetLastSeen(val time.Time) {
+	s.LastSeen = val
+}
+
+// SetPort sets the value of Port.
+func (s *ExposureGetExposureIssuesExploitedOKItemsItem) SetPort(val NilInt) {
+	s.Port = val
+}
+
+// SetProduct sets the value of Product.
+func (s *ExposureGetExposureIssuesExploitedOKItemsItem) SetProduct(val NilString) {
+	s.Product = val
+}
+
+// SetQod sets the value of Qod.
+func (s *ExposureGetExposureIssuesExploitedOKItemsItem) SetQod(val NilInt) {
+	s.Qod = val
+}
+
+// SetRansomware sets the value of Ransomware.
+func (s *ExposureGetExposureIssuesExploitedOKItemsItem) SetRansomware(val bool) {
+	s.Ransomware = val
+}
+
+// SetSeverity sets the value of Severity.
+func (s *ExposureGetExposureIssuesExploitedOKItemsItem) SetSeverity(val ExposureGetExposureIssuesExploitedOKItemsItemSeverity) {
+	s.Severity = val
+}
+
+// SetStrong sets the value of Strong.
+func (s *ExposureGetExposureIssuesExploitedOKItemsItem) SetStrong(val bool) {
+	s.Strong = val
+}
+
+// SetTarget sets the value of Target.
+func (s *ExposureGetExposureIssuesExploitedOKItemsItem) SetTarget(val ExposureGetExposureIssuesExploitedOKItemsItemTarget) {
+	s.Target = val
+}
+
+// SetTitle sets the value of Title.
+func (s *ExposureGetExposureIssuesExploitedOKItemsItem) SetTitle(val string) {
+	s.Title = val
+}
+
+// SetVersion sets the value of Version.
+func (s *ExposureGetExposureIssuesExploitedOKItemsItem) SetVersion(val NilString) {
+	s.Version = val
+}
+
+// How it was found: version (a version the service or a file of the site states is inside the CVE's
+// range), product (only the product name matched), js_library (a JavaScript library the page loads),
+// template (a safe check confirmed it by the answer), openvas (an OpenVAS result).
+type ExposureGetExposureIssuesExploitedOKItemsItemBasis string
+
+const (
+	ExposureGetExposureIssuesExploitedOKItemsItemBasisVersion   ExposureGetExposureIssuesExploitedOKItemsItemBasis = "version"
+	ExposureGetExposureIssuesExploitedOKItemsItemBasisProduct   ExposureGetExposureIssuesExploitedOKItemsItemBasis = "product"
+	ExposureGetExposureIssuesExploitedOKItemsItemBasisJsLibrary ExposureGetExposureIssuesExploitedOKItemsItemBasis = "js_library"
+	ExposureGetExposureIssuesExploitedOKItemsItemBasisTemplate  ExposureGetExposureIssuesExploitedOKItemsItemBasis = "template"
+	ExposureGetExposureIssuesExploitedOKItemsItemBasisOpenvas   ExposureGetExposureIssuesExploitedOKItemsItemBasis = "openvas"
+)
+
+// AllValues returns all ExposureGetExposureIssuesExploitedOKItemsItemBasis values.
+func (ExposureGetExposureIssuesExploitedOKItemsItemBasis) AllValues() []ExposureGetExposureIssuesExploitedOKItemsItemBasis {
+	return []ExposureGetExposureIssuesExploitedOKItemsItemBasis{
+		ExposureGetExposureIssuesExploitedOKItemsItemBasisVersion,
+		ExposureGetExposureIssuesExploitedOKItemsItemBasisProduct,
+		ExposureGetExposureIssuesExploitedOKItemsItemBasisJsLibrary,
+		ExposureGetExposureIssuesExploitedOKItemsItemBasisTemplate,
+		ExposureGetExposureIssuesExploitedOKItemsItemBasisOpenvas,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ExposureGetExposureIssuesExploitedOKItemsItemBasis) MarshalText() ([]byte, error) {
+	switch s {
+	case ExposureGetExposureIssuesExploitedOKItemsItemBasisVersion:
+		return []byte(s), nil
+	case ExposureGetExposureIssuesExploitedOKItemsItemBasisProduct:
+		return []byte(s), nil
+	case ExposureGetExposureIssuesExploitedOKItemsItemBasisJsLibrary:
+		return []byte(s), nil
+	case ExposureGetExposureIssuesExploitedOKItemsItemBasisTemplate:
+		return []byte(s), nil
+	case ExposureGetExposureIssuesExploitedOKItemsItemBasisOpenvas:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ExposureGetExposureIssuesExploitedOKItemsItemBasis) UnmarshalText(data []byte) error {
+	switch ExposureGetExposureIssuesExploitedOKItemsItemBasis(data) {
+	case ExposureGetExposureIssuesExploitedOKItemsItemBasisVersion:
+		*s = ExposureGetExposureIssuesExploitedOKItemsItemBasisVersion
+		return nil
+	case ExposureGetExposureIssuesExploitedOKItemsItemBasisProduct:
+		*s = ExposureGetExposureIssuesExploitedOKItemsItemBasisProduct
+		return nil
+	case ExposureGetExposureIssuesExploitedOKItemsItemBasisJsLibrary:
+		*s = ExposureGetExposureIssuesExploitedOKItemsItemBasisJsLibrary
+		return nil
+	case ExposureGetExposureIssuesExploitedOKItemsItemBasisTemplate:
+		*s = ExposureGetExposureIssuesExploitedOKItemsItemBasisTemplate
+		return nil
+	case ExposureGetExposureIssuesExploitedOKItemsItemBasisOpenvas:
+		*s = ExposureGetExposureIssuesExploitedOKItemsItemBasisOpenvas
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ExposureGetExposureIssuesExploitedOKItemsItemSeverity string
+
+const (
+	ExposureGetExposureIssuesExploitedOKItemsItemSeverityCritical ExposureGetExposureIssuesExploitedOKItemsItemSeverity = "critical"
+	ExposureGetExposureIssuesExploitedOKItemsItemSeverityHigh     ExposureGetExposureIssuesExploitedOKItemsItemSeverity = "high"
+	ExposureGetExposureIssuesExploitedOKItemsItemSeverityMedium   ExposureGetExposureIssuesExploitedOKItemsItemSeverity = "medium"
+	ExposureGetExposureIssuesExploitedOKItemsItemSeverityLow      ExposureGetExposureIssuesExploitedOKItemsItemSeverity = "low"
+	ExposureGetExposureIssuesExploitedOKItemsItemSeverityInfo     ExposureGetExposureIssuesExploitedOKItemsItemSeverity = "info"
+)
+
+// AllValues returns all ExposureGetExposureIssuesExploitedOKItemsItemSeverity values.
+func (ExposureGetExposureIssuesExploitedOKItemsItemSeverity) AllValues() []ExposureGetExposureIssuesExploitedOKItemsItemSeverity {
+	return []ExposureGetExposureIssuesExploitedOKItemsItemSeverity{
+		ExposureGetExposureIssuesExploitedOKItemsItemSeverityCritical,
+		ExposureGetExposureIssuesExploitedOKItemsItemSeverityHigh,
+		ExposureGetExposureIssuesExploitedOKItemsItemSeverityMedium,
+		ExposureGetExposureIssuesExploitedOKItemsItemSeverityLow,
+		ExposureGetExposureIssuesExploitedOKItemsItemSeverityInfo,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ExposureGetExposureIssuesExploitedOKItemsItemSeverity) MarshalText() ([]byte, error) {
+	switch s {
+	case ExposureGetExposureIssuesExploitedOKItemsItemSeverityCritical:
+		return []byte(s), nil
+	case ExposureGetExposureIssuesExploitedOKItemsItemSeverityHigh:
+		return []byte(s), nil
+	case ExposureGetExposureIssuesExploitedOKItemsItemSeverityMedium:
+		return []byte(s), nil
+	case ExposureGetExposureIssuesExploitedOKItemsItemSeverityLow:
+		return []byte(s), nil
+	case ExposureGetExposureIssuesExploitedOKItemsItemSeverityInfo:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ExposureGetExposureIssuesExploitedOKItemsItemSeverity) UnmarshalText(data []byte) error {
+	switch ExposureGetExposureIssuesExploitedOKItemsItemSeverity(data) {
+	case ExposureGetExposureIssuesExploitedOKItemsItemSeverityCritical:
+		*s = ExposureGetExposureIssuesExploitedOKItemsItemSeverityCritical
+		return nil
+	case ExposureGetExposureIssuesExploitedOKItemsItemSeverityHigh:
+		*s = ExposureGetExposureIssuesExploitedOKItemsItemSeverityHigh
+		return nil
+	case ExposureGetExposureIssuesExploitedOKItemsItemSeverityMedium:
+		*s = ExposureGetExposureIssuesExploitedOKItemsItemSeverityMedium
+		return nil
+	case ExposureGetExposureIssuesExploitedOKItemsItemSeverityLow:
+		*s = ExposureGetExposureIssuesExploitedOKItemsItemSeverityLow
+		return nil
+	case ExposureGetExposureIssuesExploitedOKItemsItemSeverityInfo:
+		*s = ExposureGetExposureIssuesExploitedOKItemsItemSeverityInfo
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ExposureGetExposureIssuesExploitedOKItemsItemTarget struct {
+	ID   string                                                  `json:"id"`
+	Kind ExposureGetExposureIssuesExploitedOKItemsItemTargetKind `json:"kind"`
+	// The domain or IP address as it was added.
+	Value string `json:"value"`
+}
+
+// GetID returns the value of ID.
+func (s *ExposureGetExposureIssuesExploitedOKItemsItemTarget) GetID() string {
+	return s.ID
+}
+
+// GetKind returns the value of Kind.
+func (s *ExposureGetExposureIssuesExploitedOKItemsItemTarget) GetKind() ExposureGetExposureIssuesExploitedOKItemsItemTargetKind {
+	return s.Kind
+}
+
+// GetValue returns the value of Value.
+func (s *ExposureGetExposureIssuesExploitedOKItemsItemTarget) GetValue() string {
+	return s.Value
+}
+
+// SetID sets the value of ID.
+func (s *ExposureGetExposureIssuesExploitedOKItemsItemTarget) SetID(val string) {
+	s.ID = val
+}
+
+// SetKind sets the value of Kind.
+func (s *ExposureGetExposureIssuesExploitedOKItemsItemTarget) SetKind(val ExposureGetExposureIssuesExploitedOKItemsItemTargetKind) {
+	s.Kind = val
+}
+
+// SetValue sets the value of Value.
+func (s *ExposureGetExposureIssuesExploitedOKItemsItemTarget) SetValue(val string) {
+	s.Value = val
+}
+
+type ExposureGetExposureIssuesExploitedOKItemsItemTargetKind string
+
+const (
+	ExposureGetExposureIssuesExploitedOKItemsItemTargetKindDomain ExposureGetExposureIssuesExploitedOKItemsItemTargetKind = "domain"
+	ExposureGetExposureIssuesExploitedOKItemsItemTargetKindIP     ExposureGetExposureIssuesExploitedOKItemsItemTargetKind = "ip"
+)
+
+// AllValues returns all ExposureGetExposureIssuesExploitedOKItemsItemTargetKind values.
+func (ExposureGetExposureIssuesExploitedOKItemsItemTargetKind) AllValues() []ExposureGetExposureIssuesExploitedOKItemsItemTargetKind {
+	return []ExposureGetExposureIssuesExploitedOKItemsItemTargetKind{
+		ExposureGetExposureIssuesExploitedOKItemsItemTargetKindDomain,
+		ExposureGetExposureIssuesExploitedOKItemsItemTargetKindIP,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ExposureGetExposureIssuesExploitedOKItemsItemTargetKind) MarshalText() ([]byte, error) {
+	switch s {
+	case ExposureGetExposureIssuesExploitedOKItemsItemTargetKindDomain:
+		return []byte(s), nil
+	case ExposureGetExposureIssuesExploitedOKItemsItemTargetKindIP:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ExposureGetExposureIssuesExploitedOKItemsItemTargetKind) UnmarshalText(data []byte) error {
+	switch ExposureGetExposureIssuesExploitedOKItemsItemTargetKind(data) {
+	case ExposureGetExposureIssuesExploitedOKItemsItemTargetKindDomain:
+		*s = ExposureGetExposureIssuesExploitedOKItemsItemTargetKindDomain
+		return nil
+	case ExposureGetExposureIssuesExploitedOKItemsItemTargetKindIP:
+		*s = ExposureGetExposureIssuesExploitedOKItemsItemTargetKindIP
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 type ExposureGetExposureScansRunIDReportOK struct {
 	// The target's first scan: nothing is new or closed since a previous one.
 	Baseline bool `json:"baseline"`
@@ -99239,6 +99680,8 @@ type FindingsGetFindingsOverviewOK struct {
 	// Possible CVEs (Vedette cannot decide them), counted apart from the open findings: "158 open findings
 	// · 16 possible".
 	Possible FindingsGetFindingsOverviewOKPossible `json:"possible"`
+	// Null while External exposure is off (nothing of it is read).
+	Public NilFindingsGetFindingsOverviewOKPublic `json:"public"`
 	// A newer answer is being counted (the findings or notify changed, or nobody looked at Home for a
 	// while): these counts are those of generated_at; ask again in a few seconds.
 	Stale bool `json:"stale"`
@@ -99304,6 +99747,11 @@ func (s *FindingsGetFindingsOverviewOK) GetOpen() FindingsGetFindingsOverviewOKO
 // GetPossible returns the value of Possible.
 func (s *FindingsGetFindingsOverviewOK) GetPossible() FindingsGetFindingsOverviewOKPossible {
 	return s.Possible
+}
+
+// GetPublic returns the value of Public.
+func (s *FindingsGetFindingsOverviewOK) GetPublic() NilFindingsGetFindingsOverviewOKPublic {
+	return s.Public
 }
 
 // GetStale returns the value of Stale.
@@ -99374,6 +99822,11 @@ func (s *FindingsGetFindingsOverviewOK) SetOpen(val FindingsGetFindingsOverviewO
 // SetPossible sets the value of Possible.
 func (s *FindingsGetFindingsOverviewOK) SetPossible(val FindingsGetFindingsOverviewOKPossible) {
 	s.Possible = val
+}
+
+// SetPublic sets the value of Public.
+func (s *FindingsGetFindingsOverviewOK) SetPublic(val NilFindingsGetFindingsOverviewOKPublic) {
+	s.Public = val
 }
 
 // SetStale sets the value of Stale.
@@ -103438,6 +103891,438 @@ func (s *FindingsGetFindingsOverviewOKPossibleCauses) SetVendorSilent(val int) {
 // SetVersionNeeded sets the value of VersionNeeded.
 func (s *FindingsGetFindingsOverviewOKPossibleCauses) SetVersionNeeded(val int) {
 	s.VersionNeeded = val
+}
+
+type FindingsGetFindingsOverviewOKPublic struct {
+	// Open issues of verified public targets (External exposure) that name a CVE an exploited list names
+	// now, one per issue (a CVE on a port): counted apart from the open findings, like possible.
+	Exploited int `json:"exploited"`
+	// The first of them, as GET /exposure/issues/exploited orders them (same fields as ExploitedIssue).
+	Items []FindingsGetFindingsOverviewOKPublicItemsItem `json:"items"`
+	// Of them, the proved ones (ExploitedIssue.strong: basis version without backport, template, or
+	// OpenVAS with QoD 95 or more).
+	Strong int `json:"strong"`
+}
+
+// GetExploited returns the value of Exploited.
+func (s *FindingsGetFindingsOverviewOKPublic) GetExploited() int {
+	return s.Exploited
+}
+
+// GetItems returns the value of Items.
+func (s *FindingsGetFindingsOverviewOKPublic) GetItems() []FindingsGetFindingsOverviewOKPublicItemsItem {
+	return s.Items
+}
+
+// GetStrong returns the value of Strong.
+func (s *FindingsGetFindingsOverviewOKPublic) GetStrong() int {
+	return s.Strong
+}
+
+// SetExploited sets the value of Exploited.
+func (s *FindingsGetFindingsOverviewOKPublic) SetExploited(val int) {
+	s.Exploited = val
+}
+
+// SetItems sets the value of Items.
+func (s *FindingsGetFindingsOverviewOKPublic) SetItems(val []FindingsGetFindingsOverviewOKPublicItemsItem) {
+	s.Items = val
+}
+
+// SetStrong sets the value of Strong.
+func (s *FindingsGetFindingsOverviewOKPublic) SetStrong(val int) {
+	s.Strong = val
+}
+
+type FindingsGetFindingsOverviewOKPublicItemsItem struct {
+	Backport   bool                                                 `json:"backport"`
+	Basis      FindingsGetFindingsOverviewOKPublicItemsItemBasis    `json:"basis"`
+	Cves       []string                                             `json:"cves"`
+	FirstSeen  time.Time                                            `json:"first_seen"`
+	FixedIn    NilString                                            `json:"fixed_in"`
+	Host       string                                               `json:"host"`
+	IssueID    string                                               `json:"issue_id"`
+	LastSeen   time.Time                                            `json:"last_seen"`
+	Port       NilInt                                               `json:"port"`
+	Product    NilString                                            `json:"product"`
+	Qod        NilInt                                               `json:"qod"`
+	Ransomware bool                                                 `json:"ransomware"`
+	Severity   FindingsGetFindingsOverviewOKPublicItemsItemSeverity `json:"severity"`
+	Strong     bool                                                 `json:"strong"`
+	Target     FindingsGetFindingsOverviewOKPublicItemsItemTarget   `json:"target"`
+	Title      string                                               `json:"title"`
+	Version    NilString                                            `json:"version"`
+}
+
+// GetBackport returns the value of Backport.
+func (s *FindingsGetFindingsOverviewOKPublicItemsItem) GetBackport() bool {
+	return s.Backport
+}
+
+// GetBasis returns the value of Basis.
+func (s *FindingsGetFindingsOverviewOKPublicItemsItem) GetBasis() FindingsGetFindingsOverviewOKPublicItemsItemBasis {
+	return s.Basis
+}
+
+// GetCves returns the value of Cves.
+func (s *FindingsGetFindingsOverviewOKPublicItemsItem) GetCves() []string {
+	return s.Cves
+}
+
+// GetFirstSeen returns the value of FirstSeen.
+func (s *FindingsGetFindingsOverviewOKPublicItemsItem) GetFirstSeen() time.Time {
+	return s.FirstSeen
+}
+
+// GetFixedIn returns the value of FixedIn.
+func (s *FindingsGetFindingsOverviewOKPublicItemsItem) GetFixedIn() NilString {
+	return s.FixedIn
+}
+
+// GetHost returns the value of Host.
+func (s *FindingsGetFindingsOverviewOKPublicItemsItem) GetHost() string {
+	return s.Host
+}
+
+// GetIssueID returns the value of IssueID.
+func (s *FindingsGetFindingsOverviewOKPublicItemsItem) GetIssueID() string {
+	return s.IssueID
+}
+
+// GetLastSeen returns the value of LastSeen.
+func (s *FindingsGetFindingsOverviewOKPublicItemsItem) GetLastSeen() time.Time {
+	return s.LastSeen
+}
+
+// GetPort returns the value of Port.
+func (s *FindingsGetFindingsOverviewOKPublicItemsItem) GetPort() NilInt {
+	return s.Port
+}
+
+// GetProduct returns the value of Product.
+func (s *FindingsGetFindingsOverviewOKPublicItemsItem) GetProduct() NilString {
+	return s.Product
+}
+
+// GetQod returns the value of Qod.
+func (s *FindingsGetFindingsOverviewOKPublicItemsItem) GetQod() NilInt {
+	return s.Qod
+}
+
+// GetRansomware returns the value of Ransomware.
+func (s *FindingsGetFindingsOverviewOKPublicItemsItem) GetRansomware() bool {
+	return s.Ransomware
+}
+
+// GetSeverity returns the value of Severity.
+func (s *FindingsGetFindingsOverviewOKPublicItemsItem) GetSeverity() FindingsGetFindingsOverviewOKPublicItemsItemSeverity {
+	return s.Severity
+}
+
+// GetStrong returns the value of Strong.
+func (s *FindingsGetFindingsOverviewOKPublicItemsItem) GetStrong() bool {
+	return s.Strong
+}
+
+// GetTarget returns the value of Target.
+func (s *FindingsGetFindingsOverviewOKPublicItemsItem) GetTarget() FindingsGetFindingsOverviewOKPublicItemsItemTarget {
+	return s.Target
+}
+
+// GetTitle returns the value of Title.
+func (s *FindingsGetFindingsOverviewOKPublicItemsItem) GetTitle() string {
+	return s.Title
+}
+
+// GetVersion returns the value of Version.
+func (s *FindingsGetFindingsOverviewOKPublicItemsItem) GetVersion() NilString {
+	return s.Version
+}
+
+// SetBackport sets the value of Backport.
+func (s *FindingsGetFindingsOverviewOKPublicItemsItem) SetBackport(val bool) {
+	s.Backport = val
+}
+
+// SetBasis sets the value of Basis.
+func (s *FindingsGetFindingsOverviewOKPublicItemsItem) SetBasis(val FindingsGetFindingsOverviewOKPublicItemsItemBasis) {
+	s.Basis = val
+}
+
+// SetCves sets the value of Cves.
+func (s *FindingsGetFindingsOverviewOKPublicItemsItem) SetCves(val []string) {
+	s.Cves = val
+}
+
+// SetFirstSeen sets the value of FirstSeen.
+func (s *FindingsGetFindingsOverviewOKPublicItemsItem) SetFirstSeen(val time.Time) {
+	s.FirstSeen = val
+}
+
+// SetFixedIn sets the value of FixedIn.
+func (s *FindingsGetFindingsOverviewOKPublicItemsItem) SetFixedIn(val NilString) {
+	s.FixedIn = val
+}
+
+// SetHost sets the value of Host.
+func (s *FindingsGetFindingsOverviewOKPublicItemsItem) SetHost(val string) {
+	s.Host = val
+}
+
+// SetIssueID sets the value of IssueID.
+func (s *FindingsGetFindingsOverviewOKPublicItemsItem) SetIssueID(val string) {
+	s.IssueID = val
+}
+
+// SetLastSeen sets the value of LastSeen.
+func (s *FindingsGetFindingsOverviewOKPublicItemsItem) SetLastSeen(val time.Time) {
+	s.LastSeen = val
+}
+
+// SetPort sets the value of Port.
+func (s *FindingsGetFindingsOverviewOKPublicItemsItem) SetPort(val NilInt) {
+	s.Port = val
+}
+
+// SetProduct sets the value of Product.
+func (s *FindingsGetFindingsOverviewOKPublicItemsItem) SetProduct(val NilString) {
+	s.Product = val
+}
+
+// SetQod sets the value of Qod.
+func (s *FindingsGetFindingsOverviewOKPublicItemsItem) SetQod(val NilInt) {
+	s.Qod = val
+}
+
+// SetRansomware sets the value of Ransomware.
+func (s *FindingsGetFindingsOverviewOKPublicItemsItem) SetRansomware(val bool) {
+	s.Ransomware = val
+}
+
+// SetSeverity sets the value of Severity.
+func (s *FindingsGetFindingsOverviewOKPublicItemsItem) SetSeverity(val FindingsGetFindingsOverviewOKPublicItemsItemSeverity) {
+	s.Severity = val
+}
+
+// SetStrong sets the value of Strong.
+func (s *FindingsGetFindingsOverviewOKPublicItemsItem) SetStrong(val bool) {
+	s.Strong = val
+}
+
+// SetTarget sets the value of Target.
+func (s *FindingsGetFindingsOverviewOKPublicItemsItem) SetTarget(val FindingsGetFindingsOverviewOKPublicItemsItemTarget) {
+	s.Target = val
+}
+
+// SetTitle sets the value of Title.
+func (s *FindingsGetFindingsOverviewOKPublicItemsItem) SetTitle(val string) {
+	s.Title = val
+}
+
+// SetVersion sets the value of Version.
+func (s *FindingsGetFindingsOverviewOKPublicItemsItem) SetVersion(val NilString) {
+	s.Version = val
+}
+
+type FindingsGetFindingsOverviewOKPublicItemsItemBasis string
+
+const (
+	FindingsGetFindingsOverviewOKPublicItemsItemBasisVersion   FindingsGetFindingsOverviewOKPublicItemsItemBasis = "version"
+	FindingsGetFindingsOverviewOKPublicItemsItemBasisProduct   FindingsGetFindingsOverviewOKPublicItemsItemBasis = "product"
+	FindingsGetFindingsOverviewOKPublicItemsItemBasisJsLibrary FindingsGetFindingsOverviewOKPublicItemsItemBasis = "js_library"
+	FindingsGetFindingsOverviewOKPublicItemsItemBasisTemplate  FindingsGetFindingsOverviewOKPublicItemsItemBasis = "template"
+	FindingsGetFindingsOverviewOKPublicItemsItemBasisOpenvas   FindingsGetFindingsOverviewOKPublicItemsItemBasis = "openvas"
+)
+
+// AllValues returns all FindingsGetFindingsOverviewOKPublicItemsItemBasis values.
+func (FindingsGetFindingsOverviewOKPublicItemsItemBasis) AllValues() []FindingsGetFindingsOverviewOKPublicItemsItemBasis {
+	return []FindingsGetFindingsOverviewOKPublicItemsItemBasis{
+		FindingsGetFindingsOverviewOKPublicItemsItemBasisVersion,
+		FindingsGetFindingsOverviewOKPublicItemsItemBasisProduct,
+		FindingsGetFindingsOverviewOKPublicItemsItemBasisJsLibrary,
+		FindingsGetFindingsOverviewOKPublicItemsItemBasisTemplate,
+		FindingsGetFindingsOverviewOKPublicItemsItemBasisOpenvas,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FindingsGetFindingsOverviewOKPublicItemsItemBasis) MarshalText() ([]byte, error) {
+	switch s {
+	case FindingsGetFindingsOverviewOKPublicItemsItemBasisVersion:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPublicItemsItemBasisProduct:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPublicItemsItemBasisJsLibrary:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPublicItemsItemBasisTemplate:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPublicItemsItemBasisOpenvas:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FindingsGetFindingsOverviewOKPublicItemsItemBasis) UnmarshalText(data []byte) error {
+	switch FindingsGetFindingsOverviewOKPublicItemsItemBasis(data) {
+	case FindingsGetFindingsOverviewOKPublicItemsItemBasisVersion:
+		*s = FindingsGetFindingsOverviewOKPublicItemsItemBasisVersion
+		return nil
+	case FindingsGetFindingsOverviewOKPublicItemsItemBasisProduct:
+		*s = FindingsGetFindingsOverviewOKPublicItemsItemBasisProduct
+		return nil
+	case FindingsGetFindingsOverviewOKPublicItemsItemBasisJsLibrary:
+		*s = FindingsGetFindingsOverviewOKPublicItemsItemBasisJsLibrary
+		return nil
+	case FindingsGetFindingsOverviewOKPublicItemsItemBasisTemplate:
+		*s = FindingsGetFindingsOverviewOKPublicItemsItemBasisTemplate
+		return nil
+	case FindingsGetFindingsOverviewOKPublicItemsItemBasisOpenvas:
+		*s = FindingsGetFindingsOverviewOKPublicItemsItemBasisOpenvas
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type FindingsGetFindingsOverviewOKPublicItemsItemSeverity string
+
+const (
+	FindingsGetFindingsOverviewOKPublicItemsItemSeverityCritical FindingsGetFindingsOverviewOKPublicItemsItemSeverity = "critical"
+	FindingsGetFindingsOverviewOKPublicItemsItemSeverityHigh     FindingsGetFindingsOverviewOKPublicItemsItemSeverity = "high"
+	FindingsGetFindingsOverviewOKPublicItemsItemSeverityMedium   FindingsGetFindingsOverviewOKPublicItemsItemSeverity = "medium"
+	FindingsGetFindingsOverviewOKPublicItemsItemSeverityLow      FindingsGetFindingsOverviewOKPublicItemsItemSeverity = "low"
+	FindingsGetFindingsOverviewOKPublicItemsItemSeverityInfo     FindingsGetFindingsOverviewOKPublicItemsItemSeverity = "info"
+)
+
+// AllValues returns all FindingsGetFindingsOverviewOKPublicItemsItemSeverity values.
+func (FindingsGetFindingsOverviewOKPublicItemsItemSeverity) AllValues() []FindingsGetFindingsOverviewOKPublicItemsItemSeverity {
+	return []FindingsGetFindingsOverviewOKPublicItemsItemSeverity{
+		FindingsGetFindingsOverviewOKPublicItemsItemSeverityCritical,
+		FindingsGetFindingsOverviewOKPublicItemsItemSeverityHigh,
+		FindingsGetFindingsOverviewOKPublicItemsItemSeverityMedium,
+		FindingsGetFindingsOverviewOKPublicItemsItemSeverityLow,
+		FindingsGetFindingsOverviewOKPublicItemsItemSeverityInfo,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FindingsGetFindingsOverviewOKPublicItemsItemSeverity) MarshalText() ([]byte, error) {
+	switch s {
+	case FindingsGetFindingsOverviewOKPublicItemsItemSeverityCritical:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPublicItemsItemSeverityHigh:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPublicItemsItemSeverityMedium:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPublicItemsItemSeverityLow:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPublicItemsItemSeverityInfo:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FindingsGetFindingsOverviewOKPublicItemsItemSeverity) UnmarshalText(data []byte) error {
+	switch FindingsGetFindingsOverviewOKPublicItemsItemSeverity(data) {
+	case FindingsGetFindingsOverviewOKPublicItemsItemSeverityCritical:
+		*s = FindingsGetFindingsOverviewOKPublicItemsItemSeverityCritical
+		return nil
+	case FindingsGetFindingsOverviewOKPublicItemsItemSeverityHigh:
+		*s = FindingsGetFindingsOverviewOKPublicItemsItemSeverityHigh
+		return nil
+	case FindingsGetFindingsOverviewOKPublicItemsItemSeverityMedium:
+		*s = FindingsGetFindingsOverviewOKPublicItemsItemSeverityMedium
+		return nil
+	case FindingsGetFindingsOverviewOKPublicItemsItemSeverityLow:
+		*s = FindingsGetFindingsOverviewOKPublicItemsItemSeverityLow
+		return nil
+	case FindingsGetFindingsOverviewOKPublicItemsItemSeverityInfo:
+		*s = FindingsGetFindingsOverviewOKPublicItemsItemSeverityInfo
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type FindingsGetFindingsOverviewOKPublicItemsItemTarget struct {
+	ID    string                                                 `json:"id"`
+	Kind  FindingsGetFindingsOverviewOKPublicItemsItemTargetKind `json:"kind"`
+	Value string                                                 `json:"value"`
+}
+
+// GetID returns the value of ID.
+func (s *FindingsGetFindingsOverviewOKPublicItemsItemTarget) GetID() string {
+	return s.ID
+}
+
+// GetKind returns the value of Kind.
+func (s *FindingsGetFindingsOverviewOKPublicItemsItemTarget) GetKind() FindingsGetFindingsOverviewOKPublicItemsItemTargetKind {
+	return s.Kind
+}
+
+// GetValue returns the value of Value.
+func (s *FindingsGetFindingsOverviewOKPublicItemsItemTarget) GetValue() string {
+	return s.Value
+}
+
+// SetID sets the value of ID.
+func (s *FindingsGetFindingsOverviewOKPublicItemsItemTarget) SetID(val string) {
+	s.ID = val
+}
+
+// SetKind sets the value of Kind.
+func (s *FindingsGetFindingsOverviewOKPublicItemsItemTarget) SetKind(val FindingsGetFindingsOverviewOKPublicItemsItemTargetKind) {
+	s.Kind = val
+}
+
+// SetValue sets the value of Value.
+func (s *FindingsGetFindingsOverviewOKPublicItemsItemTarget) SetValue(val string) {
+	s.Value = val
+}
+
+type FindingsGetFindingsOverviewOKPublicItemsItemTargetKind string
+
+const (
+	FindingsGetFindingsOverviewOKPublicItemsItemTargetKindDomain FindingsGetFindingsOverviewOKPublicItemsItemTargetKind = "domain"
+	FindingsGetFindingsOverviewOKPublicItemsItemTargetKindIP     FindingsGetFindingsOverviewOKPublicItemsItemTargetKind = "ip"
+)
+
+// AllValues returns all FindingsGetFindingsOverviewOKPublicItemsItemTargetKind values.
+func (FindingsGetFindingsOverviewOKPublicItemsItemTargetKind) AllValues() []FindingsGetFindingsOverviewOKPublicItemsItemTargetKind {
+	return []FindingsGetFindingsOverviewOKPublicItemsItemTargetKind{
+		FindingsGetFindingsOverviewOKPublicItemsItemTargetKindDomain,
+		FindingsGetFindingsOverviewOKPublicItemsItemTargetKindIP,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FindingsGetFindingsOverviewOKPublicItemsItemTargetKind) MarshalText() ([]byte, error) {
+	switch s {
+	case FindingsGetFindingsOverviewOKPublicItemsItemTargetKindDomain:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKPublicItemsItemTargetKindIP:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FindingsGetFindingsOverviewOKPublicItemsItemTargetKind) UnmarshalText(data []byte) error {
+	switch FindingsGetFindingsOverviewOKPublicItemsItemTargetKind(data) {
+	case FindingsGetFindingsOverviewOKPublicItemsItemTargetKindDomain:
+		*s = FindingsGetFindingsOverviewOKPublicItemsItemTargetKindDomain
+		return nil
+	case FindingsGetFindingsOverviewOKPublicItemsItemTargetKindIP:
+		*s = FindingsGetFindingsOverviewOKPublicItemsItemTargetKindIP
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 type FindingsGetFindingsPossibleAuditOK struct {
@@ -188503,6 +189388,51 @@ func (o NilFindingsGetFindingsOverviewOKIncidents) Get() (v FindingsGetFindingsO
 
 // Or returns value if set, or given parameter if does not.
 func (o NilFindingsGetFindingsOverviewOKIncidents) Or(d FindingsGetFindingsOverviewOKIncidents) FindingsGetFindingsOverviewOKIncidents {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilFindingsGetFindingsOverviewOKPublic returns new NilFindingsGetFindingsOverviewOKPublic with value set to v.
+func NewNilFindingsGetFindingsOverviewOKPublic(v FindingsGetFindingsOverviewOKPublic) NilFindingsGetFindingsOverviewOKPublic {
+	return NilFindingsGetFindingsOverviewOKPublic{
+		Value: v,
+	}
+}
+
+// NilFindingsGetFindingsOverviewOKPublic is nullable FindingsGetFindingsOverviewOKPublic.
+type NilFindingsGetFindingsOverviewOKPublic struct {
+	Value FindingsGetFindingsOverviewOKPublic
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilFindingsGetFindingsOverviewOKPublic) SetTo(v FindingsGetFindingsOverviewOKPublic) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilFindingsGetFindingsOverviewOKPublic) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilFindingsGetFindingsOverviewOKPublic) SetToNull() {
+	o.Null = true
+	var v FindingsGetFindingsOverviewOKPublic
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilFindingsGetFindingsOverviewOKPublic) Get() (v FindingsGetFindingsOverviewOKPublic, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilFindingsGetFindingsOverviewOKPublic) Or(d FindingsGetFindingsOverviewOKPublic) FindingsGetFindingsOverviewOKPublic {
 	if v, ok := o.Get(); ok {
 		return v
 	}

@@ -23,6 +23,48 @@ type HomeSources struct {
 	Devices   func(ctx context.Context) (total, pending int, err error)
 	Alerts    func(ctx context.Context, since time.Time) (sent, failed int, err error)
 	Incidents func(ctx context.Context) (open, urgent int, err error)
+	// Public is External exposure's open issues of verified public targets that name an exploited CVE (S-EXP-2b), counted apart from
+	// the findings; nil (no source, or the module off) answers null.
+	Public func(ctx context.Context) (*PublicExploited, error)
+}
+
+// PublicExploited is contract.ts Overview.public: exposure's exploited issues, counted apart from the open findings like possible, and
+// the first PublicTop of them in exposure's order.
+type PublicExploited struct {
+	Exploited int           `json:"exploited"`
+	Strong    int           `json:"strong"`
+	Items     []PublicIssue `json:"items"`
+}
+
+// PublicTop is how many of the public exploited issues Home's overview carries (contract.ts PUBLIC_TOP).
+const PublicTop = 5
+
+// PublicIssue is one of them (contract.ts ExploitedIssue), as exposure states it: findings reads none of its fields.
+type PublicIssue struct {
+	IssueID    string       `json:"issue_id"`
+	Target     PublicTarget `json:"target"`
+	Host       string       `json:"host"`
+	Port       *int         `json:"port"`
+	CVEs       []string     `json:"cves"`
+	Title      string       `json:"title"`
+	Severity   string       `json:"severity"`
+	Basis      string       `json:"basis"`
+	Backport   bool         `json:"backport"`
+	QoD        *int         `json:"qod"`
+	Strong     bool         `json:"strong"`
+	Ransomware bool         `json:"ransomware"`
+	Product    *string      `json:"product"`
+	Version    *string      `json:"version"`
+	FixedIn    *string      `json:"fixed_in"`
+	FirstSeen  string       `json:"first_seen"`
+	LastSeen   string       `json:"last_seen"`
+}
+
+// PublicTarget is the target a public issue is of.
+type PublicTarget struct {
+	ID    string `json:"id"`
+	Value string `json:"value"`
+	Kind  string `json:"kind"`
 }
 
 // SetHome registers the sources of the device and alert counts (the binary, at start-up).

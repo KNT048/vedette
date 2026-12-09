@@ -513,6 +513,20 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   `TestContract_INV50_WordPressHTTPAndHTTPSAreOneSite`), `TestDeepSettings_WordPressReadsTakeTheIPTargetsWebSettings`,
   `cmd/vedette` `TestWordPressPlan_*`, `TestExposureRunnerAsksWordPressComponents`, `TestExposureRunnerHandsTheAddressSettingsToTheWordPressReads`,
   `TestExposureMatcher_CPE23Strings`, `TestExposureMatcher_WordPressComponents`.
+- **INV-51** (S-EXP-2b; `exploited.go`, `writer.go`, `reuse.go`; `cmd/vedette` `publicExploited`, `exposurematch.go`) **The open issues
+  that name a CVE an exploited list names now are one list for Home and Findings, each with how it was found.** `ExploitedIssues` (`GET
+  /exposure/issues/exploited`, and Home's `public` through findings' `HomeSources.Public`) reads every open issue with a CVE, keeps
+  the CVEs today's lists carry (the Matcher's `ExploitedLookup`, with the ransomware flag; else `Config.Exploited`), and states its
+  basis: a match issue's own (`version`, `product`, `js_library`, `template`), `template` for nuclei and for an nmap script that
+  confirmed the finding, `openvas` with the result's QoD. Strong: a version without a distribution's possible backport, a template, or
+  OpenVAS at QoD 95 or more (an active check; a banner's version is 80). The order is strong, severity, ransomware, then the last seen
+  first; at most 500 with the total. A match issue stores how it was matched and an OpenVAS one its QoD in its detail
+  (`storedDetail`: `match` with the product, version and first fixed release the matcher read, `openvas`), written at every scan and
+  kept by a reuse; the issue lists do not show them (their contract has no such field). An issue stored before reads its basis from
+  its evidence line and its backport from its severity (high on a version basis), with no product, version, fix or QoD. A WordPress
+  component's issue, bound to no service, takes its site's address and port from its key (`wpSiteOf`)
+  (`TestExploitedIssues_StrongFirstWithHowEachWasFound`, `TestExploitedIssues_StopsAtTheMaxAndCountsEvery`,
+  `TestExploitedIssues_TheEndpoint`, `TestIssues_MatchAndOpenVASKeepHowTheyFound`).
 ## Preconditions and postconditions
 
 - **PRE-1 / POST-1** `StartScan`: operator and INV-1 (first scan of a target: INV-17); when the run ends, its rows are written and

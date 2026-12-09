@@ -11,6 +11,10 @@ import { assetsStore, modulesStore, sessionStore } from '@/mocks/stores'
 import { records as modelRecords } from '@/features/findings/modelMocks'
 import { inventorySettingsStore } from '@/features/inventory/mocks'
 
+/** External exposure off: Home has only the devices' fixes to order (the sample's public addresses carry proved exploited issues,
+ *  which would lead it). */
+const noPublicAddresses = () => modulesStore.update((l) => l.map((m) => (m.id === 'exposure' ? { ...m, enabled: false } : m)))
+
 /** Settings → Feeds: opens a feed's drawer from its row (the row's name is its button) and returns the drawer. */
 async function openFeed(name: string) {
   await userEvent.click(await screen.findByRole('button', { name: `Open ${name}` }, { timeout: 5000 }))
@@ -32,6 +36,7 @@ describe('feeds: home (S-FEED-1, S-FEED-2)', () => {
   })
 
   it('Home at a glance comes from one read: the next fix is the headline, the posture counts once, the fixes after it open onto their CVEs, the queue links to its lists', async () => {
+    noPublicAddresses() // the devices' fixes alone (the public addresses' issues: homePublic.test.tsx)
     const seen: string[] = []
     server.events.on('request:start', ({ request }) => { seen.push(new URL(request.url).pathname) })
     renderApp('/')
@@ -145,6 +150,7 @@ describe('feeds: home (S-FEED-1, S-FEED-2)', () => {
 
   it('nothing open: the good-news headline, no list of fixes (#825)', async () => {
     modelRecords.set([])
+    noPublicAddresses()
     renderApp('/')
     expect(await screen.findByRole('heading', { level: 1, name: 'Today: No open findings' })).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'After that' })).toBeNull()
@@ -285,6 +291,7 @@ describe('feeds: home (S-FEED-1, S-FEED-2)', () => {
 
   it('on a box that never fetched a feed, Home at a glance claims nothing: no green 0, no "nothing exploited" (#825)', async () => {
     modelRecords.set([])
+    noPublicAddresses()
     server.use(http.get('*/api/v1/feeds/status', () => HttpResponse.json({ generated_at: '1970-01-01T00:00:00Z', kev_catalog_version: '', sources: [], inventory_on: true })))
     renderApp('/')
     const glance = await screen.findByRole('region', { name: 'Your posture' })
@@ -519,6 +526,7 @@ describe('feeds: what the real backend needs from the GUI (mock → real)', () =
     server.use(http.get('*/api/v1/feeds/status', () => HttpResponse.json({ generated_at: '1970-01-01T00:00:00Z', kev_catalog_version: '', sources: [], inventory_on: false })))
     server.use(http.get('*/api/v1/feeds/hot', () => HttpResponse.json({ window: '7d', rows: [], latest: null })))
     // nothing to fix first, so the dashboard has room for the "no data yet" sentence instead of a green "nothing exploited"
+    noPublicAddresses()
     const { overview } = await import('@/features/findings/modelMocks')
     server.use(http.get('*/api/v1/findings/overview', () => HttpResponse.json({ ...overview(), first: [] })))
     renderApp('/')

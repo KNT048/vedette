@@ -16,6 +16,12 @@
     "installedNow": "Version {{version}} is installed now.",
     "installed": "{{version}} installed",
     "openFix": "Open the fix",
+    "openIssue": "Open the issue",
+    "public": {
+      "why": "Reachable from the Internet · {{how}}",
+      "closes_one": "It closes {{cve}}, rated {{band}}.",
+      "closes_other": "It closes {{count}} CVEs, rated {{band}}."
+    },
     "why": {
       "none": "No sign of attacks yet",
       "attack": "Seen on your network {{when}}",
@@ -53,7 +59,16 @@
       "ofDevices_one": "of {{formatted}} device",
       "ofDevices_other": "of {{formatted}} devices",
       "fixes_one": "Cleared by {{formatted}} fix, {{exploited}} for exploited vulnerabilities",
-      "fixes_other": "Cleared by {{formatted}} fixes, {{exploited}} for exploited vulnerabilities"
+      "fixes_other": "Cleared by {{formatted}} fixes, {{exploited}} for exploited vulnerabilities",
+      "public": "Public addresses",
+      "publicUnit_one": "exploited vulnerability",
+      "publicUnit_other": "exploited vulnerabilities",
+      "publicSplit": "{{strong}} confirmed, {{weak}} may be false alarms",
+      "publicAllSure_one": "Confirmed",
+      "publicAllSure_other": "All {{count}} confirmed",
+      "publicNoneSure_one": "Not confirmed: may be a false alarm",
+      "publicNoneSure_other": "None confirmed: each may be a false alarm",
+      "publicNone": "None found by the last scans"
     },
     "byUrgency": "Open findings by urgency",
     "bySeverity": "Open findings by severity",

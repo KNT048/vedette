@@ -107,7 +107,7 @@ func (s *Service) writeScan(ctx context.Context, tx *sql.Tx, w scanWrite) (writt
 	out.closed, out.retireLines = gone.closed, retireLines(gone.network, gone.unreached, gone.held)
 	retiredIDs := gone.retired
 	out.counts.ClosedServices = len(out.closed)
-	issues := surfaceIssues(w.c, w.at)
+	issues := append(surfaceIssues(w.c, w.at), wpIssues(w.c.WebComponents)...)
 	ran := engineSet{EngineSurface: true}
 	for e, ok := range w.ran {
 		ran[e] = ok
@@ -824,7 +824,15 @@ func matchIssues(rows []VulnRow) []issueIn {
 		if r.Basis == "product" || r.Basis == "js_library" || r.Backport != "" {
 			sev = "high" // only the product matched, or a distribution may have backported the fix: not proved
 		}
-		in := issueIn{engine: EngineMatch, key: r.CVE, port: r.Port, severity: sev, cves: []string{r.CVE},
+		key := r.CVE
+		if r.Site != "" { // a WordPress component's CVE is its site's (INV-50): two sites never share one issue
+			kind, slug, _ := strings.Cut(r.Component, ":")
+			key = r.CVE + keyWPMatch + kind + ":" + slug + "@" + r.Site
+			if kind == "core" {
+				key = r.CVE + keyWPMatch + "core@" + r.Site
+			}
+		}
+		in := issueIn{engine: EngineMatch, key: key, port: r.Port, severity: sev, cves: []string{r.CVE},
 			title:  clipText(firstOf(r.Name, r.CVE), 300),
 			detail: IssueDetail{Description: r.Summary, Evidence: []string{fmt.Sprintf("%s:%d (%s)", r.IP, r.Port, r.Basis)}}}
 		if _, err := netip.ParseAddr(r.IP); err == nil {
@@ -1082,6 +1090,8 @@ func scanCoverage(w scanWrite) map[IssueEngine]coverFunc {
 	return map[IssueEngine]coverFunc{
 		EngineSurface: func(x issueWhere) bool {
 			switch {
+			case strings.HasPrefix(x.key, keyWP): // a WordPress component: only a run whose reads of its site finished and asked about it (INV-50)
+				return wpCovered(c, EngineSurface, x.key)
 			case strings.HasPrefix(x.key, keyScript):
 				return scripted[ipKey(x.ip)] && (!x.service || x.seen)
 			case strings.HasPrefix(x.key, keyScriptDisruptive): // only a later run of the disruptive scripts closes one (writeDisruptive)
@@ -1109,6 +1119,9 @@ func scanCoverage(w scanWrite) map[IssueEngine]coverFunc {
 			return ok && pages[siteOf(site)]
 		},
 		EngineMatch: func(x issueWhere) bool { // the comparison read the service again this run
+			if strings.Contains(x.key, keyWPMatch) { // a WordPress component's CVE: by the reads of its site, whatever its service (INV-50)
+				return wpCovered(c, EngineMatch, x.key)
+			}
 			return x.service && x.seen && compared[portKey(x.ip, x.port)]
 		},
 	}

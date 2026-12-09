@@ -15,10 +15,7 @@ import (
 
 func migratedDB(t *testing.T) *store.DB {
 	t.Helper()
-	db := storetest.New(t)
-	if err := store.Migrate(t.Context(), db, "core", os.DirFS("../../modules/core/migrations/sqlite")); err != nil {
-		t.Fatal(err)
-	}
+	db := storetest.Migrated(t, storetest.Migration{Module: "core", FS: os.DirFS("../../modules/core/migrations/sqlite")})
 	return db
 }
 

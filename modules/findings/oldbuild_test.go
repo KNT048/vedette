@@ -88,7 +88,7 @@ func TestOlderBuild_AThirdPartysOldTestedBuildIsCountedApart(t *testing.T) {
 		t.Errorf("causes add up to %d, want the main possible number %d", sum, c.Possible)
 	}
 
-	o, err := NewFindingHandlers(e.svc, e.inv, e.feeds, nil).Overview(t.Context())
+	o, err := NewFindingHandlers(t.Context(), e.svc, e.inv, e.feeds, nil).Overview(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}

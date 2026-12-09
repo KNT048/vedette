@@ -19,6 +19,7 @@ func TestMigrationRemovedKeepsTheStoredDevices(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	db := storetest.New(t)
+	// migrates on purpose: the test is about this migration on pre-filled data
 	if err := store.Migrate(ctx, db, "core", core.Migrations); err != nil {
 		t.Fatal(err)
 	}
@@ -43,6 +44,7 @@ func TestMigrationRemovedKeepsTheStoredDevices(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
+	// migrates on purpose: the test is about this migration on pre-filled data
 	if err := store.Migrate(ctx, db, "inventory", inventory.Migrations); err != nil {
 		t.Fatal(err)
 	}

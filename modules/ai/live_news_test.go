@@ -10,7 +10,6 @@ import (
 
 	"github.com/knt048/vedette/core/audit"
 	"github.com/knt048/vedette/core/secrets"
-	"github.com/knt048/vedette/core/store"
 	"github.com/knt048/vedette/core/store/storetest"
 	"github.com/knt048/vedette/modules/ai"
 	"github.com/knt048/vedette/modules/ai/provider"
@@ -39,13 +38,7 @@ func TestLiveCVENews(t *testing.T) {
 		t.Skip("set VEDETTE_LIVE_AI=1 and ANTHROPIC_API_KEY to run the live AI test")
 	}
 	ctx := t.Context()
-	db := storetest.New(t)
-	if err := store.Migrate(ctx, db, "core", core.Migrations); err != nil {
-		t.Fatal(err)
-	}
-	if err := store.Migrate(ctx, db, "ai", ai.Migrations); err != nil {
-		t.Fatal(err)
-	}
+	db := storetest.Migrated(t, storetest.Migration{Module: "core", FS: core.Migrations}, storetest.Migration{Module: "ai", FS: ai.Migrations})
 	sec, err := secrets.New([]byte("0123456789abcdef0123456789abcdef"))
 	if err != nil {
 		t.Fatal(err)

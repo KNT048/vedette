@@ -92,7 +92,7 @@ dev-api:
 
 # PR gate: only what changed; when a shared file changes it switches to the full verify by itself.
 check:
-	scripts/check.sh
+	NOCHECKPTR='$(NOCHECKPTR)' scripts/check.sh
 
 # Optional (not required before pushing): changed packages, no -race, no dependent
 # packages, no Playwright. CI is the merge gate.
@@ -168,16 +168,24 @@ openapi-check:
 test:
 	pnpm --dir web test
 
+# Every go test with -race passes $(NOCHECKPTR). -race implies -d=checkptr for every package it builds (cmd/compile), and the
+# SQLite driver (modernc.org/sqlite, libc) is C translated to Go: it computes pointers everywhere and checkptr checks each one,
+# 9-15 % of the race CPU profile of the heaviest packages. Off for modernc.org/... alone, a sample of cmd/vedette's tests took
+# 33-60 % less CPU. Vedette's own code and every other module keep checkptr. A later -gcflags for the same packages (for example
+# -gcflags=all=...) replaces this one: go applies the last pattern that matches a package.
+NOCHECKPTR = -gcflags=modernc.org/...=-d=checkptr=0
+
 # test-go also runs internal/release, and the host's pull and embedded-keys tests (real minisign and cosign vectors, end to end), with the throwaway release keys (-tags releasetestkeys, keys_testonly.go); production never passes that tag
 test-go:
-	go test -race ./...
+	go test -race $(NOCHECKPTR) ./...
 	$(MAKE) test-go-release
 
 test-go-release:
-	go test -race -tags releasetestkeys ./internal/release/...
-	go test -race -tags releasetestkeys -run 'Pull|Embedded|CommittedVectors' ./modules/host/
+	go test -race $(NOCHECKPTR) -tags releasetestkeys ./internal/release/...
+	go test -race $(NOCHECKPTR) -tags releasetestkeys -run 'Pull|Embedded|CommittedVectors' ./modules/host/
 
-# CI: the same `go test -race ./...` in SHARDS parallel jobs. `make test-go-shard SHARD=2` runs the second.
+# CI: the same `go test -race ./...` in SHARDS parallel jobs (DAILY_SHARDS in the daily run, set by its go-test matrix).
+# `make test-go-shard SHARD=2` runs the second.
 # RACE= drops the race detector: every go-test but the daily run's does, so main's test cache serves pull requests.
 # CHANGED_BASE=<ref> (pull requests) keeps only the shard's packages that the change since <ref> reaches: the packages
 # holding a changed file and their direct importers (scripts/ci Affected); a changed Go-side path outside every package runs all.
@@ -190,6 +198,7 @@ test-go-release:
 # SKIPTESTS=1 (the default) skips the tests of scripts/ci/skip-tests.txt (slow ones, quarantined flaky ones); the daily
 # schedule sets SKIPTESTS= and runs them all. -skip is a cacheable flag, so main's test cache still serves pull requests.
 SHARDS ?= 4
+DAILY_SHARDS = 8
 RACE ?= -race
 SKIPTESTS ?= 1
 CHANGED_BASE ?=
@@ -198,29 +207,38 @@ test-go-shard:
 	@export CI_CHANGED_BASE="$(CHANGED_BASE)"; \
 	c=$$(go run ./scripts/ci shard $(SHARD) $(SHARDS) cached) && u=$$(go run ./scripts/ci shard $(SHARD) $(SHARDS) uncached) || exit 1; \
 	skip='^$$'; if [ -n "$(SKIPTESTS)" ]; then skip=$$(go run ./scripts/ci skip) || exit 1; skip=$${skip:-^$$}; fi; \
-	s=0; if [ -n "$$c" ]; then go test $(RACE) -timeout 18m -skip "$$skip" $(GOTESTFLAGS) $$c || s=1; fi; \
-	if [ -n "$$u" ]; then go test $(RACE) -count=1 -timeout 18m -skip "$$skip" $(GOTESTFLAGS) $$u || s=1; fi; exit $$s
+	s=0; if [ -n "$$c" ]; then go test $(RACE) $(if $(RACE),$(NOCHECKPTR)) -timeout 18m -skip "$$skip" $(GOTESTFLAGS) $$c || s=1; fi; \
+	if [ -n "$$u" ]; then go test $(RACE) $(if $(RACE),$(NOCHECKPTR)) -count=1 -timeout 18m -skip "$$skip" $(GOTESTFLAGS) $$u || s=1; fi; exit $$s
 
-# The shards together must be exactly `go list ./...` (no package lost, none twice).
+# The shards together must be exactly `go list ./...` (no package lost, none twice), split in SHARDS and in DAILY_SHARDS.
 test-go-shards-check:
-	@want=$$(go list ./... | sort) && got=$$(for i in $$(seq 1 $(SHARDS)); do go run ./scripts/ci shard $$i $(SHARDS); done | sort) && \
-	test "$$want" = "$$got" && echo "test-go-shards-check: $(SHARDS) shards cover $$(echo "$$want" | wc -l | tr -d ' ') packages exactly" || { echo "test-go-shards-check: shards differ from go list ./..."; exit 1; }
+	@want=$$(go list ./... | sort) && for n in $$(echo $(SHARDS) $(DAILY_SHARDS) | tr ' ' '\n' | sort -u); do \
+		got=$$(for i in $$(seq 1 $$n); do go run ./scripts/ci shard $$i $$n; done | sort) && \
+		test "$$want" = "$$got" && echo "test-go-shards-check: $$n shards cover $$(echo "$$want" | wc -l | tr -d ' ') packages exactly" || { echo "test-go-shards-check: $$n shards differ from go list ./..."; exit 1; }; \
+	done
 
 # CI change detection: prints go/web/vuln/audit switches (to $$GITHUB_OUTPUT when set) from GITHUB_EVENT_NAME and git diff HEAD^1..HEAD.
 ci-changes:
 	go run ./scripts/ci changes
 
-# The daily run's flaky issue, CI only (GH_TOKEN, GH_REPO): the failed go-test jobs' logs of this run become the list of
-# failed tests by package, added to the one open issue labelled flaky (or a new one). Job logs are fetched with curl:
-# they contain terminal escape sequences, which recent gh versions refuse to print.
+# The daily run's report, CI only (GH_TOKEN, GH_REPO): every go-test job's log of this run becomes the failed tests by package (a
+# package killed by its -timeout as a timeout, with the tests then running), then every package over half of DAILY_TEST_TIMEOUT
+# and every go-test job over half of DAILY_JOB_TIMEOUT, so one is seen before it is killed. The schedule adds the report to the
+# one open issue labelled flaky (or a new one); a green run with nothing over half reports nothing; a manual daily run writes it
+# to the job summary only. Both limits follow ci.yml's go-test job (its daily -timeout and timeout-minutes). Job logs are fetched
+# with curl: they contain terminal escape sequences, which recent gh versions refuse to print.
+DAILY_TEST_TIMEOUT = 40m
+DAILY_JOB_TIMEOUT = 50m
 ci-flaky:
 	@test -n "$$GITHUB_RUN_ID" && test -n "$$GH_REPO" || { echo "ci-flaky runs in CI (GITHUB_RUN_ID, GH_REPO, GH_TOKEN)"; exit 2; }
 	@url="$$GITHUB_SERVER_URL/$$GH_REPO/actions/runs/$$GITHUB_RUN_ID"; \
-	jobs=$$(gh api "repos/$$GH_REPO/actions/runs/$$GITHUB_RUN_ID/jobs?per_page=100" --jq '.jobs[] | select(.conclusion != "success" and .conclusion != "skipped" and (.name | startswith("go-test"))) | .id') || exit 1; \
-	: > logs.txt; for j in $$jobs; do curl -fsSL -H "Authorization: Bearer $$GH_TOKEN" -H "Accept: application/vnd.github+json" \
+	gh api "repos/$$GH_REPO/actions/runs/$$GITHUB_RUN_ID/jobs?per_page=100" > jobs.tsv \
+		--jq '.jobs[] | select(.conclusion != "skipped" and (.name | startswith("go-test"))) | [.id, .name, .conclusion, .started_at, .completed_at] | @tsv' || exit 1; \
+	: > logs.txt; for j in $$(cut -f1 jobs.tsv); do curl -fsSL -H "Authorization: Bearer $$GH_TOKEN" -H "Accept: application/vnd.github+json" \
 		"$${GITHUB_API_URL:-https://api.github.com}/repos/$$GH_REPO/actions/jobs/$$j/logs" >> logs.txt || exit 1; done; \
-	go run ./scripts/ci flaky "$$url" < logs.txt > flaky.md || exit 1; rm -f logs.txt; \
-	[ -s flaky.md ] || echo "The daily run failed in go-test, but no failed test was found in its logs: $$url" > flaky.md; \
+	go run ./scripts/ci flaky "$$url" $(DAILY_TEST_TIMEOUT) $(DAILY_JOB_TIMEOUT) jobs.tsv < logs.txt > flaky.md || exit 1; rm -f logs.txt jobs.tsv; \
+	if [ ! -s flaky.md ]; then echo "ci-flaky: no failed test, nothing over half of its time limit"; rm -f flaky.md; exit 0; fi; \
+	if [ "$$GITHUB_EVENT_NAME" != schedule ]; then cat flaky.md >> "$$GITHUB_STEP_SUMMARY"; s=$$?; rm -f flaky.md; exit $$s; fi; \
 	gh label create flaky --color d93f0b --description "A test failed in the daily -count=2 -shuffle=on run" --force >/dev/null || exit 1; \
 	n=$$(gh issue list --label flaky --state open --json number --jq '.[0].number') || exit 1; \
 	if [ -n "$$n" ]; then gh issue comment "$$n" --body-file flaky.md; else gh issue create --title "Flaky tests (daily -count=2 -shuffle=on run)" --label flaky --body-file flaky.md; fi; \

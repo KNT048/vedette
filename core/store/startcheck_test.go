@@ -19,6 +19,7 @@ func TestQuickCheckFindsDamage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// migrates on purpose: the test is about the checks around a migration
 	if err := store.Migrate(ctx, db, "probe", fstest.MapFS{"0001_a.sql": {Data: []byte("-- +goose Up\nCREATE TABLE probe_a (x TEXT);\nCREATE INDEX probe_a_x ON probe_a (x);\n" +
 		"WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i < 2000) INSERT INTO probe_a SELECT hex(randomblob(40)) FROM n;\n")}}); err != nil {
 		t.Fatal(err)

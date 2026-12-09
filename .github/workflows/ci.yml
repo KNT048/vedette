@@ -6,7 +6,7 @@
 # commit SHA.
 #
 # Shape: `changes` decides what a run needs (scripts/ci, no third-party action);
-# go-static, go-lint, go-test (4 shards, weighted by scripts/ci/testtime.tsv) and go-release run in parallel; web-verify runs the web
+# go-static, go-lint, go-test (4 shards, 8 in the daily run, weighted by scripts/ci/testtime.tsv) and go-release run in parallel; web-verify runs the web
 # suite. go-static and go-lint each keep a rolling Go cache that only main saves.
 # A pull request tests only what it reaches: go-test the packages holding a changed file, their direct importers and the
 # guard packages whose tests read other packages' source (CHANGED_BASE, scripts/ci Affected, guardPackages), web-verify the vitest tests of the changed files (make verify-web-pr, no build). A
@@ -15,8 +15,8 @@
 # hand. The push to main runs the full suite again and saves main's Go caches.
 # go-test runs -race in the daily run only: pull requests and pushes to main run without it,
 # and skip the slow and quarantined tests of scripts/ci/skip-tests.txt, which only the daily run runs.
-# The daily schedule runs everything twice, uncached and shuffled (-count=2 -shuffle=on), and its failed tests go to
-# the issue labelled flaky.
+# The daily schedule runs everything twice, uncached and shuffled (-count=2 -shuffle=on), and its failed tests, and every package
+# or shard over half of its time limit, go to the issue labelled flaky.
 # `go` and `web` always run and always report under those names (the required checks on main): they succeed only when every
 # job they need succeeded or was skipped because `changes` said it was not needed. A failed or cancelled job fails the aggregator.
 name: ci
@@ -29,7 +29,8 @@ on:
   schedule:
     - cron: "17 2 * * *" # daily audit on main (SECURITY.md)
   # A manual run tests everything once; with daily it tests like the daily schedule (-race, twice, shuffled, the slow and
-  # quarantined tests too), so a fix to a flaky test can be checked on its branch the same day. Only the schedule files issues.
+  # quarantined tests too), so a fix to a flaky test can be checked on its branch the same day. Only the schedule files issues: a
+  # manual daily run shows the same report in its flaky job's summary.
   workflow_dispatch:
     inputs:
       daily:
@@ -145,11 +146,15 @@ jobs:
     needs: changes
     if: needs.changes.outputs.tests == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: ${{ (github.event_name == 'schedule' || inputs.daily) && 50 || 20 }} # the daily run tests everything twice
+    # The daily run tests everything twice; DAILY_JOB_TIMEOUT in the Makefile (the flaky report's job limit) follows it.
+    timeout-minutes: ${{ (github.event_name == 'schedule' || inputs.daily) && 50 || 20 }}
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4] # SHARDS in the Makefile
+        # SHARDS shards (Makefile), DAILY_SHARDS in the daily run: with -race and every test twice it is by far the longest run,
+        # and its length is set by its heaviest packages and by what shares a runner's 4 CPUs with them. Each job passes the count
+        # on as SHARDS.
+        shard: ${{ fromJSON((github.event_name == 'schedule' || inputs.daily) && '[1, 2, 3, 4, 5, 6, 7, 8]' || '[1, 2, 3, 4]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -169,19 +174,21 @@ jobs:
             ~/go/pkg/mod
           key: go-test-${{ runner.os }}-${{ matrix.shard }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: go-test-${{ runner.os }}-${{ matrix.shard }}-
-      - name: go test (-race daily only), shard ${{ matrix.shard }} of 4
+      - name: go test (-race daily only), shard ${{ matrix.shard }} of ${{ strategy.job-total }}
         env:
+          SHARDS: ${{ strategy.job-total }}
           # Only the daily run uses the race detector (4-8x slower: modules/ai 180 s vs 17 s); pull requests and
           # pushes to main test without it, so pull requests reuse main's test cache. A race is caught within a day of its merge.
           RACE: ${{ (github.event_name == 'schedule' || inputs.daily) && '-race' || '' }}
           # The tests of scripts/ci/skip-tests.txt (slow, quarantined flaky) run only in the daily schedule.
           SKIPTESTS: ${{ github.event_name != 'schedule' && !inputs.daily && '1' || '' }}
           # The daily run tests everything twice, uncached, in a shuffled order, to find flaky tests (the flaky job lists them).
+          # Its -timeout is DAILY_TEST_TIMEOUT in the Makefile (the flaky report's limit per package).
           # -shuffle stays off elsewhere: it is not a cacheable flag, so it would turn the test cache off (go help test).
           GOTESTFLAGS: ${{ (github.event_name == 'schedule' || inputs.daily) && '-count=2 -shuffle=on -timeout=40m' || '' }}
           # A pull request tests the packages it changed and their direct importers; main and the daily run test all.
           CHANGED_BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}
-        run: make test-go-shard SHARD=${{ matrix.shard }} RACE="$RACE" SKIPTESTS="$SKIPTESTS" CHANGED_BASE="$CHANGED_BASE"
+        run: make test-go-shard SHARD=${{ matrix.shard }} SHARDS="$SHARDS" RACE="$RACE" SKIPTESTS="$SKIPTESTS" CHANGED_BASE="$CHANGED_BASE"
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'schedule')
         with:
@@ -190,10 +197,12 @@ jobs:
             ~/go/pkg/mod
           key: go-test-${{ runner.os }}-${{ matrix.shard }}-${{ github.run_id }}-${{ github.run_attempt }}
 
-  # A failed daily run adds its failed tests to the one open issue labelled flaky. Only this job may write issues.
+  # After every daily run, green or red: its failed tests, timeouts, and every package and shard over half of its time limit go to
+  # the one open issue labelled flaky (make ci-flaky); a green run with nothing over half adds nothing. Only the schedule writes
+  # the issue, a manual daily run shows the report in this job's summary. Only this job may write issues.
   flaky:
     needs: [changes, go-test]
-    if: always() && github.event_name == 'schedule' && needs.go-test.result != 'success' && needs.go-test.result != 'skipped' # a timed-out shard ends cancelled
+    if: always() && (github.event_name == 'schedule' || inputs.daily) && needs.go-test.result != 'skipped' # go-test green, failed or cancelled (a shard past its job limit)
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -208,7 +217,7 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false # scripts/ci uses the standard library only
-      - name: Open or update the flaky issue
+      - name: Report failed tests and time budget (the flaky issue)
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}

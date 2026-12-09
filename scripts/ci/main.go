@@ -27,7 +27,7 @@ func main() {
 
 func run(args []string) error {
 	if len(args) == 0 {
-		return fmt.Errorf("usage: ci changes | ci shard I N [cached|uncached] | ci times LOG | ci flaky RUN_URL < LOGS | ci skip")
+		return fmt.Errorf("usage: ci changes | ci shard I N [cached|uncached] | ci times LOG | ci flaky RUN_URL PKG_LIMIT JOB_LIMIT JOBS_TSV < LOGS | ci skip")
 	}
 	switch args[0] {
 	case "changes":
@@ -47,10 +47,20 @@ func run(args []string) error {
 		}
 		return shardCmd(i, n, mode)
 	case "flaky":
-		if len(args) != 2 {
-			return fmt.Errorf("usage: ci flaky RUN_URL < LOGS")
+		if len(args) != 5 {
+			return fmt.Errorf("usage: ci flaky RUN_URL PKG_LIMIT JOB_LIMIT JOBS_TSV < LOGS")
 		}
-		return printFailures(os.Stdin, os.Stdout, args[1])
+		pkgLimit, e1 := time.ParseDuration(args[2])
+		jobLimit, e2 := time.ParseDuration(args[3])
+		if e1 != nil || e2 != nil || pkgLimit <= 0 || jobLimit <= 0 {
+			return fmt.Errorf("flaky: PKG_LIMIT and JOB_LIMIT must be durations such as 40m")
+		}
+		f, err := os.Open(args[4]) //nolint:gosec // G304: the jobs file ci-flaky writes
+		if err != nil {
+			return err
+		}
+		defer func() { _ = f.Close() }()
+		return printReport(os.Stdin, f, os.Stdout, args[1], pkgLimit, jobLimit)
 	case "skip":
 		return printSkip(skipTestsTXT, time.Now().UTC(), os.Stdout, os.Stderr)
 	case "times":
@@ -189,7 +199,7 @@ func weigh(paths []string, bytesOf map[string]int64, times map[string]float64) [
 
 // printTimes prints testtime.tsv rows from a CI log: every "ok <package> <seconds>s" line of go test, the last one per package.
 func printTimes(r io.Reader, w io.Writer) error {
-	times := map[string]string{}
+	times := map[string]float64{}
 	cachedLines := 0
 	sc := bufio.NewScanner(r)
 	sc.Buffer(make([]byte, 1<<20), 1<<20)
@@ -197,16 +207,8 @@ func printTimes(r io.Reader, w io.Writer) error {
 		if strings.Contains(sc.Text(), "\t(cached)") {
 			cachedLines++
 		}
-		f := strings.Fields(sc.Text())
-		for i := 0; i+2 < len(f); i++ {
-			secs, isTime := strings.CutSuffix(f[i+2], "s")
-			if f[i] != "ok" && f[i] != "FAIL" || !isTime || (f[i+1] != modulePath && !strings.HasPrefix(f[i+1], modulePath+"/")) {
-				continue
-			}
-			if _, err := strconv.ParseFloat(secs, 64); err == nil {
-				times[relPath(f[i+1])] = secs
-			}
-			break
+		if rel, secs, ok := goTestTime(sc.Text()); ok {
+			times[rel] = secs
 		}
 	}
 	if err := sc.Err(); err != nil {
@@ -217,8 +219,7 @@ func printTimes(r io.Reader, w io.Writer) error {
 	}
 	rels := slices.Sorted(maps.Keys(times))
 	for _, rel := range rels {
-		s, _ := strconv.ParseFloat(times[rel], 64)
-		if _, err := fmt.Fprintf(w, "%.0f\t%s\n", s, rel); err != nil {
+		if _, err := fmt.Fprintf(w, "%.0f\t%s\n", times[rel], rel); err != nil {
 			return err
 		}
 	}

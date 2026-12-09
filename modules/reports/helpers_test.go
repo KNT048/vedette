@@ -150,12 +150,8 @@ type env struct {
 
 func newDB(t *testing.T) *store.DB {
 	t.Helper()
-	db := storetest.New(t)
-	for _, m := range []storetest.Migration{{Module: "core", FS: core.Migrations}, {Module: "reports", FS: Migrations}} {
-		if err := store.Migrate(t.Context(), db, m.Module, m.FS); err != nil {
-			t.Fatal(err)
-		}
-	}
+	migs := []storetest.Migration{{Module: "core", FS: core.Migrations}, {Module: "reports", FS: Migrations}}
+	db := storetest.Migrated(t, migs...)
 	return db
 }
 

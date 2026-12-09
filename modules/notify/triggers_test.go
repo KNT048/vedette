@@ -208,6 +208,7 @@ func TestMigrationKeepsTheStoredRulesAndAllowsTriggers(t *testing.T) {
 	if err := put([4]string{"triggers", `[]`, "2026-11-21T09:15:30.250Z", "it@acme.example"}); err == nil {
 		t.Fatal("before 0005 the table took a triggers row")
 	}
+	// migrates on purpose: the migration runs onto rows the test put there first
 	if err := store.Migrate(ctx, db, "notify", notify.Migrations); err != nil {
 		t.Fatal(err)
 	}

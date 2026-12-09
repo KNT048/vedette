@@ -7,6 +7,7 @@ set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 
 base_ref=${CHECK_BASE:-origin/main}
+# make check sets NOCHECKPTR: no checkptr for the SQLite driver under -race, as in CI (the Makefile says why).
 git fetch -q origin main 2>/dev/null || echo "check: could not fetch origin/main; comparing with the local copy"
 base=$(git merge-base "$base_ref" HEAD)
 changed=$({ git diff --name-only "$base"; git ls-files --others --exclude-standard; } | sort -u)
@@ -42,11 +43,11 @@ if has "$go_paths"; then
 			awk -v want="$(printf "%s " $pkgs)" 'BEGIN { n = split(want, a, " "); for (i = 1; i <= n; i++) w[a[i]] = 1 }
 				{ for (i = 2; i <= NF; i++) if ($i in w) { print $1; break } }')
 		# shellcheck disable=SC2086 # word splitting of the package list is intended
-		go test -race $(printf '%s\n' $pkgs $rdeps | sort -u)
+		go test -race ${NOCHECKPTR:-} $(printf '%s\n' $pkgs $rdeps | sort -u)
 	fi
 	if has '^(internal/release|modules/host|scripts/release)/'; then
-		go test -race -tags releasetestkeys ./internal/release/... # build with the throwaway release keys (keys_testonly.go)
-		go test -race -tags releasetestkeys -run 'Pull|Embedded|CommittedVectors' ./modules/host/ # the host's real-vector end-to-end test needs them too
+		go test -race ${NOCHECKPTR:-} -tags releasetestkeys ./internal/release/... # build with the throwaway release keys (keys_testonly.go)
+		go test -race ${NOCHECKPTR:-} -tags releasetestkeys -run 'Pull|Embedded|CommittedVectors' ./modules/host/ # the host's real-vector end-to-end test needs them too
 	fi
 	make contract lint-go
 fi

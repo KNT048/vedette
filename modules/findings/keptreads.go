@@ -165,7 +165,7 @@ type keptReads struct {
 	running atomic.Bool   // a refresher runs
 	urgent  chan struct{} // a pull or the start: the refresher skips its quiet wait
 
-	base context.Context // the service's life: the background ends with it (nil: it runs to its end)
+	base context.Context // the service's life (NewFindingHandlers): the background ends with it
 
 	inline bool // tests of what the lists say: every read computed on the request, nothing kept
 }
@@ -173,9 +173,6 @@ type keptReads struct {
 // life is the context of a computation or refresher that ctx starts: ctx's values and the service's life instead of ctx's, so a
 // person leaving the page ends nothing and the service stopping ends it at once.
 func (k *keptReads) life(ctx context.Context) context.Context {
-	if k.base == nil {
-		return store.Detach(ctx)
-	}
 	return serviceLife{Context: store.Detach(ctx), base: k.base}
 }
 
@@ -189,8 +186,8 @@ func (c serviceLife) Deadline() (time.Time, bool) { return c.base.Deadline() }
 func (c serviceLife) Done() <-chan struct{}       { return c.base.Done() }
 func (c serviceLife) Err() error                  { return c.base.Err() }
 
-func newKeptReads(s *Service) *keptReads {
-	k := &keptReads{svc: s, m: map[string]*keptEntry{}, urgent: make(chan struct{}, 1)}
+func newKeptReads(base context.Context, s *Service) *keptReads {
+	k := &keptReads{svc: s, base: base, m: map[string]*keptEntry{}, urgent: make(chan struct{}, 1)}
 	for _, d := range keptDefaults {
 		raw, err := json.Marshal(d.args)
 		if err != nil {
@@ -332,7 +329,7 @@ func (k *keptReads) flightLocked(ctx context.Context, e *keptEntry, cur keptStat
 			// when the wait is over, though nothing else happens on the box
 			wait := min(keptBackoff<<min(e.failures-1, 16), keptBackoffMax)
 			e.retryAt = time.Now().Add(wait) // the timer's clock
-			if k.base == nil || k.base.Err() == nil {
+			if k.base.Err() == nil {
 				time.AfterFunc(wait, func() { k.wake(k.life(ctx), true) })
 			}
 		case seq > e.seq: // an older computation that ends later never replaces a newer answer
@@ -343,7 +340,7 @@ func (k *keptReads) flightLocked(ctx context.Context, e *keptEntry, cur keptStat
 			e.failures, e.lastErr, e.retryAt = 0, nil, time.Time{}
 		}
 		k.mu.Unlock()
-		if err != nil && (k.base == nil || k.base.Err() == nil) { // the service stopping is no failure to report
+		if err != nil && k.base.Err() == nil { // the service stopping is no failure to report
 			k.svc.cfg.Log.WarnContext(cctx, "findings: computing a kept list failed", "list", e.key, "error", err)
 		}
 		close(f.done)
@@ -554,10 +551,6 @@ func (h *FindingHandlers) DevicesChanged(ctx context.Context) {
 	h.watchWrites()
 	h.kept.outsideChanged(ctx, false)
 }
-
-// SetServiceContext gives the kept lists the service's life (the binary does it once while wiring): their background computations and
-// refresher end when it does.
-func (h *FindingHandlers) SetServiceContext(ctx context.Context) { h.kept.base = ctx }
 
 // StartKept reads what a previous run kept and computes the kept answers in the background (at the start, before anyone asks).
 func (h *FindingHandlers) StartKept(ctx context.Context) {

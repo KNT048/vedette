@@ -77,7 +77,7 @@ func TestPerfReads(t *testing.T) {
 		checker.records = nil
 	}
 	svc.SetChecker(checker)
-	h := findings.NewFindingHandlers(svc, inv, feed, reg)
+	h := findings.NewFindingHandlers(t.Context(), svc, inv, feed, reg)
 	if os.Getenv("VEDETTE_PERF_WARM") != "" { // the warm-reads job's first run, as at a start, before any route is asked
 		t0 := time.Now()
 		if err := (&readWarmer{}).run(ctx, feed, &checker, nil); err != nil {
@@ -91,7 +91,7 @@ func TestPerfReads(t *testing.T) {
 	}{
 		{"overview", func() (any, error) { return h.Overview(ctx) }},
 		{"overview-again", func() (any, error) { // a new answer, as after a write: the handlers' kept answer is not reused
-			return findings.NewFindingHandlers(svc, inv, feed, reg).Overview(ctx)
+			return findings.NewFindingHandlers(t.Context(), svc, inv, feed, reg).Overview(ctx)
 		}},
 		{"devices", func() (any, error) {
 			return svc.ByDevice(ctx, findings.ListFilter{}, findings.ParsePage("", "20"))
@@ -106,7 +106,7 @@ func TestPerfReads(t *testing.T) {
 			errs := make([]error, 3)
 			wg.Go(func() { _, errs[0] = h.FindingsGetFindingsDevices(ctx, oas.FindingsGetFindingsDevicesParams{}) })
 			wg.Go(func() { _, errs[1] = h.FindingsGetFindingsReview(ctx, oas.FindingsGetFindingsReviewParams{}) })
-			wg.Go(func() { _, errs[2] = findings.NewFindingHandlers(svc, inv, feed, reg).Overview(ctx) })
+			wg.Go(func() { _, errs[2] = findings.NewFindingHandlers(t.Context(), svc, inv, feed, reg).Overview(ctx) })
 			wg.Wait()
 			return nil, errors.Join(errs...)
 		}},
@@ -247,7 +247,7 @@ func TestPerfKeptReads(t *testing.T) {
 			t.Fatal(err)
 		}
 		svc.SetChecker(possibleChecker{feeds: fs.Store(), reg: reg, records: &recordCache{}})
-		return findings.NewFindingHandlers(svc, inv, feed, reg), feed
+		return findings.NewFindingHandlers(t.Context(), svc, inv, feed, reg), feed
 	}
 	// what the Findings page asks at once (By device and the counts beside it, the review total, the nav's overview)
 	page := func(h *findings.FindingHandlers) (time.Duration, bool, error) {

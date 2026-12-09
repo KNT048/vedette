@@ -520,13 +520,7 @@ func newEnv(t *testing.T, o fakeOpts, mut ...func(*env)) *env {
 // run, so the remote suite does not run it again).
 func bareEnv(t *testing.T, o fakeOpts, mut ...func(*env)) *env {
 	t.Helper()
-	db := storetest.New(t)
-	if err := store.Migrate(t.Context(), db, "core", core.Migrations); err != nil { // core_run: every run of the module
-		t.Fatal(err)
-	}
-	if err := store.Migrate(t.Context(), db, "sensor-active", sa.Migrations); err != nil {
-		t.Fatal(err)
-	}
+	db := storetest.Migrated(t, storetest.Migration{Module: "core", FS: core.Migrations}, storetest.Migration{Module: "sensor-active", FS: sa.Migrations})
 	runViews(t, db)
 	e := &env{t: t, db: db, sink: &sink{}, ev: &events{}, base: local(9, 2, 0), t0: time.Now()}
 	e.sink.now = e.clock

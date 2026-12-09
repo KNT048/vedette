@@ -27,6 +27,8 @@ import (
 	"github.com/knt048/vedette/core/server"
 	"github.com/knt048/vedette/core/server/servertest"
 	"github.com/knt048/vedette/core/store"
+	"github.com/knt048/vedette/core/store/storetest"
+	"github.com/knt048/vedette/modules/core"
 )
 
 type fakeInv struct {
@@ -190,6 +192,35 @@ func (e *env) setNow(t time.Time) {
 	e.now = t
 }
 
+// envStart is the env's clock until a test moves it.
+var envStart = time.Date(2026, 11, 5, 12, 0, 0, 0, time.UTC)
+
+// seededDB is a copy of a database that core's and the feeds migrations were applied to and that Service.Seed ran on (with the env's
+// clock at envStart), both once per test process: what newEnvFetcher's service would seed at its start.
+func seededDB(t testing.TB) *store.DB {
+	t.Helper()
+	migs := []storetest.Migration{{Module: "core", FS: core.Migrations}, {Module: "feeds", FS: Migrations}}
+	return storetest.Prepared(t, "seeded", func(ctx context.Context, db *store.DB) error {
+		sched, err := schedule.New(schedule.Config{DB: db, Clock: func() time.Time { return envStart }})
+		if err != nil {
+			return err
+		}
+		sec, err := secrets.New(make([]byte, secrets.KeySize))
+		if err != nil {
+			return err
+		}
+		svc, err := NewService(Deps{DB: db, Schedules: sched, Secrets: sec, Audit: audit.New(func() time.Time { return envStart }), Modules: servertest.NewGate(),
+			Log: slog.New(slog.DiscardHandler), Clock: func() time.Time { return envStart }})
+		if err != nil {
+			return err
+		}
+		if err := sched.Register(svc.ScheduleOwner()); err != nil {
+			return err
+		}
+		return svc.Seed(ctx)
+	}, migs...)
+}
+
 // newEnv is the real stack of the module minus sessions: a migrated database, the real secrets store and audit
 // log, the generated server with the module gate, and fakes for inventory, events and the network.
 func newEnv(t *testing.T) *env {
@@ -200,13 +231,13 @@ func newEnv(t *testing.T) *env {
 // newEnvFetcher is newEnv with the given fetcher (pull tests point it at an httptest server).
 func newEnvFetcher(t *testing.T, f Fetcher) *env {
 	t.Helper()
-	db := migratedDB(t) // e.svc.Seed below seeds the built-in feeds, as the box does
+	db := seededDB(t) // the built-in feeds and their schedules are seeded, as the box does at start
 	key := make([]byte, secrets.KeySize)
 	sec, err := secrets.New(key)
 	if err != nil {
 		t.Fatal(err)
 	}
-	e := &env{t: t, db: db, gate: servertest.NewGate(), inv: &fakeInv{matches: map[string][]MatchedAsset{}}, pub: &fakePub{}, now: time.Date(2026, 11, 5, 12, 0, 0, 0, time.UTC)}
+	e := &env{t: t, db: db, gate: servertest.NewGate(), inv: &fakeInv{matches: map[string][]MatchedAsset{}}, pub: &fakePub{}, now: envStart}
 	log := slog.New(slog.DiscardHandler)
 	if e.sched, err = schedule.New(schedule.Config{DB: db, Clock: e.clock}); err != nil {
 		t.Fatal(err)
@@ -226,9 +257,6 @@ func newEnvFetcher(t *testing.T, f Fetcher) *env {
 		return ctx.Err()
 	}
 	if err := e.sched.Register(e.svc.ScheduleOwner()); err != nil {
-		t.Fatal(err)
-	}
-	if err := e.svc.Seed(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	e.h, err = server.New(server.Config{API: composite{server.Fallback{Log: log}, NewHandlers(e.svc)}, Auth: &servertest.Auth{Users: servertest.StandardUsers()}, Modules: e.gate, Log: log})

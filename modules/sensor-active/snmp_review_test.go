@@ -27,13 +27,7 @@ import (
 // a 01:00-05:00 window).
 func newBigWorld(t *testing.T, r *fakeReader, hh, mm int, fixed ...bool) (*sa.Service, *fakeInv) {
 	t.Helper()
-	db := storetest.New(t)
-	if err := store.Migrate(t.Context(), db, "core", core.Migrations); err != nil {
-		t.Fatal(err)
-	}
-	if err := store.Migrate(t.Context(), db, "sensor-active", sa.Migrations); err != nil {
-		t.Fatal(err)
-	}
+	db := storetest.Migrated(t, storetest.Migration{Module: "core", FS: core.Migrations}, storetest.Migration{Module: "sensor-active", FS: sa.Migrations})
 	inventoryStub(t, db)
 	sec, err := secrets.New(bytes.Repeat([]byte{9}, secrets.KeySize))
 	if err != nil {

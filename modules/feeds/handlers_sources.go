@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"os"
 	"strings"
 	"time"
 
@@ -52,10 +51,9 @@ func (h *FeedHandlers) FeedsPutFeedsSourcesID(ctx context.Context, req *oas.Feed
 		return nil, err
 	}
 	var row sourceRow
-	var rematch []string  // The CVEs a distribution feed turned on or off decides
-	distroSwitch := false // a distribution feed was turned on or off
+	var after switchAfter
 	err = writeDB(ctx, h.s.DB, func(tx *sql.Tx) error {
-		rematch, distroSwitch = nil, false
+		after = switchAfter{}
 		cur, err := sourceTx(ctx, tx, params.ID)
 		if errors.Is(err, ErrNotFound) {
 			return noSuchFeed()
@@ -114,27 +112,8 @@ func (h *FeedHandlers) FeedsPutFeedsSourcesID(ctx context.Context, req *oas.Feed
 				return apierr.New(http.StatusBadRequest, "invalid_auth", "Add your VulnCheck API key to turn this feed on.")
 			}
 		}
-		if err := updateSettings(ctx, tx, cur.ID, enabled, url, url != cur.URL); err != nil {
+		if after, err = h.s.applySwitch(ctx, tx, cur, enabled, url); err != nil {
 			return err
-		}
-		if cur.ID == epssAllFeedID && (url != cur.URL || enabled && !cur.Enabled) { // review r2 #4: a new start takes the next file as it is
-			if _, err := tx.ExecContext(ctx, `DELETE FROM feeds_epss_baseline`); err != nil {
-				return fmt.Errorf("feeds: reset epss baseline: %w", err)
-			}
-		}
-		if !enabled && isBYOK(cur.ID) {
-			if err := purgeLoaded(ctx, tx, cur.ID); err != nil { // the data of a BYOK feed is the customer's licence: off means gone
-				return err
-			}
-			if _, err := tx.ExecContext(ctx, `UPDATE feeds_source SET last_fetch = NULL, last_success = NULL, records = NULL, status = 'never', error = NULL, etag = NULL, last_modified = NULL WHERE id = ?`, cur.ID); err != nil {
-				return fmt.Errorf("feeds: reset BYOK feed: %w", err)
-			}
-		}
-		if enabled != cur.Enabled && distroFeeds[cur.ID] {
-			distroSwitch = true
-			if rematch, err = distroCVEs(ctx, tx, cur.ID); err != nil {
-				return err
-			}
 		}
 		if err := h.s.Audit.Append(ctx, tx, audit.Entry{User: p.Email, Action: "feeds.update", Target: cur.Name, Detail: strings.Join(parts, ", ")}); err != nil {
 			return err
@@ -145,18 +124,7 @@ func (h *FeedHandlers) FeedsPutFeedsSourcesID(ctx context.Context, req *oas.Feed
 	if err != nil {
 		return nil, err
 	}
-	if row.ID == nvdFeedID && !row.Enabled {
-		h.s.dropNVDRun()
-	}
-	if row.ID == cveOrgFeedID && !row.Enabled { // a download of the whole list that will not go on leaves no file behind
-		if err := os.RemoveAll(h.s.recordWorkDir()); err != nil {
-			h.s.Log.WarnContext(ctx, "removing the CVE records work folder failed", "error", err)
-		}
-	}
-	if distroSwitch { // findings follow the switch now: off goes back to NVD's ranges, on uses the rows again; the rows of the other CVEs
-		// (the catalogue's last 12 months) decide in findings' match pass (Catalogue)
-		h.s.publish(ctx, EventRangesUpdated, RangesUpdatedEvent{CVEs: rematch, Catalogue: true})
-	}
+	h.s.afterSwitch(ctx, after)
 	d, err := h.s.feedDTO(ctx, row, nil)
 	if err != nil {
 		return nil, err

@@ -125,6 +125,7 @@ func newDataWorldIn(t *testing.T, dir string, withHost bool, tune ...func(*core.
 		}
 	})
 	dw.world = w
+	// migrates on purpose: adds a test-only module to a database the environment already has
 	if err := store.Migrate(t.Context(), w.env.DB, "tm", testModule); err != nil {
 		t.Fatal(err)
 	}

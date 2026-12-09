@@ -84,6 +84,7 @@ func TestMigrationBackfillsPriorityAndSettlesStaleSteps(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// migrates on purpose: the test is about the core migration run
 	if err := store.Migrate(ctx, db, "core", fsys); err != nil {
 		t.Fatal(err)
 	}
@@ -192,6 +193,7 @@ func TestMigrationGivesOldSkippedStepsTheirCause(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// migrates on purpose: the test is about the core migration run
 	if err := store.Migrate(ctx, db, "core", fsys); err != nil {
 		t.Fatal(err)
 	}
@@ -273,6 +275,7 @@ func TestMigrationEndsTheOneStepOfAnOlderRunAsTheRunEnded(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// migrates on purpose: the test is about the core migration run
 	if err := store.Migrate(ctx, db, "core", fsys); err != nil {
 		t.Fatal(err)
 	}

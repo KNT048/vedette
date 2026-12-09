@@ -1250,6 +1250,9 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   than a minute is renewed silently; after 3 failed computations in a row a request gets the error. Only a box that never kept one of
   them answers 503 `findings_preparing` (`done`, `total`) for it while it is computed. Every other list state is computed on the
   request. The answers are those of the same functions on the request path.
+  This background (the kept lists' and Home's, INV-23) lives as long as the service context given to `NewFindingHandlers`: when it
+  ends, a refresher waiting for quiet writes ends at once, nothing is computed after it, and a computation it cut short is no failure
+  to report (`TestKeptLists_TheServiceStoppingEndsTheBackground`, `TestOverview_TheServiceStoppingEndsTheBackground`).
 - **INV-30** Findings of a device not yet added show, marked; an ignored device's findings are listed only under Ignored, and readers
   of one finding outside its page answer "not found" for them.
 

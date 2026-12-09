@@ -9,6 +9,10 @@
 //   - Every subscriber reads the log in order on its own goroutine, woken when a transaction that wrote events commits. The
 //     publisher never waits for a subscriber, and a slow subscriber delays only itself. Nothing is delivered before Start: main
 //     subscribes the readers while it builds the services and starts the bus once every service a handler uses exists.
+//   - A commit wakes every subscriber, but a bus reads the log at most logReaders at a time (half the reader pool's idle
+//     connections), and only for the query: handlers run outside that limit. Twenty reads at once opened and closed a pool
+//     connection each, re-parsing the schema every time; the limit cut the CPU of a sample of the wired tests by 48 % (69 % under
+//     the race detector).
 //   - An event a durable subscriber reads is written in the transaction of the change it announces (AddTx); Publish refuses it, so
 //     no change can commit without its event. A change of another database announces from a record of its own that is cleared only
 //     once the event is written (at least once).
@@ -57,6 +61,10 @@ const (
 	backoffLongest = 5 * time.Minute
 	stopWait       = 10 * time.Second
 )
+
+// logReaders is how many reads of the log (a page, a stored place) one bus runs at a time: half the connections the reader pool keeps
+// idle, so the reads a commit wakes reuse open connections and leave the rest of the pool to the requests and the handlers.
+const logReaders = max(store.ReaderIdleConns/2, 1)
 
 // ErrInvalid is wrapped by Publish and AddTx when the event name is malformed or its data cannot be stored.
 var ErrInvalid = errors.New("events: invalid event")
@@ -174,6 +182,8 @@ type Bus struct {
 	progress  chan struct{}  // closed and replaced whenever a subscriber moves (Idle)
 	lastPrune time.Time
 
+	reads chan struct{} // a token per read of the log running now (logReaders)
+
 	writes atomic.Int64 // transactions the bus itself ran (Writes)
 }
 
@@ -206,7 +216,8 @@ func NewBus(ctx context.Context, log *slog.Logger, db *store.DB, opts ...Option)
 	if log == nil || db == nil {
 		panic("events: NewBus: nil logger or database")
 	}
-	b := &Bus{log: log, db: db, now: time.Now, byName: map[string]*sub{}, counts: map[string]int{}, durable: map[string]int{}, progress: make(chan struct{})}
+	b := &Bus{log: log, db: db, now: time.Now, byName: map[string]*sub{}, counts: map[string]int{}, durable: map[string]int{}, progress: make(chan struct{}),
+		reads: make(chan struct{}, logReaders)}
 	for _, o := range opts {
 		o(b)
 	}
@@ -750,10 +761,26 @@ func (b *Bus) pause(ctx context.Context, s *sub, err error) bool {
 	}
 }
 
+// readTurn waits until the bus runs fewer than logReaders reads of the log, or ctx ends; done gives the turn back. A turn covers one
+// query and the scan of its rows, never a handler call, so a turn is always given back without waiting for anything else.
+func (b *Bus) readTurn(ctx context.Context) (done func(), err error) {
+	select {
+	case b.reads <- struct{}{}:
+		return func() { <-b.reads }, nil
+	case <-ctx.Done():
+		return nil, fmt.Errorf("events: read the log: %w", ctx.Err())
+	}
+}
+
 func (b *Bus) load(ctx context.Context, s *sub) error {
 	var seq int64
 	var since sql.NullString
-	err := b.db.Reader().QueryRowContext(ctx, `SELECT seq, failing_since FROM core_event_cursor WHERE subscriber = ?`, s.Name).Scan(&seq, &since)
+	done, err := b.readTurn(ctx)
+	if err != nil {
+		return err
+	}
+	err = b.db.Reader().QueryRowContext(ctx, `SELECT seq, failing_since FROM core_event_cursor WHERE subscriber = ?`, s.Name).Scan(&seq, &since)
+	done()
 	if errors.Is(err, sql.ErrNoRows) {
 		seq, err = 0, nil
 	}
@@ -769,7 +796,13 @@ func (b *Bus) load(ctx context.Context, s *sub) error {
 	return nil
 }
 
+// page reads the rows after after, in a read turn (readTurn) that ends once the rows are closed.
 func (b *Bus) page(ctx context.Context, after int64) ([]Delivery, error) {
+	done, err := b.readTurn(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer done() // deferred first, so it runs after rows.Close: the connection is back in the pool before the next read starts
 	rows, err := b.db.Reader().QueryContext(ctx, `SELECT seq, name, at, baseline, data FROM core_event_log WHERE seq > ? ORDER BY seq LIMIT ?`, after, pageSize)
 	if err != nil {
 		return nil, fmt.Errorf("events: read the log: %w", err)

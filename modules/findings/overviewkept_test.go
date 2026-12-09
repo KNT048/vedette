@@ -239,7 +239,7 @@ func TestOverview_KeptAcrossARestart(t *testing.T) {
 			t.Fatalf("first answer: open %d", n)
 		}
 		ignoreSeeded(e)
-		restarted := NewFindingHandlers(e.svc, e.inv, e.feeds, nil) // nothing kept in memory
+		restarted := NewFindingHandlers(t.Context(), e.svc, e.inv, e.feeds, nil) // nothing kept in memory
 		if n, stale := openOnHome(t, restarted); n != 1 || !stale {
 			t.Fatalf("after a restart: open %d stale %v, want the kept 1, stale", n, stale)
 		}
@@ -253,8 +253,38 @@ func TestOverview_KeptAcrossARestart(t *testing.T) {
 		}); err != nil {
 			t.Fatal(err)
 		}
-		if n, stale := openOnHome(t, NewFindingHandlers(e.svc, e.inv, e.feeds, nil)); n != 0 || stale {
+		if n, stale := openOnHome(t, NewFindingHandlers(t.Context(), e.svc, e.inv, e.feeds, nil)); n != 0 || stale {
 			t.Fatalf("a kept body of another shape: open %d stale %v, want 0 computed now", n, stale)
+		}
+	})
+}
+
+// The service stopping ends Home's background: a refresher waiting for the writes to be quiet ends at once, and nothing is computed
+// after it (a stopping core reads no more counts from a closing store).
+func TestOverview_TheServiceStoppingEndsTheBackground(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		e := newHTTPEnv(t)
+		e.seed()
+		service, stop := context.WithCancel(t.Context())
+		fh := NewFindingHandlers(service, e.svc, e.inv, e.feeds, nil)
+		var runs atomic.Int32
+		fh.SetHome(HomeSources{Devices: func(context.Context) (int, int, error) { runs.Add(1); return 1, 0, nil }})
+		openOnHome(t, fh) // Home is looked at: its first answer, computed on the request
+		ignoreSeeded(e)
+		e.svc.changed(t.Context()) // a refresher waits for the writes to be quiet
+		synctest.Wait()
+		if !fh.refreshing.Load() {
+			t.Fatal("no refresher waits after a write while Home is looked at")
+		}
+		stop()
+		synctest.Wait()
+		if fh.refreshing.Load() {
+			t.Fatal("Home's refresher still runs after the service stopped")
+		}
+		<-time.After(overviewMaxWait) // longer than any wait for quiet writes
+		synctest.Wait()
+		if got := runs.Load(); got != 1 {
+			t.Fatalf("computations: %d, want 1 (the request's): Home was computed after the service stopped", got)
 		}
 	})
 }

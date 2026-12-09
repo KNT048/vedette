@@ -178,8 +178,11 @@ func TestRuns_EnginesAnswersTheQueueOfEachEngine(t *testing.T) {
 		t.Fatalf("engines %v, want the one registered lane", items)
 	}
 	e := items[0].(map[string]any)
-	q := e["queued"].(map[string]any)
-	if e["lane"] != "nmap" || len(e["running"].([]any)) != 0 || q["person"] != 1.0 || q["scheduled"] != 1.0 || q["background"] != 1.0 || e["background_left"] != "" {
+	w := e["waiting"].(map[string]any)
+	places := e["places"].([]any)
+	next, _ := w["next"].(map[string]any)
+	if e["id"] != "nmap" || len(places) != 2 || places[1].(map[string]any)["kept_for"] != "people" || places[0].(map[string]any)["run"] != nil ||
+		w["people"] != 1.0 || w["scheduled"] != 1.0 || w["background"] != 1.0 || next["title"] != "LAN sweep of 203.0.113.0/24" || next["why"] != "Queued; it starts when its module is turned on again" || e["background_eta_at"] != nil {
 		t.Fatalf("engine %v", e)
 	}
 	if code, _ := s.call("GET", "/runs/engines", "", ""); code != http.StatusUnauthorized {

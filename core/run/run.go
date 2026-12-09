@@ -120,6 +120,10 @@ type Kind struct {
 	// keep the lane once it starts. ok is false when it cannot tell. A queued run's summary adds up the run in its way and the runs
 	// queued ahead of it ("it starts in about 25 minutes"). It is called while the runs are read, so it must be cheap.
 	Hold func(ctx context.Context, r Run) (d time.Duration, ok bool)
+	// EndsIn, when set, is how long a running run of this kind is expected to take until it ends (not until it lets the lane go, which
+	// is Hold): GET /runs/engines adds it to the time now for the run's eta_at. ok is false when the box cannot tell; a kind that knows
+	// only an upper bound (a ceiling is not an expectation) leaves it unset. It is called while the runs are read, so it must be cheap.
+	EndsIn func(ctx context.Context, r Run) (d time.Duration, ok bool)
 	// GiveWay, when set, is told that a run of another kind is queued behind run id of this kind, which holds the lane: it should let
 	// the lane go soon. The dispatcher calls it after the transaction that saw the queued run, so that run is committed and every check
 	// the holder makes from then on sees it. It is called again at every dispatch while both stay so: it must be cheap and safe to repeat.

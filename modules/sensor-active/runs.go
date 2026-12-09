@@ -75,9 +75,9 @@ func execOf(ctx context.Context) *run.Exec {
 func (s *Service) registerKinds() error {
 	kinds := []run.Kind{
 		{Module: ModuleID, Name: RunSweep, Lane: laneNmap, Resumable: true, AdminResume: true, Unit: unitAddresses, Estimate: s.sweepEstimate,
-			Hold: s.sweepHold, Run: s.runOf(s.runSweep)},
+			Hold: s.sweepHold, EndsIn: s.sweepEndsIn, Run: s.runOf(s.runSweep)},
 		{Module: ModuleID, Name: RunCheck, Lane: laneNmap, Resumable: true, AdminResume: true, Unit: unitDevices, Estimate: s.checkEstimate,
-			Hold: s.checkHold, Run: s.runOf(s.runCheck)},
+			Hold: s.checkHold, EndsIn: s.checkEndsIn, Run: s.runOf(s.runCheck)},
 		{Module: ModuleID, Name: RunAllPorts, Lane: laneNmap, Unit: unitDevices, Estimate: s.allPortsEstimate, Hold: s.allPortsHold,
 			GiveWay: s.allPortsGiveWay, Run: s.runOf(s.runAllPorts)},
 		{Module: ModuleID, Name: RunSNMP, Lane: laneSNMP, Unit: unitDevices, Run: s.runOf(s.runSNMP)},

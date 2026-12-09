@@ -1,0 +1,472 @@
+package surface
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"net/netip"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+	"testing/synctest"
+	"time"
+)
+
+// The WordPress phase of a scan: after the GET / of every page, the WordPress sites among them are read with passive GETs of public
+// files, one request at a time at a shared pace, each in the probe log before it goes out, and a site's reads stop at the first sign
+// that the site does not want them (a firewall's page, 429, 503, three failed connections).
+
+// wpServer is a site in memory. It answers "/" with home and every other path from files, else from other (n: the how-many-th
+// request after "/" this is), else 404; it keeps the paths asked with their time, and notes a request whose probe row was not
+// written before it arrived.
+type wpServer struct {
+	mu       sync.Mutex
+	home     string
+	files    map[string]string
+	other    func(path string, n int) string
+	log      *probeLog
+	scheme   string
+	paths    []string
+	at       []time.Time
+	unlogged []string
+}
+
+func (w *wpServer) handler() handler {
+	return serve(func(r *http.Request) string {
+		w.mu.Lock()
+		defer w.mu.Unlock()
+		w.paths = append(w.paths, r.URL.Path)
+		w.at = append(w.at, time.Now())
+		if w.log != nil && r.URL.Path != "/" {
+			want := "GET " + cmpOr(w.scheme, "http") + "://" + r.Host + r.URL.Path
+			if !slices.ContainsFunc(w.log.requests(), func(s string) bool { return strings.Contains(s, want+" false") || strings.Contains(s, want+" true") }) {
+				w.unlogged = append(w.unlogged, r.URL.Path)
+			}
+		}
+		switch {
+		case r.URL.Path == "/":
+			return w.home
+		case w.files[r.URL.Path] != "":
+			return w.files[r.URL.Path]
+		case w.other != nil:
+			return w.other(r.URL.Path, len(w.paths)-1)
+		}
+		return httpAnswer(404, "text/plain", "Not Found")
+	})
+}
+
+func cmpOr(a, b string) string {
+	if a != "" {
+		return a
+	}
+	return b
+}
+
+func (w *wpServer) asked() []string {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return slices.Clone(w.paths)
+}
+
+// gaps are the times between the requests after "/".
+func (w *wpServer) gaps() []time.Duration {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	var out []time.Duration
+	for i := 2; i < len(w.at); i++ {
+		out = append(out, w.at[i].Sub(w.at[i-1]))
+	}
+	return out
+}
+
+func httpAnswer(status int, ctype, body string, headers ...string) string {
+	h := ""
+	for _, x := range headers {
+		h += x + "\r\n"
+	}
+	return fmt.Sprintf("HTTP/1.1 %d %s\r\nContent-Type: %s\r\nContent-Length: %d\r\nConnection: close\r\n%s\r\n%s", status, http.StatusText(status), ctype, len(body), h, body)
+}
+
+func wpHome(t *testing.T) string {
+	return httpAnswer(200, "text/html; charset=UTF-8", string(wpFile(t, "home.html")))
+}
+
+// wpHomeNoGenerator is the home page without its generator meta: WordPress by its links only.
+func wpHomeNoGenerator(t *testing.T) string {
+	return httpAnswer(200, "text/html", strings.Replace(string(wpFile(t, "home.html")), `<meta content="WordPress 5.5.3" name="generator" />`, "", 1))
+}
+
+const wpIP = "203.0.113.7"
+
+// scanWP scans the box's IP with one site on port 80.
+func scanWP(t *testing.T, w *wpServer, log *probeLog, o Options) (Result, error) {
+	t.Helper()
+	n := &fakeNet{open: map[string]handler{wpIP + ":80": w.handler()}}
+	return newScanner(t, n, fakeResolver{}, nil, log).IPWith(t.Context(), netip.MustParseAddr(wpIP), o)
+}
+
+func plugins(slugs ...string) []WPComponent {
+	out := make([]WPComponent, len(slugs))
+	for i, s := range slugs {
+		out[i] = WPComponent{Kind: "plugin", Slug: s}
+	}
+	return out
+}
+
+func readme(path string) string { return "/wp-content/plugins/" + path + "/readme.txt" }
+
+// A WordPress site: WordPress's own version from the page, then the components the page links to, then the others by name, one a
+// second, each logged before it is sent. A component that is not there is asked and has no reading.
+func TestWordPressSiteIsRead(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		log := &probeLog{}
+		w := &wpServer{home: wpHome(t), log: log, files: map[string]string{
+			readme("zeta-forms"):                         httpAnswer(200, "text/plain", string(wpFile(t, "readme-stable.txt"))),
+			readme("beta-tools"):                         httpAnswer(200, "text/plain", string(wpFile(t, "readme-changelog-newer.txt"))),
+			"/wp-content/themes/example-theme/style.css": httpAnswer(200, "text/css", string(wpFile(t, "style.css"))),
+		}}
+		comps := append(plugins("alpha-gallery", "zeta-forms", "Bad_Slug", "zeta-forms"), WPComponent{"theme", "example-theme"},
+			WPComponent{"module", "x"}, WPComponent{"plugin", "beta-tools"})
+		res, err := scanWP(t, w, log, Options{WordPress: comps})
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := []string{"/", "/wp-content/themes/example-theme/style.css", readme("zeta-forms"), readme("alpha-gallery"), readme("beta-tools")}
+		if got := w.asked(); !slices.Equal(got, want) {
+			t.Fatalf("paths %q\nwant %q", got, want)
+		}
+		for _, g := range w.gaps() {
+			if g < time.Second {
+				t.Fatalf("requests %s apart: %v", g, w.gaps())
+			}
+		}
+		if len(w.unlogged) != 0 {
+			t.Fatalf("sent before the probe log had them: %q", w.unlogged)
+		}
+		if len(res.WordPress) != 1 || res.WordPressCut != 0 {
+			t.Fatalf("sites %+v, cut %d", res.WordPress, res.WordPressCut)
+		}
+		site := res.WordPress[0]
+		if site.URL != "http://"+wpIP || site.Host != wpIP || site.Port != 80 || site.IP.String() != wpIP || site.Stopped != "" {
+			t.Fatalf("site %+v", site)
+		}
+		if c := site.Core; c != (WPReading{Kind: "core", URL: "http://" + wpIP + "/", Outcome: "installed", Version: "5.5.3", From: "generator"}) {
+			t.Fatalf("core %+v", c)
+		}
+		wantReads := []WPReading{
+			{Kind: "theme", Slug: "example-theme", URL: "http://" + wpIP + "/wp-content/themes/example-theme/style.css", Outcome: "installed", Version: "1.5", From: "style.css"},
+			{Kind: "plugin", Slug: "zeta-forms", URL: "http://" + wpIP + readme("zeta-forms"), Outcome: "installed", Stable: "6.0", Changelog: "6.0", From: "readme", Ver: "2.4.1"},
+			{Kind: "plugin", Slug: "beta-tools", URL: "http://" + wpIP + readme("beta-tools"), Outcome: "installed", Stable: "3.3.17", Changelog: "3.3.26", From: "readme"},
+		}
+		if !slices.Equal(site.Readings, wantReads) {
+			t.Fatalf("readings %+v", site.Readings)
+		}
+		if !slices.Equal(site.Asked, []string{"core:", "theme:example-theme", "plugin:zeta-forms", "plugin:alpha-gallery", "plugin:beta-tools"}) {
+			t.Fatalf("asked %q", site.Asked)
+		}
+		if !slices.Contains(log.requests(), "http "+wpIP+" GET http://"+wpIP+readme("alpha-gallery")+" true") {
+			t.Fatalf("probe log %q", log.requests())
+		}
+	})
+}
+
+// A site that answers every path with a page of its own (a soft 404) has nothing installed; one that refuses a readme (403) has a
+// component it would not show.
+func TestWordPressSoft404AndDenied(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		soft := httpAnswer(200, "text/html; charset=UTF-8", string(wpFile(t, "soft404.html")))
+		w := &wpServer{home: wpHome(t), other: func(string, int) string { return soft }}
+		res, err := scanWP(t, w, &probeLog{}, Options{WordPress: append(plugins("alpha-gallery", "beta-tools"), WPComponent{"theme", "example-theme"})})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(res.WordPress) != 1 || len(res.WordPress[0].Readings) != 0 || len(res.WordPress[0].Asked) != 4 || res.WordPress[0].Stopped != "" {
+			t.Fatalf("soft 404: %+v", res.WordPress)
+		}
+		w = &wpServer{home: wpHome(t), files: map[string]string{readme("alpha-gallery"): httpAnswer(403, "text/html", "<h1>Forbidden</h1>")}}
+		res, err = scanWP(t, w, &probeLog{}, Options{WordPress: plugins("alpha-gallery", "beta-tools")})
+		if err != nil {
+			t.Fatal(err)
+		}
+		r := res.WordPress[0].Readings
+		if len(r) != 1 || r[0].Slug != "alpha-gallery" || r[0].Outcome != "denied" || r[0].Stable != "" || res.WordPress[0].Stopped != "" {
+			t.Fatalf("403: %+v", res.WordPress[0])
+		}
+	})
+}
+
+// A firewall's page stops the site at once and is reported for the web checks after; so do 429 and 503, and three failed
+// connections in a row.
+func TestWordPressStopsWhenTheSiteSaysStop(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		wordfence := httpAnswer(403, "text/html", "<html><title>Access blocked</title><body>Your access to this site has been limited by the site owner. Generated by Wordfence</body></html>")
+		comps := plugins("a1", "a2", "a3", "a4", "a5", "a6", "a7", "a8")
+		w := &wpServer{home: wpHome(t), other: func(_ string, n int) string {
+			if n >= 5 {
+				return wordfence
+			}
+			return httpAnswer(404, "text/plain", "")
+		}}
+		res, err := scanWP(t, w, &probeLog{}, Options{WordPress: comps})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := len(w.asked()) - 1; got != 5 || res.WordPress[0].Stopped != "waf:Wordfence" || len(res.WordPress[0].Asked) != 5 { // core: and four plugins
+			t.Fatalf("%d requests, site %+v", got, res.WordPress[0])
+		}
+		if !slices.ContainsFunc(res.Blocked, func(b Blocked) bool { return b.URL == "http://"+wpIP && b.WAF == "Wordfence" && b.Status == 403 }) {
+			t.Fatalf("blocked %+v", res.Blocked)
+		}
+		for _, status := range []int{429, 503} {
+			w := &wpServer{home: wpHome(t), other: func(string, int) string { return httpAnswer(status, "text/plain", "slow down") }}
+			res, err := scanWP(t, w, &probeLog{}, Options{WordPress: comps})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := len(w.asked()) - 1; got != 1 || res.WordPress[0].Stopped != fmt.Sprintf("status:%d", status) {
+				t.Fatalf("%d: %d requests, site %+v", status, got, res.WordPress[0])
+			}
+		}
+		w = &wpServer{home: wpHome(t), other: func(string, int) string { return "" }} // the connection closes with no answer
+		res, err = scanWP(t, w, &probeLog{}, Options{WordPress: comps})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := len(w.asked()) - 1; got != 3 || res.WordPress[0].Stopped != "conn" || !slices.Equal(res.WordPress[0].Asked, []string{"core:"}) {
+			t.Fatalf("conn: %d requests, site %+v", got, res.WordPress[0])
+		}
+	})
+}
+
+// One site a host: http and https both WordPress is the https one. At most maxWPSites a scan, the rest counted; one pace for all.
+func TestWordPressSitesOfADomain(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		plain := &wpServer{home: wpHome(t)}
+		secure := &wpServer{home: wpHome(t), scheme: "https"}
+		n := &fakeNet{open: map[string]handler{
+			"203.0.113.10:80":  plain.handler(),
+			"203.0.113.10:443": overTLS(selfSigned(t, "acme.example", ""), secure.handler()),
+		}}
+		dns := fakeResolver{"acme.example": addrs("203.0.113.10")}
+		none := func(context.Context, netip.Addr) bool { return false }
+		res, err := newScanner(t, n, dns, nil, &probeLog{}).DomainWith(t.Context(), "acme.example", Names{}, none, Options{WordPress: plugins("a1")})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(res.WordPress) != 1 || res.WordPress[0].URL != "https://acme.example" || res.WordPress[0].Host != "acme.example" || res.WordPress[0].Port != 443 {
+			t.Fatalf("sites %+v", res.WordPress)
+		}
+		if !slices.Equal(plain.asked(), []string{"/"}) || !slices.Equal(secure.asked(), []string{"/", readme("a1")}) {
+			t.Fatalf("http %q, https %q", plain.asked(), secure.asked())
+		}
+
+		w := &wpServer{home: wpHome(t)}
+		n = &fakeNet{open: map[string]handler{"203.0.113.10:80": w.handler()}}
+		dns = fakeResolver{}
+		names := []string{"a.acme.example", "b.acme.example", "c.acme.example"}
+		for _, h := range append(names, "acme.example") {
+			dns[h] = addrs("203.0.113.10")
+		}
+		res, err = newScanner(t, n, dns, nil, &probeLog{}).DomainWith(t.Context(), "acme.example", Names{Chosen: names}, none,
+			Options{WordPress: plugins("a1", "a2")})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(res.WordPress) != maxWPSites || res.WordPressCut != 1 {
+			t.Fatalf("%d sites, cut %d", len(res.WordPress), res.WordPressCut)
+		}
+		if got := len(w.asked()); got != 4+3*2 {
+			t.Fatalf("%d requests: %q", got, w.asked())
+		}
+		w.mu.Lock()
+		var reads []time.Time
+		for i, p := range w.paths {
+			if p != "/" {
+				reads = append(reads, w.at[i])
+			}
+		}
+		w.mu.Unlock()
+		for i := 1; i < len(reads); i++ {
+			if d := reads[i].Sub(reads[i-1]); d < time.Second {
+				t.Fatalf("reads of two sites %s apart", d)
+			}
+		}
+	})
+}
+
+// "/" that redirects to a path of the same site is read once more, to tell WordPress; a redirect elsewhere is not followed.
+func TestWordPressBehindARedirect(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		for _, loc := range []string{"/vi/", "http://" + wpIP + "/vi/?lang=vi"} {
+			w := &wpServer{home: httpAnswer(301, "text/html", "", "Location: "+loc), files: map[string]string{"/vi/": wpHome(t)}}
+			res, err := scanWP(t, w, &probeLog{}, Options{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !slices.Equal(w.asked(), []string{"/", "/vi/"}) {
+				t.Fatalf("%s: paths %q", loc, w.asked())
+			}
+			if len(res.WordPress) != 1 || res.WordPress[0].Core.Version != "5.5.3" || res.WordPress[0].Core.URL != "http://"+wpIP+"/vi/" {
+				t.Fatalf("%s: sites %+v", loc, res.WordPress)
+			}
+		}
+		for _, loc := range []string{"https://other.example/", "https://" + wpIP + "/vi/", "http://" + wpIP + ":8080/vi/", "/"} {
+			w := &wpServer{home: httpAnswer(302, "text/html", "", "Location: "+loc), files: map[string]string{"/vi/": wpHome(t)}}
+			res, err := scanWP(t, w, &probeLog{}, Options{WordPress: plugins("a1")})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !slices.Equal(w.asked(), []string{"/"}) || len(res.WordPress) != 0 {
+				t.Fatalf("%s: paths %q, sites %+v", loc, w.asked(), res.WordPress)
+			}
+		}
+	})
+}
+
+// The paths a target's settings leave out are never asked, and are counted.
+func TestWordPressSkipsTheTargetsPaths(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		w := &wpServer{home: wpHome(t)}
+		res, err := scanWP(t, w, &probeLog{}, Options{SkipPaths: []string{"/wp-content/plugins/"},
+			WordPress: append(plugins("a1", "a2"), WPComponent{"theme", "example-theme"})})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Equal(w.asked(), []string{"/", "/wp-content/themes/example-theme/style.css"}) || res.WordPress[0].SkippedByPath != 2 {
+			t.Fatalf("paths %q, site %+v", w.asked(), res.WordPress[0])
+		}
+		w = &wpServer{home: wpHomeNoGenerator(t)}
+		res, err = scanWP(t, w, &probeLog{}, Options{SkipPaths: []string{"/wp-links"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Equal(w.asked(), []string{"/"}) || res.WordPress[0].SkippedByPath != 1 || res.WordPress[0].Core.Outcome != "" {
+			t.Fatalf("paths %q, site %+v", w.asked(), res.WordPress[0])
+		}
+	})
+}
+
+// A gentle target is read at one request every two seconds.
+func TestWordPressGentlePace(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		w := &wpServer{home: wpHome(t)}
+		if _, err := scanWP(t, w, &probeLog{}, Options{Gentle: true, WordPress: plugins("a1", "a2", "a3")}); err != nil {
+			t.Fatal(err)
+		}
+		g := w.gaps()
+		if len(g) != 2 || slices.ContainsFunc(g, func(d time.Duration) bool { return d < 2*time.Second || d > 2*time.Second+time.Millisecond }) {
+			t.Fatalf("gaps %v", g)
+		}
+	})
+}
+
+// failingLog takes the first ok writes, then refuses.
+type failingLog struct {
+	probeLog
+	mu sync.Mutex
+	ok int
+}
+
+func (l *failingLog) Record(ctx context.Context, ps []Probe) error {
+	l.mu.Lock()
+	l.ok--
+	refuse := l.ok < 0
+	l.mu.Unlock()
+	if refuse {
+		return errors.New("disk full")
+	}
+	return l.probeLog.Record(ctx, ps)
+}
+
+// A read the probe log cannot take is not sent: the scan stops.
+func TestWordPressNoReadWithoutTheLog(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		w := &wpServer{home: wpHome(t)}
+		n := &fakeNet{open: map[string]handler{wpIP + ":80": w.handler()}}
+		s, err := New(Config{Public: testPublic, Probes: &failingLog{ok: 4}, Dial: n.dial, Log: slog.New(slog.DiscardHandler)}) // the port scan's and the page's rows
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.IPWith(t.Context(), netip.MustParseAddr(wpIP), Options{WordPress: plugins("a1")}); err == nil {
+			t.Fatal("the scan went on without the probe log")
+		}
+		if !slices.Equal(w.asked(), []string{"/"}) {
+			t.Fatalf("paths %q", w.asked())
+		}
+	})
+}
+
+// The phase has its own time: a site it does not finish is stopped for time and the scan returns as usual; a site is asked at
+// most maxWPRequests components.
+func TestWordPressPhaseDeadline(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		var comps []WPComponent
+		for i := range 80 {
+			comps = append(comps, WPComponent{"plugin", fmt.Sprintf("p%02d", i)})
+		}
+		w := &wpServer{home: wpHome(t)}
+		n := &fakeNet{open: map[string]handler{"203.0.113.10:80": w.handler()}}
+		dns := fakeResolver{"acme.example": addrs("203.0.113.10"), "b.acme.example": addrs("203.0.113.10"), "c.acme.example": addrs("203.0.113.10")}
+		res, err := newScanner(t, n, dns, nil, &probeLog{}).DomainWith(t.Context(), "acme.example", Names{Chosen: []string{"b.acme.example", "c.acme.example"}},
+			func(context.Context, netip.Addr) bool { return false }, Options{Gentle: true, WordPress: comps})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(res.WordPress) != 3 {
+			t.Fatalf("sites %+v", res.WordPress)
+		}
+		var stopped []string
+		for _, s := range res.WordPress {
+			stopped = append(stopped, s.Stopped)
+		}
+		if !slices.Equal(stopped, []string{"cap", "time", "time"}) {
+			t.Fatalf("stopped %q", stopped)
+		}
+		if a := len(res.WordPress[0].Asked); a != maxWPRequests+1 { // and core:
+			t.Fatalf("first site asked %d", a)
+		}
+		if got := len(w.asked()) - 3; got > int(wpPhaseTimeout/gentleWPPace)+1 {
+			t.Fatalf("%d reads in the phase", got)
+		}
+	})
+}
+
+// No components to ask: only WordPress's own version, from /wp-links-opml.php when the page does not name it.
+func TestWordPressCoreOnly(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		opml := `<?xml version="1.0" encoding="UTF-8"?><!-- generator="WordPress/5.5.3" --><opml version="1.0"><head><title>Links</title></head></opml>`
+		w := &wpServer{home: wpHomeNoGenerator(t), files: map[string]string{"/wp-links-opml.php": httpAnswer(200, "text/xml", opml)}}
+		res, err := scanWP(t, w, &probeLog{}, Options{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Equal(w.asked(), []string{"/", "/wp-links-opml.php"}) {
+			t.Fatalf("paths %q", w.asked())
+		}
+		want := WPReading{Kind: "core", URL: "http://" + wpIP + "/wp-links-opml.php", Outcome: "installed", Version: "5.5.3", From: "opml"}
+		if s := res.WordPress[0]; s.Core != want || !slices.Equal(s.Asked, []string{"core:"}) || len(s.Readings) != 0 {
+			t.Fatalf("site %+v", s)
+		}
+		w = &wpServer{home: wpHomeNoGenerator(t)} // the version is not given: WordPress is there, its version unread
+		res, err = scanWP(t, w, &probeLog{}, Options{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if c := res.WordPress[0].Core; c.Outcome != "unreadable" || c.Version != "" {
+			t.Fatalf("core %+v", c)
+		}
+	})
+}

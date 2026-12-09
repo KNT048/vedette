@@ -8,9 +8,12 @@
 //     public address gets HTTP checks by name only: one GET of "/" on port 80 and on 443 (with the certificate of 443). The
 //     addresses are never port-scanned, unless one is itself a verified IP target that may be scanned now (the caller decides,
 //     through exposure).
+//   - A page that is WordPress's (either kind of target): passive GETs of public files that give the version of WordPress and of the
+//     plugins and themes Options.WordPress names (wordpress_phase.go), paced, bounded and stopped at the site's first sign of
+//     defence; a "/" that redirects to a path of the same site is read once more, only to tell whether it is WordPress.
 //
-// Nothing else is sent: no exploit, no login, no path but "/", no redirect followed, no UDP. Every probe is written to the probe
-// log (ProbeLog) before it goes out, and again with its answer.
+// Nothing else is sent: no exploit, no login, no other path, no other redirect followed, no UDP. Every probe is written to the
+// probe log (ProbeLog) before it goes out, and again with its answer.
 //
 // It is the Go standard library only: a TCP connect does what a port scan needs from the box's own network without raw sockets,
 // pcap or cgo, so the ProjectDiscovery libraries once planned are not needed. It runs in core (the box's outgoing HTTPS is
@@ -29,7 +32,6 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"io"
 	"log/slog"
 	"net"
 	"net/http"
@@ -50,7 +52,8 @@ import (
 // 2 × maxNames HTTP checks, and the port scan covers only verified IP targets (exposure holds at most 20). The time cap is the
 // sum of the phases at their worst, so it stops a scan only when something hangs: crt.sh twice at ctTimeout (90 s), the DNS phase
 // (dnsBudget, 60 s, which cuts itself short and says so), the port scan (20 addresses × 99 ports at dialRate, about 8 s), the
-// pages (2 × maxNames at pageTimeout, pageParallel at a time, about 113 s): about 271 s, under scanTimeout.
+// pages (2 × maxNames at pageTimeout, pageParallel at a time, about 113 s), the WordPress phase (wpPhaseTimeout, 240 s, which ends
+// itself and says so, at least wpReserve before scanTimeout): about 511 s, under scanTimeout.
 const (
 	maxPageBody     = 64 << 10 // bytes read of a page
 	dialTimeout     = 1500 * time.Millisecond
@@ -61,7 +64,7 @@ const (
 	resolveTimeout  = 5 * time.Second
 	resolveParallel = 32
 	ctTimeout       = 45 * time.Second
-	scanTimeout     = 5 * time.Minute
+	scanTimeout     = 9 * time.Minute
 	// The gentle speed of a target's deep-scan settings: a third of dialRate, fewer connects at once. The port scan of 20 addresses
 	// then takes about 20 s instead of 7: the worst case above stays under scanTimeout. The pages are as they are (one GET of / a web
 	// port).
@@ -70,7 +73,8 @@ const (
 )
 
 // Options are a target's deep-scan settings as the surface scan takes them: SkipPorts are never dialled (no connect, no page, no
-// handshake; the probe log says how many ports were left out), Gentle connects more slowly. The zero value is the scan of before.
+// handshake; the probe log says how many ports were left out), Gentle connects and reads WordPress sites more slowly. The zero value
+// still reads the version of WordPress itself on a WordPress site.
 type Options struct {
 	SkipPorts []int
 	Gentle    bool
@@ -425,7 +429,7 @@ func (s *Scanner) DomainWith(ctx context.Context, domain string, names Names, ma
 		return Result{}, s.stopped(ctx, err)
 	}
 	res.Refused = refused
-	return assemble(res, ips, open, jobs, answers), nil
+	return s.withWordPress(ctx, assemble(res, ips, open, jobs, answers), jobs, answers, o)
 }
 
 // IP scans the box's own public address (a verified IP target): every port of commonPorts, then the pages and certificates of
@@ -456,7 +460,26 @@ func (s *Scanner) IPWith(ctx context.Context, ip netip.Addr, o Options) (Result,
 	if err != nil {
 		return Result{}, s.stopped(ctx, err)
 	}
-	return assemble(Result{Refused: refused}, []netip.Addr{ip}, open, jobs, answers), nil
+	return s.withWordPress(ctx, assemble(Result{Refused: refused}, []netip.Addr{ip}, open, jobs, answers), jobs, answers, o)
+}
+
+// withWordPress runs the WordPress phase on the pages read and adds what it found. The phase ends itself before the scan's time cap;
+// a caller that hangs up during it gets its own error, and nothing is kept.
+func (s *Scanner) withWordPress(ctx context.Context, res Result, jobs []fetchJob, answers []answer, o Options) (Result, error) {
+	wp, err := s.wordPress(ctx, jobs, answers, o)
+	if err == nil {
+		err = ctx.Err()
+	}
+	if err != nil {
+		return Result{}, s.stopped(ctx, err)
+	}
+	res.WordPress, res.WordPressCut = wp.sites, wp.cut
+	for _, b := range wp.blocked {
+		if !slices.ContainsFunc(res.Blocked, func(x Blocked) bool { return x.URL == b.URL && x.IP == b.IP }) {
+			res.Blocked = append(res.Blocked, b)
+		}
+	}
+	return res, nil
 }
 
 type hostAddr struct {
@@ -650,7 +673,8 @@ type answer struct {
 	locationRaw string
 	cert        *x509.Certificate
 	status      int
-	waf         string // the firewall whose block or challenge page this is (wafOf), "" when it is the site's own answer
+	waf         string  // the firewall whose block or challenge page this is (wafOf), "" when it is the site's own answer
+	wp          *wpPage // what the page says as a WordPress site's (isWordPress), nil when it is not one
 }
 
 // fetchAll runs the jobs a few at a time; answers[i] is the answer of jobs[i]. One probe-log line a job, written before and
@@ -717,45 +741,34 @@ func (s *Scanner) handshake(ctx context.Context, j fetchJob) *x509.Certificate {
 }
 
 // fetch reads "/" of a web port once, with the name in the Host header (and SNI), over a connection to the planned address only.
-// A redirect is never followed: its Location is matched as a hint (an admin page often answers "/" with a redirect to its login).
+// A redirect is not followed here: its Location is matched as a hint (an admin page often answers "/" with a redirect to its login);
+// only the WordPress phase reads a redirect to the same site once more.
 func (s *Scanner) fetch(ctx context.Context, j fetchJob) answer {
-	target := netip.AddrPortFrom(j.ip, uint16(j.port.port)) //nolint:gosec // a port of commonPorts
-	tr := &http.Transport{
-		Proxy:                  nil, // straight to the target: a proxy would scan from somewhere else
-		DialContext:            func(ctx context.Context, _, _ string) (net.Conn, error) { return s.dialTarget(ctx, target) },
-		TLSClientConfig:        tlsConfig(j.host),
-		DisableKeepAlives:      true,
-		MaxResponseHeaderBytes: 32 << 10,
-	}
-	defer tr.CloseIdleConnections()
 	start := j.url()
-	client := &http.Client{Transport: tr, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, start+"/", nil)
-	if err != nil {
-		return answer{}
-	}
-	resp, err := client.Do(req)
+	resp, err := s.get(ctx, j, "/")
 	if err != nil {
 		s.log.InfoContext(ctx, "exposure_scan_page", "url", start, "ip", j.ip.String(), "error", err.Error())
 		return answer{}
 	}
-	defer func() { _ = resp.Body.Close() }()
-	body, _ := io.ReadAll(io.LimitReader(resp.Body, maxPageBody))
-	a := answer{ok: true, serverRaw: oneLine(resp.Header.Get("Server"), 100), titleRaw: clipRunes(readTitle(string(body)), 120), locationRaw: oneLine(resp.Header.Get("Location"), 300),
-		status: resp.StatusCode}
+	body := resp.body
+	a := answer{ok: true, serverRaw: oneLine(resp.header.Get("Server"), 100), titleRaw: clipRunes(readTitle(string(body)), 120), locationRaw: oneLine(resp.header.Get("Location"), 300),
+		status: resp.status}
 	a.page = page{
 		title: strings.ToLower(readTitle(string(body))), server: strings.ToLower(a.serverRaw), body: strings.ToLower(string(body)),
-		location: strings.ToLower(resp.Header.Get("Location")), header: map[string]bool{},
+		location: strings.ToLower(resp.header.Get("Location")), header: map[string]bool{},
 	}
-	a.waf = wafOf(resp.StatusCode, resp.Header, a.page.title, a.page.body)
+	a.waf = wafOf(resp.status, resp.header, a.page.title, a.page.body)
+	if isWordPress(resp.status, resp.header, string(body)) { // the page as it was sent, with its Link header
+		a.wp = readWPPage(start+"/", string(body))
+	}
 	for _, h := range []string{"X-Jenkins", "Kbn-Name"} {
-		a.page.header[strings.ToLower(h)] = resp.Header.Get(h) != ""
+		a.page.header[strings.ToLower(h)] = resp.header.Get(h) != ""
 	}
-	if resp.TLS != nil && len(resp.TLS.PeerCertificates) > 0 {
-		a.cert = resp.TLS.PeerCertificates[0]
+	if len(resp.certs) > 0 {
+		a.cert = resp.certs[0]
 		a.page.certNames = append([]string{a.cert.Subject.CommonName}, a.cert.DNSNames...)
 	}
-	s.log.InfoContext(ctx, "exposure_scan_page", "url", start, "ip", j.ip.String(), "status", resp.StatusCode)
+	s.log.InfoContext(ctx, "exposure_scan_page", "url", start, "ip", j.ip.String(), "status", resp.status)
 	return a
 }
 

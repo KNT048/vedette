@@ -444,7 +444,7 @@ const ScheduleKey = "scan.vuln"
 // using it up, so the check starts as soon as it can.
 func (s *Service) ScheduleOwner() schedule.Owner {
 	return schedule.Owner{Module: ModuleID, Key: ScheduleKey, AdminOnly: true, Default: schedule.WeeklyAt("23:00", 7).InWindow(), DefaultOn: true, FirstInWindow: true,
-		Limits: schedule.Limits{Windows: []schedule.WindowMode{schedule.WindowGlobal}, Reason: "Scheduled checks run only inside the scan window (Settings, Scanning, Safety)."},
+		Limits: schedule.Limits{Windows: []schedule.WindowMode{schedule.WindowGlobal}, Reason: "Scheduled checks run only inside the scan window (Scans, Scan policy)."},
 		Start:  s.startScheduled}
 }
 

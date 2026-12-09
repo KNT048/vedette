@@ -60,9 +60,16 @@ const DEFS: Def[] = [
 type StoredAsset = ReturnType<typeof assetsStore.get>[number]
 const NO_SWITCH: Id[] = ['nmap-versions', 'snmp', 'zap']
 
-/** The box's line of a run queued behind another with a time it starts: the discovery run's own message and the forecast say it with this one function. */
+/** A vulnerability check's items as the box stores them (modules/scan runrows.go): each device with its check's result, then the
+ *  finding the check confirmed, labelled by its template. */
+const vulnItems = (rows: { target_id: string; label: string; template: string | null; result: string; finding_id: string | null; note: string }[]) =>
+  rows.flatMap((x) => [
+    { subject_kind: 'device', subject_id: x.target_id, label: x.label, outcome: x.result, note: x.note },
+    ...(x.finding_id ? [{ subject_kind: 'finding', subject_id: x.finding_id, label: x.template ?? 'no template', outcome: x.template ? 'template' : 'no_template', note: null }] : []),
+  ]).map((it, i) => ({ seq: i + 1, ...it }))
 /** The box's own words for the wait (core/run summary.go about): under 90 seconds "about a minute", else whole minutes rounded up. */
 const aboutWait = (ms: number) => (ms < 90_000 ? 'about a minute' : `about ${Math.ceil(ms / 60000)} minutes`)
+/** The box's line of a run queued behind another with a time it starts: the discovery run's own message and the forecast say it with this one function. */
 const queuedBehindLine = (behind: string, startsMs: number, now: number) => `Queued behind “${behind}”; it starts in ${aboutWait(startsMs - now)}`
 /** The same for a run whose kind cannot tell how long the run in its way takes (an external scan, a vulnerability check). */
 const queuedBehindUntilEnd = (behind: string) => `Queued behind “${behind}”; it starts when that run ends`
@@ -112,8 +119,8 @@ function nextOpening(days: number[], from: string): string | null {
 function discoveryGate(targets: string[]): { error: { status: number; code: string; message: string; extra: Record<string, unknown> } } | { picked: StoredAsset[] } {
   const err = (status: number, code: string, message: string, extra: Record<string, unknown> = {}) => ({ error: { status, code, message, extra } })
   const st = inventorySettingsStore.get()
-  if (!isOn('sensor-active')) return err(409, 'module_off', 'Active discovery (module sensor-active) is off. An admin can turn it on in Settings, Scanning.')
-  if (!st.active.enabled) return err(409, 'engine_off', 'Network discovery is off. Turn it on in Settings, Scanning first.')
+  if (!isOn('sensor-active')) return err(409, 'module_off', 'Active discovery (module sensor-active) is off. An admin can turn it on in Scans, Advanced.')
+  if (!st.active.enabled) return err(409, 'engine_off', 'Network discovery is off. Turn it on in Scans, Advanced first.')
   if (!st.scope_confirmed_at) return err(400, 'scope_not_confirmed', 'Tick the confirmation that these network ranges belong to your company and you are allowed to scan them. Vedette only scans within the confirmed scope.')
   if (targets.length === 0 && discoveryRuns().some((r) => r.target_id === null && r.label.startsWith('LAN sweep'))) return err(409, 'busy', 'A LAN sweep is already going on: it is the answer. Follow it on the Runs tab.')
   const assets = assetsStore.get()
@@ -413,8 +420,7 @@ function engineRuns(): RunRow[] {
       trigger: r.trigger === 'manual' ? 'manual' : r.trigger === 'schedule' ? 'schedule' : 'event', trigger_note: r.trigger_note, requested_by: r.started_by,
       status: r.status === 'auto_stopped' ? 'stopped' : r.status, stop_reason: r.stop_reason, total: r.total, done: r.done,
       queued_at: r.started_at, started_at: r.started_at, ended_at: r.ended_at, updated_at: r.ended_at ?? now,
-      items: r.results.map((x, i) => ({ seq: i + 1, subject_kind: 'device', subject_id: x.target_id, label: x.label, outcome: x.result === 'matched' ? 'found' : 'checked', note: x.note })),
-      items_total: r.results.length })))
+      items: vulnItems(r.results), items_total: vulnItems(r.results).length })))
   }
   const ex = exposureMockRun()
   if (ex) {
@@ -760,7 +766,7 @@ export const handlers = [
     if (!IPV4_RE.test(x) && !(CIDR_RE.test(x) && masked(x) === x)) return fail(400, 'bad_exclusion', `Exclusion "${x.slice(0, 30)}" is not valid. Enter an IP (192.168.10.10) or a valid range (192.168.10.0/28).`)
     const st = inventorySettingsStore.get()
     if (coveredBy(x, st.active.exclusions)) return HttpResponse.json(scanningView().safety)
-    if (st.active.exclusions.length >= 200) return fail(400, 'too_many_exclusions', 'The exclusion list can have at most 200 lines. Remove one in Settings, Scanning, or exclude a range that covers several.')
+    if (st.active.exclusions.length >= 200) return fail(400, 'too_many_exclusions', 'The exclusion list can have at most 200 lines. Remove one in Scans, Scan policy, or exclude a range that covers several.')
     const exclusions = [...st.active.exclusions, x]
     inventorySettingsStore.set({ ...st, active: { ...st.active, exclusions } })
     audit('inventory.settings', 'scan scope', `added exclusion ${x}: ${exclusions.length} exclusions`)

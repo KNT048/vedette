@@ -20,7 +20,7 @@ import { fromScans, laneEngine, runHref, runPlace, runsHref, SCANS, type RunPlac
 import { RunBar, RunStateChip, tallySteps, useKindLabel, useStartedBy, useStepsLine } from './RunParts'
 import { RunSteps } from './RunSteps'
 import { runMoves, runWaits } from './api'
-import type { Run, RunDetail } from './types'
+import type { Run, RunDetail, RunItem } from './types'
 import { RowTitle } from '@/components/common/ListParts'
 import { ScanReport } from '@/features/exposure/ScanReport'
 
@@ -132,6 +132,7 @@ function ScanAgain({ targetId, value }: { targetId: string; value: string }) {
 
 function Body({ r, crumbs }: { r: RunDetail; crumbs: Crumb[] }) {
   const { t } = useTranslation('scanning')
+  const { t: ts } = useTranslation('scan')
   const kindLabel = useKindLabel()
   const startedBy = useStartedBy()
   const stepsLine = useStepsLine()
@@ -140,8 +141,21 @@ function Body({ r, crumbs }: { r: RunDetail; crumbs: Crumb[] }) {
   const subject = href && !crumbs.some((c) => c.to === href) ? href : null
   // A public scan's items of kind "port" record which ports its service step checked, for the next scan; they are not devices or
   // addresses, so they are neither listed nor counted (the count can only leave out the ones among the items read).
-  const items = r.items.filter((it) => it.subject_kind !== 'port')
+  // A vulnerability check stores the finding a device's check confirmed as an item of kind "finding" right after the device's own
+  // (modules/scan runrows.go): it is the "Open finding" link of that device's row, not a row of its own, and not counted either.
+  const items: (RunItem & { finding?: string })[] = []
+  for (const it of r.items) {
+    if (it.subject_kind === 'port') continue
+    if (it.subject_kind === 'finding') {
+      const dev = items.at(-1)
+      if (dev && it.subject_id) dev.finding = it.subject_id
+      continue
+    }
+    items.push({ ...it })
+  }
   const itemsTotal = r.items_total - (r.items.length - items.length)
+  // a vulnerability check's device rows carry the check's result (matched, not_matched, …), in the words of its results everywhere
+  const outcome = (o: string) => (r.module === 'scan' ? ts(`result.${o}`, { defaultValue: '' }) : '') || t(`runs.outcome.${o}`, { defaultValue: o })
   // an external scan's report leads its page (#1516); the steps, items and log fold below it. Read again when the run's state changes.
   const report = r.kind === 'exposure_scan'
   // a run that ended and has steps is told by its steps (tallySteps); a run that goes on, waits, or counts no steps by the box's line
@@ -208,9 +222,10 @@ function Body({ r, crumbs }: { r: RunDetail; crumbs: Crumb[] }) {
                   <li key={it.seq} className="grid gap-0.5 px-4 py-2 text-meta">
                     <span className="flex flex-wrap items-center gap-x-2">
                       <RowTitle to={to ?? undefined}>{it.label}</RowTitle>
-                      <span className="text-muted" title={t(`runs.outcomeInfo.${it.outcome}`, { defaultValue: '' }) || undefined}>{t(`runs.outcome.${it.outcome}`, { defaultValue: it.outcome })}</span>
+                      <span className="text-muted" title={t(`runs.outcomeInfo.${it.outcome}`, { defaultValue: '' }) || undefined}>{outcome(it.outcome)}</span>
                     </span>
                     {it.note ? <span className="text-muted">{it.note}</span> : null}
+                    {it.finding ? <Link to={`/findings/${encodeURIComponent(it.finding)}`} className="link justify-self-start">{ts('res.openFinding')}</Link> : null}
                   </li>
                 )
               })}

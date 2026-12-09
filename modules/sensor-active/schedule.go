@@ -63,9 +63,9 @@ func (s *Service) startSweep(ctx context.Context, tx *sql.Tx, f schedule.Fire) (
 func sweepRefusal(err error) string {
 	switch {
 	case errors.Is(err, ErrScanningOff):
-		return "Active scanning is off (Settings, Scanning)."
+		return "Active scanning is off (Scans, Advanced)."
 	case errors.Is(err, ErrScopeNotConfirmed):
-		return "The network ranges are not confirmed yet (Settings, Scanning)."
+		return "The network ranges are not confirmed yet (Scans, Scan policy)."
 	case errors.Is(err, ErrNoRanges):
 		return "No network range is set to scan."
 	}

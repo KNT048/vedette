@@ -22,7 +22,7 @@ const base: Rule = { freq: 'daily', every_minutes: null, at_time: null, weekdays
 
 /** The owners the box registers (the modules adopt core/schedule one by one; their keys and limits are these). */
 const OWNERS: Record<string, Owner> = {
-  'scan.vuln': { module: 'scan', perSubject: false, limits: { windows: ['global'], reason: 'Scheduled checks run only inside the scan window (Settings, Scanning, Safety).' }, adminOnly: true, defaultOn: true, rule: { freq: 'weekly', at_time: '23:00', weekdays: [7], window: 'global' } },
+  'scan.vuln': { module: 'scan', perSubject: false, limits: { windows: ['global'], reason: 'Scheduled checks run only inside the scan window (Scans, Scan policy).' }, adminOnly: true, defaultOn: true, rule: { freq: 'weekly', at_time: '23:00', weekdays: [7], window: 'global' } },
   'inventory.sweep': { module: 'sensor-active', perSubject: false, limits: {}, adminOnly: true, defaultOn: true, rule: { freq: 'daily', at_time: '22:00', window: 'global' } },
   'exposure.target': { module: 'exposure', perSubject: true, adminOnly: true, limits: { min_every_minutes: 360, reason: "An external scan can take hours and loads the target's services, so it runs at most every 6 hours." }, defaultOn: true, rule: { freq: 'weekly', at_time: '02:30', weekdays: [1], window: 'global' } },
   'reports.def': { module: 'reports', perSubject: true, limits: { freqs: ['weekly', 'monthly'], reason: 'A report covers a week or a month.' }, defaultOn: false, rule: { freq: 'weekly', at_time: '08:00', weekdays: [1] } },

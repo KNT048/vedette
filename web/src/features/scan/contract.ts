@@ -24,7 +24,7 @@ export const ScanTarget = z.object({
   checkable: z.number().int().min(0).describe('How many of the suspected findings have a safe check in the installed template pack: what a vulnerability check can confirm or rule out'),
   again: z.number().int().min(0).describe('Confirmed or mitigated findings with a safe check: a vulnerability check runs it again to see whether a fix holds. A device whose checkable and again are both 0 has nothing to check: POST /scans/runs leaves it out (400 nothing_to_check when no picked device has anything) and the schedule skips it'),
 })
-export const ScanScope = z.object({ networks: z.array(z.string()), commitment: z.object({ confirmed_at: iso, by: z.string() }).nullable().describe('The scope commitment ticked under Settings › Scanning › Safety (inventory scope_confirmed_at)') })
+export const ScanScope = z.object({ networks: z.array(z.string()), commitment: z.object({ confirmed_at: iso, by: z.string() }).nullable().describe('The scope commitment ticked under Scans › Scan policy (inventory scope_confirmed_at)') })
 export const ScanConfig = z.object({
   window: z.object({ days: z.array(day).min(1), from: hhmm, to: hhmm }),
   rate: z.number().int().min(1).max(20).describe('requests per second'),

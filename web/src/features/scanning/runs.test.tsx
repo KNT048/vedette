@@ -8,6 +8,7 @@ import { server } from '@/test/server'
 import { auditStore } from '@/mocks/stores'
 import { runsPoll } from './api'
 import { runsStore } from './mocks'
+import { runs as scanRuns } from '@/features/scan/mocks'
 
 vi.setConfig({ testTimeout: 20_000 })
 const T = { timeout: 5000 }
@@ -129,6 +130,23 @@ describe('/runs/<id>: one run', () => {
     expect(screen.getByText("common ports and nmap's 1,000 most common ports checked")).toBeInTheDocument()
     expect(screen.queryByText('checked_top')).toBeNull()
     expect(screen.queryByText('203.0.113.10:8444')).toBeNull()
+  })
+
+  it('a vulnerability check says each device\'s result in words and links the finding it confirmed; the finding is no row of its own', async () => {
+    const at = new Date(Date.now() - 3_600_000).toISOString()
+    const nas = { target_id: 'a-nas02', label: 'NAS-PHOTOS', ip: '192.168.10.21' }
+    const hit = { ...nas, template: 'CVE-2022-27593', result: 'matched' as const, finding_id: 'f-nas-1', note: 'CVE-2022-27593: the scan template matches, the flaw is still there.' }
+    const run = { id: 'scan-r-test', trigger: 'manual' as const, trigger_note: null, started_at: at, started_by: 'it@acme.example', ended_at: at, status: 'done' as const,
+      total: 2, done: 2, current: null, progress: null, matched: 1, stop_reason: null, target_ids: ['a-nas02', 'a-web01'], stop_requested_at: null, identification: [],
+      results: [hit, { target_id: 'a-web01', label: 'WEB01', ip: '192.168.10.30', template: null, result: 'not_applicable' as const, finding_id: null, note: 'No scan template applies to the software on this device.' }] }
+    scanRuns.update((l) => [run, ...l])
+    renderApp(`/runs/${run.id}`)
+    const list = await screen.findByRole('region', { name: run.results.length === 1 ? '1 device or address' : `${run.results.length} devices and addresses` }, T)
+    const row = within(list).getAllByRole('listitem').find((li) => li.textContent?.includes(hit.note))!
+    expect(within(row).getByText('Matches, still vulnerable')).toBeInTheDocument() // not the stored word "matched"
+    expect(within(row).getByRole('link', { name: 'Open finding' })).toHaveAttribute('href', `/findings/${hit.finding_id}`)
+    expect(within(list).getAllByRole('listitem')).toHaveLength(run.results.length) // the finding items fold into their device's row
+    expect(within(list).queryByText(/^(matched|not_matched|template|no_template)$/)).toBeNull()
   })
 
   it('a domain scan that reused an address\'s own deep scan links that run', async () => {

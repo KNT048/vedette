@@ -126,7 +126,7 @@ type live struct {
 }
 
 var (
-	errCommitment = apiErr(400, "commitment_required", "Vedette does not scan until the scope commitment is ticked. Do it under Settings › Scanning › Safety.")
+	errCommitment = apiErr(400, "commitment_required", "Vedette does not scan until the scope commitment is ticked. Do it under Scans › Scan policy.")
 	errNoTargets  = apiErr(400, "no_targets", "Choose at least one device to scan.")
 	errTooMany    = apiErr(400, "too_many", "A scan can include at most 200 devices.")
 	// errRunning: a scheduled check or a KEV rescan holds its due time while a check is queued or running (they are never queued

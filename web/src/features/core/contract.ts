@@ -356,7 +356,7 @@ export const ManagementBody = z.object({
 const clockTime = z.string().regex(/^([01][0-9]|2[0-3]):[0-5][0-9]$/).describe('HH:MM, 00:00 to 23:59, in the box\'s time zone')
 const isoWeekday = z.number().int().min(1).max(7).describe('1 = Monday ... 7 = Sunday')
 export const ScheduleFreq = z.enum(['interval', 'daily', 'weekly', 'monthly', 'once']).describe('interval: every every_minutes (with at_time, a whole number of days: every N days at that time); daily at at_time; weekly on weekdays at at_time; monthly on month_day at at_time; once at once_at')
-export const ScheduleWindowMode = z.enum(['global', 'none', 'custom']).describe('global: it starts only inside the box\'s scan window (Settings › Scanning › Safety), and a due time outside it waits for it to open; none: at any time; custom: only inside its own days and hours (window_days, window_from, window_to), and a due time outside them moves to their next opening')
+export const ScheduleWindowMode = z.enum(['global', 'none', 'custom']).describe('global: it starts only inside the box\'s scan window (Scans › Scan policy), and a due time outside it waits for it to open; none: at any time; custom: only inside its own days and hours (window_days, window_from, window_to), and a due time outside them moves to their next opening')
 export const ScheduleRule = z.object({
   freq: ScheduleFreq,
   every_minutes: z.number().int().min(1).max(527040).nullable().describe('interval only: 1 minute to 366 days'),

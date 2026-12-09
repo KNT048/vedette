@@ -33,7 +33,7 @@ type WindowMode string
 
 // The window modes.
 const (
-	WindowGlobal WindowMode = "global" // only inside the box's scan window (Settings, Scanning, Safety): the run starts when it opens
+	WindowGlobal WindowMode = "global" // only inside the box's scan window (Scans, Scan policy): the run starts when it opens
 	WindowNone   WindowMode = "none"   // at any time
 	WindowCustom WindowMode = "custom" // only inside its own days and hours (WindowDays, WindowFrom, WindowTo)
 )

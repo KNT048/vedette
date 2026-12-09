@@ -158,6 +158,7 @@ test.describe('scan: IT operator', () => {
     const dev = page.getByRole('region', { name: '1 device or address' })
     await expect(dev.getByRole('listitem')).toContainText(/CVE-2022-27593: the scan template matches/)
     await expect(dev.getByRole('link', { name: 'NAS-PHOTOS' })).toHaveAttribute('href', '/devices/a-nas02')
+    await expect(dev.getByRole('link', { name: 'Open finding' })).toHaveAttribute('href', /^\/findings\/f-/) // the finding the check confirmed
     await page.goto('/scans?tab=engines#probes')
     await expect(page.getByText(/\d+ lines now/)).toBeVisible()
   })

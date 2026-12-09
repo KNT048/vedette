@@ -32,7 +32,7 @@ import type { RunningJob } from '@/features/scanning/contract'
 import { KEY, SCANNING_KEY, affectedDevices, isFirstRun, knownDevices, useHome, useScanning } from './homeSummary'
 import { useClosedThisWeek } from './homeData'
 import { homeOrder, type HomeItem, type PublicItem } from './homeLead'
-import { issueLink, useHowFound, useIssueAction, whereOf } from '@/features/exposure/exploited'
+import { ExternalTag, issueLink, useHowFound, useIssueAction, whereOf } from '@/features/exposure/exploited'
 import { DataReadinessCard, useStillLoading } from './DataReadiness'
 import { whenOf } from './when'
 
@@ -225,7 +225,7 @@ function PublicStat({ pub }: { pub: NonNullable<Overview['public']> }) {
     : t('home.stat.publicSplit', { strong: fmtNumber(pub.strong), weak: fmtNumber(weak) })
   return (
     <Stat label={t('home.stat.public')} value={fmtNumber(n)} tone={n ? 'danger' : undefined} foot={foot}
-      unit={<Link to="/findings?tab=open&public=open" className="no-underline hover:text-muted hover:underline">{t('home.stat.publicUnit', { count: n })}</Link>} />
+      unit={<Link to="/findings?tab=open&status=exploited" className="no-underline hover:text-muted hover:underline">{t('home.stat.publicUnit', { count: n })}</Link>} />
   )
 }
 
@@ -254,13 +254,12 @@ function NextFix({ item, open, onToggle }: { item: FirstItem; open: boolean; onT
   )
 }
 
-/** A proved exploited issue on a public address among the fixes: the update in words, "Public" and where; the row opens the issue. */
+/** A proved exploited issue on a public address among the fixes: the update in words, "External" and where; the row opens the issue. */
 function NextPublic({ item }: { item: PublicItem }) {
-  const { t } = useTranslation()
   const navigate = useNavigate()
   const action = useIssueAction()
   return (
-    <FixRow title={action(item)} tag={<Tag title={t('publicIssue.publicHint')}>{t('publicIssue.public')}</Tag>} status="exploited" severity={item.severity}
+    <FixRow title={action(item)} tag={<ExternalTag />} status="exploited" severity={item.severity}
       devices={[whereOf(item)]} count={item.cves.length} onOpen={() => navigate(issueLink(item))} />
   )
 }

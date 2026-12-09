@@ -12,7 +12,7 @@ import { PageHeader } from '@/components/common/PageHeader'
 import { PageTabs } from '@/components/common/PageFrame'
 import { RequireModule } from '@/components/common/States'
 import { Segmented } from '@/components/ui/segmented'
-import { FINDING_RESOLUTIONS, OPEN_FINDING_STATUSES } from '@/lib/statusCodes'
+import { FINDING_RESOLUTIONS, OPEN_FINDING_STATUSES, type OpenFindingStatus } from '@/lib/statusCodes'
 import { useStatusLabel } from '@/components/common/status'
 import { useStillLoading } from '@/features/feeds/DataReadiness'
 import { useDeviceCards, useFixCards, useHandledList, useOverview, usePossibleCounts, useReviewTotal } from './api'
@@ -69,7 +69,9 @@ function Screen() {
   // search or one device's list shows everything (the link aims at one thing)
   const counted = useOverview()
   const byStatus = counted.data?.open.by_status
-  const auto = q || device || counted.isError ? 'all' : byStatus ? (OPEN_FINDING_STATUSES.find((s) => byStatus[s] > 0) ?? 'all') : undefined
+  // the exploited vulnerabilities on the public addresses sit at the Exploited layer: they make it the first with something in it too
+  const has = (s: OpenFindingStatus) => (byStatus?.[s] ?? 0) > 0 || (s === 'exploited' && !!counted.data?.public?.exploited)
+  const auto = q || device || counted.isError ? 'all' : byStatus ? (OPEN_FINDING_STATUSES.find(has) ?? 'all') : undefined
   const state: OpenState = {
     group: (params.get('group') === 'device' || device ? 'device' : 'fix') as Grouping,
     status: params.get('status') ?? auto ?? '',
@@ -101,7 +103,9 @@ function Screen() {
 
   const open = overview?.open.findings
   const devices = overview ? Object.values(overview.devices.affected).reduce((a, b) => a + b, 0) : undefined
-  const summary = open === undefined ? null : open === 0 ? t(stillLoading ? 'titleLoading' : 'titleNone')
+  const pub = overview?.public?.exploited ?? 0
+  // nothing open on the devices, but the public addresses have exploited issues: "No open findings" alone would hide them
+  const summary = open === undefined ? null : open === 0 ? (stillLoading ? t('titleLoading') : pub ? t('titlePublicOnly', { count: pub }) : t('titleNone'))
     : fixes === undefined || devices === undefined ? t('page.title', { count: open })
     : t('page.summary', { count: fixes, fixes: t('page.fixes', { count: fixes }), devices: t('byDevice.devices', { count: devices }) })
 

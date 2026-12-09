@@ -1,5 +1,7 @@
 {
   "titleNone": "No open findings",
+  "titlePublicOnly_one": "No open findings on your devices; 1 exploited vulnerability on your public addresses.",
+  "titlePublicOnly_other": "No open findings on your devices; {{count}} exploited vulnerabilities on your public addresses.",
   "titleLoading": "Data still loading",
   "emptyDevices": "Open Devices",
   "emptyScan": "Open Scans",

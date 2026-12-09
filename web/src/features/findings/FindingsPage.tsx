@@ -103,7 +103,9 @@ function Screen() {
 
   const open = overview?.open.findings
   const devices = overview ? Object.values(overview.devices.affected).reduce((a, b) => a + b, 0) : undefined
-  const summary = open === undefined ? null : open === 0 ? t(stillLoading ? 'titleLoading' : 'titleNone')
+  const pub = overview?.public?.exploited ?? 0
+  // nothing open on the devices, but the public addresses have exploited issues: "No open findings" alone would hide them
+  const summary = open === undefined ? null : open === 0 ? (stillLoading ? t('titleLoading') : pub ? t('titlePublicOnly', { count: pub }) : t('titleNone'))
     : fixes === undefined || devices === undefined ? t('page.title', { count: open })
     : t('page.summary', { count: fixes, fixes: t('page.fixes', { count: fixes }), devices: t('byDevice.devices', { count: devices }) })
 

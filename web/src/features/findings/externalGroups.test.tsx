@@ -29,6 +29,13 @@ const byDevice = () => screen.findByRole('region', { name: 'Open findings by dev
 const fixRows = (list: HTMLElement) => within(list).getAllByRole('button', { expanded: false }).filter((b) => b.classList.contains('lt-fix'))
 const deviceRows = (list: HTMLElement) => within(list).getAllByTestId('device-row')
 const isExternal = (el: HTMLElement) => !!within(el).queryByText('External')
+const precedes = (a: Element, b: Element) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
+/** The rows of a list that sit in one urgency section: after its words, before the next section's. */
+const inSection = (list: HTMLElement, rows: HTMLElement[], layer: string) => {
+  const start = list.querySelector(`.lt-band[data-layer="${layer}"]`)!
+  const next = [...list.querySelectorAll('.lt-band[data-layer]')].find((x) => precedes(start, x))
+  return rows.filter((r) => precedes(start, r) && (!next || precedes(r, next)))
+}
 const sample = async () => {
   sessionStore.set({ userId: 'u-admin' })
   return (await api.get<ExploitedIssues>('/exposure/issues/exploited')).items
@@ -47,7 +54,7 @@ describe('findings: the public addresses as groups of the open list', () => {
     expect(o.open.findings).toBe(Object.values(o.open.by_status).reduce((a, n) => a + n, 0))
   })
 
-  it('by device: each public target is a group tagged External, at the head of the Exploited devices, with its count and evidence', async () => {
+  it('by device: each public target is a group tagged External among the Exploited devices, the strong first, with its count and evidence', async () => {
     const r = recordRequests()
     try {
       renderApp('/findings?tab=open&group=device&status=all')
@@ -55,9 +62,15 @@ describe('findings: the public addresses as groups of the open list', () => {
       const rows = deviceRows(list)
       const external = rows.filter(isExternal)
       expect(external.map((x) => within(x).getByRole('link').textContent)).toEqual(['example.com', '198.51.100.2'])
-      // the strongest first, before the devices exploited or less (none of the sample's is under attack)
-      expect(rows.slice(0, 2)).toEqual(external)
       const [site, box] = external as [HTMLElement, HTMLElement]
+      // with strong evidence: first (none of the sample's devices is under attack); only may-be-false-alarms: after the exploited
+      // devices, before the devices of the next layers
+      const lanExploited = rows.filter((x) => !isExternal(x) && within(x).queryByText('Exploited'))
+      expect(lanExploited.length).toBeGreaterThan(0)
+      expect(rows[0]).toBe(site)
+      expect(rows.slice(1, 1 + lanExploited.length)).toEqual(lanExploited)
+      expect(rows[1 + lanExploited.length]).toBe(box)
+      expect(rows.length).toBeGreaterThan(2 + lanExploited.length)
       expect(site).toHaveTextContent('2 with strong evidence, 2 may be false alarms')
       expect(site).toHaveTextContent(/Critical/)
       expect(site.querySelector('.lt-num')).toHaveTextContent('4')
@@ -89,7 +102,7 @@ describe('findings: the public addresses as groups of the open list', () => {
     expect(await screen.findByRole('dialog', { name: 'GitLab ExifTool remote code execution' })).toBeInTheDocument()
   })
 
-  it('by fix: one group per update, tagged External and in the Exploited section before the devices\' exploited fixes; a row opens the issue', async () => {
+  it('by fix: one group per update, tagged External in the Exploited section: the strong before the devices\' fixes, the rest after; a row opens the issue', async () => {
     renderApp('/findings?tab=open&status=all')
     const list = await byFix()
     const rows = fixRows(list)
@@ -98,14 +111,13 @@ describe('findings: the public addresses as groups of the open list', () => {
       'Update wp-file-manager to 6.9 or later', 'Apache HTTP Server 2.4.49 path traversal', 'Fortinet FortiOS SSL VPN path traversal (FG-IR-18-384)',
       'Update GitLab', 'Update Apache httpd', 'Update jQuery to 3.5.0 or later',
     ])
-    // at the head of the Exploited section: the section's words just before them, the devices' exploited fixes after them
-    const first = rows.indexOf(external[0]!)
-    expect(rows.slice(first, first + external.length)).toEqual(external)
-    const section = list.querySelector('[data-layer="exploited"]')!
-    expect(section.compareDocumentPosition(external[0]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(rows[first - 1] === undefined || section.compareDocumentPosition(rows[first - 1]!) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy()
-    expect(rows[first + external.length]).toBeDefined()
-    expect(isExternal(rows[first + external.length]!)).toBe(false)
+    // all in the Exploited section: the two with strong evidence head it, the devices' exploited fixes follow, then the four that
+    // may be a false alarm close it
+    const section = inSection(list, rows, 'exploited')
+    expect(external.every((x) => section.includes(x))).toBe(true)
+    const lan = section.filter((x) => !isExternal(x))
+    expect(lan.length).toBeGreaterThan(0)
+    expect(section).toEqual([...external.slice(0, 2), ...lan, ...external.slice(2)])
     // where it was seen in the devices column, the version read as a fix's installed one, its count of CVEs
     const wp = external[0]!
     expect(wp).toHaveTextContent('6.8 installed')
@@ -130,9 +142,12 @@ describe('findings: the public addresses as groups of the open list', () => {
   it('by fix: the issues one update clears are one group across targets; by device each target keeps its own', async () => {
     const items = await sample()
     const wp = items[0]!
-    withIssues([...items, { ...wp, issue_id: 'xi-wp-2', target: { id: 'xt-14', value: '198.51.100.2', kind: 'ip' }, host: '198.51.100.2', port: 8080, version: '6.7', cves: ['CVE-2020-25213'] }])
+    // the second may be a false alarm: the group is strong all the same, since one of its issues is
+    withIssues([...items, { ...wp, issue_id: 'xi-wp-2', target: { id: 'xt-14', value: '198.51.100.2', kind: 'ip' }, host: '198.51.100.2', port: 8080, version: '6.7', cves: ['CVE-2020-25213'], basis: 'version', backport: true, strong: false }])
     const { unmount } = renderApp('/findings?tab=open&status=all')
-    const group = fixRows(await byFix()).find((x) => x.textContent!.includes('Update wp-file-manager to 6.9 or later'))!
+    const list = await byFix()
+    const group = fixRows(list).find((x) => x.textContent!.includes('Update wp-file-manager to 6.9 or later'))!
+    expect(inSection(list, fixRows(list), 'exploited')[0]).toBe(group)
     expect(group.querySelector('.lt-dev')).toHaveTextContent('www.example.com:443+1')
     expect(group).toHaveTextContent('6.8, 6.7 installed')
     expect(group.querySelector('.lt-num')).toHaveTextContent('2')
@@ -211,6 +226,28 @@ describe('findings: the public addresses as groups of the open list', () => {
     expect(exploited).toHaveTextContent('Exploited 0')
     expect(exploited).toHaveAttribute('aria-checked', 'true')
     await screen.findByText('Update wp-file-manager to 6.9 or later')
+  })
+
+  it('no device with an open finding: the header says so and counts the public addresses\' instead of "No open findings"', async () => {
+    const o = overview()
+    const none = Object.fromEntries(Object.keys(o.open.by_status).map((k) => [k, 0])) as Overview['open']['by_status']
+    const empty = { ...o, open: { ...o.open, findings: 0, by_status: none } }
+    server.use(http.get('*/api/v1/findings/overview', () => HttpResponse.json(empty)))
+    const { unmount } = renderApp('/findings')
+    expect(await screen.findByText('No open findings on your devices; 6 exploited vulnerabilities on your public addresses.')).toBeInTheDocument()
+    unmount()
+    server.use(http.get('*/api/v1/findings/overview', () => HttpResponse.json({ ...empty, public: { ...o.public!, exploited: 1, strong: 1, items: o.public!.items.slice(0, 1) } })))
+    const one = renderApp('/findings')
+    expect(await screen.findByText('No open findings on your devices; 1 exploited vulnerability on your public addresses.')).toBeInTheDocument()
+    one.unmount()
+    // none on the public addresses, or External exposure off: the plain words
+    for (const pub of [{ exploited: 0, strong: 0, items: [] }, null]) {
+      server.use(http.get('*/api/v1/findings/overview', () => HttpResponse.json({ ...empty, public: pub })))
+      const r = renderApp('/findings')
+      expect(await screen.findByText('No open findings')).toBeInTheDocument()
+      expect(screen.queryByText(/on your public addresses\./)).toBeNull()
+      r.unmount()
+    }
   })
 
   it('one device\'s list has none of them, and asks nothing of External exposure', async () => {

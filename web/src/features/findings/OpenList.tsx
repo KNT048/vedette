@@ -4,7 +4,7 @@
 // counts. A fix opens onto its CVEs: the first few, then "Show all", read from the server page by page as the person asks (a fix with
 // hundreds of CVEs costs one request until then). A CVE row opens the finding's drawer. Under each fix: its advisory, what the AI found
 // and "Close these". The server groups, orders and pages (GET /findings/fixes, GET /findings/devices). The exploited vulnerabilities
-// External exposure found on the public addresses join the list as groups of their own, at the head of the Exploited section (External.tsx).
+// External exposure found on the public addresses join the list as groups of their own in the Exploited section (External.tsx).
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
@@ -54,8 +54,17 @@ const isOpenStatus = (s: string): s is OpenFindingStatus => (OPEN_FINDING_STATUS
 const layer = (s: string) => { const i = (OPEN_FINDING_STATUSES as readonly string[]).indexOf(s); return i < 0 ? 9 : i }
 const byUrgency = (a: Item, b: Item) => layer(a.row.status) - layer(b.row.status) || (b.row.severity?.score ?? -1) - (a.row.severity?.score ?? -1) || a.row.cve.localeCompare(b.row.cve)
 const fmt = (n: number) => n.toLocaleString('en-US')
-/** Where the Exploited section starts in a list ordered by urgency: the first row past Under attack (the end when there is none). */
-const headOfExploited = (statuses: string[]) => { const i = statuses.findIndex((s) => layer(s) >= 1); return i < 0 ? statuses.length : i }
+/** The devices' groups (ordered by urgency) with the public addresses' groups in the Exploited section: the ones with strong evidence
+ *  at its head, after the devices under attack; the ones that may be a false alarm at its end, before the next layer. */
+function placeExternal<L, E extends { items: { strong: boolean }[] }>(lan: L[], statusOf: (l: L) => string, ext: E[]) {
+  const at = (from: number) => { const i = lan.findIndex((l) => layer(statusOf(l)) >= from); return i < 0 ? lan.length : i }
+  const head = at(1)
+  const tail = Math.max(head, at(2))
+  const strong = (g: E) => g.items.some((i) => i.strong)
+  const own = (xs: L[]) => xs.map((item) => ({ kind: 'lan' as const, item }))
+  const theirs = (xs: E[]) => xs.map((item) => ({ kind: 'ext' as const, item }))
+  return [...own(lan.slice(0, head)), ...theirs(ext.filter(strong)), ...own(lan.slice(head, tail)), ...theirs(ext.filter((g) => !strong(g))), ...own(lan.slice(tail))]
+}
 const listOf = (xs: string[]) => new Intl.ListFormat('en', { type: 'conjunction' }).format(xs)
 /** A line the vendor has no fix for yet, at the least urgent status: nothing to install, so it waits after the device's updates. */
 const waits = (b: FixBlock) => b.fix.kind === 'none_yet' && b.status === 'update_recommended'
@@ -161,14 +170,8 @@ function ByFixList({ state, set, filtered, activeId, onOpen, onHandle }: ListPro
   const { isOpen, toggle } = useOpenSet()
   const ext = useExternal(state)
   const groups = useMemo(() => byIssueFix(ext.items), [ext.items])
-  // the public addresses' groups head the Exploited section: after the devices' Under attack fixes, before their Exploited ones
-  const at = headOfExploited(cards.map((c) => c.status))
-  const rows: ({ kind: 'lan'; card: FixCard } | { kind: 'ext'; key: string; group: (typeof groups)[number] })[] = [
-    ...cards.slice(0, at).map((card) => ({ kind: 'lan' as const, card })),
-    ...groups.map((group) => ({ kind: 'ext' as const, key: group.key, group })),
-    ...cards.slice(at).map((card) => ({ kind: 'lan' as const, card })),
-  ]
-  const statusOf = (r: (typeof rows)[number]) => (r.kind === 'lan' ? r.card.status : 'exploited')
+  const rows = placeExternal(cards, (c) => c.status, groups)
+  const statusOf = (r: (typeof rows)[number]) => (r.kind === 'lan' ? r.item.status : 'exploited')
   const pairs = usePossibleSame().data?.items // decoration only: without it (module off, no right) no device says "possibly the same"
   // the CVEs an update covers, by that update's fix key (read only when a count says there are some, and not under a search or filter)
   const deferred = usePossibleCounts(undefined, !filtered).data?.deferred ?? 0
@@ -186,10 +189,10 @@ function ByFixList({ state, set, filtered, activeId, onOpen, onHandle }: ListPro
         <ListTable label={t('open.byFix')}>
           <ListHead first={t('open.colFix')} count={t('open.colCount')} />
           {rows.map((r, i) => (
-            <Fragment key={r.kind === 'lan' ? r.card.fix.key : r.key}>
+            <Fragment key={r.kind === 'lan' ? r.item.fix.key : r.item.key}>
               {i === 0 || statusOf(rows[i - 1]!) !== statusOf(r) ? <ListSection status={statusOf(r)} /> : null}
-              {r.kind === 'ext' ? <IssueFixRow group={r.group} open={isOpen(r.key)} onToggle={() => toggle(r.key)} />
-                : <FixCardRow card={r.card} state={state} open={isOpen(r.card.fix.key)} onToggle={() => toggle(r.card.fix.key)} activeId={activeId} onOpen={onOpen} onHandle={onHandle} pairs={pairs} covered={coveredBy.get(r.card.fix.key) ?? 0} />}
+              {r.kind === 'ext' ? <IssueFixRow group={r.item} open={isOpen(r.item.key)} onToggle={() => toggle(r.item.key)} />
+                : <FixCardRow card={r.item} state={state} open={isOpen(r.item.fix.key)} onToggle={() => toggle(r.item.fix.key)} activeId={activeId} onOpen={onOpen} onHandle={onHandle} pairs={pairs} covered={coveredBy.get(r.item.fix.key) ?? 0} />}
             </Fragment>
           ))}
           {pages.hasNextPage && rest > 0 ? (
@@ -351,9 +354,8 @@ function ByDeviceList({ state, set, filtered, activeId, onOpen, onHandle, own = 
   const { isOpen, toggle } = useOpenSet()
   const ext = useExternal(state) // none on one device's list
   const targets = useMemo(() => byTarget(ext.items), [ext.items])
-  // each public target as a device, after the devices under attack and before the others
-  const at = headOfExploited(cards.map((c) => c.status?.code ?? ''))
-  const deviceGroup = (c: DeviceCard) => <DeviceGroup key={c.device.id} card={c} state={state} isOpen={isOpen} toggle={toggle} activeId={activeId} onOpen={onOpen} onHandle={onHandle} own={own} />
+  // each public target as a device, in the devices' exploited ones: the strong first, the ones that may be a false alarm last
+  const rows = placeExternal(cards, (c) => c.status?.code ?? '', targets)
   return (
     <QueryState query={{ data: pages.data, error: pages.error, isPending: pages.isPending || ext.pending, refetch: pages.refetch }}>
       {() => (<>
@@ -361,9 +363,8 @@ function ByDeviceList({ state, set, filtered, activeId, onOpen, onHandle, own = 
         {total === 0 && !targets.length ? (ext.error ? null : <Empty filtered={filtered || (!!state.device && !own)} clear={() => set({ q: '', status: 'all', ...(own ? {} : { device: '' }) })} />) : (
         <ListTable label={t('open.byDevice')} devices={false}>
           <ListHead first={own ? t('open.colFix') : t('open.colDevice')} devices="" count={t('open.colCount')} />
-          {cards.slice(0, at).map(deviceGroup)}
-          {targets.map((g) => <TargetGroupRow key={g.key} group={g} open={isOpen(g.key)} onToggle={() => toggle(g.key)} />)}
-          {cards.slice(at).map(deviceGroup)}
+          {rows.map((r) => r.kind === 'ext' ? <TargetGroupRow key={r.item.key} group={r.item} open={isOpen(r.item.key)} onToggle={() => toggle(r.item.key)} />
+            : <DeviceGroup key={r.item.device.id} card={r.item} state={state} isOpen={isOpen} toggle={toggle} activeId={activeId} onOpen={onOpen} onHandle={onHandle} own={own} />)}
           {pages.hasNextPage && rest > 0 ? (
             <ListFoot>
               <Button size="sm" busy={pages.isFetchingNextPage} busyLabel={t('common:loading')} onClick={() => void pages.fetchNextPage()}>{t('open.moreDevices', { count: rest })}</Button>

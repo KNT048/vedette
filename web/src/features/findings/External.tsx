@@ -2,7 +2,8 @@
 // beside the devices' own. By device, each public target (a domain or an IP address) is a group, as a device is; by fix, the issues
 // that one update clears (same product, same fixed release) are a group, as a fix is, and an issue with no product named is a group of
 // its own under its title. Each carries the External tag and its own counts: the chips and the page's counts stay the devices'.
-// All sit at the Exploited layer, at the head of its section, the strongest first (the box's order): shown under Exploited and All,
+// All sit at the Exploited layer: those with strong evidence head its section, those that may be a false alarm close it, after the
+// devices' (a group is strong when one of its issues is), each in the box's order. Shown under Exploited and All,
 // hidden under the other chips, and the search box filters them too. A row opens the issue on its target's page, where it is closed.
 // The list is read only while the Open tab shows them; while External exposure is off, one quiet line says so and nothing is asked.
 import { useMemo, useState } from 'react'

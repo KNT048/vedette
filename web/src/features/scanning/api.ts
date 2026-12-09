@@ -1,8 +1,9 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, ApiError } from '@/lib/api'
-import type { EngineId, HistoryRun, Run, RunDetail, RunList, RunStatus, RunningJob, Safety, SafetyInput, SafetySaved, Scanning, ScopeCost, ScopeCostInput } from './types'
+import type { EngineId, ForecastAction, HistoryRun, RunForecast, RunEngine, Run, RunDetail, RunList, RunStatus, RunningJob, Safety, SafetyInput, SafetySaved, Scanning, ScopeCost, ScopeCostInput } from './types'
 import type { z } from 'zod'
 import type { RangeAdd } from './contract'
+import { useCan } from '@/lib/session'
 
 /** GET /scanning: the page, the engines, the shared safety block and the runs going on (served by core, so it answers while every
  *  engine's module is off). Read every 5 s while a run goes on (its progress), every 30 s otherwise so the top-bar indicator sees a
@@ -12,6 +13,30 @@ export const useScanning = (enabled = true) => useQuery({
   queryKey: ['scanning'], queryFn: () => api.get<Scanning>('/scanning'), enabled,
   refetchInterval: (q) => (q.state.data?.running.length ? scanningPoll.runningMs : scanningPoll.idleMs),
 })
+
+/** GET /runs/engines: what each scan engine is doing now (its places, what waits and why), read again every 10 s while the page is
+ *  visible (TanStack's default stops a hidden tab). Tests shorten it. */
+export const enginesPoll = { ms: 10_000 }
+export const useRunEngines = () => useQuery({
+  queryKey: ['scanning', 'engines'], queryFn: () => api.get<{ items: RunEngine[] }>('/runs/engines'), refetchInterval: () => enginesPoll.ms,
+})
+
+/** GET /runs/forecast: what pressing a "… now" button would do now (start at once, queue behind a run, or be refused), asked of the box
+ *  and read again every 15 s while the page is visible (TanStack stops a hidden tab); tests shorten it. The box answers 403 to a person
+ *  who may not press the action, so nothing is asked for one (the same role the button needs); a failed read shows no forecast: the press
+ *  still answers for itself. `subjectId` is the device or public target; none for a LAN sweep. */
+export const forecastPoll = { ms: 15_000 }
+const FORECAST_ROLE = { lan_sweep: 'admin', device_check: 'admin', snmp_read: 'admin', external_scan: 'operator', vuln_check: 'operator' } as const
+export function useForecast(action: ForecastAction, subjectId: string | null | undefined, enabled = true) {
+  const may = useCan(FORECAST_ROLE[action])
+  const subject = subjectId ?? ''
+  return useQuery({
+    queryKey: ['scanning', 'forecast', action, subject],
+    queryFn: () => api.get<RunForecast>(`/runs/forecast?action=${action}${subject ? `&subject_id=${encodeURIComponent(subject)}` : ''}`),
+    enabled: enabled && may && (action === 'lan_sweep' || subject !== ''),
+    refetchInterval: () => forecastPoll.ms, retry: false,
+  })
+}
 
 /** GET /scanning/history: the LAN runs and public scans with their outcome; every 30 s while the tab is open. With an
  *  asset, only the runs that reached that device: its checks and the SNMP reads that asked it. */

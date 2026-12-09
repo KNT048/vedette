@@ -89,7 +89,7 @@ function SourceSwitch({ d, row }: { d: DeviceDetail; row: DeviceSourceRow }) {
 }
 
 /** One source: dot, name, state, last time, switch and its one button. */
-function Row({ d, row, onAction, busy }: { d: DeviceDetail; row: DeviceSourceRow; onAction: (r: DeviceSourceRow) => void; busy: boolean }) {
+function Row({ d, row, onAction, busy, refused = false }: { d: DeviceDetail; row: DeviceSourceRow; onAction: (r: DeviceSourceRow) => void; busy: boolean; /** The box would refuse a press of this row's button (GET /runs/forecast). */ refused?: boolean }) {
   const { t } = useTranslation('inventory')
   const admin = useCan('admin')
   const operator = useCan('operator')
@@ -100,7 +100,7 @@ function Row({ d, row, onAction, busy }: { d: DeviceDetail; row: DeviceSourceRow
   const button = !a ? null
     : a === 'turn_on_module' ? <TurnOnModule id={MODULE[row.source]} reason={t(`sources.moduleOff.${row.source}`)} />
     : a === 'scan_now' ? (admin ? <ScanNowButton targets={[d.asset.id]} size="sm" variant="secondary" showProgress={false} /> : null)
-    : <Button size="sm" disabled={!role} title={need} busy={busy} busyLabel={(a === 'approve' ? t('inventory:pending.adding') : t('common:busy.checking'))} onClick={() => onAction(row)}>{t(`sources.action.${a}`)}</Button>
+    : <Button size="sm" disabled={!role || refused} title={need} aria-describedby={refused ? 'snmp-forecast' : undefined} busy={busy} busyLabel={(a === 'approve' ? t('inventory:pending.adding') : t('common:busy.checking'))} onClick={() => onAction(row)}>{t(`sources.action.${a}`)}</Button>
   const info = row.source === 'agent' ? t('sources.what.agent') : t(`sources.what.${row.source}`)
   return (
     <li id={row.source === 'snmp' ? 'device-snmp' : row.source === 'agent' ? 'device-agent' : undefined} data-source={row.source} data-state={row.state}
@@ -153,7 +153,7 @@ export function DeviceSources({ d }: { d: DeviceDetail }) {
         <div className="grid gap-2">
           <ul aria-label={t('sources.title')} className="grid gap-1.5">
             {q.data.rows.map((row) => (
-              <Row key={row.source} d={d} row={row} onAction={act}
+              <Row key={row.source} d={d} row={row} onAction={act} refused={row.action === 'check_now' && snmp.refused}
                 busy={(row.action === 'approve' && approve.isPending) || (row.action === 'check_now' && snmp.act.check.isPending) || (row.action === 'box_check' && boxCheck.isPending)} />
             ))}
           </ul>

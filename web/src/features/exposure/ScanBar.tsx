@@ -1,10 +1,14 @@
 import { useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter } from '@/components/ui/dialog'
+import { useForecast } from '@/features/scanning/api'
+import { ForecastLine, isRefused, useRefusalText } from '@/features/scanning/ForecastLine'
 import { ScanNowButton } from '@/features/scanning/ScanNow'
+import { useSchedule } from '@/components/schedule/api'
+import { fmtInZone } from '@/components/schedule/ScheduleFields'
 import { fmtDateTime, fmtRelative } from '@/lib/format'
 import { useCan } from '@/lib/session'
 import { isLive, useScanNode } from './api'
@@ -28,6 +32,12 @@ export function useScanFlow(node: TargetNode) {
   // The page cannot tell an SSO sign-in (the identity provider owns MFA) from no two-step, so the server decides and the refusal is shown with the way out.
   const needTwoStep = !!notice && scan.isError && (scan.error as { code?: string }).code === 'twofa_required'
   const blocked = notice ? null : node.blocked ? t(`blocked.long.${node.blocked}`, { value: node.value }) : null
+  // What the box says a press would do now (GET /runs/forecast). Asked only when nothing here already says no and no scan of this node goes on
+  // (the button and its progress say that); a refusal of the box disables the button with its words, as the local reasons do.
+  const live = isLive(node.last_scan)
+  const forecast = useForecast('external_scan', node.id, !blocked && !live).data
+  const refusal = useRefusalText()
+  const refused = !blocked && isRefused(forecast) ? refusal(forecast!) : null
   const roleReason = operator ? null : t('common:needRole', { role: t('common:role.operator') })
   // The scan that records the confirmation asks first, in a dialog that shows the sentence and the scope: Scan now never records a
   // confirmation the person has not seen in front of the button they press. A deep scan asks first too, once, with the one warning
@@ -46,7 +56,7 @@ export function useScanFlow(node: TargetNode) {
     })
   }
   const start = () => (notice || node.deep ? setConfirming(true) : run())
-  return { scan, notice, needTwoStep, blocked, roleReason, run, start, confirming, setConfirming, settingsOpen, setSettingsOpen, live: isLive(node.last_scan) }
+  return { scan, notice, needTwoStep, blocked, forecast: blocked || live ? undefined : forecast, refused, roleReason, run, start, confirming, setConfirming, settingsOpen, setSettingsOpen, live }
 }
 type Flow = ReturnType<typeof useScanFlow>
 
@@ -58,7 +68,7 @@ export function ScanButton({ node, flow }: { node: TargetNode; flow: Flow }) {
   return (
     <>
       <ScanNowButton label={node.deep ? t('scan.deepButton') : t('scan.button')} onStart={flow.start} running={flow.live} pending={flow.scan.isPending && !flow.confirming} runningLabel={t('scan.running')}
-        blocked={flow.blocked ?? flow.roleReason} describedBy={flow.blocked ? 'scan-reason' : undefined} />
+        blocked={flow.blocked ?? flow.refused ?? flow.roleReason} describedBy={flow.blocked || flow.refused ? 'scan-reason' : undefined} />
       {flow.notice || node.deep ? (
         <Dialog open={flow.confirming} onOpenChange={(o) => { if (!o && !flow.scan.isPending) flow.setConfirming(false) }}>
           {flow.confirming && flow.notice ? (
@@ -115,8 +125,10 @@ export function ScanBar({ node, flow }: { node: TargetNode; flow: Flow }) {
     <div className="-mt-3 mb-6 grid max-w-4xl gap-1.5 text-meta">
       {flow.needTwoStep ? <p role="alert" className="text-warn">{t('scan.needTwoStep', { value: node.value })} <Link to="/settings/account?tab=sign-in#two-step" className="link">{t('scan.needTwoStepLink')}</Link></p> : null}
       {flow.blocked ? <p id="scan-reason" className="text-warn">{flow.blocked}</p> : !node.deep ? <p className="text-muted">{scope}</p> : null}
+      <ForecastLine forecast={flow.forecast} id="scan-reason" />
       {flow.notice ? <p className="text-muted">{t('scan.noticeFirst')}</p> : null}
       <LastScan node={node} />
+      <NextScan node={node} />
     </div>
   )
 }
@@ -139,6 +151,28 @@ function LastScan({ node }: { node: TargetNode }) {
       {s.status !== 'done' ? <RunState scan={s} /> : null}
       {why ? <span className={s.status === 'failed' ? 'text-danger' : undefined}>{why}</span> : result ? <span>{result}</span> : null}
       <Link className="link" to={runHref(s.run_id)}>{t('run.open')}</Link>
+    </p>
+  )
+}
+
+/** When the box scans the target next by itself, on every tab, and the way to its schedule (the Scans tab's first section). The Scans
+ *  tab shows the schedule itself, so the line is left out there. */
+function NextScan({ node }: { node: TargetNode }) {
+  const { t } = useTranslation('exposure')
+  const [params] = useSearchParams()
+  const onScans = params.get('tab') === 'scans'
+  const q = useSchedule(node.schedule_key, !onScans)
+  const s = q.data
+  if (onScans || !s) return null
+  const paused = !!s.paused_until && Date.parse(s.paused_until) > Date.now()
+  const text = !s.enabled ? t('schedule.off')
+    : paused ? t('schedule.pausedUntil', { date: fmtInZone(s.paused_until!, s.zone) })
+      : s.waiting_for ? t('schedule.waiting', { what: s.waiting_for })
+        : s.upcoming[0] ? t('schedule.next', { time: fmtInZone(s.upcoming[0], s.zone) }) : t('schedule.noNext')
+  return (
+    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-muted">
+      <span>{text}</span>
+      <Link className="link" to={`?tab=scans#schedule`}>{t(s.enabled ? 'schedule.open' : 'schedule.set')}</Link>
     </p>
   )
 }

@@ -50,7 +50,7 @@ describe('Scans: every engine on one page', () => {
     expect(within(await card(/Decoys \(honeypot\)/)).getByText('Preview')).toBeInTheDocument()
     expect(within(await card(/Service versions \(nmap\)/)).getByText('Follows Network discovery (nmap)')).toBeInTheDocument() // no switch of its own (409 not_toggleable)
     expect(within(await card(/Web checks \(ZAP baseline\)/)).queryByRole('switch')).toBeNull()
-    expect(screen.getByText(/^Engines that are on: up to [0-9.]+ GB of this box's 8.1 GB of memory\.$/)).toBeInTheDocument() // one short line, the upper-limit detail behind its info icon
+    expect(screen.getByText(/^Memory limits of the engines that are on: [0-9.]+ GB in all; this box has 8.1 GB\.$/)).toBeInTheDocument() // one short line, the upper-limit detail behind its info icon
     await expectNoA11yViolations()
   })
 
@@ -280,21 +280,29 @@ describe('#850: dead ends and the buttons of the Devices pages', () => {
     expect(inventorySettingsStore.get().active.enabled).toBe(true)
   })
 
-  it('limits above the box\'s memory say it is fine while the box responds, name the biggest engine and take an admin to its switch', async () => {
+  it('limits above the box\'s memory are information, not a notice: the recommended box runs every engine with such a sum', async () => {
     const { server } = await import('@/test/server')
     const { http, HttpResponse } = await import('msw')
     const { scanningView } = await import('./mocks')
     server.use(http.get('*/api/v1/scanning', () => {
       const v = scanningView()
-      return HttpResponse.json({ ...v, box: { memory_mb: 7200, reserved_mb: 7800 },
+      return HttpResponse.json({ ...v, box: { memory_mb: 7168, reserved_mb: 7840 },
         engines: v.engines.map((e) => (e.id === 'openvas' ? { ...e, enabled: true, can_toggle: true, cost: { ...e.cost, ram_mb: 4000, while: 'on' } } : e)) })
     }))
     renderApp('/scans?tab=engines')
-    expect(await screen.findByText('The engines\' memory limits add up to more than this box has', undefined, { timeout: 4000 })).toBeInTheDocument()
-    expect(screen.getByText(/they would need 8.2 GB; this box has 7.5 GB\. The limits are upper bounds/)).toBeInTheDocument()
-    expect(screen.getByText(/OpenVAS deep scan holds the most while it is on: up to 4.2 GB\./)).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Go to the OpenVAS deep scan switch' }))
-    expect(within(await card(/OpenVAS deep scan/)).getByRole('switch')).toHaveFocus()
+    expect(await screen.findByText(/^Memory limits of the engines that are on: 8.2 GB in all; this box has 7.5 GB\.$/, undefined, { timeout: 4000 })).toBeInTheDocument()
+    expect(screen.queryByText(/add up to more than this box has/)).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Go to the .* switch$/ })).toBeNull()
+  })
+
+  it('the Overview asks nothing about memory limits above the box\'s memory', async () => {
+    const { server } = await import('@/test/server')
+    const { http, HttpResponse } = await import('msw')
+    const { scanningView } = await import('./mocks')
+    server.use(http.get('*/api/v1/scanning', () => HttpResponse.json({ ...scanningView(), box: { memory_mb: 7168, reserved_mb: 7840 } })))
+    renderApp('/scans')
+    expect(await screen.findByRole('heading', { name: 'Scanners now' }, { timeout: 4000 })).toBeInTheDocument()
+    expect(screen.queryByText(/limits add up/i)).toBeNull()
   })
 
   it('N2: an engine that is on but not available can still be turned off', async () => {
@@ -487,6 +495,6 @@ describe('#877', () => {
     const row = await card(/OpenVAS deep scan/)
     expect(within(row).getByRole('switch')).toBeChecked()
     expect(await within(row).findByText(/starts once the first target is proven/)).toBeInTheDocument()
-    expect(screen.getByText(/^Engines that are on: up to [0-9.]+ GB of this box's 8.1 GB of memory\.$/)).toBeInTheDocument()
+    expect(screen.getByText(/^Memory limits of the engines that are on: [0-9.]+ GB in all; this box has 8.1 GB\.$/)).toBeInTheDocument()
   })
 })

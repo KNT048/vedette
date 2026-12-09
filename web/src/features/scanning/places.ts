@@ -35,3 +35,11 @@ export function isHere(to: string, here: { pathname: string; search: string }): 
   const canon = (s: string) => [...new URLSearchParams(s)].map(([k, v]) => `${k}=${v}`).sort().join('&')
   return u.pathname === here.pathname && canon(u.search) === canon(here.search)
 }
+
+/** The engine whose card on the Engines tab belongs to a run's lane (a lane is what runs one at a time; a few lanes are one engine's own);
+ *  null for a lane that several engines share (an exposure scan), where no one card is the place to look. */
+const LANE_ENGINE: Record<string, string> = { nmap: 'nmap-discovery', nuclei: 'nuclei', snmp: 'snmp', openvas: 'openvas', zap: 'zap' }
+export const laneEngine = (lane: string | null | undefined): string | null => (lane ? LANE_ENGINE[lane] ?? null : null)
+
+/** The card of one engine on the Engines tab. */
+export const engineHref = (engine: string) => `${SCANS}?tab=engines#${encodeURIComponent(engine)}`

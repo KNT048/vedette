@@ -244,30 +244,15 @@ function EngineRow({ e, d, open, onOpen }: { e: Engine; d: Scanning; open: boole
   )
 }
 
-/** The memory line: the sum is of upper limits, so it says so; when the limits add up to more than the box has, it says what to do
- *  and takes an administrator to the switch of the engine that holds the most while it is on (docs/UI.md §0: need → place → action). */
+/** The memory line: the sum of the upper limits of what is on, beside the box's memory. Information only, never a notice: the limits
+ *  are upper bounds the engines rarely reach together, and the recommended 8 GB box runs every engine with a sum above its memory.
+ *  The box itself refuses an engine the memory cannot hold (OpenVAS: 409 low_memory), where it matters. */
 function BoxMemory({ d }: { d: Scanning }) {
   const { t } = useTranslation('scanning')
-  const admin = useCan('admin')
   const { memory_mb: total, reserved_mb: used } = d.box
   if (!total) return null
-  if (used <= total) return <InfoLine className="mb-5 text-meta text-muted" topic={t('box.memory', { used: mb(used), total: mb(total) })} info={t('box.memoryInfo')}>{t('box.memory', { used: mb(used), total: mb(total) })}</InfoLine>
-  const biggest = d.engines
-    .filter((e) => e.enabled && e.can_toggle && e.cost.while === 'on' && (e.cost.ram_mb ?? 0) > 0)
-    .sort((a, b) => (b.cost.ram_mb ?? 0) - (a.cost.ram_mb ?? 0))[0]
-  const go = (id: EngineId) => {
-    const sw = document.getElementById(`engine-${id}-switch`)
-    sw?.scrollIntoView({ block: 'center' })
-    sw?.focus()
-  }
-  return (
-    // accent, not warn (#890): on a small box with OpenVAS on this shows all the time; it informs, nothing is wrong yet
-    <Notice tone="accent" title={t('box.overTitle')}
-      actions={biggest && admin ? <Button size="sm" onClick={() => go(biggest.id)}>{t('box.goTo', { name: t(`engines.${biggest.id}.name`) })}</Button> : null}>
-      {t(admin ? 'box.over' : 'box.overViewer', { used: mb(used), total: mb(total) })}{' '}
-      {biggest ? t('box.biggest', { name: t(`engines.${biggest.id}.name`), size: mb(biggest.cost.ram_mb ?? 0) }) : null}
-    </Notice>
-  )
+  const line = t('box.memory', { used: mb(used), total: mb(total) })
+  return <InfoLine className="mb-5 text-meta text-muted" topic={line} info={t('box.memoryInfo')}>{line}</InfoLine>
 }
 
 function Groups({ d }: { d: Scanning }) {

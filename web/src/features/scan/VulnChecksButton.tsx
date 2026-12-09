@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -12,6 +12,8 @@ import { isLive, useRuns, useScanConfig, useStartRun, useTargets } from './api'
 import { errMsg } from './errors'
 import { vulnCount, vulnLabel, vulnNothing } from './vulnCount'
 import { runHref } from '@/features/scanning/places'
+import { useForecast } from '@/features/scanning/api'
+import { ForecastLine, isRefused } from '@/features/scanning/ForecastLine'
 
 /** The most devices of one run (contract.ts POST /scans/runs, scan errTooMany). */
 const MAX = 200
@@ -33,6 +35,10 @@ export function VulnChecksButton({ targets, size = 'sm', here = false, showProgr
   const all = useTargets(on)
   const start = useStartRun()
   const [mine, setMine] = useState<string | null>(null)
+  // the device page's own button: what the box says a press would do now (GET /runs/forecast)
+  const forecastId = useId()
+  const one = here && targets !== 'lan' && targets.length === 1 ? targets[0]! : null
+  const forecast = useForecast('vuln_check', one, on && !!one && !start.isPending && !mine).data
   if (!on) return null
   const live = runs.data?.items.find(isLive)
   const ours = live && live.id === mine ? live : null
@@ -49,19 +55,21 @@ export function VulnChecksButton({ targets, size = 'sm', here = false, showProgr
     : targets === 'lan' && all.data && of.length === 0 ? t('checks.none')
     : targets !== 'lan' && of.length === 0 ? t('start.none')
     : ids.length > MAX ? t('start.tooMany', { max: MAX, count: ids.length }) : null
+  const refused = !blocked && isRefused(forecast)
   // with nothing to check there is no button: only why
   if (nothing && !ours) return <p role="status" className="text-meta text-muted">{nothing}</p>
   const leftOut = c.counted && !c.none && ids.length < of.length ? t('checks.leftOut', { count: of.length - ids.length }) : null
   return (
     <div className="grid min-w-0 gap-2">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <Button size={size} disabled={!!blocked || reading} busy={start.isPending || !!ours} busyLabel={t('checks.running')} aria-describedby={describedBy}
+        <Button size={size} disabled={!!blocked || reading || refused} busy={start.isPending || !!ours} busyLabel={t('checks.running')} aria-describedby={[describedBy, refused ? forecastId : null].filter(Boolean).join(' ') || undefined}
           onClick={() => start.mutate(ids, { onSuccess: (r) => { setMine(r.id); toast.success(t('start.started')) }, onError: (e) => toast.error(errMsg(e)) })}>
           <ShieldCheck />{vulnLabel(t, c, here)}
         </Button>
         {blocked && !ours ? <span className="text-meta text-muted">{blocked}{live && !ours ? <> <Link to={runHref(live.id)} className="link">{t('checks.openRun')}</Link></> : null}</span>
           : leftOut && !ours ? <span className="text-meta text-muted">{leftOut}</span> : null}
       </div>
+      {!blocked && !ours ? <ForecastLine forecast={forecast} id={forecastId} /> : null}
       {ours && showProgress ? (
         <Card className="grid gap-2">
           <div className="flex flex-wrap items-center justify-between gap-2 text-sm">

@@ -932,7 +932,7 @@ describe('core: data', () => {
     spy.mockRestore()
   })
 
-  it('A13-4: after Delete all data the app is replaced by a restarting page that polls only /setup and moves to setup when it is open', async () => {
+  it('A13-4: after Delete all data the app is replaced by a restarting page that polls only /setup; once setup is open, what was not deleted stays until the administrator goes on', async () => {
     const u = user()
     const spy = vi.spyOn(nav, 'toSetup').mockImplementation(() => {})
     let setupOpen = false
@@ -953,10 +953,38 @@ describe('core: data', () => {
     await waitFor(() => expect(polls().length).toBeGreaterThan(0)) // polls: still up, setup not open
     expect(spy).not.toHaveBeenCalled()
     setupOpen = true
-    await waitFor(() => expect(spy).toHaveBeenCalledTimes(1))
+    // what was not deleted stays in view once the box is back: the administrator moves on after reading it
+    expect(await screen.findByText('The box is back and first-run setup is open.')).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'All data deleted' })).toBeInTheDocument()
+    expect(spy).not.toHaveBeenCalled()
+    await u.click(screen.getByRole('button', { name: 'Continue to setup' }))
+    expect(spy).toHaveBeenCalledTimes(1)
     const after = calls.slice(calls.indexOf('/api/v1/core/data/purge') + 1)
     expect(after.filter((p) => !p.endsWith('/setup'))).toEqual([])
     server.events.removeAllListeners()
+    restartWait.firstMs = 1000
+    spy.mockRestore()
+  })
+
+  it('with nothing left behind, the restarting page moves to setup by itself once it is open', async () => {
+    const u = user()
+    const spy = vi.spyOn(nav, 'toSetup').mockImplementation(() => {})
+    let setupOpen = false
+    server.use(
+      http.post(`${location.origin}/api/v1/core/data/purge`, () => HttpResponse.json({ ok: true, removed: [], kept: [] })),
+      http.get(`${location.origin}/api/v1/setup`, () => HttpResponse.json({ complete: !setupOpen, org: '', data_mode: 'clean' })),
+    )
+    renderApp('/settings/data')
+    await u.click(await screen.findByRole('button', { name: 'Delete all data' }))
+    const dlg = await screen.findByRole('dialog', { name: 'Delete all data on the box?' })
+    await u.type(within(dlg).getByLabelText(/Type the organization name/), 'Sample Company')
+    await u.type(within(dlg).getByLabelText('Your current password'), 'vedette-demo')
+    restartWait.firstMs = 0
+    await u.click(within(dlg).getByRole('button', { name: 'Delete everything' }))
+    expect(await screen.findByText(/deleting your data and restarting/)).toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: 'All data deleted' })).toBeNull()
+    setupOpen = true
+    await waitFor(() => expect(spy).toHaveBeenCalledTimes(1))
     restartWait.firstMs = 1000
     spy.mockRestore()
   })

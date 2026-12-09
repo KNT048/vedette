@@ -2,7 +2,7 @@
 # make install-artifacts: build the TEST release that `install.sh --test-artifacts DIR` installs, into dist/install/.
 # The real release keys and the published images do not exist yet, so this makes everything locally and signs it with throwaway keys:
 #   1. throwaway keys + a Go build overlay (scripts/testchannel keys): the private halves live in a work folder that is deleted at the end (or in KEYS=<dir>, kept)
-#   2. the vedette-host .deb, built with that overlay so that this one build trusts exactly those keys (the source tree is untouched); the core image gets
+#   2. the vedette-host .deb, built with that overlay so that this one build trusts those keys, with the release key as its backup so the signed packs and community feed still verify (the source tree is untouched); the core image gets
 #      the same public keys (build arg TEST_KEYS_B64, -test. versions only) so that its update check verifies the test channel
 #   3. the images (make images, one platform; FAST=1: core with a placeholder interface and sensor only, for install-check)
 #   4. each image exported to an OCI layout; its digest is the digest of what a registry serves; the blobs are merged

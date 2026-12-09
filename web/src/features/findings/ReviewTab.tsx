@@ -101,6 +101,7 @@ export function ConfirmDialog({ rows, acknowledged, onClose, onDone }: { rows: P
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onClose() }}>
       <DialogContent title={t('review.dialogTitle', { count: rows.length })} description={t('review.dialogBody', { count: rows.length })}>
+        <AcceptList rows={rows} />
         {exploited.length && acknowledged ? <p className="text-sm text-muted">{t('review.dialogExploited', { count: exploited.length })}</p> : null}
         {exploited.length && !acknowledged ? (
           <label className="flex items-start gap-2 text-sm">
@@ -115,6 +116,33 @@ export function ConfirmDialog({ rows, acknowledged, onClose, onDone }: { rows: P
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  )
+}
+
+/** Rows a confirmation lists before "and N more". */
+const LISTED = 6
+
+/** What a confirmation accepts, named: each CVE with its software (and its device when there are several), exploited ones marked. */
+function AcceptList({ rows }: { rows: PossibleRow[] }) {
+  const { t } = useTranslation('findings')
+  const devices = new Set(rows.map((r) => r.device.id)).size
+  const listed = rows.slice(0, LISTED)
+  return (
+    <div className="grid gap-1.5">
+      <p className="text-meta font-medium text-muted">{t('review.dialogList')}</p>
+      <ul aria-label={t('review.dialogList')} className="divide-y divide-rule rounded-md border border-rule text-sm">
+        {listed.map((r) => (
+          <li key={r.id} className="flex flex-wrap items-baseline gap-x-2 px-3 py-1.5">
+            <span className="font-mono text-meta text-ink">{r.cve}</span>
+            <span className="min-w-0 truncate text-meta text-muted">
+              {[r.software ? [r.software.name, r.software.version].filter(Boolean).join(' ') : '', devices > 1 ? r.device.name : ''].filter(Boolean).join(' · ')}
+            </span>
+            {r.exploited ? <Tag tone="danger">{t('common:findingStatus.exploited')}</Tag> : null}
+          </li>
+        ))}
+      </ul>
+      {rows.length > LISTED ? <p className="text-meta text-muted">{t('review.dialogMore', { count: rows.length - LISTED })}</p> : null}
+    </div>
   )
 }
 

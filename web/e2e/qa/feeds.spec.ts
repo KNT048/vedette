@@ -53,6 +53,11 @@ const noHorizontalScroll = async (page: Page) => expect(await page.evaluate(() =
 /** A table row (desktop) or a mobile card holding the feed; the visible one. */
 const feedRow = (page: Page, name: string) => page.locator('tr:visible, li:visible').filter({ hasText: name }).first()
 const SETTINGS = '/settings/feeds'
+/** A feed's own actions sit in its row menu. */
+async function rowAction(page: Page, feed: string, item: string) {
+  await page.getByRole('button', { name: `More actions for ${feed}` }).click()
+  await page.getByRole('menuitem', { name: item, exact: true }).click()
+}
 
 test.describe('feeds: home, lookup, CVE (S-FEED-1, 2, 3)', () => {
   test('the hot board and "This week" show data from the box; an operator hides an item and it stays hidden', async ({ page }, info) => {
@@ -61,24 +66,29 @@ test.describe('feeds: home, lookup, CVE (S-FEED-1, 2, 3)', () => {
     await start(page, 'operator')
     // #825: with findings on, the headline answers "is anything I run exploited?"; the week's count is the board below.
     await expect(h1(page)).toContainText(/^Today: /)
-    await expect(page.getByText(/Data updated .*Sources: CISA KEV/)).toBeVisible()
+    await expect(page.getByText(/The CISA list could not be fetched|The CISA list is turned off/)).toHaveCount(0) // Home keeps one freshness line, for a failed check only
     await expect(page.getByText(/1970/)).toHaveCount(0)
-    await expect(page.locator('#hot a[href^="/cve/"]:visible').first()).toBeVisible()
+    const board = page.getByRole('region', { name: 'Newly exploited' })
+    await expect(board.getByRole('link', { name: /^CVE-\d{4}-\d+$/ }).first()).toBeVisible()
     await page.getByRole('button', { name: '24 hours' }).click()
     await expect(page.getByRole('button', { name: '24 hours' })).toHaveAttribute('aria-pressed', 'true')
-    await expect(page.locator('#hot a[href^="/cve/"]:visible').first().or(page.getByText(/No newly exploited vulnerabilities in the last 24 hours/))).toBeVisible()
+    await expect(board.getByRole('link', { name: /^CVE-\d{4}-\d+$/ }).first().or(page.getByText(/No newly exploited vulnerabilities in the last 24 hours/)).first()).toBeVisible()
+    await page.getByRole('button', { name: '7 days' }).click()
     await shot(page, 'feeds', `${info.project.name}-home`)
-    const items = page.locator('#weekly li')
+    const ask = board.getByRole('region', { name: 'Do you run these?' })
+    const items = ask.getByRole('article')
+    const count = async () => Number((await ask.getByRole('heading', { level: 3 }).innerText()).match(/\d+$/)![0]) // the list shows a few; its heading counts them all
     await expect(items.first()).toBeVisible()
-    const before = await items.count()
+    const before = await count()
     expect(before).toBeGreaterThan(0)
-    const firstText = (await items.first().innerText()).split('\n')[0]!
+    const firstText = (await items.first().getByRole('link').first().innerText()).trim()
     await items.first().getByRole('button', { name: 'Not relevant' }).click()
-    await toast(page, /Item hidden/)
-    await expect(items).toHaveCount(before - 1)
+    await toast(page, /Moved to Not on your devices/)
+    await expect(ask).not.toContainText(firstText)
+    expect(await count()).toBe(before - 1)
     await page.reload()
-    await expect(page.locator('#weekly li')).toHaveCount(before - 1)
-    await expect(page.locator('#weekly')).not.toContainText(firstText.slice(0, 40))
+    await expect(ask).not.toContainText(firstText)
+    expect(await count()).toBe(before - 1)
     expect(errors, errors.join('\n')).toEqual([])
   })
 
@@ -97,16 +107,19 @@ test.describe('feeds: home, lookup, CVE (S-FEED-1, 2, 3)', () => {
     const errors = collectErrors(page)
     await start(page, 'viewer', '/')
     // a CVE that is on this box, whatever the data is: the first one of "This week"
-    const cveLink = page.locator('#weekly a[href^="/cve/"]').first()
-    await expect(cveLink).toBeVisible()
-    const id = (await cveLink.getAttribute('href'))!.replace('/cve/', '')
-    const vendor = (await page.locator('#weekly li').first().innerText()).split(/\s+/)[0]!.toLowerCase()
+    const first = page.getByRole('region', { name: 'Do you run these?' }).getByRole('article').first()
+    await expect(first).toBeVisible()
+    const cveLink = first.getByRole('link', { name: /^CVE-\d{4}-\d+$/ }).first()
+    const id = (await cveLink.innerText()).trim()
+    const vendor = (await first.getByRole('link').first().innerText()).split(/\s+/)[0]!.toLowerCase()
     await page.goto(`/lookup?q=${encodeURIComponent(vendor)}`)
-    await expect(page.getByRole('link', { name: id }).first()).toBeVisible()
+    const result = page.getByRole('button', { name: new RegExp(id) }).first() // a result opens the CVE page
+    await expect(result).toBeVisible()
     await shot(page, 'feeds', `${info.project.name}-lookup-text`)
-    await page.getByRole('link', { name: id }).first().click()
+    await result.click()
     await expect(h1(page)).toContainText(id)
-    await expect(page.getByText(/Date added/)).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Exploit evidence' })).toBeVisible()
+    await expect(page.getByText(/says attackers use it/).first()).toBeVisible() // who listed it, and when
     await shot(page, 'feeds', `${info.project.name}-cve`)
     if (!REAL) { // the mock ships a few bad addresses; a real box has them only after pulling an IOC feed
       await page.goto('/lookup?q=185.220.101.47')
@@ -115,9 +128,9 @@ test.describe('feeds: home, lookup, CVE (S-FEED-1, 2, 3)', () => {
     await page.goto('/lookup?q=8.8.4.4')
     await expect(page.getByText(/is not on the bad IP\/domain lists/)).toBeVisible()
     await page.goto('/lookup?q=CVE-1999-0001')
-    await expect(page.getByText(/is not on the exploited list/)).toBeVisible()
+    await expect(page.getByText('The vulnerability data on this box does not hold this CVE.')).toBeVisible()
     await page.goto(`/lookup?q=${id.toLowerCase()}`)
-    await expect(page.getByText(/is on the exploited list/)).toBeVisible()
+    await expect(page.getByText(/attackers use it in real attacks/)).toBeVisible() // an exploited CVE typed in lower case opens its page
     for (const q of ['google.com', '<script>alert(1)</script>', '   ', 'a'.repeat(250)]) {
       await page.goto(`/lookup?q=${encodeURIComponent(q)}`)
       await expect(h1(page)).toBeVisible()
@@ -166,17 +179,18 @@ test.describe('feeds: Settings -> Feeds (S-FEED-4, S-FEED-5)', () => {
   test('built-in feeds: list, schedule, mirror address with its checks, reset, switch, fetch now', async ({ page }, info) => {
     const errors = collectErrors(page)
     await start(page, 'admin', SETTINGS)
-    await expect(h1(page)).toContainText('Feeds')
+    await expect(h1(page)).toContainText('Threat data')
     for (const n of ['CISA KEV', 'EPSS, every CVE', 'nuclei-templates', 'IPsum', 'ET Open compromised IPs', 'abuse.ch Feodo Tracker', 'Tor exit list', 'hagezi TIF']) await expect(feedRow(page, n)).toBeVisible()
     await expect(page.getByText(/Vedette fetches each feed directly from its source/)).toBeVisible()
     await shot(page, 'feeds', `${info.project.name}-settings`)
-    if (EMPTY) await expect(feedRow(page, 'IPsum')).toContainText(/Not fetched yet/)
+    if (EMPTY) await expect(feedRow(page, 'IPsum')).toContainText(/Waiting for its turn/)
 
     // schedule + mirror address
-    await page.getByRole('button', { name: 'Settings for IPsum' }).click()
+    const openSettings = async () => { await page.getByRole('button', { name: 'More actions for IPsum' }).click(); await page.getByRole('menuitem', { name: 'Settings' }).click() }
+    await openSettings()
     const dlg = page.getByRole('dialog', { name: 'IPsum settings' })
     const defaultUrl = (await dlg.locator('#bf-url').inputValue())
-    await dlg.getByLabel('Fetch schedule', { exact: true }).selectOption('12')
+    await dlg.getByRole('spinbutton', { name: 'Every' }).fill('12')
     await dlg.getByLabel('Address', { exact: true }).fill('ftp://mirror.example.net/ipsum.txt')
     await dlg.getByRole('button', { name: 'Save' }).click()
     await expect(dlg.getByRole('alert').or(dlg.locator('#bf-url-error'))).toBeVisible()
@@ -186,15 +200,16 @@ test.describe('feeds: Settings -> Feeds (S-FEED-4, S-FEED-5)', () => {
     await dlg.getByLabel('Address', { exact: true }).fill('http://10.1.2.3/ipsum.txt')
     await dlg.getByRole('button', { name: 'Save' }).click()
     await toast(page, /IPsum saved/)
-    await expect(feedRow(page, 'IPsum')).toContainText('Every 12 hours')
+    await expect(feedRow(page, 'IPsum')).toContainText('Your mirror: 10.1.2.3')
     await page.reload()
-    await expect(feedRow(page, 'IPsum')).toContainText('Every 12 hours')
-    await page.getByRole('button', { name: 'Settings for IPsum' }).click()
+    await expect(feedRow(page, 'IPsum')).toContainText('Your mirror: 10.1.2.3')
+    await openSettings()
+    await expect(page.getByRole('dialog', { name: 'IPsum settings' }).getByRole('spinbutton', { name: 'Every' })).toHaveValue('12') // the saved schedule
     await expect(page.getByRole('dialog', { name: 'IPsum settings' }).getByLabel('Address', { exact: true })).toHaveValue('http://10.1.2.3/ipsum.txt')
     await page.getByRole('dialog', { name: 'IPsum settings' }).getByRole('button', { name: 'Reset to default' }).click()
     await page.getByRole('dialog', { name: 'IPsum settings' }).getByRole('button', { name: 'Save' }).click()
     await toast(page, /IPsum saved/)
-    await page.getByRole('button', { name: 'Settings for IPsum' }).click()
+    await openSettings()
     await expect(page.getByRole('dialog', { name: 'IPsum settings' }).getByLabel('Address', { exact: true })).toHaveValue(/^https:\/\//)
     await page.getByRole('dialog', { name: 'IPsum settings' }).getByRole('button', { name: 'Cancel' }).click()
     expect(defaultUrl.length).toBeGreaterThan(0)
@@ -202,10 +217,10 @@ test.describe('feeds: Settings -> Feeds (S-FEED-4, S-FEED-5)', () => {
     // switch off: Fetch now is locked and says why; on again
     const sw = page.getByRole('switch', { name: /(Enable|Disable) ET Open compromised IPs/ })
     const was = await sw.isChecked() // leave the feed as it was: a box pulls whatever is left on
-    const fetchBtn = page.getByRole('button', { name: 'Fetch now: ET Open compromised IPs' })
+    const fetchNow = async () => { await page.getByRole('button', { name: 'More actions for ET Open compromised IPs' }).click(); const item = page.getByRole('menuitem', { name: 'Fetch now' }); const state = await item.isDisabled(); await page.keyboard.press('Escape'); return state ? 'locked' : 'open' }
     await sw.click()
     await toast(page, was ? /ET Open compromised IPs is off/ : /ET Open compromised IPs is on/)
-    if (was) await expect(fetchBtn).toBeDisabled(); else await expect(fetchBtn).toBeEnabled()
+    expect(await fetchNow(), 'Fetch now is in the row menu: locked while the feed is off').toBe(was ? 'locked' : 'open')
     await expect(sw).toBeChecked({ checked: !was })
     await sw.click()
     await expect(sw).toBeChecked({ checked: was })
@@ -219,16 +234,17 @@ test.describe('feeds: Settings -> Feeds (S-FEED-4, S-FEED-5)', () => {
     const was = await sw.isChecked()
     if (was) { await sw.click(); await toast(page, /CISA KEV is off/) }
     await page.goto('/')
-    await expect(page.locator('header:has(h1)').first()).toContainText('The CISA list is turned off.')
-    await expect(page.locator('header:has(h1)').first()).not.toContainText(/\d+ vulnerabilit/)
+    const hot = page.locator('#hot')
+    await expect(page.locator('header:has(h1)').first()).not.toContainText(/\d+ vulnerabilit/) // the headline never counts from a list that is off
     // The hot board follows the same rule: an empty window never reads as "none" while the list is off.
     for (const win of ['24 hours', '7 days']) {
       await page.getByRole('button', { name: win }).click()
       await expect(page.getByRole('button', { name: win })).toHaveAttribute('aria-pressed', 'true')
-      await expect(page.locator('#hot a[href^="/cve/"]:visible').first().or(page.locator('#hot').getByText('The CISA list is turned off.'))).toBeVisible()
-      await expect(page.locator('#hot')).not.toContainText('No newly exploited')
+      await expect(hot.getByRole('link', { name: /^CVE-\d{4}-\d+$/ }).first().or(hot.getByText('The CISA list is turned off.'))).toBeVisible()
+      await expect(hot).not.toContainText('No newly exploited')
     }
-    await h1(page).getByRole('link', { name: 'See Settings → Feeds.' }).click()
+    await page.getByRole('button', { name: '24 hours' }).click()
+    await hot.getByRole('link', { name: 'See Settings → Threat data.' }).click() // an empty window says the list is off and leads back to the switch
     await expect(page).toHaveURL(/\/settings\/feeds$/)
     if (was) { await expect(sw).not.toBeChecked(); await sw.click(); await expect(sw).toBeChecked() }
   })
@@ -290,10 +306,10 @@ test.describe('feeds: Settings -> Feeds (S-FEED-4, S-FEED-5)', () => {
       await expect(dlg).toBeHidden()
       const row = feedRow(page, name)
       await expect(row).toContainText(c.kind === 'IOC' ? 'IOC' : 'Vulnerabilities')
-      await expect(row).toContainText(/Not fetched yet/)
+      await expect(row).toContainText(/Waiting for its turn/)
       // read back after a reload: what the server stored is what the form shows
       await page.reload()
-      await page.getByRole('button', { name: `Edit ${name}` }).click()
+      await rowAction(page, name, 'Edit')
       const edit = page.getByRole('dialog', { name: `Edit ${name}` })
       await expect(edit.locator('#cf-name')).toHaveValue(name)
       await expect(edit.locator('#pe-format')).toHaveValue(c.format === 'JSON' ? 'json' : c.format === 'CSV' ? 'csv' : c.format.startsWith('RSS') ? 'rss' : c.format.startsWith('STIX') ? 'stix' : 'lines')
@@ -303,16 +319,17 @@ test.describe('feeds: Settings -> Feeds (S-FEED-4, S-FEED-5)', () => {
       if (c.auth.last4) await expect(edit.getByText(`A secret ending in ${c.auth.last4} is saved`)).toBeVisible()
       else await expect(edit.getByText(/A secret ending in/)).toHaveCount(0)
       // edit: change the schedule, keep the secret by leaving it empty
-      await edit.getByLabel('Fetch schedule', { exact: true }).selectOption('72')
+      await edit.getByRole('combobox', { name: 'Unit' }).selectOption('day')
+      await edit.getByRole('spinbutton', { name: 'Every' }).fill('3')
       await edit.getByRole('button', { name: 'Save' }).click()
       await toast(page, new RegExp(`${name} saved`))
-      await expect(feedRow(page, name)).toContainText('Every 3 days')
-      if (c.auth.last4) {
-        await page.getByRole('button', { name: `Edit ${name}` }).click()
-        await expect(page.getByRole('dialog', { name: `Edit ${name}` }).getByText(`A secret ending in ${c.auth.last4} is saved`)).toBeVisible()
-        await page.getByRole('dialog', { name: `Edit ${name}` }).getByRole('button', { name: 'Cancel' }).click()
-      }
-      await page.getByRole('button', { name: `Delete ${name}` }).click()
+      await rowAction(page, name, 'Edit') // read back: the schedule is kept, and so is the secret
+      const again = page.getByRole('dialog', { name: `Edit ${name}` })
+      await expect(again.getByRole('spinbutton', { name: 'Every' })).toHaveValue('3')
+      await expect(again.getByRole('combobox', { name: 'Unit' })).toHaveValue(/^days?$/)
+      if (c.auth.last4) await expect(again.getByText(`A secret ending in ${c.auth.last4} is saved`)).toBeVisible()
+      await again.getByRole('button', { name: 'Cancel' }).click()
+      await rowAction(page, name, 'Delete')
       await page.getByRole('dialog', { name: `Delete ${name}?` }).getByRole('button', { name: 'Delete' }).click()
       await toast(page, new RegExp(`${name} deleted`))
       await expect(page.getByText(name)).toHaveCount(0)
@@ -437,11 +454,12 @@ test.describe('feeds: fixes from the independent QA pass', () => {
   test('the search box is wide enough for its hint, and dates read as "9 Nov 2026"', async ({ page, isMobile }) => {
     test.skip(EMPTY, 'needs data')
     await start(page, 'viewer', '/')
-    const box = page.getByRole('textbox', { name: 'CVE, product, IP or domain' })
+    const box = page.getByRole('searchbox', { name: 'Search this box' }) // the top bar's search
     await expect(box).toBeVisible()
     const w = (await box.boundingBox())!.width
     expect(w, `search box is ${w}px wide`).toBeGreaterThanOrEqual(isMobile ? 280 : 260)
-    await expect(page.getByText(/Data updated \d{1,2} [A-Z][a-z]{2} 20\d\d, \d\d:\d\d/)).toBeVisible()
+    await page.goto('/cve/CVE-2026-119977')
+    await expect(page.getByText(/\b\d{1,2} [A-Z][a-z]{2} 20\d\d\b/).first()).toBeVisible() // dates read as "9 Nov 2026"
     await expect(page.locator('main')).not.toContainText(/\b\d{2}\/\d{2}\/20\d\d\b/)
   })
 })

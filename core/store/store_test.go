@@ -248,10 +248,10 @@ func objects(ctx context.Context, t *testing.T, db *store.DB) []string {
 
 func TestMigrate(t *testing.T) {
 	t.Parallel()
-	ctx := t.Context()
 
 	t.Run("applies, records in the module version table, is idempotent", func(t *testing.T) {
 		t.Parallel()
+		ctx := t.Context() // this subtest's own context, not the parent test's
 		db := storetest.New(t)
 		// migrates on purpose: the test is about the migration runner
 		if err := store.Migrate(ctx, db, "my-mod", migrations(goodMigration)); err != nil {
@@ -287,6 +287,7 @@ func TestMigrate(t *testing.T) {
 
 	t.Run("two modules keep separate version tables", func(t *testing.T) {
 		t.Parallel()
+		ctx := t.Context() // this subtest's own context, not the parent test's
 		db := storetest.New(t)
 		a := migrations("-- +goose Up\nCREATE TABLE aaa_t (x);\n")
 		b := migrations("-- +goose Up\nCREATE TABLE bbb_t (x);\n")
@@ -308,6 +309,7 @@ func TestMigrate(t *testing.T) {
 
 	t.Run("rejects bad module ids", func(t *testing.T) {
 		t.Parallel()
+		ctx := t.Context() // this subtest's own context, not the parent test's
 		db := storetest.New(t)
 		for _, id := range []string{"", "Core", "1abc", "a b", "a;drop", "a_b", "-a", "a/b", "abcdefghijklmnopqrstuvwxyzabcdefg"} {
 			// migrates on purpose: the test is about the migration runner
@@ -320,6 +322,7 @@ func TestMigrate(t *testing.T) {
 
 	t.Run("forward-only: a Down section is refused and nothing runs", func(t *testing.T) {
 		t.Parallel()
+		ctx := t.Context() // this subtest's own context, not the parent test's
 		db := storetest.New(t)
 		withDown := goodMigration + "-- +goose Down\nDROP TABLE zed_thing;\n"
 		// migrates on purpose: the test is about the migration runner
@@ -334,6 +337,7 @@ func TestMigrate(t *testing.T) {
 
 	t.Run("a failing migration leaves no partial schema", func(t *testing.T) {
 		t.Parallel()
+		ctx := t.Context() // this subtest's own context, not the parent test's
 		db := storetest.New(t)
 		bad := "-- +goose Up\nCREATE TABLE zed_ok (x);\nCREATE TABLE zed_ok (x);\n"
 		// migrates on purpose: the test is about the migration runner

@@ -4,7 +4,7 @@
 import { daysAgo } from '@/mocks/db'
 import { dayOf } from '@/lib/format'
 import { NOTICE_TEMPLATE, NOTICE_VERSION } from './contract'
-import type { Address, Consent, DeepSettings, Host, Issue, NodeOrigin, ProofCheck, Scan, ScopeMode, Service, TargetKind, VerifyMethod } from './types'
+import type { Address, Consent, DeepSettings, ExploitedIssue, Host, Issue, NodeOrigin, ProofCheck, Scan, ScopeMode, Service, TargetKind, VerifyMethod } from './types'
 
 /** A node as the mock stores it; proof state, blocked, counts and the newest scan are worked out on read. */
 export interface StoredNode {
@@ -73,6 +73,7 @@ const issue = (id: string, target_id: string, service_id: string | null, i: Pick
   const { first, last, ...rest } = i
   return { id, target_id, service_id, cves: [], detail: { description: '', solution: '', evidence: [] }, state: 'open', resolution: null, resolved_by: null, resolved_at: null, note: null, accepted_until: null, first_seen: daysAgo(first), last_seen: daysAgo(last), ...rest }
 }
+const cveOf = (cve: string, band: 'critical' | 'high' | 'medium', score: number, vector: string) => ({ cve, severity: { band, score, version: '3.1' as const, vector } })
 const cert = (names: string[], issuer: string, days: number) => ({ names, issuer, expires_at: new Date(Date.now() + days * 864e5).toISOString() })
 const dayIso = (ahead: number) => dayOf(new Date(Date.now() + ahead * 864e5).toISOString())
 const scan = (run_id: string, target_id: string, s: Partial<Scan> & { queuedDaysAgo: number; minutes: number }): Scan => {
@@ -112,6 +113,8 @@ export function seedTreeRows(): TreeRows {
         svc('xs-11-1', '198.51.100.20', 80, { name: 'http', product: 'nginx', cpe: 'cpe:/a:igor_sysoev:nginx', title: '301 Moved Permanently', is_web: true, ident: 'probed', first: 40, last: 1 }),
         svc('xs-11-2', '198.51.100.20', 443, { name: 'https', product: 'nginx', cpe: 'cpe:/a:igor_sysoev:nginx', title: 'Example Corp', cert: cert(['example.com', 'www.example.com'], "Let's Encrypt R11", 63), is_web: true, ident: 'probed', first: 40, last: 1 }),
         svc('xs-11-3', '198.51.100.21', 25, { name: 'smtp', product: 'Postfix smtpd', cpe: 'cpe:/a:postfix:postfix', cert: cert(['mail.example.com'], "Let's Encrypt R10", 12), ident: 'probed', first: 40, last: 8, not_reached_since: daysAgo(7) }),
+        svc('xs-11-5', '198.51.100.20', 8443, { name: 'https', product: 'Apache httpd', version: '2.4.49', cpe: 'cpe:/a:apache:http_server:2.4.49', title: 'Example Corp staff portal', is_web: true, ident: 'probed', first: 40, last: 1 }),
+        svc('xs-11-6', '198.51.100.21', 443, { name: 'https', product: 'Apache httpd', version: '2.4.41', cpe: 'cpe:/a:apache:http_server:2.4.41', title: 'Webmail', cert: cert(['mail.example.com'], "Let's Encrypt R10", 40), is_web: true, ident: 'probed', first: 40, last: 1 }),
         svc('xs-11-4', '198.51.100.22', 443, { name: 'ssl/unknown', cert: cert(['FortiGate'], 'FortiGate', 300), ident: 'none', state: 'closed', first: 40, last: 12 }),
       ],
       'xt-12': [gitlab, gitSsh],
@@ -143,6 +146,25 @@ export function seedTreeRows(): TreeRows {
         detail: { description: 'The host answers with TCP timestamps, from which its uptime can be estimated.', solution: 'Turn off TCP timestamps.', evidence: [`${TREE_BOX_IP} general/tcp`] } }),
       issue('xi-9', 'xt-14', 'xs-14-6', { engine: 'surface', key: 'admin_page', title: 'FortiGate sign-in page reachable from the Internet', severity: 'high', first: 60, last: 0,
         detail: { description: 'The administration page of a FortiGate answered on the box\'s public address.', solution: 'Allow administration only from the internal network or a VPN.', evidence: [`https://${TREE_BOX_IP}:11443/`] } }),
+      // Exploited CVEs of the public targets: the facts of how each was found are in EXPLOITED_FACTS below.
+      issue('xi-20', 'xt-11', 'xs-11-2', { engine: 'match', key: 'CVE-2020-25213', title: 'WordPress File Manager plugin remote code execution', severity: 'critical', first: 6, last: 1,
+        cves: [cveOf('CVE-2020-25213', 'critical', 9.8, 'CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H')],
+        detail: { description: 'The File Manager plugin of the WordPress site lets anyone upload and run a PHP file without signing in (elFinder connector). Attackers use it in real attacks.', solution: 'Update the File Manager plugin (wp-file-manager) to 6.9 or later, or remove it.', evidence: ['https://www.example.com/wp-content/plugins/wp-file-manager/readme.txt: Stable tag: 6.8'] } }),
+      issue('xi-21', 'xt-11', 'xs-11-5', { engine: 'nuclei', key: 'CVE-2021-41773', title: 'Apache HTTP Server 2.4.49 path traversal', severity: 'high', first: 12, last: 1,
+        cves: [cveOf('CVE-2021-41773', 'high', 7.5, 'CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N')],
+        detail: { description: 'A path traversal in Apache HTTP Server 2.4.49 lets anyone read files outside the web root, and run commands where CGI is on. The check read /etc/passwd through it.', solution: 'Update Apache HTTP Server to 2.4.51 or later.', evidence: ['https://198.51.100.20:8443/cgi-bin/.%2e/.%2e/.%2e/.%2e/etc/passwd'] } }),
+      issue('xi-22', 'xt-14', 'xs-14-6', { engine: 'openvas', key: '1.3.6.1.4.1.25623.1.0.141432', title: 'Fortinet FortiOS SSL VPN path traversal (FG-IR-18-384)', severity: 'high', first: 9, last: 0,
+        cves: [cveOf('CVE-2018-13379', 'critical', 9.8, 'CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H')],
+        detail: { description: 'The FortiOS version the SSL VPN portal reports is one where an unauthenticated path traversal reads system files, including the VPN session file with user names and passwords.', solution: 'Update FortiOS to 6.0.5, 5.6.8, 5.4.11 or later.', evidence: [`${TREE_BOX_IP}:11443: version read from the SSL VPN portal`] } }),
+      issue('xi-23', 'xt-14', 'xs-14-4', { engine: 'match', key: 'CVE-2021-22205', title: 'GitLab ExifTool remote code execution', severity: 'high', first: 30, last: 0,
+        cves: [cveOf('CVE-2021-22205', 'critical', 10, 'CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:H/A:H')],
+        detail: { description: 'GitLab passes uploaded images to ExifTool without checking them, so an image file can run commands on the server. Only the product name matched: the version is not known.', solution: 'Update GitLab to 13.10.3, 13.9.6, 13.8.8 or later.', evidence: [`${TREE_BOX_IP}:10443 Sign in · GitLab`] } }),
+      issue('xi-24', 'xt-11', 'xs-11-6', { engine: 'match', key: 'CVE-2021-40438', title: 'Apache HTTP Server mod_proxy server-side request forgery', severity: 'high', first: 40, last: 1,
+        cves: [cveOf('CVE-2021-40438', 'critical', 9, 'CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:C/C:H/I:H/A:H')],
+        detail: { description: 'A crafted request URI lets mod_proxy forward requests to a server the attacker chooses. The version is an Ubuntu package, which may carry the fix under the same number.', solution: 'Update the apache2 package to the distribution\'s latest release.', evidence: ['198.51.100.21:443 Apache httpd 2.4.41 ((Ubuntu))'] } }),
+      issue('xi-25', 'xt-11', 'xs-11-2', { engine: 'match', key: 'CVE-2020-11023', title: 'jQuery cross-site scripting in htmlPrefilter', severity: 'medium', first: 40, last: 1,
+        cves: [cveOf('CVE-2020-11023', 'medium', 6.1, 'CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N')],
+        detail: { description: 'The page loads a jQuery version where passing HTML with <option> elements to its DOM methods can run untrusted code.', solution: 'Update jQuery to 3.5.0 or later.', evidence: ['https://www.example.com/wp-includes/js/jquery/jquery.min.js: jQuery v3.4.1'] } }),
     ],
     scans: [
       scan('run-x11-2', 'xt-11', { queuedDaysAgo: 1, minutes: 42, counts: { hosts: 5, services: 3, new_services: 0, closed_services: 0, issues: 2, new_issues: 1 } }),
@@ -152,4 +174,16 @@ export function seedTreeRows(): TreeRows {
       scan('run-x14-1', 'xt-14', { queuedDaysAgo: 8, minutes: 0, status: 'failed', error: 'The box no longer reached the Internet through this address when the scan started.', counts: null }),
     ],
   }
+}
+
+/** How each exploited issue of the sample was found, as the box keeps it beside the issue (its CVEs, title, severity and dates are
+ *  the issue's own). Every CVE here is on CISA's exploited list. */
+export type ExploitedFacts = Pick<ExploitedIssue, 'host' | 'port' | 'basis' | 'backport' | 'qod' | 'ransomware' | 'product' | 'version' | 'fixed_in'>
+export const EXPLOITED_FACTS: Record<string, ExploitedFacts> = {
+  'xi-20': { host: 'www.example.com', port: 443, basis: 'version', backport: false, qod: null, ransomware: false, product: 'wp-file-manager', version: '6.8', fixed_in: '6.9' },
+  'xi-21': { host: '198.51.100.20', port: 8443, basis: 'template', backport: false, qod: null, ransomware: false, product: null, version: null, fixed_in: null },
+  'xi-22': { host: TREE_BOX_IP, port: 11443, basis: 'openvas', backport: false, qod: 80, ransomware: true, product: null, version: null, fixed_in: null },
+  'xi-23': { host: TREE_BOX_IP, port: 10443, basis: 'product', backport: false, qod: null, ransomware: false, product: 'GitLab', version: null, fixed_in: null },
+  'xi-24': { host: 'mail.example.com', port: 443, basis: 'version', backport: true, qod: null, ransomware: false, product: 'Apache httpd', version: '2.4.41', fixed_in: null },
+  'xi-25': { host: 'www.example.com', port: 443, basis: 'js_library', backport: false, qod: null, ransomware: false, product: 'jQuery', version: '3.4.1', fixed_in: '3.5.0' },
 }

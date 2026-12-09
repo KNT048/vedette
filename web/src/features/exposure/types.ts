@@ -79,3 +79,5 @@ export type Resolution = z.infer<typeof C.Resolution>
 export type Issue = z.infer<typeof C.Issue>
 export type IssueCve = z.infer<typeof C.IssueCve>
 export type CveSeverity = z.infer<typeof C.CveSeverity>
+export type ExploitedIssue = z.infer<typeof C.ExploitedIssue>
+export type ExploitedIssues = z.infer<typeof C.ExploitedIssues>

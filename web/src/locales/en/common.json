@@ -569,5 +569,22 @@
     "software": "Software",
     "contacts": "Contacts",
     "servers": "Servers"
+  },
+  "publicIssue": {
+    "how": {
+      "version": "Version in range",
+      "backport": "Distribution version: may be a false alarm",
+      "product": "Product name only: may be a false alarm",
+      "js_library": "JavaScript library version: may be a false alarm",
+      "template": "Confirmed by a check",
+      "openvasSure": "Confirmed by OpenVAS",
+      "openvas": "OpenVAS, by version: may be a false alarm"
+    },
+    "ransomware": "Ransomware",
+    "ransomwareHint": "CISA lists one of its CVEs as used in ransomware campaigns.",
+    "update": "Update {{product}}",
+    "updateTo": "Update {{product}} to {{version}} or later",
+    "public": "Public",
+    "publicHint": "On one of your public addresses, found by the External exposure scan"
   }
 }

@@ -1,4 +1,4 @@
-import { useRef, useState, type RefObject } from 'react'
+import { useEffect, useRef, useState, type RefObject } from 'react'
 import { useSearchParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -76,6 +76,18 @@ function IssuesTable({ node, issues, services }: { node: TargetNode; issues: Iss
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
   const [handling, setHandling] = useState<string[] | null>(null)
   const [detail, setDetail] = useState<Issue | null>(null)
+  // ?issue=<id> (a link from Home or Findings) opens that issue once, in the view of its state; the address then drops it, so a
+  // change of the list (the issue closed) does not open it again
+  const linked = issues.find((x) => x.id === params.get('issue')) ?? null
+  const [opened, setOpened] = useState<string | null>(null)
+  if (linked && opened !== linked.id) { setOpened(linked.id); setDetail(linked) }
+  useEffect(() => {
+    if (!linked || opened !== linked.id) return
+    const p = new URLSearchParams(params)
+    p.delete('issue')
+    if (linked.state === 'open') p.delete('issues'); else p.set('issues', linked.state)
+    setParams(p, { replace: true })
+  }, [linked, opened, params, setParams])
   const reopen = useReopenIssues()
   const opener = useRef<HTMLButtonElement | null>(null)
   const rows = shown.filter((i) => i.state === view)

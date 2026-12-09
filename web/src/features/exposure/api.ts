@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api'
-import type { Address, BoxIpDetectResult, BoxIpSettings, DeepSettingsBody, Greenbone, Host, Issue, Resolution, Scan, ScanReport, ScopeMode, Service, TargetKind, TargetNode, TargetTree } from './types'
+import type { Address, BoxIpDetectResult, BoxIpSettings, DeepSettingsBody, ExploitedIssues, Greenbone, Host, Issue, Resolution, Scan, ScanReport, ScopeMode, Service, TargetKind, TargetNode, TargetTree } from './types'
 
 const enc = encodeURIComponent
 
@@ -35,6 +35,12 @@ export function useRows<K extends keyof Rows>(id: string, kind: K, o: { enabled?
     enabled: o.enabled ?? true, refetchInterval: o.poll ? scanPoll.ms : false,
   })
 }
+
+/** The open issues of every public target that carry an exploited CVE (Findings' public band): read only when asked for, and never
+ *  while External exposure is off (the caller passes `enabled`). */
+export const useExploitedIssues = (enabled: boolean) => useQuery({
+  queryKey: ['exposure', 'exploited'], queryFn: () => api.get<ExploitedIssues>('/exposure/issues/exploited'), enabled, retry: false,
+})
 
 function useInvalidate() {
   const qc = useQueryClient()
@@ -89,12 +95,17 @@ export function useSaveDeepSettings(id: string) {
 
 export type HandleBody = { ids: string[]; resolution: Resolution; note: string; accepted_until?: string }
 /** Handle open issues with one resolution and note; issues no longer open are skipped. */
+/** Closing or reopening an issue changes Home's and Findings' count of exploited issues on the public addresses too. */
+function useIssueInvalidate() {
+  const qc = useQueryClient()
+  return () => Promise.all([qc.invalidateQueries({ queryKey: ['exposure'] }), qc.invalidateQueries({ queryKey: ['findings', 'model', 'overview'] })])
+}
 export function useHandleIssues() {
-  const inv = useInvalidate()
+  const inv = useIssueInvalidate()
   return useMutation({ mutationFn: (b: HandleBody) => api.post<{ handled: number; skipped: number }>('/exposure/issues/handle', b), onSuccess: inv })
 }
 export function useReopenIssues() {
-  const inv = useInvalidate()
+  const inv = useIssueInvalidate()
   return useMutation({ mutationFn: (ids: string[]) => api.post<{ reopened: number; skipped: number }>('/exposure/issues/reopen', { ids }), onSuccess: inv })
 }
 

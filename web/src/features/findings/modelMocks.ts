@@ -14,10 +14,11 @@ import type { Asset, Finding } from '@/lib/types'
 import { displayName } from '@/features/inventory/nameOf'
 import { BOX_ID, isQuiet, metaStore, stateOf } from '@/features/inventory/mocks'
 import { openIncidents, sentSince } from '@/features/notify/mocks'
+import { exploitedIssues } from '@/features/exposure/mocks'
 import { dayAfter, untilOk } from './accept'
 import { checkOfQuestion, possibleCounts } from './possibleMocks'
 import { OPEN_FINDING_STATUSES as OPEN_STATUSES, FINDING_RESOLUTIONS } from '@/lib/statusCodes'
-import { FIRST_TOP, MAX_HANDLE, PAGE_DEFAULT, PAGE_MAX, TREND_DAYS } from './contract'
+import { FIRST_TOP, MAX_HANDLE, PUBLIC_TOP, PAGE_DEFAULT, PAGE_MAX, TREND_DAYS } from './contract'
 import type {
   Coverage, CveRow, CveSeverity, DeviceCard, DeviceCards, DeviceRef, DeviceStatus, FixBlock, FixCard, FixCards, FixDevice, HandledList, HandledRow, HeldCause,
   AnsweredList, AnsweredQuestion, InputGroupItem, InputItem, InputQuestionItem, InputUncheckedItem, InputUnconfirmedItem, OpenStatus, Overview, Resolution, SeverityCounts, StatusCode, StatusCounts, View, PossibleCheckState, PossibleList,
@@ -353,6 +354,13 @@ function exploitedEvidence(open: ReturnType<typeof openRows>): NonNullable<Overv
   return { findings: hits.length, by_source: [...counts].map(([name, findings]) => ({ name, findings })).sort((a, b) => b.findings - a.findings || a.name.localeCompare(b.name)), newest }
 }
 
+/** The exploited issues of the public targets, counted apart from the open findings; null while External exposure is off. */
+function publicCounts(): Overview['public'] {
+  if (!isOn('exposure')) return null
+  const { items, total } = exploitedIssues()
+  return { exploited: total, strong: items.filter((i) => i.strong).length, items: items.slice(0, PUBLIC_TOP) }
+}
+
 export function overview(): Overview {
   const open = openRows()
   const assets = assetsStore.get().filter((a) => !isIgnored(a.id))
@@ -380,7 +388,7 @@ export function overview(): Overview {
     devices: { total: assets.filter((a) => stateOf(a) === 'added').length, not_added: assets.filter((a) => stateOf(a) === 'review').length, by_status: byStatus, affected },
     input: inputItems().filter((i) => i.kind !== 'devices_not_added').length,
     possible: possibleCounts(),
-    public: null, // the external exposure counts: sample data comes with the Home and Findings screens that show them
+    public: publicCounts(),
     held: heldCounts(open),
     first, trend, trend_start: dayOf(new Date(Date.now() - (TREND_DAYS - 1) * 864e5).toISOString()),
     alerts: notifyOn ? { ...sentSince(new Date(Date.now() - 7 * 864e5).toISOString()), days: 7 } : null,

@@ -63,7 +63,7 @@ describe('exposure screens: a target page', () => {
   it('services and names are rows with first and last seen; a name that is its own target links there', async () => {
     renderApp('/exposure/xt-11?tab=services')
     const services = await screen.findByRole('table', { name: 'Services of example.com' })
-    expect(within(services).getAllByRole('row')).toHaveLength(4)
+    expect(within(services).getAllByRole('row')).toHaveLength(6) // the header and the five open services
     expect(within(services).getByText('198.51.100.21:25/tcp').closest('tr')).toHaveTextContent('Certificate for mail.example.com')
     await userEvent.click(screen.getByRole('radio', { name: /^No longer seen 1$/ }))
     expect(within(await screen.findByRole('table', { name: 'Services of example.com' })).getByText('198.51.100.22:443/tcp')).toBeInTheDocument()
@@ -188,7 +188,7 @@ describe('exposure screens: issues', () => {
     expect(row).toHaveTextContent(/by admin@acme\.example \(\d{1,2} \w{3,4}\): Only reachable through the VPN/)
     await userEvent.click(within(row).getByRole('button', { name: 'Content Security Policy (CSP) header not set' }))
     await userEvent.click(within(await screen.findByRole('dialog', { name: 'Content Security Policy (CSP) header not set' })).getByRole('button', { name: 'Reopen' }))
-    await waitFor(() => expect(screen.getByRole('radio', { name: /^Open 2$/ })).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByRole('radio', { name: /^Open 6$/ })).toBeInTheDocument())
   })
 
   it('several issues are handled at once; the CVEs of an issue show their severity; the details are one click away', async () => {

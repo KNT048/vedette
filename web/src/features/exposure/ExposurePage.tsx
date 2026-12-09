@@ -56,7 +56,7 @@ function ExposureView() {
     )
   return (
     <>
-      <PageHeader title={t('common:shell.exposure')} stories={['S-EXP-1']} info={<><p>{t('rule')}</p><p>{t('tree.description')}</p><p>{t('tree.descriptionInfo')}</p></>}
+      <PageHeader title={t('common:shell.exposure')} stories={['S-EXP-1']} info={<><p>{t('rule')}</p><p>{t('tree.description')}</p><p>{t('tree.descriptionInfo')}</p><p>{t('tree.alsoElsewhere')}</p></>}
         summary={status} actions={items ? <AddTargetDialog items={items} /> : null} />
       <AnchorRedirect map={ANCHOR_TAB} />
       <QueryState query={q}>

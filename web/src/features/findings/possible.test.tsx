@@ -243,7 +243,8 @@ describe('Checking possible findings and the AI proposals', () => {
     expect(await within(status).findByText(/^Your AI is checking \d+ of \d+$/, {}, T)).toBeInTheDocument()
     expect(await screen.findByText(/^Check finished: /, {}, { timeout: 20000 })).toBeInTheDocument()
     await waitFor(() => expect(possibleCounts().unchecked).toBe(0), T)
-    expect(await within(status).findByRole('button', { name: 'Check 0 with AI' }, T)).toBeDisabled()
+    // nothing left to check: no "Check 0 with AI"
+    await waitFor(() => expect(within(status).queryByRole('button', { name: /with AI$/ })).toBeNull(), T)
     expect(possibleCounts().proposals).toBeGreaterThan(before.proposals)
   })
 

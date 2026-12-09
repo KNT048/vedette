@@ -118,7 +118,7 @@ describe('honeypot: Trap IPs (S-HP-1, S-HP-2)', () => {
     expect(off).toHaveTextContent('Not on the network yet')
     // the host could not set it up: its reason, not its switch
     expect(within(itemOf('CAM-DOCK')).getByText('Error: not set up')).toBeInTheDocument()
-    expect(within(itemOf('CAM-DOCK')).getByText('the host could not do it')).toBeInTheDocument()
+    expect(within(itemOf('CAM-DOCK')).getByText('The host has not confirmed it holds the address yet; the box asks again')).toBeInTheDocument()
     await expectNoA11yViolations()
   })
 

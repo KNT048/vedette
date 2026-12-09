@@ -816,7 +816,6 @@
       "button_other": "Check {{count}} with AI",
       "someOf": "Check {{count}} of {{total}} with AI",
       "how": "Reads each CVE's vendor advisory on the box first; only what it can't decide goes to your AI, as suggestions you accept.",
-      "nothing": "Every maybe-affected CVE was checked for its current evidence.",
       "notReady": "Checking with AI needs an AI model.",
       "setUp": "Set up AI",
       "started": "Checking in the background. You can leave this page.",

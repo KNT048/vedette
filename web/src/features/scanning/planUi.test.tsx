@@ -50,6 +50,15 @@ describe('the device page says whether the device is being checked and when its 
     expect(screen.queryByText('Running')).toBeNull()
   })
 
+  it('a check paused for the scan window says so in the run\'s own words, and is the next check, told once', async () => {
+    answer({ now: { run_id: 'run-9', state: 'waiting', ahead: 4, eta_at: null }, next_check_at: at(30) })
+    server.use(http.get('*/api/v1/runs/run-9', () => HttpResponse.json({ id: 'run-9', status: 'waiting', waiting_for: 'the scan window (opens 22:00)', children: [] })))
+    await open()
+    expect(await screen.findByText('Waiting for the scan window (opens 22:00)', undefined, T)).toBeInTheDocument()
+    expect(screen.queryByText(/^Waiting for the scanner/)).toBeNull()
+    expect(screen.queryByText(/^Next check:/)).toBeNull()
+  })
+
   it('a check that waits with nobody ahead starts next', async () => {
     answer({ now: { run_id: 'run-9', state: 'waiting', ahead: 0, eta_at: null } })
     await open()

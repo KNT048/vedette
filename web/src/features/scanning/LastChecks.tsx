@@ -13,7 +13,7 @@ import type { ScanRun } from '@/features/scan/types'
 import { fmtDateTime, fmtDayTime, fmtRelative } from '@/lib/format'
 import { useModuleEnabled, useModules } from '@/lib/modules'
 import { useCan } from '@/lib/session'
-import { useScanning, useScanningHistory } from './api'
+import { useRun, useScanning, useScanningHistory } from './api'
 import type { DeviceCheckNow, HistoryRun } from './types'
 import { scanRefusal, useDeviceButtons, type DeviceRefusal } from './canScan'
 import { runHref, runsHref } from './places'
@@ -58,10 +58,21 @@ function Row({ title, when, children, href }: { title: string; when: string | nu
   )
 }
 
+/** A check that is not running, in the box's words: paused until what the run names (the scan window, with when it opens), the
+ *  run's own sentence as its page says it; queued for the scanner, how many go first. */
+function Waiting({ now }: { now: DeviceCheckNow }) {
+  const { t } = useTranslation('scanning')
+  const run = useRun(now.run_id, now.state === 'waiting').data
+  if (run?.status === 'waiting' && run.waiting_for) return <>{t('lastChecks.now.waitingFor', { what: run.waiting_for })}</>
+  return <>{now.ahead > 0 ? t('lastChecks.now.ahead', { count: now.ahead }) : t('lastChecks.now.next')}</>
+}
+
 /** Whether this device is being checked now (or waits for the scanner) and when the box checks it next: the box's own state and
  *  times; a time it cannot tell is left out, never guessed. Nothing at all when there is nothing to say. */
-function Outlook({ now, nextCheck, nextFull }: { now: DeviceCheckNow | null | undefined; nextCheck: string | null | undefined; nextFull: string | null | undefined }) {
+function Outlook({ now, nextCheck: boxNext, nextFull }: { now: DeviceCheckNow | null | undefined; nextCheck: string | null | undefined; nextFull: string | null | undefined }) {
   const { t } = useTranslation('scanning')
+  // a check that waits is the next check: its line says when, so "Next check" would say it twice
+  const nextCheck = now && now.state !== 'running' ? null : boxNext
   if (!now && !nextCheck && !nextFull) return null
   const when = (iso: string) => <time dateTime={iso} title={fmtDateTime(iso)}>{fmtDayTime(iso)}</time>
   return (
@@ -69,7 +80,7 @@ function Outlook({ now, nextCheck, nextFull }: { now: DeviceCheckNow | null | un
       {now ? (
         <p className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
           <span className="font-medium text-ink">
-            {now.state === 'running' ? t('lastChecks.now.running') : now.ahead > 0 ? t('lastChecks.now.ahead', { count: now.ahead }) : t('lastChecks.now.next')}
+            {now.state === 'running' ? t('lastChecks.now.running') : <Waiting now={now} />}
           </span>
           {now.state === 'running' ? <Left eta={now.eta_at} />
             : now.eta_at ? <span title={fmtDateTime(now.eta_at)}>{t('lastChecks.now.etaWaiting', { when: fmtDayTime(now.eta_at) })}</span> : null}

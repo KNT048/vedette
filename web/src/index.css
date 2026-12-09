@@ -156,7 +156,8 @@
   .lt-note { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .lt-device-main { grid-column: 1 / 5; }
   /* A device's summary row keeps its name, kind, address and urgency; the note (its first fix) yields. The rows it opens sit a step in. */
-  .lt-devrow .lt-main { height: auto; flex-wrap: nowrap; }
+  /* a device row keeps its name whole: what does not fit after it (the state bar, the actions) goes on a second line, never cut */
+  .lt-devrow .lt-main { height: auto; flex-wrap: wrap; row-gap: 6px; padding-block: 6px; }
   .lt-devrow .lt-main > :not(.lt-note):not(.lt-title) { flex: none; }
   .lt-devrow .lt-title { flex: 0 1 auto; min-width: 4rem; }
   .lt-nest .lt-row { padding-left: 32px; }

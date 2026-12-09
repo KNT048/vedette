@@ -58,7 +58,7 @@ const trapIps = collection<StoredTrapIP[]>('hp_trap_ips', () => [
   { id: 'tip-2', name: 'NAS-ARCHIVE', ip: '192.168.10.241', preset: 'nas', vendor: 'synology', services: ['http', 'smb'], enabled: true, created_at: daysAgo(9) },
   { id: 'tip-3', name: 'PRN-FLOOR2', ip: '192.168.10.242', preset: 'printer', vendor: 'hp', services: ['http'], enabled: true, created_at: daysAgo(9) },
   // One Trap IP the host could not set up, so the failed state can be walked on `make dev`; one switched off.
-  { id: 'tip-4', name: 'CAM-DOCK', ip: '192.168.10.243', preset: 'camera', vendor: 'hikvision', services: ['http'], enabled: true, created_at: daysAgo(2), fail: 'the host could not do it' },
+  { id: 'tip-4', name: 'CAM-DOCK', ip: '192.168.10.243', preset: 'camera', vendor: 'hikvision', services: ['http'], enabled: true, created_at: daysAgo(2), fail: 'the host has not confirmed it holds the address yet; the box asks again' },
   { id: 'tip-5', name: 'BUILD-SRV-02', ip: '192.168.10.244', preset: 'linux', vendor: 'vmware', services: ['ssh'], enabled: false, created_at: daysAgo(1) },
 ], () => [])
 

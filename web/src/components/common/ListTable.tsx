@@ -166,7 +166,7 @@ export function DeviceRow({ icon: I, name, to, kind, address, status, severity, 
   return (
     <div className="border-rule [&+&]:border-t" data-testid="device-row">
       <div onClick={() => { if (!hasSelection()) onToggle() }}
-        className="lt-row lt-fix lt-devrow group h-11 cursor-pointer transition-colors duration-75 hover:bg-sunken">
+        className="lt-row lt-fix lt-devrow group min-h-11 cursor-pointer transition-colors duration-75 hover:bg-sunken">
         <span className="lt-lead">
           <button type="button" aria-expanded={open} aria-controls={body} aria-label={toggleLabel} onClick={(e) => { e.stopPropagation(); onToggle() }}
             className="grid size-6 place-items-center rounded-sm focus-visible:outline-2 focus-visible:outline-accent">

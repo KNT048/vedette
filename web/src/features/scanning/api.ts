@@ -156,8 +156,8 @@ export const useRunList = (p: RunQuery, enabled = true) => useQuery({
 })
 
 /** GET /runs/{id}: one run with its steps, devices, log tail and the runs under it; read again while it moves or waits. */
-export const useRun = (id: string) => useQuery({
-  queryKey: ['scanning', 'run', id], queryFn: () => api.get<RunDetail>(`/runs/${encodeURIComponent(id)}`), retry: false,
+export const useRun = (id: string, enabled = true) => useQuery({
+  queryKey: ['scanning', 'run', id], queryFn: () => api.get<RunDetail>(`/runs/${encodeURIComponent(id)}`), retry: false, enabled: enabled && id !== '',
   refetchInterval: (q) => (q.state.data ? pollFor([q.state.data.status, ...q.state.data.children.map((c) => c.status)]) : false),
 })
 

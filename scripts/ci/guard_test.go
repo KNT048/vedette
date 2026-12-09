@@ -354,6 +354,16 @@ func TestTheWorkflowMatchesTheShardsAndTheCache(t *testing.T) {
 		len(regexp.MustCompile(`(?m)^\t.*go test \$\(RACE\) `).FindAllString(mk, -1)) != 2 {
 		t.Error("make test-go-shard must run both go test calls with $(RACE), set once in the Makefile to -race unless given")
 	}
+	// Every go test with the race detector turns checkptr off for the SQLite driver alone (the Makefile's NOCHECKPTR says why).
+	raced := regexp.MustCompile(`(?m)^\t.*go test (?:-race|\$\(RACE\)).*$`).FindAllString(mk, -1)
+	for _, l := range raced {
+		if !strings.Contains(l, "go test -race $(NOCHECKPTR) ") && !strings.Contains(l, "go test $(RACE) $(if $(RACE),$(NOCHECKPTR)) ") {
+			t.Errorf("a go test with -race keeps checkptr in the SQLite driver: %q", l)
+		}
+	}
+	if len(raced) < 5 || !strings.Contains(mk, "\nNOCHECKPTR = -gcflags=modernc.org/...=-d=checkptr=0\n") {
+		t.Errorf("NOCHECKPTR must be -gcflags=modernc.org/...=-d=checkptr=0 (%d go test lines with -race)", len(raced))
+	}
 	cached := regexp.MustCompile(`(?m)^\t.*go test .*\$\$c\b.*$`).FindAllString(mk, -1)
 	if len(cached) != 1 || strings.Contains(cached[0], "-count") {
 		t.Errorf("make test-go-shard must run the cached packages in one go test without -count: %q", cached)

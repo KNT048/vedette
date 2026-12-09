@@ -92,7 +92,7 @@ dev-api:
 
 # PR gate: only what changed; when a shared file changes it switches to the full verify by itself.
 check:
-	scripts/check.sh
+	NOCHECKPTR='$(NOCHECKPTR)' scripts/check.sh
 
 # Optional (not required before pushing): changed packages, no -race, no dependent
 # packages, no Playwright. CI is the merge gate.
@@ -168,14 +168,21 @@ openapi-check:
 test:
 	pnpm --dir web test
 
+# Every go test with -race passes $(NOCHECKPTR). -race implies -d=checkptr for every package it builds (cmd/compile), and the
+# SQLite driver (modernc.org/sqlite, libc) is C translated to Go: it computes pointers everywhere and checkptr checks each one,
+# 9-15 % of the race CPU profile of the heaviest packages. Off for modernc.org/... alone, a sample of cmd/vedette's tests took
+# 33-60 % less CPU. Vedette's own code and every other module keep checkptr. A later -gcflags for the same packages (for example
+# -gcflags=all=...) replaces this one: go applies the last pattern that matches a package.
+NOCHECKPTR = -gcflags=modernc.org/...=-d=checkptr=0
+
 # test-go also runs internal/release, and the host's pull and embedded-keys tests (real minisign and cosign vectors, end to end), with the throwaway release keys (-tags releasetestkeys, keys_testonly.go); production never passes that tag
 test-go:
-	go test -race ./...
+	go test -race $(NOCHECKPTR) ./...
 	$(MAKE) test-go-release
 
 test-go-release:
-	go test -race -tags releasetestkeys ./internal/release/...
-	go test -race -tags releasetestkeys -run 'Pull|Embedded|CommittedVectors' ./modules/host/
+	go test -race $(NOCHECKPTR) -tags releasetestkeys ./internal/release/...
+	go test -race $(NOCHECKPTR) -tags releasetestkeys -run 'Pull|Embedded|CommittedVectors' ./modules/host/
 
 # CI: the same `go test -race ./...` in SHARDS parallel jobs. `make test-go-shard SHARD=2` runs the second.
 # RACE= drops the race detector: every go-test but the daily run's does, so main's test cache serves pull requests.
@@ -198,8 +205,8 @@ test-go-shard:
 	@export CI_CHANGED_BASE="$(CHANGED_BASE)"; \
 	c=$$(go run ./scripts/ci shard $(SHARD) $(SHARDS) cached) && u=$$(go run ./scripts/ci shard $(SHARD) $(SHARDS) uncached) || exit 1; \
 	skip='^$$'; if [ -n "$(SKIPTESTS)" ]; then skip=$$(go run ./scripts/ci skip) || exit 1; skip=$${skip:-^$$}; fi; \
-	s=0; if [ -n "$$c" ]; then go test $(RACE) -timeout 18m -skip "$$skip" $(GOTESTFLAGS) $$c || s=1; fi; \
-	if [ -n "$$u" ]; then go test $(RACE) -count=1 -timeout 18m -skip "$$skip" $(GOTESTFLAGS) $$u || s=1; fi; exit $$s
+	s=0; if [ -n "$$c" ]; then go test $(RACE) $(if $(RACE),$(NOCHECKPTR)) -timeout 18m -skip "$$skip" $(GOTESTFLAGS) $$c || s=1; fi; \
+	if [ -n "$$u" ]; then go test $(RACE) $(if $(RACE),$(NOCHECKPTR)) -count=1 -timeout 18m -skip "$$skip" $(GOTESTFLAGS) $$u || s=1; fi; exit $$s
 
 # The shards together must be exactly `go list ./...` (no package lost, none twice).
 test-go-shards-check:

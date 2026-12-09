@@ -584,7 +584,7 @@
     "ransomwareHint": "CISA lists one of its CVEs as used in ransomware campaigns.",
     "update": "Update {{product}}",
     "updateTo": "Update {{product}} to {{version}} or later",
-    "public": "Public",
-    "publicHint": "On one of your public addresses, found by the External exposure scan"
+    "external": "External",
+    "externalHint": "On one of your public addresses, found by the External exposure scan"
   }
 }

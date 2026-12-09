@@ -70,13 +70,13 @@ describe('home: the exploited vulnerabilities on the public addresses', () => {
     expect(screen.queryByText(/is installed now/)).toBeNull()
   })
 
-  it('After that: the other proved ones in the Exploited section, before the devices\' exploited fixes, tagged Public with their address', async () => {
+  it('After that: the other proved ones in the Exploited section, before the devices\' exploited fixes, tagged External with their address', async () => {
     renderApp('/')
     const after = await screen.findByRole('region', { name: 'After that' })
     const list = within(after).getByRole('region', { name: 'The next fixes' })
     const rows = within(list).getAllByRole('button')
     expect(rows[0]).toHaveTextContent('Apache HTTP Server 2.4.49 path traversal')
-    expect(rows[0]).toHaveTextContent('Public')
+    expect(rows[0]).toHaveTextContent('External')
     expect(rows[0]).toHaveTextContent('198.51.100.20:8443')
     expect(rows[0]).not.toHaveAttribute('aria-expanded') // it opens the issue, it has no CVE rows of its own
     // one Exploited section holds both: the public row first, then the devices' exploited fixes
@@ -85,7 +85,7 @@ describe('home: the exploited vulnerabilities on the public addresses', () => {
     expect(rows[1]).toHaveAttribute('aria-expanded', 'false')
     expect(rows.length).toBeLessThanOrEqual(5)
     // the ones that may be a false alarm are not in Home's order
-    expect(rows.filter((x) => x.textContent!.includes('Public'))).toHaveLength(1)
+    expect(rows.filter((x) => x.textContent!.includes('External'))).toHaveLength(1)
     expect(within(after).queryByText(/GitLab|FG-IR-18-384|jQuery|mod_proxy/)).toBeNull()
     await userEvent.click(rows[0]!)
     expect(await screen.findByRole('dialog', { name: 'Apache HTTP Server 2.4.49 path traversal' })).toBeInTheDocument()
@@ -98,7 +98,7 @@ describe('home: the exploited vulnerabilities on the public addresses', () => {
     const list = within(screen.getByRole('region', { name: 'After that' })).getByRole('region', { name: 'The next fixes' })
     const first = within(list).getAllByRole('button')[0]!
     expect(first).toHaveTextContent('Update wp-file-manager to 6.9 or later')
-    expect(first).toHaveTextContent('Public')
+    expect(first).toHaveTextContent('External')
     expect(first).toHaveTextContent('www.example.com:443')
   })
 
@@ -122,7 +122,7 @@ describe('home: the exploited vulnerabilities on the public addresses', () => {
     expect(posture.textContent).toContain(`Open findings${o.open.findings.toLocaleString('en-US')}`)
     expect(posture.textContent).toContain('Public addresses6exploited vulnerabilities')
     expect(within(posture).getByText('2 with strong evidence, 4 may be false alarms')).toBeInTheDocument()
-    expect(within(posture).getByRole('link', { name: 'exploited vulnerabilities' })).toHaveAttribute('href', '/findings?tab=open&public=open')
+    expect(within(posture).getByRole('link', { name: 'exploited vulnerabilities' })).toHaveAttribute('href', '/findings?tab=open&status=exploited')
     await expectNoA11yViolations()
   })
 

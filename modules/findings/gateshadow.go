@@ -554,6 +554,9 @@ func rangeProofs(in swInfo, v Vuln, key []identity) *gateShadow {
 		af  Affected
 		ref ProductRef
 		src ProofSource
+		// aside: a record row read beside NVD's that holds the version, set aside by a fix of the version's own line (asideReader):
+		// it states nothing affected here, as decide reads it
+		aside bool
 	}
 	var rows []row
 	var apart []ProductRef              // the products of the rows platformApart rules out, when every row is one
@@ -562,6 +565,7 @@ func rangeProofs(in swInfo, v Vuln, key []identity) *gateShadow {
 	starts := map[ProductRef][]string{} // the starts and exact versions of each product's rows
 	ranges := map[ProductRef][]VersionRange{}
 	sib := siblingsOf(&v)
+	ar := newAsideReader(in, &v, key, sib)
 	// the rows the match reads, then the lists of the products whose own CNA states every unlisted version unaffected (VendorLists:
 	// on an exploited-list entry the match reads NVD's rows alone, and the vendor's word is in its record)
 	for i, af := range slices.Concat(v.Affected, v.VendorLists) {
@@ -603,9 +607,12 @@ func rangeProofs(in swInfo, v Vuln, key []identity) *gateShadow {
 		if af.Lost {
 			g.blockers = append(g.blockers, Blocker{CVE: v.CVE, Cause: CauseLostRow, Producer: prodRanges})
 		}
-		rows = append(rows, row{af, ref, src})
+		aside := i < len(v.Affected) && ar.asideOf(af)
+		rows = append(rows, row{af, ref, src, aside})
 		r := af.Range
-		ranges[ref] = append(ranges[ref], r)
+		if !aside { // a row set aside widens no fix (branched, majors); its starts still bound one
+			ranges[ref] = append(ranges[ref], r)
+		}
 		starts[ref] = append(starts[ref], rangeStarts(r)...)
 		if ver, ok := c.Version.Literal(); ok && r.IsZero() && ver != "" && ver != "*" && ver != "-" {
 			starts[ref] = append(starts[ref], ver)
@@ -625,7 +632,7 @@ func rangeProofs(in swInfo, v Vuln, key []identity) *gateShadow {
 	for _, x := range rows {
 		r := x.af.Range
 		st, to := rangeStarts(r), cmp.Or(r.EndExcl, r.EndIncl)
-		if len(st) == 0 || to == "" {
+		if len(st) == 0 || to == "" || x.aside {
 			continue
 		}
 		bounded[x.ref]++
@@ -661,7 +668,9 @@ func rangeProofs(in swInfo, v Vuln, key []identity) *gateShadow {
 			span = &sp
 			aff.Scope.Versions = VersionSet{Scheme: SchemeGeneric, Ranges: []Span{sp}}
 		}
-		g.proofs = append(g.proofs, aff)
+		if !x.aside {
+			g.proofs = append(g.proofs, aff)
+		}
 		if x.af.VendorList {
 			if aff.Scope.Versions.Every {
 				everyListed[ref] = true

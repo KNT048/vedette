@@ -26,8 +26,8 @@ const (
 // wpUnresolved is an exploited WordPress product whose folder neither the table nor its CVEs' references name: the scan cannot ask
 // a site about it, and says so.
 type wpUnresolved struct {
-	Vendor, Product string
-	CVEs            []string
+	Vendor, Product, Edition string // Edition: the CPE's sw_edition ("pro"), "" when it names none
+	CVEs                     []string
 }
 
 // wpPlan is what the scan asks WordPress sites about: Asks the plugin and theme folders (sorted), CPEs the "vendor:product:sw_edition"
@@ -100,7 +100,7 @@ func wordPressPlan(vulns []findings.Vuln, refs map[string][]string, lookup func(
 			}
 			add(key, name)
 		default:
-			plan.Missing = append(plan.Missing, wpUnresolved{Vendor: k.vendor, Product: k.product, CVEs: ids})
+			plan.Missing = append(plan.Missing, wpUnresolved{Vendor: k.vendor, Product: k.product, Edition: k.edition, CVEs: ids})
 		}
 	}
 	slices.SortFunc(plan.Asks, func(a, b surface.WPComponent) int {
@@ -182,8 +182,8 @@ const (
 // wpMissingLine is the line of the products the plan could not ask about, their names clipped to fit a line.
 func wpMissingLine(missing []wpUnresolved) string {
 	names := make([]string, 0, len(missing))
-	for _, m := range missing {
-		names = append(names, m.Vendor+" "+m.Product)
+	for _, m := range missing { // a product's editions are named apart ("burst_statistics", "burst_statistics pro"), never twice alike
+		names = append(names, strings.TrimSpace(m.Vendor+" "+m.Product+" "+m.Edition))
 	}
 	list := strings.Join(names, ", ")
 	head := fmt.Sprintf(notWPMissing, wpCount(len(missing), "WordPress product"), "")

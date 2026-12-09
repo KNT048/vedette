@@ -102,6 +102,12 @@ func TestWordPressPlan_ResolvesEachProductOnce(t *testing.T) {
 	if !strings.Contains(line, "1 WordPress product on the list") || !strings.Contains(line, "unknown mystery") {
 		t.Fatalf("missing line %q", line)
 	}
+	// two editions of one product (CVE-2023-5761 names burst_statistics and its pro edition): named apart, not one name twice
+	editions := wpMissingLine([]wpUnresolved{{Vendor: "burst-statistics", Product: "burst_statistics"},
+		{Vendor: "burst-statistics", Product: "burst_statistics", Edition: "pro"}})
+	if !strings.Contains(editions, "(burst-statistics burst_statistics, burst-statistics burst_statistics pro)") {
+		t.Fatalf("editions line %q", editions)
+	}
 	many := make([]wpUnresolved, 40)
 	for i := range many {
 		many[i] = wpUnresolved{Vendor: "a_long_vendor_name", Product: "a_long_product_name"}

@@ -5,7 +5,7 @@ import type { Role } from '@/lib/session'
 import type {
   Account, AdminUser, AuditQuery, AuditResult, AuthOptions, GeneralSettings, GeneralView, McpState, McpTokenCreated, OidcConfig, OidcSave, PrivacyState, SetupModule, SetupPayload, SetupStatus, TermsState, TotpStart, EmailCodeSent,
   UpdateChannel, UpdatesState, MaintenanceWindow, OsRebootBody, OsRun, OsState,
-  BoxBackups, RestoreRun, BackupUpload, DataBackupUpload, SetupRestoreRun,
+  BoxBackups, BoxStatus, RestoreRun, BackupUpload, DataBackupUpload, SetupRestoreRun,
   NetworkState, IfaceRole, ManagementBody, SpanConfig, SpanStatus, NtpConfig, Connector, ConnectorInput, ConnectorTestResult,
 } from './types'
 
@@ -52,6 +52,8 @@ export const useAuthOptions = () => useQuery({ queryKey: ['core', 'auth-options'
 
 // ---- chung ----
 export const useGeneral = () => useQuery({ queryKey: ['core', 'general'], queryFn: () => api.get<GeneralView>('/core/general') })
+/** Health basics every role may read: the data disk, the newest scheduled backup and the last match pass. */
+export const useBoxStatus = (enabled = true) => useQuery({ queryKey: ['core', 'status'], queryFn: () => api.get<BoxStatus>('/core/status'), enabled, staleTime: 60_000, retry: false })
 export const useTerms = () => useQuery({ queryKey: ['core', 'terms'], queryFn: () => api.get<TermsState>('/core/terms') })
 export function useSaveGeneral() {
   const qc = useQueryClient()

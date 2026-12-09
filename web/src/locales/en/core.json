@@ -121,9 +121,7 @@
       "none": "No backup yet",
       "noneDetail": "Download one, or wait for the scheduled backup.",
       "old": "Last backup {{ago}}",
-      "last": "Last backup {{ago}}",
-      "detail_one": "{{size}} · 1 kept on this box",
-      "detail_other": "{{size}} · {{count}} kept on this box"
+      "last": "Last backup {{ago}}"
     },
     "feeds": {
       "name": "Threat data",
@@ -140,8 +138,7 @@
       "name": "Device matching",
       "never": "No match pass yet",
       "last": "Matched {{ago}}",
-      "late": "Last matched {{ago}}",
-      "detail": "{{devices}} devices, {{lines}} software lines"
+      "late": "Last matched {{ago}}"
     },
     "sensor": {
       "name": "Network sensor",

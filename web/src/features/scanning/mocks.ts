@@ -158,7 +158,8 @@ function engine(d: Def, running: Run[]): EngineT {
     id: d.id, group: d.group, module: d.module, enabled: on, can_toggle: !NO_SWITCH.includes(d.id), follows: d.follows ?? null, affects: d.affects ?? [],
     state, reason, preview: d.preview ?? false, cost: d.cost,
     last_run: !on ? null : d.id === 'nuclei' ? nucleiLast() : d.id === 'zap' || d.id === 'openvas' ? null : { at: new Date(Date.now() - 9 * 3600_000).toISOString(), outcome: d.id === 'snmp' ? 'partial' : 'ok', text: LAST_TEXT[d.id] ?? 'Last run finished' },
-    next_run_at: on && windowed ? (d.id === 'nuclei' ? nextOpening([7], '23:00') : nextOpening(st.active.days.length ? st.active.days : [1, 2, 3, 4, 5, 6, 7], st.active.from)) : null,
+    next_run_at: on && d.id === 'zap' && state !== 'unavailable' ? nextOpening([7], '23:00') // ZAP has a weekly scan; OpenVAS only runs when started
+      : on && windowed ? (d.id === 'nuclei' ? nextOpening([7], '23:00') : nextOpening(st.active.days.length ? st.active.days : [1, 2, 3, 4, 5, 6, 7], st.active.from)) : null,
   }
 }
 

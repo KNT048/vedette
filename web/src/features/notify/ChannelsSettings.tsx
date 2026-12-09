@@ -24,11 +24,11 @@ import { checkFeedUrl } from '@/features/feeds/defaults'
 import { EMAIL_PROVIDERS, OAUTH_HOST, emailBinding, emailProvider, isMicrosoftSmtp, isOAuth, isUserSignin, savedFor, type EmailProvider } from './emailProviders'
 import { EmailSignin } from './EmailSignin'
 import { AlertSettings } from './AlertSettings'
-import { useChannels, useHistory, useRemoveChannel, useSaveChannel, useTestChannel } from './api'
+import { useChannels, useRemoveChannel, useSaveChannel, useTestChannel } from './api'
 import { APPROVAL_CHANNELS, FIELDS, ROUTE_SEVERITIES, forbiddenHost, ownHost } from './types'
 import { TelegramFind } from './TelegramFind'
 import { ApproverLinkState, LinkApproverField, ZaloRecipient, ZaloSignIn, ZaloWarning, type ZaloTarget } from './ZaloPersonal'
-import type { Approver, Channel, HistoryItem, RouteSeverity } from './types'
+import type { Approver, Channel, RouteSeverity } from './types'
 
 const errMsg = (e: unknown) => (e instanceof ApiError ? e.message : String(e))
 // The box names the wrong field by its code: the message goes under that field, as in the log source form. Per type, because a code
@@ -83,7 +83,6 @@ export function ChannelDialog({ channel: opened, codeUsers, onClose, onSaved, on
   const type = opened.type
   // The channel as the box has it now: a Zalo personal dialog stays open after Save to show each approver's link state.
   const channel = useChannels().data?.channels.find((c) => c.type === type) ?? opened
-  const lastSent = useLastSent()
   // approving actions from a channel belongs to the response module, not offered in v1. A channel that already
   // has approvals on keeps the section, so they can be turned off.
   const approvalsFrozen = notOffered('response')
@@ -195,7 +194,7 @@ export function ChannelDialog({ channel: opened, codeUsers, onClose, onSaved, on
   }
   return (
     <Drawer open onOpenChange={(o) => { if (!o) onClose() }} title={t('channels.dialogTitle', { name })} label={t('channels.dialogTitle', { name })}
-      meta={<><ChannelState channel={channel} last={lastSent.get(type)} /><span className="text-meta text-muted">{t('channels.dialogDesc')}</span></>}
+      meta={<><ChannelState channel={channel} /><span className="text-meta text-muted">{t('channels.dialogDesc')}</span></>}
       footer={<>
         <Button onClick={onClose}>{t('common:cancel')}</Button>
         <Button disabled={busy} busy={busy && thenTesting} busyLabel={t('common:busy.saving')} onClick={(e) => submit(e, true)}><Send />{t('channels.saveTest')}</Button>
@@ -417,9 +416,10 @@ export function ChannelDialog({ channel: opened, codeUsers, onClose, onSaved, on
 /** A channel's state as a dot and its word: not set up, off, on, or on with a failing last test (alerts may not arrive). */
 /** What is wrong with a channel that is on, as a dot and its words: its newest message failed, or its last test failed after it.
  *  Nothing when all is well: the switch already says on or off, and Set up says a channel is not set up. */
-const lastSendFailed = (last: HistoryItem | undefined) => !!last && !last.ok && !last.delayed
-function ChannelState({ channel: c, last }: { channel: Channel; last?: HistoryItem }) {
+const lastSendFailed = (last: Channel['last_delivery']) => !!last && !last.ok && !last.delayed
+function ChannelState({ channel: c }: { channel: Channel }) {
   const { t } = useTranslation('notify')
+  const last = c.last_delivery
   if (!c.configured || !c.enabled) return null
   if (c.last_test && !c.last_test.ok && (!last || c.last_test.at > last.at)) return <StateDot tone="danger">{t('channels.state.failing')}</StateDot>
   if (lastSendFailed(last)) return <StateDot tone="danger"><span title={fmtDateTime(last!.at)}>{t('channels.state.sendFailed', { when: fmtAgo(last!.at) })}</span></StateDot>
@@ -450,7 +450,7 @@ function useDest() {
 
 /** The channels as resource rows: name, where it sends and from which level, its state, its last delivery, its switch (saves at
  *  once) and "…" (Send test, Edit, Remove). The row opens the channel's drawer; a channel not set up offers Set up instead. */
-function Channels({ channels, codeUsers, last }: { channels: Channel[]; codeUsers: number; last: Map<string, HistoryItem> }) {
+function Channels({ channels, codeUsers }: { channels: Channel[]; codeUsers: number }) {
   const { t } = useTranslation('notify')
   const isAdmin = useCan('admin')
   const test = useTestChannel()
@@ -476,7 +476,7 @@ function Channels({ channels, codeUsers, last }: { channels: Channel[]; codeUser
   }
   const value = (c: Channel) => {
     if (test.isPending && test.variables === c.type) return <span className="text-accent">{t('channels.testing')}</span>
-    const h = last.get(c.type)
+    const h = c.last_delivery
     if (c.enabled && lastSendFailed(h)) return null // the state says it, in danger
     if (h) return <span title={fmtDateTime(h.at)} className={h.ok || h.delayed ? undefined : 'text-danger'}>{t(h.ok ? 'channels.lastSent' : h.delayed ? 'channels.lastDelayed' : 'channels.lastFailed', { when: fmtAgo(h.at) })}</span>
     if (c.last_test) return <span title={fmtDateTime(c.last_test.at)}>{t('channels.lastTested', { when: fmtAgo(c.last_test.at) })}</span>
@@ -492,7 +492,7 @@ function Channels({ channels, codeUsers, last }: { channels: Channel[]; codeUser
           return (
             <ResourceRow key={c.type} id={`channel-${c.type}`} title={name} badges={c.configured && c.approvals ? <Tag>{t('approve.chip')}</Tag> : null}
               openLabel={t('channels.openFor', { name })} onOpen={isAdmin && c.configured ? () => setEditing(c) : undefined} off={!c.configured || !c.enabled}
-              sub={sub} state={<ChannelState channel={c} last={last.get(c.type)} />} value={value(c)}
+              sub={sub} state={<ChannelState channel={c} />} value={value(c)}
               control={c.configured
                 ? <Switch checked={c.enabled} disabled={!isAdmin} title={need} aria-label={t('channels.switchFor', { name })} pending={save.isPending && save.variables?.type === c.type} failed={save.isError && save.variables?.type === c.type} onCheckedChange={(v) => setOn(c, v)} />
                 : <Button size="sm" disabled={!isAdmin} title={need} onClick={() => setEditing(c)}>{t('channels.configure')} <span className="sr-only">{name}</span></Button>}
@@ -542,20 +542,11 @@ function HistoryRedirect() {
   return decodeURIComponent(hash.slice(1)) === 'history' ? <Navigate replace to="/settings/channels/history" /> : null
 }
 
-/** The newest message of each channel (GET /notify/history, newest first): the row's "last delivery". */
-function useLastSent(): Map<string, HistoryItem> {
-  const h = useHistory()
-  const out = new Map<string, HistoryItem>()
-  for (const r of h.data?.items ?? []) { const cur = out.get(r.channel); if (!cur || r.at > cur.at) out.set(r.channel, r) }
-  return out
-}
-
 /** Settings › Alert channels (S-NOT-1, S-NOT-2, S-RESP-2): the channels, then what sends an alert, quiet hours and the daily summary,
  *  as one page; the delivery history is one click away in the header. */
 export default function ChannelsSettings() {
   const { t } = useTranslation('notify')
   const q = useChannels()
-  const last = useLastSent()
   const history = (
     <Button asChild size="sm">
       <Link to="/settings/channels/history"><HistoryIcon aria-hidden />{t('channels.history')}</Link>
@@ -570,7 +561,7 @@ export default function ChannelsSettings() {
           {(d) => (
             <>
               <Section id="channels-list" title={t('channels.listTitle')} description={t('channels.privacy')} info={t('channels.privacyInfo')}>
-                <Channels channels={d.channels} codeUsers={d.email_code_users} last={last} />
+                <Channels channels={d.channels} codeUsers={d.email_code_users} />
               </Section>
               <AlertSettings quiet={d.quiet} triggers={d.triggers} vulnerability_trigger={d.vulnerability_trigger} />
             </>

@@ -7,9 +7,9 @@ import { ChevronDown } from 'lucide-react'
 import { api } from '@/lib/api'
 import { fmtDateTime, fmtRelative } from '@/lib/format'
 import { useModuleEnabled } from '@/lib/modules'
-import { useCan } from '@/lib/session'
 import { cn } from '@/lib/utils'
-import type { Coverage, Overview } from '@/features/findings/types'
+import { useBoxStatus } from '@/features/core/api'
+import type { Overview } from '@/features/findings/types'
 
 type FeedHealth = {
   generated_at: string
@@ -35,12 +35,11 @@ export function PipelineStatus() {
   const { t } = useTranslation()
   const feedsOn = useModuleEnabled('feeds')
   const findingsOn = useModuleEnabled('findings')
-  const admin = useCan('admin')
   const [open, setOpen] = useState(false)
   const feeds = useQuery({ queryKey: ['feeds', 'status'], queryFn: () => api.get<FeedHealth>('/feeds/status'), enabled: feedsOn === true, staleTime: 60_000, retry: false })
-  // The overview the nav badges and Home read (same key, one request); the last match pass only for an administrator, and only once open
+  // The overview the nav badges and Home read (same key, one request); the last match pass from the box's status, for every role, once open
   const overview = useQuery({ queryKey: ['findings', 'model', 'overview'], queryFn: () => api.get<Overview>('/findings/overview'), enabled: findingsOn === true, staleTime: 60_000, retry: false })
-  const coverage = useQuery({ queryKey: ['findings', 'coverage'], queryFn: () => api.get<Coverage>('/findings/coverage'), enabled: findingsOn === true && admin && open, staleTime: 60_000, retry: false })
+  const status = useBoxStatus(findingsOn === true && open)
   const d = feeds.data
   if (!feedsOn || !d) return null
 
@@ -64,7 +63,7 @@ export function PipelineStatus() {
       : state === 'never' ? t('layout.pipeline.feedNever', { next: soon(next) })
         : next ? t('layout.pipeline.feedLine', { ago: ago(checked), next: soon(next) }) : t('layout.pipeline.feedChecked', { ago: ago(checked) })
   const feedTone: Tone = state === 'ok' ? 'ok' : state === 'off' ? 'off' : 'warn'
-  const pass = coverage.data?.at
+  const pass = status.data?.match?.last_at
   const matchLine = pass ? t('layout.pipeline.matchLast', { ago: ago(pass) }) : t('layout.pipeline.matchEvery')
   const alertLine = !findingsOn || overview.isError ? null : alerts === null ? t('layout.pipeline.alertsOff')
     : alerts ? `${t('layout.pipeline.alertsSent', { count: alerts.sent, days: alerts.days })}${failed ? `, ${t('layout.pipeline.alertsFailed', { count: failed })}` : ''}` : null
@@ -83,7 +82,7 @@ export function PipelineStatus() {
           className="z-[60] w-[min(22rem,calc(100vw-24px))] rounded-lg bg-surface p-1.5 shadow-md animate-pop data-[state=closed]:animate-pop-out">
           <ol className="grid">
             <Step tone={feedTone} name={t('layout.pipeline.feed')} to="/settings/feeds" onGo={() => setOpen(false)}>{feedLine}</Step>
-            {findingsOn ? <Step tone={pass || !admin ? 'ok' : 'off'} name={t('layout.pipeline.match')}>{matchLine}</Step> : null}
+            {findingsOn ? <Step tone={pass ? 'ok' : 'off'} name={t('layout.pipeline.match')}>{matchLine}</Step> : null}
             {alertLine ? <Step tone={alerts === null ? 'off' : failed ? 'warn' : 'ok'} name={t('layout.pipeline.alerts')} to="/settings/channels/history" onGo={() => setOpen(false)}>{alertLine}</Step> : null}
           </ol>
         </Popover.Content>

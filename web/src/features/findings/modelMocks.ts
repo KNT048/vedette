@@ -318,6 +318,19 @@ function handledList(p: URLSearchParams): HandledList {
   return { items: slice(shown.map((r): HandledRow => ({ id: r.id, cve: r.cve, device: deviceRef(r.asset), software: r.software, status: r.resolution!, severity: severityOf(r.cve), handled: view(r).handled! }))), total: shown.length, corrections }
 }
 
+/** The evidence behind the exploited open findings: how many, which sources name them (once per finding), and the newest reason. */
+function exploitedEvidence(open: FindingRecord[]): NonNullable<Overview['exploited']> {
+  const hits = open.filter((r) => r.layer <= 2)
+  const counts = new Map<string, number>()
+  let newest: NonNullable<Overview['exploited']>['newest'] = null
+  for (const r of hits) {
+    const reasons = r.reasons.filter((x) => x.layer <= 2)
+    for (const name of new Set(reasons.map((x) => x.name))) counts.set(name, (counts.get(name) ?? 0) + 1)
+    for (const x of reasons) if (!newest || x.date > newest.date) newest = { finding_id: r.id, cve: r.cve, device: deviceRef(r.asset), source: x.name, date: x.date }
+  }
+  return { findings: hits.length, by_source: [...counts].map(([name, findings]) => ({ name, findings })).sort((a, b) => b.findings - a.findings || a.name.localeCompare(b.name)), newest }
+}
+
 export function overview(): Overview {
   const open = openRows()
   const assets = assetsStore.get().filter((a) => !isIgnored(a.id))
@@ -336,8 +349,11 @@ export function overview(): Overview {
     return all.filter((r) => r.first_seen <= end && (r.state === 'open' || r.resolved_at! > end)).length
   })
   const notifyOn = isOn('notify')
+  const fixes = [...groupBy(open, (r) => r.fix.key).values()] // one By fix card per fix
   return {
-    open: { findings: open.length, by_status: statusCounts(open) },
+    open: { findings: open.length, by_status: statusCounts(open), by_severity: severityCounts(open) },
+    fixes: { total: fixes.length, exploited: fixes.filter((g) => mostUrgent(g).layer <= 2).length },
+    exploited: exploitedEvidence(open),
     // the state rule (inventory DeviceCounts): the added devices the Devices list holds, and the To review count
     devices: { total: assets.filter((a) => stateOf(a) === 'added').length, not_added: assets.filter((a) => stateOf(a) === 'review').length, by_status: byStatus, affected },
     input: inputItems().filter((i) => i.kind !== 'devices_not_added').length,

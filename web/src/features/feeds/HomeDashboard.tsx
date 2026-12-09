@@ -30,7 +30,7 @@ import { OPEN_FINDING_STATUSES, type OpenFindingStatus } from '@/lib/statusCodes
 import { useChannels } from '@/features/notify/api'
 import type { RunningJob } from '@/features/scanning/contract'
 import { KEY, SCANNING_KEY, affectedDevices, isFirstRun, knownDevices, useHome, useScanning } from './homeSummary'
-import { useClosedThisWeek, useHomeSeverity, useHomeSignals } from './homeData'
+import { useClosedThisWeek } from './homeData'
 import { DataReadinessCard, useStillLoading } from './DataReadiness'
 import { whenOf } from './when'
 
@@ -149,11 +149,11 @@ function Trend({ o }: { o: Overview }) {
 function Posture({ o, signals }: { o: Overview; signals: boolean }) {
   const { t } = useTranslation('feeds')
   const navigate = useNavigate()
-  const sev = useHomeSeverity(signals)
   const closed = useClosedThisWeek(signals)
   const affected = affectedDevices(o)
   const urgency: Part[] = OPEN_FINDING_STATUSES.map((s) => ({ key: s, label: t(`home.layer.${s}`), value: o.open.by_status[s], tone: LAYER_TONE[s] }))
-  const s = signals ? sev.data?.severity : { critical: 0, high: 0, medium: 0, low: 0, none: 0, unscored: 0 }
+  // Optional in the answer: absent means the box has not counted it yet, not zero.
+  const s = signals ? o.open.by_severity : { critical: 0, high: 0, medium: 0, low: 0, none: 0, unscored: 0 }
   const bands: Part[] = BANDS.map((b) => ({ key: b, label: t(`home.band.${b}`), value: s ? (b === 'unscored' ? s.unscored + s.none : s[b]) : 0, tone: BAND_TONE[b] }))
   return (
     <StatGroup label={t('dash.label')} className="mb-8 md:grid-cols-[1.7fr_1fr_1fr]">
@@ -167,16 +167,16 @@ function Posture({ o, signals }: { o: Overview; signals: boolean }) {
         ) : null}
       </Stat>
       <Stat label={t('home.stat.severity')}>
-        {signals && sev.isError ? <p className="text-meta text-faint">{t('home.stat.notYet')}</p> : (
+        {signals && !s ? <p className="text-meta text-faint">{t('home.stat.notYet')}</p> : (
           <>
-            <DistributionBar label={t('home.bySeverity')} parts={bands} className={cn(!s && 'animate-pulse')} />
+            <DistributionBar label={t('home.bySeverity')} parts={bands} />
             <Legend grid parts={bands} />
           </>
         )}
       </Stat>
       <Stat label={t('home.stat.devices')} value={fmtNumber(affected)}
         unit={o.devices.total > 0 ? <Link to="/devices" className="no-underline hover:text-muted hover:underline">{t('home.stat.ofDevices', { count: o.devices.total, formatted: fmtNumber(o.devices.total) })}</Link> : t('home.stat.ofDevices', { count: 0, formatted: '0' })}
-        foot={sev.data ? t('home.stat.fixes', { count: sev.data.fixes, formatted: fmtNumber(sev.data.fixes), exploited: fmtNumber(sev.data.exploited) }) : null}>
+        foot={o.fixes ? t('home.stat.fixes', { count: o.fixes.total, formatted: fmtNumber(o.fixes.total), exploited: fmtNumber(o.fixes.exploited) }) : null}>
         <Meter value={affected} max={o.devices.total} />
       </Stat>
     </StatGroup>
@@ -272,28 +272,24 @@ function Waiting({ o }: { o: Overview }) {
 /** The evidence behind the exploited findings: the newest signal (unless it is the headline's) and the sources, with how many each names. */
 function Signals({ o }: { o: Overview }) {
   const { t } = useTranslation('feeds')
-  const q = useHomeSignals(true)
-  const hits = q.data ?? []
-  if (!hits.length) return null
-  const reasons = hits.flatMap((h) => h.finding.urgency.reasons.filter((r) => r.layer <= 2).map((r) => ({ ...h, r })))
-  const newest = [...reasons].sort((a, b) => b.r.date.localeCompare(a.r.date))[0]
+  const ex = o.exploited
+  if (!ex || !ex.by_source.length) return null
+  const newest = ex.newest
   const lead = o.first[0] ? causeOf(o.first[0]).finding.id : null
-  const sources = new Map<string, number>()
-  for (const h of hits) for (const name of new Set(h.finding.urgency.reasons.filter((r) => r.layer <= 2).map((r) => r.name))) sources.set(name, (sources.get(name) ?? 0) + 1)
   return (
     <Section id="signals" title={t('home.sig.title')} info={t('home.sig.info')}>
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2.5 text-meta">
         <span className="flex flex-wrap items-center gap-1.5">
           <span className="mr-1 text-faint">{t('home.sig.from')}</span>
-          {[...sources].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([n, c]) => (
+          {ex.by_source.map(({ name: n, findings: c }) => (
             <Tag key={n} title={t('home.sig.count', { count: c, source: n })}>{n}<b className="font-semibold tabular-nums text-ink">{fmtNumber(c)}</b></Tag>
           ))}
         </span>
-        {newest && newest.finding.id !== lead ? (
+        {newest && newest.finding_id !== lead ? (
           <span className="flex min-w-0 flex-wrap items-baseline gap-x-1.5">
             <span className="text-faint">{t('home.sig.newest')}</span>
-            <Link to={`/findings/${encodeURIComponent(newest.finding.id)}`} className="link font-mono">{newest.finding.cve}</Link>
-            <span className="text-muted">{t('home.on', { device: newest.device.name })}, {newest.r.name}, {whenOf(newest.r.date).text}</span>
+            <Link to={`/findings/${encodeURIComponent(newest.finding_id)}`} className="link font-mono">{newest.cve}</Link>
+            <span className="text-muted">{t('home.on', { device: newest.device.name })}, {newest.source}, {whenOf(newest.date).text}</span>
           </span>
         ) : null}
       </div>

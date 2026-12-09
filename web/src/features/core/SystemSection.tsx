@@ -13,14 +13,12 @@ import { useModuleEnabled, useModules } from '@/lib/modules'
 import { useCan } from '@/lib/session'
 import { cn } from '@/lib/utils'
 import { scopeOf } from '@/lib/v1'
-import type { Coverage } from '@/features/findings/types'
-import { useOsState, useSpanStatus, useUpdates } from './api'
-import type { BoxBackups } from './types'
+import { useBoxStatus, useOsState, useSpanStatus, useUpdates } from './api'
 import { fmtBytes } from './util'
 
 // System health: one row per thing that keeps the box working (its software, its operating system, the backups, the threat data,
 // the matching, the network sensor, the disk), each with its state as a dot and words, the one fact that explains it and a link to
-// where it is fixed. It reads only what the other sections already read; a row the person may not read, or whose module is off, is
+// where it is fixed. Disk, backup and matching come from the box's status, which every role reads; a row whose module is off is
 // left out. The order: what breaks protection first.
 
 type Row = { id: string; name: string; tone: StateTone; state: string; detail?: ReactNode; to?: string; extra?: ReactNode; /** the exact time behind a relative one, on hover */ title?: string }
@@ -30,7 +28,6 @@ type FeedHealth = {
   sources: { name: string; fetched_at: string }[]
   kev?: { state: 'loaded' | 'never_loaded' | 'off'; error: string | null; last_success: string | null; checked_at: string | null; interval_hours: number }
 }
-type LogsDisk = { disk_free_bytes: number | null; disk_total_bytes: number | null }
 
 const DAY = 86_400_000
 const age = (iso: string | null | undefined) => (iso ? Date.now() - new Date(iso).getTime() : Infinity)
@@ -38,18 +35,15 @@ const SPAN_TONE = { off: 'off', ok: 'ok', own_only: 'warn', no_traffic: 'warn', 
 
 function useRows(): { rows: Row[]; loading: boolean } {
   const { t } = useTranslation('core')
-  const admin = useCan('admin')
   const feedsOn = useModuleEnabled('feeds') === true
   const findingsOn = useModuleEnabled('findings') === true
-  const logsOn = useModuleEnabled('logs') === true
+  const admin = useCan('admin')
   const mods = useModules()
   const updates = useUpdates()
   const os = useOsState()
-  const backups = useQuery({ queryKey: ['core', 'backups'], queryFn: () => api.get<BoxBackups>('/core/data/backups'), enabled: admin, retry: false })
+  const status = useBoxStatus()
   const span = useSpanStatus()
   const feeds = useQuery({ queryKey: ['feeds', 'status'], queryFn: () => api.get<FeedHealth>('/feeds/status'), enabled: feedsOn, staleTime: 60_000, retry: false })
-  const coverage = useQuery({ queryKey: ['findings', 'coverage'], queryFn: () => api.get<Coverage>('/findings/coverage'), enabled: findingsOn && admin, staleTime: 60_000, retry: false })
-  const disk = useQuery({ queryKey: ['logs', 'sources'], queryFn: () => api.get<LogsDisk>('/logs/sources'), enabled: logsOn, staleTime: 60_000, retry: false })
   const rows: Row[] = []
 
   // Vedette itself: a withdrawn release, a failed check, a newer release, or up to date
@@ -80,18 +74,16 @@ function useRows(): { rows: Row[]; loading: boolean } {
       detail: [o.os.name, t('system.os.up', { since: fmtAgo(o.os.booted_at) })].join(' · ') })
   }
 
-  // Backups (an administrator reads them): a failed scheduled run, none at all, the newest older than a week, or fine
-  const b = admin ? backups.data : undefined
-  if (b) {
-    const newest = b.backups[0]
-    const [tone, state]: [StateTone, string] = b.scheduled.failure ? ['danger', t('system.backup.failed')]
-      : !newest ? ['warn', t('system.backup.none')]
-        : age(newest.created_at) > 7 * DAY ? ['warn', t('system.backup.old', { ago: fmtAgo(newest.created_at) })]
-          : ['ok', t('system.backup.last', { ago: fmtAgo(newest.created_at) })]
-    rows.push({ id: 'backup', name: t('system.backup.name'), tone, state, to: '/settings/data',
-      detail: b.scheduled.failure ? b.scheduled.failure.reason
-        : newest ? t('system.backup.detail', { count: b.backups.length, size: fmtBytes(newest.size) }) : t('system.backup.noneDetail'),
-      title: newest ? fmtDateTime(newest.created_at) : undefined })
+  // Backups, from the box's status: the newest scheduled run that ended (failed, older than a week, or fine); none when no run ended
+  const st = status.data
+  if (st) {
+    const last = st.scheduled_backup
+    const [tone, state]: [StateTone, string] = !last ? ['warn', t('system.backup.none')]
+      : !last.ok ? ['danger', t('system.backup.failed')]
+        : age(last.last_at) > 7 * DAY ? ['warn', t('system.backup.old', { ago: fmtAgo(last.last_at) })]
+          : ['ok', t('system.backup.last', { ago: fmtAgo(last.last_at) })]
+    rows.push({ id: 'backup', name: t('system.backup.name'), tone, state, to: admin ? '/settings/data' : undefined,
+      detail: last ? undefined : t('system.backup.noneDetail'), title: last ? fmtDateTime(last.last_at) : undefined })
   }
 
   // Threat data: the exploited list's last good pull
@@ -109,13 +101,12 @@ function useRows(): { rows: Row[]; loading: boolean } {
       detail: kev?.error ? kev.error : newest ? t('system.feeds.detail', { ago: fmtAgo(kev?.checked_at ?? newest), count: f.sources.length }) : undefined })
   }
 
-  // Matching (an administrator reads the last pass)
-  const c = findingsOn && admin ? coverage.data : undefined
-  if (c) {
-    const late = age(c.at) > 3 * 3_600_000
-    rows.push({ id: 'match', name: t('system.match.name'), tone: !c.at ? 'warn' : late ? 'warn' : 'ok', to: '/settings/diagnostics',
-      state: !c.at ? t('system.match.never') : t(late ? 'system.match.late' : 'system.match.last', { ago: fmtAgo(c.at) }),
-      detail: c.at ? t('system.match.detail', { devices: fmtNumber(c.devices), lines: fmtNumber(c.lines) }) : undefined })
+  // Matching: the last pass, from the box's status (the findings module off: no row)
+  if (findingsOn && st) {
+    const at = st.match?.last_at
+    const late = age(at) > 3 * 3_600_000
+    rows.push({ id: 'match', name: t('system.match.name'), tone: !at || late ? 'warn' : 'ok', to: admin ? '/settings/diagnostics' : undefined,
+      state: !at ? t('system.match.never') : t(late ? 'system.match.late' : 'system.match.last', { ago: fmtAgo(at) }), title: at ? fmtDateTime(at) : undefined })
   }
 
   // The network sensor (the mirror port)
@@ -125,13 +116,13 @@ function useRows(): { rows: Row[]; loading: boolean } {
       detail: s.verdict === 'off' ? t('system.sensor.offDetail') : [s.interface, s.verdict === 'ok' || s.packets_per_s ? t('system.sensor.pps', { n: fmtNumber(s.packets_per_s) }) : null, s.other_macs ? t('system.sensor.macs', { count: s.other_macs, n: fmtNumber(s.other_macs) }) : null].filter(Boolean).join(' · ') })
   }
 
-  // Disk space of the data directory (the logs module reads it)
-  const d = logsOn ? disk.data : undefined
-  if (d && d.disk_free_bytes !== null && d.disk_total_bytes) {
-    const share = d.disk_free_bytes / d.disk_total_bytes
+  // Disk space of the data directory
+  const d = st?.disk
+  if (d && d.total_bytes) {
+    const share = d.free_bytes / d.total_bytes
     rows.push({ id: 'disk', name: t('system.disk.name'), tone: share < 0.1 ? 'danger' : share < 0.2 ? 'warn' : 'ok',
-      state: t('system.disk.free', { free: fmtBytes(d.disk_free_bytes), total: fmtBytes(d.disk_total_bytes) }),
-      extra: <Meter value={d.disk_total_bytes - d.disk_free_bytes} max={d.disk_total_bytes} className="w-28" /> })
+      state: t('system.disk.free', { free: fmtBytes(d.free_bytes), total: fmtBytes(d.total_bytes) }),
+      extra: <Meter value={d.total_bytes - d.free_bytes} max={d.total_bytes} className="w-28" /> })
   }
 
   // Modules on

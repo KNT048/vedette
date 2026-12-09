@@ -123,7 +123,7 @@ func TestFindingNoticesGolden(t *testing.T) {
 				pub(notify.EventUrgencyRaised, rise(id, 2, 1, at))
 			},
 			title:  "QNAP Photo Station on NAS-01: now active attack (CVE-2026-100)",
-			what:   "Vedette saw an attack on this device in your network." + why,
+			what:   "Vedette saw an attack on this device in your network. Isolate or patch it now." + why,
 			change: "now active attack"},
 		{name: "reopened", layer: 4, event: notify.NoticeReopened, wantIDPrefix: "nt-f-1-reopened-",
 			publish: func(pub func(string, any), id string, _ time.Time) {

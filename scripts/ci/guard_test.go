@@ -213,17 +213,30 @@ func TestTheWorkflowMatchesTheShardsAndTheCache(t *testing.T) {
 		return string(b)
 	}
 	mk, wf := read("Makefile"), read(".github/workflows/ci.yml")
-	m := regexp.MustCompile(`(?m)^SHARDS \?= (\d+)$`).FindStringSubmatch(mk)
-	if m == nil {
-		t.Fatal("Makefile has no SHARDS ?= N")
+	shards := func(v string) string { // "[1, 2, ..., n]" for the Makefile's v ?= n or v = n
+		m := regexp.MustCompile(`(?m)^` + v + ` \??= (\d+)$`).FindStringSubmatch(mk)
+		if m == nil {
+			t.Fatalf("Makefile has no %s = N", v)
+		}
+		n, _ := strconv.Atoi(m[1])
+		var want []string
+		for i := 1; i <= n; i++ {
+			want = append(want, strconv.Itoa(i))
+		}
+		return "[" + strings.Join(want, ", ") + "]"
 	}
-	n, _ := strconv.Atoi(m[1])
-	var want []string
-	for i := 1; i <= n; i++ {
-		want = append(want, strconv.Itoa(i))
+	// The daily run (the schedule, or a manual daily run) has DAILY_SHARDS shards, every other run SHARDS; each job passes the
+	// matrix's own count on, so a shard never splits by another count than its siblings.
+	if !strings.Contains(wf, "shard: ${{ fromJSON((github.event_name == 'schedule' || inputs.daily) && '"+shards("DAILY_SHARDS")+"' || '"+shards("SHARDS")+"') }}") ||
+		!strings.Contains(wf, "of ${{ strategy.job-total }}\n") || !strings.Contains(wf, "SHARDS: ${{ strategy.job-total }}\n") {
+		t.Error("ci.yml's go-test matrix, step name or SHARDS is not shards 1..DAILY_SHARDS (daily) or 1..SHARDS of the Makefile")
 	}
-	if !strings.Contains(wf, "shard: ["+strings.Join(want, ", ")+"]") || !strings.Contains(wf, "of "+m[1]+"\n") {
-		t.Errorf("ci.yml's go-test matrix or step name is not shards 1..%d of the Makefile", n)
+	// The flaky report's limits are the daily go-test job's own: its -timeout and its timeout-minutes.
+	pkgLimit := regexp.MustCompile(`(?m)^DAILY_TEST_TIMEOUT = (\S+)$`).FindStringSubmatch(mk)
+	jobLimit := regexp.MustCompile(`(?m)^DAILY_JOB_TIMEOUT = (\d+)m$`).FindStringSubmatch(mk)
+	if pkgLimit == nil || jobLimit == nil || !strings.Contains(wf, "-shuffle=on -timeout="+pkgLimit[1]+"'") ||
+		!strings.Contains(wf, "timeout-minutes: ${{ (github.event_name == 'schedule' || inputs.daily) && "+jobLimit[1]+" || ") {
+		t.Errorf("DAILY_TEST_TIMEOUT %v and DAILY_JOB_TIMEOUT %v of the Makefile are not the daily go-test job's -timeout and timeout-minutes", pkgLimit, jobLimit)
 	}
 	code := regexp.MustCompile(`(?m)\s+#.*$`).ReplaceAllString(wf, "") // comments out, so prose cannot satisfy or trip a check
 	steps := regexp.MustCompile(`\n {6}- `).Split(code, -1)            // a step of a job starts at "      - "
@@ -332,16 +345,21 @@ func TestTheWorkflowMatchesTheShardsAndTheCache(t *testing.T) {
 	if got := len(regexp.MustCompile(`\b(RACE|SKIPTESTS)\b`).FindAllString(code, -1)); got != 6 ||
 		!strings.Contains(code, "RACE: ${{ (github.event_name == 'schedule' || inputs.daily) && '-race' || '' }}") ||
 		!strings.Contains(code, "SKIPTESTS: ${{ github.event_name != 'schedule' && !inputs.daily && '1' || '' }}") ||
-		!strings.Contains(code, `make test-go-shard SHARD=${{ matrix.shard }} RACE="$RACE" SKIPTESTS="$SKIPTESTS"`) {
+		!strings.Contains(code, `make test-go-shard SHARD=${{ matrix.shard }} SHARDS="$SHARDS" RACE="$RACE" SKIPTESTS="$SKIPTESTS"`) {
 		t.Errorf("go-test must use -race and run the skip list in the daily run only (%d RACE/SKIPTESTS settings)", got)
 	}
-	// Only the schedule files the flaky issue: a manual daily run (any branch) tests the same way but never writes an issue, and no
-	// other job may write issues.
+	// The flaky job reports after every daily run, green or red, but only the schedule files the flaky issue: a manual daily run
+	// (any branch) tests and reports the same way, in its job summary, and never writes an issue; no other job may write issues.
 	flaky := code[strings.Index(code, "\n  flaky:\n")+1:]
 	flaky = flaky[:regexp.MustCompile(`\n  [a-z]`).FindStringIndex(flaky)[0]]
 	if cond := regexp.MustCompile(`(?m)^    if: (.*)$`).FindStringSubmatch(flaky); cond == nil ||
-		!strings.HasPrefix(cond[1], "always() && github.event_name == 'schedule' && ") || strings.Contains(cond[1], "inputs.") {
-		t.Errorf("the flaky job must run only in the schedule: if = %v", cond)
+		cond[1] != "always() && (github.event_name == 'schedule' || inputs.daily) && needs.go-test.result != 'skipped'" {
+		t.Errorf("the flaky job must run after every daily run that tested: if = %v", cond)
+	}
+	ciFlaky := mk[strings.Index(mk, "\nci-flaky:\n")+1:]
+	ciFlaky = ciFlaky[:strings.Index(ciFlaky, "\n\n")]
+	if gate, issue := strings.Index(ciFlaky, `if [ "$$GITHUB_EVENT_NAME" != schedule ]; then cat flaky.md >> "$$GITHUB_STEP_SUMMARY";`), strings.Index(ciFlaky, "gh issue"); gate < 0 || issue < gate {
+		t.Error("make ci-flaky must write the issue in the schedule only, after every other run has left for its job summary")
 	}
 	if n := strings.Count(code, "issues: write"); n != 1 || !strings.Contains(flaky, "issues: write") {
 		t.Errorf("only the flaky job may write issues (%d jobs ask for it)", n)

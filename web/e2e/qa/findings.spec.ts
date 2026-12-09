@@ -79,7 +79,7 @@ async function openCount(page: Page) {
   return Number((await all.innerText()).match(/\d+$/)![0])
 }
 /** The count at the end of a card's name ("Exploited Update Photo Station to 6.0.22 6.0.20 installed Critical NAS-PHOTOS 1"): its findings. */
-const cardCount = async (cards: Locator) => (await cards.all()).reduce(async (sum, c) => (await sum) + Number(((await c.getAttribute('aria-label')) ?? (await c.innerText())).match(/(\d+)\s*$/)![1]), Promise.resolve(0))
+const cardCount = async (cards: Locator) => (await cards.all()).reduce(async (sum, c) => (await sum) + Number(((await c.getAttribute('aria-label')) ?? (await c.innerText())).match(/(\d+)(?: CVEs?)?\s*$/)![1]), Promise.resolve(0))
 
 test.describe('findings: IT operator', () => {
   test.beforeEach(async ({ page }) => { await sample(page); await loginAs(page, 'u-op') })
@@ -87,7 +87,8 @@ test.describe('findings: IT operator', () => {
   test('list: headline matches the rows, status filter, By fix, Closed, an older ?cve= link, open a CVE, Back, reload', async ({ page }) => {
     const errors = collectErrors(page)
     const open = await openCount(page)
-    const fixCards = page.getByRole('region', { name: 'Open findings by fix' }).getByRole('button', { name: / \d+$/ })
+    // the device fixes: a public address is its own External group beside them, counted by the External section and not by these figures
+    const fixCards = page.getByRole('region', { name: 'Open findings by fix' }).getByRole('button', { name: / \d+( CVEs?)?$/ }).filter({ hasNotText: 'External' })
     const deviceRows = page.getByRole('button', { name: /^Show or hide the findings of / })
     // The headline, the All chip and the fix cards tell the same numbers
     const all = page.getByRole('radio', { name: /^All \d+$/ })

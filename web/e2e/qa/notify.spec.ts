@@ -452,9 +452,10 @@ test.describe('notify: look and feel', () => {
     await page.goto('/settings/channels')
     for (const name of ['Edit Email', 'Edit Slack']) {
       await page.getByRole('button', { name }).click()
-      const box = await page.getByRole('dialog').boundingBox()
-      expect(box!.x).toBeGreaterThanOrEqual(0)
-      expect(box!.x + box!.width).toBeLessThanOrEqual(page.viewportSize()!.width + 1)
+      // the sheet slides in from the right: it fits once the slide has ended
+      const edges = async () => { const b = (await page.getByRole('dialog').boundingBox())!; return { left: b.x, right: b.x + b.width } }
+      await expect.poll(async () => (await edges()).right).toBeLessThanOrEqual(page.viewportSize()!.width + 1)
+      expect((await edges()).left).toBeGreaterThanOrEqual(0)
       await noHorizontalScroll(page)
       for (const b of await page.getByRole('dialog').locator('button:not([role=switch]):not([role=combobox]):not([role=checkbox])').all()) { // switches and checkboxes have a larger invisible tap area
         if (!(await b.isVisible())) continue

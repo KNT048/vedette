@@ -67,7 +67,8 @@ test('clean install: empty page with three steps, a Trap IP added with errors un
   await tab(page, /Hits/)
   const row = page.locator('tr:visible, li:visible').filter({ hasText: 'Vedette box (test)' }).first()
   await expect(row.getByText('Test', { exact: true })).toBeVisible()
-  await expect(row.getByRole('cell', { name: /^FILESRV-OLD/ })).toBeVisible()
+  if (isMobile) await expect(row).toContainText('FILESRV-OLD') // a card on a phone: no cells
+  else await expect(row.getByRole('cell', { name: /^FILESRV-OLD/ })).toBeVisible()
   await row.getByRole('link').first().click()
   await expect(page.getByRole('dialog').getByRole('heading', { level: 2 })).toHaveText(/SMB/)
   await expect(page.getByText(/Test hit on the SMB/).first()).toBeVisible()
@@ -105,8 +106,9 @@ test('sample: IP clash, name clash, where Trap IPs live, hit timeline, device pa
   await expectAccessible(page, 'trap IPs')
 
   await tab(page, /Hits/)
-  await expect(page.getByRole('table', { name: 'Trap hits' }).or(page.getByRole('list')).first()).toBeVisible()
-  await page.getByRole('table', { name: 'Trap hits' }).getByRole('link').first().click() // a hit opens beside the list
+  const hits = page.getByRole(isMobile ? 'list' : 'table', { name: 'Trap hits' }) // a list of cards on a phone
+  await expect(hits).toBeVisible()
+  await hits.getByRole('link').first().click() // a hit opens beside the list
   await expect(page.getByRole('table', { name: 'Events around the trap hit' })).toBeVisible()
   await expect(page.getByText('What to do')).toBeVisible()
   await shot(page, 'honeypot', `hit-${isMobile ? 'mobile' : 'desktop'}`)

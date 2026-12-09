@@ -73,6 +73,9 @@ async function enableCred(page: Page) {
 }
 const KEY = '-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaC1rZXktdjEAAAAABG5vbmUAAAAEbm9uZQAAAAAAAAABAAAAMwAAAAtzc2gtZW\nQyNTUxOQAAACBXAMPLEKEYAMPLEKEYAMPLEKEYAMPLEKEYWXYZ\n-----END OPENSSH PRIVATE KEY-----'
 
+/** Every run: a table on desktop, a list of cards on a phone (same name). */
+const runsList = (page: Page) => page.getByRole('table', { name: 'Runs of every engine' }).or(page.getByRole('list', { name: 'Runs of every engine' }))
+
 /** Start a LAN vulnerability check (Nuclei, POST /scans/runs) as its schedule or a KEV rescan would: its history, progress and Stop. */
 async function startChecks(page: Page, targets: string[]) {
   await page.goto('/scans?tab=runs') // the app (and its mock API) is up before the request
@@ -173,7 +176,7 @@ test.describe('scan: IT operator', () => {
     expect(await startChecks(page, ['a-web01', 'a-nas02'])).toBe(201)
     expect(await startChecks(page, ['a-nas02'])).toBe(201) // one scan at a time on the box: the second one is queued, not refused
     await page.goto('/scans?tab=runs')
-    await expect(page.getByRole('table', { name: 'Runs of every engine' }).getByText(/^Queued behind /).first()).toBeVisible()
+    await expect(runsList(page).getByText(/^Queued behind /).first()).toBeVisible()
   })
 
   test('"Stop now": the box stops within 5 seconds, devices not reached are untouched', async ({ page }) => {
@@ -189,7 +192,8 @@ test.describe('scan: IT operator', () => {
     expect(Date.now() - t0, 'stopping must finish in 5 seconds or less').toBeLessThanOrEqual(5000)
     await expect(nuclei.getByText(/, stopped\.$/)).toBeVisible({ timeout: 10_000 }) // the card reads the box every 5 seconds; its Last run line ends with the word stopped
     await page.goto('/scans?tab=runs')
-    await page.getByRole('table', { name: 'Runs of every engine' }).getByRole('row').filter({ has: page.getByText('Stopped', { exact: true }) }).first().getByRole('link').first().click()
+    await runsList(page).getByRole('row').or(runsList(page).getByRole('listitem')).filter({ has: page.getByText('Stopped', { exact: true }) }).first().getByRole('link').first().click()
+    await expect(page).toHaveURL(/\/runs\/run-/) // the list's own cards say "You pressed Stop now" too: wait for the run page first
     await expect(page.getByText(/You pressed Stop now/).first()).toBeVisible()
     await page.reload()
     await expect(page.getByText(/You pressed Stop now/).first()).toBeVisible()
@@ -391,7 +395,7 @@ test.describe('scan: director (viewer)', () => {
     await expect(page.getByRole('button', { name: 'Save settings' })).toHaveCount(0) // the save is an administrator's: the page says so in one line
     await expect(page.getByRole('button', { name: 'Add range' })).toBeDisabled()
     await page.goto('/scans?tab=runs')
-    await expect(page.getByRole('table', { name: 'Runs of every engine' })).toBeVisible()
+    await expect(runsList(page)).toBeVisible()
   })
 })
 

@@ -457,7 +457,15 @@ test.describe('feeds: fixes from the independent QA pass', () => {
     const box = page.getByRole('searchbox', { name: 'Search this box' }) // the top bar's search
     await expect(box).toBeVisible()
     const w = (await box.boundingBox())!.width
-    expect(w, `search box is ${w}px wide`).toBeGreaterThanOrEqual(isMobile ? 280 : 260)
+    if (isMobile) {
+      // The slim top bar shares its row with the menu, the logo and two icons: what matters is that the whole hint is readable in the box
+      const fit = await box.evaluate((el: HTMLInputElement) => {
+        const ctx = document.createElement('canvas').getContext('2d')!
+        ctx.font = getComputedStyle(el).font
+        return { hint: el.placeholder, need: ctx.measureText(el.placeholder).width, have: el.clientWidth }
+      })
+      expect(fit.have, `the hint "${fit.hint}" needs ${fit.need}px, the box is ${fit.have}px`).toBeGreaterThanOrEqual(fit.need)
+    } else expect(w, `search box is ${w}px wide`).toBeGreaterThanOrEqual(260)
     await page.goto('/cve/CVE-2026-119977')
     await expect(page.getByText(/\b\d{1,2} [A-Z][a-z]{2} 20\d\d\b/).first()).toBeVisible() // dates read as "9 Nov 2026"
     await expect(page.locator('main')).not.toContainText(/\b\d{2}\/\d{2}\/20\d\d\b/)

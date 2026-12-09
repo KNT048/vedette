@@ -2,6 +2,9 @@ import { useTranslation } from 'react-i18next'
 import { Circle, CircleAlert, CircleCheck, CircleMinus, CirclePause, CircleSlash2, CircleX, LoaderCircle, type LucideIcon } from 'lucide-react'
 import { fmtDateTime, fmtTime } from '@/lib/format'
 import { cn } from '@/lib/utils'
+import { Chip } from '@/components/common/StatusChip'
+import { TextLink } from '@/components/common/TextLink'
+import { engineHref } from './places'
 import { RunBar, useRunCount } from './RunParts'
 import type { RunStep, StepStatus } from './types'
 
@@ -45,12 +48,17 @@ function When({ s }: { s: RunStep }) {
   return <span className="text-caption tabular-nums text-muted" title={title}>{parts.join(' · ')}</span>
 }
 
+/** Two sentences that say the same (case, spacing and the final full stop aside). */
+const same = (a: string, b: string) => { const n = (x: string) => x.trim().replace(/\.$/, '').replace(/\s+/g, ' ').toLowerCase(); return n(a) === n(b) }
+
 /**
  * The steps of a run in the order they run, each with its state (an icon and its word), when it ran and how long, and its note: while
  * it runs where it is ("finding open ports: 41%"), once it ended what it found, and when it did not run why. `compact` is the same
- * list inside another page (a target's Scans tab).
+ * list inside another page (a target's Scans tab). A step the box gives a cause shows it as a small label and the box's own sentence
+ * (not needed is quiet and never missing; the other five are work that did not run, in the warn tone); `engine` (the run's engine, when
+ * known) lets a step whose scanner was not available link to that scanner.
  */
-export function RunSteps({ steps, compact = false, label }: { steps: RunStep[]; compact?: boolean; label: string }) {
+export function RunSteps({ steps, compact = false, label, engine = null }: { steps: RunStep[]; compact?: boolean; label: string; engine?: string | null }) {
   const { t } = useTranslation('scanning')
   const count = useRunCount()
   return (
@@ -59,6 +67,7 @@ export function RunSteps({ steps, compact = false, label }: { steps: RunStep[]; 
         const l = look[s.status]
         const Icon = l.icon
         const quiet = s.status === 'queued' || s.status === 'skipped'
+        const cause = s.cause
         // a step that counts more than one unit (the ranges of a sweep) shows its count and bar; one that counts itself as one step
         // (an exposure scan's) says where it is in its note instead
         // a step that did not run counts nothing, whatever its numbers say
@@ -70,13 +79,21 @@ export function RunSteps({ steps, compact = false, label }: { steps: RunStep[]; 
               <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
                 <span className={cn('text-sm [overflow-wrap:anywhere]', quiet ? 'text-muted' : 'font-medium text-ink')}>
                   <span className="sr-only">{t(`runs.stepStatus.${s.status}`)}: </span>{s.name}
+                  {cause ? <Chip tone={cause === 'not_needed' ? 'off' : 'warn'} className="ml-2 align-middle">{t(`runs.cause.${cause}`)}</Chip> : null}
                   {counts ? <span className="ml-2 text-caption font-normal tabular-nums text-muted">{count(s)}</span> : null}
                 </span>
                 <When s={s} />
               </div>
               {counts && (s.status === 'running' || s.status === 'waiting') ? <div className="max-w-xl"><RunBar done={s.done} total={s.total} label={t('runs.progressOf', { title: s.name })} /></div> : null}
-              {s.note ? (
-                <p className={cn('text-meta [overflow-wrap:anywhere] first-letter:uppercase', s.status === 'failed' ? 'text-danger' : s.status === 'partial' || s.status === 'stopped' ? 'text-warn' : 'text-muted')}>{s.note}</p>
+              {cause && s.reason ? (
+                <p className={cn('text-meta [overflow-wrap:anywhere]', cause === 'not_needed' ? 'text-muted' : 'text-ink')}>
+                  {s.reason}
+                  {cause === 'engine_unavailable' && engine ? <> <TextLink to={engineHref(engine)}>{t('runs.openEngine')}</TextLink></> : null}
+                </p>
+              ) : null}
+              {/* the note is the detail under the box's reason; a note that only says the reason again is left out */}
+              {s.note && !(cause && s.reason && same(s.note, s.reason)) ? (
+                <p className={cn(cause ? 'text-caption' : 'text-meta', '[overflow-wrap:anywhere] first-letter:uppercase', s.status === 'failed' ? 'text-danger' : s.status === 'partial' || s.status === 'stopped' ? 'text-warn' : 'text-muted')}>{s.note}</p>
               ) : null}
             </div>
           </li>

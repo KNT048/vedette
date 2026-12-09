@@ -51,7 +51,7 @@ function run(id: string, target: { id: string; label: string }, r: Pick<RunRow, 
   return {
     id, module: 'exposure', kind: 'exposure_scan', lane: 'exposure', title: `Scan of ${target.label}`, trigger: 'manual', trigger_note: null, requested_by: 'admin@example.com',
     schedule_id: null, subject: { kind: 'target', id: target.id, label: target.label }, parent_id: null, priority: 0, waiting_for: null, stop_reason: null, error: null,
-    total: r.steps.length, done, steps_not_run: 0, updated_at: r.ended_at ?? at(0), can_stop: false, can_resume: false, summary: '', blocked_by: null,
+    total: r.steps.length, done, steps_not_run: r.steps.filter((x) => x.cause && x.cause !== 'not_needed').length, updated_at: r.ended_at ?? at(0), can_stop: false, can_resume: false, summary: '', blocked_by: null,
     items: [], items_total: 0, log: logOf(r.steps), children: [], ...r,
   }
 }

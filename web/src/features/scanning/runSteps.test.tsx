@@ -3,6 +3,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { getResponse, http, HttpResponse } from 'msw'
+import { handlers } from '@/mocks/handlers'
 import { renderApp } from '@/test/render'
 
 vi.setConfig({ testTimeout: 20_000 })
@@ -40,15 +42,18 @@ describe('the steps of a run', () => {
     expect(within(items[7]!).getAllByText(/Failed/).length).toBeGreaterThan(0)
     expect(within(items[7]!).getByText(/OpenVAS did not finish within 90 minutes/)).toHaveClass('text-danger')
     // a step that did not run is never counted as finished: 7 of the 8 ran, the skipped one says why
-    expect(screen.getByText('7 of 8 steps ran · 1 skipped: Passive web scan (ZAP) did not run: its image is being downloaded · 1 failed · 1 partly done')).toBeInTheDocument()
+    expect(screen.getByText('7 of 8 steps ran · 3 steps did not run · 1 failed · 1 partly done')).toBeInTheDocument()
   })
 
-  it('a run the box ended as done with a step that never ran is not green, and says what did not run and why', async () => {
+  it('a run that ended with a step that never ran is partly done, names that step once and lets the step say why', async () => {
     renderApp('/runs/run-m8')
     const items = await stepsOf('LAN sweep of 192.168.10.0/24, 192.168.20.0/24, 10.20.0.0/22')
-    expect(screen.getByText('2 of 3 steps ran · 1 skipped: Not reached: the scanner was busy with another run until the hour this sweep may run outside the scan window ran out')).toBeInTheDocument()
-    const chip = screen.getAllByText('Done').find((el) => !el.classList.contains('sr-only'))!
-    expect(chip.className).not.toMatch(/text-ok/)
+    // the header names the step; the why is said once, on the step (its cause label and the box's sentence)
+    expect(screen.getByText('2 of 3 steps ran · 1 step did not run: 10.20.0.0/22')).toBeInTheDocument()
+    expect(screen.queryByText(/^Partly done: 1 step did not run/)).toBeNull()
+    expect(screen.getAllByText('Partly done').find((el) => !el.classList.contains('sr-only'))).toBeDefined()
+    expect(within(items[2]!).getByText('Out of time')).toBeInTheDocument()
+    expect(within(items[2]!).getByText('Not finished: the time allowed for the run ran out.')).toBeInTheDocument()
     // the skipped range shows no "1,022 of 1,022": it counted nothing
     expect(within(items[2]!).queryByText(/of 1,022/)).toBeNull()
     expect(within(items[2]!).getAllByText(/Skipped/).length).toBeGreaterThan(0)
@@ -116,5 +121,18 @@ describe('a target\'s Scans tab', () => {
     await userEvent.click(within(steps).getByText('Steps (8)'))
     expect(steps).toHaveAttribute('open')
     expect(within(steps).getAllByRole('listitem').length).toBeGreaterThan(1)
+  })
+})
+
+describe('a step\'s reason and note', () => {
+  it('a note that only repeats the box\'s reason is shown once', async () => {
+    const { server } = await import('@/test/server')
+    server.use(http.get('*/api/v1/runs/run-m8', async ({ request }) => {
+      const r = await (await getResponse(handlers, request.clone()))!.json()
+      const steps = r.steps.map((s: { seq: number }) => s.seq === 3 ? { ...s, cause: 'not_reached', reason: 'Not reached: the run ended before this step.', note: 'Not reached: the run ended before this step.' } : s)
+      return HttpResponse.json({ ...r, steps })
+    }))
+    renderApp('/runs/run-m8')
+    expect(await screen.findAllByText('Not reached: the run ended before this step.', undefined, { timeout: 4000 })).toHaveLength(1)
   })
 })

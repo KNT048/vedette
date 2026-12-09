@@ -53,6 +53,13 @@ describe('Settings → Privacy flows match PRIVACY.md', () => {
     }
     for (const to of [plain(rows.get(9)![3]!), flows['9']!.to]) expect(to).toContain('for a domain, every public address its names resolve to, including a hosting provider, CDN or proxy in front of them')
   })
+  it('flow 9: the WordPress reads of a scan, the same words in both', () => {
+    const sentence = 'the box also reads the version of WordPress and of the WordPress plugins and themes that are on an exploited-vulnerability list: GET requests only'
+    for (const text of [plain(rows.get(9)![2]!), flows['9']!.what]) {
+      expect(text).toContain(sentence)
+      expect(text).toContain('one at a time and at most one every two seconds (one every four at the gentle speed), at most 70 a site and 3 sites a scan')
+    }
+  })
   it('flow 9: the check of the ports the box\'s own network answers reaches no one, the same words in both (exposure INV-44)', () => {
     const sentence = 'to 192.0.2.1, 198.51.100.1 and 203.0.113.1, documentation addresses (RFC 5737) that are never routed on the Internet, so the packets reach no one'
     for (const text of [plain(rows.get(9)![2]!), flows['9']!.what]) expect(text).toContain(sentence)

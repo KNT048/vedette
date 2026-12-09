@@ -48,6 +48,9 @@ function When({ s }: { s: RunStep }) {
   return <span className="text-caption tabular-nums text-muted" title={title}>{parts.join(' · ')}</span>
 }
 
+/** Two sentences that say the same (case, spacing and the final full stop aside). */
+const same = (a: string, b: string) => { const n = (x: string) => x.trim().replace(/\.$/, '').replace(/\s+/g, ' ').toLowerCase(); return n(a) === n(b) }
+
 /**
  * The steps of a run in the order they run, each with its state (an icon and its word), when it ran and how long, and its note: while
  * it runs where it is ("finding open ports: 41%"), once it ended what it found, and when it did not run why. `compact` is the same
@@ -88,7 +91,8 @@ export function RunSteps({ steps, compact = false, label, engine = null }: { ste
                   {cause === 'engine_unavailable' && engine ? <> <TextLink to={engineHref(engine)}>{t('runs.openEngine')}</TextLink></> : null}
                 </p>
               ) : null}
-              {s.note ? (
+              {/* the note is the detail under the box's reason; a note that only says the reason again is left out */}
+              {s.note && !(cause && s.reason && same(s.note, s.reason)) ? (
                 <p className={cn(cause ? 'text-caption' : 'text-meta', '[overflow-wrap:anywhere] first-letter:uppercase', s.status === 'failed' ? 'text-danger' : s.status === 'partial' || s.status === 'stopped' ? 'text-warn' : 'text-muted')}>{s.note}</p>
               ) : null}
             </div>

@@ -3,6 +3,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { getResponse, http, HttpResponse } from 'msw'
+import { handlers } from '@/mocks/handlers'
 import { renderApp } from '@/test/render'
 
 vi.setConfig({ testTimeout: 20_000 })
@@ -119,5 +121,18 @@ describe('a target\'s Scans tab', () => {
     await userEvent.click(within(steps).getByText('Steps (8)'))
     expect(steps).toHaveAttribute('open')
     expect(within(steps).getAllByRole('listitem').length).toBeGreaterThan(1)
+  })
+})
+
+describe('a step\'s reason and note', () => {
+  it('a note that only repeats the box\'s reason is shown once', async () => {
+    const { server } = await import('@/test/server')
+    server.use(http.get('*/api/v1/runs/run-m8', async ({ request }) => {
+      const r = await (await getResponse(handlers, request.clone()))!.json()
+      const steps = r.steps.map((s: { seq: number }) => s.seq === 3 ? { ...s, cause: 'not_reached', reason: 'Not reached: the run ended before this step.', note: 'Not reached: the run ended before this step.' } : s)
+      return HttpResponse.json({ ...r, steps })
+    }))
+    renderApp('/runs/run-m8')
+    expect(await screen.findAllByText('Not reached: the run ended before this step.', undefined, { timeout: 4000 })).toHaveLength(1)
   })
 })

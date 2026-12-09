@@ -4,7 +4,7 @@
 import { http, HttpResponse } from 'msw'
 import type { z } from 'zod'
 import { API, audit, body, CIDR_RE, currentUser, fail, guard, IPV4_RE } from '@/mocks/http'
-import { collection, newId, nowIso } from '@/mocks/db'
+import { collection, dataMode, newId, nowIso } from '@/mocks/db'
 import { assetsStore, installStore, isOn, modulesStore } from '@/mocks/stores'
 import type { ModuleId } from '@/lib/modules'
 import { mockDeviceProgress } from '@/lib/progress'
@@ -439,6 +439,11 @@ function engineRuns(): RunRow[] {
  */
 export function enginesMock(): EngineRow[] {
   const at = (min: number) => new Date(Date.now() + min * 60_000).toISOString()
+  // a clean install has run nothing: every lane is free (no invented runs, requesters or counts)
+  if (dataMode() === 'clean') {
+    const free = { waiting: { people: 0, scheduled: 0, background: 0, next: null }, background_eta_at: null }
+    return [{ id: 'nmap', places: [{ kept_for: null, run: null }, { kept_for: 'people', run: null }], ...free }, { id: 'nuclei', places: [{ kept_for: null, run: null }], ...free }]
+  }
   return [
     { id: 'nmap',
       places: [

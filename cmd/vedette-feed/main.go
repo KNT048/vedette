@@ -47,7 +47,7 @@ func main() {
 	}
 }
 
-var errUsage = errors.New("usage: vedette-feed aggregate --submissions DIR [--maintainer DIR] --out FILE --summary FILE")
+var errUsage = errors.New("usage: vedette-feed aggregate --submissions DIR [--maintainer DIR] --out FILE --summary FILE [--report FILE]")
 
 func newAggregator() *aggregator {
 	return &aggregator{read: evidence.NewReader(), cnas: fetchCNAs, now: time.Now, hostGap: time.Second, recordGap: 250 * time.Millisecond, workers: 4}
@@ -63,6 +63,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, a *aggreg
 	out := fs.String("out", "", "the feed file to read and update (feed/research.json)")
 	summary := fs.String("summary", "", "where to write the Markdown summary for the reviewer")
 	maintainer := fs.String("maintainer", "", "the directory of the maintainer's withdrawal files (the submissions branch's maintainer/)")
+	reportPath := fs.String("report", "", "where to write the run's report as JSON for a release tool (optional)")
 	maxTime := fs.Duration("max-time", 40*time.Minute, "time for every fetch of the run; pages not read by then are tried on the next run")
 	if err := fs.Parse(args[1:]); err != nil {
 		return errUsage
@@ -82,6 +83,15 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, a *aggreg
 	}
 	if err := writeFile(*summary, []byte(summaryMarkdown(rep))); err != nil {
 		return err
+	}
+	if *reportPath != "" {
+		data, err := reportJSON(rep)
+		if err != nil {
+			return err
+		}
+		if err := writeFile(*reportPath, data); err != nil {
+			return err
+		}
 	}
 	_, _ = fmt.Fprintf(stdout, "vedette-feed: %d files, %d valid claims, %d rejected; %d new, %d changed, %d withdrawn, %d held, %d conflicts; version %s\n",
 		rep.subs.files, len(rep.subs.claims), len(rep.subs.rejected), len(rep.added), len(rep.updated), len(rep.withdrawn), len(rep.held), len(rep.conflicts),

@@ -31,15 +31,19 @@ describe('home while the box counts newer findings', () => {
   it('shows the kept counts at once with their time, drops the line once the new counts arrive, then stops asking', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     try {
+      // The box answers with its kept counts until the new ones are ready. Home, the menu and the status button all read the
+      // overview, so which call comes first is not fixed: the answer depends on the box's state, not on the order of the calls.
       let calls = 0
+      let counted = false
       server.use(http.get('*/api/v1/findings/overview', async ({ request }) => {
         calls++
         const kept = await getResponse(handlers, request.clone()).then((r) => r!.json() as Promise<Overview>) // the sample box's answer
-        return HttpResponse.json({ ...kept, stale: calls === 1, generated_at: calls === 1 ? '2026-11-30T03:00:00.000Z' : kept.generated_at })
+        return HttpResponse.json({ ...kept, stale: !counted, generated_at: counted ? kept.generated_at : '2026-11-30T03:00:00.000Z' })
       }))
       renderApp('/')
       expect(await screen.findByText(/^Counts from .+; newer counts are on the way$/)).toBeInTheDocument()
       expect(screen.getByRole('region', { name: 'Your posture' })).toBeInTheDocument() // the counts show meanwhile
+      counted = true // the new counts are ready
       await vi.advanceTimersByTimeAsync(3_000)
       await waitFor(() => expect(screen.queryByText(/newer counts are on the way/)).toBeNull())
       const asked = calls

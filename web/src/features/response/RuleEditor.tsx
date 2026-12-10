@@ -12,11 +12,12 @@ import { Field, Input, Select } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { useModuleAvailable } from '@/lib/modules'
 import { useCan } from '@/lib/session'
-import { errText, useCatalog, useSaveRule, useSimulate, useTriggers } from './api'
+import { useCatalog, useSaveRule, useSimulate, useTriggers } from './api'
 import { ActionDialog } from './CatalogEditor'
 import { ChangeView, RiskChip } from './parts'
 import { condProblem, logSignature, PARAM_CHECK, refsIn, TEXT_RE, type ParamType } from './logic'
 import type { Catalog, CatalogAction, Condition, Op, Rule, RuleAction, RuleInput, Simulation, TriggerInfo } from './types'
+import { errorText } from '@/lib/errorText'
 
 const OPS: Op[] = ['eq', 'in', 'in_cidr', 'gte', 'lte', 'device_type', 'count_window', 'first_time']
 const KINDS = ['firewall', 'router', 'switch', 'ap', 'nas', 'server', 'pc', 'printer', 'camera', 'nvr', 'iot', 'web', 'unknown']
@@ -168,7 +169,7 @@ export function RuleDialog({ rule, onClose }: { rule: Rule | null; onClose: () =
   const focusLater = (id: string) => setTimeout(() => { const el = document.getElementById(id); el?.focus(); el?.scrollIntoView?.({ block: 'center' }) })
   /** A refusal of the box goes under the field it names, otherwise in the box above the buttons; either way it is scrolled to. */
   const refused = (er: unknown) => {
-    const msg = errText(er)
+    const msg = errorText(er)
     const named = /^Action "(.+?)":/.exec(msg)?.[1]
     const idx = named ? r.actions.findIndex((a) => cat.items.find((x) => x.id === a.action_id)?.name === named) : -1
     const id = msg.startsWith('Name:') ? 'rule-name' : msg.startsWith('Maximum actions per hour') ? 'rule-hour' : msg.startsWith('Schedule:') ? 'rule-sched' : idx >= 0 ? `ra-${idx}` : null

@@ -4,7 +4,7 @@ import { X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/utils'
 import { InfoTip } from '@/components/common/InfoTip'
-import { ApiError } from '@/lib/api'
+import { errorText } from '@/lib/errorText'
 
 export const Dialog = DialogPrimitive.Root
 export const DialogTrigger = DialogPrimitive.Trigger
@@ -60,24 +60,33 @@ export function DialogContent({ className, children, title, description, info, w
 /** What `DialogFooter` reads of a mutation (a `useMutation` result fits as it is). `error` may also be a sentence the dialog wrote. */
 export type DialogFailure = { error: unknown; submittedAt: number }
 
+/** What came of the dialog's action, said where the person chose it: `ok` it did what was asked, `warn` part of it or nothing
+ *  changed (and why), `danger` it did not happen. */
+export type DialogResult = { text: ReactNode; tone: 'ok' | 'warn' | 'danger' }
+
 /**
  * The dialog's buttons, right-aligned, primary last. `error`: the mutation(s) the dialog's action runs. When one fails, its message
  * shows in the dialog above the buttons (role="alert"), and the dialog stays open, so the person sees what went wrong beside what they
  * chose and can try again or cancel (docs/UI.md §8). Only a failure submitted while this dialog was open shows: an error left on a
  * shared mutation from an earlier opening does not come back. Guard: src/test/dialogErrorGuard.test.ts.
+ * `result`: what the action did, when the dialog stays open to say it (a part done, nothing changed and why); it shows in the same
+ * place, read out as it appears, and gives way to a newer failure.
  */
-export function DialogFooter({ className, error, children, ...props }: ComponentProps<'div'> & { error?: DialogFailure | readonly DialogFailure[] }) {
-  const { t } = useTranslation()
+export function DialogFooter({ className, error, result, children, ...props }: ComponentProps<'div'> & { error?: DialogFailure | readonly DialogFailure[]; result?: DialogResult | null }) {
   const [openedAt] = useState(() => Date.now()) // the content mounts on each opening
   const failed = ([] as DialogFailure[]).concat(error ?? []).filter((m) => m.error && m.submittedAt >= openedAt)
     .sort((a, b) => b.submittedAt - a.submittedAt)[0]
-  // The server's own words (an ApiError), or a sentence the dialog wrote itself (a string). Any other error (the network dropped while
-  // the box restarted, a bug) would show a browser's or a program's words, so it gets the plain sentence instead.
-  const message = !failed ? null : typeof failed.error === 'string' ? failed.error
-    : failed.error instanceof ApiError && failed.error.message ? failed.error.message : t('error.unknown')
+  // The server's own words (an ApiError), a sentence the dialog wrote itself (a string), or the plain sentence errorText gives a
+  // network loss (the box restarting) or a program error, never a browser's or a program's words.
+  const message = !failed ? null : typeof failed.error === 'string' ? failed.error : errorText(failed.error)
+  const shown = message ? null : result
   return (
     <div className={cn('flex flex-wrap justify-end gap-2 pt-1', className)} {...props}>
       {message ? <p role="alert" className="basis-full text-meta text-danger">{message}</p> : null}
+      {shown ? (
+        <p role={shown.tone === 'danger' ? 'alert' : 'status'} data-testid="dialog-result" data-tone={shown.tone}
+          className={cn('basis-full text-sm', shown.tone === 'ok' ? 'text-ok' : shown.tone === 'warn' ? 'text-warn' : 'text-danger')}>{shown.text}</p>
+      ) : null}
       {children}
     </div>
   )

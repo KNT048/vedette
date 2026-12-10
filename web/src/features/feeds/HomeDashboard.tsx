@@ -19,7 +19,7 @@ import { TextLink } from '@/components/common/TextLink'
 import { UrgencyMarker, severityRank } from '@/components/common/status'
 import { Button } from '@/components/ui/button'
 import { dayOf as orgDay, fmtDate, fmtDateTime, fmtDayMonth, fmtNumber } from '@/lib/format'
-import { api, ApiError } from '@/lib/api'
+import { api } from '@/lib/api'
 import { useModuleEnabled } from '@/lib/modules'
 import { useCan, useMe } from '@/lib/session'
 import { cn } from '@/lib/utils'
@@ -35,6 +35,7 @@ import { homeOrder, type HomeItem, type PublicItem } from './homeLead'
 import { ExternalTag, issueLink, useHowFound, useIssueAction, whereOf } from '@/features/exposure/exploited'
 import { DataReadinessCard, useStillLoading } from './DataReadiness'
 import { whenOf } from './when'
+import { errorText } from '@/lib/errorText'
 
 // The add-device dialog is inventory's; Home loads it only when the button is pressed, so the Home chunk does not carry it.
 const AddDialog = lazy(() => import('@/features/inventory/AddDialog').then((m) => ({ default: m.AddDialog })))
@@ -385,7 +386,7 @@ function useSteps(s: Overview, onAdd: () => void, onRange: () => void): Step[] |
   const scan = useMutation({
     mutationFn: () => api.post<z.infer<typeof RunningJob>>('/scanning/engines/nmap-discovery/run', {}),
     onSuccess: () => { toast.success(t('start.devices.scanStarted')); void qc.invalidateQueries({ queryKey: SCANNING_KEY }) },
-    onError: (e) => toast.error(e instanceof ApiError ? e.message : String(e)),
+    onError: (e) => toast.error(errorText(e)),
   })
   if (!me) return null
   const needRole = op ? undefined : t('common:needRole', { role: t('common:role.operator') })

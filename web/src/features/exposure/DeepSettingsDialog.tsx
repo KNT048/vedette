@@ -16,10 +16,10 @@ import { useGreenbone, useSaveDeepSettings } from './api'
 import { MAX_SKIP_PATHS, MAX_SKIP_PORTS } from './contract'
 import { GROUPS, type Group } from './node'
 import type { DeepSettings, DeepSettingsBody, TargetNode } from './types'
+import { errorText } from '@/lib/errorText'
 
 const PATH_CHARS = /^[A-Za-z0-9._~%!&',;=:@/-]+$/
 const MAX_PATH = 200
-const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e))
 const link = 'link'
 
 const body = (s: DeepSettings): DeepSettingsBody => ({ dos: s.dos, logins: s.logins, web_active: s.web_active, data_change: s.data_change, openvas: s.openvas, speed: s.speed, skip_ports: s.skip_ports, skip_paths: s.skip_paths, report_email: s.report_email })
@@ -133,7 +133,7 @@ export function DeepSettingsDialog({ node, open, onOpenChange }: { node: TargetN
     setForm(withPaths)
     save.mutate(withPaths, {
       onSuccess: () => { toast.success(t('deepSettings.toast', { value: node.value })); onOpenChange(false) },
-      onError: (er) => setError({ message: errMsg(er), code: (er as { code?: string }).code }),
+      onError: (er) => setError({ message: errorText(er), code: (er as { code?: string }).code }),
     })
   }
   const stored = node.deep_settings

@@ -15,6 +15,7 @@ import { useHooks, useRemoveHook, useSaveHook, useTestHook, useToggleBuiltinHook
 import { ActionError } from '../parts'
 import type { CustomHook, HookAction, HookInput, HookTestResult, HookWhen } from '../types'
 import { ConfirmDelete, List, SubHead, Toggle } from './shared'
+import { errorText } from '@/lib/errorText'
 
 const WHENS: HookWhen[] = ['before_ai', 'after_ai', 'before_tool']
 const ACTIONS: HookAction[] = ['block', 'mask', 'approve']
@@ -29,7 +30,7 @@ export default function HooksTab() {
   const remove = useRemoveHook()
   const [edit, setEdit] = useState<CustomHook | 'new' | null>(null)
   const [del, setDel] = useState<CustomHook | null>(null)
-  const fail = (e: unknown) => toast.error(e instanceof Error ? e.message : String(e))
+  const fail = (e: unknown) => toast.error(errorText(e))
   const [trying, setTrying] = useState(false)
   return (
     <SettingsGroup id="ai-hooks" title={t('harness.tabs.hooks')} description={t('harness.hooks.body')} info={t('harness.hooks.customInfo')}>

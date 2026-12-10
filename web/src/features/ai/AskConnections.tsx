@@ -6,6 +6,7 @@ import { Switch } from '@/components/ui/switch'
 import { useCan } from '@/lib/session'
 import { useAskConnections, useSetAskConnection } from './api'
 import { ActionError } from './parts'
+import { errorText } from '@/lib/errorText'
 
 /** S-AI-5: a read tool of a connection gets the arguments the AI writes, and the AI reads text it did not write (device names, logs,
  *  pages). A connection inside the network is always usable in Ask; one outside it only after an administrator allows it here. Drawn
@@ -30,7 +31,8 @@ export function AskConnectionsSection() {
       {v.items.map((c) => (
         <div key={c.id} className="flex items-start gap-3">
           <Switch id={`ask-conn-${c.id}`} checked={c.allowed} pending={set.isPending && set.variables?.id === c.id} failed={set.isError && set.variables?.id === c.id} className="mt-0.5"
-            onCheckedChange={(allowed) => set.mutate({ id: c.id, allowed }, { onSuccess: () => toast.success(t('settings.saved')), onError: (e) => toast.error(e instanceof Error ? e.message : String(e)) })} />
+            saved={() => t('settings.saved')}
+            onCheckedChange={(allowed) => set.mutate({ id: c.id, allowed }, { onError: (e) => toast.error(errorText(e)) })} />
           <div className="grid gap-0.5">
             <label htmlFor={`ask-conn-${c.id}`} className="text-sm font-medium">{t('settings.askConn.switch', { name: c.name })}</label>
             <p className="text-meta text-muted break-all">{c.address}</p>

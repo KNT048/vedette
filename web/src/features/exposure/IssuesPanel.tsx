@@ -22,8 +22,8 @@ import { useHandleIssues, useReopenIssues, useRows } from './api'
 import { Seen } from './NodeParts'
 import { serviceText } from './services'
 import type { Issue, IssueState, Resolution, Service, TargetNode } from './types'
+import { errorText } from '@/lib/errorText'
 
-const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e))
 const VIEWS: IssueState[] = ['open', 'handled', 'gone']
 /** A note is required for these: the next person must understand why the issue is not fixed. */
 const NOTE_REQUIRED: readonly Resolution[] = ['accepted', 'not_relevant', 'false_positive']
@@ -99,7 +99,7 @@ function IssuesTable({ node, issues, services }: { node: TargetNode; issues: Iss
   const doReopen = (ids: string[], inDialog = false) => reopen.mutate(ids, {
     onSuccess: (r) => { toast.success(t('issues.reopened', { count: r.reopened }) + (r.skipped ? ` ${t('issues.skippedReopen', { count: r.skipped })}` : '')); setSelected(new Set()); setDetail(null) },
     // dialog-toast: the row and selection buttons; the issue dialog shows a refusal in its footer and stays open
-    onError: (e) => { if (!inDialog) toast.error(errMsg(e)) },
+    onError: (e) => { if (!inDialog) toast.error(errorText(e)) },
   })
   const columns: ColumnDef<Issue>[] = [
     ...(selectable ? [{ id: 'select', enableSorting: false, header: () => (
@@ -172,7 +172,7 @@ function IssueDialog({ issue: i, where, onClose, onHandle, onReopen, reopening, 
     <Drawer open={i !== null} onOpenChange={(o) => { if (!o) onClose() }} title={i?.title ?? ''} label={i?.title}
       meta={i ? <><SeverityBadge severity={i.severity} /><span className="text-meta text-muted [overflow-wrap:anywhere]">{t(`engine.${i.engine}`)} · {where}</span>{i.state !== 'open' ? <IssueStatus i={i} /> : null}</> : null}
       footer={i && i.state !== 'gone' ? <>
-        {failed ? <p role="alert" className="mr-auto text-meta text-danger">{errMsg(failed)}</p> : null}
+        {failed ? <p role="alert" className="mr-auto text-meta text-danger">{errorText(failed)}</p> : null}
         {i.state === 'open' ? <Button variant="primary" disabled={!operator} title={needOperator} onClick={() => onHandle(i)}>{t('issues.mark')}</Button> : null}
         {i.state === 'handled' ? <Button variant="primary" disabled={!operator} title={needOperator} busy={reopening} busyLabel={t('issues.reopening')} onClick={() => onReopen(i)}>{t('issues.reopen')}</Button> : null}
       </> : undefined}>
@@ -224,7 +224,7 @@ function HandleDialog({ ids, subject, onClose, opener }: { ids: string[]; subjec
       onSuccess: (r) => { toast.success(t('handle.done', { count: r.handled }) + (r.skipped ? ` ${t('handle.skipped', { count: r.skipped })}` : '')); onClose() },
       onError: (e) => {
         const code = (e as { code?: string }).code
-        if (code === 'bad_until') setUntilError(errMsg(e)); else setError(errMsg(e))
+        if (code === 'bad_until') setUntilError(errorText(e)); else setError(errorText(e))
       },
     })
   }

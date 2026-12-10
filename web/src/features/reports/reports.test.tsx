@@ -227,6 +227,22 @@ describe('reports: the security report (S-REP-1)', () => {
     expect(within(table).getByText(/^Sent by /)).toBeInTheDocument()
   })
 
+  it('Send now that the mail server refused: the dialog stays open on the reason, never "Report sent"', async () => {
+    server.use(http.post('*/api/v1/reports/send', () => HttpResponse.json({ id: 'rh-x', definition_id: 'r1', title: 'Security report', sent_at: '2026-12-10T03:00:00Z',
+      period: { from: '2026-12-01T00:00:00Z', to: '2026-12-08T00:00:00Z' }, trigger: 'manual', recipients: ['director@acme.example'], status: 'failed',
+      error: 'The mail server refused the sign-in (535 authentication failed).', sent_by: 'admin@acme.example' })))
+    renderApp('/reports')
+    const btn = await screen.findByRole('button', { name: 'Send now' })
+    await enabled(btn)
+    await userEvent.click(btn)
+    const dlg = await screen.findByRole('dialog', { name: 'Send the report now?' })
+    const sentBefore = screen.queryAllByText('Report sent. It is kept in History.').length // a toast of an earlier test may linger
+    await userEvent.click(within(dlg).getByRole('button', { name: 'Send' }))
+    expect(await within(dlg).findByRole('alert')).toHaveTextContent('Not sent: The mail server refused the sign-in (535 authentication failed). The attempt is kept in History.')
+    await waitFor(() => expect(within(dlg).getByRole('button', { name: 'Send again' })).toHaveFocus())
+    expect(screen.queryAllByText('Report sent. It is kept in History.')).toHaveLength(sentBefore)
+  })
+
   it('no recipients: no Send now, one line says where to add them', async () => {
     await define((d) => ({ ...d, recipients: [] }))
     renderApp('/reports')

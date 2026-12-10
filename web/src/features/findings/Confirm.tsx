@@ -7,8 +7,8 @@ import { Dialog, DialogContent, DialogFooter } from '@/components/ui/dialog'
 import { Field, Textarea } from '@/components/ui/input'
 import { useCan } from '@/lib/session'
 import { useUnverify, useVerify } from './api'
-import { errMsg } from './errors'
 import type { FindingRow } from './types'
+import { errorText } from '@/lib/errorText'
 
 type Target = Pick<FindingRow, 'id' | 'cve' | 'status' | 'basis'>
 
@@ -30,7 +30,7 @@ export function ConfirmDialog({ f, onClose, opener }: { f: Target; onClose: () =
   function submit() {
     if (note.trim().length < 3) { setError(t('confirm.noteRequired')); return }
     setError(undefined)
-    confirm.mutate({ id: f.id, note: note.trim() }, { onSuccess: () => { toast.success(t('confirm.done')); onClose() }, onError: (e) => setError(errMsg(e)) })
+    confirm.mutate({ id: f.id, note: note.trim() }, { onSuccess: () => { toast.success(t('confirm.done')); onClose() }, onError: (e) => setError(errorText(e)) })
   }
   return (
     <Dialog open onOpenChange={(v) => { if (!v) onClose() }}>
@@ -56,7 +56,7 @@ export function UndoButton({ f, size }: { f: Target; size?: 'sm' }) {
   return (
     <Button size={size} disabled={!can} title={can ? undefined : t('common:needRole', { role: t('common:role.admin') })} busy={undo.isPending} busyLabel={t('confirm.undoing')}
       aria-label={size ? t('confirm.undoFor', { cve: f.cve }) : undefined}
-      onClick={() => undo.mutate({ id: f.id }, { onSuccess: () => toast.success(t('confirm.undone')), onError: (e) => toast.error(errMsg(e)) })}>{t('confirm.undo')}</Button>
+      onClick={() => undo.mutate({ id: f.id }, { onSuccess: () => toast.success(t('confirm.undone')), onError: (e) => toast.error(errorText(e)) })}>{t('confirm.undo')}</Button>
   )
 }
 

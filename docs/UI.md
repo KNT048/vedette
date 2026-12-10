@@ -299,8 +299,17 @@ tabs: [tabs](https://m3.material.io/components/tabs/guidelines)). At most 6 tabs
   ([Primer Dialog](https://primer.style/product/components/dialog/)). Destructive confirms name object and verb, never "Are you sure?".
   When the dialog's action fails, the dialog stays open and says why above its buttons (`DialogFooter error={mutation}`,
   `role="alert"`; only a failure from this opening shows), not only in a toast that vanishes with the dialog. It shows the
-  server's message, or a plain "Something went wrong" for a network or program error. It closes on success.
-  Guard: `web/src/test/dialogErrorGuard.test.ts`.
+  server's message, "The box did not answer…" when the request never reached the box, a sentence with the code for a status
+  without a body, or a plain "Something went wrong" for a program error (all from `errorText`, `web/src/lib/errorText.ts`, the
+  one way any failure becomes words). It closes on success, saying in a toast what the server answered; when the result needs
+  reading where it was chosen (part of it done, nothing changed and why) the dialog stays open on it (`DialogFooter result=`)
+  with Done. Guard: `web/src/test/dialogErrorGuard.test.ts`.
+- **Action result**: every action ends with what came of it, written from the server's answer: the result, "nothing changed,
+  because …", or "Not saved: …". Never a sentence written before the answer that promises a later check ("Vedette checks it
+  again", "updates in a moment"). A switch that saves at once announces the change (`saved`) only once a read shows the new state;
+  when the reads that follow the save end without it, it says "Not saved"; when no read showed it in time, "Saved; the box has not
+  shown it yet". It never goes back silently. A confirmation dialog that ends the action says it instead (`saved` returns null).
+  An app-written failure is a `UserError`; any other Error's message never shows. Guard: `web/src/test/outcomeGuard.test.ts`.
 
 ## 9. Guidance behind ⓘ (`InfoTip` exists, #824)
 

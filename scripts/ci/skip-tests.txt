@@ -24,7 +24,6 @@ slow	TestUpdateCoreSwitchRetriesWithANewSnapshot	modules/core	slow: 5 s wall tim
 slow	TestUpdatePullIsResentWithTheStoredRelease	modules/core	slow: 5 s wall time; daily run	2026-11-12
 slow	TestUpdateRunThatTheHostKeepsRefusingMeetsTheSixHourRule	modules/core	slow: 10 s wall time (two runs: before and after core's switch); daily run	2026-11-12
 slow	TestWazuh_AuthForbiddenUnreachable	modules/agent-intake	slow: 5 s wall time; daily run	2026-11-12
-slow	TestContract_INV2_OnlyTheServiceWritesInvTables	modules/inventory	slow: 5 s wall time; daily run	2026-11-12
 slow	TestContract_Backup_RetentionKeepsTheBackupARollbackNeedsAfterThreeOSInstalls	modules/host	slow: 5 s wall time; daily run	2026-11-12
 slow	TestContract_Update_ARunWhosePutBackIsUnrecoverableMarksItAtOnceAndAuditsOnce	modules/host	slow: 4.4 s wall time; daily run	2026-11-12
 slow	TestReview_M2_RunsViewSaysEngineBusyAfterStop	modules/scan	slow: 4 s wall time; daily run	2026-11-12

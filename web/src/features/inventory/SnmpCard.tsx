@@ -21,12 +21,12 @@ import { useForecast } from '@/features/scanning/api'
 import { ForecastLine, isRefused } from '@/features/scanning/ForecastLine'
 import { ScopeButton } from '@/features/scanning/Fixes'
 import { useDeviceAction, useDeviceSnmp, useDeviceSnmpActions, useDeviceSources, useDismissSnmpNotices, useSnmp } from './api'
-import { errMsg } from './kinds'
 import { osOf } from './InstallAgent'
 import { nameOf } from './nameOf'
 import type { DeviceDetail, DeviceSnmp, DeviceSnmpInput, SnmpAuth, SnmpDeviceRow, SnmpPriv, SnmpState, SnmpVersion } from './types'
 import { IPV4_RE_UI, isPrivateCidr, LOCAL_RANGE_NAMES } from './validate'
 import { RowTitle } from '@/components/common/ListParts'
+import { errorText } from '@/lib/errorText'
 
 /** The SNMP port (RFC 3417): reads go there unless the device answers on another. */
 const SNMP_PORT = 161
@@ -82,7 +82,7 @@ export function useSnmpSource(d: DeviceDetail, enabled: boolean) {
         else if (DEVICE_OUTCOME.has(r.reason)) toast.error(t('deviceSnmp.check.noAnswer', { name }))
         else setChecked({ message: r.message })
       },
-      onError: (e) => setChecked({ message: errMsg(e) }),
+      onError: (e) => setChecked({ message: errorText(e) }),
     })
   }
   // the routes answer 404 module_off while active discovery is off (the module list may lag a moment): no SNMP row content then
@@ -244,11 +244,11 @@ function Blocked({ d, s, onEdit }: { d: DeviceDetail; s: DeviceSnmp; onEdit: () 
   const fix = reason === 'moved' || reason === 'secret_lost' ? <Button size="sm" onClick={onEdit}>{t(`deviceSnmp.blocked.fix.${reason}`)}</Button>
     : reason === 'snmp_off' || reason === 'declared_by_hand' || reason === 'out_of_scope' ? (
       <Button size="sm" busy={sources.isPending} busyLabel={t('common:busy.turningOn')}
-        onClick={() => sources.mutate({ snmp: 'on' }, { onSuccess: () => toast.success(t('sources.saved.snmp.on', { name })), onError: (e) => toast.error(errMsg(e)) })}>{t('deviceSnmp.blocked.fix.turnOn')}</Button>
+        onClick={() => sources.mutate({ snmp: 'on' }, { onSuccess: () => toast.success(t('sources.saved.snmp.on', { name })), onError: (e) => toast.error(errorText(e)) })}>{t('deviceSnmp.blocked.fix.turnOn')}</Button>
     )
     : reason === 'not_approved' ? (
       <Button size="sm" busy={approve.isPending} busyLabel={t('inventory:pending.adding')}
-        onClick={() => approve.mutate(undefined, { onSuccess: () => toast.success(t('pending.approved', { name })), onError: (e) => toast.error(errMsg(e)) })}>{t('deviceSnmp.blocked.fix.approve')}</Button>
+        onClick={() => approve.mutate(undefined, { onSuccess: () => toast.success(t('pending.approved', { name })), onError: (e) => toast.error(errorText(e)) })}>{t('deviceSnmp.blocked.fix.approve')}</Button>
     )
     : reason === 'scope_not_confirmed' ? <ScopeButton />
     : reason === 'scanning_off' ? <Link to="/scans?tab=engines" className="text-meta font-medium text-accent underline underline-offset-4">{t('deviceSnmp.blocked.fix.scanning')}</Link>
@@ -389,7 +389,7 @@ export function SnmpForm({ ip, s, others, switchOff, saving, save, onCancel, onL
       : version === 'v2c' ? { version, community: community || undefined, port: p, read_from: rf }
       : { version, username: username.trim(), auth, auth_password: authPassword || undefined, priv, priv_password: priv === 'aes128' ? privPassword || undefined : undefined, port: p, read_from: rf }
     save(body).catch((er: unknown) => {
-      const msg = errMsg(er)
+      const msg = errorText(er)
       const f = er instanceof ApiError ? FIELD_OF[er.code] : undefined
       const field = typeof f === 'function' ? f(version, copying, msg) : f
       if (!field) { setError(msg); return }
@@ -492,7 +492,7 @@ export function SnmpNotices({ className }: { className?: string }) {
   if (!admin || !on || !notices.length) return null
   return (
     <Notice tone="accent" role="note" className={className} title={t('deviceSnmp.notices.title', { count: notices.length })}
-      actions={<Button size="sm" busy={dismiss.isPending} busyLabel={t('common:busy.saving')} onClick={() => dismiss.mutate(undefined, { onError: (e) => toast.error(errMsg(e)) })}>{t('deviceSnmp.notices.dismiss')}</Button>}>
+      actions={<Button size="sm" busy={dismiss.isPending} busyLabel={t('common:busy.saving')} onClick={() => dismiss.mutate(undefined, { onError: (e) => toast.error(errorText(e)) })}>{t('deviceSnmp.notices.dismiss')}</Button>}>
       <ul className="grid gap-1">
         {notices.map((n) => <li key={n.id}><time dateTime={n.at} className="text-caption">{fmtDateTime(n.at)}</time> · {n.text}</li>)}
       </ul>

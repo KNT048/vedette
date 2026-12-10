@@ -33,6 +33,7 @@ import { AiBudgetPrompt, BudgetUse, budgetPct } from './Budget'
 import { ResearchForm } from './ResearchSettings'
 import { BudgetsAndLimits, fmtTokens } from './SafetyLimits'
 import type { AiConfigView, AiJob, AiProfile, ApiStyle, Assignments, ProfileInput, ProfileKind, TestResult } from './types'
+import { errorText } from '@/lib/errorText'
 
 const AdvancedTab = lazy(() => import('./harness/AdvancedTab'))
 const ConnectionsMoved = lazy(() => import('./harness/ConnectionsMoved'))
@@ -201,7 +202,7 @@ function ProfilesBody({ cfg, profiles, assign }: { cfg: AiConfigView; profiles: 
       const s = await fetchSuggestion(draft.internal_only)
       setDraft(s)
       setNote(JSON.stringify(s) === JSON.stringify(assign) ? t('assign.suggestedSame') : t('assign.suggested'))
-    } catch (e) { toast.error(e instanceof Error ? e.message : String(e)) }
+    } catch (e) { toast.error(errorText(e)) }
   }
   return (
     <div className="grid">
@@ -251,7 +252,8 @@ function PrivacyGroup({ cfg, profiles, internalOnly, onRule }: { cfg: AiConfigVi
       <div className="flex items-start gap-3">
         {/* saves at once, with the rest of the configuration as it is saved */}
         <Switch id="ai-redact" checked={cfg.redact_pii} disabled={!admin} title={reason} pending={saveCfg.isPending} failed={saveCfg.isError} className="mt-0.5"
-          onCheckedChange={(v) => saveCfg.mutate({ tier: cfg.tier, monthly_budget: cfg.monthly_budget, redact_pii: v }, { onSuccess: () => toast.success(t('settings.saved')), onError: (e) => toast.error(e instanceof Error ? e.message : String(e)) })} />
+          saved={() => t('settings.saved')}
+          onCheckedChange={(v) => saveCfg.mutate({ tier: cfg.tier, monthly_budget: cfg.monthly_budget, redact_pii: v }, { onError: (e) => toast.error(errorText(e)) })} />
         <div className="grid gap-0.5">
           <div className="flex items-center gap-1">
             <Label htmlFor="ai-redact">{t('settings.redact')}</Label>
@@ -317,7 +319,7 @@ function ProfilesSection({ profiles, assign }: { profiles: AiProfile[]; assign: 
     test.mutate({ id: p.id, name: p.name, kind: p.kind, api_style: p.api_style, base_url: p.base_url, model: p.model, location: p.location }, {
       onSuccess: (r) => setResult({ name: p.name, ok: r }),
       onError: (e) => {
-        setResult({ name: p.name, error: e instanceof Error ? e.message : String(e) })
+        setResult({ name: p.name, error: errorText(e) })
         // #847: the saved key was not restored; the key is entered again right here, in its drawer, which opens on the key field
         if (e instanceof ApiError && e.code === 'secret_lost') setEdit(p)
       },

@@ -10,7 +10,7 @@ import { fmtDate } from '@/lib/format'
 import { dayAfter, untilOk } from './accept'
 import { AcceptUntil } from './AcceptRisk'
 import { useAcceptRiskQuestions } from './api'
-import { errMsg } from './errors'
+import { errorText } from '@/lib/errorText'
 
 const DEFAULT_DAYS = 90
 
@@ -36,7 +36,7 @@ export function AcceptRiskDialog({ device, line, question, what, count, onClose 
     if (badNote || badUntil) return
     accept.mutate({ device: device.id, software: line?.id, question, note: n, until }, {
       onSuccess: (r) => { toast.success(t('acceptRisk.done', { date: fmtDate(until), count: r.findings, device: device.name })); onClose() },
-      onError: (er) => setError(errMsg(er)),
+      onError: (er) => setError(errorText(er)),
     })
   }
   return (

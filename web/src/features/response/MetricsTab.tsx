@@ -10,8 +10,9 @@ import { Button } from '@/components/ui/button'
 import { Field, Input, Select } from '@/components/ui/input'
 import { fmtDateTime, fmtPercent } from '@/lib/format'
 import { useCan } from '@/lib/session'
-import { errText, useAi, useCatalog, useEvents, useMetrics, usePropose, useResumeAi } from './api'
+import { useAi, useCatalog, useEvents, useMetrics, usePropose, useResumeAi } from './api'
 import type { Stat } from './types'
+import { errorText } from '@/lib/errorText'
 
 function Tile({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return <div className="rounded-md border border-rule bg-paper px-3 py-2"><dt className="text-caption text-muted">{label}</dt><dd className="text-lg font-semibold tabular-nums">{value}</dd>{hint ? <dd className="text-caption text-muted">{hint}</dd> : null}</div>
@@ -61,7 +62,7 @@ function TryProposal() {
         {out ? <Notice tone="off" role="status" className="mb-0" title={out} /> : null}
         <div><Button variant="primary" disabled={!chosen} busy={propose.isPending} busyLabel={t('common:busy.sending')}
           onClick={() => propose.mutate({ trigger: 'ioc_connection', action_id: f.action, params: { [type]: f.value }, confidence: Number(f.confidence), evidence: [{ kind: f.kind, id: f.evidence }], why: f.why },
-            { onSuccess: (r) => { setOut(r.note); toast.success(t(`try.outcome.${r.outcome}`)) }, onError: (e) => setOut(errText(e)) })}>{t('try.send')}</Button></div>
+            { onSuccess: (r) => { setOut(r.note); toast.success(t(`try.outcome.${r.outcome}`)) }, onError: (e) => setOut(errorText(e)) })}>{t('try.send')}</Button></div>
       </Card>
     </Section>
   )
@@ -85,7 +86,7 @@ export function MetricsTab() {
         <div className="grid gap-4">
           {s.quality.paused || s.gates.paused_at ? (
             <Notice tone="danger" role="alert" className="mb-0" title={t('ai.paused')}
-              actions={admin ? <Button busy={resume.isPending} busyLabel={t('resuming')} onClick={() => resume.mutate(undefined, { onSuccess: () => toast.success(t('ai.resumed')), onError: (e) => toast.error(errText(e)) })}>{t('ai.resume')}</Button> : null}>
+              actions={admin ? <Button busy={resume.isPending} busyLabel={t('resuming')} onClick={() => resume.mutate(undefined, { onSuccess: () => toast.success(t('ai.resumed')), onError: (e) => toast.error(errorText(e)) })}>{t('ai.resume')}</Button> : null}>
               {s.gates.paused_reason}. {t('ai.pausedBody')}
             </Notice>
           ) : null}

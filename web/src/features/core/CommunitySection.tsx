@@ -10,8 +10,9 @@ import { Field, Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { fmtDateTime } from '@/lib/format'
 import { useSavePrivacy } from './api'
-import { errMsg, useGate } from './parts'
+import { useGate } from './parts'
 import type { PrivacyState } from './types'
+import { errorText } from '@/lib/errorText'
 
 type Community = PrivacyState['community']
 
@@ -50,10 +51,10 @@ export function CommunitySection({ c }: { c: Community }) {
   async function set(v: { community_share?: boolean; community_feed?: boolean; community_relay_url?: string }) {
     try {
       await save.mutateAsync(v)
-      toast.success(t('common:saved'))
+      if (v.community_relay_url !== undefined) toast.success(t('common:saved')) // a switch says it once the box shows it
       return true
     } catch (e) {
-      const msg = errMsg(e, t)
+      const msg = errorText(e)
       if (v.community_relay_url !== undefined) setErr(msg)
       else toast.error(msg) // dialog-toast: the two switches; the relay address dialog shows its failure under the field
       return false
@@ -67,11 +68,11 @@ export function CommunitySection({ c }: { c: Community }) {
         {/* A switch row: what it does on the left, the switch on the right (it saves at once). */}
         <label className="flex items-start justify-between gap-4">
           <span><span className="font-medium">{t('privacy.community.share')}</span><span className="block text-meta text-muted">{t('privacy.community.shareHint')}</span></span>
-          <Switch id="community-share" checked={c.share} disabled={gate.disabled} pending={save.isPending} failed={save.isError} title={gate.title} onCheckedChange={(v) => void set({ community_share: v })} />
+          <Switch id="community-share" checked={c.share} disabled={gate.disabled} pending={save.isPending} failed={save.isError} title={gate.title} saved={() => t('common:saved')} onCheckedChange={(v) => void set({ community_share: v })} />
         </label>
         <label className="flex items-start justify-between gap-4 border-t border-rule pt-3">
           <span><span className="font-medium">{t('privacy.community.feed')}</span><span className="block text-meta text-muted">{t('privacy.community.feedHint')}</span></span>
-          <Switch id="community-feed" checked={c.feed} disabled={gate.disabled} pending={save.isPending} failed={save.isError} title={gate.title} onCheckedChange={(v) => void set({ community_feed: v })} />
+          <Switch id="community-feed" checked={c.feed} disabled={gate.disabled} pending={save.isPending} failed={save.isError} title={gate.title} saved={() => t('common:saved')} onCheckedChange={(v) => void set({ community_feed: v })} />
         </label>
         <div className="flex flex-wrap items-center gap-2 border-t border-rule pt-3">
           <span className="font-medium">{t('privacy.community.relay')}:</span>

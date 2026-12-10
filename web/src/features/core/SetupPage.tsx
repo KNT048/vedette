@@ -20,7 +20,6 @@ import { saveInventoryScope, useSetupModules, useSetupStatus, useSubmitSetup } f
 import { BUNDLES, closure, without } from './bundles'
 import { notOffered, scopeOf } from '@/lib/v1'
 import { ScopeBadge } from '@/components/common/V1Scope'
-import { errMsg } from './parts'
 import { browserTimeZone, EMAIL_RE, isBareIp, isPrivateCidr, MIN_PASSWORD, normaliseCidr, timeZoneOptions, validTimeZone } from './util'
 import { Combobox } from '@/components/ui/combobox'
 import type { BundleId, SetupPayload } from './types'
@@ -28,6 +27,7 @@ import { SetupRestore } from './SetupRestore'
 import { TermsText } from './TermsText'
 import { SetupExtras } from './SetupExtras'
 import { SetupData } from './SetupData'
+import { errorText } from '@/lib/errorText'
 
 // The last step comes after the box is set up, and every item on it is optional: a VulnCheck key, an AI profile and an alert channel
 // need credentials the admin often lacks at install time, so "Skip for now" goes on and Settings keeps each of them. Then "Load data"
@@ -146,28 +146,28 @@ export default function SetupPage() {
     try { await submit.mutateAsync(p) } catch (err) {
       setFinished(false)
       // A wrong setup code belongs on the first step, next to its field.
-      if (err instanceof ApiError && err.code === 'invalid_setup_code') { setErrors({ code: errMsg(err, t) }); setStep('account'); return }
+      if (err instanceof ApiError && err.code === 'invalid_setup_code') { setErrors({ code: errorText(err) }); setStep('account'); return }
       // The terms the box says were not accepted belong on their step, next to the tick.
-      if (err instanceof ApiError && err.code === 'terms_not_accepted') { setErrors({ terms: errMsg(err, t) }); set({ terms: false }); setStep('terms'); return }
+      if (err instanceof ApiError && err.code === 'terms_not_accepted') { setErrors({ terms: errorText(err) }); set({ terms: false }); setStep('terms'); return }
       // So does a password the box refuses (too easy to guess), next to the password field.
-      if (err instanceof ApiError && err.code === 'weak_password') { setErrors({ password: errMsg(err, t) }); setStep('account'); return }
+      if (err instanceof ApiError && err.code === 'weak_password') { setErrors({ password: errorText(err) }); setStep('account'); return }
       // And a zone the box does not know, next to its field.
-      if (err instanceof ApiError && err.code === 'invalid_timezone') { setErrors({ timezone: errMsg(err, t) }); setStep('account'); return }
+      if (err instanceof ApiError && err.code === 'invalid_timezone') { setErrors({ timezone: errorText(err) }); setStep('account'); return }
       // Ranges the box refuses belong on the Network step, under the list.
-      if (err instanceof ApiError && LAN_ERRORS.has(err.code)) { setErrors({ lanAll: errMsg(err, t) }); setStep('network'); return }
-      setFormError(errMsg(err, t)); return
+      if (err instanceof ApiError && LAN_ERRORS.has(err.code)) { setErrors({ lanAll: errorText(err) }); setStep('network'); return }
+      setFormError(errorText(err)); return
     }
     // Signed in with the admin account: write the scan scope into the inventory module (where the scope confirmation and who confirmed it are stored).
     try {
       await saveInventoryScope(s.lan.map((x) => x.trim()).filter(Boolean), s.commitment)
-    } catch (err) { toast.error(t('setup.network.saveFailed', { message: errMsg(err, t) })) }
+    } catch (err) { toast.error(t('setup.network.saveFailed', { message: errorText(err) })) }
     setStep('extras')
   }
 
   async function startWithSample() {
     setFormError(null)
     setFinished(true)
-    try { await submit.mutateAsync({ sample: true }); navigate('/', { replace: true }) } catch (err) { setFinished(false); setFormError(errMsg(err, t)) }
+    try { await submit.mutateAsync({ sample: true }); navigate('/', { replace: true }) } catch (err) { setFinished(false); setFormError(errorText(err)) }
   }
 
   if (restoring) {

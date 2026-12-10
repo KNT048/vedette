@@ -15,8 +15,7 @@ import { ForecastLine, isRefused } from './ForecastLine'
 import { ScopeButton } from './Fixes'
 import { isHere, runHref, runsHref } from './places'
 import { runningLabel } from './runningLabel'
-
-const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e))
+import { errorText } from '@/lib/errorText'
 
 /** The most devices one run takes (contract.ts DiscoveryRunInput.targets max). */
 const MAX_RUN_TARGETS = 64
@@ -107,7 +106,7 @@ function LanButton({ targets, label, variant = 'primary', size, className, showP
               if (j.queued) toast.success(t('scanNow.queuedToast'), { description: j.progress?.message ?? undefined })
               else toast.success(t('scanNow.started'))
             },
-            onError: (e) => toast.error(errMsg(e)),
+            onError: (e) => toast.error(errorText(e)),
           })}>
           <Play />{text}
         </Button>

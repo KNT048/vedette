@@ -9,11 +9,11 @@ import { fmtRelative } from '@/lib/format'
 import { useCan } from '@/lib/session'
 import { kindLabel } from '@/lib/deviceTypes'
 import { useDeviceAction, useIgnoredDevices } from './api'
-import { errMsg } from './kinds'
 import { nameOf } from './nameOf'
 import { InfoLine } from '@/components/common/InfoLine'
 import { ListRow } from '@/components/common/ListParts'
 import type { DeviceDetail, DeviceRow } from './types'
+import { errorText } from '@/lib/errorText'
 
 /** A private (locally administered) MAC: the 0x02 bit of the first byte. Phones and laptops pick one per network and change it. */
 const privateMAC = (mac: string | null | undefined) => !!mac && /^[0-9a-f]{2}/i.test(mac) && (parseInt(mac.slice(0, 2), 16) & 2) === 2
@@ -54,7 +54,7 @@ export function IgnoredNotice({ d }: { d: DeviceDetail }) {
   return (
     <Notice tone="accent" title={t('ignored.title')} actions={
       <Button disabled={!can || act.ignore.isPending} busy={act.ignore.isPending} busyLabel={t('common:busy.saving')} title={can ? undefined : t('common:needRole', { role: t('common:role.operator') })}
-        onClick={() => act.ignore.mutate(false, { onSuccess: () => toast.success(t('ignored.undone', { name })), onError: (e) => toast.error(errMsg(e)) })}>{t('ignored.stop')}</Button>
+        onClick={() => act.ignore.mutate(false, { onSuccess: () => toast.success(t('ignored.undone', { name })), onError: (e) => toast.error(errorText(e)) })}>{t('ignored.stop')}</Button>
     }>
       {t('ignored.body', { when: fmtRelative(d.asset.ignored_at ?? d.asset.last_seen) })}
     </Notice>
@@ -70,7 +70,7 @@ function IgnoredItem({ d }: { d: DeviceRow }) {
     <ListRow title={name} to={`/devices/${d.id}`}
       meta={[`${[d.ip, d.mac, kindLabel(d.kind)].filter((x) => x && x !== '—').join(', ')}. ${t('ignored.since', { when: fmtRelative(d.ignored_at ?? d.last_seen) })}`]}
       actions={<Button size="sm" disabled={!can || act.ignore.isPending} busy={act.ignore.isPending} busyLabel={t('common:busy.saving')} title={can ? undefined : t('common:needRole', { role: t('common:role.operator') })}
-        onClick={() => void act.ignore.mutateAsync(false).then(() => toast.success(t('ignored.undone', { name })), (e: unknown) => toast.error(errMsg(e)))}>{t('ignored.stop')}</Button>} />
+        onClick={() => void act.ignore.mutateAsync(false).then(() => toast.success(t('ignored.undone', { name })), (e: unknown) => toast.error(errorText(e)))}>{t('ignored.stop')}</Button>} />
   )
 }
 

@@ -8,8 +8,9 @@ import { DownloadButton } from '@/components/common/DownloadButton'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/input'
 import { useImportDevices } from './api'
-import { errMsg, readText, sha256Hex } from './kinds'
+import { readText, sha256Hex } from './kinds'
 import type { ImportResult } from './types'
+import { errorText } from '@/lib/errorText'
 
 const MAX_BYTES = 200_000
 
@@ -29,16 +30,16 @@ export function ImportForm({ onClose }: { onClose: () => void }) {
       const sha256 = await sha256Hex(text)
       imp.mutate({ filename: file.name, size: file.size, sha256, text }, {
         onSuccess: (r) => { setResult(r); if (r.created > 0) toast.success(t('import.done', { count: r.created })) },
-        onError: (e) => setError(errMsg(e)),
+        onError: (e) => setError(errorText(e)),
       })
-    } catch (e) { setError(errMsg(e)) }
+    } catch (e) { setError(errorText(e)) }
     if (input.current) input.current.value = ''
   }
 
   return (
     <div className="grid gap-4">
       <div className="flex flex-wrap gap-2">
-        <DownloadButton path="/inventory/import-template.csv" filename="vedette-devices-template.csv" onError={(e) => setError(errMsg(e))}>{t('import.template')}</DownloadButton>
+        <DownloadButton path="/inventory/import-template.csv" filename="vedette-devices-template.csv" onError={(e) => setError(errorText(e))}>{t('import.template')}</DownloadButton>
       </div>
       <div className="grid gap-1.5">
         <Label htmlFor="import-file">{t('import.file')}</Label>

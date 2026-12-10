@@ -14,6 +14,7 @@ import { ConfirmDelete, JobPicker, jobNames, List, SubHead, Toggle } from './sha
 import { Switch } from '@/components/ui/switch'
 import { Label } from '@/components/ui/input'
 import { ExpandToggle, ListRow } from '@/components/common/ListParts'
+import { errorText } from '@/lib/errorText'
 
 /** Rules put into every AI call. Built-in rules are read-only; the customer's own rules can be added/edited/deleted/turned off. */
 export default function RulesTab() {
@@ -37,7 +38,7 @@ export default function RulesTab() {
                   {r.custom.map((x) => (
                     <ListRow key={x.id} off={!x.enabled} title={x.text} meta={[`${t('harness.appliesTo', { jobs: jobNames(t, x.jobs) })}${x.enabled ? '' : ` · ${t('harness.off')}`}`]}
                       actions={<>
-                        <Toggle saving={save} checked={x.enabled} label={t('harness.rules.enable', { text: x.text.slice(0, 40) })} onChange={(enabled) => save.mutate({ ...x, enabled }, { onError: (e) => toast.error(e instanceof Error ? e.message : String(e)) })} />
+                        <Toggle saving={save} checked={x.enabled} label={t('harness.rules.enable', { text: x.text.slice(0, 40) })} onChange={(enabled) => save.mutate({ ...x, enabled }, { onError: (e) => toast.error(errorText(e)) })} />
                         <Button size="sm" variant="ghost" onClick={() => setEdit(x)} aria-label={t('harness.editNamed', { name: x.text.slice(0, 40) })}>{t('harness.edit')}</Button>
                         <Button size="sm" variant="ghost" onClick={() => setDel(x)} aria-label={t('harness.deleteNamed', { name: x.text.slice(0, 40) })}>{t('harness.delete')}</Button>
                       </>} />

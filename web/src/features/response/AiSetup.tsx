@@ -16,9 +16,10 @@ import { fmtDateTime } from '@/lib/format'
 import { useModuleEnabled } from '@/lib/modules'
 import { useCan } from '@/lib/session'
 import { useProfiles, useSaveAssignments } from '@/features/ai/api'
-import { errText, useAiAssignments, useBlocklist, useCatalog, usePlans, useSaveAction, useSaveSettings, useSettings, useTriggers } from './api'
+import { useAiAssignments, useBlocklist, useCatalog, usePlans, useSaveAction, useSaveSettings, useSettings, useTriggers } from './api'
 import { EnableDialog } from './ResponseSettings'
 import type { Blocklist, CatalogAction, PlannerStatus, SettingsView, TriggerInfo } from './types'
+import { errorText } from '@/lib/errorText'
 
 // "Let the AI propose actions" (item 20, S-RESP-2): one page of the five things the plan job needs before an AI proposal reaches the
 // inbox, each with its status, what leaves the box (PRIVACY.md rows 3, 5, 12), and the same control the settings screens have. Nothing here
@@ -65,7 +66,7 @@ function ProfileStep({ done, admin, ready }: { done: boolean; admin: boolean; re
     if (!assign.data) return
     const fallback = slot?.fallback && slot.fallback !== id ? slot.fallback : null
     save.mutate({ ...assign.data, jobs: { ...assign.data.jobs, 'response-plan': { primary: id || null, fallback: id ? fallback : null } } }, {
-      onSuccess: () => { toast.success(t('setup.profile.saved')); void qc.invalidateQueries({ queryKey: ['response'] }) }, onError: (e) => toast.error(errText(e)),
+      onSuccess: () => { toast.success(t('setup.profile.saved')); void qc.invalidateQueries({ queryKey: ['response'] }) }, onError: (e) => toast.error(errorText(e)),
     })
   }
   return (
@@ -114,7 +115,7 @@ function ChooseStep({ cat, s, triggers, done, admin }: { cat: CatalogAction[]; s
     if (!s) return
     const ai = { triggers: on ? [...new Set([...s.ai.triggers, 'finding' as const])] : s.ai.triggers.filter((x) => x !== 'finding'), budget_hour: s.ai.budget_hour, budget_day: s.ai.budget_day }
     save.mutate({ max_per_hour: s.max_per_hour, expiry_min: s.expiry_min, approval_channels: s.approval_channels, breaker_max_per_hour: s.breaker_max_per_hour, multi_target_max: s.multi_target_max, maintenance: s.maintenance, ai },
-      { onSuccess: () => toast.success(t('common:saved')), onError: (e) => toast.error(errText(e)) })
+      { onSuccess: () => toast.success(t('common:saved')), onError: (e) => toast.error(errorText(e)) })
   }
   return (
     <Step n={2} title={t('setup.choose.title')} done={done} info={t('setup.choose.body')} leaves={t('setup.choose.leaves')}>
@@ -127,7 +128,7 @@ function ChooseStep({ cat, s, triggers, done, admin }: { cat: CatalogAction[]; s
           {offer.map((a) => (
             <li key={a.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-meta">
               <Switch id={`setup-ai-${a.id}`} aria-label={t('catalog.aiMayFor', { name: a.name })} checked={a.ai_may_propose} disabled={!admin} pending={act.isPending} failed={act.isError}
-                onCheckedChange={(v) => act.mutate({ id: a.id, input: { ai_may_propose: v } }, { onError: (e) => toast.error(errText(e)) })} />
+                onCheckedChange={(v) => act.mutate({ id: a.id, input: { ai_may_propose: v } }, { onError: (e) => toast.error(errorText(e)) })} />
               <label htmlFor={`setup-ai-${a.id}`} className="font-medium">{a.name}</label>
               <span className="text-muted">{!a.enabled ? <>{t('setup.choose.off')} {admin ? <Link className={link} to="/response?tab=rules&browse=actions">{t('setup.choose.toActions')}</Link> : null}</>  : !a.available ? a.unavailable_reason : a.device ? t('setup.choose.via', { connection: a.connection }) : t('setup.choose.publicOnly')}</span>
             </li>

@@ -30,13 +30,14 @@ import { RestartSlow } from './RestartSlow'
 import { useRestartWait } from './useRestartWait'
 import type { BoxBackup } from './types'
 import { dayOf, fmtDateTime, fmtTime } from '@/lib/format'
-import { errMsg, useGate } from './parts'
+import { useGate } from './parts'
 import { fmtBytes, nav } from './util'
 import { beginBoxRestart } from './BoxRestarting'
 import { LOG_CATEGORIES, logsExportQuery, type LogCategory } from './logCategories'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/input'
 import { Select } from '@/components/ui/input'
+import { errorText } from '@/lib/errorText'
 
 /** "2026-11-24-0750": the organization's day and time to the minute, so two backups of one day get two names. */
 const fileStamp = () => { const now = new Date().toISOString(); return `${dayOf(now)}-${fmtTime(now).replace(':', '')}` }
@@ -56,7 +57,7 @@ export default function DataSection() {
   const [askReset, setAskReset] = useState(false)
 
   // dialog-toast: the page's download buttons; the backup dialog's own mutation, also named dl, shows its failure in the dialog
-  const dl = (path: string, filename: string) => ({ path, filename, onSaved: (saved: string) => toast.success(t('data.downloaded', { file: saved })), onError: (e: unknown) => toast.error(errMsg(e, t)) })
+  const dl = (path: string, filename: string) => ({ path, filename, onSaved: (saved: string) => toast.success(t('data.downloaded', { file: saved })), onError: (e: unknown) => toast.error(errorText(e)) })
   const [day] = useState(() => dayOf(new Date().toISOString())) // today in the organization's zone
 
   const [picked, setCats] = useState<LogCategory[]>(LOG_CATEGORIES.map((c) => c.id))
@@ -77,7 +78,7 @@ export default function DataSection() {
       const r = await purge.mutateAsync({ confirm: typed, password, ...(code.trim() ? { code: code.trim() } : {}) })
       setAskPurge(false)
       beginBoxRestart(r.kept) // says what was not deleted on the waiting page; the box restarts: a full-page wait, then the setup page (A13-4)
-    } catch (e) { setPurgeErr(errMsg(e, t)) }
+    } catch (e) { setPurgeErr(errorText(e)) }
   }
   // Exists only in the mock build; the real backend has no such button. Back to the original sample data and the sample admin sign-in.
   const reset = useMutation({ mutationFn: async () => { resetMockDb(); await api.post('/core/setup', { sample: true }) }, onSuccess: () => nav.reload() })
@@ -202,7 +203,7 @@ function BackupDownload({ disabled, title }: { disabled: boolean; title?: string
       toast.success(t('data.backup.done', { file }))
       void qc.invalidateQueries({ queryKey: ['core', 'backups'] })
     } catch (err) {
-      setErrors(err instanceof ApiError && err.code === 'weak_password' ? { password: errMsg(err, t) } : { form: errMsg(err, t) })
+      setErrors(err instanceof ApiError && err.code === 'weak_password' ? { password: errorText(err) } : { form: errorText(err) })
     }
   }
   return (
@@ -262,10 +263,10 @@ function BoxBackups({ disabled, title }: { disabled: boolean; title?: string }) 
   async function doRestore() {
     if (!pick) return
     setErr(null)
-    try { await restore.mutateAsync({ backup_id: pick.id, confirm_data_loss: true, password, ...(code.trim() ? { code: code.trim() } : {}) }); setPick(null) } catch (e) { setErr(errMsg(e, t)) }
+    try { await restore.mutateAsync({ backup_id: pick.id, confirm_data_loss: true, password, ...(code.trim() ? { code: code.trim() } : {}) }); setPick(null) } catch (e) { setErr(errorText(e)) }
   }
 
-  if (list.isError) return <p role="alert" className="text-sm text-danger">{errMsg(list.error, t)}</p>
+  if (list.isError) return <p role="alert" className="text-sm text-danger">{errorText(list.error)}</p>
   const rows = list.data?.backups ?? []
   const when = run ? fmtDateTime(run.backup_created_at) : ''
   // The helper keeps the newest 3 Before restore copies in a pool of their own (#458); with 3 already, the new one pushes the oldest out.
@@ -346,7 +347,7 @@ function KeyAside({ disabled, title }: { disabled: boolean; title?: string }) {
       const file = await key.mutateAsync({ password, ...(code.trim() ? { code: code.trim() } : {}) })
       setOpen(false)
       toast.success(t('data.key.saved', { file }))
-    } catch (e) { setErr(errMsg(e, t)) }
+    } catch (e) { setErr(errorText(e)) }
   }
   return (
     <div id="backup-key" className="mt-4 grid gap-2 border-t border-rule pt-4">

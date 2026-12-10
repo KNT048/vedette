@@ -12,9 +12,10 @@ import { Field, Input, Label, Select, UnitInput } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { fmtNumber, fmtRelative } from '@/lib/format'
 import { useNetworkActions, useSpanStatus } from './api'
-import { errMsg, useGate } from './parts'
+import { useGate } from './parts'
 import { FILTER_TYPES, filterProblem, normaliseFilter, type FilterType } from './networkRules'
 import type { NetworkState, SpanConfig, SpanStatus } from './types'
+import { errorText } from '@/lib/errorText'
 
 const TONE: Record<SpanStatus['verdict'], StateTone> = { off: 'off', ok: 'ok', own_only: 'warn', no_traffic: 'warn', no_link: 'warn', sensor_unreachable: 'danger' }
 const EXTRACT = ['dns', 'tls_sni', 'http_host', 'flows'] as const
@@ -77,13 +78,13 @@ export function SpanCard({ d, readOnly = false }: { d: NetworkState; readOnly?: 
           <Notice tone="off" role="note" className="mb-0" title={t('network.span.kept')} info={t('network.span.keptInfo')}
             actions={<Button disabled={gate.disabled} busy={span.isPending} busyLabel={t('common:busy.turningOff')} title={gate.title} onClick={() => {
               setError(null)
-              span.mutate({ ...d.span, enabled: false, interface: null }, { onSuccess: () => toast.success(t('network.span.turnedOff')), onError: (er) => setError(errMsg(er, t)) })
+              span.mutate({ ...d.span, enabled: false, interface: null }, { onSuccess: () => toast.success(t('network.span.turnedOff')), onError: (er) => setError(errorText(er)) })
             }}>{t('network.span.turnOff')}</Button>} />
         ) : null}
         <Card>
         <form className="grid gap-5" noValidate onSubmit={(e) => {
           e.preventDefault(); setError(null)
-          span.mutate(v, { onSuccess: () => toast.success(t('network.span.saved')), onError: (er) => setError(errMsg(er, t)) })
+          span.mutate(v, { onSuccess: () => toast.success(t('network.span.saved')), onError: (er) => setError(errorText(er)) })
         }}>
           <div className="flex items-center gap-3">
             <Switch id="span-enabled" checked={v.enabled} disabled={locked} title={gate.title} onCheckedChange={(on) => setV({ ...v, enabled: on })} />

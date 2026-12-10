@@ -16,8 +16,8 @@ import { fmtRelative } from '@/lib/format'
 import { useInstallKind } from '@/lib/modules'
 import { SPAN_IN_UI } from '@/lib/span'
 import { useSensorCard, useSensors } from './api'
-import { errMsg } from './kinds'
 import type { Sensor, SensorStatus } from './types'
+import { errorText } from '@/lib/errorText'
 
 const TONE: Record<SensorStatus, Tone> = { online: 'ok', offline: 'warn', never_connected: 'off', starting: 'accent' }
 const VERDICT_TONE: Record<Sensor['span_status']['verdict'], Tone> = { ok: 'ok', off: 'off', own_only: 'warn', no_traffic: 'warn', no_link: 'warn' }
@@ -95,7 +95,7 @@ function CardDialog({ sensor, onClose }: { sensor: Sensor; onClose: () => void }
             <form className="grid gap-4" noValidate onSubmit={(e) => {
               e.preventDefault(); setError(null)
               const asked = { interface: card || null, span: card !== '' && span }
-              save.mutate(asked, { onSuccess: () => { toast.success(t('sensors.card.saved')); onClose() }, onError: (er) => { setErrorAt(er instanceof ApiError && er.code === 'bad_interface' ? (asked.span ? 'span' : 'card') : 'form'); setError(errMsg(er)) } })
+              save.mutate(asked, { onSuccess: () => { toast.success(t('sensors.card.saved')); onClose() }, onError: (er) => { setErrorAt(er instanceof ApiError && er.code === 'bad_interface' ? (asked.span ? 'span' : 'card') : 'form'); setError(errorText(er)) } })
             }}>
               {!sensor.interface ? <div className="flex items-center gap-1 rounded-md border border-rule bg-surface px-3 py-2 text-sm"><p role="status">{t('sensors.card.notListening')}</p><InfoTip>{t('sensors.card.notListeningInfo')}</InfoTip></div> : null}
               <div className="grid gap-1">

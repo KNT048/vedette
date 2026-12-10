@@ -2,7 +2,8 @@
 # Vedette installer for Linux (one command for every common distribution). Served by your Vedette box: @@BOX@@
 # Where osquery runs (glibc with dpkg or rpm: Debian, Ubuntu, RHEL, Rocky, Alma, Fedora, Amazon Linux, SUSE; x86_64 or arm64) it installs osquery.
 # Where it cannot (Alpine and other musl systems, Arch, other architectures) it installs a small package reporter instead: a shell script that
-# enrols with the same token and sends the installed packages (apk, pacman, dpkg or rpm) and the operating system to the same box endpoints.
+# enrols with the same token, takes its schedule from the box like osquery does, and sends the operating system, hardware, network addresses,
+# running kernel, listening ports and installed packages (apk, pacman, dpkg or rpm) to the same box endpoints.
 # Run as root. Safe to run again: it upgrades or repairs. Remove everything with: --uninstall
 # What the osquery path does, in order:
 #   1. writes the Vedette box CA certificate (embedded below) to /etc/osquery/vedette-ca.pem
@@ -11,8 +12,9 @@
 #   3. writes the enroll secret (mode 600) and /etc/osquery/osquery.flags; with a token this machine does not hold yet, it first removes
 #      osquery's database (/var/osquery/osquery.db: the old node key and unsent results) so that the machine enrols under the new token
 #   4. enables and starts the osqueryd service (systemd, else the SysV init script), then waits until this machine has enrolled (not for its first report, due within a few minutes) and exits 0
-# What the reporter path does: writes the box CA, the enrol secret (mode 600) and the reporter (/usr/local/sbin/vedette-reporter), runs it once
-# (it enrols, then sends the package list), and schedules it hourly (systemd timer, else cron.d, else busybox crond).
+# What the reporter path does: writes the box CA, the enrol secret (mode 600) and the reporter (/usr/local/sbin/vedette-reporter), schedules
+# it every five minutes (systemd timer, else cron.d, else busybox crond), and runs it once (it enrols, then sends its full report). Each run
+# asks the box for its schedule; the full report goes when the box asks for it, when packages or the kernel changed, and at least hourly.
 set -eu
 umask 022 # files this installer writes do not depend on root's umask; secrets are written in their own 077 subshell
 BOX='@@BOX@@'
@@ -103,7 +105,7 @@ if [ "$ACTION" = uninstall ]; then
   exit 0
 fi
 
-# The package reporter: for systems osquery cannot run on. It needs a way to run every hour (systemd, cron.d or busybox crond) and curl
+# The package reporter: for systems osquery cannot run on. It needs a way to run every five minutes (systemd, cron.d or busybox crond) and curl
 # (installed with apk where it is missing: Alpine has none by default); everything else it uses is in busybox and coreutils.
 install_reporter() {
   if [ -d /run/systemd/system ] && command -v systemctl >/dev/null 2>&1; then SCHED=systemd
@@ -136,23 +138,75 @@ VEDETTE_CA
   cat > "$RTMP" <<'VEDETTE_REPORTER'
 #!/bin/sh
 # Vedette package reporter. Installed by the Vedette install command on Linux systems osquery cannot run on (Alpine and other musl
-# systems, Arch, other architectures). It enrols with the box like an osquery node, then sends this machine's operating system, network
-# addresses and installed packages (apk, pacman, dpkg or rpm) to the box's osquery endpoints. Run by the system's scheduler; safe to run by hand.
+# systems, Arch, other architectures). It enrols with the box like an osquery node and is driven by the box like one: the system's
+# scheduler runs it every five minutes, and each run first asks the box for its schedule (the config call). A full report (the operating
+# system, hardware, network addresses, running kernel, listening ports and installed packages: apk, pacman, dpkg or rpm) goes to the box's
+# osquery endpoints when the box asks for one (a first report, a person's "ask now", a list it wants again), when the package database
+# or the running kernel changed, and at least once an hour. Safe to run by hand; --now sends the full report at once.
 # The enrol secret is read from a file (mode 600) and every request body is a file: nothing secret is ever an argument or is printed.
+# Of the box's answers only a node key and whole numbers are read, each by a strict pattern; nothing in them is ever run.
 set -eu
 umask 077
 # A scheduler's PATH can be short (cron.d: /usr/bin:/bin), and ip lives in /usr/sbin on some systems; the job runs as root, so PATH is fixed.
+# The C locale keeps what every tool prints, and the character ranges below, the same on every system.
 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
-export PATH
+LC_ALL=C
+export PATH LC_ALL
+# This reporter's version, sent at every run: the box says when the install command it serves brings a newer one.
+RVERSION=2
 D=/etc/vedette-reporter
 S=/var/lib/vedette-reporter
 MAXROWS=5000
+NOW_ASKED=''
+case "${1:-}" in
+  '') ;;
+  --now) NOW_ASKED=1 ;;
+  *) printf 'Usage: %s [--now]\n' "$0" >&2; exit 2 ;;
+esac
 mkdir -p "$S"
-TMP=$(mktemp -d)
-trap 'rm -rf "$TMP"' EXIT HUP INT TERM
 say() { printf '%s\n' "$*" >&2; }
 fail() { printf '%s %s\n' "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" "failed: $*" > "$S/last-run"; say "vedette-reporter: $*"; exit "${2:-1}"; }
 for NEED in curl awk sed uname mktemp grep ip; do command -v "$NEED" >/dev/null 2>&1 || fail "'$NEED' is required and is not installed"; done
+
+# ---- one run at a time ----
+# The lock is a symbolic link, made in one step, that names its run (process, boot, start time). A run that finds it held leaves (--now
+# waits for it, up to about five minutes); a lock whose run is gone (another boot, a process that died) or older than 30 minutes is taken over.
+L=$S/lock
+BOOT=$(tr -cd 'a-f0-9-' 2>/dev/null < /proc/sys/kernel/random/boot_id || true)
+START=$(date +%s)
+ME="$$ ${BOOT:-none} $START"
+held() {
+  O=$(readlink "$L" 2>/dev/null) || return 1
+  OP=${O%% *}; OT=${O##* }; OB=${O#* }; OB=${OB% *}
+  case "$OP" in ''|*[!0-9]*) return 1 ;; esac
+  case "$OT" in ''|*[!0-9]*) return 1 ;; esac
+  [ "${#OT}" -le 12 ] && [ "$OB" = "${BOOT:-none}" ] && [ $(($(date +%s) - OT)) -lt 1800 ] && kill -0 "$OP" 2>/dev/null
+}
+TMP=''
+cleanup() {
+  [ -z "$TMP" ] || rm -rf "$TMP"
+  if [ "$(readlink "$L" 2>/dev/null || true)" = "$ME" ]; then rm -f "$L"; fi
+}
+trap cleanup EXIT
+trap 'exit 1' HUP INT TERM
+# a directory in its place would take the link inside it
+if [ ! -L "$L" ] && [ -e "$L/." ]; then rm -rf "$L"; fi
+W=0; WAITED=''
+until ln -s "$ME" "$L" 2>/dev/null; do
+  W=$((W + 1))
+  [ "$W" -le 170 ] || fail "cannot take the lock $L"
+  if held; then
+    if [ -z "$NOW_ASKED" ]; then say "vedette-reporter: another run is in progress"; exit 0; fi
+    WAITED=1; sleep 2
+  # a stale lock goes only while it is still the one held() read: another run may have taken it since
+  elif [ -z "$O" ]; then
+    [ -L "$L" ] || rm -f "$L"
+  elif [ "$(readlink "$L" 2>/dev/null || true)" = "$O" ]; then
+    rm -f "$L"
+  fi
+done
+TMP=$(mktemp -d)
+
 read -r BOX < "$D/box" || fail "cannot read $D/box"
 read -r HOSTID < "$D/host-id" || fail "cannot read $D/host-id"
 read -r TOKEN < "$D/enroll.secret" || fail "cannot read $D/enroll.secret"
@@ -170,6 +224,7 @@ post() {
 }
 # why says what a failed call was: no answer (address, certificate), or the box's HTTP status (429: asked again within a minute; wait and retry).
 why() { if [ "$HTTPCODE" = 000 ]; then printf 'cannot reach the box at %s (is the address reachable and its certificate the one in %s/ca.pem?)' "$BOX" "$D"; else printf 'the box at %s answered HTTP %s' "$BOX" "$HTTPCODE"; fi; }
+invalid() { grep -q '"node_invalid" *: *true' "$TMP/resp"; }
 
 # ---- what this machine is ----
 # os-release is read in a subshell (its VERSION, NAME, ... must not overwrite this script's variables).
@@ -182,10 +237,117 @@ OS_ID=$(printf '%s' "$OSROW" | cut -f3)
 ARCH=$(uname -m)
 # The host name is read at every run (a renamed machine reports its new name); the identifier it enrolled under stays the stored one.
 LIVEHOST=$(uname -n | tr -cd 'A-Za-z0-9._-' | cut -c1-200); [ -n "$LIVEHOST" ] || LIVEHOST=$HOSTID
-# Free text becomes a JSON string only after it has been cut to a plain character set: nothing in it needs escaping.
-plain() { printf '%s' "$1" | tr -cd 'A-Za-z0-9 ._+()/:-' | cut -c1-"$2"; }
-OS_NAME=$(plain "$OS_NAME" 80); OS_VERSION=$(plain "$OS_VERSION" 60); OS_ID=$(plain "$OS_ID" 32 | tr 'A-Z ' 'a-z-'); ARCH=$(plain "$ARCH" 32)
+# Free text becomes a JSON string only after it has been cut to a plain character set: nothing in it needs escaping. The set keeps what
+# names of companies and products hold ("Micro-Star International Co., Ltd.", "AT&T", "Dell's").
+PLAINSET="A-Za-z0-9 ._+()/:,&'-"
+plain() { printf '%s' "$1" | tr -cd "$PLAINSET" | cut -c1-"$2"; }
+# os-release's ID is lower-case letters, digits, '.', '_' and '-' only (os-release(5)).
+OS_NAME=$(plain "$OS_NAME" 80); OS_VERSION=$(plain "$OS_VERSION" 60); OS_ID=$(printf '%s' "$OS_ID" | tr 'A-Z ' 'a-z-' | tr -cd 'a-z0-9._-' | cut -c1-32); ARCH=$(plain "$ARCH" 32)
 [ -n "$OS_NAME" ] || OS_NAME=Linux
+[ -n "$OS_ID" ] || OS_ID=linux
+# The running kernel release ("6.18.63-0-lts"); only characters that are safe in a JSON string and a file path are kept.
+KREL=$(uname -r)
+printf '%s' "$KREL" | grep -Eq '^[A-Za-z0-9._+~-]{1,100}$' || KREL=$(plain "$KREL" 100 | tr -d ' /')
+
+# The package manager whose list is sent, and the file it changes when a package is added, removed or upgraded. Chosen by what the
+# machine has, not by its name. rpm keeps its database where its own %{_dbpath} says (/var/lib/rpm, /usr/lib/sysimage/rpm); only the
+# database file is watched, never the directory (an rpm query makes and removes the SQLite journal files there).
+PKQ=''; PKDB=''
+if command -v apk >/dev/null 2>&1 && [ -d /lib/apk/db ]; then PKQ=apk_packages; PKDB=/lib/apk/db/installed
+elif command -v pacman >/dev/null 2>&1 && [ -d /var/lib/pacman/local ]; then PKQ=pacman_packages; PKDB=/var/lib/pacman/local
+elif command -v dpkg-query >/dev/null 2>&1 && [ -e /var/lib/dpkg/status ]; then PKQ=deb_packages; PKDB=/var/lib/dpkg/status
+elif command -v rpm >/dev/null 2>&1; then
+  PKQ=rpm_packages
+  RPMDB=$(rpm -E '%{_dbpath}' 2>/dev/null || true)
+  case "$RPMDB" in /*) ;; *) RPMDB=/var/lib/rpm ;; esac
+  for F in rpmdb.sqlite Packages.db Packages; do
+    if [ -f "$RPMDB/$F" ]; then PKDB=$RPMDB/$F; break; fi
+  done
+fi
+# What a full report is built from changes when the fingerprint does: the package database's modification time, the running kernel, the
+# list's kind and this reporter's version (a newer reporter sends what it reads at once).
+FP="$RVERSION $PKQ $(stat -c %Y "$PKDB" 2>/dev/null || true) $KREL"
+
+# ---- enrol, once: the node key is kept; it is asked for again only when the box no longer knows it ----
+KEYF=$S/node-key
+keyval() { sed -n 's/.*"node_key" *: *"\([A-Za-z0-9_-]*\)".*/\1/p' "$1" | head -n 1; }
+enrol() {
+  printf '{"enroll_secret":"%s","host_identifier":"%s","host_details":{"system_info":{"hostname":"%s"},"os_version":{"platform":"%s"}}}' "$TOKEN" "$HOSTID" "$HOSTID" "$OS_ID" > "$TMP/req"
+  post enroll || fail "$(why)"
+  NODEKEY=$(keyval "$TMP/resp")
+  printf '%s' "$NODEKEY" | grep -Eq '^[A-Za-z0-9_-]{43}$' || fail "the box did not accept this enrol secret (revoked or expired token: run the install command again)" 2
+  printf '%s\n' "$NODEKEY" > "$KEYF"
+  # a new node has had no report yet
+  rm -f "$S/last-full"
+}
+NODEKEY=''
+# read returns 1 at the end of a file without a final newline although it set the variable: the key is written with one and read either way
+[ ! -s "$KEYF" ] || read -r NODEKEY < "$KEYF" || [ -n "$NODEKEY" ] || NODEKEY=''
+printf '%s' "$NODEKEY" | grep -Eq '^[A-Za-z0-9_-]{43}$' || { NODEKEY=''; enrol; }
+
+# ---- ask the box for this node's schedule, as osquery does every five minutes ----
+config() {
+  printf '{"node_key":"%s","reporter":"%s"}' "$NODEKEY" "$RVERSION" > "$TMP/req"
+  post config || fail "asking the box for this machine's schedule failed: $(why)"
+}
+config
+if invalid; then enrol; config; fi
+if invalid; then fail "the box refused this machine's node key twice" 2; fi
+# The interval the box gives each query this reporter answers, by name. A small JSON reader goes through the answer (the query texts hold quotes,
+# commas and braces) and prints "name seconds" for each schedule entry whose interval is a whole number; nothing else of it is used.
+head -c 65536 "$TMP/resp" | awk '
+  { s = s $0 "\n" }
+  END {
+    n = length(s); d = 0; instr = 0; str = ""; last = ""
+    for (i = 1; i <= n; i++) {
+      c = substr(s, i, 1)
+      if (instr) {
+        if (c == "\\") { i++; str = str "?"; continue }
+        if (c == "\"") { instr = 0; last = str; continue }
+        if (length(str) < 64) str = str c
+        continue
+      }
+      if (c == "\"") { instr = 1; str = ""; continue }
+      if (c == "{" || c == "[") { d++; key[d] = ""; continue }
+      if (c == "}" || c == "]") { if (d > 0) d--; continue }
+      if (c == ":") { key[d] = last; continue }
+      if (c == ",") { key[d] = ""; continue }
+      if (c ~ /[-0-9]/) {
+        num = c
+        while (i < n && substr(s, i + 1, 1) ~ /[-+0-9.eE]/) { i++; num = num substr(s, i, 1) }
+        if (d == 3 && key[1] == "schedule" && key[3] == "interval" && num ~ /^(0|[1-9][0-9]*)$/ && length(num) <= 9) print key[2], num
+      }
+    }
+  }' > "$TMP/intervals" 2>/dev/null || : > "$TMP/intervals"
+# The shortest of those intervals is how often the box wants a full report, never less often than hourly (an answer without them: hourly).
+EVERY=3600
+while read -r Q IV; do
+  case "$Q" in os_version|system_info|interfaces|kernel_info|listening_ports|deb_packages) ;; *) continue ;; esac
+  case "$IV" in ''|*[!0-9]*) continue ;; esac
+  if [ "${#IV}" -le 9 ] && [ "$IV" -lt "$EVERY" ]; then EVERY=$IV; fi
+done < "$TMP/intervals"
+
+# ---- is a full report due ----
+NOW=$(date +%s)
+LAST=''; [ ! -s "$S/last-full" ] || read -r LAST < "$S/last-full" || true
+case "$LAST" in ''|*[!0-9]*|?????????????*) LAST='' ;; esac
+OLDFP=''; [ ! -s "$S/fingerprint" ] || read -r OLDFP < "$S/fingerprint" || true
+# --now that waited for another run is answered by that run's report, when it sent one after this run started
+if [ -n "$NOW_ASKED" ] && [ -n "$WAITED" ] && [ -n "$LAST" ] && [ "$LAST" -ge "$START" ]; then NOW_ASKED=''; fi
+DUE=''
+if [ -n "$NOW_ASKED" ]; then DUE='asked by hand'
+elif [ -z "$LAST" ]; then DUE='first report'
+elif [ "$EVERY" -le 60 ]; then DUE='the box asked for it'
+# a minute early, so that a run a few seconds before the hour does not put the report off by five minutes; a clock set back counts as due
+elif [ "$NOW" -lt "$LAST" ] || [ $((NOW - LAST)) -ge $((EVERY - 60)) ]; then DUE='scheduled'
+# the box takes one list per address every 5 minutes: a change sooner after the last report waits for the next run (the fingerprint
+# is kept as it was, so that run still sees the change)
+elif [ "$FP" != "$OLDFP" ] && [ $((NOW - LAST)) -ge 305 ]; then DUE='packages or kernel changed'
+fi
+if [ -z "$DUE" ]; then
+  printf '%s %s\n' "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" "checked in with $BOX; no report due" > "$S/last-run"
+  exit 0
+fi
 
 # ---- network addresses: IPv4 and MAC of each card; the address this machine reaches the box from comes first ----
 # The box accepts a report only from an address the report itself lists, so that address must be in the first eight rows.
@@ -208,12 +370,27 @@ ip -o -4 addr show scope global 2>/dev/null | while read -r _ IFACE _ ADDR _; do
 done | sort | head -n 8 | cut -d' ' -f2- | paste -sd, - > "$TMP/ifaces" || true
 [ -s "$TMP/ifaces" ] || fail "no IPv4 address with a hardware address was found on this machine"
 
+# ---- hardware, and whether this is a container ----
+# A container shares its host's kernel and firmware: its hardware and its kernel's package are not its own, so they are sent empty.
+CONTAINER=''
+if [ -e /run/.containerenv ] || [ -e /.dockerenv ] || [ -e /run/systemd/container ]; then CONTAINER=1
+elif tr '\000' '\n' < /proc/1/environ 2>/dev/null | grep -q '^container='; then CONTAINER=1; fi
+# The maker and model the firmware reports (SMBIOS, what osquery's system_info reads); a board without one (ARM) names itself in its
+# device tree. Placeholders such as "Default string" are sent as they are: the box knows them.
+HWVENDOR=''; HWMODEL=''
+if [ -z "$CONTAINER" ]; then
+  HWVENDOR=$(head -c 512 /sys/class/dmi/id/sys_vendor 2>/dev/null | head -n 1 || true)
+  HWMODEL=$(head -c 512 /sys/class/dmi/id/product_name 2>/dev/null | head -n 1 || true)
+  [ -n "$HWMODEL" ] || HWMODEL=$(head -c 512 /proc/device-tree/model 2>/dev/null | tr -d '\000' | head -n 1 || true)
+fi
+HWVENDOR=$(plain "$HWVENDOR" 100); HWMODEL=$(plain "$HWMODEL" 100)
+
 # ---- installed packages ----
 # Each package manager's output is read with a strict shape per line; a line that does not fit is dropped and counted, and when nothing fits
-# at all the report is refused (the output is of a shape this script does not know), never guessed.
-PKQ=''
-if command -v apk >/dev/null 2>&1 && [ -d /lib/apk/db ]; then
-  PKQ=apk_packages
+# at all the report is refused (the output is of a shape this script does not know), never guessed. A machine with none of these package
+# managers still sends the rest of the report.
+case "$PKQ" in
+apk_packages)
   apk list -I > "$TMP/raw" 2>/dev/null || fail "apk list failed"
   # openssh-10.2_p1-r1 x86_64 {openssh} (BSD-2-Clause) [installed]
   awk -v max="$MAXROWS" '
@@ -228,8 +405,8 @@ if command -v apk >/dev/null 2>&1 && [ -d /lib/apk/db ]; then
     }
     bad_line { bad++ }
     END { if (good == 0) exit 4; if (bad > 0) print bad " apk lines were not read" > "/dev/stderr" }' "$TMP/raw" > "$TMP/pkgs" || fail "apk list printed nothing this script can read" 4
-elif command -v pacman >/dev/null 2>&1 && [ -d /var/lib/pacman/local ]; then
-  PKQ=pacman_packages
+  ;;
+pacman_packages)
   pacman -Q > "$TMP/raw" 2>/dev/null || fail "pacman -Q failed"
   # linux 6.12.1.arch1-1
   awk -v max="$MAXROWS" '
@@ -241,8 +418,8 @@ elif command -v pacman >/dev/null 2>&1 && [ -d /var/lib/pacman/local ]; then
     }
     bad_line { bad++ }
     END { if (good == 0) exit 4; if (bad > 0) print bad " pacman lines were not read" > "/dev/stderr" }' "$TMP/raw" > "$TMP/pkgs" || fail "pacman -Q printed nothing this script can read" 4
-elif command -v dpkg-query >/dev/null 2>&1 && [ -e /var/lib/dpkg/status ]; then
-  PKQ=deb_packages
+  ;;
+deb_packages)
   # Who built each package: the host of its Homepage, the domain of its Maintainer's address (never the name or the address), and the
   # Origin label and host of the apt archive whose list holds the installed version (the Release file next to the list names it; the
   # box reads its own packages the same way). The Maintainer is the last field: it is free text, and a tab in it stays in it.
@@ -288,8 +465,8 @@ elif command -v dpkg-query >/dev/null 2>&1 && [ -e /var/lib/dpkg/status ]; then
     }
     bad_line { bad++ }
     END { if (good == 0) exit 4; if (bad > 0) print bad " dpkg lines were not read" > "/dev/stderr" }' "$TMP/origins" "$TMP/raw" > "$TMP/pkgs" || fail "dpkg-query printed nothing this script can read" 4
-elif command -v rpm >/dev/null 2>&1; then
-  PKQ=rpm_packages
+  ;;
+rpm_packages)
   # Who built each package: its Vendor (an organisation's name, without an address part), the host of its URL, and the domain of its
   # Packager's address (never the name or the address). The Packager is the last field: it is free text, and a tab in it stays in it.
   rpm -qa --qf '%{NAME}\t%{EPOCHNUM}\t%{VERSION}\t%{RELEASE}\t%{ARCH}\t%{VENDOR}\t%{URL}\t%{PACKAGER}\n' > "$TMP/raw" 2>/dev/null || fail "rpm -qa failed"
@@ -308,39 +485,134 @@ elif command -v rpm >/dev/null 2>&1; then
     }
     bad_line { bad++ }
     END { if (good == 0) exit 4; if (bad > 0) print bad " rpm lines were not read" > "/dev/stderr" }' "$TMP/raw" > "$TMP/pkgs" || fail "rpm printed nothing this script can read" 4
-else
-  fail "no package manager this script reads (apk, pacman, dpkg, rpm) was found" 4
+  ;;
+esac
+
+# ---- the running kernel and the package it came from ----
+# The package that owns the running kernel's modules.builtin, asked of this machine's own package manager; "" when no package owns it (a
+# kernel built by hand) and in a container (the kernel is the host's). Usr-merged systems register the file under /lib or /usr/lib: both
+# names, and the file's real path, are asked.
+KPKG=''
+if [ -z "$CONTAINER" ] && [ -n "$PKQ" ] && printf '%s' "$KREL" | grep -Eq '^[A-Za-z0-9._+~-]{1,100}$'; then
+  for F in "/lib/modules/$KREL/modules.builtin" "/usr/lib/modules/$KREL/modules.builtin" "$(readlink -f "/lib/modules/$KREL/modules.builtin" 2>/dev/null || true)"; do
+    [ -n "$F" ] && [ -e "$F" ] || continue
+    O=''
+    case "$PKQ" in
+      # /lib/modules/6.18.63-0-lts/modules.builtin is owned by linux-lts-6.18.63-r0
+      apk_packages) O=$(apk info --who-owns "$F" 2>/dev/null | sed -n 's/^.* is owned by //p' | head -n 1 | sed 's/-[0-9][^-]*-r[0-9][0-9]*$//') ;;
+      pacman_packages) O=$(pacman -Qqo "$F" 2>/dev/null | head -n 1) ;;
+      # linux-image-6.12.57+deb13-amd64: /usr/lib/modules/6.12.57+deb13-amd64/modules.builtin
+      deb_packages) O=$(dpkg-query -S "$F" 2>/dev/null | grep -v '^diversion ' | head -n 1 | sed 's/[:,].*//') ;;
+      rpm_packages) O=$(rpm -qf --qf '%{NAME}\n' "$F" 2>/dev/null | head -n 1) ;;
+    esac
+    if printf '%s' "$O" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9._+-]{0,99}$'; then KPKG=$O; break; fi
+  done
 fi
 
-# ---- enrol, once: the node key is kept; it is asked for again only when the box no longer knows it ----
-KEYF=$S/node-key
-keyval() { sed -n 's/.*"node_key" *: *"\([A-Za-z0-9_-]*\)".*/\1/p' "$1" | head -n 1; }
-enrol() {
-  printf '{"enroll_secret":"%s","host_identifier":"%s","host_details":{"system_info":{"hostname":"%s"},"os_version":{"platform":"%s"}}}' "$TOKEN" "$HOSTID" "$HOSTID" "$OS_ID" > "$TMP/req"
-  post enroll || fail "$(why)"
-  NODEKEY=$(keyval "$TMP/resp")
-  printf '%s' "$NODEKEY" | grep -Eq '^[A-Za-z0-9_-]{43}$' || fail "the box did not accept this enrol secret (revoked or expired token: run the install command again)" 2
-  printf '%s\n' "$NODEKEY" > "$KEYF"
-}
-NODEKEY=''
-# read returns 1 at the end of a file without a final newline although it set the variable: the key is written with one and read either way
-[ ! -s "$KEYF" ] || read -r NODEKEY < "$KEYF" || [ -n "$NODEKEY" ] || NODEKEY=''
-printf '%s' "$NODEKEY" | grep -Eq '^[A-Za-z0-9_-]{43}$' || { NODEKEY=''; enrol; }
+# ---- listening ports, as Vedette's osquery query reads them (schedule.go, listening_ports) ----
+# TCP sockets in LISTEN and bound UDP sockets of this machine's network namespace, from /proc/net; loopback (127/8, ::1) is left out.
+# /proc/net prints each address as the 32-bit words of the kernel's memory: the bytes are turned on a little-endian machine only.
+LE=1; [ "$(printf ab | od -An -tx2 2>/dev/null | tr -d ' \n')" != 6162 ] || LE=0
+PORTS_READ=''
+: > "$TMP/listen"
+for F in tcp tcp6 udp udp6; do
+  [ -r "/proc/net/$F" ] || continue
+  PORTS_READ=1
+  awk -v f="$F" -v le="$LE" '
+    function hex(s,   i, v) { v = 0; for (i = 1; i <= length(s); i++) v = v * 16 + index("0123456789ABCDEF", substr(s, i, 1)) - 1; return v }
+    function word(h) { return le ? substr(h, 7, 2) substr(h, 5, 2) substr(h, 3, 2) substr(h, 1, 2) : h }
+    # an IPv6 address as inet_ntop (osquery) prints it: lower-case groups, the first longest run of two or more zero groups as "::",
+    # and the IPv4 address inside ::a.b.c.d and ::ffff:a.b.c.d dotted
+    function v6(h,   b, w, x, i, best, bl, cs, o) {
+      b = ""; for (w = 0; w < 4; w++) b = b word(substr(h, w * 8 + 1, 8))
+      for (i = 0; i < 8; i++) x[i] = hex(substr(b, i * 4 + 1, 4))
+      best = -1; bl = 0; cs = -1
+      for (i = 0; i < 8; i++) {
+        if (x[i] != 0) { cs = -1; continue }
+        if (cs < 0) cs = i
+        if (i - cs + 1 > bl) { bl = i - cs + 1; best = cs }
+      }
+      if (bl < 2) best = -1
+      if (best == 0 && (bl == 6 || (bl == 5 && x[5] == 65535)))
+        return "::" (bl == 5 ? "ffff:" : "") int(x[6] / 256) "." (x[6] % 256) "." int(x[7] / 256) "." (x[7] % 256)
+      o = ""
+      for (i = 0; i < 8; i++) {
+        if (i == best) { o = o "::"; i += bl - 1; continue }
+        o = o ((o == "" || o ~ /:$/) ? "" : ":") sprintf("%x", x[i])
+      }
+      return o
+    }
+    FNR == 1 { next }
+    {
+      if ($2 !~ /^[0-9A-F]+:[0-9A-F][0-9A-F][0-9A-F][0-9A-F]$/ || $3 !~ /:[0-9A-F]+$/ || $10 !~ /^[0-9]+$/) next
+      split($2, l, ":"); split($3, r, ":")
+      port = hex(l[2])
+      if (port == 0) next
+      if (f ~ /^tcp/) { if ($4 != "0A") next; proto = 6 } else { if (hex(r[2]) != 0) next; proto = 17 }
+      if (length(l[1]) == 8) { a = word(l[1]); a = hex(substr(a, 1, 2)) "." hex(substr(a, 3, 2)) "." hex(substr(a, 5, 2)) "." hex(substr(a, 7, 2)) }
+      else if (length(l[1]) == 32) a = v6(l[1])
+      else next
+      if (a ~ /^127\./ || a == "::1") next
+      print proto "\t" port "\t" a "\t" $10
+    }' "/proc/net/$F" >> "$TMP/listen" 2>/dev/null || true
+done
+# The program behind each socket. One ls of every process's open files gives the candidates whose link reads socket:[inode] for an inode
+# above; each is then read back with readlink and kept only when its link is exactly that (a file named "socket:[N]", or a name with a
+# line break that forges a line of ls, is never taken for the socket). A holder other than pid 1 is preferred: systemd's socket
+# activation hands its listening socket to the service.
+: > "$TMP/holders"
+if [ -s "$TMP/listen" ]; then
+  # shellcheck disable=SC2012 # ls is read for candidates only; each is checked with readlink below
+  QUOTING_STYLE=literal ls -ln /proc/[0-9]*/fd 2>/dev/null | awk '
+    FILENAME == ARGV[1] { want[$4] = 1; next }
+    /^\/proc\/[0-9]+\/fd:$/ { split($0, p, "/"); pid = p[3]; next }
+    pid != "" {
+      i = index($0, " -> "); if (i == 0) next
+      n = split(substr($0, 1, i - 1), w, " "); t = substr($0, i + 4)
+      if (w[n] !~ /^[0-9]+$/ || t !~ /^socket:\[[0-9]+\]$/) next
+      ino = substr(t, 9, length(t) - 9)
+      if ((ino in want) && c++ < 5000) print ino, pid, w[n]
+    }' "$TMP/listen" - > "$TMP/candidates" 2>/dev/null || true
+  while read -r INO P FDN; do
+    if [ "$(readlink "/proc/$P/fd/$FDN" 2>/dev/null || true)" = "socket:[$INO]" ]; then printf '%s %s\n' "$INO" "$P"; fi
+  done < "$TMP/candidates" > "$TMP/holders"
+fi
+# One row per port, protocol and address (osquery's DISTINCT), with the program's name (its comm, through the plain set). At most one
+# row more than the box keeps: a longer list then reaches the box as cut, and it keeps the ports it knows (as for osquery's).
+awk -v keep="$PLAINSET" '
+  FILENAME == ARGV[1] { if (!($1 in pid) || pid[$1] == 1 || ($2 != 1 && $2 + 0 < pid[$1] + 0)) pid[$1] = $2; next }
+  {
+    k = $1 "\t" $2 "\t" $3
+    name = ""
+    if ($4 in pid) {
+      p = pid[$4]
+      if (!(p in comm)) { c = ""; f = "/proc/" p "/comm"; if ((getline c < f) <= 0) c = ""; close(f); gsub("[^" keep "]", "", c); comm[p] = substr(c, 1, 64) }
+      name = comm[p]
+    }
+    if (!(k in row) || (row[k] == "" && name != "")) row[k] = name
+  }
+  END { for (k in row) { split(k, v, "\t"); printf "{\"port\":\"%s\",\"protocol\":\"%s\",\"address\":\"%s\",\"name\":\"%s\"}\n", v[2], v[1], v[3], row[k] } }' \
+  "$TMP/holders" "$TMP/listen" | sort | head -n "$((MAXROWS + 1))" | paste -sd, - > "$TMP/ports" || true
 
 send() {
   {
     printf '{"node_key":"%s","log_type":"result","data":[' "$NODEKEY"
     printf '{"name":"os_version","action":"snapshot","snapshot":[{"name":"%s","version":"%s","platform":"%s","arch":"%s"}]},' "$OS_NAME" "$OS_VERSION" "$OS_ID" "$ARCH"
-    printf '{"name":"system_info","action":"snapshot","snapshot":[{"hostname":"%s"}]},' "$LIVEHOST"
+    printf '{"name":"system_info","action":"snapshot","snapshot":[{"hostname":"%s","hardware_vendor":"%s","hardware_model":"%s"}]},' "$LIVEHOST" "$HWVENDOR" "$HWMODEL"
     printf '{"name":"interfaces","action":"snapshot","snapshot":[%s]},' "$(cat "$TMP/ifaces")"
-    printf '{"name":"%s","action":"snapshot","snapshot":[' "$PKQ"; cat "$TMP/pkgs"; printf ']}]}'
+    printf '{"name":"kernel_info","action":"snapshot","snapshot":[{"version":"%s","package":"%s"}]}' "$KREL" "$KPKG"
+    if [ -n "$PORTS_READ" ]; then printf ',{"name":"listening_ports","action":"snapshot","snapshot":['; cat "$TMP/ports"; printf ']}'; fi
+    if [ -n "$PKQ" ]; then printf ',{"name":"%s","action":"snapshot","snapshot":[' "$PKQ"; cat "$TMP/pkgs"; printf ']}'; fi
+    printf ']}'
   } > "$TMP/req"
   post log || fail "sending the report failed: $(why)"
 }
 send
-if grep -q '"node_invalid" *: *true' "$TMP/resp"; then NODEKEY=''; enrol; send; fi
-if grep -q '"node_invalid" *: *true' "$TMP/resp"; then fail "the box refused this machine's node key twice" 2; fi
-printf '%s %s\n' "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" "sent $PKQ to $BOX" > "$S/last-run"
+if invalid; then NODEKEY=''; enrol; send; fi
+if invalid; then fail "the box refused this machine's node key twice" 2; fi
+date +%s > "$S/last-full"
+printf '%s\n' "$FP" > "$S/fingerprint"
+printf '%s %s\n' "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" "sent the full report (${DUE}; ${PKQ:-no package list}) to $BOX" > "$S/last-run"
 VEDETTE_REPORTER
   chmod 755 "$RTMP"; mv -f "$RTMP" "$RBIN"
   # osquery and the reporter never both enrol this machine (the box keeps one node per host name). Only an osqueryd that Vedette's own install
@@ -348,8 +620,11 @@ VEDETTE_REPORTER
   if [ "$INIT" != none ] && svc_known; then
     if osq_ours; then svc_disable_stop; else echo "osqueryd is installed here and is not managed by Vedette; the reporter was installed next to it and osqueryd was left as it is."; fi
   fi
-  # one minute of the hour per machine, so that a fleet does not report in the same second
-  MIN=$(printf '%s' "$HOSTID" | cksum | awk '{ print $1 % 60 }')
+  # Every five minutes, as often as osquery asks the box for its config, so that the box's asks (a first report, a person's "ask now", a list it
+  # wants again) are answered within five minutes and a silent machine is noticed. Each machine has its own place in the five minutes (cron:
+  # its minute; systemd: its delay after boot, the timer then counts five minutes from each run), so that a fleet does not call at once.
+  SPREAD=$(printf '%s' "$HOSTID" | cksum | awk '{ print $1 % 1200 }') # small, so the shell's arithmetic below never overflows
+  MINS=$(awk -v o="$((SPREAD % 5))" 'BEGIN { for (m = o; m < 60; m += 5) printf "%s%d", (m > o ? "," : ""), m }')
   case "$SCHED" in
     systemd)
       cat > /etc/systemd/system/vedette-reporter.service <<UNIT
@@ -360,6 +635,7 @@ After=network-online.target
 [Service]
 Type=oneshot
 ExecStart=$RBIN
+TimeoutStartSec=20min
 NoNewPrivileges=true
 PrivateTmp=true
 ProtectHome=true
@@ -367,34 +643,40 @@ ProtectSystem=full
 UNIT
       cat > /etc/systemd/system/vedette-reporter.timer <<UNIT
 [Unit]
-Description=Vedette package reporter, every hour
+Description=Vedette package reporter, every five minutes
 
 [Timer]
-OnCalendar=*-*-* *:$MIN:00
-RandomizedDelaySec=60
-Persistent=true
+OnBootSec=$((60 + SPREAD % 240))s
+OnUnitActiveSec=300
+AccuracySec=1s
 
 [Install]
 WantedBy=timers.target
 UNIT
       systemctl daemon-reload
-      if ! systemctl enable --now vedette-reporter.timer >/dev/null 2>&1 || ! systemctl is-active --quiet vedette-reporter.timer; then
-        echo "systemd did not start vedette-reporter.timer: the hourly report would not run." >&2; return 1
-      fi ;;
+      # restarted, not only started: a timer from an earlier install keeps its old schedule until then. It runs the reporter at once
+      # (its boot delay has passed); the first report below waits for that run.
+      if ! systemctl enable --quiet vedette-reporter.timer >/dev/null 2>&1 || ! systemctl restart vedette-reporter.timer >/dev/null 2>&1 || ! systemctl is-active --quiet vedette-reporter.timer; then
+        echo "systemd did not start vedette-reporter.timer: the reporter would not run." >&2; return 1
+      fi
+      WHEN="every five minutes, systemd timer" ;;
     cron.d)
-      printf '%s * * * * root %s >/dev/null 2>&1\n' "$MIN" "$RBIN" > "$CRON_D"
-      chmod 644 "$CRON_D" ;;
+      printf '%s * * * * root %s >/dev/null 2>&1\n' "$MINS" "$RBIN" > "$CRON_D"
+      chmod 644 "$CRON_D"
+      WHEN="every five minutes from minute $((SPREAD % 5)), cron.d" ;;
     busybox)
       touch "$BB_CRON"
       cron_strip || { echo "Could not read $BB_CRON; the crontab was left as it is." >&2; return 1; }
-      printf '%s * * * * %s >/dev/null 2>&1 # vedette-reporter\n' "$MIN" "$RBIN" >> "$BB_CRON"
+      printf '%s * * * * %s >/dev/null 2>&1 # vedette-reporter\n' "$MINS" "$RBIN" >> "$BB_CRON"
+      WHEN="every five minutes from minute $((SPREAD % 5)), busybox crond"
       if command -v rc-service >/dev/null 2>&1; then rc-update add crond default >/dev/null 2>&1 || true; rc-service crond start >/dev/null 2>&1 || true; fi
-      if command -v pgrep >/dev/null 2>&1 && ! pgrep crond >/dev/null 2>&1; then echo "Note: crond is not running on this machine, so the hourly report will not run until it is started (Alpine: rc-service crond start)." >&2; fi ;;
+      if command -v pgrep >/dev/null 2>&1 && ! pgrep crond >/dev/null 2>&1; then echo "Note: crond is not running on this machine, so the reporter will not run until it is started (Alpine: rc-service crond start)." >&2; fi ;;
   esac
   # The schedule is in place before the first report, so a failure of the first one (a network that is not up yet) does not leave a reporter that never runs.
+  # --now: the full report goes now (an upgrade in place included), or is the one a scheduled run started meanwhile has just sent.
   echo "Sending this machine's packages to Vedette..."
-  "$RBIN" || { echo "The package reporter was installed and scheduled every hour (minute $MIN, $SCHED), but its first report failed (see above and $RSTATE/last-run). Check that the box address is reachable from here and the token is still valid, then run: $RBIN" >&2; return 3; }
-  echo "Installed. This machine's operating system and packages appear in Vedette now and are refreshed every hour (minute $MIN, $SCHED)."
+  "$RBIN" --now || { echo "The package reporter was installed and runs $WHEN, but its first report failed (see above and $RSTATE/last-run). Check that the box address is reachable from here and the token is still valid, then run: $RBIN --now" >&2; return 3; }
+  echo "Installed. This machine's operating system, packages, kernel and listening ports appear in Vedette now. The reporter checks in with the box $WHEN; it sends them again when Vedette asks, when packages or the kernel change, and at least hourly."
 }
 
 [ -n "$TOKEN" ] || { echo "Missing --token. Copy the install command from Vedette, Devices › Setup › Agents." >&2; exit 2; }
@@ -426,7 +708,7 @@ HOSTID=$(uname -n | tr -cd 'A-Za-z0-9._-')
 
 if [ -n "$WHY" ]; then
   echo "osquery cannot be installed on ${OS_NAME}: ${WHY}."
-  echo "Installing the Vedette package reporter instead (same token, same box; it reports this machine's packages every hour)."
+  echo "Installing the Vedette package reporter instead (same token, same box; it checks in every five minutes and reports this machine's packages at least hourly)."
   install_reporter
   exit $?
 fi

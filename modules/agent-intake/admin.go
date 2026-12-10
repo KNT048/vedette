@@ -79,6 +79,7 @@ func (h *AdminHandlers) InventoryGetInventoryAgents(ctx context.Context) (*oas.I
 		out.Nodes = append(out.Nodes, oas.InventoryGetInventoryAgentsOKNodesItem{
 			ID: n.ID, TokenID: n.TokenID, Host: n.Host, Os: oas.InventoryGetInventoryAgentsOKNodesItemOs(n.OS), State: oas.InventoryGetInventoryAgentsOKNodesItemState(n.State),
 			EnrolledAt: n.EnrolledAt, LastSeen: n.LastSeen, LastResultAt: nilTime(n.LastResult), QuietSince: nilTime(n.QuietSince), RhythmS: seconds(n.Rhythm),
+			Program: oas.InventoryGetInventoryAgentsOKNodesItemProgram(n.Program), Outdated: n.Outdated,
 		})
 	}
 	w, err := h.s.Wazuh(ctx)
@@ -190,13 +191,17 @@ func (h *AdminHandlers) InventoryGetInventoryAgentsDevicesIDReport(ctx context.C
 	}
 	w := toWire(st)
 	out := &oas.InventoryGetInventoryAgentsDevicesIDReportOK{Agent: oas.InventoryGetInventoryAgentsDevicesIDReportOKAgent(st.Agent), AskedAt: w.asked, AskAgainAt: w.again,
-		LastSeen: w.seen, QuietSince: w.quiet, Stale: st.Stale, WazuhIntervalMinutes: w.minutes, RhythmS: w.rhythm, Off: st.Off,
-		State: oas.NilInventoryGetInventoryAgentsDevicesIDReportOKState{Null: true}, Os: oas.NilInventoryGetInventoryAgentsDevicesIDReportOKOs{Null: true}}
+		LastSeen: w.seen, QuietSince: w.quiet, Stale: st.Stale, WazuhIntervalMinutes: w.minutes, RhythmS: w.rhythm, Off: st.Off, Outdated: st.Outdated,
+		State: oas.NilInventoryGetInventoryAgentsDevicesIDReportOKState{Null: true}, Os: oas.NilInventoryGetInventoryAgentsDevicesIDReportOKOs{Null: true},
+		Program: oas.NilInventoryGetInventoryAgentsDevicesIDReportOKProgram{Null: true}}
 	if st.State != "" {
 		out.State = oas.NewNilInventoryGetInventoryAgentsDevicesIDReportOKState(oas.InventoryGetInventoryAgentsDevicesIDReportOKState(st.State))
 	}
 	if st.OS != "" {
 		out.Os = oas.NewNilInventoryGetInventoryAgentsDevicesIDReportOKOs(oas.InventoryGetInventoryAgentsDevicesIDReportOKOs(st.OS))
+	}
+	if st.Program != "" {
+		out.Program = oas.NewNilInventoryGetInventoryAgentsDevicesIDReportOKProgram(oas.InventoryGetInventoryAgentsDevicesIDReportOKProgram(st.Program))
 	}
 	return out, nil
 }
@@ -220,13 +225,17 @@ func (h *AdminHandlers) InventoryPostInventoryAgentsDevicesIDReport(ctx context.
 	}
 	w := toWire(st)
 	out := &oas.InventoryPostInventoryAgentsDevicesIDReportOK{Agent: oas.InventoryPostInventoryAgentsDevicesIDReportOKAgent(st.Agent), AskedAt: w.asked, AskAgainAt: w.again,
-		LastSeen: w.seen, QuietSince: w.quiet, Stale: st.Stale, WazuhIntervalMinutes: w.minutes, RhythmS: w.rhythm, Off: st.Off,
-		State: oas.NilInventoryPostInventoryAgentsDevicesIDReportOKState{Null: true}, Os: oas.NilInventoryPostInventoryAgentsDevicesIDReportOKOs{Null: true}}
+		LastSeen: w.seen, QuietSince: w.quiet, Stale: st.Stale, WazuhIntervalMinutes: w.minutes, RhythmS: w.rhythm, Off: st.Off, Outdated: st.Outdated,
+		State: oas.NilInventoryPostInventoryAgentsDevicesIDReportOKState{Null: true}, Os: oas.NilInventoryPostInventoryAgentsDevicesIDReportOKOs{Null: true},
+		Program: oas.NilInventoryPostInventoryAgentsDevicesIDReportOKProgram{Null: true}}
 	if st.State != "" {
 		out.State = oas.NewNilInventoryPostInventoryAgentsDevicesIDReportOKState(oas.InventoryPostInventoryAgentsDevicesIDReportOKState(st.State))
 	}
 	if st.OS != "" {
 		out.Os = oas.NewNilInventoryPostInventoryAgentsDevicesIDReportOKOs(oas.InventoryPostInventoryAgentsDevicesIDReportOKOs(st.OS))
+	}
+	if st.Program != "" {
+		out.Program = oas.NewNilInventoryPostInventoryAgentsDevicesIDReportOKProgram(oas.InventoryPostInventoryAgentsDevicesIDReportOKProgram(st.Program))
 	}
 	return out, nil
 }

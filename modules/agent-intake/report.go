@@ -147,6 +147,11 @@ type ReportState struct {
 	Rhythm     time.Duration
 	// OS is the machine's system (osquery only).
 	OS string
+	// Program is what reports on the machine (ProgramOsquery or ProgramReporter) when Agent is ReportOsquery, "" otherwise; Outdated says
+	// it is a package reporter older than the one this box installs (ReporterVersion): it cannot be asked (AskReport), and running the
+	// install command on the machine again updates it.
+	Program  string
+	Outdated bool
 	// WazuhMinutes is the Wazuh pull's interval when Agent is ReportWazuh, else 0.
 	WazuhMinutes int
 	// Setup is the token "Show setup" shows for the device: the token its osquery agent enrolled with, else the newest token a person
@@ -204,7 +209,7 @@ func (s *Service) reportState(ctx context.Context, device string) (ReportState, 
 				live = top
 			}
 			c := live.cadence("")
-			st := ReportState{Agent: ReportOsquery, LastSeen: live.lastCall, Rhythm: c.Rhythm(), OS: osOf(live.platform)}
+			st := ReportState{Agent: ReportOsquery, LastSeen: live.lastCall, Rhythm: c.Rhythm(), OS: osOf(live.platform), Program: live.program(), Outdated: live.outdated()}
 			st.State, st.QuietSince = NodeHealth(c, now)
 			st.Stale = st.State == StateQuiet // one rule: "no agent reports this device now" and "quiet" are the same fact
 			if askOpen(nodeRow{askedAt: n.askedAt, softwareAt: n.softwareAt}, now) {
@@ -272,9 +277,18 @@ func errCannotAsk() error {
 	return apierr.New(409, "cannot_ask", "Vedette cannot ask this device's agent to report now: only an osquery agent enrolled with this box can be asked.")
 }
 
+// errReporterOutdated is the 409 of an ask of a device whose package reporter is older than the one this box installs (ReporterVersion):
+// the hourly reporters before version 2 never fetch their config, so the ask would never reach them, and the box cannot update the
+// script on the machine itself.
+func errReporterOutdated() error {
+	return apierr.New(409, "reporter_outdated", "This machine runs an older Vedette reporter, which cannot be asked to report now. Run the install command on the machine again (Show setup) to update it; it then reports within five minutes of an ask.")
+}
+
 // AskReport asks the osquery node bound to the device to send its software now (operator, audited). An ask that is still open is
 // answered as it is (nothing written, no second audit row); a new ask within reportCooldown of the last is 429 rate_limited; a device
-// Vedette cannot ask (Wazuh only, no agent) is 409 cannot_ask; an unknown device 404.
+// Vedette cannot ask (Wazuh only, no agent) is 409 cannot_ask, one whose package reporter is outdated 409 reporter_outdated; an unknown
+// device 404. A package reporter of the box's version fetches its config every five minutes and reads the intervals of the queries it
+// answers, so it is asked the way osquery is.
 func (s *Service) AskReport(ctx context.Context, actor, device string) (ReportState, error) {
 	st, n, err := s.reportState(ctx, device)
 	if err != nil {
@@ -285,6 +299,9 @@ func (s *Service) AskReport(ctx context.Context, actor, device string) (ReportSt
 	}
 	if st.Agent != ReportOsquery {
 		return ReportState{}, errCannotAsk()
+	}
+	if st.Outdated {
+		return ReportState{}, errReporterOutdated()
 	}
 	if !st.AskedAt.IsZero() {
 		return st, nil

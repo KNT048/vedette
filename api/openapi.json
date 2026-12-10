@@ -65996,6 +65996,11 @@
                   "node_key": {
                     "type": "string",
                     "maxLength": 128
+                  },
+                  "reporter": {
+                    "description": "Sent only by the Vedette package reporter (the install script's reporter for systems osquery does not run on): its version, digits. A node that sends it fetches its config every 5 minutes like osquery; anything that is not a version is ignored",
+                    "type": "string",
+                    "maxLength": 16
                   }
                 },
                 "required": [
@@ -66594,7 +66599,19 @@
                             "type": "integer",
                             "minimum": -9007199254740991,
                             "maximum": 9007199254740991,
-                            "description": "The interval it is judged by, in seconds: the longer of how often it was told to call (osquery: its 5-minute config refresh; the package reporter: its hourly run) and how often it really calls. Quiet after three of it"
+                            "description": "The interval it is judged by, in seconds: the longer of how often it was told to call (osquery and the Vedette reporter: their 5-minute config fetch; an outdated reporter: its hourly run) and how often it really calls. Quiet after three of it"
+                          },
+                          "program": {
+                            "type": "string",
+                            "enum": [
+                              "osquery",
+                              "reporter"
+                            ],
+                            "description": "What reports on the machine: osquery, or the Vedette package reporter the install script puts where osquery does not run (Alpine and other musl systems, Arch, other architectures)"
+                          },
+                          "outdated": {
+                            "type": "boolean",
+                            "description": "program reporter: the reporter on the machine is older than the one this box installs (an hourly one that cannot be asked included): run the install command on it again; false otherwise"
                           }
                         },
                         "required": [
@@ -66607,7 +66624,9 @@
                           "last_seen",
                           "last_result_at",
                           "quiet_since",
-                          "rhythm_s"
+                          "rhythm_s",
+                          "program",
+                          "outdated"
                         ],
                         "additionalProperties": false
                       },
@@ -66757,7 +66776,7 @@
                         "none",
                         "box"
                       ],
-                      "description": "osquery = an osquery agent enrolled with this box reports on the device: Vedette can ask it to send its software now; wazuh = only the Wazuh pull reads it: Vedette cannot ask, the next pull brings the list; none = no agent of this box reads it now; box = the Vedette box itself, which reads its own packages every hour"
+                      "description": "osquery = an agent enrolled with this box's osquery endpoints reports on the device (osquery itself or the Vedette package reporter, see program): Vedette can ask it to send its software now (an outdated reporter: no); wazuh = only the Wazuh pull reads it: Vedette cannot ask, the next pull brings the list; none = no agent of this box reads it now; box = the Vedette box itself, which reads its own packages every hour"
                     },
                     "asked_at": {
                       "anyOf": [
@@ -66839,7 +66858,7 @@
                           "type": "null"
                         }
                       ],
-                      "description": "agent osquery or wazuh: the interval its state is judged by, in seconds (osquery: the longer of its config refresh and how often it really calls; wazuh: the pull interval); null otherwise"
+                      "description": "agent osquery or wazuh: the interval its state is judged by, in seconds (osquery and the Vedette reporter: the longer of its config refresh and how often it really calls, an outdated reporter its hourly run; wazuh: the pull interval); null otherwise"
                     },
                     "off": {
                       "type": "boolean",
@@ -66876,6 +66895,26 @@
                         }
                       ],
                       "description": "agent wazuh: how often Vedette pulls from the Wazuh server, in minutes (5 or more); null otherwise"
+                    },
+                    "program": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "osquery",
+                            "reporter"
+                          ],
+                          "description": "What reports on the machine: osquery, or the Vedette package reporter the install script puts where osquery does not run (Alpine and other musl systems, Arch, other architectures)"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "agent osquery: what reports on the machine, osquery or the Vedette package reporter; null otherwise"
+                    },
+                    "outdated": {
+                      "type": "boolean",
+                      "description": "agent osquery, program reporter: the reporter on the machine is older than the one this box installs (an hourly reporter included), so it cannot be asked to report now (409 reporter_outdated): show \"run the install command again\" with Show setup; false otherwise"
                     }
                   },
                   "required": [
@@ -66889,7 +66928,9 @@
                     "off",
                     "os",
                     "stale",
-                    "wazuh_interval_minutes"
+                    "wazuh_interval_minutes",
+                    "program",
+                    "outdated"
                   ],
                   "additionalProperties": false
                 }
@@ -66910,7 +66951,7 @@
       },
       "post": {
         "operationId": "inventory_post_inventory_agents_devices_id_report",
-        "summary": "I updated it: ask the device's osquery agent to send its software now. For 15 minutes, or until its list arrives, the box's config gives the agent's software queries (the same read-only queries, nothing else) a 60 s interval; osquery reads its config every 5 minutes. An open ask is answered as it is; a new ask within 10 minutes of the last: 429 rate_limited (retry_after). 409 cannot_ask: no osquery agent of this box reports on the device (Wazuh only, or none). 409 agent_off: a person turned the agent off for this device. 404 not_found. Audited",
+        "summary": "I updated it: ask the device's osquery agent to send its software now. For 15 minutes, or until its list arrives, the box's config gives the agent's software queries (the same read-only queries, nothing else) a 60 s interval; osquery reads its config every 5 minutes. An open ask is answered as it is; a new ask within 10 minutes of the last: 429 rate_limited (retry_after). 409 cannot_ask: no osquery agent of this box reports on the device (Wazuh only, or none). 409 reporter_outdated: the Vedette package reporter on the machine is older than the one this box installs, so it cannot be asked; running the install command on the machine again updates it. 409 agent_off: a person turned the agent off for this device. 404 not_found. Audited",
         "tags": [
           "inventory"
         ],
@@ -66945,7 +66986,7 @@
                         "none",
                         "box"
                       ],
-                      "description": "osquery = an osquery agent enrolled with this box reports on the device: Vedette can ask it to send its software now; wazuh = only the Wazuh pull reads it: Vedette cannot ask, the next pull brings the list; none = no agent of this box reads it now; box = the Vedette box itself, which reads its own packages every hour"
+                      "description": "osquery = an agent enrolled with this box's osquery endpoints reports on the device (osquery itself or the Vedette package reporter, see program): Vedette can ask it to send its software now (an outdated reporter: no); wazuh = only the Wazuh pull reads it: Vedette cannot ask, the next pull brings the list; none = no agent of this box reads it now; box = the Vedette box itself, which reads its own packages every hour"
                     },
                     "asked_at": {
                       "anyOf": [
@@ -67027,7 +67068,7 @@
                           "type": "null"
                         }
                       ],
-                      "description": "agent osquery or wazuh: the interval its state is judged by, in seconds (osquery: the longer of its config refresh and how often it really calls; wazuh: the pull interval); null otherwise"
+                      "description": "agent osquery or wazuh: the interval its state is judged by, in seconds (osquery and the Vedette reporter: the longer of its config refresh and how often it really calls, an outdated reporter its hourly run; wazuh: the pull interval); null otherwise"
                     },
                     "off": {
                       "type": "boolean",
@@ -67064,6 +67105,26 @@
                         }
                       ],
                       "description": "agent wazuh: how often Vedette pulls from the Wazuh server, in minutes (5 or more); null otherwise"
+                    },
+                    "program": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "osquery",
+                            "reporter"
+                          ],
+                          "description": "What reports on the machine: osquery, or the Vedette package reporter the install script puts where osquery does not run (Alpine and other musl systems, Arch, other architectures)"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "agent osquery: what reports on the machine, osquery or the Vedette package reporter; null otherwise"
+                    },
+                    "outdated": {
+                      "type": "boolean",
+                      "description": "agent osquery, program reporter: the reporter on the machine is older than the one this box installs (an hourly reporter included), so it cannot be asked to report now (409 reporter_outdated): show \"run the install command again\" with Show setup; false otherwise"
                     }
                   },
                   "required": [
@@ -67077,7 +67138,9 @@
                     "off",
                     "os",
                     "stale",
-                    "wazuh_interval_minutes"
+                    "wazuh_interval_minutes",
+                    "program",
+                    "outdated"
                   ],
                   "additionalProperties": false
                 }

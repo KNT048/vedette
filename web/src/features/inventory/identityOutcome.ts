@@ -1,7 +1,8 @@
 // What a change to the device's identity (its OS, its type, a detected value used instead of a person's) did to its findings. The box
 // matches the device again after such a change; this reads the device's findings before the write and after it, until the match shows,
-// and says what it closed and opened. Past its bound it says the match is still running, never a result it does not have. A change
-// that does not match the device again (a type that leaves the OS as it was, a host name) says only that it was saved.
+// and says what it closed and opened. A match that changes no finding leaves no trace in them, so past its bound it says only that
+// Vedette has not shown what the change did, never a result it does not have. A change that does not match the device again (a type
+// that leaves the OS as it was, a host name, Keep mine) says only that it was saved.
 import { useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api'

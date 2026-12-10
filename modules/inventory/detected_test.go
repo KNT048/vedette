@@ -361,3 +361,23 @@ func TestINV47_AMergeKeepsTheChoicesOfTheDeviceThatGoes(t *testing.T) {
 		t.Fatalf("kept rows on the device that stays: %d", n)
 	}
 }
+
+// A keep holds for the pair (the person's value, the value read): a person who picks another type is asked about the reading again.
+func TestINV47_KeepEndsWhenThePersonsTypeChanges(t *testing.T) {
+	t.Parallel()
+	e := newDiffersEnv(t)
+	e.enter("kind", "router")
+	e.read(observe.SNMP, observe.Kind, "firewall")
+	if err := e.svc.KeepEntered(e.ctx(), "op@example.com", e.dev, "kind", "firewall"); err != nil {
+		t.Fatal(err)
+	}
+	if e.differs("kind") != nil {
+		t.Fatal("kept: no notice")
+	}
+	if err := e.svc.PatchDevice(e.ctx(), "op@example.com", e.dev, inventory.Patch{Kind: ptr("switch")}); err != nil {
+		t.Fatal(err)
+	}
+	if d := e.differs("kind"); d == nil || d.Entered != "switch" || d.Detected != "firewall" {
+		t.Fatalf("another type of the person's must ask again: %+v", d)
+	}
+}

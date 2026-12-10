@@ -232,8 +232,27 @@ func TestINV41_KeptOSConflictStaysQuietUntilAnotherReading(t *testing.T) {
 	if c := correction(); c == nil || c.Disagrees || c.Value != "FreeBSD" || c.Detected.Value != "JUNOS 15.1R7.9" {
 		t.Fatalf("a kept conflict says nothing, the person's OS stays: %+v", c)
 	}
+	// kept once: a second Keep finds nothing to keep, as for a kept difference, and writes no second audit row
+	wantAPIError(t, e.svc.KeepEntered(e.ctx(), "op@example.com", dev, "os", "JUNOS 15.1R7.9"), 409, "detected_changed")
 	if n := e.count(`SELECT count(*) FROM core_audit WHERE action = 'inventory.keep_entered'`); n != 1 {
 		t.Fatalf("%d keep audit rows", n)
+	}
+
+	// A keep holds for the pair (the person's value, the value read): the person's OS changes, the reading is asked about again,
+	// also when they set the kept value back.
+	for _, os := range []string{"NetBSD", "FreeBSD"} {
+		if err := e.svc.PatchDevice(e.ctx(), "op@example.com", dev, inventory.Patch{OS: ptr(os)}); err != nil {
+			t.Fatal(err)
+		}
+		if c := correction(); c == nil || !c.Disagrees || c.Value != os || c.Detected.Value != "JUNOS 15.1R7.9" {
+			t.Fatalf("after the person's OS changed to %s the conflict must show again: %+v", os, c)
+		}
+	}
+	if n := e.count(`SELECT count(*) FROM inv_detected_keep`); n != 0 {
+		t.Fatalf("%d kept rows after the person's OS changed", n)
+	}
+	if err := e.svc.KeepEntered(e.ctx(), "op@example.com", dev, "os", "JUNOS 15.1R7.9"); err != nil {
+		t.Fatal(err)
 	}
 
 	rec("JUNOS 15.1R8")

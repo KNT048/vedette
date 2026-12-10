@@ -250,6 +250,8 @@ export const SNMP_READS: Record<string, Partial<Record<ObsField, string>>> = {
 
 // INV-47 (modules/inventory/detected.go): a value a person entered wins; a trusted source (agent, SNMP) that reads another one is a difference.
 const keptStore = collection<Record<string, string[]>>('inv_detected_keep', () => ({}))
+/** A keep holds for the pair (the person's value, the value read): the person's value of the field changed, so its keeps go. */
+const forgetKept = (id: string, field: string) => keptStore.update((m) => ({ ...m, [id]: (m[id] ?? []).filter((k) => !k.startsWith(`${field}\u0000`)) }))
 const DETECTED_FIELDS = ['hostname', 'vendor', 'model', 'os', 'kind'] as const
 type DetectedField = (typeof DETECTED_FIELDS)[number]
 const foldText = (v: string) => v.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim()
@@ -302,7 +304,7 @@ function differsOf(a: Asset): NonNullable<DeviceDetail['detected_differs']> {
 function differsFor(a: Asset, field: string, detected: unknown): NonNullable<DeviceDetail['detected_differs']>[number] | undefined {
   const d = differsOf(a).find((x) => x.field === field && x.detected === detected)
   if (d || field !== 'os') return d
-  const c = readOsCorrection(a)
+  const c = osCorrectionOf(a) // a kept conflict is gone here, as a kept difference is
   return c?.disagrees && c.detected && c.detected.value === detected ? { field: 'os', entered: c.value, detected: c.detected.value, source: c.detected.source, seen_at: c.detected.seen_at } : undefined
 }
 function detectedChoice(request: Request, a: Asset, field: string, detected: unknown): Response | DetectedField {
@@ -1306,8 +1308,9 @@ export const handlers = [
       if (os === null || os.length > 200 || /[<>]/.test(os)) return fail(400, 'bad_os', 'The operating system is at most 200 characters and cannot contain < or >.')
       const had = obsOf(a).filter((o) => o.field === 'os' && o.source === 'manual').sort((x, y) => -compareObs(x, y))[0]
       if (os ? had?.value !== os : !!had) { // the same OS again, or a clear with none set, changes nothing and matches nothing
-        // one correction per device: the previous one goes
+        // one correction per device: the previous one goes, and with it what the person kept against a reading (the pair changed)
         obsStore.update((m) => ({ ...m, [a.id]: obsOf(a).filter((o) => !(o.field === 'os' && o.source === 'manual')) }))
+        forgetKept(a.id, 'os')
         if (os) addObs(a, 'os', os, 'manual', 1)
         const best = markCurrent(obsOf(a)).find((o) => o.field === 'os' && o.current)
         patch.os = os ? { value: os, source: 'manual', confidence: 1, seen_at: nowIso() } : best ? { value: best.value, source: best.source, confidence: best.confidence, seen_at: best.seen_at } : null
@@ -1333,6 +1336,7 @@ export const handlers = [
       if (!KINDS.includes(b.kind)) return fail(400, 'bad_kind', `Device type must be one of: ${KINDS.join(', ')}.`)
       if (b.kind !== a.kind) {
         addObs(a, 'kind', b.kind, 'manual', 1)
+        forgetKept(a.id, 'kind')
         patch.kind = b.kind
         if (!metaStore.get()[a.id]?.fragile_manual) patch.fragile = policyFragile(b.kind)
         audit('inventory.set_kind', nameOf(a, a.kind), `${a.kind} → ${b.kind}`)
@@ -1414,6 +1418,7 @@ export const handlers = [
     if (field instanceof Response) return field
     const d = differsFor(a, field, detected)!
     obsStore.update((m) => ({ ...m, [a.id]: obsOf(a).filter((o) => !(o.field === field && o.source === 'manual')) }))
+    forgetKept(a.id, field)
     const read = { value: d.detected, source: d.source, confidence: 0.9, seen_at: d.seen_at }
     assetsStore.update((l) => l.map((x) => (x.id !== a.id ? x : field === 'hostname' ? { ...x, hostname: d.detected } : field === 'kind' ? { ...x, kind: d.detected as AssetKind } : { ...x, [field]: read })))
     audit('inventory.use_detected', nameOf(a, a.kind), `${field}: ${d.entered} → ${d.detected}`)

@@ -81,6 +81,22 @@ describe('the device OS: what is in use and where it comes from', () => {
   })
 })
 
+describe('a kept OS conflict', () => {
+  it('holds only while the person\'s OS stays: another OS of theirs asks about the reading again', async () => {
+    const user = userEvent.setup()
+    renderApp('/devices/a-sw02')
+    const row = await osRow()
+    await user.click(await within(row).findByRole('button', { name: 'Keep mine' }, T))
+    await waitFor(() => expect(within(row).queryByTestId('os-conflict')).toBeNull(), T)
+    const dialog = await openEditor(user)
+    await user.click(within(dialog).getByRole('radio', { name: 'FreeBSD 11.X' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(within(dialog).getByTestId('dialog-result')).toHaveTextContent(LATE), T)
+    await user.click(within(dialog).getByRole('button', { name: 'Done' }))
+    await waitFor(() => expect(within(row).getByTestId('os-conflict')).toHaveTextContent('You set FreeBSD 11.X; the device states JUNOS 15.1R7.9 over SNMP.'), T)
+  })
+})
+
 describe('the OS editor', () => {
   it('offers what Vedette detects, each value a source read with its source, the person\'s own and another one; it says the OS is used everywhere', async () => {
     const user = userEvent.setup()

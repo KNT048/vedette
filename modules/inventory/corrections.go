@@ -117,6 +117,9 @@ func (s *Service) setOSTx(ctx context.Context, tx *sql.Tx, actor, id, name, os s
 			return false, fmt.Errorf("inventory: record the corrected OS: %w", err)
 		}
 	}
+	if err := forgetKept(ctx, tx, id, "os"); err != nil {
+		return false, err
+	}
 	if _, err := s.RecomputeAsset(ctx, tx, id); err != nil {
 		return false, err
 	}

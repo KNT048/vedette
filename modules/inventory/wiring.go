@@ -300,6 +300,9 @@ func matchSoftware(ctx context.Context, q querier, id string, loc *time.Location
 		if cur, _ := lineBasis(l.readings, svcs, dev); said != nil && !basisHolds(said.Basis, cur) { // the evidence moved since: it no longer holds (INV-60)
 			said = nil
 		}
+		if said != nil && said.At != "" {
+			said.Day = correctionDay(said.At, loc)
+		}
 		row := func(r Reading) MatchSoftware {
 			return MatchSoftware{ID: l.id, Display: r.Display, Vendor: l.vendor, Product: l.product, Version: r.Version, CPE: r.CPE, KevKeys: slices.Clone(keys),
 				Source: sourceClass(r.Source), Packaged: r.Packaged, PkgVersion: r.PkgVersion, PkgSource: r.PkgSource, Key: l.id, SeenAt: r.SeenAt,

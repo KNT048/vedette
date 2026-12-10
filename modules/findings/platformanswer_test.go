@@ -66,7 +66,7 @@ func TestPlatformAnswers_TheJunosSwitch(t *testing.T) {
 	if qs := questionsOfMatch(res); len(qs) != 1 || qs[0].Kind != QuestionPlatform {
 		t.Fatalf("questions %+v", qs)
 	}
-	row.Platform = PlatformSaid{Not: other.Platform.Not, By: "op@acme.example", At: t0}
+	row.Platform = PlatformSaid{Not: other.Platform.Not, By: "op@acme.example", On: "10 Dec 2026"}
 	sw.Software = []Software{row}
 	res = MatchAsset(sw, []Vuln{sshhole()}, map[string]bool{"CVE-2026-123158": true}, t0)
 	if len(res.Asked)+len(res.Unchecked)+len(res.New)+len(res.Existing)+len(res.NotAffected)+len(res.OtherPlatform) != 0 {
@@ -259,11 +259,12 @@ func TestPlatformAnswers_ScopeAndEverySystemReadTheRowsThatHoldTheVersion(t *tes
 		}}
 		scope, _ := nvdPlatformScope(swInfoOn(row, a), v, keyIDs(v))
 		t2, _ := evalAffected(stripPins(rowCPE(t, v.Affected[1].CPE)), v.Affected[1].Range, "5.1", CPE{}, false)
-		if want := []string{"linux"}; t2 == Unknown {
-			want = []string{"linux", "windows"}
-			if !slices.Equal(scope, want) {
-				t.Errorf("end %q: scope %v, want %v (a row that does not compare narrows nothing)", end, scope, want)
-			}
+		want := []string{"linux", "windows"} // a row that does not rule the version out narrows nothing
+		if t2 == No {
+			want = []string{"linux"}
+		}
+		if !slices.Equal(scope, want) {
+			t.Errorf("end %q (Windows' row says %v): scope %v, want %v", end, t2, scope, want)
 		}
 	}
 	v := Vuln{CVE: "CVE-2099-0300", Vendor: "Acme", Product: "Agent", Affected: []Affected{

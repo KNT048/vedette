@@ -27,8 +27,8 @@ type PlatformSaid struct {
 	Is string
 	// Not are the systems (platformWords ids) the person said the line does not run on (their answers "Another system").
 	Not []string
-	By  string    // who said it, "" when not known
-	At  time.Time // when; zero when not known
+	By  string // who said it, "" when not known
+	On  string // the day they said it, in the organization's zone (inventory writes it: orgtime.Day); "" when not known
 }
 
 // rulesOut says the person said the line runs on none of the systems of scope: each is, or is a build of, one they named.
@@ -41,8 +41,8 @@ func (p PlatformSaid) rulesOut(scope []string) bool {
 // sentence is the note of a pair a person's answer settles: who said what of the line, and that the CVE does not affect it.
 func (p PlatformSaid) sentence(cve, what string) string {
 	who := cmp.Or(p.By, "A person")
-	if !p.At.IsZero() {
-		who += " on " + p.At.UTC().Format("2 Jan 2006")
+	if p.On != "" {
+		who += " on " + p.On
 	}
 	return fmt.Sprintf("%s said this software runs on %s, which %s does not affect. Vedette asks again if what it reads of the software changes.", who, what, cve)
 }

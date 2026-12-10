@@ -42,6 +42,8 @@ type PlatformSaid struct {
 	Basis string `json:"basis"`
 	// Aside is the evidence the answer was set aside at (its history row is written), "" while it holds.
 	Aside string `json:"aside,omitempty"`
+	// Day is the day of At in the organization's zone, for the sentences findings writes of the answer (MatchSoftware); not stored.
+	Day string `json:"-"`
 }
 
 // PlatformEdit is what a person sends about a line's system (PATCH /inventory/devices/{id}/software/{sid} {platform}): the system it

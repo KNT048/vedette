@@ -13,7 +13,9 @@ func TestBasisHolds_EachPortReadingIsItsOwn(t *testing.T) {
 	at := func(port, addr, version string) Reading {
 		return Reading{Source: "nmap", Instance: "port-" + port, Display: "OpenSSH", Version: version, Addr: addr}
 	}
-	whole := func(addr, version string) Reading { return Reading{Source: "nmap", Display: "OpenSSH", Version: version, Addr: addr} }
+	whole := func(addr, version string) Reading {
+		return Reading{Source: "nmap", Display: "OpenSSH", Version: version, Addr: addr}
+	}
 	basis := func(rs []Reading, svcs []basisService) string {
 		b, _ := lineBasis(rs, svcs, deviceOS{})
 		return b

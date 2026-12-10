@@ -36,25 +36,24 @@ var Systems = []System{
 	{"junos", "Juniper Junos OS", "", nil, regexp.MustCompile(`(?i)\bjunos\b`)},
 }
 
-func find(id string) (System, bool) {
+// find is system id, the zero System for an unknown id.
+func find(id string) System {
 	for _, s := range Systems {
 		if s.ID == id {
-			return s, true
+			return s
 		}
 	}
-	return System{}, false
+	return System{}
 }
 
 // Name names system id in a sentence, "" for an unknown id.
 func Name(id string) string {
-	s, _ := find(id)
-	return s.Name
+	return find(id).Name
 }
 
 // Parent is the system id is a build of, "" for none or an unknown id.
 func Parent(id string) string {
-	s, _ := find(id)
-	return s.Parent
+	return find(id).Parent
 }
 
 // Within says system id is scope or a build of it (alpine within alpine and within linux; linux not within alpine).

@@ -18,9 +18,9 @@ export type OutcomeDevice = { id: string; name: string }
 /** `said`: the action's own sentence, first ("Version 3.2 saved for OpenSSH."); `after`: what the page adds after the result (why
  *  some findings stay open); `device`: the device acted on; `here`: the words are
  *  shown on that device's own page (a pending result then says it is still coming, not where it will show); `own`: the questions the
- *  write itself answered or asked again, which `said` already tells (not said twice); `quiet`: an action whose point is not the
+ *  write itself answered, asked again or asked anew (`asked`), which `said` already tells (not said twice); `quiet`: an action whose point is not the
  *  findings (a source switched, a merge): a match that changed nothing is not mentioned. */
-export type OutcomeSay = { said?: string; after?: string; device?: OutcomeDevice | null; here?: boolean; quiet?: boolean; own?: { answered?: number; askedAgain?: number; handled?: number } }
+export type OutcomeSay = { said?: string; after?: string; device?: OutcomeDevice | null; here?: boolean; quiet?: boolean; own?: { answered?: number; askedAgain?: number; asked?: number; handled?: number } }
 
 /** One sentence of the result: its words, and the CVE ids it lists after them (at most 5; `more` the others). */
 type Sentence = { text: string; cves?: string[]; more?: number; device?: OutcomeDevice }
@@ -74,7 +74,8 @@ function facts(t: TFunction, o: Outcome, own: OutcomeSay['own'] = {}): Sentence[
   list('handled', { count: Math.max(0, o.handled.count - (own.handled ?? 0)), cves: own.handled ? [] : o.handled.cves })
   list('opened', o.opened)
   list('reopened', o.reopened)
-  const q = { ...o.questions, removed: Math.max(0, (o.questions.removed ?? 0) - (own.answered ?? 0)), asked_again: Math.max(0, o.questions.asked_again - (own.askedAgain ?? 0)) }
+  const q = { ...o.questions, removed: Math.max(0, (o.questions.removed ?? 0) - (own.answered ?? 0)), asked_again: Math.max(0, o.questions.asked_again - (own.askedAgain ?? 0)),
+    added: Math.max(0, o.questions.added - (own.asked ?? 0)) }
   if (q.added) out.push({ text: q.reason ? t('common:outcome.askedWhy', { count: q.added, reason: q.reason }) : t('common:outcome.asked', { count: q.added }) })
   if (q.asked_again) out.push({ text: !q.added && q.reason ? t('common:outcome.askedAgainWhy', { count: q.asked_again, reason: q.reason }) : t('common:outcome.askedAgain', { count: q.asked_again }) })
   if (q.removed) out.push({ text: t('common:outcome.removed', { count: q.removed }) })
@@ -82,7 +83,7 @@ function facts(t: TFunction, o: Outcome, own: OutcomeSay['own'] = {}): Sentence[
 }
 
 /** Something the person should look at came of it: a new finding, one opened again, a question asked (again) beyond the write's own. */
-const needsLook = (o: Outcome, own: OutcomeSay['own'] = {}) => o.opened.count + o.reopened.count + o.questions.added + Math.max(0, o.questions.asked_again - (own.askedAgain ?? 0)) > 0
+const needsLook = (o: Outcome, own: OutcomeSay['own'] = {}) => o.opened.count + o.reopened.count + Math.max(0, o.questions.added - (own.asked ?? 0)) + Math.max(0, o.questions.asked_again - (own.askedAgain ?? 0)) > 0
 
 /** The outcome as sentences and a tone (the words of `outcomeSentences`, shared by the dialog and the toast). */
 export function outcomeSentences(t: TFunction, o: Outcome | undefined, say: OutcomeSay = {}): { lines: (Sentence | Sentence[])[]; tone: DialogResult['tone'] } {
@@ -102,7 +103,7 @@ function sentencesOf(t: TFunction, o: Outcome | undefined, say: OutcomeSay): { l
   switch (o.state) {
     case 'settled':
       // the write's own answer is the change: nothing more came of it, which needs no reason
-      if (!f.length && (say.quiet || say.own?.answered || say.own?.askedAgain || say.own?.handled)) return { lines, tone: 'ok' }
+      if (!f.length && (say.quiet || say.own?.answered || say.own?.askedAgain || say.own?.asked || say.own?.handled)) return { lines, tone: 'ok' }
       if (!f.length) return { lines: [...lines, { text: o.unchanged_why || t('common:outcome.nothing') }], tone: 'warn' }
       return { lines: [...lines, f, ...others], tone: needsLook(o, say.own) ? 'warn' : 'ok' }
     case 'pending': {

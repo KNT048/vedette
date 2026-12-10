@@ -491,6 +491,30 @@ func (s *Service) noteReadingDue(q Question) {
 	s.check.due[q.CheckKey] = u
 }
 
+// renote puts the noted units back among the lines the match noted due (checkState.due), their devices merged with a note made
+// meanwhile: a finding's line the research took and did not read (left waiting, cut by possibleAutoMax, or its check read nothing)
+// stays due for a later pass, with no match to note it again. Called with checkState.mu held.
+func (s *Service) renote(units []checkUnit) {
+	for _, u := range units {
+		if !u.noted {
+			continue
+		}
+		if s.check.due == nil {
+			s.check.due = map[string]checkUnit{}
+		}
+		u.devs = slices.Clone(u.devs) // the run's units keep their own
+		if n, ok := s.check.due[u.key]; ok {
+			for _, d := range n.devs {
+				if !slices.Contains(u.devs, d) {
+					u.devs = append(u.devs, d)
+				}
+			}
+		}
+		u.noted = false
+		s.check.due[u.key] = u
+	}
+}
+
 // unitsToCheck is what a check reads: the checkable possible items, and the lines of findings the AI's reading opened whose reading is
 // due again (taken: the next match notes them again if they are still due).
 func (s *Service) unitsToCheck(ctx context.Context, items []PossibleItem) []checkUnit {
@@ -979,21 +1003,10 @@ func (s *Service) runPossibleCheck(ctx context.Context, units []checkUnit, actor
 		for _, u := range group {
 			if !keep || !u.noted {
 				delete(s.check.due, u.key)
-				continue
 			}
-			if s.check.due == nil {
-				s.check.due = map[string]checkUnit{}
-			}
-			u.devs = slices.Clone(u.devs) // the run's units keep their own
-			if n, ok := s.check.due[u.key]; ok {
-				for _, d := range n.devs {
-					if !slices.Contains(u.devs, d) {
-						u.devs = append(u.devs, d)
-					}
-				}
-			}
-			u.noted = false
-			s.check.due[u.key] = u
+		}
+		if keep {
+			s.renote(group)
 		}
 		s.check.mu.Unlock()
 		s.rematch(ctx, slices.Sorted(mapsKeys(devices)), "a check") // what an advisory decided is applied by the match, the one detection writer

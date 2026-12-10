@@ -533,8 +533,15 @@ var quoteFold = strings.NewReplacer("‘", "'", "’", "'", "“", `"`, "”", `
 
 func normQuote(s string) string { return foldSpace(quoteFold.Replace(s)) }
 
-// rehashStatement moves a reading that survived a re-read of the record to the record's new identity.
+// rehashStatement moves a reading that survived a re-read of the record to the record's new identity. The readings a person rejected
+// of the same line, record and page move with it: a rejection that covered the reading (coveredBy: the same record and page) still
+// covers it, so a re-read that changes nothing the reading says never lifts a person's "no".
 func rehashStatement(ctx context.Context, tx *sql.Tx, key, record string, now time.Time) error {
+	if _, err := tx.ExecContext(ctx, `UPDATE fnd_line_statement SET record_hash = ? WHERE rejected_by IS NOT NULL AND statement_key <> ?
+		AND (cve, product_key, line, url, record_hash) = (SELECT cve, product_key, line, url, record_hash FROM fnd_line_statement WHERE statement_key = ?)`,
+		record, key, key); err != nil {
+		return fmt.Errorf("findings: keeping a rejection across a record re-read: %w", err)
+	}
 	if _, err := tx.ExecContext(ctx, `UPDATE fnd_line_statement SET record_hash = ?, seen_at = ? WHERE statement_key = ?`, record, store.FormatTS(now), key); err != nil {
 		return fmt.Errorf("findings: keeping a reading across a record re-read: %w", err)
 	}

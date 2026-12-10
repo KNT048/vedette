@@ -619,43 +619,180 @@ func deviceRowsOf(t *testing.T, e *env, device string) string {
 	return b.String()
 }
 
-// A finding's line whose reading is due again stays due when its check reads nothing (the CVE record cannot be read): the next pass
-// takes it again, though no device was matched to note it. Once read, a page that says the same moves the reading's look on, the
-// finding stays and no device is matched.
-func TestResearch_AFindingsDueLineStaysDueWhenItsCheckReadsNothing(t *testing.T) {
+// A finding's line whose reading is due again stays due when its check reads nothing (the CVE record cannot be read), with no match to
+// note it: the worker's next pass leaves it while it settles and takes it once it has. Once read, a page that says the same moves the
+// reading's look on, the finding stays and no device is matched.
+func TestResearchWorker_AFindingsDueLineStaysDueAfterAFailedRead(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		e, fc := lineWorld(t)
+		runCheck(t, e)
+		if aiReadFindings(t, e, "nas-01") != 1 {
+			t.Fatal("no finding from the reading")
+		}
+		e.advance(statementRecheck + 24*time.Hour)
+		if !possibleItemDue(t, e) {
+			t.Fatal("a reading older than statementRecheck is not noted due")
+		}
+		mc := &matchCounter{n: map[string]int{}}
+		e.svc.cfg.Log = slog.New(mc)
+		noted := func() bool {
+			e.svc.check.mu.Lock()
+			defer e.svc.check.mu.Unlock()
+			return slices.ContainsFunc(slices.Collect(maps.Values(e.svc.check.due)), func(u checkUnit) bool { return u.cve == "CVE-2026-82002" })
+		}
+		seenAt := func() string {
+			var s string
+			if err := e.db.Reader().QueryRowContext(t.Context(), `SELECT seen_at FROM fnd_line_statement WHERE cve = 'CVE-2026-82002' AND rejected_by IS NULL`).Scan(&s); err != nil {
+				t.Fatal(err)
+			}
+			return s
+		}
+		recorded := func() int {
+			fc.mu.Lock()
+			defer fc.mu.Unlock()
+			n := 0
+			for _, c := range fc.recorded {
+				if c == "CVE-2026-82002" {
+					n++
+				}
+			}
+			return n
+		}
+		pass := func() {
+			stop := startWorker(t, e)
+			synctest.Wait()
+			stop()
+		}
+		before := seenAt()
+		fc.recordErr = map[string]error{"CVE-2026-82002": errors.New("the record store is busy")}
+		r0 := recorded()
+		pass()
+		if recorded() == r0 {
+			t.Fatal("the worker did not take the finding's due line")
+		}
+		if !noted() {
+			t.Error("after a worker pass that could not read the record, the finding's line is no longer due")
+		}
+		if n := mc.of("nas-01"); n != 0 {
+			t.Errorf("nas-01 matched %d times after a check that read nothing, want 0", n)
+		}
+		fc.recordErr = nil
+		e.advance(researchSettle + time.Minute)
+		calls := len(fc.sent)
+		pass()
+		if seenAt() == before {
+			t.Error("the finding's reading was never looked at again once the record could be read")
+		}
+		if noted() || len(fc.sent) != calls || aiReadFindings(t, e, "nas-01") != 1 {
+			t.Errorf("the page read the same: still due %v, %d calls, %d findings; want the look moved on, no call, the finding kept",
+				noted(), len(fc.sent)-calls, aiReadFindings(t, e, "nas-01"))
+		}
+		if n := mc.of("nas-01"); n != 0 {
+			t.Errorf("nas-01 matched %d times after a look that changed nothing, want 0", n)
+		}
+	})
+}
+
+// A re-read of the CVE record that leaves a reading standing moves the readings a person rejected of the same line, record and page
+// with it: the rejection that covers the same answer stored again (coveredBy) still covers it, so no finding opens, after the check, the
+// hourly pass or a match of the device. A new statement (the page changed and the AI's quote with it) is not the one the person
+// rejected: it opens the finding.
+func TestResearch_ARecordReReadKeepsAPersonsRejection(t *testing.T) {
 	t.Parallel()
 	e, fc := lineWorld(t)
+	ctx := t.Context()
 	runCheck(t, e)
 	if aiReadFindings(t, e, "nas-01") != 1 {
 		t.Fatal("no finding from the reading")
 	}
-	e.advance(statementRecheck + 24*time.Hour)
-	if !possibleItemDue(t, e) {
-		t.Fatal("a reading older than statementRecheck is not noted due")
+	sts, err := statementsOf(ctx, e.db.Reader(), []string{"CVE-2026-82002"})
+	if err != nil || len(sts) != 1 {
+		t.Fatalf("%d readings, %v", len(sts), err)
 	}
-	mc := &matchCounter{n: map[string]int{}}
-	e.svc.cfg.Log = slog.New(mc)
-	noted := func() bool {
-		e.svc.check.mu.Lock()
-		defer e.svc.check.mu.Unlock()
-		return slices.ContainsFunc(slices.Collect(maps.Values(e.svc.check.due)), func(u checkUnit) bool { return u.cve == "CVE-2026-82002" })
+	r := sts[0]
+	if err := e.svc.RejectProposal(ctx, r.Key, "ana@example.com"); err != nil {
+		t.Fatal(err)
 	}
-	fc.recordErr = map[string]error{"CVE-2026-82002": errors.New("the record store is busy")}
-	runCheck(t, e)
-	if !noted() {
-		t.Error("the finding's line is no longer due after a check that could not read its record")
+	if n := aiReadFindings(t, e, "nas-01"); n != 0 {
+		t.Fatalf("%d findings after the rejection", n)
 	}
-	if n := mc.of("nas-01"); n != 0 {
-		t.Errorf("nas-01 matched %d times after a check that read nothing, want 0", n)
+	// the same answer again, from the same record and page, stored after the rejection: covered by it
+	n := r
+	n.Key = hashHex("the-same-answer-again")
+	n.AskedAt, n.SeenAt = r.AskedAt.Add(time.Second), r.AskedAt.Add(time.Second)
+	n.RejectedBy, n.RejectedAt = "", time.Time{}
+	if err := e.db.Write(ctx, func(tx *sql.Tx) error {
+		if err := storeStatement(ctx, tx, n); err != nil {
+			return err
+		}
+		if n.Research != nil {
+			return storeResearch(ctx, tx, n.Key, *n.Research)
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
 	}
-	fc.recordErr = nil
+	match := func() {
+		t.Helper()
+		e.svc.stamps.drop("nas-01")
+		if _, err := e.svc.OnMatchChanged(ctx, "nas-01"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	match()
+	if n := aiReadFindings(t, e, "nas-01"); n != 0 {
+		t.Fatalf("%d findings from a reading the rejection covers", n)
+	}
+	restamp := func(stamp string) {
+		t.Helper()
+		for i := range e.feeds.vulns {
+			if e.feeds.vulns[i].CVE == "CVE-2026-82002" {
+				e.feeds.vulns[i].Stamp = stamp
+			}
+		}
+		for range 2 {
+			if _, err := e.svc.Reconcile(ctx); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	restamp("changed")
+	if n := aiReadFindings(t, e, "nas-01"); n != 0 {
+		t.Fatalf("%d findings after the record changed", n)
+	}
 	calls := len(fc.sent)
 	runCheck(t, e)
-	if noted() || len(fc.sent) != calls || aiReadFindings(t, e, "nas-01") != 1 {
-		t.Errorf("the page read the same: still due %v, %d calls, %d findings; want the look moved on, no call, the finding kept",
-			noted(), len(fc.sent)-calls, aiReadFindings(t, e, "nas-01"))
+	if len(fc.sent) != calls {
+		t.Fatal("the AI was asked again though the quote is still on the page")
 	}
-	if n := mc.of("nas-01"); n != 0 {
-		t.Errorf("nas-01 matched %d times after a look that changed nothing, want 0", n)
+	moved := func(key string) int {
+		return e.count(`SELECT count(*) FROM fnd_line_statement WHERE statement_key = '` + key + `' AND record_hash = '` + recordHash("changed") + `'`)
+	}
+	if moved(n.Key) != 1 || moved(r.Key) != 1 {
+		t.Errorf("moved to the new record: the reading %d, the rejected one %d; want both", moved(n.Key), moved(r.Key))
+	}
+	afterCheck := aiReadFindings(t, e, "nas-01")
+	if _, err := e.svc.Reconcile(ctx); err != nil {
+		t.Fatal(err)
+	}
+	afterPass := aiReadFindings(t, e, "nas-01")
+	match()
+	if forced := aiReadFindings(t, e, "nas-01"); afterCheck+afterPass+forced != 0 {
+		t.Errorf("findings after the re-read: %d after the check, %d after the hourly pass, %d after a match; want none (the person said no)",
+			afterCheck, afterPass, forced)
+	}
+
+	// the vendor rewrites the page and the record changes: the AI reads a new statement, which opens the finding
+	fc.pages["CVE-2026-82002"][0].Text = "DSM 7.2.1 is affected by CVE-2026-82002. Update to DSM 7.2.1-69057-7 or later."
+	fc.verdicts["CVE-2026-82002|7.2.1-69057-5"] = ProposeVerdict{Status: StatementFixed, FixedIn: "7.2.1-69057-7", Line: "7.2.1",
+		Reason: "Fixed in 7.2.1-69057-7.", Quote: "Update to DSM 7.2.1-69057-7 or later.", Source: 1}
+	restamp("rewritten")
+	calls = len(fc.sent)
+	runCheck(t, e)
+	if len(fc.sent) == calls {
+		t.Fatal("the AI was not asked about the rewritten page")
+	}
+	if n := aiReadFindings(t, e, "nas-01"); n != 1 {
+		t.Errorf("%d findings from a new statement after the person's rejection of the old one, want 1", n)
 	}
 }

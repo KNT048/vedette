@@ -398,7 +398,7 @@ func TestExposureGroups_ThePlanSpendsItsRoomOnSendableTemplates(t *testing.T) {
 		"paths to skip":          {m: modeAllGroups, paths: []string{"/wp-", "/admin"}},
 		"every disruptive group": {m: modeAllGroups},
 	} {
-		plan, capped := webPlan(ix, p, reachableTags(ix, products, p), f, 50)
+		plan, capped := webPlan(ix, products, p, reachableTags(ix, products, p), f, 50)
 		if len(plan) != 50 || capped == 0 {
 			t.Errorf("%s: %d planned, %d capped", name, len(plan), capped)
 		}

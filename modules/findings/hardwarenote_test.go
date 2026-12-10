@@ -277,8 +277,9 @@ func TestHandle_ABulkOfferLeavesOutWhatIsExploitedNow(t *testing.T) {
 			t.Fatalf("setup: %d findings, %v", len(fs), err)
 		}
 		ids := []string{fs[0].ID, fs[1].ID}
-		handled, skipped, exploited, err := e.svc.handle(t.Context(), ids, ResolutionNotRelevant, "Juniper lists these only on SRX Series.", time.Time{},
+		r, err := e.svc.handle(t.Context(), ids, ResolutionNotRelevant, "Juniper lists these only on SRX Series.", time.Time{},
 			"anna@example.com", handleOpts{notExploited: exclude})
+		handled, skipped, exploited := r.handled, r.skipped, r.exploited
 		if err != nil {
 			t.Fatal(err)
 		}

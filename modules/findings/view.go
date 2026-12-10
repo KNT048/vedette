@@ -640,6 +640,9 @@ type handledJS struct {
 	ReviewAt       *string           `json:"review_at"`
 	ReviewDue      bool              `json:"review_due"`
 	MitigationSeen *mitigationSeenJS `json:"mitigation_seen"`
+	// WatchedPorts: mitigated only, the ports its check watches ([] none named: any network reading counts); nil (null) otherwise, a
+	// pointer as Into writes a nil slice as []
+	WatchedPorts *[]int `json:"watched_ports"`
 }
 
 // mitigationSeenJS is contract.ts MitigationSeen: what still reached a mitigated flaw over the network, and when.
@@ -668,6 +671,10 @@ func handledOf(f Finding) *handledJS {
 	}
 	if !f.MitigationSeenAt.IsZero() {
 		h.MitigationSeen = &mitigationSeenJS{At: store.FormatTS(f.MitigationSeenAt), What: f.MitigationSeen}
+	}
+	if f.Resolution == ResolutionMitigated {
+		w := append([]int{}, portsOfMark(f)...)
+		h.WatchedPorts = &w
 	}
 	return h
 }

@@ -247,6 +247,7 @@ var contractRoutes = map[string][]string{
 		"GET /findings/overview",
 		"GET /findings/{id}/view",
 		"POST /findings/handle",
+		"POST /findings/mitigation-ports",
 		"POST /findings/{id}/reopen",
 		"POST /findings/{id}/verify",
 		"POST /findings/{id}/unverify",

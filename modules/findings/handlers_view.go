@@ -152,12 +152,31 @@ func (h *FindingHandlers) FindingsPostFindingsHandle(ctx context.Context, req *o
 	}
 	// confirm: the person saw what still shows the version (409 still_reported) and keeps "patched"; exclude_exploited: a bulk offer
 	// leaves out what is exploited when it is written
-	n, skipped, exploited, err := h.svc.handle(ctx, ids, res, req.Note, until, p.Email,
-		handleOpts{confirm: req.Confirm.Or(false), notExploited: req.ExcludeExploited.Or(false)})
+	// ports: on a mitigation, the ones the measure closes as the person chose them ([] for none; absent: every open port of each line)
+	r, err := h.svc.handle(ctx, ids, res, req.Note, until, p.Email,
+		handleOpts{confirm: req.Confirm.Or(false), notExploited: req.ExcludeExploited.Or(false), ports: req.Ports, portsGiven: req.Ports != nil})
 	if err != nil {
 		return nil, ToAPIError(err)
 	}
-	return &oas.FindingsPostFindingsHandleOK{Handled: n, Skipped: skipped, Exploited: exploited}, nil
+	return &oas.FindingsPostFindingsHandleOK{Handled: r.handled, Skipped: r.skipped, Exploited: r.exploited, Ports: r.ports}, nil
+}
+
+// FindingsPostFindingsMitigationPorts implements findings_post_findings_mitigation_ports (operator): the open TCP ports of the
+// findings' lines, for the Close dialog's Mitigated.
+func (h *FindingHandlers) FindingsPostFindingsMitigationPorts(ctx context.Context, req *oas.FindingsPostFindingsMitigationPortsReq) (*oas.FindingsPostFindingsMitigationPortsOK, error) {
+	if _, ok := server.PrincipalFrom(ctx); !ok {
+		return nil, apierr.Unauthenticated()
+	}
+	c, err := h.svc.MitigationPorts(ctx, req.Ids)
+	if err != nil {
+		return nil, ToAPIError(err)
+	}
+	out := &oas.FindingsPostFindingsMitigationPortsOK{Read: c.Read, Remark: c.Remark, Ports: make([]oas.FindingsPostFindingsMitigationPortsOKPortsItem, 0, len(c.Ports))}
+	for _, lp := range c.Ports {
+		out.Ports = append(out.Ports, oas.FindingsPostFindingsMitigationPortsOKPortsItem{Port: lp.Port, Software: clipBytes(lp.Software, 200), Findings: lp.Findings,
+			SeenAt: lp.SeenAt.UTC(), Marked: lp.Marked})
+	}
+	return out, nil
 }
 
 // FindingsPostFindingsIDReopen implements findings_post_findings_id_reopen (operator).

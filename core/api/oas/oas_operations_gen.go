@@ -215,6 +215,7 @@ const (
 	FindingsPostFindingsIDReopenOperation                    OperationName = "FindingsPostFindingsIDReopen"
 	FindingsPostFindingsIDUnverifyOperation                  OperationName = "FindingsPostFindingsIDUnverify"
 	FindingsPostFindingsIDVerifyOperation                    OperationName = "FindingsPostFindingsIDVerify"
+	FindingsPostFindingsMitigationPortsOperation             OperationName = "FindingsPostFindingsMitigationPorts"
 	FindingsPostFindingsPossibleCheckOperation               OperationName = "FindingsPostFindingsPossibleCheck"
 	FindingsPostFindingsPossibleChecksKeyRejectOperation     OperationName = "FindingsPostFindingsPossibleChecksKeyReject"
 	FindingsPostFindingsPossibleIDConfirmOperation           OperationName = "FindingsPostFindingsPossibleIDConfirm"

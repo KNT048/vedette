@@ -72,6 +72,8 @@ export interface FindingRecord {
   review_at?: string | null
   review_told?: boolean
   mitigation_seen?: { at: string; what: string } | null
+  /** Mitigated: the ports the mark watches ([] none named: any network reading counts). */
+  mitigation_ports?: number[] | null
   events: FindingEvent[]
   /** A finding a person confirmed from an AI proposal: the AI's check it rests on. */
   ai_check?: PossibleCheck

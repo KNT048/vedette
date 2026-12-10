@@ -30,7 +30,6 @@
   {"id": "unzip", "display": "UnZip", "vendor": "Info-ZIP", "product": "UnZip", "cpe": ["a:unzip_project:unzip"], "linux": ["unzip"]},
   {"id": "chrony", "display": "chrony", "vendor": "chrony", "product": "chrony", "cpe": ["a:tuxfamily:chrony"], "linux": ["chrony"]},
   {"id": "e2fsprogs", "display": "e2fsprogs", "vendor": "e2fsprogs", "product": "e2fsprogs", "cpe": ["a:e2fsprogs_project:e2fsprogs"], "linux": ["e2fsprogs"]},
-  {"id": "libssh", "display": "libssh", "vendor": "libssh", "product": "libssh", "cpe": ["a:libssh:libssh"], "linux": ["libssh", "libssh-4"]},
-  {"id": "nghttp2", "display": "nghttp2", "vendor": "nghttp2", "product": "nghttp2", "cpe": ["a:nghttp2:nghttp2"], "linux": ["nghttp2", "nghttp2-libs", "libnghttp2", "libnghttp2-14"]}
+  {"id": "libssh", "display": "libssh", "vendor": "libssh", "product": "libssh", "cpe": ["a:libssh:libssh"], "linux": ["libssh", "libssh-4"]}
  ]
 }

@@ -42,7 +42,7 @@
   {"id": "wazuh-server", "display": "Wazuh server", "vendor": "Wazuh", "product": "Wazuh Server", "cpe": ["a:wazuh:wazuh"], "linux_upstream": ["wazuh-manager"]},
   {"id": "wazuh-agent", "display": "Wazuh agent", "vendor": "Wazuh", "product": "Wazuh Agent", "linux_upstream": ["wazuh-agent"], "windows_prefix": ["wazuh agent"]},
   {"id": "caddy", "display": "Caddy", "vendor": "caddyserver", "product": "caddy", "cpe": ["a:caddyserver:caddy"], "linux": ["caddy"], "nmap": ["a:matt_holt:caddy"]},
-  {"id": "iperf3", "display": "iperf3", "vendor": "esnet", "product": "iperf3", "linux": ["iperf3"]},
+  {"id": "iperf3", "display": "iperf3", "vendor": "esnet", "product": "iperf3", "cpe": ["a:es:iperf3"], "linux": ["iperf3"]},
   {"id": "mod-http2", "display": "mod_http2", "vendor": "icing", "product": "mod_http2", "cpe": ["a:icing:mod_http2"], "linux": ["mod_http2"]},
   {"id": "strongswan", "display": "strongSwan", "vendor": "strongSwan", "product": "strongSwan", "cpe": ["a:strongswan:strongswan"], "linux": ["strongswan"]},
   {"id": "suricata", "display": "Suricata", "vendor": "OISF", "product": "Suricata", "cpe": ["a:oisf:suricata"], "linux": ["suricata"]}

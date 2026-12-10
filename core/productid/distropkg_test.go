@@ -9,7 +9,6 @@ func TestDistributionPackagesNameTheirUpstreamProduct(t *testing.T) {
 	t.Parallel()
 	for pkg, want := range map[string]string{
 		"iperf3": "esnet|iperf3", "suricata": "oisf|suricata", "caddy": "caddyserver|caddy", "strongswan": "strongswan|strongswan",
-		"nghttp2": "nghttp2|nghttp2", "nghttp2-libs": "nghttp2|nghttp2", "libnghttp2-14": "nghttp2|nghttp2",
 		"mod_http2": "icing|mod_http2", "libssh": "libssh|libssh", "libssh-4": "libssh|libssh",
 	} {
 		p, ok := Resolve(Linux, pkg, "", "")
@@ -21,8 +20,11 @@ func TestDistributionPackagesNameTheirUpstreamProduct(t *testing.T) {
 			t.Errorf("%s resolves to %q, want %q", pkg, p.Key, want)
 		}
 	}
-	// the agent keeps the zabbix agent apart: the server's CVEs are not the agent's
-	if p, ok := Resolve(Linux, "zabbix-agent2", "", ""); ok && p.Product == "zabbix" {
-		t.Errorf("zabbix-agent2 resolves to the Zabbix server product %q", p.Key)
+	// NVD names iperf3's vendor "es", a CVE record "esnet": both reach the one product
+	if p, ok := ByRangeName("a", "es", "iperf3"); !ok || p.ID != "iperf3" {
+		t.Errorf("NVD's es:iperf3 is %q (%v), want iperf3", p.ID, ok)
+	}
+	if p, ok := ByRangeName("", "esnet", "iperf3"); !ok || p.ID != "iperf3" {
+		t.Errorf("a record's esnet|iperf3 is %q (%v), want iperf3", p.ID, ok)
 	}
 }

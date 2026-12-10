@@ -125,8 +125,10 @@ func vendorRowsOf(a Asset, s Software, in swInfo, v Vuln) (*versionscheme.Scheme
 		}
 		if r.Unread {
 			if hw := trustedModel(a, s); hw != "" && !v.exploited() && r.Scheme != nil && r.Scheme.Name == versionscheme.Junos.Name && len(r.Platforms) > 0 &&
-				deviceFirmware(p) && otherHardware(hw, r.Platforms) {
-				continue // a row the reader could not keep, of other hardware than the device's model (by its own SNMP answer): not about it
+				deviceFirmware(p) && otherHardware(hw, r.Platforms) && otherFamily(hw, r.Platforms) {
+				// a row the reader could not keep, of hardware of other letters than the device's model (by its own SNMP answer): not
+				// about it. otherHardware too: a model word of other letters may be a part the device carries ("MPC10E")
+				continue
 			}
 			st.unread, st.unreadLines = true, append(st.unreadLines, r.UnreadLine)
 			continue

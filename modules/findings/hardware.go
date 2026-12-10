@@ -231,7 +231,7 @@ func trustedModel(a Asset, s Software) string {
 		return ""
 	case stackRE.MatchString(a.SNMPModel) || len(deviceModels(a.SNMPModel)) != 1:
 		return ""
-	case hybridRE.MatchString(strings.TrimSpace(a.SNMPModel)):
+	case hybridModel(deviceModels(a.SNMPModel)[0]):
 		return ""
 	}
 	return a.SNMPModel
@@ -241,14 +241,36 @@ func trustedModel(a Asset, s Software) string {
 // trustedModel. A device that stopped answering for longer is read as stating no model a record of other hardware may decide on: its
 // findings of such records open again.
 func (a Asset) atNow(now time.Time) Asset {
-	a.modelFresh = snmpFresh(a.SNMPModelAt, now)
+	a.modelFresh = !now.IsZero() && snmpFresh(a.SNMPModelAt, now) // a read at no time trusts no answer, whatever its age
 	return a
 }
 
-// hybridRE matches the Junos switches built on other lines' hardware, on which a record of that hardware may hold: the EX9200 and
-// EX9250 carry the MX Series' Trio line cards (MPC), and the EX4600 and EX4650 are built on QFX5100 and QFX5120 hardware. Their
-// model never rules out a record of other hardware: a short list kept by hand, with that reason (the names say nothing of it).
-var hybridRE = regexp.MustCompile(`(?i)^ex(9\d{3}|46\d{2})([^0-9]|$)`)
+// The Junos lines built on one another's hardware, a short list kept by hand with its reason (the names say nothing of it): the
+// EX9200 and EX9250 carry the MX Series' Trio line cards (MPC), and the EX4600 and EX4650 are built on QFX5100 and QFX5120 hardware.
+// A model of the EX side never rules out a record of other hardware (hybridModel); a model of the other side is never ruled out by a
+// record naming the EX side, or the EX Series as a whole (twinLines).
+
+// hybridModel says the device's model, as read (deviceModels), is an EX9200, EX9250, EX4600 or EX4650.
+func hybridModel(dev hardwareName) bool {
+	return dev.letters == "ex" && len(dev.number) == 4 && (strings.HasPrefix(dev.number, "92") || strings.HasPrefix(dev.number, "46"))
+}
+
+// twinLines says a record's hardware h may hold on the device's model dev through the hardware the lines share: dev a QFX5100 or
+// QFX5120 and h the EX Series or a model or series that may be an EX4600 or EX4650; dev an MX and h the EX Series or one that may be
+// an EX9200 or EX9250.
+func twinLines(dev, h hardwareName) bool {
+	exLine := func(prefix string) bool {
+		lead := strings.TrimRight(h.number, "0") // a series' digits before its trailing zeros ("EX4000": 4, every EX4xxx)
+		return h.letters == "ex" && (h.number == "" || strings.HasPrefix(h.number, prefix) || strings.HasPrefix(prefix, lead))
+	}
+	switch {
+	case dev.letters == "qfx" && strings.HasPrefix(dev.number, "51"):
+		return exLine("46")
+	case dev.letters == "mx":
+		return exLine("92")
+	}
+	return false
+}
 
 // statesVersion says an SNMP system description states version v as one word of it ("JUNOS 15.1R7.9", "kernel JUNOS 15.1R7.9,
 // Build date"), not inside another ("5.1" in "15.1R7.9").
@@ -299,7 +321,8 @@ var leadingLetters = regexp.MustCompile(`^[A-Za-z]+`)
 
 // otherFamily says every platform names hardware of other letters than the device's model ("SRX Series", "MX10k Series", "QFX10000
 // Series" for an EX4200-48T): no reading of a series, a number or a list makes it the device. Hardware of its own letters ("EX4100
-// Series") may be the device's family by another reading, or the vendor may not list an older model of it, so it is not.
+// Series") may be the device's family by another reading, or the vendor may not list an older model of it, so it is not; nor is
+// hardware of a line built on the device's own (twinLines: an EX4600 for a QFX5100).
 func otherFamily(model string, platforms []string) bool {
 	devs := deviceModels(model)
 	if len(devs) == 0 || len(platforms) == 0 {
@@ -307,7 +330,7 @@ func otherFamily(model string, platforms []string) bool {
 	}
 	for _, p := range platforms {
 		h, ok := platformHardware(p)
-		if !ok || slices.ContainsFunc(devs, func(dev hardwareName) bool { return related(dev, h) }) {
+		if !ok || slices.ContainsFunc(devs, func(dev hardwareName) bool { return related(dev, h) || twinLines(dev, h) }) {
 			return false
 		}
 	}

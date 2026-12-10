@@ -523,31 +523,62 @@ func stillQuoted(st *LineStatement, pages []FetchedPage, record string, fetch fu
 	return st.Quote != "" && (quoteFound(st.Quote, text) || normQuoteIn(st.Quote, text))
 }
 
-// lineVersions is every version a device has on the release line (product, line) of cve, as the stored rows name it: the check
-// identity of each question of the CVE on the line, and the version of each finding of the CVE, in any state (a finding a rejection
-// closed opens again if the cover goes), whose version falls on the line (its build is not stored: read without one).
-func lineVersions(ctx context.Context, tx *sql.Tx, cve, product, line string) ([]CheckID, error) {
-	rows, err := tx.QueryContext(ctx, `SELECT 1, json_extract(detail, '$.check.version'), ifnull(json_extract(detail, '$.check.build'), '') FROM fnd_question
-		WHERE cve = ?1 AND json_extract(detail, '$.check.product') = ?2 AND json_extract(detail, '$.check.line') = ?3
-		AND json_extract(detail, '$.check.version') IS NOT NULL
-		UNION SELECT 0, matched_version, '' FROM fnd_finding WHERE cve = ?1 AND matched_version IS NOT NULL`, cve, product, line)
+// lineVersions is every version a device has on the release line (product, line) of cve (lineVersionsOf).
+func lineVersions(ctx context.Context, q querier, cve, product, line string) ([]CheckID, error) {
+	ref := lineRef{CVE: cve, Product: product, Line: line}
+	vs, err := lineVersionsOf(ctx, q, []lineRef{ref})
+	return vs[ref], err
+}
+
+// lineRef names one release line of a product for one CVE.
+type lineRef struct{ CVE, Product, Line string }
+
+// lineVersionsOf is every version a device has on each of the release lines refs, as the stored rows name it, read in one query for
+// every CVE of refs: the check identity of each question of the CVE on the line, and the version of each finding of the CVE, in any
+// state (a finding a rejection closed opens again if the cover goes), whose version falls on the line (its build is not stored: read
+// without one).
+func lineVersionsOf(ctx context.Context, q querier, refs []lineRef) (map[lineRef][]CheckID, error) {
+	out := map[lineRef][]CheckID{}
+	byCVE := map[string][]lineRef{}
+	for _, r := range refs {
+		if !slices.Contains(byCVE[r.CVE], r) {
+			byCVE[r.CVE] = append(byCVE[r.CVE], r)
+		}
+	}
+	if len(byCVE) == 0 {
+		return out, nil
+	}
+	cves, err := json.Marshal(slices.Sorted(mapsKeys(byCVE)))
+	if err != nil {
+		return nil, err
+	}
+	rows, err := q.QueryContext(ctx, `SELECT cve, 1, ifnull(json_extract(detail, '$.check.product'), ''), ifnull(json_extract(detail, '$.check.line'), ''),
+			json_extract(detail, '$.check.version'), ifnull(json_extract(detail, '$.check.build'), '') FROM fnd_question
+		WHERE cve IN (SELECT value FROM json_each(?1)) AND json_extract(detail, '$.check.version') IS NOT NULL
+		UNION SELECT cve, 0, '', '', matched_version, '' FROM fnd_finding WHERE cve IN (SELECT value FROM json_each(?1)) AND matched_version IS NOT NULL`,
+		string(cves))
 	if err != nil {
 		return nil, fmt.Errorf("findings: reading the versions of a line: %w", err)
 	}
 	defer func() { _ = rows.Close() }()
-	var out []CheckID
+	add := func(r lineRef, id CheckID) {
+		if !slices.Contains(out[r], id) {
+			out[r] = append(out[r], id)
+		}
+	}
 	for rows.Next() {
+		var cve, product, line, version, build string
 		var asked bool
-		var version, build string
-		if err := rows.Scan(&asked, &version, &build); err != nil {
+		if err := rows.Scan(&cve, &asked, &product, &line, &version, &build); err != nil {
 			return nil, fmt.Errorf("findings: reading the versions of a line: %w", err)
 		}
-		if !asked && releaseLine(product, version, "") != line {
-			continue
-		}
-		id := CheckID{Product: product, Line: line, Version: version, Build: build}
-		if !slices.Contains(out, id) {
-			out = append(out, id)
+		for _, r := range byCVE[cve] {
+			switch {
+			case asked && r.Product == product && r.Line == line:
+				add(r, CheckID{Product: product, Line: line, Version: version, Build: build})
+			case !asked && releaseLine(r.Product, version, "") == r.Line:
+				add(r, CheckID{Product: r.Product, Line: r.Line, Version: version})
+			}
 		}
 	}
 	return out, rows.Err()
@@ -565,7 +596,7 @@ func normQuote(s string) string { return foldSpace(quoteFold.Replace(s)) }
 
 // rehashStatement moves a reading that survived a re-read of the record (key, kept for the versions ids) to the record's new identity.
 // The readings of the same line and page on the old record that a person rejected, or that a rejection covers for a version of the
-// line (coveredBy: ids, and every version a device has on the line, lineVersions), move with it, so every cover between them holds: a
+// line (refusal: ids, and every version a device has on the line, lineVersions), move with it, so every cover between them holds: a
 // re-read that changes nothing the reading says never lifts a person's "no", for any device. Any other reading stays on the record its
 // quote was checked against.
 func rehashStatement(ctx context.Context, tx *sql.Tx, key, record string, ids []CheckID, now time.Time) error {
@@ -589,21 +620,13 @@ func rehashStatement(ctx context.Context, tx *sql.Tx, key, record string, ids []
 	if err != nil {
 		return err
 	}
-	ids = append(slices.Clone(ids), more...)
-	says := make([][]string, len(ids))
-	for i, id := range ids {
-		says[i] = lineSays(sts, cve, id)
-	}
+	says := linesSays(sts, cve, append(slices.Clone(ids), more...))
 	for j := range sts {
 		st := &sts[j]
 		if j == k || st.Product != kept.Product || st.Line != kept.Line || st.URL != kept.URL || st.RecordHash != kept.RecordHash {
 			continue
 		}
-		move := st.RejectedBy != ""
-		for i := 0; i < len(says) && !move; i++ {
-			move = coveredBy(sts, says[i], j) != nil
-		}
-		if !move {
+		if refusal(sts, says, j) == nil {
 			continue
 		}
 		if _, err := tx.ExecContext(ctx, `UPDATE fnd_line_statement SET record_hash = ? WHERE statement_key = ?`, record, st.Key); err != nil {

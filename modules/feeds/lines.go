@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
 	"regexp"
@@ -543,32 +544,49 @@ AND s.product = c.product AND s.cve = c.cve ORDER BY line)), '') FROM feeds_line
 	return sigs, days, rows.Err()
 }
 
-// applySupport replaces the line support a source states; changed says whether any row changed.
+// applySupport replaces the line support a source states with rows, the last row of a line winning, and writes only the difference
+// (a row stored as stated is not written); changed says whether any row changed.
 func applySupport(ctx context.Context, tx *sql.Tx, sourceID string, rows []lineSupport) (changed bool, err error) {
-	sig := func() (string, error) {
-		var s sql.NullString
-		err := tx.QueryRowContext(ctx, `SELECT group_concat(product || '|' || line || '|' || released || '|' || ifnull(assessed_until, '') || '|' ||
-ifnull(eol, '') || '|' || ifnull(last_release, ''), ';') FROM (SELECT * FROM feeds_line_support WHERE source_id = ? ORDER BY product, line)`, sourceID).Scan(&s)
-		return s.String, err
+	type lineKey struct{ product, line string }
+	want := make(map[lineKey]lineSupport, len(rows))
+	for _, r := range rows {
+		want[lineKey{r.Product, r.Line}] = r
 	}
-	before, err := sig()
+	q, err := tx.QueryContext(ctx, `SELECT product, line, released, ifnull(assessed_until, ''), ifnull(eol, ''), ifnull(last_release, '')
+FROM feeds_line_support WHERE source_id = ?`, sourceID)
 	if err != nil {
 		return false, fmt.Errorf("feeds: read line support: %w", err)
 	}
-	if _, err := tx.ExecContext(ctx, `DELETE FROM feeds_line_support WHERE source_id = ?`, sourceID); err != nil {
-		return false, fmt.Errorf("feeds: clear line support: %w", err)
+	var gone []lineKey
+	for q.Next() {
+		var s lineSupport
+		if err := q.Scan(&s.Product, &s.Line, &s.Released, &s.AssessedUntil, &s.EOL, &s.Last); err != nil {
+			_ = q.Close()
+			return false, fmt.Errorf("feeds: read line support: %w", err)
+		}
+		k := lineKey{s.Product, s.Line}
+		switch w, ok := want[k]; {
+		case !ok:
+			gone = append(gone, k)
+		case w == s: // stored as stated: not written
+			delete(want, k)
+		}
 	}
-	for _, r := range rows {
+	if err := errors.Join(q.Err(), q.Close()); err != nil {
+		return false, fmt.Errorf("feeds: read line support: %w", err)
+	}
+	for _, k := range gone {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM feeds_line_support WHERE product = ? AND line = ? AND source_id = ?`, k.product, k.line, sourceID); err != nil {
+			return false, fmt.Errorf("feeds: clear line support: %w", err)
+		}
+	}
+	for _, r := range want {
 		if _, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO feeds_line_support (product, line, source_id, released, assessed_until, eol, last_release)
 VALUES (?, ?, ?, ?, ?, ?, ?)`, r.Product, r.Line, sourceID, r.Released, nullStr(r.AssessedUntil), nullStr(r.EOL), nullStr(r.Last)); err != nil {
 			return false, fmt.Errorf("feeds: write line support: %w", err)
 		}
 	}
-	after, err := sig()
-	if err != nil {
-		return false, fmt.Errorf("feeds: read line support: %w", err)
-	}
-	return before != after, nil
+	return len(gone) > 0 || len(want) > 0, nil
 }
 
 func nullStr(s string) any {

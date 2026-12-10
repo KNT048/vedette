@@ -5,6 +5,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -110,37 +111,60 @@ func splitCPE(s string) []string {
 	return append(out, sb.String())
 }
 
-// applyReleaseLines replaces the release lines a source states with rows; changed says whether any row changed.
+// applyReleaseLines replaces the release lines a source states with rows, a line given twice keeping its earliest day, and writes
+// only the difference: findings reads the table whole, so a row written again unchanged would read as a change of every product.
+// changed says whether any row changed.
 func applyReleaseLines(ctx context.Context, tx *sql.Tx, sourceID string, rows []releaseLine) (changed bool, err error) {
-	sig := func() (string, error) {
-		var s sql.NullString
-		err := tx.QueryRowContext(ctx, `SELECT group_concat(vendor || '|' || product || '|' || line || '|' || released, ';') FROM (SELECT * FROM feeds_release_line
-WHERE source_id = ? ORDER BY vendor, product, line)`, sourceID).Scan(&s)
-		return s.String, err
-	}
-	before, err := sig()
-	if err != nil {
-		return false, fmt.Errorf("feeds: read release lines: %w", err)
-	}
-	if _, err := tx.ExecContext(ctx, `DELETE FROM feeds_release_line WHERE source_id = ?`, sourceID); err != nil {
-		return false, fmt.Errorf("feeds: clear release lines: %w", err)
-	}
-	st, err := tx.PrepareContext(ctx, `INSERT INTO feeds_release_line (vendor, product, line, source_id, released) VALUES (?, ?, ?, ?, ?)
-ON CONFLICT (vendor, product, line, source_id) DO UPDATE SET released = min(released, excluded.released)`)
-	if err != nil {
-		return false, fmt.Errorf("feeds: write release lines: %w", err)
-	}
-	defer func() { _ = st.Close() }()
+	type lineKey struct{ vendor, product, line string }
+	want := make(map[lineKey]string, len(rows))
 	for _, r := range rows {
-		if _, err := st.ExecContext(ctx, r.Vendor, r.Product, r.Line, sourceID, r.Released); err != nil {
-			return false, fmt.Errorf("feeds: write release lines: %w", err)
+		k := lineKey{r.Vendor, r.Product, r.Line}
+		if d, ok := want[k]; !ok || r.Released < d {
+			want[k] = r.Released
 		}
 	}
-	after, err := sig()
+	q, err := tx.QueryContext(ctx, `SELECT vendor, product, line, released FROM feeds_release_line WHERE source_id = ?`, sourceID)
 	if err != nil {
 		return false, fmt.Errorf("feeds: read release lines: %w", err)
 	}
-	return before != after, nil
+	var gone []lineKey
+	for q.Next() {
+		var k lineKey
+		var d string
+		if err := q.Scan(&k.vendor, &k.product, &k.line, &d); err != nil {
+			_ = q.Close()
+			return false, fmt.Errorf("feeds: read release lines: %w", err)
+		}
+		switch w, ok := want[k]; {
+		case !ok:
+			gone = append(gone, k)
+		case w == d: // stored as stated: not written
+			delete(want, k)
+		}
+	}
+	if err := errors.Join(q.Err(), q.Close()); err != nil {
+		return false, fmt.Errorf("feeds: read release lines: %w", err)
+	}
+	for _, k := range gone {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM feeds_release_line WHERE vendor = ? AND product = ? AND line = ? AND source_id = ?`,
+			k.vendor, k.product, k.line, sourceID); err != nil {
+			return false, fmt.Errorf("feeds: clear release lines: %w", err)
+		}
+	}
+	if len(want) > 0 {
+		st, err := tx.PrepareContext(ctx, `INSERT INTO feeds_release_line (vendor, product, line, source_id, released) VALUES (?, ?, ?, ?, ?)
+ON CONFLICT (vendor, product, line, source_id) DO UPDATE SET released = excluded.released`)
+		if err != nil {
+			return false, fmt.Errorf("feeds: write release lines: %w", err)
+		}
+		defer func() { _ = st.Close() }()
+		for k, d := range want {
+			if _, err := st.ExecContext(ctx, k.vendor, k.product, k.line, sourceID, d); err != nil {
+				return false, fmt.Errorf("feeds: write release lines: %w", err)
+			}
+		}
+	}
+	return len(gone) > 0 || len(want) > 0, nil
 }
 
 // ReleaseLine is one release line of a product and the day it was first released (feeds_release_line).

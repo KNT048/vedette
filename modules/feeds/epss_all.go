@@ -6,10 +6,12 @@ import (
 	"compress/gzip"
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -320,4 +322,35 @@ ON CONFLICT(id) DO UPDATE SET url = excluded.url, count = excluded.count, score_
 		return finish(tx)
 	})
 	return stale, err
+}
+
+// EPSSOf is the EPSS score of each of cves that has one (as the match entries' readers read it: no row or no score is absent, read
+// as 0). The kept match entries read it again for every set (cmd/vedette keptMatchSet) instead of keeping it: the daily pull writes
+// every row of feeds_epss, which would otherwise build every kept entry again (feeds_epss is not in matchTables).
+func (s *Store) EPSSOf(ctx context.Context, cves []string) (map[string]float64, error) {
+	out := make(map[string]float64, len(cves))
+	db := s.db.Reader()
+	for chunk := range slices.Chunk(cves, 10_000) {
+		part, err := json.Marshal(chunk)
+		if err != nil {
+			return nil, fmt.Errorf("feeds: epss of: %w", err)
+		}
+		rows, err := db.QueryContext(ctx, `SELECT e.cve, e.epss FROM json_each(?) j JOIN feeds_epss e ON e.cve = j.value WHERE e.epss IS NOT NULL`, string(part))
+		if err != nil {
+			return nil, fmt.Errorf("feeds: epss of: %w", err)
+		}
+		for rows.Next() {
+			var cve string
+			var score float64
+			if err := rows.Scan(&cve, &score); err != nil {
+				_ = rows.Close()
+				return nil, fmt.Errorf("feeds: epss of: %w", err)
+			}
+			out[cve] = score
+		}
+		if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+			return nil, fmt.Errorf("feeds: epss of: %w", err)
+		}
+	}
+	return out, nil
 }

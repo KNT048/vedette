@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"io/fs"
+	"maps"
 	"os"
 	"reflect"
 	"slices"
@@ -165,6 +166,9 @@ func TestWiringKeptMatchEntriesFollowEveryWrite(t *testing.T) {
 	step("a catalogue CVE put on a list", func(tx *sql.Tx) error {
 		return seedKEVRow(ctx, tx, "CVE-2026-93002", "acme", "router_os", "Acme RouterOS flaw", time.Now().AddDate(0, 0, -1), false, false)
 	}, []string{"list"})
+	step("EPSS of every CVE written again", exec(`INSERT INTO feeds_epss (cve, epss, percentile, gen) VALUES ('CVE-2026-93001', 0.61, 0.9, 7),
+('CVE-2026-93002', 0.02, 0.4, 7), ('CVE-2026-93003', 0.55, 0.8, 7)
+ON CONFLICT(cve) DO UPDATE SET epss = excluded.epss, percentile = excluded.percentile, gen = excluded.gen`), []string{}) // read per set
 	step("a CVE taken off the list", exec(`DELETE FROM feeds_kev WHERE cve = 'CVE-2026-93002'`), []string{"CVE-2026-93002", "list"})
 	step("a feed switched off", exec(`UPDATE feeds_source SET enabled = 0 WHERE id = 'ubuntu-osv'`), []string{"CVE-2026-93002", "CVE-2026-93003", "list"})
 	step("the CNA list", exec(`INSERT INTO feeds_cna (source_id, short_name, organization, may_be_vendor) VALUES ('cve-cna-list', 'globex', 'Globex', 1)`),
@@ -259,9 +263,10 @@ func TestWiringKeptMatchListSpliceIsTheListReadWhole(t *testing.T) {
 }
 
 // The kept entries read no feeds table but those feeds watches for them (feeds.MatchTables) and feeds_source (MatchChange.Global): with
-// every other one gone, the exploited lists' part, the products and the catalogue entries are still built. A read of an unwatched table
-// would keep an entry older than its data. Some stay all the same: feeds_epss_hist and feeds_epss_baseline (the exploited lists' query
-// reads them for the 7-day EPSS change, which match entries drop) and feeds_nvd_cursor (the distributions' state, read again for every
+// every other one gone, the exploited lists' part, the products, the catalogue entries and a scope's reach (read whole, and from an
+// earlier state's after a write) are still built. A read of an unwatched table would keep an entry older than its data. Some stay all the same: feeds_epss_hist and feeds_epss_baseline (the exploited lists' query
+// reads them for the 7-day EPSS change, which match entries drop), feeds_epss (EPSS, read again for every set: the entries' readers
+// read it too, and keptMatchSet puts the set's own on every entry) and feeds_nvd_cursor (the distributions' state, read again for every
 // set: readVulnsOf reads it too, and keptMatchSet puts the set's own on every entry).
 func TestWiringKeptMatchEntriesReadOnlyWatchedTables(t *testing.T) {
 	t.Parallel()
@@ -272,7 +277,7 @@ func TestWiringKeptMatchEntriesReadOnlyWatchedTables(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	keep := map[string]bool{"feeds_source": true, "feeds_epss_hist": true, "feeds_epss_baseline": true, "feeds_nvd_cursor": true}
+	keep := map[string]bool{"feeds_source": true, "feeds_epss": true, "feeds_epss_hist": true, "feeds_epss_baseline": true, "feeds_nvd_cursor": true}
 	for _, n := range feeds.MatchTables() {
 		keep[n] = true
 	}
@@ -318,6 +323,34 @@ func TestWiringKeptMatchEntriesReadOnlyWatchedTables(t *testing.T) {
 	}
 	if _, err := kept.keptEntries(ctx, g, []string{"CVE-2026-93002", "CVE-2026-93003"}); err != nil {
 		t.Errorf("the catalogue entries: %v", err)
+	}
+	keys := []feeds.ProductKey{{Vendor: "acme", Product: "router_os"}}
+	pkgs := []feeds.DistroPackage{{Distro: "ubuntu", Release: "24.04", Package: "acme-widget"}}
+	if _, _, err := kept.keptReach(ctx, g, keys, pkgs); err != nil {
+		t.Errorf("the reach: %v", err)
+	}
+	if err := s.d.DB.Write(ctx, func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(ctx, `INSERT INTO feeds_distro_fix (source_id, distro, release, package, cve, status) VALUES ('ubuntu-osv', 'ubuntu', '24.04',
+'acme-widget', 'CVE-2026-93002', 'open')`)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if g, err = kept.keptState(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, more, err := kept.keptReach(ctx, g, keys, pkgs); err != nil || !more["CVE-2026-93002"] {
+		t.Errorf("the reach after a write: %v %v", more, err)
+	}
+}
+
+// A state keeps at most reachKeep reaches: past it, the one a set asked for least recently goes.
+func TestWiringKeptReachDropsTheLeastAsked(t *testing.T) {
+	t.Parallel()
+	g := &matchKept{reach: map[[32]byte]*reachSlot{{1}: {used: 7}, {2}: {used: 3}, {3}: {used: 9}}}
+	g.dropLeastAsked()
+	if _, ok := g.reach[[32]byte{2}]; ok || len(g.reach) != 2 {
+		t.Errorf("left %d reaches, the least asked one among them: %v", len(g.reach), ok)
 	}
 }
 
@@ -517,5 +550,196 @@ func TestWiringOneVulnCachePerDatabase(t *testing.T) {
 	s := newStack(t)
 	if s.d.FindingsFeeds == nil || s.d.FindingsFeeds.cache != vulnCacheOf(s.d.DB) {
 		t.Error("findings' port does not read the database's vulnCache")
+	}
+}
+
+// A scope's reach (the CVEs its products and packages reach) is kept as the entries are: after every write, the reach of each scope in
+// the newest state, made from the earlier state's with the changed CVEs read again, is the reach read from the catalogue now. The
+// writes: a CVE's record alone (the same reach, shared), a range that starts or stops naming a product of a scope, a vendor's own row,
+// a distribution's fix and triage rows (of one release and of every release), rows deleted, two writes with a set of another scope
+// between them, a CPE's range of the names a record's range of a device's line carries and then the record's last such range gone (the
+// kept products still list the record's product, which reaches nothing once gone), a CVE gone with its rows, a line source's word (read
+// for every set), a product the catalogue names for the first time (another reach) and a feed switched off (every reach read again).
+func TestWiringKeptReachFollowsEveryWrite(t *testing.T) {
+	t.Parallel()
+	s := newStack(t)
+	router, switcher := keptCatalogue(t, s)
+	ctx := t.Context()
+	fs, err := feedsService(*s.d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	kept := findingsFeeds{st: fs.Store(), cache: &vulnCache{}}
+	plain := findingsFeeds{st: fs.Store()}
+	node := findings.Asset{ID: "a-node", Software: []findings.Software{{ID: "s-3", Display: "Node.js", Vendor: "Node.js", Product: "Node.js", Version: "22.19.0",
+		Source: "agent"}}}
+	// a line a CVE record names by its own words (the record's product key) and NVD by others: only a range of the record's names reaches it
+	gateway := findings.Asset{ID: "a-gateway", Software: []findings.Software{{ID: "s-4", Display: "Gateway Manager", Vendor: "Initrode Corporation",
+		Product: "Gateway Manager", Version: "3.1", Source: "agent"}}}
+	rk := feeds.RecordProductKey("Initrode Corporation", "Gateway Manager")
+	gw := findings.NewMatchScope([]findings.Asset{gateway}, nil)
+	if !gw.Keep(rk.Vendor, rk.Product, true) || gw.Keep(rk.Vendor, rk.Product, false) {
+		t.Fatalf("the gateway keeps %v as a record's names %v and as a CPE's %v, want the record's alone", rk, gw.Keep(rk.Vendor, rk.Product, true),
+			gw.Keep(rk.Vendor, rk.Product, false))
+	}
+	if err := s.d.DB.Write(ctx, func(tx *sql.Tx) error {
+		if err := seedNVD(ctx, tx, "CVE-2026-93050", time.Now().AddDate(0, -1, 0), 7.2); err != nil {
+			return err
+		}
+		_, err := tx.ExecContext(ctx, `INSERT INTO feeds_cve_range (cve, origin, part, vendor, product, cpe, start_incl, start_excl, end_incl, end_excl)
+VALUES ('CVE-2026-93050', 'cna', '', ?, ?, '', '3.0', '', '', '3.2')`, rk.Vendor, rk.Product)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	pkgs := []findings.DistroPackage{{Distro: "ubuntu", Release: "24.04", Package: "acme-widget"}, {Distro: "debian", Package: "acme-widget"}}
+	withPkgs := findings.NewMatchScope([]findings.Asset{switcher}, nil)
+	withPkgs.Packages = pkgs
+	every := findings.NewMatchScope([]findings.Asset{router, switcher, node, gateway}, []string{"CVE-2026-93003"})
+	every.Packages = pkgs
+	scopes := []struct {
+		name  string
+		scope findings.MatchScope
+	}{
+		{"the router", findings.NewMatchScope([]findings.Asset{router}, nil)},
+		{"the switch with packages", withPkgs},
+		{"the node host", findings.NewMatchScope([]findings.Asset{node}, nil)},
+		{"the gateway", gw},
+		{"every device", every},
+	}
+	type reach struct{ named, more, line []string }
+	read := func(f findingsFeeds, scope findings.MatchScope, g *matchKept) (reach, map[string]bool) {
+		t.Helper()
+		named, more, line, err := f.reachedCVEs(ctx, scope, g)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(named) == 0 {
+			named = nil
+		}
+		return reach{named, slices.Sorted(maps.Keys(more)), line}, more
+	}
+	shared := map[string]map[string]bool{} // each scope's kept more of the last step
+	exec := func(q string, args ...any) {
+		t.Helper()
+		if err := s.d.DB.Write(ctx, func(tx *sql.Tx) error { _, err := tx.ExecContext(ctx, q, args...); return err }); err != nil {
+			t.Fatalf("%s: %v", q, err)
+		}
+	}
+	// step compares every scope's kept reach with the catalogue's; follows: the state moved and makes the reaches from the earlier
+	// state's (else it is the same state, or a new one with none); same: no reach moved, each is the earlier state's.
+	var prev *matchKept
+	step := func(name string, follows, same bool) {
+		t.Helper()
+		g, err := kept.keptState(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		c := kept.cache
+		c.mu.Lock()
+		bases := 0
+		for _, sl := range g.reach {
+			if sl.base != nil && sl.r == nil {
+				bases++
+			}
+		}
+		c.mu.Unlock()
+		if follows && (g == prev || bases == 0) {
+			t.Errorf("%s: %d of %d reaches made from an earlier state's, want a state that follows", name, bases, len(g.reach))
+		}
+		if !follows && g != prev && len(g.reach) > 0 {
+			t.Errorf("%s: a state that follows with %d reaches, want the same state or a new one", name, len(g.reach))
+		}
+		prev = g
+		for _, sc := range scopes {
+			got, more := read(kept, sc.scope, g)
+			want, _ := read(plain, sc.scope, nil)
+			if !reflect.DeepEqual(got, want) {
+				t.Errorf("%s, %s: the kept reach %+v differs from the catalogue's %+v", name, sc.name, got, want)
+			}
+			if same && reflect.ValueOf(more).UnsafePointer() != reflect.ValueOf(shared[sc.name]).UnsafePointer() {
+				t.Errorf("%s, %s: a reach no write moved was made again", name, sc.name)
+			}
+			shared[sc.name] = more
+		}
+	}
+	now := store.FormatTS(time.Now())
+	step("the first reaches", false, false)
+	step("nothing written", false, true)
+	exec(`UPDATE feeds_cve SET description = 'a new description', record_at = ? WHERE cve = 'CVE-2026-93002'`, now)
+	step("a reached CVE's record", true, true)
+	if err := s.d.DB.Write(ctx, func(tx *sql.Tx) error {
+		if err := seedNVD(ctx, tx, "CVE-2026-93020", time.Now().AddDate(0, -1, 0), 8.1); err != nil {
+			return err
+		}
+		return seedRange(ctx, tx, "CVE-2026-93020", "cpe:2.3:o:acme:router_os:*:*:*:*:*:*:*:*", "", "", "", "5.6.0")
+	}); err != nil {
+		t.Fatal(err)
+	}
+	step("a range names the router's product", true, false)
+	exec(`INSERT INTO feeds_cve_range (cve, origin, part, vendor, product, cpe, start_incl, start_excl, end_incl, end_excl)
+VALUES ('CVE-2026-93003', 'cna', '', 'acme', 'router_os', '', '5.0', '', '', '5.5')`)
+	step("a vendor's own row of the router's product", true, false)
+	exec(`DELETE FROM feeds_cve_range WHERE cve = 'CVE-2026-93002'`)
+	step("a range removed", true, false)
+	exec(`INSERT INTO feeds_distro_fix (source_id, distro, release, package, cve, status, fixed_version) VALUES ('ubuntu-osv', 'ubuntu', '24.04', 'acme-widget',
+'CVE-2026-93030', 'fixed', '1.2-1ubuntu1')`)
+	step("a distribution's fix", true, false)
+	exec(`INSERT INTO feeds_distro_triage (source_id, distro, release, package, cve) VALUES ('ubuntu-vex', 'ubuntu', '24.04', 'acme-widget', 'CVE-2026-93031')`)
+	step("a distribution's triage row", true, false)
+	exec(`INSERT INTO feeds_distro_fix (source_id, distro, release, package, cve, status) VALUES ('debian-tracker', 'debian', '13', 'acme-widget', 'CVE-2026-93032',
+'open')`)
+	step("a distribution's row the packages of every release reach", true, false)
+	exec(`INSERT INTO feeds_distro_fix (source_id, distro, release, package, cve, status) VALUES ('ubuntu-osv', 'ubuntu', '22.04', 'acme-widget', 'CVE-2026-93033',
+'open')`)
+	step("a distribution's row of another release", true, true)
+	exec(`DELETE FROM feeds_distro_fix WHERE cve = 'CVE-2026-93030'`)
+	step("a distribution's row deleted", true, false)
+	exec(`DELETE FROM feeds_distro_triage WHERE cve = 'CVE-2026-93031'`)
+	g, err := kept.keptState(ctx) // a set of the router alone: the other reaches are made two states on
+	if err != nil {
+		t.Fatal(err)
+	}
+	read(kept, scopes[0].scope, g)
+	exec(`INSERT INTO feeds_distro_triage (source_id, distro, release, package, cve) VALUES ('ubuntu-vex', 'ubuntu', '24.04', 'acme-widget', 'CVE-2026-93034')`)
+	step("two writes with a set of another scope between them", true, false)
+	if err := s.d.DB.Write(ctx, func(tx *sql.Tx) error {
+		if err := seedNVD(ctx, tx, "CVE-2026-93051", time.Now().AddDate(0, -1, 0), 6.5); err != nil {
+			return err
+		}
+		_, err := tx.ExecContext(ctx, `INSERT INTO feeds_cve_range (cve, origin, part, vendor, product, cpe, start_incl, start_excl, end_incl, end_excl)
+VALUES ('CVE-2026-93051', 'nvd', 'a', ?, ?, ?, '', '', '', '4.0')`, rk.Vendor, rk.Product,
+			"cpe:2.3:a:"+strings.ReplaceAll(rk.Vendor, " ", "_")+":"+strings.ReplaceAll(rk.Product, " ", "_")+":*:*:*:*:*:*:*:*")
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	step("a CPE's range of the names of a record's range", true, false)
+	if got, _ := read(plain, gw, nil); !slices.Equal(got.named, []string{"CVE-2026-93050", "CVE-2026-93051"}) {
+		t.Errorf("the gateway reaches %v, want both CVEs through the record's names", got.named)
+	}
+	exec(`DELETE FROM feeds_cve_range WHERE cve = 'CVE-2026-93050'`)
+	step("the record's last range of those names gone", true, false)
+	exec(`DELETE FROM feeds_cve WHERE cve = 'CVE-2026-93003'`)
+	step("a CVE gone with its rows", true, false)
+	exec(`INSERT INTO feeds_line_cve (source_id, product, cve, stated_at, ref) VALUES ('nodejs-security-wg', 'node.js|node.js', 'CVE-2026-93040', ?, '')`,
+		time.Now().Format(time.DateOnly))
+	step("a line source's word", false, true) // a table no write names: the same state, its CVEs read for every set
+	if err := s.d.DB.Write(ctx, func(tx *sql.Tx) error {
+		if err := seedNVD(ctx, tx, "CVE-2026-93041", time.Now().AddDate(0, -1, 0), 7.5); err != nil {
+			return err
+		}
+		return seedRange(ctx, tx, "CVE-2026-93041", "cpe:2.3:a:nodejs:node.js:*:*:*:*:*:*:*:*", "", "", "", "22.20.0")
+	}); err != nil {
+		t.Fatal(err)
+	}
+	step("a product the catalogue names for the first time", true, false)
+	exec(`UPDATE feeds_source SET enabled = 0 WHERE id = 'ubuntu-vex'`)
+	step("a feed switched off", false, false)
+	if got, _ := read(plain, scopes[1].scope, nil); !slices.Contains(got.more, "CVE-2026-93032") || slices.Contains(got.more, "CVE-2026-93034") {
+		t.Errorf("the switch's packages reach %v, want Debian's row and no row of the feed switched off", got.more)
+	}
+	if got, _ := read(plain, scopes[2].scope, nil); !slices.Contains(got.named, "CVE-2026-93041") || !slices.Contains(got.line, "CVE-2026-93040") {
+		t.Errorf("the node host reaches %+v, want the new range's CVE and the line source's", got)
 	}
 }

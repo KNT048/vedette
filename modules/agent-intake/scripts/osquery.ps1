@@ -33,6 +33,9 @@ if ($Uninstall) {
 }
 
 if (-not $Token) { throw 'Missing -Token. Copy the install command from Vedette, Devices › Setup › Agents.' }
+# "Show setup" shows a token's install command with PASTE_YOUR_TOKEN_HERE in its place (the secret is shown once, when it is made).
+if ($Token -ceq 'PASTE_YOUR_TOKEN_HERE') { throw 'Replace PASTE_YOUR_TOKEN_HERE with the token you saved when it was made, or make a new token in Vedette (Devices › Setup › Agents) and copy its full install command.' }
+if ($Token -cnotmatch '^vdt_[a-z]+_[a-z0-9]{32}$') { throw 'The value after -Token is not a Vedette token (vdt_...). Copy the full install command of a token from Vedette, Devices › Setup › Agents.' }
 # The certificate check below is C# code (Add-Type). A WDAC or AppLocker policy that puts PowerShell in Constrained Language Mode blocks it;
 # say so plainly instead of PowerShell's language-mode error (#798 review minor 3).
 if ($ExecutionContext.SessionState.LanguageMode -ne 'FullLanguage') {

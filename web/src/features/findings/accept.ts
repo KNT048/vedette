@@ -21,3 +21,10 @@ export function untilOk(until: string, today = new Date()) {
 
 /** A mitigation's review day when the person picks none: MITIGATION_REVIEW_DAYS ahead on their own calendar. */
 export const defaultReview = () => dayAfter(new Date(), MITIGATION_REVIEW_DAYS)
+
+/** What Vedette watches after a mitigation, from the ports the answer names: "Vedette will tell you if port 22 answers again." */
+export function watchWords(t: (k: string, o?: Record<string, unknown>) => string, ports: readonly number[] | undefined): string {
+  if (!ports) return ''
+  if (!ports.length) return t('mitigate.watchAny')
+  return t('mitigate.watch', { ports: new Intl.ListFormat('en', { type: 'disjunction' }).format(ports.map(String)) })
+}

@@ -204,7 +204,13 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   on the services it is about. At the mark (`Handle`, `MitigateQuestions`) it takes the open TCP ports the finding's line was read on
   over the network (`Software.LinePorts`, from inventory: every `nmap`/`scan` reading of the line, never a guess, also the ones the
   resolver folds into another row) into `mitigation_ports` ("22,443") and `mitigation_ports_at` (the mark's time; marked again, taken
-  again). When the mark knows ports, the measure is not seen when none of them went quiet and at least one answered a network scan
+  again). From the Close dialog the person picks the ports the measure closes: the dialog lists the lines' open ports
+  (`POST /findings/mitigation-ports`, `MitigationPorts`: each with the software read on it, how many of the findings answer on it, its
+  newest reading), all ticked, and `POST /findings/handle` `ports` keeps, for each finding, the chosen ones its line answers on; a port
+  none of the lines answers on is refused (`bad_ports`, nothing written: the check would never see it), and so are ports with another
+  resolution; none chosen (`[]`) keeps no port (the rule below for a mark that knows none); not given, every open port of the line.
+  The answer names the ports the handled findings are checked on (`ports`; `[]` when none), and the dialog says so ("Vedette will tell
+  you if port 22 answers again"). A device that cannot be read takes no port whatever was chosen. When the mark knows ports, the measure is not seen when none of them went quiet and at least one answered a network scan
   again after the mark (`checkMitigations` → `TrReached` with the ports; words "port 22 still answers with OpenSSH 9.6p1", "ports 21,
   22 and 3 more still answer with …"): a port of the mark quiet is one no longer among the line's open ports (a scan that finds it
   closed removes it with its reading) and is the measure's own effect (SSH turned off while the web admin still answers on the same
@@ -234,7 +240,9 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   silent`; triggers `handle mitigated, no measure`, `reached, new reading`, `detected, the device's own announcement`),
   `TestTransition_ASilentMitigationReopensHeld`, `TestMigrationMitigationReviewBackfill`, `TestMitigation_RowsAnOlderBuildWroteHeal`, `TestMitigation_*`, `TestMitigateQuestions`, `TestHandle_MitigatedTakesAMeasureAndAReviewDay`;
   the ports: `TestMitigation_ThePortsOfTheMarkAreChecked`, `TestMitigation_AMarkWithoutItsPortsKeepsTheOlderRule`, `TestTransition_AMitigationIsReachedOnItsPorts`,
-  `TestMitigation_AMarkTakesTheLinesPorts`, `TestWiringAMitigationIsCheckedOnThePortsItsLineAnsweredOn` (cmd/vedette).
+  `TestMitigation_AMarkTakesTheLinesPorts`, `TestWiringAMitigationIsCheckedOnThePortsItsLineAnsweredOn` (cmd/vedette); the chosen ports:
+  `TestMitigationPorts_ThePersonPicksThePortsTheMeasureCloses`, `TestMitigationPorts_TheCheckReadsTheChosenPortsOnly`,
+  `TestContract_HandleMitigationPorts`.
 - **M-4 Invariants.** Held by database CHECKs, `Finding.Validate` and `vedette selfcheck`: open exactly when there is no
   resolution, `via`, `resolved_by` or `resolved_at`; accepted exactly with a last day; mitigated exactly with a review day, and only a
   mitigation has the review's reminder, a sighting or the ports of its mark, `mitigation_ports` and `mitigation_ports_at` both or neither (`findings.mitigation_marks`); `version_moved` exactly with two different

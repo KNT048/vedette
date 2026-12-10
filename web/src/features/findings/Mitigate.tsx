@@ -7,13 +7,14 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { useDialogResult, useOutcomeWords } from '@/components/common/ActionResult'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import { DateField } from '@/components/ui/date-field'
 import { Dialog, DialogContent, DialogFooter } from '@/components/ui/dialog'
 import { Field, Textarea } from '@/components/ui/input'
 import { Segmented } from '@/components/ui/segmented'
 import { fmtDate } from '@/lib/format'
 import { dayAfter, defaultReview, untilBounds, untilOk } from './accept'
-import { useDeviceCards, useMitigateQuestions } from './api'
+import { useDeviceCards, useMitigateQuestions, type MarkPort } from './api'
 
 const PRESETS = ['30', '90', '180'] as const
 
@@ -96,5 +97,31 @@ export function MitigateDialog({ device, line, question, what, count, onClose }:
         </form>
       </DialogContent>
     </Dialog>
+  )
+}
+
+/** Mitigated's ports: the open TCP ports the findings' lines answer on, all ticked, for the person to keep the ones the measure closes.
+ *  Vedette then says when one of them answers a scan again; none ticked, any scan that sees the software counts. `ports` null while
+ *  they are read; `read` false when the device could not be read (the mark then takes no port). */
+export function MarkPorts({ id, ports, read, unticked, onToggle }: {
+  id: string; ports: readonly MarkPort[] | null; read: boolean; unticked: ReadonlySet<number>; onToggle: (port: number, on: boolean) => void
+}) {
+  const { t } = useTranslation('findings')
+  if (ports === null) return <p className="text-meta text-muted" role="status">{t('mitigate.portsReading')}</p>
+  if (!read || ports.length === 0) return <p className="text-meta text-muted">{t(read ? 'mitigate.portsNone' : 'mitigate.portsUnread')}</p>
+  return (
+    <fieldset className="grid gap-1.5">
+      <legend className="mb-1 text-sm font-medium">{t('mitigate.portsLabel')}</legend>
+      <ul className="grid gap-1">
+        {ports.map((p) => (
+          <li key={p.port} className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <Checkbox id={`${id}-port-${p.port}`} checked={!unticked.has(p.port)} onCheckedChange={(v) => onToggle(p.port, v === true)} />
+            <label htmlFor={`${id}-port-${p.port}`} className="text-sm"><span className="font-medium tabular-nums">{t('mitigate.port', { port: p.port })}</span>
+              <span className="text-meta text-muted"> · {p.software}</span></label>
+          </li>
+        ))}
+      </ul>
+      <p className="text-meta text-muted">{t('mitigate.portsHint')}</p>
+    </fieldset>
   )
 }

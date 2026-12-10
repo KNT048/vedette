@@ -72,8 +72,13 @@ test.describe('mitigated: the attack path blocked is an answer, checked and neve
     const dlg = page.getByRole('dialog', { name: 'Check the mitigation of CVE-2024-49112' })
     await expect(dlg.getByLabel('What blocks the attack (required)')).toHaveValue('Port 1433 closed at the firewall until the update window')
     await dlg.getByLabel('What blocks the attack (required)').fill('Port 1433 blocked on the host firewall too')
+    // the ports the measure closes: the open ports of the software, ticked; the result says which one Vedette watches
+    await expect(dlg.getByRole('group', { name: 'Ports the measure closes' }).getByRole('checkbox', { name: /Port 1433/ })).toBeChecked()
+    await noHScroll(page, 'still mitigated dialog')
+    await expect(dlg).toHaveCSS('opacity', '1') // read once it has faded in
+    await expectAccessible(page, 'still mitigated dialog')
     await dlg.getByRole('button', { name: 'Still mitigated' }).click()
-    await expect(page.getByText(/^Marked 1 finding mitigated, still affected\. Review on /)).toBeVisible()
+    await expect(page.getByText(/^Marked 1 finding mitigated, still affected\. Review on .*\. Vedette will tell you if port 1433 answers again\.$/)).toBeVisible()
     await expect(notice.getByTestId('mitigation-not-seen')).toBeHidden()
     await expect(notice).toContainText('Port 1433 blocked on the host firewall too')
     // nothing left to check: Home no longer lists it

@@ -462,7 +462,12 @@ function patch(ids: string[], fn: (r: FindingRecord) => FindingRecord) {
 }
 const one = (id: string) => rows().find((r) => r.id === id)
 
-interface HandleBody { ids: string[]; device: string; fix: string; software?: string; resolution: Resolution; note: string; until: string; review?: string; exclude_exploited?: boolean }
+interface HandleBody { ids: string[]; device: string; fix: string; software?: string; resolution: Resolution; note: string; until: string; review?: string; exclude_exploited?: boolean; ports?: unknown }
+
+/** The open TCP ports a network scan read a software line on, by its name (the mock's stand-in for inventory's line ports). */
+const LINE_PORTS: Record<string, number[]> = { OpenSSH: [22], 'Junos OS': [22, 443], FortiOS: [443, 8443], nginx: [80, 443], 'Photo Station': [80, 443], 'Microsoft SQL Server': [1433] }
+/** The open ports of a finding's line, lowest first; none for a line no scan read. */
+export const linePortsOf = (r: Pick<FindingRecord, 'software'>) => (r.software ? LINE_PORTS[r.software.name] ?? [] : [])
 
 /** A mitigation's measure is required; its review day is tomorrow up to a year ahead, 90 days ahead when not given. */
 export const MEASURE_REQUIRED = 'Write the measure that blocks the attack (at least 3 characters), for example "SSH turned off, managed from the console only".'
@@ -523,6 +528,11 @@ export const modelHandlers = [
     if (new Set(found.map((r) => r.asset_id)).size > 1) return fail(400, 'many_devices', 'Mark findings of one device at a time.')
     const note = (b.note ?? '').trim()
     const resolution = b.resolution!
+    // ports: on a mitigation, the ones the measure closes, each an open port of the lines; [] none; absent, every open port of each line
+    const open = [...new Set(found.flatMap((r) => linePortsOf(r)))]
+    if (b.ports !== undefined && (resolution !== 'mitigated' || !Array.isArray(b.ports) || b.ports.some((p) => typeof p !== 'number' || !open.includes(p))))
+      return fail(400, 'bad_ports', resolution !== 'mitigated' ? 'Ports go with Mitigated only: they are the ones the measure closes.' : 'Choose among the open ports the software of these findings answers on, or none.')
+    const chosen = Array.isArray(b.ports) ? (b.ports as number[]) : null
     if (resolution === 'mitigated' && note.length < 3) return fail(400, 'measure_required', MEASURE_REQUIRED)
     if (NOTE_NEEDED.includes(resolution) && note.length < 3) return fail(400, 'note_required', 'Write why this is a false positive, not relevant or an accepted risk (at least 3 characters) so the next person understands.')
     if (resolution === 'accepted' ? !untilOk(String(b.until ?? '')) || b.review !== undefined : b.until !== undefined || (resolution !== 'mitigated' && b.review !== undefined))
@@ -541,7 +551,24 @@ export const modelHandlers = [
       ...mitigation(resolution, review),
       from_version: null, to_version: null, reopened: null, events: [...r.events, event(user, 'handled', { resolution, via: 'person', note: note || null })] }))
     for (const r of change) audit('findings.handle', r.id, `${r.cve} ${resolution}${until ? ` until ${until}` : ''}${review ? ` review on ${review}` : ''}${note ? `: ${note}` : ''}`)
-    return HttpResponse.json({ handled: change.length, skipped: found.length - change.length, exploited: exploited.length })
+    const watched = resolution === 'mitigated' ? [...new Set(change.flatMap((r) => linePortsOf(r).filter((p) => !chosen || chosen.includes(p))))].sort((x, y) => x - y) : undefined
+    return HttpResponse.json({ handled: change.length, skipped: found.length - change.length, exploited: exploited.length, ...(watched ? { ports: watched } : {}) })
+  }),
+
+  // The open ports of the findings' lines, for Mitigated's "Ports the measure closes"
+  http.post(`${API}/findings/mitigation-ports`, async ({ request }) => {
+    const denied = guard('operator'); if (denied) return denied
+    const b = await body<{ ids?: string[] }>(request)
+    if (!Array.isArray(b.ids) || b.ids.length < 1 || b.ids.length > MAX_HANDLE) return fail(400, 'invalid', 'The request is not valid.')
+    const found = b.ids.flatMap((id) => records.get().filter((r) => r.id === id))
+    if (new Set(found.map((r) => r.asset_id)).size > 1) return fail(400, 'many_devices', 'Mark findings of one device at a time.')
+    const byPort = new Map<number, { port: number; software: string; findings: number; seen_at: string }>()
+    for (const r of found) for (const p of linePortsOf(r)) {
+      const cur = byPort.get(p) ?? { port: p, software: `${r.software!.name}${r.software!.version ? ` ${r.software!.version}` : ''}`, findings: 0, seen_at: r.last_seen }
+      cur.findings++
+      byPort.set(p, cur)
+    }
+    return HttpResponse.json({ read: true, ports: [...byPort.values()].sort((x, y) => x.port - y.port) })
   }),
 
   // Not this product: every open finding resting on the same AI identification of the same software closes as the person's correction

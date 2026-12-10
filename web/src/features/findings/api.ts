@@ -154,8 +154,19 @@ function useModelWrite<V, R>(fn: (v: V) => Promise<R>) {
  *  written, the findings that are exploited or under attack by then (counted in the answer's `exploited`). */
 export type HandleInput = ({ ids: string[] } | { device: string; fix: string; software?: string }) & {
   resolution: Resolution; note: string; until?: string; review?: string; confirm?: boolean; exclude_exploited?: boolean
+  /** Mitigated: the TCP ports the measure closes (of useMitigationPorts); [] none; absent: every open port of each line. */
+  ports?: number[]
 }
-export const useHandle = () => useModelWrite((v: HandleInput) => api.post<{ handled: number; skipped: number; exploited: number }>('/findings/handle', v))
+/** `ports`: on a mitigation, the ports the handled findings are checked on ([] none: any network sighting counts). */
+export const useHandle = () => useModelWrite((v: HandleInput) => api.post<{ handled: number; skipped: number; exploited: number; ports?: number[] }>('/findings/handle', v))
+/** An open TCP port the lines of some findings answer on: what Mitigated offers as a port the measure closes. */
+export type MarkPort = { port: number; software: string; findings: number; seen_at: string }
+/** The open TCP ports of the findings' lines (one device), read when Mitigated is chosen; a read sent as POST for its list of ids. */
+export const useMitigationPorts = (ids: readonly string[], enabled: boolean) => {
+  const key = [...ids].sort()
+  return useQuery({ queryKey: ['findings', 'mitigation-ports', key], enabled: enabled && key.length > 0, retry: false, staleTime: 30_000,
+    queryFn: () => api.post<{ read: boolean; ports: MarkPort[] }>('/findings/mitigation-ports', { ids: key }) })
+}
 export const useReopen = () => useModelWrite((v: { id: string; note: string }) => api.post<View>(`/findings/${encodeURIComponent(v.id)}/reopen`, { note: v.note }))
 export const useVerify = () => useModelWrite((v: { id: string; note: string }) => api.post<View>(`/findings/${encodeURIComponent(v.id)}/verify`, { note: v.note }))
 export const useUnverify = () => useModelWrite((v: { id: string }) => api.post<View>(`/findings/${encodeURIComponent(v.id)}/unverify`, {}))

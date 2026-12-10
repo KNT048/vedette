@@ -985,21 +985,34 @@ func (s *Service) matchOne(ctx context.Context, assetID, cve string) (Asset, Mat
 // device (else ErrManyDevices). A finding that already has this handling is skipped. One event and one audit row per finding, all
 // or nothing.
 func (s *Service) Handle(ctx context.Context, ids []string, res Resolution, note string, until time.Time, user string) (handled, skipped int, err error) {
-	handled, skipped, _, err = s.handle(ctx, ids, res, note, until, user, handleOpts{})
-	return handled, skipped, err
+	r, err := s.handle(ctx, ids, res, note, until, user, handleOpts{})
+	return r.handled, r.skipped, err
 }
 
 // HandleConfirmed is Handle after the person saw what still contradicts their "patched" (ErrStillReported) and keeps it.
 func (s *Service) HandleConfirmed(ctx context.Context, ids []string, res Resolution, note string, until time.Time, user string) (handled, skipped int, err error) {
-	handled, skipped, _, err = s.handle(ctx, ids, res, note, until, user, handleOpts{confirm: true})
-	return handled, skipped, err
+	r, err := s.handle(ctx, ids, res, note, until, user, handleOpts{confirm: true})
+	return r.handled, r.skipped, err
 }
 
 // handleOpts are how a handle request is written (POST /findings/handle): confirm keeps "patched" against a reading
 // (ErrStillReported); notExploited (exclude_exploited, a bulk offer made before the person saw what is exploited now) leaves out a
 // finding that is exploited or under attack here (Finding.Exploited) when the request is written, counted in exploited and skipped:
-// a person decides each one on its own.
-type handleOpts struct{ confirm, notExploited bool }
+// a person decides each one on its own. ports (portsGiven: the request names them, [] for none) are, on a mitigation, the TCP ports
+// the measure closes, each an open port of one of the findings' lines (MitigationPorts; else ErrBadPorts): each finding keeps those of
+// its own line; not given, every open port of each line (markTrigger).
+type handleOpts struct {
+	confirm, notExploited bool
+	ports                 []int
+	portsGiven            bool
+}
+
+// handleResult is what a handle request did: handled, skipped (already so, or left out as exploited: exploited), and on a mitigation
+// the ports the handled findings are checked on, lowest first (empty: none, any network sighting counts; nil for another resolution).
+type handleResult struct {
+	handled, skipped, exploited int
+	ports                       []int
+}
 
 // stillReported says the latest match still detects f on a version reading: the version the device (or a banner, or a person's entry)
 // reports now is inside the affected range. A person's "patched" on it contradicts that evidence (contract M-3): it is said once with
@@ -1061,13 +1074,16 @@ func shortCVEList(fs []Finding, n int) string {
 	return fmt.Sprintf("%s and %d more", strings.Join(cves[:n], ", "), len(cves)-n)
 }
 
-func (s *Service) handle(ctx context.Context, ids []string, res Resolution, note string, until time.Time, user string, o handleOpts) (handled, skipped, exploited int, err error) {
+func (s *Service) handle(ctx context.Context, ids []string, res Resolution, note string, until time.Time, user string, o handleOpts) (out handleResult, err error) {
 	if err := ValidUser(user); err != nil {
-		return 0, 0, 0, err
+		return handleResult{}, err
 	}
 	uniq := uniqueIDs(ids)
 	if len(uniq) == 0 || len(uniq) > MaxBulk {
-		return 0, 0, 0, ErrTooMany
+		return handleResult{}, ErrTooMany
+	}
+	if o.portsGiven && res != ResolutionMitigated {
+		return handleResult{}, ErrPortsNotMitig
 	}
 	var dev Asset // a mitigation's device, for the ports its lines answer on (one device per request: ErrManyDevices)
 	devRead := false
@@ -1077,7 +1093,8 @@ func (s *Service) handle(ctx context.Context, ids []string, res Resolution, note
 		}
 	}
 	err = s.write(ctx, func(tx *sql.Tx, now time.Time, emit func(string, any)) error {
-		handled, skipped, exploited = 0, 0, 0
+		handled, skipped, exploited := 0, 0, 0
+		var open, watched []int // the lines' open ports (to check the chosen ones against), and the ports the handled ones keep
 		device := ""
 		var still []Finding
 		for _, id := range uniq {
@@ -1098,6 +1115,10 @@ func (s *Service) handle(ctx context.Context, ids []string, res Resolution, note
 				still = append(still, f) // said after every other check of the request, and nothing is written
 			}
 			t := markTrigger(Trigger{Kind: TrHandle, At: now, Actor: user, Resolution: res, Note: note, Until: until}, f, dev, devRead)
+			if o.portsGiven && t.PortsRead { // the person chose the ports the measure closes: this line keeps the ones it answers on
+				open = append(open, t.Ports...)
+				t.Ports = slices.DeleteFunc(slices.Clone(t.Ports), func(p int) bool { return !slices.Contains(o.ports, p) })
+			}
 			_, evs, err := s.step(ctx, tx, f, false, t, emit)
 			if err != nil {
 				return err
@@ -1107,19 +1128,91 @@ func (s *Service) handle(ctx context.Context, ids []string, res Resolution, note
 				continue
 			}
 			handled++
+			watched = append(watched, t.Ports...)
 		}
 		if len(still) > 0 {
 			return stillReportedError(still) // the write rolls back
 		}
+		if o.portsGiven && devRead && slices.ContainsFunc(o.ports, func(p int) bool { return !slices.Contains(open, p) }) {
+			return ErrBadPorts // a port none of the lines answers on: the check would never see it (the write rolls back)
+		}
+		out = handleResult{handled: handled, skipped: skipped, exploited: exploited}
+		if res == ResolutionMitigated {
+			slices.Sort(watched)
+			out.ports = append([]int{}, slices.Compact(watched)...)
+		}
 		return nil
 	})
 	if err != nil {
-		return 0, 0, 0, err
+		return handleResult{}, err
 	}
-	if handled > 0 {
+	if out.handled > 0 {
 		s.wakeResearch() // a handled finding is no anchor: the possible CVEs it covered are researched now (deferred.go)
 	}
-	return handled, skipped, exploited, nil
+	return out, nil
+}
+
+// LinePort is an open TCP port the software line of some of the findings asked about was read on over the network
+// (POST /findings/mitigation-ports): the software read on it, how many of the findings have their line on it, its newest reading.
+type LinePort struct {
+	Port     int
+	Software string
+	Findings int
+	SeenAt   time.Time
+}
+
+// MitigationPorts are the open TCP ports the software lines of findings ids (one device, else ErrManyDevices) were read on over the
+// network, lowest first: what the Close dialog's Mitigated offers as the ports the measure closes (handle's ports). read is false when
+// the device could not be read now (a mark then takes no port).
+func (s *Service) MitigationPorts(ctx context.Context, ids []string) (read bool, ports []LinePort, err error) {
+	uniq := uniqueIDs(ids)
+	if len(uniq) == 0 || len(uniq) > MaxBulk {
+		return false, nil, ErrTooMany
+	}
+	q := s.rd(ctx)
+	var fs []Finding
+	for _, id := range uniq {
+		f, err := loadFinding(ctx, q, id)
+		if err != nil {
+			return false, nil, err
+		}
+		if len(fs) > 0 && f.AssetID != fs[0].AssetID {
+			return false, nil, ErrManyDevices
+		}
+		fs = append(fs, f)
+	}
+	a, ok := s.deviceForMark(ctx, fs[0].AssetID)
+	if !ok {
+		return false, []LinePort{}, nil
+	}
+	byPort := map[int]*LinePort{}
+	for _, f := range fs {
+		mine := map[int]bool{}
+		for _, sw := range a.Software {
+			if f.SoftwareID == "" || sw.ID != f.SoftwareID {
+				continue
+			}
+			for _, p := range sw.LinePorts {
+				lp := byPort[p.Port]
+				if lp == nil {
+					lp = &LinePort{Port: p.Port, Software: softwareName(sw.Display, sw.Version)}
+					byPort[p.Port] = lp
+				}
+				if p.SeenAt.After(lp.SeenAt) {
+					lp.SeenAt = p.SeenAt
+				}
+				if !mine[p.Port] {
+					mine[p.Port], lp.Findings = true, lp.Findings+1
+				}
+			}
+		}
+	}
+	ports = make([]LinePort, 0, len(byPort))
+	for _, lp := range byPort {
+		ports = append(ports, *lp)
+	}
+	slices.SortFunc(ports, func(x, y LinePort) int { return x.Port - y.Port })
+	return true, ports, nil
 }
 
 // Reopen opens a handled finding again on a person's word (their handling was a mistake).

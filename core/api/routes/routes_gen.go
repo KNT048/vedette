@@ -233,6 +233,7 @@ var Operations = map[string]Operation{
 	"findings_post_findings_id_reopen":                       {Method: "POST", Path: "/findings/{id}/reopen", MinRole: Operator, Tag: "findings"},
 	"findings_post_findings_id_unverify":                     {Method: "POST", Path: "/findings/{id}/unverify", MinRole: Admin, Tag: "findings"},
 	"findings_post_findings_id_verify":                       {Method: "POST", Path: "/findings/{id}/verify", MinRole: Admin, Tag: "findings"},
+	"findings_post_findings_mitigation_ports":                {Method: "POST", Path: "/findings/mitigation-ports", MinRole: Operator, Tag: "findings"},
 	"findings_post_findings_possible_check":                  {Method: "POST", Path: "/findings/possible/check", MinRole: Operator, Tag: "findings"},
 	"findings_post_findings_possible_checks_key_reject":      {Method: "POST", Path: "/findings/possible/checks/{key}/reject", MinRole: Operator, Tag: "findings"},
 	"findings_post_findings_possible_id_confirm":             {Method: "POST", Path: "/findings/possible/{id}/confirm", MinRole: Operator, Tag: "findings"},

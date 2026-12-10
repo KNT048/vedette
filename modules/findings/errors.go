@@ -29,6 +29,9 @@ var (
 	// A mitigation says what blocks the attack and when to look at it again (TrHandle mitigated).
 	ErrMeasureRequired = &APIError{"measure_required", 400, "Write the measure that blocks the attack (at least 3 characters), for example \"SSH turned off, managed from the console only\"."}
 	ErrBadReview       = &APIError{"bad_review", 400, "Set the review date from tomorrow up to one year from today."}
+	// The ports a mitigation's measure closes (POST /findings/handle ports): open ports of the findings' lines, with Mitigated only.
+	ErrBadPorts      = &APIError{"bad_ports", 400, "Choose among the open ports the software of these findings answers on, or none."}
+	ErrPortsNotMitig = &APIError{"bad_ports", 400, "Ports go with Mitigated only: they are the ones the measure closes."}
 	// Confirming a finding by hand (Service.Verify, Service.Unverify).
 	ErrConfirmNoteRequired = &APIError{"confirm_note_required", 400, "Write what makes you sure (at least 3 characters) so the next person understands."}
 	ErrNotSuspected        = &APIError{"not_suspected", 409, "Only a suspected finding can be confirmed."}

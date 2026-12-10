@@ -57796,6 +57796,16 @@
                     "description": "true: keep \"patched\" although the latest reading still shows an affected version (after 409 still_reported); the finding opens again if the next reading still shows it",
                     "type": "boolean"
                   },
+                  "ports": {
+                    "description": "mitigated only (else 400 bad_ports): the TCP ports the measure closes, each an open port of these findings' software lines as POST /findings/mitigation-ports lists them (else 400 bad_ports); each finding keeps those of its own line, and Vedette says when one of them answers a network scan again. [] = none chosen: any network reading of the software after the mark counts (noisier, never silent). Absent: every open port of each line, as read at the mark",
+                    "maxItems": 64,
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 65535
+                    }
+                  },
                   "exclude_exploited": {
                     "description": "true: leave out, when the request is written, the findings that are exploited or under attack here (urgency layer 1 or 2), counted in exploited: a bulk offer made before the finding became exploited never closes it. Each is decided one at a time",
                     "type": "boolean"
@@ -57834,6 +57844,15 @@
                       "minimum": 0,
                       "maximum": 9007199254740991,
                       "description": "Of skipped: left out because exploited or under attack here (exclude_exploited)"
+                    },
+                    "ports": {
+                      "description": "mitigated: the TCP ports the handled findings are checked on, lowest first (\"Vedette will tell you if port 22 answers again\"); [] when none is: any network sighting of their software counts. Absent for any other resolution",
+                      "type": "array",
+                      "items": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 65535
+                      }
                     }
                   },
                   "required": [
@@ -58365,6 +58384,118 @@
                     "items",
                     "total",
                     "corrections"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/findings/mitigation-ports": {
+      "post": {
+        "operationId": "findings_post_findings_mitigation_ports",
+        "summary": "The open TCP ports the software lines of these findings (one device, at most 500) were read on over the network, for the Close dialog's Mitigated: the person picks the ones the measure closes (POST /findings/handle ports). Reads only",
+        "tags": [
+          "findings"
+        ],
+        "x-stories": [
+          "S-MIT-1"
+        ],
+        "x-min-role": "operator",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ids": {
+                    "minItems": 1,
+                    "maxItems": 500,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
+                    },
+                    "description": "The findings; all of one device (else 400 many_devices)"
+                  }
+                },
+                "required": [
+                  "ids"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "read": {
+                      "type": "boolean",
+                      "description": "false: the device could not be read now; ports is empty and a mark takes no port (any network sighting counts)"
+                    },
+                    "ports": {
+                      "maxItems": 256,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "port": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 65535
+                          },
+                          "software": {
+                            "type": "string",
+                            "maxLength": 200,
+                            "description": "The software read on it (\"OpenSSH 9.6p1\"); the line of the first finding that has it"
+                          },
+                          "findings": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 9007199254740991,
+                            "description": "How many of the findings have their line on this port"
+                          },
+                          "seen_at": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                            "description": "The newest network reading of the port"
+                          }
+                        },
+                        "required": [
+                          "port",
+                          "software",
+                          "findings",
+                          "seen_at"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "Lowest first"
+                    }
+                  },
+                  "required": [
+                    "read",
+                    "ports"
                   ],
                   "additionalProperties": false
                 }

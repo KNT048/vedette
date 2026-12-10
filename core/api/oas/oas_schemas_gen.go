@@ -121095,6 +121095,10 @@ type FindingsPostFindingsHandleOK struct {
 	// Of skipped: left out because exploited or under attack here (exclude_exploited).
 	Exploited int `json:"exploited"`
 	Handled   int `json:"handled"`
+	// Mitigated: the TCP ports the handled findings are checked on, lowest first ("Vedette will tell you
+	// if port 22 answers again"); [] when none is: any network sighting of their software counts. Absent
+	// for any other resolution.
+	Ports []int `json:"ports"`
 	// Already handled this way, or left out as exploited.
 	Skipped int `json:"skipped"`
 }
@@ -121107,6 +121111,11 @@ func (s *FindingsPostFindingsHandleOK) GetExploited() int {
 // GetHandled returns the value of Handled.
 func (s *FindingsPostFindingsHandleOK) GetHandled() int {
 	return s.Handled
+}
+
+// GetPorts returns the value of Ports.
+func (s *FindingsPostFindingsHandleOK) GetPorts() []int {
+	return s.Ports
 }
 
 // GetSkipped returns the value of Skipped.
@@ -121122,6 +121131,11 @@ func (s *FindingsPostFindingsHandleOK) SetExploited(val int) {
 // SetHandled sets the value of Handled.
 func (s *FindingsPostFindingsHandleOK) SetHandled(val int) {
 	s.Handled = val
+}
+
+// SetPorts sets the value of Ports.
+func (s *FindingsPostFindingsHandleOK) SetPorts(val []int) {
+	s.Ports = val
 }
 
 // SetSkipped sets the value of Skipped.
@@ -121145,6 +121159,12 @@ type FindingsPostFindingsHandleReq struct {
 	Ids []string `json:"ids"`
 	// Required (at least 3 characters) for false_positive, not_relevant and accepted.
 	Note string `json:"note"`
+	// Mitigated only (else 400 bad_ports): the TCP ports the measure closes, each an open port of these
+	// findings' software lines as POST /findings/mitigation-ports lists them (else 400 bad_ports); each
+	// finding keeps those of its own line, and Vedette says when one of them answers a network scan again.
+	// [] = none chosen: any network reading of the software after the mark counts (noisier, never silent).
+	// Absent: every open port of each line, as read at the mark.
+	Ports []int `json:"ports"`
 	// Patched = the fixed version is installed or the software is gone; mitigated = a workaround is in
 	// place, the flaw is still in the software; accepted = a person decided to live with it until a day;
 	// not_relevant = it does not apply to this device; false_positive = the match was wrong.
@@ -121188,6 +121208,11 @@ func (s *FindingsPostFindingsHandleReq) GetIds() []string {
 // GetNote returns the value of Note.
 func (s *FindingsPostFindingsHandleReq) GetNote() string {
 	return s.Note
+}
+
+// GetPorts returns the value of Ports.
+func (s *FindingsPostFindingsHandleReq) GetPorts() []int {
+	return s.Ports
 }
 
 // GetResolution returns the value of Resolution.
@@ -121238,6 +121263,11 @@ func (s *FindingsPostFindingsHandleReq) SetIds(val []string) {
 // SetNote sets the value of Note.
 func (s *FindingsPostFindingsHandleReq) SetNote(val string) {
 	s.Note = val
+}
+
+// SetPorts sets the value of Ports.
+func (s *FindingsPostFindingsHandleReq) SetPorts(val []int) {
+	s.Ports = val
 }
 
 // SetResolution sets the value of Resolution.
@@ -146361,6 +146391,99 @@ func (s *FindingsPostFindingsIDVerifyReq) GetNote() string {
 // SetNote sets the value of Note.
 func (s *FindingsPostFindingsIDVerifyReq) SetNote(val string) {
 	s.Note = val
+}
+
+type FindingsPostFindingsMitigationPortsOK struct {
+	// Lowest first.
+	Ports []FindingsPostFindingsMitigationPortsOKPortsItem `json:"ports"`
+	// False: the device could not be read now; ports is empty and a mark takes no port (any network
+	// sighting counts).
+	Read bool `json:"read"`
+}
+
+// GetPorts returns the value of Ports.
+func (s *FindingsPostFindingsMitigationPortsOK) GetPorts() []FindingsPostFindingsMitigationPortsOKPortsItem {
+	return s.Ports
+}
+
+// GetRead returns the value of Read.
+func (s *FindingsPostFindingsMitigationPortsOK) GetRead() bool {
+	return s.Read
+}
+
+// SetPorts sets the value of Ports.
+func (s *FindingsPostFindingsMitigationPortsOK) SetPorts(val []FindingsPostFindingsMitigationPortsOKPortsItem) {
+	s.Ports = val
+}
+
+// SetRead sets the value of Read.
+func (s *FindingsPostFindingsMitigationPortsOK) SetRead(val bool) {
+	s.Read = val
+}
+
+type FindingsPostFindingsMitigationPortsOKPortsItem struct {
+	// How many of the findings have their line on this port.
+	Findings int `json:"findings"`
+	Port     int `json:"port"`
+	// The newest network reading of the port.
+	SeenAt time.Time `json:"seen_at"`
+	// The software read on it ("OpenSSH 9.6p1"); the line of the first finding that has it.
+	Software string `json:"software"`
+}
+
+// GetFindings returns the value of Findings.
+func (s *FindingsPostFindingsMitigationPortsOKPortsItem) GetFindings() int {
+	return s.Findings
+}
+
+// GetPort returns the value of Port.
+func (s *FindingsPostFindingsMitigationPortsOKPortsItem) GetPort() int {
+	return s.Port
+}
+
+// GetSeenAt returns the value of SeenAt.
+func (s *FindingsPostFindingsMitigationPortsOKPortsItem) GetSeenAt() time.Time {
+	return s.SeenAt
+}
+
+// GetSoftware returns the value of Software.
+func (s *FindingsPostFindingsMitigationPortsOKPortsItem) GetSoftware() string {
+	return s.Software
+}
+
+// SetFindings sets the value of Findings.
+func (s *FindingsPostFindingsMitigationPortsOKPortsItem) SetFindings(val int) {
+	s.Findings = val
+}
+
+// SetPort sets the value of Port.
+func (s *FindingsPostFindingsMitigationPortsOKPortsItem) SetPort(val int) {
+	s.Port = val
+}
+
+// SetSeenAt sets the value of SeenAt.
+func (s *FindingsPostFindingsMitigationPortsOKPortsItem) SetSeenAt(val time.Time) {
+	s.SeenAt = val
+}
+
+// SetSoftware sets the value of Software.
+func (s *FindingsPostFindingsMitigationPortsOKPortsItem) SetSoftware(val string) {
+	s.Software = val
+}
+
+type FindingsPostFindingsMitigationPortsReq struct {
+	// The findings; all of one device (else 400 many_devices).
+	Ids []string `json:"ids"`
+}
+
+// GetIds returns the value of Ids.
+func (s *FindingsPostFindingsMitigationPortsReq) GetIds() []string {
+	return s.Ids
+}
+
+// SetIds sets the value of Ids.
+func (s *FindingsPostFindingsMitigationPortsReq) SetIds(val []string) {
+	s.Ids = val
 }
 
 type FindingsPostFindingsPossibleCheckOK struct {

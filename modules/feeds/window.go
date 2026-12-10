@@ -156,6 +156,9 @@ func (s *Store) Window(ctx context.Context, now time.Time) (Window, error) {
 // catalogue row; then each of them through unkeptWith. CROSS JOIN and the unary + keep the asked list driving the read whatever
 // statistics the planner has.
 func (w Window) outsideSQL() string {
+	if w.EveryAge { // no CVE is outside while every age is reported
+		return `SELECT NULL WHERE 0 AND ? IS NULL`
+	}
 	return w.unkeptWith(`SELECT c.cve FROM json_each(?) j CROSS JOIN feeds_cve c ON c.cve = j.value
 WHERE +c.rowid IN (SELECT rowid FROM feeds_cve WHERE published < `+w.since()+`)`) + `SELECT cve FROM unkept`
 }

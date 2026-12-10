@@ -204,7 +204,7 @@ VALUES (?, ?, ?, ?, ?, ?, ?, '')`, cve, g.kind, g.source, ts(g.first), ts(g.stor
 		return nil
 	})
 	ids := slices.Sorted(maps.Keys(fixtures))
-	ids = append(ids, "CVE-2018-99999", "CVE-2018-20000", "not-a-cve") // named nowhere, asked twice, no CVE at all
+	ids = append(ids, "CVE-2018-99999", "CVE-2018-20000", "CVE-2018-30001", "not-a-cve") // named nowhere, asked twice (outside, kept), no CVE at all
 
 	got := sameWindowReading(t, s, ids, now, "now")
 	if len(got) == 0 || len(got) == len(fixtures) {

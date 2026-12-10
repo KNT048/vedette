@@ -680,6 +680,12 @@ UNIT
 }
 
 [ -n "$TOKEN" ] || { echo "Missing --token. Copy the install command from Vedette, Devices › Setup › Agents." >&2; exit 2; }
+# "Show setup" shows a token's install command with PASTE_YOUR_TOKEN_HERE in its place (the secret is shown once, when it is made): say what
+# to put there rather than failing later with "not a Vedette token".
+case "$TOKEN" in
+  PASTE_YOUR_TOKEN_HERE) echo "Replace PASTE_YOUR_TOKEN_HERE with the token you saved when it was made, or make a new token in Vedette (Devices › Setup › Agents) and copy its full install command." >&2; exit 2 ;;
+esac
+printf '%s' "$TOKEN" | grep -Eq '^vdt_[a-z]+_[a-z0-9]{32}$' || { echo "The value after --token is not a Vedette token (vdt_…). Copy the full install command of a token from Vedette, Devices › Setup › Agents." >&2; exit 2; }
 # The package must match the userland, not the kernel: a 32-bit system on a 64-bit kernel (Raspberry Pi OS armhf) says aarch64 in uname -m.
 ARCH=$(dpkg --print-architecture 2>/dev/null || uname -m)
 # WHY stays empty while osquery can be installed here; the first thing it cannot do is named in it and the reporter is installed instead.

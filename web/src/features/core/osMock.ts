@@ -43,13 +43,13 @@ const runStore = collection<RunStore | null>('core_os_run', () => null, () => nu
 const MIRRORS = { ubuntu: ['archive.ubuntu.com', 'security.ubuntu.com'], debian: ['deb.debian.org', 'security.debian.org'] }
 const RELEASE_UPGRADE: Record<string, OsState['release_upgrade']> = {
   '24.04': { to: 'Ubuntu 26.04 LTS', steps: [
-    'Take a snapshot of the machine, or at least download the Vedette backup under Settings, Data.',
+    'Take a snapshot of the machine, or at least download the Vedette backup under Settings, Data and backups.',
     'Install every pending update on this page first and reboot.',
     'Open a console or SSH session on the box (not this web page) and run: sudo do-release-upgrade',
     'Answer the prompts, let it restart, then check that this page shows the new release and that the health check is green.',
   ] },
   '12': { to: 'Debian 13 (trixie)', steps: [
-    'Take a snapshot of the machine, or at least download the Vedette backup under Settings, Data.',
+    'Take a snapshot of the machine, or at least download the Vedette backup under Settings, Data and backups.',
     'Install every pending update on this page first and reboot.',
     'Open a console or SSH session on the box (not this web page), change "bookworm" to "trixie" in /etc/apt/sources.list and /etc/apt/sources.list.d/, then run: sudo apt update && sudo apt full-upgrade',
     'Reboot, then check that this page shows the new release and that the health check is green.',

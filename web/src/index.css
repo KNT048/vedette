@@ -139,9 +139,14 @@
    line up: lead (chevron or tree line), main (glyph, title, note), severity, devices, count. A list without the devices column
    (`data-devices="off"`) folds it to nothing. On a phone each row becomes two lines: the title, then severity, device and count. */
 @layer components {
-  .lt { --lt-cols: 20px minmax(0, 1fr) 124px 196px 52px; }
+  /* The columns follow the list's own width, not the window's: Home's list shares its row with Needs review, so at the same window
+     it is far narrower than Findings' and the fix titles need the room the side columns would leave empty. */
+  .lt { container: lt / inline-size; --lt-cols: 20px minmax(0, 1fr) 124px 196px 52px; }
   .lt[data-devices='off'] { --lt-cols: 20px minmax(0, 1fr) 124px 0 52px; }
-  @media (width < 80rem) { .lt { --lt-cols: 20px minmax(0, 1fr) 116px 160px 48px; } }
+  @container lt (width < 62rem) {
+    .lt-row { --lt-cols: 20px minmax(0, 1fr) 112px 150px 44px; }
+    .lt[data-devices='off'] .lt-row { --lt-cols: 20px minmax(0, 1fr) 112px 0 44px; }
+  }
   .lt-row { display: grid; grid-template-columns: var(--lt-cols); grid-template-areas: 'lead main sev dev num'; align-items: center; column-gap: 16px; width: 100%; padding: 0 16px 0 12px; text-align: left; }
   .lt-lead { grid-area: lead; position: relative; display: grid; place-items: center; align-self: stretch; }
   .lt-main { grid-area: main; display: flex; align-items: center; gap: 10px; min-width: 0; white-space: nowrap; overflow: hidden; }
@@ -173,7 +178,9 @@
   /* a list of CVE rows that hang from nothing (search results): no tree line */
   .lt[data-flat] .lt-cve .lt-lead::before, .lt[data-flat] .lt-cve .lt-lead::after { content: none; }
   .lt-cve .lt-lead::after { content: ''; position: absolute; left: 50%; top: 50%; width: 7px; height: 1px; background: var(--rule-strong); }
-  @media (width < 48rem) {
+  /* A narrow list (a phone, or Home's list beside Needs review on a laptop) puts each row on two lines: the title, then severity,
+     devices and count. It follows the list's width, like the columns above. */
+  @container lt (width < 40rem) {
     .lt-head { display: none !important; }
     .lt-head + * { border-top-width: 0 !important; }
     .lt-row { grid-template-columns: 16px auto minmax(0, 1fr) auto; grid-template-areas: 'lead main main main' '. sev dev num'; column-gap: 12px; row-gap: 4px; height: auto !important; padding: 10px 14px 10px 10px; }

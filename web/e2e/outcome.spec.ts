@@ -37,3 +37,20 @@ test('a reported row marked not installed: the dialog says what closed and why a
   await expect(page.getByText(/^Not installed \(you said, .+\)$/).first()).toBeVisible()
   expect(errors).toEqual([])
 })
+
+test('the device OS edited: the dialog says what the match opened, and the line under the OS keeps it', async ({ page }) => {
+  const errors = collectErrors(page)
+  await startWithSample(page)
+  // the sample Junos switch has "FreeBSD" set by hand; its SNMP answer states JUNOS, whose BIND flaw opens when it is the OS in use
+  await page.goto('/devices/a-sw02')
+  await page.getByRole('button', { name: 'Edit OS or firmware' }).click()
+  const dialog = page.getByRole('dialog', { name: 'OS or firmware' })
+  await dialog.getByRole('radio', { name: 'What Vedette detects' }).click()
+  await dialog.getByRole('button', { name: 'Save' }).click()
+  await expect(dialog.getByTestId('dialog-result')).toHaveText(/^Saved\. 1 new finding \(CVE-2015-5477\)\. See findings$/)
+  await expect(dialog.getByRole('link', { name: 'CVE-2015-5477' })).toHaveAttribute('href', '/cve/CVE-2015-5477')
+  await dialog.getByRole('button', { name: 'Done' }).click()
+  await expect(dialog).toBeHidden()
+  await expect(page.getByTestId('result-os')).toHaveText(/^Saved\. 1 new finding \(CVE-2015-5477\)\./)
+  expect(errors).toEqual([])
+})

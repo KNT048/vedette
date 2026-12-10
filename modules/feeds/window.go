@@ -109,6 +109,34 @@ func (w Window) keptSQL() string {
 	return `SELECT cve FROM feeds_kev UNION ` + w.keptSignalsSQL(nil)
 }
 
+// unkeptWith is a WITH clause whose last table, unkept(cve), is the CVEs of asked (a query of one column, cve, that may name a CVE
+// twice) that keptSQL does not hold, read per CVE through the primary keys of feeds_kev and feeds_signal instead of building the whole
+// kept set: a reader asks for a device's CVEs at every match. First the CVEs no exploited-list entry and no signal keeps by itself (an
+// exploited signal, an alert here inside the window, a dated public exploit inside it): bare. Their public exploits of another source
+// that the box first stored inside the window (renewed) keep them only while the box has held that source's entries since before the
+// window (watched): one probe per source those rows name, never a group over every signal. While every age is reported, any qualifying
+// signal keeps. The caller adds the SELECT that reads asked and unkept.
+func (w Window) unkeptWith(asked string) string {
+	if w.EveryAge {
+		return `WITH asked(cve) AS MATERIALIZED (` + asked + `),
+unkept(cve) AS (SELECT a.cve FROM asked a WHERE NOT EXISTS (SELECT 1 FROM feeds_kev k WHERE k.cve = a.cve)
+ AND NOT EXISTS (SELECT 1 FROM feeds_signal s WHERE s.cve = a.cve AND s.qualifies = 1))
+`
+	}
+	c, dated := w.since(), `('`+strings.Join(datedSignalSources, `', '`)+`')`
+	return `WITH asked(cve) AS MATERIALIZED (` + asked + `),
+bare(cve) AS MATERIALIZED (SELECT a.cve FROM asked a WHERE NOT EXISTS (SELECT 1 FROM feeds_kev k WHERE k.cve = a.cve)
+ AND NOT EXISTS (SELECT 1 FROM feeds_signal s WHERE s.cve = a.cve AND s.qualifies = 1 AND (s.kind = '` + SignalExploited + `'
+ OR s.kind = '` + SignalAttackedHere + `' AND s.last_seen >= ` + c + `
+ OR s.kind = '` + SignalPublicExploit + `' AND s.source IN ` + dated + ` AND s.first_seen >= ` + c + `))),
+renewed(cve, source) AS MATERIALIZED (SELECT s.cve, s.source FROM bare b CROSS JOIN feeds_signal s ON s.cve = b.cve
+ WHERE s.qualifies = 1 AND s.kind = '` + SignalPublicExploit + `' AND s.source NOT IN ` + dated + ` AND s.stored_at >= ` + c + `),
+watched(source) AS MATERIALIZED (SELECT d.source FROM (SELECT DISTINCT source FROM renewed) d
+ WHERE EXISTS (SELECT 1 FROM feeds_signal o WHERE o.source = d.source AND o.stored_at < ` + c + `)),
+unkept(cve) AS (SELECT cve FROM bare WHERE cve NOT IN (SELECT r.cve FROM renewed r JOIN watched ws ON ws.source = r.source))
+`
+}
+
 // publicListedSQL is the kept CVEs a public source names: the CISA list, VulnCheck KEV and the kept signals of publicSignalSources (the
 // sources are constants of this package). They are the only CVEs Vedette ever asks a source for by ID (an NVD record, a CVE record):
 // the same request goes from every box that loads the same public list, so it says nothing about the customer. A custom list's CVE, a
@@ -123,9 +151,19 @@ func (s *Store) Window(ctx context.Context, now time.Time) (Window, error) {
 	return windowOf(ctx, s.db.Reader(), now)
 }
 
+// outsideSQL is OutsideWindow's query; its one parameter is the asked CVEs as a JSON array. The older CVEs are read from two indexes
+// only, the catalogue's key for the asked CVEs and its publication day for the older ones (a NULL day is never older), never a
+// catalogue row; then each of them through unkeptWith. CROSS JOIN and the unary + keep the asked list driving the read whatever
+// statistics the planner has.
+func (w Window) outsideSQL() string {
+	return w.unkeptWith(`SELECT c.cve FROM json_each(?) j CROSS JOIN feeds_cve c ON c.cve = j.value
+WHERE +c.rowid IN (SELECT rowid FROM feeds_cve WHERE published < `+w.since()+`)`) + `SELECT cve FROM unkept`
+}
+
 // OutsideWindow says which of cves are outside the reporting window at now: published before the window (NVD's date; a CVE the
 // catalogue has no date of counts as recent) and kept by no exploited-list entry, exploited signal or public exploit dated inside it.
-// An open finding's pin keeps a CVE's data in the catalogue, never inside the window. None while every age is reported.
+// An open finding's pin keeps a CVE's data in the catalogue, never inside the window. None while every age is reported. Read per CVE
+// (outsideSQL): a large device asks for thousands at every match.
 func (s *Store) OutsideWindow(ctx context.Context, cves []string, now time.Time) (map[string]bool, error) {
 	out := map[string]bool{}
 	if len(cves) == 0 {
@@ -139,17 +177,23 @@ func (s *Store) OutsideWindow(ctx context.Context, cves []string, now time.Time)
 	if err != nil {
 		return nil, fmt.Errorf("feeds: the reporting window: %w", err)
 	}
-	got, err := stringSet(ctx, s.db.Reader(), `SELECT c.cve FROM feeds_cve c WHERE c.cve IN (SELECT value FROM json_each(?))
-AND c.published IS NOT NULL AND c.published < ? AND c.cve NOT IN (`+w.keptSQL()+`)`, string(ids), store.FormatTS(w.Cutoff))
+	got, err := stringSet(ctx, s.db.Reader(), w.outsideSQL(), string(ids))
 	if err != nil {
 		return nil, fmt.Errorf("feeds: the reporting window: %w", err)
 	}
 	return got, nil
 }
 
+// keptAmongSQL is Kept's query; its one parameter is the asked CVEs as a JSON array: those unkeptWith does not set aside, each as the
+// array names it.
+func (w Window) keptAmongSQL() string {
+	return w.unkeptWith(`SELECT value FROM json_each(?)`) + `SELECT cve FROM asked WHERE cve NOT IN (SELECT cve FROM unkept)`
+}
+
 // Kept says which of cves the reporting window keeps whatever their publication day (keptSQL): an exploited-list entry, a qualifying
 // exploited signal, an intrusion alert of this network inside the window, a public exploit dated inside it; while every age is reported,
 // any qualifying signal. The one reading of "an exploitation signal keeps it" for a reader outside feeds (findings' older-build group).
+// Read per CVE (keptAmongSQL).
 func (s *Store) Kept(ctx context.Context, cves []string, now time.Time) (map[string]bool, error) {
 	out := map[string]bool{}
 	if len(cves) == 0 {
@@ -163,7 +207,7 @@ func (s *Store) Kept(ctx context.Context, cves []string, now time.Time) (map[str
 	if err != nil {
 		return nil, fmt.Errorf("feeds: the reporting window: %w", err)
 	}
-	got, err := stringSet(ctx, s.db.Reader(), `SELECT value FROM json_each(?) WHERE value IN (`+w.keptSQL()+`)`, string(ids))
+	got, err := stringSet(ctx, s.db.Reader(), w.keptAmongSQL(), string(ids))
 	if err != nil {
 		return nil, fmt.Errorf("feeds: the reporting window: %w", err)
 	}

@@ -338,7 +338,7 @@ func (a findingsInventory) MatchInput(ctx context.Context, assetID string) (find
 // findingsAsset is a device as the matcher reads it. The device page asks the matcher which OS a person's declared row gives it
 // (inventory Config.DeclaredOS, findings.DeclaredOSRow) through the same conversion.
 func findingsAsset(d inventory.MatchDevice) findings.Asset {
-	out := findings.Asset{ID: d.ID, Name: d.Name, OS: d.OS, Model: d.Model, StatedOS: d.StatedOS, AgentOS: d.AgentOS, SNMPOS: d.SNMPOS, MAC: d.MAC, ManualOS: d.ManualOS,
+	out := findings.Asset{ID: d.ID, Name: d.Name, OS: d.OS, Model: d.Model, StatedOS: d.StatedOS, AgentOS: d.AgentOS, SNMPOS: d.SNMPOS, SNMPModel: d.SNMPModel, MAC: d.MAC, ManualOS: d.ManualOS,
 		Software: make([]findings.Software, len(d.Software)), OSCorrection: d.OSCorrection, StaleCorrections: d.StaleCorrections}
 	for i, s := range d.Software {
 		out.Software[i] = findingsSoftware(s)
@@ -348,6 +348,9 @@ func findingsAsset(d inventory.MatchDevice) findings.Asset {
 	}
 	if t, err := time.Parse(time.RFC3339Nano, d.SNMPOSAt); err == nil {
 		out.SNMPOSAt = t
+	}
+	if t, err := time.Parse(time.RFC3339Nano, d.SNMPModelAt); err == nil {
+		out.SNMPModelAt = t
 	}
 	for _, s := range d.NotInstalled { // INV-41 (6): rows a person said are not installed; findings closes what only they produce
 		out.NotInstalled = append(out.NotInstalled, findingsSoftware(s))
@@ -743,7 +746,7 @@ func (a findingsFeeds) listEntries(ctx context.Context, only []string) ([]findin
 		out[i].RangesFrom = rangesFrom(fromCVEOrg[v.CVE])
 		for _, r := range affected[v.CVE] {
 			out[i].Affected = append(out[i].Affected, findings.Affected{CPE: r.CPE, AffectedOnly: r.AffectedOnly, VendorList: r.VendorList, Lost: r.Lost, VendorCNA: r.VendorCNA, DefaultUnaffected: r.DefaultUnaffected, LineFix: r.LineFix,
-				Platforms: r.Platforms, Range: findings.VersionRange{StartIncl: r.StartIncl, StartExcl: r.StartExcl, EndIncl: r.EndIncl, EndExcl: r.EndExcl}})
+				Platforms: r.Platforms, Hardware: r.Hardware, HardwareRead: r.HardwareRead, Range: findings.VersionRange{StartIncl: r.StartIncl, StartExcl: r.StartExcl, EndIncl: r.EndIncl, EndExcl: r.EndExcl}})
 		}
 		for _, d := range distro[v.CVE] {
 			out[i].Distro = append(out[i].Distro, findings.DistroFix{Distro: d.Distro, Release: d.Release, Package: d.Package, Status: d.Status, Fixed: d.Fixed, Pro: d.Pro, Reason: d.Reason, AlmaOwn: d.AlmaOwn})
@@ -1306,7 +1309,7 @@ func (a findingsFeeds) entriesOf(ctx context.Context, cves []string) (_ []findin
 			}
 			if row, ok := r.MatchRow(); ok {
 				v.Affected = append(v.Affected, findings.Affected{CPE: row.CPE, AffectedOnly: row.AffectedOnly || r.Origin != v.Origin && !stated, VendorList: row.VendorList, Lost: row.Lost, VendorCNA: row.VendorCNA, DefaultUnaffected: row.DefaultUnaffected,
-					LineFix: row.LineFix, Platforms: row.Platforms, Range: findings.VersionRange{StartIncl: row.StartIncl, StartExcl: row.StartExcl, EndIncl: row.EndIncl, EndExcl: row.EndExcl, VendorBranch: row.VendorBranch}})
+					LineFix: row.LineFix, Platforms: row.Platforms, Hardware: row.Hardware, HardwareRead: row.HardwareRead, Range: findings.VersionRange{StartIncl: row.StartIncl, StartExcl: row.StartExcl, EndIncl: row.EndIncl, EndExcl: row.EndExcl, VendorBranch: row.VendorBranch}})
 			}
 		}
 		switch {
@@ -1399,7 +1402,8 @@ func schemedRange(r feeds.Range) (_ findings.SchemedRange, ok bool) {
 			// kept as unread, so the rows that do read are not taken as the vendor's whole word
 			if p, found := productid.ByRangeName(r.Part, r.Vendor, r.Product); found && p.Scheme != "" && r.Origin != feeds.OriginNVD && !r.Unaffected() {
 				if ps, found := versionscheme.Lookup(p.Scheme); found {
-					return findings.SchemedRange{Product: p.Key, Scheme: ps, Origin: r.Origin, Unread: true, UnreadLine: unreadLine(ps, r)}, true
+					// with the hardware the row holds on: a row of other hardware than the device's says nothing of it (findings)
+					return findings.SchemedRange{Product: p.Key, Scheme: ps, Origin: r.Origin, Unread: true, UnreadLine: unreadLine(ps, r), Platforms: r.Platforms}, true
 				}
 			}
 			return findings.SchemedRange{}, false

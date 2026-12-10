@@ -372,6 +372,7 @@ func (g gateGone) closes() bool {
 // steps, it can only name a cause or block (Gate). Only Gate's decision not_affected (gateAsk) closes on data.
 func gateGoneOf(a Asset, lines map[string]line, vulns map[string]Vuln, winList []Vuln, f Finding, via Via, personSaid bool, shared *gateShadow,
 	now time.Time) gateGone {
+	a = a.atNow(now)
 	v, ok := vulns[f.CVE]
 	if !ok {
 		v = Vuln{CVE: f.CVE}

@@ -117,7 +117,7 @@ func (s *Service) matchStamp(a Asset, in passInput, idx []int, rows deviceRows, 
 	for _, sw := range slices.Concat(a.Software, a.NotInstalled) {
 		writeBits(h, snmpFresh(sw.SeenAt, now))
 	}
-	writeBits(h, snmpFresh(a.SNMPOSAt, now), snmpFresh(a.StatedOSAt, now))
+	writeBits(h, snmpFresh(a.SNMPOSAt, now), snmpFresh(a.StatedOSAt, now), snmpFresh(a.SNMPModelAt, now))
 	for _, f := range rows.findings {
 		if err := enc.Encode(f); err != nil {
 			return stamp, false

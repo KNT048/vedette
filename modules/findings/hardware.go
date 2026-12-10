@@ -4,6 +4,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 	"unicode"
 
 	"github.com/knt048/vedette/core/productid"
@@ -202,4 +203,136 @@ func listsInside(h hardwareName, digits string, names []hardwareName) bool {
 // installed, never what the device is.
 func deviceFirmware(p productid.Product) bool {
 	return slices.ContainsFunc(p.CPEs, func(c productid.CPEName) bool { return c.Part == "o" || c.Part == "h" })
+}
+
+// sameAnswer is how far apart two observations of one SNMP answer of the device may be dated (its OS and its model are read in one
+// walk of the device).
+const sameAnswer = 2 * time.Minute
+
+// stackRE matches a model that names a Virtual Chassis, a Virtual Chassis Fabric or a stack ("EX4200-VC", "Virtual Chassis"): its
+// members may be of other models than the one it states.
+var stackRE = regexp.MustCompile(`(?i)(^|[^a-z0-9])vcf?([^a-z0-9]|$)|virtual[ -]?chassis|\bstack`)
+
+// trustedModel is the device's model a vendor's record of other hardware may decide on for its OS line s: the model the device
+// stated in answer to Vedette's own SNMP read of its address (Asset.SNMPModel), in the same answer as its OS (SNMPOS, dated within
+// sameAnswer), that OS stating the line's version, with no person's OS correction standing, and naming one chassis (a Virtual
+// Chassis or a stack, or more than one model word: no model). A model an LLDP frame, an mDNS or an SSDP answer states (passive) is
+// never one: any host on the wire can send it. "" when there is none.
+func trustedModel(a Asset, s Software) string {
+	d := a.SNMPModelAt.Sub(a.SNMPOSAt)
+	switch {
+	case a.SNMPModel == "" || a.SNMPOS == "" || a.SNMPModelAt.IsZero() || a.SNMPOSAt.IsZero() || !deviceSays(a):
+		return ""
+	case !a.modelFresh: // an answer older than SNMPFresh at the match's time (a replaced device that stopped answering), or no time
+		return ""
+	case d > sameAnswer || d < -sameAnswer: // not read in the same answer
+		return ""
+	case !statesVersion(a.SNMPOS, s.Version): // the line is not the version that answer states
+		return ""
+	case stackRE.MatchString(a.SNMPModel) || len(deviceModels(a.SNMPModel)) != 1:
+		return ""
+	case hybridModel(deviceModels(a.SNMPModel)[0]):
+		return ""
+	}
+	return a.SNMPModel
+}
+
+// atNow is a as a match at now reads it: whether Vedette's own SNMP answer stating its model is recent enough (snmpFresh) for
+// trustedModel. A device that stopped answering for longer is read as stating no model a record of other hardware may decide on: its
+// findings of such records open again.
+func (a Asset) atNow(now time.Time) Asset {
+	a.modelFresh = !now.IsZero() && snmpFresh(a.SNMPModelAt, now) // a read at no time trusts no answer, whatever its age
+	return a
+}
+
+// The Junos lines built on one another's hardware, a short list kept by hand with its reason (the names say nothing of it): the
+// EX9200 and EX9250 carry the MX Series' Trio line cards (MPC), and the EX4600 and EX4650 are built on QFX5100 and QFX5120 hardware.
+// A model of the EX side never rules out a record of other hardware (hybridModel); a model of the other side is never ruled out by a
+// record naming the EX side, or the EX Series as a whole (twinLines).
+
+// hybridModel says the device's model, as read (deviceModels), is an EX9200, EX9250, EX4600 or EX4650.
+func hybridModel(dev hardwareName) bool {
+	return dev.letters == "ex" && len(dev.number) == 4 && (strings.HasPrefix(dev.number, "92") || strings.HasPrefix(dev.number, "46"))
+}
+
+// twinLines says a record's hardware h may hold on the device's model dev through the hardware the lines share: dev a QFX5100 or
+// QFX5120 and h the EX Series or a model or series that may be an EX4600 or EX4650; dev an MX and h the EX Series or one that may be
+// an EX9200 or EX9250.
+func twinLines(dev, h hardwareName) bool {
+	exLine := func(prefix string) bool {
+		lead := strings.TrimRight(h.number, "0") // a series' digits before its trailing zeros ("EX4000": 4, every EX4xxx)
+		return h.letters == "ex" && (h.number == "" || strings.HasPrefix(h.number, prefix) || strings.HasPrefix(prefix, lead))
+	}
+	switch {
+	case dev.letters == "qfx" && strings.HasPrefix(dev.number, "51"):
+		return exLine("46")
+	case dev.letters == "mx":
+		return exLine("92")
+	}
+	return false
+}
+
+// statesVersion says an SNMP system description states version v as one word of it ("JUNOS 15.1R7.9", "kernel JUNOS 15.1R7.9,
+// Build date"), not inside another ("5.1" in "15.1R7.9").
+func statesVersion(desc, v string) bool {
+	v = strings.TrimSpace(v)
+	if v == "" {
+		return false
+	}
+	return slices.ContainsFunc(strings.FieldsFunc(desc, func(r rune) bool {
+		return !unicode.IsLetter(r) && !unicode.IsDigit(r) && r != '.' && r != '-' && r != '_'
+	}), func(w string) bool { return strings.EqualFold(strings.TrimRight(w, ".-_"), v) })
+}
+
+// hardwareMayBe says one of the hardware NVD names for a row ("juniper:srx300", "juniper:ex4200-vc"; feeds Affected.Hardware) may be
+// the device's model: same letters and number, a series of it (a round number that is no model of the list: mayBe), or letters one
+// inside the other. A name that does not read as a model ("juniper:mx-spc3", "juniper:mpc1_q") may be the device's when its leading
+// letters may be; more than the reader kept ("*") may be any device.
+func hardwareMayBe(model string, hw []string) bool {
+	devs := deviceModels(model)
+	if len(devs) == 0 {
+		return true
+	}
+	var names []hardwareName
+	for _, x := range hw {
+		_, name, _ := strings.Cut(x, ":")
+		if x == "*" || name == "" {
+			return true
+		}
+		if n := deviceModels(strings.ToUpper(name)); len(n) > 0 {
+			names = append(names, n...)
+			continue
+		}
+		letters := strings.ToLower(leadingLetters.FindString(name))
+		if letters == "" || slices.ContainsFunc(devs, func(dev hardwareName) bool { return related(dev, hardwareName{letters: letters}) }) {
+			return true
+		}
+	}
+	for _, dev := range devs {
+		if slices.ContainsFunc(names, func(h hardwareName) bool { return mayBe(dev, h, names) }) {
+			return true
+		}
+	}
+	return false
+}
+
+// leadingLetters are the letters a hardware name starts with ("mx" of "mx-spc3", "mpc" of "mpc1_q").
+var leadingLetters = regexp.MustCompile(`^[A-Za-z]+`)
+
+// otherFamily says every platform names hardware of other letters than the device's model ("SRX Series", "MX10k Series", "QFX10000
+// Series" for an EX4200-48T): no reading of a series, a number or a list makes it the device. Hardware of its own letters ("EX4100
+// Series") may be the device's family by another reading, or the vendor may not list an older model of it, so it is not; nor is
+// hardware of a line built on the device's own (twinLines: an EX4600 for a QFX5100).
+func otherFamily(model string, platforms []string) bool {
+	devs := deviceModels(model)
+	if len(devs) == 0 || len(platforms) == 0 {
+		return false
+	}
+	for _, p := range platforms {
+		h, ok := platformHardware(p)
+		if !ok || slices.ContainsFunc(devs, func(dev hardwareName) bool { return related(dev, h) || twinLines(dev, h) }) {
+			return false
+		}
+	}
+	return true
 }

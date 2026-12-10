@@ -1302,6 +1302,8 @@ func installationOf(a Asset, s Software, in swInfo, gs []*gateShadow) Installati
 	if in.install.platformWhy != "" { // the system the device's own agent reports
 		out.Platform.OS = in.install.platform
 	}
+	// the model the device states in Vedette's own SNMP answer, with the version of this line (never a passive statement: trustedModel)
+	out.Platform.Hardware = trustedModel(a, s)
 	if in.install.archReported { // the architecture the device's agent reports for the line (its name, a 32-bit system)
 		out.Platform.Arch = in.install.arch
 	} else if d, ok := winDevice(in); ok && d.target != "" { // a Windows release row: the target its agent's CPE states

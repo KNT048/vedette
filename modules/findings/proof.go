@@ -513,14 +513,23 @@ func (p PlatformSet) contains(in Platform) (Tri, GateCause) {
 	}
 	out := Yes
 	for _, d := range [...]struct {
-		list []string
-		have string
-	}{{p.OS, in.OS}, {p.Arch, in.Arch}, {p.Hardware, in.Hardware}} {
+		list     []string
+		have     string
+		hardware bool
+	}{{p.OS, in.OS, false}, {p.Arch, in.Arch, false}, {p.Hardware, in.Hardware, true}} {
 		if len(d.list) == 0 {
 			continue
 		}
 		if d.have == "" {
 			out = Unknown
+			continue
+		}
+		if p.Except && d.hardware {
+			// hardware a vendor names by family, series or model ("EX4100 Series", "EX4000-48T", "EX4300-MP (Multigigabit)"): the
+			// device's model is outside the list only when its shape says it cannot be any of them (otherHardware), never by its spelling
+			if !otherHardware(d.have, d.list) {
+				return No, CausePlatformUnknown
+			}
 			continue
 		}
 		if slices.ContainsFunc(d.list, func(x string) bool { return strings.EqualFold(x, d.have) }) == p.Except {

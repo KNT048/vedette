@@ -18,7 +18,9 @@ import (
 //
 // A fix or an unaffected release is read from NVD's rows and the vendor's own record only: a third party's rows (an ADP's, another
 // CNA's) state the versions it looked at. A verdict that the product is affected only on other hardware rests on the shape of the
-// device's model name, which no source states about the device: nothing is proved (platform_unknown). A version or a bound the notation
+// device's model name: nothing is proved (platform_unknown) unless the model is one the device stated in Vedette's own SNMP answer for
+// Junos OS (schemeRead.hardware): then the vendor's record of other hardware is an other_hardware proof, which the gate refuses for an
+// exploited CVE. A version or a bound the notation
 // does not write back as the same release is no statement (version_unreadable).
 // A row of the vendor's the reader could not keep (an affected entry or version feeds left out of the record, or a bound the scheme
 // does not read: statements.unread) blocks: the rows read are not the vendor's whole word (row_unread), unless every such row is about
@@ -27,7 +29,19 @@ func shadowScheme(v Vuln, in swInfo, sr schemeRead) *gateShadow {
 	g := &gateShadow{producer: prodSchemeFixed}
 	switch {
 	case len(sr.elsewhere) > 0:
-		g.producer, g.stop = prodSchemeElsewhere, CausePlatformUnknown
+		g.producer = prodSchemeElsewhere
+		product := ownProduct(in)
+		if sr.hardware == "" || product.zero() { // a model no source the gate takes states (only the device's own SNMP answer does)
+			g.stop = CausePlatformUnknown
+			return g
+		}
+		// the vendor's own record states the product affected on that hardware only, every other version unaffected: not affected on
+		// any other hardware (the device's model is placed against it by its shape: PlatformSet.contains)
+		g.products = []ProductRef{product}
+		g.proofs = []Proof{{Kind: ProofOtherHardware, CVE: v.CVE, Says: SaysNotAffected, Producer: prodSchemeElsewhere,
+			Src:   ProofSource{Format: FormatCVE5, Publisher: cmpOr(sr.origin, RangeCNA), OwnCNA: true, DefaultUnaffected: true},
+			Scope: Scope{Product: product, Origin: OriginSet{Upstream: true}, Versions: VersionSet{Every: true}, Platform: PlatformSet{Hardware: sr.elsewhere, Except: true}},
+			Note:  "The vendor's own CVE record lists the product as affected only on other hardware than the model the device states to Vedette's SNMP read."}}
 		return g
 	case sr.before != nil:
 		g.producer = prodSchemeBefore

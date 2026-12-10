@@ -179,6 +179,11 @@ type MatchDevice struct {
 	// StatedOSAt and SNMPOSAt are when the device last stated StatedOS and SNMPOS (the observation's seen_at, RFC 3339), "" when none:
 	// findings says when the device gave the version of its network OS.
 	StatedOSAt, SNMPOSAt string
+	// SNMPModel is the newest model the device stated to Vedette's own SNMP read of its address (source snmp: its system description
+	// or ENTITY-MIB chassis), "" when none, and SNMPModelAt when (RFC 3339): unlike a model an LLDP frame, an mDNS or an SSDP answer
+	// states (source passive), it is the device answering at its own address. Findings closes a finding on other hardware than the
+	// vendor lists only on it, read in the same answer as SNMPOS.
+	SNMPModel, SNMPModelAt string
 	// MAC is the device's MAC when it has an IP (the MAC it answers with at that address), "" otherwise: findings reads its OUI before an
 	// LLDP statement of Junos counts for the device's scan-seen rows.
 	MAC string
@@ -228,6 +233,9 @@ func (s *Service) matchInput(ctx context.Context, q querier, id string, detected
 		return MatchDevice{}, false, err
 	}
 	if d.SNMPOS, d.SNMPOSAt, err = osFromAt(ctx, q, id, "snmp"); err != nil {
+		return MatchDevice{}, false, err
+	}
+	if d.SNMPModel, d.SNMPModelAt, err = observedAt(ctx, q, id, "model", "snmp"); err != nil {
 		return MatchDevice{}, false, err
 	}
 	dev := deviceOS{agent: d.AgentOS, snmp: d.SNMPOS} // as the sources say it, before a person's OS stands for it
@@ -370,10 +378,15 @@ func osFrom(ctx context.Context, q querier, id, source string) (string, error) {
 
 // osFromAt is osFrom with the time of that observation ("" when none).
 func osFromAt(ctx context.Context, q querier, id, source string) (v, at string, err error) {
-	err = q.QueryRowContext(ctx, `SELECT value, seen_at FROM inv_observation WHERE asset_id = ? AND field = 'os' AND source = ?
-		ORDER BY seen_at DESC, id DESC LIMIT 1`, id, source).Scan(&v, &at)
+	return observedAt(ctx, q, id, "os", source)
+}
+
+// observedAt is the newest value source observed for field of the device, with the time of that observation ("" when none).
+func observedAt(ctx context.Context, q querier, id, field, source string) (v, at string, err error) {
+	err = q.QueryRowContext(ctx, `SELECT value, seen_at FROM inv_observation WHERE asset_id = ? AND field = ? AND source = ?
+		ORDER BY seen_at DESC, id DESC LIMIT 1`, id, field, source).Scan(&v, &at)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
-		return "", "", fmt.Errorf("inventory: read the %s OS: %w", source, err)
+		return "", "", fmt.Errorf("inventory: read the %s %s: %w", source, field, err)
 	}
 	return v, at, nil
 }
@@ -382,7 +395,7 @@ func osFromAt(ctx context.Context, q querier, id, source string) (v, at string, 
 // agent's and SNMP's OS, the OS a person set, and the MAC at its address. A write that changes any of it matches the device again
 // (TestDeviceViewCoversTheMatchInput keeps it in step with MatchDevice).
 type deviceView struct {
-	os, model, stated, agent, snmp, manual, mac string
+	os, model, stated, agent, snmp, snmpModel, manual, mac string
 }
 
 // matchView reads the device's deviceView; the zero view when the device does not exist.
@@ -403,8 +416,12 @@ func matchView(ctx context.Context, q querier, id string) (deviceView, error) {
 	if err != nil {
 		return deviceView{}, err
 	}
+	snmpModel, _, err := observedAt(ctx, q, id, "model", "snmp")
+	if err != nil {
+		return deviceView{}, err
+	}
 	manual, _, _, _, err := manualOS(ctx, q, id) // a newer reading lapses it (INV-52), even one that leaves the shown OS as it was
-	return deviceView{os: osName.String, model: model.String, stated: stated, agent: agent, snmp: snmp, manual: manual, mac: mac.String}, err
+	return deviceView{os: osName.String, model: model.String, stated: stated, agent: agent, snmp: snmp, snmpModel: snmpModel, manual: manual, mac: mac.String}, err
 }
 
 // HasDevice reports whether the inventory has a device of one of these kinds whose vendor (the device's own

@@ -33,6 +33,10 @@ type schemeRead struct {
 	// elsewhere is set when the vendor's own record lists the product as affected only on other hardware than the device's model
 	// (otherHardware): the hardware it names. nil otherwise.
 	elsewhere []string
+	// hardware is the device's model elsewhere was read against when it is one the closing gate may take as the device's
+	// (elsewhereModel: Junos, stated in Vedette's own SNMP answer) and every hardware named is of other letters (otherFamily); ""
+	// otherwise: the gate then proves nothing, and the finding is held for a person.
+	hardware string
 	// For the closing gate (shadowScheme), on a "not affected": the scheme the rows were read in, the affected spans with the rows they
 	// came from, and the vendor's statements of the product.
 	scheme   *versionscheme.Scheme
@@ -120,6 +124,12 @@ func vendorRowsOf(a Asset, s Software, in swInfo, v Vuln) (*versionscheme.Scheme
 			continue
 		}
 		if r.Unread {
+			if hw := trustedModel(a, s); hw != "" && !v.exploited() && r.Scheme != nil && r.Scheme.Name == versionscheme.Junos.Name && len(r.Platforms) > 0 &&
+				deviceFirmware(p) && otherHardware(hw, r.Platforms) && otherFamily(hw, r.Platforms) {
+				// a row the reader could not keep, of hardware of other letters than the device's model (by its own SNMP answer): not
+				// about it. otherHardware too: a model word of other letters may be a part the device carries ("MPC10E")
+				continue
+			}
 			st.unread, st.unreadLines = true, append(st.unreadLines, r.UnreadLine)
 			continue
 		}
@@ -297,8 +307,11 @@ func schemeJudge(a Asset, s Software, in swInfo, v Vuln) (schemeRead, bool) {
 		return out, true
 	}
 	// every row of the vendor's own record is for other hardware than the device's model: the product is affected there only
-	if len(st.elsewhere) > 0 && len(spans) == 0 && len(st.models) == 0 && !st.unread && !nvdCovers(in, v) {
+	if len(st.elsewhere) > 0 && len(spans) == 0 && len(st.models) == 0 && !st.unread && (!nvdCovers(in, v) || otherHardwareOverNVD(a, s, in, v, st)) {
 		out.verdict, out.elsewhere, out.origin = versionscheme.Verdict{State: versionscheme.NotAffected}, st.elsewhere, cmpOr(st.origin, origin)
+		if hw := elsewhereModel(a, s, st); hw != "" && otherFamily(hw, st.elsewhere) { // the closing gate's: only hardware of other letters
+			out.hardware = hw
+		}
 		return out, true
 	}
 	return schemeRead{}, false
@@ -377,6 +390,40 @@ func branchStart(v versionscheme.Version) bool {
 		}
 	}
 	return true
+}
+
+// elsewhereModel is the device's model a vendor's record of other hardware may decide on (trustedModel), when the rows are Junos OS's
+// (the one scheme whose vendor records name hardware so: Juniper's) and every one of them is of other hardware than it; "" otherwise.
+func elsewhereModel(a Asset, s Software, st statements) string {
+	hw := trustedModel(a, s)
+	if hw == "" || st.scheme == nil || st.scheme.Name != versionscheme.Junos.Name || len(st.elsewhereRows) == 0 {
+		return ""
+	}
+	for _, r := range st.elsewhereRows {
+		if !otherHardware(hw, r.Platforms) {
+			return ""
+		}
+	}
+	return hw
+}
+
+// otherHardwareOverNVD says the vendor's own record of other hardware (st.elsewhere) decides although NVD's rows cover the version:
+// NVD writes an OS affected on some hardware as the OS AND that hardware, and every row of it that covers the version names its
+// hardware (read by a reader that keeps it: Affected.HardwareRead), none of which may be the device's model (hardwareMayBe), the model
+// being one the device states in Vedette's own SNMP answer (elsewhereModel), and every hardware the record lists of other letters
+// than it (otherFamily: the closing gate's own condition, so a pair the matcher stops detecting is one the gate closes). A row read
+// before the reader kept the hardware, or one whose hardware may be the device's, still decides, and so does a record of the model's
+// letters ("EX4100 Series" for an EX4200: a person decides). Never for an exploited CVE: it stays a finding, and a person decides.
+func otherHardwareOverNVD(a Asset, s Software, in swInfo, v Vuln, st statements) bool {
+	hw := elsewhereModel(a, s, st)
+	if hw == "" || v.exploited() || !otherFamily(hw, st.elsewhere) {
+		return false
+	}
+	w := v
+	w.Affected = slices.DeleteFunc(slices.Clone(v.Affected), func(af Affected) bool {
+		return af.HardwareRead && len(af.Hardware) > 0 && !hardwareMayBe(hw, af.Hardware)
+	})
+	return len(w.Affected) < len(v.Affected) && !nvdCovers(in, w)
 }
 
 // nvdCovers says one of NVD's affected rows (a range or an exact release) covers the line's version (decide: Yes). On a
@@ -532,8 +579,12 @@ func schemeDecision(a Asset, v Vuln, r schemeRead) (Tri, VersionRange, string) {
 				lister, clean(r.product), v.CVE, clean(releaseName(*r.before)), clean(a.Name), clean(r.product), clean(release), first, clean(releaseName(*r.before)))
 		}
 		if len(r.elsewhere) > 0 {
-			return No, VersionRange{}, fmt.Sprintf("Not affected: %s lists %s as affected by %s only on %s, and %s is a %s. Vedette closed this by itself and reopens it if a later match says the device is affected.",
-				who, clean(r.product), v.CVE, clean(orList(r.elsewhere)), clean(a.Name), clean(a.Model))
+			says := fmt.Sprintf("Vedette lists the model of %s as %s", clean(a.Name), clean(a.Model)) // whatever its source: a person, LLDP, a scan
+			if r.hardware != "" {
+				says = fmt.Sprintf("%s states its model %s in answer to Vedette's SNMP read", clean(a.Name), clean(r.hardware))
+			}
+			return No, VersionRange{}, fmt.Sprintf("Not affected: %s lists %s as affected by %s only on %s, and %s. Vedette closed this by itself and reopens it if a later match says the device is affected.",
+				who, clean(r.product), v.CVE, clean(orList(r.elsewhere)), says)
 		}
 		if r.stated {
 			return No, VersionRange{}, fmt.Sprintf("Not affected: %s states which releases of %s have %s, and %s runs %s %s, which is not one of them. Vedette closed this by itself and reopens it if a later match says the device is affected.",

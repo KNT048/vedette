@@ -1305,7 +1305,7 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   older than every start: `before_introduced` only then, never for an exploited CVE); a range the vendor's own record states unaffected
   states those releases. A fix or an unaffected range is read from NVD's rows and the vendor's own CNA only (`SchemedRange.VendorCNA`):
   a third party's record states none. "Affected only on other hardware" rests on the shape of a model's name, which no source states
-  about the device: no proof, cause `platform_unknown`. A release-line statement is compared in the product's scheme where the version
+  about the device: no proof, cause `platform_unknown`, unless INV-16h's model and letters hold. A release-line statement is compared in the product's scheme where the version
   and the row's bounds read in it (`lineInScheme`: Oracle's Java releases), and a source's convention for lines it does not list
   states nothing about the line (`line_not_stated`). A sibling Windows release's rows (`windowsDecide` `via`) state the sibling's fix
   build: the gate reads it for the device's release only where Microsoft's release information lists one update for both builds (the
@@ -1392,6 +1392,30 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   the line's system (`installOf`, `platformCheck`). The generic "not affected" answer to a platform question keeps the question's
   version (a new version asks again). `TestPlatformAnswers_*`, `TestPlatformWords_ParentsAndFamilies`,
   `TestPossibleRow_APlatformQuestionCarriesItsAnswers`.
+- **INV-16h** For a CVE on no exploited list, Juniper's own record of Junos OS limited to hardware of other letters than the device's
+  model (every row other hardware, `otherHardware`, and every hardware it names of other letters, `otherFamily`: SRX, MX, QFX for an
+  EX) decides "not affected" over NVD's rows of Junos OS when the model is one the device stated in Vedette's own SNMP answer, recent at
+  the match's time (`snmpFresh`, set by `Asset.atNow` where the match or the gate reads the device; a read with no time or a zero
+  time trusts none) and
+  read with the OS that states the line's version as one word (`trustedModel`, `statesVersion`: never a passive LLDP, mDNS or SSDP
+  statement, a person's OS standing, a Virtual Chassis or a stack, nor a switch built on another line's hardware, read from the model
+  word: EX9200 and EX9250 carry MX's line cards, EX4600 and EX4650 are QFX5100 and QFX5120 hardware, `hybridModel`; the other way, a
+  QFX5100, QFX5120 or MX is not of other letters than a record of the EX Series or of the EX line built on it, `twinLines`), and
+  every NVD row covering the version names
+  the hardware of its running-on condition (feeds `HardwareRead`; a hardware name feeds cannot read is "*") none of which may be the
+  device's model (`hardwareMayBe`, by shape; a name that does not read may be the device by its leading letters, "*" may be any
+  device): `otherHardwareOverNVD`. An NVD row written before the reader kept hardware, one naming hardware the device may be, or a
+  record of the model's letters ("EX4100 Series" for an EX4200: a person decides) still decides; an exploited CVE stays a finding. For
+  a CVE on no exploited list, a vendor row the reader could not keep, limited to other hardware of other letters than that model
+  (`otherHardware` and `otherFamily`), does not block the record; any other such row, and any for an exploited one, does
+  (`row_unread`). The closing gate takes the verdict as an `other_hardware` proof (refused for an
+  exploited CVE), placing the model against the list by its shape (`PlatformSet.contains`: "EX4100-48P" is inside "EX4100 Series");
+  a verdict of the record without that model (no NVD row covers the version) holds the finding (`platform_unknown`). A device that
+  stops answering SNMP for longer than `SNMPFresh` has these findings open again. The limits of this rule (a Virtual Chassis whose
+  description names its master only, a vendor list that leaves hardware out) are recorded with the decision.
+  `TestTrustedModel_OnlyTheDevicesOwnSNMPAnswer`, `TestHardwareMayBe_NVDsNamesAgainstTheModel`,
+  `TestPlatformSet_HardwareIsReadByItsShape`, `TestMatchAsset_JunosOtherHardwareOverNVDsRow`,
+  `TestGate_OtherHardwareClosesOnTheDevicesSNMPModel`, `TestGate_AnUnreadRowIsSetAsideOnlyForOtherLettersAndNoExploitedCVE`.
 - **INV-17** A version match on an agent line says, in its evidence, what the agent reported.
 - **INV-19** An exploited-list CVE published and added more than 365 days ago no longer matches by product name only.
 - **INV-21** An Edge Legacy CVE (every Microsoft Edge row of NVD's list is EdgeHTML's, published before Chromium Edge) is about another

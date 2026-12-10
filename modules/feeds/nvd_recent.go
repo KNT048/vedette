@@ -65,6 +65,8 @@ const (
 	// selectorWalkEveryAge is the row whose win_from is when the last walk the every-age switch started began (everyAgeCooldown): a
 	// walk for another reason never holds a switch's read back.
 	selectorWalkEveryAge = "walk_every_age"
+	// selectorWalkReader is the row whose url carries the reader of the last walk that read NVD's whole set (walkReaderURL).
+	selectorWalkReader = "walk_reader"
 )
 
 // Cursor modes of feeds_nvd_cursor.
@@ -91,11 +93,18 @@ func (s *Store) recentCursor(ctx context.Context) (*recentCursor, error) {
 }
 
 func (s *Store) nvdCursor(ctx context.Context, selector string) (*recentCursor, error) {
+	return nvdCursorTx(ctx, s.db.Reader(), selector)
+}
+
+// nvdCursorTx is nvdCursor read through q (a transaction sees what it wrote).
+func nvdCursorTx(ctx context.Context, q interface {
+	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
+}, selector string) (*recentCursor, error) {
 	var (
 		c       recentCursor
 		f, t, u string
 	)
-	err := s.db.Reader().QueryRowContext(ctx, `SELECT url, mode, win_from, win_to, until, next_index, total FROM feeds_nvd_cursor WHERE selector = ?`, selector).
+	err := q.QueryRowContext(ctx, `SELECT url, mode, win_from, win_to, until, next_index, total FROM feeds_nvd_cursor WHERE selector = ?`, selector).
 		Scan(&c.URL, &c.Mode, &f, &t, &u, &c.NextIndex, &c.Total)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
@@ -162,6 +171,30 @@ func (s *Store) recentOwed(ctx context.Context, url string) (bool, error) {
 // not read the whole set twice in a day, while the first switch-on is never held back by a pass made for another reason.
 func everyAgeOwed(w Window, last, mark *recentCursor, url string, now time.Time) bool {
 	return w.EveryAge && (last == nil || last.URL != url || last.From.Before(w.Since) && (mark == nil || now.Sub(mark.From) >= everyAgeCooldown))
+}
+
+// nvdReader is the revision of the reader of NVD's records that a stored row needs to be read again for: "nvd-2" keeps the hardware
+// of a configuration's "running on" condition (feeds_cve_range.hardware). NVD's records are not kept on the box, so a newer reader
+// reads NVD's whole set once (walkReaderOwed): until then, a row written before keeps hardware NULL (not known).
+const nvdReader = "nvd-2"
+
+// walkReaderURL is the address a finished walk over NVD's whole set at url is noted under (selectorWalkReader).
+func walkReaderURL(url string) string { return url + "#" + nvdReader }
+
+// walkReaderOwed says a walk over NVD's whole set is owed for the current reader: no walk it started at url was finished (the mark
+// selectorWalkReader, modeWalk from its start, modeDone at its end), and some NVD row was written before it (a box whose rows the
+// current reader all wrote, a new one, owes none). A walk an older build started and this one finished read part of the set with the
+// older reader: it marks nothing, and the next walk is owed.
+func (s *Store) walkReaderOwed(ctx context.Context, url string) (bool, error) {
+	mark, err := s.nvdCursor(ctx, selectorWalkReader)
+	if err != nil || mark != nil && mark.URL == walkReaderURL(url) && mark.Mode == modeDone {
+		return false, err
+	}
+	var older bool
+	if err := s.db.Reader().QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM feeds_cve_range WHERE origin = 'nvd' AND hardware IS NULL)`).Scan(&older); err != nil {
+		return false, fmt.Errorf("feeds: nvd rows: %w", err)
+	}
+	return older, nil
 }
 
 // everyAgeCooldown is the least time between two whole reads (NVD's set, the CVE Program's list) that the every-age switch starts.
@@ -567,10 +600,20 @@ func (s *Service) catchUp(ctx context.Context, rp *recentPull, now time.Time, wa
 			return err
 		}
 		everyAge = everyAgeOwed(w, walk, mark, url, now)
-		if !everyAge && (n < walkMissing || walk != nil && walk.URL == url && now.Sub(walk.Until) < walkAgain) {
+		reader, err := s.st.walkReaderOwed(ctx, url)
+		if err != nil {
+			return err
+		}
+		if !everyAge && !reader && (n < walkMissing || walk != nil && walk.URL == url && now.Sub(walk.Until) < walkAgain) {
 			return s.askMissing(ctx, rp, now, waitTurn, missingPerPull, false)
 		}
 		walk = &recentCursor{URL: url, Mode: modeWalk, From: now, To: now, Until: now}
+		if reader { // the current reader starts the walk it owes: its end marks the whole set read by it
+			start := recentCursor{URL: walkReaderURL(url), Mode: modeWalk, From: now, To: now, Until: now}
+			if err := writeDB(ctx, s.DB, func(tx *sql.Tx) error { return saveNVDCursor(ctx, tx, selectorWalkReader, start) }); err != nil {
+				return err
+			}
+		}
 		s.Log.InfoContext(ctx, "reading NVD's whole list for the older CVEs the catalogue keeps", "missing", n)
 	}
 	cur := *walk
@@ -627,8 +670,15 @@ func (s *Service) catchUp(ctx context.Context, rp *recentPull, now time.Time, wa
 		}
 		rp.add(d, body)
 		cur = next
-		if done {
-			return nil
+		if done { // every record of NVD's set is now read by the current reader, when it started the walk
+			return writeDB(ctx, s.DB, func(tx *sql.Tx) error {
+				mark, err := nvdCursorTx(ctx, tx, selectorWalkReader)
+				if err != nil || mark == nil || mark.URL != walkReaderURL(url) || mark.Mode != modeWalk {
+					return err
+				}
+				end := recentCursor{URL: walkReaderURL(url), Mode: modeDone, From: mark.From, To: now, Until: now}
+				return saveNVDCursor(ctx, tx, selectorWalkReader, end)
+			})
 		}
 	}
 }

@@ -84,13 +84,14 @@ describe('Agents and tokens list', () => {
     sessionStore.set({ userId: 'u-admin' })
     await fetch(`${location.origin}/api/v1/inventory/agents/tokens`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'just made' }) })
     renderApp('/devices/setup?tab=agents', { role: 'admin' })
-    const table = await screen.findByRole('table', { name: 'Enrollment tokens' }, T)
-    for (const h of ['Made by', '^Made$', 'Expires', 'Last data received', 'Machines enrolled']) expect(within(table).getByRole('columnheader', { name: new RegExp(h) })).toBeInTheDocument()
+    const table = await screen.findByRole('table', { name: 'Agent tokens no machine has used yet' }, T)
+    for (const h of ['Made by', '^Made$', 'Expires']) expect(within(table).getByRole('columnheader', { name: new RegExp(h) })).toBeInTheDocument()
     expect(within(table).getByText('osquery install (never run)')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Remove unused tokens' }))
+    expect(await screen.findByText('Removed 2 unused tokens.', undefined, T)).toBeInTheDocument() // the count the box returned
     await waitFor(() => expect(within(table).queryByText('osquery install (never run)')).toBeNull(), T)
     expect(within(table).getByText('just made')).toBeInTheDocument() // made in the last hour: its command may still be on screen
-    expect(within(table).getByText('osquery on SRV-AD and SRV-FILE')).toBeInTheDocument() // it has machines: it stays
+    expect(within(screen.getByRole('table', { name: 'Machines with an osquery agent' })).getByText('osquery on SRV-AD and SRV-FILE')).toBeInTheDocument() // it has machines: it stays
     expect((await tokens()).map((t) => t.name).sort()).toEqual(['just made', 'osquery on SRV-AD and SRV-FILE'])
   })
 

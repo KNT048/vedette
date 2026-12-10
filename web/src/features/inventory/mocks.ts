@@ -103,7 +103,14 @@ function containerSensors() {
 const agentsStore = collection<AgentToken[]>('intake_agent_tokens', () => [
   { id: 'tk-osquery', name: 'osquery on SRV-AD and SRV-FILE', kind: 'osquery', last4: 'k3Pq', created_at: daysAgo(12), created_by: 'admin@example.test', last_received: daysAgo(0, 3), hosts: 2, expires_at: new Date(Date.now() + 5 * 864e5).toISOString(), device_id: null },
   { id: 'tk-old-unused', name: 'osquery install (never run)', kind: 'osquery', last4: 'u9Zx', created_at: daysAgo(3), created_by: 'admin@example.test', last_received: null, hosts: 0, expires_at: new Date(Date.now() - 2 * 864e5).toISOString(), device_id: null },
+  // made two hours ago and not run yet: a token no machine enrolled with expires 24 hours after it was made
+  { id: 'tk-web-new', name: 'osquery for the web servers', kind: 'osquery', last4: 'w7Mf', created_at: new Date(Date.now() - 2 * 3_600_000).toISOString(), created_by: 'admin@example.test', last_received: null, hosts: 0, expires_at: new Date(Date.now() + 22 * 3_600_000).toISOString(), device_id: null },
 ], () => [])
+/** The token each machine enrolled with (by device id), when it is not the shared sample token: the box's node → token link. */
+const nodeTokenStore = collection<Record<string, string>>('agent_node_token', () => ({}), () => ({}))
+/** The box counts a token's machines at read time (agent-intake INV-17): its node records. */
+const withHosts = (l: AgentToken[]) => { const nodes = agentNodes(); return l.map((k) => ({ ...k, hosts: nodes.filter((n) => n.token_id === k.id).length })) }
+const tokensNow = () => withHosts(agentsStore.get())
 type StoredWazuh = WazuhConnection & { password: string }
 // The box's CA certificate (mock: a fake value, embedded in the script the way the real one embeds the box's self-signed CA).
 const MOCK_CA = '-----BEGIN CERTIFICATE-----\nMIIBmockVedetteBoxCA0000000000000000000000000000000000000000000000\n(mock certificate: the real box embeds its own CA here)\n-----END CERTIFICATE-----'
@@ -386,7 +393,7 @@ const removedStore = collection<RemovedDevice[]>('inv_removed', () => [], () => 
 const hasAgentNode = (a: Asset) => a.id !== BOX_ID && sourcesOf(a).includes('osquery') && !removedNodes.get().includes(a.id)
 function agentNodes(): AgentNode[] {
   return allAssets().filter(hasAgentNode).map((a) => ({
-    id: `node-${a.id}`, token_id: 'tk-osquery', host: a.hostname ?? a.ip, os: agentOs(a), ...agentStateOf(a),
+    id: `node-${a.id}`, token_id: nodeTokenStore.get()[a.id] ?? 'tk-osquery', host: a.hostname ?? a.ip, os: agentOs(a), ...agentStateOf(a),
     enrolled_at: a.first_seen, last_seen: a.last_seen, last_result_at: a.last_seen, rhythm_s: RHYTHM_S,
   })).sort((x, y) => Number(y.state === 'quiet') - Number(x.state === 'quiet') || x.host.localeCompare(y.host))
 }
@@ -751,7 +758,7 @@ function checkWazuhInput(b: Partial<WazuhInput>, prev: StoredWazuh | null): { st
  * the addresses its pull delivered to (intake_wazuh_agent). A device both report says both. Agent data of the sample fixtures with no
  * mark is osquery's. */
 const agentFeedStore = collection<Record<string, { osquery?: true; wazuh?: true }>>('agent_feed', () => ({}), () => ({}))
-function injectSample(feed: 'osquery' | 'wazuh'): { devices: number; software: number } | { err: string } {
+function injectSample(feed: 'osquery' | 'wazuh'): { devices: number; software: number; ids: string[] } | { err: string } {
   const targets = allAssets().filter((a) => a.id !== BOX_ID && a.approved && (a.kind === 'server' || a.kind === 'pc')).slice(0, 3)
   if (!targets.length) return { err: 'There is no server or computer in the device list to match yet. Add a device first, then send sample data.' }
   let added = 0
@@ -766,7 +773,7 @@ function injectSample(feed: 'osquery' | 'wazuh'): { devices: number; software: n
     added += sw.length
     agentFeedStore.update((m) => ({ ...m, [a.id]: { ...m[a.id], [feed]: true } }))
   }
-  return { devices: targets.length, software: added }
+  return { devices: targets.length, software: added, ids: targets.map((a) => a.id) }
 }
 
 // ---- SNMP per device (S-INV-1; module sensor-active, table prefix sa_) ----
@@ -1011,8 +1018,8 @@ function sourceRowsOf(a: Asset): DeviceSourcesView {
   const rep = isOn('agent-intake') ? agentReport(a.id) : null
   const agentKind = a.id === BOX_ID ? 'box' : rep?.agent ?? 'none'
   const agentSwitch = metaStore.get()[a.id]?.agent_source ?? 'on'
-  const token = a.id === BOX_ID ? null : agentKind === 'osquery' ? agentsStore.get().find((t) => t.id === 'tk-osquery') ?? null
-    : agentsStore.get().filter((t) => t.device_id === a.id && (!t.expires_at || Date.parse(t.expires_at) > Date.now())).at(-1) ?? null
+  const token = a.id === BOX_ID ? null : agentKind === 'osquery' ? tokensNow().find((t) => t.id === (nodeTokenStore.get()[a.id] ?? 'tk-osquery')) ?? null
+    : tokensNow().filter((t) => t.device_id === a.id && (!t.expires_at || Date.parse(t.expires_at) > Date.now())).at(-1) ?? null
   const reads = agentKind === 'osquery' || agentKind === 'wazuh'
   const agent = row({ source: 'agent', switch: isOn('agent-intake') && a.id !== BOX_ID && (reads || agentSwitch === 'off') ? agentSwitch : null, agent: agentKind,
     token: isOn('agent-intake') && currentUser()?.role === 'admin' ? token : null,
@@ -1710,7 +1717,7 @@ export const handlers = [
   http.get(`${API}/inventory/agents`, async () => {
     const denied = guard('admin'); if (denied) return denied
     const w = wazuhStore.get()
-    return HttpResponse.json({ install: await installers(), tokens: agentsStore.get(), nodes: agentNodes(), server_url: serverUrl(), wazuh: w ? publicWazuh(w) : null })
+    return HttpResponse.json({ install: await installers(), tokens: tokensNow(), nodes: agentNodes(), server_url: serverUrl(), wazuh: w ? publicWazuh(w) : null })
   }),
 
   // Public (not secret): the script is served by the box; the SHA-256 shown in the UI is computed over exactly this content.
@@ -1721,7 +1728,7 @@ export const handlers = [
   // The install script asks for status with a token in a header (never in the URL). The token allows only this and osquery enrolment.
   http.post(`${API}/intake/osquery/status`, async ({ request }) => {
     const m = /^Bearer (vdt_osquery_[a-z0-9]{32})$/.exec(request.headers.get('authorization') ?? '')
-    const t = m ? agentsStore.get().find((x) => x.last4 === m[1]!.slice(-4)) : undefined
+    const t = m ? tokensNow().find((x) => x.last4 === m[1]!.slice(-4)) : undefined
     if (!t) return fail(403, 'invalid_token', 'This enrollment token is not valid. Create a new one in Vedette.')
     if (expired(t)) return fail(403, 'token_expired', 'This enrollment token has expired. Create a new one in Vedette.')
     // The mock keeps no nodes: a named machine counts as enrolled when the token has any machine (the real box matches the name under the token).
@@ -1786,15 +1793,18 @@ export const handlers = [
   http.post(`${API}/inventory/agents/tokens/remove-unused`, () => {
     const denied = guard('admin'); if (denied) return denied
     const fresh = (x: AgentToken) => Date.now() - Date.parse(x.created_at) < 3_600_000
-    const gone = agentsStore.get().filter((x) => x.hosts === 0 && !fresh(x))
-    agentsStore.update((l) => l.filter((x) => x.hosts > 0 || fresh(x)))
-    audit('inventory.agent_tokens_remove_unused', 'unused tokens', `${gone.length} removed`)
-    return HttpResponse.json({ removed: gone.length })
+    const gone = new Set(tokensNow().filter((x) => x.hosts === 0 && !fresh(x)).map((x) => x.id))
+    agentsStore.update((l) => l.filter((x) => !gone.has(x.id)))
+    audit('inventory.agent_tokens_remove_unused', 'unused tokens', `${gone.size} removed`)
+    return HttpResponse.json({ removed: gone.size })
   }),
   http.delete(`${API}/inventory/agents/tokens/:id`, ({ params }) => {
     const denied = guard('admin'); if (denied) return denied
     const t = agentsStore.get().find((x) => x.id === params.id)
     if (!t) return fail(404, 'not_found', 'No such token.')
+    // the foreign key takes the token's machine records with it: each agent is refused on its next call; data received stays
+    const nodes = agentNodes().filter((n) => n.token_id === t.id).map((n) => n.id.replace(/^node-/, ''))
+    removedNodes.update((l) => [...l, ...nodes])
     agentsStore.update((l) => l.filter((x) => x.id !== t.id))
     audit('inventory.agent_token_revoke', t.name)
     return new HttpResponse(null, { status: 204 })
@@ -1834,7 +1844,10 @@ export const handlers = [
     if (expired(t)) return fail(403, 'token_expired', 'This enrollment token has expired. Create a new one and run the install command again.')
     const r = injectSample('osquery')
     if ('err' in r) return fail(409, 'no_devices', r.err)
-    agentsStore.update((l) => l.map((x) => (x.id === t.id ? { ...x, last_received: nowIso(), hosts: r.devices } : x)))
+    // the machines enrolled with this token: they report under it (a removed record comes back, as an agent that enrols again)
+    nodeTokenStore.update((m) => ({ ...m, ...Object.fromEntries(r.ids.map((id) => [id, t.id])) }))
+    removedNodes.update((l) => l.filter((id) => !r.ids.includes(id)))
+    agentsStore.update((l) => l.map((x) => (x.id === t.id ? { ...x, last_received: nowIso() } : x)))
     audit('inventory.agent_enroll', t.name, `sample data: ${r.devices} devices, ${r.software} software`)
     return HttpResponse.json({ devices: r.devices, software: r.software })
   }),

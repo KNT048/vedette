@@ -819,6 +819,7 @@
         "system": "System",
         "state": "State",
         "heard": "Last heard",
+        "token": "Agent token",
         "todo": "What to do"
       },
       "system": {
@@ -828,11 +829,15 @@
       "heard": "Last heard {{when}}",
       "quietSince": "Quiet since {{when}}",
       "none": "No machine has enrolled yet.",
-      "remove": "Remove",
       "removeLabel": "Remove the record of {{host}}",
       "removed": "{{host}} was removed from the list. If its agent still runs, it enrols again by itself.",
       "replacedNote": "A newer agent of this machine reports. Remove this old record.",
-      "neverNote": "It calls Vedette but has delivered nothing yet."
+      "neverNote": "It calls Vedette but has delivered nothing yet.",
+      "showSetup": "Show setup for {{host}}",
+      "removeToken": "Remove the agent token of {{host}}",
+      "removeRecord": "Remove record",
+      "goneNote": "Machine gone? Other machines use its token, so remove only this record.",
+      "tokenLine": "Token {{name}} ••••{{last4}}"
     },
     "onDevice": {
       "title": "Install osquery on {{name}}",
@@ -881,7 +886,6 @@
     "osquery": {
       "introInfo": "Each machine reports its operating system and installed packages (and Windows hotfixes). osquery changes nothing on the machine."
     },
-    "caption": "Enrollment tokens",
     "create": "Create agent token",
     "col": {
       "name": "Name",
@@ -889,15 +893,13 @@
       "madeAt": "Made",
       "token": "Token",
       "expires": "Expires",
-      "received": "Last data received",
-      "hosts": "Machines enrolled",
       "actions": "Actions"
     },
     "tokenMask": "••••{{last4}}",
     "never": "No data received",
     "noExpiry": "Never",
     "expired": "Expired",
-    "empty": "No enrollment tokens yet",
+    "empty": "No agent tokens yet",
     "emptyBody": "Use \"Create agent token\", then run the one command it shows on each server.",
     "page": {
       "downloadTitle": "Download osquery {{version}}",
@@ -906,31 +908,22 @@
       "checkHint": "Before you install, check the file: sha256sum <file> on Linux or Get-FileHash <file> in PowerShell must print the SHA-256 in the table. The package alone reports nothing to Vedette: the agent also needs an enrollment token.",
       "none": "This box has no copy of the osquery packages.",
       "noneInfo": "There is nothing to download here, and the install command stops at the package download. Update Vedette to the release, which ships them.",
-      "tokenTitle": "Enrollment tokens",
-      "tokenBody": "The dialog shows the one command that installs and enrolls osquery.",
-      "tokenBodyInfo": "It also shows the manual steps for a package you installed yourself."
+      "tokenBody": "Create agent token shows the one command that installs and enrolls osquery, and the manual steps for a package you install yourself."
     },
     "config": "Show setup",
     "showConfig": "Show setup for {{name}}",
     "configTitle": "Set up {{name}}",
     "configBody": "Replace <TOKEN> with the token you saved when you created it.",
-    "configBodyInfo": "If you lost it, revoke it and create a new one.",
+    "configBodyInfo": "Vedette keeps only its last 4 characters. If you lost it, create a new agent token for the next machine: the machines already enrolled keep reporting.",
     "sample": "Send sample data",
     "sampleFor": "Send sample data for {{name}}",
     "sampleHint": "Preview build only: there is no backend yet, so this pretends the machines reported in.",
     "sampled": "Sample data received: {{devices}} devices updated, {{software}} software entries added from the agent.",
-    "revokeBtn": "Revoke",
-    "revoke": "Revoke token {{name}}",
-    "revokeTitle": "Revoke token {{name}}?",
-    "revokeBody": "Agents using this token are rejected immediately. Data already received is kept.",
-    "revokeConfirm": "Revoke",
-    "revoking": "Revoking…",
-    "revoked": "Revoked token {{name}}.",
     "createTitle": "Create an agent token",
     "name": "Token name",
     "nameHint": "To remember which machines use it, for example \"osquery on SRV-AD\".",
     "expiry": "Token lifetime",
-    "expiryHint": "After this the token stops working. You can revoke it earlier.",
+    "expiryHint": "After this the token stops enrolling machines. You can remove it earlier.",
     "expiryOption": {
       "1": "1 day",
       "7": "7 days (recommended)",
@@ -1099,10 +1092,38 @@
     "unused": {
       "line_one": "An install command made {{when}} has no machine yet.",
       "line_other": "{{count}} install commands made since {{when}} have no machine yet.",
-      "revoke_one": "Revoke it",
-      "revoke_other": "Revoke them",
-      "revoked_one": "Unused install command revoked",
-      "revoked_other": "{{count}} unused install commands revoked"
+      "remove_one": "Remove it",
+      "remove_other": "Remove them",
+      "removed_one": "Unused install command removed",
+      "removed_other": "{{count}} unused install commands removed"
+    },
+    "setupExpired": "This token has expired: its install command no longer enrolls a machine.",
+    "setupExpiredInfo": "The machines already enrolled with it keep reporting. For another machine, create a new agent token. The uninstall command below works without a valid token.",
+    "waiting": {
+      "title": "Waiting for a machine",
+      "info": "Agent tokens no machine has enrolled with yet. Once a machine enrolls with a token, the token moves to that machine's row in the list below. A token no machine uses expires 24 hours after it was made.",
+      "caption": "Agent tokens no machine has used yet",
+      "none": "No agent token is waiting for a machine: each one is listed with its machines below.",
+      "made": "Made by {{by}}, {{when}}"
+    },
+    "remove": {
+      "button": "Remove",
+      "label": "Remove agent token {{name}}",
+      "title": "Remove agent token {{name}}?",
+      "unused": "No machine uses it. Its install command stops working.",
+      "used_one": "{{count}} machine uses it: {{names}}.",
+      "used_other": "{{count}} machines use it: {{names}}.",
+      "namesMore_one": "{{names}} and {{count}} more",
+      "namesMore_other": "{{names}} and {{count}} more",
+      "refused_one": "Its agent is refused from its next call, so it stops reporting. Its install command stops working too.",
+      "refused_other": "Their agents are refused from their next call, so they stop reporting. The install command stops working too.",
+      "kept": "The devices and the software their agents already sent stay in Vedette.",
+      "stillInstalled_one": "osquery stays installed on the machine. To take it off, first run the uninstall command: Show setup, then Remove osquery later.",
+      "stillInstalled_other": "osquery stays installed on the machines. To take it off, first run the uninstall command on each: Show setup, then Remove osquery later.",
+      "confirm": "Remove token",
+      "done": "Agent token {{name}} removed.",
+      "doneWithMachines_one": "Agent token {{name}} removed, with its machine record.",
+      "doneWithMachines_other": "Agent token {{name}} removed, with its {{count}} machine records."
     }
   },
   "box": {

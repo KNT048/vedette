@@ -526,8 +526,8 @@ func stillQuoted(st *LineStatement, pages []FetchedPage, record string, fetch fu
 // lineVersions is every version a device has on the release line (product, line) of cve, as the stored rows name it: the check
 // identity of each question of the CVE on the line, and the version of each finding of the CVE, in any state (a finding a rejection
 // closed opens again if the cover goes), whose version falls on the line (its build is not stored: read without one).
-func lineVersions(ctx context.Context, tx *sql.Tx, cve, product, line string) ([]CheckID, error) {
-	rows, err := tx.QueryContext(ctx, `SELECT 1, json_extract(detail, '$.check.version'), ifnull(json_extract(detail, '$.check.build'), '') FROM fnd_question
+func lineVersions(ctx context.Context, q querier, cve, product, line string) ([]CheckID, error) {
+	rows, err := q.QueryContext(ctx, `SELECT 1, json_extract(detail, '$.check.version'), ifnull(json_extract(detail, '$.check.build'), '') FROM fnd_question
 		WHERE cve = ?1 AND json_extract(detail, '$.check.product') = ?2 AND json_extract(detail, '$.check.line') = ?3
 		AND json_extract(detail, '$.check.version') IS NOT NULL
 		UNION SELECT 0, matched_version, '' FROM fnd_finding WHERE cve = ?1 AND matched_version IS NOT NULL`, cve, product, line)
@@ -565,7 +565,7 @@ func normQuote(s string) string { return foldSpace(quoteFold.Replace(s)) }
 
 // rehashStatement moves a reading that survived a re-read of the record (key, kept for the versions ids) to the record's new identity.
 // The readings of the same line and page on the old record that a person rejected, or that a rejection covers for a version of the
-// line (coveredBy: ids, and every version a device has on the line, lineVersions), move with it, so every cover between them holds: a
+// line (refusal: ids, and every version a device has on the line, lineVersions), move with it, so every cover between them holds: a
 // re-read that changes nothing the reading says never lifts a person's "no", for any device. Any other reading stays on the record its
 // quote was checked against.
 func rehashStatement(ctx context.Context, tx *sql.Tx, key, record string, ids []CheckID, now time.Time) error {
@@ -589,21 +589,13 @@ func rehashStatement(ctx context.Context, tx *sql.Tx, key, record string, ids []
 	if err != nil {
 		return err
 	}
-	ids = append(slices.Clone(ids), more...)
-	says := make([][]string, len(ids))
-	for i, id := range ids {
-		says[i] = lineSays(sts, cve, id)
-	}
+	says := linesSays(sts, cve, append(slices.Clone(ids), more...))
 	for j := range sts {
 		st := &sts[j]
 		if j == k || st.Product != kept.Product || st.Line != kept.Line || st.URL != kept.URL || st.RecordHash != kept.RecordHash {
 			continue
 		}
-		move := st.RejectedBy != ""
-		for i := 0; i < len(says) && !move; i++ {
-			move = coveredBy(sts, says[i], j) != nil
-		}
-		if !move {
+		if refusal(sts, says, j) == nil {
 			continue
 		}
 		if _, err := tx.ExecContext(ctx, `UPDATE fnd_line_statement SET record_hash = ? WHERE statement_key = ?`, record, st.Key); err != nil {

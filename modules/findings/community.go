@@ -1336,26 +1336,40 @@ func cpeWord(s string) string {
 
 // SharedReadings are the claims the readings of this box's own research after since state, as communityfeed claims, in the order of
 // their mark (asked time, then statement key), with the mark of each (a reading's claims share its mark). A reading is shared only
-// when the customer's research made it (never a reading another box shared, never one a person rejected), its record is the record
-// as it is now and its product has a standard id (productCPE). It gives: one affected range when its quote was checked (tool, digest
-// or live), it is affected or fixed with a stated end, stated for this product (never inferred or unpaired), and its quote is no row
-// of the CVE record (every box reads those) (shareClaim); and, whatever its verdict, the product's claims its research kept
+// when the customer's research made it (never a reading another box shared), no person's "no" stands for it (refusal: their rejection
+// of it, or of another reading of its line that covers it for a version a device has there, so nothing the box itself would not trust
+// for one of its devices leaves it), its record is the record as it is now and its product has a standard id (productCPE). It gives:
+// one affected range when its quote was checked (tool, digest or live), it is affected or fixed with a stated end, stated for this
+// product (never inferred or unpaired), and its quote is no row of the CVE record (every box reads those) (shareClaim); and, whatever
+// its verdict, the product's claims its research kept
 // (productClaims: page facts of every release train). At most limit readings are looked at; a reading whose record cannot be read now
 // ends the look before it, so it is looked at again the next call. last is the mark of the last reading looked at (since when none),
 // so the next call starts after it; a caller that sends only some of the claims starts again at the first reading it did not send whole.
+// A reading held back is looked at all the same: the position moves past it and it is never sent later, also if the "no" no longer
+// stands then (a new research of the line is a new reading).
 func (s *Service) SharedReadings(ctx context.Context, since communityfeed.Mark, limit int) (claims []communityfeed.Claim, marks []communityfeed.Mark,
 	last communityfeed.Mark, err error) {
 	last = since
 	if s.cfg.Checker == nil {
 		return nil, nil, last, nil
 	}
-	sts, err := statementsWhere(ctx, s.rd(ctx), `rejected_by IS NULL AND (asked_at > ?1 OR asked_at = ?1 AND statement_key > ?2)
+	var sts []LineStatement
+	var refused map[string]bool
+	err = s.readTx(ctx, func(ctx context.Context) error { // the readings and what a person said of them, as one state
+		var err error
+		sts, err = statementsWhere(ctx, s.rd(ctx), `(asked_at > ?1 OR asked_at = ?1 AND statement_key > ?2)
 		AND EXISTS (SELECT 1 FROM fnd_line_research r WHERE r.statement_key = fnd_line_statement.statement_key
 			AND ifnull(json_extract(r.detail, '$.mode'), '') <> ?3
 			AND (r.quote_check IN ('tool', 'digest', 'live') AND fnd_line_statement.quote_found = 1
 					AND fnd_line_statement.status IN ('affected', 'fixed') AND fnd_line_statement.basis = ?5
 				OR ifnull(json_array_length(r.detail, '$.claims'), 0) > 0))
 		ORDER BY asked_at, statement_key LIMIT ?4`, formatTS(since.At), since.Key, ModeCommunity, max(1, min(limit, communityfeed.MaxClaims)), BasisStated)
+		if err != nil || len(sts) == 0 {
+			return err
+		}
+		refused, err = refusedOf(ctx, s.rd(ctx), sts)
+		return err
+	})
 	if err != nil || len(sts) == 0 {
 		return nil, nil, last, err
 	}
@@ -1373,6 +1387,9 @@ func (s *Service) SharedReadings(ctx context.Context, since communityfeed.Mark, 
 		}
 		mark := communityfeed.Mark{At: st.AskedAt, Key: st.Key}
 		last = mark
+		if refused[st.Key] {
+			continue // a person said no to it: it never leaves the box
+		}
 		if rec.Modified.IsZero() || rec.Stamp == "" || recordHash(rec.Stamp) != st.RecordHash {
 			continue // a reading of an older record, or a record whose last change is not known: another box could not compare it
 		}
@@ -1384,6 +1401,48 @@ func (s *Service) SharedReadings(ctx context.Context, since communityfeed.Mark, 
 		}
 	}
 	return claims, marks, last, nil
+}
+
+// refusedOf is the keys of the readings sts a person's "no" stands for (refusal) for a version a device has on the reading's line
+// (lineVersions), read as the match reads it for that device.
+func refusedOf(ctx context.Context, q querier, sts []LineStatement) (map[string]bool, error) {
+	var cves []string
+	for _, st := range sts {
+		if !slices.Contains(cves, st.CVE) {
+			cves = append(cves, st.CVE)
+		}
+	}
+	all, err := statementsOf(ctx, q, cves)
+	if err != nil {
+		return nil, err
+	}
+	byCVE := map[string][]LineStatement{} // each CVE's readings, newest first, as coveredBy reads them
+	for _, st := range all {
+		byCVE[st.CVE] = append(byCVE[st.CVE], st)
+	}
+	says := map[string][][]string{} // by CVE, product and line
+	out := map[string]bool{}
+	for _, st := range sts {
+		line := byCVE[st.CVE]
+		i := slices.IndexFunc(line, func(o LineStatement) bool { return o.Key == st.Key })
+		if i < 0 {
+			continue
+		}
+		k := st.CVE + "\x1f" + st.Product + "\x1f" + st.Line
+		sy, ok := says[k]
+		if !ok {
+			ids, err := lineVersions(ctx, q, st.CVE, st.Product, st.Line)
+			if err != nil {
+				return nil, err
+			}
+			sy = linesSays(line, st.CVE, ids)
+			says[k] = sy
+		}
+		if refusal(line, sy, i) != nil {
+			out[st.Key] = true
+		}
+	}
+	return out, nil
 }
 
 func formatTS(t time.Time) string {

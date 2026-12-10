@@ -229,15 +229,13 @@ func (r lineReading) newest() *LineStatement {
 func readingFor(sts []LineStatement, cve string, id CheckID) lineReading {
 	var r lineReading
 	view := make([]*LineStatement, len(sts)) // each reading as the resolution sees it: rejected by a person, or covered by one's rejection
-	says := lineSays(sts, cve, id)
+	says := [][]string{lineSays(sts, cve, id)}
 	for i := range sts {
 		view[i] = &sts[i]
-		if sts[i].RejectedBy == "" {
-			if by := coveredBy(sts, says, i); by != nil {
-				c := sts[i]
-				c.RejectedBy, c.RejectedAt = by.RejectedBy, by.RejectedAt
-				view[i] = &c
-			}
+		if by := refusal(sts, says, i); by != nil && by != &sts[i] {
+			c := sts[i]
+			c.RejectedBy, c.RejectedAt = by.RejectedBy, by.RejectedAt
+			view[i] = &c
 		}
 	}
 	for _, st := range view {
@@ -297,6 +295,31 @@ func lineSays(sts []LineStatement, cve string, id CheckID) []string {
 		if st.CVE == cve && st.Product == id.Product && st.Line == id.Line {
 			out[i] = st.says(id)
 		}
+	}
+	return out
+}
+
+// refusal is the person's "no" that stands for reading sts[i] (nil when none): its own rejection, else a rejection that covers it for
+// one of the versions (coveredBy; says holds, per version, what each reading says for it: lineSays). It is the one rule of what a person
+// rejected: the match reads it for the device's version (readingFor), a record re-read moves every reading it names so each cover holds
+// (rehashStatement), and sharing never sends a reading it names, for any version a device has on the line (SharedReadings).
+func refusal(sts []LineStatement, says [][]string, i int) *LineStatement {
+	if sts[i].RejectedBy != "" {
+		return &sts[i]
+	}
+	for _, s := range says {
+		if by := coveredBy(sts, s, i); by != nil {
+			return by
+		}
+	}
+	return nil
+}
+
+// linesSays is lineSays for each of the versions ids, as refusal reads it.
+func linesSays(sts []LineStatement, cve string, ids []CheckID) [][]string {
+	out := make([][]string, len(ids))
+	for i, id := range ids {
+		out[i] = lineSays(sts, cve, id)
 	}
 	return out
 }

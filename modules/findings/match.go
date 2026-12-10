@@ -66,7 +66,8 @@ type Software struct {
 	// PkgOrigin is who built a packaged row as the device's package manager tells (inventory's pkg_meta origin, core/observe):
 	// PkgOriginDistribution when an archive of the device's own distribution lists the installed version, "vendor" for another party's
 	// build, "" when not known (an older agent, no list holds it). Only the distribution's own build is judged by a rule that reads
-	// what the distribution's data does not list (releasedAfterFix).
+	// what the distribution's data does not list (releasedAfterFix). PkgOriginUpstream marks an agent's reading of the upstream release
+	// the machine runs (runningUpstream).
 	PkgOrigin string `json:",omitempty"`
 	// Banner is what a service says about its build beside the version (nmap's extrainfo, "Ubuntu Linux; protocol 2.0"); "" when
 	// none. Untrusted; only read for the platform it names.
@@ -1721,9 +1722,13 @@ func distroUnread(in swInfo) bool {
 }
 
 // distroBuilt says the row may be a distribution's build, whose fixes NVD's upstream ranges do not see: an agent read it from the
-// package database (Software.Packaged), or it is the Linux kernel (a distribution's kernel keeps its upstream version while it
-// takes the fixes).
+// package database (Software.Packaged), or it is the Linux kernel (Ubuntu's, Debian's and the Red Hat family's kernels keep an older
+// upstream version while they take the fixes). Never a reading of the upstream release the machine runs (runningUpstream: Alpine's and
+// Arch's kernels are upstream stable releases, read from uname -r).
 func distroBuilt(in swInfo) bool {
+	if in.runningUpstream {
+		return false
+	}
 	if in.packaged || slices.Contains(in.ids, linuxKernel) {
 		return true
 	}
@@ -2299,6 +2304,10 @@ type swInfo struct {
 	// upstreamBuild: an agent read the software from the device's deb database, and its version carries none of the distribution's
 	// packaging marks (distroData.upstream): the upstream product, matched like a program.
 	upstreamBuild bool
+	// runningUpstream: an agent's reading (Source agent, not packaged) whose origin is PkgOriginUpstream: the upstream release the machine
+	// runs (the Kernel row of an Alpine or Arch machine). NVD's and the upstream project's statements judge it both ways (distroBuilt is
+	// false, its build is the upstream one); a person's entry or any other row never is one.
+	runningUpstream bool
 	// pkgVer and pkgSrc: the full Debian version and source package of a packaged row, "" otherwise.
 	pkgVer, pkgSrc string
 	// pkgDistro and pkgRel: the distribution whose security data judges a packaged row (nil when the feeds supply none for the OS) and
@@ -2418,6 +2427,7 @@ func newSWInfo(s Software, osName string) swInfo {
 		in.personPkg = strings.TrimSpace(s.PkgVersion)
 	}
 	in.packaged = s.Packaged && s.builtBy() == "agent"
+	in.runningUpstream = s.Source == "agent" && !s.Packaged && s.PkgOrigin == PkgOriginUpstream
 	if in.packaged {
 		in.pkgVer, in.pkgSrc, in.pkgOrigin = s.PkgVersion, s.PkgSource, s.PkgOrigin
 		switch d, upstream := distroBuild(osName, s); {

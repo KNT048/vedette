@@ -211,14 +211,14 @@ func mapPackages(snaps map[string][]row, limit int) (items []observe.Software, d
 	}
 	rpmRows = false
 	kernelPkg, kernelRel := packageKernel(snaps["kernel_info"])
-	// addKernel adds the Kernel row when pkg is the package that is the running kernel, at the release that runs; packaged as the list's
-	// other rows are (apk yes, pacman no), with no package release (packageKernel).
-	addKernel := func(pkg string, packaged bool) bool {
+	// addKernel adds the Kernel row when pkg is the package that is the running kernel, at the release that runs, marked as the
+	// upstream release the machine runs (packageKernel).
+	addKernel := func(pkg string) bool {
 		p, ok := productid.ByID(kernelProductID)
 		if !ok || pkg != kernelPkg {
 			return false
 		}
-		addPackage(p, pkg, kernelRel, packaged, "", "", observe.PkgMeta{})
+		addPackage(p, pkg, kernelRel, false, "", "", observe.PkgMeta{Origin: observe.OriginUpstream})
 		return true
 	}
 	for _, r := range snaps["apk_packages"] {
@@ -226,7 +226,7 @@ func mapPackages(snaps map[string][]row, limit int) (items []observe.Software, d
 			dropped++ // not an Alpine package: never guessed
 			continue
 		}
-		if addKernel(r["name"], true) {
+		if addKernel(r["name"]) {
 			continue
 		}
 		name, origin, upstream := r["name"], cmp.Or(r["origin"], r["name"]), apkNVDVersion(r["version"])
@@ -251,7 +251,7 @@ func mapPackages(snaps map[string][]row, limit int) (items []observe.Software, d
 			dropped++
 			continue
 		}
-		if addKernel(strings.ToLower(name), false) {
+		if addKernel(strings.ToLower(name)) {
 			continue
 		}
 		if p, ok := linuxProduct(name); ok {
@@ -303,9 +303,11 @@ func mapPackages(snaps map[string][]row, limit int) (items []observe.Software, d
 // stays under its own name. Its version is the running kernel's upstream release (kernelUpstreamRE of uname -r: Alpine "6.18.63-0-lts"
 // is 6.18.63, Arch "6.12.0-arch1-1" 6.12.0), never the package's: apk and pacman keep one kernel per flavour, so after an upgrade the
 // package is the new kernel while the machine runs the old one until it restarts, and a Kernel row at the package's release would call
-// a kernel fixed that still runs. The row has no package release: Alpine's secdb lists fixed apk releases of the package, which say
-// nothing of the kernel that runs, so findings has no distribution word on the row and NVD's ranges judge the running release (Alpine's
-// data lists fixed releases only: upstreamJudges). The upgrade also removes the running kernel's modules until the restart, so the
+// a kernel fixed that still runs. Alpine's and Arch's kernels are upstream stable releases with no fixes of the distribution's own under
+// their version (Ubuntu, Debian and the Red Hat family backport fixes under an older base release instead), so the row is the upstream
+// build at its running release: not Packaged, no package release, and its origin observe.OriginUpstream, which findings reads as a build
+// the upstream ranges judge both ways (a finding opens and closes by them) and no distribution's data speaks for (Alpine's secdb lists
+// fixed apk releases of the package, which say nothing of the kernel that runs). The upgrade also removes the running kernel's modules until the restart, so the
 // reporter then names no package: ingest keeps the one it named for the release that still runs (nodeKernel, withKernelPackage). No
 // package named, or one not in the list (a container or LXC guest runs the host's kernel, which no package of its own owns) → no Kernel
 // row: the list is as before.

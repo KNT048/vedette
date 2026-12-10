@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/knt048/vedette/core/observe"
 	"github.com/knt048/vedette/modules/inventory"
 )
 
@@ -107,8 +108,9 @@ func TestReporter_KernelOfAnApkOrPacmanListIsTheRunningRelease(t *testing.T) {
 				switch {
 				case st.kernel == "" && len(kernels) != 0:
 					t.Fatalf("step %d: a Kernel row %+v", i, kernels)
-				case st.kernel != "" && (len(kernels) != 1 || kernels[0].Version != st.kernel || kernels[0].PkgVersion != "" || kernels[0].PkgSource != ""):
-					t.Fatalf("step %d: Kernel rows %+v, want one at %s with no package release", i, kernels, st.kernel)
+				case st.kernel != "" && (len(kernels) != 1 || kernels[0].Version != st.kernel || kernels[0].PkgVersion != "" || kernels[0].PkgSource != "" ||
+					kernels[0].Packaged || kernels[0].PkgOrigin != observe.OriginUpstream):
+					t.Fatalf("step %d: Kernel rows %+v, want one at %s, the upstream release that runs (no package release)", i, kernels, st.kernel)
 				case st.kernel != "" && (products["linux-lts"] && c.platform == "alpine" || products["linux"] && st.kernel == "6.12.0"):
 					t.Fatalf("step %d: the kernel package is listed under its own name too: %v", i, products)
 				}

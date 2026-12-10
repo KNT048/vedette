@@ -4,7 +4,7 @@ import { http, HttpResponse } from 'msw'
 import kev from '@/mocks/fixtures/kev.json'
 import { API, audit, body, CIDR_RE, currentUser, fail, guard, IPV4_RE } from '@/mocks/http'
 import { assetsStore, boxInfo, installStore, isOn, findingsStore } from '@/mocks/stores'
-import { closeNotInstalled, matchAssetToKev, rematchOs, reopenNotInstalled } from '@/mocks/match'
+import { closeNotInstalled, matchAssetToKev, reopenNotInstalled } from '@/mocks/match'
 import { collection, dataMode, daysAgo, newId, nowIso, peek } from '@/mocks/db'
 import { boxAddress, networkStore, spanStatusOf } from '@/mocks/network'
 import type { Asset, AssetKind, ObsSource, Software } from '@/lib/types'
@@ -103,7 +103,14 @@ function containerSensors() {
 const agentsStore = collection<AgentToken[]>('intake_agent_tokens', () => [
   { id: 'tk-osquery', name: 'osquery on SRV-AD and SRV-FILE', kind: 'osquery', last4: 'k3Pq', created_at: daysAgo(12), created_by: 'admin@example.test', last_received: daysAgo(0, 3), hosts: 2, expires_at: new Date(Date.now() + 5 * 864e5).toISOString(), device_id: null },
   { id: 'tk-old-unused', name: 'osquery install (never run)', kind: 'osquery', last4: 'u9Zx', created_at: daysAgo(3), created_by: 'admin@example.test', last_received: null, hosts: 0, expires_at: new Date(Date.now() - 2 * 864e5).toISOString(), device_id: null },
+  // made two hours ago and not run yet: a token no machine enrolled with expires 24 hours after it was made
+  { id: 'tk-web-new', name: 'osquery for the web servers', kind: 'osquery', last4: 'w7Mf', created_at: new Date(Date.now() - 2 * 3_600_000).toISOString(), created_by: 'admin@example.test', last_received: null, hosts: 0, expires_at: new Date(Date.now() + 22 * 3_600_000).toISOString(), device_id: null },
 ], () => [])
+/** The token each machine enrolled with (by device id), when it is not the shared sample token: the box's node → token link. */
+const nodeTokenStore = collection<Record<string, string>>('agent_node_token', () => ({}), () => ({}))
+/** The box counts a token's machines at read time (agent-intake INV-17): its node records. */
+const withHosts = (l: AgentToken[]) => { const nodes = agentNodes(); return l.map((k) => ({ ...k, hosts: nodes.filter((n) => n.token_id === k.id).length })) }
+const tokensNow = () => withHosts(agentsStore.get())
 type StoredWazuh = WazuhConnection & { password: string }
 // The box's CA certificate (mock: a fake value, embedded in the script the way the real one embeds the box's self-signed CA).
 const MOCK_CA = '-----BEGIN CERTIFICATE-----\nMIIBmockVedetteBoxCA0000000000000000000000000000000000000000000000\n(mock certificate: the real box embeds its own CA here)\n-----END CERTIFICATE-----'
@@ -235,13 +242,7 @@ function derive(a: Asset): StoredObs[] {
   // A device a person adds by hand under a name SNMP_READS knows reads back what that device answers over SNMP (dev data).
   const read = manual && !own && a.hostname ? SNMP_READS[a.hostname.toLowerCase()] : undefined
   if (read) for (const [f, v] of Object.entries(read) as [ObsField, string][]) push(f, v, 'snmp', 0.9, daysAgo(0))
-  for (const r of OS_READS[a.id] ?? []) push('os', r.value, r.source, r.confidence, daysAgo(r.days))
   return out
-}
-/** The OS readings of a sample device whose OS in use is a person's: the Junos switch set to FreeBSD by hand, which its SNMP answer
- *  states as JUNOS and a network scan's fingerprint reads as FreeBSD (dev data: the device page's OS conflict and its editor). */
-const OS_READS: Record<string, { value: string; source: ObsSource; confidence: number; days: number }[]> = {
-  'a-sw02': [{ value: 'JUNOS 15.1R7.9', source: 'snmp', confidence: 0.9, days: 0 }, { value: 'FreeBSD 11.X', source: 'nmap', confidence: 0.85, days: 2 }],
 }
 /** What a device of a given hand-entered host name answers over SNMP: `make dev` then shows the notice "Detected host name ...". */
 export const SNMP_READS: Record<string, Partial<Record<ObsField, string>>> = {
@@ -250,8 +251,6 @@ export const SNMP_READS: Record<string, Partial<Record<ObsField, string>>> = {
 
 // INV-47 (modules/inventory/detected.go): a value a person entered wins; a trusted source (agent, SNMP) that reads another one is a difference.
 const keptStore = collection<Record<string, string[]>>('inv_detected_keep', () => ({}))
-/** A keep holds for the pair (the person's value, the value read): the person's value of the field changed, so its keeps go. */
-const forgetKept = (id: string, field: string) => keptStore.update((m) => ({ ...m, [id]: (m[id] ?? []).filter((k) => !k.startsWith(`${field}\u0000`)) }))
 const DETECTED_FIELDS = ['hostname', 'vendor', 'model', 'os', 'kind'] as const
 type DetectedField = (typeof DETECTED_FIELDS)[number]
 const foldText = (v: string) => v.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim()
@@ -269,23 +268,6 @@ function sameValue(field: DetectedField, a: string, b: string, makerOf = ''): bo
   }
   return a.trim().toLowerCase() === b.trim().toLowerCase()
 }
-/** INV-41 (modules/inventory/corrections.go): the OS a person set, with what the sources read without it. A device added by hand
- *  whose OS comes from its declared software row has none: that OS is the row's (Observed.software_id). */
-const sameOs = (a: string, b: string) => { const x = a.trim().toLowerCase(), y = b.trim().toLowerCase(); return x === y || x.startsWith(`${y} `) || y.startsWith(`${x} `) }
-function osCorrectionOf(a: Asset): DeviceDetail['asset']['os_correction'] {
-  const c = readOsCorrection(a)
-  // a conflict the person kept their OS against says nothing until the sources read another value (inv_detected_keep)
-  return c?.disagrees && c.detected && (keptStore.get()[a.id] ?? []).includes(`os\u0000${c.detected.value}`) ? { ...c, disagrees: false } : c
-}
-function readOsCorrection(a: Asset): DeviceDetail['asset']['os_correction'] {
-  if (a.os?.software_id) return undefined
-  const list = obsOf(a).filter((o) => o.field === 'os')
-  const mine = list.filter((o) => o.source === 'manual').sort((x, y) => -compareObs(x, y))[0]
-  if (!mine) return undefined
-  const best = list.filter((o) => o.source !== 'manual' && o.source !== 'declared').sort((x, y) => -compareObs(x, y))[0]
-  const detected = best ? { value: best.value, source: best.source, confidence: best.confidence, seen_at: best.seen_at, ...(osGuess(best) ? { basis: 'guess' as const } : {}) } : null
-  return { value: mine.value, set_at: mine.seen_at, detected, disagrees: !!detected && !sameOs(detected.value, mine.value) }
-}
 const rows0 = (list: { field: string; value: string }[]) => list.find((o) => o.field === 'vendor')?.value ?? ''
 function differsOf(a: Asset): NonNullable<DeviceDetail['detected_differs']> {
   const list = markCurrent(obsOf(a))
@@ -300,16 +282,9 @@ function differsOf(a: Asset): NonNullable<DeviceDetail['detected_differs']> {
   }
   return out
 }
-/** The difference a person acts on: a detected difference, or a person's OS a source contradicts (its own block, osCorrectionOf). */
-function differsFor(a: Asset, field: string, detected: unknown): NonNullable<DeviceDetail['detected_differs']>[number] | undefined {
-  const d = differsOf(a).find((x) => x.field === field && x.detected === detected)
-  if (d || field !== 'os') return d
-  const c = osCorrectionOf(a) // a kept conflict is gone here, as a kept difference is
-  return c?.disagrees && c.detected && c.detected.value === detected ? { field: 'os', entered: c.value, detected: c.detected.value, source: c.detected.source, seen_at: c.detected.seen_at } : undefined
-}
 function detectedChoice(request: Request, a: Asset, field: string, detected: unknown): Response | DetectedField {
   if (!(DETECTED_FIELDS as readonly string[]).includes(field)) return fail(400, 'bad_field', 'The field is one of hostname, vendor, model, os or kind.')
-  if (!differsFor(a, field, detected)) return fail(409, 'detected_changed', 'The detected value is no longer different from yours, or it changed. Reload the page to see what the device reads now.')
+  if (!differsOf(a).some((d) => d.field === field && d.detected === detected)) return fail(409, 'detected_changed', 'The detected value is no longer different from yours, or it changed. Reload the page to see what the device reads now.')
   void request
   return field as DetectedField
 }
@@ -416,11 +391,18 @@ const removedNodes = collection<string[]>('agent_nodes_removed', () => [], () =>
 const removedStore = collection<RemovedDevice[]>('inv_removed', () => [], () => [])
 /** An osquery node is bound to the device: removing it asks whether to stop the agent. */
 const hasAgentNode = (a: Asset) => a.id !== BOX_ID && sourcesOf(a).includes('osquery') && !removedNodes.get().includes(a.id)
+/** The older record of a machine that enrolled again under another token: the box keeps it, replaced, until a person removes it or its
+ *  token goes (agent-intake POST-1: an enroll under a new token does not delete the node of another token). */
+type ReplacedNode = { id: string; asset: string; token_id: string; host: string; os: 'windows' | 'linux'; enrolled_at: string; last_seen: string }
+const replacedNodes = collection<ReplacedNode[]>('agent_nodes_replaced', () => [], () => [])
 function agentNodes(): AgentNode[] {
-  return allAssets().filter(hasAgentNode).map((a) => ({
-    id: `node-${a.id}`, token_id: 'tk-osquery', host: a.hostname ?? a.ip, os: agentOs(a), ...agentStateOf(a),
+  const current: AgentNode[] = allAssets().filter(hasAgentNode).map((a) => ({
+    id: `node-${a.id}`, token_id: nodeTokenStore.get()[a.id] ?? 'tk-osquery', host: a.hostname ?? a.ip, os: agentOs(a), ...agentStateOf(a),
     enrolled_at: a.first_seen, last_seen: a.last_seen, last_result_at: a.last_seen, rhythm_s: RHYTHM_S,
-  })).sort((x, y) => Number(y.state === 'quiet') - Number(x.state === 'quiet') || x.host.localeCompare(y.host))
+  }))
+  const old: AgentNode[] = replacedNodes.get().map((r) => ({ id: r.id, token_id: r.token_id, host: r.host, os: r.os, state: 'replaced', quiet_since: null,
+    enrolled_at: r.enrolled_at, last_seen: r.last_seen, last_result_at: r.last_seen, rhythm_s: RHYTHM_S }))
+  return [...current, ...old].sort((x, y) => Number(y.state === 'quiet') - Number(x.state === 'quiet') || x.host.localeCompare(y.host))
 }
 function agentReport(id: string): AgentReport | null {
   const a = allAssets().find((x) => x.id === id)
@@ -783,7 +765,7 @@ function checkWazuhInput(b: Partial<WazuhInput>, prev: StoredWazuh | null): { st
  * the addresses its pull delivered to (intake_wazuh_agent). A device both report says both. Agent data of the sample fixtures with no
  * mark is osquery's. */
 const agentFeedStore = collection<Record<string, { osquery?: true; wazuh?: true }>>('agent_feed', () => ({}), () => ({}))
-function injectSample(feed: 'osquery' | 'wazuh'): { devices: number; software: number } | { err: string } {
+function injectSample(feed: 'osquery' | 'wazuh'): { devices: number; software: number; ids: string[] } | { err: string } {
   const targets = allAssets().filter((a) => a.id !== BOX_ID && a.approved && (a.kind === 'server' || a.kind === 'pc')).slice(0, 3)
   if (!targets.length) return { err: 'There is no server or computer in the device list to match yet. Add a device first, then send sample data.' }
   let added = 0
@@ -798,7 +780,7 @@ function injectSample(feed: 'osquery' | 'wazuh'): { devices: number; software: n
     added += sw.length
     agentFeedStore.update((m) => ({ ...m, [a.id]: { ...m[a.id], [feed]: true } }))
   }
-  return { devices: targets.length, software: added }
+  return { devices: targets.length, software: added, ids: targets.map((a) => a.id) }
 }
 
 // ---- SNMP per device (S-INV-1; module sensor-active, table prefix sa_) ----
@@ -1043,8 +1025,8 @@ function sourceRowsOf(a: Asset): DeviceSourcesView {
   const rep = isOn('agent-intake') ? agentReport(a.id) : null
   const agentKind = a.id === BOX_ID ? 'box' : rep?.agent ?? 'none'
   const agentSwitch = metaStore.get()[a.id]?.agent_source ?? 'on'
-  const token = a.id === BOX_ID ? null : agentKind === 'osquery' ? agentsStore.get().find((t) => t.id === 'tk-osquery') ?? null
-    : agentsStore.get().filter((t) => t.device_id === a.id && (!t.expires_at || Date.parse(t.expires_at) > Date.now())).at(-1) ?? null
+  const token = a.id === BOX_ID ? null : agentKind === 'osquery' ? tokensNow().find((t) => t.id === (nodeTokenStore.get()[a.id] ?? 'tk-osquery')) ?? null
+    : tokensNow().filter((t) => t.device_id === a.id && (!t.expires_at || Date.parse(t.expires_at) > Date.now())).at(-1) ?? null
   const reads = agentKind === 'osquery' || agentKind === 'wazuh'
   const agent = row({ source: 'agent', switch: isOn('agent-intake') && a.id !== BOX_ID && (reads || agentSwitch === 'off') ? agentSwitch : null, agent: agentKind,
     token: isOn('agent-intake') && currentUser()?.role === 'admin' ? token : null,
@@ -1139,8 +1121,7 @@ export const handlers = [
     // INV-46: the newest manual observation or manual software row; a device added by hand with neither: when it was added
     const manualAt = [...observations.filter((o) => o.source === 'manual').map((o) => o.seen_at), ...a.software.filter((s) => s.source === 'manual' && s.set_at).map((s) => s.set_at!)]
       .reduce<string | null>((m, t) => (!m || t > m ? t : m), null) ?? (a.origin === 'manual' ? a.first_seen : null)
-    const correction = osCorrectionOf(a)
-    return HttpResponse.json({ asset: { ...live(a), ...scanInfo(a), software, ...(correction ? { os_correction: correction } : {}) }, suspicious: !!metaStore.get()[a.id]?.suspicious, findings_count: findingsOf(a.id), risk: deviceRisk(a.id), risk_unavailable: false, observations, manual_at: manualAt, detected_differs: differsOf(a), kinds: KINDS, possible_same: possibleSameAs(a.id), addresses: addressesOf(a), agent: hasAgentNode(a) && isOn('agent-intake'), removal_keeps: removalKeeps(a) } satisfies DeviceDetail)
+    return HttpResponse.json({ asset: { ...live(a), ...scanInfo(a), software }, suspicious: !!metaStore.get()[a.id]?.suspicious, findings_count: findingsOf(a.id), risk: deviceRisk(a.id), risk_unavailable: false, observations, manual_at: manualAt, detected_differs: differsOf(a), kinds: KINDS, possible_same: possibleSameAs(a.id), addresses: addressesOf(a), agent: hasAgentNode(a) && isOn('agent-intake'), removal_keeps: removalKeeps(a) } satisfies DeviceDetail)
   }),
 
   http.get(`${API}/inventory/possible-same`, () => {
@@ -1302,21 +1283,13 @@ export const handlers = [
     if (!a) return notFound(request)
     const b = await body<{ name: string; kind: AssetKind; fragile: boolean; regular_scan: RegularScan; notes: string; os: string }>(request)
     const patch: Partial<Asset> = {}
-    let rematch = false
     if (b.os !== undefined) { // INV-41: a person's OS wins over every source and drives matching; empty clears it
       const os = typeof b.os === 'string' ? b.os.trim() : null
       if (os === null || os.length > 200 || /[<>]/.test(os)) return fail(400, 'bad_os', 'The operating system is at most 200 characters and cannot contain < or >.')
-      const had = obsOf(a).filter((o) => o.field === 'os' && o.source === 'manual').sort((x, y) => -compareObs(x, y))[0]
-      if (os ? had?.value !== os : !!had) { // the same OS again, or a clear with none set, changes nothing and matches nothing
-        // one correction per device: the previous one goes, and with it what the person kept against a reading (the pair changed)
-        obsStore.update((m) => ({ ...m, [a.id]: obsOf(a).filter((o) => !(o.field === 'os' && o.source === 'manual')) }))
-        forgetKept(a.id, 'os')
-        if (os) addObs(a, 'os', os, 'manual', 1)
-        const best = markCurrent(obsOf(a)).find((o) => o.field === 'os' && o.current)
-        patch.os = os ? { value: os, source: 'manual', confidence: 1, seen_at: nowIso() } : best ? { value: best.value, source: best.source, confidence: best.confidence, seen_at: best.seen_at } : null
-        audit(os ? 'inventory.correct_os' : 'inventory.clear_os', nameOf(a, a.kind), os)
-        rematch = true
-      }
+      if (os) addObs(a, 'os', os, 'manual', 1)
+      else obsStore.update((m) => ({ ...m, [a.id]: obsOf(a).filter((o) => !(o.field === 'os' && o.source === 'manual')) }))
+      patch.os = os ? { value: os, source: 'manual', confidence: 1, seen_at: nowIso() } : obsOf({ ...a }).filter((o) => o.field === 'os' && o.source !== 'manual').map((o) => ({ value: o.value, source: o.source, confidence: o.confidence, seen_at: o.seen_at }))[0] ?? null
+      audit(os ? 'inventory.correct_os' : 'inventory.clear_os', nameOf(a, a.kind), os)
     }
     if (b.name !== undefined) { // the name in Vedette, as the backend checks it (trimmed, at most 64 characters, no < or >; empty clears it)
       const n = typeof b.name === 'string' ? b.name.trim() : null
@@ -1336,7 +1309,6 @@ export const handlers = [
       if (!KINDS.includes(b.kind)) return fail(400, 'bad_kind', `Device type must be one of: ${KINDS.join(', ')}.`)
       if (b.kind !== a.kind) {
         addObs(a, 'kind', b.kind, 'manual', 1)
-        forgetKept(a.id, 'kind')
         patch.kind = b.kind
         if (!metaStore.get()[a.id]?.fragile_manual) patch.fragile = policyFragile(b.kind)
         audit('inventory.set_kind', nameOf(a, a.kind), `${a.kind} → ${b.kind}`)
@@ -1354,7 +1326,7 @@ export const handlers = [
       audit('inventory.set_notes', nameOf(a, a.kind))
     }
     assetsStore.update((l) => l.map((x) => (x.id === a.id ? { ...x, ...patch } : x)))
-    if (rematch) { matchAssetToKev(a.id); rematchOs(a.id) }
+    if (b.os !== undefined) matchAssetToKev(a.id)
     return HttpResponse.json({ ok: true })
   }),
 
@@ -1416,13 +1388,11 @@ export const handlers = [
     const detected = (await body<{ detected: string }>(request)).detected
     const field = detectedChoice(request, a, String(params.field), detected)
     if (field instanceof Response) return field
-    const d = differsFor(a, field, detected)!
+    const d = differsOf(a).find((x) => x.field === field)!
     obsStore.update((m) => ({ ...m, [a.id]: obsOf(a).filter((o) => !(o.field === field && o.source === 'manual')) }))
-    forgetKept(a.id, field)
     const read = { value: d.detected, source: d.source, confidence: 0.9, seen_at: d.seen_at }
     assetsStore.update((l) => l.map((x) => (x.id !== a.id ? x : field === 'hostname' ? { ...x, hostname: d.detected } : field === 'kind' ? { ...x, kind: d.detected as AssetKind } : { ...x, [field]: read })))
     audit('inventory.use_detected', nameOf(a, a.kind), `${field}: ${d.entered} → ${d.detected}`)
-    if (field !== 'hostname') rematchOs(a.id) // the OS, model, maker and type feed matching
     return HttpResponse.json({ ok: true })
   }),
 
@@ -1754,7 +1724,7 @@ export const handlers = [
   http.get(`${API}/inventory/agents`, async () => {
     const denied = guard('admin'); if (denied) return denied
     const w = wazuhStore.get()
-    return HttpResponse.json({ install: await installers(), tokens: agentsStore.get(), nodes: agentNodes(), server_url: serverUrl(), wazuh: w ? publicWazuh(w) : null })
+    return HttpResponse.json({ install: await installers(), tokens: tokensNow(), nodes: agentNodes(), server_url: serverUrl(), wazuh: w ? publicWazuh(w) : null })
   }),
 
   // Public (not secret): the script is served by the box; the SHA-256 shown in the UI is computed over exactly this content.
@@ -1765,7 +1735,7 @@ export const handlers = [
   // The install script asks for status with a token in a header (never in the URL). The token allows only this and osquery enrolment.
   http.post(`${API}/intake/osquery/status`, async ({ request }) => {
     const m = /^Bearer (vdt_osquery_[a-z0-9]{32})$/.exec(request.headers.get('authorization') ?? '')
-    const t = m ? agentsStore.get().find((x) => x.last4 === m[1]!.slice(-4)) : undefined
+    const t = m ? tokensNow().find((x) => x.last4 === m[1]!.slice(-4)) : undefined
     if (!t) return fail(403, 'invalid_token', 'This enrollment token is not valid. Create a new one in Vedette.')
     if (expired(t)) return fail(403, 'token_expired', 'This enrollment token has expired. Create a new one in Vedette.')
     // The mock keeps no nodes: a named machine counts as enrolled when the token has any machine (the real box matches the name under the token).
@@ -1823,22 +1793,27 @@ export const handlers = [
     const denied = guard('admin'); if (denied) return denied
     const n = agentNodes().find((x) => x.id === params.id)
     if (!n) return fail(404, 'not_found', 'No such agent.')
-    removedNodes.update((l) => [...l, n.id.replace(/^node-/, '')])
+    if (n.state === 'replaced') replacedNodes.update((l) => l.filter((r) => r.id !== n.id))
+    else removedNodes.update((l) => [...l, n.id.replace(/^node-/, '')])
     audit('inventory.agent_node_remove', n.host)
     return new HttpResponse(null, { status: 204 })
   }),
   http.post(`${API}/inventory/agents/tokens/remove-unused`, () => {
     const denied = guard('admin'); if (denied) return denied
     const fresh = (x: AgentToken) => Date.now() - Date.parse(x.created_at) < 3_600_000
-    const gone = agentsStore.get().filter((x) => x.hosts === 0 && !fresh(x))
-    agentsStore.update((l) => l.filter((x) => x.hosts > 0 || fresh(x)))
-    audit('inventory.agent_tokens_remove_unused', 'unused tokens', `${gone.length} removed`)
-    return HttpResponse.json({ removed: gone.length })
+    const gone = new Set(tokensNow().filter((x) => x.hosts === 0 && !fresh(x)).map((x) => x.id))
+    agentsStore.update((l) => l.filter((x) => !gone.has(x.id)))
+    audit('inventory.agent_tokens_remove_unused', 'unused tokens', `${gone.size} removed`)
+    return HttpResponse.json({ removed: gone.size })
   }),
   http.delete(`${API}/inventory/agents/tokens/:id`, ({ params }) => {
     const denied = guard('admin'); if (denied) return denied
     const t = agentsStore.get().find((x) => x.id === params.id)
     if (!t) return fail(404, 'not_found', 'No such token.')
+    // the foreign key takes the token's machine records with it: each agent is refused on its next call; data received stays
+    const nodes = agentNodes().filter((n) => n.token_id === t.id && n.state !== 'replaced').map((n) => n.id.replace(/^node-/, ''))
+    removedNodes.update((l) => [...l, ...nodes])
+    replacedNodes.update((l) => l.filter((r) => r.token_id !== t.id))
     agentsStore.update((l) => l.filter((x) => x.id !== t.id))
     audit('inventory.agent_token_revoke', t.name)
     return new HttpResponse(null, { status: 204 })
@@ -1876,9 +1851,16 @@ export const handlers = [
     const t = agentsStore.get().find((x) => x.id === params.id)
     if (!t) return fail(404, 'not_found', 'No such token.')
     if (expired(t)) return fail(403, 'token_expired', 'This enrollment token has expired. Create a new one and run the install command again.')
+    const before = new Map(agentNodes().filter((n) => n.state !== 'replaced').map((n) => [n.id.replace(/^node-/, ''), n]))
     const r = injectSample('osquery')
     if ('err' in r) return fail(409, 'no_devices', r.err)
-    agentsStore.update((l) => l.map((x) => (x.id === t.id ? { ...x, last_received: nowIso(), hosts: r.devices } : x)))
+    // the machines enroll with this token as the box sees it: a new record under the token; a machine that had a record under
+    // another token keeps that one as replaced (same token: a repair, the same record)
+    const moved = r.ids.flatMap((id) => { const n = before.get(id); return n && n.token_id !== t.id ? [{ id: `${n.id}-${n.token_id}`, asset: id, token_id: n.token_id, host: n.host, os: n.os, enrolled_at: n.enrolled_at, last_seen: nowIso() }] : [] })
+    replacedNodes.update((l) => [...l.filter((x) => !moved.some((m) => m.id === x.id)), ...moved])
+    nodeTokenStore.update((m) => ({ ...m, ...Object.fromEntries(r.ids.map((id) => [id, t.id])) }))
+    removedNodes.update((l) => l.filter((id) => !r.ids.includes(id)))
+    agentsStore.update((l) => l.map((x) => (x.id === t.id ? { ...x, last_received: nowIso() } : x)))
     audit('inventory.agent_enroll', t.name, `sample data: ${r.devices} devices, ${r.software} software`)
     return HttpResponse.json({ devices: r.devices, software: r.software })
   }),

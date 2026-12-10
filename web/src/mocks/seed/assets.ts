@@ -43,10 +43,6 @@ export function seedAssets(): Asset[] {
     a({ id: 'a-rt02', ip: '192.168.10.2', kind: 'router', hostname: 'RT-BACKUP', mac: '48:a9:8a:10:22:02', vendor: o('MikroTik', 'passive', 0.95), model: o('hAP ax²', 'snmp', 0.85), os: o('RouterOS 7.14', 'snmp', 0.8),
       software: [sw('s-rt02', 'MikroTik router', 'MikroTik', 'RouterOS', '7.14', ['mikrotik|routeros'], 'snmp', 0.8)], services: [svc(8291, 'winbox'), svc(80, 'http', 'nmap', 0.8, 'MikroTik WebFig')] }),
     a({ id: 'a-sw01', ip: '192.168.10.3', kind: 'switch', hostname: 'SW-CORE', mac: 'f8:7b:20:30:33:03', vendor: o('Cisco', 'passive', 0.9), model: o('CBS350-24P', 'snmp', 0.9), os: o('CBS350 firmware 3.4', 'snmp', 0.8), services: [svc(443, 'https')] }),
-    // A Junos switch a person set to "FreeBSD" by hand (a scan's fingerprint reads FreeBSD); its SNMP answer states JUNOS 15.1R7.9:
-    // the device page shows both and the way back (the SNMP and scan readings are its observations, inventory mocks OS_READS)
-    a({ id: 'a-sw02', ip: '192.168.10.7', kind: 'switch', hostname: 'SW-ACCESS', mac: '2c:6b:f5:41:07:07', vendor: o('Juniper Networks', 'passive', 0.95), model: o('EX2300-24P', 'snmp', 0.9), os: o('FreeBSD', 'manual', 1, 6),
-      software: [sw('s-sw02', 'Junos OS', 'Juniper Networks', 'Junos OS', '15.1R7.9', ['juniper|junos'], 'snmp', 0.9)], services: [svc(22, 'ssh', 'nmap', 0.9), svc(443, 'https', 'nmap', 0.8)] }),
     a({ id: 'a-ap01', ip: '192.168.10.4', kind: 'ap', hostname: 'AP-FLOOR1', mac: '74:ac:b9:40:44:04', vendor: o('Ubiquiti', 'passive', 0.9), model: o('U6 Lite', 'passive', 0.7), fragile: true }),
     a({ id: 'a-ap02', ip: '192.168.10.5', kind: 'ap', hostname: 'AP-FLOOR2', mac: '74:ac:b9:40:44:05', vendor: o('Ubiquiti', 'passive', 0.9), model: o('U6 Lite', 'passive', 0.7), fragile: true }),
     a({ id: 'a-srvad', ip: '192.168.10.10', kind: 'server', hostname: 'SRV-AD', mac: '00:15:5d:0a:10:10', vendor: o('Dell', 'passive', 0.8), model: o('PowerEdge T140', 'snmp', 0.8), os: o('Windows Server 2016', 'nmap', 0.75),

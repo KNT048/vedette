@@ -228,6 +228,11 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   the rest only ever says "affected"), and the Windows releases feeds
   stored are known before findings is built (`learnWindowsReleases` in `buildServices`), so no match reads a build with the hand
   table alone. `TestWiringMatchSetEntryIsTheSameForEveryScope`, `TestWiringStoredWindowsReleaseOneDecisionOnEveryPath`.
+  The matcher reads a (software row, entry) pair only when something of the entry can name the row (`speakRows`: an entry CPE of the
+  row's product, Windows for a Windows release row, the distribution data of its source package in any release, a vendor's own rows,
+  a line source, a description statement, Java SE) or CISA's key reaches it: most rows an entry's vendor names are that vendor's other
+  products, and such a pair decides nothing. The package's tests read every skipped pair the full way too and fail if one would have
+  said anything (`main_test.go`); the `matchshadow` build tag does the same on a copy of a real database.
   Because an entry depends on the feeds' state alone, the adapter builds each one once per state (MatchStamp and PullStamp) and puts
   every device's set together from them; what the clock changes (the distributions' state, the reporting window, the line sources'
   freshness) is read again for every set, so a kept entry is never older than the data. `TestWiringKeptMatchSetIsTheCataloguesSet`,

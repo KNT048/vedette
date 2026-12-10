@@ -19719,6 +19719,148 @@ func (s *Server) handleExposureDeleteExposureTreeIDRequest(args [1]string, argsE
 	}
 }
 
+// handleExposureDeleteExposureTreeIDAutoScanRequest handles exposure_delete_exposure_tree_id_auto_scan operation.
+//
+// Remove the automatic scans of a node: its schedule and their checks (runs stay). Audited. The answer
+// is the node (auto_scan.state none).
+//
+// DELETE /exposure/tree/{id}/auto-scan
+func (s *Server) handleExposureDeleteExposureTreeIDAutoScanRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: ExposureDeleteExposureTreeIDAutoScanOperation,
+			ID:   "exposure_delete_exposure_tree_id_auto_scan",
+		}
+	)
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			sctx, ok, err := s.securitySession(ctx, ExposureDeleteExposureTreeIDAutoScanOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "Session",
+					Err:              err,
+				}
+				if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w); encodeErr != nil {
+					defer recordError("Security:Session", err)
+				}
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			err = &ogenerrors.SecurityError{
+				OperationContext: opErrContext,
+				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
+			}
+			if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w); encodeErr != nil {
+				defer recordError("Security", err)
+			}
+			return
+		}
+	}
+	params, err := decodeExposureDeleteExposureTreeIDAutoScanParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response *ExposureDeleteExposureTreeIDAutoScanOK
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    ExposureDeleteExposureTreeIDAutoScanOperation,
+			OperationSummary: "Remove the automatic scans of a node: its schedule and their checks (runs stay). Audited. The answer is the node (auto_scan.state none)",
+			OperationID:      "exposure_delete_exposure_tree_id_auto_scan",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "id",
+					In:   "path",
+				}: params.ID,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = ExposureDeleteExposureTreeIDAutoScanParams
+			Response = *ExposureDeleteExposureTreeIDAutoScanOK
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackExposureDeleteExposureTreeIDAutoScanParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.ExposureDeleteExposureTreeIDAutoScan(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.ExposureDeleteExposureTreeIDAutoScan(ctx, params)
+	}
+	if err != nil {
+		if errRes, ok := errors.Into[*ErrorStatusCode](err); ok {
+			if err := encodeErrorResponse(errRes, w); err != nil {
+				defer recordError("Internal", err)
+			}
+			return
+		}
+		if errors.Is(err, ht.ErrNotImplemented) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+		if err := encodeErrorResponse(s.h.NewError(ctx, err), w); err != nil {
+			defer recordError("Internal", err)
+		}
+		return
+	}
+
+	if err := encodeExposureDeleteExposureTreeIDAutoScanResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleExposureGetExposureGreenboneRequest handles exposure_get_exposure_greenbone operation.
 //
 // The optional deep scan with OpenVAS (Greenbone Community Edition): its state and this box's memory
@@ -22400,6 +22542,167 @@ func (s *Server) handleExposurePutExposureGreenboneRequest(args [0]string, argsE
 	}
 
 	if err := encodeExposurePutExposureGreenboneResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleExposurePutExposureTreeIDAutoScanRequest handles exposure_put_exposure_tree_id_auto_scan operation.
+//
+// Set up or change the automatic scans of a node: when (the shared schedule rule, at most every 6
+// hours, in the scan window by default) and which checks. Saved in one write with an audit row
+// (exposure.auto_scan, before and after). Turning dos, logins or data_change on (or keeping one on
+// without a current confirmation) needs risk_ack_version equal to risk_ack_notice.version (400
+// risk_ack_required) and two-step sign-in (403 twofa_required); the sentence is stored as shown. 400
+// with field for a rule the schedule refuses. The answer is the node with its new auto_scan.
+//
+// PUT /exposure/tree/{id}/auto-scan
+func (s *Server) handleExposurePutExposureTreeIDAutoScanRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: ExposurePutExposureTreeIDAutoScanOperation,
+			ID:   "exposure_put_exposure_tree_id_auto_scan",
+		}
+	)
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			sctx, ok, err := s.securitySession(ctx, ExposurePutExposureTreeIDAutoScanOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "Session",
+					Err:              err,
+				}
+				if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w); encodeErr != nil {
+					defer recordError("Security:Session", err)
+				}
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			err = &ogenerrors.SecurityError{
+				OperationContext: opErrContext,
+				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
+			}
+			if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w); encodeErr != nil {
+				defer recordError("Security", err)
+			}
+			return
+		}
+	}
+	params, err := decodeExposurePutExposureTreeIDAutoScanParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeExposurePutExposureTreeIDAutoScanRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response *ExposurePutExposureTreeIDAutoScanOK
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    ExposurePutExposureTreeIDAutoScanOperation,
+			OperationSummary: "Set up or change the automatic scans of a node: when (the shared schedule rule, at most every 6 hours, in the scan window by default) and which checks. Saved in one write with an audit row (exposure.auto_scan, before and after). Turning dos, logins or data_change on (or keeping one on without a current confirmation) needs risk_ack_version equal to risk_ack_notice.version (400 risk_ack_required) and two-step sign-in (403 twofa_required); the sentence is stored as shown. 400 with field for a rule the schedule refuses. The answer is the node with its new auto_scan",
+			OperationID:      "exposure_put_exposure_tree_id_auto_scan",
+			Body:             request,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "id",
+					In:   "path",
+				}: params.ID,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = *ExposurePutExposureTreeIDAutoScanReq
+			Params   = ExposurePutExposureTreeIDAutoScanParams
+			Response = *ExposurePutExposureTreeIDAutoScanOK
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackExposurePutExposureTreeIDAutoScanParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.ExposurePutExposureTreeIDAutoScan(ctx, request, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.ExposurePutExposureTreeIDAutoScan(ctx, request, params)
+	}
+	if err != nil {
+		if errRes, ok := errors.Into[*ErrorStatusCode](err); ok {
+			if err := encodeErrorResponse(errRes, w); err != nil {
+				defer recordError("Internal", err)
+			}
+			return
+		}
+		if errors.Is(err, ht.ErrNotImplemented) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+		if err := encodeErrorResponse(s.h.NewError(ctx, err), w); err != nil {
+			defer recordError("Internal", err)
+		}
+		return
+	}
+
+	if err := encodeExposurePutExposureTreeIDAutoScanResponse(response, w); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)
@@ -37132,9 +37435,8 @@ func (s *Server) handleInventoryPostInventoryDevicesIDApproveRequest(args [1]str
 
 // handleInventoryPostInventoryDevicesIDDiffersFieldKeepRequest handles inventory_post_inventory_devices_id_differs_field_keep operation.
 //
-// Keep the person's value against the detected one (INV-47), or a person's OS against the reading that
-// contradicts it (OsCorrection.disagrees, INV-41): the notice stays hidden until the sources read
-// another value. Nothing else changes. One audit row. 400 bad_field. 404 not_found. 409
+// Keep the person's value against the detected one (INV-47): the notice stays hidden until the sources
+// read another value. Nothing else changes. One audit row. 400 bad_field. 404 not_found. 409
 // detected_changed.
 //
 // POST /inventory/devices/{id}/differs/{field}/keep
@@ -37229,7 +37531,7 @@ func (s *Server) handleInventoryPostInventoryDevicesIDDiffersFieldKeepRequest(ar
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    InventoryPostInventoryDevicesIDDiffersFieldKeepOperation,
-			OperationSummary: "Keep the person's value against the detected one (INV-47), or a person's OS against the reading that contradicts it (OsCorrection.disagrees, INV-41): the notice stays hidden until the sources read another value. Nothing else changes. One audit row. 400 bad_field. 404 not_found. 409 detected_changed",
+			OperationSummary: "Keep the person's value against the detected one (INV-47): the notice stays hidden until the sources read another value. Nothing else changes. One audit row. 400 bad_field. 404 not_found. 409 detected_changed",
 			OperationID:      "inventory_post_inventory_devices_id_differs_field_keep",
 			Body:             request,
 			RawBody:          rawBody,
@@ -37296,8 +37598,7 @@ func (s *Server) handleInventoryPostInventoryDevicesIDDiffersFieldKeepRequest(ar
 // handleInventoryPostInventoryDevicesIDDiffersFieldUseRequest handles inventory_post_inventory_devices_id_differs_field_use operation.
 //
 // Use the detected value: the person's own value of that field is removed, so the sources' reading is
-// the one shown and used (INV-47); for the OS also the reading that contradicts a person's OS
-// (OsCorrection.disagrees). One audit row with the person. 400 bad_field. 404 not_found. 409
+// the one shown and used (INV-47). One audit row with the person. 400 bad_field. 404 not_found. 409
 // detected_changed.
 //
 // POST /inventory/devices/{id}/differs/{field}/use
@@ -37392,7 +37693,7 @@ func (s *Server) handleInventoryPostInventoryDevicesIDDiffersFieldUseRequest(arg
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    InventoryPostInventoryDevicesIDDiffersFieldUseOperation,
-			OperationSummary: "Use the detected value: the person's own value of that field is removed, so the sources' reading is the one shown and used (INV-47); for the OS also the reading that contradicts a person's OS (OsCorrection.disagrees). One audit row with the person. 400 bad_field. 404 not_found. 409 detected_changed",
+			OperationSummary: "Use the detected value: the person's own value of that field is removed, so the sources' reading is the one shown and used (INV-47). One audit row with the person. 400 bad_field. 404 not_found. 409 detected_changed",
 			OperationID:      "inventory_post_inventory_devices_id_differs_field_use",
 			Body:             request,
 			RawBody:          rawBody,

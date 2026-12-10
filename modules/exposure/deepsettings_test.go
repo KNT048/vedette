@@ -23,12 +23,13 @@ import (
 // engine core feeds. They only narrow: each group off means no engine runs it, and with every setting on the scan's own rules still
 // refuse what they refuse.
 
-// modeAll is the mode of a person's scan of the box's own IP with every group allowed; modeDeepOnly the deep scan with no disruptive group.
+// modeAll is the mode of a person's scan of the box's own IP with every group allowed.
 var (
 	modeAll = ScanMode{Full: true, Disruptive: true, DoS: true, Logins: true, Change: true, WebActive: true, OpenVAS: true}
 	// modeDefault is that mode under the default settings: the denial-of-service checks off.
-	modeDefault  = ScanMode{Full: true, Disruptive: true, Logins: true, Change: true, WebActive: true, OpenVAS: true, Off: GroupDoS}
-	modeDeepOnly = ScanMode{Full: true, WebActive: true, OpenVAS: true}
+	modeDefault = ScanMode{Full: true, Disruptive: true, Logins: true, Change: true, WebActive: true, OpenVAS: true, Off: GroupDoS}
+	// modeSafeOnly is an automatic scan without automatic checks: the safe checks only, every group turned off by its settings
+	modeSafeOnly = ScanMode{Full: true, Off: GroupDoS | GroupLogins | GroupChange | GroupWebActive | GroupOpenVAS}
 )
 
 // deepRow writes a target's settings row as given, bypassing the API (the tests of what the scan does with them).
@@ -212,7 +213,7 @@ func TestDeepSettings_GarbledValuesFailClosed(t *testing.T) {
 	if d.DoS || d.Logins || d.WebActive || d.DataChange || d.OpenVAS || !d.Gentle() || d.Problem != nil {
 		t.Fatalf("garbled toggles read %+v, want every one off and the speed gentle", d)
 	}
-	if m, err := e.svc.ModeNow(e.ctx(), "admin@acme.example", id); err != nil || m.Disruptive || m.WebActive || m.OpenVAS || !m.Full {
+	if m, err := e.svc.ModeNow(e.ctx(), SetManual, id); err != nil || m.Disruptive || m.WebActive || m.OpenVAS || !m.Full {
 		t.Fatalf("mode with garbled toggles: %+v %v", m, err)
 	}
 	for _, lists := range []string{`skip_ports = '[22, "x"]'`, `skip_ports = '[70000]'`, `skip_paths = '["admin"]'`, `skip_paths = '[1]'`, `skip_ports = 'nope'`} {
@@ -308,17 +309,26 @@ type matrixRun struct {
 	steps         map[string]string // step name: status and note
 }
 
-func (m *matrixEnv) scan(user string) matrixRun {
+func (m *matrixEnv) scan() matrixRun {
 	m.t.Helper()
-	m.svc.ports, m.svc.modes, m.web.calls, m.web.urls, m.web.asked, m.tpl.targets, m.tpl.jobs, m.live.asked = nil, nil, nil, nil, nil, nil, nil, nil
+	return m.scanBy(func() ScanResult {
+		r, err := m.env.svc.Scan(m.ctx(), "admin@acme.example", m.id)
+		if err != nil {
+			m.t.Fatal(err)
+		}
+		return r
+	})
+}
+
+// scanBy runs one scan of the matrix's target the way start does and returns what each engine was sent.
+func (m *matrixEnv) scanBy(start func() ScanResult) matrixRun {
+	m.t.Helper()
+	m.svc.ports, m.svc.modes, m.svc.calls, m.web.calls, m.web.urls, m.web.asked, m.tpl.targets, m.tpl.jobs, m.live.asked = nil, nil, nil, nil, nil, nil, nil, nil, nil
 	m.gb.gvm.with(func(g *fakeGVM) { g.taskConfig = "" })
 	m.svc.scripts = nil
 	m.SetRunner(&fakeRunner{content: matrixOpen()})
 	m.advance(ScanEvery)
-	r, err := m.env.svc.Scan(m.ctx(), user, m.id)
-	if err != nil {
-		m.t.Fatal(err)
-	}
+	r := start()
 	out := matrixRun{r: r, nmapDis: m.svc.ports, nmapModes: m.svc.modes, zapPassive: m.web.asked, zapActive: m.web.calls, zapActiveURLs: m.web.urls, nuclei: m.tpl.targets, nucleiJobs: m.tpl.jobs, alive: m.live.asked, steps: map[string]string{}}
 	_, out.gbConfig = m.gb.gvm.cfg("")
 	for _, st := range m.runDetail(m.ctx(), r.RunID).Steps {
@@ -364,7 +374,7 @@ func TestDeepSettings_EachGroupOffNoEngineRunsIt(t *testing.T) {
 			t.Parallel()
 			m := newMatrixEnv(t)
 			m.deepRow(m.id, row.dos, row.logins, row.web, row.change, row.openvas, SpeedNormal, "[]", "[]")
-			got := m.scan("admin@acme.example")
+			got := m.scan()
 			var g want
 			g.nmapDis = len(got.nmapDis) > 0
 			for _, nm := range got.nmapModes { // nmap's disruptive scripts get exactly the groups allowed
@@ -436,7 +446,7 @@ func TestDeepSettings_OpenVASOffForTheTarget(t *testing.T) {
 	t.Parallel()
 	m := newMatrixEnv(t)
 	m.deepRow(m.id, true, true, true, true, false, SpeedNormal, "[]", "[]")
-	got := m.scan("admin@acme.example")
+	got := m.scan()
 	if got.gbConfig != "" || !strings.HasPrefix(got.steps[stepNameOpenVAS], "skipped") || !strings.Contains(got.steps[stepNameOpenVAS], NotBySettings) {
 		t.Fatalf("OpenVAS: config %q, step %q", got.gbConfig, got.steps[stepNameOpenVAS])
 	}
@@ -457,29 +467,29 @@ func TestDeepSettings_GentleSlowsOpenVAS(t *testing.T) {
 		})
 		return body
 	}
-	m.scan("admin@acme.example")
+	m.scan()
 	if b := task(); b == "" || strings.Contains(b, "max_checks") {
 		t.Fatalf("normal speed: %q", b)
 	}
 	m.deepRow(m.id, true, true, true, true, true, SpeedGentle, "[]", "[]")
-	m.scan("admin@acme.example")
+	m.scan()
 	if b := task(); !strings.Contains(b, "<scanner_name>max_checks</scanner_name><value>2</value>") || !strings.Contains(b, "<scanner_name>max_hosts</scanner_name><value>1</value>") {
 		t.Fatalf("gentle: %q", b)
 	}
 }
 
-// With every setting on, the scan's own rules still refuse what they refuse: a scheduled scan, carrier-grade NAT, terms without the
-// disruptive checks, no terms at all, a typed IP, and a domain's address that is not the box's own.
-func TestDeepSettings_EverySettingOnTheHardRulesStillRefuse(t *testing.T) {
+// With every deep-scan setting on, an automatic scan still runs only its own checks (the safe ones and OpenVAS here: no disruptive
+// step, no active web scan), and a person's scan of a domain keeps the run's groups at every public address.
+func TestDeepSettings_EverySettingOnAnAutomaticScanRunsItsOwnChecks(t *testing.T) {
 	t.Parallel()
 	m := newMatrixEnv(t) // every group on (acceptTerms with the disruptive checks)
-	if got := m.scan(SystemUser); len(got.nmapDis) != 0 || len(got.zapActive) != 0 || got.gbConfig != gbDeep.name {
-		t.Fatalf("scheduled: nmap %v, ZAP active %d, OpenVAS %q", got.nmapDis, len(got.zapActive), got.gbConfig)
+	m.autoRow(m.id, false, false, false, false, "")
+	if got := m.scanAuto(); len(got.nmapDis) != 0 || len(got.zapActive) != 0 || got.gbConfig != gbDeep.name {
+		t.Fatalf("automatic: nmap %v, ZAP active %d, OpenVAS %q", got.nmapDis, len(got.zapActive), got.gbConfig)
 	}
-	// the box's own scan never carries a disruptive group; a person's scan of a domain keeps the run's groups at every public address
 	d := newDeepEnv(t)
 	d.acceptTerms(d.dom.ID, true)
-	st := d.svc.scanTarget(d.ctx(), d.loadTarget(d.dom.ID), "admin@acme.example", modeAll)
+	st := d.svc.scanTarget(d.ctx(), d.loadTarget(d.dom.ID), "admin@acme.example", SetManual, modeAll)
 	out, line, err := d.svc.deepGate(d.ctx(), st, netip.MustParseAddr(ipB))
 	if err != nil || line != "" || out.Mode != modeAll {
 		t.Fatalf("a hosting address: %+v %q %v", out.Mode, line, err)
@@ -493,14 +503,14 @@ func TestDeepSettings_EverySettingOnTheHardRulesStillRefuse(t *testing.T) {
 func TestDeepSettings_SkipPortsReachEveryEngine(t *testing.T) {
 	t.Parallel()
 	m := newMatrixEnv(t)
-	before := m.scan("admin@acme.example") // every port, stored open
+	before := m.scan() // every port, stored open
 	if len(before.nmapDis) == 0 || !slices.Contains(before.nmapDis[0], 443) {
 		t.Fatalf("the first scan: %v", before.nmapDis)
 	}
 	issue := m.addIssue(m.id, "zap-443", "high")
 	m.exec(`UPDATE exp_issue SET service_id = (SELECT id FROM exp_service WHERE port = 443), engine = 'zap', key = '40012@https://8.8.8.8:443' WHERE id = ?`, issue)
 	m.deepRow(m.id, true, true, true, true, true, SpeedNormal, "[443]", "[]")
-	got := m.scan("admin@acme.example") // the runner and nmap's sweep still report 443: core leaves it out
+	got := m.scan() // the runner and nmap's sweep still report 443: core leaves it out
 	for _, j := range got.nucleiJobs {
 		if j.Port == 443 {
 			t.Errorf("nuclei got a job on 443: %+v", j)
@@ -548,7 +558,7 @@ func TestDeepSettings_WebPathsNeedAZAPThatKeepsThemOut(t *testing.T) {
 	t.Parallel()
 	m := newMatrixEnv(t)
 	m.deepRow(m.id, true, true, true, true, true, SpeedNormal, "[]", `["/admin"]`)
-	got := m.scan("admin@acme.example")
+	got := m.scan()
 	if len(got.zapPassive) != 0 || len(got.zapActive) != 0 {
 		t.Fatalf("ZAP ran with paths to skip it cannot keep out: passive %v, active %d", got.zapPassive, len(got.zapActive))
 	}
@@ -556,7 +566,7 @@ func TestDeepSettings_WebPathsNeedAZAPThatKeepsThemOut(t *testing.T) {
 		t.Fatalf("lines %q, active step %q", notChecked(got.r), got.steps[stepNameZAPAct])
 	}
 	m.env.svc.cfg.Web = pathWeb{m.web}
-	got = m.scan("admin@acme.example")
+	got = m.scan()
 	if len(got.zapPassive) == 0 || len(got.zapActive) == 0 || !slices.Equal(got.zapActive[0].SkipPaths, []string{"/admin"}) {
 		t.Fatalf("with a scanner that keeps paths out: passive %v, active %+v", got.zapPassive, got.zapActive)
 	}
@@ -575,7 +585,7 @@ func TestDeepSettings_ADomainOnTheBoxIPTakesBothTargetsSettings(t *testing.T) {
 	d.acceptTerms(d.dom.ID, true)
 	box := d.loadTarget(d.idOfIP(ipA))
 	d.deepRow(box.ID, false, true, false, true, true, SpeedGentle, "[8443]", `["/admin"]`)
-	st := d.svc.scanTarget(d.ctx(), d.loadTarget(d.dom.ID), "admin@acme.example", modeAll)
+	st := d.svc.scanTarget(d.ctx(), d.loadTarget(d.dom.ID), "admin@acme.example", SetManual, modeAll)
 	out, line, err := d.svc.deepGate(d.ctx(), st, netip.MustParseAddr(ipA))
 	if err != nil || line != "" {
 		t.Fatalf("the box's address: %q %v", line, err)
@@ -615,11 +625,11 @@ func TestDeepSettings_TheDefaultsLeaveOutTheDenialOfServiceChecks(t *testing.T) 
 	t.Parallel()
 	m := newMatrixEnv(t)
 	m.exec(`DELETE FROM exp_deep_setting WHERE target_id = ?`, m.id)
-	mode, err := m.env.svc.ModeNow(m.ctx(), "admin@acme.example", m.id)
+	mode, err := m.env.svc.ModeNow(m.ctx(), SetManual, m.id)
 	if err != nil || mode.DoS || !mode.Logins || !mode.Change || !mode.Disruptive || mode.Off != GroupDoS {
 		t.Fatalf("the defaults: %+v %v", mode, err)
 	}
-	got := m.scan("admin@acme.example")
+	got := m.scan()
 	if !strings.Contains(got.steps[stepNameCheck], "This target's settings: turned off: denial-of-service checks.") {
 		t.Fatalf("the check step: %q", got.steps[stepNameCheck])
 	}
@@ -783,7 +793,7 @@ func TestDeepSettings_AGroupTurnedOnMidRunNeverWidensIt(t *testing.T) {
 	m := newMatrixEnv(t)
 	m.deepRow(m.id, false, true, true, true, true, SpeedNormal, "[]", "[]")
 	m.web.hook = func() { m.deepRow(m.id, true, true, true, true, true, SpeedNormal, "[]", "[]") }
-	got := m.scan("admin@acme.example")
+	got := m.scan()
 	if len(got.zapActive) < 2 || !m.loadTarget(m.id).Deep.DoS {
 		t.Fatalf("ZAP active pages: %d; settings now %+v", len(got.zapActive), m.loadTarget(m.id).Deep)
 	}

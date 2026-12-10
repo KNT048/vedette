@@ -6,8 +6,11 @@ import { DIACRITICS, finishClean, sampleStart, setEgress } from './clean'
 // QA module exposure (S-EXP-1): one list of targets (domains and public IPs; a name under a domain sits under it). A domain is
 // proven by a DNS TXT record; this box's own public IPs are found by the box and proven by its going out through them.
 // An administrator's first Scan now (two-step sign-in on) records the confirmation; no tick box, no consent documents.
-/** A target's Delete is in its page's More menu (with Turn off / Turn on and Deep scan settings). */
-const openDelete = async (page: Page) => { await page.getByRole('button', { name: 'More actions' }).click(); await page.getByRole('menuitem', { name: 'Delete' }).click() }
+/** A target's Remove is in the danger zone at the end of its Ownership tab (with Turn off scanning). */
+const openDelete = async (page: Page) => {
+  await page.getByRole('tab', { name: /^Ownership/ }).click()
+  await page.getByRole('region', { name: 'Danger zone' }).getByRole('button', { name: 'Remove target' }).click()
+}
 const api = (page: Page, method: string, path: string, body?: unknown) =>
   page.evaluate(async ([m, p, b]) => {
     const r = await fetch(`/api/v1${p as string}`, { method: m as string, headers: { 'Content-Type': 'application/json' }, body: b ? JSON.stringify(b) : undefined })
@@ -100,8 +103,8 @@ test('clean install: no sample targets, the box finds its two IPs by itself; a d
   await expect(page.locator('header:has(h1)').first()).toContainText('Verified')
   await expect(page.getByText(/^Cannot scan yet: shop-test\.example has no ownership proof/)).toHaveCount(0) // proven: nothing in the way but the first confirmation
 
-  // Proven but not confirmed, administrator without two-step sign-in: no scan, in the button (with the way to turn it on) and in the API.
-  const confirm = page.getByRole('dialog', { name: 'Confirm and scan shop-test.example' })
+  // Proven but not confirmed, administrator without two-step sign-in: no scan, in the Scan drawer (with the way to turn it on) and in the API.
+  const confirm = page.getByRole('dialog', { name: 'Scan shop-test.example' })
   await scan.click()
   await confirm.getByRole('button', { name: 'Confirm and scan', exact: true }).click()
   await expect(page.getByRole('alert').filter({ hasText: 'Turn on two-step sign-in' })).toBeVisible()
@@ -110,7 +113,7 @@ test('clean install: no sample targets, the box finds its two IPs by itself; a d
   expect(blocked.status).toBe(403)
   expect(blocked.body.error.code).toBe('twofa_required')
 
-  // With two-step sign-in on, the first Scan now shows the sentence in a dialog before it records it; there is no tick box for it.
+  // With two-step sign-in on, the first Scan now shows the sentence in the Scan drawer before it records it; there is no tick box for it.
   await turnOnTwoStep(page, 'a-very-long-password-123')
   await page.reload()
   await scan.click()
@@ -314,7 +317,7 @@ test('clean install: Detect now refuses private and CGNAT results; a public IP g
   await turnOnTwoStep(page, 'a-very-long-password-123')
   await page.reload()
   await page.getByRole('button', { name: 'Deep scan now', exact: true }).click()
-  await page.getByRole('dialog', { name: 'Confirm and scan 198.51.100.7' }).getByRole('button', { name: 'Confirm and scan', exact: true }).click()
+  await page.getByRole('dialog', { name: 'Scan 198.51.100.7' }).getByRole('button', { name: 'Confirm and scan', exact: true }).click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await page.getByRole('tab', { name: /^Ownership/ }).click()
   await expect(page.getByText(/Confirmed by admin@testco\.example on .*, by pressing Scan now\./)).toBeVisible()
@@ -365,7 +368,7 @@ test('sample: a domain without its TXT record and a typed IP without proof canno
   const scan = page.getByRole('button', { name: /^(Deep scan|Scan) now$/ })
   await expect(scan).toBeEnabled()
   await scan.click()
-  await page.getByRole('dialog', { name: 'Deep scan git.example.com' }).getByRole('button', { name: 'Start deep scan' }).click() // a deep scan asks once, with the one warning
+  await page.getByRole('dialog', { name: 'Scan git.example.com' }).getByRole('button', { name: 'Start scan' }).click() // the Scan drawer: the one warning and the checks
   await page.getByRole('tab', { name: /^Scan(s|ning)$/ }).click() // the tab reads Scanning while a run goes on
   await expect(page.getByRole('tabpanel', { name: /^Scan(s|ning)$/ }).getByText(/Running|Queued/).first()).toBeVisible()
   expect((await api(page, 'POST', '/exposure/tree/xt-12/scan')).body.error.code).toBe('busy') // one run of a target at a time
@@ -384,10 +387,11 @@ test('viewer: results are visible, every action is locked with a visible reason'
   await page.goto('/exposure/xt-14')
   await expect(tableOrList(page, 'Issues of 198.51.100.2')).toBeVisible()
   await expect(page.getByRole('button', { name: /^(Deep scan|Scan) now$/ })).toBeDisabled()
-  await page.getByRole('button', { name: 'More actions' }).click() // Edit and Delete sit in the page's More actions menu
-  await expect(page.getByRole('menuitem', { name: 'Delete' })).toBeDisabled()
-  await expect(page.getByRole('menuitem', { name: 'Stop scanning this target' })).toBeDisabled() // an IP has no Edit: turning it off is its one change
-  await page.keyboard.press('Escape')
+  await expect(page.getByRole('button', { name: 'More actions' })).toHaveCount(0) // no menu: the danger zone is for administrators only
+  await page.getByRole('tab', { name: /^Ownership/ }).click()
+  await expect(page.getByRole('region', { name: 'Danger zone' })).toHaveCount(0)
+  await page.getByRole('tab', { name: 'Scans' }).click()
+  await expect(page.getByRole('region', { name: /^Automatic scans/ }).getByRole('button', { name: /^(Edit|Set up automatic scans)/ })).toBeDisabled()
   await expect(page.getByText(/You have view-only access|Requires (Operator|Admin) role/).first()).toBeVisible()
   await page.goto('/exposure')
   await expect(page.getByRole('button', { name: 'Add target' }).first()).toBeDisabled()

@@ -370,63 +370,6 @@
       "passive": "announced by the device"
     }
   },
-  "identity": {
-    "edit": "Edit",
-    "editOs": "Edit OS or firmware",
-    "editKind": "Edit device type",
-    "save": "Save",
-    "saved": "Saved.",
-    "seen": "seen {{when}}",
-    "setByHand": "Set by hand on {{date}}",
-    "conflict": "You set {{mine}}; {{theirs}}.",
-    "states": {
-      "snmp": "the device states {{value}} over SNMP",
-      "agent": "its agent reads {{value}}",
-      "stated": "the device announces {{value}} over LLDP",
-      "stated_web": "the device's own web page states {{value}}",
-      "stated_sip": "the device's SIP answer states {{value}}",
-      "guess": "a network scan guesses {{value}}",
-      "nmap": "a network scan reads {{value}}",
-      "scan": "a safe check reads {{value}}",
-      "passive": "listening on the network suggests {{value}}",
-      "other": "the sources read {{value}}"
-    },
-    "result": {
-      "checking": "Checking what this changes…",
-      "none": "No finding changed.",
-      "closed_one": "{{count}} finding closed",
-      "closed_other": "{{count}} findings closed",
-      "opened_one": "{{count}} finding opened",
-      "opened_other": "{{count}} findings opened",
-      "openedToo_one": "{{count}} opened",
-      "openedToo_other": "{{count}} opened",
-      "late": "Vedette has not shown what this changed for the findings yet.",
-      "see": "See findings"
-    },
-    "os": {
-      "title": "OS or firmware",
-      "description": "Pick what a source reads, or type what the device runs.",
-      "legend": "Use",
-      "detected": "What Vedette detects",
-      "detectedNone": "No source reads one yet",
-      "other": "Another system",
-      "otherLabel": "System",
-      "otherHint": "As the vendor names it, e.g. Junos OS 21.4R3",
-      "otherEmpty": "Type the system the device runs.",
-      "otherBad": "At most 200 characters, without < or >.",
-      "everywhere": "Used on every page and to match vulnerabilities until you go back to what Vedette detects."
-    },
-    "kind": {
-      "title": "Device type",
-      "description": "Pick what a source reads, or another type.",
-      "legend": "Use",
-      "detected": "What Vedette detects",
-      "other": "Another type",
-      "otherLabel": "Type",
-      "stays": "A type you pick stays until you pick another one.",
-      "choose": "Choose a type"
-    }
-  },
   "detail": {
     "back": "Device list",
     "title": "{{name}}: {{kind}}, last seen {{when}}",
@@ -876,6 +819,7 @@
         "system": "System",
         "state": "State",
         "heard": "Last heard",
+        "token": "Agent token",
         "todo": "What to do"
       },
       "system": {
@@ -885,11 +829,17 @@
       "heard": "Last heard {{when}}",
       "quietSince": "Quiet since {{when}}",
       "none": "No machine has enrolled yet.",
-      "remove": "Remove",
       "removeLabel": "Remove the record of {{host}}",
       "removed": "{{host}} was removed from the list. If its agent still runs, it enrols again by itself.",
       "replacedNote": "A newer agent of this machine reports. Remove this old record.",
-      "neverNote": "It calls Vedette but has delivered nothing yet."
+      "neverNote": "It calls Vedette but has delivered nothing yet.",
+      "showSetup": "Show setup for {{host}}",
+      "removeToken": "Remove the agent token of {{host}}",
+      "removeRecord": "Remove record",
+      "goneNote": "Machine gone? Other machines use its token, so remove only this record.",
+      "tokenLine": "Token {{name}} ••••{{last4}}",
+      "goneNoteExpired": "Machine gone? Other machines use its token, so remove only this record. The token has expired: a removed machine does not come back by itself, it needs a new agent token and its install command.",
+      "removedExpired": "{{host}} was removed from the list. Its token has expired, so its agent cannot enroll again by itself: to bring it back, create a new agent token and run its install command there."
     },
     "onDevice": {
       "title": "Install osquery on {{name}}",
@@ -938,7 +888,6 @@
     "osquery": {
       "introInfo": "Each machine reports its operating system and installed packages (and Windows hotfixes). osquery changes nothing on the machine."
     },
-    "caption": "Enrollment tokens",
     "create": "Create agent token",
     "col": {
       "name": "Name",
@@ -946,15 +895,13 @@
       "madeAt": "Made",
       "token": "Token",
       "expires": "Expires",
-      "received": "Last data received",
-      "hosts": "Machines enrolled",
       "actions": "Actions"
     },
     "tokenMask": "••••{{last4}}",
     "never": "No data received",
     "noExpiry": "Never",
     "expired": "Expired",
-    "empty": "No enrollment tokens yet",
+    "empty": "No agent tokens yet",
     "emptyBody": "Use \"Create agent token\", then run the one command it shows on each server.",
     "page": {
       "downloadTitle": "Download osquery {{version}}",
@@ -963,31 +910,22 @@
       "checkHint": "Before you install, check the file: sha256sum <file> on Linux or Get-FileHash <file> in PowerShell must print the SHA-256 in the table. The package alone reports nothing to Vedette: the agent also needs an enrollment token.",
       "none": "This box has no copy of the osquery packages.",
       "noneInfo": "There is nothing to download here, and the install command stops at the package download. Update Vedette to the release, which ships them.",
-      "tokenTitle": "Enrollment tokens",
-      "tokenBody": "The dialog shows the one command that installs and enrolls osquery.",
-      "tokenBodyInfo": "It also shows the manual steps for a package you installed yourself."
+      "tokenBody": "Create agent token shows the one command that installs and enrolls osquery, and the manual steps for a package you install yourself."
     },
     "config": "Show setup",
     "showConfig": "Show setup for {{name}}",
     "configTitle": "Set up {{name}}",
     "configBody": "Replace <TOKEN> with the token you saved when you created it.",
-    "configBodyInfo": "If you lost it, revoke it and create a new one.",
+    "configBodyInfo": "Vedette keeps only its last 4 characters. If you lost it, create a new agent token for the next machine: the machines already enrolled keep reporting.",
     "sample": "Send sample data",
     "sampleFor": "Send sample data for {{name}}",
     "sampleHint": "Preview build only: there is no backend yet, so this pretends the machines reported in.",
     "sampled": "Sample data received: {{devices}} devices updated, {{software}} software entries added from the agent.",
-    "revokeBtn": "Revoke",
-    "revoke": "Revoke token {{name}}",
-    "revokeTitle": "Revoke token {{name}}?",
-    "revokeBody": "Agents using this token are rejected immediately. Data already received is kept.",
-    "revokeConfirm": "Revoke",
-    "revoking": "Revoking…",
-    "revoked": "Revoked token {{name}}.",
     "createTitle": "Create an agent token",
     "name": "Token name",
     "nameHint": "To remember which machines use it, for example \"osquery on SRV-AD\".",
     "expiry": "Token lifetime",
-    "expiryHint": "After this the token stops working. You can revoke it earlier.",
+    "expiryHint": "After this the token stops enrolling machines. You can remove it earlier.",
     "expiryOption": {
       "1": "1 day",
       "7": "7 days (recommended)",
@@ -1046,7 +984,7 @@
       "readFirstBody": "Read it before you run it. Running it again upgrades or repairs the installation.",
       "uninstall": "Remove osquery later",
       "security": "The token only enrolls osquery and reads nothing from Vedette.",
-      "securityInfo": "It is shown once, expires (7 days by default) and can be revoked. It is sent as an argument and in a header, never in a web address. Every install and enrollment is recorded in the audit log.",
+      "securityInfo": "It is shown once, expires (7 days by default) and can be removed. It is sent as an argument and in a header, never in a web address. Every install and enrollment is recorded in the audit log.",
       "advanced": "Download and install manually",
       "advancedBody": "The same result step by step, for locked-down servers or your own packaging.",
       "advancedBodyInfo": "The package comes from this box and is installed only when its SHA-256 matches the table above. For a file you copied over (USB stick), leave out the download line: on Linux run the first and last lines in the folder that holds the file; on Windows set $f to the file's path, then run the last line.",
@@ -1156,10 +1094,42 @@
     "unused": {
       "line_one": "An install command made {{when}} has no machine yet.",
       "line_other": "{{count}} install commands made since {{when}} have no machine yet.",
-      "revoke_one": "Revoke it",
-      "revoke_other": "Revoke them",
-      "revoked_one": "Unused install command revoked",
-      "revoked_other": "{{count}} unused install commands revoked"
+      "remove_one": "Remove it",
+      "remove_other": "Remove them",
+      "removed_one": "Unused install command removed",
+      "removed_other": "{{count}} unused install commands removed"
+    },
+    "setupExpired": "This token has expired: its install command no longer enrolls a machine.",
+    "setupExpiredInfo": "The machines already enrolled with it keep reporting. For another machine, create a new agent token. The uninstall command below works without a valid token.",
+    "waiting": {
+      "title": "Waiting for a machine",
+      "info": "Agent tokens no machine is enrolled with now. Once a machine enrolls with a token, the token moves to that machine's row in the list below. A token no machine has ever used expires 24 hours after it was made.",
+      "caption": "Agent tokens no machine has used yet",
+      "none": "No agent token is waiting for a machine: each one is listed with its machines below.",
+      "made": "Made by {{by}}, {{when}}"
+    },
+    "remove": {
+      "button": "Remove",
+      "label": "Remove agent token {{name}}",
+      "title": "Remove agent token {{name}}?",
+      "unused": "No machine uses it. Its install command stops working.",
+      "used_one": "{{count}} machine uses it: {{names}}.",
+      "used_other": "{{count}} machines use it: {{names}}.",
+      "namesMore_one": "{{names}} and {{count}} more",
+      "namesMore_other": "{{names}} and {{count}} more",
+      "refused_one": "Its agent is refused from its next call, so it stops reporting. Its install command stops working too.",
+      "refused_other": "Their agents are refused from their next call, so they stop reporting. The install command stops working too.",
+      "kept": "The devices and the software their agents already sent stay in Vedette.",
+      "stillInstalled_one": "osquery stays installed on the machine. To uninstall it, open Show setup and run the uninstall command before you remove the token.",
+      "stillInstalled_other": "osquery stays installed on the machines. To uninstall it, open Show setup and run the uninstall command on each before you remove the token.",
+      "confirm": "Remove token",
+      "done": "Agent token {{name}} removed.",
+      "doneWithMachines_one": "Agent token {{name}} removed, with its machine record.",
+      "doneWithMachines_other": "Agent token {{name}} removed, with its {{count}} machine records.",
+      "rows_one": "Its row leaves this list. To bring the machine back, create a new agent token and run its install command there.",
+      "rows_other": "Their rows leave this list. To bring a machine back, create a new agent token and run its install command there.",
+      "oldOnly_one": "No machine uses it now, only the old record of {{names}}, which leaves this list. Its install command stops working.",
+      "oldOnly_other": "No machine uses it now, only the old records of {{names}}, which leave this list. Its install command stops working."
     }
   },
   "box": {

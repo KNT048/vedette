@@ -17,7 +17,7 @@ import (
 )
 
 // nmap's disruptive scripts (password guessing, denial of service and the login and crash checks) are the last step of a deep scan
-// whose run allows the disruptive checks (runMode: a person's scan; scheduled scans never run them). They used to run inside the deep scan's first nmap run, before every other engine: a firewall that bans the box, or that the
+// whose run allows the disruptive checks (runMode: the settings of the run's set; an automatic scan only with a confirmed group). They used to run inside the deep scan's first nmap run, before every other engine: a firewall that bans the box, or that the
 // brute-force load overwhelms, then made the templates, ZAP and OpenVAS talk to nothing. Now the first nmap run is the sweep of every
 // port with service identification and the safe scripts, and the disruptive scripts run after OpenVAS, on the open ports the scan
 // found, so such a ban costs only this step.
@@ -42,8 +42,7 @@ const keyScriptDisruptive = "nse-disruptive:"
 
 // The notes of the step.
 const (
-	notDisruptiveScheduled  = "Scheduled scans never run the disruptive checks; they run when a person presses Scan now."
-	notDisruptiveOff        = "The disruptive checks are not part of this scan: they run only in a scan a person starts."
+	notDisruptiveOff        = "The disruptive checks are not part of this scan."
 	notDisruptiveNoScanner  = "nmap's disruptive scripts are not set up on this box."
 	notDisruptiveNoAddress  = "No address of this scan got the deep scan with the disruptive checks allowed, so nmap's disruptive scripts did not run."
 	notDisruptiveNoPorts    = "No open port was found for nmap's disruptive scripts to check."
@@ -64,8 +63,8 @@ func (s *Service) disruptiveStep(ctx context.Context, x *corerun.Exec, ex *scanE
 	}
 	ds, _ := s.cfg.Services.(DisruptiveScanner)
 	switch {
-	case user == SystemUser:
-		rs.skip(ctx, stepKeyDisruptive, notDisruptiveScheduled)
+	case !mode.Disruptive && ex.unconfirmed&ackGroups != 0: // turned on for automatic scans and not confirmed
+		rs.skip(ctx, stepKeyDisruptive, notUnconfirmed)
 		return
 	case !mode.Disruptive && mode.Off&(GroupDoS|GroupLogins|GroupChange) == 0:
 		rs.skip(ctx, stepKeyDisruptive, notDisruptiveOff)
@@ -88,9 +87,9 @@ func (s *Service) disruptiveStep(ctx context.Context, x *corerun.Exec, ex *scanE
 		if err != nil {
 			return
 		}
-		addrs = append(addrs, addr{s.scanTarget(ctx, t, user, mode), ip})
+		addrs = append(addrs, addr{s.scanTarget(ctx, t, user, ex.set, mode), ip})
 	} else {
-		st := s.scanTarget(ctx, t, user, mode)
+		st := s.scanTarget(ctx, t, user, ex.set, mode)
 		for _, a := range deep {
 			if src := s.observerOf(ctx).reusedOf(a.ip.String()); src != nil { // INV-47: nothing is sent again
 				if src.disruptive {

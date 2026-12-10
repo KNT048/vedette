@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"fmt"
 	"maps"
+	"reflect"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -247,7 +248,7 @@ func ParseCPEs(vulns []Vuln) {
 	for i := range vulns {
 		parse(vulns[i].Affected)
 		parse(vulns[i].VendorLists)
-		vulns[i].oracle, vulns[i].oracleRows = oracleScan(vulns[i].Affected), vulns[i].Affected
+		vulns[i].oracle, vulns[i].oracleRows, vulns[i].rowsVendors = oracleScan(vulns[i].Affected), vulns[i].Affected, affectedVendors(vulns[i].Affected)
 	}
 }
 
@@ -265,6 +266,8 @@ type Vuln struct {
 	// oracle: oracleNamed of oracleRows, read once by ParseCPEs; an entry whose Affected is no longer those rows reads them again
 	oracle     bool
 	oracleRows []Affected
+	// rowsVendors: the normalised vendors of oracleRows' CPEs (cpeVendor), read once by ParseCPEs with oracle
+	rowsVendors []string
 	// Stamp changes whenever the CVE's record may say something new (feeds RecordStamps): a check of its advisories is keyed on it.
 	Stamp      string
 	Vendor     string // KEV vendorProject
@@ -875,6 +878,10 @@ type devMatch struct {
 	own []*ownRow
 	// relatedRow: per row, it reached a pair the coverage relates (pairStates sets it); nil until counted.
 	relatedRow []bool
+	// speak: the rows by the names speakRows reads, built on first use; speakAt[i] == speakGen marks the rows of the entry being read.
+	speak    *speakIndex
+	speakAt  []uint32
+	speakGen uint32
 	// report: the pass's report of the closing gate is on (Service.ShadowGate): each finding the match closes as gone records the
 	// gate's answer too. Its rows record what the gate reads from every closing step whatever it says (shadowGate).
 	report bool
@@ -980,132 +987,161 @@ func newDevMatch(a Asset, vulns []Vuln, now time.Time) *devMatch {
 		reads: make([]*entryRead, len(vulns)), own: own}
 }
 
-// read is entry vi's reading of the device's rows, computed once.
+// read is entry vi's reading of the device's rows, computed once. A row whose pair with the entry cannot say anything (speakRows) is not
+// read: most rows an entry's vendor names are other products of that vendor.
 func (d *devMatch) read(vi int) *entryRead {
 	if e := d.reads[vi]; e != nil {
 		return e
 	}
-	a, sws, infos, named, now := d.a, d.sws, d.infos, d.named, d.now
 	v := d.vulns[vi]
+	r := rowReader{d: d, vi: vi, v: v, ek: keyOf(v)}
 	e := &entryRead{bestRow: -1}
-	ek := keyOf(v)
-	var key []identity // keyIDs(v), read once for the rows CISA's key reaches
-	haveKey := false
-	keep := func(m Match) *Match { return &m } // only a kept match leaves the loop: the loop's own stays on the stack
 	rows := d.allRows
 	if v.Vendor == "" && v.Product == "" { // a catalogue CVE on no list: only a row its NVD list may name can be reached
 		rows = d.namedRows[vi]
 	}
-	var asks []Unchecked // askRow's rows, kept below only on a line no other row of it has a word on
+	var asks []Unchecked    // askRow's rows, kept below only on a line no other row of it has a word on
+	every := d.speakRows(v) // false: only the rows speakRows marked (and keyed ones) can say anything about v
 	for _, i := range rows {
-		s := sws[i]
-		keyed := keyedBy(d.keys[i], ek)
-		if keyed && !haveKey {
-			key, haveKey = keyIDs(v), true
-		}
-		info, nm := infos[i], named[i][vi]
-		m, out := matchOne(a, s, info, v, keyed, key, nm, now)
-		if p := s.AIProduct; p != nil && p.Confirmed != nil && out == outMatch { // the finding says what its product rests on
-			m.Evidence.Identity = p.note()
-			m.Evidence.Summary = strings.TrimSpace(m.Evidence.Summary + " No catalogue names this package. " + oneLine(p.Basis, 300) +
-				" A person confirmed that this software is " + clean(cmpNonEmpty(p.Title, p.Product)) + ".")
-		}
-		held := false // the chosen product's range holds a version of another numbering (aiGuard)
-		if d.own != nil && d.own[i] != nil {
-			var byAI bool
-			chosen := out
-			if m, out, byAI, held = d.aiGuard(i, vi, ek, key, m, out); !byAI { // the row reads as its own names alone read it, here too
-				info, nm = d.own[i].info, d.own[i].named[vi]
-				if chosen != outNone && out == outNone && !held && !m.lineUnlisted {
-					e.weak = append(e.weak, i)
-				}
-			}
-		}
-		if out == outNone && info.pkgBuilt() && distroSilence(info, v) == DistroNoFixYet {
-			// the distribution's "affected, no fix yet" on its package: no other installation's proof closes the line (unspoken)
-			e.unproved = true
-		}
-		if m.otherProduct { // the entry is about another product than the row: nothing to ask, nothing to count
-			e.apart = append(e.apart, i)
-			continue
-		}
-		if m.lineUnlisted { // no outcome: asked about only on a line no other reading decides (unspoken), as a row askRow lists
-			if r, ok := uncheckedRow(a, s, info, v, nm, m, out); ok {
-				u := uncheckedOf(s, v, r)
-				u.lineUnlisted = true
-				u.at = i + 1
-				asks = append(asks, u)
+		keyed := keyedBy(d.keys[i], r.ek)
+		if !keyed && !every && d.speakAt[i] != d.speakGen {
+			if skippedPair != nil { // tests: the pair read anyway must say nothing
+				silent := &entryRead{bestRow: -1}
+				var none []Unchecked
+				r.row(silent, &none, i, false)
+				skippedPair(v.CVE, d.sws[i].ID, reflect.DeepEqual(*silent, entryRead{bestRow: -1}) && len(none) == 0)
 			}
 			continue
 		}
-		if out != outNone {
-			e.outs = append(e.outs, rowOut{row: i, out: out, gate: m.gate})
-		}
-		if out == outMatch && m.Basis == BasisProduct && m.others != "" && s.ID == osSoftwareID(a.ID) {
-			// #919: the device's own OS, with a version its scheme orders, that CISA's key names but NVD's list does
-			// not (CVE-2018-0171, "IOS and IOS XE", NVD only classic cisco:ios): could not be checked, not a product finding;
-			// #910 rule 2 reads it as NVD naming another product (not_named, unless NVD gives no version at all)
-			e.other, e.otherVer, e.unproved = keep(m), s.Version, true
-			if r, ok := uncheckedReason(s, info, v, false); ok {
-				e.unchecked = append(e.unchecked, uncheckedOf(s, v, r))
-			}
-			continue
-		}
-		switch {
-		case held && out == outNone: // the line's own names say nothing: possible, for the version's numbering
-			u := uncheckedOf(s, v, UncheckedNotComparable)
-			u.aiNumbering = true
-			e.unchecked = append(e.unchecked, u)
-		case out == outRuledOut || out == outNone && (nm || keyed):
-			if r, ok := uncheckedRow(a, s, info, v, nm, m, out); ok {
-				e.unchecked = append(e.unchecked, uncheckedOf(s, v, r))
-			} else if r, silence, ok := askRow(a, s, info, v, keyed, nm); ok && out == outNone {
-				u := uncheckedOf(s, v, r)
-				u.silence = silence
-				u.at = i + 1
-				asks = append(asks, u)
-			}
-		}
-		switch out {
-		case outNotAffected:
-			if e.proved == nil {
-				e.proved = keep(m)
-			}
-			e.provedEach = append(e.provedEach, m)
-			if m.why != "" && e.platform == nil {
-				e.platform = keep(m)
-			}
-		case outRuledOut:
-			e.unproved = true
-			if m.Evidence.Summary != "" && e.unlisted == nil {
-				e.unlisted = keep(m)
-			}
-		case outMatch:
-			e.matched = append(e.matched, m)
-			// on a tie, a match with version evidence wins (versionBacked): whether the CVE is a
-			// finding never depends on the order of the rows; between two without it, the agent's row wins, so its note and
-			// agent_row do not depend on the order either (#909)
-			if e.best == nil || betterMatch(m, *e.best) {
-				e.best, e.bestRow = keep(m), i
-			}
-		case outQuestion: // No finding until a person answers; listed with the question
-			e.unproved = true
-			if e.asked == nil {
-				e.asked = keep(m)
-			}
-			u := uncheckedOf(s, v, m.ask.reason())
-			u.Answer = m.answer
-			e.unchecked = append(e.unchecked, u)
-		case outNeedVersion:
-			e.unproved, e.needs = true, true
-			e.needRows = append(e.needRows, i)
-		}
+		r.row(e, &asks, i, keyed)
 	}
 	if len(asks) > 0 {
 		e.unchecked = append(e.unchecked, d.unspoken(asks, e, v)...)
 	}
 	d.reads[vi] = e
 	return e
+}
+
+// skippedPair, set by tests, is told of every (entry, row) pair read skipped and whether reading it would have said nothing (silent).
+var skippedPair func(cve, softwareID string, silent bool)
+
+// rowReader reads one entry against the device's rows (devMatch.read), one row at a time.
+type rowReader struct {
+	d       *devMatch
+	vi      int
+	v       Vuln
+	ek      entryKey
+	key     []identity // keyIDs(v), read once for the rows CISA's key reaches
+	haveKey bool
+}
+
+// row adds row i's reading of the entry to e, and to asks the row askRow asks about.
+func (r *rowReader) row(e *entryRead, asks *[]Unchecked, i int, keyed bool) {
+	d, v, vi, ek := r.d, r.v, r.vi, r.ek
+	a, now := d.a, d.now
+	keep := func(m Match) *Match { return &m } // only a kept match leaves the loop: the loop's own stays on the stack
+	s := d.sws[i]
+	if keyed && !r.haveKey {
+		r.key, r.haveKey = keyIDs(v), true
+	}
+	key := r.key
+	info, nm := d.infos[i], d.named[i][vi]
+	m, out := matchOne(a, s, info, v, keyed, key, nm, now)
+	if p := s.AIProduct; p != nil && p.Confirmed != nil && out == outMatch { // the finding says what its product rests on
+		m.Evidence.Identity = p.note()
+		m.Evidence.Summary = strings.TrimSpace(m.Evidence.Summary + " No catalogue names this package. " + oneLine(p.Basis, 300) +
+			" A person confirmed that this software is " + clean(cmpNonEmpty(p.Title, p.Product)) + ".")
+	}
+	held := false // the chosen product's range holds a version of another numbering (aiGuard)
+	if d.own != nil && d.own[i] != nil {
+		var byAI bool
+		chosen := out
+		if m, out, byAI, held = d.aiGuard(i, vi, ek, key, m, out); !byAI { // the row reads as its own names alone read it, here too
+			info, nm = d.own[i].info, d.own[i].named[vi]
+			if chosen != outNone && out == outNone && !held && !m.lineUnlisted {
+				e.weak = append(e.weak, i)
+			}
+		}
+	}
+	if out == outNone && info.pkgBuilt() && distroSilence(info, v) == DistroNoFixYet {
+		// the distribution's "affected, no fix yet" on its package: no other installation's proof closes the line (unspoken)
+		e.unproved = true
+	}
+	if m.otherProduct { // the entry is about another product than the row: nothing to ask, nothing to count
+		e.apart = append(e.apart, i)
+		return
+	}
+	if m.lineUnlisted { // no outcome: asked about only on a line no other reading decides (unspoken), as a row askRow lists
+		if r, ok := uncheckedRow(a, s, info, v, nm, m, out); ok {
+			u := uncheckedOf(s, v, r)
+			u.lineUnlisted = true
+			u.at = i + 1
+			*asks = append(*asks, u)
+		}
+		return
+	}
+	if out != outNone {
+		e.outs = append(e.outs, rowOut{row: i, out: out, gate: m.gate})
+	}
+	if out == outMatch && m.Basis == BasisProduct && m.others != "" && s.ID == osSoftwareID(a.ID) {
+		// #919: the device's own OS, with a version its scheme orders, that CISA's key names but NVD's list does
+		// not (CVE-2018-0171, "IOS and IOS XE", NVD only classic cisco:ios): could not be checked, not a product finding;
+		// #910 rule 2 reads it as NVD naming another product (not_named, unless NVD gives no version at all)
+		e.other, e.otherVer, e.unproved = keep(m), s.Version, true
+		if r, ok := uncheckedReason(s, info, v, false); ok {
+			e.unchecked = append(e.unchecked, uncheckedOf(s, v, r))
+		}
+		return
+	}
+	switch {
+	case held && out == outNone: // the line's own names say nothing: possible, for the version's numbering
+		u := uncheckedOf(s, v, UncheckedNotComparable)
+		u.aiNumbering = true
+		e.unchecked = append(e.unchecked, u)
+	case out == outRuledOut || out == outNone && (nm || keyed):
+		if r, ok := uncheckedRow(a, s, info, v, nm, m, out); ok {
+			e.unchecked = append(e.unchecked, uncheckedOf(s, v, r))
+		} else if r, silence, ok := askRow(a, s, info, v, keyed, nm); ok && out == outNone {
+			u := uncheckedOf(s, v, r)
+			u.silence = silence
+			u.at = i + 1
+			*asks = append(*asks, u)
+		}
+	}
+	switch out {
+	case outNotAffected:
+		if e.proved == nil {
+			e.proved = keep(m)
+		}
+		e.provedEach = append(e.provedEach, m)
+		if m.why != "" && e.platform == nil {
+			e.platform = keep(m)
+		}
+	case outRuledOut:
+		e.unproved = true
+		if m.Evidence.Summary != "" && e.unlisted == nil {
+			e.unlisted = keep(m)
+		}
+	case outMatch:
+		e.matched = append(e.matched, m)
+		// on a tie, a match with version evidence wins (versionBacked): whether the CVE is a
+		// finding never depends on the order of the rows; between two without it, the agent's row wins, so its note and
+		// agent_row do not depend on the order either (#909)
+		if e.best == nil || betterMatch(m, *e.best) {
+			e.best, e.bestRow = keep(m), i
+		}
+	case outQuestion: // No finding until a person answers; listed with the question
+		e.unproved = true
+		if e.asked == nil {
+			e.asked = keep(m)
+		}
+		u := uncheckedOf(s, v, m.ask.reason())
+		u.Answer = m.answer
+		e.unchecked = append(e.unchecked, u)
+	case outNeedVersion:
+		e.unproved, e.needs = true, true
+		e.needRows = append(e.needRows, i)
+	}
 }
 
 // unspoken is the rows of asks (askRow's, and readings on a release line the record does not list) whose installation no row of their
@@ -1641,6 +1677,7 @@ func viaNVD(a Asset, s Software, in swInfo, v Vuln, now time.Time) (Match, outco
 // nvdReaches says whether viaNVD reads v for the row: the vendor's own rows name its product and may decide it (schemeNames), or
 // NVD's list names it (nvdNames), it is not an Edge Legacy row, and a row its distribution may have built has the distribution's
 // word. Reachability reads the same.
+// A new way for an entry to reach a row here goes into speakRows too: a pair speakRows does not mark is never read.
 func nvdReaches(a Asset, s Software, in swInfo, v Vuln) bool {
 	if lineJudge(a, s, in, v).decides() { // a vendor's release-line statement names the product and decides the line
 		return true
@@ -1810,10 +1847,10 @@ func distroCandidates(infos []swInfo, vulns []Vuln, named []map[int]bool) {
 // products its vendor rows name (Vuln.Schemed: they reach the rows of their product, schemeNames). In data order, with repeats.
 func entryVendors(v Vuln) []string {
 	var out []string
-	for _, af := range v.Affected {
-		if vn := cpeVendor(af); vn != "" {
-			out = append(out, vn)
-		}
+	if len(v.Affected) > 0 && len(v.oracleRows) == len(v.Affected) && &v.oracleRows[0] == &v.Affected[0] {
+		out = slices.Clip(v.rowsVendors) // read by ParseCPEs from these rows; an append copies
+	} else {
+		out = affectedVendors(v.Affected)
 	}
 	for _, r := range v.Schemed {
 		if r.Unread {
@@ -1827,6 +1864,17 @@ func entryVendors(v Vuln) []string {
 	for _, c := range v.LineCovers { // a vendor's line statement reaches its product's rows
 		vn, _, _ := strings.Cut(c.Product, "|")
 		if vn = productid.Norm(vn); vn != "" {
+			out = append(out, vn)
+		}
+	}
+	return out
+}
+
+// affectedVendors are the normalised vendors of rows' CPEs (cpeVendor), in row order, with repeats.
+func affectedVendors(rows []Affected) []string {
+	var out []string
+	for _, af := range rows {
+		if vn := cpeVendor(af); vn != "" {
 			out = append(out, vn)
 		}
 	}
@@ -3278,4 +3326,99 @@ func orList(names []string) string {
 		return strings.Join(names, "")
 	}
 	return strings.Join(names[:len(names)-1], ", ") + " or " + names[len(names)-1]
+}
+
+// speakIndex is a device's rows by the names an entry's data can reach them with (speakRows).
+type speakIndex struct {
+	byKey map[string][]int // normalised vendor and product of a row's CPE and of each of its exact names (identity, AI's included)
+	byPkg map[string][]int // distribution|source package of a row its distribution's data can judge (swInfo.pkgDistro)
+	// always: the rows any entry may reach (a prefix name, a CPE whose vendor or product is a pattern, an AI product read by its own
+	// names); win: the Windows release rows (an entry naming Windows or a component its monthly update services reaches them)
+	always, win []int
+}
+
+func (d *devMatch) speakIndex() *speakIndex {
+	if d.speak != nil {
+		return d.speak
+	}
+	x := &speakIndex{byKey: map[string][]int{}, byPkg: map[string][]int{}}
+	add := func(k string, i int) {
+		if l := x.byKey[k]; len(l) == 0 || l[len(l)-1] != i {
+			x.byKey[k] = append(l, i)
+		}
+	}
+	for i, in := range d.infos {
+		always := d.own != nil && d.own[i] != nil
+		if in.hasCPE {
+			if v, p, ok := in.cpe.normNames(); ok {
+				add(v+"\x00"+p, i)
+			} else {
+				always = true
+			}
+		}
+		for _, id := range in.ids {
+			if id.prefix {
+				always = true
+				continue
+			}
+			add(id.vendor+"\x00"+id.product, i)
+		}
+		if always {
+			x.always = append(x.always, i)
+		}
+		if _, ok := winDevice(in); ok {
+			x.win = append(x.win, i)
+		}
+		if dd := in.pkgDistro; dd != nil && in.pkgSrc != "" {
+			k := dd.id + "|" + dd.source(in.pkgSrc)
+			x.byPkg[k] = append(x.byPkg[k], i)
+		}
+	}
+	d.speak = x
+	d.speakAt = make([]uint32, len(d.infos))
+	return x
+}
+
+// speakRows marks in speakAt (the mark speakGen) the rows whose pair with v can say anything when CISA's key does not reach them: a
+// row whose CPE or name an entry row's CPE names (appliesTo needs the same vendor and product), a Windows release row when an entry
+// row names Windows or a component its update services (winNamesWindows), a row whose distribution and source package v's
+// distribution data names in any release (distroVerdict also reads other releases: distroReleasedAfterFix), and every row with a
+// prefix name, a pattern CPE or an AI product. It answers true, every row, when v carries what reaches a row by other names: a
+// vendor's own rows (schemeNames), release-line data (lineJudge), description statements (describedJudge), Oracle's Java SE
+// (vendorRowsOf reads its trains for every Java row), or an entry CPE whose vendor or product is not a literal. Every other row can
+// produce nothing: matchOne, uncheckedRow, askRow and the distribution's "no fix yet" all need one of these (the package's tests read
+// every skipped pair the full way too: main_test.go).
+func (d *devMatch) speakRows(v Vuln) bool {
+	if len(v.Schemed) > 0 || len(v.Lines) > 0 || len(v.LineCovers) > 0 || len(v.Described) > 0 || oracleNamed(v) {
+		return true
+	}
+	x := d.speakIndex()
+	d.speakGen++
+	gen := d.speakGen
+	mark := func(rows []int) {
+		for _, i := range rows {
+			d.speakAt[i] = gen
+		}
+	}
+	mark(x.always)
+	winNamed := len(x.win) == 0
+	for _, af := range v.Affected {
+		c, err := af.cpe()
+		if err != nil {
+			continue // never read: nvdNames and rowEntries skip it too
+		}
+		cv, cp, ok := c.normNames()
+		if !ok {
+			return true
+		}
+		mark(x.byKey[cv+"\x00"+cp])
+		if !winNamed && winNamesWindows(c) {
+			winNamed = true
+			mark(x.win)
+		}
+	}
+	for _, f := range v.Distro {
+		mark(x.byPkg[f.Distro+"|"+f.Package])
+	}
+	return false
 }

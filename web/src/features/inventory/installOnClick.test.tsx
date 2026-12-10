@@ -84,20 +84,21 @@ describe('Agents and tokens list', () => {
     sessionStore.set({ userId: 'u-admin' })
     await fetch(`${location.origin}/api/v1/inventory/agents/tokens`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'just made' }) })
     renderApp('/devices/setup?tab=agents', { role: 'admin' })
-    const table = await screen.findByRole('table', { name: 'Enrollment tokens' }, T)
-    for (const h of ['Made by', '^Made$', 'Expires', 'Last data received', 'Machines enrolled']) expect(within(table).getByRole('columnheader', { name: new RegExp(h) })).toBeInTheDocument()
+    const table = await screen.findByRole('table', { name: 'Agent tokens no machine has used yet' }, T)
+    for (const h of ['Made by', '^Made$', 'Expires']) expect(within(table).getByRole('columnheader', { name: new RegExp(h) })).toBeInTheDocument()
     expect(within(table).getByText('osquery install (never run)')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Remove unused tokens' }))
+    expect(await screen.findByText('Removed 2 unused tokens.', undefined, T)).toBeInTheDocument() // the count the box returned
     await waitFor(() => expect(within(table).queryByText('osquery install (never run)')).toBeNull(), T)
     expect(within(table).getByText('just made')).toBeInTheDocument() // made in the last hour: its command may still be on screen
-    expect(within(table).getByText('osquery on SRV-AD and SRV-FILE')).toBeInTheDocument() // it has machines: it stays
+    expect(within(screen.getByRole('table', { name: 'Machines with an osquery agent' })).getByText('osquery on SRV-AD and SRV-FILE')).toBeInTheDocument() // it has machines: it stays
     expect((await tokens()).map((t) => t.name).sort()).toEqual(['just made', 'osquery on SRV-AD and SRV-FILE'])
   })
 
   it('at the limit the error says so in words and Remove unused tokens is offered right there', async () => {
     enableModule('agent-intake', true)
     const user = userEvent.setup()
-    server.use(http.post('*/api/v1/inventory/agents/tokens', () => HttpResponse.json({ error: { code: 'too_many_tokens', message: 'There are already 500 enrollment tokens, the most there can be. Use Remove unused tokens or revoke a token you no longer need, then create the install command again.' } }, { status: 409 })))
+    server.use(http.post('*/api/v1/inventory/agents/tokens', () => HttpResponse.json({ error: { code: 'too_many_tokens', message: 'There are already 500 enrollment tokens, the most there can be. Use Remove unused tokens or remove a token you no longer need, then create the install command again.' } }, { status: 409 })))
     renderApp('/devices/setup?tab=agents', { role: 'admin' })
     await user.click(await screen.findByRole('button', { name: 'Create agent token' }, T))
     const dlg = await screen.findByRole('dialog', undefined, T)

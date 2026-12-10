@@ -184,7 +184,7 @@ func TestContract_INV13_AnIPTheBoxNoLongerGoesOutThroughIsStillProvenAndScannabl
 }
 
 // A target needs no acceptance to be scanned deep: its mode is full with the disruptive checks (its deep-scan settings narrow it); a
-// person's scan runs them, a scan the box runs by itself never does.
+// person's scan runs them; an automatic scan runs only the checks set up for automatic scans (none without them).
 func TestContract_Terms_AcceptedByDefault(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
@@ -196,11 +196,11 @@ func TestContract_Terms_AcceptedByDefault(t *testing.T) {
 	if !v.FullScan || v.TermsNotice.Version != TermsVersion || !strings.Contains(v.TermsNotice.Text, "By adding "+ipA) {
 		t.Fatalf("view: full %v notice %+v", v.FullScan, v.TermsNotice)
 	}
-	if m, err := e.svc.ModeNow(e.ctx(), "admin@acme.example", id); err != nil || m != modeDefault { // the default settings leave out DoS
+	if m, err := e.svc.ModeNow(e.ctx(), SetManual, id); err != nil || m != modeDefault { // the default settings leave out DoS
 		t.Fatalf("a person's scan: %+v %v", m, err)
 	}
-	if m, err := e.svc.ModeNow(e.ctx(), SystemUser, id); err != nil || m != modeDeepOnly {
-		t.Fatalf("a scan the box runs by itself: %+v %v", m, err)
+	if m, err := e.svc.ModeNow(e.ctx(), SetAutomatic, id); err != nil || m != modeSafeOnly { // no automatic checks set up: none
+		t.Fatalf("an automatic scan: %+v %v", m, err)
 	}
 	r := &modeRunner{}
 	e.svc.SetRunner(r)

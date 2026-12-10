@@ -9,6 +9,7 @@ All notable changes to Vedette are recorded here. Format: [Keep a Changelog](htt
 Published on the stable channel. A new design for every page, exploited vulnerabilities on your public addresses on Home and in Findings, and scans that say what they will do and when. Boxes on 1.0.0, 1.1.1 or 1.1.2 update in place from Settings → Updates.
 
 ### Upgrade notes
+- External exposure: targets you already have keep their weekly automatic scan with the safe checks and OpenVAS, as before, minus nmap's login and data-changing scripts (see Fixed). Targets added from now on are scanned automatically only after an administrator sets it up. The testing terms (TERMS.md) have a new version, so Settings → General says the terms changed; nothing needs to be accepted again.
 - Boxes on 1.0.0, 1.1.1 and 1.1.2 are offered 1.2.0 under Settings → Updates. Boxes that follow the beta channel move to Stable first (Settings → Updates → Settings → Software channel → Stable).
 - Rolling back from 1.2.0 to 1.1.2 restores the database backup taken just before the update: what changed after the update is lost. The update rewrites the history of earlier runs (see Fixed), so the older release cannot keep the database as it is.
 - A sensor on another machine keeps working while it runs 1.0.0 or later. Until it is updated to 1.2.0 it runs one scan of each engine at a time.
@@ -16,6 +17,9 @@ Published on the stable channel. A new design for every page, exploited vulnerab
 - Every page has a new design and some places moved: Scans is in the main menu (scan policy, runs and advanced settings left Settings; old links still lead there), AI usage is a page of its own, two-step sign-in is under My account, and Search opens with Ctrl+K.
 
 ### Added
+- External exposure: Set up automatic scans on a target, in two steps: which checks, then when (inside the scan window by default). Automatic scans run the safe checks and OpenVAS unless an administrator turns on the risky checks one group at a time; denial of service, password guessing and data-changing checks also need a written confirmation with two-step sign-in, and a scan without a current confirmation leaves them out. The target page shows whether the next automatic scan will run, and why not, with a link to a failed one.
+- External exposure: Deep scan now opens a Scan panel with the checks of the last scan of that target; a running scan can be stopped from the target page. Turning scanning off and removing a target are at the end of its Ownership tab.
+- API: `PUT` and `DELETE /exposure/tree/{id}/auto-scan`; target nodes carry `auto_scan` and `risk_ack_notice`.
 - Exploited vulnerabilities found on your public addresses (External exposure) show on Home and in Findings. Home counts them in a Public addresses tile and can lead with one, as an action ("Update wp-file-manager to 6.9 or later on www.example.com:443"). Findings → Open lists each public target as its own External group, beside the devices and the fixes. The count stays apart from the findings on your devices. Before, such a CVE raised an alert but was shown only on its target's page.
 - The external scan reads the version of WordPress and of the WordPress plugins and themes named on an exploited-vulnerability list, on a verified target whose home page is a WordPress site, and matches them with the exploited CVEs. It only requests public files, slowly, and every request is in the request log.
 - Before you press a "… now" scan button (Scan network now, Check this device now, Deep scan now, SNMP Check now, a device's vulnerability check), a line under it says whether the scan would start after another run and about when, or wait for the scan window. A press the box would refuse is disabled, with the reason.
@@ -28,6 +32,8 @@ Published on the stable channel. A new design for every page, exploited vulnerab
 - API: `GET /core/status`, `GET /exposure/issues/exploited` and `GET /runs/forecast`; `GET /runs/engines`, `GET /findings/overview` and `GET /notify/channels` carry new fields.
 
 ### Changed
+- External exposure: a new target, and a new public IP the box finds for itself, no longer gets a weekly scan by itself. When the box's public IP changes, the new address keeps the automatic scans of the earlier one with its safe checks only, and the earlier address loses its risky checks.
+- External exposure: the Deep scan settings dialog is replaced by the checks of the Scan panel (manual scans) and of Set up automatic scans; the speed and the ports and paths to skip apply to every scan of a target.
 - A new design for every page: one design system with dark and light themes, a slim sidebar, settings in groups with a search, and every page fits a phone without sideways scrolling. Every action of the previous screens is still there.
 - Alerts, digests, report emails and the Devices CSV use the status names of the screens: Active attack, Exploited, Public exploit, Critical on edge, No known exploit.
 - Home reads its figures (severity bands, fixes waiting, the sources of exploited findings) from the box. Before, a large box could show lower counts.
@@ -41,6 +47,7 @@ Published on the stable channel. A new design for every page, exploited vulnerab
 - The page's security policy allows `data:` images, which some browser extensions draw; remote images stay blocked.
 
 ### Fixed
+- External exposure: scheduled scans ran nmap's login and data-changing scripts (for example brute-force, shellshock and path-traversal checks) when the target's deep-scan settings allowed them for manual scans, although the testing terms and the privacy notice said scheduled scans never run the risky checks. Automatic scans now run only the groups chosen for them.
 - A device export imports back whole. A row naming a device by its MAC alone says why it is not imported.
 - The Devices search matches the operating system the row shows.
 - A device's exploited count is its open findings, the same unit as every list.

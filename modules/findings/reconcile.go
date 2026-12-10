@@ -547,7 +547,7 @@ func questionsOfMatch(m MatchResult) []Question {
 		}
 		q := Question{SoftwareID: storedLine(u.SoftwareID), CVE: u.CVE, Kind: kind, Cves: 1,
 			Detail: QuestionDetail{Software: u.Software, Version: u.Version, Source: u.Source, Reason: string(u.Reason), NVDPending: u.NVDPending, Choice: u.Answer,
-				Listed: u.Listed, Attribute: u.Attribute, Undecided: und}}
+				Listed: u.Listed, Attribute: u.Attribute, Undecided: und, Answers: u.answers}}
 		if kind == QuestionOlderLine {
 			q.Detail.Line, q.Detail.Fixes = u.Line, newestPerLine(u.fixes)
 		}

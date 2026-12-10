@@ -12,10 +12,13 @@ import (
 // would leave the device's findings as they were.
 func TestReadViewCoversTheMatchInput(t *testing.T) {
 	t.Parallel()
-	ofLine := []string{"ID", "Vendor", "Product", "KevKeys", "Key", "Source", "MarkedAt", "MarkedBy", "ReportedSource", "Correction", "Superseded", "ShadowedBy"}
+	// Platform is a person's answer about the line's system (INV-60): their write announces the match, and a lapse of it too.
+	ofLine := []string{"ID", "Vendor", "Product", "KevKeys", "Key", "Source", "MarkedAt", "MarkedBy", "ReportedSource", "Correction", "Superseded", "ShadowedBy",
+		"Platform"}
 	// Guess is the reading's instance (nmap's os_guess), part of which reading it is; SeenAt is when it was read, not what (it moves at
-	// every list and decides no verdict).
-	notCompared := []string{"Guess", "SeenAt"}
+	// every list and decides no verdict). Ports are the device's open ports that name the reading (inv_service), which decide no verdict:
+	// a change of them that lapses a person's answer announces the match (lapsePlatforms).
+	notCompared := []string{"Guess", "SeenAt", "Ports"}
 	ofReading := map[string]string{"Display": "display", "Version": "version", "PkgVersion": "pkgVersion", "PkgSource": "pkgSource",
 		"CPE": "cpe", "SetBy": "setBy", "Packaged": "packaged", "PkgOrigin": "meta", "Meta": "meta"}
 	view := reflect.TypeFor[readView]()

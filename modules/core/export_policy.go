@@ -142,7 +142,7 @@ var exportPolicy = map[string]tablePolicy{
 	"inv_observation":        {export: "id asset_id field value source confidence seen_at evidence first_seen"},
 	"inv_service":            {export: "id asset_id port proto name product version detail source confidence seen_at read_at addr_id"},
 	"inv_setting":            {export: "key updated_at updated_by", json: "value"},
-	"inv_software":           {export: "id asset_id product_key line install display vendor product cpe version pkg_version pkg_source packaged source set_by confidence seen_at differs state not_installed_by not_installed_at first_seen last_seen removed_at"},
+	"inv_software":           {export: "id asset_id product_key line install display vendor product cpe version pkg_version pkg_source packaged source set_by confidence seen_at differs state not_installed_by not_installed_at first_seen last_seen removed_at", json: "platform"},
 	"inv_software_reading":   {export: "software_id source instance display version pkg_version pkg_source packaged cpe confidence set_by first_seen seen_at addr_id item_vendor item_product item_version item_kev item_instance", json: "pkg_meta"},
 	"inv_catalogue_pass":     {export: "id revision target after updated_at"},                                                      // the product catalogue the stored lines were identified under
 	"inv_software_event":     {export: "id asset_id software_id product_key display ts kind from_version to_version source actor"}, // the history of a software line

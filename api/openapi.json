@@ -66899,7 +66899,7 @@
                               "never_reported",
                               "replaced"
                             ],
-                            "description": "reporting = it called within three of its rhythm (rhythm_s); quiet = it did not (quiet_since is its last call); never_reported = it calls but has delivered no result since it enrolled, after the first hour; replaced = a newer agent of the same machine (same name, any token) took over, so this record is only left to remove"
+                            "description": "reporting = it called within three of its rhythm (rhythm_s); quiet = it did not (quiet_since is its last call); never_reported = it calls but has delivered no result since it enrolled, after the first hour; replaced = a newer agent of the same machine (the same address and network card the box saw, enrolled after the last call of this record) took over, so this record is only left to remove"
                           },
                           "enrolled_at": {
                             "type": "string",

@@ -153867,8 +153867,8 @@ type InventoryGetInventoryAgentsOKNodesItem struct {
 	RhythmS int `json:"rhythm_s"`
 	// Reporting = it called within three of its rhythm (rhythm_s); quiet = it did not (quiet_since is its
 	// last call); never_reported = it calls but has delivered no result since it enrolled, after the first
-	// hour; replaced = a newer agent of the same machine (same name, any token) took over, so this record
-	// is only left to remove.
+	// hour; replaced = a newer agent of the same machine (the same address and network card the box saw,
+	// enrolled after the last call of this record) took over, so this record is only left to remove.
 	State   InventoryGetInventoryAgentsOKNodesItemState `json:"state"`
 	TokenID string                                      `json:"token_id"`
 }
@@ -154099,8 +154099,8 @@ func (s *InventoryGetInventoryAgentsOKNodesItemProgram) UnmarshalText(data []byt
 
 // Reporting = it called within three of its rhythm (rhythm_s); quiet = it did not (quiet_since is its
 // last call); never_reported = it calls but has delivered no result since it enrolled, after the first
-// hour; replaced = a newer agent of the same machine (same name, any token) took over, so this record
-// is only left to remove.
+// hour; replaced = a newer agent of the same machine (the same address and network card the box saw,
+// enrolled after the last call of this record) took over, so this record is only left to remove.
 type InventoryGetInventoryAgentsOKNodesItemState string
 
 const (

@@ -430,10 +430,10 @@ const replacedNodes = collection<ReplacedNode[]>('agent_nodes_replaced', () => [
 function agentNodes(): AgentNode[] {
   const current: AgentNode[] = allAssets().filter(hasAgentNode).map((a) => ({
     id: `node-${a.id}`, token_id: nodeTokenStore.get()[a.id] ?? 'tk-osquery', host: a.hostname ?? a.ip, os: agentOs(a), ...agentStateOf(a),
-    enrolled_at: a.first_seen, last_seen: a.last_seen, last_result_at: a.last_seen, rhythm_s: RHYTHM_S, program: 'osquery' as const, outdated: false,
+    enrolled_at: a.first_seen, last_seen: a.last_seen, last_result_at: a.last_seen, rhythm_s: RHYTHM_S, program: 'osquery' as const, outdated: false, replaced_by: null, device_id: a.id,
   }))
   const old: AgentNode[] = replacedNodes.get().map((r) => ({ id: r.id, token_id: r.token_id, host: r.host, os: r.os, state: 'replaced', quiet_since: null,
-    enrolled_at: r.enrolled_at, last_seen: r.last_seen, last_result_at: r.last_seen, rhythm_s: RHYTHM_S, program: 'osquery' as const, outdated: false }))
+    enrolled_at: r.enrolled_at, last_seen: r.last_seen, last_result_at: r.last_seen, rhythm_s: RHYTHM_S, program: 'osquery' as const, outdated: false, replaced_by: `node-${r.asset}`, device_id: r.asset }))
   return [...current, ...old].sort((x, y) => Number(y.state === 'quiet') - Number(x.state === 'quiet') || x.host.localeCompare(y.host))
 }
 function agentReport(id: string): AgentReport | null {

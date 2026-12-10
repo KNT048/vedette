@@ -311,6 +311,18 @@ tabs: [tabs](https://m3.material.io/components/tabs/guidelines)). At most 6 tabs
   when the reads that follow the save end without it, it says "Not saved"; when no read showed it in time, "Saved; the box has not
   shown it yet". It never goes back silently. A confirmation dialog that ends the action says it instead (`saved` returns null).
   An app-written failure is a `UserError`; any other Error's message never shows. Guard: `web/src/test/outcomeGuard.test.ts`.
+  A write that changes what findings reads of a device (a version, the OS or type, software added or removed, a product confirmed
+  or rejected, a question answered) answers `outcome` (`web/src/lib/outcome.ts`): the box matched the device in the request. The page
+  says it through `useOutcomeWords` (`components/common/ActionResult.tsx`), after the write's own sentence: "2 findings closed
+  (CVE-…)", the box's reason when nothing changed, "Vedette is still matching <device> with the change; the result will show on its
+  page" while a match still runs, and plain words when it failed, findings are off or nobody can tell. A dialog stays open on it
+  (`useDialogResult`, `DialogFooter result=`, Done; Undo beside Done where the answer can be taken back); a one-click action says it
+  in a toast. An action whose point is not the findings (a source switched, a merge) passes `quiet`, so a match that changed nothing
+  is not mentioned. Every such write passes its answer through `follow` (`web/src/lib/outcomeFollow.ts`): a result still coming is
+  read on the device page as "Your last change (09:21): …" (`LastChange`, `GET /findings/outcome`) until it settled. That later read
+  is one query per device and write (`useLaterOutcome`): any other line that says the same write's result (the status line under a
+  device's OS or type) reads it too, so two lines never say two results. The guard also holds that every such write is typed with
+  its outcome, passes through `follow`, and is said where it is sent.
 
 ## 9. Guidance behind ⓘ (`InfoTip` exists, #824)
 

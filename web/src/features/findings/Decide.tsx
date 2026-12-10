@@ -6,6 +6,7 @@
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
+import { useOutcomeWords, type OutcomeDevice } from '@/components/common/ActionResult'
 import { ChevronDown } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
@@ -67,8 +68,10 @@ export function UndoConfirm({ f }: { f: FindingDetail }) {
 
 /** What an AI decided about this finding, once: its label (the reading's source or the product it chose, details behind the ⓘ), then
  *  "Reject" and, for a product its package metadata named, "Confirm product". Nothing for a finding no AI touched. */
-export function AiDecision({ f, view }: { f: Pick<FindingDetail, 'id' | 'status'>; view: View | undefined }) {
+export function AiDecision({ f, view }: { f: Pick<FindingDetail, 'id' | 'status'> & Partial<Pick<FindingDetail, 'asset'>>; view: View | undefined }) {
   const check = view?.ai_check ?? null
+  // the device the finding is on: what a decision here did is said of it
+  const device = f.asset ? { id: f.asset.id, name: f.asset.name } : undefined
   const identity = view?.identity ?? null
   if (!check && !identity) return null
   const open = isOpen(f.status)
@@ -77,8 +80,8 @@ export function AiDecision({ f, view }: { f: Pick<FindingDetail, 'id' | 'status'
       {check ? <AiCheckedBadge check={check} /> : null}
       {identity ? <AiIdentityBadge identity={identity} /> : null}
       <span className="flex flex-wrap items-center gap-2">
-        {identity && (open || identity.confirmed) ? <AiIdentityConfirm findingId={f.id} identity={identity} /> : null}
-        <NotRight findingId={f.id} view={view} open={open} />
+        {identity && (open || identity.confirmed) ? <AiIdentityConfirm findingId={f.id} identity={identity} device={device} /> : null}
+        <NotRight findingId={f.id} view={view} open={open} device={device} />
       </span>
     </div>
   )
@@ -86,11 +89,12 @@ export function AiDecision({ f, view }: { f: Pick<FindingDetail, 'id' | 'status'
 
 /** The one way to take back an AI decision: the reading (the finding closes on every device of the line, the CVE is maybe affected again)
  *  or the product it chose (the findings resting on it close; never offered for this software again). */
-function NotRight({ findingId, view, open }: { findingId: string; view: View | undefined; open: boolean }) {
+function NotRight({ findingId, view, open, device }: { findingId: string; view: View | undefined; open: boolean; device?: OutcomeDevice }) {
   const { t } = useTranslation('findings')
   const can = useCan('operator')
   const reject = useRejectProposal()
   const rejectId = useRejectIdentity()
+  const say = useOutcomeWords()
   const check = view?.ai_check
   const identity = view?.identity
   const reading = check?.reading && !check.rejected ? check : null
@@ -99,8 +103,8 @@ function NotRight({ findingId, view, open }: { findingId: string; view: View | u
   const need = can ? undefined : t('common:needRole', { role: t('common:role.operator') })
   const host = reading?.reading?.host ?? t('possible.chip.theRecord')
   const community = reading ? isCommunity(reading) : false
-  const rejectReading = () => reading && reject.mutate({ key: reading.key }, { onSuccess: () => toast.success(t('possible.aiReadRejected')), onError: (e) => toast.error(errorText(e)) })
-  const rejectProduct = () => product && rejectId.mutate({ id: findingId }, { onSuccess: () => toast.success(t('identity.rejected', { title: product.title })), onError: (e) => toast.error(errorText(e)) })
+  const rejectReading = () => reading && reject.mutate({ key: reading.key }, { onSuccess: (r) => say.toast(r.outcome, { said: t('possible.aiReadRejected'), device }), onError: (e) => toast.error(errorText(e)) })
+  const rejectProduct = () => product && rejectId.mutate({ id: findingId }, { onSuccess: (r) => say.toast(r.outcome, { said: t('identity.rejected', { title: product.title }), device }), onError: (e) => toast.error(errorText(e)) })
   const busy = reject.isPending || rejectId.isPending
   if (reading && product) {
     return (

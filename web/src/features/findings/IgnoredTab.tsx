@@ -3,6 +3,7 @@
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
+import { useOutcomeWords } from '@/components/common/ActionResult'
 import { DataTable, type ColumnDef } from '@/components/common/DataTable'
 import { InfoTip } from '@/components/common/InfoTip'
 import { ListRow, ListToolbar } from '@/components/common/ListParts'
@@ -22,6 +23,7 @@ function IgnoredDevice({ card }: { card: DeviceCard }) {
   const { t } = useTranslation('findings')
   const can = useCan('operator')
   const act = useDeviceAction(card.device.id)
+  const say = useOutcomeWords()
   const name = card.device.name
   const findings = card.blocks.flatMap((b) => b.findings)
   const deviceRow = useDeviceRow()
@@ -29,7 +31,7 @@ function IgnoredDevice({ card }: { card: DeviceCard }) {
     <ListRow label={name} {...deviceRow(card.device, { badge: false })} meta={[t('byDevice.counts', { count: card.findings, cves: card.cves })]}
       actions={<Button size="sm" disabled={!can} title={can ? undefined : t('common:needRole', { role: t('common:role.operator') })} busy={act.ignore.isPending} busyLabel={t('common:busy.saving')}
           aria-label={t('ignoredTab.restoreOf', { name })}
-          onClick={() => act.ignore.mutate(false, { onSuccess: () => toast.success(t('ignoredTab.restored', { name })), onError: (e) => toast.error(errorText(e)) })}>{t('ignoredTab.restore')}</Button>}>
+          onClick={() => act.ignore.mutate(false, { onSuccess: (r) => say.toast(r.outcome, { said: t('ignoredTab.restored', { name }), device: { id: card.device.id, name } }), onError: (e) => toast.error(errorText(e)) })}>{t('ignoredTab.restore')}</Button>}>
       <CveList label={t('ignoredTab.cvesOf', { name })} items={findings.map((f) => ({ cve: f.cve, id: f.id, severity: f.severity, status: f.status, to: `/findings/${encodeURIComponent(f.id)}` }))} />
     </ListRow>
   )

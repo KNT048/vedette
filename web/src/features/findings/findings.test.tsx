@@ -6,6 +6,7 @@ import { http, HttpResponse } from 'msw'
 import { renderApp, expectNoA11yViolations } from '@/test/render'
 import { eachOption } from '@/test/formMatrix'
 import { server } from '@/test/server'
+import { outcome } from '@/test/outcome'
 import { aiConfigStore, aiRunsStore, assetsStore, auditStore, findingsStore, modulesStore, sessionStore } from '@/mocks/stores'
 import { inventorySettingsStore } from '@/features/inventory/mocks'
 import { accepted } from './mocks'
@@ -593,9 +594,9 @@ describe('findings: "I updated <software>" (S-MIT-1, item 14)', () => {
     let sent: unknown = null
     server.use(device('manual'), http.patch('*/api/v1/inventory/devices/:id/software/:sid', async ({ params, request }) => {
       sent = { sid: params.sid, ...(await request.json() as object) }
-      // The backend re-match: the version is outside every range, so the finding closes by itself.
+      // The backend matches the device in the request: the version is outside every range, so the finding closes, and it says so.
       findingsStore.update((l) => l.map((f) => (f.id === 'f-3' ? { ...f, status: 'not_relevant' as const, resolved_by: 'system' } : f)))
-      return HttpResponse.json({ ok: true })
+      return HttpResponse.json({ ok: true, changed: true, outcome: outcome({ devices: ['a-srvad'], closed: ['CVE-2026-96951'] }) })
     }))
     renderApp('/findings/f-3')
     await userEvent.click(await screen.findByRole('button', { name: 'I updated FortiOS' }))
@@ -610,11 +611,37 @@ describe('findings: "I updated <software>" (S-MIT-1, item 14)', () => {
     await userEvent.clear(box)
     await userEvent.type(box, '7.4.5')
     await userEvent.click(within(dlg).getByRole('button', { name: 'Save and check' }))
-    expect(await within(dlg).findByRole('status')).toHaveTextContent('Version 7.4.5 saved. 1 finding on SRV-AD no longer applies and was closed. None still match this version.')
+    expect(await within(dlg).findByRole('status')).toHaveTextContent('Version 7.4.5 saved. 1 finding closed (CVE-2026-96951).')
+    expect(within(dlg).getByRole('link', { name: 'CVE-2026-96951' })).toHaveAttribute('href', '/cve/CVE-2026-96951')
     expect(sent).toEqual({ sid: 's-srvad', version: '7.4.5' })
     // The page re-reads the finding (now closed); the dialog and its answer stay until the person closes it.
     expect(await screen.findByRole('heading', { level: 1, name: 'SRV-AD: CVE-2026-96951 marked as not relevant', hidden: true })).toBeInTheDocument()
     expect(within(screen.getByRole('dialog', { name: 'I updated FortiOS' })).getByRole('status')).toHaveTextContent(/^Version 7\.4\.5 saved\./)
+  })
+
+  it('a match still running when the box answered: the dialog says where the result will show; nothing changed says why', async () => {
+    let answer = outcome({ state: 'pending', devices: ['a-srvad'], follow: { after: 42, other_changes: false } })
+    server.use(device('manual'), http.patch('*/api/v1/inventory/devices/:id/software/:sid', () => HttpResponse.json({ ok: true, changed: true, outcome: answer })))
+    renderApp('/findings/f-3')
+    await userEvent.click(await screen.findByRole('button', { name: 'I updated FortiOS' }))
+    let dlg = await screen.findByRole('dialog', { name: 'I updated FortiOS' })
+    await userEvent.type(within(dlg).getByLabelText('New version'), '7.4.5')
+    await userEvent.click(within(dlg).getByRole('button', { name: 'Save and check' }))
+    expect(await within(dlg).findByRole('status')).toHaveTextContent('Version 7.4.5 saved. Vedette is still matching SRV-AD with the change; the result will show on its page.')
+    expect(within(dlg).getByRole('link', { name: 'SRV-AD' })).toHaveAttribute('href', '/devices/a-srvad')
+    // the device page reads it later (web/src/lib/outcomeFollow.ts)
+    expect(JSON.parse(sessionStorage.getItem('vedette.outcome.follow') ?? '[]')).toEqual([expect.objectContaining({ device: 'a-srvad', since: answer.since, after: 42 })])
+    await userEvent.click(within(dlg).getByRole('button', { name: 'Done' }))
+    answer = outcome({ devices: ['a-srvad'] })
+    await userEvent.click(await screen.findByRole('button', { name: 'I updated FortiOS' }))
+    dlg = await screen.findByRole('dialog', { name: 'I updated FortiOS' })
+    await userEvent.type(within(dlg).getByLabelText('New version'), '7.4.6')
+    await userEvent.click(within(dlg).getByRole('button', { name: 'Save and check' }))
+    const said = await within(dlg).findByRole('status')
+    expect(said).toHaveTextContent('Version 7.4.6 saved. Vedette matched the device again with the change; no finding or question changed.')
+    expect(said).toHaveAttribute('data-tone', 'warn')
+    // a settled answer ends what was followed for the device
+    expect(JSON.parse(sessionStorage.getItem('vedette.outcome.follow') ?? '[]')).toEqual([])
   })
 
   it('a refused version reads as a plain sentence', async () => {

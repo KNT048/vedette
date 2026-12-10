@@ -29,8 +29,11 @@ import { categoryLabel, categoryOf, kindLabel } from '@/lib/deviceTypes'
 import { AddDeviceDialog } from './AddDeviceDialog'
 import { useAgentReport, useAskReport, useDevice, useDeviceAction } from './api'
 import { DetectedNotice } from './DetectedNotice'
+import { LastChange } from './LastChange'
+import { useOutcomeWords } from '@/components/common/ActionResult'
 import { EditButton, Identity, KindDialog, OsDialog, OsValue, ResultLine } from './IdentityEdit'
-import { focusResult, osMoved, useIdentityOutcome, type IdentityOutcome } from './identityOutcome'
+import { focusResult, useIdentityOutcome, type IdentityOutcome } from './identityOutcome'
+import { follow, type WithOutcome } from '@/lib/outcomeFollow'
 import { UncheckableNotice } from './Uncheckable'
 import { useScanning } from '@/features/scanning/api'
 import { scanRefusal } from '@/features/scanning/canScan'
@@ -91,7 +94,7 @@ function KindField({ d, out }: { d: DeviceDetail; out: IdentityOutcome }) {
   const guess = a.kind === 'unknown' ? a.guess : null
   const path = `/inventory/devices/${encodeURIComponent(a.id)}`
   const pick = useMutation({
-    mutationFn: (kind: AssetKind) => out.run({ field: 'kind', lead: t('detail.kindSaved', { kind: kindLabel(kind) }), write: () => api.patch(path, { kind }), rematch: osMoved(d) }),
+    mutationFn: (kind: AssetKind) => out.run({ field: 'kind', lead: t('detail.kindSaved', { kind: kindLabel(kind) }), write: () => api.patch<WithOutcome>(path, { kind }).then(follow) }),
     onSuccess: () => focusResult('kind'), onError: (e) => toast.error(errorText(e)),
   })
   return (
@@ -137,7 +140,7 @@ function About({ d }: { d: DeviceDetail }) {
   const { t } = useTranslation('inventory')
   const can = useCan('operator')
   const a = d.asset
-  const out = useIdentityOutcome(a.id)
+  const out = useIdentityOutcome({ id: a.id, name: nameOf(a, kindLabel(a.kind)) })
   const [editing, setEditing] = useState<'os' | 'kind' | null>(null)
   const row = (label: ReactNode, value: ReactNode, id: string, edit?: ReactNode) => (
     <div className="grid gap-1" key={id}>
@@ -371,6 +374,8 @@ const SoftwareList = memo(function SoftwareList({ d, info, listActions }: { d: D
   const { t } = useTranslation(['inventory', 'findings', 'scanning'])
   const can = useCan('operator')
   const act = useDeviceAction(d.asset.id)
+  const words = useOutcomeWords()
+  const here = { id: d.asset.id, name: nameOf(d.asset, kindLabel(d.asset.kind)) }
   const [editing, setEditing] = useState<SoftwareLine | null>(null)
   const [gone, setGone] = useState<SoftwareLine | null>(null)
   // "Ask the agent now" (agent-intake INV-23) for the agent's rows: only while an osquery agent reads the device and a new ask is possible
@@ -442,7 +447,7 @@ const SoftwareList = memo(function SoftwareList({ d, info, listActions }: { d: D
   // "Use <version>": the version a differing source reads becomes the person's entry. A version the device itself states otherwise is
   // said back once (409 contradicts_device) with "Save anyway", as in the version dialog.
   const takeVersion = (sw: SoftwareLine, v: string, confirm = false) => act.setVersion.mutate({ sid: sw.id, version: v, ...(confirm ? { confirm: true } : {}) }, {
-    onSuccess: () => toast.success(t('software.edited', { name: sw.display, version: v })),
+    onSuccess: (r) => words.toast(r.outcome, { said: t('software.edited', { name: sw.display, version: v }), device: here, here: true }),
     onError: (e) => {
       if (e instanceof ApiError && e.code === 'contradicts_device') toast.warning(e.message, { action: { label: t('software.saveAnyway'), onClick: () => takeVersion(sw, v, true) } })
       else toast.error(errorText(e))
@@ -452,7 +457,8 @@ const SoftwareList = memo(function SoftwareList({ d, info, listActions }: { d: D
   // reports a newer one. A person's correction can be changed or undone; software a person declared is changed or removed; a reported
   // line can also be marked not installed, and an agent's line can ask the agent to report now. "Not installed" keeps its Clear button.
   // `can_correct` false (the box refuses a correction of that line) hides "Correct version…"; absent, it is offered.
-  const remove = (sw: SoftwareLine, done: string) => act.removeSoftware.mutate(sw.id, { onSuccess: () => toast.success(t(done, { name: sw.display })), onError: (e) => toast.error(errorText(e)) })
+  const remove = (sw: SoftwareLine, done: string) => act.removeSoftware.mutate(sw.id, {
+    onSuccess: (r) => words.toast(r?.outcome, { said: t(done, { name: sw.display }), device: here, here: true }), onError: (e) => toast.error(errorText(e)) })
   const actions = (sw: SoftwareLine) => {
     if (sw.not_installed) {
       return (
@@ -524,7 +530,7 @@ const SoftwareList = memo(function SoftwareList({ d, info, listActions }: { d: D
             {actions(sw)}
           </div>
         )} />
-      <VersionDialog key={editing?.id ?? ''} sw={editing} assetId={d.asset.id} onClose={() => setEditing(null)} />
+      <VersionDialog key={editing?.id ?? ''} sw={editing} assetId={d.asset.id} deviceName={nameOf(d.asset, kindLabel(d.asset.kind))} onClose={() => setEditing(null)} />
       <NotInstalledDialog sw={gone} assetId={d.asset.id} device={nameOf(d.asset, kindLabel(d.asset.kind))} onClose={() => setGone(null)} />
     </>
   )
@@ -560,6 +566,7 @@ function Approval({ d }: { d: DeviceDetail }) {
   const [del, setDel] = useState(false)
   const [ign, setIgn] = useState(false)
   const name = nameOf(d.asset, kindLabel(d.asset.kind))
+  const words = useOutcomeWords()
   const fail = (e: unknown) => toast.error(errorText(e))
   return (
     <Notice tone="warn" title={d.suspicious ? t('approval.suspicious') : d.asset.state === 'seen' ? t('approval.quiet') : t('approval.pending')} info={t('approval.bodyInfo')} actions={<>
@@ -569,7 +576,7 @@ function Approval({ d }: { d: DeviceDetail }) {
       </>}>
       {d.asset.state === 'seen' ? t('approval.quietBody') : t('approval.body')}
       <IgnoreDialog open={ign} onOpenChange={setIgn} name={name} mac={d.asset.mac} findings={d.findings_count} pending={act.ignore.isPending} error={act.ignore}
-        onConfirm={() => act.ignore.mutate(true, { onSuccess: () => { setIgn(false); toast.success(t('pending.ignored', { name }), { description: t('pending.ignoredLater') }) } })} />
+        onConfirm={() => act.ignore.mutate(true, { onSuccess: (r) => { setIgn(false); words.toast(r.outcome, { said: t('pending.ignored', { name }), device: { id: d.asset.id, name }, here: true }, { description: t('pending.ignoredLater') }) } })} />
       <DeleteDialog open={del} onOpenChange={setDel} name={name} findings={d.findings_count} pending={act.remove.isPending} agent={d.agent} privateMac={d.asset.private_mac} keepsOut={d.removal_keeps} error={act.remove}
         onConfirm={(agent) => act.remove.mutate(agent, { onSuccess: () => { toast.success(t('delete.done', { name })); void navigate('/devices') } })} />
     </Notice>
@@ -625,6 +632,7 @@ function Body() {
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
   const act = useDeviceAction(id)
+  const words = useOutcomeWords()
   const [adding, setAdding] = useState(false)
   const [del, setDel] = useState(false)
   const [ign, setIgn] = useState(false)
@@ -746,6 +754,8 @@ function Body() {
           {first ? <Button variant="primary" onClick={() => openFinding(first.finding)}><Wrench />{t('detail.openFix')}</Button> : null}
           {menu}
         </>} />
+      {/* a change whose match was still running when the box answered: what came of it, read until it settled */}
+      <LastChange device={{ id: a.id, name }} />
       {a.is_box ? <BoxNotice assetId={a.id} /> : null}
       {/* #829: before the approval, since merging a new row into the known device answers its approval too */}
       <PossibleSameNotice me={{ id: a.id, name, approved: a.approved, ignored: a.ignored_at != null }} list={d.possible_same ?? []} onMerged={onMerged} />
@@ -769,7 +779,7 @@ function Body() {
       <DeleteDialog open={del} onOpenChange={setDel} name={name} findings={d.findings_count} pending={act.remove.isPending} agent={d.agent} privateMac={a.private_mac} keepsOut={d.removal_keeps} error={act.remove}
         onConfirm={(agent) => act.remove.mutate(agent, { onSuccess: () => { toast.success(t('delete.done', { name })); void navigate('/devices') } })} />
       <IgnoreDialog open={ign} onOpenChange={setIgn} name={name} mac={a.mac} findings={d.findings_count} pending={act.ignore.isPending} error={act.ignore}
-        onConfirm={() => act.ignore.mutate(true, { onSuccess: () => { setIgn(false); toast.success(t('pending.ignored', { name }), { description: t('pending.ignoredLater') }) } })} />
+        onConfirm={() => act.ignore.mutate(true, { onSuccess: (r) => { setIgn(false); words.toast(r.outcome, { said: t('pending.ignored', { name }), device: { id: a.id, name }, here: true }, { description: t('pending.ignoredLater') }) } })} />
     </>
   )
 }

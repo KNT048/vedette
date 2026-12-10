@@ -156,6 +156,15 @@ func makerWords(s string) string {
 	return strings.Join(w, " ")
 }
 
+// forgetKept drops what a person kept of a field on the device: a keep holds for the pair (the person's value, the value read), so
+// a person's value that changes (set, cleared, or replaced by Use detected) asks again about any reading that differs from it.
+func forgetKept(ctx context.Context, tx *sql.Tx, id, field string) error {
+	if _, err := tx.ExecContext(ctx, `DELETE FROM inv_detected_keep WHERE asset_id = ? AND field = ?`, id, field); err != nil {
+		return fmt.Errorf("inventory: forget the kept %s: %w", field, err)
+	}
+	return nil
+}
+
 // keptSet reads the (field, detected value) pairs a person kept on the device.
 func keptSet(ctx context.Context, q querier, id string) (map[[2]string]bool, error) {
 	rows, err := q.QueryContext(ctx, `SELECT field, detected FROM inv_detected_keep WHERE asset_id = ?`, id)
@@ -218,6 +227,17 @@ func (s *Service) findDiffers(ctx context.Context, q querier, id, field, detecte
 			return d, nil
 		}
 	}
+	// A person's OS that a source contradicts is no difference here (osDiffers) but its own block (OSCorrection): the person uses the
+	// reading or keeps theirs against it the same way, and once kept it is gone from here as a kept difference is.
+	if field == "os" {
+		c, err := osCorrection(ctx, q, id)
+		if err != nil {
+			return Differs{}, err
+		}
+		if c != nil && c.Disagrees && c.Detected.Value == detected {
+			return Differs{Field: "os", Entered: c.Value, Detected: c.Detected.Value, Source: c.Detected.Source, Basis: c.Detected.Basis, SeenAt: c.Detected.SeenAt}, nil
+		}
+	}
 	return Differs{}, detectedGone()
 }
 
@@ -236,6 +256,9 @@ func (s *Service) UseDetected(ctx context.Context, actor, id, field, detected st
 		name := deviceName(ctx, tx, id)
 		if _, err := tx.ExecContext(ctx, `DELETE FROM inv_observation WHERE asset_id = ? AND field = ? AND source = 'manual'`, id, field); err != nil {
 			return fmt.Errorf("inventory: drop the entered value: %w", err)
+		}
+		if err := forgetKept(ctx, tx, id, field); err != nil {
+			return err
 		}
 		if _, err := s.RecomputeAsset(ctx, tx, id); err != nil {
 			return err

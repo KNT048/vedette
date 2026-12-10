@@ -200,11 +200,22 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   stays (an old switch whose SSH is turned off and managed from the console): it needs the measure (`TrHandle` mitigated, the note,
   `ErrMeasureRequired`) and has a review day (`review_at`, `Trigger.Until` on mitigated: tomorrow to 365 days ahead, `ErrBadReview`;
   `MitigationReviewDays` (90) ahead when not given), set exactly while the finding is mitigated. It is answered from the Close dialog
-  (`POST /findings/handle` `review`) or on a question (`POST /findings/questions/mitigate`), and stays detected. Vedette checks it:
-  a reading over the network newer than the mark that still reaches the flaw (a banner of the service on the finding's line, whether
-  or not the match compares it: `TrDetected` with basis `banner_version` or `scan`, `TrReached` from `checkMitigations` for a line the
-  match does not compare; sources `nmap` and `scan` only, a sensor's guess never: what the device announces by itself, LLDP, SSDP and
-  mDNS read as `passive`, states its system whatever service is off, so it is no sighting) marks it "mitigation not seen" (`mitigation_seen_at`, `mitigation_seen`,
+  (`POST /findings/handle` `review`) or on a question (`POST /findings/questions/mitigate`), and stays detected. Vedette checks it
+  on the services it is about. At the mark (`Handle`, `MitigateQuestions`) it takes the open TCP ports the finding's line was read on
+  over the network (`Software.LinePorts`, from inventory: every `nmap`/`scan` reading of the line, never a guess, also the ones the
+  resolver folds into another row) into `mitigation_ports` ("22,443") and `mitigation_ports_at` (the mark's time; marked again, taken
+  again). When the mark knows ports, the measure is not seen when none of them went quiet and at least one answered a network scan
+  again after the mark (`checkMitigations` → `TrReached` with the ports; words "port 22 still answers with OpenSSH 9.6p1", "ports 21,
+  22 and 3 more still answer with …"): a port of the mark quiet is one no longer among the line's open ports (a scan that finds it
+  closed removes it with its reading) and is the measure's own effect (SSH turned off while the web admin still answers on the same
+  line); a port still open that no scan read since the mark (the weekly follow-up reads ports outside the normal scan) is not looked at
+  yet, never quiet; a banner the match compares, one reading of one port, decides nothing then. When the mark knows no port (the line
+  was read on no port, only the device's own list read it, an older build's mark, a mark whose `mitigation_ports_at` is not its
+  `resolved_at`, a device that could not be read), a reading over the network newer than the mark counts (a scan's banner of the line,
+  `TrDetected` basis `banner_version`, or `TrReached` on the line's newest network reading, `LineReadAt`, also one folded behind an
+  SNMP row): noisier, never silent. A safe check that still finds the flaw counts on any port (`TrDetected` basis `scan`). Sources
+  `nmap` and `scan` only, a sensor's guess never: what the device announces by itself, LLDP, SSDP and mDNS read as `passive`, states
+  its system whatever service is off, so it is no sighting. Such a reading marks it "mitigation not seen" (`mitigation_seen_at`, `mitigation_seen`,
   event `mitigation_not_seen`, audit `findings.mitigation_not_seen`, bus `findings.finding.mitigation_check` kind `not_seen`): said
   once, a later sighting only moves the time. The device's own list (its agent, SNMP, a package release, a person's entry) is no such
   sign: a mitigation leaves the software installed. The review day reminds once (`TrTick`, `review_told`, event `review_due`, audit
@@ -216,15 +227,17 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   reopen of a mitigation the data no longer detects opens it held (`no_proof`) for the closing gate to decide at the next match. The silence stays marked (`Evidence.MitigationSilence`, set where `silenceVia` holds) until the data detects the finding again or the closing gate closes it on proof (a version read past the fix; the close takes the mark off, so a later reopen reads that word): a reopen, the end of a handling marked since (an acceptance) and every later match hold such a finding, whatever its handling now (a handling stands, not detected), and its line's absence or a clear safe check never closes it, in the gate (`gateGoneOf`) nor in `Transition` (`TestMitigation_TheSilenceOfAMitigationNeverClosesItLater`, `TestMitigation_TheDataStillClosesASilentFinding`, the table's `open, held, network silent`); a reading of the version (`version_moved`, `distro_fixed`) or the device's own list losing the software still
   credits the patch. Home counts mitigations apart from closes (`Overview.mitigations`: total, not seen, review due, to check), and the
   lists say both marks under the handled line (`Handled.review_at`, `review_due`, `mitigation_seen`).
-  A row an older build wrote after a rollback (a mitigation with no review day, or a review day or sighting before its mark: marked again over the last mark; another handling that kept a mitigation's marks) reads
+  A row an older build wrote after a rollback (a mitigation with no review day, or a review day, sighting or ports before its mark: marked again over the last mark; another handling that kept a mitigation's marks or ports) reads
   as this build writes it (`healMitigation` in `scanFinding`), and `Reconcile` writes it so (`healMitigations`; a missing review day is
   90 days after the mark and at least a week ahead, as migration 0015's backfill).
   `TestTransition_EveryStateAndTrigger` (states `mitigated`, `mitigated, review due`, `mitigated, not seen`, `mitigated, network
   silent`; triggers `handle mitigated, no measure`, `reached, new reading`, `detected, the device's own announcement`),
-  `TestTransition_ASilentMitigationReopensHeld`, `TestMigrationMitigationReviewBackfill`, `TestMitigation_RowsAnOlderBuildWroteHeal`, `TestMitigation_*`, `TestMitigateQuestions`, `TestHandle_MitigatedTakesAMeasureAndAReviewDay`.
+  `TestTransition_ASilentMitigationReopensHeld`, `TestMigrationMitigationReviewBackfill`, `TestMitigation_RowsAnOlderBuildWroteHeal`, `TestMitigation_*`, `TestMitigateQuestions`, `TestHandle_MitigatedTakesAMeasureAndAReviewDay`;
+  the ports: `TestMitigation_ThePortsOfTheMarkAreChecked`, `TestMitigation_AMarkWithoutItsPortsKeepsTheOlderRule`, `TestTransition_AMitigationIsReachedOnItsPorts`,
+  `TestMitigation_AMarkTakesTheLinesPorts`, `TestWiringAMitigationIsCheckedOnThePortsItsLineAnsweredOn` (cmd/vedette).
 - **M-4 Invariants.** Held by database CHECKs, `Finding.Validate` and `vedette selfcheck`: open exactly when there is no
   resolution, `via`, `resolved_by` or `resolved_at`; accepted exactly with a last day; mitigated exactly with a review day, and only a
-  mitigation has the review's reminder or a sighting (`findings.mitigation_marks`); `version_moved` exactly with two different
+  mitigation has the review's reminder, a sighting or the ports of its mark, `mitigation_ports` and `mitigation_ports_at` both or neither (`findings.mitigation_marks`); `version_moved` exactly with two different
   versions; every open vocabulary value is one the Go type lists; every open finding's `fix_key` names its stored fix (`findings.fix_key_names_stored_fix`);
   an open finding is detected (`findings.open_is_detected`).
   Open total = sum by device = sum by `fix_key`: every open row is in exactly one group of each, so the API test

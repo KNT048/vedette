@@ -17,8 +17,10 @@ func TestReadViewCoversTheMatchInput(t *testing.T) {
 		"Platform"}
 	// Guess is the reading's instance (nmap's os_guess), part of which reading it is; SeenAt is when it was read, not what (it moves at
 	// every list and decides no verdict). Ports are the device's open ports that name the reading (inv_service), which decide no verdict:
-	// a change of them that lapses a person's answer announces the match (lapsePlatforms).
-	notCompared := []string{"Guess", "SeenAt", "Ports"}
+	// a change of them that lapses a person's answer announces the match (lapsePlatforms). LinePorts and LineReadAt are what every
+	// network reading of the line says, on which open ports and when: like SeenAt they decide no verdict, and a mitigation's check
+	// (findings M-3c) reads them at the device's next match.
+	notCompared := []string{"Guess", "SeenAt", "Ports", "LinePorts", "LineReadAt"}
 	ofReading := map[string]string{"Display": "display", "Version": "version", "PkgVersion": "pkgVersion", "PkgSource": "pkgSource",
 		"CPE": "cpe", "SetBy": "setBy", "Packaged": "packaged", "PkgOrigin": "meta", "Meta": "meta"}
 	view := reflect.TypeFor[readView]()

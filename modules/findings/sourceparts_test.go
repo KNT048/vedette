@@ -3,12 +3,16 @@ package findings
 import (
 	"database/sql"
 	"slices"
+	"strings"
 	"testing"
+	"time"
 )
 
-// pppRow is an agent's apk row of a binary of Alpine's ppp source package the catalogue does not name.
+// pppRow is an agent's apk row of a binary of Alpine's ppp source package the catalogue does not name, as the inventory gives it: its
+// match key is its own name.
 func pppRow(name, rel string) Software {
-	return Software{ID: "l-" + name, Display: name, Vendor: name, Product: name, Version: "2.5.2", Source: "agent", Packaged: true, PkgVersion: rel, PkgSource: "ppp"}
+	return Software{ID: "l-" + name, Display: name, Vendor: name, Product: name, Version: "2.5.2", Source: "agent", Packaged: true, PkgVersion: rel,
+		PkgSource: "ppp", KevKeys: []string{name + "|" + name}}
 }
 
 // pppHole is a CVE Alpine's data lists under the ppp source, fixed in 2.5.4-r0 on 3.23.
@@ -74,11 +78,10 @@ func TestSourceParts_OneFindingPerSourcePackage(t *testing.T) {
 	}
 }
 
-// Findings an earlier match opened on each binary of a source package (each binary at its own release then) become one when the
-// binaries read one release: the line that stands for them takes one, the others fold into it with their history, and none closes as
-// if the software went from the device (a false "patched").
-func TestSourceParts_EarlierFindingsOfTheBinariesFoldIntoOne(t *testing.T) {
-	t.Parallel()
+// pppEnv is a findings service with the Alpine router gw-alpine (lines l-ppp, l-ppp-chat, l-ppp-openrc) and pppHole as the only
+// entry; device gives the router's three ppp binaries at the given releases, in that order.
+func pppEnv(t *testing.T) (*env, func(rels ...string) Asset) {
+	t.Helper()
 	e := newEnv(t)
 	ctx := t.Context()
 	if err := e.db.Write(ctx, func(tx *sql.Tx) error {
@@ -97,31 +100,125 @@ func TestSourceParts_EarlierFindingsOfTheBinariesFoldIntoOne(t *testing.T) {
 	}
 	e.feeds.vulns = []Vuln{pppHole()}
 	e.inv.assets["a-gw-alpine"] = AssetView{ID: "a-gw-alpine", Hostname: ptr("gw-alpine"), IP: "192.0.2.1", Kind: "firewall"}
-	device := func(rels ...string) Asset {
+	return e, func(rels ...string) Asset {
 		a := Asset{ID: "a-gw-alpine", Name: "gw-alpine", OS: "Alpine Linux 3.23.8", AgentOS: "Alpine Linux 3.23.8"}
 		for i, n := range []string{"ppp", "ppp-chat", "ppp-openrc"} {
 			a.Software = append(a.Software, pppRow(n, rels[i]))
 		}
 		return a
 	}
-	e.inv.match["a-gw-alpine"] = device("2.5.2-r0", "2.5.2-r1", "2.5.2-r2") // three releases: three software, three findings
-	res, err := e.svc.OnMatchChanged(ctx, "a-gw-alpine")
-	if err != nil || len(res.Created) != 3 {
-		t.Fatalf("the test needs a finding per binary: %+v %v", res, err)
+}
+
+// match runs the match of gw-alpine as device reads it and returns the result.
+func (e *env) matchRouter(a Asset) UpsertResult {
+	e.t.Helper()
+	e.inv.match["a-gw-alpine"] = a
+	res, err := e.svc.OnMatchChanged(e.t.Context(), "a-gw-alpine")
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	return res
+}
+
+// routerFindings is every finding of gw-alpine: id -> "state line via".
+func (e *env) routerFindings() map[string]string {
+	e.t.Helper()
+	rows, err := e.db.Reader().QueryContext(e.t.Context(), `SELECT id, state, ifnull(software_id, ''), ifnull(via, '') FROM fnd_finding WHERE asset_id = 'a-gw-alpine'`)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	defer func() { _ = rows.Close() }()
+	out := map[string]string{}
+	for rows.Next() {
+		var id, state, line, via string
+		if err := rows.Scan(&id, &state, &line, &via); err != nil {
+			e.t.Fatal(err)
+		}
+		out[id] = state + " " + line + " " + via
+	}
+	return out
+}
+
+// Findings an earlier match opened on each binary of a source package (each binary at its own release then) become one when the
+// binaries read one release: the line that stands for them takes one, the others fold into it with their history, and none closes as
+// if the software went from the device (a false "patched").
+func TestSourceParts_EarlierFindingsOfTheBinariesFoldIntoOne(t *testing.T) {
+	t.Parallel()
+	e, device := pppEnv(t)
+	res := e.matchRouter(device("2.5.2-r0", "2.5.2-r1", "2.5.2-r2")) // three releases: three software, three findings
+	if len(res.Created) != 3 {
+		t.Fatalf("the test needs a finding per binary: %+v", res)
 	}
 	was := res.Created
-	e.inv.match["a-gw-alpine"] = device("2.5.2-r0", "2.5.2-r0", "2.5.2-r0")
-	if _, err := e.svc.OnMatchChanged(ctx, "a-gw-alpine"); err != nil {
-		t.Fatal(err)
+	if res := e.matchRouter(device("2.5.2-r0", "2.5.2-r0", "2.5.2-r0")); len(res.Created) != 0 {
+		t.Errorf("one release: %d findings created, want none", len(res.Created))
 	}
-	if n := e.count(`SELECT count(*) FROM fnd_finding WHERE asset_id = 'a-gw-alpine'`); n != 1 {
-		t.Fatalf("%d findings of the flaw, want one", n)
+	got := e.routerFindings()
+	if len(got) != 1 {
+		t.Fatalf("findings %v, want one", got)
 	}
-	var id, line, state string
-	if err := e.db.Reader().QueryRowContext(ctx, `SELECT id, ifnull(software_id, ''), state FROM fnd_finding WHERE asset_id = 'a-gw-alpine'`).Scan(&id, &line, &state); err != nil {
-		t.Fatal(err)
+	for id, v := range got {
+		if !slices.Contains(was, id) || v != "open l-ppp " {
+			t.Errorf("the finding %s is %q, want one of the binaries' (%v) open on l-ppp", id, v, was)
+		}
 	}
-	if !slices.Contains(was, id) || line != "l-ppp" || state != "open" {
-		t.Errorf("the finding %s is %s on %s, want one of the binaries' (%v) open on l-ppp", id, state, line, was)
+}
+
+// The binaries' findings from before, folded, close once the update reaches every binary: none stays held open for want of a proof
+// on a binary that is no longer matched on its own (review H1).
+func TestSourceParts_TheUpdateOfEveryBinaryClosesTheFoldedFinding(t *testing.T) {
+	t.Parallel()
+	e, device := pppEnv(t)
+	if res := e.matchRouter(device("2.5.2-r0", "2.5.2-r1", "2.5.2-r2")); len(res.Created) != 3 {
+		t.Fatalf("the test needs a finding per binary: %+v", res)
+	}
+	e.advance(time.Hour)
+	e.matchRouter(device("2.5.4-r0", "2.5.4-r0", "2.5.4-r0")) // Alpine's fixed release on every binary
+	got := e.routerFindings()
+	if len(got) != 1 {
+		t.Fatalf("findings %v, want the binaries' one", got)
+	}
+	for id, v := range got {
+		if !strings.HasPrefix(v, "handled l-ppp ") || strings.HasSuffix(v, " ") {
+			t.Errorf("the finding %s is %q, want handled on l-ppp with the reason the update gives", id, v)
+		}
+	}
+}
+
+// A binary updated alone leaves the flaw on its source's other binaries: the finding goes to the line that now stands for them, open,
+// with its id; nothing closes as fixed while the device still has the flaw, and no second finding opens (review M1).
+func TestSourceParts_ABinaryUpdatedAloneLeavesTheFindingOnTheOthers(t *testing.T) {
+	t.Parallel()
+	e, device := pppEnv(t)
+	res := e.matchRouter(device("2.5.2-r0", "2.5.2-r0", "2.5.2-r0"))
+	if len(res.Created) != 1 {
+		t.Fatalf("the test needs the source's one finding: %+v", res)
+	}
+	e.advance(time.Hour)
+	if res := e.matchRouter(device("2.5.4-r0", "2.5.2-r0", "2.5.2-r0")); len(res.Created) != 0 {
+		t.Errorf("ppp updated alone: %d findings created, want none", len(res.Created))
+	}
+	if got := e.routerFindings(); len(got) != 1 || got[res.Created[0]] != "open l-ppp-chat " {
+		t.Errorf("findings %v, want %s open on l-ppp-chat", got, res.Created[0])
+	}
+}
+
+// A package another party built (a vendor's repository) is matched as its upstream product and keeps its own row: never a source
+// part, whatever its source package (review H2).
+func TestSourceParts_AVendorsPackagesAreNotGrouped(t *testing.T) {
+	t.Parallel()
+	row := func(name string) Software {
+		s := Software{ID: "l-" + name, Display: name, Vendor: name, Product: name, Version: "8.0.15", Source: "agent", Packaged: true,
+			PkgVersion: "8.0.15", PkgSource: "mongodb-org", PkgOrigin: PkgOriginVendor, KevKeys: []string{name + "|" + name}}
+		return s
+	}
+	a := Asset{ID: "db", Name: "db", OS: "Ubuntu 24.04.3 LTS", AgentOS: "Ubuntu 24.04.3 LTS", Software: []Software{row("mongodb-org-server"), row("mongodb-org-shell")}}
+	if got := sourceParts(a); len(got) != 0 {
+		t.Errorf("a vendor's packages: parts %v", got)
+	}
+	chosen := pppRow("ppp-chat", "2.5.2-r0")
+	chosen.AIProduct = &AIProduct{}
+	if got := sourceParts(Asset{ID: "r", OS: "Alpine Linux 3.23.8", AgentOS: "Alpine Linux 3.23.8", Software: []Software{pppRow("ppp", "2.5.2-r0"), chosen}}); len(got) != 0 {
+		t.Errorf("a row whose product was chosen: parts %v", got)
 	}
 }

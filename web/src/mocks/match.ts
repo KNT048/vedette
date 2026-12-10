@@ -107,3 +107,43 @@ export function reopenNotInstalled(assetId: string): number {
   }))
   return n
 }
+
+/** Flaws the sample data ties to an operating system (the backend's OS and platform findings): open while the device's OS in use is
+ *  that system, closed by Vedette when a person's OS says it is another one. Sample only: the Junos switch's BIND flaw. */
+const OS_FLAWS: { cve: string; os: RegExp; product: string }[] = [{ cve: 'CVE-2015-5477', os: /\bjunos\b/i, product: 'Junos OS' }]
+
+/** Match a device again after its OS changed (a person's OS set or cleared, a detected value used), as the backend's match does: the
+ *  OS-bound flaws open or close with the OS now in use, and a finding the match leaves as it was is not touched (the backend moves its
+ *  last match on at most once a day, findings transition.go), so a match that changes nothing leaves no trace in the findings. */
+export function rematchOs(assetId: string): void {
+  const a = assetsStore.get().find((x) => x.id === assetId)
+  if (!a) return
+  const now = nowIso()
+  const os = a.os?.value ?? ''
+  const name = a.name ?? a.hostname ?? a.ip
+  const add: Finding[] = []
+  let list = [...findingsStore.get()]
+  let changed = false
+  for (const rule of OS_FLAWS) {
+    if (!rule.os.test(a.software.map((s) => s.display).join(' ')) && !rule.os.test(os)) continue // a device that never ran it
+    const at = list.findIndex((f) => f.asset_id === a.id && f.cve === rule.cve)
+    const f = at >= 0 ? list[at]! : null
+    const open = !!f && (f.status === 'confirmed' || f.status === 'suspected')
+    if (rule.os.test(os) && !open) {
+      changed = true
+      if (f) list[at] = { ...f, status: 'suspected', last_seen: now, resolved_by: null, resolved_at: null, resolution_note: null, history: [...f.history, { ts: now, user: 'system', action: 'reopened', note: `${name} runs ${os} again` }] }
+      else add.push({
+        id: newId('f'), asset_id: a.id, cve: rule.cve, status: 'suspected', severity: 'high', confidence: 0.6, basis: 'version',
+        evidence: { summary: `${name} runs ${os}. Juniper lists ${rule.product} releases of this line as affected by ${rule.cve}.`, checked_at: now },
+        first_seen: now, last_seen: now, resolved_by: null, resolved_at: null, resolution_note: null,
+        history: [{ ts: now, user: 'system', action: 'created', note: `Matched ${rule.product} on ${os}` }],
+      })
+    } else if (!rule.os.test(os) && open) {
+      const note = `Closed by Vedette: ${name} runs ${os || 'no known system'}, which this flaw does not affect.`
+      changed = true
+      list[at] = { ...f!, status: 'not_relevant', last_seen: now, resolved_by: 'system', resolved_at: now, resolution_note: note, history: [...f!.history, { ts: now, user: 'system', action: 'not_relevant', note }] }
+    }
+  }
+  if (add.length) list = [...add, ...list]
+  if (changed) findingsStore.set(list)
+}

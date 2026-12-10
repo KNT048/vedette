@@ -237,7 +237,11 @@ detail is in its doc comment.
 - **INV-51** `DeviceRefs` says both whether a device is approved and whether it is ignored.
 - **INV-46** A device's manual-source time is when a person last entered something, never a report.
 - **INV-47** A value a person entered keeps winning; the device page says when a trusted source reads another (`detected_differs`),
-  and the person can use it or keep theirs (`inv_detected_keep`).
+  and the person can use it or keep theirs (`inv_detected_keep`). A person's OS that a source contradicts is not a difference but
+  its own block (`os_correction.disagrees`); Use detected and Keep take it the same way, and a kept one clears `disagrees` until
+  the sources read another value. A keep holds for the pair (the person's value, the value read): when the person's value of the
+  field changes (set, cleared, Use detected) every keep of that field goes. Within that pair a reading that goes A → B → A stays
+  quiet on A again (the keep of A remains), and a second Keep of a kept value is 409 `detected_changed`.
 - **INV-11** Deleting a device deletes its findings (the count is shown first); the removal stays (INV-59).
 - **INV-27** Device kinds come from `content/devicetypes/types.json`; each kind acts as one of the base kinds for fragility and
   scanning.

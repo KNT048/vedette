@@ -38,9 +38,9 @@ type installAttrs struct {
 	// line by, its 32-bit system), not a person's word or a product's release practice. Only such a platform proves a pair not affected
 	// by NVD's rows for other platforms (platformApart).
 	osReported, archReported bool
-	// notOn are the systems a person said the line does not run on (Software.Platform.Not) while nothing else names its system: rows
-	// pinned to one of them do not apply to it.
-	notOn []string
+	// notOn are the systems a person said the line does not run on (Software.Platform.Not, joined by ",": installAttrs stays
+	// comparable) while nothing else names its system: rows pinned to one of them do not apply to it.
+	notOn string
 }
 
 // The editions Mozilla builds Firefox and Thunderbird in, as NVD writes them in sw_edition.
@@ -280,7 +280,7 @@ func installOf(s Software, a Asset) installAttrs {
 			at.platform, at.platformWhy, at.osReported = f, "a person said it runs on "+clean(p.Is), false
 		}
 	} else if len(p.Not) > 0 && at.platform == "" {
-		at.notOn = p.Not
+		at.notOn = strings.Join(p.Not, ",")
 	}
 	return at
 }
@@ -523,7 +523,7 @@ func (at installAttrs) judge(c CPE, sw CPE, hasSW bool, sib *siblings) (CPE, boo
 
 // saidNotOn says a person said the line runs on none of family w's builds (w, or a system w is a build of, is one they named).
 func (at installAttrs) saidNotOn(w string) bool {
-	return slices.ContainsFunc(at.notOn, func(n string) bool { return platformWithin(w, n) })
+	return at.notOn != "" && slices.ContainsFunc(strings.Split(at.notOn, ","), func(n string) bool { return platformWithin(w, n) })
 }
 
 // everyOS says the rows of c's product pin target_sw to every system of everyOS between them (one row each or more): together they

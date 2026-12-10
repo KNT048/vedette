@@ -99,6 +99,13 @@ type Software struct {
 	// stated: the row holds the very release of the network OS the device states about itself (statedRow, set by deviceSoftware):
 	// whoever recorded it, its version is the device's own word.
 	stated bool
+	// Platform is a person's answer about the system the line runs on (inventory INV-60: a correction of the line, never of the device's
+	// OS), while the evidence it was given against holds; zero when none. It decides a platform question (platformCheck, installOf),
+	// never proves (the closing gate reads no person's platform).
+	Platform PlatformSaid `json:",omitzero"`
+	// Ports are the TCP ports a network scan read the row on (inventory MatchSoftware.Ports), lowest first: the service a finding of it
+	// is about. nil for every other row.
+	Ports []int `json:",omitempty"`
 	// AIProduct is the catalogue product the customer's AI chose for the line when nothing else identifies it (aiidentity.go: one
 	// choice per cleaned publisher and name, set on the line when findings reads its device); nil otherwise. It only opens: a version
 	// inside one of its ranges is a finding, and what its ranges say otherwise decides nothing (devMatch.aiGuard). Its package metadata
@@ -591,6 +598,8 @@ type Match struct {
 	ask askKind
 	// answer: with ask, the package release a person gave that is no release of the distribution (the question says so).
 	answer string
+	// answers: with ask platform, the answers of the question with what each decides (platformAnswersFor); nil otherwise.
+	answers []UncheckedAnswer
 	// otherProduct: no outcome, because the entry is about another product than the row (edgeLegacyOnly: an identity, not a proof that
 	// the row is not affected): the pair is not related, and the closing gate holds an open finding of it with that cause (identity_rule).
 	otherProduct bool
@@ -1137,8 +1146,10 @@ func (r *rowReader) row(e *entryRead, asks *[]Unchecked, i int, keyed bool) {
 			e.asked = keep(m)
 		}
 		u := uncheckedOf(s, v, m.ask.reason())
-		u.Answer = m.answer
+		u.Answer, u.answers = m.answer, m.answers
 		e.unchecked = append(e.unchecked, u)
+	case outSaid: // a person's answer about the line's system: decided, asked nothing, proved nothing
+		e.unproved = true
 	case outNeedVersion:
 		e.unproved, e.needs = true, true
 		e.needRows = append(e.needRows, i)
@@ -1478,6 +1489,9 @@ const (
 	outRuledOut                   // this product, ruled out without a proof about the version (keeps a finding open)
 	outNotAffected                // this product, and its version is proved outside every range
 	outQuestion                   // a platform-limited CVE only a person's answer decides (Match.ask)
+	// outSaid: a person's answer about the line's system says it runs on none the CVE affects (Software.Platform): no finding, no
+	// question, and no proof (the closing gate holds an open finding of it).
+	outSaid
 )
 
 // nvdProducts names the products of NVD entries for a sentence: "fusion, horizon client, remote console", the first three
@@ -2042,6 +2056,15 @@ func triagedAffected(a Asset, s Software, in swInfo, v Vuln, now time.Time) (Mat
 // judgeRanges is judge after the distribution's word: the platform list, the vendor's own rows, Windows' releases and NVD's ranges.
 func judgeRanges(a Asset, s Software, in swInfo, v Vuln, key []identity, now time.Time) (Match, outcome) {
 	ps := platformCheck(a, s, in, v.CVE, v.Distro, v.DistroLoading) // what a platform-limited CVE still needs on this row
+	if ps.said == "" && len(s.Platform.Not) > 0 && !HasPlatformLimit(v.CVE) {
+		// a CVE NVD's and the CVE record's rows limit to some systems: the person said the line runs on none of them
+		if scope, every := nvdPlatformScope(in, v, key); !every && s.Platform.rulesOut(scope) {
+			ps.said = s.Platform.sentence(v.CVE, "another system than "+platformNames(scope))
+		}
+	}
+	if ps.said != "" { // a person's answer settles it: no finding, no question, never a proof
+		return Match{CVE: v.CVE, SoftwareID: s.ID, SoftwareDisplay: clean(s.Display), Evidence: Evidence{Summary: "Not affected by a person's answer: " + ps.said, CheckedAt: now}}, outSaid
+	}
 	if ps.fixed {
 		note := "Not affected: " + ps.note + " Vedette closed this by itself and reopens it if a later match says the device is affected."
 		return Match{CVE: v.CVE, SoftwareID: s.ID, SoftwareDisplay: clean(s.Display), Evidence: Evidence{Summary: note, CheckedAt: now}, why: ps.note, pkgFixed: true, provedOn: strings.TrimSpace(s.PkgVersion), gate: shadowPlatformFixed(v, in, ps)}, outNotAffected
@@ -2149,7 +2172,8 @@ func judgeRanges(a Asset, s Software, in swInfo, v Vuln, key []identity, now tim
 		m := Match{CVE: v.CVE, SoftwareID: s.ID, SoftwareDisplay: clean(s.Display), Evidence: Evidence{Summary: note, CheckedAt: now}, agreed: agreed,
 			gate: shadowRanges(in, v, key, proof, w, agreed != "", agreedBy), provedOn: strings.TrimSpace(in.ver)}
 		return m, outNotAffected
-	case tri == Unknown && !in.given && !every && versionDecides(in, v, key):
+	case tri == Unknown && !in.given && !every && versionDecides(in, v, key) && ps.ask != askPlatform:
+		// (a platform question comes first: "Another system" settles it in one click, without the version)
 		return Match{}, outNeedVersion // One "add the version" item per software, not one finding per CVE
 		// #939: no NVD entry for the row gives a version, so adding one would decide nothing: a product match, which
 		// becomes a could-not-check row (no_nvd_data, no_nvd_versions)
@@ -2230,8 +2254,12 @@ func judgeRanges(a Asset, s Software, in swInfo, v Vuln, key []identity, now tim
 		l, fix := platformLimits[v.CVE], distroFixes(v.CVE, v.Distro)
 		note := fmt.Sprintf("%s Vedette cannot check %s on %s yet: it affects only %s, and %s. It is under \"Could not be checked\" with the question; Vedette reopens this if your answer says the device is affected.",
 			AskedNote, v.CVE, name, l.Affects, askGap(ps.ask, v.CVE, ps.other, fix))
-		return Match{CVE: v.CVE, SoftwareID: s.ID, SoftwareDisplay: clean(s.Display), Evidence: Evidence{Summary: note, CheckedAt: now}, ask: ps.ask, answer: ps.bad,
-			platformSaid: ps.other, bounded: m.bounded, fix: fix}, outQuestion
+		q := Match{CVE: v.CVE, SoftwareID: s.ID, SoftwareDisplay: clean(s.Display), Evidence: Evidence{Summary: note, CheckedAt: now}, ask: ps.ask, answer: ps.bad,
+			platformSaid: ps.other, bounded: m.bounded, fix: fix}
+		if ps.ask == askPlatform {
+			q.answers = platformAnswersFor(a, s, in, v, key, l.Only, fix, now)
+		}
+		return q, outQuestion
 	case ps.below: // Below the distribution's fix for the device's branch (or older than every fix): a version finding
 		m.Basis, m.Confidence, m.Severity, m.bounded, m.backed = BasisVersion, ConfVersion, SeverityHigh, true, true
 		if v.Ransomware || v.EPSS >= 0.5 {

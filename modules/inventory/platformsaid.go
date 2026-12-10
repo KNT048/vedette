@@ -126,8 +126,9 @@ func deviceServices(ctx context.Context, q querier, assetID string) ([]basisServ
 var portInstanceRE = regexp.MustCompile(`^port-(\d{1,5})$`)
 
 // readingPorts are the TCP ports a network scan's reading was read on, lowest first: the port of its instance when the scan read one port
-// (observe.PortInstance), else the open ports of the same source and address that name the reading's product (and its version, when the
-// port names one). nil for any other reading, or when no port names it.
+// (observe.PortInstance), else the open ports of the same source and address that name the reading's product with its version, or,
+// when none does, its product alone (a scan writes the software before the ports: in between, the ports still name the last version).
+// nil for any other reading, or when no port names it.
 func readingPorts(r Reading, svcs []basisService) []int {
 	if r.Source != "nmap" && r.Source != "scan" {
 		return nil
@@ -136,13 +137,19 @@ func readingPorts(r Reading, svcs []basisService) []int {
 		p, _ := strconv.Atoi(m[1])
 		return []int{p}
 	}
-	var out []int
+	var exact, named []int
 	for _, sv := range svcs {
-		if !sv.tcp || sv.source != r.Source || sv.addr != r.Addr || !strings.EqualFold(strings.TrimSpace(sv.product), strings.TrimSpace(r.Display)) ||
-			sv.version != "" && r.Version != "" && sv.version != r.Version {
+		if !sv.tcp || sv.source != r.Source || sv.addr != r.Addr || !strings.EqualFold(strings.TrimSpace(sv.product), strings.TrimSpace(r.Display)) {
 			continue
 		}
-		out = append(out, sv.port)
+		named = append(named, sv.port)
+		if sv.version == "" || r.Version == "" || sv.version == r.Version {
+			exact = append(exact, sv.port)
+		}
+	}
+	out := exact
+	if len(out) == 0 {
+		out = named
 	}
 	slices.Sort(out)
 	return slices.Compact(out)

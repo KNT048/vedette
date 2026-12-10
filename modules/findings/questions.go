@@ -71,6 +71,9 @@ type Unchecked struct {
 	aiNumbering bool
 	// silence: distro_silent only, why the distribution's data has no word on the package (distroSilence: one of DistroSilences).
 	silence string
+	// answers: platform_unknown, and not_comparable of Attribute AttrPlatform, the answers with what each decides
+	// (platformAnswersFor); nil otherwise.
+	answers []UncheckedAnswer
 }
 
 // explainUnchecked adds to each unchecked row with no version data its question needs (no_nvd_data, no_nvd_versions) what the reason
@@ -114,6 +117,11 @@ func (d *devMatch) explainUnchecked(us []Unchecked, vulns []Vuln) {
 		switch u.Reason {
 		case UncheckedNotComparable:
 			u.Attribute = blockingAttribute(in, v, keyIDs(v))
+			if u.Attribute == AttrPlatform { // the systems NVD's and the CVE record's rows pin, each answer with what it decides
+				if scope, every := nvdPlatformScope(in, v, keyIDs(v)); !every {
+					u.answers = platformAnswersFor(d.a, s, in, v, keyIDs(v), scope, nil, d.now)
+				}
+			}
 		case UncheckedNoNVDData, UncheckedNoNVDVersions:
 			if u.Reason == UncheckedNoNVDVersions {
 				u.Listed = slices.ContainsFunc(own, versionEvidence)
@@ -633,13 +641,19 @@ type UncheckedQuestion struct {
 	Answers []UncheckedAnswer `json:"answers"`
 }
 
-// UncheckedAnswer is one answer: OS set → one click sets the device's OS to it (PATCH /inventory/devices/{asset_id} {os}); Ask holds "os" →
-// the person types the OS (same call); Ask "pkg_version" → the person types the package release of the row (PATCH
-// /inventory/devices/{asset_id}/software/{software_id} {pkg_version}).
+// UncheckedAnswer is one answer. Platform set → one click says the system the software line runs on (PATCH
+// /inventory/devices/{asset_id}/software/{software_id} {platform}: a correction of the line, never of the device's OS); Ask
+// "pkg_version" → the person types the package release of the row (the same call, {pkg_version}). Outcome and Says are what Vedette
+// decides once it is given, computed before the click (platformAnswersFor); Chosen is the answer what the box trusts about the line's
+// system names, with that Evidence: it still takes the person's click.
 type UncheckedAnswer struct {
-	Label string   `json:"label"`
-	OS    *string  `json:"os,omitempty"`
-	Ask   []string `json:"ask,omitempty"` // "os", "pkg_version": what the person types (both for "Another system")
+	Label    string          `json:"label"`
+	Platform *PlatformAnswer `json:"platform,omitempty"`
+	Ask      []string        `json:"ask,omitempty"`     // "pkg_version": what the person types
+	Outcome  string          `json:"outcome,omitempty"` // one of AnswerOutcomes; "" when not computed
+	Says     string          `json:"says,omitempty"`    // the outcome in words
+	Chosen   bool            `json:"chosen,omitempty"`
+	Evidence string          `json:"evidence,omitempty"` // Chosen: what the box read that names it
 }
 
 // edgeLegacyOf says an NVD entry is about Edge Legacy (rowEntries).

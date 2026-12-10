@@ -124,8 +124,12 @@ var platformWords = []struct {
 	{"junos", "Juniper Junos OS", "", regexp.MustCompile(`(?i)\bjunos\b`), nil},
 }
 
-// platformParent is the parent of system id ("linux" for "alpine"), "" for a system without one or an unknown id.
+// platformParent is the parent of system id ("linux" for "alpine"; "linux" for debRPM, a deb or rpm build), "" for a system without one
+// or an unknown id.
 func platformParent(id string) string {
+	if id == debRPM {
+		return "linux"
+	}
 	for _, w := range platformWords {
 		if w.id == id {
 			return w.parent
@@ -730,23 +734,23 @@ func older(ver string, f *platformFix) bool {
 	return true
 }
 
-// platformAnswers are the answers to the platform question of a CVE (UncheckedItem.question): one click per platform it affects (per
-// branch of the fixed list: the device's OS, which on a scanned row confirms the platform and leads to the package release). There is no
-// answer for another system: the platform list is no statement a source publishes, so only a person's "not affected" settles that.
-func platformAnswers(l platformLimit, f *platformFix) []UncheckedAnswer {
+// platformAnswersOf is the answers of a stored platform question without the ones its match computed (a question an older build
+// stored): one per system the list names (per branch of the fixed list), then "Another system", none with an outcome. The next match
+// of the device stores them with theirs (platformAnswersFor).
+func platformAnswersOf(l platformLimit, f *platformFix) []UncheckedAnswer {
 	var out []UncheckedAnswer
 	for _, id := range l.Only {
 		if f != nil && f.Distro == id {
 			for _, b := range f.branches() {
 				os := platformName(id) + " " + b
-				out = append(out, UncheckedAnswer{Label: os, OS: &os})
+				out = append(out, UncheckedAnswer{Label: os, Platform: &PlatformAnswer{Is: os}})
 			}
 			continue
 		}
 		os := platformName(id)
-		out = append(out, UncheckedAnswer{Label: os, OS: &os})
+		out = append(out, UncheckedAnswer{Label: os, Platform: &PlatformAnswer{Is: os}})
 	}
-	return out
+	return append(out, UncheckedAnswer{Label: "Another system", Platform: &PlatformAnswer{Not: slices.Clone(l.Only)}})
 }
 
 // platformQuestion is the question of an unchecked CVE of reason platform_unknown or package_unknown on a device; nil for
@@ -760,13 +764,13 @@ func platformQuestion(cve, device string, reason UncheckedReason, answer string,
 	device = cmp.Or(clean(device), "this device")
 	switch reason {
 	case UncheckedPlatformUnknown:
-		q := &UncheckedQuestion{Text: strings.ReplaceAll(l.Ask, "{device}", device) + " " + cve + " affects only " + l.Affects + ".", Answers: platformAnswers(l, f)}
+		q := &UncheckedQuestion{Text: strings.ReplaceAll(l.Ask, "{device}", device) + " " + cve + " affects only " + l.Affects + ".", Answers: platformAnswersOf(l, f)}
 		if f != nil {
 			cmd := f.BranchCommand
 			q.Command = &cmd
 			q.Text += fmt.Sprintf(" Choose the %s release it runs (%s prints it).", platformName(f.Distro), cmd)
 		}
-		q.Text += " If it is another build, answer Not affected: Vedette's platform list is kept by hand, so it settles nothing by itself."
+		q.Text += " If it is another system, answer Another system: your answer is about this software only, never the device's OS."
 		return q
 	case UncheckedPackageUnknown:
 		if f == nil {

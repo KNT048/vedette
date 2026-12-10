@@ -209,6 +209,16 @@ func platformAnswersFor(a Asset, s Software, in swInfo, v Vuln, key []identity, 
 		says = fmt.Sprintf("Not affected: %s affects only %s, and the question closes. Vedette asks again if what it reads of %s changes (another port, another source).",
 			v.CVE, platformNames(scope), clean(s.Display))
 	}
+	if said := s.Platform.Not; len(said) > 0 { // asked again: the CVE's systems moved past what the person said (the scope changed)
+		var added []string
+		for _, id := range scope {
+			if !slices.ContainsFunc(said, func(n string) bool { return platformWithin(id, n) }) {
+				added = append(added, id)
+			}
+		}
+		says = fmt.Sprintf("Asked again: %s said it runs on none of %s, and %s now also affects %s. %s",
+			cmp.Or(s.Platform.By, "a person"), platformNames(said), v.CVE, platformNames(added), says)
+	}
 	another := UncheckedAnswer{Label: "Another system", Platform: &PlatformAnswer{Not: other}, Outcome: o, Says: says}
 	if ids, why := trustedPlatform(a, s, in); len(ids) > 0 && !slices.ContainsFunc(ids, func(id string) bool { return !apartFrom(id, scope) }) {
 		another.Chosen, another.Evidence = true, upperFirst(why)+"."

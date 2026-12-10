@@ -170,3 +170,26 @@ func TestPlatformAnswers_NVDRowsLimitedToSomeSystems(t *testing.T) {
 		t.Fatalf("every system: %+v, want the finding the version decides", res)
 	}
 }
+
+// The CVE's systems move past what a person said (a list that adds a system, a feed that pins another): the question comes back, and
+// its "Another system" says why it is asked again.
+func TestPlatformAnswers_AskedAgainWhenTheScopeGrows(t *testing.T) {
+	t.Parallel()
+	row := Software{ID: "c", Display: "Acme Agent", Vendor: "Acme", Product: "Agent", Version: "5.1", Source: "nmap", KevKeys: []string{"acme|agent"},
+		CPE: "cpe:2.3:a:acme:agent:5.1:*:*:*:*:*:*:*", Platform: PlatformSaid{Not: []string{"windows"}, By: "op@acme.example"}}
+	v := Vuln{CVE: "CVE-2099-0101", Vendor: "Acme", Product: "Agent", Affected: []Affected{
+		{CPE: "cpe:2.3:a:acme:agent:*:*:*:*:*:windows:*:*", Range: VersionRange{EndExcl: "6.0"}},
+		{CPE: "cpe:2.3:a:acme:agent:*:*:*:*:*:android:*:*", Range: VersionRange{EndExcl: "6.0"}},
+	}}
+	a := Asset{ID: "a", Name: "srv", Software: []Software{row}}
+	res := MatchAsset(a, []Vuln{v}, nil, t0)
+	if len(res.Unchecked) != 1 {
+		t.Fatalf("result %+v, want the question again", res)
+	}
+	as := res.Unchecked[0].answers
+	other := as[len(as)-1]
+	if !strings.HasPrefix(other.Says, "Asked again: op@acme.example said it runs on none of Windows, and CVE-2099-0101 now also affects Android.") ||
+		!slices.Equal(other.Platform.Not, []string{"android", "windows"}) {
+		t.Fatalf("another system %+v", other)
+	}
+}

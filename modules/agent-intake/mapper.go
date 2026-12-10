@@ -210,9 +210,23 @@ func mapPackages(snaps map[string][]row, limit int) (items []observe.Software, d
 		}
 	}
 	rpmRows = false
+	kernelPkg, kernelRel := packageKernel(snaps["kernel_info"])
+	// addKernel adds the Kernel row when pkg is the package that is the running kernel, at the release that runs; packaged as the list's
+	// other rows are (apk yes, pacman no), with no package release (packageKernel).
+	addKernel := func(pkg string, packaged bool) bool {
+		p, ok := productid.ByID(kernelProductID)
+		if !ok || pkg != kernelPkg {
+			return false
+		}
+		addPackage(p, pkg, kernelRel, packaged, "", "", observe.PkgMeta{})
+		return true
+	}
 	for _, r := range snaps["apk_packages"] {
 		if !apkNameRE.MatchString(r["name"]) || !apkver.Valid(r["version"]) {
 			dropped++ // not an Alpine package: never guessed
+			continue
+		}
+		if addKernel(r["name"], true) {
 			continue
 		}
 		name, origin, upstream := r["name"], cmp.Or(r["origin"], r["name"]), apkNVDVersion(r["version"])
@@ -235,6 +249,9 @@ func mapPackages(snaps map[string][]row, limit int) (items []observe.Software, d
 		name, version := r["name"], pacmanUpstream(r["version"])
 		if !apkNameRE.MatchString(strings.ToLower(name)) || version == "" {
 			dropped++
+			continue
+		}
+		if addKernel(strings.ToLower(name), false) {
 			continue
 		}
 		if p, ok := linuxProduct(name); ok {
@@ -275,6 +292,42 @@ func mapPackages(snaps map[string][]row, limit int) (items []observe.Software, d
 		}
 	}
 	return items, dropped
+}
+
+// The Kernel row of an apk or pacman list. Alpine and Arch name their kernels by flavour (linux-lts, linux-virt, linux-rpi; linux,
+// linux-lts, linux-zen, linux-hardened), not by release as Debian (linux-image-7.0.0-43-generic) or the Red Hat family (kernel-core
+// builds) do, so no package name says it is a kernel, and a name rule would also catch linux-firmware, linux-lts-dev or
+// linux-headers. The package reporter asks the machine's own package manager which installed package owns the running kernel's modules
+// (/lib/modules/<uname -r>/modules.builtin: apk info --who-owns, pacman -Qqo) and sends its name as kernel_info's "package"; that package
+// in the same request's list is the Kernel row (the catalogue's Linux kernel, as on Debian and the Red Hat family), every other package
+// stays under its own name. Its version is the running kernel's upstream release (kernelUpstreamRE of uname -r: Alpine "6.18.63-0-lts"
+// is 6.18.63, Arch "6.12.0-arch1-1" 6.12.0), never the package's: apk and pacman keep one kernel per flavour, so after an upgrade the
+// package is the new kernel while the machine runs the old one until it restarts, and a Kernel row at the package's release would call
+// a kernel fixed that still runs. The row has no package release: Alpine's secdb lists fixed apk releases of the package, which say
+// nothing of the kernel that runs, so findings has no distribution word on the row and NVD's ranges judge the running release (Alpine's
+// data lists fixed releases only: upstreamJudges). The upgrade also removes the running kernel's modules until the restart, so the
+// reporter then names no package: ingest keeps the one it named for the release that still runs (nodeKernel, withKernelPackage). No
+// package named, or one not in the list (a container or LXC guest runs the host's kernel, which no package of its own owns) → no Kernel
+// row: the list is as before.
+const kernelProductID = "linux-kernel"
+
+// kernelUpstreamRE is the upstream release at the start of a running kernel release (uname -r), in the form core/versionscheme's
+// linux-kernel scheme reads: two to four numbers, followed by the end or by a character that is neither a digit nor a dot.
+var kernelUpstreamRE = regexp.MustCompile(`^([0-9]{1,2}(?:\.[0-9]{1,4}){1,3})(?:[^0-9.]|$)`)
+
+// packageKernel is the package of an apk or pacman list that is the running kernel and the release the Kernel row gives it, from the
+// request's kernel_info row (the package reporter's version and package columns); "" when the row names no package or either column does
+// not fit.
+func packageKernel(rows []row) (pkg, release string) {
+	if len(rows) == 0 {
+		return "", ""
+	}
+	k, pkg := strings.ToLower(rows[0]["version"]), strings.ToLower(rows[0]["package"])
+	m := kernelUpstreamRE.FindStringSubmatch(k)
+	if pkg == "" || !apkNameRE.MatchString(pkg) || !kernelReleaseRE.MatchString(k) || m == nil {
+		return "", ""
+	}
+	return pkg, m[1]
 }
 
 // apkNameRE is the name of an Alpine (or Arch) package.
@@ -482,13 +535,43 @@ func observations(hint observe.AssetHint, snaps map[string][]row, mac string) []
 	if rows := snaps["system_info"]; len(rows) > 0 {
 		r := rows[0]
 		add(observe.Hostname, r["hostname"])
-		add(observe.Vendor, r["hardware_vendor"])
-		add(observe.Model, r["hardware_model"])
+		if !placeholderVendor(r["hardware_vendor"]) {
+			add(observe.Vendor, r["hardware_vendor"])
+		}
+		if !placeholderModel(r["hardware_vendor"], r["hardware_model"]) {
+			add(observe.Model, r["hardware_model"])
+		}
 	}
 	if mac != "" && len(out) > 0 { // the card's MAC, once per request that records something (hintConfidence in the inventory)
 		out = append(out, observe.Observation{AssetHint: hint, Field: observe.MAC, Value: mac, Source: observe.Agent, Confidence: 0.9})
 	}
 	return out
+}
+
+// The firmware's placeholders for a maker and a model. A board maker that leaves the SMBIOS system fields empty ships text such as
+// "Default string" or "To Be Filled By O.E.M." in them, and osquery's system_info and the package reporter (/sys/class/dmi/id) read
+// it as written: as a device's vendor and model it names nothing and hides the vendor the network card or a scan gives. The lists are
+// systemd's (hwdb.d/20-dmi-id.hwdb, "Filter out mostly meaningless names": ID_SYS_VENDOR_IS_RUBBISH, ID_PRODUCT_NAME_IS_RUBBISH),
+// compared like its modalias match, without spaces, and here without case; the same file drops a Supermicro server's "Super Server"
+// (the real model is on the base board). Such a value is not observed, for every agent: the device keeps the vendor and model it has.
+var (
+	placeholderVendors = []string{"defaultstring", "n/a", "o.e.m.", "oem", "systemmanufacturer", "tobefilledbyo.e.m."}
+	placeholderModels  = []string{"defaultstring", "n/a", "o.e.m.", "oem", "systemproductname", "systemname", "tobefilledbyo.e.m."}
+)
+
+// placeholderVendor says whether a system_info vendor is a firmware placeholder (placeholderVendors).
+func placeholderVendor(v string) bool { return slices.Contains(placeholderVendors, hwdbKey(v)) }
+
+// placeholderModel says whether a system_info model of that vendor is a firmware placeholder (placeholderModels, Supermicro's "Super
+// Server").
+func placeholderModel(vendor, model string) bool {
+	m := hwdbKey(model)
+	return slices.Contains(placeholderModels, m) || m == "superserver" && strings.HasPrefix(hwdbKey(vendor), "supermicro")
+}
+
+// hwdbKey is a firmware text as the placeholder lists compare it: lower case, without white space.
+func hwdbKey(v string) string {
+	return strings.ToLower(strings.Join(strings.Fields(v), ""))
 }
 
 // ---- Windows release and update revision ----

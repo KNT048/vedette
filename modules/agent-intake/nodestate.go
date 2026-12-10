@@ -13,22 +13,24 @@ import (
 
 // The state of an agent, judged by its own rhythm (NodeHealth). The box cannot see the flags on the machine, so the rhythm is what the
 // agent was told and what it does. call_every_s is how often it was told to call: osquery fetches its config every five minutes
-// (--config_refresh=300 of the install scripts), the package reporter of scripts/osquery.sh (for systems osquery does not run on) runs
-// once an hour, a Wazuh agent is judged at the pull interval by when Wazuh last heard from it. call_gap_s is the agent's own smoothed gap between two config fetches in a row
+// (--config_refresh=300 of the install scripts), so does the package reporter of scripts/osquery.sh (for systems osquery does not run
+// on) from version 2 (it runs every five minutes and fetches its config first, pollingReporter), an older reporter runs once an hour and
+// never fetches its config, a Wazuh agent is judged at the pull interval by when Wazuh last heard from it. call_gap_s is the agent's own smoothed gap between two config fetches in a row
 // (the calls the refresh promises, at the pace it was told), forgotten when results come after a silence it called quiet (forgetSQL). report_every_s is the longest interval of its report schedule: it delivers results at least that
 // often whether or not it fetches its config. Quiet is a silence longer than three of the rhythm: the longer of what it was told and
 // what it does, or, while the box has not seen it fetch its config twice, of what it was told and its report schedule. One lost call (a
-// busy box, a network blip) never makes an agent quiet, a stopped osquery service is found within a quarter of an hour, and an agent that
-// calls less often than it was told (an older install without the config refresh, which calls only with its hourly results, or the
-// package reporter) is never quiet between two of its own calls.
+// busy box, a network blip) never makes an agent quiet, a stopped osquery service or package reporter is found within a quarter of an
+// hour, and an agent that calls less often than it was told (an older install without the config refresh, which calls only with its
+// hourly results) or an hourly reporter before version 2 is never quiet between two of its own calls.
 const (
 	StateReporting     = "reporting"
 	StateQuiet         = "quiet"
 	StateNeverReported = "never_reported"
 	StateReplaced      = "replaced" // a newer agent of the same machine took over; the older record is only kept until it is removed or pruned
 
-	configRefresh = 5 * time.Minute // what the install scripts set (--config_refresh=300)
-	// reporterEvery is the package reporter's schedule: one run an hour, at a minute of its own plus up to a minute of random delay.
+	configRefresh = 5 * time.Minute // what the install scripts set (--config_refresh=300); the package reporter's run from version 2
+	// reporterEvery is the schedule of a package reporter before version 2: one run an hour, at a minute of its own plus up to a minute of
+	// random delay, without a config fetch.
 	reporterEvery = time.Hour + time.Minute
 	quietCalls    = 3 // missed calls before quiet
 
@@ -92,6 +94,19 @@ func nextGap(old, gap, every time.Duration) time.Duration {
 	return old - (old-gap)/8
 }
 
+// What reports on a machine enrolled through the osquery endpoints (NodeState.Program, ReportState.Program).
+const (
+	ProgramOsquery  = "osquery"  // osquery (it enrolled with its version, host_details.osquery_info)
+	ProgramReporter = "reporter" // the Vedette package reporter of scripts/osquery.sh, for systems osquery does not run on
+)
+
+// ReporterVersion is the version of the package reporter this box installs: the RVERSION line of scripts/osquery.sh (a test holds the
+// two equal). A reporter that sent an older version with its config fetch, or none (the hourly reporters before version 2, which
+// never fetch their config), is outdated: the box cannot change the script on a machine (it never sends code to run), so the device
+// page asks for the install command to be run again, and an ask to report now is refused (AskReport). Raise it with every change of
+// what the reporter sends or how it reads the box's answers.
+const ReporterVersion = 2
+
 // NodeState is one enrolled osquery agent as the screens show it.
 type NodeState struct {
 	ID, TokenID, Host, OS string // OS is "windows" or "linux" (what picks the service commands)
@@ -102,6 +117,8 @@ type NodeState struct {
 	QuietSince            time.Time     // State quiet: the last call; zero otherwise
 	ReplacedBy            string        // State replaced: the id of the newer node
 	Rhythm                time.Duration // the interval it is judged by (Cadence.Rhythm): quiet after three of it
+	Program               string        // ProgramOsquery or ProgramReporter
+	Outdated              bool          // a package reporter older than ReporterVersion (nodeStateRow.outdated)
 }
 
 // forgetSQL is the call_gap_s a result post leaves (SQL, inside the UPDATE that records the post, ?1 = now): forgotten (NULL, judged by
@@ -125,15 +142,17 @@ type nodeStateRow struct {
 	boundIP                             string
 	enrolled, lastCall, lastResult      time.Time
 	callEvery, callGap, reportEvery     time.Duration
+	osquery                             bool // enrolled with an osquery version
+	reporter                            int  // the package reporter's version (reporter_version), 0 when none was sent
 }
 
-const nodeStateCols = `id, token_id, ifnull(hostname, host_identifier), host_identifier, ifnull(platform, ''), ifnull(bound_ip, ''), enrolled_at, ifnull(last_call_at, last_seen), ifnull(last_result_at, ''), call_every_s, ifnull(call_gap_s, 0), report_every_s`
+const nodeStateCols = `id, token_id, ifnull(hostname, host_identifier), host_identifier, ifnull(platform, ''), ifnull(bound_ip, ''), enrolled_at, ifnull(last_call_at, last_seen), ifnull(last_result_at, ''), call_every_s, ifnull(call_gap_s, 0), report_every_s, ifnull(osquery_version, '') <> '', ifnull(reporter_version, 0)`
 
 func scanNodeState(sc interface{ Scan(...any) error }, extra ...any) (nodeStateRow, error) {
 	var r nodeStateRow
 	var enrolled, call, result string
 	var every, gap, report int64
-	if err := sc.Scan(append([]any{&r.id, &r.tokenID, &r.host, &r.hostID, &r.platform, &r.boundIP, &enrolled, &call, &result, &every, &gap, &report}, extra...)...); err != nil {
+	if err := sc.Scan(append([]any{&r.id, &r.tokenID, &r.host, &r.hostID, &r.platform, &r.boundIP, &enrolled, &call, &result, &every, &gap, &report, &r.osquery, &r.reporter}, extra...)...); err != nil {
 		return r, err
 	}
 	r.enrolled, _ = time.Parse(time.RFC3339Nano, enrolled)
@@ -149,10 +168,22 @@ func (r nodeStateRow) cadence(replacedBy string) Cadence {
 		ReplacedBy: replacedBy}
 }
 
+// program is what reports on the node's machine: osquery when it enrolled with an osquery version, else the package reporter.
+func (r nodeStateRow) program() string {
+	if r.osquery {
+		return ProgramOsquery
+	}
+	return ProgramReporter
+}
+
+// outdated says the node is a package reporter older than the one this box installs (ReporterVersion), the hourly ones that never sent
+// a version included.
+func (r nodeStateRow) outdated() bool { return !r.osquery && r.reporter < ReporterVersion }
+
 func (r nodeStateRow) state(now time.Time, replacedBy string) NodeState {
 	c := r.cadence(replacedBy)
 	n := NodeState{ID: r.id, TokenID: r.tokenID, Host: r.host, HostID: r.hostID, OS: osOf(r.platform), EnrolledAt: r.enrolled, LastSeen: r.lastCall, LastResult: r.lastResult,
-		Rhythm: c.Rhythm(), ReplacedBy: replacedBy}
+		Rhythm: c.Rhythm(), ReplacedBy: replacedBy, Program: r.program(), Outdated: r.outdated()}
 	n.State, n.QuietSince = NodeHealth(c, now)
 	return n
 }

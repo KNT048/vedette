@@ -35747,8 +35747,11 @@ func (s *Server) handleInventoryPostIntakeOsqueryStatusRequest(args [0]string, a
 // list arrives, the box's config gives the agent's software queries (the same read-only queries,
 // nothing else) a 60 s interval; osquery reads its config every 5 minutes. An open ask is answered as
 // it is; a new ask within 10 minutes of the last: 429 rate_limited (retry_after). 409 cannot_ask: no
-// osquery agent of this box reports on the device (Wazuh only, or none). 409 agent_off: a person
-// turned the agent off for this device. 404 not_found. Audited.
+// osquery agent of this box reports on the device (Wazuh only, or none). 409 reporter_outdated: the
+// Vedette package reporter on the machine is older than the one this box installs and runs once an
+// hour without asking for its config, so it cannot be asked; running the install command on the
+// machine again updates it. 409 agent_off: a person turned the agent off for this device. 404
+// not_found. Audited.
 //
 // POST /inventory/agents/devices/{id}/report
 func (s *Server) handleInventoryPostInventoryAgentsDevicesIDReportRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -35827,7 +35830,7 @@ func (s *Server) handleInventoryPostInventoryAgentsDevicesIDReportRequest(args [
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    InventoryPostInventoryAgentsDevicesIDReportOperation,
-			OperationSummary: "I updated it: ask the device's osquery agent to send its software now. For 15 minutes, or until its list arrives, the box's config gives the agent's software queries (the same read-only queries, nothing else) a 60 s interval; osquery reads its config every 5 minutes. An open ask is answered as it is; a new ask within 10 minutes of the last: 429 rate_limited (retry_after). 409 cannot_ask: no osquery agent of this box reports on the device (Wazuh only, or none). 409 agent_off: a person turned the agent off for this device. 404 not_found. Audited",
+			OperationSummary: "I updated it: ask the device's osquery agent to send its software now. For 15 minutes, or until its list arrives, the box's config gives the agent's software queries (the same read-only queries, nothing else) a 60 s interval; osquery reads its config every 5 minutes. An open ask is answered as it is; a new ask within 10 minutes of the last: 429 rate_limited (retry_after). 409 cannot_ask: no osquery agent of this box reports on the device (Wazuh only, or none). 409 reporter_outdated: the Vedette package reporter on the machine is older than the one this box installs and runs once an hour without asking for its config, so it cannot be asked; running the install command on the machine again updates it. 409 agent_off: a person turned the agent off for this device. 404 not_found. Audited",
 			OperationID:      "inventory_post_inventory_agents_devices_id_report",
 			Body:             nil,
 			RawBody:          rawBody,

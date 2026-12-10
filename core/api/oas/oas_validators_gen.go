@@ -81085,6 +81085,24 @@ func (s *InventoryGetInventoryAgentsDevicesIDReportOK) Validate() error {
 		})
 	}
 	if err := func() error {
+		if value, ok := s.Program.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "program",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if value, ok := s.RhythmS.Get(); ok {
 			if err := func() error {
 				if err := (validate.Int{
@@ -81184,6 +81202,17 @@ func (s InventoryGetInventoryAgentsDevicesIDReportOKOs) Validate() error {
 	case "windows":
 		return nil
 	case "linux":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s InventoryGetInventoryAgentsDevicesIDReportOKProgram) Validate() error {
+	switch s {
+	case "osquery":
+		return nil
+	case "reporter":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -81461,6 +81490,17 @@ func (s *InventoryGetInventoryAgentsOKNodesItem) Validate() error {
 		})
 	}
 	if err := func() error {
+		if err := s.Program.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "program",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if err := (validate.Int{
 			MinSet:        true,
 			Min:           -9007199254740991,
@@ -81503,6 +81543,17 @@ func (s InventoryGetInventoryAgentsOKNodesItemOs) Validate() error {
 	case "windows":
 		return nil
 	case "linux":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s InventoryGetInventoryAgentsOKNodesItemProgram) Validate() error {
+	switch s {
+	case "osquery":
+		return nil
+	case "reporter":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -89807,6 +89858,36 @@ func (s *InventoryPostIntakeOsqueryConfigReq) Validate() error {
 			Error: err,
 		})
 	}
+	if err := func() error {
+		if value, ok := s.Reporter.Get(); ok {
+			if err := func() error {
+				if err := (validate.String{
+					MinLength:     0,
+					MinLengthSet:  false,
+					MaxLength:     16,
+					MaxLengthSet:  true,
+					Email:         false,
+					Hostname:      false,
+					Regex:         nil,
+					MinNumeric:    0,
+					MinNumericSet: false,
+					MaxNumeric:    0,
+					MaxNumericSet: false,
+				}).Validate(string(value)); err != nil {
+					return errors.Wrap(err, "string")
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "reporter",
+			Error: err,
+		})
+	}
 	if len(failures) > 0 {
 		return &validate.Error{Fields: failures}
 	}
@@ -90057,6 +90138,24 @@ func (s *InventoryPostInventoryAgentsDevicesIDReportOK) Validate() error {
 		})
 	}
 	if err := func() error {
+		if value, ok := s.Program.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "program",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if value, ok := s.RhythmS.Get(); ok {
 			if err := func() error {
 				if err := (validate.Int{
@@ -90156,6 +90255,17 @@ func (s InventoryPostInventoryAgentsDevicesIDReportOKOs) Validate() error {
 	case "windows":
 		return nil
 	case "linux":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s InventoryPostInventoryAgentsDevicesIDReportOKProgram) Validate() error {
+	switch s {
+	case "osquery":
+		return nil
+	case "reporter":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)

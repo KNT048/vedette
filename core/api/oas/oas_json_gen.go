@@ -251232,6 +251232,14 @@ func (s *InventoryGetInventoryAgentsDevicesIDReportOK) encodeFields(e *jx.Encode
 		s.Os.Encode(e)
 	}
 	{
+		e.FieldStart("outdated")
+		e.Bool(s.Outdated)
+	}
+	{
+		e.FieldStart("program")
+		s.Program.Encode(e)
+	}
+	{
 		e.FieldStart("quiet_since")
 		s.QuietSince.Encode(e, json.EncodeDateTime)
 	}
@@ -251253,18 +251261,20 @@ func (s *InventoryGetInventoryAgentsDevicesIDReportOK) encodeFields(e *jx.Encode
 	}
 }
 
-var jsonFieldsNameOfInventoryGetInventoryAgentsDevicesIDReportOK = [11]string{
+var jsonFieldsNameOfInventoryGetInventoryAgentsDevicesIDReportOK = [13]string{
 	0:  "agent",
 	1:  "ask_again_at",
 	2:  "asked_at",
 	3:  "last_seen",
 	4:  "off",
 	5:  "os",
-	6:  "quiet_since",
-	7:  "rhythm_s",
-	8:  "stale",
-	9:  "state",
-	10: "wazuh_interval_minutes",
+	6:  "outdated",
+	7:  "program",
+	8:  "quiet_since",
+	9:  "rhythm_s",
+	10: "stale",
+	11: "state",
+	12: "wazuh_interval_minutes",
 }
 
 // Decode decodes InventoryGetInventoryAgentsDevicesIDReportOK from json.
@@ -251338,8 +251348,30 @@ func (s *InventoryGetInventoryAgentsDevicesIDReportOK) Decode(d *jx.Decoder) err
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"os\"")
 			}
-		case "quiet_since":
+		case "outdated":
 			requiredBitSet[0] |= 1 << 6
+			if err := func() error {
+				v, err := d.Bool()
+				s.Outdated = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"outdated\"")
+			}
+		case "program":
+			requiredBitSet[0] |= 1 << 7
+			if err := func() error {
+				if err := s.Program.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"program\"")
+			}
+		case "quiet_since":
+			requiredBitSet[1] |= 1 << 0
 			if err := func() error {
 				if err := s.QuietSince.Decode(d, json.DecodeDateTime); err != nil {
 					return err
@@ -251349,7 +251381,7 @@ func (s *InventoryGetInventoryAgentsDevicesIDReportOK) Decode(d *jx.Decoder) err
 				return errors.Wrap(err, "decode field \"quiet_since\"")
 			}
 		case "rhythm_s":
-			requiredBitSet[0] |= 1 << 7
+			requiredBitSet[1] |= 1 << 1
 			if err := func() error {
 				if err := s.RhythmS.Decode(d); err != nil {
 					return err
@@ -251359,7 +251391,7 @@ func (s *InventoryGetInventoryAgentsDevicesIDReportOK) Decode(d *jx.Decoder) err
 				return errors.Wrap(err, "decode field \"rhythm_s\"")
 			}
 		case "stale":
-			requiredBitSet[1] |= 1 << 0
+			requiredBitSet[1] |= 1 << 2
 			if err := func() error {
 				v, err := d.Bool()
 				s.Stale = bool(v)
@@ -251371,7 +251403,7 @@ func (s *InventoryGetInventoryAgentsDevicesIDReportOK) Decode(d *jx.Decoder) err
 				return errors.Wrap(err, "decode field \"stale\"")
 			}
 		case "state":
-			requiredBitSet[1] |= 1 << 1
+			requiredBitSet[1] |= 1 << 3
 			if err := func() error {
 				if err := s.State.Decode(d); err != nil {
 					return err
@@ -251381,7 +251413,7 @@ func (s *InventoryGetInventoryAgentsDevicesIDReportOK) Decode(d *jx.Decoder) err
 				return errors.Wrap(err, "decode field \"state\"")
 			}
 		case "wazuh_interval_minutes":
-			requiredBitSet[1] |= 1 << 2
+			requiredBitSet[1] |= 1 << 4
 			if err := func() error {
 				if err := s.WazuhIntervalMinutes.Decode(d); err != nil {
 					return err
@@ -251401,7 +251433,7 @@ func (s *InventoryGetInventoryAgentsDevicesIDReportOK) Decode(d *jx.Decoder) err
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
 		0b11111111,
-		0b00000111,
+		0b00011111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -251527,6 +251559,46 @@ func (s InventoryGetInventoryAgentsDevicesIDReportOKOs) MarshalJSON() ([]byte, e
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *InventoryGetInventoryAgentsDevicesIDReportOKOs) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes InventoryGetInventoryAgentsDevicesIDReportOKProgram as json.
+func (s InventoryGetInventoryAgentsDevicesIDReportOKProgram) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes InventoryGetInventoryAgentsDevicesIDReportOKProgram from json.
+func (s *InventoryGetInventoryAgentsDevicesIDReportOKProgram) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode InventoryGetInventoryAgentsDevicesIDReportOKProgram to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch InventoryGetInventoryAgentsDevicesIDReportOKProgram(v) {
+	case InventoryGetInventoryAgentsDevicesIDReportOKProgramOsquery:
+		*s = InventoryGetInventoryAgentsDevicesIDReportOKProgramOsquery
+	case InventoryGetInventoryAgentsDevicesIDReportOKProgramReporter:
+		*s = InventoryGetInventoryAgentsDevicesIDReportOKProgramReporter
+	default:
+		*s = InventoryGetInventoryAgentsDevicesIDReportOKProgram(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s InventoryGetInventoryAgentsDevicesIDReportOKProgram) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *InventoryGetInventoryAgentsDevicesIDReportOKProgram) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -252499,6 +252571,14 @@ func (s *InventoryGetInventoryAgentsOKNodesItem) encodeFields(e *jx.Encoder) {
 		s.Os.Encode(e)
 	}
 	{
+		e.FieldStart("outdated")
+		e.Bool(s.Outdated)
+	}
+	{
+		e.FieldStart("program")
+		s.Program.Encode(e)
+	}
+	{
 		e.FieldStart("quiet_since")
 		s.QuietSince.Encode(e, json.EncodeDateTime)
 	}
@@ -252516,17 +252596,19 @@ func (s *InventoryGetInventoryAgentsOKNodesItem) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfInventoryGetInventoryAgentsOKNodesItem = [10]string{
-	0: "enrolled_at",
-	1: "host",
-	2: "id",
-	3: "last_result_at",
-	4: "last_seen",
-	5: "os",
-	6: "quiet_since",
-	7: "rhythm_s",
-	8: "state",
-	9: "token_id",
+var jsonFieldsNameOfInventoryGetInventoryAgentsOKNodesItem = [12]string{
+	0:  "enrolled_at",
+	1:  "host",
+	2:  "id",
+	3:  "last_result_at",
+	4:  "last_seen",
+	5:  "os",
+	6:  "outdated",
+	7:  "program",
+	8:  "quiet_since",
+	9:  "rhythm_s",
+	10: "state",
+	11: "token_id",
 }
 
 // Decode decodes InventoryGetInventoryAgentsOKNodesItem from json.
@@ -252606,8 +252688,30 @@ func (s *InventoryGetInventoryAgentsOKNodesItem) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"os\"")
 			}
-		case "quiet_since":
+		case "outdated":
 			requiredBitSet[0] |= 1 << 6
+			if err := func() error {
+				v, err := d.Bool()
+				s.Outdated = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"outdated\"")
+			}
+		case "program":
+			requiredBitSet[0] |= 1 << 7
+			if err := func() error {
+				if err := s.Program.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"program\"")
+			}
+		case "quiet_since":
+			requiredBitSet[1] |= 1 << 0
 			if err := func() error {
 				if err := s.QuietSince.Decode(d, json.DecodeDateTime); err != nil {
 					return err
@@ -252617,7 +252721,7 @@ func (s *InventoryGetInventoryAgentsOKNodesItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"quiet_since\"")
 			}
 		case "rhythm_s":
-			requiredBitSet[0] |= 1 << 7
+			requiredBitSet[1] |= 1 << 1
 			if err := func() error {
 				v, err := d.Int()
 				s.RhythmS = int(v)
@@ -252629,7 +252733,7 @@ func (s *InventoryGetInventoryAgentsOKNodesItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"rhythm_s\"")
 			}
 		case "state":
-			requiredBitSet[1] |= 1 << 0
+			requiredBitSet[1] |= 1 << 2
 			if err := func() error {
 				if err := s.State.Decode(d); err != nil {
 					return err
@@ -252639,7 +252743,7 @@ func (s *InventoryGetInventoryAgentsOKNodesItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"state\"")
 			}
 		case "token_id":
-			requiredBitSet[1] |= 1 << 1
+			requiredBitSet[1] |= 1 << 3
 			if err := func() error {
 				v, err := d.Str()
 				s.TokenID = string(v)
@@ -252661,7 +252765,7 @@ func (s *InventoryGetInventoryAgentsOKNodesItem) Decode(d *jx.Decoder) error {
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
 		0b11111111,
-		0b00000011,
+		0b00001111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -252743,6 +252847,46 @@ func (s InventoryGetInventoryAgentsOKNodesItemOs) MarshalJSON() ([]byte, error) 
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *InventoryGetInventoryAgentsOKNodesItemOs) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes InventoryGetInventoryAgentsOKNodesItemProgram as json.
+func (s InventoryGetInventoryAgentsOKNodesItemProgram) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes InventoryGetInventoryAgentsOKNodesItemProgram from json.
+func (s *InventoryGetInventoryAgentsOKNodesItemProgram) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode InventoryGetInventoryAgentsOKNodesItemProgram to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch InventoryGetInventoryAgentsOKNodesItemProgram(v) {
+	case InventoryGetInventoryAgentsOKNodesItemProgramOsquery:
+		*s = InventoryGetInventoryAgentsOKNodesItemProgramOsquery
+	case InventoryGetInventoryAgentsOKNodesItemProgramReporter:
+		*s = InventoryGetInventoryAgentsOKNodesItemProgramReporter
+	default:
+		*s = InventoryGetInventoryAgentsOKNodesItemProgram(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s InventoryGetInventoryAgentsOKNodesItemProgram) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *InventoryGetInventoryAgentsOKNodesItemProgram) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -273700,6 +273844,12 @@ func (s *InventoryPostIntakeOsqueryConfigReq) encodeFields(e *jx.Encoder) {
 		e.FieldStart("node_key")
 		e.Str(s.NodeKey)
 	}
+	{
+		if s.Reporter.Set {
+			e.FieldStart("reporter")
+			s.Reporter.Encode(e)
+		}
+	}
 	for k, elem := range s.AdditionalProps {
 		e.FieldStart(k)
 
@@ -273709,8 +273859,9 @@ func (s *InventoryPostIntakeOsqueryConfigReq) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfInventoryPostIntakeOsqueryConfigReq = [1]string{
+var jsonFieldsNameOfInventoryPostIntakeOsqueryConfigReq = [2]string{
 	0: "node_key",
+	1: "reporter",
 }
 
 // Decode decodes InventoryPostIntakeOsqueryConfigReq from json.
@@ -273734,6 +273885,16 @@ func (s *InventoryPostIntakeOsqueryConfigReq) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"node_key\"")
+			}
+		case "reporter":
+			if err := func() error {
+				s.Reporter.Reset()
+				if err := s.Reporter.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"reporter\"")
 			}
 		default:
 			var elem jx.Raw
@@ -274874,6 +275035,14 @@ func (s *InventoryPostInventoryAgentsDevicesIDReportOK) encodeFields(e *jx.Encod
 		s.Os.Encode(e)
 	}
 	{
+		e.FieldStart("outdated")
+		e.Bool(s.Outdated)
+	}
+	{
+		e.FieldStart("program")
+		s.Program.Encode(e)
+	}
+	{
 		e.FieldStart("quiet_since")
 		s.QuietSince.Encode(e, json.EncodeDateTime)
 	}
@@ -274895,18 +275064,20 @@ func (s *InventoryPostInventoryAgentsDevicesIDReportOK) encodeFields(e *jx.Encod
 	}
 }
 
-var jsonFieldsNameOfInventoryPostInventoryAgentsDevicesIDReportOK = [11]string{
+var jsonFieldsNameOfInventoryPostInventoryAgentsDevicesIDReportOK = [13]string{
 	0:  "agent",
 	1:  "ask_again_at",
 	2:  "asked_at",
 	3:  "last_seen",
 	4:  "off",
 	5:  "os",
-	6:  "quiet_since",
-	7:  "rhythm_s",
-	8:  "stale",
-	9:  "state",
-	10: "wazuh_interval_minutes",
+	6:  "outdated",
+	7:  "program",
+	8:  "quiet_since",
+	9:  "rhythm_s",
+	10: "stale",
+	11: "state",
+	12: "wazuh_interval_minutes",
 }
 
 // Decode decodes InventoryPostInventoryAgentsDevicesIDReportOK from json.
@@ -274980,8 +275151,30 @@ func (s *InventoryPostInventoryAgentsDevicesIDReportOK) Decode(d *jx.Decoder) er
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"os\"")
 			}
-		case "quiet_since":
+		case "outdated":
 			requiredBitSet[0] |= 1 << 6
+			if err := func() error {
+				v, err := d.Bool()
+				s.Outdated = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"outdated\"")
+			}
+		case "program":
+			requiredBitSet[0] |= 1 << 7
+			if err := func() error {
+				if err := s.Program.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"program\"")
+			}
+		case "quiet_since":
+			requiredBitSet[1] |= 1 << 0
 			if err := func() error {
 				if err := s.QuietSince.Decode(d, json.DecodeDateTime); err != nil {
 					return err
@@ -274991,7 +275184,7 @@ func (s *InventoryPostInventoryAgentsDevicesIDReportOK) Decode(d *jx.Decoder) er
 				return errors.Wrap(err, "decode field \"quiet_since\"")
 			}
 		case "rhythm_s":
-			requiredBitSet[0] |= 1 << 7
+			requiredBitSet[1] |= 1 << 1
 			if err := func() error {
 				if err := s.RhythmS.Decode(d); err != nil {
 					return err
@@ -275001,7 +275194,7 @@ func (s *InventoryPostInventoryAgentsDevicesIDReportOK) Decode(d *jx.Decoder) er
 				return errors.Wrap(err, "decode field \"rhythm_s\"")
 			}
 		case "stale":
-			requiredBitSet[1] |= 1 << 0
+			requiredBitSet[1] |= 1 << 2
 			if err := func() error {
 				v, err := d.Bool()
 				s.Stale = bool(v)
@@ -275013,7 +275206,7 @@ func (s *InventoryPostInventoryAgentsDevicesIDReportOK) Decode(d *jx.Decoder) er
 				return errors.Wrap(err, "decode field \"stale\"")
 			}
 		case "state":
-			requiredBitSet[1] |= 1 << 1
+			requiredBitSet[1] |= 1 << 3
 			if err := func() error {
 				if err := s.State.Decode(d); err != nil {
 					return err
@@ -275023,7 +275216,7 @@ func (s *InventoryPostInventoryAgentsDevicesIDReportOK) Decode(d *jx.Decoder) er
 				return errors.Wrap(err, "decode field \"state\"")
 			}
 		case "wazuh_interval_minutes":
-			requiredBitSet[1] |= 1 << 2
+			requiredBitSet[1] |= 1 << 4
 			if err := func() error {
 				if err := s.WazuhIntervalMinutes.Decode(d); err != nil {
 					return err
@@ -275043,7 +275236,7 @@ func (s *InventoryPostInventoryAgentsDevicesIDReportOK) Decode(d *jx.Decoder) er
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
 		0b11111111,
-		0b00000111,
+		0b00011111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -275169,6 +275362,46 @@ func (s InventoryPostInventoryAgentsDevicesIDReportOKOs) MarshalJSON() ([]byte, 
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *InventoryPostInventoryAgentsDevicesIDReportOKOs) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes InventoryPostInventoryAgentsDevicesIDReportOKProgram as json.
+func (s InventoryPostInventoryAgentsDevicesIDReportOKProgram) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes InventoryPostInventoryAgentsDevicesIDReportOKProgram from json.
+func (s *InventoryPostInventoryAgentsDevicesIDReportOKProgram) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode InventoryPostInventoryAgentsDevicesIDReportOKProgram to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch InventoryPostInventoryAgentsDevicesIDReportOKProgram(v) {
+	case InventoryPostInventoryAgentsDevicesIDReportOKProgramOsquery:
+		*s = InventoryPostInventoryAgentsDevicesIDReportOKProgramOsquery
+	case InventoryPostInventoryAgentsDevicesIDReportOKProgramReporter:
+		*s = InventoryPostInventoryAgentsDevicesIDReportOKProgramReporter
+	default:
+		*s = InventoryPostInventoryAgentsDevicesIDReportOKProgram(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s InventoryPostInventoryAgentsDevicesIDReportOKProgram) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *InventoryPostInventoryAgentsDevicesIDReportOKProgram) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -310100,6 +310333,50 @@ func (s *NilInventoryGetInventoryAgentsDevicesIDReportOKOs) UnmarshalJSON(data [
 	return s.Decode(d)
 }
 
+// Encode encodes InventoryGetInventoryAgentsDevicesIDReportOKProgram as json.
+func (o NilInventoryGetInventoryAgentsDevicesIDReportOKProgram) Encode(e *jx.Encoder) {
+	if o.Null {
+		e.Null()
+		return
+	}
+	e.Str(string(o.Value))
+}
+
+// Decode decodes InventoryGetInventoryAgentsDevicesIDReportOKProgram from json.
+func (o *NilInventoryGetInventoryAgentsDevicesIDReportOKProgram) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode NilInventoryGetInventoryAgentsDevicesIDReportOKProgram to nil")
+	}
+	if d.Next() == jx.Null {
+		if err := d.Null(); err != nil {
+			return err
+		}
+
+		var v InventoryGetInventoryAgentsDevicesIDReportOKProgram
+		o.Value = v
+		o.Null = true
+		return nil
+	}
+	o.Null = false
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s NilInventoryGetInventoryAgentsDevicesIDReportOKProgram) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *NilInventoryGetInventoryAgentsDevicesIDReportOKProgram) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes InventoryGetInventoryAgentsDevicesIDReportOKState as json.
 func (o NilInventoryGetInventoryAgentsDevicesIDReportOKState) Encode(e *jx.Encoder) {
 	if o.Null {
@@ -311768,6 +312045,50 @@ func (s NilInventoryPostInventoryAgentsDevicesIDReportOKOs) MarshalJSON() ([]byt
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *NilInventoryPostInventoryAgentsDevicesIDReportOKOs) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes InventoryPostInventoryAgentsDevicesIDReportOKProgram as json.
+func (o NilInventoryPostInventoryAgentsDevicesIDReportOKProgram) Encode(e *jx.Encoder) {
+	if o.Null {
+		e.Null()
+		return
+	}
+	e.Str(string(o.Value))
+}
+
+// Decode decodes InventoryPostInventoryAgentsDevicesIDReportOKProgram from json.
+func (o *NilInventoryPostInventoryAgentsDevicesIDReportOKProgram) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode NilInventoryPostInventoryAgentsDevicesIDReportOKProgram to nil")
+	}
+	if d.Next() == jx.Null {
+		if err := d.Null(); err != nil {
+			return err
+		}
+
+		var v InventoryPostInventoryAgentsDevicesIDReportOKProgram
+		o.Value = v
+		o.Null = true
+		return nil
+	}
+	o.Null = false
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s NilInventoryPostInventoryAgentsDevicesIDReportOKProgram) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *NilInventoryPostInventoryAgentsDevicesIDReportOKProgram) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }

@@ -329,7 +329,7 @@ func (s *Service) enrollTx(ctx context.Context, tx *sql.Tx, t tokenRow, in enrol
 		return "", fmt.Errorf("agentintake: mark token used: %w", err)
 	}
 	// The rhythm it was told: osquery fetches its config every configRefresh; the package reporter (it enrols without an osquery version)
-	// runs once an hour and fetches no config.
+	// is judged by the hourly run of the reporters before version 2 until its first config fetch names its version (pollingReporter).
 	every := configRefresh
 	if in.osqueryVersion == "" {
 		every = reporterEvery
@@ -381,6 +381,7 @@ type nodeRow struct {
 	reported    string    // the answers of the first report the inventory took (schedule.go firstReport), comma-separated
 	approved    bool      // the enrolment's approval was done
 	kernel      string    // the running kernel release the node last reported (kernel_info), "" until it has
+	kernelPkg   string    // the package the reporter named as that kernel's (kernel_info's package, nodeKernel), "" when none
 	win         winOS     // the Windows release and update revision the node last reported (os_revision), zero until it has
 	hostname    string    // the host name osquery gave at enrolment (host_details.system_info), "" when none
 	hostID      string    // the host_identifier it enrolled under (the install scripts send the machine's host name, --host_identifier=specified)
@@ -389,6 +390,8 @@ type nodeRow struct {
 	osAt        time.Time // when its own OS answer (kernel_info, os_revision) last came while an ask was open (report.go), zero when never
 	platform    string    // osquery's platform at enrolment ("windows", "ubuntu", ...), "" when not given
 	refreshAt   time.Time // when a fact its software list is built from changed without a list (report.go refreshOpen), zero when none
+	osquery     bool      // it enrolled with an osquery version (host_details.osquery_info): osquery, not the package reporter
+	reporter    int       // the package reporter's version it last sent with a config fetch (reporter_version), 0 when none
 }
 
 // nodeByKey finds the node whose key hashes to the hash of key; errNodeInvalid when there is none.
@@ -400,10 +403,11 @@ func (s *Service) nodeByKey(ctx context.Context, key string) (nodeRow, error) {
 	var ip, mac sql.NullString
 	err := s.db.Reader().QueryRowContext(ctx, `SELECT id, token_id, node_key_hash, last_seen, enrolled_at, bound_ip, bound_mac, reported, approved_at IS NOT NULL, kernel,
 		win_name, win_version, win_target, ifnull(hostname, ''), host_identifier, ifnull(report_asked_at, ''), ifnull(software_taken_at, ''),
-		ifnull(os_taken_at, ''), ifnull(platform, ''), ifnull(last_call_at, last_seen), call_every_s, ifnull(call_gap_s, 0), report_every_s, ifnull(last_result_at, ''), ifnull(refresh_at, '')
+		ifnull(os_taken_at, ''), ifnull(platform, ''), ifnull(last_call_at, last_seen), call_every_s, ifnull(call_gap_s, 0), report_every_s, ifnull(last_result_at, ''), ifnull(refresh_at, ''),
+		ifnull(osquery_version, '') <> '', ifnull(reporter_version, 0), ifnull(kernel_package, '')
 		FROM intake_osquery_nodes WHERE node_key_hash = ?`, want).Scan(&n.id, &n.tokenID, &got, &seen, &enrolled, &ip, &mac,
 		&n.reported, &n.approved, &n.kernel, &n.win.name, &n.win.version, &n.win.target, &n.hostname, &n.hostID, &asked, &taken, &osTaken, &n.platform,
-		&call, &every, &gap, &report, &result, &refresh)
+		&call, &every, &gap, &report, &result, &refresh, &n.osquery, &n.reporter, &n.kernelPkg)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nodeRow{}, errNodeInvalid
 	}
@@ -451,10 +455,14 @@ func (s *Service) authNode(ctx context.Context, op string, src netip.Addr, key s
 }
 
 // Config answers a config request: errNodeInvalid for an unknown key, else the schedule of this node (schedule.go nodeSchedule: a node
-// in its first hour asks every minute for the answers of its first report the inventory has not taken yet).
-func (s *Service) Config(ctx context.Context, src netip.Addr, nodeKey string) (*oas.InventoryPostIntakeOsqueryConfigOK, error) {
-	n, err := s.authNode(ctx, "config", src, nodeKey, "config", configPerMin)
+// in its first hour asks every minute for the answers of its first report the inventory has not taken yet). A package reporter that
+// names its version (in.reporter) is recorded as a polling reporter (pollingReporter).
+func (s *Service) Config(ctx context.Context, src netip.Addr, in configIn) (*oas.InventoryPostIntakeOsqueryConfigOK, error) {
+	n, err := s.authNode(ctx, "config", src, in.nodeKey, "config", configPerMin)
 	if err != nil {
+		return nil, err
+	}
+	if n, err = s.pollingReporter(ctx, n, in.reporter); err != nil {
 		return nil, err
 	}
 	// osquery fetches its config at start and every config_refresh (the installer sets 300 s): write last_seen at most every configTouch so
@@ -465,6 +473,30 @@ func (s *Service) Config(ctx context.Context, src netip.Addr, nodeKey string) (*
 		return nil, err
 	}
 	return configResponse(intervals), nil
+}
+
+// pollingReporter records the version a package reporter sends with its config fetch (scripts/osquery.sh RVERSION, version 2 and later):
+// such a reporter runs every five minutes and fetches its config at the start of each run, so it is told the rhythm of osquery
+// (configRefresh) and is judged quiet as soon as osquery is (nodestate.go), its person's ask and the box's first-report and refresh
+// intervals reach it within five minutes (it reads the intervals of the queries it answers), and the device page knows whether it is the
+// box's newest reporter (outdated). Written only when it changes (the first fetch of a new or updated reporter). A version sent by a
+// node that enrolled as osquery is ignored: osquery sends none, and a node key alone must not turn an osquery node into a reporter. A
+// reporter that never sends one (version 1: hourly, no config) keeps reporterEvery.
+func (s *Service) pollingReporter(ctx context.Context, n nodeRow, version int) (nodeRow, error) {
+	if version == 0 || n.osquery || n.reporter == version && n.callEvery == configRefresh {
+		return n, nil
+	}
+	err := s.db.Write(ctx, func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx, `UPDATE intake_osquery_nodes SET reporter_version = ?, call_every_s = ? WHERE id = ?`, version, int64(configRefresh/time.Second), n.id); err != nil {
+			return fmt.Errorf("agentintake: record the reporter version: %w", err)
+		}
+		return nil
+	})
+	if err != nil {
+		return n, err
+	}
+	n.reporter, n.callEvery = version, configRefresh
+	return n, nil
 }
 
 // steadyEvery is the longest interval of the schedule without its speed-ups (the first report, a person's ask): a node delivers results

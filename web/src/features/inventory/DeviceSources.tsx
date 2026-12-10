@@ -5,6 +5,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
+import { useOutcomeWords } from '@/components/common/ActionResult'
 import { Section } from '@/components/common/PageHeader'
 import { InfoTip } from '@/components/common/InfoTip'
 import { ErrorState } from '@/components/common/States'
@@ -77,12 +78,14 @@ function SourceSwitch({ d, row }: { d: DeviceDetail; row: DeviceSourceRow }) {
   const { t } = useTranslation('inventory')
   const admin = useCan('admin')
   const set = useDeviceSources(d.asset.id)
+  const say = useOutcomeWords()
   const which = row.source
   const name = nameOf(d.asset, kindLabel(d.asset.kind))
-  // the switch says it once the box shows it
+  // the switch says it once the box shows it, with what the change did to the findings (the agents' data off drops what they read)
   const toggle = (v: boolean) => set.mutate({ [which]: v ? 'on' : 'off' }, { onError: (e) => toast.error(errorText(e)) })
+  const saved = (v: boolean) => say.text(set.data?.outcome, { said: t(`sources.saved.${which}.${v ? 'on' : 'off'}`, { name }), device: { id: d.asset.id, name }, here: true, quiet: true }).text
   return (
-    <Switch id={`device-source-${which}`} aria-label={t(`sources.toggle.${which}`)} checked={row.switch === 'on'} disabled={!admin} pending={set.isPending} failed={set.isError} saved={(v) => t(`sources.saved.${which}.${v ? 'on' : 'off'}`, { name })}
+    <Switch id={`device-source-${which}`} aria-label={t(`sources.toggle.${which}`)} checked={row.switch === 'on'} disabled={!admin} pending={set.isPending} failed={set.isError} saved={saved}
       title={admin ? t(`sources.meaning.${which}.${row.switch === 'on' ? 'on' : 'off'}`) : t('common:needRole', { role: t('common:role.admin') })} onCheckedChange={toggle} />
   )
 }
@@ -132,6 +135,7 @@ export function DeviceSources({ d }: { d: DeviceDetail }) {
   const snmp = useSnmpSource(d, admin && snmpOn && !d.asset.is_box) // the box is never read over SNMP
   const approve = useDeviceAction(d.asset.id).approve
   const boxCheck = useBoxCheck(d.asset.id)
+  const say = useOutcomeWords()
   const [open, setOpen] = useState<'create_token' | 'show_setup' | 'check' | null>(null)
   const name = nameOf(d.asset, kindLabel(d.asset.kind))
   const agentRow = q.data?.rows.find((r) => r.source === 'agent')
@@ -141,7 +145,7 @@ export function DeviceSources({ d }: { d: DeviceDetail }) {
       case 'set_up': snmp.setEditing(true); break
       case 'check_now': snmp.check(); break
       case 'create_token': case 'show_setup': case 'check': setOpen(row.action); break
-      case 'box_check': boxCheck.mutate(undefined, { onSuccess: () => toast.success(t('sources.boxChecked')), onError: (e) => toast.error(errorText(e)) }); break
+      case 'box_check': boxCheck.mutate(undefined, { onSuccess: (r) => say.toast(r.outcome, { said: t('sources.boxChecked'), device: { id: d.asset.id, name }, here: true }), onError: (e) => toast.error(errorText(e)) }); break
       default: break
     }
   }

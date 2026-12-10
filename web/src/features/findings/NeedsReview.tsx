@@ -11,6 +11,7 @@ import { Fragment, useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
+import { useOutcomeWords } from '@/components/common/ActionResult'
 import { CircleHelp, Inbox, Search } from 'lucide-react'
 import { CveRow, DeviceRow, FixRow, ListActions, ListHead, ListSkeleton, ListTable, ShowMore } from '@/components/common/ListTable'
 import { ListToolbar } from '@/components/common/ListParts'
@@ -89,13 +90,14 @@ function RowAction({ it, onConfirm }: { it: Item; onConfirm: (r: PossibleRow) =>
   const { t } = useTranslation('findings')
   const roles = useRoles()
   const reject = useRejectProposal()
+  const say = useOutcomeWords()
   const { r, state } = it
   if (state === 'confirm' && r.check) {
     return (
       <>
         <Button size="sm" disabled={!roles.operator} title={roles.needOperator} aria-label={t('review.confirmOf', { cve: r.cve, device: r.device.name })} onClick={() => onConfirm(r)}>{t('nr.confirm')}</Button>
         <Button size="sm" variant="ghost" disabled={!roles.operator} title={roles.needOperator} busy={reject.isPending} busyLabel={t('common:busy.saving')} aria-label={t('review.notRightOf', { cve: r.cve, device: r.device.name })}
-          onClick={() => reject.mutate({ key: r.check!.key }, { onSuccess: () => toast.success(t('review.rejected', { cve: r.cve })), onError: (e) => toast.error(errorText(e)) })}>{t('nr.reject')}</Button>
+          onClick={() => reject.mutate({ key: r.check!.key }, { onSuccess: (res) => say.toast(res.outcome, { said: t('review.rejected', { cve: r.cve }), device: { id: r.device.id, name: r.device.name } }), onError: (e) => toast.error(errorText(e)) })}>{t('nr.reject')}</Button>
       </>
     )
   }

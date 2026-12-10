@@ -8,6 +8,7 @@ import { API, audit, body, currentUser, fail, guard } from '@/mocks/http'
 import { collection, newId, nowIso } from '@/mocks/db'
 import { dayOf } from '@/lib/format'
 import type { Outcome } from '@/lib/outcome'
+import { startOutcome } from '@/mocks/outcome'
 import { assetsStore, isOn } from '@/mocks/stores'
 import { matchedVia } from '@/mocks/match'
 import { SAMPLE_SEVERITY, seedFindingRecords, seedQuestions, type FindingRecord, type QuestionRecord } from '@/mocks/seed/findings'
@@ -478,32 +479,35 @@ export const modelHandlers = [
     if (!r?.identity) return fail(404, 'not_found', 'This finding does not rest on the AI\'s identification of its software.')
     const same = (x: FindingRecord) => x.state === 'open' && x.identity?.product === r.identity!.product && x.identity.vendor === r.identity!.vendor && x.software?.name === r.software?.name
     const ids = rows().filter(same).map((x) => x.id)
+    const done = startOutcome([r.asset_id])
     const user = who(), at = nowIso()
     patch(ids, (x) => ({ ...x, state: 'handled', resolution: 'not_relevant', via: 'data_corrected', resolved_by: user, resolved_at: at,
       events: [...x.events, event(user, 'handled', { note: `A person said this software is not ${r.identity!.title}.` })] }))
     if (ids.length) audit('findings.ai_identity_rejected', r.id, `${r.cve}: the software "${r.software?.name ?? ''}" is not ${r.identity.title} (${r.identity.vendor}:${r.identity.product}), as the AI chose; applies to every device with it`)
-    return HttpResponse.json({ ok: true })
+    return HttpResponse.json({ ok: true, outcome: done() })
   }),
   // Confirm product: a person says the finding's software line is the product its package metadata names (this line only)
   http.post(`${API}/findings/:id/identity/confirm`, ({ params }) => {
     const denied = guard('operator'); if (denied) return denied
     const r = one(String(params.id))
     if (r?.identity?.method !== 'metadata') return fail(404, 'not_found', 'This finding does not rest on the product its package metadata names.')
-    if (r.identity.confirmed) return HttpResponse.json({ ok: true })
+    const done = startOutcome([r.asset_id])
+    if (r.identity.confirmed) return HttpResponse.json({ ok: true, outcome: done() })
     const user = who(), at = nowIso(), id = r.identity
     patch([r.id], (x) => ({ ...x, identity: { ...id, confirmed: { by: user, at } } }))
     audit('findings.metadata_identity_confirmed', r.id, `${r.cve}: the software "${r.software?.name ?? ''}" on this device is ${id.title} (${id.vendor}:${id.product}), as its package metadata pointed at; applies to this software line while its package metadata stays the same`)
-    return HttpResponse.json({ ok: true })
+    return HttpResponse.json({ ok: true, outcome: done() })
   }),
   http.post(`${API}/findings/:id/identity/unconfirm`, ({ params }) => {
     const denied = guard('operator'); if (denied) return denied
     const r = one(String(params.id))
     if (r?.identity?.method !== 'metadata') return fail(404, 'not_found', 'This finding does not rest on the product its package metadata names.')
-    if (!r.identity.confirmed) return HttpResponse.json({ ok: true })
+    const done = startOutcome([r.asset_id])
+    if (!r.identity.confirmed) return HttpResponse.json({ ok: true, outcome: done() })
     const id = r.identity
     patch([r.id], (x) => ({ ...x, identity: { ...id, confirmed: null } }))
     audit('findings.metadata_identity_unconfirmed', r.id, `${r.cve}: the software "${r.software?.name ?? ''}" on this device is no longer confirmed as ${id.title} (${id.vendor}:${id.product}); its package metadata alone identifies it again`)
-    return HttpResponse.json({ ok: true })
+    return HttpResponse.json({ ok: true, outcome: done() })
   }),
   http.post(`${API}/findings/:id/reopen`, async ({ params, request }) => {
     const denied = guard('operator'); if (denied) return denied
@@ -557,6 +561,7 @@ export const modelHandlers = [
     const note = b.note.trim()
     if (b.answer === 'not_affected' && note.length < 3) return fail(400, 'note_required', 'Write why this device is not affected (at least 3 characters) so the next person understands.')
     const user = who(), at = nowIso()
+    const done = startOutcome([x.asset_id])
     let finding: string | null = null
     if (b.answer === 'affected') {
       finding = newId('fv')
@@ -571,7 +576,7 @@ export const modelHandlers = [
     // a "not affected" answer is kept so it can be taken back; an "affected" one made a finding
     questions.update((l) => b.answer === 'not_affected' ? l.map((q) => (q.id === x.id ? { ...q, answered: { by: user, at } } : q)) : l.filter((q) => q.id !== x.id))
     audit('findings.question_answered', x.id, `${x.cve ?? x.software?.name ?? ''} ${b.answer}${note ? `: ${note}` : ''}`)
-    return HttpResponse.json({ finding })
+    return HttpResponse.json({ finding, outcome: done() })
   }),
 
   http.get(`${API}/findings/answered`, ({ request }) => read(() => {
@@ -611,9 +616,10 @@ export const modelHandlers = [
       !q.answered && q.kind !== 'nothing_to_check' && q.asset_id === b.device && (!b.software || q.software?.id === b.software)
     const n = questions.get().filter(hit).length
     if (!n) return fail(404, 'not_found', 'This device has no open question to ignore.')
+    const done = startOutcome([b.device])
     questions.update((l) => l.map((q) => (hit(q) ? { ...q, answered: { by: user, at } } : q)))
     audit('findings.questions_ignored', b.software ?? b.device, `${n} questions on ${b.device} answered not affected${b.note.trim() ? `: ${b.note.trim()}` : ''}`)
-    return HttpResponse.json({ answered: n })
+    return HttpResponse.json({ answered: n, outcome: done() })
   }),
 
   http.post(`${API}/findings/questions/accept-risk`, async ({ request }) => {
@@ -628,6 +634,7 @@ export const modelHandlers = [
       !q.answered && q.kind !== 'nothing_to_check' && q.asset_id === b.device && (!b.software || q.software?.id === b.software) && (!b.question || q.id === b.question)
     const qs = questions.get().filter(hit)
     if (!qs.length) return fail(404, 'not_found', 'Nothing is open on this device or software to accept the risk of.')
+    const done = startOutcome([b.device])
     const made = qs.filter((q) => q.cve).map((q) => ({
       id: newId('fv'), asset_id: q.asset_id, cve: q.cve!, software: q.software, verified: 'person' as const, basis: 'person' as const, verified_by: user, verified_at: at,
       fix: { key: `${q.software?.name.toLowerCase() ?? 'unknown'}|unknown|`, kind: 'unknown' as const, product: q.software?.name ?? q.cve!, version: null, ref: null, channel: 'public' as const, url: q.url },
@@ -645,7 +652,7 @@ export const modelHandlers = [
     questions.update((l) => l.filter((q) => !hit(q)))
     const total = made.length + nSwept
     audit('findings.risk_accepted_in_bulk', b.software ?? b.device, `risk accepted on ${b.device} until ${b.until}: ${qs.length} questions answered affected, ${total} findings accepted: ${note}`)
-    return HttpResponse.json({ questions: qs.length, findings: total })
+    return HttpResponse.json({ questions: qs.length, findings: total, outcome: done() })
   }),
 
   http.post(`${API}/findings/questions/:id/unanswer`, ({ params }) => {
@@ -653,8 +660,9 @@ export const modelHandlers = [
     const x = questions.get().find((q) => q.id === String(params.id))
     if (!x) return fail(404, 'not_found', 'No such question.')
     if (!x.answered) return fail(409, 'not_answered', 'This question has no "not affected" answer to take back. An "affected" answer is changed on its finding\'s page.')
+    const done = startOutcome([x.asset_id])
     questions.update((l) => l.map((q) => (q.id === x.id ? { ...q, answered: undefined } : q)))
     audit('findings.question_unanswered', x.id, `${x.cve ?? x.kind}: asked again`)
-    return HttpResponse.json({ id: x.id })
+    return HttpResponse.json({ id: x.id, outcome: done() })
   }),
 ]

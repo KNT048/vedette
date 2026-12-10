@@ -1,10 +1,12 @@
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
+import { useOutcomeWords } from '@/components/common/ActionResult'
 import { Button } from '@/components/ui/button'
 import { fmtRelative } from '@/lib/format'
 import { kindLabel } from '@/lib/deviceTypes'
 import { useCan } from '@/lib/session'
 import { useDeviceAction } from './api'
+import { nameOf } from './nameOf'
 import type { DetectedField, DeviceDetail } from './types'
 import { errorText } from '@/lib/errorText'
 
@@ -15,6 +17,7 @@ export function DetectedNotice({ d, field }: { d: DeviceDetail; field: DetectedF
   const { t } = useTranslation('inventory')
   const can = useCan('operator')
   const act = useDeviceAction(d.asset.id)
+  const say = useOutcomeWords()
   const diff = d.detected_differs.find((x) => x.field === field)
   if (!diff) return null
   const text = (v: string) => (field === 'kind' ? kindLabel(v) : v)
@@ -29,7 +32,9 @@ export function DetectedNotice({ d, field }: { d: DeviceDetail; field: DetectedF
       </span>
       <span className="flex flex-wrap gap-2">
         <Button size="sm" disabled={!can || busy} busy={act.useDetected.isPending} busyLabel={t('common:busy.saving')} title={needRole}
-          onClick={() => act.useDetected.mutate(input, { onSuccess: () => toast.success(t('detectedNotice.used', { field: t(`detectedNotice.field.${field}`), value: text(diff.detected) })), onError: (e) => toast.error(errorText(e)) })}>{t('detectedNotice.use')}</Button>
+          onClick={() => act.useDetected.mutate(input, {
+            onSuccess: (r) => say.toast(r.outcome, { said: t('detectedNotice.used', { field: t(`detectedNotice.field.${field}`), value: text(diff.detected) }), device: { id: d.asset.id, name: nameOf(d.asset, kindLabel(d.asset.kind)) }, here: true }),
+            onError: (e) => toast.error(errorText(e)) })}>{t('detectedNotice.use')}</Button>
         <Button size="sm" variant="ghost" disabled={!can || busy} busy={act.keepEntered.isPending} busyLabel={t('common:busy.saving')} title={needRole}
           onClick={() => act.keepEntered.mutate(input, { onSuccess: () => toast.success(t('detectedNotice.kept')), onError: (e) => toast.error(errorText(e)) })}>{t('detectedNotice.keep')}</Button>
       </span>

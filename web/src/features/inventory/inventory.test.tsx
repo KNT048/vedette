@@ -960,7 +960,9 @@ describe('inventory: device detail (S-INV-1)', () => {
     expect(dialog).toHaveAccessibleName('Is QNAP Photo Station 6.0.20 not installed on NAS-PHOTOS?')
     expect(dialog).toHaveTextContent('Vedette stops matching it and closes the findings only it produced, as long as the scan or agent reads this same version.')
     await user.click(within(dialog).getByRole('button', { name: 'Not installed' }))
-    expect(await screen.findByText('QNAP Photo Station 6.0.20 is marked not installed on NAS-PHOTOS. 1 finding closed.', undefined, T)).toBeInTheDocument()
+    // the dialog stays on what the box answered: the finding it closed, linked
+    expect(await within(dialog).findByTestId('dialog-result', undefined, T)).toHaveTextContent(/^QNAP Photo Station 6\.0\.20 is marked not installed on NAS-PHOTOS\. 1 finding closed \(CVE-[\d-]+\)\.$/)
+    await user.click(within(dialog).getByRole('button', { name: 'Done' }))
     const f1 = () => findingsStore.get().find((f) => f.id === 'f-1')!
     expect(f1()).toMatchObject({ status: 'not_relevant', resolved_by: 'system' })
     expect(f1().resolution_note).toMatch(/^Closed: a person said the software is not installed\. .* said QNAP Photo Station 6\.0\.20 \(scan\) is not installed on NAS-PHOTOS/)
@@ -971,7 +973,7 @@ describe('inventory: device detail (S-INV-1)', () => {
     expect(auditStore.get().some((a) => a.action === 'inventory.mark_not_installed')).toBe(true)
     await expectNoA11yViolations()
     await user.click(within(photoStation()).getByRole('button', { name: 'Clear "not installed" for QNAP Photo Station' }))
-    expect(await screen.findByText('QNAP Photo Station is back as the scan or agent reads it. Its findings are checked again.', undefined, T)).toBeInTheDocument()
+    expect(await screen.findByText(/^QNAP Photo Station is back as the scan or agent reads it\. 1 handled finding opened again \(CVE-[\d-]+\)\.$/, undefined, T)).toBeInTheDocument()
     await waitFor(() => expect(within(photoStation()).getByRole('button', { name: 'Actions for QNAP Photo Station' })).toBeInTheDocument(), T)
     expect(f1().status).toBe('suspected')
     expect(find('a-nas02').software.some((s) => s.corrects)).toBe(false)
@@ -983,8 +985,10 @@ describe('inventory: device detail (S-INV-1)', () => {
     await waitFor(() => expect(within(photoStation()).getByText('1 open finding')).toBeInTheDocument(), T)
     await user.click(within(photoStation()).getByRole('button', { name: 'Actions for QNAP Photo Station' }))
     await user.click(await screen.findByRole('menuitem', { name: 'Mark not installed…' }, T))
-    await user.click(within(await screen.findByRole('dialog', undefined, T)).getByRole('button', { name: 'Not installed' }))
-    expect(await screen.findByText('QNAP Photo Station 6.0.20 is marked not installed on NAS-PHOTOS. 1 stays open: a scan confirmed it.', undefined, T)).toBeInTheDocument()
+    const dialog = await screen.findByRole('dialog', undefined, T)
+    await user.click(within(dialog).getByRole('button', { name: 'Not installed' }))
+    expect(await within(dialog).findByTestId('dialog-result', undefined, T)).toHaveTextContent(
+      'QNAP Photo Station 6.0.20 is marked not installed on NAS-PHOTOS. Vedette matched the device again with the change; no finding or question changed. 1 stays open: a scan confirmed it.')
     expect(findingsStore.get().find((f) => f.id === 'f-1')!.status).toBe('confirmed')
   })
 
@@ -2340,6 +2344,8 @@ describe('inventory: naming, versions, Software tab (S-INV-2)', () => {
     await user.type(within(v).getByLabelText(/Version/), '7.0.1')
     await user.click(within(v).getByRole('button', { name: /Save/ }))
     await waitFor(() => expect(find(a.id).software[0]!.version).toBe('7.0.1'), T)
+    expect(await within(v).findByTestId('dialog-result', undefined, T)).toHaveTextContent(new RegExp(`^${name} is now version 7\\.0\\.1\\.`))
+    await user.click(within(v).getByRole('button', { name: 'Done' }))
     await user.click(within(list).getByRole('button', { name: `Remove ${name}` }))
     await user.click(within(await screen.findByRole('dialog', undefined, T)).getByRole('button', { name: 'Remove from list' }))
     await waitFor(() => expect(assetsStore.get().find((d) => d.id === a.id)).toBeUndefined(), T)

@@ -3,6 +3,8 @@
 // of the same (device, CVE, line) has, as the server reads them. The checks live in fnd_possible_check, keyed by evidence identity.
 // A check run advances by a few identities on every read of its state, so the preview shows it moving; the box decides some from the
 // vendor's advisory and leaves AI proposals for the rest. Every string shown is English.
+import { startOutcome } from '@/mocks/outcome'
+import type { WithOutcome } from '@/lib/outcomeFollow'
 import { http, HttpResponse } from 'msw'
 import { API, audit, body, currentUser, fail, guard } from '@/mocks/http'
 import { collection, newId, nowIso } from '@/mocks/db'
@@ -255,7 +257,9 @@ export const possibleHandlers = [
     const it = items().find((x) => x.q.id === String(params.id) && x.state === 'proposal')
     if (!it) return fail(404, 'not_found', NO_PROPOSAL)
     if (it.check!.verdict === 'affected') { const admin = guard('admin'); if (admin) return admin }
-    return HttpResponse.json({ finding: confirmOne(it) })
+    const done = startOutcome([it.q.asset_id])
+    const finding = confirmOne(it)
+    return HttpResponse.json({ finding, outcome: done() })
   }),
   // Review AI answers: the AI's "not affected" proposals, exploited first; an exploited CVE is confirmed in bulk only when named
   http.get(`${API}/findings/review`, ({ request }) => read(() => {
@@ -271,6 +275,7 @@ export const possibleHandlers = [
     const b = await body<{ ids: string[]; include_exploited?: string[] }>(request)
     if (!Array.isArray(b.ids) || b.ids.length < 1 || b.ids.length > 500) return fail(400, 'invalid', 'Tick from 1 to 500 AI answers to confirm.')
     let confirmed = 0
+    const done = startOutcome([])
     const skipped: ReviewConfirmed['skipped'] = []
     for (const id of new Set(b.ids)) {
       const it = items().find((x) => x.q.id === id && x.state === 'proposal' && x.check?.verdict === 'not_affected')
@@ -279,13 +284,14 @@ export const possibleHandlers = [
       confirmOne(it)
       confirmed++
     }
-    return HttpResponse.json({ confirmed, skipped } satisfies ReviewConfirmed)
+    return HttpResponse.json({ confirmed, skipped, outcome: done() } satisfies WithOutcome<ReviewConfirmed>)
   }),
   http.post(`${API}/findings/possible/checks/:key/reject`, ({ params }) => {
     const denied = guard('operator'); if (denied) return denied
     const key = String(params.key)
     const c = checks.get()[key]
     if (!/^[0-9a-f]{64}$/.test(key) || !c || c.decided_by !== 'ai' || (c.verdict === 'unsure' && !c.reading) || c.rejected) return fail(404, 'not_found', NO_PROPOSAL)
+    const done = startOutcome([])
     checks.update((m) => ({ ...m, [key]: { ...c, rejected: true } }))
     if (c.reading) {
       // the finding the reading opened closes on every device of the line; its CVE is possible again
@@ -294,10 +300,10 @@ export const possibleHandlers = [
         resolved_by: 'system', resolved_at: at, ai_check: { ...r.ai_check, rejected: true }, events: [...r.events, event('system', 'handled', { note: 'A person rejected the AI\'s reading of the vendor\'s statement.' })] } : r)))
       restore.get()[key]?.forEach((q) => questions.update((l) => (l.some((x) => x.id === q.id) ? l : [...l, q])))
       audit('findings.ai_reading_rejected', key, `rejected the AI's reading of ${c.reading.host ?? 'the CVE record'} (${c.reading.status.replace('_', ' ')})`)
-      return HttpResponse.json({ ok: true })
+      return HttpResponse.json({ ok: true, outcome: done() })
     }
     audit('findings.proposal_rejected', key, `rejected the AI proposal ${c.verdict.replace('_', ' ')}`)
-    return HttpResponse.json({ ok: true })
+    return HttpResponse.json({ ok: true, outcome: done() })
   }),
 ]
 

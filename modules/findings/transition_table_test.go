@@ -127,7 +127,7 @@ func transitionTable() map[string]map[string]string {
 		"mitigated": {
 			"detected by a safe check":                "handled/mitigated/person confirmed,mitigation_not_seen",
 			"detected by the device":                  "handled/mitigated/person confirmed",
-			"detected, new reading":                   "handled/mitigated/person mitigation_not_seen",
+			"detected, new reading":                   "handled/mitigated/person", // one banner of one port: the check reads the line by port
 			"detected, old reading":                   "handled/mitigated/person",
 			"gone, data corrected":                    "handled/mitigated/person! no_longer_detected",
 			"gone, distro fixed":                      "handled/patched/distro_fixed! handled",
@@ -187,7 +187,7 @@ func transitionTable() map[string]map[string]string {
 		"mitigated, review due": {
 			"detected by a safe check":                "handled/mitigated/person confirmed,mitigation_not_seen",
 			"detected by the device":                  "handled/mitigated/person confirmed",
-			"detected, new reading":                   "handled/mitigated/person mitigation_not_seen",
+			"detected, new reading":                   "handled/mitigated/person", // one banner of one port: the check reads the line by port
 			"detected, old reading":                   "handled/mitigated/person",
 			"gone, data corrected":                    "handled/mitigated/person! no_longer_detected",
 			"gone, distro fixed":                      "handled/patched/distro_fixed! handled",
@@ -281,7 +281,7 @@ func transitionTable() map[string]map[string]string {
 		"mitigated, network silent": {
 			"detected by a safe check":                "handled/mitigated/person confirmed,mitigation_not_seen",
 			"detected by the device":                  "handled/mitigated/person confirmed",
-			"detected, new reading":                   "handled/mitigated/person mitigation_not_seen",
+			"detected, new reading":                   "handled/mitigated/person", // one banner of one port: the check reads the line by port
 			"detected, old reading":                   "handled/mitigated/person",
 			"gone, data corrected":                    "handled/mitigated/person!",
 			"gone, distro fixed":                      "handled/mitigated/person!",

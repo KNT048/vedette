@@ -112,20 +112,22 @@ func TestMitigation_RowsAnOlderBuildWroteHeal(t *testing.T) {
 		mitigation_seen_at = '2026-11-30T10:00:00.000Z', mitigation_seen = 'a network scan still saw it' WHERE id = ?`, id)
 	f = e.load(id)
 	if err := f.Validate(); err != nil || f.ReviewTold || !f.ReviewAt.Equal(time.Date(2027, 3, 1, 0, 0, 0, 0, time.UTC)) ||
-		!f.MitigationSeenAt.IsZero() || f.MitigationSeen != "" {
+		!f.MitigationSeenAt.IsZero() || f.MitigationSeen != "" || f.MitigationPorts != nil {
 		t.Fatalf("a mitigation marked again by an older build reads %+v, %v", f, err)
 	}
 	if _, _, err := e.svc.expireAcceptances(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if n := e.count(`SELECT count(*) FROM fnd_finding WHERE review_at = '2027-03-01' AND review_told = 0 AND mitigation_seen_at IS NULL AND mitigation_seen IS NULL`); n != 1 {
-		t.Errorf("Reconcile left a review day or a sighting before the mark (%d healed rows)", n)
+	if n := e.count(`SELECT count(*) FROM fnd_finding WHERE review_at = '2027-03-01' AND review_told = 0 AND mitigation_seen_at IS NULL AND mitigation_seen IS NULL
+		AND mitigation_ports IS NULL`); n != 1 {
+		t.Errorf("Reconcile left a review day, a sighting or the ports of another mark (%d healed rows)", n)
 	}
 	// the older build reopened it and left the marks
 	exec(`UPDATE fnd_finding SET state = 'open', resolution = NULL, via = NULL, resolved_by = NULL, resolved_at = NULL, note = NULL,
-		review_at = '2027-01-01', review_told = 1, mitigation_seen = 'a network scan still saw it' WHERE id = ?`, id)
+		review_at = '2027-01-01', review_told = 1, mitigation_seen = 'a network scan still saw it',
+		mitigation_ports = '{"at":"2026-12-01T10:00:00.000Z","ports":[22]}' WHERE id = ?`, id)
 	f = e.load(id)
-	if err := f.Validate(); err != nil || !f.ReviewAt.IsZero() || f.ReviewTold || f.MitigationSeen != "" {
+	if err := f.Validate(); err != nil || !f.ReviewAt.IsZero() || f.ReviewTold || f.MitigationSeen != "" || f.MitigationPorts != nil {
 		t.Fatalf("a reopened row with old marks reads %+v, %v", f, err)
 	}
 	if _, err := e.svc.OnMatchChanged(ctx, "a-1"); err != nil {
@@ -134,7 +136,8 @@ func TestMitigation_RowsAnOlderBuildWroteHeal(t *testing.T) {
 	if _, _, err := e.svc.expireAcceptances(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if n := e.count(`SELECT count(*) FROM fnd_finding WHERE resolution IS NOT 'mitigated' AND (review_at IS NOT NULL OR review_told <> 0 OR mitigation_seen IS NOT NULL)`); n != 0 {
+	if n := e.count(`SELECT count(*) FROM fnd_finding WHERE resolution IS NOT 'mitigated' AND (review_at IS NOT NULL OR review_told <> 0 OR mitigation_seen IS NOT NULL
+		OR mitigation_ports IS NOT NULL)`); n != 0 {
 		t.Errorf("%d rows keep a mitigation's marks after Reconcile", n)
 	}
 }

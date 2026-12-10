@@ -4,6 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"slices"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -68,6 +70,10 @@ type Trigger struct {
 	Note       string     // TrHandle (mitigated: the measure), TrReopen, TrVerify; TrGone: Vedette's reason from the match's proof (shown as the closing note); TrHeld: what the cause rests on (the products others_named names)
 	// Until is, on TrHandle accepted, the last day; on TrHandle mitigated, the review day (zero: MitigationReviewDays ahead).
 	Until time.Time
+	// Ports and PortsRead: TrHandle mitigated, the TCP ports a network scan read the finding's line on at the mark (linePorts), when
+	// the device was read (PortsRead); not read, the next match takes them (checkMitigations).
+	Ports     []int
+	PortsRead bool
 
 	Layer int // TrUrgency
 	// Tell (TrUrgency, a rise): how the rise is told, TellingNames of Tell ("news": an alert of its own); kept in the event's detail so
@@ -95,6 +101,9 @@ type Detection struct {
 	// SetBy is the person whose version entry the match compared ("" for a source's reading): a finding a version move closed that
 	// this detection opens on another version says who set the version back.
 	SetBy string
+	// Ports are, on TrReached, the ports of a mitigation's mark that all answered a network scan after it (checkMitigations); nil
+	// otherwise.
+	Ports []int
 }
 
 // Transition is the one function that changes the handling of a finding. It is total: every finding (new: State
@@ -358,14 +367,25 @@ func (t *transition) detected(d Detection) error {
 }
 
 // mitigationSeen marks a person's mitigation "not seen" when a network reading newer than their mark (and than the last sighting) still
-// reaches the flaw: a banner of the service, or a safe check. The event is said once, at the first sighting after the mark; a later one
+// reaches the flaw: a safe check that still finds it (on whatever port: it tries the flaw itself), or every port the line answered on
+// at the mark answering again (TrReached from checkMitigations, which reads the line's readings by port: a banner the match compares
+// is one reading of one port, so it decides nothing here). The event is said once, at the first sighting after the mark; a later one
 // only moves the time. The device's own list (its agent, SNMP, a package release) is no sign: a mitigation leaves the software installed.
 func (t *transition) mitigationSeen(d Detection, read time.Time) {
 	was, f := t.before, &t.f
 	if !d.overNetwork() || !read.After(was.ResolvedAt) || !read.After(was.MitigationSeenAt) {
 		return
 	}
-	f.MitigationSeenAt, f.MitigationSeen = read, sightingOf(d)
+	var ports []int
+	if d.Basis != DetectScan {
+		if was.MitigationPorts == nil {
+			return
+		}
+		if ports = commonPorts(d.Ports, was.MitigationPorts.Ports); len(ports) == 0 {
+			return
+		}
+	}
+	f.MitigationSeenAt, f.MitigationSeen = read, sightingOf(d, ports)
 	if was.MitigationSeenAt.IsZero() {
 		t.emit(SystemUser, EvMitigationNotSeen, EventDetail{ReadingAt: read.Format(tsLayout), Note: f.MitigationSeen})
 	}
@@ -384,8 +404,20 @@ func (d Detection) overNetwork() bool {
 	return false
 }
 
-// sightingOf says, for display, what network reading still reached a mitigated flaw.
-func sightingOf(d Detection) string {
+// commonPorts are the ports in both lists, in a's order.
+func commonPorts(a, b []int) []int {
+	var out []int
+	for _, p := range a {
+		if slices.Contains(b, p) && !slices.Contains(out, p) {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+// sightingOf says, for display, what network reading still reached a mitigated flaw: the ports of the mark that still answer, with the
+// software read on them, or the safe check.
+func sightingOf(d Detection, ports []int) string {
 	e := d.Evidence
 	if d.Basis == DetectScan {
 		if e != nil && e.Template != "" {
@@ -397,10 +429,18 @@ func sightingOf(d Detection) string {
 	if e != nil && e.Read != nil && e.Read.Software != "" {
 		what = strings.TrimSpace(oneLine(e.Read.Software, 100) + " " + oneLine(e.Read.Version, 100))
 	}
-	if what == "" {
-		what = "the affected version"
+	words := make([]string, len(ports))
+	for i, p := range ports {
+		words[i] = strconv.Itoa(p)
 	}
-	return "a network scan still saw " + what + " answering"
+	out := "port " + words[0] + " still answers"
+	if n := len(words); n > 1 {
+		out = "ports " + strings.Join(words[:n-1], ", ") + " and " + words[n-1] + " still answer"
+	}
+	if what != "" {
+		out += " with " + what
+	}
+	return out
 }
 
 func (t *transition) held(cause GateCause, note string) error {
@@ -563,6 +603,9 @@ func (t *transition) handle(tr Trigger) error {
 		// Vedette closed it the same way without credit: the person's handling takes it over, with their note
 	}
 	t.close(tr.Resolution, ViaPerson, t.actor, note, until, "", "")
+	if tr.Resolution == ResolutionMitigated && tr.PortsRead { // the services the measure is about: what the line answered on now
+		t.f.MitigationPorts = markPorts(t.f.ResolvedAt, slices.Clone(tr.Ports))
+	}
 	return nil
 }
 
@@ -791,11 +834,15 @@ func (f *Finding) healMitigation() {
 	if f.MitigationSeenAt.IsZero() != (f.MitigationSeen == "") || f.MitigationSeenAt.Before(f.ResolvedAt) {
 		f.MitigationSeenAt, f.MitigationSeen = time.Time{}, ""
 	}
+	// the ports belong to the mark they were taken at: an older build's mark again leaves them to be taken at the next match
+	if f.MitigationPorts != nil && !f.MitigationPorts.At.Equal(f.ResolvedAt) {
+		f.MitigationPorts = nil
+	}
 }
 
-// clearMitigation clears what goes with a person's mitigation only: its review day and its marks.
+// clearMitigation clears what goes with a person's mitigation only: its review day, its marks and its ports.
 func (f *Finding) clearMitigation() {
-	f.ReviewAt, f.ReviewTold, f.MitigationSeenAt, f.MitigationSeen = time.Time{}, false, time.Time{}, ""
+	f.ReviewAt, f.ReviewTold, f.MitigationSeenAt, f.MitigationSeen, f.MitigationPorts = time.Time{}, false, time.Time{}, "", nil
 }
 
 // handlingDay is the day of the finding's handling: an accepted risk's last day, a mitigation's review day; zero otherwise.

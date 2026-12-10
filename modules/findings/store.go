@@ -118,9 +118,44 @@ func encodeEvidence(e *Evidence) (any, error) {
 	return string(b), nil
 }
 
+// markPortsDoc is the stored form of Finding.MitigationPorts (mitigation_ports): the mark's time, as resolved_at, and its ports.
+type markPortsDoc struct {
+	At    string `json:"at"`
+	Ports []int  `json:"ports"`
+}
+
+// encodeMarkPorts is mitigation_ports of p: NULL when the ports are not taken.
+func encodeMarkPorts(p *MarkPorts) (any, error) {
+	if p == nil {
+		return nil, nil
+	}
+	ports := p.Ports
+	if ports == nil {
+		ports = []int{}
+	}
+	b, err := json.Marshal(markPortsDoc{At: store.FormatTS(p.At), Ports: ports})
+	if err != nil {
+		return nil, fmt.Errorf("findings: encoding the mitigation's ports: %w", err)
+	}
+	return string(b), nil
+}
+
+// decodeMarkPorts reads mitigation_ports.
+func decodeMarkPorts(s string) (*MarkPorts, error) {
+	var d markPortsDoc
+	if err := json.Unmarshal([]byte(s), &d); err != nil {
+		return nil, fmt.Errorf("mitigation_ports: %w", err)
+	}
+	at, err := parseTS(d.At)
+	if err != nil {
+		return nil, fmt.Errorf("mitigation_ports: %w", err)
+	}
+	return markPorts(at, d.Ports), nil
+}
+
 const findingColumns = `id, asset_id, cve, software_id, detected, basis, verified, range_origin, matched_version, fix_kind, fix_version, fix_ref,
 	fix_key, evidence, state, resolution, via, resolved_by, resolved_at, note, accepted_until, from_version, to_version, urgency, urgency_at,
-	first_seen, last_seen, updated_at, fix_channel, review_at, review_told, mitigation_seen_at, mitigation_seen`
+	first_seen, last_seen, updated_at, fix_channel, review_at, review_told, mitigation_seen_at, mitigation_seen, mitigation_ports`
 
 // findingSelect is findingColumns as read, with Finding.byEntry from the history: a finding confirmed by a person whose newest
 // confirmed event is Vedette's (only the version a person entered makes Vedette confirm one at that level).
@@ -134,12 +169,12 @@ func scanFinding(s scanner) (Finding, error) {
 		softwareID, matched, fixVersion, fixRef     sql.NullString
 		evidence, resolution, via, resolvedBy, note sql.NullString
 		resolvedAt, until, from, to                 sql.NullString
-		review, seenAt, seen                        sql.NullString
+		review, seenAt, seen, ports                 sql.NullString
 		urgencyAt, first, last, updated             string
 	)
 	if err := s.Scan(&f.ID, &f.AssetID, &f.CVE, &softwareID, &f.Detected, &basis, &verified, &f.RangeOrigin, &matched, &fixKind, &fixVersion, &fixRef,
 		&f.FixKey, &evidence, &state, &resolution, &via, &resolvedBy, &resolvedAt, &note, &until, &from, &to, &f.Urgency, &urgencyAt,
-		&first, &last, &updated, &channel, &review, &f.ReviewTold, &seenAt, &seen, &f.byEntry); err != nil {
+		&first, &last, &updated, &channel, &review, &f.ReviewTold, &seenAt, &seen, &ports, &f.byEntry); err != nil {
 		return Finding{}, err
 	}
 	f.SoftwareID, f.MatchedVersion = softwareID.String, matched.String
@@ -181,6 +216,11 @@ func scanFinding(s scanner) (Finding, error) {
 		}
 	}
 	f.MitigationSeen = seen.String
+	if ports.Valid {
+		if f.MitigationPorts, err = decodeMarkPorts(ports.String); err != nil {
+			return Finding{}, err
+		}
+	}
 	f.healMitigation()
 	return f, nil
 }
@@ -190,12 +230,16 @@ func findingArgs(f Finding) ([]any, error) {
 	if err != nil {
 		return nil, err
 	}
+	ports, err := encodeMarkPorts(f.MitigationPorts)
+	if err != nil {
+		return nil, err
+	}
 	return []any{f.ID, f.AssetID, f.CVE, nullString(f.SoftwareID), f.Detected, string(f.Basis), string(f.Verified), f.RangeOrigin, nullString(f.MatchedVersion),
 		string(f.Fix.Kind), nullString(f.Fix.Version), nullString(f.Fix.Ref), f.FixKey, ev, string(f.State), nullString(string(f.Resolution)),
 		nullString(string(f.Via)), nullString(f.ResolvedBy), nullTS(f.ResolvedAt), nullString(f.Note), nullDay(f.AcceptedUntil),
 		nullString(f.FromVersion), nullString(f.ToVersion), f.Urgency, store.FormatTS(f.UrgencyAt), store.FormatTS(f.FirstSeen),
 		store.FormatTS(f.LastSeen), store.FormatTS(f.UpdatedAt), string(f.Fix.Chan()), nullDay(f.ReviewAt), f.ReviewTold, nullTS(f.MitigationSeenAt),
-		nullString(f.MitigationSeen)}, nil
+		nullString(f.MitigationSeen), ports}, nil
 }
 
 func parseTS(s string) (time.Time, error) {
@@ -296,13 +340,13 @@ func writeFinding(ctx context.Context, tx *sql.Tx, f Finding, isNew bool, evs []
 		return err
 	}
 	if isNew {
-		err = execKept(ctx, tx, `INSERT INTO fnd_finding (`+findingColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, args...)
+		err = execKept(ctx, tx, `INSERT INTO fnd_finding (`+findingColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, args...)
 	} else {
 		err = execKept(ctx, tx, `UPDATE fnd_finding SET software_id = ?4, detected = ?5, basis = ?6, verified = ?7, range_origin = ?8,
 			matched_version = ?9, fix_kind = ?10, fix_version = ?11, fix_ref = ?12, fix_key = ?13, evidence = ?14, state = ?15, resolution = ?16,
 			via = ?17, resolved_by = ?18, resolved_at = ?19, note = ?20, accepted_until = ?21, from_version = ?22, to_version = ?23, urgency = ?24,
 			urgency_at = ?25, first_seen = ?26, last_seen = ?27, updated_at = ?28, fix_channel = ?29, review_at = ?30, review_told = ?31,
-			mitigation_seen_at = ?32, mitigation_seen = ?33 WHERE id = ?1`, args...)
+			mitigation_seen_at = ?32, mitigation_seen = ?33, mitigation_ports = ?34 WHERE id = ?1`, args...)
 	}
 	if err != nil {
 		return fmt.Errorf("findings: writing finding: %w", err)

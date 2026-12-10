@@ -81,6 +81,11 @@ func (s *Service) affectedAndHandled(ctx context.Context, device, software, ques
 	if err != nil {
 		return out, err
 	}
+	var dev Asset // a mitigation's device, for the ports its lines answer on
+	devRead := false
+	if res == ResolutionMitigated {
+		dev, devRead = s.deviceForMark(ctx, device)
+	}
 	err = s.write(ctx, func(tx *sql.Tx, now time.Time, emit func(string, any)) error {
 		out = AcceptResult{}
 		if res == ResolutionAccepted {
@@ -160,7 +165,7 @@ func (s *Service) affectedAndHandled(ctx context.Context, device, software, ques
 			if err != nil {
 				return err
 			}
-			_, evs, err := s.step(ctx, tx, f, false, Trigger{Kind: TrHandle, At: now, Actor: user, Resolution: res, Note: note, Until: day}, emit)
+			_, evs, err := s.step(ctx, tx, f, false, markTrigger(Trigger{Kind: TrHandle, At: now, Actor: user, Resolution: res, Note: note, Until: day}, f, dev, devRead), emit)
 			if err != nil {
 				return err
 			}

@@ -331,22 +331,38 @@ func linesSays(sts []LineStatement, cve string, ids []CheckID) [][]string {
 // "fixed" reading calls one version affected and another not, so a rejection never covers a reading that says the opposite for the
 // version, and a newer reading from a changed record or page is a new statement.
 func coveredBy(sts []LineStatement, says []string, i int) *LineStatement {
-	n := &sts[i]
-	v := says[i]
-	if v == "" {
+	if says[i] == "" {
 		return nil
 	}
-	byURL := n.Research != nil && (n.Research.QuoteCheck == QuoteTool || n.Research.QuoteCheck == QuoteLive)
 	for j := range sts {
-		r := &sts[j]
-		if j == i || r.RejectedBy == "" || r.CVE != n.CVE || r.Product != n.Product || r.Line != n.Line || says[j] != v {
-			continue
-		}
-		if j < i || r.RecordHash == n.RecordHash && r.URL == n.URL && (r.PageHash == n.PageHash || byURL) {
-			return r
+		if says[j] == says[i] && coverable(sts, j, i) {
+			return &sts[j]
 		}
 	}
 	return nil
+}
+
+// mayBeCovered is a person's rejection that covers reading sts[i] for any version on which the two say the same (nil when none):
+// coveredBy's rule without the version, for a line no version is left on to decide it (sharing reads it so: SharedReadings).
+func mayBeCovered(sts []LineStatement, i int) *LineStatement {
+	for j := range sts {
+		if coverable(sts, j, i) {
+			return &sts[j]
+		}
+	}
+	return nil
+}
+
+// coverable says the rejected reading sts[j] covers sts[i] wherever the two say the same for a version (coveredBy): a reading of the same
+// line that was stored after it (sts is newest first), or was read from the same CVE record and cited page (its text, or for a page only
+// the AI's tools read, its address).
+func coverable(sts []LineStatement, j, i int) bool {
+	r, n := &sts[j], &sts[i]
+	if j == i || r.RejectedBy == "" || r.CVE != n.CVE || r.Product != n.Product || r.Line != n.Line {
+		return false
+	}
+	byURL := n.Research != nil && (n.Research.QuoteCheck == QuoteTool || n.Research.QuoteCheck == QuoteLive)
+	return j < i || r.RecordHash == n.RecordHash && r.URL == n.URL && (r.PageHash == n.PageHash || byURL)
 }
 
 // coversLine says the reading's release line, as its quote names it, contains id's version: "8.6" contains 8.6.5, never 8.60.

@@ -273,7 +273,7 @@ describe('other hardware: the note and the held line', () => {
   })
 
   it('a held finding says the vendor lists it only on other hardware', () => {
-    render(<HeldLine held={{ cause: 'hardware_unproved', at: '2026-11-24T04:08:00Z' }} />)
+    render(<HeldLine held={{ cause: 'hardware_unproved', at: '2026-11-24T04:08:00Z', note: null, version: null }} />)
     expect(screen.getByTestId('held-line')).toHaveTextContent('Kept open: no longer seen, but the vendor lists it only on other hardware than the model this device states, which is not proof (24 Nov 2026)')
   })
 })

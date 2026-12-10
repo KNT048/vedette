@@ -178,7 +178,7 @@ func Transition(f Finding, t Trigger) (Finding, []Event, error) {
 	case TrUrgency:
 		err = tr.urgency(t.Layer, t.Tell)
 	case TrHeld:
-		err = tr.held(t.Cause, t.Note, t.Hardware)
+		err = tr.held(t.Cause, t.Note, t.Hardware, t.FromVersion, t.ToVersion)
 	case TrRecheck:
 		tr.recheck(t.Cause)
 	case TrReached:
@@ -228,15 +228,16 @@ func (t *transition) open() {
 }
 
 // holdOpen marks an open finding held by the closing gate's cause, detected (open means detected), with its event.
-func (t *transition) holdOpen(cause GateCause, note string, hw *HardwareNote) {
+func (t *transition) holdOpen(cause GateCause, note string, hw *HardwareNote, from, to string) {
 	f := &t.f
 	ev := Evidence{}
 	if f.Evidence != nil {
 		ev = *f.Evidence
 	}
-	ev.Held, ev.Hardware = cause, hw
+	ev.Held, ev.Hardware, ev.HeldWhy = cause, hw, note
 	f.Evidence, f.Detected = &ev, true
-	t.emit(SystemUser, EvHeld, EventDetail{Why: string(cause), Note: note})
+	// from, to: the version found affected and the one the device runs now, when it moved (the page offers to confirm it patched)
+	t.emit(SystemUser, EvHeld, EventDetail{Why: string(cause), Note: note, FromVersion: from, ToVersion: to})
 }
 
 // close sets the handling; until is an accepted risk's last day or a mitigation's review day.
@@ -253,7 +254,7 @@ func (t *transition) close(res Resolution, via Via, by, note string, until time.
 	}
 	if f.held() != "" { // a handled finding is not held: the cause belongs to the open finding it was
 		ev := *f.Evidence
-		ev.Held = ""
+		ev.Held, ev.HeldWhy = "", ""
 		f.Evidence = &ev
 	}
 	d := EventDetail{Resolution: res, Via: via, Note: note, FromVersion: from, ToVersion: to}
@@ -463,7 +464,7 @@ func sightingOf(d Detection, ports []int) string {
 // maxPortsSaid is how many ports a sighting names one by one; more are counted ("ports 22, 80 and 9 more still answer").
 const maxPortsSaid = 3
 
-func (t *transition) held(cause GateCause, note string, hw *HardwareNote) error {
+func (t *transition) held(cause GateCause, note string, hw *HardwareNote, from, to string) error {
 	if cause == "" {
 		return fmt.Errorf("findings: held without a cause")
 	}
@@ -476,7 +477,7 @@ func (t *transition) held(cause GateCause, note string, hw *HardwareNote) error 
 	if f.State != StateOpen || f.proofHolds() { // a person's handling stands; a safe check's or a person's confirmation holds it
 		return nil
 	}
-	if f.Detected && f.held() == cause {
+	if f.Detected && f.held() == cause && f.Evidence.HeldWhy == note { // the same hold: told once (a new note is told: another version)
 		if !reflect.DeepEqual(f.Evidence.Hardware, hw) { // the same cause, another hardware note: no event
 			ev := *f.Evidence
 			ev.Hardware = hw
@@ -484,7 +485,7 @@ func (t *transition) held(cause GateCause, note string, hw *HardwareNote) error 
 		}
 		return nil
 	}
-	t.holdOpen(cause, note, hw) // open means detected: an open row an older build left not detected is listed again
+	t.holdOpen(cause, note, hw, from, to) // open means detected: an open row an older build left not detected is listed again
 	return nil
 }
 
@@ -503,7 +504,7 @@ func (t *transition) recheck(cause GateCause) {
 		return
 	}
 	t.open()
-	t.holdOpen(cause, "", nil)
+	t.holdOpen(cause, "", nil, "", "")
 }
 
 func (t *transition) gone(tr Trigger) error {
@@ -652,14 +653,14 @@ func (t *transition) reopen(tr Trigger) error {
 	t.emit(t.actor, EvReopened, EventDetail{Why: WhyPerson, Note: note})
 	switch {
 	case !t.f.Detected && t.before.recheck(): // Vedette's close rested on no proof: open, held, until the next match asks the gate
-		t.holdOpen(CauseNoProof, "", nil)
+		t.holdOpen(CauseNoProof, "", nil, "", "")
 	case !t.f.Detected && t.before.silenced():
 		// the network went quiet on it while a mitigation held it, whatever handling it has now: that silence proves nothing gone, so it
 		// opens held and only the closing gate's proof closes it (gateGoneOf never lets the silence out)
-		t.holdOpen(CauseNoProof, silenceNote, nil)
+		t.holdOpen(CauseNoProof, silenceNote, nil, "", "")
 	case !t.f.Detected && t.before.Via == ViaPerson && t.before.Resolution == ResolutionMitigated:
 		// a mitigation the data stopped seeing proves nothing gone: open, held, and only the closing gate closes it at the next match
-		t.holdOpen(CauseNoProof, "", nil)
+		t.holdOpen(CauseNoProof, "", nil, "", "")
 	case !t.f.Detected:
 		t.closeUndetected(tr.Via, tr.FromVersion, tr.ToVersion)
 	}
@@ -790,7 +791,7 @@ func (t *transition) tick() {
 	if was.silenced() {
 		note = silenceNote
 	}
-	t.holdOpen(CauseNoProof, note, nil)
+	t.holdOpen(CauseNoProof, note, nil, "", "")
 }
 
 func (t *transition) urgency(layer int, tell string) error {

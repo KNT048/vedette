@@ -2,6 +2,7 @@ package findings
 
 import (
 	"cmp"
+	"fmt"
 	"slices"
 	"strings"
 	"time"
@@ -300,6 +301,11 @@ func heldCause(c GateCause) GateCause {
 // HeldWords says why a finding the match no longer detects is held open (TrHeld): nothing in the data proves it gone, and what the
 // closing gate found instead, as the finding's history says it.
 func HeldWords(c GateCause) string {
+	return "The data no longer confirms this, and nothing proves it gone: " + heldReason(c) + ". It stays open until the data decides or you handle it."
+}
+
+// heldReason is what the closing gate found instead of a proof, for cause c (HeldWords, movedWhy).
+func heldReason(c GateCause) string {
 	why := "no source states that this installation is not affected"
 	switch c {
 	case CauseOtherInstallation:
@@ -335,7 +341,22 @@ func HeldWords(c GateCause) string {
 	case CauseCommunityOnly:
 		why = "only research other Vedette boxes shared says this version is not affected, and shared research never closes a finding by itself"
 	}
-	return "The data no longer confirms this, and nothing proves it gone: " + why + ". It stays open until the data decides or you handle it."
+	return why
+}
+
+// movedWhy is the note of a hold after the device's version moved (goneHow, version_moved): the version it runs now beside the one
+// found affected, and what the data states of it. Past the fix a vendor's range for one release line names on its own train
+// (branchFixPast), it says so and that the range is no statement of the newer release; else that nothing states the newer release is
+// not affected, and why (heldReason). The page then offers to confirm the finding patched.
+func movedWhy(display string, how goneHow, v Vuln, c GateCause) string {
+	if fix, train, ok := branchFixPast(how.to, v); ok {
+		return fmt.Sprintf("The device now runs %s %s, past %s, the release the vendor states fixes the %s line (Vedette found %s affected). "+
+			"That range names one release line only and does not state %s fixed, so Vedette keeps the finding open until you confirm it is patched.",
+			display, clean(how.to), clean(fix), clean(train), clean(how.from), clean(how.to))
+	}
+	return fmt.Sprintf("The device now runs %s %s (Vedette found %s affected), and nothing proves %s not affected: %s. "+
+		"Vedette keeps the finding open until you confirm it is patched, or the data decides.",
+		display, clean(how.to), clean(how.from), clean(how.to), heldReason(c))
 }
 
 // The closing gate's answers for a finding the match no longer detects (gateGone.would).
@@ -428,7 +449,11 @@ func gateGoneOf(a Asset, lines map[string]line, vulns map[string]Vuln, winList [
 // ("" when none): a data_corrected close no person made is then theirs, like their "Not this product", not Vedette's.
 func goneTrigger(g gateGone, how goneHow, saidBy, note string, now time.Time) Trigger {
 	if !g.closes() {
-		return Trigger{Kind: TrHeld, At: now, Cause: GateCause(cmp.Or(g.cause, string(CauseNoProof))), Note: clipBytes(oneLine(g.why, 500), 500), Hardware: g.hardware}
+		tr := Trigger{Kind: TrHeld, At: now, Cause: GateCause(cmp.Or(g.cause, string(CauseNoProof))), Note: clipBytes(oneLine(g.why, 500), 500), Hardware: g.hardware}
+		if how.via == ViaVersionMoved { // the version found affected and the one the device runs now: the page offers to confirm it patched
+			tr.FromVersion, tr.ToVersion = how.from, how.to
+		}
+		return tr
 	}
 	if how.via == ViaSharedWithdrawn {
 		note = sharedWithdrawnNote

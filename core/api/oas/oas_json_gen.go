@@ -172879,11 +172879,21 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeld) encode
 		e.FieldStart("cause")
 		s.Cause.Encode(e)
 	}
+	{
+		e.FieldStart("note")
+		s.Note.Encode(e)
+	}
+	{
+		e.FieldStart("version")
+		s.Version.Encode(e)
+	}
 }
 
-var jsonFieldsNameOfFindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeld = [2]string{
+var jsonFieldsNameOfFindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeld = [4]string{
 	0: "at",
 	1: "cause",
+	2: "note",
+	3: "version",
 }
 
 // Decode decodes FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeld from json.
@@ -172917,6 +172927,26 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeld) Decode
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"cause\"")
 			}
+		case "note":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				if err := s.Note.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"note\"")
+			}
+		case "version":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				if err := s.Version.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"version\"")
+			}
 		default:
 			return errors.Errorf("unexpected field %q", k)
 		}
@@ -172927,7 +172957,7 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeld) Decode
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00000011,
+		0b00001111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -193196,11 +193226,21 @@ func (s *FindingsGetFindingsIDViewOKHeld) encodeFields(e *jx.Encoder) {
 		e.FieldStart("cause")
 		s.Cause.Encode(e)
 	}
+	{
+		e.FieldStart("note")
+		s.Note.Encode(e)
+	}
+	{
+		e.FieldStart("version")
+		s.Version.Encode(e)
+	}
 }
 
-var jsonFieldsNameOfFindingsGetFindingsIDViewOKHeld = [2]string{
+var jsonFieldsNameOfFindingsGetFindingsIDViewOKHeld = [4]string{
 	0: "at",
 	1: "cause",
+	2: "note",
+	3: "version",
 }
 
 // Decode decodes FindingsGetFindingsIDViewOKHeld from json.
@@ -193234,6 +193274,26 @@ func (s *FindingsGetFindingsIDViewOKHeld) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"cause\"")
 			}
+		case "note":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				if err := s.Note.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"note\"")
+			}
+		case "version":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				if err := s.Version.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"version\"")
+			}
 		default:
 			return errors.Errorf("unexpected field %q", k)
 		}
@@ -193244,7 +193304,7 @@ func (s *FindingsGetFindingsIDViewOKHeld) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00000011,
+		0b00001111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -199903,11 +199963,21 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeld) encodeFiel
 		e.FieldStart("cause")
 		s.Cause.Encode(e)
 	}
+	{
+		e.FieldStart("note")
+		s.Note.Encode(e)
+	}
+	{
+		e.FieldStart("version")
+		s.Version.Encode(e)
+	}
 }
 
-var jsonFieldsNameOfFindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeld = [2]string{
+var jsonFieldsNameOfFindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeld = [4]string{
 	0: "at",
 	1: "cause",
+	2: "note",
+	3: "version",
 }
 
 // Decode decodes FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeld from json.
@@ -199941,6 +200011,26 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeld) Decode(d *
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"cause\"")
 			}
+		case "note":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				if err := s.Note.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"note\"")
+			}
+		case "version":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				if err := s.Version.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"version\"")
+			}
 		default:
 			return errors.Errorf("unexpected field %q", k)
 		}
@@ -199951,7 +200041,7 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeld) Decode(d *
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00000011,
+		0b00001111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -240699,11 +240789,21 @@ func (s *FindingsPostFindingsIDReopenOKHeld) encodeFields(e *jx.Encoder) {
 		e.FieldStart("cause")
 		s.Cause.Encode(e)
 	}
+	{
+		e.FieldStart("note")
+		s.Note.Encode(e)
+	}
+	{
+		e.FieldStart("version")
+		s.Version.Encode(e)
+	}
 }
 
-var jsonFieldsNameOfFindingsPostFindingsIDReopenOKHeld = [2]string{
+var jsonFieldsNameOfFindingsPostFindingsIDReopenOKHeld = [4]string{
 	0: "at",
 	1: "cause",
+	2: "note",
+	3: "version",
 }
 
 // Decode decodes FindingsPostFindingsIDReopenOKHeld from json.
@@ -240737,6 +240837,26 @@ func (s *FindingsPostFindingsIDReopenOKHeld) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"cause\"")
 			}
+		case "note":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				if err := s.Note.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"note\"")
+			}
+		case "version":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				if err := s.Version.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"version\"")
+			}
 		default:
 			return errors.Errorf("unexpected field %q", k)
 		}
@@ -240747,7 +240867,7 @@ func (s *FindingsPostFindingsIDReopenOKHeld) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00000011,
+		0b00001111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -247405,11 +247525,21 @@ func (s *FindingsPostFindingsIDUnverifyOKHeld) encodeFields(e *jx.Encoder) {
 		e.FieldStart("cause")
 		s.Cause.Encode(e)
 	}
+	{
+		e.FieldStart("note")
+		s.Note.Encode(e)
+	}
+	{
+		e.FieldStart("version")
+		s.Version.Encode(e)
+	}
 }
 
-var jsonFieldsNameOfFindingsPostFindingsIDUnverifyOKHeld = [2]string{
+var jsonFieldsNameOfFindingsPostFindingsIDUnverifyOKHeld = [4]string{
 	0: "at",
 	1: "cause",
+	2: "note",
+	3: "version",
 }
 
 // Decode decodes FindingsPostFindingsIDUnverifyOKHeld from json.
@@ -247443,6 +247573,26 @@ func (s *FindingsPostFindingsIDUnverifyOKHeld) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"cause\"")
 			}
+		case "note":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				if err := s.Note.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"note\"")
+			}
+		case "version":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				if err := s.Version.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"version\"")
+			}
 		default:
 			return errors.Errorf("unexpected field %q", k)
 		}
@@ -247453,7 +247603,7 @@ func (s *FindingsPostFindingsIDUnverifyOKHeld) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00000011,
+		0b00001111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -254015,11 +254165,21 @@ func (s *FindingsPostFindingsIDVerifyOKHeld) encodeFields(e *jx.Encoder) {
 		e.FieldStart("cause")
 		s.Cause.Encode(e)
 	}
+	{
+		e.FieldStart("note")
+		s.Note.Encode(e)
+	}
+	{
+		e.FieldStart("version")
+		s.Version.Encode(e)
+	}
 }
 
-var jsonFieldsNameOfFindingsPostFindingsIDVerifyOKHeld = [2]string{
+var jsonFieldsNameOfFindingsPostFindingsIDVerifyOKHeld = [4]string{
 	0: "at",
 	1: "cause",
+	2: "note",
+	3: "version",
 }
 
 // Decode decodes FindingsPostFindingsIDVerifyOKHeld from json.
@@ -254053,6 +254213,26 @@ func (s *FindingsPostFindingsIDVerifyOKHeld) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"cause\"")
 			}
+		case "note":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				if err := s.Note.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"note\"")
+			}
+		case "version":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				if err := s.Version.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"version\"")
+			}
 		default:
 			return errors.Errorf("unexpected field %q", k)
 		}
@@ -254063,7 +254243,7 @@ func (s *FindingsPostFindingsIDVerifyOKHeld) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00000011,
+		0b00001111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

@@ -127,13 +127,13 @@ describe('FindingStatusLines', () => {
     expect(screen.getByText('Unconfirmed · entered version')).toBeInTheDocument()
   })
   it('an open finding the data no longer detects says why Vedette holds it open, a handled one never does; every cause has its words', () => {
-    const { rerender } = render(<FindingStatusLines value={{ status: 'exploited', urgency, verification, held: { cause: 'line_not_stated', at: '2026-11-24T04:08:00Z' } }} />)
+    const { rerender } = render(<FindingStatusLines value={{ status: 'exploited', urgency, verification, held: { cause: 'line_not_stated', at: '2026-11-24T04:08:00Z', note: null, version: null } }} />)
     expect(screen.getByTestId('held-line')).toHaveTextContent('Kept open: no longer seen, but no fix is stated for this release line (24 Nov 2026)')
-    rerender(<FindingStatusLines value={{ status: 'patched', held: { cause: 'no_proof', at: '2026-11-24T04:08:00Z' },
+    rerender(<FindingStatusLines value={{ status: 'patched', held: { cause: 'no_proof', at: '2026-11-24T04:08:00Z', note: null, version: null },
       handled: { resolution: 'patched', via: 'person', by: 'qa@example.com', at: '2026-11-25T04:08:00Z', note: null, accepted_until: null, from_version: null, to_version: null } }} />)
     expect(screen.queryByTestId('held-line')).toBeNull()
     for (const cause of HeldCause.options) {
-      const { unmount } = render(<HeldLine held={{ cause, at: '2026-11-24T04:08:00Z' }} />)
+      const { unmount } = render(<HeldLine held={{ cause, at: '2026-11-24T04:08:00Z', note: null, version: null }} />)
       expect(screen.getByTestId('held-line').textContent).not.toMatch(/held\.cause|_/)
       unmount()
     }

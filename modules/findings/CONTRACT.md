@@ -174,6 +174,12 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   open again unless the gate proves them gone or their line is gone; a person's reopen of one before that opens it held. "Mark
   patched" on a held finding needs no "anyway" (the data no longer shows the version). The cause is `View.held` and `CveRow.held`
   (`HeldCause`; the finding page's and list rows' held line, `HeldLine`), and Home counts held findings by cause (`Overview.held`).
+  A hold after an update (the version moved, `goneVia` `version_moved`) says what the device runs now and why it stays open
+  (`movedWhy`: past the fix the vendor states for one release line only, `branchFixPast`, or nothing proving the new version not
+  affected), kept in `Evidence.HeldWhy` (stored only: a newer move says it again, the same one never twice) and in the held event
+  (`note`, `from_version`, `to_version`). `View.held` carries the newest held event's `note` and its `to_version` (`version`); the
+  finding's page and drawer say it (`HeldNotice`; every hold says its cause there), with Confirm patched… when the version moved: a
+  person's handling, never a proof (`TestHeld_AnUpdateSaysWhatTheDeviceRunsNowAndWhy`, `TestHeld_AHoldWithoutAnUpdateAddsNothing`).
   `TestReconcile_AFindingNothingProvesGoneIsHeld`, `TestHeld_*`, `TestCredit_APersonsCorrectionIsNoUpdate`,
   `TestGateShadow_ARowIsTheBuildTheMatchReadItAs`, `TestLineReading_ARejectionOfTheReadingIsThePersonsClose`.
 - **M-3b One closing gate.** One file decides "not affected" and closes on data: `gate.go`. `Gate` builds every `Decision` and is the

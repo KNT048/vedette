@@ -1234,6 +1234,16 @@
       "none": "Not identified"
     }
   },
+  "heldNotice": {
+    "title": "Kept open: no longer seen, not proven fixed",
+    "titleMoved": "Kept open after the update to {{version}}",
+    "why": "Vedette no longer detects it, but {{why}} (since {{date}}). It stays open until the data proves it fixed or you close it.",
+    "info": "Why: {{why}} (since {{date}}). Only a stated fix or a person closes it.",
+    "confirm": "Confirm patched…",
+    "confirmOf": "Confirm patched: {{cve}} on {{device}}",
+    "dialogTitle": "Confirm {{cve}} patched",
+    "submit": "Close as patched"
+  },
   "otherHardware": {
     "vendor": "The vendor",
     "more_one": "{{count}} more",

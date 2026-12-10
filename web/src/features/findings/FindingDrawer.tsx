@@ -19,6 +19,7 @@ import { AiDecision, DecideAction } from './Decide'
 import { CheckWithAiButton } from './CheckWithAi'
 import { overdue } from './accept'
 import { isOpen } from './basis'
+import { HeldNotice } from './HeldNotice'
 import { OtherHardwareNotice } from './OtherHardware'
 import { FixLink, useFixTitle } from './parts'
 import { DeviceFacts, EvidenceFacts, ReasonsTimeline, References, WhyFacts } from './sections'
@@ -96,6 +97,7 @@ function Body({ id, view }: { id: string; view: ReturnType<typeof useView> }) {
     <>
       {/* the vendor lists the CVE only on other hardware than the device's model: first, with Not relevant for this one */}
       {v.other_hardware ? <div className="px-5 pt-4.5"><OtherHardwareNotice className="mb-0" hw={v.other_hardware} cve={v.cve} findingId={v.id} device={v.device} /></div> : null}
+      {v.held && !v.other_hardware ? <div className="px-5 pt-4.5"><HeldNotice className="mb-0" held={v.held} cve={v.cve} findingId={v.id} device={v.device} /></div> : null}
       <DrawerSection title={t('drawer.fixFirst')}><FixFirst v={v} f={f} /></DrawerSection>
       <DrawerSection title={t('why.title')}>
         <ReasonsTimeline urgency={v.urgency} />

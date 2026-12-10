@@ -22,7 +22,7 @@ import { checkOfQuestion, possibleCounts } from './possibleMocks'
 import { OPEN_FINDING_STATUSES as OPEN_STATUSES, FINDING_RESOLUTIONS } from '@/lib/statusCodes'
 import { FIRST_TOP, MAX_HANDLE, MITIGATION_REVIEW_DAYS, PUBLIC_TOP, PAGE_DEFAULT, PAGE_MAX, TREND_DAYS } from './contract'
 import type {
-  Coverage, CveRow, CveSeverity, DeviceCard, DeviceCards, DeviceRef, DeviceStatus, FixBlock, FixCard, FixCards, FixDevice, HandledList, HandledRow, HeldCause,
+  Coverage, CveRow, CveSeverity, DeviceCard, DeviceCards, DeviceRef, DeviceStatus, FixBlock, FixCard, FixCards, FixDevice, HandledList, HandledRow, Held, HeldCause,
   AnsweredList, AnsweredQuestion, InputGroupItem, InputItem, InputQuestionItem, InputUncheckedItem, InputUnconfirmedItem, OpenStatus, Overview, Resolution, SeverityCounts, StatusCode, StatusCounts, View, PossibleCheckState, PossibleList,
 } from './types'
 
@@ -176,7 +176,7 @@ const cveRow = (r: FindingRecord): CveRow => ({ id: r.id, cve: r.cve, status: st
   verification: { verified: r.verified, basis: r.basis, by: r.verified_by, at: r.verified_at }, held: heldOf(r), ai: aiFound(r), community: communityFound(r),
   other_hardware: otherHardwareOf(r) })
 /** The held line of an open finding the data no longer detects (the backend's Evidence.Held). */
-const heldOf = (r: FindingRecord) => (r.state === 'open' ? r.held ?? null : null)
+const heldOf = (r: FindingRecord): Held | null => (r.state === 'open' && r.held ? { note: null, version: null, ...r.held } : null)
 /** The vendor lists the CVE only on other hardware than the device's model (the backend's Evidence.Hardware): open findings only. */
 const otherHardwareOf = (r: FindingRecord) => (r.state === 'open' ? r.other_hardware ?? null : null)
 /** The finding rests on the AI's reading (the backend's range origin ai_read or ai_confirmed): the sample data seeds its check. */

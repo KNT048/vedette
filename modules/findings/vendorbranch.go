@@ -36,3 +36,18 @@ func onBranchTrain(ver string, r VersionRange) bool {
 	v := strings.Split(strings.TrimPrefix(ver, "v"), ".")
 	return len(v) >= len(t) && slices.Equal(v[:len(t)], t)
 }
+
+// branchFixPast is, for version ver, the fix of a vendor's range for one release line (VersionRange.VendorBranch) on whose train ver is
+// and at or past whose end it is: the release the vendor states fixes that line, and the train ("10.5"). ok is false when there is none.
+func branchFixPast(ver string, v Vuln) (fix, train string, ok bool) {
+	for _, af := range v.Affected {
+		r := af.Range
+		if !r.VendorBranch || r.EndExcl == "" || !onBranchTrain(ver, r) {
+			continue
+		}
+		if o, cmpOK := compareBound(ver, r.EndExcl); cmpOK && o >= 0 && (fix == "" || compareOr(r.EndExcl, fix) > 0) {
+			fix, train = r.EndExcl, strings.Join(branchTrain(r), ".")
+		}
+	}
+	return fix, train, fix != ""
+}

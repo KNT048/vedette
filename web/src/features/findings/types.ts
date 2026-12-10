@@ -48,6 +48,8 @@ export type Reason = z.infer<typeof C.Reason>
 export type Urgency = z.infer<typeof C.Urgency>
 export type Verification = z.infer<typeof C.Verification>
 export type Handled = z.infer<typeof C.Handled>
+/** A handling as every reader of one gives it: the reports' handled rows carry no mitigation checks, the findings' always do. */
+export type HandledLike = Omit<Handled, 'review_at' | 'review_due' | 'mitigation_seen'> & Partial<Pick<Handled, 'review_at' | 'review_due' | 'mitigation_seen'>>
 export type Reopened = z.infer<typeof C.Reopened>
 export type Held = z.infer<typeof C.Held>
 export type HeldCause = z.infer<typeof C.HeldCause>

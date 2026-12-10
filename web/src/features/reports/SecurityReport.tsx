@@ -129,6 +129,9 @@ function Summary({ s, handled, charts }: { s: ReportSummary; handled?: ReportHan
           <Stat label={t('sr.kpi.open')} value={fmt(s.open_now)} tone={delta > 0 ? 'danger' : undefined} foot={change} />
           <Stat label={t('sr.kpi.new')} value={fmt(s.new)} />
           <Stat label={t('sr.kpi.handled')} value={fmt(s.handled)} tone={s.handled > 0 ? 'ok' : undefined} />
+          {/* a mitigation is not a close: still affected, its own figure (findings M-3c) */}
+          {s.still_mitigated ? <Stat label={t('sr.kpi.mitigated')} value={fmt(s.still_mitigated)}
+            foot={s.mitigated ? t('sr.kpi.mitigatedNew', { count: s.mitigated }) : undefined} /> : null}
           {handled ? <Stat label={t('sr.kpi.days')} value={days === null || days === undefined ? t('sr.kpi.daysNone') : t('sr.kpi.daysValue', { count: Math.round(days * 10) / 10 })} /> : null}
         </StatGroup>
         {parts.length ? (
@@ -324,6 +327,20 @@ function Open({ open, since }: { open: ReportOpen; since: string }) {
   return (
     <ReportSection k="open" aside={open.total ? t('sr.groupCount', { count: open.total }) : undefined}>
       {open.total === 0 ? <p className="text-muted">{t('sr.openNone')}</p> : <FixList label={t('sr.openList')} groups={shown} rest={rest} restFixes={restFixes} since={since} />}
+      {open.mitigated?.length ? (
+        <div className="report-block mt-4 grid gap-2" data-testid="report-mitigated">
+          <p className="text-meta font-medium text-muted">{t('sr.mitigatedTitle', { count: open.mitigated.length })}</p>
+          <ul className="grid gap-1 text-sm">
+            {open.mitigated.map((f) => (
+              <li key={f.finding_id} className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <StatusBadge code="mitigated" />
+                <span className="font-medium">{f.cve}</span>
+                <span className="text-muted">{t('sr.mitigatedOn', { product: f.product, device: f.device.name })}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
     </ReportSection>
   )
 }

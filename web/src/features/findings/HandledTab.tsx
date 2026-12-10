@@ -8,10 +8,10 @@ import { DataTable, type ColumnDef } from '@/components/common/DataTable'
 import { ListRow, ListToolbar, RowTitle } from '@/components/common/ListParts'
 import { useListParams } from '@/components/common/listParams'
 import { QueryState } from '@/components/common/States'
-import { FindingStatusLines, HandledLine, SeverityBadge, StatusBadge } from '@/components/common/status'
+import { FindingStatusLines, HandledLine, MitigationLine, SeverityBadge, StatusBadge } from '@/components/common/status'
 import { Button } from '@/components/ui/button'
 import { Select } from '@/components/ui/input'
-import { FINDING_RESOLUTIONS } from '@/lib/statusCodes'
+import { CLOSING_RESOLUTIONS, FINDING_RESOLUTIONS } from '@/lib/statusCodes'
 import { useCan } from '@/lib/session'
 import { useHandledList, useReopen } from './api'
 import { AskDialog } from './AskDialog'
@@ -55,7 +55,8 @@ export function HandledTab({ device }: { device: string }) {
   // Vedette's corrections of its own match (hundreds of rows when a kernel's package lines fold into one) are left out by default, as
   // the report leaves them out: they were never a flaw someone handled. One link shows them.
   const corrections = params.get('corrections') === 'true'
-  const q = useHandledList({ q: raw.q, resolution, device, from, corrections }, { offset: list.page * size, limit: size })
+  // "All" is what was closed: a mitigation is still affected and is listed only under its own chip
+  const q = useHandledList({ q: raw.q, resolution: resolution || CLOSING_RESOLUTIONS.join(','), device, from, corrections }, { offset: list.page * size, limit: size })
   const set = (k: string, v: string) => setParams((prev) => { const p = new URLSearchParams(prev); if (v) p.set(k, v); else p.delete(k); return p }, { replace: true, preventScrollReset: true })
   const filtered = !!(raw.q || resolution || period || device)
   const clear = () => { raw.set({ q: '', page: 0 }); setParams((prev) => { const p = new URLSearchParams(prev); for (const k of ['resolution', 'period', 'device', 'corrections']) p.delete(k); return p }, { replace: true }) }
@@ -99,11 +100,13 @@ export function HandledTab({ device }: { device: string }) {
             </p>
           ) : null}
           <DataTable urlKey="handled" caption={t('handledTab.caption')} data={d.items} columns={columns} pageSize={PAGE_DEFAULT}
-            summary={d.total ? t('handledTab.summary', { count: d.total }) : null}
+            summary={d.total ? t(resolution === 'mitigated' ? 'handledTab.summaryMitigated' : 'handledTab.summary', { count: d.total }) : null}
             server={{ total: d.total, list, max: PAGE_MAX }} filtered={filtered} onClearFilters={clear} resetPageOn={`${resolution}|${period}|${device}|${corrections}`} empty={t('handledTab.empty')}
             mobileRow={(r) => (
               <ListRow title={r.cve} to={`/findings/${encodeURIComponent(r.id)}`} badges={<StatusBadge code={r.status} until={r.handled.accepted_until} />}
-                meta={[<DeviceLine key="device" device={r.device} badge={false} />, <HandledLine key="how" underBadge handled={r.handled} software={r.software?.name} />]}
+                meta={[<DeviceLine key="device" device={r.device} badge={false} />,
+                  // a mitigation says under who handled it what Vedette checks on it (a scan that still reached it, the review day)
+                  <span key="how" className="grid gap-0.5"><HandledLine underBadge handled={r.handled} software={r.software?.name} /><MitigationLine handled={r.handled} /></span>]}
                 actions={<Reopen r={r} />} />
             )} />
           </>

@@ -29,6 +29,46 @@ import type {
 export const records = collection<FindingRecord[]>('fnd_finding_model', seedFindingRecords, () => [])
 export const questions = collection<QuestionRecord[]>('fnd_question', seedQuestions, () => [])
 
+/** What a line's answer about its system (inventory INV-60) settled, by line id: the questions it closed and the findings it opened, so
+ *  a later answer or Undo ({} clears it) asks them again first. */
+const platformTaken = collection<Record<string, { questions: QuestionRecord[]; findings: string[] }>>('fnd_platform_taken', () => ({}))
+
+/**
+ * A person's answer about the system software line `lineId` of device `assetId` runs on (null clears it), as the box applies it: the
+ * line is matched again with it. Each open question of the line whose answers name it is decided as that answer said beforehand:
+ * not affected closes the question; affected closes it and opens the finding. A "not" answer settles every question whose "Another
+ * system" names only systems it rules out. What the line's previous answer settled is asked again first.
+ */
+export function applyPlatform(assetId: string, lineId: string, p: { is?: string; not?: string[] } | null) {
+  const before = platformTaken.get()[lineId]
+  if (before) {
+    questions.update((l) => [...l, ...before.questions.filter((q) => !l.some((x) => x.id === q.id))])
+    records.update((l) => l.filter((r) => !before.findings.includes(r.id)))
+  }
+  const took = { questions: [] as QuestionRecord[], findings: [] as string[] }
+  if (p) {
+    const at = nowIso()
+    for (const q of questions.get()) {
+      if (q.asset_id !== assetId || q.software?.id !== lineId || q.answered || !q.cve) continue
+      const c = q.choices.find((x) => x.platform && (p.is ? x.platform.is === p.is : !!p.not?.length && !!x.platform.not?.length && x.platform.not.every((id) => p.not!.includes(id))))
+      if (!c || (c.outcome !== 'not_affected' && c.outcome !== 'affected')) continue
+      took.questions.push(q)
+      if (c.outcome === 'affected') {
+        const id = newId('fv')
+        took.findings.push(id)
+        records.update((l) => [...l, {
+          id, asset_id: assetId, cve: q.cve!, software: q.software, verified: 'no', basis: 'banner_version', verified_by: null, verified_at: null,
+          fix: { key: `${q.software?.name.toLowerCase() ?? 'unknown'}|unknown|`, kind: 'unknown', product: q.software?.name ?? q.cve!, version: null, ref: null, channel: 'public', url: q.url },
+          ...unhandled, layer: 5 as const, urgency_at: at, reasons: [], internet: null, first_seen: at, last_seen: at, reopened: null,
+          events: [event('system', 'created', { note: `${p.is} is affected` })],
+        }])
+      }
+    }
+    questions.update((l) => l.filter((q) => !took.questions.some((x) => x.id === q.id)))
+  }
+  platformTaken.update((m) => ({ ...m, [lineId]: took }))
+}
+
 /** CVEs the scan's safe checks cover (the sample ones). */
 const SAFE_CHECKS = new Set(['CVE-2024-4577', 'CVE-2022-27593', 'CVE-2026-119977'])
 /** What a vulnerability check of the device can do (the box's scan checkCount, read by GET /scans/targets): its open findings not

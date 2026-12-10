@@ -24,6 +24,8 @@ export interface Software {
   set_at?: string
   /** Mock only (INV-41 (6)): on a correction, the person said the reported row is not installed; it matches nothing. */
   not_installed?: boolean
+  /** Mock only (INV-60): a person's answer about the system the line runs on (`not`: findings' system ids), who and when. */
+  platform?: { is?: string; not?: string[]; by: string; at: string }
 }
 
 export interface Service { port: number; proto: 'tcp' | 'udp'; name: string; product?: string; version?: string; detail?: string; source: ObsSource; confidence: number; /** the other address of the device a scan found the port on; absent for the main one */ address?: string }

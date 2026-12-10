@@ -371,6 +371,23 @@ function AlsoSeenLine({ also }: { also: AlsoSeen[] }) {
 
 // The tables' cells are drawn by functions made on each render, so a table drawn again mounts its cells again (an open row menu
 // closes). The page's header and tab counts change as the findings answer arrives: the tables are drawn again only when their device does.
+/** A person's answer about the system the line runs on (a platform question's, INV-60): what they said, who and when; set aside (the
+ *  line's evidence moved, so Vedette asks again) in the warning tone with the evidence it moved to. Clear is in the line's menu. */
+function PlatformNote({ sw }: { sw: SoftwareLine }) {
+  const { t } = useTranslation('inventory')
+  const p = sw.platform
+  if (!p || sw.not_installed) return null
+  const said = p.is ? t('software.platformIs', { system: p.is }) : t('software.platformNot', { systems: (p.not_on ?? []).join(', ') })
+  const who = p.by ? t('software.platformBy', { user: p.by, when: fmtDate(p.at) }) : t('software.platformAt', { when: fmtDate(p.at) })
+  return (
+    <span className="grid gap-0.5 text-caption" data-testid="software-platform">
+      <span className="[overflow-wrap:anywhere]">{said}</span>
+      <span className="text-muted">{who}</span>
+      {p.aside ? <span className="text-warn [overflow-wrap:anywhere]" data-testid="software-platform-aside">{t('software.platformAside', { evidence: p.aside })}</span> : null}
+    </span>
+  )
+}
+
 const SoftwareList = memo(function SoftwareList({ d, info, listActions }: { d: DeviceDetail; info?: ReactNode; listActions?: ReactNode }) {
   const { t } = useTranslation(['inventory', 'findings', 'scanning'])
   const can = useCan('operator')
@@ -444,6 +461,7 @@ const SoftwareList = memo(function SoftwareList({ d, info, listActions }: { d: D
           </span>
         ) : null}
         <AlsoSeenLine also={sw.also_seen} />
+        <PlatformNote sw={sw} />
       </div>
     )
   }
@@ -462,6 +480,13 @@ const SoftwareList = memo(function SoftwareList({ d, info, listActions }: { d: D
   // `can_correct` false (the box refuses a correction of that line) hides "Correct version…"; absent, it is offered.
   const remove = (sw: SoftwareLine, done: string) => act.removeSoftware.mutate(sw.id, {
     onSuccess: (r) => words.toast(r?.outcome, { said: t(done, { name: sw.display }), device: here, here: true }), onError: (e) => toast.error(errorText(e)) })
+  // A person's answer about the line's system (a platform question's) is cleared ({}): Vedette asks again, and the toast says what came of it
+  const clearPlatform = (sw: SoftwareLine) => act.platform.mutate({ sid: sw.id, platform: {} }, {
+    onSuccess: (r) => words.toast(r.outcome, { said: t('software.platformCleared', { name: sw.display }), device: here, here: true }), onError: (e) => toast.error(errorText(e)) })
+  const platformItem = (sw: SoftwareLine) => (sw.platform ? (
+    // busy-guard: the line's More button shows the wait (busy) while the answer is cleared
+    <DropdownMenuItem onSelect={() => clearPlatform(sw)}><Undo2 />{t('software.platformClear')}</DropdownMenuItem>
+  ) : null)
   const actions = (sw: SoftwareLine) => {
     if (sw.not_installed) {
       return (
@@ -473,12 +498,12 @@ const SoftwareList = memo(function SoftwareList({ d, info, listActions }: { d: D
     const manual = sw.source === 'manual'
     // The box's own packages can be corrected like any line; they are never marked not installed (the box reads its package database)
     const notInstalled = !manual && !d.asset.is_box
-    if (!manual && sw.can_correct === false && !notInstalled) return null
+    if (!manual && sw.can_correct === false && !notInstalled && !sw.platform) return null
     return (
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button size="sm" variant="ghost" disabled={!can} title={needRole ?? t('software.menu', { name: sw.display })} aria-label={t('software.menu', { name: sw.display })}
-            busy={(act.removeSoftware.isPending && act.removeSoftware.variables === sw.id) || (sw.source === 'agent' && ask.isPending)}><MoreHorizontal /></Button>
+            busy={(act.removeSoftware.isPending && act.removeSoftware.variables === sw.id) || (act.platform.isPending && act.platform.variables?.sid === sw.id) || (sw.source === 'agent' && ask.isPending)}><MoreHorizontal /></Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           {manual && sw.correction ? (
@@ -486,12 +511,14 @@ const SoftwareList = memo(function SoftwareList({ d, info, listActions }: { d: D
               <DropdownMenuItem onSelect={() => setEditing(sw)}><Pencil />{t('software.correctAction')}</DropdownMenuItem>
               {/* busy-guard: the line's More button shows the wait (busy) while the correction is undone */}
               <DropdownMenuItem onSelect={() => remove(sw, 'software.correctionUndone')}><Undo2 />{t('software.undoCorrection')}</DropdownMenuItem>
+              {platformItem(sw)}
             </>
           ) : manual ? (
             <>
               <DropdownMenuItem onSelect={() => setEditing(sw)}><Pencil />{t('software.editAction')}</DropdownMenuItem>
               {/* busy-guard: the line's More button shows the wait (busy) while the software is removed */}
               <DropdownMenuItem onSelect={() => remove(sw, 'software.removed')}><Trash2 />{t('software.removeAction')}</DropdownMenuItem>
+              {platformItem(sw)}
             </>
           ) : (
             <>
@@ -504,6 +531,7 @@ const SoftwareList = memo(function SoftwareList({ d, info, listActions }: { d: D
                 </DropdownMenuItem>
               ) : null}
               {notInstalled ? <DropdownMenuItem onSelect={() => setGone(sw)}><EyeOff />{t('software.notInstalledAction')}</DropdownMenuItem> : null}
+              {platformItem(sw)}
             </>
           )}
         </DropdownMenuContent>

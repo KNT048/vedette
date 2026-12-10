@@ -1652,7 +1652,10 @@ describe('inventory: agents (S-INV-4)', () => {
     const user = userEvent.setup()
     renderApp('/devices/setup?tab=agents')
     const machines = await screen.findByRole('table', { name: 'Machines with an osquery agent' }, T)
-    const old = within(machines).getByText('Replaced').closest('tr')!
+    // the record that replaced it (the box names it) has reported: the old one is a line under Show replaced, Remove and no token actions
+    expect(within(machines).queryByText('Replaced')).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Show replaced (1)' }))
+    const old = within(await screen.findByRole('list', { name: 'Older records of reinstalled machines' }, T)).getByRole('listitem')
     expect(within(old).getByRole('button', { name: 'Remove the record of FW-HQ' })).toBeInTheDocument()
     expect(within(old).queryByRole('button', { name: /^(Show setup|Remove the agent token)/ })).toBeNull()
     expect(old).toHaveTextContent('osquery install (never run)')

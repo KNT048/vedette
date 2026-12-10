@@ -140,6 +140,10 @@ func (f Finding) held() GateCause {
 // recheck says the closing gate still has to look once at this close Vedette made on data alone (Evidence.Recheck).
 func (f Finding) recheck() bool { return f.Evidence != nil && f.Evidence.Recheck }
 
+// silenced says the network went quiet on f while a person's mitigation held it (Evidence.MitigationSilence): its line's absence or a
+// clear safe check is the measure's effect, never proof the flaw is gone.
+func (f Finding) silenced() bool { return f.Evidence != nil && f.Evidence.MitigationSilence }
+
 // proofHolds reports whether f's confirmation is one the match pass never takes back (Verified.sticky): a safe check's, or a person's
 // own Confirm or answer, whatever the finding rests on. Vedette's confirmation on the version a person entered (byEntry) is judged
 // again at every match, like the device's own report: the person stated the version, the ranges decide the flaw, so a correction of

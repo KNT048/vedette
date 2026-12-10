@@ -123,6 +123,24 @@ func TestDocumentSummaryAgreesWithTheSections(t *testing.T) {
 	if doc.Handled.MedianDays == nil || *doc.Handled.MedianDays != 20 { // WinRAR took 19.96 days twice; Log4j was mitigated, which fixes nothing and is not counted
 		t.Fatalf("median days = %v", doc.Handled.MedianDays)
 	}
+	// a mitigation from before the period marked again in it (renewed after its review): still affected and listed, but it was not
+	// open, so the flow does not count it as a new mitigation (no "Mitigated" or "Other changes" for it)
+	renewed := FindingView{ID: "f-ssh", CVE: "CVE-2024-6387", Device: devWeb, Product: "OpenSSH", Version: "9.6p1", Status: "mitigated", Urgency: 2,
+		Severity: sev("high", 8.1), Verification: byBanner, Fix: fix("update", "OpenSSH", "9.8p1"), FirstSeen: at("2026-10-02T09:00:00Z"),
+		Events: []FindingEvent{created("2026-10-02T09:00:00Z"),
+			handledEv("2026-10-03T09:00:00Z", "mitigated", "person", "it@acme.example", sp("SSH reachable from the admin VLAN only."), nil, nil, nil),
+			handledEv("2026-11-08T09:00:00Z", "mitigated", "person", "it@acme.example", sp("SSH reachable from the admin VLAN only, checked again."), nil, nil, nil)}}
+	renewed.Handled = renewed.Events[2].Handled
+	e.views.vs = append(e.views.vs, renewed)
+	doc, err = e.svc.Document(e.ctx())
+	mustNoErr(t, err)
+	s = doc.Summary
+	if s.OpenBefore != 4 || s.Mitigated != 1 || s.StillMitigated != 2 || s.OpenNow != 4 || len(doc.Open.Mitigated) != 2 {
+		t.Fatalf("with a renewed mitigation: summary %+v, still mitigated %d listed", s, len(doc.Open.Mitigated))
+	}
+	if got := FlowLine(*s); got != "Open at the start: 4. New: 2. Handled: 2. Mitigated (still affected): 1. Reopened: 1. Open now: 4." {
+		t.Fatalf("FlowLine with a renewed mitigation = %q", got)
+	}
 	if len(s.First) != 3 || s.First[0].CVE != "CVE-2021-41773" || s.First[0].Status != "under_attack" {
 		t.Fatalf("first = %+v", s.First)
 	}

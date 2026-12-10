@@ -32,6 +32,9 @@ func TestAMitigationCheckIsToldWhileTheFindingIsMitigated(t *testing.T) {
 		By: "it@acme.example", Seen: "a network scan still saw Photo Station 6.1.1 answering", SeenAt: "2026-12-10T09:21:00Z"}
 	pub(notify.EventMitigationCheck, seen)
 	pub(notify.EventMitigationCheck, seen) // handed again
+	later := seen                          // marked again, then seen again the same day: a new sighting, told again
+	later.SeenAt = "2026-12-10T15:40:00Z"
+	pub(notify.EventMitigationCheck, later)
 	review := findings.MitigationCheckEvent{FindingID: "f-kev", CVE: "CVE-2026-100", Kind: findings.MitigationReviewDue, Measure: "Photo Station turned off",
 		By: "it@acme.example", Review: "2027-03-10"}
 	pub(notify.EventMitigationCheck, review)
@@ -41,15 +44,18 @@ func TestAMitigationCheckIsToldWhileTheFindingIsMitigated(t *testing.T) {
 		pub(notify.EventMitigationCheck, x)
 	}
 	q := queued(e)
-	if len(q) != 2 {
-		t.Fatalf("queued %d notices, want the two checks of f-kev: %+v", len(q), q)
+	if len(q) != 3 {
+		t.Fatalf("queued %d notices, want the two sightings and the review of f-kev: %+v", len(q), q)
 	}
-	byEvent := map[notify.NoticeEvent]notify.Notice{}
+	byID := map[string]notify.Notice{}
 	for _, n := range q {
-		byEvent[n.Event] = n
+		byID[n.ID] = n
 	}
-	ns, rv := byEvent[notify.NoticeMitigationNotSeen], byEvent[notify.NoticeReviewDue]
-	if !strings.HasPrefix(ns.ID, "nt-f-kev-mitigation_not_seen-") || !strings.HasPrefix(ns.Title, "Mitigation not seen: CVE-2026-100 on NAS-01") ||
+	ns, rv := byID["nt-f-kev-mitigation_not_seen-20261210T092100Z"], byID["nt-f-kev-review_due-20270310"]
+	if _, ok := byID["nt-f-kev-mitigation_not_seen-20261210T154000Z"]; !ok {
+		t.Errorf("the second sighting of the day was not told: %+v", q)
+	}
+	if ns.Event != notify.NoticeMitigationNotSeen || !strings.HasPrefix(ns.Title, "Mitigation not seen: CVE-2026-100 on NAS-01") ||
 		!strings.Contains(ns.What, "You marked this mitigated (Photo Station turned off), but a network scan still saw Photo Station 6.1.1 answering (10 Dec 2026)") ||
 		!strings.Contains(ns.What, "keeps it marked mitigated") {
 		t.Errorf("not seen: %q %q %q", ns.ID, ns.Title, ns.What)

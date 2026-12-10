@@ -3,6 +3,7 @@ package findings
 import (
 	"database/sql"
 	"errors"
+	"fmt"
 	"math/rand/v2"
 	"slices"
 	"strings"
@@ -364,30 +365,161 @@ func TestTransition_ASilentMitigationReopensHeld(t *testing.T) {
 			t.Fatalf("a reopen after silence closed it again: %+v", evs)
 		}
 	}
-	// any sequence from the silent state: never patched on the silence alone
+	// any sequence from the silent state: never patched on the silence alone. A line gone or a clear safe check reaches the finding as
+	// the match sends it, through the closing gate (gateGoneOf, goneTrigger, the line no longer on the device), so the chain also
+	// walks the silence again after a reopen, another handling or a sighting; the other ways it goes model a gate that proved it gone.
 	rng := rand.New(rand.NewPCG(3, 4)) //nolint:gosec // a seeded sequence of test cases
 	triggers := mapValues(transitionTriggers())
 	for range 5000 {
 		g := transitionStates()["mitigated, network silent"]
+		silent := true // no detection since the network went quiet while a mitigation held it
 		at := t0
-		for range 1 + rng.IntN(8) {
+		var chain []string
+		for range 1 + rng.IntN(10) {
 			at = at.Add(time.Duration(1+rng.IntN(48)) * time.Hour)
 			tr := triggers[rng.IntN(len(triggers))]
 			tr.At = at
 			if tr.Kind == TrGone && (tr.Via == ViaScanClear || tr.Via == ViaSoftwareRemoved) {
-				continue
+				gg := gateGoneOf(Asset{ID: g.AssetID}, nil, nil, nil, g, tr.Via, false, nil, at)
+				tr = goneTrigger(gg, goneHow{via: tr.Via}, "", "", at)
 			}
-			h, _, err := Transition(g, tr)
+			chain = append(chain, string(tr.Kind)+":"+string(tr.Via))
+			h, evs, err := Transition(g, tr)
 			if err != nil || h.State == "" {
 				continue
 			}
 			if err := h.Validate(); err != nil {
-				t.Fatalf("after %+v: %v", tr, err)
+				t.Fatalf("after %v: %v", chain, err)
 			}
-			if h.State == StateHandled && (h.Via == ViaScanClear || h.Via == ViaSoftwareRemoved) {
-				t.Fatalf("closed on a mitigation's silence after %+v: %+v", tr, h)
+			if silent && h.State == StateHandled && (h.Via == ViaScanClear || h.Via == ViaSoftwareRemoved) {
+				t.Fatalf("closed on a mitigation's silence after %v: %+v", chain, h)
+			}
+			if silent && tr.Kind == TrReopen && h.State != StateOpen {
+				t.Fatalf("a reopen of a silent finding closed it again after %v: %+v", chain, h)
+			}
+			switch {
+			case tr.Kind == TrDetected:
+				silent = false
+			case slices.ContainsFunc(evs, func(e Event) bool { return e.Detail.Why == WhyMitigationSilence }):
+				silent = true
 			}
 			g = h
 		}
+	}
+}
+
+// A network-only line goes quiet after a person mitigated its flaw (the firewall the measure added hides the service): that silence is
+// the measure's, not proof the flaw is gone, and no later path closes the finding on it. Reopened, it opens held and the next match
+// keeps it open; marked accepted instead, its reopen or the end of the acceptance holds it the same; reopened and marked again, the
+// silence still credits no patch. A reading of the service again lifts the silence: the finding is detected as before.
+func TestMitigation_TheSilenceOfAMitigationNeverClosesItLater(t *testing.T) {
+	t.Parallel()
+	silent := func(t *testing.T) (*env, string) {
+		t.Helper()
+		e := newEnv(t)
+		e.device(nmapNAS(t0.Add(-2 * time.Hour)))
+		id := e.seed()
+		e.advance(time.Minute)
+		if _, _, err := e.svc.Handle(t.Context(), []string{id}, ResolutionMitigated, "port closed by firewall", time.Time{}, "anna@example.com"); err != nil {
+			t.Fatal(err)
+		}
+		e.device(Asset{ID: "a-1", Name: "nas01"}) // the scan no longer reads the network-only line
+		e.match(time.Hour)
+		if f := e.load(id); f.State != StateHandled || f.Resolution != ResolutionMitigated || f.Detected || !f.silenced() {
+			t.Fatalf("after the silence: %+v", f)
+		}
+		return e, id
+	}
+	notClosedOnSilence := func(t *testing.T, e *env, id, when string) Finding {
+		t.Helper()
+		f := e.load(id)
+		if f.State == StateHandled && f.Via != ViaPerson {
+			t.Fatalf("%s: the box closed it on the mitigation's silence: state=%s res=%s via=%s by=%s", when, f.State, f.Resolution, f.Via, f.ResolvedBy)
+		}
+		return f
+	}
+	reopen := func(t *testing.T, e *env, id string) {
+		t.Helper()
+		e.advance(time.Hour)
+		if _, err := e.svc.Reopen(t.Context(), id, "measure not trusted", "anna@example.com"); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	t.Run("reopened, then matched", func(t *testing.T) {
+		t.Parallel()
+		e, id := silent(t)
+		reopen(t, e, id)
+		if f := notClosedOnSilence(t, e, id, "reopen"); f.State != StateOpen || !f.Detected || f.held() != CauseNoProof {
+			t.Fatalf("after the reopen: %+v", f)
+		}
+		for i := range 3 {
+			e.match(time.Hour)
+			if f := notClosedOnSilence(t, e, id, fmt.Sprintf("match %d", i+1)); f.State != StateOpen || f.held() != CauseNoProof || !f.silenced() {
+				t.Fatalf("match %d after the reopen: %+v", i+1, f)
+			}
+		}
+		// the scan reads the service again: detected, the silence over
+		e.device(nmapNAS(*e.clock))
+		e.match(time.Hour)
+		if f := e.load(id); f.State != StateOpen || !f.Detected || f.held() != "" || f.silenced() {
+			t.Fatalf("read again: %+v", f)
+		}
+	})
+	t.Run("marked accepted, then reopened", func(t *testing.T) {
+		t.Parallel()
+		e, id := silent(t)
+		if _, _, err := e.svc.Handle(t.Context(), []string{id}, ResolutionAccepted, "until the upgrade", dayOf(*e.clock).AddDate(0, 0, 3), "anna@example.com"); err != nil {
+			t.Fatal(err)
+		}
+		reopen(t, e, id)
+		if f := notClosedOnSilence(t, e, id, "reopen"); f.State != StateOpen || f.held() != CauseNoProof {
+			t.Fatalf("after the reopen: %+v", f)
+		}
+		e.match(time.Hour)
+		notClosedOnSilence(t, e, id, "match")
+	})
+	t.Run("marked accepted, the acceptance ends", func(t *testing.T) {
+		t.Parallel()
+		e, id := silent(t)
+		if _, _, err := e.svc.Handle(t.Context(), []string{id}, ResolutionAccepted, "until the upgrade", dayOf(*e.clock).AddDate(0, 0, 3), "anna@example.com"); err != nil {
+			t.Fatal(err)
+		}
+		e.advance(5 * 24 * time.Hour)
+		if exp, _, err := e.svc.expireAcceptances(t.Context()); err != nil || exp != 1 {
+			t.Fatalf("expire: %d %v", exp, err)
+		}
+		if f := notClosedOnSilence(t, e, id, "expiry"); f.State != StateOpen || f.held() != CauseNoProof {
+			t.Fatalf("after the acceptance ended: %+v", f)
+		}
+		e.match(time.Hour)
+		notClosedOnSilence(t, e, id, "match")
+	})
+	t.Run("reopened, marked again", func(t *testing.T) {
+		t.Parallel()
+		e, id := silent(t)
+		reopen(t, e, id)
+		for _, r := range []Resolution{ResolutionAccepted, ResolutionMitigated} {
+			until := time.Time{}
+			if r == ResolutionAccepted {
+				until = dayOf(*e.clock).AddDate(0, 0, 30)
+			}
+			if _, _, err := e.svc.Handle(t.Context(), []string{id}, r, "measure in place", until, "anna@example.com"); err != nil {
+				t.Fatal(err)
+			}
+			e.match(time.Hour)
+			if f := notClosedOnSilence(t, e, id, "match after "+string(r)); f.Resolution != r {
+				t.Fatalf("marked %s again: %+v", r, f)
+			}
+		}
+	})
+}
+
+// match advances the clock by d and runs the match of a-1.
+func (e *env) match(d time.Duration) {
+	e.t.Helper()
+	e.advance(d)
+	if _, err := e.svc.OnMatchChanged(e.t.Context(), "a-1"); err != nil {
+		e.t.Fatal(err)
 	}
 }

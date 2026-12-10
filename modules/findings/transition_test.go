@@ -21,6 +21,11 @@ func transitionStates() map[string]Finding {
 		return f
 	}
 	undetected := func(f Finding) Finding { f.Detected = false; return f }
+	// silent is f as a mitigation's silence on the network leaves it (TrGone through silenceVia): not detected, marked silent
+	silent := func(f Finding) Finding {
+		f.Detected, f.Evidence = false, &Evidence{MitigationSilence: true}
+		return f
+	}
 	accepted := func(until time.Time, detected bool) Finding {
 		f := by(base, ResolutionAccepted, ViaPerson, "anna@example.com")
 		f.AcceptedUntil, f.Note, f.Detected = until, "maintenance window", detected
@@ -49,7 +54,8 @@ func transitionStates() map[string]Finding {
 		"mitigated":                             mitigated(dayOf(t0).AddDate(0, 0, 80), time.Time{}),
 		"mitigated, review due":                 mitigated(dayOf(t0), time.Time{}),
 		"mitigated, not seen":                   mitigated(dayOf(t0).AddDate(0, 0, 80), t0.Add(-30*time.Minute)),
-		"mitigated, network silent":             undetected(mitigated(dayOf(t0).AddDate(0, 0, 80), time.Time{})),
+		"mitigated, network silent":             silent(mitigated(dayOf(t0).AddDate(0, 0, 80), time.Time{})),
+		"accepted since, network silent, over":  silent(accepted(dayOf(t0).AddDate(0, 0, -2), false)),
 		"accepted":                              accepted(dayOf(t0).AddDate(0, 0, 10), true),
 		"accepted, last day over":               accepted(dayOf(t0).AddDate(0, 0, -2), true),
 		"accepted, over, not detected":          accepted(dayOf(t0).AddDate(0, 0, -2), false),

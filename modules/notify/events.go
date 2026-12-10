@@ -210,7 +210,7 @@ func (s *Service) urgencyRaised(ctx context.Context, data any) error {
 
 // mitigationCheck turns findings.finding.mitigation_check into a notice while the finding is still mitigated: a network reading after the
 // mark still reached the flaw (the service the measure should have closed still answers), or the mitigation's review day came. Each is
-// told once (its id carries the sighting's or the review's day); the finding stays mitigated, a person decides. Old news is never sent.
+// told once (its id carries the sighting's time or the review's day); the finding stays mitigated, a person decides. Old news is never sent.
 func (s *Service) mitigationCheck(ctx context.Context, data any) error {
 	var e struct {
 		FindingID string `json:"finding_id"`
@@ -239,12 +239,16 @@ func (s *Service) mitigationCheck(ctx context.Context, data any) error {
 		if seen == "" || utf8.RuneCountInString(seen) > 300 {
 			seen = "a network scan still reached the flaw"
 		}
-		when := ""
-		if at, err := time.Parse(time.RFC3339, e.SeenAt); err == nil {
-			when = " (" + orgtime.CalendarDay(at) + ")"
+		when, at := "", time.Time{}
+		if t, err := time.Parse(time.RFC3339, e.SeenAt); err == nil {
+			when, at = " ("+orgtime.CalendarDay(t)+")", t
 		}
 		return s.noticeIf(ctx, e.FindingID, e.CVE, "", NoticeMitigationNotSeen, mitigated, func(f FindingInfo, cve string, n *Notice) {
-			n.ID += "-" + n.At.UTC().Format("20060102")
+			// one notice per sighting: a mark again and a new sighting the same day is told again; the same event handed twice is not
+			if at.IsZero() {
+				at = n.At
+			}
+			n.ID += "-" + at.UTC().Format("20060102T150405Z")
 			n.Change = "mitigation not seen"
 			n.Title = "Mitigation not seen: " + about(cve, f)
 			n.What = "You marked this mitigated" + measure + ", but " + seen + when + ". The flaw is still there: check that the measure is in place, " +

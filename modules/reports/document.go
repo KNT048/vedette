@@ -122,6 +122,9 @@ type history struct {
 	handled              *Handled  // the last handling in (from, to]
 	handledAtTo          *Handled  // the handling in force at to; nil when open at to
 	reopenedAt           time.Time // open at to again after a handling, opened in (from, to]; zero otherwise
+	// openAtMark: the finding was open when it was first handled in (from, to] (open at the start, or new or reopened in the period);
+	// false for a handling that only renews one already in force (a mitigation marked again after its review or a sighting)
+	openAtMark bool
 }
 
 // historyOf replays a finding's state events. A finding exists from its first sighting; a handled event closes it unless it only adds a
@@ -145,7 +148,7 @@ func historyOf(f FindingView, from, to time.Time) history {
 		h.openAtFrom = h.existsAtFrom && !closedAt(from)
 		h.openAtTo = !f.FirstSeen.After(to) && !closedAt(to)
 		if f.Handled != nil && inPeriod(parseTS(f.Handled.At)) {
-			h.handled = f.Handled
+			h.handled, h.openAtMark = f.Handled, true // the one handling known: it closed the finding
 		}
 		if !h.openAtTo && !f.FirstSeen.After(to) {
 			h.handledAtTo = f.Handled
@@ -154,7 +157,7 @@ func historyOf(f FindingView, from, to time.Time) history {
 	}
 	var cur *Handled // the handling in force; nil = open
 	open := true
-	var fromDone bool
+	var fromDone, marked bool
 	for _, e := range states {
 		if !fromDone && e.At.After(from) {
 			h.openAtFrom, fromDone = open, true
@@ -185,6 +188,9 @@ func historyOf(f FindingView, from, to time.Time) history {
 				continue
 			}
 			x := *e.Handled
+			if inPeriod(e.At) && !marked {
+				h.openAtMark, marked = open, true
+			}
 			open, cur = false, &x
 			h.reopenedAt = time.Time{}
 			if inPeriod(e.At) {
@@ -310,7 +316,9 @@ func buildDocument(in docInput) Document {
 		}
 		switch {
 		case r.h.handled != nil && r.h.handled.Resolution == "mitigated":
-			mitigated++
+			if r.h.openAtMark { // a mitigation marked again in the period (renewed after its review or a sighting) leaves nothing open
+				mitigated++
+			}
 		case r.h.handled != nil:
 			handled = append(handled, r)
 		}

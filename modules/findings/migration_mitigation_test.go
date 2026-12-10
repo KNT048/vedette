@@ -107,6 +107,14 @@ func TestMitigation_RowsAnOlderBuildWroteHeal(t *testing.T) {
 	if n := e.count(`SELECT count(*) FROM fnd_finding WHERE resolution = 'mitigated' AND review_at IS NULL`); n != 0 {
 		t.Errorf("%d mitigations still without a review day after Reconcile", n)
 	}
+	// the older build marked it mitigated again over a told review and a sighting: neither can come before the new mark
+	exec(`UPDATE fnd_finding SET resolved_at = '2026-12-01T10:00:00.000Z', review_at = '2026-11-30', review_told = 1,
+		mitigation_seen_at = '2026-11-30T10:00:00.000Z', mitigation_seen = 'a network scan still saw it' WHERE id = ?`, id)
+	f = e.load(id)
+	if err := f.Validate(); err != nil || f.ReviewTold || !f.ReviewAt.Equal(time.Date(2027, 3, 1, 0, 0, 0, 0, time.UTC)) ||
+		!f.MitigationSeenAt.IsZero() || f.MitigationSeen != "" {
+		t.Fatalf("a mitigation marked again by an older build reads %+v, %v", f, err)
+	}
 	// the older build reopened it and left the marks
 	exec(`UPDATE fnd_finding SET state = 'open', resolution = NULL, via = NULL, resolved_by = NULL, resolved_at = NULL, note = NULL,
 		review_at = '2027-01-01', review_told = 1, mitigation_seen = 'a network scan still saw it' WHERE id = ?`, id)

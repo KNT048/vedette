@@ -481,10 +481,12 @@ func (t *transition) gone(tr Trigger) error {
 	switch was := t.before; {
 	case was.State == StateOpen:
 		t.close(res, via, by, note, time.Time{}, from, to)
-	case was.Via == ViaPerson && was.Resolution == ResolutionMitigated && (via == ViaScanClear || via == ViaSoftwareRemoved && overNetwork(was.Basis)):
+	case was.Via == ViaPerson && was.Resolution == ResolutionMitigated && silenceVia(via, was.Basis):
 		// silence on the network is what the mitigation itself makes (the service it closed no longer answers, a safe check no longer
-		// gets through): no proof the flaw is gone, so the mitigation stays
+		// gets through): no proof the flaw is gone, so the mitigation stays, marked silent so that no later path reads the silence as
+		// a close (a reopen, the end of another handling, the next match: gateGoneOf)
 		// (WhyMitigationSilence, no way: a later reopen never reads it as how the flaw went away)
+		t.markSilence()
 		t.emit(SystemUser, EvNoLongerDetected, EventDetail{Why: WhyMitigationSilence})
 	case was.Via == ViaPerson && (was.Resolution == ResolutionMitigated || was.Resolution == ResolutionAccepted) && via.Credit():
 		t.close(res, via, by, note, time.Time{}, from, to) // the flaw is gone: the workaround or the accepted risk no longer matters
@@ -571,9 +573,12 @@ func (t *transition) reopen(tr Trigger) error {
 	switch {
 	case !t.f.Detected && t.before.recheck(): // Vedette's close rested on no proof: open, held, until the next match asks the gate
 		t.holdOpen(CauseNoProof, "")
+	case !t.f.Detected && t.before.silenced():
+		// the network went quiet on it while a mitigation held it, whatever handling it has now: that silence proves nothing gone, so it
+		// opens held and only the closing gate's proof closes it (gateGoneOf never lets the silence out)
+		t.holdOpen(CauseNoProof, silenceNote)
 	case !t.f.Detected && t.before.Via == ViaPerson && t.before.Resolution == ResolutionMitigated:
-		// a mitigation the data stopped seeing (the service it closed went silent) proves nothing gone: open, held, and only the closing
-		// gate closes it at the next match
+		// a mitigation the data stopped seeing proves nothing gone: open, held, and only the closing gate closes it at the next match
 		t.holdOpen(CauseNoProof, "")
 	case !t.f.Detected:
 		t.closeUndetected(tr.Via, tr.FromVersion, tr.ToVersion)
@@ -701,7 +706,11 @@ func (t *transition) tick() {
 	t.emit(SystemUser, EvAcceptanceExpire, d)
 	// nothing detects it now, and only the closing gate closes on data: open, held, until the next match asks the gate
 	t.open()
-	t.holdOpen(CauseNoProof, "")
+	note := ""
+	if was.silenced() {
+		note = silenceNote
+	}
+	t.holdOpen(CauseNoProof, note)
 }
 
 func (t *transition) urgency(layer int, tell string) error {
@@ -762,10 +771,12 @@ func (f *Finding) healMitigation() {
 	switch {
 	case f.Resolution != ResolutionMitigated:
 		f.clearMitigation()
-	case f.ReviewAt.IsZero():
-		f.ReviewAt = dayOf(f.ResolvedAt).AddDate(0, 0, MitigationReviewDays)
+	case f.ReviewAt.IsZero(), f.ReviewAt.Before(dayOf(f.ResolvedAt)):
+		// none, or one before the mark: an older build marked it again over the last mark's review (and its reminder)
+		f.ReviewAt, f.ReviewTold = dayOf(f.ResolvedAt).AddDate(0, 0, MitigationReviewDays), false
 	}
-	if f.MitigationSeenAt.IsZero() != (f.MitigationSeen == "") {
+	// a sighting has its time and its words, and comes after the mark (an older build's mark again keeps the last mark's sighting)
+	if f.MitigationSeenAt.IsZero() != (f.MitigationSeen == "") || f.MitigationSeenAt.Before(f.ResolvedAt) {
 		f.MitigationSeenAt, f.MitigationSeen = time.Time{}, ""
 	}
 }
@@ -785,3 +796,24 @@ func (f Finding) handlingDay() time.Time {
 
 // overNetwork says a basis is a reading over the network: a service's banner, or a safe check.
 func overNetwork(b DetectionBasis) bool { return b == DetectBannerVersion || b == DetectScan }
+
+// silenceVia says a finding detected on basis b going away through via is silence on the network, which a mitigation itself makes: a
+// safe check comes back clear, or a line only the network read (a service's banner, a safe check's hit) is gone.
+func silenceVia(via Via, b DetectionBasis) bool {
+	return via == ViaScanClear || via == ViaSoftwareRemoved && overNetwork(b)
+}
+
+// silenceNote is the held event's note of a finding the network went quiet on while a mitigation held it.
+const silenceNote = "The network stopped seeing this service after a mitigation was put in place: that silence is the mitigation's own " +
+	"effect, not proof the flaw is gone."
+
+// markSilence marks the finding silenced (Evidence.MitigationSilence).
+func (t *transition) markSilence() {
+	f := &t.f
+	ev := Evidence{}
+	if f.Evidence != nil {
+		ev = *f.Evidence
+	}
+	ev.MitigationSilence = true
+	f.Evidence = &ev
+}

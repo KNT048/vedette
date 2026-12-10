@@ -304,8 +304,11 @@ func (s *Service) setPlatformTx(ctx context.Context, tx *sql.Tx, actor string, l
 // changed since they were given (INV-60), each with a history row naming the new evidence. lapsed says one was cleared: the device's
 // software changed for findings, which asks again.
 func lapsePlatforms(ctx context.Context, tx *sql.Tx, assetID, now, line string) (lapsed bool, err error) {
-	rows, err := tx.QueryContext(ctx, `SELECT id, product_key, display, platform FROM inv_software WHERE asset_id = ?1 AND platform IS NOT NULL
-		AND (?2 = '' OR id = ?2)`, assetID, line)
+	q, args := `SELECT id, product_key, display, platform FROM inv_software WHERE asset_id = ? AND platform IS NOT NULL`, []any{assetID}
+	if line != "" { // settleLine runs it for every line of a write: by the primary key
+		q, args = `SELECT id, product_key, display, platform FROM inv_software WHERE id = ? AND platform IS NOT NULL`, []any{line}
+	}
+	rows, err := tx.QueryContext(ctx, q, args...)
 	if err != nil {
 		return false, fmt.Errorf("inventory: read the systems of software lines: %w", err)
 	}

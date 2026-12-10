@@ -9,7 +9,8 @@ import { kindLabel } from '@/lib/deviceTypes'
 import { fmtDateTime, fmtRelative } from '@/lib/format'
 import { useAgentReport, useAgents } from './api'
 import { nameOf } from './nameOf'
-import type { AgentState, DeviceDetail, DeviceSourceRow } from './types'
+import { programLabel, REPORTER_COMMANDS } from './agentProgram'
+import type { AgentNode, AgentState, DeviceDetail, DeviceSourceRow } from './types'
 
 /** The host and port the agent calls, from the box address of the agents response ("https://10.0.0.5:8443"); null when it has none. */
 export function boxHostPort(url: string | undefined): { host: string; port: string } | null {
@@ -27,12 +28,16 @@ export const AGENT_COMMANDS = {
   linux: { check: 'systemctl status osqueryd', restart: 'sudo systemctl restart osqueryd', reach: (h: string, p: string) => `timeout 5 bash -c '</dev/tcp/${h}/${p}' && echo reachable` },
 } as const
 
+/** The commands of a machine's agent: the Vedette reporter's own where it runs (Linux only), else osquery's service for the system. */
+export const commandsFor = (os: 'windows' | 'linux', program?: AgentNode['program'] | null) => (program === 'reporter' ? REPORTER_COMMANDS : AGENT_COMMANDS[os])
+
 /** What an osquery agent's troubleshooting says. Quiet: since when, then the two causes (the service stopped, or it runs but cannot
  *  reach the box) each with its own commands. Never reported: the agent is running and calling, it has delivered nothing. Reporting:
  *  the same two checks, for a person who wants to look. */
-export function AgentQuietNote({ state, since, os, box }: { state: Exclude<AgentState, 'replaced'>; since: string | null; os: 'windows' | 'linux'; box?: string }) {
+export function AgentQuietNote({ state, since, os, box, program }: { state: Exclude<AgentState, 'replaced'>; since: string | null; os: 'windows' | 'linux'; box?: string; program?: AgentNode['program'] | null }) {
   const { t } = useTranslation('inventory')
-  const cmd = AGENT_COMMANDS[os]
+  const cmd = commandsFor(os, program)
+  const reporter = program === 'reporter'
   const hp = boxHostPort(box)
   if (state === 'never_reported') {
     return (
@@ -46,11 +51,11 @@ export function AgentQuietNote({ state, since, os, box }: { state: Exclude<Agent
     <div className="grid gap-2" data-testid={state === 'quiet' ? 'agent-quiet' : 'agent-steps'}>
       {state === 'quiet' ? <p className="text-meta font-medium text-warn">{since ? t('agents.quiet.since', { when: fmtDateTime(since) }) : t('agents.quiet.sinceUnknown')}</p> : null}
       <div className="grid gap-1.5">
-        <p className="text-caption font-medium">{t(state === 'quiet' ? 'agents.quiet.stopped' : 'agents.check.service')}</p>
-        <p className="text-caption text-muted">{t(os === 'windows' ? 'agents.quiet.whereWindows' : 'agents.quiet.whereLinux')}</p>
-        <CodeBlock label={t('agents.quiet.check')} code={cmd.check} />
-        <CodeBlock label={t('agents.quiet.restart')} code={cmd.restart} />
-        {os === 'linux' ? <p className="text-caption text-muted">{t('agents.quiet.sysv')}</p> : null}
+        <p className="text-caption font-medium">{reporter ? t(state === 'quiet' ? 'agents.quiet.reporter.stopped' : 'agents.quiet.reporter.service') : t(state === 'quiet' ? 'agents.quiet.stopped' : 'agents.check.service')}</p>
+        <p className="text-caption text-muted">{reporter ? t('agents.quiet.reporter.where') : t(os === 'windows' ? 'agents.quiet.whereWindows' : 'agents.quiet.whereLinux')}</p>
+        <CodeBlock label={t(reporter ? 'agents.quiet.reporter.check' : 'agents.quiet.check')} code={cmd.check} />
+        <CodeBlock label={t(reporter ? 'agents.quiet.reporter.restart' : 'agents.quiet.restart')} code={cmd.restart} />
+        {os === 'linux' && !reporter ? <p className="text-caption text-muted">{t('agents.quiet.sysv')}</p> : null}
       </div>
       <div className="grid gap-1.5">
         <p className="text-caption font-medium">{t(state === 'quiet' ? 'agents.quiet.running' : 'agents.check.reach')}</p>
@@ -90,13 +95,14 @@ export function AgentCheckDialog({ d, row, onClose }: { d: DeviceDetail; row: De
         <div className="grid min-w-0 gap-4 [&>*]:min-w-0" data-testid="agent-check">
           <div className="grid gap-1">
             {line ? <p className="text-sm font-medium">{line}</p> : null}
+            {report?.program ? <p className="text-meta">{t('agents.program.runs', { program: programLabel(report.program) })}</p> : null}
             {report?.rhythm_s ? <p className="text-meta text-muted">{t(row.agent === 'wazuh' ? 'agents.check.pulls' : 'agents.check.calls', { every: every(report.rhythm_s) })}</p> : null}
           </div>
           {row.agent === 'wazuh' ? (
             <p className="text-meta">{t('agents.check.wazuhBody')}{' '}
               <Link to="/devices/setup?tab=wazuh" className="font-medium text-accent underline underline-offset-4" onClick={onClose}>{t('agents.check.wazuhLink')}</Link></p>
           ) : report?.os && state && state !== 'replaced' ? (
-            <AgentQuietNote state={state} since={report.quiet_since} os={report.os} box={box} />
+            <AgentQuietNote state={state} since={report.quiet_since} os={report.os} box={box} program={report.program} />
           ) : null}
         </div>
         <DialogFooter>

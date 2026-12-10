@@ -28,6 +28,7 @@ import type { AssetKind, Service } from '@/lib/types'
 import { categoryLabel, categoryOf, kindLabel } from '@/lib/deviceTypes'
 import { AddDeviceDialog } from './AddDeviceDialog'
 import { useAgentReport, useAskReport, useDevice, useDeviceAction } from './api'
+import { askErrorText, outdatedText } from './agentProgram'
 import { DetectedNotice } from './DetectedNotice'
 import { LastChange } from './LastChange'
 import { useOutcomeWords } from '@/components/common/ActionResult'
@@ -383,7 +384,9 @@ const SoftwareList = memo(function SoftwareList({ d, info, listActions }: { d: D
   const report = useAgentReport(d.asset.id, agentOn === true && !d.asset.is_box && d.asset.software.some((sw) => sw.source === 'agent'))
   const ask = useAskReport(d.asset.id)
   const r = report.data
-  const canAsk = r?.agent === 'osquery' && !r.asked_at && !(r.ask_again_at && Date.parse(r.ask_again_at) > Date.now())
+  // an outdated Vedette reporter cannot be asked (409 reporter_outdated): the item stays, disabled, with the reason
+  const outdated = r?.agent === 'osquery' && r.outdated
+  const canAsk = r?.agent === 'osquery' && !r.outdated && !r.asked_at && !(r.ask_again_at && Date.parse(r.ask_again_at) > Date.now())
   // One row per software line, as the server built it: its value, the other readings under it, a person's entry or "not installed".
   const list = d.asset.software
   // What each software line needs, from the device's By device card and Needs your input, by the line's id (a reading names its line).
@@ -494,7 +497,12 @@ const SoftwareList = memo(function SoftwareList({ d, info, listActions }: { d: D
             <>
               {sw.can_correct !== false ? <DropdownMenuItem onSelect={() => setEditing(sw)}><Pencil />{t('software.correctAction')}</DropdownMenuItem> : null}
               {/* busy-guard: the agent line's More button shows the wait (busy) while the agent is asked */}
-              {sw.source === 'agent' && canAsk ? <DropdownMenuItem onSelect={() => ask.mutate(undefined, { onSuccess: () => toast.success(t('software.askedAgent')), onError: (e) => toast.error(errorText(e)) })}><RefreshCw />{t('software.askAgent')}</DropdownMenuItem> : null}
+              {sw.source === 'agent' && canAsk ? <DropdownMenuItem onSelect={() => ask.mutate(undefined, { onSuccess: () => toast.success(t('software.askedAgent')), onError: (e) => toast.error(askErrorText(e)) })}><RefreshCw />{t('software.askAgent')}</DropdownMenuItem> : null}
+              {sw.source === 'agent' && outdated ? (
+                <DropdownMenuItem disabled className="items-start" title={outdatedText()}>
+                  <RefreshCw /><span className="grid"><span>{t('software.askAgent')}</span><span className="text-caption text-muted">{t('agents.program.askOff')}</span></span>
+                </DropdownMenuItem>
+              ) : null}
               {notInstalled ? <DropdownMenuItem onSelect={() => setGone(sw)}><EyeOff />{t('software.notInstalledAction')}</DropdownMenuItem> : null}
             </>
           )}

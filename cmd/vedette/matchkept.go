@@ -279,12 +279,13 @@ func (a findingsFeeds) buildList(ctx context.Context, g *matchKept, k *keptList,
 		}
 	}
 	var vulns []findings.Vuln
+	var reads map[string]feeds.MatchRead // what the entries read of their ranges
 	gone := map[string]bool{}
 	if base != nil && base.err == nil && len(changed) > 2*len(base.vulns)+1000 {
 		base = nil // more changed CVEs than the list holds (a pull that rewrites every CVE): reading it whole costs less
 	}
 	if base != nil && base.err == nil { // the previous state's entries of the CVEs that did not change, and the changed ones read again
-		fresh, err := a.readVulnsOf(ctx, changed) // the changed CVEs on a list now, each the entry the whole list's read gives
+		fresh, freshReads, err := a.listEntries(ctx, changed) // the changed CVEs on a list now, each the entry the whole list's read gives
 		if err != nil {
 			k.err = err
 			return
@@ -298,21 +299,21 @@ func (a findingsFeeds) buildList(ctx context.Context, g *matchKept, k *keptList,
 			k.vulns, k.listed, k.err = base.vulns, base.listed, nil
 			return
 		}
-		vulns = fresh
+		vulns, reads = fresh, freshReads
 	} else {
-		all, err := a.readVulns(ctx) // read now, not the list Vulns keeps per MatchStamp: the state's seq is newer than that list may be
+		all, allReads, err := a.listEntries(ctx, nil) // read now, not the list Vulns keeps per MatchStamp: the state's seq is newer than that list may be
 		if err != nil {
 			k.err = err
 			return
 		}
-		vulns = all
+		vulns, reads = all, allReads
 		base = nil
 	}
 	if a.cache.testBuilt != nil {
 		a.cache.testBuilt(nil)
 	}
 	findings.ParseCPEs(vulns)
-	if err := a.withKept(ctx, vulns); err != nil {
+	if err := a.withKept(ctx, vulns, reads); err != nil {
 		k.err = err
 		return
 	}
@@ -481,12 +482,12 @@ func (a findingsFeeds) buildEntries(ctx context.Context, g *matchKept, cves []st
 	if a.cache.testBuilt != nil {
 		a.cache.testBuilt(cves)
 	}
-	vulns, rerr := a.entriesOf(ctx, cves)
+	vulns, reads, rerr := a.entriesOf(ctx, cves)
 	if rerr != nil {
 		err = rerr
 		return
 	}
-	if rerr := a.withKept(ctx, vulns); rerr != nil {
+	if rerr := a.withKept(ctx, vulns, reads); rerr != nil {
 		err = rerr
 		return
 	}
@@ -544,11 +545,11 @@ func exact[S ~[]E, E any](s S) S {
 	return out
 }
 
-// withKept adds to vulns the readings of their entries that do not depend on the clock.
-func (a findingsFeeds) withKept(ctx context.Context, vulns []findings.Vuln) error {
-	if err := a.withSchemed(ctx, vulns); err != nil {
-		return err
-	}
+// withKept adds to vulns the readings of their entries that do not depend on the clock: the rows a version scheme reads, from what
+// their build read of their ranges (reads: setSchemed), and the description's statements and the release lines (withDescribed,
+// withReleases).
+func (a findingsFeeds) withKept(ctx context.Context, vulns []findings.Vuln, reads map[string]feeds.MatchRead) error {
+	setSchemed(vulns, reads)
 	if err := a.withDescribed(ctx, vulns); err != nil {
 		return err
 	}

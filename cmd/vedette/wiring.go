@@ -654,6 +654,13 @@ func (a findingsFeeds) readVulns(ctx context.Context) ([]findings.Vuln, error) {
 // reader of a few CVEs (the fix blocks' releases, a CVE's page) reads those, not the whole list (2,800 entries for the 20 listed ones
 // a box's findings name).
 func (a findingsFeeds) readVulnsOf(ctx context.Context, only []string) ([]findings.Vuln, error) {
+	out, _, err := a.listEntries(ctx, only)
+	return out, err
+}
+
+// listEntries is readVulnsOf with what it read of each entry's ranges and record (feeds MatchReads), from which the kept list's build
+// adds the rows a version scheme reads (withKept) without reading them again.
+func (a findingsFeeds) listEntries(ctx context.Context, only []string) ([]findings.Vuln, map[string]feeds.MatchRead, error) {
 	type reads struct {
 		rows       []feeds.VulnRow
 		affected   map[string][]feeds.AffectedRow
@@ -665,46 +672,46 @@ func (a findingsFeeds) readVulnsOf(ctx context.Context, only []string) ([]findin
 	var err error
 	if only == nil {
 		if r.rows, err = a.st.KevVulns(ctx); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		if r.affected, err = a.st.KevAffected(ctx); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		if r.fromCVEOrg, err = a.st.RangesFromCVEOrg(ctx); err != nil { // ranges of the CNA's CVE.org record where NVD has none
-			return nil, err
+			return nil, nil, err
 		}
 		if r.distro, err = a.st.DistroFixes(ctx); err != nil { // Ubuntu's and Debian's word on their own packages
-			return nil, err
+			return nil, nil, err
 		}
 		if r.published, err = a.st.KevPublished(ctx); err != nil { // An old KEV CVE is a finding only on confirmed evidence
-			return nil, err
+			return nil, nil, err
 		}
 	} else {
 		only = slices.Compact(slices.Sorted(slices.Values(only))) // each CVE once: one entry each, whatever the caller repeats
 		if r.rows, err = a.st.KevVulnsByCVE(ctx, only); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		listed := make([]string, len(r.rows))
 		for i, v := range r.rows {
 			listed[i] = v.CVE
 		}
 		if r.affected, err = a.st.KevAffectedOf(ctx, listed); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		if r.fromCVEOrg, err = a.st.RangesFromCVEOrgOf(ctx, listed); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		if r.distro, err = a.st.KevDistroFixesOf(ctx, listed); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		if r.published, err = a.st.KevPublishedOf(ctx, listed); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 	}
 	rows, affected, fromCVEOrg, distro, published := r.rows, r.affected, r.fromCVEOrg, r.distro, r.published
 	ds, err := a.distroState(ctx)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	ids := make([]string, len(rows))
 	for i, v := range rows {
@@ -713,7 +720,7 @@ func (a findingsFeeds) readVulnsOf(ctx context.Context, only []string) ([]findin
 	// the record stamp a check of a CVE's advisories is keyed on, and the vendor's own word on the versions its record does not list
 	rangeReads, err := a.st.MatchReads(ctx, ids)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	out := make([]findings.Vuln, len(rows))
 	for i, v := range rows {
@@ -738,7 +745,7 @@ func (a findingsFeeds) readVulnsOf(ctx context.Context, only []string) ([]findin
 		}
 		out[i].Published = published[v.CVE] // zero when NVD has not answered: counts as recent
 	}
-	return out, nil
+	return out, rangeReads, nil
 }
 
 // MatchSet is what findings' match pass compares the devices with (findings.Feeds.MatchSet): the exploited lists' entries (Vulns),
@@ -1135,7 +1142,7 @@ func (a findingsFeeds) catalogueEntries(ctx context.Context, scope findings.Matc
 	if err != nil || len(cves) == 0 {
 		return nil, err
 	}
-	built, err := a.entriesOf(ctx, cves)
+	built, _, err := a.entriesOf(ctx, cves) // matchSet adds the scheme rows of the whole set (withSchemed)
 	if err != nil {
 		return nil, err
 	}
@@ -1210,27 +1217,29 @@ func (d distroState) set(v *findings.Vuln) {
 }
 
 // entriesOf is the catalogue entry of each of cves that the catalogue holds (a range or a record), in cves' order, every range of it
-// read for matching, without the distributions' state (distroState) and the reporting window: the same entry for every device.
-func (a findingsFeeds) entriesOf(ctx context.Context, cves []string) ([]findings.Vuln, error) {
+// read for matching, without the distributions' state (distroState) and the reporting window: the same entry for every device. reads
+// is what was read of each CVE's ranges and record (feeds MatchReads), from which a build adds the rows a version scheme reads (withKept)
+// without reading them again.
+func (a findingsFeeds) entriesOf(ctx context.Context, cves []string) (_ []findings.Vuln, reads map[string]feeds.MatchRead, _ error) {
 	// the rows read for matching, the record stamp, and the vendor's own word on the versions its record does not list (its lists are
 	// already the rows read here: matchRows marks a whole list VendorList, so only the exploited-list entries' path passes them on,
 	// VendorLists)
 	reads, err := a.st.MatchReads(ctx, cves)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	cat, err := a.st.Catalogue(ctx, cves)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	distro, err := a.st.DistroFixesFor(ctx, cves)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	// any exploitation signal of any age: a distribution's "affected, no fix yet" of such a CVE is a finding, of any other a decided pair
 	signalled, err := a.st.ExploitationSignalled(ctx, cves)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	out := make([]findings.Vuln, 0, len(cves))
 	for _, cve := range cves {
@@ -1275,7 +1284,7 @@ func (a findingsFeeds) entriesOf(ctx context.Context, cves []string) ([]findings
 		}
 		out = append(out, v)
 	}
-	return out, nil
+	return out, reads, nil
 }
 
 // unreadLine is the release line a vendor's row that does not read as a range names: it has a start and an end, every bound it states

@@ -105,7 +105,7 @@ func (s *Service) IssueTokenFor(ctx context.Context, actor, name string, ttlDays
 			}
 		}
 		if n >= MaxTokens {
-			return apierr.New(409, "too_many_tokens", fmt.Sprintf("There are already %d enrollment tokens, the most there can be. Use Remove unused tokens (every token with no machine, made over an hour ago) or revoke a token you no longer need, then create the install command again.", MaxTokens))
+			return apierr.New(409, "too_many_tokens", fmt.Sprintf("There are already %d enrollment tokens, the most there can be. Use Remove unused tokens (every token with no machine, made over an hour ago) or remove a token you no longer need, then create the install command again.", MaxTokens))
 		}
 		var exp any
 		if !t.ExpiresAt.IsZero() {

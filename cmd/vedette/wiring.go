@@ -1086,16 +1086,22 @@ func (a findingsFeeds) withLines(ctx context.Context, vulns []findings.Vuln) err
 	return nil
 }
 
-// reachedCVEs are the catalogue CVEs the scope's products reach: by a generic range (named) and by a vendor's own rows, a distribution's
-// word or a line source (reached). None for a scope of pinned CVEs alone (PinnedOnly): it reaches no product.
-func (a findingsFeeds) reachedCVEs(ctx context.Context, scope findings.MatchScope, rangeProducts func() ([]feeds.RangeProduct, error)) ([]string, map[string]bool, error) {
-	reached := map[string]bool{}
+// reachedCVEs are the catalogue CVEs the scope's products reach: by a generic range (named, sorted), by a vendor's own rows or a
+// distribution's word (more: read only, a kept state shares it) and by a line source (line). None for a scope of pinned CVEs alone
+// (PinnedOnly): it reaches no product. g is the kept state whose products and reaches are read (keptProducts, keptReach); nil: all
+// read now.
+func (a findingsFeeds) reachedCVEs(ctx context.Context, scope findings.MatchScope, g *matchKept) (named []string, more map[string]bool, line []string, err error) {
 	if scope.PinnedOnly() {
-		return nil, reached, nil
+		return nil, nil, nil, nil
 	}
-	products, err := rangeProducts()
+	var products []feeds.RangeProduct
+	if g != nil {
+		products, err = a.keptProducts(ctx, g)
+	} else {
+		products, err = a.st.RangeProducts(ctx)
+	}
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	var keys []feeds.ProductKey
 	for _, k := range products {
@@ -1104,21 +1110,17 @@ func (a findingsFeeds) reachedCVEs(ctx context.Context, scope findings.MatchScop
 			keys = append(keys, feeds.ProductKey{Vendor: k.Vendor, Product: k.Product})
 		}
 	}
-	named, err := a.st.RangeCVEs(ctx, keys)
-	if err != nil {
-		return nil, nil, err
-	}
-	schemeCVEs, err := a.st.SchemeCVEs(ctx, keys)
-	if err != nil {
-		return nil, nil, err
-	}
 	pkgs := make([]feeds.DistroPackage, len(scope.Packages))
 	for i, p := range scope.Packages {
 		pkgs[i] = feeds.DistroPackage{Distro: p.Distro, Release: p.Release, Package: p.Package}
 	}
-	distroCVEs, err := a.st.DistroCVEs(ctx, pkgs)
+	if g != nil {
+		named, more, err = a.keptReach(ctx, g, keys, pkgs)
+	} else {
+		named, more, err = a.reachOf(ctx, keys, pkgs)
+	}
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	var lineProducts []string // the catalogue products of the scope a vendor line source may speak about
 	for _, key := range feeds.LineProducts() {
@@ -1126,19 +1128,16 @@ func (a findingsFeeds) reachedCVEs(ctx context.Context, scope findings.MatchScop
 			lineProducts = append(lineProducts, key)
 		}
 	}
-	lineCVEs, err := a.st.LineCVEs(ctx, lineProducts)
+	line, err = a.st.LineCVEs(ctx, lineProducts) // a table no write names by CVE (feeds_line_cve): read for every set
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
-	for _, c := range slices.Concat(schemeCVEs, distroCVEs, lineCVEs) {
-		reached[c] = true
-	}
-	return named, reached, nil
+	return named, more, line, nil
 }
 
 // catalogueEntries is MatchSet's part beyond the exploited lists (listed): the catalogue CVEs the scope reaches, each once.
 func (a findingsFeeds) catalogueEntries(ctx context.Context, scope findings.MatchScope, listed map[string]bool) ([]findings.Vuln, error) {
-	cves, keep, err := a.scopeCVEs(ctx, scope, listed, func() ([]feeds.RangeProduct, error) { return a.st.RangeProducts(ctx) })
+	cves, keep, err := a.scopeCVEs(ctx, scope, listed, nil)
 	if err != nil || len(cves) == 0 {
 		return nil, err
 	}
@@ -1162,9 +1161,9 @@ func (a findingsFeeds) catalogueEntries(ctx context.Context, scope findings.Matc
 
 // scopeCVEs are the catalogue CVEs the scope reaches beyond the exploited lists (listed), sorted, and which of their entries the match
 // set holds (keep): an entry with rows or a distribution's word, and any entry of a pinned CVE or of one a vendor's, a distribution's
-// or a line source's word reaches.
-func (a findingsFeeds) scopeCVEs(ctx context.Context, scope findings.MatchScope, listed map[string]bool, rangeProducts func() ([]feeds.RangeProduct, error)) ([]string, func(findings.Vuln) bool, error) {
-	named, reached, err := a.reachedCVEs(ctx, scope, rangeProducts)
+// or a line source's word reaches. g is the kept state the reach is read in (reachedCVEs); nil: read now.
+func (a findingsFeeds) scopeCVEs(ctx context.Context, scope findings.MatchScope, listed map[string]bool, g *matchKept) ([]string, func(findings.Vuln) bool, error) {
+	named, more, line, err := a.reachedCVEs(ctx, scope, g)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -1175,14 +1174,23 @@ func (a findingsFeeds) scopeCVEs(ctx context.Context, scope findings.MatchScope,
 	for _, c := range scope.Pinned {
 		pinSet[c] = true
 	}
-	want := map[string]bool{}
-	for _, c := range slices.Concat(named, scope.Pinned, slices.Collect(maps.Keys(reached))) {
+	lineSet := make(map[string]bool, len(line))
+	for _, c := range line {
+		lineSet[c] = true
+	}
+	want := make(map[string]bool, len(named)+len(more))
+	for _, c := range slices.Concat(named, scope.Pinned, line) {
+		if !listed[c] {
+			want[c] = true
+		}
+	}
+	for c := range more {
 		if !listed[c] {
 			want[c] = true
 		}
 	}
 	keep := func(v findings.Vuln) bool {
-		return len(v.Affected) > 0 || len(v.Distro) > 0 || pinSet[v.CVE] || reached[v.CVE]
+		return len(v.Affected) > 0 || len(v.Distro) > 0 || pinSet[v.CVE] || more[v.CVE] || lineSet[v.CVE]
 	}
 	return slices.Sorted(maps.Keys(want)), keep, nil // a pinned CVE whose ranges are all gone (rejected) is still judged: its findings go away
 }

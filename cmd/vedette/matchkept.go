@@ -2,7 +2,10 @@ package main
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/binary"
 	"errors"
+	"math"
 	"slices"
 	"strings"
 	"sync"
@@ -18,8 +21,10 @@ import (
 // for it at the same time, and every device's set is put together from them. feeds tells after every committed write which CVEs' rows
 // it changed (feeds MatchChanges): a newer state keeps every other entry, builds those again and splices the exploited lists' part; a
 // change of what every entry reads (a table watched whole, a feed switched, the CNA list's freshness: MatchChange.All and Global) starts
-// again. What the clock changes is read again for every set: the distributions' state (distroState), the reporting window
-// (OutsideWindow) and the line sources' freshness and support (withLines).
+// again. Each scope's reach (the CVEs its products and packages reach, reachOf) is kept the same way: a newer state reads again whether
+// the changed CVEs are reached. What the clock changes is read again for every set: the distributions' state (distroState), the
+// reporting window (OutsideWindow) and the line sources' freshness and support (withLines); the CVEs the line sources speak about
+// (LineCVEs: a table no write names by CVE) are read for every set too.
 
 // matchKeepIdle is how long kept entries nobody asked for stay (the warm-reads job drops them): longer than the hourly pass, so a box
 // with devices keeps them while it runs; a quiet box gives the memory back.
@@ -42,6 +47,10 @@ type matchKept struct {
 	products *keptProducts         // the products the catalogue's ranges name (feeds RangeProducts); nil until a set asks
 	cves     map[string]*keptEntry // the catalogue entry of each CVE a set asked for
 	names    *keptNames            // one copy of each string the kept entries hold (intern), shared with the states that follow
+	// reach is what each scope a set asked with reaches (keptReach), by what the reach reads of the scope (reachID); tick counts the
+	// asks, so the scope asked for least recently goes first past reachKeep.
+	reach map[[32]byte]*reachSlot
+	tick  uint64
 	// baseList and listChanged: the list of an earlier state and the CVEs changed since it, from which this state's list is made (nil:
 	// read whole); dropped once it is made. baseProducts and productsChanged: the same for the products.
 	baseList        *keptList
@@ -107,7 +116,7 @@ func (a findingsFeeds) keptMatchSet(ctx context.Context, scope findings.MatchSco
 	if err != nil {
 		return nil, err
 	}
-	cves, keep, err := a.scopeCVEs(ctx, scope, list.listed, func() ([]feeds.RangeProduct, error) { return a.keptProducts(ctx, g) })
+	cves, keep, err := a.scopeCVEs(ctx, scope, list.listed, g)
 	if err != nil {
 		return nil, err
 	}
@@ -174,7 +183,8 @@ func (a findingsFeeds) keptState(ctx context.Context) (*matchKept, error) {
 		}
 		switch {
 		case g == nil || ch.All || ch.Global != g.global || now.Sub(g.born) >= matchKeepMax || now.Before(g.born):
-			g = &matchKept{seq: ch.Seq, global: ch.Global, born: now, cves: map[string]*keptEntry{}, names: &keptNames{m: map[string]string{}}}
+			g = &matchKept{seq: ch.Seq, global: ch.Global, born: now, cves: map[string]*keptEntry{}, names: &keptNames{m: map[string]string{}},
+				reach: map[[32]byte]*reachSlot{}}
 		case ch.Seq != g.seq:
 			g = g.next(ch)
 		}
@@ -185,15 +195,16 @@ func (a findingsFeeds) keptState(ctx context.Context) (*matchKept, error) {
 	}
 }
 
-// next is the state that follows g once ch.CVEs changed (under the cache's lock): g's finished entries of the other CVEs, and g's list
-// and products to make its own from. An entry still being built is built again here: a build that fails then never stays in a newer
-// state.
+// next is the state that follows g once ch.CVEs changed (under the cache's lock): g's finished entries of the other CVEs, and g's list,
+// products and reaches to make its own from. An entry still being built is built again here: a build that fails then never stays in a
+// newer state.
 func (g *matchKept) next(ch feeds.MatchChange) *matchKept {
 	changed := make(map[string]bool, len(ch.CVEs))
 	for _, cve := range ch.CVEs {
 		changed[cve] = true
 	}
-	n := &matchKept{seq: ch.Seq, global: g.global, born: g.born, cves: make(map[string]*keptEntry, len(g.cves)), names: g.names}
+	n := &matchKept{seq: ch.Seq, global: g.global, born: g.born, cves: make(map[string]*keptEntry, len(g.cves)), names: g.names,
+		reach: make(map[[32]byte]*reachSlot, len(g.reach)), tick: g.tick}
 	// n's list and products are made from g's, or, when g made none, from g's own base with every CVE changed since it
 	if g.list != nil {
 		n.baseList, n.listChanged = g.list, ch.CVEs
@@ -204,6 +215,20 @@ func (g *matchKept) next(ch feeds.MatchChange) *matchKept {
 		n.baseProducts, n.productsChanged = g.products, ch.CVEs
 	} else {
 		n.baseProducts, n.productsChanged = g.baseProducts, slices.Concat(g.productsChanged, ch.CVEs)
+	}
+	for id, s := range g.reach { // each reach is made from g's, or from g's own base, with the CVEs changed since
+		ns := &reachSlot{used: s.used}
+		switch {
+		case s.r != nil:
+			ns.base, ns.changed, ns.changedN = s.r, [][]string{ch.CVEs}, len(ch.CVEs)
+		case s.base != nil:
+			ns.base, ns.changed, ns.changedN = s.base, append(slices.Clip(s.changed), ch.CVEs), s.changedN+len(ch.CVEs)
+		default:
+			continue
+		}
+		if ns.changedN <= reachSpliceMax { // else read whole when a set asks: nothing to keep
+			n.reach[id] = ns
+		}
 	}
 	for cve, e := range g.cves {
 		if changed[cve] {
@@ -410,6 +435,236 @@ func (a findingsFeeds) buildProducts(ctx context.Context, g *matchKept, k *keptP
 		}
 	}
 	k.p, k.err = p, nil
+}
+
+// reachOf is what products (keys, as RangeProducts names them) and distribution packages reach in the catalogue: the CVEs a generic
+// range of the products names (named, sorted: RangeCVEs), and those a vendor's own rows of them (SchemeCVEs) or a distribution's word
+// about the packages (DistroCVEs) reach (more).
+func (a findingsFeeds) reachOf(ctx context.Context, keys []feeds.ProductKey, pkgs []feeds.DistroPackage) ([]string, map[string]bool, error) {
+	named, err := a.st.RangeCVEs(ctx, keys)
+	if err != nil {
+		return nil, nil, err
+	}
+	scheme, err := a.st.SchemeCVEs(ctx, keys)
+	if err != nil {
+		return nil, nil, err
+	}
+	distro, err := a.st.DistroCVEs(ctx, pkgs)
+	if err != nil {
+		return nil, nil, err
+	}
+	more := make(map[string]bool, len(scheme)+len(distro))
+	for _, c := range slices.Concat(scheme, distro) {
+		more[c] = true
+	}
+	return named, more, nil
+}
+
+// reachKeep is how many scopes' reaches a state keeps: one per device a match asked for and the pass's, on all but the largest boxes;
+// past it, the scope asked for least recently goes.
+const reachKeep = 256
+
+// A reach is made from an earlier state's by reading again the rows of the changed CVEs, which costs about as much per CVE as a whole
+// read costs per CVE the scope reaches (on a copy of a box: 5 ms for 300 changed CVEs, 70 ms for 5,000; a whole read 20 ms for a device
+// reaching 1,000 CVEs, 310 ms for one reaching 25,000). So it is made so while the changed CVEs are no more than the CVEs the earlier
+// reach holds or reachSpliceMin, else read whole; a state keeps no earlier reach past reachSpliceMax changed CVEs.
+const (
+	reachSpliceMin = 1_000
+	reachSpliceMax = 50_000
+)
+
+// keptReach is what one scope's products and packages reach in the catalogue (reachOf) in a state, once done is closed: err, or the
+// CVEs a generic range of the products names (named, sorted) and those a vendor's own rows or a distribution's word reach (more).
+// Read only: the states that follow share it.
+type keptReach struct {
+	done  chan struct{}
+	named []string
+	more  map[string]bool
+	err   error
+}
+
+// reachSlot is a scope's reach in a state: r once a set asked for it; until then an earlier state's (base) and the CVEs changed since
+// it (changed: one list per state, changedN in all), to make r from. used is the state's tick when a set last asked for it.
+type reachSlot struct {
+	r        *keptReach
+	base     *keptReach
+	changed  [][]string
+	changedN int
+	used     uint64
+}
+
+// reachID is what reachOf reads of a scope: its products' keys (lower case, as RangeCVEs reads them) and its packages, each sorted
+// and once. Scopes with the same ID reach the same CVEs: the pass's every device and exposure's, a device's match and its checks.
+func reachID(keys []feeds.ProductKey, pkgs []feeds.DistroPackage) [32]byte {
+	ks := make([][]string, 0, len(keys))
+	for _, k := range keys {
+		ks = append(ks, []string{strings.ToLower(k.Vendor), strings.ToLower(k.Product)})
+	}
+	ps := make([][]string, 0, len(pkgs))
+	for _, p := range pkgs {
+		ps = append(ps, []string{p.Distro, p.Release, p.Package})
+	}
+	h := sha256.New()
+	var b []byte
+	for _, part := range [][][]string{ks, ps} {
+		slices.SortFunc(part, slices.Compare[[]string])
+		part = slices.CompactFunc(part, slices.Equal[[]string])
+		b = binary.AppendUvarint(b[:0], uint64(len(part)))
+		_, _ = h.Write(b)
+		for _, fields := range part {
+			for _, f := range fields { // each field with its length: no two lists write the same bytes
+				b = binary.AppendUvarint(b[:0], uint64(len(f)))
+				_, _ = h.Write(b)
+				_, _ = h.Write([]byte(f))
+			}
+		}
+	}
+	return [32]byte(h.Sum(nil))
+}
+
+// keptReach is reachOf of keys and pkgs in g, made once as keptProducts is: from an earlier state's with the changed CVEs read again,
+// else read whole.
+func (a findingsFeeds) keptReach(ctx context.Context, g *matchKept, keys []feeds.ProductKey, pkgs []feeds.DistroPackage) ([]string, map[string]bool, error) {
+	id := reachID(keys, pkgs)
+	c := a.cache
+	for {
+		c.mu.Lock()
+		if g.reach == nil {
+			g.reach = map[[32]byte]*reachSlot{}
+		}
+		s := g.reach[id]
+		if s == nil {
+			if len(g.reach) >= reachKeep {
+				g.dropLeastAsked()
+			}
+			s = &reachSlot{}
+			g.reach[id] = s
+		}
+		g.tick++
+		s.used = g.tick
+		k := s.r
+		if k == nil {
+			k = &keptReach{done: make(chan struct{}), err: errBuildEnded}
+			s.r = k
+			base, changed, b := s.base, s.changed, c.base
+			c.mu.Unlock()
+			a.buildReach(sharedReadCtx(ctx, b), s, k, base, changed, keys, pkgs)
+			return k.named, k.more, k.err
+		}
+		c.mu.Unlock()
+		select {
+		case <-k.done:
+		case <-ctx.Done():
+			return nil, nil, ctx.Err()
+		}
+		if k.err == nil {
+			return k.named, k.more, nil
+		}
+	}
+}
+
+// dropLeastAsked drops the reach a set asked for least recently (under the cache's lock).
+func (g *matchKept) dropLeastAsked() {
+	var drop [32]byte
+	least := uint64(math.MaxUint64)
+	for id, s := range g.reach {
+		if s.used < least {
+			drop, least = id, s.used
+		}
+	}
+	delete(g.reach, drop)
+}
+
+// buildReach makes k, the reach of s: from base (an earlier state's) with the changed CVEs read again, else read whole. A CVE no write
+// changed since base kept the rows the reach reads (its ranges, its distribution rows: feeds' MatchChanges names every write to them)
+// and the feeds' switches (MatchChange.Global, else the state starts empty), so it reaches the same products and packages as in base.
+// A build that failed leaves s, so the next set builds it again.
+func (a findingsFeeds) buildReach(ctx context.Context, s *reachSlot, k *keptReach, base *keptReach, changed [][]string, keys []feeds.ProductKey, pkgs []feeds.DistroPackage) {
+	defer func() { // also on a panic: nobody waits forever
+		a.cache.mu.Lock()
+		if k.err != nil {
+			if s.r == k {
+				s.r = nil
+			}
+		} else {
+			s.base, s.changed, s.changedN = nil, nil, 0 // made: the earlier reach can go
+		}
+		a.cache.mu.Unlock()
+		close(k.done)
+	}()
+	if base != nil {
+		select {
+		case <-base.done:
+		case <-ctx.Done():
+			k.err = ctx.Err()
+			return
+		}
+	}
+	cves := slices.Concat(changed...)
+	slices.Sort(cves)
+	cves = slices.Compact(cves) // a CVE changed in more than one state
+	if base == nil || base.err != nil || len(cves) > max(reachSpliceMin, len(base.named)+len(base.more)) {
+		k.named, k.more, k.err = a.reachOf(ctx, keys, pkgs)
+		return
+	}
+	named, scheme, err := a.st.RangeCVEsOf(ctx, keys, cves)
+	if err != nil {
+		k.err = err
+		return
+	}
+	distro, err := a.st.DistroCVEsOf(ctx, pkgs, cves)
+	if err != nil {
+		k.err = err
+		return
+	}
+	k.named, k.more = spliceReach(base, cves, named, slices.Concat(scheme, distro))
+	k.err = nil
+}
+
+// spliceReach is base's reach with the changed CVEs' read again (named, more: those of cves the products and packages reach now):
+// base's own slices when none of them moved in or out.
+func spliceReach(base *keptReach, cves, named, more []string) ([]string, map[string]bool) {
+	gone := make(map[string]bool, len(cves))
+	for _, c := range cves {
+		gone[c] = true
+	}
+	nowNamed := make(map[string]bool, len(named))
+	for _, c := range named {
+		nowNamed[c] = true
+	}
+	nowMore := make(map[string]bool, len(more))
+	for _, c := range more {
+		nowMore[c] = true
+	}
+	moved := false
+	for _, c := range cves {
+		_, wasNamed := slices.BinarySearch(base.named, c)
+		if wasNamed != nowNamed[c] || base.more[c] != nowMore[c] {
+			moved = true
+			break
+		}
+	}
+	if !moved {
+		return base.named, base.more
+	}
+	n := make([]string, 0, len(base.named)+len(named))
+	for _, c := range base.named {
+		if !gone[c] {
+			n = append(n, c)
+		}
+	}
+	n = append(n, named...)
+	slices.Sort(n)
+	m := make(map[string]bool, len(base.more)+len(nowMore))
+	for c := range base.more {
+		if !gone[c] {
+			m[c] = true
+		}
+	}
+	for c := range nowMore {
+		m[c] = true
+	}
+	return n, m
 }
 
 // keptEntries are the catalogue entries of cves in g, by CVE (nil: the catalogue holds nothing of it): the CVEs no set asked for yet are

@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"maps"
 	"net/url"
 	"regexp"
 	"slices"
@@ -492,13 +493,12 @@ func (s *Service) noteReadingDue(q Question) {
 }
 
 // unitsToCheck is what a check reads: the checkable possible items, and the lines of findings the AI's reading opened whose reading is
-// due again (taken: the next match notes them again if they are still due).
+// due again (left in check.due until a check reads them: runPossibleCheck).
 func (s *Service) unitsToCheck(ctx context.Context, items []PossibleItem) []checkUnit {
 	units := checkUnits(items, s.scoresOf(ctx, items))
 	s.byLineAge(ctx, units)
 	s.check.mu.Lock()
-	due := s.check.due
-	s.check.due = nil
+	due := maps.Clone(s.check.due) // a line leaves check.due only once a check read it (runPossibleCheck)
 	s.check.mu.Unlock()
 	have := map[string]bool{}
 	for _, u := range units {
@@ -842,7 +842,8 @@ func checkUnits(items []PossibleItem, scores map[string]CVSS) []checkUnit {
 }
 
 // runPossibleCheck checks the units CVE by CVE, researchParallel CVEs at once (drain), and a person's requests pushed meanwhile ahead of
-// them; each CVE's checks are stored and its devices matched again as soon as it ends, so a result shows within minutes. It ends when
+// them; each CVE's checks are stored as soon as it ends, and its devices matched again when it stored a check or a reading, so a result
+// shows within minutes (a look that found every reading still standing matches no device). It ends when
 // every unit is checked, a check stops the run (a budget, the AI unavailable, failed calls in a row: no new CVE starts, and the
 // worker rests researchPause) or ctx ends (shutdown: no new call starts; a call cut short stores nothing and its line stays due),
 // and writes one audit row.
@@ -943,10 +944,16 @@ func (s *Service) runPossibleCheck(ctx context.Context, units []checkUnit, actor
 				failed, checks, readings = len(group), nil, nil
 			}
 		}
+		// The match reads the checks and the readings. A look that found every reading still standing (the same page, or a new record
+		// that still has the quote) only moves its last look or its record identity on: no finding or question changes, so no device is
+		// matched again for it.
+		changed := len(checks) > 0 || len(readings) > 0
 		devices := map[string]bool{}
 		for _, u := range group {
 			for _, d := range u.devs {
-				devices[d] = true
+				if changed {
+					devices[d] = true
+				}
 			}
 		}
 		if len(readings) > 0 { // a reading applies to every device on its line, not only to those this check looked at
@@ -958,12 +965,18 @@ func (s *Service) runPossibleCheck(ctx context.Context, units []checkUnit, actor
 				devices[d] = true
 			}
 		}
+		// a line a match noted due leaves check.due once it was read: a check that stored nothing because a call or a read failed, or the
+		// run stopped or the box is stopping, leaves it for a later pass (a pass that never reached it, or a person's queue cut or
+		// dropped, never took it out)
+		read := changed || failed == 0 && res.left == 0 && res.stop == ""
 		matchMu.Lock()
 		// a match of another CVE's devices that ran before this CVE was stored noted its lines due; they were just checked, and this
 		// CVE's own match below notes again those still due (under matchMu, so no other match reads the state before the store)
 		s.check.mu.Lock()
 		for _, u := range group {
-			delete(s.check.due, u.key)
+			if read {
+				delete(s.check.due, u.key)
+			}
 		}
 		s.check.mu.Unlock()
 		s.rematch(ctx, slices.Sorted(mapsKeys(devices)), "a check") // what an advisory decided is applied by the match, the one detection writer
@@ -1082,8 +1095,21 @@ type cveCheck struct {
 	stopAfter time.Duration
 }
 
-// rehash is a reading kept across a re-read of the CVE record: its key and the record's new identity.
-type rehash struct{ key, record string }
+// rehash is a reading kept across a re-read of the CVE record: its key, the record's new identity and the versions of the line it
+// was kept for (a person's rejection covers a reading version by version: coveredBy).
+type rehash struct {
+	key, record string
+	ids         []CheckID
+}
+
+// unitIDs is the check identities of units.
+func unitIDs(units []checkUnit) []CheckID {
+	out := make([]CheckID, 0, len(units))
+	for _, u := range units {
+		out = append(out, u.id)
+	}
+	return out
+}
 
 // lineAsk is one release line of a CVE the AI is asked about, with the units (exact versions) on it.
 type lineAsk struct {
@@ -1214,7 +1240,7 @@ func (s *Service) checkCVE(ctx context.Context, group []checkUnit, actor string,
 					continue
 				}
 			case stillQuoted(st, okPages, recText, fetchOne): // the record was read again and the quote still stands
-				res.rehash = append(res.rehash, rehash{key: st.Key, record: cmpNonEmpty(id.Record, recordHash(""))})
+				res.rehash = append(res.rehash, rehash{key: st.Key, record: cmpNonEmpty(id.Record, recordHash("")), ids: unitIDs(l.units)})
 				continue
 			}
 		}
@@ -1852,7 +1878,7 @@ func (s *Service) storeChecks(ctx context.Context, cs []Check, readings []LineSt
 			}
 		}
 		for _, m := range moved {
-			if err := rehashStatement(ctx, tx, m.key, m.record, now); err != nil {
+			if err := rehashStatement(ctx, tx, m.key, m.record, m.ids, now); err != nil {
 				return err
 			}
 		}

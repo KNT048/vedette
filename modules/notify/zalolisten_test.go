@@ -4,9 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"sync"
 	"testing"
-	"time"
 
 	"github.com/knt048/vedette/core/events"
 	"github.com/knt048/vedette/modules/notify"
@@ -19,15 +19,11 @@ const zaloStranger = "4756102938475610293"
 type fakeInbox struct {
 	texts []channel.ZaloText
 	end   error
-	after func() // when set, runs after each text is taken, before the next one
 }
 
 func (f *fakeInbox) Run(_ context.Context, take func(channel.ZaloText)) error {
 	for _, m := range f.texts {
 		take(m)
-		if f.after != nil {
-			f.after()
-		}
 	}
 	return f.end
 }
@@ -236,22 +232,21 @@ func TestContract_AReplyAloneDoesNotLink(t *testing.T) {
 	}
 }
 
-// Each answer is a real message from the box's account: an approver gets at most 5 in 10 minutes, and "rate_limited" none.
+// Each answer is a real message from the box's account: an approver gets at most 5 in 10 minutes, and "rate_limited" none; the count
+// outlives a connection.
 func TestZaloAnswersAreRationedPerApprover(t *testing.T) {
 	l := newZaloListenEnv(t, notify.DecisionResult{Status: "invalid_code", Message: "That code is not valid."}, nil)
+	var replies []channel.ZaloText
 	for i := range 8 {
-		l.inbox.texts = append(l.inbox.texts, channel.ZaloText{ID: fmt.Sprint(100 + i), From: zaloAdmin, Text: "A-AAAAAA"})
+		replies = append(replies, channel.ZaloText{ID: fmt.Sprint(100 + i), From: zaloAdmin, Text: "A-AAAAAA"})
 	}
-	// one reply at a time, as a person types them: each is decided before the next arrives, so none meets four busy workers (a
-	// busy pool drops a reply on purpose, and back-to-back texts on a loaded machine did, failing this test)
-	l.dec.each = make(chan struct{}, 8)
-	l.inbox.after = func() {
-		select {
-		case <-l.dec.each:
-		case <-time.After(30 * time.Second): // a dropped reply makes no decision: the count check below says so, the test does not hang
-		}
+	// A reply that finds every worker busy is dropped on purpose, and a worker stays busy after Decide, while it sends the answer:
+	// waiting for each decision does not free a worker. So no connection carries more replies than there are workers, and a
+	// connection ends only once its workers are done: every reply is decided, whatever the load of the machine.
+	for batch := range slices.Chunk(replies, notify.ZaloWorkersForTest) {
+		l.inbox.texts = batch
+		_ = l.svc.ListenZaloNowForTest(l.ctx())
 	}
-	_ = l.svc.ListenZaloForTest(l.ctx())
 	if len(l.dec.got()) != 8 || len(l.z.sent) != 5 {
 		t.Fatalf("decisions %d, answers %d", len(l.dec.got()), len(l.z.sent))
 	}

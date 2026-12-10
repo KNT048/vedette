@@ -868,9 +868,9 @@
       "outHash": "Output SHA-256",
       "prev": "Previous hash",
       "hash": "Entry hash",
-      "note": "hash = SHA-256 of the previous hash plus the entry's canonical JSON (sorted keys, without hash). Download the logs in Settings, Data to verify offline.",
+      "note": "hash = SHA-256 of the previous hash plus the entry's canonical JSON (sorted keys, without hash). Download the logs in Settings, Data and backups to verify offline.",
       "verify": "To check the chain offline, download the logs.",
-      "verifyLink": "Download in Settings, Data"
+      "verifyLink": "Download in Settings, Data and backups"
     }
   },
   "budget": {

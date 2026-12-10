@@ -39,21 +39,22 @@ What we took from leading security brands, and where Vedette differs:
 
 ## Colours
 
-The colours come from the theme tokens in `web/src/index.css`. The brand adds no new colour.
+These are the colours of the logo, the app icon, the social card and the browser's `theme-color`. They are the brand's own: the
+app uses its own palette, defined in `web/src/index.css` ([docs/UI.md](../UI.md) §1), so a brand colour is not an app token.
 
-| Role | Hex | Token |
-|---|---|---|
-| Vedette green: the mark on light backgrounds, the app-icon tile, the social card | `#1d5a45` | light `--accent` (and `--focus`) |
-| Mint: the mark on dark backgrounds | `#6bbe9c` | dark `--accent` |
-| Signal amber: **only** the dot, in both themes | `#e7a748` | dark `--warn` |
-| Ink: the wordmark on light backgrounds | `#18211d` | light `--ink` |
-| Light ink: the wordmark on dark backgrounds | `#e3eae7` | dark `--ink` |
-| Paper, light (backgrounds, `theme-color`) | `#f8f9f7` | light `--paper` |
-| Paper, dark (backgrounds, `theme-color`) | `#11181b` | dark `--paper` |
-| White: the mark on the green tile | `#ffffff` | light `--accent-ink` |
-| Muted: taglines | `#56615c` / `#9aa7a2` | light / dark `--muted` |
+| Role | Hex |
+|---|---|
+| Vedette green: the mark on light backgrounds, the app-icon tile, the social card | `#1d5a45` |
+| Mint: the mark on dark backgrounds | `#6bbe9c` |
+| Signal amber: **only** the dot, in both themes | `#e7a748` |
+| Ink: the wordmark on light backgrounds | `#18211d` |
+| Light ink: the wordmark on dark backgrounds | `#e3eae7` |
+| Paper, light (backgrounds, `theme-color`) | `#f8f9f7` |
+| Paper, dark (backgrounds, `theme-color`) | `#11181b` |
+| White: the mark on the green tile | `#ffffff` |
+| Muted: taglines | `#56615c` / `#9aa7a2` |
 
-Amber is the colour the app already uses for warnings, so the signal dot means the same thing in the logo as on screen.
+Amber is the tone the app uses for warnings, so the signal dot means the same thing in the logo as on screen.
 
 ## Do and don't
 

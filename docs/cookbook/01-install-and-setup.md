@@ -63,11 +63,11 @@
 
 ## Check that it worked
 
-You land on **Home**. The headline at the top names the one update to do first, and **Open the fix** takes you to it. Under it, **Your posture** answers the first question: how many findings are open, by urgency and by severity, how that changed, and on how many devices. **After that** lists the next updates, most urgent first; **Needs review** counts what waits for you; **Newly exploited** lists the products CISA has just added to its exploited list, by what Vedette knows about them on your network.
+You land on **Home**. The headline at the top names the one update to do first, and **Open the fix** takes you to it (when the most urgent work is an exploited vulnerability on one of your public addresses, the headline names that address and **Open the issue** opens it on its target page). Under it, **Your posture** answers the first question: how many findings are open, by urgency and by severity, how that changed, on how many devices, and, with External exposure on, how many exploited vulnerabilities are on your **Public addresses**. **After that** lists the next updates, most urgent first; **Needs review** counts what waits for you; **Newly exploited** lists the products CISA has just added to its exploited list, by what Vedette knows about them on your network.
 
 ![Home after setup](images/01-home.webp)
 
-① the update to do first ② your posture: open findings by urgency and severity, devices affected ③ After that: the next fixes ④ Needs review: incidents, alerts not delivered, devices that need your answer ⑤ Newly exploited: the products on your devices
+① the update to do first ② your posture: open findings by urgency and severity, devices affected, public addresses ③ After that: the next fixes ④ Needs review: incidents, alerts not delivered, devices that need your answer ⑤ Newly exploited: the products on your devices
 
 Within the first hour **Devices** starts to fill with what the sensor hears. **Settings → General** shows when the terms of use were accepted. Home also asks you to turn on two-step sign-in for your admin account: do it, an external scan needs it ([recipe 05](05-external-exposure-scan.md)).
 

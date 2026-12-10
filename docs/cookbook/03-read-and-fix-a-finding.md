@@ -10,13 +10,13 @@
 
 ## Steps
 
-1. **Start at Home.** The headline names the one update to do first. Vedette ranks the work: **Active attack** first (seen on your network), then **Exploited**, **Public exploit**, **Critical on edge**, and **No known exploit** last. Each item, in the headline and in **After that**, is one update that closes the findings under it.
+1. **Start at Home.** The headline names the one update to do first. Vedette ranks the work: **Active attack** first (seen on your network), then **Exploited**, **Public exploit**, **Critical on edge**, and **No known exploit** last. Each item, in the headline and in **After that**, is one update that closes the findings under it. An exploited vulnerability on one of your public addresses, found with strong evidence, ranks with them because it is reachable from the Internet: it carries an **External** tag and opens on its target page.
 
    ![Home with the first fix, the urgency counts and the After that list](images/03-home-fix-first.webp)
 
-   ① the update to do first, on which device, and how many CVEs it clears ② Open the fix: the finding page ③ the open findings by urgency ④ After that: the next updates, with severity, device and number of CVEs. How sure Vedette is about a match (for example, the device reports the version, or a network banner suggests it) is under **Evidence** on the finding page (step 3)
+   ① the update to do first, on which device or public address, and what it closes ② Open the fix: the finding page (Open the issue for a public address: its target page) ③ the open findings by urgency ④ After that: the next updates, with severity, device and number of CVEs. How sure Vedette is about a match (for example, the device reports the version, or a network banner suggests it) is under **Evidence** on the finding page (step 3)
 
-2. **Open Findings.** **By fix** (the default) groups the open findings per update to install; **By device** lists the devices with open findings, and opening one shows the updates that fix them. **Needs review** holds the AI suggestions for you to accept or reject (step 8) and the **Maybe affected** CVEs Vedette cannot decide from what it knows about the device, and **Closed** keeps what was dealt with. The urgency buttons above the list filter it. Press an update to see the CVEs under it.
+2. **Open Findings.** **By fix** (the default) groups the open findings per update to install; **By device** lists the devices with open findings, and opening one shows the updates that fix them. **Needs review** holds the AI suggestions for you to accept or reject (step 8) and the **Maybe affected** CVEs Vedette cannot decide from what it knows about the device, and **Closed** keeps what was dealt with. The urgency buttons above the list filter it. Press an update to see the CVEs under it. When External exposure finds an exploited vulnerability on one of your public addresses, that target shows here too, as a group of its own with an **External** badge (and on Home in the **Public addresses** tile); you handle it on the target page ([recipe 05](05-external-exposure-scan.md)).
 
    ![The Findings list, by fix](images/03-findings-list.webp)
 

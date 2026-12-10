@@ -36,45 +36,49 @@ before the first one can go on.
 
 ## 1. Tokens (`web/src/index.css`)
 
-**Colour.** The #827 brand adds no colour: the palette is the theme tokens. One accent (Vedette green), four status tones with
-fixed meaning, always with words. Use the Tailwind names (`bg-surface`, `text-muted`…), never a value.
+**Colour.** The app has its own palette, the theme tokens of `web/src/index.css` (the logo keeps its brand colours, `docs/brand/`):
+ink-navy surfaces in hairlines, one cyan accent, and colour that carries meaning only (severity dots, the crimson exploited marker,
+four status tones with fixed meaning, always with words). Use the Tailwind names (`bg-surface`, `text-muted`…), never a value.
 
 | Token | Light | Dark | Use |
 |---|---|---|---|
-| `paper` | `#f8f9f7` | `#11181b` | page background |
-| `surface` | `#ffffff` | `#172125` | sidebar, cards, tables, dialogs, popovers, switch thumb |
-| `sunken` | `#f1f3f0` | `#0d1416` | table header, hover row, code |
-| `ink` / `muted` | `#18211d` / `#56615c` | `#e3eae7` / `#9aa7a2` | text / secondary text; `muted` also edges checkboxes and radios |
-| `rule` | `#dfe3df` | `#263338` | dividers and card edges (decoration only) |
-| `control` **build** | `#848e89` | `#64716c` | edge of inputs, selects, textareas; switch track when off |
-| `accent` (+`-ink`, `-soft`) | `#1d5a45` | `#6bbe9c` | primary button, active nav bar and tab, links, illustrations |
-| `danger` / `warn` / `ok` / `off` (+`-soft`) | `#b42318` `#9a5b06` `#3b6b1e` `#5a635f` | `#f2857a` `#e7a748` `#97c977` `#8e9893` | confirmed or urgent / needs a look / fine or handled / off or unknown |
-| `focus` | `#1d5a45` | `#6bbe9c` | focus ring |
+| `paper` / `side` | `#f6f8fb` / `#eef2f7` | `#0b1324` / `#08101f` | page background / sidebar |
+| `surface` / `subtle` | `#ffffff` / `#f8fafc` | `#0e182c` / `#0c1628` | cards, tables, dialogs, popovers, switch thumb / header rows and section bands inside a surface |
+| `sunken` / `selected` | `#f0f4f9` / `#e6eef8` | `#13203a` / `#172a4b` | hover and fills, code / the chosen item |
+| `ink` / `muted` / `faint` | `#0c1526` / `#445169` / `#5f6c84` | `#e8eef8` / `#a3b0c6` / `#8492ad` | text / secondary text (also edges checkboxes and radios) / tertiary text |
+| `rule` / `rule-strong` | `#e1e7ef` / `#cdd6e3` | `#1b2942` / `#273856` | dividers and card edges / control edges that decorate (decoration only) |
+| `control` | `#7b889d` | `#5c6f95` | edge of inputs, selects, textareas; switch track when off |
+| `accent` (+`-hover`, `-ink`, `-soft`, `-vivid`) | `#06789e` | `#38d4f2` | primary button, active nav bar and tab, links, illustrations |
+| `exploited` (+`-deep`, `on-exploited`) | `#d9145f` | `#f43f6e` | the exploited marker |
+| `danger` / `warn` / `ok` / `off` (+`-soft`) | `#c0104f` `#9a5b06` `#0b7a47` `#56627a` | `#ff7398` `#f2b04b` `#3dd68c` `#95a2b9` | confirmed or urgent / needs a look / fine or handled / off or unknown |
+| `focus` | `#0786ad` | `#38d4f2` | focus ring |
+| `sev-*` | | | severity dots (critical, high, medium, low, none, unscored): decoration beside words, no minimum |
 
-The signal amber `#e7a748` is the logo dot only (`SIGNAL` in `components/brand/Logo.tsx`). `control` is new because `rule`
-on `surface` is 1.3:1, below the 3:1 that WCAG 1.4.11 asks of a field's edge; Vercel Geist splits its scale the same way
+The signal amber `#e7a748` is the logo dot only (`SIGNAL` in `components/brand/Logo.tsx`). `control` exists because `rule`
+on `surface` is 1.2:1, below the 3:1 that WCAG 1.4.11 asks of a field's edge; Vercel Geist splits its scale the same way
 (backgrounds, borders, text: [Geist colors](https://vercel.com/geist/colors)). Each token is set in all three blocks of
 `index.css` (light, `[data-theme=dark]`, dark by system).
 
-**Contrast**, computed with the WCAG formula (AA: text 4.5:1, UI edges, indicators and focus 3:1). **Build**
-`app/tokenContrast.test.ts`: it reads the three blocks and checks every pair below (it replaces the two pairs of `toastContrast.test.ts`).
+**Contrast**, computed with the WCAG formula (AA: text 4.5:1, UI edges, indicators and focus 3:1).
+`app/tokenContrast.test.ts` reads the three blocks and checks every pair below.
 
 | Pair | Light | Dark | Pair | Light | Dark |
 |---|---|---|---|---|---|
-| ink on paper / surface / sunken | 15.6 / 16.5 / 14.8 | 14.7 / 13.4 / 15.2 | muted on paper / surface / sunken | 6.1 / 6.4 / 5.8 | 7.2 / 6.6 / 7.5 |
-| accent on surface / paper | 8.1 / 7.7 | 7.4 / 8.1 | accent-ink on accent (primary button) | 8.1 | 8.3 |
-| ink on accent-soft (active nav) | 13.9 | 11.5 | accent on accent-soft (Preview chip, active icon) | 6.8 | 6.3 |
-| muted on any `-soft` (Notice line) | ≥ 5.4 | ≥ 5.5 | warn on warn-soft at 60 % (dashed chip) | 5.1 | 7.2 |
-| danger on surface / danger-soft | 6.6 / 5.7 | 6.6 / 6.1 | white (light) / paper on danger (solid chip, counter) | 6.6 / 6.2 | 7.2 |
-| warn on surface / warn-soft | 5.4 / 4.8 | 7.8 / 6.6 | ok on surface / ok-soft | 6.4 / 5.6 | 8.5 / 7.3 |
-| off on surface / off-soft | 6.2 / 5.4 | 5.5 / 4.9 | focus on paper / surface / accent-soft | 7.7 / 8.1 / 6.8 | 8.1 / 7.4 / 6.3 |
-| control on surface / paper / sunken | 3.4 / 3.2 / 3.0 | 3.2 / 3.5 / 3.7 | switch thumb (surface) on accent / control | 8.1 / 3.4 | 7.4 / 3.2 |
-| active nav bar, selected segment edge (accent on surface) | 8.1 | 7.4 | not allowed: rule on surface 1.3, accent-soft on surface 1.2, white thumb on dark accent 2.2 | | |
+| ink on paper / surface / sunken | 17.2 / 18.2 / 16.5 | 15.9 / 15.2 / 13.9 | muted on paper / surface / sunken | 7.5 / 8.0 / 7.2 | 8.5 / 8.1 / 7.4 |
+| faint on paper / surface / sunken | 5.0 / 5.3 / 4.8 | 5.9 / 5.6 / 5.2 | ink on side / subtle / selected | 16.2 / 17.4 / 15.6 | 16.3 / 15.5 / 12.3 |
+| accent on surface / paper | 5.0 / 4.7 | 10.0 / 10.5 | accent-ink on accent (primary button) | 5.0 | 9.4 |
+| ink on accent-soft (active nav) | 16.5 | 11.9 | accent on accent-soft (Preview chip, active icon) | 4.5 | 7.8 |
+| muted on any `-soft` (Notice line) | ≥ 7.1 | ≥ 6.3 | warn on warn-soft at 60 % over surface (dashed chip) | 5.1 | 8.3 |
+| danger on surface / danger-soft | 6.1 / 5.5 | 6.9 / 6.2 | white (light) / paper (dark) on danger (solid chip, counter) | 6.1 | 7.2 |
+| warn on surface / warn-soft | 5.4 / 4.9 | 9.4 / 7.6 | ok on surface / ok-soft | 5.4 / 4.9 | 9.4 / 7.5 |
+| off on surface / off-soft | 6.1 / 5.4 | 6.9 / 6.2 | focus on paper / surface / accent-soft | 3.9 / 4.2 / 3.8 | 10.5 / 10.0 / 7.8 |
+| control on surface / paper / sunken | 3.6 / 3.4 / 3.2 | 3.5 / 3.7 / 3.2 | switch thumb (surface) on accent / control | 5.0 / 3.6 | 10.0 / 3.5 |
+| active nav bar, selected segment edge (accent on surface) | 5.0 | 10.0 | not allowed: rule on surface 1.2, accent-soft on surface 1.1 (light) / 1.3 (dark), white on dark accent 1.8 | | |
 
-A fill of `accent-soft` alone (1.2:1) never marks a state: the active nav item adds a 3 px `accent` leading bar, a selected
+A fill of `accent-soft` alone (1.1:1 light, 1.3:1 dark) never marks a state: the active nav item adds a 3 px `accent` leading bar, a selected
 segment an `accent` edge (Primer NavList marks the current item the same way: [NavList](https://primer.style/product/components/nav-list/)).
 
-**Type.** Be Vietnam Pro 400/500/600; JetBrains Mono only in `CodeBlock`, logs and the CVSS vector. Six named sizes. The
+**Type.** Inter (one self-hosted variable file, weights 400/500/600); JetBrains Mono only in `CodeBlock`, logs and the CVSS vector. Six named sizes. The
 tokens PR adds `text-caption` and `text-meta` to `@theme` and teaches tailwind-merge their names in `lib/utils.ts`
 (`extendTailwindMerge({ extend: { theme: { text: ['caption', 'meta'] } } })`, unit test `lib/utils.test.ts`), or `cn()`
 reads them as colours and drops them. The codemod PR (§12) then resets the namespace (`--text-*: initial`) and redefines

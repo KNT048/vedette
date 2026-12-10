@@ -23,7 +23,7 @@ inventory and findings: match against the devices the box knows → findings →
 - A pull sends no customer data: only the request a public file needs, with `User-Agent: Vedette/<version>`.
 - A pull never connects to Vedette itself, to link-local or to cloud metadata addresses; redirects stay on the same host.
 - A failing pull records its error, backs off (5 minutes, doubling, never past the feed's interval) and shows the error in
-  Settings → Feeds. A built-in feed cannot be deleted, only switched off or pointed at a mirror.
+  Settings → Threat data. A built-in feed cannot be deleted, only switched off or pointed at a mirror.
 - A new box loads older exploitation claims from the seed shipped in the release (`content/signals/seed.json`) without a request.
 
 ## 2. Built-in sources
@@ -82,7 +82,7 @@ addresses or domains exactly, except Spamhaus DROP, which lists networks: an add
 
 ### Custom feeds
 
-An administrator can add a feed of their own in Settings → Feeds: JSON, CSV, RSS, STIX or one entry per line, with a field mapping
+An administrator can add a feed of their own in Settings → Threat data: JSON, CSV, RSS, STIX or one entry per line, with a field mapping
 tested on a sample before saving (`POST /feeds/parse-test` writes nothing and calls nothing). The same limits apply: `https` (plain
 `http` only to an internal host), 5,000,000 bytes, 50,000 rows and 60 seconds a pull.
 

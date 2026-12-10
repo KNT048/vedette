@@ -23,10 +23,10 @@ import { useScope } from '@/lib/v1'
 import { ApiError } from '@/lib/api'
 import { useMe, type Role } from '@/lib/session'
 import { useOidc, useOidcMutations, useToggleModule, useUserMutations, useUsers } from './api'
-import { errMsg } from './parts'
 import { OidcCaField } from './OidcCaField'
 import { EMAIL_RE } from './util'
 import type { AdminUser, OidcConfig, OidcSave } from './types'
+import { errorText } from '@/lib/errorText'
 
 const ROLES: Role[] = ['viewer', 'operator', 'admin']
 
@@ -50,7 +50,7 @@ function AddDialog({ open, onOpenChange, onCreated }: { open: boolean; onOpenCha
     } catch (e2) { // the message goes under the field it is about, so it does not wait for the user to look at the footer
       const code = e2 instanceof ApiError ? e2.code : ''
       const at = code === 'duplicate' || code === 'invalid_email' ? 'email' : code === 'invalid_name' ? 'name' : 'form'
-      setErr({ [at]: errMsg(e2, t) })
+      setErr({ [at]: errorText(e2) })
       if (at !== 'form') setTimeout(() => document.getElementById(at === 'email' ? 'u-email' : 'u-name')?.focus(), 0)
     }
   }
@@ -80,7 +80,7 @@ function OidcPanel({ leaving }: { leaving: boolean }) {
   if (on === undefined) return <Loading />
   // Turning on is a button on the page: a failure toasts. Turning off is confirmed in a dialog, which shows a failure and stays open.
   function turnOn() {
-    toggle.mutate({ id: 'auth-oidc', enabled: true }, { onSuccess: () => toast.success(t('oidc.enabledToast')), onError: (e) => toast.error(errMsg(e, t)) })
+    toggle.mutate({ id: 'auth-oidc', enabled: true }, { onSuccess: () => toast.success(t('oidc.enabledToast')), onError: (e) => toast.error(errorText(e)) })
   }
   function turnOff() {
     toggle.mutate({ id: 'auth-oidc', enabled: false }, { onSuccess: () => { setAskOff(false); toast.success(t('oidc.disabledToast')) } })
@@ -152,14 +152,14 @@ function OidcForm({ cfg, onDisable }: { cfg: OidcConfig; onDisable: () => void }
       setV({ issuer: r.issuer, client_id: r.client_id, client_secret: '', scopes: r.scopes, groups_claim: r.groups_claim, default_role: r.default_role, role_map: r.role_map })
       toast.success(t('common:saved'))
     } catch (err) {
-      setError({ [(err instanceof ApiError && OIDC_FIELD[err.code]) || 'form']: errMsg(err, t) })
+      setError({ [(err instanceof ApiError && OIDC_FIELD[err.code]) || 'form']: errorText(err) })
     }
   }
   // The test reads the saved configuration, so an edited issuer must be saved first.
   const dirty = v.issuer !== cfg.issuer
   async function test() {
     setEndpoints(null)
-    try { const r = await m.test.mutateAsync(); setEndpoints(r.endpoints); toast.success(t('oidc.testOk')) } catch (err) { toast.error(errMsg(err, t)) }
+    try { const r = await m.test.mutateAsync(); setEndpoints(r.endpoints); toast.success(t('oidc.testOk')) } catch (err) { toast.error(errorText(err)) }
   }
   const setMap = (i: number, patch: Partial<{ group: string; role: Role }>) => setV({ ...v, role_map: v.role_map.map((r, k) => (k === i ? { ...r, ...patch } : r)) })
   return (
@@ -226,7 +226,7 @@ export default function UsersSection() {
   const [askReset2fa, setAskReset2fa] = useState<AdminUser | null>(null)
 
   async function patch(u: AdminUser, p: { role?: Role; disabled?: boolean }) {
-    try { await m.patch.mutateAsync({ id: u.id, ...p }); toast.success(t('common:saved')) } catch (e) { toast.error(errMsg(e, t)) }
+    try { await m.patch.mutateAsync({ id: u.id, ...p }); toast.success(t('common:saved')) } catch (e) { toast.error(errorText(e)) }
   }
   function reset(u: AdminUser) {
     m.reset.mutate(u.id, { onSuccess: (r) => { setAskReset(null); setTemp({ email: u.email, password: r.temp_password, kind: 'reset' }) } })

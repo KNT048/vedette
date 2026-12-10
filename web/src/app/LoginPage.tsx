@@ -14,6 +14,7 @@ import { PreviewCode } from '@/features/core/parts'
 import { useCountdown } from '@/features/core/useCountdown'
 import { saveSsoFlow, safeNext } from '@/features/core/ssoFlow'
 import type { LoginResult, OidcStart } from '@/features/core/types'
+import { errorText } from '@/lib/errorText'
 
 export default function LoginPage() {
   const { t } = useTranslation()
@@ -68,7 +69,7 @@ export default function LoginPage() {
       await qc.invalidateQueries()
       navigate(safeNext(params.get('next')), { replace: true })
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : t('error.unknown'))
+      setError(errorText(err))
     } finally {
       setWait(null)
     }
@@ -84,7 +85,7 @@ export default function LoginPage() {
       cooldown.start(r.resend_after)
     } catch (err) {
       if (err instanceof ApiError && err.code === 'resend_too_soon') cooldown.start(Number(err.details.retry_after ?? 60))
-      setError(err instanceof ApiError ? err.message : t('error.unknown'))
+      setError(errorText(err))
     } finally {
       setWait(null)
     }
@@ -100,7 +101,7 @@ export default function LoginPage() {
       saveSsoFlow({ binding: r.binding, next: safeNext(params.get('next')) })
       window.location.assign(r.authorize_url)
     } catch (err) {
-      setSsoError(err instanceof ApiError ? err.message : t('error.unknown'))
+      setSsoError(errorText(err))
       setWait(null)
     }
   }

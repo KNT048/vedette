@@ -19,7 +19,7 @@ import { kindLabel, TYPES_BY_CATEGORY } from '@/lib/deviceTypes'
 import type { AssetKind } from '@/lib/types'
 import type { DeviceDetail, Observation } from './types'
 import { osMoved, type IdentityOutcome } from './identityOutcome'
-import { errMsg } from './kinds'
+import { errorText } from '@/lib/errorText'
 
 type Observed = NonNullable<DeviceDetail['asset']['os']>
 type OsCorrection = NonNullable<DeviceDetail['asset']['os_correction']>
@@ -110,7 +110,7 @@ export function OsValue({ d, out, can }: { d: DeviceDetail; out: IdentityOutcome
   const path = `/inventory/devices/${encodeURIComponent(d.asset.id)}`
   const back = useMutation({
     mutationFn: (detected: string) => out.run({ field: 'os', lead: t('detectedNotice.used', { field: t('detectedNotice.field.os'), value: detected }), write: () => api.patch(path, { os: '' }), rematch: true }),
-    onError: (e) => toast.error(errMsg(e)),
+    onError: (e) => toast.error(errorText(e)),
   })
   return (
     <>

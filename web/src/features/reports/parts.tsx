@@ -1,10 +1,10 @@
 import { Notice } from '@/components/common/PageHeader'
-import { ApiError } from '@/lib/api'
+import { errorText } from '@/lib/errorText'
 
 /** The error of an action (not a page-load error): say what is wrong, with the fix from the server. */
 export function ActionError({ error }: { error: unknown }) {
   if (!error) return null
-  const msg = error instanceof ApiError ? error.message : error instanceof Error ? error.message : String(error)
+  const msg = errorText(error)
   return <Notice tone="danger" role="alert" title={msg} className="mb-0" />
 }
 

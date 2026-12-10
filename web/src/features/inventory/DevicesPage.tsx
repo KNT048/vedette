@@ -26,7 +26,7 @@ import { categoryLabel, categoryOf, kindLabel } from '@/lib/deviceTypes'
 import { AddDialog, METHODS, type Method } from './AddDialog'
 import { usePossibleSame, useDevices, useSettings, useSoftwareMatches } from './api'
 import { deviceKeys, feedsOfRow, filterDevices, fromOldUrl, matchSoftware, softwareMatches, softwareValues, type SameIds, type SoftwareMatches } from './deviceQuery'
-import { errMsg, kindIcon, shownKind } from './kinds'
+import { kindIcon, shownKind } from './kinds'
 import { declaredSoftwareOnly, nameOf, neverSeen } from './nameOf'
 import { RiskMarker, riskRank } from './RiskMarker'
 import { PendingPanel } from './PendingPanel'
@@ -36,6 +36,7 @@ import { MergeFlow, type MergeStart } from './MergeDialog'
 import { MERGE_MAX_FROM, type Suggestion } from './mergeLogic'
 import { SnmpNotices } from './SnmpCard'
 import type { DeviceRow, ListSoftware, SoftwareName } from './types'
+import { errorText } from '@/lib/errorText'
 
 /** Where the scan feature (#850) plugs "Scan selected" / "Scan the LAN now" into the Devices list: a component registered as
  *  `slots['devices.actions']` gets `{ selectedIds: string[]; selected: DeviceRow[]; clearSelection: () => void }` (selected: the rows
@@ -248,7 +249,7 @@ function useMatches(swWanted: string[]): { matches: SoftwareMatches | undefined;
 /** What an empty list says while the `software:` answer is not in, or when it failed; undefined: the usual "no match". */
 function SoftwareNote({ waiting, error }: { waiting: boolean; error: unknown }) {
   const { t } = useTranslation('inventory')
-  if (error) return <span role="alert">{errMsg(error)}</span>
+  if (error) return <span role="alert">{errorText(error)}</span>
   return waiting ? <span>{t('search.softwareWaiting')}</span> : null
 }
 
@@ -486,7 +487,7 @@ function Body() {
   const buttons = (
     <>
       {/* Nothing to export before the first device */}
-      {all > 0 ? <DownloadButton variant="ghost" path="/inventory/export.csv" filename="vedette-devices.csv" onError={(e) => toast.error(errMsg(e))} aria-label={t('export')}><Download /><span className="max-sm:hidden">{t('export')}</span></DownloadButton> : null}
+      {all > 0 ? <DownloadButton variant="ghost" path="/inventory/export.csv" filename="vedette-devices.csv" onError={(e) => toast.error(errorText(e))} aria-label={t('export')}><Download /><span className="max-sm:hidden">{t('export')}</span></DownloadButton> : null}
       {canAdmin ? <Link to="/devices/setup" title={t('setup.linkLabel')} aria-label={t('setup.title')} className={cn(buttonVariants({ variant: 'ghost' }))}><Settings2 /><span className="max-sm:hidden">{t('setup.title')}</span></Link> : null}
       <Button variant="primary" disabled={!canOp} title={needRole} onClick={() => setAdd('manual')}><Plus />{t('add.open')}</Button>
     </>

@@ -20,8 +20,8 @@ import { fmtAgo, fmtRelative } from '@/lib/format'
 import { CONNECTION_KINDS, hostPort, usesUsername } from '@/lib/connections'
 import { useConnections, useRemoveConnection, useSaveConnection, useTestConnection } from './api'
 import { CONNECTOR_AUTH } from './contract'
-import { errMsg } from './parts'
 import type { Connector, ConnectorInput, ConnectorKind } from './types'
+import { errorText } from '@/lib/errorText'
 
 const KINDS: ConnectorKind[] = [...CONNECTION_KINDS]
 const AUTHS = ['none', 'token', 'basic', 'ssh-key'] as const
@@ -50,12 +50,12 @@ export default function ConnectionsSection() {
   const [edit, setEdit] = useState<Connector | 'new' | null>(null)
   const [del, setDel] = useState<Connector | null>(null)
   const [result, setResult] = useState<{ id: string; ok?: string; error?: string } | null>(null)
-  const fail = (e: unknown) => toast.error(errMsg(e, t))
+  const fail = (e: unknown) => toast.error(errorText(e))
   // what the list's search reads: the name, the kind, the address and the tools
   const searchCols: ColumnDef<Connector>[] = [{ id: 'text', accessorFn: (c) => [c.name, t(`connections.kind.${c.kind}`), c.target, c.tools.map((x) => x.name).join(' ')].join(' ') }]
   function runTest(c: Connector) {
     setResult(null)
-    test.mutate(c.id, { onSuccess: (r) => setResult({ id: c.id, ok: r.message }), onError: (e) => setResult({ id: c.id, error: errMsg(e, t) }) })
+    test.mutate(c.id, { onSuccess: (r) => setResult({ id: c.id, ok: r.message }), onError: (e) => setResult({ id: c.id, error: errorText(e) }) })
   }
   return (
     <>
@@ -140,7 +140,7 @@ export default function ConnectionsSection() {
       {del ? (
         <Dialog open onOpenChange={(o) => { if (!o) setDel(null) }}>
           <DialogContent title={t('connections.deleteTitle', { name: del.name })} description={t('connections.deleteBody')} info={t('connections.deleteInfo')}>
-            {remove.error ? <Notice tone="danger" role="alert" className="mb-0" title={errMsg(remove.error, t)} /> : null}
+            {remove.error ? <Notice tone="danger" role="alert" className="mb-0" title={errorText(remove.error)} /> : null}
             <DialogFooter>
               <DialogClose asChild><Button>{t('common:cancel')}</Button></DialogClose>
               <Button variant="danger" busy={remove.isPending} busyLabel={t('common:busy.deleting')} onClick={() => remove.mutate(del.id, { onSuccess: () => { setDel(null); toast.success(t('connections.deleted')) } })}>{t('connections.delete')}</Button>
@@ -211,7 +211,7 @@ function ConnDialog({ conn, onClose, onSaved }: { conn: Connector | null; onClos
     if (first) { document.getElementById(FIELD_IDS[first])?.focus(); return }
     save.mutate({ id: conn?.id, name: name.trim(), kind, target: target.trim(), asset_id: conn?.asset_id ?? null, auth_type: auth, username: needsUser ? username.trim() : null, auth_header: auth === 'token' && authHeader.trim() ? authHeader.trim() : null, secret: secret || undefined, clear_pin: forget && !!pin ? true : undefined, allow: list, enabled, tools: conn?.tools.map((x) => ({ name: x.name, enabled: x.enabled })) },
       { onSuccess: () => { toast.success(conn ? t('connections.saved') : t('connections.added')); onSaved(); onClose() },
-        onError: (er) => { const f = serverField(er); if (f) { setErrs({ [f]: errMsg(er, t) }); setPlaced(true); focusField(f) } } })
+        onError: (er) => { const f = serverField(er); if (f) { setErrs({ [f]: errorText(er) }); setPlaced(true); focusField(f) } } })
   }
   const title = conn ? t('connections.editTitle', { name: conn.name }) : t('connections.addTitle')
   const bad = (k: FieldKey) => (errs[k] ? true : undefined)
@@ -251,7 +251,7 @@ function ConnDialog({ conn, onClose, onSaved }: { conn: Connector | null; onClos
             </div>
           ) : conn ? <div className="flex items-center gap-1"><p className="text-meta text-muted">{t('connections.f.pinNone')}</p><InfoTip topic={t('connections.f.pin')}>{t('connections.f.pinNoneInfo')}</InfoTip></div> : null}
           <div className="flex items-center gap-3"><Switch id="cn-enabled" checked={enabled} onCheckedChange={setEnabled} /><Label htmlFor="cn-enabled" className="font-normal">{t('connections.enabled')}</Label></div>
-          {save.error && !placed ? <Notice tone="danger" role="alert" className="mb-0" title={errMsg(save.error, t)} /> : null}
+          {save.error && !placed ? <Notice tone="danger" role="alert" className="mb-0" title={errorText(save.error)} /> : null}
           <DialogFooter>
             <DialogClose asChild><Button type="button">{t('common:cancel')}</Button></DialogClose>
             <Button type="submit" variant="primary" busy={save.isPending} busyLabel={t('connections.saving')}>{conn ? t('common:save') : t('connections.addConfirm')}</Button>

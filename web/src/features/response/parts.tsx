@@ -10,10 +10,11 @@ import { KeyValue } from '@/components/common/PageHeader'
 import { Chip, type Tone } from '@/components/common/StatusChip'
 import { Button } from '@/components/ui/button'
 import { useCan } from '@/lib/session'
-import { errText, useEmergencyStop, useRequestApproval } from './api'
+import { useEmergencyStop, useRequestApproval } from './api'
 import { useFrozen } from './frozen'
 import { ConfirmExecutionOff } from './Leaving'
 import type { ActionStatus, Change, ItemStatus, Plan, Proposal, Risk } from './types'
+import { errorText } from '@/lib/errorText'
 
 const TONE: Record<ActionStatus, Tone> = { pending: 'warn', approved: 'accent', rejected: 'off', expired: 'off', executed: 'ok', failed: 'danger', rolled_back: 'accent' }
 const RISK: Record<Risk, Tone> = { low: 'ok', medium: 'warn', high: 'danger' }
@@ -74,7 +75,7 @@ function ProposalView({ p }: { p: Proposal }) {
         <p className="text-sm font-medium">{t('proposal.label')}: {p.title}</p>
         {p.request_id ? <Link className="text-meta text-accent underline underline-offset-4" to="/response?tab=requests">{t('proposal.requested')}</Link>
           : <Button size="sm" disabled={!can || p.state !== 'ready'} busy={req.isPending} busyLabel={t('common:busy.sending')} title={frozen ? t('leaving.frozen') : !can ? t('common:needRole', { role: t('common:role.operator') }) : undefined}
-              onClick={() => req.mutate(p.id, { onSuccess: () => toast.success(t('proposal.sent')), onError: (e) => toast.error(errText(e)) })}>{t('proposal.request')}</Button>}
+              onClick={() => req.mutate(p.id, { onSuccess: () => toast.success(t('proposal.sent')), onError: (e) => toast.error(errorText(e)) })}>{t('proposal.request')}</Button>}
       </div>
       <p className="text-meta text-muted">{t('proposal.via', { connection: p.connection, tool: p.tool })}</p>
       <Blocked state={p.state} />
@@ -122,7 +123,7 @@ export function EmergencyStop() {
   return (
     <>
       <Button variant="danger" disabled={!can} busy={stop.isPending} busyLabel={t('common:busy.stopping')} title={!can ? t('common:needRole', { role: t('common:role.operator') }) : undefined}
-        onClick={() => (frozen ? setAsk(true) : go((e) => toast.error(errText(e))))}>
+        onClick={() => (frozen ? setAsk(true) : go((e) => toast.error(errorText(e))))}>
         <OctagonAlert className="size-4" aria-hidden />{t('stop.button')}
       </Button>
       {frozen ? <ConfirmExecutionOff open={ask} onOpenChange={setAsk} title={t('leaving.stopTitle')} confirmLabel={t('stop.button')} busy={stop.isPending} busyLabel={t('common:busy.stopping')} onConfirm={() => go()} error={stop} /> : null}

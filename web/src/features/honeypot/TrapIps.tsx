@@ -26,8 +26,7 @@ import { SAVE_TRAP_IP, useAddTrapIp, useOverview, useDeleteTrapIp, useEditTrapIp
 import { testAlertToast } from './testAlert'
 import { PRESETS, presetDef, portLabel, VENDORS } from './presets'
 import { HP_SERVICES, type Hit, type HpOverview, type HpService, type Trap, type TrapIP, type TrapIPsResponse, type TrapPreset, type TrapState, type TrapVendor } from './types'
-
-const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e))
+import { errorText } from '@/lib/errorText'
 
 /** The state the box reports for a trap (never inferred from the switch), as a dot and its words. */
 export const TRAP_TONE: Record<TrapState, StateTone> = { listening: 'ok', off: 'off', conflict: 'danger', failed: 'danger', starting: 'accent', stopping: 'accent' }
@@ -157,7 +156,7 @@ function TrapIpRow({ d, smbNamed, admin, needAdmin, toggle, onEdit, onRemove }: 
       ]}
       actions={<>
         <Switch checked={d.enabled} disabled={!admin} pending={toggle.isPending && toggle.variables?.id === d.id} failed={toggle.isError && toggle.variables?.id === d.id} title={needAdmin} aria-label={t('trapIp.switchLabel', { name: d.name })}
-          onCheckedChange={(v) => toggle.mutate({ id: d.id, enabled: v }, { onError: (e) => toast.error(errMsg(e)) })} />
+          onCheckedChange={(v) => toggle.mutate({ id: d.id, enabled: v }, { onError: (e) => toast.error(errorText(e)) })} />
         <DropdownMenu>
           <DropdownMenuTrigger asChild><Button size="icon" variant="ghost" aria-label={t('trapIp.menuLabel', { name: d.name })} title={t('trapIp.menuLabel', { name: d.name })}><MoreHorizontal /></Button></DropdownMenuTrigger>
           <DropdownMenuContent align="end">
@@ -203,7 +202,7 @@ function ServicesSection({ data, hits, trapIps }: { data: HpOverview; hits: Hit[
   function doTest(trap: Trap) {
     test.mutate(trap.service, {
       onSuccess: (hit) => testAlertToast(t, t('traps.testToast', { service: svc(trap.service) }), hit),
-      onError: (e) => toast.error(errMsg(e)),
+      onError: (e) => toast.error(errorText(e)),
     })
   }
   const testBtn = (tr: Trap) => {
@@ -233,7 +232,7 @@ function ServicesSection({ data, hits, trapIps }: { data: HpOverview; hits: Hit[
       <div className="mt-3"><RowList boxed label={t('trapIp.scan.title')}>
         <ListRow title={t('trapIp.scan.title')} badges={<InfoTip topic={t('trapIp.scan.title')}>{t('trapIp.scan.bodyInfo')}</InfoTip>}
           meta={[t('trapIp.scan.body'), lastScan ? t('trapIp.scan.last', { when: fmtAgo(lastScan.ts), src: lastScan.src_name ?? lastScan.src_ip, trapIps: lastScan.trap_hostname || lastScan.trap_ip }) : t('trapIp.scan.never')]}
-          actions={<Button size="sm" disabled={!!scanReason} busy={scan.isPending} busyLabel={t('common:busy.testing')} title={scanReason} onClick={() => scan.mutate(undefined, { onSuccess: (hit) => testAlertToast(t, t('trapIp.scan.testToast'), hit), onError: (e) => toast.error(errMsg(e)) })}>
+          actions={<Button size="sm" disabled={!!scanReason} busy={scan.isPending} busyLabel={t('common:busy.testing')} title={scanReason} onClick={() => scan.mutate(undefined, { onSuccess: (hit) => testAlertToast(t, t('trapIp.scan.testToast'), hit), onError: (e) => toast.error(errorText(e)) })}>
             <FlaskConical />{t('trapIp.scan.test')}
           </Button>} />
       </RowList></div>
@@ -311,7 +310,7 @@ function TrapIpForm({ data, editing, onDone }: { data: TrapIPsResponse; editing:
     const b = { name: name.trim(), ip: ip.trim(), preset, vendor, services }
     const onError = (er: unknown) => {
       const f = er instanceof ApiError ? FIELD_OF[er.code] ?? 'form' : 'form'
-      setErrors({ [f]: errMsg(er) })
+      setErrors({ [f]: errorText(er) })
       focus(f)
     }
     if (cur) edit.mutate({ id: cur.id, ...b }, { onSuccess: (x) => { toast.success(t('trapIp.saved', { name: x.name })); onDone() }, onError })

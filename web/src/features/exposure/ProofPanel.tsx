@@ -14,6 +14,7 @@ import { InfoLine } from '@/components/common/InfoLine'
 import { boxIp, proven } from './node'
 import type { DnsProof, FileProof, TargetNode } from './types'
 import { checkPause, secondsToWait, useCooldown } from './useCooldown'
+import { errorText } from '@/lib/errorText'
 
 const link = 'link'
 
@@ -34,7 +35,7 @@ export function ProofPanel({ node }: { node: TargetNode }) {
     if (own) cool.start(checkPause.seconds)
     verify.mutate(node.id, {
       onSuccess: (r) => (r.verified ? toast.success(t('verify.okToast', { value: node.value })) : toast.message(t('verify.failToast'))),
-      onError: (e) => { const w = secondsToWait(e); if (w > 0) cool.start(w); toast.error(e instanceof Error ? e.message : String(e)) },
+      onError: (e) => { const w = secondsToWait(e); if (w > 0) cool.start(w); toast.error(errorText(e)) },
     })
   }
   const waiting = own && cool.left > 0

@@ -22,8 +22,7 @@ import { testAlertToast } from './testAlert'
 import { TOKEN_PRESETS, tokenPresetName, type TokenPreset } from './presets'
 import { TOKEN_TYPES, type OfferedTokenType, type Token } from './types'
 import ReadyMade, { Blocked, blockedTypes, fixFor } from './ReadyMade'
-
-const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e))
+import { errorText } from '@/lib/errorText'
 
 /** S-HP-2: bait tokens. The list holds the tokens that exist (ready-made or custom), each with what triggers it, how to plant it,
  * its test and its removal. "Add a bait token" opens the catalogue in a drawer: the ready-made decoys switch on and off in one
@@ -94,7 +93,7 @@ function TokenRow({ k, smbName, noSmb, onRemove }: { k: Token; smbName: string |
       meta={[<>{t('token.plantedAt', { where: k.plant_at })}<span aria-hidden>·</span>{k.last_triggered_at ? <span className="text-warn" title={fmtDateTime(k.last_triggered_at)}>{t('token.lastTriggered', { when: fmtAgo(k.last_triggered_at), count: k.triggers })}</span> : t('token.never')}</>]}
       actions={<>
         <Button size="sm" disabled={!operator || test.isPending} busy={test.isPending && test.variables === k.id} busyLabel={t('common:busy.testing')} title={operator ? undefined : t('common:needRole', { role: t('common:role.operator') })} aria-label={t('token.testLabel', { name: k.name })}
-          onClick={() => test.mutate(k.id, { onSuccess: (hit) => testAlertToast(t, t('token.testToast', { name: k.name }), hit), onError: (e) => toast.error(errMsg(e)) })}><FlaskConical />{t('token.test')}</Button>
+          onClick={() => test.mutate(k.id, { onSuccess: (hit) => testAlertToast(t, t('token.testToast', { name: k.name }), hit), onError: (e) => toast.error(errorText(e)) })}><FlaskConical />{t('token.test')}</Button>
         <DropdownMenu>
           <DropdownMenuTrigger asChild><Button size="icon" variant="ghost" aria-label={t('token.menuLabel', { name: k.name })} title={t('token.menuLabel', { name: k.name })}><MoreHorizontal /></Button></DropdownMenuTrigger>
           <DropdownMenuContent align="end">
@@ -171,7 +170,7 @@ function TokenForm({ items, onDone, onBack }: { items: Token[]; onDone: () => vo
     setError(null)
     add.mutate({ type, name: name.trim(), plant_at: plant.trim(), ...(type === 'file' ? { ext } : {}) }, {
       onSuccess: () => { toast.success(t('token.created')); onDone() },
-      onError: (er) => setError(errMsg(er)),
+      onError: (er) => setError(errorText(er)),
     })
   }
 

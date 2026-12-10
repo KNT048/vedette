@@ -16,11 +16,12 @@ import { fmtAgo, fmtDateTime, fmtRelative } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { ExpandToggle } from '@/components/common/ListParts'
 import { useCan } from '@/lib/session'
-import { errText, useApprove, usePlans, useReject, useRollback } from './api'
+import { useApprove, usePlans, useReject, useRollback } from './api'
 import { undoable } from './state'
 import { ChangeView, ItemTag, RiskChip, StatusTag } from './parts'
 import { useFrozen } from './frozen'
 import type { ActionRequest, RequestItem } from './types'
+import { errorText } from '@/lib/errorText'
 
 function RejectDialog({ a, onClose }: { a: ActionRequest; onClose: () => void }) {
   const { t } = useTranslation('response')
@@ -44,7 +45,7 @@ function RejectDialog({ a, onClose }: { a: ActionRequest; onClose: () => void })
         {error ? <Notice tone="danger" role="alert" className="mb-0" title={error} /> : null}
         <DialogFooter>
           <Button onClick={onClose}>{t('common:cancel')}</Button>
-          <Button variant="danger" busy={reject.isPending} busyLabel={t('common:busy.rejecting')} onClick={() => reject.mutate({ id: a.id, reason, remember }, { onSuccess: () => { toast.success(t('action.rejectedToast')); onClose() }, onError: (e) => setError(errText(e)) })}>{t('action.reject')}</Button>
+          <Button variant="danger" busy={reject.isPending} busyLabel={t('common:busy.rejecting')} onClick={() => reject.mutate({ id: a.id, reason, remember }, { onSuccess: () => { toast.success(t('action.rejectedToast')); onClose() }, onError: (e) => setError(errorText(e)) })}>{t('action.reject')}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -114,7 +115,7 @@ export function RequestCard({ a }: { a: ActionRequest }) {
   const twoStep = !!a.ai?.in_app_only
   const go = (items?: string[]) => approve.mutate({ id: a.id, items, code }, {
     onSuccess: (r) => { toast.success(r.status === 'pending' ? t('request.recorded', { n: r.approvals.length, of: r.requires_approvals }) : t('action.approved')); setCode('') },
-    onError: (e) => toast.error(errText(e)),
+    onError: (e) => toast.error(errorText(e)),
   })
   const link = 'link'
   // the facts a decision needs, on one quiet line: the device, the finding, how long the ask stays open (or when it was made)
@@ -213,7 +214,7 @@ export function RequestCard({ a }: { a: ActionRequest }) {
         <div className="flex flex-wrap items-center gap-3">
           {a.items.some(undoable) ? (
             <>
-              <Button disabled={!can || onDevice} busy={rollback.isPending} busyLabel={t('action.rollingBack')} title={onDevice ? t('leaving.undoOnDevice') : role} aria-describedby={onDevice ? `undo-${a.id}` : `undo-wait-${a.id}`} onClick={() => rollback.mutate(a.id, { onSuccess: () => toast.success(t('action.rolledBackToast')), onError: (e) => toast.error(errText(e)) })}>{t('action.rollback')}</Button>
+              <Button disabled={!can || onDevice} busy={rollback.isPending} busyLabel={t('action.rollingBack')} title={onDevice ? t('leaving.undoOnDevice') : role} aria-describedby={onDevice ? `undo-${a.id}` : `undo-wait-${a.id}`} onClick={() => rollback.mutate(a.id, { onSuccess: () => toast.success(t('action.rolledBackToast')), onError: (e) => toast.error(errorText(e)) })}>{t('action.rollback')}</Button>
               {/* what to undo and where: the device above, each change under Details */}
               {onDevice ? <p id={`undo-${a.id}`} className="text-meta text-warn">{t('leaving.undoOnDevice')}</p> : null}
               {/* The rollback runs on the device before it answers (up to 90 s for each change) */}

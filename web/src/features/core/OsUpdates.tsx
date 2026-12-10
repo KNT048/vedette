@@ -21,8 +21,9 @@ import { Switch } from '@/components/ui/switch'
 import { WindowFields } from '@/components/schedule/WindowFields'
 import { fmtDateTime, fmtMonthYear, fmtRelative, isNever } from '@/lib/format'
 import { useOsMutations, useOsRun, useOsState } from './api'
-import { Band, errMsg, useGate } from './parts'
+import { Band, useGate } from './parts'
 import type { MaintenanceWindow, OsPackage, OsRun, OsState } from './types'
+import { errorText } from '@/lib/errorText'
 
 /** End of support: already past, coming (within 12 months) or still far. Debian has an extra LTS phase. */
 function support(os: NonNullable<OsState['os']>, now = Date.now()): 'ok' | 'soon' | 'extended' | 'ended' {
@@ -45,7 +46,7 @@ function WindowForm({ s, disabled, title }: { s: OsState; disabled: boolean; tit
       {s.reboot_scheduled_at && !same ? <p className="max-w-2xl text-meta text-warn">{t('updates.os.window.rebootWarn', { time: fmtDateTime(s.reboot_scheduled_at) })}</p> : null}
       <div className="flex items-center gap-1"><p className="text-meta text-muted">{w.mode === 'always' ? t('updates.os.window.hintAnytime') : t('updates.os.window.hintWindow')}</p>{w.mode === 'always' ? null : <InfoTip topic={t('updates.os.windowLabel')}>{t('updates.os.window.windowInfo')}</InfoTip>}</div>
       {problem ? <p role="alert" className="text-meta text-danger">{problem}</p> : null}
-      <div><Button disabled={disabled || same || !!problem} busy={m.settings.isPending} busyLabel={t('common:busy.saving')} onClick={() => void m.settings.mutateAsync({ window: w }).then((r) => (s.reboot_scheduled_at && !r.reboot_scheduled_at ? toast.warning(t('updates.os.window.savedCancelled')) : toast.success(t('updates.os.window.saved')))).catch((e) => toast.error(errMsg(e, t)))}>{t('updates.os.window.save')}</Button></div>
+      <div><Button disabled={disabled || same || !!problem} busy={m.settings.isPending} busyLabel={t('common:busy.saving')} onClick={() => void m.settings.mutateAsync({ window: w }).then((r) => (s.reboot_scheduled_at && !r.reboot_scheduled_at ? toast.warning(t('updates.os.window.savedCancelled')) : toast.success(t('updates.os.window.saved')))).catch((e) => toast.error(errorText(e)))}>{t('updates.os.window.save')}</Button></div>
     </fieldset>
   )
 }
@@ -148,8 +149,9 @@ function Body({ s }: { s: CheckedOs }) {
   const [installAll, setInstallAll] = useState(false)
   const sup = support(s.os)
   const sec = s.pending.filter((p) => p.security).length
-  const act = async (fn: () => Promise<unknown>, ok: string) => { try { await fn(); toast.success(ok) } catch (e) { toast.error(errMsg(e, t)) } }
-  const install = (scope: 'security' | 'all') => void m.install.mutateAsync(scope).then(() => toast.success(t('updates.os.run.started'))).catch((e) => toast.error(errMsg(e, t)))
+  // `ok` null: a switch, which says it once the box shows it
+  const act = async (fn: () => Promise<unknown>, ok: string | null) => { try { await fn(); if (ok) toast.success(ok) } catch (e) { toast.error(errorText(e)) } }
+  const install = (scope: 'security' | 'all') => void m.install.mutateAsync(scope).then(() => toast.success(t('updates.os.run.started'))).catch((e) => toast.error(errorText(e)))
 
   const cols: ColumnDef<OsPackage>[] = [
     { id: 'name', header: t('updates.os.col.package'), accessorFn: (p) => p.name, cell: ({ row }) => <span className="font-mono text-meta">{row.original.name}</span> },
@@ -202,7 +204,7 @@ function Body({ s }: { s: CheckedOs }) {
             <span className="text-meta text-muted"><Label htmlFor="os-auto" className="text-meta font-normal text-muted">{t('updates.os.auto')}</Label></span>
             <span className="flex flex-wrap items-center gap-3">
               <Switch id="os-auto" checked={s.auto_security} disabled={admin.disabled} pending={m.settings.isPending} failed={m.settings.isError} title={admin.title}
-                onCheckedChange={(v) => void act(() => m.settings.mutateAsync({ auto_security: v }), v ? t('updates.os.autoOn') : t('updates.os.autoOff'))} />
+                saved={(v) => (v ? t('updates.os.autoOn') : t('updates.os.autoOff'))} onCheckedChange={(v) => void act(() => m.settings.mutateAsync({ auto_security: v }), null)} />
               <span className="max-w-xl text-meta text-muted">{s.auto_security ? t('updates.os.autoHintOn') : t('updates.os.autoHintOff')}</span>
               {s.auto_security ? <InfoTip topic={t('updates.os.auto')}>{t('updates.os.autoInfoOn')}</InfoTip> : null}
             </span>
@@ -275,7 +277,7 @@ function NoCheckYet() {
   return (
     <section id="os" aria-labelledby="os-band">
       <Band id="os-band" title={t('updates.os.title')} desc={t('updates.os.desc')} info={t('updates.os.info')}
-        actions={<Button onClick={() => void m.check.mutateAsync().then(() => toast.success(t('updates.os.checked'))).catch((e) => toast.error(errMsg(e, t)))} disabled={operator.disabled} busy={m.check.isPending} busyLabel={t('common:busy.checking')} title={operator.title}><RefreshCw />{t('updates.os.checkNow')}</Button>} />
+        actions={<Button onClick={() => void m.check.mutateAsync().then(() => toast.success(t('updates.os.checked'))).catch((e) => toast.error(errorText(e)))} disabled={operator.disabled} busy={m.check.isPending} busyLabel={t('common:busy.checking')} title={operator.title}><RefreshCw />{t('updates.os.checkNow')}</Button>} />
       <BusyNote busy={m.check.isPending} className="mb-3">{t('updates.os.checkWaiting')}</BusyNote>
       <p role="status" className="text-sm">{t('updates.os.noCheckYet')}</p>
     </section>

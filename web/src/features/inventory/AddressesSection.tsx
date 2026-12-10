@@ -12,9 +12,9 @@ import { Button } from '@/components/ui/button'
 import { fmtDateTime, fmtRelative } from '@/lib/format'
 import { useCan } from '@/lib/session'
 import { useSplitAddress } from './api'
-import { errMsg } from './kinds'
 import { addressText, splitBlock } from './mergeLogic'
 import type { DeviceAddress } from './types'
+import { errorText } from '@/lib/errorText'
 
 /** The id of the device page's Addresses section: the merge toast's Split link and a deep link open it. */
 export const ADDRESSES_SECTION = 'addresses'
@@ -91,7 +91,7 @@ function SplitDialog({ deviceId, name, address, all, onClose }: { deviceId: stri
     void split.mutateAsync(text).then((r) => {
       toast.success(t('addresses.splitDone', { address: text }), { action: { label: t('addresses.openNew'), onClick: () => void navigate(`/devices/${encodeURIComponent(r.id)}`) } })
       onClose()
-    }, (e: unknown) => setError(errMsg(e)))
+    }, (e: unknown) => setError(errorText(e)))
   }
   return (
     <Dialog open onOpenChange={(o) => { if (!o && !split.isPending) onClose() }}>

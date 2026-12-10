@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -14,8 +14,7 @@ import { useCan } from '@/lib/session'
 import { useAddToken, useDeleteToken, useEditTrapIp, useOverview, useToggleTrapIp, useTrapIps } from './api'
 import { LOGIN_SERVICES, LOGIN_TO_ADD, SMB_LOOKS, TOKEN_PRESETS, presetToken, tokenPresetName, type TokenPresetDef } from './presets'
 import { HP_SERVICES, TOKEN_TYPES, type HpOverview, type HpService, type OfferedTokenType, type Token, type TrapIP } from './types'
-
-const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e))
+import { errorText } from '@/lib/errorText'
 
 /** What closes a group's gap: switch on a Trap IP that has the service, add the service to a switched-on Trap IP of a fitting look,
  *  or, when either needs choices (no Trap IP yet), the Trap IPs tab with the Add dialog open on a look that has it. */
@@ -72,22 +71,25 @@ export default function ReadyMade({ items }: { items: Token[] }) {
     setPending(p.id)
     const plant = p.type === 'file' ? t('token.ready.filePlant') : t(`token.preset.${p.id}.plant`)
     add.mutate({ type: p.type, name: tokenPresetName(p), plant_at: plant, ...(p.type === 'file' ? { ext: p.ext ?? 'xlsx' } : {}) }, {
-      onSuccess: () => toast.success(t('token.ready.onToast', { name: label(p) })),
-      onError: (e) => toast.error(errMsg(e)),
+      onError: (e) => toast.error(errorText(e)), // the switch says it once the box shows it
       onSettled: () => setPending(null),
     })
   }
   // The switch turns a file off at once (a refusal toasts); anything else asks first, and that dialog shows a refusal and stays open.
-  function turnOff(p: TokenPresetDef, tok: Token, onError?: (e: Error) => void) {
+  // `fromDialog`: the confirmation says it as it closes (and the switch then says nothing); from the switch, the switch says it
+  function turnOff(p: TokenPresetDef, tok: Token, onError?: (e: Error) => void, fromDialog = false) {
     setPending(p.id)
+    if (fromDialog) offInDialog.current.add(p.id)
     del.mutate(tok.id, {
-      onSuccess: () => { setAsking(null); toast.success(t('token.ready.offToast', { name: label(p) })) },
+      onSuccess: () => { setAsking(null); if (fromDialog) toast.success(t('token.ready.offToast', { name: label(p) })) },
       onError,
       onSettled: () => setPending(null),
     })
   }
   // A file without hits comes back the same when switched on again. A link or an account comes back with a new value, so the copy
   // planted earlier would stop alerting: ask first, as for anything that has already fired.
+  const offInDialog = useRef(new Set<string>())
+  const announce = (p: TokenPresetDef, on: boolean) => (on ? t('token.ready.onToast', { name: label(p) }) : offInDialog.current.delete(p.id) ? null : t('token.ready.offToast', { name: label(p) }))
   const askFirst = (tok: Token) => tok.triggers > 0 || tok.type !== 'file'
 
   return (
@@ -112,8 +114,8 @@ export default function ReadyMade({ items }: { items: Token[] }) {
                       tok ? onLine(t, tok, ov?.smb_name ?? null) : offLine(t, p),
                       tok ? (tok.last_triggered_at ? t('token.lastTriggered', { when: fmtRelative(tok.last_triggered_at), count: tok.triggers }) : t('token.never')) : null,
                     ]}
-                    actions={<Switch checked={!!tok} disabled={!admin} pending={pending !== null} failed={add.isError || del.isError} title={needAdmin} aria-label={label(p)}
-                      onCheckedChange={(v) => { if (v) turnOn(p); else if (tok) { if (askFirst(tok)) setAsking({ p, tok }); else turnOff(p, tok, (e) => toast.error(errMsg(e))) } }} />}>
+                    actions={<Switch checked={!!tok} disabled={!admin} pending={pending !== null} failed={add.isError || del.isError} title={needAdmin} aria-label={label(p)} saved={(v) => announce(p, v)}
+                      onCheckedChange={(v) => { if (v) turnOn(p); else if (tok) { if (askFirst(tok)) setAsking({ p, tok }); else turnOff(p, tok, (e) => toast.error(errorText(e))) } }} />}>
                     {tok && tok.type === 'url' ? <CodeBlock code={tok.value} label={t('token.ready.pasteIn', { where: tok.plant_at })} wrapOnPhone /> : null}
                     {tok && tok.type === 'credential' && operator ? <CodeBlock code={`user: ${tok.value}\npassword: ${tok.password ?? ''}`} label={t('token.ready.putIn', { where: tok.plant_at })} /> : null}
                   </ListRow>
@@ -132,7 +134,7 @@ export default function ReadyMade({ items }: { items: Token[] }) {
             </div>
             <DialogFooter error={del}>
               <Button type="button" onClick={() => setAsking(null)}>{t('common:cancel')}</Button>
-              <Button type="button" variant="danger" busy={del.isPending} busyLabel={t('common:busy.turningOff')} onClick={() => turnOff(asking.p, asking.tok)}>{t('token.ready.confirm.turnOff')}</Button>
+              <Button type="button" variant="danger" busy={del.isPending} busyLabel={t('common:busy.turningOff')} onClick={() => turnOff(asking.p, asking.tok, undefined, true)}>{t('token.ready.confirm.turnOff')}</Button>
             </DialogFooter>
           </DialogContent>
         ) : null}
@@ -163,11 +165,11 @@ export function Blocked({ type, fix, admin }: { type: OfferedTokenType; fix: Fix
   const done = (name: string) => toast.success(t('token.ready.fix.done', { name }))
   function run() {
     if (fix.kind === 'enable') {
-      toggle.mutate({ id: fix.trap.id, enabled: true }, { onSuccess: () => done(fix.trap.name), onError: (e) => toast.error(errMsg(e)) })
+      toggle.mutate({ id: fix.trap.id, enabled: true }, { onSuccess: () => done(fix.trap.name), onError: (e) => toast.error(errorText(e)) })
     } else if (fix.kind === 'add') {
       const d = fix.trap
       edit.mutate({ id: d.id, name: d.name, ip: d.ip, preset: d.preset, vendor: d.vendor, services: HP_SERVICES.filter((s) => s === fix.service || d.services.includes(s)) },
-        { onSuccess: () => done(d.name), onError: (e) => toast.error(errMsg(e)) })
+        { onSuccess: () => done(d.name), onError: (e) => toast.error(errorText(e)) })
     }
   }
   const action = !admin ? null

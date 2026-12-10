@@ -6,9 +6,9 @@ import { fmtRelative } from '@/lib/format'
 import { kindLabel } from '@/lib/deviceTypes'
 import { useCan } from '@/lib/session'
 import { useDeviceAction } from './api'
-import { errMsg } from './kinds'
 import type { DetectedField, DeviceDetail } from './types'
 import { osMoved, type IdentityOutcome } from './identityOutcome'
+import { errorText } from '@/lib/errorText'
 
 /** A trusted source (agent, SNMP, the device's own statement) reads another value than the one a person entered (INV-47). The
  *  entered value still wins; this small notice, shown next to the field it concerns, lets the person use the detected value or
@@ -28,7 +28,7 @@ export function DetectedNotice({ d, field, out }: { d: DeviceDetail; field: Dete
     mutationFn: () => out
       ? out.run({ field, lead: used, write: () => act.useDetected.mutateAsync(input), rematch: field === 'hostname' ? false : field === 'kind' ? osMoved(d) : true })
       : act.useDetected.mutateAsync(input).then(() => { toast.success(used) }),
-    onError: (e) => toast.error(errMsg(e)),
+    onError: (e) => toast.error(errorText(e)),
   })
   if (!diff) return null
   const source = diff.basis === 'stated' ? t('detectedNotice.source.stated') : t(`detectedNotice.source.${diff.source}`, { defaultValue: diff.source })
@@ -42,7 +42,7 @@ export function DetectedNotice({ d, field, out }: { d: DeviceDetail; field: Dete
         <Button size="sm" disabled={!can || busy} busy={use.isPending} busyLabel={t('common:busy.saving')} title={needRole}
           onClick={() => use.mutate()}>{t('detectedNotice.use')}</Button>
         <Button size="sm" variant="ghost" disabled={!can || busy} busy={act.keepEntered.isPending} busyLabel={t('common:busy.saving')} title={needRole}
-          onClick={() => act.keepEntered.mutate(input, { onSuccess: () => toast.success(t('detectedNotice.kept')), onError: (e) => toast.error(errMsg(e)) })}>{t('detectedNotice.keep')}</Button>
+          onClick={() => act.keepEntered.mutate(input, { onSuccess: () => toast.success(t('detectedNotice.kept')), onError: (e) => toast.error(errorText(e)) })}>{t('detectedNotice.keep')}</Button>
       </span>
     </div>
   )

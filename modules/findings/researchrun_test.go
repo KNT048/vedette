@@ -1021,3 +1021,161 @@ func TestResearch_APersonsCheckCutKeepsTheDueLinesItLeaves(t *testing.T) {
 		}
 	})
 }
+
+// A record re-read keeps the cover of a person's rejection for every version a device has on the line, not only those of the check
+// that re-read it: x, covered by the rejection only for nas-02's older build, moves with the rejection when a person's check of nas-01
+// alone re-reads the record, so neither device's finding opens on an answer the person rejected.
+func TestResearch_ARecordReReadKeepsTheCoverForVersionsOutsideTheCheck(t *testing.T) {
+	t.Parallel()
+	e, _ := lineWorld(t)
+	ctx := t.Context()
+	runCheck(t, e)
+	if aiReadFindings(t, e, "nas-01") != 1 {
+		t.Fatal("no finding from the reading")
+	}
+	// a second NAS on an older build of the same line
+	nas2 := e.inv.match["nas-01"]
+	nas2.ID, nas2.Name = "nas-02", "nas-02"
+	nas2.Software = slices.Clone(nas2.Software)
+	nas2.Software[0].ID, nas2.Software[0].Version = "s-nas2", "7.2.1-69057-3"
+	e.inv.match["nas-02"] = nas2
+	v := e.inv.assets["nas-01"]
+	v.ID, v.Name, v.Hostname, v.IP = "nas-02", "nas-02", ptr("nas-02"), "192.0.2.99"
+	e.inv.assets["nas-02"] = v
+	if _, err := e.svc.Reconcile(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if aiReadFindings(t, e, "nas-02") != 1 {
+		t.Fatal("no finding on nas-02 from the reading")
+	}
+	sts, err := statementsOf(ctx, e.db.Reader(), []string{"CVE-2026-82002"})
+	if err != nil || len(sts) != 1 {
+		t.Fatalf("%d readings, %v", len(sts), err)
+	}
+	r := sts[0]
+	if err := e.svc.RejectProposal(ctx, r.Key, "ana@example.com"); err != nil {
+		t.Fatal(err)
+	}
+	// x: affected up to -4 (says affected for -3, nothing for -5); n: the line affected (both versions); both from r's record and page
+	x := r
+	x.Key = hashHex("covered-x")
+	x.AskedAt = r.AskedAt.Add(time.Second)
+	x.RejectedBy, x.RejectedAt = "", time.Time{}
+	x.Status, x.FixedIn, x.Last = StatementAffected, "", "7.2.1-69057-4"
+	x.Quote = "DSM 7.2.1 up to 7.2.1-69057-4 is affected."
+	n := r
+	n.Key = hashHex("covered-n3")
+	n.AskedAt = r.AskedAt.Add(2 * time.Second)
+	n.RejectedBy, n.RejectedAt = "", time.Time{}
+	n.Status, n.FixedIn = StatementAffected, ""
+	for _, st := range []LineStatement{x, n} {
+		if err := e.db.Write(ctx, func(tx *sql.Tx) error {
+			if err := storeStatement(ctx, tx, st); err != nil {
+				return err
+			}
+			if st.Research != nil {
+				return storeResearch(ctx, tx, st.Key, *st.Research)
+			}
+			return nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if c := e.count(`SELECT count(*) FROM fnd_line_statement WHERE cve = 'CVE-2026-82002'`); c != 3 {
+		t.Fatalf("%d readings stored, want 3", c)
+	}
+	matchAll := func() {
+		for _, d := range []string{"nas-01", "nas-02"} {
+			e.svc.stamps.drop(d)
+			if _, err := e.svc.OnMatchChanged(ctx, d); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	matchAll()
+	if a, b := aiReadFindings(t, e, "nas-01"), aiReadFindings(t, e, "nas-02"); a+b != 0 {
+		t.Fatalf("%d/%d findings from readings the rejection covers", a, b)
+	}
+	for i := range e.feeds.vulns {
+		if e.feeds.vulns[i].CVE == "CVE-2026-82002" {
+			e.feeds.vulns[i].Stamp = "changed"
+		}
+	}
+	for range 2 {
+		if _, err := e.svc.Reconcile(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// a person's check of nas-01 alone (as StartPossibleCheck takes it)
+	items, err := e.svc.possibleItems(ctx, "nas-01")
+	if err != nil {
+		t.Fatal(err)
+	}
+	units := e.svc.unitsToCheck(ctx, items)
+	e.svc.check.run = &CheckRun{Running: true}
+	e.svc.runPossibleCheck(ctx, units, "ana@example.com")
+	hashOf := func(k string) string {
+		var h string
+		if err := e.db.Reader().QueryRowContext(ctx, `SELECT record_hash FROM fnd_line_statement WHERE statement_key = ?`, k).Scan(&h); err != nil {
+			t.Fatal(err)
+		}
+		if h == recordHash("changed") {
+			return "new"
+		}
+		return "old"
+	}
+	matchAll()
+	a, b := aiReadFindings(t, e, "nas-01"), aiReadFindings(t, e, "nas-02")
+	t.Logf("record of r %s, x %s, n %s; after a forced match: nas-01 %d, nas-02 %d ai_read findings", hashOf(r.Key), hashOf(x.Key), hashOf(n.Key), a, b)
+	if a+b != 0 {
+		t.Errorf("a record re-read lifted the person's rejection for a version outside the check: nas-01 %d, nas-02 %d", a, b)
+	}
+	if hashOf(x.Key) != "new" {
+		t.Error("the reading the rejection covers for nas-02's version stayed on the old record")
+	}
+}
+
+// A finding's due line whose pages could not be read (unread) waits a day before the worker takes it again, like a possible CVE's
+// line: no page is fetched every settle time, and the line stays due all the while.
+func TestResearchWorker_AnUnreadDueLineWaitsADay(t *testing.T) {
+	t.Parallel()
+	e, _ := lineWorld(t)
+	runCheck(t, e)
+	if aiReadFindings(t, e, "nas-01") != 1 {
+		t.Fatal("no finding from the reading")
+	}
+	e.advance(statementRecheck + 24*time.Hour)
+	if !possibleItemDue(t, e) {
+		t.Fatal("a reading older than statementRecheck is not noted due")
+	}
+	const cve = "CVE-2026-82002"
+	e.svc.check.mu.Lock()
+	var key string
+	for k, u := range e.svc.check.due {
+		if u.cve == cve {
+			key = k
+		}
+	}
+	e.svc.check.mu.Unlock()
+	if key == "" || !slices.ContainsFunc(e.svc.dueUnits(t.Context()), func(u checkUnit) bool { return u.key == key }) {
+		t.Fatal("the worker does not take the finding's due line")
+	}
+	e.svc.markUnread([]string{key}, true, e.svc.now()) // its pages could not be read
+	taken := func() bool {
+		return slices.ContainsFunc(e.svc.dueUnits(t.Context()), func(u checkUnit) bool { return u.key == key })
+	}
+	noted := func() bool {
+		e.svc.check.mu.Lock()
+		defer e.svc.check.mu.Unlock()
+		_, ok := e.svc.check.due[key]
+		return ok
+	}
+	e.advance(researchSettle + time.Minute)
+	if taken() || !noted() {
+		t.Errorf("after the settle time: taken %v, still due %v; want it left for a day, still due", taken(), noted())
+	}
+	e.advance(24 * time.Hour)
+	if !taken() || !noted() {
+		t.Errorf("a day on: taken %v, still due %v; want it taken, still due", taken(), noted())
+	}
+}

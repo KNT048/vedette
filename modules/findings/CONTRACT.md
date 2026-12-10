@@ -821,7 +821,7 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   and its devices matched again when it stored a check or a reading: a look that found every reading still standing (the same page,
   or a new record that still holds the quote) matches no device. A finding's line a match noted due (`noteReadingDue`) leaves that note only once a check read it: a pass
   that leaves it (waiting, past `possibleAutoMax`, stopped before it, a person's check cut or dropped) or could not read it keeps it due
-  with no match (`TestResearchWorker_ALookThatChangesNothingMatchesNoDevice`, `TestResearchWorker_AFindingsDueLineStaysDueAfterAFailedRead`,
+  with no match, and one whose pages could not be read waits a day like a possible CVE's (`TestResearchWorker_AnUnreadDueLineWaitsADay`; `TestResearchWorker_ALookThatChangesNothingMatchesNoDevice`, `TestResearchWorker_AFindingsDueLineStaysDueAfterAFailedRead`,
   `TestResearchWorker_AStoppedPassKeepsTheDueLinesItNeverReached`, `TestResearch_APersonsCheckCutKeepsTheDueLinesItLeaves`). Its queue is the database's state, read again after each pass, so a restart loses nothing.
   A match (`OnMatchChanged`, the hourly pass through `AutoRead`) wakes it, so a new possible CVE or a changed record is researched at
   once; a person's check goes in front of the queue (`push`), never queued twice for one key nor while that key is
@@ -841,8 +841,10 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   transaction (`TestReview_ExploitedIsReadInsideTheConfirmation`). A reading
   survives a re-read of the CVE record (a new stamp) while its quote is still in the new record text or on its cited page as the box
   fetches it then: only its record identity moves on (`rehashStatement`), no tokens, and the readings of the same line, record and page that a person
-  rejected or that a rejection covers (`coveredBy`) move with it, so every cover holds (any other reading stays on the record its quote
-  was checked against: `TestResearch_ARecordReReadKeepsAPersonsRejection`, `TestResearch_ARecordReReadKeepsTheRejectionForEveryReadingItCovers`;
+  rejected or that a rejection covers (`coveredBy`) for any version a device has on the line (the check's, and every question's and
+  finding's of the CVE on it: `lineVersions`) move with it, so every cover holds (any other reading stays on the record its quote was
+  checked against: `TestResearch_ARecordReReadKeepsAPersonsRejection`, `TestResearch_ARecordReReadKeepsTheRejectionForEveryReadingItCovers`,
+  `TestResearch_ARecordReReadKeepsTheCoverForVersionsOutsideTheCheck`;
   `TestResearch_SurvivesARecordReReadOnlyWithItsQuote`,
   `TestLineReading_ReadAgainWhenTheRecordOrThePageChanges`); a page only the AI's tools read is fetched by the box after 30 days and the
   line researched again when the quote is no longer on it. **Review AI answers** (`GET /findings/review`, viewer): the AI's "not

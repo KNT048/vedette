@@ -523,6 +523,36 @@ func stillQuoted(st *LineStatement, pages []FetchedPage, record string, fetch fu
 	return st.Quote != "" && (quoteFound(st.Quote, text) || normQuoteIn(st.Quote, text))
 }
 
+// lineVersions is every version a device has on the release line (product, line) of cve, as the stored rows name it: the check
+// identity of each question of the CVE on the line, and the version of each finding of the CVE, in any state (a finding a rejection
+// closed opens again if the cover goes), whose version falls on the line (its build is not stored: read without one).
+func lineVersions(ctx context.Context, tx *sql.Tx, cve, product, line string) ([]CheckID, error) {
+	rows, err := tx.QueryContext(ctx, `SELECT 1, json_extract(detail, '$.check.version'), ifnull(json_extract(detail, '$.check.build'), '') FROM fnd_question
+		WHERE cve = ?1 AND json_extract(detail, '$.check.product') = ?2 AND json_extract(detail, '$.check.line') = ?3
+		AND json_extract(detail, '$.check.version') IS NOT NULL
+		UNION SELECT 0, matched_version, '' FROM fnd_finding WHERE cve = ?1 AND matched_version IS NOT NULL`, cve, product, line)
+	if err != nil {
+		return nil, fmt.Errorf("findings: reading the versions of a line: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	var out []CheckID
+	for rows.Next() {
+		var asked bool
+		var version, build string
+		if err := rows.Scan(&asked, &version, &build); err != nil {
+			return nil, fmt.Errorf("findings: reading the versions of a line: %w", err)
+		}
+		if !asked && releaseLine(product, version, "") != line {
+			continue
+		}
+		id := CheckID{Product: product, Line: line, Version: version, Build: build}
+		if !slices.Contains(out, id) {
+			out = append(out, id)
+		}
+	}
+	return out, rows.Err()
+}
+
 // normQuoteIn is the research's tolerant quote check (markup, typographic quotes, Markdown marks and letter case folded).
 func normQuoteIn(quote, text string) bool {
 	q := normQuote(quote)
@@ -534,9 +564,10 @@ var quoteFold = strings.NewReplacer("‘", "'", "’", "'", "“", `"`, "”", `
 func normQuote(s string) string { return foldSpace(quoteFold.Replace(s)) }
 
 // rehashStatement moves a reading that survived a re-read of the record (key, kept for the versions ids) to the record's new identity.
-// The readings of the same line and page on the old record that a person rejected, or that a rejection covers for one of those versions
-// (coveredBy), move with it, so every cover between them holds: a re-read that changes nothing the reading says never lifts a person's
-// "no". Any other reading stays on the record its quote was checked against.
+// The readings of the same line and page on the old record that a person rejected, or that a rejection covers for a version of the
+// line (coveredBy: ids, and every version a device has on the line, lineVersions), move with it, so every cover between them holds: a
+// re-read that changes nothing the reading says never lifts a person's "no", for any device. Any other reading stays on the record its
+// quote was checked against.
 func rehashStatement(ctx context.Context, tx *sql.Tx, key, record string, ids []CheckID, now time.Time) error {
 	var cve string
 	switch err := tx.QueryRowContext(ctx, `SELECT cve FROM fnd_line_statement WHERE statement_key = ?`, key).Scan(&cve); {
@@ -554,6 +585,11 @@ func rehashStatement(ctx context.Context, tx *sql.Tx, key, record string, ids []
 		return nil
 	}
 	kept := sts[k]
+	more, err := lineVersions(ctx, tx, cve, kept.Product, kept.Line)
+	if err != nil {
+		return err
+	}
+	ids = append(slices.Clone(ids), more...)
 	says := make([][]string, len(ids))
 	for i, id := range ids {
 		says[i] = lineSays(sts, cve, id)

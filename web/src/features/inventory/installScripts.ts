@@ -15,6 +15,10 @@ export const OSQUERY_VERSION = '5.24.1'
 /** The host part of server_url while the box knows no address other machines can reach (agent-intake PRE-3): the box serves no script
  *  then (404 no_box_address) and the GUI shows how to give it one instead of a command that cannot work. */
 export const NO_BOX_ADDRESS = '<VEDETTE_BOX_IP>'
+/** The token's place in a command shown again after the token's one showing (the box keeps only its last 4 characters). A plain word,
+ *  so a command copied as it is still parses in sh and PowerShell (`<TOKEN>` is a redirect in sh), and the install scripts answer it by
+ *  name: replace PASTE_YOUR_TOKEN_HERE with the token you saved. */
+export const TOKEN_PLACEHOLDER = 'PASTE_YOUR_TOKEN_HERE'
 
 import BASH from './scripts/osquery.sh?raw'
 import PWSH from './scripts/osquery.ps1?raw'

@@ -195,6 +195,6 @@ describe('Device page: an agent token made for the device', () => {
     const setup = await screen.findByRole('dialog', { name: 'Agent setup of SRV-AD' }, T)
     expect(within(setup).getByTestId('agent-setup-token')).toHaveTextContent(`••••${secret.slice(-4)}`)
     expect(within(setup).queryByText(secret)).toBeNull() // the secret was shown once
-    expect(await within(setup).findByText(/--token <TOKEN>/, undefined, T)).toBeInTheDocument()
+    await waitFor(() => expect(setup.textContent).toContain('--token PASTE_YOUR_TOKEN_HERE'), T)
   })
 })

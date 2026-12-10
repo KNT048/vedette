@@ -17,7 +17,7 @@ func Dir() string {
 		panic("reporoot: " + err.Error())
 	}
 	for {
-		if raw, err := os.ReadFile(filepath.Join(dir, "go.mod")); err == nil && modulePattern.Match(raw) {
+		if raw, err := os.ReadFile(filepath.Join(dir, "go.mod")); err == nil && modulePattern.Match(raw) { //nolint:gosec // reads go.mod of a parent of the working directory
 			return dir
 		}
 		parent := filepath.Dir(dir)

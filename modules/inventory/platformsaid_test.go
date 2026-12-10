@@ -13,9 +13,9 @@ import (
 )
 
 // INV-60: a person's answer about the system a software line runs on is a correction of the line, never of the device's OS. Findings
-// reads it on the line (MatchSoftware.Platform) with the ports a scan read the line on (Ports). It holds when the version moves; it
-// lapses, with a history row, when the evidence it was given against moves: the same product on another port (a container), or
-// another source reading the line.
+// reads it on the line (MatchSoftware.Platform) with the ports a scan read the line on (Ports). It holds when the version moves; it is
+// set aside, with one history row, when the evidence it was given against moves (the same product on another port, a container), and
+// holds again when that evidence is back.
 func TestPlatformSaid_ALineCorrectionThatLapsesWithItsEvidence(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
@@ -43,8 +43,8 @@ func TestPlatformSaid_ALineCorrectionThatLapsesWithItsEvidence(t *testing.T) {
 		if err != nil || !ok {
 			t.Fatalf("MatchInput: %v %v", ok, err)
 		}
-		if d.OS != "JUNOS 15.1R7.9" || d.ManualOS != "" {
-			t.Fatalf("the device's OS is %q (person's %q): an answer about a line never changes it", d.OS, d.ManualOS)
+		if d.ManualOS == "" && d.OS != "JUNOS 15.1R7.9" {
+			t.Fatalf("the device's OS is %q: an answer about a line never changes it", d.OS)
 		}
 		for _, s := range d.Software {
 			if s.Product == "OpenSSH" {
@@ -95,17 +95,54 @@ func TestPlatformSaid_ALineCorrectionThatLapsesWithItsEvidence(t *testing.T) {
 	if p := line().Platform; p == nil || len(p.Not) != 2 {
 		t.Fatalf("after a version change the answer reads %+v", p)
 	}
+	scan("7.0") // a scan that read the product but not its port: transitional, the answer holds
+	if p := line().Platform; p == nil {
+		t.Fatal("a scan that missed the port set the answer aside")
+	}
+	scan("7.0", 22)
 	e.ev.reset()
 	scan("7.0", 22, 2222) // the same product on another port (a container may forward it): asked again
 	if p := line(); p.Platform != nil || !slices.Equal(p.Ports, []int{22, 2222}) {
 		t.Fatalf("after a second port: platform %+v, ports %v", p.Platform, p.Ports)
 	}
 	if n := len(e.ev.named(inventory.EventSoftwareChanged)); n == 0 {
-		t.Fatal("the lapse did not tell findings")
+		t.Fatal("setting the answer aside did not tell findings")
 	}
-	if n := e.count(`SELECT count(*) FROM inv_software_event WHERE software_id = ? AND kind = 'platform_lapsed' AND to_version = 'nmap, ports 22,2222'`, sw.ID); n != 1 {
-		t.Fatalf("%d lapse history rows naming the new ports", n)
+	scan("7.0", 22, 2222)
+	if n := e.count(`SELECT count(*) FROM inv_software_event WHERE software_id = ? AND kind = 'platform_set_aside' AND to_version = 'nmap, ports 22,2222; device OS junos'`, sw.ID); n != 1 {
+		t.Fatalf("%d history rows setting the answer aside, want one naming the new ports", n)
 	}
+	scan("7.0", 22) // the container is gone: the answer holds again, said once
+	if p := line().Platform; p == nil || len(p.Not) != 2 {
+		t.Fatalf("after the second port went: %+v", p)
+	}
+	if n := e.count(`SELECT count(*) FROM inv_software_event WHERE software_id = ? AND kind = 'platform_holds'`, sw.ID); n != 1 {
+		t.Fatalf("%d history rows saying the answer holds again", n)
+	}
+	// a scan that misses the line altogether, then reads it again: the line comes back with the answer
+	e.tick(time.Minute)
+	e.ok(e.svc.ReplaceSoftware(e.ctx(), hint, observe.Nmap, nil, nil))
+	e.ok(e.svc.ReplaceServices(e.ctx(), hint, observe.Nmap, observe.ServiceScope{}, nil))
+	scan("7.0", 22)
+	if p := line(); p.ID != sw.ID || p.Platform == nil {
+		t.Fatalf("after a missed scan: line %s (was %s), platform %+v", p.ID, sw.ID, p.Platform)
+	}
+	// the device's own OS: a person sets it to Alpine, which the answer said the line is not: set aside
+	alpine := "Alpine Linux 3.21"
+	e.ok(e.svc.PatchDevice(e.ctx(), "op@acme.example", id, inventory.Patch{OS: &alpine}))
+	if p := line().Platform; p != nil {
+		t.Fatalf("after the device's OS became Alpine the answer reads %+v", p)
+	}
+	scan("7.0") // a scan that misses the port excuses the port only, never the device's OS
+	if p := line().Platform; p != nil {
+		t.Fatalf("a scan without the port brought back an answer the device's OS contradicts: %+v", p)
+	}
+	if n := e.count(`SELECT count(*) FROM inv_software_event WHERE software_id = ? AND kind = 'platform_set_aside' AND to_version LIKE '%device OS alpine%'`, sw.ID); n != 1 {
+		t.Fatalf("%d history rows setting the answer aside for the device's OS", n)
+	}
+	none := ""
+	e.ok(e.svc.PatchDevice(e.ctx(), "op@acme.example", id, inventory.Patch{OS: &none}))
+	scan("7.0", 22, 2222)
 	edit(inventory.PlatformEdit{Is: "Alpine Linux 3.23"}) // a system replaces "not" answers
 	if p := line().Platform; p == nil || p.Is != "Alpine Linux 3.23" || len(p.Not) != 0 {
 		t.Fatalf("a system the line runs on reads %+v", p)
@@ -119,8 +156,8 @@ func TestPlatformSaid_ALineCorrectionThatLapsesWithItsEvidence(t *testing.T) {
 	}
 }
 
-// An agent's line: the answer is given against the system the agent's OS names. A new release of that system keeps it; another system
-// (the machine was reinstalled) lapses it.
+// An agent's line: the answer is given against the system the device's OS names. A new release of that system keeps it; another system
+// (the machine was reinstalled) sets it aside.
 func TestPlatformSaid_AnAgentLineLapsesWhenTheAgentNamesAnotherSystem(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
@@ -159,8 +196,8 @@ func TestPlatformSaid_AnAgentLineLapsesWhenTheAgentNamesAnotherSystem(t *testing
 	if p := platform(); p != nil {
 		t.Fatalf("another system reported by the agent kept the answer %+v", p)
 	}
-	if n := e.count(`SELECT count(*) FROM inv_software_event WHERE asset_id = ? AND kind = 'platform_lapsed'`, id); n != 1 {
-		t.Fatalf("%d lapse history rows, want 1", n)
+	if n := e.count(`SELECT count(*) FROM inv_software_event WHERE asset_id = ? AND kind = 'platform_set_aside' AND to_version = 'agent; device OS alpine'`, id); n != 1 {
+		t.Fatalf("%d history rows setting the answer aside, want 1", n)
 	}
 }
 

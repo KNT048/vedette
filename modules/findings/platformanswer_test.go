@@ -193,3 +193,130 @@ func TestPlatformAnswers_AskedAgainWhenTheScopeGrows(t *testing.T) {
 		t.Fatalf("another system %+v", other)
 	}
 }
+
+// A person's "Another system" never settles a CVE on a device whose own OS (a person's OS, its agent's report, its SNMP answer) states a
+// system the CVE affects: the answer is set aside, the CVE is decided or asked as without it, and the note says why.
+func TestPlatformAnswers_TheDevicesOwnOSOverridesAnotherSystem(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name string
+		a    Asset
+	}{
+		{"a person's OS", Asset{ID: "a", Name: "host", ManualOS: "Alpine Linux 3.21"}},
+		{"the agent's OS", Asset{ID: "a", Name: "host", AgentOS: "Alpine Linux v3.21"}},
+		{"the SNMP answer", Asset{ID: "a", Name: "host", SNMPOS: "Alpine Linux 3.21"}},
+	} {
+		row := sshRow("9.6p1", "", "nmap")
+		a := tc.a
+		a.Software = []Software{row}
+		before := MatchAsset(a, []Vuln{sshhole()}, map[string]bool{"CVE-2026-123158": true}, t0)
+		row.Platform = PlatformSaid{Not: []string{"alpine"}, By: "op@acme.example"}
+		a.Software = []Software{row}
+		after := MatchAsset(a, []Vuln{sshhole()}, map[string]bool{"CVE-2026-123158": true}, t0)
+		if len(after.New)+len(after.Existing) != len(before.New)+len(before.Existing) || len(after.Unchecked) != len(before.Unchecked) || len(after.Unchecked)+len(after.New)+len(after.Existing) == 0 {
+			t.Errorf("%s: before %+v, after %+v: the answer must change nothing", tc.name, before, after)
+			continue
+		}
+		notes := ""
+		for _, m := range slices.Concat(after.Asked, after.New, after.Existing) {
+			notes += m.Evidence.Summary
+		}
+		if !strings.Contains(notes, "op@acme.example said this software runs on another system than Alpine Linux, but the device now states Alpine Linux") {
+			t.Errorf("%s: the note does not say the answer was set aside: %q", tc.name, notes)
+		}
+	}
+	// NVD's rows pinned to Linux, an agent that reports Ubuntu: a "not linux" on the line changes nothing either
+	row := Software{ID: "c", Display: "Acme Agent", Vendor: "Acme", Product: "Agent", Version: "5.1", Source: "agent", KevKeys: []string{"acme|agent"},
+		CPE: "cpe:2.3:a:acme:agent:5.1:*:*:*:*:*:*:*"}
+	v := Vuln{CVE: "CVE-2099-0200", Vendor: "Acme", Product: "Agent", Affected: []Affected{
+		{CPE: "cpe:2.3:a:acme:agent:*:*:*:*:*:linux:*:*", Range: VersionRange{EndExcl: "6.0"}}}}
+	row.Platform = PlatformSaid{Not: []string{"linux"}}
+	if res := MatchAsset(Asset{ID: "a", Name: "srv", AgentOS: "Ubuntu 24.04.3 LTS", Software: []Software{row}}, []Vuln{v}, nil, t0); len(res.New) != 1 {
+		t.Errorf("the agent reports Ubuntu, a 'not linux' answer hid the finding: %+v", res)
+	}
+	// a scanned line on a device whose person's OS is Linux: the answer is set aside and the question asked again, saying why
+	row.Source, row.Platform = "nmap", PlatformSaid{Not: []string{"linux"}, By: "op@acme.example"}
+	res := MatchAsset(Asset{ID: "a", Name: "srv", ManualOS: "Ubuntu 24.04", Software: []Software{row}}, []Vuln{v}, nil, t0)
+	if len(res.Unchecked) != 1 || len(res.Unchecked[0].answers) == 0 {
+		t.Fatalf("result %+v", res)
+	}
+	if as := res.Unchecked[0].answers; !strings.HasPrefix(as[len(as)-1].Says, "Asked again: op@acme.example said") {
+		t.Errorf("another system %+v", as[len(as)-1])
+	}
+}
+
+// The scope keeps rows whose range Vedette cannot compare with the version (only a row that leaves the version out narrows it), and
+// "every system" reads the same rows: Windows and macOS rows that end below the version do not make Linux's CVE every system's.
+func TestPlatformAnswers_ScopeAndEverySystemReadTheRowsThatHoldTheVersion(t *testing.T) {
+	t.Parallel()
+	row := Software{ID: "c", Display: "Acme Agent", Vendor: "Acme", Product: "Agent", Version: "5.1", Source: "nmap", KevKeys: []string{"acme|agent"},
+		CPE: "cpe:2.3:a:acme:agent:5.1:*:*:*:*:*:*:*"}
+	a := Asset{ID: "a", Name: "srv", Software: []Software{row}}
+	for _, end := range []string{"2024-r3", "abc", "1.0-beta"} {
+		v := Vuln{CVE: "CVE-2099-0400", Vendor: "Acme", Product: "Agent", Affected: []Affected{
+			{CPE: "cpe:2.3:a:acme:agent:*:*:*:*:*:linux:*:*", Range: VersionRange{EndExcl: "6.0"}},
+			{CPE: "cpe:2.3:a:acme:agent:*:*:*:*:*:windows:*:*", Range: VersionRange{EndExcl: end}},
+		}}
+		scope, _ := nvdPlatformScope(swInfoOn(row, a), v, keyIDs(v))
+		t2, _ := evalAffected(stripPins(rowCPE(t, v.Affected[1].CPE)), v.Affected[1].Range, "5.1", CPE{}, false)
+		if want := []string{"linux"}; t2 == Unknown {
+			want = []string{"linux", "windows"}
+			if !slices.Equal(scope, want) {
+				t.Errorf("end %q: scope %v, want %v (a row that does not compare narrows nothing)", end, scope, want)
+			}
+		}
+	}
+	v := Vuln{CVE: "CVE-2099-0300", Vendor: "Acme", Product: "Agent", Affected: []Affected{
+		{CPE: "cpe:2.3:a:acme:agent:*:*:*:*:*:windows:*:*", Range: VersionRange{EndExcl: "1.0"}},
+		{CPE: "cpe:2.3:a:acme:agent:*:*:*:*:*:macos:*:*", Range: VersionRange{EndExcl: "1.0"}},
+		{CPE: "cpe:2.3:a:acme:agent:*:*:*:*:*:linux:*:*", Range: VersionRange{EndExcl: "6.0"}},
+	}}
+	if res := MatchAsset(a, []Vuln{v}, nil, t0); len(res.New) != 0 || len(res.Unchecked) != 1 || res.Unchecked[0].Attribute != AttrPlatform {
+		t.Fatalf("only Linux's rows hold 5.1: %+v, want the platform question", res)
+	}
+}
+
+// A platform question answered by the generic "not affected" (POST /findings/questions/{id}/answer) keeps its version: a new version is
+// asked again, as before. A hand list naming every system limits nothing.
+func TestPlatformAnswers_GenericAnswerAndEveryFamilyList(t *testing.T) {
+	t.Parallel()
+	res := MatchAsset(Asset{ID: "a", Name: "gw", Software: []Software{sshRow("6.9", "", "nmap")}}, []Vuln{sshhole()}, nil, t0)
+	qs := questionsOfMatch(res)
+	if len(qs) != 1 || qs[0].Kind != QuestionPlatform || qs[0].Detail.Version != "6.9" {
+		t.Fatalf("questions %+v", qs)
+	}
+	q := qs[0]
+	q.Answer, q.AnsweredAt = AnswerNotAffected, t0
+	if _, ok := answeredFor([]Question{q}, q.SoftwareID, q.CVE, "9.9p1"); ok {
+		t.Error("a generic answer about 6.9 holds for 9.9p1")
+	}
+	if !everyFamily([]string{"windows", "macos", "linux"}) || everyFamily([]string{"windows", "macos", "alpine"}) {
+		t.Error("every family")
+	}
+}
+
+// An answer whose match rests on the product name alone opens no finding (name-only and old CVEs need version evidence): its outcome
+// says so, never "affected".
+func TestPlatformAnswers_ANameOnlyMatchIsNoFinding(t *testing.T) {
+	t.Parallel()
+	v := sshhole()
+	v.Affected, v.Distro = nil, nil
+	res := MatchAsset(Asset{ID: "a", Name: "gw", Software: []Software{sshRow("9.6p1", "", "nmap")}}, []Vuln{v}, nil, t0)
+	if len(res.Unchecked) != 1 {
+		t.Fatalf("result %+v", res)
+	}
+	for _, a := range res.Unchecked[0].answers {
+		if a.Outcome == AnswerOutcomeAffected {
+			t.Errorf("answer %+v says affected on the product name alone", a)
+		}
+	}
+}
+
+func rowCPE(t *testing.T, s string) CPE {
+	t.Helper()
+	c, err := Affected{CPE: s}.cpe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return c
+}

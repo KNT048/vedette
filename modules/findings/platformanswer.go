@@ -86,17 +86,23 @@ type PlatformAnswer struct {
 // once. every is true when one such row pins no system (nothing pinned, "-", or a host application's word) or the families cover
 // everyOS: then the CVE is no platform-limited one for the line. No such row at all: nil, false.
 func nvdPlatformScope(in swInfo, v Vuln, key []identity) (ids []string, every bool) {
-	known := versionKnown(in.ver)
-	for _, af := range v.Affected {
+	return osScope(v.Affected, func(c CPE) bool { own, _, _ := entryFor(c, in, key); return own }, in.ver, in.cpe, in.hasCPE)
+}
+
+// osScope is the one reading of the systems rows pin (target_sw) for a version, shared by the question's scope (nvdPlatformScope) and
+// the "every system" rule of judge: among rows (of the product: own), those whose range does not leave ver out once the pins are set
+// aside (Yes or Unknown: a range Vedette cannot compare with the version still may hold it, so it narrows nothing; every row when ver
+// says nothing), their families, each once, sorted. every is true when one such row pins no system (nothing pinned, "-", or a host
+// application's word) or the families cover everyOS.
+func osScope(rows []Affected, own func(CPE) bool, ver string, sw CPE, hasSW bool) (ids []string, every bool) {
+	known := versionKnown(ver)
+	for _, af := range rows {
 		c, err := af.cpe()
-		if err != nil || c.Part.Kind == NA {
-			continue
-		}
-		if own, _, _ := entryFor(c, in, key); !own {
+		if err != nil || c.Part.Kind == NA || !own(c) {
 			continue
 		}
 		if known {
-			if t, _ := evalAffected(stripPins(c), af.Range, in.ver, in.cpe, in.hasCPE); t != Yes {
+			if t, _ := evalAffected(stripPins(c), af.Range, ver, sw, hasSW); t == No {
 				continue
 			}
 		}
@@ -112,6 +118,42 @@ func nvdPlatformScope(in swInfo, v Vuln, key []identity) (ids []string, every bo
 	}
 	slices.Sort(ids)
 	return ids, len(ids) > 0 && !slices.ContainsFunc(everyOS, func(f string) bool { return !slices.Contains(ids, f) })
+}
+
+// everyFamily says systems cover every system of everyOS (each is, or is a build of, one of them): a hand list limited to Windows,
+// macOS and Linux limits nothing.
+func everyFamily(systems []string) bool {
+	return !slices.ContainsFunc(everyOS, func(f string) bool {
+		return !slices.ContainsFunc(systems, func(o string) bool { return platformWithin(f, o) })
+	})
+}
+
+// deviceStated is the OS the device itself states (a person's OS, its agent's report, its answer to Vedette's SNMP read, a network
+// device's own statement: networkStated) when it names a system of scope or a build of one; "" otherwise.
+func deviceStated(a Asset, scope []string) string {
+	for _, os := range []string{a.ManualOS, a.AgentOS, a.SNMPOS, networkStated(a)} {
+		if os != "" && slices.ContainsFunc(specific(platformsIn(os)), func(id string) bool {
+			return slices.ContainsFunc(scope, func(o string) bool { return platformWithin(id, o) })
+		}) {
+			return os
+		}
+	}
+	return ""
+}
+
+// heldSaid is a person's answer about line s as it stands for a CVE of scope: a "not" answer the device's own OS contradicts (it states
+// a system of the scope: deviceStated) is set aside, and stale is the sentence that says so. A device that runs an affected system is
+// never settled by an answer that it does not (the device is asked again, or the version decides).
+func heldSaid(a Asset, s Software, scope []string) (p PlatformSaid, stale string) {
+	p = s.Platform
+	if !p.rulesOut(scope) {
+		return p, ""
+	}
+	if os := deviceStated(a, scope); os != "" {
+		return PlatformSaid{}, fmt.Sprintf(" %s said this software runs on another system than %s, but the device now states %s, so Vedette does not rely on that answer.",
+			cmp.Or(p.By, "A person"), platformNames(scope), clean(os))
+	}
+	return p, ""
 }
 
 // trustedPlatform is what the box trusts about the system row s runs on, with the clause that says it: the device's OS as its own agent
@@ -163,23 +205,28 @@ func apartFrom(id string, scope []string) bool {
 // evidence names (trustedPlatform) is chosen, with that evidence. A row that already carries a person's answer gets none (it is not
 // asked about the platform again from the same answer).
 func platformAnswersFor(a Asset, s Software, in swInfo, v Vuln, key []identity, scope []string, f *platformFix, now time.Time) []UncheckedAnswer {
-	if len(scope) == 0 || s.Platform.Is != "" || len(s.Platform.Not) > 0 && s.Platform.rulesOut(scope) {
+	held, stale := heldSaid(a, s, scope)
+	if len(scope) == 0 || held.Is != "" || held.rulesOut(scope) {
 		return nil
 	}
+	s.Platform = held
 	try := func(p PlatformSaid) (string, string) {
 		s2 := s
 		s2.Platform = p
 		in2 := in
-		in2.install = installOf(s2, a)
+		in2.install = installFor(s2, a, in.ver)
 		m, out := judge(a, s2, in2, v, key, now)
-		switch out {
-		case outMatch:
+		switch {
+		case out == outMatch && (aged(v, now) && !confirmedMatch(m) || !versionBacked(m)) && !v.HasTemplate:
+			// the product name alone (or an old CVE without version evidence): no finding, the CVE stays "could not be checked"
+			return AnswerOutcomeUnknown, fmt.Sprintf("Vedette has no version evidence to decide %s there; it stays under \"Could not be checked\".", v.CVE)
+		case out == outMatch:
 			return AnswerOutcomeAffected, fmt.Sprintf("Affected: Vedette opens a finding of %s on %s.", v.CVE, clean(s.Display))
-		case outNotAffected, outRuledOut, outSaid:
+		case out == outNotAffected, out == outRuledOut, out == outSaid:
 			return AnswerOutcomeNotAffected, fmt.Sprintf("Not affected: %s does not affect %s there, and the question closes.", v.CVE, clean(s.Display))
-		case outNeedVersion:
+		case out == outNeedVersion:
 			return AnswerOutcomeVersion, fmt.Sprintf("Vedette then asks for the version of %s.", clean(s.Display))
-		case outQuestion:
+		case out == outQuestion:
 			if m.ask == askPackage && m.fix != nil {
 				return AnswerOutcomePackage, fmt.Sprintf("Vedette then asks for the %s package release (%s prints it).", m.fix.Package, m.fix.Command)
 			}
@@ -209,7 +256,10 @@ func platformAnswersFor(a Asset, s Software, in swInfo, v Vuln, key []identity, 
 		says = fmt.Sprintf("Not affected: %s affects only %s, and the question closes. Vedette asks again if what it reads of %s changes (another port, another source).",
 			v.CVE, platformNames(scope), clean(s.Display))
 	}
-	if said := s.Platform.Not; len(said) > 0 { // asked again: the CVE's systems moved past what the person said (the scope changed)
+	switch said := s.Platform.Not; {
+	case stale != "": // asked again: the device's own OS now states a system of the scope
+		says = "Asked again:" + stale + " " + says
+	case len(said) > 0: // asked again: the CVE's systems moved past what the person said (the scope changed)
 		var added []string
 		for _, id := range scope {
 			if !slices.ContainsFunc(said, func(n string) bool { return platformWithin(id, n) }) {

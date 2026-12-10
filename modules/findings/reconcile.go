@@ -546,10 +546,6 @@ func questionsOfMatch(m MatchResult) []Question {
 		if kind == QuestionOlderLine {
 			q.Detail.Line, q.Detail.Fixes = u.Line, newestPerLine(u.fixes)
 		}
-		if kind == QuestionPlatform {
-			// the system a build runs on does not move with its version: a person's answer to it holds across versions (answeredFor)
-			q.Detail.Version = ""
-		}
 		out = append(out, q)
 	}
 	return out

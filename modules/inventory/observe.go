@@ -405,7 +405,7 @@ func (s *Service) Record(ctx context.Context, batch []observe.Observation) error
 				return err
 			}
 			match := after != before[id] || slices.Contains(joined, id) // findings matches the device again only when its OS or model changed; or another device joined it
-			if after.agent != before[id].agent { // the system an agent's OS names is the basis of a person's answer about an agent's line (INV-60)
+			if after != before[id] {                                    // the systems the device's OS names are part of the basis of a person's answer about a line (INV-60)
 				if _, err := lapsePlatforms(ctx, tx, id, s.now(), ""); err != nil {
 					return err
 				}

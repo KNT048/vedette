@@ -222,16 +222,16 @@ func (s *Service) matchInput(ctx context.Context, q querier, id string, detected
 	if d.AgentOS, err = osFrom(ctx, q, id, "agent"); err != nil {
 		return MatchDevice{}, false, err
 	}
-	agentOS := d.AgentOS // what the agent reports, before a person's OS stands for it: the basis of an answer about a line's system
 	if d.SNMPOS, d.SNMPOSAt, err = osFromAt(ctx, q, id, "snmp"); err != nil {
 		return MatchDevice{}, false, err
 	}
+	dev := deviceOS{agent: d.AgentOS, snmp: d.SNMPOS, stated: d.StatedOS} // as the sources say it, before a person's OS stands for it
 	// A person's OS (INV-41) is what the device runs for every reading the matcher takes: the agent's, SNMP's and LLDP's statements it
 	// corrects say the person's value while it stands. A reading the device never gave stays "" (an agent row needs an agent).
 	if v, at, by, ok, err := manualOS(ctx, q, id); err != nil {
 		return MatchDevice{}, false, err
 	} else if ok {
-		d.ManualOS = v
+		d.ManualOS, dev.manual = v, v
 		d.OSCorrection = cmp.Or(by, "a person") + " set the OS to " + v + " on " + correctionDay(at, loc)
 		for _, r := range []*string{&d.StatedOS, &d.AgentOS, &d.SNMPOS} {
 			if *r != "" {
@@ -239,7 +239,7 @@ func (s *Service) matchInput(ctx context.Context, q querier, id string, detected
 			}
 		}
 	}
-	if d.Software, d.NotInstalled, err = matchSoftware(ctx, q, id, loc, agentOS); err != nil {
+	if d.Software, d.NotInstalled, err = matchSoftware(ctx, q, id, loc, dev); err != nil {
 		return MatchDevice{}, false, err
 	}
 	return d, true, nil
@@ -247,9 +247,9 @@ func (s *Service) matchInput(ctx context.Context, q querier, id string, detected
 
 // matchSoftware reads what the matcher compares of a device: each present line's effective reading, then every other reading
 // Resolve keeps for matching (an older second install, another port: the line's id, the reading's version and source); and the
-// lines a person said are not installed, for MatchDevice.NotInstalled. agentOS is the OS the device's own agent reports (the basis of
+// lines a person said are not installed, for MatchDevice.NotInstalled. dev is what the device's own OS sources say (part of the basis of
 // a person's answer about a line's system, INV-60).
-func matchSoftware(ctx context.Context, q querier, id string, loc *time.Location, agentOS string) (live, notInstalled []MatchSoftware, err error) {
+func matchSoftware(ctx context.Context, q querier, id string, loc *time.Location, dev deviceOS) (live, notInstalled []MatchSoftware, err error) {
 	rows, err := q.QueryContext(ctx, `SELECT s.id, s.vendor, s.product, s.product_key, s.state, ifnull(s.not_installed_by, ''), ifnull(s.not_installed_at, ''),
 		ifnull(s.platform, ''), `+guessLine+`, `+readingCols+`, ifnull(r.pkg_meta, '')
 		FROM inv_software s JOIN inv_software_reading r ON r.software_id = s.id
@@ -297,7 +297,7 @@ func matchSoftware(ctx context.Context, q querier, id string, loc *time.Location
 		res := Resolve(LineState{State: statePresent}, l.readings)
 		keys := matchKeys(l.key, l.guess)
 		said := readPlatformSaid(l.platform)
-		if said != nil && said.Basis != lineBasis(l.readings, svcs, agentOS) { // the evidence moved since: it no longer holds (INV-60)
+		if cur, _ := lineBasis(l.readings, svcs, dev); said != nil && !basisHolds(said.Basis, cur) { // the evidence moved since: it no longer holds (INV-60)
 			said = nil
 		}
 		row := func(r Reading) MatchSoftware {

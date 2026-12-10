@@ -11,7 +11,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"unicode"
+
+	"github.com/knt048/vedette/core/platformid"
 )
 
 // The system a person says one software line runs on (INV-60). Some exploited CVEs affect a product only on some systems (findings'
@@ -20,10 +21,13 @@ import (
 // device: the device's OS stays what its sources and a person's OS correction say, so an answer about the OpenSSH a scan saw on a
 // switch never renames the switch's Junos.
 //
-// The answer is given against the line's evidence (basis): its sources, the ports a network scan read it on and the systems its
-// agent's OS names. While that holds, findings reads the answer (MatchSoftware.Platform); once it changes (the same product seen on
-// another port, which can be a container; another source; the agent naming another system) the answer lapses: it is cleared and the
-// line's history says so, and findings asks again. A version change keeps it: the build's system does not move with the version.
+// The answer is given against the line's evidence (basis): its sources, the ports a network scan read it on and the systems the
+// device's own OS names (a person's OS, its agent's, its SNMP answer, its own statement), by system, never by release or edition. While
+// that holds, findings reads the answer (MatchSoftware.Platform). Once it moves (the same product seen on another port, which can be a
+// container; another source; the device stating another system) the answer is set aside: it stays stored, findings no longer reads
+// it and asks again, and the line's history says so once; it holds again if the evidence comes back. A transitional basis (a scan that
+// read the product but not its port, a line with no reading left) sets nothing aside. A version change keeps it: the build's system
+// does not move with the version.
 
 // PlatformSaid is a person's answer about the system a software line runs on, as stored (inv_software.platform, JSON).
 type PlatformSaid struct {
@@ -36,6 +40,8 @@ type PlatformSaid struct {
 	At  string   `json:"at"`           // when (store time)
 	// Basis is the evidence the answer was given against (lineBasis): it holds while the line's evidence is the same.
 	Basis string `json:"basis"`
+	// Aside is the evidence the answer was set aside at (its history row is written), "" while it holds.
+	Aside string `json:"aside,omitempty"`
 }
 
 // PlatformEdit is what a person sends about a line's system (PATCH /inventory/devices/{id}/software/{sid} {platform}): the system it
@@ -155,32 +161,49 @@ func readingPorts(r Reading, svcs []basisService) []int {
 	return slices.Compact(out)
 }
 
-// osWords is what an OS name says of the system, without its release: "Alpine Linux 3.23.8" → "alpine linux". A new release of the
-// same system keeps the answer; another system does not.
-func osWords(os string) string {
-	var words []string
-	for _, f := range strings.FieldsFunc(strings.ToLower(os), func(r rune) bool { return !unicode.IsLetter(r) }) {
-		if len(f) > 1 && !slices.Contains(words, f) {
-			words = append(words, f)
-		}
+// deviceOS is what the device's own OS sources say of its system, by system (platformid.Key): a person's OS, its agent's report, its
+// answer to Vedette's SNMP read, its own statement (LLDP or SNMP).
+type deviceOS struct{ manual, agent, snmp, stated string }
+
+// deviceOSOf reads the device's OS sources.
+func deviceOSOf(ctx context.Context, q querier, assetID string) (deviceOS, error) {
+	var d deviceOS
+	var err error
+	if d.manual, _, _, _, err = manualOS(ctx, q, assetID); err != nil {
+		return d, err
 	}
-	return strings.Join(words, " ")
+	if d.agent, err = osFrom(ctx, q, assetID, "agent"); err != nil {
+		return d, err
+	}
+	if d.snmp, err = osFrom(ctx, q, assetID, "snmp"); err != nil {
+		return d, err
+	}
+	d.stated, err = statedOS(ctx, q, assetID)
+	return d, err
+}
+
+// key is the basis part of the device's OS: "os:" with each source's systems ("os:/alpine//"), so a new release or edition keeps it
+// and another system moves it.
+func (d deviceOS) key() string {
+	return "os:" + platformid.Key(d.manual) + "/" + platformid.Key(d.agent) + "/" + platformid.Key(d.snmp) + "/" + platformid.Key(d.stated)
 }
 
 // lineBasis is the evidence of a line an answer about its system is given against: each source that reads it (never a guess, never the
-// person's own entry), with the ports a network scan read it on and the system its agent's OS names ("agent:alpine linux",
-// "nmap:22,2222"), sorted, joined by "; ". agentOS is the OS the device's own agent reports.
-func lineBasis(rs []Reading, svcs []basisService, agentOS string) string {
+// person's own entry; "manual" for a line only a person's entry gives), with the ports a network scan read it on ("nmap:22,2222"), and
+// the device's OS (deviceOS.key), sorted, joined by "; ". gone: the line has no reading left (a scan missed it): its evidence is not
+// there to compare, and nothing is set aside.
+func lineBasis(rs []Reading, svcs []basisService, dev deviceOS) (basis string, gone bool) {
 	var parts []string
+	entry := false
 	for _, r := range rs {
+		if r.entry() {
+			entry = true
+		}
 		if r.entry() || r.guess() {
 			continue
 		}
 		p := sourceClass(r.Source)
-		switch {
-		case p == "agent":
-			p += ":" + osWords(agentOS)
-		case r.Source == "nmap" || r.Source == "scan":
+		if r.Source == "nmap" || r.Source == "scan" {
 			ports := readingPorts(r, svcs)
 			ps := make([]string, len(ports))
 			for i, x := range ports {
@@ -196,50 +219,96 @@ func lineBasis(rs []Reading, svcs []basisService, agentOS string) string {
 		}
 	}
 	if len(parts) == 0 {
-		return "manual"
+		if !entry {
+			return dev.key(), true
+		}
+		parts = append(parts, "manual")
 	}
 	slices.Sort(parts)
-	return strings.Join(parts, "; ")
+	return strings.Join(append(parts, dev.key()), "; "), false
 }
 
-// basisWords says a basis in the line's history: "nmap:22,2222" → "nmap, ports 22,2222". At most 100 characters (the history's column).
+// basisHolds says an answer given against basis stored holds on evidence cur: the same parts, except that a scan reading whose port no
+// open port names now (a scan that read the product but not its port: transitional) takes the ports it had. Another source, another
+// port, another address or another system of the device's OS is another basis.
+func basisHolds(stored, cur string) bool {
+	if stored == cur {
+		return true
+	}
+	split := func(b string) (map[string]bool, map[string]string) {
+		plain, scans := map[string]bool{}, map[string]string{}
+		for _, part := range strings.Split(b, "; ") {
+			src, rest, ok := strings.Cut(part, ":")
+			if !ok || src == "os" {
+				plain[part] = true
+				continue
+			}
+			ports, addr, _ := strings.Cut(rest, "@")
+			scans[src+"@"+addr] = ports
+		}
+		return plain, scans
+	}
+	sp, ss := split(stored)
+	cp, cs := split(cur)
+	if len(sp) != len(cp) || len(ss) != len(cs) {
+		return false
+	}
+	for k := range sp {
+		if !cp[k] {
+			return false
+		}
+	}
+	for k, ports := range ss {
+		if now, ok := cs[k]; !ok || now != ports && now != "" {
+			return false
+		}
+	}
+	return true
+}
+
+// basisWords says a basis in the line's history: "nmap:22,2222; os:/alpine//" → "nmap, ports 22,2222; device OS alpine". At most 100
+// characters (the history's column).
 func basisWords(b string) string {
 	parts := strings.Split(b, "; ")
-	for i, p := range parts {
+	out := parts[:0]
+	for _, p := range parts {
 		src, rest, ok := strings.Cut(p, ":")
 		switch {
 		case !ok:
-		case src == "agent":
-			parts[i] = "agent, " + cmp.Or(rest, "no OS")
+			out = append(out, p)
+		case src == "os":
+			var said []string
+			for _, k := range strings.Split(rest, "/") {
+				if k != "" && !slices.Contains(said, k) {
+					said = append(said, k)
+				}
+			}
+			out = append(out, "device OS "+cmp.Or(strings.Join(said, ", "), "not known"))
 		case rest == "" || strings.HasPrefix(rest, "@"):
-			parts[i] = src + ", no port"
+			out = append(out, src+", no port")
 		default:
-			parts[i] = src + ", ports " + strings.SplitN(rest, "@", 2)[0]
+			out = append(out, src+", ports "+strings.SplitN(rest, "@", 2)[0])
 		}
 	}
-	return clip(strings.Join(parts, "; "), 100)
-}
-
-// agentOSOf is the newest OS the device's own agent reports, "" when none.
-func agentOSOf(ctx context.Context, q querier, assetID string) (string, error) {
-	return osFrom(ctx, q, assetID, "agent")
+	return clip(strings.Join(out, "; "), 100)
 }
 
 // currentBasis is lineBasis of a line as the store holds it now.
-func currentBasis(ctx context.Context, tx *sql.Tx, assetID, lineID string) (string, error) {
+func currentBasis(ctx context.Context, tx *sql.Tx, assetID, lineID string) (string, bool, error) {
 	rs, err := readingsOf(ctx, tx, lineID)
 	if err != nil {
-		return "", err
+		return "", false, err
 	}
 	svcs, err := deviceServices(ctx, tx, assetID)
 	if err != nil {
-		return "", err
+		return "", false, err
 	}
-	agent, err := agentOSOf(ctx, tx, assetID)
+	dev, err := deviceOSOf(ctx, tx, assetID)
 	if err != nil {
-		return "", err
+		return "", false, err
 	}
-	return lineBasis(rs, svcs, agent), nil
+	b, gone := lineBasis(rs, svcs, dev)
+	return b, gone, nil
 }
 
 // setPlatformTx writes a person's answer about the system of line l (INV-60): the system it runs on replaces what they said before;
@@ -254,7 +323,7 @@ func (s *Service) setPlatformTx(ctx context.Context, tx *sql.Tx, actor string, l
 		return false, fmt.Errorf("inventory: read the system of a software line: %w", err)
 	}
 	old := readPlatformSaid(raw)
-	basis, err := currentBasis(ctx, tx, l.assetID, l.id)
+	basis, _, err := currentBasis(ctx, tx, l.assetID, l.id)
 	if err != nil {
 		return false, err
 	}
@@ -264,7 +333,7 @@ func (s *Service) setPlatformTx(ctx context.Context, tx *sql.Tx, actor string, l
 		next = &PlatformSaid{Is: e.Is}
 	case len(e.Not) > 0:
 		not := slices.Clone(e.Not)
-		if old != nil && old.Is == "" && old.Basis == basis { // a lapsed answer adds nothing
+		if old != nil && old.Is == "" && old.Basis == basis && old.Aside == "" { // an answer set aside adds nothing
 			not = append(not, old.Not...)
 		}
 		next = &PlatformSaid{Not: slices.Compact(slices.Sorted(slices.Values(not)))}
@@ -272,7 +341,7 @@ func (s *Service) setPlatformTx(ctx context.Context, tx *sql.Tx, actor string, l
 			return false, badRequest("bad_platform", badPlatform)
 		}
 	}
-	if old != nil && next != nil && old.Basis == basis && old.Is == next.Is && slices.Equal(old.Not, next.Not) || old == nil && next == nil {
+	if old != nil && next != nil && old.Basis == basis && old.Aside == "" && old.Is == next.Is && slices.Equal(old.Not, next.Not) || old == nil && next == nil {
 		return false, nil
 	}
 	now := s.now()
@@ -300,10 +369,13 @@ func (s *Service) setPlatformTx(ctx context.Context, tx *sql.Tx, actor string, l
 	return true, s.auditTx(ctx, tx, actor, "inventory.software_platform", deviceName(ctx, tx, l.assetID)+": "+l.display, detail)
 }
 
-// lapsePlatforms clears the answers about the system of the device's lines (every line, or line alone when it is not "") whose evidence
-// changed since they were given (INV-60), each with a history row naming the new evidence. lapsed says one was cleared: the device's
-// software changed for findings, which asks again.
-func lapsePlatforms(ctx context.Context, tx *sql.Tx, assetID, now, line string) (lapsed bool, err error) {
+// lapsePlatforms notes, for the device's lines (every line, or line alone when it is not ""), the answers about their system whose
+// evidence moved since they were given (INV-60): an answer is set aside once (one history row naming the new evidence, platform_set_aside)
+// and holds again when its evidence comes back (platform_holds); a transitional basis (basisHolds: a scan that missed the port; a line
+// with no reading left) does neither. The answer itself stays
+// stored: what a person said is never lost to a scan that missed a port. changed says one was set aside or holds again: the device's
+// software changed for findings, which asks again or settles again.
+func lapsePlatforms(ctx context.Context, tx *sql.Tx, assetID, now, line string) (changed bool, err error) {
 	q, args := `SELECT id, product_key, display, platform FROM inv_software WHERE asset_id = ? AND platform IS NOT NULL`, []any{assetID}
 	if line != "" { // settleLine runs it for every line of a write: by the primary key
 		q, args = `SELECT id, product_key, display, platform FROM inv_software WHERE id = ? AND platform IS NOT NULL`, []any{line}
@@ -324,8 +396,9 @@ func lapsePlatforms(ctx context.Context, tx *sql.Tx, assetID, now, line string) 
 			_ = rows.Close()
 			return false, fmt.Errorf("inventory: read the systems of software lines: %w", err)
 		}
-		x.p = readPlatformSaid(raw)
-		all = append(all, x)
+		if x.p = readPlatformSaid(raw); x.p != nil {
+			all = append(all, x)
+		}
 	}
 	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
 		return false, fmt.Errorf("inventory: read the systems of software lines: %w", err)
@@ -337,7 +410,7 @@ func lapsePlatforms(ctx context.Context, tx *sql.Tx, assetID, now, line string) 
 	if err != nil {
 		return false, err
 	}
-	agent, err := agentOSOf(ctx, tx, assetID)
+	dev, err := deviceOSOf(ctx, tx, assetID)
 	if err != nil {
 		return false, err
 	}
@@ -346,21 +419,30 @@ func lapsePlatforms(ctx context.Context, tx *sql.Tx, assetID, now, line string) 
 		if err != nil {
 			return false, err
 		}
-		basis := lineBasis(rs, svcs, agent)
-		if x.p != nil && x.p.Basis == basis {
+		cur, gone := lineBasis(rs, svcs, dev)
+		holds := basisHolds(x.p.Basis, cur)
+		kind, to := "", ""
+		switch {
+		case gone: // a scan missed the line: nothing to compare until it is read again
 			continue
+		case holds && x.p.Aside != "": // its evidence is back
+			x.p.Aside, kind, to = "", "platform_holds", basisWords(cur)
+		case holds, x.p.Aside != "" && basisHolds(x.p.Aside, cur): // (set aside already: a scan that missed the port says nothing new)
+			continue
+		default:
+			x.p.Aside, kind, to = cur, "platform_set_aside", basisWords(cur)
 		}
-		if _, err := tx.ExecContext(ctx, `UPDATE inv_software SET platform = NULL WHERE id = ?`, x.id); err != nil {
-			return false, fmt.Errorf("inventory: lapse the system of a software line: %w", err)
+		b, err := json.Marshal(x.p)
+		if err != nil {
+			return false, fmt.Errorf("inventory: encode the system of a software line: %w", err)
 		}
-		from := ""
-		if x.p != nil {
-			from = x.p.text()
+		if _, err := tx.ExecContext(ctx, `UPDATE inv_software SET platform = ? WHERE id = ?`, string(b), x.id); err != nil {
+			return false, fmt.Errorf("inventory: note the system of a software line: %w", err)
 		}
-		if err := softwareEvent(ctx, tx, assetID, x.id, x.key, x.display, now, "platform_lapsed", clip(from, 100), basisWords(basis), "", ""); err != nil {
+		if err := softwareEvent(ctx, tx, assetID, x.id, x.key, x.display, now, kind, clip(x.p.text(), 100), to, "", ""); err != nil {
 			return false, err
 		}
-		lapsed = true
+		changed = true
 	}
-	return lapsed, nil
+	return changed, nil
 }

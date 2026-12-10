@@ -41,6 +41,9 @@ type installAttrs struct {
 	// notOn are the systems a person said the line does not run on (Software.Platform.Not, joined by ",": installAttrs stays
 	// comparable) while nothing else names its system: rows pinned to one of them do not apply to it.
 	notOn string
+	// ver is the line's version as the matcher reads it (swInfo.ver): the "every system" rule reads only the rows whose range holds it
+	// (osScope).
+	ver string
 }
 
 // The editions Mozilla builds Firefox and Thunderbird in, as NVD writes them in sw_edition.
@@ -279,7 +282,8 @@ func installOf(s Software, a Asset) installAttrs {
 		if f := familyOf(p.Is); f != "" {
 			at.platform, at.platformWhy, at.osReported = f, "a person said it runs on "+clean(p.Is), false
 		}
-	} else if len(p.Not) > 0 && at.platform == "" {
+	} else if len(p.Not) > 0 && at.platform == "" && deviceStated(a, p.Not) == "" {
+		// (a "not" the device's own OS contradicts is set aside: heldSaid says so in the pair's note and the question)
 		at.notOn = strings.Join(p.Not, ",")
 	}
 	return at
@@ -485,7 +489,7 @@ func (at installAttrs) judge(c CPE, sw CPE, hasSW bool, sib *siblings) (CPE, boo
 			switch {
 			case p.i == attrTargetSW && w != "" && p.have == "" && at.saidNotOn(w): // a person said the line runs on none of these
 				return c, false
-			case p.i == attrTargetSW && w != "" && p.have == "" && sib.everyOS(c): // the product's rows name every system: any is the line's
+			case p.i == attrTargetSW && w != "" && p.have == "" && sib.everyOS(c, at.ver, sw, hasSW): // every system holds the version: any is the line's
 				*a = Attr{Kind: Any}
 			case w == "" || p.have == "": // a host application, or nothing known: left pinned
 			case w == p.have:
@@ -526,14 +530,14 @@ func (at installAttrs) saidNotOn(w string) bool {
 	return at.notOn != "" && slices.ContainsFunc(strings.Split(at.notOn, ","), func(n string) bool { return platformWithin(w, n) })
 }
 
-// everyOS says the rows of c's product pin target_sw to every system of everyOS between them (one row each or more): together they
-// name the product wherever it runs.
-func (s *siblings) everyOS(c CPE) bool {
-	fams := map[string]bool{}
-	for n := range s.of(c)[attrTargetSW] {
-		fams[osFamilies[strings.ToLower(n)]] = true
+// everyOS says the rows of c's product whose range holds ver pin target_sw to every system of everyOS between them (osScope, the same
+// reading as the question's scope): together they name the product wherever it runs at that version.
+func (s *siblings) everyOS(c CPE, ver string, sw CPE, hasSW bool) bool {
+	if s == nil || s.v == nil {
+		return false
 	}
-	return !slices.ContainsFunc(everyOS, func(f string) bool { return !fams[f] })
+	ids, every := osScope(s.v.Affected, func(r CPE) bool { return r.Vendor.Value == c.Vendor.Value && r.Product.Value == c.Product.Value }, ver, sw, hasSW)
+	return every && len(ids) > 0
 }
 
 // gateFamilies are the operating system families of osFamilies, in a fixed order.
@@ -631,8 +635,15 @@ func (at installAttrs) otherEditionOnly(val string, c CPE, sib *siblings) bool {
 // swInfoOn is newSWInfo for line s of device a, with the install attributes the box derives for it (installOf).
 func swInfoOn(s Software, a Asset) swInfo {
 	in := newSWInfo(s, a.OS)
-	in.install = installOf(s, a)
+	in.install = installFor(s, a, in.ver)
 	return in
+}
+
+// installFor is installOf with the line's version as the matcher reads it (installAttrs.ver).
+func installFor(s Software, a Asset, ver string) installAttrs {
+	at := installOf(s, a)
+	at.ver = ver
+	return at
 }
 
 // installClause says, for the evidence of a decision, which build NVD's rows were read for when the line's derived attributes decided

@@ -2054,13 +2054,28 @@ func triagedAffected(a Asset, s Software, in swInfo, v Vuln, now time.Time) (Mat
 }
 
 // judgeRanges is judge after the distribution's word: the platform list, the vendor's own rows, Windows' releases and NVD's ranges.
-func judgeRanges(a Asset, s Software, in swInfo, v Vuln, key []identity, now time.Time) (Match, outcome) {
+func judgeRanges(a Asset, s Software, in swInfo, v Vuln, key []identity, now time.Time) (jm Match, jo outcome) {
 	ps := platformCheck(a, s, in, v.CVE, v.Distro, v.DistroLoading) // what a platform-limited CVE still needs on this row
-	if ps.said == "" && len(s.Platform.Not) > 0 && !HasPlatformLimit(v.CVE) {
-		// a CVE NVD's and the CVE record's rows limit to some systems: the person said the line runs on none of them
-		if scope, every := nvdPlatformScope(in, v, key); !every && s.Platform.rulesOut(scope) {
-			ps.said = s.Platform.sentence(v.CVE, "another system than "+platformNames(scope))
+	if ps.said == "" && len(s.Platform.Not) > 0 && !HasPlatformLimit(v.CVE) && in.install.platform == "" {
+		// a CVE NVD's and the CVE record's rows limit to some systems, on a line nothing else names the system of: the person said the
+		// line runs on none of them, unless the device's own OS states one (heldSaid: the answer is set aside, the rows are read again)
+		if scope, every := nvdPlatformScope(in, v, key); !every {
+			held, stale := heldSaid(a, s, scope)
+			switch {
+			case held.rulesOut(scope):
+				ps.said = held.sentence(v.CVE, "another system than "+platformNames(scope))
+			case stale != "":
+				s.Platform, ps.stale = held, stale
+				in.install = installFor(s, a, in.ver)
+			}
 		}
+	}
+	if ps.stale != "" { // what the pair's note says of a person's answer set aside
+		defer func() {
+			if jm.Evidence.Summary != "" {
+				jm.Evidence.Summary = strings.TrimSpace(jm.Evidence.Summary + ps.stale)
+			}
+		}()
 	}
 	if ps.said != "" { // a person's answer settles it: no finding, no question, never a proof
 		return Match{CVE: v.CVE, SoftwareID: s.ID, SoftwareDisplay: clean(s.Display), Evidence: Evidence{Summary: "Not affected by a person's answer: " + ps.said, CheckedAt: now}}, outSaid

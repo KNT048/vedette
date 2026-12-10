@@ -68,6 +68,7 @@ export type FixCards = z.infer<typeof C.FixCards>
 export type InputItem = z.infer<typeof C.InputItem>
 export type InputQuestionItem = z.infer<typeof C.InputQuestion>
 export type InputUncheckedItem = z.infer<typeof C.InputUnchecked>
+export type UncheckedAnswer = z.infer<typeof C.UncheckedAnswer>
 export type InputUnconfirmedItem = z.infer<typeof C.InputUnconfirmed>
 export type InputGroupItem = z.infer<typeof C.InputSoftwareGroup>
 export type PossibleList = z.infer<typeof C.PossibleList>

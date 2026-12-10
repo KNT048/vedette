@@ -47,10 +47,20 @@ type PlatformSaid struct {
 }
 
 // PlatformEdit is what a person sends about a line's system (PATCH /inventory/devices/{id}/software/{sid} {platform}): the system it
-// runs on, or the systems it does not run on (added to the ones they said before); both empty clears the answer.
+// runs on, or the systems it does not run on (added to the ones they said before, unless Replace); both empty clears the answer.
+// Replace sets exactly this answer: an Undo that puts back the answer the line held before (PlatformWas).
 type PlatformEdit struct {
-	Is  string
-	Not []string
+	Is      string
+	Not     []string
+	Replace bool
+}
+
+// PlatformWas is the answer a line held before an edit, as an edit puts it back (ids, not names): nil when it held none. An answer
+// that was set aside is not one an edit can put back (it would hold on the evidence of now), so Restorable is false then.
+type PlatformWas struct {
+	Is         string   `json:"is,omitempty"`
+	Not        []string `json:"not,omitempty"`
+	Restorable bool     `json:"-"`
 }
 
 // The bounds of an answer: a system's name like an OS name, ids like findings' vocabulary.
@@ -340,15 +350,25 @@ func currentBasis(ctx context.Context, tx *sql.Tx, assetID, lineID string) (stri
 // setPlatformTx writes a person's answer about the system of line l (INV-60): the system it runs on replaces what they said before;
 // systems it does not run on are added to the ones they said (a system they say it runs on is dropped). An empty edit clears it. changed
 // is false when the stored answer already says it (nothing written). One history row and one audit row.
-func (s *Service) setPlatformTx(ctx context.Context, tx *sql.Tx, actor string, l lineRow, e PlatformEdit) (changed bool, err error) {
+func (s *Service) setPlatformTx(ctx context.Context, tx *sql.Tx, actor string, l lineRow, e PlatformEdit) (changed bool, was PlatformWas, err error) {
 	if l.state != statePresent {
-		return false, badRequest("bad_edit", "This software is marked not installed: say what is installed before the system it runs on.")
+		return false, was, badRequest("bad_edit", "This software is marked not installed: say what is installed before the system it runs on.")
 	}
 	var raw string
 	if err := tx.QueryRowContext(ctx, `SELECT ifnull(platform, '') FROM inv_software WHERE id = ?`, l.id).Scan(&raw); err != nil {
-		return false, fmt.Errorf("inventory: read the system of a software line: %w", err)
+		return false, was, fmt.Errorf("inventory: read the system of a software line: %w", err)
 	}
 	old := readPlatformSaid(raw)
+	was.Restorable = old == nil || old.Aside == ""
+	if old != nil {
+		was.Is, was.Not = old.Is, slices.Clone(old.Not)
+	}
+	changed, err = s.writePlatformTx(ctx, tx, actor, l, e, old)
+	return changed, was, err
+}
+
+// writePlatformTx is setPlatformTx once the stored answer (old) is read.
+func (s *Service) writePlatformTx(ctx context.Context, tx *sql.Tx, actor string, l lineRow, e PlatformEdit, old *PlatformSaid) (changed bool, err error) {
 	basis, _, err := currentBasis(ctx, tx, l.assetID, l.id)
 	if err != nil {
 		return false, err
@@ -359,7 +379,8 @@ func (s *Service) setPlatformTx(ctx context.Context, tx *sql.Tx, actor string, l
 		next = &PlatformSaid{Is: e.Is}
 	case len(e.Not) > 0:
 		not := slices.Clone(e.Not)
-		if old != nil && old.Is == "" && basisHolds(old.Basis, basis) && old.Aside == "" { // an answer set aside adds nothing
+		// an answer set aside adds nothing; Replace puts back exactly the answer sent
+		if !e.Replace && old != nil && old.Is == "" && basisHolds(old.Basis, basis) && old.Aside == "" {
 			not = append(not, old.Not...)
 		}
 		next = &PlatformSaid{Not: slices.Compact(slices.Sorted(slices.Values(not)))}

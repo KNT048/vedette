@@ -5,6 +5,7 @@ import { BugReportDialog } from '@/features/core/BugReportDialog'
 import { Button } from '@/components/ui/button'
 import { StandalonePage } from '@/components/common/StandalonePage'
 import { recordClientError } from '@/lib/clientErrors'
+import { errorText } from '@/lib/errorText'
 
 export function NotFound() {
   const { t } = useTranslation()
@@ -20,7 +21,7 @@ export function NotFound() {
 export function RouteError() {
   const { t } = useTranslation()
   const err = useRouteError()
-  const msg = err instanceof Error ? err.message : String(err)
+  const msg = errorText(err)
   const [bug, setBug] = useState(false)
   useEffect(() => { recordClientError(err) }, [err])
   // Shown in place of the whole layout (no sidebar): a standalone page (docs/UI.md §3), the error inside an alert.

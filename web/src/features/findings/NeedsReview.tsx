@@ -26,12 +26,12 @@ import { kindIcon } from '@/features/inventory/kinds'
 import { useAiConfig } from '@/features/ai/api'
 import { useAllPossible, usePossibleCheck, useRejectProposal, useReview } from './api'
 import { CheckWithAiButton } from './CheckWithAi'
-import { errMsg } from './errors'
 import { shortLine } from './parts'
 import { AnswerMenu, BulkMenu, CheckChip, CheckDetails, CheckPossible, CheckProgressNow, CheckRunLine, useScrollHere, inReview, inputOf, LineInputDialog, linesOf, nameOf, ProposalActions, rowKey, Settled, useCause, useCoveredWhy, useReason, useRoles, type LineInput, type PossibleLine } from './Possible'
 import { ConfirmDialog, HowItDecided, ReviewFacts } from './ReviewTab'
 import { confidenceOf, evidenceUrl, researchOf } from './research'
 import type { DeviceRef, PossibleCounts, PossibleRow } from './types'
+import { errorText } from '@/lib/errorText'
 
 export type ReviewState = 'you' | 'confirm' | 'checking' | 'waiting'
 export const REVIEW_STATES: ReviewState[] = ['you', 'confirm', 'checking', 'waiting']
@@ -95,7 +95,7 @@ function RowAction({ it, onConfirm }: { it: Item; onConfirm: (r: PossibleRow) =>
       <>
         <Button size="sm" disabled={!roles.operator} title={roles.needOperator} aria-label={t('review.confirmOf', { cve: r.cve, device: r.device.name })} onClick={() => onConfirm(r)}>{t('nr.confirm')}</Button>
         <Button size="sm" variant="ghost" disabled={!roles.operator} title={roles.needOperator} busy={reject.isPending} busyLabel={t('common:busy.saving')} aria-label={t('review.notRightOf', { cve: r.cve, device: r.device.name })}
-          onClick={() => reject.mutate({ key: r.check!.key }, { onSuccess: () => toast.success(t('review.rejected', { cve: r.cve })), onError: (e) => toast.error(errMsg(e)) })}>{t('nr.reject')}</Button>
+          onClick={() => reject.mutate({ key: r.check!.key }, { onSuccess: () => toast.success(t('review.rejected', { cve: r.cve })), onError: (e) => toast.error(errorText(e)) })}>{t('nr.reject')}</Button>
       </>
     )
   }

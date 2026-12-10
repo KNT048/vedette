@@ -18,9 +18,9 @@ import { Button } from '@/components/ui/button'
 import { Field, Input } from '@/components/ui/input'
 import { PreviewCode } from '@/features/core/parts'
 import { useCountdown } from '@/features/core/useCountdown'
-import { errText } from './api'
 import { useLeaving } from './frozen'
 import type { CodeSent, Identity, IdentityList } from './types'
+import { errorText } from '@/lib/errorText'
 
 const enc = encodeURIComponent
 
@@ -47,15 +47,15 @@ function Row({ r, m }: { r: Identity; m: ReturnType<typeof useIdentities> }) {
   const id = `ident-${r.channel}`
   async function send() {
     setErr(null)
-    try { const s = await m.send.mutateAsync(r.channel); setSent(s); cooldown.start(s.resend_after) } catch (e) { setErr(errText(e)) }
+    try { const s = await m.send.mutateAsync(r.channel); setSent(s); cooldown.start(s.resend_after) } catch (e) { setErr(errorText(e)) }
   }
   async function confirm(e: React.FormEvent) {
     e.preventDefault()
     setErr(null)
-    try { await m.confirm.mutateAsync({ ch: r.channel, code: code.trim() }); setCode(''); setSent(null); toast.success(t('identity.linkedToast', { channel: r.label })) } catch (e2) { setErr(errText(e2)) }
+    try { await m.confirm.mutateAsync({ ch: r.channel, code: code.trim() }); setCode(''); setSent(null); toast.success(t('identity.linkedToast', { channel: r.label })) } catch (e2) { setErr(errorText(e2)) }
   }
   async function unlink() {
-    try { await m.unlink.mutateAsync(r.channel); toast.success(t('identity.unlinkedToast', { channel: r.label })) } catch (e) { toast.error(errText(e)) }
+    try { await m.unlink.mutateAsync(r.channel); toast.success(t('identity.unlinkedToast', { channel: r.label })) } catch (e) { toast.error(errorText(e)) }
   }
   async function sendLink() {
     setErr(null)
@@ -64,7 +64,7 @@ function Row({ r, m }: { r: Identity; m: ReturnType<typeof useIdentities> }) {
       cooldown.start(s.resend_after)
       if (s.link) void navigate(s.link) // your own row with the box's own Zalo: confirm it here
       else toast.success(t('identity.sentLink', { to: s.sent_to }))
-    } catch (e) { setErr(errText(e)) }
+    } catch (e) { setErr(errorText(e)) }
   }
   const askCode = sent || r.code_waiting
   // m is shared by every row: only the row acted on shows the busy state

@@ -23,9 +23,9 @@ import { runMoves, runWaits } from './api'
 import type { Run, RunDetail, RunItem } from './types'
 import { RowTitle } from '@/components/common/ListParts'
 import { ScanReport } from '@/features/exposure/ScanReport'
+import { errorText } from '@/lib/errorText'
 
 const link = 'link [overflow-wrap:anywhere]'
-const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
 /** A part of a run page: its own section, or, under a report, folded (closed until opened) so the report leads the page. */
 function Part({ id, title, description, fold, children }: { id: string; title: string; description?: string; fold: boolean; children: ReactNode }) {
@@ -78,7 +78,7 @@ function Actions({ r }: { r: RunDetail }) {
   const [asking, setAsking] = useState(false)
   const ok = (action: 'stop' | 'resume') => () => { setAsking(false); toast.success(t(action === 'stop' ? 'runs.stopped' : 'runs.resumed')) }
   // Resume is a button: a refusal toasts. Stop is confirmed in a dialog, which shows a refusal and stays open.
-  const resume = () => act.mutate({ id: r.id, action: 'resume' }, { onSuccess: ok('resume'), onError: (e) => toast.error(errMsg(e)) })
+  const resume = () => act.mutate({ id: r.id, action: 'resume' }, { onSuccess: ok('resume'), onError: (e) => toast.error(errorText(e)) })
   const stop = () => act.mutate({ id: r.id, action: 'stop' }, { onSuccess: ok('stop') })
   const again = r.kind === 'exposure_scan' && r.status === 'partial' && !r.can_resume && r.subject?.kind === 'target'
   if (!r.can_stop && !r.can_resume && !again) return null
@@ -121,7 +121,7 @@ function ScanAgain({ targetId, value }: { targetId: string; value: string }) {
       <Button disabled={!operator || isRefused(forecast)} busy={scan.isPending} busyLabel={t('common:busy.starting')} title={operator ? undefined : t('common:needRole', { role: t('common:role.operator') })}
         onClick={() => scan.mutate({ id: targetId }, {
           onSuccess: (s) => toast.success(te(s.status === 'queued' ? 'run.queuedToast' : 'run.startedToast', { value }), { action: { label: t('runs.openNewRun'), onClick: () => navigate(runHref(s.run_id)) } }),
-          onError: (e) => toast.error(errMsg(e)),
+          onError: (e) => toast.error(errorText(e)),
         })}>
         <RotateCcw />{t('runs.scanAgain')}
       </Button>

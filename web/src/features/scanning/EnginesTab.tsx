@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -30,6 +30,7 @@ import { runHref } from './places'
 import { InfoLine } from '@/components/common/InfoLine'
 import type { Engine, EngineId, Scanning } from './types'
 import { ExpandToggle } from '@/components/common/ListParts'
+import { errorText } from '@/lib/errorText'
 
 const GROUPS = ['discover', 'identify', 'vuln', 'traps'] as const
 const STATE_TONE: Record<Engine['state'], Tone> = { off: 'off', needs_setup: 'warn', starting: 'accent', ready: 'ok', running: 'accent', error: 'danger', unavailable: 'off' }
@@ -45,7 +46,6 @@ const PLACE: Partial<Record<EngineId, string>> = {
 /** Devices › Setup is an administrator's page (a forbidden page for the others): its links are not offered to them (#877 r1 L8). */
 const ADMIN_PLACE = (to: string) => to.startsWith('/devices/setup')
 
-const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e))
 /** Memory the box reports in MiB, said in decimal GB and MB like every other size on the screens (OpenVAS says "7.5 GB" for the same box). */
 const mb = (n: number) => { const bytes = n * 1024 * 1024; return bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1)} GB` : `${Math.round(bytes / 1e6)} MB` }
 
@@ -168,10 +168,12 @@ function EngineRow({ e, d, open, onOpen }: { e: Engine; d: Scanning; open: boole
   // ZAP and OpenVAS run in External exposure's scans: with that module off, it is turned on from here (§0)
   const exposureOn = useModuleEnabled('exposure')
   const exposureOff = e.module === 'exposure' && exposureOn === false
+  const saidInDialog = useRef(false)
   const change = (enabled: boolean, withDependencies = false) => {
     const inDialog = ask !== null // the dialog shows any other refusal in its footer and stays open
     set.mutate({ id: e.id, enabled, withDependencies }, {
-      onSuccess: () => { setAsk(null); toast.success(t(enabled ? 'toast.on' : 'toast.off', { name: name(e.id) })) },
+      // from the switch, the switch says it once the box shows it; a dialog says it as it closes
+      onSuccess: () => { setAsk(null); if (inDialog) { saidInDialog.current = true; toast.success(t(enabled ? 'toast.on' : 'toast.off', { name: name(e.id) })) } },
       onError: (err) => {
         if (err instanceof ApiError && err.code === 'missing_dependencies') {
           const list = ((err.details.missing ?? err.details.lacking ?? []) as string[]).map((m) => t(`common:modules.${m}.name`)).join(', ')
@@ -180,7 +182,7 @@ function EngineRow({ e, d, open, onOpen }: { e: Engine; d: Scanning; open: boole
         if (err instanceof ApiError && (err.code === 'scope_not_confirmed' || err.code === 'no_ranges')) { setAsk(null); setNeedScope(true); return }
         if (err instanceof ApiError && err.code === 'no_days') { setAsk(null); setNoDays(true); return }
         // dialog-toast: the switch without a dialog, or the retry once the scope dialog has saved and closed
-        if (!inDialog) toast.error(errMsg(err))
+        if (!inDialog) toast.error(errorText(err))
       },
     })
   }
@@ -210,7 +212,8 @@ function EngineRow({ e, d, open, onOpen }: { e: Engine; d: Scanning; open: boole
           {e.can_toggle ? (
             <>
               <Switch id={`engine-${e.id}-switch`} checked={e.enabled} aria-labelledby={`${nameId} engine-${e.id}-on`} disabled={!admin || (!e.enabled && e.state === 'unavailable')}
-                pending={set.isPending} failed={set.isError} working={e.enabled && e.state === 'starting'} onCheckedChange={onSwitch} />
+                pending={set.isPending} failed={set.isError} working={e.enabled && e.state === 'starting'} onCheckedChange={onSwitch}
+                saved={(v) => { if (saidInDialog.current) { saidInDialog.current = false; return null } return t(v ? 'toast.on' : 'toast.off', { name: name(e.id) }) }} />
               <span id={`engine-${e.id}-on`} className="text-sm">{e.enabled && e.state === 'starting' ? t('state.starting') : e.enabled ? t('on') : t('off')}</span>
             </>
           ) : <span className="text-meta text-muted">{e.follows ? t('follows', { name: name(e.follows) }) : t('noSwitch')}</span>}

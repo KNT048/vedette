@@ -4,8 +4,8 @@ import { Pencil, Plus, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter } from '@/components/ui/dialog'
 import { Field, Input } from '@/components/ui/input'
-import { ApiError } from '@/lib/api'
 import { cidrRange, CIDR_RE_UI, hasHostBits, IPV4_RE_UI, normalizeRange, rangeProblem } from '@/features/inventory/validate'
+import { errorText } from '@/lib/errorText'
 
 // The ranges and the exclusions of the scan scope: a list with Edit and Remove on each row, and Add / Edit in a dialog over the page
 // (an add or edit form never opens inside the page). The Add range dialog shows what one pass costs with the range as typed.
@@ -45,7 +45,7 @@ function EntryDialog({ title, label, hint, info, initial, placeholder, submitLab
     const saving = onSave(r.value, r.note)
     if (saving) {
       setBusy(true)
-      try { await saving } catch (err) { setError(err instanceof ApiError ? err.message : String(err)); return } finally { setBusy(false) }
+      try { await saving } catch (err) { setError(errorText(err)); return } finally { setBusy(false) }
     }
     onClose()
   }

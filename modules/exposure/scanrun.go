@@ -43,7 +43,7 @@ const (
 const (
 	StepNuclei = "nuclei"
 	StepZAP    = "zap"
-	// StepZAPActive is ZAP's active scan, after the passive one, only in a scan a person starts (INV-24).
+	// StepZAPActive is ZAP's active scan, after the passive one, when the settings of the run's set turn it on (INV-24a, INV-52).
 	StepZAPActive = "zap_active"
 	StepOpenVAS   = "openvas"
 )
@@ -105,18 +105,21 @@ type RunError struct {
 // scanExec is a scan this process executes now: what Stop, the terms and ScanNow need of it.
 type scanExec struct {
 	targetID string
+	set      ScanSet // the settings it uses, kept with the run when it was queued (exp_scan.auto), read when it starts
 	mode     ScanMode
-	cause    *stoppedBy // why the box stops it, set before the stop is asked; nil for a person's Stop
-	content  Content    // what it found, as written, for ScanNow
-	vulns    []VulnRow  // the exploited CVEs matched on it
-	gaps     []GapRow
-	gbRun    GreenboneRun
-	written  bool     // its rows are written
-	closed   []string // the services its save step closed, for its report
-	first    bool     // they were the target's first rows: its baseline, announced to nobody
-	started  bool     // its work began in this process (a queued scan has not)
-	err      error
-	done     chan struct{}
+	// unconfirmed are the groups its automatic settings turn on that did not run: their confirmation is not current
+	unconfirmed Groups
+	cause       *stoppedBy // why the box stops it, set before the stop is asked; nil for a person's Stop
+	content     Content    // what it found, as written, for ScanNow
+	vulns       []VulnRow  // the exploited CVEs matched on it
+	gaps        []GapRow
+	gbRun       GreenboneRun
+	written     bool     // its rows are written
+	closed      []string // the services its save step closed, for its report
+	first       bool     // they were the target's first rows: its baseline, announced to nobody
+	started     bool     // its work began in this process (a queued scan has not)
+	err         error
+	done        chan struct{}
 }
 
 // stoppedBy is why the box (or a person, through a terms change) stopped a run.
@@ -364,7 +367,7 @@ func (s *Service) queueScan(ctx context.Context, user string, t Target) (string,
 		if err != nil {
 			return err
 		}
-		if runID, err = s.createScanRun(ctx, tx, fresh, corerun.Manual, user, ""); err != nil {
+		if runID, err = s.createScanRun(ctx, tx, fresh, corerun.Manual, user, "", SetManual); err != nil {
 			return err
 		}
 		x = s.waiter(runID) // before the commit: the run cannot start before it, so a caller that waits never misses its end
@@ -450,14 +453,18 @@ func (s *Service) lastAsked(ctx context.Context, q querier, id string) (time.Tim
 // its rows. Every scan ends with exactly one exposure.scan audit row.
 func (s *Service) runScan(ctx context.Context, x *corerun.Exec) (corerun.Result, error) {
 	var targetID, user string
-	err := s.cfg.DB.Reader().QueryRowContext(ctx, `SELECT x.target_id, r.requested_by FROM exp_scan x JOIN core_run r ON r.id = x.run_id WHERE x.run_id = ?`, x.ID()).
-		Scan(&targetID, &user)
+	var manual bool
+	err := s.cfg.DB.Reader().QueryRowContext(ctx, `SELECT x.target_id, r.requested_by, x.auto IS 0 FROM exp_scan x JOIN core_run r ON r.id = x.run_id WHERE x.run_id = ?`, x.ID()).
+		Scan(&targetID, &user, &manual)
 	if err != nil {
 		return corerun.Result{}, errors.New("the target of this scan was deleted")
 	}
 	ex := s.waiter(x.ID())
 	s.runMu.Lock()
 	ex.targetID, ex.started = targetID, true
+	if !manual { // queued by its schedule (a due time or Run once now, whoever pressed), or a value that cannot be read: automatic
+		ex.set = SetAutomatic
+	}
 	s.runMu.Unlock()
 	defer func() {
 		s.runMu.Lock()
@@ -545,28 +552,30 @@ func (s *Service) execute(ctx context.Context, x *corerun.Exec, ex *scanExec, us
 		s.auditFailedScan(ctx, user, t, err)
 		return corerun.Result{}, err
 	}
-	t.Deep = fresh.Deep                 // the settings as they are now
-	mode := s.runMode(ctx, user, fresh) // never the disruptive checks in a scan the box runs by itself; then the settings narrow
+	t.Deep, t.Auto = fresh.Deep, fresh.Auto // the settings as they are now
+	set := ex.set
+	used, unconfirmed := fresh.settingsFor(set)
+	mode := runMode(fresh, set) // the settings of the run's set narrow what the terms allow
 	s.runMu.Lock()
-	ex.mode = mode
+	ex.mode, ex.unconfirmed = mode, unconfirmed
 	s.runMu.Unlock()
 	if err := s.cfg.DB.Write(ctx, func(tx *sql.Tx) error {
 		if _, err := tx.ExecContext(ctx, `UPDATE exp_scan SET mode = ? WHERE run_id = ?`, modeWord(ex.mode), x.ID()); err != nil {
 			return err
 		}
-		return updateSummary(ctx, tx, x.ID(), func(sum *scanSummary) { sum.Settings = new(summaryOf(ex.mode, fresh.Deep)) })
+		return updateSummary(ctx, tx, x.ID(), func(sum *scanSummary) { sum.Settings = new(summaryOf(set, ex.mode, used)) })
 	}); err != nil {
 		return corerun.Result{}, fmt.Errorf("recording the mode of the scan: %w", err)
 	}
-	rs.end(ctx, stepKeyCheck, corerun.Done, modeNote(ex.mode)+settingsNote(ex.mode, fresh.Deep))
+	rs.end(ctx, stepKeyCheck, corerun.Done, modeNote(ex.mode)+settingsNote(set, ex.mode, used)+unconfirmedNote(unconfirmed))
 	head, tail := scanPlan(t.Kind)
 	rs.plan(ctx, head, tail, t.Kind != KindDomain) // a domain's addresses come before the rest
-	content, deep, err := s.engines(ctx, t, user, ex.mode, steps)
+	content, deep, err := s.engines(ctx, t, user, set, ex.mode, steps)
 	if err != nil {
 		s.auditFailedScan(ctx, user, t, s.stopErr(ctx, x.ID(), err))
 		return corerun.Result{}, s.stopErr(ctx, x.ID(), err)
 	}
-	gb, gbIP, line, err := s.planOpenVAS(ctx, t, ex.mode, user, content, deep)
+	gb, gbIP, line, err := s.planOpenVAS(ctx, t, set, ex.mode, user, content, deep)
 	if err != nil {
 		s.auditFailedScan(ctx, user, t, err)
 		return corerun.Result{}, err
@@ -683,8 +692,8 @@ func (s *Service) openVASAlive(ctx context.Context, lt ScanTarget, c *Content, p
 }
 
 // engines runs the runner and the engine steps of a scan and returns what they found.
-func (s *Service) engines(ctx context.Context, t Target, user string, mode ScanMode, steps *stepLog) (Content, []deepAddr, error) {
-	st := s.scanTarget(ctx, t, user, mode)
+func (s *Service) engines(ctx context.Context, t Target, user string, set ScanSet, mode ScanMode, steps *stepLog) (Content, []deepAddr, error) {
+	st := s.scanTarget(ctx, t, user, set, mode)
 	rs := runStepsOf(ctx)
 	s.calibrateStart(ctx, t) // the vantage: what the network answers for every address on the fixed list and the ports open before
 	rs.start(ctx, stepKeySurface)
@@ -781,10 +790,12 @@ func notCheckedOf(c Content, kind string) string {
 	return ""
 }
 
-// scanTarget is what the runner and the engines are told about t.
-func (s *Service) scanTarget(ctx context.Context, t Target, user string, mode ScanMode) ScanTarget {
-	st := ScanTarget{ID: t.ID, Kind: t.Kind, Value: t.Value, User: user, Mode: mode, Typed: t.Typed,
-		SkipPorts: t.Deep.SkipPorts, SkipPaths: t.Deep.SkipPaths, Gentle: t.Deep.Gentle(), Groups: t.Deep.Groups()}
+// scanTarget is what the runner and the engines are told about t in a run of set: the groups of nmap's full sweep are those of the
+// run's settings (an automatic scan's, with their confirmation gate), never the other set's.
+func (s *Service) scanTarget(ctx context.Context, t Target, user string, set ScanSet, mode ScanMode) ScanTarget {
+	d, _ := t.settingsFor(set)
+	st := ScanTarget{ID: t.ID, Kind: t.Kind, Value: t.Value, User: user, Set: set, Mode: mode, Typed: t.Typed,
+		SkipPorts: d.SkipPorts, SkipPaths: d.SkipPaths, Gentle: d.Gentle(), Groups: d.Groups()}
 	if t.Kind == KindDomain {
 		plan, err := namePlan(ctx, s.cfg.DB.Reader(), t)
 		if err != nil { // fail closed: the target's own name only
@@ -798,8 +809,8 @@ func (s *Service) scanTarget(ctx context.Context, t Target, user string, mode Sc
 
 // planOpenVAS decides whether the optional OpenVAS step runs (INV-25) and on which ports of an IP; line is the "Not checked" line
 // that says why not, or that it is pending.
-func (s *Service) planOpenVAS(ctx context.Context, t Target, mode ScanMode, user string, c Content, deep []deepAddr) (bool, []int, string, error) {
-	st := s.scanTarget(ctx, t, user, mode)
+func (s *Service) planOpenVAS(ctx context.Context, t Target, set ScanSet, mode ScanMode, user string, c Content, deep []deepAddr) (bool, []int, string, error) {
+	st := s.scanTarget(ctx, t, user, set, mode)
 	gb, line, err := s.greenbonePlan(ctx, st)
 	if err != nil {
 		return false, nil, "", err
@@ -911,7 +922,7 @@ func (s *Service) openVASStep(ctx context.Context, x *corerun.Exec, ex *scanExec
 	ex.gbRun = GreenboneRun{State: GBRunRunning, StartedAt: &started}
 	rs := runStepsOf(ctx)
 	rs.start(ctx, stepKeyOpenVAS)
-	st := s.scanTarget(ctx, t, user, mode)
+	st := s.scanTarget(ctx, t, user, ex.set, mode)
 	var o gbOutcome
 	var err error
 	if st.Kind == KindDomain { // not on a port that stopped answering earlier in the run (probes.go)

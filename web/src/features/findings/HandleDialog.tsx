@@ -19,8 +19,8 @@ import { AcceptUntil } from './AcceptRisk'
 import { untilOk } from './accept'
 import { useHandle, type HandleInput } from './api'
 import { MAX_HANDLE } from './contract'
-import { errMsg } from './errors'
 import type { CveSeverity, DeviceRef, Resolution, StatusCode } from './types'
+import { errorText } from '@/lib/errorText'
 
 /** A finding the dialog offers. */
 export type HandleRow = { id: string; cve: string; severity?: CveSeverity | null; status?: StatusCode; software?: string | null }
@@ -92,7 +92,7 @@ export function HandleDialog({ device, rows, fix, software, complete = false, re
         toast.success(r.skipped > 0 ? `${done} ${t('handle.skipped', { count: r.skipped })}` : done)
         onClose()
       },
-      onError: (e) => { if (e instanceof ApiError && e.code === 'still_reported') setStill(e.message); else setError(errMsg(e)) },
+      onError: (e) => { if (e instanceof ApiError && e.code === 'still_reported') setStill(e.message); else setError(errorText(e)) },
     })
   }
 

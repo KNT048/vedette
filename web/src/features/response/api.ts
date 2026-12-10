@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { api, ApiError } from '@/lib/api'
+import { api } from '@/lib/api'
 import type { Assignments } from '@/features/ai/types'
 import type { ActionRequest, AiState, ApprovalView, Allowlist, Blocklist, Catalog, CatalogAction, CatalogInput, EventView, IncidentPanel, LogEntry, Metrics, PlanList, ProposeResult, Rule, RuleInput, RunSummary, SettingsInput, SettingsView, Simulation, Template, TriggerInfo } from './types'
 
@@ -53,4 +53,3 @@ export const useResumeAi = () => useInvalidating(() => api.post<AiState>('/respo
 // The ai module's own API (Settings, AI writes the same): read only while the module is on, when its routes exist (S-CORE-9).
 export const useAiAssignments = (enabled: boolean) => useQuery({ queryKey: ['ai', 'assignments'], queryFn: () => api.get<Assignments>('/ai/assignments'), enabled })
 
-export const errText = (e: unknown) => (e instanceof ApiError ? e.message : e instanceof Error ? e.message : String(e))

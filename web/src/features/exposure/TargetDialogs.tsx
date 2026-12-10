@@ -8,15 +8,14 @@ import { Checkbox, RadioGroup, RadioItem } from '@/components/ui/checkbox'
 import { Dialog, DialogContent, DialogFooter, DialogTrigger } from '@/components/ui/dialog'
 import { Field, Input, Label } from '@/components/ui/input'
 import { Segmented } from '@/components/ui/segmented'
-import { Switch } from '@/components/ui/switch'
 import { InfoTip } from '@/components/common/InfoTip'
 import { useCan } from '@/lib/session'
 import { useAddNode, useDeleteNode, useEditNode } from './api'
-import { needsProof } from './node'
+import { needsProof, proven } from './node'
+import { errorText } from '@/lib/errorText'
 import type { ScopeMode, TargetKind, TargetNode } from './types'
 
 const SCOPES: ScopeMode[] = ['all', 'self', 'selected']
-const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e))
 const IPV4 = /^\d{1,3}(\.\d{1,3}){3}$/
 
 /** The scope choice of a domain: only this name, every name found under it, or the names the person chooses. */
@@ -60,9 +59,14 @@ export function AddTargetDialog({ items }: { items: TargetNode[] }) {
     if (!name) return setError(t(`add.empty.${kind}`))
     if (kind === 'domain' && IPV4.test(name)) return setError(t('add.isIp'))
     add.mutate({ value: name, kind, ...(kind === 'domain' ? { scope_mode: scope } : {}) }, {
-      // After adding, the person goes into the target: to prove ownership there, unless an ancestor's proof covers it.
-      onSuccess: (n) => { toast.success(t('add.toast', { value: n.value })); toggle(false); void nav(`/exposure/${encodeURIComponent(n.id)}${needsProof(n) ? '?tab=ownership' : ''}`) },
-      onError: (er) => setError(errMsg(er)),
+      // After adding, the person goes into the target: to prove ownership there, or, when an ancestor's proof already covers it, to the
+      // Next step dialog (scan it now, set up automatic scans, or later). Nothing is scheduled by itself.
+      onSuccess: (n) => {
+        toggle(false)
+        if (proven(n)) { toast.success(t('add.toastReady', { value: n.value })); void nav(`/exposure/${encodeURIComponent(n.id)}?next=1`) }
+        else { toast.success(t('add.toast', { value: n.value })); void nav(`/exposure/${encodeURIComponent(n.id)}${needsProof(n) ? '?tab=ownership' : ''}`) }
+      },
+      onError: (er) => setError(errorText(er)),
     })
   }
   return (
@@ -93,37 +97,30 @@ export function AddTargetDialog({ items }: { items: TargetNode[] }) {
   )
 }
 
-/** Edit a target: a domain's scope, and whether it is scanned at all. The names of a chosen scope are picked on its Names tab. */
+/** Edit a domain's scope (its Names tab). The names of a chosen scope are picked there; turning all scanning off is in the Ownership
+ *  tab's danger zone. */
 export function EditTargetDialog({ node, open, onOpenChange }: { node: TargetNode; open: boolean; onOpenChange: (o: boolean) => void }) {
   const { t } = useTranslation('exposure')
   const edit = useEditNode(node.id)
   const [scope, setScope] = useState<ScopeMode>(node.scope_mode ?? 'all')
-  const [enabled, setEnabled] = useState(node.enabled)
   const [error, setError] = useState<string | null>(null)
   // Every opening starts from the node as it is now.
   const [wasOpen, setWasOpen] = useState(open)
-  if (open !== wasOpen) { setWasOpen(open); if (open) { setScope(node.scope_mode ?? 'all'); setEnabled(node.enabled); setError(null) } }
-  const domain = node.kind === 'domain'
-  const changed = enabled !== node.enabled || (domain && scope !== node.scope_mode)
+  if (open !== wasOpen) { setWasOpen(open); if (open) { setScope(node.scope_mode ?? 'all'); setError(null) } }
   function submit(e: FormEvent) {
     e.preventDefault()
-    if (!changed) { onOpenChange(false); return }
-    edit.mutate({ ...(domain && scope !== node.scope_mode ? { scope_mode: scope } : {}), ...(enabled !== node.enabled ? { enabled } : {}) }, {
+    if (scope === node.scope_mode) { onOpenChange(false); return }
+    edit.mutate({ scope_mode: scope }, {
       onSuccess: () => { toast.success(t('edit.toast', { value: node.value })); onOpenChange(false) },
-      onError: (er) => setError(errMsg(er)),
+      onError: (er) => setError(errorText(er)),
     })
   }
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!edit.isPending) onOpenChange(o) }}>
       <DialogContent title={t('edit.title', { value: node.value })}>
         <form onSubmit={submit} noValidate className="grid gap-4">
-          <div className="flex items-center gap-3">
-            <Switch id="ex-edit-enabled" checked={enabled} onCheckedChange={setEnabled} aria-describedby="ex-edit-enabled-hint" />
-            <span className="flex items-center gap-1"><Label htmlFor="ex-edit-enabled">{t('edit.enabled')}</Label><InfoTip topic={t('edit.enabled')}>{t('edit.enabledInfo')}</InfoTip></span>
-          </div>
-          <p id="ex-edit-enabled-hint" className="-mt-2 text-meta text-muted">{enabled ? t('edit.enabledOn') : t('edit.enabledOff')}</p>
-          {domain ? <ScopeChoice id="ex-edit-scope" value={scope} onChange={setScope} name={node.value} /> : null}
-          {domain && scope === 'selected' && node.scope_mode !== 'selected' ? <p className="text-meta">{t('edit.chooseOnNames')}</p> : null}
+          <ScopeChoice id="ex-edit-scope" value={scope} onChange={setScope} name={node.value} />
+          {scope === 'selected' && node.scope_mode !== 'selected' ? <p className="text-meta">{t('edit.chooseOnNames')}</p> : null}
           {error ? <p role="alert" className="text-sm text-danger">{error}</p> : null}
           <DialogFooter>
             <Button onClick={() => onOpenChange(false)} disabled={edit.isPending}>{t('common:cancel')}</Button>

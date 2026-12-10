@@ -10,6 +10,7 @@ import { InfoLine } from '@/components/common/InfoLine'
 import { useGreenbone, useSetGreenbone } from './api'
 import type { Greenbone } from './types'
 import { fmtDate, fmtDateTime } from '@/lib/format'
+import { errorText } from '@/lib/errorText'
 
 /** Under 8 GB (decimal) the first feed load uses swap, so the box then needs 2 GB of swap; it passes from 6 GB. */
 const SWAP_BELOW = 8e9
@@ -46,7 +47,7 @@ function GreenboneBody({ g, embedded = false }: { g: Greenbone; embedded?: boole
   const heldOn = g.state === 'unavailable' && g.enabled
   const change = (enabled: boolean) => set.mutate(enabled, {
     onSuccess: () => toast.success(enabled ? t('greenbone.toastOn') : t('greenbone.toastOff')),
-    onError: (e) => toast.error(e instanceof Error ? e.message : String(e)),
+    onError: (e) => toast.error(errorText(e)),
   })
   const p = g.preflight
   const f = g.feed_sync

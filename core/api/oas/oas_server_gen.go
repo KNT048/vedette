@@ -1023,6 +1023,13 @@ type Handler interface {
 	//
 	// DELETE /exposure/tree/{id}
 	ExposureDeleteExposureTreeID(ctx context.Context, params ExposureDeleteExposureTreeIDParams) error
+	// ExposureDeleteExposureTreeIDAutoScan implements exposure_delete_exposure_tree_id_auto_scan operation.
+	//
+	// Remove the automatic scans of a node: its schedule and their checks (runs stay). Audited. The answer
+	// is the node (auto_scan.state none).
+	//
+	// DELETE /exposure/tree/{id}/auto-scan
+	ExposureDeleteExposureTreeIDAutoScan(ctx context.Context, params ExposureDeleteExposureTreeIDAutoScanParams) (*ExposureDeleteExposureTreeIDAutoScanOK, error)
 	// ExposureGetExposureGreenbone implements exposure_get_exposure_greenbone operation.
 	//
 	// The optional deep scan with OpenVAS (Greenbone Community Edition): its state and this box's memory
@@ -1177,6 +1184,17 @@ type Handler interface {
 	//
 	// PUT /exposure/greenbone
 	ExposurePutExposureGreenbone(ctx context.Context, req *ExposurePutExposureGreenboneReq) (*ExposurePutExposureGreenboneOK, error)
+	// ExposurePutExposureTreeIDAutoScan implements exposure_put_exposure_tree_id_auto_scan operation.
+	//
+	// Set up or change the automatic scans of a node: when (the shared schedule rule, at most every 6
+	// hours, in the scan window by default) and which checks. Saved in one write with an audit row
+	// (exposure.auto_scan, before and after). Turning dos, logins or data_change on (or keeping one on
+	// without a current confirmation) needs risk_ack_version equal to risk_ack_notice.version (400
+	// risk_ack_required) and two-step sign-in (403 twofa_required); the sentence is stored as shown. 400
+	// with field for a rule the schedule refuses. The answer is the node with its new auto_scan.
+	//
+	// PUT /exposure/tree/{id}/auto-scan
+	ExposurePutExposureTreeIDAutoScan(ctx context.Context, req *ExposurePutExposureTreeIDAutoScanReq, params ExposurePutExposureTreeIDAutoScanParams) (*ExposurePutExposureTreeIDAutoScanOK, error)
 	// ExposurePutExposureTreeIDDeepSettings implements exposure_put_exposure_tree_id_deep_settings operation.
 	//
 	// Save the deep-scan settings of a node, whole. They only narrow: a group turned on here still runs

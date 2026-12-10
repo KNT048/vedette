@@ -16,16 +16,15 @@ import (
 // attack requests (SQL injection, cross-site scripting, path traversal, command injection, …) to the one page's origin. It is the
 // dangerous class of the web step, so it runs only when every one of these holds, and says why on the scan when it does not:
 //
-//   - a scan a person started (Scan now or Run once now): a scan the box runs by itself on its schedule keeps the passive baseline
-//     only, and says so (notActiveScheduled);
-//   - the target's deep-scan settings, read again right before each page (ModeNow), leave the active web scan on;
+//   - the settings of the run's set, read again right before each page (ModeNow), leave the active web scan on: a person's scan its
+//     deep-scan settings, a run its schedule started its automatic scan settings (off unless an administrator turned it on there);
 //   - the page was scanned by the passive baseline of this run (ZAP answered for it): the same page, address and port, through the
 //     host's network fence that lets the container reach that address and port only, ZAP's own context anchored to the page's
 //     scheme, host and port;
 //   - the run's time for the active pass is not used up (ActiveRunLimit), each page bounded by ActiveScanTimeout.
 //
 // The disruptive rules of the host's rule split (denial of service, checks that may change data heavily) and form posting run on every
-// page of the target when the mode read right before the page allows the disruptive checks (runMode: a person's scan, the settings).
+// page of the target when the mode read right before the page allows the disruptive checks (runMode: the settings of the run's set).
 
 // ActiveWebScanner runs ZAP's active scan against one page and returns its JSON report. t.Mode.Disruptive says whether the disruptive
 // rules run. Errors as WebScanner: *NotNeeded or *NotRun for a reason that holds for the other pages, *PageSkipped for this page only. When ctx
@@ -51,9 +50,6 @@ const (
 
 // The lines of the active web scan.
 const (
-	// notActiveScheduled is the line of every scheduled scan of a target whose testing terms are accepted: the passive web scan ran, the
-	// active one waits for a person.
-	notActiveScheduled = "Active web checks run when a person presses Scan now; scheduled scans read the pages without attacking them."
 	notActiveNoScanner = "Active web scan (ZAP) is not set up on this box."
 	notActiveNoLog     = "Active web scan (ZAP) did not run: the probe log is not available, and nothing is sent without it."
 	notActiveTerms     = "Active web scan (ZAP) did not run: this target could not be read (it may have been removed while the scan ran)."
@@ -63,7 +59,7 @@ const (
 	notActiveUnread    = "Active web scan (ZAP) returned a report that could not be read, so the page's active results are not known."
 	notActiveCut       = "Active web scan (ZAP) reached its limit of 12 minutes on this page: the alerts it found until then are kept, and some rules did not run."
 	notActiveRunLimit  = "Active web scan (ZAP): %s not attacked: the active pass of one scan takes at most 60 minutes. Scan again to check %s."
-	notActiveDisrupt   = "Active web scan (ZAP) ran without its disruptive rules (denial of service, checks that may change data) on %s: they run only in a scan a person starts."
+	notActiveDisrupt   = "Active web scan (ZAP) ran without its disruptive rules (denial of service, checks that may change data) on %s: the settings read right before the page leave them out."
 	// notActiveSettings is the line of the pages whose disruptive rules this target's settings removed: ZAP's disruptive rules are
 	// denial-of-service rules and rules that may change data (the host runs the class of each group allowed), so with both groups off
 	// none runs.
@@ -145,7 +141,7 @@ type activeCall struct {
 
 // activeTarget decides the active scan of page in the scan of st (see activeCall). Its error is only the run's end.
 func (s *Service) activeTarget(ctx context.Context, st ScanTarget, page WebPage) (activeCall, error) {
-	mode, err := s.ModeNow(ctx, st.User, st.ID) // the settings as they are now, with the run's own rules (runMode)
+	mode, err := s.ModeNow(ctx, st.Set, st.ID) // the settings of the run's set as they are now (runMode)
 	if ctx.Err() != nil {
 		return activeCall{}, ctx.Err() // the run's end stops its step
 	}
@@ -164,10 +160,16 @@ func (s *Service) activeTarget(ctx context.Context, st ScanTarget, page WebPage)
 		case err != nil:
 			s.cfg.Log.ErrorContext(ctx, "exposure: reading the settings of a page's address failed", "target", st.Value, "page", page.URL, "error", err)
 			return activeCall{line: clipText(page.URL+": "+notActiveFail, maxLineText)}, nil
-		case found && (it.Deep.Problem != nil || !it.Deep.WebActive || slices.Contains(it.Deep.SkipPorts, page.Port)):
+		}
+		var its DeepSettings
+		if found {
+			its = it.settingsAs(st.Set) // that target's settings for a run of this set
+		}
+		switch {
+		case found && (its.Problem != nil || !its.WebActive || slices.Contains(its.SkipPorts, page.Port)):
 			return activeCall{line: clipText(page.URL+": "+notActiveOff+" (the settings of "+it.Value+")", maxLineText)}, nil
 		case found:
-			pst = withSettings(pst, it.Deep)
+			pst = withSettings(pst, its)
 		}
 		if !s.webKeepsPaths(pst) { // that target's web paths to skip, which this box's ZAP cannot leave out
 			return activeCall{line: clipText(page.URL+": "+notWebPaths, maxLineText)}, nil
@@ -214,10 +216,6 @@ func (s *Service) webActive(ctx context.Context, st ScanTarget, c Content) (Cont
 		return c, nil
 	case len(pages) == 0:
 		rs.skip(ctx, stepKeyZAPActive, "No web page was read by the passive web scan, so there is nothing to attack.")
-		return c, nil
-	case st.User == SystemUser:
-		c.NotChecked = append(c.NotChecked, NotCheckedRow{Kind: "web", Text: notActiveScheduled})
-		rs.skip(ctx, stepKeyZAPActive, notActiveScheduled)
 		return c, nil
 	}
 	pages = slices.DeleteFunc(slices.Clone(pages), func(p WebPage) bool { return st.Skips(p.Port) }) // never a port the settings skip
@@ -465,7 +463,7 @@ func (s *Service) aheadCall(ctx context.Context, st, passive ScanTarget, page We
 	_, active := s.cfg.Web.(ActiveWebScanner)
 	_, logs := s.cfg.Probes.(WebProbeLog)
 	switch {
-	case !combined || !active || !logs, !st.Mode.WebActive, !s.webKeepsPaths(st), st.User == SystemUser, st.Skips(page.Port),
+	case !combined || !active || !logs, !st.Mode.WebActive, !s.webKeepsPaths(st), st.Skips(page.Port),
 		!at.IsZero() && s.clock().Sub(at)+CombinedScanTimeout > ActiveRunLimit: // the whole run, its passive part included, must fit
 		return activeCall{}, false, nil
 	}

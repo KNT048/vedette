@@ -841,7 +841,7 @@ func TestScanningScanContainerStarting(t *testing.T) {
 
 // The zap and openvas cards show the next scheduled external scan: the earliest next start, as the schedule editor shows it, of the
 // targets the box scans by itself (switched on, proved, with a current commitment, the schedule on). openvas counts only the targets
-// whose scheduled scan keeps OpenVAS, and only on a box where OpenVAS runs.
+// whose automatic scan keeps OpenVAS (its automatic checks), and only on a box where OpenVAS runs.
 func TestScanningExternalNextRunIsTheSchedulesNextStart(t *testing.T) {
 	t.Parallel()
 	s := newStack(t)
@@ -858,10 +858,13 @@ func TestScanningExternalNextRunIsTheSchedulesNextStart(t *testing.T) {
 		now.Add(-24*time.Hour).Format("2006-01-02T15:04:05.000Z"), now.Add(-48*time.Hour).Format("2006-01-02T15:04:05.000Z"))
 	exec(`INSERT INTO exp_consent (target_id, kind, version, text, by_name, at) VALUES ('xt-next', 'commitment', ?, 'I confirm.', 'admin@acme.example', ?)`,
 		exposure.NoticeVersion, now.Add(-24*time.Hour).Format("2006-01-02T15:04:05.000Z"))
-	if err := exposureService(*s.d).EnsureSchedules(ctx); err != nil { // the default weekly schedule a new target gets
+	key := exposure.ScheduleKey("xt-next")
+	// automatic scans an administrator set up: the default weekly schedule, the safe checks and OpenVAS
+	if _, err := s.d.Schedules.Save(ctx, key, schedule.Setting{Enabled: true, Rule: exposure.DefaultSchedule()}, "admin@acme.example"); err != nil {
 		t.Fatal(err)
 	}
-	key := exposure.ScheduleKey("xt-next")
+	exec(`INSERT INTO exp_schedule_setting (target_id, dos, logins, web_active, data_change, openvas, updated_at, updated_by) VALUES ('xt-next', 0, 0, 0, 0, 1, ?, 'admin@acme.example')`,
+		now.Format("2006-01-02T15:04:05.000Z"))
 	editorNext := func() time.Time {
 		t.Helper()
 		code, v := s.do("GET", "/schedules/"+key, "admin", "")
@@ -911,9 +914,12 @@ func TestScanningExternalNextRunIsTheSchedulesNextStart(t *testing.T) {
 	want := editorNext()
 	check("default schedule", &want, &want)
 
-	// The target's deep-scan settings drop OpenVAS: its scheduled scan still runs the web checks.
-	exec(`INSERT INTO exp_deep_setting (target_id, openvas, updated_at, updated_by) VALUES ('xt-next', 0, ?, 'admin@acme.example')`, now.Format("2006-01-02T15:04:05.000Z"))
+	// The automatic checks drop OpenVAS: its automatic scan still runs the web checks. The deep-scan settings are a person's scan's.
+	exec(`UPDATE exp_schedule_setting SET openvas = 0 WHERE target_id = 'xt-next'`)
 	check("OpenVAS narrowed off", &want, nil)
+	exec(`UPDATE exp_schedule_setting SET openvas = 1 WHERE target_id = 'xt-next'`)
+	exec(`INSERT INTO exp_deep_setting (target_id, openvas, updated_at, updated_by) VALUES ('xt-next', 0, ?, 'admin@acme.example')`, now.Format("2006-01-02T15:04:05.000Z"))
+	check("OpenVAS off for a person's scan only", &want, &want)
 	exec(`DELETE FROM exp_deep_setting WHERE target_id = 'xt-next'`)
 
 	// A pause moves the next start, as the editor shows it; a schedule turned off has none.

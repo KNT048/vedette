@@ -367,6 +367,7 @@ func newestPerLine(fixes []versionscheme.Version) []string {
 //
 // A product match the age rule drops and the network OS a device states without an order (NotComparable) are listed by
 // MatchAsset itself.
+// A new way for an entry to reach a row here goes into speakRows too (match.go).
 func uncheckedRow(a Asset, s Software, in swInfo, v Vuln, named bool, m Match, out outcome) (UncheckedReason, bool) {
 	switch {
 	case out == outRuledOut: // only a keyed row is ruled out (viaNVD says nothing instead)
@@ -416,6 +417,7 @@ func uncheckedRow(a Asset, s Software, in swInfo, v Vuln, named bool, m Match, o
 //
 // Not when NVD's list names the row only in entries rowEntries sets apart (an Edge Legacy entry on a Chromium Edge, a row about
 // no version beside versioned rows of the product): such a record is about another product line, and the pair is not related.
+// A new way for an entry to reach a row here goes into speakRows too (match.go).
 func askRow(a Asset, s Software, in swInfo, v Vuln, keyed, named bool) (UncheckedReason, string, bool) {
 	if s.Guess {
 		return "", "", false

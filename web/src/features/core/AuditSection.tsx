@@ -13,9 +13,9 @@ import { Select } from '@/components/ui/input'
 import { DateField } from '@/components/ui/date-field'
 import { fmtNumber, fmtDateTime } from '@/lib/format'
 import { auditExportPath, useAudit } from './api'
-import { errMsg } from './parts'
 import type { AuditQuery, AuditRow } from './types'
 import { ListSummary, ListToolbar } from '@/components/common/ListParts'
+import { errorText } from '@/lib/errorText'
 
 /** Rows of a page of the audit log by default. */
 const AUDIT_PAGE = 50
@@ -80,7 +80,6 @@ export default function AuditSection() {
   const filtered = Object.entries(f).some(([k, v]) => k !== 'actions' && !!v)
   const clear = () => { setOther({ user: '', group: '', from: '', to: '', actor: '' }); list.set({ q: '', page: 0 }) }
 
-
   const names = q.data?.names ?? {}
   const named = (s: string) => s.replace(ID_RE, (id) => names[id] ?? id)
   const columns: ColumnDef<AuditRow>[] = [
@@ -108,7 +107,7 @@ export default function AuditSection() {
       </ListToolbar>
       {/* the count of the lines that match (the cut-off said in it) and Export CSV of them */}
       <ListSummary id="audit" className="mb-2"
-        actions={<DownloadButton variant="ghost" path={auditExportPath(f)} filename="vedette-audit.csv" onError={(e) => toast.error(errMsg(e, t))}><Download />{t('audit.export')}</DownloadButton>}>
+        actions={<DownloadButton variant="ghost" path={auditExportPath(f)} filename="vedette-audit.csv" onError={(e) => toast.error(errorText(e))}><Download />{t('audit.export')}</DownloadButton>}>
         {q.data ? t('audit.count', { count: q.data.total, n: fmtNumber(q.data.total) }) : ''}
       </ListSummary>
       <QueryState query={q}>

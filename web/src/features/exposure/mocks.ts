@@ -17,11 +17,11 @@ import { auditStore, isOn } from '@/mocks/stores'
 import { canonHash, GENESIS } from '@/lib/chain'
 import { collection, newId, nowIso, type Collection } from '@/mocks/db'
 import { BOX_EGRESS_IP, BOX_EGRESS_IP_2, DEFAULT_INTERVAL, EXPIRING_DAYS, MAX_INTERVAL, MIN_INTERVAL, randomToken, seedBoxIp, seedIgnored, seedSnapshots, seedTargets, VERIFY_DAYS, type StoredTarget } from './data'
-import { EXPLOITED_FACTS, seedTree, seedTreeRows, type StoredNode, type TreeRows } from './treeSeed'
+import { EXPLOITED_FACTS, RISK_ACK_VERSION, riskAckText, seedTree, seedTreeRows, type StoredAuto, type StoredNode, type TreeRows } from './treeSeed'
 import { EXPLOITED_MAX, MAX_ISSUE_IDS, MAX_SELECTED, MAX_SKIP_PATHS, MAX_SKIP_PORTS, SELECTED_LIMIT_WHY, NOTICE_TEMPLATE, Resolution as ResolutionEnum, NOTICE_VERSION, TERMS_TEMPLATE, TERMS_TEMPLATE_DOMAIN, TERMS_VERSION } from './contract'
 import { mockDeviceProgress } from '@/lib/progress'
-import { scheduleSubjects } from '@/features/core/schedulesMock'
-import type { DeepSettings, ExploitedIssue, ExploitedIssues, Proof, ProofState, ReportService, Resolution, RunStatus, Scan, ScanReport, ScopeMode, Severity, TargetKind, TargetNode } from './types'
+import { checkScheduleRule, dropSchedule, putSchedule, savedSchedule, scheduleSubjects } from '@/features/core/schedulesMock'
+import type { AutoChecks, AutoScan, DeepSettings, ExploitedIssue, ExploitedIssues, Proof, ProofState, ReportService, Resolution, RunStatus, Scan, ScanReport, ScopeMode, Severity, TargetKind, TargetNode } from './types'
 import type { BoxIpSettings, Commitment, Greenbone, IgnoredIp, ScanRun, Snapshot, Target } from './types'
 import { fmtDate } from '@/lib/format'
 
@@ -427,6 +427,47 @@ function skipPathProblem(p: string): string | null {
   return null
 }
 
+/** The groups that need the ticked confirmation (and two-step sign-in) before they run in automatic scans. */
+const ACK_GROUPS = ['dos', 'logins', 'data_change'] as const
+const NO_AUTO: AutoScan = { state: 'none', light: null, reason: null, next_at: null, last_run: null, paused_until: null, checks: null, risky: false, risk_ack: null, updated_by: null, updated_at: null }
+const OFF_CHECKS: AutoChecks = { dos: false, logins: false, web_active: false, data_change: false, openvas: false }
+
+/**
+ * A node's automatic scans as the box works them out (modules/exposure autoScanOf): none without a saved schedule; then off, failed (its
+ * newest automatic run failed after its last skip), warn (the next start would not run, in the box's words) or ok. A schedule without
+ * saved checks runs none of them (fail closed); a risky group without a current confirmation does not run and is not counted as on.
+ */
+function autoScanOf(n: StoredNode, blocked: TargetNode['blocked'], scans: Scan[]): AutoScan {
+  const s = savedSchedule(`exposure.target:${n.id}`)
+  if (!s) return NO_AUTO
+  const a = n.auto
+  const checks = a?.checks ?? OFF_CHECKS
+  const ackOn = ACK_GROUPS.some((g) => checks[g])
+  const ackCurrent = a?.ack?.version === RISK_ACK_VERSION
+  const last = scans.find((x) => x.trigger === 'schedule') ?? null
+  const paused = !!s.paused_until && Date.parse(s.paused_until) > Date.now()
+  let light: AutoScan['light'] = 'ok'
+  let reason: string | null = null
+  if (!s.enabled) light = 'off'
+  else if (last?.status === 'failed' && (!s.last_skip_at || (last.ended_at ?? last.queued_at) > s.last_skip_at)) { light = 'failed'; reason = last.error ?? 'The scan failed.' }
+  else {
+    reason = blocked === 'disabled' ? `Scanning ${n.value} is turned off, so automatic scans do not start.`
+      : blocked === 'proof' ? `${n.value} has no ownership proof, so automatic scans do not start.`
+        : blocked === 'no_commitment' ? "Waits for an administrator's first Deep scan now, which records the scan confirmation."
+          : paused ? `Paused until ${fmtDate(s.paused_until)}.`
+            : ackOn && !ackCurrent ? 'Confirm the risky checks again: until then automatic scans run without them.'
+              : !s.upcoming[0] ? 'No automatic scan is coming.' : null
+    if (reason) light = 'warn'
+  }
+  return {
+    state: s.enabled ? 'on' : 'off', light, reason, next_at: s.enabled && !paused ? s.upcoming[0] ?? null : null,
+    last_run: last ? { id: last.run_id, status: last.status, ended_at: last.ended_at, error: last.error } : null,
+    paused_until: s.paused_until, checks, risky: checks.web_active || (ackOn && ackCurrent),
+    risk_ack: ackOn && ackCurrent && a?.ack ? { by: a.ack.by, at: a.ack.at, text: a.ack.text } : null,
+    updated_by: a?.updated_by ?? s.updated_by, updated_at: a?.updated_at ?? s.updated_at,
+  }
+}
+
 function nodeView(n: StoredNode, all = tree.get()): TargetNode {
   const rows = treeRows.get()
   const proof = nodeProof(n, all)
@@ -435,6 +476,7 @@ function nodeView(n: StoredNode, all = tree.get()): TargetNode {
   const worst = issues.map((i) => i.severity).sort((a, b) => SEVERITY_RANK[a] - SEVERITY_RANK[b])[0] ?? null
   const scans = rows.scans.filter((s) => s.target_id === n.id).sort((a, b) => b.queued_at.localeCompare(a.queued_at))
   const commitmentCurrent = n.commitment?.version === NOTICE_VERSION
+  const blocked: TargetNode['blocked'] = !n.enabled ? 'disabled' : proof.state !== 'proven' && proof.state !== 'covered' ? 'proof' : !commitmentCurrent ? 'no_commitment' : null
   return {
     id: n.id, parent_id: n.parent_id, schedule_key: `exposure.target:${n.id}`, kind: n.kind, value: n.value, origin: n.origin, scope_mode: n.scope_mode, enabled: n.enabled, created_at: n.created_at,
     proof,
@@ -444,8 +486,10 @@ function nodeView(n: StoredNode, all = tree.get()): TargetNode {
     terms_warning: null,
     deep: true,
     deep_settings: n.deep_settings ?? DEFAULT_DEEP_SETTINGS,
-    blocked: !n.enabled ? 'disabled' : proof.state !== 'proven' && proof.state !== 'covered' ? 'proof' : !commitmentCurrent ? 'no_commitment' : null,
+    blocked,
     last_scan: scans[0] ?? null,
+    auto_scan: autoScanOf(n, blocked, scans),
+    risk_ack_notice: { version: RISK_ACK_VERSION, text: riskAckText(n.value, n.kind) },
     counts: { hosts: (rows.hosts[n.id] ?? []).length, services: open.length, web: open.filter((s) => s.is_web).length, issues: issues.length, worst },
   }
 }
@@ -564,6 +608,7 @@ const treeHandlers = [
       return { hosts: drop(r.hosts), addresses: drop(r.addresses), services: drop(r.services), issues: r.issues.filter((i) => i.target_id !== n.id), scans: r.scans.filter((s) => s.target_id !== n.id) }
     })
     if (ignore) ignored.update((l) => [...l.filter((x) => x.value !== n.value), { value: n.value, ignored_by: currentUser()?.email ?? '', ignored_at: nowIso() }])
+    dropSchedule(`exposure.target:${n.id}`) // its automatic scans go with it
     audit('exposure.target_delete', n.value, ignore ? 'and put on the Ignored list' : '')
     return new HttpResponse(null, { status: 204 })
   }),
@@ -614,6 +659,46 @@ const treeHandlers = [
       skip_ports: ports, skip_paths: paths, report_email: !!b.report_email, updated_at: nowIso(), updated_by: me.email, problem: null }
     audit('exposure.deep_settings', n.value, 'settings saved')
     return HttpResponse.json(nodeView(patchNode(n.id, (x) => ({ ...x, deep_settings: after }))))
+  }),
+
+  http.put(`${API}/exposure/tree/:id/auto-scan`, async ({ params, request }) => {
+    const denied = guard('admin'); if (denied) return denied
+    const n = nodeOf(params.id)
+    if (!n) return noNode()
+    const b = await body<{ enabled?: unknown; paused_until?: string | null; rule?: Parameters<typeof checkScheduleRule>[1]; checks?: Partial<Record<keyof AutoChecks, unknown>>; risk_ack_version?: string }>(request)
+    const key = `exposure.target:${n.id}`
+    const groups = ['dos', 'logins', 'web_active', 'data_change', 'openvas'] as const
+    if (typeof b.enabled !== 'boolean' || !b.checks || groups.some((g) => typeof b.checks![g] !== 'boolean')) return fail(400, 'bad_value', 'enabled and every check (dos, logins, web_active, data_change, openvas) are true or false.')
+    const checks = Object.fromEntries(groups.map((g) => [g, b.checks![g] === true])) as AutoChecks
+    const rule = checkScheduleRule(key, b.rule)
+    if (rule instanceof Response) return rule
+    const me = currentUser()!
+    const before = n.auto
+    const current = before?.ack?.version === RISK_ACK_VERSION
+    const newly = ACK_GROUPS.some((g) => checks[g] && !before?.checks[g])
+    let ack: StoredAuto['ack'] = null
+    if (ACK_GROUPS.some((g) => checks[g])) {
+      if (!b.enabled && !b.risk_ack_version) ack = current && !newly ? before!.ack : null // turned off: nothing runs, nothing to confirm
+      else if (!current || newly || b.risk_ack_version) {
+        if (b.risk_ack_version !== RISK_ACK_VERSION) return fail(400, 'risk_ack_required', 'Tick the confirmation of the risky checks: denial-of-service, password-guessing and data-changing checks run in automatic scans only once an administrator confirms them.')
+        if (!me.twofa && !me.sso) return fail(403, 'twofa_required', 'Turn on two-step sign-in for your account first (My account), then turn the risky checks on again.')
+        ack = { version: RISK_ACK_VERSION, text: riskAckText(n.value, n.kind), by: me.email, at: nowIso() }
+      } else ack = before!.ack
+    }
+    putSchedule(key, { enabled: b.enabled, paused_until: b.paused_until ?? null, rule }, me.email)
+    const next = patchNode(n.id, (x) => ({ ...x, auto: { checks, ack, updated_by: me.email, updated_at: nowIso() } }))
+    audit('exposure.auto_scan', n.value, `${b.enabled ? 'on' : 'off'}: ${groups.filter((g) => checks[g]).join(', ') || 'safe checks only'}${ack && ack !== before?.ack ? `; confirmed: ${ack.text}` : ''}`)
+    return HttpResponse.json(nodeView(next))
+  }),
+
+  http.delete(`${API}/exposure/tree/:id/auto-scan`, ({ params }) => {
+    const denied = guard('admin'); if (denied) return denied
+    const n = nodeOf(params.id)
+    if (!n) return noNode()
+    dropSchedule(`exposure.target:${n.id}`)
+    const next = patchNode(n.id, (x) => { const c = { ...x }; delete c.auto; return c })
+    audit('exposure.auto_scan', n.value, 'removed')
+    return HttpResponse.json(nodeView(next))
   }),
 
   http.post(`${API}/exposure/tree/:id/scan`, async ({ params, request }) => {

@@ -10,6 +10,7 @@ import { ApiError, isPreparing } from '@/lib/api'
 import { InfoTip } from './InfoTip'
 import { PageHeader } from './PageHeader'
 import { Illustration, type IllustrationName } from './Illustration'
+import { errorText } from '@/lib/errorText'
 
 /** An empty screen is guidance for an action (FRONTEND §3): an icon in a soft accent tile, a title, one short line and the action,
  *  centred in a hairline frame. `children` is one short line; a long explanation goes into `info` (ⓘ next to the heading, #824).
@@ -34,7 +35,7 @@ export function EmptyState({ title, children, info, action, art, icon: I = Inbox
  *  words and a retry when one can help. */
 export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
   const { t } = useTranslation()
-  const msg = error instanceof ApiError ? error.message : error instanceof Error ? error.message : String(error)
+  const msg = errorText(error)
   const status = error instanceof ApiError ? error.status : 0
   // 4xx and 501: retrying does not help: say the kind of error, no retry button. Other 5xx/network loss: allow a retry.
   const kind = error instanceof ApiError && status === 409 ? (error.code === 'not_appliance' ? 'notOnInstall' : 'unavailable') : status === 404 ? 'notFound' : status === 403 ? 'forbidden' : status === 401 ? 'unauthenticated' : status >= 400 && status < 500 ? 'invalid' : 'loadFailed'

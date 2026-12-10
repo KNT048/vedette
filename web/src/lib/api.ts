@@ -1,4 +1,6 @@
 // The only API client of the SPA. M1: MSW answers (src/mocks); M2: the Go backend with the same contract.
+import i18n from './i18n'
+
 export class ApiError extends Error {
   readonly status: number
   readonly code: string
@@ -10,6 +12,18 @@ export class ApiError extends Error {
     this.code = code
     this.details = details
   }
+}
+
+/** A failure the box sent without its own sentence (a proxy's 502, a restart's 503): what it means for the person, with the code
+ *  for support, never a bare "HTTP 502". */
+export function statusText(status: number): string {
+  if (status === 401) return i18n.t('common:error.unauthenticated')
+  if (status === 403) return i18n.t('common:error.forbidden')
+  if (status === 404) return i18n.t('common:error.notFound')
+  if (status === 413) return i18n.t('common:error.tooLarge', { status })
+  if (status === 502 || status === 503 || status === 504) return i18n.t('common:error.noAnswer', { status })
+  if (status >= 500) return i18n.t('common:error.server', { status })
+  return i18n.t('common:error.refused', { status })
 }
 
 /** The box answers 503 findings_preparing while it computes the findings lists for the first time after a start (S-MIT-1): not an
@@ -46,7 +60,7 @@ async function request<T>(method: string, path: string, body?: unknown, file?: {
   if (!res.ok) {
     const err = (data as { error?: { code?: string; message?: string } & Record<string, unknown> } | null)?.error
     const { code, message, ...details } = err ?? {}
-    throw new ApiError(res.status, code ?? 'http_error', message ?? `HTTP ${res.status}`, details)
+    throw new ApiError(res.status, code ?? 'http_error', message || statusText(res.status), details)
   }
   return data as T
 }
@@ -93,7 +107,7 @@ export async function download(path: string, filename: string, body?: unknown) {
     // The box's own sentence (error.message of the JSON body) when it sent one, not just the status.
     const data: unknown = await res.json().catch(() => null)
     const err = (data as { error?: { code?: string; message?: string } } | null)?.error
-    throw new ApiError(res.status, err?.code ?? 'download_failed', err?.message ?? `HTTP ${res.status}`)
+    throw new ApiError(res.status, err?.code ?? 'download_failed', err?.message || statusText(res.status))
   }
   const name = dispositionName(res.headers.get('Content-Disposition'), filename)
   const blob = await res.blob()

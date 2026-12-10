@@ -15,7 +15,8 @@ import { ScopeBadge, ScopeLine } from '@/components/common/V1Scope'
 import { fmtDate } from '@/lib/format'
 import { useOidc, useToggleModule, useUsers } from './api'
 import { Slot } from '@/components/common/Slot'
-import { errMsg, ReadOnlyNote, useGate } from './parts'
+import { ReadOnlyNote, useGate } from './parts'
+import { errorText } from '@/lib/errorText'
 
 type Confirm = { kind: 'disable'; mod: ModuleId; affected: ModuleId[] } | { kind: 'deps'; mod: ModuleId; missing: ModuleId[] } | null
 
@@ -46,17 +47,18 @@ export default function ModulesSection() {
   const listed = q.data?.modules.filter((m) => scopeOf(m.id, m.enabled) !== 'hidden')
 
   // Rejects on failure: a dialog shows it in its footer and stays open; a switch turned on without a dialog toasts it.
-  async function run(id: ModuleId, enabled: boolean, withDependencies = false) {
+  // `fromSwitch`: the switch says it once the box shows the module on; a dialog says it as it closes.
+  async function run(id: ModuleId, enabled: boolean, withDependencies = false, fromSwitch = false) {
     const r = await toggle.mutateAsync({ id, enabled, withDependencies })
     if (r.kind === 'missing') { setConfirm({ kind: 'deps', mod: id, missing: r.missing }); return }
     setConfirm(null)
-    toast.success(enabled ? t('modules.enabledToast', { name: name(id) }) : t('modules.disabledToast', { name: name(id), count: r.affected.length }))
+    if (!fromSwitch) toast.success(enabled ? t('modules.enabledToast', { name: name(id) }) : t('modules.disabledToast', { name: name(id), count: r.affected.length }))
   }
   const fromDialog = (p: Promise<void>) => void p.catch(() => {}) // DialogFooter error={toggle} shows it
 
   function onSwitch(all: ModuleState[], m: ModuleState, next: boolean) {
     if (next && notOffered(m.id)) return // Only the way out
-    if (next) { run(m.id, true).catch((err) => toast.error(errMsg(err, t))); return }
+    if (next) { run(m.id, true, false, true).catch((err) => toast.error(errorText(err))); return }
     setConfirm({ kind: 'disable', mod: m.id, affected: all.filter((x) => x.enabled && x.depends.includes(m.id)).map((x) => x.id) })
   }
 
@@ -73,7 +75,7 @@ export default function ModulesSection() {
             const notHere = !m.available && !m.enabled // A module this install cannot run cannot be turned on; one left on can be turned off
             return <Switch id={`module-${m.id}`} checked={m.enabled} disabled={locked || notHere || gate.disabled}
               pending={toggle.isPending && toggle.variables?.id === m.id} failed={toggle.isError || toggle.data?.kind === 'missing'}
-              pendingLabel={t(m.enabled ? 'common:busy.turningOff' : 'common:busy.turningOn')} title={locked ? t('modules.coreLocked') : notHere ? t('modules.notHereWhy') : gate.title} aria-label={t(m.enabled ? 'modules.toggleOff' : 'modules.toggle', { name: name(m.id) })} onCheckedChange={(v) => onSwitch(modules, m, v)} />
+              pendingLabel={t(m.enabled ? 'common:busy.turningOff' : 'common:busy.turningOn')} title={locked ? t('modules.coreLocked') : notHere ? t('modules.notHereWhy') : gate.title} aria-label={t(m.enabled ? 'modules.toggleOff' : 'modules.toggle', { name: name(m.id) })} saved={(v) => (v ? t('modules.enabledToast', { name: name(m.id) }) : null)} onCheckedChange={(v) => onSwitch(modules, m, v)} />
           }
           // The switch says on or off; the row's state only says what is unusual (always on, not on this install).
           const state = (m: ModuleState) => !m.available ? <StateDot tone="off" title={t('modules.notHereWhy')}>{t('modules.notHere')}</StateDot>

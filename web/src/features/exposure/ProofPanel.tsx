@@ -14,6 +14,7 @@ import { InfoLine } from '@/components/common/InfoLine'
 import { boxIp, proven } from './node'
 import type { DnsProof, FileProof, TargetNode } from './types'
 import { checkPause, secondsToWait, useCooldown } from './useCooldown'
+import { errorText } from '@/lib/errorText'
 
 const link = 'link'
 
@@ -22,7 +23,7 @@ const link = 'link'
  * typed in proves itself with a token file served on it or a reverse DNS name; the box's own IP is proved by the box going out
  * through it. The check of a domain or a typed IP is allowed once every 30 seconds per target: the button counts the pause down.
  */
-export function ProofPanel({ node }: { node: TargetNode }) {
+export function ProofPanel({ node, onScan, onAuto }: { node: TargetNode; onScan: () => void; onAuto: () => void }) {
   const { t } = useTranslation('exposure')
   const can = useCan('operator')
   const verify = useVerifyNode()
@@ -34,7 +35,7 @@ export function ProofPanel({ node }: { node: TargetNode }) {
     if (own) cool.start(checkPause.seconds)
     verify.mutate(node.id, {
       onSuccess: (r) => (r.verified ? toast.success(t('verify.okToast', { value: node.value })) : toast.message(t('verify.failToast'))),
-      onError: (e) => { const w = secondsToWait(e); if (w > 0) cool.start(w); toast.error(e instanceof Error ? e.message : String(e)) },
+      onError: (e) => { const w = secondsToWait(e); if (w > 0) cool.start(w); toast.error(errorText(e)) },
     })
   }
   const waiting = own && cool.left > 0
@@ -62,7 +63,29 @@ export function ProofPanel({ node }: { node: TargetNode }) {
         {own ? null : <BusyNote busy={verify.isPending} className="basis-full">{t('verify.ipWaiting')}</BusyNote>}
       </div>
       {p.last_check ? <LastCheck check={p.last_check} own={own} /> : null}
+      {p.state === 'proven' && own ? <NextSteps node={node} onScan={onScan} onAuto={onAuto} /> : null}
     </Panel>
+  )
+}
+
+/**
+ * Once a target typed in is proven and before anything scans it: the two ways on, here where the proof was just made (a Deep scan now,
+ * or automatic scans). Gone once it has a scan or automatic scans; nothing is scheduled by itself.
+ */
+function NextSteps({ node, onScan, onAuto }: { node: TargetNode; onScan: () => void; onAuto: () => void }) {
+  const { t } = useTranslation('exposure')
+  const admin = useCan('admin')
+  const operator = useCan('operator')
+  if (node.last_scan || node.auto_scan.state !== 'none') return null
+  const needAdmin = admin ? undefined : t('common:needRole', { role: t('common:role.admin') })
+  return (
+    <div className="grid gap-2 border-t border-rule pt-4" data-testid="proof-next-steps">
+      <p className="text-sm font-medium">{t('nextStep.proven', { value: node.value })}</p>
+      <div className="flex flex-wrap gap-2">
+        <Button variant="primary" disabled={!operator || (!!node.blocked && !(node.blocked === 'no_commitment' && admin))} onClick={onScan}>{t('scan.deepButton')}</Button>
+        <Button disabled={!admin} title={needAdmin} onClick={onAuto}>{t('auto.setUp')}</Button>
+      </div>
+    </div>
   )
 }
 

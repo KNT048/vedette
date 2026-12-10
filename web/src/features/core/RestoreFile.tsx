@@ -12,8 +12,8 @@ import { fmtDateTime } from '@/lib/format'
 import { useMe } from '@/lib/session'
 import { isPasswordProtected, useRestoreFile, useUploadBackupFile } from './api'
 import { FILE_INPUT, keyBase64 } from './backupFile'
-import { errMsg } from './parts'
 import type { DataBackupUpload } from './types'
+import { errorText } from '@/lib/errorText'
 
 /**
  * Restore from a file on a set-up box (S-CORE-1): a backup downloaded earlier from Settings → Data, for example after the copies
@@ -63,9 +63,9 @@ export function RestoreFile({ disabled, title }: { disabled: boolean; title?: st
     try { setChecked(await upload.mutateAsync({ file, ...(locked ? { password: filePassword } : {}) })) } catch (err) {
       const c = err instanceof ApiError ? err.code : ''
       // The box's wait after too many wrong backup passwords belongs next to that password, as the wrong password does.
-      if (c === 'backup_password_required' || c === 'wrong_backup_password' || (c === 'rate_limited' && locked)) { setLocked(true); setErrors({ filePassword: errMsg(err, t) }) }
-      else if (c === 'not_a_backup' || c === 'schema_newer' || c === 'too_large') setErrors({ file: errMsg(err, t) })
-      else setErrors({ form: errMsg(err, t) })
+      if (c === 'backup_password_required' || c === 'wrong_backup_password' || (c === 'rate_limited' && locked)) { setLocked(true); setErrors({ filePassword: errorText(err) }) }
+      else if (c === 'not_a_backup' || c === 'schema_newer' || c === 'too_large') setErrors({ file: errorText(err) })
+      else setErrors({ form: errorText(err) })
     }
   }
 
@@ -87,11 +87,11 @@ export function RestoreFile({ disabled, title }: { disabled: boolean; title?: st
       setOpen(false)
     } catch (err) {
       const c = err instanceof ApiError ? err.code : ''
-      if (c === 'invalid_key' || c === 'wrong_key') setErrors({ key: errMsg(err, t) })
-      else if (c === 'upload_unknown') { setChecked(null); setErrors({ file: errMsg(err, t) }) }
-      else if (c === 'wrong_password') setErrors({ password: errMsg(err, t) })
-      else if (c === 'code_required' || c === 'invalid_code' || c === 'wrong_code') setErrors({ code: errMsg(err, t) })
-      else setErrors({ form: errMsg(err, t) })
+      if (c === 'invalid_key' || c === 'wrong_key') setErrors({ key: errorText(err) })
+      else if (c === 'upload_unknown') { setChecked(null); setErrors({ file: errorText(err) }) }
+      else if (c === 'wrong_password') setErrors({ password: errorText(err) })
+      else if (c === 'code_required' || c === 'invalid_code' || c === 'wrong_code') setErrors({ code: errorText(err) })
+      else setErrors({ form: errorText(err) })
     }
   }
 

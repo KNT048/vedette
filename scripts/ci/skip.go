@@ -3,8 +3,11 @@ package main
 import (
 	_ "embed"
 	"fmt"
+	"go/ast"
 	"io"
+	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 )
@@ -88,4 +91,29 @@ func printSkip(txt string, today time.Time, out, warn io.Writer) error {
 		_, err = fmt.Fprintf(out, "^(%s)$\n", strings.Join(names, "|"))
 	}
 	return err
+}
+
+// skippedGuards names the skip-tests.txt entries whose test function itself reads the source of other packages (crossReads on
+// its body). Such a test guards the whole tree: guardPackages makes every pull request run its package, and a skip line would
+// take it out of the merge gate again, so a change that breaks it would reach main and fail only the daily run. root is the
+// repository root, pkgDirs the repo-relative package directories.
+func skippedGuards(root string, pkgDirs []string, entries []skipEntry) ([]string, error) {
+	skipped := map[string]bool{}
+	for _, e := range entries {
+		skipped[e.pkg+" "+e.name] = true
+	}
+	var out []string
+	err := eachTestFile(root, pkgDirs, func(own string, file *ast.File, path string) {
+		for _, d := range file.Decls {
+			fn, ok := d.(*ast.FuncDecl)
+			if !ok || fn.Recv != nil || !skipped[own+" "+fn.Name.Name] {
+				continue
+			}
+			if len(crossReads(root, pkgDirs, own, fn)) > 0 {
+				out = append(out, fn.Name.Name+" ("+own+"/"+filepath.Base(path)+")")
+			}
+		}
+	})
+	slices.Sort(out)
+	return out, err
 }

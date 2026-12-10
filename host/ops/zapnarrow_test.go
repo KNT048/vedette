@@ -202,9 +202,10 @@ func TestZapActive_SkipPathsAreExcluded(t *testing.T) {
 	a := newZapAuthz(t)
 	r, plan := a.activeWith(map[string]any{"settings": map[string]any{"skip_paths": []string{"/admin", "/robots.txt", "/a.b"}}})
 	ex := planExcludes(t, plan)
-	if len(ex) != 3 {
+	if len(ex) != 4 || ex[0] != zapNeverRE("https://"+zapTestIP+":8443/") {
 		t.Fatalf("excludePaths %q", ex)
 	}
+	ex = ex[1:] // the paths to skip, after the consoles' own exclude
 	origin := "https://" + zapTestIP + ":8443"
 	for url, want := range map[string]bool{
 		origin + "/admin": true, origin + "/admin/users?id=1": true, origin + "/ADMIN/x": true, origin + "/administrator": true,
@@ -237,9 +238,9 @@ func TestZapActive_SkipPathsAreExcluded(t *testing.T) {
 	if !strings.Contains(plan, "parseRobotsTxt: false") {
 		t.Error("/robots.txt is skipped, but the spider reads it")
 	}
-	// no path to skip: the plan of before, no exclude, no rule skipped
+	// no path to skip: the plan of before, only the consoles' exclude, no rule skipped
 	r, plan = a.activeWith(nil)
-	if strings.Contains(plan, "excludePaths") || len(r.Skipped) != 0 || plan != zapActivePlan(zapActivePage(t, api.ZapKindIP), true) {
+	if len(planExcludes(t, plan)) != 1 || len(r.Skipped) != 0 || plan != zapActivePlan(zapActivePage(t, api.ZapKindIP), true) {
 		t.Fatalf("without paths to skip the plan changed: skipped %v", r.Skipped)
 	}
 }
@@ -271,7 +272,7 @@ func TestZapBaseline_SkipPathsRunThePassivePlan(t *testing.T) {
 		t.Fatalf("the passive pass with paths to skip ran %q", argv)
 	}
 	ex := planExcludes(t, plan)
-	if len(ex) != 1 || !regexp.MustCompile(ex[0]).MatchString("https://"+zapTestIP+":8443/delete?id=3") {
+	if len(ex) != 2 || ex[0] != zapNeverRE("https://"+zapTestIP+":8443/") || !regexp.MustCompile(ex[1]).MatchString("https://"+zapTestIP+":8443/delete?id=3") {
 		t.Fatalf("excludePaths %q", ex)
 	}
 	for _, want := range []string{"type: spider", "maxDuration: 1", "threadCount: 1", "processForm: false", "postForm: false", "type: passiveScan-wait",

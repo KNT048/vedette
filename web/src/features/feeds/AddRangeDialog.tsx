@@ -13,6 +13,7 @@ import { SCANNING_KEY, useScanning } from './homeSummary'
 import type { z } from 'zod'
 import type { Safety, SafetySaved } from '@/features/scanning/contract'
 import { fmtDateTime } from '@/lib/format'
+import { errorText } from '@/lib/errorText'
 
 /** The one editor of the scan scope. */
 const SCOPE_EDITOR = '/scans?tab=policy#scope'
@@ -58,7 +59,7 @@ export function AddRangeDialog({ open, onOpenChange }: { open: boolean; onOpenCh
         setError({ field: 'confirm', text: t('range.changed') })
         return
       }
-      const text = e instanceof ApiError ? e.message : String(e)
+      const text = errorText(e)
       setError({ field: e instanceof ApiError && e.code === 'scope_not_confirmed' ? 'confirm' : 'range', text })
     },
   })

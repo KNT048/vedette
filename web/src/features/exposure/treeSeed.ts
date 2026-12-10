@@ -4,7 +4,7 @@
 import { daysAgo } from '@/mocks/db'
 import { dayOf } from '@/lib/format'
 import { NOTICE_TEMPLATE, NOTICE_VERSION } from './contract'
-import type { Address, Consent, DeepSettings, ExploitedIssue, Host, Issue, NodeOrigin, ProofCheck, Scan, ScopeMode, Service, TargetKind, VerifyMethod } from './types'
+import type { Address, AutoChecks, Consent, DeepSettings, ExploitedIssue, Host, Issue, NodeOrigin, ProofCheck, Scan, ScopeMode, Service, TargetKind, VerifyMethod } from './types'
 
 /** A node as the mock stores it; proof state, blocked, counts and the newest scan are worked out on read. */
 export interface StoredNode {
@@ -27,7 +27,27 @@ export interface StoredNode {
   terms: Consent | null
   /** The deep-scan settings saved for the node; undefined while it has the defaults. */
   deep_settings?: DeepSettings
+  /** The checks of its automatic scans and the confirmation of the risky ones (the schedule itself is the shared one); undefined: none saved. */
+  auto?: StoredAuto
 }
+
+/** The checks an administrator chose for a node's automatic scans, with the confirmation ticked for the risky ones. */
+export interface StoredAuto {
+  checks: AutoChecks
+  ack: { version: string; text: string; by: string; at: string } | null
+  updated_by: string
+  updated_at: string
+}
+
+/** The version of the sentence an administrator ticks before denial-of-service, password-guessing or data-changing checks run in
+ *  automatic scans (the box's RiskAckVersion). */
+export const RISK_ACK_VERSION = '2026-12-11'
+/** The sentence ticked, with the target in it; a domain's also names the providers in front of it. */
+export function riskAckText(value: string, kind: TargetKind): string {
+  const base = `I understand these checks run while nobody is watching and may crash services, lock accounts, or delete or change data on ${value}. In one test, a data-changing check deleted a whole application database.`
+  return kind === 'domain' ? `${base} A hosting provider or CDN in front of ${value} may forbid such tests.` : base
+}
+const SAFE: AutoChecks = { dos: false, logins: false, web_active: false, data_change: false, openvas: true }
 
 export interface TreeRows {
   hosts: Record<string, Host[]>
@@ -45,16 +65,17 @@ export function seedTree(): StoredNode[] {
   return [
     { id: 'xt-11', parent_id: null, kind: 'domain', value: 'example.com', origin: 'person', scope_mode: 'all', enabled: true, created_at: daysAgo(40),
       method: 'dns_txt', token: '5d1c09a7e2b84f36', verified_at: daysAgo(1, 2), last_check: { at: daysAgo(1, 2), ok: true, message: 'The TXT record vedette-verify=5d1c09a7e2b84f36 was found on example.com.' }, checks: 6,
-      commitment: commitment('example.com', 39), terms: null },
+      commitment: commitment('example.com', 39), terms: null,
+      auto: { checks: { ...SAFE, logins: true, web_active: true }, ack: { version: RISK_ACK_VERSION, text: riskAckText('example.com', 'domain'), by: ADMIN, at: daysAgo(20) }, updated_by: ADMIN, updated_at: daysAgo(20) } },
     { id: 'xt-12', parent_id: 'xt-11', kind: 'domain', value: 'git.example.com', origin: 'person', scope_mode: 'self', enabled: true, created_at: daysAgo(30),
       method: null, token: 'b7e4a90c13d65f28', verified_at: null, last_check: null, checks: 0,
       commitment: commitment('git.example.com', 30), terms: null },
     { id: 'xt-13', parent_id: null, kind: 'domain', value: 'shop.example.net', origin: 'person', scope_mode: 'selected', enabled: true, created_at: daysAgo(0, 3),
       method: 'dns_txt', token: '0f3b6c2d9a8e7145', verified_at: null, last_check: { at: daysAgo(0, 2), ok: false, message: 'The TXT record vedette-verify=0f3b6c2d9a8e7145 was not found on shop.example.net.' }, checks: 1,
-      commitment: null, terms: null },
+      commitment: null, terms: null, auto: { checks: SAFE, ack: null, updated_by: ADMIN, updated_at: daysAgo(0, 2) } },
     { id: 'xt-14', parent_id: null, kind: 'ip', value: TREE_BOX_IP, origin: 'box', scope_mode: null, enabled: true, created_at: daysAgo(60),
       method: 'box_egress', token: '', verified_at: daysAgo(0, 1), last_check: { at: daysAgo(0, 1), ok: true, message: `The box reaches the Internet via ${TREE_BOX_IP}.` }, checks: 30,
-      commitment: commitment(TREE_BOX_IP, 50), terms: null },
+      commitment: commitment(TREE_BOX_IP, 50), terms: null, auto: { checks: SAFE, ack: null, updated_by: 'system', updated_at: daysAgo(60) } },
     { id: 'xt-15', parent_id: null, kind: 'ip', value: '198.51.100.3', origin: 'person', scope_mode: null, enabled: true, created_at: daysAgo(2),
       method: null, token: 'c94e1b7d02a6f853', verified_at: null, last_check: { at: daysAgo(2), ok: false, message: 'No proof file at http://198.51.100.3/.well-known/vedette-verify.txt or https://198.51.100.3/.well-known/vedette-verify.txt, and no reverse DNS name under a proven domain.' }, checks: 1,
       commitment: null, terms: null },

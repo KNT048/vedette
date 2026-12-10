@@ -12,11 +12,12 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter } from '@/components/ui/dialog'
 import { Field, Input, Select, Textarea } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
-import { errText, useCatalog, useDeleteAction, useSaveAction } from './api'
+import { useCatalog, useDeleteAction, useSaveAction } from './api'
 import { RiskChip } from './parts'
 import { EMPTY_TPL, isMcp, KIND_FIELDS, kindHint, kindProblem, MAX_EXPECT, MAX_REFUSE, MAX_REFUSE_LEN, needsPrecheck, readBackProblem, cliProblem, TEXT_RE, tplEmpty, validatePrecheck, validateTpl, type ConnKind, type Tpl, type TplField } from './logic'
 import { CLI_BAN } from './templates'
 import type { Catalog, CatalogAction, CatalogInput, Connection, Risk } from './types'
+import { errorText } from '@/lib/errorText'
 
 const METHODS: Tpl['method'][] = ['', 'GET', 'PUT', 'PATCH', 'POST', 'DELETE']
 /** Packs come from the template library (data): box first, then the library's packs in their order, generic last. */
@@ -125,7 +126,7 @@ export function ActionDialog({ action, cat, onClose, onSaved }: { action: Catalo
     }).filter((x): x is [string, string] => !!x[1]))
     const rest = (f.run.expect || f.rollback.expect || pre.expect ? t('catalog.expectOnlyReadBack') : null) ?? cliProblem(CLI_BAN, { run: f.run, rollback: f.rollback, verify: f.verify, pre }, true)
     if (Object.keys(e).length || rest) { show(e, rest); return }
-    save.mutate({ id: action?.id, input: { ...f, tool: isMcp(kind) ? f.tool : null, rollback_tool: isMcp(kind) ? f.rollback_tool : null, verify: isMcp(kind) ? EMPTY_TPL : f.verify, precheck: isMcp(kind) ? EMPTY_TPL : pre, precheck_refuse: isMcp(kind) ? [] : refuse, precheck_expect: isMcp(kind) ? '' : f.precheck_expect ?? '' } }, { onSuccess: (a) => { toast.success(t('common:saved')); onSaved?.(a); onClose() }, onError: (er) => place(errText(er)) })
+    save.mutate({ id: action?.id, input: { ...f, tool: isMcp(kind) ? f.tool : null, rollback_tool: isMcp(kind) ? f.rollback_tool : null, verify: isMcp(kind) ? EMPTY_TPL : f.verify, precheck: isMcp(kind) ? EMPTY_TPL : pre, precheck_refuse: isMcp(kind) ? [] : refuse, precheck_expect: isMcp(kind) ? '' : f.precheck_expect ?? '' } }, { onSuccess: (a) => { toast.success(t('common:saved')); onSaved?.(a); onClose() }, onError: (er) => place(errorText(er)) })
   }
   return (
     <Dialog open onOpenChange={(v) => { if (!v) onClose() }}>
@@ -185,7 +186,7 @@ export function CatalogEditor() {
   if (q.isPending) return <Loading />
   if (q.error) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />
   const cat = q.data
-  const fail = (e: unknown) => toast.error(errText(e))
+  const fail = (e: unknown) => toast.error(errorText(e))
   return (
     <div id="catalog" className="grid grid-cols-[minmax(0,1fr)] gap-3">
       <div className="flex flex-wrap items-start justify-between gap-2">

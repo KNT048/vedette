@@ -1,4 +1,4 @@
-import { isValidElement, useEffect, useRef, useSyncExternalStore, type ReactNode } from 'react'
+import { isValidElement, useEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   flexRender, getCoreRowModel, getFilteredRowModel, getPaginationRowModel, getSortedRowModel, useReactTable,
@@ -32,6 +32,21 @@ function Flex<C extends object>({ of, ctx }: { of: unknown; ctx: C }) {
 /** Text is selected in the page (a drag over a row): the click that ends it must not open the row. */
 export const hasSelection = () => typeof window !== 'undefined' && (window.getSelection?.()?.toString().length ?? 0) > 0
 
+/** The list's own width is under `rem` (a size container query, read by a ResizeObserver: the layout is chosen in React, so only one
+ *  of the two is built). Off without `rem` or where the browser has no ResizeObserver. */
+function useNarrowBox(box: RefObject<HTMLElement | null>, rem: number | undefined) {
+  const [narrow, setNarrow] = useState(false)
+  useEffect(() => {
+    const el = box.current
+    if (!rem || !el || typeof ResizeObserver === 'undefined') return
+    const px = () => rem * (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16)
+    const ro = new ResizeObserver(([e]) => { if (e) setNarrow(e.contentRect.width < px()) })
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [box, rem])
+  return narrow
+}
+
 function useNarrow() {
   return useSyncExternalStore(
     (l) => { if (typeof matchMedia === 'undefined') return () => {}; const m = matchMedia(NARROW); m.addEventListener('change', l); return () => m.removeEventListener('change', l) },
@@ -47,7 +62,7 @@ function useNarrow() {
  * footer under it: "1–50 of 497" left, ‹ Page 1 of 10 › and the page size right. The search, the page and the size live in the URL
  * under `urlKey`, so back, reload and a shared link keep them. A list of cards (`list`) goes through the same search and pager: its columns name what the search reads.
  */
-export function DataTable<T>({ data, columns, filterPlaceholder, onRowClick, rowTone, empty, emptyFiltered, filtered, onClearFilters, toolbar, pageSize = 50, initialSort, caption, mobileRow, list: listRow, sortSelect, hiddenColumns, fillColumn, search = true, urlKey, resetPageOn, server, summary, actions }: {
+export function DataTable<T>({ data, columns, filterPlaceholder, onRowClick, rowTone, empty, emptyFiltered, filtered, onClearFilters, toolbar, pageSize = 50, initialSort, caption, mobileRow, listBelow, list: listRow, sortSelect, hiddenColumns, fillColumn, search = true, urlKey, resetPageOn, server, summary, actions }: {
   data: T[]
   columns: ColumnDef<T, any>[] // eslint-disable-line @typescript-eslint/no-explicit-any
   filterPlaceholder?: string
@@ -70,6 +85,9 @@ export function DataTable<T>({ data, columns, filterPlaceholder, onRowClick, row
   caption: string
   /** Narrow screen (< 768 px): show a list instead of the table. The content handles its own links/buttons; filtering, sorting and paging are shared. */
   mobileRow?: (row: T) => ReactNode
+  /** With `mobileRow`: the list is also used while the table's own width is under this many rem (a table of many columns in a
+   *  narrow content area, a side panel open), not only on a phone. */
+  listBelow?: number
   /** Every width: show the rows as a list of these items instead of a table (a list of cards with their own buttons). The columns
    *  are then not drawn: they name the text the search reads (an `accessorFn` returning a string) and the sort. */
   list?: (row: T) => ReactNode
@@ -161,7 +179,9 @@ export function DataTable<T>({ data, columns, filterPlaceholder, onRowClick, row
     ))
     : (empty ?? t('table.empty'))
   // Build only ONE layout (a list on a narrow screen, a table on a wide one): no duplicate buttons in the DOM.
-  const narrow = useNarrow()
+  const narrowScreen = useNarrow()
+  const narrowBox = useNarrowBox(top, mobileRow ? listBelow : undefined)
+  const narrow = narrowScreen || narrowBox
   const rowItem = listRow ?? mobileRow
   const asList = !!listRow || (!!mobileRow && narrow)
   // Nothing exists yet and the page gave an empty state of its own: it stands in the table's place, under the toolbar

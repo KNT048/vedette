@@ -15,7 +15,7 @@ import { Switch } from '@/components/ui/switch'
 import { Plus, Trash2 } from 'lucide-react'
 import { useMe } from '@/lib/session'
 import { fmtDateTime } from '@/lib/format'
-import { errText, useResetBreaker, useSaveSettings, useSetExecution, useSettings, useTriggers } from './api'
+import { useResetBreaker, useSaveSettings, useSetExecution, useSettings, useTriggers } from './api'
 import { RISK_PHRASE } from './contract'
 import { CatalogEditor } from './CatalogEditor'
 import { EmergencyStop } from './parts'
@@ -23,6 +23,7 @@ import { NeverTouch } from './NeverTouch'
 import type { SettingsView, Window } from './types'
 import { ConfirmExecutionOff, Frozen, TurnOffResponse } from './Leaving'
 import { FrozenCtx, useLeaving } from './frozen'
+import { errorText } from '@/lib/errorText'
 
 /** The only way to turn execution on: admin, two-step sign-in, the exact phrase. Also opened by the guided setup of the inbox. */
 export function EnableDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) {
@@ -47,7 +48,7 @@ export function EnableDialog({ open, onOpenChange }: { open: boolean; onOpenChan
         <DialogFooter>
           <Button onClick={() => onOpenChange(false)}>{t('common:cancel')}</Button>
           <Button variant="danger" disabled={!ok} busy={set.isPending} busyLabel={t('common:busy.turningOn')}
-            onClick={() => set.mutate({ enabled: true, phrase }, { onSuccess: () => { toast.success(t('enable.done')); onOpenChange(false); setPhrase('') }, onError: (e) => setError(errText(e)) })}>{t('enable.confirm')}</Button>
+            onClick={() => set.mutate({ enabled: true, phrase }, { onSuccess: () => { toast.success(t('enable.done')); onOpenChange(false); setPhrase('') }, onError: (e) => setError(errorText(e)) })}>{t('enable.confirm')}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -76,7 +77,7 @@ function Form({ s }: { s: SettingsView }) {
     <form className="grid gap-6" onSubmit={(e) => { e.preventDefault(); setError(undefined)
       save.mutate({ max_per_hour: Number(perHour), expiry_min: Number(expiry), approval_channels: chans.filter((c) => ready.some((r) => r.type === c)), breaker_max_per_hour: Number(breaker), multi_target_max: Number(multi), maintenance: windows,
         ai: { triggers: aiTrig as SettingsView['ai']['triggers'], budget_hour: Number(bh), budget_day: Number(bd) } },
-        { onSuccess: () => toast.success(t('common:saved')), onError: (er) => setError(errText(er)) }) }}>
+        { onSuccess: () => toast.success(t('common:saved')), onError: (er) => setError(errorText(er)) }) }}>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field htmlFor="resp-hour" label={t('form.perHour')} hint={t('form.perHourHint')}><Input id="resp-hour" type="number" min={1} max={20} value={perHour} onChange={(e) => setPerHour(e.target.value)} /></Field>
         <Field htmlFor="resp-expiry" label={t('form.expiry')} hint={t('form.expiryHint')}><Input id="resp-expiry" type="number" min={15} max={30} value={expiry} onChange={(e) => setExpiry(e.target.value)} /></Field>
@@ -152,7 +153,8 @@ export default function ResponseSettings({ embedded = false }: { embedded?: bool
   const leaving = useLeaving() // No new action; execution can be turned off, Emergency stop stays (frozen.ts)
   const [askOff, setAskOff] = useState(false) // N-H1: on a frozen box turning execution off is one-way for device changes
   // The switch turns execution off at once (a refusal toasts); on a frozen box it asks first, and that dialog shows a refusal and stays open.
-  const off = (onError?: (e: Error) => void) => set.mutate({ enabled: false }, { onSuccess: () => { setAskOff(false); toast.success(t('enable.off')) }, onError })
+  // from the switch (`onError` given), the switch says it once the box shows it; the confirmation says it as it closes
+  const off = (onError?: (e: Error) => void) => set.mutate({ enabled: false }, { onSuccess: () => { setAskOff(false); if (!onError) toast.success(t('enable.off')) }, onError })
   if (q.isPending) return <Loading />
   if (q.error) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />
   const s = q.data
@@ -166,7 +168,7 @@ export default function ResponseSettings({ embedded = false }: { embedded?: bool
           <Card className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               <Switch id="resp-exec" checked={s.execution} disabled={leaving && !s.execution} pending={set.isPending} failed={set.isError} title={leaving && !s.execution ? t('leaving.frozen') : undefined}
-                onCheckedChange={(v) => (v ? setOpen(true) : leaving ? setAskOff(true) : off((e) => toast.error(errText(e))))} />
+                saved={(v) => (v || leaving ? null : t('enable.off'))} onCheckedChange={(v) => (v ? setOpen(true) : leaving ? setAskOff(true) : off((e) => toast.error(errorText(e))))} />
               <label htmlFor="resp-exec" className="grid text-sm"><span className="font-medium">{t('settings.switch')}</span>
                 <span className="text-meta text-muted">{s.execution ? t('settings.on', { who: s.accepted_by ?? '', time: fmtDateTime(s.accepted_at) }) : t('settings.off')}</span></label>
             </div>
@@ -174,7 +176,7 @@ export default function ResponseSettings({ embedded = false }: { embedded?: bool
           </Card>
           {s.breaker_tripped_at || s.stopped_at ? (
             <Notice tone="danger" role="alert" className="mb-0" title={t('safety.tripped')}
-              actions={leaving ? undefined : <Button busy={reset.isPending} busyLabel={t('resuming')} onClick={() => reset.mutate(undefined, { onSuccess: () => toast.success(t('safety.resumed')), onError: (e) => toast.error(errText(e)) })}>{t('safety.resume')}</Button>}>
+              actions={leaving ? undefined : <Button busy={reset.isPending} busyLabel={t('resuming')} onClick={() => reset.mutate(undefined, { onSuccess: () => toast.success(t('safety.resumed')), onError: (e) => toast.error(errorText(e)) })}>{t('safety.resume')}</Button>}>
               {s.stopped_at ? t('safety.stoppedBody', { time: fmtDateTime(s.stopped_at) }) : t('safety.trippedBody', { max: s.breaker_max_per_hour, time: fmtDateTime(s.breaker_tripped_at), who: s.breaker_notified.join(', ') })}
             </Notice>
           ) : null}

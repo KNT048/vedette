@@ -19,7 +19,6 @@ const ALLOWED: { file: string; count: number; why: string }[] = [
   { file: 'features/core/CommunitySection.tsx', count: 1, why: 'the two switches toast; the relay address dialog says its failure under the field' },
   { file: 'features/core/DataSection.tsx', count: 1, why: 'the page download buttons; the backup dialog has its own mutation of the same name' },
   { file: 'features/exposure/IssuesPanel.tsx', count: 1, why: 'Reopen from a row or the selection bar; from the issue dialog it shows in the footer' },
-  { file: 'features/exposure/ScanBar.tsx', count: 1, why: 'Scan now without a confirmation dialog; the confirmation shows a refusal in its footer' },
   { file: 'features/findings/AskDialog.tsx', count: 1, why: 'Undo, in the success toast, runs after the dialog has closed' },
   { file: 'features/inventory/SnmpCard.tsx', count: 1, why: 'the result of Check now (the device did not answer), not a failed request' },
   { file: 'features/notify/ChannelsSettings.tsx', count: 3, why: 'a test send reports its result as a toast and in the row, after the dialog has closed; a row switch saves with no dialog open (after the email warning, its failure stays in that dialog)' },

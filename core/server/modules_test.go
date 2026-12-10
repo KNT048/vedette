@@ -190,6 +190,7 @@ var contractRoutes = map[string][]string{
 	"exposure": {
 		"DELETE /exposure/box-ip/ignored/{ip}",
 		"DELETE /exposure/tree/{id}",
+		"DELETE /exposure/tree/{id}/auto-scan",
 		"GET /exposure/greenbone",
 		"GET /exposure/issues/exploited",
 		"GET /exposure/scans/{run_id}/report",
@@ -209,6 +210,7 @@ var contractRoutes = map[string][]string{
 		"POST /exposure/tree/{id}/verify",
 		"PUT /exposure/box-ip/settings",
 		"PUT /exposure/greenbone",
+		"PUT /exposure/tree/{id}/auto-scan",
 		"PUT /exposure/tree/{id}/deep-settings",
 	},
 	"feeds": {

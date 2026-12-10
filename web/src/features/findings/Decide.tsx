@@ -13,11 +13,11 @@ import { useCan } from '@/lib/session'
 import { useRejectIdentity, useRejectProposal, useReopen } from './api'
 import { deviceName, hasIp, isOpen } from './basis'
 import { canConfirm, canUndo, ConfirmButton, ConfirmDialog, UndoButton } from './Confirm'
-import { errMsg } from './errors'
 import { HandleDialog } from './HandleDialog'
 import { AiCheckedBadge, AiIdentityBadge, AiIdentityConfirm } from './Possible'
 import { isCommunity } from './research'
 import type { FindingDetail, View } from './types'
+import { errorText } from '@/lib/errorText'
 
 /** "Close…" (an open finding) or "Reopen" (a closed one): the surface's one primary action; "Confirm affected" beside it when a
  *  person may confirm it. */
@@ -33,7 +33,7 @@ export function DecideAction({ f, size }: { f: FindingDetail; size?: 'sm' }) {
   if (!isOpen(f.status)) {
     return (
       <Button size={size} variant="primary" disabled={!can} title={need} busy={reopen.isPending} busyLabel={t('status.reopening')}
-        onClick={() => reopen.mutate({ id: f.id, note: '' }, { onSuccess: () => toast.success(t('status.reopened')), onError: (e) => toast.error(errMsg(e)) })}>{t('status.reopen')}</Button>
+        onClick={() => reopen.mutate({ id: f.id, note: '' }, { onSuccess: () => toast.success(t('status.reopened')), onError: (e) => toast.error(errorText(e)) })}>{t('status.reopen')}</Button>
     )
   }
   const name = deviceName(f.asset, t('removedDevice'))
@@ -89,8 +89,8 @@ function NotRight({ findingId, view, open }: { findingId: string; view: View | u
   const need = can ? undefined : t('common:needRole', { role: t('common:role.operator') })
   const host = reading?.reading?.host ?? t('possible.chip.theRecord')
   const community = reading ? isCommunity(reading) : false
-  const rejectReading = () => reading && reject.mutate({ key: reading.key }, { onSuccess: () => toast.success(t('possible.aiReadRejected')), onError: (e) => toast.error(errMsg(e)) })
-  const rejectProduct = () => product && rejectId.mutate({ id: findingId }, { onSuccess: () => toast.success(t('identity.rejected', { title: product.title })), onError: (e) => toast.error(errMsg(e)) })
+  const rejectReading = () => reading && reject.mutate({ key: reading.key }, { onSuccess: () => toast.success(t('possible.aiReadRejected')), onError: (e) => toast.error(errorText(e)) })
+  const rejectProduct = () => product && rejectId.mutate({ id: findingId }, { onSuccess: () => toast.success(t('identity.rejected', { title: product.title })), onError: (e) => toast.error(errorText(e)) })
   const busy = reject.isPending || rejectId.isPending
   if (reading && product) {
     return (

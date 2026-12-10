@@ -67,6 +67,11 @@ export interface FindingRecord {
   reopened: { why: 'still_detected' | 'detected_again' | 'acceptance_expired'; at: string; by?: string | null } | null
   /** Open, and the data no longer detects it while nothing proves it gone: why it is held open. */
   held?: Held | null
+  /** Mitigated: the day the measure is due for review, whether that day came, and a network reading after the mark that still
+   *  reached the flaw. */
+  review_at?: string | null
+  review_told?: boolean
+  mitigation_seen?: { at: string; what: string } | null
   events: FindingEvent[]
   /** A finding a person confirmed from an AI proposal: the AI's check it rests on. */
   ai_check?: PossibleCheck
@@ -224,7 +229,9 @@ export function seedFindingRecords(): FindingRecord[] {
       resolution: 'patched', via: 'version_moved', resolved_by: 'system', from_version: '22631.4602', to_version: '22631.4751' }, 60, 2),
     handled({ id: 'fv-srvacc-sql-1', asset_id: 'a-srvacc', cve: 'CVE-2024-49112', software: { id: 's-srvacc-sql', name: 'Microsoft SQL Server', version: '2019' }, verified: 'device', basis: 'device_version',
       fix: fixOf('microsoft:sql_server_2019', 'SQL Server 2019', 'update', '15.0.4415.2'), layer: 4, reasons: [edge(120)],
-      resolution: 'mitigated', via: 'person', resolved_by: 'it@acme.example', note: 'Port 1433 closed at the firewall until the update window' }, 30, 4),
+      resolution: 'mitigated', via: 'person', resolved_by: 'it@acme.example', note: 'Port 1433 closed at the firewall until the update window',
+      // a scan after the mark still reached the port, and the review day came: both wait for a person
+      review_at: day(1), review_told: true, mitigation_seen: { at: D(0, 5), what: 'a network scan still saw Microsoft SQL Server 2019 answering on port 1433' } }, 30, 4),
     handled({ id: 'fv-pc03-win-1', asset_id: 'a-pc03', cve: 'CVE-2025-21418', software: { id: 's-pc2', name: 'Windows', version: '10 Pro 22H2' }, verified: 'device', basis: 'device_version',
       fix: fixOf('microsoft:windows_10_22h2', 'Windows 10 22H2', 'os_update', '19045.5487', 'KB5051974'), layer: 5, reasons: [],
       resolution: 'accepted', via: 'person', resolved_by: 'admin@acme.example', note: 'Replaced next month', accepted_until: ahead(30) }, 20, 6),

@@ -12,7 +12,7 @@ import { PageHeader } from '@/components/common/PageHeader'
 import { PageTabs } from '@/components/common/PageFrame'
 import { RequireModule } from '@/components/common/States'
 import { Segmented } from '@/components/ui/segmented'
-import { FINDING_RESOLUTIONS, OPEN_FINDING_STATUSES, type OpenFindingStatus } from '@/lib/statusCodes'
+import { CLOSING_RESOLUTIONS, FINDING_RESOLUTIONS, OPEN_FINDING_STATUSES, type OpenFindingStatus } from '@/lib/statusCodes'
 import { useStatusLabel } from '@/components/common/status'
 import { useStillLoading } from '@/features/feeds/DataReadiness'
 import { useDeviceCards, useFixCards, useHandledList, useOverview, usePossibleCounts, useReviewTotal } from './api'
@@ -94,7 +94,9 @@ function Screen() {
   // the AI suggestions that wait for review are listed apart from the maybe-affected CVEs (the possible count holds them too)
   const undecided = review === undefined || !possible ? undefined : Math.max(0, possible.possible - review)
   const needs = review === undefined || undecided === undefined ? undefined : review + undecided
-  const handled = useHandledList({}, { offset: 0, limit: 1 }).data?.total
+  // what was closed, and apart from it the mitigations: still affected, never counted as closed
+  const handled = useHandledList({ resolution: CLOSING_RESOLUTIONS.join(',') }, { offset: 0, limit: 1 }).data?.total
+  const mitigatedN = useHandledList({ resolution: 'mitigated' }, { offset: 0, limit: 1 }).data?.total
   const ignored = useDeviceCards({ ignored: true }, { offset: 0, limit: 1 }).data?.total
   const named = useDeviceCards({ device }, { offset: 0, limit: 1 }, !!device).data?.items[0]?.device.name
 
@@ -142,7 +144,7 @@ function Screen() {
               <FilterChips required className="mx-0 px-0" label={t('tabs.closedViews')} value={closedShow}
                 onChange={(v) => patch(v === 'ignored' ? { show: 'ignored', resolution: null } : { show: null, resolution: v === 'all' ? null : v })} options={[
                   { value: 'all', label: t('handledTab.all'), count: handled },
-                  ...FINDING_RESOLUTIONS.map((r) => ({ value: r, label: label(r), title: t(`common:findingStatus.meaning.${r}`) })),
+                  ...FINDING_RESOLUTIONS.map((r) => ({ value: r, label: label(r), title: t(`common:findingStatus.meaning.${r}`), ...(r === 'mitigated' ? { count: mitigatedN } : {}) })),
                   { value: 'ignored', label: t('tabs.ignored'), count: ignored, title: t('tabs.ignoredHint') },
                 ]} />
               {closedShow === 'ignored' ? <IgnoredTab /> : <HandledTab device={device} />}

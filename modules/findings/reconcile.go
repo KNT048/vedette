@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -247,6 +248,10 @@ func (s *Service) applyMatch(ctx context.Context, tx *sql.Tx, a Asset, vulns []V
 		if shadow { // the pass's report: what the gate decided for every finding that went away
 			s.covers.recordGone(g)
 		}
+	}
+	// a person's mitigation: a network reading of its line after the mark says the service still answers
+	if err := s.checkMitigations(ctx, tx, a, existing, now, emit); err != nil {
+		return res, err
 	}
 	if err := replaceQuestions(ctx, tx, a.ID, qs, now); err != nil {
 		return res, err
@@ -568,6 +573,7 @@ type ReconcileResult struct {
 	Reopened  int // findings that opened again
 	Orphans   int // devices whose findings were removed because the device no longer exists
 	Expired   int // accepted risks whose last day passed
+	Reviews   int // mitigations whose review day came (reminded once; they stay mitigated)
 }
 
 // Reconcile heals what a lost event left behind (the bus is best-effort, findings owns the catch-up): it lets time pass for every
@@ -583,7 +589,7 @@ func (s *Service) Reconcile(ctx context.Context) (ReconcileResult, error) {
 		return res, err
 	}
 	var failed []error
-	n, err := s.expireAcceptances(ctx)
+	n, reviews, err := s.expireAcceptances(ctx)
 	if err != nil {
 		if ctx.Err() != nil {
 			return res, ctx.Err()
@@ -591,7 +597,7 @@ func (s *Service) Reconcile(ctx context.Context) (ReconcileResult, error) {
 		s.cfg.Log.WarnContext(ctx, "findings reconcile could not reopen expired risk acceptances", "error", err)
 		failed = append(failed, err)
 	}
-	res.Expired = n
+	res.Expired, res.Reviews = n, reviews
 	ids, err := s.cfg.Inventory.AssetIDs(ctx)
 	if err != nil {
 		return res, errors.Join(append(failed, fmt.Errorf("findings: reconcile: listing devices: %w", err))...)
@@ -775,14 +781,15 @@ func (s *Service) Reconcile(ctx context.Context) (ReconcileResult, error) {
 	}
 	// One line per run, so a box's log shows the pass ran and what it changed (the job's own line is debug).
 	s.cfg.Log.InfoContext(ctx, "findings: reconcile pass done", "devices", res.Devices, "unchanged", res.Unchanged, "created", res.Created, "handled_by_vedette", res.Closed,
-		"reopened", res.Reopened, "devices_removed", res.Orphans, "risk_acceptances_expired", res.Expired)
+		"reopened", res.Reopened, "devices_removed", res.Orphans, "risk_acceptances_expired", res.Expired, "mitigation_reviews_due", res.Reviews)
 	return res, errors.Join(failed...)
 }
 
-// expireAcceptances lets time pass for every accepted risk whose last day is over (TrTick), in one write: it opens again while the
-// data still detects it. A finding of a device a person ignored keeps its acceptance until the device is watched again: no alert
-// about a device nobody watches. It returns how many changed.
-func (s *Service) expireAcceptances(ctx context.Context) (int, error) {
+// expireAcceptances lets time pass for every accepted risk whose last day is over and every mitigation whose review day came and was
+// not told yet (TrTick), in one write: an accepted risk opens again while the data still detects it; a mitigation stays and is
+// reminded once (review_due). A finding of a device a person ignored keeps its acceptance, and its reminder waits, until the device is
+// watched again: no alert about a device nobody watches. It returns how many acceptances ended and how many reviews came.
+func (s *Service) expireAcceptances(ctx context.Context) (expired, reviews int, err error) {
 	ctx, cancel := context.WithTimeout(ctx, eventWriteTimeout)
 	defer cancel()
 	unwatched := map[string]bool{}
@@ -791,10 +798,14 @@ func (s *Service) expireAcceptances(ctx context.Context) (int, error) {
 			unwatched[id] = true
 		}
 	}
-	n := 0
-	err := s.write(ctx, func(tx *sql.Tx, now time.Time, emit func(string, any)) error {
-		n = 0
-		fs, err := queryFindings(ctx, tx, `state = 'handled' AND resolution = 'accepted' AND accepted_until < ?`, dayOf(now).Format(time.DateOnly))
+	err = s.write(ctx, func(tx *sql.Tx, now time.Time, emit func(string, any)) error {
+		expired, reviews = 0, 0
+		if err := healMitigations(ctx, tx, now); err != nil {
+			return err
+		}
+		today := dayOf(now).Format(time.DateOnly)
+		fs, err := queryFindings(ctx, tx, `state = 'handled' AND (resolution = 'accepted' AND accepted_until < ?1
+			OR resolution = 'mitigated' AND review_told = 0 AND review_at <= ?1)`, today)
 		if err != nil {
 			return err
 		}
@@ -806,13 +817,43 @@ func (s *Service) expireAcceptances(ctx context.Context) (int, error) {
 			if err != nil {
 				return err
 			}
-			if len(evs) > 0 {
-				n++
+			switch {
+			case len(evs) == 0:
+			case f.Resolution == ResolutionMitigated:
+				reviews++
+			default:
+				expired++
 			}
 		}
 		return nil
 	})
-	return n, err
+	return expired, reviews, err
+}
+
+// healMitigations writes Finding.healMitigation on the rows an older build wrote after a rollback: a mitigation with no review day, or
+// one before its mark, gets one (MitigationReviewDays after its mark, at least a week ahead so an upgrade does not remind of them all at
+// once) and is not told yet, any other handling loses the review day and the marks, and a half-written sighting or one before the mark
+// is dropped.
+func healMitigations(ctx context.Context, tx *sql.Tx, now time.Time) error {
+	week := dayOf(now).AddDate(0, 0, 7).Format(time.DateOnly)
+	for _, q := range []struct {
+		sql  string
+		args []any
+	}{
+		// none, or one before the mark (an older build marked it again over the last mark's review and its reminder)
+		{`UPDATE fnd_finding SET review_at = max(date(resolved_at, '+` + strconv.Itoa(MitigationReviewDays) + ` days'), ?), review_told = 0
+			WHERE resolution = 'mitigated' AND (review_at IS NULL OR review_at < date(resolved_at))`, []any{week}},
+		// a sighting comes after the mark (an older build's mark again kept the last mark's sighting)
+		{`UPDATE fnd_finding SET mitigation_seen_at = NULL, mitigation_seen = NULL WHERE resolution = 'mitigated' AND mitigation_seen_at < resolved_at`, nil},
+		{`UPDATE fnd_finding SET review_at = NULL, review_told = 0, mitigation_seen_at = NULL, mitigation_seen = NULL
+			WHERE resolution IS NOT 'mitigated' AND (review_at IS NOT NULL OR review_told <> 0 OR mitigation_seen_at IS NOT NULL OR mitigation_seen IS NOT NULL)`, nil},
+		{`UPDATE fnd_finding SET mitigation_seen_at = NULL, mitigation_seen = NULL WHERE (mitigation_seen_at IS NULL) <> (mitigation_seen IS NULL)`, nil},
+	} {
+		if _, err := tx.ExecContext(ctx, q.sql, q.args...); err != nil {
+			return fmt.Errorf("findings: healing the mitigations' review days: %w", err)
+		}
+	}
+	return nil
 }
 
 // splitIdx separates the entries whose findings are announced (added to an exploited list within RecentKEV) from the backlog: an

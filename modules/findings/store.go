@@ -35,6 +35,8 @@ type evidenceDoc struct {
 	Held      GateCause    `json:"held,omitempty"`      // Stored only (Evidence.Held): the closing gate's cause a finding is held open by
 	Recheck   bool         `json:"recheck,omitempty"`   // Stored only (Evidence.Recheck): the closing gate's one look at an older close is still to come
 	Community bool         `json:"community,omitempty"` // Stored only (Evidence.Community): the reading the finding rests on is the shared feed's; the lists read it (CveRow.community)
+	// Stored only (Evidence.MitigationSilence): the network went quiet on the finding while a person's mitigation held it
+	MitigationSilence bool `json:"mitigation_silence,omitempty"`
 }
 
 // identityDoc is the JSON of Evidence.Identity.
@@ -64,7 +66,8 @@ func newEvidenceDoc(e *Evidence) *evidenceDoc {
 	if e == nil {
 		return nil
 	}
-	d := &evidenceDoc{Summary: e.Summary, Template: e.Template, Request: e.Request, Response: e.Response, CheckedAt: e.CheckedAt.UTC(), Agent: e.Agent, AgentRow: e.AgentRow, Source: e.Source, Held: e.Held, Recheck: e.Recheck, Community: e.Community}
+	d := &evidenceDoc{Summary: e.Summary, Template: e.Template, Request: e.Request, Response: e.Response, CheckedAt: e.CheckedAt.UTC(), Agent: e.Agent, AgentRow: e.AgentRow, Source: e.Source, Held: e.Held, Recheck: e.Recheck, Community: e.Community,
+		MitigationSilence: e.MitigationSilence}
 	if n := e.Identity; n != nil {
 		d.Identity = &identityDoc{Method: n.Method, Vendor: n.Vendor, Product: n.Product, Title: n.Title, Publisher: n.Publisher, Name: n.Name, Basis: n.Basis,
 			ConfirmedBy: n.ConfirmedBy, ConfirmedAt: n.ConfirmedAt.UTC()}
@@ -83,7 +86,7 @@ func apiEvidence(e *Evidence) *evidenceDoc {
 	d := newEvidenceDoc(e)
 	if d != nil {
 		// the identity is the View's (View.identity); the held cause is the View's (View.held); the community mark is the row's (CveRow.community)
-		d.Read, d.Identity, d.Held, d.Recheck, d.Community = nil, nil, "", false, false
+		d.Read, d.Identity, d.Held, d.Recheck, d.Community, d.MitigationSilence = nil, nil, "", false, false, false
 	}
 	return d
 }
@@ -92,7 +95,8 @@ func (d *evidenceDoc) evidence() *Evidence {
 	if d == nil {
 		return nil
 	}
-	e := &Evidence{Summary: d.Summary, Template: d.Template, Request: d.Request, Response: d.Response, CheckedAt: d.CheckedAt, Agent: d.Agent, AgentRow: d.AgentRow, Source: d.Source, Held: d.Held, Recheck: d.Recheck, Community: d.Community}
+	e := &Evidence{Summary: d.Summary, Template: d.Template, Request: d.Request, Response: d.Response, CheckedAt: d.CheckedAt, Agent: d.Agent, AgentRow: d.AgentRow, Source: d.Source, Held: d.Held, Recheck: d.Recheck, Community: d.Community,
+		MitigationSilence: d.MitigationSilence}
 	if n := d.Identity; n != nil {
 		e.Identity = &IdentityNote{Method: n.Method, Vendor: n.Vendor, Product: n.Product, Title: n.Title, Publisher: n.Publisher, Name: n.Name, Basis: n.Basis,
 			ConfirmedBy: n.ConfirmedBy, ConfirmedAt: n.ConfirmedAt}
@@ -116,7 +120,7 @@ func encodeEvidence(e *Evidence) (any, error) {
 
 const findingColumns = `id, asset_id, cve, software_id, detected, basis, verified, range_origin, matched_version, fix_kind, fix_version, fix_ref,
 	fix_key, evidence, state, resolution, via, resolved_by, resolved_at, note, accepted_until, from_version, to_version, urgency, urgency_at,
-	first_seen, last_seen, updated_at, fix_channel`
+	first_seen, last_seen, updated_at, fix_channel, review_at, review_told, mitigation_seen_at, mitigation_seen`
 
 // findingSelect is findingColumns as read, with Finding.byEntry from the history: a finding confirmed by a person whose newest
 // confirmed event is Vedette's (only the version a person entered makes Vedette confirm one at that level).
@@ -130,11 +134,12 @@ func scanFinding(s scanner) (Finding, error) {
 		softwareID, matched, fixVersion, fixRef     sql.NullString
 		evidence, resolution, via, resolvedBy, note sql.NullString
 		resolvedAt, until, from, to                 sql.NullString
+		review, seenAt, seen                        sql.NullString
 		urgencyAt, first, last, updated             string
 	)
 	if err := s.Scan(&f.ID, &f.AssetID, &f.CVE, &softwareID, &f.Detected, &basis, &verified, &f.RangeOrigin, &matched, &fixKind, &fixVersion, &fixRef,
 		&f.FixKey, &evidence, &state, &resolution, &via, &resolvedBy, &resolvedAt, &note, &until, &from, &to, &f.Urgency, &urgencyAt,
-		&first, &last, &updated, &channel, &f.byEntry); err != nil {
+		&first, &last, &updated, &channel, &review, &f.ReviewTold, &seenAt, &seen, &f.byEntry); err != nil {
 		return Finding{}, err
 	}
 	f.SoftwareID, f.MatchedVersion = softwareID.String, matched.String
@@ -156,7 +161,8 @@ func scanFinding(s scanner) (Finding, error) {
 	for _, p := range []struct {
 		dst *time.Time
 		src string
-	}{{&f.UrgencyAt, urgencyAt}, {&f.FirstSeen, first}, {&f.LastSeen, last}, {&f.UpdatedAt, updated}, {&f.ResolvedAt, resolvedAt.String}} {
+	}{{&f.UrgencyAt, urgencyAt}, {&f.FirstSeen, first}, {&f.LastSeen, last}, {&f.UpdatedAt, updated}, {&f.ResolvedAt, resolvedAt.String},
+		{&f.MitigationSeenAt, seenAt.String}} {
 		if p.src == "" {
 			continue
 		}
@@ -169,6 +175,13 @@ func scanFinding(s scanner) (Finding, error) {
 			return Finding{}, fmt.Errorf("accepted_until: %w", err)
 		}
 	}
+	if review.Valid {
+		if f.ReviewAt, err = time.Parse(time.DateOnly, review.String); err != nil {
+			return Finding{}, fmt.Errorf("review_at: %w", err)
+		}
+	}
+	f.MitigationSeen = seen.String
+	f.healMitigation()
 	return f, nil
 }
 
@@ -181,7 +194,8 @@ func findingArgs(f Finding) ([]any, error) {
 		string(f.Fix.Kind), nullString(f.Fix.Version), nullString(f.Fix.Ref), f.FixKey, ev, string(f.State), nullString(string(f.Resolution)),
 		nullString(string(f.Via)), nullString(f.ResolvedBy), nullTS(f.ResolvedAt), nullString(f.Note), nullDay(f.AcceptedUntil),
 		nullString(f.FromVersion), nullString(f.ToVersion), f.Urgency, store.FormatTS(f.UrgencyAt), store.FormatTS(f.FirstSeen),
-		store.FormatTS(f.LastSeen), store.FormatTS(f.UpdatedAt), string(f.Fix.Chan())}, nil
+		store.FormatTS(f.LastSeen), store.FormatTS(f.UpdatedAt), string(f.Fix.Chan()), nullDay(f.ReviewAt), f.ReviewTold, nullTS(f.MitigationSeenAt),
+		nullString(f.MitigationSeen)}, nil
 }
 
 func parseTS(s string) (time.Time, error) {
@@ -282,12 +296,13 @@ func writeFinding(ctx context.Context, tx *sql.Tx, f Finding, isNew bool, evs []
 		return err
 	}
 	if isNew {
-		err = execKept(ctx, tx, `INSERT INTO fnd_finding (`+findingColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, args...)
+		err = execKept(ctx, tx, `INSERT INTO fnd_finding (`+findingColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, args...)
 	} else {
 		err = execKept(ctx, tx, `UPDATE fnd_finding SET software_id = ?4, detected = ?5, basis = ?6, verified = ?7, range_origin = ?8,
 			matched_version = ?9, fix_kind = ?10, fix_version = ?11, fix_ref = ?12, fix_key = ?13, evidence = ?14, state = ?15, resolution = ?16,
 			via = ?17, resolved_by = ?18, resolved_at = ?19, note = ?20, accepted_until = ?21, from_version = ?22, to_version = ?23, urgency = ?24,
-			urgency_at = ?25, first_seen = ?26, last_seen = ?27, updated_at = ?28, fix_channel = ?29 WHERE id = ?1`, args...)
+			urgency_at = ?25, first_seen = ?26, last_seen = ?27, updated_at = ?28, fix_channel = ?29, review_at = ?30, review_told = ?31,
+			mitigation_seen_at = ?32, mitigation_seen = ?33 WHERE id = ?1`, args...)
 	}
 	if err != nil {
 		return fmt.Errorf("findings: writing finding: %w", err)

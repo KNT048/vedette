@@ -13,8 +13,10 @@ const (
 	MaxNote = 500
 	// MinReasonNote is the shortest note for false_positive, not_relevant and accepted, and for a person's confirmation.
 	MinReasonNote = 3
-	// MaxAcceptDays is how far ahead a risk can be accepted.
+	// MaxAcceptDays is how far ahead a risk can be accepted, and a mitigation's review day set.
 	MaxAcceptDays = 365
+	// MitigationReviewDays is how far ahead a mitigation's review day is when the person sets none.
+	MitigationReviewDays = 90
 	// SystemUser is the actor of what Vedette does by itself.
 	SystemUser = "system"
 
@@ -41,6 +43,14 @@ func validUntil(until, now time.Time) error {
 	today := dayOf(now)
 	if until.IsZero() || !until.Equal(dayOf(until)) || until.Before(today) || until.After(today.AddDate(0, 0, MaxAcceptDays+1)) {
 		return fmt.Errorf("findings: accepting the risk until %s: %w", until.Format(time.DateOnly), ErrBadUntil)
+	}
+	return nil
+}
+
+// validReview checks a mitigation's review day like validUntil checks an accepted risk's last day, with its own answer (bad_review).
+func validReview(review, now time.Time) error {
+	if validUntil(review, now) != nil {
+		return fmt.Errorf("findings: reviewing the mitigation on %s: %w", review.Format(time.DateOnly), ErrBadReview)
 	}
 	return nil
 }

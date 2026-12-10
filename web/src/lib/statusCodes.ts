@@ -9,6 +9,9 @@ export type OpenFindingStatus = (typeof OPEN_FINDING_STATUSES)[number]
 /** How a finding was handled; a handled finding's status is its resolution. */
 export const FINDING_RESOLUTIONS = ['patched', 'mitigated', 'accepted', 'not_relevant', 'false_positive'] as const
 export type FindingResolution = (typeof FINDING_RESOLUTIONS)[number]
+/** The resolutions that close a finding: every one but mitigated, which leaves it affected (a measure blocks the attack). The Closed
+ *  list's "All" and its count are these; mitigations are their own group. */
+export const CLOSING_RESOLUTIONS = FINDING_RESOLUTIONS.filter((r) => r !== 'mitigated')
 
 /** A finding's one status, most urgent first: the five urgency layers, then the handled statuses. */
 export const FINDING_STATUSES = [...OPEN_FINDING_STATUSES, ...FINDING_RESOLUTIONS] as const

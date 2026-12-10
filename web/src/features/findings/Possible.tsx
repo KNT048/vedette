@@ -2,7 +2,7 @@
 // counted apart from the open findings ("158 open findings · 16 possible") and shown after them: in By device one row per device,
 // in By fix one row per product and version, on the device page the device's software lines. Each software line says the one input
 // that would decide its CVEs (the version, the system, the package release) and each CVE says in plain words why it is undecided,
-// with one answer menu (Affected, Not affected, Accept the risk), and one sentence names its cause (what would decide it). "Check N
+// with one answer menu (Affected, Not affected, Mitigated, Accept the risk), and one sentence names its cause (what would decide it). "Check N
 // possible" reads the CVEs' vendor advisories on the box first and asks the AI only about the rest; with an AI provider set up, the box
 // also does this by itself after each match pass. The AI reads the vendor's statement for the release line: affected (its quote found
 // in the page) opens a finding labelled "Read by AI from <host>" that a person rejects in one click; not affected from the vendor's own
@@ -30,6 +30,7 @@ import { VersionDialog } from '@/features/inventory/VersionDialog'
 import { useAiConfig } from '@/features/ai/api'
 import { useAllPossible, useAnswer, useAnswered, useConfirmIdentity, useConfirmProposal, useIgnoreQuestions, usePossibleCheck, useRejectIdentity, useRejectProposal, useStartPossibleCheck, useUnanswer, useUnconfirmIdentity } from './api'
 import { AcceptRiskDialog } from './AcceptRiskDialog'
+import { MitigateDialog } from './Mitigate'
 import { AskDialog, type AskDone } from './AskDialog'
 import { PAGE_MAX } from './contract'
 import { linkLabels } from './links'
@@ -355,7 +356,7 @@ function Conflict({ check, answer }: { check: PossibleCheck | null; answer: 'aff
 
 // ---- answers
 
-type Answering = { kind: 'affected' | 'not_affected' | 'accept' }
+type Answering = { kind: 'affected' | 'not_affected' | 'mitigate' | 'accept' }
 
 /** The answer dialogs of one CVE. Affected needs a note saying what makes the person sure; Not affected says why; both show the
  *  evidence a check found when the answer contradicts it. */
@@ -366,6 +367,9 @@ function AnswerDialogs({ r, answering, onClose }: { r: PossibleRow; answering: A
   const words = { cve: r.cve, device: r.device.name }
   if (answering.kind === 'accept') {
     return <AcceptRiskDialog device={r.device} line={r.software} question={r.id} what={r.cve} count={1} onClose={onClose} />
+  }
+  if (answering.kind === 'mitigate') {
+    return <MitigateDialog device={r.device} line={r.software} question={r.id} what={r.cve} count={1} onClose={onClose} />
   }
   const a = answering.kind
   // "not affected" leaves the list and no finding records it: the toast can take it back (it is also listed under Answered)
@@ -379,7 +383,8 @@ function AnswerDialogs({ r, answering, onClose }: { r: PossibleRow; answering: A
   )
 }
 
-/** One CVE's answers in one menu: Affected (an admin, as Confirm affected), Not affected, Accept the risk. */
+/** One CVE's answers in one menu: Affected (an admin, as Confirm affected), Not affected, Mitigated (affected, the attack blocked by a
+ *  measure: an admin), Accept the risk. */
 export function AnswerMenu({ r, only }: { r: PossibleRow; only?: 'affected' }) {
   const { t } = useTranslation('findings')
   const roles = useRoles()
@@ -398,6 +403,7 @@ export function AnswerMenu({ r, only }: { r: PossibleRow; only?: 'affected' }) {
           <DropdownMenuContent align="end">
             <DropdownMenuItem disabled={!roles.admin} title={roles.needAdmin} onSelect={() => setAnswering({ kind: 'affected' })}>{t('possible.answer.affectedMenu')}</DropdownMenuItem>
             <DropdownMenuItem disabled={!roles.operator} title={roles.needOperator} onSelect={() => setAnswering({ kind: 'not_affected' })}>{t('possible.answer.not_affectedMenu')}</DropdownMenuItem>
+            <DropdownMenuItem disabled={!roles.admin} title={roles.needAdmin} onSelect={() => setAnswering({ kind: 'mitigate' })}>{t('mitigate.menu')}</DropdownMenuItem>
             <DropdownMenuItem disabled={!roles.admin} title={roles.needAdmin} onSelect={() => setAnswering({ kind: 'accept' })}>{t('possible.answer.acceptMenu')}</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -646,7 +652,7 @@ function IgnoreDialog({ device, line, count, onClose }: { device: DeviceRef; lin
 export function BulkMenu({ device, line, count, text }: { device: DeviceRef; line: { id: string; name: string } | null; count: number; text?: string }) {
   const { t } = useTranslation('findings')
   const roles = useRoles()
-  const [doing, setDoing] = useState<'ignore' | 'accept' | null>(null)
+  const [doing, setDoing] = useState<'ignore' | 'mitigate' | 'accept' | null>(null)
   const label = line ? t('possible.bulk.menuLineOf', { software: line.name, device: device.name }) : t('possible.bulk.menuDeviceOf', { device: device.name })
   return (
     <>
@@ -657,10 +663,12 @@ export function BulkMenu({ device, line, count, text }: { device: DeviceRef; lin
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           <DropdownMenuItem disabled={!roles.operator} title={roles.needOperator} onSelect={() => setDoing('ignore')}>{t('possible.bulk.ignore', { count })}</DropdownMenuItem>
+          {line ? <DropdownMenuItem disabled={!roles.admin} title={roles.needAdmin} onSelect={() => setDoing('mitigate')}>{t('mitigate.bulk', { count })}</DropdownMenuItem> : null}
           <DropdownMenuItem disabled={!roles.admin} title={roles.needAdmin} onSelect={() => setDoing('accept')}>{t('possible.bulk.accept', { count })}</DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
       {doing === 'ignore' ? <IgnoreDialog device={device} line={line} count={count} onClose={() => setDoing(null)} /> : null}
+      {doing === 'mitigate' && line ? <MitigateDialog device={device} line={line} what={line.name} count={count} onClose={() => setDoing(null)} /> : null}
       {doing === 'accept' ? <AcceptRiskDialog device={device} line={line} what={line?.name ?? t('possible.bulk.everything')} count={count} onClose={() => setDoing(null)} /> : null}
     </>
   )
@@ -673,6 +681,7 @@ export function LineBlock({ l, withDevice = false, bulk = true }: { l: PossibleL
   const { t } = useTranslation('findings')
   const roles = useRoles()
   const [input, setInput] = useState<Exclude<LineInput, null> | null>(null)
+  const [mitigating, setMitigating] = useState(false)
   const name = nameOf(l.software, t('possible.theSoftware'))
   const need = inputOf(l)
   const exploited = exploitedOf(l.rows)
@@ -694,10 +703,17 @@ export function LineBlock({ l, withDevice = false, bulk = true }: { l: PossibleL
           <Button size="sm" variant="primary" disabled={!roles.operator} title={roles.needOperator} aria-label={t(`possible.line.${need}Of`, { software: name, device: l.device.name })}
             onClick={() => setInput(need)}>{t(`possible.line.${need}`)}</Button>
         ) : null}
+        {/* the input that decides the line may be one the person cannot give (an old device, no way to read its version): the attack
+            path blocked instead is an answer of its own, never a "not affected" */}
+        {need && l.software ? (
+          <Button size="sm" disabled={!roles.admin} title={roles.needAdmin} aria-label={t('mitigate.lineOf', { software: name, device: l.device.name })}
+            onClick={() => setMitigating(true)}>{t('mitigate.menu')}</Button>
+        ) : null}
         {l.software && bulk ? <BulkMenu device={l.device} line={{ id: l.software.id, name }} count={l.rows.length} /> : null}
       </>}>
       <Rows rows={l.rows} label={t('possible.line.cvesOf', { software: name, device: l.device.name })} />
       {input ? <LineInputDialog l={l} input={input} onClose={() => setInput(null)} /> : null}
+      {mitigating && l.software ? <MitigateDialog device={l.device} line={{ id: l.software.id }} what={name} count={l.rows.length} onClose={() => setMitigating(false)} /> : null}
     </ListRow>
   )
 }

@@ -71,7 +71,11 @@ func TestPerfRematchAll(t *testing.T) {
 		t.Fatal(err)
 	}
 	svc.SetChecker(possibleChecker{feeds: fs.Store(), reg: reg, records: &recordCache{}})
-	ids := queryStrings(t, db, `SELECT id FROM inv_asset ORDER BY id`)
+	ids, err := inv.AssetIDs(ctx) // inventory's devices (only inventory reads its tables)
+	if err != nil {
+		t.Fatal(err)
+	}
+	slices.Sort(ids)
 	passes := 1
 	if n, err := fmt.Sscan(os.Getenv("VEDETTE_PERF_PASSES"), &passes); n != 1 || err != nil || passes < 1 {
 		passes = 1

@@ -15,7 +15,7 @@ type matchPhases struct {
 }
 
 // slowMatch is the time past which one device's match is logged with its steps.
-const slowMatch = 10 * time.Second
+var slowMatch = 10 * time.Second
 
 type phasesKey struct{}
 

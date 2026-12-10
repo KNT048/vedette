@@ -1,13 +1,11 @@
 package findings
 
 import (
-	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
-	"maps"
 	"runtime/debug"
 	"slices"
 	"sync"
@@ -219,7 +217,8 @@ func (s *Service) MatchForEvents(ctx context.Context, assetID string, queued tim
 func (s *Service) matchLogged(ctx context.Context, assetID string, c matchCause) (res UpsertResult, err error) {
 	ctx, cancel := eventContext(ctx)
 	defer cancel()
-	defer context.AfterFunc(s.life(), cancel)() // cut loose from its caller, never from the service's end: a stop does not wait 10 min
+	// cut loose from its caller, never from the service's end: a stop does not wait 10 min for it
+	defer context.AfterFunc(s.life(), cancel)() //nolint:contextcheck // the service's life, on purpose not the caller's
 	asked := time.Now()
 	if c.queued.IsZero() {
 		c.queued = s.now()
@@ -671,11 +670,6 @@ func diffSnapshots(out *oc.Outcome, before, after snapshot, named []string) (ask
 		}
 	}
 	return asked, open
-}
-
-// sortedByCVE is the ids of fs by CVE, then id: the CVEs an outcome lists come in one order.
-func sortedByCVE(fs map[string]snapFinding) []string {
-	return slices.SortedFunc(maps.Keys(fs), func(a, b string) int { return cmp.Or(cmp.Compare(fs[a].cve, fs[b].cve), cmp.Compare(a, b)) })
 }
 
 // mainReason is what most of the asked questions ask, in words; with none asked, what most of the open ones ask.

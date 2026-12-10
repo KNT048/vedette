@@ -168,6 +168,18 @@ detail is in its doc comment.
   `TestContract_AnotherBuilderOfTheSameReleaseMatchesTheDeviceAgain`.
 - **INV-41** A person corrects what a device runs (OS, a software's version); the correction drives matching until cleared or
   lapsed (INV-52). A person can mark a line not installed; it holds until a reading first seen after the mark.
+- **INV-60** A person's answer about the system one software line runs on (findings' platform questions: `PATCH …/software/{sid}
+  {platform: {is} | {not}}`, `platformsaid.go`) is a correction of the line, never of the device: the device's OS and every other
+  line stay as their sources say. `is` (the system it runs on) replaces what was said before; `not` (the systems it does not run on,
+  the answer "Another system") is added to the ones said before; `{}` clears it. It is sent alone (400 `bad_edit` with another field
+  or on a line marked not installed; 400 `bad_platform`). Each change writes one history row (`platform_set`, `platform_cleared`) and
+  one audit row (`inventory.software_platform`) and matches the device again. The answer is given against the line's evidence
+  (`lineBasis`: each source that reads it, the TCP ports a network scan read it on, the system its agent's OS names, never its
+  version): `MatchInput` gives it (`MatchSoftware.Platform`) only while that evidence holds, and every write that moves it (a reading of
+  the line, the device's open ports, the agent's OS) clears it with a history row (`platform_lapsed`, naming the new evidence) and
+  tells findings, which asks again. A version change keeps it. `MatchSoftware.Ports` are the TCP ports a network scan's reading was
+  read on (its `port-N` instance, else the open ports of the same source and address naming its product with its version, or its
+  product alone): the service a finding of the line is about. `TestPlatformSaid_*`.
 - **INV-41a** What a person gives a line is a claim checked against the line's evidence (`Edit`, `checkClaim`), never trusted or
   dropped silently: a package release only on a distribution package (`packageLine`: the device's OS names a Linux distribution, or a
   source read the line from a package database or with a package release; or the text is itself a distribution's release,

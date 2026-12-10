@@ -579,6 +579,8 @@
     "skipped_other": "{{count}} already were.",
     "skippedExploited_one": "{{count}} skipped: exploited, open it to decide.",
     "skippedExploited_other": "{{count}} skipped: exploited, open each one to decide.",
+    "nothingExploited_one": "Nothing closed: {{count}} is exploited now, open it to decide.",
+    "nothingExploited_other": "Nothing closed: {{count}} are exploited now, open each one to decide.",
     "group": {
       "fixed": "It is fixed",
       "blocked": "The attack is blocked, the flaw stays",
@@ -1254,7 +1256,7 @@
       "shared_hardware": "Some Juniper lines are built on another line's hardware: the EX4600 and EX4650 on the QFX5100 and QFX5120, the EX9200 and EX9250 on the MX Series' line cards. A flaw listed for one may be in the other.",
       "nvd_may_cover": "The vendor's record names other hardware, but NVD lists this version as affected without limiting it to that hardware.",
       "hybrid_model": "Some Juniper lines are built on another line's hardware (an EX4600 on a QFX5100), so a flaw the vendor lists for other hardware may still be in it. Check what the flaw needs, then decide.",
-      "unverified": "A network announcement such as LLDP can come from any device, and an older SNMP answer, a Virtual Chassis or stack, or an OS a person set may name other hardware than the one that runs this version. A recent answer is one from the last 15 days.",
+      "unverified": "A network announcement such as LLDP can come from any device; an older SNMP answer or a Virtual Chassis or stack may name other hardware than the one that runs this version; or a person set the OS, so the SNMP model may be of other hardware than the one that runs this version. A recent answer is one from the last 15 days.",
       "same_series": "Vedette reads hardware by its name only, and a listed name with the same letters as this model may be the same product line.",
       "nvd_unread": "Until then, NVD's rows may name hardware this model is, so Vedette keeps the finding open.",
       "yours": "Not relevant is your decision: Vedette records it with your name and this evidence as its note."

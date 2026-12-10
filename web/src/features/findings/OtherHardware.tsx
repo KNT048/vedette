@@ -29,7 +29,8 @@ const BULK: readonly Kept[] = ['unverified', 'same_series', 'nvd_unread']
 const ONE: readonly Kept[] = ['exploited', 'exploit_signal', 'hybrid_model']
 /** A person is asked to rule it out; the device may be affected otherwise (shared_hardware, nvd_may_cover): no offer to close. */
 const invites = (k: Kept) => BULK.includes(k) || ONE.includes(k)
-const exploitedHere = (s: StatusCode) => s === 'under_attack' || s === 'exploited'
+// exploited or under attack here, or a public exploit since the note was written: decided one at a time, never in bulk
+const exploitedHere = (s: StatusCode) => s === 'under_attack' || s === 'exploited' || s === 'public_exploit'
 
 /** How many hardware names a sentence names before "and N more". */
 const NAMED = 5

@@ -51055,13 +51055,13 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwar
 
 func (s FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKept) Validate() error {
 	switch s {
-	case "exploited":
-		return nil
-	case "exploit_signal":
-		return nil
 	case "shared_hardware":
 		return nil
 	case "nvd_may_cover":
+		return nil
+	case "exploited":
+		return nil
+	case "exploit_signal":
 		return nil
 	case "hybrid_model":
 		return nil
@@ -58478,13 +58478,13 @@ func (s *FindingsGetFindingsIDViewOKOtherHardware) Validate() error {
 
 func (s FindingsGetFindingsIDViewOKOtherHardwareKept) Validate() error {
 	switch s {
-	case "exploited":
-		return nil
-	case "exploit_signal":
-		return nil
 	case "shared_hardware":
 		return nil
 	case "nvd_may_cover":
+		return nil
+	case "exploited":
+		return nil
+	case "exploit_signal":
 		return nil
 	case "hybrid_model":
 		return nil
@@ -61231,13 +61231,13 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardware) V
 
 func (s FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKept) Validate() error {
 	switch s {
-	case "exploited":
-		return nil
-	case "exploit_signal":
-		return nil
 	case "shared_hardware":
 		return nil
 	case "nvd_may_cover":
+		return nil
+	case "exploited":
+		return nil
+	case "exploit_signal":
 		return nil
 	case "hybrid_model":
 		return nil
@@ -76042,13 +76042,13 @@ func (s *FindingsPostFindingsIDReopenOKOtherHardware) Validate() error {
 
 func (s FindingsPostFindingsIDReopenOKOtherHardwareKept) Validate() error {
 	switch s {
-	case "exploited":
-		return nil
-	case "exploit_signal":
-		return nil
 	case "shared_hardware":
 		return nil
 	case "nvd_may_cover":
+		return nil
+	case "exploited":
+		return nil
+	case "exploit_signal":
 		return nil
 	case "hybrid_model":
 		return nil
@@ -78430,13 +78430,13 @@ func (s *FindingsPostFindingsIDUnverifyOKOtherHardware) Validate() error {
 
 func (s FindingsPostFindingsIDUnverifyOKOtherHardwareKept) Validate() error {
 	switch s {
-	case "exploited":
-		return nil
-	case "exploit_signal":
-		return nil
 	case "shared_hardware":
 		return nil
 	case "nvd_may_cover":
+		return nil
+	case "exploited":
+		return nil
+	case "exploit_signal":
 		return nil
 	case "hybrid_model":
 		return nil
@@ -80783,13 +80783,13 @@ func (s *FindingsPostFindingsIDVerifyOKOtherHardware) Validate() error {
 
 func (s FindingsPostFindingsIDVerifyOKOtherHardwareKept) Validate() error {
 	switch s {
-	case "exploited":
-		return nil
-	case "exploit_signal":
-		return nil
 	case "shared_hardware":
 		return nil
 	case "nvd_may_cover":
+		return nil
+	case "exploited":
+		return nil
+	case "exploit_signal":
 		return nil
 	case "hybrid_model":
 		return nil

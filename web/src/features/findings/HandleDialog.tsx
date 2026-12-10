@@ -105,7 +105,9 @@ export function HandleDialog({ device, rows, fix, software, complete = false, re
         // what was left out: already handled this way, and (a bulk offer) exploited by now, which a person decides one at a time
         const exploited = r.exploited ?? 0
         const already = r.skipped - exploited
-        const said = [done, already > 0 ? t('handle.skipped', { count: already }) : '', exploited > 0 ? t('handle.skippedExploited', { count: exploited }) : ''].filter(Boolean).join(' ')
+        // nothing closed because every one is exploited by now: say that, not "Closed 0 findings"
+        const said = r.handled === 0 && already === 0 && exploited > 0 ? t('handle.nothingExploited', { count: exploited })
+          : [done, already > 0 ? t('handle.skipped', { count: already }) : '', exploited > 0 ? t('handle.skippedExploited', { count: exploited }) : ''].filter(Boolean).join(' ')
         if (exploited > 0) toast.warning(said); else toast.success(said)
         onClose()
       },

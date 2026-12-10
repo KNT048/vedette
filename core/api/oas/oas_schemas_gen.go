@@ -90472,21 +90472,23 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCause) U
 // hardware than the model the device states. Vedette keeps the finding open (kept) and offers a person
 // "Not relevant" with this evidence: a person's handling, never a proof.
 type FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardware struct {
-	// Why Vedette keeps the finding open, the first that holds. The device may be affected: exploited =
-	// the CVE is on an exploited list or the finding is exploited or under attack here (never in bulk: a
-	// person decides one finding at a time); exploit_signal = a public exploit or another exploitation
-	// signal names the CVE (one at a time); shared_hardware = a line listed shares the model's hardware
-	// (EX4600 and EX4650 with QFX5100 and QFX5120, EX9200 and EX9250 with MX line cards), so a flaw listed
-	// for it may be in this device (no offer to close); nvd_may_cover = NVD lists this version as affected
-	// on every device or on hardware this model may be (no offer to close). The model alone keeps it open:
-	// hybrid_model = the model's line is built on another line's hardware, so Vedette does not rule
-	// hardware out by its name (one at a time); unverified = Vedette takes a model as proof only from a
-	// recent SNMP answer of one chassis that also states this OS version, and this one is not (a network
-	// announcement such as LLDP, an older answer, a Virtual Chassis or stack, an OS a person set);
-	// same_series = some hardware listed has the model's letters ("EX4100 Series" for an EX4200-48T),
-	// which Vedette does not tell apart by name; nvd_unread = NVD's rows of this version were read before
-	// Vedette kept their hardware, and the next full read of NVD decides. Only unverified, same_series and
-	// nvd_unread are offered in bulk, and never on an exploited finding.
+	// Why Vedette keeps the finding open, the first that holds. The device may be affected:
+	// shared_hardware = a line listed shares the model's hardware (EX4600 and EX4650 with QFX5100 and
+	// QFX5120, EX9200 and EX9250 with MX line cards), so a flaw listed for it may be in this device;
+	// nvd_may_cover = NVD lists this version as affected on every device or on hardware this model may be
+	// (these two come first and are never offered to close, whatever the exploitation: the status says
+	// it); exploited = the CVE is on an exploited list or the finding is exploited or under attack here
+	// (one finding at a time, never in bulk); exploit_signal = a public exploit or another exploitation
+	// signal names the CVE, or the finding has a public exploit since its note was written (one at a
+	// time). The model alone keeps it open: hybrid_model = the model's line is built on another line's
+	// hardware, so Vedette does not rule hardware out by its name (one at a time); unverified = Vedette
+	// takes a model as proof only from a recent SNMP answer of one chassis that also states this OS
+	// version, and this one is not (a network announcement such as LLDP, an older answer, a Virtual
+	// Chassis or stack, an OS a person set); same_series = some hardware listed has the model's letters
+	// ("EX4100 Series" for an EX4200-48T), which Vedette does not tell apart by name; nvd_unread = NVD's
+	// rows of this version were read before Vedette kept their hardware, and the next full read of NVD
+	// decides. Only unverified, same_series and nvd_unread are offered in bulk, and never on a finding
+	// exploited, under attack or with a public exploit.
 	Kept FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKept `json:"kept"`
 	// The hardware the vendor's own CVE record lists the CVE on ("SRX Series", "MX Series"), as the record
 	// names it.
@@ -90537,28 +90539,30 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwar
 	s.Vendor = val
 }
 
-// Why Vedette keeps the finding open, the first that holds. The device may be affected: exploited =
-// the CVE is on an exploited list or the finding is exploited or under attack here (never in bulk: a
-// person decides one finding at a time); exploit_signal = a public exploit or another exploitation
-// signal names the CVE (one at a time); shared_hardware = a line listed shares the model's hardware
-// (EX4600 and EX4650 with QFX5100 and QFX5120, EX9200 and EX9250 with MX line cards), so a flaw listed
-// for it may be in this device (no offer to close); nvd_may_cover = NVD lists this version as affected
-// on every device or on hardware this model may be (no offer to close). The model alone keeps it open:
-// hybrid_model = the model's line is built on another line's hardware, so Vedette does not rule
-// hardware out by its name (one at a time); unverified = Vedette takes a model as proof only from a
-// recent SNMP answer of one chassis that also states this OS version, and this one is not (a network
-// announcement such as LLDP, an older answer, a Virtual Chassis or stack, an OS a person set);
-// same_series = some hardware listed has the model's letters ("EX4100 Series" for an EX4200-48T),
-// which Vedette does not tell apart by name; nvd_unread = NVD's rows of this version were read before
-// Vedette kept their hardware, and the next full read of NVD decides. Only unverified, same_series and
-// nvd_unread are offered in bulk, and never on an exploited finding.
+// Why Vedette keeps the finding open, the first that holds. The device may be affected:
+// shared_hardware = a line listed shares the model's hardware (EX4600 and EX4650 with QFX5100 and
+// QFX5120, EX9200 and EX9250 with MX line cards), so a flaw listed for it may be in this device;
+// nvd_may_cover = NVD lists this version as affected on every device or on hardware this model may be
+// (these two come first and are never offered to close, whatever the exploitation: the status says
+// it); exploited = the CVE is on an exploited list or the finding is exploited or under attack here
+// (one finding at a time, never in bulk); exploit_signal = a public exploit or another exploitation
+// signal names the CVE, or the finding has a public exploit since its note was written (one at a
+// time). The model alone keeps it open: hybrid_model = the model's line is built on another line's
+// hardware, so Vedette does not rule hardware out by its name (one at a time); unverified = Vedette
+// takes a model as proof only from a recent SNMP answer of one chassis that also states this OS
+// version, and this one is not (a network announcement such as LLDP, an older answer, a Virtual
+// Chassis or stack, an OS a person set); same_series = some hardware listed has the model's letters
+// ("EX4100 Series" for an EX4200-48T), which Vedette does not tell apart by name; nvd_unread = NVD's
+// rows of this version were read before Vedette kept their hardware, and the next full read of NVD
+// decides. Only unverified, same_series and nvd_unread are offered in bulk, and never on a finding
+// exploited, under attack or with a public exploit.
 type FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKept string
 
 const (
-	FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptExploited      FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKept = "exploited"
-	FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptExploitSignal  FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKept = "exploit_signal"
 	FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptSharedHardware FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKept = "shared_hardware"
 	FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptNvdMayCover    FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKept = "nvd_may_cover"
+	FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptExploited      FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKept = "exploited"
+	FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptExploitSignal  FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKept = "exploit_signal"
 	FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptHybridModel    FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKept = "hybrid_model"
 	FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptUnverified     FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKept = "unverified"
 	FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptSameSeries     FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKept = "same_series"
@@ -90568,10 +90572,10 @@ const (
 // AllValues returns all FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKept values.
 func (FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKept) AllValues() []FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKept {
 	return []FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKept{
-		FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptExploited,
-		FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptExploitSignal,
 		FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptSharedHardware,
 		FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptNvdMayCover,
+		FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptExploited,
+		FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptExploitSignal,
 		FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptHybridModel,
 		FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptUnverified,
 		FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptSameSeries,
@@ -90582,13 +90586,13 @@ func (FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKe
 // MarshalText implements encoding.TextMarshaler.
 func (s FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKept) MarshalText() ([]byte, error) {
 	switch s {
-	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptExploited:
-		return []byte(s), nil
-	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptExploitSignal:
-		return []byte(s), nil
 	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptSharedHardware:
 		return []byte(s), nil
 	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptNvdMayCover:
+		return []byte(s), nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptExploited:
+		return []byte(s), nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptExploitSignal:
 		return []byte(s), nil
 	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptHybridModel:
 		return []byte(s), nil
@@ -90606,17 +90610,17 @@ func (s FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardware
 // UnmarshalText implements encoding.TextUnmarshaler.
 func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKept) UnmarshalText(data []byte) error {
 	switch FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKept(data) {
-	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptExploited:
-		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptExploited
-		return nil
-	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptExploitSignal:
-		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptExploitSignal
-		return nil
 	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptSharedHardware:
 		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptSharedHardware
 		return nil
 	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptNvdMayCover:
 		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptNvdMayCover
+		return nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptExploited:
+		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptExploited
+		return nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptExploitSignal:
+		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptExploitSignal
 		return nil
 	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptHybridModel:
 		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptHybridModel
@@ -104668,21 +104672,23 @@ func (s *FindingsGetFindingsIDViewOKIdentityMethod) UnmarshalText(data []byte) e
 // hardware than the model the device states. Vedette keeps the finding open (kept) and offers a person
 // "Not relevant" with this evidence: a person's handling, never a proof.
 type FindingsGetFindingsIDViewOKOtherHardware struct {
-	// Why Vedette keeps the finding open, the first that holds. The device may be affected: exploited =
-	// the CVE is on an exploited list or the finding is exploited or under attack here (never in bulk: a
-	// person decides one finding at a time); exploit_signal = a public exploit or another exploitation
-	// signal names the CVE (one at a time); shared_hardware = a line listed shares the model's hardware
-	// (EX4600 and EX4650 with QFX5100 and QFX5120, EX9200 and EX9250 with MX line cards), so a flaw listed
-	// for it may be in this device (no offer to close); nvd_may_cover = NVD lists this version as affected
-	// on every device or on hardware this model may be (no offer to close). The model alone keeps it open:
-	// hybrid_model = the model's line is built on another line's hardware, so Vedette does not rule
-	// hardware out by its name (one at a time); unverified = Vedette takes a model as proof only from a
-	// recent SNMP answer of one chassis that also states this OS version, and this one is not (a network
-	// announcement such as LLDP, an older answer, a Virtual Chassis or stack, an OS a person set);
-	// same_series = some hardware listed has the model's letters ("EX4100 Series" for an EX4200-48T),
-	// which Vedette does not tell apart by name; nvd_unread = NVD's rows of this version were read before
-	// Vedette kept their hardware, and the next full read of NVD decides. Only unverified, same_series and
-	// nvd_unread are offered in bulk, and never on an exploited finding.
+	// Why Vedette keeps the finding open, the first that holds. The device may be affected:
+	// shared_hardware = a line listed shares the model's hardware (EX4600 and EX4650 with QFX5100 and
+	// QFX5120, EX9200 and EX9250 with MX line cards), so a flaw listed for it may be in this device;
+	// nvd_may_cover = NVD lists this version as affected on every device or on hardware this model may be
+	// (these two come first and are never offered to close, whatever the exploitation: the status says
+	// it); exploited = the CVE is on an exploited list or the finding is exploited or under attack here
+	// (one finding at a time, never in bulk); exploit_signal = a public exploit or another exploitation
+	// signal names the CVE, or the finding has a public exploit since its note was written (one at a
+	// time). The model alone keeps it open: hybrid_model = the model's line is built on another line's
+	// hardware, so Vedette does not rule hardware out by its name (one at a time); unverified = Vedette
+	// takes a model as proof only from a recent SNMP answer of one chassis that also states this OS
+	// version, and this one is not (a network announcement such as LLDP, an older answer, a Virtual
+	// Chassis or stack, an OS a person set); same_series = some hardware listed has the model's letters
+	// ("EX4100 Series" for an EX4200-48T), which Vedette does not tell apart by name; nvd_unread = NVD's
+	// rows of this version were read before Vedette kept their hardware, and the next full read of NVD
+	// decides. Only unverified, same_series and nvd_unread are offered in bulk, and never on a finding
+	// exploited, under attack or with a public exploit.
 	Kept FindingsGetFindingsIDViewOKOtherHardwareKept `json:"kept"`
 	// The hardware the vendor's own CVE record lists the CVE on ("SRX Series", "MX Series"), as the record
 	// names it.
@@ -104733,28 +104739,30 @@ func (s *FindingsGetFindingsIDViewOKOtherHardware) SetVendor(val string) {
 	s.Vendor = val
 }
 
-// Why Vedette keeps the finding open, the first that holds. The device may be affected: exploited =
-// the CVE is on an exploited list or the finding is exploited or under attack here (never in bulk: a
-// person decides one finding at a time); exploit_signal = a public exploit or another exploitation
-// signal names the CVE (one at a time); shared_hardware = a line listed shares the model's hardware
-// (EX4600 and EX4650 with QFX5100 and QFX5120, EX9200 and EX9250 with MX line cards), so a flaw listed
-// for it may be in this device (no offer to close); nvd_may_cover = NVD lists this version as affected
-// on every device or on hardware this model may be (no offer to close). The model alone keeps it open:
-// hybrid_model = the model's line is built on another line's hardware, so Vedette does not rule
-// hardware out by its name (one at a time); unverified = Vedette takes a model as proof only from a
-// recent SNMP answer of one chassis that also states this OS version, and this one is not (a network
-// announcement such as LLDP, an older answer, a Virtual Chassis or stack, an OS a person set);
-// same_series = some hardware listed has the model's letters ("EX4100 Series" for an EX4200-48T),
-// which Vedette does not tell apart by name; nvd_unread = NVD's rows of this version were read before
-// Vedette kept their hardware, and the next full read of NVD decides. Only unverified, same_series and
-// nvd_unread are offered in bulk, and never on an exploited finding.
+// Why Vedette keeps the finding open, the first that holds. The device may be affected:
+// shared_hardware = a line listed shares the model's hardware (EX4600 and EX4650 with QFX5100 and
+// QFX5120, EX9200 and EX9250 with MX line cards), so a flaw listed for it may be in this device;
+// nvd_may_cover = NVD lists this version as affected on every device or on hardware this model may be
+// (these two come first and are never offered to close, whatever the exploitation: the status says
+// it); exploited = the CVE is on an exploited list or the finding is exploited or under attack here
+// (one finding at a time, never in bulk); exploit_signal = a public exploit or another exploitation
+// signal names the CVE, or the finding has a public exploit since its note was written (one at a
+// time). The model alone keeps it open: hybrid_model = the model's line is built on another line's
+// hardware, so Vedette does not rule hardware out by its name (one at a time); unverified = Vedette
+// takes a model as proof only from a recent SNMP answer of one chassis that also states this OS
+// version, and this one is not (a network announcement such as LLDP, an older answer, a Virtual
+// Chassis or stack, an OS a person set); same_series = some hardware listed has the model's letters
+// ("EX4100 Series" for an EX4200-48T), which Vedette does not tell apart by name; nvd_unread = NVD's
+// rows of this version were read before Vedette kept their hardware, and the next full read of NVD
+// decides. Only unverified, same_series and nvd_unread are offered in bulk, and never on a finding
+// exploited, under attack or with a public exploit.
 type FindingsGetFindingsIDViewOKOtherHardwareKept string
 
 const (
-	FindingsGetFindingsIDViewOKOtherHardwareKeptExploited      FindingsGetFindingsIDViewOKOtherHardwareKept = "exploited"
-	FindingsGetFindingsIDViewOKOtherHardwareKeptExploitSignal  FindingsGetFindingsIDViewOKOtherHardwareKept = "exploit_signal"
 	FindingsGetFindingsIDViewOKOtherHardwareKeptSharedHardware FindingsGetFindingsIDViewOKOtherHardwareKept = "shared_hardware"
 	FindingsGetFindingsIDViewOKOtherHardwareKeptNvdMayCover    FindingsGetFindingsIDViewOKOtherHardwareKept = "nvd_may_cover"
+	FindingsGetFindingsIDViewOKOtherHardwareKeptExploited      FindingsGetFindingsIDViewOKOtherHardwareKept = "exploited"
+	FindingsGetFindingsIDViewOKOtherHardwareKeptExploitSignal  FindingsGetFindingsIDViewOKOtherHardwareKept = "exploit_signal"
 	FindingsGetFindingsIDViewOKOtherHardwareKeptHybridModel    FindingsGetFindingsIDViewOKOtherHardwareKept = "hybrid_model"
 	FindingsGetFindingsIDViewOKOtherHardwareKeptUnverified     FindingsGetFindingsIDViewOKOtherHardwareKept = "unverified"
 	FindingsGetFindingsIDViewOKOtherHardwareKeptSameSeries     FindingsGetFindingsIDViewOKOtherHardwareKept = "same_series"
@@ -104764,10 +104772,10 @@ const (
 // AllValues returns all FindingsGetFindingsIDViewOKOtherHardwareKept values.
 func (FindingsGetFindingsIDViewOKOtherHardwareKept) AllValues() []FindingsGetFindingsIDViewOKOtherHardwareKept {
 	return []FindingsGetFindingsIDViewOKOtherHardwareKept{
-		FindingsGetFindingsIDViewOKOtherHardwareKeptExploited,
-		FindingsGetFindingsIDViewOKOtherHardwareKeptExploitSignal,
 		FindingsGetFindingsIDViewOKOtherHardwareKeptSharedHardware,
 		FindingsGetFindingsIDViewOKOtherHardwareKeptNvdMayCover,
+		FindingsGetFindingsIDViewOKOtherHardwareKeptExploited,
+		FindingsGetFindingsIDViewOKOtherHardwareKeptExploitSignal,
 		FindingsGetFindingsIDViewOKOtherHardwareKeptHybridModel,
 		FindingsGetFindingsIDViewOKOtherHardwareKeptUnverified,
 		FindingsGetFindingsIDViewOKOtherHardwareKeptSameSeries,
@@ -104778,13 +104786,13 @@ func (FindingsGetFindingsIDViewOKOtherHardwareKept) AllValues() []FindingsGetFin
 // MarshalText implements encoding.TextMarshaler.
 func (s FindingsGetFindingsIDViewOKOtherHardwareKept) MarshalText() ([]byte, error) {
 	switch s {
-	case FindingsGetFindingsIDViewOKOtherHardwareKeptExploited:
-		return []byte(s), nil
-	case FindingsGetFindingsIDViewOKOtherHardwareKeptExploitSignal:
-		return []byte(s), nil
 	case FindingsGetFindingsIDViewOKOtherHardwareKeptSharedHardware:
 		return []byte(s), nil
 	case FindingsGetFindingsIDViewOKOtherHardwareKeptNvdMayCover:
+		return []byte(s), nil
+	case FindingsGetFindingsIDViewOKOtherHardwareKeptExploited:
+		return []byte(s), nil
+	case FindingsGetFindingsIDViewOKOtherHardwareKeptExploitSignal:
 		return []byte(s), nil
 	case FindingsGetFindingsIDViewOKOtherHardwareKeptHybridModel:
 		return []byte(s), nil
@@ -104802,17 +104810,17 @@ func (s FindingsGetFindingsIDViewOKOtherHardwareKept) MarshalText() ([]byte, err
 // UnmarshalText implements encoding.TextUnmarshaler.
 func (s *FindingsGetFindingsIDViewOKOtherHardwareKept) UnmarshalText(data []byte) error {
 	switch FindingsGetFindingsIDViewOKOtherHardwareKept(data) {
-	case FindingsGetFindingsIDViewOKOtherHardwareKeptExploited:
-		*s = FindingsGetFindingsIDViewOKOtherHardwareKeptExploited
-		return nil
-	case FindingsGetFindingsIDViewOKOtherHardwareKeptExploitSignal:
-		*s = FindingsGetFindingsIDViewOKOtherHardwareKeptExploitSignal
-		return nil
 	case FindingsGetFindingsIDViewOKOtherHardwareKeptSharedHardware:
 		*s = FindingsGetFindingsIDViewOKOtherHardwareKeptSharedHardware
 		return nil
 	case FindingsGetFindingsIDViewOKOtherHardwareKeptNvdMayCover:
 		*s = FindingsGetFindingsIDViewOKOtherHardwareKeptNvdMayCover
+		return nil
+	case FindingsGetFindingsIDViewOKOtherHardwareKeptExploited:
+		*s = FindingsGetFindingsIDViewOKOtherHardwareKeptExploited
+		return nil
+	case FindingsGetFindingsIDViewOKOtherHardwareKeptExploitSignal:
+		*s = FindingsGetFindingsIDViewOKOtherHardwareKeptExploitSignal
 		return nil
 	case FindingsGetFindingsIDViewOKOtherHardwareKeptHybridModel:
 		*s = FindingsGetFindingsIDViewOKOtherHardwareKeptHybridModel
@@ -109369,21 +109377,23 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCause) Unmar
 // hardware than the model the device states. Vedette keeps the finding open (kept) and offers a person
 // "Not relevant" with this evidence: a person's handling, never a proof.
 type FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardware struct {
-	// Why Vedette keeps the finding open, the first that holds. The device may be affected: exploited =
-	// the CVE is on an exploited list or the finding is exploited or under attack here (never in bulk: a
-	// person decides one finding at a time); exploit_signal = a public exploit or another exploitation
-	// signal names the CVE (one at a time); shared_hardware = a line listed shares the model's hardware
-	// (EX4600 and EX4650 with QFX5100 and QFX5120, EX9200 and EX9250 with MX line cards), so a flaw listed
-	// for it may be in this device (no offer to close); nvd_may_cover = NVD lists this version as affected
-	// on every device or on hardware this model may be (no offer to close). The model alone keeps it open:
-	// hybrid_model = the model's line is built on another line's hardware, so Vedette does not rule
-	// hardware out by its name (one at a time); unverified = Vedette takes a model as proof only from a
-	// recent SNMP answer of one chassis that also states this OS version, and this one is not (a network
-	// announcement such as LLDP, an older answer, a Virtual Chassis or stack, an OS a person set);
-	// same_series = some hardware listed has the model's letters ("EX4100 Series" for an EX4200-48T),
-	// which Vedette does not tell apart by name; nvd_unread = NVD's rows of this version were read before
-	// Vedette kept their hardware, and the next full read of NVD decides. Only unverified, same_series and
-	// nvd_unread are offered in bulk, and never on an exploited finding.
+	// Why Vedette keeps the finding open, the first that holds. The device may be affected:
+	// shared_hardware = a line listed shares the model's hardware (EX4600 and EX4650 with QFX5100 and
+	// QFX5120, EX9200 and EX9250 with MX line cards), so a flaw listed for it may be in this device;
+	// nvd_may_cover = NVD lists this version as affected on every device or on hardware this model may be
+	// (these two come first and are never offered to close, whatever the exploitation: the status says
+	// it); exploited = the CVE is on an exploited list or the finding is exploited or under attack here
+	// (one finding at a time, never in bulk); exploit_signal = a public exploit or another exploitation
+	// signal names the CVE, or the finding has a public exploit since its note was written (one at a
+	// time). The model alone keeps it open: hybrid_model = the model's line is built on another line's
+	// hardware, so Vedette does not rule hardware out by its name (one at a time); unverified = Vedette
+	// takes a model as proof only from a recent SNMP answer of one chassis that also states this OS
+	// version, and this one is not (a network announcement such as LLDP, an older answer, a Virtual
+	// Chassis or stack, an OS a person set); same_series = some hardware listed has the model's letters
+	// ("EX4100 Series" for an EX4200-48T), which Vedette does not tell apart by name; nvd_unread = NVD's
+	// rows of this version were read before Vedette kept their hardware, and the next full read of NVD
+	// decides. Only unverified, same_series and nvd_unread are offered in bulk, and never on a finding
+	// exploited, under attack or with a public exploit.
 	Kept FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKept `json:"kept"`
 	// The hardware the vendor's own CVE record lists the CVE on ("SRX Series", "MX Series"), as the record
 	// names it.
@@ -109434,28 +109444,30 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardware) S
 	s.Vendor = val
 }
 
-// Why Vedette keeps the finding open, the first that holds. The device may be affected: exploited =
-// the CVE is on an exploited list or the finding is exploited or under attack here (never in bulk: a
-// person decides one finding at a time); exploit_signal = a public exploit or another exploitation
-// signal names the CVE (one at a time); shared_hardware = a line listed shares the model's hardware
-// (EX4600 and EX4650 with QFX5100 and QFX5120, EX9200 and EX9250 with MX line cards), so a flaw listed
-// for it may be in this device (no offer to close); nvd_may_cover = NVD lists this version as affected
-// on every device or on hardware this model may be (no offer to close). The model alone keeps it open:
-// hybrid_model = the model's line is built on another line's hardware, so Vedette does not rule
-// hardware out by its name (one at a time); unverified = Vedette takes a model as proof only from a
-// recent SNMP answer of one chassis that also states this OS version, and this one is not (a network
-// announcement such as LLDP, an older answer, a Virtual Chassis or stack, an OS a person set);
-// same_series = some hardware listed has the model's letters ("EX4100 Series" for an EX4200-48T),
-// which Vedette does not tell apart by name; nvd_unread = NVD's rows of this version were read before
-// Vedette kept their hardware, and the next full read of NVD decides. Only unverified, same_series and
-// nvd_unread are offered in bulk, and never on an exploited finding.
+// Why Vedette keeps the finding open, the first that holds. The device may be affected:
+// shared_hardware = a line listed shares the model's hardware (EX4600 and EX4650 with QFX5100 and
+// QFX5120, EX9200 and EX9250 with MX line cards), so a flaw listed for it may be in this device;
+// nvd_may_cover = NVD lists this version as affected on every device or on hardware this model may be
+// (these two come first and are never offered to close, whatever the exploitation: the status says
+// it); exploited = the CVE is on an exploited list or the finding is exploited or under attack here
+// (one finding at a time, never in bulk); exploit_signal = a public exploit or another exploitation
+// signal names the CVE, or the finding has a public exploit since its note was written (one at a
+// time). The model alone keeps it open: hybrid_model = the model's line is built on another line's
+// hardware, so Vedette does not rule hardware out by its name (one at a time); unverified = Vedette
+// takes a model as proof only from a recent SNMP answer of one chassis that also states this OS
+// version, and this one is not (a network announcement such as LLDP, an older answer, a Virtual
+// Chassis or stack, an OS a person set); same_series = some hardware listed has the model's letters
+// ("EX4100 Series" for an EX4200-48T), which Vedette does not tell apart by name; nvd_unread = NVD's
+// rows of this version were read before Vedette kept their hardware, and the next full read of NVD
+// decides. Only unverified, same_series and nvd_unread are offered in bulk, and never on a finding
+// exploited, under attack or with a public exploit.
 type FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKept string
 
 const (
-	FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptExploited      FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKept = "exploited"
-	FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptExploitSignal  FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKept = "exploit_signal"
 	FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptSharedHardware FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKept = "shared_hardware"
 	FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptNvdMayCover    FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKept = "nvd_may_cover"
+	FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptExploited      FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKept = "exploited"
+	FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptExploitSignal  FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKept = "exploit_signal"
 	FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptHybridModel    FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKept = "hybrid_model"
 	FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptUnverified     FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKept = "unverified"
 	FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptSameSeries     FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKept = "same_series"
@@ -109465,10 +109477,10 @@ const (
 // AllValues returns all FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKept values.
 func (FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKept) AllValues() []FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKept {
 	return []FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKept{
-		FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptExploited,
-		FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptExploitSignal,
 		FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptSharedHardware,
 		FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptNvdMayCover,
+		FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptExploited,
+		FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptExploitSignal,
 		FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptHybridModel,
 		FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptUnverified,
 		FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptSameSeries,
@@ -109479,13 +109491,13 @@ func (FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKept) 
 // MarshalText implements encoding.TextMarshaler.
 func (s FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKept) MarshalText() ([]byte, error) {
 	switch s {
-	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptExploited:
-		return []byte(s), nil
-	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptExploitSignal:
-		return []byte(s), nil
 	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptSharedHardware:
 		return []byte(s), nil
 	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptNvdMayCover:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptExploited:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptExploitSignal:
 		return []byte(s), nil
 	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptHybridModel:
 		return []byte(s), nil
@@ -109503,17 +109515,17 @@ func (s FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKept
 // UnmarshalText implements encoding.TextUnmarshaler.
 func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKept) UnmarshalText(data []byte) error {
 	switch FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKept(data) {
-	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptExploited:
-		*s = FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptExploited
-		return nil
-	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptExploitSignal:
-		*s = FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptExploitSignal
-		return nil
 	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptSharedHardware:
 		*s = FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptSharedHardware
 		return nil
 	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptNvdMayCover:
 		*s = FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptNvdMayCover
+		return nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptExploited:
+		*s = FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptExploited
+		return nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptExploitSignal:
+		*s = FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptExploitSignal
 		return nil
 	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptHybridModel:
 		*s = FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptHybridModel
@@ -135357,21 +135369,23 @@ func (s *FindingsPostFindingsIDReopenOKIdentityMethod) UnmarshalText(data []byte
 // hardware than the model the device states. Vedette keeps the finding open (kept) and offers a person
 // "Not relevant" with this evidence: a person's handling, never a proof.
 type FindingsPostFindingsIDReopenOKOtherHardware struct {
-	// Why Vedette keeps the finding open, the first that holds. The device may be affected: exploited =
-	// the CVE is on an exploited list or the finding is exploited or under attack here (never in bulk: a
-	// person decides one finding at a time); exploit_signal = a public exploit or another exploitation
-	// signal names the CVE (one at a time); shared_hardware = a line listed shares the model's hardware
-	// (EX4600 and EX4650 with QFX5100 and QFX5120, EX9200 and EX9250 with MX line cards), so a flaw listed
-	// for it may be in this device (no offer to close); nvd_may_cover = NVD lists this version as affected
-	// on every device or on hardware this model may be (no offer to close). The model alone keeps it open:
-	// hybrid_model = the model's line is built on another line's hardware, so Vedette does not rule
-	// hardware out by its name (one at a time); unverified = Vedette takes a model as proof only from a
-	// recent SNMP answer of one chassis that also states this OS version, and this one is not (a network
-	// announcement such as LLDP, an older answer, a Virtual Chassis or stack, an OS a person set);
-	// same_series = some hardware listed has the model's letters ("EX4100 Series" for an EX4200-48T),
-	// which Vedette does not tell apart by name; nvd_unread = NVD's rows of this version were read before
-	// Vedette kept their hardware, and the next full read of NVD decides. Only unverified, same_series and
-	// nvd_unread are offered in bulk, and never on an exploited finding.
+	// Why Vedette keeps the finding open, the first that holds. The device may be affected:
+	// shared_hardware = a line listed shares the model's hardware (EX4600 and EX4650 with QFX5100 and
+	// QFX5120, EX9200 and EX9250 with MX line cards), so a flaw listed for it may be in this device;
+	// nvd_may_cover = NVD lists this version as affected on every device or on hardware this model may be
+	// (these two come first and are never offered to close, whatever the exploitation: the status says
+	// it); exploited = the CVE is on an exploited list or the finding is exploited or under attack here
+	// (one finding at a time, never in bulk); exploit_signal = a public exploit or another exploitation
+	// signal names the CVE, or the finding has a public exploit since its note was written (one at a
+	// time). The model alone keeps it open: hybrid_model = the model's line is built on another line's
+	// hardware, so Vedette does not rule hardware out by its name (one at a time); unverified = Vedette
+	// takes a model as proof only from a recent SNMP answer of one chassis that also states this OS
+	// version, and this one is not (a network announcement such as LLDP, an older answer, a Virtual
+	// Chassis or stack, an OS a person set); same_series = some hardware listed has the model's letters
+	// ("EX4100 Series" for an EX4200-48T), which Vedette does not tell apart by name; nvd_unread = NVD's
+	// rows of this version were read before Vedette kept their hardware, and the next full read of NVD
+	// decides. Only unverified, same_series and nvd_unread are offered in bulk, and never on a finding
+	// exploited, under attack or with a public exploit.
 	Kept FindingsPostFindingsIDReopenOKOtherHardwareKept `json:"kept"`
 	// The hardware the vendor's own CVE record lists the CVE on ("SRX Series", "MX Series"), as the record
 	// names it.
@@ -135422,28 +135436,30 @@ func (s *FindingsPostFindingsIDReopenOKOtherHardware) SetVendor(val string) {
 	s.Vendor = val
 }
 
-// Why Vedette keeps the finding open, the first that holds. The device may be affected: exploited =
-// the CVE is on an exploited list or the finding is exploited or under attack here (never in bulk: a
-// person decides one finding at a time); exploit_signal = a public exploit or another exploitation
-// signal names the CVE (one at a time); shared_hardware = a line listed shares the model's hardware
-// (EX4600 and EX4650 with QFX5100 and QFX5120, EX9200 and EX9250 with MX line cards), so a flaw listed
-// for it may be in this device (no offer to close); nvd_may_cover = NVD lists this version as affected
-// on every device or on hardware this model may be (no offer to close). The model alone keeps it open:
-// hybrid_model = the model's line is built on another line's hardware, so Vedette does not rule
-// hardware out by its name (one at a time); unverified = Vedette takes a model as proof only from a
-// recent SNMP answer of one chassis that also states this OS version, and this one is not (a network
-// announcement such as LLDP, an older answer, a Virtual Chassis or stack, an OS a person set);
-// same_series = some hardware listed has the model's letters ("EX4100 Series" for an EX4200-48T),
-// which Vedette does not tell apart by name; nvd_unread = NVD's rows of this version were read before
-// Vedette kept their hardware, and the next full read of NVD decides. Only unverified, same_series and
-// nvd_unread are offered in bulk, and never on an exploited finding.
+// Why Vedette keeps the finding open, the first that holds. The device may be affected:
+// shared_hardware = a line listed shares the model's hardware (EX4600 and EX4650 with QFX5100 and
+// QFX5120, EX9200 and EX9250 with MX line cards), so a flaw listed for it may be in this device;
+// nvd_may_cover = NVD lists this version as affected on every device or on hardware this model may be
+// (these two come first and are never offered to close, whatever the exploitation: the status says
+// it); exploited = the CVE is on an exploited list or the finding is exploited or under attack here
+// (one finding at a time, never in bulk); exploit_signal = a public exploit or another exploitation
+// signal names the CVE, or the finding has a public exploit since its note was written (one at a
+// time). The model alone keeps it open: hybrid_model = the model's line is built on another line's
+// hardware, so Vedette does not rule hardware out by its name (one at a time); unverified = Vedette
+// takes a model as proof only from a recent SNMP answer of one chassis that also states this OS
+// version, and this one is not (a network announcement such as LLDP, an older answer, a Virtual
+// Chassis or stack, an OS a person set); same_series = some hardware listed has the model's letters
+// ("EX4100 Series" for an EX4200-48T), which Vedette does not tell apart by name; nvd_unread = NVD's
+// rows of this version were read before Vedette kept their hardware, and the next full read of NVD
+// decides. Only unverified, same_series and nvd_unread are offered in bulk, and never on a finding
+// exploited, under attack or with a public exploit.
 type FindingsPostFindingsIDReopenOKOtherHardwareKept string
 
 const (
-	FindingsPostFindingsIDReopenOKOtherHardwareKeptExploited      FindingsPostFindingsIDReopenOKOtherHardwareKept = "exploited"
-	FindingsPostFindingsIDReopenOKOtherHardwareKeptExploitSignal  FindingsPostFindingsIDReopenOKOtherHardwareKept = "exploit_signal"
 	FindingsPostFindingsIDReopenOKOtherHardwareKeptSharedHardware FindingsPostFindingsIDReopenOKOtherHardwareKept = "shared_hardware"
 	FindingsPostFindingsIDReopenOKOtherHardwareKeptNvdMayCover    FindingsPostFindingsIDReopenOKOtherHardwareKept = "nvd_may_cover"
+	FindingsPostFindingsIDReopenOKOtherHardwareKeptExploited      FindingsPostFindingsIDReopenOKOtherHardwareKept = "exploited"
+	FindingsPostFindingsIDReopenOKOtherHardwareKeptExploitSignal  FindingsPostFindingsIDReopenOKOtherHardwareKept = "exploit_signal"
 	FindingsPostFindingsIDReopenOKOtherHardwareKeptHybridModel    FindingsPostFindingsIDReopenOKOtherHardwareKept = "hybrid_model"
 	FindingsPostFindingsIDReopenOKOtherHardwareKeptUnverified     FindingsPostFindingsIDReopenOKOtherHardwareKept = "unverified"
 	FindingsPostFindingsIDReopenOKOtherHardwareKeptSameSeries     FindingsPostFindingsIDReopenOKOtherHardwareKept = "same_series"
@@ -135453,10 +135469,10 @@ const (
 // AllValues returns all FindingsPostFindingsIDReopenOKOtherHardwareKept values.
 func (FindingsPostFindingsIDReopenOKOtherHardwareKept) AllValues() []FindingsPostFindingsIDReopenOKOtherHardwareKept {
 	return []FindingsPostFindingsIDReopenOKOtherHardwareKept{
-		FindingsPostFindingsIDReopenOKOtherHardwareKeptExploited,
-		FindingsPostFindingsIDReopenOKOtherHardwareKeptExploitSignal,
 		FindingsPostFindingsIDReopenOKOtherHardwareKeptSharedHardware,
 		FindingsPostFindingsIDReopenOKOtherHardwareKeptNvdMayCover,
+		FindingsPostFindingsIDReopenOKOtherHardwareKeptExploited,
+		FindingsPostFindingsIDReopenOKOtherHardwareKeptExploitSignal,
 		FindingsPostFindingsIDReopenOKOtherHardwareKeptHybridModel,
 		FindingsPostFindingsIDReopenOKOtherHardwareKeptUnverified,
 		FindingsPostFindingsIDReopenOKOtherHardwareKeptSameSeries,
@@ -135467,13 +135483,13 @@ func (FindingsPostFindingsIDReopenOKOtherHardwareKept) AllValues() []FindingsPos
 // MarshalText implements encoding.TextMarshaler.
 func (s FindingsPostFindingsIDReopenOKOtherHardwareKept) MarshalText() ([]byte, error) {
 	switch s {
-	case FindingsPostFindingsIDReopenOKOtherHardwareKeptExploited:
-		return []byte(s), nil
-	case FindingsPostFindingsIDReopenOKOtherHardwareKeptExploitSignal:
-		return []byte(s), nil
 	case FindingsPostFindingsIDReopenOKOtherHardwareKeptSharedHardware:
 		return []byte(s), nil
 	case FindingsPostFindingsIDReopenOKOtherHardwareKeptNvdMayCover:
+		return []byte(s), nil
+	case FindingsPostFindingsIDReopenOKOtherHardwareKeptExploited:
+		return []byte(s), nil
+	case FindingsPostFindingsIDReopenOKOtherHardwareKeptExploitSignal:
 		return []byte(s), nil
 	case FindingsPostFindingsIDReopenOKOtherHardwareKeptHybridModel:
 		return []byte(s), nil
@@ -135491,17 +135507,17 @@ func (s FindingsPostFindingsIDReopenOKOtherHardwareKept) MarshalText() ([]byte, 
 // UnmarshalText implements encoding.TextUnmarshaler.
 func (s *FindingsPostFindingsIDReopenOKOtherHardwareKept) UnmarshalText(data []byte) error {
 	switch FindingsPostFindingsIDReopenOKOtherHardwareKept(data) {
-	case FindingsPostFindingsIDReopenOKOtherHardwareKeptExploited:
-		*s = FindingsPostFindingsIDReopenOKOtherHardwareKeptExploited
-		return nil
-	case FindingsPostFindingsIDReopenOKOtherHardwareKeptExploitSignal:
-		*s = FindingsPostFindingsIDReopenOKOtherHardwareKeptExploitSignal
-		return nil
 	case FindingsPostFindingsIDReopenOKOtherHardwareKeptSharedHardware:
 		*s = FindingsPostFindingsIDReopenOKOtherHardwareKeptSharedHardware
 		return nil
 	case FindingsPostFindingsIDReopenOKOtherHardwareKeptNvdMayCover:
 		*s = FindingsPostFindingsIDReopenOKOtherHardwareKeptNvdMayCover
+		return nil
+	case FindingsPostFindingsIDReopenOKOtherHardwareKeptExploited:
+		*s = FindingsPostFindingsIDReopenOKOtherHardwareKeptExploited
+		return nil
+	case FindingsPostFindingsIDReopenOKOtherHardwareKeptExploitSignal:
+		*s = FindingsPostFindingsIDReopenOKOtherHardwareKeptExploitSignal
 		return nil
 	case FindingsPostFindingsIDReopenOKOtherHardwareKeptHybridModel:
 		*s = FindingsPostFindingsIDReopenOKOtherHardwareKeptHybridModel
@@ -140303,21 +140319,23 @@ func (s *FindingsPostFindingsIDUnverifyOKIdentityMethod) UnmarshalText(data []by
 // hardware than the model the device states. Vedette keeps the finding open (kept) and offers a person
 // "Not relevant" with this evidence: a person's handling, never a proof.
 type FindingsPostFindingsIDUnverifyOKOtherHardware struct {
-	// Why Vedette keeps the finding open, the first that holds. The device may be affected: exploited =
-	// the CVE is on an exploited list or the finding is exploited or under attack here (never in bulk: a
-	// person decides one finding at a time); exploit_signal = a public exploit or another exploitation
-	// signal names the CVE (one at a time); shared_hardware = a line listed shares the model's hardware
-	// (EX4600 and EX4650 with QFX5100 and QFX5120, EX9200 and EX9250 with MX line cards), so a flaw listed
-	// for it may be in this device (no offer to close); nvd_may_cover = NVD lists this version as affected
-	// on every device or on hardware this model may be (no offer to close). The model alone keeps it open:
-	// hybrid_model = the model's line is built on another line's hardware, so Vedette does not rule
-	// hardware out by its name (one at a time); unverified = Vedette takes a model as proof only from a
-	// recent SNMP answer of one chassis that also states this OS version, and this one is not (a network
-	// announcement such as LLDP, an older answer, a Virtual Chassis or stack, an OS a person set);
-	// same_series = some hardware listed has the model's letters ("EX4100 Series" for an EX4200-48T),
-	// which Vedette does not tell apart by name; nvd_unread = NVD's rows of this version were read before
-	// Vedette kept their hardware, and the next full read of NVD decides. Only unverified, same_series and
-	// nvd_unread are offered in bulk, and never on an exploited finding.
+	// Why Vedette keeps the finding open, the first that holds. The device may be affected:
+	// shared_hardware = a line listed shares the model's hardware (EX4600 and EX4650 with QFX5100 and
+	// QFX5120, EX9200 and EX9250 with MX line cards), so a flaw listed for it may be in this device;
+	// nvd_may_cover = NVD lists this version as affected on every device or on hardware this model may be
+	// (these two come first and are never offered to close, whatever the exploitation: the status says
+	// it); exploited = the CVE is on an exploited list or the finding is exploited or under attack here
+	// (one finding at a time, never in bulk); exploit_signal = a public exploit or another exploitation
+	// signal names the CVE, or the finding has a public exploit since its note was written (one at a
+	// time). The model alone keeps it open: hybrid_model = the model's line is built on another line's
+	// hardware, so Vedette does not rule hardware out by its name (one at a time); unverified = Vedette
+	// takes a model as proof only from a recent SNMP answer of one chassis that also states this OS
+	// version, and this one is not (a network announcement such as LLDP, an older answer, a Virtual
+	// Chassis or stack, an OS a person set); same_series = some hardware listed has the model's letters
+	// ("EX4100 Series" for an EX4200-48T), which Vedette does not tell apart by name; nvd_unread = NVD's
+	// rows of this version were read before Vedette kept their hardware, and the next full read of NVD
+	// decides. Only unverified, same_series and nvd_unread are offered in bulk, and never on a finding
+	// exploited, under attack or with a public exploit.
 	Kept FindingsPostFindingsIDUnverifyOKOtherHardwareKept `json:"kept"`
 	// The hardware the vendor's own CVE record lists the CVE on ("SRX Series", "MX Series"), as the record
 	// names it.
@@ -140368,28 +140386,30 @@ func (s *FindingsPostFindingsIDUnverifyOKOtherHardware) SetVendor(val string) {
 	s.Vendor = val
 }
 
-// Why Vedette keeps the finding open, the first that holds. The device may be affected: exploited =
-// the CVE is on an exploited list or the finding is exploited or under attack here (never in bulk: a
-// person decides one finding at a time); exploit_signal = a public exploit or another exploitation
-// signal names the CVE (one at a time); shared_hardware = a line listed shares the model's hardware
-// (EX4600 and EX4650 with QFX5100 and QFX5120, EX9200 and EX9250 with MX line cards), so a flaw listed
-// for it may be in this device (no offer to close); nvd_may_cover = NVD lists this version as affected
-// on every device or on hardware this model may be (no offer to close). The model alone keeps it open:
-// hybrid_model = the model's line is built on another line's hardware, so Vedette does not rule
-// hardware out by its name (one at a time); unverified = Vedette takes a model as proof only from a
-// recent SNMP answer of one chassis that also states this OS version, and this one is not (a network
-// announcement such as LLDP, an older answer, a Virtual Chassis or stack, an OS a person set);
-// same_series = some hardware listed has the model's letters ("EX4100 Series" for an EX4200-48T),
-// which Vedette does not tell apart by name; nvd_unread = NVD's rows of this version were read before
-// Vedette kept their hardware, and the next full read of NVD decides. Only unverified, same_series and
-// nvd_unread are offered in bulk, and never on an exploited finding.
+// Why Vedette keeps the finding open, the first that holds. The device may be affected:
+// shared_hardware = a line listed shares the model's hardware (EX4600 and EX4650 with QFX5100 and
+// QFX5120, EX9200 and EX9250 with MX line cards), so a flaw listed for it may be in this device;
+// nvd_may_cover = NVD lists this version as affected on every device or on hardware this model may be
+// (these two come first and are never offered to close, whatever the exploitation: the status says
+// it); exploited = the CVE is on an exploited list or the finding is exploited or under attack here
+// (one finding at a time, never in bulk); exploit_signal = a public exploit or another exploitation
+// signal names the CVE, or the finding has a public exploit since its note was written (one at a
+// time). The model alone keeps it open: hybrid_model = the model's line is built on another line's
+// hardware, so Vedette does not rule hardware out by its name (one at a time); unverified = Vedette
+// takes a model as proof only from a recent SNMP answer of one chassis that also states this OS
+// version, and this one is not (a network announcement such as LLDP, an older answer, a Virtual
+// Chassis or stack, an OS a person set); same_series = some hardware listed has the model's letters
+// ("EX4100 Series" for an EX4200-48T), which Vedette does not tell apart by name; nvd_unread = NVD's
+// rows of this version were read before Vedette kept their hardware, and the next full read of NVD
+// decides. Only unverified, same_series and nvd_unread are offered in bulk, and never on a finding
+// exploited, under attack or with a public exploit.
 type FindingsPostFindingsIDUnverifyOKOtherHardwareKept string
 
 const (
-	FindingsPostFindingsIDUnverifyOKOtherHardwareKeptExploited      FindingsPostFindingsIDUnverifyOKOtherHardwareKept = "exploited"
-	FindingsPostFindingsIDUnverifyOKOtherHardwareKeptExploitSignal  FindingsPostFindingsIDUnverifyOKOtherHardwareKept = "exploit_signal"
 	FindingsPostFindingsIDUnverifyOKOtherHardwareKeptSharedHardware FindingsPostFindingsIDUnverifyOKOtherHardwareKept = "shared_hardware"
 	FindingsPostFindingsIDUnverifyOKOtherHardwareKeptNvdMayCover    FindingsPostFindingsIDUnverifyOKOtherHardwareKept = "nvd_may_cover"
+	FindingsPostFindingsIDUnverifyOKOtherHardwareKeptExploited      FindingsPostFindingsIDUnverifyOKOtherHardwareKept = "exploited"
+	FindingsPostFindingsIDUnverifyOKOtherHardwareKeptExploitSignal  FindingsPostFindingsIDUnverifyOKOtherHardwareKept = "exploit_signal"
 	FindingsPostFindingsIDUnverifyOKOtherHardwareKeptHybridModel    FindingsPostFindingsIDUnverifyOKOtherHardwareKept = "hybrid_model"
 	FindingsPostFindingsIDUnverifyOKOtherHardwareKeptUnverified     FindingsPostFindingsIDUnverifyOKOtherHardwareKept = "unverified"
 	FindingsPostFindingsIDUnverifyOKOtherHardwareKeptSameSeries     FindingsPostFindingsIDUnverifyOKOtherHardwareKept = "same_series"
@@ -140399,10 +140419,10 @@ const (
 // AllValues returns all FindingsPostFindingsIDUnverifyOKOtherHardwareKept values.
 func (FindingsPostFindingsIDUnverifyOKOtherHardwareKept) AllValues() []FindingsPostFindingsIDUnverifyOKOtherHardwareKept {
 	return []FindingsPostFindingsIDUnverifyOKOtherHardwareKept{
-		FindingsPostFindingsIDUnverifyOKOtherHardwareKeptExploited,
-		FindingsPostFindingsIDUnverifyOKOtherHardwareKeptExploitSignal,
 		FindingsPostFindingsIDUnverifyOKOtherHardwareKeptSharedHardware,
 		FindingsPostFindingsIDUnverifyOKOtherHardwareKeptNvdMayCover,
+		FindingsPostFindingsIDUnverifyOKOtherHardwareKeptExploited,
+		FindingsPostFindingsIDUnverifyOKOtherHardwareKeptExploitSignal,
 		FindingsPostFindingsIDUnverifyOKOtherHardwareKeptHybridModel,
 		FindingsPostFindingsIDUnverifyOKOtherHardwareKeptUnverified,
 		FindingsPostFindingsIDUnverifyOKOtherHardwareKeptSameSeries,
@@ -140413,13 +140433,13 @@ func (FindingsPostFindingsIDUnverifyOKOtherHardwareKept) AllValues() []FindingsP
 // MarshalText implements encoding.TextMarshaler.
 func (s FindingsPostFindingsIDUnverifyOKOtherHardwareKept) MarshalText() ([]byte, error) {
 	switch s {
-	case FindingsPostFindingsIDUnverifyOKOtherHardwareKeptExploited:
-		return []byte(s), nil
-	case FindingsPostFindingsIDUnverifyOKOtherHardwareKeptExploitSignal:
-		return []byte(s), nil
 	case FindingsPostFindingsIDUnverifyOKOtherHardwareKeptSharedHardware:
 		return []byte(s), nil
 	case FindingsPostFindingsIDUnverifyOKOtherHardwareKeptNvdMayCover:
+		return []byte(s), nil
+	case FindingsPostFindingsIDUnverifyOKOtherHardwareKeptExploited:
+		return []byte(s), nil
+	case FindingsPostFindingsIDUnverifyOKOtherHardwareKeptExploitSignal:
 		return []byte(s), nil
 	case FindingsPostFindingsIDUnverifyOKOtherHardwareKeptHybridModel:
 		return []byte(s), nil
@@ -140437,17 +140457,17 @@ func (s FindingsPostFindingsIDUnverifyOKOtherHardwareKept) MarshalText() ([]byte
 // UnmarshalText implements encoding.TextUnmarshaler.
 func (s *FindingsPostFindingsIDUnverifyOKOtherHardwareKept) UnmarshalText(data []byte) error {
 	switch FindingsPostFindingsIDUnverifyOKOtherHardwareKept(data) {
-	case FindingsPostFindingsIDUnverifyOKOtherHardwareKeptExploited:
-		*s = FindingsPostFindingsIDUnverifyOKOtherHardwareKeptExploited
-		return nil
-	case FindingsPostFindingsIDUnverifyOKOtherHardwareKeptExploitSignal:
-		*s = FindingsPostFindingsIDUnverifyOKOtherHardwareKeptExploitSignal
-		return nil
 	case FindingsPostFindingsIDUnverifyOKOtherHardwareKeptSharedHardware:
 		*s = FindingsPostFindingsIDUnverifyOKOtherHardwareKeptSharedHardware
 		return nil
 	case FindingsPostFindingsIDUnverifyOKOtherHardwareKeptNvdMayCover:
 		*s = FindingsPostFindingsIDUnverifyOKOtherHardwareKeptNvdMayCover
+		return nil
+	case FindingsPostFindingsIDUnverifyOKOtherHardwareKeptExploited:
+		*s = FindingsPostFindingsIDUnverifyOKOtherHardwareKeptExploited
+		return nil
+	case FindingsPostFindingsIDUnverifyOKOtherHardwareKeptExploitSignal:
+		*s = FindingsPostFindingsIDUnverifyOKOtherHardwareKeptExploitSignal
 		return nil
 	case FindingsPostFindingsIDUnverifyOKOtherHardwareKeptHybridModel:
 		*s = FindingsPostFindingsIDUnverifyOKOtherHardwareKeptHybridModel
@@ -145235,21 +145255,23 @@ func (s *FindingsPostFindingsIDVerifyOKIdentityMethod) UnmarshalText(data []byte
 // hardware than the model the device states. Vedette keeps the finding open (kept) and offers a person
 // "Not relevant" with this evidence: a person's handling, never a proof.
 type FindingsPostFindingsIDVerifyOKOtherHardware struct {
-	// Why Vedette keeps the finding open, the first that holds. The device may be affected: exploited =
-	// the CVE is on an exploited list or the finding is exploited or under attack here (never in bulk: a
-	// person decides one finding at a time); exploit_signal = a public exploit or another exploitation
-	// signal names the CVE (one at a time); shared_hardware = a line listed shares the model's hardware
-	// (EX4600 and EX4650 with QFX5100 and QFX5120, EX9200 and EX9250 with MX line cards), so a flaw listed
-	// for it may be in this device (no offer to close); nvd_may_cover = NVD lists this version as affected
-	// on every device or on hardware this model may be (no offer to close). The model alone keeps it open:
-	// hybrid_model = the model's line is built on another line's hardware, so Vedette does not rule
-	// hardware out by its name (one at a time); unverified = Vedette takes a model as proof only from a
-	// recent SNMP answer of one chassis that also states this OS version, and this one is not (a network
-	// announcement such as LLDP, an older answer, a Virtual Chassis or stack, an OS a person set);
-	// same_series = some hardware listed has the model's letters ("EX4100 Series" for an EX4200-48T),
-	// which Vedette does not tell apart by name; nvd_unread = NVD's rows of this version were read before
-	// Vedette kept their hardware, and the next full read of NVD decides. Only unverified, same_series and
-	// nvd_unread are offered in bulk, and never on an exploited finding.
+	// Why Vedette keeps the finding open, the first that holds. The device may be affected:
+	// shared_hardware = a line listed shares the model's hardware (EX4600 and EX4650 with QFX5100 and
+	// QFX5120, EX9200 and EX9250 with MX line cards), so a flaw listed for it may be in this device;
+	// nvd_may_cover = NVD lists this version as affected on every device or on hardware this model may be
+	// (these two come first and are never offered to close, whatever the exploitation: the status says
+	// it); exploited = the CVE is on an exploited list or the finding is exploited or under attack here
+	// (one finding at a time, never in bulk); exploit_signal = a public exploit or another exploitation
+	// signal names the CVE, or the finding has a public exploit since its note was written (one at a
+	// time). The model alone keeps it open: hybrid_model = the model's line is built on another line's
+	// hardware, so Vedette does not rule hardware out by its name (one at a time); unverified = Vedette
+	// takes a model as proof only from a recent SNMP answer of one chassis that also states this OS
+	// version, and this one is not (a network announcement such as LLDP, an older answer, a Virtual
+	// Chassis or stack, an OS a person set); same_series = some hardware listed has the model's letters
+	// ("EX4100 Series" for an EX4200-48T), which Vedette does not tell apart by name; nvd_unread = NVD's
+	// rows of this version were read before Vedette kept their hardware, and the next full read of NVD
+	// decides. Only unverified, same_series and nvd_unread are offered in bulk, and never on a finding
+	// exploited, under attack or with a public exploit.
 	Kept FindingsPostFindingsIDVerifyOKOtherHardwareKept `json:"kept"`
 	// The hardware the vendor's own CVE record lists the CVE on ("SRX Series", "MX Series"), as the record
 	// names it.
@@ -145300,28 +145322,30 @@ func (s *FindingsPostFindingsIDVerifyOKOtherHardware) SetVendor(val string) {
 	s.Vendor = val
 }
 
-// Why Vedette keeps the finding open, the first that holds. The device may be affected: exploited =
-// the CVE is on an exploited list or the finding is exploited or under attack here (never in bulk: a
-// person decides one finding at a time); exploit_signal = a public exploit or another exploitation
-// signal names the CVE (one at a time); shared_hardware = a line listed shares the model's hardware
-// (EX4600 and EX4650 with QFX5100 and QFX5120, EX9200 and EX9250 with MX line cards), so a flaw listed
-// for it may be in this device (no offer to close); nvd_may_cover = NVD lists this version as affected
-// on every device or on hardware this model may be (no offer to close). The model alone keeps it open:
-// hybrid_model = the model's line is built on another line's hardware, so Vedette does not rule
-// hardware out by its name (one at a time); unverified = Vedette takes a model as proof only from a
-// recent SNMP answer of one chassis that also states this OS version, and this one is not (a network
-// announcement such as LLDP, an older answer, a Virtual Chassis or stack, an OS a person set);
-// same_series = some hardware listed has the model's letters ("EX4100 Series" for an EX4200-48T),
-// which Vedette does not tell apart by name; nvd_unread = NVD's rows of this version were read before
-// Vedette kept their hardware, and the next full read of NVD decides. Only unverified, same_series and
-// nvd_unread are offered in bulk, and never on an exploited finding.
+// Why Vedette keeps the finding open, the first that holds. The device may be affected:
+// shared_hardware = a line listed shares the model's hardware (EX4600 and EX4650 with QFX5100 and
+// QFX5120, EX9200 and EX9250 with MX line cards), so a flaw listed for it may be in this device;
+// nvd_may_cover = NVD lists this version as affected on every device or on hardware this model may be
+// (these two come first and are never offered to close, whatever the exploitation: the status says
+// it); exploited = the CVE is on an exploited list or the finding is exploited or under attack here
+// (one finding at a time, never in bulk); exploit_signal = a public exploit or another exploitation
+// signal names the CVE, or the finding has a public exploit since its note was written (one at a
+// time). The model alone keeps it open: hybrid_model = the model's line is built on another line's
+// hardware, so Vedette does not rule hardware out by its name (one at a time); unverified = Vedette
+// takes a model as proof only from a recent SNMP answer of one chassis that also states this OS
+// version, and this one is not (a network announcement such as LLDP, an older answer, a Virtual
+// Chassis or stack, an OS a person set); same_series = some hardware listed has the model's letters
+// ("EX4100 Series" for an EX4200-48T), which Vedette does not tell apart by name; nvd_unread = NVD's
+// rows of this version were read before Vedette kept their hardware, and the next full read of NVD
+// decides. Only unverified, same_series and nvd_unread are offered in bulk, and never on a finding
+// exploited, under attack or with a public exploit.
 type FindingsPostFindingsIDVerifyOKOtherHardwareKept string
 
 const (
-	FindingsPostFindingsIDVerifyOKOtherHardwareKeptExploited      FindingsPostFindingsIDVerifyOKOtherHardwareKept = "exploited"
-	FindingsPostFindingsIDVerifyOKOtherHardwareKeptExploitSignal  FindingsPostFindingsIDVerifyOKOtherHardwareKept = "exploit_signal"
 	FindingsPostFindingsIDVerifyOKOtherHardwareKeptSharedHardware FindingsPostFindingsIDVerifyOKOtherHardwareKept = "shared_hardware"
 	FindingsPostFindingsIDVerifyOKOtherHardwareKeptNvdMayCover    FindingsPostFindingsIDVerifyOKOtherHardwareKept = "nvd_may_cover"
+	FindingsPostFindingsIDVerifyOKOtherHardwareKeptExploited      FindingsPostFindingsIDVerifyOKOtherHardwareKept = "exploited"
+	FindingsPostFindingsIDVerifyOKOtherHardwareKeptExploitSignal  FindingsPostFindingsIDVerifyOKOtherHardwareKept = "exploit_signal"
 	FindingsPostFindingsIDVerifyOKOtherHardwareKeptHybridModel    FindingsPostFindingsIDVerifyOKOtherHardwareKept = "hybrid_model"
 	FindingsPostFindingsIDVerifyOKOtherHardwareKeptUnverified     FindingsPostFindingsIDVerifyOKOtherHardwareKept = "unverified"
 	FindingsPostFindingsIDVerifyOKOtherHardwareKeptSameSeries     FindingsPostFindingsIDVerifyOKOtherHardwareKept = "same_series"
@@ -145331,10 +145355,10 @@ const (
 // AllValues returns all FindingsPostFindingsIDVerifyOKOtherHardwareKept values.
 func (FindingsPostFindingsIDVerifyOKOtherHardwareKept) AllValues() []FindingsPostFindingsIDVerifyOKOtherHardwareKept {
 	return []FindingsPostFindingsIDVerifyOKOtherHardwareKept{
-		FindingsPostFindingsIDVerifyOKOtherHardwareKeptExploited,
-		FindingsPostFindingsIDVerifyOKOtherHardwareKeptExploitSignal,
 		FindingsPostFindingsIDVerifyOKOtherHardwareKeptSharedHardware,
 		FindingsPostFindingsIDVerifyOKOtherHardwareKeptNvdMayCover,
+		FindingsPostFindingsIDVerifyOKOtherHardwareKeptExploited,
+		FindingsPostFindingsIDVerifyOKOtherHardwareKeptExploitSignal,
 		FindingsPostFindingsIDVerifyOKOtherHardwareKeptHybridModel,
 		FindingsPostFindingsIDVerifyOKOtherHardwareKeptUnverified,
 		FindingsPostFindingsIDVerifyOKOtherHardwareKeptSameSeries,
@@ -145345,13 +145369,13 @@ func (FindingsPostFindingsIDVerifyOKOtherHardwareKept) AllValues() []FindingsPos
 // MarshalText implements encoding.TextMarshaler.
 func (s FindingsPostFindingsIDVerifyOKOtherHardwareKept) MarshalText() ([]byte, error) {
 	switch s {
-	case FindingsPostFindingsIDVerifyOKOtherHardwareKeptExploited:
-		return []byte(s), nil
-	case FindingsPostFindingsIDVerifyOKOtherHardwareKeptExploitSignal:
-		return []byte(s), nil
 	case FindingsPostFindingsIDVerifyOKOtherHardwareKeptSharedHardware:
 		return []byte(s), nil
 	case FindingsPostFindingsIDVerifyOKOtherHardwareKeptNvdMayCover:
+		return []byte(s), nil
+	case FindingsPostFindingsIDVerifyOKOtherHardwareKeptExploited:
+		return []byte(s), nil
+	case FindingsPostFindingsIDVerifyOKOtherHardwareKeptExploitSignal:
 		return []byte(s), nil
 	case FindingsPostFindingsIDVerifyOKOtherHardwareKeptHybridModel:
 		return []byte(s), nil
@@ -145369,17 +145393,17 @@ func (s FindingsPostFindingsIDVerifyOKOtherHardwareKept) MarshalText() ([]byte, 
 // UnmarshalText implements encoding.TextUnmarshaler.
 func (s *FindingsPostFindingsIDVerifyOKOtherHardwareKept) UnmarshalText(data []byte) error {
 	switch FindingsPostFindingsIDVerifyOKOtherHardwareKept(data) {
-	case FindingsPostFindingsIDVerifyOKOtherHardwareKeptExploited:
-		*s = FindingsPostFindingsIDVerifyOKOtherHardwareKeptExploited
-		return nil
-	case FindingsPostFindingsIDVerifyOKOtherHardwareKeptExploitSignal:
-		*s = FindingsPostFindingsIDVerifyOKOtherHardwareKeptExploitSignal
-		return nil
 	case FindingsPostFindingsIDVerifyOKOtherHardwareKeptSharedHardware:
 		*s = FindingsPostFindingsIDVerifyOKOtherHardwareKeptSharedHardware
 		return nil
 	case FindingsPostFindingsIDVerifyOKOtherHardwareKeptNvdMayCover:
 		*s = FindingsPostFindingsIDVerifyOKOtherHardwareKeptNvdMayCover
+		return nil
+	case FindingsPostFindingsIDVerifyOKOtherHardwareKeptExploited:
+		*s = FindingsPostFindingsIDVerifyOKOtherHardwareKeptExploited
+		return nil
+	case FindingsPostFindingsIDVerifyOKOtherHardwareKeptExploitSignal:
+		*s = FindingsPostFindingsIDVerifyOKOtherHardwareKeptExploitSignal
 		return nil
 	case FindingsPostFindingsIDVerifyOKOtherHardwareKeptHybridModel:
 		*s = FindingsPostFindingsIDVerifyOKOtherHardwareKeptHybridModel

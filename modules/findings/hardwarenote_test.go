@@ -310,3 +310,92 @@ func TestContract_HandleExcludeExploited(t *testing.T) {
 		t.Fatalf("without it: %d %v", code, b)
 	}
 }
+
+// A reason that says the device may be affected (shared_hardware, nvd_may_cover) comes before the exploitation: an exploited or
+// signalled CVE of such a record is never offered to close, and its held note never asks to mark it not relevant (the finding's status
+// says it is exploited).
+func TestHardwareNote_MayBeAffectedWinsOverExploitation(t *testing.T) {
+	t.Parallel()
+	qfx := func() Asset { a := snmpEX4200(); a.SNMPModel, a.Model = "QFX5100-48S", "QFX5100-48S"; return a }
+	mx := func() Asset { a := snmpEX4200(); a.SNMPModel, a.Model = "MX480", "MX480"; return a }
+	signal := func(v Vuln) Vuln { v.Signalled = true; return v }
+	for _, tc := range []struct {
+		name string
+		dev  func() Asset
+		v    Vuln
+		want string
+	}{
+		{"QFX5100, record EX4600 Series, exploited", qfx, otherHardwareVuln("CVE-2099-0801", true, junosRows(t, "EX4600 Series"), nvdJunos(true, "juniper:ex4600")), KeptShared},
+		{"QFX5100, record EX4600 Series, public exploit", qfx, signal(otherHardwareVuln("CVE-2099-0802", false, junosRows(t, "EX4600 Series"), nvdJunos(true, "juniper:ex4600"))), KeptShared},
+		{"MX480, record EX and SRX Series, exploited", mx, otherHardwareVuln("CVE-2099-0803", true, junosRows(t, "EX Series", "SRX Series"), nvdJunos(true, "juniper:ex4300", "juniper:srx300")), KeptShared},
+		{"EX4200, NVD names no hardware, exploited", snmpEX4200, otherHardwareVuln("CVE-2099-0804", true, junosRows(t, "SRX Series"), nvdJunos(true)), KeptNVDMayCover},
+	} {
+		r := MatchAsset(tc.dev(), []Vuln{tc.v}, nil, t0)
+		if len(r.New) != 1 || r.New[0].Evidence.Hardware == nil {
+			t.Errorf("%s: %+v", tc.name, r.New)
+			continue
+		}
+		n := r.New[0].Evidence.Hardware
+		if n.Kept != tc.want {
+			t.Errorf("%s: kept %s, want %s", tc.name, n.Kept, tc.want)
+		}
+		if why := hardwareWhy(n, tc.v, "Juniper Junos OS"); strings.Contains(why, "not relevant") {
+			t.Errorf("%s: the held note asks to close it: %q", tc.name, why)
+		}
+	}
+}
+
+// The urgency pass rates findings after the match wrote their note: one that may be affected keeps saying so when it comes under
+// attack here (it is never offered to close); one only the model keeps open says exploit_signal once a public exploit names its CVE
+// (one at a time, never in bulk).
+func TestHardwareNote_TheUrgencyPassNeverTurnsANoteIntoAnOffer(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name, model, listed, nvd string
+		attack                   bool
+		stored, want             string
+	}{
+		{"shared hardware, under attack", "QFX5100-48S", "EX4600 Series", "juniper:ex4600", true, KeptShared, KeptShared},
+		{"same letters, a public exploit", "EX4200-48T", "EX4100 Series", "", false, KeptSameSeries, KeptExploitSignal},
+	} {
+		e := newUrgencyEnv(t)
+		a := snmpEX4200()
+		a.SNMPModel, a.Model = tc.model, tc.model
+		a.ID = "a-1"
+		e.inv.assets[a.ID] = AssetView{ID: a.ID, Name: a.Name, Kind: "switch", Approved: true}
+		const cve = "CVE-2099-0805"
+		nvd := nvdJunos(false)
+		if tc.nvd != "" {
+			nvd = nvdJunos(true, tc.nvd)
+		}
+		v := otherHardwareVuln(cve, false, junosRows(t, tc.listed), nvd)
+		v.Published = time.Time{}
+		e.advance(time.Hour)
+		if _, err := e.svc.UpsertFromMatch(t.Context(), a, []Vuln{v}); err != nil {
+			t.Fatal(err)
+		}
+		f := e.only(t)
+		if n := f.Evidence.Hardware; n == nil || n.Kept != tc.stored {
+			t.Fatalf("%s, setup: %+v", tc.name, n)
+		}
+		at := *e.clock
+		if tc.attack {
+			e.mu.Lock()
+			e.attacks = []Attack{{CVE: cve, AssetID: "a-1", FirstSeen: at, LastSeen: at, AlertID: "al-1"}}
+			e.mu.Unlock()
+		} else {
+			e.setSignals(cve, Signal{Kind: SignalPublicExploit, Source: "nuclei-templates", FirstSeen: at, Qualifies: true})
+		}
+		e.rate()
+		view, err := e.svc.View(t.Context(), f.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if tc.attack != view.Finding.Exploited() || !tc.attack && view.Finding.Urgency != UrgencyPublicExploit {
+			t.Fatalf("%s, setup: urgency %d", tc.name, view.Finding.Urgency)
+		}
+		if j := view.JSON(); j.OtherHardware == nil || j.OtherHardware.Kept != tc.want {
+			t.Errorf("%s: %+v, want kept %s", tc.name, j.OtherHardware, tc.want)
+		}
+	}
+}

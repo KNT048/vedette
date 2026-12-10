@@ -173222,14 +173222,14 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwar
 	}
 	// Try to use constant string.
 	switch FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKept(v) {
-	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptExploited:
-		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptExploited
-	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptExploitSignal:
-		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptExploitSignal
 	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptSharedHardware:
 		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptSharedHardware
 	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptNvdMayCover:
 		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptNvdMayCover
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptExploited:
+		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptExploited
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptExploitSignal:
+		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptExploitSignal
 	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptHybridModel:
 		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptHybridModel
 	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptUnverified:
@@ -193886,14 +193886,14 @@ func (s *FindingsGetFindingsIDViewOKOtherHardwareKept) Decode(d *jx.Decoder) err
 	}
 	// Try to use constant string.
 	switch FindingsGetFindingsIDViewOKOtherHardwareKept(v) {
-	case FindingsGetFindingsIDViewOKOtherHardwareKeptExploited:
-		*s = FindingsGetFindingsIDViewOKOtherHardwareKeptExploited
-	case FindingsGetFindingsIDViewOKOtherHardwareKeptExploitSignal:
-		*s = FindingsGetFindingsIDViewOKOtherHardwareKeptExploitSignal
 	case FindingsGetFindingsIDViewOKOtherHardwareKeptSharedHardware:
 		*s = FindingsGetFindingsIDViewOKOtherHardwareKeptSharedHardware
 	case FindingsGetFindingsIDViewOKOtherHardwareKeptNvdMayCover:
 		*s = FindingsGetFindingsIDViewOKOtherHardwareKeptNvdMayCover
+	case FindingsGetFindingsIDViewOKOtherHardwareKeptExploited:
+		*s = FindingsGetFindingsIDViewOKOtherHardwareKeptExploited
+	case FindingsGetFindingsIDViewOKOtherHardwareKeptExploitSignal:
+		*s = FindingsGetFindingsIDViewOKOtherHardwareKeptExploitSignal
 	case FindingsGetFindingsIDViewOKOtherHardwareKeptHybridModel:
 		*s = FindingsGetFindingsIDViewOKOtherHardwareKeptHybridModel
 	case FindingsGetFindingsIDViewOKOtherHardwareKeptUnverified:
@@ -200246,14 +200246,14 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKep
 	}
 	// Try to use constant string.
 	switch FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKept(v) {
-	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptExploited:
-		*s = FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptExploited
-	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptExploitSignal:
-		*s = FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptExploitSignal
 	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptSharedHardware:
 		*s = FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptSharedHardware
 	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptNvdMayCover:
 		*s = FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptNvdMayCover
+	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptExploited:
+		*s = FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptExploited
+	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptExploitSignal:
+		*s = FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptExploitSignal
 	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptHybridModel:
 		*s = FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptHybridModel
 	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptUnverified:
@@ -241389,14 +241389,14 @@ func (s *FindingsPostFindingsIDReopenOKOtherHardwareKept) Decode(d *jx.Decoder) 
 	}
 	// Try to use constant string.
 	switch FindingsPostFindingsIDReopenOKOtherHardwareKept(v) {
-	case FindingsPostFindingsIDReopenOKOtherHardwareKeptExploited:
-		*s = FindingsPostFindingsIDReopenOKOtherHardwareKeptExploited
-	case FindingsPostFindingsIDReopenOKOtherHardwareKeptExploitSignal:
-		*s = FindingsPostFindingsIDReopenOKOtherHardwareKeptExploitSignal
 	case FindingsPostFindingsIDReopenOKOtherHardwareKeptSharedHardware:
 		*s = FindingsPostFindingsIDReopenOKOtherHardwareKeptSharedHardware
 	case FindingsPostFindingsIDReopenOKOtherHardwareKeptNvdMayCover:
 		*s = FindingsPostFindingsIDReopenOKOtherHardwareKeptNvdMayCover
+	case FindingsPostFindingsIDReopenOKOtherHardwareKeptExploited:
+		*s = FindingsPostFindingsIDReopenOKOtherHardwareKeptExploited
+	case FindingsPostFindingsIDReopenOKOtherHardwareKeptExploitSignal:
+		*s = FindingsPostFindingsIDReopenOKOtherHardwareKeptExploitSignal
 	case FindingsPostFindingsIDReopenOKOtherHardwareKeptHybridModel:
 		*s = FindingsPostFindingsIDReopenOKOtherHardwareKeptHybridModel
 	case FindingsPostFindingsIDReopenOKOtherHardwareKeptUnverified:
@@ -248095,14 +248095,14 @@ func (s *FindingsPostFindingsIDUnverifyOKOtherHardwareKept) Decode(d *jx.Decoder
 	}
 	// Try to use constant string.
 	switch FindingsPostFindingsIDUnverifyOKOtherHardwareKept(v) {
-	case FindingsPostFindingsIDUnverifyOKOtherHardwareKeptExploited:
-		*s = FindingsPostFindingsIDUnverifyOKOtherHardwareKeptExploited
-	case FindingsPostFindingsIDUnverifyOKOtherHardwareKeptExploitSignal:
-		*s = FindingsPostFindingsIDUnverifyOKOtherHardwareKeptExploitSignal
 	case FindingsPostFindingsIDUnverifyOKOtherHardwareKeptSharedHardware:
 		*s = FindingsPostFindingsIDUnverifyOKOtherHardwareKeptSharedHardware
 	case FindingsPostFindingsIDUnverifyOKOtherHardwareKeptNvdMayCover:
 		*s = FindingsPostFindingsIDUnverifyOKOtherHardwareKeptNvdMayCover
+	case FindingsPostFindingsIDUnverifyOKOtherHardwareKeptExploited:
+		*s = FindingsPostFindingsIDUnverifyOKOtherHardwareKeptExploited
+	case FindingsPostFindingsIDUnverifyOKOtherHardwareKeptExploitSignal:
+		*s = FindingsPostFindingsIDUnverifyOKOtherHardwareKeptExploitSignal
 	case FindingsPostFindingsIDUnverifyOKOtherHardwareKeptHybridModel:
 		*s = FindingsPostFindingsIDUnverifyOKOtherHardwareKeptHybridModel
 	case FindingsPostFindingsIDUnverifyOKOtherHardwareKeptUnverified:
@@ -254705,14 +254705,14 @@ func (s *FindingsPostFindingsIDVerifyOKOtherHardwareKept) Decode(d *jx.Decoder) 
 	}
 	// Try to use constant string.
 	switch FindingsPostFindingsIDVerifyOKOtherHardwareKept(v) {
-	case FindingsPostFindingsIDVerifyOKOtherHardwareKeptExploited:
-		*s = FindingsPostFindingsIDVerifyOKOtherHardwareKeptExploited
-	case FindingsPostFindingsIDVerifyOKOtherHardwareKeptExploitSignal:
-		*s = FindingsPostFindingsIDVerifyOKOtherHardwareKeptExploitSignal
 	case FindingsPostFindingsIDVerifyOKOtherHardwareKeptSharedHardware:
 		*s = FindingsPostFindingsIDVerifyOKOtherHardwareKeptSharedHardware
 	case FindingsPostFindingsIDVerifyOKOtherHardwareKeptNvdMayCover:
 		*s = FindingsPostFindingsIDVerifyOKOtherHardwareKeptNvdMayCover
+	case FindingsPostFindingsIDVerifyOKOtherHardwareKeptExploited:
+		*s = FindingsPostFindingsIDVerifyOKOtherHardwareKeptExploited
+	case FindingsPostFindingsIDVerifyOKOtherHardwareKeptExploitSignal:
+		*s = FindingsPostFindingsIDVerifyOKOtherHardwareKeptExploitSignal
 	case FindingsPostFindingsIDVerifyOKOtherHardwareKeptHybridModel:
 		*s = FindingsPostFindingsIDVerifyOKOtherHardwareKeptHybridModel
 	case FindingsPostFindingsIDVerifyOKOtherHardwareKeptUnverified:

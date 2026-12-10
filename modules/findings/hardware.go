@@ -340,14 +340,14 @@ func otherFamily(model string, platforms []string) bool {
 }
 
 // Why Vedette keeps open a finding whose CVE the vendor's own record lists only on other hardware than the model the device states
-// (HardwareNote.Kept), the first that holds in this order. The first four say the device may be affected; the rest say only the model
-// does not prove it is not. A person's "Not relevant" is offered in bulk only for KeptUnverified, KeptSameSeries and KeptNVDUnread, one
+// (HardwareNote.Kept), the first that holds in this order. The first four say the device may be affected (the first two before the
+// exploitation: they are never an offer to close); the rest say only the model does not prove it is not. A person's "Not relevant" is offered in bulk only for KeptUnverified, KeptSameSeries and KeptNVDUnread, one
 // finding at a time for KeptExploited, KeptExploitSignal and KeptHybrid, and not at all for KeptShared and KeptNVDMayCover.
 const (
-	KeptExploited     = "exploited"       // on an exploited list (or, as the API says it, the finding is exploited or under attack here)
-	KeptExploitSignal = "exploit_signal"  // a public exploit or another exploitation signal names the CVE (Vuln.Signalled)
 	KeptShared        = "shared_hardware" // a line listed shares the model's hardware (twinListed: EX4600 and QFX5100, EX9200 and MX)
 	KeptNVDMayCover   = "nvd_may_cover"   // a row NVD read with its hardware covers the version on every device or on hardware the model may be
+	KeptExploited     = "exploited"       // on an exploited list (or, as the API says it, the finding is exploited or under attack here)
+	KeptExploitSignal = "exploit_signal"  // a public exploit or another exploitation signal names the CVE (Vuln.Signalled)
 	KeptHybrid        = "hybrid_model"    // the model's line is built on another line's hardware (hybridModel), the hardware listed is not it
 	KeptUnverified    = "unverified"      // the model is not one of a recent SNMP answer of one chassis stating the version (trustedModel)
 	KeptSameSeries    = "same_series"     // some hardware listed has the model's letters ("EX4100 Series" for an EX4200-48T): not told apart by name
@@ -391,14 +391,14 @@ func hardwareNoteOf(a Asset, s Software, in swInfo, v Vuln) *HardwareNote {
 		n.Listed = append(n.Listed, clipBytes(clean(h), maxNoteName))
 	}
 	switch hw := trustedModel(a, s); {
+	case twinListed(a.Model, st.elsewhere): // a reason never to offer Not relevant comes first: the status says it is exploited
+		n.Kept = KeptShared
+	case nvdMayCover(a.Model, in, v):
+		n.Kept = KeptNVDMayCover
 	case v.listed():
 		n.Kept = KeptExploited
 	case v.Signalled:
 		n.Kept = KeptExploitSignal
-	case twinListed(a.Model, st.elsewhere):
-		n.Kept = KeptShared
-	case nvdMayCover(a.Model, in, v):
-		n.Kept = KeptNVDMayCover
 	case slices.ContainsFunc(deviceModels(a.Model), hybridModel):
 		n.Kept = KeptHybrid
 	case hw == "" || !strings.EqualFold(hw, a.Model):

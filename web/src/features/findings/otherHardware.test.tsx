@@ -227,6 +227,27 @@ describe('findings listed only for other hardware: what bulk never offers', () =
     expect(stored('fv-hw-a-sw02-1').state).toBe('handled')
     expect(stored('fv-hw-a-sw02-2').state).toBe('open') // exploited by the time it was written: a person decides it on its own
   })
+
+  it('a row with a public exploit since its note was written (its reason still one the model alone keeps) is not in the bulk dialog', async () => {
+    add(finding(1, hw('same_series', ['EX4100 Series']), 'a-sw02', 3), finding(2, hw('unverified', ['SRX Series'])))
+    renderApp('/devices/a-sw02?tab=findings&status=all')
+    const notice = await screen.findByTestId('other-hardware-device', {}, T)
+    await userEvent.click(within(notice).getByRole('button', { name: 'Mark 1 finding listed only for other hardware not relevant on SW-ACCESS' }))
+    const dlg = await screen.findByRole('dialog', { name: 'Not relevant: listed for other hardware' }, T)
+    expect(dlg).toHaveTextContent('CVE-2026-13372')
+    expect(dlg).not.toHaveTextContent('CVE-2026-13371')
+  })
+
+  it('when every row became exploited meanwhile, it says nothing was closed', async () => {
+    add(finding(3, hw('unverified', ['SRX Series'])))
+    renderApp('/devices/a-sw02?tab=findings&status=all')
+    await userEvent.click(within(await screen.findByTestId('other-hardware-device', {}, T)).getByRole('button', { name: 'Mark 1 finding listed only for other hardware not relevant on SW-ACCESS' }))
+    const dlg = await screen.findByRole('dialog', { name: 'Not relevant: listed for other hardware' }, T)
+    records.update((l) => l.map((r) => (r.id === 'fv-hw-a-sw02-3' ? { ...r, layer: 2, reasons: [KEV] } : r)))
+    await userEvent.click(within(dlg).getByRole('button', { name: 'Close 1 finding' }))
+    expect(await screen.findByText('Nothing closed: 1 is exploited now, open it to decide.', {}, T)).toBeInTheDocument()
+    expect(stored('fv-hw-a-sw02-3').state).toBe('open')
+  })
 })
 
 describe('other hardware: the note and the held line', () => {

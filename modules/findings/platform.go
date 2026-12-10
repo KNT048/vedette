@@ -13,6 +13,7 @@ import (
 
 	catalogdata "github.com/knt048/vedette/content/catalog"
 	"github.com/knt048/vedette/content/oui"
+	"github.com/knt048/vedette/core/platformid"
 )
 
 // Platform limits (KF-4, KF-5). Some exploited CVEs affect a product only on some platforms: CVE-2026-123158 is
@@ -98,22 +99,44 @@ func loadPlatformLimits(data []byte) (map[string]platformLimit, error) {
 	return out, nil
 }
 
-// platformWords are the platforms Vedette recognises in an OS name ("Ubuntu 26.04.1 LTS") or in the version and banner a service
-// sends ("9.6p1 Ubuntu 3ubuntu13.20", "Ubuntu Linux; protocol 2.0", "7.4p1 Debian 10+deb9u7"): whole words, any case.
-var platformWords = []struct {
-	id, name string
-	re       *regexp.Regexp
-}{
-	{"alpine", "Alpine Linux", regexp.MustCompile(`(?i)\balpine\b`)},
-	{"ubuntu", "Ubuntu", regexp.MustCompile(`(?i)\bubuntu\b`)},
-	{"debian", "Debian", regexp.MustCompile(`(?i)\b(debian|raspbian)\b`)},
-	{"rhel", "Red Hat Enterprise Linux or a rebuild of it", regexp.MustCompile(`(?i)\b(red ?hat|rhel|centos|rocky|almalinux|oracle linux|fedora|amazon linux)\b`)},
-	{"suse", "SUSE", regexp.MustCompile(`(?i)\b(open)?suse\b|\bsles\b`)},
-	{"windows", "Windows", regexp.MustCompile(`(?i)\bwindows\b`)},
-	{"macos", "macOS", regexp.MustCompile(`(?i)\b(mac ?os|os x)\b`)},
-	{"bsd", "a BSD", regexp.MustCompile(`(?i)\b(freebsd|openbsd|netbsd)\b`)},
-	{"junos", "Juniper Junos OS", regexp.MustCompile(`(?i)\bjunos\b`)},
+// The vocabulary of systems is core/platformid's, read by both ways a CVE is limited to some systems: the hand list
+// (platform-limits.json `only`) and NVD's target_sw with a CVE record's platforms stored as target_sw (installattrs.go judge). Inventory
+// reads the same one for the evidence of a person's answer about a line's system (INV-60 there).
+
+// platformParent is the parent of system id ("linux" for "alpine"; "linux" for debRPM, a deb or rpm build), "" for a system without one
+// or an unknown id.
+func platformParent(id string) string {
+	if id == debRPM {
+		return "linux"
+	}
+	return platformid.Parent(id)
 }
+
+// platformWithin says system id is scope or one of its builds (alpine within alpine and within linux; linux not within alpine; a deb or
+// rpm build within linux).
+func platformWithin(id, scope string) bool {
+	for p := id; p != ""; p = platformParent(p) {
+		if p == scope {
+			return true
+		}
+	}
+	return false
+}
+
+// nvdFamilies is the family of each target_sw word that names a system (osFamilies).
+func nvdFamilies() map[string]string {
+	out := map[string]string{}
+	for _, w := range platformid.Systems {
+		for _, n := range w.NVD {
+			out[n] = w.ID
+		}
+	}
+	return out
+}
+
+// specific is ids less every id that is the parent (or a parent's parent) of another of them: ["ubuntu", "linux"] → ["ubuntu"].
+// "Ubuntu Linux" says Ubuntu, and Linux only as the system Ubuntu is.
+func specific(ids []string) []string { return platformid.Specific(ids, platformWithin) }
 
 // networkOS are the platforms of network gear whose own statement of its OS also says what a service a scan sees on it runs on:
 // a Junos switch does not forward its management address to an Alpine container. Only Junos for now: RouterOS and Cisco IOS XE
@@ -165,14 +188,7 @@ func juniperMAC(mac string) bool {
 	return ok && v == juniperOUI
 }
 
-func platformName(id string) string {
-	for _, w := range platformWords {
-		if w.id == id {
-			return w.name
-		}
-	}
-	return ""
-}
+func platformName(id string) string { return platformid.Name(id) }
 
 // platformEvidence names what says which platform the software runs on, as a clause ("this device runs Ubuntu 26.04.1 LTS"),
 // with the platform ids it names. Only evidence of a recognised platform counts; "Linux 5.4 - 5.15" says none.
@@ -193,15 +209,7 @@ func (e *platformEvidence) add(ids []string, clause string) {
 	e.says = append(e.says, clause)
 }
 
-func platformsIn(text string) []string {
-	var ids []string
-	for _, w := range platformWords {
-		if w.re.MatchString(text) {
-			ids = append(ids, w.id)
-		}
-	}
-	return ids
-}
+func platformsIn(text string) []string { return platformid.In(text) }
 
 // platformOS is the device's OS when it is evidence of the platform the row was built for: only for a row the device's own
 // software inventory gave, read against the OS that inventory states. An agent row (osquery, Wazuh, the box's own package list)
@@ -275,7 +283,8 @@ func evidenceOf(in swInfo) platformEvidence {
 // sentence the question's note quotes ("CVE-… affects only …; this device runs Ubuntu 26.04."). Not a proof: the entry is the hand
 // list's word (platformCheck asks).
 func ruledOut(l platformLimit, e platformEvidence, cve string) (string, bool) {
-	if len(e.ids) == 0 || slices.ContainsFunc(e.ids, l.affects) {
+	ids := specific(e.ids) // "Ubuntu Linux" says Ubuntu; "Linux" alone says no build
+	if len(ids) == 0 || slices.ContainsFunc(ids, l.affects) || slices.ContainsFunc(ids, l.mayBe) {
 		return "", false
 	}
 	return fmt.Sprintf("%s affects only %s; %s.", cve, l.Affects, strings.Join(e.says, ", and ")), true
@@ -302,15 +311,24 @@ func HasPlatformLimit(cve string) bool {
 	return ok
 }
 
-// affects says whether evidence id (a platform, or debRPM for an agent's deb/rpm row) is one the entry affects.
+// affects says whether evidence id (a platform, or debRPM for an agent's deb/rpm row) is one the entry affects: a system it lists, or a
+// build of one (platformWithin: Alpine for an entry listing Linux).
 func (l platformLimit) affects(id string) bool {
 	switch id {
 	case debRPM:
-		return slices.ContainsFunc(debRPMFamilies, func(f string) bool { return slices.Contains(l.Only, f) })
+		return slices.ContainsFunc(debRPMFamilies, func(f string) bool {
+			return slices.ContainsFunc(l.Only, func(o string) bool { return platformWithin(f, o) })
+		})
 	case otherPkg:
 		return slices.ContainsFunc(l.Only, func(f string) bool { return f != "alpine" })
 	}
-	return slices.Contains(l.Only, id)
+	return slices.ContainsFunc(l.Only, func(o string) bool { return platformWithin(id, o) })
+}
+
+// mayBe says evidence id names a system one of whose builds the entry affects, without saying which build (Linux for an entry listing
+// Alpine): it neither rules the row out nor in.
+func (l platformLimit) mayBe(id string) bool {
+	return slices.ContainsFunc(l.Only, func(o string) bool { return o != id && platformWithin(o, id) })
 }
 
 // valid checks a fixed list (nil is none).
@@ -496,6 +514,11 @@ type platformState struct {
 	distro, branch, pkg, fix string
 	below                    bool   // the package release (or the version) is below every fix that could apply: affected
 	note                     string // fixed: why it is not affected; below: why it is affected; otherwise a sentence the finding adds (no fix listed)
+	// said: a person's answer says the line runs on a system the list does not name, as the sentence the pair's note gives (no
+	// finding, no question; never a proof)
+	said string
+	// stale: a person's "another system" the device's own OS contradicts, set aside (heldSaid): the sentence the pair's note adds
+	stale string
 }
 
 // apkRelease reads an Alpine package release: the bare release ("10.2_p1-r1") or the line `apk info -e -v` prints
@@ -536,31 +559,54 @@ func pkgRelease(s Software, in swInfo) (rel apkVer, text, given string) {
 // again after an answer).
 // rows and loading are the distributions' word on the CVE (Vuln.Distro) and the distributions whose feed is on but holds no row yet
 // (Vuln.DistroLoading).
-func platformCheck(a Asset, s Software, in swInfo, cve string, rows []DistroFix, loading map[string]bool) platformState {
+func platformCheck(a Asset, s Software, in swInfo, cve string, rows []DistroFix, loading map[string]bool) (st platformState) {
 	l, ok := platformLimits[cve]
 	if !ok {
 		return platformState{}
 	}
-	e := evidenceOf(in)
-	if _, other := ruledOut(l, e, cve); other { // the hand list's word only: asked, never ruled out
-		return platformState{ask: askPlatform, other: strings.Join(e.says, ", and ")}
+	if everyFamily(l.Only) { // a list naming Windows, macOS and Linux limits nothing: the version decides, nothing is asked
+		return platformState{}
 	}
+	// A person's answer about this line's system (inventory INV-60, while the evidence it was given against holds) is the line's word:
+	// "another system" than every one the list names settles it (no finding, no question, no proof: platformState.said), unless the
+	// device's own OS states a system the list names (heldSaid: then the answer is set aside and stale says so); a system the list names
+	// stands for the evidence below.
+	said, stale := heldSaid(a, s, l.Only)
+	defer func() { st.stale = stale }()
+	if said.rulesOut(l.Only) {
+		return platformState{said: said.sentence(cve, "another system than "+platformNames(l.Only))}
+	}
+	e := evidenceOf(in)
 	ids, osText := e.ids, in.platformOS
-	if !slices.ContainsFunc(ids, l.affects) {
-		// nothing names the row's platform (one naming only others is asked above). The device's own OS (a person's, its agent's,
-		// its SNMP answer) may confirm a platform the CVE affects: on to the package release. It never rules the row out (platformOS).
-		dev := cmp.Or(a.ManualOS, a.AgentOS, a.SNMPOS)
-		if ids = platformsIn(dev); !slices.ContainsFunc(ids, l.affects) {
-			return platformState{ask: askPlatform}
+	known := false
+	if said.Is != "" {
+		switch sids := specific(platformsIn(said.Is)); {
+		case slices.ContainsFunc(sids, l.affects):
+			ids, osText, known = sids, said.Is, true
+		case len(sids) > 0 && !slices.ContainsFunc(sids, l.mayBe):
+			return platformState{said: said.sentence(cve, clean(said.Is))}
 		}
-		osText = dev
+	}
+	if !known {
+		if _, other := ruledOut(l, e, cve); other { // the hand list's word only: asked, never ruled out
+			return platformState{ask: askPlatform, other: strings.Join(e.says, ", and ")}
+		}
+		if !slices.ContainsFunc(ids, l.affects) {
+			// nothing names the row's platform (one naming only others is asked above). The device's own OS (a person's, its agent's,
+			// its SNMP answer) may confirm a platform the CVE affects: on to the package release. It never rules the row out (platformOS).
+			dev := cmp.Or(a.ManualOS, a.AgentOS, a.SNMPOS)
+			if ids = platformsIn(dev); !slices.ContainsFunc(ids, l.affects) {
+				return platformState{ask: askPlatform}
+			}
+			osText = dev
+		}
 	}
 	f := distroFixes(cve, rows)
 	if f == nil && l.Fixed != nil && slices.Contains(ids, l.Fixed.Distro) && loading[l.Fixed.Distro] {
 		// the distribution's feed is on but its fixed releases are not loaded yet (never filled, or every pull
 		// failed): only they can decide, so the question stays; NVD decides only once the feed is off. A device that does not state Alpine
 		// itself (only the software's own text names it) is asked its OS: the answer is what lets feeds fetch the data (StatesAlpine).
-		if !StatesAlpine(a) {
+		if !StatesAlpine(a) && !known { // a person who said the line's system is asked the package release, not the system again
 			return platformState{ask: askPlatform}
 		}
 		return platformState{ask: askPackage}
@@ -649,23 +695,23 @@ func older(ver string, f *platformFix) bool {
 	return true
 }
 
-// platformAnswers are the answers to the platform question of a CVE (UncheckedItem.question): one click per platform it affects (per
-// branch of the fixed list: the device's OS, which on a scanned row confirms the platform and leads to the package release). There is no
-// answer for another system: the platform list is no statement a source publishes, so only a person's "not affected" settles that.
-func platformAnswers(l platformLimit, f *platformFix) []UncheckedAnswer {
+// platformAnswersOf is the answers of a stored platform question without the ones its match computed (a question an older build
+// stored): one per system the list names (per branch of the fixed list), then "Another system", none with an outcome. The next match
+// of the device stores them with theirs (platformAnswersFor).
+func platformAnswersOf(l platformLimit, f *platformFix) []UncheckedAnswer {
 	var out []UncheckedAnswer
 	for _, id := range l.Only {
 		if f != nil && f.Distro == id {
 			for _, b := range f.branches() {
 				os := platformName(id) + " " + b
-				out = append(out, UncheckedAnswer{Label: os, OS: &os})
+				out = append(out, UncheckedAnswer{Label: os, Platform: &PlatformAnswer{Is: os}})
 			}
 			continue
 		}
 		os := platformName(id)
-		out = append(out, UncheckedAnswer{Label: os, OS: &os})
+		out = append(out, UncheckedAnswer{Label: os, Platform: &PlatformAnswer{Is: os}})
 	}
-	return out
+	return append(out, UncheckedAnswer{Label: "Another system", Platform: &PlatformAnswer{Not: slices.Clone(l.Only)}})
 }
 
 // platformQuestion is the question of an unchecked CVE of reason platform_unknown or package_unknown on a device; nil for
@@ -679,13 +725,13 @@ func platformQuestion(cve, device string, reason UncheckedReason, answer string,
 	device = cmp.Or(clean(device), "this device")
 	switch reason {
 	case UncheckedPlatformUnknown:
-		q := &UncheckedQuestion{Text: strings.ReplaceAll(l.Ask, "{device}", device) + " " + cve + " affects only " + l.Affects + ".", Answers: platformAnswers(l, f)}
+		q := &UncheckedQuestion{Text: strings.ReplaceAll(l.Ask, "{device}", device) + " " + cve + " affects only " + l.Affects + ".", Answers: platformAnswersOf(l, f)}
 		if f != nil {
 			cmd := f.BranchCommand
 			q.Command = &cmd
 			q.Text += fmt.Sprintf(" Choose the %s release it runs (%s prints it).", platformName(f.Distro), cmd)
 		}
-		q.Text += " If it is another build, answer Not affected: Vedette's platform list is kept by hand, so it settles nothing by itself."
+		q.Text += " If it is another system, answer Another system: your answer is about this software only, never the device's OS."
 		return q
 	case UncheckedPackageUnknown:
 		if f == nil {

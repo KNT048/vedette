@@ -181,7 +181,7 @@ func TestUnchecked_910_DistroPackageTheTrackerDoesNotCover(t *testing.T) {
 }
 
 // A platform-limited CVE only a person's answer decides gets the question and the answers that move it on (Needs your input): one
-// click sets the device's OS (per Alpine branch); another build is the person's "not affected" (the platform list settles nothing).
+// click says the line's system (per Alpine branch), or another system.
 func TestPlatformQuestion_AnswersThatSettleIt(t *testing.T) {
 	t.Parallel()
 	feed := alpineSSH()
@@ -189,9 +189,11 @@ func TestPlatformQuestion_AnswersThatSettleIt(t *testing.T) {
 	if q == nil || !strings.HasPrefix(q.Text, "Is the OpenSSH on gw-alpine Alpine Linux's openssh-server package") || q.Command == nil || *q.Command != "cat /etc/alpine-release" {
 		t.Fatalf("question %+v", q)
 	}
-	// one per branch the feed has a fixed release for (OSV.dev's nine, no edge), nothing else
-	if len(q.Answers) != 9 || q.Answers[1].Label != "Alpine Linux 3.23" || q.Answers[1].OS == nil || *q.Answers[1].OS != "Alpine Linux 3.23" ||
-		q.Answers[8].Label != "Alpine Linux 3.16" || slices.ContainsFunc(q.Answers, func(a UncheckedAnswer) bool { return a.OS == nil }) {
+	// one per branch the feed has a fixed release for (OSV.dev's nine, no edge), then another system; each says the line's system, never
+	// the device's OS
+	if len(q.Answers) != 10 || q.Answers[1].Label != "Alpine Linux 3.23" || q.Answers[1].Platform == nil || q.Answers[1].Platform.Is != "Alpine Linux 3.23" ||
+		q.Answers[8].Label != "Alpine Linux 3.16" || q.Answers[9].Label != "Another system" || !slices.Equal(q.Answers[9].Platform.Not, []string{"alpine"}) ||
+		slices.ContainsFunc(q.Answers, func(a UncheckedAnswer) bool { return a.Platform == nil }) {
 		t.Fatalf("answers %+v", q.Answers)
 	}
 	if q := platformQuestion("CVE-2099-0001", "gw-alpine", UncheckedNoNVDVersions, "", nil); q != nil {
@@ -214,7 +216,7 @@ func TestPlatformQuestion_AnswersThatSettleIt(t *testing.T) {
 		t.Fatalf("package question without rows %+v", q)
 	}
 	q = platformQuestion("CVE-2026-123158", "gw-alpine", UncheckedPlatformUnknown, "", nil)
-	if q == nil || len(q.Answers) != 1 || q.Answers[0].Label != "Alpine Linux" {
+	if q == nil || len(q.Answers) != 2 || q.Answers[0].Label != "Alpine Linux" || q.Answers[1].Label != "Another system" {
 		t.Fatalf("platform question without rows %+v", q)
 	}
 }

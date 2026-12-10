@@ -360,6 +360,11 @@ func (s *Service) patchTx(ctx context.Context, tx *sql.Tx, o *outbox, actor, id 
 				return err
 			}
 			match = match || changed // the OS decides OS and platform findings: match the device again
+			if changed {             // the device's OS is part of the basis of a person's answer about a line's system (INV-60)
+				if _, err := lapsePlatforms(ctx, tx, id, s.now(), ""); err != nil {
+					return err
+				}
+			}
 		}
 		if p.RegularScan != nil {
 			if _, err := tx.ExecContext(ctx, `UPDATE inv_asset SET regular_scan = ? WHERE id = ?`, *p.RegularScan, id); err != nil {

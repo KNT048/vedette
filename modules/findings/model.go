@@ -490,6 +490,9 @@ type QuestionDetail struct {
 	Undecided *Undecided `json:"undecided,omitempty"`
 	// Check is what Question.CheckKey is made of: the product, release line, version and evidence a check of the CVE's advisories is for.
 	Check *CheckID `json:"check,omitempty"`
+	// Answers: platform, and not_comparable of attribute platform, the answers with what each decides, computed by the match that asked
+	// (platformAnswersFor); nil otherwise.
+	Answers []UncheckedAnswer `json:"answers,omitempty"`
 }
 
 // CheckID is the identity of the evidence one question rests on (checkKey): no device data, so devices with the same software share it.

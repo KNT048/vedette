@@ -322,6 +322,9 @@ func (s *Service) inputItems(ctx context.Context, device string, search bool) ([
 				it.Command, it.Choices = pq.Command, pq.Answers
 			}
 		}
+		if len(x.Detail.Answers) > 0 && (x.Kind == QuestionPlatform || x.Kind == QuestionNotComparable && x.Detail.Attribute == AttrPlatform) {
+			it.Choices = x.Detail.Answers // with what each decides, computed by the match that asked (platformAnswersFor)
+		}
 		out = append(out, it)
 	}
 	out = groupNeeds(out)

@@ -144,3 +144,6 @@
 - **Schedule**: a refresh speeds up `listQueries` only; adding a package table means adding it there, or a fact change never asks for that list again. A refresh that no list ends stops by itself after `reportWindow`.
 - **GUI**: `ReportState` and the "Asked at …" line read `report_asked_at` only; the refresh never shows as a person's ask.
 - **Timing words**: the about-6-minutes follow-up rests on `--config_refresh=300`, `firstReportInterval` and `sourceWindow` (a list within 5 minutes of the last one from the same address is dropped; a fact that came with a dropped list opens a refresh, and it stays open until a list is taken).
+
+## Modifying: `binary_only` catalogue entries (`mapper.go` `linuxProduct`, `core/productid.ResolveSourceName`)
+- `linuxProduct(name, source...)` tries the package's own name first, then its source package's (apk origin, deb Source). A catalogue entry with `"binary_only": true` is found by the first step only: the sibling binaries of the same source ("-openrc", "-doc", "lib…") keep their own name and get no product, so a library-only install never receives a daemon's CVEs. Any new branch of `mapPackages` that resolves a source name must go through `linuxProduct` (or `ResolveSourceName`), not `Resolve` directly.

@@ -115,7 +115,11 @@ func fixTrainReadings(in swInfo, v Vuln, key []identity, name string) (agreement
 		if r.EndExcl == "" {
 			continue
 		}
-		if et := majorMinor(r.EndExcl); et == nil || *et != *vt {
+		if r.VendorBranch {
+			if !onBranchTrain(in.ver, r) { // the train of a vendor's range for one line is what its start and end share
+				continue
+			}
+		} else if et := majorMinor(r.EndExcl); et == nil || *et != *vt {
 			continue
 		}
 		if o, ok := compareBound(in.ver, r.EndExcl); ok && o >= 0 && (fix == "" || compareOr(r.EndExcl, fix) > 0) {

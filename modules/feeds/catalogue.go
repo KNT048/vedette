@@ -338,6 +338,8 @@ type Range struct {
 	// row of it is not affected. AffectedOnly: a CNA row beside NVD's rows of the CVE whose product's list is not complete: it may
 	// say a version is affected (the affected answer wins when the record and NVD disagree), never that one is not.
 	AffectedOnly, VendorList bool
+	// VendorBranch is set by matchRows on a row kept in the vendor's notation that may open a finding (OpensOnly); never stored.
+	VendorBranch bool
 	// VendorCNA: the CVE record's assigner is the row's vendor (ownCNA): its list is the vendor's own word on its releases, a third
 	// party's lists the build it tested. Read with the rows (feeds_cve.assigner), never stored on them; false for an ADP row and while
 	// the record's assigner is not known.
@@ -348,7 +350,7 @@ type Range struct {
 func (r Range) AffectedRow() AffectedRow {
 	row := AffectedRow{CPE: r.CPE, StartIncl: r.StartIncl, StartExcl: r.StartExcl, EndIncl: r.EndIncl, EndExcl: r.EndExcl,
 		AffectedOnly: r.AffectedOnly || r.Lost(), VendorList: r.VendorList && !r.Lost(), Lost: r.Lost(), VendorCNA: r.VendorCNA, LineFix: r.LineFix(),
-		DefaultUnaffected: r.defaultUnaffected()}
+		DefaultUnaffected: r.defaultUnaffected(), VendorBranch: r.VendorBranch}
 	if r.Origin == OriginNVD && len(r.Platforms) > 0 { // a record row's platforms are the record's systems or models, not NVD's environment
 		row.Platforms = r.Platforms
 	}
@@ -446,6 +448,9 @@ func matchRows(rows []Range) []Range {
 	var out []Range
 	for _, r := range rows {
 		if !r.Generic() {
+			if r.OpensOnly() { // the vendor's own range of one release line: it may say "affected", never anything else
+				out = append(out, r.asOpening())
+			}
 			continue
 		}
 		switch {

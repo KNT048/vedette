@@ -205,11 +205,15 @@ func TestMatchAsset_910_NVDPathNeedsAFixAndTheRightProduct(t *testing.T) {
 	// H1: NVD names Android releases (exact 14.0, fixes come by patch level) and lists Edge 117.0.2045.47, the build with the fix.
 	android := Vuln{CVE: "CVE-2025-48595", Vendor: "Android", Product: "Framework", DateAdded: winDay("2026-06-02"), Published: winDay("2026-06-01"),
 		Affected: []Affected{{CPE: "cpe:2.3:o:google:android:14.0:*:*:*:*:*:*:*"}, {CPE: "cpe:2.3:o:google:android:15.0:*:*:*:*:*:*:*"},
-			{CPE: "cpe:2.3:o:google:android:16.0:-:*:*:*:*:*:*"}}}
+			{CPE: "cpe:2.3:o:google:android:16.0:-:*:*:*:*:*:*"}, {CPE: "cpe:2.3:o:google:android:16.0:qpr2:*:*:*:*:*:*"}}}
 	phone := Software{ID: "s-android", Display: "Android", Vendor: "Google", Product: "Android", Version: "14", Source: "manual", KevKeys: []string{"google|android"}}
 	none("Android 14", Asset{ID: "p", Name: "phone", Software: []Software{phone}}, android)
 	phone.CPE = "cpe:2.3:o:google:android:14.0:*:*:*:*:*:*:*"
 	none("Android 14 with its CPE", Asset{ID: "p", Name: "phone", Software: []Software{phone}}, android)
+	// a quarterly release is no patch level: the phone's CPE states QPR2, and Android's fixes still come by security patch level
+	phone16 := Software{ID: "s-android16", Display: "Android", Vendor: "Google", Product: "Android", Version: "16", Source: "manual", KevKeys: []string{"google|android"},
+		CPE: "cpe:2.3:o:google:android:16.0:qpr2:*:*:*:*:*:*"}
+	none("Android 16 QPR2 with its CPE", Asset{ID: "p", Name: "phone", Software: []Software{phone16}}, android)
 	libvpx := Vuln{CVE: "CVE-2023-5217", Vendor: "Google", Product: "Chromium libvpx", DateAdded: winDay("2023-10-02"), Published: winDay("2023-09-28"),
 		Affected: []Affected{{CPE: "cpe:2.3:a:microsoft:edge:116.0.1938.98:*:*:*:*:*:*:*"}, {CPE: "cpe:2.3:a:microsoft:edge:117.0.2045.47:*:*:*:*:*:*:*"},
 			{CPE: "cpe:2.3:a:microsoft:edge_chromium:117.0.5938.132:*:*:*:*:*:*:*"},

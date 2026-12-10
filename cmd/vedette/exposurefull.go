@@ -349,9 +349,10 @@ func webPlan(ix *pack.Index, products map[string]bool, p fullPort, tags []string
 // method of every request it can send, pack.Template.Requests); the set and group gates of tplFilter still decide what leaves.
 //   - consoleCheck: the exposure checks of the database web consoles that the active web scan never enters (the host's ZAP plans
 //     exclude them, host-api §6.15a): a console the scan leaves alone is still reported when it is exposed. Each runs at its own
-//     set: a deep one on every deep scan, a disruptive one only with the disruptive checks and its group on.
+//     set: a deep one on every deep scan, a disruptive one only with the disruptive checks and its group on (phpMyAdmin's are all
+//     disruptive, so a phpMyAdmin is reported only then).
 //   - genericAttack: nuclei's generic checks (http/vulnerabilities/generic/: reflected XSS, local file inclusion, CRLF, error-based
-//     SQL injection, an exposed .env) that name no product. They send attack strings in the URL, so only those of the disruptive
+//     SQL injection, host header injection, an exposed .env) that name no product. They send attack strings in the URL, so only those of the disruptive
 //     set in the data-change group: they run only with the disruptive checks and the data-change group on.
 //
 // Both take only a template whose every request is a known GET or HEAD (getOnly), and never one of the login or denial-of-service

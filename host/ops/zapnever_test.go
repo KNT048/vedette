@@ -76,7 +76,7 @@ func TestZapNever_SegmentsAtAnyDepthInAnyCase(t *testing.T) {
 			"/_phpmyadmin/", "/phpma/", "/pma/", "/PMA/server_import.php", "/admin/pma/setup/index.php", "/phpMyAdminOLD/setup/index.php",
 			"/phpMyAdmin-5.2.1-all-languages/", "/phpmyadmin;jsessionid=1", "/phpmyadmin#top",
 			"/adminer.php", "/_adminer.php", "/adminer/", "/adminer-4.8.1.php", "/wp-content/plugins/adminer/adminer.php", "/Adminer.PHP?server=db",
-			"/phppgadmin/", "/phpPgAdmin-7.13.0/intro.php", "/webmin/", "/phpliteadmin.php", "/sqlite/", "/SQLiteManager/main.php", "/mongo-express/",
+			"/phppgadmin/", "/phpPgAdmin-7.13.0/intro.php", "/webmin/", "/phpliteadmin.php", "/sqlite/", "/SQLiteManager/main.php", "/mongo-express/", "/pgadmin4/", "/pgadmin/browser/", "/myadmin/", "/mysqladmin/index.php",
 			"/.git", "/.git/", "/.git/HEAD", "/.GIT/config", "/static/.git/objects/ab/cd", "/.svn/entries", "/x/.svn/wc.db", "/.hg/hgrc", "/.bzr/branch/branch.conf",
 		}
 		miss := []string{
@@ -155,7 +155,7 @@ func TestZapNever_CoversThePackConsoleTemplates(t *testing.T) {
 }
 
 // The exclude is not a path to skip: a page without paths to skip runs every rule it ran before, those that request fixed file names
-// too (Hidden File Finder is what reports an exposed /.git/config), skips none, and its passive pass is zap-baseline.py as before.
+// too (Hidden File Finder is what reports an exposed /.git/config), and skips none.
 func TestZapNever_FixedFileRulesStillRun(t *testing.T) {
 	t.Parallel()
 	p := zapActivePage(t, api.ZapKindIP)

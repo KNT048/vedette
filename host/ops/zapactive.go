@@ -179,16 +179,17 @@ var zapFixedFileRules = []int{10045, 40028, 40029, 40032, 40034, 40035, 40042}
 //
 // The names are those the console and repository detection templates of the nuclei pack request (content/nucleipack/index.json:
 // phpmyadmin-panel's 15 paths, phpmyadmin-setup, adminer-panel, phppgadmin-panel, webmin-panel, exposed-sqlite-manager,
-// unauthenticated-mongo-express, git-config, git-exposure, exposed-svn, exposed-hg, exposed-bzr), as path segments so /xampp/phpmyadmin/
+// unauthenticated-mongo-express, git-config, git-exposure, exposed-svn, exposed-hg, exposed-bzr), and the folders installers give
+// the consoles (pgAdmin's /pgadmin4 of Debian's pgadmin4-web package; phpMyAdmin's /myadmin and /mysqladmin aliases), as path segments so /xampp/phpmyadmin/
 // and /blog/phpmyadmin/ are one rule. Left out: names of ordinary pages that adminer-panel also tries and then confirms by the body
 // (/admin.php, /editor.php, /mysql.php, /sql.php), which a path rule cannot. A console at the root of its own port is not a path:
 // the page's own checks are core's.
 var (
 	// zapNeverNames are whole segments.
-	zapNeverNames = []string{"pma", "phpma", "webmin", "sqlite", "mongo-express", ".git", ".svn", ".hg", ".bzr"}
+	zapNeverNames = []string{"pma", "phpma", "myadmin", "mysqladmin", "webmin", "sqlite", "mongo-express", ".git", ".svn", ".hg", ".bzr"}
 	// zapNeverStems are the start of a segment: a console's folder or file often carries its version or a suffix
 	// (phpMyAdmin-5.2.1-all-languages, phpMyAdminOLD, adminer-4.8.1.php, _adminer.php).
-	zapNeverStems = []string{"phpmyadmin", "_phpmyadmin", "adminer", "_adminer", "phppgadmin", "phpliteadmin", "sqlitemanager"}
+	zapNeverStems = []string{"phpmyadmin", "_phpmyadmin", "adminer", "_adminer", "phppgadmin", "pgadmin", "phpliteadmin", "sqlitemanager"}
 )
 
 // zapNeverRE is the one exclude of the segments above on page pageURL: the page's origin, any folders, then a segment that is one of

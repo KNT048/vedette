@@ -64,6 +64,11 @@ func TestPerfRematchAll(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// as buildServices does before findings: the Windows releases the feed stored (newer than core/winrel's table) are known to the
+	// match, or a device on such a release reads as an unknown build
+	if err := fs.LearnWindowsReleases(ctx); err != nil {
+		t.Fatal(err)
+	}
 	inv := findingsInventory{d.Inventory}
 	feed := findingsFeeds{st: fs.Store(), cache: &vulnCache{}}
 	svc, err := findings.NewService(findings.ServiceConfig{DB: db, Audit: aud, Inventory: inv, Feeds: feed, Log: log, Clock: time.Now, SafeCheck: safeCheckFor})

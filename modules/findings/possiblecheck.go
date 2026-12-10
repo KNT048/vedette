@@ -2033,12 +2033,7 @@ func (s *Service) RejectProposal(ctx context.Context, key, user string) error {
 	if err != nil {
 		return err
 	}
-	for _, d := range devices { // the rejection applies to every device on the line now, through the match (the one detection writer)
-		s.stamps.drop(d)
-		if _, err := s.OnMatchChanged(ctx, d); err != nil && !errors.Is(err, ErrUnknownAsset) {
-			s.cfg.Log.WarnContext(ctx, "findings: matching a device after a rejected reading failed", "device", d, "error", err)
-		}
-	}
+	s.rematch(ctx, devices, "a rejected reading") // the rejection applies to every device on the line now, through the match (the one detection writer)
 	return nil
 }
 

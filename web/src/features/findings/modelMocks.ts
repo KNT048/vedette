@@ -7,6 +7,7 @@ import { http, HttpResponse, type JsonBodyType } from 'msw'
 import { API, audit, body, currentUser, fail, guard } from '@/mocks/http'
 import { collection, newId, nowIso } from '@/mocks/db'
 import { dayOf } from '@/lib/format'
+import type { Outcome } from '@/lib/outcome'
 import { assetsStore, isOn } from '@/mocks/stores'
 import { matchedVia } from '@/mocks/match'
 import { SAMPLE_SEVERITY, seedFindingRecords, seedQuestions, type FindingRecord, type QuestionRecord } from '@/mocks/seed/findings'
@@ -582,6 +583,23 @@ export const modelHandlers = [
     const items: AnsweredQuestion[] = page(p)(l).map((x) => ({ id: x.id, question: x.kind, device: deviceRef(assets.get(x.asset_id)!), software: x.software,
       cve: x.cve, cves: x.cves, answer: 'not_affected', by: x.answered!.by, at: x.answered!.at, check: checkOfQuestion(x) }))
     return { items, total: l.length } satisfies AnsweredList
+  })),
+
+  // What came of a person's write for one device, read later (core/outcome): the findings opened since `since`, the questions open now.
+  http.get(`${API}/findings/outcome`, ({ request }) => read(() => {
+    const p = query(request)
+    const device = p.get('device') ?? '', at = Date.parse(p.get('since') ?? '')
+    if (Number.isNaN(at)) return fail(400, 'bad_request', 'since is the time of the write\'s outcome.')
+    if (!assetsStore.get().some((a) => a.id === device)) return fail(404, 'not_found', 'No such device.')
+    const since = new Date(at).toISOString()
+    const opened = records.get().filter((r) => r.asset_id === device && r.state === 'open' && r.first_seen >= since).map((r) => r.cve).sort()
+    const open = questions.get().filter((q) => q.asset_id === device && !q.answered)
+    const none = { count: 0, cves: [] }
+    return {
+      state: 'settled', since, devices: [device], opened: { count: opened.length, cves: opened.slice(0, 5) }, closed: none, reopened: none,
+      questions: { open: open.length, added: 0, removed: null, asked_again: 0, reason: '' }, other_changes: false,
+      ...(opened.length ? {} : { unchanged_why: 'No finding or question of the device changed since then.' }),
+    } satisfies Outcome
   })),
 
   http.post(`${API}/findings/questions/ignore`, async ({ request }) => {

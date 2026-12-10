@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { defineEndpoints } from '@/lib/contract'
 import { TYPE_IDS } from '@/lib/deviceTypes'
 import { DEVICE_STATUSES, FINDING_RESOLUTIONS, FINDING_STATUSES, OPEN_FINDING_STATUSES } from '@/lib/statusCodes'
+import { Outcome, withOutcome } from '@/lib/outcome'
 
 const iso = z.iso.datetime()
 const findingId = z.string().min(1).max(64)
@@ -794,6 +795,8 @@ const deviceFilter = z.string().max(96).optional().describe('One device')
 const handleNote = z.string().max(500).describe('Required (at least 3 characters) for false_positive, not_relevant and accepted')
 
 const idParams = z.object({ id: findingId })
+/** The answer of a write that changes what findings matches on: what came of it (web/src/lib/outcome.ts). */
+const okOutcome = z.object({ ok: z.literal(true), ...withOutcome })
 
 export const endpoints = defineEndpoints([
   // The findings model: lists grouped on the server, the finding's View, handling, Home.
@@ -816,7 +819,7 @@ export const endpoints = defineEndpoints([
   { method: 'post', path: '/findings/possible/check', summary: 'Check possible findings (of one device, or all): queued in front of the research worker, which checks them at once beside what is due, each possible CVE with no check yet (at most 40 evidence identities), once per evidence: the box reads the CVE\'s reference pages itself and decides when the vendor\'s ranges do; only the rest goes to the AI. 409 ai_unavailable, nothing_to_check. Audit findings.possible_checked', stories: ['S-MIT-1'], role: 'operator',
     body: z.object({ device: z.string().max(96).optional() }), response: PossibleCheckRun },
   { method: 'post', path: '/findings/possible/{id}/confirm', summary: 'Confirm the AI proposal of one possible CVE (the question): affected records the finding, its confirmation from who stated the version, never from the AI (admin, as answering affected); not affected answers the question not affected (operator). 404 not_found when there is no waiting proposal. Audit findings.proposal_confirmed', stories: ['S-MIT-1'], role: 'operator',
-    params: z.object({ id: z.string().min(1).max(96) }), response: z.object({ finding: z.string().nullable().describe('affected: the finding') }) },
+    params: z.object({ id: z.string().min(1).max(96) }), response: z.object({ finding: z.string().nullable().describe('affected: the finding'), ...withOutcome }) },
   { method: 'get', path: '/findings/review', summary: 'Review AI answers: the AI\'s "not affected" answers for possible CVEs, which never close anything by themselves and wait for a person (ignored devices left out), exploited first, with how the AI researched each. The first page with no filter (and the limit=1 counts, and Not decided and Review read whole) is answered from a kept answer computed in the background: stale while a newer one is computed; on a box that never computed it, 503 findings_preparing with error.done and error.total (lists ready). Any other list state is computed on the request', stories: ['S-MIT-1', 'S-AI-6'], role: 'viewer',
     query: z.object({ q, device: deviceFilter, software: z.string().max(96).optional().describe('One software line'),
       confidence: z.enum(['high', 'medium', 'low']).optional().describe('The AI\'s own confidence'),
@@ -825,9 +828,9 @@ export const endpoints = defineEndpoints([
   { method: 'post', path: '/findings/review/confirm', summary: `Confirm AI "not affected" answers at once, at most ${MAX_HANDLE}, in one transaction: each question is answered not affected (Handled, reopenable). A row whose CVE is exploited is confirmed only when include_exploited names its CVE; an exploited list that cannot be read confirms nothing. Audit findings.proposal_confirmed`, stories: ['S-MIT-1'], role: 'operator',
     body: z.object({ ids: z.array(z.string().min(1).max(96)).min(1).max(MAX_HANDLE).describe('The questions (PossibleRow.id)'),
       include_exploited: z.array(cve).max(MAX_HANDLE).optional().describe('The exploited CVEs the person ticked by name; absent: no exploited CVE is confirmed') }),
-    response: ReviewConfirmed },
+    response: ReviewConfirmed.extend(withOutcome) },
   { method: 'post', path: '/findings/possible/checks/{key}/reject', summary: 'Reject an AI proposal, or the AI\'s reading of a vendor\'s statement (the key of a check or of a reading): it stays stored (the same evidence or page is never applied again) and the CVE is possible again on every device that shares it; a finding the reading opened closes at once (every device on the line is matched again). Audit findings.proposal_rejected or findings.ai_reading_rejected', stories: ['S-MIT-1'], role: 'operator',
-    params: z.object({ key: z.string().regex(/^[0-9a-f]{64}$/) }), response: z.object({ ok: z.literal(true) }) },
+    params: z.object({ key: z.string().regex(/^[0-9a-f]{64}$/) }), response: okOutcome },
   { method: 'get', path: '/findings/answered', summary: 'The questions a person answered "not affected" (ignored devices left out), the newest first: each can be asked again', stories: ['S-MIT-1'], role: 'viewer',
     query: z.object({ device: deviceFilter, offset, limit }), response: AnsweredList, example: { query: {} } },
   { method: 'get', path: '/findings/handled', summary: 'Handled: findings by handling, the newest first, each with who and how', stories: ['S-MIT-1'], role: 'viewer',
@@ -856,26 +859,30 @@ export const endpoints = defineEndpoints([
   { method: 'post', path: '/findings/{id}/verify', summary: 'Confirm vulnerability on your own word: verified by a person; the note says what makes you sure; history and audit', stories: ['S-MIT-1'], role: 'admin',
     params: idParams, body: z.object({ note: z.string().max(500).describe('At least 3 characters') }), response: View },
   { method: 'post', path: '/findings/{id}/identity/reject', summary: 'Not this product: the software of a finding opened through a chosen product (the AI\'s identification, or the package\'s metadata) is not that product. Stored for the software\'s name (every device with it; for metadata, per package name and vendor), it wins: that product is never chosen for the name again, and every finding resting on the choice closes at once (matched again). A second click changes nothing. 404 not_found when the finding does not rest on a chosen product. Audit findings.ai_identity_rejected or findings.metadata_identity_rejected', stories: ['S-MIT-1'], role: 'operator',
-    params: idParams, response: z.object({ ok: z.literal(true) }) },
+    params: idParams, response: okOutcome },
   { method: 'post', path: '/findings/{id}/identity/confirm', summary: 'Confirm product: the software line of a finding its package metadata opened is the product the metadata names. Stored for that one line, pinned to what its package metadata says now (any later change of it and the confirmation no longer applies); the product is then the line\'s own, so the vendor\'s data decides its CVEs both ways (an exploited CVE whose affected releases start above the version still closes only on a person\'s answer). The device is matched again at once. A second click changes nothing. 404 not_found when the finding does not rest on a metadata identity (the AI\'s choice is never confirmed); 409 identity_changed when the line no longer gives that product. Audit findings.metadata_identity_confirmed', stories: ['S-MIT-1'], role: 'operator',
-    params: idParams, response: z.object({ ok: z.literal(true) }) },
+    params: idParams, response: okOutcome },
   { method: 'post', path: '/findings/{id}/identity/unconfirm', summary: 'Undo Confirm product: the confirmation of the finding\'s software line is removed and the device is matched again at once; the metadata identity is weak again. A line with no confirmation changes nothing. 404 not_found when the finding does not rest on a metadata identity. Audit findings.metadata_identity_unconfirmed', stories: ['S-MIT-1'], role: 'operator',
-    params: idParams, response: z.object({ ok: z.literal(true) }) },
+    params: idParams, response: okOutcome },
   { method: 'post', path: '/findings/{id}/unverify', summary: 'Undo Confirm vulnerability: a finding a person confirmed is not confirmed again (one a scan or the device confirmed is refused, 409 not_confirmed_by_person); history and audit', stories: ['S-MIT-1'], role: 'admin',
     params: idParams, response: View },
   { method: 'post', path: '/findings/questions/{id}/answer', summary: 'Answer a question about one CVE on one device: affected records a finding confirmed by the person and needs an admin, as Confirm vulnerability does (an operator gets 403 forbidden); not affected closes the question (operator); history and audit', stories: ['S-MIT-1'], role: 'operator',
     params: z.object({ id: z.string().min(1).max(96) }), body: z.object({ answer: z.enum(['affected', 'not_affected']), note: z.string().max(500) }),
-    response: z.object({ finding: z.string().nullable().describe('affected: the finding') }) },
+    response: z.object({ finding: z.string().nullable().describe('affected: the finding'), ...withOutcome }) },
   { method: 'post', path: '/findings/questions/ignore', summary: 'Ignore (bypass) every open question of one device, or of one software line of it: each is answered "not affected" in one transaction with one audit row; each is listed under Answered and can be asked again one by one. "Vedette cannot check this device" is left (operator)', stories: ['S-MIT-1'], role: 'operator',
     body: z.object({ device: z.string().min(1).max(96), software: z.string().max(96).optional().describe('One software line of the device; every open question of the device when left out'), note: z.string().max(500) }),
-    response: z.object({ answered: z.number().int().min(1).describe('Questions answered') }) },
+    response: z.object({ answered: z.number().int().min(1).describe('Questions answered'), ...withOutcome }) },
   { method: 'post', path: '/findings/questions/accept-risk', summary: 'Accept the risk of one device, or of one software line of it, until a day, on your word: every open question there is answered "affected", the finding of each CVE it asks about is recorded and accepted until the day, and so is every open finding of the same scope, confirmed or suspected; one transaction, one summary audit row plus one history row per finding. The findings open again after the day; a CVE that matches later is a new question. "Vedette cannot check this device" is left. It records "affected" on your word, so it needs an admin as answering affected does (an operator gets 403 forbidden)', stories: ['S-MIT-1'], role: 'operator',
     body: z.object({ device: z.string().min(1).max(96), software: z.string().max(96).optional().describe('One software line of the device; the whole device when left out'),
       question: z.string().max(96).optional().describe('One open question (one CVE row of a software line): only its CVEs are accepted'), note: z.string().max(500).describe('Why you accept it: at least 3 characters'),
       until: z.iso.date().describe('The last day of the acceptance, from tomorrow to 365 days ahead (else 400 bad_until)') }),
-    response: z.object({ questions: z.number().int().min(0).describe('Questions answered affected'), findings: z.number().int().min(1).describe('Findings accepted until the day') }) },
+    response: z.object({ questions: z.number().int().min(0).describe('Questions answered affected'), findings: z.number().int().min(1).describe('Findings accepted until the day'), ...withOutcome }) },
   { method: 'post', path: '/findings/questions/{id}/unanswer', summary: 'Take back a "not affected" answer: the question is asked again in Needs your input (an "affected" answer made a finding and is changed on its page: 409 not_answered); audit', stories: ['S-MIT-1'], role: 'operator',
-    params: z.object({ id: z.string().min(1).max(96) }), response: z.object({ id: z.string().describe('The question, open again') }) },
+    params: z.object({ id: z.string().min(1).max(96) }), response: z.object({ id: z.string().describe('The question, open again'), ...withOutcome }) },
+  { method: 'get', path: '/findings/outcome', summary: 'What came of a person\'s write for one device, read later (an answer whose outcome was pending): the findings Vedette opened, closed and opened again on the device since `since` (from their history, whoever made them), the questions open now and those asked since then (removed is null: not known later), and whether a match of the device still runs (pending) or the findings.match reader is not past `after` yet. other_changes: someone other than the reader changed the device\'s software since then. 400 bad_request: since not a time. 404 not_found: no such device', stories: ['S-INV-1', 'S-MIT-1'], role: 'viewer',
+    query: z.object({ device: z.string().min(1).max(96), since: z.iso.datetime().describe('Outcome.since of the write'),
+      after: z.string().regex(/^[0-9]{1,18}$/).optional().describe('Outcome.follow.after of the write; absent: 0') }),
+    response: Outcome, example: { query: { device: 'a-bn340', since: '2026-01-01T00:00:00.000Z' } } },
   { method: 'get', path: '/findings', summary: 'The findings of one device in every state, newest first, each with its history: what a version entry, "I updated it" or "Not installed" changed on the device', stories: ['S-MIT-1', 'S-SCAN-3'], role: 'viewer',
     query: z.object({ asset: z.string().min(1).max(96) }), response: FindingList, example: { query: { asset: 'a-bn340' } } },
   { method: 'get', path: '/findings/{id}', summary: 'One finding: evidence, recommendation, compromise indicators, AI results', stories: ['S-MIT-1', 'S-MIT-3', 'S-SCAN-3', 'S-AI-2'], role: 'viewer',

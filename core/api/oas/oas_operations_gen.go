@@ -198,6 +198,7 @@ const (
 	FindingsGetFindingsHandledOperation                      OperationName = "FindingsGetFindingsHandled"
 	FindingsGetFindingsIDOperation                           OperationName = "FindingsGetFindingsID"
 	FindingsGetFindingsIDViewOperation                       OperationName = "FindingsGetFindingsIDView"
+	FindingsGetFindingsOutcomeOperation                      OperationName = "FindingsGetFindingsOutcome"
 	FindingsGetFindingsOverviewOperation                     OperationName = "FindingsGetFindingsOverview"
 	FindingsGetFindingsPossibleOperation                     OperationName = "FindingsGetFindingsPossible"
 	FindingsGetFindingsPossibleAuditOperation                OperationName = "FindingsGetFindingsPossibleAudit"

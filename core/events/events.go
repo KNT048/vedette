@@ -556,11 +556,29 @@ func (b *Bus) Idle(ctx context.Context) error {
 // another one (the scan module records a new KEV entry once findings matched its devices) waits on it; ctx bounds the wait: give it
 // a deadline of its own, as the other reader may be failing.
 func (b *Bus) WaitFor(ctx context.Context, name string) error {
-	var head int64
-	if err := b.db.Reader().QueryRowContext(ctx, `SELECT coalesce(max(seq), 0) FROM core_event_log`).Scan(&head); err != nil {
-		return fmt.Errorf("events: read the log: %w", err)
+	head, err := b.Head(ctx)
+	if err != nil {
+		return err
 	}
 	return b.WaitPast(ctx, name, head)
+}
+
+// Head is the last event written to the log (0 when none): every event up to it has committed, so work that reads the database after
+// the call sees each one's change.
+func (b *Bus) Head(ctx context.Context) (int64, error) {
+	var head int64
+	if err := b.db.Reader().QueryRowContext(ctx, `SELECT coalesce(max(seq), 0) FROM core_event_log`).Scan(&head); err != nil {
+		return 0, fmt.Errorf("events: read the log: %w", err)
+	}
+	return head, nil
+}
+
+// Past says whether subscriber name is done with every event up to seq now (WaitPast without the wait); false for no such subscriber.
+func (b *Bus) Past(name string, seq int64) bool {
+	b.mu.Lock()
+	s := b.byName[name]
+	b.mu.Unlock()
+	return s != nil && s.pos.Load() >= seq
 }
 
 // WaitPast returns once subscriber name is done with every event up to seq (Seq of a handler's context: the event it runs for).

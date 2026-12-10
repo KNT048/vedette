@@ -60,6 +60,14 @@ type ServiceConfig struct {
 	// Makers proposes who made a package no catalogue names, from its package metadata (feeds' identity index, metaidentity.go); nil:
 	// no identity from package metadata.
 	Makers Makers
+	// EventHead reads the event log's last event (core/events Bus.Head) and MatchPast says whether the findings.match reader is past an
+	// event (Bus.Past): the outcome of a person's write (outcome.go) tells by them whether a device was matched past the write. nil: not
+	// known (a match records no event, the reader never skips a device, and a pending outcome ends when its matches do).
+	EventHead func(ctx context.Context) (int64, error)
+	MatchPast func(seq int64) bool
+	// OthersChanged says whether a device's software changed since a time by anyone but actor (a sensor, an agent, another person:
+	// inventory's software history): the outcome of actor's write then says it includes other changes. nil: never.
+	OthersChanged func(ctx context.Context, devices []string, since time.Time, actor string) (bool, error)
 }
 
 // Have is the scope of one device declared by "I have this" (INV-11): its software of KEV key Key that has no version
@@ -87,6 +95,8 @@ type Service struct {
 	idCache    identityCache  // fnd_identity as the match reads it (aiidentity.go)
 	ident      identityState  // the one identification run at a time (aiidentity.go)
 	community  communityState // the shared research feed core received, and the one pass that applies it (community.go)
+	matches    matchLedger    // each device's match lock, the matches a person's write waits for, each device's last match (outcome.go)
+	matchWait  time.Duration  // how long Settle waits for its matches; 0: MatchWait (tests set less)
 }
 
 // NewService returns the service. DB, Audit, Inventory, Feeds and Log are required.
@@ -488,11 +498,15 @@ type UpsertResult struct {
 	Questions int
 }
 
-// OnMatchChanged handles inventory.match.changed: it reads the device and the exploited list and matches them (PRE-1). An unknown
-// device is ErrUnknownAsset.
-func (s *Service) OnMatchChanged(ctx context.Context, assetID string) (res UpsertResult, err error) {
-	ctx, cancel := eventContext(ctx)
-	defer cancel()
+// OnMatchChanged matches a device again: it reads the device and the exploited list and matches them (PRE-1), under the device's lock
+// (outcome.go: one match of a device at a time). An unknown device is ErrUnknownAsset. The findings.match reader matches through
+// MatchForEvents, a person's write through Settle.
+func (s *Service) OnMatchChanged(ctx context.Context, assetID string) (UpsertResult, error) {
+	return s.matchLogged(ctx, assetID, matchCause{name: causeFindings})
+}
+
+// matchDevice is one match of a device (OnMatchChanged), its caller holding the device's lock and ctx cut loose (eventContext).
+func (s *Service) matchDevice(ctx context.Context, assetID string) (res UpsertResult, err error) {
 	defer s.wakeResearch() // a new possible CVE, or a changed record, is researched now
 	ctx, ph := withPhases(ctx)
 	defer func() {

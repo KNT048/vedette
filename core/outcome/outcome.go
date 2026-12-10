@@ -1,0 +1,136 @@
+// Package outcome is the one shape of "what came of it" for a person's write that changes what findings reads of a device: a
+// corrected OS or version, software added or removed, a product confirmed or rejected, a question answered. The write's handler
+// matches the device again in the request (findings' Settle) and answers with what the match changed, so the page says "closed 2 ·
+// now asks 1 because …" or "nothing changed", never a fixed "saved, checks again" (contract: web/src/lib/outcome.ts).
+//
+// The type lives here, outside both modules, so inventory (which never imports findings) and findings can both name it.
+//
+// Standard library only.
+package outcome
+
+import (
+	"encoding/json"
+	"slices"
+	"time"
+)
+
+// State is how far the result is known.
+type State string
+
+// The states of an outcome.
+const (
+	// Settled: every device the write named was matched again; the counts are the result.
+	Settled State = "settled"
+	// Pending: a match was still running when the request's wait ended. It goes on (or the findings.match reader matches the device);
+	// GET /findings/outcome with Since and Follow.After reads the result later. The counts are what changed so far.
+	Pending State = "pending"
+	// Failed: a match ended with an error; FailedWhy says it in words. The hourly match pass matches the device again.
+	Failed State = "failed"
+	// FindingsOff: the findings module is off, so nothing was matched; the write itself is saved.
+	FindingsOff State = "findings_off"
+)
+
+// MaxCVEs is how many CVE ids a count lists; the count says how many there are in all.
+const MaxCVEs = 5
+
+// CVEs is a count of findings and the first MaxCVEs of their CVE ids, in order.
+type CVEs struct {
+	Count int      `json:"count"`
+	CVEs  []string `json:"cves"`
+}
+
+// Add counts one finding of cve; the id is listed while fewer than MaxCVEs are (a CVE already listed is not listed twice).
+func (c *CVEs) Add(cve string) {
+	c.Count++
+	if cve != "" && len(c.CVEs) < MaxCVEs && !slices.Contains(c.CVEs, cve) {
+		c.CVEs = append(c.CVEs, cve)
+	}
+}
+
+// Millis is a time the API writes in UTC to the millisecond, always with three digits ("2026-12-10T09:21:04.120Z"): a page sends it
+// back as since, and a time cut to the second would count changes from before the write.
+type Millis struct{ time.Time }
+
+// MillisLayout is how Millis is written.
+const MillisLayout = "2006-01-02T15:04:05.000Z"
+
+// MarshalJSON writes the time in MillisLayout.
+func (m Millis) MarshalJSON() ([]byte, error) {
+	return json.Marshal(m.UTC().Format(MillisLayout))
+}
+
+// UnmarshalJSON reads an RFC 3339 time.
+func (m *Millis) UnmarshalJSON(b []byte) error {
+	var s string
+	if err := json.Unmarshal(b, &s); err != nil {
+		return err
+	}
+	t, err := time.Parse(time.RFC3339Nano, s)
+	if err != nil {
+		return err
+	}
+	m.Time = t
+	return nil
+}
+
+// MarshalJSON writes no CVE as an empty list, never null.
+func (c CVEs) MarshalJSON() ([]byte, error) {
+	type plain CVEs
+	if c.CVEs == nil {
+		c.CVEs = []string{}
+	}
+	return json.Marshal(plain(c))
+}
+
+// Questions is what changed of the questions Vedette asks about the devices.
+type Questions struct {
+	// Open is how many questions wait for a person on the devices now.
+	Open int `json:"open"`
+	// Added is how many questions the change added (asked for the first time).
+	Added int `json:"added"`
+	// Removed is how many questions are no longer asked (decided, answered, or their software gone); nil when not known (an outcome
+	// read later, from the history: a question that went leaves no row).
+	Removed *int `json:"removed"`
+	// AskedAgain is how many questions a person had answered are asked again (the answer no longer applies).
+	AskedAgain int `json:"asked_again"`
+	// Reason is the main thing the added or asked-again questions ask, in words ("which platform the device runs"); "" when none was
+	// added. With none added and some open, the main thing the open ones ask.
+	Reason string `json:"reason"`
+}
+
+// Follow is how to read the result of a pending outcome later: GET /findings/outcome?device=…&since=…&after=….
+type Follow struct {
+	// After is the last event of the event log when the write was done: the result is known once the devices were matched past it.
+	After int64 `json:"after"`
+}
+
+// Outcome is what came of a person's write for the findings of the devices it changed. Times are UTC, to the millisecond, like every
+// other time of the API.
+type Outcome struct {
+	State State `json:"state"`
+	// Since is when the write started: the counts are the changes of the devices' findings and questions from then on.
+	Since Millis `json:"since"`
+	// Devices are the devices matched again (or to be).
+	Devices []string `json:"devices"`
+	// Opened are new findings; Closed findings that closed (handled by Vedette, the data no longer detects them, or answered);
+	// Reopened handled findings that opened again.
+	Opened    CVEs      `json:"opened"`
+	Closed    CVEs      `json:"closed"`
+	Reopened  CVEs      `json:"reopened"`
+	Questions Questions `json:"questions"`
+	// OtherChanges: something else changed the devices' software since Since (a sensor, an agent or another person), so the counts
+	// include more than this write.
+	OtherChanges bool `json:"other_changes"`
+	// UnchangedWhy says in words why nothing changed, when the write was matched and nothing did; "" otherwise.
+	UnchangedWhy string `json:"unchanged_why,omitempty"`
+	// FailedWhy says in words why a match failed (State Failed); "" otherwise.
+	FailedWhy string `json:"failed_why,omitempty"`
+	// Follow is set while State is Pending.
+	Follow *Follow `json:"follow,omitempty"`
+}
+
+// Changed reports whether any finding or question changed.
+func (o Outcome) Changed() bool {
+	q := o.Questions
+	return o.Opened.Count+o.Closed.Count+o.Reopened.Count+q.Added+q.AskedAgain > 0 || q.Removed != nil && *q.Removed > 0
+}

@@ -24,7 +24,8 @@ Endpoint names, error codes and field names are kept exactly as they appear in t
 | PUT | **Replaces the whole object** (configuration, profile, rule, channel). Returns 200 + the saved object. A blank secret = keep the stored secret (SYS-4). |
 | PATCH | **Partial update** (`/modules/{id}`, `/core/users/{id}`, `/core/account`, `/core/updates`, `/inventory/devices/{id}`, `/honeypot/*`, `/notify/incidents/{id}`). |
 | Existing PUT-as-PATCH exceptions | `PUT /feeds/sources/{id}`, `PUT /ai/memory/{id}`, `PUT /scans/config`, `PUT /ai/knowledge/{id}` accept a body whose fields are all optional. Kept as is (already part of the contract); **new endpoints** follow the rule PUT = complete, PATCH = partial. |
-| DELETE | Delete. 204 with no body; exception with a body: `DELETE /ai/profiles/{id}` returns `{cleared_jobs}` (200) because deleting a profile empties the job assignments. |
+| A write that changes matching | A person's write that changes what findings reads of a device (an OS, a version, software added or removed, a product confirmed or rejected, a question answered) answers `outcome` beside its own fields (`web/src/lib/outcome.ts`): the device is matched in the request, at most 10 s, and the answer says what it opened, closed and asks now, or that it is still matching (`state: pending`, read later with `GET /findings/outcome`). A census test (`core/outcome`) keeps every such route on it. |
+| DELETE | Delete. 204 with no body; exceptions with a body (200): `DELETE /ai/profiles/{id}` returns `{cleared_jobs}` because deleting a profile empties the job assignments; `DELETE /inventory/devices/{id}/software/{sid}` returns `{outcome}`, what removing the software did to the device's findings. |
 
 ### Status codes (measured in the mock)
 

@@ -1365,6 +1365,17 @@ type Handler interface {
 	//
 	// GET /findings/{id}/view
 	FindingsGetFindingsIDView(ctx context.Context, params FindingsGetFindingsIDViewParams) (*FindingsGetFindingsIDViewOK, error)
+	// FindingsGetFindingsOutcome implements findings_get_findings_outcome operation.
+	//
+	// What came of a person's write for one device, read later (an answer whose outcome was pending): the
+	// findings Vedette opened, closed and opened again on the device since `since` (from their history,
+	// whoever made them), the questions open now and those asked since then (removed is null: not known
+	// later), and whether a match of the device still runs (pending) or the findings.match reader is not
+	// past `after` yet. other_changes: someone other than the reader changed the device's software since
+	// then. 400 bad_request: since not a time. 404 not_found: no such device.
+	//
+	// GET /findings/outcome
+	FindingsGetFindingsOutcome(ctx context.Context, params FindingsGetFindingsOutcomeParams) (*FindingsGetFindingsOutcomeOK, error)
 	// FindingsGetFindingsOverview implements findings_get_findings_overview operation.
 	//
 	// Home: open findings and devices by status, the queue length, the fixes to do first and the 30-day
@@ -1681,10 +1692,11 @@ type Handler interface {
 	// InventoryDeleteInventoryDevicesIDSoftwareSid implements inventory_delete_inventory_devices_id_software_sid operation.
 	//
 	// Remove manually declared software from a device; on a correction (INV-41) this clears it and the
-	// reported row matches again (audit inventory.clear_software_correction).
+	// reported row matches again (audit inventory.clear_software_correction). Answers what came of it for
+	// the device's findings (200, outcome).
 	//
 	// DELETE /inventory/devices/{id}/software/{sid}
-	InventoryDeleteInventoryDevicesIDSoftwareSid(ctx context.Context, params InventoryDeleteInventoryDevicesIDSoftwareSidParams) error
+	InventoryDeleteInventoryDevicesIDSoftwareSid(ctx context.Context, params InventoryDeleteInventoryDevicesIDSoftwareSidParams) (*InventoryDeleteInventoryDevicesIDSoftwareSidOK, error)
 	// InventoryDeleteInventoryRemovedID implements inventory_delete_inventory_removed_id operation.
 	//
 	// Forget a removal: the device comes back under To review the next time a sensor sees it, and its

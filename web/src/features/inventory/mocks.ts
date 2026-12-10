@@ -1509,7 +1509,7 @@ export const handlers = [
       reopenNotInstalled(a.id)
       audit('inventory.clear_software_correction', `${nameOf(a, a.kind)}: ${sw.display}`, 'back to detected')
     } else audit('inventory.remove_software', `${nameOf(a, a.kind)}: ${sw.display}`)
-    return new HttpResponse(null, { status: 204 })
+    return HttpResponse.json({})
   }),
 
   http.put(`${API}/inventory/notify-new`, async ({ request }) => {

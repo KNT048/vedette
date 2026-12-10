@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -67,5 +68,60 @@ func TestSkipListRejectsBadLines(t *testing.T) {
 	}
 	if out.String() != "^(TestA|TestC)$\n" || !strings.Contains(warn.String(), "TestB") {
 		t.Fatalf("pattern %q, warning %q: want TestA and TestC skipped, the expired TestB back in", out.String(), warn.String())
+	}
+}
+
+// A test that reads the source of other packages guards every pull request (guardPackages): no skip line may take it out of the
+// merge gate, or a change that breaks it reaches main and fails only the daily run.
+func TestNoGuardTestIsSkipped(t *testing.T) {
+	t.Parallel()
+	entries, err := skipEntries(skipTestsTXT)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dirs := repoPackageDirs(t)
+	got, err := skippedGuards(repoRoot, dirs, entries)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, g := range got {
+		t.Errorf("skip-tests.txt skips %s, a test that reads other packages' source: the merge gate must run it: make it fast enough instead of skipping it", g)
+	}
+	// The check must see the test this rule was written for.
+	if got, err := skippedGuards(repoRoot, dirs, []skipEntry{{kind: "slow", name: "TestContract_INV2_OnlyTheServiceWritesInvTables", pkg: "modules/inventory"}}); err != nil || len(got) != 1 {
+		t.Errorf("guard is blind: TestContract_INV2_OnlyTheServiceWritesInvTables on the list gives %v, %v", got, err)
+	}
+}
+
+// A skip line naming a test that walks the tree is found; one naming a test in the same file that reads only its own directory
+// and holds an escape-attempt input is not.
+func TestSkippedGuardsFindsATreeWalkerOnTheList(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	write := func(rel, body string) {
+		t.Helper()
+		p := filepath.Join(root, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(p), 0o750); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("core/a/a.go", "package a\n")
+	write("modules/x/x.go", "package x\n")
+	write("modules/x/walk_test.go", "package x\nimport (\"io/fs\"; \"path/filepath\"; \"testing\")\n"+
+		"func TestWalks(t *testing.T) { _ = filepath.WalkDir(filepath.Join(\"..\", \"..\"), func(string, fs.DirEntry, error) error { return nil }) }\n"+
+		"func TestSlow(t *testing.T) { _, _ = filepath.Glob(\"*.json\"); _ = \"../../x\" == \"\" }\n")
+	entries, err := skipEntries("slow TestWalks modules/x why 2026-11-12\nslow TestSlow modules/x why 2026-11-12\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := skippedGuards(root, []string{"core/a", "modules/x"}, entries)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"TestWalks (modules/x/walk_test.go)"}; !slices.Equal(got, want) {
+		t.Errorf("skipped guards = %v, want %v", got, want)
 	}
 }

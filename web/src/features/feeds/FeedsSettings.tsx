@@ -24,6 +24,7 @@ import { ScheduleTextOf } from '@/components/schedule/ScheduleEditor'
 import { BuiltinDialog, CustomDialog, DeleteDialog } from './FeedDialogs'
 import { ReportWindowSection } from './ReportWindowSection'
 import type { Feed } from './types'
+import { errorText } from '@/lib/errorText'
 
 /** Settings → Feeds (S-FEED-4, S-FEED-5): a summary strip (how many feeds are healthy, the last fetch), which CVEs the box reports,
  *  then the feeds in three groups: vulnerability data, reputation lists (IOC) and your own feeds. A row says the feed's state and its
@@ -76,7 +77,7 @@ function Feeds({ items }: { items: Feed[] }) {
         if (r.requested) toast.success(t('fetchAll.done', { count: r.requested }), description ? { description } : undefined)
         else toast.info(t('fetchAll.none'), description ? { description } : undefined)
       },
-      onError: (e) => toast.error(e instanceof Error ? e.message : String(e)),
+      onError: (e) => toast.error(errorText(e)),
     })
   }
   function runFetch(f: Feed) {
@@ -89,7 +90,7 @@ function Feeds({ items }: { items: Feed[] }) {
         else if (r.status === 'ok' && !r.error) toast.success(t('row.fetched', { name: r.name, count: r.records ?? 0 }))
         else toast.info(`${r.name}: ${r.error ?? t('row.firstFetch')}`)
       },
-      onError: (e) => toast.error(e instanceof Error ? e.message : String(e)),
+      onError: (e) => toast.error(errorText(e)),
     })
   }
   // the server's state says a pull runs (Fetch now, Fetch all, the schedule); the mutation covers the moment before it does
@@ -124,7 +125,8 @@ function Feeds({ items }: { items: Feed[] }) {
   const toggle = (f: Feed) => (
     // id: the place a deep link names (docs/UI.md §0), e.g. Updates to plan's /settings/feeds#feed-epss-all
     <Switch id={`feed-${f.id}`} checked={f.enabled} disabled={!admin || needsKey(f)} pending={patch.isPending && patch.variables?.id === f.id} failed={patch.isError && patch.variables?.id === f.id} title={reason ?? (needsKey(f) ? t('row.needsKey') : undefined)} aria-label={t(f.enabled ? 'row.disable' : 'row.enable', { name: f.name })}
-      onCheckedChange={(v) => patch.mutate({ id: f.id, enabled: v }, { onSuccess: () => toast.success(v ? t('row.nowOn', { name: f.name }) : t('row.nowOff', { name: f.name })), onError: (e) => toast.error(e instanceof Error ? e.message : String(e)) })} />
+      saved={(v) => (v ? t('row.nowOn', { name: f.name }) : t('row.nowOff', { name: f.name }))}
+      onCheckedChange={(v) => patch.mutate({ id: f.id, enabled: v }, { onError: (e) => toast.error(errorText(e)) })} />
   )
   const menu = (f: Feed) => {
     const items: RowMenuItem[] = [

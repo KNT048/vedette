@@ -19,7 +19,7 @@ import { Switch } from '@/components/ui/switch'
 import { fmtDateTime } from '@/lib/format'
 import { useCan } from '@/lib/session'
 import { useModuleAvailable } from '@/lib/modules'
-import { errText, useCatalog, useCloneTemplate, useDeleteRule, useEvents, useRules, useRunManual, useRunRules, useSaveRule, useSimulate, useTemplates, useTriggers } from './api'
+import { useCatalog, useCloneTemplate, useDeleteRule, useEvents, useRules, useRunManual, useRunRules, useSaveRule, useSimulate, useTemplates, useTriggers } from './api'
 import { condText } from './logic'
 import { RiskChip } from './parts'
 import { RuleDialog, SimResult } from './RuleEditor'
@@ -29,6 +29,7 @@ import type { EventView, Rule, RuleInput, Simulation } from './types'
 import { useFrozen } from './frozen'
 import { riskWord } from '@/features/inventory/RiskMarker'
 import type { DeviceRisk } from '@/features/inventory/types'
+import { errorText } from '@/lib/errorText'
 
 const toInput = (r: Rule): RuleInput => ({ name: r.name, enabled: r.enabled, live: r.live, trigger: r.trigger, match: r.match, conditions: r.conditions, actions: r.actions, pre_approved: r.pre_approved, max_per_hour: r.max_per_hour, schedule_min: r.schedule_min })
 const mins = (m: number) => (m >= 1440 && m % 1440 === 0 ? `${m / 1440} d` : m >= 60 ? `${Math.round((m / 60) * 10) / 10} h` : `${m} min`)
@@ -64,7 +65,7 @@ function ManualRun({ rule }: { rule: Rule }) {
           options={(assets.data?.items ?? []).map((a) => ({ value: a.id, label: a.name ?? a.hostname ?? a.ip ?? a.id, hint: [a.ip, riskWord(t, a.risk)].filter(Boolean).join(', ') }))} />
       </Field>
       <Button disabled={!operator || !asset || !rule.enabled} busy={run.isPending} busyLabel={t('common:busy.running')} title={!rule.enabled ? t('rules.manualOff') : undefined}
-        onClick={() => run.mutate({ id: rule.id, asset_id: asset }, { onSuccess: (r) => toast.success(t('det.ran', r)), onError: (e) => toast.error(errText(e)) })}><Play className="size-4" aria-hidden />{t('rules.manualRun')}</Button>
+        onClick={() => run.mutate({ id: rule.id, asset_id: asset }, { onSuccess: (r) => toast.success(t('det.ran', r)), onError: (e) => toast.error(errorText(e)) })}><Play className="size-4" aria-hidden />{t('rules.manualRun')}</Button>
     </div>
   )
 }
@@ -89,7 +90,8 @@ function RuleCard({ rule, onEdit }: { rule: Rule; onEdit: () => void }) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-3">
           <Switch id={`rs-${rule.id}`} checked={rule.enabled} disabled={!admin || (frozen && !rule.enabled)} pending={save.isPending} failed={save.isError} title={frozen && !rule.enabled ? t('leaving.frozen') : undefined} aria-label={t('rules.enabledLabel', { name: rule.name })}
-            onCheckedChange={(v) => save.mutate({ id: rule.id, rule: { ...toInput(rule), enabled: v } }, { onSuccess: () => toast.success(t(v ? 'rules.nowOn' : 'rules.nowOff', { name: rule.name })), onError: (e) => toast.error(errText(e)) })} />
+            saved={(v) => t(v ? 'rules.nowOn' : 'rules.nowOff', { name: rule.name })}
+            onCheckedChange={(v) => save.mutate({ id: rule.id, rule: { ...toInput(rule), enabled: v } }, { onError: (e) => toast.error(errorText(e)) })} />
           <h2 className="text-sm font-semibold">{rule.name}</h2>
           <Chip tone={rule.live ? 'warn' : 'off'}>{rule.live ? t('rules.live') : t('rules.dryRun')}</Chip>
           {rule.pre_approved ? <Chip tone="danger">{t('request.preApproved')}</Chip> : <Chip tone="off">{t('rules.needsApproval')}</Chip>}
@@ -97,7 +99,7 @@ function RuleCard({ rule, onEdit }: { rule: Rule; onEdit: () => void }) {
         </div>
         <div className="flex flex-wrap gap-1">
           <Button size="sm" variant="ghost" disabled={!operator} busy={sim.isPending} busyLabel={t('simulating')} aria-label={t('rules.simulate', { name: rule.name })}
-            onClick={() => sim.mutate(toInput(rule), { onSuccess: setResult, onError: (e) => toast.error(errText(e)) })}><FlaskConical className="size-4" aria-hidden />{t('rules.simulateShort')}</Button>
+            onClick={() => sim.mutate(toInput(rule), { onSuccess: setResult, onError: (e) => toast.error(errorText(e)) })}><FlaskConical className="size-4" aria-hidden />{t('rules.simulateShort')}</Button>
           {admin ? (
             <>
               {frozen && !rule.live ? null : <Button size="sm" variant="ghost" onClick={() => setLive(true)} aria-label={t(rule.live ? 'rules.backToDryFor' : 'rules.goLiveFor', { name: rule.name })}>{rule.live ? t('rules.backToDry') : t('rules.goLive')}</Button>}
@@ -121,7 +123,7 @@ function RuleCard({ rule, onEdit }: { rule: Rule; onEdit: () => void }) {
       {confirmDel ? (
         <Dialog open onOpenChange={(o) => { if (!o) setConfirmDel(false) }}>
           <DialogContent title={t('rules.deleteTitle', { name: rule.name })} description={t('rules.deleteBody')} info={t('rules.deleteBodyInfo')}>
-            {del.error ? <Notice tone="danger" role="alert" className="mb-0" title={errText(del.error)} /> : null}
+            {del.error ? <Notice tone="danger" role="alert" className="mb-0" title={errorText(del.error)} /> : null}
             <DialogFooter>
               <DialogClose asChild><Button>{t('common:cancel')}</Button></DialogClose>
               <Button variant="danger" busy={del.isPending} busyLabel={t('common:busy.deleting')} onClick={() => del.mutate(rule.id, { onSuccess: () => { setConfirmDel(false); toast.success(t('rules.deleted')) } })}>{t('common:delete')}</Button>
@@ -154,7 +156,7 @@ function Templates() {
               <ListRow key={tp.id} title={tp.name} badges={<><RiskChip risk={tp.risk} />{tp.approvals > 1 ? <Chip tone="warn">{t('request.twoApprovers')}</Chip> : null}</>}
                 meta={[tp.description, gone ? <span key="g" className="text-warn">{t('templates.notHere')}</span> : null]}
                 actions={<Button size="sm" disabled={!admin || gone || clone.isPending} busy={clone.isPending && clone.variables === tp.id} busyLabel={t('templates.cloning')} title={!admin ? t('common:needRole', { role: t('common:role.admin') }) : gone ? t('templates.notHere') : undefined} aria-label={t('templates.cloneFor', { name: tp.name })}
-                  onClick={() => clone.mutate(tp.id, { onSuccess: () => toast.success(t('templates.cloned')), onError: (e) => toast.error(errText(e)) })}><Copy className="size-4" aria-hidden />{t('templates.clone')}</Button>} />
+                  onClick={() => clone.mutate(tp.id, { onSuccess: () => toast.success(t('templates.cloned')), onError: (e) => toast.error(errorText(e)) })}><Copy className="size-4" aria-hidden />{t('templates.clone')}</Button>} />
             )
           })}
         </RowList>
@@ -178,7 +180,7 @@ function Events() {
   return (
     <div className="px-5 py-4"><Section label={t('det.title')} description={t('det.description')} info={t(noHoneypot ? 'det.descriptionNoTrapsInfo' : 'det.descriptionInfo')} stories={['S-RESP-3']}
       actions={import.meta.env.VITE_API_MOCK !== 'off' && !frozen ? <Button disabled={!operator} busy={run.isPending} busyLabel={t('common:busy.checking')} title={!operator ? t('common:needRole', { role: t('common:role.operator') }) : undefined}
-        onClick={() => run.mutate(undefined, { onSuccess: (r) => toast.success(t('det.ran', r)), onError: (e) => toast.error(errText(e)) })}>{t('det.run')}</Button> : undefined}>
+        onClick={() => run.mutate(undefined, { onSuccess: (r) => toast.success(t('det.ran', r)), onError: (e) => toast.error(errorText(e)) })}>{t('det.run')}</Button> : undefined}>
       {q.isPending ? <Loading /> : q.error ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : q.data.items.length ? (
         <>
           <DataTable urlKey="rule-detections" caption={t('det.title')} data={q.data.items} columns={columns} pageSize={50}

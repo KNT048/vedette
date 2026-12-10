@@ -10,6 +10,7 @@ import { ApiError } from '@/lib/api'
 import { useCheckEmailSignin, useStartEmailSignin } from './api'
 import type { EmailProvider } from './emailProviders'
 import type { EmailSignin as Signin } from './types'
+import { errorText } from '@/lib/errorText'
 
 /** Where a refusal of the sign-in routes go: the field its code names, else under the sign-in. */
 const SIGNIN_FIELD: Record<string, string> = { bad_tenant_id: 'tenant_id', bad_client_id: 'client_id' }
@@ -39,7 +40,7 @@ export function EmailSignin({ prov, fields, saved, error, onSignedIn, onFieldErr
 
   const fail = (e: unknown) => {
     const field = e instanceof ApiError ? SIGNIN_FIELD[e.code] : undefined
-    const msg = e instanceof ApiError ? e.message : String(e)
+    const msg = errorText(e)
     if (field) onFieldError(field, msg)
     else setErr(msg)
   }

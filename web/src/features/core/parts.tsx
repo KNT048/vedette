@@ -1,15 +1,11 @@
-import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import type { ReactNode } from 'react'
 import { SaveBar } from '@/components/common/SettingsLayout'
 import { Button } from '@/components/ui/button'
 import { Notice } from '@/components/common/PageHeader'
 import { InfoTip } from '@/components/common/InfoTip'
-import { ApiError } from '@/lib/api'
 import type { Role } from '@/lib/session'
 import { useCan } from '@/lib/session'
-
-export const errMsg = (e: unknown, t: TFunction) => (e instanceof ApiError ? e.message : t('common:error.unknown'))
 
 /** Props for a button/field that needs role `role`: off with an explanation when the permission is missing. */
 export function useGate(role: Role) {

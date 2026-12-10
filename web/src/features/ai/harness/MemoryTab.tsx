@@ -14,6 +14,7 @@ import { useAddMemory, useAnswerSuggestion, useMemory, useMemorySettings, usePat
 import { ActionError } from '../parts'
 import type { MemoryEntry } from '../types'
 import { ConfirmDelete, List, SubHead, Toggle } from './shared'
+import { errorText } from '@/lib/errorText'
 
 /** What the AI remembers about this infrastructure. View, edit, turn off, delete; the AI only proposes, a person approves. */
 export default function MemoryTab() {
@@ -25,7 +26,7 @@ export default function MemoryTab() {
   const remove = useRemoveMemory()
   const [edit, setEdit] = useState<MemoryEntry | 'new' | null>(null)
   const [del, setDel] = useState<MemoryEntry | null>(null)
-  const fail = (e: unknown) => toast.error(e instanceof Error ? e.message : String(e))
+  const fail = (e: unknown) => toast.error(errorText(e))
   const add = <Button size="sm" onClick={() => setEdit('new')}>{t('harness.memory.add')}</Button>
   return (
     <SettingsGroup id="ai-memory" title={t('harness.tabs.memory')} description={t('harness.memory.body')} info={t('harness.memory.bodyInfo')}>

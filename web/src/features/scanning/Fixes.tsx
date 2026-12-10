@@ -13,8 +13,7 @@ import type { ModuleId } from '@/lib/modules'
 import { useCan } from '@/lib/session'
 import { useAddRange, useScanning } from './api'
 import type { Safety } from './types'
-
-const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e))
+import { errorText } from '@/lib/errorText'
 
 /** What the dialog shows next to the tick: frozen when it opens (#877 r1 M1), so a page read in the background (every 30 s, 5 s
  *  during a run) never puts ranges under a tick the admin gave for another list. Taken again only from a 409's current block. */
@@ -57,7 +56,7 @@ export function ScopeDialog({ open, onOpenChange, onSaved }: { open: boolean; on
           setFrozen(cur ? shownOf(cur) : null)
           setConfirmed(false)
         }
-        setError({ message: errMsg(err), code })
+        setError({ message: errorText(err), code })
       },
     })
   }
@@ -121,7 +120,7 @@ export function TurnOnModule({ module, name }: { module: ModuleId; name: string 
   })
   return (
     <>
-      <Button size="sm" disabled={toggle.isPending} busy={toggle.isPending && !toggle.variables?.withDependencies} busyLabel={t('common:busy.turningOn')} onClick={() => go(false, (e) => toast.error(e instanceof ApiError ? e.message : errMsg(e)))}>{t('module.turnOn', { name })}</Button>
+      <Button size="sm" disabled={toggle.isPending} busy={toggle.isPending && !toggle.variables?.withDependencies} busyLabel={t('common:busy.turningOn')} onClick={() => go(false, (e) => toast.error(e instanceof ApiError ? e.message : errorText(e)))}>{t('module.turnOn', { name })}</Button>
       <Dialog open={!!missing} onOpenChange={(v) => { if (!v) setMissing(null) }}>
         <DialogContent title={t('module.depsTitle', { name })} description={t('module.depsBody', { list: (missing ?? []).map((m) => t(`common:modules.${m}.name`)).join(', ') })}>
           <DialogFooter error={toggle}>

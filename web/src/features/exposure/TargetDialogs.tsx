@@ -14,9 +14,9 @@ import { useCan } from '@/lib/session'
 import { useAddNode, useDeleteNode, useEditNode } from './api'
 import { needsProof } from './node'
 import type { ScopeMode, TargetKind, TargetNode } from './types'
+import { errorText } from '@/lib/errorText'
 
 const SCOPES: ScopeMode[] = ['all', 'self', 'selected']
-const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e))
 const IPV4 = /^\d{1,3}(\.\d{1,3}){3}$/
 
 /** The scope choice of a domain: only this name, every name found under it, or the names the person chooses. */
@@ -62,7 +62,7 @@ export function AddTargetDialog({ items }: { items: TargetNode[] }) {
     add.mutate({ value: name, kind, ...(kind === 'domain' ? { scope_mode: scope } : {}) }, {
       // After adding, the person goes into the target: to prove ownership there, unless an ancestor's proof covers it.
       onSuccess: (n) => { toast.success(t('add.toast', { value: n.value })); toggle(false); void nav(`/exposure/${encodeURIComponent(n.id)}${needsProof(n) ? '?tab=ownership' : ''}`) },
-      onError: (er) => setError(errMsg(er)),
+      onError: (er) => setError(errorText(er)),
     })
   }
   return (
@@ -110,7 +110,7 @@ export function EditTargetDialog({ node, open, onOpenChange }: { node: TargetNod
     if (!changed) { onOpenChange(false); return }
     edit.mutate({ ...(domain && scope !== node.scope_mode ? { scope_mode: scope } : {}), ...(enabled !== node.enabled ? { enabled } : {}) }, {
       onSuccess: () => { toast.success(t('edit.toast', { value: node.value })); onOpenChange(false) },
-      onError: (er) => setError(errMsg(er)),
+      onError: (er) => setError(errorText(er)),
     })
   }
   return (

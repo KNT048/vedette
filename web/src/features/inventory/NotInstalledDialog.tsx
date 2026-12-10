@@ -14,7 +14,7 @@ export function NotInstalledDialog({ sw, assetId, device, onClose }: { sw: Pick<
   if (!sw) return null
   const name = [sw.display, sw.version].filter(Boolean).join(' ')
   // a refusal shows in the dialog (DialogFooter error), which stays open
-  const save = () => mark.mark(sw).then((o) => { toast.success(notInstalledText(t, name, device, o)); onClose() }, () => {})
+  const save = () => mark.mark(sw).then((o) => { (o.unknown ? toast.warning : toast.success)(notInstalledText(t, name, device, o)); onClose() }, () => {})
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onClose() }}>
       <DialogContent title={t('software.notInstalledTitle', { name, device })} description={t('software.notInstalledBody')} info={t('software.notInstalledBodyInfo')}>

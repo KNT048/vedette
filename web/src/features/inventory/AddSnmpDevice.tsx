@@ -9,12 +9,12 @@ import { Field, Input } from '@/components/ui/input'
 import { api, ApiError } from '@/lib/api'
 import { kindLabel } from '@/lib/deviceTypes'
 import { useAddDevice, useDevices, useSnmp } from './api'
-import { errMsg } from './kinds'
 import { nameOf } from './nameOf'
 import { ProductPicker, productFields, type ChosenProduct } from './ProductPicker'
 import { SnmpForm } from './SnmpCard'
 import type { DeviceSnmp, DeviceSnmpInput } from './types'
 import { IPV4_RE_UI } from './validate'
+import { errorText } from '@/lib/errorText'
 
 /** "SNMP" in Add a device: the address and the SNMP settings in one form. Submitting creates the device, then saves the SNMP settings
  *  on it (which turns SNMP on for it), so the first read can happen without a second visit. If the settings are refused after the
@@ -60,7 +60,7 @@ export function AddSnmpDevice({ onDone, listOpenRef }: { onDone: () => void; lis
           target = { id: r.id, name: r.display }
           setCreated(target)
         } catch (er) {
-          setError(errMsg(er))
+          setError(errorText(er))
           if (er instanceof ApiError && er.code === 'duplicate_ip') {
             const same = devices.data?.items.find((d) => d.ip === address)
             if (same) setDup({ id: same.id, name: nameOf(same, kindLabel(same.kind)) })

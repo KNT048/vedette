@@ -8,8 +8,8 @@ import { Chip } from '@/components/common/StatusChip'
 import { DownloadButton } from '@/components/common/DownloadButton'
 import { fmtDate, fmtDateTime } from '@/lib/format'
 import { useProbes } from './api'
-import { errMsg } from './errors'
 import type { ProbeEntry } from './types'
+import { errorText } from '@/lib/errorText'
 
 const tone = { matched: 'danger', not_matched: 'off', no_response: 'warn', banner: 'off', stopped: 'off', not_run: 'warn', refused: 'warn' } as const // not_matched: no match reported, not "safe"
 
@@ -25,7 +25,7 @@ export function ProbesTab() {
   ]
   return (
     <Section id="probes" title={t('probes.title')} description={t('probes.description')} info={t('probes.descriptionInfo')} stories={['S-SCAN-4']}
-      actions={<DownloadButton size="sm" path="/scans/probes.csv" filename="vedette-probe-log.csv" onError={(e) => toast.error(errMsg(e))}><Download />{t('probes.download')}</DownloadButton>}>
+      actions={<DownloadButton size="sm" path="/scans/probes.csv" filename="vedette-probe-log.csv" onError={(e) => toast.error(errorText(e))}><Download />{t('probes.download')}</DownloadButton>}>
       <QueryState query={q}>
         {(d) => (
           <div className="grid gap-3">

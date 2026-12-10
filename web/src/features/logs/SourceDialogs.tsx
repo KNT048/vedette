@@ -18,8 +18,8 @@ import { BOX_PLACEHOLDER } from './snippets'
 import { defaultPort } from './types'
 import { fmtDate } from '@/lib/format'
 import type { BoxTls, LogSource, Proto, SourceKind } from './types'
+import { errorText } from '@/lib/errorText'
 
-const errMsg = (e: unknown) => (e instanceof ApiError ? e.message : String(e))
 type FormField = 'name' | 'ip' | 'proto' | 'port' | 'cert'
 // The box names the wrong field by its code: the message goes under that field (a phone may have the top of the dialog scrolled away).
 const FIELD_OF: Record<string, FormField> = { bad_name: 'name', bad_ip: 'ip', duplicate: 'ip', bad_proto: 'proto', tls_unavailable: 'proto', bad_port: 'port', bad_client_cert: 'cert' }
@@ -80,7 +80,7 @@ export function SourceFormDialog({ open, onOpenChange, source, sender, onAdded }
   const aria = (f: FormField, hint: boolean) => ({ 'aria-invalid': fieldErr(f) ? true : undefined, 'aria-describedby': fieldErr(f) ? `ls-${f}-error` : hint ? `ls-${f}-hint` : undefined })
   const fail = (er: unknown) => {
     const field = er instanceof ApiError ? FIELD_OF[er.code] : undefined
-    setError({ field, message: errMsg(er) })
+    setError({ field, message: errorText(er) })
     // Focus after React has drawn the error, so a screen reader reads the field with its message (ConnectionsSection does the same).
     if (field) setTimeout(() => document.getElementById(`ls-${field}`)?.focus(), 0)
   }

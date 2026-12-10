@@ -5,7 +5,7 @@ import { DependencyLink } from '@/components/common/DependencyLink'
 import { useToggleModule } from '@/features/core/api'
 import { useCan } from '@/lib/session'
 import { useModules, type ModuleId } from '@/lib/modules'
-import { errMsg } from './kinds'
+import { errorText } from '@/lib/errorText'
 
 // docs/UI.md §0 "do it where you are": a module a step needs is turned on where the step is.
 
@@ -27,7 +27,7 @@ export function TurnOnModule({ id, reason }: { id: ModuleId; reason: string }) {
       <Button size="sm" busy={toggle.isPending} busyLabel={t('common:busy.turningOn')}
         onClick={() => toggle.mutate({ id, enabled: true, withDependencies: true }, {
           onSuccess: (r) => { if (r.kind === 'ok') toast.success(t('inline.moduleOn', { name })) },
-          onError: (e) => toast.error(errMsg(e)),
+          onError: (e) => toast.error(errorText(e)),
         })}>
         {t('inline.turnOn', { name })}
       </Button>

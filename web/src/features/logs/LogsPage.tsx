@@ -19,7 +19,6 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter } from '@/components/ui/dialog'
 import { Field, Select } from '@/components/ui/input'
 import { Segmented } from '@/components/ui/segmented'
-import { ApiError } from '@/lib/api'
 import { fmtAgo, fmtDateTime, fmtNumber, fmtRelative } from '@/lib/format'
 import { useModuleEnabled } from '@/lib/modules'
 import { SPAN_IN_UI } from '@/lib/span'
@@ -32,6 +31,7 @@ import { KeptLine, PausedNotice, StorageLimitRow } from './StorageLimit'
 import { ratePerDay } from './storage'
 import type { IocPair, EventsResponse, EventWindow, LogEvent, LogSource, NewItem, Proto, SourcesResponse, SpikeItem } from './types'
 import { ListToolbar, RowTitle } from '@/components/common/ListParts'
+import { errorText } from '@/lib/errorText'
 
 const STATE_TONE = { receiving: 'ok', silent: 'warn', never: 'off' } as const
 
@@ -439,7 +439,7 @@ function RetentionSection({ s, linesPerHour }: { s: SourcesResponse; linesPerHou
   const size = sizeText(Math.max(1e6, Math.round(rate !== null ? rate * days : linesPerHour * 24 * days * 220)))
   const [pending, setPending] = useState<number | null>(null)
   // A longer time is saved from the list at once (a refusal toasts); a shorter one is confirmed in a dialog, which shows a refusal and stays open.
-  const lengthen = (n: number) => set.mutate(n, { onSuccess: () => toast.success(t('retention.saved')), onError: (er) => toast.error(er instanceof ApiError ? er.message : String(er)) })
+  const lengthen = (n: number) => set.mutate(n, { onSuccess: () => toast.success(t('retention.saved')), onError: (er) => toast.error(errorText(er)) })
   const shorten = (n: number) => set.mutate(n, { onSuccess: () => { toast.success(t('retention.saved')); setPending(null) } })
   const logsBytes = s.logs_used_bytes ?? s.logs_bytes ?? null // what the storage limit counts (pages in use); the file size when it cannot be read
   const freeBytes = s.disk_free_bytes ?? null

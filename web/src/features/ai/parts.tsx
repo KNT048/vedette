@@ -3,11 +3,11 @@ import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { Notice } from '@/components/common/PageHeader'
 import { Button } from '@/components/ui/button'
-import { ApiError } from '@/lib/api'
 import { useCan } from '@/lib/session'
 import { useModuleEnabled } from '@/lib/modules'
 import { useAiConfig, useProfiles } from './api'
 import type { AiJob } from './types'
+import { errorText } from '@/lib/errorText'
 
 // The profile dialog lives with Settings, AI; loaded only when a page opens it to add the first profile.
 const ProfileDialog = lazy(() => import('./AiSettings').then((m) => ({ default: m.ProfileDialog })))
@@ -15,7 +15,7 @@ const ProfileDialog = lazy(() => import('./AiSettings').then((m) => ({ default: 
 /** The error of an action (not a page-load error): say what is wrong, with the fix from the server. */
 export function ActionError({ error }: { error: unknown }) {
   if (!error) return null
-  const msg = error instanceof ApiError ? error.message : error instanceof Error ? error.message : String(error)
+  const msg = errorText(error)
   return <Notice tone="danger" role="alert" className="mb-0" title={msg} />
 }
 

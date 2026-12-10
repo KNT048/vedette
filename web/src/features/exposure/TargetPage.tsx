@@ -31,6 +31,7 @@ import { DeepSettingsDialog } from './DeepSettingsDialog'
 import { DeleteTargetDialog, EditTargetDialog } from './TargetDialogs'
 import { TermsPanel } from './TermsPanel'
 import type { TargetNode } from './types'
+import { errorText } from '@/lib/errorText'
 
 // Old #anchor → tab (before the tabs these were stacked blocks of one page).
 const ANCHOR_TAB: Record<string, string> = { 'step-verify': 'ownership', 'step-commit': 'ownership', 'step-terms': 'ownership' }
@@ -106,7 +107,7 @@ function TargetView({ node }: { node: TargetNode }) {
     parent && p.state !== 'covered' ? <span>{t('target.under')} <Link className="link" to={`/exposure/${encodeURIComponent(parent.id)}`}>{parent.value}</Link></span> : null,
     node.scope_mode ? <span>{t(`scope.short.${node.scope_mode}`)}</span> : null,
   ].filter(Boolean)
-  const toggle = (enabled: boolean) => edit.mutate({ enabled }, { onSuccess: () => toast.success(t('edit.toast', { value: node.value })), onError: (er) => toast.error(er instanceof Error ? er.message : String(er)) })
+  const toggle = (enabled: boolean) => edit.mutate({ enabled }, { onSuccess: () => toast.success(t('edit.toast', { value: node.value })), onError: (er) => toast.error(errorText(er)) })
   return (
     <>
       <PageHeader breadcrumbs={[{ label: t('common:shell.exposure'), to: '/exposure' }]} title={<span className="[overflow-wrap:anywhere]">{node.value}</span>} stories={['S-EXP-1']}

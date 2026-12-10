@@ -5,8 +5,8 @@ import { fmtRelative } from '@/lib/format'
 import { kindLabel } from '@/lib/deviceTypes'
 import { useCan } from '@/lib/session'
 import { useDeviceAction } from './api'
-import { errMsg } from './kinds'
 import type { DetectedField, DeviceDetail } from './types'
+import { errorText } from '@/lib/errorText'
 
 /** A trusted source (agent, SNMP, the device's own statement) reads another value than the one a person entered (INV-47). The
  *  entered value still wins; this small notice, shown next to the field it concerns, lets the person use the detected value or
@@ -29,9 +29,9 @@ export function DetectedNotice({ d, field }: { d: DeviceDetail; field: DetectedF
       </span>
       <span className="flex flex-wrap gap-2">
         <Button size="sm" disabled={!can || busy} busy={act.useDetected.isPending} busyLabel={t('common:busy.saving')} title={needRole}
-          onClick={() => act.useDetected.mutate(input, { onSuccess: () => toast.success(t('detectedNotice.used', { field: t(`detectedNotice.field.${field}`), value: text(diff.detected) })), onError: (e) => toast.error(errMsg(e)) })}>{t('detectedNotice.use')}</Button>
+          onClick={() => act.useDetected.mutate(input, { onSuccess: () => toast.success(t('detectedNotice.used', { field: t(`detectedNotice.field.${field}`), value: text(diff.detected) })), onError: (e) => toast.error(errorText(e)) })}>{t('detectedNotice.use')}</Button>
         <Button size="sm" variant="ghost" disabled={!can || busy} busy={act.keepEntered.isPending} busyLabel={t('common:busy.saving')} title={needRole}
-          onClick={() => act.keepEntered.mutate(input, { onSuccess: () => toast.success(t('detectedNotice.kept')), onError: (e) => toast.error(errMsg(e)) })}>{t('detectedNotice.keep')}</Button>
+          onClick={() => act.keepEntered.mutate(input, { onSuccess: () => toast.success(t('detectedNotice.kept')), onError: (e) => toast.error(errorText(e)) })}>{t('detectedNotice.keep')}</Button>
       </span>
     </div>
   )

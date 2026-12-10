@@ -318,7 +318,10 @@
       "body_one": "The report of this period goes to {{count}} recipient:",
       "body_other": "The report of this period goes to {{count}} recipients:",
       "confirm": "Send",
-      "sent": "Report sent. It is kept in History."
+      "sent": "Report sent. It is kept in History.",
+      "failed": "Not sent: {{error}}. The attempt is kept in History.",
+      "failedNoReason": "Not sent: the box made the report but could not send it. The attempt is kept in History.",
+      "again": "Send again"
     },
     "next": "Next send {{time}} to {{recipients}}",
     "nextRecipients_one": "{{count}} recipient",

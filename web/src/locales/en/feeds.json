@@ -147,7 +147,11 @@
     "have": "I have this",
     "notRelevant": "Not relevant",
     "added": "Alerts on for this product",
-    "addedToast": "Done. This vulnerability is now a finding, and you will get alerts for new exploited vulnerabilities in this product. Add the product with its version to the right device for an exact check.",
+    "addedToast": "Saved: you run {{product}}. Vedette alerts you on new exploited vulnerabilities in it. Add it with its version to the right device for an exact check.",
+    "addedToastDevice": "Saved: you run {{product}}. Vedette added it as a device declared by you and alerts you on new exploited vulnerabilities in it. Add its version on that device for an exact check.",
+    "addedToastNoInventory": "Saved: you run {{product}}. The device inventory is off: Vedette adds it as a device once the inventory is on.",
+    "seeCve": "Open {{cve}}",
+    "notSaved": "Not saved: the box did not record your answer. Try again.",
     "hiddenToast": "Moved to Not on your devices.",
     "addedHint": "You said you run it: Vedette watches it and alerts you on new exploited vulnerabilities in it.",
     "saidNot": "You said not relevant"

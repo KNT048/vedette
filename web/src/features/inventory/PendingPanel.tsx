@@ -13,7 +13,6 @@ import { useApproveAll, useDeviceAction, useForgetRemoved, useNotifyNew, useRemo
 import { Dialog, DialogContent, DialogFooter, DialogClose } from '@/components/ui/dialog'
 import { TurnOnModule } from './Inline'
 import { IgnoreDialog } from './IgnoreDevice'
-import { errMsg } from './kinds'
 import { nameOf } from './nameOf'
 import type { DeviceRow, RemovedDevice } from './types'
 import { DataTable, type ColumnDef } from '@/components/common/DataTable'
@@ -24,6 +23,7 @@ import { ListRow, ListSummary, RowList } from '@/components/common/ListParts'
 import { SameHint } from './SameDevice'
 import { TextAction } from '@/components/common/TextLink'
 import { RiskMarker } from './RiskMarker'
+import { errorText } from '@/lib/errorText'
 
 function PendingItem({ d, sameAs }: { d: DeviceRow; sameAs: string[] }) {
   const { t } = useTranslation('inventory')
@@ -34,7 +34,7 @@ function PendingItem({ d, sameAs }: { d: DeviceRow; sameAs: string[] }) {
   const name = nameOf(d, kindLabel(d.kind))
   const title = can ? undefined : t('common:needRole', { role: t('common:role.operator') })
   const busy = act.approve.isPending || act.ignore.isPending
-  const fail = (e: unknown) => toast.error(errMsg(e))
+  const fail = (e: unknown) => toast.error(errorText(e))
   return (
     <>
     <ListRow title={name} to={`/devices/${d.id}`}
@@ -87,7 +87,7 @@ function RemovedRow({ r }: { r: RemovedDevice }) {
       meta={[t(r.agent === 'stopped' ? 'removed.metaStopped' : 'removed.meta', { when: fmtRelative(r.removed_at), by: r.removed_by })]}
       actions={<Button size="sm" disabled={!can} busy={forget.isPending} busyLabel={t('common:busy.saving')}
         title={can ? t('removed.forgetHint') : t('common:needRole', { role: t('common:role.operator') })} aria-label={t('removed.forgetLabel', { name: r.name })}
-        onClick={() => forget.mutate(r.id, { onSuccess: () => toast.success(t('removed.forgotten', { name: r.name })), onError: (e) => toast.error(errMsg(e)) })}>{t('removed.forget')}</Button>} />
+        onClick={() => forget.mutate(r.id, { onSuccess: () => toast.success(t('removed.forgotten', { name: r.name })), onError: (e) => toast.error(errorText(e)) })}>{t('removed.forget')}</Button>} />
   )
 }
 
@@ -140,7 +140,8 @@ export function PendingPanel({ items, seen = [], total, notifyNew, notifyAvailab
             title={can ? undefined : t('common:needRole', { role: t('common:role.operator') })} onClick={() => setConfirmAll(true)}>{t('pending.approveAll', { count: ready.length })}</Button> : null}
           <span className="inline-flex items-center gap-2">
             <Switch id="notify-new" checked={notifyNew} disabled={!can} pending={notify.isPending} failed={notify.isError} title={can ? undefined : t('common:needRole', { role: t('common:role.operator') })}
-              onCheckedChange={(v) => notify.mutate(v, { onSuccess: () => toast.success(v ? t('pending.notifyOn') : t('pending.notifyOff')), onError: (e) => toast.error(errMsg(e)) })} />
+              saved={(v) => (v ? t('pending.notifyOn') : t('pending.notifyOff'))}
+              onCheckedChange={(v) => notify.mutate(v, { onError: (e) => toast.error(errorText(e)) })} />
             <label htmlFor="notify-new" className="text-sm">{t('pending.notify')}</label>
           </span>
         </>

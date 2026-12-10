@@ -12,7 +12,6 @@ import { BusyNote } from '@/components/common/BusyNote'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Segmented } from '@/components/ui/segmented'
-import { errMsg } from './errors'
 import { fmtDate, fmtDateTime } from '@/lib/format'
 import { useCan } from '@/lib/session'
 import { useModuleEnabled } from '@/lib/modules'
@@ -23,6 +22,7 @@ import { AiAnswerKey } from './contract'
 const ANSWER_ORDER = AiAnswerKey.options
 import { hasIp, isOpen } from './basis'
 import { useWalls, WallPicker } from './firewall'
+import { errorText } from '@/lib/errorText'
 
 function SideEffect({ text }: { text: string }) {
   const { t } = useTranslation('findings')
@@ -69,7 +69,7 @@ function ApplyButton({ finding, item }: { finding: FindingDetail; item: ApplyIte
   return (
     <div className="flex flex-wrap items-center gap-3">
       <Button size="sm" variant="primary" disabled={!can} busy={apply.isPending} busyLabel={t('common:busy.saving')} title={can ? undefined : t('common:needRole', { role: t('common:role.operator') })}
-        onClick={() => apply.mutate(item, { onSuccess: () => toast.success(t('rec.appliedToast')), onError: (e) => toast.error(errMsg(e)) })}>
+        onClick={() => apply.mutate(item, { onSuccess: () => toast.success(t('rec.appliedToast')), onError: (e) => toast.error(errorText(e)) })}>
         {t('rec.applied')}
       </Button>
       <span className="inline-flex items-center gap-1 text-caption text-muted">{t('rec.appliedHint')}<InfoTip>{t('rec.appliedHintInfo')}</InfoTip></span>
@@ -325,7 +325,7 @@ export function AskAi({ finding, skill, result, label, hint }: { finding: Findin
     <div className="grid gap-3">
       <div className="flex flex-wrap items-center gap-3">
         <Button ai variant={result ? 'secondary' : 'primary'} disabled={!usable} busy={ask.isPending} busyLabel={t('ai.running')}
-          aria-describedby={`ai-hint-${skill} ai-wait-${skill}`} onClick={() => ask.mutate(skill, { onError: (e) => toast.error(errMsg(e)) })}>
+          aria-describedby={`ai-hint-${skill} ai-wait-${skill}`} onClick={() => ask.mutate(skill, { onError: (e) => toast.error(errorText(e)) })}>
           {result ? t('ai.again', { label }) : label}
         </Button>
         <p id={`ai-hint-${skill}`} className="max-w-xl text-meta text-muted">
@@ -342,7 +342,6 @@ export function AskAi({ finding, skill, result, label, hint }: { finding: Findin
     </div>
   )
 }
-
 
 /**
  * What the box knows about the version now, and how a new version reaches Vedette, for the steps of a finding without a pack. M2-3: a

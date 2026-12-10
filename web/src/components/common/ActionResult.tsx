@@ -180,6 +180,12 @@ export function toastResult(said: string | ShownResult, opts: Parameters<typeof 
   else toast.error(text, o)
 }
 
+/** What an answer's dialog says from the box's answer: the result it stays open on (what the write did to the device's findings and
+ *  questions), or, from a box that answers no outcome, the write's own sentence as the dialog closes (AskDialog's `done`). */
+export function outcomeDone(say: ReturnType<typeof useOutcomeWords>, o: Outcome | undefined, opts: OutcomeSay & { said: string }): string | ShownResult {
+  return o ? say.result(o, opts) : opts.said
+}
+
 /** The result a dialog stays open on (DialogFooter result=), with Done. A result still unread when the dialog goes away without Done
  *  (the row it was opened from left the list as the result changed it) is said as a toast, so it is never lost. */
 export function useDialogResult() {

@@ -35,13 +35,15 @@ const REASON: Record<string, string> = {
 
 /**
  * Starts a write's outcome: call it before the write, and the function it returns after, for the answer's `outcome`. `devices`: the
- * devices the person acts on (a device whose findings changed is added); `matched` false: nothing the matcher reads changed (a name).
+ * devices the person acts on (a device whose findings changed is added); `matched` false: nothing the matcher reads changed (a name),
+ * known at the start or, given to the function it returns, at the end.
  */
-export function startOutcome(devices: string[], matched = true): () => Outcome {
+export function startOutcome(devices: string[], matchedAtStart = true): (matchedNow?: boolean) => Outcome {
   const since = new Date().toISOString()
   const before = findings()
   const qBefore = asked()
-  return () => {
+  return (matchedNow?: boolean) => {
+    const matched = matchedNow ?? matchedAtStart
     const after = findings()
     const qAfter = asked()
     const touched = new Set(devices)

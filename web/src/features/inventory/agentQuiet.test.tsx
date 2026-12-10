@@ -98,6 +98,6 @@ describe('A stale agent record is cleared in Settings without revoking the token
     const table = await screen.findByRole('table', { name: 'Machines with an osquery agent' }, T)
     await user.click(await within(table).findByRole('button', { name: 'Remove the record of SRV-ACCOUNTS' }, T))
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Remove the record of SRV-ACCOUNTS' })).toBeNull(), T)
-    expect(screen.getByRole('table', { name: 'Enrollment tokens' })).toBeInTheDocument()
+    expect(screen.getByRole('table', { name: 'Machines with an osquery agent' })).toBeInTheDocument() // FW-HQ still uses the token
   })
 })

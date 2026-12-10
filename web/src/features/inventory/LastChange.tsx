@@ -11,10 +11,7 @@ import { api } from '@/lib/api'
 import { errorText } from '@/lib/errorText'
 import { fmtWhen } from '@/lib/format'
 import type { Outcome } from '@/lib/outcome'
-import { forget, useFollowed } from '@/lib/outcomeFollow'
-
-/** How often a pending result is read: every 2 s for the first minute, then every 10 s (a match of a large device takes minutes). */
-export const LAST_CHANGE_POLL = { fast: 2_000, slow: 10_000, fastFor: 60_000 }
+import { FOLLOW_POLL, forget, useFollowed } from '@/lib/outcomeFollow'
 
 export function LastChange({ device }: { device: { id: string; name: string } }) {
   const { t } = useTranslation('common')
@@ -25,7 +22,7 @@ export function LastChange({ device }: { device: { id: string; name: string } })
     queryFn: () => api.get<Outcome>(`/findings/outcome?device=${encodeURIComponent(device.id)}&since=${encodeURIComponent(f!.since)}${f!.after ? `&after=${f!.after}` : ''}`),
     enabled: !!f, retry: false,
     refetchInterval: (x) => (!f || x.state.status === 'error' || (x.state.data && x.state.data.state !== 'pending') ? false
-      : Date.now() - f.at < LAST_CHANGE_POLL.fastFor ? LAST_CHANGE_POLL.fast : LAST_CHANGE_POLL.slow),
+      : Date.now() - f.at < FOLLOW_POLL.fastFor ? FOLLOW_POLL.fast : FOLLOW_POLL.slow),
   })
   // once it settled, the page reads the device and its findings again so the lists show what the result says
   const state = q.data?.state

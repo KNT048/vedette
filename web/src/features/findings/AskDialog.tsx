@@ -3,8 +3,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { toastResult, type OutcomeSay, type ShownResult, type useOutcomeWords } from '@/components/common/ActionResult'
-import type { Outcome } from '@/lib/outcome'
+import { toastResult, type ShownResult } from '@/components/common/ActionResult'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter } from '@/components/ui/dialog'
 import { Field, Input, Textarea } from '@/components/ui/input'
@@ -17,12 +16,6 @@ export type Ask = { name: string; label: string; hint?: string; placeholder?: st
 /** What the dialog says once the server answered: a sentence in a toast as the dialog closes, or a result the dialog stays open to
  *  show above its buttons (part of it done, nothing changed and why, what the match did: useOutcomeWords), with Done to close it. */
 export type AskDone = string | ShownResult
-
-/** What an answer's dialog says from the box's answer: the result it stays open on (what the write did to the device's findings and
- *  questions, useOutcomeWords), or, from a box that answers no outcome, the write's own sentence as the dialog closes. */
-export function outcomeDone(say: ReturnType<typeof useOutcomeWords>, o: Outcome | undefined, opts: OutcomeSay & { said: string }): AskDone {
-  return o ? say.result(o, opts) : opts.said
-}
 
 /** `done`: what to say once sent, written from what the server answered (`done(result)`), or one sentence when the answer holds
  *  nothing more to say. `undo`: the toast after sending offers to take it back (an answer that leaves the list and no finding
@@ -47,10 +40,10 @@ export function AskDialog<R = unknown, U = unknown>({ title, description, info, 
   // the result on screen that the person has not closed yet: said as a toast if the dialog goes away under it
   const unread = useRef<ShownResult | null>(null)
   // the Undo a toast offers when the dialog goes away under a result that can still be taken back
-  const lateUndo = useRef<(() => void) | null>(null)
+  const lateUndo = useRef<{ label: string; run: () => void } | null>(null)
   useEffect(() => () => {
-    const undoNow = lateUndo.current
-    if (unread.current) toastResult(unread.current, undoNow && undo ? { action: { label: undo.label, onClick: undoNow } } : {})
+    const u = lateUndo.current
+    if (unread.current) toastResult(unread.current, u ? { action: { label: u.label, onClick: u.run } } : {})
   }, []) // once, as the dialog goes away
   const close = () => { unread.current = null; onClose() }
   const undone = (r: U) => toastResult(typeof undo!.done === 'function' ? undo!.done(r) : undo!.done)
@@ -72,7 +65,7 @@ export function AskDialog<R = unknown, U = unknown>({ title, description, info, 
       .then((res) => {
         const said = typeof done === 'function' ? done(res) : done
         // a result the person must read where they chose: the dialog stays open on it, the form done
-        if (typeof said !== 'string') { unread.current = said; setResult(said); setUndoable(!!undo); lateUndo.current = undo ? undoLater : null; return }
+        if (typeof said !== 'string') { unread.current = said; setResult(said); setUndoable(!!undo); lateUndo.current = undo ? { label: undo.label, run: undoLater } : null; return }
         toast.success(said, undo ? { action: { label: undo.label, onClick: undoLater } } : undefined)
         close()
       }, (er: unknown) => setErrors({ [fields.at(-1)!.name]: errorText(er) }))
@@ -114,13 +107,14 @@ export function AskDialog<R = unknown, U = unknown>({ title, description, info, 
           <DialogFooter result={result}>
             {result ? (
               <>
-                {undo && undoable ? <Button busy={undoing} busyLabel={t('common:busy.saving')} onClick={takeBack}>{undo.label}</Button> : null}
-                <Button variant="primary" autoFocus disabled={undoing} onClick={close}>{t('common:done')}</Button>
+                {/* keyed: new buttons, so Done takes focus as it appears (not the form's buttons reused) */}
+                {undo && undoable ? <Button key="undo" busy={undoing} busyLabel={t('common:busy.saving')} onClick={takeBack}>{undo.label}</Button> : null}
+                <Button key="done" variant="primary" autoFocus disabled={undoing} onClick={close}>{t('common:done')}</Button>
               </>
             ) : (
               <>
-                <Button onClick={close}>{t('common:cancel')}</Button>
-                <Button type="submit" variant="primary" busy={busy} busyLabel={busyLabel ?? t('common:busy.saving')}>{submit}</Button>
+                <Button key="cancel" onClick={close}>{t('common:cancel')}</Button>
+                <Button key="submit" type="submit" variant="primary" busy={busy} busyLabel={busyLabel ?? t('common:busy.saving')}>{submit}</Button>
               </>
             )}
           </DialogFooter>

@@ -9,8 +9,8 @@ import { http, HttpResponse } from 'msw'
 import { server } from '@/test/server'
 import { outcome } from '@/test/outcome'
 import { sessionStore } from '@/mocks/stores'
-import { follow } from '@/lib/outcomeFollow'
-import { LAST_CHANGE_POLL, LastChange } from './LastChange'
+import { follow, FOLLOW_POLL } from '@/lib/outcomeFollow'
+import { LastChange } from './LastChange'
 
 const device = { id: 'a-1', name: 'core-1' }
 const show = () => render(
@@ -20,9 +20,9 @@ const show = () => render(
 )
 
 describe('Your last change', () => {
-  const fast = LAST_CHANGE_POLL.fast
-  beforeEach(() => { sessionStore.set({ userId: 'u-op' }); LAST_CHANGE_POLL.fast = 20 })
-  afterEach(() => { LAST_CHANGE_POLL.fast = fast })
+  const fast = FOLLOW_POLL.fast
+  beforeEach(() => { sessionStore.set({ userId: 'u-op' }); FOLLOW_POLL.fast = 20 })
+  afterEach(() => { FOLLOW_POLL.fast = fast })
 
   it('nothing when no change of the device is waiting', () => {
     show()
@@ -41,9 +41,10 @@ describe('Your last change', () => {
     show()
     const line = await screen.findByTestId('last-change')
     expect(line).toHaveTextContent(/^Your last change \(.+\)/)
-    expect(await screen.findByText(/Vedette is still matching this device with the change\. So far: 1 finding closed \(CVE-2026-1\)\./)).toBeInTheDocument()
+    await waitFor(() => expect(line).toHaveTextContent('Vedette is still matching this device with the change. So far: 1 finding closed (CVE-2026-1).'))
     expect(screen.queryByRole('button', { name: 'Dismiss the result of your last change' })).toBeNull()
-    expect(await screen.findByText('2 findings closed (CVE-2026-1, CVE-2026-2).', { exact: false })).toBeInTheDocument()
+    await waitFor(() => expect(line).toHaveTextContent(/\)2 findings closed \(CVE-2026-1, CVE-2026-2\)\.Dismiss$/))
+    expect(screen.getByRole('link', { name: 'CVE-2026-2' })).toHaveAttribute('href', '/cve/CVE-2026-2')
     expect(asked[0]).toBe('?device=a-1&since=2026-12-10T09%3A21%3A00.000Z&after=42')
     const n = reads
     await new Promise((r) => setTimeout(r, 100))

@@ -2,7 +2,7 @@ import { memo, useEffect, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { EyeOff, GitMerge, MoreHorizontal, Pencil, Plus, RefreshCw, ShieldCheck, Trash2, Undo2, Wrench } from 'lucide-react'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Breadcrumbs } from '@/components/common/Breadcrumbs'
@@ -21,16 +21,19 @@ import { Button } from '@/components/ui/button'
 import { Field, Input, Select, Textarea, Label } from '@/components/ui/input'
 import { Dialog, DialogContent, DialogFooter } from '@/components/ui/dialog'
 import { Switch } from '@/components/ui/switch'
-import { ApiError } from '@/lib/api'
+import { api, ApiError } from '@/lib/api'
 import { fmtDate, fmtDateTime, fmtRelative, rawProductLine } from '@/lib/format'
 import { useCan } from '@/lib/session'
 import type { AssetKind, Service } from '@/lib/types'
-import { categoryLabel, categoryOf, kindLabel, TYPES_BY_CATEGORY } from '@/lib/deviceTypes'
+import { categoryLabel, categoryOf, kindLabel } from '@/lib/deviceTypes'
 import { AddDeviceDialog } from './AddDeviceDialog'
 import { useAgentReport, useAskReport, useDevice, useDeviceAction } from './api'
 import { DetectedNotice } from './DetectedNotice'
 import { LastChange } from './LastChange'
 import { useOutcomeWords } from '@/components/common/ActionResult'
+import { EditButton, Identity, KindDialog, OsDialog, OsValue, ResultLine } from './IdentityEdit'
+import { focusResult, useIdentityOutcome, type IdentityOutcome } from './identityOutcome'
+import { follow, type WithOutcome } from '@/lib/outcomeFollow'
 import { UncheckableNotice } from './Uncheckable'
 import { useScanning } from '@/features/scanning/api'
 import { scanRefusal } from '@/features/scanning/canScan'
@@ -81,35 +84,27 @@ function scanHint(a: DeviceDetail['asset'], scanning: Scanning | undefined, t: (
   return a.fragile ? t('detail.fragileOnHint') : ''
 }
 
-/** The device's type: the select (operator), where it came from, what the network said, and the rules' guess while it is unknown. */
-function KindField({ d }: { d: DeviceDetail }) {
+/** The device's type, where it came from, what a trusted source reads instead, and the rules' guess while it is unknown. The type is
+ *  changed in its Edit dialog (IdentityEdit.tsx); the guess is confirmed in one click. Either change says what it did to the findings. */
+function KindField({ d, out }: { d: DeviceDetail; out: IdentityOutcome }) {
   const { t } = useTranslation(['inventory', 'findings', 'scanning'])
   const can = useCan('operator')
-  const act = useDeviceAction(d.asset.id)
   const needRole = can ? undefined : t('common:needRole', { role: t('common:role.operator') })
   const a = d.asset
-  const fail = (e: unknown) => toast.error(errorText(e))
   const guess = a.kind === 'unknown' ? a.guess : null
-  const words = useOutcomeWords()
-  // the type is part of what findings matches on (a firewall, a printer): the box says what changing it did
-  const setKind = (kind: AssetKind) => act.patch.mutate({ kind }, {
-    onSuccess: (r) => words.toast(r.outcome, { said: t('detail.kindSaved', { kind: kindLabel(kind) }), device: { id: a.id, name: nameOf(a, kindLabel(kind)) } }), onError: fail })
+  const path = `/inventory/devices/${encodeURIComponent(a.id)}`
+  const pick = useMutation({
+    mutationFn: (kind: AssetKind) => out.run({ field: 'kind', lead: t('detail.kindSaved', { kind: kindLabel(kind) }), write: () => api.patch<WithOutcome>(path, { kind }).then(follow) }),
+    onSuccess: () => focusResult('kind'), onError: (e) => toast.error(errorText(e)),
+  })
   return (
     <div className="grid gap-1.5">
-      <Select id="device-kind" className="w-full" value={a.kind} disabled={!can || act.patch.isPending} title={needRole}
-        onChange={(e) => setKind(e.target.value as AssetKind)}>
-        {TYPES_BY_CATEGORY.map(({ category, types }) => {
-          const listed = types.filter((ty) => d.kinds.includes(ty.id))
-          return listed.length ? <optgroup key={category.id} label={category.label}>{listed.map((ty) => <option key={ty.id} value={ty.id}>{ty.label}</option>)}</optgroup> : null
-        })}
-      </Select>
-      {a.kind !== 'unknown' || a.kind_source ? (
-        <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-caption text-muted">
-          {a.kind !== 'unknown' ? <span>{categoryLabel(categoryOf(a.kind))}</span> : null}
-          {a.kind_source ? <span>{t('detail.kindFrom')} <SourceBadge source={a.kind_source} /></span> : null}
-        </span>
-      ) : null}
-      <DetectedNotice d={d} field="kind" />
+      <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <span data-testid="device-kind">{kindLabel(a.kind)}</span>
+        {a.kind !== 'unknown' ? <span className="text-caption text-muted">{categoryLabel(categoryOf(a.kind))}</span> : null}
+        {a.kind_source ? <span className="text-caption text-muted">{t('detail.kindFrom')} <SourceBadge source={a.kind_source} /></span> : null}
+      </span>
+      <DetectedNotice d={d} field="kind" out={out} />
       {guess ? (
         <div className="grid gap-1.5 rounded-md bg-subtle p-3" data-testid="kind-guess">
           <div className="flex items-start gap-1">
@@ -122,8 +117,8 @@ function KindField({ d }: { d: DeviceDetail }) {
           <p className="text-meta text-muted [overflow-wrap:anywhere]">{guess.evidence}</p>
           {guess.alternatives?.length ? <p className="text-caption text-muted">{t('guess.alternatives', { list: guess.alternatives.map(kindLabel).join(', ') })}</p> : null}
           <span className="flex flex-wrap gap-2">
-            <Button size="sm" disabled={!can || act.patch.isPending} busy={act.patch.isPending && act.patch.variables?.kind === guess.kind} busyLabel={t('common:busy.saving')} title={needRole} onClick={() => setKind(guess.kind)}>{t('guess.confirm', { kind: kindLabel(guess.kind) })}</Button>
-            {(guess.alternatives ?? []).map((k) => <Button key={k} size="sm" variant="ghost" disabled={!can || act.patch.isPending} busy={act.patch.isPending && act.patch.variables?.kind === k} busyLabel={t('common:busy.saving')} title={needRole} onClick={() => setKind(k)}>{t('guess.instead', { kind: kindLabel(k) })}</Button>)}
+            <Button size="sm" disabled={!can || pick.isPending} busy={pick.isPending && pick.variables === guess.kind} busyLabel={t('common:busy.saving')} title={needRole} onClick={() => pick.mutate(guess.kind)}>{t('guess.confirm', { kind: kindLabel(guess.kind) })}</Button>
+            {(guess.alternatives ?? []).map((k) => <Button key={k} size="sm" variant="ghost" disabled={!can || pick.isPending} busy={pick.isPending && pick.variables === k} busyLabel={t('common:busy.saving')} title={needRole} onClick={() => pick.mutate(k)}>{t('guess.instead', { kind: kindLabel(k) })}</Button>)}
           </span>
         </div>
       ) : null}
@@ -131,34 +126,52 @@ function KindField({ d }: { d: DeviceDetail }) {
   )
 }
 
+/** The rows a change can be made from, each with its status line. */
+const RESULT_ROWS = ['kind', 'vendor', 'model', 'os', 'hostname']
+
+/** The observation the MAC in use comes from, for its source. */
+const macObs = (d: DeviceDetail) => d.observations.find((o) => o.field === 'mac' && o.current)
+
 /** The side rail: what the device is, each value with where it came from. The page header already says its type, address and when it
- *  was last seen; the rail says the rest once. Labels sit above their values, so a long OS string never squeezes them. */
+ *  was last seen; the rail says the rest once. Labels sit above their values, so a long OS string never squeezes them. The type and the
+ *  OS have an Edit dialog (operators); the maker, model and host name follow the sources, with Use detected where a person's value and
+ *  a trusted source differ. The result of a change shows under its field. */
 function About({ d }: { d: DeviceDetail }) {
   const { t } = useTranslation('inventory')
+  const can = useCan('operator')
   const a = d.asset
-  const row = (label: ReactNode, value: ReactNode, id?: string) => (
+  const out = useIdentityOutcome({ id: a.id, name: nameOf(a, kindLabel(a.kind)) })
+  const [editing, setEditing] = useState<'os' | 'kind' | null>(null)
+  const row = (label: ReactNode, value: ReactNode, id: string, edit?: ReactNode) => (
     <div className="grid gap-1" key={id}>
-      <dt className="text-caption text-faint">{label}</dt>
-      <dd className="min-w-0 text-sm">{value}</dd>
+      <dt className="flex min-h-6 items-center justify-between gap-2 text-caption text-faint">{label}{edit}</dt>
+      <dd className="min-w-0 text-sm">{value}{RESULT_ROWS.includes(id) ? <ResultLine out={out} field={id} hidden={editing === id} /> : null}</dd>
     </div>
   )
+  const edit = (field: 'os' | 'kind', label: string) => (can ? <EditButton field={field} label={label} onClick={() => setEditing(field)} /> : undefined)
+  const osConflict = !!a.os_correction?.disagrees && !!a.os_correction.detected
+  const mac = macObs(d)
   return (
     <Card title={t('detail.about')} id="overview">
       <dl className="grid gap-3.5">
-        {row(<Label htmlFor="device-kind" className="text-caption font-normal text-faint">{t('detail.kind')}</Label>, <KindField d={d} />, 'kind')}
-        {row(t('detail.maker'), <><Identity v={a.vendor} /><DetectedNotice d={d} field="vendor" /></>)}
-        {row(t('detail.model'), <><Identity v={a.model} /><DetectedNotice d={d} field="model" /></>)}
-        {row(t('detail.os'), <><Identity v={a.os} /><DetectedNotice d={d} field="os" /></>)}
-        {row(hostnameObs(d)?.source === 'manual' ? t('detail.hostnameManual') : t('detail.hostname'), <><HostName d={d} /><DetectedNotice d={d} field="hostname" /></>)}
+        {row(t('detail.kind'), <KindField d={d} out={out} />, 'kind', edit('kind', t('identity.editKind')))}
+        {row(t('detail.maker'), <><Identity v={a.vendor} /><DetectedNotice d={d} field="vendor" out={out} /></>, 'vendor')}
+        {row(t('detail.model'), <><Identity v={a.model} /><DetectedNotice d={d} field="model" out={out} /></>, 'model')}
+        {row(t('detail.os'), <><OsValue d={d} out={out} can={can} />{osConflict ? null : <DetectedNotice d={d} field="os" out={out} />}</>, 'os', edit('os', t('identity.editOs')))}
+        {row(hostnameObs(d)?.source === 'manual' ? t('detail.hostnameManual') : t('detail.hostname'), <><HostName d={d} /><DetectedNotice d={d} field="hostname" out={out} /></>, 'hostname')}
         {row(t('detail.mac'), <>
-          {a.mac ? <span className="font-mono text-meta">{a.mac}</span> : <span className="text-muted">{t('common:unknown')}</span>}
+          {a.mac ? <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1"><span className="font-mono text-meta">{a.mac}</span>{mac ? <SourceBadge source={mac.source} confidence={mac.confidence} /> : null}</span> : <span className="text-muted">{t('common:unknown')}</span>}
           {a.private_mac ? <div data-testid="private-mac-note" className="mt-1"><InfoLine className="text-caption text-muted" topic={t('privateMac.note')} info={t('privateMac.noteInfo')}>{t('privateMac.note')}</InfoLine></div> : null}
-        </>)}
+        </>, 'mac')}
         {/* a hand-added device's first_seen is when a person added it, not a sighting; last_seen is one only once a report moved it */}
         {/* first seen (or added by hand) relative while recent, a date after two weeks, the exact time on hover; last seen is the header's */}
-        {row(a.origin === 'manual' ? t('detail.addedByHand') : t('detail.firstSeen'), <time dateTime={a.first_seen} title={fmtDateTime(a.first_seen)} className="tabular-nums">{Date.now() - Date.parse(a.first_seen) > 14 * 86_400_000 ? fmtDate(a.first_seen) : fmtRelative(a.first_seen)}</time>)}
-        {row(t('detail.origin'), a.is_box ? t('box.origin') : a.origin === 'manual' ? t('detail.originManual') : t('detail.originDiscovered'))}
+        {row(a.origin === 'manual' ? t('detail.addedByHand') : t('detail.firstSeen'), <time dateTime={a.first_seen} title={fmtDateTime(a.first_seen)} className="tabular-nums">{Date.now() - Date.parse(a.first_seen) > 14 * 86_400_000 ? fmtDate(a.first_seen) : fmtRelative(a.first_seen)}</time>, 'first')}
+        {row(t('detail.origin'), a.is_box ? t('box.origin') : a.origin === 'manual' ? t('detail.originManual') : t('detail.originDiscovered'), 'origin')}
       </dl>
+      {can ? <>
+        <OsDialog d={d} out={out} open={editing === 'os'} onOpenChange={(v) => setEditing(v ? 'os' : null)} />
+        <KindDialog d={d} out={out} open={editing === 'kind'} onOpenChange={(v) => setEditing(v ? 'kind' : null)} />
+      </> : null}
     </Card>
   )
 }
@@ -200,19 +213,6 @@ function ScanSettings({ d }: { d: DeviceDetail }) {
         </dl>
       </Card>
     </Section>
-  )
-}
-
-/** Maker, model or OS as Vedette uses it everywhere (title, list, Software, matching: one ranking), with where it came from and how
- *  sure: a network scan's OS fingerprint reads as a guess, an OS the device announces over LLDP says so. */
-function Identity({ v }: { v: DeviceDetail['asset']['os'] }) {
-  const { t } = useTranslation('inventory')
-  if (!v) return <span className="text-muted">{t('detail.notKnown')}</span>
-  return (
-    <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
-      <span className="[overflow-wrap:anywhere]">{v.value}</span>
-      <SourceBadge source={v.source} confidence={v.confidence} basis={v.basis} />
-    </span>
   )
 }
 

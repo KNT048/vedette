@@ -19,10 +19,12 @@ export const FOLLOW_MS = 60 * 60_000
 const valid = (f: unknown): f is Followed => !!f && typeof f === 'object' && typeof (f as Followed).device === 'string'
   && typeof (f as Followed).since === 'string' && typeof (f as Followed).after === 'number' && typeof (f as Followed).at === 'number'
 
+/** What was noted for this tab, without what is too old to be "your last change" (FOLLOW_MS). */
 function load(): Followed[] {
   try {
     const v: unknown = JSON.parse(sessionStorage.getItem(KEY) ?? '[]')
-    return Array.isArray(v) ? v.filter(valid) : []
+    const now = Date.now()
+    return Array.isArray(v) ? v.filter(valid).filter((f) => now - f.at < FOLLOW_MS) : []
   } catch {
     return []
   }
@@ -57,12 +59,14 @@ export function forget(device: string) {
 
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l) } }
 
-/** The change of a device whose result the page reads later, if any (and not older than FOLLOW_MS). */
+/** The change of a device whose result the page reads later, if any. */
 export function useFollowed(device: string): Followed | undefined {
-  const list = useSyncExternalStore(subscribe, all, all)
-  const f = list.find((x) => x.device === device)
-  return f && Date.now() - f.at < FOLLOW_MS ? f : undefined
+  return useSyncExternalStore(subscribe, all, all).find((x) => x.device === device)
 }
+
+/** How often the device page reads a pending result: every 2 s for the first minute, then every 10 s (a match of a large device
+ *  takes minutes). A test shortens it. */
+export const FOLLOW_POLL = { fast: 2_000, slow: 10_000, fastFor: 60_000 }
 
 /** Tests start from nothing noted. */
 export function resetFollowed() {

@@ -294,6 +294,10 @@ type Finding struct {
 	// MitigationSeen says what saw it, for display. The finding stays mitigated: a person decides (EvMitigationNotSeen).
 	MitigationSeenAt time.Time
 	MitigationSeen   string
+	// MitigationPorts are, on a mitigated finding, the TCP ports a network scan read its line on when the person marked it: the
+	// services the measure is about, which the check reads (checkMitigations). nil (an older build's mark, or the device could not be
+	// read then), or no port in it (the line was read on no port): any network reading of the line after the mark counts.
+	MitigationPorts *MarkPorts
 
 	// C. urgency
 	Urgency   int // 1..5
@@ -351,7 +355,7 @@ func (f Finding) Validate() error {
 		return bad("a last day goes with accepted and only with it")
 	}
 	if mitigated := f.Resolution == ResolutionMitigated; mitigated == f.ReviewAt.IsZero() ||
-		!mitigated && (f.ReviewTold || !f.MitigationSeenAt.IsZero() || f.MitigationSeen != "") ||
+		!mitigated && (f.ReviewTold || !f.MitigationSeenAt.IsZero() || f.MitigationSeen != "" || f.MitigationPorts != nil) ||
 		f.MitigationSeenAt.IsZero() != (f.MitigationSeen == "") {
 		return bad("a review day and the mitigation's marks go with mitigated and only with it")
 	}

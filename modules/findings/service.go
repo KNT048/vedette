@@ -1061,6 +1061,13 @@ func (s *Service) handle(ctx context.Context, ids []string, res Resolution, note
 	if len(uniq) == 0 || len(uniq) > MaxBulk {
 		return 0, 0, ErrTooMany
 	}
+	var dev Asset // a mitigation's device, for the ports its lines answer on (one device per request: ErrManyDevices)
+	devRead := false
+	if res == ResolutionMitigated {
+		if f, err := loadFinding(ctx, s.rd(ctx), uniq[0]); err == nil {
+			dev, devRead = s.deviceForMark(ctx, f.AssetID)
+		}
+	}
 	err = s.write(ctx, func(tx *sql.Tx, now time.Time, emit func(string, any)) error {
 		handled, skipped = 0, 0
 		device := ""
@@ -1077,7 +1084,8 @@ func (s *Service) handle(ctx context.Context, ids []string, res Resolution, note
 			if res == ResolutionPatched && !confirm && stillReported(f) {
 				still = append(still, f) // said after every other check of the request, and nothing is written
 			}
-			_, evs, err := s.step(ctx, tx, f, false, Trigger{Kind: TrHandle, At: now, Actor: user, Resolution: res, Note: note, Until: until}, emit)
+			t := markTrigger(Trigger{Kind: TrHandle, At: now, Actor: user, Resolution: res, Note: note, Until: until}, f, dev, devRead)
+			_, evs, err := s.step(ctx, tx, f, false, t, emit)
 			if err != nil {
 				return err
 			}

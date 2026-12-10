@@ -73,6 +73,7 @@ func githubGet(ctx context.Context, path string, v any) error {
 	if repo == "" || token == "" {
 		return fmt.Errorf("GITHUB_REPOSITORY or GH_TOKEN is not set")
 	}
+	//nolint:gosec // G704: the API root and repository come from the runner's environment, the path from this program
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, api+"/repos/"+repo+"/"+path, nil)
 	if err != nil {
 		return err
@@ -80,7 +81,7 @@ func githubGet(ctx context.Context, path string, v any) error {
 	req.Header.Set("Authorization", "Bearer "+token)
 	req.Header.Set("Accept", "application/vnd.github+json")
 	req.Header.Set("X-GitHub-Api-Version", "2022-11-28")
-	res, err := http.DefaultClient.Do(req) //nolint:gosec // G107: the API root comes from the runner's environment
+	res, err := (&http.Client{Timeout: 30 * time.Second}).Do(req) //nolint:gosec // G704: as above
 	if err != nil {
 		return err
 	}

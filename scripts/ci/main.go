@@ -27,11 +27,13 @@ func main() {
 
 func run(args []string) error {
 	if len(args) == 0 {
-		return fmt.Errorf("usage: ci changes | ci shard I N [cached|uncached] | ci times LOG | ci flaky RUN_URL PKG_LIMIT JOB_LIMIT JOBS_TSV < LOGS | ci skip")
+		return fmt.Errorf("usage: ci changes | ci revert-guard [BASE] | ci shard I N [cached|uncached] | ci times LOG | ci flaky RUN_URL PKG_LIMIT JOB_LIMIT JOBS_TSV < LOGS | ci skip")
 	}
 	switch args[0] {
 	case "changes":
 		return changes()
+	case "revert-guard":
+		return revertGuard(args[1:])
 	case "shard":
 		if len(args) != 3 && (len(args) != 4 || (args[3] != "cached" && args[3] != "uncached")) {
 			return fmt.Errorf("usage: ci shard I N [cached|uncached]")

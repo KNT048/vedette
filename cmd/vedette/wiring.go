@@ -374,6 +374,14 @@ func findingsSoftware(s inventory.MatchSoftware) findings.Software {
 	if t, err := time.Parse(time.RFC3339Nano, s.SeenAt); err == nil {
 		out.SeenAt = t
 	}
+	for _, p := range s.LinePorts { // what every network reading of the line says, for a mitigation's check (findings M-3c)
+		if t, err := time.Parse(time.RFC3339Nano, p.SeenAt); err == nil {
+			out.LinePorts = append(out.LinePorts, findings.PortRead{Port: p.Port, SeenAt: t})
+		}
+	}
+	if t, err := time.Parse(time.RFC3339Nano, s.LineReadAt); err == nil {
+		out.LineReadAt = t
+	}
 	return out
 }
 

@@ -107,13 +107,13 @@ func TestFortiGateIsIdentified(t *testing.T) {
 		var out []string
 		for _, s := range softwareOf(h) {
 			if strings.HasPrefix(s.CPE, "cpe:/o:") {
-				out = append(out, fmt.Sprintf("%s|%s|%s|%s|guess=%v", s.Vendor, s.Product, s.Version, s.CPE, s.Guess))
+				out = append(out, fmt.Sprintf("%s|%s|%s|%s|guess=%v|%s", s.Vendor, s.Product, s.Version, s.CPE, s.Guess, s.Instance))
 			}
 		}
 		return out
 	}
 	// Review H1: "7.2" is the OS generation of the fingerprint, never a version; the row is a guess and gets no match keys.
-	if got := osRows(hosts[0]); !slices.Equal(got, []string{"fortinet|fortios||cpe:/o:fortinet:fortios|guess=true"}) {
+	if got := osRows(hosts[0]); !slices.Equal(got, []string{"fortinet|fortios||cpe:/o:fortinet:fortios|guess=true|"}) {
 		t.Errorf("OS software = %v", got)
 	}
 	unsure := hosts[0]
@@ -122,9 +122,27 @@ func TestFortiGateIsIdentified(t *testing.T) {
 		t.Errorf("OS software without a fingerprint = %v, want none", got)
 	}
 	unsure.ports = slices.Clone(unsure.ports)
-	unsure.ports[1].version = "7.2.5" // -sV read the version from the service: that row is real, and matched
-	if got := osRows(unsure); !slices.Equal(got, []string{"fortinet|fortios|7.2.5|cpe:/o:fortinet:fortios|guess=false"}) {
-		t.Errorf("OS software from a versioned service = %v", got)
+	// -sV read the service's version: the OS row is real and read on that service's port, but the version is the CPE's own, never the
+	// service's (a "Cisco SSH 1.25" banner names IOS; 1.25 is the SSH server's): this CPE has none, so the match asks for it
+	unsure.ports[1].version = "7.2.5"
+	inst := observe.PortInstance(unsure.ports[1].number)
+	if got := osRows(unsure); !slices.Equal(got, []string{"fortinet|fortios||cpe:/o:fortinet:fortios|guess=false|" + inst}) {
+		t.Errorf("OS software from a versioned service whose CPE has no version = %v", got)
+	}
+	unsure.ports[1].cpes = []string{"cpe:/o:fortinet:fortios:7.2.5"} // the CPE states the release: that is the row's version
+	if got := osRows(unsure); !slices.Equal(got, []string{"fortinet|fortios|7.2.5|cpe:/o:fortinet:fortios|guess=false|" + inst}) {
+		t.Errorf("OS software from a CPE with its release = %v", got)
+	}
+	unsure.ports[1].version = "" // the CPE's release alone is enough
+	if got := osRows(unsure); !slices.Equal(got, []string{"fortinet|fortios|7.2.5|cpe:/o:fortinet:fortios|guess=false|" + inst}) {
+		t.Errorf("OS software from a CPE with its release, no service version = %v", got)
+	}
+	// a second service names the same OS: one reading per port, so the line knows both services; its own banner version is not the OS's
+	unsure.ports[1].version = "7.2.5"
+	unsure.ports[0].cpes, unsure.ports[0].version, unsure.ports[0].proto = []string{"cpe:/o:fortinet:fortios"}, "1.25", "tcp"
+	rows := osRows(unsure)
+	if len(rows) != 2 || rows[0] == rows[1] || slices.ContainsFunc(rows, func(r string) bool { return strings.Contains(r, "1.25") }) {
+		t.Errorf("one OS named by two services = %v, want one reading per port and never a service's version", rows)
 	}
 }
 

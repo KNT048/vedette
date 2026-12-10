@@ -323,6 +323,11 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   fixed): the match reads it as the fix of that line (`LineFix`, findings `pastRecordFix`): a release past every fix the entry states.
   Any other unaffected version stays as before. `TestParseCVERecord_Ranges`, `TestRecordRanges_LineFixReachesTheMatcher`,
   `TestRecordRanges_SeveralFixedReleasesGiveTheLineFix`.
+  One kind of vendor row may say "affected": a CNA's `vendor:semver` range for one release line (start and end both plain numbers, same
+  major.minor, no model limit) of a product with no version scheme and no vendor findings compares itself (`Range.OpensOnly`). `matchRows` hands it
+  to the match as an affected-only row that names no fix and says nothing of unlisted versions (`VendorBranch`), so it never makes a record's list
+  complete nor closes anything; findings compares it with a version written as plain numbers only (`VersionRange.VendorBranch`, `Contains`).
+  `TestOpensOnly_Guards`, `TestMatchRows_VendorBranchOnlyOpens`, findings `TestVendorBranch_*`.
   For a product with a version scheme, a record also keeps two kinds of rows that can only support "not affected", never "affected",
   and that no reader of affected ranges reads (`RangeScheme` refuses them; `StatementScheme` reads them): a range the vendor states
   unaffected ("0 before 24.4R1": version_type `vendor:unaffected`, `unaffectedRows`; a start written as words that name no release,

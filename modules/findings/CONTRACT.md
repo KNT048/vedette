@@ -813,8 +813,10 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   records `reader` (3), `fallback` and `fetch` (pages, bytes, excerpt characters); a line read by an older research version is researched
   once again (`toResearch`; `TestResearch_TheBoxCutsExcerptsFromTheFullPages`, `TestResearch_AnOlderResearchIsRedoneOnce`). **The research worker** (`ResearchWorker`, the module's `research` job, runs while the module is
   on): it works through the possible CVEs as soon as they are due, not once an hour: `researchParallel` (2) CVEs at once, each CVE's
-  lines in turn, the longest-waiting line first (no standing answer, then the oldest look; `byLineAge`), every CVE stored and its
-  devices matched again as soon as it ends. Its queue is the database's state, read again after each pass, so a restart loses nothing.
+  lines in turn, the longest-waiting line first (no standing answer, then the oldest look; `byLineAge`), every CVE stored as soon as it ends,
+  and its devices matched again when it stored a check or a reading: a look that found every reading still standing (the same page,
+  or a new record that still holds the quote) matches no device, and a finding's due line it could not read stays due without one
+  (`TestResearchWorker_ALookThatChangesNothingMatchesNoDevice`, `TestResearch_AFindingsDueLineStaysDueWhenItsCheckReadsNothing`). Its queue is the database's state, read again after each pass, so a restart loses nothing.
   A match (`OnMatchChanged`, the hourly pass through `AutoRead`) wakes it, so a new possible CVE or a changed record is researched at
   once; a person's check goes in front of the queue (`push`), never queued twice for one key nor while that key is
   being checked, and no two calls of one CVE run together (`drain`). It rests (nothing taken) while the AI is not ready (module off, no

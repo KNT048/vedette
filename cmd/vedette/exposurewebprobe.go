@@ -36,8 +36,11 @@ func greenboneProbeRequest(p exposure.GreenboneProbe) string {
 // the tool and its options, the URL. It returns only once the row is written; exposure scans nothing when it fails.
 func (l exposureProbeLog) RecordWebProbe(ctx context.Context, p exposure.WebProbe) error {
 	kind := "passive"
-	if strings.HasPrefix(p.Tool, "ZAP active") { // the active pass: attack requests to the page's own address and port
+	switch {
+	case strings.HasPrefix(p.Tool, "ZAP active"): // the active pass: attack requests to the page's own address and port
 		kind = "active"
+	case strings.HasPrefix(p.Tool, "ZAP passive and active"): // both passes in one run: attack requests too
+		kind = "passive and active"
 	}
 	return scanService(l.d).RecordExternalProbes(ctx, []scan.ExternalProbe{{
 		ID: p.ID, IP: p.IP, Label: fmt.Sprintf("%s:%d", p.IP, p.Port), Template: "exposure: " + p.Tool,

@@ -348,6 +348,15 @@ type Content struct {
 	// WebDisruptivePages are those of WebActivePages whose active scan ran the disruptive rules: an alert of a disruptive rule is
 	// "gone" only from one of these (a pass without them did not run its rule).
 	WebDisruptivePages []string `json:"-"`
+	// WebAjaxPages are those of WebPages whose passive rules read the pages ZAP's AJAX spider found too (a run with the active scan
+	// whose AJAX spider ran, WebScan.Ajax), and WebActiveAjaxPages those of WebActivePages attacked on them: an alert found with the
+	// AJAX spider (WebFindingRow.Ajax) is "gone" only from one of these (a pass without it never looked where it was).
+	WebAjaxPages       []string `json:"-"`
+	WebActiveAjaxPages []string `json:"-"`
+	// WebNoAjaxPages are those of WebPages the AJAX spider never runs on under this run's settings (the active scan off, no form
+	// posted, the gentle speed) or because the active scan never attacks them (an admin console, a root not read): the passive pass
+	// is all that looks there, so it closes a passive alert found with the AJAX spider (else such an alert would never close).
+	WebNoAjaxPages []string `json:"-"`
 	// WebSkippedRules are "<plugin id>@<site>" of the rules the active scan left out of a page this run because of the target's
 	// settings (WebScan.SkippedRules): an alert of that rule on that page is not "gone".
 	WebSkippedRules []string `json:"-"`

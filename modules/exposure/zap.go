@@ -120,6 +120,16 @@ type WebScan struct {
 	// Rules (an active scan run with its page's passive scan, CombinedWebScanner) are the ZAP plugin ids of the active rules it ran:
 	// the report's alerts of other rules are the passive ones of the same run, which the passive step read.
 	Rules []string
+	// Ajax (an active scan, and the passive report of the same run) says what became of ZAP's AJAX spider, which the scanner asks
+	// for on an active page that posts forms and is not gentle (ScanTarget.WebAjax): AjaxRan (the report's pages include the ones it
+	// found), AjaxMemory (not run: the box lacked the memory; MemAvailableMB and MemTotalMB are what the host read, AjaxMinAvailableMB
+	// and AjaxMinTotalMB the least it runs it with, all 0 when it could not read it), AjaxNoURLs (it found nothing: its browser did
+	// not load the page), "" (not asked, not allowed by the host, or an older host).
+	Ajax                                                           string
+	MemAvailableMB, MemTotalMB, AjaxMinAvailableMB, AjaxMinTotalMB int64
+	// BeforeAjax (the passive report of a run whose AJAX spider ran) is the passive report of the regular spider's pages, written
+	// before the browser started: only the alerts that are not in it were found with the AJAX spider. nil when the host kept none.
+	BeforeAjax []byte
 }
 
 // Limits of the passive web scan (INV-24).
@@ -182,6 +192,9 @@ type WebFindingRow struct {
 	// Disruptive (active only) says the alert came from a rule that runs only with the disruptive rules (WebScan.DisruptiveRules) in
 	// a pass that ran them: only another such pass closes its issue.
 	Disruptive bool `json:"disruptive,omitempty"`
+	// Ajax (either pass) says the pass that showed it read the pages ZAP's AJAX spider found too (WebScan.Ajax): only another such
+	// pass closes its issue, so a run whose box lacked the memory for the AJAX spider never closes what only it can reach.
+	Ajax bool `json:"ajax,omitempty"`
 }
 
 var (
@@ -374,7 +387,22 @@ func plainText(s string, n int) string {
 	return out
 }
 
+// markAjax marks the passive rows of a run whose AJAX spider ran: only an alert the regular spider's pages did not show (not in the
+// passive report written before the browser started, before) was found with the AJAX spider; without that report, or with one that
+// cannot be read, every row is, so none is closed by a pass that never looked where it was.
+func markAjax(rows []WebFindingRow, before []byte, page string) {
+	pre, err := parseZAPWithRules(before, page)
+	seen := map[string]bool{}
+	for _, r := range pre {
+		seen[r.PluginID] = true
+	}
+	for i := range rows {
+		rows[i].Ajax = before == nil || err != nil && !errors.Is(err, ErrNoPage) || !seen[rows[i].PluginID]
+	}
+}
+
 // cleanWebRow is the one check a web finding passes before it is stored (INV-10, INV-24); ok is false for a row that is not one.
+// Ajax is kept on a passive row too: the passive rules of a run with the AJAX spider read its pages.
 func cleanWebRow(r WebFindingRow) (WebFindingRow, bool) {
 	r.Name, r.PluginID = plainText(r.Name, maxWebName), field(r.PluginID, 12)
 	if r.Pass != passActive {
@@ -787,7 +815,8 @@ func (s *Service) webPassive(ctx context.Context, st ScanTarget, c Content, act 
 			}
 		}
 		call, ahead := activeCall{}, false
-		if !noAhead {
+		blocked := activeBlock(c, page) != ""
+		if !noAhead && !blocked { // a page the active scan never attacks (an admin console, a root not read): its baseline alone (webActive says why)
 			var err error
 			if call, ahead, err = s.aheadCall(ctx, act, pst, page, c.webAheadAt); err != nil {
 				return c, err
@@ -812,8 +841,21 @@ func (s *Service) webPassive(ctx context.Context, st ScanTarget, c Content, act 
 		if err == nil {
 			rows, perr := parseZAPWithRules(res.Report, page.URL) // The rule list applied
 			c.WebSkippedPaths = addSkippedPaths(c.WebSkippedPaths, page.URL, pst.SkipPaths)
+			ajax := res.Ajax == AjaxRan // read in one run with the active scan, whose AJAX spider ran before the passive report
+			if perr == nil || errors.Is(perr, ErrNoPage) {
+				switch {
+				case ajax:
+					c.WebAjaxPages = append(c.WebAjaxPages, page.URL)
+				case blocked || !act.WebAjax() || !pst.WebAjax():
+					// the AJAX spider never runs on this page under this run's settings: the passive pass is all that looks there
+					c.WebNoAjaxPages = append(c.WebNoAjaxPages, page.URL)
+				}
+			}
 			switch {
 			case perr == nil:
+				if ajax {
+					markAjax(rows, res.BeforeAjax, page.URL)
+				}
 				c.WebFindings = mergeWebRows(c.WebFindings, rows)
 				c.WebPages = append(c.WebPages, page.URL)
 				c.webOK = append(c.webOK, page)

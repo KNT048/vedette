@@ -95,7 +95,8 @@ func TestZapRunArgvIsFixedAndValidated(t *testing.T) {
 	}
 	got := p.runArgv(wrk)
 	want := strings.Fields("--module /usr/lib/vedette/apparmor-containers.conf run --rm --pull=never --name vedette-zap --label io.vedette.owner=vedette-host --network vedette-zap --dns none" +
-		" --add-host www.example.com:" + zapTestIP + " --cap-drop ALL --security-opt no-new-privileges --read-only --tmpfs /home/zap:rw,size=256m,mode=1777" +
+		" --add-host www.example.com:" + zapTestIP + " --cap-drop ALL --security-opt no-new-privileges --read-only --tmpfs /home/zap:rw,size=256m,mode=1777 --tmpfs /tmp:rw,noexec,nosuid,nodev,size=256m" +
+		" --tmpfs /var/tmp:rw,noexec,nosuid,nodev,size=16m --tmpfs /run:rw,noexec,nosuid,nodev,size=16m" +
 		" --volume /var/lib/vedette-host/zap/wrk:/zap/wrk:rw,nosuid,nodev,noexec --user 1000:1000 --memory=1g --memory-swap=1g --pids-limit=256 --no-healthcheck" +
 		" --workdir /zap/wrk " + zapImage +
 		" zap-baseline.py --autooff -t https://www.example.com/ -m 1 -T 5 -J out.json -z")
@@ -127,26 +128,31 @@ func TestZapRunArgvIsFixedAndValidated(t *testing.T) {
 	set := func(a []string, i int, v string) []string { a = slices.Clone(a); a[i] = v; return a }
 	at := func(a []string, s string) int { return slices.Index(a, s) }
 	for name, bad := range map[string][]string{
-		"active scan":          append(slices.Clone(got), "-a"),
-		"another URL":          set(got, at(got, "-t")+1, "https://evil.example.net/"),
-		"a private add-host":   set(got, at(got, "--add-host")+1, "www.example.com:10.0.0.1"),
-		"add-host not the URL": set(got, at(got, "--add-host")+1, "evil.example.net:"+zapTestIP),
-		"a private IP URL":     set(ipArgv, at(ipArgv, "-t")+1, "http://10.0.0.1:8080/"),
-		"no read-only":         set(got, at(got, "--read-only"), "--privileged"),
-		"another network":      set(got, at(got, "--network")+1, "host"),
-		"a dotdot work dir":    set(got, at(got, "--volume")+1, "/var/lib/../../etc:/zap/wrk:rw,nosuid,nodev,noexec"),
-		"the root mounted":     set(got, at(got, "--volume")+1, "/:/zap/wrk:rw,nosuid,nodev,noexec"),
-		"/etc mounted":         set(got, at(got, "--volume")+1, "/etc:/zap/wrk:rw,nosuid,nodev,noexec"),
-		"another state folder": set(got, at(got, "--volume")+1, "/var/lib/vedette-host/zap:/zap/wrk:rw,nosuid,nodev,noexec"),
-		"exec allowed":         set(got, at(got, "--volume")+1, "/var/lib/vedette-host/zap/wrk:/zap/wrk:rw"),
-		"no label":             set(got, at(got, "--label")+1, "io.vedette.owner=someone"),
-		"another image":        set(got, at(got, zapImage), "docker.io/library/debian:latest"),
-		"options changed":      set(got, len(got)-1, "-config spider.postform=true"),
-		"a rules file":         append(slices.Clone(got), "-c", "x.conf"),
-		"the AF runner":        slices.Delete(slices.Clone(got), at(got, "--autooff"), at(got, "--autooff")+1),
-		"the AJAX spider":      append(slices.Clone(got), "-j"),
-		"another workdir":      set(got, at(got, "--workdir")+1, "/zap"),
-		"no AppArmor module":   set(got, 1, "/tmp/x.conf"),
+		"active scan":               append(slices.Clone(got), "-a"),
+		"another URL":               set(got, at(got, "-t")+1, "https://evil.example.net/"),
+		"a private add-host":        set(got, at(got, "--add-host")+1, "www.example.com:10.0.0.1"),
+		"add-host not the URL":      set(got, at(got, "--add-host")+1, "evil.example.net:"+zapTestIP),
+		"a private IP URL":          set(ipArgv, at(ipArgv, "-t")+1, "http://10.0.0.1:8080/"),
+		"no read-only":              set(got, at(got, "--read-only"), "--privileged"),
+		"another network":           set(got, at(got, "--network")+1, "host"),
+		"a dotdot work dir":         set(got, at(got, "--volume")+1, "/var/lib/../../etc:/zap/wrk:rw,nosuid,nodev,noexec"),
+		"the root mounted":          set(got, at(got, "--volume")+1, "/:/zap/wrk:rw,nosuid,nodev,noexec"),
+		"/etc mounted":              set(got, at(got, "--volume")+1, "/etc:/zap/wrk:rw,nosuid,nodev,noexec"),
+		"another state folder":      set(got, at(got, "--volume")+1, "/var/lib/vedette-host/zap:/zap/wrk:rw,nosuid,nodev,noexec"),
+		"exec allowed":              set(got, at(got, "--volume")+1, "/var/lib/vedette-host/zap/wrk:/zap/wrk:rw"),
+		"no label":                  set(got, at(got, "--label")+1, "io.vedette.owner=someone"),
+		"another image":             set(got, at(got, zapImage), "docker.io/library/debian:latest"),
+		"options changed":           set(got, len(got)-1, "-config spider.postform=true"),
+		"a rules file":              append(slices.Clone(got), "-c", "x.conf"),
+		"the AF runner":             slices.Delete(slices.Clone(got), at(got, "--autooff"), at(got, "--autooff")+1),
+		"the AJAX spider":           append(slices.Clone(got), "-j"),
+		"another workdir":           set(got, at(got, "--workdir")+1, "/zap"),
+		"no AppArmor module":        set(got, 1, "/tmp/x.conf"),
+		"/tmp that allows exec":     set(got, at(got, "/tmp:rw,noexec,nosuid,nodev,size=256m"), "/tmp:rw,size=256m"),
+		"/var/tmp that allows exec": set(got, at(got, zapVarTmpTmpfs), "/var/tmp:rw,size=16m"),
+		"/run that allows exec":     set(got, at(got, zapRunTmpfs), "/run:rw,size=16m"),
+		"no /run of its own":        slices.Delete(slices.Clone(got), at(got, zapRunTmpfs)-1, at(got, zapRunTmpfs)+1),
+		"Firefox's driver":          append(slices.Clone(got), "--tmpfs", zapDriverTmpfs),
 	} {
 		if validate(bad) == nil {
 			t.Errorf("%s: the validator accepts %q", name, bad)
@@ -296,6 +302,7 @@ type zapWorld struct {
 	runCode    int
 	report     []byte // what the run writes as out.json (nil: nothing)
 	passive    []byte // what the run writes as passive.json before it may hang (nil: nothing)
+	prePassive []byte // what the run writes as passive-pre.json, the passive report before the AJAX spider (nil: nothing)
 	runs       int    // podman runs so far
 	linkReport bool   // the run writes out.json as a symlink
 	runGate    chan struct{}
@@ -431,7 +438,12 @@ func (w *zapWorld) exec(ctx context.Context, name string, stdin io.Reader, args 
 		}
 		wrk, _ := strings.CutSuffix(args[slices.Index(args, "--volume")+1], ":/zap/wrk:rw,nosuid,nodev,noexec")
 		plan, _ := os.ReadFile(filepath.Join(wrk, zapPlanName)) //nolint:gosec // the test's own work folder
-		if w.passive != nil {                                   // the passive report of a run with its passive pass comes before the active scan
+		if w.prePassive != nil {                                // the passive report before the AJAX spider
+			if err := os.WriteFile(filepath.Join(wrk, zapPrePassiveReportName), w.prePassive, 0o600); err != nil {
+				w.t.Error(err)
+			}
+		}
+		if w.passive != nil { // the passive report of a run with its passive pass comes before the active scan
 			if err := os.WriteFile(filepath.Join(wrk, zapPassiveReportName), w.passive, 0o600); err != nil {
 				w.t.Error(err)
 			}

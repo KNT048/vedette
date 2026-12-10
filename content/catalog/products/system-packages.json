@@ -29,6 +29,7 @@
   {"id": "linux-pam", "display": "Linux-PAM", "vendor": "Linux-PAM", "product": "Linux-PAM", "cpe": ["a:linux-pam:linux-pam"], "linux": ["pam", "libpam0g", "libpam-modules", "libpam-modules-bin", "libpam-runtime"]},
   {"id": "unzip", "display": "UnZip", "vendor": "Info-ZIP", "product": "UnZip", "cpe": ["a:unzip_project:unzip"], "linux": ["unzip"]},
   {"id": "chrony", "display": "chrony", "vendor": "chrony", "product": "chrony", "cpe": ["a:tuxfamily:chrony"], "linux": ["chrony"]},
-  {"id": "e2fsprogs", "display": "e2fsprogs", "vendor": "e2fsprogs", "product": "e2fsprogs", "cpe": ["a:e2fsprogs_project:e2fsprogs"], "linux": ["e2fsprogs"]}
+  {"id": "e2fsprogs", "display": "e2fsprogs", "vendor": "e2fsprogs", "product": "e2fsprogs", "cpe": ["a:e2fsprogs_project:e2fsprogs"], "linux": ["e2fsprogs"]},
+  {"id": "libssh", "display": "libssh", "vendor": "libssh", "product": "libssh", "cpe": ["a:libssh:libssh"], "linux": ["libssh", "libssh-4"]}
  ]
 }

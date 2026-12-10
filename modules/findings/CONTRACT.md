@@ -277,10 +277,14 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   After each committed write feeds says which CVEs' rows it changed (feeds `MatchChanges`, from the database's row hook
   `store.WatchRows`): only those entries are built again and the exploited lists' part takes their new entries; a change of what every
   entry reads (the CNA list, release lines, a feed switched, the CNA list's freshness, or a write the hook could not name) builds every
-  entry again. What the clock changes (the distributions' state, the reporting window, the line sources' freshness) is read again for
-  every set, so a kept entry is never older than the data. `TestWiringKeptMatchSetIsTheCataloguesSet`,
+  entry again. What the clock changes (the distributions' state, the reporting window, the line sources' freshness) and EPSS (its
+  daily pull writes every row) are read again for every set, so a kept entry is never older than the data. What a scope reaches (the
+  CVEs its products' ranges, a vendor's own rows of them and its packages' distribution rows name) is kept the same way, per the
+  products and packages it reads: a newer state reads again only whether the changed CVEs are reached (feeds `RangeCVEsOf`,
+  `DistroCVEsOf`); the line sources' CVEs are read for every set. `TestWiringKeptMatchSetIsTheCataloguesSet`,
   `TestWiringKeptMatchEntriesFollowEveryWrite`, `TestWiringKeptMatchListSpliceIsTheListReadWhole`,
-  `TestWiringKeptMatchEntriesAreBuiltOnceForMatchesAtOnce`; on a copy of a real database `TestPerfKeptFollowsWrites` (`-tags perf`).
+  `TestWiringKeptMatchEntriesAreBuiltOnceForMatchesAtOnce`, `TestWiringKeptReachFollowsEveryWrite`; on a copy of a real database
+  `TestPerfKeptFollowsWrites` (`-tags perf`).
 - **M-8 One fix resolver.** `FixOf(device, line, CVE)` is the only reading of what fixes a finding; the match write stores it with
   `fix_key` and `range_origin`. The fix carries its channel (`fix_channel`): `ubuntu_pro` when only Ubuntu Pro's archive has the
   distribution's fixed package (a public fix of the same package wins), `esu` when the Windows build comes only with Extended Security

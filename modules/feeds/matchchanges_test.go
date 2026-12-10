@@ -15,6 +15,7 @@ var matchNotRead = map[string]string{
 	"feeds_line_cve":      "the line sources' word, read for every set (withLines, LineCVEs), never kept",
 	"feeds_line_status":   "the line sources' word, read for every set (withLines), never kept",
 	"feeds_line_support":  "the line sources' support, read for every set (withLines), never kept",
+	"feeds_epss":          "read again for every set (EPSSOf in cmd/vedette keptMatchSet), never kept: the daily pull writes every row",
 	"feeds_epss_baseline": "EPSS's history for the 7-day change, which match entries do not carry",
 	"feeds_epss_hist":     "EPSS's history for the 7-day change, which match entries do not carry",
 	"feeds_fetch_log":     "the pulls' log",

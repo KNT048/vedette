@@ -267,3 +267,6 @@ The only caller in every item is `response` (through the adapter in `cmd/vedette
 ## Modifying: the module's events (core/events, the event log)
 
 - `Bus` is the event log (`AddTx`, `Publish`, `Subscribe(events.Subscriber)`); `Service.Subscriber` is the durable reader `notify`. A handler must stay safe to run twice: a new handler that counts or appends calls `events.Claim` in its one write; a dated notice id takes the event's time (`eventTime`). The selfcheck `notify.rises_told` (cmd/vedette) reads `notify_notice_finding`.
+
+## Modifying: `findings.finding.mitigation_check` (a mitigation not seen, or due for review: `mitigationCheck`, INV-21m)
+- **findings** publishes it once per sighting after a mark and once per review day (findings M-3c); the notice is told only while `FindingInfo.Mitigated` (`cmd/vedette/notifyfindings.go`) says the finding is still mitigated. Changing the notice id (`-<day>`, `-<review day>`) changes how often a person is told.

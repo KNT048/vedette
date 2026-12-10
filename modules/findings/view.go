@@ -604,6 +604,17 @@ type handledJS struct {
 	AcceptedUntil *string `json:"accepted_until"`
 	FromVersion   *string `json:"from_version"`
 	ToVersion     *string `json:"to_version"`
+	// mitigated only: the day the measure is due for review, whether that day came, and the newest network reading after the mark
+	// that still reached the flaw (contract.ts Handled)
+	ReviewAt       *string           `json:"review_at"`
+	ReviewDue      bool              `json:"review_due"`
+	MitigationSeen *mitigationSeenJS `json:"mitigation_seen"`
+}
+
+// mitigationSeenJS is contract.ts MitigationSeen: what still reached a mitigated flaw over the network, and when.
+type mitigationSeenJS struct {
+	At   string `json:"at"`
+	What string `json:"what"`
 }
 
 func handledOf(f Finding) *handledJS {
@@ -619,6 +630,13 @@ func handledOf(f Finding) *handledJS {
 	if !f.AcceptedUntil.IsZero() {
 		d := f.AcceptedUntil.Format(time.DateOnly)
 		h.AcceptedUntil = &d
+	}
+	if !f.ReviewAt.IsZero() {
+		d := f.ReviewAt.Format(time.DateOnly)
+		h.ReviewAt, h.ReviewDue = &d, f.ReviewTold
+	}
+	if !f.MitigationSeenAt.IsZero() {
+		h.MitigationSeen = &mitigationSeenJS{At: store.FormatTS(f.MitigationSeenAt), What: f.MitigationSeen}
 	}
 	return h
 }
@@ -704,6 +722,9 @@ func eventOf(e Event) (eventJS, bool) {
 	out := eventJS{TS: store.FormatTS(e.TS), Actor: e.Actor, Kind: string(e.Kind), Note: optional(e.Detail.Note)}
 	if e.Kind == EvHeld {
 		out.Note = optional(strings.TrimSpace(HeldWords(GateCause(e.Detail.Why)) + " " + e.Detail.Note))
+	}
+	if e.Kind == EvReviewDue {
+		out.Note = optional("The review day " + e.Detail.AcceptedUntil + " came.")
 	}
 	if e.Kind == EvUrgencyChanged && e.Detail.Layer >= 1 && e.Detail.Layer <= UrgencyUpdate {
 		l := e.Detail.Layer

@@ -254,6 +254,7 @@ var contractRoutes = map[string][]string{
 		"POST /findings/questions/{id}/unanswer",
 		"POST /findings/questions/accept-risk",
 		"POST /findings/questions/ignore",
+		"POST /findings/questions/mitigate",
 	},
 	"honeypot": {
 		"DELETE /honeypot/tokens/{id}",

@@ -96,7 +96,7 @@ func TestAcceptRiskQuestions(t *testing.T) {
 
 	// the acceptance ends by itself: the findings open again after the day
 	e.advance(time.Duration(92) * 24 * time.Hour)
-	if n, err := e.svc.expireAcceptances(ctx); err != nil || n != 10 { // the 9 and the nas01 acceptance seeded until January
+	if n, _, err := e.svc.expireAcceptances(ctx); err != nil || n != 10 { // the 9 and the nas01 acceptance seeded until January
 		t.Fatalf("expiry: %d, %v; want 10 opened again", n, err)
 	}
 	if n := count(`SELECT count(*) FROM fnd_finding WHERE asset_id = 'a-fw' AND software_id = 's-j8' AND state = 'open'`); n != 9 {

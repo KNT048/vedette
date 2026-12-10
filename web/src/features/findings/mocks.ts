@@ -14,7 +14,7 @@ import type { AiAnswer, AiResult, ApplyItem, Cvss, FindingAsset, FindingDetail, 
 import { fmtDate } from '@/lib/format'
 import { displayName } from '@/features/inventory/nameOf'
 import { metaStore } from '@/features/inventory/mocks'
-import { deviceStatus, exploitedFindings, modelHandlers, records } from './modelMocks'
+import { BAD_REVIEW, deviceStatus, exploitedFindings, MEASURE_REQUIRED, modelHandlers, records } from './modelMocks'
 import { possibleHandlers } from './possibleMocks'
 import type { DeviceStatusCode } from '@/lib/statusCodes'
 import { SAMPLE_SEVERITY, type FindingRecord } from '@/mocks/seed/findings'
@@ -423,15 +423,17 @@ export const handlers = [
   // and its Undo, with the rules of modelMocks.
   http.post(`${API}/findings/handle`, async ({ request }) => {
     const denied = guard('operator'); if (denied) return denied
-    const b = await body<{ ids?: string[]; resolution: string; note?: string; until?: string }>(request)
+    const b = await body<{ ids?: string[]; resolution: string; note?: string; until?: string; review?: string }>(request)
     const found = (b.ids ?? []).map((id) => find(id))
     if (!found.length || found.some((f) => !f)) return fail(404, 'not_found', 'A finding in the list does not exist.')
     const resolution = String(b.resolution ?? '')
     if (!RESOLUTIONS.includes(resolution)) return fail(400, 'invalid', 'The request is not valid.')
     const note = typeof b.note === 'string' ? b.note.trim() : ''
     if (note.length > 500) return fail(400, 'invalid', 'The request is not valid.')
+    if (resolution === 'mitigated' && note.length < 3) return fail(400, 'measure_required', MEASURE_REQUIRED)
     if (['false_positive', 'not_relevant', 'accepted'].includes(resolution) && note.length < 3) return fail(400, 'note_required', 'Write why this is a false positive, not relevant or an accepted risk (at least 3 characters) so the next person understands.')
     if (resolution === 'accepted' ? !untilOk(String(b.until ?? '')) : b.until !== undefined) return fail(400, 'bad_until', 'Accept the risk until a date from tomorrow up to one year from today.')
+    if (resolution === 'mitigated' && b.review !== undefined && !untilOk(String(b.review))) return fail(400, 'bad_review', BAD_REVIEW)
     const ts = nowIso()
     const user = who()
     for (const f of found as Finding[]) {

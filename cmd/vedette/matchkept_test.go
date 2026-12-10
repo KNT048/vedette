@@ -171,6 +171,47 @@ func TestWiringKeptMatchEntriesFollowEveryWrite(t *testing.T) {
 		[]string{"CVE-2026-93002", "CVE-2026-93003", "list"})
 }
 
+// The CNA list read or not is part of what an entry reads (its freshness against the newest pull of any feed): an entry built while the
+// list had grown stale is not kept once the list is fresh again, though the feeds' settings are then as they were when the state began.
+func TestWiringKeptMatchEntriesFollowTheCNAListGoingStaleAndBack(t *testing.T) {
+	t.Parallel()
+	s := newStack(t)
+	_, switcher := keptCatalogue(t, s)
+	ctx := t.Context()
+	fs, err := feedsService(*s.d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	exec := func(q string) {
+		t.Helper()
+		if err := s.d.DB.Write(ctx, func(tx *sql.Tx) error { _, err := tx.ExecContext(ctx, q); return err }); err != nil {
+			t.Fatalf("%s: %v", q, err)
+		}
+	}
+	exec(`UPDATE feeds_cve SET assigner = 'gx-psirt' WHERE cve = 'CVE-2026-93003'`)
+	exec(`INSERT INTO feeds_cna (source_id, short_name, organization, may_be_vendor) VALUES ('cve-cna-list', 'gx-psirt', 'Globex', 1)`)
+	exec(`UPDATE feeds_source SET enabled = 1, last_success = '2026-12-01T00:00:00.000Z', last_fetch = '2026-12-01T00:00:00.000Z' WHERE id = 'cve-cna-list'`)
+	exec(`UPDATE feeds_source SET last_fetch = '2026-12-01T00:00:00.000Z' WHERE id <> 'cve-cna-list'`)
+	scope := findings.NewMatchScope([]findings.Asset{switcher}, nil)
+	c := &vulnCache{}
+	kept := findingsFeeds{st: fs.Store(), cache: c}
+	plain := findingsFeeds{st: fs.Store()}
+	if _, err := kept.keptState(ctx); err != nil { // the state begins with the list fresh
+		t.Fatal(err)
+	}
+	var once sync.Once
+	c.testBuilt = func(cves []string) {
+		if slices.Contains(cves, "CVE-2026-93003") {
+			once.Do(func() { exec(`UPDATE feeds_source SET last_fetch = '2027-02-01T00:00:00.000Z' WHERE id = 'cisa-kev'`) }) // stale while it is built
+		}
+	}
+	readSet(ctx, t, kept, scope)
+	exec(`UPDATE feeds_source SET last_success = '2027-02-01T00:00:00.000Z' WHERE id = 'cve-cna-list'`) // fresh again
+	if got, want := readSet(ctx, t, kept, scope), readSet(ctx, t, plain, scope); !reflect.DeepEqual(got, want) {
+		t.Errorf("the kept set differs from the catalogue's after the CNA list went stale and back:\n got %+v\nwant %+v", got, want)
+	}
+}
+
 // The exploited lists' part made from an earlier state is the part read whole: an entry spliced in after its row changed is the entry
 // the whole list's read gives, in the list's order.
 func TestWiringKeptMatchListSpliceIsTheListReadWhole(t *testing.T) {

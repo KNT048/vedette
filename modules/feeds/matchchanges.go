@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strconv"
 	"sync"
 
 	"github.com/knt048/vedette/core/store"
@@ -16,6 +17,15 @@ import (
 // watched whole (the CNA list, the release lines: each can change what many CVEs read) means every CVE. What an entry reads of
 // feeds_source (a feed on or off, its rev, the CNA list's freshness) is not a row change of a CVE: MatchChange.Global carries it, and
 // a reader starts again when it moved. TestMatchTablesCoverTheFeedsTables classifies every table of this package.
+
+// globalSQL is what entries read of feeds_source: each feed's on/off and rev, and for a feed that holds a CNA list whether its last
+// good pull is recent (cnaFreshSQL: cnaOrgSQL reads the list only then; another feed's freshness changes no entry).
+const globalSQL = `SELECT ifnull(group_concat(id || '=' || enabled || '/' || rev || '/' || fresh, ','), '') FROM
+(SELECT s.id, s.enabled, s.rev, CASE WHEN EXISTS (SELECT 1 FROM feeds_cna n WHERE n.source_id = s.id) THEN ` + cnaFreshSQL + ` ELSE '' END AS fresh
+FROM feeds_source s ORDER BY s.id)`
+
+// globalTables are the tables globalSQL reads: a commit that wrote one reads it again. feeds_cna is watched whole already (matchTables).
+var globalTables = []string{"feeds_source", "feeds_cna"}
 
 // matchTables are the tables match entries are built from: by the column naming the CVE of a row, or "" for a table watched whole.
 var matchTables = map[string]string{
@@ -46,11 +56,20 @@ const journalKeep = 50_000
 // matchJournal is the CVEs each committed write changed, per database, newest last, at most keep of them (held).
 type matchJournal struct {
 	once    sync.Once
+	db      *store.DB
 	keep    int
 	mu      sync.Mutex
 	seq     uint64
 	held    int
 	commits []journalCommit
+	// global is globalSQL as last read, read again after every commit that wrote a table of globalTables (before the next write can
+	// commit) and globalGen counts its changes: a value that changes and changes back is still two changes, so a reader that kept
+	// entries built while it was away never takes them for current (MatchChange.Global). globalMu: one read at a time, each stored in
+	// the order it was read.
+	globalMu   sync.Mutex
+	global     string
+	globalGen  uint64
+	globalRead bool
 }
 
 type journalCommit struct {
@@ -63,14 +82,45 @@ var journals sync.Map // *store.DB -> *matchJournal
 
 // journalOf is db's journal, watching db's writes from its first call on.
 func journalOf(db *store.DB) *matchJournal {
-	v, _ := journals.LoadOrStore(db, &matchJournal{seq: 1, keep: journalKeep}) // 1: a reader's "no position yet" (0) is never the journal's position
+	v, _ := journals.LoadOrStore(db, &matchJournal{db: db, seq: 1, keep: journalKeep}) // 1: a reader's "no position yet" (0) is never the journal's position
 	j := v.(*matchJournal)
-	j.once.Do(func() { db.WatchRows(matchTables, j.note) }) // watching before any caller reads the journal
+	j.once.Do(func() { // watching before any caller reads the journal
+		watch := maps.Clone(matchTables)
+		watch["feeds_source"] = "id"
+		db.WatchRows(watch, j.note)
+	})
 	return j
+}
+
+// readGlobal reads globalSQL now and counts a change (globalGen) when it differs from the last value, or when it cannot be read: a reader
+// then starts again, and the next read (since) tries again.
+func (j *matchJournal) readGlobal(ctx context.Context) error {
+	j.globalMu.Lock()
+	defer j.globalMu.Unlock()
+	var g string
+	err := j.db.Reader().QueryRowContext(ctx, globalSQL).Scan(&g)
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	if err != nil || !j.globalRead || g != j.global {
+		j.globalGen++
+	}
+	j.global, j.globalRead = g, err == nil
+	if err != nil {
+		return fmt.Errorf("feeds: match changes: %w", err)
+	}
+	return nil
 }
 
 // note records one committed write.
 func (j *matchJournal) note(c store.RowChanges) {
+	global := c.All
+	for _, table := range globalTables {
+		_, wrote := c.Keys[table]
+		global = global || wrote
+	}
+	if global && j.db != nil {
+		_ = j.readGlobal(context.Background()) // a failed read counts as a change
+	}
 	commit := journalCommit{all: c.All}
 	seen := map[string]bool{}
 	for table, keys := range c.Keys {
@@ -117,27 +167,29 @@ type MatchChange struct {
 	All bool
 	// CVEs are the CVEs whose rows changed after since (each once, sorted), when not All.
 	CVEs []string
-	// Global is what entries read of the feeds' settings: each feed's on/off, rev and whether its last good pull is recent as the CNA
-	// list's freshness reads it (cnaFreshSQL). A reader whose Global differs starts again.
+	// Global names what entries read of the feeds' settings (globalSQL: each feed's on/off and rev, a CNA list's freshness) as of Seq: it
+	// moves with every change of them, also one that is undone later. A reader whose Global differs starts again.
 	Global string
 }
 
 // MatchChanges is what changed after since (a MatchChange.Seq this database's journal gave; 0 for none). Read the journal before the
 // data: a write committed after the call is in the next call's answer.
 func (s *Store) MatchChanges(ctx context.Context, since uint64) (MatchChange, error) {
-	ch := journalOf(s.db).since(since)
-	err := s.db.Reader().QueryRowContext(ctx, `SELECT ifnull(group_concat(id || '=' || enabled || '/' || rev || '/' || fresh, ','), '') FROM
-(SELECT s.id, s.enabled, s.rev, `+cnaFreshSQL+` AS fresh FROM feeds_source s ORDER BY s.id)`).Scan(&ch.Global)
-	if err != nil {
-		return MatchChange{}, fmt.Errorf("feeds: match changes: %w", err)
-	}
-	return ch, nil
+	return journalOf(s.db).since(ctx, since)
 }
 
-// since is MatchChanges without Global.
-func (j *matchJournal) since(since uint64) MatchChange {
+// since is MatchChanges of the journal.
+func (j *matchJournal) since(ctx context.Context, since uint64) (MatchChange, error) {
 	j.mu.Lock()
-	ch := MatchChange{Seq: j.seq, All: since == 0}
+	read := j.globalRead
+	j.mu.Unlock()
+	if !read && j.db != nil { // the first reader (or the first after a failed read)
+		if err := j.readGlobal(ctx); err != nil {
+			return MatchChange{}, err
+		}
+	}
+	j.mu.Lock()
+	ch := MatchChange{Seq: j.seq, All: since == 0, Global: strconv.FormatUint(j.globalGen, 10)}
 	var newer []journalCommit // the commits after since, read outside the lock (a commit's CVEs are never written again)
 	if !ch.All && since < j.seq {
 		if len(j.commits) == 0 || j.commits[0].seq > since+1 {
@@ -167,5 +219,5 @@ func (j *matchJournal) since(since uint64) MatchChange {
 	} else {
 		slices.Sort(ch.CVEs)
 	}
-	return ch
+	return ch, nil
 }

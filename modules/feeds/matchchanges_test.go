@@ -122,9 +122,26 @@ func TestMatchChangesNameTheChangedCVEs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	exec(`UPDATE feeds_source SET last_fetch = '2026-12-02T00:00:00.000Z' WHERE id = 'cisa-kev'`) // a pull that changes no entry
+	if same, err := s.MatchChanges(ctx, got.Seq); err != nil || same.Global != fresh.Global {
+		t.Fatalf("a pull's time alone moves Global %q -> %q (%v)", fresh.Global, same.Global, err)
+	}
 	exec(`UPDATE feeds_source SET last_fetch = '2027-02-01T00:00:00.000Z' WHERE id = 'cisa-kev'`)
-	if stale, err := s.MatchChanges(ctx, got.Seq); err != nil || stale.Global == fresh.Global {
+	stale, err := s.MatchChanges(ctx, got.Seq)
+	if err != nil || stale.Global == fresh.Global {
 		t.Fatalf("the CNA list growing stale leaves Global %q (%v)", stale.Global, err)
+	}
+	// fresh again: the settings are as they were, but entries built while the list was stale read no CNA organization, so Global
+	// moves again rather than back
+	exec(`UPDATE feeds_source SET last_success = '2027-02-01T00:00:00.000Z' WHERE id = 'cve-cna-list'`)
+	back, err := s.MatchChanges(ctx, got.Seq)
+	if err != nil || back.Global == stale.Global || back.Global == fresh.Global {
+		t.Fatalf("the CNA list fresh again: Global %q, was %q then %q (%v)", back.Global, fresh.Global, stale.Global, err)
+	}
+	// a feed without a CNA list growing stale changes no entry
+	exec(`UPDATE feeds_source SET last_success = '2026-01-01T00:00:00.000Z' WHERE id = 'cisa-kev'`)
+	if other, err := s.MatchChanges(ctx, got.Seq); err != nil || other.Global != back.Global {
+		t.Fatalf("another feed's freshness moves Global %q -> %q (%v)", back.Global, other.Global, err)
 	}
 }
 
@@ -133,28 +150,36 @@ func TestMatchChangesNameTheChangedCVEs(t *testing.T) {
 func TestMatchJournalKeepsItsBound(t *testing.T) {
 	t.Parallel()
 	j := &matchJournal{seq: 1, keep: 4}
+	since := func(n uint64) MatchChange {
+		t.Helper()
+		ch, err := j.since(t.Context(), n)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return ch
+	}
 	note := func(cves ...string) { j.note(store.RowChanges{Keys: map[string][]string{"feeds_cve_range": cves}}) }
 	note("CVE-1", "CVE-2") // seq 2
 	note("CVE-2", "CVE-3") // seq 3
-	if ch := j.since(1); ch.All || !slices.Equal(ch.CVEs, []string{"CVE-1", "CVE-2", "CVE-3"}) || ch.Seq != 3 {
+	if ch := since(1); ch.All || !slices.Equal(ch.CVEs, []string{"CVE-1", "CVE-2", "CVE-3"}) || ch.Seq != 3 {
 		t.Fatalf("since 1: %+v", ch)
 	}
 	note("CVE-4", "CVE-5") // seq 4: 6 CVEs held, the oldest commit goes
-	if ch := j.since(1); !ch.All {
+	if ch := since(1); !ch.All {
 		t.Fatalf("a reader behind the oldest commit kept: %+v, want All", ch)
 	}
-	if ch := j.since(2); ch.All || !slices.Equal(ch.CVEs, []string{"CVE-2", "CVE-3", "CVE-4", "CVE-5"}) {
+	if ch := since(2); ch.All || !slices.Equal(ch.CVEs, []string{"CVE-2", "CVE-3", "CVE-4", "CVE-5"}) {
 		t.Fatalf("since 2: %+v", ch)
 	}
 	note("CVE-6", "CVE-7", "CVE-8", "CVE-9", "CVE-10") // more than keep: All
-	if ch := j.since(4); !ch.All || ch.Seq != 5 {
+	if ch := since(4); !ch.All || ch.Seq != 5 {
 		t.Fatalf("after a commit of more CVEs than kept: %+v, want All at 5", ch)
 	}
-	if ch := j.since(5); ch.All || len(ch.CVEs) != 0 {
+	if ch := since(5); ch.All || len(ch.CVEs) != 0 {
 		t.Fatalf("nothing since: %+v", ch)
 	}
 	j.note(store.RowChanges{Keys: map[string][]string{"feeds_cve_copy": {"CVE-11"}}}) // not a table entries read
-	if ch := j.since(5); ch.Seq != 5 {
+	if ch := since(5); ch.Seq != 5 {
 		t.Fatalf("a write of a table entries never read moved the journal: %+v", ch)
 	}
 }

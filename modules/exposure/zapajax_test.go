@@ -285,7 +285,7 @@ func TestZapAjax_TheMarkStaysUnlessThePagesCoverIt(t *testing.T) {
 		{"closed before", in(false, "https://a/x"), IssueGone, true, `["https://a/#/basket"]`, false},
 		{"another engine", issueIn{engine: EngineNuclei}, IssueOpen, true, `[]`, false},
 	} {
-		if got := keepAjaxMark(c.in, c.state, c.wasAjax, c.was); got != c.keep {
+		if got := keepAjaxMark(c.in.engine, c.in.detail.ZAP, c.in.detail.Evidence, c.state, c.wasAjax, c.was); got != c.keep {
 			t.Errorf("%s: keep %v", c.name, got)
 		}
 	}

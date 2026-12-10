@@ -413,7 +413,7 @@ func TestZapAjax_ThePassiveReportsCarryIt(t *testing.T) {
 			t.Fatalf("pre-AJAX report %q (written %v)", res.PassivePreReportID, pre != nil)
 		}
 		if pre != nil {
-			b, err := os.ReadFile(filepath.Join(w.o.zapDir(), res.PassivePreReportID+".json")) //nolint:gosec // the test's own state folder
+			b, err := os.ReadFile(filepath.Join(w.o.zapDir(), res.PassivePreReportID+".json"))
 			if err != nil || !bytes.Equal(b, pre) {
 				t.Fatalf("the pre-AJAX report kept: %q %v", b, err)
 			}

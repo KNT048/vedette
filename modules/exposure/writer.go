@@ -940,7 +940,7 @@ func writeIssues(ctx context.Context, tx *sql.Tx, target, runID, at string, host
 			reported[id] = true // a reuse never opens again what a scan closed or a person marked fixed (INV-47)
 			continue
 		case err == nil:
-			if keepAjaxMark(in, state, wasAjax, wasEvidence) {
+			if keepAjaxMark(in.engine, in.detail.ZAP, in.detail.Evidence, state, wasAjax, wasEvidence) {
 				z := *in.detail.ZAP
 				z.Ajax = true
 				in.detail.ZAP = &z
@@ -1023,19 +1023,20 @@ func writeIssues(ctx context.Context, tx *sql.Tx, target, runID, at string, host
 }
 
 // keepAjaxMark says an open ZAP issue found with the AJAX spider (its stored detail.zap.ajax) keeps the mark although this scan
-// reported it without: only when this scan's sample pages cover every one stored did a pass without the AJAX spider see it where it
-// was. Otherwise it may be one alert on two kinds of page, and dropping the mark would let a run without the AJAX spider close what
-// only it reaches (closed, then opened again by the next run with it). Stored evidence that cannot be read is not covered.
-func keepAjaxMark(in issueIn, state string, wasAjax bool, wasEvidence string) bool {
-	if in.engine != EngineZAP || in.detail.ZAP == nil || in.detail.ZAP.Ajax || !wasAjax || state == IssueGone {
+// reported it without (z): only when this scan's URLs for the alert (urls, a ZAP issue's IssueDetail.Evidence, as the coverage of
+// skipped paths reads them) cover every stored one (was, the JSON list) did a pass without the AJAX spider see it where it was.
+// Otherwise it may be one alert on two kinds of page, and dropping the mark would let a run without the AJAX spider close what only it
+// reaches (closed, then opened again by the next run with it). Stored URLs that cannot be read are not covered.
+func keepAjaxMark(engine IssueEngine, z *IssueZAP, urls []string, state string, wasAjax bool, was string) bool {
+	if engine != EngineZAP || z == nil || z.Ajax || !wasAjax || state == IssueGone {
 		return false
 	}
-	var was []string
-	if json.Unmarshal([]byte(wasEvidence), &was) != nil {
+	var wasURLs []string
+	if json.Unmarshal([]byte(was), &wasURLs) != nil {
 		return true
 	}
-	for _, u := range was {
-		if !slices.Contains(in.detail.Evidence, u) {
+	for _, u := range wasURLs {
+		if !slices.Contains(urls, u) {
 			return true
 		}
 	}

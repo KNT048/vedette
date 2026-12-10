@@ -67,7 +67,7 @@ const (
 
 	// zapPrePassiveReportName is the passive report a run with its passive pass and the AJAX spider writes before the browser starts:
 	// core marks as found with the AJAX spider only the passive alerts that are not in it (api.ZapActiveResult.PassivePreReportID).
-	zapPrePassiveReportName = "passive-pre.json"
+	zapPrePassiveReportName = "passive-pre.json" //nolint:gosec // a report file name, not a credential
 )
 
 // ajaxAllowed says whether the AJAX spider may run on a page under o: only when the spider posts forms, never on a gentle page.
@@ -241,7 +241,7 @@ func zapAjaxFits(meminfo []byte) (bool, zapAjaxMem) {
 
 // zapAjaxMemory reads the box's memory right before a run (a plain file read, no process).
 func (o *Ops) zapAjaxMemory() (bool, zapAjaxMem) {
-	b, err := os.ReadFile(o.path("proc/meminfo")) //nolint:gosec // a fixed system file under the host's root
+	b, err := os.ReadFile(o.path("proc/meminfo"))
 	if err != nil {
 		return false, zapAjaxMem{}
 	}

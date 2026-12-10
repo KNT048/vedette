@@ -817,7 +817,7 @@ func (g *matchKept) intern(v *findings.Vuln) {
 	for i := range v.Affected {
 		af := &v.Affected[i]
 		af.CPE, af.LineFix = in(af.CPE), in(af.LineFix)
-		af.Range = findings.VersionRange{StartIncl: in(af.Range.StartIncl), StartExcl: in(af.Range.StartExcl), EndIncl: in(af.Range.EndIncl), EndExcl: in(af.Range.EndExcl)}
+		af.Range = findings.VersionRange{StartIncl: in(af.Range.StartIncl), StartExcl: in(af.Range.StartExcl), EndIncl: in(af.Range.EndIncl), EndExcl: in(af.Range.EndExcl), VendorBranch: af.Range.VendorBranch}
 		for j := range af.Platforms {
 			af.Platforms[j] = in(af.Platforms[j])
 		}

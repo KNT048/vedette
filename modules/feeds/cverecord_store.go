@@ -242,7 +242,7 @@ func replaceRecordRanges(ctx context.Context, tx *sql.Tx, st *recordStmts, r CVE
 		return false, false, nil
 	}
 	read := func(rs []Range) []Range { // the rows a matcher reads: generic ones, and those a product's version scheme reads
-		return slices.DeleteFunc(slices.Clone(rs), func(x Range) bool { return !x.Generic() && !SchemeProduct(x) })
+		return slices.DeleteFunc(slices.Clone(rs), func(x Range) bool { return !x.Generic() && !SchemeProduct(x) && !x.OpensOnly() })
 	}
 	matched = !same(read(have), read(want))
 	if _, err := st.delRanges.ExecContext(ctx, r.CVE); err != nil {
@@ -478,7 +478,7 @@ func kevRecordRow(r Range, vendor, product string) AffectedRow {
 	}
 	if r.StartIncl != "" && r.StartIncl == r.EndIncl && r.StartExcl == "" && r.EndExcl == "" {
 		return AffectedRow{CPE: cpe(cpeEscape(r.StartIncl)), AffectedOnly: r.AffectedOnly || r.Lost(), VendorList: r.VendorList && !r.Lost(), Lost: r.Lost(),
-			VendorCNA: r.VendorCNA, LineFix: r.LineFix(), DefaultUnaffected: r.defaultUnaffected()}
+			VendorCNA: r.VendorCNA, LineFix: r.LineFix(), DefaultUnaffected: r.defaultUnaffected(), VendorBranch: r.VendorBranch}
 	}
 	start := r.StartIncl
 	if recordEvery(r) {
@@ -486,7 +486,7 @@ func kevRecordRow(r Range, vendor, product string) AffectedRow {
 	}
 	return AffectedRow{CPE: cpe("*"), StartIncl: start, StartExcl: r.StartExcl, EndIncl: r.EndIncl, EndExcl: r.EndExcl,
 		AffectedOnly: r.AffectedOnly || r.Lost(), VendorList: r.VendorList && !r.Lost(), Lost: r.Lost(), VendorCNA: r.VendorCNA, LineFix: r.LineFix(),
-		DefaultUnaffected: r.defaultUnaffected()}
+		DefaultUnaffected: r.defaultUnaffected(), VendorBranch: r.VendorBranch}
 }
 
 // ---- counts ----

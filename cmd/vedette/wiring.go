@@ -1285,21 +1285,28 @@ func (a findingsFeeds) entriesOf(ctx context.Context, cves []string) (_ []findin
 		if len(rows) == 0 && !inCatalogue {
 			continue // not in the catalogue at all: nothing says anything about it, so it is not judged
 		}
-		v := findings.Vuln{CVE: cve, NVDAnswered: true, HasTemplate: safeCheckFor(cve), Origin: recordOrigin(rows), Stamp: read.Stamp,
+		// a range the vendor states for one release line in its own notation (Range.VendorBranch) only opens: it is no part of the record's
+		// list, so it neither sets the origin of the ranges nor makes the list complete
+		base := slices.DeleteFunc(slices.Clone(rows), func(r feeds.Range) bool { return r.VendorBranch })
+		onlyBranch := len(base) == 0 && len(rows) > 0
+		if onlyBranch {
+			base = rows
+		}
+		v := findings.Vuln{CVE: cve, NVDAnswered: true, HasTemplate: safeCheckFor(cve), Origin: recordOrigin(base), Stamp: read.Stamp,
 			UnlistedUnaffected: read.Unlisted, Signalled: signalled[cve]}
-		complete := true
+		complete := !onlyBranch
 		for _, r := range rows {
 			// the list is complete when its author's every row says what is not listed (the CNA's, as an exploited-list entry reads
 			// it): another publisher's row beside it (an ADP's row of another product) neither completes nor breaks it. Such a row that
 			// does not say what it does not list only ever says "affected": the author's complete word is about its own products, so a
 			// version outside that row proves nothing
 			stated := r.StatesUnlisted() // never a lost row's, nor a third party's "every version" on one system
-			if r.Origin == v.Origin {
+			if r.Origin == v.Origin && !r.VendorBranch {
 				complete = complete && stated
 			}
 			if row, ok := r.MatchRow(); ok {
 				v.Affected = append(v.Affected, findings.Affected{CPE: row.CPE, AffectedOnly: row.AffectedOnly || r.Origin != v.Origin && !stated, VendorList: row.VendorList, Lost: row.Lost, VendorCNA: row.VendorCNA, DefaultUnaffected: row.DefaultUnaffected,
-					LineFix: row.LineFix, Platforms: row.Platforms, Range: findings.VersionRange{StartIncl: row.StartIncl, StartExcl: row.StartExcl, EndIncl: row.EndIncl, EndExcl: row.EndExcl}})
+					LineFix: row.LineFix, Platforms: row.Platforms, Range: findings.VersionRange{StartIncl: row.StartIncl, StartExcl: row.StartExcl, EndIncl: row.EndIncl, EndExcl: row.EndExcl, VendorBranch: row.VendorBranch}})
 			}
 		}
 		switch {

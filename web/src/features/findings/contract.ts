@@ -152,10 +152,20 @@ export const FindingDetail = FindingRow.extend({
   applied: z.array(AppliedEntry),
   hardening: GeneralHardening.nullable().describe('null when the confirmed pack has its own compromise signs, or mitigation is off'),
 })
+export const PlatformAnswer = z.object({
+  is: z.string().max(100).optional().describe('The system the software line runs on ("Alpine Linux 3.23")'),
+  not: z.array(z.string().max(20)).max(16).optional().describe('The systems it does not run on: the answer "Another system" (platform ids: "alpine", "linux", "windows")'),
+}).describe('What an answer says of the line\'s system: PATCH /inventory/devices/{asset_id}/software/{software_id} {platform} with it (inventory INV-60), a correction of the line, never of the device\'s OS')
+export const AnswerOutcome = z.enum(['affected', 'not_affected', 'package', 'version', 'unknown'])
 export const UncheckedAnswer = z.object({
   label: z.string().describe('The button: "Alpine Linux 3.23", "Another system", "Enter the package release"'),
-  os: z.string().optional().describe('One click: PATCH /inventory/devices/{asset_id} {os} with this value (INV-41)'),
-  ask: z.array(z.enum(['os', 'pkg_version'])).optional().describe('What the person types: os → PATCH /inventory/devices/{asset_id} {os}; pkg_version → PATCH /inventory/devices/{asset_id}/software/{software_id} {pkg_version} (the bare release or the line `apk info -e -v openssh-server` prints, "openssh-server-10.2_p1-r1"). "Another system" asks both: on a row a scan saw only the row\'s release rules it out'),
+  os: z.string().optional().describe('No longer sent: an answer never sets the device\'s OS (platform answers say the line\'s system)'),
+  platform: PlatformAnswer.optional().describe('One click: the line\'s system, PATCH /inventory/devices/{asset_id}/software/{software_id} {platform: this}'),
+  ask: z.array(z.enum(['os', 'pkg_version'])).optional().describe('What the person types: pkg_version → PATCH /inventory/devices/{asset_id}/software/{software_id} {pkg_version} (the bare release or the line `apk info -e -v openssh-server` prints, "openssh-server-10.2_p1-r1"). os is no longer sent'),
+  outcome: AnswerOutcome.optional().describe('What Vedette decides once this answer is given, computed before the click: affected (a finding opens), not_affected (the question closes, no finding), package (it then asks the package release), version (it then asks the version), unknown (the question stays). Absent on a question stored before the outcome was computed'),
+  says: z.string().optional().describe('The outcome in words, for the button\'s line'),
+  chosen: z.boolean().optional().describe('true: what the box trusts about the line\'s system names this answer (the device\'s OS its agent or SNMP states, a Junos statement, the package database): show it selected; it still takes the person\'s click'),
+  evidence: z.string().optional().describe('chosen: what the box read ("The device states JUNOS 15.1R7.9 over SNMP.")'),
 })
 export const FindingList = z.object({ items: z.array(FindingRow) })
 
@@ -403,7 +413,7 @@ export const InputQuestion = z.object({
   asked_at: iso,
   url: z.url().nullable().describe('The advisory to read'),
   command: z.string().nullable().describe('What prints the answer on the device ("apk info -e -v openssh-server"); null when none'),
-  choices: z.array(UncheckedAnswer).describe('platform, package_release: the answers, each an inventory correction; empty for the other kinds (version_needed, not_comparable: type the version on the software line; no_range_data, older_line: POST /findings/questions/{id}/answer)'),
+  choices: z.array(UncheckedAnswer).describe('platform, package_release, and not_comparable of attribute platform: the answers, each an inventory correction of the line with what it decides; empty for the other kinds (version_needed, not_comparable: type the version on the software line; no_range_data, older_line: POST /findings/questions/{id}/answer)'),
   cve_list: z.array(cve).describe('older_line, version_needed: the CVEs that wait on the answer; empty when the question is about one CVE (cve)'),
   fixes: z.array(z.string()).describe('older_line: the newest release the vendor names as fixed on each newer line, oldest line first ("7.3.2-86009 Update 5"); empty for the other kinds'),
   line: z.string().nullable().describe('older_line: the release line the device runs ("7.2.1"); null for the other kinds'),

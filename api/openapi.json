@@ -73205,6 +73205,27 @@
                   "confirm": {
                     "description": "true: keep the version although the device itself states another release (after 409 contradicts_device)",
                     "type": "boolean"
+                  },
+                  "platform": {
+                    "description": "A person's answer about the system this software line runs on (INV-60), from a platform question's choice (findings UncheckedAnswer.platform); send it alone. A correction of the line, never of the device's OS. {} clears it. It holds while the line's evidence holds (its sources, the ports a scan read it on, the system its agent's OS names) and lapses with a history row when that changes. 400 bad_platform, bad_edit (with another field, or on a line marked not installed)",
+                    "type": "object",
+                    "properties": {
+                      "is": {
+                        "description": "The system the line runs on, as the person chose it (\"Alpine Linux 3.23\")",
+                        "type": "string",
+                        "maxLength": 100
+                      },
+                      "not": {
+                        "description": "The systems it does not run on (\"Another system\"): added to the ones said before",
+                        "maxItems": 16,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "pattern": "^[a-z][a-z0-9_]{0,19}$"
+                        }
+                      }
+                    },
+                    "additionalProperties": false
                   }
                 },
                 "additionalProperties": false

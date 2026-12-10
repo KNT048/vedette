@@ -18,11 +18,14 @@ func (w *world) nodeOf(token string) string {
 // agentKey is the agent the inventory binds the device to, "" when none.
 func (w *world) agentKey(device string) string {
 	w.t.Helper()
-	var key string
-	if err := w.db.Reader().QueryRowContext(w.t.Context(), `SELECT coalesce(agent_key, '') FROM inv_asset WHERE id = ?`, device).Scan(&key); err != nil {
+	d, found, err := w.inv.AgentDevice(w.t.Context(), device)
+	if err != nil {
 		w.t.Fatal(err)
 	}
-	return key
+	if !found {
+		return ""
+	}
+	return d.Agent
 }
 
 // askedOn is the number of nodes with this id that hold an ask.

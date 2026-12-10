@@ -112,8 +112,10 @@ const (
 	// version of it was left out (statedRows partial: Range.Unread), and states no defaultStatus "unaffected" for them then;
 	// "ranges-18" marks lost only what an unkept entry speaks of (the products its CPEs name, a third party's own container; an old
 	// "n/a" placeholder is no statement), reads defaultStatus "affected" beside ranges that end at a version as those ranges plus the
-	// versions before their lowest start, and a wildcard start of its end's own line ("8.2.*") as that line.
-	recordReader = "ranges-18"
+	// versions before their lowest start, and a wildcard start of its end's own line ("8.2.*") as that line; "ranges-19" reads an
+	// entry whose platforms name some releases or editions of an operating system ("Windows Server 2019", "Linux(R580)") as limited
+	// to the system's family, not complete for it (recordSystems), and "unknown" and more processors as no limit (archWords).
+	recordReader = "ranges-19"
 	// recordRereadMark marks a cursor whose whole-list read replaces every stored record, a newer one too (recordsBulk).
 	recordRereadMark = "-reread"
 )

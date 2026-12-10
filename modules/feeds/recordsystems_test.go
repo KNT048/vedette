@@ -67,10 +67,10 @@ func TestRecordSystems_EntryLimitedToSystems(t *testing.T) {
 	}
 
 	// a platform that is neither a processor nor a system (a model) still leaves the entry unread, and a scheme's product keeps its rule
-	if s, ok := recordSystems([]string{"Windows", "GW-400"}); ok || s != nil {
+	if s, _, ok := recordSystems([]string{"Windows", "GW-400"}); ok || s != nil {
 		t.Errorf("a model beside a system: %v %v", s, ok)
 	}
-	if s, ok := recordSystems([]string{"x64", "ARM64-based Systems"}); !ok || s != nil {
+	if s, _, ok := recordSystems([]string{"x64", "ARM64-based Systems"}); !ok || s != nil {
 		t.Errorf("processors only: %v %v", s, ok)
 	}
 	never := func(string, string, bool) bool { return false }

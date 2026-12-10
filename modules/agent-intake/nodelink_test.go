@@ -156,7 +156,7 @@ func TestAgentThatStillCallsIsNotReplaced(t *testing.T) {
 	w.clock.Advance(5 * time.Minute)
 	otherID, other := w.token("other", 7)
 	w.report(w.enroll(other, "srv-1", peerA), peerA, macA) // the same address and card, while the machine's agent runs
-	w.refresh(liveKey)                                      // the machine's own agent calls after the newer record enrolled
+	w.refresh(liveKey)                                     // the machine's own agent calls after the newer record enrolled
 
 	nodes := w.nodeList()
 	liveNode := nodeByID(t, nodes, w.nodeOf(liveID))

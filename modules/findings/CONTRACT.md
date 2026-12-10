@@ -79,7 +79,16 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
 - **M-1 Identity.** One `fnd_finding` row per (device, CVE, software line) that was affected at some time, unique on
   `(asset_id, cve, ifnull(software_id, ''))`. `software_id` is NULL only for a finding on no line (a safe check's hit, an OS a
   device states without a line); it takes the line it is later found on. A CVE on two lines of one device is two findings. A pair
-  checked and not affected has no row; a pair Vedette cannot decide is a `fnd_question`, never a finding.
+  checked and not affected has no row; a pair Vedette cannot decide is a `fnd_question`, never a finding. The binaries of one source
+  package at one package release that the device's distribution built and the catalogue does not name are one software
+  (`sourceparts.go`: the binary named as the source, else the first by name, stands for the others; the distribution's data lists a
+  fix under the source, so one flaw is one finding, not one per binary: ppp, ppp-chat and ppp-openrc). Its parts are never matched;
+  a finding on a part goes to that line, folded with its own, before the device's findings are read (`foldSourceParts`), so no exit
+  or gate ever reads it on the part; and when the binary that holds a finding is updated alone, the binary that still has the flaw
+  takes it (`applyMatch`, `sourceLines`) rather than one closing and another opening. A vendor's or another party's package (read as
+  its upstream product), a row whose product was chosen (`AIProduct`), a catalogue product's row, a kernel's parts and the Red Hat
+  family (fixes by binary package) are never grouped. Known limit: when the binary that stands for the others is uninstalled alone,
+  its finding closes as `software_removed` and the next binary's opens. `TestSourceParts_*`.
 - **M-2 Three facts, one writer each.** Detection (`detected` … `evidence`) is written by the match pass and safe checks; handling
   (`state` … `to_version`) only through `Transition`; urgency (`urgency`, `urgency_at`) only by the urgency pass. `evidence` and
   event `detail` are for display; no logic reads them, except the closing gate's two stored-only marks in `evidence` (`held`, `recheck`,

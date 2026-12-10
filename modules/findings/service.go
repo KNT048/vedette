@@ -652,6 +652,11 @@ func (s *Service) upsertPart(ctx context.Context, a Asset, vulns []Vuln, judged 
 		if err := s.followLines(ctx, tx, a); err != nil {
 			return err
 		}
+		// findings on a source part go to the line that stands for it, folded with its own, before the device's findings are read
+		// (sourceparts.go): every step that follows reads one finding per flaw of the source package
+		if err := s.foldSourceParts(ctx, tx, a); err != nil {
+			return err
+		}
 		existing, err := findingsOf(ctx, tx, a.ID)
 		if err != nil {
 			return err

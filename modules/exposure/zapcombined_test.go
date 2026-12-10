@@ -144,7 +144,7 @@ func TestWebCombined_PassiveStandsWhenTheActivePartEnds(t *testing.T) {
 	}
 }
 
-// Only a page the active pass would take anyway gets one run: a scheduled scan runs the baseline alone.
+// Only a page the active pass would take anyway gets one run: an automatic scan without the active web scan runs the baseline alone.
 func TestWebCombined_OnlyWhenTheActiveScanRuns(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
@@ -152,11 +152,9 @@ func TestWebCombined_OnlyWhenTheActiveScanRuns(t *testing.T) {
 	id := e.committedIP(ipA).ID
 	e.acceptTerms(id, true)
 	e.advance(ScanEvery)
-	if _, err := e.svc.Scan(e.ctx(), SystemUser, id); err != nil {
-		t.Fatal(err)
-	}
+	e.scanAutoNow(id) // no automatic checks: no active web scan
 	if len(w.pages) != 0 || len(w.asked) != 3 || len(w.calls) != 0 {
-		t.Fatalf("scheduled: %d one-run calls, %d baseline, %d active", len(w.pages), len(w.asked), len(w.calls))
+		t.Fatalf("automatic: %d one-run calls, %d baseline, %d active", len(w.pages), len(w.asked), len(w.calls))
 	}
 }
 

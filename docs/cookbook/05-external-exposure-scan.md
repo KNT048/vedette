@@ -30,21 +30,23 @@
 
    ① Ownership ② the proof this target needs ③ the TXT record to add ④ Check
 
-4. **Scan it.** Once the target is verified, press **Deep scan now**. Every scan is a deep scan (every TCP port, service versions, safe checks, web scanning and OpenVAS when it is on), and a scan you start also runs the risky checks. The first time, Vedette shows the sentence you confirm (that your company owns the target and that you may scan it) and keeps who confirmed it and when; press **Confirm and scan**. Later deep scans ask once more before they start, because a deep scan can load the router or firewall in front of the target: press **Start deep scan**.
+4. **Scan it.** Once the target is verified, press **Deep scan now**. A drawer opens with what the scan will do: its scope, a warning that a deep scan can load the router or firewall in front of the target, and the checks it runs, set as the last scan of this target used them (denial of service off and every other group on until someone changes them). The first time, it also shows the sentence you confirm (that your company owns the target and that you may scan it) and keeps who confirmed it and when; press **Confirm and scan**. Later, press **Start scan**. While the scan runs, **Stop** sits beside the button.
 
    ![A target page](images/05-target.webp)
 
-   ① Deep scan now ② the last scan and its state ③ the ⋯ menu: Deep scan settings, Stop scanning this target, Delete ④ the tabs: Issues, Services, Names (for a domain), Scans, Ownership ⑤ the schedule, on the Scans tab
+   ① Deep scan now ② the last scan and its state ③ the automatic scans of the target, with the way to set them up ④ the tabs: Issues, Services, Names (for a domain), Scans, Ownership
 
-   The box also scans each target by itself on a schedule: On the **Scans** tab, **Schedule → Change** sets how often and when. Scheduled scans never run the risky checks. **Stop scanning this target** (in the ⋯ menu) turns both off for a target without removing it.
+5. **Choose how hard it may hit** (optional, administrators): in the same drawer, turn off a group of checks for a production router, a fragile device or a site with a delete link. **Speed and exclusions** opens the settings every scan of the target uses, automatic ones too: slow it down with **Gentle**, list ports or web paths no scan engine may touch, and tick **Email the report after each scan** to have each scan's report mailed to the email channel's recipients (the email channel must be on, [recipe 04](04-alerts-email-telegram-zalo.md)). **Start scan** saves what you changed, then starts the scan; the next scan opens with the same choices.
 
-5. **Choose how hard it may hit** (optional): **Deep scan settings** in the ⋯ menu of the target. Turn off a group of checks for a production router, a fragile device or a site with a delete link, slow it down with **Gentle**, and list ports or web paths no scan engine may touch. Tick **Email the report after each scan** to have each scan's report mailed to the email channel's recipients (the email channel must be on, [recipe 04](04-alerts-email-telegram-zalo.md)). Press **Save settings**.
+   ![The Scan drawer](images/05-deep-settings.webp)
 
-   ![The Deep scan settings dialog](images/05-deep-settings.webp)
+   ① a group of checks: denial of service is off unless you turn it on ② Speed and exclusions ③ ports to skip ④ Email the report after each scan ⑤ Start scan
 
-   ① a group of checks: denial of service is off unless you turn it on ② Speed ③ ports to skip ④ Email the report after each scan ⑤ Save settings
+   **Automatic scans** (optional, administrators): the box scans a target by itself only once you set it up. On the **Scans** tab, **Set up automatic scans** asks for the checks first (only safe checks and OpenVAS by default) and then when (weekly on Monday at 02:30, inside the scan window of **Scans → Scan policy**, by default), and **Turn on automatic scans** saves them. Risky checks run in automatic scans only when you turn each group on under **Risky checks (run while nobody is watching)**; denial of service, password guessing and exploit checks that may change data also need you to tick the sentence about what they can do, and two-step sign-in on your account. The card on the **Scans** tab then shows whether the next automatic scan will run (**On**), why it will not (**On hold**), that the newest one failed (**Failed**, with its run), or **Off**; **Edit** changes, turns off or removes them.
 
-6. **Testing terms:** adding a target accepts its testing terms by default, shown on tab **Ownership → Testing terms (deep scan)**. Every scan of it is a deep scan, and a scan you start also runs the risky checks (denial of service when you turned it on, password guessing, default passwords, exploit checks that may change data), which can slow or crash a service or lock an account. To withdraw the terms, an administrator presses **Withdraw**, which removes the target. Add a target only if you can accept that.
+   To stop every scan of a target without removing it, an administrator presses **Turn off scanning** in the **Danger zone** at the end of the **Ownership** tab; **Remove target** is there too.
+
+6. **Testing terms:** adding a target accepts its testing terms by default, shown on tab **Ownership → Testing terms (deep scan)**. Every scan of it is a deep scan, and a scan runs the risky checks turned on for it (denial of service, password guessing, default passwords, exploit checks that may change data), which can slow or crash a service or lock an account. To withdraw the terms, an administrator presses **Withdraw**, which removes the target. Add a target only if you can accept that.
 
    ![The testing terms of a target](images/05-testing-terms.webp)
 
@@ -52,7 +54,7 @@
 
 ## Check that it worked
 
-- **Scans** lists each run with who started it, its depth, its state and its result. A run that could not test everything ends **Partly done** and says why (for example a firewall that blocked the box's public IP: allow it in the site's WAF or firewall during scans).
+- **Scans** shows the automatic scans card, then lists each run with who or what started it (a person, or **Automatic**), its depth, its state and its result. A run that could not test everything ends **Partly done** and says why (for example a firewall that blocked the box's public IP: allow it in the site's WAF or firewall during scans).
 - **Open the run** shows its steps and, at the head of the page, the scan's **Report**: what is newly open or closed since the previous scan and the new issues.
 - **Services** lists the open ports and versions; **Issues** lists what is exposed, with its severity and **Close…**.
 - An issue whose CVE is exploited in the wild also shows on **Home** (the **Public addresses** tile, and the headline when it is the most urgent work) and in **Findings → Open**, where the target is a group of its own with an **External** badge. Its row opens the issue on the target page, where you handle it.

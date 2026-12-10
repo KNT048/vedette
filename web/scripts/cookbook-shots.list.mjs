@@ -380,12 +380,11 @@ export const SHOTS = [
   {
     name: '05-target', height: 1000,
     async run({ page, mark, shoot }) {
-      await page.goto('/exposure/xt-14?tab=scans')
+      await page.goto('/exposure/xt-14')
       await mark(main(page).getByRole('button', { name: 'Deep scan now' }), 1)
       await mark(main(page).getByText(/^Last scan /).locator('..'), 2)
-      await mark(main(page).getByRole('button', { name: 'More actions' }), 3)
+      await mark(main(page).getByTestId('auto-line'), 3)
       await mark(page.getByRole('tab', { name: /^Issues/ }).locator('..'), 4)
-      await mark(main(page).getByRole('button', { name: /^Change the schedule of/ }), 5)
       await shoot()
     },
   },
@@ -404,14 +403,14 @@ export const SHOTS = [
     name: '05-deep-settings', height: 1500,
     async run({ page, mark, shoot }) {
       await page.goto('/exposure/xt-14')
-      await main(page).getByRole('button', { name: 'More actions' }).click()
-      await page.getByRole('menuitem', { name: 'Deep scan settings' }).click()
+      await main(page).getByRole('button', { name: 'Deep scan now' }).click()
       const d = dialog(page)
+      await d.getByRole('button', { name: 'Speed and exclusions' }).click()
       await mark(d.getByText('Denial-of-service checks', { exact: true }).locator('xpath=ancestor::*[contains(., "Off unless you turn it on")][1]'), 1)
-      await mark(d.getByRole('button', { name: 'Gentle' }).locator('..'), 2)
+      await mark(d.getByRole('button', { name: 'Speed and exclusions' }), 2)
       await mark(d.getByText('Ports to skip', { exact: true }).locator('xpath=ancestor::*[.//input][1]'), 3)
       await mark(d.getByText('Email the report after each scan', { exact: true }).locator('..'), 4)
-      await mark(d.getByRole('button', { name: 'Save settings' }), 5)
+      await mark(d.getByRole('button', { name: 'Start scan' }), 5)
       await shoot({ area: d, fixed: true })
     },
   },

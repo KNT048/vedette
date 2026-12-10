@@ -40,6 +40,7 @@ func TestTermsTextIsPinnedToItsVersion(t *testing.T) {
 		// From 2026-11-26 the disruptive checks are a paragraph of the templates, not a third text: the hash is of the two templates.
 		"2026-11-26": "50b07fc3842602a5798e34da7c15cd092b34e74b3712ccdba3ba677616ddd50f",
 		"2026-12-01": "3267e02db4c4c7b71a0a8ba2b038ba26fa04c74f56333c26ca7cc57a7d3aa3e5",
+		"2026-12-11": "a48d86aab07d2ae2daf74fc25d2d19b8543bb596e0804b7cf12109fcce3a6f9a",
 	}
 	sum := sha256.Sum256([]byte(termsTemplate + "\x00" + termsTemplateDomain))
 	if got := pinned[TermsVersion]; got != hex.EncodeToString(sum[:]) {

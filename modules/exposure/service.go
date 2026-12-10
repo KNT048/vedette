@@ -525,9 +525,6 @@ func (s *Service) addIP(ctx context.Context, user, raw string) (TargetView, erro
 		if err := insertTarget(ctx, tx, Target{ID: id, Kind: KindIP, Typed: true, Value: value, Token: token, CreatedAt: s.clock()}); err != nil {
 			return err
 		}
-		if err := s.ensureSchedule(ctx, tx, id); err != nil {
-			return err
-		}
 		return s.audit(ctx, tx, user, "exposure.target_add", value, "public IP, typed in; not scanned until proved")
 	})
 	if err != nil {
@@ -557,9 +554,6 @@ func (s *Service) addDomain(ctx context.Context, user, raw string, scope ScopeMo
 		}
 		id = store.NewID("xt")
 		if err := insertTarget(ctx, tx, Target{ID: id, Kind: KindDomain, Value: value, Token: token, ScopeMode: scope, CreatedAt: s.clock()}); err != nil {
-			return err
-		}
-		if err := s.ensureSchedule(ctx, tx, id); err != nil {
 			return err
 		}
 		if _, err := settleTree(ctx, tx, ""); err != nil { // under its nearest parent; the targets under it move under it

@@ -303,8 +303,7 @@ tabs: [tabs](https://m3.material.io/components/tabs/guidelines)). At most 6 tabs
   without a body, or a plain "Something went wrong" for a program error (all from `errorText`, `web/src/lib/errorText.ts`, the
   one way any failure becomes words). It closes on success, saying in a toast what the server answered; when the result needs
   reading where it was chosen (part of it done, nothing changed and why) the dialog stays open on it (`DialogFooter result=`)
-  with Done. A one-click action on a field (no dialog) reports its result in a status line under that field: always mounted,
-  `role="status"`, its text swapped, and focus moves to it when the button that ran the action is gone. Guard: `web/src/test/dialogErrorGuard.test.ts`.
+  with Done. Guard: `web/src/test/dialogErrorGuard.test.ts`.
 - **Action result**: every action ends with what came of it, written from the server's answer: the result, "nothing changed,
   because …", or "Not saved: …". Never a sentence written before the answer that promises a later check ("Vedette checks it
   again", "updates in a moment"). A switch that saves at once announces the change (`saved`) only once a read shows the new state;

@@ -12,7 +12,7 @@ are gates.
 |---|---|
 | `/exposure/tree`, `/exposure/tree/{id}`, `/exposure/tree/{id}/hosts`, `…/addresses`, `…/services`, `…/issues`, `…/scans`, `/exposure/greenbone` | viewer |
 | `POST /exposure/tree/{id}/verify`, `…/scan`, `POST /exposure/issues/handle`, `…/reopen` | operator |
-| `POST /exposure/tree`, `PATCH`/`DELETE /exposure/tree/{id}`, `PUT /exposure/tree/{id}/deep-settings`, `POST /exposure/box-ip/verify`, `PUT /exposure/box-ip/settings`, `DELETE /exposure/box-ip/ignored/{ip}`, `PUT /exposure/greenbone` | admin |
+| `POST /exposure/tree`, `PATCH`/`DELETE /exposure/tree/{id}`, `PUT /exposure/tree/{id}/deep-settings`, `PUT`/`DELETE /exposure/tree/{id}/auto-scan`, `POST /exposure/box-ip/verify`, `PUT /exposure/box-ip/settings`, `DELETE /exposure/box-ip/ignored/{ip}`, `PUT /exposure/greenbone` | admin |
 
 Shapes: `web/src/features/exposure/contract.ts`.
 
@@ -22,7 +22,7 @@ IDs are stable (code comments cite them); a retired ID is not reused.
 
 **What may be scanned**
 - **INV-1** Ownership is checked in one place, once per scan: the gate when a scan is queued and again when its run starts (Scan now
-  and a scheduled scan alike; the scan module asks it through `CheckScannable` and `ScannableIP`). It reads what is stored and looks
+  and an automatic scan alike: a due time is queued only after `scheduledBlock`, which reads the gate's own refusal; the scan module asks it through `CheckScannable` and `ScannableIP`). It reads what is stored and looks
   nothing up: the target is switched on, its ownership proof passed within the last 90 days (INV-4) and was not withdrawn, and the
   commitment of the current version is recorded (INV-7). Nothing else asks again: no step of a scan, no executor (the scan worker,
   vedette-host's ZAP and OpenVAS), no live look at a TXT record, a proof file, the box's egress or an address's name. The proof is
@@ -64,17 +64,21 @@ IDs are stable (code comments cite them); a retired ID is not reused.
 **Consent**
 - **INV-7** The commitment is recorded by the first Scan now of an admin with two-step sign-in, with exactly the sentence shown and
   its version (`exp_consent`, kind `commitment`, plus an audit row in the same transaction). An older version counts as none.
+  Setting up automatic scans never records it (its sentence is about a scan a person chooses): automatic scans set up before it
+  wait, and their status says so ("Waits for an administrator's first Deep scan now.").
 - **INV-17** Without a commitment: an operator gets `commitment_required`; an admin without two-step is asked to set it up first;
   nothing is written either way.
 - **INV-26** The testing terms are accepted by default: adding a target is the confirmation that it is the company's and that the
   person is authorized to test it in depth, so every scan of a proven target is a deep scan and a scan a person starts runs the
   disruptive checks too (`Target.mode`, always full with every group). There is no acceptance step, no stored acceptance that changes
-  a scan, and no refusal for carrier-grade NAT; withdrawing the terms is deleting the target. The text (`TermsVersion` 2026-12-01,
+  a scan, and no refusal for carrier-grade NAT; withdrawing the terms is deleting the target. The text (`TermsVersion` 2026-12-11,
   pinned by `TestTermsTextIsPinnedToItsVersion`) is shown with the target (`TermsNotice`); an acceptance an earlier release stored
-  stays as history and changes nothing. A scan the box runs by itself (the schedule) never runs the disruptive checks (`boxMode`), and
-  the target's deep-scan settings narrow what is left (INV-46); `runMode` is those two steps, and `ModeNow` is `runMode` of the
-  stored target. The disruptive checks have no address restriction: on a domain's run every public address of its names gets the
-  run's mode (`deepGate`), an address that is also an IP target of this box taking that target's settings too. A shared address
+  stays as history and changes nothing. What a run may send is decided by the settings of its set (INV-52) and by nothing else:
+  `runMode` narrows what the terms allow by them, and `ModeNow` is `runMode` of the stored target for the run's set (no step asks
+  who started the run). The disruptive checks have no address restriction: on a domain's run every public address of its names
+  gets the run's mode (`deepGate`), an address that is also an IP target of this box taking that target's settings of the same set
+  too (`settingsAs`). TermsVersion 2026-12-11 says the box scans a target by itself only when an administrator set up its automatic
+  scans, with the checks chosen there, and that a target added before keeps the weekly schedule it was given. A shared address
   (carrier-grade NAT gateway, a typed IP) is a warning on the page (`sharedAddress`, `typedWarning`) and changes no scan
   (`TestContract_Terms_AcceptedByDefault`, `TestContract_INV28_DeepGate_KeepsTheRunsModeForAnyPublicAddress`,
   `TestContract_INV28_Deep_EveryAddressOnce`).
@@ -238,16 +242,19 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   `TestDeepScanReadsOnlyTheTargetsOwnOpenPorts`, `TestDeepScanFallsBackToOneRunOnAnOlderWorker`), the templates,
   ZAP passive, ZAP active, the comparison and the save, OpenVAS, and last nmap's disruptive scripts (`nmap_disruptive`: the dos,
   brute and the login and crash checks, `external_disruptive`) on the open ports the scan found, only when the run allows the
-  disruptive checks (a person's scan, the target's settings leave a disruptive group on, `runMode`), on every deep-scanned address of a
+  disruptive checks (the settings of the run's set leave a disruptive group on, `runMode`; an automatic scan only with its
+  confirmation, INV-52), on every deep-scanned address of a
   domain too, then the liveness check; skipped with why otherwise. What they confirm is an
   issue of the surface engine in its own key space (`nse-disruptive:`), closed only by a later run of these scripts that finished on
   the address, never by the first nmap run. `TestScanPlan_TheDisruptiveScriptsRunLast`,
   `TestDisruptive_TheScriptsRunLastOnTheOpenPorts`, `TestDisruptive_SkippedWhenTheRunMayNotRunThem`, `cmd/vedette`
   `TestExposureDisruptiveScriptsRunOnTheOpenPorts`, sensor-active `TestScanDisruptiveRunsOnTheOpenPortsOnly`.
-- **INV-46** Each target has deep-scan settings (`exp_deep_setting`, one row per target, removed with it; no row is the defaults):
+- **INV-46** Each target has deep-scan settings (`exp_deep_setting`, one row per target, removed with it; no row is the defaults),
+  the settings of a scan a person starts; its speed and the ports and web paths to skip apply to every scan of the target, its
+  automatic scans too (their groups are INV-52's):
   the groups `dos` (off by default), `logins`, `web_active`, `data_change` and `openvas`, a speed (`normal`, `gentle`), the ports to
   skip and the URL path prefixes to skip (two separate lists; one is never turned into the other). They only narrow: `narrow` is the
-  last step of `runMode`, after the scheduled-scan rule, so every `ModeNow` re-read takes them, and
+  last step of `runMode`, so every `ModeNow` re-read takes them, and
   it only clears bits (`ScanMode.DoS`, `Logins`, `Change`, `WebActive`, `OpenVAS`; `Disruptive` is `DoS || Logins || Change`). The
   adapters AND the re-read with the run's mode bit by bit (`ScanMode.And`), so a group turned off during a run is left out from its next step and a group turned on never reaches it; the ports and web
   paths to skip and the speed are read once at the check step and apply from the next scan. Nothing is stopped. A domain's address that is also an IP target of the box takes both targets' settings
@@ -266,8 +273,8 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   template's `redirects: true` / `host-redirects: true` for its http client, so no redirect reaches a skipped path that way; the one
   exception in nuclei 3.11.1 is an `unsafe: true` raw request with `redirects: true` (its raw client follows them), which the pack
   builder lists as unknown, so such a template is left out too (none in pack 2026.11.5). A server can still answer a request outside
-  the prefixes with a page that names a skipped path: nuclei does not follow it; nmap's full sweep runs the script groups the target's settings allow
-  (`ScanTarget.Groups`; scheduled scans too) and its disruptive scripts those of the groups the run allows, narrowed again right
+  the prefixes with a page that names a skipped path: nuclei does not follow it; nmap's full sweep runs the script groups the settings of the run's set allow
+  (`ScanTarget.Groups`: an automatic scan's own, never the deep-scan settings') and its disruptive scripts those of the groups the run allows, narrowed again right
   before the job (`cmd/vedette` `ownGate.GroupsNow`; sensor-active INV-19a), and the ports to skip go to nmap as `--exclude-ports`
   or are left out of its port lists; ZAP's active pass is skipped with `web_active` off, its disruptive rules run with `dos` or
   `data_change` and the host leaves out the class that is off (`no_dos`, `no_change`), the web paths to skip are excluded by the
@@ -280,27 +287,57 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   gates both: with one of them off the run says both are narrowed for OpenVAS); the gentle speed runs its task with `max_checks` 2 and
   `max_hosts` 1, and its port list leaves out the ports to skip. A skipped port is not observed (INV-45): it is dropped
   from what the runner and the sweep report, gets no engine, liveness check or re-check, and its stored row keeps its state and
-  issues (`dropSkipped`, `observation`). The check step names the settings a run used and `exp_scan.summary` (`settings`) keeps
-  them; every group or step the settings removed says "Turned off in this target's settings." A value the box cannot read narrows: a
+  issues (`dropSkipped`, `observation`). The check step names the settings a run used (an automatic run says "This target's automatic scan settings") and
+  `exp_scan.summary` (`settings`) keeps them, with the set (`manual`, `automatic`) and the groups the run allowed; every group or step the settings removed says "Turned off in this target's settings." A value the box cannot read narrows: a
   toggle counts as off, the speed as gentle, and an exclusion list it cannot parse makes the scan refuse at its check step
   (`settings_unreadable`), so nothing is sent without the person's exclusions. `PUT /exposure/tree/{id}/deep-settings` is an
   administrator's, needs two-step sign-in to turn `dos` on (the one change that adds risk), refuses ports outside 1-65535, more than
   64 ports, a path that does not start with "/" or holds anything but the characters of a URL path, and more than 20 paths, and is
   audited (`exposure.deep_settings`, before and after). `TestDeepSettings_*`, the `settings/` rows of `TestObservationMatrix`,
   `cmd/vedette` `TestExposureGroups_*`.
+- **INV-52** A run uses one set of settings, chosen per run when it is queued and never by who started it: a run its schedule
+  queued (a due time, or Run once now of the schedule, whoever pressed) uses the target's automatic checks (`exp_schedule_setting`,
+  one row per target, removed with it), any other run its deep-scan settings (INV-46). `createScanRun` keeps it with the run
+  (`exp_scan.auto`: 1 automatic, 0 manual; anything else is read as automatic), since the schedule can go before the run starts
+  (`core_run.schedule_id` is then cleared); `runScan` reads it (`scanExec.set`, `ScanTarget.Set`), and `runMode`/`ModeNow` take it;
+  no step asks for the actor. The
+  automatic set is the groups of that row (`dos`, `logins`, `web_active`, `data_change`, `openvas`) with the target's speed,
+  exclusions and settings problem; no row, or a value that cannot be read, is every group off, OpenVAS too. `dos`, `logins` and
+  `data_change` run in an automatic scan only when the row holds a confirmation of the current `RiskAckVersion` (2026-12-11:
+  version, the sentence as shown, who, when; all four or none), checked when the run starts and at every `ModeNow`
+  (`autoEffective`); without it they are dropped, the check step and the disruptive step say "Risky checks were not confirmed for
+  automatic scans, so they did not run.", and they are not listed as turned off. A domain's automatic run that reaches an address
+  that is also an IP target takes that target's automatic checks when it has a row, else its deep-scan settings without `dos`,
+  `logins` and `data_change` (`settingsAs`). `PUT /exposure/tree/{id}/auto-scan` (admin) saves the schedule (`schedule.SaveTx`; a
+  rule it refuses is 400 with its field) and the row in one write with an `exposure.auto_scan` audit row (before and after, and the
+  sentence with the two-step method when confirmed); turning `dos`, `logins` or `data_change` on, or keeping one on without a
+  current confirmation, needs `risk_ack_version` = `RiskAckVersion` (else 400 `risk_ack_required`) and two-step sign-in (else 403
+  `twofa_required`), unless the save turns the automatic scans off (a group newly on is then stored without a confirmation, and
+  turning them on again asks for it); with all three off the confirmation is cleared. `DELETE` removes the schedule and the row and
+  stops the automatic runs still queued for the target (audited, with how many; the runs that ended stay).
+  The node carries `risk_ack_notice` (the sentence with the target in it; a domain's adds its provider's testing policy). The
+  migration's rows keep what scheduled scans did before (no risky group, OpenVAS as the deep-scan settings said), so an existing
+  target's automatic scan never sends more than before (nmap's full sweep sends fewer scripts: none of the login and data-changing
+  groups). `TestAutoScan_RunModeBySet`, `TestAutoScan_RiskyChecksRunOnlyWithACurrentConfirmation`,
+  `TestAutoScan_WithoutChecksAnAutomaticScanRunsTheSafeChecksOnly`, `TestAutoScan_AnUpgradedTargetSendsNoMoreThanBefore`,
+  `TestAutoScan_AnotherTargetsAddressTakesItsSetOfTheSameKind`, `TestContract_AutoScan_RiskyChecksNeedTheConfirmation`,
+  `TestHandlers_AutoScan`, `TestMigrations_ScheduleSettingsKeepWhatScheduledScansDid`,
+  `TestAutoScan_AQueuedAutomaticRunNeverTakesThePersonsChecks`, `TestAutoScan_AnIPTheBoxStillUsesKeepsItsRiskyChecks`.
 - **INV-47** A domain's deep scan reuses the address-level layer of a fresh deep scan of the same address (`reuse.go`), so a name
   that points at an address scanned a moment ago as its own target (203.0.113.5 as an IP target, then example.com on it) does not
   send the same port sweep, nmap -sV and scripts, OpenVAS and disruptive scripts again. Per address, after `deepGate` passed: the
   source is the newest finished run of the IP target whose value is the address, and it is reused only when it is a deep run that
-  ended done (never a partly done, failed or stopped one), started within 24 hours (`ReuseWindow`) and not after now, the IP target's
-  deep-scan settings were last changed before it started, its port and service steps ran, its recorded settings allowed at
-  least what the step allows now (`scopeCovers`: no group turned off that the step has on, the normal speed unless the step is
-  gentle, every port and web path it skipped skipped by the step too), and its OpenVAS and disruptive steps ran when the step would
+  ended done (never a partly done, failed or stopped one), started within 24 hours (`ReuseWindow`) and not after now, it recorded
+  its set and the groups it allowed (`exp_scan.summary.settings.set` and `.groups`: a run stored before the sets is never a source),
+  the IP target's settings of that set were last changed before it started (`settingsChangedAt`: the deep-scan settings, and for an
+  automatic source its automatic checks too), its port and service steps ran, its recorded settings allowed at
+  least what the step allows now (`scopeCovers`: no group turned off that the step has on, no group the step has on that the source
+  did not allow, the normal speed unless the step is gentle, every port and web path it skipped skipped by the step too), and its OpenVAS and disruptive steps ran when the step would
   run them now on an address with open ports. Every open port this run itself found at the address was seen by the source (else the
   address changed since). A reuse never reports what the domain's own terms and settings would not have found (`reuseNarrower`):
   when it would take a script finding and the source's full sweep ran the scripts of a group the step's settings turn off, or an
-  OpenVAS or disruptive-script finding and the source's run could have had a disruptive group the step does not have (its OpenVAS
-  config and disruptive scripts follow those groups; a run a person started), or a script finding when the
+  OpenVAS or disruptive-script finding and the source's run allowed a disruptive group the step does not have (its full sweep,
+  OpenVAS config and disruptive scripts follow the groups it recorded, whichever set it ran with), or a script finding when the
   step skips a port and the source skipped none (the full sweep leaves out the scripts that follow ports another service names once
   a port is skipped), the address is scanned; so is it when the step skips every open port the source saw and a finding would be
   taken (the step would send nothing there).
@@ -345,14 +382,15 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   skips its web steps with "the ZAP image (about 1.2 GB) is still downloading to this box; it will run in the next scan." and that
   cause, and ends partly done (INV-29a). `TestEngineImage_AStepWhoseImageIsDownloadingIsSkippedAndTheRunSaysSo`, `TestEngineImage_TheModuleOnFetchesTheImages`.
 - **INV-24a** ZAP's **active** scan (`ActiveWebScanner`, host `zap.active`) runs after the passive baseline, only on the pages that
-  baseline read in this run, and only in a scan a person started (Scan now, Run once now) of a proven target, with the mode and settings read
-  again right before each page (`ModeNow`). A scheduled scan keeps the passive baseline only and says so in one line
-  ("Active web checks run when a person presses Scan now; scheduled scans read the pages without attacking them.") on the scan and
-  as the note of its run step "Active web scan (ZAP)", skipped. The disruptive rules of the host's rule split (denial of service, data-changing checks, SQL injection's boolean
+  baseline read in this run, of a proven target, when the settings of the run's set leave `web_active` on (a person's scan its
+  deep-scan settings; an automatic scan its automatic checks, off unless an administrator turned it on there, INV-52), with the mode
+  and settings read again right before each page (`ModeNow`). A run whose settings turn it off keeps the passive baseline only and
+  says so in one line ("Active web scan (ZAP): Turned off in this target's settings.") on the scan and as the note of its run step
+  "Active web scan (ZAP)", skipped. The disruptive rules of the host's rule split (denial of service, data-changing checks, SQL injection's boolean
   and UNION payloads, the hosting provider's metadata service, remote file inclusion's third-party URLs) and form posting run on
-  every page of the scan when the run's mode allows the disruptive checks (`runMode`: a person's scan, a disruptive group left on in
-  the target's settings), the pages of a domain on hosting or a CDN included. The host keeps its own bounds (below) and asks for no
-  grant: a person's press is the decision. When the host runs a page without them (`WebScan.DisruptiveRefused`), the page
+  every page of the scan when the run's mode allows the disruptive checks (`runMode`: a disruptive group left on in the settings of the
+  run's set; in an automatic scan only with its confirmation, INV-52), the pages of a domain on hosting or a CDN included. The host
+  keeps its own bounds (below) and asks for no grant: the settings of the run are the decision. When the host runs a page without them (`WebScan.DisruptiveRefused`), the page
   counts as a page of a pass without them (its alerts are not disruptive and close no issue of a disruptive rule) and the scan's
   line and the step's note say why in the host's words. ZAP's context includes the page's origin (anchored to scheme,
   host and port; ZAP adds its own unescaped "<url>.*", which a look-alike name matches); the boundary is the host's network fence
@@ -364,7 +402,7 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   issues of the `zap` engine apart from the exploited CVEs (except the active rules that test one named CVE, `zapActiveCVEs` in `zaprules.go`, the
   one table: an alert of 10048, 20017, 20018, 40045, 40048 or 20015 carries its CVE, so the exploited check and the alert see it, but only at medium, high or confirmed confidence: a low-confidence alert stays an issue without the CVE; `TestZapActive_ACVERuleCarriesItsCVEAndAlerts`), one per alert and site (an alert both passes report is one issue), with
   ZAP's risk, confidence and pass in `detail.zap`; an active alert goes "gone" only when the active scan finished on its page again
-  (a page cut short does not close one), never because a scheduled scan read the page; an alert of a rule the host runs only
+  (a page cut short does not close one), never because a scan without the active pass read the page; an alert of a rule the host runs only
   with the disruptive rules (`ZapActiveResult.disruptive_rules`), found by a pass that ran them, carries `detail.zap.disruptive`
   and goes "gone" only after a later active scan that ran them again (a pass without them keeps it open). The active pass is one step of the run (`zap_active` in `scanPlan`, right after the passive
   ZAP step, in a deep scan's plan only): while it runs its note is the page it attacks; it ends with the pages attacked of those it
@@ -372,7 +410,7 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   `zapactive_test.go` (`TestZapActive_*`), `cmd/vedette/exposureweb_test.go` (`TestExposureWeb_Active*`,
   `TestExposureWeb_AStoppedScanStopsZAPOnTheHost`).
 - **INV-24b** One ZAP run per page for both scans: a page whose active scan the run takes anyway (`aheadCall`: the checks of
-  INV-24a and `activeTarget`, made right before the run: a person's deep scan, the settings read now, the port not
+  INV-24a and `activeTarget`, made right before the run: the settings of the run's set read now, the port not
   skipped, the whole run (`CombinedScanTimeout`, 25 minutes) fitting in the active pass's 60 minutes counted from the first such
   page, the passive and active web paths to skip the same) runs
   its passive and active scans in one ZAP run (`CombinedWebScanner`, host `zap.active` with `passive`): one probe-log row for both
@@ -380,7 +418,7 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   pass takes the active outcome (`Content.webAhead`) instead of running the page again, keeps only the alerts of the rules the host
   ran (`WebScan.Rules`; the rest of that report are the passive alerts of the same run), and ends its step as before. The passive
   results stand when the active part ends without its report (`ErrActiveTimedOut`, or another error: the active step's line says
-  the page's active results are not known). A scheduled scan, a surface scan, a target whose active scan is off and a scanner
+  the page's active results are not known). A surface scan, a run whose settings turn the active scan off (an automatic scan unless its checks turn it on) and a scanner
   without it run the baseline alone; a host that refuses the run before starting (`ErrNoCombined`, older than `passive`) makes
   the rest of the pass run the baseline then the active scan as before. A one-run page whose passive report gives no page or cannot
   be read is not taken by the active pass and says so (`notActiveNotRead`); nothing of it closes. The passive check line says
@@ -440,11 +478,26 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   (`RunIDOf` of the scan's context, set with `WithRunID`; `scan_probe.run_id`), the safe templates' rows too.
 - **INV-33** Admin and VPN pages are named from one fingerprint table (`content/adminpages/adminpages.json`), shared with the scan
   module.
-- **INV-36** Every target has a schedule `exposure.target:<id>` (default weekly, Monday 02:30 in the scan window; at most every 6
-  hours; admin only), created and deleted in the same write as the target. What a scan finds new is announced once.
-  `ScheduledTargets` lists the targets that schedule would scan now (switched on, not blocked, readable deep-scan settings) and
-  whether their scheduled scan keeps OpenVAS (`runMode` of the system user); Settings › Scanning reads it for the next run of the
-  zap and openvas cards (core INV-40).
+- **INV-36** A target is scanned by itself only through its schedule `exposure.target:<id>` (at most every 6 hours; admin only),
+  which an administrator sets up with its checks (`PUT /exposure/tree/{id}/auto-scan`, INV-52). Nothing saves one by itself: not
+  adding a target, not the start of the box (the owner's default, weekly on Monday 02:30 in the scan window, is only what the editor
+  proposes). Targets added before 2026-12-11 keep the schedule they were given. When the detection adds a new IP of the box and an
+  earlier IP target of the box has a saved schedule, the new target takes over that rule (on or off, paused, as it was) with its
+  safe checks only (OpenVAS as that target had it, no risky group, no confirmation), in the detection's write, audited
+  `exposure.auto_scan` "carried over from <ip>" (`carryAutoScan`); when the box no longer goes out through that earlier IP, its
+  risky checks (`dos`, `logins`, `data_change`, `web_active`) are turned off and its confirmation cleared in the same write, audited
+  "risky checks turned off: the box no longer goes out through <ip>" (the address may go to someone else while its proof holds). The schedule goes with its target. Run once now of a schedule
+  nobody saved is skipped. A due time is queued only when `scheduledBlock` passes (scanning set up, the module on, then
+  `targetBlock`: the target switched on, proved, confirmed, not on the exclusion list, readable settings); else it is skipped with
+  that reason. What a scan finds new is announced once. `ScheduledTargets` lists the targets that schedule would scan now
+  (`targetBlock`) and whether their automatic scan keeps OpenVAS (`runMode` of the automatic set); Settings › Scanning reads it
+  for the next run of the zap and openvas cards (core INV-40). The node's `auto_scan` is one status decided by `autoStatus` from
+  the schedule, the newest run it started and `scheduledBlock`: none (no saved schedule), off, failed (that run failed after the
+  last skip; its error), warn (the reason a due time would be skipped, "Waits for an administrator's first Deep scan now." without
+  the commitment, a pause, no next start, the proof running out before the next start with its last check failed, a risky group
+  whose confirmation is not current: "Confirm the risky checks again: the confirmation changed."), else ok; `risky` is a risky group
+  that will run. `TestAutoScan_StatusEveryBranch`, `TestAutoScan_StatusAndTheDueTimeShareTheirChecks`,
+  `TestSchedule_NoTargetGetsOneByItself`, `TestAutoScan_ANewBoxIPKeepsTheAutomaticScansOfTheEarlierOne`.
 
 **Targets and issues**
 - **INV-14** Removing an IP can put it on the ignore list (at most 200), in the same transaction.

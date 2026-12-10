@@ -84,6 +84,9 @@ type ScanTarget struct {
 	Kind  Kind
 	Value string
 	User  string
+	// Set is which settings the run uses: a person's scan (SetManual) or a run its schedule started (SetAutomatic). Only ModeNow and
+	// the settings of a second target read it (runMode decides every group); nothing else asks who started the run.
+	Set ScanSet
 	// Mode is what this scan may do: Full once the target's testing terms are accepted, else the basic scope. Every
 	// scanner seam reads it here, and only here.
 	Mode ScanMode
@@ -94,9 +97,8 @@ type ScanTarget struct {
 	SkipPorts []int
 	SkipPaths []string
 	Gentle    bool
-	// Groups are the groups the target's settings allow, apart from what the run's rules allow (Mode): nmap's full sweep runs the
-	// scripts of these groups' (scheduled scans too, which never run the disruptive checks themselves); the disruptive checks follow
-	// Mode. Zero is none (narrowest).
+	// Groups are the groups the settings of the run's set allow (settingsFor: an automatic scan's with its confirmation gate): nmap's
+	// full sweep runs the scripts of these groups; the disruptive checks follow Mode. Zero is none (narrowest).
 	Groups Groups
 	// Typed: the target is a public IP a person typed in (INV-35).
 	Typed bool

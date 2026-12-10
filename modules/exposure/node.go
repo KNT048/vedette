@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/knt048/vedette/core/schedule"
 	"github.com/knt048/vedette/core/store"
 )
 
@@ -104,7 +105,11 @@ type NodeView struct {
 	DeepSettings DeepSettings `json:"deep_settings"`
 	Blocked      *string      `json:"blocked"`
 	LastScan     *ScanView    `json:"last_scan"`
-	Counts       NodeCounts   `json:"counts"`
+	// AutoScan is the status of its automatic scans (none until an administrator sets them up); RiskAckNotice the sentence their
+	// risky checks need.
+	AutoScan      AutoScanView  `json:"auto_scan"`
+	RiskAckNotice RiskAckNotice `json:"risk_ack_notice"`
+	Counts        NodeCounts    `json:"counts"`
 }
 
 // TreeView is GET /exposure/tree (contract.ts TargetTree).
@@ -155,8 +160,15 @@ func (s *Service) Tree(ctx context.Context) (TreeView, error) {
 	}
 	items := make([]NodeView, 0, len(r.all))
 	open := false
+	saved, err := s.savedSchedules(ctx, db)
+	if err != nil {
+		return TreeView{}, fmt.Errorf("exposure: reading the tree: %w", err)
+	}
 	for _, t := range treeOrder(r.all) {
 		n := s.nodeOf(t, r)
+		if saved[ScheduleKey(t.ID)] { // the status reads its schedule only when one is saved
+			n.AutoScan = s.autoScanOf(ctx, t)
+		}
 		items = append(items, n)
 		open = open || (t.Kind == KindIP && t.Origin == OriginBox && n.Counts.Services > 0)
 	}
@@ -182,10 +194,27 @@ func (s *Service) Node(ctx context.Context, id string) (NodeView, error) {
 		return NodeView{}, fmt.Errorf("exposure: reading target: %w", ErrNotFound)
 	}
 	n := s.nodeOf(t, r)
+	n.AutoScan = s.autoScanOf(ctx, t)
 	if w := s.sharedAddress(ctx, t); w != "" { // on the one node only, not on every list
 		n.TermsWarning = &w
 	}
 	return n, nil
+}
+
+// savedSchedules are the keys of the targets' saved schedules (none without a schedule service).
+func (s *Service) savedSchedules(ctx context.Context, q querier) (map[string]bool, error) {
+	out := map[string]bool{}
+	if s.cfg.Schedules == nil {
+		return out, nil
+	}
+	all, err := schedule.LookupAll(ctx, q, ScheduleOwner+":")
+	if err != nil {
+		return nil, err
+	}
+	for k := range all {
+		out[k] = true
+	}
+	return out, nil
 }
 
 // treeOrder is every target in tree order: each right after its parent, siblings by value. A target whose parent is not in the list
@@ -226,7 +255,8 @@ func treeOrder(all []Target) []Target {
 func (s *Service) nodeOf(t Target, r nodeRead) NodeView {
 	now := r.checks.now
 	n := NodeView{ID: t.ID, ScheduleKey: ScheduleKey(t.ID), Kind: t.Kind, Value: t.Value, Origin: t.Origin, Enabled: t.Enabled,
-		CreatedAt: store.FormatTS(t.CreatedAt), Proof: proofOf(t, r, now), TermsNotice: termsOf(t), Deep: t.mode().Full, DeepSettings: t.Deep, Counts: r.counts[t.ID]}
+		CreatedAt: store.FormatTS(t.CreatedAt), Proof: proofOf(t, r, now), TermsNotice: termsOf(t), Deep: t.mode().Full, DeepSettings: t.Deep, Counts: r.counts[t.ID],
+		AutoScan: AutoScanView{State: AutoNone}, RiskAckNotice: riskAckOf(t)}
 	if n.Origin == "" {
 		n.Origin = OriginPerson
 	}

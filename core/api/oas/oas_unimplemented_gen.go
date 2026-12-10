@@ -1466,6 +1466,16 @@ func (UnimplementedHandler) ExposureDeleteExposureTreeID(ctx context.Context, pa
 	return ht.ErrNotImplemented
 }
 
+// ExposureDeleteExposureTreeIDAutoScan implements exposure_delete_exposure_tree_id_auto_scan operation.
+//
+// Remove the automatic scans of a node: its schedule and their checks (runs stay). Audited. The answer
+// is the node (auto_scan.state none).
+//
+// DELETE /exposure/tree/{id}/auto-scan
+func (UnimplementedHandler) ExposureDeleteExposureTreeIDAutoScan(ctx context.Context, params ExposureDeleteExposureTreeIDAutoScanParams) (r *ExposureDeleteExposureTreeIDAutoScanOK, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // ExposureGetExposureGreenbone implements exposure_get_exposure_greenbone operation.
 //
 // The optional deep scan with OpenVAS (Greenbone Community Edition): its state and this box's memory
@@ -1674,6 +1684,20 @@ func (UnimplementedHandler) ExposurePutExposureBoxIPSettings(ctx context.Context
 //
 // PUT /exposure/greenbone
 func (UnimplementedHandler) ExposurePutExposureGreenbone(ctx context.Context, req *ExposurePutExposureGreenboneReq) (r *ExposurePutExposureGreenboneOK, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ExposurePutExposureTreeIDAutoScan implements exposure_put_exposure_tree_id_auto_scan operation.
+//
+// Set up or change the automatic scans of a node: when (the shared schedule rule, at most every 6
+// hours, in the scan window by default) and which checks. Saved in one write with an audit row
+// (exposure.auto_scan, before and after). Turning dos, logins or data_change on (or keeping one on
+// without a current confirmation) needs risk_ack_version equal to risk_ack_notice.version (400
+// risk_ack_required) and two-step sign-in (403 twofa_required); the sentence is stored as shown. 400
+// with field for a rule the schedule refuses. The answer is the node with its new auto_scan.
+//
+// PUT /exposure/tree/{id}/auto-scan
+func (UnimplementedHandler) ExposurePutExposureTreeIDAutoScan(ctx context.Context, req *ExposurePutExposureTreeIDAutoScanReq, params ExposurePutExposureTreeIDAutoScanParams) (r *ExposurePutExposureTreeIDAutoScanOK, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -2780,9 +2804,8 @@ func (UnimplementedHandler) InventoryPostInventoryDevicesIDApprove(ctx context.C
 
 // InventoryPostInventoryDevicesIDDiffersFieldKeep implements inventory_post_inventory_devices_id_differs_field_keep operation.
 //
-// Keep the person's value against the detected one (INV-47), or a person's OS against the reading that
-// contradicts it (OsCorrection.disagrees, INV-41): the notice stays hidden until the sources read
-// another value. Nothing else changes. One audit row. 400 bad_field. 404 not_found. 409
+// Keep the person's value against the detected one (INV-47): the notice stays hidden until the sources
+// read another value. Nothing else changes. One audit row. 400 bad_field. 404 not_found. 409
 // detected_changed.
 //
 // POST /inventory/devices/{id}/differs/{field}/keep
@@ -2793,8 +2816,7 @@ func (UnimplementedHandler) InventoryPostInventoryDevicesIDDiffersFieldKeep(ctx 
 // InventoryPostInventoryDevicesIDDiffersFieldUse implements inventory_post_inventory_devices_id_differs_field_use operation.
 //
 // Use the detected value: the person's own value of that field is removed, so the sources' reading is
-// the one shown and used (INV-47); for the OS also the reading that contradicts a person's OS
-// (OsCorrection.disagrees). One audit row with the person. 400 bad_field. 404 not_found. 409
+// the one shown and used (INV-47). One audit row with the person. 400 bad_field. 404 not_found. 409
 // detected_changed.
 //
 // POST /inventory/devices/{id}/differs/{field}/use

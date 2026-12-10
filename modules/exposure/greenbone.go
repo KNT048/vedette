@@ -1019,8 +1019,8 @@ func (s *Service) greenboneAt(ctx context.Context, st ScanTarget, ip netip.Addr,
 		s.cfg.Log.ErrorContext(ctx, "exposure: reading the target before Greenbone failed", "target", st.Value, "error", err)
 		return line(notGBGone, "not done: the target could not be read")
 	}
-	st.Mode = narrow(t.mode(), t.Deep).And(st.Mode) // the target's settings as they are now, never above the run's snapshot
-	if !st.Mode.OpenVAS {                           // the settings turned OpenVAS off for this target while the run ran
+	st.Mode = runMode(t, st.Set).And(st.Mode) // the settings of the run's set as they are now, never above the run's snapshot
+	if !st.Mode.OpenVAS {                     // the settings turned OpenVAS off for this target while the run ran
 		return line(notGBSettings, "not done: turned off in the target's settings")
 	}
 	plog, _ := s.cfg.Probes.(GreenboneProbeLog)

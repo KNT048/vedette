@@ -30,7 +30,8 @@ import (
 // The box side of the shared research feed (PRIVACY.md flow 17, S-CORE-4). Two daily runs, both about products, never about the box:
 //
 //   - share: at most once a day, the claims findings may share (findings.SharedReadings: what a public page the box's research read
-//     states about a product, with a checked quote that names every bound) go to the relay (relayOf: the address an administrator set,
+//     states about a product, with a checked quote that names every bound; only from a reading at least 72 hours old that no person's
+//     "no" stands for, so a person can look at it first) go to the relay (relayOf: the address an administrator set,
 //     else the one built into this version, DefaultRelayURL), as one vedette.research.v2 submission (communityfeed: each fact once,
 //     sorted) under a random contributor id that rotates on the first of each month. No relay address at all: nothing is sent. Off
 //     under Privacy: nothing is sent. A network error, a 5xx or a 429 is tried again the next day; claims the relay rejects are dropped.

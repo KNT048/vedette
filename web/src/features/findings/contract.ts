@@ -161,9 +161,8 @@ export const PlatformAnswer = z.object({
 export const AnswerOutcome = z.enum(['affected', 'not_affected', 'package', 'version', 'unknown'])
 export const UncheckedAnswer = z.object({
   label: z.string().describe('The button: "Alpine Linux 3.23", "Another system", "Enter the package release"'),
-  os: z.string().optional().describe('No longer sent: an answer never sets the device\'s OS (platform answers say the line\'s system)'),
-  platform: PlatformAnswer.optional().describe('One click: the line\'s system, PATCH /inventory/devices/{asset_id}/software/{software_id} {platform: this}'),
-  ask: z.array(z.enum(['os', 'pkg_version'])).optional().describe('What the person types: pkg_version → PATCH /inventory/devices/{asset_id}/software/{software_id} {pkg_version} (the bare release or the line `apk info -e -v openssh-server` prints, "openssh-server-10.2_p1-r1"). os is no longer sent'),
+  platform: PlatformAnswer.optional().describe('One click: the line\'s system, PATCH /inventory/devices/{asset_id}/software/{software_id} {platform: this}. An answer never sets the device\'s OS'),
+  ask: z.array(z.enum(['pkg_version'])).optional().describe('What the person types: pkg_version → PATCH /inventory/devices/{asset_id}/software/{software_id} {pkg_version} (the bare release or the line `apk info -e -v openssh-server` prints, "openssh-server-10.2_p1-r1")'),
   outcome: AnswerOutcome.optional().describe('What Vedette decides once this answer is given, computed before the click: affected (a finding opens), not_affected (the question closes, no finding), package (it then asks the package release), version (it then asks the version), unknown (the question stays). Absent on a question stored before the outcome was computed'),
   says: z.string().optional().describe('The outcome in words, for the button\'s line'),
   chosen: z.boolean().optional().describe('true: what the box trusts about the line\'s system names this answer (the device\'s OS its agent or SNMP states, a Junos statement, the package database): show it selected; it still takes the person\'s click'),
@@ -650,6 +649,7 @@ export const PossibleRow = z.object({
   finding: z.string().optional().describe('Review AI answers only: the open finding an older AI reading of the line opened, which this newer "not affected" answer would close. The AI never closes it; a person\'s confirmation does (an exploited CVE only when named). Absent otherwise'),
   distro_pending: z.boolean().describe('Waiting for the distribution\'s word on its own package: listed apart in its own group, counted in counts.distro_pending, not in counts.possible, Needs your input or the device badge (the server\'s one definition of the group)'),
   deferred: PossibleDeferred.nullable().describe('Covered by an update its line already needs: grouped under that action, counted in counts.deferred, not in counts.possible, its causes or the device badge; null otherwise. Never set on an exploited CVE'),
+  choices: z.array(UncheckedAnswer).optional().describe('kind platform, or not_comparable of attribute platform: the answers, each with what it decides (outcome, says) and the one the box\'s trusted evidence names (chosen, evidence), computed by the match that asked; an answer is PATCH /inventory/devices/{device.id}/software/{software.id} {platform}. Absent for every other question, and for one stored before its answers were computed'),
 }).describe('One possible CVE of one software line of one device')
 export const PossibleCounts = z.object({
   possible: z.number().int().min(0).describe('Possible CVEs, proposals included (each (device, line, CVE) once), but those reported only for an older build, those waiting for the distribution and those an update their line needs covers (deferred)'),

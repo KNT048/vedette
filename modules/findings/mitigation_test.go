@@ -424,7 +424,7 @@ func TestMitigation_TheSilenceOfAMitigationNeverClosesItLater(t *testing.T) {
 			t.Fatal(err)
 		}
 		e.device(Asset{ID: "a-1", Name: "nas01"}) // the scan no longer reads the network-only line
-		e.match(time.Hour)
+		e.match()
 		if f := e.load(id); f.State != StateHandled || f.Resolution != ResolutionMitigated || f.Detected || !f.silenced() {
 			t.Fatalf("after the silence: %+v", f)
 		}
@@ -454,14 +454,14 @@ func TestMitigation_TheSilenceOfAMitigationNeverClosesItLater(t *testing.T) {
 			t.Fatalf("after the reopen: %+v", f)
 		}
 		for i := range 3 {
-			e.match(time.Hour)
+			e.match()
 			if f := notClosedOnSilence(t, e, id, fmt.Sprintf("match %d", i+1)); f.State != StateOpen || f.held() != CauseNoProof || !f.silenced() {
 				t.Fatalf("match %d after the reopen: %+v", i+1, f)
 			}
 		}
 		// the scan reads the service again: detected, the silence over
 		e.device(nmapNAS(*e.clock))
-		e.match(time.Hour)
+		e.match()
 		if f := e.load(id); f.State != StateOpen || !f.Detected || f.held() != "" || f.silenced() {
 			t.Fatalf("read again: %+v", f)
 		}
@@ -476,7 +476,7 @@ func TestMitigation_TheSilenceOfAMitigationNeverClosesItLater(t *testing.T) {
 		if f := notClosedOnSilence(t, e, id, "reopen"); f.State != StateOpen || f.held() != CauseNoProof {
 			t.Fatalf("after the reopen: %+v", f)
 		}
-		e.match(time.Hour)
+		e.match()
 		notClosedOnSilence(t, e, id, "match")
 	})
 	t.Run("marked accepted, the acceptance ends", func(t *testing.T) {
@@ -492,7 +492,7 @@ func TestMitigation_TheSilenceOfAMitigationNeverClosesItLater(t *testing.T) {
 		if f := notClosedOnSilence(t, e, id, "expiry"); f.State != StateOpen || f.held() != CauseNoProof {
 			t.Fatalf("after the acceptance ended: %+v", f)
 		}
-		e.match(time.Hour)
+		e.match()
 		notClosedOnSilence(t, e, id, "match")
 	})
 	t.Run("reopened, marked again", func(t *testing.T) {
@@ -507,7 +507,7 @@ func TestMitigation_TheSilenceOfAMitigationNeverClosesItLater(t *testing.T) {
 			if _, _, err := e.svc.Handle(t.Context(), []string{id}, r, "measure in place", until, "anna@example.com"); err != nil {
 				t.Fatal(err)
 			}
-			e.match(time.Hour)
+			e.match()
 			if f := notClosedOnSilence(t, e, id, "match after "+string(r)); f.Resolution != r {
 				t.Fatalf("marked %s again: %+v", r, f)
 			}
@@ -515,10 +515,10 @@ func TestMitigation_TheSilenceOfAMitigationNeverClosesItLater(t *testing.T) {
 	})
 }
 
-// match advances the clock by d and runs the match of a-1.
-func (e *env) match(d time.Duration) {
+// match advances the clock by an hour and runs the match of a-1.
+func (e *env) match() {
 	e.t.Helper()
-	e.advance(d)
+	e.advance(time.Hour)
 	if _, err := e.svc.OnMatchChanged(e.t.Context(), "a-1"); err != nil {
 		e.t.Fatal(err)
 	}

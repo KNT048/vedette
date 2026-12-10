@@ -8132,7 +8132,8 @@ func decodeFindingsGetFindingsIDViewParams(args [1]string, argsEscaped bool, r *
 type FindingsGetFindingsOutcomeParams struct {
 	Device string
 	Since  time.Time
-	After  OptString `json:",omitempty,omitzero"`
+	After  OptString                           `json:",omitempty,omitzero"`
+	Others OptFindingsGetFindingsOutcomeOthers `json:",omitempty,omitzero"`
 }
 
 func unpackFindingsGetFindingsOutcomeParams(packed middleware.Parameters) (params FindingsGetFindingsOutcomeParams) {
@@ -8157,6 +8158,15 @@ func unpackFindingsGetFindingsOutcomeParams(packed middleware.Parameters) (param
 		}
 		if v, ok := packed[key]; ok {
 			params.After = v.(OptString)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "others",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.Others = v.(OptFindingsGetFindingsOutcomeOthers)
 		}
 	}
 	return params
@@ -8320,6 +8330,62 @@ func decodeFindingsGetFindingsOutcomeParams(args [0]string, argsEscaped bool, r 
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
 			Name: "after",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: others.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "others",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotOthersVal FindingsGetFindingsOutcomeOthers
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotOthersVal = FindingsGetFindingsOutcomeOthers(c)
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.Others.SetTo(paramsDotOthersVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.Others.Get(); ok {
+					if err := func() error {
+						if err := value.Validate(); err != nil {
+							return err
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "others",
 			In:   "query",
 			Err:  err,
 		}

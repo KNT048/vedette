@@ -59216,6 +59216,17 @@ func (s FindingsGetFindingsOKItemsItemStatus) Validate() error {
 	}
 }
 
+func (s FindingsGetFindingsOutcomeOthers) Validate() error {
+	switch s {
+	case "true":
+		return nil
+	case "false":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
 func (s *FindingsGetFindingsOverviewOK) Validate() error {
 	if s == nil {
 		return validate.ErrNilPointer

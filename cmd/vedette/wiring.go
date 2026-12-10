@@ -1825,19 +1825,13 @@ func matchPending(ctx context.Context, d *deps, devices []string) (bool, error) 
 // matchBaseline is the devices of devices for which the findings.match reader still has an event under the old-news mark (findings'
 // BaselineFor: a person's write leaves them to the reader, so their backlog stays old news).
 func matchBaseline(ctx context.Context, d *deps, devices []string) ([]string, error) {
-	var out []string
-	for _, id := range devices {
-		w, err := d.Bus.Waiting(ctx, subFindingsMatch, "asset_id", []string{id}, func(dl events.Delivery) bool {
-			return dl.Baseline && len(matchGroups([]events.Delivery{dl})) > 0
-		})
-		if err != nil {
-			return nil, err
-		}
-		if w {
-			out = append(out, id)
-		}
+	w, err := d.Bus.WaitingFor(ctx, subFindingsMatch, "asset_id", devices, func(dl events.Delivery) bool {
+		return dl.Baseline && len(matchGroups([]events.Delivery{dl})) > 0
+	})
+	if err != nil {
+		return nil, err
 	}
-	return out, nil
+	return slices.Sorted(maps.Keys(w)), nil
 }
 
 // matchGroup is one match of a device for a page of events: under the old-news mark or not, the index of its first event, when that

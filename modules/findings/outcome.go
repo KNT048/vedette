@@ -1,11 +1,13 @@
 package findings
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"runtime/debug"
 	"slices"
 	"sync"
@@ -233,8 +235,20 @@ func (s *Service) matchLogged(ctx context.Context, assetID string, c matchCause)
 	start, startedAt := time.Now(), s.now()
 	if !skip {
 		head := s.eventHead(ctx)
-		res, err = s.matchDevice(ctx, assetID)
-		s.matches.mark(assetID, matchMark{head: head, started: start, startedAt: startedAt, at: s.now(), err: err})
+		// marked in a defer: a match that panics reads back as failed (the panic goes on to its caller's recover)
+		func() {
+			defer func() {
+				r := recover()
+				if r != nil {
+					err = fmt.Errorf("findings: matching device %q panicked: %v", assetID, r)
+				}
+				s.matches.mark(assetID, matchMark{head: head, started: start, startedAt: startedAt, at: s.now(), err: err})
+				if r != nil {
+					panic(r)
+				}
+			}()
+			res, err = s.matchDevice(ctx, assetID)
+		}()
 	}
 	end := time.Now()
 	lag := s.now().Sub(c.queued)
@@ -289,6 +303,9 @@ func (s *Service) Settle(ctx context.Context, devices []string, actor string, wr
 			FailedWhy: "The change is saved; its result could not be read. The hourly match pass matches the device."}
 	}
 	out.OtherChanges = out.OtherChanges || inFlight
+	if out.Follow != nil { // the later read cannot see what ran or waited then: it is told so (GET /findings/outcome others)
+		out.Follow.OtherChanges = out.OtherChanges
+	}
 	return out, nil
 }
 
@@ -331,7 +348,11 @@ func (s *Service) afterWrite(ctx context.Context, devices []string, actor string
 	if err != nil {
 		return oc.Outcome{}, err
 	}
-	asked, open := diffSnapshots(&out, before, after, devices)
+	gone, err := s.goneOf(ctx, devices)
+	if err != nil {
+		return oc.Outcome{}, err
+	}
+	asked, open := diffSnapshots(&out, before, after, devices, gone)
 	var others []string
 	for _, d := range matched {
 		if !slices.Contains(devices, d) {
@@ -347,9 +368,11 @@ func (s *Service) afterWrite(ctx context.Context, devices []string, actor string
 		}
 	}
 	out.Questions.Reason = mainReason(asked, open)
+	// old news the reader matches for the device (a baseline) will be in the counts read later: not this write's
+	out.OtherChanges = len(baseline) > 0
 	if s.cfg.OthersChanged != nil {
 		if o, err := s.cfg.OthersChanged(ctx, out.Devices, since, actor); err == nil {
-			out.OtherChanges = o
+			out.OtherChanges = out.OtherChanges || o
 		} else {
 			s.cfg.Log.WarnContext(ctx, "findings: reading whether others changed the devices failed", "error", err)
 		}
@@ -446,15 +469,15 @@ func (s *Service) personMatch(ctx context.Context, id string, c matchCause) (err
 	return err
 }
 
-// baselineFor is BaselineFor of devices; none when it is not set or fails (logged).
+// baselineFor is BaselineFor of devices; none when it is not set, every one when it fails (logged): a backlog is never risked as news.
 func (s *Service) baselineFor(ctx context.Context, devices []string) []string {
 	if s.cfg.BaselineFor == nil || len(devices) == 0 {
 		return nil
 	}
 	ds, err := s.cfg.BaselineFor(ctx, devices)
-	if err != nil {
+	if err != nil { // not known: left to the reader as if they did, never matched as news
 		s.cfg.Log.WarnContext(ctx, "findings: reading whether the devices wait for old news failed", "error", err)
-		return nil
+		return devices
 	}
 	return ds
 }
@@ -483,11 +506,12 @@ func (s *Service) rematch(ctx context.Context, devices []string, after string) {
 	}
 	done := s.matches.queue(devices) // a person's write meanwhile counts them as other changes (busy)
 	for _, d := range devices {
-		_, err := s.OnMatchChanged(ctx, d)
-		done(d)
-		if err != nil && !errors.Is(err, ErrUnknownAsset) {
-			s.cfg.Log.WarnContext(ctx, "findings: matching a device again after a change failed", "change", after, "device", d, "error", err)
-		}
+		func() {
+			defer done(d) // also when the match panics: the device is never left counted as queued
+			if _, err := s.OnMatchChanged(ctx, d); err != nil && !errors.Is(err, ErrUnknownAsset) {
+				s.cfg.Log.WarnContext(ctx, "findings: matching a device again after a change failed", "change", after, "device", d, "error", err)
+			}
+		}()
 	}
 }
 
@@ -586,61 +610,92 @@ func (s *Service) snapshot(ctx context.Context, devices []string) (snapshot, err
 }
 
 // diffSnapshots adds to out what changed from before (of the devices named) to after (of them and of every other device the write
-// matched); asked and open count the kinds of the questions asked (new or again) and of those open, for the main reason. A finding or
-// question after on a device not named, that before did not have, is left to the history (countSince, questionsSince); one before
-// had and after has on another device moved there (a merge, a split): only a change of its state counts.
-func diffSnapshots(out *oc.Outcome, before, after snapshot, named []string) (asked, open map[QuestionKind]int) {
-	// A CVE changes, not a row: a finding that went because it was folded into another open one (a device merged into another, a
-	// line's findings joined, a source's parts joined) did not close while the CVE stays open on the devices; a new row of a CVE
-	// open before did not open it.
-	type side struct{ open bool }
-	bef, aft := map[string]side{}, map[string]side{}
-	opened, reopened, closed, handled := map[string]bool{}, map[string]bool{}, map[string]bool{}, map[string]bool{}
-	for _, b := range before.findings {
-		bef[b.cve] = side{open: bef[b.cve].open || b.open}
+// matched); asked and open count the kinds of the questions asked (new or again) and of those open, for the main reason. gone are the
+// named devices that no longer exist after (merged into another).
+//
+// A (device, CVE) changes, not a row: a finding folded into another row of its CVE on its device (a line's findings joined, a source's
+// parts joined) did not close while one stays open there (handled, when the one left is accepted or mitigated); a new row of a CVE open
+// there before did not open it. A row that kept its id is judged on the device it is on after (a split moved it: no change). A row of
+// a device that is gone (merged into another) is judged on the CVE across the devices left: closed only when none of them has it open.
+// A row after on a device the person did not name, that before did not have, is left to the history (countSince, questionsSince).
+func diffSnapshots(out *oc.Outcome, before, after snapshot, named []string, gone map[string]bool) (asked, open map[QuestionKind]int) {
+	type key struct{ dev, cve string }
+	type side struct{ open, kept bool }
+	bef, aft, cveAft := map[key]side{}, map[key]side{}, map[string]side{}
+	opened, reopened, closed, handled := map[key]bool{}, map[key]bool{}, map[key]bool{}, map[key]bool{}
+	for id, b := range before.findings {
+		dev := b.asset
+		if a, ok := after.findings[id]; ok {
+			dev = a.asset // judged where it is now
+		} else if gone[b.asset] {
+			continue // judged on the CVE, below
+		}
+		k := key{dev, b.cve}
+		bef[k] = side{open: bef[k].open || b.open}
 	}
 	for id, a := range after.findings {
 		b, had := before.findings[id]
 		if !had && !slices.Contains(named, a.asset) {
-			continue // a row of a device the person did not name, its state before not read: left to the history
+			continue
 		}
-		aft[a.cve] = side{open: aft[a.cve].open || a.open}
+		k := key{a.asset, a.cve}
+		aft[k] = side{open: aft[k].open || a.open, kept: aft[k].kept || a.kept}
+		cveAft[a.cve] = side{open: cveAft[a.cve].open || a.open, kept: cveAft[a.cve].kept || a.kept}
 		switch {
 		case !had && a.open:
-			opened[a.cve] = true
+			opened[k] = true
 		case had && !b.open && a.open:
-			reopened[a.cve] = true
+			reopened[k] = true
 		case had && b.open && !a.open && a.kept:
-			handled[a.cve] = true
+			handled[k] = true
 		case had && b.open && !a.open:
-			closed[a.cve] = true
+			closed[k] = true
 		}
 	}
+	var goneCVEs []string
 	for id, b := range before.findings {
-		if _, ok := after.findings[id]; b.open && !ok {
-			closed[b.cve] = true // gone: with its device's software, or folded into another row (then the CVE stays open)
+		if _, ok := after.findings[id]; ok || !b.open {
+			continue
+		}
+		if gone[b.asset] {
+			goneCVEs = append(goneCVEs, b.cve)
+			continue
+		}
+		closed[key{b.asset, b.cve}] = true // gone with its software, or folded into another row (then the device keeps the CVE)
+	}
+	keys := slices.Collect(maps.Keys(bef))
+	for k := range aft {
+		if _, ok := bef[k]; !ok {
+			keys = append(keys, k)
 		}
 	}
-	var cves []string
-	for c := range bef {
-		cves = append(cves, c)
-	}
-	for c := range aft {
-		if _, ok := bef[c]; !ok {
-			cves = append(cves, c)
+	slices.SortFunc(keys, func(x, y key) int { return cmp.Or(cmp.Compare(x.cve, y.cve), cmp.Compare(x.dev, y.dev)) })
+	left := map[string]bool{} // CVEs a device left closed or handled: a merged-away device's row of them is that change
+	for _, k := range keys {
+		b, a := bef[k], aft[k]
+		if b.open && !a.open && (handled[k] || closed[k]) {
+			left[k.cve] = true
 		}
-	}
-	slices.Sort(cves)
-	for _, c := range cves {
 		switch {
-		case aft[c].open && !bef[c].open && reopened[c]:
-			out.Reopened.Add(c)
-		case aft[c].open && !bef[c].open && opened[c]:
-			out.Opened.Add(c)
-		case bef[c].open && !aft[c].open && handled[c]:
-			out.Handled.Add(c)
-		case bef[c].open && !aft[c].open && closed[c]:
-			out.Closed.Add(c)
+		case a.open && !b.open && reopened[k]:
+			out.Reopened.Add(k.dev, k.cve)
+		case a.open && !b.open && opened[k]:
+			out.Opened.Add(k.dev, k.cve)
+		case b.open && !a.open && (handled[k] || closed[k] && a.kept):
+			out.Handled.Add(k.dev, k.cve)
+		case b.open && !a.open && closed[k]:
+			out.Closed.Add(k.dev, k.cve)
+		}
+	}
+	// a merged-away device's open CVE: closed only when no device left has it open; handled when one has it accepted or mitigated
+	slices.Sort(goneCVEs)
+	for _, c := range slices.Compact(goneCVEs) {
+		switch {
+		case cveAft[c].open, left[c]:
+		case cveAft[c].kept:
+			out.Handled.Add("", c)
+		default:
+			out.Closed.Add("", c)
 		}
 	}
 	removed := 0
@@ -696,8 +751,9 @@ func mainReason(asked, open map[QuestionKind]int) string {
 // the findings.match reader past after (settled) or not yet (pending). Nothing of that (a write with no event, findings' own change,
 // whose match a restart lost): unknown, never settled. The counts come from the findings' history since then (opened, closed,
 // handled, opened again, whoever made them) and the questions as they are: Questions.Removed is not known then, and OtherChanges
-// says whether someone other than actor changed the device's software since.
-func (s *Service) OutcomeSince(ctx context.Context, device string, since time.Time, after int64, actor string) (oc.Outcome, error) {
+// says whether someone other than actor changed the device's software since, or others (the write's Follow.OtherChanges) says its
+// answer already included other changes (a baseline the reader matched, a match running then).
+func (s *Service) OutcomeSince(ctx context.Context, device string, since time.Time, after int64, others bool, actor string) (oc.Outcome, error) {
 	if ok, err := s.deviceKnown(ctx, device); err != nil {
 		return oc.Outcome{}, err
 	} else if !ok {
@@ -730,15 +786,37 @@ func (s *Service) OutcomeSince(ctx context.Context, device string, since time.Ti
 		return oc.Outcome{}, err
 	}
 	out.Questions.Reason = mainReason(asked, open)
+	out.OtherChanges = others // what the write's own answer already knew (Follow.OtherChanges)
 	if s.cfg.OthersChanged != nil {
 		if o, err := s.cfg.OthersChanged(ctx, out.Devices, since, actor); err == nil {
-			out.OtherChanges = o
+			out.OtherChanges = out.OtherChanges || o
 		}
+	}
+	if out.State == oc.Pending {
+		out.Follow.OtherChanges = out.OtherChanges
 	}
 	if out.State == oc.Settled && !out.Changed() {
 		out.UnchangedWhy = "No finding or question of the device changed since then."
 	}
 	return out, nil
+}
+
+// goneOf is the devices of devices that no longer exist (merged into another, deleted).
+func (s *Service) goneOf(ctx context.Context, devices []string) (map[string]bool, error) {
+	if len(devices) == 0 {
+		return nil, nil
+	}
+	m, err := s.cfg.Inventory.Assets(ctx, devices)
+	if err != nil {
+		return nil, fmt.Errorf("findings: reading the devices: %w", err)
+	}
+	gone := map[string]bool{}
+	for _, d := range devices {
+		if _, ok := m[d]; !ok {
+			gone[d] = true
+		}
+	}
+	return gone, nil
 }
 
 // deviceKnown says whether the device exists for the findings' readers (MatchInput leaves out an ignored one; Assets does not).
@@ -751,42 +829,47 @@ func (s *Service) deviceKnown(ctx context.Context, device string) (bool, error) 
 	return ok, nil
 }
 
-// countSince adds to out the CVEs of devices opened, closed and opened again since a time, from their findings' history: a finding
-// created since then and open now is opened; one handled since then and handled now is closed (handled when accepted or mitigated),
-// unless the CVE is open on the devices now; one opened again since then and open now (not created since) is opened again. A finding of counted (the snapshot of the devices named: one a merge or split moved) is counted
-// there.
+// countSince adds to out the (device, CVE) changes of devices since a time, from their findings' history, in CVE order: a finding
+// created since then and open now is opened, unless another of its CVE was open on its device then (a re-row); one handled since
+// then and handled now is closed (handled when it, or another row of its CVE left there, is accepted or mitigated), unless its CVE is
+// open on its device now; one opened again since then and open now (not created since) is opened again. A finding of counted (the
+// snapshot of the devices named: one a merge or split moved) is counted there.
 func (s *Service) countSince(ctx context.Context, out *oc.Outcome, devices []string, since time.Time, counted map[string]snapFinding) error {
 	ids, _ := json.Marshal(devices)
-	rows, err := s.rd(ctx).QueryContext(ctx, `SELECT f.id, f.cve, f.state = 'open', ifnull(f.resolution, '') IN ('accepted', 'mitigated'),
+	rows, err := s.rd(ctx).QueryContext(ctx, `SELECT f.id, f.asset_id, f.cve, f.state = 'open', ifnull(f.resolution, '') IN ('accepted', 'mitigated'),
 			max(e.kind = 'created'), max(e.kind = 'handled'), max(e.kind = 'reopened'),
-			EXISTS (SELECT 1 FROM fnd_finding o WHERE o.asset_id IN (SELECT value FROM json_each(?1)) AND o.cve = f.cve AND o.state = 'open')
+			EXISTS (SELECT 1 FROM fnd_finding o WHERE o.asset_id = f.asset_id AND o.cve = f.cve AND o.id <> f.id AND o.state = 'open'),
+			EXISTS (SELECT 1 FROM fnd_finding o WHERE o.asset_id = f.asset_id AND o.cve = f.cve AND o.id <> f.id
+				AND o.resolution IN ('accepted', 'mitigated')),
+			EXISTS (SELECT 1 FROM fnd_finding o WHERE o.asset_id = f.asset_id AND o.cve = f.cve AND o.id <> f.id AND o.first_seen < ?2
+				AND (o.state = 'open' OR o.resolved_at >= ?2))
 		FROM fnd_finding_event e JOIN fnd_finding f ON f.id = e.finding_id
 		WHERE f.asset_id IN (SELECT value FROM json_each(?1)) AND e.ts >= ?2 AND e.kind IN ('created', 'handled', 'reopened')
-		GROUP BY f.id ORDER BY f.cve, f.id`, string(ids), store.FormatTS(since))
+		GROUP BY f.id ORDER BY f.cve, f.asset_id, f.id`, string(ids), store.FormatTS(since))
 	if err != nil {
 		return fmt.Errorf("findings: reading the devices' history: %w", err)
 	}
 	defer func() { _ = rows.Close() }()
 	for rows.Next() {
-		var id, cve string
-		var open, kept, created, handled, reopened, stillOpen bool
-		if err := rows.Scan(&id, &cve, &open, &kept, &created, &handled, &reopened, &stillOpen); err != nil {
+		var id, dev, cve string
+		var open, kept, created, handled, reopened, otherOpen, otherKept, openBefore bool
+		if err := rows.Scan(&id, &dev, &cve, &open, &kept, &created, &handled, &reopened, &otherOpen, &otherKept, &openBefore); err != nil {
 			return fmt.Errorf("findings: reading the devices' history: %w", err)
 		}
 		if _, ok := counted[id]; ok {
 			continue
 		}
 		switch {
-		case created && open:
-			out.Opened.Add(cve)
+		case created && open && !openBefore:
+			out.Opened.Add(dev, cve)
 		case created:
-		case reopened && open:
-			out.Reopened.Add(cve)
-		case stillOpen: // the CVE is open on the devices: a row of it handled is no change of the CVE
-		case handled && !open && kept:
-			out.Handled.Add(cve)
-		case handled && !open:
-			out.Closed.Add(cve)
+		case reopened && open && !openBefore:
+			out.Reopened.Add(dev, cve)
+		case open, otherOpen: // the CVE is open on the device: no change of it
+		case handled && (kept || otherKept):
+			out.Handled.Add(dev, cve)
+		case handled:
+			out.Closed.Add(dev, cve)
 		}
 	}
 	return rows.Err()

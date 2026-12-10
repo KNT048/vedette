@@ -82,7 +82,7 @@
                 "type": "integer",
                 "minimum": 0,
                 "maximum": 9007199254740991,
-                "description": "How many CVEs: a CVE counts once, whatever number of its findings changed (one per software line, a device merged into another); a finding folded into another open one of its CVE is no change"
+                "description": "How many (device, CVE): a CVE counts once per device, whatever number of its findings changed (one per software line); a finding folded into another row of its CVE is no change, and a device merged into another counts its CVEs on the devices left"
               },
               "cves": {
                 "maxItems": 5,
@@ -107,7 +107,7 @@
                 "type": "integer",
                 "minimum": 0,
                 "maximum": 9007199254740991,
-                "description": "How many CVEs: a CVE counts once, whatever number of its findings changed (one per software line, a device merged into another); a finding folded into another open one of its CVE is no change"
+                "description": "How many (device, CVE): a CVE counts once per device, whatever number of its findings changed (one per software line); a finding folded into another row of its CVE is no change, and a device merged into another counts its CVEs on the devices left"
               },
               "cves": {
                 "maxItems": 5,
@@ -132,7 +132,7 @@
                 "type": "integer",
                 "minimum": 0,
                 "maximum": 9007199254740991,
-                "description": "How many CVEs: a CVE counts once, whatever number of its findings changed (one per software line, a device merged into another); a finding folded into another open one of its CVE is no change"
+                "description": "How many (device, CVE): a CVE counts once per device, whatever number of its findings changed (one per software line); a finding folded into another row of its CVE is no change, and a device merged into another counts its CVEs on the devices left"
               },
               "cves": {
                 "maxItems": 5,
@@ -157,7 +157,7 @@
                 "type": "integer",
                 "minimum": 0,
                 "maximum": 9007199254740991,
-                "description": "How many CVEs: a CVE counts once, whatever number of its findings changed (one per software line, a device merged into another); a finding folded into another open one of its CVE is no change"
+                "description": "How many (device, CVE): a CVE counts once per device, whatever number of its findings changed (one per software line); a finding folded into another row of its CVE is no change, and a device merged into another counts its CVEs on the devices left"
               },
               "cves": {
                 "maxItems": 5,
@@ -244,10 +244,15 @@
                 "minimum": -9007199254740991,
                 "maximum": 9007199254740991,
                 "description": "The event log position when the write was done: send it as `after` to GET /findings/outcome"
+              },
+              "other_changes": {
+                "type": "boolean",
+                "description": "The answer already includes other changes the later read cannot see (old news the reader matches, a match that ran then): send it as `others`"
               }
             },
             "required": [
-              "after"
+              "after",
+              "other_changes"
             ],
             "additionalProperties": false
           }
@@ -57857,6 +57862,19 @@
               "description": "Outcome.follow.after of the write; absent: 0",
               "type": "string",
               "pattern": "^[0-9]{1,18}$"
+            }
+          },
+          {
+            "name": "others",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "Outcome.follow.other_changes of the write: its answer already included other changes (old news the reader matched, a match running then); the read says so too",
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
             }
           }
         ],

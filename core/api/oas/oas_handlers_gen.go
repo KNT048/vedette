@@ -26678,6 +26678,10 @@ func (s *Server) handleFindingsGetFindingsOutcomeRequest(args [0]string, argsEsc
 					Name: "after",
 					In:   "query",
 				}: params.After,
+				{
+					Name: "others",
+					In:   "query",
+				}: params.Others,
 			},
 			Raw: r,
 		}

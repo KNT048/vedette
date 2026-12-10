@@ -357369,10 +357369,15 @@ func (s *OutcomeFollow) encodeFields(e *jx.Encoder) {
 		e.FieldStart("after")
 		e.Int(s.After)
 	}
+	{
+		e.FieldStart("other_changes")
+		e.Bool(s.OtherChanges)
+	}
 }
 
-var jsonFieldsNameOfOutcomeFollow = [1]string{
+var jsonFieldsNameOfOutcomeFollow = [2]string{
 	0: "after",
+	1: "other_changes",
 }
 
 // Decode decodes OutcomeFollow from json.
@@ -357396,6 +357401,18 @@ func (s *OutcomeFollow) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"after\"")
 			}
+		case "other_changes":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Bool()
+				s.OtherChanges = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"other_changes\"")
+			}
 		default:
 			return errors.Errorf("unexpected field %q", k)
 		}
@@ -357406,7 +357423,7 @@ func (s *OutcomeFollow) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00000001,
+		0b00000011,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

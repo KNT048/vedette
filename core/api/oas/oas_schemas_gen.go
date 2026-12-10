@@ -106973,6 +106973,49 @@ func (s *FindingsGetFindingsOKItemsItemStatus) UnmarshalText(data []byte) error 
 	}
 }
 
+// Outcome.follow.other_changes of the write: its answer already included other changes (old news the
+// reader matched, a match running then); the read says so too.
+type FindingsGetFindingsOutcomeOthers string
+
+const (
+	FindingsGetFindingsOutcomeOthersTrue  FindingsGetFindingsOutcomeOthers = "true"
+	FindingsGetFindingsOutcomeOthersFalse FindingsGetFindingsOutcomeOthers = "false"
+)
+
+// AllValues returns all FindingsGetFindingsOutcomeOthers values.
+func (FindingsGetFindingsOutcomeOthers) AllValues() []FindingsGetFindingsOutcomeOthers {
+	return []FindingsGetFindingsOutcomeOthers{
+		FindingsGetFindingsOutcomeOthersTrue,
+		FindingsGetFindingsOutcomeOthersFalse,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FindingsGetFindingsOutcomeOthers) MarshalText() ([]byte, error) {
+	switch s {
+	case FindingsGetFindingsOutcomeOthersTrue:
+		return []byte(s), nil
+	case FindingsGetFindingsOutcomeOthersFalse:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FindingsGetFindingsOutcomeOthers) UnmarshalText(data []byte) error {
+	switch FindingsGetFindingsOutcomeOthers(data) {
+	case FindingsGetFindingsOutcomeOthersTrue:
+		*s = FindingsGetFindingsOutcomeOthersTrue
+		return nil
+	case FindingsGetFindingsOutcomeOthersFalse:
+		*s = FindingsGetFindingsOutcomeOthersFalse
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 // Home at a glance, from the same status function as the lists.
 type FindingsGetFindingsOverviewOK struct {
 	// Alert messages (incidents, vulnerabilities; not approval requests) sent and failed in the last
@@ -224570,6 +224613,52 @@ func (o OptFindingsGetFindingsOKItemsItemKevSource) Or(d FindingsGetFindingsOKIt
 	return d
 }
 
+// NewOptFindingsGetFindingsOutcomeOthers returns new OptFindingsGetFindingsOutcomeOthers with value set to v.
+func NewOptFindingsGetFindingsOutcomeOthers(v FindingsGetFindingsOutcomeOthers) OptFindingsGetFindingsOutcomeOthers {
+	return OptFindingsGetFindingsOutcomeOthers{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptFindingsGetFindingsOutcomeOthers is optional FindingsGetFindingsOutcomeOthers.
+type OptFindingsGetFindingsOutcomeOthers struct {
+	Value FindingsGetFindingsOutcomeOthers
+	Set   bool
+}
+
+// IsSet returns true if OptFindingsGetFindingsOutcomeOthers was set.
+func (o OptFindingsGetFindingsOutcomeOthers) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptFindingsGetFindingsOutcomeOthers) Reset() {
+	var v FindingsGetFindingsOutcomeOthers
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptFindingsGetFindingsOutcomeOthers) SetTo(v FindingsGetFindingsOutcomeOthers) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptFindingsGetFindingsOutcomeOthers) Get() (v FindingsGetFindingsOutcomeOthers, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptFindingsGetFindingsOutcomeOthers) Or(d FindingsGetFindingsOutcomeOthers) FindingsGetFindingsOutcomeOthers {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptFindingsGetFindingsOverviewOKExploited returns new OptFindingsGetFindingsOverviewOKExploited with value set to v.
 func NewOptFindingsGetFindingsOverviewOKExploited(v FindingsGetFindingsOverviewOKExploited) OptFindingsGetFindingsOverviewOKExploited {
 	return OptFindingsGetFindingsOverviewOKExploited{
@@ -230529,8 +230618,9 @@ func (s *Outcome) SetUnchangedWhy(val OptString) {
 // Findings that closed: patched, not relevant or a false positive, by Vedette (the data no longer
 // detects them) or by the write.
 type OutcomeClosed struct {
-	// How many CVEs: a CVE counts once, whatever number of its findings changed (one per software line, a
-	// device merged into another); a finding folded into another open one of its CVE is no change.
+	// How many (device, CVE): a CVE counts once per device, whatever number of its findings changed (one
+	// per software line); a finding folded into another row of its CVE is no change, and a device merged
+	// into another counts its CVEs on the devices left.
 	Count int `json:"count"`
 	// The first CVE ids of them (at most 5); count says how many in all.
 	Cves []string `json:"cves"`
@@ -230560,6 +230650,9 @@ func (s *OutcomeClosed) SetCves(val []string) {
 type OutcomeFollow struct {
 	// The event log position when the write was done: send it as `after` to GET /findings/outcome.
 	After int `json:"after"`
+	// The answer already includes other changes the later read cannot see (old news the reader matches, a
+	// match that ran then): send it as `others`.
+	OtherChanges bool `json:"other_changes"`
 }
 
 // GetAfter returns the value of After.
@@ -230567,16 +230660,27 @@ func (s *OutcomeFollow) GetAfter() int {
 	return s.After
 }
 
+// GetOtherChanges returns the value of OtherChanges.
+func (s *OutcomeFollow) GetOtherChanges() bool {
+	return s.OtherChanges
+}
+
 // SetAfter sets the value of After.
 func (s *OutcomeFollow) SetAfter(val int) {
 	s.After = val
 }
 
+// SetOtherChanges sets the value of OtherChanges.
+func (s *OutcomeFollow) SetOtherChanges(val bool) {
+	s.OtherChanges = val
+}
+
 // Findings now handled as accepted risk or mitigated: the device is still affected, so they are not
 // closed.
 type OutcomeHandled struct {
-	// How many CVEs: a CVE counts once, whatever number of its findings changed (one per software line, a
-	// device merged into another); a finding folded into another open one of its CVE is no change.
+	// How many (device, CVE): a CVE counts once per device, whatever number of its findings changed (one
+	// per software line); a finding folded into another row of its CVE is no change, and a device merged
+	// into another counts its CVEs on the devices left.
 	Count int `json:"count"`
 	// The first CVE ids of them (at most 5); count says how many in all.
 	Cves []string `json:"cves"`
@@ -230604,8 +230708,9 @@ func (s *OutcomeHandled) SetCves(val []string) {
 
 // New findings.
 type OutcomeOpened struct {
-	// How many CVEs: a CVE counts once, whatever number of its findings changed (one per software line, a
-	// device merged into another); a finding folded into another open one of its CVE is no change.
+	// How many (device, CVE): a CVE counts once per device, whatever number of its findings changed (one
+	// per software line); a finding folded into another row of its CVE is no change, and a device merged
+	// into another counts its CVEs on the devices left.
 	Count int `json:"count"`
 	// The first CVE ids of them (at most 5); count says how many in all.
 	Cves []string `json:"cves"`
@@ -230699,8 +230804,9 @@ func (s *OutcomeQuestions) SetRemoved(val NilInt) {
 
 // Handled findings that opened again.
 type OutcomeReopened struct {
-	// How many CVEs: a CVE counts once, whatever number of its findings changed (one per software line, a
-	// device merged into another); a finding folded into another open one of its CVE is no change.
+	// How many (device, CVE): a CVE counts once per device, whatever number of its findings changed (one
+	// per software line); a finding folded into another row of its CVE is no change, and a device merged
+	// into another counts its CVEs on the devices left.
 	Count int `json:"count"`
 	// The first CVE ids of them (at most 5); count says how many in all.
 	Cves []string `json:"cves"`

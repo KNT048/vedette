@@ -1581,8 +1581,6 @@
       "version": "Vedette then asks for the version.",
       "unknown": "Vedette still cannot tell; the question stays."
     },
-    "stillOpen_one": "{{count}} question still waits on {{device}}.",
-    "stillOpen_other": "{{count}} questions still wait on {{device}}.",
     "byOutcome": {
       "affected": "Affected, a finding opens:",
       "not_affected": "Not affected, the question closes:",
@@ -1596,6 +1594,8 @@
       "package": "Vedette then asks for the package release, for all {{count}} CVEs.",
       "version": "Vedette then asks for the version, for all {{count}} CVEs.",
       "unknown": "Vedette still cannot tell for any of the {{count}} CVEs; the questions stay."
-    }
+    },
+    "stillDecides_one": "{{count}} CVE it decides still waits for an answer.",
+    "stillDecides_other": "{{count}} CVEs it decides still wait for an answer."
   }
 }

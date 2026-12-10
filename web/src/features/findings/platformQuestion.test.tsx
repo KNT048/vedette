@@ -140,7 +140,7 @@ describe('the answers of a platform question', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save answer' }))
     await within(dialog).findByTestId('dialog-result')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Undo' }))
-    await waitFor(() => expect(within(dialog).getByTestId('dialog-result')).toHaveTextContent(/^Answer removed: Vedette asks again which system OpenSSH 6\.9 on core-switch runs on\. 1 question still waits on core-switch\.$/))
+    await waitFor(() => expect(within(dialog).getByTestId('dialog-result')).toHaveTextContent(/^Answer removed: Vedette asks again which system OpenSSH 6\.9 on core-switch runs on\.$/))
     expect(sent.map((s) => s.body)).toEqual([{ platform: { not: ['alpine'] } }, { platform: { replace: true } }])
     expect(within(dialog).queryByRole('button', { name: 'Undo' })).toBeNull()
   })
@@ -209,7 +209,7 @@ describe('the answers of a platform question', () => {
     await userEvent.selectOptions(within(dialog).getByRole('combobox', { name: 'Release of Alpine Linux' }), 'Alpine Linux 3.23')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save answer' }))
     expect(await within(dialog).findByTestId('dialog-result')).toHaveTextContent(
-      'Saved: OpenSSH 6.9 on core-switch runs on Alpine Linux 3.23. 1 new finding (CVE-2026-1). 1 question still waits on core-switch.')
+      'Saved: OpenSSH 6.9 on core-switch runs on Alpine Linux 3.23. 1 new finding (CVE-2026-1). 1 CVE it decides still waits for an answer.')
     expect(sent.map((s) => s.body)).toEqual([{ platform: { is: 'Alpine Linux 3.23' } }])
     // the questions the answer closes are those the box said close, no more than the box says went
     const ds = decisionsOf(rows, { is: 'Alpine Linux 3.23' })
@@ -245,5 +245,15 @@ describe('the answers of a platform question', () => {
     expect(within(dialog).getByTestId('platform-cves')).toHaveTextContent(/^Decides 4 CVEs: CVE-2026-1, CVE-2026-2, CVE-2026-3, CVE-2026-4 ·/)
     await userEvent.click(within(dialog).getByRole('radio', { name: /^Alpine Linux/ }))
     expect(within(dialog).getByTestId('platform-cves')).toHaveTextContent(/^Decides 3 CVEs: CVE-2026-1, CVE-2026-2, CVE-2026-3 ·/)
+  })
+
+  it('the result names neither every other question of the device nor, after Undo, the question it asks again as a new one', async () => {
+    // the box reports the question an Undo brings back as asked anew (the question that went comes back with a new row)
+    listen(ok(outcome({ devices: ['a-switch'], questions: { removed: 1, open: 36 } })), ok(outcome({ devices: ['a-switch'], questions: { added: 1, open: 37, reason: 'which platform the device runs' } })))
+    const { dialog } = await open([row('CVE-2026-123158')])
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save answer' }))
+    expect(await within(dialog).findByTestId('dialog-result')).toHaveTextContent(/^Saved: OpenSSH 6\.9 on core-switch runs on none of Alpine Linux\.$/)
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Undo' }))
+    await waitFor(() => expect(within(dialog).getByTestId('dialog-result')).toHaveTextContent(/^Answer removed: Vedette asks again which system OpenSSH 6\.9 on core-switch runs on\.$/))
   })
 })

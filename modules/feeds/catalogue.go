@@ -1,6 +1,7 @@
 package feeds
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"database/sql"
@@ -660,194 +661,249 @@ func MatchName(vendor, product string, record bool) (string, string) {
 }
 
 // RangesOf returns the ranges of these CVEs as the match reads them per CVE (matchRows), sorted by CVE, then as stored. A CVE
-// the catalogue does not hold, or holds without ranges, is absent.
+// the catalogue does not hold, or holds without ranges, is absent. MatchReads gives them with the rest of what a match entry reads.
 func (s *Store) RangesOf(ctx context.Context, cves []string) ([]Range, error) {
+	reads, err := s.MatchReads(ctx, cves)
+	if err != nil {
+		return nil, err
+	}
 	var out []Range
-	for chunk := range slices.Chunk(cves, 400) {
-		part, err := json.Marshal(chunk)
-		if err != nil {
-			return nil, fmt.Errorf("feeds: ranges: %w", err)
-		}
-		rows, err := readRanges(ctx, s.db.Reader(), `WHERE r.cve IN (SELECT value FROM json_each(?))`, string(part))
-		if err != nil {
-			return nil, err
-		}
-		for _, per := range groupByCVE(rows) {
-			out = append(out, matchRows(per)...)
-		}
+	for _, cve := range slices.Sorted(maps.Keys(reads)) {
+		out = append(out, reads[cve].Ranges...)
 	}
 	return out, nil
 }
 
 // UnlistedUnaffected returns, per CVE, the products whose own CNA states in the CVE record that every version it does not list is
-// unaffected (Range.UnlistedUnaffectedCPE), as the matcher's CPE names, each once. Findings reads it before it calls a version of a
-// release line the rows do not list undecided: the vendor's own word decides that line. lists is, per CVE, every row of those
-// products' lists as the generic comparison reads them (Range.MatchRow): what the vendor lists as affected, so that the closing gate
-// can state every other version unaffected. A list is given only when it is the product's whole word in the record: every CNA row of
-// the product (any entry, under any spelling that names the same product, MatchName) is the vendor's own, says every unlisted version
-// is unaffected (StatesUnlisted with defaultStatus "unaffected": an entry with another default, or none, may list versions the
-// others do not), is limited to no operating system, and is one the generic comparison reads.
+// unaffected, and the rows of those products' lists (MatchRead's Unlisted and Lists, unlistedUnaffected). A CVE with neither is absent.
 func (s *Store) UnlistedUnaffected(ctx context.Context, cves []string) (names map[string][]string, lists map[string][]AffectedRow, err error) {
+	reads, err := s.MatchReads(ctx, cves)
+	if err != nil {
+		return nil, nil, err
+	}
 	names, lists = map[string][]string{}, map[string][]AffectedRow{}
-	for chunk := range slices.Chunk(cves, 400) {
-		part, err := json.Marshal(chunk)
-		if err != nil {
-			return nil, nil, fmt.Errorf("feeds: unlisted unaffected: %w", err)
+	for cve, m := range reads {
+		if len(m.Unlisted) > 0 {
+			names[cve] = m.Unlisted
 		}
-		rows, err := readRanges(ctx, s.db.Reader(), `WHERE r.origin = 'cna' AND r.cve IN (SELECT value FROM json_each(?))`, string(part))
-		if err != nil {
-			return nil, nil, err
-		}
-		whole := map[[3]string]bool{} // (CVE, vendor, product as the match names them) -> every CNA row of the product is of a whole list
-		for _, r := range rows {
-			v, p := MatchName(r.Vendor, r.Product, true)
-			k := [3]string{r.CVE, v, p}
-			w, seen := whole[k]
-			whole[k] = (w || !seen) && r.VendorCNA && r.StatesUnlisted() && r.DefaultStatus == DefaultUnaffected && recordSystem(r) == "" &&
-				r.Generic() && !recordSkipped(r)
-			if c, ok := r.UnlistedUnaffectedCPE(); ok && !slices.Contains(names[r.CVE], c) {
-				names[r.CVE] = append(names[r.CVE], c)
-			}
-		}
-		for _, r := range rows {
-			v, p := MatchName(r.Vendor, r.Product, true)
-			if !whole[[3]string{r.CVE, v, p}] {
-				continue
-			}
-			if row, ok := r.MatchRow(); ok {
-				lists[r.CVE] = append(lists[r.CVE], row)
-			}
+		if len(m.Lists) > 0 {
+			lists[cve] = m.Lists
 		}
 	}
 	return names, lists, nil
 }
 
-// SchemeRangesOf returns the ranges of these CVEs a product's version scheme reads (RangeScheme): the rows kept in their vendor's
-// notation (Range.Generic false), the CVE records' rows of a product that has a scheme (SchemeProduct: the vendor's own word, read per
-// release train, never by the generic comparison), and for a product whose vendor states its releases in the description (Described)
-// the rows the description gives (describedRows, statedUnaffected). Sorted by CVE, then as stored.
+// SchemeRangesOf returns the ranges of these CVEs a product's version scheme reads (RangeScheme; MatchRead's Schemed, schemeRows), sorted
+// by CVE.
 func (s *Store) SchemeRangesOf(ctx context.Context, cves []string) ([]Range, error) {
-	var out, worded []Range // worded: record rows of a Described product, whose description may say more
-	nvdNamed, err := json.Marshal(nvdNotationCPEs())
-	if err != nil {
-		return nil, fmt.Errorf("feeds: vendor ranges: %w", err)
-	}
-	for chunk := range slices.Chunk(cves, 400) {
-		part, err := json.Marshal(chunk)
-		if err != nil {
-			return nil, fmt.Errorf("feeds: vendor ranges: %w", err)
-		}
-		rows, err := readRanges(ctx, s.db.Reader(), `WHERE r.cve IN (SELECT value FROM json_each(?)) AND (NOT (`+genericRowSQL+`) OR r.origin <> 'nvd'
-OR r.part || ':' || r.vendor || ':' || r.product IN (SELECT value FROM json_each(?)))`, string(part), string(nvdNamed))
-		if err != nil {
-			return nil, err
-		}
-		for _, r := range rows {
-			if !r.Generic() || SchemeProduct(r) {
-				out = append(out, r)
-			}
-			if r.Origin != OriginNVD && describedProduct(r) {
-				worded = append(worded, r)
-			}
-		}
-	}
-	if out, err = s.esxiWords(ctx, out); err != nil {
-		return nil, err
-	}
-	if len(worded) == 0 {
-		slices.SortStableFunc(out, func(a, b Range) int { return strings.Compare(a.CVE, b.CVE) })
-		return out, nil
-	}
-	desc, err := s.descriptionsOf(ctx, worded)
+	reads, err := s.MatchReads(ctx, cves)
 	if err != nil {
 		return nil, err
 	}
-	stated := map[string]bool{} // CVE and product whose stated lines are added
-	for _, r := range worded {
+	var out []Range
+	for _, cve := range slices.Sorted(maps.Keys(reads)) {
+		out = append(out, reads[cve].Schemed...)
+	}
+	return out, nil
+}
+
+// MatchRead is what a match entry reads of one CVE's ranges and record (MatchReads), every part from the same read of its rows.
+type MatchRead struct {
+	// Ranges are the rows the match reads (matchRows: NVD's with the CNA's beside them, else the CVE record's), as stored.
+	Ranges []Range
+	// Unlisted are the products whose own CNA states in the CVE record that every version it does not list is unaffected
+	// (Range.UnlistedUnaffectedCPE), as the matcher's CPE names, each once (unlistedUnaffected). Findings reads it before it calls a
+	// version of a release line the rows do not list undecided: the vendor's own word decides that line. Lists are every row of those
+	// products' lists as the generic comparison reads them (Range.MatchRow), when a list is the product's whole word in the record: what
+	// the vendor lists as affected, so that the closing gate can state every other version unaffected.
+	Unlisted []string
+	Lists    []AffectedRow
+	// Schemed are the rows a product's version scheme reads (RangeScheme, schemeRows): the rows kept in their vendor's notation, the
+	// CVE record's rows of a product that has a scheme, NVD's rows of a product NVD writes in the vendor's notation, and for a product
+	// whose vendor states its releases in the description (Described) the rows the description gives.
+	Schemed []Range
+	// Stamp is the CVE's record stamp (RecordStamps); "" when the catalogue does not hold the CVE.
+	Stamp string
+}
+
+// matchChunk is the most CVEs MatchReads and RecordStamps read at once.
+const matchChunk = 500
+
+// MatchReads returns what a match entry reads of each of these CVEs' ranges and record (MatchRead), each CVE once whatever cves
+// repeats; a CVE the catalogue neither holds nor has rows of is absent. Each chunk of CVEs is read in one read transaction, its range
+// rows once: every part of a CVE's read is of the same rows.
+func (s *Store) MatchReads(ctx context.Context, cves []string) (map[string]MatchRead, error) {
+	cves = slices.Compact(slices.Sorted(slices.Values(cves)))
+	out := make(map[string]MatchRead, len(cves))
+	nvdNamed := map[string]bool{}
+	for _, c := range nvdNotationCPEs() {
+		nvdNamed[c] = true
+	}
+	for chunk := range slices.Chunk(cves, matchChunk) {
+		err := s.readChunk(ctx, chunk, func(ctx context.Context, q queryer, c chunkRead) error {
+			var worded [][]Range // the rows of each CVE with a row of a product whose vendor may state its releases in the description
+			for _, per := range groupByCVE(c.rows) {
+				m := MatchRead{Ranges: matchRows(per), Stamp: c.stamps[per[0].CVE]}
+				m.Unlisted, m.Lists = unlistedUnaffected(per)
+				m.Schemed = schemeRows(per, nvdNamed)
+				if slices.ContainsFunc(per, func(r Range) bool { return r.Origin != OriginNVD && describedProduct(r) }) {
+					worded = append(worded, per)
+				}
+				out[per[0].CVE] = m
+			}
+			for cve, stamp := range c.stamps {
+				if _, ok := out[cve]; !ok {
+					out[cve] = MatchRead{Stamp: stamp}
+				}
+			}
+			if len(worded) == 0 {
+				return nil
+			}
+			cves := make([]string, len(worded))
+			for i, per := range worded {
+				cves[i] = per[0].CVE
+			}
+			desc, err := descriptionsOf(ctx, q, cves)
+			if err != nil {
+				return err
+			}
+			for _, per := range worded {
+				m := out[per[0].CVE]
+				m.Schemed = describedSchemeRows(m.Schemed, per, desc[per[0].CVE])
+				out[per[0].CVE] = m
+			}
+			return nil
+		})
+		if err != nil {
+			return nil, fmt.Errorf("feeds: match reads: %w", err)
+		}
+	}
+	return out, nil
+}
+
+// unlistedUnaffected is MatchRead's Unlisted and Lists of one CVE's rows (by CVE, then as stored): the names of every CNA row that states
+// the unlisted versions unaffected, and the rows of the products whose whole word in the record is such a list. A list is given only
+// when it is the product's whole word in the record: every CNA row of the product (any entry, under any spelling that names the same
+// product, MatchName) is the vendor's own, says every unlisted version is unaffected (StatesUnlisted with defaultStatus "unaffected":
+// an entry with another default, or none, may list versions the others do not), is limited to no operating system, and is one the
+// generic comparison reads.
+func unlistedUnaffected(rows []Range) (names []string, lists []AffectedRow) {
+	whole := map[[2]string]bool{} // product as the match names it -> every CNA row of the product is of a whole list
+	named := make([][2]string, len(rows))
+	for i, r := range rows {
+		if r.Origin != OriginCNA {
+			continue
+		}
+		v, p := MatchName(r.Vendor, r.Product, true)
+		named[i] = [2]string{v, p}
+		w, seen := whole[named[i]]
+		whole[named[i]] = (w || !seen) && r.VendorCNA && r.StatesUnlisted() && r.DefaultStatus == DefaultUnaffected && recordSystem(r) == "" &&
+			r.Generic() && !recordSkipped(r)
+		if c, ok := r.UnlistedUnaffectedCPE(); ok && !slices.Contains(names, c) {
+			names = append(names, c)
+		}
+	}
+	for i, r := range rows {
+		if r.Origin != OriginCNA || !whole[named[i]] {
+			continue
+		}
+		if row, ok := r.MatchRow(); ok {
+			lists = append(lists, row)
+		}
+	}
+	return names, lists
+}
+
+// schemeRead says r is one of the rows a version scheme may read (schemeRows): a row kept in its vendor's notation (version_type LIKE
+// 'vendor:%', which SQLite compares without ASCII case), a CVE record's row, or NVD's row of a product NVD writes in the vendor's
+// notation (nvdNamed: nvdNotationCPEs).
+func schemeRead(r Range, nvdNamed map[string]bool) bool {
+	return vendorLike(r.VersionType) || r.Origin != OriginNVD || nvdNamed[r.Part+":"+r.Vendor+":"+r.Product]
+}
+
+// vendorLike is version_type LIKE 'vendor:%' (genericRowSQL's complement) as SQLite reads it: the prefix in any ASCII case.
+func vendorLike(vt string) bool {
+	if len(vt) < len(VendorNotation) {
+		return false
+	}
+	for i := range len(VendorNotation) {
+		c := vt[i]
+		if 'A' <= c && c <= 'Z' {
+			c += 'a' - 'A'
+		}
+		if c != VendorNotation[i] {
+			return false
+		}
+	}
+	return true
+}
+
+// schemeRows is MatchRead's Schemed of one CVE's rows (by CVE, then as stored) before the description is read (describedSchemeRows): the
+// rows kept in their vendor's notation (Range.Generic false), the CVE record's rows of a product that has a scheme (SchemeProduct: the
+// vendor's own word, read per release train, never by the generic comparison) and NVD's rows of a product NVD writes in the vendor's
+// notation, then what the record's words on ESXi say (esxiWords).
+func schemeRows(rows []Range, nvdNamed map[string]bool) []Range {
+	var out []Range
+	for _, r := range rows {
+		if schemeRead(r, nvdNamed) && (!r.Generic() || SchemeProduct(r)) {
+			out = append(out, r)
+		}
+	}
+	return esxiWords(out, rows)
+}
+
+// describedSchemeRows adds to schemed, one CVE's scheme rows (schemeRows), the rows its description gives for a product whose vendor
+// states its releases there (Described: describedRows; statedUnaffected for a row with a bound, once per product).
+func describedSchemeRows(schemed, rows []Range, description string) []Range {
+	stated := map[string]bool{} // product whose stated lines are added
+	for _, r := range rows {
+		if r.Origin == OriginNVD || !describedProduct(r) { // the record's rows
+			continue
+		}
 		if recordBounded(r) {
-			if k := r.CVE + "|" + r.Part + ":" + r.Vendor + ":" + r.Product; !stated[k] {
+			if k := r.Part + ":" + r.Vendor + ":" + r.Product; !stated[k] {
 				stated[k] = true
-				out = append(out, statedUnaffected(r, desc[r.CVE])...)
+				schemed = append(schemed, statedUnaffected(r, description)...)
 			}
 			continue
 		}
-		out = append(out, describedRows(r, desc[r.CVE])...)
+		schemed = append(schemed, describedRows(r, description)...)
 	}
-	slices.SortStableFunc(out, func(a, b Range) int { return strings.Compare(a.CVE, b.CVE) })
-	return out, nil
+	return schemed
 }
 
-// esxiWords applies, per CVE whose record states ESXi's versions in words (RecordTextType rows), what esxiLineRows says: the rows of
-// the updates that began after the stated fixes are added, and a line the CVE's generic rows (NVD's, CISA's) state affected where the
-// words say it is not keeps no row read from the words.
-func (s *Store) esxiWords(ctx context.Context, out []Range) ([]Range, error) {
-	var cves []string
-	for _, r := range out {
-		if r.VersionType == RecordTextType && esxiRow(r) && !slices.Contains(cves, r.CVE) {
-			cves = append(cves, r.CVE)
-		}
+// esxiWords applies to one CVE's scheme rows (out) what esxiLineRows says when its record states ESXi's versions in words
+// (RecordTextType rows): the rows of the updates that began after the stated fixes are added, and a line the CVE's generic rows
+// (NVD's, CISA's; of rows, every row of the CVE) state affected where the words say it is not keeps no row read from the words.
+func esxiWords(out, rows []Range) []Range {
+	if !slices.ContainsFunc(out, func(r Range) bool { return r.VersionType == RecordTextType && esxiRow(r) }) {
+		return out
 	}
-	if len(cves) == 0 {
-		return out, nil
-	}
-	named := map[string][]Range{}
-	for chunk := range slices.Chunk(cves, 400) {
-		part, err := json.Marshal(chunk)
-		if err != nil {
-			return nil, fmt.Errorf("feeds: vendor ranges: %w", err)
-		}
-		rows, err := readRanges(ctx, s.db.Reader(), `WHERE r.cve IN (SELECT value FROM json_each(?)) AND `+genericRowSQL, string(part))
-		if err != nil {
-			return nil, err
-		}
-		for _, r := range rows {
-			if esxiRow(r) {
-				named[r.CVE] = append(named[r.CVE], r)
-			}
-		}
-	}
-	for _, cve := range cves {
-		var of []Range
-		for _, r := range out {
-			if r.CVE == cve {
-				of = append(of, r)
-			}
-		}
-		add, drop := esxiLineRows(of, named[cve])
-		if len(drop) > 0 {
-			out = slices.DeleteFunc(out, func(r Range) bool {
-				return r.CVE == cve && r.VersionType == RecordTextType && esxiRow(r) && drop[r.StartIncl]
-			})
-		}
-		out = append(out, add...)
-	}
-	return out, nil
-}
-
-// descriptionsOf is the description of each CVE of rows.
-func (s *Store) descriptionsOf(ctx context.Context, rows []Range) (map[string]string, error) {
-	cves := make([]string, 0, len(rows))
+	var named []Range
 	for _, r := range rows {
-		cves = append(cves, r.CVE)
-	}
-	part, err := json.Marshal(slices.Compact(slices.Sorted(slices.Values(cves))))
-	if err != nil {
-		return nil, fmt.Errorf("feeds: descriptions: %w", err)
-	}
-	q, err := s.db.Reader().QueryContext(ctx, `SELECT cve, description FROM feeds_cve WHERE cve IN (SELECT value FROM json_each(?))`, string(part))
-	if err != nil {
-		return nil, fmt.Errorf("feeds: descriptions: %w", err)
-	}
-	defer func() { _ = q.Close() }()
-	out := map[string]string{}
-	for q.Next() {
-		var c, d string
-		if err := q.Scan(&c, &d); err != nil {
-			return nil, fmt.Errorf("feeds: descriptions: %w", err)
+		if !vendorLike(r.VersionType) && esxiRow(r) {
+			named = append(named, r)
 		}
-		out[c] = d
 	}
-	return out, q.Err()
+	add, drop := esxiLineRows(out, named)
+	if len(drop) > 0 {
+		out = slices.DeleteFunc(out, func(r Range) bool { return r.VersionType == RecordTextType && esxiRow(r) && drop[r.StartIncl] })
+	}
+	return append(out, add...)
+}
+
+// descriptionsOf is the description of each of cves.
+func descriptionsOf(ctx context.Context, q queryer, cves []string) (map[string]string, error) {
+	part, err := json.Marshal(cves)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]string{}
+	err = scanStrings(ctx, q, 2, func(v []string) { out[v[0]] = v[1] }, `SELECT cve, description FROM feeds_cve WHERE cve IN (SELECT value FROM json_each(?))`, string(part))
+	if err != nil {
+		return nil, fmt.Errorf("read descriptions: %w", err)
+	}
+	return out, nil
 }
 
 // SchemeCVEs returns the CVEs whose CVE record rows (origin cna or adp) name one of these products: a CVE a vendor states in its own
@@ -1509,19 +1565,81 @@ func (s *Store) publishedOf(ctx context.Context, cve string) (*string, error) {
 	return nil, nil
 }
 
-// rangeStamps puts the stamp fields of the ranges of the CVEs of part (a JSON array): every stored column, the defaultStatus as the row
-// is read (trustRow).
-func (s *Store) rangeStamps(ctx context.Context, part string, put func(cve string, fields ...string)) error {
-	rows, err := s.db.Reader().QueryContext(ctx, `SELECT r.cve, 'range', r.origin, r.part, r.vendor, r.product, r.cpe, r.start_incl, r.start_excl, r.end_incl,
-	r.end_excl, r.fixed, r.version_type, r.default_status, ifnull(r.platforms, ''), ifnull((SELECT c.assigner FROM feeds_cve c WHERE c.cve = r.cve), ''), `+cnaOrgSQL+`
-	FROM json_each(?) j JOIN feeds_cve_range r ON r.cve = j.value
-	ORDER BY r.cve, r.origin, r.part, r.vendor, r.product, r.cpe, r.start_incl, r.start_excl, r.end_incl, r.end_excl, r.fixed, r.version_type,
-	r.default_status, ifnull(r.platforms, '')`, part)
+// chunkRead is one chunk's read (readChunk): the record stamp of each CVE the catalogue holds, and every range row of the chunk's
+// CVEs as the match reads it (through trustRow), by CVE, then as stored.
+type chunkRead struct {
+	stamps map[string]string
+	rows   []Range
+}
+
+// readChunk reads the CVEs of chunk (sorted, each once) in one read transaction and hands what it read to use, with the transaction for
+// any other read of the chunk. The range rows are read once: the stamps hash them as stored, the match reads them through trustRow.
+func (s *Store) readChunk(ctx context.Context, chunk []string, use func(context.Context, queryer, chunkRead) error) error {
+	part, err := json.Marshal(chunk)
 	if err != nil {
 		return err
 	}
-	vals := make([]string, 17)
-	ptrs := make([]any, len(vals))
+	tx, err := s.db.Reader().BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	hs := make(map[string]hash.Hash, len(chunk))
+	put := func(h hash.Hash, fields ...string) {
+		for _, f := range fields {
+			_, _ = h.Write([]byte(f))
+			_, _ = h.Write([]byte{0x1f})
+		}
+		_, _ = h.Write([]byte{0x1e})
+	}
+	// the CVE's own row opens its hash (a CVE the catalogue does not hold has none), with the assigner and the CNA's organization every
+	// row of the CVE is read with (trustRow; alias r as cnaOrgSQL names it): read once per CVE, not once per row
+	who := make(map[string][2]string, len(chunk))
+	err = scanStrings(ctx, tx, 6, func(v []string) {
+		h := sha256.New()
+		hs[v[0]] = h
+		put(h, "cve", v[1], v[2], v[3])
+		who[v[0]] = [2]string{v[4], v[5]}
+	}, `SELECT r.cve, ifnull(r.modified, ''), ifnull(r.nvd_status, ''), r.description, ifnull(r.assigner, ''), `+cnaOrgSQL+`
+	FROM json_each(?) j JOIN feeds_cve r ON r.cve = j.value`, string(part))
+	if err != nil {
+		return fmt.Errorf("read record stamps: %w", err)
+	}
+	err = scanStrings(ctx, tx, 3, func(v []string) {
+		if h, ok := hs[v[0]]; ok {
+			put(h, "ref", v[1], v[2])
+		}
+	},
+		`SELECT r.cve, r.url, r.tags FROM json_each(?) j JOIN feeds_cve_ref r ON r.cve = j.value ORDER BY r.cve, r.url`, string(part))
+	if err != nil {
+		return fmt.Errorf("read record stamps: %w", err)
+	}
+	rows, stored, err := readChunkRanges(ctx, tx, string(part), who)
+	if err != nil {
+		return err
+	}
+	for i, j := 0, 0; i < len(rows); i = j {
+		for j = i + 1; j < len(rows) && rows[j].CVE == rows[i].CVE; j++ {
+		}
+		if h, ok := hs[rows[i].CVE]; ok {
+			stampRanges(h, put, rows[i:j], stored[i:j])
+		}
+	}
+	c := chunkRead{stamps: make(map[string]string, len(hs)), rows: rows}
+	for cve, h := range hs {
+		c.stamps[cve] = hex.EncodeToString(h.Sum(nil))
+	}
+	return use(ctx, tx, c)
+}
+
+// scanStrings runs query and hands each row, n text columns, to row (the slice is reused).
+func scanStrings(ctx context.Context, q queryer, n int, row func([]string), query string, args ...any) error {
+	rows, err := q.QueryContext(ctx, query, args...)
+	if err != nil {
+		return err
+	}
+	vals := make([]string, n)
+	ptrs := make([]any, n)
 	for i := range vals {
 		ptrs[i] = &vals[i]
 	}
@@ -1530,79 +1648,86 @@ func (s *Store) rangeStamps(ctx context.Context, part string, put func(cve strin
 			_ = rows.Close()
 			return err
 		}
-		r := Range{Origin: vals[2], Vendor: vals[4], VersionType: vals[12], DefaultStatus: vals[13], Platforms: []string{}}
-		if vals[14] != "" && json.Unmarshal([]byte(vals[14]), &r.Platforms) != nil {
-			r.Platforms = []string{}
-		}
-		trustRow(&r, vals[15], vals[16])
-		vals[13] = r.DefaultStatus
-		put(vals[0], vals[1:15]...)
+		row(vals)
 	}
 	return errors.Join(rows.Err(), rows.Close())
+}
+
+// readChunkRanges reads every range row of the CVEs of part (a JSON array), by CVE, then as stored, through trustRow with the CVE's
+// assigner and CNA organization (who), as readRanges reads them; stored is each row's defaultStatus and platforms as stored ("" for
+// none), which its record stamp hashes.
+func readChunkRanges(ctx context.Context, q queryer, part string, who map[string][2]string) (out []Range, stored [][2]string, err error) {
+	rows, err := q.QueryContext(ctx, `SELECT r.cve, r.origin, r.part, r.vendor, r.product, r.cpe, r.start_incl, r.start_excl, r.end_incl, r.end_excl, r.fixed,
+	r.version_type, r.default_status, r.platforms FROM feeds_cve_range r WHERE r.cve IN (SELECT value FROM json_each(?)) ORDER BY r.cve, r.id`, part)
+	if err != nil {
+		return nil, nil, fmt.Errorf("read ranges: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	for rows.Next() {
+		var (
+			r  Range
+			pl sql.NullString
+		)
+		if err := rows.Scan(&r.CVE, &r.Origin, &r.Part, &r.Vendor, &r.Product, &r.CPE, &r.StartIncl, &r.StartExcl, &r.EndIncl, &r.EndExcl, &r.Fixed, &r.VersionType,
+			&r.DefaultStatus, &pl); err != nil {
+			return nil, nil, fmt.Errorf("read ranges: %w", err)
+		}
+		stored = append(stored, [2]string{r.DefaultStatus, pl.String})
+		r.Platforms = []string{}
+		if pl.Valid && json.Unmarshal([]byte(pl.String), &r.Platforms) != nil {
+			r.Platforms = []string{}
+		}
+		w := who[r.CVE]
+		trustRow(&r, w[0], w[1])
+		out = append(out, r)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, nil, fmt.Errorf("read ranges: %w", err)
+	}
+	return out, stored, nil
+}
+
+// stampRanges puts into h the stamp fields of one CVE's range rows (rows as read, stored their defaultStatus and platforms as stored):
+// every stored column, the defaultStatus as the row is read (trustRow: a CNA list that changes what a record's word is worth changes
+// the stamp, and a record read again into the same rows does not), in the order of all stored columns.
+func stampRanges(h hash.Hash, put func(hash.Hash, ...string), rows []Range, stored [][2]string) {
+	idx := make([]int, len(rows))
+	for i := range idx {
+		idx[i] = i
+	}
+	slices.SortStableFunc(idx, func(a, b int) int {
+		x, y := &rows[a], &rows[b]
+		return cmp.Or(strings.Compare(x.Origin, y.Origin), strings.Compare(x.Part, y.Part), strings.Compare(x.Vendor, y.Vendor),
+			strings.Compare(x.Product, y.Product), strings.Compare(x.CPE, y.CPE), strings.Compare(x.StartIncl, y.StartIncl),
+			strings.Compare(x.StartExcl, y.StartExcl), strings.Compare(x.EndIncl, y.EndIncl), strings.Compare(x.EndExcl, y.EndExcl),
+			strings.Compare(x.Fixed, y.Fixed), strings.Compare(x.VersionType, y.VersionType), strings.Compare(stored[a][0], stored[b][0]),
+			strings.Compare(stored[a][1], stored[b][1]))
+	})
+	for _, i := range idx {
+		r := &rows[i]
+		put(h, "range", r.Origin, r.Part, r.Vendor, r.Product, r.CPE, r.StartIncl, r.StartExcl, r.EndIncl, r.EndExcl, r.Fixed, r.VersionType,
+			r.DefaultStatus, stored[i][1])
+	}
 }
 
 // RecordStamps returns, for each CVE asked for that the catalogue holds, a stamp that changes whenever its record says something new: a
 // hash of what the catalogue holds of it (NVD's change time and status, the description, every reference with its tags and every
 // affected range of every origin). It never moves when the box only reads the same record again (nvd_at and record_at are read times:
 // an exploited CVE without NVD ranges is read again every recordRecheck). findings keys a check of a CVE's advisories on it, so a
-// changed record is checked again and an unchanged one never is.
+// changed record is checked again and an unchanged one never is. A match entry reads it with the rest of its read (MatchReads).
 func (s *Store) RecordStamps(ctx context.Context, cves []string) (map[string]string, error) {
-	hs := make(map[string]hash.Hash, len(cves))
-	put := func(cve string, fields ...string) {
-		h, ok := hs[cve]
-		if !ok {
-			return
-		}
-		for _, f := range fields {
-			_, _ = h.Write([]byte(f))
-			_, _ = h.Write([]byte{0x1f})
-		}
-		_, _ = h.Write([]byte{0x1e})
-	}
-	read := func(query, part string, n int, open bool) error {
-		rows, err := s.db.Reader().QueryContext(ctx, query, part)
-		if err != nil {
-			return err
-		}
-		vals := make([]string, n)
-		ptrs := make([]any, n)
-		for i := range vals {
-			ptrs[i] = &vals[i]
-		}
-		for rows.Next() {
-			if err := rows.Scan(ptrs...); err != nil {
-				_ = rows.Close()
-				return err
+	cves = slices.Compact(slices.Sorted(slices.Values(cves)))
+	out := make(map[string]string, len(cves))
+	for chunk := range slices.Chunk(cves, matchChunk) {
+		err := s.readChunk(ctx, chunk, func(_ context.Context, _ queryer, c chunkRead) error {
+			for cve, stamp := range c.stamps {
+				out[cve] = stamp
 			}
-			if open { // the CVE's own row opens its hash; a CVE the catalogue does not hold has none
-				hs[vals[0]] = sha256.New()
-			}
-			put(vals[0], vals[1:]...)
-		}
-		return errors.Join(rows.Err(), rows.Close())
-	}
-	for chunk := range slices.Chunk(cves, publishedChunk) {
-		part, err := json.Marshal(chunk)
+			return nil
+		})
 		if err != nil {
 			return nil, fmt.Errorf("feeds: read record stamps: %w", err)
 		}
-		if err := read(`SELECT c.cve, 'cve', ifnull(c.modified, ''), ifnull(c.nvd_status, ''), c.description
-			FROM json_each(?) j JOIN feeds_cve c ON c.cve = j.value ORDER BY c.cve`, string(part), 5, true); err != nil {
-			return nil, fmt.Errorf("feeds: read record stamps: %w", err)
-		}
-		if err := read(`SELECT r.cve, 'ref', r.url, r.tags FROM json_each(?) j JOIN feeds_cve_ref r ON r.cve = j.value
-			ORDER BY r.cve, r.url`, string(part), 4, false); err != nil {
-			return nil, fmt.Errorf("feeds: read record stamps: %w", err)
-		}
-		// a range's defaultStatus as it is read (trustRow): a CNA list that changes what a record's word is worth changes the stamp,
-		// and a record read again into the same rows does not
-		if err := s.rangeStamps(ctx, string(part), put); err != nil {
-			return nil, fmt.Errorf("feeds: read record stamps: %w", err)
-		}
-	}
-	out := make(map[string]string, len(hs))
-	for cve, h := range hs {
-		out[cve] = hex.EncodeToString(h.Sum(nil))
 	}
 	return out, nil
 }

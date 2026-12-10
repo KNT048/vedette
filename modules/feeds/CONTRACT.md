@@ -224,7 +224,7 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   the same company, or the assigner is the name of a catalogue product only that vendor ships, `productVendors`, or the CVE Program's
   CNA list (INV-41) gives the assigner an organization whose name is the vendor's; an entry that names no vendor is no one's own). A
   CNA row stores the record's word (an ADP's and a no-vendor entry's `unaffected` is stored `unknown`), and every reader of stored ranges
-  reads a third-party CNA's `unaffected` on a generic or model-limited row as `unknown` (`trustRow`: `readRanges`, `Catalogue`'s
+  reads a third-party CNA's `unaffected` on a generic or model-limited row as `unknown` (`trustRow`: `readRanges`, `MatchReads`, `Catalogue`'s
   `RangesComplete`, `RecordStamps`; reader `ranges-18`). A row read for matching says whether its entry's `defaultStatus` is `unaffected` as so read (`AffectedRow.DefaultUnaffected`; never for NVD's rows or a lost row), so the closing gate reads the systems of the vendor's complete list only (findings INV-14w). The reader also stores the record's own `cveMetadata.dateUpdated` (`feeds_cve.record_updated`, `Brief.RecordUpdated`; NULL while no record was read), the freshness research shared between boxes is compared by: never NVD's `modified`, which moves for NVD-only reasons. The
   rows an older reader stored carry no assigner: migration `0003_feeds_record_trust` stores their generic `unaffected` as `unknown`
   until the whole list is read again with reader `ranges-6`, so no stale third-party list decides "not affected" in between

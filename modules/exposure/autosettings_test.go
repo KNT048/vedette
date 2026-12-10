@@ -15,6 +15,7 @@ func TestMigrations_ScheduleSettingsKeepWhatScheduledScansDid(t *testing.T) {
 	t.Parallel()
 	db := storetest.New(t)
 	ctx := t.Context()
+	// migrates on purpose: the test is about migration 0006 on rows written before it
 	if err := store.Migrate(ctx, db, "core", core.Migrations); err != nil {
 		t.Fatal(err)
 	}
@@ -33,6 +34,7 @@ func TestMigrations_ScheduleSettingsKeepWhatScheduledScansDid(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	// migrates on purpose: applies migration 0006 over those rows
 	if err := store.Migrate(ctx, db, "exposure", Migrations); err != nil {
 		t.Fatal(err)
 	}

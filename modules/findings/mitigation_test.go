@@ -162,7 +162,11 @@ func TestMitigation_ALineReadingTheMatchDoesNotCompareIsChecked(t *testing.T) {
 		}); err != nil {
 			t.Fatal(err)
 		}
-		return e.load(id)
+		f, err := loadFinding(ctx, e.db.Reader(), id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return f
 	}
 	agent := Software{ID: "s-1", Display: "Photo Station", Version: "6.1.1", Source: "agent", SeenAt: mark.Add(time.Hour)}
 	if f := check(agent); !f.MitigationSeenAt.IsZero() {

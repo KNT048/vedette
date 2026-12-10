@@ -197,7 +197,12 @@
   "mitigation": {
     "notSeen": "Mitigation not seen: after it was marked, {{what}} ({{at}}).",
     "reviewOn": "Review the measure on {{date}}",
-    "reviewDue": "Review due since {{date}}: check that the measure still holds"
+    "reviewDue": "Review due since {{date}}: check that the measure still holds",
+    "watching_one": "Watching port {{ports}}",
+    "watching_other": "Watching ports {{ports}}",
+    "watchingAny": "Watching any network scan of the software",
+    "more_one": "{{count}} more",
+    "more_other": "{{count}} more"
   },
   "handled": {
     "vedette": "Vedette",

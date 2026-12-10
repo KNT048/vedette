@@ -105,7 +105,7 @@ describe('a mitigation is checked, not closed (S-MIT-1)', () => {
     await userEvent.clear(within(dlg).getByLabelText('What blocks the attack (required)'))
     await userEvent.type(within(dlg).getByLabelText('What blocks the attack (required)'), 'Port 1433 blocked on the host firewall too')
     await userEvent.click(within(dlg).getByRole('button', { name: 'Still mitigated' }))
-    expect(await screen.findByText(`Marked 1 finding mitigated, still affected. Review on ${fmtDate(in90())}.`, {}, T)).toBeInTheDocument()
+    expect(await screen.findByText(`Marked 1 finding mitigated, still affected. Review on ${fmtDate(in90())}. Vedette will tell you if port 1433 answers again.`, {}, T)).toBeInTheDocument()
     await waitFor(() => expect(records.get().find((r) => r.id === 'fv-srvacc-sql-1')).toMatchObject({ resolution: 'mitigated', review_told: false, mitigation_seen: null, review_at: in90() }), T)
     await waitFor(() => expect(screen.queryByTestId('mitigation-not-seen')).toBeNull(), T)
   })

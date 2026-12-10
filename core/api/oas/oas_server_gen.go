@@ -1512,6 +1512,14 @@ type Handler interface {
 	//
 	// POST /findings/{id}/verify
 	FindingsPostFindingsIDVerify(ctx context.Context, req *FindingsPostFindingsIDVerifyReq, params FindingsPostFindingsIDVerifyParams) (*FindingsPostFindingsIDVerifyOK, error)
+	// FindingsPostFindingsMitigationPorts implements findings_post_findings_mitigation_ports operation.
+	//
+	// The open TCP ports the software lines of these findings (one device, at most 500) were read on over
+	// the network, for the Close dialog's Mitigated: the person picks the ones the measure closes (POST
+	// /findings/handle ports). Reads only.
+	//
+	// POST /findings/mitigation-ports
+	FindingsPostFindingsMitigationPorts(ctx context.Context, req *FindingsPostFindingsMitigationPortsReq) (*FindingsPostFindingsMitigationPortsOK, error)
 	// FindingsPostFindingsPossibleCheck implements findings_post_findings_possible_check operation.
 	//
 	// Check possible findings (of one device, or all): queued in front of the research worker, which

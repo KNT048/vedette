@@ -19,11 +19,12 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/knt048/vedette/internal/reporoot"
 
 	"github.com/knt048/vedette/core/exec/exectest"
 	"github.com/knt048/vedette/host/ops"
@@ -50,8 +51,7 @@ type Machine struct {
 
 // Fixture returns the path of a file of host/ops/testdata.
 func Fixture(name string) string {
-	_, file, _, _ := runtime.Caller(0)
-	return filepath.Join(filepath.Dir(file), "..", "testdata", name)
+	return reporoot.Path("host", "ops", "testdata", name)
 }
 
 // NewMachine creates the machine: Ubuntu 24.04, no lock held, apt.conf.d present, core's database

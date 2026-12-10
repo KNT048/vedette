@@ -339,6 +339,20 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   A deep scan's templates speak HTTP to a port whose name nmap gives as a web service (`schemeOf`) and also to a port nmap could not
   name a web service ("ssl/unknown") when the same scan's page request on it got an HTTP answer, https with TLS or a certificate
   (`schemeFor`, `TestSchemeForAWebPortNmapCouldNotName`): ZAP reads the same answer, so the two engines agree on which ports are web.
+  On a web port a deep scan sends, after the technologies templates: the KEV templates of the port's exploited CVEs, the templates
+  with a product tag found there, the pack's generic templates (deep set, naming no product), and the checks of every web port that
+  core chooses from the index (`cmd/vedette` `everyWebPort`), each only when every request it can send is a known GET or HEAD
+  (`pack.Template.Requests`) and never of the login or denial-of-service groups: the exposure checks of the database web consoles
+  that the active web scan never enters (host-api §6.15a; tags `phpmyadmin`, `adminer`, `phppgadmin`, `pgadmin`, `webmin`, `mongo` on
+  a panel or misconfiguration check, at their own set: the deep ones on every deep scan, the disruptive ones with the disruptive
+  checks and the data-change group), so an exposed console is reported though ZAP leaves it alone (phpMyAdmin's checks are all of the disruptive set: such a console is
+  reported only with the disruptive checks and the data-change group on); and nuclei's generic attack
+  checks (`http/vulnerabilities/generic/` of the disruptive set, no product tag, data-change group: reflected XSS, local file
+  inclusion, CRLF, error-based SQL injection, host header injection, an exposed `.env`), which leave core only when the run's mode allows the disruptive
+  checks with the data-change group (`tplFilter`; a run the box starts by itself has none), whoever started the run. Pack
+  2026.11.5: 9 generic attack checks of 114 request lines, 8 console checks of 63 lines beyond the generic ones (4 of 16 lines in the
+  deep set) (`TestExposureEveryPort_TheChecksArePinned`, `TestExposureEveryPort_Budget`,
+  `TestExposureEveryPort_OnlyWithDisruptiveAndChange`).
 - **INV-24** ZAP runs passive (baseline, GET only) on services that answered HTTP on a target that passed this run's gate (INV-1). Its
   image is fetched when the module is switched on and at the box's start with the module on (`PrepareEngines`, the host's
   `zap.prepare`), so the first scan does not find it missing; a scan whose ZAP image is still downloading (`*NotRun`, `engine_unavailable`)

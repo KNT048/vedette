@@ -112,7 +112,7 @@ func TestPortBoundIsTheReachablePlan(t *testing.T) {
 		}
 	}
 	for name, found := range map[string]map[string][]string{"nothing matched": nil, "nginx": {"nginx-version": {"nginx"}}, "every technologies template": every} {
-		plan, _ := webPlan(ix, p, foundTags(ix, products, found, p), tplFilter{m: exposure.ScanMode{Full: true}}, exposure.FullTemplatesPerPort-tech)
+		plan, _ := webPlan(ix, products, p, foundTags(ix, products, found, p), tplFilter{m: exposure.ScanMode{Full: true}}, exposure.FullTemplatesPerPort-tech)
 		if n := int64(tech + len(plan)); n > bound {
 			t.Errorf("%s: %d templates sent, over the bound %d", name, n, bound)
 		}

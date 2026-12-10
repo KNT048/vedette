@@ -7,7 +7,7 @@ import { kindLabel } from '@/lib/deviceTypes'
 import { useCan } from '@/lib/session'
 import { useDeviceAction } from './api'
 import type { DetectedField, DeviceDetail } from './types'
-import { osMoved, type IdentityOutcome } from './identityOutcome'
+import { focusResult, osMoved, type IdentityOutcome } from './identityOutcome'
 import { errorText } from '@/lib/errorText'
 
 /** A trusted source (agent, SNMP, the device's own statement) reads another value than the one a person entered (INV-47). The
@@ -25,14 +25,20 @@ export function DetectedNotice({ d, field, out }: { d: DeviceDetail; field: Dete
   const input = { field, detected: diff?.detected ?? '' }
   const used = diff ? t('detectedNotice.used', { field: t(`detectedNotice.field.${field}`), value: text(diff.detected) }) : ''
   const use = useMutation({
-    mutationFn: () => out
+    mutationFn: async (): Promise<unknown> => out
       ? out.run({ field, lead: used, write: () => act.useDetected.mutateAsync(input), rematch: field === 'hostname' ? false : field === 'kind' ? osMoved(d) : true })
       : act.useDetected.mutateAsync(input).then(() => { toast.success(used) }),
-    onError: (e) => toast.error(errorText(e)),
+    onSuccess: () => { if (out) focusResult(field) }, onError: (e) => toast.error(errorText(e)),
+  })
+  const keep = useMutation({
+    mutationFn: async (): Promise<unknown> => out
+      ? out.run({ field, lead: t('detectedNotice.kept'), write: () => act.keepEntered.mutateAsync(input), rematch: false })
+      : act.keepEntered.mutateAsync(input).then(() => { toast.success(t('detectedNotice.kept')) }),
+    onSuccess: () => { if (out) focusResult(field) }, onError: (e) => toast.error(errorText(e)),
   })
   if (!diff) return null
   const source = diff.basis === 'stated' ? t('detectedNotice.source.stated') : t(`detectedNotice.source.${diff.source}`, { defaultValue: diff.source })
-  const busy = use.isPending || act.keepEntered.isPending
+  const busy = use.isPending || keep.isPending
   return (
     <div role="group" aria-label={t('detectedNotice.label', { field: t(`detectedNotice.field.${field}`) })} data-testid={`detected-${field}`} className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
       <span className="text-meta text-muted [overflow-wrap:anywhere]">
@@ -41,8 +47,8 @@ export function DetectedNotice({ d, field, out }: { d: DeviceDetail; field: Dete
       <span className="flex flex-wrap gap-2">
         <Button size="sm" disabled={!can || busy} busy={use.isPending} busyLabel={t('common:busy.saving')} title={needRole}
           onClick={() => use.mutate()}>{t('detectedNotice.use')}</Button>
-        <Button size="sm" variant="ghost" disabled={!can || busy} busy={act.keepEntered.isPending} busyLabel={t('common:busy.saving')} title={needRole}
-          onClick={() => act.keepEntered.mutate(input, { onSuccess: () => toast.success(t('detectedNotice.kept')), onError: (e) => toast.error(errorText(e)) })}>{t('detectedNotice.keep')}</Button>
+        <Button size="sm" variant="ghost" disabled={!can || busy} busy={keep.isPending} busyLabel={t('common:busy.saving')} title={needRole}
+          onClick={() => keep.mutate()}>{t('detectedNotice.keep')}</Button>
       </span>
     </div>
   )

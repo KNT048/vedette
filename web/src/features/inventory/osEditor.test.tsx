@@ -7,23 +7,31 @@ import { server } from '@/test/server'
 import { assetsStore, findingsStore } from '@/mocks/stores'
 import type { FindingRow } from '@/features/findings/types'
 import { ensureBox } from './mocks'
-import { findingsChange, matchedSince, outcomePoll } from './identityOutcome'
+import { findingsChange, matchedSince, outcomePoll, resultText, type IdentityResult } from './identityOutcome'
 
 // The device's OS on the device page (INV-41): the OS in use and where it comes from, a person's OS against what the device states,
-// and the Edit dialog that picks a value a source read, types another or goes back to what Vedette detects. After a save the page says
-// what the match that followed did to the findings. The sample Junos switch (a-sw02) has "FreeBSD" set by hand; its SNMP answer
-// states JUNOS 15.1R7.9 and a network scan's fingerprint reads FreeBSD 11.X.
+// and the Edit dialog that picks a value a source read, types another or goes back to what Vedette detects. A dialog stays open on
+// what its save did; a one-click action says it in the status line under the field. The sample Junos switch (a-sw02) has "FreeBSD"
+// set by hand; its SNMP answer states JUNOS 15.1R7.9 and a network scan's fingerprint reads FreeBSD 11.X. Its BIND flaw opens when
+// the OS in use is Junos again and closes when a person's OS says otherwise; a match that changes nothing leaves the findings as they
+// were, as on the box.
 vi.setConfig({ testTimeout: 30_000 })
 const T = { timeout: 5000 }
 const keep = { ...outcomePoll }
 beforeEach(() => { ensureBox(); outcomePoll.reads = 3; outcomePoll.ms = 20 })
-afterEach(() => { Object.assign(outcomePoll, keep) })
+afterEach(() => { Object.assign(outcomePoll, keep); server.events.removeAllListeners() })
 
+const LATE = 'Saved. Vedette has not shown what this changed for the findings yet.'
 const osRow = async () => (await screen.findByText('OS or firmware', { selector: 'dt' }, T)).nextElementSibling as HTMLElement
 const asset = (id: string) => assetsStore.get().find((a) => a.id === id)!
 const openEditor = async (user: ReturnType<typeof userEvent.setup>) => {
   await user.click(await screen.findByRole('button', { name: 'Edit OS or firmware' }, T))
   return screen.findByRole('dialog', { name: 'OS or firmware' }, T)
+}
+const patches = () => {
+  const sent: unknown[] = []
+  server.events.on('request:start', async ({ request }) => { if (request.method === 'PATCH') sent.push(await request.clone().json()) })
+  return sent
 }
 
 describe('the device OS: what is in use and where it comes from', () => {
@@ -34,6 +42,8 @@ describe('the device OS: what is in use and where it comes from', () => {
     expect(row).toHaveTextContent(/Set by hand on \d/)
     expect(within(row).getByTestId('os-conflict')).toHaveTextContent('You set FreeBSD; the device states JUNOS 15.1R7.9 over SNMP.')
     expect(within(row).getByRole('button', { name: 'Use detected' })).toBeEnabled()
+    expect(within(row).getByRole('button', { name: 'Keep mine' })).toBeEnabled()
+    expect(within(row).getByRole('status')).toBeEmptyDOMElement() // the status line is there before anything is said in it
     await expectNoA11yViolations(container)
   })
 
@@ -51,6 +61,23 @@ describe('the device OS: what is in use and where it comes from', () => {
     expect(screen.queryByRole('button', { name: 'Edit OS or firmware' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Edit device type' })).toBeNull()
     expect(within(row).queryByRole('button', { name: 'Use detected' })).toBeNull()
+    expect(within(row).queryByRole('button', { name: 'Keep mine' })).toBeNull()
+  })
+
+  it('Keep mine keeps the person\'s OS and the conflict goes quiet, also after a reload', async () => {
+    const user = userEvent.setup()
+    const first = renderApp('/devices/a-sw02')
+    const row = await osRow()
+    await user.click(await within(row).findByRole('button', { name: 'Keep mine' }, T))
+    await waitFor(() => expect(within(row).queryByTestId('os-conflict')).toBeNull(), T)
+    const status = within(row).getByRole('status')
+    expect(status).toHaveTextContent('Keeping your value. This notice shows again if the detected value changes.')
+    await waitFor(() => expect(status).toHaveFocus(), T)
+    expect(within(row).getByTestId('device-os')).toHaveTextContent(/^FreeBSD$/)
+    first.unmount()
+    renderApp('/devices/a-sw02')
+    await waitFor(async () => expect(within(await osRow()).getByTestId('device-os')).toHaveTextContent(/^FreeBSD$/), T)
+    expect(screen.queryByTestId('os-conflict')).toBeNull()
   })
 })
 
@@ -68,66 +95,80 @@ describe('the OS editor', () => {
     expect(mine).toHaveAccessibleDescription(/^Set by hand on \d/)
     expect(within(dialog).getByRole('radio', { name: 'Another system' })).toBeInTheDocument()
     expect(dialog).toHaveTextContent('Used on every page and to match vulnerabilities until you go back to what Vedette detects.')
-    await user.click(within(dialog).getByRole('radio', { name: 'What Vedette detects' }))
+    await user.click(detected)
     expect(dialog).not.toHaveTextContent('Used on every page')
   })
 
-  it('picking a value a source read sets it; when the match does not show in time the page says the findings are still being matched', async () => {
+  it('picking a value a source read sets it; a match that changes no finding shows nothing, and the dialog says only what is known', async () => {
     const user = userEvent.setup()
-    const sent: unknown[] = []
-    server.events.on('request:start', async ({ request }) => { if (request.method === 'PATCH' && request.url.endsWith('/inventory/devices/a-sw02')) sent.push(await request.clone().json()) })
+    const sent = patches()
     renderApp('/devices/a-sw02')
     const dialog = await openEditor(user)
     await user.click(within(dialog).getByRole('radio', { name: 'FreeBSD 11.X' }))
     await user.click(within(dialog).getByRole('button', { name: 'Save' }))
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull(), T)
+    // the dialog stays open on the result: first the check, then what is known
+    expect(await within(dialog).findByTestId('dialog-result', undefined, T)).toHaveTextContent(/^Saved\./)
+    await waitFor(() => expect(within(dialog).getByTestId('dialog-result')).toHaveTextContent(LATE), T)
     expect(sent).toEqual([{ os: 'FreeBSD 11.X' }])
     expect(asset('a-sw02').os?.value).toBe('FreeBSD 11.X')
+    expect(within(dialog).getByRole('radio', { name: 'FreeBSD 11.X' })).toBeDisabled()
+    expect(within(dialog).queryByRole('button', { name: 'Save' })).toBeNull()
+    await user.click(within(dialog).getByRole('button', { name: 'Done' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull(), T)
     const row = await osRow()
     await waitFor(() => expect(within(row).getByTestId('device-os')).toHaveTextContent(/^FreeBSD 11\.X$/), T)
-    // the switch has no finding before or after: nothing shows that the match ran, so nothing is claimed about it
-    expect(await within(row).findByText('Saved. Findings for SW-ACCESS are still being matched; they update on this page.', undefined, T)).toBeInTheDocument()
-    server.events.removeAllListeners()
+    expect(within(row).getByRole('status')).toHaveTextContent(LATE)
   })
 
   it('"What Vedette detects" clears the person\'s OS: back to what the device states, and the result names what the match opened', async () => {
     const user = userEvent.setup()
+    const sent = patches()
     renderApp('/devices/a-sw02')
     const dialog = await openEditor(user)
     await user.click(within(dialog).getByRole('radio', { name: 'What Vedette detects' }))
     await user.click(within(dialog).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(within(dialog).getByTestId('dialog-result')).toHaveTextContent(/^Saved\. 1 finding opened\. See findings$/), T)
+    expect(within(dialog).getByRole('link', { name: 'See findings' })).toHaveAttribute('href', expect.stringContaining('tab=findings'))
+    expect(sent).toEqual([{ os: '' }])
+    expect(findingsStore.get().filter((f) => f.asset_id === 'a-sw02' && f.status === 'suspected').map((f) => f.cve)).toEqual(['CVE-2015-5477'])
+    await user.click(within(dialog).getByRole('button', { name: 'Done' }))
     const row = await osRow()
     await waitFor(() => expect(within(row).getByTestId('device-os')).toHaveTextContent(/^JUNOS 15\.1R7\.9\s*SNMP/), T)
     expect(within(row).queryByTestId('os-conflict')).toBeNull()
-    const result = await within(row).findByText(/^Saved\. 1 finding opened\.$/, undefined, T)
-    expect(result.closest('p')).toHaveAttribute('role', 'status')
-    expect(within(row).getByRole('link', { name: 'See findings' })).toHaveAttribute('href', expect.stringContaining('tab=findings'))
-    expect(findingsStore.get().filter((f) => f.asset_id === 'a-sw02' && f.status === 'suspected').map((f) => f.cve)).toEqual(['CVE-2015-5477'])
   })
 
-  it('Use detected on the conflict line goes back in one click; setting the scan\'s FreeBSD again closes what the match opened', async () => {
+  it('Use detected on the conflict line goes back in one click and says it under the field; setting FreeBSD again closes what was opened', async () => {
     const user = userEvent.setup()
     renderApp('/devices/a-sw02')
     const row = await osRow()
     await user.click(await within(row).findByRole('button', { name: 'Use detected' }, T))
-    expect(await within(row).findByText('The OS is now JUNOS 15.1R7.9. 1 finding opened.', undefined, T)).toBeInTheDocument()
+    const status = within(row).getByRole('status')
+    await waitFor(() => expect(status).toHaveTextContent('The OS is now JUNOS 15.1R7.9. 1 finding opened.'), T)
+    await waitFor(() => expect(status).toHaveFocus(), T)
     const dialog = await openEditor(user)
     expect(within(dialog).getByRole('radio', { name: 'What Vedette detects' })).toBeChecked()
+    expect(status).toBeEmptyDOMElement() // while the dialog is open it says the result itself
     await user.click(within(dialog).getByRole('radio', { name: 'FreeBSD 11.X' }))
     await user.click(within(dialog).getByRole('button', { name: 'Save' }))
-    expect(await within(row).findByText('Saved. 1 finding closed.', undefined, T)).toBeInTheDocument()
+    await waitFor(() => expect(within(dialog).getByTestId('dialog-result')).toHaveTextContent(/^Saved\. 1 finding closed\./), T)
   })
 
-  it('a change the match takes without changing any finding says so', async () => {
+  it('a save that fails leaves the result of the one before to finish', async () => {
+    outcomePoll.reads = 2
+    outcomePoll.ms = 1500
     const user = userEvent.setup()
-    renderApp('/devices/a-srvad') // one open finding (Windows), which the match keeps
-    const dialog = await openEditor(user)
-    await user.click(within(dialog).getByRole('radio', { name: 'Another system' }))
-    await user.type(within(dialog).getByRole('textbox', { name: 'System' }), 'Windows Server 2016 (1607)')
-    await user.click(within(dialog).getByRole('button', { name: 'Save' }))
+    renderApp('/devices/a-sw02')
     const row = await osRow()
-    expect(await within(row).findByText('Saved. No finding changed.', undefined, T)).toBeInTheDocument()
-    expect(asset('a-srvad').os?.value).toBe('Windows Server 2016 (1607)')
+    await user.click(await within(row).findByRole('button', { name: 'Use detected' }, T))
+    const status = within(row).getByRole('status')
+    await waitFor(() => expect(status).toHaveTextContent('The OS is now JUNOS 15.1R7.9. Checking what this changes…'), T)
+    server.use(http.patch('*/api/v1/inventory/devices/:id', () => HttpResponse.json({ error: { code: 'bad_os', message: 'The operating system cannot contain control characters.' } }, { status: 400 })))
+    const dialog = await openEditor(user)
+    await user.click(within(dialog).getByRole('radio', { name: 'FreeBSD 11.X' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }))
+    expect(await within(dialog).findByRole('alert', undefined, T)).toHaveTextContent('The operating system cannot contain control characters.')
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(status).toHaveTextContent('The OS is now JUNOS 15.1R7.9. 1 finding opened.'), { timeout: 8000 })
   })
 
   it('a typed system is checked before it is sent; a refusal stays in the dialog with the box\'s words', async () => {
@@ -150,15 +191,42 @@ describe('the OS editor', () => {
 
   it('saving what is already in use changes nothing and sends nothing', async () => {
     const user = userEvent.setup()
-    let patched = 0
-    server.events.on('request:start', ({ request }) => { if (request.method === 'PATCH') patched++ })
+    const sent = patches()
     renderApp('/devices/a-sw02')
     const dialog = await openEditor(user)
     await user.click(within(dialog).getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull(), T)
-    expect(patched).toBe(0)
-    expect(screen.queryByText(/^Saved\./)).toBeNull()
-    server.events.removeAllListeners()
+    expect(sent).toEqual([])
+    expect(within(await osRow()).getByRole('status')).toBeEmptyDOMElement()
+  })
+})
+
+describe('the type editor', () => {
+  it('a device of unknown type: Save with no type picked sends nothing, and Unknown is never offered as a person\'s type', async () => {
+    const user = userEvent.setup()
+    const sent = patches()
+    renderApp('/devices/a-unk02')
+    await user.click(await screen.findByRole('button', { name: 'Edit device type' }, T))
+    const dialog = await screen.findByRole('dialog', { name: 'Device type' }, T)
+    const select = within(dialog).getByRole('combobox', { name: 'Type' })
+    expect(select).toHaveValue('')
+    expect(within(select).queryByRole('option', { name: 'Unknown' })).toBeNull()
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull(), T)
+    expect(sent).toEqual([])
+    expect(asset('a-unk02').kind).toBe('unknown')
+  })
+
+  it('Save on the type a source reads sends nothing', async () => {
+    const user = userEvent.setup()
+    const sent = patches()
+    renderApp('/devices/a-nas01')
+    await user.click(await screen.findByRole('button', { name: 'Edit device type' }, T))
+    const dialog = await screen.findByRole('dialog', { name: 'Device type' }, T)
+    expect(within(dialog).getByRole('radio', { name: 'NAS' })).toBeChecked()
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull(), T)
+    expect(sent).toEqual([])
   })
 })
 
@@ -168,11 +236,21 @@ describe('what a match did', () => {
     expect(findingsChange([f('a', 'suspected'), f('b', 'confirmed'), f('c', 'not_relevant')], [f('a', 'not_relevant'), f('c', 'suspected'), f('d', 'suspected')])).toEqual({ closed: 2, opened: 2 })
     expect(findingsChange([f('a', 'suspected')], [f('a', 'suspected')])).toEqual({ closed: 0, opened: 0 })
   })
-  it('a match shows by a changed finding or a newer last match after the save, never by an older one', () => {
-    const since = Date.parse('2026-12-02T00:00:00Z')
-    expect(matchedSince([f('a', 'suspected')], [f('a', 'suspected')], since)).toBe(false)
-    expect(matchedSince([f('a', 'suspected')], [f('a', 'suspected', '2026-12-02T00:00:01Z')], since)).toBe(true)
-    expect(matchedSince([], [f('a', 'suspected')], since)).toBe(true)
-    expect(matchedSince([], [], since)).toBe(false)
+  it('a match shows only by a finding that is new, gone or changed', () => {
+    expect(matchedSince([f('a', 'suspected')], [f('a', 'suspected')])).toBe(false)
+    expect(matchedSince([f('a', 'suspected')], [f('a', 'suspected', '2026-12-02T00:00:01Z')])).toBe(true)
+    expect(matchedSince([f('a', 'suspected')], [f('a', 'not_relevant')])).toBe(true)
+    expect(matchedSince([], [f('a', 'suspected')])).toBe(true)
+    expect(matchedSince([], [])).toBe(false)
+  })
+  it('says what is known: the check, the change, nothing changed, or that nothing has shown yet', async () => {
+    const { default: i18n } = await import('@/lib/i18n')
+    const t = i18n.getFixedT('en', 'inventory') as unknown as (k: string, o?: Record<string, unknown>) => string
+    const r = (state: IdentityResult['state'], change?: IdentityResult['change']): IdentityResult => ({ field: 'os', seq: 1, lead: 'Saved.', state, change })
+    expect(resultText(t, r('plain'))).toBe('Saved.')
+    expect(resultText(t, r('checking'))).toBe('Saved. Checking what this changes…')
+    expect(resultText(t, r('done', { closed: 2, opened: 1 }))).toBe('Saved. 2 findings closed, 1 opened.')
+    expect(resultText(t, r('done', { closed: 0, opened: 0 }))).toBe('Saved. No finding changed.')
+    expect(resultText(t, r('late'))).toBe(LATE)
   })
 })

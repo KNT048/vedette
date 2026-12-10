@@ -218,6 +218,17 @@ func (s *Service) findDiffers(ctx context.Context, q querier, id, field, detecte
 			return d, nil
 		}
 	}
+	// A person's OS that a source contradicts is no difference here (osDiffers) but its own block (OSCorrection): the person uses the
+	// reading or keeps theirs against it the same way.
+	if field == "os" {
+		c, err := readOSCorrection(ctx, q, id)
+		if err != nil {
+			return Differs{}, err
+		}
+		if c != nil && c.Disagrees && c.Detected.Value == detected {
+			return Differs{Field: "os", Entered: c.Value, Detected: c.Detected.Value, Source: c.Detected.Source, Basis: c.Detected.Basis, SeenAt: c.Detected.SeenAt}, nil
+		}
+	}
 	return Differs{}, detectedGone()
 }
 

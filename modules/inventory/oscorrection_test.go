@@ -189,3 +189,61 @@ func TestINV52_CorrectedOSLapsesOnANewerReading(t *testing.T) {
 		t.Fatalf("history: %v", e.auditActions())
 	}
 }
+
+// A person's OS that the device's SNMP answer contradicts (a Junos switch set to FreeBSD by hand): the device says so until the
+// person keeps theirs against that reading; a later reading of another value says so again; Use detected on the conflict clears the
+// person's OS. Keep and Use detected take the conflict as they take a detected difference (INV-41, INV-47).
+func TestINV41_KeptOSConflictStaysQuietUntilAnotherReading(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	ip := netip.MustParseAddr("192.0.2.7")
+	rec := func(v string) {
+		t.Helper()
+		e.tick(time.Minute)
+		if err := e.svc.Record(e.ctx(), []observe.Observation{{AssetHint: observe.AssetHint{IP: ip}, Field: observe.OS, Value: v, Source: observe.SNMP, Confidence: 0.9}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rec("JUNOS 15.1R7.9")
+	dev := deviceAt(t, e, ip)
+	if err := e.svc.PatchDevice(e.ctx(), "op@example.com", dev, inventory.Patch{OS: ptr("FreeBSD")}); err != nil {
+		t.Fatal(err)
+	}
+	correction := func() *inventory.OSCorrection {
+		t.Helper()
+		d, err := e.svc.Detail(e.ctx(), dev)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, x := range d.DetectedDiffers {
+			if x.Field == "os" {
+				t.Fatalf("a contradicted OS is its own block, not a detected difference: %+v", x)
+			}
+		}
+		return d.Asset.OSCorrection
+	}
+	if c := correction(); c == nil || !c.Disagrees || c.Detected == nil || c.Detected.Value != "JUNOS 15.1R7.9" {
+		t.Fatalf("the conflict must show: %+v", c)
+	}
+	wantAPIError(t, e.svc.KeepEntered(e.ctx(), "op@example.com", dev, "os", "JUNOS 15.1R8"), 409, "detected_changed")
+	if err := e.svc.KeepEntered(e.ctx(), "op@example.com", dev, "os", "JUNOS 15.1R7.9"); err != nil {
+		t.Fatal(err)
+	}
+	if c := correction(); c == nil || c.Disagrees || c.Value != "FreeBSD" || c.Detected.Value != "JUNOS 15.1R7.9" {
+		t.Fatalf("a kept conflict says nothing, the person's OS stays: %+v", c)
+	}
+	if n := e.count(`SELECT count(*) FROM core_audit WHERE action = 'inventory.keep_entered'`); n != 1 {
+		t.Fatalf("%d keep audit rows", n)
+	}
+
+	rec("JUNOS 15.1R8")
+	if c := correction(); c == nil || !c.Disagrees || c.Detected.Value != "JUNOS 15.1R8" {
+		t.Fatalf("another reading must show the conflict again: %+v", c)
+	}
+	if err := e.svc.UseDetected(e.ctx(), "op@example.com", dev, "os", "JUNOS 15.1R8"); err != nil {
+		t.Fatal(err)
+	}
+	if c := correction(); c != nil {
+		t.Fatalf("Use detected clears the person's OS: %+v", c)
+	}
+}

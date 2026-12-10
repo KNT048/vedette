@@ -29,8 +29,8 @@ import { categoryLabel, categoryOf, kindLabel } from '@/lib/deviceTypes'
 import { AddDeviceDialog } from './AddDeviceDialog'
 import { useAgentReport, useAskReport, useDevice, useDeviceAction } from './api'
 import { DetectedNotice } from './DetectedNotice'
-import { EditButton, Identity, KindDialog, OsDialog, OsValue, OutcomeLine } from './IdentityEdit'
-import { osMoved, useIdentityOutcome, type IdentityOutcome } from './identityOutcome'
+import { EditButton, Identity, KindDialog, OsDialog, OsValue, ResultLine } from './IdentityEdit'
+import { focusResult, osMoved, useIdentityOutcome, type IdentityOutcome } from './identityOutcome'
 import { UncheckableNotice } from './Uncheckable'
 import { useScanning } from '@/features/scanning/api'
 import { scanRefusal } from '@/features/scanning/canScan'
@@ -92,7 +92,7 @@ function KindField({ d, out }: { d: DeviceDetail; out: IdentityOutcome }) {
   const path = `/inventory/devices/${encodeURIComponent(a.id)}`
   const pick = useMutation({
     mutationFn: (kind: AssetKind) => out.run({ field: 'kind', lead: t('detail.kindSaved', { kind: kindLabel(kind) }), write: () => api.patch(path, { kind }), rematch: osMoved(d) }),
-    onError: (e) => toast.error(errorText(e)),
+    onSuccess: () => focusResult('kind'), onError: (e) => toast.error(errorText(e)),
   })
   return (
     <div className="grid gap-1.5">
@@ -123,6 +123,9 @@ function KindField({ d, out }: { d: DeviceDetail; out: IdentityOutcome }) {
   )
 }
 
+/** The rows a change can be made from, each with its status line. */
+const RESULT_ROWS = ['kind', 'vendor', 'model', 'os', 'hostname']
+
 /** The observation the MAC in use comes from, for its source. */
 const macObs = (d: DeviceDetail) => d.observations.find((o) => o.field === 'mac' && o.current)
 
@@ -135,15 +138,14 @@ function About({ d }: { d: DeviceDetail }) {
   const can = useCan('operator')
   const a = d.asset
   const out = useIdentityOutcome(a.id)
-  const device = nameOf(a, kindLabel(a.kind))
   const [editing, setEditing] = useState<'os' | 'kind' | null>(null)
   const row = (label: ReactNode, value: ReactNode, id: string, edit?: ReactNode) => (
     <div className="grid gap-1" key={id}>
       <dt className="flex min-h-6 items-center justify-between gap-2 text-caption text-faint">{label}{edit}</dt>
-      <dd className="min-w-0 text-sm">{value}<OutcomeLine out={out} field={id} device={device} /></dd>
+      <dd className="min-w-0 text-sm">{value}{RESULT_ROWS.includes(id) ? <ResultLine out={out} field={id} hidden={editing === id} /> : null}</dd>
     </div>
   )
-  const edit = (field: 'os' | 'kind', label: string) => (can ? <EditButton label={label} onClick={() => setEditing(field)} /> : undefined)
+  const edit = (field: 'os' | 'kind', label: string) => (can ? <EditButton field={field} label={label} onClick={() => setEditing(field)} /> : undefined)
   const osConflict = !!a.os_correction?.disagrees && !!a.os_correction.detected
   const mac = macObs(d)
   return (

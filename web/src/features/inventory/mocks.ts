@@ -271,6 +271,11 @@ function sameValue(field: DetectedField, a: string, b: string, makerOf = ''): bo
  *  whose OS comes from its declared software row has none: that OS is the row's (Observed.software_id). */
 const sameOs = (a: string, b: string) => { const x = a.trim().toLowerCase(), y = b.trim().toLowerCase(); return x === y || x.startsWith(`${y} `) || y.startsWith(`${x} `) }
 function osCorrectionOf(a: Asset): DeviceDetail['asset']['os_correction'] {
+  const c = readOsCorrection(a)
+  // a conflict the person kept their OS against says nothing until the sources read another value (inv_detected_keep)
+  return c?.disagrees && c.detected && (keptStore.get()[a.id] ?? []).includes(`os\u0000${c.detected.value}`) ? { ...c, disagrees: false } : c
+}
+function readOsCorrection(a: Asset): DeviceDetail['asset']['os_correction'] {
   if (a.os?.software_id) return undefined
   const list = obsOf(a).filter((o) => o.field === 'os')
   const mine = list.filter((o) => o.source === 'manual').sort((x, y) => -compareObs(x, y))[0]
@@ -293,9 +298,16 @@ function differsOf(a: Asset): NonNullable<DeviceDetail['detected_differs']> {
   }
   return out
 }
+/** The difference a person acts on: a detected difference, or a person's OS a source contradicts (its own block, osCorrectionOf). */
+function differsFor(a: Asset, field: string, detected: unknown): NonNullable<DeviceDetail['detected_differs']>[number] | undefined {
+  const d = differsOf(a).find((x) => x.field === field && x.detected === detected)
+  if (d || field !== 'os') return d
+  const c = readOsCorrection(a)
+  return c?.disagrees && c.detected && c.detected.value === detected ? { field: 'os', entered: c.value, detected: c.detected.value, source: c.detected.source, seen_at: c.detected.seen_at } : undefined
+}
 function detectedChoice(request: Request, a: Asset, field: string, detected: unknown): Response | DetectedField {
   if (!(DETECTED_FIELDS as readonly string[]).includes(field)) return fail(400, 'bad_field', 'The field is one of hostname, vendor, model, os or kind.')
-  if (!differsOf(a).some((d) => d.field === field && d.detected === detected)) return fail(409, 'detected_changed', 'The detected value is no longer different from yours, or it changed. Reload the page to see what the device reads now.')
+  if (!differsFor(a, field, detected)) return fail(409, 'detected_changed', 'The detected value is no longer different from yours, or it changed. Reload the page to see what the device reads now.')
   void request
   return field as DetectedField
 }
@@ -1400,7 +1412,7 @@ export const handlers = [
     const detected = (await body<{ detected: string }>(request)).detected
     const field = detectedChoice(request, a, String(params.field), detected)
     if (field instanceof Response) return field
-    const d = differsOf(a).find((x) => x.field === field)!
+    const d = differsFor(a, field, detected)!
     obsStore.update((m) => ({ ...m, [a.id]: obsOf(a).filter((o) => !(o.field === field && o.source === 'manual')) }))
     const read = { value: d.detected, source: d.source, confidence: 0.9, seen_at: d.seen_at }
     assetsStore.update((l) => l.map((x) => (x.id !== a.id ? x : field === 'hostname' ? { ...x, hostname: d.detected } : field === 'kind' ? { ...x, kind: d.detected as AssetKind } : { ...x, [field]: read })))

@@ -392,7 +392,7 @@
       "other": "the sources read {{value}}"
     },
     "result": {
-      "checking": "Checking what this changes in the findings of {{device}}…",
+      "checking": "Checking what this changes…",
       "none": "No finding changed.",
       "closed_one": "{{count}} finding closed",
       "closed_other": "{{count}} findings closed",
@@ -400,7 +400,7 @@
       "opened_other": "{{count}} findings opened",
       "openedToo_one": "{{count}} opened",
       "openedToo_other": "{{count}} opened",
-      "late": "Findings for {{device}} are still being matched; they update on this page.",
+      "late": "Vedette has not shown what this changed for the findings yet.",
       "see": "See findings"
     },
     "os": {
@@ -423,7 +423,8 @@
       "detected": "What Vedette detects",
       "other": "Another type",
       "otherLabel": "Type",
-      "stays": "A type you pick stays until you pick another one."
+      "stays": "A type you pick stays until you pick another one.",
+      "choose": "Choose a type"
     }
   },
   "detail": {

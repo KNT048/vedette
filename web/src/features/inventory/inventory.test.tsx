@@ -1019,8 +1019,10 @@ describe('inventory: device detail (S-INV-1)', () => {
     await user.click(within(dialog).getByRole('radio', { name: 'Another type' }))
     await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Type' }), 'server')
     await user.click(within(dialog).getByRole('button', { name: 'Save' }))
-    expect(await screen.findByText(/Type changed to Server\./, undefined, T)).toBeInTheDocument()
+    // the dialog stays open on what the save did; the OS does not change with this type, so nothing is matched again
+    expect(await within(dialog).findByTestId('dialog-result', undefined, T)).toHaveTextContent(/^Type changed to Server\.$/)
     expect(find('a-nas01').kind).toBe('server')
+    await user.click(within(dialog).getByRole('button', { name: 'Done' }))
     await user.click(screen.getByRole('tab', { name: 'Observations' }))
     const obs = await screen.findByRole('table', { name: 'Observations for this device' }, T)
     await waitFor(() => expect(within(obs).getByText('Server')).toBeInTheDocument(), T)

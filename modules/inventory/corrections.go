@@ -136,11 +136,27 @@ type OSCorrection struct {
 	SetAt string `json:"set_at"`
 	// Detected is the OS the device's sources read without the correction (the value that would win), nil when none read one.
 	Detected *Observed `json:"detected"`
-	// Disagrees: the sources read another OS than the person's ("You set X on <date>; the last scan reads Y").
+	// Disagrees: the sources read another OS than the person's ("You set X; the device states Y over SNMP"), and the person has not
+	// kept theirs against that reading (POST …/differs/os/keep, inv_detected_keep): a kept conflict says nothing until the sources
+	// read another value.
 	Disagrees bool `json:"disagrees"`
 }
 
 func osCorrection(ctx context.Context, q querier, id string) (*OSCorrection, error) {
+	c, err := readOSCorrection(ctx, q, id)
+	if err != nil || c == nil || !c.Disagrees {
+		return c, err
+	}
+	kept, err := keptSet(ctx, q, id)
+	if err != nil {
+		return nil, err
+	}
+	c.Disagrees = !kept[[2]string{"os", c.Detected.Value}]
+	return c, nil
+}
+
+// readOSCorrection is the person's OS with what the sources read, Disagrees whether or not the person kept theirs; nil when none.
+func readOSCorrection(ctx context.Context, q querier, id string) (*OSCorrection, error) {
 	v, at, _, ok, err := manualOS(ctx, q, id)
 	if err != nil || !ok {
 		return nil, err

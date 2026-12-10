@@ -397,7 +397,7 @@ func unlistedLine(in swInfo, v Vuln, key []identity) bool {
 	var own []Affected // the rows that name the line, as decide reads them
 	for _, af := range v.Affected {
 		c, err := af.cpe()
-		if err != nil || af.Lost {
+		if err != nil || af.Lost || af.Range.VendorBranch { // the vendor's range for one line says nothing of the lines it does not name
 			continue
 		}
 		if o, _, _ := entryFor(c, in, key); !o || otherSystem(in, c) || naVersionApart(c, in.ver, v.Affected) || earlierMarker(c, af, v.Affected) {

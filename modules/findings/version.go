@@ -397,6 +397,9 @@ func relString(v version) string {
 // all means every version.
 type VersionRange struct {
 	StartIncl, StartExcl, EndIncl, EndExcl string
+	// VendorBranch: a range the vendor states for one release line in its own notation (feeds Range.OpensOnly). It holds only for a
+	// version written as plain numbers: any other writing is Unknown, never No (Contains).
+	VendorBranch bool
 }
 
 // IsZero reports whether the range has no bounds (all versions).
@@ -413,6 +416,9 @@ func (r VersionRange) fromZero() bool { return r == VersionRange{StartIncl: "0"}
 func (r VersionRange) Contains(v string) Tri {
 	if r.IsZero() {
 		return Yes
+	}
+	if r.VendorBranch && !plainNumeric(v) {
+		return Unknown
 	}
 	if isPlaceholder(v) {
 		return Unknown

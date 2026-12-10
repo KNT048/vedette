@@ -170,10 +170,13 @@ function PlatformForm({ group, all, answers, onClose }: { group: PossibleRow[]; 
   const undoing = act.platform.isPending && undone
   /** What the answer says, in the result's first sentence. */
   const savedText = (a: UncheckedAnswer) => (a.platform?.is ? t('platform.savedIs', { ...words, system: a.platform.is }) : t('platform.savedNot', words))
-  /** What the box says still waits on the device, after the result (a question the answer did not close stays asked). */
-  const after = (o: Outcome | undefined) => (o && o.questions.open > 0 ? t('platform.stillOpen', { count: o.questions.open, device: device.name }) : undefined)
+  /** The CVEs the answer decides that still wait for an answer (their answer asks the version or the package next, or cannot tell): said
+   *  after the result, so a question the answer does not close is never hidden behind the ones it closed. */
+  const after = (ds: Decision[]) => { const n = ds.filter((d) => d.answer.outcome !== 'not_affected' && d.answer.outcome !== 'affected').length; return n ? t('platform.stillDecides', { count: n }) : undefined }
   const undoText = (u: Undo) => t(u.previous ? 'platform.undoneBefore' : 'platform.undone', words)
-  const undoOwn = (u: Undo) => ({ askedAgain: u.previous ? 0 : u.closed })
+  // an Undo to no answer asks again the questions the save closed, which its sentence says: the box reports them asked again, or asked
+  // anew (a question that went comes back with a new row)
+  const undoOwn = (u: Undo) => (u.previous ? {} : { askedAgain: u.closed, asked: u.closed })
   const sendUndo = (u: Undo) => act.platform.mutateAsync({ sid: sw.id, platform: { ...(u.previous ?? {}), replace: true } })
   useEffect(() => () => {
     const u = unread.current
@@ -192,7 +195,7 @@ function PlatformForm({ group, all, answers, onClose }: { group: PossibleRow[]; 
       onSuccess: (res) => (res.changed === false
         ? show({ text: t('platform.same', words), tone: 'ok' }, null)
         // Undo only when the box says what the line held before (absent: that answer was set aside, and no edit puts it back as it was)
-        : show(say.result(res.outcome, { said: savedText(answer), device, own: { answered: closedBy(ds, res.outcome) }, after: after(res.outcome) }),
+        : show(say.result(res.outcome, { said: savedText(answer), device, own: { answered: closedBy(ds, res.outcome) }, after: after(ds) }),
           res.previous !== undefined ? { previous: res.previous, closed: closedBy(ds, res.outcome) } : null)),
     })
   }
@@ -202,7 +205,7 @@ function PlatformForm({ group, all, answers, onClose }: { group: PossibleRow[]; 
     const u = undo
     setUndone(true)
     sendUndo(u).then(
-      (res) => show(say.result(res.outcome, { said: undoText(u), device, own: undoOwn(u), after: after(res.outcome) }), null),
+      (res) => show(say.result(res.outcome, { said: undoText(u), device, own: undoOwn(u) }), null),
       () => setUndone(false),
     )
   }

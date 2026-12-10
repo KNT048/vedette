@@ -23,13 +23,30 @@ import (
 // It is never guessed. A package the catalogue does not name keeps its own name for vendor and product (the Windows publisher when
 // there is one) and so matches nothing.
 
-// linuxProduct is the product of a package: its own name first, then its source package's.
-func linuxProduct(names ...string) (productid.Product, bool) {
-	for _, n := range names {
+// linuxProduct is the product of a deb, rpm or Arch package: its own name first, then its source package's. A product the catalogue
+// marks binary_only is found on Alpine only (apkProduct), never here: the same package name on another distribution may be other
+// software, and its sibling packages of the same source are not that product either.
+func linuxProduct(name string, source ...string) (productid.Product, bool) {
+	return productByName(func(n string) (productid.Product, bool) { return productid.Resolve(productid.Linux, n, "", "") }, name, source)
+}
+
+// apkProduct is the product of an Alpine package: like linuxProduct, and a binary_only product is found too, by the package's own
+// name only (never through its origin).
+func apkProduct(name string, origin string) (productid.Product, bool) {
+	return productByName(productid.ResolveApk, name, []string{origin})
+}
+
+func productByName(own func(string) (productid.Product, bool), name string, source []string) (productid.Product, bool) {
+	if name != "" {
+		if p, ok := own(name); ok {
+			return p, true
+		}
+	}
+	for _, n := range source {
 		if n == "" {
 			continue
 		}
-		if p, ok := productid.Resolve(productid.Linux, n, "", ""); ok {
+		if p, ok := productid.ResolveSourceName(n); ok {
 			return p, true
 		}
 	}
@@ -218,6 +235,19 @@ func mapPackages(snaps map[string][]row, limit int) (items []observe.Software, d
 		}
 	}
 	rpmRows = false
+	// A binary_only product is the one binary package the catalogue names. Another package of the same source and release (its -openrc,
+	// -doc or -libs) joins its row, as the siblings of any catalogue product do, only when the machine has the named package: a machine
+	// with only the library gets no identity (a library alone does not have the daemon's flaws).
+	type srcRelease struct{ origin, version string }
+	named := map[srcRelease]productid.Product{}
+	for _, r := range snaps["apk_packages"] {
+		if !apkNameRE.MatchString(r["name"]) || !apkver.Valid(r["version"]) || !productid.BinaryOnlyPackage(r["name"]) {
+			continue
+		}
+		if p, ok := productid.ResolveApk(r["name"]); ok {
+			named[srcRelease{cmp.Or(r["origin"], r["name"]), r["version"]}] = p
+		}
+	}
 	for _, r := range snaps["apk_packages"] {
 		if !apkNameRE.MatchString(r["name"]) || !apkver.Valid(r["version"]) {
 			dropped++ // not an Alpine package: never guessed
@@ -230,7 +260,10 @@ func mapPackages(snaps map[string][]row, limit int) (items []observe.Software, d
 		if !apkNameRE.MatchString(origin) {
 			origin = name
 		}
-		p, ok := linuxProduct(name, origin)
+		p, ok := apkProduct(name, origin)
+		if !ok {
+			p, ok = named[srcRelease{origin, r["version"]}]
+		}
 		switch {
 		case ok && p.Upstream:
 			addPackage(p, name, upstream, false, "", "", observe.PkgMeta{})

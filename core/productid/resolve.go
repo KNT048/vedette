@@ -30,7 +30,7 @@ func Resolve(src Source, name, vendor, cpe string) (Product, bool) {
 	}
 	switch src {
 	case Linux:
-		return resolveLinux(name)
+		return resolveLinux(name, false)
 	case Windows:
 		return resolveWindows(name)
 	case CPE:
@@ -39,9 +39,24 @@ func Resolve(src Source, name, vendor, cpe string) (Product, bool) {
 	return Product{}, false
 }
 
-func resolveLinux(name string) (Product, bool) {
+// ResolveApk is Resolve for a package name of an Alpine apk database: the one source a binary_only entry applies to (the catalogue
+// checked those names against Alpine's index; the same name on another distribution may be other software).
+func ResolveApk(name string) (Product, bool) {
+	if len(name) > maxName {
+		return Product{}, false
+	}
+	return resolveLinux(name, true)
+}
+
+// BinaryOnlyPackage is whether the catalogue names this package for a binary_only product.
+func BinaryOnlyPackage(name string) bool { return cat.binaryOnly(name) }
+
+func resolveLinux(name string, apk bool) (Product, bool) {
 	n := strings.ToLower(strings.TrimSpace(name))
 	if l, ok := cat.linux[n]; ok {
+		if l.binaryOnly && !apk {
+			return Product{}, false
+		}
 		p := withPatterns(l.e, name)
 		p.Upstream = l.upstream
 		return p, true
@@ -50,6 +65,22 @@ func resolveLinux(name string) (Product, bool) {
 		return withPatterns(e, name), true
 	}
 	return byPattern(name)
+}
+
+// ResolveSourceName is the product of a source package's name (the origin of an apk, the Source of a deb): Resolve for Linux, except
+// that a product the catalogue marks binary_only (it names the one binary package of a source, not its siblings) is not found by it.
+// Resolve itself never finds a binary_only product either: only ResolveApk does.
+func ResolveSourceName(name string) (Product, bool) {
+	if cat.binaryOnly(name) {
+		return Product{}, false
+	}
+	return Resolve(Linux, name, "", "")
+}
+
+// binaryOnly is whether the catalogue names the package for a binary_only product.
+func (c *catalogue) binaryOnly(name string) bool {
+	l, ok := c.linux[strings.ToLower(strings.TrimSpace(name))]
+	return ok && l.binaryOnly
 }
 
 func resolveWindows(name string) (Product, bool) {
@@ -111,7 +142,7 @@ func ResolveStored(vendor, product, display, cpe string) (Product, bool) {
 	// A package name is read only for a row that is a package: one the agent keeps under its own name (vendor and product are the
 	// package's name). A program "Code" by Claris or "Veeam Agent" by Veeam Software is not the package "code" or "veeam".
 	if vendor == "" || Norm(vendor) == Norm(product) {
-		if p, ok := resolveLinux(product); ok {
+		if p, ok := resolveLinux(product, false); ok {
 			return p, true
 		}
 	}

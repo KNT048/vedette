@@ -7,7 +7,7 @@ import type { Held } from '@/features/findings/types'
 /**
  * Why an open finding the data no longer detects stays open: "Held open: Vedette no longer detects it, but no fix is stated for this
  * release line (24 Nov 2026)". Only a stated fix or a person closes it. The box's note, when it wrote one (after an update: what the
- * device runs now and the fix the vendor states), is the line's hover text; the finding's page and drawer say it in full (HeldNotice).
+ * device runs now and the fix the CVE record states), is the line's hover text; the finding's page and drawer say it in full (HeldNotice).
  */
 export function HeldLine({ held: h, className }: { held: Held; className?: string }) {
   const { t } = useTranslation()

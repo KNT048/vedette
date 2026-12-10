@@ -90262,9 +90262,10 @@ type FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeld struct {
 	// says this version is not affected, which never closes a finding: a person decides.
 	Cause FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCause `json:"cause"`
 	// What changed and what the data states, when the cause alone does not say it: after an update, "The
-	// device now runs FRRouting 10.5.7, past 10.5.6, the release the vendor states fixes the 10.5 line
-	// (Vedette found 10.5.3 affected) …"; the products a record names only (others_named); the hardware
-	// a vendor lists (hardware_unproved). null when none.
+	// device now runs FRRouting 10.5.7, past 10.5.6, the release the CVE record states fixes the 10.5 line
+	// (Vedette found 10.5.3 affected). The record lists one range per release line, not every affected
+	// release …"; the products a record names only (others_named); the hardware a vendor lists
+	// (hardware_unproved). null when none.
 	Note NilString `json:"note"`
 	// The version the device runs now, when it moved since the finding was found: the page offers to
 	// confirm the finding patched. null otherwise.
@@ -104351,9 +104352,10 @@ type FindingsGetFindingsIDViewOKHeld struct {
 	// says this version is not affected, which never closes a finding: a person decides.
 	Cause FindingsGetFindingsIDViewOKHeldCause `json:"cause"`
 	// What changed and what the data states, when the cause alone does not say it: after an update, "The
-	// device now runs FRRouting 10.5.7, past 10.5.6, the release the vendor states fixes the 10.5 line
-	// (Vedette found 10.5.3 affected) …"; the products a record names only (others_named); the hardware
-	// a vendor lists (hardware_unproved). null when none.
+	// device now runs FRRouting 10.5.7, past 10.5.6, the release the CVE record states fixes the 10.5 line
+	// (Vedette found 10.5.3 affected). The record lists one range per release line, not every affected
+	// release …"; the products a record names only (others_named); the hardware a vendor lists
+	// (hardware_unproved). null when none.
 	Note NilString `json:"note"`
 	// The version the device runs now, when it moved since the finding was found: the page offers to
 	// confirm the finding patched. null otherwise.
@@ -109251,9 +109253,10 @@ type FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeld struct {
 	// says this version is not affected, which never closes a finding: a person decides.
 	Cause FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCause `json:"cause"`
 	// What changed and what the data states, when the cause alone does not say it: after an update, "The
-	// device now runs FRRouting 10.5.7, past 10.5.6, the release the vendor states fixes the 10.5 line
-	// (Vedette found 10.5.3 affected) …"; the products a record names only (others_named); the hardware
-	// a vendor lists (hardware_unproved). null when none.
+	// device now runs FRRouting 10.5.7, past 10.5.6, the release the CVE record states fixes the 10.5 line
+	// (Vedette found 10.5.3 affected). The record lists one range per release line, not every affected
+	// release …"; the products a record names only (others_named); the hardware a vendor lists
+	// (hardware_unproved). null when none.
 	Note NilString `json:"note"`
 	// The version the device runs now, when it moved since the finding was found: the page offers to
 	// confirm the finding patched. null otherwise.
@@ -135148,9 +135151,10 @@ type FindingsPostFindingsIDReopenOKHeld struct {
 	// says this version is not affected, which never closes a finding: a person decides.
 	Cause FindingsPostFindingsIDReopenOKHeldCause `json:"cause"`
 	// What changed and what the data states, when the cause alone does not say it: after an update, "The
-	// device now runs FRRouting 10.5.7, past 10.5.6, the release the vendor states fixes the 10.5 line
-	// (Vedette found 10.5.3 affected) …"; the products a record names only (others_named); the hardware
-	// a vendor lists (hardware_unproved). null when none.
+	// device now runs FRRouting 10.5.7, past 10.5.6, the release the CVE record states fixes the 10.5 line
+	// (Vedette found 10.5.3 affected). The record lists one range per release line, not every affected
+	// release …"; the products a record names only (others_named); the hardware a vendor lists
+	// (hardware_unproved). null when none.
 	Note NilString `json:"note"`
 	// The version the device runs now, when it moved since the finding was found: the page offers to
 	// confirm the finding patched. null otherwise.
@@ -140140,9 +140144,10 @@ type FindingsPostFindingsIDUnverifyOKHeld struct {
 	// says this version is not affected, which never closes a finding: a person decides.
 	Cause FindingsPostFindingsIDUnverifyOKHeldCause `json:"cause"`
 	// What changed and what the data states, when the cause alone does not say it: after an update, "The
-	// device now runs FRRouting 10.5.7, past 10.5.6, the release the vendor states fixes the 10.5 line
-	// (Vedette found 10.5.3 affected) …"; the products a record names only (others_named); the hardware
-	// a vendor lists (hardware_unproved). null when none.
+	// device now runs FRRouting 10.5.7, past 10.5.6, the release the CVE record states fixes the 10.5 line
+	// (Vedette found 10.5.3 affected). The record lists one range per release line, not every affected
+	// release …"; the products a record names only (others_named); the hardware a vendor lists
+	// (hardware_unproved). null when none.
 	Note NilString `json:"note"`
 	// The version the device runs now, when it moved since the finding was found: the page offers to
 	// confirm the finding patched. null otherwise.
@@ -145118,9 +145123,10 @@ type FindingsPostFindingsIDVerifyOKHeld struct {
 	// says this version is not affected, which never closes a finding: a person decides.
 	Cause FindingsPostFindingsIDVerifyOKHeldCause `json:"cause"`
 	// What changed and what the data states, when the cause alone does not say it: after an update, "The
-	// device now runs FRRouting 10.5.7, past 10.5.6, the release the vendor states fixes the 10.5 line
-	// (Vedette found 10.5.3 affected) …"; the products a record names only (others_named); the hardware
-	// a vendor lists (hardware_unproved). null when none.
+	// device now runs FRRouting 10.5.7, past 10.5.6, the release the CVE record states fixes the 10.5 line
+	// (Vedette found 10.5.3 affected). The record lists one range per release line, not every affected
+	// release …"; the products a record names only (others_named); the hardware a vendor lists
+	// (hardware_unproved). null when none.
 	Note NilString `json:"note"`
 	// The version the device runs now, when it moved since the finding was found: the page offers to
 	// confirm the finding patched. null otherwise.

@@ -1,5 +1,5 @@
 // An open finding the data no longer detects that nothing proves gone: why Vedette keeps it open, where the finding is read (its page
-// and drawer). After an update, what the device runs now, the fix the vendor states and the release line it names (held.note), with
+// and drawer). After an update, what the device runs now, the fix the CVE record states and the release line it names (held.note), with
 // "Confirm patched…" for this one finding: a person's word through the same Close dialog, never a proof. Any other hold says its
 // cause, or the box's note when it wrote one (the products a record names, a mitigation's silence). A finding the vendor lists only
 // on other hardware has its own notice (OtherHardwareNotice).

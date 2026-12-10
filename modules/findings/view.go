@@ -768,9 +768,9 @@ func eventOf(e Event) (eventJS, bool) {
 		return eventJS{}, false
 	}
 	out := eventJS{TS: store.FormatTS(e.TS), Actor: e.Actor, Kind: string(e.Kind), Note: optional(e.Detail.Note)}
-	if e.Kind == EvHeld {
+	if e.Kind == EvHeld && (e.Detail.ToVersion == "" || e.Detail.Note == "") {
 		out.Note = optional(strings.TrimSpace(HeldWords(GateCause(e.Detail.Why)) + " " + e.Detail.Note))
-	}
+	} // after an update the note says it all, the reason with it (movedWhy): never the reason twice
 	if e.Kind == EvReviewDue {
 		out.Note = optional("The review day " + e.Detail.AcceptedUntil + " came.")
 	}

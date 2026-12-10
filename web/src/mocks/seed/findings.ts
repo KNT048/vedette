@@ -203,10 +203,10 @@ export function seedFindingRecords(): FindingRecord[] {
     open({ id: 'fv-fw01-ssh-1', asset_id: 'a-fw01', cve: 'CVE-2026-123159', software: ssh, verified: 'device', basis: 'package', fix: fixOf(OPENSSH, 'OpenSSH', 'update', '10.6'), layer: 5, reasons: [] }, 12),
     open({ id: 'fv-fw01-ssh-2', asset_id: 'a-fw01', cve: 'CVE-2026-123158', software: ssh, verified: 'device', basis: 'package', fix: fixOf(OPENSSH, 'OpenSSH', 'update', '10.6'), layer: 5, reasons: [] }, 12),
     open({ id: 'fv-fw01-ssh-3', asset_id: 'a-fw01', cve: 'CVE-2026-123160', software: ssh, verified: 'device', basis: 'package', fix: fixOf(OPENSSH, 'OpenSSH', 'update', '10.6'), layer: 5, reasons: [] }, 12),
-    // RT-BACKUP: updated past the fix MikroTik states for the 7.13 line only; nothing states 7.14 fixed, so it stays open until confirmed.
+    // RT-BACKUP: updated past the fix the CVE record states for the 7.13 line; a range per line is no proof, so it stays open until confirmed.
     open({ id: 'fv-rt02-ros-1', asset_id: 'a-rt02', cve: 'CVE-2026-124310', software: { id: 's-rt02-ros', name: 'RouterOS', version: '7.14' }, verified: 'device',
       basis: 'device_version', fix: fixOf('mikrotik:routeros', 'RouterOS', 'update', '7.13.5'), layer: 5, reasons: [],
-      held: { cause: 'no_proof', at: D(1), version: '7.14', note: 'The device now runs RouterOS 7.14, past 7.13.5, the release the vendor states fixes the 7.13 line (Vedette found 7.12.1 affected). That range names one release line only and does not state 7.14 fixed, so Vedette keeps the finding open until you confirm it is patched.' } }, 20),
+      held: { cause: 'no_proof', at: D(1), version: '7.14', note: 'The device now runs RouterOS 7.14, past 7.13.5, the release the CVE record states fixes the 7.13 line (Vedette found 7.12.1 affected). The record lists one range per release line, not every affected release, so Vedette does not take it as proof and keeps the finding open until you confirm it is patched.' } }, 20),
     // BN340: exploited per Rapid7 (not in CISA KEV), read from a scan banner only: not confirmed yet, no safe check.
     open({ id: 'fv-bn340-ssh-1', asset_id: 'a-bn340', cve: 'CVE-2026-123890', software: { id: 's-bn340-ssh', name: 'OpenSSH', version: '10.2' }, verified: 'no', basis: 'banner_version',
       fix: fixOf(OPENSSH, 'OpenSSH', 'update', '10.6'), layer: 2,

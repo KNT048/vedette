@@ -12,7 +12,7 @@ import { records, unhandled } from './modelMocks'
 
 const T = { timeout: 8000 }
 const AT = '2026-12-01T08:00:00.000Z'
-const MOVED = 'The device now runs FRRouting 10.5.7, past 10.5.6, the release the vendor states fixes the 10.5 line (Vedette found 10.5.3 affected). That range names one release line only and does not state 10.5.7 fixed, so Vedette keeps the finding open until you confirm it is patched.'
+const MOVED = 'The device now runs FRRouting 10.5.7, past 10.5.6, the release the CVE record states fixes the 10.5 line (Vedette found 10.5.3 affected). The record lists one range per release line, not every affected release, so Vedette does not take it as proof and keeps the finding open until you confirm it is patched.'
 
 /** An open finding on RT-BACKUP the data no longer detects, held by `held`. */
 function finding(n: number, held: Held): FindingRecord {

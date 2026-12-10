@@ -311,7 +311,7 @@ export const HeldCause = z.enum(['other_installation', 'conflict_may_cover', 'lo
 export const Held = z.object({
   cause: HeldCause,
   at: iso.describe('When it was held, or its cause or note last changed'),
-  note: z.string().max(500).nullable().describe('What changed and what the data states, when the cause alone does not say it: after an update, "The device now runs FRRouting 10.5.7, past 10.5.6, the release the vendor states fixes the 10.5 line (Vedette found 10.5.3 affected) …"; the products a record names only (others_named); the hardware a vendor lists (hardware_unproved). null when none'),
+  note: z.string().max(500).nullable().describe('What changed and what the data states, when the cause alone does not say it: after an update, "The device now runs FRRouting 10.5.7, past 10.5.6, the release the CVE record states fixes the 10.5 line (Vedette found 10.5.3 affected). The record lists one range per release line, not every affected release …"; the products a record names only (others_named); the hardware a vendor lists (hardware_unproved). null when none'),
   version: z.string().max(200).nullable().describe('The version the device runs now, when it moved since the finding was found: the page offers to confirm the finding patched. null otherwise'),
 }).describe('An open finding the data no longer detects that nothing proves gone: Vedette keeps it open (only a stated fix or a person closes it) and says why')
 export const Fix = z.object({

@@ -1,4 +1,4 @@
-// QA as a real user: a finding Vedette keeps open after the device was updated past the fix the vendor states for one release line only.
+// QA as a real user: a finding Vedette keeps open after the device was updated past the fix the CVE record states for one release line.
 // Its page says what the device runs now, the fix and the line, and offers Confirm patched for that one finding; the person confirms it
 // and the finding closes as patched, on desktop and on a phone.
 // Independent spec that builds its own data; run: pnpm exec playwright test -c playwright.qa.config.ts e2e/qa/held.spec.ts
@@ -27,7 +27,7 @@ test.describe('held after an update: the page says why and the person confirms i
     await page.goto('/findings/fv-rt02-ros-1')
     const notice = page.getByTestId('held-notice')
     await expect(notice).toContainText('Kept open after the update to 7.14')
-    await expect(notice).toContainText('past 7.13.5, the release the vendor states fixes the 7.13 line')
+    await expect(notice).toContainText('past 7.13.5, the release the CVE record states fixes the 7.13 line')
     await noHScroll(page, 'held finding page')
     await expectAccessible(page, 'held finding page')
     await notice.getByRole('button', { name: /^Confirm patched: CVE-2026-124310/ }).click()

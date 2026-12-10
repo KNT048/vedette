@@ -147,7 +147,8 @@ type Detection struct {
 //     (review_due) and stays mitigated: nothing reopens or closes it.
 //   - urgency: the layer, with an event when it changes.
 //   - held: an open finding the data no longer detects while the closing gate proves nothing stays open and detected, with the gate's
-//     cause (Evidence.Held) and an event when the cause first shows or changes; a detection clears the cause (redetected). A safe
+//     cause (Evidence.Held) and an event when the cause first shows or changes, or, after an update (the trigger's to-version), when
+//     what it says of the version the device runs now changes (Evidence.HeldWhy: a newer move); a detection clears the cause (redetected). A safe
 //     check's or a person's confirmation already holds it (no cause recorded), and a handled finding is unchanged.
 //   - reached: a network reading of the line the match does not compare: a person's mitigation is marked "not seen" as on a detection;
 //     nothing else changes.
@@ -480,7 +481,9 @@ func (t *transition) held(cause GateCause, note string, hw *HardwareNote, from, 
 	if f.State != StateOpen || f.proofHolds() { // a person's handling stands; a safe check's or a person's confirmation holds it
 		return nil
 	}
-	if f.Detected && f.held() == cause && f.Evidence.HeldWhy == note { // the same hold: told once (a new note is told: another version)
+	// the same hold is told once; after an update, a note that changed is told again (the device moved on: another version). Any other
+	// note of the same cause (the products a record names, the hardware a vendor lists) is no new event
+	if f.Detected && f.held() == cause && (to == "" || f.Evidence.HeldWhy == note) {
 		if !reflect.DeepEqual(f.Evidence.Hardware, hw) { // the same cause, another hardware note: no event
 			ev := *f.Evidence
 			ev.Hardware = hw

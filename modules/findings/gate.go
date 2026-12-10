@@ -345,14 +345,23 @@ func heldReason(c GateCause) string {
 }
 
 // movedWhy is the note of a hold after the device's version moved (goneHow, version_moved): the version it runs now beside the one
-// found affected, and what the data states of it. Past the fix a vendor's range for one release line names on its own train
-// (branchFixPast), it says so and that the range is no statement of the newer release; else that nothing states the newer release is
-// not affected, and why (heldReason). The page then offers to confirm the finding patched.
+// found affected, and what the data states of it. At or past the fix the CVE record's range for one release line names on its own train
+// (branchFixPast), it says so, and that such a record lists one range per line rather than every affected release, so it is no proof
+// (#1775: the CVE record says it, whoever wrote it: never "the vendor"); a cause other than no_proof is said too. Else that nothing
+// proves the newer release not affected, and why (heldReason). The page then offers to confirm the finding patched.
 func movedWhy(display string, how goneHow, v Vuln, c GateCause) string {
 	if fix, train, ok := branchFixPast(how.to, v); ok {
-		return fmt.Sprintf("The device now runs %s %s, past %s, the release the vendor states fixes the %s line (Vedette found %s affected). "+
-			"That range names one release line only and does not state %s fixed, so Vedette keeps the finding open until you confirm it is patched.",
-			display, clean(how.to), clean(fix), clean(train), clean(how.from), clean(how.to))
+		at := ""
+		if o, _ := compareBound(how.to, fix); o > 0 {
+			at = fmt.Sprintf(", past %s", clean(fix))
+		}
+		also := ""
+		if c != CauseNoProof && c != "" {
+			also = " It also stays open because " + heldReason(c) + "."
+		}
+		return fmt.Sprintf("The device now runs %s %s%s, the release the CVE record states fixes the %s line (Vedette found %s affected). "+
+			"The record lists one range per release line, not every affected release, so Vedette does not take it as proof and keeps the "+
+			"finding open until you confirm it is patched.%s", display, clean(how.to), at, clean(train), clean(how.from), also)
 	}
 	return fmt.Sprintf("The device now runs %s %s (Vedette found %s affected), and nothing proves %s not affected: %s. "+
 		"Vedette keeps the finding open until you confirm it is patched, or the data decides.",

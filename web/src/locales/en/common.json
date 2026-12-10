@@ -644,5 +644,14 @@
     "lastChange": "Your last change ({{time}})",
     "dismiss": "Dismiss",
     "dismissLabel": "Dismiss the result of your last change"
+  },
+  "agentProgram": {
+    "osquery": "osquery",
+    "reporter": "Vedette reporter",
+    "runs": "Runs {{program}} on the machine.",
+    "updateNeeded": "Update needed",
+    "outdated": "This machine runs an older Vedette reporter, which cannot be asked to report now. Run the install command on the machine again to update it (the same command and token, or a new token for this machine); it then reports within five minutes of an ask.",
+    "askOff": "Update the reporter first",
+    "openAgent": "Open the device's agent"
   }
 }

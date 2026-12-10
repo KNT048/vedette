@@ -11,6 +11,7 @@ import { Fragment, useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
+import { useOutcomeWords } from '@/components/common/ActionResult'
 import { CircleHelp, Inbox, Search } from 'lucide-react'
 import { CveRow, DeviceRow, FixRow, ListActions, ListHead, ListSkeleton, ListTable, ShowMore } from '@/components/common/ListTable'
 import { ListToolbar } from '@/components/common/ListParts'
@@ -27,6 +28,7 @@ import { useAiConfig } from '@/features/ai/api'
 import { useAllPossible, usePossibleCheck, useRejectProposal, useReview } from './api'
 import { CheckWithAiButton } from './CheckWithAi'
 import { shortLine } from './parts'
+import { MitigateDialog } from './Mitigate'
 import { AnswerMenu, BulkMenu, CheckChip, CheckDetails, CheckPossible, CheckProgressNow, CheckRunLine, useScrollHere, inReview, inputOf, LineInputDialog, linesOf, nameOf, ProposalActions, rowKey, Settled, useCause, useCoveredWhy, useReason, useRoles, type LineInput, type PossibleLine } from './Possible'
 import { ConfirmDialog, HowItDecided, ReviewFacts } from './ReviewTab'
 import { confidenceOf, evidenceUrl, researchOf } from './research'
@@ -89,13 +91,14 @@ function RowAction({ it, onConfirm }: { it: Item; onConfirm: (r: PossibleRow) =>
   const { t } = useTranslation('findings')
   const roles = useRoles()
   const reject = useRejectProposal()
+  const say = useOutcomeWords()
   const { r, state } = it
   if (state === 'confirm' && r.check) {
     return (
       <>
         <Button size="sm" disabled={!roles.operator} title={roles.needOperator} aria-label={t('review.confirmOf', { cve: r.cve, device: r.device.name })} onClick={() => onConfirm(r)}>{t('nr.confirm')}</Button>
         <Button size="sm" variant="ghost" disabled={!roles.operator} title={roles.needOperator} busy={reject.isPending} busyLabel={t('common:busy.saving')} aria-label={t('review.notRightOf', { cve: r.cve, device: r.device.name })}
-          onClick={() => reject.mutate({ key: r.check!.key }, { onSuccess: () => toast.success(t('review.rejected', { cve: r.cve })), onError: (e) => toast.error(errorText(e)) })}>{t('nr.reject')}</Button>
+          onClick={() => reject.mutate({ key: r.check!.key }, { onSuccess: (res) => say.toast(res.outcome, { said: t('review.rejected', { cve: r.cve }), device: { id: r.device.id, name: r.device.name } }), onError: (e) => toast.error(errorText(e)) })}>{t('nr.reject')}</Button>
       </>
     )
   }
@@ -193,6 +196,7 @@ function LineGroup({ l, open, onToggle, openId, onOpen, onConfirm }: { l: Line; 
   const roles = useRoles()
   const short = useShortReason()
   const [input, setInput] = useState<Exclude<LineInput, null> | null>(null)
+  const [mitigating, setMitigating] = useState(false)
   const [shown, setShown] = useState(FIRST)
   const sw = l.line.software
   const title = sw ? shortLine(sw.name, sw.version) : t('possible.theSoftware')
@@ -212,10 +216,14 @@ function LineGroup({ l, open, onToggle, openId, onOpen, onConfirm }: { l: Line; 
       {need || (sw && !l.items.every((i) => i.state === 'confirm')) ? (
         <ListActions>
           {need ? <Button size="sm" variant="primary" disabled={!roles.operator} title={roles.needOperator} aria-label={t(`possible.line.${need}Of`, { software: full, device: l.line.device.name })} onClick={() => setInput(need)}>{t(`possible.line.${need}`)}</Button> : null}
+          {/* the input may be one the person cannot give (an old device whose version nobody can read): the attack path blocked is
+              an answer of its own, recorded as affected and checked, never a "not affected" */}
+          {need && sw ? <Button size="sm" disabled={!roles.admin} title={roles.needAdmin} aria-label={t('mitigate.lineOf', { software: full, device: l.line.device.name })} onClick={() => setMitigating(true)}>{t('mitigate.menu')}</Button> : null}
           {sw ? <BulkMenu device={l.line.device} line={{ id: sw.id, name: full }} count={l.line.rows.length} text={t('nr.answerAll', { count: l.line.rows.length })} /> : null}
         </ListActions>
       ) : null}
       {input ? <LineInputDialog l={l.line} input={input} onClose={() => setInput(null)} /> : null}
+      {mitigating && sw ? <MitigateDialog device={l.line.device} line={{ id: sw.id }} what={full} count={l.line.rows.length} onClose={() => setMitigating(false)} /> : null}
     </FixRow>
   )
 }

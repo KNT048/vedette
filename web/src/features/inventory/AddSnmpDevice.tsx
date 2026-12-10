@@ -2,7 +2,8 @@ import { useRef, useState, type RefObject } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { useQueryClient } from '@tanstack/react-query'
-import { toast } from 'sonner'
+import { useOutcomeWords } from '@/components/common/ActionResult'
+import type { Outcome } from '@/lib/outcome'
 import { Button } from '@/components/ui/button'
 import { Notice } from '@/components/common/PageHeader'
 import { Field, Input } from '@/components/ui/input'
@@ -36,6 +37,9 @@ export function AddSnmpDevice({ onDone, listOpenRef }: { onDone: () => void; lis
   const [created, setCreated] = useState<{ id: string; name: string } | null>(null)
   const [adopt, setAdopt] = useState<{ id: string; name: string } | null>(null) // the device that already has this address: SNMP goes on it
   const adoptRef = useRef<{ id: string; name: string } | null>(null)
+  // what adding the device came to (its first match), said once the SNMP settings are saved too
+  const added = useRef<Outcome | undefined>(undefined)
+  const say = useOutcomeWords()
   const adoptDevice = (d: { id: string; name: string } | null) => { adoptRef.current = d; setAdopt(d) }
   const [saving, setSaving] = useState(false)
   const address = ip.trim()
@@ -58,6 +62,7 @@ export function AddSnmpDevice({ onDone, listOpenRef }: { onDone: () => void; lis
         try {
           const r = await addDevice.mutateAsync({ ...productFields(product!), name: name.trim() || undefined, ip: address })
           target = { id: r.id, name: r.display }
+          added.current = r.outcome
           setCreated(target)
         } catch (er) {
           setError(errorText(er))
@@ -70,7 +75,8 @@ export function AddSnmpDevice({ onDone, listOpenRef }: { onDone: () => void; lis
       }
       await api.put<DeviceSnmp>(`/inventory/snmp/devices/${encodeURIComponent(target.id)}`, body)
       await qc.invalidateQueries({ queryKey: ['inventory'] })
-      toast.success(t('addDialog.snmp.done', { name: target.name }), { action: { label: t('add.openDevice'), onClick: () => void navigate(`/devices/${target.id}`) } })
+      // what adding the device matched (its SNMP read comes later and is matched as it lands)
+      say.toast(added.current, { said: t('addDialog.snmp.done', { name: target.name }), device: target }, { action: { label: t('add.openDevice'), onClick: () => void navigate(`/devices/${target.id}`) } })
       onDone()
     } finally {
       setSaving(false)

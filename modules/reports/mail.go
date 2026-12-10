@@ -97,10 +97,13 @@ func ItemLine(it HandledItem, loc *time.Location) string {
 // "Other changes".
 func FlowLine(s ReportSummary) string {
 	line := fmt.Sprintf("Open at the start: %d. New: %d. Handled: %d.", s.OpenBefore, s.New, s.Handled)
+	if s.Mitigated > 0 {
+		line += fmt.Sprintf(" Mitigated (still affected): %d.", s.Mitigated)
+	}
 	if s.Reopened > 0 {
 		line += fmt.Sprintf(" Reopened: %d.", s.Reopened)
 	}
-	if other := s.OpenNow - (s.OpenBefore + s.New - s.Handled + s.Reopened); other != 0 {
+	if other := s.OpenNow - (s.OpenBefore + s.New - s.Handled - s.Mitigated + s.Reopened); other != 0 {
 		line += fmt.Sprintf(" Other changes: %+d.", other)
 	}
 	return line + fmt.Sprintf(" Open now: %d.", s.OpenNow)

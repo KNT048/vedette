@@ -1,8 +1,9 @@
 import { cn } from '@/lib/utils'
 import { OPEN_FINDING_STATUSES } from '@/lib/statusCodes'
-import type { Handled, Held, StatusCode, Urgency, Verification } from '@/features/findings/types'
+import type { HandledLike as Handled, Held, StatusCode, Urgency, Verification } from '@/features/findings/types'
 import { HandledLine } from './HandledLine'
 import { HeldLine } from './HeldLine'
+import { MitigationLine } from './MitigationLine'
 import { ReasonsLine } from './ReasonsLine'
 import { StatusBadge } from './StatusBadge'
 import { VerificationLine } from './VerificationLine'
@@ -32,6 +33,8 @@ export function FindingStatusLines({ value: v, badge = true, className }: { valu
     : null
   const held = open && v.held ? <HeldLine held={v.held} /> : null
   const handled = !open && v.handled ? <HandledLine underBadge={badge} handled={v.handled} software={v.software} className="block" /> : null
+  // a mitigation is not a close: what Vedette checks on it (a scan that still reached the flaw, its review day) is said under it
+  const mitigation = !open && v.handled?.resolution === 'mitigated' ? <MitigationLine handled={v.handled} /> : null
   if (!badge && !reasons && !verified && !held && !handled) return null
   return (
     <span data-testid="finding-status" className={cn('grid justify-items-start gap-0.5', className)}>
@@ -40,6 +43,7 @@ export function FindingStatusLines({ value: v, badge = true, className }: { valu
       {verified}
       {held}
       {handled}
+      {mitigation}
     </span>
   )
 }

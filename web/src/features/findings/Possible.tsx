@@ -2,7 +2,7 @@
 // counted apart from the open findings ("158 open findings · 16 possible") and shown after them: in By device one row per device,
 // in By fix one row per product and version, on the device page the device's software lines. Each software line says the one input
 // that would decide its CVEs (the version, the system, the package release) and each CVE says in plain words why it is undecided,
-// with one answer menu (Affected, Not affected, Accept the risk), and one sentence names its cause (what would decide it). "Check N
+// with one answer menu (Affected, Not affected, Mitigated, Accept the risk), and one sentence names its cause (what would decide it). "Check N
 // possible" reads the CVEs' vendor advisories on the box first and asks the AI only about the rest; with an AI provider set up, the box
 // also does this by itself after each match pass. The AI reads the vendor's statement for the release line: affected (its quote found
 // in the page) opens a finding labelled "Read by AI from <host>" that a person rejects in one click; not affected from the vendor's own
@@ -30,7 +30,11 @@ import { VersionDialog } from '@/features/inventory/VersionDialog'
 import { useAiConfig } from '@/features/ai/api'
 import { useAllPossible, useAnswer, useAnswered, useConfirmIdentity, useConfirmProposal, useIgnoreQuestions, usePossibleCheck, useRejectIdentity, useRejectProposal, useStartPossibleCheck, useUnanswer, useUnconfirmIdentity } from './api'
 import { AcceptRiskDialog } from './AcceptRiskDialog'
+import { MitigateDialog } from './Mitigate'
 import { AskDialog, type AskDone } from './AskDialog'
+import { combineOutcomes, outcomeDone, useOutcomeWords, type OutcomeDevice } from '@/components/common/ActionResult'
+import type { Outcome } from '@/lib/outcome'
+import type { WithOutcome } from '@/lib/outcomeFollow'
 import { PAGE_MAX } from './contract'
 import { linkLabels } from './links'
 import { DeviceLine, useDeviceRow } from './parts'
@@ -181,6 +185,7 @@ export function AiReadReject({ check }: { check: PossibleCheck }) {
   const { t } = useTranslation('findings')
   const roles = useRoles()
   const reject = useRejectProposal()
+  const say = useOutcomeWords()
   if (!check.reading || check.rejected) return null
   const host = check.reading.host ?? t('possible.chip.theRecord')
   const community = isCommunity(check)
@@ -188,7 +193,7 @@ export function AiReadReject({ check }: { check: PossibleCheck }) {
     <Button disabled={!roles.operator} title={roles.needOperator ?? (community ? t('foundByAi.communityNotRightHow') : undefined)} busy={reject.isPending} busyLabel={t('common:busy.saving')}
       aria-label={t(community ? 'possible.communityReject' : 'possible.aiReadReject', { host })}
       onClick={() => reject.mutate({ key: check.key }, {
-        onSuccess: () => toast.success(t('possible.aiReadRejected')),
+        onSuccess: (r) => say.toast(r.outcome, { said: t('possible.aiReadRejected') }),
         onError: (e) => toast.error(errorText(e)),
       })}>{t(community ? 'possible.communityRejectShort' : 'possible.aiReadRejectShort')}</Button>
   )
@@ -240,15 +245,16 @@ export function AiIdentityBadge({ identity }: { identity: AiIdentity }) {
 
 /** "Not this product" in one click: the AI's identification is wrong for this software on every device; the findings resting on it
  *  close at once and that product is never offered for this software again. */
-export function AiIdentityReject({ findingId, identity }: { findingId: string; identity: AiIdentity }) {
+export function AiIdentityReject({ findingId, identity, device }: { findingId: string; identity: AiIdentity; device?: OutcomeDevice }) {
   const { t } = useTranslation('findings')
   const roles = useRoles()
   const reject = useRejectIdentity()
+  const say = useOutcomeWords()
   return (
     <Button disabled={!roles.operator} title={roles.needOperator} busy={reject.isPending} busyLabel={t('common:busy.saving')}
       aria-label={t('identity.rejectOf', { title: identity.title })}
       onClick={() => reject.mutate({ id: findingId }, {
-        onSuccess: () => toast.success(t('identity.rejected', { title: identity.title })),
+        onSuccess: (r) => say.toast(r.outcome, { said: t('identity.rejected', { title: identity.title }), device }),
         onError: (e) => toast.error(errorText(e)),
       })}>{t('identity.reject')}</Button>
   )
@@ -257,18 +263,19 @@ export function AiIdentityReject({ findingId, identity }: { findingId: string; i
 /** "Confirm product" on a finding its package metadata identified: a person who knows the device says this software line is that
  *  product, so the vendor's data can decide its CVEs both ways (this line only, while its package metadata stays the same). Once
  *  confirmed the same place offers Undo. Nothing for an identification by AI: the AI's choice is never confirmed this way. */
-export function AiIdentityConfirm({ findingId, identity }: { findingId: string; identity: AiIdentity }) {
+export function AiIdentityConfirm({ findingId, identity, device }: { findingId: string; identity: AiIdentity; device?: OutcomeDevice }) {
   const { t } = useTranslation('findings')
   const roles = useRoles()
   const confirm = useConfirmIdentity()
   const undo = useUnconfirmIdentity()
+  const say = useOutcomeWords()
   if (identity.method !== 'metadata') return null
   if (identity.confirmed) {
     return (
       <Button disabled={!roles.operator} title={roles.needOperator} busy={undo.isPending} busyLabel={t('common:busy.saving')}
         aria-label={t('identity.unconfirmOf', { title: identity.title })}
         onClick={() => undo.mutate({ id: findingId }, {
-          onSuccess: () => toast.success(t('identity.unconfirmed', { title: identity.title })),
+          onSuccess: (r) => say.toast(r.outcome, { said: t('identity.unconfirmed', { title: identity.title }), device }),
           onError: (e) => toast.error(errorText(e)),
         })}>{t('identity.unconfirm')}</Button>
     )
@@ -277,7 +284,7 @@ export function AiIdentityConfirm({ findingId, identity }: { findingId: string; 
     <Button disabled={!roles.operator} title={roles.needOperator} busy={confirm.isPending} busyLabel={t('common:busy.saving')}
       aria-label={t('identity.confirmOf', { title: identity.title })}
       onClick={() => confirm.mutate({ id: findingId }, {
-        onSuccess: () => toast.success(t('identity.confirmed', { title: identity.title })),
+        onSuccess: (r) => say.toast(r.outcome, { said: t('identity.confirmed', { title: identity.title }), device }),
         onError: (e) => toast.error(errorText(e)),
       })}>{t('identity.confirm')}</Button>
   )
@@ -355,7 +362,7 @@ function Conflict({ check, answer }: { check: PossibleCheck | null; answer: 'aff
 
 // ---- answers
 
-type Answering = { kind: 'affected' | 'not_affected' | 'accept' }
+type Answering = { kind: 'affected' | 'not_affected' | 'mitigate' | 'accept' }
 
 /** The answer dialogs of one CVE. Affected needs a note saying what makes the person sure; Not affected says why; both show the
  *  evidence a check found when the answer contradicts it. */
@@ -363,23 +370,32 @@ function AnswerDialogs({ r, answering, onClose }: { r: PossibleRow; answering: A
   const { t } = useTranslation('findings')
   const answer = useAnswer()
   const unanswer = useUnanswer()
+  const say = useOutcomeWords()
   const words = { cve: r.cve, device: r.device.name }
+  const device = { id: r.device.id, name: r.device.name }
   if (answering.kind === 'accept') {
     return <AcceptRiskDialog device={r.device} line={r.software} question={r.id} what={r.cve} count={1} onClose={onClose} />
   }
+  if (answering.kind === 'mitigate') {
+    return <MitigateDialog device={r.device} line={r.software} question={r.id} what={r.cve} count={1} onClose={onClose} />
+  }
   const a = answering.kind
   // "not affected" leaves the list and no finding records it: the toast can take it back (it is also listed under Answered)
-  const undo = a === 'not_affected' ? { label: t('possible.undo'), done: t('possible.askedAgain', words), run: () => unanswer.mutateAsync({ id: r.id }) } : undefined
+  const undo = a === 'not_affected' ? {
+    label: t('possible.undo'), run: () => unanswer.mutateAsync({ id: r.id }),
+    done: (res: WithOutcome) => outcomeDone(say, res.outcome, { said: t('possible.askedAgain', words), device, own: { askedAgain: 1 } }),
+  } : undefined
   return (
     <AskDialog title={t(`possible.answer.${a}Title`, words)} description={t(`possible.answer.${a}Body`, words)} submit={t(`possible.answer.${a}`)}
       notice={<Conflict check={r.check} answer={a} />}
-      done={t(`possible.answer.${a}Done`, words)} undo={undo} onClose={onClose}
+      done={(res: WithOutcome) => outcomeDone(say, res.outcome, { said: t(`possible.answer.${a}Done`, words), device, own: { answered: 1 } })} undo={undo} onClose={onClose}
       fields={[{ name: 'note', label: t(`possible.answer.${a}Note`), min: 3, max: 500, long: true }]}
       onSend={(v) => answer.mutateAsync({ id: r.id, answer: a, note: v.note ?? '' })} />
   )
 }
 
-/** One CVE's answers in one menu: Affected (an admin, as Confirm affected), Not affected, Accept the risk. */
+/** One CVE's answers in one menu: Affected (an admin, as Confirm affected), Not affected, Mitigated (affected, the attack blocked by a
+ *  measure: an admin), Accept the risk. */
 export function AnswerMenu({ r, only }: { r: PossibleRow; only?: 'affected' }) {
   const { t } = useTranslation('findings')
   const roles = useRoles()
@@ -398,6 +414,7 @@ export function AnswerMenu({ r, only }: { r: PossibleRow; only?: 'affected' }) {
           <DropdownMenuContent align="end">
             <DropdownMenuItem disabled={!roles.admin} title={roles.needAdmin} onSelect={() => setAnswering({ kind: 'affected' })}>{t('possible.answer.affectedMenu')}</DropdownMenuItem>
             <DropdownMenuItem disabled={!roles.operator} title={roles.needOperator} onSelect={() => setAnswering({ kind: 'not_affected' })}>{t('possible.answer.not_affectedMenu')}</DropdownMenuItem>
+            <DropdownMenuItem disabled={!roles.admin} title={roles.needAdmin} onSelect={() => setAnswering({ kind: 'mitigate' })}>{t('mitigate.menu')}</DropdownMenuItem>
             <DropdownMenuItem disabled={!roles.admin} title={roles.needAdmin} onSelect={() => setAnswering({ kind: 'accept' })}>{t('possible.answer.acceptMenu')}</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -414,6 +431,8 @@ export function ProposalActions({ r, quiet = false }: { r: PossibleRow; quiet?: 
   const roles = useRoles()
   const confirm = useConfirmProposal()
   const reject = useRejectProposal()
+  const say = useOutcomeWords()
+  const device = { id: r.device.id, name: r.device.name }
   const check = r.check!
   const words = { cve: r.cve, device: r.device.name }
   const affected = check.verdict === 'affected'
@@ -423,13 +442,13 @@ export function ProposalActions({ r, quiet = false }: { r: PossibleRow; quiet?: 
       <Button size="sm" variant={quiet ? 'secondary' : 'primary'} disabled={!may || reject.isPending} title={affected ? roles.needAdmin : roles.needOperator} busy={confirm.isPending} busyLabel={t('common:busy.saving')}
         aria-label={t(`possible.proposal.confirm_${check.verdict}Of`, words)}
         onClick={() => confirm.mutate({ id: r.id }, {
-          onSuccess: () => toast.success(t(`possible.proposal.confirmed_${check.verdict}`, words)),
+          onSuccess: (res) => say.toast(res.outcome, { said: t(`possible.proposal.confirmed_${check.verdict}`, words), device, own: { answered: 1 } }),
           onError: (e) => toast.error(errorText(e)),
         })}>{t(`possible.proposal.confirm_${check.verdict}`)}</Button>
       <Button size="sm" variant={quiet ? 'ghost' : 'secondary'} disabled={!roles.operator || confirm.isPending} title={roles.needOperator} busy={reject.isPending} busyLabel={t('common:busy.saving')}
         aria-label={t('possible.proposal.rejectOf', words)}
         onClick={() => reject.mutate({ key: check.key }, {
-          onSuccess: () => toast.success(t('possible.proposal.rejected', words)),
+          onSuccess: (res) => say.toast(res.outcome, { said: t('possible.proposal.rejected', words), device }),
           onError: (e) => toast.error(errorText(e)),
         })}>{t('possible.proposal.reject')}</Button>
     </>
@@ -539,7 +558,7 @@ export function inputOf(l: PossibleLine): LineInput {
 export function LineInputDialog({ l, input, onClose }: { l: PossibleLine; input: Exclude<LineInput, null>; onClose: () => void }) {
   const sw = l.software!
   if (input === 'system') return <AnotherSystemDialog l={l} onClose={onClose} />
-  return <VersionDialog sw={{ id: sw.id, display: sw.name, version: sw.version, package_line: input === 'package' }} assetId={l.device.id} onClose={onClose} />
+  return <VersionDialog sw={{ id: sw.id, display: sw.name, version: sw.version, package_line: input === 'package' }} assetId={l.device.id} deviceName={l.device.name} onClose={onClose} />
 }
 
 /** A CVE that waits on the system the device runs. */
@@ -548,7 +567,7 @@ const isSystemRow = (r: PossibleRow) => r.kind === 'platform' || r.undecided.rea
 export const systemRowsOf = (l: PossibleLine) => l.rows.filter((r) => r.state === 'possible' && isSystemRow(r))
 
 /** What answering "another system" did: the CVEs recorded not affected, and the first that was not with the box's reason. */
-export type AnotherSystemResult = { done: PossibleRow[]; failed: { r: PossibleRow; error: unknown }[] }
+export type AnotherSystemResult = { done: PossibleRow[]; failed: { r: PossibleRow; error: unknown }[]; outcomes: (Outcome | undefined)[] }
 
 /** "CVE-1, CVE-2 and 3 more": the CVEs a sentence names, at most three. */
 function cveList(t: TFunction, rows: PossibleRow[]) {
@@ -575,6 +594,8 @@ function AnotherSystemForm({ l, fact, onClose }: { l: PossibleLine; fact: string
   const answer = useAnswer()
   const unanswer = useUnanswer()
   const reason = useReason()
+  const say = useOutcomeWords()
+  const device = { id: l.device.id, name: l.device.name }
   // the rows as the dialog opened: the list is read again after each answer, and the dialog speaks of what was asked
   const [rows] = useState(() => systemRowsOf(l))
   const software = nameOf(l.software, t('possible.theSoftware'))
@@ -583,9 +604,13 @@ function AnotherSystemForm({ l, fact, onClose }: { l: PossibleLine; fact: string
   const exploited = rows.some((r) => r.exploited)
   const send = async (v: Record<string, string>): Promise<AnotherSystemResult> => {
     if (!rows.length) throw new UserError(t('possible.other.none', words))
-    const out: AnotherSystemResult = { done: [], failed: [] }
+    const out: AnotherSystemResult = { done: [], failed: [], outcomes: [] }
     for (const r of rows) {
-      try { await answer.mutateAsync({ id: r.id, answer: 'not_affected', note: v.note ?? '' }); out.done.push(r) } catch (error) { out.failed.push({ r, error }) }
+      try {
+        const res = await answer.mutateAsync({ id: r.id, answer: 'not_affected', note: v.note ?? '' })
+        out.done.push(r)
+        out.outcomes.push(res.outcome)
+      } catch (error) { out.failed.push({ r, error }) }
     }
     // nothing was recorded: the field says why, the dialog stays as it was
     if (!out.done.length && out.failed[0]) throw out.failed[0].error
@@ -593,15 +618,18 @@ function AnotherSystemForm({ l, fact, onClose }: { l: PossibleLine; fact: string
   }
   const done = (res: AnotherSystemResult): AskDone => {
     const list = cveList(t, res.done)
-    if (!res.failed.length) return t('possible.other.done', { ...words, count: res.done.length, list })
+    const o = combineOutcomes(res.outcomes)
+    if (!res.failed.length) return outcomeDone(say, o, { said: t('possible.other.done', { ...words, count: res.done.length, list }), device, own: { answered: res.done.length } })
     const first = res.failed[0]!
-    return { tone: 'warn', text: t('possible.other.partial', { done: res.done.length, total: rows.length, list, failed: first.r.cve, error: errorText(first.error) }) }
+    const part = say.result(o, { said: t('possible.other.partial', { done: res.done.length, total: rows.length, list, failed: first.r.cve, error: errorText(first.error) }), device, own: { answered: res.done.length } })
+    return { ...part, tone: 'warn' }
   }
   // Undo takes back each answer on its own: the toast says how many came back and why any did not
   const undoAll = () => Promise.allSettled(rows.map((r) => unanswer.mutateAsync({ id: r.id })))
-  const undone = (res: PromiseSettledResult<unknown>[]): AskDone => {
+  const undone = (res: PromiseSettledResult<WithOutcome>[]): AskDone => {
     const refused = res.filter((x): x is PromiseRejectedResult => x.status === 'rejected')
-    if (!refused.length) return t('possible.other.askedAgain', { ...words, count: res.length })
+    const o = combineOutcomes(res.map((x) => (x.status === 'fulfilled' ? x.value.outcome : undefined)))
+    if (!refused.length) return outcomeDone(say, o, { said: t('possible.other.askedAgain', { ...words, count: res.length }), device, own: { askedAgain: res.length } })
     return { tone: refused.length === res.length ? 'danger' : 'warn', text: t('possible.other.undoPartial', { asked: res.length - refused.length, failed: refused.length, error: errorText(refused[0]!.reason) }) }
   }
   // what the person must add before sending: the device's own words are a fact, not a reason (for an exploited CVE, theirs is required)
@@ -621,7 +649,7 @@ function AnotherSystemForm({ l, fact, onClose }: { l: PossibleLine; fact: string
     </div>
   )
   return (
-    <AskDialog<AnotherSystemResult, PromiseSettledResult<unknown>[]> title={t('possible.other.title', words)} description={t('possible.other.body', words)} info={t('possible.other.bodyInfo', words)}
+    <AskDialog<AnotherSystemResult, PromiseSettledResult<WithOutcome>[]> title={t('possible.other.title', words)} description={t('possible.other.body', words)} info={t('possible.other.bodyInfo', words)}
       notice={evidence} submit={t('possible.other.submit')} onClose={onClose} done={done}
       undo={{ label: t('possible.undo'), done: undone, run: undoAll }}
       fields={[{ name: 'note', label: t('possible.answer.not_affectedNote'), placeholder: t('possible.other.notePlaceholder'), min: 3, max: 500, long: true, value: fact, check }]}
@@ -633,10 +661,11 @@ function AnotherSystemForm({ l, fact, onClose }: { l: PossibleLine; fact: string
 function IgnoreDialog({ device, line, count, onClose }: { device: DeviceRef; line: { id: string; name: string } | null; count: number; onClose: () => void }) {
   const { t } = useTranslation('findings')
   const ignore = useIgnoreQuestions()
+  const say = useOutcomeWords()
   const words = { device: device.name, software: line?.name ?? '', count }
   return (
     <AskDialog title={line ? t('possible.bulk.lineTitle', words) : t('possible.bulk.deviceTitle', words)} description={t('possible.bulk.body', words)} info={t('possible.bulk.bodyInfo', words)} submit={t('possible.bulk.submit')}
-      done={line ? t('possible.bulk.lineDone', words) : t('possible.bulk.deviceDone', words)} onClose={onClose}
+      done={(res: WithOutcome<{ answered: number }>) => outcomeDone(say, res.outcome, { said: line ? t('possible.bulk.lineDone', words) : t('possible.bulk.deviceDone', words), device: { id: device.id, name: device.name }, own: { answered: res.answered } })} onClose={onClose}
       fields={[{ name: 'note', label: t('possible.answer.not_affectedNote'), min: 3, max: 500, long: true }]}
       onSend={(v) => ignore.mutateAsync({ device: device.id, software: line?.id, note: v.note! })} />
   )
@@ -646,7 +675,7 @@ function IgnoreDialog({ device, line, count, onClose }: { device: DeviceRef; lin
 export function BulkMenu({ device, line, count, text }: { device: DeviceRef; line: { id: string; name: string } | null; count: number; text?: string }) {
   const { t } = useTranslation('findings')
   const roles = useRoles()
-  const [doing, setDoing] = useState<'ignore' | 'accept' | null>(null)
+  const [doing, setDoing] = useState<'ignore' | 'mitigate' | 'accept' | null>(null)
   const label = line ? t('possible.bulk.menuLineOf', { software: line.name, device: device.name }) : t('possible.bulk.menuDeviceOf', { device: device.name })
   return (
     <>
@@ -657,10 +686,12 @@ export function BulkMenu({ device, line, count, text }: { device: DeviceRef; lin
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           <DropdownMenuItem disabled={!roles.operator} title={roles.needOperator} onSelect={() => setDoing('ignore')}>{t('possible.bulk.ignore', { count })}</DropdownMenuItem>
+          {line ? <DropdownMenuItem disabled={!roles.admin} title={roles.needAdmin} onSelect={() => setDoing('mitigate')}>{t('mitigate.bulk', { count })}</DropdownMenuItem> : null}
           <DropdownMenuItem disabled={!roles.admin} title={roles.needAdmin} onSelect={() => setDoing('accept')}>{t('possible.bulk.accept', { count })}</DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
       {doing === 'ignore' ? <IgnoreDialog device={device} line={line} count={count} onClose={() => setDoing(null)} /> : null}
+      {doing === 'mitigate' && line ? <MitigateDialog device={device} line={line} what={line.name} count={count} onClose={() => setDoing(null)} /> : null}
       {doing === 'accept' ? <AcceptRiskDialog device={device} line={line} what={line?.name ?? t('possible.bulk.everything')} count={count} onClose={() => setDoing(null)} /> : null}
     </>
   )
@@ -673,6 +704,7 @@ export function LineBlock({ l, withDevice = false, bulk = true }: { l: PossibleL
   const { t } = useTranslation('findings')
   const roles = useRoles()
   const [input, setInput] = useState<Exclude<LineInput, null> | null>(null)
+  const [mitigating, setMitigating] = useState(false)
   const name = nameOf(l.software, t('possible.theSoftware'))
   const need = inputOf(l)
   const exploited = exploitedOf(l.rows)
@@ -694,10 +726,17 @@ export function LineBlock({ l, withDevice = false, bulk = true }: { l: PossibleL
           <Button size="sm" variant="primary" disabled={!roles.operator} title={roles.needOperator} aria-label={t(`possible.line.${need}Of`, { software: name, device: l.device.name })}
             onClick={() => setInput(need)}>{t(`possible.line.${need}`)}</Button>
         ) : null}
+        {/* the input that decides the line may be one the person cannot give (an old device, no way to read its version): the attack
+            path blocked instead is an answer of its own, never a "not affected" */}
+        {need && l.software ? (
+          <Button size="sm" disabled={!roles.admin} title={roles.needAdmin} aria-label={t('mitigate.lineOf', { software: name, device: l.device.name })}
+            onClick={() => setMitigating(true)}>{t('mitigate.menu')}</Button>
+        ) : null}
         {l.software && bulk ? <BulkMenu device={l.device} line={{ id: l.software.id, name }} count={l.rows.length} /> : null}
       </>}>
       <Rows rows={l.rows} label={t('possible.line.cvesOf', { software: name, device: l.device.name })} />
       {input ? <LineInputDialog l={l} input={input} onClose={() => setInput(null)} /> : null}
+      {mitigating && l.software ? <MitigateDialog device={l.device} line={{ id: l.software.id }} what={name} count={l.rows.length} onClose={() => setMitigating(false)} /> : null}
     </ListRow>
   )
 }
@@ -900,6 +939,7 @@ function AnsweredRow({ x }: { x: AnsweredQuestion }) {
   const { t } = useTranslation('findings')
   const roles = useRoles()
   const unanswer = useUnanswer()
+  const say = useOutcomeWords()
   const what = x.cve ?? nameOf(x.software, t('possible.theSoftware'))
   const words = { cve: what, device: x.device.name }
   return (
@@ -912,7 +952,10 @@ function AnsweredRow({ x }: { x: AnsweredQuestion }) {
       ]}
       actions={<Button size="sm" disabled={!roles.operator} title={roles.needOperator} busy={unanswer.isPending && unanswer.variables?.id === x.id} busyLabel={t('common:busy.saving')}
         aria-label={t('possible.answered.askAgainOf', words)}
-        onClick={() => unanswer.mutate({ id: x.id }, { onSuccess: () => toast.success(t('possible.askedAgain', words)), onError: (e) => toast.error(errorText(e)) })}>
+        onClick={() => unanswer.mutate({ id: x.id }, {
+          onSuccess: (res) => say.toast(res.outcome, { said: t('possible.askedAgain', words), device: { id: x.device.id, name: x.device.name }, own: { askedAgain: 1 } }),
+          onError: (e) => toast.error(errorText(e)),
+        })}>
         {t('possible.answered.askAgain')}
       </Button>} />
   )

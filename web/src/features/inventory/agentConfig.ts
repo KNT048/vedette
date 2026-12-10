@@ -53,7 +53,7 @@ export const OSQUERY_SCHEDULE = JSON.stringify({
   },
 }, null, 2)
 
-/** The manual install steps ("Advanced: manual setup"). `token` is the real secret (only right when it is created) or "<TOKEN>". The package is downloaded from the box itself and checked
+/** The manual install steps ("Advanced: manual setup"). `token` is the real secret (only right when it is created) or TOKEN_PLACEHOLDER. The package is downloaded from the box itself and checked
  *  against the SHA-256 of `packages` (the signed-in page) before installing, and a mismatch is not installed; a box with no package → no install step (the UI says why).
  *  One command for both x86_64 and arm64: the package name follows `dpkg --print-architecture` (amd64, arm64) or `uname -m` (x86_64, aarch64), exactly the box's file name. */
 export function osquerySteps(platform: Platform, serverUrl: string, token: string, packages: OsqueryPackage[]): ConfigStep[] {

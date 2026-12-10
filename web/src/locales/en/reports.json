@@ -447,7 +447,10 @@
       "daysValue_other": "{{count, number}} days",
       "daysNone": "–",
       "reopened_one": "{{count, number}} opened again",
-      "reopened_other": "{{count, number}} opened again"
+      "reopened_other": "{{count, number}} opened again",
+      "mitigated": "Mitigated, still affected",
+      "mitigatedNew_one": "{{count, number}} mitigated this period",
+      "mitigatedNew_other": "{{count, number}} mitigated this period"
     },
     "byStatus": "Open findings by status",
     "first": "Do these first",
@@ -488,6 +491,9 @@
       "devices": "Devices"
     },
     "openNone": "No finding is open.",
+    "mitigatedTitle_one": "Mitigated, still affected: {{count, number}} finding. A measure blocks the attack; updating removes the flaw.",
+    "mitigatedTitle_other": "Mitigated, still affected: {{count, number}} findings. A measure blocks the attack; updating removes the flaw.",
+    "mitigatedOn": "{{product}} on {{device}}",
     "groupCount_one": "{{count, number}} finding",
     "groupCount_other": "{{count, number}} findings",
     "newNone": "No new finding in this period.",

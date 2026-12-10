@@ -507,6 +507,11 @@ type Evidence struct {
 	// them), the closing gate's one look still to come: the next match that reads its CVE asks the gate and opens it, held, unless the
 	// gate proves it gone (TrRecheck). Stored only.
 	Recheck bool `json:",omitempty"`
+	// MitigationSilence is, on a finding the network went quiet on while a person's mitigation held it (silenceVia: its network-only
+	// line gone, a safe check clear; WhyMitigationSilence), that this silence is the measure's own effect, not proof the flaw is gone.
+	// It stays through a reopen, another handling and a hold, so the line's absence never closes the finding later (gateGoneOf), and
+	// goes with the next detection (whose evidence replaces this). Stored only.
+	MitigationSilence bool `json:",omitempty"`
 }
 
 // IdentityNote is the identification a finding rests on when the line's own names do not reach the CVE (Evidence.Identity).

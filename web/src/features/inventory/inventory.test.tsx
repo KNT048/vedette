@@ -6,6 +6,7 @@ import { toggleFilter } from '@/test/filters'
 import { renderApp, expectNoA11yViolations } from '@/test/render'
 import { fmtRelative } from '@/lib/format'
 import { server } from '@/test/server'
+import type { WithOutcome } from '@/lib/outcomeFollow'
 import { api } from '@/lib/api'
 import { collection } from '@/mocks/db'
 import { eachOption } from '@/test/formMatrix'
@@ -560,8 +561,9 @@ describe('inventory: device list (S-INV-1, S-INV-3)', () => {
   it('an ignored device is out of Devices by default; its page says so and offers Stop ignoring', async () => {
     const user = userEvent.setup()
     asAdmin()
-    const r = await api.post('/inventory/devices/a-nas02/ignore', { ignored: true })
-    expect(r).toEqual({ ok: true })
+    const r = await api.post<WithOutcome>('/inventory/devices/a-nas02/ignore', { ignored: true })
+    expect(r).toMatchObject({ ok: true, outcome: { state: 'settled', devices: ['a-nas02'] } }) // its open findings closed, said in the answer
+    expect(r.outcome!.closed.count).toBeGreaterThan(0)
     const all = await api.get<DevicesResponse>('/inventory/devices')
     expect(all.items.some((d) => d.id === 'a-nas02')).toBe(false)
     expect(all.counts.ignored).toBe(1)
@@ -963,7 +965,9 @@ describe('inventory: device detail (S-INV-1)', () => {
     expect(dialog).toHaveAccessibleName('Is QNAP Photo Station 6.0.20 not installed on NAS-PHOTOS?')
     expect(dialog).toHaveTextContent('Vedette stops matching it and closes the findings only it produced, as long as the scan or agent reads this same version.')
     await user.click(within(dialog).getByRole('button', { name: 'Not installed' }))
-    expect(await screen.findByText('QNAP Photo Station 6.0.20 is marked not installed on NAS-PHOTOS. 1 finding closed.', undefined, T)).toBeInTheDocument()
+    // the dialog stays on what the box answered: the finding it closed, linked
+    expect(await within(dialog).findByTestId('dialog-result', undefined, T)).toHaveTextContent(/^QNAP Photo Station 6\.0\.20 is marked not installed on NAS-PHOTOS\. 1 finding closed \(CVE-[\d-]+\)\.$/)
+    await user.click(within(dialog).getByRole('button', { name: 'Done' }))
     const f1 = () => findingsStore.get().find((f) => f.id === 'f-1')!
     expect(f1()).toMatchObject({ status: 'not_relevant', resolved_by: 'system' })
     expect(f1().resolution_note).toMatch(/^Closed: a person said the software is not installed\. .* said QNAP Photo Station 6\.0\.20 \(scan\) is not installed on NAS-PHOTOS/)
@@ -974,7 +978,7 @@ describe('inventory: device detail (S-INV-1)', () => {
     expect(auditStore.get().some((a) => a.action === 'inventory.mark_not_installed')).toBe(true)
     await expectNoA11yViolations()
     await user.click(within(photoStation()).getByRole('button', { name: 'Clear "not installed" for QNAP Photo Station' }))
-    expect(await screen.findByText('QNAP Photo Station is back as the scan or agent reads it. Its findings are checked again.', undefined, T)).toBeInTheDocument()
+    expect(await screen.findByText(/^QNAP Photo Station is back as the scan or agent reads it\. 1 handled finding opened again \(CVE-[\d-]+\)\.$/, undefined, T)).toBeInTheDocument()
     await waitFor(() => expect(within(photoStation()).getByRole('button', { name: 'Actions for QNAP Photo Station' })).toBeInTheDocument(), T)
     expect(f1().status).toBe('suspected')
     expect(find('a-nas02').software.some((s) => s.corrects)).toBe(false)
@@ -986,8 +990,10 @@ describe('inventory: device detail (S-INV-1)', () => {
     await waitFor(() => expect(within(photoStation()).getByText('1 open finding')).toBeInTheDocument(), T)
     await user.click(within(photoStation()).getByRole('button', { name: 'Actions for QNAP Photo Station' }))
     await user.click(await screen.findByRole('menuitem', { name: 'Mark not installed…' }, T))
-    await user.click(within(await screen.findByRole('dialog', undefined, T)).getByRole('button', { name: 'Not installed' }))
-    expect(await screen.findByText('QNAP Photo Station 6.0.20 is marked not installed on NAS-PHOTOS. 1 stays open: a scan confirmed it.', undefined, T)).toBeInTheDocument()
+    const dialog = await screen.findByRole('dialog', undefined, T)
+    await user.click(within(dialog).getByRole('button', { name: 'Not installed' }))
+    expect(await within(dialog).findByTestId('dialog-result', undefined, T)).toHaveTextContent(
+      'QNAP Photo Station 6.0.20 is marked not installed on NAS-PHOTOS. Vedette matched the device again with the change; no finding or question changed. 1 stays open: a scan confirmed it.')
     expect(findingsStore.get().find((f) => f.id === 'f-1')!.status).toBe('confirmed')
   })
 
@@ -1019,8 +1025,8 @@ describe('inventory: device detail (S-INV-1)', () => {
     await user.click(within(dialog).getByRole('radio', { name: 'Another type' }))
     await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Type' }), 'server')
     await user.click(within(dialog).getByRole('button', { name: 'Save' }))
-    // the dialog stays open on what the save did; the OS does not change with this type, so nothing is matched again
-    expect(await within(dialog).findByTestId('dialog-result', undefined, T)).toHaveTextContent(/^Type changed to Server\.$/)
+    // the dialog stays open on what the box answered the save did; the OS does not change with this type, so nothing is matched again
+    expect(await within(dialog).findByTestId('dialog-result', undefined, T)).toHaveTextContent(/^Type changed to Server\. Nothing Vedette matches on changed, so no finding or question changed\.$/)
     expect(find('a-nas01').kind).toBe('server')
     await user.click(within(dialog).getByRole('button', { name: 'Done' }))
     await user.click(screen.getByRole('tab', { name: 'Observations' }))
@@ -1836,14 +1842,14 @@ describe('inventory: agents (S-INV-4)', () => {
     }
   })
 
-  it('viewing the setup again uses <TOKEN> instead of exposing the token, for the system of the machine', async () => {
+  it('viewing the setup again marks PASTE_YOUR_TOKEN_HERE instead of exposing the token, for the system of the machine', async () => {
     enableModule('agent-intake', true)
     const user = userEvent.setup()
     renderApp('/devices/setup?tab=agents')
     await screen.findByRole('table', { name: WAITING }, T)
     await clickUntil(user, () => screen.getByRole('button', { name: 'Show setup for FW-HQ' }), () => screen.getByRole('dialog'))
     const dialog = await screen.findByRole('dialog', { name: `Set up ${OSQ}` }, T)
-    expect(within(dialog).getByText(/sudo sh "\$f" --token <TOKEN>; r=\$\?; rm -f "\$f"; exit \$r\)$/)).toBeInTheDocument()
+    expect(within(dialog).getByLabelText('Linux shell').textContent).toMatch(/sudo sh "\$f" --token PASTE_YOUR_TOKEN_HERE; r=\$\?; rm -f "\$f"; exit \$r\)$/)
     expect(dialog.textContent).not.toMatch(/vdt_osquery_[a-z0-9]{32}/)
     expect(within(dialog).getByTestId('agent-setup-token')).toHaveTextContent(`${OSQ} ••••k3Pq expires`)
     expect(within(dialog).getByRole('button', { name: 'Linux' })).toHaveAttribute('aria-pressed', 'true') // FW-HQ's agent runs on Linux
@@ -1858,7 +1864,7 @@ describe('inventory: agents (S-INV-4)', () => {
     await clickUntil(user, () => within(machines).getByRole('button', { name: 'Show setup for SRV-ACCOUNTS' }), () => screen.getByRole('dialog'))
     const dialog = await screen.findByRole('dialog', { name: `Set up ${OSQ}` }, T)
     expect(within(dialog).getByRole('button', { name: 'Windows' })).toHaveAttribute('aria-pressed', 'true')
-    expect(within(dialog).getByText(/-Token '<TOKEN>'/)).toBeInTheDocument()
+    expect(dialog.textContent).toContain("-Token 'PASTE_YOUR_TOKEN_HERE'")
   })
 
   it('token API: only osquery uses a token; name and lifetime are validated; default 7 days, 0 means never', async () => {
@@ -2227,11 +2233,11 @@ describe('inventory: agents (S-INV-4)', () => {
     asAdmin()
     const pkgs = (await call('GET', '/agents')).json!.install.packages as OsqueryPackage[]
     for (const platform of ['linux', 'windows'] as const) {
-      const steps = osquerySteps(platform, BOX, '<TOKEN>', pkgs)
+      const steps = osquerySteps(platform, BOX, 'PASTE_YOUR_TOKEN_HERE', pkgs)
       const flags = steps.find((s) => s.key === 'flags')!.code
       for (const f of ['--config_plugin=tls', '--logger_plugin=tls', 'enroll_secret_path', 'tls_server_certs', `--tls_hostname=192.168.10.250:8443`, '--enroll_tls_endpoint=/api/v1/intake/osquery/enroll', '--config_tls_endpoint=/api/v1/intake/osquery/config', '--config_refresh=300', '--logger_tls_endpoint=/api/v1/intake/osquery/log']) expect(flags, `${platform}: ${f}`).toContain(f)
       expect(flags).not.toContain('https://') // tls_hostname has the port and no scheme
-      expect(steps.find((s) => s.key === 'secret')!.code).toContain('<TOKEN>')
+      expect(steps.find((s) => s.key === 'secret')!.code).toContain("'PASTE_YOUR_TOKEN_HERE'")
       expect(steps.filter((s) => /-fsSk|-fsSLk/.test(s.code))).toHaveLength(1) // the certificate is fetched with -k once, to be checked by fingerprint
       expect(steps.find((s) => s.key === 'secret')!.code).toContain(platform === 'linux' ? 'openssl x509' : 'certutil -dump') // print the certificate so its fingerprint can be compared
     }
@@ -2548,6 +2554,8 @@ describe('inventory: naming, versions, Software tab (S-INV-2)', () => {
     await user.type(within(v).getByLabelText(/Version/), '7.0.1')
     await user.click(within(v).getByRole('button', { name: /Save/ }))
     await waitFor(() => expect(find(a.id).software[0]!.version).toBe('7.0.1'), T)
+    expect(await within(v).findByTestId('dialog-result', undefined, T)).toHaveTextContent(new RegExp(`^${name} is now version 7\\.0\\.1\\.`))
+    await user.click(within(v).getByRole('button', { name: 'Done' }))
     await user.click(within(list).getByRole('button', { name: `Remove ${name}` }))
     await user.click(within(await screen.findByRole('dialog', undefined, T)).getByRole('button', { name: 'Remove from list' }))
     await waitFor(() => expect(assetsStore.get().find((d) => d.id === a.id)).toBeUndefined(), T)

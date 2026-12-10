@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"maps"
 	"math/rand/v2"
 	"os"
 	"path/filepath"
@@ -259,10 +260,12 @@ func (l *stepLog) Handle(_ context.Context, r slog.Record) error {
 }
 
 // TestPerfKeptFollowsWrites proves on a copy of a filled box database (VEDETTE_PERF_DB, copied first) that the kept match entries
-// follow every kind of write: the set of every device at once (what the pass reads), and of the devices with the most software one by
-// one, put together from kept entries, equals the set read with no cache, after each write of a sweep that changes what entries hold
-// (ranges, records, a CVE gone with its rows, exploited-list entries, signals, distribution rows, EPSS, fix history, the CNA list,
-// release lines, a feed switched). Measurement only.
+// and reaches follow every kind of write: the set of every device at once (what the pass reads), and of the devices with the most
+// software one by one, put together from kept entries, equals the set read with no cache, and the reach each set was put together from
+// (reachedCVEs in the kept state) equals the reach read now, after each write of a sweep that changes what entries hold or what the
+// devices reach (ranges, a vendor's own rows, record rows of names CPE rows carry too, records, a CVE gone with its rows,
+// exploited-list entries, signals, distribution fix and triage rows, a line source's word, EPSS, fix history, the CNA list, release
+// lines, a feed switched). Measurement only.
 func TestPerfKeptFollowsWrites(t *testing.T) {
 	src := os.Getenv("VEDETTE_PERF_DB")
 	if src == "" {
@@ -349,10 +352,21 @@ func TestPerfKeptFollowsWrites(t *testing.T) {
 				}
 			}
 			slices.Sort(diff)
+			g, err := kept.keptState(ctx) // the state the set was put together in: no write since
+			if err != nil {
+				t.Fatal(err)
+			}
+			gotReach, wantReach := reachOfScope(t, kept, scope, g), reachOfScope(t, plain, scope, nil)
+			for i, part := range []string{"named", "more", "line"} {
+				if !slices.Equal(gotReach[i], wantReach[i]) {
+					t.Errorf("%s, %s: the kept reach (%s) has %d CVEs, the catalogue's %d", step, name, part, len(gotReach[i]), len(wantReach[i]))
+				}
+			}
 			if len(diff) > 0 {
 				t.Errorf("%s, %s: %d of %d entries differ from the catalogue's, e.g. %v", step, name, len(diff), len(want), diff[:min(5, len(diff))])
 			} else {
-				t.Logf("%s, %s: %d entries the same (kept set in %v)", step, name, len(want), took.Round(time.Millisecond))
+				t.Logf("%s, %s: %d entries the same (kept set in %v); reach %d/%d/%d", step, name, len(want), took.Round(time.Millisecond), len(wantReach[0]),
+					len(wantReach[1]), len(wantReach[2]))
 			}
 		}
 	}
@@ -401,8 +415,40 @@ SELECT cve, 'exploited', 'msrc', '`+now+`', '`+now+`', '`+now+`', 1 FROM feeds_c
 	exec("fix history rewritten", rewriteSQL("feeds_fix_history", `cve IN (SELECT cve FROM feeds_fix_history ORDER BY cve LIMIT 40)`)...)
 	exec("the CNA list", `UPDATE feeds_cna SET may_be_vendor = 1 - may_be_vendor WHERE short_name IN (SELECT short_name FROM feeds_cna ORDER BY short_name LIMIT 20)`)
 	exec("release lines", `DELETE FROM feeds_release_line WHERE product IN (SELECT product FROM feeds_release_line ORDER BY product LIMIT 5)`)
+	// CVEs the devices did not reach come to be reached, and reached ones stop: a range naming a product of the largest device (the one
+	// its CVEs' ranges name most), a vendor's own row of it, distribution fix and triage rows of its package its CVEs' rows name most, a
+	// line source's word
+	unreached := `(SELECT cve FROM feeds_cve WHERE cve NOT IN ` + reached(400) + ` ORDER BY substr(cve, -3), cve LIMIT 40)`
+	product := `(SELECT part, vendor, product, cpe FROM feeds_cve_range WHERE origin = 'nvd' AND cve IN ` + reached(200) + ` GROUP BY vendor, product ORDER BY count(*) DESC LIMIT 1)`
+	pkg := `(SELECT source_id, distro, release, package FROM feeds_distro_fix WHERE distro = 'ubuntu' AND cve IN ` + reached(400) + `
+GROUP BY source_id, distro, release, package ORDER BY count(*) DESC LIMIT 1)`
+	exec("ranges name a device's product", `INSERT INTO feeds_cve_range (cve, origin, part, vendor, product, cpe, start_incl, start_excl, end_incl, end_excl)
+SELECT c.cve, 'nvd', r.part, r.vendor, r.product, r.cpe, '', '', '', '999.0' FROM `+unreached+` c, `+product+` r`)
+	exec("a vendor's own rows of a device's product", `INSERT INTO feeds_cve_range (cve, origin, part, vendor, product, cpe, start_incl, start_excl, end_incl, end_excl)
+SELECT c.cve, 'cna', '', r.vendor, r.product, '', '0', '', '', '999.0' FROM `+unreached+` c, `+product+` r`)
+	exec("record rows gone of names CPE rows carry too", `DELETE FROM feeds_cve_range WHERE cpe = '' AND (vendor, product) IN (SELECT vendor, product
+FROM feeds_cve_range WHERE vendor || '|' || product IN (SELECT vendor || '|' || product FROM feeds_cve_range WHERE cve IN `+reached(400)+`)
+GROUP BY vendor, product HAVING min(cpe = '') = 0 AND max(cpe = '') = 1 LIMIT 30)`)
+	exec("distribution fixes of a device's package", `INSERT OR IGNORE INTO feeds_distro_fix (source_id, distro, release, package, cve, status, fixed_version)
+SELECT d.source_id, d.distro, d.release, d.package, c.cve, 'fixed', '999.0' FROM `+unreached+` c, `+pkg+` d`)
+	exec("distribution triage rows of a device's package", `INSERT OR IGNORE INTO feeds_distro_triage (source_id, distro, release, package, cve)
+SELECT 'ubuntu-vex', d.distro, d.release, d.package, c.cve FROM `+unreached+` c, `+pkg+` d`)
+	exec("distribution rows deleted", `DELETE FROM feeds_distro_fix WHERE cve IN `+reached(40))
+	exec("a line source's word", `INSERT OR IGNORE INTO feeds_line_cve (source_id, product, cve, stated_at, ref) SELECT 'nodejs-security-wg', 'node.js|node.js', cve, '2026-12-01', ''
+FROM `+unreached)
 	exec("a feed switched off", `UPDATE feeds_source SET enabled = 0 WHERE id = 'debian-tracker'`)
 	exec("a pull's time only", `UPDATE feeds_source SET last_fetch = '`+now+`' WHERE id = 'cisa-kev'`)
+}
+
+// reachOfScope is f's reach of scope (reachedCVEs in g; nil: read now): the named CVEs, the other reached ones and the line sources',
+// each sorted.
+func reachOfScope(t *testing.T, f findingsFeeds, scope findings.MatchScope, g *matchKept) [3][]string {
+	t.Helper()
+	named, more, line, err := f.reachedCVEs(t.Context(), scope, g)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return [3][]string{slices.Sorted(slices.Values(named)), slices.Sorted(maps.Keys(more)), slices.Sorted(slices.Values(line))}
 }
 
 // rewriteSQL deletes the rows of table where and inserts them again, as a pull that writes a whole source does.

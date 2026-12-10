@@ -5,9 +5,11 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
+import { useOutcomeWords } from '@/components/common/ActionResult'
 import { Section } from '@/components/common/PageHeader'
 import { InfoTip } from '@/components/common/InfoTip'
 import { ErrorState } from '@/components/common/States'
+import { Chip } from '@/components/common/StatusChip'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { kindLabel } from '@/lib/deviceTypes'
@@ -21,10 +23,11 @@ import { AgentCheckDialog } from './AgentQuiet'
 import { AgentSetupDialog, InstallOnDeviceDialog } from './InstallAgent'
 import { TurnOnModule } from './Inline'
 import { SnmpBlockedLine, SnmpDialogs, useSnmpSource } from './SnmpCard'
-import { useBoxCheck, useDeviceAction, useDeviceSourceRows, useDeviceSources } from './api'
+import { useAgentReport, useBoxCheck, useDeviceAction, useDeviceSourceRows, useDeviceSources } from './api'
+import { outdatedText, programLabel } from './agentProgram'
 import { firstCheck } from './firstCheck'
 import { nameOf } from './nameOf'
-import type { DeviceDetail, DeviceSourceRow } from './types'
+import type { AgentReport, DeviceDetail, DeviceSourceRow } from './types'
 import { errorText } from '@/lib/errorText'
 
 const DOT: Record<DeviceSourceRow['dot'], string> = { green: 'bg-ok', amber: 'bg-warn', red: 'bg-danger', grey: 'bg-off' }
@@ -56,14 +59,15 @@ function FirstCheckText({ d }: { d: DeviceDetail }) {
 }
 
 /** The row's state in words. Quiet says since when (its last call), so no "last report" time stands beside it. */
-function StateWords({ d, row }: { d: DeviceDetail; row: DeviceSourceRow }) {
+function StateWords({ d, row, program }: { d: DeviceDetail; row: DeviceSourceRow; program?: AgentReport['program'] }) {
   const { t } = useTranslation('inventory')
   if (row.source === 'scan' && row.state === 'waiting') return <FirstCheckText d={d} />
   // the one place that says why a device added by hand is not scanned: on the switch that turns it on
   if (row.source === 'scan' && row.state === 'off' && d.asset.origin === 'manual') return <>{t('sources.state.offByHand')}<span className="text-faint"> · {t('sources.state.offByHandHint')}</span></>
   if (row.state === 'quiet') return <>{row.last_at ? t('sources.state.quiet', { when: fmtRelative(row.last_at) }) : t('sources.state.quietUnknown')}</>
   if (row.state === 'waiting') return <>{t(`sources.state.waiting.${row.source}`)}</>
-  if (row.state === 'reporting' && row.agent && row.agent !== 'none') return <>{t('sources.state.reportingBy', { agent: t(`sources.agentKind.${row.agent}`) })}</>
+  // an osquery-endpoint agent is named by what runs on the machine: osquery, or the Vedette reporter
+  if (row.state === 'reporting' && row.agent && row.agent !== 'none') return <>{t('sources.state.reportingBy', { agent: row.agent === 'osquery' && program ? programLabel(program) : t(`sources.agentKind.${row.agent}`) })}</>
   if (row.state === 'box') return <>{t(`sources.state.boxRow.${row.source}`)}</>
   // a short state; why and what to do is its hover text
   if (row.state === 'cert_changed') {
@@ -77,18 +81,20 @@ function SourceSwitch({ d, row }: { d: DeviceDetail; row: DeviceSourceRow }) {
   const { t } = useTranslation('inventory')
   const admin = useCan('admin')
   const set = useDeviceSources(d.asset.id)
+  const say = useOutcomeWords()
   const which = row.source
   const name = nameOf(d.asset, kindLabel(d.asset.kind))
-  // the switch says it once the box shows it
+  // the switch says it once the box shows it, with what the change did to the findings (the agents' data off drops what they read)
   const toggle = (v: boolean) => set.mutate({ [which]: v ? 'on' : 'off' }, { onError: (e) => toast.error(errorText(e)) })
+  const saved = (v: boolean) => say.text(set.data?.outcome, { said: t(`sources.saved.${which}.${v ? 'on' : 'off'}`, { name }), device: { id: d.asset.id, name }, here: true, quiet: true }).text
   return (
-    <Switch id={`device-source-${which}`} aria-label={t(`sources.toggle.${which}`)} checked={row.switch === 'on'} disabled={!admin} pending={set.isPending} failed={set.isError} saved={(v) => t(`sources.saved.${which}.${v ? 'on' : 'off'}`, { name })}
+    <Switch id={`device-source-${which}`} aria-label={t(`sources.toggle.${which}`)} checked={row.switch === 'on'} disabled={!admin} pending={set.isPending} failed={set.isError} saved={saved}
       title={admin ? t(`sources.meaning.${which}.${row.switch === 'on' ? 'on' : 'off'}`) : t('common:needRole', { role: t('common:role.admin') })} onCheckedChange={toggle} />
   )
 }
 
 /** One source: dot, name, state, last time, switch and its one button. */
-function Row({ d, row, onAction, busy, refused = false }: { d: DeviceDetail; row: DeviceSourceRow; onAction: (r: DeviceSourceRow) => void; busy: boolean; /** The box would refuse a press of this row's button (GET /runs/forecast). */ refused?: boolean }) {
+function Row({ d, row, onAction, busy, refused = false, report }: { d: DeviceDetail; row: DeviceSourceRow; onAction: (r: DeviceSourceRow) => void; busy: boolean; /** The box would refuse a press of this row's button (GET /runs/forecast). */ refused?: boolean; /** The agent row: what agent-intake says of the device's agent. */ report?: AgentReport }) {
   const { t } = useTranslation('inventory')
   const admin = useCan('admin')
   const operator = useCan('operator')
@@ -108,7 +114,8 @@ function Row({ d, row, onAction, busy, refused = false }: { d: DeviceDetail; row
         <span aria-hidden className={cn('size-2.5 shrink-0 rounded-full', DOT[row.dot])} />
         <span className="text-sm font-medium">{t(`sources.name.${row.source}`)}</span>
         <InfoTip topic={t(`sources.name.${row.source}`)}>{info}</InfoTip>
-        <span className={cn('text-meta', row.dot === 'red' ? 'text-danger' : row.dot === 'amber' ? 'text-warn' : 'text-muted')}><StateWords d={d} row={row} /></span>
+        <span className={cn('text-meta', row.dot === 'red' ? 'text-danger' : row.dot === 'amber' ? 'text-warn' : 'text-muted')}><StateWords d={d} row={row} program={report?.program} /></span>
+        {report?.outdated ? <Chip tone="warn">{t('common:agentProgram.updateNeeded')}</Chip> : null}
         {row.last_at && row.state !== 'quiet' && row.state !== 'module_off' ? <When at={row.last_at} text={t('sources.lastAt', { when: fmtRelative(row.last_at) })} /> : null}
         {row.next_at ? <When at={row.next_at} text={t('sources.nextAt', { when: fmtRelative(row.next_at) })} /> : null}
       </div>
@@ -132,16 +139,20 @@ export function DeviceSources({ d }: { d: DeviceDetail }) {
   const snmp = useSnmpSource(d, admin && snmpOn && !d.asset.is_box) // the box is never read over SNMP
   const approve = useDeviceAction(d.asset.id).approve
   const boxCheck = useBoxCheck(d.asset.id)
+  const say = useOutcomeWords()
   const [open, setOpen] = useState<'create_token' | 'show_setup' | 'check' | null>(null)
   const name = nameOf(d.asset, kindLabel(d.asset.kind))
   const agentRow = q.data?.rows.find((r) => r.source === 'agent')
+  // what runs on the machine (osquery or the Vedette reporter) and whether the reporter needs an update: agent-intake's report
+  const report = useAgentReport(d.asset.id, agentsOn && agentRow?.agent === 'osquery').data
+  const outdated = agentRow?.agent === 'osquery' && !!report?.outdated
   const act = (row: DeviceSourceRow) => {
     switch (row.action) {
       case 'approve': approve.mutate(undefined, { onSuccess: () => toast.success(t('pending.approved', { name })), onError: (e) => toast.error(errorText(e)) }); break
       case 'set_up': snmp.setEditing(true); break
       case 'check_now': snmp.check(); break
       case 'create_token': case 'show_setup': case 'check': setOpen(row.action); break
-      case 'box_check': boxCheck.mutate(undefined, { onSuccess: () => toast.success(t('sources.boxChecked')), onError: (e) => toast.error(errorText(e)) }); break
+      case 'box_check': boxCheck.mutate(undefined, { onSuccess: (r) => say.toast(r.outcome, { said: t('sources.boxChecked'), device: { id: d.asset.id, name }, here: true }), onError: (e) => toast.error(errorText(e)) }); break
       default: break
     }
   }
@@ -152,7 +163,7 @@ export function DeviceSources({ d }: { d: DeviceDetail }) {
         <div className="grid gap-2">
           <ul aria-label={t('sources.title')} className="grid gap-1.5">
             {q.data.rows.map((row) => (
-              <Row key={row.source} d={d} row={row} onAction={act} refused={row.action === 'check_now' && snmp.refused}
+              <Row key={row.source} d={d} row={row} onAction={act} refused={row.action === 'check_now' && snmp.refused} report={row.source === 'agent' && row.agent === 'osquery' ? report : undefined}
                 busy={(row.action === 'approve' && approve.isPending) || (row.action === 'check_now' && snmp.act.check.isPending) || (row.action === 'box_check' && boxCheck.isPending)} />
             ))}
           </ul>
@@ -164,6 +175,12 @@ export function DeviceSources({ d }: { d: DeviceDetail }) {
             </p>
           ) : null}
           <SnmpBlockedLine d={d} src={snmp} />
+          {outdated ? (
+            <p className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 text-meta text-warn" data-testid="agent-outdated">
+              <span className="max-w-3xl">{outdatedText()}</span>
+              {admin ? <Button size="sm" onClick={() => setOpen('show_setup')}>{t('sources.action.show_setup')}</Button> : null}
+            </p>
+          ) : null}
         </div>
       )}
       {admin && snmpOn && !d.asset.is_box ? <SnmpDialogs d={d} src={snmp} /> : null}

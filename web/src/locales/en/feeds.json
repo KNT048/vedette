@@ -85,7 +85,7 @@
     },
     "wait": {
       "title": "Needs review",
-      "info": "Work only a person can do: incidents to look at, alerts that didn't go out, maybe-affected CVEs, AI suggestions to review and devices to add.",
+      "info": "Work only a person can do: incidents to look at, alerts that didn't go out, maybe-affected CVEs, AI suggestions to review, mitigations to check and devices to add.",
       "none": "Nothing needs review.",
       "alertsFailed_one": "alert not delivered",
       "alertsFailed_other": "alerts not delivered",
@@ -101,7 +101,14 @@
       "notAdded_other": "devices found, not added",
       "held_one": "finding kept open",
       "held_other": "findings kept open",
-      "heldWhy": "Vedette no longer sees them, but nothing proves them fixed:"
+      "heldWhy": "Vedette no longer sees them, but nothing proves them fixed:",
+      "mitigations_one": "mitigation to check",
+      "mitigations_other": "mitigations to check",
+      "mitigationsWhy": "Findings marked mitigated: still affected, not closed.",
+      "mitigationsNotSeen_one": "{{count}}: a scan still reached the service",
+      "mitigationsNotSeen_other": "{{count}}: a scan still reached the service",
+      "mitigationsDue_one": "{{count}}: review date came",
+      "mitigationsDue_other": "{{count}}: review date came"
     },
     "sig": {
       "title": "Exploit signals",

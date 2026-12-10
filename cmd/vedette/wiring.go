@@ -654,6 +654,13 @@ func (a findingsFeeds) readVulns(ctx context.Context) ([]findings.Vuln, error) {
 // reader of a few CVEs (the fix blocks' releases, a CVE's page) reads those, not the whole list (2,800 entries for the 20 listed ones
 // a box's findings name).
 func (a findingsFeeds) readVulnsOf(ctx context.Context, only []string) ([]findings.Vuln, error) {
+	out, _, err := a.listEntries(ctx, only)
+	return out, err
+}
+
+// listEntries is readVulnsOf with what it read of each entry's ranges and record (feeds MatchReads), from which the kept list's build
+// adds the rows a version scheme reads (withKept) without reading them again.
+func (a findingsFeeds) listEntries(ctx context.Context, only []string) ([]findings.Vuln, map[string]feeds.MatchRead, error) {
 	type reads struct {
 		rows       []feeds.VulnRow
 		affected   map[string][]feeds.AffectedRow
@@ -665,63 +672,61 @@ func (a findingsFeeds) readVulnsOf(ctx context.Context, only []string) ([]findin
 	var err error
 	if only == nil {
 		if r.rows, err = a.st.KevVulns(ctx); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		if r.affected, err = a.st.KevAffected(ctx); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		if r.fromCVEOrg, err = a.st.RangesFromCVEOrg(ctx); err != nil { // ranges of the CNA's CVE.org record where NVD has none
-			return nil, err
+			return nil, nil, err
 		}
 		if r.distro, err = a.st.DistroFixes(ctx); err != nil { // Ubuntu's and Debian's word on their own packages
-			return nil, err
+			return nil, nil, err
 		}
 		if r.published, err = a.st.KevPublished(ctx); err != nil { // An old KEV CVE is a finding only on confirmed evidence
-			return nil, err
+			return nil, nil, err
 		}
 	} else {
 		only = slices.Compact(slices.Sorted(slices.Values(only))) // each CVE once: one entry each, whatever the caller repeats
 		if r.rows, err = a.st.KevVulnsByCVE(ctx, only); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		listed := make([]string, len(r.rows))
 		for i, v := range r.rows {
 			listed[i] = v.CVE
 		}
 		if r.affected, err = a.st.KevAffectedOf(ctx, listed); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		if r.fromCVEOrg, err = a.st.RangesFromCVEOrgOf(ctx, listed); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		if r.distro, err = a.st.KevDistroFixesOf(ctx, listed); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		if r.published, err = a.st.KevPublishedOf(ctx, listed); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 	}
 	rows, affected, fromCVEOrg, distro, published := r.rows, r.affected, r.fromCVEOrg, r.distro, r.published
 	ds, err := a.distroState(ctx)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	ids := make([]string, len(rows))
 	for i, v := range rows {
 		ids[i] = v.CVE
 	}
-	stamps, err := a.st.RecordStamps(ctx, ids) // a check of a CVE's advisories is keyed on its record
+	// the record stamp a check of a CVE's advisories is keyed on, and the vendor's own word on the versions its record does not list
+	rangeReads, err := a.st.MatchReads(ctx, ids)
 	if err != nil {
-		return nil, err
-	}
-	unaffected, lists, err := a.st.UnlistedUnaffected(ctx, ids) // the vendor's own word on the versions its record does not list
-	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	out := make([]findings.Vuln, len(rows))
 	for i, v := range rows {
+		read := rangeReads[v.CVE]
 		out[i] = findings.Vuln{CVE: v.CVE, Vendor: v.Vendor, Product: v.Product, Name: v.Name, Ransomware: v.Ransomware, Source: v.SourceID, HasTemplate: v.HasTemplate,
-			Stamp: stamps[v.CVE], UnlistedUnaffected: unaffected[v.CVE], VendorLists: vendorLists(lists[v.CVE])}
+			Stamp: read.Stamp, UnlistedUnaffected: read.Unlisted, VendorLists: vendorLists(read.Lists)}
 		ds.set(&out[i])
 		_, out[i].NVDAnswered = affected[v.CVE] // KevAffected has an entry, even empty, for every CVE NVD or the CVE record answered for
 		out[i].RangesFrom = rangesFrom(fromCVEOrg[v.CVE])
@@ -740,7 +745,7 @@ func (a findingsFeeds) readVulnsOf(ctx context.Context, only []string) ([]findin
 		}
 		out[i].Published = published[v.CVE] // zero when NVD has not answered: counts as recent
 	}
-	return out, nil
+	return out, rangeReads, nil
 }
 
 // MatchSet is what findings' match pass compares the devices with (findings.Feeds.MatchSet): the exploited lists' entries (Vulns),
@@ -1081,39 +1086,58 @@ func (a findingsFeeds) withLines(ctx context.Context, vulns []findings.Vuln) err
 	return nil
 }
 
-// reachedCVEs are the catalogue CVEs the scope's products reach: by a generic range (named) and by a vendor's own rows, a distribution's
-// word or a line source (reached). None for a scope of pinned CVEs alone (PinnedOnly): it reaches no product.
-func (a findingsFeeds) reachedCVEs(ctx context.Context, scope findings.MatchScope, rangeProducts func() ([]feeds.RangeProduct, error)) ([]string, map[string]bool, error) {
-	reached := map[string]bool{}
+// reachedCVEs are the catalogue CVEs the scope's products reach: by a generic range (named, sorted), by a vendor's own rows or a
+// distribution's word (more: read only, a kept state shares it) and by a line source (line). None for a scope of pinned CVEs alone
+// (PinnedOnly): it reaches no product. g is the kept state whose products and reaches are read (keptProducts, keptReach); nil: all
+// read now.
+func (a findingsFeeds) reachedCVEs(ctx context.Context, scope findings.MatchScope, g *matchKept) (named []string, more map[string]bool, line []string, err error) {
 	if scope.PinnedOnly() {
-		return nil, reached, nil
+		return nil, nil, nil, nil
 	}
-	products, err := rangeProducts()
-	if err != nil {
-		return nil, nil, err
+	var products []feeds.RangeProduct
+	var both map[feeds.ProductKey]bool // the names a kept product may share with another one of the other kind (keptProducts)
+	if g != nil {
+		kp, err := a.keptProducts(ctx, g)
+		if err != nil {
+			return nil, nil, nil, err
+		}
+		products, both = kp.p, kp.both
+	} else if products, err = a.st.RangeProducts(ctx); err != nil {
+		return nil, nil, nil, err
 	}
 	var keys []feeds.ProductKey
+	var check []feeds.RangeProduct
 	for _, k := range products {
 		v, p := feeds.MatchName(k.Vendor, k.Product, k.Record)
 		if scope.Keep(v, p, k.Record) || k.Record && scope.Keep(k.Vendor, k.Product, true) {
-			keys = append(keys, feeds.ProductKey{Vendor: k.Vendor, Product: k.Product})
+			key := feeds.ProductKey{Vendor: k.Vendor, Product: k.Product}
+			if both[key] {
+				check = append(check, k)
+				continue
+			}
+			keys = append(keys, key)
 		}
 	}
-	named, err := a.st.RangeCVEs(ctx, keys)
-	if err != nil {
-		return nil, nil, err
-	}
-	schemeCVEs, err := a.st.SchemeCVEs(ctx, keys)
-	if err != nil {
-		return nil, nil, err
+	if len(check) > 0 { // a kept product of names the other kind's ranges also carry: its names only while its own kind's range is there
+		live, err := a.st.RangeProductsLive(ctx, check)
+		if err != nil {
+			return nil, nil, nil, err
+		}
+		for _, k := range live {
+			keys = append(keys, feeds.ProductKey{Vendor: k.Vendor, Product: k.Product})
+		}
 	}
 	pkgs := make([]feeds.DistroPackage, len(scope.Packages))
 	for i, p := range scope.Packages {
 		pkgs[i] = feeds.DistroPackage{Distro: p.Distro, Release: p.Release, Package: p.Package}
 	}
-	distroCVEs, err := a.st.DistroCVEs(ctx, pkgs)
+	if g != nil {
+		named, more, err = a.keptReach(ctx, g, keys, pkgs)
+	} else {
+		named, more, err = a.reachOf(ctx, keys, pkgs)
+	}
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	var lineProducts []string // the catalogue products of the scope a vendor line source may speak about
 	for _, key := range feeds.LineProducts() {
@@ -1121,23 +1145,20 @@ func (a findingsFeeds) reachedCVEs(ctx context.Context, scope findings.MatchScop
 			lineProducts = append(lineProducts, key)
 		}
 	}
-	lineCVEs, err := a.st.LineCVEs(ctx, lineProducts)
+	line, err = a.st.LineCVEs(ctx, lineProducts) // a table no write names by CVE (feeds_line_cve): read for every set
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
-	for _, c := range slices.Concat(schemeCVEs, distroCVEs, lineCVEs) {
-		reached[c] = true
-	}
-	return named, reached, nil
+	return named, more, line, nil
 }
 
 // catalogueEntries is MatchSet's part beyond the exploited lists (listed): the catalogue CVEs the scope reaches, each once.
 func (a findingsFeeds) catalogueEntries(ctx context.Context, scope findings.MatchScope, listed map[string]bool) ([]findings.Vuln, error) {
-	cves, keep, err := a.scopeCVEs(ctx, scope, listed, func() ([]feeds.RangeProduct, error) { return a.st.RangeProducts(ctx) })
+	cves, keep, err := a.scopeCVEs(ctx, scope, listed, nil)
 	if err != nil || len(cves) == 0 {
 		return nil, err
 	}
-	built, err := a.entriesOf(ctx, cves)
+	built, _, err := a.entriesOf(ctx, cves) // matchSet adds the scheme rows of the whole set (withSchemed)
 	if err != nil {
 		return nil, err
 	}
@@ -1157,9 +1178,9 @@ func (a findingsFeeds) catalogueEntries(ctx context.Context, scope findings.Matc
 
 // scopeCVEs are the catalogue CVEs the scope reaches beyond the exploited lists (listed), sorted, and which of their entries the match
 // set holds (keep): an entry with rows or a distribution's word, and any entry of a pinned CVE or of one a vendor's, a distribution's
-// or a line source's word reaches.
-func (a findingsFeeds) scopeCVEs(ctx context.Context, scope findings.MatchScope, listed map[string]bool, rangeProducts func() ([]feeds.RangeProduct, error)) ([]string, func(findings.Vuln) bool, error) {
-	named, reached, err := a.reachedCVEs(ctx, scope, rangeProducts)
+// or a line source's word reaches. g is the kept state the reach is read in (reachedCVEs); nil: read now.
+func (a findingsFeeds) scopeCVEs(ctx context.Context, scope findings.MatchScope, listed map[string]bool, g *matchKept) ([]string, func(findings.Vuln) bool, error) {
+	named, more, line, err := a.reachedCVEs(ctx, scope, g)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -1170,14 +1191,23 @@ func (a findingsFeeds) scopeCVEs(ctx context.Context, scope findings.MatchScope,
 	for _, c := range scope.Pinned {
 		pinSet[c] = true
 	}
-	want := map[string]bool{}
-	for _, c := range slices.Concat(named, scope.Pinned, slices.Collect(maps.Keys(reached))) {
+	lineSet := make(map[string]bool, len(line))
+	for _, c := range line {
+		lineSet[c] = true
+	}
+	want := make(map[string]bool, len(named)+len(more))
+	for _, c := range slices.Concat(named, scope.Pinned, line) {
+		if !listed[c] {
+			want[c] = true
+		}
+	}
+	for c := range more {
 		if !listed[c] {
 			want[c] = true
 		}
 	}
 	keep := func(v findings.Vuln) bool {
-		return len(v.Affected) > 0 || len(v.Distro) > 0 || pinSet[v.CVE] || reached[v.CVE]
+		return len(v.Affected) > 0 || len(v.Distro) > 0 || pinSet[v.CVE] || more[v.CVE] || lineSet[v.CVE]
 	}
 	return slices.Sorted(maps.Keys(want)), keep, nil // a pinned CVE whose ranges are all gone (rejected) is still judged: its findings go away
 }
@@ -1212,48 +1242,40 @@ func (d distroState) set(v *findings.Vuln) {
 }
 
 // entriesOf is the catalogue entry of each of cves that the catalogue holds (a range or a record), in cves' order, every range of it
-// read for matching, without the distributions' state (distroState) and the reporting window: the same entry for every device.
-func (a findingsFeeds) entriesOf(ctx context.Context, cves []string) ([]findings.Vuln, error) {
-	all, err := a.st.RangesOf(ctx, cves)
+// read for matching, without the distributions' state (distroState) and the reporting window: the same entry for every device. reads
+// is what was read of each CVE's ranges and record (feeds MatchReads), from which a build adds the rows a version scheme reads (withKept)
+// without reading them again.
+func (a findingsFeeds) entriesOf(ctx context.Context, cves []string) (_ []findings.Vuln, reads map[string]feeds.MatchRead, _ error) {
+	// the rows read for matching, the record stamp, and the vendor's own word on the versions its record does not list (its lists are
+	// already the rows read here: matchRows marks a whole list VendorList, so only the exploited-list entries' path passes them on,
+	// VendorLists)
+	reads, err := a.st.MatchReads(ctx, cves)
 	if err != nil {
-		return nil, err
-	}
-	byCVE := map[string][]feeds.Range{}
-	for _, r := range all {
-		byCVE[r.CVE] = append(byCVE[r.CVE], r)
+		return nil, nil, err
 	}
 	cat, err := a.st.Catalogue(ctx, cves)
 	if err != nil {
-		return nil, err
-	}
-	stamps, err := a.st.RecordStamps(ctx, cves)
-	if err != nil {
-		return nil, err
-	}
-	// the vendor's own word on the versions its record does not list; its lists are already the rows read here (matchRows marks a whole
-	// list VendorList), so only the exploited-list entries' path passes them on (VendorLists)
-	unaffected, _, err := a.st.UnlistedUnaffected(ctx, cves)
-	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	distro, err := a.st.DistroFixesFor(ctx, cves)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	// any exploitation signal of any age: a distribution's "affected, no fix yet" of such a CVE is a finding, of any other a decided pair
 	signalled, err := a.st.ExploitationSignalled(ctx, cves)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	out := make([]findings.Vuln, 0, len(cves))
 	for _, cve := range cves {
 		e, inCatalogue := cat[cve]
-		rows := feeds.CutCatchAll(byCVE[cve]) // a record's "every later version" row stops at the trains it names fixes for
+		read := reads[cve]
+		rows := feeds.CutCatchAll(read.Ranges) // a record's "every later version" row stops at the trains it names fixes for
 		if len(rows) == 0 && !inCatalogue {
 			continue // not in the catalogue at all: nothing says anything about it, so it is not judged
 		}
-		v := findings.Vuln{CVE: cve, NVDAnswered: true, HasTemplate: safeCheckFor(cve), Origin: recordOrigin(rows), Stamp: stamps[cve],
-			UnlistedUnaffected: unaffected[cve], Signalled: signalled[cve]}
+		v := findings.Vuln{CVE: cve, NVDAnswered: true, HasTemplate: safeCheckFor(cve), Origin: recordOrigin(rows), Stamp: read.Stamp,
+			UnlistedUnaffected: read.Unlisted, Signalled: signalled[cve]}
 		complete := true
 		for _, r := range rows {
 			// the list is complete when its author's every row says what is not listed (the CNA's, as an exploited-list entry reads
@@ -1287,7 +1309,7 @@ func (a findingsFeeds) entriesOf(ctx context.Context, cves []string) ([]findings
 		}
 		out = append(out, v)
 	}
-	return out, nil
+	return out, reads, nil
 }
 
 // unreadLine is the release line a vendor's row that does not read as a range names: it has a start and an end, every bound it states
@@ -1325,50 +1347,60 @@ func (a findingsFeeds) withSchemed(ctx context.Context, vulns []findings.Vuln) e
 		return nil
 	}
 	cves := make([]string, len(vulns))
-	at := make(map[string]int, len(vulns))
 	for i, v := range vulns {
 		cves[i] = v.CVE
-		at[v.CVE] = i
-		vulns[i].Schemed = nil // a copy of a cached entry shares its slice: never append to it
 	}
-	rows, err := a.st.SchemeRangesOf(ctx, cves)
+	reads, err := a.st.MatchReads(ctx, cves)
 	if err != nil {
 		return err
 	}
-	for _, r := range rows {
-		unaffected, modelOnly := false, false
-		s, sp, _, ok := feeds.RangeScheme(r)
-		if !ok { // a range the vendor states unaffected, or one limited to some models: only ever "not affected"
-			if s, sp, unaffected, ok = feeds.StatementScheme(r); !ok {
-				// a vendor's affected row of a product with a scheme that does not read in it (Juniper's "22.2" lessThan "22.2*"):
-				// kept as unread, so the rows that do read are not taken as the vendor's whole word
-				if p, found := productid.ByRangeName(r.Part, r.Vendor, r.Product); found && p.Scheme != "" && r.Origin != feeds.OriginNVD && !r.Unaffected() {
-					if ps, found := versionscheme.Lookup(p.Scheme); found {
-						i := at[r.CVE]
-						vulns[i].Schemed = append(vulns[i].Schemed, findings.SchemedRange{Product: p.Key, Scheme: ps, Origin: r.Origin, Unread: true,
-							UnreadLine: unreadLine(ps, r)})
-					}
-				}
-				continue
-			}
-			modelOnly = !unaffected
-		}
-		p, ok := productid.ByRangeName(r.Part, r.Vendor, r.Product)
-		if !ok {
-			continue
-		}
-		i := at[r.CVE]
-		// Complete: the vendor's own record states the rest unaffected. A row kept in the vendor's notation keeps the record's
-		// defaultStatus whoever assigned it (feeds trustRow), so the assigner is checked here (VendorCNA); NVD's and an ADP's rows
-		// never say what an unlisted version is
-		sr := findings.SchemedRange{Product: p.Key, Scheme: s, Span: sp, Origin: r.Origin, Unaffected: unaffected, ModelOnly: modelOnly,
-			Complete: r.Origin == feeds.OriginCNA && r.VendorCNA && r.DefaultStatus == feeds.DefaultUnaffected, VendorCNA: r.Origin == feeds.OriginCNA && r.VendorCNA}
-		if modelOnly { // the hardware it holds on
-			sr.Platforms = r.Platforms
-		}
-		vulns[i].Schemed = append(vulns[i].Schemed, sr)
-	}
+	setSchemed(vulns, reads)
 	return nil
+}
+
+// setSchemed is withSchemed with the CVEs' ranges already read (feeds MatchReads: MatchRead.Schemed).
+func setSchemed(vulns []findings.Vuln, reads map[string]feeds.MatchRead) {
+	for i := range vulns {
+		vulns[i].Schemed = nil // a copy of a cached entry shares its slice: never append to it
+		for _, r := range reads[vulns[i].CVE].Schemed {
+			if sr, ok := schemedRange(r); ok {
+				vulns[i].Schemed = append(vulns[i].Schemed, sr)
+			}
+		}
+	}
+}
+
+// schemedRange is one row a version scheme reads (feeds MatchRead.Schemed) as findings reads it; ok is false for a row of no product
+// with a scheme.
+func schemedRange(r feeds.Range) (_ findings.SchemedRange, ok bool) {
+	unaffected, modelOnly := false, false
+	s, sp, _, ok := feeds.RangeScheme(r)
+	if !ok { // a range the vendor states unaffected, or one limited to some models: only ever "not affected"
+		if s, sp, unaffected, ok = feeds.StatementScheme(r); !ok {
+			// a vendor's affected row of a product with a scheme that does not read in it (Juniper's "22.2" lessThan "22.2*"):
+			// kept as unread, so the rows that do read are not taken as the vendor's whole word
+			if p, found := productid.ByRangeName(r.Part, r.Vendor, r.Product); found && p.Scheme != "" && r.Origin != feeds.OriginNVD && !r.Unaffected() {
+				if ps, found := versionscheme.Lookup(p.Scheme); found {
+					return findings.SchemedRange{Product: p.Key, Scheme: ps, Origin: r.Origin, Unread: true, UnreadLine: unreadLine(ps, r)}, true
+				}
+			}
+			return findings.SchemedRange{}, false
+		}
+		modelOnly = !unaffected
+	}
+	p, ok := productid.ByRangeName(r.Part, r.Vendor, r.Product)
+	if !ok {
+		return findings.SchemedRange{}, false
+	}
+	// Complete: the vendor's own record states the rest unaffected. A row kept in the vendor's notation keeps the record's
+	// defaultStatus whoever assigned it (feeds trustRow), so the assigner is checked here (VendorCNA); NVD's and an ADP's rows
+	// never say what an unlisted version is
+	sr := findings.SchemedRange{Product: p.Key, Scheme: s, Span: sp, Origin: r.Origin, Unaffected: unaffected, ModelOnly: modelOnly,
+		Complete: r.Origin == feeds.OriginCNA && r.VendorCNA && r.DefaultStatus == feeds.DefaultUnaffected, VendorCNA: r.Origin == feeds.OriginCNA && r.VendorCNA}
+	if modelOnly { // the hardware it holds on
+		sr.Platforms = r.Platforms
+	}
+	return sr, true
 }
 
 // recordOrigin is the origin of a CVE's ranges as the catalogue's precedence gave them: nvd when any is NVD's, else cna when the CNA

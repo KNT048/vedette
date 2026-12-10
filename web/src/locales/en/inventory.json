@@ -392,15 +392,6 @@
       "other": "the sources read {{value}}"
     },
     "result": {
-      "checking": "Checking what this changes…",
-      "none": "No finding changed.",
-      "closed_one": "{{count}} finding closed",
-      "closed_other": "{{count}} findings closed",
-      "opened_one": "{{count}} finding opened",
-      "opened_other": "{{count}} findings opened",
-      "openedToo_one": "{{count}} opened",
-      "openedToo_other": "{{count}} opened",
-      "late": "Vedette has not shown what this changed for the findings yet.",
       "see": "See findings"
     },
     "os": {
@@ -589,8 +580,8 @@
     "editBody": "Findings follow the version you enter.",
     "editBodyInfo": "Vedette matches exploited vulnerabilities by version. Leave it empty if you do not know.",
     "editSave": "Save version",
-    "edited": "{{name}} is now version {{version}}. Findings are matched again.",
-    "editedNone": "Removed the version of {{name}}. Findings are matched again.",
+    "edited": "{{name}} is now version {{version}}.",
+    "editedNone": "Removed the version of {{name}}.",
     "differs": "{{source}} reads {{version}} ({{when}}), another release.",
     "alsoSeen": "Also seen by: {{reads}}",
     "alsoSeenItem": "{{version}} ({{source}}, {{when}})",
@@ -606,7 +597,7 @@
     "notInstalledGone": "You said not installed on {{date}}; no scan or agent reports it now.",
     "clear": "Clear",
     "clearLabel": "Clear \"not installed\" for {{name}}",
-    "cleared": "{{name}} is back as the scan or agent reads it. Its findings are checked again.",
+    "cleared": "{{name}} is back as the scan or agent reads it.",
     "packageRelease": "Package release {{release}}",
     "upstreamVersion": "Upstream version {{version}}",
     "enteredBy": "Set by {{user}} {{when}}",
@@ -614,8 +605,8 @@
     "enteredByHand": "Entered by hand",
     "pkgVersion": "Package release",
     "pkgVersionHint": "As the device's package manager shows it, for example 10.2_p1-r1. Empty removes it.",
-    "editedPkg": "{{name}} is now package release {{release}}. Findings are matched again.",
-    "editedPkgNone": "The package release of {{name}} is removed. Findings are matched again.",
+    "editedPkg": "{{name}} is now package release {{release}}.",
+    "editedPkgNone": "The package release of {{name}} is removed.",
     "versionVendorHint": "As the vendor writes it, for example 15.1R7.9.",
     "nothingChanged": "{{name}} already has this version. Nothing changed.",
     "saveAnyway": "Save anyway"
@@ -839,6 +830,13 @@
   },
   "agents": {
     "quiet": {
+      "reporter": {
+        "service": "Check the reporter",
+        "stopped": "If the reporter stopped running",
+        "where": "On the machine, in a shell as root (the reporter runs every five minutes from systemd, cron or busybox crond):",
+        "check": "What its last run did",
+        "restart": "Run it now"
+      },
       "since": "Agent quiet since {{when}} — check the service on the device",
       "sinceUnknown": "Agent quiet — check the service on the device",
       "stopped": "If the service is stopped",
@@ -889,6 +887,12 @@
       "removeLabel": "Remove the record of {{host}}",
       "removed": "{{host}} was removed from the list. If its agent still runs, it enrols again by itself.",
       "replacedNote": "A newer agent of this machine reports. Remove this old record.",
+      "outdatedNote": "Older Vedette reporter: run the install command on this machine again (Show setup) to update it.",
+      "replacingNote": "Being replaced: a newer install of this machine enrolled {{when}} and has not reported yet. Once it reports, this record moves under Show replaced.",
+      "showReplaced": "Show replaced ({{count}})",
+      "hideReplaced": "Hide replaced ({{count}})",
+      "replacedCaption": "Older records of reinstalled machines",
+      "replacedOn": "replaced by a newer install on {{date}}",
       "neverNote": "It calls Vedette but has delivered nothing yet.",
       "showSetup": "Show setup for {{host}}",
       "removeToken": "Remove the agent token of {{host}}",
@@ -905,9 +909,14 @@
     "setup": {
       "title": "Agent setup of {{name}}",
       "body": "The token made for this device and the install command to run on it.",
-      "expires": "expires {{when}}",
-      "lost": "The token itself was shown once, when it was made: put it in place of <TOKEN>.",
-      "newToken": "Make a new token"
+      "expires": "expires {{when}}"
+    },
+    "again": {
+      "why": "The token was shown once, when it was made, so the command below cannot carry it. A new token gives the full command, ready to copy and run.",
+      "newToken": "New token for this machine",
+      "saved": "Or use the token you saved",
+      "mark": "Replace PASTE_YOUR_TOKEN_HERE with the token you saved",
+      "copied": "Copied with PASTE_YOUR_TOKEN_HERE in it: replace that with the token you saved before you run it, or make a new token for this machine."
     },
     "check": {
       "title": "Agent on {{name}}",
@@ -972,8 +981,8 @@
     "config": "Show setup",
     "showConfig": "Show setup for {{name}}",
     "configTitle": "Set up {{name}}",
-    "configBody": "Replace <TOKEN> with the token you saved when you created it.",
-    "configBodyInfo": "Vedette keeps only its last 4 characters. If you lost it, create a new agent token for the next machine: the machines already enrolled keep reporting.",
+    "configBody": "The install command of this token, for the machine you set up.",
+    "configBodyInfo": "Vedette keeps only the token's last 4 characters. A new token for a machine leaves the machines already enrolled reporting.",
     "sample": "Send sample data",
     "sampleFor": "Send sample data for {{name}}",
     "sampleHint": "Preview build only: there is no backend yet, so this pretends the machines reported in.",

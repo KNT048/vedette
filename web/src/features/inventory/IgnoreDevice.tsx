@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
+import { useOutcomeWords } from '@/components/common/ActionResult'
 import { Button } from '@/components/ui/button'
 import { DataTable, type ColumnDef } from '@/components/common/DataTable'
 import { Notice } from '@/components/common/PageHeader'
@@ -50,11 +51,12 @@ export function IgnoredNotice({ d }: { d: DeviceDetail }) {
   const { t } = useTranslation('inventory')
   const can = useCan('operator')
   const act = useDeviceAction(d.asset.id)
+  const say = useOutcomeWords()
   const name = nameOf(d.asset, kindLabel(d.asset.kind))
   return (
     <Notice tone="accent" title={t('ignored.title')} actions={
       <Button disabled={!can || act.ignore.isPending} busy={act.ignore.isPending} busyLabel={t('common:busy.saving')} title={can ? undefined : t('common:needRole', { role: t('common:role.operator') })}
-        onClick={() => act.ignore.mutate(false, { onSuccess: () => toast.success(t('ignored.undone', { name })), onError: (e) => toast.error(errorText(e)) })}>{t('ignored.stop')}</Button>
+        onClick={() => act.ignore.mutate(false, { onSuccess: (r) => say.toast(r.outcome, { said: t('ignored.undone', { name }), device: { id: d.asset.id, name }, here: true }), onError: (e) => toast.error(errorText(e)) })}>{t('ignored.stop')}</Button>
     }>
       {t('ignored.body', { when: fmtRelative(d.asset.ignored_at ?? d.asset.last_seen) })}
     </Notice>
@@ -65,12 +67,13 @@ function IgnoredItem({ d }: { d: DeviceRow }) {
   const { t } = useTranslation('inventory')
   const can = useCan('operator')
   const act = useDeviceAction(d.id)
+  const say = useOutcomeWords()
   const name = nameOf(d, kindLabel(d.kind))
   return (
     <ListRow title={name} to={`/devices/${d.id}`}
       meta={[`${[d.ip, d.mac, kindLabel(d.kind)].filter((x) => x && x !== '—').join(', ')}. ${t('ignored.since', { when: fmtRelative(d.ignored_at ?? d.last_seen) })}`]}
       actions={<Button size="sm" disabled={!can || act.ignore.isPending} busy={act.ignore.isPending} busyLabel={t('common:busy.saving')} title={can ? undefined : t('common:needRole', { role: t('common:role.operator') })}
-        onClick={() => void act.ignore.mutateAsync(false).then(() => toast.success(t('ignored.undone', { name })), (e: unknown) => toast.error(errorText(e)))}>{t('ignored.stop')}</Button>} />
+        onClick={() => void act.ignore.mutateAsync(false).then((r) => say.toast(r.outcome, { said: t('ignored.undone', { name }), device: { id: d.id, name } }), (e: unknown) => toast.error(errorText(e)))}>{t('ignored.stop')}</Button>} />
   )
 }
 

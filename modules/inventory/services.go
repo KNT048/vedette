@@ -217,6 +217,15 @@ func (s *Service) services(ctx context.Context, hint observe.AssetHint, source o
 				return err
 			}
 		}
+		if source == observe.Nmap || source == observe.Scan { // the ports a person's answer about a line's system was given on (INV-60)
+			lapsed, err := lapsePlatforms(ctx, tx, id, s.now(), "")
+			if err != nil {
+				return err
+			}
+			if lapsed {
+				o.add(EventSoftwareChanged, AssetEvent{AssetID: id}) // findings asks again
+			}
+		}
 		return s.earnReview(ctx, tx, o, id, false) // an open service is a reason to look (INV-49)
 	})
 }

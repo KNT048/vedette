@@ -55477,6 +55477,10 @@ func (s *ExposureGetExposureTreeIDIssuesOKItemsItemDetail) SetZap(val OptExposur
 // Engine zap: ZAP's own rating of the alert and the pass that raised it; missing on other engines and
 // on alerts stored before it was kept.
 type ExposureGetExposureTreeIDIssuesOKItemsItemDetailZap struct {
+	// The pass that found it read the pages ZAP's AJAX spider found too (a browser that follows the links
+	// a page's scripts build), so only a later scan whose same pass ran the AJAX spider closes it; missing
+	// when not.
+	Ajax OptBool `json:"ajax"`
 	// How sure ZAP is of it.
 	Confidence ExposureGetExposureTreeIDIssuesOKItemsItemDetailZapConfidence `json:"confidence"`
 	// Active only: a rule that runs only with the disruptive checks found it, so only a later active scan
@@ -55486,6 +55490,11 @@ type ExposureGetExposureTreeIDIssuesOKItemsItemDetailZap struct {
 	Pass ExposureGetExposureTreeIDIssuesOKItemsItemDetailZapPass `json:"pass"`
 	// ZAP's risk of the alert.
 	Risk ExposureGetExposureTreeIDIssuesOKItemsItemDetailZapRisk `json:"risk"`
+}
+
+// GetAjax returns the value of Ajax.
+func (s *ExposureGetExposureTreeIDIssuesOKItemsItemDetailZap) GetAjax() OptBool {
+	return s.Ajax
 }
 
 // GetConfidence returns the value of Confidence.
@@ -55506,6 +55515,11 @@ func (s *ExposureGetExposureTreeIDIssuesOKItemsItemDetailZap) GetPass() Exposure
 // GetRisk returns the value of Risk.
 func (s *ExposureGetExposureTreeIDIssuesOKItemsItemDetailZap) GetRisk() ExposureGetExposureTreeIDIssuesOKItemsItemDetailZapRisk {
 	return s.Risk
+}
+
+// SetAjax sets the value of Ajax.
+func (s *ExposureGetExposureTreeIDIssuesOKItemsItemDetailZap) SetAjax(val OptBool) {
+	s.Ajax = val
 }
 
 // SetConfidence sets the value of Confidence.
@@ -172370,6 +172384,12 @@ type InventoryPatchInventoryDevicesIDSoftwareSidReq struct {
 	// The package release the device's package manager shows ("10.2_p1-r1", "1:9.6p1-3ubuntu13.14"); empty
 	// removes it.
 	PkgVersion OptString `json:"pkg_version"`
+	// A person's answer about the system this software line runs on (INV-60), from a platform question's
+	// choice (findings UncheckedAnswer.platform); send it alone. A correction of the line, never of the
+	// device's OS. {} clears it. It holds while the line's evidence holds (its sources, the ports a scan
+	// read it on, the system its agent's OS names) and lapses with a history row when that changes. 400
+	// bad_platform, bad_edit (with another field, or on a line marked not installed).
+	Platform OptInventoryPatchInventoryDevicesIDSoftwareSidReqPlatform `json:"platform"`
 	// Another product typed by hand (both vendor and product).
 	Product OptString `json:"product"`
 	Vendor  OptString `json:"vendor"`
@@ -172395,6 +172415,11 @@ func (s *InventoryPatchInventoryDevicesIDSoftwareSidReq) GetNotInstalled() OptBo
 // GetPkgVersion returns the value of PkgVersion.
 func (s *InventoryPatchInventoryDevicesIDSoftwareSidReq) GetPkgVersion() OptString {
 	return s.PkgVersion
+}
+
+// GetPlatform returns the value of Platform.
+func (s *InventoryPatchInventoryDevicesIDSoftwareSidReq) GetPlatform() OptInventoryPatchInventoryDevicesIDSoftwareSidReqPlatform {
+	return s.Platform
 }
 
 // GetProduct returns the value of Product.
@@ -172432,6 +172457,11 @@ func (s *InventoryPatchInventoryDevicesIDSoftwareSidReq) SetPkgVersion(val OptSt
 	s.PkgVersion = val
 }
 
+// SetPlatform sets the value of Platform.
+func (s *InventoryPatchInventoryDevicesIDSoftwareSidReq) SetPlatform(val OptInventoryPatchInventoryDevicesIDSoftwareSidReqPlatform) {
+	s.Platform = val
+}
+
 // SetProduct sets the value of Product.
 func (s *InventoryPatchInventoryDevicesIDSoftwareSidReq) SetProduct(val OptString) {
 	s.Product = val
@@ -172445,6 +172475,38 @@ func (s *InventoryPatchInventoryDevicesIDSoftwareSidReq) SetVendor(val OptString
 // SetVersion sets the value of Version.
 func (s *InventoryPatchInventoryDevicesIDSoftwareSidReq) SetVersion(val OptString) {
 	s.Version = val
+}
+
+// A person's answer about the system this software line runs on (INV-60), from a platform question's
+// choice (findings UncheckedAnswer.platform); send it alone. A correction of the line, never of the
+// device's OS. {} clears it. It holds while the line's evidence holds (its sources, the ports a scan
+// read it on, the system its agent's OS names) and lapses with a history row when that changes. 400
+// bad_platform, bad_edit (with another field, or on a line marked not installed).
+type InventoryPatchInventoryDevicesIDSoftwareSidReqPlatform struct {
+	// The system the line runs on, as the person chose it ("Alpine Linux 3.23").
+	Is OptString `json:"is"`
+	// The systems it does not run on ("Another system"): added to the ones said before.
+	Not []string `json:"not"`
+}
+
+// GetIs returns the value of Is.
+func (s *InventoryPatchInventoryDevicesIDSoftwareSidReqPlatform) GetIs() OptString {
+	return s.Is
+}
+
+// GetNot returns the value of Not.
+func (s *InventoryPatchInventoryDevicesIDSoftwareSidReqPlatform) GetNot() []string {
+	return s.Not
+}
+
+// SetIs sets the value of Is.
+func (s *InventoryPatchInventoryDevicesIDSoftwareSidReqPlatform) SetIs(val OptString) {
+	s.Is = val
+}
+
+// SetNot sets the value of Not.
+func (s *InventoryPatchInventoryDevicesIDSoftwareSidReqPlatform) SetNot(val []string) {
+	s.Not = val
 }
 
 type InventoryPatchInventorySensorsIDOK struct {
@@ -228680,6 +228742,52 @@ func (o OptInventoryPatchInventoryDevicesIDReqRegularScan) Get() (v InventoryPat
 
 // Or returns value if set, or given parameter if does not.
 func (o OptInventoryPatchInventoryDevicesIDReqRegularScan) Or(d InventoryPatchInventoryDevicesIDReqRegularScan) InventoryPatchInventoryDevicesIDReqRegularScan {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptInventoryPatchInventoryDevicesIDSoftwareSidReqPlatform returns new OptInventoryPatchInventoryDevicesIDSoftwareSidReqPlatform with value set to v.
+func NewOptInventoryPatchInventoryDevicesIDSoftwareSidReqPlatform(v InventoryPatchInventoryDevicesIDSoftwareSidReqPlatform) OptInventoryPatchInventoryDevicesIDSoftwareSidReqPlatform {
+	return OptInventoryPatchInventoryDevicesIDSoftwareSidReqPlatform{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptInventoryPatchInventoryDevicesIDSoftwareSidReqPlatform is optional InventoryPatchInventoryDevicesIDSoftwareSidReqPlatform.
+type OptInventoryPatchInventoryDevicesIDSoftwareSidReqPlatform struct {
+	Value InventoryPatchInventoryDevicesIDSoftwareSidReqPlatform
+	Set   bool
+}
+
+// IsSet returns true if OptInventoryPatchInventoryDevicesIDSoftwareSidReqPlatform was set.
+func (o OptInventoryPatchInventoryDevicesIDSoftwareSidReqPlatform) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptInventoryPatchInventoryDevicesIDSoftwareSidReqPlatform) Reset() {
+	var v InventoryPatchInventoryDevicesIDSoftwareSidReqPlatform
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptInventoryPatchInventoryDevicesIDSoftwareSidReqPlatform) SetTo(v InventoryPatchInventoryDevicesIDSoftwareSidReqPlatform) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptInventoryPatchInventoryDevicesIDSoftwareSidReqPlatform) Get() (v InventoryPatchInventoryDevicesIDSoftwareSidReqPlatform, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptInventoryPatchInventoryDevicesIDSoftwareSidReqPlatform) Or(d InventoryPatchInventoryDevicesIDSoftwareSidReqPlatform) InventoryPatchInventoryDevicesIDSoftwareSidReqPlatform {
 	if v, ok := o.Get(); ok {
 		return v
 	}

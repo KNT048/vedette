@@ -558,6 +558,12 @@ func (s *Service) settleLine(ctx context.Context, tx *sql.Tx, lineID, now string
 	if _, err := tx.ExecContext(ctx, set+` WHERE id = ?`+fmt.Sprint(len(args)+1), append(args, lineID)...); err != nil {
 		return out, fmt.Errorf("inventory: store software line: %w", err)
 	}
+	// a person's answer about the line's system holds while the evidence it was given against does (INV-60)
+	lapsed, err := lapsePlatforms(ctx, tx, l.assetID, now, lineID)
+	if err != nil {
+		return out, err
+	}
+	out.changed = out.changed || lapsed
 	return out, nil
 }
 

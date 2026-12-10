@@ -511,6 +511,7 @@ export const IssueZap = z.object({
   confidence: z.enum(['confirmed', 'high', 'medium', 'low']).describe('How sure ZAP is of it'),
   pass: z.enum(['passive', 'active']).describe('passive: the baseline read it in the pages; active: an attack request of the active scan showed it'),
   disruptive: z.boolean().optional().describe('Active only: a rule that runs only with the disruptive checks found it, so only a later active scan with them closes it; missing when not'),
+  ajax: z.boolean().optional().describe('The pass that found it read the pages ZAP\'s AJAX spider found too (a browser that follows the links a page\'s scripts build), so only a later scan whose same pass ran the AJAX spider closes it; missing when not'),
 })
 export const Issue = z.object({
   id: z.string(), target_id: z.string(),

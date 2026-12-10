@@ -110384,6 +110384,12 @@ func (s *ExposureGetExposureTreeIDIssuesOKItemsItemDetailZap) Encode(e *jx.Encod
 // encodeFields encodes fields.
 func (s *ExposureGetExposureTreeIDIssuesOKItemsItemDetailZap) encodeFields(e *jx.Encoder) {
 	{
+		if s.Ajax.Set {
+			e.FieldStart("ajax")
+			s.Ajax.Encode(e)
+		}
+	}
+	{
 		e.FieldStart("confidence")
 		s.Confidence.Encode(e)
 	}
@@ -110403,11 +110409,12 @@ func (s *ExposureGetExposureTreeIDIssuesOKItemsItemDetailZap) encodeFields(e *jx
 	}
 }
 
-var jsonFieldsNameOfExposureGetExposureTreeIDIssuesOKItemsItemDetailZap = [4]string{
-	0: "confidence",
-	1: "disruptive",
-	2: "pass",
-	3: "risk",
+var jsonFieldsNameOfExposureGetExposureTreeIDIssuesOKItemsItemDetailZap = [5]string{
+	0: "ajax",
+	1: "confidence",
+	2: "disruptive",
+	3: "pass",
+	4: "risk",
 }
 
 // Decode decodes ExposureGetExposureTreeIDIssuesOKItemsItemDetailZap from json.
@@ -110419,8 +110426,18 @@ func (s *ExposureGetExposureTreeIDIssuesOKItemsItemDetailZap) Decode(d *jx.Decod
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
+		case "ajax":
+			if err := func() error {
+				s.Ajax.Reset()
+				if err := s.Ajax.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"ajax\"")
+			}
 		case "confidence":
-			requiredBitSet[0] |= 1 << 0
+			requiredBitSet[0] |= 1 << 1
 			if err := func() error {
 				if err := s.Confidence.Decode(d); err != nil {
 					return err
@@ -110440,7 +110457,7 @@ func (s *ExposureGetExposureTreeIDIssuesOKItemsItemDetailZap) Decode(d *jx.Decod
 				return errors.Wrap(err, "decode field \"disruptive\"")
 			}
 		case "pass":
-			requiredBitSet[0] |= 1 << 2
+			requiredBitSet[0] |= 1 << 3
 			if err := func() error {
 				if err := s.Pass.Decode(d); err != nil {
 					return err
@@ -110450,7 +110467,7 @@ func (s *ExposureGetExposureTreeIDIssuesOKItemsItemDetailZap) Decode(d *jx.Decod
 				return errors.Wrap(err, "decode field \"pass\"")
 			}
 		case "risk":
-			requiredBitSet[0] |= 1 << 3
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				if err := s.Risk.Decode(d); err != nil {
 					return err
@@ -110469,7 +110486,7 @@ func (s *ExposureGetExposureTreeIDIssuesOKItemsItemDetailZap) Decode(d *jx.Decod
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00001101,
+		0b00011010,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -288573,6 +288590,12 @@ func (s *InventoryPatchInventoryDevicesIDSoftwareSidReq) encodeFields(e *jx.Enco
 		}
 	}
 	{
+		if s.Platform.Set {
+			e.FieldStart("platform")
+			s.Platform.Encode(e)
+		}
+	}
+	{
 		if s.Product.Set {
 			e.FieldStart("product")
 			s.Product.Encode(e)
@@ -288592,14 +288615,15 @@ func (s *InventoryPatchInventoryDevicesIDSoftwareSidReq) encodeFields(e *jx.Enco
 	}
 }
 
-var jsonFieldsNameOfInventoryPatchInventoryDevicesIDSoftwareSidReq = [7]string{
+var jsonFieldsNameOfInventoryPatchInventoryDevicesIDSoftwareSidReq = [8]string{
 	0: "catalog_id",
 	1: "confirm",
 	2: "not_installed",
 	3: "pkg_version",
-	4: "product",
-	5: "vendor",
-	6: "version",
+	4: "platform",
+	5: "product",
+	6: "vendor",
+	7: "version",
 }
 
 // Decode decodes InventoryPatchInventoryDevicesIDSoftwareSidReq from json.
@@ -288649,6 +288673,16 @@ func (s *InventoryPatchInventoryDevicesIDSoftwareSidReq) Decode(d *jx.Decoder) e
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"pkg_version\"")
+			}
+		case "platform":
+			if err := func() error {
+				s.Platform.Reset()
+				if err := s.Platform.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"platform\"")
 			}
 		case "product":
 			if err := func() error {
@@ -288700,6 +288734,99 @@ func (s *InventoryPatchInventoryDevicesIDSoftwareSidReq) MarshalJSON() ([]byte, 
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *InventoryPatchInventoryDevicesIDSoftwareSidReq) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *InventoryPatchInventoryDevicesIDSoftwareSidReqPlatform) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *InventoryPatchInventoryDevicesIDSoftwareSidReqPlatform) encodeFields(e *jx.Encoder) {
+	{
+		if s.Is.Set {
+			e.FieldStart("is")
+			s.Is.Encode(e)
+		}
+	}
+	{
+		if s.Not != nil {
+			e.FieldStart("not")
+			e.ArrStart()
+			for _, elem := range s.Not {
+				e.Str(elem)
+			}
+			e.ArrEnd()
+		}
+	}
+}
+
+var jsonFieldsNameOfInventoryPatchInventoryDevicesIDSoftwareSidReqPlatform = [2]string{
+	0: "is",
+	1: "not",
+}
+
+// Decode decodes InventoryPatchInventoryDevicesIDSoftwareSidReqPlatform from json.
+func (s *InventoryPatchInventoryDevicesIDSoftwareSidReqPlatform) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode InventoryPatchInventoryDevicesIDSoftwareSidReqPlatform to nil")
+	}
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "is":
+			if err := func() error {
+				s.Is.Reset()
+				if err := s.Is.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"is\"")
+			}
+		case "not":
+			if err := func() error {
+				s.Not = make([]string, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem string
+					v, err := d.Str()
+					elem = string(v)
+					if err != nil {
+						return err
+					}
+					s.Not = append(s.Not, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"not\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode InventoryPatchInventoryDevicesIDSoftwareSidReqPlatform")
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *InventoryPatchInventoryDevicesIDSoftwareSidReqPlatform) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *InventoryPatchInventoryDevicesIDSoftwareSidReqPlatform) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -356780,6 +356907,39 @@ func (s OptInventoryPatchInventoryDevicesIDReqRegularScan) MarshalJSON() ([]byte
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *OptInventoryPatchInventoryDevicesIDReqRegularScan) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes InventoryPatchInventoryDevicesIDSoftwareSidReqPlatform as json.
+func (o OptInventoryPatchInventoryDevicesIDSoftwareSidReqPlatform) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes InventoryPatchInventoryDevicesIDSoftwareSidReqPlatform from json.
+func (o *OptInventoryPatchInventoryDevicesIDSoftwareSidReqPlatform) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptInventoryPatchInventoryDevicesIDSoftwareSidReqPlatform to nil")
+	}
+	o.Set = true
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptInventoryPatchInventoryDevicesIDSoftwareSidReqPlatform) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptInventoryPatchInventoryDevicesIDSoftwareSidReqPlatform) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }

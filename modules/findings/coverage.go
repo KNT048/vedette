@@ -529,6 +529,7 @@ func pairStates(dm *devMatch, rows deviceRows, in causeInputs) (map[string]pairS
 	related := map[string]string{}     // lineKey of every pair a row of the line reached -> its unnamed class, if nothing else decides it
 	proofs := map[string]string{}      // lineKey -> the source of the proof of "not affected"
 	ruledOut := map[string]string{}    // lineKey -> the source of the rows that name another product (no proof)
+	said := map[string]bool{}          // lineKey -> a person's answer about the line's system settles it (outSaid)
 	var shadows map[string]*pairShadow // lineKey -> what the closing gate reads from the steps that decided it (Match.gate); nil when off
 	linked := map[string]bool{}        // stored line id -> the line has a related pair
 	noFix := map[string]noFixWord{}    // lineKey -> the distribution's "affected, no fix yet" that decides it (class DistroNoFixYet)
@@ -578,6 +579,8 @@ func pairStates(dm *devMatch, rows deviceRows, in causeInputs) (map[string]pairS
 				if _, ok := ruledOut[key]; !ok {
 					ruledOut[key] = v.rangeOrigin()
 				}
+			case outSaid:
+				said[key] = true
 			}
 		}
 		// A row only its chosen product reached (the AI's or its package metadata's), whose reading of that product the guard set aside:
@@ -672,6 +675,8 @@ func pairStates(dm *devMatch, rows deviceRows, in causeInputs) (map[string]pairS
 		case class == DistroNoFixYet: // the distribution says affected and has no fix: decided, raised once a fix or an exploitation signal comes;
 			// another installation's proof does not close it
 			state[key] = pairState{by: CoverageDistroNoFix, affected: true, noFix: noFix[key].reason, kernel: noFix[key].kernel}
+		case said[key]: // a person's answer about the line's system (inventory INV-60): a person's word, as an answered question
+			state[key] = pairState{by: RangePerson}
 		case proofs[key] != "":
 			state[key] = shadows[key].on(dm, pairState{by: proofs[key]})
 		case ruledOut[key] != "":

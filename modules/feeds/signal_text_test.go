@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"fmt"
 	"net/http"
-	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -540,68 +539,80 @@ func TestSeed_TheReleaseSeedAndTheMerge(t *testing.T) {
 }
 
 // The hostile shapes of the review, at the bounds: each was minutes of CPU (tags × size, or quadratic joins) and must now be one
-// pass. A pass is linear, so the shape at its full size costs about 8 times the shape at an eighth of it, on any machine; the old cost
-// grew with the square (64 times). The check compares the two sizes on the same machine, never a wall-clock bound, so a slow or
-// loaded runner (-race) does not fail it.
-func TestProseParsers_HostileShapesStayLinear(t *testing.T) { //nolint:paralleltest // times its own work
-	const (
-		scale    = 8
-		maxRatio = 24 // linear gives about 8, quadratic about 64
-		floor    = time.Millisecond
-	)
-	// Best of five runs of each size, the two sizes taking turns and each run starting after a collection: a pause of the runner
-	// or a slow stretch of a shared machine adds time to some runs, never takes any away, and falls on both sizes alike.
-	timed := func(f func()) time.Duration {
-		runtime.GC()
-		start := time.Now()
-		f()
-		return time.Since(start)
-	}
-	linear := func(name string, shape func(n int) func()) {
-		t.Helper()
-		fullRun, partRun := shape(scale), shape(1)
-		full, part := time.Duration(1<<62), time.Duration(1<<62)
-		for range 5 {
-			part = min(part, timed(partRun))
-			full = min(full, timed(fullRun))
-		}
-		if full > maxRatio*max(part, floor) {
-			t.Errorf("%s: %v at full size, %v at 1/%d: grows faster than the input", name, full, part, scale)
-		}
-	}
-	// n is the size in eighths of the bound
-	for name, body := range map[string]func(n int) string{
-		"script tags":       func(n int) string { return strings.Repeat("<script></script>", textMaxPost/17*n/scale) },
-		"style tags, upper": func(n int) string { return strings.Repeat("<STYLE>x</Style >", textMaxPost/17*n/scale) },
-		"open brackets":     func(n int) string { return strings.Repeat("<", textMaxPost*n/scale) },
-		"far brackets": func(n int) string {
-			return strings.Repeat("<"+strings.Repeat("a", 3000), textMaxPost/3001*n/scale) + ">"
-		},
-		"script never shut": func(n int) string { return strings.Repeat("<script>", textMaxPost/8*n/scale) },
+// pass. The work is counted, never timed (a loaded runner or -race must not fail it): the bytes each parser reads (work), and the bytes
+// the XML decoder takes from its input (byteCounter). A pass reads each byte of the input a bounded number of times; the quadratic
+// versions read the rest of the input again for every tag or join, thousands of bytes per byte at these sizes.
+func TestProseParsers_HostileShapesStayLinear(t *testing.T) {
+	t.Parallel()
+	const perByte = 8 // a pass reads at most 5 bytes per byte of these shapes (4 measured)
+	for name, in := range map[string]string{
+		"script tags":       strings.Repeat("<script></script>", textMaxPost/17),
+		"style tags, upper": strings.Repeat("<STYLE>x</Style >", textMaxPost/17),
+		"open brackets":     strings.Repeat("<", textMaxPost),
+		"far brackets":      strings.Repeat("<"+strings.Repeat("a", 3000), textMaxPost/3001) + ">",
+		"script never shut": strings.Repeat("<script>", textMaxPost/8),
 	} {
-		linear(name, func(n int) func() {
-			in := body(n)
-			return func() { _ = proseText(in) }
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			var w work
+			_ = proseTextCounted(in, &w)
+			if w.n > perByte*len(in)+64 {
+				t.Errorf("reads %d bytes for %d bytes of input: grows faster than the input", w.n, len(in))
+			}
 		})
 	}
-	linear("text split by comments", func(n int) func() {
-		k := textFeedMaxBytes / 8 * n / scale
+	t.Run("text split by comments", func(t *testing.T) {
+		t.Parallel()
+		k := textFeedMaxBytes / 8
 		split := `<rss><channel><item><link>https://example.com/a</link><description>` + strings.Repeat("a<!---->", k) + `</description></item></channel></rss>`
-		return func() {
-			posts, err := parsePostFeed(strings.NewReader(split), "x")
-			if err != nil || len(posts) != 1 || len(posts[0].Body) != min(textMaxPost, k) {
-				t.Errorf("%v %d", err, len(posts))
-			}
+		in := &byteCounter{r: strings.NewReader(split)}
+		var w work
+		posts, err := parsePostFeedCounted(in, "x", &w)
+		if err != nil || len(posts) != 1 || len(posts[0].Body) != min(textMaxPost, k) {
+			t.Fatalf("%v %d", err, len(posts))
+		}
+		if in.n > len(split) || w.n > perByte*len(split)+64 {
+			t.Errorf("the decoder took %d bytes and the feed's reader read %d for %d bytes of input: grows faster than the input", in.n, w.n, len(split))
 		}
 	})
-	linear("nested tags", func(n int) func() {
-		deep := `<rss><channel>` + strings.Repeat("<a>", textFeedMaxBytes/3*n/scale)
-		return func() {
-			if _, err := parsePostFeed(strings.NewReader(deep), "x"); err == nil || !strings.Contains(err.Error(), "nested more than 64") {
-				t.Errorf("%v", err)
-			}
+	t.Run("nested tags", func(t *testing.T) {
+		t.Parallel()
+		deep := `<rss><channel>` + strings.Repeat("<a>", textFeedMaxBytes/3)
+		in := &byteCounter{r: strings.NewReader(deep)}
+		var w work
+		if _, err := parsePostFeedCounted(in, "x", &w); err == nil || !strings.Contains(err.Error(), "nested more than 64") {
+			t.Fatalf("%v", err)
+		}
+		// the reading stops at the 65th level: what it took is the same whatever the input's size
+		if in.n > 4<<10 || w.n > 4<<10 {
+			t.Errorf("the decoder took %d bytes and the feed's reader read %d of %d to stop at the 65th level", in.n, w.n, len(deep))
 		}
 	})
+}
+
+// byteCounter is an input that counts the bytes its reader takes (encoding/xml reads an io.ByteReader byte by byte).
+type byteCounter struct {
+	r *strings.Reader
+	n int
+}
+
+func (c *byteCounter) Read(p []byte) (int, error) {
+	n, err := c.r.Read(p)
+	c.n += n
+	return n, err
+}
+
+func (c *byteCounter) ReadByte() (byte, error) {
+	b, err := c.r.ReadByte()
+	if err == nil {
+		c.n++
+	}
+	return b, err
+}
+
+// The parsers' last guards: 64 levels of nesting are read, and a cancelled pull reads no post.
+func TestProseParsers_DepthAndCancel(t *testing.T) {
+	t.Parallel()
 	if _, err := parsePostFeed(strings.NewReader(`<rss><channel>`+strings.Repeat("<a>", textMaxDepth-2)+strings.Repeat("</a>", textMaxDepth-2)+`</channel></rss>`), "x"); err != nil {
 		t.Errorf("64 levels: %v", err)
 	}

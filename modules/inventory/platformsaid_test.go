@@ -206,3 +206,88 @@ func isCode(err error, code string) bool {
 	var ae *apierr.Error
 	return errors.As(err, &ae) && ae.Code == code
 }
+
+// The weekly follow-up reads one port at a time (instance port-N): an answer given while only the container's port 2222 is read is set
+// aside when the host's sshd on port 22 is read too, and never read for that reading. An answer given while a whole scan has not named
+// the port yet keeps what was said before (no "not" lost) and the evidence it was given against.
+func TestPlatformSaid_EachPortReadingIsAskedOnItsOwn(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	const ip = "192.0.2.63"
+	hint := observe.AssetHint{IP: netip.MustParseAddr(ip)}
+	e.ok(e.svc.Record(e.ctx(), []observe.Observation{{AssetHint: hint, Field: observe.Hostname, Value: "h", Source: observe.Nmap, Confidence: 0.5}}))
+	follow := func(port int, version string) {
+		t.Helper()
+		e.tick(time.Minute)
+		sw := []observe.Software{{Display: "OpenSSH " + version, Vendor: "OpenBSD", Product: "OpenSSH", Version: version, Confidence: 0.9,
+			KevKeys: []string{"openbsd|openssh"}, Instance: observe.PortInstance(port)}}
+		e.ok(e.svc.ReplaceSoftware(e.ctx(), hint, observe.Nmap, []string{observe.PortInstance(port)}, sw))
+	}
+	id := e.idOf(ip)
+	ssh := func() []inventory.MatchSoftware {
+		t.Helper()
+		d, _, err := e.svc.MatchInput(e.ctx(), id)
+		e.ok(err)
+		var out []inventory.MatchSoftware
+		for _, s := range d.Software {
+			if s.Product == "OpenSSH" {
+				out = append(out, s)
+			}
+		}
+		return out
+	}
+	follow(2222, "8.4")
+	line := ssh()[0].ID
+	_, err := e.svc.Edit(e.ctx(), "op@acme.example", id, line, inventory.SoftwareEdit{Platform: &inventory.PlatformEdit{Not: []string{"alpine"}}})
+	e.ok(err)
+	follow(22, "9.6")
+	for _, s := range ssh() {
+		if s.Platform != nil {
+			t.Errorf("reading on ports %v: the answer given for port 2222 alone is read %+v", s.Ports, s.Platform)
+		}
+	}
+	if n := e.count(`SELECT count(*) FROM inv_software_event WHERE software_id = ? AND kind = 'platform_set_aside'`, line); n != 1 {
+		t.Errorf("%d history rows setting the answer aside, want 1", n)
+	}
+
+	// a whole scan that has not named its port yet: a second answer adds to the first, against the evidence of the first
+	const ip2 = "192.0.2.64"
+	hint2 := observe.AssetHint{IP: netip.MustParseAddr(ip2)}
+	e.ok(e.svc.Record(e.ctx(), []observe.Observation{{AssetHint: hint2, Field: observe.Hostname, Value: "h2", Source: observe.Nmap, Confidence: 0.5}}))
+	scan := func(ports ...int) {
+		t.Helper()
+		e.tick(time.Minute)
+		e.ok(e.svc.ReplaceSoftware(e.ctx(), hint2, observe.Nmap, nil, []observe.Software{{Display: "OpenSSH 9.6", Vendor: "OpenBSD", Product: "OpenSSH", Version: "9.6", Confidence: 0.9, KevKeys: []string{"openbsd|openssh"}}}))
+		var svcs []observe.Service
+		for _, p := range ports {
+			svcs = append(svcs, observe.Service{Port: p, Proto: "tcp", Name: "ssh", Product: "OpenSSH", Version: "9.6", Confidence: 0.9})
+		}
+		e.ok(e.svc.ReplaceServices(e.ctx(), hint2, observe.Nmap, observe.ServiceScope{}, svcs))
+	}
+	scan(22)
+	id2 := e.idOf(ip2)
+	d, _, err := e.svc.MatchInput(e.ctx(), id2)
+	e.ok(err)
+	var l2 string
+	for _, s := range d.Software {
+		if s.Product == "OpenSSH" {
+			l2 = s.ID
+		}
+	}
+	_, err = e.svc.Edit(e.ctx(), "op@acme.example", id2, l2, inventory.SoftwareEdit{Platform: &inventory.PlatformEdit{Not: []string{"alpine"}}})
+	e.ok(err)
+	scan() // the product, no port named
+	_, err = e.svc.Edit(e.ctx(), "op@acme.example", id2, l2, inventory.SoftwareEdit{Platform: &inventory.PlatformEdit{Not: []string{"windows"}}})
+	e.ok(err)
+	scan(22)
+	d, _, err = e.svc.MatchInput(e.ctx(), id2)
+	e.ok(err)
+	for _, s := range d.Software {
+		if s.Product == "OpenSSH" && (s.Platform == nil || !slices.Equal(s.Platform.Not, []string{"alpine", "windows"})) {
+			t.Errorf("after the port is named again: %+v, want both answers holding", s.Platform)
+		}
+	}
+	if n := e.count(`SELECT count(*) FROM inv_software_event WHERE software_id = ? AND kind = 'platform_set_aside'`, l2); n != 0 {
+		t.Errorf("%d history rows setting aside an answer whose evidence held", n)
+	}
+}

@@ -174,13 +174,14 @@ detail is in its doc comment.
   the answer "Another system") is added to the ones said before; `{}` clears it. It is sent alone (400 `bad_edit` with another field
   or on a line marked not installed; 400 `bad_platform`). Each change writes one history row (`platform_set`, `platform_cleared`) and
   one audit row (`inventory.software_platform`) and matches the device again. The answer is given against the line's evidence
-  (`lineBasis`: each source that reads it, the TCP ports a network scan read it on, and the systems the device's own OS sources name:
-  a person's OS, its agent's, its SNMP answer, its own statement, by system through `core/platformid`, never by release or edition;
-  never the line's version). `MatchInput` gives it (`MatchSoftware.Platform`) only while that evidence holds (`basisHolds`). When it
+  (`lineBasis`: each source that reads it, the TCP ports a network scan read it on (a reading of one port, instance `port-N`, by its
+  own port), and the systems the device's own OS sources name: a person's OS, its agent's, its SNMP answer, by system through
+  `core/platformid`, never by release or edition, never a passive source's guess; never the line's version). `MatchInput` gives it (`MatchSoftware.Platform`) only while that evidence holds (`basisHolds`). When it
   moves (the same product on another port, another source, the device stating another system) the answer is set aside, never deleted:
   one history row (`platform_set_aside`, naming the new evidence), findings asks again; it holds again, with one history row
-  (`platform_holds`), when the evidence comes back. A transitional basis sets nothing aside and stops nothing holding: a scan that read
-  the product but not its port, a line with no reading left. Every write that moves the evidence calls the check (`lapsePlatforms`):
+  (`platform_holds`), when the evidence comes back. A transitional basis sets nothing aside and stops nothing holding: a whole scan's
+  reading that names no port yet (it keeps the ports it had, one reading for one reading; a reading of one port is compared exactly),
+  a line with no reading left. An answer given on a transitional basis adds to what was said before and keeps its evidence. Every write that moves the evidence calls the check (`lapsePlatforms`):
   `settleLine`, `ReplaceServices`/`AddServices`, `Record` (the device's OS observations), `PatchDevice` (a person's OS).
   `MatchSoftware.Ports` are the TCP ports a network scan's reading was read on (its `port-N` instance, else the open ports of the same
   source and address naming its product with its version, or its product alone): the service a finding of the line is about.

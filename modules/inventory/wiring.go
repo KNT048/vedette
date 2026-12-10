@@ -225,7 +225,7 @@ func (s *Service) matchInput(ctx context.Context, q querier, id string, detected
 	if d.SNMPOS, d.SNMPOSAt, err = osFromAt(ctx, q, id, "snmp"); err != nil {
 		return MatchDevice{}, false, err
 	}
-	dev := deviceOS{agent: d.AgentOS, snmp: d.SNMPOS, stated: d.StatedOS} // as the sources say it, before a person's OS stands for it
+	dev := deviceOS{agent: d.AgentOS, snmp: d.SNMPOS} // as the sources say it, before a person's OS stands for it
 	// A person's OS (INV-41) is what the device runs for every reading the matcher takes: the agent's, SNMP's and LLDP's statements it
 	// corrects say the person's value while it stands. A reading the device never gave stays "" (an agent row needs an agent).
 	if v, at, by, ok, err := manualOS(ctx, q, id); err != nil {

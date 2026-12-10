@@ -162,8 +162,9 @@ func readingPorts(r Reading, svcs []basisService) []int {
 }
 
 // deviceOS is what the device's own OS sources say of its system, by system (platformid.Key): a person's OS, its agent's report, its
-// answer to Vedette's SNMP read, its own statement (LLDP or SNMP).
-type deviceOS struct{ manual, agent, snmp, stated string }
+// answer to Vedette's SNMP read. Never a passive source's: a DHCP fingerprint is a guess, and a guess that moves would set answers aside
+// for nothing (findings reads a network device's LLDP statement itself, deviceStated).
+type deviceOS struct{ manual, agent, snmp string }
 
 // deviceOSOf reads the device's OS sources.
 func deviceOSOf(ctx context.Context, q querier, assetID string) (deviceOS, error) {
@@ -175,17 +176,14 @@ func deviceOSOf(ctx context.Context, q querier, assetID string) (deviceOS, error
 	if d.agent, err = osFrom(ctx, q, assetID, "agent"); err != nil {
 		return d, err
 	}
-	if d.snmp, err = osFrom(ctx, q, assetID, "snmp"); err != nil {
-		return d, err
-	}
-	d.stated, err = statedOS(ctx, q, assetID)
+	d.snmp, err = osFrom(ctx, q, assetID, "snmp")
 	return d, err
 }
 
-// key is the basis part of the device's OS: "os:" with each source's systems ("os:/alpine//"), so a new release or edition keeps it
+// key is the basis part of the device's OS: "os:" with each source's systems ("os:/alpine/"), so a new release or edition keeps it
 // and another system moves it.
 func (d deviceOS) key() string {
-	return "os:" + platformid.Key(d.manual) + "/" + platformid.Key(d.agent) + "/" + platformid.Key(d.snmp) + "/" + platformid.Key(d.stated)
+	return "os:" + platformid.Key(d.manual) + "/" + platformid.Key(d.agent) + "/" + platformid.Key(d.snmp)
 }
 
 // lineBasis is the evidence of a line an answer about its system is given against: each source that reads it (never a guess, never the
@@ -203,7 +201,14 @@ func lineBasis(rs []Reading, svcs []basisService, dev deviceOS) (basis string, g
 			continue
 		}
 		p := sourceClass(r.Source)
-		if r.Source == "nmap" || r.Source == "scan" {
+		switch m := portInstanceRE.FindStringSubmatch(r.Instance); {
+		case m != nil && (r.Source == "nmap" || r.Source == "scan"):
+			// a reading of one port (observe.PortInstance): its port is its own, never missing, so the part is compared exactly
+			p += "/port-" + m[1]
+			if r.Addr != "" {
+				p += "@" + r.Addr
+			}
+		case r.Source == "nmap" || r.Source == "scan":
 			ports := readingPorts(r, svcs)
 			ps := make([]string, len(ports))
 			for i, x := range ports {
@@ -228,23 +233,24 @@ func lineBasis(rs []Reading, svcs []basisService, dev deviceOS) (basis string, g
 	return strings.Join(append(parts, dev.key()), "; "), false
 }
 
-// basisHolds says an answer given against basis stored holds on evidence cur: the same parts, except that a scan reading whose port no
-// open port names now (a scan that read the product but not its port: transitional) takes the ports it had. Another source, another
-// port, another address or another system of the device's OS is another basis.
+// basisHolds says an answer given against basis stored holds on evidence cur: the same parts, except that a scan reading of a whole
+// device (instance "") whose port no open port names now (a scan that read the product but not its port: transitional) takes the ports
+// it had. A reading of one port (instance port-N) is compared exactly: its port is its own. Another source, another port, another
+// address, one more reading or another system of the device's OS is another basis.
 func basisHolds(stored, cur string) bool {
 	if stored == cur {
 		return true
 	}
-	split := func(b string) (map[string]bool, map[string]string) {
-		plain, scans := map[string]bool{}, map[string]string{}
+	split := func(b string) (map[string]bool, map[string][]string) {
+		plain, scans := map[string]bool{}, map[string][]string{}
 		for _, part := range strings.Split(b, "; ") {
 			src, rest, ok := strings.Cut(part, ":")
-			if !ok || src == "os" {
+			if !ok || src == "os" { // the device's OS, a reading of one port, a source that reads the whole machine
 				plain[part] = true
 				continue
 			}
 			ports, addr, _ := strings.Cut(rest, "@")
-			scans[src+"@"+addr] = ports
+			scans[src+"@"+addr] = append(scans[src+"@"+addr], ports)
 		}
 		return plain, scans
 	}
@@ -258,22 +264,40 @@ func basisHolds(stored, cur string) bool {
 			return false
 		}
 	}
-	for k, ports := range ss {
-		if now, ok := cs[k]; !ok || now != ports && now != "" {
+	for k, was := range ss { // each reading now is one reading then: the same ports, or none named yet
+		now := cs[k]
+		if len(now) != len(was) {
+			return false
+		}
+		left := slices.Clone(was)
+		missing := 0
+		for _, ports := range now {
+			if i := slices.Index(left, ports); i >= 0 {
+				left = slices.Delete(left, i, i+1)
+			} else if ports == "" {
+				missing++
+			} else {
+				return false
+			}
+		}
+		if missing != len(left) {
 			return false
 		}
 	}
 	return true
 }
 
-// basisWords says a basis in the line's history: "nmap:22,2222; os:/alpine//" → "nmap, ports 22,2222; device OS alpine". At most 100
-// characters (the history's column).
+// basisWords says a basis in the line's history: "nmap:22,2222; nmap/port-8022; os:/alpine/" → "nmap, ports 22,2222; nmap, port 8022;
+// device OS alpine". At most 100 characters (the history's column).
 func basisWords(b string) string {
 	parts := strings.Split(b, "; ")
 	out := parts[:0]
 	for _, p := range parts {
 		src, rest, ok := strings.Cut(p, ":")
+		one, port, isPort := strings.Cut(p, "/port-")
 		switch {
+		case !ok && isPort:
+			out = append(out, one+", port "+strings.SplitN(port, "@", 2)[0])
 		case !ok:
 			out = append(out, p)
 		case src == "os":
@@ -333,13 +357,16 @@ func (s *Service) setPlatformTx(ctx context.Context, tx *sql.Tx, actor string, l
 		next = &PlatformSaid{Is: e.Is}
 	case len(e.Not) > 0:
 		not := slices.Clone(e.Not)
-		if old != nil && old.Is == "" && old.Basis == basis && old.Aside == "" { // an answer set aside adds nothing
+		if old != nil && old.Is == "" && basisHolds(old.Basis, basis) && old.Aside == "" { // an answer set aside adds nothing
 			not = append(not, old.Not...)
 		}
 		next = &PlatformSaid{Not: slices.Compact(slices.Sorted(slices.Values(not)))}
 		if len(next.Not) > maxPlatformNot {
 			return false, badRequest("bad_platform", badPlatform)
 		}
+	}
+	if old != nil && old.Aside == "" && basisHolds(old.Basis, basis) {
+		basis = old.Basis // the evidence the answer was given against holds: a scan that has not named the port yet keeps it
 	}
 	if old != nil && next != nil && old.Basis == basis && old.Aside == "" && old.Is == next.Is && slices.Equal(old.Not, next.Not) || old == nil && next == nil {
 		return false, nil

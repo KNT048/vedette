@@ -834,6 +834,48 @@ JOIN feeds_source s ON s.id = d.source_id WHERE s.enabled = 1`)
 	return nil
 }
 
+// DistroCVEsOf is DistroCVEs of these CVEs alone: what a reader that keeps DistroCVEs of a set of packages reads again after a write
+// changed these CVEs (the kept match reach of cmd/vedette). The same rule: a fix or triage row of an enabled feed whose distribution
+// and package are a package's, of its release or of any release when it asks for every one (Release ""). Sorted.
+func (s *Store) DistroCVEsOf(ctx context.Context, pkgs []DistroPackage, cves []string) ([]string, error) {
+	if len(pkgs) == 0 || len(cves) == 0 {
+		return nil, nil
+	}
+	want := make(map[DistroPackage]bool, len(pkgs))
+	for _, p := range pkgs {
+		want[p] = true
+	}
+	out := map[string]bool{}
+	for chunk := range slices.Chunk(cves, 400) {
+		part, err := json.Marshal(chunk)
+		if err != nil {
+			return nil, fmt.Errorf("feeds: distribution CVEs: %w", err)
+		}
+		rows, err := s.db.Reader().QueryContext(ctx, `SELECT d.distro, d.release, d.package, d.cve FROM feeds_distro_fix d JOIN feeds_source s ON s.id = d.source_id
+WHERE s.enabled = 1 AND d.cve IN (SELECT value FROM json_each(?1))
+UNION SELECT d.distro, d.release, d.package, d.cve FROM feeds_distro_triage d JOIN feeds_source s ON s.id = d.source_id
+WHERE s.enabled = 1 AND d.cve IN (SELECT value FROM json_each(?1))`, string(part))
+		if err != nil {
+			return nil, fmt.Errorf("feeds: distribution CVEs: %w", err)
+		}
+		for rows.Next() {
+			var p DistroPackage
+			var cve string
+			if err := rows.Scan(&p.Distro, &p.Release, &p.Package, &cve); err != nil {
+				_ = rows.Close()
+				return nil, fmt.Errorf("feeds: distribution CVEs: %w", err)
+			}
+			if want[p] || want[DistroPackage{Distro: p.Distro, Package: p.Package}] {
+				out[cve] = true
+			}
+		}
+		if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+			return nil, fmt.Errorf("feeds: distribution CVEs: %w", err)
+		}
+	}
+	return slices.Sorted(mapsKeys(out)), nil
+}
+
 // distroRowsSQL is every stored word of the distribution feeds as one row shape: feeds_distro_fix's statuses this release reads, and
 // feeds_distro_triage's rows as the status DistroTriage.
 const distroRowsSQL = `SELECT source_id, distro, release, package, cve, status, COALESCE(fixed_version, '') AS fixed, pro, reason, alma_own FROM feeds_distro_fix

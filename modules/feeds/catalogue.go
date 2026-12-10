@@ -549,6 +549,50 @@ JOIN feeds_cve_range r ON r.vendor = json_extract(j.value, '$[0]') AND r.product
 	return cves, nil
 }
 
+// RangeCVEsOf is RangeCVEs (named) and SchemeCVEs (scheme) of these CVEs alone, from one read of their ranges: what a reader that keeps
+// both for a set of products reads again after a write changed these CVEs (the kept match reach of cmd/vedette). A range names a key
+// as there: its vendor and product are the key's, lower case. Each sorted.
+func (s *Store) RangeCVEsOf(ctx context.Context, keys []ProductKey, cves []string) (named, scheme []string, err error) {
+	if len(keys) == 0 || len(cves) == 0 {
+		return nil, nil, nil
+	}
+	want := make(map[ProductKey]bool, len(keys))
+	for _, k := range keys {
+		want[ProductKey{strings.ToLower(k.Vendor), strings.ToLower(k.Product)}] = true
+	}
+	n, own := map[string]bool{}, map[string]bool{}
+	for chunk := range slices.Chunk(cves, 400) {
+		part, err := json.Marshal(chunk)
+		if err != nil {
+			return nil, nil, fmt.Errorf("feeds: ranges: %w", err)
+		}
+		rows, err := s.db.Reader().QueryContext(ctx, `SELECT DISTINCT cve, vendor, product, origin <> 'nvd' FROM feeds_cve_range WHERE cve IN (SELECT value FROM json_each(?))`,
+			string(part))
+		if err != nil {
+			return nil, nil, fmt.Errorf("feeds: ranges: %w", err)
+		}
+		for rows.Next() {
+			var cve string
+			var k ProductKey
+			var vendorRow bool
+			if err := rows.Scan(&cve, &k.Vendor, &k.Product, &vendorRow); err != nil {
+				_ = rows.Close()
+				return nil, nil, fmt.Errorf("feeds: ranges: %w", err)
+			}
+			if want[k] {
+				n[cve] = true
+				if vendorRow {
+					own[cve] = true
+				}
+			}
+		}
+		if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+			return nil, nil, fmt.Errorf("feeds: ranges: %w", err)
+		}
+	}
+	return slices.Sorted(mapsKeys(n)), slices.Sorted(mapsKeys(own)), nil
+}
+
 // RangeProduct is a product a catalogue range names: a CPE's vendor and product, or, Record set, a CVE record's product key (no CPE).
 type RangeProduct struct {
 	Vendor, Product string

@@ -134,8 +134,8 @@ func TestResolveCPE(t *testing.T) {
 	if !ok || p.ID != "nginx" || p.Key != "f5|nginx" {
 		t.Errorf("nmap's nginx = %+v", p)
 	}
-	p, ok = Resolve(CPE, "", "", "cpe:/a:nlnetlabs:unbound")
-	if !ok || p.ID != "" || p.Key != "nlnetlabs|unbound" || len(p.CPEs) != 1 || p.CPEs[0].Base() != "a:nlnetlabs:unbound" {
+	p, ok = Resolve(CPE, "", "", "cpe:/a:nlnetlabs:ldns")
+	if !ok || p.ID != "" || p.Key != "nlnetlabs|ldns" || len(p.CPEs) != 1 || p.CPEs[0].Base() != "a:nlnetlabs:ldns" {
 		t.Errorf("a CPE the catalogue does not list = %+v", p)
 	}
 	if _, ok := Resolve(CPE, "", "", "cpe:/x:bad"); ok {

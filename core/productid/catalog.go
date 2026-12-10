@@ -126,6 +126,7 @@ type fileEntry struct {
 	Linux         []string      `json:"linux"`
 	LinuxPrefix   []string      `json:"linux_prefix"`
 	LinuxUpstream []string      `json:"linux_upstream"`
+	BinaryOnly    bool          `json:"binary_only"`
 	Windows       []string      `json:"windows"`
 	WindowsPrefix []string      `json:"windows_prefix"`
 	Nmap          []string      `json:"nmap"`
@@ -193,8 +194,9 @@ type prefixRow struct {
 }
 
 type linuxName struct {
-	e        *entry
-	upstream bool
+	e          *entry
+	upstream   bool
+	binaryOnly bool // found by the binary package's own name only, never through the name of its source package
 }
 
 // catalogue is the loaded catalogue with its lookups.
@@ -343,11 +345,14 @@ func (c *catalogue) add(fe fileEntry) (*entry, error) {
 		}
 	}
 	e.p.agent = len(names) > 0 || len(e.patterns) > 0
+	if fe.BinaryOnly && (len(fe.Linux) == 0 || len(fe.LinuxPrefix) > 0 || len(fe.LinuxUpstream) > 0) {
+		return nil, fmt.Errorf("binary_only needs linux package names and no linux_prefix or linux_upstream")
+	}
 	for _, n := range fe.Linux {
 		if _, dup := c.linux[n]; dup {
 			return nil, fmt.Errorf("package %q is listed twice", n)
 		}
-		c.linux[n] = linuxName{e: e}
+		c.linux[n] = linuxName{e: e, binaryOnly: fe.BinaryOnly}
 	}
 	for _, n := range fe.LinuxUpstream {
 		if _, dup := c.linux[n]; dup {

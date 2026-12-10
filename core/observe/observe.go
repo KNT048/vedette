@@ -217,10 +217,12 @@ type AgentDevice struct {
 }
 
 // AgentDevices finds a device by its inventory id; found is false when there is none. agent-intake reads it to ask the osquery node
-// bound to a device for its software now ("I updated it", S-MIT-1) and to tell a Wazuh device by its address. Optional: the inventory
-// implements it next to Approver.
+// bound to a device for its software now ("I updated it", S-MIT-1) and to tell a Wazuh device by its address. AgentBindings is the
+// other direction for every agent at once: each bound agent (AssetHint.Agent) with the id of its device, read in one query, for the
+// agents list to say which device each node reads. Optional: the inventory implements it next to Approver.
 type AgentDevices interface {
 	AgentDevice(ctx context.Context, id string) (d AgentDevice, found bool, err error)
+	AgentBindings(ctx context.Context) (map[string]string, error)
 }
 
 // SoftwareSink receives the software list of one device from one source (ValidSoftwareSource). The list replaces what that

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/knt048/vedette/core/apierr"
+	"github.com/knt048/vedette/core/observe"
 )
 
 // The state of an agent, judged by its own rhythm (NodeHealth). The box cannot see the flags on the machine, so the rhythm is what the
@@ -117,6 +118,7 @@ type NodeState struct {
 	LastResult            time.Time     // zero = no result log yet
 	QuietSince            time.Time     // State quiet: the last call; zero otherwise
 	ReplacedBy            string        // State replaced: the id of the newer node
+	DeviceID              string        // the inventory device the node reads (Nodes), "" when none
 	Rhythm                time.Duration // the interval it is judged by (Cadence.Rhythm): quiet after three of it
 	Program               string        // ProgramOsquery or ProgramReporter
 	Outdated              bool          // a package reporter older than ReporterVersion (nodeStateRow.outdated)
@@ -129,31 +131,41 @@ type NodeState struct {
 const forgetSQL = `CASE WHEN call_gap_s IS NOT NULL AND (julianday(?1) - julianday(ifnull(last_call_at, last_seen))) * 86400 > 3 * max(call_gap_s, call_every_s)
 	THEN NULL ELSE call_gap_s END`
 
-// supersededBy says whether a newer record is the same machine as this one by what the box itself saw: both are bound to the same
-// source address (bound_ip is the TCP peer address of the node's own reports, set by the binding of INV-12, and an unbound node has
-// none). The name a node claims, its token and the MAC it declares are claims, not identity: a holder of any token can enrol under another
-// machine's name, and two honest machines may share a default name. A newer record that is not bound yet supersedes nothing.
+// supersededBy says whether a newer record is the same machine as this one, enrolled again, by what the box itself saw. Both are bound
+// to the same pair (bound_ip, bound_mac): the TCP peer address of the node's own reports and the card the node declared with that very
+// address (the binding of INV-12; an unbound node has none). The address alone is not the machine: DHCP gives a silent machine's
+// address to the next machine, whose card differs. The card alone is not either: any node can declare any MAC, but not from an
+// address it does not hold. The name a node claims and its token are no identity at all: a holder of any token can enrol under another
+// machine's name, and two honest machines may share a default name. And the older record made no call after the newer one enrolled
+// (the install scripts stop osqueryd, or drop the reporter's node key, before the machine enrols again): a record that still calls is
+// a live agent, never one left to remove. A newer record that is not bound yet supersedes nothing.
 func supersededBy(older nodeStateRow, newer nodeStateRow) bool {
-	return newer.enrolled.After(older.enrolled) && older.boundIP != "" && older.boundIP == newer.boundIP
+	return newer.enrolled.After(older.enrolled) && older.bound() && older.machine() == newer.machine() && !older.lastCall.After(newer.enrolled)
 }
+
+// machine is the pair the box bound the node to (supersededBy); bound says it has one.
+type machine struct{ ip, mac string }
+
+func (r nodeStateRow) machine() machine { return machine{r.boundIP, r.boundMAC} }
+func (r nodeStateRow) bound() bool      { return r.boundIP != "" && r.boundMAC != "" }
 
 // nodeStateRow is the stored times and rhythm of a node.
 type nodeStateRow struct {
 	id, tokenID, host, hostID, platform string
-	boundIP                             string
+	boundIP, boundMAC                   string
 	enrolled, lastCall, lastResult      time.Time
 	callEvery, callGap, reportEvery     time.Duration
 	osquery                             bool // enrolled with an osquery version
 	reporter                            int  // the package reporter's version (reporter_version), 0 when none was sent
 }
 
-const nodeStateCols = `id, token_id, ifnull(hostname, host_identifier), host_identifier, ifnull(platform, ''), ifnull(bound_ip, ''), enrolled_at, ifnull(last_call_at, last_seen), ifnull(last_result_at, ''), call_every_s, ifnull(call_gap_s, 0), report_every_s, ifnull(osquery_version, '') <> '', ifnull(reporter_version, 0)`
+const nodeStateCols = `id, token_id, ifnull(hostname, host_identifier), host_identifier, ifnull(platform, ''), ifnull(bound_ip, ''), ifnull(bound_mac, ''), enrolled_at, ifnull(last_call_at, last_seen), ifnull(last_result_at, ''), call_every_s, ifnull(call_gap_s, 0), report_every_s, ifnull(osquery_version, '') <> '', ifnull(reporter_version, 0)`
 
 func scanNodeState(sc interface{ Scan(...any) error }, extra ...any) (nodeStateRow, error) {
 	var r nodeStateRow
 	var enrolled, call, result string
 	var every, gap, report int64
-	if err := sc.Scan(append([]any{&r.id, &r.tokenID, &r.host, &r.hostID, &r.platform, &r.boundIP, &enrolled, &call, &result, &every, &gap, &report, &r.osquery, &r.reporter}, extra...)...); err != nil {
+	if err := sc.Scan(append([]any{&r.id, &r.tokenID, &r.host, &r.hostID, &r.platform, &r.boundIP, &r.boundMAC, &enrolled, &call, &result, &every, &gap, &report, &r.osquery, &r.reporter}, extra...)...); err != nil {
 		return r, err
 	}
 	r.enrolled, _ = time.Parse(time.RFC3339Nano, enrolled)
@@ -197,7 +209,11 @@ func osOf(platform string) string {
 	return "linux"
 }
 
-// Nodes lists every enrolled osquery agent with its state: the quiet ones first, then the others by name, the replaced ones last.
+// Nodes lists every enrolled osquery agent with its state: the quiet ones first, then the others by name, the replaced ones last. Each
+// says which record replaced it (ReplacedBy: the newest record of the same machine, supersededBy) and which inventory device it reads
+// (DeviceID): the device the inventory binds to it, or, for the record that replaced others, the device bound to the newest of them
+// that has one (the inventory never moves a binding to the new record: deviceNode reads that device from it), else none. Two reads in
+// all: the nodes, and the inventory's bindings (observe.AgentDevices.AgentBindings).
 func (s *Service) Nodes(ctx context.Context) ([]NodeState, error) {
 	rows, err := s.db.Reader().QueryContext(ctx, `SELECT `+nodeStateCols+` FROM intake_osquery_nodes ORDER BY lower(ifnull(hostname, host_identifier)), id`)
 	if err != nil {
@@ -215,20 +231,37 @@ func (s *Service) Nodes(ctx context.Context) ([]NodeState, error) {
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
+	devices, err := s.nodeDevices(ctx)
+	if err != nil {
+		return nil, err
+	}
 	now := s.now()
-	newest := map[string]nodeStateRow{} // the newest record bound to each source address
+	newest := map[machine]nodeStateRow{} // the newest record bound to each machine
 	for _, r := range all {
-		if cur, ok := newest[r.boundIP]; r.boundIP != "" && (!ok || r.enrolled.After(cur.enrolled)) {
-			newest[r.boundIP] = r
+		if cur, ok := newest[r.machine()]; r.bound() && (!ok || r.enrolled.After(cur.enrolled)) {
+			newest[r.machine()] = r
+		}
+	}
+	by := map[string]string{}         // a replaced record's id: the record that replaced it
+	took := map[string]nodeStateRow{} // a replacing record's id: the newest record it replaced that a device is bound to
+	for _, r := range all {
+		top, ok := newest[r.machine()]
+		if !ok || top.id == r.id || !supersededBy(r, top) {
+			continue
+		}
+		by[r.id] = top.id
+		if cur, ok := took[top.id]; devices[r.id] != "" && (!ok || r.enrolled.After(cur.enrolled)) {
+			took[top.id] = r
 		}
 	}
 	var quiet, rest, replaced []NodeState
 	for _, r := range all {
-		by := ""
-		if top, ok := newest[r.boundIP]; ok && top.id != r.id && supersededBy(r, top) {
-			by = top.id
+		n := r.state(now, by[r.id])
+		n.DeviceID = devices[r.id]
+		if o, ok := took[r.id]; ok && n.DeviceID == "" {
+			n.DeviceID = devices[o.id]
 		}
-		switch n := r.state(now, by); n.State {
+		switch n.State {
 		case StateReplaced:
 			replaced = append(replaced, n)
 		case StateQuiet:
@@ -238,6 +271,26 @@ func (s *Service) Nodes(ctx context.Context) ([]NodeState, error) {
 		}
 	}
 	return append(append(quiet, rest...), replaced...), nil
+}
+
+// nodeDevices is the inventory device each bound node reads (node id: device id), from every binding in one read; empty when the
+// inventory does not say (no observe.AgentDevices).
+func (s *Service) nodeDevices(ctx context.Context) (map[string]string, error) {
+	devs, ok := s.cfg.Approver.(observe.AgentDevices)
+	if !ok {
+		return nil, nil
+	}
+	all, err := devs.AgentBindings(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]string, len(all))
+	for key, device := range all {
+		if id, ok := strings.CutPrefix(key, nodeAgent("")); ok {
+			out[id] = device
+		}
+	}
+	return out, nil
 }
 
 // RemoveNode deletes one agent record (admin, audited) and releases its device, so that a stale record (an uninstalled agent, a

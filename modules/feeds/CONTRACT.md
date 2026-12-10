@@ -52,7 +52,7 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   is about the package as Ubuntu Pro ships it); it keeps one row per release and package, the most cautious (`vexRank`), and no row
   for "fixed" (the current version, not the first fixed one: ubuntu-osv gives that); a statement naming another CVE than its file's is
   rejected, as is a Debian release status other than resolved, open and undetermined (counted in the source's stats). Triage rows live
-  in `feeds_distro_triage` and are replaced with the feed's other rows by each good pull. While nvd-recent is not loaded the tier CVEs
+  in `feeds_distro_triage` and are replaced with the feed's other rows by each good pull, which writes only the rows that differ from the stored ones (a row stored as stated is not written again; `TestApplyDistro_SameResultAsReplacingEveryRow`, `TestApplyDistro_WritesOnlyTheRowsThatChanged`). While nvd-recent is not loaded the tier CVEs
   are what the catalogue holds now (never fewer than the match pass reads), no packages are recorded, and the Feeds page says the feed
   is partly loaded until the pull after the load (`distroWindowWaits`). A row is only ever a stated token: silence is never read as
   "not affected". Every CVE a feed that is on states anything about for a device's package, whatever the status (fixed, not affected,
@@ -381,7 +381,7 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   (no request of its own) it fills `feeds_release_line`: for every product the file names by a CPE of an application or an operating
   system (2.3 name or 2.2 URI), under that CPE's vendor and product, each release line with a name and a release day; a CPE two
   products name (a core and its community package, a product and its fork: numbered differently) is ambiguous and gives none. Replaced
-  whole with the support by each successful pull, kept while the feed is off. `ReleaseLines` gives findings the lines of the products
+  whole with the support by each successful pull, which writes only the rows that differ (`TestApplyReleaseLines_SameResultAsReplacingEveryRow`, `TestApplySupport_SameResultAsReplacingEveryRow`), kept while the feed is off. `ReleaseLines` gives findings the lines of the products
   asked for while the feed is on, and `FixBounds`, per CVE and product, every fix its sources state and the latest update time of those
   sources (each row counts with its own source's: NVD's `modified`, or the record's `record_at`, the time the box's copy of the record
   was current; a fix NVD's change history dates is dated by that day when it is earlier, INV-43), an upper bound of when the last fix

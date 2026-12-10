@@ -571,17 +571,6 @@ function WaitingTokens({ tokens, all, open, onCreate }: { tokens: AgentToken[]; 
   )
 }
 
-/** The record a replaced one gave way to: the newest record of the same machine name (any case) that is not replaced itself and
- *  enrolled after it. The box decides "replaced" by what it saw of the two (one source address) but does not name the newer record in
- *  the list, so the name it enrolled under, the same on a reinstall, links them here; undefined when none matches (then the old record
- *  stays in the list, as before). */
-function replacerOf(old: AgentNode, nodes: AgentNode[]): AgentNode | undefined {
-  const host = old.host.toLowerCase()
-  const after = Date.parse(old.enrolled_at)
-  return nodes.filter((n) => n.id !== old.id && n.state !== 'replaced' && n.host.toLowerCase() === host && Date.parse(n.enrolled_at) > after)
-    .reduce<AgentNode | undefined>((a, n) => (!a || Date.parse(n.enrolled_at) > Date.parse(a.enrolled_at) ? n : a), undefined)
-}
-
 /** Every enrolled agent with its state from its own check-ins, and the token it enrolled with: Show setup gives that token's install
  *  command again, Remove removes the token (every machine of it stops). A quiet or never-reporting one says what to run on the machine;
  *  a record left behind (replaced, or a silent machine of a token others still use) is removed alone. One row per machine: a reinstall's
@@ -591,7 +580,10 @@ function MachinesTable({ nodes: all, tokens, box, open }: { nodes: AgentNode[]; 
   const { t } = useTranslation('inventory')
   const { removeNode } = useAgentActions()
   const [showOld, setShowOld] = useState(false)
-  const newer = new Map(all.filter((n) => n.state === 'replaced').map((n) => [n.id, replacerOf(n, all)]))
+  // the record a replaced one gave way to, as the box names it (the same address and network card, never a name): the newest record
+  // of that machine; a record the list does not hold leaves the old one in the list, as before
+  const byId = new Map(all.map((n) => [n.id, n]))
+  const newer = new Map(all.flatMap((n) => (n.state === 'replaced' && n.replaced_by ? [[n.id, byId.get(n.replaced_by)] as const] : [])))
   const settled = (n: AgentNode) => !!newer.get(n.id)?.last_result_at
   const nodes = all.filter((n) => !settled(n))
   const old = all.filter(settled)

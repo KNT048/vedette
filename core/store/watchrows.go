@@ -26,7 +26,7 @@ type RowChanges struct {
 
 // WatchRows has fn told, after every committed Write that changed a row of a table of watch (table -> key column, "" for the whole
 // table), which rows those were. fn runs on the writing goroutine right after the commit, before the writer goes back to the pool
-// and before the transaction's AfterCommit functions; it must be quick and must not touch the database.
+// and before the transaction's AfterCommit functions; it must be quick and must not use the writer (a short read through Reader is fine).
 //
 // It is SQLite's pre-update hook on the writer connection, so it sees every row a statement changes, also a row deleted by ON
 // DELETE CASCADE or by the conflict resolution of INSERT OR REPLACE. A report is All, and lists no keys, when the rows cannot be

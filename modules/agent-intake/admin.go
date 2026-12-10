@@ -80,6 +80,7 @@ func (h *AdminHandlers) InventoryGetInventoryAgents(ctx context.Context) (*oas.I
 			ID: n.ID, TokenID: n.TokenID, Host: n.Host, Os: oas.InventoryGetInventoryAgentsOKNodesItemOs(n.OS), State: oas.InventoryGetInventoryAgentsOKNodesItemState(n.State),
 			EnrolledAt: n.EnrolledAt, LastSeen: n.LastSeen, LastResultAt: nilTime(n.LastResult), QuietSince: nilTime(n.QuietSince), RhythmS: seconds(n.Rhythm),
 			Program: oas.InventoryGetInventoryAgentsOKNodesItemProgram(n.Program), Outdated: n.Outdated,
+			ReplacedBy: nilStr(n.ReplacedBy), DeviceID: nilStr(n.DeviceID),
 		})
 	}
 	w, err := h.s.Wazuh(ctx)

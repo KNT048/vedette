@@ -110384,6 +110384,12 @@ func (s *ExposureGetExposureTreeIDIssuesOKItemsItemDetailZap) Encode(e *jx.Encod
 // encodeFields encodes fields.
 func (s *ExposureGetExposureTreeIDIssuesOKItemsItemDetailZap) encodeFields(e *jx.Encoder) {
 	{
+		if s.Ajax.Set {
+			e.FieldStart("ajax")
+			s.Ajax.Encode(e)
+		}
+	}
+	{
 		e.FieldStart("confidence")
 		s.Confidence.Encode(e)
 	}
@@ -110403,11 +110409,12 @@ func (s *ExposureGetExposureTreeIDIssuesOKItemsItemDetailZap) encodeFields(e *jx
 	}
 }
 
-var jsonFieldsNameOfExposureGetExposureTreeIDIssuesOKItemsItemDetailZap = [4]string{
-	0: "confidence",
-	1: "disruptive",
-	2: "pass",
-	3: "risk",
+var jsonFieldsNameOfExposureGetExposureTreeIDIssuesOKItemsItemDetailZap = [5]string{
+	0: "ajax",
+	1: "confidence",
+	2: "disruptive",
+	3: "pass",
+	4: "risk",
 }
 
 // Decode decodes ExposureGetExposureTreeIDIssuesOKItemsItemDetailZap from json.
@@ -110419,8 +110426,18 @@ func (s *ExposureGetExposureTreeIDIssuesOKItemsItemDetailZap) Decode(d *jx.Decod
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
+		case "ajax":
+			if err := func() error {
+				s.Ajax.Reset()
+				if err := s.Ajax.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"ajax\"")
+			}
 		case "confidence":
-			requiredBitSet[0] |= 1 << 0
+			requiredBitSet[0] |= 1 << 1
 			if err := func() error {
 				if err := s.Confidence.Decode(d); err != nil {
 					return err
@@ -110440,7 +110457,7 @@ func (s *ExposureGetExposureTreeIDIssuesOKItemsItemDetailZap) Decode(d *jx.Decod
 				return errors.Wrap(err, "decode field \"disruptive\"")
 			}
 		case "pass":
-			requiredBitSet[0] |= 1 << 2
+			requiredBitSet[0] |= 1 << 3
 			if err := func() error {
 				if err := s.Pass.Decode(d); err != nil {
 					return err
@@ -110450,7 +110467,7 @@ func (s *ExposureGetExposureTreeIDIssuesOKItemsItemDetailZap) Decode(d *jx.Decod
 				return errors.Wrap(err, "decode field \"pass\"")
 			}
 		case "risk":
-			requiredBitSet[0] |= 1 << 3
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				if err := s.Risk.Decode(d); err != nil {
 					return err
@@ -110469,7 +110486,7 @@ func (s *ExposureGetExposureTreeIDIssuesOKItemsItemDetailZap) Decode(d *jx.Decod
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00001101,
+		0b00011010,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -268311,6 +268328,10 @@ func (s *InventoryGetInventoryAgentsOKNodesItem) Encode(e *jx.Encoder) {
 // encodeFields encodes fields.
 func (s *InventoryGetInventoryAgentsOKNodesItem) encodeFields(e *jx.Encoder) {
 	{
+		e.FieldStart("device_id")
+		s.DeviceID.Encode(e)
+	}
+	{
 		e.FieldStart("enrolled_at")
 		json.EncodeDateTime(e, s.EnrolledAt)
 	}
@@ -268347,6 +268368,10 @@ func (s *InventoryGetInventoryAgentsOKNodesItem) encodeFields(e *jx.Encoder) {
 		s.QuietSince.Encode(e, json.EncodeDateTime)
 	}
 	{
+		e.FieldStart("replaced_by")
+		s.ReplacedBy.Encode(e)
+	}
+	{
 		e.FieldStart("rhythm_s")
 		e.Int(s.RhythmS)
 	}
@@ -268360,19 +268385,21 @@ func (s *InventoryGetInventoryAgentsOKNodesItem) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfInventoryGetInventoryAgentsOKNodesItem = [12]string{
-	0:  "enrolled_at",
-	1:  "host",
-	2:  "id",
-	3:  "last_result_at",
-	4:  "last_seen",
-	5:  "os",
-	6:  "outdated",
-	7:  "program",
-	8:  "quiet_since",
-	9:  "rhythm_s",
-	10: "state",
-	11: "token_id",
+var jsonFieldsNameOfInventoryGetInventoryAgentsOKNodesItem = [14]string{
+	0:  "device_id",
+	1:  "enrolled_at",
+	2:  "host",
+	3:  "id",
+	4:  "last_result_at",
+	5:  "last_seen",
+	6:  "os",
+	7:  "outdated",
+	8:  "program",
+	9:  "quiet_since",
+	10: "replaced_by",
+	11: "rhythm_s",
+	12: "state",
+	13: "token_id",
 }
 
 // Decode decodes InventoryGetInventoryAgentsOKNodesItem from json.
@@ -268384,8 +268411,18 @@ func (s *InventoryGetInventoryAgentsOKNodesItem) Decode(d *jx.Decoder) error {
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
-		case "enrolled_at":
+		case "device_id":
 			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				if err := s.DeviceID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"device_id\"")
+			}
+		case "enrolled_at":
+			requiredBitSet[0] |= 1 << 1
 			if err := func() error {
 				v, err := json.DecodeDateTime(d)
 				s.EnrolledAt = v
@@ -268397,7 +268434,7 @@ func (s *InventoryGetInventoryAgentsOKNodesItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"enrolled_at\"")
 			}
 		case "host":
-			requiredBitSet[0] |= 1 << 1
+			requiredBitSet[0] |= 1 << 2
 			if err := func() error {
 				v, err := d.Str()
 				s.Host = string(v)
@@ -268409,7 +268446,7 @@ func (s *InventoryGetInventoryAgentsOKNodesItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"host\"")
 			}
 		case "id":
-			requiredBitSet[0] |= 1 << 2
+			requiredBitSet[0] |= 1 << 3
 			if err := func() error {
 				v, err := d.Str()
 				s.ID = string(v)
@@ -268421,7 +268458,7 @@ func (s *InventoryGetInventoryAgentsOKNodesItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"id\"")
 			}
 		case "last_result_at":
-			requiredBitSet[0] |= 1 << 3
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				if err := s.LastResultAt.Decode(d, json.DecodeDateTime); err != nil {
 					return err
@@ -268431,7 +268468,7 @@ func (s *InventoryGetInventoryAgentsOKNodesItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"last_result_at\"")
 			}
 		case "last_seen":
-			requiredBitSet[0] |= 1 << 4
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				v, err := json.DecodeDateTime(d)
 				s.LastSeen = v
@@ -268443,7 +268480,7 @@ func (s *InventoryGetInventoryAgentsOKNodesItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"last_seen\"")
 			}
 		case "os":
-			requiredBitSet[0] |= 1 << 5
+			requiredBitSet[0] |= 1 << 6
 			if err := func() error {
 				if err := s.Os.Decode(d); err != nil {
 					return err
@@ -268453,7 +268490,7 @@ func (s *InventoryGetInventoryAgentsOKNodesItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"os\"")
 			}
 		case "outdated":
-			requiredBitSet[0] |= 1 << 6
+			requiredBitSet[0] |= 1 << 7
 			if err := func() error {
 				v, err := d.Bool()
 				s.Outdated = bool(v)
@@ -268465,7 +268502,7 @@ func (s *InventoryGetInventoryAgentsOKNodesItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"outdated\"")
 			}
 		case "program":
-			requiredBitSet[0] |= 1 << 7
+			requiredBitSet[1] |= 1 << 0
 			if err := func() error {
 				if err := s.Program.Decode(d); err != nil {
 					return err
@@ -268475,7 +268512,7 @@ func (s *InventoryGetInventoryAgentsOKNodesItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"program\"")
 			}
 		case "quiet_since":
-			requiredBitSet[1] |= 1 << 0
+			requiredBitSet[1] |= 1 << 1
 			if err := func() error {
 				if err := s.QuietSince.Decode(d, json.DecodeDateTime); err != nil {
 					return err
@@ -268484,8 +268521,18 @@ func (s *InventoryGetInventoryAgentsOKNodesItem) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"quiet_since\"")
 			}
+		case "replaced_by":
+			requiredBitSet[1] |= 1 << 2
+			if err := func() error {
+				if err := s.ReplacedBy.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"replaced_by\"")
+			}
 		case "rhythm_s":
-			requiredBitSet[1] |= 1 << 1
+			requiredBitSet[1] |= 1 << 3
 			if err := func() error {
 				v, err := d.Int()
 				s.RhythmS = int(v)
@@ -268497,7 +268544,7 @@ func (s *InventoryGetInventoryAgentsOKNodesItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"rhythm_s\"")
 			}
 		case "state":
-			requiredBitSet[1] |= 1 << 2
+			requiredBitSet[1] |= 1 << 4
 			if err := func() error {
 				if err := s.State.Decode(d); err != nil {
 					return err
@@ -268507,7 +268554,7 @@ func (s *InventoryGetInventoryAgentsOKNodesItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"state\"")
 			}
 		case "token_id":
-			requiredBitSet[1] |= 1 << 3
+			requiredBitSet[1] |= 1 << 5
 			if err := func() error {
 				v, err := d.Str()
 				s.TokenID = string(v)
@@ -268529,7 +268576,7 @@ func (s *InventoryGetInventoryAgentsOKNodesItem) Decode(d *jx.Decoder) error {
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
 		0b11111111,
-		0b00001111,
+		0b00111111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

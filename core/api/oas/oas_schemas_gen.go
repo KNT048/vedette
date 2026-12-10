@@ -55477,6 +55477,10 @@ func (s *ExposureGetExposureTreeIDIssuesOKItemsItemDetail) SetZap(val OptExposur
 // Engine zap: ZAP's own rating of the alert and the pass that raised it; missing on other engines and
 // on alerts stored before it was kept.
 type ExposureGetExposureTreeIDIssuesOKItemsItemDetailZap struct {
+	// The pass that found it read the pages ZAP's AJAX spider found too (a browser that follows the links
+	// a page's scripts build), so only a later scan whose same pass ran the AJAX spider closes it; missing
+	// when not.
+	Ajax OptBool `json:"ajax"`
 	// How sure ZAP is of it.
 	Confidence ExposureGetExposureTreeIDIssuesOKItemsItemDetailZapConfidence `json:"confidence"`
 	// Active only: a rule that runs only with the disruptive checks found it, so only a later active scan
@@ -55486,6 +55490,11 @@ type ExposureGetExposureTreeIDIssuesOKItemsItemDetailZap struct {
 	Pass ExposureGetExposureTreeIDIssuesOKItemsItemDetailZapPass `json:"pass"`
 	// ZAP's risk of the alert.
 	Risk ExposureGetExposureTreeIDIssuesOKItemsItemDetailZapRisk `json:"risk"`
+}
+
+// GetAjax returns the value of Ajax.
+func (s *ExposureGetExposureTreeIDIssuesOKItemsItemDetailZap) GetAjax() OptBool {
+	return s.Ajax
 }
 
 // GetConfidence returns the value of Confidence.
@@ -55506,6 +55515,11 @@ func (s *ExposureGetExposureTreeIDIssuesOKItemsItemDetailZap) GetPass() Exposure
 // GetRisk returns the value of Risk.
 func (s *ExposureGetExposureTreeIDIssuesOKItemsItemDetailZap) GetRisk() ExposureGetExposureTreeIDIssuesOKItemsItemDetailZapRisk {
 	return s.Risk
+}
+
+// SetAjax sets the value of Ajax.
+func (s *ExposureGetExposureTreeIDIssuesOKItemsItemDetailZap) SetAjax(val OptBool) {
+	s.Ajax = val
 }
 
 // SetConfidence sets the value of Confidence.
@@ -154448,6 +154462,10 @@ func (s *InventoryGetInventoryAgentsOKInstallWindows) SetURL(val string) {
 }
 
 type InventoryGetInventoryAgentsOKNodesItem struct {
+	// The inventory device this node reads: the device bound to it; for the node that replaced others, the
+	// device bound to the newest of them when none is bound to it (the box keeps a device bound to its
+	// first node). null when no device is bound (no report the box could bind yet).
+	DeviceID   NilString `json:"device_id"`
 	EnrolledAt time.Time `json:"enrolled_at"`
 	// The name the machine enrolled under.
 	Host string `json:"host"`
@@ -154465,16 +154483,27 @@ type InventoryGetInventoryAgentsOKNodesItem struct {
 	Program InventoryGetInventoryAgentsOKNodesItemProgram `json:"program"`
 	// State quiet: when it was last heard; null otherwise.
 	QuietSince NilDateTime `json:"quiet_since"`
+	// State replaced: the id of the node that replaced this one, the newest record of the same machine.
+	// The same machine is what the box saw, never a name or token: both records are bound to the same
+	// address their reports came from and the same network card at that address, and this record made no
+	// call after that one enrolled (an address DHCP gave to another machine comes with another card). null
+	// otherwise.
+	ReplacedBy NilString `json:"replaced_by"`
 	// The interval it is judged by, in seconds: the longer of how often it was told to call (osquery and
 	// the Vedette reporter: their 5-minute config fetch; an outdated reporter: its hourly run) and how
 	// often it really calls. Quiet after three of it.
 	RhythmS int `json:"rhythm_s"`
 	// Reporting = it called within three of its rhythm (rhythm_s); quiet = it did not (quiet_since is its
 	// last call); never_reported = it calls but has delivered no result since it enrolled, after the first
-	// hour; replaced = a newer agent of the same machine (same name, any token) took over, so this record
-	// is only left to remove.
+	// hour; replaced = a newer agent of the same machine (the same address and network card the box saw,
+	// enrolled after the last call of this record) took over, so this record is only left to remove.
 	State   InventoryGetInventoryAgentsOKNodesItemState `json:"state"`
 	TokenID string                                      `json:"token_id"`
+}
+
+// GetDeviceID returns the value of DeviceID.
+func (s *InventoryGetInventoryAgentsOKNodesItem) GetDeviceID() NilString {
+	return s.DeviceID
 }
 
 // GetEnrolledAt returns the value of EnrolledAt.
@@ -154522,6 +154551,11 @@ func (s *InventoryGetInventoryAgentsOKNodesItem) GetQuietSince() NilDateTime {
 	return s.QuietSince
 }
 
+// GetReplacedBy returns the value of ReplacedBy.
+func (s *InventoryGetInventoryAgentsOKNodesItem) GetReplacedBy() NilString {
+	return s.ReplacedBy
+}
+
 // GetRhythmS returns the value of RhythmS.
 func (s *InventoryGetInventoryAgentsOKNodesItem) GetRhythmS() int {
 	return s.RhythmS
@@ -154535,6 +154569,11 @@ func (s *InventoryGetInventoryAgentsOKNodesItem) GetState() InventoryGetInventor
 // GetTokenID returns the value of TokenID.
 func (s *InventoryGetInventoryAgentsOKNodesItem) GetTokenID() string {
 	return s.TokenID
+}
+
+// SetDeviceID sets the value of DeviceID.
+func (s *InventoryGetInventoryAgentsOKNodesItem) SetDeviceID(val NilString) {
+	s.DeviceID = val
 }
 
 // SetEnrolledAt sets the value of EnrolledAt.
@@ -154580,6 +154619,11 @@ func (s *InventoryGetInventoryAgentsOKNodesItem) SetProgram(val InventoryGetInve
 // SetQuietSince sets the value of QuietSince.
 func (s *InventoryGetInventoryAgentsOKNodesItem) SetQuietSince(val NilDateTime) {
 	s.QuietSince = val
+}
+
+// SetReplacedBy sets the value of ReplacedBy.
+func (s *InventoryGetInventoryAgentsOKNodesItem) SetReplacedBy(val NilString) {
+	s.ReplacedBy = val
 }
 
 // SetRhythmS sets the value of RhythmS.
@@ -154683,8 +154727,8 @@ func (s *InventoryGetInventoryAgentsOKNodesItemProgram) UnmarshalText(data []byt
 
 // Reporting = it called within three of its rhythm (rhythm_s); quiet = it did not (quiet_since is its
 // last call); never_reported = it calls but has delivered no result since it enrolled, after the first
-// hour; replaced = a newer agent of the same machine (same name, any token) took over, so this record
-// is only left to remove.
+// hour; replaced = a newer agent of the same machine (the same address and network card the box saw,
+// enrolled after the last call of this record) took over, so this record is only left to remove.
 type InventoryGetInventoryAgentsOKNodesItemState string
 
 const (

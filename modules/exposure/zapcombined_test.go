@@ -24,8 +24,10 @@ type combinedWeb struct {
 	refusals   int
 	hookC      func()
 	clock      func() time.Time
-	hangFirst  bool        // the first one-run call never answers: the step's own wait for the page runs out
-	startedAt  []time.Time // the run's clock at each one-run call
+	hangFirst  bool                     // the first one-run call never answers: the step's own wait for the page runs out
+	startedAt  []time.Time              // the run's clock at each one-run call
+	rules      []string                 // the active rules the host says it ran (nil: combinedRules)
+	before     func(page string) []byte // the passive report written before the AJAX spider (nil: none kept)
 }
 
 // combinedRules are the active rules the fake host says it ran (its report's 10036 is a passive rule: the passive pass read it).
@@ -48,11 +50,18 @@ func (c *combinedWeb) Combined(ctx context.Context, st ScanTarget, p WebPage) (W
 		c.hookC()
 	}
 	c.pages, c.targets, c.rowsAt = append(c.pages, p.URL), append(c.targets, st), append(c.rowsAt, len(c.log.rows))
-	passive := WebScan{Report: c.report(p.URL)}
+	passive := c.ajaxOf(WebScan{Report: c.report(p.URL)}) // written after the AJAX spider, as the host does
+	if c.before != nil {
+		passive.BeforeAjax = c.before(p.URL)
+	}
 	if c.activeErr != nil {
 		return passive, WebScan{}, c.activeErr, nil
 	}
-	return passive, WebScan{Report: c.active(p.URL), Rules: combinedRules, DisruptiveRules: zapTestDisruptiveRules}, nil, nil
+	rules := combinedRules
+	if c.rules != nil {
+		rules = c.rules
+	}
+	return passive, c.ajaxOf(WebScan{Report: c.active(p.URL), Rules: rules, DisruptiveRules: zapTestDisruptiveRules}), nil, nil
 }
 
 func (e *env) wireCombined(active func(string) []byte) *combinedWeb {

@@ -192,6 +192,8 @@ type IssueZAP struct {
 	// Disruptive: an active alert of a rule that runs only with the disruptive rules (the box's own IP), found by a pass that ran them;
 	// only another such pass closes the issue.
 	Disruptive bool `json:"disruptive,omitempty"`
+	// Ajax: the pass that found it read the pages ZAP's AJAX spider found too (either pass); only another such pass closes the issue.
+	Ajax bool `json:"ajax,omitempty"`
 }
 
 // IssueCVE is a CVE an issue names, with its score when the catalogue has one (nil: not scored yet).

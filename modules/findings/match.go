@@ -1733,7 +1733,8 @@ func nvdNames(in swInfo, v Vuln, affirming bool) bool {
 	_, win := winDevice(in)
 	for _, af := range v.Affected {
 		c, err := af.cpe()
-		if err != nil || c.Part.Kind == NA || af.AffectedOnly && !affirming || !endBound(af.Range) && !af.Range.fromZero() && af.LineFix == "" && (!af.VendorList || !versionEvidence(af)) {
+		if err != nil || c.Part.Kind == NA || af.AffectedOnly && !affirming ||
+			!endBound(af.Range) && !af.Range.fromZero() && af.LineFix == "" && (!af.VendorList || !versionEvidence(af)) && !(affirming && namesPatchLevel(c, af)) {
 			continue
 		}
 		if own, _ := appliesTo(c, in.cpe, in.hasCPE, in.ids); own {
@@ -2213,7 +2214,7 @@ func judgeRanges(a Asset, s Software, in swInfo, v Vuln, key []identity, now tim
 	}
 	switch {
 	case tri == Yes:
-		m.Basis, m.Confidence, m.Severity, m.bounded = BasisVersion, ConfVersion, SeverityHigh, endBound(within) || within.fromZero()
+		m.Basis, m.Confidence, m.Severity, m.bounded = BasisVersion, ConfVersion, SeverityHigh, endBound(within) || within.fromZero() || !schemed && !isWin && patchLevelDecided(in, v, key, within)
 		if v.Ransomware || v.EPSS >= 0.5 {
 			m.Severity = SeverityCritical
 		}

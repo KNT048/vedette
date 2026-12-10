@@ -4,7 +4,7 @@ import { http, HttpResponse } from 'msw'
 import kev from '@/mocks/fixtures/kev.json'
 import { API, audit, body, CIDR_RE, currentUser, fail, guard, IPV4_RE } from '@/mocks/http'
 import { assetsStore, boxInfo, installStore, isOn, findingsStore } from '@/mocks/stores'
-import { closeNotInstalled, matchAssetToKev, reopenNotInstalled } from '@/mocks/match'
+import { closeNotInstalled, matchAssetToKev, rematchOs, reopenNotInstalled } from '@/mocks/match'
 import { collection, dataMode, daysAgo, newId, nowIso, peek } from '@/mocks/db'
 import { boxAddress, networkStore, spanStatusOf } from '@/mocks/network'
 import type { Asset, AssetKind, ObsSource, Software } from '@/lib/types'
@@ -235,7 +235,13 @@ function derive(a: Asset): StoredObs[] {
   // A device a person adds by hand under a name SNMP_READS knows reads back what that device answers over SNMP (dev data).
   const read = manual && !own && a.hostname ? SNMP_READS[a.hostname.toLowerCase()] : undefined
   if (read) for (const [f, v] of Object.entries(read) as [ObsField, string][]) push(f, v, 'snmp', 0.9, daysAgo(0))
+  for (const r of OS_READS[a.id] ?? []) push('os', r.value, r.source, r.confidence, daysAgo(r.days))
   return out
+}
+/** The OS readings of a sample device whose OS in use is a person's: the Junos switch set to FreeBSD by hand, which its SNMP answer
+ *  states as JUNOS and a network scan's fingerprint reads as FreeBSD (dev data: the device page's OS conflict and its editor). */
+const OS_READS: Record<string, { value: string; source: ObsSource; confidence: number; days: number }[]> = {
+  'a-sw02': [{ value: 'JUNOS 15.1R7.9', source: 'snmp', confidence: 0.9, days: 0 }, { value: 'FreeBSD 11.X', source: 'nmap', confidence: 0.85, days: 2 }],
 }
 /** What a device of a given hand-entered host name answers over SNMP: `make dev` then shows the notice "Detected host name ...". */
 export const SNMP_READS: Record<string, Partial<Record<ObsField, string>>> = {
@@ -260,6 +266,18 @@ function sameValue(field: DetectedField, a: string, b: string, makerOf = ''): bo
     return w === 'build' || /^v?\d/.test(w)
   }
   return a.trim().toLowerCase() === b.trim().toLowerCase()
+}
+/** INV-41 (modules/inventory/corrections.go): the OS a person set, with what the sources read without it. A device added by hand
+ *  whose OS comes from its declared software row has none: that OS is the row's (Observed.software_id). */
+const sameOs = (a: string, b: string) => { const x = a.trim().toLowerCase(), y = b.trim().toLowerCase(); return x === y || x.startsWith(`${y} `) || y.startsWith(`${x} `) }
+function osCorrectionOf(a: Asset): DeviceDetail['asset']['os_correction'] {
+  if (a.os?.software_id) return undefined
+  const list = obsOf(a).filter((o) => o.field === 'os')
+  const mine = list.filter((o) => o.source === 'manual').sort((x, y) => -compareObs(x, y))[0]
+  if (!mine) return undefined
+  const best = list.filter((o) => o.source !== 'manual' && o.source !== 'declared').sort((x, y) => -compareObs(x, y))[0]
+  const detected = best ? { value: best.value, source: best.source, confidence: best.confidence, seen_at: best.seen_at, ...(osGuess(best) ? { basis: 'guess' as const } : {}) } : null
+  return { value: mine.value, set_at: mine.seen_at, detected, disagrees: !!detected && !sameOs(detected.value, mine.value) }
 }
 const rows0 = (list: { field: string; value: string }[]) => list.find((o) => o.field === 'vendor')?.value ?? ''
 function differsOf(a: Asset): NonNullable<DeviceDetail['detected_differs']> {
@@ -1107,7 +1125,8 @@ export const handlers = [
     // INV-46: the newest manual observation or manual software row; a device added by hand with neither: when it was added
     const manualAt = [...observations.filter((o) => o.source === 'manual').map((o) => o.seen_at), ...a.software.filter((s) => s.source === 'manual' && s.set_at).map((s) => s.set_at!)]
       .reduce<string | null>((m, t) => (!m || t > m ? t : m), null) ?? (a.origin === 'manual' ? a.first_seen : null)
-    return HttpResponse.json({ asset: { ...live(a), ...scanInfo(a), software }, suspicious: !!metaStore.get()[a.id]?.suspicious, findings_count: findingsOf(a.id), risk: deviceRisk(a.id), risk_unavailable: false, observations, manual_at: manualAt, detected_differs: differsOf(a), kinds: KINDS, possible_same: possibleSameAs(a.id), addresses: addressesOf(a), agent: hasAgentNode(a) && isOn('agent-intake'), removal_keeps: removalKeeps(a) } satisfies DeviceDetail)
+    const correction = osCorrectionOf(a)
+    return HttpResponse.json({ asset: { ...live(a), ...scanInfo(a), software, ...(correction ? { os_correction: correction } : {}) }, suspicious: !!metaStore.get()[a.id]?.suspicious, findings_count: findingsOf(a.id), risk: deviceRisk(a.id), risk_unavailable: false, observations, manual_at: manualAt, detected_differs: differsOf(a), kinds: KINDS, possible_same: possibleSameAs(a.id), addresses: addressesOf(a), agent: hasAgentNode(a) && isOn('agent-intake'), removal_keeps: removalKeeps(a) } satisfies DeviceDetail)
   }),
 
   http.get(`${API}/inventory/possible-same`, () => {
@@ -1269,13 +1288,20 @@ export const handlers = [
     if (!a) return notFound(request)
     const b = await body<{ name: string; kind: AssetKind; fragile: boolean; regular_scan: RegularScan; notes: string; os: string }>(request)
     const patch: Partial<Asset> = {}
+    let rematch = false
     if (b.os !== undefined) { // INV-41: a person's OS wins over every source and drives matching; empty clears it
       const os = typeof b.os === 'string' ? b.os.trim() : null
       if (os === null || os.length > 200 || /[<>]/.test(os)) return fail(400, 'bad_os', 'The operating system is at most 200 characters and cannot contain < or >.')
-      if (os) addObs(a, 'os', os, 'manual', 1)
-      else obsStore.update((m) => ({ ...m, [a.id]: obsOf(a).filter((o) => !(o.field === 'os' && o.source === 'manual')) }))
-      patch.os = os ? { value: os, source: 'manual', confidence: 1, seen_at: nowIso() } : obsOf({ ...a }).filter((o) => o.field === 'os' && o.source !== 'manual').map((o) => ({ value: o.value, source: o.source, confidence: o.confidence, seen_at: o.seen_at }))[0] ?? null
-      audit(os ? 'inventory.correct_os' : 'inventory.clear_os', nameOf(a, a.kind), os)
+      const had = obsOf(a).filter((o) => o.field === 'os' && o.source === 'manual').sort((x, y) => -compareObs(x, y))[0]
+      if (os ? had?.value !== os : !!had) { // the same OS again, or a clear with none set, changes nothing and matches nothing
+        // one correction per device: the previous one goes
+        obsStore.update((m) => ({ ...m, [a.id]: obsOf(a).filter((o) => !(o.field === 'os' && o.source === 'manual')) }))
+        if (os) addObs(a, 'os', os, 'manual', 1)
+        const best = markCurrent(obsOf(a)).find((o) => o.field === 'os' && o.current)
+        patch.os = os ? { value: os, source: 'manual', confidence: 1, seen_at: nowIso() } : best ? { value: best.value, source: best.source, confidence: best.confidence, seen_at: best.seen_at } : null
+        audit(os ? 'inventory.correct_os' : 'inventory.clear_os', nameOf(a, a.kind), os)
+        rematch = true
+      }
     }
     if (b.name !== undefined) { // the name in Vedette, as the backend checks it (trimmed, at most 64 characters, no < or >; empty clears it)
       const n = typeof b.name === 'string' ? b.name.trim() : null
@@ -1312,7 +1338,7 @@ export const handlers = [
       audit('inventory.set_notes', nameOf(a, a.kind))
     }
     assetsStore.update((l) => l.map((x) => (x.id === a.id ? { ...x, ...patch } : x)))
-    if (b.os !== undefined) matchAssetToKev(a.id)
+    if (rematch) { matchAssetToKev(a.id); rematchOs(a.id) }
     return HttpResponse.json({ ok: true })
   }),
 
@@ -1379,6 +1405,7 @@ export const handlers = [
     const read = { value: d.detected, source: d.source, confidence: 0.9, seen_at: d.seen_at }
     assetsStore.update((l) => l.map((x) => (x.id !== a.id ? x : field === 'hostname' ? { ...x, hostname: d.detected } : field === 'kind' ? { ...x, kind: d.detected as AssetKind } : { ...x, [field]: read })))
     audit('inventory.use_detected', nameOf(a, a.kind), `${field}: ${d.entered} → ${d.detected}`)
+    if (field !== 'hostname') rematchOs(a.id) // the OS, model, maker and type feed matching
     return HttpResponse.json({ ok: true })
   }),
 

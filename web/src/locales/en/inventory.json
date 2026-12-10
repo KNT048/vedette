@@ -370,6 +370,62 @@
       "passive": "announced by the device"
     }
   },
+  "identity": {
+    "edit": "Edit",
+    "editOs": "Edit OS or firmware",
+    "editKind": "Edit device type",
+    "save": "Save",
+    "saved": "Saved.",
+    "seen": "seen {{when}}",
+    "setByHand": "Set by hand on {{date}}",
+    "conflict": "You set {{mine}}; {{theirs}}.",
+    "states": {
+      "snmp": "the device states {{value}} over SNMP",
+      "agent": "its agent reads {{value}}",
+      "stated": "the device announces {{value}} over LLDP",
+      "stated_web": "the device's own web page states {{value}}",
+      "stated_sip": "the device's SIP answer states {{value}}",
+      "guess": "a network scan guesses {{value}}",
+      "nmap": "a network scan reads {{value}}",
+      "scan": "a safe check reads {{value}}",
+      "passive": "listening on the network suggests {{value}}",
+      "other": "the sources read {{value}}"
+    },
+    "result": {
+      "checking": "Checking what this changes in the findings of {{device}}…",
+      "none": "No finding changed.",
+      "closed_one": "{{count}} finding closed",
+      "closed_other": "{{count}} findings closed",
+      "opened_one": "{{count}} finding opened",
+      "opened_other": "{{count}} findings opened",
+      "openedToo_one": "{{count}} opened",
+      "openedToo_other": "{{count}} opened",
+      "late": "Findings for {{device}} are still being matched; they update on this page.",
+      "see": "See findings"
+    },
+    "os": {
+      "title": "OS or firmware",
+      "description": "Pick what a source reads, or type what the device runs.",
+      "legend": "Use",
+      "detected": "What Vedette detects",
+      "detectedNone": "No source reads one yet",
+      "other": "Another system",
+      "otherLabel": "System",
+      "otherHint": "As the vendor names it, e.g. Junos OS 21.4R3",
+      "otherEmpty": "Type the system the device runs.",
+      "otherBad": "At most 200 characters, without < or >.",
+      "everywhere": "Used on every page and to match vulnerabilities until you go back to what Vedette detects."
+    },
+    "kind": {
+      "title": "Device type",
+      "description": "Pick what a source reads, or another type.",
+      "legend": "Use",
+      "detected": "What Vedette detects",
+      "other": "Another type",
+      "otherLabel": "Type",
+      "stays": "A type you pick stays until you pick another one."
+    }
+  },
   "detail": {
     "back": "Device list",
     "title": "{{name}}: {{kind}}, last seen {{when}}",

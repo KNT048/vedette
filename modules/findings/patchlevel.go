@@ -1,13 +1,16 @@
 package findings
 
 import (
+	"regexp"
 	"strings"
-
-	"github.com/knt048/vedette/core/productid"
 )
 
+// namedReleaseUpdateRE is an update that names a release, whatever the vendor: a service pack ("sp1", "sp3", "service_pack_2") or a numbered
+// release ("r2", "r11": Junos' R releases, Windows Server 2008 R2).
+var namedReleaseUpdateRE = regexp.MustCompile(`^(sp|service[_ .-]?pack|r)[_ .-]?[0-9]*$`)
+
 // namesPatchLevel says row af is one patch level of a release: no range, a version and an update NVD pins that reads as a post-release
-// qualifier with nothing after it ("1.9.17:p2", "9.8:p1", "10.2.9:h1", "8.0:update_3"). "-" is the release with no update, and a word
+// qualifier with nothing after it ("1.9.17:p2", "9.8:p1", "10.2.9:h1", "8.0:update_3"). A service pack ("sp1") and an R release ("r2") name a release, so they are no patch level. "-" is the release with no update, and a word
 // that is no patch level ("16.0:qpr2", "2.0:beta1", "cumulative_update_23") names a quarterly release, a pre-release or a build:
 // Android's fixes come by security patch level, not by such a release (#913). NVD states the exact patch level the row is about, where
 // a bare exact version may be the build that fixed the flaw (Edge's 117.0.2045.47); so a version such a row decides is a match.
@@ -20,8 +23,8 @@ func namesPatchLevel(c CPE, af Affected) bool {
 	if !okV || !okU {
 		return false
 	}
-	if vn, ok := c.Vendor.Literal(); ok && productid.Norm(vn) == "microsoft" {
-		return false // a service pack names a release of Windows, Office or SQL Server, whose fixes come by monthly update, not by patch level
+	if namedReleaseUpdateRE.MatchString(strings.ToLower(u)) {
+		return false // a service pack or an R release names a release, not a level of patching: its fixes come by updates after it
 	}
 	q, tail, ok := parseQual(strings.ToLower(u))
 	return ok && tail == "" && q.class > 0

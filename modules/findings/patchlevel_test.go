@@ -94,7 +94,7 @@ func TestPatchLevel_OnlyPatchLevelRowsNameTheProductToOpen(t *testing.T) {
 // Only an update that reads as a post-release qualifier is a patch level: a quarterly release, a pre-release or a build is not.
 func TestPatchLevel_OnlyAPostReleaseQualifierNamesOne(t *testing.T) {
 	t.Parallel()
-	for upd, want := range map[string]bool{"p2": true, "h1": true, "sp1": true, "update_3": true, "r2.4": true,
+	for upd, want := range map[string]bool{"p2": true, "h1": true, "sp1": false, "update_3": true, "r2": false,
 		"qpr2": false, "beta1": false, "rc1": false, "cumulative_update_23": false, "build_7": false, "-": false, "*": false} {
 		c, err := ParseCPE("cpe:2.3:o:vendor:product:1.0:" + upd + ":*:*:*:*:*:*")
 		if err != nil {
@@ -156,13 +156,19 @@ func TestPatchLevel_AVendorListThatLeavesTheVersionOutBrakes(t *testing.T) {
 	}
 }
 
-// A service pack names a release of a Microsoft product (Windows 7 SP1, Office 2010 SP2): its fixes come by monthly update, not by patch level.
-func TestPatchLevel_AMicrosoftServicePackIsNoPatchLevel(t *testing.T) {
+// A service pack names a release (Windows 7 SP1, Office 2010 SP2, any vendor's), not a level of patching: its fixes come by updates after it.
+func TestPatchLevel_AServicePackOrRReleaseIsNoPatchLevel(t *testing.T) {
 	t.Parallel()
 	for cpe, want := range map[string]bool{
-		"cpe:2.3:o:microsoft:windows_7:-:sp1:*:*:*:*:*:*": false,
-		"cpe:2.3:a:microsoft:office:2010:sp2:*:*:*:*:*:*": false,
-		"cpe:2.3:a:acme:widget:2010:sp2:*:*:*:*:*:*":      true,
+		"cpe:2.3:o:microsoft:windows_7:-:sp1:*:*:*:*:*:*":       false,
+		"cpe:2.3:a:microsoft:office:2010:sp2:*:*:*:*:*:*":       false,
+		"cpe:2.3:a:acme:widget:2010:sp4:*:*:*:*:*:*":            false,
+		"cpe:2.3:a:acme:widget:2010:service_pack_2:*:*:*:*:*:*": false,
+		"cpe:2.3:a:acme:widget:2010:servicepack1:*:*:*:*:*:*":   false,
+		"cpe:2.3:o:juniper:junos:12.1:r11:*:*:*:*:*:*":          false,
+		"cpe:2.3:a:acme:widget:2010:p2:*:*:*:*:*:*":             true,
+		"cpe:2.3:a:microsoft:widget:2010:p2:*:*:*:*:*:*":        true,
+		"cpe:2.3:a:oracle:jre:1.8.0:update_401:*:*:*:*:*:*":     true,
 	} {
 		c, err := ParseCPE(cpe)
 		if err != nil {

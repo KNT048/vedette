@@ -379,6 +379,9 @@ func (s *Service) patchTx(ctx context.Context, tx *sql.Tx, o *outbox, actor, id 
 			if err := insertObs(ctx, tx, id, "kind", *p.Kind, "manual", 1, s.now()); err != nil {
 				return err
 			}
+			if err := forgetKept(ctx, tx, id, "kind"); err != nil { // a keep held against the person's previous type
+				return err
+			}
 			if _, err := s.RecomputeAsset(ctx, tx, id); err != nil {
 				return err
 			}

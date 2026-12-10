@@ -37432,8 +37432,9 @@ func (s *Server) handleInventoryPostInventoryDevicesIDApproveRequest(args [1]str
 
 // handleInventoryPostInventoryDevicesIDDiffersFieldKeepRequest handles inventory_post_inventory_devices_id_differs_field_keep operation.
 //
-// Keep the person's value against the detected one (INV-47): the notice stays hidden until the sources
-// read another value. Nothing else changes. One audit row. 400 bad_field. 404 not_found. 409
+// Keep the person's value against the detected one (INV-47), or a person's OS against the reading that
+// contradicts it (OsCorrection.disagrees, INV-41): the notice stays hidden until the sources read
+// another value. Nothing else changes. One audit row. 400 bad_field. 404 not_found. 409
 // detected_changed.
 //
 // POST /inventory/devices/{id}/differs/{field}/keep
@@ -37528,7 +37529,7 @@ func (s *Server) handleInventoryPostInventoryDevicesIDDiffersFieldKeepRequest(ar
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    InventoryPostInventoryDevicesIDDiffersFieldKeepOperation,
-			OperationSummary: "Keep the person's value against the detected one (INV-47): the notice stays hidden until the sources read another value. Nothing else changes. One audit row. 400 bad_field. 404 not_found. 409 detected_changed",
+			OperationSummary: "Keep the person's value against the detected one (INV-47), or a person's OS against the reading that contradicts it (OsCorrection.disagrees, INV-41): the notice stays hidden until the sources read another value. Nothing else changes. One audit row. 400 bad_field. 404 not_found. 409 detected_changed",
 			OperationID:      "inventory_post_inventory_devices_id_differs_field_keep",
 			Body:             request,
 			RawBody:          rawBody,
@@ -37595,7 +37596,8 @@ func (s *Server) handleInventoryPostInventoryDevicesIDDiffersFieldKeepRequest(ar
 // handleInventoryPostInventoryDevicesIDDiffersFieldUseRequest handles inventory_post_inventory_devices_id_differs_field_use operation.
 //
 // Use the detected value: the person's own value of that field is removed, so the sources' reading is
-// the one shown and used (INV-47). One audit row with the person. 400 bad_field. 404 not_found. 409
+// the one shown and used (INV-47); for the OS also the reading that contradicts a person's OS
+// (OsCorrection.disagrees). One audit row with the person. 400 bad_field. 404 not_found. 409
 // detected_changed.
 //
 // POST /inventory/devices/{id}/differs/{field}/use
@@ -37690,7 +37692,7 @@ func (s *Server) handleInventoryPostInventoryDevicesIDDiffersFieldUseRequest(arg
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    InventoryPostInventoryDevicesIDDiffersFieldUseOperation,
-			OperationSummary: "Use the detected value: the person's own value of that field is removed, so the sources' reading is the one shown and used (INV-47). One audit row with the person. 400 bad_field. 404 not_found. 409 detected_changed",
+			OperationSummary: "Use the detected value: the person's own value of that field is removed, so the sources' reading is the one shown and used (INV-47); for the OS also the reading that contradicts a person's OS (OsCorrection.disagrees). One audit row with the person. 400 bad_field. 404 not_found. 409 detected_changed",
 			OperationID:      "inventory_post_inventory_devices_id_differs_field_use",
 			Body:             request,
 			RawBody:          rawBody,

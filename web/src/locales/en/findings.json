@@ -1584,11 +1584,11 @@
     "stillOpen_one": "{{count}} question still waits on {{device}}.",
     "stillOpen_other": "{{count}} questions still wait on {{device}}.",
     "byOutcome": {
-      "affected": "Affected (a finding opens): {{cves}}",
-      "not_affected": "Not affected (the question closes): {{cves}}",
-      "package": "Then asks the package release: {{cves}}",
-      "version": "Then asks the version: {{cves}}",
-      "unknown": "Still unknown, the question stays: {{cves}}"
+      "affected": "Affected, a finding opens:",
+      "not_affected": "Not affected, the question closes:",
+      "package": "Then asks the package release:",
+      "version": "Then asks the version:",
+      "unknown": "Still unknown, the question stays:"
     },
     "outcomeAll": {
       "affected": "Affected: Vedette opens a finding for each of the {{count}} CVEs.",

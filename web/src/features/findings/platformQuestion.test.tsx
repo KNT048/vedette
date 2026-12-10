@@ -17,7 +17,7 @@ import { questions } from './modelMocks'
 import { sessionStore } from '@/mocks/stores'
 import { inputOf, LineInputDialog, linesOf } from './Possible'
 import i18n from 'i18next'
-import { choicesOf, closedBy, consequence, decisionsOf, platformGroup, PlatformAskHost, PlatformSummary } from './PlatformQuestion'
+import { choicesOf, closedBy, consequenceOf, decisionsOf, platformGroup, PlatformAskHost, PlatformSummary } from './PlatformQuestion'
 import type { PossibleRow, UncheckedAnswer } from './types'
 
 vi.mock('sonner', async (importOriginal) => ({ ...(await importOriginal<typeof import('sonner')>()), toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() } }))
@@ -76,7 +76,7 @@ describe('the answers of a platform question', () => {
     const t = i18n.getFixedT('en', 'findings')
     const rows = [row('CVE-2026-123158')]
     const c = choicesOf(JUNOS, rows)
-    expect(c.map((x) => [x.label, x.answers.length, consequence(t, x, rows), !!x.chosen])).toEqual([['Alpine Linux', 3, AFFECTED, false], ['Another system', 1, ANOTHER, true]])
+    expect(c.map((x) => [x.label, x.answers.length, consequenceOf(t, x, rows).text, !!x.chosen])).toEqual([['Alpine Linux', 3, AFFECTED, false], ['Another system', 1, ANOTHER, true]])
     const mixed = choicesOf([{ ...JUNOS[0]!, outcome: 'not_affected', says: 'Not affected: fixed there.' }, JUNOS[1]!, JUNOS[3]!])
     expect(mixed.map((x) => x.label)).toEqual(['Alpine Linux 3.21', 'Alpine Linux 3.22', 'Another system'])
     // the rows asked with the same answers are answered together; another CVE's answers wait for its own turn
@@ -198,7 +198,9 @@ describe('the answers of a platform question', () => {
     const sent = listen(ok(outcome({ devices: ['a-switch'], opened: ['CVE-2026-1'], questions: { removed: 1, open: 1 } })))
     const { dialog } = await open(rows)
     const [alpine, other] = within(dialog).getAllByTestId('platform-says')
-    expect(alpine).toHaveTextContent('Affected (a finding opens): CVE-2026-1 · Still unknown, the question stays: CVE-2026-2')
+    // the CVEs by consequence, each group a CVE list (links to each CVE)
+    expect(within(alpine!).getByTestId('platform-by-outcome')).toHaveTextContent(/^Affected, a finding opens:.*CVE-2026-1.*Still unknown, the question stays:.*CVE-2026-2/)
+    expect(within(alpine!).getByRole('link', { name: 'CVE-2026-2' })).toHaveAttribute('href', '/cve/CVE-2026-2')
     expect(other).toHaveTextContent('Not affected: the questions of all 2 CVEs close.')
     expect(other).not.toHaveTextContent('CVE-2026-1')
     expect(within(dialog).getByTestId('platform-cves')).toHaveTextContent(/^Decides 2 CVEs: CVE-2026-1, CVE-2026-2 ·/)

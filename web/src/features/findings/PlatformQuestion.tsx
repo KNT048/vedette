@@ -13,6 +13,7 @@ import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { toast } from 'sonner'
 import { useOutcomeWords, toastResult, type ShownResult } from '@/components/common/ActionResult'
+import { CveList } from '@/components/common/status'
 import { Tag } from '@/components/common/Tag'
 import { TextLink } from '@/components/common/TextLink'
 import { Button } from '@/components/ui/button'
@@ -80,14 +81,31 @@ export function choicesOf(answers: UncheckedAnswer[], rows: PossibleRow[] = []):
 }
 
 /** What a choice decides, in words: the CVE's own sentence when it decides one CVE; one sentence without CVE names when the CVEs
- *  agree; the CVEs by consequence when they do not. */
-export function consequence(t: TFunction, c: Choice, rows: PossibleRow[]): string {
+ *  agree; else the CVEs grouped by consequence (each group's CVEs drawn by <CveList>, Consequence). */
+export function consequenceOf(t: TFunction, c: Choice, rows: PossibleRow[]): { text: string; groups?: undefined } | { text?: undefined; groups: { outcome: string; rows: PossibleRow[] }[] } {
   const ds = decisionsOf(rows, c.answers[0]!.platform!)
-  if (ds.length <= 1) return ds[0]?.answer.says || c.answers[0]!.says || t(`platform.outcome.${c.answers[0]!.outcome ?? 'unknown'}`)
-  const by = new Map<string, string[]>()
-  for (const d of ds) { const o = d.answer.outcome ?? 'unknown'; by.set(o, [...(by.get(o) ?? []), d.row.cve]) }
-  if (by.size === 1) return t(`platform.outcomeAll.${[...by.keys()][0]!}`, { count: ds.length })
-  return [...by].map(([o, cves]) => t(`platform.byOutcome.${o}`, { cves: cves.join(', ') })).join(' · ')
+  if (ds.length <= 1) return { text: ds[0]?.answer.says || c.answers[0]!.says || t(`platform.outcome.${c.answers[0]!.outcome ?? 'unknown'}`) }
+  const by = new Map<string, PossibleRow[]>()
+  for (const d of ds) { const o = d.answer.outcome ?? 'unknown'; by.set(o, [...(by.get(o) ?? []), d.row]) }
+  if (by.size === 1) return { text: t(`platform.outcomeAll.${[...by.keys()][0]!}`, { count: ds.length }) }
+  return { groups: [...by].map(([outcome, rs]) => ({ outcome, rows: rs })) }
+}
+
+/** A choice's consequence as the dialog and the drawer show it. */
+function Consequence({ c, rows }: { c: Choice; rows: PossibleRow[] }) {
+  const { t } = useTranslation('findings')
+  const r = consequenceOf(t, c, rows)
+  if (r.text !== undefined) return <>{r.text}</>
+  return (
+    <span className="grid gap-1" data-testid="platform-by-outcome">
+      {r.groups.map((g) => (
+        <span key={g.outcome} className="grid gap-0.5" data-outcome={g.outcome}>
+          <span>{t(`platform.byOutcome.${g.outcome}`)}</span>
+          <CveList all items={g.rows.map((x) => ({ cve: x.cve, severity: x.severity }))} label={t(`platform.byOutcome.${g.outcome}`)} />
+        </span>
+      ))}
+    </span>
+  )
 }
 
 /** The systems a CVE affects, from its answers: every answer that names one, by family ("Alpine Linux", "Windows or Linux"). */
@@ -207,7 +225,7 @@ function PlatformForm({ group, all, answers, onClose }: { group: PossibleRow[]; 
                   </span>
                   <span id={`${id}-${c.key}-says`} className="text-meta text-muted [overflow-wrap:anywhere]" data-testid="platform-says">
                     {c.chosen?.evidence ? <span className="block text-ink" data-testid="platform-evidence">{c.chosen.evidence}</span> : null}
-                    {consequence(t, c, all)}
+                    <Consequence c={c} rows={all} />
                   </span>
                 </span>
               </label>
@@ -271,7 +289,7 @@ export function PlatformSummary({ r, can, needRole }: { r: PossibleRow; can: boo
               {c.chosen ? <Tag tone="accent">{t('platform.suggested')}</Tag> : null}
             </span>
             {c.chosen?.evidence ? <span className="text-meta [overflow-wrap:anywhere]">{c.chosen.evidence}</span> : null}
-            <span className="text-meta text-muted [overflow-wrap:anywhere]">{consequence(t, c, line)}</span>
+            <span className="text-meta text-muted [overflow-wrap:anywhere]"><Consequence c={c} rows={line} /></span>
           </li>
         ))}
       </ul>

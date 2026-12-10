@@ -126,7 +126,7 @@ func TestProductClaims_SharedWithTheReadingsOwnRange(t *testing.T) {
 		ans.Default = AnswerClaim{Status: communityfeed.StatusUnaffected, URL: quillSA, Quote: quillOthersQuote, QuoteCheck: QuoteTool}
 		fc.answers = map[string]ResearchAnswer{cveQuill + "|" + version: ans}
 		runCheck(t, e)
-		claims, marks, _, err := e.svc.SharedReadings(t.Context(), communityfeed.Mark{}, 500)
+		claims, marks, _, err := shareRun(t, e, communityfeed.Mark{}, 500)
 		if err != nil {
 			t.Fatal(err)
 		}

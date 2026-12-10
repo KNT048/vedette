@@ -1340,9 +1340,17 @@ func cpeWord(s string) string {
 
 // ---- sending ----
 
+// shareHold is how old a reading of the box's own research must be before it may be shared: the share run goes once a day, so without
+// it a reading made this morning could leave the box tonight, before a person had a chance to see it in Review AI answers and say no.
+// Three days cover a weekend. Only the readings at least this old are read (the share position never passes a younger one, as readings
+// are read in the order of their asked time), and the rule of a person's "no" is read when it is shared, after the wait. One fixed
+// value, no setting: the wait protects the person, it is not a preference.
+const shareHold = 72 * time.Hour
+
 // SharedReadings are the claims the readings of this box's own research after since state, as communityfeed claims, in the order of
-// their mark (asked time, then statement key), with the mark of each (a reading's claims share its mark). A reading is shared only
-// when the customer's research made it (never a reading another box shared), no person's "no" stands for it (refusal: their rejection
+// their mark (asked time, then statement key), with the mark of each (a reading's claims share its mark). Only a reading the box made
+// at least shareHold ago is read: a younger one, its product claims too, waits behind the position for a later call. A reading is shared
+// only when the customer's research made it (never a reading another box shared), no person's "no" stands for it (refusal: their rejection
 // of it, or of another reading of its line that covers it for a version a device has there, so nothing the box itself would not trust
 // for one of its devices leaves it), its record is the record as it is now and its product has a standard id (productCPE). It gives:
 // one affected range when its quote was checked (tool, digest or live), it is affected or fixed with a stated end, stated for this
@@ -1363,13 +1371,14 @@ func (s *Service) SharedReadings(ctx context.Context, since communityfeed.Mark, 
 	var refused refusals
 	err = s.readTx(ctx, func(ctx context.Context) error { // the readings and what a person said of them, as one state
 		var err error
-		sts, err = statementsWhere(ctx, s.rd(ctx), `(asked_at > ?1 OR asked_at = ?1 AND statement_key > ?2)
+		sts, err = statementsWhere(ctx, s.rd(ctx), `(asked_at > ?1 OR asked_at = ?1 AND statement_key > ?2) AND asked_at <= ?6
 		AND EXISTS (SELECT 1 FROM fnd_line_research r WHERE r.statement_key = fnd_line_statement.statement_key
 			AND ifnull(json_extract(r.detail, '$.mode'), '') <> ?3
 			AND (r.quote_check IN ('tool', 'digest', 'live') AND fnd_line_statement.quote_found = 1
 					AND fnd_line_statement.status IN ('affected', 'fixed') AND fnd_line_statement.basis = ?5
 				OR ifnull(json_array_length(r.detail, '$.claims'), 0) > 0))
-		ORDER BY asked_at, statement_key LIMIT ?4`, formatTS(since.At), since.Key, ModeCommunity, max(1, min(limit, communityfeed.MaxClaims)), BasisStated)
+		ORDER BY asked_at, statement_key LIMIT ?4`, formatTS(since.At), since.Key, ModeCommunity, max(1, min(limit, communityfeed.MaxClaims)), BasisStated,
+			store.FormatTS(s.now().Add(-shareHold)))
 		if err != nil || len(sts) == 0 {
 			return err
 		}

@@ -67,23 +67,29 @@ func quillRejected(t *testing.T) (e *env, fc *fakeChecker, shared, rejected Line
 	return e, fc, shared, rejected
 }
 
-// sharedKeys is the statement key of each reading SharedReadings gives claims of, from since (each once).
+// sharedKeys is the statement key of each reading SharedReadings gives claims of, from since (each once), once the hold has passed
+// (shareRun).
 func sharedKeys(t *testing.T, e *env, since communityfeed.Mark, limit int) ([]string, communityfeed.Mark) {
 	t.Helper()
-	claims, marks, last, err := e.svc.SharedReadings(t.Context(), since, limit)
+	claims, marks, last, err := shareRun(t, e, since, limit)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(claims) != len(marks) {
 		t.Fatalf("%d claims, %d marks", len(claims), len(marks))
 	}
+	return readingKeys(marks), last
+}
+
+// readingKeys is the statement key of each reading of marks, each once, in their order.
+func readingKeys(marks []communityfeed.Mark) []string {
 	var keys []string
 	for _, m := range marks {
 		if len(keys) == 0 || keys[len(keys)-1] != m.Key {
 			keys = append(keys, m.Key)
 		}
 	}
-	return keys, last
+	return keys
 }
 
 // The reading a person rejected is never shared, and neither is an older reading of the same line that says the same for the box's
@@ -202,7 +208,7 @@ func TestCommunity_ARejectedFactNeverLeavesInAnotherResearchsProductClaims(t *te
 	scheme, _ := wireBounds(shared.Product)
 	other := line128Reading(t, e, shared, rejected.AskedAt, []ResearchClaim{{Status: communityfeed.StatusAffected, Scope: communityfeed.ScopeRange,
 		Scheme: scheme, Introduced: "115.0", LastAffected: "115.11", URL: quillSA, Quote: rejected.Quote, QuoteCheck: QuoteTool}})
-	claims, marks, _, err := e.svc.SharedReadings(t.Context(), communityfeed.Mark{}, 500)
+	claims, marks, _, err := shareRun(t, e, communityfeed.Mark{}, 500)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -232,7 +238,7 @@ func TestCommunity_AProductClaimSayingWhatAPersonRejectedForTheirVersionIsNotSen
 		rc(communityfeed.StatusAffected, communityfeed.ScopeRange, "140", "140.17", "Quillfeather Mail 140 is fixed in Quillfeather Mail 140.17."),
 		rc(communityfeed.StatusUnaffected, communityfeed.ScopeDefault, "", "", "Versions not listed are not affected."),
 	})
-	claims, _, _, err := e.svc.SharedReadings(t.Context(), communityfeed.Mark{}, 500)
+	claims, _, _, err := shareRun(t, e, communityfeed.Mark{}, 500)
 	if err != nil {
 		t.Fatal(err)
 	}

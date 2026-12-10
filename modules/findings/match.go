@@ -526,6 +526,11 @@ type Evidence struct {
 	// instead of "Found by your AI". A copy of the reading's mode, set where the reading opens the finding (checked.go) and written
 	// again with the evidence on every match, so it follows the reading the finding stands on now.
 	Community bool `json:",omitempty"`
+	// Hardware is, on an open finding of a Junos OS line whose CVE the vendor's own record lists only on other hardware than the model
+	// the device states (hardwareNoteOf), that record's hardware, the model and why Vedette keeps it open: the finding page and the
+	// lists offer a person's "Not relevant" with it. Written again with the evidence on every match and with a hold of cause
+	// hardware_unproved (TrHeld); nil otherwise.
+	Hardware *HardwareNote `json:",omitempty"`
 	// Held is, on an open finding the match no longer detects that nothing proves gone, the closing gate's cause (GateCause): the
 	// finding stays open and listed until the data detects it again (cleared then), proves it gone, or a person handles it (TrHeld).
 	Held GateCause `json:",omitempty"`
@@ -1158,6 +1163,7 @@ func (r *rowReader) row(e *entryRead, asks *[]Unchecked, i int, keyed bool) {
 			e.unlisted = keep(m)
 		}
 	case outMatch:
+		m.Evidence.Hardware = hardwareNoteOf(a, s, info, v) // the vendor lists the CVE only on other hardware than the stated model
 		e.matched = append(e.matched, m)
 		// on a tie, a match with version evidence wins (versionBacked): whether the CVE is a
 		// finding never depends on the order of the rows; between two without it, the agent's row wins, so its note and

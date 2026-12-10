@@ -290,7 +290,7 @@ func TestGate_OtherHardwareClosesOnTheDevicesSNMPModel(t *testing.T) {
 			if got != tc.want {
 				t.Fatalf("%s (held %q, %s %s), want %s", got, f.held(), f.Resolution, f.Via, tc.want)
 			}
-			if got == "held" && f.held() != CausePlatformUnknown {
+			if got == "held" && f.held() != CauseHardwareUnproved {
 				t.Errorf("held by %q", f.held())
 			}
 			if got == "handled" && (f.Resolution != ResolutionNotRelevant || !strings.Contains(f.Note, "SRX Series") || !strings.Contains(f.Note, "EX4200-48T")) {
@@ -361,6 +361,10 @@ func TestGate_AnUnreadRowIsSetAsideOnlyForOtherLettersAndNoExploitedCVE(t *testi
 		}
 		if got != tc.want {
 			t.Errorf("%s: %s held %q (%s %s, note %q), want %s", tc.name, f.State, f.held(), f.Resolution, f.Via, f.Note, tc.want)
+		}
+		// the close rests on the device's model too: its note says the row was set aside for it
+		if got == "handled" && (!strings.Contains(f.Note, "could not read, for SRX Series only, was set aside") || !strings.Contains(f.Note, "EX4200-48T")) {
+			t.Errorf("%s: note %q", tc.name, f.Note)
 		}
 	}
 }

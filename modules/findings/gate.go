@@ -287,7 +287,7 @@ func sortedBlockers(bl []Blocker) []Blocker {
 // label in web/src/locales/en/common.json held.cause). heldCause maps any other to no_proof.
 var HeldCauses = []GateCause{CauseOtherInstallation, CauseConflict, CauseLostRow, CauseRowUnread, CauseDistroTriage, CauseRecordClash,
 	CauseProductUnproved, CauseOriginOtherBuild, CausePreReleaseChannel, CauseLineNotStated, CauseSchemeMismatch, CausePlatformUnknown, CauseVersionUnreadable,
-	CauseKindNotAllowed, CauseExploitedKind, CauseNoProof, CauseIdentityRule, CauseOthersNamed, CauseCommunityOnly}
+	CauseHardwareUnproved, CauseKindNotAllowed, CauseExploitedKind, CauseNoProof, CauseIdentityRule, CauseOthersNamed, CauseCommunityOnly}
 
 // heldCause is c as the API names it: one of HeldCauses.
 func heldCause(c GateCause) GateCause {
@@ -318,6 +318,8 @@ func HeldWords(c GateCause) string {
 		why = "the statement numbers versions differently from this software"
 	case CausePlatformUnknown:
 		why = "the statement is limited to platforms this device does not state"
+	case CauseHardwareUnproved:
+		why = "the vendor lists it only on other hardware than the model this device states, which Vedette does not take as proof"
 	case CauseVersionUnreadable:
 		why = "the installed version cannot be compared with the statement"
 	case CauseKindNotAllowed, CauseExploitedKind:
@@ -351,9 +353,11 @@ const (
 type gateGone struct {
 	device, line, cve, via, would, cause, producer string
 	exploited                                      bool
-	// why: held by others_named, the sentence that names the products the rows name (othersNamedWhy), the held event's note; ""
-	// otherwise
+	// why: held by others_named, the sentence that names the products the rows name (othersNamedWhy), by hardware_unproved what the
+	// vendor lists and the model (hardwareWhy): the held event's note; "" otherwise
 	why string
+	// hardware: held by hardware_unproved, the finding's hardware note (Evidence.Hardware); nil otherwise
+	hardware *HardwareNote
 }
 
 // closes says the finding closes: an exit, or the gate's proof that the pair is not affected. Anything else holds it.
@@ -404,8 +408,12 @@ func gateGoneOf(a Asset, lines map[string]line, vulns map[string]Vuln, winList [
 		g.would = gateWouldNotAffected
 	default:
 		g.would, g.cause = gateWouldHeld, string(cmp.Or(d.Cause, CauseNoProof))
-		if d.Cause == CauseOthersNamed {
+		switch d.Cause {
+		case CauseOthersNamed:
 			g.why = othersNamedWhy(v, gs[0].named, clean(l.sw.Display))
+		case CauseHardwareUnproved:
+			g.hardware = hardwareNoteOf(a, l.sw, rowInfo(l.sw, a), v)
+			g.why = hardwareWhy(g.hardware, v, clean(l.sw.Display))
 		}
 	}
 	return g
@@ -417,7 +425,7 @@ func gateGoneOf(a Asset, lines map[string]line, vulns map[string]Vuln, winList [
 // ("" when none): a data_corrected close no person made is then theirs, like their "Not this product", not Vedette's.
 func goneTrigger(g gateGone, how goneHow, saidBy, note string, now time.Time) Trigger {
 	if !g.closes() {
-		return Trigger{Kind: TrHeld, At: now, Cause: GateCause(cmp.Or(g.cause, string(CauseNoProof))), Note: clipBytes(oneLine(g.why, 500), 500)}
+		return Trigger{Kind: TrHeld, At: now, Cause: GateCause(cmp.Or(g.cause, string(CauseNoProof))), Note: clipBytes(oneLine(g.why, 500), 500), Hardware: g.hardware}
 	}
 	if how.via == ViaSharedWithdrawn {
 		note = sharedWithdrawnNote

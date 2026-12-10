@@ -94,6 +94,10 @@ type statements struct {
 	dropped bool
 	// unreadLines are the release lines the unread rows name (SchemedRange.UnreadLine), nil for a row whose line is not known.
 	unreadLines []*versionscheme.Version
+	// setAside is the hardware of the rows the reader could not keep that were set aside for the device's SNMP model (setAsideModel):
+	// the verdict's note says so, since it rests on that model too.
+	setAside      []string
+	setAsideModel string
 }
 
 // vendorRows is schemedSpans with the vendor's statements of the same product (statements).
@@ -128,6 +132,12 @@ func vendorRowsOf(a Asset, s Software, in swInfo, v Vuln) (*versionscheme.Scheme
 				deviceFirmware(p) && otherHardware(hw, r.Platforms) && otherFamily(hw, r.Platforms) {
 				// a row the reader could not keep, of hardware of other letters than the device's model (by its own SNMP answer): not
 				// about it. otherHardware too: a model word of other letters may be a part the device carries ("MPC10E")
+				for _, h := range r.Platforms {
+					if !slices.Contains(st.setAside, h) {
+						st.setAside = append(st.setAside, h)
+					}
+				}
+				st.setAsideModel = hw
 				continue
 			}
 			st.unread, st.unreadLines = true, append(st.unreadLines, r.UnreadLine)
@@ -556,6 +566,22 @@ func schemeNames(a Asset, s Software, in swInfo, v Vuln) bool {
 // schemeDecision is judge's reading of the vendor's rows: the tri-state, the range to name in the evidence (its end is the vendor's
 // fixed release of the device's train), and the note of a proof.
 func schemeDecision(a Asset, v Vuln, r schemeRead) (Tri, VersionRange, string) {
+	t, within, note := schemeDecided(a, v, r)
+	if t == No && len(r.st.setAside) > 0 { // the verdict rests on the device's model too: the history says so
+		who := cmpNonEmpty(clean(r.vendor), "The vendor")
+		said := fmt.Sprintf(" A row of %s's record that Vedette could not read, for %s only, was set aside: %s states its model %s in answer to Vedette's SNMP read.",
+			who, clean(orList(r.st.setAside)), clean(a.Name), clean(r.st.setAsideModel))
+		if i := strings.Index(note, " Vedette closed this by itself"); i >= 0 { // before the tail the closing note leaves out (proofReason)
+			note = note[:i] + said + note[i:]
+		} else {
+			note += said
+		}
+	}
+	return t, within, note
+}
+
+// schemeDecided is schemeDecision but for the rows set aside for the device's model.
+func schemeDecided(a Asset, v Vuln, r schemeRead) (Tri, VersionRange, string) {
 	release := releaseName(r.installed)
 	who := clean(r.vendor)
 	if who == "" {

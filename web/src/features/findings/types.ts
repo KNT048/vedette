@@ -54,6 +54,8 @@ export type Reopened = z.infer<typeof C.Reopened>
 export type Held = z.infer<typeof C.Held>
 export type HeldCause = z.infer<typeof C.HeldCause>
 export type Fix = z.infer<typeof C.Fix>
+/** The vendor's own CVE record lists the CVE only on other hardware than the model the device states (and why Vedette keeps it open). */
+export type OtherHardware = z.infer<typeof C.OtherHardware>
 export type CveRow = z.infer<typeof C.CveRow>
 export type SeverityCounts = z.infer<typeof C.SeverityCounts>
 export type StatusCounts = z.infer<typeof C.StatusCounts>

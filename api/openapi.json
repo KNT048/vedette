@@ -48886,9 +48886,10 @@
                                 "no_proof",
                                 "identity_rule",
                                 "others_named",
-                                "community_only"
+                                "community_only",
+                                "hardware_unproved"
                               ],
-                              "description": "Why the closing gate does not prove a finding gone: other_installation = the only statement is about another installation of the product; conflict_may_cover = a statement still says this version may be affected; lost_row, row_unread = a statement about the product could not be read; distro_triage = the distribution is still assessing the CVE for the package; record_conflict = two records disagree; product_unproved = the statement names a product the software is not identified as; origin_other_build = the statement is about another build (the vendor's or a distribution's); pre_release_channel = the software is a pre-release channel's build (beta, dev, canary), which no stated version places in a fixed release; line_not_stated = no statement names this release line; scheme_mismatch = the statement numbers versions differently; platform_unknown = the statement is limited to platforms the device does not state; version_unreadable = the installed version cannot be compared; kind_not_allowed, exploited_kind = the source cannot state this kind of proof (for an exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a naming rule says the CVE is about another product; others_named = the affected list of a vendor-wide exploited-list entry names only other products of the vendor, which does not prove this one unaffected (the held event names them); community_only = only research other Vedette boxes shared says this version is not affected, which never closes a finding: a person decides"
+                              "description": "Why the closing gate does not prove a finding gone: other_installation = the only statement is about another installation of the product; conflict_may_cover = a statement still says this version may be affected; lost_row, row_unread = a statement about the product could not be read; distro_triage = the distribution is still assessing the CVE for the package; record_conflict = two records disagree; product_unproved = the statement names a product the software is not identified as; origin_other_build = the statement is about another build (the vendor's or a distribution's); pre_release_channel = the software is a pre-release channel's build (beta, dev, canary), which no stated version places in a fixed release; line_not_stated = no statement names this release line; scheme_mismatch = the statement numbers versions differently; platform_unknown = the statement is limited to platforms the device does not state; hardware_unproved = the vendor lists it only on other hardware than the model the device states, which is not proof (the finding's other_hardware says what and why); version_unreadable = the installed version cannot be compared; kind_not_allowed, exploited_kind = the source cannot state this kind of proof (for an exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a naming rule says the CVE is about another product; others_named = the affected list of a vendor-wide exploited-list entry names only other products of the vendor, which does not prove this one unaffected (the held event names them); community_only = only research other Vedette boxes shared says this version is not affected, which never closes a finding: a person decides"
                             },
                             "at": {
                               "type": "string",
@@ -49793,6 +49794,58 @@
                         }
                       ],
                       "description": "A finding opened through a product chosen for its software: labelled \"Identified by AI as <title>\" or \"Identified from package metadata as <title>\", with \"Not this product\". null for any other finding"
+                    },
+                    "other_hardware": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "vendor": {
+                              "type": "string",
+                              "maxLength": 200,
+                              "description": "Who lists the CVE: the product's vendor (\"Juniper\"); \"\" when the catalogue names none"
+                            },
+                            "listed": {
+                              "minItems": 1,
+                              "maxItems": 32,
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "maxLength": 200
+                              },
+                              "description": "The hardware the vendor's own CVE record lists the CVE on (\"SRX Series\", \"MX Series\"), as the record names it"
+                            },
+                            "model": {
+                              "type": "string",
+                              "maxLength": 200,
+                              "description": "The model the device states (\"EX4200-48T\")"
+                            },
+                            "kept": {
+                              "type": "string",
+                              "enum": [
+                                "exploited",
+                                "shared_hardware",
+                                "unverified",
+                                "same_series",
+                                "nvd_lists"
+                              ],
+                              "description": "Why Vedette keeps the finding open, the first that holds: exploited = attackers exploit the CVE, so a stated model never closes it (a person decides, one CVE at a time); shared_hardware = the model's line and a line listed share hardware (an EX4600 is QFX5100 hardware, an EX9200 carries MX line cards), so the name does not rule it out; unverified = the model was not read in a recent SNMP answer to Vedette that states the OS version (a network announcement such as LLDP can come from any device); same_series = some hardware listed has the model's letters (\"EX4100 Series\" for an EX4200-48T), which Vedette does not tell apart by name; nvd_lists = NVD lists the version without naming hardware, or naming hardware this model may be"
+                            }
+                          },
+                          "required": [
+                            "vendor",
+                            "listed",
+                            "model",
+                            "kept"
+                          ],
+                          "additionalProperties": false,
+                          "description": "The vendor's own CVE record lists the CVE for the device's operating system (Junos OS) only on other hardware than the model the device states. Vedette keeps the finding open (kept) and offers a person \"Not relevant\" with this evidence: a person's handling, never a proof"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "An open finding whose CVE the vendor's own record lists only on other hardware than the model the device states: the page says so and why Vedette keeps it open, and offers \"Not relevant\" with that evidence as its note. null otherwise and once handled"
                     }
                   },
                   "required": [
@@ -49813,7 +49866,8 @@
                     "last_seen",
                     "events",
                     "ai_check",
-                    "identity"
+                    "identity",
+                    "other_hardware"
                   ],
                   "additionalProperties": false,
                   "description": "A finding as every place shows it: lists, the finding page, the device page, Home, reports, notices and the AI read the same fields"
@@ -50484,9 +50538,10 @@
                                 "no_proof",
                                 "identity_rule",
                                 "others_named",
-                                "community_only"
+                                "community_only",
+                                "hardware_unproved"
                               ],
-                              "description": "Why the closing gate does not prove a finding gone: other_installation = the only statement is about another installation of the product; conflict_may_cover = a statement still says this version may be affected; lost_row, row_unread = a statement about the product could not be read; distro_triage = the distribution is still assessing the CVE for the package; record_conflict = two records disagree; product_unproved = the statement names a product the software is not identified as; origin_other_build = the statement is about another build (the vendor's or a distribution's); pre_release_channel = the software is a pre-release channel's build (beta, dev, canary), which no stated version places in a fixed release; line_not_stated = no statement names this release line; scheme_mismatch = the statement numbers versions differently; platform_unknown = the statement is limited to platforms the device does not state; version_unreadable = the installed version cannot be compared; kind_not_allowed, exploited_kind = the source cannot state this kind of proof (for an exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a naming rule says the CVE is about another product; others_named = the affected list of a vendor-wide exploited-list entry names only other products of the vendor, which does not prove this one unaffected (the held event names them); community_only = only research other Vedette boxes shared says this version is not affected, which never closes a finding: a person decides"
+                              "description": "Why the closing gate does not prove a finding gone: other_installation = the only statement is about another installation of the product; conflict_may_cover = a statement still says this version may be affected; lost_row, row_unread = a statement about the product could not be read; distro_triage = the distribution is still assessing the CVE for the package; record_conflict = two records disagree; product_unproved = the statement names a product the software is not identified as; origin_other_build = the statement is about another build (the vendor's or a distribution's); pre_release_channel = the software is a pre-release channel's build (beta, dev, canary), which no stated version places in a fixed release; line_not_stated = no statement names this release line; scheme_mismatch = the statement numbers versions differently; platform_unknown = the statement is limited to platforms the device does not state; hardware_unproved = the vendor lists it only on other hardware than the model the device states, which is not proof (the finding's other_hardware says what and why); version_unreadable = the installed version cannot be compared; kind_not_allowed, exploited_kind = the source cannot state this kind of proof (for an exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a naming rule says the CVE is about another product; others_named = the affected list of a vendor-wide exploited-list entry names only other products of the vendor, which does not prove this one unaffected (the held event names them); community_only = only research other Vedette boxes shared says this version is not affected, which never closes a finding: a person decides"
                             },
                             "at": {
                               "type": "string",
@@ -51391,6 +51446,58 @@
                         }
                       ],
                       "description": "A finding opened through a product chosen for its software: labelled \"Identified by AI as <title>\" or \"Identified from package metadata as <title>\", with \"Not this product\". null for any other finding"
+                    },
+                    "other_hardware": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "vendor": {
+                              "type": "string",
+                              "maxLength": 200,
+                              "description": "Who lists the CVE: the product's vendor (\"Juniper\"); \"\" when the catalogue names none"
+                            },
+                            "listed": {
+                              "minItems": 1,
+                              "maxItems": 32,
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "maxLength": 200
+                              },
+                              "description": "The hardware the vendor's own CVE record lists the CVE on (\"SRX Series\", \"MX Series\"), as the record names it"
+                            },
+                            "model": {
+                              "type": "string",
+                              "maxLength": 200,
+                              "description": "The model the device states (\"EX4200-48T\")"
+                            },
+                            "kept": {
+                              "type": "string",
+                              "enum": [
+                                "exploited",
+                                "shared_hardware",
+                                "unverified",
+                                "same_series",
+                                "nvd_lists"
+                              ],
+                              "description": "Why Vedette keeps the finding open, the first that holds: exploited = attackers exploit the CVE, so a stated model never closes it (a person decides, one CVE at a time); shared_hardware = the model's line and a line listed share hardware (an EX4600 is QFX5100 hardware, an EX9200 carries MX line cards), so the name does not rule it out; unverified = the model was not read in a recent SNMP answer to Vedette that states the OS version (a network announcement such as LLDP can come from any device); same_series = some hardware listed has the model's letters (\"EX4100 Series\" for an EX4200-48T), which Vedette does not tell apart by name; nvd_lists = NVD lists the version without naming hardware, or naming hardware this model may be"
+                            }
+                          },
+                          "required": [
+                            "vendor",
+                            "listed",
+                            "model",
+                            "kept"
+                          ],
+                          "additionalProperties": false,
+                          "description": "The vendor's own CVE record lists the CVE for the device's operating system (Junos OS) only on other hardware than the model the device states. Vedette keeps the finding open (kept) and offers a person \"Not relevant\" with this evidence: a person's handling, never a proof"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "An open finding whose CVE the vendor's own record lists only on other hardware than the model the device states: the page says so and why Vedette keeps it open, and offers \"Not relevant\" with that evidence as its note. null otherwise and once handled"
                     }
                   },
                   "required": [
@@ -51411,7 +51518,8 @@
                     "last_seen",
                     "events",
                     "ai_check",
-                    "identity"
+                    "identity",
+                    "other_hardware"
                   ],
                   "additionalProperties": false,
                   "description": "A finding as every place shows it: lists, the finding page, the device page, Home, reports, notices and the AI read the same fields"
@@ -52103,9 +52211,10 @@
                                 "no_proof",
                                 "identity_rule",
                                 "others_named",
-                                "community_only"
+                                "community_only",
+                                "hardware_unproved"
                               ],
-                              "description": "Why the closing gate does not prove a finding gone: other_installation = the only statement is about another installation of the product; conflict_may_cover = a statement still says this version may be affected; lost_row, row_unread = a statement about the product could not be read; distro_triage = the distribution is still assessing the CVE for the package; record_conflict = two records disagree; product_unproved = the statement names a product the software is not identified as; origin_other_build = the statement is about another build (the vendor's or a distribution's); pre_release_channel = the software is a pre-release channel's build (beta, dev, canary), which no stated version places in a fixed release; line_not_stated = no statement names this release line; scheme_mismatch = the statement numbers versions differently; platform_unknown = the statement is limited to platforms the device does not state; version_unreadable = the installed version cannot be compared; kind_not_allowed, exploited_kind = the source cannot state this kind of proof (for an exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a naming rule says the CVE is about another product; others_named = the affected list of a vendor-wide exploited-list entry names only other products of the vendor, which does not prove this one unaffected (the held event names them); community_only = only research other Vedette boxes shared says this version is not affected, which never closes a finding: a person decides"
+                              "description": "Why the closing gate does not prove a finding gone: other_installation = the only statement is about another installation of the product; conflict_may_cover = a statement still says this version may be affected; lost_row, row_unread = a statement about the product could not be read; distro_triage = the distribution is still assessing the CVE for the package; record_conflict = two records disagree; product_unproved = the statement names a product the software is not identified as; origin_other_build = the statement is about another build (the vendor's or a distribution's); pre_release_channel = the software is a pre-release channel's build (beta, dev, canary), which no stated version places in a fixed release; line_not_stated = no statement names this release line; scheme_mismatch = the statement numbers versions differently; platform_unknown = the statement is limited to platforms the device does not state; hardware_unproved = the vendor lists it only on other hardware than the model the device states, which is not proof (the finding's other_hardware says what and why); version_unreadable = the installed version cannot be compared; kind_not_allowed, exploited_kind = the source cannot state this kind of proof (for an exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a naming rule says the CVE is about another product; others_named = the affected list of a vendor-wide exploited-list entry names only other products of the vendor, which does not prove this one unaffected (the held event names them); community_only = only research other Vedette boxes shared says this version is not affected, which never closes a finding: a person decides"
                             },
                             "at": {
                               "type": "string",
@@ -53010,6 +53119,58 @@
                         }
                       ],
                       "description": "A finding opened through a product chosen for its software: labelled \"Identified by AI as <title>\" or \"Identified from package metadata as <title>\", with \"Not this product\". null for any other finding"
+                    },
+                    "other_hardware": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "vendor": {
+                              "type": "string",
+                              "maxLength": 200,
+                              "description": "Who lists the CVE: the product's vendor (\"Juniper\"); \"\" when the catalogue names none"
+                            },
+                            "listed": {
+                              "minItems": 1,
+                              "maxItems": 32,
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "maxLength": 200
+                              },
+                              "description": "The hardware the vendor's own CVE record lists the CVE on (\"SRX Series\", \"MX Series\"), as the record names it"
+                            },
+                            "model": {
+                              "type": "string",
+                              "maxLength": 200,
+                              "description": "The model the device states (\"EX4200-48T\")"
+                            },
+                            "kept": {
+                              "type": "string",
+                              "enum": [
+                                "exploited",
+                                "shared_hardware",
+                                "unverified",
+                                "same_series",
+                                "nvd_lists"
+                              ],
+                              "description": "Why Vedette keeps the finding open, the first that holds: exploited = attackers exploit the CVE, so a stated model never closes it (a person decides, one CVE at a time); shared_hardware = the model's line and a line listed share hardware (an EX4600 is QFX5100 hardware, an EX9200 carries MX line cards), so the name does not rule it out; unverified = the model was not read in a recent SNMP answer to Vedette that states the OS version (a network announcement such as LLDP can come from any device); same_series = some hardware listed has the model's letters (\"EX4100 Series\" for an EX4200-48T), which Vedette does not tell apart by name; nvd_lists = NVD lists the version without naming hardware, or naming hardware this model may be"
+                            }
+                          },
+                          "required": [
+                            "vendor",
+                            "listed",
+                            "model",
+                            "kept"
+                          ],
+                          "additionalProperties": false,
+                          "description": "The vendor's own CVE record lists the CVE for the device's operating system (Junos OS) only on other hardware than the model the device states. Vedette keeps the finding open (kept) and offers a person \"Not relevant\" with this evidence: a person's handling, never a proof"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "An open finding whose CVE the vendor's own record lists only on other hardware than the model the device states: the page says so and why Vedette keeps it open, and offers \"Not relevant\" with that evidence as its note. null otherwise and once handled"
                     }
                   },
                   "required": [
@@ -53030,7 +53191,8 @@
                     "last_seen",
                     "events",
                     "ai_check",
-                    "identity"
+                    "identity",
+                    "other_hardware"
                   ],
                   "additionalProperties": false,
                   "description": "A finding as every place shows it: lists, the finding page, the device page, Home, reports, notices and the AI read the same fields"
@@ -53702,9 +53864,10 @@
                                 "no_proof",
                                 "identity_rule",
                                 "others_named",
-                                "community_only"
+                                "community_only",
+                                "hardware_unproved"
                               ],
-                              "description": "Why the closing gate does not prove a finding gone: other_installation = the only statement is about another installation of the product; conflict_may_cover = a statement still says this version may be affected; lost_row, row_unread = a statement about the product could not be read; distro_triage = the distribution is still assessing the CVE for the package; record_conflict = two records disagree; product_unproved = the statement names a product the software is not identified as; origin_other_build = the statement is about another build (the vendor's or a distribution's); pre_release_channel = the software is a pre-release channel's build (beta, dev, canary), which no stated version places in a fixed release; line_not_stated = no statement names this release line; scheme_mismatch = the statement numbers versions differently; platform_unknown = the statement is limited to platforms the device does not state; version_unreadable = the installed version cannot be compared; kind_not_allowed, exploited_kind = the source cannot state this kind of proof (for an exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a naming rule says the CVE is about another product; others_named = the affected list of a vendor-wide exploited-list entry names only other products of the vendor, which does not prove this one unaffected (the held event names them); community_only = only research other Vedette boxes shared says this version is not affected, which never closes a finding: a person decides"
+                              "description": "Why the closing gate does not prove a finding gone: other_installation = the only statement is about another installation of the product; conflict_may_cover = a statement still says this version may be affected; lost_row, row_unread = a statement about the product could not be read; distro_triage = the distribution is still assessing the CVE for the package; record_conflict = two records disagree; product_unproved = the statement names a product the software is not identified as; origin_other_build = the statement is about another build (the vendor's or a distribution's); pre_release_channel = the software is a pre-release channel's build (beta, dev, canary), which no stated version places in a fixed release; line_not_stated = no statement names this release line; scheme_mismatch = the statement numbers versions differently; platform_unknown = the statement is limited to platforms the device does not state; hardware_unproved = the vendor lists it only on other hardware than the model the device states, which is not proof (the finding's other_hardware says what and why); version_unreadable = the installed version cannot be compared; kind_not_allowed, exploited_kind = the source cannot state this kind of proof (for an exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a naming rule says the CVE is about another product; others_named = the affected list of a vendor-wide exploited-list entry names only other products of the vendor, which does not prove this one unaffected (the held event names them); community_only = only research other Vedette boxes shared says this version is not affected, which never closes a finding: a person decides"
                             },
                             "at": {
                               "type": "string",
@@ -54609,6 +54772,58 @@
                         }
                       ],
                       "description": "A finding opened through a product chosen for its software: labelled \"Identified by AI as <title>\" or \"Identified from package metadata as <title>\", with \"Not this product\". null for any other finding"
+                    },
+                    "other_hardware": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "vendor": {
+                              "type": "string",
+                              "maxLength": 200,
+                              "description": "Who lists the CVE: the product's vendor (\"Juniper\"); \"\" when the catalogue names none"
+                            },
+                            "listed": {
+                              "minItems": 1,
+                              "maxItems": 32,
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "maxLength": 200
+                              },
+                              "description": "The hardware the vendor's own CVE record lists the CVE on (\"SRX Series\", \"MX Series\"), as the record names it"
+                            },
+                            "model": {
+                              "type": "string",
+                              "maxLength": 200,
+                              "description": "The model the device states (\"EX4200-48T\")"
+                            },
+                            "kept": {
+                              "type": "string",
+                              "enum": [
+                                "exploited",
+                                "shared_hardware",
+                                "unverified",
+                                "same_series",
+                                "nvd_lists"
+                              ],
+                              "description": "Why Vedette keeps the finding open, the first that holds: exploited = attackers exploit the CVE, so a stated model never closes it (a person decides, one CVE at a time); shared_hardware = the model's line and a line listed share hardware (an EX4600 is QFX5100 hardware, an EX9200 carries MX line cards), so the name does not rule it out; unverified = the model was not read in a recent SNMP answer to Vedette that states the OS version (a network announcement such as LLDP can come from any device); same_series = some hardware listed has the model's letters (\"EX4100 Series\" for an EX4200-48T), which Vedette does not tell apart by name; nvd_lists = NVD lists the version without naming hardware, or naming hardware this model may be"
+                            }
+                          },
+                          "required": [
+                            "vendor",
+                            "listed",
+                            "model",
+                            "kept"
+                          ],
+                          "additionalProperties": false,
+                          "description": "The vendor's own CVE record lists the CVE for the device's operating system (Junos OS) only on other hardware than the model the device states. Vedette keeps the finding open (kept) and offers a person \"Not relevant\" with this evidence: a person's handling, never a proof"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "An open finding whose CVE the vendor's own record lists only on other hardware than the model the device states: the page says so and why Vedette keeps it open, and offers \"Not relevant\" with that evidence as its note. null otherwise and once handled"
                     }
                   },
                   "required": [
@@ -54629,7 +54844,8 @@
                     "last_seen",
                     "events",
                     "ai_check",
-                    "identity"
+                    "identity",
+                    "other_hardware"
                   ],
                   "additionalProperties": false,
                   "description": "A finding as every place shows it: lists, the finding page, the device page, Home, reports, notices and the AI read the same fields"
@@ -56704,9 +56920,10 @@
                                                   "no_proof",
                                                   "identity_rule",
                                                   "others_named",
-                                                  "community_only"
+                                                  "community_only",
+                                                  "hardware_unproved"
                                                 ],
-                                                "description": "Why the closing gate does not prove a finding gone: other_installation = the only statement is about another installation of the product; conflict_may_cover = a statement still says this version may be affected; lost_row, row_unread = a statement about the product could not be read; distro_triage = the distribution is still assessing the CVE for the package; record_conflict = two records disagree; product_unproved = the statement names a product the software is not identified as; origin_other_build = the statement is about another build (the vendor's or a distribution's); pre_release_channel = the software is a pre-release channel's build (beta, dev, canary), which no stated version places in a fixed release; line_not_stated = no statement names this release line; scheme_mismatch = the statement numbers versions differently; platform_unknown = the statement is limited to platforms the device does not state; version_unreadable = the installed version cannot be compared; kind_not_allowed, exploited_kind = the source cannot state this kind of proof (for an exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a naming rule says the CVE is about another product; others_named = the affected list of a vendor-wide exploited-list entry names only other products of the vendor, which does not prove this one unaffected (the held event names them); community_only = only research other Vedette boxes shared says this version is not affected, which never closes a finding: a person decides"
+                                                "description": "Why the closing gate does not prove a finding gone: other_installation = the only statement is about another installation of the product; conflict_may_cover = a statement still says this version may be affected; lost_row, row_unread = a statement about the product could not be read; distro_triage = the distribution is still assessing the CVE for the package; record_conflict = two records disagree; product_unproved = the statement names a product the software is not identified as; origin_other_build = the statement is about another build (the vendor's or a distribution's); pre_release_channel = the software is a pre-release channel's build (beta, dev, canary), which no stated version places in a fixed release; line_not_stated = no statement names this release line; scheme_mismatch = the statement numbers versions differently; platform_unknown = the statement is limited to platforms the device does not state; hardware_unproved = the vendor lists it only on other hardware than the model the device states, which is not proof (the finding's other_hardware says what and why); version_unreadable = the installed version cannot be compared; kind_not_allowed, exploited_kind = the source cannot state this kind of proof (for an exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a naming rule says the CVE is about another product; others_named = the affected list of a vendor-wide exploited-list entry names only other products of the vendor, which does not prove this one unaffected (the held event names them); community_only = only research other Vedette boxes shared says this version is not affected, which never closes a finding: a person decides"
                                               },
                                               "at": {
                                                 "type": "string",
@@ -56735,6 +56952,58 @@
                                       "community": {
                                         "type": "boolean",
                                         "description": "The reading behind this finding was shared by other Vedette boxes (research mode community), not made by this box's own AI; ai is true too. The list marks it \"From the community\" instead of \"Found by your AI\", with the source and \"Not right?\""
+                                      },
+                                      "other_hardware": {
+                                        "anyOf": [
+                                          {
+                                            "type": "object",
+                                            "properties": {
+                                              "vendor": {
+                                                "type": "string",
+                                                "maxLength": 200,
+                                                "description": "Who lists the CVE: the product's vendor (\"Juniper\"); \"\" when the catalogue names none"
+                                              },
+                                              "listed": {
+                                                "minItems": 1,
+                                                "maxItems": 32,
+                                                "type": "array",
+                                                "items": {
+                                                  "type": "string",
+                                                  "maxLength": 200
+                                                },
+                                                "description": "The hardware the vendor's own CVE record lists the CVE on (\"SRX Series\", \"MX Series\"), as the record names it"
+                                              },
+                                              "model": {
+                                                "type": "string",
+                                                "maxLength": 200,
+                                                "description": "The model the device states (\"EX4200-48T\")"
+                                              },
+                                              "kept": {
+                                                "type": "string",
+                                                "enum": [
+                                                  "exploited",
+                                                  "shared_hardware",
+                                                  "unverified",
+                                                  "same_series",
+                                                  "nvd_lists"
+                                                ],
+                                                "description": "Why Vedette keeps the finding open, the first that holds: exploited = attackers exploit the CVE, so a stated model never closes it (a person decides, one CVE at a time); shared_hardware = the model's line and a line listed share hardware (an EX4600 is QFX5100 hardware, an EX9200 carries MX line cards), so the name does not rule it out; unverified = the model was not read in a recent SNMP answer to Vedette that states the OS version (a network announcement such as LLDP can come from any device); same_series = some hardware listed has the model's letters (\"EX4100 Series\" for an EX4200-48T), which Vedette does not tell apart by name; nvd_lists = NVD lists the version without naming hardware, or naming hardware this model may be"
+                                              }
+                                            },
+                                            "required": [
+                                              "vendor",
+                                              "listed",
+                                              "model",
+                                              "kept"
+                                            ],
+                                            "additionalProperties": false,
+                                            "description": "The vendor's own CVE record lists the CVE for the device's operating system (Junos OS) only on other hardware than the model the device states. Vedette keeps the finding open (kept) and offers a person \"Not relevant\" with this evidence: a person's handling, never a proof"
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ],
+                                        "description": "The same as the finding's View: the vendor lists the CVE only on other hardware than the device's model. The device's list offers \"Not relevant\" for all such findings at once, but for an exploited CVE (kept exploited), one at a time. null otherwise and once handled"
                                       }
                                     },
                                     "required": [
@@ -56748,7 +57017,8 @@
                                       "verification",
                                       "held",
                                       "ai",
-                                      "community"
+                                      "community",
+                                      "other_hardware"
                                     ],
                                     "additionalProperties": false,
                                     "description": "One CVE of a list, a link to its finding, with the status lines its finding's page shows"
@@ -58985,9 +59255,10 @@
                               "no_proof",
                               "identity_rule",
                               "others_named",
-                              "community_only"
+                              "community_only",
+                              "hardware_unproved"
                             ],
-                            "description": "Why the closing gate does not prove a finding gone: other_installation = the only statement is about another installation of the product; conflict_may_cover = a statement still says this version may be affected; lost_row, row_unread = a statement about the product could not be read; distro_triage = the distribution is still assessing the CVE for the package; record_conflict = two records disagree; product_unproved = the statement names a product the software is not identified as; origin_other_build = the statement is about another build (the vendor's or a distribution's); pre_release_channel = the software is a pre-release channel's build (beta, dev, canary), which no stated version places in a fixed release; line_not_stated = no statement names this release line; scheme_mismatch = the statement numbers versions differently; platform_unknown = the statement is limited to platforms the device does not state; version_unreadable = the installed version cannot be compared; kind_not_allowed, exploited_kind = the source cannot state this kind of proof (for an exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a naming rule says the CVE is about another product; others_named = the affected list of a vendor-wide exploited-list entry names only other products of the vendor, which does not prove this one unaffected (the held event names them); community_only = only research other Vedette boxes shared says this version is not affected, which never closes a finding: a person decides"
+                            "description": "Why the closing gate does not prove a finding gone: other_installation = the only statement is about another installation of the product; conflict_may_cover = a statement still says this version may be affected; lost_row, row_unread = a statement about the product could not be read; distro_triage = the distribution is still assessing the CVE for the package; record_conflict = two records disagree; product_unproved = the statement names a product the software is not identified as; origin_other_build = the statement is about another build (the vendor's or a distribution's); pre_release_channel = the software is a pre-release channel's build (beta, dev, canary), which no stated version places in a fixed release; line_not_stated = no statement names this release line; scheme_mismatch = the statement numbers versions differently; platform_unknown = the statement is limited to platforms the device does not state; hardware_unproved = the vendor lists it only on other hardware than the model the device states, which is not proof (the finding's other_hardware says what and why); version_unreadable = the installed version cannot be compared; kind_not_allowed, exploited_kind = the source cannot state this kind of proof (for an exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a naming rule says the CVE is about another product; others_named = the affected list of a vendor-wide exploited-list entry names only other products of the vendor, which does not prove this one unaffected (the held event names them); community_only = only research other Vedette boxes shared says this version is not affected, which never closes a finding: a person decides"
                           },
                           "count": {
                             "type": "integer",
@@ -59646,9 +59917,10 @@
                                                 "no_proof",
                                                 "identity_rule",
                                                 "others_named",
-                                                "community_only"
+                                                "community_only",
+                                                "hardware_unproved"
                                               ],
-                                              "description": "Why the closing gate does not prove a finding gone: other_installation = the only statement is about another installation of the product; conflict_may_cover = a statement still says this version may be affected; lost_row, row_unread = a statement about the product could not be read; distro_triage = the distribution is still assessing the CVE for the package; record_conflict = two records disagree; product_unproved = the statement names a product the software is not identified as; origin_other_build = the statement is about another build (the vendor's or a distribution's); pre_release_channel = the software is a pre-release channel's build (beta, dev, canary), which no stated version places in a fixed release; line_not_stated = no statement names this release line; scheme_mismatch = the statement numbers versions differently; platform_unknown = the statement is limited to platforms the device does not state; version_unreadable = the installed version cannot be compared; kind_not_allowed, exploited_kind = the source cannot state this kind of proof (for an exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a naming rule says the CVE is about another product; others_named = the affected list of a vendor-wide exploited-list entry names only other products of the vendor, which does not prove this one unaffected (the held event names them); community_only = only research other Vedette boxes shared says this version is not affected, which never closes a finding: a person decides"
+                                              "description": "Why the closing gate does not prove a finding gone: other_installation = the only statement is about another installation of the product; conflict_may_cover = a statement still says this version may be affected; lost_row, row_unread = a statement about the product could not be read; distro_triage = the distribution is still assessing the CVE for the package; record_conflict = two records disagree; product_unproved = the statement names a product the software is not identified as; origin_other_build = the statement is about another build (the vendor's or a distribution's); pre_release_channel = the software is a pre-release channel's build (beta, dev, canary), which no stated version places in a fixed release; line_not_stated = no statement names this release line; scheme_mismatch = the statement numbers versions differently; platform_unknown = the statement is limited to platforms the device does not state; hardware_unproved = the vendor lists it only on other hardware than the model the device states, which is not proof (the finding's other_hardware says what and why); version_unreadable = the installed version cannot be compared; kind_not_allowed, exploited_kind = the source cannot state this kind of proof (for an exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a naming rule says the CVE is about another product; others_named = the affected list of a vendor-wide exploited-list entry names only other products of the vendor, which does not prove this one unaffected (the held event names them); community_only = only research other Vedette boxes shared says this version is not affected, which never closes a finding: a person decides"
                                             },
                                             "at": {
                                               "type": "string",
@@ -59677,6 +59949,58 @@
                                     "community": {
                                       "type": "boolean",
                                       "description": "The reading behind this finding was shared by other Vedette boxes (research mode community), not made by this box's own AI; ai is true too. The list marks it \"From the community\" instead of \"Found by your AI\", with the source and \"Not right?\""
+                                    },
+                                    "other_hardware": {
+                                      "anyOf": [
+                                        {
+                                          "type": "object",
+                                          "properties": {
+                                            "vendor": {
+                                              "type": "string",
+                                              "maxLength": 200,
+                                              "description": "Who lists the CVE: the product's vendor (\"Juniper\"); \"\" when the catalogue names none"
+                                            },
+                                            "listed": {
+                                              "minItems": 1,
+                                              "maxItems": 32,
+                                              "type": "array",
+                                              "items": {
+                                                "type": "string",
+                                                "maxLength": 200
+                                              },
+                                              "description": "The hardware the vendor's own CVE record lists the CVE on (\"SRX Series\", \"MX Series\"), as the record names it"
+                                            },
+                                            "model": {
+                                              "type": "string",
+                                              "maxLength": 200,
+                                              "description": "The model the device states (\"EX4200-48T\")"
+                                            },
+                                            "kept": {
+                                              "type": "string",
+                                              "enum": [
+                                                "exploited",
+                                                "shared_hardware",
+                                                "unverified",
+                                                "same_series",
+                                                "nvd_lists"
+                                              ],
+                                              "description": "Why Vedette keeps the finding open, the first that holds: exploited = attackers exploit the CVE, so a stated model never closes it (a person decides, one CVE at a time); shared_hardware = the model's line and a line listed share hardware (an EX4600 is QFX5100 hardware, an EX9200 carries MX line cards), so the name does not rule it out; unverified = the model was not read in a recent SNMP answer to Vedette that states the OS version (a network announcement such as LLDP can come from any device); same_series = some hardware listed has the model's letters (\"EX4100 Series\" for an EX4200-48T), which Vedette does not tell apart by name; nvd_lists = NVD lists the version without naming hardware, or naming hardware this model may be"
+                                            }
+                                          },
+                                          "required": [
+                                            "vendor",
+                                            "listed",
+                                            "model",
+                                            "kept"
+                                          ],
+                                          "additionalProperties": false,
+                                          "description": "The vendor's own CVE record lists the CVE for the device's operating system (Junos OS) only on other hardware than the model the device states. Vedette keeps the finding open (kept) and offers a person \"Not relevant\" with this evidence: a person's handling, never a proof"
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ],
+                                      "description": "The same as the finding's View: the vendor lists the CVE only on other hardware than the device's model. The device's list offers \"Not relevant\" for all such findings at once, but for an exploited CVE (kept exploited), one at a time. null otherwise and once handled"
                                     }
                                   },
                                   "required": [
@@ -59690,7 +60014,8 @@
                                     "verification",
                                     "held",
                                     "ai",
-                                    "community"
+                                    "community",
+                                    "other_hardware"
                                   ],
                                   "additionalProperties": false,
                                   "description": "One CVE of a list, a link to its finding, with the status lines its finding's page shows"

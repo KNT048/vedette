@@ -3,7 +3,9 @@
 // urgency sections, so urgency is said once in words and each row carries only its glyph; the filter chips above it carry their
 // counts. A fix opens onto its CVEs: the first few, then "Show all", read from the server page by page as the person asks (a fix with
 // hundreds of CVEs costs one request until then). A CVE row opens the finding's drawer. Under each fix: its advisory, what the AI found
-// and "Close these". The server groups, orders and pages (GET /findings/fixes, GET /findings/devices). The exploited vulnerabilities
+// and "Close these"; a CVE the vendor lists only on other hardware than the device's model is tagged, and its device's such findings
+// that are not exploited are offered "Not relevant" at once (OtherHardware.tsx). The server groups, orders and pages (GET
+// /findings/fixes, GET /findings/devices). The exploited vulnerabilities
 // External exposure found on the public addresses join the list as groups of their own in the Exploited section (External.tsx).
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router'
@@ -29,8 +31,9 @@ import { NOT_DECIDED } from './Possible'
 import { statusesOf } from './StatusFilter'
 import { PAGE_DEFAULT } from './contract'
 import { AiFoundCount } from './FoundByAi'
-import { HandleDialog, type HandleRow } from './HandleDialog'
+import { HandleDialog } from './HandleDialog'
 import { NotAdded } from './NotAdded'
+import { OtherHardwareDevice, OtherHardwareLine, OtherHardwareTag, type Handling } from './OtherHardware'
 import { byIssueFix, byTarget, ExternalOff, IssueFixRow, TargetGroupRow, useExternal } from './External'
 import { asAsset, FixLink, shortLine, useFixTitle } from './parts'
 import { when } from './sections'
@@ -39,7 +42,6 @@ import type { CveRow as Row, DeviceCard, DeviceRef, FixBlock, FixCard, SeverityC
 export type Grouping = 'fix' | 'device'
 /** One CVE on one device under one fix: what a CVE row shows. */
 type Item = { row: Row; device: DeviceRef; block: FixBlock }
-type Handling = { device: DeviceRef; rows: HandleRow[]; fix: string; software: string | null; complete: boolean }
 
 const TOP = 6 // CVE rows a fix shows before "Show all"
 /** The height of 1 to 6 CVE rows (36 px each) and the actions line (40 px) under them. */
@@ -123,6 +125,8 @@ export function OpenList({ state: asked, set, activeId, onOpen, deviceName, pend
       <BackgroundLoadNote />
       {/* External exposure off: the public addresses are not checked (not on one device's list) */}
       {device ? null : <ExternalOff />}
+      {/* the device's own page: its CVEs the vendor lists only on other hardware, from every open finding whatever the filter shows */}
+      {onPage && own ? <OtherHardwareDevice device={own.device} rows={own.blocks.flatMap((b) => b.findings)} onHandle={setHandling} /> : null}
       <ListToolbar label={t('open.filters')} searchEnd search={{ value: q, onChange: (v) => set({ q: v }), label: t('open.search'), placeholder: t('open.searchPlaceholder') }}>
         <FilterChips label={t('open.filter')} value={pending ? '' : status || 'all'} onChange={(v) => set({ status: v })} options={chips} />
         {device && !onPage ? (
@@ -256,6 +260,7 @@ function FixCardBody({ card, title, state, activeId, onOpen, onHandle, pairs, co
         more={rows.hasNextPage ? () => void rows.fetchNextPage() : undefined} />
       <ListActions>
         <HandleFix title={title} blocks={blocks} state={state} onHandle={onHandle} />
+        <OtherHardwareLine groups={blocks.map(({ device, block }) => ({ device, rows: block.findings }))} onHandle={onHandle} />
         <FixLink fix={card.fix} cve={card.cause} />
         <AiFoundCount count={card.ai_found} community={card.community_found} />
         {card.findings > 1 ? <span>{t('byDevice.cause', { cve: card.cause })}</span> : null}
@@ -303,7 +308,9 @@ function CveRows({ items, total, withDevice, activeId, onOpen, more }: { items: 
     <>
       {items.slice(0, shown).map((i) => (
         <CveRow key={i.row.id} cve={i.row.cve} note={note(i.row)} status={isOpenStatus(i.row.status) ? i.row.status : 'update_recommended'} severity={i.row.severity}
-          device={place(i).label} deviceTitle={place(i).full} active={i.row.id === activeId} onOpen={() => onOpen(i.row.id)} />
+          device={place(i).label} deviceTitle={place(i).full} active={i.row.id === activeId} onOpen={() => onOpen(i.row.id)}>
+          {i.row.other_hardware ? <OtherHardwareTag hw={i.row.other_hardware} cve={i.row.cve} /> : null}
+        </CveRow>
       ))}
       {total > TOP ? (
         <ShowMore shown={Math.min(shown, total)} total={total} expanded={shown > TOP} step={STEP}
@@ -393,6 +400,7 @@ function DeviceGroup({ card, state, isOpen, toggle, activeId, onOpen, onHandle, 
   const first = blocks[0]
   const note = t('open.deviceNote', { count: blocks.length, fix: first ? title(first.fix, null) : '' })
   const notAdded = !d.added && !d.ignored
+  const findings = blocks.flatMap((b) => b.findings)
   const key = `device:${d.id}`
   const rows = blocks.map((b) => {
     const k = `${d.id}/${b.fix.key}/${b.software?.id ?? ''}`
@@ -406,6 +414,7 @@ function DeviceGroup({ card, state, isOpen, toggle, activeId, onOpen, onHandle, 
       tags={notAdded ? <Tag>{t('notAdded.chip')}</Tag> : null}
       open={isOpen(key)} onToggle={() => toggle(key)} toggleLabel={t('byDevice.toggle', { device: d.name })}>
       {notAdded ? <ListActions className="border-t-0"><NotAdded asset={asAsset(d)} findings={card.findings} /></ListActions> : null}
+      {findings.some((r) => r.other_hardware) ? <ListActions className="border-t-0"><OtherHardwareLine groups={[{ device: d, rows: findings }]} onHandle={onHandle} /></ListActions> : null}
       {rows}
     </DeviceRow>
   )

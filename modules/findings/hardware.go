@@ -1,6 +1,7 @@
 package findings
 
 import (
+	"fmt"
 	"regexp"
 	"slices"
 	"strings"
@@ -8,6 +9,7 @@ import (
 	"unicode"
 
 	"github.com/knt048/vedette/core/productid"
+	"github.com/knt048/vedette/core/versionscheme"
 )
 
 // Hardware a CVE record limits a row to. A vendor's record of a device's operating system names the hardware an affected range
@@ -335,4 +337,96 @@ func otherFamily(model string, platforms []string) bool {
 		}
 	}
 	return true
+}
+
+// Why Vedette keeps open a finding whose CVE the vendor's own record lists only on other hardware than the model the device states
+// (HardwareNote.Kept), the first that holds in this order.
+const (
+	KeptExploited  = "exploited"       // the CVE is exploited: a model never closes it, a person decides one CVE at a time
+	KeptShared     = "shared_hardware" // the model's line and a line listed share hardware (hybridModel, twinLines: EX4600 and QFX5100)
+	KeptUnverified = "unverified"      // the model is not one the device stated in a recent SNMP answer of Vedette's with the version (trustedModel)
+	KeptSameSeries = "same_series"     // some hardware listed has the model's letters ("EX4100 Series" for an EX4200-48T): not told apart by name
+	KeptNVDLists   = "nvd_lists"       // NVD lists the version without naming hardware, or naming hardware the model may be (or not read yet)
+)
+
+// HardwareNote is Evidence.Hardware: the vendor's own CVE record lists the CVE for the device's OS only on hardware the model the
+// device states is not (otherHardware), and Vedette keeps the finding open (Kept says why). The finding page and the lists offer a
+// person's "Not relevant" with that evidence; it is a person's handling, never a proof (INV-16p).
+type HardwareNote struct {
+	Vendor string   // who lists it: the product's vendor as the catalogue names it ("Juniper")
+	Listed []string // the hardware the record lists the CVE on ("SRX Series"), at most maxNoteHardware names
+	Model  string   // the model the device states ("EX4200-48T")
+	Kept   string   // KeptExploited, KeptShared, KeptUnverified, KeptSameSeries or KeptNVDLists
+}
+
+// maxNoteHardware is how many hardware names a HardwareNote keeps; maxNoteName is how many bytes of each.
+const maxNoteHardware, maxNoteName = 32, 200
+
+// hardwareNoteOf is the HardwareNote of a pair of Junos OS line s the matcher detects, or the closing gate holds (hardware_unproved):
+// every row of the vendor's own record for the product is limited to other hardware than the model the device states (statements:
+// elsewhere), none for every device or about the model, no row dropped, and any row the reader could not keep is of other hardware
+// too. nil otherwise, and on a device that states no model.
+func hardwareNoteOf(a Asset, s Software, in swInfo, v Vuln) *HardwareNote {
+	if a.Model == "" || !slices.ContainsFunc(v.Schemed, func(r SchemedRange) bool {
+		return r.ModelOnly && r.Scheme != nil && r.Scheme.Name == versionscheme.Junos.Name
+	}) {
+		return nil
+	}
+	_, spans, _, _, p, st := vendorRowsOf(a, s, in, v)
+	if len(st.elsewhereRows) == 0 || st.elsewhereRows[0].Scheme.Name != versionscheme.Junos.Name || len(spans) > 0 || len(st.models) > 0 || st.dropped {
+		return nil
+	}
+	for _, r := range v.Schemed { // a row the reader could not keep may be about the model unless it names other hardware too
+		if st.unread && r.Unread && r.Product == p.Key && r.Scheme != nil && r.Scheme.Name == p.Scheme && !otherHardware(a.Model, r.Platforms) {
+			return nil
+		}
+	}
+	n := &HardwareNote{Vendor: clean(p.Vendor), Model: clipBytes(clean(a.Model), maxNoteName)}
+	for _, h := range st.elsewhere[:min(len(st.elsewhere), maxNoteHardware)] {
+		n.Listed = append(n.Listed, clipBytes(clean(h), maxNoteName))
+	}
+	switch hw := trustedModel(a, s); {
+	case v.exploited():
+		n.Kept = KeptExploited
+	case sharedHardware(a.Model, st.elsewhere):
+		n.Kept = KeptShared
+	case hw == "" || !strings.EqualFold(hw, a.Model):
+		n.Kept = KeptUnverified
+	case !otherFamily(a.Model, st.elsewhere):
+		n.Kept = KeptSameSeries
+	default:
+		n.Kept = KeptNVDLists
+	}
+	return n
+}
+
+// sharedHardware says the device's model is of a line built on another's hardware (hybridModel), or a platform listed is of a line
+// built on the model's (twinLines).
+func sharedHardware(model string, platforms []string) bool {
+	devs := deviceModels(model)
+	return slices.ContainsFunc(devs, hybridModel) || slices.ContainsFunc(platforms, func(p string) bool {
+		h, ok := platformHardware(p)
+		return ok && slices.ContainsFunc(devs, func(dev hardwareName) bool { return twinLines(dev, h) })
+	})
+}
+
+// hardwareWhy is the note of a hold of cause hardware_unproved (the held event says it): what the vendor lists, the model the device
+// states, and what a person does about it.
+func hardwareWhy(n *HardwareNote, v Vuln, display string) string {
+	if n == nil {
+		return ""
+	}
+	why := "Vedette does not take that as proof"
+	switch n.Kept {
+	case KeptExploited:
+		why = "attackers exploit the CVE, so Vedette never closes it on a stated model"
+	case KeptShared:
+		why = "its line and a line listed share hardware, so Vedette does not rule it out by name"
+	case KeptUnverified:
+		why = "but not in a recent SNMP answer to Vedette that states its version, so Vedette does not take it as proof"
+	case KeptSameSeries:
+		why = "and Vedette does not tell models of the same letters apart by name"
+	}
+	return fmt.Sprintf("%s lists %s for %s only on %s. The device states its model %s; %s. If the device is not one of them, mark it not relevant.",
+		cmpNonEmpty(n.Vendor, "The vendor"), v.CVE, display, orList(n.Listed), n.Model, why)
 }

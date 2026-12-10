@@ -90094,6 +90094,10 @@ type FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItem struct {
 	Held NilFindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeld `json:"held"`
 	// The finding.
 	ID string `json:"id"`
+	// The same as the finding's View: the vendor lists the CVE only on other hardware than the device's
+	// model. The device's list offers "Not relevant" for all such findings at once, but for an exploited
+	// CVE (kept exploited), one at a time. null otherwise and once handled.
+	OtherHardware NilFindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardware `json:"other_hardware"`
 	// A safe check exists for the CVE and can reach the device: a vulnerability check of the device can
 	// confirm it, rule it out, or see whether a fix holds.
 	SafeCheck bool                                                                   `json:"safe_check"`
@@ -90136,6 +90140,11 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItem) GetHeld() 
 // GetID returns the value of ID.
 func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItem) GetID() string {
 	return s.ID
+}
+
+// GetOtherHardware returns the value of OtherHardware.
+func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItem) GetOtherHardware() NilFindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardware {
+	return s.OtherHardware
 }
 
 // GetSafeCheck returns the value of SafeCheck.
@@ -90193,6 +90202,11 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItem) SetID(val 
 	s.ID = val
 }
 
+// SetOtherHardware sets the value of OtherHardware.
+func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItem) SetOtherHardware(val NilFindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardware) {
+	s.OtherHardware = val
+}
+
 // SetSafeCheck sets the value of SafeCheck.
 func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItem) SetSafeCheck(val bool) {
 	s.SafeCheck = val
@@ -90237,13 +90251,15 @@ type FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeld struct {
 	// pre_release_channel = the software is a pre-release channel's build (beta, dev, canary), which no
 	// stated version places in a fixed release; line_not_stated = no statement names this release line;
 	// scheme_mismatch = the statement numbers versions differently; platform_unknown = the statement is
-	// limited to platforms the device does not state; version_unreadable = the installed version cannot be
-	// compared; kind_not_allowed, exploited_kind = the source cannot state this kind of proof (for an
-	// exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a
-	// naming rule says the CVE is about another product; others_named = the affected list of a vendor-wide
-	// exploited-list entry names only other products of the vendor, which does not prove this one
-	// unaffected (the held event names them); community_only = only research other Vedette boxes shared
-	// says this version is not affected, which never closes a finding: a person decides.
+	// limited to platforms the device does not state; hardware_unproved = the vendor lists it only on
+	// other hardware than the model the device states, which is not proof (the finding's other_hardware
+	// says what and why); version_unreadable = the installed version cannot be compared; kind_not_allowed,
+	// exploited_kind = the source cannot state this kind of proof (for an exploited CVE); no_proof = no
+	// statement says this version is not affected; identity_rule = only a naming rule says the CVE is
+	// about another product; others_named = the affected list of a vendor-wide exploited-list entry names
+	// only other products of the vendor, which does not prove this one unaffected (the held event names
+	// them); community_only = only research other Vedette boxes shared says this version is not affected,
+	// which never closes a finding: a person decides.
 	Cause FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCause `json:"cause"`
 }
 
@@ -90276,13 +90292,15 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeld) SetCau
 // pre_release_channel = the software is a pre-release channel's build (beta, dev, canary), which no
 // stated version places in a fixed release; line_not_stated = no statement names this release line;
 // scheme_mismatch = the statement numbers versions differently; platform_unknown = the statement is
-// limited to platforms the device does not state; version_unreadable = the installed version cannot be
-// compared; kind_not_allowed, exploited_kind = the source cannot state this kind of proof (for an
-// exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a
-// naming rule says the CVE is about another product; others_named = the affected list of a vendor-wide
-// exploited-list entry names only other products of the vendor, which does not prove this one
-// unaffected (the held event names them); community_only = only research other Vedette boxes shared
-// says this version is not affected, which never closes a finding: a person decides.
+// limited to platforms the device does not state; hardware_unproved = the vendor lists it only on
+// other hardware than the model the device states, which is not proof (the finding's other_hardware
+// says what and why); version_unreadable = the installed version cannot be compared; kind_not_allowed,
+// exploited_kind = the source cannot state this kind of proof (for an exploited CVE); no_proof = no
+// statement says this version is not affected; identity_rule = only a naming rule says the CVE is
+// about another product; others_named = the affected list of a vendor-wide exploited-list entry names
+// only other products of the vendor, which does not prove this one unaffected (the held event names
+// them); community_only = only research other Vedette boxes shared says this version is not affected,
+// which never closes a finding: a person decides.
 type FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCause string
 
 const (
@@ -90305,6 +90323,7 @@ const (
 	FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseIdentityRule      FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCause = "identity_rule"
 	FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseOthersNamed       FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCause = "others_named"
 	FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseCommunityOnly     FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCause = "community_only"
+	FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseHardwareUnproved  FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCause = "hardware_unproved"
 )
 
 // AllValues returns all FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCause values.
@@ -90329,6 +90348,7 @@ func (FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCause) AllV
 		FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseIdentityRule,
 		FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseOthersNamed,
 		FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseCommunityOnly,
+		FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseHardwareUnproved,
 	}
 }
 
@@ -90372,6 +90392,8 @@ func (s FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCause) Ma
 	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseOthersNamed:
 		return []byte(s), nil
 	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseCommunityOnly:
+		return []byte(s), nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseHardwareUnproved:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -90437,6 +90459,141 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCause) U
 		return nil
 	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseCommunityOnly:
 		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseCommunityOnly
+		return nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseHardwareUnproved:
+		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseHardwareUnproved
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The vendor's own CVE record lists the CVE for the device's operating system (Junos OS) only on other
+// hardware than the model the device states. Vedette keeps the finding open (kept) and offers a person
+// "Not relevant" with this evidence: a person's handling, never a proof.
+type FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardware struct {
+	// Why Vedette keeps the finding open, the first that holds: exploited = attackers exploit the CVE, so
+	// a stated model never closes it (a person decides, one CVE at a time); shared_hardware = the model's
+	// line and a line listed share hardware (an EX4600 is QFX5100 hardware, an EX9200 carries MX line
+	// cards), so the name does not rule it out; unverified = the model was not read in a recent SNMP
+	// answer to Vedette that states the OS version (a network announcement such as LLDP can come from any
+	// device); same_series = some hardware listed has the model's letters ("EX4100 Series" for an
+	// EX4200-48T), which Vedette does not tell apart by name; nvd_lists = NVD lists the version without
+	// naming hardware, or naming hardware this model may be.
+	Kept FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKept `json:"kept"`
+	// The hardware the vendor's own CVE record lists the CVE on ("SRX Series", "MX Series"), as the record
+	// names it.
+	Listed []string `json:"listed"`
+	// The model the device states ("EX4200-48T").
+	Model string `json:"model"`
+	// Who lists the CVE: the product's vendor ("Juniper"); "" when the catalogue names none.
+	Vendor string `json:"vendor"`
+}
+
+// GetKept returns the value of Kept.
+func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardware) GetKept() FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKept {
+	return s.Kept
+}
+
+// GetListed returns the value of Listed.
+func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardware) GetListed() []string {
+	return s.Listed
+}
+
+// GetModel returns the value of Model.
+func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardware) GetModel() string {
+	return s.Model
+}
+
+// GetVendor returns the value of Vendor.
+func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardware) GetVendor() string {
+	return s.Vendor
+}
+
+// SetKept sets the value of Kept.
+func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardware) SetKept(val FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKept) {
+	s.Kept = val
+}
+
+// SetListed sets the value of Listed.
+func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardware) SetListed(val []string) {
+	s.Listed = val
+}
+
+// SetModel sets the value of Model.
+func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardware) SetModel(val string) {
+	s.Model = val
+}
+
+// SetVendor sets the value of Vendor.
+func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardware) SetVendor(val string) {
+	s.Vendor = val
+}
+
+// Why Vedette keeps the finding open, the first that holds: exploited = attackers exploit the CVE, so
+// a stated model never closes it (a person decides, one CVE at a time); shared_hardware = the model's
+// line and a line listed share hardware (an EX4600 is QFX5100 hardware, an EX9200 carries MX line
+// cards), so the name does not rule it out; unverified = the model was not read in a recent SNMP
+// answer to Vedette that states the OS version (a network announcement such as LLDP can come from any
+// device); same_series = some hardware listed has the model's letters ("EX4100 Series" for an
+// EX4200-48T), which Vedette does not tell apart by name; nvd_lists = NVD lists the version without
+// naming hardware, or naming hardware this model may be.
+type FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKept string
+
+const (
+	FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptExploited      FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKept = "exploited"
+	FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptSharedHardware FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKept = "shared_hardware"
+	FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptUnverified     FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKept = "unverified"
+	FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptSameSeries     FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKept = "same_series"
+	FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptNvdLists       FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKept = "nvd_lists"
+)
+
+// AllValues returns all FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKept values.
+func (FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKept) AllValues() []FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKept {
+	return []FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKept{
+		FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptExploited,
+		FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptSharedHardware,
+		FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptUnverified,
+		FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptSameSeries,
+		FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptNvdLists,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKept) MarshalText() ([]byte, error) {
+	switch s {
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptExploited:
+		return []byte(s), nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptSharedHardware:
+		return []byte(s), nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptUnverified:
+		return []byte(s), nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptSameSeries:
+		return []byte(s), nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptNvdLists:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKept) UnmarshalText(data []byte) error {
+	switch FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKept(data) {
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptExploited:
+		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptExploited
+		return nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptSharedHardware:
+		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptSharedHardware
+		return nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptUnverified:
+		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptUnverified
+		return nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptSameSeries:
+		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptSameSeries
+		return nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptNvdLists:
+		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardwareKeptNvdLists
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -100657,6 +100814,10 @@ type FindingsGetFindingsIDViewOK struct {
 	Identity NilFindingsGetFindingsIDViewOKIdentity `json:"identity"`
 	// The last match that still detected it.
 	LastSeen time.Time `json:"last_seen"`
+	// An open finding whose CVE the vendor's own record lists only on other hardware than the model the
+	// device states: the page says so and why Vedette keeps it open, and offers "Not relevant" with that
+	// evidence as its note. null otherwise and once handled.
+	OtherHardware NilFindingsGetFindingsIDViewOKOtherHardware `json:"other_hardware"`
 	// Null unless the finding is open again after a handling.
 	Reopened NilFindingsGetFindingsIDViewOKReopened `json:"reopened"`
 	// The other findings of this CVE on this device (another software line, as Java 8 beside Java 21):
@@ -100731,6 +100892,11 @@ func (s *FindingsGetFindingsIDViewOK) GetIdentity() NilFindingsGetFindingsIDView
 // GetLastSeen returns the value of LastSeen.
 func (s *FindingsGetFindingsIDViewOK) GetLastSeen() time.Time {
 	return s.LastSeen
+}
+
+// GetOtherHardware returns the value of OtherHardware.
+func (s *FindingsGetFindingsIDViewOK) GetOtherHardware() NilFindingsGetFindingsIDViewOKOtherHardware {
+	return s.OtherHardware
 }
 
 // GetReopened returns the value of Reopened.
@@ -100821,6 +100987,11 @@ func (s *FindingsGetFindingsIDViewOK) SetIdentity(val NilFindingsGetFindingsIDVi
 // SetLastSeen sets the value of LastSeen.
 func (s *FindingsGetFindingsIDViewOK) SetLastSeen(val time.Time) {
 	s.LastSeen = val
+}
+
+// SetOtherHardware sets the value of OtherHardware.
+func (s *FindingsGetFindingsIDViewOK) SetOtherHardware(val NilFindingsGetFindingsIDViewOKOtherHardware) {
+	s.OtherHardware = val
 }
 
 // SetReopened sets the value of Reopened.
@@ -104074,13 +104245,15 @@ type FindingsGetFindingsIDViewOKHeld struct {
 	// pre_release_channel = the software is a pre-release channel's build (beta, dev, canary), which no
 	// stated version places in a fixed release; line_not_stated = no statement names this release line;
 	// scheme_mismatch = the statement numbers versions differently; platform_unknown = the statement is
-	// limited to platforms the device does not state; version_unreadable = the installed version cannot be
-	// compared; kind_not_allowed, exploited_kind = the source cannot state this kind of proof (for an
-	// exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a
-	// naming rule says the CVE is about another product; others_named = the affected list of a vendor-wide
-	// exploited-list entry names only other products of the vendor, which does not prove this one
-	// unaffected (the held event names them); community_only = only research other Vedette boxes shared
-	// says this version is not affected, which never closes a finding: a person decides.
+	// limited to platforms the device does not state; hardware_unproved = the vendor lists it only on
+	// other hardware than the model the device states, which is not proof (the finding's other_hardware
+	// says what and why); version_unreadable = the installed version cannot be compared; kind_not_allowed,
+	// exploited_kind = the source cannot state this kind of proof (for an exploited CVE); no_proof = no
+	// statement says this version is not affected; identity_rule = only a naming rule says the CVE is
+	// about another product; others_named = the affected list of a vendor-wide exploited-list entry names
+	// only other products of the vendor, which does not prove this one unaffected (the held event names
+	// them); community_only = only research other Vedette boxes shared says this version is not affected,
+	// which never closes a finding: a person decides.
 	Cause FindingsGetFindingsIDViewOKHeldCause `json:"cause"`
 }
 
@@ -104113,13 +104286,15 @@ func (s *FindingsGetFindingsIDViewOKHeld) SetCause(val FindingsGetFindingsIDView
 // pre_release_channel = the software is a pre-release channel's build (beta, dev, canary), which no
 // stated version places in a fixed release; line_not_stated = no statement names this release line;
 // scheme_mismatch = the statement numbers versions differently; platform_unknown = the statement is
-// limited to platforms the device does not state; version_unreadable = the installed version cannot be
-// compared; kind_not_allowed, exploited_kind = the source cannot state this kind of proof (for an
-// exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a
-// naming rule says the CVE is about another product; others_named = the affected list of a vendor-wide
-// exploited-list entry names only other products of the vendor, which does not prove this one
-// unaffected (the held event names them); community_only = only research other Vedette boxes shared
-// says this version is not affected, which never closes a finding: a person decides.
+// limited to platforms the device does not state; hardware_unproved = the vendor lists it only on
+// other hardware than the model the device states, which is not proof (the finding's other_hardware
+// says what and why); version_unreadable = the installed version cannot be compared; kind_not_allowed,
+// exploited_kind = the source cannot state this kind of proof (for an exploited CVE); no_proof = no
+// statement says this version is not affected; identity_rule = only a naming rule says the CVE is
+// about another product; others_named = the affected list of a vendor-wide exploited-list entry names
+// only other products of the vendor, which does not prove this one unaffected (the held event names
+// them); community_only = only research other Vedette boxes shared says this version is not affected,
+// which never closes a finding: a person decides.
 type FindingsGetFindingsIDViewOKHeldCause string
 
 const (
@@ -104142,6 +104317,7 @@ const (
 	FindingsGetFindingsIDViewOKHeldCauseIdentityRule      FindingsGetFindingsIDViewOKHeldCause = "identity_rule"
 	FindingsGetFindingsIDViewOKHeldCauseOthersNamed       FindingsGetFindingsIDViewOKHeldCause = "others_named"
 	FindingsGetFindingsIDViewOKHeldCauseCommunityOnly     FindingsGetFindingsIDViewOKHeldCause = "community_only"
+	FindingsGetFindingsIDViewOKHeldCauseHardwareUnproved  FindingsGetFindingsIDViewOKHeldCause = "hardware_unproved"
 )
 
 // AllValues returns all FindingsGetFindingsIDViewOKHeldCause values.
@@ -104166,6 +104342,7 @@ func (FindingsGetFindingsIDViewOKHeldCause) AllValues() []FindingsGetFindingsIDV
 		FindingsGetFindingsIDViewOKHeldCauseIdentityRule,
 		FindingsGetFindingsIDViewOKHeldCauseOthersNamed,
 		FindingsGetFindingsIDViewOKHeldCauseCommunityOnly,
+		FindingsGetFindingsIDViewOKHeldCauseHardwareUnproved,
 	}
 }
 
@@ -104209,6 +104386,8 @@ func (s FindingsGetFindingsIDViewOKHeldCause) MarshalText() ([]byte, error) {
 	case FindingsGetFindingsIDViewOKHeldCauseOthersNamed:
 		return []byte(s), nil
 	case FindingsGetFindingsIDViewOKHeldCauseCommunityOnly:
+		return []byte(s), nil
+	case FindingsGetFindingsIDViewOKHeldCauseHardwareUnproved:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -104274,6 +104453,9 @@ func (s *FindingsGetFindingsIDViewOKHeldCause) UnmarshalText(data []byte) error 
 		return nil
 	case FindingsGetFindingsIDViewOKHeldCauseCommunityOnly:
 		*s = FindingsGetFindingsIDViewOKHeldCauseCommunityOnly
+		return nil
+	case FindingsGetFindingsIDViewOKHeldCauseHardwareUnproved:
+		*s = FindingsGetFindingsIDViewOKHeldCauseHardwareUnproved
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -104441,6 +104623,138 @@ func (s *FindingsGetFindingsIDViewOKIdentityMethod) UnmarshalText(data []byte) e
 		return nil
 	case FindingsGetFindingsIDViewOKIdentityMethodMetadata:
 		*s = FindingsGetFindingsIDViewOKIdentityMethodMetadata
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The vendor's own CVE record lists the CVE for the device's operating system (Junos OS) only on other
+// hardware than the model the device states. Vedette keeps the finding open (kept) and offers a person
+// "Not relevant" with this evidence: a person's handling, never a proof.
+type FindingsGetFindingsIDViewOKOtherHardware struct {
+	// Why Vedette keeps the finding open, the first that holds: exploited = attackers exploit the CVE, so
+	// a stated model never closes it (a person decides, one CVE at a time); shared_hardware = the model's
+	// line and a line listed share hardware (an EX4600 is QFX5100 hardware, an EX9200 carries MX line
+	// cards), so the name does not rule it out; unverified = the model was not read in a recent SNMP
+	// answer to Vedette that states the OS version (a network announcement such as LLDP can come from any
+	// device); same_series = some hardware listed has the model's letters ("EX4100 Series" for an
+	// EX4200-48T), which Vedette does not tell apart by name; nvd_lists = NVD lists the version without
+	// naming hardware, or naming hardware this model may be.
+	Kept FindingsGetFindingsIDViewOKOtherHardwareKept `json:"kept"`
+	// The hardware the vendor's own CVE record lists the CVE on ("SRX Series", "MX Series"), as the record
+	// names it.
+	Listed []string `json:"listed"`
+	// The model the device states ("EX4200-48T").
+	Model string `json:"model"`
+	// Who lists the CVE: the product's vendor ("Juniper"); "" when the catalogue names none.
+	Vendor string `json:"vendor"`
+}
+
+// GetKept returns the value of Kept.
+func (s *FindingsGetFindingsIDViewOKOtherHardware) GetKept() FindingsGetFindingsIDViewOKOtherHardwareKept {
+	return s.Kept
+}
+
+// GetListed returns the value of Listed.
+func (s *FindingsGetFindingsIDViewOKOtherHardware) GetListed() []string {
+	return s.Listed
+}
+
+// GetModel returns the value of Model.
+func (s *FindingsGetFindingsIDViewOKOtherHardware) GetModel() string {
+	return s.Model
+}
+
+// GetVendor returns the value of Vendor.
+func (s *FindingsGetFindingsIDViewOKOtherHardware) GetVendor() string {
+	return s.Vendor
+}
+
+// SetKept sets the value of Kept.
+func (s *FindingsGetFindingsIDViewOKOtherHardware) SetKept(val FindingsGetFindingsIDViewOKOtherHardwareKept) {
+	s.Kept = val
+}
+
+// SetListed sets the value of Listed.
+func (s *FindingsGetFindingsIDViewOKOtherHardware) SetListed(val []string) {
+	s.Listed = val
+}
+
+// SetModel sets the value of Model.
+func (s *FindingsGetFindingsIDViewOKOtherHardware) SetModel(val string) {
+	s.Model = val
+}
+
+// SetVendor sets the value of Vendor.
+func (s *FindingsGetFindingsIDViewOKOtherHardware) SetVendor(val string) {
+	s.Vendor = val
+}
+
+// Why Vedette keeps the finding open, the first that holds: exploited = attackers exploit the CVE, so
+// a stated model never closes it (a person decides, one CVE at a time); shared_hardware = the model's
+// line and a line listed share hardware (an EX4600 is QFX5100 hardware, an EX9200 carries MX line
+// cards), so the name does not rule it out; unverified = the model was not read in a recent SNMP
+// answer to Vedette that states the OS version (a network announcement such as LLDP can come from any
+// device); same_series = some hardware listed has the model's letters ("EX4100 Series" for an
+// EX4200-48T), which Vedette does not tell apart by name; nvd_lists = NVD lists the version without
+// naming hardware, or naming hardware this model may be.
+type FindingsGetFindingsIDViewOKOtherHardwareKept string
+
+const (
+	FindingsGetFindingsIDViewOKOtherHardwareKeptExploited      FindingsGetFindingsIDViewOKOtherHardwareKept = "exploited"
+	FindingsGetFindingsIDViewOKOtherHardwareKeptSharedHardware FindingsGetFindingsIDViewOKOtherHardwareKept = "shared_hardware"
+	FindingsGetFindingsIDViewOKOtherHardwareKeptUnverified     FindingsGetFindingsIDViewOKOtherHardwareKept = "unverified"
+	FindingsGetFindingsIDViewOKOtherHardwareKeptSameSeries     FindingsGetFindingsIDViewOKOtherHardwareKept = "same_series"
+	FindingsGetFindingsIDViewOKOtherHardwareKeptNvdLists       FindingsGetFindingsIDViewOKOtherHardwareKept = "nvd_lists"
+)
+
+// AllValues returns all FindingsGetFindingsIDViewOKOtherHardwareKept values.
+func (FindingsGetFindingsIDViewOKOtherHardwareKept) AllValues() []FindingsGetFindingsIDViewOKOtherHardwareKept {
+	return []FindingsGetFindingsIDViewOKOtherHardwareKept{
+		FindingsGetFindingsIDViewOKOtherHardwareKeptExploited,
+		FindingsGetFindingsIDViewOKOtherHardwareKeptSharedHardware,
+		FindingsGetFindingsIDViewOKOtherHardwareKeptUnverified,
+		FindingsGetFindingsIDViewOKOtherHardwareKeptSameSeries,
+		FindingsGetFindingsIDViewOKOtherHardwareKeptNvdLists,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FindingsGetFindingsIDViewOKOtherHardwareKept) MarshalText() ([]byte, error) {
+	switch s {
+	case FindingsGetFindingsIDViewOKOtherHardwareKeptExploited:
+		return []byte(s), nil
+	case FindingsGetFindingsIDViewOKOtherHardwareKeptSharedHardware:
+		return []byte(s), nil
+	case FindingsGetFindingsIDViewOKOtherHardwareKeptUnverified:
+		return []byte(s), nil
+	case FindingsGetFindingsIDViewOKOtherHardwareKeptSameSeries:
+		return []byte(s), nil
+	case FindingsGetFindingsIDViewOKOtherHardwareKeptNvdLists:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FindingsGetFindingsIDViewOKOtherHardwareKept) UnmarshalText(data []byte) error {
+	switch FindingsGetFindingsIDViewOKOtherHardwareKept(data) {
+	case FindingsGetFindingsIDViewOKOtherHardwareKeptExploited:
+		*s = FindingsGetFindingsIDViewOKOtherHardwareKeptExploited
+		return nil
+	case FindingsGetFindingsIDViewOKOtherHardwareKeptSharedHardware:
+		*s = FindingsGetFindingsIDViewOKOtherHardwareKeptSharedHardware
+		return nil
+	case FindingsGetFindingsIDViewOKOtherHardwareKeptUnverified:
+		*s = FindingsGetFindingsIDViewOKOtherHardwareKeptUnverified
+		return nil
+	case FindingsGetFindingsIDViewOKOtherHardwareKeptSameSeries:
+		*s = FindingsGetFindingsIDViewOKOtherHardwareKeptSameSeries
+		return nil
+	case FindingsGetFindingsIDViewOKOtherHardwareKeptNvdLists:
+		*s = FindingsGetFindingsIDViewOKOtherHardwareKeptNvdLists
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -108607,6 +108921,10 @@ type FindingsGetFindingsOverviewOKFirstItemBlockFindingsItem struct {
 	Held NilFindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeld `json:"held"`
 	// The finding.
 	ID string `json:"id"`
+	// The same as the finding's View: the vendor lists the CVE only on other hardware than the device's
+	// model. The device's list offers "Not relevant" for all such findings at once, but for an exploited
+	// CVE (kept exploited), one at a time. null otherwise and once handled.
+	OtherHardware NilFindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardware `json:"other_hardware"`
 	// A safe check exists for the CVE and can reach the device: a vulnerability check of the device can
 	// confirm it, rule it out, or see whether a fix holds.
 	SafeCheck bool                                                               `json:"safe_check"`
@@ -108649,6 +108967,11 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItem) GetHeld() NilF
 // GetID returns the value of ID.
 func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItem) GetID() string {
 	return s.ID
+}
+
+// GetOtherHardware returns the value of OtherHardware.
+func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItem) GetOtherHardware() NilFindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardware {
+	return s.OtherHardware
 }
 
 // GetSafeCheck returns the value of SafeCheck.
@@ -108706,6 +109029,11 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItem) SetID(val stri
 	s.ID = val
 }
 
+// SetOtherHardware sets the value of OtherHardware.
+func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItem) SetOtherHardware(val NilFindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardware) {
+	s.OtherHardware = val
+}
+
 // SetSafeCheck sets the value of SafeCheck.
 func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItem) SetSafeCheck(val bool) {
 	s.SafeCheck = val
@@ -108750,13 +109078,15 @@ type FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeld struct {
 	// pre_release_channel = the software is a pre-release channel's build (beta, dev, canary), which no
 	// stated version places in a fixed release; line_not_stated = no statement names this release line;
 	// scheme_mismatch = the statement numbers versions differently; platform_unknown = the statement is
-	// limited to platforms the device does not state; version_unreadable = the installed version cannot be
-	// compared; kind_not_allowed, exploited_kind = the source cannot state this kind of proof (for an
-	// exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a
-	// naming rule says the CVE is about another product; others_named = the affected list of a vendor-wide
-	// exploited-list entry names only other products of the vendor, which does not prove this one
-	// unaffected (the held event names them); community_only = only research other Vedette boxes shared
-	// says this version is not affected, which never closes a finding: a person decides.
+	// limited to platforms the device does not state; hardware_unproved = the vendor lists it only on
+	// other hardware than the model the device states, which is not proof (the finding's other_hardware
+	// says what and why); version_unreadable = the installed version cannot be compared; kind_not_allowed,
+	// exploited_kind = the source cannot state this kind of proof (for an exploited CVE); no_proof = no
+	// statement says this version is not affected; identity_rule = only a naming rule says the CVE is
+	// about another product; others_named = the affected list of a vendor-wide exploited-list entry names
+	// only other products of the vendor, which does not prove this one unaffected (the held event names
+	// them); community_only = only research other Vedette boxes shared says this version is not affected,
+	// which never closes a finding: a person decides.
 	Cause FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCause `json:"cause"`
 }
 
@@ -108789,13 +109119,15 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeld) SetCause(v
 // pre_release_channel = the software is a pre-release channel's build (beta, dev, canary), which no
 // stated version places in a fixed release; line_not_stated = no statement names this release line;
 // scheme_mismatch = the statement numbers versions differently; platform_unknown = the statement is
-// limited to platforms the device does not state; version_unreadable = the installed version cannot be
-// compared; kind_not_allowed, exploited_kind = the source cannot state this kind of proof (for an
-// exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a
-// naming rule says the CVE is about another product; others_named = the affected list of a vendor-wide
-// exploited-list entry names only other products of the vendor, which does not prove this one
-// unaffected (the held event names them); community_only = only research other Vedette boxes shared
-// says this version is not affected, which never closes a finding: a person decides.
+// limited to platforms the device does not state; hardware_unproved = the vendor lists it only on
+// other hardware than the model the device states, which is not proof (the finding's other_hardware
+// says what and why); version_unreadable = the installed version cannot be compared; kind_not_allowed,
+// exploited_kind = the source cannot state this kind of proof (for an exploited CVE); no_proof = no
+// statement says this version is not affected; identity_rule = only a naming rule says the CVE is
+// about another product; others_named = the affected list of a vendor-wide exploited-list entry names
+// only other products of the vendor, which does not prove this one unaffected (the held event names
+// them); community_only = only research other Vedette boxes shared says this version is not affected,
+// which never closes a finding: a person decides.
 type FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCause string
 
 const (
@@ -108818,6 +109150,7 @@ const (
 	FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseIdentityRule      FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCause = "identity_rule"
 	FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseOthersNamed       FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCause = "others_named"
 	FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseCommunityOnly     FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCause = "community_only"
+	FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseHardwareUnproved  FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCause = "hardware_unproved"
 )
 
 // AllValues returns all FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCause values.
@@ -108842,6 +109175,7 @@ func (FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCause) AllValue
 		FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseIdentityRule,
 		FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseOthersNamed,
 		FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseCommunityOnly,
+		FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseHardwareUnproved,
 	}
 }
 
@@ -108885,6 +109219,8 @@ func (s FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCause) Marsha
 	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseOthersNamed:
 		return []byte(s), nil
 	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseCommunityOnly:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseHardwareUnproved:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -108950,6 +109286,141 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCause) Unmar
 		return nil
 	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseCommunityOnly:
 		*s = FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseCommunityOnly
+		return nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseHardwareUnproved:
+		*s = FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseHardwareUnproved
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The vendor's own CVE record lists the CVE for the device's operating system (Junos OS) only on other
+// hardware than the model the device states. Vedette keeps the finding open (kept) and offers a person
+// "Not relevant" with this evidence: a person's handling, never a proof.
+type FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardware struct {
+	// Why Vedette keeps the finding open, the first that holds: exploited = attackers exploit the CVE, so
+	// a stated model never closes it (a person decides, one CVE at a time); shared_hardware = the model's
+	// line and a line listed share hardware (an EX4600 is QFX5100 hardware, an EX9200 carries MX line
+	// cards), so the name does not rule it out; unverified = the model was not read in a recent SNMP
+	// answer to Vedette that states the OS version (a network announcement such as LLDP can come from any
+	// device); same_series = some hardware listed has the model's letters ("EX4100 Series" for an
+	// EX4200-48T), which Vedette does not tell apart by name; nvd_lists = NVD lists the version without
+	// naming hardware, or naming hardware this model may be.
+	Kept FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKept `json:"kept"`
+	// The hardware the vendor's own CVE record lists the CVE on ("SRX Series", "MX Series"), as the record
+	// names it.
+	Listed []string `json:"listed"`
+	// The model the device states ("EX4200-48T").
+	Model string `json:"model"`
+	// Who lists the CVE: the product's vendor ("Juniper"); "" when the catalogue names none.
+	Vendor string `json:"vendor"`
+}
+
+// GetKept returns the value of Kept.
+func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardware) GetKept() FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKept {
+	return s.Kept
+}
+
+// GetListed returns the value of Listed.
+func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardware) GetListed() []string {
+	return s.Listed
+}
+
+// GetModel returns the value of Model.
+func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardware) GetModel() string {
+	return s.Model
+}
+
+// GetVendor returns the value of Vendor.
+func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardware) GetVendor() string {
+	return s.Vendor
+}
+
+// SetKept sets the value of Kept.
+func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardware) SetKept(val FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKept) {
+	s.Kept = val
+}
+
+// SetListed sets the value of Listed.
+func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardware) SetListed(val []string) {
+	s.Listed = val
+}
+
+// SetModel sets the value of Model.
+func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardware) SetModel(val string) {
+	s.Model = val
+}
+
+// SetVendor sets the value of Vendor.
+func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardware) SetVendor(val string) {
+	s.Vendor = val
+}
+
+// Why Vedette keeps the finding open, the first that holds: exploited = attackers exploit the CVE, so
+// a stated model never closes it (a person decides, one CVE at a time); shared_hardware = the model's
+// line and a line listed share hardware (an EX4600 is QFX5100 hardware, an EX9200 carries MX line
+// cards), so the name does not rule it out; unverified = the model was not read in a recent SNMP
+// answer to Vedette that states the OS version (a network announcement such as LLDP can come from any
+// device); same_series = some hardware listed has the model's letters ("EX4100 Series" for an
+// EX4200-48T), which Vedette does not tell apart by name; nvd_lists = NVD lists the version without
+// naming hardware, or naming hardware this model may be.
+type FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKept string
+
+const (
+	FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptExploited      FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKept = "exploited"
+	FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptSharedHardware FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKept = "shared_hardware"
+	FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptUnverified     FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKept = "unverified"
+	FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptSameSeries     FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKept = "same_series"
+	FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptNvdLists       FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKept = "nvd_lists"
+)
+
+// AllValues returns all FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKept values.
+func (FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKept) AllValues() []FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKept {
+	return []FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKept{
+		FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptExploited,
+		FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptSharedHardware,
+		FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptUnverified,
+		FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptSameSeries,
+		FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptNvdLists,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKept) MarshalText() ([]byte, error) {
+	switch s {
+	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptExploited:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptSharedHardware:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptUnverified:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptSameSeries:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptNvdLists:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKept) UnmarshalText(data []byte) error {
+	switch FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKept(data) {
+	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptExploited:
+		*s = FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptExploited
+		return nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptSharedHardware:
+		*s = FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptSharedHardware
+		return nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptUnverified:
+		*s = FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptUnverified
+		return nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptSameSeries:
+		*s = FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptSameSeries
+		return nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptNvdLists:
+		*s = FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardwareKeptNvdLists
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -110787,13 +111258,15 @@ type FindingsGetFindingsOverviewOKHeldItem struct {
 	// pre_release_channel = the software is a pre-release channel's build (beta, dev, canary), which no
 	// stated version places in a fixed release; line_not_stated = no statement names this release line;
 	// scheme_mismatch = the statement numbers versions differently; platform_unknown = the statement is
-	// limited to platforms the device does not state; version_unreadable = the installed version cannot be
-	// compared; kind_not_allowed, exploited_kind = the source cannot state this kind of proof (for an
-	// exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a
-	// naming rule says the CVE is about another product; others_named = the affected list of a vendor-wide
-	// exploited-list entry names only other products of the vendor, which does not prove this one
-	// unaffected (the held event names them); community_only = only research other Vedette boxes shared
-	// says this version is not affected, which never closes a finding: a person decides.
+	// limited to platforms the device does not state; hardware_unproved = the vendor lists it only on
+	// other hardware than the model the device states, which is not proof (the finding's other_hardware
+	// says what and why); version_unreadable = the installed version cannot be compared; kind_not_allowed,
+	// exploited_kind = the source cannot state this kind of proof (for an exploited CVE); no_proof = no
+	// statement says this version is not affected; identity_rule = only a naming rule says the CVE is
+	// about another product; others_named = the affected list of a vendor-wide exploited-list entry names
+	// only other products of the vendor, which does not prove this one unaffected (the held event names
+	// them); community_only = only research other Vedette boxes shared says this version is not affected,
+	// which never closes a finding: a person decides.
 	Cause FindingsGetFindingsOverviewOKHeldItemCause `json:"cause"`
 	Count int                                        `json:"count"`
 }
@@ -110827,13 +111300,15 @@ func (s *FindingsGetFindingsOverviewOKHeldItem) SetCount(val int) {
 // pre_release_channel = the software is a pre-release channel's build (beta, dev, canary), which no
 // stated version places in a fixed release; line_not_stated = no statement names this release line;
 // scheme_mismatch = the statement numbers versions differently; platform_unknown = the statement is
-// limited to platforms the device does not state; version_unreadable = the installed version cannot be
-// compared; kind_not_allowed, exploited_kind = the source cannot state this kind of proof (for an
-// exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a
-// naming rule says the CVE is about another product; others_named = the affected list of a vendor-wide
-// exploited-list entry names only other products of the vendor, which does not prove this one
-// unaffected (the held event names them); community_only = only research other Vedette boxes shared
-// says this version is not affected, which never closes a finding: a person decides.
+// limited to platforms the device does not state; hardware_unproved = the vendor lists it only on
+// other hardware than the model the device states, which is not proof (the finding's other_hardware
+// says what and why); version_unreadable = the installed version cannot be compared; kind_not_allowed,
+// exploited_kind = the source cannot state this kind of proof (for an exploited CVE); no_proof = no
+// statement says this version is not affected; identity_rule = only a naming rule says the CVE is
+// about another product; others_named = the affected list of a vendor-wide exploited-list entry names
+// only other products of the vendor, which does not prove this one unaffected (the held event names
+// them); community_only = only research other Vedette boxes shared says this version is not affected,
+// which never closes a finding: a person decides.
 type FindingsGetFindingsOverviewOKHeldItemCause string
 
 const (
@@ -110856,6 +111331,7 @@ const (
 	FindingsGetFindingsOverviewOKHeldItemCauseIdentityRule      FindingsGetFindingsOverviewOKHeldItemCause = "identity_rule"
 	FindingsGetFindingsOverviewOKHeldItemCauseOthersNamed       FindingsGetFindingsOverviewOKHeldItemCause = "others_named"
 	FindingsGetFindingsOverviewOKHeldItemCauseCommunityOnly     FindingsGetFindingsOverviewOKHeldItemCause = "community_only"
+	FindingsGetFindingsOverviewOKHeldItemCauseHardwareUnproved  FindingsGetFindingsOverviewOKHeldItemCause = "hardware_unproved"
 )
 
 // AllValues returns all FindingsGetFindingsOverviewOKHeldItemCause values.
@@ -110880,6 +111356,7 @@ func (FindingsGetFindingsOverviewOKHeldItemCause) AllValues() []FindingsGetFindi
 		FindingsGetFindingsOverviewOKHeldItemCauseIdentityRule,
 		FindingsGetFindingsOverviewOKHeldItemCauseOthersNamed,
 		FindingsGetFindingsOverviewOKHeldItemCauseCommunityOnly,
+		FindingsGetFindingsOverviewOKHeldItemCauseHardwareUnproved,
 	}
 }
 
@@ -110923,6 +111400,8 @@ func (s FindingsGetFindingsOverviewOKHeldItemCause) MarshalText() ([]byte, error
 	case FindingsGetFindingsOverviewOKHeldItemCauseOthersNamed:
 		return []byte(s), nil
 	case FindingsGetFindingsOverviewOKHeldItemCauseCommunityOnly:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKHeldItemCauseHardwareUnproved:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -110988,6 +111467,9 @@ func (s *FindingsGetFindingsOverviewOKHeldItemCause) UnmarshalText(data []byte) 
 		return nil
 	case FindingsGetFindingsOverviewOKHeldItemCauseCommunityOnly:
 		*s = FindingsGetFindingsOverviewOKHeldItemCauseCommunityOnly
+		return nil
+	case FindingsGetFindingsOverviewOKHeldItemCauseHardwareUnproved:
+		*s = FindingsGetFindingsOverviewOKHeldItemCauseHardwareUnproved
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -130925,6 +131407,10 @@ type FindingsPostFindingsIDReopenOK struct {
 	Identity NilFindingsPostFindingsIDReopenOKIdentity `json:"identity"`
 	// The last match that still detected it.
 	LastSeen time.Time `json:"last_seen"`
+	// An open finding whose CVE the vendor's own record lists only on other hardware than the model the
+	// device states: the page says so and why Vedette keeps it open, and offers "Not relevant" with that
+	// evidence as its note. null otherwise and once handled.
+	OtherHardware NilFindingsPostFindingsIDReopenOKOtherHardware `json:"other_hardware"`
 	// Null unless the finding is open again after a handling.
 	Reopened NilFindingsPostFindingsIDReopenOKReopened `json:"reopened"`
 	// The other findings of this CVE on this device (another software line, as Java 8 beside Java 21):
@@ -130999,6 +131485,11 @@ func (s *FindingsPostFindingsIDReopenOK) GetIdentity() NilFindingsPostFindingsID
 // GetLastSeen returns the value of LastSeen.
 func (s *FindingsPostFindingsIDReopenOK) GetLastSeen() time.Time {
 	return s.LastSeen
+}
+
+// GetOtherHardware returns the value of OtherHardware.
+func (s *FindingsPostFindingsIDReopenOK) GetOtherHardware() NilFindingsPostFindingsIDReopenOKOtherHardware {
+	return s.OtherHardware
 }
 
 // GetReopened returns the value of Reopened.
@@ -131089,6 +131580,11 @@ func (s *FindingsPostFindingsIDReopenOK) SetIdentity(val NilFindingsPostFindings
 // SetLastSeen sets the value of LastSeen.
 func (s *FindingsPostFindingsIDReopenOK) SetLastSeen(val time.Time) {
 	s.LastSeen = val
+}
+
+// SetOtherHardware sets the value of OtherHardware.
+func (s *FindingsPostFindingsIDReopenOK) SetOtherHardware(val NilFindingsPostFindingsIDReopenOKOtherHardware) {
+	s.OtherHardware = val
 }
 
 // SetReopened sets the value of Reopened.
@@ -134342,13 +134838,15 @@ type FindingsPostFindingsIDReopenOKHeld struct {
 	// pre_release_channel = the software is a pre-release channel's build (beta, dev, canary), which no
 	// stated version places in a fixed release; line_not_stated = no statement names this release line;
 	// scheme_mismatch = the statement numbers versions differently; platform_unknown = the statement is
-	// limited to platforms the device does not state; version_unreadable = the installed version cannot be
-	// compared; kind_not_allowed, exploited_kind = the source cannot state this kind of proof (for an
-	// exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a
-	// naming rule says the CVE is about another product; others_named = the affected list of a vendor-wide
-	// exploited-list entry names only other products of the vendor, which does not prove this one
-	// unaffected (the held event names them); community_only = only research other Vedette boxes shared
-	// says this version is not affected, which never closes a finding: a person decides.
+	// limited to platforms the device does not state; hardware_unproved = the vendor lists it only on
+	// other hardware than the model the device states, which is not proof (the finding's other_hardware
+	// says what and why); version_unreadable = the installed version cannot be compared; kind_not_allowed,
+	// exploited_kind = the source cannot state this kind of proof (for an exploited CVE); no_proof = no
+	// statement says this version is not affected; identity_rule = only a naming rule says the CVE is
+	// about another product; others_named = the affected list of a vendor-wide exploited-list entry names
+	// only other products of the vendor, which does not prove this one unaffected (the held event names
+	// them); community_only = only research other Vedette boxes shared says this version is not affected,
+	// which never closes a finding: a person decides.
 	Cause FindingsPostFindingsIDReopenOKHeldCause `json:"cause"`
 }
 
@@ -134381,13 +134879,15 @@ func (s *FindingsPostFindingsIDReopenOKHeld) SetCause(val FindingsPostFindingsID
 // pre_release_channel = the software is a pre-release channel's build (beta, dev, canary), which no
 // stated version places in a fixed release; line_not_stated = no statement names this release line;
 // scheme_mismatch = the statement numbers versions differently; platform_unknown = the statement is
-// limited to platforms the device does not state; version_unreadable = the installed version cannot be
-// compared; kind_not_allowed, exploited_kind = the source cannot state this kind of proof (for an
-// exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a
-// naming rule says the CVE is about another product; others_named = the affected list of a vendor-wide
-// exploited-list entry names only other products of the vendor, which does not prove this one
-// unaffected (the held event names them); community_only = only research other Vedette boxes shared
-// says this version is not affected, which never closes a finding: a person decides.
+// limited to platforms the device does not state; hardware_unproved = the vendor lists it only on
+// other hardware than the model the device states, which is not proof (the finding's other_hardware
+// says what and why); version_unreadable = the installed version cannot be compared; kind_not_allowed,
+// exploited_kind = the source cannot state this kind of proof (for an exploited CVE); no_proof = no
+// statement says this version is not affected; identity_rule = only a naming rule says the CVE is
+// about another product; others_named = the affected list of a vendor-wide exploited-list entry names
+// only other products of the vendor, which does not prove this one unaffected (the held event names
+// them); community_only = only research other Vedette boxes shared says this version is not affected,
+// which never closes a finding: a person decides.
 type FindingsPostFindingsIDReopenOKHeldCause string
 
 const (
@@ -134410,6 +134910,7 @@ const (
 	FindingsPostFindingsIDReopenOKHeldCauseIdentityRule      FindingsPostFindingsIDReopenOKHeldCause = "identity_rule"
 	FindingsPostFindingsIDReopenOKHeldCauseOthersNamed       FindingsPostFindingsIDReopenOKHeldCause = "others_named"
 	FindingsPostFindingsIDReopenOKHeldCauseCommunityOnly     FindingsPostFindingsIDReopenOKHeldCause = "community_only"
+	FindingsPostFindingsIDReopenOKHeldCauseHardwareUnproved  FindingsPostFindingsIDReopenOKHeldCause = "hardware_unproved"
 )
 
 // AllValues returns all FindingsPostFindingsIDReopenOKHeldCause values.
@@ -134434,6 +134935,7 @@ func (FindingsPostFindingsIDReopenOKHeldCause) AllValues() []FindingsPostFinding
 		FindingsPostFindingsIDReopenOKHeldCauseIdentityRule,
 		FindingsPostFindingsIDReopenOKHeldCauseOthersNamed,
 		FindingsPostFindingsIDReopenOKHeldCauseCommunityOnly,
+		FindingsPostFindingsIDReopenOKHeldCauseHardwareUnproved,
 	}
 }
 
@@ -134477,6 +134979,8 @@ func (s FindingsPostFindingsIDReopenOKHeldCause) MarshalText() ([]byte, error) {
 	case FindingsPostFindingsIDReopenOKHeldCauseOthersNamed:
 		return []byte(s), nil
 	case FindingsPostFindingsIDReopenOKHeldCauseCommunityOnly:
+		return []byte(s), nil
+	case FindingsPostFindingsIDReopenOKHeldCauseHardwareUnproved:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -134542,6 +135046,9 @@ func (s *FindingsPostFindingsIDReopenOKHeldCause) UnmarshalText(data []byte) err
 		return nil
 	case FindingsPostFindingsIDReopenOKHeldCauseCommunityOnly:
 		*s = FindingsPostFindingsIDReopenOKHeldCauseCommunityOnly
+		return nil
+	case FindingsPostFindingsIDReopenOKHeldCauseHardwareUnproved:
+		*s = FindingsPostFindingsIDReopenOKHeldCauseHardwareUnproved
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -134709,6 +135216,138 @@ func (s *FindingsPostFindingsIDReopenOKIdentityMethod) UnmarshalText(data []byte
 		return nil
 	case FindingsPostFindingsIDReopenOKIdentityMethodMetadata:
 		*s = FindingsPostFindingsIDReopenOKIdentityMethodMetadata
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The vendor's own CVE record lists the CVE for the device's operating system (Junos OS) only on other
+// hardware than the model the device states. Vedette keeps the finding open (kept) and offers a person
+// "Not relevant" with this evidence: a person's handling, never a proof.
+type FindingsPostFindingsIDReopenOKOtherHardware struct {
+	// Why Vedette keeps the finding open, the first that holds: exploited = attackers exploit the CVE, so
+	// a stated model never closes it (a person decides, one CVE at a time); shared_hardware = the model's
+	// line and a line listed share hardware (an EX4600 is QFX5100 hardware, an EX9200 carries MX line
+	// cards), so the name does not rule it out; unverified = the model was not read in a recent SNMP
+	// answer to Vedette that states the OS version (a network announcement such as LLDP can come from any
+	// device); same_series = some hardware listed has the model's letters ("EX4100 Series" for an
+	// EX4200-48T), which Vedette does not tell apart by name; nvd_lists = NVD lists the version without
+	// naming hardware, or naming hardware this model may be.
+	Kept FindingsPostFindingsIDReopenOKOtherHardwareKept `json:"kept"`
+	// The hardware the vendor's own CVE record lists the CVE on ("SRX Series", "MX Series"), as the record
+	// names it.
+	Listed []string `json:"listed"`
+	// The model the device states ("EX4200-48T").
+	Model string `json:"model"`
+	// Who lists the CVE: the product's vendor ("Juniper"); "" when the catalogue names none.
+	Vendor string `json:"vendor"`
+}
+
+// GetKept returns the value of Kept.
+func (s *FindingsPostFindingsIDReopenOKOtherHardware) GetKept() FindingsPostFindingsIDReopenOKOtherHardwareKept {
+	return s.Kept
+}
+
+// GetListed returns the value of Listed.
+func (s *FindingsPostFindingsIDReopenOKOtherHardware) GetListed() []string {
+	return s.Listed
+}
+
+// GetModel returns the value of Model.
+func (s *FindingsPostFindingsIDReopenOKOtherHardware) GetModel() string {
+	return s.Model
+}
+
+// GetVendor returns the value of Vendor.
+func (s *FindingsPostFindingsIDReopenOKOtherHardware) GetVendor() string {
+	return s.Vendor
+}
+
+// SetKept sets the value of Kept.
+func (s *FindingsPostFindingsIDReopenOKOtherHardware) SetKept(val FindingsPostFindingsIDReopenOKOtherHardwareKept) {
+	s.Kept = val
+}
+
+// SetListed sets the value of Listed.
+func (s *FindingsPostFindingsIDReopenOKOtherHardware) SetListed(val []string) {
+	s.Listed = val
+}
+
+// SetModel sets the value of Model.
+func (s *FindingsPostFindingsIDReopenOKOtherHardware) SetModel(val string) {
+	s.Model = val
+}
+
+// SetVendor sets the value of Vendor.
+func (s *FindingsPostFindingsIDReopenOKOtherHardware) SetVendor(val string) {
+	s.Vendor = val
+}
+
+// Why Vedette keeps the finding open, the first that holds: exploited = attackers exploit the CVE, so
+// a stated model never closes it (a person decides, one CVE at a time); shared_hardware = the model's
+// line and a line listed share hardware (an EX4600 is QFX5100 hardware, an EX9200 carries MX line
+// cards), so the name does not rule it out; unverified = the model was not read in a recent SNMP
+// answer to Vedette that states the OS version (a network announcement such as LLDP can come from any
+// device); same_series = some hardware listed has the model's letters ("EX4100 Series" for an
+// EX4200-48T), which Vedette does not tell apart by name; nvd_lists = NVD lists the version without
+// naming hardware, or naming hardware this model may be.
+type FindingsPostFindingsIDReopenOKOtherHardwareKept string
+
+const (
+	FindingsPostFindingsIDReopenOKOtherHardwareKeptExploited      FindingsPostFindingsIDReopenOKOtherHardwareKept = "exploited"
+	FindingsPostFindingsIDReopenOKOtherHardwareKeptSharedHardware FindingsPostFindingsIDReopenOKOtherHardwareKept = "shared_hardware"
+	FindingsPostFindingsIDReopenOKOtherHardwareKeptUnverified     FindingsPostFindingsIDReopenOKOtherHardwareKept = "unverified"
+	FindingsPostFindingsIDReopenOKOtherHardwareKeptSameSeries     FindingsPostFindingsIDReopenOKOtherHardwareKept = "same_series"
+	FindingsPostFindingsIDReopenOKOtherHardwareKeptNvdLists       FindingsPostFindingsIDReopenOKOtherHardwareKept = "nvd_lists"
+)
+
+// AllValues returns all FindingsPostFindingsIDReopenOKOtherHardwareKept values.
+func (FindingsPostFindingsIDReopenOKOtherHardwareKept) AllValues() []FindingsPostFindingsIDReopenOKOtherHardwareKept {
+	return []FindingsPostFindingsIDReopenOKOtherHardwareKept{
+		FindingsPostFindingsIDReopenOKOtherHardwareKeptExploited,
+		FindingsPostFindingsIDReopenOKOtherHardwareKeptSharedHardware,
+		FindingsPostFindingsIDReopenOKOtherHardwareKeptUnverified,
+		FindingsPostFindingsIDReopenOKOtherHardwareKeptSameSeries,
+		FindingsPostFindingsIDReopenOKOtherHardwareKeptNvdLists,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FindingsPostFindingsIDReopenOKOtherHardwareKept) MarshalText() ([]byte, error) {
+	switch s {
+	case FindingsPostFindingsIDReopenOKOtherHardwareKeptExploited:
+		return []byte(s), nil
+	case FindingsPostFindingsIDReopenOKOtherHardwareKeptSharedHardware:
+		return []byte(s), nil
+	case FindingsPostFindingsIDReopenOKOtherHardwareKeptUnverified:
+		return []byte(s), nil
+	case FindingsPostFindingsIDReopenOKOtherHardwareKeptSameSeries:
+		return []byte(s), nil
+	case FindingsPostFindingsIDReopenOKOtherHardwareKeptNvdLists:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FindingsPostFindingsIDReopenOKOtherHardwareKept) UnmarshalText(data []byte) error {
+	switch FindingsPostFindingsIDReopenOKOtherHardwareKept(data) {
+	case FindingsPostFindingsIDReopenOKOtherHardwareKeptExploited:
+		*s = FindingsPostFindingsIDReopenOKOtherHardwareKeptExploited
+		return nil
+	case FindingsPostFindingsIDReopenOKOtherHardwareKeptSharedHardware:
+		*s = FindingsPostFindingsIDReopenOKOtherHardwareKeptSharedHardware
+		return nil
+	case FindingsPostFindingsIDReopenOKOtherHardwareKeptUnverified:
+		*s = FindingsPostFindingsIDReopenOKOtherHardwareKeptUnverified
+		return nil
+	case FindingsPostFindingsIDReopenOKOtherHardwareKeptSameSeries:
+		*s = FindingsPostFindingsIDReopenOKOtherHardwareKeptSameSeries
+		return nil
+	case FindingsPostFindingsIDReopenOKOtherHardwareKeptNvdLists:
+		*s = FindingsPostFindingsIDReopenOKOtherHardwareKeptNvdLists
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -135679,6 +136318,10 @@ type FindingsPostFindingsIDUnverifyOK struct {
 	Identity NilFindingsPostFindingsIDUnverifyOKIdentity `json:"identity"`
 	// The last match that still detected it.
 	LastSeen time.Time `json:"last_seen"`
+	// An open finding whose CVE the vendor's own record lists only on other hardware than the model the
+	// device states: the page says so and why Vedette keeps it open, and offers "Not relevant" with that
+	// evidence as its note. null otherwise and once handled.
+	OtherHardware NilFindingsPostFindingsIDUnverifyOKOtherHardware `json:"other_hardware"`
 	// Null unless the finding is open again after a handling.
 	Reopened NilFindingsPostFindingsIDUnverifyOKReopened `json:"reopened"`
 	// The other findings of this CVE on this device (another software line, as Java 8 beside Java 21):
@@ -135753,6 +136396,11 @@ func (s *FindingsPostFindingsIDUnverifyOK) GetIdentity() NilFindingsPostFindings
 // GetLastSeen returns the value of LastSeen.
 func (s *FindingsPostFindingsIDUnverifyOK) GetLastSeen() time.Time {
 	return s.LastSeen
+}
+
+// GetOtherHardware returns the value of OtherHardware.
+func (s *FindingsPostFindingsIDUnverifyOK) GetOtherHardware() NilFindingsPostFindingsIDUnverifyOKOtherHardware {
+	return s.OtherHardware
 }
 
 // GetReopened returns the value of Reopened.
@@ -135843,6 +136491,11 @@ func (s *FindingsPostFindingsIDUnverifyOK) SetIdentity(val NilFindingsPostFindin
 // SetLastSeen sets the value of LastSeen.
 func (s *FindingsPostFindingsIDUnverifyOK) SetLastSeen(val time.Time) {
 	s.LastSeen = val
+}
+
+// SetOtherHardware sets the value of OtherHardware.
+func (s *FindingsPostFindingsIDUnverifyOK) SetOtherHardware(val NilFindingsPostFindingsIDUnverifyOKOtherHardware) {
+	s.OtherHardware = val
 }
 
 // SetReopened sets the value of Reopened.
@@ -139096,13 +139749,15 @@ type FindingsPostFindingsIDUnverifyOKHeld struct {
 	// pre_release_channel = the software is a pre-release channel's build (beta, dev, canary), which no
 	// stated version places in a fixed release; line_not_stated = no statement names this release line;
 	// scheme_mismatch = the statement numbers versions differently; platform_unknown = the statement is
-	// limited to platforms the device does not state; version_unreadable = the installed version cannot be
-	// compared; kind_not_allowed, exploited_kind = the source cannot state this kind of proof (for an
-	// exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a
-	// naming rule says the CVE is about another product; others_named = the affected list of a vendor-wide
-	// exploited-list entry names only other products of the vendor, which does not prove this one
-	// unaffected (the held event names them); community_only = only research other Vedette boxes shared
-	// says this version is not affected, which never closes a finding: a person decides.
+	// limited to platforms the device does not state; hardware_unproved = the vendor lists it only on
+	// other hardware than the model the device states, which is not proof (the finding's other_hardware
+	// says what and why); version_unreadable = the installed version cannot be compared; kind_not_allowed,
+	// exploited_kind = the source cannot state this kind of proof (for an exploited CVE); no_proof = no
+	// statement says this version is not affected; identity_rule = only a naming rule says the CVE is
+	// about another product; others_named = the affected list of a vendor-wide exploited-list entry names
+	// only other products of the vendor, which does not prove this one unaffected (the held event names
+	// them); community_only = only research other Vedette boxes shared says this version is not affected,
+	// which never closes a finding: a person decides.
 	Cause FindingsPostFindingsIDUnverifyOKHeldCause `json:"cause"`
 }
 
@@ -139135,13 +139790,15 @@ func (s *FindingsPostFindingsIDUnverifyOKHeld) SetCause(val FindingsPostFindings
 // pre_release_channel = the software is a pre-release channel's build (beta, dev, canary), which no
 // stated version places in a fixed release; line_not_stated = no statement names this release line;
 // scheme_mismatch = the statement numbers versions differently; platform_unknown = the statement is
-// limited to platforms the device does not state; version_unreadable = the installed version cannot be
-// compared; kind_not_allowed, exploited_kind = the source cannot state this kind of proof (for an
-// exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a
-// naming rule says the CVE is about another product; others_named = the affected list of a vendor-wide
-// exploited-list entry names only other products of the vendor, which does not prove this one
-// unaffected (the held event names them); community_only = only research other Vedette boxes shared
-// says this version is not affected, which never closes a finding: a person decides.
+// limited to platforms the device does not state; hardware_unproved = the vendor lists it only on
+// other hardware than the model the device states, which is not proof (the finding's other_hardware
+// says what and why); version_unreadable = the installed version cannot be compared; kind_not_allowed,
+// exploited_kind = the source cannot state this kind of proof (for an exploited CVE); no_proof = no
+// statement says this version is not affected; identity_rule = only a naming rule says the CVE is
+// about another product; others_named = the affected list of a vendor-wide exploited-list entry names
+// only other products of the vendor, which does not prove this one unaffected (the held event names
+// them); community_only = only research other Vedette boxes shared says this version is not affected,
+// which never closes a finding: a person decides.
 type FindingsPostFindingsIDUnverifyOKHeldCause string
 
 const (
@@ -139164,6 +139821,7 @@ const (
 	FindingsPostFindingsIDUnverifyOKHeldCauseIdentityRule      FindingsPostFindingsIDUnverifyOKHeldCause = "identity_rule"
 	FindingsPostFindingsIDUnverifyOKHeldCauseOthersNamed       FindingsPostFindingsIDUnverifyOKHeldCause = "others_named"
 	FindingsPostFindingsIDUnverifyOKHeldCauseCommunityOnly     FindingsPostFindingsIDUnverifyOKHeldCause = "community_only"
+	FindingsPostFindingsIDUnverifyOKHeldCauseHardwareUnproved  FindingsPostFindingsIDUnverifyOKHeldCause = "hardware_unproved"
 )
 
 // AllValues returns all FindingsPostFindingsIDUnverifyOKHeldCause values.
@@ -139188,6 +139846,7 @@ func (FindingsPostFindingsIDUnverifyOKHeldCause) AllValues() []FindingsPostFindi
 		FindingsPostFindingsIDUnverifyOKHeldCauseIdentityRule,
 		FindingsPostFindingsIDUnverifyOKHeldCauseOthersNamed,
 		FindingsPostFindingsIDUnverifyOKHeldCauseCommunityOnly,
+		FindingsPostFindingsIDUnverifyOKHeldCauseHardwareUnproved,
 	}
 }
 
@@ -139231,6 +139890,8 @@ func (s FindingsPostFindingsIDUnverifyOKHeldCause) MarshalText() ([]byte, error)
 	case FindingsPostFindingsIDUnverifyOKHeldCauseOthersNamed:
 		return []byte(s), nil
 	case FindingsPostFindingsIDUnverifyOKHeldCauseCommunityOnly:
+		return []byte(s), nil
+	case FindingsPostFindingsIDUnverifyOKHeldCauseHardwareUnproved:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -139296,6 +139957,9 @@ func (s *FindingsPostFindingsIDUnverifyOKHeldCause) UnmarshalText(data []byte) e
 		return nil
 	case FindingsPostFindingsIDUnverifyOKHeldCauseCommunityOnly:
 		*s = FindingsPostFindingsIDUnverifyOKHeldCauseCommunityOnly
+		return nil
+	case FindingsPostFindingsIDUnverifyOKHeldCauseHardwareUnproved:
+		*s = FindingsPostFindingsIDUnverifyOKHeldCauseHardwareUnproved
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -139463,6 +140127,138 @@ func (s *FindingsPostFindingsIDUnverifyOKIdentityMethod) UnmarshalText(data []by
 		return nil
 	case FindingsPostFindingsIDUnverifyOKIdentityMethodMetadata:
 		*s = FindingsPostFindingsIDUnverifyOKIdentityMethodMetadata
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The vendor's own CVE record lists the CVE for the device's operating system (Junos OS) only on other
+// hardware than the model the device states. Vedette keeps the finding open (kept) and offers a person
+// "Not relevant" with this evidence: a person's handling, never a proof.
+type FindingsPostFindingsIDUnverifyOKOtherHardware struct {
+	// Why Vedette keeps the finding open, the first that holds: exploited = attackers exploit the CVE, so
+	// a stated model never closes it (a person decides, one CVE at a time); shared_hardware = the model's
+	// line and a line listed share hardware (an EX4600 is QFX5100 hardware, an EX9200 carries MX line
+	// cards), so the name does not rule it out; unverified = the model was not read in a recent SNMP
+	// answer to Vedette that states the OS version (a network announcement such as LLDP can come from any
+	// device); same_series = some hardware listed has the model's letters ("EX4100 Series" for an
+	// EX4200-48T), which Vedette does not tell apart by name; nvd_lists = NVD lists the version without
+	// naming hardware, or naming hardware this model may be.
+	Kept FindingsPostFindingsIDUnverifyOKOtherHardwareKept `json:"kept"`
+	// The hardware the vendor's own CVE record lists the CVE on ("SRX Series", "MX Series"), as the record
+	// names it.
+	Listed []string `json:"listed"`
+	// The model the device states ("EX4200-48T").
+	Model string `json:"model"`
+	// Who lists the CVE: the product's vendor ("Juniper"); "" when the catalogue names none.
+	Vendor string `json:"vendor"`
+}
+
+// GetKept returns the value of Kept.
+func (s *FindingsPostFindingsIDUnverifyOKOtherHardware) GetKept() FindingsPostFindingsIDUnverifyOKOtherHardwareKept {
+	return s.Kept
+}
+
+// GetListed returns the value of Listed.
+func (s *FindingsPostFindingsIDUnverifyOKOtherHardware) GetListed() []string {
+	return s.Listed
+}
+
+// GetModel returns the value of Model.
+func (s *FindingsPostFindingsIDUnverifyOKOtherHardware) GetModel() string {
+	return s.Model
+}
+
+// GetVendor returns the value of Vendor.
+func (s *FindingsPostFindingsIDUnverifyOKOtherHardware) GetVendor() string {
+	return s.Vendor
+}
+
+// SetKept sets the value of Kept.
+func (s *FindingsPostFindingsIDUnverifyOKOtherHardware) SetKept(val FindingsPostFindingsIDUnverifyOKOtherHardwareKept) {
+	s.Kept = val
+}
+
+// SetListed sets the value of Listed.
+func (s *FindingsPostFindingsIDUnverifyOKOtherHardware) SetListed(val []string) {
+	s.Listed = val
+}
+
+// SetModel sets the value of Model.
+func (s *FindingsPostFindingsIDUnverifyOKOtherHardware) SetModel(val string) {
+	s.Model = val
+}
+
+// SetVendor sets the value of Vendor.
+func (s *FindingsPostFindingsIDUnverifyOKOtherHardware) SetVendor(val string) {
+	s.Vendor = val
+}
+
+// Why Vedette keeps the finding open, the first that holds: exploited = attackers exploit the CVE, so
+// a stated model never closes it (a person decides, one CVE at a time); shared_hardware = the model's
+// line and a line listed share hardware (an EX4600 is QFX5100 hardware, an EX9200 carries MX line
+// cards), so the name does not rule it out; unverified = the model was not read in a recent SNMP
+// answer to Vedette that states the OS version (a network announcement such as LLDP can come from any
+// device); same_series = some hardware listed has the model's letters ("EX4100 Series" for an
+// EX4200-48T), which Vedette does not tell apart by name; nvd_lists = NVD lists the version without
+// naming hardware, or naming hardware this model may be.
+type FindingsPostFindingsIDUnverifyOKOtherHardwareKept string
+
+const (
+	FindingsPostFindingsIDUnverifyOKOtherHardwareKeptExploited      FindingsPostFindingsIDUnverifyOKOtherHardwareKept = "exploited"
+	FindingsPostFindingsIDUnverifyOKOtherHardwareKeptSharedHardware FindingsPostFindingsIDUnverifyOKOtherHardwareKept = "shared_hardware"
+	FindingsPostFindingsIDUnverifyOKOtherHardwareKeptUnverified     FindingsPostFindingsIDUnverifyOKOtherHardwareKept = "unverified"
+	FindingsPostFindingsIDUnverifyOKOtherHardwareKeptSameSeries     FindingsPostFindingsIDUnverifyOKOtherHardwareKept = "same_series"
+	FindingsPostFindingsIDUnverifyOKOtherHardwareKeptNvdLists       FindingsPostFindingsIDUnverifyOKOtherHardwareKept = "nvd_lists"
+)
+
+// AllValues returns all FindingsPostFindingsIDUnverifyOKOtherHardwareKept values.
+func (FindingsPostFindingsIDUnverifyOKOtherHardwareKept) AllValues() []FindingsPostFindingsIDUnverifyOKOtherHardwareKept {
+	return []FindingsPostFindingsIDUnverifyOKOtherHardwareKept{
+		FindingsPostFindingsIDUnverifyOKOtherHardwareKeptExploited,
+		FindingsPostFindingsIDUnverifyOKOtherHardwareKeptSharedHardware,
+		FindingsPostFindingsIDUnverifyOKOtherHardwareKeptUnverified,
+		FindingsPostFindingsIDUnverifyOKOtherHardwareKeptSameSeries,
+		FindingsPostFindingsIDUnverifyOKOtherHardwareKeptNvdLists,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FindingsPostFindingsIDUnverifyOKOtherHardwareKept) MarshalText() ([]byte, error) {
+	switch s {
+	case FindingsPostFindingsIDUnverifyOKOtherHardwareKeptExploited:
+		return []byte(s), nil
+	case FindingsPostFindingsIDUnverifyOKOtherHardwareKeptSharedHardware:
+		return []byte(s), nil
+	case FindingsPostFindingsIDUnverifyOKOtherHardwareKeptUnverified:
+		return []byte(s), nil
+	case FindingsPostFindingsIDUnverifyOKOtherHardwareKeptSameSeries:
+		return []byte(s), nil
+	case FindingsPostFindingsIDUnverifyOKOtherHardwareKeptNvdLists:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FindingsPostFindingsIDUnverifyOKOtherHardwareKept) UnmarshalText(data []byte) error {
+	switch FindingsPostFindingsIDUnverifyOKOtherHardwareKept(data) {
+	case FindingsPostFindingsIDUnverifyOKOtherHardwareKeptExploited:
+		*s = FindingsPostFindingsIDUnverifyOKOtherHardwareKeptExploited
+		return nil
+	case FindingsPostFindingsIDUnverifyOKOtherHardwareKeptSharedHardware:
+		*s = FindingsPostFindingsIDUnverifyOKOtherHardwareKeptSharedHardware
+		return nil
+	case FindingsPostFindingsIDUnverifyOKOtherHardwareKeptUnverified:
+		*s = FindingsPostFindingsIDUnverifyOKOtherHardwareKeptUnverified
+		return nil
+	case FindingsPostFindingsIDUnverifyOKOtherHardwareKeptSameSeries:
+		*s = FindingsPostFindingsIDUnverifyOKOtherHardwareKeptSameSeries
+		return nil
+	case FindingsPostFindingsIDUnverifyOKOtherHardwareKeptNvdLists:
+		*s = FindingsPostFindingsIDUnverifyOKOtherHardwareKeptNvdLists
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -140419,6 +141215,10 @@ type FindingsPostFindingsIDVerifyOK struct {
 	Identity NilFindingsPostFindingsIDVerifyOKIdentity `json:"identity"`
 	// The last match that still detected it.
 	LastSeen time.Time `json:"last_seen"`
+	// An open finding whose CVE the vendor's own record lists only on other hardware than the model the
+	// device states: the page says so and why Vedette keeps it open, and offers "Not relevant" with that
+	// evidence as its note. null otherwise and once handled.
+	OtherHardware NilFindingsPostFindingsIDVerifyOKOtherHardware `json:"other_hardware"`
 	// Null unless the finding is open again after a handling.
 	Reopened NilFindingsPostFindingsIDVerifyOKReopened `json:"reopened"`
 	// The other findings of this CVE on this device (another software line, as Java 8 beside Java 21):
@@ -140493,6 +141293,11 @@ func (s *FindingsPostFindingsIDVerifyOK) GetIdentity() NilFindingsPostFindingsID
 // GetLastSeen returns the value of LastSeen.
 func (s *FindingsPostFindingsIDVerifyOK) GetLastSeen() time.Time {
 	return s.LastSeen
+}
+
+// GetOtherHardware returns the value of OtherHardware.
+func (s *FindingsPostFindingsIDVerifyOK) GetOtherHardware() NilFindingsPostFindingsIDVerifyOKOtherHardware {
+	return s.OtherHardware
 }
 
 // GetReopened returns the value of Reopened.
@@ -140583,6 +141388,11 @@ func (s *FindingsPostFindingsIDVerifyOK) SetIdentity(val NilFindingsPostFindings
 // SetLastSeen sets the value of LastSeen.
 func (s *FindingsPostFindingsIDVerifyOK) SetLastSeen(val time.Time) {
 	s.LastSeen = val
+}
+
+// SetOtherHardware sets the value of OtherHardware.
+func (s *FindingsPostFindingsIDVerifyOK) SetOtherHardware(val NilFindingsPostFindingsIDVerifyOKOtherHardware) {
+	s.OtherHardware = val
 }
 
 // SetReopened sets the value of Reopened.
@@ -143836,13 +144646,15 @@ type FindingsPostFindingsIDVerifyOKHeld struct {
 	// pre_release_channel = the software is a pre-release channel's build (beta, dev, canary), which no
 	// stated version places in a fixed release; line_not_stated = no statement names this release line;
 	// scheme_mismatch = the statement numbers versions differently; platform_unknown = the statement is
-	// limited to platforms the device does not state; version_unreadable = the installed version cannot be
-	// compared; kind_not_allowed, exploited_kind = the source cannot state this kind of proof (for an
-	// exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a
-	// naming rule says the CVE is about another product; others_named = the affected list of a vendor-wide
-	// exploited-list entry names only other products of the vendor, which does not prove this one
-	// unaffected (the held event names them); community_only = only research other Vedette boxes shared
-	// says this version is not affected, which never closes a finding: a person decides.
+	// limited to platforms the device does not state; hardware_unproved = the vendor lists it only on
+	// other hardware than the model the device states, which is not proof (the finding's other_hardware
+	// says what and why); version_unreadable = the installed version cannot be compared; kind_not_allowed,
+	// exploited_kind = the source cannot state this kind of proof (for an exploited CVE); no_proof = no
+	// statement says this version is not affected; identity_rule = only a naming rule says the CVE is
+	// about another product; others_named = the affected list of a vendor-wide exploited-list entry names
+	// only other products of the vendor, which does not prove this one unaffected (the held event names
+	// them); community_only = only research other Vedette boxes shared says this version is not affected,
+	// which never closes a finding: a person decides.
 	Cause FindingsPostFindingsIDVerifyOKHeldCause `json:"cause"`
 }
 
@@ -143875,13 +144687,15 @@ func (s *FindingsPostFindingsIDVerifyOKHeld) SetCause(val FindingsPostFindingsID
 // pre_release_channel = the software is a pre-release channel's build (beta, dev, canary), which no
 // stated version places in a fixed release; line_not_stated = no statement names this release line;
 // scheme_mismatch = the statement numbers versions differently; platform_unknown = the statement is
-// limited to platforms the device does not state; version_unreadable = the installed version cannot be
-// compared; kind_not_allowed, exploited_kind = the source cannot state this kind of proof (for an
-// exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a
-// naming rule says the CVE is about another product; others_named = the affected list of a vendor-wide
-// exploited-list entry names only other products of the vendor, which does not prove this one
-// unaffected (the held event names them); community_only = only research other Vedette boxes shared
-// says this version is not affected, which never closes a finding: a person decides.
+// limited to platforms the device does not state; hardware_unproved = the vendor lists it only on
+// other hardware than the model the device states, which is not proof (the finding's other_hardware
+// says what and why); version_unreadable = the installed version cannot be compared; kind_not_allowed,
+// exploited_kind = the source cannot state this kind of proof (for an exploited CVE); no_proof = no
+// statement says this version is not affected; identity_rule = only a naming rule says the CVE is
+// about another product; others_named = the affected list of a vendor-wide exploited-list entry names
+// only other products of the vendor, which does not prove this one unaffected (the held event names
+// them); community_only = only research other Vedette boxes shared says this version is not affected,
+// which never closes a finding: a person decides.
 type FindingsPostFindingsIDVerifyOKHeldCause string
 
 const (
@@ -143904,6 +144718,7 @@ const (
 	FindingsPostFindingsIDVerifyOKHeldCauseIdentityRule      FindingsPostFindingsIDVerifyOKHeldCause = "identity_rule"
 	FindingsPostFindingsIDVerifyOKHeldCauseOthersNamed       FindingsPostFindingsIDVerifyOKHeldCause = "others_named"
 	FindingsPostFindingsIDVerifyOKHeldCauseCommunityOnly     FindingsPostFindingsIDVerifyOKHeldCause = "community_only"
+	FindingsPostFindingsIDVerifyOKHeldCauseHardwareUnproved  FindingsPostFindingsIDVerifyOKHeldCause = "hardware_unproved"
 )
 
 // AllValues returns all FindingsPostFindingsIDVerifyOKHeldCause values.
@@ -143928,6 +144743,7 @@ func (FindingsPostFindingsIDVerifyOKHeldCause) AllValues() []FindingsPostFinding
 		FindingsPostFindingsIDVerifyOKHeldCauseIdentityRule,
 		FindingsPostFindingsIDVerifyOKHeldCauseOthersNamed,
 		FindingsPostFindingsIDVerifyOKHeldCauseCommunityOnly,
+		FindingsPostFindingsIDVerifyOKHeldCauseHardwareUnproved,
 	}
 }
 
@@ -143971,6 +144787,8 @@ func (s FindingsPostFindingsIDVerifyOKHeldCause) MarshalText() ([]byte, error) {
 	case FindingsPostFindingsIDVerifyOKHeldCauseOthersNamed:
 		return []byte(s), nil
 	case FindingsPostFindingsIDVerifyOKHeldCauseCommunityOnly:
+		return []byte(s), nil
+	case FindingsPostFindingsIDVerifyOKHeldCauseHardwareUnproved:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -144036,6 +144854,9 @@ func (s *FindingsPostFindingsIDVerifyOKHeldCause) UnmarshalText(data []byte) err
 		return nil
 	case FindingsPostFindingsIDVerifyOKHeldCauseCommunityOnly:
 		*s = FindingsPostFindingsIDVerifyOKHeldCauseCommunityOnly
+		return nil
+	case FindingsPostFindingsIDVerifyOKHeldCauseHardwareUnproved:
+		*s = FindingsPostFindingsIDVerifyOKHeldCauseHardwareUnproved
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -144203,6 +145024,138 @@ func (s *FindingsPostFindingsIDVerifyOKIdentityMethod) UnmarshalText(data []byte
 		return nil
 	case FindingsPostFindingsIDVerifyOKIdentityMethodMetadata:
 		*s = FindingsPostFindingsIDVerifyOKIdentityMethodMetadata
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The vendor's own CVE record lists the CVE for the device's operating system (Junos OS) only on other
+// hardware than the model the device states. Vedette keeps the finding open (kept) and offers a person
+// "Not relevant" with this evidence: a person's handling, never a proof.
+type FindingsPostFindingsIDVerifyOKOtherHardware struct {
+	// Why Vedette keeps the finding open, the first that holds: exploited = attackers exploit the CVE, so
+	// a stated model never closes it (a person decides, one CVE at a time); shared_hardware = the model's
+	// line and a line listed share hardware (an EX4600 is QFX5100 hardware, an EX9200 carries MX line
+	// cards), so the name does not rule it out; unverified = the model was not read in a recent SNMP
+	// answer to Vedette that states the OS version (a network announcement such as LLDP can come from any
+	// device); same_series = some hardware listed has the model's letters ("EX4100 Series" for an
+	// EX4200-48T), which Vedette does not tell apart by name; nvd_lists = NVD lists the version without
+	// naming hardware, or naming hardware this model may be.
+	Kept FindingsPostFindingsIDVerifyOKOtherHardwareKept `json:"kept"`
+	// The hardware the vendor's own CVE record lists the CVE on ("SRX Series", "MX Series"), as the record
+	// names it.
+	Listed []string `json:"listed"`
+	// The model the device states ("EX4200-48T").
+	Model string `json:"model"`
+	// Who lists the CVE: the product's vendor ("Juniper"); "" when the catalogue names none.
+	Vendor string `json:"vendor"`
+}
+
+// GetKept returns the value of Kept.
+func (s *FindingsPostFindingsIDVerifyOKOtherHardware) GetKept() FindingsPostFindingsIDVerifyOKOtherHardwareKept {
+	return s.Kept
+}
+
+// GetListed returns the value of Listed.
+func (s *FindingsPostFindingsIDVerifyOKOtherHardware) GetListed() []string {
+	return s.Listed
+}
+
+// GetModel returns the value of Model.
+func (s *FindingsPostFindingsIDVerifyOKOtherHardware) GetModel() string {
+	return s.Model
+}
+
+// GetVendor returns the value of Vendor.
+func (s *FindingsPostFindingsIDVerifyOKOtherHardware) GetVendor() string {
+	return s.Vendor
+}
+
+// SetKept sets the value of Kept.
+func (s *FindingsPostFindingsIDVerifyOKOtherHardware) SetKept(val FindingsPostFindingsIDVerifyOKOtherHardwareKept) {
+	s.Kept = val
+}
+
+// SetListed sets the value of Listed.
+func (s *FindingsPostFindingsIDVerifyOKOtherHardware) SetListed(val []string) {
+	s.Listed = val
+}
+
+// SetModel sets the value of Model.
+func (s *FindingsPostFindingsIDVerifyOKOtherHardware) SetModel(val string) {
+	s.Model = val
+}
+
+// SetVendor sets the value of Vendor.
+func (s *FindingsPostFindingsIDVerifyOKOtherHardware) SetVendor(val string) {
+	s.Vendor = val
+}
+
+// Why Vedette keeps the finding open, the first that holds: exploited = attackers exploit the CVE, so
+// a stated model never closes it (a person decides, one CVE at a time); shared_hardware = the model's
+// line and a line listed share hardware (an EX4600 is QFX5100 hardware, an EX9200 carries MX line
+// cards), so the name does not rule it out; unverified = the model was not read in a recent SNMP
+// answer to Vedette that states the OS version (a network announcement such as LLDP can come from any
+// device); same_series = some hardware listed has the model's letters ("EX4100 Series" for an
+// EX4200-48T), which Vedette does not tell apart by name; nvd_lists = NVD lists the version without
+// naming hardware, or naming hardware this model may be.
+type FindingsPostFindingsIDVerifyOKOtherHardwareKept string
+
+const (
+	FindingsPostFindingsIDVerifyOKOtherHardwareKeptExploited      FindingsPostFindingsIDVerifyOKOtherHardwareKept = "exploited"
+	FindingsPostFindingsIDVerifyOKOtherHardwareKeptSharedHardware FindingsPostFindingsIDVerifyOKOtherHardwareKept = "shared_hardware"
+	FindingsPostFindingsIDVerifyOKOtherHardwareKeptUnverified     FindingsPostFindingsIDVerifyOKOtherHardwareKept = "unverified"
+	FindingsPostFindingsIDVerifyOKOtherHardwareKeptSameSeries     FindingsPostFindingsIDVerifyOKOtherHardwareKept = "same_series"
+	FindingsPostFindingsIDVerifyOKOtherHardwareKeptNvdLists       FindingsPostFindingsIDVerifyOKOtherHardwareKept = "nvd_lists"
+)
+
+// AllValues returns all FindingsPostFindingsIDVerifyOKOtherHardwareKept values.
+func (FindingsPostFindingsIDVerifyOKOtherHardwareKept) AllValues() []FindingsPostFindingsIDVerifyOKOtherHardwareKept {
+	return []FindingsPostFindingsIDVerifyOKOtherHardwareKept{
+		FindingsPostFindingsIDVerifyOKOtherHardwareKeptExploited,
+		FindingsPostFindingsIDVerifyOKOtherHardwareKeptSharedHardware,
+		FindingsPostFindingsIDVerifyOKOtherHardwareKeptUnverified,
+		FindingsPostFindingsIDVerifyOKOtherHardwareKeptSameSeries,
+		FindingsPostFindingsIDVerifyOKOtherHardwareKeptNvdLists,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FindingsPostFindingsIDVerifyOKOtherHardwareKept) MarshalText() ([]byte, error) {
+	switch s {
+	case FindingsPostFindingsIDVerifyOKOtherHardwareKeptExploited:
+		return []byte(s), nil
+	case FindingsPostFindingsIDVerifyOKOtherHardwareKeptSharedHardware:
+		return []byte(s), nil
+	case FindingsPostFindingsIDVerifyOKOtherHardwareKeptUnverified:
+		return []byte(s), nil
+	case FindingsPostFindingsIDVerifyOKOtherHardwareKeptSameSeries:
+		return []byte(s), nil
+	case FindingsPostFindingsIDVerifyOKOtherHardwareKeptNvdLists:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FindingsPostFindingsIDVerifyOKOtherHardwareKept) UnmarshalText(data []byte) error {
+	switch FindingsPostFindingsIDVerifyOKOtherHardwareKept(data) {
+	case FindingsPostFindingsIDVerifyOKOtherHardwareKeptExploited:
+		*s = FindingsPostFindingsIDVerifyOKOtherHardwareKeptExploited
+		return nil
+	case FindingsPostFindingsIDVerifyOKOtherHardwareKeptSharedHardware:
+		*s = FindingsPostFindingsIDVerifyOKOtherHardwareKeptSharedHardware
+		return nil
+	case FindingsPostFindingsIDVerifyOKOtherHardwareKeptUnverified:
+		*s = FindingsPostFindingsIDVerifyOKOtherHardwareKeptUnverified
+		return nil
+	case FindingsPostFindingsIDVerifyOKOtherHardwareKeptSameSeries:
+		*s = FindingsPostFindingsIDVerifyOKOtherHardwareKeptSameSeries
+		return nil
+	case FindingsPostFindingsIDVerifyOKOtherHardwareKeptNvdLists:
+		*s = FindingsPostFindingsIDVerifyOKOtherHardwareKeptNvdLists
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -199278,6 +200231,53 @@ func (o NilFindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeld) Or(d
 	return d
 }
 
+// NewNilFindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardware returns new NilFindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardware with value set to v.
+func NewNilFindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardware(v FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardware) NilFindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardware {
+	return NilFindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardware{
+		Value: v,
+	}
+}
+
+// NilFindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardware is nullable FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardware.
+type NilFindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardware struct {
+	Value FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardware
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilFindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardware) SetTo(v FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardware) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilFindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardware) IsNull() bool {
+	return o.Null
+}
+
+// SetToNull sets value to null.
+func (o *NilFindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardware) SetToNull() {
+	o.Null = true
+	var v FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardware
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilFindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardware) Get() (v FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardware, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilFindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardware) Or(d FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardware) FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemOtherHardware {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewNilFindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemSeverity returns new NilFindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemSeverity with value set to v.
 func NewNilFindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemSeverity(v FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemSeverity) NilFindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemSeverity {
 	return NilFindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemSeverity{
@@ -200630,6 +201630,51 @@ func (o NilFindingsGetFindingsIDViewOKIdentityConfirmed) Or(d FindingsGetFinding
 	return d
 }
 
+// NewNilFindingsGetFindingsIDViewOKOtherHardware returns new NilFindingsGetFindingsIDViewOKOtherHardware with value set to v.
+func NewNilFindingsGetFindingsIDViewOKOtherHardware(v FindingsGetFindingsIDViewOKOtherHardware) NilFindingsGetFindingsIDViewOKOtherHardware {
+	return NilFindingsGetFindingsIDViewOKOtherHardware{
+		Value: v,
+	}
+}
+
+// NilFindingsGetFindingsIDViewOKOtherHardware is nullable FindingsGetFindingsIDViewOKOtherHardware.
+type NilFindingsGetFindingsIDViewOKOtherHardware struct {
+	Value FindingsGetFindingsIDViewOKOtherHardware
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilFindingsGetFindingsIDViewOKOtherHardware) SetTo(v FindingsGetFindingsIDViewOKOtherHardware) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilFindingsGetFindingsIDViewOKOtherHardware) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilFindingsGetFindingsIDViewOKOtherHardware) SetToNull() {
+	o.Null = true
+	var v FindingsGetFindingsIDViewOKOtherHardware
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilFindingsGetFindingsIDViewOKOtherHardware) Get() (v FindingsGetFindingsIDViewOKOtherHardware, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilFindingsGetFindingsIDViewOKOtherHardware) Or(d FindingsGetFindingsIDViewOKOtherHardware) FindingsGetFindingsIDViewOKOtherHardware {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewNilFindingsGetFindingsIDViewOKReopened returns new NilFindingsGetFindingsIDViewOKReopened with value set to v.
 func NewNilFindingsGetFindingsIDViewOKReopened(v FindingsGetFindingsIDViewOKReopened) NilFindingsGetFindingsIDViewOKReopened {
 	return NilFindingsGetFindingsIDViewOKReopened{
@@ -201119,6 +202164,53 @@ func (o NilFindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeld) Get() (v
 
 // Or returns value if set, or given parameter if does not.
 func (o NilFindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeld) Or(d FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeld) FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeld {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilFindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardware returns new NilFindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardware with value set to v.
+func NewNilFindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardware(v FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardware) NilFindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardware {
+	return NilFindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardware{
+		Value: v,
+	}
+}
+
+// NilFindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardware is nullable FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardware.
+type NilFindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardware struct {
+	Value FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardware
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilFindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardware) SetTo(v FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardware) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilFindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardware) IsNull() bool {
+	return o.Null
+}
+
+// SetToNull sets value to null.
+func (o *NilFindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardware) SetToNull() {
+	o.Null = true
+	var v FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardware
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilFindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardware) Get() (v FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardware, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilFindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardware) Or(d FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardware) FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemOtherHardware {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -203827,6 +204919,51 @@ func (o NilFindingsPostFindingsIDReopenOKIdentityConfirmed) Or(d FindingsPostFin
 	return d
 }
 
+// NewNilFindingsPostFindingsIDReopenOKOtherHardware returns new NilFindingsPostFindingsIDReopenOKOtherHardware with value set to v.
+func NewNilFindingsPostFindingsIDReopenOKOtherHardware(v FindingsPostFindingsIDReopenOKOtherHardware) NilFindingsPostFindingsIDReopenOKOtherHardware {
+	return NilFindingsPostFindingsIDReopenOKOtherHardware{
+		Value: v,
+	}
+}
+
+// NilFindingsPostFindingsIDReopenOKOtherHardware is nullable FindingsPostFindingsIDReopenOKOtherHardware.
+type NilFindingsPostFindingsIDReopenOKOtherHardware struct {
+	Value FindingsPostFindingsIDReopenOKOtherHardware
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilFindingsPostFindingsIDReopenOKOtherHardware) SetTo(v FindingsPostFindingsIDReopenOKOtherHardware) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilFindingsPostFindingsIDReopenOKOtherHardware) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilFindingsPostFindingsIDReopenOKOtherHardware) SetToNull() {
+	o.Null = true
+	var v FindingsPostFindingsIDReopenOKOtherHardware
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilFindingsPostFindingsIDReopenOKOtherHardware) Get() (v FindingsPostFindingsIDReopenOKOtherHardware, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilFindingsPostFindingsIDReopenOKOtherHardware) Or(d FindingsPostFindingsIDReopenOKOtherHardware) FindingsPostFindingsIDReopenOKOtherHardware {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewNilFindingsPostFindingsIDReopenOKReopened returns new NilFindingsPostFindingsIDReopenOKReopened with value set to v.
 func NewNilFindingsPostFindingsIDReopenOKReopened(v FindingsPostFindingsIDReopenOKReopened) NilFindingsPostFindingsIDReopenOKReopened {
 	return NilFindingsPostFindingsIDReopenOKReopened{
@@ -204502,6 +205639,51 @@ func (o NilFindingsPostFindingsIDUnverifyOKIdentityConfirmed) Or(d FindingsPostF
 	return d
 }
 
+// NewNilFindingsPostFindingsIDUnverifyOKOtherHardware returns new NilFindingsPostFindingsIDUnverifyOKOtherHardware with value set to v.
+func NewNilFindingsPostFindingsIDUnverifyOKOtherHardware(v FindingsPostFindingsIDUnverifyOKOtherHardware) NilFindingsPostFindingsIDUnverifyOKOtherHardware {
+	return NilFindingsPostFindingsIDUnverifyOKOtherHardware{
+		Value: v,
+	}
+}
+
+// NilFindingsPostFindingsIDUnverifyOKOtherHardware is nullable FindingsPostFindingsIDUnverifyOKOtherHardware.
+type NilFindingsPostFindingsIDUnverifyOKOtherHardware struct {
+	Value FindingsPostFindingsIDUnverifyOKOtherHardware
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilFindingsPostFindingsIDUnverifyOKOtherHardware) SetTo(v FindingsPostFindingsIDUnverifyOKOtherHardware) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilFindingsPostFindingsIDUnverifyOKOtherHardware) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilFindingsPostFindingsIDUnverifyOKOtherHardware) SetToNull() {
+	o.Null = true
+	var v FindingsPostFindingsIDUnverifyOKOtherHardware
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilFindingsPostFindingsIDUnverifyOKOtherHardware) Get() (v FindingsPostFindingsIDUnverifyOKOtherHardware, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilFindingsPostFindingsIDUnverifyOKOtherHardware) Or(d FindingsPostFindingsIDUnverifyOKOtherHardware) FindingsPostFindingsIDUnverifyOKOtherHardware {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewNilFindingsPostFindingsIDUnverifyOKReopened returns new NilFindingsPostFindingsIDUnverifyOKReopened with value set to v.
 func NewNilFindingsPostFindingsIDUnverifyOKReopened(v FindingsPostFindingsIDUnverifyOKReopened) NilFindingsPostFindingsIDUnverifyOKReopened {
 	return NilFindingsPostFindingsIDUnverifyOKReopened{
@@ -205171,6 +206353,51 @@ func (o NilFindingsPostFindingsIDVerifyOKIdentityConfirmed) Get() (v FindingsPos
 
 // Or returns value if set, or given parameter if does not.
 func (o NilFindingsPostFindingsIDVerifyOKIdentityConfirmed) Or(d FindingsPostFindingsIDVerifyOKIdentityConfirmed) FindingsPostFindingsIDVerifyOKIdentityConfirmed {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilFindingsPostFindingsIDVerifyOKOtherHardware returns new NilFindingsPostFindingsIDVerifyOKOtherHardware with value set to v.
+func NewNilFindingsPostFindingsIDVerifyOKOtherHardware(v FindingsPostFindingsIDVerifyOKOtherHardware) NilFindingsPostFindingsIDVerifyOKOtherHardware {
+	return NilFindingsPostFindingsIDVerifyOKOtherHardware{
+		Value: v,
+	}
+}
+
+// NilFindingsPostFindingsIDVerifyOKOtherHardware is nullable FindingsPostFindingsIDVerifyOKOtherHardware.
+type NilFindingsPostFindingsIDVerifyOKOtherHardware struct {
+	Value FindingsPostFindingsIDVerifyOKOtherHardware
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilFindingsPostFindingsIDVerifyOKOtherHardware) SetTo(v FindingsPostFindingsIDVerifyOKOtherHardware) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilFindingsPostFindingsIDVerifyOKOtherHardware) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilFindingsPostFindingsIDVerifyOKOtherHardware) SetToNull() {
+	o.Null = true
+	var v FindingsPostFindingsIDVerifyOKOtherHardware
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilFindingsPostFindingsIDVerifyOKOtherHardware) Get() (v FindingsPostFindingsIDVerifyOKOtherHardware, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilFindingsPostFindingsIDVerifyOKOtherHardware) Or(d FindingsPostFindingsIDVerifyOKOtherHardware) FindingsPostFindingsIDVerifyOKOtherHardware {
 	if v, ok := o.Get(); ok {
 		return v
 	}

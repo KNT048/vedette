@@ -173,9 +173,12 @@ const openRows = (ignored = false) => rows().filter((r) => r.state === 'open' &&
 
 const cveRow = (r: FindingRecord): CveRow => ({ id: r.id, cve: r.cve, status: statusOf(r), severity: severityOf(r.cve), verified: r.verified, safe_check: SAFE_CHECKS.has(r.cve),
   urgency: { layer: r.layer, since: r.urgency_at, reasons: r.reasons, internet: r.internet },
-  verification: { verified: r.verified, basis: r.basis, by: r.verified_by, at: r.verified_at }, held: heldOf(r), ai: aiFound(r), community: communityFound(r) })
+  verification: { verified: r.verified, basis: r.basis, by: r.verified_by, at: r.verified_at }, held: heldOf(r), ai: aiFound(r), community: communityFound(r),
+  other_hardware: otherHardwareOf(r) })
 /** The held line of an open finding the data no longer detects (the backend's Evidence.Held). */
 const heldOf = (r: FindingRecord) => (r.state === 'open' ? r.held ?? null : null)
+/** The vendor lists the CVE only on other hardware than the device's model (the backend's Evidence.Hardware): open findings only. */
+const otherHardwareOf = (r: FindingRecord) => (r.state === 'open' ? r.other_hardware ?? null : null)
 /** The finding rests on the AI's reading (the backend's range origin ai_read or ai_confirmed): the sample data seeds its check. */
 const aiFound = (r: FindingRecord) => !!r.ai_check?.reading && !r.ai_check.rejected
 const aiCount = (l: FindingRecord[]) => l.filter(aiFound).length
@@ -306,6 +309,7 @@ function view(r: FindingRecord & { asset: Asset }): View {
     fix: { channel: 'public' as const, ...r.fix },
     same_cve: same.map((x) => ({ id: x.id, software: x.software, status: statusOf(x) })),
     first_seen: r.first_seen, last_seen: r.last_seen, events: r.events, ai_check: r.ai_check ?? null, identity: r.identity ?? null,
+    other_hardware: otherHardwareOf(r),
   }
 }
 

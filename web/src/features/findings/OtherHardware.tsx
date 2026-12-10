@@ -1,0 +1,183 @@
+// A finding whose CVE the vendor's own record lists only on other hardware than the model the device states (Juniper lists a Junos OS
+// CVE for SRX Series; the switch states EX4200-48T). Vedette keeps it open (a stated model is not proof, or the CVE is exploited) and
+// says so where the finding is read, with a person's way out: "Not relevant", the evidence prefilled as its note. The finding's page
+// and drawer carry the sentence and act on that finding; a row of a list carries a short tag; a device's list offers its findings
+// that are not exploited all at once, as GitHub's and Snyk's alerts are dismissed with one reason for every alert it fits. An
+// exploited CVE is never marked in bulk: one finding at a time, from its own page or drawer. A person's handling, never a proof.
+import { useRef, useState, type ComponentProps } from 'react'
+import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
+import { ChevronDown, CircuitBoard } from 'lucide-react'
+import { Notice } from '@/components/common/PageHeader'
+import { Tag } from '@/components/common/Tag'
+import { Button } from '@/components/ui/button'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { useCan } from '@/lib/session'
+import { HandleDialog, type HandleRow } from './HandleDialog'
+import type { CveRow, DeviceRef, OtherHardware } from './types'
+
+/** What a list hands to its one Close dialog. */
+export type Handling = Omit<ComponentProps<typeof HandleDialog>, 'onClose'>
+
+/** How many hardware names a sentence names before "and N more". */
+const NAMED = 5
+/** The longest note the box takes (POST /findings/handle). */
+const NOTE_MAX = 500
+/** The longest hardware name a row's tag shows in full. */
+const TAG_NAME = 28
+
+/** The hardware in a sentence: "SRX Series", "SRX Series and MX Series", "A, B, C, D, E, and 3 more". */
+function named(t: TFunction, names: readonly string[]) {
+  const shown = names.length > NAMED + 1 ? [...names.slice(0, NAMED), t('otherHardware.more', { count: names.length - NAMED })] : [...names]
+  return new Intl.ListFormat('en', { type: 'conjunction' }).format(shown)
+}
+
+const vendorOf = (t: TFunction, hw: OtherHardware) => hw.vendor || t('otherHardware.vendor')
+
+/** The note "Not relevant" opens with: what the vendor lists and the device's model, for one finding or several of one device (the
+ *  hardware of them all). The person may edit it; it never passes the box's limit. */
+function hardwareNote(t: TFunction, rows: readonly { cve: string; other_hardware: OtherHardware | null }[]): string {
+  const hws = rows.flatMap((r) => (r.other_hardware ? [{ cve: r.cve, hw: r.other_hardware }] : []))
+  const first = hws[0]
+  if (!first) return ''
+  const vendor = hws.find((x) => x.hw.vendor)?.hw.vendor || t('otherHardware.vendor')
+  const listed = named(t, [...new Set(hws.flatMap((x) => x.hw.listed))])
+  const text = new Set(hws.map((x) => x.cve)).size === 1
+    ? t('otherHardware.note', { vendor, cve: first.cve, listed, model: first.hw.model })
+    : t('otherHardware.noteMany', { vendor, listed, model: first.hw.model })
+  return text.length <= NOTE_MAX ? text : `${text.slice(0, NOTE_MAX - 1)}…`
+}
+
+/** A list's rows the vendor lists only on other hardware; `offered`: those a person may mark at once (every one but the exploited). */
+function hardwareRows(rows: readonly CveRow[]) {
+  const listed = rows.filter((r) => r.other_hardware)
+  const offered = listed.filter((r) => r.other_hardware!.kept !== 'exploited')
+  return { listed, offered, exploited: listed.length - offered.length }
+}
+
+/** The Close dialog that marks a device's offered rows not relevant at once, the evidence as its note; null when none is offered. */
+function useBulk() {
+  const { t } = useTranslation('findings')
+  return (device: DeviceRef, rows: readonly CveRow[]): Handling | null => {
+    const { offered } = hardwareRows(rows)
+    if (!offered.length) return null
+    const toRow = (r: CveRow): HandleRow => ({ id: r.id, cve: r.cve, severity: r.severity, status: r.status })
+    return { device, rows: offered.map(toRow), resolutions: ['not_relevant'], note: hardwareNote(t, offered), title: t('otherHardware.bulkTitle') }
+  }
+}
+
+/** The finding's page and drawer: what the vendor lists, the model the device states and why Vedette keeps the finding open (the
+ *  longer why behind the ⓘ), with "Not relevant…" for this one finding. */
+export function OtherHardwareNotice({ hw, cve, findingId, device, className }: { hw: OtherHardware; cve: string; findingId: string; device: DeviceRef; className?: string }) {
+  const { t } = useTranslation('findings')
+  const can = useCan('operator')
+  const [open, setOpen] = useState(false)
+  const opener = useRef<HTMLButtonElement>(null)
+  return (
+    <>
+      <Notice tone="warn" role="note" data-testid="other-hardware" className={className}
+        title={t('otherHardware.title', { vendor: vendorOf(t, hw), cve, listed: named(t, hw.listed) })}
+        info={`${t(`otherHardware.why.${hw.kept}`)} ${t('otherHardware.why.yours')}`}
+        actions={
+          <Button ref={opener} size="sm" disabled={!can} title={can ? undefined : t('common:needRole', { role: t('common:role.operator') })}
+            aria-label={t('otherHardware.buttonOf', { cve, device: device.name })} onClick={() => setOpen(true)}>{t('otherHardware.button')}</Button>
+        }>
+        {`${t(`otherHardware.kept.${hw.kept}`, { model: hw.model })} ${t('otherHardware.ask')}`}
+      </Notice>
+      {open ? (
+        <HandleDialog decide resolutions={['not_relevant']} title={t('otherHardware.dialogTitle', { cve })} submit={t('otherHardware.submit')} device={device}
+          note={hardwareNote(t, [{ cve, other_hardware: hw }])} rows={[{ id: findingId, cve }]} onClose={() => { setOpen(false); opener.current?.focus() }} />
+      ) : null}
+    </>
+  )
+}
+
+/** A row of a list: "Listed only for SRX Series +2", the whole sentence on hover. */
+export function OtherHardwareTag({ hw, cve }: { hw: OtherHardware; cve: string }) {
+  const { t } = useTranslation('findings')
+  const first = hw.listed[0] ?? ''
+  const name = first.length > TAG_NAME ? `${first.slice(0, TAG_NAME - 1)}…` : first
+  return (
+    <span data-testid="other-hardware-tag" className="inline-flex">
+      <Tag icon={CircuitBoard} title={t('otherHardware.tagTitle', { vendor: vendorOf(t, hw), cve, listed: named(t, hw.listed), model: hw.model })}>
+        {t('otherHardware.tag', { hardware: name })}
+        {hw.listed.length > 1 ? <span className="tabular-nums text-faint">+{hw.listed.length - 1}</span> : null}
+      </Tag>
+    </span>
+  )
+}
+
+/** The device's own list (its page): how many of its CVEs the vendor lists only on other hardware, the model it states, and "Mark N
+ *  not relevant…" for all of them but the exploited ones, whatever the list's filter shows (`rows`: every open finding of the device). */
+export function OtherHardwareDevice({ device, rows, onHandle }: { device: DeviceRef; rows: readonly CveRow[]; onHandle: (h: Handling) => void }) {
+  const { t } = useTranslation('findings')
+  const can = useCan('operator')
+  const bulk = useBulk()
+  const { listed, offered, exploited } = hardwareRows(rows)
+  const first = listed[0]?.other_hardware
+  if (!first) return null
+  const handling = bulk(device, rows)
+  const body = [
+    t('otherHardware.deviceStates', { model: first.model }),
+    offered.length ? t('otherHardware.deviceAsk', { count: offered.length }) : '',
+    exploited ? t('otherHardware.exploited', { count: exploited }) : '',
+  ].filter(Boolean).join(' ')
+  return (
+    <Notice tone="warn" role="note" data-testid="other-hardware-device" className="mb-0"
+      title={t('otherHardware.deviceTitle', { vendor: vendorOf(t, first), count: new Set(listed.map((r) => r.cve)).size })}
+      actions={handling && offered.length ? (
+        <Button size="sm" disabled={!can} title={can ? undefined : t('common:needRole', { role: t('common:role.operator') })}
+          aria-label={t('otherHardware.bulkOf', { count: offered.length, device: device.name })} onClick={() => onHandle(handling)}>{t('otherHardware.bulk', { count: offered.length })}</Button>
+      ) : null}>
+      {body}
+    </Notice>
+  )
+}
+
+/** The actions line of a group of rows (a device's findings, a fix's on its devices): how many the vendor lists only on other
+ *  hardware, "Mark N not relevant…" for one device's (a menu of the devices when the fix is on several), and how many are exploited,
+ *  which are only marked one at a time. Nothing when no row is listed so. */
+export function OtherHardwareLine({ groups, onHandle }: { groups: readonly { device: DeviceRef; rows: readonly CveRow[] }[]; onHandle: (h: Handling) => void }) {
+  const { t } = useTranslation('findings')
+  const can = useCan('operator')
+  const bulk = useBulk()
+  const need = can ? undefined : t('common:needRole', { role: t('common:role.operator') })
+  // one dialog acts on one device: a device on two lines of the fix is one entry
+  const byDevice = new Map<string, { device: DeviceRef; rows: CveRow[] }>()
+  for (const g of groups) {
+    const cur = byDevice.get(g.device.id)
+    if (cur) cur.rows.push(...g.rows); else byDevice.set(g.device.id, { device: g.device, rows: [...g.rows] })
+  }
+  const { listed, exploited } = hardwareRows([...byDevice.values()].flatMap((g) => g.rows))
+  const first = listed[0]?.other_hardware
+  if (!first) return null
+  const offers = [...byDevice.values()].flatMap((g) => { const h = bulk(g.device, g.rows); return h ? [{ device: g.device, handling: h, n: h.rows.length }] : [] })
+  const one = offers.length === 1 ? offers[0]! : null
+  const n = one?.n ?? 0
+  return (
+    <>
+      <span data-testid="other-hardware-line" className="inline-flex items-center gap-1.5" title={t('otherHardware.lineTitle', { vendor: vendorOf(t, first), model: first.model })}>
+        <CircuitBoard aria-hidden className="size-3.5 shrink-0 text-faint" />{t('otherHardware.line', { count: listed.length })}
+      </span>
+      {one && n ? (
+        <Button size="sm" disabled={!can} title={need} aria-label={t('otherHardware.bulkOf', { count: n, device: one.device.name })}
+          onClick={() => onHandle(one.handling)}>{t('otherHardware.bulk', { count: n })}</Button>
+      ) : offers.length > 1 ? (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button size="sm" disabled={!can} title={need}>{t('otherHardware.bulkOn')}<ChevronDown aria-hidden /></Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className="max-h-80 overflow-y-auto">
+            {offers.map((o) => (
+              <DropdownMenuItem key={o.device.id} aria-label={t('otherHardware.bulkOf', { count: o.n, device: o.device.name })} onSelect={() => onHandle(o.handling)}>
+                <span className="min-w-0 flex-1 truncate">{o.device.name}</span>
+                <span className="text-caption text-faint tabular-nums">{o.n}</span>
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      ) : null}
+      {exploited ? <span>{t('otherHardware.exploited', { count: exploited })}</span> : null}
+    </>
+  )
+}

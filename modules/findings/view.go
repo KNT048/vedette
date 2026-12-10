@@ -476,6 +476,26 @@ type cveRowJS struct {
 	Held         *heldJS        `json:"held"`
 	AI           bool           `json:"ai"`
 	Community    bool           `json:"community"`
+	// OtherHardware: the vendor lists the CVE only on other hardware than the device's model (Evidence.Hardware); nil otherwise
+	OtherHardware *otherHardwareJS `json:"other_hardware"`
+}
+
+// otherHardwareJS is contract.ts OtherHardware.
+type otherHardwareJS struct {
+	Vendor string   `json:"vendor"`
+	Listed []string `json:"listed"`
+	Model  string   `json:"model"`
+	Kept   string   `json:"kept"`
+}
+
+// otherHardwareOf is an open finding's hardware note (Evidence.Hardware) as the API names it: the vendor's own record lists the CVE
+// only on other hardware than the model the device states, and why Vedette keeps it open. nil for a handled finding and any other.
+func otherHardwareOf(f Finding) *otherHardwareJS {
+	if f.State != StateOpen || f.Evidence == nil || f.Evidence.Hardware == nil {
+		return nil
+	}
+	n := f.Evidence.Hardware
+	return &otherHardwareJS{Vendor: n.Vendor, Listed: slices.Clone(n.Listed), Model: n.Model, Kept: n.Kept}
 }
 
 // foundByAI reports whether a finding rests on the AI's reading of the vendor's statement (range origin ai_read): the finding the lists mark
@@ -493,7 +513,7 @@ func foundByCommunity(f Finding) bool {
 func cveRow(v View) cveRowJS {
 	return cveRowJS{ID: v.Finding.ID, CVE: v.Finding.CVE, Status: v.Status(), Severity: severityJS(v.Severity), Verified: string(v.Finding.Verified),
 		Check: v.SafeCheck, Urgency: urgencyOf(v), Verification: verificationOf(v.Finding, v.Events), Held: heldOf(v.Finding, v.Events), AI: foundByAI(v.Finding),
-		Community: foundByCommunity(v.Finding)}
+		Community: foundByCommunity(v.Finding), OtherHardware: otherHardwareOf(v.Finding)}
 }
 
 type reasonJS struct {
@@ -767,6 +787,8 @@ type ViewJS struct {
 	Events       []eventJS      `json:"events"`
 	AICheck      *CheckJS       `json:"ai_check"`
 	Identity     *identityJS    `json:"identity"`
+	// OtherHardware is CveRow's: the finding page says what the vendor lists and offers "Not relevant" with that evidence
+	OtherHardware *otherHardwareJS `json:"other_hardware"`
 }
 
 // identityJS is contract.ts View.identity.
@@ -804,7 +826,8 @@ func (v View) JSON() ViewJS {
 	out := ViewJS{ID: f.ID, CVE: f.CVE, Device: deviceRef(v.Device), Software: softwareRef(v), Status: v.Status(), Urgency: urgencyOf(v),
 		Severity: severityJS(v.Severity), Verification: verificationOf(f, v.Events), Handled: handledOf(f), Reopened: reopenedOf(f, v.Events),
 		Held: heldOf(f, v.Events), Fix: fixOf(f.FixKey, f.Fix, productName(f, v.Line)), SameCVE: []sameJS{}, FirstSeen: store.FormatTS(f.FirstSeen),
-		LastSeen: store.FormatTS(f.LastSeen), Events: []eventJS{}, AICheck: checkJS(v.AICheck), Identity: identityOfView(v.Identity)}
+		LastSeen: store.FormatTS(f.LastSeen), Events: []eventJS{}, AICheck: checkJS(v.AICheck), Identity: identityOfView(v.Identity),
+		OtherHardware: otherHardwareOf(f)}
 	for _, o := range v.Same {
 		out.SameCVE = append(out.SameCVE, sameJS{ID: o.Finding.ID, Software: softwareRef(o), Status: o.Status()})
 	}

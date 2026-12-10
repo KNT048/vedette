@@ -47,18 +47,32 @@ findings and questions (`snapshot`), runs the write, matches in the request the 
 `inventory.Config.MatchOutcome` wired in `cmd/vedette`; findings' own changes through `rematch`), each under the device's lock and in a
 goroutine cut loose from the request, at most `PersonMatchSlots` (2) people's matches at once on the box, waits at most `MatchWait`
 (10 s), and answers the difference. Once the write is saved Settle never fails: a result it cannot read is `failed` with "The change is
-saved; its result could not be read".
+saved; its result could not be read"; a match that panics is that device's failure, logged, never the end of the process. Every match
+ends with the service (`ServiceConfig.Life`, the server's context): a stop waits neither for a slot nor for a match a write left
+running. A device the reader still has an event under the old-news mark for (`BaselineFor`: a first catalogue load's baseline) is
+not matched in the request, so its backlog stays old news and alerts nobody: the outcome is pending past the event log's head, with
+`other_changes` (the backlog will be in what is read later), and the reader matches it under the mark. When `BaselineFor` cannot be
+read, every device is treated so (pending): a backlog is never risked as news.
 - `state` `settled` (every match ended: the counts are the result), `pending` (a match still runs or waits for a slot past the wait:
   it goes on, the counts are what changed so far, `follow.after` is the event log's place after the write, 0 for findings' own change
-  which has no event), `failed` (a match failed, also while another still runs: `follow` stays; `failed_why` in words; the write stands
+  which has no event, `follow.other_changes` what the answer already knew of other changes, for the later read), `failed` (a match failed, also while another still runs: `follow` stays; `failed_why` in words; the write stands
   and the hourly pass matches the device), `findings_off` (the module is off: `cmd/vedette`'s `matchOutcome` saves the write and
   matches nothing), `unknown` (read later only: nothing shows the device was matched since the write).
 - `opened`, `closed` (patched, not relevant, false positive), `handled` (accepted risk or mitigated: still affected, never told as
-  closed), `reopened`: counts and the first five CVE ids; `questions`: open now, added, removed, asked again and the main
+  closed), `reopened`: counts of (device, CVE) pairs, not rows, and the first five CVE ids, each once, in CVE order. A (device, CVE)
+  closed only when no open finding of the CVE is left on that device: a finding folded into another row of its CVE there (a line's or
+  a source's parts joined) is no change, folded into a row a person accepted or mitigated it is handled, never closed; opened only
+  when none of it was open there before. A row that kept its id is judged on the device it is on after (a split moved it). A device
+  merged into another (gone after the write) is judged on the CVE across the devices left: closed only when none has it open,
+  handled when one has it accepted or mitigated, counted once. A CVE that closes on one named device and stays open on another
+  closed there (`TestDiffSnapshots_AFoldedFindingIsNoChangeOfItsCVE`, `TestWiringAMergeClosesNoCVEThatStaysOpen`); `questions`: open now, added, removed, asked again and the main
   thing asked in words (`questionWords`); `unchanged_why` when nothing changed (matched and unchanged, nothing the match reads
   changed, or the device is ignored); `other_changes` when someone else changed the devices' software since the write started
-  (inventory's software history, `OthersChanged`; the write's own rows are not someone else's), or when a match of a device ran or
-  waited as the write started (its lock held, or the reader has events of it still to handle: `PendingFor`, `Bus.Waiting`).
+  (inventory's software history, `OthersChanged`: the rows the request's own transactions wrote are its own, any other row is
+  someone else's; a sensor's change of the OS or model during the request is not counted), or when a match of a device ran or waited
+  as the write started (its lock held, a match findings' own change queued, `rematch`, or the reader has events of it still to handle:
+  `PendingFor`, `Bus.Waiting`). Known gap: findings' own change that dropped a device's stamp outside `rematch` and has not asked
+  for its match yet is not seen.
 - A device the write matched that the person did not name (Not this product applies to every device of the name) is counted from the
   history since the write started (`countSince`, `questionsSince`).
 
@@ -72,9 +86,11 @@ import: bulk, matched by the reader).
 `GET /findings/outcome` (viewer: whoever reads the device) reads it later: pending while a match a person's write asked for runs; then
 settled (failed when it failed) when a match of the device started since then or read the log past `after`; for a write with events
 (`after` > 0) settled once the `findings.match` reader is past `after`, pending before; else (findings' own change whose match a restart
-lost) unknown, never settled. Its counts come from `fnd_finding_event` since `since` and the questions as they are
-(`removed` is null: a question that went leaves no row); `other_changes` is relative to the reader (rows of the software history
-stamped at the instant of one of theirs are theirs). No table keeps outcomes. `since` is written to the millisecond
+lost) unknown, never settled. Its counts come from `fnd_finding_event` since `since`, per (device, CVE) with the same rules (a new
+row of a CVE open on its device then is not opened; a row closed while its CVE stays open there is no change), and the questions as
+they are (`removed` is null: a question that went leaves no row); `other_changes` is relative to the reader (rows of the software
+history stamped at the instant of one of theirs are theirs), or true when the query's `others` (the write's `follow.other_changes`)
+says the answer already included other changes (a baseline the reader matched, a match running then). No table keeps outcomes. `since` is written to the millisecond
 (`outcome.Millis`) so a page sends it back as it is. `Outcome` is one shared schema (`components.schemas.Outcome`, zod
 `.meta({ id: 'Outcome' })`). A match a person's write left running is lost with a restart; read after that a write with events
 follows the reader, and findings' own change is unknown.
@@ -223,10 +239,14 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   a line source, a description statement, Java SE) or CISA's key reaches it: most rows an entry's vendor names are that vendor's other
   products, and such a pair decides nothing. The package's tests read every skipped pair the full way too and fail if one would have
   said anything (`main_test.go`); the `matchshadow` build tag does the same on a copy of a real database.
-  Because an entry depends on the feeds' state alone, the adapter builds each one once per state (MatchStamp and PullStamp) and puts
-  every device's set together from them; what the clock changes (the distributions' state, the reporting window, the line sources'
-  freshness) is read again for every set, so a kept entry is never older than the data. `TestWiringKeptMatchSetIsTheCataloguesSet`,
-  `TestWiringKeptMatchEntriesFollowThePulls`, `TestWiringKeptMatchEntriesAreBuiltOnceForMatchesAtOnce`.
+  Because an entry depends on the feeds' data alone, the adapter keeps each one built and puts every device's set together from them.
+  After each committed write feeds says which CVEs' rows it changed (feeds `MatchChanges`, from the database's row hook
+  `store.WatchRows`): only those entries are built again and the exploited lists' part takes their new entries; a change of what every
+  entry reads (the CNA list, release lines, a feed switched, the CNA list's freshness, or a write the hook could not name) builds every
+  entry again. What the clock changes (the distributions' state, the reporting window, the line sources' freshness) is read again for
+  every set, so a kept entry is never older than the data. `TestWiringKeptMatchSetIsTheCataloguesSet`,
+  `TestWiringKeptMatchEntriesFollowEveryWrite`, `TestWiringKeptMatchListSpliceIsTheListReadWhole`,
+  `TestWiringKeptMatchEntriesAreBuiltOnceForMatchesAtOnce`; on a copy of a real database `TestPerfKeptFollowsWrites` (`-tags perf`).
 - **M-8 One fix resolver.** `FixOf(device, line, CVE)` is the only reading of what fixes a finding; the match write stores it with
   `fix_key` and `range_origin`. The fix carries its channel (`fix_channel`): `ubuntu_pro` when only Ubuntu Pro's archive has the
   distribution's fixed package (a public fix of the same package wins), `esu` when the Windows build comes only with Extended Security
@@ -1247,6 +1267,18 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   releases inside one kernel series (its stable kernel moves to them; a release never changes series), and a long-term-support
   series shipped as a source of its own (Debian 11's linux-6.1, signed by linux-signed-6.1-amd64) is judged by that source's rows.
   `TestDistroKernelOnceOnTheRunningKernel`, `TestCount_DistributionKernelFindings`, `TestMatchAsset_DebianKernelComparesOnlyInsideItsSeries`.
+  Only those distributions' kernels are their builds: an agent's reading whose origin is `upstream` (`PkgOriginUpstream`, not
+  packaged: agent-intake's Kernel row of an Alpine or Arch machine, the upstream stable release it runs, read from uname -r) is the
+  upstream build at that release (`swInfo.runningUpstream`): `distroBuilt` is false and its build is upstream, so NVD's ranges and
+  the upstream project's records open its finding and the closing gate proves it gone from them once the machine runs a fixed release,
+  and no distribution's data (Alpine's secdb lists fixed apk releases of the package, not the kernel that runs) speaks for it. Every
+  other Linux kernel row (a deb or rpm Kernel line, a person's entry, a scan's) is judged as before; only a reading of the Linux
+  kernel's identity is ever one. Agent-intake makes the row only when the package it names is of the same upstream release as uname -r.
+  An Alpine -r1 or Arch archN build that backports a fix under the same upstream release keeps the finding open (the safe direction),
+  and a vendor's kernel packaged for Alpine (postmarketOS and the like) is judged by NVD's ranges as well. A person's correction of
+  such a row is their own entry, without the mark: its finding is held open by the closing gate, never closed wrongly.
+  `TestReporterKernel_AlpineRunningKernelOpensAndClosesByNVD`, `TestReporterKernel_ArchRunningKernelOpensAndClosesByNVD`,
+  `TestReporterKernel_UbuntuKernelRowStaysTheDistributions` (cmd/vedette).
 - **INV-15** A Windows release line is judged by its build revision against Microsoft's fixed builds (`windows.go`).
 - **INV-15a** An entry whose NVD list names only Windows releases older than the device's (by build, or releases before Windows 10)
   states nothing about the device's release: that the list leaves it out is never a proof, however long the list has stood (CISA's or

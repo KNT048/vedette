@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"log/slog"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -64,7 +65,7 @@ func TestSettle_AWriteThatClosesAFindingSaysSo(t *testing.T) {
 		t.Fatalf("outcome %+v, want the finding opened again", o)
 	}
 	// read later, from the history: the same answer
-	later, err := e.svc.OutcomeSince(t.Context(), "a-1", o.Since.Time, 0, outcomeUser)
+	later, err := e.svc.OutcomeSince(t.Context(), "a-1", o.Since.Time, 0, false, outcomeUser)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -116,7 +117,7 @@ func TestSettle_PendingPastTheWaitThenSettledLater(t *testing.T) {
 	if o.State != oc.Pending || o.Follow == nil || o.Closed.Count != 0 {
 		t.Fatalf("outcome %+v, want pending with follow", o)
 	}
-	now, err := e.svc.OutcomeSince(t.Context(), "a-1", o.Since.Time, o.Follow.After, outcomeUser)
+	now, err := e.svc.OutcomeSince(t.Context(), "a-1", o.Since.Time, o.Follow.After, false, outcomeUser)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -127,14 +128,14 @@ func TestSettle_PendingPastTheWaitThenSettledLater(t *testing.T) {
 	if err := e.svc.matches.waitIdle(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	later, err := e.svc.OutcomeSince(t.Context(), "a-1", o.Since.Time, o.Follow.After, outcomeUser)
+	later, err := e.svc.OutcomeSince(t.Context(), "a-1", o.Since.Time, o.Follow.After, false, outcomeUser)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if later.State != oc.Settled || later.Closed.Count != 1 || later.Closed.CVEs[0] != qnapRanged.CVE {
 		t.Fatalf("read later %+v, want settled with the finding closed", later)
 	}
-	if _, err := e.svc.OutcomeSince(t.Context(), "a-404", o.Since.Time, 0, outcomeUser); !errors.Is(err, ErrUnknownAsset) {
+	if _, err := e.svc.OutcomeSince(t.Context(), "a-404", o.Since.Time, 0, false, outcomeUser); !errors.Is(err, ErrUnknownAsset) {
 		t.Fatalf("an unknown device: %v", err)
 	}
 }
@@ -153,7 +154,7 @@ func TestSettle_AFailedMatchSaysWhy(t *testing.T) {
 	if o.State != oc.Failed || o.FailedWhy == "" || o.Follow != nil {
 		t.Fatalf("outcome %+v, want failed with why", o)
 	}
-	later, err := e.svc.OutcomeSince(t.Context(), "a-1", o.Since.Time, 1, outcomeUser)
+	later, err := e.svc.OutcomeSince(t.Context(), "a-1", o.Since.Time, 1, false, outcomeUser)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -286,12 +287,30 @@ func TestDiffSnapshots_AMovedFindingIsNoChange(t *testing.T) {
 		questions: map[string]snapQuestion{"q-1": {asset: "a-2", kind: QuestionPlatform, open: true}, "q-2": {asset: "a-2", kind: QuestionVersionNeeded, open: true}},
 	}
 	var o oc.Outcome
-	asked, open := diffSnapshots(&o, before, after, []string{"a-1"})
+	asked, open := diffSnapshots(&o, before, after, []string{"a-1"}, nil)
 	if o.Opened.Count != 0 || o.Reopened.Count != 0 || o.Closed.Count != 1 || o.Closed.CVEs[0] != "CVE-2026-0003" {
 		t.Fatalf("findings %+v", o)
 	}
 	if o.Questions.Added != 0 || o.Questions.Open != 1 || *o.Questions.Removed != 0 || len(asked) != 0 || open[QuestionPlatform] != 1 {
 		t.Fatalf("questions %+v", o.Questions)
+	}
+}
+
+// waitLeft returns once no person's match of the device is asked for any more (its result is sent).
+func (l *matchLedger) waitLeft(ctx context.Context, id string) {
+	for {
+		l.mu.Lock()
+		l.init()
+		n, ch := l.inflight[id], l.idle
+		l.mu.Unlock()
+		if n == 0 {
+			return
+		}
+		select {
+		case <-ch:
+		case <-ctx.Done():
+			return
+		}
 	}
 }
 
@@ -327,7 +346,7 @@ func TestSettle_AcceptedRiskIsNeverToldClosed(t *testing.T) {
 	if o.Handled.Count != 1 || o.Handled.CVEs[0] != qnapRanged.CVE || o.Closed.Count != 0 {
 		t.Fatalf("outcome %+v, want the finding handled, not closed", o)
 	}
-	later, err := e.svc.OutcomeSince(t.Context(), "a-1", o.Since.Time, 0, outcomeUser)
+	later, err := e.svc.OutcomeSince(t.Context(), "a-1", o.Since.Time, 0, false, outcomeUser)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -361,7 +380,7 @@ func TestSettle_PeoplesMatchesAreBounded(t *testing.T) {
 	if err := e.svc.matches.waitIdle(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	later, err := e.svc.OutcomeSince(t.Context(), "a-1", o.Since.Time, o.Follow.After, outcomeUser)
+	later, err := e.svc.OutcomeSince(t.Context(), "a-1", o.Since.Time, o.Follow.After, false, outcomeUser)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -428,12 +447,20 @@ func TestSettle_ASavedWriteWhoseResultCannotBeReadIsAnOutcome(t *testing.T) {
 func TestSettle_AFailureIsNotHiddenByAPendingMatch(t *testing.T) {
 	t.Parallel()
 	e := outcomeWorld(t)
-	e.svc.matchWait = time.Millisecond
 	e.inv.mu.Lock()
 	e.inv.matchErr = map[string]error{"a-1": errors.New("the device could not be read")}
 	e.inv.mu.Unlock()
 	if err := e.svc.matches.acquire(t.Context(), "a-2"); err != nil {
 		t.Fatal(err)
+	}
+	// the wait ends once a-1's match is done (failed), a-2's still waiting for its lock: on a state, never a clock
+	end := make(chan time.Time, 1)
+	e.svc.waitDone = func() <-chan time.Time {
+		go func() {
+			e.svc.matches.waitLeft(t.Context(), "a-1")
+			end <- time.Time{}
+		}()
+		return end
 	}
 	o, err := e.svc.Settle(t.Context(), []string{"a-1"}, outcomeUser, func(context.Context) ([]string, error) { return []string{"a-1", "a-2"}, nil })
 	e.svc.matches.release("a-2")
@@ -458,16 +485,16 @@ func TestOutcomeSince_NothingConfirmsAMatchIsUnknown(t *testing.T) {
 		t.Fatal(err)
 	}
 	e.svc.matches.forget() // the box restarted: nothing in memory
-	if later, err := e.svc.OutcomeSince(t.Context(), "a-1", o.Since.Time, 0, outcomeUser); err != nil || later.State != oc.Unknown {
+	if later, err := e.svc.OutcomeSince(t.Context(), "a-1", o.Since.Time, 0, false, outcomeUser); err != nil || later.State != oc.Unknown {
 		t.Fatalf("no event, nothing in memory: %+v %v", later, err)
 	}
 	past := false
 	e.svc.cfg.MatchPast = func(int64) bool { return past }
-	if later, _ := e.svc.OutcomeSince(t.Context(), "a-1", o.Since.Time, 7, outcomeUser); later.State != oc.Pending {
+	if later, _ := e.svc.OutcomeSince(t.Context(), "a-1", o.Since.Time, 7, false, outcomeUser); later.State != oc.Pending {
 		t.Fatalf("the reader behind: %+v", later)
 	}
 	past = true
-	if later, _ := e.svc.OutcomeSince(t.Context(), "a-1", o.Since.Time, 7, outcomeUser); later.State != oc.Settled || later.Closed.Count != 1 {
+	if later, _ := e.svc.OutcomeSince(t.Context(), "a-1", o.Since.Time, 7, false, outcomeUser); later.State != oc.Settled || later.Closed.Count != 1 {
 		t.Fatalf("the reader past the write: %+v", later)
 	}
 }
@@ -523,7 +550,7 @@ func TestSettle_ARealReaderAndAPersonMatchTheChangeOnce(t *testing.T) {
 	if o.State != oc.Pending || o.Follow == nil || o.Follow.After == 0 {
 		t.Fatalf("outcome %+v, want pending with the event to follow", o)
 	}
-	if now, _ := e.svc.OutcomeSince(t.Context(), "a-1", o.Since.Time, o.Follow.After, outcomeUser); now.State != oc.Pending {
+	if now, _ := e.svc.OutcomeSince(t.Context(), "a-1", o.Since.Time, o.Follow.After, false, outcomeUser); now.State != oc.Pending {
 		t.Fatalf("read while both wait: %+v", now)
 	}
 	e.svc.matches.release("a-1")
@@ -536,7 +563,7 @@ func TestSettle_ARealReaderAndAPersonMatchTheChangeOnce(t *testing.T) {
 	if n := reads.Load(); n != 2 { // one match (it reads the device twice: before and inside its write); the other skipped
 		t.Fatalf("%d reads of the device: the change was matched more than once", n)
 	}
-	later, err := e.svc.OutcomeSince(t.Context(), "a-1", o.Since.Time, o.Follow.After, outcomeUser)
+	later, err := e.svc.OutcomeSince(t.Context(), "a-1", o.Since.Time, o.Follow.After, false, outcomeUser)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -554,5 +581,210 @@ func TestSettle_ARealReaderAndAPersonMatchTheChangeOnce(t *testing.T) {
 	}
 	if n := reads.Load(); n != 4 {
 		t.Fatalf("%d reads after a restart: the reader skipped a device nothing had matched", n)
+	}
+}
+
+// A finding folded into another row of its CVE (a device merged into another, a source's parts joined into one row) did not close:
+// the (device, CVE) counts, not the row; a new row of a CVE open there before did not open it; one folded into a row a person accepted
+// is handled, never closed; a CVE whose every row closed did, once; a CVE that closes on one named device while it stays open on
+// another closed there.
+func TestDiffSnapshots_AFoldedFindingIsNoChangeOfItsCVE(t *testing.T) {
+	t.Parallel()
+	const x, y, z, w = "CVE-2026-0001", "CVE-2026-0002", "CVE-2026-0003", "CVE-2026-0004"
+	before := snapshot{findings: map[string]snapFinding{
+		"f-a": {asset: "a-1", cve: x, open: true}, "f-b": {asset: "a-2", cve: x, open: true}, // the merge: a-2 folds into a-1
+		"f-p1": {asset: "a-1", cve: y, open: true}, "f-p2": {asset: "a-1", cve: y, open: true}, // two parts of one source
+		"f-z":  {asset: "a-1", cve: z, open: true},
+		"f-wa": {asset: "a-1", cve: w, kept: true}, "f-wb": {asset: "a-2", cve: w, open: true}, // merged into a row a person accepted
+	}, questions: map[string]snapQuestion{}}
+	after := snapshot{findings: map[string]snapFinding{
+		"f-a":  {asset: "a-1", cve: x, open: true},
+		"f-p3": {asset: "a-1", cve: y, open: true}, // the parts joined into a new row
+		"f-z":  {asset: "a-1", cve: z, kept: true},
+		"f-wa": {asset: "a-1", cve: w, kept: true},
+	}, questions: map[string]snapQuestion{}}
+	merged := map[string]bool{"a-2": true}
+	var o oc.Outcome
+	diffSnapshots(&o, before, after, []string{"a-1", "a-2"}, merged)
+	if o.Closed.Count != 0 || o.Opened.Count != 0 || o.Reopened.Count != 0 || o.Handled.Count != 2 || !slices.Equal(o.Handled.CVEs, []string{z, w}) {
+		t.Fatalf("outcome %+v: a fold is no change of its CVE, an acceptance and a fold into one are handled", o)
+	}
+	after.findings["f-a"] = snapFinding{asset: "a-1", cve: x}
+	o = oc.Outcome{}
+	diffSnapshots(&o, before, after, []string{"a-1", "a-2"}, merged)
+	if o.Closed.Count != 1 || o.Closed.CVEs[0] != x {
+		t.Fatalf("outcome %+v: the CVE closed on every row is closed, once", o)
+	}
+	// no merge: a-1 closes x, a-2 keeps it open: closed on a-1
+	before = snapshot{findings: map[string]snapFinding{"f-a": {asset: "a-1", cve: x, open: true}, "f-b": {asset: "a-2", cve: x, open: true}},
+		questions: map[string]snapQuestion{}}
+	after = snapshot{findings: map[string]snapFinding{"f-a": {asset: "a-1", cve: x}, "f-b": {asset: "a-2", cve: x, open: true}},
+		questions: map[string]snapQuestion{}}
+	o = oc.Outcome{}
+	diffSnapshots(&o, before, after, []string{"a-1", "a-2"}, nil)
+	if o.Closed.Count != 1 || o.Closed.CVEs[0] != x || o.Changed() == false {
+		t.Fatalf("outcome %+v: a CVE closed on one device and open on another is closed there", o)
+	}
+}
+
+// A device the reader still has old news for (a first catalogue load's baseline) is not matched in the request: its backlog would be
+// news and alert. The outcome is pending, to follow past the event log's head.
+func TestSettle_ADeviceWithOldNewsWaitingIsLeftToTheReader(t *testing.T) {
+	t.Parallel()
+	e := outcomeWorld(t)
+	e.svc.cfg.EventHead = func(context.Context) (int64, error) { return 40, nil }
+	e.svc.cfg.BaselineFor = func(_ context.Context, devices []string) ([]string, error) { return devices, nil }
+	var reads atomic.Int64
+	e.inv.mu.Lock()
+	e.inv.onMatch = func(string) { reads.Add(1) }
+	e.inv.mu.Unlock()
+	o, err := e.svc.Settle(t.Context(), []string{"a-1"}, outcomeUser, e.setVersion("6.2.0"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if o.State != oc.Pending || o.Follow == nil || o.Follow.After != 40 || reads.Load() != 0 || o.Closed.Count != 0 {
+		t.Fatalf("outcome %+v with %d reads, want pending past 40 and no match in the request", o, reads.Load())
+	}
+	// the old news is in what the reader matches: the answer and the later read say it includes other changes
+	if !o.OtherChanges || !o.Follow.OtherChanges {
+		t.Fatalf("outcome %+v: the backlog is counted as the person's", o)
+	}
+	e.svc.cfg.MatchPast = func(int64) bool { return true }
+	if _, err := e.svc.OnMatchChanged(t.Context(), "a-1"); err != nil { // the reader's match
+		t.Fatal(err)
+	}
+	later, err := e.svc.OutcomeSince(t.Context(), "a-1", o.Since.Time, o.Follow.After, o.Follow.OtherChanges, outcomeUser)
+	if err != nil || later.State != oc.Settled || !later.OtherChanges {
+		t.Fatalf("read later %+v %v: the backlog is counted as the person's", later, err)
+	}
+	// not known whether a device waits for old news: left to the reader all the same, never matched as news
+	e.svc.cfg.BaselineFor = func(context.Context, []string) ([]string, error) { return nil, errors.New("the log could not be read") }
+	o, err = e.svc.Settle(t.Context(), []string{"a-1"}, outcomeUser, e.setVersion("6.1.1"))
+	if err != nil || o.State != oc.Pending || reads.Load() != 2 {
+		t.Fatalf("outcome %+v %v with %d reads, want pending and no match in the request", o, err, reads.Load())
+	}
+}
+
+// Read later, a finding created since the write on a device whose CVE was open then is a new row of it, not a new CVE; one that
+// closed while another row of its CVE stays open there is no change.
+func TestOutcomeSince_ANewRowOfAnOpenCVEIsNoChange(t *testing.T) {
+	t.Parallel()
+	e := outcomeWorld(t)
+	id := e.openFinding(t)
+	since := *e.clock
+	e.advance(time.Minute)
+	// a second line of the product on the device: a new finding of the same CVE, the first closed as patched
+	a := nas("6.1.1")
+	a.Software[0].Source, a.Software[0].SeenAt = "agent", *e.clock
+	a.Software = append(a.Software, Software{ID: "s-2", Display: "Photo Station", Vendor: "QNAP", Product: "Photo Station", Version: "6.1.0",
+		KevKeys: []string{"qnap|photo station"}, Source: "agent", SeenAt: *e.clock})
+	e.inv.mu.Lock()
+	e.inv.match["a-1"] = a
+	e.inv.mu.Unlock()
+	if _, err := e.svc.OnMatchChanged(t.Context(), "a-1"); err != nil {
+		t.Fatal(err)
+	}
+	if n := e.count(`SELECT count(*) FROM fnd_finding WHERE state = 'open'`); n != 2 {
+		t.Fatalf("%d open findings, want both lines", n)
+	}
+	later, err := e.svc.OutcomeSince(t.Context(), "a-1", since, 0, false, outcomeUser)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if later.Opened.Count != 0 {
+		t.Fatalf("read later %+v: a new row of a CVE open before opened it", later)
+	}
+	if _, _, err := e.svc.Handle(t.Context(), []string{id}, ResolutionNotRelevant, "Not this line.", time.Time{}, outcomeUser); err != nil {
+		t.Fatal(err)
+	}
+	if later, _ = e.svc.OutcomeSince(t.Context(), "a-1", since, 0, false, outcomeUser); later.Closed.Count != 0 {
+		t.Fatalf("read later %+v: a row closed while its CVE stays open on the device closed it", later)
+	}
+}
+
+// A match that panics is the device's failure, logged; the process goes on, and the slot and the device's lock are free again.
+func TestSettle_APanickingMatchIsAFailure(t *testing.T) {
+	t.Parallel()
+	e := outcomeWorld(t)
+	var boom atomic.Bool
+	boom.Store(true)
+	e.inv.mu.Lock()
+	e.inv.onMatch = func(string) {
+		if boom.Load() {
+			panic("a matcher bug")
+		}
+	}
+	e.inv.mu.Unlock()
+	o, err := e.svc.Settle(t.Context(), []string{"a-1"}, outcomeUser, e.setVersion("6.2.0"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if o.State != oc.Failed || o.FailedWhy == "" {
+		t.Fatalf("outcome %+v, want failed", o)
+	}
+	if _, m, ok := e.svc.matches.state("a-1"); !ok || m.err == nil { // the ledger reads the panic back as a failure
+		t.Fatalf("mark after the panic: %+v %v", m, ok)
+	}
+	boom.Store(false)
+	if o, err := e.svc.Settle(t.Context(), []string{"a-1"}, outcomeUser, e.setVersion("6.2.0")); err != nil || o.State != oc.Settled || o.Closed.Count != 1 {
+		t.Fatalf("after the panic: %+v %v", o, err)
+	}
+}
+
+// A match findings' own change queued for a device (its stamp dropped, its match not started yet) is another change for a person's
+// write meanwhile.
+func TestSettle_AQueuedMatchOfFindingsIsAnotherChange(t *testing.T) {
+	t.Parallel()
+	e := outcomeWorld(t)
+	done := e.svc.matches.queue([]string{"a-1"})
+	o, err := e.svc.Settle(t.Context(), []string{"a-1"}, outcomeUser, e.setVersion("6.2.0"))
+	done("a-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !o.OtherChanges {
+		t.Fatalf("outcome %+v: a queued match is not told", o)
+	}
+}
+
+// When the service ends, a person's match waiting for a slot ends with it: a stop never waits for it.
+func TestSettle_AWaitingMatchEndsWithTheService(t *testing.T) {
+	t.Parallel()
+	e := outcomeWorld(t)
+	life, stop := context.WithCancel(t.Context())
+	e.svc.cfg.Life = life
+	slots := e.svc.matches.slot()
+	for range PersonMatchSlots {
+		slots <- struct{}{}
+	}
+	t.Cleanup(func() {
+		for range PersonMatchSlots {
+			<-slots
+		}
+	})
+	stop()
+	e.svc.waitDone = func() <-chan time.Time { return nil } // no clock: Settle returns only when the match does
+	o, err := e.svc.Settle(t.Context(), []string{"a-1"}, outcomeUser, e.setVersion("6.2.0"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if o.State != oc.Failed {
+		t.Fatalf("outcome %+v, want the match ended with the service", o)
+	}
+}
+
+// A match findings' own change asked for that panics never leaves the device counted as queued.
+func TestRematch_APanickingMatchLeavesNothingQueued(t *testing.T) {
+	t.Parallel()
+	e := outcomeWorld(t)
+	e.inv.mu.Lock()
+	e.inv.onMatch = func(string) { panic("a matcher bug") }
+	e.inv.mu.Unlock()
+	func() {
+		defer func() { _ = recover() }()
+		e.svc.rematch(t.Context(), []string{"a-1"}, "a test")
+	}()
+	if e.svc.matches.busy([]string{"a-1"}) {
+		t.Fatal("the device stays queued after its match panicked")
 	}
 }

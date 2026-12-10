@@ -379,12 +379,13 @@ func TestDomainReuse_ScopeCovers(t *testing.T) {
 		{name: "a path skipped then is scanned now", sum: settingsSummary{Speed: SpeedNormal, SkipPaths: []string{"/api"}}, d: all},
 		{name: "gentle then, normal now", sum: settingsSummary{Speed: SpeedGentle}, d: all},
 		{name: "an unknown group name", sum: settingsSummary{Off: []string{"something new"}, Speed: SpeedNormal}, d: all},
+		{name: "an automatic source with the safe checks and OpenVAS, a person's step", sum: settingsSummary{Set: "automatic", Speed: SpeedNormal}, d: DeepSettings{OpenVAS: true, Speed: SpeedNormal}},
 	} {
 		st := step
 		if tc.step != nil {
 			st = tc.step(st)
 		}
-		if why := scopeCovers(tc.sum, tc.d, st); (why == "") != tc.ok {
+		if why := scopeCovers(tc.sum, tc.d.Groups(), st); (why == "") != tc.ok {
 			t.Errorf("%s: scopeCovers = %q, want reuse %v", tc.name, why, tc.ok)
 		}
 	}
@@ -493,8 +494,9 @@ func TestDomainReuse_OpenVASOfAWiderSourceIsNotReused(t *testing.T) {
 	}
 }
 
-// reuseNarrower alone: a finding of a check the domain's step would not run (a script group its settings turn off, a disruptive
-// group of the source's run it does not have) is never taken; equal groups are.
+// reuseNarrower alone: a finding of a check the domain's step would not run (a script group the source's run allowed and the step
+// does not, a disruptive group of the source's run it does not have) is never taken; equal groups are. The source's groups are those
+// its summary recorded, whichever set it ran with.
 func TestDomainReuse_Narrower(t *testing.T) {
 	t.Parallel()
 	def := DefaultDeepSettings() // DoS off: logins and the checks that may change data on
@@ -506,21 +508,24 @@ func TestDomainReuse_Narrower(t *testing.T) {
 	withD.Mode.Disruptive, withD.Mode.Logins, withD.Mode.Change = true, true, true
 	noLogins := plain
 	noLogins.Groups &^= GroupLogins
+	safe := GroupWebActive | GroupOpenVAS // a run without the disruptive groups (an automatic scan with the safe checks: GroupOpenVAS)
 	for _, tc := range []struct {
-		name       string
-		step       ScanTarget
-		disruptive bool
-		ins        []issueIn
-		ok         bool
+		name string
+		step ScanTarget
+		src  Groups
+		ins  []issueIn
+		ok   bool
 	}{
-		{"equal, no disruptive checks", plain, false, []issueIn{script, vas}, true},
-		{"equal, with the disruptive checks", withD, true, []issueIn{script, vas, dis}, true},
-		{"the source's run had the disruptive checks, the step not: OpenVAS", plain, true, []issueIn{vas}, false},
-		{"the source's run had the disruptive checks, the step not: no finding to take", plain, true, nil, true},
-		{"the step's settings turn logins off: a script finding", noLogins, false, []issueIn{script}, false},
-		{"the step's settings turn logins off: only OpenVAS of a run without the disruptive checks", noLogins, false, []issueIn{vas}, true},
+		{"equal, no disruptive checks", plain, safe, []issueIn{script, vas}, true},
+		{"equal, with the disruptive checks", withD, def.Groups(), []issueIn{script, vas, dis}, true},
+		{"the source's run had the disruptive checks, the step not: OpenVAS", plain, def.Groups(), []issueIn{vas}, false},
+		{"the source's run had the disruptive checks, the step not: a script finding", plain, def.Groups(), []issueIn{script}, true},
+		{"the source's run had the disruptive checks, the step not: no finding to take", plain, def.Groups(), nil, true},
+		{"the step's settings turn logins off: a script finding", noLogins, def.Groups(), []issueIn{script}, false},
+		{"the step's settings turn logins off: only OpenVAS of a run without the disruptive checks", noLogins, safe, []issueIn{vas}, true},
+		{"an automatic source with the safe checks, a person's step: OpenVAS", withD, GroupOpenVAS, []issueIn{vas}, true},
 	} {
-		if why := reuseNarrower(tc.step, def, tc.disruptive, tc.ins); (why == "") != tc.ok {
+		if why := reuseNarrower(tc.step, tc.src, nil, tc.ins); (why == "") != tc.ok {
 			t.Errorf("%s: reuseNarrower = %q, want reuse %v", tc.name, why, tc.ok)
 		}
 	}
@@ -541,7 +546,7 @@ func TestDomainReuse_Narrower(t *testing.T) {
 		{"both skip a port: a script finding", skips, skipped, []issueIn{script}, true},
 		{"neither skips a port: a script finding", plain, def, []issueIn{script}, true},
 	} {
-		if why := reuseNarrower(tc.step, tc.d, false, tc.ins); (why == "") != tc.ok {
+		if why := reuseNarrower(tc.step, tc.d.Groups()&^disruptiveGroups, tc.d.SkipPorts, tc.ins); (why == "") != tc.ok {
 			t.Errorf("%s: reuseNarrower = %q, want reuse %v", tc.name, why, tc.ok)
 		}
 	}

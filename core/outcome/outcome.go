@@ -37,14 +37,25 @@ const (
 // MaxCVEs is how many CVE ids a count lists; the count says how many there are in all.
 const MaxCVEs = 5
 
-// CVEs is a count of findings and the first MaxCVEs of their CVE ids, in order.
+// CVEs is a count of the CVEs of devices that changed one way and the first MaxCVEs of their ids, in order: a CVE counts once per
+// device, whatever number of its findings (one per software line, a device merged into another) changed the same way, and is listed
+// once.
 type CVEs struct {
 	Count int      `json:"count"`
 	CVEs  []string `json:"cves"`
+	seen  map[string]bool
 }
 
-// Add counts one finding of cve; the id is listed while fewer than MaxCVEs are (a CVE already listed is not listed twice).
-func (c *CVEs) Add(cve string) {
+// Add counts cve on device once (added again it changes nothing); its id is listed once, while fewer than MaxCVEs are.
+func (c *CVEs) Add(device, cve string) {
+	k := device + "\x00" + cve
+	if c.seen[k] {
+		return
+	}
+	if c.seen == nil {
+		c.seen = map[string]bool{}
+	}
+	c.seen[k] = true
 	c.Count++
 	if cve != "" && len(c.CVEs) < MaxCVEs && !slices.Contains(c.CVEs, cve) {
 		c.CVEs = append(c.CVEs, cve)
@@ -106,6 +117,9 @@ type Questions struct {
 type Follow struct {
 	// After is the last event of the event log when the write was done: the result is known once the devices were matched past it.
 	After int64 `json:"after"`
+	// OtherChanges: the write's outcome already includes other changes (a match running or queued, old news waiting for the reader):
+	// send it back, so the later read says so too.
+	OtherChanges bool `json:"other_changes"`
 }
 
 // Outcome is what came of a person's write for the findings of the devices it changed. Times are UTC, to the millisecond, like every

@@ -25,8 +25,6 @@ type outcomeFake struct {
 	svc   func() *inventory.Service
 	now   func() time.Time // the service's clock: a write starts at it
 	calls []outcomeCall
-	// after runs once the write is done, before the history is read (a sensor's report meanwhile)
-	after func(ctx context.Context)
 }
 
 func (f *outcomeFake) run(ctx context.Context, actor string, devices []string, write func(context.Context) ([]string, error)) (outcome.Outcome, error) {
@@ -34,9 +32,6 @@ func (f *outcomeFake) run(ctx context.Context, actor string, devices []string, w
 	matched, err := write(ctx)
 	if err != nil {
 		return outcome.Outcome{}, err
-	}
-	if f.after != nil {
-		f.after(ctx)
 	}
 	others, err := f.svc().OthersChangedSoftware(ctx, append(slices.Clone(devices), matched...), since, actor)
 	if err != nil {
@@ -87,15 +82,13 @@ func TestOutcome_AWriteSaysWhichDevicesItAskedToMatch(t *testing.T) {
 	if got := f.last(t); !slices.Contains(got.matched, id) || got.others || c["outcome"] == nil {
 		t.Fatalf("POST software: %+v %v", got, c)
 	}
-	// a sensor reports the device's software while the person's write is matched: someone else's change
-	f.after = func(ctx context.Context) {
-		if err := a.svc.ReplaceSoftware(ctx, observe.AssetHint{IP: netip.MustParseAddr("192.168.30.9")}, observe.Nmap, nil, []observe.Software{
-			{Display: "OpenSSH", Vendor: "OpenBSD", Product: "OpenSSH", Version: "9.6", Confidence: 0.9},
-		}); err != nil {
-			t.Error(err)
-		}
-	}
+	// a sensor reports the device's software in the same instant the person's write starts, in its own call: someone else's change
 	a.tick(time.Minute)
+	if err := a.svc.ReplaceSoftware(t.Context(), observe.AssetHint{IP: netip.MustParseAddr("192.168.30.9")}, observe.Nmap, nil, []observe.Software{
+		{Display: "OpenSSH", Vendor: "OpenBSD", Product: "OpenSSH", Version: "9.6", Confidence: 0.9},
+	}); err != nil {
+		t.Fatal(err)
+	}
 	a.want("PATCH", "/inventory/devices/"+id, "operator", `{"os":"FortiOS 7.2.6"}`, 200, "")
 	if got := f.last(t); !got.others {
 		t.Fatalf("a sensor's report meanwhile is not told: %+v", got)

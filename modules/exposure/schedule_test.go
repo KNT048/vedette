@@ -45,34 +45,56 @@ func (e *env) runOf(id string) (trigger, by string) {
 	return trigger, by
 }
 
-// Every target gets its schedule when it is added (weekly, inside the scan window, as the terms say) and loses it when it is deleted;
-// a target stored without one gets it at start.
-func TestSchedule_EveryTargetHasOne(t *testing.T) {
+// No target gets a schedule by itself: not when it is added (a domain, a typed IP, the box's own IP), not when the box starts again
+// (a new service over the same database registers its owners and saves nothing). A target's automatic scans go with it when it is
+// deleted.
+func TestSchedule_NoTargetGetsOneByItself(t *testing.T) {
 	t.Parallel()
 	e, sch := scheduleEnv(t)
 	d := e.addVerifiedDomain()
-	v, err := sch.Get(e.ctx(), ScheduleKey(d.ID))
-	if err != nil || !v.Saved || !v.Enabled || v.Rule.Freq != schedule.Weekly || v.Rule.Window != schedule.WindowGlobal || v.EditRole != "admin" ||
-		v.Limits.MinEveryMinutes != MinScheduleMinutes || v.Limits.Reason == "" {
-		t.Fatalf("the default schedule: %+v %v", v, err)
-	}
 	ip := e.detect(ipA)[0]
-	if n := e.count(`SELECT count(*) FROM core_schedule WHERE owner_key = ?`, ScheduleKey(ip.ID)); n != 1 {
-		t.Fatalf("the box's IP has no schedule: %d", n)
-	}
-	e.exec(`DELETE FROM core_schedule WHERE owner_key = ?`, ScheduleKey(ip.ID))
-	if err := e.svc.EnsureSchedules(e.ctx()); err != nil {
+	typed, err := e.svc.addIP(e.ctx(), "admin@acme.example", ipC)
+	if err != nil {
 		t.Fatal(err)
 	}
-	// the public IP detection's own schedule is also exposure's; only the targets' schedules count here
-	if n := e.count(`SELECT count(*) FROM core_schedule WHERE owner_module = 'exposure' AND owner_key <> ?`, PublicIPScheduleKey); n != 2 {
-		t.Fatalf("schedules after the start: %d", n)
+	targets := func() int {
+		// the public IP detection's own schedule is also exposure's; only the targets' schedules count here
+		return e.count(`SELECT count(*) FROM core_schedule WHERE owner_module = 'exposure' AND owner_key <> ?`, PublicIPScheduleKey)
+	}
+	if n := targets(); n != 0 {
+		t.Fatalf("schedules after adding three targets: %d", n)
+	}
+	for _, id := range []string{d.ID, ip.ID, typed.ID} {
+		v, err := sch.Get(e.ctx(), ScheduleKey(id))
+		if err != nil || v.Saved || v.Enabled || v.EditRole != "admin" || v.Limits.MinEveryMinutes != MinScheduleMinutes {
+			t.Fatalf("the schedule of a new target: %+v %v", v, err)
+		}
+		if n := e.node(id).AutoScan; n.State != AutoNone || n.Light != nil {
+			t.Fatalf("the status of a new target: %+v", n)
+		}
+	}
+	again, err := schedule.New(schedule.Config{DB: e.db, Clock: e.clock.Now}) // the box starts again
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg := e.svc.cfg
+	cfg.Schedules = again
+	e.useService(cfg)
+	if err := again.Start(e.ctx()); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(again.Close)
+	if n := targets(); n != 0 {
+		t.Fatalf("schedules after a start: %d", n)
+	}
+	if err := e.svc.PutAutoScan(e.ctx(), admin2FA, d.ID, safeAuto()); err != nil {
+		t.Fatal(err)
 	}
 	if err := e.svc.Delete(e.ctx(), "admin@acme.example", d.ID); err != nil {
 		t.Fatal(err)
 	}
-	if n := e.count(`SELECT count(*) FROM core_schedule WHERE owner_key = ?`, ScheduleKey(d.ID)); n != 0 {
-		t.Fatalf("a deleted target keeps its schedule: %d", n)
+	if n := e.count(`SELECT count(*) FROM core_schedule WHERE owner_key = ?`, ScheduleKey(d.ID)) + e.count(`SELECT count(*) FROM exp_schedule_setting WHERE target_id = ?`, d.ID); n != 0 {
+		t.Fatalf("a deleted target keeps its automatic scans: %d", n)
 	}
 	if _, err := sch.Get(e.ctx(), ScheduleKey(d.ID)); !errors.Is(err, schedule.ErrUnknownOwner) {
 		t.Fatalf("the schedule of a deleted target: %v", err)
@@ -80,8 +102,9 @@ func TestSchedule_EveryTargetHasOne(t *testing.T) {
 }
 
 // Set, preview, pause, run once and the due time through core/schedule: every 3 days at 02:30 on working days, the next three starts;
-// an interval under the owner's limit refused with its reason; a pause holds the due time; Run once now queues a person's scan; a due
-// scan needs the current testing terms (skipped with the reason without them) and runs as the box, never with the disruptive checks.
+// an interval under the owner's limit refused with its reason; a pause holds the due time; Run once now queues a scan the person
+// asked for; a due scan runs as the box. Both are runs of the schedule and run the automatic checks (none set up here: no disruptive
+// check), whoever pressed.
 func TestSchedule_SetPreviewPauseRunOnce(t *testing.T) {
 	t.Parallel()
 	e, sch := scheduleEnv(t)
@@ -133,8 +156,8 @@ func TestSchedule_SetPreviewPauseRunOnce(t *testing.T) {
 		t.Fatalf("run once now: %q %v", runID, err)
 	}
 	e.waitScan(runID)
-	if trig, by := e.runOf(runID); trig != "manual" || by != "admin@acme.example" || runner.calls != 1 {
-		t.Fatalf("run once now: %s by %s, %d scans", trig, by, runner.calls)
+	if trig, by := e.runOf(runID); trig != "manual" || by != "admin@acme.example" || runner.calls != 1 || runner.last.Set != SetAutomatic || runner.last.Mode.Disruptive {
+		t.Fatalf("run once now: %s by %s, %d scans, %+v", trig, by, runner.calls, runner.last)
 	}
 	if _, err := sch.RunNow(e.ctx(), key, "admin@acme.example"); err == nil || !strings.Contains(err.Error(), "less than 10 minutes") {
 		t.Fatalf("run once again at once: %v", err)
@@ -155,13 +178,13 @@ func TestSchedule_SetPreviewPauseRunOnce(t *testing.T) {
 	if trig, by := e.runOf(*v.LastRunID); trig != "schedule" || by != corerun.System || runner.calls != 2 {
 		t.Fatalf("the scheduled scan: %s by %s, %d scans", trig, by, runner.calls)
 	}
-	if m := runner.last.Mode; !m.Full || m.Disruptive {
-		t.Fatalf("the scheduled scan's mode: %+v", m)
+	if m := runner.last.Mode; !m.Full || m.Disruptive || runner.last.Set != SetAutomatic {
+		t.Fatalf("the scheduled scan's mode: %+v", runner.last)
 	}
-	if m, err := e.svc.ModeNow(e.ctx(), SystemUser, d.ID); err != nil || m.Disruptive {
-		t.Fatalf("the mode the box's scan reads before a deep step: %+v %v", m, err)
+	if m, err := e.svc.ModeNow(e.ctx(), SetAutomatic, d.ID); err != nil || m.Disruptive {
+		t.Fatalf("the mode an automatic scan reads before a deep step: %+v %v", m, err)
 	}
-	if m, err := e.svc.ModeNow(e.ctx(), "admin@acme.example", d.ID); err != nil || !m.Disruptive {
+	if m, err := e.svc.ModeNow(e.ctx(), SetManual, d.ID); err != nil || !m.Disruptive {
 		t.Fatalf("a person's scan keeps the disruptive checks: %+v %v", m, err)
 	}
 	// switched off: the due time is skipped with the reason

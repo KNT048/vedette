@@ -10,12 +10,13 @@ import (
 
 // The testing terms of a target: accepted by default. Adding a target is the confirmation that it is the company's and that the
 // person is authorized to test it in depth, so every scan of a proven target is a deep scan (ScanMode.Full) and a scan a person starts
-// runs the disruptive checks too (ScanMode.Disruptive); the scans the box runs by itself on the schedule never do (boxMode). The
-// target's deep-scan settings turn groups off (narrow). Withdrawing the terms is deleting the target. The texts are the only copy: the
+// runs the disruptive checks too (ScanMode.Disruptive). The box scans a target by itself only when an administrator set up its
+// automatic scans, with the checks chosen there; their disruptive checks need a confirmation of their own (autosettings.go). The
+// settings of the run's set turn groups off (narrow, runMode). Withdrawing the terms is deleting the target. The texts are the only copy: the
 // API sends them with the target in it and the page shows what it got; the mock's copy (contract.ts TERMS_TEMPLATE,
 // TERMS_TEMPLATE_DOMAIN) is held equal by a test, and each version's text is pinned.
 const (
-	TermsVersion = "2026-12-01"
+	TermsVersion = "2026-12-11"
 	// termsTemplate is an IP target's text, termsTemplateDomain a domain's: the "yours alone"
 	// sentence becomes what reaches every address a name under the domain resolves to and who answers for a provider's permission.
 	// Both share the head and the tail, so the list of tools is the same. They say what the deep scan sends as the deep nmap and
@@ -31,6 +32,8 @@ const (
 	// a domain's run sends them only to an address that is a proven public IP of this box (deepGate).
 	// 2026-12-01: accepted by default when the target is added; withdrawing them deletes the target; the disruptive checks reach every
 	// address of a domain's names.
+	// 2026-12-11: no automatic scans unless an administrator sets them up, with the checks chosen there; the disruptive checks run in
+	// them only when turned on there and confirmed; a target added before keeps the weekly schedule it was given.
 	termsTemplate       = termsHead + termsOwnIP + termsTail
 	termsTemplateDomain = termsHead + termsDomain + termsTail
 	termsHead           = "By adding {value}, I confirm that my company owns {value} and that I am authorized to test it in depth. Every scan of {value} is a deep scan, and Vedette's tools may send it:\n" +
@@ -40,7 +43,7 @@ const (
 		"Authentication checks: whether login pages, admin interfaces and services let anyone in without a password, through a known authentication bypass or with weak settings, including the public anonymous login a service may offer (for example anonymous FTP).\n" +
 		termsDisruptive + "\n"
 	// termsDisruptive is the paragraph of the disruptive checks (until 2026-11-18b the sentence of a separate tick).
-	termsDisruptive = "Disruptive checks: denial of service, password guessing, sign-in attempts with default or well-known passwords, and exploit checks that send more than a harmless read, such as nuclei's POST exploit requests that may create or change data and nmap's SQL injection probes. These can crash a service, lock accounts, change data or take a device offline. They run only in a scan a person starts with Scan now, never in the scans Vedette runs by itself on the schedule."
+	termsDisruptive = "Disruptive checks: denial of service, password guessing, sign-in attempts with default or well-known passwords, and exploit checks that send more than a harmless read, such as nuclei's POST exploit requests that may create or change data and nmap's SQL injection probes. These can crash a service, lock accounts, change data or take a device offline. They run in a scan a person starts, and in automatic scans only when an administrator turns them on for this target's automatic scans and confirms it."
 	termsOwnIP      = "Add {value} only if it is yours alone: not an address shared through your Internet provider (carrier-grade NAT), a hosting provider's NAT or proxy, or a CDN or hosted service that serves your names. Their servers are not yours to test. "
 	// termsDomain: the third party in front of the names
 	// and the IP-level tools by name, then TERMS.md's own sentences on what verifying a name proves, third-party hosting,
@@ -52,7 +55,7 @@ const (
 		"With shared or cloud hosting, a CDN or a proxy, that address can also serve other people's systems: you are responsible for having the provider's permission. " +
 		"Vedette does not check who owns those addresses. " +
 		"A name that points (CNAME) to a name outside {value} is scanned at whatever address the owner of that other name sets. "
-	termsTail = "Vedette also scans {value} by itself on the schedule set on its page (weekly unless changed), never with the disruptive checks, until that schedule is turned off. The deep scan can load or slow the services on {value} and may create, change or delete data. Run scans when you can accept that, and keep a backup. " +
+	termsTail = "Vedette scans {value} by itself only when an administrator sets up automatic scans on its page, with the checks chosen there, until they are turned off or removed. If {value} was added before these terms, it keeps the weekly automatic scans it was given, with the checks shown on its page, until they are turned off or removed. The deep scan can load or slow the services on {value} and may create, change or delete data. Run scans when you can accept that, and keep a backup. " +
 		"An administrator can withdraw this acceptance at any time by removing {value} from Vedette. Vedette is provided as is under the Apache-2.0 license; the Vedette authors are not responsible for how you use it."
 )
 
@@ -100,7 +103,7 @@ func (m ScanMode) norm() ScanMode {
 	return m
 }
 
-// withoutDisruptive is m without any disruptive group (a scheduled scan, an address that is not the box's own).
+// withoutDisruptive is m without any disruptive group (a page whose settings keep ZAP's disruptive rules out).
 func (m ScanMode) withoutDisruptive() ScanMode {
 	m.Disruptive, m.DoS, m.Logins, m.Change = false, false, false, false
 	return m
@@ -116,15 +119,15 @@ func (m ScanMode) And(b ScanMode) ScanMode {
 // may change data, and runs those of the groups allowed (the other class goes to the host turned off); ZAP has no password guessing.
 func (m ScanMode) WebDisruptive() bool { m = m.norm(); return m.WebActive && (m.DoS || m.Change) }
 
-// ModeNow is the scan mode of target id as its stored settings say now (for the scanner adapters in cmd/vedette, right before a deep
-// job): runMode of the target, with actor. Ownership is not asked again: the gate decided when the scan started. A target removed
-// meanwhile is an error, and the job is not sent.
-func (s *Service) ModeNow(ctx context.Context, actor, id string) (ScanMode, error) {
+// ModeNow is the scan mode of target id as its stored settings say now, for a run of set (right before a deep job): runMode of the
+// target. Ownership is not asked again: the gate decided when the scan started. A target removed meanwhile is an error, and the job
+// is not sent.
+func (s *Service) ModeNow(ctx context.Context, set ScanSet, id string) (ScanMode, error) {
 	t, err := loadTarget(ctx, s.cfg.DB.Reader(), id)
 	if err != nil {
 		return ScanMode{}, err
 	}
-	return s.runMode(ctx, actor, t), nil
+	return runMode(t, set), nil
 }
 
 // TermsNotice is the terms as the page shows them (contract.ts TermsNotice): the version and the text with the target in it (one
@@ -206,10 +209,14 @@ func (s *Service) sharedGateway(ctx context.Context) (netip.Addr, bool, error) {
 	return g.IP, g.IP.IsValid() && cgnat.Contains(g.IP.Unmap()), nil
 }
 
-// runMode is the mode a scan of target t runs at when actor starts it now: what the terms allow (t.mode(), everything), never the
-// disruptive checks in a scan the box runs by itself (boxMode); then the target's deep-scan settings narrow what is left (narrow).
-func (s *Service) runMode(_ context.Context, actor string, t Target) ScanMode {
-	return narrow(boxMode(actor, t.mode()), t.Deep)
+// runMode is the mode a run of set on target t runs at now: what the terms allow (t.mode(), everything), narrowed by the settings of
+// the run's set (narrow): a person's scan the deep-scan settings, a run its schedule started the automatic settings with their
+// confirmation gate (settingsFor). It is the one place that decides which groups a run may send; no step asks who started it.
+func runMode(t Target, set ScanSet) ScanMode {
+	d, unconfirmed := t.settingsFor(set)
+	m := narrow(t.mode(), d)
+	m.Off &^= unconfirmed // not turned off: turned on and not confirmed (the check step says so, unconfirmedNote)
+	return m
 }
 
 // auditDetailMax is core/audit's limit on a detail, in characters.

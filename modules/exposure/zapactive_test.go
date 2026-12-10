@@ -112,29 +112,34 @@ func TestZapActive_OnlyInAPersonsScanNow(t *testing.T) {
 	}
 }
 
-// A scan the box runs by itself keeps the passive baseline only, and says so in one plain line on the scan and on its run's active web
-// scan step (skipped), so a scheduled run does not look incomplete.
-func TestZapActive_ScheduledScanIsPassiveOnly(t *testing.T) {
+// An automatic scan runs the active web scan only when its automatic checks turn it on: without, it keeps the passive baseline and says
+// so in one plain line on the scan and on its run's active web scan step (skipped), so it does not look incomplete; with, it attacks
+// the pages without the disruptive rules unless a confirmed group allows them.
+func TestZapActive_AnAutomaticScanRunsItOnlyWhenItsChecksDo(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
 	w := e.wireActive(emptyReport)
 	id := e.committedIP(ipA).ID
 	e.acceptTerms(id, true)
-	s, err := e.svc.Scan(e.ctx(), SystemUser, id)
-	if err != nil {
-		t.Fatal(err)
-	}
+	e.autoRow(id, false, false, false, false, "")
+	runID := e.scanAutoNow(id)
 	if len(w.calls) != 0 || len(w.asked) != 3 {
-		t.Fatalf("scheduled: %d active calls, %d passive", len(w.calls), len(w.asked))
+		t.Fatalf("automatic, active scan off: %d active calls, %d passive", len(w.calls), len(w.asked))
 	}
-	if !slices.Contains(notChecked(s), notActiveScheduled) || notActiveScheduled != "Active web checks run when a person presses Scan now; scheduled scans read the pages without attacking them." {
-		t.Fatalf("not checked: %q", notChecked(s))
+	if !slices.Contains(e.notCheckedOf(runID), notActiveOff) {
+		t.Fatalf("not checked: %q", e.notCheckedOf(runID))
 	}
-	if st, note := e.runStep(stepNameZAPAct); st.Status != corerun.Skipped || note != notActiveScheduled {
+	if st, note := e.runStep(stepNameZAPAct); st.Status != corerun.Skipped || note != NotBySettings {
 		t.Fatalf("the active step: %s %q", st.Status, note)
 	}
 	if st, _ := e.runStep(stepNameZAP); st.Status != corerun.Done {
 		t.Fatalf("the passive step: %s", st.Status)
+	}
+	e.autoRow(id, false, false, true, false, "")
+	e.advance(ScanEvery)
+	e.scanAutoNow(id)
+	if len(w.calls) != 3 || w.calls[0].Mode.Disruptive || w.calls[0].Set != SetAutomatic {
+		t.Fatalf("automatic, active scan on: %d active calls, %+v", len(w.calls), w.calls)
 	}
 }
 
@@ -199,7 +204,7 @@ func TestZapActive_ADomainsPagesGetTheDisruptiveRules(t *testing.T) {
 }
 
 // An alert both passes report is one row and one issue; an alert of the active scan is an issue with ZAP's risk, confidence and pass,
-// apart from the exploited CVEs; a scheduled scan (passive only) never closes it, and a person's scan whose active pass no longer
+// apart from the exploited CVEs; a scan without the active pass never closes it, and a person's scan whose active pass no longer
 // reports it does.
 func TestZapActive_NoDoubleCount(t *testing.T) {
 	t.Parallel()
@@ -234,11 +239,9 @@ func TestZapActive_NoDoubleCount(t *testing.T) {
 		t.Fatalf("%d passive issues", n)
 	}
 	e.advance(ScanEvery)
-	if _, err := e.svc.Scan(e.ctx(), SystemUser, id); err != nil {
-		t.Fatal(err)
-	}
+	e.scanAutoNow(id) // an automatic scan without the active web scan
 	if n := e.count(`SELECT count(*) FROM exp_issue WHERE key LIKE '40012@%' AND state = 'open'`); n != 3 {
-		t.Fatalf("a scheduled scan closed %d active issues", 3-n)
+		t.Fatalf("an automatic scan without the active web scan closed %d active issues", 3-n)
 	}
 	w.active = emptyReport
 	e.advance(ScanEvery)

@@ -1055,7 +1055,7 @@ CREATE TABLE intake_osquery_nodes (
     -- fetched its config twice), report_every_s the longest interval of the schedule the box last gave it without its speed-ups (it delivers results at least that often).
     call_every_s    INTEGER NOT NULL DEFAULT 300 CHECK (call_every_s BETWEEN 60 AND 86400),
     call_gap_s      INTEGER CHECK (call_gap_s IS NULL OR call_gap_s BETWEEN 1 AND 172800),
-    report_every_s  INTEGER NOT NULL DEFAULT 3600 CHECK (report_every_s BETWEEN 60 AND 86400), refresh_at TEXT,
+    report_every_s  INTEGER NOT NULL DEFAULT 3600 CHECK (report_every_s BETWEEN 60 AND 86400), refresh_at TEXT, reporter_version INTEGER, kernel_package TEXT,
     UNIQUE (token_id, host_identifier)
 );
 
@@ -2084,7 +2084,7 @@ CREATE TABLE exp_scan (
     target_id TEXT NOT NULL REFERENCES exp_target (id) ON DELETE CASCADE,
     mode      TEXT NOT NULL CHECK (mode IN ('surface', 'deep')),
     summary   TEXT NOT NULL DEFAULT '{}' CHECK (json_valid(summary) AND json_type(summary) = 'object')
-) WITHOUT ROWID;
+, auto INTEGER) WITHOUT ROWID;
 
 CREATE INDEX exp_scan_target_idx ON exp_scan (target_id);
 
@@ -2126,6 +2126,23 @@ CREATE TABLE exp_deep_setting (
 , report_email INTEGER NOT NULL DEFAULT 0) WITHOUT ROWID;
 
 CREATE INDEX exp_issue_exploited_idx ON exp_issue (state, exploited);
+
+CREATE TABLE exp_schedule_setting (
+    target_id        TEXT    NOT NULL PRIMARY KEY REFERENCES exp_target (id) ON DELETE CASCADE,
+    dos              INTEGER NOT NULL CHECK (dos IN (0, 1)),
+    logins           INTEGER NOT NULL CHECK (logins IN (0, 1)),
+    web_active       INTEGER NOT NULL CHECK (web_active IN (0, 1)),
+    data_change      INTEGER NOT NULL CHECK (data_change IN (0, 1)),
+    openvas          INTEGER NOT NULL CHECK (openvas IN (0, 1)),
+    risk_ack_version TEXT    CHECK (risk_ack_version IS NULL OR length(risk_ack_version) BETWEEN 1 AND 40),
+    risk_ack_text    TEXT    CHECK (risk_ack_text IS NULL OR length(risk_ack_text) BETWEEN 1 AND 4000),
+    risk_ack_by      TEXT    CHECK (risk_ack_by IS NULL OR length(risk_ack_by) BETWEEN 1 AND 320),
+    risk_ack_at      TEXT    CHECK (risk_ack_at IS NULL OR risk_ack_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
+    updated_at       TEXT    NOT NULL CHECK (updated_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
+    updated_by       TEXT    NOT NULL CHECK (length(updated_by) BETWEEN 1 AND 320),
+    CHECK ((risk_ack_version IS NULL) = (risk_ack_text IS NULL) AND (risk_ack_text IS NULL) = (risk_ack_by IS NULL)
+        AND (risk_ack_by IS NULL) = (risk_ack_at IS NULL))
+) WITHOUT ROWID;
 
 -- module scan
 

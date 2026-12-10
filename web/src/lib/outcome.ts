@@ -6,7 +6,7 @@ import { z } from 'zod'
 export const OUTCOME_STATES = ['settled', 'pending', 'failed', 'findings_off', 'unknown'] as const
 
 const cves = z.object({
-  count: z.number().int().min(0),
+  count: z.number().int().min(0).describe('How many (device, CVE): a CVE counts once per device, whatever number of its findings changed (one per software line); a finding folded into another row of its CVE is no change, and a device merged into another counts its CVEs on the devices left'),
   cves: z.array(z.string()).max(5).describe('The first CVE ids of them (at most 5); count says how many in all'),
 })
 
@@ -30,6 +30,7 @@ export const Outcome = z.object({
   failed_why: z.string().optional().describe('state failed: why, in words'),
   follow: z.object({
     after: z.number().int().describe('The event log position when the write was done: send it as `after` to GET /findings/outcome'),
+    other_changes: z.boolean().describe('The answer already includes other changes the later read cannot see (old news the reader matches, a match that ran then): send it as `others`'),
   }).optional().describe('state pending: how to read the result later'),
 }).meta({ id: 'Outcome' })
 export type Outcome = z.infer<typeof Outcome>

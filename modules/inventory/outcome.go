@@ -70,17 +70,54 @@ func (s *Service) noteAsked(ctx context.Context, tx *sql.Tx, events []Event) {
 	})
 }
 
-// ownWrite is the software history a person's write added (withOutcome): its rows are the write's own, not someone else's change.
-type ownWrite struct{ from, to int64 } // inv_software_event ids: after from, up to to
+// ownWrite is the software history a person's request wrote (withOutcome): the id ranges of inv_software_event its transactions
+// added, each read inside its own transaction (write), so a sensor's or agent's rows committed meanwhile are never taken as the
+// person's.
+type ownWrite struct {
+	mu     sync.Mutex
+	ranges [][2]int64 // after [0], up to [1]
+}
 
 type ownKey struct{}
 
-func (s *Service) lastSoftwareEvent(ctx context.Context) (int64, error) {
+func (o *ownWrite) add(from, to int64) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.ranges = append(o.ranges, [2]int64{from, to})
+}
+
+func (o *ownWrite) has(id int64) bool {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	for _, r := range o.ranges {
+		if id > r[0] && id <= r[1] {
+			return true
+		}
+	}
+	return false
+}
+
+// lastSoftwareEvent is the last row of the software history as tx sees it.
+func lastSoftwareEvent(ctx context.Context, tx *sql.Tx) (int64, error) {
 	var id int64
-	if err := s.db.Reader().QueryRowContext(ctx, `SELECT coalesce(max(id), 0) FROM inv_software_event`).Scan(&id); err != nil {
+	if err := tx.QueryRowContext(ctx, `SELECT coalesce(max(id), 0) FROM inv_software_event`).Scan(&id); err != nil {
 		return 0, fmt.Errorf("inventory: read software history: %w", err)
 	}
 	return id, nil
+}
+
+// noteOwn records, once tx commits, the software history rows tx wrote from from on, when ctx belongs to a person's request
+// (withOutcome); the rows of one transaction are one block of ids (one writer).
+func (s *Service) noteOwn(ctx context.Context, tx *sql.Tx, from int64) {
+	own, ok := ctx.Value(ownKey{}).(*ownWrite)
+	if !ok {
+		return
+	}
+	to, err := lastSoftwareEvent(ctx, tx)
+	if err != nil || to <= from {
+		return
+	}
+	s.db.AfterCommit(tx, func() { own.add(from, to) })
 }
 
 // withOutcome runs do, a person's write, through Config.MatchOutcome: what came of it for the findings of devices (the devices the
@@ -90,21 +127,11 @@ func (s *Service) withOutcome(ctx context.Context, actor string, devices []strin
 	if s.matchOutcome == nil {
 		return nil, do(ctx)
 	}
-	own := &ownWrite{}
-	ctx = context.WithValue(ctx, ownKey{}, own)
+	ctx = context.WithValue(ctx, ownKey{}, &ownWrite{})
 	o, err := s.matchOutcome(ctx, actor, devices, func(ctx context.Context) ([]string, error) {
-		var err error
-		if own.from, err = s.lastSoftwareEvent(ctx); err != nil {
-			return nil, err
-		}
 		a := &askedDevices{}
 		if err := do(context.WithValue(ctx, askedKey{}, a)); err != nil {
 			return nil, err
-		}
-		// the write is saved: a failed read here only leaves its own rows unknown (read as the person's by their time)
-		if own.to, err = s.lastSoftwareEvent(ctx); err != nil {
-			own.to = 0
-			s.log.WarnContext(ctx, "inventory: reading the software history after a person's change failed", "error", err)
 		}
 		a.mu.Lock()
 		defer a.mu.Unlock()
@@ -125,10 +152,11 @@ func (s *Service) boxDevice(ctx context.Context) (string, error) {
 	return id, nil
 }
 
-// OthersChangedSoftware says whether the software history of devices has a change since a time that is not actor's (a sensor's, an
-// agent's, another person's): the outcome of actor's write then covers more than it (findings' OthersChanged). Inside the write's
-// outcome (withOutcome) the write's own rows are known by their ids; read later, a row is actor's when actor wrote a row at the same
-// instant (a write stamps its rows with one time, the lines it settles too).
+// OthersChangedSoftware says whether the software history of devices has a change since a time that is not actor's request: a
+// sensor's, an agent's, another person's; the outcome of actor's write then covers more than it (findings' OthersChanged). Inside the
+// request (withOutcome) its own rows are known by the id ranges its transactions wrote, whoever the rows name (the lines a write
+// settles carry no actor); read later, a row is actor's when actor wrote a row at the same instant (a write stamps its rows with one
+// time). Only the software history counts: a sensor's change of a device's OS or model during the request is not told.
 func (s *Service) OthersChangedSoftware(ctx context.Context, devices []string, since time.Time, actor string) (bool, error) {
 	if len(devices) == 0 {
 		return false, nil
@@ -137,16 +165,28 @@ func (s *Service) OthersChangedSoftware(ctx context.Context, devices []string, s
 	if err != nil {
 		return false, fmt.Errorf("inventory: devices: %w", err)
 	}
-	q := `SELECT count(*) FROM inv_software_event WHERE asset_id IN (SELECT value FROM json_each(?1)) AND ts >= ?2
-		AND ifnull(actor, '') <> ?3 AND ts NOT IN (SELECT ts FROM inv_software_event WHERE asset_id IN (SELECT value FROM json_each(?1))
-			AND ts >= ?2 AND actor = ?3)`
-	args := []any{string(ids), store.FormatTS(since), actor}
-	if own, ok := ctx.Value(ownKey{}).(*ownWrite); ok && own.to > 0 {
-		q = `SELECT count(*) FROM inv_software_event WHERE asset_id IN (SELECT value FROM json_each(?1)) AND ts >= ?2 AND NOT (id > ?3 AND id <= ?4)`
-		args = []any{string(ids), store.FormatTS(since), own.from, own.to}
+	if own, ok := ctx.Value(ownKey{}).(*ownWrite); ok {
+		rows, err := s.db.Reader().QueryContext(ctx, `SELECT id FROM inv_software_event WHERE asset_id IN (SELECT value FROM json_each(?)) AND ts >= ?`,
+			string(ids), store.FormatTS(since))
+		if err != nil {
+			return false, fmt.Errorf("inventory: read software history: %w", err)
+		}
+		defer func() { _ = rows.Close() }()
+		for rows.Next() {
+			var id int64
+			if err := rows.Scan(&id); err != nil {
+				return false, fmt.Errorf("inventory: read software history: %w", err)
+			}
+			if !own.has(id) {
+				return true, nil
+			}
+		}
+		return false, rows.Err()
 	}
 	var n int
-	if err := s.db.Reader().QueryRowContext(ctx, q, args...).Scan(&n); err != nil {
+	if err := s.db.Reader().QueryRowContext(ctx, `SELECT count(*) FROM inv_software_event WHERE asset_id IN (SELECT value FROM json_each(?1)) AND ts >= ?2
+		AND ifnull(actor, '') <> ?3 AND ts NOT IN (SELECT ts FROM inv_software_event WHERE asset_id IN (SELECT value FROM json_each(?1))
+			AND ts >= ?2 AND actor = ?3)`, string(ids), store.FormatTS(since), actor).Scan(&n); err != nil {
 		return false, fmt.Errorf("inventory: read software history: %w", err)
 	}
 	return n > 0, nil

@@ -7,10 +7,10 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"path/filepath"
 	"regexp"
-	"runtime"
 	"time"
+
+	"github.com/knt048/vedette/internal/reporoot"
 
 	"github.com/knt048/vedette/core/store"
 )
@@ -33,8 +33,7 @@ func e2ePackRoutes(mux *http.ServeMux, dbPath string) {
 			http.Error(w, "cve must be a CVE-2099-nnnn id", http.StatusBadRequest)
 			return
 		}
-		_, here, _, _ := runtime.Caller(0)
-		raw, err := os.ReadFile(filepath.Join(filepath.Dir(here), "..", "..", "content", "mitigation", "testdata", "CVE-2022-27593.json"))
+		raw, err := os.ReadFile(reporoot.Path("content", "mitigation", "testdata", "CVE-2022-27593.json"))
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return

@@ -1466,6 +1466,16 @@ func (UnimplementedHandler) ExposureDeleteExposureTreeID(ctx context.Context, pa
 	return ht.ErrNotImplemented
 }
 
+// ExposureDeleteExposureTreeIDAutoScan implements exposure_delete_exposure_tree_id_auto_scan operation.
+//
+// Remove the automatic scans of a node: its schedule and their checks (runs stay). Audited. The answer
+// is the node (auto_scan.state none).
+//
+// DELETE /exposure/tree/{id}/auto-scan
+func (UnimplementedHandler) ExposureDeleteExposureTreeIDAutoScan(ctx context.Context, params ExposureDeleteExposureTreeIDAutoScanParams) (r *ExposureDeleteExposureTreeIDAutoScanOK, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // ExposureGetExposureGreenbone implements exposure_get_exposure_greenbone operation.
 //
 // The optional deep scan with OpenVAS (Greenbone Community Edition): its state and this box's memory
@@ -1674,6 +1684,20 @@ func (UnimplementedHandler) ExposurePutExposureBoxIPSettings(ctx context.Context
 //
 // PUT /exposure/greenbone
 func (UnimplementedHandler) ExposurePutExposureGreenbone(ctx context.Context, req *ExposurePutExposureGreenboneReq) (r *ExposurePutExposureGreenboneOK, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ExposurePutExposureTreeIDAutoScan implements exposure_put_exposure_tree_id_auto_scan operation.
+//
+// Set up or change the automatic scans of a node: when (the shared schedule rule, at most every 6
+// hours, in the scan window by default) and which checks. Saved in one write with an audit row
+// (exposure.auto_scan, before and after). Turning dos, logins or data_change on (or keeping one on
+// without a current confirmation) needs risk_ack_version equal to risk_ack_notice.version (400
+// risk_ack_required) and two-step sign-in (403 twofa_required); the sentence is stored as shown. 400
+// with field for a rule the schedule refuses. The answer is the node with its new auto_scan.
+//
+// PUT /exposure/tree/{id}/auto-scan
+func (UnimplementedHandler) ExposurePutExposureTreeIDAutoScan(ctx context.Context, req *ExposurePutExposureTreeIDAutoScanReq, params ExposurePutExposureTreeIDAutoScanParams) (r *ExposurePutExposureTreeIDAutoScanOK, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -2708,8 +2732,10 @@ func (UnimplementedHandler) InventoryPostIntakeOsqueryStatus(ctx context.Context
 // list arrives, the box's config gives the agent's software queries (the same read-only queries,
 // nothing else) a 60 s interval; osquery reads its config every 5 minutes. An open ask is answered as
 // it is; a new ask within 10 minutes of the last: 429 rate_limited (retry_after). 409 cannot_ask: no
-// osquery agent of this box reports on the device (Wazuh only, or none). 409 agent_off: a person
-// turned the agent off for this device. 404 not_found. Audited.
+// osquery agent of this box reports on the device (Wazuh only, or none). 409 reporter_outdated: the
+// Vedette package reporter on the machine is older than the one this box installs, so it cannot be
+// asked; running the install command on the machine again updates it. 409 agent_off: a person turned
+// the agent off for this device. 404 not_found. Audited.
 //
 // POST /inventory/agents/devices/{id}/report
 func (UnimplementedHandler) InventoryPostInventoryAgentsDevicesIDReport(ctx context.Context, params InventoryPostInventoryAgentsDevicesIDReportParams) (r *InventoryPostInventoryAgentsDevicesIDReportOK, _ error) {

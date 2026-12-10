@@ -39,7 +39,7 @@ func TestExposureSettings_TheNmapJobsCarryTheSettings(t *testing.T) {
 			return sensoractive.External{}, nil
 		},
 	}
-	// the full sweep: the groups of the target's settings (a scheduled scan runs it too), the ports to skip, gentle
+	// the full sweep: the groups of the run's settings (ScanTarget.Groups, an automatic scan's own), the ports to skip, gentle
 	full := exposure.ScanTarget{ID: "t1", Mode: exposure.ScanMode{Full: true}, Groups: exposure.GroupLogins | exposure.GroupChange | exposure.GroupWebActive,
 		SkipPorts: []int{8080}, Gentle: true}
 	if _, err := sc.ScanServices(t.Context(), full, ownPublicIP); err != nil {

@@ -376,9 +376,12 @@ const rangeCols = `r.cve, r.origin, r.part, r.vendor, r.product, r.cpe, r.start_
 // less than cnaListFreshDays before the newest pull of any feed (the box's own sense of now, as its data shows it: a box that pulls
 // nothing ages nothing).
 const cnaOrgSQL = `ifnull((SELECT n.organization FROM feeds_cve c JOIN feeds_cna n ON n.short_name = lower(c.assigner) AND n.may_be_vendor = 1
-	JOIN feeds_source s ON s.id = n.source_id AND s.enabled = 1
-	AND s.last_success >= strftime('%Y-%m-%dT%H:%M:%fZ', (SELECT max(f.last_fetch) FROM feeds_source f), '-` + cnaListFreshDays + ` days')
+	JOIN feeds_source s ON s.id = n.source_id AND s.enabled = 1 AND ` + cnaFreshSQL + `
 	WHERE c.cve = r.cve), '')`
+
+// cnaFreshSQL says whether feed s (alias s: a feeds_source row) had a good pull less than cnaListFreshDays before the newest pull of any
+// feed: 1 or 0. cnaOrgSQL reads the CNA list only while it is; MatchChanges carries it, so the kept match entries follow it.
+const cnaFreshSQL = `ifnull(s.last_success >= strftime('%Y-%m-%dT%H:%M:%fZ', (SELECT max(f.last_fetch) FROM feeds_source f), '-` + cnaListFreshDays + ` days'), 0)`
 
 // readRanges reads stored ranges as every matcher and page sees them: through trustRow.
 func readRanges(ctx context.Context, q queryer, where string, args ...any) ([]Range, error) {
@@ -568,6 +571,38 @@ func (s *Store) RangeProducts(ctx context.Context) ([]RangeProduct, error) {
 		out = append(out, k)
 	}
 	return out, rows.Err()
+}
+
+// RangeProductsOf is RangeProducts of the ranges of these CVEs alone: what a reader that keeps RangeProducts adds after a write changed
+// them (a product whose last range went stays with such a reader: it reaches no CVE, so the CVEs it reaches are the same).
+func (s *Store) RangeProductsOf(ctx context.Context, cves []string) ([]RangeProduct, error) {
+	seen := map[RangeProduct]bool{}
+	var out []RangeProduct
+	for chunk := range slices.Chunk(cves, 400) {
+		part, err := json.Marshal(chunk)
+		if err != nil {
+			return nil, fmt.Errorf("feeds: range products: %w", err)
+		}
+		rows, err := s.db.Reader().QueryContext(ctx, `SELECT DISTINCT vendor, product, cpe = '' FROM feeds_cve_range WHERE cve IN (SELECT value FROM json_each(?))`, string(part))
+		if err != nil {
+			return nil, fmt.Errorf("feeds: range products: %w", err)
+		}
+		for rows.Next() {
+			var k RangeProduct
+			if err := rows.Scan(&k.Vendor, &k.Product, &k.Record); err != nil {
+				_ = rows.Close()
+				return nil, fmt.Errorf("feeds: range products: %w", err)
+			}
+			if !seen[k] {
+				seen[k] = true
+				out = append(out, k)
+			}
+		}
+		if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+			return nil, fmt.Errorf("feeds: range products: %w", err)
+		}
+	}
+	return out, nil
 }
 
 // CatalogueProduct is a product the catalogue names (CatalogueProducts): a range's vendor and product (a CPE's names, or, Record set,

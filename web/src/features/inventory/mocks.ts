@@ -432,22 +432,22 @@ const replacedNodes = collection<ReplacedNode[]>('agent_nodes_replaced', () => [
 function agentNodes(): AgentNode[] {
   const current: AgentNode[] = allAssets().filter(hasAgentNode).map((a) => ({
     id: `node-${a.id}`, token_id: nodeTokenStore.get()[a.id] ?? 'tk-osquery', host: a.hostname ?? a.ip, os: agentOs(a), ...agentStateOf(a),
-    enrolled_at: a.first_seen, last_seen: a.last_seen, last_result_at: a.last_seen, rhythm_s: RHYTHM_S,
+    enrolled_at: a.first_seen, last_seen: a.last_seen, last_result_at: a.last_seen, rhythm_s: RHYTHM_S, program: 'osquery' as const, outdated: false,
   }))
   const old: AgentNode[] = replacedNodes.get().map((r) => ({ id: r.id, token_id: r.token_id, host: r.host, os: r.os, state: 'replaced', quiet_since: null,
-    enrolled_at: r.enrolled_at, last_seen: r.last_seen, last_result_at: r.last_seen, rhythm_s: RHYTHM_S }))
+    enrolled_at: r.enrolled_at, last_seen: r.last_seen, last_result_at: r.last_seen, rhythm_s: RHYTHM_S, program: 'osquery' as const, outdated: false }))
   return [...current, ...old].sort((x, y) => Number(y.state === 'quiet') - Number(x.state === 'quiet') || x.host.localeCompare(y.host))
 }
 function agentReport(id: string): AgentReport | null {
   const a = allAssets().find((x) => x.id === id)
   if (!a) return null
-  const none = { asked_at: null, ask_again_at: null, last_seen: null, stale: false, wazuh_interval_minutes: null, state: null, quiet_since: null, os: null, rhythm_s: null,
+  const none = { asked_at: null, ask_again_at: null, last_seen: null, stale: false, wazuh_interval_minutes: null, state: null, quiet_since: null, os: null, rhythm_s: null, program: null, outdated: false,
     off: a.id !== BOX_ID && metaStore.get()[a.id]?.agent_source === 'off' }
   if (a.id === BOX_ID) return { ...none, agent: 'box' }
   const src = sourcesOf(a)
   const asked = reportAsks.get(id)
   if (src.includes('osquery') && !removedNodes.get().includes(a.id)) {
-    return { ...none, agent: 'osquery', last_seen: a.last_seen, ...agentStateOf(a), os: agentOs(a), stale: agentStateOf(a).state === 'quiet', rhythm_s: RHYTHM_S,
+    return { ...none, agent: 'osquery', program: 'osquery', last_seen: a.last_seen, ...agentStateOf(a), os: agentOs(a), stale: agentStateOf(a).state === 'quiet', rhythm_s: RHYTHM_S,
       asked_at: asked !== undefined && Date.now() - asked < REPORT_WINDOW_MS ? new Date(asked).toISOString() : null,
       ask_again_at: asked !== undefined && Date.now() - asked < REPORT_COOLDOWN_MS ? new Date(asked + REPORT_COOLDOWN_MS).toISOString() : null }
   }

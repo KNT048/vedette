@@ -328,7 +328,7 @@ func (h *FindingHandlers) FindingsGetFindingsOutcome(ctx context.Context, params
 		}
 		after = n
 	}
-	o, err := h.svc.OutcomeSince(ctx, params.Device, params.Since, after, p.Email)
+	o, err := h.svc.OutcomeSince(ctx, params.Device, params.Since, after, params.Others.Or("") == oas.FindingsGetFindingsOutcomeOthersTrue, p.Email)
 	if errors.Is(err, ErrUnknownAsset) {
 		return nil, apierr.NotFound()
 	}

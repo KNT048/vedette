@@ -27,11 +27,13 @@ func main() {
 
 func run(args []string) error {
 	if len(args) == 0 {
-		return fmt.Errorf("usage: ci changes | ci shard I N [cached|uncached] | ci times LOG | ci flaky RUN_URL PKG_LIMIT JOB_LIMIT JOBS_TSV < LOGS | ci skip")
+		return fmt.Errorf("usage: ci changes | ci revert-guard [BASE] | ci shard I N [cached|uncached] | ci times LOG | ci flaky RUN_URL PKG_LIMIT JOB_LIMIT JOBS_TSV < LOGS | ci skip")
 	}
 	switch args[0] {
 	case "changes":
 		return changes()
+	case "revert-guard":
+		return revertGuard(args[1:])
 	case "shard":
 		if len(args) != 3 && (len(args) != 4 || (args[3] != "cached" && args[3] != "uncached")) {
 			return fmt.Errorf("usage: ci shard I N [cached|uncached]")
@@ -96,7 +98,11 @@ func changes() error {
 	if o.WebAll {
 		webtests = "all"
 	}
-	text := fmt.Sprintf("go=%t\ntests=%t\nweb=%t\nwebtests=%s\nvuln=%t\naudit=%t\n", o.Go, o.Tests, o.Web, webtests, o.Vuln, o.Audit)
+	// A push to main does not run again the jobs the merge queue passed on this very commit and that keep no cache.
+	queued := pushReuse(event)
+	web := o.Web && !queued["web-verify"]
+	release := o.Go && !queued["go-release"]
+	text := fmt.Sprintf("go=%t\ntests=%t\nweb=%t\nwebtests=%s\nrelease=%t\nvuln=%t\naudit=%t\n", o.Go, o.Tests, web, webtests, release, o.Vuln, o.Audit)
 	fmt.Fprintf(os.Stderr, "ci: event=%q changed=%d\n%s", event, len(paths), text)
 	if f := os.Getenv("GITHUB_OUTPUT"); f != "" {
 		w, err := os.OpenFile(f, os.O_APPEND|os.O_WRONLY|os.O_CREATE, 0o600) //nolint:gosec // G304: $GITHUB_OUTPUT is set by the runner

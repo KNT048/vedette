@@ -4,9 +4,11 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"fmt"
+	"io"
+	"regexp"
 	"strings"
 	"testing"
-	"time"
+	"unicode/utf8"
 )
 
 // fake builds a secret-looking value at run time, so no secret-shaped literal sits in the source (and none is real).
@@ -136,20 +138,54 @@ func TestDeviceSecretPatternsLeaveOrdinaryTextAlone(t *testing.T) {
 	}
 }
 
-// The secret finders are RE2 and take time in proportion to the text: hostile input of the biggest size takes about as
-// long as plain text of that size.
-func TestDeviceSecretFindersAreLinear(t *testing.T) {
-	const top = hostileSize - 16
-	timeOf := func(in string) time.Duration {
-		start := time.Now()
-		if _, err := runner(t, nil).Run(bg, BeforeAI, in); err != nil {
-			t.Fatal(err)
-		}
-		return time.Since(start)
+// runeCounter is a RuneReader that counts the runes a regular expression reads: how far the engine looked to decide a search.
+type runeCounter struct {
+	s string
+	n int
+}
+
+func (r *runeCounter) ReadRune() (rune, int, error) {
+	if r.s == "" {
+		return 0, 0, io.EOF
 	}
-	plain := strings.Repeat("The firewall log shows a blocked probe. ", top/40)
-	base := min(timeOf(plain), timeOf(plain))
+	c, w := utf8.DecodeRuneInString(r.s)
+	r.s, r.n = r.s[w:], r.n+1
+	return c, w, nil
+}
+
+// runesRead is the number of runes re reads to find all its matches in text, searching again after each match the way
+// FindAll does: the work of the search in steps, not in time. A pattern that must read to the end of the text (or of a long
+// line) before it settles each match reads quadratically many.
+func runesRead(re *regexp.Regexp, text string) int {
+	total := 0
+	for pos := 0; pos <= len(text); {
+		r := &runeCounter{s: text[pos:]}
+		m := re.FindReaderIndex(r)
+		total += r.n
+		if m == nil {
+			break
+		}
+		if m[1] == m[0] {
+			_, w := utf8.DecodeRuneInString(text[pos+m[1]:])
+			pos += max(w, 1)
+		}
+		pos += m[1]
+	}
+	return total
+}
+
+// The secret finders do linear work on hostile input: every pattern (whether or not its words are in the text) reads each rune of
+// the text a bounded number of times, and a block is walked once, so its line pattern matches at most once per line. Counted in
+// runes and matches, not timed, so it holds on a loaded runner and under -race; the quadratic versions read the whole rest of the
+// text for every match.
+func TestDeviceSecretFindersAreLinear(t *testing.T) {
+	t.Parallel()
+	const top = 1 << 14
+	// The current patterns read at most 1.2 runes per rune of these inputs, a search reads about 4 to settle even a one-rune
+	// match, and a quadratic pattern reads thousands.
+	const readsPerRune = 4
 	for name, in := range map[string]string{
+		"plain text":        strings.Repeat("The firewall log shows a blocked probe. ", top/40),
 		"unclosed quotes":   strings.Repeat(`snmp-server community "`, top/24),
 		"community no name": strings.Repeat("community x ", top/12),
 		"community lines":   strings.Repeat("community "+strings.Repeat("a", 70)+"\n", top/81),
@@ -181,20 +217,62 @@ func TestDeviceSecretFindersAreLinear(t *testing.T) {
 		"putty lines":    "Private-Lines: 9\n" + strings.Repeat("AAAAAAAAAAAAAAAA\n", top/17-2),
 		"snmp host many": strings.Repeat("snmp-server host x vrf y traps\n", top/31),
 		"forti headers":  strings.Repeat("config system snmp community\n  edit 1\n", top/38),
-		"forti staircase": func() string {
-			var b strings.Builder
-			for i := 0; b.Len() < top-2000; i++ {
-				b.WriteString(strings.Repeat(" ", i))
-				b.WriteString("config system snmp community\n")
-			}
-			return b.String()
-		}(),
+		"forti staircase": staircase(top, func(i int) string {
+			return strings.Repeat(" ", i) + "config system snmp community\n" + strings.Repeat(" ", i+1) + "set name x\n"
+		}),
+		"vty staircase": staircase(top, func(i int) string {
+			return strings.Repeat(" ", i) + "line vty 0 4\n" + strings.Repeat(" ", i+1) + "password x\n"
+		}),
+		"yaml staircase": staircase(top, func(i int) string {
+			return strings.Repeat(" ", i) + "password: |\n" + strings.Repeat(" ", i+1) + "x\n"
+		}),
 	} {
-		d := timeOf(in)
-		t.Logf("%-18s %8d bytes %v (plain text %v)", name, len(in), d, base)
-		if d > 8*base+500*time.Millisecond {
-			t.Errorf("%s: %v for %d bytes, plain text of the same size takes %v", name, d, len(in), base)
-		}
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			runes := utf8.RuneCountInString(in)
+			check := func(what string, re *regexp.Regexp) {
+				if n := runesRead(re, in); n > readsPerRune*runes+64 {
+					t.Errorf("%s reads %d runes for %d runes of text: %s", what, n, runes, re)
+				}
+			}
+			for i, p := range deviceSecretPatterns {
+				check(fmt.Sprintf("pattern %d", i), p.re)
+			}
+			lines := strings.Count(in, "\n") + 1
+			for i, b := range secretBlocks {
+				check(fmt.Sprintf("block %d header", i), b.header)
+				// Every line is read by one header at most: a block inside a block already read is not walked again.
+				if n := len(b.spans(in)); n > lines {
+					t.Errorf("block %d finds %d values in %d lines: a line was read twice", i, n, lines)
+				}
+			}
+			for i, sp := range findDeviceSecrets(in) {
+				if sp.start < 0 || sp.end <= sp.start || sp.end > len(in) {
+					t.Fatalf("value %d %+v is out of range", i, sp)
+				}
+			}
+		})
+	}
+}
+
+// staircase is blocks of step(0), step(1), ... nested ever deeper, until the text is about size bytes.
+func staircase(size int, step func(int) string) string {
+	var b strings.Builder
+	for i := 0; b.Len() < size-2000; i++ {
+		b.WriteString(step(i))
+	}
+	return b.String()
+}
+
+// runesRead tells a quadratic pattern from a linear one: the measure the test above relies on.
+func TestRunesReadCountsTheWorkOfASearch(t *testing.T) {
+	t.Parallel()
+	in := strings.Repeat("x", 1024)
+	if n := runesRead(regexp.MustCompile(`x`), in); n > 4*len(in)+4 {
+		t.Errorf("a one-rune pattern reads %d runes of %d", n, len(in))
+	}
+	if n := runesRead(regexp.MustCompile(`x[^\n]*y|x`), in); n < 100*len(in) {
+		t.Errorf("a pattern that reads to the end of the line for every match reads only %d runes of %d", n, len(in))
 	}
 }
 

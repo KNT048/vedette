@@ -1,7 +1,7 @@
 # Vedette: shared commands. Run `make check` before pushing; CI calls exactly the targets defined here.
 # Node is pinned in web/package.json (devEngines); pnpm downloads the right version itself.
 # Go is pinned in go.mod (go downloads the toolchain itself); Go tools are pinned in tools/go.mod.
-.PHONY: schema images check-min-sequence host-deb host-deb-check sensor-image core-image honeypot-image honeypot-check syslog-ports-check scan-pack scan-base-image scan-image images-check brand dev-sensors dev-sensors-down dev-sensors-smoke help oui dev dev-api cookbook-shots check check-fast verify node-version-check verify-web verify-web-pr verify-go verify-go-static test test-go test-go-shard test-go-release test-go-shards-check ci-changes ci-flaky contract lint lint-go vuln audit generate generate-sql generate-api generate-check openapi-check build web-release webui-dist webui-csp-check e2e e2e-real fixtures clean sbom vuln-scan notices-check
+.PHONY: schema images check-min-sequence host-deb host-deb-check sensor-image core-image honeypot-image honeypot-check syslog-ports-check scan-pack scan-base-image scan-image images-check brand dev-sensors dev-sensors-down dev-sensors-smoke help oui dev dev-api cookbook-shots check check-fast verify node-version-check verify-web verify-web-pr verify-go verify-go-static test test-go test-go-shard test-go-release test-go-shards-check ci-changes ci-revert-guard ci-flaky contract lint lint-go vuln audit generate generate-sql generate-api generate-check openapi-check build web-release webui-dist webui-csp-check e2e e2e-real fixtures clean sbom vuln-scan notices-check
 
 GO_TOOL := go tool -modfile=tools/go.mod
 
@@ -220,6 +220,11 @@ test-go-shards-check:
 # CI change detection: prints go/web/vuln/audit switches (to $$GITHUB_OUTPUT when set) from GITHUB_EVENT_NAME and git diff HEAD^1..HEAD.
 ci-changes:
 	go run ./scripts/ci changes
+
+# CI only (pull requests and the merge queue, full history): refuses a change that puts files back to their content before a main
+# commit of the last 7 days (scripts/ci/revertguard.go). Locally, after `git merge origin/main`: go run ./scripts/ci revert-guard origin/main
+ci-revert-guard:
+	go run ./scripts/ci revert-guard
 
 # The daily run's report, CI only (GH_TOKEN, GH_REPO): every go-test job's log of this run becomes the failed tests by package (a
 # package killed by its -timeout as a timeout, with the tests then running), then every package over half of DAILY_TEST_TIMEOUT

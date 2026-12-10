@@ -182,7 +182,7 @@ func scanAskNode(sc interface{ Scan(...any) error }) (askNode, error) {
 // deviceNode is the node that reads the machine of a device the inventory binds to node id. The inventory keeps a device bound to the
 // first node that read it (a binding is never overwritten: inventory bindAgent), so a machine enrolled again under another token keeps
 // its device bound to a record that never calls again. The node that calls now is the record that superseded it (supersededBy: the
-// newest record bound to the same source address, the rule that marks a record replaced in the agents list). Everything said or done
+// newest record bound to the same address and card, the rule that marks a record replaced in the agents list). Everything said or done
 // about the device's agent reads this node: its state, its ask (the node asked, the open ask, the cooldown, the outdated refusal) and
 // the token Show setup names. An error wrapping sql.ErrNoRows says the bound node is gone.
 func (s *Service) deviceNode(ctx context.Context, id string) (askNode, error) {
@@ -191,11 +191,11 @@ func (s *Service) deviceNode(ctx context.Context, id string) (askNode, error) {
 	if err != nil {
 		return askNode{}, fmt.Errorf("agentintake: read node: %w", err)
 	}
-	if bound.boundIP == "" {
+	if !bound.bound() {
 		return bound, nil
 	}
-	top, err := scanAskNode(q.QueryRowContext(ctx, `SELECT `+askNodeCols+` FROM intake_osquery_nodes WHERE bound_ip = ? AND id <> ? ORDER BY enrolled_at DESC LIMIT 1`,
-		bound.boundIP, bound.id))
+	top, err := scanAskNode(q.QueryRowContext(ctx, `SELECT `+askNodeCols+` FROM intake_osquery_nodes WHERE bound_ip = ? AND bound_mac = ? AND id <> ?
+		ORDER BY enrolled_at DESC LIMIT 1`, bound.boundIP, bound.boundMAC, bound.id))
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
 		return bound, nil

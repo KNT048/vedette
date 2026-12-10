@@ -20,11 +20,12 @@ import { ContainerNetwork, InstallPending } from './ContainerOnly'
 import { useInstallKind } from '@/lib/modules'
 import { SPAN_IN_UI } from '@/lib/span'
 import { boxAddressProblem, normaliseBoxAddress } from './networkRules'
-import { errMsg, ReadOnlyNote, useGate } from './parts'
+import { ReadOnlyNote, useGate } from './parts'
 import { SpanCard } from './SpanCard'
 import { SpanGuides } from './SpanGuides'
 import type { IfaceRole, Management, NetInterface, NetworkState, NtpConfig } from './types'
 import { fmtTime } from '@/lib/format'
+import { errorText } from '@/lib/errorText'
 
 function useSecondsLeft(iso: string | null, windowS: number) {
   const [now, setNow] = useState(() => Date.now())
@@ -45,7 +46,7 @@ function Interfaces({ d }: { d: NetworkState }) {
   const [error, setError] = useState<string | null>(null)
   function setRole(name: string, role: IfaceRole) {
     setError(null)
-    roles.mutate(Object.fromEntries(d.interfaces.map((i) => [i.name, i.name === name ? role : i.role])), { onError: (e) => setError(errMsg(e, t)), onSuccess: () => toast.success(t('network.interfaces.saved')) })
+    roles.mutate(Object.fromEntries(d.interfaces.map((i) => [i.name, i.name === name ? role : i.role])), { onError: (e) => setError(errorText(e)), onSuccess: () => toast.success(t('network.interfaces.saved')) })
   }
   // One role per row: the management port is fixed here (409 management_fixed / management_count), so another
   // card is never offered Management; with SPAN switched off in the GUI a card that is not the SPAN port has one possible role, shown as text.
@@ -117,8 +118,8 @@ function Pending({ d }: { d: NetworkState }) {
   return (
     <Notice tone="warn" role="status" className="mb-4" title={t('network.pending.title', { ip })}
       actions={<>
-        <Button variant="primary" disabled={revert.isPending} busy={confirm.isPending} busyLabel={t('common:busy.confirming')} onClick={() => { settled.current = true; setError(null); confirm.mutate(undefined, { onSuccess: () => toast.success(t('network.pending.confirmed')), onError: (e) => setError(errMsg(e, t)) }) }}>{t('network.pending.confirm')}</Button>
-        <Button disabled={confirm.isPending} busy={revert.isPending} busyLabel={t('network.pending.reverting')} onClick={() => { settled.current = true; setError(null); revert.mutate(undefined, { onSuccess: () => toast.success(t('network.management.revertedNow')), onError: (e) => setError(errMsg(e, t)) }) }}>{t('network.pending.revert')}</Button>
+        <Button variant="primary" disabled={revert.isPending} busy={confirm.isPending} busyLabel={t('common:busy.confirming')} onClick={() => { settled.current = true; setError(null); confirm.mutate(undefined, { onSuccess: () => toast.success(t('network.pending.confirmed')), onError: (e) => setError(errorText(e)) }) }}>{t('network.pending.confirm')}</Button>
+        <Button disabled={confirm.isPending} busy={revert.isPending} busyLabel={t('network.pending.reverting')} onClick={() => { settled.current = true; setError(null); revert.mutate(undefined, { onSuccess: () => toast.success(t('network.management.revertedNow')), onError: (e) => setError(errorText(e)) }) }}>{t('network.pending.revert')}</Button>
       </>}>
       <p className="text-ink">{t('network.pending.body', { ip, old: d.pending.previous_address ?? t('network.pending.previousSettings') })}</p>
       <p className="mt-1 text-ink" aria-live="off">{t('network.pending.left')}: <strong className="tabular-nums">{mmss(left)}</strong></p>
@@ -154,7 +155,7 @@ function ManagementForm({ d }: { d: NetworkState }) {
       onSuccess: (n) => { setAsk(null); toast.success(t(n.pending ? 'network.management.pendingSaved' : 'network.management.saved')) },
       onError: (e) => {
         if (e instanceof ApiError && e.code === 'confirm_required') { setAsk({ ip: typeof e.details.new_ip === 'string' && e.details.new_ip ? e.details.new_ip : null }); return }
-        setAsk(null); setError(errMsg(e, t))
+        setAsk(null); setError(errorText(e))
       },
     })
   }
@@ -216,7 +217,7 @@ function NtpForm({ d }: { d: NetworkState }) {
     <Card className="max-w-xl">
     <form className="grid gap-4" noValidate onSubmit={(e) => {
       e.preventDefault(); setError(null)
-      ntp.mutate(mode === 'default' ? { mode, servers: [] } : { mode, servers: list(servers) }, { onSuccess: () => toast.success(t('network.ntp.saved')), onError: (er) => setError(errMsg(er, t)) })
+      ntp.mutate(mode === 'default' ? { mode, servers: [] } : { mode, servers: list(servers) }, { onSuccess: () => toast.success(t('network.ntp.saved')), onError: (er) => setError(errorText(er)) })
     }}>
       <Field label={t('network.ntp.mode')} htmlFor="ntp-mode">
         <Select id="ntp-mode" value={mode} disabled={gate.disabled} onChange={(e) => { setMode(e.target.value as NtpConfig['mode']); setError(null); if (e.target.value === 'default') setServers('') }}>
@@ -246,7 +247,7 @@ function BoxAddressForm({ d }: { d: NetworkState }) {
   const [ask, setAsk] = useState<string | null>(null) // the new address waiting for its confirmation
   const save = (v: string) => boxAddress.mutate(v, {
     onSuccess: (n) => { setAsk(null); toast.success(t(v ? (n.box_address.self_signed ? 'network.boxAddress.saved' : 'network.boxAddress.savedOwnCert') : 'network.boxAddress.reset')) },
-    onError: (er) => { setAsk(null); setError(errMsg(er, t)) },
+    onError: (er) => { setAsk(null); setError(errorText(er)) },
   })
   return (
     <Card className="max-w-xl">
@@ -272,7 +273,7 @@ function BoxAddressForm({ d }: { d: NetworkState }) {
             <li key={p} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-rule bg-sunken px-3 py-2 text-meta">
               <span>{t('network.boxAddress.previous', { address: p })}</span>
               <Button type="button" size="sm" disabled={gate.disabled || forgetBoxAddress.isPending} busy={forgetBoxAddress.isPending && forgetBoxAddress.variables === p} busyLabel={t('network.boxAddress.forgetting')} title={gate.title}
-                onClick={() => forgetBoxAddress.mutate(p, { onSuccess: () => toast.success(t('network.boxAddress.forgotten', { address: p })), onError: (er) => toast.error(errMsg(er, t)) })}>
+                onClick={() => forgetBoxAddress.mutate(p, { onSuccess: () => toast.success(t('network.boxAddress.forgotten', { address: p })), onError: (er) => toast.error(errorText(er)) })}>
                 {t('network.boxAddress.forget', { address: p })}
               </Button>
             </li>

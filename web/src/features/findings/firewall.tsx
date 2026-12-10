@@ -16,8 +16,8 @@ import { AddDialog } from '@/features/inventory/AddDialog'
 import { useDeviceAction } from '@/features/inventory/api'
 import { nameOf } from '@/features/inventory/nameOf'
 import type { DeviceRow, DevicesResponse } from '@/features/inventory/types'
-import { errMsg } from './errors'
 import type { FindingDetail, FirewallVendor } from './types'
+import { errorText } from '@/lib/errorText'
 
 const EDGE = ['firewall', 'router']
 
@@ -95,7 +95,7 @@ export function WallPicker({ f, w }: { f: FindingDetail; w: WallsState }) {
   const label = (x: Wall) => `${x.name}${x.ip ? ` (${x.ip})` : ''} · ${x.likely ? t('fw.likely', { kind: kindLabel(x.kind) }) : kindLabel(x.kind)}`
   const confirm = (x: Wall) => act.patch.mutate({ kind: x.kind }, {
     onSuccess: () => toast.success(t('fw.confirmed', { name: x.name, kind: kindLabel(x.kind) })),
-    onError: (e) => toast.error(errMsg(e)),
+    onError: (e) => toast.error(errorText(e)),
   })
   return (
     <div className="grid gap-2" data-testid="firewall-picker">

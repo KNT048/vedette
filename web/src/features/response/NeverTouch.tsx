@@ -10,8 +10,9 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter } from '@/components/ui/dialog'
 import { Field, Input } from '@/components/ui/input'
 import { useCan } from '@/lib/session'
-import { errText, useAllowlist, useSaveAllowlist } from './api'
+import { useAllowlist, useSaveAllowlist } from './api'
 import { isCidr, isDomain, isIpv4 } from './logic'
+import { errorText } from '@/lib/errorText'
 
 /** Never-touch list: gateway, DNS, domain controllers, this box, management IPs. No rule and no AI request can change them. Editable by an admin. */
 export function NeverTouch() {
@@ -45,7 +46,7 @@ export function NeverTouch() {
       {admin ? (
         <div className="flex flex-wrap items-center gap-3">
           <Button onClick={() => setAdding(true)}><Plus className="size-4" aria-hidden />{t('allow.new')}</Button>
-          <Button variant="primary" disabled={!draft} busy={save.isPending} busyLabel={t('common:busy.saving')} onClick={() => save.mutate({ items }, { onSuccess: () => { toast.success(t('common:saved')); setDraft(null) }, onError: (e) => toast.error(errText(e)) })}>{t('common:save')}</Button>
+          <Button variant="primary" disabled={!draft} busy={save.isPending} busyLabel={t('common:busy.saving')} onClick={() => save.mutate({ items }, { onSuccess: () => { toast.success(t('common:saved')); setDraft(null) }, onError: (e) => toast.error(errorText(e)) })}>{t('common:save')}</Button>
           <Dialog open={adding} onOpenChange={setAdding}>
             {adding ? (
               <DialogContent title={t('allow.new')}>

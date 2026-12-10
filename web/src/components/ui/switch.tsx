@@ -1,10 +1,12 @@
 import { useEffect, useState, type ComponentProps } from 'react'
 import { Switch as SwitchPrimitive } from 'radix-ui'
 import { LoaderCircle } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 
 /** How long a saved switch waits for the new state to come back from the server (a refetch after the save) before it shows the
- *  state it is given again. */
+ *  state it is given again and says the change was not kept. */
 const SETTLE_MS = 4000
 
 export type SwitchProps = ComponentProps<typeof SwitchPrimitive.Root> & {
@@ -12,9 +14,13 @@ export type SwitchProps = ComponentProps<typeof SwitchPrimitive.Root> & {
    * A save is running (the mutation's `isPending`; in a list of switches that share one mutation, the shared one). A switch that saves at once on a click passes it in
    * place of `disabled`: the switch that was clicked moves its thumb to the asked position at once with a spinner in it, holds there
    * until `checked` arrives with that value, and goes back if the save fails (`failed`) or the value does not come within a few
-   * seconds; the others take no click meanwhile, without fading. The caller shows the error (a toast).
+   * seconds; the others take no click meanwhile, without fading. The caller shows the error of a failed save (a toast); a save the
+   * server answered without the state then changing is said by the switch itself ("Not saved: …"), never a silent flip back.
    */
   pending?: boolean
+  /** The sentence for a change the server confirmed (the new state came back), by the state it moved to: said then, not when the
+   *  request returned, so a change the box did not keep is never announced as done. */
+  saved?: (on: boolean) => string
   /** The save failed (the mutation's `isError`): the thumb goes back to `checked` at once. */
   failed?: boolean
   /** The server reports the change is still under way (an engine whose container is starting): the spinner shows at `checked`,
@@ -24,25 +30,33 @@ export type SwitchProps = ComponentProps<typeof SwitchPrimitive.Root> & {
   pendingLabel?: string
 }
 
-export function Switch({ className, checked, onCheckedChange, onClick, pending = false, failed = false, working = false, pendingLabel, disabled, ...props }: SwitchProps) {
-  // `asked`: the position this switch was moved to and is saving; `settling`: the save ended and `checked` has not caught up yet
+export function Switch({ className, checked, onCheckedChange, onClick, pending = false, failed = false, working = false, pendingLabel, saved, disabled, ...props }: SwitchProps) {
+  const { t } = useTranslation()
+  // `asked`: the position this switch was moved to, until the state the server reports reaches it (or the wait ends); `sawPending`:
+  // its request was seen running (a quick answer can come before any render shows it), so a failure seen later is this save's;
+  // `said`: what came of the save, told once (a toast) after this render
   const [asked, setAsked] = useState<boolean | null>(null)
-  const [settling, setSettling] = useState(false)
-  const [wasPending, setWasPending] = useState(pending)
-  if (pending !== wasPending) {
-    setWasPending(pending)
-    if (!pending && asked !== null) {
-      if (failed || checked === asked) setAsked(null)
-      else setSettling(true)
-    }
+  const [sawPending, setSawPending] = useState(false)
+  const [said, setSaid] = useState<{ kept: boolean; on: boolean } | null>(null)
+  if (asked !== null && pending && !sawPending) setSawPending(true)
+  if (asked !== null && !pending) {
+    if (failed && sawPending) { setAsked(null); setSawPending(false) } // the caller says why
+    else if (checked === asked) { setAsked(null); setSawPending(false); setSaid({ kept: true, on: asked }) }
   }
-  if (asked !== null && !pending && ((settling && checked === asked) || failed)) { setAsked(null); setSettling(false) }
   useEffect(() => {
-    if (!settling) return
-    const t = window.setTimeout(() => { setSettling(false); setAsked(null) }, SETTLE_MS)
-    return () => window.clearTimeout(t)
-  }, [settling])
-  const waiting = asked !== null && (pending || settling)
+    if (asked === null || pending) return
+    // the request is over, yet the state the server reports has not moved: the change was not kept, and the switch says so as it
+    // goes back, never silently. No request seen (a confirmation the caller asked first and the person cancelled): it lets go quietly.
+    const timer = window.setTimeout(() => { setAsked(null); setSawPending(false); if (sawPending) setSaid({ kept: false, on: checked ?? false }) }, SETTLE_MS)
+    return () => window.clearTimeout(timer)
+  }, [asked, pending, checked, sawPending])
+  useEffect(() => {
+    if (!said) return
+    if (!said.kept) toast.error(t('switch.notSaved', { state: t(said.on ? 'switch.on' : 'switch.off') }))
+    else if (saved) toast.success(saved(said.on))
+    setSaid(null)
+  }, [said]) // eslint-disable-line react-hooks/exhaustive-deps -- told once per save, with the words of that moment
+  const waiting = asked !== null && (pending || sawPending)
   // `blocked`: no click while a save runs (in a list, any row's: they share the mutation); `spin`: this switch's own save, or the
   // longer change the server reports
   const spin = waiting || working
@@ -51,7 +65,7 @@ export function Switch({ className, checked, onCheckedChange, onClick, pending =
   const root = (
     <SwitchPrimitive.Root
       checked={shown}
-      onCheckedChange={(v) => { setAsked(v); setSettling(false); onCheckedChange?.(v) }}
+      onCheckedChange={(v) => { setAsked(v); setSawPending(false); onCheckedChange?.(v) }}
       // Busy, it takes no click but keeps focus (a disabled button would drop it): the click is cancelled before Radix toggles
       onClick={(e) => { onClick?.(e); if (blocked) e.preventDefault() }}
       disabled={disabled}

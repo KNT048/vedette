@@ -14,8 +14,7 @@ import { useCan } from '@/lib/session'
 import { useAddToken, useDeleteToken, useEditTrapIp, useOverview, useToggleTrapIp, useTrapIps } from './api'
 import { LOGIN_SERVICES, LOGIN_TO_ADD, SMB_LOOKS, TOKEN_PRESETS, presetToken, tokenPresetName, type TokenPresetDef } from './presets'
 import { HP_SERVICES, TOKEN_TYPES, type HpOverview, type HpService, type OfferedTokenType, type Token, type TrapIP } from './types'
-
-const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e))
+import { errorText } from '@/lib/errorText'
 
 /** What closes a group's gap: switch on a Trap IP that has the service, add the service to a switched-on Trap IP of a fitting look,
  *  or, when either needs choices (no Trap IP yet), the Trap IPs tab with the Add dialog open on a look that has it. */
@@ -73,7 +72,7 @@ export default function ReadyMade({ items }: { items: Token[] }) {
     const plant = p.type === 'file' ? t('token.ready.filePlant') : t(`token.preset.${p.id}.plant`)
     add.mutate({ type: p.type, name: tokenPresetName(p), plant_at: plant, ...(p.type === 'file' ? { ext: p.ext ?? 'xlsx' } : {}) }, {
       onSuccess: () => toast.success(t('token.ready.onToast', { name: label(p) })),
-      onError: (e) => toast.error(errMsg(e)),
+      onError: (e) => toast.error(errorText(e)),
       onSettled: () => setPending(null),
     })
   }
@@ -113,7 +112,7 @@ export default function ReadyMade({ items }: { items: Token[] }) {
                       tok ? (tok.last_triggered_at ? t('token.lastTriggered', { when: fmtRelative(tok.last_triggered_at), count: tok.triggers }) : t('token.never')) : null,
                     ]}
                     actions={<Switch checked={!!tok} disabled={!admin} pending={pending !== null} failed={add.isError || del.isError} title={needAdmin} aria-label={label(p)}
-                      onCheckedChange={(v) => { if (v) turnOn(p); else if (tok) { if (askFirst(tok)) setAsking({ p, tok }); else turnOff(p, tok, (e) => toast.error(errMsg(e))) } }} />}>
+                      onCheckedChange={(v) => { if (v) turnOn(p); else if (tok) { if (askFirst(tok)) setAsking({ p, tok }); else turnOff(p, tok, (e) => toast.error(errorText(e))) } }} />}>
                     {tok && tok.type === 'url' ? <CodeBlock code={tok.value} label={t('token.ready.pasteIn', { where: tok.plant_at })} wrapOnPhone /> : null}
                     {tok && tok.type === 'credential' && operator ? <CodeBlock code={`user: ${tok.value}\npassword: ${tok.password ?? ''}`} label={t('token.ready.putIn', { where: tok.plant_at })} /> : null}
                   </ListRow>
@@ -163,11 +162,11 @@ export function Blocked({ type, fix, admin }: { type: OfferedTokenType; fix: Fix
   const done = (name: string) => toast.success(t('token.ready.fix.done', { name }))
   function run() {
     if (fix.kind === 'enable') {
-      toggle.mutate({ id: fix.trap.id, enabled: true }, { onSuccess: () => done(fix.trap.name), onError: (e) => toast.error(errMsg(e)) })
+      toggle.mutate({ id: fix.trap.id, enabled: true }, { onSuccess: () => done(fix.trap.name), onError: (e) => toast.error(errorText(e)) })
     } else if (fix.kind === 'add') {
       const d = fix.trap
       edit.mutate({ id: d.id, name: d.name, ip: d.ip, preset: d.preset, vendor: d.vendor, services: HP_SERVICES.filter((s) => s === fix.service || d.services.includes(s)) },
-        { onSuccess: () => done(d.name), onError: (e) => toast.error(errMsg(e)) })
+        { onSuccess: () => done(d.name), onError: (e) => toast.error(errorText(e)) })
     }
   }
   const action = !admin ? null

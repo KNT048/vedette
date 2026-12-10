@@ -29,8 +29,8 @@ import { APPROVAL_CHANNELS, FIELDS, ROUTE_SEVERITIES, forbiddenHost, ownHost } f
 import { TelegramFind } from './TelegramFind'
 import { ApproverLinkState, LinkApproverField, ZaloRecipient, ZaloSignIn, ZaloWarning, type ZaloTarget } from './ZaloPersonal'
 import type { Approver, Channel, RouteSeverity } from './types'
+import { errorText } from '@/lib/errorText'
 
-const errMsg = (e: unknown) => (e instanceof ApiError ? e.message : String(e))
 // The box names the wrong field by its code: the message goes under that field, as in the log source form. Per type, because a code
 // can mean another field elsewhere (modules/notify/channel/*.go, mocks.ts validate). A code left out stays at the top of the dialog:
 // Slack `secret_required` is the webhook URL, the app token or the bot token; Zalo personal's session is a QR sign-in, not a field
@@ -139,8 +139,8 @@ export function ChannelDialog({ channel: opened, codeUsers, onClose, onSaved, on
       },
       onError: (er) => {
         const f = er instanceof ApiError ? FIELD_OF[type][er.code] : undefined
-        if (f) showErrors({ [f]: errMsg(er) })
-        else setError(errMsg(er))
+        if (f) showErrors({ [f]: errorText(er) })
+        else setError(errorText(er))
       },
     })
   }
@@ -462,7 +462,7 @@ function Channels({ channels, codeUsers }: { channels: Channel[]; codeUsers: num
   const [offing, setOffing] = useState<Channel | null>(null) // the email channel about to be turned off while people sign in with its codes
   const need = isAdmin ? undefined : t('channels.needRole')
   // dialog-toast: a test send reports its result as a toast and in the row's last test; Save and test runs it once the drawer has closed
-  const runTest = (type: Channel['type']) => test.mutate(type, { onSuccess: (res) => (res.ok ? toast.success(res.detail) : toast.error(res.detail)), onError: (e) => toast.error(errMsg(e)) })
+  const runTest = (type: Channel['type']) => test.mutate(type, { onSuccess: (res) => (res.ok ? toast.success(res.detail) : toast.error(res.detail)), onError: (e) => toast.error(errorText(e)) })
   // The row's switch saves the channel as it is with only its on/off changed, as Edit, the switch and Save would (secrets kept).
   function setOn(c: Channel, enabled: boolean, confirmed = false) {
     if (c.type === 'email' && !enabled && codeUsers > 0 && !confirmed) { save.reset(); setOffing(c); return }
@@ -471,7 +471,7 @@ function Channels({ channels, codeUsers }: { channels: Channel[]; codeUsers: num
     save.mutate({ type: c.type, enabled, fields, min_severity: c.min_severity, ...(canApprove ? { approvals: c.approvals, approvers: c.approvals ? c.approvers : [] } : {}), ...(c.type === 'zalo-personal' ? { zalo_login: false } : {}) }, {
       onSuccess: () => { setOffing(null); toast.success(t(enabled ? 'channels.nowOn' : 'channels.nowOff', { name: t(`ch.${c.type}`) })) },
       // dialog-toast: the row switch saves with no dialog open; after the email warning its failure stays in that dialog (DialogFooter error)
-      onError: (e) => { if (!confirmed) toast.error(errMsg(e)) },
+      onError: (e) => { if (!confirmed) toast.error(errorText(e)) },
     })
   }
   const value = (c: Channel) => {

@@ -1,6 +1,12 @@
+import { createElement, type ReactNode } from 'react'
 import { describe, expect, it } from 'vitest'
 import type { TFunction } from 'i18next'
-import { keptBy, notInstalledText } from './notInstalled'
+import { act, renderHook } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { http, HttpResponse } from 'msw'
+import { server } from '@/test/server'
+import { sessionStore } from '@/mocks/stores'
+import { keptBy, notInstalledText, useNotInstalled, type NotInstalledOutcome } from './notInstalled'
 
 // Inventory INV-41 (6), findings INV-6c: the message after "Not installed" says what happened, and names why a finding stayed open.
 const t = ((k: string, o?: { count?: number }) => (o?.count === undefined ? k : `${k}:${o.count}`)) as unknown as TFunction
@@ -19,5 +25,29 @@ describe('Not installed: the outcome message', () => {
     expect(keptBy({ history: [{ ts: at, user: 'kim@example.com', action: 'reopened' }, kept] })).toBe('reopened')
     expect(keptBy({ history: [{ ts: at, user: 'kim@example.com', action: 'reopened' }, { ts: at, user: 'kim@example.com', action: 'risk_accepted' }, { ts: at, user: 'system', action: 'reopened' }, kept] })).toBe('accepted')
     expect(keptBy({ history: [{ ts: at, user: 'system', action: 'created' }] })).toBe('other')
+  })
+
+  it('a read of the findings that failed before or after the mark says Vedette could not tell, never a count', async () => {
+    sessionStore.set({ userId: 'u-op' })
+    const wrapper = ({ children }: { children: ReactNode }) => createElement(QueryClientProvider, { client: new QueryClient() }, children)
+    const finding = { id: 'f-1', cve: 'CVE-2026-1', status: 'confirmed', basis: 'product', history: [] }
+    const run = async (reads: (() => Response)[]): Promise<NotInstalledOutcome> => {
+      let n = 0
+      server.use(
+        http.get('*/api/v1/findings', () => reads[Math.min(n++, reads.length - 1)]!()),
+        http.patch('*/api/v1/inventory/devices/:id/software/:sid', () => HttpResponse.json({ ok: true })),
+      )
+      const { result } = renderHook(() => useNotInstalled('a-1'), { wrapper })
+      let out: NotInstalledOutcome | undefined
+      await act(async () => { out = await result.current.mark({ id: 'sw-1', kev_cves: ['CVE-2026-1'] }) })
+      return out!
+    }
+    const ok = (items: unknown[]) => () => HttpResponse.json({ items })
+    const down = () => HttpResponse.json({ error: { code: 'x', message: 'The findings are not available.' } }, { status: 503 })
+    // the read after failed: an empty list would have counted the open finding closed
+    expect(await run([ok([finding]), down])).toMatchObject({ closed: 0, unknown: true })
+    expect(await run([down, ok([])])).toMatchObject({ closed: 0, unknown: true })
+    expect(await run([ok([finding]), ok([])])).toEqual({ closed: 1, scanned: 0, reopened: 0, accepted: 0, other: 0 })
+    expect(notInstalledText(t, 'OpenSSH', 'router-1', { closed: 0, scanned: 0, reopened: 0, accepted: 0, other: 0, unknown: true })).toBe('findings:notInstalled.done findings:notInstalled.unknown')
   })
 })

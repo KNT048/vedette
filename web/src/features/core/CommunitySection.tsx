@@ -10,8 +10,9 @@ import { Field, Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { fmtDateTime } from '@/lib/format'
 import { useSavePrivacy } from './api'
-import { errMsg, useGate } from './parts'
+import { useGate } from './parts'
 import type { PrivacyState } from './types'
+import { errorText } from '@/lib/errorText'
 
 type Community = PrivacyState['community']
 
@@ -53,7 +54,7 @@ export function CommunitySection({ c }: { c: Community }) {
       toast.success(t('common:saved'))
       return true
     } catch (e) {
-      const msg = errMsg(e, t)
+      const msg = errorText(e)
       if (v.community_relay_url !== undefined) setErr(msg)
       else toast.error(msg) // dialog-toast: the two switches; the relay address dialog shows its failure under the field
       return false

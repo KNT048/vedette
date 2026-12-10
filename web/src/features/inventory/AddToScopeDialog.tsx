@@ -7,9 +7,9 @@ import { Dialog, DialogClose, DialogContent, DialogFooter } from '@/components/u
 import { Label } from '@/components/ui/input'
 import { ApiError } from '@/lib/api'
 import { useAddScopeRange, useSaveSettings, useSettings } from './api'
-import { errMsg } from './kinds'
 import { DependencyLink } from '@/components/common/DependencyLink'
 import { CIDR_RE_UI, cidrRange, IPV4_RE_UI, normalizeRange, overlapping, rangeProblem } from './validate'
+import { errorText } from '@/lib/errorText'
 
 /** An address or range as a scope entry: one address is its /32. */
 export const asRange = (v: string) => (IPV4_RE_UI.test(v) ? `${v}/32` : normalizeRange(v).value)
@@ -44,13 +44,13 @@ export function AddToScopeDialog({ entry, onClose, onDone }: { entry: string | n
     const done = () => { onDone?.(); onClose() }
     // Confirming only: append a range the scope already holds; the box confirms the ranges shown (#860) and changes nothing else.
     const target = range ?? s.lan_ranges[0]
-    if (!target) { save.mutate({ ...s, scope_confirmed: true }, { onSuccess: done, onError: (e) => setError(errMsg(e)) }); return }
+    if (!target) { save.mutate({ ...s, scope_confirmed: true }, { onSuccess: done, onError: (e) => setError(errorText(e)) }); return }
     add.mutate({ range: target, confirm: true, shown_ranges: s.lan_ranges, shown_confirmed_at: s.scope_confirmed_at }, {
       onSuccess: done,
       onError: (e) => {
         // the scope changed while this was open: show the new one (refetched) and ask for the tick again
         if (e instanceof ApiError && e.code === 'scope_changed') { setChanged(true); setConfirmed(false); void settings.refetch(); return }
-        setError(errMsg(e))
+        setError(errorText(e))
       },
     })
   }

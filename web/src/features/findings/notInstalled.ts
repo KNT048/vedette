@@ -7,7 +7,9 @@ import { useDeviceAction } from '@/features/inventory/api'
 import { api } from '@/lib/api'
 import type { FindingRow } from './types'
 
-export type NotInstalledOutcome = { closed: number; scanned: number; reopened: number; accepted: number; other: number }
+/** What marking did to the findings on the row's CVEs; `unknown` when a read of the device's findings before or after failed, so
+ *  nothing can be said about which closed (the mark itself was saved). */
+export type NotInstalledOutcome = { closed: number; scanned: number; reopened: number; accepted: number; other: number; unknown?: boolean }
 
 /** The sentence findings writes on a finding a person kept open on a row they said is not installed (findings INV-6c). */
 const KEPT = 'This finding stays open because a person reopened it or accepted its risk'
@@ -27,11 +29,14 @@ export function useNotInstalled(assetId: string) {
   const act = useDeviceAction(assetId)
   const mark = async (sw: { id: string; kev_cves?: string[] }): Promise<NotInstalledOutcome> => {
     const cves = new Set(sw.kev_cves ?? [])
-    const before = await deviceFindings(assetId).catch(() => [] as FindingRow[])
-    const open = before.filter((f) => OPEN.has(f.status) && cves.has(f.cve)).map((f) => f.id)
+    // a failed read is not an empty list: without both reads nothing is counted (an empty "after" would count every finding closed)
+    const before = await deviceFindings(assetId).catch(() => null)
     await act.notInstalled.mutateAsync(sw.id)
-    const after = new Map((await deviceFindings(assetId).catch(() => [] as FindingRow[])).map((f) => [f.id, f]))
     const out: NotInstalledOutcome = { closed: 0, scanned: 0, reopened: 0, accepted: 0, other: 0 }
+    const read = before ? await deviceFindings(assetId).catch(() => null) : null
+    if (!before || !read) return { ...out, unknown: true }
+    const open = before.filter((f) => OPEN.has(f.status) && cves.has(f.cve)).map((f) => f.id)
+    const after = new Map(read.map((f) => [f.id, f]))
     for (const id of open) {
       const f = after.get(id)
       if (!f || !OPEN.has(f.status)) out.closed++
@@ -45,6 +50,7 @@ export function useNotInstalled(assetId: string) {
 
 /** "OpenSSH is marked not installed on router-1. 2 findings closed. 1 stays open: a scan confirmed it." */
 export function notInstalledText(t: TFunction, software: string, device: string, o: NotInstalledOutcome) {
+  if (o.unknown) return [t('findings:notInstalled.done', { software, device }), t('findings:notInstalled.unknown', { device })].join(' ')
   return [
     t('findings:notInstalled.done', { software, device }),
     o.closed ? t('findings:notInstalled.closed', { count: o.closed }) : o.scanned || o.reopened || o.accepted || o.other ? '' : t('findings:notInstalled.none'),

@@ -15,9 +15,9 @@ import { isPasswordProtected, useSetupRestore, useSetupRestoreRun, useUploadBack
 import { ContainerBackup } from './ContainerOnly'
 import { RestartSlow } from './RestartSlow'
 import { useRestartWait } from './useRestartWait'
-import { errMsg } from './parts'
 import type { BackupUpload } from './types'
 import { FILE_INPUT, keyBase64 } from './backupFile'
+import { errorText } from '@/lib/errorText'
 
 /**
  * First-run restore from a backup file (S-CORE-1): the setup code, the backup downloaded from Settings → Data and,
@@ -72,8 +72,8 @@ export function SetupRestore({ install, termsAccepted, onBack }: { install?: Ins
     setChecked(null)
     try { setChecked(await upload.mutateAsync({ code, file, ...(locked ? { password: backupPassword } : {}) })) } catch (err) {
       const c = err instanceof ApiError ? err.code : ''
-      if (c === 'backup_password_required' || c === 'wrong_backup_password') { setLocked(true); setErrors({ password: errMsg(err, t) }) }
-      else setErrors(c === 'invalid_setup_code' ? { code: errMsg(err, t) } : c === 'rate_limited' ? { form: errMsg(err, t) } : { file: errMsg(err, t) })
+      if (c === 'backup_password_required' || c === 'wrong_backup_password') { setLocked(true); setErrors({ password: errorText(err) }) }
+      else setErrors(c === 'invalid_setup_code' ? { code: errorText(err) } : c === 'rate_limited' ? { form: errorText(err) } : { file: errorText(err) })
     }
   }
 
@@ -98,9 +98,9 @@ export function SetupRestore({ install, termsAccepted, onBack }: { install?: Ins
       await restore.mutateAsync({ setup_code: code.trim(), upload_id: checked.id, accept_terms: termsAccepted, ...(key ? { key } : checked.key_included ? {} : { confirm_without_key: sure }) })
       setStarted(true)
     } catch (err) {
-      if (err instanceof ApiError && (err.code === 'invalid_key' || err.code === 'wrong_key')) setErrors({ key: errMsg(err, t) })
-      else if (err instanceof ApiError && err.code === 'upload_unknown') { setChecked(null); setErrors({ file: errMsg(err, t) }) }
-      else setErrors({ form: errMsg(err, t) })
+      if (err instanceof ApiError && (err.code === 'invalid_key' || err.code === 'wrong_key')) setErrors({ key: errorText(err) })
+      else if (err instanceof ApiError && err.code === 'upload_unknown') { setChecked(null); setErrors({ file: errorText(err) }) }
+      else setErrors({ form: errorText(err) })
     }
   }
 

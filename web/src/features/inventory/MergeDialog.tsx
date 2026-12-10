@@ -15,7 +15,6 @@ import { kindLabel } from '@/lib/deviceTypes'
 import { cn } from '@/lib/utils'
 import { ADDRESSES_SECTION } from './AddressesSection'
 import { useDevices, useMergePreview, useSameDevice } from './api'
-import { errMsg } from './kinds'
 import { NotAddedChip } from '@/features/findings/NotAdded'
 import { declaredSoftwareOnly, nameOf } from './nameOf'
 import {
@@ -23,6 +22,7 @@ import {
   type Candidate, type MovePiece, type PickerMe, type ShownField, type Suggestion,
 } from './mergeLogic'
 import type { DeviceRow, MergeField, MergeSide } from './types'
+import { errorText } from '@/lib/errorText'
 
 /** How a merge starts: with the devices already chosen (a selection of the list, a suggested pair), or from one device whose
  *  twins the person picks first ("Merge with…"). `keep`: the device the caller expects to stay, so the first preview usually is
@@ -98,7 +98,7 @@ function MergePicker({ me, suggested, picked, setPicked, onNext }: {
   }
   let body: React.ReactNode
   if (list.isPending) body = <Loading />
-  else if (list.error) body = <p role="alert" className="text-meta text-danger">{t('merge.pick.loadFailed')} {errMsg(list.error)}</p>
+  else if (list.error) body = <p role="alert" className="text-meta text-danger">{t('merge.pick.loadFailed')} {errorText(list.error)}</p>
   else if (!ranked.length) body = <p className="text-sm text-muted">{t('merge.pick.empty')}</p>
   else if (!shown.length) body = <p className="text-sm text-muted" role="status">{self ? t('merge.pick.self', { name: me.label }) : t('merge.pick.none', { q: q.trim() })}</p>
   else {
@@ -203,14 +203,14 @@ function MergeReview({ ids, hint, onBack, onBusy, onDone }: {
     const fieldsSent = choiceFields(fields, choices)
     void merge.mutateAsync({ into, from, fields: fieldsSent }).then((r) => {
       onDone(r.id, fieldsSent?.name ?? keptSide?.name ?? sideName(into), from)
-    }, (e: unknown) => setError(errMsg(e)))
+    }, (e: unknown) => setError(errorText(e)))
   }
 
   if (!data) {
     if (preview.error) {
       return (
         <>
-          <p role="alert" className="text-meta text-danger [overflow-wrap:anywhere]">{t('merge.previewFailed')} {errMsg(preview.error)}</p>
+          <p role="alert" className="text-meta text-danger [overflow-wrap:anywhere]">{t('merge.previewFailed')} {errorText(preview.error)}</p>
           <DialogFooter>
             {onBack ? <Button variant="ghost" className="mr-auto" onClick={onBack}>{t('merge.back')}</Button> : null}
             <DialogClose asChild><Button>{t('common:cancel')}</Button></DialogClose>

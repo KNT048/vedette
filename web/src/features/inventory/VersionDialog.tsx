@@ -7,8 +7,8 @@ import { Dialog, DialogClose, DialogContent, DialogFooter } from '@/components/u
 import { Field, Input } from '@/components/ui/input'
 import { ApiError } from '@/lib/api'
 import { useDeviceAction } from './api'
-import { errMsg } from './kinds'
 import type { SoftwareLine } from './types'
+import { errorText } from '@/lib/errorText'
 
 /** "Change the version" of software a person declared (edit version); empty removes it. One value is asked, by what the line is: a
  *  distribution package also takes its package release (as the package manager shows it), anything else the version as the vendor
@@ -38,7 +38,7 @@ export function VersionDialog({ sw, assetId, onClose }: { sw: Pick<SoftwareLine,
     }
     const failed = (er: unknown) => {
       if (er instanceof ApiError && er.code === 'contradicts_device') setConflict(er.message)
-      else setError(errMsg(er))
+      else setError(errorText(er))
     }
     // what did not change is not sent: an empty field would remove a value the person did not touch
     act.correct.mutate({ sid: sw.id, ...(versionChanged || !pkgChanged ? { version } : {}), ...(pkgChanged ? { pkg_version: release } : {}), ...(confirm ? { confirm: true } : {}) },

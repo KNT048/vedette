@@ -17,10 +17,10 @@ import { ApiError } from '@/lib/api'
 import { useCan } from '@/lib/session'
 import type { SoftwareLine } from '@/features/inventory/types'
 import { deviceName, hasIp, isOpen } from './basis'
-import { errMsg } from './errors'
 import type { FindingAsset, FindingDetail } from './types'
 import { softwareFor, useDeviceSoftware, useSetVersion, type Outcome } from './rematch'
 import { agentNow } from './agentNow'
+import { errorText } from '@/lib/errorText'
 
 const ERRORS = ['bad_version', 'duplicate_software', 'not_manual']
 
@@ -88,7 +88,7 @@ function useAgentAsk(asset: FindingAsset | null, enabled: boolean, os: boolean, 
         {r.stale ? line('updated.staleLine', { seen }) : null}
         {os ? line('updated.restartFirst') : null}
         {again ? line('updated.againAt', { time: again }) : null}
-        {ask.error ? <p role="alert" className="text-danger">{errMsg(ask.error)}</p> : null}
+        {ask.error ? <p role="alert" className="text-danger">{errorText(ask.error)}</p> : null}
       </>
     ),
   }
@@ -184,7 +184,7 @@ export function TypedVersionDialog({ asset, software, fixed, open, onOpenChange 
       onSuccess: (out) => setDone({ version: v, out }),
       onError: (e) => {
         if (e instanceof ApiError && e.code === 'contradicts_device') setConflict(e.message)
-        else setError(e instanceof ApiError && ERRORS.includes(e.code) ? t(`updated.${e.code}`, { software: sw, version: v, device }) : errMsg(e))
+        else setError(e instanceof ApiError && ERRORS.includes(e.code) ? t(`updated.${e.code}`, { software: sw, version: v, device }) : errorText(e))
       },
     })
   }

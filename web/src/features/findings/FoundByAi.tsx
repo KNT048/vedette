@@ -9,10 +9,10 @@ import { Bot, ExternalLink, Users } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useCan } from '@/lib/session'
 import { useRejectProposal, useView } from './api'
-import { errMsg } from './errors'
 import { Chip, CommunityChip } from './Possible'
 import { evidenceUrl, isCommunity, isInferred } from './research'
 import type { PossibleCheck } from './types'
+import { errorText } from '@/lib/errorText'
 
 /** The chip, the evidence link and "Reject" of one reading. */
 export function FoundByAi({ check, cve }: { check: PossibleCheck; cve: string }) {
@@ -33,7 +33,7 @@ export function FoundByAi({ check, cve }: { check: PossibleCheck; cve: string })
       <Button size="sm" variant="ghost" className="h-7" disabled={!operator} busy={reject.isPending} busyLabel={t('common:busy.saving')}
         title={operator ? t(community ? 'foundByAi.communityNotRightHow' : 'foundByAi.notRightHow') : t('common:needRole', { role: t('common:role.operator') })}
         aria-label={t(community ? 'foundByAi.communityNotRightOf' : 'foundByAi.notRightOf', { cve })}
-        onClick={(e) => { e.stopPropagation(); reject.mutate({ key: check.key }, { onSuccess: () => toast.success(t('possible.aiReadRejected')), onError: (er) => toast.error(errMsg(er)) }) }}>
+        onClick={(e) => { e.stopPropagation(); reject.mutate({ key: check.key }, { onSuccess: () => toast.success(t('possible.aiReadRejected')), onError: (er) => toast.error(errorText(er)) }) }}>
         {t('foundByAi.notRight')}
       </Button>
     </span>

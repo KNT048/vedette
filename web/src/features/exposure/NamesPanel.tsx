@@ -13,8 +13,8 @@ import { useEditNode, useRows } from './api'
 import { MAX_SELECTED } from './contract'
 import { Seen } from './NodeParts'
 import type { Address, Host, TargetNode } from './types'
+import { errorText } from '@/lib/errorText'
 
-const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e))
 const link = 'link'
 
 /**
@@ -49,7 +49,7 @@ function NamesTable({ node, hosts, addresses, onEdit }: { node: TargetNode; host
     const next = on ? [...new Set([...chosen, ...picked])] : chosen.filter((id) => !picked.includes(id))
     edit.mutate({ selected: next }, {
       onSuccess: () => { toast.success(t(on ? 'names.chosenToast' : 'names.unchosenToast', { count: picked.length })); setSelected(new Set()) },
-      onError: (e) => toast.error(errMsg(e)),
+      onError: (e) => toast.error(errorText(e)),
     })
   }
   const ips = (h: Host) => addresses.filter((a) => a.host_id === h.id)

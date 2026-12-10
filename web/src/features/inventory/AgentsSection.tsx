@@ -20,10 +20,10 @@ import { linuxOneLiner, OSQUERY_SCHEDULE, osquerySteps, windowsOneLiner, wazuhRe
 import { NO_BOX_ADDRESS } from './installScripts'
 import { ApiError } from '@/lib/api'
 import { useAgentActions, useAgents, useWazuhActions } from './api'
-import { errMsg } from './kinds'
 import { AGENT_COMMANDS, boxHostPort } from './AgentQuiet'
 import { InfoLine } from '@/components/common/InfoLine'
 import type { AgentNode, AgentToken, AgentsResponse, CreateTokenResult, OsqueryPackage, WazuhConnection } from './types'
+import { errorText } from '@/lib/errorText'
 
 /** Only the preview build with the mock API: the "Send sample data" button simulates one agent report (the real build does not have it). */
 const MOCK_BUILD = import.meta.env.DEV || import.meta.env.VITE_API_MOCK !== 'off'
@@ -212,11 +212,11 @@ export function TokenError({ error, onRemoved }: { error: unknown; onRemoved: ()
   const { removeUnused } = useAgentActions()
   const full = error instanceof ApiError && error.code === 'too_many_tokens'
   return (
-    <Notice tone="danger" role="alert" className="mb-0" title={errMsg(error)}
+    <Notice tone="danger" role="alert" className="mb-0" title={errorText(error)}
       actions={full ? (
         /* empty-guard: a toast after the action, not a link or button that leads anywhere */
         <Button size="sm" busy={removeUnused.isPending} busyLabel={t('common:busy.removing')}
-          onClick={() => removeUnused.mutate(undefined, { onSuccess: (r) => { toast.success(t('agents.removeUnused.done', { count: r.removed })); onRemoved() }, onError: (e) => toast.error(errMsg(e)) })}>{t('agents.removeUnused.button')}</Button>
+          onClick={() => removeUnused.mutate(undefined, { onSuccess: (r) => { toast.success(t('agents.removeUnused.done', { count: r.removed })); onRemoved() }, onError: (e) => toast.error(errorText(e)) })}>{t('agents.removeUnused.button')}</Button>
       ) : undefined} />
   )
 }
@@ -299,11 +299,11 @@ export function WazuhForm({ current, onSaved }: { current: WazuhConnection | nul
   const input = { url, username, password: password || undefined, interval_minutes: interval }
   function doTest() {
     setError(null); setOk(null)
-    test.mutate(input, { onSuccess: (r) => setOk(t('agents.wazuh.testOk', { version: r.version, count: r.agents })), onError: (e) => setError(errMsg(e)) })
+    test.mutate(input, { onSuccess: (r) => setOk(t('agents.wazuh.testOk', { version: r.version, count: r.agents })), onError: (e) => setError(errorText(e)) })
   }
   function submit(e: FormEvent) {
     e.preventDefault(); setError(null); setOk(null)
-    save.mutate(input, { onSuccess: () => { toast.success(t('agents.wazuh.saved')); onSaved() }, onError: (er) => setError(errMsg(er)) })
+    save.mutate(input, { onSuccess: () => { toast.success(t('agents.wazuh.saved')); onSaved() }, onError: (er) => setError(errorText(er)) })
   }
   return (
         <div className="grid min-w-0 gap-4 [&>*]:min-w-0">
@@ -358,7 +358,7 @@ function WazuhCard({ w }: { w: WazuhConnection | null }) {
           <div className="flex flex-wrap gap-2">
             <Button size="sm" onClick={() => setEditing(true)}>{t('agents.wazuh.edit')}</Button>
             {MOCK_BUILD ? <Button size="sm" busy={act.sample.isPending} busyLabel={t('common:busy.sending')} title={t('agents.sampleHint')}
-              onClick={() => act.sample.mutate(undefined, { onSuccess: (r) => toast.success(t('agents.sampled', { devices: r.devices, software: r.software })), onError: (e) => toast.error(errMsg(e)) })}>{t('agents.sample')}</Button> : null}
+              onClick={() => act.sample.mutate(undefined, { onSuccess: (r) => toast.success(t('agents.sampled', { devices: r.devices, software: r.software })), onError: (e) => toast.error(errorText(e)) })}>{t('agents.sample')}</Button> : null}
             <Button size="sm" onClick={() => setLeaving(true)}>{t('agents.wazuh.disconnect')}</Button>
           </div>
           {editing ? <WazuhDialog key="edit" open onOpenChange={(o) => { if (!o) setEditing(false) }} current={w} /> : null}
@@ -412,7 +412,7 @@ function MachinesTable({ nodes, box }: { nodes: AgentNode[]; box: string }) {
       const n = row.original
       const remove = (
         <Button size="sm" aria-label={t('agents.machines.removeLabel', { host: n.host })} busy={removeNode.isPending && removeNode.variables === n.id} busyLabel={t('common:busy.removing')}
-          onClick={() => removeNode.mutate(n.id, { onSuccess: () => toast.success(t('agents.machines.removed', { host: n.host })), onError: (e) => toast.error(errMsg(e)) })}>{t('agents.machines.remove')}</Button>
+          onClick={() => removeNode.mutate(n.id, { onSuccess: () => toast.success(t('agents.machines.removed', { host: n.host })), onError: (e) => toast.error(errorText(e)) })}>{t('agents.machines.remove')}</Button>
       )
       if (n.state === 'reporting') return remove
       if (n.state === 'replaced') return <span className="grid justify-items-start gap-1"><span className="text-caption text-muted">{t('agents.machines.replacedNote')}</span>{remove}</span>
@@ -463,7 +463,7 @@ export function AgentsSection() {
       <div className="flex flex-wrap gap-2">
         <Button size="sm" onClick={() => setShowing(row.original)} aria-label={t('agents.showConfig', { name: row.original.name })}>{t('agents.config')}</Button>
         {MOCK_BUILD ? <Button size="sm" disabled={sampleToken.isPending} busy={sampleToken.isPending && sampleToken.variables === row.original.id} busyLabel={t('common:busy.sending')} title={t('agents.sampleHint')} aria-label={t('agents.sampleFor', { name: row.original.name })}
-          onClick={() => sampleToken.mutate(row.original.id, { onSuccess: (r) => toast.success(t('agents.sampled', { devices: r.devices, software: r.software })), onError: (e) => toast.error(errMsg(e)) })}>{t('agents.sample')}</Button> : null}
+          onClick={() => sampleToken.mutate(row.original.id, { onSuccess: (r) => toast.success(t('agents.sampled', { devices: r.devices, software: r.software })), onError: (e) => toast.error(errorText(e)) })}>{t('agents.sample')}</Button> : null}
         <Button size="sm" onClick={() => setRevoking(row.original)} aria-label={t('agents.revoke', { name: row.original.name })}>{t('agents.revokeBtn')}</Button>
       </div>
     ) },
@@ -483,7 +483,7 @@ export function AgentsSection() {
                     <div className="flex flex-wrap gap-2">
                       {/* empty-guard: a toast after the action, not a link or button that leads anywhere */}
                       {d.tokens.some((k) => k.hosts === 0 && Date.now() - Date.parse(k.created_at) > 3_600_000) ? <Button busy={removeUnused.isPending} busyLabel={t('common:busy.removing')} title={t('agents.removeUnused.hint')}
-                        onClick={() => removeUnused.mutate(undefined, { onSuccess: (r) => toast.success(t('agents.removeUnused.done', { count: r.removed })), onError: (e) => toast.error(errMsg(e)) })}>{t('agents.removeUnused.button')}</Button> : null}
+                        onClick={() => removeUnused.mutate(undefined, { onSuccess: (r) => toast.success(t('agents.removeUnused.done', { count: r.removed })), onError: (e) => toast.error(errorText(e)) })}>{t('agents.removeUnused.button')}</Button> : null}
                       <Button onClick={() => setCreating(true)}><Plus />{t('agents.create')}</Button>
                     </div>
                   </div>

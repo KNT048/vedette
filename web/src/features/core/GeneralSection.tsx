@@ -9,11 +9,12 @@ import { Field, FieldHint, Input } from '@/components/ui/input'
 import { ApiError } from '@/lib/api'
 import { fmtDateTime } from '@/lib/format'
 import { useGeneral, useSaveGeneral, useTerms } from './api'
-import { errMsg, FormSaveBar, ReadOnlyNote, useGate } from './parts'
+import { FormSaveBar, ReadOnlyNote, useGate } from './parts'
 import { browserTimeZone, sameTimeZone, timeZoneOptions, validTimeZone } from './util'
 import { Combobox } from '@/components/ui/combobox'
 import type { GeneralSettings, GeneralView, OsTimeZone, TermsState } from './types'
 import { TermsText } from './TermsText'
+import { errorText } from '@/lib/errorText'
 
 /** Whether the operating system of the box uses the box's zone too (its logs, its timers, a shell on the box): one zone everywhere. */
 function OsZoneLine({ os, saved }: { os: OsTimeZone; saved: string }) {
@@ -46,8 +47,8 @@ function Form({ initial }: { initial: GeneralView }) {
       toast.success(t('common:saved'))
       setV({ name: r.name, timezone: r.timezone }) // an old alias comes back under its current name
     } catch (err) { // under the field it is about
-      if (err instanceof ApiError && /timezone/.test(`${err.code} ${String(err.details.field ?? '')}`)) setTzError(errMsg(err, t))
-      else setError(errMsg(err, t))
+      if (err instanceof ApiError && /timezone/.test(`${err.code} ${String(err.details.field ?? '')}`)) setTzError(errorText(err))
+      else setError(errorText(err))
     }
   }
   const discard = () => { setV({ name: initial.name, timezone: initial.timezone }); setError(null); setTzError(null) }

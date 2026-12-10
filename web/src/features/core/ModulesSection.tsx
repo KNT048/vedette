@@ -15,7 +15,8 @@ import { ScopeBadge, ScopeLine } from '@/components/common/V1Scope'
 import { fmtDate } from '@/lib/format'
 import { useOidc, useToggleModule, useUsers } from './api'
 import { Slot } from '@/components/common/Slot'
-import { errMsg, ReadOnlyNote, useGate } from './parts'
+import { ReadOnlyNote, useGate } from './parts'
+import { errorText } from '@/lib/errorText'
 
 type Confirm = { kind: 'disable'; mod: ModuleId; affected: ModuleId[] } | { kind: 'deps'; mod: ModuleId; missing: ModuleId[] } | null
 
@@ -56,7 +57,7 @@ export default function ModulesSection() {
 
   function onSwitch(all: ModuleState[], m: ModuleState, next: boolean) {
     if (next && notOffered(m.id)) return // Only the way out
-    if (next) { run(m.id, true).catch((err) => toast.error(errMsg(err, t))); return }
+    if (next) { run(m.id, true).catch((err) => toast.error(errorText(err))); return }
     setConfirm({ kind: 'disable', mod: m.id, affected: all.filter((x) => x.enabled && x.depends.includes(m.id)).map((x) => x.id) })
   }
 

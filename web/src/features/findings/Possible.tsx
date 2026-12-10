@@ -11,10 +11,12 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 import { toast } from 'sonner'
 import { Bot, ChevronDown, ExternalLink, MoreHorizontal, ShieldCheck, Users, type LucideIcon } from 'lucide-react'
 import { ExpandToggle, ListRow, RowList } from '@/components/common/ListParts'
 import { InfoTip } from '@/components/common/InfoTip'
+import { TextLink } from '@/components/common/TextLink'
 import { Notice } from '@/components/common/PageHeader'
 import { SeverityBadge, StatusBadge } from '@/components/common/status'
 import { Button } from '@/components/ui/button'
@@ -23,18 +25,17 @@ import { fmtDate, fmtDateTime } from '@/lib/format'
 import { useCan } from '@/lib/session'
 import { Tag } from '@/components/common/Tag'
 import { useQueryClient } from '@tanstack/react-query'
-import { useDeviceAction } from '@/features/inventory/api'
 import { VersionDialog } from '@/features/inventory/VersionDialog'
 import { useAiConfig } from '@/features/ai/api'
 import { useAllPossible, useAnswer, useAnswered, useConfirmIdentity, useConfirmProposal, useIgnoreQuestions, usePossibleCheck, useRejectIdentity, useRejectProposal, useStartPossibleCheck, useUnanswer, useUnconfirmIdentity } from './api'
 import { AcceptRiskDialog } from './AcceptRiskDialog'
-import { AskDialog } from './AskDialog'
+import { AskDialog, type AskDone } from './AskDialog'
 import { PAGE_MAX } from './contract'
-import { errMsg } from './errors'
 import { linkLabels } from './links'
 import { DeviceLine, useDeviceRow } from './parts'
 import { communityOf, isCommunity, pagesRead, researchOf } from './research'
 import type { AiIdentity, AnsweredQuestion, DeviceRef, PossibleCheck, PossibleCheckRun, PossibleCounts, PossibleRow, SoftwareRef } from './types'
+import { errorText } from '@/lib/errorText'
 
 /** At most this many evidence identities are checked per click (the server's limit). */
 export const CHECK_MAX = 40
@@ -187,7 +188,7 @@ export function AiReadReject({ check }: { check: PossibleCheck }) {
       aria-label={t(community ? 'possible.communityReject' : 'possible.aiReadReject', { host })}
       onClick={() => reject.mutate({ key: check.key }, {
         onSuccess: () => toast.success(t('possible.aiReadRejected')),
-        onError: (e) => toast.error(errMsg(e)),
+        onError: (e) => toast.error(errorText(e)),
       })}>{t(community ? 'possible.communityRejectShort' : 'possible.aiReadRejectShort')}</Button>
   )
 }
@@ -247,7 +248,7 @@ export function AiIdentityReject({ findingId, identity }: { findingId: string; i
       aria-label={t('identity.rejectOf', { title: identity.title })}
       onClick={() => reject.mutate({ id: findingId }, {
         onSuccess: () => toast.success(t('identity.rejected', { title: identity.title })),
-        onError: (e) => toast.error(errMsg(e)),
+        onError: (e) => toast.error(errorText(e)),
       })}>{t('identity.reject')}</Button>
   )
 }
@@ -267,7 +268,7 @@ export function AiIdentityConfirm({ findingId, identity }: { findingId: string; 
         aria-label={t('identity.unconfirmOf', { title: identity.title })}
         onClick={() => undo.mutate({ id: findingId }, {
           onSuccess: () => toast.success(t('identity.unconfirmed', { title: identity.title })),
-          onError: (e) => toast.error(errMsg(e)),
+          onError: (e) => toast.error(errorText(e)),
         })}>{t('identity.unconfirm')}</Button>
     )
   }
@@ -276,7 +277,7 @@ export function AiIdentityConfirm({ findingId, identity }: { findingId: string; 
       aria-label={t('identity.confirmOf', { title: identity.title })}
       onClick={() => confirm.mutate({ id: findingId }, {
         onSuccess: () => toast.success(t('identity.confirmed', { title: identity.title })),
-        onError: (e) => toast.error(errMsg(e)),
+        onError: (e) => toast.error(errorText(e)),
       })}>{t('identity.confirm')}</Button>
   )
 }
@@ -422,13 +423,13 @@ export function ProposalActions({ r, quiet = false }: { r: PossibleRow; quiet?: 
         aria-label={t(`possible.proposal.confirm_${check.verdict}Of`, words)}
         onClick={() => confirm.mutate({ id: r.id }, {
           onSuccess: () => toast.success(t(`possible.proposal.confirmed_${check.verdict}`, words)),
-          onError: (e) => toast.error(errMsg(e)),
+          onError: (e) => toast.error(errorText(e)),
         })}>{t(`possible.proposal.confirm_${check.verdict}`)}</Button>
       <Button size="sm" variant={quiet ? 'ghost' : 'secondary'} disabled={!roles.operator || confirm.isPending} title={roles.needOperator} busy={reject.isPending} busyLabel={t('common:busy.saving')}
         aria-label={t('possible.proposal.rejectOf', words)}
         onClick={() => reject.mutate({ key: check.key }, {
           onSuccess: () => toast.success(t('possible.proposal.rejected', words)),
-          onError: (e) => toast.error(errMsg(e)),
+          onError: (e) => toast.error(errorText(e)),
         })}>{t('possible.proposal.reject')}</Button>
     </>
   )
@@ -531,21 +532,71 @@ export function inputOf(l: PossibleLine): LineInput {
   return null
 }
 
-/** The line's input in a dialog: the version (one value; the package release only on a distribution package), or the system the
- *  device runs. */
+/** The line's input in a dialog: the version (one value; the package release only on a distribution package), or, for CVEs that
+ *  affect only some systems, the answer that the device runs another one. */
 export function LineInputDialog({ l, input, onClose }: { l: PossibleLine; input: Exclude<LineInput, null>; onClose: () => void }) {
-  const { t } = useTranslation('findings')
-  const act = useDeviceAction(l.device.id)
   const sw = l.software!
-  if (input === 'system') {
-    return (
-      <AskDialog title={t('possible.line.systemTitle', { device: l.device.name })} description={t('possible.line.systemBody', { software: sw.name })} submit={t('possible.line.save')}
-        done={t('possible.line.saved', { device: l.device.name })} onClose={onClose}
-        fields={[{ name: 'os', label: t('possible.line.systemLabel'), placeholder: t('possible.line.systemPlaceholder'), max: 200 }]}
-        onSend={(v) => act.patch.mutateAsync({ os: v.os! })} />
-    )
-  }
+  if (input === 'system') return <AnotherSystemDialog l={l} onClose={onClose} />
   return <VersionDialog sw={{ id: sw.id, display: sw.name, version: sw.version, package_line: input === 'package' }} assetId={l.device.id} onClose={onClose} />
+}
+
+/** The CVEs of a line that wait on the system the device runs, and a person may answer. */
+export const systemRowsOf = (l: PossibleLine) => l.rows.filter((r) => r.state === 'possible' && (r.kind === 'platform' || r.undecided.reason === 'platform_unknown'))
+
+/** What answering "another system" did: the CVEs recorded not affected, and the first that was not with the box's reason. */
+export type AnotherSystemResult = { done: PossibleRow[]; failed: { r: PossibleRow; error: unknown }[] }
+
+/** "CVE-1, CVE-2 and 3 more": the CVEs a sentence names, at most three. */
+function cveList(t: TFunction, rows: PossibleRow[]) {
+  const names = rows.slice(0, 3).map((r) => r.cve).join(', ')
+  return rows.length > 3 ? t('possible.other.more', { list: names, count: rows.length - 3 }) : names
+}
+
+/** "Another system": the device runs none of the systems these CVEs affect. Each CVE of the line that waits on the system is answered
+ *  not affected (POST /findings/questions/{id}/answer), with a note written from why Vedette asked, for the person to check. The
+ *  device's own system is never changed here: the link leads to the device, where it says what it runs and from which source. */
+function AnotherSystemDialog({ l, onClose }: { l: PossibleLine; onClose: () => void }) {
+  const { t } = useTranslation('findings')
+  const answer = useAnswer()
+  const unanswer = useUnanswer()
+  const reason = useReason()
+  const rows = systemRowsOf(l)
+  const software = nameOf(l.software, t('possible.theSoftware'))
+  const words = { device: l.device.name, software, count: rows.length }
+  const quoted = rows.find((r) => r.undecided.text)?.undecided
+  const note = [t('possible.other.note', words), rows[0] ? t('possible.other.noteWhy', { reason: reason(rows[0]) }) : '', quoted?.text ? `“${quoted.text}”` : '']
+    .filter(Boolean).join(' ').slice(0, 500)
+  const send = async (v: Record<string, string>): Promise<AnotherSystemResult> => {
+    const out: AnotherSystemResult = { done: [], failed: [] }
+    for (const r of rows) {
+      try { await answer.mutateAsync({ id: r.id, answer: 'not_affected', note: v.note ?? '' }); out.done.push(r) } catch (error) { out.failed.push({ r, error }) }
+    }
+    // nothing was recorded: the field says why, the dialog stays as it was
+    if (!out.done.length && out.failed[0]) throw out.failed[0].error
+    return out
+  }
+  const done = (res: AnotherSystemResult): AskDone => {
+    const list = cveList(t, res.done)
+    if (!res.failed.length) return t('possible.other.done', { ...words, count: res.done.length, list })
+    const first = res.failed[0]!
+    return { tone: 'warn', text: t('possible.other.partial', { done: res.done.length, total: rows.length, list, failed: first.r.cve, error: errorText(first.error) }) }
+  }
+  const evidence = (
+    <div className="grid gap-1.5 text-meta" data-testid="another-system-evidence">
+      <p className="font-medium">{t('possible.other.asks')}</p>
+      {rows[0] ? <p className="text-muted">{reason(rows[0])}</p> : null}
+      {quoted?.text ? <blockquote className="border-l-2 border-rule pl-3 italic [overflow-wrap:anywhere]">“{quoted.text}”</blockquote> : null}
+      <p className="text-muted">{t('possible.other.cves', { count: rows.length, list: cveList(t, rows) })}</p>
+      <TextLink to={`/devices/${encodeURIComponent(l.device.id)}#overview`} className="w-fit">{t('possible.other.device', words)}</TextLink>
+    </div>
+  )
+  return (
+    <AskDialog<AnotherSystemResult> title={t('possible.other.title', words)} description={t('possible.other.body', words)} info={t('possible.other.bodyInfo', words)}
+      notice={evidence} submit={t('possible.other.submit')} onClose={onClose} done={done}
+      undo={{ label: t('possible.undo'), done: t('possible.other.askedAgain', words), run: () => Promise.all(rows.map((r) => unanswer.mutateAsync({ id: r.id }))) }}
+      fields={[{ name: 'note', label: t('possible.answer.not_affectedNote'), min: 3, max: 500, long: true, value: note }]}
+      onSend={send} />
+  )
 }
 
 /** Not affected for all (one step): every open question of a software line, or of the whole device. */
@@ -667,7 +718,7 @@ export function CheckPossible({ counts, device }: { counts: PossibleCounts; devi
   return (
     <Button ai size="sm" variant="primary" disabled={!roles.operator} title={roles.needOperator ?? t('possible.check.how')}
       busy={start.isPending} busyLabel={t('common:busy.starting')}
-      onClick={() => start.mutate({ device }, { onSuccess: () => toast.info(t('possible.check.started')), onError: (e) => toast.error(errMsg(e)) })}>
+      onClick={() => start.mutate({ device }, { onSuccess: () => toast.info(t('possible.check.started')), onError: (e) => toast.error(errorText(e)) })}>
       {label}
     </Button>
   )
@@ -831,7 +882,7 @@ function AnsweredRow({ x }: { x: AnsweredQuestion }) {
       ]}
       actions={<Button size="sm" disabled={!roles.operator} title={roles.needOperator} busy={unanswer.isPending && unanswer.variables?.id === x.id} busyLabel={t('common:busy.saving')}
         aria-label={t('possible.answered.askAgainOf', words)}
-        onClick={() => unanswer.mutate({ id: x.id }, { onSuccess: () => toast.success(t('possible.askedAgain', words)), onError: (e) => toast.error(errMsg(e)) })}>
+        onClick={() => unanswer.mutate({ id: x.id }, { onSuccess: () => toast.success(t('possible.askedAgain', words)), onError: (e) => toast.error(errorText(e)) })}>
         {t('possible.answered.askAgain')}
       </Button>} />
   )

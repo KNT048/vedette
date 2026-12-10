@@ -11,6 +11,7 @@ import { InfoTip } from '@/components/common/InfoTip'
 import { StandalonePage } from '@/components/common/StandalonePage'
 import { MIN_PASSWORD } from './util'
 import { Promise } from '@/app/LoginPage'
+import { errorText } from '@/lib/errorText'
 
 /** S-CORE-3: the screen of a user who signed in with a password an administrator set. Same rules as My account → Change password. */
 export default function ChangePasswordPage() {
@@ -46,7 +47,7 @@ export default function ChangePasswordPage() {
       await qc.invalidateQueries()
       navigate(dest, { replace: true })
     } catch (e2) {
-      const msg = e2 instanceof ApiError ? e2.message : t('common:error.unknown')
+      const msg = errorText(e2)
       if (e2 instanceof ApiError && (e2.code === 'weak_password' || e2.code === 'same_password')) setErr({ next: msg })
       else setErr({ current: msg })
     } finally {

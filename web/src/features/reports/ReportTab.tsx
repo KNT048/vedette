@@ -8,7 +8,7 @@ import { EmptyState, QueryState } from '@/components/common/States'
 import { useSchedule } from '@/components/schedule/api'
 import { fmtInZone } from '@/components/schedule/ScheduleFields'
 import { Button, buttonVariants } from '@/components/ui/button'
-import { Dialog, DialogClose, DialogContent, DialogFooter } from '@/components/ui/dialog'
+import { Dialog, DialogClose, DialogContent, DialogFooter, type DialogResult } from '@/components/ui/dialog'
 import { useCan } from '@/lib/session'
 import { cn } from '@/lib/utils'
 import { useReportDocument, useSendReport } from './api'
@@ -119,22 +119,28 @@ function SendNow({ recipients }: { recipients: string[] }) {
   const operator = useCan('operator')
   const send = useSendReport()
   const [open, setOpen] = useState(false)
+  // the box made the report but the mail did not go: the dialog stays open on the box's reason (the attempt is kept in History)
+  const [result, setResult] = useState<DialogResult | null>(null)
   // No Send with nobody to send to: one line says what is missing instead.
   // nobody to send to: no Send now; the header's line says sending is not set up, with the way there
   if (recipients.length === 0) return null
   const needRole = operator ? undefined : t('common:needRole', { role: t('common:role.operator') })
   return (
     <>
-      <Button variant="primary" onClick={() => { send.reset(); setOpen(true) }} disabled={!operator} title={needRole}><Send aria-hidden />{t('report.send.button')}</Button>
+      <Button variant="primary" onClick={() => { send.reset(); setResult(null); setOpen(true) }} disabled={!operator} title={needRole}><Send aria-hidden />{t('report.send.button')}</Button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent title={t('report.send.title')} description={t('report.send.body', { count: recipients.length })}>
           <ul className="ml-5 list-disc text-sm">{recipients.map((e) => <li key={e}>{e}</li>)}</ul>
           <BusyNote id="report-send-wait" busy={send.isPending}>{t('common:busy.sending')}</BusyNote>
           <ActionError error={send.error} />
-          <DialogFooter>
-            <DialogClose asChild><Button>{t('common:cancel')}</Button></DialogClose>
+          <DialogFooter result={result}>
+            <DialogClose asChild><Button>{result ? t('common:close') : t('common:cancel')}</Button></DialogClose>
             <Button variant="primary" busy={send.isPending} busyLabel={t('common:busy.sending')} aria-describedby="report-send-wait"
-              onClick={() => send.mutate(undefined, { onSuccess: () => { setOpen(false); toast.success(t('report.send.sent')) } })}>{t('report.send.confirm')}</Button>
+              onClick={() => { setResult(null); send.mutate(undefined, { onSuccess: (r) => {
+                if (r.status === 'failed') { setResult({ tone: 'danger', text: r.error ? t('report.send.failed', { error: r.error.replace(/[.\s]+$/, '') }) : t('report.send.failedNoReason') }); return }
+                setOpen(false)
+                toast.success(t('report.send.sent'))
+              } }) }}>{result ? t('report.send.again') : t('report.send.confirm')}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

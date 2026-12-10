@@ -12,8 +12,7 @@ import { describeRule, intervalProblem, toDraft, toSave, type Draft } from './ru
 import { fieldError, fmtInZone, orgZoneOf, ScheduleFields } from './ScheduleFields'
 import type { Schedule } from './types'
 import { ExpandToggle } from '@/components/common/ListParts'
-
-const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e))
+import { errorText } from '@/lib/errorText'
 
 /** One line for a schedule: "Off", or its rule ("Weekly on Sun at 23:00, in the scan window"). */
 export function ScheduleText({ schedule: s }: { schedule: Schedule }) {
@@ -64,9 +63,9 @@ function Summary({ s, name, runNow, blocked }: { s: Schedule; name: string; runN
       if (r.run_id) { const id = r.run_id; toast.success(t('run.started', { name }), { action: { label: t('run.open'), onClick: () => void navigate(`/runs/${id}`) } }) }
       else toast.success(t('run.startedNoRun', { name }))
     },
-    onError: (e) => toast.error(errMsg(e)),
+    onError: (e) => toast.error(errorText(e)),
   })
-  const resume = () => save.mutate({ enabled: s.enabled, paused_until: null, rule: s.rule }, { onSuccess: () => toast.success(t('resumed', { name })), onError: (e) => toast.error(errMsg(e)) })
+  const resume = () => save.mutate({ enabled: s.enabled, paused_until: null, rule: s.rule }, { onSuccess: () => toast.success(t('resumed', { name })), onError: (e) => toast.error(errorText(e)) })
   const panel = `sched-${s.owner_key.replace(/[^a-z0-9]/gi, '-')}-details`
   return (
     <div className="grid gap-1.5">
@@ -123,7 +122,7 @@ function EditDialog({ s, name, onClose }: { s: Schedule; name: string; onClose: 
       <DialogContent title={title}>
         <form noValidate onSubmit={submit} className="grid gap-4" aria-label={title}>
           <ScheduleFields schedule={s} draft={draft} onChange={change} error={save.error} idPrefix={`sched-${s.owner_key.replace(/[^a-z0-9]/gi, '-')}`} />
-          {save.error && !fieldError(save.error) ? <p role="alert" className="text-sm text-danger">{errMsg(save.error)}</p> : null}
+          {save.error && !fieldError(save.error) ? <p role="alert" className="text-sm text-danger">{errorText(save.error)}</p> : null}
           <DialogFooter>
             <DialogClose asChild><Button type="button">{t('common:cancel')}</Button></DialogClose>
             <Button type="submit" variant="primary" busy={save.isPending} busyLabel={t('common:busy.saving')}>{t('common:save')}</Button>

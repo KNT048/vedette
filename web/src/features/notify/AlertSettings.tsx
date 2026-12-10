@@ -9,13 +9,11 @@ import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Field, Input, Label } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
-import { ApiError } from '@/lib/api'
 import { useCan } from '@/lib/session'
 import { AlertTriggers, sameTriggers, triggersDefaults, triggersDraft, type TriggersDraft } from './AlertTriggers'
 import { useSaveRules, useSaveTriggers } from './api'
 import type { ChannelsResponse, Quiet } from './types'
-
-const errMsg = (e: unknown) => (e instanceof ApiError ? e.message : String(e))
+import { errorText } from '@/lib/errorText'
 
 type Settings = Pick<ChannelsResponse, 'quiet' | 'triggers' | 'vulnerability_trigger'>
 const sameQuiet = (a: Quiet, b: Quiet) => a.enabled === b.enabled && a.from === b.from && a.to === b.to && a.allow_critical === b.allow_critical
@@ -48,7 +46,7 @@ export function AlertSettings({ quiet: quietInit, triggers, vulnerability_trigge
       if (quietDirty) await saveRules.mutateAsync({ quiet })
       if (triggersDirty) await saveTriggers.mutateAsync({ triggers: draft.rows, vulnerability_trigger: { on: draft.vuln } })
       toast.success(triggersDirty ? t('triggers.saved') : t('rules.saved'))
-    } catch (er) { setError(errMsg(er)) }
+    } catch (er) { setError(errorText(er)) }
   }
   const discard = () => { setQuiet(quietInit); setDraft(base); setError(null) }
   const status = isAdmin ? t('alertSettings.unsaved') : t('channels.needRole')

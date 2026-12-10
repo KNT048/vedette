@@ -13,9 +13,10 @@ import { useFeedSources, hostOf } from '@/features/feeds/api'
 import { useInstallKind, useModuleEnabled } from '@/lib/modules'
 import { useScope } from '@/lib/v1'
 import { usePrivacy, useSavePrivacy } from './api'
-import { errMsg, ReadOnlyNote, useGate } from './parts'
+import { ReadOnlyNote, useGate } from './parts'
 import type { PrivacyFlow, PrivacyState } from './types'
 import { CommunitySection } from './CommunitySection'
+import { errorText } from '@/lib/errorText'
 
 // Flow 1 names the hosts of the custom feeds on the box, read from the same list as Settings → Feeds → "Where this box connects". Only mounted when the feeds module is on.
 function CustomFeedHosts() {
@@ -57,7 +58,7 @@ function Body({ d }: { d: PrivacyState }) {
   const toCell = (f: PrivacyFlow) => <>{brief(f.id, 'to', txt(f.id, 'to'))}{f.id === 1 && feedsOn ? <CustomFeedHosts /> : null}</>
   const save = useSavePrivacy()
   async function set(v: { update_check?: boolean }) {
-    try { await save.mutateAsync(v); toast.success(t('common:saved')) } catch (e) { toast.error(errMsg(e, t)) }
+    try { await save.mutateAsync(v); toast.success(t('common:saved')) } catch (e) { toast.error(errorText(e)) }
   }  // Flow 2 is never sent: ignore the state the API reports for it.
   // A dot and words: running is the one state that sends now; the rest are quiet.
   const stateChip = (f: PrivacyFlow) => (f.id === 2 ? <StateDot tone="off">{t('privacy.state.notSent')}</StateDot> : f.state === 'on' ? <StateDot tone="ok">{t('privacy.state.on')}</StateDot> : f.state === 'off' ? <StateDot tone="off">{t('privacy.state.off')}</StateDot> : <StateDot tone="off" className="whitespace-normal">{t('privacy.state.conditional')}</StateDot>)

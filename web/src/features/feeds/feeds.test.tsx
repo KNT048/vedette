@@ -336,6 +336,22 @@ describe('feeds: home (S-FEED-1, S-FEED-2)', () => {
     await userEvent.click(buttons[0]!)
     expect(await screen.findByText('Alerts on for this product')).toBeInTheDocument()
     expect(manual()).toBe(before + 1)
+    // what the box holds now, and the way to the finding, never a claim that the CVE became one before the match says so
+    expect(await screen.findByText(/^Saved: you run .+\. Vedette alerts you on new exploited vulnerabilities in it\./)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^See CVE-\d{4}-\d+ in Findings$/ })).toBeInTheDocument()
+    expect(screen.queryByText(/is now a finding/)).toBeNull()
+  })
+
+  it('"I have this" that the box did not record says "Not saved"', async () => {
+    const item = { id: 'v|p9', key: 'v|p9', text: 'Asked Plugin has a vulnerability', date_added: '2026-12-05', cve: 'CVE-2026-70009', answer: null }
+    server.use(
+      http.get('*/api/v1/feeds/weekly', () => HttpResponse.json({ items: [item] })),
+      http.post('*/api/v1/feeds/weekly/:id', () => HttpResponse.json({ items: [item] })),
+    )
+    renderApp('/')
+    const asks = await screen.findByRole('region', { name: 'Do you run these?' })
+    await userEvent.click(within(asks).getByRole('button', { name: 'I have this' }))
+    expect(await screen.findByText('Not saved: the box did not record your answer. Try again.')).toBeInTheDocument()
   })
 
   it('a viewer cannot press "I have this"', async () => {

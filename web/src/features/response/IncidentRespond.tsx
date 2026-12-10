@@ -10,9 +10,10 @@ import { InfoTip } from '@/components/common/InfoTip'
 import { useIncident } from '@/features/notify/api'
 import { Button } from '@/components/ui/button'
 import { useCan } from '@/lib/session'
-import { errText, useIncidentPanel, useRequestFromIncident } from './api'
+import { useIncidentPanel, useRequestFromIncident } from './api'
 import { RiskChip } from './parts'
 import type { IncidentOption } from './types'
+import { errorText } from '@/lib/errorText'
 
 const link = 'text-accent underline underline-offset-4'
 
@@ -77,7 +78,7 @@ function OptionRow({ id, o, onSent }: { id: string; o: IncidentOption; onSent: (
         </div>
         {o.requested ? <Link className={`text-meta ${link}`} to="/response?tab=requests">{t('incident.requested')}</Link>
           : <Button size="sm" disabled={!can || !o.ready} busy={ask.isPending} busyLabel={t('common:busy.sending')} title={!can ? t('common:needRole', { role: t('common:role.operator') }) : undefined}
-              onClick={() => ask.mutate({ id, action_id: o.action_id }, { onSuccess: (a) => { onSent(a.title); toast.success(t('incident.sentToast')) }, onError: (e) => toast.error(errText(e)) })}>{t('incident.ask')}</Button>}
+              onClick={() => ask.mutate({ id, action_id: o.action_id }, { onSuccess: (a) => { onSent(a.title); toast.success(t('incident.sentToast')) }, onError: (e) => toast.error(errorText(e)) })}>{t('incident.ask')}</Button>}
       </div>
       {o.why && !o.requested ? <p className="text-meta text-muted">{o.why}</p> : null}
     </li>

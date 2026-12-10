@@ -42,7 +42,7 @@ test('a user works in the GUI: declares a device, handles a finding, signs out a
   await startWithSample(page)
   // "I have this" on a newly exploited product adds a hand-declared device
   await page.getByRole('button', { name: 'I have this' }).first().click()
-  await expect(page.getByText(/^Done\. This vulnerability is now a finding/).first()).toBeVisible() // feeds weekly.addedToast
+  await expect(page.getByText(/^Saved: you run .+\. Vedette alerts you on new exploited vulnerabilities in it/).first()).toBeVisible() // feeds weekly.addedToast
   // A confirmed finding shows the confirmed-finding guidance and the FortiGate config snippet
   await page.goto('/findings/f-1')
   await expect(page.getByText('Confirmed · safe check', { exact: true }).first()).toBeVisible()

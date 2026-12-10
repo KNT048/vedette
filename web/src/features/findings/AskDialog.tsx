@@ -4,25 +4,33 @@ import { useId, useState, type FormEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogFooter } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogFooter, type DialogResult } from '@/components/ui/dialog'
 import { Field, Input, Textarea } from '@/components/ui/input'
-import { errMsg } from './errors'
+import { errorText } from '@/lib/errorText'
 
-/** One value the dialog asks for. `min`: the fewest characters (a note's 3); `long`: a note (a text area). */
-export type Ask = { name: string; label: string; hint?: string; placeholder?: string; min?: number; max: number; long?: boolean; required?: boolean; check?: (v: string) => string | undefined }
+/** One value the dialog asks for. `min`: the fewest characters (a note's 3); `long`: a note (a text area); `value`: what the field
+ *  holds when the dialog opens (a note written from the evidence, for the person to check or change). */
+export type Ask = { name: string; label: string; hint?: string; placeholder?: string; min?: number; max: number; long?: boolean; required?: boolean; value?: string; check?: (v: string) => string | undefined }
 
-/** `undo`: the toast after sending offers to take it back (an answer that leaves the list and no finding records). `notice`: what
- *  the person should read before sending, above the fields (the evidence an answer contradicts). */
-export function AskDialog({ title, description, info, notice, fields, submit, busyLabel, done, undo, onSend, onClose }: {
-  title: string; description?: string; info?: ReactNode; notice?: ReactNode; fields: Ask[]; submit: string; busyLabel?: string; done: string
+/** What the dialog says once the server answered: a sentence in a toast as the dialog closes, or a result the dialog stays open to
+ *  show above its buttons (part of it done, nothing changed and why), with Done to close it. */
+export type AskDone = string | DialogResult
+
+/** `done`: what to say once sent, written from what the server answered (`done(result)`), or one sentence when the answer holds
+ *  nothing more to say. `undo`: the toast after sending offers to take it back (an answer that leaves the list and no finding
+ *  records). `notice`: what the person should read before sending, above the fields (the evidence an answer contradicts). */
+export function AskDialog<R = unknown>({ title, description, info, notice, fields, submit, busyLabel, done, undo, onSend, onClose }: {
+  title: string; description?: string; info?: ReactNode; notice?: ReactNode; fields: Ask[]; submit: string; busyLabel?: string
+  done: string | ((result: R) => AskDone)
   undo?: { label: string; run: () => Promise<unknown>; done: string }
-  onSend: (values: Record<string, string>) => Promise<unknown>; onClose: () => void
+  onSend: (values: Record<string, string>) => Promise<R>; onClose: () => void
 }) {
   const { t } = useTranslation('findings')
   const id = useId()
-  const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(fields.map((f) => [f.name, ''])))
+  const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(fields.map((f) => [f.name, f.value ?? ''])))
   const [errors, setErrors] = useState<Record<string, string | undefined>>({})
   const [busy, setBusy] = useState(false)
+  const [result, setResult] = useState<DialogResult | null>(null)
   function send(e: FormEvent) {
     e.preventDefault()
     const errs = Object.fromEntries(fields.map((f) => {
@@ -36,11 +44,14 @@ export function AskDialog({ title, description, info, notice, fields, submit, bu
     if (Object.values(errs).some(Boolean)) return
     setBusy(true)
     onSend(Object.fromEntries(Object.entries(values).map(([k, v]) => [k, v.trim()])))
-      .then(() => {
+      .then((res) => {
+        const said = typeof done === 'function' ? done(res) : done
+        // a result the person must read where they chose: the dialog stays open on it, the form done
+        if (typeof said !== 'string') { setResult(said); return }
         // dialog-toast: Undo in the success toast runs after the dialog has closed
-        toast.success(done, undo ? { action: { label: undo.label, onClick: () => { undo.run().then(() => toast.success(undo.done), (er: unknown) => toast.error(errMsg(er))) } } } : undefined)
+        toast.success(said, undo ? { action: { label: undo.label, onClick: () => { undo.run().then(() => toast.success(undo.done), (er: unknown) => toast.error(errorText(er))) } } } : undefined)
         onClose()
-      }, (er: unknown) => setErrors({ [fields.at(-1)!.name]: errMsg(er) }))
+      }, (er: unknown) => setErrors({ [fields.at(-1)!.name]: errorText(er) }))
       .finally(() => setBusy(false))
   }
   return (
@@ -51,17 +62,21 @@ export function AskDialog({ title, description, info, notice, fields, submit, bu
           {fields.map((f) => (
             <Field key={f.name} htmlFor={`${id}-${f.name}`} label={f.label} hint={f.hint} error={errors[f.name]}>
               {f.long ? (
-                <Textarea id={`${id}-${f.name}`} value={values[f.name]} maxLength={f.max} placeholder={f.placeholder}
+                <Textarea id={`${id}-${f.name}`} value={values[f.name]} maxLength={f.max} placeholder={f.placeholder} readOnly={!!result}
                   onChange={(e) => { setValues((s) => ({ ...s, [f.name]: e.target.value })); setErrors((s) => ({ ...s, [f.name]: undefined })) }} />
               ) : (
-                <Input id={`${id}-${f.name}`} value={values[f.name]} maxLength={f.max} placeholder={f.placeholder}
+                <Input id={`${id}-${f.name}`} value={values[f.name]} maxLength={f.max} placeholder={f.placeholder} readOnly={!!result}
                   onChange={(e) => { setValues((s) => ({ ...s, [f.name]: e.target.value })); setErrors((s) => ({ ...s, [f.name]: undefined })) }} />
               )}
             </Field>
           ))}
-          <DialogFooter>
-            <Button onClick={onClose}>{t('common:cancel')}</Button>
-            <Button type="submit" variant="primary" busy={busy} busyLabel={busyLabel ?? t('common:busy.saving')}>{submit}</Button>
+          <DialogFooter result={result}>
+            {result ? <Button variant="primary" onClick={onClose}>{t('common:done')}</Button> : (
+              <>
+                <Button onClick={onClose}>{t('common:cancel')}</Button>
+                <Button type="submit" variant="primary" busy={busy} busyLabel={busyLabel ?? t('common:busy.saving')}>{submit}</Button>
+              </>
+            )}
           </DialogFooter>
         </form>
       </DialogContent>

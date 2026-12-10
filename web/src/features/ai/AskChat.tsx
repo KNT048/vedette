@@ -22,6 +22,7 @@ import { useCan } from '@/lib/session'
 import { useAsk, useConversation, useConversations, useDeleteConversation } from './api'
 import { ActionError, ToSettings, useAiGate } from './parts'
 import type { AskResult, Conversation } from './types'
+import { errorText } from '@/lib/errorText'
 
 // The box's limit for a question (modules/ai ask.go askQuestionMax; POST /ai/ask refuses longer with invalid_question) and for the
 // questions of one conversation (AskTurns; 409 conversation_full).
@@ -187,7 +188,7 @@ function Thread({ id, select, q, setQ }: { id: string | null; select: (id: strin
       {failed ? (
         <div className="grid gap-3" role="region" aria-label={t('ask.answerFor', { q: ask.variables?.question ?? '' })}>
           <Asked question={ask.variables?.question ?? ''} />
-          <Notice tone="danger" role="alert" className="mb-0" title={t('ask.failed')}>{failed instanceof Error ? failed.message : String(failed)}</Notice>
+          <Notice tone="danger" role="alert" className="mb-0" title={t('ask.failed')}>{errorText(failed)}</Notice>
         </div>
       ) : null}
       <div ref={end} />

@@ -1,5 +1,5 @@
 import { useEffect, useId, useState, type MouseEvent } from 'react'
-import { Link } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Code } from 'lucide-react'
@@ -14,7 +14,6 @@ import { Button } from '@/components/ui/button'
 import { Segmented } from '@/components/ui/segmented'
 import { fmtDate, fmtPercent, fmtWhen, rawProductLine } from '@/lib/format'
 import { useCan } from '@/lib/session'
-import { ApiError } from '@/lib/api'
 import { useAnswerWeekly, useFeedStatus, useHot, useWeekly } from './api'
 import { YouHaveCell } from './YouHaveCell'
 import { HomeDashboard } from './HomeDashboard'
@@ -24,6 +23,7 @@ import { useModuleEnabled } from '@/lib/modules'
 import { AlertChannelPrompt } from '@/features/core/AlertChannelPrompt'
 import { AiBudgetPrompt } from '@/features/ai/Budget'
 import type { HotRow, WeeklyItem, YouHave } from './types'
+import { errorText } from '@/lib/errorText'
 
 /** The one freshness line Home keeps: a failed check of CISA's list, with why, how old the list shown is and the way to the feed
  *  settings. A fresh list says nothing here: the top bar's watch status says when it was checked and when the next check runs. */
@@ -124,11 +124,20 @@ function Answer({ ask }: { ask: WeeklyItem }) {
   const { t } = useTranslation('feeds')
   const answer = useAnswerWeekly()
   const canAct = useCan('operator')
+  const navigate = useNavigate()
   const send = (e: MouseEvent, a: 'have' | 'not_relevant') => {
     e.stopPropagation()
     answer.mutate({ id: ask.id, answer: a }, {
-      onSuccess: () => toast.success(a === 'have' ? t('weekly.addedToast') : t('weekly.hiddenToast')),
-      onError: (err) => toast.error(err instanceof ApiError ? err.message : String(err)),
+      // Only what the box answered: the answer it now holds. Whether the CVE became a finding is decided by the match that follows,
+      // so the toast says what is sure and leads to the place that shows the rest.
+      onSuccess: (res) => {
+        const held = res.items.find((i) => i.id === ask.id)?.answer
+        if (held !== a) { toast.error(t('weekly.notSaved')); return }
+        if (a === 'not_relevant') { toast.success(t('weekly.hiddenToast')); return }
+        toast.success(t('weekly.addedToast', { product: askProduct(ask) }),
+          { action: { label: t('weekly.seeFinding', { cve: ask.cve }), onClick: () => void navigate(`/findings?q=${encodeURIComponent(ask.cve)}`) } })
+      },
+      onError: (err) => toast.error(errorText(err)),
     })
   }
   const busy = (a: string) => answer.isPending && answer.variables?.answer === a

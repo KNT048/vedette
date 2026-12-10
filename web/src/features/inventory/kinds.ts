@@ -1,7 +1,6 @@
 import { Building2, Camera, CircleHelp, Cpu, Globe, HardDrive, Laptop, Monitor, Network, Phone, Printer, Router, Server, Shield, Smartphone, Video, Wifi, type LucideIcon } from 'lucide-react'
 import { categoryLabel, categoryOf, kindLabel } from '@/lib/deviceTypes'
 import type { AssetKind, KindGuess } from '@/lib/types'
-import { ApiError } from '@/lib/api'
 
 /** One icon per category; the 13 types of before keep their own icon. */
 const CATEGORY_ICON: Record<string, LucideIcon> = {
@@ -17,8 +16,6 @@ export function shownKind(d: { kind: AssetKind; guess?: KindGuess | null }): { k
 }
 /** "Network · Switch": the category, then the type. */
 export const typeLine = (kind: AssetKind) => `${categoryLabel(categoryOf(kind))} · ${kindLabel(kind)}`
-
-export const errMsg = (e: unknown) => (e instanceof ApiError ? e.message : e instanceof Error ? e.message : String(e))
 
 /** Read the file the user chose: File.text() if available, otherwise FileReader. */
 export function readText(file: File): Promise<string> {

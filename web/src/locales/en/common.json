@@ -1,5 +1,6 @@
 {
   "close": "Close",
+  "done": "Done",
   "infoAbout": "About {{topic}}",
   "infoAboutThis": "More about this",
   "cancel": "Cancel",
@@ -29,11 +30,21 @@
   },
   "sampleData": "Sample data",
   "needRole": "Requires {{role}} role",
+  "switch": {
+    "on": "on",
+    "off": "off",
+    "notSaved": "Not saved: the box still reports this switch {{state}}. Try again."
+  },
   "updatedAt": "Updated {{time}}",
   "error": {
     "loadFailed": "Couldn't load data",
     "saveFailed": "Couldn't save",
     "unknown": "Something went wrong. Try again in a few minutes.",
+    "network": "The box did not answer. Check the connection to it and try again.",
+    "noAnswer": "The box did not answer in time (HTTP {{status}}). It may be restarting: try again in a minute.",
+    "server": "The box hit an error (HTTP {{status}}). Try again in a few minutes.",
+    "refused": "The box refused this request (HTTP {{status}}).",
+    "tooLarge": "Too large for the box to accept (HTTP {{status}}).",
     "notFound": "Not found",
     "forbidden": "You don't have access to this",
     "unauthenticated": "Your session has ended",

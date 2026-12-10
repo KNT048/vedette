@@ -30,6 +30,7 @@ import { runHref } from './places'
 import { InfoLine } from '@/components/common/InfoLine'
 import type { Engine, EngineId, Scanning } from './types'
 import { ExpandToggle } from '@/components/common/ListParts'
+import { errorText } from '@/lib/errorText'
 
 const GROUPS = ['discover', 'identify', 'vuln', 'traps'] as const
 const STATE_TONE: Record<Engine['state'], Tone> = { off: 'off', needs_setup: 'warn', starting: 'accent', ready: 'ok', running: 'accent', error: 'danger', unavailable: 'off' }
@@ -45,7 +46,6 @@ const PLACE: Partial<Record<EngineId, string>> = {
 /** Devices › Setup is an administrator's page (a forbidden page for the others): its links are not offered to them (#877 r1 L8). */
 const ADMIN_PLACE = (to: string) => to.startsWith('/devices/setup')
 
-const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e))
 /** Memory the box reports in MiB, said in decimal GB and MB like every other size on the screens (OpenVAS says "7.5 GB" for the same box). */
 const mb = (n: number) => { const bytes = n * 1024 * 1024; return bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1)} GB` : `${Math.round(bytes / 1e6)} MB` }
 
@@ -180,7 +180,7 @@ function EngineRow({ e, d, open, onOpen }: { e: Engine; d: Scanning; open: boole
         if (err instanceof ApiError && (err.code === 'scope_not_confirmed' || err.code === 'no_ranges')) { setAsk(null); setNeedScope(true); return }
         if (err instanceof ApiError && err.code === 'no_days') { setAsk(null); setNoDays(true); return }
         // dialog-toast: the switch without a dialog, or the retry once the scope dialog has saved and closed
-        if (!inDialog) toast.error(errMsg(err))
+        if (!inDialog) toast.error(errorText(err))
       },
     })
   }

@@ -8,12 +8,12 @@ import { StateDot } from '@/components/common/StateDot'
 import { BusyNote } from '@/components/common/BusyNote'
 import { Button } from '@/components/ui/button'
 import { Select } from '@/components/ui/input'
-import { ApiError } from '@/lib/api'
 import { fmtDateTime } from '@/lib/format'
 import { useCan } from '@/lib/session'
 import { useHistory, useResend, useSendNow } from './api'
 import { NotSentFix, waitingReason } from './shared'
 import { CHANNEL_TYPES, type HistoryItem, type UnsentNotice } from './types'
+import { errorText } from '@/lib/errorText'
 
 /** The vulnerability alerts of the last days that no channel delivered, each with the box's sentence of why and, for an admin, where to
  *  fix it: a notice is never missing without a reason on this page. */
@@ -26,7 +26,7 @@ function NotSentNotices({ rows, days }: { rows: UnsentNotice[]; days: number }) 
   const now = (r: UnsentNotice) => (waitingReason(r.not_sent) ? null : (
     <Button size="sm" disabled={!can || send.isPending} busy={send.isPending && send.variables === r.id} busyLabel={t('common:busy.sending')}
       title={can ? t('history.notSent.sendNowInfo') : t('common:needRole', { role: t('common:role.operator') })} aria-label={t('history.notSent.sendNowFor', { what: r.what })}
-      onClick={() => send.mutate(r.id, { onSuccess: () => toast.success(t('history.notSent.sendNowOk')), onError: (e) => toast.error(e instanceof ApiError ? e.message : String(e)) })}>
+      onClick={() => send.mutate(r.id, { onSuccess: () => toast.success(t('history.notSent.sendNowOk')), onError: (e) => toast.error(errorText(e)) })}>
       {t('history.notSent.sendNow')}
     </Button>
   ))
@@ -107,7 +107,7 @@ function SentMessages({ items }: { items: HistoryItem[] }) {
   // A delayed message is sent again by the box itself once the provider's wait is over: no Send again.
   const again = (r: HistoryItem) => (r.delayed ? null : <>
     <Button size="sm" variant="ghost" className="-ml-2" disabled={!can || resend.isPending} busy={resend.isPending && resend.variables === r.id} busyLabel={t('common:busy.sending')} title={can ? undefined : t('common:needRole', { role: t('common:role.operator') })} aria-label={t('history.resendFor', { channel: t(`ch.${r.channel}`), what: r.what, time: fmtDateTime(r.at) })}
-      onClick={() => resend.mutate(r.id, { onSuccess: (res) => { if (res.ok) toast.success(t('history.resendOk', { channel: t(`ch.${r.channel}`) })); else toast.error(res.error ?? t('history.failed')) }, onError: (e) => toast.error(e instanceof ApiError ? e.message : String(e)) })}>
+      onClick={() => resend.mutate(r.id, { onSuccess: (res) => { if (res.ok) toast.success(t('history.resendOk', { channel: t(`ch.${r.channel}`) })); else toast.error(res.error ?? t('history.failed')) }, onError: (e) => toast.error(errorText(e)) })}>
       {t('history.resend')}
     </Button>
     {/* The box sends the message again through the channel and waits for its answer */}

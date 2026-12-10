@@ -10,6 +10,7 @@ import { useCan } from '@/lib/session'
 import { ChannelDialog } from './ChannelsSettings'
 import { useChannels, useTestChannel } from './api'
 import type { Channel } from './types'
+import { errorText } from '@/lib/errorText'
 
 /**
  * Do it where you are (docs/UI.md §0): a page that needs an alert channel sets one up right there, with the same form as
@@ -69,7 +70,7 @@ export function useNewChannel(type?: Channel['type']): { button: (label: string,
             setEditing(null)
             back()
             // dialog-toast: a test send reports its result as a toast and in the channel's last test, after the dialog has closed
-            if (thenTest) test.mutate(saved, { onSuccess: (r) => (r.ok ? toast.success(r.detail) : toast.error(r.detail)), onError: (e) => toast.error(e instanceof Error ? e.message : String(e)) })
+            if (thenTest) test.mutate(saved, { onSuccess: (r) => (r.ok ? toast.success(r.detail) : toast.error(r.detail)), onError: (e) => toast.error(errorText(e)) })
           }} />
       ) : null}
     </>

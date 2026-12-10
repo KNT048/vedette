@@ -32,6 +32,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -178,7 +179,7 @@ func e2eBoxWith(ctx context.Context, dir, dataDir, hostSocket string, seed e2eRe
 	if syslogTestTLS != nil {
 		seed.SyslogTLSPort = strconv.Itoa(syslogPort + 1) // listen.tlsPorts: any port p but 514 gives p+1
 	}
-	mcpPort, err := e2eFreePort(ctx) // not 8765: two runs at once; the spec reads the address from GET /core/mcp
+	mcpPort, err := e2eFreePort(ctx, syslogPort, syslogPort+1) // not 8765: two runs at once; the spec reads the address from GET /core/mcp
 	if err != nil {
 		return err
 	}
@@ -195,7 +196,7 @@ func e2eBoxWith(ctx context.Context, dir, dataDir, hostSocket string, seed e2eRe
 	defer stopControl()
 	log := &e2eLog{file: f, dir: dir, ready: seed}
 	// The box listens on a port chosen here, so notify can build approval links that reach it (see testBaseURL)
-	listenPort, err := e2eFreePort(ctx)
+	listenPort, err := e2eFreePort(ctx, syslogPort, syslogPort+1, mcpPort)
 	if err != nil {
 		return err
 	}
@@ -248,8 +249,9 @@ func e2eBaseURL(listen, base string) func() {
 // run in one process and read it from their own goroutines).
 func init() { syslogHost = "127.0.0.1" }
 
-// e2eFreePort returns a port that is free for both TCP and UDP on loopback right now (the syslog listener needs one number for both).
-func e2eFreePort(ctx context.Context) (int, error) {
+// e2eFreePort returns a port that is free for both TCP and UDP on loopback right now (the syslog listener needs one number for both)
+// and is none of taken: a port picked earlier is closed again until the box binds it, so the kernel may hand it out a second time.
+func e2eFreePort(ctx context.Context, taken ...int) (int, error) {
 	for range 20 {
 		tl, err := new(net.ListenConfig).Listen(ctx, "tcp4", "127.0.0.1:0")
 		if err != nil {
@@ -257,6 +259,9 @@ func e2eFreePort(ctx context.Context) (int, error) {
 		}
 		port := tl.Addr().(*net.TCPAddr).Port
 		_ = tl.Close()
+		if slices.Contains(taken, port) {
+			continue
+		}
 		ul, err := new(net.ListenConfig).ListenPacket(ctx, "udp4", net.JoinHostPort("127.0.0.1", strconv.Itoa(port)))
 		if err != nil {
 			continue

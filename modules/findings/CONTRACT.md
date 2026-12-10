@@ -45,15 +45,20 @@ A person's write that changes what the match reads of a device answers what came
 still coming and where, never a fixed "saved, checks again". `Settle(ctx, devices, actor, write)` (`outcome.go`) takes the devices'
 findings and questions (`snapshot`), runs the write, matches in the request the devices the write named (inventory's events, through
 `inventory.Config.MatchOutcome` wired in `cmd/vedette`; findings' own changes through `rematch`), each under the device's lock and in a
-goroutine cut loose from the request, waits at most `MatchWait` (10 s), and answers the difference:
-- `state` `settled` (every match ended: the counts are the result), `pending` (a match still runs past the wait: it goes on, the
-  counts are what changed so far, `follow.after` is the event log's place after the write), `failed` (a match failed; `failed_why`
-  in words; the write stands and the hourly pass matches the device), `findings_off` (the module is off: `cmd/vedette`'s
-  `matchOutcome` saves the write and matches nothing).
-- `opened`, `closed`, `reopened`: counts and the first five CVE ids; `questions`: open now, added, removed, asked again and the main
+goroutine cut loose from the request, at most `PersonMatchSlots` (2) people's matches at once on the box, waits at most `MatchWait`
+(10 s), and answers the difference. Once the write is saved Settle never fails: a result it cannot read is `failed` with "The change is
+saved; its result could not be read".
+- `state` `settled` (every match ended: the counts are the result), `pending` (a match still runs or waits for a slot past the wait:
+  it goes on, the counts are what changed so far, `follow.after` is the event log's place after the write, 0 for findings' own change
+  which has no event), `failed` (a match failed, also while another still runs: `follow` stays; `failed_why` in words; the write stands
+  and the hourly pass matches the device), `findings_off` (the module is off: `cmd/vedette`'s `matchOutcome` saves the write and
+  matches nothing), `unknown` (read later only: nothing shows the device was matched since the write).
+- `opened`, `closed` (patched, not relevant, false positive), `handled` (accepted risk or mitigated: still affected, never told as
+  closed), `reopened`: counts and the first five CVE ids; `questions`: open now, added, removed, asked again and the main
   thing asked in words (`questionWords`); `unchanged_why` when nothing changed (matched and unchanged, nothing the match reads
   changed, or the device is ignored); `other_changes` when someone else changed the devices' software since the write started
-  (inventory's software history, `OthersChanged`; the write's own rows are not someone else's).
+  (inventory's software history, `OthersChanged`; the write's own rows are not someone else's), or when a match of a device ran or
+  waited as the write started (its lock held, or the reader has events of it still to handle: `PendingFor`, `Bus.Waiting`).
 - A device the write matched that the person did not name (Not this product applies to every device of the name) is counted from the
   history since the write started (`countSince`, `questionsSince`).
 
@@ -64,13 +69,15 @@ difference of the answer itself). The census `TestOutcome_EveryMatchWriteSaysWha
 inventory or findings whose handler reaches a match declares `outcome` in its contract response, or is listed with its reason (CSV
 import: bulk, matched by the reader).
 
-`GET /findings/outcome` (viewer: whoever reads the device) reads it later: pending while a match a person's write asked for runs, or
-while the `findings.match` reader is not past `after` and no match of the device read past it; failed when the device's last match
-ended since then with an error; else settled. Its counts come from `fnd_finding_event` since `since` and the questions as they are
+`GET /findings/outcome` (viewer: whoever reads the device) reads it later: pending while a match a person's write asked for runs; then
+settled (failed when it failed) when a match of the device started since then or read the log past `after`; for a write with events
+(`after` > 0) settled once the `findings.match` reader is past `after`, pending before; else (findings' own change whose match a restart
+lost) unknown, never settled. Its counts come from `fnd_finding_event` since `since` and the questions as they are
 (`removed` is null: a question that went leaves no row); `other_changes` is relative to the reader (rows of the software history
 stamped at the instant of one of theirs are theirs). No table keeps outcomes. `since` is written to the millisecond
-(`outcome.Millis`) so a page sends it back as it is. A match a person's write left running is lost with a restart; read after that
-the outcome is settled from the history.
+(`outcome.Millis`) so a page sends it back as it is. `Outcome` is one shared schema (`components.schemas.Outcome`, zod
+`.meta({ id: 'Outcome' })`). A match a person's write left running is lost with a restart; read after that a write with events
+follows the reader, and findings' own change is unknown.
 
 ## The model
 
@@ -1376,12 +1383,13 @@ Findings listens to `inventory.match.changed`, `inventory.software.changed` and 
 `match=true` (match the device: the durable reader `findings.match` of `cmd/vedette` matches each device once for the events of a page
 of the log, under the old-news mark of its events), and to stored intrusion alerts (rate urgency, a hint the `urgency` job reconciles).
 The payloads (`CreatedEvent`, `UrgencyRaisedEvent`, `FirstRunEvent`, `StatusChangedEvent`) are JSON; their field names are the contract.
-Every match of a device runs under the device's own lock (`matchLedger`, `outcome.go`): a person's match and the reader's never run
-side by side on one device, and the second skips its match when the first read past its change. The reader (`MatchForEvents`) skips a
+Every match of a device runs under the device's own lock (`matchLedger`, `outcome.go`; the hourly pass takes it per device too, and
+records no mark, its input being read before the lock): a person's match, the reader's and the pass's never run side by side on one
+device, and of a person's and the reader's the second skips its match when the first read past its change. The reader (`MatchForEvents`) skips a
 device whose last match read the event log past the group's last event (never a baseline group); a person's match skips one that
 started after the write, or, for a device the write's events named, read the log past them. Each match logs one line "findings: a
 device was matched" (device, cause person/reader/findings, skipped, wait_ms, ms, lag_ms from the event or write to the end, counts):
-Info for a person's match or a lag of 2 s or more, Debug otherwise, so the lag of a person's change can be measured on a box
+Info for a person's match or a lag of `slowMatch` (10 s) or more, Debug otherwise, so the lag of a person's change can be measured on a box
 (`TestMatchForEvents_SkipsADeviceMatchedPastItsEvents`, `TestSettle_APersonsMatchSkipsWhatTheReaderMatchedPastTheWrite`).
 A device's match runs cut loose from its caller's deadline: each of its writes waits for the writer and writes within one minute (`eventWriteTimeout`), while reading the device and
 the catalogue and computing the match are bounded by ten minutes only (`eventRunTimeout`; a large device on a small box takes longer

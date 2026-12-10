@@ -596,7 +596,7 @@ export const modelHandlers = [
     const open = questions.get().filter((q) => q.asset_id === device && !q.answered)
     const none = { count: 0, cves: [] }
     return {
-      state: 'settled', since, devices: [device], opened: { count: opened.length, cves: opened.slice(0, 5) }, closed: none, reopened: none,
+      state: 'settled', since, devices: [device], opened: { count: opened.length, cves: opened.slice(0, 5) }, closed: none, handled: none, reopened: none,
       questions: { open: open.length, added: 0, removed: null, asked_again: 0, reason: '' }, other_changes: false,
       ...(opened.length ? {} : { unchanged_why: 'No finding or question of the device changed since then.' }),
     } satisfies Outcome

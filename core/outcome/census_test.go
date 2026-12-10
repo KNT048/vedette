@@ -18,13 +18,18 @@ import (
 // The census of the routes that change what findings reads of a device: every route of inventory and findings whose handler reaches
 // a write that asks findings to match a device again (inventory's inventory.software.changed and inventory.match.changed,
 // inventory.asset.updated or discovered with match; findings' own matches) declares `outcome` in its response, so the page can say
-// what came of it. A route legitimately left out is listed in excluded with its reason.
+// what came of it, and its handler itself runs the write through the outcome (inventory's withOutcome, findings' settled or Settle),
+// so the member is filled, not only declared. A route legitimately left out is listed in excluded with its reason.
 //
-// The walk type-checks each module's source alone (its imports left empty) and follows the calls it resolves inside the module: a
+// The traversal type-checks each module's source alone (its imports left empty) and follows the calls it resolves inside the module: a
 // function reaches a match when its body, closures included, holds one or uses a function of the module that reaches one. Calls
 // through an interface or a function value (another module's port) are not followed: the routes of other modules that write through
-// inventory (agent intake's reports, sensor-active's SNMP check, feeds' "I have this") are machine reports or answer with their own
-// result, and are outside this census.
+// inventory (agent intake's reports, sensor-active's SNMP check) are machine reports, and are outside this census. A known gap: feeds'
+// "I have this" on Home (inventory's AddManualDevice through cmd/vedette) changes what findings matches and answers no outcome yet;
+// its page says what it added from its own answer.
+
+// outcomeRunners are the functions a handler runs a person's write through to answer its outcome.
+var outcomeRunners = map[string]bool{"withOutcome": true, "settled": true, "Settle": true}
 
 // excluded are the operations (operationId) that reach a match and answer no outcome, each with its reason.
 var excluded = map[string]string{
@@ -265,10 +270,14 @@ func TestOutcome_EveryMatchWriteSaysWhatCameOfIt(t *testing.T) {
 				t.Errorf("%s (%s) changes what findings matches on but its answer has no outcome: add outcome to its contract response "+
 					"(web/src/lib/outcome.ts) and return it, or list it in excluded with the reason", h.op, h.file)
 			}
+			if !slices.ContainsFunc(funcs[h.fn].uses, func(f *types.Func) bool { return outcomeRunners[f.Name()] }) {
+				t.Errorf("%s (%s) changes what findings matches on but its handler does not run the write through the outcome "+
+					"(withOutcome, settled or Settle): the outcome it declares is never filled", h.op, h.file)
+			}
 		}
 	}
 	if handlers < 40 {
-		t.Fatalf("the census found %d route handlers: the walk reads too little", handlers)
+		t.Fatalf("the census found %d route handlers: the traversal reads too little", handlers)
 	}
 	for op := range excluded {
 		if !flagged[op] {

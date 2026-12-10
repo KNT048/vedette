@@ -1375,7 +1375,7 @@ type Handler interface {
 	// then. 400 bad_request: since not a time. 404 not_found: no such device.
 	//
 	// GET /findings/outcome
-	FindingsGetFindingsOutcome(ctx context.Context, params FindingsGetFindingsOutcomeParams) (*FindingsGetFindingsOutcomeOK, error)
+	FindingsGetFindingsOutcome(ctx context.Context, params FindingsGetFindingsOutcomeParams) (*Outcome, error)
 	// FindingsGetFindingsOverview implements findings_get_findings_overview operation.
 	//
 	// Home: open findings and devices by status, the queue length, the fixes to do first and the 30-day

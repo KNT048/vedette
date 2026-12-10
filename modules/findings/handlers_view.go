@@ -315,7 +315,7 @@ func (h *FindingHandlers) FindingsPostFindingsQuestionsIgnore(ctx context.Contex
 
 // FindingsGetFindingsOutcome implements findings_get_findings_outcome (viewer): what came of a person's write for one device, read
 // later (a pending outcome's follow).
-func (h *FindingHandlers) FindingsGetFindingsOutcome(ctx context.Context, params oas.FindingsGetFindingsOutcomeParams) (*oas.FindingsGetFindingsOutcomeOK, error) {
+func (h *FindingHandlers) FindingsGetFindingsOutcome(ctx context.Context, params oas.FindingsGetFindingsOutcomeParams) (*oas.Outcome, error) {
 	p, ok := server.PrincipalFrom(ctx)
 	if !ok {
 		return nil, apierr.Unauthenticated()
@@ -335,5 +335,5 @@ func (h *FindingHandlers) FindingsGetFindingsOutcome(ctx context.Context, params
 	if err != nil {
 		return nil, ToAPIError(err)
 	}
-	return Into[oas.FindingsGetFindingsOutcomeOK](o)
+	return Into[oas.Outcome](o)
 }

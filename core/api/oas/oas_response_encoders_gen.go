@@ -2437,7 +2437,7 @@ func encodeFindingsGetFindingsIDViewResponse(response *FindingsGetFindingsIDView
 	return nil
 }
 
-func encodeFindingsGetFindingsOutcomeResponse(response *FindingsGetFindingsOutcomeOK, w http.ResponseWriter) error {
+func encodeFindingsGetFindingsOutcomeResponse(response *Outcome, w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(200)
 

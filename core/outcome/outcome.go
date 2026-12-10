@@ -24,10 +24,14 @@ const (
 	// Pending: a match was still running when the request's wait ended. It goes on (or the findings.match reader matches the device);
 	// GET /findings/outcome with Since and Follow.After reads the result later. The counts are what changed so far.
 	Pending State = "pending"
-	// Failed: a match ended with an error; FailedWhy says it in words. The hourly match pass matches the device again.
+	// Failed: a match ended with an error, or the result could not be read; FailedWhy says it in words. The write stands; the hourly
+	// match pass matches the device again. With Follow, another device's match still runs.
 	Failed State = "failed"
 	// FindingsOff: the findings module is off, so nothing was matched; the write itself is saved.
 	FindingsOff State = "findings_off"
+	// Unknown: read later, nothing shows whether the devices were matched since the write (the box restarted while a match a person's
+	// write left running was not done); the hourly match pass matches them.
+	Unknown State = "unknown"
 )
 
 // MaxCVEs is how many CVE ids a count lists; the count says how many there are in all.
@@ -112,10 +116,12 @@ type Outcome struct {
 	Since Millis `json:"since"`
 	// Devices are the devices matched again (or to be).
 	Devices []string `json:"devices"`
-	// Opened are new findings; Closed findings that closed (handled by Vedette, the data no longer detects them, or answered);
+	// Opened are new findings; Closed findings that closed (patched, not relevant, a false positive: the data no longer detects
+	// them, or a person said so); Handled findings handled as accepted risk or mitigated (still affected: never told as closed);
 	// Reopened handled findings that opened again.
 	Opened    CVEs      `json:"opened"`
 	Closed    CVEs      `json:"closed"`
+	Handled   CVEs      `json:"handled"`
 	Reopened  CVEs      `json:"reopened"`
 	Questions Questions `json:"questions"`
 	// OtherChanges: something else changed the devices' software since Since (a sensor, an agent or another person), so the counts
@@ -132,5 +138,5 @@ type Outcome struct {
 // Changed reports whether any finding or question changed.
 func (o Outcome) Changed() bool {
 	q := o.Questions
-	return o.Opened.Count+o.Closed.Count+o.Reopened.Count+q.Added+q.AskedAgain > 0 || q.Removed != nil && *q.Removed > 0
+	return o.Opened.Count+o.Closed.Count+o.Handled.Count+o.Reopened.Count+q.Added+q.AskedAgain > 0 || q.Removed != nil && *q.Removed > 0
 }

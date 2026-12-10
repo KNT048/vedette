@@ -581,6 +581,49 @@ func (b *Bus) Past(name string, seq int64) bool {
 	return s != nil && s.pos.Load() >= seq
 }
 
+// Waiting says whether subscriber name has an event still to handle whose data's member key (a top-level JSON member, "asset_id") is
+// one of values and that keep accepts (nil: any): work queued for those things. Events a subscriber has not handled are never pruned,
+// so every one is read. false for no such subscriber.
+func (b *Bus) Waiting(ctx context.Context, name, key string, values []string, keep func(Delivery) bool) (bool, error) {
+	b.mu.Lock()
+	s := b.byName[name]
+	b.mu.Unlock()
+	if s == nil || len(values) == 0 {
+		return false, nil
+	}
+	vs, err := json.Marshal(values)
+	if err != nil {
+		return false, fmt.Errorf("events: %w", err)
+	}
+	done, err := b.readTurn(ctx)
+	if err != nil {
+		return false, err
+	}
+	defer done()
+	rows, err := b.db.Reader().QueryContext(ctx, `SELECT seq, name, at, baseline, data FROM core_event_log
+		WHERE seq > ? AND json_extract(data, '$.' || ?) IN (SELECT value FROM json_each(?)) ORDER BY seq`, s.pos.Load(), key, string(vs))
+	if err != nil {
+		return false, fmt.Errorf("events: read the log: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	for rows.Next() {
+		var r Delivery
+		var at, data string
+		if err := rows.Scan(&r.Seq, &r.Name, &at, &r.Baseline, &data); err != nil {
+			return false, fmt.Errorf("events: read the log: %w", err)
+		}
+		if !s.names[r.Name] {
+			continue
+		}
+		r.At, _ = time.Parse(time.RFC3339Nano, at)
+		r.Data = json.RawMessage(data)
+		if keep == nil || keep(r) {
+			return true, nil
+		}
+	}
+	return false, rows.Err()
+}
+
 // WaitPast returns once subscriber name is done with every event up to seq (Seq of a handler's context: the event it runs for).
 func (b *Bus) WaitPast(ctx context.Context, name string, head int64) error {
 	for {

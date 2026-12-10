@@ -1572,6 +1572,7 @@ func buildServices(ctx context.Context, d *deps) error {
 		// the outcome of a person's write: whether a device was matched past the write, and whether the reader is (findings outcome.go)
 		cfg.EventHead = d.Bus.Head
 		cfg.MatchPast = func(seq int64) bool { return d.Bus.Past(subFindingsMatch, seq) }
+		cfg.PendingFor = func(ctx context.Context, devices []string) (bool, error) { return matchPending(ctx, d, devices) }
 	}
 	if d.Inventory != nil {
 		cfg.OthersChanged = d.Inventory.OthersChangedSoftware // "includes other changes": the software history since the write
@@ -1811,6 +1812,12 @@ func matchDevices(d *deps) events.BatchHandler {
 		}
 		return len(ds), nil
 	}
+}
+
+// matchPending says whether the findings.match reader has events still to handle that ask a match of one of the devices (findings'
+// PendingFor: a person's write made while they wait includes their change in its outcome), by the reader's own rule (matchGroups).
+func matchPending(ctx context.Context, d *deps, devices []string) (bool, error) {
+	return d.Bus.Waiting(ctx, subFindingsMatch, "asset_id", devices, func(dl events.Delivery) bool { return len(matchGroups([]events.Delivery{dl})) > 0 })
 }
 
 // matchGroup is one match of a device for a page of events: under the old-news mark or not, the index of its first event, when that

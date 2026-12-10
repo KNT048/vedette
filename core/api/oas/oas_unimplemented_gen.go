@@ -1956,7 +1956,7 @@ func (UnimplementedHandler) FindingsGetFindingsIDView(ctx context.Context, param
 // then. 400 bad_request: since not a time. 404 not_found: no such device.
 //
 // GET /findings/outcome
-func (UnimplementedHandler) FindingsGetFindingsOutcome(ctx context.Context, params FindingsGetFindingsOutcomeParams) (r *FindingsGetFindingsOutcomeOK, _ error) {
+func (UnimplementedHandler) FindingsGetFindingsOutcome(ctx context.Context, params FindingsGetFindingsOutcomeParams) (r *Outcome, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

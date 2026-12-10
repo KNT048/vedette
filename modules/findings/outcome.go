@@ -50,11 +50,16 @@ type matchCause struct {
 
 // matchMark is what the ledger keeps of a device's last match.
 type matchMark struct {
-	head    int64     // the event log's last event when the match started: it read every change up to it (0: not known)
-	started time.Time // monotonic
-	at      time.Time // when it ended (the service's clock)
-	err     error
+	head      int64     // the event log's last event when the match started: it read every change up to it (0: not known)
+	started   time.Time // monotonic
+	startedAt time.Time // when it started (the service's clock)
+	at        time.Time // when it ended (the service's clock)
+	err       error
 }
+
+// PersonMatchSlots is how many matches people's writes run at once on the box (matchNow): a bulk of writes, or one write naming many
+// devices, queues behind them instead of starting a match of every device together; the reader and the hourly pass are not counted.
+const PersonMatchSlots = 2
 
 // matchLedger holds each device's lock, the matches asked for and not done, and its last match.
 type matchLedger struct {
@@ -63,12 +68,35 @@ type matchLedger struct {
 	inflight map[string]int
 	last     map[string]matchMark
 	idle     chan struct{} // closed and replaced whenever a match ends (tests wait on it)
+	slots    chan struct{} // a token per person's match running (PersonMatchSlots)
 }
 
 func (l *matchLedger) init() {
 	if l.lock == nil {
 		l.lock, l.inflight, l.last, l.idle = map[string]chan struct{}{}, map[string]int{}, map[string]matchMark{}, make(chan struct{})
+		l.slots = make(chan struct{}, PersonMatchSlots)
 	}
+}
+
+// slot is the ledger's token channel of people's matches.
+func (l *matchLedger) slot() chan struct{} {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.init()
+	return l.slots
+}
+
+// busy says whether a match of one of the devices runs or waits now: its lock is held, or a person's match of it is asked for.
+func (l *matchLedger) busy(ids []string) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.init()
+	for _, id := range ids {
+		if len(l.lock[id]) > 0 || l.inflight[id] > 0 {
+			return true
+		}
+	}
+	return false
 }
 
 // acquire takes the device's lock, waiting for a match of it that runs.
@@ -181,16 +209,16 @@ func (s *Service) matchLogged(ctx context.Context, assetID string, c matchCause)
 	_, last, known := s.matches.state(assetID)
 	skip := known && last.err == nil && (c.name == causeReader && c.last > 0 && last.head >= c.last ||
 		c.name == causePerson && (last.started.After(c.after) || c.afterSeq > 0 && last.head >= c.afterSeq))
-	start := time.Now()
+	start, startedAt := time.Now(), s.now()
 	if !skip {
 		head := s.eventHead(ctx)
 		res, err = s.matchDevice(ctx, assetID)
-		s.matches.mark(assetID, matchMark{head: head, started: start, at: s.now(), err: err})
+		s.matches.mark(assetID, matchMark{head: head, started: start, startedAt: startedAt, at: s.now(), err: err})
 	}
 	end := time.Now()
 	lag := s.now().Sub(c.queued)
 	level := slog.LevelDebug
-	if c.name == causePerson || lag >= 2*time.Second {
+	if c.name == causePerson || lag >= slowMatch {
 		level = slog.LevelInfo
 	}
 	s.cfg.Log.Log(ctx, level, "findings: a device was matched", "device", assetID, "cause", c.name, "skipped", skip,
@@ -209,8 +237,10 @@ func errText(err error) string {
 // Settle runs write, a person's change of what findings reads of devices, and says what came of it. devices are the devices the
 // person acts on (their findings and questions are read before the write); write returns the devices it asked findings to match again
 // (inventory's write: the devices of its events; findings' own: the devices its change concerns), which are matched in the request,
-// each under its lock, at most MatchWait in all. A write that fails returns its error and no outcome. A device the write matched that
-// devices did not name counts from the findings' history since the write started (OutcomeSince).
+// each under its lock, at most MatchWait in all. A write that fails returns its error and no outcome; once it succeeded Settle never
+// fails: what it could not read is an outcome failed ("the change is saved"). A device the write matched that devices did not name
+// counts from the findings' history since the write started (OutcomeSince). A match of a device that ran or waited when the write
+// started (another person's write, the reader behind on its events: PendingFor) will be in the counts too: other_changes.
 func (s *Service) Settle(ctx context.Context, devices []string, actor string, write func(ctx context.Context) ([]string, error)) (oc.Outcome, error) {
 	since := s.now().UTC().Truncate(time.Millisecond)
 	devices = deviceSet(devices)
@@ -218,11 +248,31 @@ func (s *Service) Settle(ctx context.Context, devices []string, actor string, wr
 	if err != nil {
 		return oc.Outcome{}, err
 	}
+	inFlight := s.matches.busy(devices)
+	if !inFlight && s.cfg.PendingFor != nil && len(devices) > 0 {
+		if p, err := s.cfg.PendingFor(ctx, devices); err == nil {
+			inFlight = p
+		} else {
+			s.cfg.Log.WarnContext(ctx, "findings: reading whether the devices wait for a match failed", "error", err)
+		}
+	}
 	notes := &settleNotes{}
 	matched, err := write(context.WithValue(ctx, settleKey{}, notes))
 	if err != nil {
 		return oc.Outcome{}, err
 	}
+	out, err := s.afterWrite(ctx, devices, actor, since, before, matched, notes)
+	if err != nil { // the write is saved: say so, and that its result could not be read
+		s.cfg.Log.WarnContext(ctx, "findings: reading the outcome of a person's change failed", "error", err)
+		out = oc.Outcome{State: oc.Failed, Since: oc.Millis{Time: since}, Devices: deviceSet(append(slices.Clone(devices), matched...)),
+			FailedWhy: "The change is saved; its result could not be read. The hourly match pass matches the device."}
+	}
+	out.OtherChanges = out.OtherChanges || inFlight
+	return out, nil
+}
+
+// afterWrite is Settle once the write is done: the matches, the snapshot after and the difference.
+func (s *Service) afterWrite(ctx context.Context, devices []string, actor string, since time.Time, before snapshot, matched []string, notes *settleNotes) (oc.Outcome, error) {
 	done := time.Now()
 	head := s.eventHead(ctx) // past every event the write made: a match that read past it read the write
 	notes.mu.Lock()
@@ -239,7 +289,14 @@ func (s *Service) Settle(ctx context.Context, devices []string, actor string, wr
 		pending, ferr := s.matchNow(ctx, matched, done, head, byEvents)
 		failed = ferr
 		if pending {
-			out.State, out.Follow = oc.Pending, &oc.Follow{After: head}
+			// a write with no event (findings' own change) has none to follow: read later, only the matches it left running tell
+			after := int64(0)
+			for _, d := range matched {
+				if byEvents[d] {
+					after = head
+				}
+			}
+			out.State, out.Follow = oc.Pending, &oc.Follow{After: after}
 		}
 	}
 	after, err := s.snapshot(ctx, out.Devices) // every device: a finding a merge or split moved to another one did not close
@@ -270,7 +327,7 @@ func (s *Service) Settle(ctx context.Context, devices []string, actor string, wr
 		}
 	}
 	switch {
-	case failed != nil && out.State != oc.Pending:
+	case failed != nil: // pending too: one device failed while another still matches (follow stays)
 		out.State, out.FailedWhy = oc.Failed, failedWhy(failed)
 	case out.State == oc.Settled && !out.Changed():
 		out.UnchangedWhy = s.unchangedWhy(ctx, matched)
@@ -278,9 +335,9 @@ func (s *Service) Settle(ctx context.Context, devices []string, actor string, wr
 	return out, nil
 }
 
-// matchNow matches devices for a person's write done at done, each in a goroutine of its own cut loose from the request (eventContext):
-// it returns when every one ended or MatchWait passed (pending: one still runs, and goes on), with the first failure that is not the
-// device being gone. A device's match is skipped when one that read the write already ran: one that started after done, or, for a
+// matchNow matches devices for a person's write done at done, each in a goroutine of its own cut loose from the request (eventContext),
+// at most PersonMatchSlots at once on the box: it returns when every one ended or MatchWait passed (pending: one still runs, or waits
+// for a slot, and goes on), with the first failure that is not the device being gone. A device's match is skipped when one that read the write already ran: one that started after done, or, for a
 // device the write's events named (byEvents), one that read the event log past head (the reader, which picks the events up as the
 // write commits). A device only findings' own change named has no event to tell by: its match is skipped only by time.
 func (s *Service) matchNow(ctx context.Context, devices []string, done time.Time, head int64, byEvents map[string]bool) (pending bool, failed error) {
@@ -291,8 +348,11 @@ func (s *Service) matchNow(ctx context.Context, devices []string, done time.Time
 		if byEvents[d] {
 			c.afterSeq = head
 		}
+		slots := s.matches.slot()
 		go func() {
 			defer s.matches.leave(d)
+			slots <- struct{}{} // cut loose from the request: it waits for a slot past the request's end, as the match runs past it
+			defer func() { <-slots }()
 			_, err := s.matchLogged(ctx, d, c)
 			results <- err
 		}()
@@ -393,6 +453,7 @@ type snapshot struct {
 type snapFinding struct {
 	asset, cve string
 	open       bool
+	kept       bool // handled as accepted risk or mitigated: still affected, never told as closed
 }
 
 type snapQuestion struct {
@@ -408,14 +469,14 @@ func (s *Service) snapshot(ctx context.Context, devices []string) (snapshot, err
 	}
 	ids, _ := json.Marshal(devices)
 	q := s.rd(ctx)
-	rows, err := q.QueryContext(ctx, `SELECT id, asset_id, cve, state = 'open' FROM fnd_finding WHERE asset_id IN (SELECT value FROM json_each(?))`, string(ids))
+	rows, err := q.QueryContext(ctx, `SELECT id, asset_id, cve, state = 'open', state = 'handled' AND resolution IN ('accepted', 'mitigated') FROM fnd_finding WHERE asset_id IN (SELECT value FROM json_each(?))`, string(ids))
 	if err != nil {
 		return out, fmt.Errorf("findings: reading the devices' findings: %w", err)
 	}
 	for rows.Next() {
 		var id string
 		var f snapFinding
-		if err := rows.Scan(&id, &f.asset, &f.cve, &f.open); err != nil {
+		if err := rows.Scan(&id, &f.asset, &f.cve, &f.open, &f.kept); err != nil {
 			_ = rows.Close()
 			return out, fmt.Errorf("findings: reading the devices' findings: %w", err)
 		}
@@ -455,6 +516,8 @@ func diffSnapshots(out *oc.Outcome, before, after snapshot, named []string) (ask
 			out.Opened.Add(a.cve)
 		case had && !b.open && a.open:
 			out.Reopened.Add(a.cve)
+		case had && b.open && !a.open && a.kept:
+			out.Handled.Add(a.cve)
 		case had && b.open && !a.open:
 			out.Closed.Add(a.cve)
 		}
@@ -518,11 +581,13 @@ func mainReason(asked, open map[QuestionKind]int) string {
 	return questionWords(best)
 }
 
-// OutcomeSince is the outcome of the changes of a device since a time, read later (a pending outcome's Follow): pending while a match
-// of it a person's write asked for runs, or while the findings.match reader is not past after and no match of the device read past it;
-// failed when the device's last match, ended since then, failed; else settled. The counts come from the findings' history since then (the findings Vedette opened, closed and
-// opened again, whoever made them) and the questions as they are: Questions.Removed is not known then, and OtherChanges says whether
-// someone other than actor changed the device's software since.
+// OutcomeSince is the outcome of the changes of a device since a time, read later (a pending outcome's Follow). Pending while a match
+// of it a person's write asked for runs. Then, from what shows the device was matched after the write: a match of it that started
+// since then (failed when it failed, else settled), or one that read the event log past after; for a write with events (after > 0),
+// the findings.match reader past after (settled) or not yet (pending). Nothing of that (a write with no event, findings' own change,
+// whose match a restart lost): unknown, never settled. The counts come from the findings' history since then (opened, closed,
+// handled, opened again, whoever made them) and the questions as they are: Questions.Removed is not known then, and OtherChanges
+// says whether someone other than actor changed the device's software since.
 func (s *Service) OutcomeSince(ctx context.Context, device string, since time.Time, after int64, actor string) (oc.Outcome, error) {
 	if ok, err := s.deviceKnown(ctx, device); err != nil {
 		return oc.Outcome{}, err
@@ -532,14 +597,18 @@ func (s *Service) OutcomeSince(ctx context.Context, device string, since time.Ti
 	since = since.UTC().Truncate(time.Millisecond)
 	out := oc.Outcome{State: oc.Settled, Since: oc.Millis{Time: since}, Devices: []string{device}}
 	inflight, last, known := s.matches.state(device)
+	matchedSince := known && !last.startedAt.Before(since)
 	switch {
 	case inflight:
 		out.State = oc.Pending
-	case known && last.err != nil && !errors.Is(last.err, ErrUnknownAsset) && !last.at.Before(since):
+	case matchedSince && last.err != nil && !errors.Is(last.err, ErrUnknownAsset):
 		out.State, out.FailedWhy = oc.Failed, failedWhy(last.err)
-	case known && after > 0 && last.head >= after: // matched past the write, whatever the reader's place
-	case s.cfg.MatchPast != nil && !s.cfg.MatchPast(after):
+	case matchedSince, known && after > 0 && last.head >= after: // matched after the write, whatever the reader's place
+	case after > 0 && s.cfg.MatchPast != nil && s.cfg.MatchPast(after): // the reader matched (or skipped as matched) its events
+	case after > 0 && s.cfg.MatchPast != nil:
 		out.State = oc.Pending
+	default:
+		out.State = oc.Unknown
 	}
 	if out.State == oc.Pending {
 		out.Follow = &oc.Follow{After: after}
@@ -579,7 +648,7 @@ func (s *Service) deviceKnown(ctx context.Context, device string) (bool, error) 
 // there.
 func (s *Service) countSince(ctx context.Context, out *oc.Outcome, devices []string, since time.Time, counted map[string]snapFinding) error {
 	ids, _ := json.Marshal(devices)
-	rows, err := s.rd(ctx).QueryContext(ctx, `SELECT f.id, f.cve, f.state = 'open',
+	rows, err := s.rd(ctx).QueryContext(ctx, `SELECT f.id, f.cve, f.state = 'open', ifnull(f.resolution, '') IN ('accepted', 'mitigated'),
 			max(e.kind = 'created'), max(e.kind = 'handled'), max(e.kind = 'reopened')
 		FROM fnd_finding_event e JOIN fnd_finding f ON f.id = e.finding_id
 		WHERE f.asset_id IN (SELECT value FROM json_each(?)) AND e.ts >= ? AND e.kind IN ('created', 'handled', 'reopened')
@@ -590,8 +659,8 @@ func (s *Service) countSince(ctx context.Context, out *oc.Outcome, devices []str
 	defer func() { _ = rows.Close() }()
 	for rows.Next() {
 		var id, cve string
-		var open, created, handled, reopened bool
-		if err := rows.Scan(&id, &cve, &open, &created, &handled, &reopened); err != nil {
+		var open, kept, created, handled, reopened bool
+		if err := rows.Scan(&id, &cve, &open, &kept, &created, &handled, &reopened); err != nil {
 			return fmt.Errorf("findings: reading the devices' history: %w", err)
 		}
 		if _, ok := counted[id]; ok {
@@ -603,6 +672,8 @@ func (s *Service) countSince(ctx context.Context, out *oc.Outcome, devices []str
 		case created:
 		case reopened && open:
 			out.Reopened.Add(cve)
+		case handled && !open && kept:
+			out.Handled.Add(cve)
 		case handled && !open:
 			out.Closed.Add(cve)
 		}

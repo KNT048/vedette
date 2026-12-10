@@ -68,6 +68,9 @@ type ServiceConfig struct {
 	// OthersChanged says whether a device's software changed since a time by anyone but actor (a sensor, an agent, another person:
 	// inventory's software history): the outcome of actor's write then says it includes other changes. nil: never.
 	OthersChanged func(ctx context.Context, devices []string, since time.Time, actor string) (bool, error)
+	// PendingFor says whether the event log holds events that ask a match of one of the devices that the findings.match reader has not
+	// handled yet: a person's write then made, its outcome includes their change too (other_changes). nil: none known.
+	PendingFor func(ctx context.Context, devices []string) (bool, error)
 }
 
 // Have is the scope of one device declared by "I have this" (INV-11): its software of KEV key Key that has no version

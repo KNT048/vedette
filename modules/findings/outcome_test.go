@@ -2,12 +2,15 @@ package findings
 
 import (
 	"context"
+	"database/sql"
 	"errors"
+	"log/slog"
 	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/knt048/vedette/core/events"
 	oc "github.com/knt048/vedette/core/outcome"
 )
 
@@ -289,5 +292,267 @@ func TestDiffSnapshots_AMovedFindingIsNoChange(t *testing.T) {
 	}
 	if o.Questions.Added != 0 || o.Questions.Open != 1 || *o.Questions.Removed != 0 || len(asked) != 0 || open[QuestionPlatform] != 1 {
 		t.Fatalf("questions %+v", o.Questions)
+	}
+}
+
+// forget empties the ledger as a restart does, once no match runs.
+func (l *matchLedger) forget() {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.last = map[string]matchMark{}
+}
+
+// openFinding is the one finding of the ranged CVE on the NAS.
+func (e *env) openFinding(t *testing.T) string {
+	t.Helper()
+	var id string
+	if err := e.db.Reader().QueryRowContext(t.Context(), `SELECT id FROM fnd_finding WHERE asset_id = 'a-1' AND cve = ?`, qnapRanged.CVE).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	return id
+}
+
+// A finding handled as accepted risk is still affected: the outcome tells it apart, never as closed, in the request and read later.
+func TestSettle_AcceptedRiskIsNeverToldClosed(t *testing.T) {
+	t.Parallel()
+	e := outcomeWorld(t)
+	id := e.openFinding(t)
+	o, err := e.svc.Settle(t.Context(), []string{"a-1"}, outcomeUser, func(ctx context.Context) ([]string, error) {
+		_, _, err := e.svc.Handle(ctx, []string{id}, ResolutionAccepted, "The vendor fix waits for the next window.", dayOf(t0).AddDate(0, 1, 0), outcomeUser)
+		return nil, err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if o.Handled.Count != 1 || o.Handled.CVEs[0] != qnapRanged.CVE || o.Closed.Count != 0 {
+		t.Fatalf("outcome %+v, want the finding handled, not closed", o)
+	}
+	later, err := e.svc.OutcomeSince(t.Context(), "a-1", o.Since.Time, 0, outcomeUser)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if later.Handled.Count != 1 || later.Closed.Count != 0 {
+		t.Fatalf("read later %+v", later)
+	}
+}
+
+// People's matches run at most PersonMatchSlots at once: with every slot taken a person's match does not start, the write answers
+// pending, and the match runs once a slot is free.
+func TestSettle_PeoplesMatchesAreBounded(t *testing.T) {
+	t.Parallel()
+	e := outcomeWorld(t)
+	e.svc.matchWait = time.Millisecond
+	var reads atomic.Int64
+	e.inv.mu.Lock()
+	e.inv.onMatch = func(string) { reads.Add(1) }
+	e.inv.mu.Unlock()
+	slots := e.svc.matches.slot()
+	for range PersonMatchSlots {
+		slots <- struct{}{} // other people's matches run
+	}
+	o, err := e.svc.Settle(t.Context(), []string{"a-1"}, outcomeUser, e.setVersion("6.2.0"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if o.State != oc.Pending || reads.Load() != 0 {
+		t.Fatalf("outcome %+v with %d reads, want pending and no match started", o, reads.Load())
+	}
+	<-slots
+	if err := e.svc.matches.waitIdle(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	later, err := e.svc.OutcomeSince(t.Context(), "a-1", o.Since.Time, o.Follow.After, outcomeUser)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if reads.Load() == 0 || later.State != oc.Settled || later.Closed.Count != 1 {
+		t.Fatalf("after a slot was free: %d reads, %+v", reads.Load(), later)
+	}
+	<-slots
+}
+
+// A match of the device that runs, or events the reader has not handled, when the write starts will be in the counts: other_changes.
+func TestSettle_AMatchInFlightIsAnotherChange(t *testing.T) {
+	t.Parallel()
+	e := outcomeWorld(t)
+	e.svc.matchWait = time.Millisecond
+	if err := e.svc.matches.acquire(t.Context(), "a-1"); err != nil {
+		t.Fatal(err)
+	}
+	o, err := e.svc.Settle(t.Context(), []string{"a-1"}, outcomeUser, e.setVersion("6.2.0"))
+	e.svc.matches.release("a-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !o.OtherChanges {
+		t.Fatalf("outcome %+v: a match running when the write started is not told", o)
+	}
+	if err := e.svc.matches.waitIdle(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	e.svc.matchWait = 0 // the default wait: this match settles
+	e.svc.cfg.PendingFor = func(_ context.Context, devices []string) (bool, error) {
+		return len(devices) == 1 && devices[0] == "a-1", nil
+	}
+	o, err = e.svc.Settle(t.Context(), []string{"a-1"}, outcomeUser, e.setVersion("6.1.1"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !o.OtherChanges || o.State != oc.Settled {
+		t.Fatalf("outcome %+v: events waiting for the reader are not told", o)
+	}
+}
+
+// Once the write is saved Settle never fails: a result it cannot read is an outcome failed that says the change is saved.
+func TestSettle_ASavedWriteWhoseResultCannotBeReadIsAnOutcome(t *testing.T) {
+	t.Parallel()
+	e := outcomeWorld(t)
+	ctx, cancel := context.WithCancel(t.Context())
+	o, err := e.svc.Settle(ctx, []string{"a-1"}, outcomeUser, func(context.Context) ([]string, error) {
+		e.scanDevice("6.2.0", "agent")
+		cancel() // the request goes away once the write is saved: the reads after it fail
+		return []string{"a-1"}, nil
+	})
+	if err != nil {
+		t.Fatalf("a saved write answered an error: %v", err)
+	}
+	if o.State != oc.Failed || !strings.Contains(o.FailedWhy, "The change is saved") {
+		t.Fatalf("outcome %+v", o)
+	}
+	if err := e.svc.matches.waitIdle(t.Context()); err != nil { // the match itself goes on, cut loose from the request
+		t.Fatal(err)
+	}
+}
+
+// One device failing while another still matches is failed, with how to follow the other: the failure is not hidden by pending.
+func TestSettle_AFailureIsNotHiddenByAPendingMatch(t *testing.T) {
+	t.Parallel()
+	e := outcomeWorld(t)
+	e.svc.matchWait = time.Millisecond
+	e.inv.mu.Lock()
+	e.inv.matchErr = map[string]error{"a-1": errors.New("the device could not be read")}
+	e.inv.mu.Unlock()
+	if err := e.svc.matches.acquire(t.Context(), "a-2"); err != nil {
+		t.Fatal(err)
+	}
+	o, err := e.svc.Settle(t.Context(), []string{"a-1"}, outcomeUser, func(context.Context) ([]string, error) { return []string{"a-1", "a-2"}, nil })
+	e.svc.matches.release("a-2")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if o.State != oc.Failed || o.FailedWhy == "" || o.Follow == nil {
+		t.Fatalf("outcome %+v, want failed with follow", o)
+	}
+	if err := e.svc.matches.waitIdle(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// Read after a restart, a findings-only change nothing shows matched is not known, never settled; a write with events follows the
+// reader's place.
+func TestOutcomeSince_NothingConfirmsAMatchIsUnknown(t *testing.T) {
+	t.Parallel()
+	e := outcomeWorld(t)
+	o, err := e.svc.Settle(t.Context(), []string{"a-1"}, outcomeUser, e.setVersion("6.2.0"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.svc.matches.forget() // the box restarted: nothing in memory
+	if later, err := e.svc.OutcomeSince(t.Context(), "a-1", o.Since.Time, 0, outcomeUser); err != nil || later.State != oc.Unknown {
+		t.Fatalf("no event, nothing in memory: %+v %v", later, err)
+	}
+	past := false
+	e.svc.cfg.MatchPast = func(int64) bool { return past }
+	if later, _ := e.svc.OutcomeSince(t.Context(), "a-1", o.Since.Time, 7, outcomeUser); later.State != oc.Pending {
+		t.Fatalf("the reader behind: %+v", later)
+	}
+	past = true
+	if later, _ := e.svc.OutcomeSince(t.Context(), "a-1", o.Since.Time, 7, outcomeUser); later.State != oc.Settled || later.Closed.Count != 1 {
+		t.Fatalf("the reader past the write: %+v", later)
+	}
+}
+
+// Through a real event log and reader: the reader is matching the device (it holds the lock) when a person changes it; the person's
+// match waits behind it and the device is matched once more for the change, whoever comes first, the other one skipped; the findings
+// follow the current input, and read later the outcome is settled. After a restart (an empty ledger) the reader matches again.
+func TestSettle_ARealReaderAndAPersonMatchTheChangeOnce(t *testing.T) {
+	t.Parallel()
+	e := outcomeWorld(t)
+	bus := events.NewBus(t.Context(), slog.New(slog.DiscardHandler), e.db)
+	t.Cleanup(bus.Stop)
+	const name = "inventory.software.changed"
+	bus.Subscribe(events.Subscriber{Name: "findings.match", Events: []string{name}, Durable: true,
+		Batch: func(ctx context.Context, ds []events.Delivery) (int, error) {
+			for i, d := range ds {
+				var ev struct {
+					AssetID string `json:"asset_id"`
+				}
+				if err := d.Decode(&ev); err != nil {
+					return i, err
+				}
+				if _, err := e.svc.MatchForEvents(ctx, ev.AssetID, d.At, d.Seq); err != nil && !errors.Is(err, ErrUnknownAsset) {
+					return i, err
+				}
+			}
+			return len(ds), nil
+		}})
+	bus.Start()
+	e.svc.cfg.EventHead = bus.Head
+	e.svc.cfg.MatchPast = func(seq int64) bool { return bus.Past("findings.match", seq) }
+	e.svc.matchWait = time.Millisecond
+	var reads atomic.Int64
+	e.inv.mu.Lock()
+	e.inv.onMatch = func(string) { reads.Add(1) }
+	e.inv.mu.Unlock()
+	announce := func(ctx context.Context) error {
+		return e.db.Write(ctx, func(tx *sql.Tx) error {
+			return bus.AddTx(ctx, tx, events.Event{Name: name, Data: map[string]any{"asset_id": "a-1"}})
+		})
+	}
+
+	if err := e.svc.matches.acquire(t.Context(), "a-1"); err != nil { // the reader's match of an earlier change runs
+		t.Fatal(err)
+	}
+	o, err := e.svc.Settle(t.Context(), []string{"a-1"}, outcomeUser, func(ctx context.Context) ([]string, error) {
+		e.scanDevice("6.2.0", "agent")
+		return []string{"a-1"}, announce(ctx)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if o.State != oc.Pending || o.Follow == nil || o.Follow.After == 0 {
+		t.Fatalf("outcome %+v, want pending with the event to follow", o)
+	}
+	if now, _ := e.svc.OutcomeSince(t.Context(), "a-1", o.Since.Time, o.Follow.After, outcomeUser); now.State != oc.Pending {
+		t.Fatalf("read while both wait: %+v", now)
+	}
+	e.svc.matches.release("a-1")
+	if err := e.svc.matches.waitIdle(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if err := bus.Idle(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if n := reads.Load(); n != 2 { // one match (it reads the device twice: before and inside its write); the other skipped
+		t.Fatalf("%d reads of the device: the change was matched more than once", n)
+	}
+	later, err := e.svc.OutcomeSince(t.Context(), "a-1", o.Since.Time, o.Follow.After, outcomeUser)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if later.State != oc.Settled || later.Closed.Count != 1 || e.count(`SELECT count(*) FROM fnd_finding WHERE state = 'open'`) != 0 {
+		t.Fatalf("read later %+v: the findings do not follow the current input", later)
+	}
+
+	// after a restart the ledger is empty: the reader matches a new event of the device, skipping nothing
+	e.svc.matches.forget()
+	if err := announce(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if err := bus.Idle(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if n := reads.Load(); n != 4 {
+		t.Fatalf("%d reads after a restart: the reader skipped a device nothing had matched", n)
 	}
 }

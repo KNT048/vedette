@@ -84,7 +84,8 @@ func (s *Service) lastSoftwareEvent(ctx context.Context) (int64, error) {
 }
 
 // withOutcome runs do, a person's write, through Config.MatchOutcome: what came of it for the findings of devices (the devices the
-// person acts on) and of every device its events ask findings to match. nil when no MatchOutcome is set (the outcome is absent).
+// person acts on) and of every device its events ask findings to match. nil when no MatchOutcome is set (the outcome is absent). Its
+// error is the write's, or a read before it (nothing was written): once the write is saved, MatchOutcome answers an outcome.
 func (s *Service) withOutcome(ctx context.Context, actor string, devices []string, do func(ctx context.Context) error) (*outcome.Outcome, error) {
 	if s.matchOutcome == nil {
 		return nil, do(ctx)
@@ -100,8 +101,10 @@ func (s *Service) withOutcome(ctx context.Context, actor string, devices []strin
 		if err := do(context.WithValue(ctx, askedKey{}, a)); err != nil {
 			return nil, err
 		}
+		// the write is saved: a failed read here only leaves its own rows unknown (read as the person's by their time)
 		if own.to, err = s.lastSoftwareEvent(ctx); err != nil {
-			return nil, err
+			own.to = 0
+			s.log.WarnContext(ctx, "inventory: reading the software history after a person's change failed", "error", err)
 		}
 		a.mu.Lock()
 		defer a.mu.Unlock()

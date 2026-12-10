@@ -26353,7 +26353,7 @@ func (s *Server) handleFindingsGetFindingsOutcomeRequest(args [0]string, argsEsc
 
 	var rawBody []byte
 
-	var response *FindingsGetFindingsOutcomeOK
+	var response *Outcome
 	if m := s.cfg.Middleware; m != nil {
 		mreq := middleware.Request{
 			Context:          ctx,
@@ -26382,7 +26382,7 @@ func (s *Server) handleFindingsGetFindingsOutcomeRequest(args [0]string, argsEsc
 		type (
 			Request  = struct{}
 			Params   = FindingsGetFindingsOutcomeParams
-			Response = *FindingsGetFindingsOutcomeOK
+			Response = *Outcome
 		)
 		response, err = middleware.HookMiddleware[
 			Request,

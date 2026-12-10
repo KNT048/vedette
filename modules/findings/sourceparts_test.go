@@ -1,7 +1,6 @@
 package findings
 
 import (
-	"database/sql"
 	"slices"
 	"strings"
 	"testing"
@@ -83,21 +82,6 @@ func TestSourceParts_OneFindingPerSourcePackage(t *testing.T) {
 func pppEnv(t *testing.T) (*env, func(rels ...string) Asset) {
 	t.Helper()
 	e := newEnv(t)
-	ctx := t.Context()
-	if err := e.db.Write(ctx, func(tx *sql.Tx) error {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO inv_asset (id, origin, first_seen, last_seen) VALUES ('a-gw-alpine', 'discovered', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')`); err != nil {
-			return err
-		}
-		for _, n := range []string{"ppp", "ppp-chat", "ppp-openrc"} {
-			if _, err := tx.ExecContext(ctx, `INSERT INTO inv_software (id, asset_id, product_key, line, display, vendor, product, source, confidence, seen_at, first_seen, last_seen)
-				VALUES (?1, 'a-gw-alpine', ?2 || '|' || ?2, '', ?2, ?2, ?2, 'osquery', 0.95, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')`, "l-"+n, n); err != nil {
-				return err
-			}
-		}
-		return nil
-	}); err != nil {
-		t.Fatal(err)
-	}
 	e.feeds.vulns = []Vuln{pppHole()}
 	e.inv.assets["a-gw-alpine"] = AssetView{ID: "a-gw-alpine", Hostname: ptr("gw-alpine"), IP: "192.0.2.1", Kind: "firewall"}
 	return e, func(rels ...string) Asset {

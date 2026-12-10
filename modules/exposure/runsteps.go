@@ -30,8 +30,8 @@ const (
 	stepKeyServices = "services" // nmap -sV on the open ports, with nmap's scripts in a deep scan
 	stepKeyNuclei   = StepNuclei
 	stepKeyZAP      = StepZAP
-	// stepKeyZAPActive is ZAP's active scan (INV-24a), right after the passive one, in a deep scan's plan only: skipped with why in a
-	// scheduled scan, its note says the pages attacked, the rules, the alerts and a page cut short at its limit.
+	// stepKeyZAPActive is ZAP's active scan (INV-24a), right after the passive one, in a deep scan's plan only: skipped with why when the
+	// run's settings turn it off, its note says the pages attacked, the rules, the alerts and a page cut short at its limit.
 	stepKeyZAPActive = StepZAPActive
 	stepKeySave      = "save" // the comparison with the exploited CVEs, then the rows written
 	stepKeyOpenVAS   = StepOpenVAS

@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api'
-import type { Address, BoxIpDetectResult, BoxIpSettings, DeepSettingsBody, ExploitedIssues, Greenbone, Host, Issue, Resolution, Scan, ScanReport, ScopeMode, Service, TargetKind, TargetNode, TargetTree } from './types'
+import { scheduleQueryKey } from '@/components/schedule/api'
+import type { Address, AutoScanEdit, BoxIpDetectResult, BoxIpSettings, DeepSettingsBody, ExploitedIssues, Greenbone, Host, Issue, Resolution, Scan, ScanReport, ScopeMode, Service, TargetKind, TargetNode, TargetTree } from './types'
 
 const enc = encodeURIComponent
 
@@ -84,13 +85,32 @@ export function useScanNode() {
 /** Stop a scan through the shared runs: a queued one stops at once, a running one is stopping until its step ends. */
 export function useStopRun() {
   const inv = useInvalidate()
-  return useMutation({ mutationFn: (runId: string) => api.post<unknown>(`/runs/${enc(runId)}/stop`), onSuccess: inv, onError: inv })
+  return useMutation({ mutationFn: (runId: string) => api.post<{ status: Scan['status'] }>(`/runs/${enc(runId)}/stop`), onSuccess: inv, onError: inv })
 }
 
 /** Save the deep-scan settings of a node, whole (admin; turning the denial-of-service group on needs two-step sign-in). */
 export function useSaveDeepSettings(id: string) {
   const inv = useInvalidate()
   return useMutation({ mutationFn: (b: DeepSettingsBody) => api.put<TargetNode>(`/exposure/tree/${enc(id)}/deep-settings`, b), onSuccess: inv })
+}
+
+/** The node an answer carries goes into its cache at once (the drawer's success line reads it), then the lists and its schedule are read again. */
+function useNodeAnswer(id: string) {
+  const qc = useQueryClient()
+  return (n: TargetNode) => {
+    qc.setQueryData(['exposure', 'node', id], n)
+    return Promise.all([qc.invalidateQueries({ queryKey: ['exposure', 'tree'] }), qc.invalidateQueries({ queryKey: scheduleQueryKey(n.schedule_key) })])
+  }
+}
+/** Set up or change a node's automatic scans: when (the shared schedule rule) and which checks, in one write (admin). */
+export function useSaveAutoScan(id: string) {
+  const answer = useNodeAnswer(id)
+  return useMutation({ mutationFn: (b: AutoScanEdit) => api.put<TargetNode>(`/exposure/tree/${enc(id)}/auto-scan`, b), onSuccess: answer })
+}
+/** Remove a node's automatic scans: its schedule and their checks (its runs stay). */
+export function useRemoveAutoScan(id: string) {
+  const answer = useNodeAnswer(id)
+  return useMutation({ mutationFn: () => api.del<TargetNode>(`/exposure/tree/${enc(id)}/auto-scan`), onSuccess: answer })
 }
 
 export type HandleBody = { ids: string[]; resolution: Resolution; note: string; accepted_until?: string }

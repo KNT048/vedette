@@ -35,7 +35,11 @@ const OWNERS: Record<string, Owner> = {
 
 interface Saved { enabled: boolean; paused_until: string | null; rule: Rule; last_due_at: string | null; last_run_id: string | null; last_skip_reason: string | null; last_skip_at: string | null; updated_by: string; updated_at: string }
 const store = collection<Record<string, Saved>>('core_schedule', () => ({
-  'exposure.target:xt-11': { enabled: true, paused_until: null, rule: { ...base, freq: 'interval', every_minutes: 3 * 1440, at_time: '02:30', window: 'custom', window_days: [1, 2, 3, 4, 5], window_from: '00:00', window_to: '00:00' }, last_due_at: null, last_run_id: 'run-m1', last_skip_reason: null, last_skip_at: null, updated_by: 'admin@acme.example', updated_at: nowIso() },
+  // the sample's automatic scans (the exposure mock keeps their checks): example.com every 3 days on working days, shop.example.net
+  // weekly but not proven, the box's IP weekly with its newest automatic scan failed
+  'exposure.target:xt-11': { enabled: true, paused_until: null, rule: { ...base, freq: 'interval', every_minutes: 3 * 1440, at_time: '02:30', window: 'custom', window_days: [1, 2, 3, 4, 5], window_from: '00:00', window_to: '00:00' }, last_due_at: null, last_run_id: 'run-x11-2', last_skip_reason: null, last_skip_at: null, updated_by: 'admin@acme.example', updated_at: nowIso() },
+  'exposure.target:xt-13': { enabled: true, paused_until: null, rule: { ...base, freq: 'weekly', at_time: '02:30', weekdays: [1], window: 'global' }, last_due_at: null, last_run_id: null, last_skip_reason: null, last_skip_at: null, updated_by: 'admin@acme.example', updated_at: nowIso() },
+  'exposure.target:xt-14': { enabled: true, paused_until: null, rule: { ...base, freq: 'weekly', at_time: '02:30', weekdays: [1], window: 'global' }, last_due_at: null, last_run_id: 'run-x14-1', last_skip_reason: null, last_skip_at: null, updated_by: 'admin@acme.example', updated_at: nowIso() },
 }), () => ({}))
 
 /**
@@ -211,6 +215,27 @@ function check(raw: Partial<Rule> | undefined, o: Owner | null): Rule | Response
   }
   return r
 }
+/** The saved schedule of a key as the box shows it, or null while nobody saved one (the exposure mock's automatic scans read it). */
+export function savedSchedule(key: string): View | null {
+  const o = ownerOf(key)
+  return o && store.get()[key] ? view(key, o) : null
+}
+/** The rule as the box would store it for this key, or the 400 it answers (the exposure mock checks it before its own write). */
+export function checkScheduleRule(key: string, raw: Partial<Rule> | undefined): Rule | Response {
+  return check(raw, ownerOf(key))
+}
+/** Save a schedule as PUT /schedules does, without its audit row (the caller writes its own). The rule is checked first. */
+export function putSchedule(key: string, b: { enabled: boolean; paused_until: string | null; rule: Rule }, by: string) {
+  const old = store.get()[key]
+  const paused = b.paused_until && Date.parse(b.paused_until) > Date.now() ? new Date(b.paused_until).toISOString() : null
+  store.update((all) => ({ ...all, [key]: { last_due_at: null, last_run_id: null, last_skip_reason: null, last_skip_at: null, ...old, enabled: !!b.enabled, paused_until: paused, rule: b.rule, updated_by: by, updated_at: nowIso() } }))
+}
+/** Remove a saved schedule: the key reads its owner's default again. */
+export function dropSchedule(key: string) {
+  store.update((all) => { const c = { ...all }; delete c[key]; return c })
+}
+export const schedulesStore = store
+
 const span = (m: number) => { const u = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`; return m % 1440 === 0 ? u(m / 1440, 'day') : m % 60 === 0 ? u(m / 60, 'hour') : u(m, 'minute') }
 const editDenied = (o: Owner) => (o.adminOnly && currentUser()?.role !== 'admin' ? fail(403, 'forbidden', 'Your account is not allowed to do this.') : null)
 const keyOf = (p: Readonly<Record<string, string | readonly string[] | undefined>>) => decodeURIComponent(String(p.owner_key))
@@ -238,9 +263,7 @@ export const schedulesHandlers = [
     const forbidden = editDenied(o); if (forbidden) return forbidden
     const b = await body<{ enabled: boolean; paused_until: string | null; rule: Rule }>(request)
     const r = check(b.rule, o); if (r instanceof Response) return r
-    const old = store.get()[key]
-    const paused = b.paused_until && Date.parse(b.paused_until) > Date.now() ? new Date(b.paused_until).toISOString() : null
-    store.update((all) => ({ ...all, [key]: { last_due_at: null, last_run_id: null, last_skip_reason: null, last_skip_at: null, ...old, enabled: !!b.enabled, paused_until: paused, rule: r, updated_by: currentUser()?.email ?? 'admin@acme.example', updated_at: nowIso() } }))
+    putSchedule(key, { enabled: !!b.enabled, paused_until: b.paused_until ?? null, rule: r }, currentUser()?.email ?? 'admin@acme.example')
     audit('schedule.save', key, b.enabled ? r.freq : 'off')
     return HttpResponse.json(view(key, o))
   }),

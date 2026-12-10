@@ -71,10 +71,15 @@ describe('Settings → Privacy flows match PRIVACY.md', () => {
     const sentence = 'to tell a closed port (a reset) from one that gives no answer at all (a firewall or WAF that blocks the box), so a blocked port is not taken for closed'
     for (const text of [plain(rows.get(9)![2]!), flows['9']!.what]) expect(text).toContain(sentence)
   })
-  it('flow 9: scheduled scans and how to turn them off, the same words in both (exposure INV-36)', () => {
-    const sentence = 'Each target is also scanned by itself on its schedule (daily, weekly by default, or monthly; Off scans it only when you select Scan now)'
-    for (const text of [plain(rows.get(9)![2]!), flows['9']!.what]) expect(text).toContain(sentence)
-    for (const text of [plain(rows.get(9)![4]!), flows['9']!.control]) expect(text).toContain("Set a target's scheduled scan to Off (on its page)")
+  it('flow 9: automatic scans only when an administrator sets them up, and how to turn them off, the same words in both (exposure INV-36)', () => {
+    const sentence = 'A target is scanned by itself only when an administrator sets up automatic scans on its page (how often, and which checks)'
+    const risky = "the denial-of-service, password-guessing and data-changing checks only when turned on there and confirmed by an administrator with two-step sign-in"
+    for (const text of [plain(rows.get(9)![2]!), flows['9']!.what]) {
+      expect(text).toContain(sentence)
+      expect(text).toContain(risky)
+      expect(text).not.toMatch(/never a scheduled scan|never with the risky checks|\(a scan a person starts\)/)
+    }
+    for (const text of [plain(rows.get(9)![4]!), flows['9']!.control]) expect(text).toContain("Turn off or remove a target's automatic scans (on its page) to send its scans only when you select Scan now")
   })
   it('flow 9: withdrawing the testing terms removes the target, the same words in both', () => {
     const sentence = "Remove a target to stop scanning it (withdrawing its testing terms on the Ownership tab removes it)"

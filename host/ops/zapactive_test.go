@@ -65,8 +65,8 @@ func TestZapActive_NeverAnotherHost(t *testing.T) {
 	} {
 		plan := zapActivePlan(tc.page, true)
 		inc := regexp.MustCompile(`(?m)^      includePaths:\n        - "(.*)"$`).FindStringSubmatch(plan)
-		if inc == nil || strings.Count(plan, "includePaths") != 1 || strings.Contains(plan, "excludePaths") {
-			t.Fatalf("the plan's one include path: %s", plan)
+		if inc == nil || strings.Count(plan, "includePaths") != 1 || !slices.Equal(planExcludes(t, plan), []string{zapNeverRE(tc.page.url)}) {
+			t.Fatalf("the plan's one include path, and only the consoles' exclude: %s", plan)
 		}
 		// What ZAP itself adds (ContextWrapper: the URL + ".*", not quoted): a look-alike of the page's name is in its context, so the
 		// network fence below is what keeps ZAP on the page.
@@ -87,7 +87,8 @@ func TestZapActive_NeverAnotherHost(t *testing.T) {
 				t.Errorf("%s: %s is in scope", re, u)
 			}
 		}
-		if strings.Count(plan, "context: page") != 2 || strings.Count(plan, "- name: ") != 1 || strings.Count(plan, "http") != 3 {
+		// "http": the context's URL, its include path, the consoles' exclude (zapNeverRE), the spider's URL
+		if strings.Count(plan, "context: page") != 2 || strings.Count(plan, "- name: ") != 1 || strings.Count(plan, "http") != 4 {
 			t.Fatalf("the spider and the active scan must run in the page's one context, on its one URL: %s", plan)
 		}
 	}

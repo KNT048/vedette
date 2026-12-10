@@ -248,6 +248,10 @@ func (s *Service) detectLocked(ctx context.Context, user string, deep bool) (Det
 		if err != nil {
 			return err
 		}
+		current := map[string]bool{} // every address the box goes out through, as this detection saw them
+		for _, a := range public {
+			current[a.String()] = true
+		}
 		var seen, added, skipped, onIgnored []string
 		changed := false // something the audit trail of a run of the box must show
 		for _, a := range public {
@@ -286,7 +290,7 @@ func (s *Service) detectLocked(ctx context.Context, user string, deep bool) (Det
 				if err := insertTarget(ctx, tx, nt); err != nil {
 					return err
 				}
-				if err := s.ensureSchedule(ctx, tx, id); err != nil {
+				if err := s.carryAutoScan(ctx, tx, nt, current); err != nil { // the box's earlier IP had automatic scans: the new one keeps them
 					return err
 				}
 				detail := "box_egress"

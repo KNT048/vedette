@@ -69,10 +69,11 @@
       "no_commitment": "Needs an admin's first scan"
     },
     "long": {
-      "disabled": "Cannot scan: {{value}} is turned off. Edit it to turn it on.",
+      "disabled": "Cannot scan: scanning {{value}} is turned off.",
       "proof": "Cannot scan yet: {{value}} has no ownership proof. Prove it on the Ownership tab.",
       "no_commitment": "Cannot scan yet: an admin must run the first scan of {{value}}. Pressing Scan now records that your company owns it and that the scan is authorized."
-    }
+    },
+    "turnOn": "Turn it on"
   },
   "add": {
     "button": "Add target",
@@ -106,15 +107,15 @@
     "under": "It goes under {{parent}}. Prove {{parent}} and it covers this name too.",
     "underCovered": "It goes under {{parent}}, whose ownership proof covers it: no proof of its own is needed.",
     "takesChildren_one": "{{list}} moves under it.",
-    "takesChildren_other": "{{list}} move under it."
+    "takesChildren_other": "{{list}} move under it.",
+    "toastReady": "Added {{value}}."
   },
   "target": {
     "back": "Back to external exposure",
     "viewOnly": "You have view-only access.",
     "viewOnlyInfo": "Scanning and re-checking ownership need the operator role; the first scan of a target (it confirms authorization) and deleting need admin.",
     "accessTopic": "Your access",
-    "under": "Under",
-    "more": "More actions"
+    "under": "Under"
   },
   "scan": {
     "button": "Scan now",
@@ -123,20 +124,20 @@
     "deepDomain": "Deep scan: the testing terms of this domain are accepted.",
     "deepDisruptive": "Includes risky checks.",
     "noticeFirst": "The first Scan now asks you to confirm that you own this target and may scan it.",
-    "confirmTitle": "Confirm and scan {{value}}",
     "confirmButton": "Confirm and scan",
     "noticeChanged": "The confirmation text changed: an admin confirms once with the next Scan now.",
     "noticeChangedInfo": "It now names service identification, safe checks for known exploited vulnerabilities and a passive web scan.",
     "noticeWho": "Vedette keeps who confirmed it, when, for which target and this exact sentence.",
-    "needTwoStep": "Turn on two-step sign-in for your account before the first scan of {{value}}: that scan records your confirmation of ownership and authorization.",
     "needTwoStepLink": "Turn on two-step sign-in",
     "deepButton": "Deep scan now",
-    "deepConfirmTitle": "Deep scan {{value}}",
-    "deepConfirmButton": "Start deep scan",
     "deepLoad": "A deep scan can put a heavy load on the router or firewall in front of the target (for example a CPU spike) while it runs. Start it at a time when that does not matter.",
     "deepIpInfo": "Every scan goes to the depth they describe: every TCP port, service versions, vulnerability checks (some of which confirm a vulnerability by sending the exploit request in a harmless form) and OpenVAS when it is on.",
     "deepDomainInfo": "Every public IPv4 address a name under it resolves to is scanned to the depth they describe, whatever serves it (at most 3 addresses a run).",
-    "deepDisruptiveInfo": "Risky checks: denial of service, password guessing, default-password sign-ins and exploit checks that send more than a harmless read. Only in a scan a person starts, never in a scheduled scan."
+    "deepDisruptiveInfo": "Risky checks: denial of service, password guessing, default-password sign-ins and exploit checks that send more than a harmless read. A scan a person starts runs the ones turned on here; automatic scans run them only when turned on for them.",
+    "drawerTitle": "Scan {{value}}",
+    "start": "Start scan",
+    "savedNotStarted": "Settings saved. The scan did not start: {{reason}}",
+    "noticeTitle": "Confirmation"
   },
   "step": {
     "commit": "Authorization record",
@@ -214,7 +215,6 @@
     }
   },
   "delete": {
-    "button": "Delete",
     "title": "Delete {{value}}?",
     "body": "Its results, proof and confirmation are removed. This cannot be undone.",
     "bodyInfo": "The audit log is kept.",
@@ -329,16 +329,16 @@
   "terms": {
     "title": "Testing terms (deep scan)",
     "description": "Accepted by default: every scan of a verified target is a deep scan.",
-    "descriptionInfo": "Adding a target is the confirmation that it is yours and that you are authorized to test it in depth. Each tool is then used to its full capability. Turn groups of checks off with Deep scan settings.",
+    "descriptionInfo": "Adding a target is the confirmation that it is yours and that you are authorized to test it in depth. Each tool is then used to its full capability. Turn groups of checks off in the Scan drawer, or for automatic scans in their own settings.",
     "textLabel": "Testing terms",
     "withdraw": "Withdraw",
     "who": "Only an admin can withdraw them; withdrawing removes the target, and the removal goes in the audit log.",
     "cgnatLimit": "If your router gets its address from your provider's shared range, ask your provider before adding it.",
     "cgnatLimitInfo": "Vedette can tell carrier-grade NAT only when this box's own gateway is in 100.64.0.0/10; it cannot see your router's outside address.",
     "cgnatTopic": "Carrier-grade NAT",
-    "stops": "Scheduled scans never run risky checks; only a scan a person starts does. Turn any group of checks off in Deep scan settings.",
+    "stops": "Automatic scans run risky checks only when an administrator turns them on for this target's automatic scans; a scan a person starts runs the ones turned on in its drawer.",
     "read": "Read the accepted terms",
-    "byDefault": "Accepted by default. Every scan of this target is a deep scan; a scan you start also runs the risky checks.",
+    "byDefault": "Accepted by default. Every scan of this target is a deep scan; the risky checks run only when turned on.",
     "withdrawHint": "Withdrawing the testing terms removes this target."
   },
   "greenbone": {
@@ -361,7 +361,7 @@
       "ready": "OpenVAS is ready. The next scan of an IP of this box uses it."
     },
     "loading": "OpenVAS is loading its vulnerability tests.",
-    "what": "It looks at your public IP from outside without logging in, with the OpenVAS \"Full and fast\" tests, once that IP is verified: every check that is not risky, active ones included, with safe checks on; with the disruptive checks (part of the testing terms, only in a scan a person starts), brute force, default accounts and denial of service too, with safe checks off. OpenVAS's generic web fuzzing is off at every level: the web scan covers the web.",
+    "what": "It looks at your public IP from outside without logging in, with the OpenVAS \"Full and fast\" tests, once that IP is verified: every check that is not risky, active ones included, with safe checks on; with the disruptive checks (part of the testing terms, in a scan a person starts, and in automatic scans only when turned on and confirmed for them), brute force, default accounts and denial of service too, with safe checks off. OpenVAS's generic web fuzzing is off at every level: the web scan covers the web.",
     "apart": "Its results are shown in their own section of each scan. They never replace or hide what Vedette found by version, and finding nothing is not proof that nothing is affected.",
     "weekly": "While it is on, Vedette updates the OpenVAS feed once a week, never during a scan, and only with 30 GB free.",
     "offKeeps": "Turning it off stops its containers and keeps its images and data, so turning it on again does not download them again.",
@@ -478,17 +478,10 @@
     }
   },
   "edit": {
-    "button": "Edit",
     "title": "Edit {{value}}",
-    "enabled": "Scan this target",
-    "enabledInfo": "Off: neither Scan now nor its schedule scans it. Its results, proof and confirmation are kept.",
-    "enabledOn": "Scan now and its schedule scan it.",
-    "enabledOff": "Nothing scans it until it is turned on again.",
     "chooseOnNames": "After saving, pick the names on the Names tab.",
     "submit": "Save",
-    "toast": "Saved {{value}}",
-    "turnOff": "Stop scanning this target",
-    "turnOn": "Scan this target again"
+    "toast": "Saved {{value}}"
   },
   "run": {
     "status": {
@@ -523,7 +516,8 @@
     "newServices_other": "{{count}} new services",
     "goneServices_one": "{{count}} service no longer seen",
     "goneServices_other": "{{count}} services no longer seen",
-    "nothingNew": "nothing new"
+    "nothingNew": "nothing new",
+    "stoppingToast": "Stopping the scan of {{value}}: it stops when its current step ends."
   },
   "seen": {
     "firstLast": "first {{first}} · last {{last}}"
@@ -704,114 +698,13 @@
     "ended": "Ended {{end}}",
     "by": "{{who}}",
     "trigger": {
-      "schedule": "Schedule",
+      "schedule": "Automatic",
       "event": "An event",
       "manual": "A person"
     },
     "emptyTitle": "No scan yet",
-    "emptyBody": "Scan now runs the first one."
-  },
-  "schedule": {
-    "name": "Scans of {{value}}",
-    "neverDisruptive": "When the box scans this target by itself. Scheduled scans never run risky checks.",
-    "title": "Schedule",
-    "history": "Scan history",
-    "next": "Next scan: {{time}}",
-    "pausedUntil": "Scheduled scans paused until {{date}}",
-    "waiting": "A scheduled scan is due and waits for: {{what}}",
-    "noNext": "No scheduled scan is coming",
-    "off": "No scheduled scans",
-    "open": "Schedule",
-    "set": "Set a schedule"
-  },
-  "deepSettings": {
-    "button": "Deep scan settings",
-    "title": "Deep scan settings: {{value}}",
-    "description": "How hard a deep scan may hit this target. These settings only narrow the scan.",
-    "descriptionInfo": "A check you leave on still runs only if it is on here. Use these settings for a production router, a fragile device or a site with a delete link. They apply to every deep scan of this target, including scheduled ones. Scheduled scans never run the disruptive checks, whatever is set here.",
-    "problem": "The stored settings cannot be read ({{problem}}). Scans of this target are refused until you save them again.",
-    "group": {
-      "dos": {
-        "label": "Denial-of-service checks",
-        "help": "May slow down or crash a service or device. Off unless you turn it on.",
-        "info": "Checks that try to exhaust or crash a service, such as slow-connection and oversized-request tests. Turning this on needs two-step sign-in on your account."
-      },
-      "logins": {
-        "label": "Password guessing and default logins",
-        "help": "Tries well-known and default passwords on the services found. May lock accounts.",
-        "info": "Includes brute-force and default-credential checks of every scan engine."
-      },
-      "web_active": {
-        "label": "Active web attacks",
-        "help": "Crawls the site and sends attack requests to its pages and forms.",
-        "info": "The active web scan: its spider and attack rules. Turn it off for a site where a request can delete or send something."
-      },
-      "data_change": {
-        "label": "Exploit checks that may change data",
-        "help": "May create or change data, for example by submitting forms.",
-        "needsWeb": "Its web checks also need Active web attacks, which is off.",
-        "info": "Checks that confirm a vulnerability by sending the exploit request, not only a harmless read."
-      },
-      "openvas": {
-        "label": "OpenVAS for this target",
-        "help": "Runs the OpenVAS scanner on this target when it is on for the box.",
-        "info": "OpenVAS is a long scan with many checks. Turn it off here to leave this target out while the box keeps using it for others."
-      }
-    },
-    "openvasOff": "OpenVAS is turned off for the whole box, so it cannot run on this target. Turn it on in Scans, Advanced.",
-    "speed": {
-      "label": "Speed",
-      "normal": "Normal",
-      "gentle": "Gentle",
-      "help": {
-        "normal": "Scans run at the usual pace.",
-        "gentle": "Slower, for fragile devices: scans take longer."
-      }
-    },
-    "ports": {
-      "label": "Ports to skip",
-      "help": "No scan engine is sent to these TCP ports (at most {{max}}).",
-      "info": "TCP ports only: a few discovery checks still use UDP (for example NetBIOS name lookup on port 137). Their stored services are left as they are: a scan that skipped a port never marks it closed. Separate several ports with spaces or commas.",
-      "placeholder": "For example 8080, 3389",
-      "bad": "\"{{value}}\" is not a port number (1 to 65535).",
-      "tooMany": "At most {{max}} ports can be skipped."
-    },
-    "paths": {
-      "label": "Web paths to skip",
-      "help": "Web scans leave these paths out (at most {{max}}). nmap and OpenVAS cannot skip a path: skip its port instead.",
-      "info": "Matched as written from the start of the path, not as a pattern. The web scanner skips them. nuclei leaves out every check that sends any request under one of them, or a request whose path is only built while it runs. The run page says how many checks were left out.",
-      "placeholder": "For example /admin/delete",
-      "noSlash": "\"{{value}}\" does not start with /.",
-      "tooLong": "A path is longer than {{max}} characters.",
-      "badChar": "\"{{value}}\" holds a character a path cannot have here: only letters, digits and - . _ ~ % ! & ' , ; = : @ /. Patterns, queries and spaces are not allowed.",
-      "tooMany": "At most {{max}} paths can be skipped."
-    },
-    "add": "Add",
-    "remove": "Remove {{value}}",
-    "when": "A check turned off stops a scan that is already running at its next step. Ports, paths and speed apply from the next scan.",
-    "save": "Save settings",
-    "toast": "Deep scan settings of {{value}} saved",
-    "change": "Change",
-    "summary": {
-      "dos": {
-        "on": "Denial-of-service checks: on",
-        "off": "Denial-of-service checks: off"
-      },
-      "loginsOff": "Password guessing: off",
-      "web_activeOff": "Active web attacks: off",
-      "data_changeOff": "Data-changing exploit checks: off",
-      "openvasOff": "OpenVAS: off",
-      "ports_one": "{{count}} port skipped",
-      "ports_other": "{{count}} ports skipped",
-      "paths_one": "{{count}} path skipped",
-      "paths_other": "{{count}} paths skipped"
-    },
-    "report": {
-      "label": "Email the report after each scan",
-      "help": "After every scan of this target, scheduled or Scan now, its report goes to the email channel's recipients. The scan itself does not change.",
-      "noEmail": "Set up the email alert channel and turn it on first.",
-      "setUp": "Alert channels"
-    }
+    "emptyBody": "Scan now runs the first one.",
+    "history": "Scan history"
   },
   "report": {
     "title": "Report",
@@ -852,5 +745,175 @@
   "summary": {
     "lastScan": "last scan {{when}}",
     "neverScanned": "never scanned"
+  },
+  "setup": {
+    "checks": "Checks",
+    "keptManual": "Kept for the next scan of this target.",
+    "alwaysAuto": "Always: open ports, service versions and safe checks for exploited vulnerabilities.",
+    "risky": "Risky checks (run while nobody is watching)",
+    "riskyHint": "Off by default. Turn on only what this target can take.",
+    "riskyInfo": "Automatic scans start while nobody watches the target. A risky check can crash a service, lock accounts or change data, and nobody is there to stop it or put things right. Denial-of-service, password-guessing and data-changing checks also need the sentence below ticked and two-step sign-in on your account; the box keeps who ticked it and when.",
+    "group": {
+      "dos": {
+        "label": "Denial-of-service checks",
+        "help": "May slow down or crash a service or device. Off unless you turn it on.",
+        "info": "Checks that try to exhaust or crash a service, such as slow-connection and oversized-request tests. Turning them on needs two-step sign-in on your account."
+      },
+      "logins": {
+        "label": "Password guessing and default logins",
+        "help": "Tries well-known and default passwords on the services found. May lock accounts.",
+        "info": "Includes brute-force and default-credential checks of every scan engine."
+      },
+      "web_active": {
+        "label": "Active web attacks",
+        "help": "Crawls the site and sends attack requests to its pages and forms.",
+        "info": "The active web scan: its spider and attack rules. Turn it off for a site where a request can delete or send something."
+      },
+      "data_change": {
+        "label": "Exploit checks that may change data",
+        "help": "May create or change data, for example by submitting forms.",
+        "needsWeb": "Its web checks also need Active web attacks, which is off.",
+        "info": "Checks that confirm a vulnerability by sending the exploit request, not only a harmless read."
+      },
+      "openvas": {
+        "label": "OpenVAS for this target",
+        "help": "Runs the OpenVAS scanner on this target when it is on for the box.",
+        "info": "OpenVAS is a long scan with many checks. Turn it off here to leave this target out while the box keeps using it for others.",
+        "autoHelp": "Runs its safe checks; its password and crash tests only with the risky checks below."
+      }
+    },
+    "openvasOff": "OpenVAS is turned off for the whole box, so it cannot run on this target. Turn it on in Scans, Advanced.",
+    "more": "Speed and exclusions",
+    "moreNote": "Applies to every scan of this target, automatic ones too.",
+    "moreNoteInfo": "Ports and web paths to skip, the speed and the report by email belong to the target, so a page you must never touch is left out of every scan. A domain's scans reach the addresses its names resolve to: when one of them is also an IP target, that target's settings narrow them too.",
+    "speed": {
+      "label": "Speed",
+      "normal": "Normal",
+      "gentle": "Gentle",
+      "help": {
+        "normal": "Scans run at the usual pace.",
+        "gentle": "Slower, for fragile devices: scans take longer."
+      }
+    },
+    "ports": {
+      "label": "Ports to skip",
+      "help": "No scan engine is sent to these TCP ports (at most {{max}}).",
+      "info": "TCP ports only: a few discovery checks still use UDP (for example NetBIOS name lookup on port 137). Their stored services are left as they are: a scan that skipped a port never marks it closed. Separate several ports with spaces or commas.",
+      "placeholder": "For example 8080, 3389",
+      "bad": "\"{{value}}\" is not a port number (1 to 65535).",
+      "tooMany": "At most {{max}} ports can be skipped."
+    },
+    "paths": {
+      "label": "Web paths to skip",
+      "help": "Web scans leave these paths out (at most {{max}}). nmap and OpenVAS cannot skip a path: skip its port instead.",
+      "info": "Matched as written from the start of the path, not as a pattern. The web scanner skips them. nuclei leaves out every check that sends any request under one of them, or a request whose path is only built while it runs. The run page says how many checks were left out.",
+      "placeholder": "For example /admin/delete",
+      "noSlash": "\"{{value}}\" does not start with /.",
+      "tooLong": "A path is longer than {{max}} characters.",
+      "badChar": "\"{{value}}\" holds a character a path cannot have here: only letters, digits and - . _ ~ % ! & ' , ; = : @ /. Patterns, queries and spaces are not allowed.",
+      "tooMany": "At most {{max}} paths can be skipped."
+    },
+    "add": "Add",
+    "remove": "Remove {{value}}",
+    "none": "None",
+    "when": "A check turned off stops a scan that is already running at its next step. Ports, paths and speed apply from the next scan.",
+    "problem": "The stored settings cannot be read ({{problem}}). Scans of this target are refused until you save them again.",
+    "summary": {
+      "ports_one": "{{count}} port skipped",
+      "ports_other": "{{count}} ports skipped",
+      "paths_one": "{{count}} path skipped",
+      "paths_other": "{{count}} paths skipped",
+      "report": "report by email"
+    },
+    "report": {
+      "label": "Email the report after each scan",
+      "help": "After every scan of this target, a person's or automatic, its report goes to the email channel's recipients. The scan itself does not change.",
+      "noEmail": "Set up the email alert channel and turn it on first.",
+      "setUp": "Alert channels"
+    },
+    "ack": {
+      "hint": "Required before these checks run in automatic scans.",
+      "confirmed": "Confirmed by {{by}} on {{date}}."
+    }
+  },
+  "auto": {
+    "title": "Automatic scans",
+    "info": "The box scans this target by itself at the times you set, inside the scan window by default, with the checks you choose there. Speed and exclusions are the target's and apply to them too. Nothing is scanned automatically until an administrator sets it up.",
+    "state": {
+      "none": "Not set up",
+      "ok": "On",
+      "warn": "On hold",
+      "failed": "Failed",
+      "off": "Off"
+    },
+    "none": "Not scanned automatically. New exploited vulnerabilities here are only found when you scan.",
+    "setUp": "Set up automatic scans",
+    "setUpShort": "Set up",
+    "open": "Open",
+    "edit": "Edit",
+    "editLabel": "Edit the automatic scans of {{value}}",
+    "checks": {
+      "safeOnly": "Safe checks only",
+      "safeOpenvas": "Safe checks + OpenVAS"
+    },
+    "riskyOn": "Risky checks on",
+    "next": "Next scan {{time}}",
+    "nextShort": "next {{time}}",
+    "failed": "Last automatic scan failed: {{reason}}",
+    "offLine": "Turned off: the box does not scan this target by itself until they are turned on.",
+    "changedBy": "Changed by {{who}} on {{date}}",
+    "drawerTitle": "Automatic scans for {{value}}",
+    "step": "Step {{n}} of 2",
+    "stepWhen": "When",
+    "turnOn": "Turn on automatic scans",
+    "on": "Automatic scans on",
+    "onHint": "The box scans this target at the times below.",
+    "offHint": "Kept as set, but nothing runs until you turn them on.",
+    "window": "Runs only inside this box's scan window.",
+    "windowLink": "Scan policy",
+    "blocked": {
+      "disabled": "Scanning {{value}} is turned off, so automatic scans will not start until it is on again.",
+      "proof": "{{value}} has no ownership proof yet: automatic scans start once it is proven.",
+      "no_commitment": "Automatic scans wait for an administrator's first Deep scan now, which records the scan confirmation."
+    },
+    "targetSavedNot": "Speed and exclusions saved. Automatic scans were not saved: {{reason}}",
+    "toast": {
+      "on": "Automatic scans of {{value}} are on. First scan {{time}}.",
+      "saved": "Automatic scans of {{value}} saved. Next scan {{time}}.",
+      "held": "Automatic scans of {{value}} saved. They will not run yet: {{reason}}",
+      "off": "Automatic scans of {{value}} are turned off."
+    },
+    "remove": {
+      "heading": "Remove automatic scans",
+      "hint": "Their schedule and checks are removed; past scans stay.",
+      "button": "Remove automatic scans",
+      "title": "Remove the automatic scans of {{value}}?",
+      "body": "The box stops scanning it by itself. Its past scans and your own scans are not affected.",
+      "toast": "Automatic scans of {{value}} removed."
+    },
+    "nextButton": "Next",
+    "lineNone": "Not scanned automatically"
+  },
+  "danger": {
+    "title": "Danger zone",
+    "offTitle": "Turn off all scanning of this target",
+    "offLine": "Nothing scans {{value}} until it is turned on again: neither a person's scans nor its automatic scans.",
+    "offInfo": "Its results, proof and confirmation are kept. For a name under a domain target, the domain's scans then include the name again.",
+    "offButton": "Turn off scanning",
+    "onTitle": "Scanning of this target is turned off",
+    "onLine": "Turn it on to let a person's scans and its automatic scans run again.",
+    "onButton": "Turn scanning on",
+    "offToast": "Scanning of {{value}} is turned off.",
+    "onToast": "Scanning of {{value}} is on again.",
+    "removeTitle": "Remove this target",
+    "removeLine": "Deletes its results, proof and confirmation. This cannot be undone.",
+    "removeButton": "Remove target"
+  },
+  "nextStep": {
+    "title": "Next step for {{value}}",
+    "body": "Its ownership is already proven, so it can be scanned now.",
+    "info": "Deep scan now scans it once, with the checks you choose. Automatic scans let the box scan it by itself on a schedule. You can do either later from its page.",
+    "later": "Later",
+    "proven": "{{value}} is proven. Next step:"
   }
 }

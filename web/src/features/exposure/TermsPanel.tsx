@@ -19,7 +19,8 @@ function TermsText({ text, label }: { text: string; label: string }) {
 
 /**
  * S-EXP-2: the testing terms of a target. They are accepted by default: adding a target is the confirmation, so every scan of a proven
- * target is a deep scan and a scan a person starts also runs the disruptive checks (scheduled scans never do). The text is the
+ * target is a deep scan and a scan a person starts also runs the disruptive checks (automatic scans only when turned on and confirmed
+ * for them). The text is the
  * backend's (terms_notice). Withdrawing them removes the target: there is no basic-scope target any more.
  */
 export function TermsPanel({ node: target, onWithdraw }: { node: TargetNode; onWithdraw: () => void }) {

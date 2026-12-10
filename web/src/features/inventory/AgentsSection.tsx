@@ -21,7 +21,8 @@ import { linuxOneLiner, OSQUERY_SCHEDULE, osquerySteps, windowsOneLiner, wazuhRe
 import { NO_BOX_ADDRESS, TOKEN_PLACEHOLDER } from './installScripts'
 import { ApiError } from '@/lib/api'
 import { useAgentActions, useAgents, useWazuhActions } from './api'
-import { AGENT_COMMANDS, boxHostPort } from './AgentQuiet'
+import { boxHostPort, commandsFor } from './AgentQuiet'
+import { programLabel } from './agentProgram'
 import { InfoLine } from '@/components/common/InfoLine'
 import { ListRow } from '@/components/common/ListParts'
 import type { AgentNode, AgentToken, AgentsResponse, CreateTokenResult, OsqueryPackage, WazuhConnection } from './types'
@@ -603,18 +604,23 @@ function MachinesTable({ nodes: all, tokens, box, open }: { nodes: AgentNode[]; 
     <Button size="sm" aria-label={t('agents.machines.removeLabel', { host: n.host })} busy={removeNode.isPending && removeNode.variables === n.id} busyLabel={t('common:busy.removing')}
       onClick={() => removeNode.mutate(n.id, { onSuccess: () => toast.success(t(lapsed(n) ? 'agents.machines.removedExpired' : 'agents.machines.removed', { host: n.host })), onError: (e) => toast.error(errorText(e)) })}>{t('agents.machines.removeRecord')}</Button>
   )
-  /** What the state asks of the person: the steps for a quiet agent, a short note otherwise; "Remove record" where the record alone should go. */
+  // an outdated reporter reports on its hourly run and cannot be asked: the install command, run on the machine again, updates it
+  const stale = (n: AgentNode) => n.outdated && n.state !== 'replaced'
+  const update = (n: AgentNode) => (stale(n) ? <span className="text-caption text-warn">{t('agents.machines.outdatedNote')}</span> : null)
+  /** What the state asks of the person: the steps for a quiet agent, a short note otherwise; "Remove record" where the record alone should
+   *  go; an outdated reporter's update first. */
   const todo = (n: AgentNode) => {
-    if (n.state === 'reporting') return null
+    if (n.state === 'reporting') return update(n)
     if (n.state === 'replaced') {
       const by = newer.get(n.id)
       return <span className="grid justify-items-start gap-1"><span className="text-caption text-muted">{by ? t('agents.machines.replacingNote', { when: fmtRelative(by.enrolled_at) }) : t('agents.machines.replacedNote')}</span>{removeRecord(n)}</span>
     }
-    if (n.state === 'never_reported') return <span className="text-caption text-muted">{t('agents.machines.neverNote')}</span>
-    const cmd = AGENT_COMMANDS[n.os]
+    if (n.state === 'never_reported') return <span className="grid justify-items-start gap-1">{update(n)}<span className="text-caption text-muted">{t('agents.machines.neverNote')}</span></span>
+    const cmd = commandsFor(n.os, n.program)
     return (
       <span className="grid justify-items-start gap-0.5 text-caption">
-        <span className="text-muted">{t('agents.quiet.stopped')}</span>
+        {update(n)}
+        <span className="text-muted">{t(n.program === 'reporter' ? 'agents.quiet.reporter.stopped' : 'agents.quiet.stopped')}</span>
         <code className="break-all font-mono">{cmd.check}</code><code className="break-all font-mono">{cmd.restart}</code>
         {hp ? <><span className="text-muted">{t('agents.quiet.running')}</span><code className="break-all font-mono">{cmd.reach(hp.host, hp.port)}</code></> : null}
         {/* a silent machine of a token other machines still use: its record goes alone (Remove would stop them all) */}
@@ -638,12 +644,16 @@ function MachinesTable({ nodes: all, tokens, box, open }: { nodes: AgentNode[]; 
     return k ? <span className="grid"><span>{k.name}</span><span className="whitespace-nowrap font-mono text-caption text-muted">{t('agents.tokenMask', { last4: k.last4 })}</span></span> : null
   }
   const state = (n: AgentNode) => <Chip tone={n.state === 'reporting' ? 'ok' : n.state === 'replaced' ? 'off' : 'warn'}>{t(`agents.state.${n.state}`)}</Chip>
+  const badges = (n: AgentNode) => <span className="flex flex-wrap gap-1">{state(n)}{stale(n) ? <Chip tone="warn">{t('common:agentProgram.updateNeeded')}</Chip> : null}</span>
   const columns: ColumnDef<AgentNode>[] = [
     { id: 'host', header: t('agents.machines.col.host'), accessorFn: (n) => n.host, cell: ({ row }) => <span className="font-medium">{row.original.host}</span> },
-    { id: 'system', header: t('agents.machines.col.system'), accessorFn: (n) => n.os, cell: ({ row }) => t(`agents.machines.system.${row.original.os}`) },
+    // the system, and what reports on it: osquery, or the Vedette reporter where osquery does not run
+    { id: 'system', header: t('agents.machines.col.system'), accessorFn: (n) => `${n.os} ${n.program}`, cell: ({ row }) => (
+      <span className="grid"><span>{t(`agents.machines.system.${row.original.os}`)}</span><span className="text-caption text-muted">{programLabel(row.original.program)}</span></span>
+    ) },
     { id: 'state', header: t('agents.machines.col.state'), accessorFn: (n) => n.state, cell: ({ row }) => (
       <span className="grid gap-0.5">
-        {state(row.original)}
+        {badges(row.original)}
         {row.original.state === 'quiet' && row.original.quiet_since ? <span className="text-caption text-muted">{t('agents.machines.quietSince', { when: fmtDateTime(row.original.quiet_since) })}</span> : null}
       </span>
     ) },
@@ -665,7 +675,7 @@ function MachinesTable({ nodes: all, tokens, box, open }: { nodes: AgentNode[]; 
         mobileRow={(n) => {
           const k = tokens.get(n.token_id)
           return (
-            <ListRow title={n.host} sub={t(`agents.machines.system.${n.os}`)} badges={state(n)}
+            <ListRow title={n.host} sub={`${t(`agents.machines.system.${n.os}`)} · ${programLabel(n.program)}`} badges={badges(n)}
               meta={[<span key="h">{n.state === 'quiet' && n.quiet_since ? t('agents.machines.quietSince', { when: fmtDateTime(n.quiet_since) }) : t('agents.machines.heard', { when: fmtRelative(n.last_seen) })}</span>,
                 k ? <span key="k">{t('agents.machines.tokenLine', { name: k.name, last4: k.last4 })}</span> : null]}
               actions={actions(n)}>{todo(n)}</ListRow>

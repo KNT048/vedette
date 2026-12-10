@@ -20,11 +20,12 @@ import { Dialog, DialogContent, DialogFooter } from '@/components/ui/dialog'
 import { Field, Input } from '@/components/ui/input'
 import { fmtAgo, fmtDateTime } from '@/lib/format'
 import { useAccount, useAccountMutations } from './api'
-import { FormSaveBar, PreviewCode, errMsg } from './parts'
+import { FormSaveBar, PreviewCode } from './parts'
 import { useCountdown } from './useCountdown'
 import { QrCode } from '@/components/common/QrCode'
 import { deviceLabel, MIN_PASSWORD, shellQuote } from './util'
 import type { Account, AccountSession, TotpStart } from './types'
+import { errorText } from '@/lib/errorText'
 
 function Profile({ a }: { a: Account }) {
   const { t } = useTranslation('core')
@@ -35,7 +36,7 @@ function Profile({ a }: { a: Account }) {
     e.preventDefault()
     setError(null)
     if (!name.trim()) { setError(t('account.profile.nameError')); return }
-    try { await m.rename.mutateAsync(name.trim()); toast.success(t('common:saved')) } catch (err) { setError(errMsg(err, t)) }
+    try { await m.rename.mutateAsync(name.trim()); toast.success(t('common:saved')) } catch (err) { setError(errorText(err)) }
   }
   return (
     <SettingsGroup id="profile" title={t('account.profile.title')} description={t('account.profile.desc')}>
@@ -67,8 +68,8 @@ function Password() {
       return true
     } catch (e2) {
       // A refused new password belongs under the new password, not under the current one.
-      if (e2 instanceof ApiError && (e2.code === 'weak_password' || e2.code === 'same_password')) setErr({ next: errMsg(e2, t) })
-      else setErr({ current: errMsg(e2, t) })
+      if (e2 instanceof ApiError && (e2.code === 'weak_password' || e2.code === 'same_password')) setErr({ next: errorText(e2) })
+      else setErr({ current: errorText(e2) })
       return false
     }
   }
@@ -120,7 +121,7 @@ function TwoFactor({ a }: { a: Account }) {
   async function startApp() {
     if (needPw()) return
     setStartPwErr(null)
-    try { setSetup({ kind: 'app', start: await m.start2fa.mutateAsync(startPw) }); setCode(''); setCodeErr(null) } catch (e) { setStartPwErr(errMsg(e, t)) }
+    try { setSetup({ kind: 'app', start: await m.start2fa.mutateAsync(startPw) }); setCode(''); setCodeErr(null) } catch (e) { setStartPwErr(errorText(e)) }
   }
   async function sendEmail() {
     if (!setup && needPw()) return
@@ -131,7 +132,7 @@ function TwoFactor({ a }: { a: Account }) {
     } catch (e) {
       // 429 resend_too_soon: the code already sent is still valid, so keep the form and just show the wait
       if (e instanceof ApiError && e.code === 'resend_too_soon') cooldown.start(Number(e.details.retry_after ?? 60))
-      if (setup) setCodeErr(errMsg(e, t)); else setStartPwErr(errMsg(e, t))
+      if (setup) setCodeErr(errorText(e)); else setStartPwErr(errorText(e))
     }
   }
   async function confirm(e: React.FormEvent) {
@@ -141,11 +142,11 @@ function TwoFactor({ a }: { a: Account }) {
       if (setup?.kind === 'email') await m.confirmEmail2fa.mutateAsync(code.trim()); else await m.confirm2fa.mutateAsync(code.trim())
       setSetup(null); setStartPw('')
       toast.success(t('account.twofa.enabled'))
-    } catch (err) { setCodeErr(errMsg(err, t)) }
+    } catch (err) { setCodeErr(errorText(err)) }
   }
   async function off() {
     setPwErr(null)
-    try { await m.disable2fa.mutateAsync(pw); setAskOff(false); setPw(''); toast.success(t('account.twofa.disabled')) } catch (err) { setPwErr(errMsg(err, t)) }
+    try { await m.disable2fa.mutateAsync(pw); setAskOff(false); setPw(''); toast.success(t('account.twofa.disabled')) } catch (err) { setPwErr(errorText(err)) }
   }
   const busy = m.confirm2fa.isPending || m.confirmEmail2fa.isPending
   const reason = email.reason === 'module_off' ? t('account.twofa.email.moduleOff') : t('account.twofa.email.notReady')
@@ -289,12 +290,12 @@ function Sessions({ a }: { a: Account }) {
     { id: 'started', header: t('account.sessions.started'), accessorFn: (s) => s.started_at, cell: ({ row }) => <span title={fmtDateTime(row.original.started_at)}>{fmtAgo(row.original.started_at)}</span> },
     { id: 'last', header: t('account.sessions.last'), accessorFn: (s) => s.last_seen, cell: ({ row }) => <span title={fmtDateTime(row.original.last_seen)}>{fmtAgo(row.original.last_seen)}</span> },
     { id: 'end', header: t('account.sessions.end'), enableSorting: false, accessorFn: () => '', cell: ({ row }) => (row.original.current ? <span className="text-muted">–</span> : (
-      <Button size="sm" aria-label={t('account.sessions.endOf', { device: deviceLabel(row.original.device), ip: row.original.ip })} disabled={m.revoke.isPending} busy={m.revoke.isPending && m.revoke.variables === row.original.id} busyLabel={t('account.sessions.ending')} onClick={() => void m.revoke.mutateAsync(row.original.id).then(() => toast.success(t('account.sessions.ended'))).catch((e) => toast.error(errMsg(e, t)))}>{t('account.sessions.endBtn')}</Button>
+      <Button size="sm" aria-label={t('account.sessions.endOf', { device: deviceLabel(row.original.device), ip: row.original.ip })} disabled={m.revoke.isPending} busy={m.revoke.isPending && m.revoke.variables === row.original.id} busyLabel={t('account.sessions.ending')} onClick={() => void m.revoke.mutateAsync(row.original.id).then(() => toast.success(t('account.sessions.ended'))).catch((e) => toast.error(errorText(e)))}>{t('account.sessions.endBtn')}</Button>
     )) },
   ]
   const others = a.sessions.filter((s) => !s.current).length
   return (
-    <Section id="sessions" title={t('account.sessions.title')} description={t('account.sessions.desc')} actions={others ? <Button busy={m.revokeOthers.isPending} busyLabel={t('account.sessions.ending')} onClick={() => void m.revokeOthers.mutateAsync().then(() => toast.success(t('account.sessions.endedAll'))).catch((e) => toast.error(errMsg(e, t)))}>{t('account.sessions.endOthers')}</Button> : undefined}>
+    <Section id="sessions" title={t('account.sessions.title')} description={t('account.sessions.desc')} actions={others ? <Button busy={m.revokeOthers.isPending} busyLabel={t('account.sessions.ending')} onClick={() => void m.revokeOthers.mutateAsync().then(() => toast.success(t('account.sessions.endedAll'))).catch((e) => toast.error(errorText(e)))}>{t('account.sessions.endOthers')}</Button> : undefined}>
       <DataTable urlKey="sessions" data={a.sessions} columns={columns} caption={t('account.sessions.title')} search={a.sessions.length > 8}
         mobileRow={(x) => (
           <div className="flex items-start justify-between gap-3">
@@ -302,7 +303,7 @@ function Sessions({ a }: { a: Account }) {
               <span className="flex flex-wrap items-center gap-2 font-medium" title={x.device}>{deviceLabel(x.device) || '–'}{x.current ? <Tag tone="accent">{t('account.sessions.current')}</Tag> : null}</span>
               <span className="text-meta text-muted" title={fmtDateTime(x.last_seen)}>{x.ip} · {fmtAgo(x.last_seen)}</span>
             </div>
-            {x.current ? null : <Button size="sm" aria-label={t('account.sessions.endOf', { device: deviceLabel(x.device), ip: x.ip })} disabled={m.revoke.isPending} busy={m.revoke.isPending && m.revoke.variables === x.id} busyLabel={t('account.sessions.ending')} onClick={() => void m.revoke.mutateAsync(x.id).then(() => toast.success(t('account.sessions.ended'))).catch((e) => toast.error(errMsg(e, t)))}>{t('account.sessions.endBtn')}</Button>}
+            {x.current ? null : <Button size="sm" aria-label={t('account.sessions.endOf', { device: deviceLabel(x.device), ip: x.ip })} disabled={m.revoke.isPending} busy={m.revoke.isPending && m.revoke.variables === x.id} busyLabel={t('account.sessions.ending')} onClick={() => void m.revoke.mutateAsync(x.id).then(() => toast.success(t('account.sessions.ended'))).catch((e) => toast.error(errorText(e)))}>{t('account.sessions.endBtn')}</Button>}
           </div>
         )} />
     </Section>

@@ -25,12 +25,13 @@ import { ContainerUpdates, InstallPending } from './ContainerOnly'
 import { UpdateNotices } from './UpdateSignals'
 import { useInstallKind } from '@/lib/modules'
 import { BUNDLE_IN_UI } from '@/lib/bundle'
-import { Band, errMsg, ReadOnlyNote, useGate } from './parts'
+import { Band, ReadOnlyNote, useGate } from './parts'
 import { RestartSlow } from './RestartSlow'
 import { useRestartWait } from './useRestartWait'
 import { MAX_UPLOAD, compareVersion, releaseUrl, sha256Hex, toBase64 } from './util'
 import { cn } from '@/lib/utils'
 import type { ManagedPackage, UpdateAvailable, UpdateComponent, UpdateHistory, UpdateRun, UpdatesState } from './types'
+import { errorText } from '@/lib/errorText'
 
 /**
  * The software install or rollback: its steps while it runs, its end in words, and one toast (with Reload: the page now runs the old code) when a run this page saw running ends.
@@ -148,7 +149,7 @@ const Body = memo(function Body({ s, part, setAfter }: { s: UpdatesState; part: 
         : found && r.mode === 'auto' ? t('updates.checkedNewAuto', { version: found })
         : r.available.length ? t('updates.checkedNew', { count: r.available.length })
         : t('updates.checkedNone', { version: r.components.find((c) => c.id === 'software')?.version ?? '' }))
-    } catch (e) { toast.error(errMsg(e, t)) }
+    } catch (e) { toast.error(errorText(e)) }
   }
   // A data or pack update runs from its row: a refusal toasts. The software update is confirmed in a dialog, which shows a refusal
   // and stays open; it closes once the run has started (the run then reports on the page, RunPanel).
@@ -156,7 +157,7 @@ const Body = memo(function Body({ s, part, setAfter }: { s: UpdatesState; part: 
     try {
       await m.apply.mutateAsync(id)
       toast.success(t('updates.applied', { name: comp(id) }))
-    } catch (e) { toast.error(errMsg(e, t)) }
+    } catch (e) { toast.error(errorText(e)) }
   }
   function applySoftware(a: UpdateAvailable) {
     setAfter(s.run?.id ?? null)
@@ -182,7 +183,7 @@ const Body = memo(function Body({ s, part, setAfter }: { s: UpdatesState; part: 
       const buf = await f.arrayBuffer()
       const r = await m.importBundle.mutateAsync({ name: f.name, size: f.size, sha256: await sha256Hex(buf), content: toBase64(new TextDecoder().decode(buf)) })
       toast.success(t('updates.bundle.done', { count: r.applied }))
-    } catch (e) { toast.error(errMsg(e, t)) }
+    } catch (e) { toast.error(errorText(e)) }
     if (file.current) file.current.value = ''
   }
 
@@ -299,7 +300,7 @@ const Body = memo(function Body({ s, part, setAfter }: { s: UpdatesState; part: 
       {BUNDLE_IN_UI ? (
       <Section title={t('updates.bundle.title')} description={t('updates.bundle.desc')} info={t('updates.bundle.info')}>
         <div className="flex flex-wrap items-center gap-2">
-          <DownloadButton disabled={operator.disabled} title={operator.title} path="/core/updates/bundle" filename="vedette-bundle.json" onError={(e) => toast.error(errMsg(e, t))}><Download />{t('updates.bundle.export')}</DownloadButton>
+          <DownloadButton disabled={operator.disabled} title={operator.title} path="/core/updates/bundle" filename="vedette-bundle.json" onError={(e) => toast.error(errorText(e))}><Download />{t('updates.bundle.export')}</DownloadButton>
           <input ref={file} type="file" hidden tabIndex={-1} aria-label={t('updates.bundle.file')} accept=".json,application/json" onChange={(e) => void importBundle(e.target.files?.[0])} />
           <Button disabled={admin.disabled || running} busy={m.importBundle.isPending} busyLabel={t('common:busy.importing')} title={admin.title} onClick={() => file.current?.click()}><Upload />{t('updates.bundle.import')}</Button>
         </div>
@@ -335,12 +336,12 @@ const Body = memo(function Body({ s, part, setAfter }: { s: UpdatesState; part: 
         <fieldset disabled={!admin.ok} title={admin.title} className="m-0 grid min-w-0 gap-4 border-0 p-0 sm:grid-cols-2">
           <div className="grid gap-1.5">
             <span className="text-sm font-medium">{t('updates.channel')}</span>
-            <Segmented label={t('updates.channel')} value={s.channel} onChange={(v) => admin.ok && void m.settings.mutateAsync({ channel: v }).catch((e) => toast.error(errMsg(e, t)))} options={[{ value: 'stable', label: t('updates.stable') }, { value: 'beta', label: t('updates.beta') }]} />
+            <Segmented label={t('updates.channel')} value={s.channel} onChange={(v) => admin.ok && void m.settings.mutateAsync({ channel: v }).catch((e) => toast.error(errorText(e)))} options={[{ value: 'stable', label: t('updates.stable') }, { value: 'beta', label: t('updates.beta') }]} />
             <p className="text-meta text-muted">{t(`updates.channelHint.${s.channel}`)}</p>
           </div>
           <div className="grid gap-1.5">
             <div className="flex items-center gap-1"><span className="text-sm font-medium">{t('updates.mode')}</span><InfoTip topic={t('updates.mode')}>{t('updates.modeInfo')}</InfoTip></div>
-            <Segmented label={t('updates.mode')} value={s.mode} onChange={(v) => admin.ok && void m.settings.mutateAsync({ mode: v }).catch((e) => toast.error(errMsg(e, t)))} options={[{ value: 'manual', label: t('updates.manual') }, { value: 'auto', label: t('updates.auto') }]} />
+            <Segmented label={t('updates.mode')} value={s.mode} onChange={(v) => admin.ok && void m.settings.mutateAsync({ mode: v }).catch((e) => toast.error(errorText(e)))} options={[{ value: 'manual', label: t('updates.manual') }, { value: 'auto', label: t('updates.auto') }]} />
             <p className="text-meta text-muted">{t(`updates.modeHint.${s.mode}`)}</p>
           </div>
         </fieldset>

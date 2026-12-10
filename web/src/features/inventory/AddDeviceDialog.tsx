@@ -10,9 +10,9 @@ import { ApiError } from '@/lib/api'
 import { kindLabel } from '@/lib/deviceTypes'
 import { useAddDevice, useDeviceAction, useDevices, useIgnoredDevices } from './api'
 import { nameOf } from './nameOf'
-import { errMsg } from './kinds'
 import { ProductPicker, productFields, type ChosenProduct } from './ProductPicker'
 import { IPV4_RE_UI } from './validate'
+import { errorText } from '@/lib/errorText'
 
 /** What the form adds (#849): `device`, the Manual method of Add a device (an IP or a host name, and the product it runs; #829 item 2:
  *  never a nameless, addressless row); `software` on a device (its page); `declared`, a product with no device (Settings › Declared software). */
@@ -46,7 +46,7 @@ export function AddForm({ mode, onDone, deviceId, listOpenRef }: { mode: AddMode
     if (mode === 'software' && deviceId) {
       addSoftware.mutate({ ...productFields(product), version: version.trim() || undefined }, {
         onSuccess: (r) => { toast.success(r.kev_cves > 0 ? t('add.softwareDoneKev', { name: product.display, count: r.kev_cves }) : t('add.softwareDone', { name: product.display })); onDone() },
-        onError: (er) => setError(errMsg(er)),
+        onError: (er) => setError(errorText(er)),
       })
       return
     }
@@ -63,7 +63,7 @@ export function AddForm({ mode, onDone, deviceId, listOpenRef }: { mode: AddMode
         onDone()
       },
       onError: (er) => {
-        setError(errMsg(er))
+        setError(errorText(er))
         // 409 duplicate_ip: the device is already in the list; open it from here instead of searching for it (#842).
         const at = ip.trim()
         const isDup = er instanceof ApiError && er.code === 'duplicate_ip'

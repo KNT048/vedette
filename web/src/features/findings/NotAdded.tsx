@@ -6,8 +6,8 @@ import { Chip } from '@/components/common/StatusChip'
 import { useCan } from '@/lib/session'
 import { useDevice, useDeviceAction } from '@/features/inventory/api'
 import { IgnoreDialog } from '@/features/inventory/IgnoreDevice'
-import { errMsg } from './errors'
 import type { FindingAsset } from './types'
+import { errorText } from '@/lib/errorText'
 
 /** A device nobody approved yet (and nobody ignored): its findings are listed, marked "Not added yet", with Add device and Ignore. */
 export const notAdded = (asset: FindingAsset | null | undefined): asset is FindingAsset => !!asset && !asset.approved && !asset.ignored
@@ -29,7 +29,7 @@ export function useNotAddedActions(asset: FindingAsset | null | undefined, findi
   const [ign, setIgn] = useState(false)
   // the Ignore dialog says what Ignore does to this device: its real finding count and, for a private address, the warning
   const detail = useDevice(asset?.id ?? '', ign)
-  const fail = (e: unknown) => toast.error(errMsg(e))
+  const fail = (e: unknown) => toast.error(errorText(e))
   const name = asset?.name ?? ''
   return {
     can,

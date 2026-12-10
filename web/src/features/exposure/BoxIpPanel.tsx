@@ -15,9 +15,9 @@ import { useCan } from '@/lib/session'
 import { InfoLine } from '@/components/common/InfoLine'
 import { useDetectBoxIp, useRestoreIgnored, useSaveBoxIpSettings } from './api'
 import type { BoxIpSettings, IgnoredIp } from './types'
+import { errorText } from '@/lib/errorText'
 
 const PRESETS = [5, 10, 15, 30, 60, 120, 360, 720, 1440]
-const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
 /**
  * S-EXP-1, the box's public-IP settings (the Settings tab). The box finds its own public IPs (first at start, then every interval, three probes each),
@@ -37,10 +37,10 @@ export function BoxIpPanel({ settings, ignored }: { settings: BoxIpSettings; ign
   const wait = settings.retry_in_min ?? null
   const waitText = wait === null ? undefined : t('boxIp.retry', { count: wait })
   const setAuto = (auto: boolean) =>
-    save.mutate({ auto, interval_min: settings.interval_min }, { onSuccess: () => toast.success(auto ? t('boxIp.toastOn') : t('boxIp.toastOff')), onError: (e) => toast.error(errMsg(e)) })
+    save.mutate({ auto, interval_min: settings.interval_min }, { onError: (e) => toast.error(errorText(e)) }) // the switch says it once the box shows it
   const changeInterval = (n: number) =>
-    save.mutate({ auto: settings.auto, interval_min: n }, { onSuccess: () => toast.success(t('boxIp.toastInterval', { every: every(n) })), onError: (e) => toast.error(errMsg(e)) })
-  const detectNow = () => detect.mutate(undefined, { onSuccess: (r) => toast.success(t('boxIp.toast', { message: r.message })), onError: (e) => toast.error(errMsg(e)) })
+    save.mutate({ auto: settings.auto, interval_min: n }, { onSuccess: () => toast.success(t('boxIp.toastInterval', { every: every(n) })), onError: (e) => toast.error(errorText(e)) })
+  const detectNow = () => detect.mutate(undefined, { onSuccess: (r) => toast.success(t('boxIp.toast', { message: r.message })), onError: (e) => toast.error(errorText(e)) })
 
   return (
     <>
@@ -53,7 +53,7 @@ export function BoxIpPanel({ settings, ignored }: { settings: BoxIpSettings; ign
           <div className="grid gap-2">
           <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
             <div className="flex min-h-10 items-center gap-3">
-              <Switch id="box-auto" checked={settings.auto} disabled={!can} pending={save.isPending} failed={save.isError} onCheckedChange={setAuto} title={locked} />
+              <Switch id="box-auto" checked={settings.auto} disabled={!can} pending={save.isPending} failed={save.isError} onCheckedChange={setAuto} saved={(v) => (v ? t('boxIp.toastOn') : t('boxIp.toastOff'))} title={locked} />
               <span className="flex items-center gap-1"><Label htmlFor="box-auto">{t('boxIp.switch')}</Label><InfoTip topic={t('boxIp.switch')}>{t('boxIp.switchHint')}</InfoTip></span>
             </div>
             {settings.auto ? (
@@ -95,7 +95,7 @@ function IgnoredList({ ignored }: { ignored: IgnoredIp[] }) {
   const { t } = useTranslation('exposure')
   const can = useCan('admin')
   const restore = useRestoreIgnored()
-  const go = (ip: string) => restore.mutate(ip, { onSuccess: () => toast.success(t('boxIp.ignored.toast', { value: ip })), onError: (e) => toast.error(errMsg(e)) })
+  const go = (ip: string) => restore.mutate(ip, { onSuccess: () => toast.success(t('boxIp.ignored.toast', { value: ip })), onError: (e) => toast.error(errorText(e)) })
   const btn = (r: IgnoredIp) => <Button onClick={() => go(r.value)} disabled={!can || restore.isPending} busy={restore.isPending && restore.variables === r.value} busyLabel={t('common:busy.restoring')} aria-label={t('boxIp.ignored.restoreLabel', { value: r.value })} title={can ? undefined : t('common:needRole', { role: t('common:role.admin') })}>{t('boxIp.ignored.restore')}</Button>
   const columns: ColumnDef<IgnoredIp>[] = [
     { id: 'ip', header: t('boxIp.ignored.col.ip'), accessorFn: (r) => r.value, cell: ({ row }) => <span className="font-medium">{row.original.value}</span> },

@@ -8,6 +8,7 @@ import { Switch } from '@/components/ui/switch'
 import { useModuleEnabled } from '@/lib/modules'
 import { useFeedSources, usePatchFeed } from '@/features/feeds/api'
 import { ReadinessBody, useDataReadiness } from '@/features/feeds/DataReadiness'
+import { errorText } from '@/lib/errorText'
 
 const DROP = 'spamhaus-drop'
 
@@ -42,7 +43,8 @@ export function SetupData({ onDone }: { onDone: () => void }) {
       {drop ? (
         <div className="mt-4 flex items-start gap-3 rounded-md border border-rule p-3 text-sm">
           <Switch id="setup-drop" checked={drop.enabled} pending={patch.isPending} failed={patch.isError} aria-label={t(drop.enabled ? 'row.disable' : 'row.enable', { name: drop.name })}
-            onCheckedChange={(v) => patch.mutate({ id: DROP, enabled: v }, { onSuccess: () => toast.success(v ? t('row.nowOn', { name: drop.name }) : t('row.nowOff', { name: drop.name })), onError: (e) => toast.error(e instanceof Error ? e.message : String(e)) })} />
+            saved={(v) => (v ? t('row.nowOn', { name: drop.name }) : t('row.nowOff', { name: drop.name }))}
+            onCheckedChange={(v) => patch.mutate({ id: DROP, enabled: v }, { onError: (e) => toast.error(errorText(e)) })} />
           <span className="grid gap-0.5">
             <label htmlFor="setup-drop" className="font-medium">{drop.name}</label>
             <span className="text-meta text-muted">{t(drop.enabled ? 'setupData.spamhausOn' : 'setupData.spamhausOff')}</span>

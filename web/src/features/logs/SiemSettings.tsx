@@ -20,8 +20,8 @@ import { useSaveSiem, useSiem, useTestSiem } from './api'
 import { siemSample } from './snippets'
 import { SIEM_EVENTS } from './types'
 import type { Proto, SiemConfig, SiemEvent, SiemFormat } from './types'
+import { errorText } from '@/lib/errorText'
 
-const errMsg = (e: unknown) => (e instanceof ApiError ? e.message : String(e))
 // #847: the saved signing key was not restored; the key is entered again right here, in its field.
 const focusSecretField = () => document.getElementById('siem-secret')?.focus()
 const focusSecret = (e: unknown) => { if (e instanceof ApiError && e.code === 'secret_lost') focusSecretField() }
@@ -69,9 +69,9 @@ function SiemForm({ cfg }: { cfg: SiemConfig }) {
       onSuccess: () => {
         setSecret('')
         toast.success(t('siem.saved'))
-        if (thenTest) test.mutate(undefined, { onSuccess: (r) => (r.ok ? toast.success(t('siem.testOk')) : toast.error(r.detail)), onError: (er) => { setError(errMsg(er)); focusSecret(er) } })
+        if (thenTest) test.mutate(undefined, { onSuccess: (r) => (r.ok ? toast.success(t('siem.testOk')) : toast.error(r.detail)), onError: (er) => { setError(errorText(er)); focusSecret(er) } })
       },
-      onError: (er) => { setError(errMsg(er)); focusSecret(er) },
+      onError: (er) => { setError(errorText(er)); focusSecret(er) },
     })
   }
   const toggleEvent = (ev: SiemEvent, on: boolean) => setEvents((l) => (on ? [...l, ev] : l.filter((x) => x !== ev)))

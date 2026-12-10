@@ -19,12 +19,12 @@ import { rangeProblem } from '@/features/inventory/validate'
 import { useAddExclusion, useSaveSafety, useScopeCost } from './api'
 import { ExclusionList, RangeList, useSettled } from './ScopeLists'
 import type { Safety, SafetyInput, ScopeCost } from './types'
+import { errorText } from '@/lib/errorText'
 
 const DAYS = [1, 2, 3, 4, 5, 6, 7]
 const PPS = [10, 50, 100, 300, 1000]
 const RPS = [1, 2, 5, 10, 20]
 const lines = (v: string) => v.split('\n').map((l) => l.trim()).filter(Boolean)
-const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e))
 const withValue = (list: number[], v: number) => (list.includes(v) ? list : [...list, v].sort((a, b) => a - b))
 type Kind = SafetyInput['fragile']['kinds'][number]
 
@@ -114,7 +114,7 @@ function Form({ s, start, merged, devices, onSaved, onChanged, onAdded, onDiscar
         onChanged((err.details.safety as Safety | undefined) ?? null, { ranges, confirmed, days, from, to, pps, rps, excl, kinds, regular })
         return
       }
-      setError(errMsg(err))
+      setError(errorText(err))
     } })
   }
   // what the form holds differs from the block it was built on: the save bar sticks to the view until it is saved or discarded

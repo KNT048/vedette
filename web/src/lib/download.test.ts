@@ -30,6 +30,6 @@ describe('download file name (S-CORE-1, issue #232)', () => {
     server.use(http.get('*/api/v1/core/data/backup', () => HttpResponse.json({ error: { code: 'not_appliance', message: 'This install has no operating system helper (container-only install).' } }, { status: 409 })))
     await expect(download('/core/data/backup', 'x.tar.gz')).rejects.toMatchObject({ status: 409, code: 'not_appliance', message: 'This install has no operating system helper (container-only install).' })
     server.use(http.get('*/api/v1/core/data/backup', () => new HttpResponse('boom', { status: 500 })))
-    await expect(download('/core/data/backup', 'x.tar.gz')).rejects.toMatchObject({ status: 500, message: 'HTTP 500' })
+    await expect(download('/core/data/backup', 'x.tar.gz')).rejects.toMatchObject({ status: 500, message: 'The box hit an error (HTTP 500). Try again in a few minutes.' })
   })
 })

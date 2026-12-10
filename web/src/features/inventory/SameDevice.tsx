@@ -9,9 +9,9 @@ import { Button } from '@/components/ui/button'
 import { fmtRelative } from '@/lib/format'
 import { useCan } from '@/lib/session'
 import { useSameDevice } from './api'
-import { errMsg } from './kinds'
 import { MergeFlow } from './MergeDialog'
 import type { PossibleSame } from './types'
+import { errorText } from '@/lib/errorText'
 
 /** The id the device page section has, so the To review hint and a link can open it (useDeepLinkTarget focuses it). */
 export const SAME_SECTION = 'possible-same'
@@ -105,7 +105,7 @@ function KeepDialog({ me, other, onClose }: { me: Me; other: PossibleSame; onClo
     void keepSeparate.mutateAsync({ id: me.id, other: other.id }).then(() => {
       toast.success(t('same.keptSeparate', { name: other.name }))
       onClose()
-    }, (e: unknown) => setError(errMsg(e)))
+    }, (e: unknown) => setError(errorText(e)))
   }
   return (
     <Dialog open onOpenChange={(o) => { if (!o && !keepSeparate.isPending) onClose() }}>

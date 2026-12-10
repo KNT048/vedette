@@ -5,6 +5,7 @@ import { BusyNote } from '@/components/common/BusyNote'
 import { ApiError } from '@/lib/api'
 import { useFindTelegramChats } from './api'
 import type { TelegramChat } from './types'
+import { errorText } from '@/lib/errorText'
 
 /**
  * "Find my chat" under the Telegram Chat ID: after the token is typed and a message was sent to the bot, the box asks Telegram
@@ -24,7 +25,7 @@ export function TelegramFind({ token, hasSaved, chatId, onPick, onTokenError }: 
     find.mutate(token.trim(), {
       onSuccess: (r) => { setChats(r.items); setFresh(r.fresh) },
       onError: (e) => {
-        const msg = e instanceof ApiError ? e.message : String(e)
+        const msg = errorText(e)
         if (e instanceof ApiError && e.code === 'bad_token') onTokenError(msg) // under the token field, as Save does
         else setError(msg)
       },

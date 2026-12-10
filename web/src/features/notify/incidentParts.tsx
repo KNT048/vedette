@@ -11,16 +11,15 @@ import { ExpandToggle } from '@/components/common/ListParts'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter } from '@/components/ui/dialog'
 import { Field, Textarea } from '@/components/ui/input'
-import { ApiError } from '@/lib/api'
 import { fmtAgo, fmtDateTime } from '@/lib/format'
 import { useCan } from '@/lib/session'
 import { useBulkIncidents, useSetStatus } from './api'
 import { MessagePreview, NotSentFix, kindKey, waitingReason } from './shared'
 import { knownKind, type Incident, type IncidentDetail, type IncidentStatus, type NotSent, type SendRecord } from './types'
+import { errorText } from '@/lib/errorText'
 
 const SEVERITIES = ['info', 'low', 'medium', 'high', 'critical'] as const
 export const severityRank = (s: string) => SEVERITIES.indexOf(s as (typeof SEVERITIES)[number])
-const errMsg = (e: unknown) => (e instanceof ApiError ? e.message : String(e))
 
 /** Repeats of one kind on the same devices: one row of the list. A case of one is the incident itself. */
 export type Case = {
@@ -126,7 +125,7 @@ export function BulkDialog({ ids, status, onOpenChange, opener, onDone }: { ids:
         onOpenChange(false)
         onDone()
       },
-      onError: (e) => setError(errMsg(e)),
+      onError: (e) => setError(errorText(e)),
     })
   }
   return (
@@ -154,7 +153,7 @@ export function HandleActions({ a, respond }: { a: Incident; respond: boolean })
   const opener = useRef<HTMLButtonElement | null>(null)
   const need = can ? undefined : t('common:needRole', { role: t('common:role.operator') })
   const ask = (s: 'acknowledged' | 'resolved') => (e: MouseEvent<HTMLButtonElement>) => { opener.current = e.currentTarget; setAsking(s) }
-  const reopen = () => set.mutate({ id: a.id, status: 'new', note: '' }, { onSuccess: () => toast.success(t('detail.updated')), onError: (e) => toast.error(errMsg(e)) })
+  const reopen = () => set.mutate({ id: a.id, status: 'new', note: '' }, { onSuccess: () => toast.success(t('detail.updated')), onError: (e) => toast.error(errorText(e)) })
   const reopenButton = <Button disabled={!can || set.isPending} busy={set.isPending && set.variables?.status === 'new'} busyLabel={t('detail.reopening')} title={need} onClick={reopen}><RotateCcw />{t('detail.reopen')}</Button>
   return (
     <>

@@ -14,12 +14,11 @@ import { Chip } from '@/components/common/StatusChip'
 import { Button } from '@/components/ui/button'
 import { Field, Input, Select } from '@/components/ui/input'
 import { Combobox } from '@/components/ui/combobox'
-import { ApiError } from '@/lib/api'
 import { fmtDateTime } from '@/lib/format'
 import { cancelZaloLogin, useLinkApprovers, useResolveZalo, useSendLink, useStartZaloLogin, useZaloContacts, useZaloLogin, type LinkKind } from './api'
 import type { Approver, Channel, ZaloContact, ZaloLogin } from './types'
+import { errorText } from '@/lib/errorText'
 
-const errMsg = (e: unknown) => (e instanceof ApiError ? e.message : String(e))
 const NEW_QR: ZaloLogin['state'][] = ['expired', 'declined', 'failed']
 
 /** One neutral line, not an alarm (Z4): the channel is unofficial and the account can be locked. */
@@ -49,7 +48,7 @@ export function ZaloSignIn({ channel, onSigned }: { channel: Channel; onSigned: 
   useEffect(() => () => { if (started) void cancelZaloLogin().catch(() => undefined) }, [started])
   async function begin() {
     setErr(null)
-    try { await start.mutateAsync(); setStarted(true) } catch (e) { setErr(errMsg(e)) }
+    try { await start.mutateAsync(); setStarted(true) } catch (e) { setErr(errorText(e)) }
   }
   const saved = channel.fields.account
   return (
@@ -88,7 +87,7 @@ function Finder({ id, label, hint, onFound, groups }: { id: string; label: strin
       const f = await resolve.mutateAsync(q.trim())
       if (f.group && !groups) { setErr(t('zp.notAGroup')); return }
       onFound(f, f.member); setQ('')
-    } catch (e) { setErr(errMsg(e)) }
+    } catch (e) { setErr(errorText(e)) }
   }
   return (
     <div className="flex flex-wrap items-end gap-2">
@@ -119,7 +118,7 @@ export function ZaloRecipient({ value, onChange, canLook, error }: { value: Zalo
       <p id={`${id}-now`} className="text-meta">{value.user_id ? t(value.group ? 'zp.toGroup' : 'zp.toPerson', { name: value.name || value.user_id, id: value.user_id }) : t('zp.noRecipient')}</p>
       {error ? <p role="alert" className="text-meta text-danger">{error}</p> : null}
       {canLook ? (
-        <Field label={t('zp.pick')} hint={contacts.isError ? errMsg(contacts.error) : t('zp.pickHint')} htmlFor={`${id}-pick`}>
+        <Field label={t('zp.pick')} hint={contacts.isError ? errorText(contacts.error) : t('zp.pickHint')} htmlFor={`${id}-pick`}>
           <Select id={`${id}-pick`} value={all.some((c) => c.id === value.user_id) ? value.user_id : ''} disabled={!contacts.data} aria-describedby={`${id}-pick-hint`}
             onChange={(e) => { const c = all.find((x) => x.id === e.target.value); if (c) pick(c) }}>
             <option value="">{contacts.isLoading ? t('zp.loading') : t('zp.choose')}</option>
@@ -170,7 +169,7 @@ export function ApproverLinkState({ kind, approver, saved }: { kind: LinkKind; a
   const who = s.name || s.address
   const again = () => send.mutate(approver.user_id, {
     onSuccess: (v) => { if (v.link) void navigate(v.link); else toast.success(t('zp.link.sentToast', { name: who })) },
-    onError: (e) => toast.error(errMsg(e)),
+    onError: (e) => toast.error(errorText(e)),
   })
   if (s.state !== 'linked' && s.self && s.box_account) { // the box's own account, proved by the QR sign-in: confirm it here
     return (

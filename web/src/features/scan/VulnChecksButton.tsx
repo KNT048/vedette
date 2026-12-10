@@ -9,11 +9,11 @@ import { Button } from '@/components/ui/button'
 import { useModuleEnabled } from '@/lib/modules'
 import { useCan } from '@/lib/session'
 import { isLive, useRuns, useScanConfig, useStartRun, useTargets } from './api'
-import { errMsg } from './errors'
 import { vulnCount, vulnLabel, vulnNothing } from './vulnCount'
 import { runHref } from '@/features/scanning/places'
 import { useForecast } from '@/features/scanning/api'
 import { ForecastLine, isRefused } from '@/features/scanning/ForecastLine'
+import { errorText } from '@/lib/errorText'
 
 /** The most devices of one run (contract.ts POST /scans/runs, scan errTooMany). */
 const MAX = 200
@@ -63,7 +63,7 @@ export function VulnChecksButton({ targets, size = 'sm', here = false, showProgr
     <div className="grid min-w-0 gap-2">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <Button size={size} disabled={!!blocked || reading || refused} busy={start.isPending || !!ours} busyLabel={t('checks.running')} aria-describedby={[describedBy, refused ? forecastId : null].filter(Boolean).join(' ') || undefined}
-          onClick={() => start.mutate(ids, { onSuccess: (r) => { setMine(r.id); toast.success(t('start.started')) }, onError: (e) => toast.error(errMsg(e)) })}>
+          onClick={() => start.mutate(ids, { onSuccess: (r) => { setMine(r.id); toast.success(t('start.started')) }, onError: (e) => toast.error(errorText(e)) })}>
           <ShieldCheck />{vulnLabel(t, c, here)}
         </Button>
         {blocked && !ours ? <span className="text-meta text-muted">{blocked}{live && !ours ? <> <Link to={runHref(live.id)} className="link">{t('checks.openRun')}</Link></> : null}</span>

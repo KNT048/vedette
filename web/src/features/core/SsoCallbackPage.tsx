@@ -2,11 +2,12 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { useQueryClient } from '@tanstack/react-query'
-import { api, ApiError } from '@/lib/api'
+import { api } from '@/lib/api'
 import { Loading } from '@/components/common/States'
 import { Card } from '@/components/common/Card'
 import { StandalonePage } from '@/components/common/StandalonePage'
 import { takeSsoFlow } from './ssoFlow'
+import { errorText } from '@/lib/errorText'
 
 /**
  * S-CORE-3: the identity provider sends the browser here with ?code&state (or ?error). The page posts them with the
@@ -38,7 +39,7 @@ export default function SsoCallbackPage() {
         await qc.invalidateQueries()
         navigate(flow?.next ?? '/', { replace: true })
       })
-      .catch((err: unknown) => setError(err instanceof ApiError ? err.message : t('common:error.unknown')))
+      .catch((err: unknown) => setError(errorText(err)))
   }, [params, navigate, qc, t])
 
   return (

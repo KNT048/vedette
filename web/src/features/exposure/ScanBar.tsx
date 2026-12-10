@@ -15,8 +15,8 @@ import { isLive, useScanNode } from './api'
 import { deepSummary, runHref } from './node'
 import { RunState } from './NodeParts'
 import type { TargetNode } from './types'
+import { errorText } from '@/lib/errorText'
 
-const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e))
 const link = 'link'
 
 /**
@@ -51,7 +51,7 @@ export function useScanFlow(node: TargetNode) {
       onError: (e) => {
         if ((e as { code?: string }).code === 'twofa_required') setConfirming(false) // the line under the header says it, with the way out
         // dialog-toast: Scan now pressed without a confirmation dialog
-        else if (!fromDialog) toast.error(errMsg(e))
+        else if (!fromDialog) toast.error(errorText(e))
       },
     })
   }

@@ -23,9 +23,9 @@ import { TurnOnModule } from './Inline'
 import { SnmpBlockedLine, SnmpDialogs, useSnmpSource } from './SnmpCard'
 import { useBoxCheck, useDeviceAction, useDeviceSourceRows, useDeviceSources } from './api'
 import { firstCheck } from './firstCheck'
-import { errMsg } from './kinds'
 import { nameOf } from './nameOf'
 import type { DeviceDetail, DeviceSourceRow } from './types'
+import { errorText } from '@/lib/errorText'
 
 const DOT: Record<DeviceSourceRow['dot'], string> = { green: 'bg-ok', amber: 'bg-warn', red: 'bg-danger', grey: 'bg-off' }
 const MODULE = { scan: 'sensor-active', snmp: 'sensor-active', agent: 'agent-intake' } as const
@@ -79,11 +79,10 @@ function SourceSwitch({ d, row }: { d: DeviceDetail; row: DeviceSourceRow }) {
   const set = useDeviceSources(d.asset.id)
   const which = row.source
   const name = nameOf(d.asset, kindLabel(d.asset.kind))
-  const toggle = (v: boolean) => set.mutate({ [which]: v ? 'on' : 'off' }, {
-    onSuccess: () => toast.success(t(`sources.saved.${which}.${v ? 'on' : 'off'}`, { name })), onError: (e) => toast.error(errMsg(e)),
-  })
+  // the switch says it once the box shows it
+  const toggle = (v: boolean) => set.mutate({ [which]: v ? 'on' : 'off' }, { onError: (e) => toast.error(errorText(e)) })
   return (
-    <Switch id={`device-source-${which}`} aria-label={t(`sources.toggle.${which}`)} checked={row.switch === 'on'} disabled={!admin} pending={set.isPending} failed={set.isError}
+    <Switch id={`device-source-${which}`} aria-label={t(`sources.toggle.${which}`)} checked={row.switch === 'on'} disabled={!admin} pending={set.isPending} failed={set.isError} saved={(v) => t(`sources.saved.${which}.${v ? 'on' : 'off'}`, { name })}
       title={admin ? t(`sources.meaning.${which}.${row.switch === 'on' ? 'on' : 'off'}`) : t('common:needRole', { role: t('common:role.admin') })} onCheckedChange={toggle} />
   )
 }
@@ -138,11 +137,11 @@ export function DeviceSources({ d }: { d: DeviceDetail }) {
   const agentRow = q.data?.rows.find((r) => r.source === 'agent')
   const act = (row: DeviceSourceRow) => {
     switch (row.action) {
-      case 'approve': approve.mutate(undefined, { onSuccess: () => toast.success(t('pending.approved', { name })), onError: (e) => toast.error(errMsg(e)) }); break
+      case 'approve': approve.mutate(undefined, { onSuccess: () => toast.success(t('pending.approved', { name })), onError: (e) => toast.error(errorText(e)) }); break
       case 'set_up': snmp.setEditing(true); break
       case 'check_now': snmp.check(); break
       case 'create_token': case 'show_setup': case 'check': setOpen(row.action); break
-      case 'box_check': boxCheck.mutate(undefined, { onSuccess: () => toast.success(t('sources.boxChecked')), onError: (e) => toast.error(errMsg(e)) }); break
+      case 'box_check': boxCheck.mutate(undefined, { onSuccess: () => toast.success(t('sources.boxChecked')), onError: (e) => toast.error(errorText(e)) }); break
       default: break
     }
   }

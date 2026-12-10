@@ -47,7 +47,7 @@ import { DeleteDialog } from './DeleteDialog'
 import { VersionDialog } from './VersionDialog'
 import { EnteredNote } from './EnteredNote'
 import { NotInstalledDialog } from './NotInstalledDialog'
-import { errMsg, shownKind } from './kinds'
+import { shownKind } from './kinds'
 import { badUserName, declaredSoftwareOnly, hasSourcesCard, nameOf, neverSeen } from './nameOf'
 import { DeviceSources } from './DeviceSources'
 import { DeviceIncidents } from './DeviceIncidents'
@@ -59,6 +59,7 @@ import { IgnoreDialog, IgnoredNotice } from './IgnoreDevice'
 import type { AlsoSeen, DeviceDetail, DevicesResponse, Observation, RegularScan, SoftwareLine } from './types'
 import { InfoLine } from '@/components/common/InfoLine'
 import { badgeOfRisk, DeviceBadge, RiskMarker, riskDescription, riskWord } from './RiskMarker'
+import { errorText } from '@/lib/errorText'
 
 const ONE = { offset: 0, limit: 1 }
 /** The address key of the Findings tab's search text (as before). */
@@ -85,7 +86,7 @@ function KindField({ d }: { d: DeviceDetail }) {
   const act = useDeviceAction(d.asset.id)
   const needRole = can ? undefined : t('common:needRole', { role: t('common:role.operator') })
   const a = d.asset
-  const fail = (e: unknown) => toast.error(errMsg(e))
+  const fail = (e: unknown) => toast.error(errorText(e))
   const guess = a.kind === 'unknown' ? a.guess : null
   const setKind = (kind: AssetKind) => act.patch.mutate({ kind }, { onSuccess: () => toast.success(t('detail.kindSaved', { kind: kindLabel(kind) })), onError: fail })
   return (
@@ -165,7 +166,7 @@ function ScanSettings({ d }: { d: DeviceDetail }) {
   const act = useDeviceAction(d.asset.id)
   const needRole = can ? undefined : t('common:needRole', { role: t('common:role.operator') })
   const a = d.asset
-  const fail = (e: unknown) => toast.error(errMsg(e))
+  const fail = (e: unknown) => toast.error(errorText(e))
   const scanning = useScanning().data
   return (
     <Section id="scan-settings" title={t('detail.scanTitle')}>
@@ -174,7 +175,8 @@ function ScanSettings({ d }: { d: DeviceDetail }) {
           <dt className="flex items-center gap-1 text-meta text-muted"><Label htmlFor="device-fragile" className="text-meta font-normal text-muted">{t('detail.fragile')}</Label>{scanRefusal(a, scanning) === 'manual' ? null : <InfoTip topic={t('detail.fragile')}>{t('detail.fragileInfo')}</InfoTip>}</dt>
           <dd className="flex flex-wrap items-center gap-3">
             <Switch id="device-fragile" checked={a.fragile} disabled={!can} pending={act.patch.isPending} failed={act.patch.isError} title={needRole}
-              onCheckedChange={(v) => act.patch.mutate({ fragile: v }, { onSuccess: () => toast.success(v ? t('detail.fragileOn') : t('detail.fragileOff')), onError: fail })} />
+              saved={(v) => (v ? t('detail.fragileOn') : t('detail.fragileOff'))}
+              onCheckedChange={(v) => act.patch.mutate({ fragile: v }, { onError: fail })} />
             <span className="max-w-xl text-meta text-muted">{scanHint(a, scanning, t)}</span>
           </dd>
           {a.fragile ? (
@@ -260,7 +262,7 @@ function RenameForm({ d, onClose }: { d: DeviceDetail; onClose: () => void }) {
     if (next === saved) { onClose(); return }
     act.patch.mutate({ name: next }, {
       onSuccess: () => { toast.success(next ? t('detail.renamed', { name: next }) : t('detail.renameReset', { name: fallback })); onClose() },
-      onError: (err) => { setRefused(errMsg(err)); requestAnimationFrame(() => document.getElementById('device-name')?.focus()) }, // the field keeps the focus and says why
+      onError: (err) => { setRefused(errorText(err)); requestAnimationFrame(() => document.getElementById('device-name')?.focus()) }, // the field keeps the focus and says why
     })
   }
   return (
@@ -441,14 +443,14 @@ const SoftwareList = memo(function SoftwareList({ d, info, listActions }: { d: D
     onSuccess: () => toast.success(t('software.edited', { name: sw.display, version: v })),
     onError: (e) => {
       if (e instanceof ApiError && e.code === 'contradicts_device') toast.warning(e.message, { action: { label: t('software.saveAnyway'), onClick: () => takeVersion(sw, v, true) } })
-      else toast.error(errMsg(e))
+      else toast.error(errorText(e))
     },
   })
   // The row's actions in one "More" menu. Every line can be corrected (INV-41): the version a person gives stands until a source
   // reports a newer one. A person's correction can be changed or undone; software a person declared is changed or removed; a reported
   // line can also be marked not installed, and an agent's line can ask the agent to report now. "Not installed" keeps its Clear button.
   // `can_correct` false (the box refuses a correction of that line) hides "Correct version…"; absent, it is offered.
-  const remove = (sw: SoftwareLine, done: string) => act.removeSoftware.mutate(sw.id, { onSuccess: () => toast.success(t(done, { name: sw.display })), onError: (e) => toast.error(errMsg(e)) })
+  const remove = (sw: SoftwareLine, done: string) => act.removeSoftware.mutate(sw.id, { onSuccess: () => toast.success(t(done, { name: sw.display })), onError: (e) => toast.error(errorText(e)) })
   const actions = (sw: SoftwareLine) => {
     if (sw.not_installed) {
       return (
@@ -484,7 +486,7 @@ const SoftwareList = memo(function SoftwareList({ d, info, listActions }: { d: D
             <>
               {sw.can_correct !== false ? <DropdownMenuItem onSelect={() => setEditing(sw)}><Pencil />{t('software.correctAction')}</DropdownMenuItem> : null}
               {/* busy-guard: the agent line's More button shows the wait (busy) while the agent is asked */}
-              {sw.source === 'agent' && canAsk ? <DropdownMenuItem onSelect={() => ask.mutate(undefined, { onSuccess: () => toast.success(t('software.askedAgent')), onError: (e) => toast.error(errMsg(e)) })}><RefreshCw />{t('software.askAgent')}</DropdownMenuItem> : null}
+              {sw.source === 'agent' && canAsk ? <DropdownMenuItem onSelect={() => ask.mutate(undefined, { onSuccess: () => toast.success(t('software.askedAgent')), onError: (e) => toast.error(errorText(e)) })}><RefreshCw />{t('software.askAgent')}</DropdownMenuItem> : null}
               {notInstalled ? <DropdownMenuItem onSelect={() => setGone(sw)}><EyeOff />{t('software.notInstalledAction')}</DropdownMenuItem> : null}
             </>
           )}
@@ -539,7 +541,7 @@ function Notes({ d }: { d: DeviceDetail }) {
         <Textarea id="device-notes" aria-label={t('notes.label')} value={text} maxLength={2000} rows={3} disabled={!can} title={can ? undefined : t('common:needRole', { role: t('common:role.operator') })} placeholder={t('notes.placeholder')} onChange={(e) => setText(e.target.value)} />
         {text !== saved ? (
           <div className="flex gap-2">
-            <Button size="sm" variant="primary" disabled={!can || act.patch.isPending} busy={act.patch.isPending && act.patch.variables?.notes !== undefined} busyLabel={t('common:busy.saving')} onClick={() => act.patch.mutate({ notes: text }, { onSuccess: () => toast.success(t('notes.saved')), onError: (e) => toast.error(errMsg(e)) })}>{t('notes.save')}</Button>
+            <Button size="sm" variant="primary" disabled={!can || act.patch.isPending} busy={act.patch.isPending && act.patch.variables?.notes !== undefined} busyLabel={t('common:busy.saving')} onClick={() => act.patch.mutate({ notes: text }, { onSuccess: () => toast.success(t('notes.saved')), onError: (e) => toast.error(errorText(e)) })}>{t('notes.save')}</Button>
             <Button size="sm" variant="ghost" disabled={act.patch.isPending} onClick={() => setText(saved)}>{t('common:cancel')}</Button>
           </div>
         ) : null}
@@ -556,7 +558,7 @@ function Approval({ d }: { d: DeviceDetail }) {
   const [del, setDel] = useState(false)
   const [ign, setIgn] = useState(false)
   const name = nameOf(d.asset, kindLabel(d.asset.kind))
-  const fail = (e: unknown) => toast.error(errMsg(e))
+  const fail = (e: unknown) => toast.error(errorText(e))
   return (
     <Notice tone="warn" title={d.suspicious ? t('approval.suspicious') : d.asset.state === 'seen' ? t('approval.quiet') : t('approval.pending')} info={t('approval.bodyInfo')} actions={<>
         <Button variant="primary" disabled={!can} busy={act.approve.isPending} busyLabel={t('inventory:pending.adding')} onClick={() => act.approve.mutate(undefined, { onSuccess: () => toast.success(t('pending.approved', { name }), { description: t('pending.findLater') }), onError: fail })}>{t('pending.approve')}</Button>

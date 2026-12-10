@@ -14,9 +14,9 @@ import { useCan } from '@/lib/session'
 import { useDeviceAction } from '@/features/inventory/api'
 import { useDeviceCards } from './api'
 import { PAGE_DEFAULT, PAGE_MAX } from './contract'
-import { errMsg } from './errors'
 import { useDeviceRow } from './parts'
 import type { DeviceCard } from './types'
+import { errorText } from '@/lib/errorText'
 
 function IgnoredDevice({ card }: { card: DeviceCard }) {
   const { t } = useTranslation('findings')
@@ -29,7 +29,7 @@ function IgnoredDevice({ card }: { card: DeviceCard }) {
     <ListRow label={name} {...deviceRow(card.device, { badge: false })} meta={[t('byDevice.counts', { count: card.findings, cves: card.cves })]}
       actions={<Button size="sm" disabled={!can} title={can ? undefined : t('common:needRole', { role: t('common:role.operator') })} busy={act.ignore.isPending} busyLabel={t('common:busy.saving')}
           aria-label={t('ignoredTab.restoreOf', { name })}
-          onClick={() => act.ignore.mutate(false, { onSuccess: () => toast.success(t('ignoredTab.restored', { name })), onError: (e) => toast.error(errMsg(e)) })}>{t('ignoredTab.restore')}</Button>}>
+          onClick={() => act.ignore.mutate(false, { onSuccess: () => toast.success(t('ignoredTab.restored', { name })), onError: (e) => toast.error(errorText(e)) })}>{t('ignoredTab.restore')}</Button>}>
       <CveList label={t('ignoredTab.cvesOf', { name })} items={findings.map((f) => ({ cve: f.cve, id: f.id, severity: f.severity, status: f.status, to: `/findings/${encodeURIComponent(f.id)}` }))} />
     </ListRow>
   )

@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { useCan } from '@/lib/session'
 import { usePossibleCheck, usePossibleCounts, useStartPossibleCheck } from './api'
-import { errMsg } from './errors'
+import { errorText } from '@/lib/errorText'
 
 /** `count`: the device's CVEs a check can still look at, when the caller knows it; otherwise it is read for the device. Nothing when
  *  the device has none. `label`: the shorter "Check now" of a row. */
@@ -24,7 +24,7 @@ export function CheckWithAiButton({ device, count, size = 'sm', label }: { devic
     : running ? t('nr.check.busy') : t('nr.check.how', { count: n })
   return (
     <Button ai size={size} disabled={!can || !state?.ready || running} title={title} busy={start.isPending} busyLabel={t('common:busy.starting')}
-      onClick={(e) => { e.stopPropagation(); start.mutate({ device }, { onSuccess: () => toast.info(t('possible.check.started')), onError: (err) => toast.error(errMsg(err)) }) }}>
+      onClick={(e) => { e.stopPropagation(); start.mutate({ device }, { onSuccess: () => toast.info(t('possible.check.started')), onError: (err) => toast.error(errorText(err)) }) }}>
       {label ?? t('nr.check.button')}
     </Button>
   )

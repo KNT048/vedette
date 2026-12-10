@@ -9,8 +9,9 @@ import { ErrorState, Loading } from '@/components/common/States'
 import { BusyNote } from '@/components/common/BusyNote'
 import { Button } from '@/components/ui/button'
 import { fmtDateTimeZone } from '@/lib/format'
-import { errText, useApprovalView, useDecideByLink } from './api'
+import { useApprovalView, useDecideByLink } from './api'
 import { ChangeView, RiskChip } from './parts'
+import { errorText } from '@/lib/errorText'
 
 /** Public page behind an emailed approval link. Opening it changes nothing: only the buttons below POST a decision. */
 export default function ApprovePage() {
@@ -20,7 +21,7 @@ export default function ApprovePage() {
   const decide = useDecideByLink()
   const [done, setDone] = useState<'approve' | 'reject' | 'waiting' | null>(null)
   const [error, setError] = useState<string | undefined>()
-  const go = (decision: 'approve' | 'reject') => decide.mutate({ token, decision }, { onSuccess: (r) => { setDone(decision === 'approve' && r.status === 'pending' ? 'waiting' : decision); setError(undefined) }, onError: (e) => setError(errText(e)) })
+  const go = (decision: 'approve' | 'reject') => decide.mutate({ token, decision }, { onSuccess: (r) => { setDone(decision === 'approve' && r.status === 'pending' ? 'waiting' : decision); setError(undefined) }, onError: (e) => setError(errorText(e)) })
   return (
     // UI.md §3: a page outside the shell (an emailed link), as sign-in is
     <StandalonePage size="lg" title={t('approve.title')}>

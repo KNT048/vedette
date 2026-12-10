@@ -12,7 +12,8 @@
 # guard packages whose tests read other packages' source (CHANGED_BASE, scripts/ci Affected, guardPackages), web-verify the vitest tests of the changed files (make verify-web-pr, no build). A
 # green PR enters GitHub's merge queue (auto-merge): the queue runs the full suite, Go and web, on the tree the PR makes with
 # main and the PRs queued before it, and merges only when that run is green, so no branch has to be brought up to date by
-# hand. The push to main runs the full suite again and saves main's Go caches.
+# hand. The queue pushes to main the very commit it tested: the push runs go-static, go-lint and go-test again to save main's Go
+# caches, and skips web-verify and go-release (they keep no cache) when the queue's run of that commit passed them.
 # go-test runs -race in the daily run only: pull requests and pushes to main run without it,
 # and skip the slow and quarantined tests of scripts/ci/skip-tests.txt, which only the daily run runs.
 # The daily schedule runs everything twice, uncached and shuffled (-count=2 -shuffle=on), and its failed tests, and every package
@@ -52,11 +53,15 @@ jobs:
   changes:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read # a push to main reads the merge queue run of its commit (scripts/ci queue.go)
     outputs:
       go: ${{ steps.c.outputs.go }}
       tests: ${{ steps.c.outputs.tests }}
       web: ${{ steps.c.outputs.web }}
       webtests: ${{ steps.c.outputs.webtests }}
+      release: ${{ steps.c.outputs.release }}
       vuln: ${{ steps.c.outputs.vuln }}
       audit: ${{ steps.c.outputs.audit }}
     steps:
@@ -69,6 +74,8 @@ jobs:
           go-version-file: go.mod
           cache: false # scripts/ci uses the standard library only
       - id: c
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: make ci-changes
 
   go-static:
@@ -225,7 +232,7 @@ jobs:
 
   go-release:
     needs: changes
-    if: needs.changes.outputs.go == 'true'
+    if: needs.changes.outputs.release == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -253,7 +260,7 @@ jobs:
           LINT_WANTED: ${{ needs.changes.outputs.go == 'true' }}
           LINT: ${{ needs.go-lint.result }}
           TESTS_WANTED: ${{ needs.changes.outputs.tests == 'true' }}
-          RELEASE_WANTED: ${{ needs.changes.outputs.go == 'true' }}
+          RELEASE_WANTED: ${{ needs.changes.outputs.release == 'true' }}
           TESTS: ${{ needs.go-test.result }}
           RELEASE: ${{ needs.go-release.result }}
         run: |
@@ -282,7 +289,8 @@ jobs:
         with:
           package_json_file: web/package.json
       # A pull request runs typecheck, lint, the tests of its changed files and contract drift, no build; every test when a
-      # file outside web/ that the web tests read changed (webtests=all). main and the daily run run verify-web in full.
+      # file outside web/ that the web tests read changed (webtests=all). The merge queue and the daily run run verify-web in full; a
+      # push to main skips it when the queue's run of the same commit passed it (web=false).
       - name: Typecheck, lint, unit tests of the change, contract drift (pull request)
         if: needs.changes.outputs.web == 'true' && github.event_name == 'pull_request'
         env:

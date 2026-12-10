@@ -90,7 +90,8 @@ export interface QuestionRecord {
   asked_at: string
   url: string | null
   command: string | null
-  choices: { label: string; os?: string; ask?: ('os' | 'pkg_version')[] }[]
+  /** platform questions: the answers with what each decides, as the box computed them (contract.ts UncheckedAnswer). */
+  choices: { label: string; platform?: { is?: string; not?: string[] }; ask?: 'pkg_version'[]; outcome?: 'affected' | 'not_affected' | 'package' | 'version' | 'unknown'; says?: string; chosen?: boolean; evidence?: string }[]
   /** older_line: the CVEs, the device's line and the newest fix of each newer line; no_range_data: whether the CVE lists versions. */
   cve_list?: string[]
   fixes?: string[]
@@ -241,6 +242,9 @@ export function seedFindingRecords(): FindingRecord[] {
   ]
 }
 
+/** "Another system" on an OpenSSH line, as the box words it for CVE-2026-123158 (Alpine only). */
+const ANOTHER_SSH = 'Not affected: CVE-2026-123158 affects only Alpine Linux, and the question closes. Vedette asks again if what it reads of OpenSSH changes (another port, another source).'
+
 export function seedQuestions(): QuestionRecord[] {
   const line = (n: number, cve: string): QuestionRecord => ({ id: `fq-nas01-line-${n}`, kind: 'older_line', asset_id: 'a-nas01', software: { id: 's-nas01', name: 'Synology NAS (DSM)', version: '7.2' },
     cve, cves: 1, asked_at: D(1), url: null, command: null, choices: [], fixes: ['7.3.2-86009 Update 5', '7.4.1-90080 Update 1'], line: '7.2' })
@@ -249,7 +253,17 @@ export function seedQuestions(): QuestionRecord[] {
       asked_at: D(5), url: null, command: 'SELECT @@VERSION', choices: [], cve_list: ['CVE-2026-131810', 'CVE-2026-131811', 'CVE-2026-131812', 'CVE-2026-131813'] },
     { id: 'fq-bn340-platform', kind: 'platform', asset_id: 'a-bn340', software: { id: 's-bn340-ssh', name: 'OpenSSH', version: '10.2' }, cve: 'CVE-2026-123158', cves: 1,
       asked_at: D(2), url: 'https://security.alpinelinux.example.com/vuln/CVE-2026-123158', command: 'cat /etc/alpine-release',
-      choices: [{ label: 'Alpine Linux 3.23', os: 'Alpine Linux 3.23' }, { label: 'Another system', ask: ['os', 'pkg_version'] }] },
+      choices: [
+        { label: 'Alpine Linux 3.23', platform: { is: 'Alpine Linux 3.23' }, outcome: 'package', says: 'Vedette then asks for the openssh package release (apk info -e -v openssh-server prints it).' },
+        { label: 'Another system', platform: { not: ['alpine'] }, outcome: 'not_affected', says: ANOTHER_SSH },
+      ] },
+    // the Junos switch: OpenSSH 6.9 read from a scan banner; the device states JUNOS over SNMP, so "Another system" is suggested
+    { id: 'fq-sw02-platform', kind: 'platform', asset_id: 'a-sw02', software: { id: 's-sw02-ssh', name: 'OpenSSH', version: '6.9' }, cve: 'CVE-2026-123158', cves: 1,
+      asked_at: D(1), url: 'https://security.alpinelinux.example.com/vuln/CVE-2026-123158', command: null,
+      choices: [
+        ...['3.19', '3.20', '3.21', '3.22', '3.23'].map((b) => ({ label: `Alpine Linux ${b}`, platform: { is: `Alpine Linux ${b}` }, outcome: 'affected' as const, says: 'Affected: Vedette opens a finding of CVE-2026-123158 on OpenSSH.' })),
+        { label: 'Another system', platform: { not: ['alpine'] }, outcome: 'not_affected', says: ANOTHER_SSH, chosen: true, evidence: 'The device states JUNOS 15.1R7.9 over SNMP.' },
+      ] },
     { id: 'fq-nas01-range', kind: 'no_range_data', asset_id: 'a-nas01', software: { id: 's-nas01', name: 'Synology NAS (DSM)', version: '7.2' }, cve: 'CVE-2026-118204', cves: 1,
       asked_at: D(1), url: 'https://www.synology.example.com/en-global/security/advisory', command: null, choices: [] },
     // the vendor names fixes only on newer lines: one question per CVE

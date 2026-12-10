@@ -1366,7 +1366,8 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   scope's systems (each branch of the distribution's fixed list) and "Another system", each with what it decides (`outcome`, `says`:
   affected, not affected, the package release next, the version next, still unknown: a match on the product name alone, or an old CVE
   without version evidence, opens no finding and says so), computed by judging the row again as if the person had said it, stored
-  with the question (`QuestionDetail.Answers`). What the box trusts about the line's system (`trustedPlatform`: the OS the device's
+  with the question (`QuestionDetail.Answers`) and listed with its row of the possible list (`PossibleRow.choices`, kind platform or
+  not_comparable of attribute platform only). What the box trusts about the line's system (`trustedPlatform`: the OS the device's
   agent reports or a person set for an agent's row, the device's SNMP answer for an SNMP row, a Junos statement for any row, the
   package database) chooses one answer with that evidence (`chosen`, `evidence`); never a banner; it closes nothing by itself. An
   answer is a correction of the line in inventory (INV-60 there: `Software.Platform`, never the device's OS, kept across versions, set
@@ -1376,7 +1377,8 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   statement: `deviceStated`) states a system of the scope is never settled by it: the answer is set aside (`heldSaid`, `installOf`),
   the CVE is decided or asked as without it, and the note and the "Another system" answer say why. A system the scope names is read as
   the line's system (`installOf`, `platformCheck`). The generic "not affected" answer to a platform question keeps the question's
-  version (a new version asks again). `TestPlatformAnswers_*`, `TestPlatformWords_ParentsAndFamilies`.
+  version (a new version asks again). `TestPlatformAnswers_*`, `TestPlatformWords_ParentsAndFamilies`,
+  `TestPossibleRow_APlatformQuestionCarriesItsAnswers`.
 - **INV-17** A version match on an agent line says, in its evidence, what the agent reported.
 - **INV-19** An exploited-list CVE published and added more than 365 days ago no longer matches by product name only.
 - **INV-21** An Edge Legacy CVE (every Microsoft Edge row of NVD's list is EdgeHTML's, published before Chromium Edge) is about another

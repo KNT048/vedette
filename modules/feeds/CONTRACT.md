@@ -323,6 +323,17 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   fixed): the match reads it as the fix of that line (`LineFix`, findings `pastRecordFix`): a release past every fix the entry states.
   Any other unaffected version stays as before. `TestParseCVERecord_Ranges`, `TestRecordRanges_LineFixReachesTheMatcher`,
   `TestRecordRanges_SeveralFixedReleasesGiveTheLineFix`.
+  One kind of vendor row may say "affected": a CNA's `vendor:semver` range for one release line (start and end both plain numbers, same
+  major.minor, no model limit) of a product with no version scheme and no vendor findings compares itself (`Range.OpensOnly`). `matchRows` hands it
+  to the match as an affected-only row that names no fix and says nothing of unlisted versions (`VendorBranch`): it never makes a record's list
+  complete and never states a version outside it unaffected; findings compares it with a version written as plain numbers only
+  (`VersionRange.VendorBranch`, `Contains`: anything else is Unknown). It is set aside where a range's start reads as the start of a line nobody
+  lists (`unlistedLine`), so it never turns an unlisted line into "not affected". The match reads a device at or past the range's end on the range's
+  own train (the leading numbers its start and end share, not a fixed major.minor; `onBranchTrain`) as carrying the fix (`fixTrainReadings`:
+  not affected, no question), but the row is no statement of the vendor the closing gate reads (it names no proof), so an open finding the range
+  opened is held (`held`, cause `no_proof`: "nothing states this version is not affected") for a person to confirm; nothing here closes it. The rows reach
+  only CVEs read through the catalogue entry, not the exploited lists' record view (`kevRecordView` reads generic rows only), so no
+  exploited-list path is touched. `TestOpensOnly_Guards`, `TestMatchRows_VendorBranchOnlyOpens`, findings `TestVendorBranch_*`.
   For a product with a version scheme, a record also keeps two kinds of rows that can only support "not affected", never "affected",
   and that no reader of affected ranges reads (`RangeScheme` refuses them; `StatementScheme` reads them): a range the vendor states
   unaffected ("0 before 24.4R1": version_type `vendor:unaffected`, `unaffectedRows`; a start written as words that name no release,

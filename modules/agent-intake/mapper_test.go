@@ -591,3 +591,39 @@ func TestObservationsDropFirmwarePlaceholders(t *testing.T) {
 		}
 	}
 }
+
+// A binary_only catalogue entry (iperf3, kea) names its own package only: the other packages built from the same source keep their own
+// name and get no product, while an entry without the flag still spreads to its source's other packages (openssh).
+func TestMapPackages_BinaryOnlyNamesItsOwnPackage(t *testing.T) {
+	t.Parallel()
+	items, dropped := mapPackages(map[string][]row{"apk_packages": {
+		{"name": "iperf3", "version": "3.19.1-r1", "origin": "iperf3"},
+		{"name": "iperf3-openrc", "version": "3.19.1-r1", "origin": "iperf3"},
+		{"name": "iperf3-doc", "version": "3.19.1-r1", "origin": "iperf3"},
+		{"name": "kea", "version": "3.0.0-r0", "origin": "kea"},
+		{"name": "kea-libs", "version": "3.0.0-r0", "origin": "kea"},
+		{"name": "libkea", "version": "3.0.0-r0", "origin": "kea"},
+		{"name": "openssh-doc", "version": "10.2_p1-r1", "origin": "openssh"},
+	}}, maxRows)
+	if dropped != 0 {
+		t.Fatalf("dropped %d", dropped)
+	}
+	got := map[string]string{}
+	for _, it := range items {
+		got[it.Display] = it.Vendor + " " + it.Product
+	}
+	n := 0
+	for _, it := range items {
+		if it.Vendor == "esnet" {
+			n++ // the -openrc and -doc packages never become iperf3 (some are listed under their own name, some not at all)
+		}
+	}
+	if n != 1 {
+		t.Errorf("%d rows are iperf3, want 1: %v", n, got)
+	}
+	for display, want := range map[string]string{"iperf3": "esnet iperf3", "kea": "isc kea", "kea-libs": "kea-libs kea-libs", "libkea": "libkea libkea", "OpenSSH": "OpenBSD OpenSSH"} {
+		if got[display] != want {
+			t.Errorf("%s = %q, want %q (all: %v)", display, got[display], want, got)
+		}
+	}
+}

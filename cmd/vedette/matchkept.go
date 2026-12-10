@@ -25,6 +25,10 @@ import (
 // with devices keeps them while it runs; a quiet box gives the memory back.
 const matchKeepIdle = 75 * time.Minute
 
+// matchKeepMax is how long a state follows the journal before every entry is built again: a safety net for a write the database could
+// not name to anyone (none is known), at the cost of one full build twice a day.
+const matchKeepMax = 12 * time.Hour
+
 // errBuildEnded is what the waiters of a build get when it ended without an answer (a panic).
 var errBuildEnded = errors.New("feeds: the kept match entries were not built")
 
@@ -32,6 +36,7 @@ var errBuildEnded = errors.New("feeds: the kept match entries were not built")
 type matchKept struct {
 	seq      uint64
 	global   string
+	born     time.Time // when every entry was built last (an empty state)
 	used     time.Time
 	list     *keptList             // the exploited lists' entries; nil until a set asks for them
 	products *keptProducts         // the products the catalogue's ranges name (feeds RangeProducts); nil until a set asks
@@ -168,8 +173,8 @@ func (a findingsFeeds) keptState(ctx context.Context) (*matchKept, error) {
 			continue
 		}
 		switch {
-		case g == nil || ch.All || ch.Global != g.global:
-			g = &matchKept{seq: ch.Seq, global: ch.Global, cves: map[string]*keptEntry{}, names: &keptNames{m: map[string]string{}}}
+		case g == nil || ch.All || ch.Global != g.global || now.Sub(g.born) >= matchKeepMax || now.Before(g.born):
+			g = &matchKept{seq: ch.Seq, global: ch.Global, born: now, cves: map[string]*keptEntry{}, names: &keptNames{m: map[string]string{}}}
 		case ch.Seq != g.seq:
 			g = g.next(ch)
 		}
@@ -188,7 +193,7 @@ func (g *matchKept) next(ch feeds.MatchChange) *matchKept {
 	for _, cve := range ch.CVEs {
 		changed[cve] = true
 	}
-	n := &matchKept{seq: ch.Seq, global: g.global, cves: make(map[string]*keptEntry, len(g.cves)), names: g.names}
+	n := &matchKept{seq: ch.Seq, global: g.global, born: g.born, cves: make(map[string]*keptEntry, len(g.cves)), names: g.names}
 	// n's list and products are made from g's, or, when g made none, from g's own base with every CVE changed since it
 	if g.list != nil {
 		n.baseList, n.listChanged = g.list, ch.CVEs
@@ -265,9 +270,6 @@ func (a findingsFeeds) buildList(ctx context.Context, g *matchKept, k *keptList,
 		a.cache.mu.Unlock()
 		close(k.done)
 	}()
-	if a.cache.testBuilt != nil {
-		a.cache.testBuilt(nil)
-	}
 	if base != nil {
 		select {
 		case <-base.done:
@@ -278,14 +280,23 @@ func (a findingsFeeds) buildList(ctx context.Context, g *matchKept, k *keptList,
 	}
 	var vulns []findings.Vuln
 	gone := map[string]bool{}
+	if base != nil && base.err == nil && len(changed) > 2*len(base.vulns)+1000 {
+		base = nil // more changed CVEs than the list holds (a pull that rewrites every CVE): reading it whole costs less
+	}
 	if base != nil && base.err == nil { // the previous state's entries of the CVEs that did not change, and the changed ones read again
-		fresh, err := a.readVulnsOf(ctx, changed) // the changed CVEs still on a list, each the entry the whole list's read gives
+		fresh, err := a.readVulnsOf(ctx, changed) // the changed CVEs on a list now, each the entry the whole list's read gives
 		if err != nil {
 			k.err = err
 			return
 		}
+		touched := len(fresh) > 0
 		for _, cve := range changed {
 			gone[cve] = true
+			touched = touched || base.listed[cve]
+		}
+		if !touched { // no listed CVE changed and none came on a list: the same part
+			k.vulns, k.listed, k.err = base.vulns, base.listed, nil
+			return
 		}
 		vulns = fresh
 	} else {
@@ -296,6 +307,9 @@ func (a findingsFeeds) buildList(ctx context.Context, g *matchKept, k *keptList,
 		}
 		vulns = all
 		base = nil
+	}
+	if a.cache.testBuilt != nil {
+		a.cache.testBuilt(nil)
 	}
 	findings.ParseCPEs(vulns)
 	if err := a.withKept(ctx, vulns); err != nil {
@@ -321,6 +335,10 @@ func (a findingsFeeds) buildList(ctx context.Context, g *matchKept, k *keptList,
 	}
 	k.vulns, k.listed, k.err = vulns, listed, nil
 }
+
+// productsSplice is the most changed CVEs whose ranges' products are read one by one into the previous state's; past it, a whole read
+// (one walk of an index) costs less.
+const productsSplice = 20_000
 
 // keptProducts is g's RangeProducts, made once as keptList is: the previous state's with the products of the changed CVEs' ranges,
 // else read whole.
@@ -370,7 +388,7 @@ func (a findingsFeeds) buildProducts(ctx context.Context, g *matchKept, k *keptP
 			return
 		}
 	}
-	if base == nil || base.err != nil {
+	if base == nil || base.err != nil || len(changed) > productsSplice {
 		k.p, k.err = a.st.RangeProducts(ctx)
 		return
 	}

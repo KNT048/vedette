@@ -511,7 +511,8 @@ distribution (`statedOnly`: alpine-osv; redhat-osv and alma-osv) for the first s
 - **Depends on**: `core` (jobs, schedules, secrets, audit, lifecycle). Optional: `inventory` through `feeds.Inventory` (product
   matching, "I have this", the distributions and packages in use).
 - **Used by** (adapters in `cmd/vedette`): inventory and findings (`wiring.go`: exploited entries, ranges, distribution fixes, CVSS,
-  published dates, `HaveSince`, `Catalogue`, `MatchStamp`), the finding page (`findingcase.go`), urgency and notices (`urgency.go`,
+  published dates, `HaveSince`, `Catalogue`, `MatchStamp`, `MatchChanges`: the CVEs each committed write changed in the tables a match
+  entry is built from, `matchchanges.go`), the finding page (`findingcase.go`), urgency and notices (`urgency.go`,
   `notifyfindings.go`: `UrgencyReader`), logs (`logsioc.go`: indicator lookups), ai and mcp-server (`Brief`, indicator lookups, the
   hot table), reports (`reports.go`: `KevVulns`, feed staleness), `core/winrel` (Windows releases), `scripts/release` (signal seed).
 

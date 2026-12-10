@@ -5,7 +5,9 @@ package main
 import (
 	"cmp"
 	"context"
+	"crypto/sha256"
 	"database/sql"
+	"encoding/json"
 	"fmt"
 	"log/slog"
 	"math/rand/v2"
@@ -232,8 +234,8 @@ func quantiles(ds []time.Duration) string {
 }
 
 func (l *stepLog) Enabled(context.Context, slog.Level) bool { return true }
-func (l *stepLog) WithAttrs([]slog.Attr) slog.Handler      { return l }
-func (l *stepLog) WithGroup(string) slog.Handler           { return l }
+func (l *stepLog) WithAttrs([]slog.Attr) slog.Handler       { return l }
+func (l *stepLog) WithGroup(string) slog.Handler            { return l }
 func (l *stepLog) Handle(_ context.Context, r slog.Record) error {
 	if !strings.Contains(r.Message, "match was slow") {
 		return nil
@@ -254,4 +256,157 @@ func (l *stepLog) Handle(_ context.Context, r slog.Record) error {
 		return false
 	})
 	return nil
+}
+
+// TestPerfKeptFollowsWrites proves on a copy of a filled box database (VEDETTE_PERF_DB, copied first) that the kept match entries
+// follow every kind of write: the set of every device at once (what the pass reads), and of the devices with the most software one by
+// one, put together from kept entries, equals the set read with no cache, after each write of a sweep that changes what entries hold
+// (ranges, records, a CVE gone with its rows, exploited-list entries, signals, distribution rows, EPSS, fix history, the CNA list,
+// release lines, a feed switched). Measurement only.
+func TestPerfKeptFollowsWrites(t *testing.T) {
+	src := os.Getenv("VEDETTE_PERF_DB")
+	if src == "" {
+		t.Skip("set VEDETTE_PERF_DB to a copy of a box database")
+	}
+	path := filepath.Join(t.TempDir(), "sweep.db")
+	copyFile(t, src, path)
+	ctx := context.Background()
+	log := slog.New(slog.DiscardHandler)
+	db, err := store.Open(ctx, path, log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = db.Close() }()
+	if err := migrateAll(ctx, db, wiredModules()); err != nil {
+		t.Fatal(err)
+	}
+	reg, err := modreg.New(ctx, modreg.Config{DB: db, Audit: audit.New(nil), Manifests: modules.Manifests, Version: version, Log: log})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sec, err := secrets.New([]byte("0123456789abcdef0123456789abcdef"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := deps{Log: log, DB: db, Reg: reg, Secrets: sec, Audit: audit.New(nil), Clock: time.Now, Bus: newTestBus(t, db, log)}
+	d.Inventory = newInventory(&d)
+	fs, err := feedsService(d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	inv := findingsInventory{d.Inventory}
+	kept := findingsFeeds{st: fs.Store(), cache: &vulnCache{}}
+	plain := findingsFeeds{st: fs.Store()}
+	ids, err := inv.AssetIDs(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var all []findings.Asset
+	for _, id := range ids {
+		if a, ok, err := inv.MatchInput(ctx, id); err == nil && ok {
+			all = append(all, a)
+		}
+	}
+	slices.SortFunc(all, func(x, y findings.Asset) int {
+		return cmp.Or(len(y.Software)-len(x.Software), strings.Compare(x.ID, y.ID))
+	})
+	pinned := queryStrings(t, db, `SELECT DISTINCT cve FROM fnd_finding ORDER BY cve`)
+	scopes := map[string]findings.MatchScope{"every device": findings.NewMatchScope(all, pinned)}
+	for _, a := range all[:min(3, len(all))] {
+		scopes[a.ID] = findings.NewMatchScope([]findings.Asset{a}, queryStrings(t, db, `SELECT DISTINCT cve FROM fnd_finding WHERE asset_id = ? ORDER BY cve`, a.ID))
+	}
+	hashes := func(f findingsFeeds, scope findings.MatchScope) map[string]string {
+		vs, err := f.MatchSet(ctx, scope)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := make(map[string]string, len(vs))
+		for _, v := range vs {
+			b, err := json.Marshal(v)
+			if err != nil {
+				t.Fatal(err)
+			}
+			out[v.CVE] = fmt.Sprintf("%x", sha256.Sum256(b))
+		}
+		return out
+	}
+	same := func(step string) {
+		t.Helper()
+		for name, scope := range scopes {
+			t0 := time.Now()
+			got := hashes(kept, scope)
+			took := time.Since(t0)
+			want := hashes(plain, scope)
+			var diff []string
+			for cve, h := range want {
+				if got[cve] != h {
+					diff = append(diff, cve)
+				}
+			}
+			for cve := range got {
+				if _, ok := want[cve]; !ok {
+					diff = append(diff, cve+" (only kept)")
+				}
+			}
+			slices.Sort(diff)
+			if len(diff) > 0 {
+				t.Errorf("%s, %s: %d of %d entries differ from the catalogue's, e.g. %v", step, name, len(diff), len(want), diff[:min(5, len(diff))])
+			} else {
+				t.Logf("%s, %s: %d entries the same (kept set in %v)", step, name, len(want), took.Round(time.Millisecond))
+			}
+		}
+	}
+	exec := func(step string, stmts ...string) {
+		t.Helper()
+		if err := db.Write(ctx, func(tx *sql.Tx) error {
+			for _, q := range stmts {
+				if _, err := tx.ExecContext(ctx, q); err != nil {
+					return fmt.Errorf("%s: %w", q, err)
+				}
+			}
+			return nil
+		}); err != nil {
+			t.Fatalf("%s: %v", step, err)
+		}
+		same(step)
+	}
+	rnd := rand.New(rand.NewPCG(3, 4))
+	reached := func(n int) string { // n CVEs of the largest device's set, as an SQL list
+		vs, err := plain.MatchSet(ctx, scopes[all[0].ID])
+		if err != nil {
+			t.Fatal(err)
+		}
+		cves := make([]string, 0, n)
+		for range n {
+			cves = append(cves, vs[rnd.IntN(len(vs))].CVE)
+		}
+		return `('` + strings.Join(cves, `', '`) + `')`
+	}
+	now := store.FormatTS(time.Now())
+	same("the first sets")
+	exec("ranges end later", `UPDATE feeds_cve_range SET end_excl = '999.0' WHERE end_excl <> '' AND cve IN `+reached(60))
+	exec("ranges removed", `DELETE FROM feeds_cve_range WHERE cve IN `+reached(20))
+	exec("records rewritten", `UPDATE feeds_cve SET record_at = '`+now+`', description = description || ' and earlier' WHERE cve IN `+reached(80),
+		`UPDATE feeds_cve_ref SET tags = tags WHERE cve IN `+reached(80))
+	exec("CVEs gone with their rows", `DELETE FROM feeds_cve WHERE cve IN `+reached(5))
+	exec("a catalogue CVE on a list", `INSERT INTO feeds_kev (cve, list, source_id, vendor, product, name, date_added, updated_at)
+SELECT c.cve, 'cisa', 'cisa-kev', 'microsoft', 'windows', 'test flaw', '2026-12-01', '`+now+`' FROM feeds_cve c WHERE c.cve IN `+reached(3)+` AND c.cve NOT IN (SELECT cve FROM feeds_kev)`)
+	exec("a CVE off the lists", `DELETE FROM feeds_kev WHERE cve IN (SELECT cve FROM feeds_kev ORDER BY cve LIMIT 3)`)
+	exec("exploited signals", `INSERT OR IGNORE INTO feeds_signal (cve, kind, source, first_seen, stored_at, last_seen, qualifies)
+SELECT cve, 'exploited', 'msrc', '`+now+`', '`+now+`', '`+now+`', 1 FROM feeds_cve WHERE cve IN `+reached(30))
+	exec("public exploits seen again", `UPDATE feeds_signal SET last_seen = '`+now+`' WHERE source = 'exploit-db'`)
+	exec("a distribution rewritten", rewriteSQL("feeds_distro_fix", `source_id = 'ubuntu-osv'`)...)
+	exec("distribution fixes changed", `UPDATE feeds_distro_fix SET fixed = fixed || '.1' WHERE fixed <> '' AND cve IN (SELECT cve FROM feeds_distro_fix WHERE fixed <> '' ORDER BY cve LIMIT 60)`)
+	exec("EPSS moved", `UPDATE feeds_epss SET epss = min(1, epss + 0.01) WHERE cve IN `+reached(500))
+	exec("fix history rewritten", rewriteSQL("feeds_fix_history", `cve IN (SELECT cve FROM feeds_fix_history ORDER BY cve LIMIT 40)`)...)
+	exec("the CNA list", `UPDATE feeds_cna SET may_be_vendor = 1 - may_be_vendor WHERE short_name IN (SELECT short_name FROM feeds_cna ORDER BY short_name LIMIT 20)`)
+	exec("release lines", `DELETE FROM feeds_release_line WHERE product IN (SELECT product FROM feeds_release_line ORDER BY product LIMIT 5)`)
+	exec("a feed switched off", `UPDATE feeds_source SET enabled = 0 WHERE id = 'debian-tracker'`)
+	exec("a pull's time only", `UPDATE feeds_source SET last_fetch = '`+now+`' WHERE id = 'cisa-kev'`)
+}
+
+// rewriteSQL deletes the rows of table where and inserts them again, as a pull that writes a whole source does.
+func rewriteSQL(table, where string) []string {
+	return []string{`DROP TABLE IF EXISTS temp.again`, `CREATE TEMP TABLE again AS SELECT * FROM ` + table + ` WHERE ` + where,
+		`DELETE FROM ` + table + ` WHERE ` + where, `INSERT INTO ` + table + ` SELECT * FROM temp.again`, `DROP TABLE temp.again`}
 }

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/knt048/vedette/core/store"
+	"github.com/knt048/vedette/modules/feeds"
 	"github.com/knt048/vedette/modules/findings"
 )
 
@@ -213,6 +214,69 @@ func TestWiringKeptMatchListSpliceIsTheListReadWhole(t *testing.T) {
 		t.Errorf("the spliced list %v differs from the list read whole %v", cvesOf(spliced.vulns), cvesOf(whole.vulns))
 	}
 	_ = router
+}
+
+// The kept entries read no feeds table but those feeds watches for them (feeds.MatchTables) and feeds_source (MatchChange.Global): with
+// every other one gone, the exploited lists' part, the products and the catalogue entries are still built. A read of an unwatched table
+// would keep an entry older than its data. Some stay all the same: feeds_epss_hist and feeds_epss_baseline (the exploited lists' query
+// reads them for the 7-day EPSS change, which match entries drop) and feeds_nvd_cursor (the distributions' state, read again for every
+// set: readVulnsOf reads it too, and keptMatchSet puts the set's own on every entry).
+func TestWiringKeptMatchEntriesReadOnlyWatchedTables(t *testing.T) {
+	t.Parallel()
+	s := newStack(t)
+	keptCatalogue(t, s)
+	ctx := t.Context()
+	fs, err := feedsService(*s.d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	keep := map[string]bool{"feeds_source": true, "feeds_epss_hist": true, "feeds_epss_baseline": true, "feeds_nvd_cursor": true}
+	for _, n := range feeds.MatchTables() {
+		keep[n] = true
+	}
+	rows, err := s.d.DB.Reader().QueryContext(ctx, `SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'feeds\_%' ESCAPE '\'`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var drop []string
+	for rows.Next() {
+		var n string
+		if err := rows.Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		if !keep[n] {
+			drop = append(drop, n)
+		}
+	}
+	if err := rows.Close(); err != nil {
+		t.Fatal(err)
+	}
+	for len(drop) > 0 { // a table another one references goes after it
+		var left []string
+		for _, n := range drop {
+			if err := s.d.DB.Write(ctx, func(tx *sql.Tx) error { _, err := tx.ExecContext(ctx, `DROP TABLE `+n); return err }); err != nil {
+				left = append(left, n)
+			}
+		}
+		if len(left) == len(drop) {
+			t.Fatalf("could not drop %v", left)
+		}
+		drop = left
+	}
+	kept := findingsFeeds{st: fs.Store(), cache: &vulnCache{}}
+	g, err := kept.keptState(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := kept.keptList(ctx, g); err != nil {
+		t.Errorf("the exploited lists' part: %v", err)
+	}
+	if _, err := kept.keptProducts(ctx, g); err != nil {
+		t.Errorf("the products: %v", err)
+	}
+	if _, err := kept.keptEntries(ctx, g, []string{"CVE-2026-93002", "CVE-2026-93003"}); err != nil {
+		t.Errorf("the catalogue entries: %v", err)
+	}
 }
 
 // Matches that ask at once share one build: the exploited lists' entries are built once, each catalogue entry once, and every

@@ -3,6 +3,7 @@ package feeds
 import (
 	"context"
 	"fmt"
+	"maps"
 	"slices"
 	"sync"
 
@@ -29,20 +30,26 @@ var matchTables = map[string]string{
 	"feeds_distro_triage":    "cve",
 	"feeds_fix_history":      "cve",
 	"feeds_fix_history_read": "cve",
-	"feeds_line_cve":         "cve", // read per set (withLines, LineCVEs): a reader of which CVEs a line source reaches follows it too
-	"feeds_line_status":      "cve",
 	"feeds_cna":              "",
 	"feeds_release_line":     "",
-	"feeds_line_support":     "",
 }
 
-// journalKeep is how many committed writes the journal remembers; a reader further behind starts again (MatchChange.All).
-const journalKeep = 4096
+// MatchTables are the tables match entries are built from, sorted (matchTables): a test of the entries' readers drops every other one.
+func MatchTables() []string {
+	return slices.Sorted(maps.Keys(matchTables))
+}
 
-// matchJournal is the CVEs each committed write changed, per database, newest last.
+// journalKeep is how many changed CVEs the journal remembers over its commits; a reader further behind starts again (MatchChange.All),
+// and a commit that changed more is kept as All (a pull that rewrites every CVE: the reader reads everything again anyway).
+const journalKeep = 50_000
+
+// matchJournal is the CVEs each committed write changed, per database, newest last, at most keep of them (held).
 type matchJournal struct {
+	once    sync.Once
+	keep    int
 	mu      sync.Mutex
 	seq     uint64
+	held    int
 	commits []journalCommit
 }
 
@@ -56,14 +63,10 @@ var journals sync.Map // *store.DB -> *matchJournal
 
 // journalOf is db's journal, watching db's writes from its first call on.
 func journalOf(db *store.DB) *matchJournal {
-	if j, ok := journals.Load(db); ok {
-		return j.(*matchJournal)
-	}
-	j, loaded := journals.LoadOrStore(db, &matchJournal{seq: 1}) // 1: a reader's "no position yet" (0) is never the journal's position
-	if !loaded {
-		db.WatchRows(matchTables, j.(*matchJournal).note)
-	}
-	return j.(*matchJournal)
+	v, _ := journals.LoadOrStore(db, &matchJournal{seq: 1, keep: journalKeep}) // 1: a reader's "no position yet" (0) is never the journal's position
+	j := v.(*matchJournal)
+	j.once.Do(func() { db.WatchRows(matchTables, j.note) }) // watching before any caller reads the journal
+	return j
 }
 
 // note records one committed write.
@@ -71,7 +74,11 @@ func (j *matchJournal) note(c store.RowChanges) {
 	commit := journalCommit{all: c.All}
 	seen := map[string]bool{}
 	for table, keys := range c.Keys {
-		if matchTables[table] == "" {
+		col, watched := matchTables[table]
+		if !watched {
+			continue
+		}
+		if col == "" {
 			commit.all = true
 			continue
 		}
@@ -85,14 +92,20 @@ func (j *matchJournal) note(c store.RowChanges) {
 	if !commit.all && len(commit.cves) == 0 {
 		return
 	}
+	if len(commit.cves) > j.keep {
+		commit.all, commit.cves = true, nil
+	}
 	j.mu.Lock()
 	defer j.mu.Unlock()
 	j.seq++
 	commit.seq = j.seq
 	j.commits = append(j.commits, commit)
-	if n := len(j.commits) - journalKeep; n > 0 {
-		j.commits = slices.Delete(j.commits, 0, n)
+	j.held += len(commit.cves)
+	n := 0
+	for ; n < len(j.commits)-1 && j.held > j.keep; n++ {
+		j.held -= len(j.commits[n].cves)
 	}
+	j.commits = slices.Delete(j.commits, 0, n)
 }
 
 // MatchChange is what changed in the tables match entries are built from since a reader's last look (MatchChanges).
@@ -112,35 +125,47 @@ type MatchChange struct {
 // MatchChanges is what changed after since (a MatchChange.Seq this database's journal gave; 0 for none). Read the journal before the
 // data: a write committed after the call is in the next call's answer.
 func (s *Store) MatchChanges(ctx context.Context, since uint64) (MatchChange, error) {
-	j := journalOf(s.db)
-	j.mu.Lock()
-	ch := MatchChange{Seq: j.seq, All: since == 0}
-	if !ch.All && since < j.seq {
-		if len(j.commits) == 0 || j.commits[0].seq > since+1 {
-			ch.All = true // older than the journal remembers
-		}
-		seen := map[string]bool{}
-		for i := len(j.commits) - 1; i >= 0 && j.commits[i].seq > since && !ch.All; i-- {
-			c := j.commits[i]
-			ch.All = c.all
-			for _, cve := range c.cves {
-				if !seen[cve] {
-					seen[cve] = true
-					ch.CVEs = append(ch.CVEs, cve)
-				}
-			}
-		}
-	}
-	j.mu.Unlock()
-	if ch.All {
-		ch.CVEs = nil
-	} else {
-		slices.Sort(ch.CVEs)
-	}
+	ch := journalOf(s.db).since(since)
 	err := s.db.Reader().QueryRowContext(ctx, `SELECT ifnull(group_concat(id || '=' || enabled || '/' || rev || '/' || fresh, ','), '') FROM
 (SELECT s.id, s.enabled, s.rev, `+cnaFreshSQL+` AS fresh FROM feeds_source s ORDER BY s.id)`).Scan(&ch.Global)
 	if err != nil {
 		return MatchChange{}, fmt.Errorf("feeds: match changes: %w", err)
 	}
 	return ch, nil
+}
+
+// since is MatchChanges without Global.
+func (j *matchJournal) since(since uint64) MatchChange {
+	j.mu.Lock()
+	ch := MatchChange{Seq: j.seq, All: since == 0}
+	var newer []journalCommit // the commits after since, read outside the lock (a commit's CVEs are never written again)
+	if !ch.All && since < j.seq {
+		if len(j.commits) == 0 || j.commits[0].seq > since+1 {
+			ch.All = true // older than the journal remembers
+		}
+		i := len(j.commits)
+		for i > 0 && j.commits[i-1].seq > since {
+			i--
+		}
+		newer = slices.Clone(j.commits[i:]) // note trims j.commits in place
+	}
+	j.mu.Unlock()
+	seen := map[string]bool{}
+	for _, c := range newer {
+		if ch.All = ch.All || c.all; ch.All {
+			break
+		}
+		for _, cve := range c.cves {
+			if !seen[cve] {
+				seen[cve] = true
+				ch.CVEs = append(ch.CVEs, cve)
+			}
+		}
+	}
+	if ch.All {
+		ch.CVEs = nil
+	} else {
+		slices.Sort(ch.CVEs)
+	}
+	return ch
 }

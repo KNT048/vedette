@@ -197,8 +197,13 @@ type ReportSummary struct {
 	Handled      int           `json:"handled"`
 	// Reopened: findings open at the end that opened again in the period after a handling (handled in the period, or before it), so
 	// open_now = open_before + new - handled + reopened. Absent when none, and in documents sent before it existed.
-	Reopened int          `json:"reopened,omitempty"`
-	First    []FirstThing `json:"first"`
+	Reopened int `json:"reopened,omitempty"`
+	// Mitigated: findings a person marked mitigated in the period. A mitigation is not a close (findings M-3c): the flaw is still there,
+	// so they are not in Handled, and open_now = open_before + new - handled - mitigated + reopened. StillMitigated: findings
+	// mitigated at the end of the period, still affected (Still open lists them apart). Both absent when none.
+	Mitigated      int          `json:"mitigated,omitempty"`
+	StillMitigated int          `json:"still_mitigated,omitempty"`
+	First          []FirstThing `json:"first"`
 }
 
 // HandledTotal is how many findings were handled one way.
@@ -242,6 +247,9 @@ type ReportOpen struct {
 	Total    int         `json:"total"`
 	Groups   []OpenGroup `json:"groups"`
 	More     int         `json:"more"`
+	// Mitigated lists the findings mitigated at the end of the period (a measure blocks the attack, the flaw is still there), apart
+	// from the open ones and not in Total; at most MaxRows. Absent when none.
+	Mitigated []ReportFinding `json:"mitigated,omitempty"`
 }
 
 // ReportNew is section 4.

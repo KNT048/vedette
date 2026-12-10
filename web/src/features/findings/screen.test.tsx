@@ -224,10 +224,13 @@ describe('Findings: Close acts on one device', () => {
     const dlg = await screen.findByRole('dialog', { name: 'Close findings' })
     await userEvent.click(within(dlg).getByRole('checkbox', { name: 'CVE-2026-123160' }))
     await userEvent.click(within(dlg).getByRole('radio', { name: /Mitigated/ }))
+    // a mitigation is its measure: required, with a review day
+    await userEvent.type(within(dlg).getByLabelText('What blocks the attack (required)'), 'SSH reachable from the console VLAN only')
     await userEvent.click(within(dlg).getByRole('button', { name: 'Close 2 findings' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull(), T)
-    const body = posts.find((p) => p.url.endsWith('/findings/handle'))?.body as { ids: string[] }
+    const body = posts.find((p) => p.url.endsWith('/findings/handle'))?.body as { ids: string[]; review?: string }
     expect(body.ids.sort()).toEqual(['fv-fw01-ssh-1', 'fv-fw01-ssh-2'])
+    expect(body.review).toMatch(/^\d{4}-\d{2}-\d{2}$/)
   })
 
   it('a viewer reads every list; the actions say the role they need', async () => {

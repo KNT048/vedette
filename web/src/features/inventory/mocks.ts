@@ -108,6 +108,8 @@ const agentsStore = collection<AgentToken[]>('intake_agent_tokens', () => [
 ], () => [])
 /** The token each machine enrolled with (by device id), when it is not the shared sample token: the box's node → token link. */
 const nodeTokenStore = collection<Record<string, string>>('agent_node_token', () => ({}), () => ({}))
+/** When a device's agent last enrolled under another token (by device id): the new record's enrolled_at, after its replaced one's. */
+const nodeEnrolledStore = collection<Record<string, string>>('agent_node_enrolled', () => ({}), () => ({}))
 /** The box counts a token's machines at read time (agent-intake INV-17): its node records. */
 const withHosts = (l: AgentToken[]) => { const nodes = agentNodes(); return l.map((k) => ({ ...k, hosts: nodes.filter((n) => n.token_id === k.id).length })) }
 const tokensNow = () => withHosts(agentsStore.get())
@@ -430,7 +432,7 @@ const replacedNodes = collection<ReplacedNode[]>('agent_nodes_replaced', () => [
 function agentNodes(): AgentNode[] {
   const current: AgentNode[] = allAssets().filter(hasAgentNode).map((a) => ({
     id: `node-${a.id}`, token_id: nodeTokenStore.get()[a.id] ?? 'tk-osquery', host: a.hostname ?? a.ip, os: agentOs(a), ...agentStateOf(a),
-    enrolled_at: a.first_seen, last_seen: a.last_seen, last_result_at: a.last_seen, rhythm_s: RHYTHM_S, program: 'osquery' as const, outdated: false, replaced_by: null, device_id: a.id,
+    enrolled_at: nodeEnrolledStore.get()[a.id] ?? a.first_seen, last_seen: a.last_seen, last_result_at: a.last_seen, rhythm_s: RHYTHM_S, program: 'osquery' as const, outdated: false, replaced_by: null, device_id: a.id,
   }))
   const old: AgentNode[] = replacedNodes.get().map((r) => ({ id: r.id, token_id: r.token_id, host: r.host, os: r.os, state: 'replaced', quiet_since: null,
     enrolled_at: r.enrolled_at, last_seen: r.last_seen, last_result_at: r.last_seen, rhythm_s: RHYTHM_S, program: 'osquery' as const, outdated: false, replaced_by: `node-${r.asset}`, device_id: r.asset }))
@@ -1903,6 +1905,7 @@ export const handlers = [
     const moved = r.ids.flatMap((id) => { const n = before.get(id); return n && n.token_id !== t.id ? [{ id: `${n.id}-${n.token_id}`, asset: id, token_id: n.token_id, host: n.host, os: n.os, enrolled_at: n.enrolled_at, last_seen: nowIso() }] : [] })
     replacedNodes.update((l) => [...l.filter((x) => !moved.some((m) => m.id === x.id)), ...moved])
     nodeTokenStore.update((m) => ({ ...m, ...Object.fromEntries(r.ids.map((id) => [id, t.id])) }))
+    nodeEnrolledStore.update((m) => ({ ...m, ...Object.fromEntries(moved.map((x) => [x.asset, nowIso()])) }))
     removedNodes.update((l) => l.filter((id) => !r.ids.includes(id)))
     agentsStore.update((l) => l.map((x) => (x.id === t.id ? { ...x, last_received: nowIso() } : x)))
     audit('inventory.agent_enroll', t.name, `sample data: ${r.devices} devices, ${r.software} software`)

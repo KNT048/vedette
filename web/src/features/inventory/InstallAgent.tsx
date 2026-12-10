@@ -10,7 +10,7 @@ import { Dialog, DialogClose, DialogContent, DialogFooter } from '@/components/u
 import { Segmented } from '@/components/ui/segmented'
 import { kindLabel } from '@/lib/deviceTypes'
 import { fmtRelative } from '@/lib/format'
-import { InstallPanel, TokenError } from './AgentsSection'
+import { InstallPanel, SetupAgain, TokenError } from './AgentsSection'
 import type { Platform } from './agentConfig'
 import { useAgentActions, useAgents } from './api'
 import { nameOf } from './nameOf'
@@ -153,37 +153,21 @@ export function InstallOnDeviceDialog({ d, onClose }: { d: DeviceDetail; onClose
   )
 }
 
-/** "Show setup" on a device's page: the token made for this device (its secret was shown once, when it was made) and the install
- *  command for the device's system with the token's place marked; a new token for the device is one click away when the old one
- *  is lost. */
+/** "Show setup" on a device's page: SetupAgain for the token made for this device (its secret was shown once, when it was made), on
+ *  the device's system when it is known (else the person picks it); a new token made there is the device's. No token yet: the install
+ *  flow that makes one. */
 export function AgentSetupDialog({ d, token, onClose }: { d: DeviceDetail; token: AgentToken | null; onClose: () => void }) {
   const { t } = useTranslation('inventory')
   const name = nameOf(d.asset, kindLabel(d.asset.kind))
   const q = useAgents(true)
-  const [fresh, setFresh] = useState(false)
   const known = osOf(d)
   const [picked, setPicked] = useState<PickOs | null>(known && known !== 'unsupported' ? known : null)
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onClose() }}>
       <DialogContent wide title={t('agents.setup.title', { name })} description={t('agents.setup.body')}>
-        {fresh || !token ? <AgentInstall tokenName={name} known={known} deviceId={d.asset.id} /> : (
+        {!token ? <AgentInstall tokenName={name} known={known} deviceId={d.asset.id} /> : (
           <QueryState query={q}>
-            {(data) => (
-              <div className="grid min-w-0 gap-4 [&>*]:min-w-0">
-                <p className="text-sm" data-testid="agent-setup-token">
-                  <span className="font-medium">{token.name}</span>{' '}
-                  <span className="whitespace-nowrap font-mono text-meta">{t('agents.tokenMask', { last4: token.last4 })}</span>{' '}
-                  <span className="text-meta text-muted">{token.expires_at ? t('agents.setup.expires', { when: fmtRelative(token.expires_at) }) : t('agents.noExpiry')}</span>
-                </p>
-                <div className="flex flex-wrap items-center gap-2">
-                  <p className="text-meta text-muted">{t('agents.setup.lost')}</p>
-                  <Button size="sm" onClick={() => setFresh(true)}>{t('agents.setup.newToken')}</Button>
-                </div>
-                <OsPicker platform={picked} onChange={setPicked} />
-                {picked ? <InstallPanel data={data} token="<TOKEN>" platform={picked} /> : null}
-                <DialogFooter><DialogClose asChild><Button>{t('common:close')}</Button></DialogClose></DialogFooter>
-              </div>
-            )}
+            {(data) => <SetupAgain data={data} token={{ ...token, device_id: d.asset.id }} tokenName={name} platform={picked} picker={<OsPicker platform={picked} onChange={setPicked} />} />}
           </QueryState>
         )}
       </DialogContent>

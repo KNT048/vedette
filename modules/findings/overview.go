@@ -115,19 +115,21 @@ type Overview struct {
 		// Affected: devices with an open finding by their most urgent status, the Vedette box included like any device.
 		Affected StatusCounts `json:"affected"`
 	} `json:"devices"`
-	Fixes       OverviewFixes     `json:"fixes"`
-	Exploited   ExploitedEvidence `json:"exploited"`
-	Input       int               `json:"input"`
-	Possible    PossibleCounts    `json:"possible"` // possible CVEs counted apart from the open findings
-	Public      *PublicExploited  `json:"public"`   // External exposure's exploited issues, read at every call; null while it is off
-	Held        []HeldCount       `json:"held"`     // of the open findings, those held open by the closing gate, by cause
-	First       []FirstItem       `json:"first"`
-	Trend       []int             `json:"trend"`
-	TrendStart  string            `json:"trend_start"`
-	Alerts      *SummaryAlerts    `json:"alerts"`
-	Incidents   *SummaryIncidents `json:"incidents"`
-	GeneratedAt string            `json:"generated_at"`
-	Stale       bool              `json:"stale"` // the findings changed since GeneratedAt: a newer answer is being computed
+	Fixes     OverviewFixes     `json:"fixes"`
+	Exploited ExploitedEvidence `json:"exploited"`
+	Input     int               `json:"input"`
+	Possible  PossibleCounts    `json:"possible"` // possible CVEs counted apart from the open findings
+	Public    *PublicExploited  `json:"public"`   // External exposure's exploited issues, read at every call; null while it is off
+	Held      []HeldCount       `json:"held"`     // of the open findings, those held open by the closing gate, by cause
+	// Mitigations: the findings a person marked mitigated (still affected, not closed), and those that need their eyes
+	Mitigations OverviewMitigations `json:"mitigations"`
+	First       []FirstItem         `json:"first"`
+	Trend       []int               `json:"trend"`
+	TrendStart  string              `json:"trend_start"`
+	Alerts      *SummaryAlerts      `json:"alerts"`
+	Incidents   *SummaryIncidents   `json:"incidents"`
+	GeneratedAt string              `json:"generated_at"`
+	Stale       bool                `json:"stale"` // the findings changed since GeneratedAt: a newer answer is being computed
 }
 
 type overviewCache struct {
@@ -439,6 +441,9 @@ func (h *FindingHandlers) overviewIn(ctx context.Context, src HomeSources, notif
 	if o.Held, err = s.heldCounts(ctx); err != nil {
 		return nil, err
 	}
+	if o.Mitigations, err = s.mitigationCounts(ctx); err != nil {
+		return nil, err
+	}
 	statuses, err := s.deviceStatuses(ctx, nil)
 	if err != nil {
 		return nil, err
@@ -640,6 +645,32 @@ func (s *Service) exploitedEvidence(ctx context.Context) (ExploitedEvidence, err
 		}
 		out.Newest = &NewestSignal{FindingID: newest.ID, CVE: newest.CVE, Device: deviceRef(refs{assets: as}.device(newest.AssetID)),
 			Source: reason.Name, Date: reason.Since.UTC().Format(time.DateOnly)}
+	}
+	return out, nil
+}
+
+// OverviewMitigations counts the findings a person marked mitigated (devices not ignored): still affected, so never counted as closed.
+// Check is those that need the person's eyes: a network reading after the mark still reached the flaw (NotSeen), or the review day
+// came (ReviewDue); a finding with both counts once.
+type OverviewMitigations struct {
+	Total     int `json:"total"`
+	NotSeen   int `json:"not_seen"`
+	ReviewDue int `json:"review_due"`
+	Check     int `json:"check"`
+}
+
+// mitigationCounts is Home's count of the mitigations (OverviewMitigations).
+func (s *Service) mitigationCounts(ctx context.Context) (OverviewMitigations, error) {
+	var out OverviewMitigations
+	rows, args, _, _, err := s.where(ctx, StateHandled, ListFilter{})
+	if err != nil {
+		return out, err
+	}
+	err = s.rd(ctx).QueryRowContext(ctx, `SELECT count(*), ifnull(sum(mitigation_seen_at IS NOT NULL), 0), ifnull(sum(review_told = 1), 0),
+		ifnull(sum(mitigation_seen_at IS NOT NULL OR review_told = 1), 0) FROM fnd_finding WHERE `+rows+` AND resolution = 'mitigated'`, args...).
+		Scan(&out.Total, &out.NotSeen, &out.ReviewDue, &out.Check)
+	if err != nil {
+		return out, fmt.Errorf("findings: overview: counting mitigations: %w", err)
 	}
 	return out, nil
 }

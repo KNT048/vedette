@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useState, type FormEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { toast } from 'sonner'
@@ -6,7 +6,7 @@ import { Download, Plus } from 'lucide-react'
 import { Notice, Section } from '@/components/common/PageHeader'
 import { InfoTip } from '@/components/common/InfoTip'
 import { DataTable, type ColumnDef } from '@/components/common/DataTable'
-import { CodeBlock } from '@/components/common/CodeBlock'
+import { CodeBlock, type CodeMark } from '@/components/common/CodeBlock'
 import { EmptyState, ModuleOff, QueryState, RequireModule } from '@/components/common/States'
 import { Chip } from '@/components/common/StatusChip'
 import { BusyNote } from '@/components/common/BusyNote'
@@ -14,11 +14,11 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogClose, DialogContent, DialogFooter } from '@/components/ui/dialog'
 import { Field, Input, Select } from '@/components/ui/input'
 import { Segmented } from '@/components/ui/segmented'
-import { dayOf, fmtDateTime, fmtRelative } from '@/lib/format'
+import { dayOf, fmtDate, fmtDateTime, fmtRelative } from '@/lib/format'
 import { useInstallKind, useModuleEnabled } from '@/lib/modules'
 import { useNow } from '@/lib/useNow'
 import { linuxOneLiner, OSQUERY_SCHEDULE, osquerySteps, windowsOneLiner, wazuhReaderSteps, type Platform } from './agentConfig'
-import { NO_BOX_ADDRESS } from './installScripts'
+import { NO_BOX_ADDRESS, TOKEN_PLACEHOLDER } from './installScripts'
 import { ApiError } from '@/lib/api'
 import { useAgentActions, useAgents, useWazuhActions } from './api'
 import { AGENT_COMMANDS, boxHostPort } from './AgentQuiet'
@@ -31,14 +31,14 @@ import { errorText } from '@/lib/errorText'
 const MOCK_BUILD = import.meta.env.DEV || import.meta.env.VITE_API_MOCK !== 'off'
 
 /** Numbered commands; `within` numbers them as the sub-steps of that step (1a, 1b …) when they sit under a numbered step. */
-function Steps({ items, ns, within }: { items: { key: string; file: string; code: string }[]; ns: string; within?: number }) {
+function Steps({ items, ns, within, mark }: { items: { key: string; file: string; code: string }[]; ns: string; within?: number; mark?: CodeMark }) {
   const { t } = useTranslation('inventory')
   return (
     <ol className="grid min-w-0 gap-4 [&>*]:min-w-0">
       {items.map((s, i) => (
         <li key={s.key} className="grid gap-1.5">
           <p className="text-sm font-medium">{within ? `${within}${String.fromCharCode(97 + i)}` : i + 1}. {t(`${ns}.${s.key}`)}</p>
-          <CodeBlock label={s.file} code={s.code} />
+          <CodeBlock label={s.file} code={s.code} mark={mark} />
         </li>
       ))}
     </ol>
@@ -137,11 +137,14 @@ function Downloads({ packages }: { packages: OsqueryPackage[] }) {
 }
 
 /** A one-line install and uninstall command for Linux or Windows Server, a readable script, a direct package download, and a manual
- *  install under "Advanced". `initial` picks the system first shown (a machine's own, from its row) while the picker stays. */
-export function InstallPanel({ data, token, platform: fixed, initial = 'linux' }: { data: AgentsResponse; token: string; platform?: Platform; initial?: Platform }) {
+ *  install under "Advanced". `initial` picks the system first shown (a machine's own, from its row) while the picker stays; `onPick`
+ *  hears a change of it. `token` is the secret, or TOKEN_PLACEHOLDER when it cannot be shown: its place is then marked in every command. */
+export function InstallPanel({ data, token, platform: fixed, initial = 'linux', onPick }: { data: AgentsResponse; token: string; platform?: Platform; initial?: Platform; onPick?: (p: Platform) => void }) {
   const { t } = useTranslation('inventory')
-  const [picked, setPlatform] = useState<Platform>(initial)
+  const [picked, setPicked] = useState<Platform>(initial)
+  const setPlatform = (p: Platform) => { setPicked(p); onPick?.(p) }
   const platform = fixed ?? picked
+  const mark: CodeMark | undefined = token === TOKEN_PLACEHOLDER ? { text: TOKEN_PLACEHOLDER, label: t('agents.again.mark'), copied: t('agents.again.copied') } : undefined
   const box = data.server_url
   if (box.includes(NO_BOX_ADDRESS)) return <NoBoxAddress />
   const inst = data.install[platform]
@@ -169,7 +172,7 @@ export function InstallPanel({ data, token, platform: fixed, initial = 'linux' }
         </div>
         <p className="text-meta text-muted">{t(`agents.install.${platform}How`)}</p>
         {packages.length ? null : <Notice tone="warn" role="status" className="mb-0" title={t('agents.download.none')} info={t('agents.download.noneInfo')} />}
-        <CodeBlock label={t(`agents.install.${platform}Label`)} code={one(box, inst.sha256, token)} />
+        <CodeBlock label={t(`agents.install.${platform}Label`)} code={one(box, inst.sha256, token)} mark={mark} />
         {platform === 'linux' ? <p className="text-meta text-muted">{t('agents.install.worksOn')}</p> : null}
         <p className="text-meta"><span className="font-medium">{t('agents.install.sha')}:</span> <code className="break-all font-mono text-meta">{inst.sha256}</code></p>
       </div>
@@ -194,7 +197,7 @@ export function InstallPanel({ data, token, platform: fixed, initial = 'linux' }
             <p className="text-meta text-muted">{t('agents.install.advancedBody')}</p>
             <InfoTip topic={t('agents.install.advanced')}><p>{t('agents.install.advancedBodyInfo')}</p><p>{t('agents.fingerprint')}</p><p>{t('agents.ownPaths')}</p></InfoTip>
           </div>
-          <Steps items={osquerySteps(platform, box, token, packages)} ns={`agents.steps.${platform}`} />
+          <Steps items={osquerySteps(platform, box, token, packages)} ns={`agents.steps.${platform}`} mark={mark} />
           <div className="grid gap-1.5">
             <div className="flex items-center gap-1">
               <p className="text-sm font-medium">{t('agents.install.queries')}</p>
@@ -407,23 +410,64 @@ function Expiry({ token: k }: { token: AgentToken }) {
 
 const Made = ({ at }: { at: string }) => <time dateTime={at} title={fmtDateTime(at)} className="whitespace-nowrap">{fmtRelative(at)}</time>
 
-/** "Show setup": the token (its secret was shown once, when it was made) and the install command with <TOKEN> in its place, for the
- *  machine's own system when it is opened from a machine's row. An expired token's command no longer enrols a machine: said first. */
-function TokenSetupDialog({ data, token: k, os, onClose }: { data: AgentsResponse; token: AgentToken; os?: Platform; onClose: () => void }) {
+/** Show setup again, after the token's one showing (the box keeps only its last 4 characters). The way that runs comes first: "New
+ *  token for this machine" makes one in one click (for the same device when the token was made for one) and shows the full command
+ *  with it, once, as any new token. Below, the command for the token the person saved, with TOKEN_PLACEHOLDER in its place: marked
+ *  in every block, and copying one says what to replace. `platform` fixes the system (null: none picked yet, so no command; `picker`
+ *  is the caller's own choice of it); otherwise the panel's picker starts on `initial`. */
+export function SetupAgain({ data, token: k, tokenName, platform, initial, picker }: { data: AgentsResponse; token: AgentToken; tokenName: string; platform?: Platform | null; initial?: Platform; picker?: ReactNode }) {
+  const { t } = useTranslation('inventory')
+  const { create } = useAgentActions()
+  const [made, setMade] = useState<CreateTokenResult | null>(null)
+  const [error, setError] = useState<unknown>(null)
+  // the system last picked in the panel, so the command of the new token opens on it
+  const [last, setLast] = useState<Platform | undefined>(initial)
+  const make = () => {
+    setError(null)
+    create.mutate({ name: tokenName.slice(0, 64), kind: 'osquery', expires_in_days: 7, device_id: k.device_id ?? undefined }, { onSuccess: setMade, onError: setError })
+  }
+  const panel = (secret: string) => (platform === null ? null
+    : <InstallPanel data={data} token={secret} platform={platform} initial={last} onPick={setLast} />)
+  if (made) {
+    return (
+      <div className="grid min-w-0 gap-4 [&>*]:min-w-0">
+        <CodeBlock label={t('agents.tokenLabel')} code={made.secret} />
+        <div className="flex items-center gap-1"><p className="text-meta text-warn">{t('agents.tokenOnce')}</p><InfoTip>{t('agents.tokenOnceInfo')}</InfoTip></div>
+        {picker}
+        {panel(made.secret)}
+        <DialogFooter><DialogClose asChild><Button variant="primary">{t('agents.done')}</Button></DialogClose></DialogFooter>
+      </div>
+    )
+  }
+  return (
+    <div className="grid min-w-0 gap-4 [&>*]:min-w-0">
+      <p className="text-sm" data-testid="agent-setup-token">
+        <span className="font-medium">{k.name}</span>{' '}
+        <span className="whitespace-nowrap font-mono text-meta">{t('agents.tokenMask', { last4: k.last4 })}</span>{' '}
+        {isExpired(k) ? null : <span className="text-meta text-muted">{k.expires_at ? t('agents.setup.expires', { when: fmtRelative(k.expires_at) }) : t('agents.noExpiry')}</span>}
+      </p>
+      {isExpired(k) ? <Notice tone="warn" role="status" className="mb-0" title={t('agents.setupExpired')} info={t('agents.setupExpiredInfo')} /> : null}
+      <div className="grid justify-items-start gap-2 rounded-md border border-rule bg-surface p-3" data-testid="setup-new-token">
+        <p className="text-sm">{t('agents.again.why')}</p>
+        <Button variant="primary" busy={create.isPending} busyLabel={t('common:busy.creating')} onClick={make}>{t('agents.again.newToken')}</Button>
+        {error ? <div className="w-full"><TokenError error={error} onRemoved={() => setError(null)} /></div> : null}
+      </div>
+      <h3 className="text-sm font-semibold">{t('agents.again.saved')}</h3>
+      {picker}
+      {panel(TOKEN_PLACEHOLDER)}
+      <DialogFooter><DialogClose asChild><Button>{t('common:close')}</Button></DialogClose></DialogFooter>
+    </div>
+  )
+}
+
+/** "Show setup" in the Agents tab: SetupAgain for the token, on the machine's own system when it is opened from a machine's row; a new
+ *  token made there is named after that machine. An expired token's command no longer enrols a machine: said first. */
+function TokenSetupDialog({ data, token: k, os, host, onClose }: { data: AgentsResponse; token: AgentToken; os?: Platform; host?: string; onClose: () => void }) {
   const { t } = useTranslation('inventory')
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onClose() }}>
       <DialogContent wide title={t('agents.configTitle', { name: k.name })} description={t('agents.configBody')} info={t('agents.configBodyInfo')}>
-        <div className="grid min-w-0 gap-4 [&>*]:min-w-0">
-          <p className="text-sm" data-testid="agent-setup-token">
-            <span className="font-medium">{k.name}</span>{' '}
-            <span className="whitespace-nowrap font-mono text-meta">{t('agents.tokenMask', { last4: k.last4 })}</span>{' '}
-            {isExpired(k) ? null : <span className="text-meta text-muted">{k.expires_at ? t('agents.setup.expires', { when: fmtRelative(k.expires_at) }) : t('agents.noExpiry')}</span>}
-          </p>
-          {isExpired(k) ? <Notice tone="warn" role="status" className="mb-0" title={t('agents.setupExpired')} info={t('agents.setupExpiredInfo')} /> : null}
-          <InstallPanel data={data} token="<TOKEN>" initial={os} />
-          <DialogFooter><DialogClose asChild><Button>{t('common:close')}</Button></DialogClose></DialogFooter>
-        </div>
+        <SetupAgain data={data} token={k} tokenName={host || k.name} initial={os} />
       </DialogContent>
     </Dialog>
   )
@@ -474,7 +518,7 @@ function RemoveTokenDialog({ token: k, machines, onClose }: { token: AgentToken;
 /** Under this width of its own (rem) a list draws its rows as the phone does: the columns would squeeze names and buttons. */
 const LIST_BELOW = 60
 
-type Open = { setup: (k: AgentToken, os?: Platform) => void; remove: (k: AgentToken) => void }
+type Open = { setup: (k: AgentToken, os?: Platform, host?: string) => void; remove: (k: AgentToken) => void }
 
 /** The tokens no machine has enrolled with yet: what is still to be run somewhere. A token moves to the machines list below once a
  *  machine enrols with it. */
@@ -526,15 +570,33 @@ function WaitingTokens({ tokens, all, open, onCreate }: { tokens: AgentToken[]; 
   )
 }
 
+/** The record a replaced one gave way to: the newest record of the same machine name (any case) that is not replaced itself and
+ *  enrolled after it. The box decides "replaced" by what it saw of the two (one source address) but does not name the newer record in
+ *  the list, so the name it enrolled under, the same on a reinstall, links them here; undefined when none matches (then the old record
+ *  stays in the list, as before). */
+function replacerOf(old: AgentNode, nodes: AgentNode[]): AgentNode | undefined {
+  const host = old.host.toLowerCase()
+  const after = Date.parse(old.enrolled_at)
+  return nodes.filter((n) => n.id !== old.id && n.state !== 'replaced' && n.host.toLowerCase() === host && Date.parse(n.enrolled_at) > after)
+    .reduce<AgentNode | undefined>((a, n) => (!a || Date.parse(n.enrolled_at) > Date.parse(a.enrolled_at) ? n : a), undefined)
+}
+
 /** Every enrolled agent with its state from its own check-ins, and the token it enrolled with: Show setup gives that token's install
  *  command again, Remove removes the token (every machine of it stops). A quiet or never-reporting one says what to run on the machine;
- *  a record left behind (replaced, or a silent machine of a token others still use) is removed alone. */
-function MachinesTable({ nodes, tokens, box, open }: { nodes: AgentNode[]; tokens: Map<string, AgentToken>; box: string; open: Open }) {
+ *  a record left behind (replaced, or a silent machine of a token others still use) is removed alone. One row per machine: a reinstall's
+ *  old record leaves the list once the new install has reported, for a muted line under "Show replaced (n)"; until then both rows show
+ *  and the old one says it is being replaced. */
+function MachinesTable({ nodes: all, tokens, box, open }: { nodes: AgentNode[]; tokens: Map<string, AgentToken>; box: string; open: Open }) {
   const { t } = useTranslation('inventory')
   const { removeNode } = useAgentActions()
+  const [showOld, setShowOld] = useState(false)
+  const newer = new Map(all.filter((n) => n.state === 'replaced').map((n) => [n.id, replacerOf(n, all)]))
+  const settled = (n: AgentNode) => !!newer.get(n.id)?.last_result_at
+  const nodes = all.filter((n) => !settled(n))
+  const old = all.filter(settled)
   const hp = boxHostPort(box)
   // another machine (not an old, replaced record) uses the token: removing the token would stop it too
-  const shared = (n: AgentNode) => nodes.some((o) => o.id !== n.id && o.token_id === n.token_id && o.state !== 'replaced')
+  const shared = (n: AgentNode) => all.some((o) => o.id !== n.id && o.token_id === n.token_id && o.state !== 'replaced')
   // The box enrols no machine with an expired token, a known one included (agent-intake Enroll): a removed record does not come back
   const lapsed = (n: AgentNode) => { const k = tokens.get(n.token_id); return !k || isExpired(k) }
   const removeRecord = (n: AgentNode) => (
@@ -544,7 +606,10 @@ function MachinesTable({ nodes, tokens, box, open }: { nodes: AgentNode[]; token
   /** What the state asks of the person: the steps for a quiet agent, a short note otherwise; "Remove record" where the record alone should go. */
   const todo = (n: AgentNode) => {
     if (n.state === 'reporting') return null
-    if (n.state === 'replaced') return <span className="grid justify-items-start gap-1"><span className="text-caption text-muted">{t('agents.machines.replacedNote')}</span>{removeRecord(n)}</span>
+    if (n.state === 'replaced') {
+      const by = newer.get(n.id)
+      return <span className="grid justify-items-start gap-1"><span className="text-caption text-muted">{by ? t('agents.machines.replacingNote', { when: fmtRelative(by.enrolled_at) }) : t('agents.machines.replacedNote')}</span>{removeRecord(n)}</span>
+    }
     if (n.state === 'never_reported') return <span className="text-caption text-muted">{t('agents.machines.neverNote')}</span>
     const cmd = AGENT_COMMANDS[n.os]
     return (
@@ -563,7 +628,7 @@ function MachinesTable({ nodes, tokens, box, open }: { nodes: AgentNode[]; token
     if (!k || n.state === 'replaced') return null
     return (
       <div className="flex justify-end gap-2 whitespace-nowrap">
-        <Button size="sm" onClick={() => open.setup(k, n.os)} aria-label={t('agents.machines.showSetup', { host: n.host })}>{t('agents.config')}</Button>
+        <Button size="sm" onClick={() => open.setup(k, n.os, n.host)} aria-label={t('agents.machines.showSetup', { host: n.host })}>{t('agents.config')}</Button>
         <Button size="sm" onClick={() => open.remove(k)} aria-label={t('agents.machines.removeToken', { host: n.host })}>{t('agents.remove.button')}</Button>
       </div>
     )
@@ -606,6 +671,29 @@ function MachinesTable({ nodes, tokens, box, open }: { nodes: AgentNode[]; token
               actions={actions(n)}>{todo(n)}</ListRow>
           )
         }} />
+      {old.length ? (
+        <div className="grid justify-items-start gap-1.5">
+          <Button size="sm" variant="ghost" aria-expanded={showOld} aria-controls="agents-replaced" onClick={() => setShowOld((v) => !v)}>
+            {t(showOld ? 'agents.machines.hideReplaced' : 'agents.machines.showReplaced', { count: old.length })}
+          </Button>
+          {showOld ? (
+            <ul id="agents-replaced" aria-label={t('agents.machines.replacedCaption')} className="grid w-full gap-3 sm:gap-1.5">
+              {old.map((n) => {
+                const k = tokens.get(n.token_id)
+                return (
+                  <li key={n.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-meta text-muted">
+                    <span className="min-w-0 [overflow-wrap:anywhere]">
+                      <span className="font-medium">{n.host}</span> · {t(`agents.machines.system.${n.os}`)} · {t('agents.machines.replacedOn', { date: fmtDate(newer.get(n.id)!.enrolled_at) })}
+                      {k ? <> · {t('agents.machines.tokenLine', { name: k.name, last4: k.last4 })}</> : null}
+                    </span>
+                    {removeRecord(n)}
+                  </li>
+                )
+              })}
+            </ul>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   )
 }
@@ -628,14 +716,14 @@ export function AgentsSection() {
 function AgentsBody({ d }: { d: AgentsResponse }) {
   const { t } = useTranslation('inventory')
   const [creating, setCreating] = useState(false)
-  const [showing, setShowing] = useState<{ id: string; os?: Platform } | null>(null)
+  const [showing, setShowing] = useState<{ id: string; os?: Platform; host?: string } | null>(null)
   const [removing, setRemoving] = useState<string | null>(null)
   const tokens = new Map(d.tokens.map((k) => [k.id, k]))
   // a token is in use when a machine is enrolled with it now (the box's own link, node → token): an old record a newer enrolment
   // replaced is no machine of it, so a token with only those waits on top, where it can be seen and removed
   const used = new Set(d.nodes.filter((n) => n.state !== 'replaced').map((n) => n.token_id))
   const waiting = d.tokens.filter((k) => !used.has(k.id))
-  const open: Open = { setup: (k, os) => setShowing({ id: k.id, os }), remove: (k) => setRemoving(k.id) }
+  const open: Open = { setup: (k, os, host) => setShowing({ id: k.id, os, host }), remove: (k) => setRemoving(k.id) }
   const shown = showing ? tokens.get(showing.id) : undefined
   const gone = removing ? tokens.get(removing) : undefined
   return (
@@ -653,7 +741,7 @@ function AgentsBody({ d }: { d: AgentsResponse }) {
         </details>
       ) : <Notice tone="warn" role="status" className="mb-0 max-w-3xl" title={t('agents.page.none')} info={t('agents.page.noneInfo')} />}
       <CreateDialog open={creating} onOpenChange={setCreating} data={d} />
-      {shown ? <TokenSetupDialog key={shown.id} data={d} token={shown} os={showing?.os} onClose={() => setShowing(null)} /> : null}
+      {shown ? <TokenSetupDialog key={shown.id} data={d} token={shown} os={showing?.os} host={showing?.host} onClose={() => setShowing(null)} /> : null}
       {gone ? <RemoveTokenDialog key={gone.id} token={gone} machines={d.nodes.filter((n) => n.token_id === gone.id)} onClose={() => setRemoving(null)} /> : null}
     </div>
   )

@@ -94203,7 +94203,8 @@ type FindingsGetFindingsHandledOKItemsItem struct {
 	Cve    string                                      `json:"cve"`
 	Device FindingsGetFindingsHandledOKItemsItemDevice `json:"device"`
 	// Who and how, from stored fields: "Patched by Vedette: version moved 6.24 → 7.23 (18 Nov)",
-	// "Mitigated by (17 Nov): ".
+	// "Mitigated by (17 Nov): ". A mitigation is not a close: the flaw is still there, Vedette keeps
+	// checking it and reminds on its review day.
 	Handled  FindingsGetFindingsHandledOKItemsItemHandled     `json:"handled"`
 	ID       string                                           `json:"id"`
 	Severity NilFindingsGetFindingsHandledOKItemsItemSeverity `json:"severity"`
@@ -95009,7 +95010,8 @@ func (s *FindingsGetFindingsHandledOKItemsItemDeviceKind) UnmarshalText(data []b
 }
 
 // Who and how, from stored fields: "Patched by Vedette: version moved 6.24 → 7.23 (18 Nov)",
-// "Mitigated by (17 Nov): ".
+// "Mitigated by (17 Nov): ". A mitigation is not a close: the flaw is still there, Vedette keeps
+// checking it and reminds on its review day.
 type FindingsGetFindingsHandledOKItemsItemHandled struct {
 	// Accepted: the last day; the finding reopens by itself after it. null otherwise.
 	AcceptedUntil NilDate   `json:"accepted_until"`
@@ -95019,11 +95021,18 @@ type FindingsGetFindingsHandledOKItemsItemHandled struct {
 	By string `json:"by"`
 	// Via version_moved: the version that was affected.
 	FromVersion NilString `json:"from_version"`
-	Note        NilString `json:"note"`
+	// Mitigated: a network reading after the mark still reached the flaw; null when none has.
+	MitigationSeen NilFindingsGetFindingsHandledOKItemsItemHandledMitigationSeen `json:"mitigation_seen"`
+	Note           NilString                                                     `json:"note"`
 	// Patched = the fixed version is installed or the software is gone; mitigated = a workaround is in
 	// place, the flaw is still in the software; accepted = a person decided to live with it until a day;
 	// not_relevant = it does not apply to this device; false_positive = the match was wrong.
 	Resolution FindingsGetFindingsHandledOKItemsItemHandledResolution `json:"resolution"`
+	// Mitigated: the day the measure is due for review (UTC). null otherwise.
+	ReviewAt NilDate `json:"review_at"`
+	// Mitigated: the review day came; Vedette reminded once and the finding stays mitigated until a person
+	// marks it again or reopens it.
+	ReviewDue bool `json:"review_due"`
 	// Via version_moved: the version now installed.
 	ToVersion NilString `json:"to_version"`
 	// How it was handled: person = a person marked it; version_moved = the software moved past the
@@ -95059,6 +95068,11 @@ func (s *FindingsGetFindingsHandledOKItemsItemHandled) GetFromVersion() NilStrin
 	return s.FromVersion
 }
 
+// GetMitigationSeen returns the value of MitigationSeen.
+func (s *FindingsGetFindingsHandledOKItemsItemHandled) GetMitigationSeen() NilFindingsGetFindingsHandledOKItemsItemHandledMitigationSeen {
+	return s.MitigationSeen
+}
+
 // GetNote returns the value of Note.
 func (s *FindingsGetFindingsHandledOKItemsItemHandled) GetNote() NilString {
 	return s.Note
@@ -95067,6 +95081,16 @@ func (s *FindingsGetFindingsHandledOKItemsItemHandled) GetNote() NilString {
 // GetResolution returns the value of Resolution.
 func (s *FindingsGetFindingsHandledOKItemsItemHandled) GetResolution() FindingsGetFindingsHandledOKItemsItemHandledResolution {
 	return s.Resolution
+}
+
+// GetReviewAt returns the value of ReviewAt.
+func (s *FindingsGetFindingsHandledOKItemsItemHandled) GetReviewAt() NilDate {
+	return s.ReviewAt
+}
+
+// GetReviewDue returns the value of ReviewDue.
+func (s *FindingsGetFindingsHandledOKItemsItemHandled) GetReviewDue() bool {
+	return s.ReviewDue
 }
 
 // GetToVersion returns the value of ToVersion.
@@ -95099,6 +95123,11 @@ func (s *FindingsGetFindingsHandledOKItemsItemHandled) SetFromVersion(val NilStr
 	s.FromVersion = val
 }
 
+// SetMitigationSeen sets the value of MitigationSeen.
+func (s *FindingsGetFindingsHandledOKItemsItemHandled) SetMitigationSeen(val NilFindingsGetFindingsHandledOKItemsItemHandledMitigationSeen) {
+	s.MitigationSeen = val
+}
+
 // SetNote sets the value of Note.
 func (s *FindingsGetFindingsHandledOKItemsItemHandled) SetNote(val NilString) {
 	s.Note = val
@@ -95109,6 +95138,16 @@ func (s *FindingsGetFindingsHandledOKItemsItemHandled) SetResolution(val Finding
 	s.Resolution = val
 }
 
+// SetReviewAt sets the value of ReviewAt.
+func (s *FindingsGetFindingsHandledOKItemsItemHandled) SetReviewAt(val NilDate) {
+	s.ReviewAt = val
+}
+
+// SetReviewDue sets the value of ReviewDue.
+func (s *FindingsGetFindingsHandledOKItemsItemHandled) SetReviewDue(val bool) {
+	s.ReviewDue = val
+}
+
 // SetToVersion sets the value of ToVersion.
 func (s *FindingsGetFindingsHandledOKItemsItemHandled) SetToVersion(val NilString) {
 	s.ToVersion = val
@@ -95117,6 +95156,36 @@ func (s *FindingsGetFindingsHandledOKItemsItemHandled) SetToVersion(val NilStrin
 // SetVia sets the value of Via.
 func (s *FindingsGetFindingsHandledOKItemsItemHandled) SetVia(val FindingsGetFindingsHandledOKItemsItemHandledVia) {
 	s.Via = val
+}
+
+// Mitigation not seen: a network reading newer than the mark still reached the flaw (the service the
+// measure should have closed still answers). The finding stays mitigated: a person decides.
+type FindingsGetFindingsHandledOKItemsItemHandledMitigationSeen struct {
+	// When the reading was taken: the newest one after the mark.
+	At time.Time `json:"at"`
+	// What reached the flaw, in words: "a network scan still saw OpenSSH 9.6p1 answering", "a safe check
+	// still found the flaw".
+	What string `json:"what"`
+}
+
+// GetAt returns the value of At.
+func (s *FindingsGetFindingsHandledOKItemsItemHandledMitigationSeen) GetAt() time.Time {
+	return s.At
+}
+
+// GetWhat returns the value of What.
+func (s *FindingsGetFindingsHandledOKItemsItemHandledMitigationSeen) GetWhat() string {
+	return s.What
+}
+
+// SetAt sets the value of At.
+func (s *FindingsGetFindingsHandledOKItemsItemHandledMitigationSeen) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetWhat sets the value of What.
+func (s *FindingsGetFindingsHandledOKItemsItemHandledMitigationSeen) SetWhat(val string) {
+	s.What = val
 }
 
 // Patched = the fixed version is installed or the software is gone; mitigated = a workaround is in
@@ -103031,7 +103100,10 @@ func (s *FindingsGetFindingsIDViewOKDeviceKind) UnmarshalText(data []byte) error
 type FindingsGetFindingsIDViewOKEventsItem struct {
 	// "system" or the person.
 	Actor string `json:"actor"`
-	// Held = the data no longer detects the finding and nothing proves it gone: it stays open (note: why).
+	// Held = the data no longer detects the finding and nothing proves it gone: it stays open (note: why);
+	// mitigation_not_seen = a network reading after a person's mitigation still reached the flaw (note:
+	// what saw it), the finding stays mitigated; review_due = a mitigation's review day came, the finding
+	// stays mitigated.
 	Kind FindingsGetFindingsIDViewOKEventsItemKind `json:"kind"`
 	// Urgency_changed: the new layer.
 	Layer NilInt    `json:"layer"`
@@ -103113,7 +103185,10 @@ func (s *FindingsGetFindingsIDViewOKEventsItem) SetVia(val NilFindingsGetFinding
 	s.Via = val
 }
 
-// Held = the data no longer detects the finding and nothing proves it gone: it stays open (note: why).
+// Held = the data no longer detects the finding and nothing proves it gone: it stays open (note: why);
+// mitigation_not_seen = a network reading after a person's mitigation still reached the flaw (note:
+// what saw it), the finding stays mitigated; review_due = a mitigation's review day came, the finding
+// stays mitigated.
 type FindingsGetFindingsIDViewOKEventsItemKind string
 
 const (
@@ -103128,6 +103203,8 @@ const (
 	FindingsGetFindingsIDViewOKEventsItemKindNoLongerDetected  FindingsGetFindingsIDViewOKEventsItemKind = "no_longer_detected"
 	FindingsGetFindingsIDViewOKEventsItemKindAcceptanceExpired FindingsGetFindingsIDViewOKEventsItemKind = "acceptance_expired"
 	FindingsGetFindingsIDViewOKEventsItemKindHeld              FindingsGetFindingsIDViewOKEventsItemKind = "held"
+	FindingsGetFindingsIDViewOKEventsItemKindMitigationNotSeen FindingsGetFindingsIDViewOKEventsItemKind = "mitigation_not_seen"
+	FindingsGetFindingsIDViewOKEventsItemKindReviewDue         FindingsGetFindingsIDViewOKEventsItemKind = "review_due"
 )
 
 // AllValues returns all FindingsGetFindingsIDViewOKEventsItemKind values.
@@ -103144,6 +103221,8 @@ func (FindingsGetFindingsIDViewOKEventsItemKind) AllValues() []FindingsGetFindin
 		FindingsGetFindingsIDViewOKEventsItemKindNoLongerDetected,
 		FindingsGetFindingsIDViewOKEventsItemKindAcceptanceExpired,
 		FindingsGetFindingsIDViewOKEventsItemKindHeld,
+		FindingsGetFindingsIDViewOKEventsItemKindMitigationNotSeen,
+		FindingsGetFindingsIDViewOKEventsItemKindReviewDue,
 	}
 }
 
@@ -103171,6 +103250,10 @@ func (s FindingsGetFindingsIDViewOKEventsItemKind) MarshalText() ([]byte, error)
 	case FindingsGetFindingsIDViewOKEventsItemKindAcceptanceExpired:
 		return []byte(s), nil
 	case FindingsGetFindingsIDViewOKEventsItemKindHeld:
+		return []byte(s), nil
+	case FindingsGetFindingsIDViewOKEventsItemKindMitigationNotSeen:
+		return []byte(s), nil
+	case FindingsGetFindingsIDViewOKEventsItemKindReviewDue:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -103212,6 +103295,12 @@ func (s *FindingsGetFindingsIDViewOKEventsItemKind) UnmarshalText(data []byte) e
 		return nil
 	case FindingsGetFindingsIDViewOKEventsItemKindHeld:
 		*s = FindingsGetFindingsIDViewOKEventsItemKindHeld
+		return nil
+	case FindingsGetFindingsIDViewOKEventsItemKindMitigationNotSeen:
+		*s = FindingsGetFindingsIDViewOKEventsItemKindMitigationNotSeen
+		return nil
+	case FindingsGetFindingsIDViewOKEventsItemKindReviewDue:
+		*s = FindingsGetFindingsIDViewOKEventsItemKindReviewDue
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -103614,7 +103703,8 @@ func (s *FindingsGetFindingsIDViewOKFixKind) UnmarshalText(data []byte) error {
 }
 
 // Who and how, from stored fields: "Patched by Vedette: version moved 6.24 → 7.23 (18 Nov)",
-// "Mitigated by (17 Nov): ".
+// "Mitigated by (17 Nov): ". A mitigation is not a close: the flaw is still there, Vedette keeps
+// checking it and reminds on its review day.
 type FindingsGetFindingsIDViewOKHandled struct {
 	// Accepted: the last day; the finding reopens by itself after it. null otherwise.
 	AcceptedUntil NilDate   `json:"accepted_until"`
@@ -103624,11 +103714,18 @@ type FindingsGetFindingsIDViewOKHandled struct {
 	By string `json:"by"`
 	// Via version_moved: the version that was affected.
 	FromVersion NilString `json:"from_version"`
-	Note        NilString `json:"note"`
+	// Mitigated: a network reading after the mark still reached the flaw; null when none has.
+	MitigationSeen NilFindingsGetFindingsIDViewOKHandledMitigationSeen `json:"mitigation_seen"`
+	Note           NilString                                           `json:"note"`
 	// Patched = the fixed version is installed or the software is gone; mitigated = a workaround is in
 	// place, the flaw is still in the software; accepted = a person decided to live with it until a day;
 	// not_relevant = it does not apply to this device; false_positive = the match was wrong.
 	Resolution FindingsGetFindingsIDViewOKHandledResolution `json:"resolution"`
+	// Mitigated: the day the measure is due for review (UTC). null otherwise.
+	ReviewAt NilDate `json:"review_at"`
+	// Mitigated: the review day came; Vedette reminded once and the finding stays mitigated until a person
+	// marks it again or reopens it.
+	ReviewDue bool `json:"review_due"`
 	// Via version_moved: the version now installed.
 	ToVersion NilString `json:"to_version"`
 	// How it was handled: person = a person marked it; version_moved = the software moved past the
@@ -103664,6 +103761,11 @@ func (s *FindingsGetFindingsIDViewOKHandled) GetFromVersion() NilString {
 	return s.FromVersion
 }
 
+// GetMitigationSeen returns the value of MitigationSeen.
+func (s *FindingsGetFindingsIDViewOKHandled) GetMitigationSeen() NilFindingsGetFindingsIDViewOKHandledMitigationSeen {
+	return s.MitigationSeen
+}
+
 // GetNote returns the value of Note.
 func (s *FindingsGetFindingsIDViewOKHandled) GetNote() NilString {
 	return s.Note
@@ -103672,6 +103774,16 @@ func (s *FindingsGetFindingsIDViewOKHandled) GetNote() NilString {
 // GetResolution returns the value of Resolution.
 func (s *FindingsGetFindingsIDViewOKHandled) GetResolution() FindingsGetFindingsIDViewOKHandledResolution {
 	return s.Resolution
+}
+
+// GetReviewAt returns the value of ReviewAt.
+func (s *FindingsGetFindingsIDViewOKHandled) GetReviewAt() NilDate {
+	return s.ReviewAt
+}
+
+// GetReviewDue returns the value of ReviewDue.
+func (s *FindingsGetFindingsIDViewOKHandled) GetReviewDue() bool {
+	return s.ReviewDue
 }
 
 // GetToVersion returns the value of ToVersion.
@@ -103704,6 +103816,11 @@ func (s *FindingsGetFindingsIDViewOKHandled) SetFromVersion(val NilString) {
 	s.FromVersion = val
 }
 
+// SetMitigationSeen sets the value of MitigationSeen.
+func (s *FindingsGetFindingsIDViewOKHandled) SetMitigationSeen(val NilFindingsGetFindingsIDViewOKHandledMitigationSeen) {
+	s.MitigationSeen = val
+}
+
 // SetNote sets the value of Note.
 func (s *FindingsGetFindingsIDViewOKHandled) SetNote(val NilString) {
 	s.Note = val
@@ -103714,6 +103831,16 @@ func (s *FindingsGetFindingsIDViewOKHandled) SetResolution(val FindingsGetFindin
 	s.Resolution = val
 }
 
+// SetReviewAt sets the value of ReviewAt.
+func (s *FindingsGetFindingsIDViewOKHandled) SetReviewAt(val NilDate) {
+	s.ReviewAt = val
+}
+
+// SetReviewDue sets the value of ReviewDue.
+func (s *FindingsGetFindingsIDViewOKHandled) SetReviewDue(val bool) {
+	s.ReviewDue = val
+}
+
 // SetToVersion sets the value of ToVersion.
 func (s *FindingsGetFindingsIDViewOKHandled) SetToVersion(val NilString) {
 	s.ToVersion = val
@@ -103722,6 +103849,36 @@ func (s *FindingsGetFindingsIDViewOKHandled) SetToVersion(val NilString) {
 // SetVia sets the value of Via.
 func (s *FindingsGetFindingsIDViewOKHandled) SetVia(val FindingsGetFindingsIDViewOKHandledVia) {
 	s.Via = val
+}
+
+// Mitigation not seen: a network reading newer than the mark still reached the flaw (the service the
+// measure should have closed still answers). The finding stays mitigated: a person decides.
+type FindingsGetFindingsIDViewOKHandledMitigationSeen struct {
+	// When the reading was taken: the newest one after the mark.
+	At time.Time `json:"at"`
+	// What reached the flaw, in words: "a network scan still saw OpenSSH 9.6p1 answering", "a safe check
+	// still found the flaw".
+	What string `json:"what"`
+}
+
+// GetAt returns the value of At.
+func (s *FindingsGetFindingsIDViewOKHandledMitigationSeen) GetAt() time.Time {
+	return s.At
+}
+
+// GetWhat returns the value of What.
+func (s *FindingsGetFindingsIDViewOKHandledMitigationSeen) GetWhat() string {
+	return s.What
+}
+
+// SetAt sets the value of At.
+func (s *FindingsGetFindingsIDViewOKHandledMitigationSeen) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetWhat sets the value of What.
+func (s *FindingsGetFindingsIDViewOKHandledMitigationSeen) SetWhat(val string) {
+	s.What = val
 }
 
 // Patched = the fixed version is installed or the software is gone; mitigated = a workaround is in
@@ -107039,8 +107196,10 @@ type FindingsGetFindingsOverviewOK struct {
 	Incidents NilFindingsGetFindingsOverviewOKIncidents `json:"incidents"`
 	// Devices that wait for an answer in Needs your input: one per device card or device not added that
 	// has findings; the one card of devices not added with no finding is a review and is not counted.
-	Input int                               `json:"input"`
-	Open  FindingsGetFindingsOverviewOKOpen `json:"open"`
+	Input int `json:"input"`
+	// Mitigations: a measure blocks the attack, the flaw is still there; Home lists those to check.
+	Mitigations FindingsGetFindingsOverviewOKMitigations `json:"mitigations"`
+	Open        FindingsGetFindingsOverviewOKOpen        `json:"open"`
 	// Possible CVEs (Vedette cannot decide them), counted apart from the open findings: "158 open findings
 	// · 16 possible".
 	Possible FindingsGetFindingsOverviewOKPossible `json:"possible"`
@@ -107101,6 +107260,11 @@ func (s *FindingsGetFindingsOverviewOK) GetIncidents() NilFindingsGetFindingsOve
 // GetInput returns the value of Input.
 func (s *FindingsGetFindingsOverviewOK) GetInput() int {
 	return s.Input
+}
+
+// GetMitigations returns the value of Mitigations.
+func (s *FindingsGetFindingsOverviewOK) GetMitigations() FindingsGetFindingsOverviewOKMitigations {
+	return s.Mitigations
 }
 
 // GetOpen returns the value of Open.
@@ -107176,6 +107340,11 @@ func (s *FindingsGetFindingsOverviewOK) SetIncidents(val NilFindingsGetFindingsO
 // SetInput sets the value of Input.
 func (s *FindingsGetFindingsOverviewOK) SetInput(val int) {
 	s.Input = val
+}
+
+// SetMitigations sets the value of Mitigations.
+func (s *FindingsGetFindingsOverviewOK) SetMitigations(val FindingsGetFindingsOverviewOKMitigations) {
+	s.Mitigations = val
 }
 
 // SetOpen sets the value of Open.
@@ -110836,6 +111005,58 @@ func (s *FindingsGetFindingsOverviewOKIncidents) SetOpen(val int) {
 // SetUrgent sets the value of Urgent.
 func (s *FindingsGetFindingsOverviewOKIncidents) SetUrgent(val int) {
 	s.Urgent = val
+}
+
+// Mitigations: a measure blocks the attack, the flaw is still there; Home lists those to check.
+type FindingsGetFindingsOverviewOKMitigations struct {
+	// Of them, those that need a look: not seen or due for review (a finding with both counts once).
+	Check int `json:"check"`
+	// Of them, those a network reading after the mark still reached.
+	NotSeen int `json:"not_seen"`
+	// Of them, those whose review day came.
+	ReviewDue int `json:"review_due"`
+	// Findings a person marked mitigated (devices not ignored): still affected, never counted as closed.
+	Total int `json:"total"`
+}
+
+// GetCheck returns the value of Check.
+func (s *FindingsGetFindingsOverviewOKMitigations) GetCheck() int {
+	return s.Check
+}
+
+// GetNotSeen returns the value of NotSeen.
+func (s *FindingsGetFindingsOverviewOKMitigations) GetNotSeen() int {
+	return s.NotSeen
+}
+
+// GetReviewDue returns the value of ReviewDue.
+func (s *FindingsGetFindingsOverviewOKMitigations) GetReviewDue() int {
+	return s.ReviewDue
+}
+
+// GetTotal returns the value of Total.
+func (s *FindingsGetFindingsOverviewOKMitigations) GetTotal() int {
+	return s.Total
+}
+
+// SetCheck sets the value of Check.
+func (s *FindingsGetFindingsOverviewOKMitigations) SetCheck(val int) {
+	s.Check = val
+}
+
+// SetNotSeen sets the value of NotSeen.
+func (s *FindingsGetFindingsOverviewOKMitigations) SetNotSeen(val int) {
+	s.NotSeen = val
+}
+
+// SetReviewDue sets the value of ReviewDue.
+func (s *FindingsGetFindingsOverviewOKMitigations) SetReviewDue(val int) {
+	s.ReviewDue = val
+}
+
+// SetTotal sets the value of Total.
+func (s *FindingsGetFindingsOverviewOKMitigations) SetTotal(val int) {
+	s.Total = val
 }
 
 type FindingsGetFindingsOverviewOKOpen struct {
@@ -119819,6 +120040,10 @@ type FindingsPostFindingsHandleReq struct {
 	// place, the flaw is still in the software; accepted = a person decided to live with it until a day;
 	// not_relevant = it does not apply to this device; false_positive = the match was wrong.
 	Resolution FindingsPostFindingsHandleReqResolution `json:"resolution"`
+	// Mitigated only: the day to review the measure, from tomorrow to 365 days ahead (else 400
+	// bad_review); 90 days ahead when left out. The note is the measure and is required for mitigated (400
+	// measure_required).
+	Review OptDate `json:"review"`
 	// With device and fix: the software line of the block (FixBlock.software.id, FixDevice.software.id);
 	// absent: the block on no software line. Two lines of one product never share a handle.
 	Software OptString `json:"software"`
@@ -119854,6 +120079,11 @@ func (s *FindingsPostFindingsHandleReq) GetNote() string {
 // GetResolution returns the value of Resolution.
 func (s *FindingsPostFindingsHandleReq) GetResolution() FindingsPostFindingsHandleReqResolution {
 	return s.Resolution
+}
+
+// GetReview returns the value of Review.
+func (s *FindingsPostFindingsHandleReq) GetReview() OptDate {
+	return s.Review
 }
 
 // GetSoftware returns the value of Software.
@@ -119894,6 +120124,11 @@ func (s *FindingsPostFindingsHandleReq) SetNote(val string) {
 // SetResolution sets the value of Resolution.
 func (s *FindingsPostFindingsHandleReq) SetResolution(val FindingsPostFindingsHandleReqResolution) {
 	s.Resolution = val
+}
+
+// SetReview sets the value of Review.
+func (s *FindingsPostFindingsHandleReq) SetReview(val OptDate) {
+	s.Review = val
 }
 
 // SetSoftware sets the value of Software.
@@ -132653,7 +132888,10 @@ func (s *FindingsPostFindingsIDReopenOKDeviceKind) UnmarshalText(data []byte) er
 type FindingsPostFindingsIDReopenOKEventsItem struct {
 	// "system" or the person.
 	Actor string `json:"actor"`
-	// Held = the data no longer detects the finding and nothing proves it gone: it stays open (note: why).
+	// Held = the data no longer detects the finding and nothing proves it gone: it stays open (note: why);
+	// mitigation_not_seen = a network reading after a person's mitigation still reached the flaw (note:
+	// what saw it), the finding stays mitigated; review_due = a mitigation's review day came, the finding
+	// stays mitigated.
 	Kind FindingsPostFindingsIDReopenOKEventsItemKind `json:"kind"`
 	// Urgency_changed: the new layer.
 	Layer NilInt    `json:"layer"`
@@ -132735,7 +132973,10 @@ func (s *FindingsPostFindingsIDReopenOKEventsItem) SetVia(val NilFindingsPostFin
 	s.Via = val
 }
 
-// Held = the data no longer detects the finding and nothing proves it gone: it stays open (note: why).
+// Held = the data no longer detects the finding and nothing proves it gone: it stays open (note: why);
+// mitigation_not_seen = a network reading after a person's mitigation still reached the flaw (note:
+// what saw it), the finding stays mitigated; review_due = a mitigation's review day came, the finding
+// stays mitigated.
 type FindingsPostFindingsIDReopenOKEventsItemKind string
 
 const (
@@ -132750,6 +132991,8 @@ const (
 	FindingsPostFindingsIDReopenOKEventsItemKindNoLongerDetected  FindingsPostFindingsIDReopenOKEventsItemKind = "no_longer_detected"
 	FindingsPostFindingsIDReopenOKEventsItemKindAcceptanceExpired FindingsPostFindingsIDReopenOKEventsItemKind = "acceptance_expired"
 	FindingsPostFindingsIDReopenOKEventsItemKindHeld              FindingsPostFindingsIDReopenOKEventsItemKind = "held"
+	FindingsPostFindingsIDReopenOKEventsItemKindMitigationNotSeen FindingsPostFindingsIDReopenOKEventsItemKind = "mitigation_not_seen"
+	FindingsPostFindingsIDReopenOKEventsItemKindReviewDue         FindingsPostFindingsIDReopenOKEventsItemKind = "review_due"
 )
 
 // AllValues returns all FindingsPostFindingsIDReopenOKEventsItemKind values.
@@ -132766,6 +133009,8 @@ func (FindingsPostFindingsIDReopenOKEventsItemKind) AllValues() []FindingsPostFi
 		FindingsPostFindingsIDReopenOKEventsItemKindNoLongerDetected,
 		FindingsPostFindingsIDReopenOKEventsItemKindAcceptanceExpired,
 		FindingsPostFindingsIDReopenOKEventsItemKindHeld,
+		FindingsPostFindingsIDReopenOKEventsItemKindMitigationNotSeen,
+		FindingsPostFindingsIDReopenOKEventsItemKindReviewDue,
 	}
 }
 
@@ -132793,6 +133038,10 @@ func (s FindingsPostFindingsIDReopenOKEventsItemKind) MarshalText() ([]byte, err
 	case FindingsPostFindingsIDReopenOKEventsItemKindAcceptanceExpired:
 		return []byte(s), nil
 	case FindingsPostFindingsIDReopenOKEventsItemKindHeld:
+		return []byte(s), nil
+	case FindingsPostFindingsIDReopenOKEventsItemKindMitigationNotSeen:
+		return []byte(s), nil
+	case FindingsPostFindingsIDReopenOKEventsItemKindReviewDue:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -132834,6 +133083,12 @@ func (s *FindingsPostFindingsIDReopenOKEventsItemKind) UnmarshalText(data []byte
 		return nil
 	case FindingsPostFindingsIDReopenOKEventsItemKindHeld:
 		*s = FindingsPostFindingsIDReopenOKEventsItemKindHeld
+		return nil
+	case FindingsPostFindingsIDReopenOKEventsItemKindMitigationNotSeen:
+		*s = FindingsPostFindingsIDReopenOKEventsItemKindMitigationNotSeen
+		return nil
+	case FindingsPostFindingsIDReopenOKEventsItemKindReviewDue:
+		*s = FindingsPostFindingsIDReopenOKEventsItemKindReviewDue
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -133236,7 +133491,8 @@ func (s *FindingsPostFindingsIDReopenOKFixKind) UnmarshalText(data []byte) error
 }
 
 // Who and how, from stored fields: "Patched by Vedette: version moved 6.24 → 7.23 (18 Nov)",
-// "Mitigated by (17 Nov): ".
+// "Mitigated by (17 Nov): ". A mitigation is not a close: the flaw is still there, Vedette keeps
+// checking it and reminds on its review day.
 type FindingsPostFindingsIDReopenOKHandled struct {
 	// Accepted: the last day; the finding reopens by itself after it. null otherwise.
 	AcceptedUntil NilDate   `json:"accepted_until"`
@@ -133246,11 +133502,18 @@ type FindingsPostFindingsIDReopenOKHandled struct {
 	By string `json:"by"`
 	// Via version_moved: the version that was affected.
 	FromVersion NilString `json:"from_version"`
-	Note        NilString `json:"note"`
+	// Mitigated: a network reading after the mark still reached the flaw; null when none has.
+	MitigationSeen NilFindingsPostFindingsIDReopenOKHandledMitigationSeen `json:"mitigation_seen"`
+	Note           NilString                                              `json:"note"`
 	// Patched = the fixed version is installed or the software is gone; mitigated = a workaround is in
 	// place, the flaw is still in the software; accepted = a person decided to live with it until a day;
 	// not_relevant = it does not apply to this device; false_positive = the match was wrong.
 	Resolution FindingsPostFindingsIDReopenOKHandledResolution `json:"resolution"`
+	// Mitigated: the day the measure is due for review (UTC). null otherwise.
+	ReviewAt NilDate `json:"review_at"`
+	// Mitigated: the review day came; Vedette reminded once and the finding stays mitigated until a person
+	// marks it again or reopens it.
+	ReviewDue bool `json:"review_due"`
 	// Via version_moved: the version now installed.
 	ToVersion NilString `json:"to_version"`
 	// How it was handled: person = a person marked it; version_moved = the software moved past the
@@ -133286,6 +133549,11 @@ func (s *FindingsPostFindingsIDReopenOKHandled) GetFromVersion() NilString {
 	return s.FromVersion
 }
 
+// GetMitigationSeen returns the value of MitigationSeen.
+func (s *FindingsPostFindingsIDReopenOKHandled) GetMitigationSeen() NilFindingsPostFindingsIDReopenOKHandledMitigationSeen {
+	return s.MitigationSeen
+}
+
 // GetNote returns the value of Note.
 func (s *FindingsPostFindingsIDReopenOKHandled) GetNote() NilString {
 	return s.Note
@@ -133294,6 +133562,16 @@ func (s *FindingsPostFindingsIDReopenOKHandled) GetNote() NilString {
 // GetResolution returns the value of Resolution.
 func (s *FindingsPostFindingsIDReopenOKHandled) GetResolution() FindingsPostFindingsIDReopenOKHandledResolution {
 	return s.Resolution
+}
+
+// GetReviewAt returns the value of ReviewAt.
+func (s *FindingsPostFindingsIDReopenOKHandled) GetReviewAt() NilDate {
+	return s.ReviewAt
+}
+
+// GetReviewDue returns the value of ReviewDue.
+func (s *FindingsPostFindingsIDReopenOKHandled) GetReviewDue() bool {
+	return s.ReviewDue
 }
 
 // GetToVersion returns the value of ToVersion.
@@ -133326,6 +133604,11 @@ func (s *FindingsPostFindingsIDReopenOKHandled) SetFromVersion(val NilString) {
 	s.FromVersion = val
 }
 
+// SetMitigationSeen sets the value of MitigationSeen.
+func (s *FindingsPostFindingsIDReopenOKHandled) SetMitigationSeen(val NilFindingsPostFindingsIDReopenOKHandledMitigationSeen) {
+	s.MitigationSeen = val
+}
+
 // SetNote sets the value of Note.
 func (s *FindingsPostFindingsIDReopenOKHandled) SetNote(val NilString) {
 	s.Note = val
@@ -133336,6 +133619,16 @@ func (s *FindingsPostFindingsIDReopenOKHandled) SetResolution(val FindingsPostFi
 	s.Resolution = val
 }
 
+// SetReviewAt sets the value of ReviewAt.
+func (s *FindingsPostFindingsIDReopenOKHandled) SetReviewAt(val NilDate) {
+	s.ReviewAt = val
+}
+
+// SetReviewDue sets the value of ReviewDue.
+func (s *FindingsPostFindingsIDReopenOKHandled) SetReviewDue(val bool) {
+	s.ReviewDue = val
+}
+
 // SetToVersion sets the value of ToVersion.
 func (s *FindingsPostFindingsIDReopenOKHandled) SetToVersion(val NilString) {
 	s.ToVersion = val
@@ -133344,6 +133637,36 @@ func (s *FindingsPostFindingsIDReopenOKHandled) SetToVersion(val NilString) {
 // SetVia sets the value of Via.
 func (s *FindingsPostFindingsIDReopenOKHandled) SetVia(val FindingsPostFindingsIDReopenOKHandledVia) {
 	s.Via = val
+}
+
+// Mitigation not seen: a network reading newer than the mark still reached the flaw (the service the
+// measure should have closed still answers). The finding stays mitigated: a person decides.
+type FindingsPostFindingsIDReopenOKHandledMitigationSeen struct {
+	// When the reading was taken: the newest one after the mark.
+	At time.Time `json:"at"`
+	// What reached the flaw, in words: "a network scan still saw OpenSSH 9.6p1 answering", "a safe check
+	// still found the flaw".
+	What string `json:"what"`
+}
+
+// GetAt returns the value of At.
+func (s *FindingsPostFindingsIDReopenOKHandledMitigationSeen) GetAt() time.Time {
+	return s.At
+}
+
+// GetWhat returns the value of What.
+func (s *FindingsPostFindingsIDReopenOKHandledMitigationSeen) GetWhat() string {
+	return s.What
+}
+
+// SetAt sets the value of At.
+func (s *FindingsPostFindingsIDReopenOKHandledMitigationSeen) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetWhat sets the value of What.
+func (s *FindingsPostFindingsIDReopenOKHandledMitigationSeen) SetWhat(val string) {
+	s.What = val
 }
 
 // Patched = the fixed version is installed or the software is gone; mitigated = a workaround is in
@@ -137319,7 +137642,10 @@ func (s *FindingsPostFindingsIDUnverifyOKDeviceKind) UnmarshalText(data []byte) 
 type FindingsPostFindingsIDUnverifyOKEventsItem struct {
 	// "system" or the person.
 	Actor string `json:"actor"`
-	// Held = the data no longer detects the finding and nothing proves it gone: it stays open (note: why).
+	// Held = the data no longer detects the finding and nothing proves it gone: it stays open (note: why);
+	// mitigation_not_seen = a network reading after a person's mitigation still reached the flaw (note:
+	// what saw it), the finding stays mitigated; review_due = a mitigation's review day came, the finding
+	// stays mitigated.
 	Kind FindingsPostFindingsIDUnverifyOKEventsItemKind `json:"kind"`
 	// Urgency_changed: the new layer.
 	Layer NilInt    `json:"layer"`
@@ -137401,7 +137727,10 @@ func (s *FindingsPostFindingsIDUnverifyOKEventsItem) SetVia(val NilFindingsPostF
 	s.Via = val
 }
 
-// Held = the data no longer detects the finding and nothing proves it gone: it stays open (note: why).
+// Held = the data no longer detects the finding and nothing proves it gone: it stays open (note: why);
+// mitigation_not_seen = a network reading after a person's mitigation still reached the flaw (note:
+// what saw it), the finding stays mitigated; review_due = a mitigation's review day came, the finding
+// stays mitigated.
 type FindingsPostFindingsIDUnverifyOKEventsItemKind string
 
 const (
@@ -137416,6 +137745,8 @@ const (
 	FindingsPostFindingsIDUnverifyOKEventsItemKindNoLongerDetected  FindingsPostFindingsIDUnverifyOKEventsItemKind = "no_longer_detected"
 	FindingsPostFindingsIDUnverifyOKEventsItemKindAcceptanceExpired FindingsPostFindingsIDUnverifyOKEventsItemKind = "acceptance_expired"
 	FindingsPostFindingsIDUnverifyOKEventsItemKindHeld              FindingsPostFindingsIDUnverifyOKEventsItemKind = "held"
+	FindingsPostFindingsIDUnverifyOKEventsItemKindMitigationNotSeen FindingsPostFindingsIDUnverifyOKEventsItemKind = "mitigation_not_seen"
+	FindingsPostFindingsIDUnverifyOKEventsItemKindReviewDue         FindingsPostFindingsIDUnverifyOKEventsItemKind = "review_due"
 )
 
 // AllValues returns all FindingsPostFindingsIDUnverifyOKEventsItemKind values.
@@ -137432,6 +137763,8 @@ func (FindingsPostFindingsIDUnverifyOKEventsItemKind) AllValues() []FindingsPost
 		FindingsPostFindingsIDUnverifyOKEventsItemKindNoLongerDetected,
 		FindingsPostFindingsIDUnverifyOKEventsItemKindAcceptanceExpired,
 		FindingsPostFindingsIDUnverifyOKEventsItemKindHeld,
+		FindingsPostFindingsIDUnverifyOKEventsItemKindMitigationNotSeen,
+		FindingsPostFindingsIDUnverifyOKEventsItemKindReviewDue,
 	}
 }
 
@@ -137459,6 +137792,10 @@ func (s FindingsPostFindingsIDUnverifyOKEventsItemKind) MarshalText() ([]byte, e
 	case FindingsPostFindingsIDUnverifyOKEventsItemKindAcceptanceExpired:
 		return []byte(s), nil
 	case FindingsPostFindingsIDUnverifyOKEventsItemKindHeld:
+		return []byte(s), nil
+	case FindingsPostFindingsIDUnverifyOKEventsItemKindMitigationNotSeen:
+		return []byte(s), nil
+	case FindingsPostFindingsIDUnverifyOKEventsItemKindReviewDue:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -137500,6 +137837,12 @@ func (s *FindingsPostFindingsIDUnverifyOKEventsItemKind) UnmarshalText(data []by
 		return nil
 	case FindingsPostFindingsIDUnverifyOKEventsItemKindHeld:
 		*s = FindingsPostFindingsIDUnverifyOKEventsItemKindHeld
+		return nil
+	case FindingsPostFindingsIDUnverifyOKEventsItemKindMitigationNotSeen:
+		*s = FindingsPostFindingsIDUnverifyOKEventsItemKindMitigationNotSeen
+		return nil
+	case FindingsPostFindingsIDUnverifyOKEventsItemKindReviewDue:
+		*s = FindingsPostFindingsIDUnverifyOKEventsItemKindReviewDue
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -137902,7 +138245,8 @@ func (s *FindingsPostFindingsIDUnverifyOKFixKind) UnmarshalText(data []byte) err
 }
 
 // Who and how, from stored fields: "Patched by Vedette: version moved 6.24 → 7.23 (18 Nov)",
-// "Mitigated by (17 Nov): ".
+// "Mitigated by (17 Nov): ". A mitigation is not a close: the flaw is still there, Vedette keeps
+// checking it and reminds on its review day.
 type FindingsPostFindingsIDUnverifyOKHandled struct {
 	// Accepted: the last day; the finding reopens by itself after it. null otherwise.
 	AcceptedUntil NilDate   `json:"accepted_until"`
@@ -137912,11 +138256,18 @@ type FindingsPostFindingsIDUnverifyOKHandled struct {
 	By string `json:"by"`
 	// Via version_moved: the version that was affected.
 	FromVersion NilString `json:"from_version"`
-	Note        NilString `json:"note"`
+	// Mitigated: a network reading after the mark still reached the flaw; null when none has.
+	MitigationSeen NilFindingsPostFindingsIDUnverifyOKHandledMitigationSeen `json:"mitigation_seen"`
+	Note           NilString                                                `json:"note"`
 	// Patched = the fixed version is installed or the software is gone; mitigated = a workaround is in
 	// place, the flaw is still in the software; accepted = a person decided to live with it until a day;
 	// not_relevant = it does not apply to this device; false_positive = the match was wrong.
 	Resolution FindingsPostFindingsIDUnverifyOKHandledResolution `json:"resolution"`
+	// Mitigated: the day the measure is due for review (UTC). null otherwise.
+	ReviewAt NilDate `json:"review_at"`
+	// Mitigated: the review day came; Vedette reminded once and the finding stays mitigated until a person
+	// marks it again or reopens it.
+	ReviewDue bool `json:"review_due"`
 	// Via version_moved: the version now installed.
 	ToVersion NilString `json:"to_version"`
 	// How it was handled: person = a person marked it; version_moved = the software moved past the
@@ -137952,6 +138303,11 @@ func (s *FindingsPostFindingsIDUnverifyOKHandled) GetFromVersion() NilString {
 	return s.FromVersion
 }
 
+// GetMitigationSeen returns the value of MitigationSeen.
+func (s *FindingsPostFindingsIDUnverifyOKHandled) GetMitigationSeen() NilFindingsPostFindingsIDUnverifyOKHandledMitigationSeen {
+	return s.MitigationSeen
+}
+
 // GetNote returns the value of Note.
 func (s *FindingsPostFindingsIDUnverifyOKHandled) GetNote() NilString {
 	return s.Note
@@ -137960,6 +138316,16 @@ func (s *FindingsPostFindingsIDUnverifyOKHandled) GetNote() NilString {
 // GetResolution returns the value of Resolution.
 func (s *FindingsPostFindingsIDUnverifyOKHandled) GetResolution() FindingsPostFindingsIDUnverifyOKHandledResolution {
 	return s.Resolution
+}
+
+// GetReviewAt returns the value of ReviewAt.
+func (s *FindingsPostFindingsIDUnverifyOKHandled) GetReviewAt() NilDate {
+	return s.ReviewAt
+}
+
+// GetReviewDue returns the value of ReviewDue.
+func (s *FindingsPostFindingsIDUnverifyOKHandled) GetReviewDue() bool {
+	return s.ReviewDue
 }
 
 // GetToVersion returns the value of ToVersion.
@@ -137992,6 +138358,11 @@ func (s *FindingsPostFindingsIDUnverifyOKHandled) SetFromVersion(val NilString) 
 	s.FromVersion = val
 }
 
+// SetMitigationSeen sets the value of MitigationSeen.
+func (s *FindingsPostFindingsIDUnverifyOKHandled) SetMitigationSeen(val NilFindingsPostFindingsIDUnverifyOKHandledMitigationSeen) {
+	s.MitigationSeen = val
+}
+
 // SetNote sets the value of Note.
 func (s *FindingsPostFindingsIDUnverifyOKHandled) SetNote(val NilString) {
 	s.Note = val
@@ -138002,6 +138373,16 @@ func (s *FindingsPostFindingsIDUnverifyOKHandled) SetResolution(val FindingsPost
 	s.Resolution = val
 }
 
+// SetReviewAt sets the value of ReviewAt.
+func (s *FindingsPostFindingsIDUnverifyOKHandled) SetReviewAt(val NilDate) {
+	s.ReviewAt = val
+}
+
+// SetReviewDue sets the value of ReviewDue.
+func (s *FindingsPostFindingsIDUnverifyOKHandled) SetReviewDue(val bool) {
+	s.ReviewDue = val
+}
+
 // SetToVersion sets the value of ToVersion.
 func (s *FindingsPostFindingsIDUnverifyOKHandled) SetToVersion(val NilString) {
 	s.ToVersion = val
@@ -138010,6 +138391,36 @@ func (s *FindingsPostFindingsIDUnverifyOKHandled) SetToVersion(val NilString) {
 // SetVia sets the value of Via.
 func (s *FindingsPostFindingsIDUnverifyOKHandled) SetVia(val FindingsPostFindingsIDUnverifyOKHandledVia) {
 	s.Via = val
+}
+
+// Mitigation not seen: a network reading newer than the mark still reached the flaw (the service the
+// measure should have closed still answers). The finding stays mitigated: a person decides.
+type FindingsPostFindingsIDUnverifyOKHandledMitigationSeen struct {
+	// When the reading was taken: the newest one after the mark.
+	At time.Time `json:"at"`
+	// What reached the flaw, in words: "a network scan still saw OpenSSH 9.6p1 answering", "a safe check
+	// still found the flaw".
+	What string `json:"what"`
+}
+
+// GetAt returns the value of At.
+func (s *FindingsPostFindingsIDUnverifyOKHandledMitigationSeen) GetAt() time.Time {
+	return s.At
+}
+
+// GetWhat returns the value of What.
+func (s *FindingsPostFindingsIDUnverifyOKHandledMitigationSeen) GetWhat() string {
+	return s.What
+}
+
+// SetAt sets the value of At.
+func (s *FindingsPostFindingsIDUnverifyOKHandledMitigationSeen) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetWhat sets the value of What.
+func (s *FindingsPostFindingsIDUnverifyOKHandledMitigationSeen) SetWhat(val string) {
+	s.What = val
 }
 
 // Patched = the fixed version is installed or the software is gone; mitigated = a workaround is in
@@ -141971,7 +142382,10 @@ func (s *FindingsPostFindingsIDVerifyOKDeviceKind) UnmarshalText(data []byte) er
 type FindingsPostFindingsIDVerifyOKEventsItem struct {
 	// "system" or the person.
 	Actor string `json:"actor"`
-	// Held = the data no longer detects the finding and nothing proves it gone: it stays open (note: why).
+	// Held = the data no longer detects the finding and nothing proves it gone: it stays open (note: why);
+	// mitigation_not_seen = a network reading after a person's mitigation still reached the flaw (note:
+	// what saw it), the finding stays mitigated; review_due = a mitigation's review day came, the finding
+	// stays mitigated.
 	Kind FindingsPostFindingsIDVerifyOKEventsItemKind `json:"kind"`
 	// Urgency_changed: the new layer.
 	Layer NilInt    `json:"layer"`
@@ -142053,7 +142467,10 @@ func (s *FindingsPostFindingsIDVerifyOKEventsItem) SetVia(val NilFindingsPostFin
 	s.Via = val
 }
 
-// Held = the data no longer detects the finding and nothing proves it gone: it stays open (note: why).
+// Held = the data no longer detects the finding and nothing proves it gone: it stays open (note: why);
+// mitigation_not_seen = a network reading after a person's mitigation still reached the flaw (note:
+// what saw it), the finding stays mitigated; review_due = a mitigation's review day came, the finding
+// stays mitigated.
 type FindingsPostFindingsIDVerifyOKEventsItemKind string
 
 const (
@@ -142068,6 +142485,8 @@ const (
 	FindingsPostFindingsIDVerifyOKEventsItemKindNoLongerDetected  FindingsPostFindingsIDVerifyOKEventsItemKind = "no_longer_detected"
 	FindingsPostFindingsIDVerifyOKEventsItemKindAcceptanceExpired FindingsPostFindingsIDVerifyOKEventsItemKind = "acceptance_expired"
 	FindingsPostFindingsIDVerifyOKEventsItemKindHeld              FindingsPostFindingsIDVerifyOKEventsItemKind = "held"
+	FindingsPostFindingsIDVerifyOKEventsItemKindMitigationNotSeen FindingsPostFindingsIDVerifyOKEventsItemKind = "mitigation_not_seen"
+	FindingsPostFindingsIDVerifyOKEventsItemKindReviewDue         FindingsPostFindingsIDVerifyOKEventsItemKind = "review_due"
 )
 
 // AllValues returns all FindingsPostFindingsIDVerifyOKEventsItemKind values.
@@ -142084,6 +142503,8 @@ func (FindingsPostFindingsIDVerifyOKEventsItemKind) AllValues() []FindingsPostFi
 		FindingsPostFindingsIDVerifyOKEventsItemKindNoLongerDetected,
 		FindingsPostFindingsIDVerifyOKEventsItemKindAcceptanceExpired,
 		FindingsPostFindingsIDVerifyOKEventsItemKindHeld,
+		FindingsPostFindingsIDVerifyOKEventsItemKindMitigationNotSeen,
+		FindingsPostFindingsIDVerifyOKEventsItemKindReviewDue,
 	}
 }
 
@@ -142111,6 +142532,10 @@ func (s FindingsPostFindingsIDVerifyOKEventsItemKind) MarshalText() ([]byte, err
 	case FindingsPostFindingsIDVerifyOKEventsItemKindAcceptanceExpired:
 		return []byte(s), nil
 	case FindingsPostFindingsIDVerifyOKEventsItemKindHeld:
+		return []byte(s), nil
+	case FindingsPostFindingsIDVerifyOKEventsItemKindMitigationNotSeen:
+		return []byte(s), nil
+	case FindingsPostFindingsIDVerifyOKEventsItemKindReviewDue:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -142152,6 +142577,12 @@ func (s *FindingsPostFindingsIDVerifyOKEventsItemKind) UnmarshalText(data []byte
 		return nil
 	case FindingsPostFindingsIDVerifyOKEventsItemKindHeld:
 		*s = FindingsPostFindingsIDVerifyOKEventsItemKindHeld
+		return nil
+	case FindingsPostFindingsIDVerifyOKEventsItemKindMitigationNotSeen:
+		*s = FindingsPostFindingsIDVerifyOKEventsItemKindMitigationNotSeen
+		return nil
+	case FindingsPostFindingsIDVerifyOKEventsItemKindReviewDue:
+		*s = FindingsPostFindingsIDVerifyOKEventsItemKindReviewDue
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -142554,7 +142985,8 @@ func (s *FindingsPostFindingsIDVerifyOKFixKind) UnmarshalText(data []byte) error
 }
 
 // Who and how, from stored fields: "Patched by Vedette: version moved 6.24 → 7.23 (18 Nov)",
-// "Mitigated by (17 Nov): ".
+// "Mitigated by (17 Nov): ". A mitigation is not a close: the flaw is still there, Vedette keeps
+// checking it and reminds on its review day.
 type FindingsPostFindingsIDVerifyOKHandled struct {
 	// Accepted: the last day; the finding reopens by itself after it. null otherwise.
 	AcceptedUntil NilDate   `json:"accepted_until"`
@@ -142564,11 +142996,18 @@ type FindingsPostFindingsIDVerifyOKHandled struct {
 	By string `json:"by"`
 	// Via version_moved: the version that was affected.
 	FromVersion NilString `json:"from_version"`
-	Note        NilString `json:"note"`
+	// Mitigated: a network reading after the mark still reached the flaw; null when none has.
+	MitigationSeen NilFindingsPostFindingsIDVerifyOKHandledMitigationSeen `json:"mitigation_seen"`
+	Note           NilString                                              `json:"note"`
 	// Patched = the fixed version is installed or the software is gone; mitigated = a workaround is in
 	// place, the flaw is still in the software; accepted = a person decided to live with it until a day;
 	// not_relevant = it does not apply to this device; false_positive = the match was wrong.
 	Resolution FindingsPostFindingsIDVerifyOKHandledResolution `json:"resolution"`
+	// Mitigated: the day the measure is due for review (UTC). null otherwise.
+	ReviewAt NilDate `json:"review_at"`
+	// Mitigated: the review day came; Vedette reminded once and the finding stays mitigated until a person
+	// marks it again or reopens it.
+	ReviewDue bool `json:"review_due"`
 	// Via version_moved: the version now installed.
 	ToVersion NilString `json:"to_version"`
 	// How it was handled: person = a person marked it; version_moved = the software moved past the
@@ -142604,6 +143043,11 @@ func (s *FindingsPostFindingsIDVerifyOKHandled) GetFromVersion() NilString {
 	return s.FromVersion
 }
 
+// GetMitigationSeen returns the value of MitigationSeen.
+func (s *FindingsPostFindingsIDVerifyOKHandled) GetMitigationSeen() NilFindingsPostFindingsIDVerifyOKHandledMitigationSeen {
+	return s.MitigationSeen
+}
+
 // GetNote returns the value of Note.
 func (s *FindingsPostFindingsIDVerifyOKHandled) GetNote() NilString {
 	return s.Note
@@ -142612,6 +143056,16 @@ func (s *FindingsPostFindingsIDVerifyOKHandled) GetNote() NilString {
 // GetResolution returns the value of Resolution.
 func (s *FindingsPostFindingsIDVerifyOKHandled) GetResolution() FindingsPostFindingsIDVerifyOKHandledResolution {
 	return s.Resolution
+}
+
+// GetReviewAt returns the value of ReviewAt.
+func (s *FindingsPostFindingsIDVerifyOKHandled) GetReviewAt() NilDate {
+	return s.ReviewAt
+}
+
+// GetReviewDue returns the value of ReviewDue.
+func (s *FindingsPostFindingsIDVerifyOKHandled) GetReviewDue() bool {
+	return s.ReviewDue
 }
 
 // GetToVersion returns the value of ToVersion.
@@ -142644,6 +143098,11 @@ func (s *FindingsPostFindingsIDVerifyOKHandled) SetFromVersion(val NilString) {
 	s.FromVersion = val
 }
 
+// SetMitigationSeen sets the value of MitigationSeen.
+func (s *FindingsPostFindingsIDVerifyOKHandled) SetMitigationSeen(val NilFindingsPostFindingsIDVerifyOKHandledMitigationSeen) {
+	s.MitigationSeen = val
+}
+
 // SetNote sets the value of Note.
 func (s *FindingsPostFindingsIDVerifyOKHandled) SetNote(val NilString) {
 	s.Note = val
@@ -142654,6 +143113,16 @@ func (s *FindingsPostFindingsIDVerifyOKHandled) SetResolution(val FindingsPostFi
 	s.Resolution = val
 }
 
+// SetReviewAt sets the value of ReviewAt.
+func (s *FindingsPostFindingsIDVerifyOKHandled) SetReviewAt(val NilDate) {
+	s.ReviewAt = val
+}
+
+// SetReviewDue sets the value of ReviewDue.
+func (s *FindingsPostFindingsIDVerifyOKHandled) SetReviewDue(val bool) {
+	s.ReviewDue = val
+}
+
 // SetToVersion sets the value of ToVersion.
 func (s *FindingsPostFindingsIDVerifyOKHandled) SetToVersion(val NilString) {
 	s.ToVersion = val
@@ -142662,6 +143131,36 @@ func (s *FindingsPostFindingsIDVerifyOKHandled) SetToVersion(val NilString) {
 // SetVia sets the value of Via.
 func (s *FindingsPostFindingsIDVerifyOKHandled) SetVia(val FindingsPostFindingsIDVerifyOKHandledVia) {
 	s.Via = val
+}
+
+// Mitigation not seen: a network reading newer than the mark still reached the flaw (the service the
+// measure should have closed still answers). The finding stays mitigated: a person decides.
+type FindingsPostFindingsIDVerifyOKHandledMitigationSeen struct {
+	// When the reading was taken: the newest one after the mark.
+	At time.Time `json:"at"`
+	// What reached the flaw, in words: "a network scan still saw OpenSSH 9.6p1 answering", "a safe check
+	// still found the flaw".
+	What string `json:"what"`
+}
+
+// GetAt returns the value of At.
+func (s *FindingsPostFindingsIDVerifyOKHandledMitigationSeen) GetAt() time.Time {
+	return s.At
+}
+
+// GetWhat returns the value of What.
+func (s *FindingsPostFindingsIDVerifyOKHandledMitigationSeen) GetWhat() string {
+	return s.What
+}
+
+// SetAt sets the value of At.
+func (s *FindingsPostFindingsIDVerifyOKHandledMitigationSeen) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetWhat sets the value of What.
+func (s *FindingsPostFindingsIDVerifyOKHandledMitigationSeen) SetWhat(val string) {
+	s.What = val
 }
 
 // Patched = the fixed version is installed or the software is gone; mitigated = a workaround is in
@@ -144671,6 +145170,121 @@ func (s *FindingsPostFindingsQuestionsIgnoreReq) SetNote(val string) {
 
 // SetSoftware sets the value of Software.
 func (s *FindingsPostFindingsQuestionsIgnoreReq) SetSoftware(val OptString) {
+	s.Software = val
+}
+
+type FindingsPostFindingsQuestionsMitigateOK struct {
+	// Findings marked mitigated.
+	Findings int `json:"findings"`
+	// What came of the write for the findings of the devices it changed.
+	Outcome OptOutcome `json:"outcome"`
+	// Questions answered affected.
+	Questions int `json:"questions"`
+	// The review day the findings were given.
+	Review time.Time `json:"review"`
+}
+
+// GetFindings returns the value of Findings.
+func (s *FindingsPostFindingsQuestionsMitigateOK) GetFindings() int {
+	return s.Findings
+}
+
+// GetOutcome returns the value of Outcome.
+func (s *FindingsPostFindingsQuestionsMitigateOK) GetOutcome() OptOutcome {
+	return s.Outcome
+}
+
+// GetQuestions returns the value of Questions.
+func (s *FindingsPostFindingsQuestionsMitigateOK) GetQuestions() int {
+	return s.Questions
+}
+
+// GetReview returns the value of Review.
+func (s *FindingsPostFindingsQuestionsMitigateOK) GetReview() time.Time {
+	return s.Review
+}
+
+// SetFindings sets the value of Findings.
+func (s *FindingsPostFindingsQuestionsMitigateOK) SetFindings(val int) {
+	s.Findings = val
+}
+
+// SetOutcome sets the value of Outcome.
+func (s *FindingsPostFindingsQuestionsMitigateOK) SetOutcome(val OptOutcome) {
+	s.Outcome = val
+}
+
+// SetQuestions sets the value of Questions.
+func (s *FindingsPostFindingsQuestionsMitigateOK) SetQuestions(val int) {
+	s.Questions = val
+}
+
+// SetReview sets the value of Review.
+func (s *FindingsPostFindingsQuestionsMitigateOK) SetReview(val time.Time) {
+	s.Review = val
+}
+
+type FindingsPostFindingsQuestionsMitigateReq struct {
+	Device string `json:"device"`
+	// The measure that blocks the attack: at least 3 characters (else 400 measure_required).
+	Note string `json:"note"`
+	// One open question (one CVE row of a software line): only its CVEs are marked.
+	Question OptString `json:"question"`
+	// The day to review the measure, from tomorrow to 365 days ahead (else 400 bad_review); 90 days ahead
+	// when left out.
+	Review OptDate `json:"review"`
+	// One software line of the device: its open questions and open findings (software or question is
+	// required).
+	Software OptString `json:"software"`
+}
+
+// GetDevice returns the value of Device.
+func (s *FindingsPostFindingsQuestionsMitigateReq) GetDevice() string {
+	return s.Device
+}
+
+// GetNote returns the value of Note.
+func (s *FindingsPostFindingsQuestionsMitigateReq) GetNote() string {
+	return s.Note
+}
+
+// GetQuestion returns the value of Question.
+func (s *FindingsPostFindingsQuestionsMitigateReq) GetQuestion() OptString {
+	return s.Question
+}
+
+// GetReview returns the value of Review.
+func (s *FindingsPostFindingsQuestionsMitigateReq) GetReview() OptDate {
+	return s.Review
+}
+
+// GetSoftware returns the value of Software.
+func (s *FindingsPostFindingsQuestionsMitigateReq) GetSoftware() OptString {
+	return s.Software
+}
+
+// SetDevice sets the value of Device.
+func (s *FindingsPostFindingsQuestionsMitigateReq) SetDevice(val string) {
+	s.Device = val
+}
+
+// SetNote sets the value of Note.
+func (s *FindingsPostFindingsQuestionsMitigateReq) SetNote(val string) {
+	s.Note = val
+}
+
+// SetQuestion sets the value of Question.
+func (s *FindingsPostFindingsQuestionsMitigateReq) SetQuestion(val OptString) {
+	s.Question = val
+}
+
+// SetReview sets the value of Review.
+func (s *FindingsPostFindingsQuestionsMitigateReq) SetReview(val OptDate) {
+	s.Review = val
+}
+
+// SetSoftware sets the value of Software.
+func (s *FindingsPostFindingsQuestionsMitigateReq) SetSoftware(val OptString) {
 	s.Software = val
 }
 
@@ -198168,6 +198782,51 @@ func (o NilFindingsGetFindingsFixesOKItemsItemItemsItemSoftware) Or(d FindingsGe
 	return d
 }
 
+// NewNilFindingsGetFindingsHandledOKItemsItemHandledMitigationSeen returns new NilFindingsGetFindingsHandledOKItemsItemHandledMitigationSeen with value set to v.
+func NewNilFindingsGetFindingsHandledOKItemsItemHandledMitigationSeen(v FindingsGetFindingsHandledOKItemsItemHandledMitigationSeen) NilFindingsGetFindingsHandledOKItemsItemHandledMitigationSeen {
+	return NilFindingsGetFindingsHandledOKItemsItemHandledMitigationSeen{
+		Value: v,
+	}
+}
+
+// NilFindingsGetFindingsHandledOKItemsItemHandledMitigationSeen is nullable FindingsGetFindingsHandledOKItemsItemHandledMitigationSeen.
+type NilFindingsGetFindingsHandledOKItemsItemHandledMitigationSeen struct {
+	Value FindingsGetFindingsHandledOKItemsItemHandledMitigationSeen
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilFindingsGetFindingsHandledOKItemsItemHandledMitigationSeen) SetTo(v FindingsGetFindingsHandledOKItemsItemHandledMitigationSeen) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilFindingsGetFindingsHandledOKItemsItemHandledMitigationSeen) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilFindingsGetFindingsHandledOKItemsItemHandledMitigationSeen) SetToNull() {
+	o.Null = true
+	var v FindingsGetFindingsHandledOKItemsItemHandledMitigationSeen
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilFindingsGetFindingsHandledOKItemsItemHandledMitigationSeen) Get() (v FindingsGetFindingsHandledOKItemsItemHandledMitigationSeen, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilFindingsGetFindingsHandledOKItemsItemHandledMitigationSeen) Or(d FindingsGetFindingsHandledOKItemsItemHandledMitigationSeen) FindingsGetFindingsHandledOKItemsItemHandledMitigationSeen {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewNilFindingsGetFindingsHandledOKItemsItemSeverity returns new NilFindingsGetFindingsHandledOKItemsItemSeverity with value set to v.
 func NewNilFindingsGetFindingsHandledOKItemsItemSeverity(v FindingsGetFindingsHandledOKItemsItemSeverity) NilFindingsGetFindingsHandledOKItemsItemSeverity {
 	return NilFindingsGetFindingsHandledOKItemsItemSeverity{
@@ -199107,6 +199766,51 @@ func (o NilFindingsGetFindingsIDViewOKHandled) Get() (v FindingsGetFindingsIDVie
 
 // Or returns value if set, or given parameter if does not.
 func (o NilFindingsGetFindingsIDViewOKHandled) Or(d FindingsGetFindingsIDViewOKHandled) FindingsGetFindingsIDViewOKHandled {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilFindingsGetFindingsIDViewOKHandledMitigationSeen returns new NilFindingsGetFindingsIDViewOKHandledMitigationSeen with value set to v.
+func NewNilFindingsGetFindingsIDViewOKHandledMitigationSeen(v FindingsGetFindingsIDViewOKHandledMitigationSeen) NilFindingsGetFindingsIDViewOKHandledMitigationSeen {
+	return NilFindingsGetFindingsIDViewOKHandledMitigationSeen{
+		Value: v,
+	}
+}
+
+// NilFindingsGetFindingsIDViewOKHandledMitigationSeen is nullable FindingsGetFindingsIDViewOKHandledMitigationSeen.
+type NilFindingsGetFindingsIDViewOKHandledMitigationSeen struct {
+	Value FindingsGetFindingsIDViewOKHandledMitigationSeen
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilFindingsGetFindingsIDViewOKHandledMitigationSeen) SetTo(v FindingsGetFindingsIDViewOKHandledMitigationSeen) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilFindingsGetFindingsIDViewOKHandledMitigationSeen) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilFindingsGetFindingsIDViewOKHandledMitigationSeen) SetToNull() {
+	o.Null = true
+	var v FindingsGetFindingsIDViewOKHandledMitigationSeen
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilFindingsGetFindingsIDViewOKHandledMitigationSeen) Get() (v FindingsGetFindingsIDViewOKHandledMitigationSeen, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilFindingsGetFindingsIDViewOKHandledMitigationSeen) Or(d FindingsGetFindingsIDViewOKHandledMitigationSeen) FindingsGetFindingsIDViewOKHandledMitigationSeen {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -202265,6 +202969,51 @@ func (o NilFindingsPostFindingsIDReopenOKHandled) Or(d FindingsPostFindingsIDReo
 	return d
 }
 
+// NewNilFindingsPostFindingsIDReopenOKHandledMitigationSeen returns new NilFindingsPostFindingsIDReopenOKHandledMitigationSeen with value set to v.
+func NewNilFindingsPostFindingsIDReopenOKHandledMitigationSeen(v FindingsPostFindingsIDReopenOKHandledMitigationSeen) NilFindingsPostFindingsIDReopenOKHandledMitigationSeen {
+	return NilFindingsPostFindingsIDReopenOKHandledMitigationSeen{
+		Value: v,
+	}
+}
+
+// NilFindingsPostFindingsIDReopenOKHandledMitigationSeen is nullable FindingsPostFindingsIDReopenOKHandledMitigationSeen.
+type NilFindingsPostFindingsIDReopenOKHandledMitigationSeen struct {
+	Value FindingsPostFindingsIDReopenOKHandledMitigationSeen
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilFindingsPostFindingsIDReopenOKHandledMitigationSeen) SetTo(v FindingsPostFindingsIDReopenOKHandledMitigationSeen) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilFindingsPostFindingsIDReopenOKHandledMitigationSeen) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilFindingsPostFindingsIDReopenOKHandledMitigationSeen) SetToNull() {
+	o.Null = true
+	var v FindingsPostFindingsIDReopenOKHandledMitigationSeen
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilFindingsPostFindingsIDReopenOKHandledMitigationSeen) Get() (v FindingsPostFindingsIDReopenOKHandledMitigationSeen, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilFindingsPostFindingsIDReopenOKHandledMitigationSeen) Or(d FindingsPostFindingsIDReopenOKHandledMitigationSeen) FindingsPostFindingsIDReopenOKHandledMitigationSeen {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewNilFindingsPostFindingsIDReopenOKHeld returns new NilFindingsPostFindingsIDReopenOKHeld with value set to v.
 func NewNilFindingsPostFindingsIDReopenOKHeld(v FindingsPostFindingsIDReopenOKHeld) NilFindingsPostFindingsIDReopenOKHeld {
 	return NilFindingsPostFindingsIDReopenOKHeld{
@@ -202895,6 +203644,51 @@ func (o NilFindingsPostFindingsIDUnverifyOKHandled) Or(d FindingsPostFindingsIDU
 	return d
 }
 
+// NewNilFindingsPostFindingsIDUnverifyOKHandledMitigationSeen returns new NilFindingsPostFindingsIDUnverifyOKHandledMitigationSeen with value set to v.
+func NewNilFindingsPostFindingsIDUnverifyOKHandledMitigationSeen(v FindingsPostFindingsIDUnverifyOKHandledMitigationSeen) NilFindingsPostFindingsIDUnverifyOKHandledMitigationSeen {
+	return NilFindingsPostFindingsIDUnverifyOKHandledMitigationSeen{
+		Value: v,
+	}
+}
+
+// NilFindingsPostFindingsIDUnverifyOKHandledMitigationSeen is nullable FindingsPostFindingsIDUnverifyOKHandledMitigationSeen.
+type NilFindingsPostFindingsIDUnverifyOKHandledMitigationSeen struct {
+	Value FindingsPostFindingsIDUnverifyOKHandledMitigationSeen
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilFindingsPostFindingsIDUnverifyOKHandledMitigationSeen) SetTo(v FindingsPostFindingsIDUnverifyOKHandledMitigationSeen) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilFindingsPostFindingsIDUnverifyOKHandledMitigationSeen) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilFindingsPostFindingsIDUnverifyOKHandledMitigationSeen) SetToNull() {
+	o.Null = true
+	var v FindingsPostFindingsIDUnverifyOKHandledMitigationSeen
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilFindingsPostFindingsIDUnverifyOKHandledMitigationSeen) Get() (v FindingsPostFindingsIDUnverifyOKHandledMitigationSeen, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilFindingsPostFindingsIDUnverifyOKHandledMitigationSeen) Or(d FindingsPostFindingsIDUnverifyOKHandledMitigationSeen) FindingsPostFindingsIDUnverifyOKHandledMitigationSeen {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewNilFindingsPostFindingsIDUnverifyOKHeld returns new NilFindingsPostFindingsIDUnverifyOKHeld with value set to v.
 func NewNilFindingsPostFindingsIDUnverifyOKHeld(v FindingsPostFindingsIDUnverifyOKHeld) NilFindingsPostFindingsIDUnverifyOKHeld {
 	return NilFindingsPostFindingsIDUnverifyOKHeld{
@@ -203519,6 +204313,51 @@ func (o NilFindingsPostFindingsIDVerifyOKHandled) Get() (v FindingsPostFindingsI
 
 // Or returns value if set, or given parameter if does not.
 func (o NilFindingsPostFindingsIDVerifyOKHandled) Or(d FindingsPostFindingsIDVerifyOKHandled) FindingsPostFindingsIDVerifyOKHandled {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilFindingsPostFindingsIDVerifyOKHandledMitigationSeen returns new NilFindingsPostFindingsIDVerifyOKHandledMitigationSeen with value set to v.
+func NewNilFindingsPostFindingsIDVerifyOKHandledMitigationSeen(v FindingsPostFindingsIDVerifyOKHandledMitigationSeen) NilFindingsPostFindingsIDVerifyOKHandledMitigationSeen {
+	return NilFindingsPostFindingsIDVerifyOKHandledMitigationSeen{
+		Value: v,
+	}
+}
+
+// NilFindingsPostFindingsIDVerifyOKHandledMitigationSeen is nullable FindingsPostFindingsIDVerifyOKHandledMitigationSeen.
+type NilFindingsPostFindingsIDVerifyOKHandledMitigationSeen struct {
+	Value FindingsPostFindingsIDVerifyOKHandledMitigationSeen
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilFindingsPostFindingsIDVerifyOKHandledMitigationSeen) SetTo(v FindingsPostFindingsIDVerifyOKHandledMitigationSeen) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilFindingsPostFindingsIDVerifyOKHandledMitigationSeen) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilFindingsPostFindingsIDVerifyOKHandledMitigationSeen) SetToNull() {
+	o.Null = true
+	var v FindingsPostFindingsIDVerifyOKHandledMitigationSeen
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilFindingsPostFindingsIDVerifyOKHandledMitigationSeen) Get() (v FindingsPostFindingsIDVerifyOKHandledMitigationSeen, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilFindingsPostFindingsIDVerifyOKHandledMitigationSeen) Or(d FindingsPostFindingsIDVerifyOKHandledMitigationSeen) FindingsPostFindingsIDVerifyOKHandledMitigationSeen {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -208483,6 +209322,51 @@ func (o NilReportsGetReportsDocumentOKOpenGroupsItemItemsItemSeverity) Or(d Repo
 	return d
 }
 
+// NewNilReportsGetReportsDocumentOKOpenMitigatedItemSeverity returns new NilReportsGetReportsDocumentOKOpenMitigatedItemSeverity with value set to v.
+func NewNilReportsGetReportsDocumentOKOpenMitigatedItemSeverity(v ReportsGetReportsDocumentOKOpenMitigatedItemSeverity) NilReportsGetReportsDocumentOKOpenMitigatedItemSeverity {
+	return NilReportsGetReportsDocumentOKOpenMitigatedItemSeverity{
+		Value: v,
+	}
+}
+
+// NilReportsGetReportsDocumentOKOpenMitigatedItemSeverity is nullable ReportsGetReportsDocumentOKOpenMitigatedItemSeverity.
+type NilReportsGetReportsDocumentOKOpenMitigatedItemSeverity struct {
+	Value ReportsGetReportsDocumentOKOpenMitigatedItemSeverity
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilReportsGetReportsDocumentOKOpenMitigatedItemSeverity) SetTo(v ReportsGetReportsDocumentOKOpenMitigatedItemSeverity) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilReportsGetReportsDocumentOKOpenMitigatedItemSeverity) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilReportsGetReportsDocumentOKOpenMitigatedItemSeverity) SetToNull() {
+	o.Null = true
+	var v ReportsGetReportsDocumentOKOpenMitigatedItemSeverity
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilReportsGetReportsDocumentOKOpenMitigatedItemSeverity) Get() (v ReportsGetReportsDocumentOKOpenMitigatedItemSeverity, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilReportsGetReportsDocumentOKOpenMitigatedItemSeverity) Or(d ReportsGetReportsDocumentOKOpenMitigatedItemSeverity) ReportsGetReportsDocumentOKOpenMitigatedItemSeverity {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewNilReportsGetReportsDocumentOKSummaryFirstItemSeverity returns new NilReportsGetReportsDocumentOKSummaryFirstItemSeverity with value set to v.
 func NewNilReportsGetReportsDocumentOKSummaryFirstItemSeverity(v ReportsGetReportsDocumentOKSummaryFirstItemSeverity) NilReportsGetReportsDocumentOKSummaryFirstItemSeverity {
 	return NilReportsGetReportsDocumentOKSummaryFirstItemSeverity{
@@ -208798,6 +209682,53 @@ func (o NilReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemSeverity) 
 
 // Or returns value if set, or given parameter if does not.
 func (o NilReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemSeverity) Or(d ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemSeverity) ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemSeverity {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverity returns new NilReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverity with value set to v.
+func NewNilReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverity(v ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverity) NilReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverity {
+	return NilReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverity{
+		Value: v,
+	}
+}
+
+// NilReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverity is nullable ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverity.
+type NilReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverity struct {
+	Value ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverity
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverity) SetTo(v ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverity) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverity) IsNull() bool {
+	return o.Null
+}
+
+// SetToNull sets value to null.
+func (o *NilReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverity) SetToNull() {
+	o.Null = true
+	var v ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverity
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverity) Get() (v ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverity, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverity) Or(d ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverity) ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverity {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -229701,6 +230632,52 @@ func (o OptReportsGetReportsDocumentOKOpenGroupsItemItemsItemFixChannel) Or(d Re
 	return d
 }
 
+// NewOptReportsGetReportsDocumentOKOpenMitigatedItemFixChannel returns new OptReportsGetReportsDocumentOKOpenMitigatedItemFixChannel with value set to v.
+func NewOptReportsGetReportsDocumentOKOpenMitigatedItemFixChannel(v ReportsGetReportsDocumentOKOpenMitigatedItemFixChannel) OptReportsGetReportsDocumentOKOpenMitigatedItemFixChannel {
+	return OptReportsGetReportsDocumentOKOpenMitigatedItemFixChannel{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptReportsGetReportsDocumentOKOpenMitigatedItemFixChannel is optional ReportsGetReportsDocumentOKOpenMitigatedItemFixChannel.
+type OptReportsGetReportsDocumentOKOpenMitigatedItemFixChannel struct {
+	Value ReportsGetReportsDocumentOKOpenMitigatedItemFixChannel
+	Set   bool
+}
+
+// IsSet returns true if OptReportsGetReportsDocumentOKOpenMitigatedItemFixChannel was set.
+func (o OptReportsGetReportsDocumentOKOpenMitigatedItemFixChannel) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptReportsGetReportsDocumentOKOpenMitigatedItemFixChannel) Reset() {
+	var v ReportsGetReportsDocumentOKOpenMitigatedItemFixChannel
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptReportsGetReportsDocumentOKOpenMitigatedItemFixChannel) SetTo(v ReportsGetReportsDocumentOKOpenMitigatedItemFixChannel) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptReportsGetReportsDocumentOKOpenMitigatedItemFixChannel) Get() (v ReportsGetReportsDocumentOKOpenMitigatedItemFixChannel, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptReportsGetReportsDocumentOKOpenMitigatedItemFixChannel) Or(d ReportsGetReportsDocumentOKOpenMitigatedItemFixChannel) ReportsGetReportsDocumentOKOpenMitigatedItemFixChannel {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptReportsGetReportsDocumentOKSummary returns new OptReportsGetReportsDocumentOKSummary with value set to v.
 func NewOptReportsGetReportsDocumentOKSummary(v ReportsGetReportsDocumentOKSummary) OptReportsGetReportsDocumentOKSummary {
 	return OptReportsGetReportsDocumentOKSummary{
@@ -230157,6 +231134,54 @@ func (o OptReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemFixChannel
 
 // Or returns value if set, or given parameter if does not.
 func (o OptReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemFixChannel) Or(d ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemFixChannel) ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemFixChannel {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixChannel returns new OptReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixChannel with value set to v.
+func NewOptReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixChannel(v ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixChannel) OptReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixChannel {
+	return OptReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixChannel{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixChannel is optional ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixChannel.
+type OptReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixChannel struct {
+	Value ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixChannel
+	Set   bool
+}
+
+// IsSet returns true if OptReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixChannel was set.
+func (o OptReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixChannel) IsSet() bool {
+	return o.Set
+}
+
+// Reset unsets value.
+func (o *OptReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixChannel) Reset() {
+	var v ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixChannel
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixChannel) SetTo(v ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixChannel) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixChannel) Get() (v ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixChannel, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixChannel) Or(d ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixChannel) ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixChannel {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -232888,8 +233913,8 @@ func (s *ReportsGetReportsDocumentOKExposureTargetsItemServicesItemProto) Unmars
 
 type ReportsGetReportsDocumentOKHandled struct {
 	Devices []ReportsGetReportsDocumentOKHandledDevicesItem `json:"devices"`
-	// Median days from first seen to handled, of the findings patched or mitigated in the period; null
-	// when none.
+	// Median days from first seen to patched, of the findings patched in the period (a mitigation fixes
+	// nothing); null when none.
 	MedianDays NilFloat64 `json:"median_days"`
 	// Handled findings not listed (a report lists 100 at most).
 	More int `json:"more"`
@@ -234686,6 +235711,9 @@ type ReportsGetReportsDocumentOKOpen struct {
 	Grouping ReportsGetReportsDocumentOKOpenGrouping `json:"grouping"`
 	// Most urgent first.
 	Groups []ReportsGetReportsDocumentOKOpenGroupsItem `json:"groups"`
+	// Findings mitigated at the end of the period: still affected, listed apart from the open ones and not
+	// in total (100 at most); absent when none.
+	Mitigated []ReportsGetReportsDocumentOKOpenMitigatedItem `json:"mitigated"`
 	// Open findings not listed (a report lists 100 at most).
 	More  int `json:"more"`
 	Total int `json:"total"`
@@ -234699,6 +235727,11 @@ func (s *ReportsGetReportsDocumentOKOpen) GetGrouping() ReportsGetReportsDocumen
 // GetGroups returns the value of Groups.
 func (s *ReportsGetReportsDocumentOKOpen) GetGroups() []ReportsGetReportsDocumentOKOpenGroupsItem {
 	return s.Groups
+}
+
+// GetMitigated returns the value of Mitigated.
+func (s *ReportsGetReportsDocumentOKOpen) GetMitigated() []ReportsGetReportsDocumentOKOpenMitigatedItem {
+	return s.Mitigated
 }
 
 // GetMore returns the value of More.
@@ -234719,6 +235752,11 @@ func (s *ReportsGetReportsDocumentOKOpen) SetGrouping(val ReportsGetReportsDocum
 // SetGroups sets the value of Groups.
 func (s *ReportsGetReportsDocumentOKOpen) SetGroups(val []ReportsGetReportsDocumentOKOpenGroupsItem) {
 	s.Groups = val
+}
+
+// SetMitigated sets the value of Mitigated.
+func (s *ReportsGetReportsDocumentOKOpen) SetMitigated(val []ReportsGetReportsDocumentOKOpenMitigatedItem) {
+	s.Mitigated = val
 }
 
 // SetMore sets the value of More.
@@ -235803,6 +236841,912 @@ func (s *ReportsGetReportsDocumentOKOpenGroupsItemStatus) UnmarshalText(data []b
 	}
 }
 
+type ReportsGetReportsDocumentOKOpenMitigatedItem struct {
+	Cve       string                                             `json:"cve"`
+	Device    ReportsGetReportsDocumentOKOpenMitigatedItemDevice `json:"device"`
+	FindingID string                                             `json:"finding_id"`
+	FirstSeen time.Time                                          `json:"first_seen"`
+	Fix       ReportsGetReportsDocumentOKOpenMitigatedItemFix    `json:"fix"`
+	// The software line the CVE is on, as Findings names it.
+	Product string `json:"product"`
+	// Every layer 1 to 4 that applies, most urgent first; empty for layer 5.
+	Reasons  []ReportsGetReportsDocumentOKOpenMitigatedItemReasonsItem `json:"reasons"`
+	Severity NilReportsGetReportsDocumentOKOpenMitigatedItemSeverity   `json:"severity"`
+	// The one status of a finding, most urgent first.
+	Status       ReportsGetReportsDocumentOKOpenMitigatedItemStatus       `json:"status"`
+	Verification ReportsGetReportsDocumentOKOpenMitigatedItemVerification `json:"verification"`
+	// The version the finding was matched on.
+	Version NilString `json:"version"`
+}
+
+// GetCve returns the value of Cve.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItem) GetCve() string {
+	return s.Cve
+}
+
+// GetDevice returns the value of Device.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItem) GetDevice() ReportsGetReportsDocumentOKOpenMitigatedItemDevice {
+	return s.Device
+}
+
+// GetFindingID returns the value of FindingID.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItem) GetFindingID() string {
+	return s.FindingID
+}
+
+// GetFirstSeen returns the value of FirstSeen.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItem) GetFirstSeen() time.Time {
+	return s.FirstSeen
+}
+
+// GetFix returns the value of Fix.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItem) GetFix() ReportsGetReportsDocumentOKOpenMitigatedItemFix {
+	return s.Fix
+}
+
+// GetProduct returns the value of Product.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItem) GetProduct() string {
+	return s.Product
+}
+
+// GetReasons returns the value of Reasons.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItem) GetReasons() []ReportsGetReportsDocumentOKOpenMitigatedItemReasonsItem {
+	return s.Reasons
+}
+
+// GetSeverity returns the value of Severity.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItem) GetSeverity() NilReportsGetReportsDocumentOKOpenMitigatedItemSeverity {
+	return s.Severity
+}
+
+// GetStatus returns the value of Status.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItem) GetStatus() ReportsGetReportsDocumentOKOpenMitigatedItemStatus {
+	return s.Status
+}
+
+// GetVerification returns the value of Verification.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItem) GetVerification() ReportsGetReportsDocumentOKOpenMitigatedItemVerification {
+	return s.Verification
+}
+
+// GetVersion returns the value of Version.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItem) GetVersion() NilString {
+	return s.Version
+}
+
+// SetCve sets the value of Cve.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItem) SetCve(val string) {
+	s.Cve = val
+}
+
+// SetDevice sets the value of Device.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItem) SetDevice(val ReportsGetReportsDocumentOKOpenMitigatedItemDevice) {
+	s.Device = val
+}
+
+// SetFindingID sets the value of FindingID.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItem) SetFindingID(val string) {
+	s.FindingID = val
+}
+
+// SetFirstSeen sets the value of FirstSeen.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItem) SetFirstSeen(val time.Time) {
+	s.FirstSeen = val
+}
+
+// SetFix sets the value of Fix.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItem) SetFix(val ReportsGetReportsDocumentOKOpenMitigatedItemFix) {
+	s.Fix = val
+}
+
+// SetProduct sets the value of Product.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItem) SetProduct(val string) {
+	s.Product = val
+}
+
+// SetReasons sets the value of Reasons.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItem) SetReasons(val []ReportsGetReportsDocumentOKOpenMitigatedItemReasonsItem) {
+	s.Reasons = val
+}
+
+// SetSeverity sets the value of Severity.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItem) SetSeverity(val NilReportsGetReportsDocumentOKOpenMitigatedItemSeverity) {
+	s.Severity = val
+}
+
+// SetStatus sets the value of Status.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItem) SetStatus(val ReportsGetReportsDocumentOKOpenMitigatedItemStatus) {
+	s.Status = val
+}
+
+// SetVerification sets the value of Verification.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItem) SetVerification(val ReportsGetReportsDocumentOKOpenMitigatedItemVerification) {
+	s.Verification = val
+}
+
+// SetVersion sets the value of Version.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItem) SetVersion(val NilString) {
+	s.Version = val
+}
+
+type ReportsGetReportsDocumentOKOpenMitigatedItemDevice struct {
+	// False = "Not added yet".
+	Added bool `json:"added"`
+	// The device id when the report was made; the device may be gone since.
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// GetAdded returns the value of Added.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItemDevice) GetAdded() bool {
+	return s.Added
+}
+
+// GetID returns the value of ID.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItemDevice) GetID() string {
+	return s.ID
+}
+
+// GetName returns the value of Name.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItemDevice) GetName() string {
+	return s.Name
+}
+
+// SetAdded sets the value of Added.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItemDevice) SetAdded(val bool) {
+	s.Added = val
+}
+
+// SetID sets the value of ID.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItemDevice) SetID(val string) {
+	s.ID = val
+}
+
+// SetName sets the value of Name.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItemDevice) SetName(val string) {
+	s.Name = val
+}
+
+type ReportsGetReportsDocumentOKOpenMitigatedItemFix struct {
+	// Where the fix is published: ubuntu_pro = only Ubuntu Pro (ESM) has it; esu = only Windows Extended
+	// Security Updates; public or absent = an ordinary update (absent in documents sent before it was
+	// kept).
+	Channel OptReportsGetReportsDocumentOKOpenMitigatedItemFixChannel `json:"channel"`
+	// The "By fix" group; opaque.
+	Key  string                                              `json:"key"`
+	Kind ReportsGetReportsDocumentOKOpenMitigatedItemFixKind `json:"kind"`
+	// The product the fix is for, as people name it.
+	Product string `json:"product"`
+	// Os_update: the KB number; none_yet: the advisory id when known.
+	Ref NilString `json:"ref"`
+	// The vendor advisory or release notes.
+	URL NilURI `json:"url"`
+	// Update, distro_update, feature_update: the version or release to install; os_update: the build when
+	// known.
+	Version NilString `json:"version"`
+}
+
+// GetChannel returns the value of Channel.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItemFix) GetChannel() OptReportsGetReportsDocumentOKOpenMitigatedItemFixChannel {
+	return s.Channel
+}
+
+// GetKey returns the value of Key.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItemFix) GetKey() string {
+	return s.Key
+}
+
+// GetKind returns the value of Kind.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItemFix) GetKind() ReportsGetReportsDocumentOKOpenMitigatedItemFixKind {
+	return s.Kind
+}
+
+// GetProduct returns the value of Product.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItemFix) GetProduct() string {
+	return s.Product
+}
+
+// GetRef returns the value of Ref.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItemFix) GetRef() NilString {
+	return s.Ref
+}
+
+// GetURL returns the value of URL.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItemFix) GetURL() NilURI {
+	return s.URL
+}
+
+// GetVersion returns the value of Version.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItemFix) GetVersion() NilString {
+	return s.Version
+}
+
+// SetChannel sets the value of Channel.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItemFix) SetChannel(val OptReportsGetReportsDocumentOKOpenMitigatedItemFixChannel) {
+	s.Channel = val
+}
+
+// SetKey sets the value of Key.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItemFix) SetKey(val string) {
+	s.Key = val
+}
+
+// SetKind sets the value of Kind.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItemFix) SetKind(val ReportsGetReportsDocumentOKOpenMitigatedItemFixKind) {
+	s.Kind = val
+}
+
+// SetProduct sets the value of Product.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItemFix) SetProduct(val string) {
+	s.Product = val
+}
+
+// SetRef sets the value of Ref.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItemFix) SetRef(val NilString) {
+	s.Ref = val
+}
+
+// SetURL sets the value of URL.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItemFix) SetURL(val NilURI) {
+	s.URL = val
+}
+
+// SetVersion sets the value of Version.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItemFix) SetVersion(val NilString) {
+	s.Version = val
+}
+
+// Where the fix is published: ubuntu_pro = only Ubuntu Pro (ESM) has it; esu = only Windows Extended
+// Security Updates; public or absent = an ordinary update (absent in documents sent before it was
+// kept).
+type ReportsGetReportsDocumentOKOpenMitigatedItemFixChannel string
+
+const (
+	ReportsGetReportsDocumentOKOpenMitigatedItemFixChannelPublic    ReportsGetReportsDocumentOKOpenMitigatedItemFixChannel = "public"
+	ReportsGetReportsDocumentOKOpenMitigatedItemFixChannelUbuntuPro ReportsGetReportsDocumentOKOpenMitigatedItemFixChannel = "ubuntu_pro"
+	ReportsGetReportsDocumentOKOpenMitigatedItemFixChannelEsu       ReportsGetReportsDocumentOKOpenMitigatedItemFixChannel = "esu"
+)
+
+// AllValues returns all ReportsGetReportsDocumentOKOpenMitigatedItemFixChannel values.
+func (ReportsGetReportsDocumentOKOpenMitigatedItemFixChannel) AllValues() []ReportsGetReportsDocumentOKOpenMitigatedItemFixChannel {
+	return []ReportsGetReportsDocumentOKOpenMitigatedItemFixChannel{
+		ReportsGetReportsDocumentOKOpenMitigatedItemFixChannelPublic,
+		ReportsGetReportsDocumentOKOpenMitigatedItemFixChannelUbuntuPro,
+		ReportsGetReportsDocumentOKOpenMitigatedItemFixChannelEsu,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ReportsGetReportsDocumentOKOpenMitigatedItemFixChannel) MarshalText() ([]byte, error) {
+	switch s {
+	case ReportsGetReportsDocumentOKOpenMitigatedItemFixChannelPublic:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKOpenMitigatedItemFixChannelUbuntuPro:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKOpenMitigatedItemFixChannelEsu:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItemFixChannel) UnmarshalText(data []byte) error {
+	switch ReportsGetReportsDocumentOKOpenMitigatedItemFixChannel(data) {
+	case ReportsGetReportsDocumentOKOpenMitigatedItemFixChannelPublic:
+		*s = ReportsGetReportsDocumentOKOpenMitigatedItemFixChannelPublic
+		return nil
+	case ReportsGetReportsDocumentOKOpenMitigatedItemFixChannelUbuntuPro:
+		*s = ReportsGetReportsDocumentOKOpenMitigatedItemFixChannelUbuntuPro
+		return nil
+	case ReportsGetReportsDocumentOKOpenMitigatedItemFixChannelEsu:
+		*s = ReportsGetReportsDocumentOKOpenMitigatedItemFixChannelEsu
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ReportsGetReportsDocumentOKOpenMitigatedItemFixKind string
+
+const (
+	ReportsGetReportsDocumentOKOpenMitigatedItemFixKindUpdate        ReportsGetReportsDocumentOKOpenMitigatedItemFixKind = "update"
+	ReportsGetReportsDocumentOKOpenMitigatedItemFixKindDistroUpdate  ReportsGetReportsDocumentOKOpenMitigatedItemFixKind = "distro_update"
+	ReportsGetReportsDocumentOKOpenMitigatedItemFixKindOsUpdate      ReportsGetReportsDocumentOKOpenMitigatedItemFixKind = "os_update"
+	ReportsGetReportsDocumentOKOpenMitigatedItemFixKindFeatureUpdate ReportsGetReportsDocumentOKOpenMitigatedItemFixKind = "feature_update"
+	ReportsGetReportsDocumentOKOpenMitigatedItemFixKindRestart       ReportsGetReportsDocumentOKOpenMitigatedItemFixKind = "restart"
+	ReportsGetReportsDocumentOKOpenMitigatedItemFixKindNoneYet       ReportsGetReportsDocumentOKOpenMitigatedItemFixKind = "none_yet"
+	ReportsGetReportsDocumentOKOpenMitigatedItemFixKindUnknown       ReportsGetReportsDocumentOKOpenMitigatedItemFixKind = "unknown"
+)
+
+// AllValues returns all ReportsGetReportsDocumentOKOpenMitigatedItemFixKind values.
+func (ReportsGetReportsDocumentOKOpenMitigatedItemFixKind) AllValues() []ReportsGetReportsDocumentOKOpenMitigatedItemFixKind {
+	return []ReportsGetReportsDocumentOKOpenMitigatedItemFixKind{
+		ReportsGetReportsDocumentOKOpenMitigatedItemFixKindUpdate,
+		ReportsGetReportsDocumentOKOpenMitigatedItemFixKindDistroUpdate,
+		ReportsGetReportsDocumentOKOpenMitigatedItemFixKindOsUpdate,
+		ReportsGetReportsDocumentOKOpenMitigatedItemFixKindFeatureUpdate,
+		ReportsGetReportsDocumentOKOpenMitigatedItemFixKindRestart,
+		ReportsGetReportsDocumentOKOpenMitigatedItemFixKindNoneYet,
+		ReportsGetReportsDocumentOKOpenMitigatedItemFixKindUnknown,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ReportsGetReportsDocumentOKOpenMitigatedItemFixKind) MarshalText() ([]byte, error) {
+	switch s {
+	case ReportsGetReportsDocumentOKOpenMitigatedItemFixKindUpdate:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKOpenMitigatedItemFixKindDistroUpdate:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKOpenMitigatedItemFixKindOsUpdate:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKOpenMitigatedItemFixKindFeatureUpdate:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKOpenMitigatedItemFixKindRestart:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKOpenMitigatedItemFixKindNoneYet:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKOpenMitigatedItemFixKindUnknown:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItemFixKind) UnmarshalText(data []byte) error {
+	switch ReportsGetReportsDocumentOKOpenMitigatedItemFixKind(data) {
+	case ReportsGetReportsDocumentOKOpenMitigatedItemFixKindUpdate:
+		*s = ReportsGetReportsDocumentOKOpenMitigatedItemFixKindUpdate
+		return nil
+	case ReportsGetReportsDocumentOKOpenMitigatedItemFixKindDistroUpdate:
+		*s = ReportsGetReportsDocumentOKOpenMitigatedItemFixKindDistroUpdate
+		return nil
+	case ReportsGetReportsDocumentOKOpenMitigatedItemFixKindOsUpdate:
+		*s = ReportsGetReportsDocumentOKOpenMitigatedItemFixKindOsUpdate
+		return nil
+	case ReportsGetReportsDocumentOKOpenMitigatedItemFixKindFeatureUpdate:
+		*s = ReportsGetReportsDocumentOKOpenMitigatedItemFixKindFeatureUpdate
+		return nil
+	case ReportsGetReportsDocumentOKOpenMitigatedItemFixKindRestart:
+		*s = ReportsGetReportsDocumentOKOpenMitigatedItemFixKindRestart
+		return nil
+	case ReportsGetReportsDocumentOKOpenMitigatedItemFixKindNoneYet:
+		*s = ReportsGetReportsDocumentOKOpenMitigatedItemFixKindNoneYet
+		return nil
+	case ReportsGetReportsDocumentOKOpenMitigatedItemFixKindUnknown:
+		*s = ReportsGetReportsDocumentOKOpenMitigatedItemFixKindUnknown
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// One urgency layer that applies, with its evidence.
+type ReportsGetReportsDocumentOKOpenMitigatedItemReasonsItem struct {
+	// When the source said so; layer 1: the newest alert; layer 4: since when the rule holds.
+	Date time.Time `json:"date"`
+	// A short fact of the signal: "244 stars", the attacker address for layer 1.
+	Detail NilString `json:"detail"`
+	// Layer 2: the day the list asks for the fix (CISA KEV due date); null otherwise.
+	Due   NilDate `json:"due"`
+	Layer int     `json:"layer"`
+	// The source as people name it: "CISA KEV", "Rapid7", "GitHub".
+	Name string `json:"name"`
+	// The signal source: cisa-kev, msrc, chrome, cisco, fortinet, apple, android, rapid7, gti, nuclei,
+	// metasploit, exploit-db, github-poc; ids for an attack seen here (layer 1); cvss for layer 4.
+	Source string `json:"source"`
+	URL    NilURI `json:"url"`
+}
+
+// GetDate returns the value of Date.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItemReasonsItem) GetDate() time.Time {
+	return s.Date
+}
+
+// GetDetail returns the value of Detail.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItemReasonsItem) GetDetail() NilString {
+	return s.Detail
+}
+
+// GetDue returns the value of Due.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItemReasonsItem) GetDue() NilDate {
+	return s.Due
+}
+
+// GetLayer returns the value of Layer.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItemReasonsItem) GetLayer() int {
+	return s.Layer
+}
+
+// GetName returns the value of Name.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItemReasonsItem) GetName() string {
+	return s.Name
+}
+
+// GetSource returns the value of Source.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItemReasonsItem) GetSource() string {
+	return s.Source
+}
+
+// GetURL returns the value of URL.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItemReasonsItem) GetURL() NilURI {
+	return s.URL
+}
+
+// SetDate sets the value of Date.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItemReasonsItem) SetDate(val time.Time) {
+	s.Date = val
+}
+
+// SetDetail sets the value of Detail.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItemReasonsItem) SetDetail(val NilString) {
+	s.Detail = val
+}
+
+// SetDue sets the value of Due.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItemReasonsItem) SetDue(val NilDate) {
+	s.Due = val
+}
+
+// SetLayer sets the value of Layer.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItemReasonsItem) SetLayer(val int) {
+	s.Layer = val
+}
+
+// SetName sets the value of Name.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItemReasonsItem) SetName(val string) {
+	s.Name = val
+}
+
+// SetSource sets the value of Source.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItemReasonsItem) SetSource(val string) {
+	s.Source = val
+}
+
+// SetURL sets the value of URL.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItemReasonsItem) SetURL(val NilURI) {
+	s.URL = val
+}
+
+// The CVSS base score of the CVE and its band. Never changes the status. null = "Not scored yet",
+// never 0.
+type ReportsGetReportsDocumentOKOpenMitigatedItemSeverity struct {
+	Band    ReportsGetReportsDocumentOKOpenMitigatedItemSeverityBand    `json:"band"`
+	Score   float64                                                     `json:"score"`
+	Vector  string                                                      `json:"vector"`
+	Version ReportsGetReportsDocumentOKOpenMitigatedItemSeverityVersion `json:"version"`
+}
+
+// GetBand returns the value of Band.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItemSeverity) GetBand() ReportsGetReportsDocumentOKOpenMitigatedItemSeverityBand {
+	return s.Band
+}
+
+// GetScore returns the value of Score.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItemSeverity) GetScore() float64 {
+	return s.Score
+}
+
+// GetVector returns the value of Vector.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItemSeverity) GetVector() string {
+	return s.Vector
+}
+
+// GetVersion returns the value of Version.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItemSeverity) GetVersion() ReportsGetReportsDocumentOKOpenMitigatedItemSeverityVersion {
+	return s.Version
+}
+
+// SetBand sets the value of Band.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItemSeverity) SetBand(val ReportsGetReportsDocumentOKOpenMitigatedItemSeverityBand) {
+	s.Band = val
+}
+
+// SetScore sets the value of Score.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItemSeverity) SetScore(val float64) {
+	s.Score = val
+}
+
+// SetVector sets the value of Vector.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItemSeverity) SetVector(val string) {
+	s.Vector = val
+}
+
+// SetVersion sets the value of Version.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItemSeverity) SetVersion(val ReportsGetReportsDocumentOKOpenMitigatedItemSeverityVersion) {
+	s.Version = val
+}
+
+type ReportsGetReportsDocumentOKOpenMitigatedItemSeverityBand string
+
+const (
+	ReportsGetReportsDocumentOKOpenMitigatedItemSeverityBandCritical ReportsGetReportsDocumentOKOpenMitigatedItemSeverityBand = "critical"
+	ReportsGetReportsDocumentOKOpenMitigatedItemSeverityBandHigh     ReportsGetReportsDocumentOKOpenMitigatedItemSeverityBand = "high"
+	ReportsGetReportsDocumentOKOpenMitigatedItemSeverityBandMedium   ReportsGetReportsDocumentOKOpenMitigatedItemSeverityBand = "medium"
+	ReportsGetReportsDocumentOKOpenMitigatedItemSeverityBandLow      ReportsGetReportsDocumentOKOpenMitigatedItemSeverityBand = "low"
+	ReportsGetReportsDocumentOKOpenMitigatedItemSeverityBandNone     ReportsGetReportsDocumentOKOpenMitigatedItemSeverityBand = "none"
+)
+
+// AllValues returns all ReportsGetReportsDocumentOKOpenMitigatedItemSeverityBand values.
+func (ReportsGetReportsDocumentOKOpenMitigatedItemSeverityBand) AllValues() []ReportsGetReportsDocumentOKOpenMitigatedItemSeverityBand {
+	return []ReportsGetReportsDocumentOKOpenMitigatedItemSeverityBand{
+		ReportsGetReportsDocumentOKOpenMitigatedItemSeverityBandCritical,
+		ReportsGetReportsDocumentOKOpenMitigatedItemSeverityBandHigh,
+		ReportsGetReportsDocumentOKOpenMitigatedItemSeverityBandMedium,
+		ReportsGetReportsDocumentOKOpenMitigatedItemSeverityBandLow,
+		ReportsGetReportsDocumentOKOpenMitigatedItemSeverityBandNone,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ReportsGetReportsDocumentOKOpenMitigatedItemSeverityBand) MarshalText() ([]byte, error) {
+	switch s {
+	case ReportsGetReportsDocumentOKOpenMitigatedItemSeverityBandCritical:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKOpenMitigatedItemSeverityBandHigh:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKOpenMitigatedItemSeverityBandMedium:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKOpenMitigatedItemSeverityBandLow:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKOpenMitigatedItemSeverityBandNone:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItemSeverityBand) UnmarshalText(data []byte) error {
+	switch ReportsGetReportsDocumentOKOpenMitigatedItemSeverityBand(data) {
+	case ReportsGetReportsDocumentOKOpenMitigatedItemSeverityBandCritical:
+		*s = ReportsGetReportsDocumentOKOpenMitigatedItemSeverityBandCritical
+		return nil
+	case ReportsGetReportsDocumentOKOpenMitigatedItemSeverityBandHigh:
+		*s = ReportsGetReportsDocumentOKOpenMitigatedItemSeverityBandHigh
+		return nil
+	case ReportsGetReportsDocumentOKOpenMitigatedItemSeverityBandMedium:
+		*s = ReportsGetReportsDocumentOKOpenMitigatedItemSeverityBandMedium
+		return nil
+	case ReportsGetReportsDocumentOKOpenMitigatedItemSeverityBandLow:
+		*s = ReportsGetReportsDocumentOKOpenMitigatedItemSeverityBandLow
+		return nil
+	case ReportsGetReportsDocumentOKOpenMitigatedItemSeverityBandNone:
+		*s = ReportsGetReportsDocumentOKOpenMitigatedItemSeverityBandNone
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ReportsGetReportsDocumentOKOpenMitigatedItemSeverityVersion string
+
+const (
+	ReportsGetReportsDocumentOKOpenMitigatedItemSeverityVersion40 ReportsGetReportsDocumentOKOpenMitigatedItemSeverityVersion = "4.0"
+	ReportsGetReportsDocumentOKOpenMitigatedItemSeverityVersion31 ReportsGetReportsDocumentOKOpenMitigatedItemSeverityVersion = "3.1"
+	ReportsGetReportsDocumentOKOpenMitigatedItemSeverityVersion30 ReportsGetReportsDocumentOKOpenMitigatedItemSeverityVersion = "3.0"
+	ReportsGetReportsDocumentOKOpenMitigatedItemSeverityVersion20 ReportsGetReportsDocumentOKOpenMitigatedItemSeverityVersion = "2.0"
+)
+
+// AllValues returns all ReportsGetReportsDocumentOKOpenMitigatedItemSeverityVersion values.
+func (ReportsGetReportsDocumentOKOpenMitigatedItemSeverityVersion) AllValues() []ReportsGetReportsDocumentOKOpenMitigatedItemSeverityVersion {
+	return []ReportsGetReportsDocumentOKOpenMitigatedItemSeverityVersion{
+		ReportsGetReportsDocumentOKOpenMitigatedItemSeverityVersion40,
+		ReportsGetReportsDocumentOKOpenMitigatedItemSeverityVersion31,
+		ReportsGetReportsDocumentOKOpenMitigatedItemSeverityVersion30,
+		ReportsGetReportsDocumentOKOpenMitigatedItemSeverityVersion20,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ReportsGetReportsDocumentOKOpenMitigatedItemSeverityVersion) MarshalText() ([]byte, error) {
+	switch s {
+	case ReportsGetReportsDocumentOKOpenMitigatedItemSeverityVersion40:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKOpenMitigatedItemSeverityVersion31:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKOpenMitigatedItemSeverityVersion30:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKOpenMitigatedItemSeverityVersion20:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItemSeverityVersion) UnmarshalText(data []byte) error {
+	switch ReportsGetReportsDocumentOKOpenMitigatedItemSeverityVersion(data) {
+	case ReportsGetReportsDocumentOKOpenMitigatedItemSeverityVersion40:
+		*s = ReportsGetReportsDocumentOKOpenMitigatedItemSeverityVersion40
+		return nil
+	case ReportsGetReportsDocumentOKOpenMitigatedItemSeverityVersion31:
+		*s = ReportsGetReportsDocumentOKOpenMitigatedItemSeverityVersion31
+		return nil
+	case ReportsGetReportsDocumentOKOpenMitigatedItemSeverityVersion30:
+		*s = ReportsGetReportsDocumentOKOpenMitigatedItemSeverityVersion30
+		return nil
+	case ReportsGetReportsDocumentOKOpenMitigatedItemSeverityVersion20:
+		*s = ReportsGetReportsDocumentOKOpenMitigatedItemSeverityVersion20
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The one status of a finding, most urgent first.
+type ReportsGetReportsDocumentOKOpenMitigatedItemStatus string
+
+const (
+	ReportsGetReportsDocumentOKOpenMitigatedItemStatusUnderAttack       ReportsGetReportsDocumentOKOpenMitigatedItemStatus = "under_attack"
+	ReportsGetReportsDocumentOKOpenMitigatedItemStatusExploited         ReportsGetReportsDocumentOKOpenMitigatedItemStatus = "exploited"
+	ReportsGetReportsDocumentOKOpenMitigatedItemStatusPublicExploit     ReportsGetReportsDocumentOKOpenMitigatedItemStatus = "public_exploit"
+	ReportsGetReportsDocumentOKOpenMitigatedItemStatusCriticalEdge      ReportsGetReportsDocumentOKOpenMitigatedItemStatus = "critical_edge"
+	ReportsGetReportsDocumentOKOpenMitigatedItemStatusUpdateRecommended ReportsGetReportsDocumentOKOpenMitigatedItemStatus = "update_recommended"
+	ReportsGetReportsDocumentOKOpenMitigatedItemStatusPatched           ReportsGetReportsDocumentOKOpenMitigatedItemStatus = "patched"
+	ReportsGetReportsDocumentOKOpenMitigatedItemStatusMitigated         ReportsGetReportsDocumentOKOpenMitigatedItemStatus = "mitigated"
+	ReportsGetReportsDocumentOKOpenMitigatedItemStatusAccepted          ReportsGetReportsDocumentOKOpenMitigatedItemStatus = "accepted"
+	ReportsGetReportsDocumentOKOpenMitigatedItemStatusNotRelevant       ReportsGetReportsDocumentOKOpenMitigatedItemStatus = "not_relevant"
+	ReportsGetReportsDocumentOKOpenMitigatedItemStatusFalsePositive     ReportsGetReportsDocumentOKOpenMitigatedItemStatus = "false_positive"
+)
+
+// AllValues returns all ReportsGetReportsDocumentOKOpenMitigatedItemStatus values.
+func (ReportsGetReportsDocumentOKOpenMitigatedItemStatus) AllValues() []ReportsGetReportsDocumentOKOpenMitigatedItemStatus {
+	return []ReportsGetReportsDocumentOKOpenMitigatedItemStatus{
+		ReportsGetReportsDocumentOKOpenMitigatedItemStatusUnderAttack,
+		ReportsGetReportsDocumentOKOpenMitigatedItemStatusExploited,
+		ReportsGetReportsDocumentOKOpenMitigatedItemStatusPublicExploit,
+		ReportsGetReportsDocumentOKOpenMitigatedItemStatusCriticalEdge,
+		ReportsGetReportsDocumentOKOpenMitigatedItemStatusUpdateRecommended,
+		ReportsGetReportsDocumentOKOpenMitigatedItemStatusPatched,
+		ReportsGetReportsDocumentOKOpenMitigatedItemStatusMitigated,
+		ReportsGetReportsDocumentOKOpenMitigatedItemStatusAccepted,
+		ReportsGetReportsDocumentOKOpenMitigatedItemStatusNotRelevant,
+		ReportsGetReportsDocumentOKOpenMitigatedItemStatusFalsePositive,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ReportsGetReportsDocumentOKOpenMitigatedItemStatus) MarshalText() ([]byte, error) {
+	switch s {
+	case ReportsGetReportsDocumentOKOpenMitigatedItemStatusUnderAttack:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKOpenMitigatedItemStatusExploited:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKOpenMitigatedItemStatusPublicExploit:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKOpenMitigatedItemStatusCriticalEdge:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKOpenMitigatedItemStatusUpdateRecommended:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKOpenMitigatedItemStatusPatched:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKOpenMitigatedItemStatusMitigated:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKOpenMitigatedItemStatusAccepted:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKOpenMitigatedItemStatusNotRelevant:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKOpenMitigatedItemStatusFalsePositive:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItemStatus) UnmarshalText(data []byte) error {
+	switch ReportsGetReportsDocumentOKOpenMitigatedItemStatus(data) {
+	case ReportsGetReportsDocumentOKOpenMitigatedItemStatusUnderAttack:
+		*s = ReportsGetReportsDocumentOKOpenMitigatedItemStatusUnderAttack
+		return nil
+	case ReportsGetReportsDocumentOKOpenMitigatedItemStatusExploited:
+		*s = ReportsGetReportsDocumentOKOpenMitigatedItemStatusExploited
+		return nil
+	case ReportsGetReportsDocumentOKOpenMitigatedItemStatusPublicExploit:
+		*s = ReportsGetReportsDocumentOKOpenMitigatedItemStatusPublicExploit
+		return nil
+	case ReportsGetReportsDocumentOKOpenMitigatedItemStatusCriticalEdge:
+		*s = ReportsGetReportsDocumentOKOpenMitigatedItemStatusCriticalEdge
+		return nil
+	case ReportsGetReportsDocumentOKOpenMitigatedItemStatusUpdateRecommended:
+		*s = ReportsGetReportsDocumentOKOpenMitigatedItemStatusUpdateRecommended
+		return nil
+	case ReportsGetReportsDocumentOKOpenMitigatedItemStatusPatched:
+		*s = ReportsGetReportsDocumentOKOpenMitigatedItemStatusPatched
+		return nil
+	case ReportsGetReportsDocumentOKOpenMitigatedItemStatusMitigated:
+		*s = ReportsGetReportsDocumentOKOpenMitigatedItemStatusMitigated
+		return nil
+	case ReportsGetReportsDocumentOKOpenMitigatedItemStatusAccepted:
+		*s = ReportsGetReportsDocumentOKOpenMitigatedItemStatusAccepted
+		return nil
+	case ReportsGetReportsDocumentOKOpenMitigatedItemStatusNotRelevant:
+		*s = ReportsGetReportsDocumentOKOpenMitigatedItemStatusNotRelevant
+		return nil
+	case ReportsGetReportsDocumentOKOpenMitigatedItemStatusFalsePositive:
+		*s = ReportsGetReportsDocumentOKOpenMitigatedItemStatusFalsePositive
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ReportsGetReportsDocumentOKOpenMitigatedItemVerification struct {
+	// When it was confirmed; null while not confirmed.
+	At    NilDateTime                                                   `json:"at"`
+	Basis ReportsGetReportsDocumentOKOpenMitigatedItemVerificationBasis `json:"basis"`
+	// Verified person: who confirmed it.
+	By       NilString                                                        `json:"by"`
+	Verified ReportsGetReportsDocumentOKOpenMitigatedItemVerificationVerified `json:"verified"`
+}
+
+// GetAt returns the value of At.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItemVerification) GetAt() NilDateTime {
+	return s.At
+}
+
+// GetBasis returns the value of Basis.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItemVerification) GetBasis() ReportsGetReportsDocumentOKOpenMitigatedItemVerificationBasis {
+	return s.Basis
+}
+
+// GetBy returns the value of By.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItemVerification) GetBy() NilString {
+	return s.By
+}
+
+// GetVerified returns the value of Verified.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItemVerification) GetVerified() ReportsGetReportsDocumentOKOpenMitigatedItemVerificationVerified {
+	return s.Verified
+}
+
+// SetAt sets the value of At.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItemVerification) SetAt(val NilDateTime) {
+	s.At = val
+}
+
+// SetBasis sets the value of Basis.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItemVerification) SetBasis(val ReportsGetReportsDocumentOKOpenMitigatedItemVerificationBasis) {
+	s.Basis = val
+}
+
+// SetBy sets the value of By.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItemVerification) SetBy(val NilString) {
+	s.By = val
+}
+
+// SetVerified sets the value of Verified.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItemVerification) SetVerified(val ReportsGetReportsDocumentOKOpenMitigatedItemVerificationVerified) {
+	s.Verified = val
+}
+
+type ReportsGetReportsDocumentOKOpenMitigatedItemVerificationBasis string
+
+const (
+	ReportsGetReportsDocumentOKOpenMitigatedItemVerificationBasisScan          ReportsGetReportsDocumentOKOpenMitigatedItemVerificationBasis = "scan"
+	ReportsGetReportsDocumentOKOpenMitigatedItemVerificationBasisDeviceVersion ReportsGetReportsDocumentOKOpenMitigatedItemVerificationBasis = "device_version"
+	ReportsGetReportsDocumentOKOpenMitigatedItemVerificationBasisPackage       ReportsGetReportsDocumentOKOpenMitigatedItemVerificationBasis = "package"
+	ReportsGetReportsDocumentOKOpenMitigatedItemVerificationBasisBannerVersion ReportsGetReportsDocumentOKOpenMitigatedItemVerificationBasis = "banner_version"
+	ReportsGetReportsDocumentOKOpenMitigatedItemVerificationBasisStatement     ReportsGetReportsDocumentOKOpenMitigatedItemVerificationBasis = "statement"
+	ReportsGetReportsDocumentOKOpenMitigatedItemVerificationBasisPerson        ReportsGetReportsDocumentOKOpenMitigatedItemVerificationBasis = "person"
+)
+
+// AllValues returns all ReportsGetReportsDocumentOKOpenMitigatedItemVerificationBasis values.
+func (ReportsGetReportsDocumentOKOpenMitigatedItemVerificationBasis) AllValues() []ReportsGetReportsDocumentOKOpenMitigatedItemVerificationBasis {
+	return []ReportsGetReportsDocumentOKOpenMitigatedItemVerificationBasis{
+		ReportsGetReportsDocumentOKOpenMitigatedItemVerificationBasisScan,
+		ReportsGetReportsDocumentOKOpenMitigatedItemVerificationBasisDeviceVersion,
+		ReportsGetReportsDocumentOKOpenMitigatedItemVerificationBasisPackage,
+		ReportsGetReportsDocumentOKOpenMitigatedItemVerificationBasisBannerVersion,
+		ReportsGetReportsDocumentOKOpenMitigatedItemVerificationBasisStatement,
+		ReportsGetReportsDocumentOKOpenMitigatedItemVerificationBasisPerson,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ReportsGetReportsDocumentOKOpenMitigatedItemVerificationBasis) MarshalText() ([]byte, error) {
+	switch s {
+	case ReportsGetReportsDocumentOKOpenMitigatedItemVerificationBasisScan:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKOpenMitigatedItemVerificationBasisDeviceVersion:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKOpenMitigatedItemVerificationBasisPackage:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKOpenMitigatedItemVerificationBasisBannerVersion:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKOpenMitigatedItemVerificationBasisStatement:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKOpenMitigatedItemVerificationBasisPerson:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItemVerificationBasis) UnmarshalText(data []byte) error {
+	switch ReportsGetReportsDocumentOKOpenMitigatedItemVerificationBasis(data) {
+	case ReportsGetReportsDocumentOKOpenMitigatedItemVerificationBasisScan:
+		*s = ReportsGetReportsDocumentOKOpenMitigatedItemVerificationBasisScan
+		return nil
+	case ReportsGetReportsDocumentOKOpenMitigatedItemVerificationBasisDeviceVersion:
+		*s = ReportsGetReportsDocumentOKOpenMitigatedItemVerificationBasisDeviceVersion
+		return nil
+	case ReportsGetReportsDocumentOKOpenMitigatedItemVerificationBasisPackage:
+		*s = ReportsGetReportsDocumentOKOpenMitigatedItemVerificationBasisPackage
+		return nil
+	case ReportsGetReportsDocumentOKOpenMitigatedItemVerificationBasisBannerVersion:
+		*s = ReportsGetReportsDocumentOKOpenMitigatedItemVerificationBasisBannerVersion
+		return nil
+	case ReportsGetReportsDocumentOKOpenMitigatedItemVerificationBasisStatement:
+		*s = ReportsGetReportsDocumentOKOpenMitigatedItemVerificationBasisStatement
+		return nil
+	case ReportsGetReportsDocumentOKOpenMitigatedItemVerificationBasisPerson:
+		*s = ReportsGetReportsDocumentOKOpenMitigatedItemVerificationBasisPerson
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ReportsGetReportsDocumentOKOpenMitigatedItemVerificationVerified string
+
+const (
+	ReportsGetReportsDocumentOKOpenMitigatedItemVerificationVerifiedNo     ReportsGetReportsDocumentOKOpenMitigatedItemVerificationVerified = "no"
+	ReportsGetReportsDocumentOKOpenMitigatedItemVerificationVerifiedDevice ReportsGetReportsDocumentOKOpenMitigatedItemVerificationVerified = "device"
+	ReportsGetReportsDocumentOKOpenMitigatedItemVerificationVerifiedScan   ReportsGetReportsDocumentOKOpenMitigatedItemVerificationVerified = "scan"
+	ReportsGetReportsDocumentOKOpenMitigatedItemVerificationVerifiedPerson ReportsGetReportsDocumentOKOpenMitigatedItemVerificationVerified = "person"
+)
+
+// AllValues returns all ReportsGetReportsDocumentOKOpenMitigatedItemVerificationVerified values.
+func (ReportsGetReportsDocumentOKOpenMitigatedItemVerificationVerified) AllValues() []ReportsGetReportsDocumentOKOpenMitigatedItemVerificationVerified {
+	return []ReportsGetReportsDocumentOKOpenMitigatedItemVerificationVerified{
+		ReportsGetReportsDocumentOKOpenMitigatedItemVerificationVerifiedNo,
+		ReportsGetReportsDocumentOKOpenMitigatedItemVerificationVerifiedDevice,
+		ReportsGetReportsDocumentOKOpenMitigatedItemVerificationVerifiedScan,
+		ReportsGetReportsDocumentOKOpenMitigatedItemVerificationVerifiedPerson,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ReportsGetReportsDocumentOKOpenMitigatedItemVerificationVerified) MarshalText() ([]byte, error) {
+	switch s {
+	case ReportsGetReportsDocumentOKOpenMitigatedItemVerificationVerifiedNo:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKOpenMitigatedItemVerificationVerifiedDevice:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKOpenMitigatedItemVerificationVerifiedScan:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKOpenMitigatedItemVerificationVerifiedPerson:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItemVerificationVerified) UnmarshalText(data []byte) error {
+	switch ReportsGetReportsDocumentOKOpenMitigatedItemVerificationVerified(data) {
+	case ReportsGetReportsDocumentOKOpenMitigatedItemVerificationVerifiedNo:
+		*s = ReportsGetReportsDocumentOKOpenMitigatedItemVerificationVerifiedNo
+		return nil
+	case ReportsGetReportsDocumentOKOpenMitigatedItemVerificationVerifiedDevice:
+		*s = ReportsGetReportsDocumentOKOpenMitigatedItemVerificationVerifiedDevice
+		return nil
+	case ReportsGetReportsDocumentOKOpenMitigatedItemVerificationVerifiedScan:
+		*s = ReportsGetReportsDocumentOKOpenMitigatedItemVerificationVerifiedScan
+		return nil
+	case ReportsGetReportsDocumentOKOpenMitigatedItemVerificationVerifiedPerson:
+		*s = ReportsGetReportsDocumentOKOpenMitigatedItemVerificationVerifiedPerson
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 // The options the document was made with.
 type ReportsGetReportsDocumentOKOptions struct {
 	Charts bool `json:"charts"`
@@ -236150,9 +238094,13 @@ func (s *ReportsGetReportsDocumentOKPeriodKind) UnmarshalText(data []byte) error
 type ReportsGetReportsDocumentOKSummary struct {
 	// The three things to do first, most urgent first.
 	First []ReportsGetReportsDocumentOKSummaryFirstItem `json:"first"`
-	// Findings handled in the period (the Handled section counts the same). open_before + new - handled +
-	// reopened differs from open_now only by other changes: a finding left out since the start.
+	// Findings handled in the period (the Handled section counts the same), a mitigation not among them.
+	// open_before + new - handled - mitigated + reopened differs from open_now only by other changes: a
+	// finding left out since the start.
 	Handled int `json:"handled"`
+	// Findings a person marked mitigated in the period: a measure blocks the attack, the flaw is still
+	// there, so they are never counted as handled; absent when none and in reports sent before it existed.
+	Mitigated OptInt `json:"mitigated"`
 	// Findings first seen in the period, whether still open or handled since (the New section counts the
 	// same).
 	New int `json:"new"`
@@ -236165,6 +238113,9 @@ type ReportsGetReportsDocumentOKSummary struct {
 	// Findings open at the end that opened again in the period after a handling; absent when none and in
 	// reports sent before it existed.
 	Reopened OptInt `json:"reopened"`
+	// Findings mitigated at the end of the period, still affected (open.mitigated lists them); absent when
+	// none.
+	StillMitigated OptInt `json:"still_mitigated"`
 }
 
 // GetFirst returns the value of First.
@@ -236175,6 +238126,11 @@ func (s *ReportsGetReportsDocumentOKSummary) GetFirst() []ReportsGetReportsDocum
 // GetHandled returns the value of Handled.
 func (s *ReportsGetReportsDocumentOKSummary) GetHandled() int {
 	return s.Handled
+}
+
+// GetMitigated returns the value of Mitigated.
+func (s *ReportsGetReportsDocumentOKSummary) GetMitigated() OptInt {
+	return s.Mitigated
 }
 
 // GetNew returns the value of New.
@@ -236202,6 +238158,11 @@ func (s *ReportsGetReportsDocumentOKSummary) GetReopened() OptInt {
 	return s.Reopened
 }
 
+// GetStillMitigated returns the value of StillMitigated.
+func (s *ReportsGetReportsDocumentOKSummary) GetStillMitigated() OptInt {
+	return s.StillMitigated
+}
+
 // SetFirst sets the value of First.
 func (s *ReportsGetReportsDocumentOKSummary) SetFirst(val []ReportsGetReportsDocumentOKSummaryFirstItem) {
 	s.First = val
@@ -236210,6 +238171,11 @@ func (s *ReportsGetReportsDocumentOKSummary) SetFirst(val []ReportsGetReportsDoc
 // SetHandled sets the value of Handled.
 func (s *ReportsGetReportsDocumentOKSummary) SetHandled(val int) {
 	s.Handled = val
+}
+
+// SetMitigated sets the value of Mitigated.
+func (s *ReportsGetReportsDocumentOKSummary) SetMitigated(val OptInt) {
+	s.Mitigated = val
 }
 
 // SetNew sets the value of New.
@@ -236235,6 +238201,11 @@ func (s *ReportsGetReportsDocumentOKSummary) SetOpenNow(val int) {
 // SetReopened sets the value of Reopened.
 func (s *ReportsGetReportsDocumentOKSummary) SetReopened(val OptInt) {
 	s.Reopened = val
+}
+
+// SetStillMitigated sets the value of StillMitigated.
+func (s *ReportsGetReportsDocumentOKSummary) SetStillMitigated(val OptInt) {
+	s.StillMitigated = val
 }
 
 type ReportsGetReportsDocumentOKSummaryFirstItem struct {
@@ -238348,8 +240319,8 @@ func (s *ReportsGetReportsHistoryIDOKDocumentExposureTargetsItemServicesItemProt
 
 type ReportsGetReportsHistoryIDOKDocumentHandled struct {
 	Devices []ReportsGetReportsHistoryIDOKDocumentHandledDevicesItem `json:"devices"`
-	// Median days from first seen to handled, of the findings patched or mitigated in the period; null
-	// when none.
+	// Median days from first seen to patched, of the findings patched in the period (a mitigation fixes
+	// nothing); null when none.
 	MedianDays NilFloat64 `json:"median_days"`
 	// Handled findings not listed (a report lists 100 at most).
 	More int `json:"more"`
@@ -240146,6 +242117,9 @@ type ReportsGetReportsHistoryIDOKDocumentOpen struct {
 	Grouping ReportsGetReportsHistoryIDOKDocumentOpenGrouping `json:"grouping"`
 	// Most urgent first.
 	Groups []ReportsGetReportsHistoryIDOKDocumentOpenGroupsItem `json:"groups"`
+	// Findings mitigated at the end of the period: still affected, listed apart from the open ones and not
+	// in total (100 at most); absent when none.
+	Mitigated []ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItem `json:"mitigated"`
 	// Open findings not listed (a report lists 100 at most).
 	More  int `json:"more"`
 	Total int `json:"total"`
@@ -240159,6 +242133,11 @@ func (s *ReportsGetReportsHistoryIDOKDocumentOpen) GetGrouping() ReportsGetRepor
 // GetGroups returns the value of Groups.
 func (s *ReportsGetReportsHistoryIDOKDocumentOpen) GetGroups() []ReportsGetReportsHistoryIDOKDocumentOpenGroupsItem {
 	return s.Groups
+}
+
+// GetMitigated returns the value of Mitigated.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpen) GetMitigated() []ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItem {
+	return s.Mitigated
 }
 
 // GetMore returns the value of More.
@@ -240179,6 +242158,11 @@ func (s *ReportsGetReportsHistoryIDOKDocumentOpen) SetGrouping(val ReportsGetRep
 // SetGroups sets the value of Groups.
 func (s *ReportsGetReportsHistoryIDOKDocumentOpen) SetGroups(val []ReportsGetReportsHistoryIDOKDocumentOpenGroupsItem) {
 	s.Groups = val
+}
+
+// SetMitigated sets the value of Mitigated.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpen) SetMitigated(val []ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItem) {
+	s.Mitigated = val
 }
 
 // SetMore sets the value of More.
@@ -241263,6 +243247,912 @@ func (s *ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemStatus) UnmarshalText
 	}
 }
 
+type ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItem struct {
+	Cve       string                                                      `json:"cve"`
+	Device    ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemDevice `json:"device"`
+	FindingID string                                                      `json:"finding_id"`
+	FirstSeen time.Time                                                   `json:"first_seen"`
+	Fix       ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFix    `json:"fix"`
+	// The software line the CVE is on, as Findings names it.
+	Product string `json:"product"`
+	// Every layer 1 to 4 that applies, most urgent first; empty for layer 5.
+	Reasons  []ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemReasonsItem `json:"reasons"`
+	Severity NilReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverity   `json:"severity"`
+	// The one status of a finding, most urgent first.
+	Status       ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemStatus       `json:"status"`
+	Verification ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerification `json:"verification"`
+	// The version the finding was matched on.
+	Version NilString `json:"version"`
+}
+
+// GetCve returns the value of Cve.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItem) GetCve() string {
+	return s.Cve
+}
+
+// GetDevice returns the value of Device.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItem) GetDevice() ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemDevice {
+	return s.Device
+}
+
+// GetFindingID returns the value of FindingID.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItem) GetFindingID() string {
+	return s.FindingID
+}
+
+// GetFirstSeen returns the value of FirstSeen.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItem) GetFirstSeen() time.Time {
+	return s.FirstSeen
+}
+
+// GetFix returns the value of Fix.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItem) GetFix() ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFix {
+	return s.Fix
+}
+
+// GetProduct returns the value of Product.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItem) GetProduct() string {
+	return s.Product
+}
+
+// GetReasons returns the value of Reasons.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItem) GetReasons() []ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemReasonsItem {
+	return s.Reasons
+}
+
+// GetSeverity returns the value of Severity.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItem) GetSeverity() NilReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverity {
+	return s.Severity
+}
+
+// GetStatus returns the value of Status.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItem) GetStatus() ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemStatus {
+	return s.Status
+}
+
+// GetVerification returns the value of Verification.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItem) GetVerification() ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerification {
+	return s.Verification
+}
+
+// GetVersion returns the value of Version.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItem) GetVersion() NilString {
+	return s.Version
+}
+
+// SetCve sets the value of Cve.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItem) SetCve(val string) {
+	s.Cve = val
+}
+
+// SetDevice sets the value of Device.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItem) SetDevice(val ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemDevice) {
+	s.Device = val
+}
+
+// SetFindingID sets the value of FindingID.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItem) SetFindingID(val string) {
+	s.FindingID = val
+}
+
+// SetFirstSeen sets the value of FirstSeen.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItem) SetFirstSeen(val time.Time) {
+	s.FirstSeen = val
+}
+
+// SetFix sets the value of Fix.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItem) SetFix(val ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFix) {
+	s.Fix = val
+}
+
+// SetProduct sets the value of Product.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItem) SetProduct(val string) {
+	s.Product = val
+}
+
+// SetReasons sets the value of Reasons.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItem) SetReasons(val []ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemReasonsItem) {
+	s.Reasons = val
+}
+
+// SetSeverity sets the value of Severity.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItem) SetSeverity(val NilReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverity) {
+	s.Severity = val
+}
+
+// SetStatus sets the value of Status.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItem) SetStatus(val ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemStatus) {
+	s.Status = val
+}
+
+// SetVerification sets the value of Verification.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItem) SetVerification(val ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerification) {
+	s.Verification = val
+}
+
+// SetVersion sets the value of Version.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItem) SetVersion(val NilString) {
+	s.Version = val
+}
+
+type ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemDevice struct {
+	// False = "Not added yet".
+	Added bool `json:"added"`
+	// The device id when the report was made; the device may be gone since.
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// GetAdded returns the value of Added.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemDevice) GetAdded() bool {
+	return s.Added
+}
+
+// GetID returns the value of ID.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemDevice) GetID() string {
+	return s.ID
+}
+
+// GetName returns the value of Name.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemDevice) GetName() string {
+	return s.Name
+}
+
+// SetAdded sets the value of Added.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemDevice) SetAdded(val bool) {
+	s.Added = val
+}
+
+// SetID sets the value of ID.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemDevice) SetID(val string) {
+	s.ID = val
+}
+
+// SetName sets the value of Name.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemDevice) SetName(val string) {
+	s.Name = val
+}
+
+type ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFix struct {
+	// Where the fix is published: ubuntu_pro = only Ubuntu Pro (ESM) has it; esu = only Windows Extended
+	// Security Updates; public or absent = an ordinary update (absent in documents sent before it was
+	// kept).
+	Channel OptReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixChannel `json:"channel"`
+	// The "By fix" group; opaque.
+	Key  string                                                       `json:"key"`
+	Kind ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKind `json:"kind"`
+	// The product the fix is for, as people name it.
+	Product string `json:"product"`
+	// Os_update: the KB number; none_yet: the advisory id when known.
+	Ref NilString `json:"ref"`
+	// The vendor advisory or release notes.
+	URL NilURI `json:"url"`
+	// Update, distro_update, feature_update: the version or release to install; os_update: the build when
+	// known.
+	Version NilString `json:"version"`
+}
+
+// GetChannel returns the value of Channel.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFix) GetChannel() OptReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixChannel {
+	return s.Channel
+}
+
+// GetKey returns the value of Key.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFix) GetKey() string {
+	return s.Key
+}
+
+// GetKind returns the value of Kind.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFix) GetKind() ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKind {
+	return s.Kind
+}
+
+// GetProduct returns the value of Product.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFix) GetProduct() string {
+	return s.Product
+}
+
+// GetRef returns the value of Ref.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFix) GetRef() NilString {
+	return s.Ref
+}
+
+// GetURL returns the value of URL.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFix) GetURL() NilURI {
+	return s.URL
+}
+
+// GetVersion returns the value of Version.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFix) GetVersion() NilString {
+	return s.Version
+}
+
+// SetChannel sets the value of Channel.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFix) SetChannel(val OptReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixChannel) {
+	s.Channel = val
+}
+
+// SetKey sets the value of Key.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFix) SetKey(val string) {
+	s.Key = val
+}
+
+// SetKind sets the value of Kind.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFix) SetKind(val ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKind) {
+	s.Kind = val
+}
+
+// SetProduct sets the value of Product.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFix) SetProduct(val string) {
+	s.Product = val
+}
+
+// SetRef sets the value of Ref.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFix) SetRef(val NilString) {
+	s.Ref = val
+}
+
+// SetURL sets the value of URL.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFix) SetURL(val NilURI) {
+	s.URL = val
+}
+
+// SetVersion sets the value of Version.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFix) SetVersion(val NilString) {
+	s.Version = val
+}
+
+// Where the fix is published: ubuntu_pro = only Ubuntu Pro (ESM) has it; esu = only Windows Extended
+// Security Updates; public or absent = an ordinary update (absent in documents sent before it was
+// kept).
+type ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixChannel string
+
+const (
+	ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixChannelPublic    ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixChannel = "public"
+	ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixChannelUbuntuPro ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixChannel = "ubuntu_pro"
+	ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixChannelEsu       ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixChannel = "esu"
+)
+
+// AllValues returns all ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixChannel values.
+func (ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixChannel) AllValues() []ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixChannel {
+	return []ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixChannel{
+		ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixChannelPublic,
+		ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixChannelUbuntuPro,
+		ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixChannelEsu,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixChannel) MarshalText() ([]byte, error) {
+	switch s {
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixChannelPublic:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixChannelUbuntuPro:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixChannelEsu:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixChannel) UnmarshalText(data []byte) error {
+	switch ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixChannel(data) {
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixChannelPublic:
+		*s = ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixChannelPublic
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixChannelUbuntuPro:
+		*s = ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixChannelUbuntuPro
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixChannelEsu:
+		*s = ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixChannelEsu
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKind string
+
+const (
+	ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKindUpdate        ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKind = "update"
+	ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKindDistroUpdate  ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKind = "distro_update"
+	ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKindOsUpdate      ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKind = "os_update"
+	ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKindFeatureUpdate ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKind = "feature_update"
+	ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKindRestart       ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKind = "restart"
+	ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKindNoneYet       ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKind = "none_yet"
+	ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKindUnknown       ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKind = "unknown"
+)
+
+// AllValues returns all ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKind values.
+func (ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKind) AllValues() []ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKind {
+	return []ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKind{
+		ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKindUpdate,
+		ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKindDistroUpdate,
+		ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKindOsUpdate,
+		ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKindFeatureUpdate,
+		ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKindRestart,
+		ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKindNoneYet,
+		ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKindUnknown,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKind) MarshalText() ([]byte, error) {
+	switch s {
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKindUpdate:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKindDistroUpdate:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKindOsUpdate:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKindFeatureUpdate:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKindRestart:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKindNoneYet:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKindUnknown:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKind) UnmarshalText(data []byte) error {
+	switch ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKind(data) {
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKindUpdate:
+		*s = ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKindUpdate
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKindDistroUpdate:
+		*s = ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKindDistroUpdate
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKindOsUpdate:
+		*s = ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKindOsUpdate
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKindFeatureUpdate:
+		*s = ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKindFeatureUpdate
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKindRestart:
+		*s = ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKindRestart
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKindNoneYet:
+		*s = ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKindNoneYet
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKindUnknown:
+		*s = ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemFixKindUnknown
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// One urgency layer that applies, with its evidence.
+type ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemReasonsItem struct {
+	// When the source said so; layer 1: the newest alert; layer 4: since when the rule holds.
+	Date time.Time `json:"date"`
+	// A short fact of the signal: "244 stars", the attacker address for layer 1.
+	Detail NilString `json:"detail"`
+	// Layer 2: the day the list asks for the fix (CISA KEV due date); null otherwise.
+	Due   NilDate `json:"due"`
+	Layer int     `json:"layer"`
+	// The source as people name it: "CISA KEV", "Rapid7", "GitHub".
+	Name string `json:"name"`
+	// The signal source: cisa-kev, msrc, chrome, cisco, fortinet, apple, android, rapid7, gti, nuclei,
+	// metasploit, exploit-db, github-poc; ids for an attack seen here (layer 1); cvss for layer 4.
+	Source string `json:"source"`
+	URL    NilURI `json:"url"`
+}
+
+// GetDate returns the value of Date.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemReasonsItem) GetDate() time.Time {
+	return s.Date
+}
+
+// GetDetail returns the value of Detail.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemReasonsItem) GetDetail() NilString {
+	return s.Detail
+}
+
+// GetDue returns the value of Due.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemReasonsItem) GetDue() NilDate {
+	return s.Due
+}
+
+// GetLayer returns the value of Layer.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemReasonsItem) GetLayer() int {
+	return s.Layer
+}
+
+// GetName returns the value of Name.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemReasonsItem) GetName() string {
+	return s.Name
+}
+
+// GetSource returns the value of Source.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemReasonsItem) GetSource() string {
+	return s.Source
+}
+
+// GetURL returns the value of URL.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemReasonsItem) GetURL() NilURI {
+	return s.URL
+}
+
+// SetDate sets the value of Date.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemReasonsItem) SetDate(val time.Time) {
+	s.Date = val
+}
+
+// SetDetail sets the value of Detail.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemReasonsItem) SetDetail(val NilString) {
+	s.Detail = val
+}
+
+// SetDue sets the value of Due.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemReasonsItem) SetDue(val NilDate) {
+	s.Due = val
+}
+
+// SetLayer sets the value of Layer.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemReasonsItem) SetLayer(val int) {
+	s.Layer = val
+}
+
+// SetName sets the value of Name.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemReasonsItem) SetName(val string) {
+	s.Name = val
+}
+
+// SetSource sets the value of Source.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemReasonsItem) SetSource(val string) {
+	s.Source = val
+}
+
+// SetURL sets the value of URL.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemReasonsItem) SetURL(val NilURI) {
+	s.URL = val
+}
+
+// The CVSS base score of the CVE and its band. Never changes the status. null = "Not scored yet",
+// never 0.
+type ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverity struct {
+	Band    ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverityBand    `json:"band"`
+	Score   float64                                                              `json:"score"`
+	Vector  string                                                               `json:"vector"`
+	Version ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverityVersion `json:"version"`
+}
+
+// GetBand returns the value of Band.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverity) GetBand() ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverityBand {
+	return s.Band
+}
+
+// GetScore returns the value of Score.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverity) GetScore() float64 {
+	return s.Score
+}
+
+// GetVector returns the value of Vector.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverity) GetVector() string {
+	return s.Vector
+}
+
+// GetVersion returns the value of Version.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverity) GetVersion() ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverityVersion {
+	return s.Version
+}
+
+// SetBand sets the value of Band.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverity) SetBand(val ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverityBand) {
+	s.Band = val
+}
+
+// SetScore sets the value of Score.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverity) SetScore(val float64) {
+	s.Score = val
+}
+
+// SetVector sets the value of Vector.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverity) SetVector(val string) {
+	s.Vector = val
+}
+
+// SetVersion sets the value of Version.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverity) SetVersion(val ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverityVersion) {
+	s.Version = val
+}
+
+type ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverityBand string
+
+const (
+	ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverityBandCritical ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverityBand = "critical"
+	ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverityBandHigh     ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverityBand = "high"
+	ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverityBandMedium   ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverityBand = "medium"
+	ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverityBandLow      ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverityBand = "low"
+	ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverityBandNone     ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverityBand = "none"
+)
+
+// AllValues returns all ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverityBand values.
+func (ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverityBand) AllValues() []ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverityBand {
+	return []ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverityBand{
+		ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverityBandCritical,
+		ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverityBandHigh,
+		ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverityBandMedium,
+		ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverityBandLow,
+		ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverityBandNone,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverityBand) MarshalText() ([]byte, error) {
+	switch s {
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverityBandCritical:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverityBandHigh:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverityBandMedium:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverityBandLow:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverityBandNone:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverityBand) UnmarshalText(data []byte) error {
+	switch ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverityBand(data) {
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverityBandCritical:
+		*s = ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverityBandCritical
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverityBandHigh:
+		*s = ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverityBandHigh
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverityBandMedium:
+		*s = ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverityBandMedium
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverityBandLow:
+		*s = ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverityBandLow
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverityBandNone:
+		*s = ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverityBandNone
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverityVersion string
+
+const (
+	ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverityVersion40 ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverityVersion = "4.0"
+	ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverityVersion31 ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverityVersion = "3.1"
+	ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverityVersion30 ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverityVersion = "3.0"
+	ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverityVersion20 ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverityVersion = "2.0"
+)
+
+// AllValues returns all ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverityVersion values.
+func (ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverityVersion) AllValues() []ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverityVersion {
+	return []ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverityVersion{
+		ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverityVersion40,
+		ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverityVersion31,
+		ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverityVersion30,
+		ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverityVersion20,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverityVersion) MarshalText() ([]byte, error) {
+	switch s {
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverityVersion40:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverityVersion31:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverityVersion30:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverityVersion20:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverityVersion) UnmarshalText(data []byte) error {
+	switch ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverityVersion(data) {
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverityVersion40:
+		*s = ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverityVersion40
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverityVersion31:
+		*s = ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverityVersion31
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverityVersion30:
+		*s = ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverityVersion30
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverityVersion20:
+		*s = ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemSeverityVersion20
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The one status of a finding, most urgent first.
+type ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemStatus string
+
+const (
+	ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemStatusUnderAttack       ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemStatus = "under_attack"
+	ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemStatusExploited         ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemStatus = "exploited"
+	ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemStatusPublicExploit     ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemStatus = "public_exploit"
+	ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemStatusCriticalEdge      ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemStatus = "critical_edge"
+	ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemStatusUpdateRecommended ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemStatus = "update_recommended"
+	ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemStatusPatched           ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemStatus = "patched"
+	ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemStatusMitigated         ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemStatus = "mitigated"
+	ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemStatusAccepted          ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemStatus = "accepted"
+	ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemStatusNotRelevant       ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemStatus = "not_relevant"
+	ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemStatusFalsePositive     ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemStatus = "false_positive"
+)
+
+// AllValues returns all ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemStatus values.
+func (ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemStatus) AllValues() []ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemStatus {
+	return []ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemStatus{
+		ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemStatusUnderAttack,
+		ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemStatusExploited,
+		ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemStatusPublicExploit,
+		ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemStatusCriticalEdge,
+		ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemStatusUpdateRecommended,
+		ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemStatusPatched,
+		ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemStatusMitigated,
+		ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemStatusAccepted,
+		ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemStatusNotRelevant,
+		ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemStatusFalsePositive,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemStatus) MarshalText() ([]byte, error) {
+	switch s {
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemStatusUnderAttack:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemStatusExploited:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemStatusPublicExploit:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemStatusCriticalEdge:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemStatusUpdateRecommended:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemStatusPatched:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemStatusMitigated:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemStatusAccepted:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemStatusNotRelevant:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemStatusFalsePositive:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemStatus) UnmarshalText(data []byte) error {
+	switch ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemStatus(data) {
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemStatusUnderAttack:
+		*s = ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemStatusUnderAttack
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemStatusExploited:
+		*s = ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemStatusExploited
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemStatusPublicExploit:
+		*s = ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemStatusPublicExploit
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemStatusCriticalEdge:
+		*s = ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemStatusCriticalEdge
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemStatusUpdateRecommended:
+		*s = ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemStatusUpdateRecommended
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemStatusPatched:
+		*s = ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemStatusPatched
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemStatusMitigated:
+		*s = ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemStatusMitigated
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemStatusAccepted:
+		*s = ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemStatusAccepted
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemStatusNotRelevant:
+		*s = ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemStatusNotRelevant
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemStatusFalsePositive:
+		*s = ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemStatusFalsePositive
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerification struct {
+	// When it was confirmed; null while not confirmed.
+	At    NilDateTime                                                            `json:"at"`
+	Basis ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerificationBasis `json:"basis"`
+	// Verified person: who confirmed it.
+	By       NilString                                                                 `json:"by"`
+	Verified ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerificationVerified `json:"verified"`
+}
+
+// GetAt returns the value of At.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerification) GetAt() NilDateTime {
+	return s.At
+}
+
+// GetBasis returns the value of Basis.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerification) GetBasis() ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerificationBasis {
+	return s.Basis
+}
+
+// GetBy returns the value of By.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerification) GetBy() NilString {
+	return s.By
+}
+
+// GetVerified returns the value of Verified.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerification) GetVerified() ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerificationVerified {
+	return s.Verified
+}
+
+// SetAt sets the value of At.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerification) SetAt(val NilDateTime) {
+	s.At = val
+}
+
+// SetBasis sets the value of Basis.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerification) SetBasis(val ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerificationBasis) {
+	s.Basis = val
+}
+
+// SetBy sets the value of By.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerification) SetBy(val NilString) {
+	s.By = val
+}
+
+// SetVerified sets the value of Verified.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerification) SetVerified(val ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerificationVerified) {
+	s.Verified = val
+}
+
+type ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerificationBasis string
+
+const (
+	ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerificationBasisScan          ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerificationBasis = "scan"
+	ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerificationBasisDeviceVersion ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerificationBasis = "device_version"
+	ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerificationBasisPackage       ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerificationBasis = "package"
+	ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerificationBasisBannerVersion ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerificationBasis = "banner_version"
+	ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerificationBasisStatement     ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerificationBasis = "statement"
+	ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerificationBasisPerson        ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerificationBasis = "person"
+)
+
+// AllValues returns all ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerificationBasis values.
+func (ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerificationBasis) AllValues() []ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerificationBasis {
+	return []ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerificationBasis{
+		ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerificationBasisScan,
+		ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerificationBasisDeviceVersion,
+		ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerificationBasisPackage,
+		ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerificationBasisBannerVersion,
+		ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerificationBasisStatement,
+		ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerificationBasisPerson,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerificationBasis) MarshalText() ([]byte, error) {
+	switch s {
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerificationBasisScan:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerificationBasisDeviceVersion:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerificationBasisPackage:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerificationBasisBannerVersion:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerificationBasisStatement:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerificationBasisPerson:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerificationBasis) UnmarshalText(data []byte) error {
+	switch ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerificationBasis(data) {
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerificationBasisScan:
+		*s = ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerificationBasisScan
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerificationBasisDeviceVersion:
+		*s = ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerificationBasisDeviceVersion
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerificationBasisPackage:
+		*s = ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerificationBasisPackage
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerificationBasisBannerVersion:
+		*s = ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerificationBasisBannerVersion
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerificationBasisStatement:
+		*s = ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerificationBasisStatement
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerificationBasisPerson:
+		*s = ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerificationBasisPerson
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerificationVerified string
+
+const (
+	ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerificationVerifiedNo     ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerificationVerified = "no"
+	ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerificationVerifiedDevice ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerificationVerified = "device"
+	ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerificationVerifiedScan   ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerificationVerified = "scan"
+	ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerificationVerifiedPerson ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerificationVerified = "person"
+)
+
+// AllValues returns all ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerificationVerified values.
+func (ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerificationVerified) AllValues() []ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerificationVerified {
+	return []ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerificationVerified{
+		ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerificationVerifiedNo,
+		ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerificationVerifiedDevice,
+		ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerificationVerifiedScan,
+		ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerificationVerifiedPerson,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerificationVerified) MarshalText() ([]byte, error) {
+	switch s {
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerificationVerifiedNo:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerificationVerifiedDevice:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerificationVerifiedScan:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerificationVerifiedPerson:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerificationVerified) UnmarshalText(data []byte) error {
+	switch ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerificationVerified(data) {
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerificationVerifiedNo:
+		*s = ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerificationVerifiedNo
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerificationVerifiedDevice:
+		*s = ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerificationVerifiedDevice
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerificationVerifiedScan:
+		*s = ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerificationVerifiedScan
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerificationVerifiedPerson:
+		*s = ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerificationVerifiedPerson
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 // The options the document was made with.
 type ReportsGetReportsHistoryIDOKDocumentOptions struct {
 	Charts bool `json:"charts"`
@@ -241610,9 +244500,13 @@ func (s *ReportsGetReportsHistoryIDOKDocumentPeriodKind) UnmarshalText(data []by
 type ReportsGetReportsHistoryIDOKDocumentSummary struct {
 	// The three things to do first, most urgent first.
 	First []ReportsGetReportsHistoryIDOKDocumentSummaryFirstItem `json:"first"`
-	// Findings handled in the period (the Handled section counts the same). open_before + new - handled +
-	// reopened differs from open_now only by other changes: a finding left out since the start.
+	// Findings handled in the period (the Handled section counts the same), a mitigation not among them.
+	// open_before + new - handled - mitigated + reopened differs from open_now only by other changes: a
+	// finding left out since the start.
 	Handled int `json:"handled"`
+	// Findings a person marked mitigated in the period: a measure blocks the attack, the flaw is still
+	// there, so they are never counted as handled; absent when none and in reports sent before it existed.
+	Mitigated OptInt `json:"mitigated"`
 	// Findings first seen in the period, whether still open or handled since (the New section counts the
 	// same).
 	New int `json:"new"`
@@ -241625,6 +244519,9 @@ type ReportsGetReportsHistoryIDOKDocumentSummary struct {
 	// Findings open at the end that opened again in the period after a handling; absent when none and in
 	// reports sent before it existed.
 	Reopened OptInt `json:"reopened"`
+	// Findings mitigated at the end of the period, still affected (open.mitigated lists them); absent when
+	// none.
+	StillMitigated OptInt `json:"still_mitigated"`
 }
 
 // GetFirst returns the value of First.
@@ -241635,6 +244532,11 @@ func (s *ReportsGetReportsHistoryIDOKDocumentSummary) GetFirst() []ReportsGetRep
 // GetHandled returns the value of Handled.
 func (s *ReportsGetReportsHistoryIDOKDocumentSummary) GetHandled() int {
 	return s.Handled
+}
+
+// GetMitigated returns the value of Mitigated.
+func (s *ReportsGetReportsHistoryIDOKDocumentSummary) GetMitigated() OptInt {
+	return s.Mitigated
 }
 
 // GetNew returns the value of New.
@@ -241662,6 +244564,11 @@ func (s *ReportsGetReportsHistoryIDOKDocumentSummary) GetReopened() OptInt {
 	return s.Reopened
 }
 
+// GetStillMitigated returns the value of StillMitigated.
+func (s *ReportsGetReportsHistoryIDOKDocumentSummary) GetStillMitigated() OptInt {
+	return s.StillMitigated
+}
+
 // SetFirst sets the value of First.
 func (s *ReportsGetReportsHistoryIDOKDocumentSummary) SetFirst(val []ReportsGetReportsHistoryIDOKDocumentSummaryFirstItem) {
 	s.First = val
@@ -241670,6 +244577,11 @@ func (s *ReportsGetReportsHistoryIDOKDocumentSummary) SetFirst(val []ReportsGetR
 // SetHandled sets the value of Handled.
 func (s *ReportsGetReportsHistoryIDOKDocumentSummary) SetHandled(val int) {
 	s.Handled = val
+}
+
+// SetMitigated sets the value of Mitigated.
+func (s *ReportsGetReportsHistoryIDOKDocumentSummary) SetMitigated(val OptInt) {
+	s.Mitigated = val
 }
 
 // SetNew sets the value of New.
@@ -241695,6 +244607,11 @@ func (s *ReportsGetReportsHistoryIDOKDocumentSummary) SetOpenNow(val int) {
 // SetReopened sets the value of Reopened.
 func (s *ReportsGetReportsHistoryIDOKDocumentSummary) SetReopened(val OptInt) {
 	s.Reopened = val
+}
+
+// SetStillMitigated sets the value of StillMitigated.
+func (s *ReportsGetReportsHistoryIDOKDocumentSummary) SetStillMitigated(val OptInt) {
+	s.StillMitigated = val
 }
 
 type ReportsGetReportsHistoryIDOKDocumentSummaryFirstItem struct {

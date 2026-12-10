@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import type { z } from 'zod'
-import { ArrowRight, BellRing, RefreshCw, Bot, CircleCheck, Circle, Hourglass, MessageCircleQuestion, SearchCheck, ServerCog, ShieldCheck, Siren } from 'lucide-react'
+import { ArrowRight, BellRing, RefreshCw, Bot, CircleCheck, Circle, Hourglass, MessageCircleQuestion, SearchCheck, ServerCog, ShieldAlert, ShieldCheck, Siren } from 'lucide-react'
 import { Card } from '@/components/common/Card'
 import { PageHeader, Section } from '@/components/common/PageHeader'
 import { ActionItem, ActionList } from '@/components/common/ActionList'
@@ -316,6 +316,13 @@ function Waiting({ o }: { o: Overview }) {
   if (o.possible.proposals) items.push(<ActionItem key="review" icon={Bot} count={o.possible.proposals} to="/findings?tab=review&show=confirm">{t('home.wait.review', { count: o.possible.proposals })}</ActionItem>)
   if (unknown) items.push(<ActionItem key="unknown" icon={SearchCheck} count={unknown} to="/findings?tab=possible">{t('home.wait.unknown', { count: unknown })}</ActionItem>)
   if (o.devices.not_added) items.push(<ActionItem key="added" icon={ServerCog} count={o.devices.not_added} to="/devices?tab=review">{t('home.wait.notAdded', { count: o.devices.not_added })}</ActionItem>)
+  // a mitigation a scan still reached, or whose review date came: still affected, a person decides (never counted as closed)
+  const mit = o.mitigations
+  if (mit?.check) {
+    items.push(<ActionItem key="mitigations" testId="home-mitigations" icon={ShieldAlert} count={mit.check} tone="warn" to="/findings?tab=closed&resolution=mitigated"
+      title={[t('home.wait.mitigationsWhy'), ...(mit.not_seen ? [t('home.wait.mitigationsNotSeen', { count: mit.not_seen })] : []),
+        ...(mit.review_due ? [t('home.wait.mitigationsDue', { count: mit.review_due })] : [])].join('\n')}>{t('home.wait.mitigations', { count: mit.check })}</ActionItem>)
+  }
   if (held) {
     items.push(<ActionItem key="held" testId="home-held" icon={Hourglass} count={held} to="/findings?tab=device&status=all"
       title={[t('home.wait.heldWhy'), ...o.held.map((h) => t('dash.heldCause', { formatted: fmtNumber(h.count), why: t(`common:held.cause.${h.cause}`) }))].join('\n')}>{t('home.wait.held', { count: held })}</ActionItem>)

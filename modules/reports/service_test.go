@@ -96,7 +96,7 @@ func TestSendNowKeepsTheDocumentAsSent(t *testing.T) {
 	e.views.vs = nil
 	after, err := e.svc.Sent(e.ctx(), item.ID)
 	mustNoErr(t, err)
-	if after.Document.Period.Kind != PeriodLast7 || after.Document.Summary.Handled != before.Document.Summary.Handled || after.Document.Summary.Handled != 3 {
+	if after.Document.Period.Kind != PeriodLast7 || after.Document.Summary.Handled != before.Document.Summary.Handled || after.Document.Summary.Handled != 2 {
 		t.Fatalf("the sent document changed: %+v", after.Document.Summary)
 	}
 	list, err := e.svc.History(e.ctx())

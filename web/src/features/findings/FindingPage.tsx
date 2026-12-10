@@ -11,7 +11,7 @@ import { InfoTip } from '@/components/common/InfoTip'
 import { CodeBlock } from '@/components/common/CodeBlock'
 import { Slot } from '@/components/common/Slot'
 import { Tag } from '@/components/common/Tag'
-import { ReopenedLine, SeverityChip, StatusBadge, UrgencyMarker } from '@/components/common/status'
+import { MitigationLine, ReopenedLine, SeverityChip, StatusBadge, UrgencyMarker } from '@/components/common/status'
 import { fmtDate, fmtDateTime, fmtPercent } from '@/lib/format'
 import { useModuleEnabled } from '@/lib/modules'
 import { OPEN_FINDING_STATUSES, type OpenFindingStatus } from '@/lib/statusCodes'
@@ -33,7 +33,7 @@ import { GeneralChecks } from './Hardening'
 import { FindingUpdate } from './Updated'
 import { isCommunity } from './research'
 import { DeviceFacts, EvidenceFacts, HistoryList, ReasonsTimeline, References, WhyFacts } from './sections'
-import type { DeviceRef, FindingDetail, PossibleCheck, View } from './types'
+import type { DeviceRef, FindingDetail, Handled, PossibleCheck, View } from './types'
 
 /** The distribution's own security data, by the name a finding gives the device's distribution. */
 const DISTRO_SOURCE: Record<string, string> = {
@@ -172,16 +172,21 @@ function Compromise({ f }: { f: FindingDetail }) {
 
 /** S-MIT-1: a closed finding says why it was closed (GitHub's dismissed-alert banner, Snyk's ignore reason): who or what closed it,
  *  when and the reason. Its way back, Reopen, is the page's primary action. */
-function ClosedNotice({ f }: { f: FindingDetail }) {
+function ClosedNotice({ f, handled }: { f: FindingDetail; handled: Handled | null | undefined }) {
   const { t } = useTranslation('findings')
   const system = f.resolved_by === 'system'
   const who = system ? t('closed.vedette') : f.resolved_by
   const when = f.resolved_at ? fmtDate(f.resolved_at) : ''
   const key = f.status === 'risk_accepted' ? 'risk_accepted' : system && f.status === 'not_relevant' ? 'systemNotRelevant' : f.status
+  // a mitigation is not a close: the flaw is still there, and what Vedette checks on it (a scan that still reached it, the review day) is
+  // said here, in warning when it needs a look
+  const mitigation = f.status === 'mitigated' && handled?.resolution === 'mitigated' ? handled : null
+  const look = !!mitigation && (!!mitigation.mitigation_seen || mitigation.review_due)
   return (
-    <Notice tone={f.status === 'risk_accepted' ? 'accent' : 'off'} role="status" data-testid="closed-notice"
+    <Notice tone={look ? 'warn' : f.status === 'risk_accepted' || f.status === 'mitigated' ? 'accent' : 'off'} role="status" data-testid="closed-notice"
       title={t(`closed.${key}`, { date: fmtDate(f.accepted_until), who: who ? t('closed.by', { who }) : '', when: when ? t('closed.on', { when }) : '' })}>
       {f.resolution_note ? <p className="[overflow-wrap:anywhere]">{f.resolution_note}</p> : null}
+      {mitigation ? <MitigationLine handled={mitigation} className="mt-1" /> : null}
     </Notice>
   )
 }
@@ -230,7 +235,7 @@ function Detail({ f, crumbs }: { f: FindingDetail; crumbs: { label: string; to: 
           actions={<>{update.action}<DecideAction f={f} /></>}
         />
       )}</FindingUpdate>
-      {open ? null : <ClosedNotice f={f} />}
+      {open ? null : <ClosedNotice f={f} handled={v?.handled} />}
       <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_340px]">
         <div className="min-w-0">
           {open ? <Section id="mitigation" title={t('rec.title')} info={t('rec.descriptionInfo')} stories={['S-MIT-1']}><Card>{todo}</Card></Section> : null}
@@ -258,7 +263,7 @@ function Detail({ f, crumbs }: { f: FindingDetail; crumbs: { label: string; to: 
           {open ? <Compromise f={f} /> : (
             // a closed finding keeps what was there before it closed, behind one click
             <details className="mb-8" data-testid="before-closed">
-              <summary className="mb-4 w-fit cursor-pointer text-sm text-accent">{t('closed.before')}</summary>
+              <summary className="mb-4 w-fit cursor-pointer text-sm text-accent">{t(f.status === 'mitigated' ? 'closed.beforeMitigated' : 'closed.before')}</summary>
               <Section id="mitigation" title={t('rec.title')} info={t('rec.descriptionInfo')} stories={['S-MIT-1']}><Card>{todo}</Card></Section>
               {evidence}
               <Compromise f={f} />

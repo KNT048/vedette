@@ -185,7 +185,9 @@ detail is in its doc comment.
   `settleLine`, `ReplaceServices`/`AddServices`, `Record` (the device's OS observations), `PatchDevice` (a person's OS).
   `MatchSoftware.Ports` are the TCP ports a network scan's reading was read on (its `port-N` instance, else the open ports of the same
   source and address naming its product with its version, or its product alone): the service a finding of the line is about.
-  `TestPlatformSaid_*`.
+  The device page shows the answer on its line (`SoftwareLine.platform`: what was said, the systems named in words, who and when, and
+  the evidence it was set aside at while it is): never on a line marked not installed. `TestPlatformSaid_*`,
+  `TestSoftwareLines_ShowAPersonsAnswerAboutTheLinesSystem`.
 - **INV-41a** What a person gives a line is a claim checked against the line's evidence (`Edit`, `checkClaim`), never trusted or
   dropped silently: a package release only on a distribution package (`packageLine`: the device's OS names a Linux distribution, or a
   source read the line from a package database or with a package release; or the text is itself a distribution's release,

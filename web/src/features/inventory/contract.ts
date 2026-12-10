@@ -188,6 +188,12 @@ export const SoftwareLine = Software.omit({ kev: true }).extend({
   correction: SoftwareCorrection.optional().describe('On a line a person gave a version or marked not installed (INV-41): when, by whom, and what the sources read now. Clear = DELETE /inventory/devices/{id}/software/{sid}'),
   can_correct: z.boolean().describe('A person may give this line a version (INV-52): PATCH /inventory/devices/{id}/software/{sid} with { version }, whatever source it was read from; true on every line'),
   package_line: z.boolean().describe('The line is a distribution package (the device runs a Linux distribution, or a source read it from a package database): a person gives its package release as the package manager shows it. false on firmware and on software with only the vendor\'s release (Junos OS, an application on a device with no distribution): the person gives the version as the vendor writes it, and a package release is refused (400 not_a_package)'),
+  platform: z.object({
+    is: z.string().optional().describe('The system the person said the line runs on ("Alpine Linux 3.23")'),
+    not_on: z.array(z.string()).optional().describe('The systems they said it does not run on, named in a sentence ("Alpine Linux"): their answers "Another system"'),
+    by: z.string().describe('Who answered; "" when not known'), at: dt.describe('When'),
+    aside: z.string().optional().describe('The line\'s evidence moved since the answer (another port, another source, the device stating another system): the evidence now, in words ("nmap, ports 22,2222"); findings does not read the answer and asks again. Absent while the answer holds'),
+  }).optional().describe('A person\'s answer about the system the line runs on (INV-60), from a platform question; absent when none or on a line marked not installed. Clear = PATCH /inventory/devices/{id}/software/{sid} {platform: {}}'),
 })
 /** INV-41: the OS a person set on the device; it wins over every source and drives matching while it stands. */
 export const OsCorrection = z.object({

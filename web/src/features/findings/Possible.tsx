@@ -41,6 +41,7 @@ import { DeviceLine, useDeviceRow } from './parts'
 import { communityOf, isCommunity, pagesRead, researchOf } from './research'
 import type { AiIdentity, AnsweredQuestion, DeviceRef, PossibleCheck, PossibleCheckRun, PossibleCounts, PossibleRow, SoftwareRef } from './types'
 import { errorText, UserError } from '@/lib/errorText'
+import { platformChoices, platformGroup, PlatformDialog } from './PlatformQuestion'
 
 /** At most this many evidence identities are checked per click (the server's limit). */
 export const CHECK_MAX = 40
@@ -540,7 +541,7 @@ function Rows({ rows, label, settled = false }: { rows: PossibleRow[]; label: st
 
 // ---- a software line
 
-export type LineInput = 'version' | 'change_version' | 'system' | 'package' | null
+export type LineInput = 'version' | 'change_version' | 'platform' | 'system' | 'package' | null
 /** The one input that decides a line's CVEs, by why its first CVE is undecided; null when only a per-CVE answer does. */
 export function inputOf(l: PossibleLine): LineInput {
   // the first CVE a person still answers: an AI proposal waits for Accept or Reject, not for this input
@@ -548,21 +549,25 @@ export function inputOf(l: PossibleLine): LineInput {
   if (!l.software || !r) return null
   if (r.kind === 'version_needed' || r.undecided.reason === 'no_version' || r.undecided.reason === 'version_from_network') return 'version'
   if (r.undecided.reason === 'version_scheme_mismatch') return 'change_version'
-  if (isSystemRow(r)) return systemRowsOf(l).length ? 'system' : null
+  // a platform question the box worked the answers out for asks which system; one stored before that offers "Another system"
+  if (isSystemRow(r)) return !systemRowsOf(l).length ? null : platformGroup(systemRowsOf(l)) ? 'platform' : 'system'
   if (r.kind === 'package_release' || r.undecided.reason === 'package_unknown') return 'package'
   return null
 }
 
 /** The line's input in a dialog: the version (one value; the package release only on a distribution package), or, for CVEs that
- *  affect only some systems, the answer that the device runs another one. */
+ *  affect only some systems, which system the line runs on (the box's answers with what each decides), or, for a question stored
+ *  before its answers were worked out, the answer that the device runs another one. */
 export function LineInputDialog({ l, input, onClose }: { l: PossibleLine; input: Exclude<LineInput, null>; onClose: () => void }) {
   const sw = l.software!
+  if (input === 'platform') return <PlatformDialog rows={systemRowsOf(l)} onClose={onClose} />
   if (input === 'system') return <AnotherSystemDialog l={l} onClose={onClose} />
   return <VersionDialog sw={{ id: sw.id, display: sw.name, version: sw.version, package_line: input === 'package' }} assetId={l.device.id} deviceName={l.device.name} onClose={onClose} />
 }
 
-/** A CVE that waits on the system the device runs. */
-const isSystemRow = (r: PossibleRow) => r.kind === 'platform' || r.undecided.reason === 'platform_unknown'
+/** A CVE that waits on the system the software runs on: a platform question, or one whose answers say the system (a build attribute
+ *  NVD pins to a system). */
+const isSystemRow = (r: PossibleRow) => r.kind === 'platform' || r.undecided.reason === 'platform_unknown' || platformChoices(r).length > 0
 /** The CVEs of a line that wait on the system the device runs, and a person may answer. */
 export const systemRowsOf = (l: PossibleLine) => l.rows.filter((r) => r.state === 'possible' && isSystemRow(r))
 
@@ -719,7 +724,7 @@ export function LineBlock({ l, withDevice = false, bulk = true }: { l: PossibleL
           {exploited ? <span className="text-danger">{t('possible.line.exploited', { count: exploited })}</span> : null}
           {proposals ? <span className="text-accent">{t('possible.line.proposals', { count: proposals })}</span> : null}
         </Fragment>,
-        need ? t(`possible.line.${need}Why`, { software: name, count: need === 'system' ? systemRowsOf(l).length : l.rows.length }) : null,
+        need ? t(`possible.line.${need}Why`, { software: name, count: need === 'platform' ? platformGroup(systemRowsOf(l))!.rows.length : need === 'system' ? systemRowsOf(l).length : l.rows.length }) : null,
       ]}
       actions={<>
         {need ? (

@@ -29,8 +29,9 @@ import { useAllPossible, usePossibleCheck, useRejectProposal, useReview } from '
 import { CheckWithAiButton } from './CheckWithAi'
 import { shortLine } from './parts'
 import { MitigateDialog } from './Mitigate'
-import { AnswerMenu, BulkMenu, CheckChip, CheckDetails, CheckPossible, CheckProgressNow, CheckRunLine, useScrollHere, inReview, inputOf, LineInputDialog, linesOf, nameOf, ProposalActions, rowKey, Settled, useCause, useCoveredWhy, useReason, useRoles, type LineInput, type PossibleLine } from './Possible'
+import { AnswerMenu, BulkMenu, CheckChip, CheckDetails, CheckPossible, CheckProgressNow, CheckRunLine, useScrollHere, inReview, inputOf, LineInputDialog, linesOf, nameOf, ProposalActions, rowKey, Settled, systemRowsOf, useCause, useCoveredWhy, useReason, useRoles, type LineInput, type PossibleLine } from './Possible'
 import { ConfirmDialog, HowItDecided, ReviewFacts } from './ReviewTab'
+import { PlatformAskHost, platformChoices, PlatformSummary, usePlatformAsk } from './PlatformQuestion'
 import { confidenceOf, evidenceUrl, researchOf } from './research'
 import type { DeviceRef, PossibleCounts, PossibleRow } from './types'
 import { errorText } from '@/lib/errorText'
@@ -151,6 +152,7 @@ function AiStatus({ counts }: { counts: PossibleCounts }) {
 /** One CVE's detail (the drawer): why it is here in full, what the AI read and how, the pages; its answers in the footer. */
 function RowDrawer({ it, onClose, onConfirm }: { it: Item | null; onClose: () => void; onConfirm: (r: PossibleRow) => void }) {
   const { t } = useTranslation('findings')
+  const roles = useRoles()
   const cause = useCause()
   const reason = useReason()
   const covered = useCoveredWhy()
@@ -172,6 +174,11 @@ function RowDrawer({ it, onClose, onConfirm }: { it: Item | null; onClose: () =>
                 : cause(r) && it.state !== 'confirm' ? <p className="text-meta text-muted" data-testid="possible-cause" data-cause={r.cause}>{cause(r)}</p> : null}
             </div>
           </DrawerSection>
+          {it.state === 'you' && platformChoices(r).length ? (
+            <DrawerSection title={t('platform.drawerTitle')}>
+              <PlatformSummary r={r} can={roles.operator} needRole={roles.needOperator} />
+            </DrawerSection>
+          ) : null}
           {r.check ? (
             <DrawerSection title={t('nr.drawer.read')}>
               <div className="grid gap-2 text-sm">
@@ -205,6 +212,9 @@ function LineGroup({ l, open, onToggle, openId, onOpen, onConfirm }: { l: Line; 
   const asks = l.items.filter((i) => i.state === 'you').map((i) => i.r)
   const need = asks.length ? inputOf({ ...l.line, rows: asks }) : null
   const exploited = rows.filter((r) => r.exploited).length
+  // a platform question opens in the list's host: the line leaves the list once it is answered, the dialog stays on the result
+  const ask = usePlatformAsk()
+  const askFor = (n: Exclude<LineInput, null>) => (n === 'platform' && ask ? ask(systemRowsOf(l.line)) : setInput(n))
   return (
     <FixRow title={title} note={<span title={full}>{[full !== title ? full : '', exploited ? t('possible.line.exploited', { count: exploited }) : ''].filter(Boolean).join(' · ')}</span>}
       status={exploited ? 'exploited' : 'update_recommended'} severity={worstOf(rows)} count={l.items.length} open={open} onToggle={onToggle}>
@@ -215,7 +225,7 @@ function LineGroup({ l, open, onToggle, openId, onOpen, onConfirm }: { l: Line; 
       {l.items.length > FIRST ? <ShowMore shown={Math.min(shown, l.items.length)} total={l.items.length} expanded={shown > FIRST} onAll={() => setShown(l.items.length)} onMore={() => setShown(l.items.length)} onFewer={() => setShown(FIRST)} /> : null}
       {need || (sw && !l.items.every((i) => i.state === 'confirm')) ? (
         <ListActions>
-          {need ? <Button size="sm" variant="primary" disabled={!roles.operator} title={roles.needOperator} aria-label={t(`possible.line.${need}Of`, { software: full, device: l.line.device.name })} onClick={() => setInput(need)}>{t(`possible.line.${need}`)}</Button> : null}
+          {need ? <Button size="sm" variant="primary" disabled={!roles.operator} title={roles.needOperator} aria-label={t(`possible.line.${need}Of`, { software: full, device: l.line.device.name })} onClick={() => askFor(need)}>{t(`possible.line.${need}`)}</Button> : null}
           {/* the input may be one the person cannot give (an old device whose version nobody can read): the attack path blocked is
               an answer of its own, recorded as affected and checked, never a "not affected" */}
           {need && sw ? <Button size="sm" disabled={!roles.admin} title={roles.needAdmin} aria-label={t('mitigate.lineOf', { software: full, device: l.line.device.name })} onClick={() => setMitigating(true)}>{t('mitigate.menu')}</Button> : null}
@@ -292,6 +302,7 @@ export function NeedsReview({ show, onShow, device = '' }: { show: string | null
     return out.sort((a, b) => exploited(b) - exploited(a) || b.items.length - a.items.length || a.device.name.localeCompare(b.device.name))
   }, [all, picked, needle, t])
   return (
+    <PlatformAskHost>
     <section id="possible" aria-label={t('tabs.review')} className="grid scroll-mt-4 gap-3">
       <QueryState query={q}>
         {(data) => (
@@ -323,6 +334,7 @@ export function NeedsReview({ show, onShow, device = '' }: { show: string | null
       <RowDrawer it={detail} onClose={() => setDetail(null)} onConfirm={(r) => setConfirming([r])} />
       {confirming ? <ConfirmDialog rows={confirming} acknowledged={false} onClose={() => setConfirming(null)} onDone={() => { setConfirming(null); setDetail(null) }} /> : null}
     </section>
+    </PlatformAskHost>
   )
 }
 
@@ -361,6 +373,7 @@ export function DeviceNeedsReview({ assetId }: { assetId: string }) {
   }, [all, picked, needle, t])
   if (!q.data) return null
   return (
+    <PlatformAskHost>
     <section id="possible" aria-label={t('possible.title')} className="grid gap-3">
       {all.length ? (
         <>
@@ -386,5 +399,6 @@ export function DeviceNeedsReview({ assetId }: { assetId: string }) {
       <RowDrawer it={detail} onClose={() => setDetail(null)} onConfirm={(r) => setConfirming([r])} />
       {confirming ? <ConfirmDialog rows={confirming} acknowledged={false} onClose={() => setConfirming(null)} onDone={() => { setConfirming(null); setDetail(null) }} /> : null}
     </section>
+    </PlatformAskHost>
   )
 }

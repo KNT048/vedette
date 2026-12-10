@@ -383,6 +383,9 @@ type PossibleRowJS struct {
 	DistroPending bool `json:"distro_pending"`
 	// Deferred: covered by an update its line already needs, grouped under that fix (PossibleItem.Deferred); null otherwise
 	Deferred *DeferredJS `json:"deferred"`
+	// Choices are the answers of a platform question (kind platform, or not_comparable of attribute platform), each with what it decides,
+	// as the match that asked computed them (platformAnswersFor); absent for every other question and for one stored before they were.
+	Choices []UncheckedAnswer `json:"choices,omitempty"`
 }
 
 // DeferredJS is contract.ts PossibleDeferred.
@@ -565,6 +568,9 @@ func possibleRow(it PossibleItem, ref refs, rs ReadState) PossibleRowJS {
 	}
 	if c, ok := ref.scores[it.CVE]; ok {
 		r.Severity = severityJS(&c)
+	}
+	if len(q.Detail.Answers) > 0 && (q.Kind == QuestionPlatform || q.Kind == QuestionNotComparable && q.Detail.Attribute == AttrPlatform) {
+		r.Choices = q.Detail.Answers
 	}
 	return r
 }

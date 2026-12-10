@@ -449,6 +449,9 @@ func (h *Handlers) InventoryPatchInventoryDevicesIDSoftwareSid(ctx context.Conte
 	if v, ok := req.PkgVersion.Get(); ok {
 		e.PkgVersion = &v
 	}
+	if p, ok := req.Platform.Get(); ok { // a person's answer about the line's system (INV-60)
+		e.Platform = &PlatformEdit{Is: p.Is.Or(""), Not: p.Not}
+	}
 	var changed bool
 	o, err := h.svc.withOutcome(ctx, who, []string{params.ID}, func(ctx context.Context) error {
 		var err error

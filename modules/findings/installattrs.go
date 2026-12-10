@@ -38,6 +38,12 @@ type installAttrs struct {
 	// line by, its 32-bit system), not a person's word or a product's release practice. Only such a platform proves a pair not affected
 	// by NVD's rows for other platforms (platformApart).
 	osReported, archReported bool
+	// notOn are the systems a person said the line does not run on (Software.Platform.Not, joined by ",": installAttrs stays
+	// comparable) while nothing else names its system: rows pinned to one of them do not apply to it.
+	notOn string
+	// ver is the line's version as the matcher reads it (swInfo.ver): the "every system" rule reads only the rows whose range holds it
+	// (osScope).
+	ver string
 }
 
 // The editions Mozilla builds Firefox and Thunderbird in, as NVD writes them in sw_edition.
@@ -188,15 +194,22 @@ func normArch(t string) string {
 	return ""
 }
 
-// osFamilies maps NVD's target_sw words that name an operating system to its family; other words ("wordpress", "node.js") name a
-// host application, not a platform, and are never judged here.
-var osFamilies = map[string]string{
-	"windows": "windows", "macos": "macos", "mac_os_x": "macos", "mac_os": "macos", "linux": "linux",
-	"iphone_os": "ios", "ipados": "ios", "ios": "ios", "android": "android",
-}
+// osFamilies maps NVD's target_sw words that name an operating system to its family (platformWords' nvd words); other words
+// ("wordpress", "node.js") name a host application, not a platform, and are never judged here.
+var osFamilies = nvdFamilies()
 
 // osFamilyNames name the families of osFamilies in a sentence.
-var osFamilyNames = map[string]string{"windows": "Windows", "macos": "macOS", "linux": "Linux", "ios": "iOS or iPadOS", "android": "Android"}
+var osFamilyNames = func() map[string]string {
+	out := map[string]string{}
+	for _, f := range osFamilies {
+		out[f] = platformName(f)
+	}
+	return out
+}()
+
+// everyOS are the systems whose rows together make a product's rows "every system" (M4 of the platform questions): a product NVD lists
+// on Windows, macOS and Linux is affected wherever it runs, so the system of a line nothing names is never asked about.
+var everyOS = []string{"windows", "macos", "linux"}
 
 // platformsMeet says a build for the system family row may run on a device of family device: the same family, or an iPhone or iPad
 // app on macOS (Macs with Apple silicon run them, and the device's software list shows them as its own applications). Families that
@@ -205,17 +218,18 @@ func platformsMeet(device, row string) bool {
 	return device == row || device == "macos" && row == "ios"
 }
 
-// familyOf is the OS family of the platform the device's own software inventory states for the line (platformOS), "" when unknown.
+// familyOf is the OS family of the platform the device's own software inventory states for the line (platformOS), "" when unknown: the
+// family NVD's target_sw names (osFamilies) that each system the text names is, or is a build of (Ubuntu is Linux).
 func familyOf(osText string) string {
-	ids := platformsIn(osText)
 	fam := ""
-	for _, id := range ids {
-		f := id
-		switch id {
-		case "alpine", "ubuntu", "debian", "rhel", "suse":
-			f = "linux"
-		case "windows", "macos":
-		default:
+	for _, id := range platformsIn(osText) {
+		f := ""
+		for p := id; p != "" && f == ""; p = platformParent(p) {
+			if _, ok := osFamilyNames[p]; ok {
+				f = p
+			}
+		}
+		if f == "" {
 			continue
 		}
 		if fam != "" && fam != f {
@@ -261,6 +275,16 @@ func installOf(s Software, a Asset) installAttrs {
 			at.platformWhy = "the device runs " + clean(os)
 			at.osReported = s.builtBy() == "agent" && familyOf(a.AgentOS) == at.platform
 		}
+	}
+	// a person's answer about the line's system (inventory INV-60) is the line's word while it holds: it decides which rows apply, never
+	// a proof the closing gate reads (osReported stays the agent's)
+	if p := s.Platform; p.Is != "" {
+		if f := familyOf(p.Is); f != "" {
+			at.platform, at.platformWhy, at.osReported = f, "a person said it runs on "+clean(p.Is), false
+		}
+	} else if len(p.Not) > 0 && at.platform == "" && deviceStated(a, p.Not) == "" {
+		// (a "not" the device's own OS contradicts is set aside: heldSaid says so in the pair's note and the question)
+		at.notOn = strings.Join(p.Not, ",")
 	}
 	return at
 }
@@ -463,6 +487,10 @@ func (at installAttrs) judge(c CPE, sw CPE, hasSW bool, sib *siblings) (CPE, boo
 				w = p.word(lit)
 			}
 			switch {
+			case p.i == attrTargetSW && w != "" && p.have == "" && at.saidNotOn(w): // a person said the line runs on none of these
+				return c, false
+			case p.i == attrTargetSW && w != "" && p.have == "" && sib.everyOS(c, at.ver, sw, hasSW): // every system holds the version: any is the line's
+				*a = Attr{Kind: Any}
 			case w == "" || p.have == "": // a host application, or nothing known: left pinned
 			case w == p.have:
 				*a = Attr{Kind: Any}
@@ -495,6 +523,21 @@ func (at installAttrs) judge(c CPE, sw CPE, hasSW bool, sib *siblings) (CPE, boo
 		}
 	}
 	return c, true
+}
+
+// saidNotOn says a person said the line runs on none of family w's builds (w, or a system w is a build of, is one they named).
+func (at installAttrs) saidNotOn(w string) bool {
+	return at.notOn != "" && slices.ContainsFunc(strings.Split(at.notOn, ","), func(n string) bool { return platformWithin(w, n) })
+}
+
+// everyOS says the rows of c's product whose range holds ver pin target_sw to every system of everyOS between them (osScope, the same
+// reading as the question's scope): together they name the product wherever it runs at that version.
+func (s *siblings) everyOS(c CPE, ver string, sw CPE, hasSW bool) bool {
+	if s == nil || s.v == nil {
+		return false
+	}
+	ids, every := osScope(s.v.Affected, func(r CPE) bool { return r.Vendor.Value == c.Vendor.Value && r.Product.Value == c.Product.Value }, ver, sw, hasSW)
+	return every && len(ids) > 0
 }
 
 // gateFamilies are the operating system families of osFamilies, in a fixed order.
@@ -592,8 +635,15 @@ func (at installAttrs) otherEditionOnly(val string, c CPE, sib *siblings) bool {
 // swInfoOn is newSWInfo for line s of device a, with the install attributes the box derives for it (installOf).
 func swInfoOn(s Software, a Asset) swInfo {
 	in := newSWInfo(s, a.OS)
-	in.install = installOf(s, a)
+	in.install = installFor(s, a, in.ver)
 	return in
+}
+
+// installFor is installOf with the line's version as the matcher reads it (installAttrs.ver).
+func installFor(s Software, a Asset, ver string) installAttrs {
+	at := installOf(s, a)
+	at.ver = ver
+	return at
 }
 
 // installClause says, for the evidence of a decision, which build NVD's rows were read for when the line's derived attributes decided

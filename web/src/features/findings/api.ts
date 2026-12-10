@@ -1,4 +1,5 @@
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { follow, type WithOutcome } from '@/lib/outcomeFollow'
 import { api, isPreparing } from '@/lib/api'
 import { PAGE_MAX } from './contract'
 import type { AnsweredList, ApplyItem, Coverage, DeviceCards, FindingDetail, FindingRow, FixCards, HandledList, Overview, PossibleCheckRun, PossibleCheckState, PossibleList, Resolution, ReviewConfirmed, ReviewList, View } from './types'
@@ -156,18 +157,18 @@ export const useReopen = () => useModelWrite((v: { id: string; note: string }) =
 export const useVerify = () => useModelWrite((v: { id: string; note: string }) => api.post<View>(`/findings/${encodeURIComponent(v.id)}/verify`, { note: v.note }))
 export const useUnverify = () => useModelWrite((v: { id: string }) => api.post<View>(`/findings/${encodeURIComponent(v.id)}/unverify`, {}))
 export const useAnswer = () => useModelWrite((v: { id: string; answer: 'affected' | 'not_affected'; note: string }) =>
-  api.post<{ finding: string | null }>(`/findings/questions/${encodeURIComponent(v.id)}/answer`, { answer: v.answer, note: v.note }))
+  api.post<WithOutcome<{ finding: string | null }>>(`/findings/questions/${encodeURIComponent(v.id)}/answer`, { answer: v.answer, note: v.note }).then(follow))
 /** Ignore (bypass): every open question of a device, or of one software line of it, answered "not affected" at once. */
 export const useIgnoreQuestions = () => useModelWrite((v: { device: string; software?: string; note: string }) =>
-  api.post<{ answered: number }>('/findings/questions/ignore', v))
+  api.post<WithOutcome<{ answered: number }>>('/findings/questions/ignore', v).then(follow))
 /** Accept the risk of a device, a software line of it or one question of that line, until a day (the findings open again after it). */
 export const useAcceptRiskQuestions = () => useModelWrite((v: { device: string; software?: string; question?: string; note: string; until: string }) =>
-  api.post<{ questions: number; findings: number }>('/findings/questions/accept-risk', v))
+  api.post<WithOutcome<{ questions: number; findings: number }>>('/findings/questions/accept-risk', v).then(follow))
 /** Mark a device, a software line of it or one question of that line mitigated, with the measure and a review day: the CVEs are recorded
  *  as affecting it, handled as mitigated (still affected, not closed). */
 export const useMitigateQuestions = () => useModelWrite((v: { device: string; software?: string; question?: string; note: string; review?: string }) =>
-  api.post<{ questions: number; findings: number; review: string }>('/findings/questions/mitigate', v))
-export const useUnanswer = () => useModelWrite((v: { id: string }) => api.post<{ id: string }>(`/findings/questions/${encodeURIComponent(v.id)}/unanswer`, {}))
+  api.post<WithOutcome<{ questions: number; findings: number; review: string }>>('/findings/questions/mitigate', v).then(follow))
+export const useUnanswer = () => useModelWrite((v: { id: string }) => api.post<WithOutcome<{ id: string }>>(`/findings/questions/${encodeURIComponent(v.id)}/unanswer`, {}).then(follow))
 /** A view of one finding: its status, the reasons of its urgency and how it is known, as every list row says them. */
 export const useView = (id: string, enabled = true) =>
   useQuery({ queryKey: model('view', id), queryFn: () => api.get<View>(`/findings/${encodeURIComponent(id)}/view`), enabled, retry: false })
@@ -199,14 +200,14 @@ export const useStartPossibleCheck = () => {
     onSettled: () => { void qc.invalidateQueries({ queryKey: ['findings', 'possible-check'] }) },
   })
 }
-export const useConfirmProposal = () => useModelWrite((v: { id: string }) => api.post<{ finding: string | null }>(`/findings/possible/${encodeURIComponent(v.id)}/confirm`, {}))
-export const useRejectProposal = () => useModelWrite((v: { key: string }) => api.post<{ ok: true }>(`/findings/possible/checks/${encodeURIComponent(v.key)}/reject`, {}))
+export const useConfirmProposal = () => useModelWrite((v: { id: string }) => api.post<WithOutcome<{ finding: string | null }>>(`/findings/possible/${encodeURIComponent(v.id)}/confirm`, {}).then(follow))
+export const useRejectProposal = () => useModelWrite((v: { key: string }) => api.post<WithOutcome<{ ok: true }>>(`/findings/possible/checks/${encodeURIComponent(v.key)}/reject`, {}).then(follow))
 /** Not this product: the AI's identification of a finding's software was wrong (every device with the software, audited). */
-export const useRejectIdentity = () => useModelWrite((v: { id: string }) => api.post<{ ok: true }>(`/findings/${encodeURIComponent(v.id)}/identity/reject`, {}))
+export const useRejectIdentity = () => useModelWrite((v: { id: string }) => api.post<WithOutcome<{ ok: true }>>(`/findings/${encodeURIComponent(v.id)}/identity/reject`, {}).then(follow))
 /** Confirm product: this software line is the product its package metadata names (this line only, audited). */
-export const useConfirmIdentity = () => useModelWrite((v: { id: string }) => api.post<{ ok: true }>(`/findings/${encodeURIComponent(v.id)}/identity/confirm`, {}))
+export const useConfirmIdentity = () => useModelWrite((v: { id: string }) => api.post<WithOutcome<{ ok: true }>>(`/findings/${encodeURIComponent(v.id)}/identity/confirm`, {}).then(follow))
 /** Undo of Confirm product. */
-export const useUnconfirmIdentity = () => useModelWrite((v: { id: string }) => api.post<{ ok: true }>(`/findings/${encodeURIComponent(v.id)}/identity/unconfirm`, {}))
+export const useUnconfirmIdentity = () => useModelWrite((v: { id: string }) => api.post<WithOutcome<{ ok: true }>>(`/findings/${encodeURIComponent(v.id)}/identity/unconfirm`, {}).then(follow))
 
 // ---- Review AI answers: the AI's "not affected" answers, which close nothing until a person confirms them.
 
@@ -222,7 +223,7 @@ export const useReview = (enabled = true) =>
 export const useReviewTotal = (enabled = true) =>
   useQuery({ queryKey: model('review', 'total'), enabled, queryFn: () => api.get<ReviewList>('/findings/review?limit=1'), select: (d) => d.total, refetchInterval: keptPoll })
 /** Confirm AI answers at once: an exploited CVE is confirmed only when `include_exploited` names it. */
-export const useConfirmReview = () => useModelWrite((v: { ids: string[]; include_exploited?: string[] }) => api.post<ReviewConfirmed>('/findings/review/confirm', v))
+export const useConfirmReview = () => useModelWrite((v: { ids: string[]; include_exploited?: string[] }) => api.post<WithOutcome<ReviewConfirmed>>('/findings/review/confirm', v).then(follow))
 
 /** GET /findings/coverage (admin): the decision coverage of the last match pass (Settings → Diagnostics). */
 export const useCoverage = (enabled = true) => useQuery({ queryKey: ['findings', 'coverage'], enabled, queryFn: () => api.get<Coverage>('/findings/coverage') })

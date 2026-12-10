@@ -3,6 +3,7 @@ import { ApiError } from '@/lib/api'
 import { Link, useNavigate } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
+import { useOutcomeWords } from '@/components/common/ActionResult'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { Chip } from '@/components/common/StatusChip'
@@ -29,6 +30,7 @@ function PendingItem({ d, sameAs }: { d: DeviceRow; sameAs: string[] }) {
   const { t } = useTranslation('inventory')
   const can = useCan('operator')
   const act = useDeviceAction(d.id)
+  const say = useOutcomeWords()
   const navigate = useNavigate()
   const [ign, setIgn] = useState(false)
   const name = nameOf(d, kindLabel(d.kind))
@@ -52,7 +54,7 @@ function PendingItem({ d, sameAs }: { d: DeviceRow; sameAs: string[] }) {
       </>} />
       {/* mutateAsync: the row leaves this list when the list reloads (as Approve) */}
       <IgnoreDialog open={ign} onOpenChange={setIgn} name={name} mac={d.mac} findings={d.findings_count} pending={act.ignore.isPending} error={act.ignore}
-        onConfirm={() => void act.ignore.mutateAsync(true).then(() => { setIgn(false); toast.success(t('pending.ignored', { name }), { description: t('pending.ignoredLater') }) }, () => {})} />
+        onConfirm={() => void act.ignore.mutateAsync(true).then((r) => { setIgn(false); say.toast(r.outcome, { said: t('pending.ignored', { name }), device: { id: d.id, name } }, { description: t('pending.ignoredLater') }) }, () => {})} />
     </>
   )
 }

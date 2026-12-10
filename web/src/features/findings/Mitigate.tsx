@@ -5,6 +5,7 @@
 import { useId, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
+import { useDialogResult, useOutcomeWords } from '@/components/common/ActionResult'
 import { Button } from '@/components/ui/button'
 import { DateField } from '@/components/ui/date-field'
 import { Dialog, DialogContent, DialogFooter } from '@/components/ui/dialog'
@@ -42,6 +43,10 @@ export function MitigateDialog({ device, line, question, what, count, onClose }:
   const { t } = useTranslation('findings')
   const id = useId()
   const mitigate = useMitigateQuestions()
+  const say = useOutcomeWords()
+  // what marking did, said here with Done (the questions left the list under the dialog)
+  const { result, show, clear } = useDialogResult()
+  const close = () => { clear(); onClose() }
   // a line's open findings take the same measure: how many, from the box's own list of the device's open findings
   const card = useDeviceCards({ device: device.id }, { offset: 0, limit: 1 }, !question && !!line).data?.items[0]
   const open = !question && line && card ? card.blocks.filter((b) => b.software?.id === line.id).reduce((n, b) => n + b.findings.length, 0) : 0
@@ -51,6 +56,7 @@ export function MitigateDialog({ device, line, question, what, count, onClose }:
   const [reviewError, setReviewError] = useState<string | undefined>()
   function send(e: FormEvent) {
     e.preventDefault()
+    if (result) return
     const n = note.trim()
     const badNote = n.length < 3 ? t('mitigate.measureRequired') : undefined
     const badReview = untilOk(review) ? undefined : t('mitigate.reviewRequired')
@@ -60,13 +66,17 @@ export function MitigateDialog({ device, line, question, what, count, onClose }:
     else if (badReview) document.getElementById(`${id}-review`)?.focus()
     if (badNote || badReview) return
     mitigate.mutate({ device: device.id, software: line?.id, question, note: n, review }, {
-      // what came of it, from the box's answer: how many findings, on which device, and the review day it stored
+      // what came of it, from the box's answer: how many findings, on which device, the review day it stored, then what the match did
       // a refusal (the measure, the day, nothing open any more) is said above the buttons: DialogFooter reads the mutation
-      onSuccess: (r) => { toast.success(t('mitigate.done', { count: r.findings, device: device.name, date: fmtDate(r.review) })); onClose() },
+      onSuccess: (r) => {
+        const said = t('mitigate.done', { count: r.findings, device: device.name, date: fmtDate(r.review) })
+        if (!r.outcome) { toast.success(said); close(); return }
+        show(say.result(r.outcome, { said, device, own: { answered: r.questions, handled: r.findings } }))
+      },
     })
   }
   return (
-    <Dialog open onOpenChange={(v) => { if (!v) onClose() }}>
+    <Dialog open onOpenChange={(v) => { if (!v) close() }}>
       <DialogContent title={t('mitigate.title', { what, device: device.name })} description={`${t('mitigate.body', { count })}${open ? ` ${t('mitigate.openToo', { count: open })}` : ''}`} info={t('mitigate.bodyInfo')}>
         <form onSubmit={send} noValidate className="grid gap-4">
           <Field htmlFor={`${id}-note`} label={t('mitigate.measure')} hint={t('mitigate.measureHint')} error={noteError}>
@@ -75,9 +85,13 @@ export function MitigateDialog({ device, line, question, what, count, onClose }:
               onChange={(e) => { setNote(e.target.value); setNoteError(undefined) }} />
           </Field>
           <ReviewOn id={`${id}-review`} value={review} onChange={(v) => { setReview(v); setReviewError(undefined) }} error={reviewError} />
-          <DialogFooter error={mitigate}>
-            <Button onClick={onClose}>{t('common:cancel')}</Button>
-            <Button type="submit" variant="primary" busy={mitigate.isPending} busyLabel={t('common:busy.saving')}>{t('mitigate.submit')}</Button>
+          <DialogFooter error={mitigate} result={result}>
+            {result ? <Button variant="primary" autoFocus onClick={close}>{t('common:done')}</Button> : (
+              <>
+                <Button onClick={close}>{t('common:cancel')}</Button>
+                <Button type="submit" variant="primary" busy={mitigate.isPending} busyLabel={t('common:busy.saving')}>{t('mitigate.submit')}</Button>
+              </>
+            )}
           </DialogFooter>
         </form>
       </DialogContent>

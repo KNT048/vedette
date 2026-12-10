@@ -3,6 +3,7 @@ import i18n from 'i18next'
 import { loadNamespaces } from '@/lib/i18n'
 import { toast } from 'sonner'
 import { api, ApiError } from '@/lib/api'
+import { follow, type WithOutcome } from '@/lib/outcomeFollow'
 import type { AssetKind } from '@/lib/types'
 import type {
   AddDeviceInput, AddDeviceResult, AgentKind, AgentReport, AgentsResponse, CatalogResponse, CreateTokenResult, DeviceDetail, DevicesResponse, DeviceSourcesView,
@@ -46,7 +47,7 @@ export const useDevice = (id: string, enabled = true) => useQuery({ queryKey: ['
 /** The box's own agent reads its packages and ports now: its source rows come back read, and the device page reads the box again. */
 export function useBoxCheck(id: string) {
   const qc = useQueryClient()
-  return useMutation({ mutationFn: () => api.post<DeviceSourcesView>('/inventory/box/check'), onSuccess: () => {
+  return useMutation({ mutationFn: () => api.post<WithOutcome<DeviceSourcesView>>('/inventory/box/check').then(follow), onSuccess: () => {
     void qc.invalidateQueries({ queryKey: ['inventory', 'device', id] })
   } })
 }
@@ -105,7 +106,7 @@ function useInvalidate(id?: string) {
 
 export function useAddDevice() {
   const inv = useInvalidate()
-  return useMutation({ mutationFn: (b: AddDeviceInput) => api.post<AddDeviceResult>('/inventory/devices', b), onSuccess: inv })
+  return useMutation({ mutationFn: (b: AddDeviceInput) => api.post<WithOutcome<AddDeviceResult>>('/inventory/devices', b).then(follow), onSuccess: inv })
 }
 export function useImportDevices() {
   const inv = useInvalidate()
@@ -137,27 +138,27 @@ export function useDeviceAction(id: string) {
     approve: useMutation({ mutationFn: () => api.post(`${base}/approve`), onSuccess: inv }),
     suspicious: useMutation({ mutationFn: (suspicious: boolean) => api.post(`${base}/suspicious`, { suspicious }), onSuccess: inv }),
     /** Ignore (known, not watched) or stop ignoring (back to To review). */
-    ignore: useMutation({ mutationFn: (ignored: boolean) => api.post(`${base}/ignore`, { ignored }), onSuccess: inv }),
+    ignore: useMutation({ mutationFn: (ignored: boolean) => api.post<WithOutcome>(`${base}/ignore`, { ignored }).then(follow), onSuccess: inv }),
     /** Remove from the list; `agent` stop also stops its osquery agent (admin), keep leaves it running (it adds the device back). */
     remove: useMutation({ mutationFn: (agent?: 'keep' | 'stop') => api.del(agent ? `${base}?agent=${agent}` : base), onSuccess: inv }),
     /** A trusted source reads another value than the one a person entered (INV-47): use the detected one, or keep the entered one. */
-    useDetected: useMutation({ mutationFn: (b: { field: DetectedField; detected: string }) => api.post(`${base}/differs/${b.field}/use`, { detected: b.detected }), onSuccess: inv }),
+    useDetected: useMutation({ mutationFn: (b: { field: DetectedField; detected: string }) => api.post<WithOutcome>(`${base}/differs/${b.field}/use`, { detected: b.detected }).then(follow), onSuccess: inv }),
     keepEntered: useMutation({ mutationFn: (b: { field: DetectedField; detected: string }) => api.post(`${base}/differs/${b.field}/keep`, { detected: b.detected }), onSuccess: inv }),
-    patch: useMutation({ mutationFn: (b: { name?: string; kind?: AssetKind; fragile?: boolean; regular_scan?: RegularScan; notes?: string; os?: string }) => api.patch(base, b), onSuccess: inv }),
-    addSoftware: useMutation({ mutationFn: (b: Omit<AddDeviceInput, 'name' | 'ip'>) => api.post<{ kev_cves: number }>(`${base}/software`, b), onSuccess: inv }),
-    removeSoftware: useMutation({ mutationFn: (sid: string) => api.del(`${base}/software/${encodeURIComponent(sid)}`), onSuccess: inv }),
-    setVersion: useMutation({ mutationFn: (b: { sid: string; version: string; confirm?: boolean }) => api.patch(`${base}/software/${encodeURIComponent(b.sid)}`, { version: b.version, ...(b.confirm ? { confirm: true } : {}) }), onSuccess: inv }),
+    patch: useMutation({ mutationFn: (b: { name?: string; kind?: AssetKind; fragile?: boolean; regular_scan?: RegularScan; notes?: string; os?: string }) => api.patch<WithOutcome>(base, b).then(follow), onSuccess: inv }),
+    addSoftware: useMutation({ mutationFn: (b: Omit<AddDeviceInput, 'name' | 'ip'>) => api.post<WithOutcome<{ kev_cves: number }>>(`${base}/software`, b).then(follow), onSuccess: inv }),
+    removeSoftware: useMutation({ mutationFn: (sid: string) => api.del<WithOutcome>(`${base}/software/${encodeURIComponent(sid)}`).then(follow), onSuccess: inv }),
+    setVersion: useMutation({ mutationFn: (b: { sid: string; version: string; confirm?: boolean }) => api.patch<WithOutcome<{ ok: true; changed?: boolean }>>(`${base}/software/${encodeURIComponent(b.sid)}`, { version: b.version, ...(b.confirm ? { confirm: true } : {}) }).then(follow), onSuccess: inv }),
     /** INV-41: the package release (and/or version) of a row; on a row a sensor or agent reported this is a person's correction. */
-    correct: useMutation({ mutationFn: ({ sid, ...b }: { sid: string; version?: string; pkg_version?: string; confirm?: boolean }) => api.patch<{ ok: true; changed?: boolean }>(`${base}/software/${encodeURIComponent(sid)}`, b), onSuccess: inv }),
+    correct: useMutation({ mutationFn: ({ sid, ...b }: { sid: string; version?: string; pkg_version?: string; confirm?: boolean }) => api.patch<WithOutcome<{ ok: true; changed?: boolean }>>(`${base}/software/${encodeURIComponent(sid)}`, b).then(follow), onSuccess: inv }),
     /** INV-41 (6): the person says a row a scan, SNMP or an agent reported is not installed (its findings close); Clear = removeSoftware on the correction. */
-    notInstalled: useMutation({ mutationFn: (sid: string) => api.patch(`${base}/software/${encodeURIComponent(sid)}`, { not_installed: true }), onSuccess: inv }),
+    notInstalled: useMutation({ mutationFn: (sid: string) => api.patch<WithOutcome>(`${base}/software/${encodeURIComponent(sid)}`, { not_installed: true }).then(follow), onSuccess: inv }),
   }
 }
 /** Turn the network scan or the SNMP reads of one device on or off (admin); the answer is both, the default resolved. */
 export function useDeviceSources(id: string) {
   const inv = useInvalidate(id)
   return useMutation({
-    mutationFn: (b: SourcesInput) => api.put<SourcesState>(`/inventory/devices/${encodeURIComponent(id)}/sources`, b), onSuccess: inv,
+    mutationFn: (b: SourcesInput) => api.put<WithOutcome<SourcesState>>(`/inventory/devices/${encodeURIComponent(id)}/sources`, b).then(follow), onSuccess: inv,
   })
 }
 /** #829: every pair of devices that may be one machine; one cached read for the To review hints and the `possible:same` filter. */
@@ -183,7 +184,7 @@ export function useSameDevice() {
   return {
     merge: useMutation({
       mutationFn: ({ into, from, fields }: { into: string; from: string[]; fields?: MergeChoice }) =>
-        api.post<{ id: string }>(`/inventory/devices/${encodeURIComponent(into)}/merge`, (fields ? { from, fields } : { from }) satisfies MergeInput),
+        api.post<WithOutcome<{ id: string }>>(`/inventory/devices/${encodeURIComponent(into)}/merge`, (fields ? { from, fields } : { from }) satisfies MergeInput).then(follow),
       onSuccess: (_r, v) => {
         for (const f of v.from) qc.removeQueries({ queryKey: ['inventory', 'device', f], exact: true, type: 'inactive' })
         return refresh(v.from)
@@ -209,7 +210,7 @@ export function useSplitAddress(id: string) {
   const inv = useInvalidate(id)
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (address: string) => api.post<{ id: string }>(`/inventory/devices/${encodeURIComponent(id)}/split`, { address } satisfies SplitInput),
+    mutationFn: (address: string) => api.post<WithOutcome<{ id: string }>>(`/inventory/devices/${encodeURIComponent(id)}/split`, { address } satisfies SplitInput).then(follow),
     onSuccess: inv,
     // an address gone meanwhile (404) or one that may no longer be split (409): read the device again, so the list is the box's
     onError: (e) => { if (e instanceof ApiError && (e.status === 404 || e.status === 409)) void qc.invalidateQueries({ queryKey: ['inventory', 'device', id], exact: true }) },

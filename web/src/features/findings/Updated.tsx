@@ -18,7 +18,8 @@ import { useCan } from '@/lib/session'
 import type { SoftwareLine } from '@/features/inventory/types'
 import { deviceName, hasIp, isOpen } from './basis'
 import type { FindingAsset, FindingDetail } from './types'
-import { softwareFor, useDeviceSoftware, useSetVersion, type Outcome } from './rematch'
+import { softwareFor, useDeviceSoftware, useSetVersion } from './rematch'
+import { useDialogResult, useOutcomeWords } from '@/components/common/ActionResult'
 import { agentNow } from './agentNow'
 import { errorText } from '@/lib/errorText'
 
@@ -155,7 +156,8 @@ function TypedButton({ software, onClick }: { software: UpdatedSoftware; onClick
   )
 }
 
-/** The typed version's dialog: the new version, then what the re-match closed. Each opening starts empty (`fixed` prefills it). */
+/** The typed version's dialog: the new version, then what came of it, from the box's answer (it matches the device in the request:
+ *  closed, opened, still matching and where the result shows). Each opening starts empty (`fixed` prefills it). */
 export function TypedVersionDialog({ asset, software, fixed, open, onOpenChange }: { asset: FindingAsset; software: UpdatedSoftware; fixed?: string; open: boolean; onOpenChange: (open: boolean) => void }) {
   const { t } = useTranslation('findings')
   const set = useSetVersion(asset.id)
@@ -164,15 +166,18 @@ export function TypedVersionDialog({ asset, software, fixed, open, onOpenChange 
   const [error, setError] = useState<string | undefined>()
   // the device itself states another release (409 contradicts_device): said once with that evidence, kept with "Save anyway"
   const [conflict, setConflict] = useState<string | undefined>()
-  const [done, setDone] = useState<{ version: string; out: Outcome } | null>(null)
+  const words = useOutcomeWords()
+  const { result: done, show, clear } = useDialogResult()
   const [wasOpen, setWasOpen] = useState(open)
   if (open !== wasOpen) { // a new opening starts from the prefill, with no error and no earlier result
     setWasOpen(open)
-    if (open) { setVersion(prefill()); setError(undefined); setConflict(undefined); setDone(null) }
+    if (open) { setVersion(prefill()); setError(undefined); setConflict(undefined); clear() }
   }
   const device = deviceName(asset, t('removedDevice'))
   const sw = software.display
   const id = `upd-${software.id}`
+  // closing reads the result: it is not said again as a toast
+  const shut = (o: boolean) => { if (!o) clear(); onOpenChange(o) }
 
   function submit(confirm = false) {
     const v = version.trim()
@@ -180,8 +185,9 @@ export function TypedVersionDialog({ asset, software, fixed, open, onOpenChange 
     if (v === (software.version ?? '')) { setError(t('updated.same', { version: v })); return }
     setError(undefined)
     setConflict(undefined)
-    set.mutate({ sid: software.id, version: v, cves: software.kev_cves, ...(confirm ? { confirm: true } : {}) }, {
-      onSuccess: (out) => setDone({ version: v, out }),
+    set.mutate({ sid: software.id, version: v, ...(confirm ? { confirm: true } : {}) }, {
+      onSuccess: (res) => show(res.changed === false ? { text: t('updated.same', { version: v }), tone: 'warn' }
+        : words.result(res.outcome, { said: t('updated.saved', { version: v }), device: { id: asset.id, name: device } })),
       onError: (e) => {
         if (e instanceof ApiError && e.code === 'contradicts_device') setConflict(e.message)
         else setError(e instanceof ApiError && ERRORS.includes(e.code) ? t(`updated.${e.code}`, { software: sw, version: v, device }) : errorText(e))
@@ -189,22 +195,10 @@ export function TypedVersionDialog({ asset, software, fixed, open, onOpenChange 
     })
   }
 
-  let result = ''
-  if (done) {
-    const { closed, still, settled } = done.out
-    result = [
-      t('updated.saved', { version: done.version }),
-      settled ? (closed ? t('updated.closed', { count: closed, device }) : t('updated.closedNone', { device })) : t('updated.pending'),
-      settled ? (still ? t('updated.still', { count: still }) : t('updated.stillNone')) : '',
-    ].filter(Boolean).join(' ')
-  }
-
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={shut}>
       <DialogContent title={t('updated.title', { software: sw })} description={t('updated.description', { device })} info={t('updated.descriptionInfo', { software: sw })}>
-        {done ? (
-          <p role="status" className="text-sm">{result}</p>
-        ) : (
+        {done ? null : (
           <Field htmlFor={id} label={t('updated.version')} error={error}
             hint={software.version ? t('updated.current', { version: software.version }) : t('updated.noCurrent')}>
             <Input id={id} value={version} maxLength={40} className="w-48" onChange={(e) => { setVersion(e.target.value); setError(undefined); setConflict(undefined) }}
@@ -215,13 +209,13 @@ export function TypedVersionDialog({ asset, software, fixed, open, onOpenChange 
           <Notice tone="warn" role="alert" className="mb-0" title={conflict}
             actions={<Button size="sm" busy={set.isPending} busyLabel={t('updated.checking')} onClick={() => submit(true)}>{t('updated.saveAnyway')}</Button>} />
         ) : null}
-        <DialogFooter>
+        <DialogFooter result={done}>
           {!done ? (
             <>
-              <Button onClick={() => onOpenChange(false)}>{t('common:cancel')}</Button>
+              <Button onClick={() => shut(false)}>{t('common:cancel')}</Button>
               <Button variant="primary" busy={set.isPending} busyLabel={t('updated.checking')} onClick={() => submit()}>{t('updated.submit')}</Button>
             </>
-          ) : <Button onClick={() => onOpenChange(false)}>{t('common:close')}</Button>}
+          ) : <Button variant="primary" autoFocus onClick={() => shut(false)}>{t('common:done')}</Button>}
         </DialogFooter>
       </DialogContent>
     </Dialog>

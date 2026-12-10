@@ -5,6 +5,7 @@
 // both. A finding no reading opened shows nothing.
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
+import { useOutcomeWords } from '@/components/common/ActionResult'
 import { Bot, ExternalLink, Users } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useCan } from '@/lib/session'
@@ -19,6 +20,7 @@ export function FoundByAi({ check, cve }: { check: PossibleCheck; cve: string })
   const { t } = useTranslation('findings')
   const operator = useCan('operator')
   const reject = useRejectProposal()
+  const say = useOutcomeWords()
   const url = evidenceUrl(check)
   const community = isCommunity(check)
   return (
@@ -33,7 +35,7 @@ export function FoundByAi({ check, cve }: { check: PossibleCheck; cve: string })
       <Button size="sm" variant="ghost" className="h-7" disabled={!operator} busy={reject.isPending} busyLabel={t('common:busy.saving')}
         title={operator ? t(community ? 'foundByAi.communityNotRightHow' : 'foundByAi.notRightHow') : t('common:needRole', { role: t('common:role.operator') })}
         aria-label={t(community ? 'foundByAi.communityNotRightOf' : 'foundByAi.notRightOf', { cve })}
-        onClick={(e) => { e.stopPropagation(); reject.mutate({ key: check.key }, { onSuccess: () => toast.success(t('possible.aiReadRejected')), onError: (er) => toast.error(errorText(er)) }) }}>
+        onClick={(e) => { e.stopPropagation(); reject.mutate({ key: check.key }, { onSuccess: (r) => say.toast(r.outcome, { said: t('possible.aiReadRejected') }), onError: (er) => toast.error(errorText(er)) }) }}>
         {t('foundByAi.notRight')}
       </Button>
     </span>

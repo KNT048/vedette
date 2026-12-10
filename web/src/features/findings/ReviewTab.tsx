@@ -5,7 +5,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
-import { toast } from 'sonner'
+import { useDialogResult, useOutcomeWords } from '@/components/common/ActionResult'
 import { ExternalLink } from 'lucide-react'
 import { Tag } from '@/components/common/Tag'
 import { Button } from '@/components/ui/button'
@@ -83,6 +83,10 @@ export function HowItDecided({ row }: { row: PossibleRow }) {
 export function ConfirmDialog({ rows, acknowledged, onClose, onDone }: { rows: PossibleRow[]; acknowledged: boolean; onClose: () => void; onDone: () => void }) {
   const { t } = useTranslation('findings')
   const confirm = useConfirmReview()
+  const say = useOutcomeWords()
+  // what the confirmation did, said here with Done (the answers left the list under the dialog)
+  const { result, show, clear } = useDialogResult()
+  const finish = () => { clear(); onDone() }
   const roles = useRoles() // the box refuses a confirmation from below Operator: the dialog never sends one
   const exploited = rows.filter((r) => r.exploited)
   // an exploited CVE is confirmed only with a person's extra tick: unticked, a confirmation of several leaves the exploited ones out
@@ -92,14 +96,16 @@ export function ConfirmDialog({ rows, acknowledged, onClose, onDone }: { rows: P
     { ids: [...new Set(sending.map((r) => r.id))], ...(checked && exploited.length ? { include_exploited: [...new Set(exploited.map((r) => r.cve))] } : {}) },
     {
       onSuccess: (res) => {
-        toast.success(t('review.done', { count: res.confirmed }))
-        if (res.skipped.length) toast.warning(t('review.skipped', { count: res.skipped.length }))
-        onDone()
+        const said = [t('review.done', { count: res.confirmed }), res.skipped.length ? t('review.skipped', { count: res.skipped.length }) : ''].filter(Boolean).join(' ')
+        const devices = new Set(sending.map((r) => r.device.id))
+        const one = devices.size === 1 ? sending[0]!.device : null
+        const shown = say.result(res.outcome, { said, device: one ? { id: one.id, name: one.name } : null, own: { answered: res.confirmed } })
+        show(res.skipped.length ? { ...shown, tone: 'warn' } : shown)
       },
     },
   )
   return (
-    <Dialog open onOpenChange={(o) => { if (!o) onClose() }}>
+    <Dialog open onOpenChange={(o) => { if (!o) { if (result) finish(); else onClose() } }}>
       <DialogContent title={t('review.dialogTitle', { count: rows.length })} description={t('review.dialogBody', { count: rows.length })}>
         <AcceptList rows={rows} />
         {exploited.length && acknowledged ? <p className="text-sm text-muted">{t('review.dialogExploited', { count: exploited.length })}</p> : null}
@@ -109,10 +115,14 @@ export function ConfirmDialog({ rows, acknowledged, onClose, onDone }: { rows: P
             {t('review.acknowledge', { count: exploited.length })}
           </label>
         ) : null}
-        <DialogFooter error={confirm}>
-          <Button onClick={onClose}>{t('common:cancel')}</Button>
-          {/* empty-guard: the dialog opens only for at least one answer; an exploited one alone waits for the tick */}
-          <Button variant="primary" disabled={!sending.length || !roles.operator} title={roles.needOperator} busy={confirm.isPending} busyLabel={t('common:busy.saving')} onClick={send}>{t('review.submit', { count: sending.length || rows.length })}</Button>
+        <DialogFooter error={confirm} result={result}>
+          {result ? <Button variant="primary" autoFocus onClick={finish}>{t('common:done')}</Button> : (
+            <>
+              <Button onClick={onClose}>{t('common:cancel')}</Button>
+              {/* empty-guard: the dialog opens only for at least one answer; an exploited one alone waits for the tick */}
+              <Button variant="primary" disabled={!sending.length || !roles.operator} title={roles.needOperator} busy={confirm.isPending} busyLabel={t('common:busy.saving')} onClick={send}>{t('review.submit', { count: sending.length || rows.length })}</Button>
+            </>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>

@@ -32,7 +32,11 @@ describe('AI checked', () => {
     const s = await suggestions()
     await waitFor(() => expect(rowOf(s, 'CVE-2026-240102')).toBeDefined(), T)
     await userEvent.click(within(rowOf(s, 'CVE-2026-240102')!).getByRole('button', { name: "Accept: CVE-2026-240102 doesn't affect RT-BACKUP" }))
-    await userEvent.click(within(await screen.findByRole('dialog', {}, T)).getByRole('button', { name: 'Accept 1' }))
+    const dlg = await screen.findByRole('dialog', {}, T)
+    await userEvent.click(within(dlg).getByRole('button', { name: 'Accept 1' }))
+    // the dialog stays on what the confirmation did, with Done
+    expect(await within(dlg).findByTestId('dialog-result', {}, T)).toHaveTextContent(/^Accepted 1 suggestion\. It's under Closed\./)
+    await userEvent.click(within(dlg).getByRole('button', { name: 'Done' }))
     await waitFor(() => expect(rowOf(s, 'CVE-2026-240102')).toBeUndefined(), T)
     renderApp('/findings?tab=handled&device=a-rt02')
     await userEvent.click(await screen.findByRole('button', { name: 'Marked not affected: 1' }, T))

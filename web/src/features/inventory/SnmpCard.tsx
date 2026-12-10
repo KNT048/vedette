@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
+import { useOutcomeWords } from '@/components/common/ActionResult'
 import { Pencil, Trash2 } from 'lucide-react'
 import { Notice } from '@/components/common/PageHeader'
 import { ErrorState } from '@/components/common/States'
@@ -238,13 +239,14 @@ function Blocked({ d, s, onEdit }: { d: DeviceDetail; s: DeviceSnmp; onEdit: () 
   const { t } = useTranslation('inventory')
   const sources = useDeviceSources(d.asset.id)
   const approve = useDeviceAction(d.asset.id).approve
+  const say = useOutcomeWords()
   const name = nameOf(d.asset, kindLabel(d.asset.kind))
   const b = s.blocked!
   const reason = b.reason
   const fix = reason === 'moved' || reason === 'secret_lost' ? <Button size="sm" onClick={onEdit}>{t(`deviceSnmp.blocked.fix.${reason}`)}</Button>
     : reason === 'snmp_off' || reason === 'declared_by_hand' || reason === 'out_of_scope' ? (
       <Button size="sm" busy={sources.isPending} busyLabel={t('common:busy.turningOn')}
-        onClick={() => sources.mutate({ snmp: 'on' }, { onSuccess: () => toast.success(t('sources.saved.snmp.on', { name })), onError: (e) => toast.error(errorText(e)) })}>{t('deviceSnmp.blocked.fix.turnOn')}</Button>
+        onClick={() => sources.mutate({ snmp: 'on' }, { onSuccess: (r) => say.toast(r.outcome, { said: t('sources.saved.snmp.on', { name }), device: { id: d.asset.id, name }, here: true, quiet: true }), onError: (e) => toast.error(errorText(e)) })}>{t('deviceSnmp.blocked.fix.turnOn')}</Button>
     )
     : reason === 'not_approved' ? (
       <Button size="sm" busy={approve.isPending} busyLabel={t('inventory:pending.adding')}

@@ -77,7 +77,7 @@ describe('one firewall rule for the finding page', () => {
     const step = await screen.findByTestId('firewall-step')
     expect(await within(step).findByText(/^fgt-branch \(192\.0\.2\.3\) · likely Firewall$/)).toBeInTheDocument()
     await userEvent.click(within(step).getByRole('button', { name: 'Confirm: Firewall' }))
-    expect(await screen.findByText('fgt-branch is now a Firewall in Vedette.')).toBeInTheDocument()
+    expect(await screen.findByText(/^fgt-branch is now a Firewall in Vedette\. /)).toBeInTheDocument()
     expect(assetsStore.get().find((a) => a.id === 'a-w3')!.kind).toBe('firewall')
   })
 

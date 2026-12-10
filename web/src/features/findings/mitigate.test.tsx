@@ -44,8 +44,9 @@ describe('Mitigated on a Maybe affected CVE (S-MIT-1)', () => {
     expect(within(dlg).getByLabelText('What blocks the attack (required)')).toHaveFocus()
     await userEvent.type(within(dlg).getByLabelText('What blocks the attack (required)'), 'SSH turned off, managed from the console only')
     await userEvent.click(within(dlg).getByRole('button', { name: 'Mark mitigated' }))
-    // what came of it, from the box's answer
-    expect(await screen.findByText(`Marked mitigated: ${n} findings on BN340, still affected. Review on ${fmtDate(in90())}.`, {}, T)).toBeInTheDocument()
+    // what came of it, from the box's answer, then what the match did: in the dialog, or in a toast once the line left the list under it
+    const said = `Marked mitigated: ${n} findings on BN340, still affected. Review on ${fmtDate(in90())}.`.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    await waitFor(() => expect(screen.getByText(new RegExp(`^${said}`))).toBeInTheDocument(), T)
     const f = records.get().find((r) => r.asset_id === 'a-bn340' && r.cve === 'CVE-2026-123158')!
     expect(f).toMatchObject({ state: 'handled', resolution: 'mitigated', verified: 'person', note: 'SSH turned off, managed from the console only', review_at: in90(), mitigation_seen: null })
     expect(questions.get().some((q) => q.id === 'fq-bn340-platform')).toBe(false)

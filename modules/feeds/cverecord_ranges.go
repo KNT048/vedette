@@ -515,7 +515,7 @@ func ownCNAIn(names map[string][]string, assigner, vendor, org string) bool {
 // (ownCNA, with org the CNA's organization from a recent CNA list), and a CNA row's defaultStatus "unaffected" from any other CNA is
 // read as unknown: what a third party did not list, it did not test. That holds for every row the generic comparison reads and for a
 // model-limited row (a third party lists the hardware it tested); the rows kept in a vendor's notation keep the record's word, as
-// recordRanges stored them before. Every reader of stored ranges goes through it (readRanges, rangesComplete, RecordStamps), so a
+// recordRanges stored them before. Every reader of stored ranges goes through it (readRanges, rangesComplete, RecordStamps, readChunkRanges), so a
 // CNA list that arrives or changes later changes what is read without reading the records again.
 func trustRow(r *Range, assigner, org string) {
 	r.VendorCNA = r.Origin != OriginADP && ownCNA(assigner, r.Vendor, org)

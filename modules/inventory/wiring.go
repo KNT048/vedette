@@ -290,10 +290,14 @@ func matchSoftware(ctx context.Context, q querier, id string, loc *time.Location
 		return nil, nil, fmt.Errorf("inventory: read software: %w", err)
 	}
 	var svcs []basisService // the device's open ports, read once when a line was read by a network scan
+	var open []openPort     // and every open TCP port a scan listed, with a product or without (linePortsOf)
 	if slices.ContainsFunc(lines, func(l *line) bool {
 		return slices.ContainsFunc(l.readings, func(r Reading) bool { return r.Source == "nmap" || r.Source == "scan" })
 	}) {
 		if svcs, err = deviceServices(ctx, q, id); err != nil {
+			return nil, nil, err
+		}
+		if open, err = deviceOpenPorts(ctx, q, id); err != nil {
 			return nil, nil, err
 		}
 	}
@@ -308,7 +312,7 @@ func matchSoftware(ctx context.Context, q querier, id string, loc *time.Location
 		if said != nil && said.At != "" {
 			said.Day = correctionDay(said.At, loc)
 		}
-		linePorts, lineReadAt := linePortsOf(l.readings, svcs)
+		linePorts, lineReadAt := linePortsOf(l.readings, svcs, open)
 		row := func(r Reading) MatchSoftware {
 			return MatchSoftware{ID: l.id, Display: r.Display, Vendor: l.vendor, Product: l.product, Version: r.Version, CPE: r.CPE, KevKeys: slices.Clone(keys),
 				Source: sourceClass(r.Source), Packaged: r.Packaged, PkgVersion: r.PkgVersion, PkgSource: r.PkgSource, Key: l.id, SeenAt: r.SeenAt,

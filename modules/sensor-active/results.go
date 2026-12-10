@@ -299,7 +299,7 @@ func cpeParts(c string) (part, vendor, product, version string, ok bool) {
 
 // softwareOf lists what the scan says runs on the host: one entry per service that -sV read a version of (from its CPE, else from
 // its product name), and the OS: the Windows of the device's NTLM answer, else per OS CPE of the best match when it is sure
-// (minOSAccuracy), else per OS CPE a service names with a version. An application or device CPE (a:, h:) is software even without a
+// (minOSAccuracy), else per OS CPE a service names (with the CPE's own version, never the service's). An application or device CPE (a:, h:) is software even without a
 // version: a product match on an edge appliance is what the KEV list is about. A service with only an OS CPE
 // and no version, or no CPE and no version, is a banner ("Microsoft Windows RPC"): it stays in the open services only.
 func softwareOf(h host) []observe.Software {
@@ -353,14 +353,16 @@ func softwareOf(h host) []observe.Software {
 		return out
 	}
 	m, ok := h.sure()
-	if !ok { // no sure OS fingerprint: the OS a service names is the OS row, only with the version -sV read from that service
+	if !ok { // no sure OS fingerprint: the OS a service names is the OS row, when -sV read the service's version or the CPE has one
+		// The OS release is the CPE's own version (cpe:/o:fortinet:fortios:7.2.5), never the service's: "Cisco SSH 1.25" names IOS, and
+		// 1.25 is the SSH server's version. A CPE without one keeps the OS by name, with no version: the match asks for it.
 		// One reading per TCP port that names it (observe.PortInstance, as the weekly follow-up writes it): the line then knows every
 		// service it was read on, so a mitigation is checked on the services it is about (findings M-3c), and a port that closes stops
 		// being read.
 		for _, p := range h.ports {
 			for _, c := range p.cpes {
-				if part, vendor, product, _, ok := cpeParts(c); ok && part == "o" && p.version != "" && !stated[productid.Key(vendor, product)] {
-					s := observe.Software{Display: strings.TrimSpace(vendor + " " + product + " " + p.version), Vendor: vendor, Product: product, Version: p.version, CPE: cpeBase(c), Confidence: serviceConf(p.conf) * 0.8}
+				if part, vendor, product, version, ok := cpeParts(c); ok && part == "o" && (p.version != "" || version != "") && !stated[productid.Key(vendor, product)] {
+					s := observe.Software{Display: strings.TrimSpace(vendor + " " + product + " " + version), Vendor: vendor, Product: product, Version: version, CPE: cpeBase(c), Confidence: serviceConf(p.conf) * 0.8}
 					if p.proto == "tcp" {
 						s.Instance = observe.PortInstance(p.number)
 					}

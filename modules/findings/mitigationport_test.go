@@ -47,9 +47,10 @@ func (e *env) rematch(a Asset) Finding {
 	return e.only(e.t.(*testing.T))
 }
 
-// A mitigation is checked on the ports the line answered on when the person marked it: only when every one of them answers again after
-// the mark is the measure not seen, and the words name them. A port gone quiet is the measure's own effect (SSH turned off while the
-// web admin still answers on the same line). A mark that knows no port keeps the older rule: any network reading after it counts.
+// A mitigation is checked on the ports the line answered on when the person marked it: when none of them went quiet (left the line's open
+// ports) and one answers again after the mark, the measure is not seen, and the words name them. A port gone quiet is the measure's own
+// effect (SSH turned off while the web admin still answers on the same line); a port still open that no scan read since is not looked
+// at yet. A mark that knows no port keeps the older rule: any network reading after it counts.
 func TestMitigation_ThePortsOfTheMarkAreChecked(t *testing.T) {
 	t.Parallel()
 	const measure = "SSH turned off, console only"
@@ -158,6 +159,32 @@ func TestMitigation_ThePortsOfTheMarkAreChecked(t *testing.T) {
 		seen := mark.Add(30 * time.Minute)
 		if f := e.rematch(lineAt("nmap", seen, seenOn(443, seen))); f.MitigationSeen != "port 443 still answers with Photo Station 6.1.1" {
 			t.Fatalf("after marking it again: %+v", f)
+		}
+	})
+
+	t.Run("a port only the weekly follow-up reads is not looked at yet", func(t *testing.T) {
+		t.Parallel()
+		e := newEnv(t)
+		e.device(lineAt("nmap", before, seenOn(22, before), seenOn(8443, before)))
+		id := e.seed()
+		e.advance(time.Minute)
+		mark := e.mitigateAt(id, measure)
+		day := mark.Add(24 * time.Hour) // SSH read again by the daily scan; 8443 still open, not read since the mark
+		if f := e.rematch(lineAt("nmap", day, seenOn(22, day), seenOn(8443, before))); !f.MitigationSeenAt.Equal(day) ||
+			f.MitigationSeen != "ports 22 and 8443 still answer with Photo Station 6.1.1" {
+			t.Fatalf("SSH answering a day after the mark: %+v", f)
+		}
+	})
+
+	t.Run("no port read since the mark", func(t *testing.T) {
+		t.Parallel()
+		e := newEnv(t)
+		e.device(lineAt("nmap", before, seenOn(22, before), seenOn(443, before)))
+		id := e.seed()
+		e.advance(time.Minute)
+		e.mitigateAt(id, measure)
+		if f := e.rematch(lineAt("nmap", before, seenOn(22, before), seenOn(443, before))); !f.MitigationSeenAt.IsZero() {
+			t.Fatalf("no scan since the mark: %+v", f)
 		}
 	})
 

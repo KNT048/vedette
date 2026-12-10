@@ -45,9 +45,9 @@ func portsOfMark(f Finding) []int {
 }
 
 // checkMitigations reads, for every finding of device a that a person marked mitigated, whether the services the measure is about
-// still answer after the mark (TrReached): when the mark knows the TCP ports the line answered on then (MitigationPorts), every one of
-// them answering a network scan again (a port gone quiet is the measure's own effect: SSH turned off while the web interface still
-// answers on the same line), named in the words; when it knows none (the line was read on no port, only the device's own list read
+// still answer after the mark (TrReached): when the mark knows the TCP ports the line answered on then (MitigationPorts), none of them
+// gone quiet and one answering a network scan again (a port gone quiet is the measure's own effect: SSH turned off while the web
+// interface still answers on the same line; one no scan read since is not looked at yet), all named in the words; when it knows none (the line was read on no port, only the device's own list read
 // it, or an older build marked it), any network reading of the line, whether or not the match compares it. Both read every network
 // reading of the line, also the ones inventory folds into another row (Software.LinePorts, LineReadAt). A safe check that still finds
 // the flaw is told by the match itself (TrDetected). The finding stays mitigated; the first sighting after the mark is said once.
@@ -145,9 +145,11 @@ func linePorts(a Asset, id string) []int {
 	return slices.Compact(out)
 }
 
-// stillAnswering says whether every port of a mark made at mark answered a network scan of software line id on device a after it, with
-// the row to tell it with and the time the last of them answered (the newest reading of each port, the oldest of those). false when
-// one port has no reading after the mark: it went quiet (it is no longer open, or no scan read it since).
+// stillAnswering says whether the services of a mark made at mark still answer on software line id of device a: no port of the mark
+// went quiet (a port quiet is one no longer among the line's open ports, Software.LinePorts: a scan that finds it closed takes it), and
+// at least one of them answered a network scan after the mark; a port still open that no scan read since (the weekly follow-up reads
+// ports outside the normal scan's list) is not looked at yet, never quiet. It gives the row to tell it with and the newest of those
+// readings.
 func stillAnswering(a Asset, id string, ports []int, mark time.Time) (Software, time.Time, bool) {
 	newest := map[int]time.Time{}
 	for _, sw := range a.Software {
@@ -155,18 +157,18 @@ func stillAnswering(a Asset, id string, ports []int, mark time.Time) (Software, 
 			continue
 		}
 		for _, p := range sw.LinePorts {
-			if p.SeenAt.After(newest[p.Port]) {
+			if at, ok := newest[p.Port]; !ok || p.SeenAt.After(at) {
 				newest[p.Port] = p.SeenAt
 			}
 		}
 	}
 	var read time.Time
 	for _, p := range ports {
-		at := newest[p]
-		if !at.After(mark) {
+		at, open := newest[p]
+		if !open {
 			return Software{}, time.Time{}, false
 		}
-		if read.IsZero() || at.Before(read) {
+		if at.After(mark) && at.After(read) {
 			read = at
 		}
 	}

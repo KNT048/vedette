@@ -368,7 +368,7 @@ func (t *transition) detected(d Detection) error {
 
 // mitigationSeen marks a person's mitigation "not seen" when a network reading newer than their mark (and than the last sighting) still
 // reaches the flaw: a safe check that still finds it (on whatever port: it tries the flaw itself); when the mark knows the ports the
-// line answered on then, every one of them answering again (TrReached from checkMitigations, which reads the line's readings by port:
+// line answered on then, none of them gone quiet and one answering again (TrReached from checkMitigations, which reads them by port:
 // a banner the match compares is one reading of one port, so it decides nothing then); when it knows none, any scan's banner of the
 // line. The event is said once, at the first sighting after the mark; a later one only moves the time. The device's own list (its
 // agent, SNMP, a package release) is no sign: a mitigation leaves the software installed.

@@ -243,10 +243,9 @@ func TestPlatform_PackageReleaseDecides(t *testing.T) {
 	}
 }
 
-// Every one-click answer of the platform question (an Alpine branch), applied as the device's OS, gives the package question, and the
-// release for that branch then decides on Alpine's own data. No answer about another system settles it: the platform list says the CVE
-// affects only Alpine, which is no published statement, so the device's OS and its package release typed by a person leave the question,
-// and the question offers no such answer; it says that a "Not affected" answer settles it.
+// Every one-click answer of the platform question moves it on. An Alpine branch, said of the line (inventory INV-60, never the device's
+// OS), gives the package question, and the release for that branch then decides on Alpine's own data. "Another system" settles it: the
+// person's word that the line runs on none of the systems the list names (no finding, no question, no proof).
 func TestPlatform_EveryAnswerMovesOn(t *testing.T) {
 	t.Parallel()
 	f := distroFixes("CVE-2026-123158", alpineSSH())
@@ -254,7 +253,7 @@ func TestPlatform_EveryAnswerMovesOn(t *testing.T) {
 	if q.Command == nil || *q.Command != "cat /etc/alpine-release" {
 		t.Fatalf("platform question command %v", q.Command)
 	}
-	if !strings.Contains(q.Text, "answer Not affected") || strings.Contains(q.Text, "Another system") {
+	if !strings.Contains(q.Text, "answer Another system") || !strings.Contains(q.Text, "never the device's OS") {
 		t.Errorf("question text %q", q.Text)
 	}
 	answered := func(os, ver, pkg string) MatchResult {
@@ -264,19 +263,27 @@ func TestPlatform_EveryAnswerMovesOn(t *testing.T) {
 		return MatchAsset(a, []Vuln{sshhole()}, map[string]bool{"CVE-2026-123158": true}, t0)
 	}
 	for _, ans := range q.Answers {
-		if ans.OS == nil {
-			t.Errorf("answer %+v: only the systems the CVE affects are offered", ans)
+		if ans.Platform == nil {
+			t.Errorf("answer %+v says nothing of the line's system", ans)
 			continue
 		}
-		a := Asset{ID: "a", Name: "gw-alpine", ManualOS: *ans.OS, Software: []Software{sshRow("9.0p1", "", "nmap")}}
-		res := MatchAsset(a, []Vuln{sshhole()}, nil, t0)
+		row := sshRow("9.0p1", "", "nmap")
+		row.Platform = PlatformSaid{Is: ans.Platform.Is, Not: ans.Platform.Not}
+		res := MatchAsset(Asset{ID: "a", Name: "gw-alpine", Software: []Software{row}}, []Vuln{sshhole()}, nil, t0)
+		if ans.Label == "Another system" {
+			if len(res.Unchecked)+len(res.Asked)+len(res.New)+len(res.NotAffected) != 0 {
+				t.Errorf("another system: %+v, want settled with nothing asked, found or proved", res)
+			}
+			continue
+		}
 		if len(res.Unchecked) != 1 || res.Unchecked[0].Reason != UncheckedPackageUnknown {
-			t.Errorf("%s: %+v, want the package question", *ans.OS, res)
+			t.Errorf("%s: %+v, want the package question", ans.Label, res)
 			continue
 		}
-		fix := f.Releases[alpineBranch(*ans.OS)]
-		if res := answered(*ans.OS, "9.0p1", fix); len(res.NotAffected) != 1 {
-			t.Errorf("%s with %s: %+v, want not affected", *ans.OS, fix, res)
+		fix := f.Releases[alpineBranch(ans.Label)]
+		row.Source, row.ReportedSource, row.PkgVersion = "manual", "nmap", fix
+		if res := MatchAsset(Asset{ID: "a", Name: "gw-alpine", Software: []Software{row}}, []Vuln{sshhole()}, map[string]bool{"CVE-2026-123158": true}, t0); len(res.NotAffected) != 1 {
+			t.Errorf("%s with %s: %+v, want not affected", ans.Label, fix, res)
 		}
 	}
 	for _, tc := range []struct {

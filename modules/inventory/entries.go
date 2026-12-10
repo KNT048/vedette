@@ -32,6 +32,9 @@ type SoftwareEdit struct {
 	// Confirm: save the version although the device's own statement reads another release (409 contradicts_device names it). A person
 	// may give a wrong version; the box says so once, with the evidence, and the person decides.
 	Confirm bool
+	// Platform is the person's answer about the system the line runs on (INV-60, platformsaid.go); nil leaves it. It takes no other
+	// field: an answer to a platform question is not a version.
+	Platform *PlatformEdit
 }
 
 func (e SoftwareEdit) product() bool { return e.CatalogID != "" || e.Vendor != "" || e.Product != "" }
@@ -116,6 +119,9 @@ func (s *Service) Edit(ctx context.Context, actor, assetID, softwareID string, e
 	if err := s.requireDevice(ctx, assetID); err != nil {
 		return false, err
 	}
+	if e.Platform != nil {
+		return s.editPlatform(ctx, actor, assetID, softwareID, e)
+	}
 	if e.Version == nil && e.PkgVersion == nil && !e.product() && !e.NotInstalled {
 		return false, badRequest("bad_edit", "Say what to change: the product, the version or the package release, or that it is not installed.")
 	}
@@ -182,6 +188,38 @@ func (s *Service) Edit(ctx context.Context, actor, assetID, softwareID string, e
 		}
 		changed, err = s.editEntryTx(ctx, tx, o, actor, l, rs, e, cat, false)
 		return err
+	})
+	return changed, err
+}
+
+// editPlatform is Edit of the system the line runs on (INV-60): alone, never with a version, a product or "not installed". The device's
+// OS is not touched. The device's findings are matched again when the answer changed.
+func (s *Service) editPlatform(ctx context.Context, actor, assetID, softwareID string, e SoftwareEdit) (changed bool, err error) {
+	if e.Version != nil || e.PkgVersion != nil || e.product() || e.NotInstalled {
+		return false, badRequest("bad_edit", "The system the software runs on takes no version, package release or product: send it alone.")
+	}
+	pe, err := e.Platform.check()
+	if err != nil {
+		return false, err
+	}
+	err = s.write(ctx, func(tx *sql.Tx, o *outbox) error {
+		changed = false
+		ok, err := assetExists(ctx, tx, assetID)
+		if err != nil {
+			return err
+		}
+		if !ok {
+			return notFoundDevice()
+		}
+		l, err := lineOfDevice(ctx, tx, assetID, softwareID)
+		if err != nil {
+			return err
+		}
+		if changed, err = s.setPlatformTx(ctx, tx, actor, l, pe); err != nil || !changed {
+			return err
+		}
+		o.add(EventSoftwareChanged, AssetEvent{AssetID: assetID}) // findings matches the device again on it
+		return nil
 	})
 	return changed, err
 }

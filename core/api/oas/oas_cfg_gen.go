@@ -32,11 +32,12 @@ var regexMap = map[string]ogenregex.Regexp{
 	"^[a-z0-9_]{1,40}$":                 ogenregex.MustCompile("^[a-z0-9_]{1,40}$"),
 	"^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,63}$": ogenregex.MustCompile("^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,63}$"),
 	"^[a-z][a-z0-9_-]*(\\.[a-z0-9_-]+)+(:[A-Za-z0-9._-]{1,96})?$": ogenregex.MustCompile("^[a-z][a-z0-9_-]*(\\.[a-z0-9_-]+)+(:[A-Za-z0-9._-]{1,96})?$"),
-	"^[a-z_][a-z0-9_-]{0,31}$":                                    ogenregex.MustCompile("^[a-z_][a-z0-9_-]{0,31}$"),
-	"^\\d{4}-\\d{2}-\\d{2}$":                                      ogenregex.MustCompile("^\\d{4}-\\d{2}-\\d{2}$"),
-	"^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$":       ogenregex.MustCompile("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$"),
-	"^https:\\/\\/":  ogenregex.MustCompile("^https:\\/\\/"),
-	"^https?:\\/\\/": ogenregex.MustCompile("^https?:\\/\\/"),
+	"^[a-z][a-z0-9_]{0,19}$":                                ogenregex.MustCompile("^[a-z][a-z0-9_]{0,19}$"),
+	"^[a-z_][a-z0-9_-]{0,31}$":                              ogenregex.MustCompile("^[a-z_][a-z0-9_-]{0,31}$"),
+	"^\\d{4}-\\d{2}-\\d{2}$":                                ogenregex.MustCompile("^\\d{4}-\\d{2}-\\d{2}$"),
+	"^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$": ogenregex.MustCompile("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$"),
+	"^https:\\/\\/":                                         ogenregex.MustCompile("^https:\\/\\/"),
+	"^https?:\\/\\/":                                        ogenregex.MustCompile("^https?:\\/\\/"),
 }
 
 type (

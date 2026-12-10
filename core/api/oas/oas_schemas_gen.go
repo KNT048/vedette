@@ -172340,6 +172340,12 @@ type InventoryPatchInventoryDevicesIDSoftwareSidReq struct {
 	// The package release the device's package manager shows ("10.2_p1-r1", "1:9.6p1-3ubuntu13.14"); empty
 	// removes it.
 	PkgVersion OptString `json:"pkg_version"`
+	// A person's answer about the system this software line runs on (INV-60), from a platform question's
+	// choice (findings UncheckedAnswer.platform); send it alone. A correction of the line, never of the
+	// device's OS. {} clears it. It holds while the line's evidence holds (its sources, the ports a scan
+	// read it on, the system its agent's OS names) and lapses with a history row when that changes. 400
+	// bad_platform, bad_edit (with another field, or on a line marked not installed).
+	Platform OptInventoryPatchInventoryDevicesIDSoftwareSidReqPlatform `json:"platform"`
 	// Another product typed by hand (both vendor and product).
 	Product OptString `json:"product"`
 	Vendor  OptString `json:"vendor"`
@@ -172365,6 +172371,11 @@ func (s *InventoryPatchInventoryDevicesIDSoftwareSidReq) GetNotInstalled() OptBo
 // GetPkgVersion returns the value of PkgVersion.
 func (s *InventoryPatchInventoryDevicesIDSoftwareSidReq) GetPkgVersion() OptString {
 	return s.PkgVersion
+}
+
+// GetPlatform returns the value of Platform.
+func (s *InventoryPatchInventoryDevicesIDSoftwareSidReq) GetPlatform() OptInventoryPatchInventoryDevicesIDSoftwareSidReqPlatform {
+	return s.Platform
 }
 
 // GetProduct returns the value of Product.
@@ -172402,6 +172413,11 @@ func (s *InventoryPatchInventoryDevicesIDSoftwareSidReq) SetPkgVersion(val OptSt
 	s.PkgVersion = val
 }
 
+// SetPlatform sets the value of Platform.
+func (s *InventoryPatchInventoryDevicesIDSoftwareSidReq) SetPlatform(val OptInventoryPatchInventoryDevicesIDSoftwareSidReqPlatform) {
+	s.Platform = val
+}
+
 // SetProduct sets the value of Product.
 func (s *InventoryPatchInventoryDevicesIDSoftwareSidReq) SetProduct(val OptString) {
 	s.Product = val
@@ -172415,6 +172431,38 @@ func (s *InventoryPatchInventoryDevicesIDSoftwareSidReq) SetVendor(val OptString
 // SetVersion sets the value of Version.
 func (s *InventoryPatchInventoryDevicesIDSoftwareSidReq) SetVersion(val OptString) {
 	s.Version = val
+}
+
+// A person's answer about the system this software line runs on (INV-60), from a platform question's
+// choice (findings UncheckedAnswer.platform); send it alone. A correction of the line, never of the
+// device's OS. {} clears it. It holds while the line's evidence holds (its sources, the ports a scan
+// read it on, the system its agent's OS names) and lapses with a history row when that changes. 400
+// bad_platform, bad_edit (with another field, or on a line marked not installed).
+type InventoryPatchInventoryDevicesIDSoftwareSidReqPlatform struct {
+	// The system the line runs on, as the person chose it ("Alpine Linux 3.23").
+	Is OptString `json:"is"`
+	// The systems it does not run on ("Another system"): added to the ones said before.
+	Not []string `json:"not"`
+}
+
+// GetIs returns the value of Is.
+func (s *InventoryPatchInventoryDevicesIDSoftwareSidReqPlatform) GetIs() OptString {
+	return s.Is
+}
+
+// GetNot returns the value of Not.
+func (s *InventoryPatchInventoryDevicesIDSoftwareSidReqPlatform) GetNot() []string {
+	return s.Not
+}
+
+// SetIs sets the value of Is.
+func (s *InventoryPatchInventoryDevicesIDSoftwareSidReqPlatform) SetIs(val OptString) {
+	s.Is = val
+}
+
+// SetNot sets the value of Not.
+func (s *InventoryPatchInventoryDevicesIDSoftwareSidReqPlatform) SetNot(val []string) {
+	s.Not = val
 }
 
 type InventoryPatchInventorySensorsIDOK struct {
@@ -228650,6 +228698,52 @@ func (o OptInventoryPatchInventoryDevicesIDReqRegularScan) Get() (v InventoryPat
 
 // Or returns value if set, or given parameter if does not.
 func (o OptInventoryPatchInventoryDevicesIDReqRegularScan) Or(d InventoryPatchInventoryDevicesIDReqRegularScan) InventoryPatchInventoryDevicesIDReqRegularScan {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptInventoryPatchInventoryDevicesIDSoftwareSidReqPlatform returns new OptInventoryPatchInventoryDevicesIDSoftwareSidReqPlatform with value set to v.
+func NewOptInventoryPatchInventoryDevicesIDSoftwareSidReqPlatform(v InventoryPatchInventoryDevicesIDSoftwareSidReqPlatform) OptInventoryPatchInventoryDevicesIDSoftwareSidReqPlatform {
+	return OptInventoryPatchInventoryDevicesIDSoftwareSidReqPlatform{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptInventoryPatchInventoryDevicesIDSoftwareSidReqPlatform is optional InventoryPatchInventoryDevicesIDSoftwareSidReqPlatform.
+type OptInventoryPatchInventoryDevicesIDSoftwareSidReqPlatform struct {
+	Value InventoryPatchInventoryDevicesIDSoftwareSidReqPlatform
+	Set   bool
+}
+
+// IsSet returns true if OptInventoryPatchInventoryDevicesIDSoftwareSidReqPlatform was set.
+func (o OptInventoryPatchInventoryDevicesIDSoftwareSidReqPlatform) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptInventoryPatchInventoryDevicesIDSoftwareSidReqPlatform) Reset() {
+	var v InventoryPatchInventoryDevicesIDSoftwareSidReqPlatform
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptInventoryPatchInventoryDevicesIDSoftwareSidReqPlatform) SetTo(v InventoryPatchInventoryDevicesIDSoftwareSidReqPlatform) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptInventoryPatchInventoryDevicesIDSoftwareSidReqPlatform) Get() (v InventoryPatchInventoryDevicesIDSoftwareSidReqPlatform, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptInventoryPatchInventoryDevicesIDSoftwareSidReqPlatform) Or(d InventoryPatchInventoryDevicesIDSoftwareSidReqPlatform) InventoryPatchInventoryDevicesIDSoftwareSidReqPlatform {
 	if v, ok := o.Get(); ok {
 		return v
 	}

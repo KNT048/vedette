@@ -5,7 +5,6 @@ import (
 	"crypto/sha256"
 	"database/sql"
 	"encoding/hex"
-	"errors"
 	"fmt"
 	"time"
 
@@ -157,7 +156,7 @@ func (s *Service) ConfirmIdentity(ctx context.Context, findingID, user string) e
 	if err != nil {
 		return err
 	}
-	s.matchAgain(ctx, f.AssetID)
+	s.rematch(ctx, []string{f.AssetID}, "a person's word on its identity")
 	return nil
 }
 
@@ -189,14 +188,6 @@ func (s *Service) UnconfirmIdentity(ctx context.Context, findingID, user string)
 	if err != nil || !removed {
 		return err
 	}
-	s.matchAgain(ctx, f.AssetID)
+	s.rematch(ctx, []string{f.AssetID}, "a person's word on its identity")
 	return nil
-}
-
-// matchAgain matches device again after a person's word on its identity (a failure is logged: the next pass matches it).
-func (s *Service) matchAgain(ctx context.Context, device string) {
-	s.stamps.drop(device)
-	if _, err := s.OnMatchChanged(ctx, device); err != nil && !errors.Is(err, ErrUnknownAsset) {
-		s.cfg.Log.WarnContext(ctx, "findings: matching a device after a person's word on its identity failed", "device", device, "error", err)
-	}
 }

@@ -135,12 +135,16 @@ func TestRisesToldInvariant(t *testing.T) {
 
 // One match per device for a page of events: sixty events of one device (an agent's list, its OS, a version) are one match, a device
 // named with and without the old-news mark is matched under each, in the order the devices first appear, and an event that changes
-// nothing the matcher reads asks for none.
+// nothing the matcher reads asks for none. Each match carries the time of its first event and its last event (none for a baseline,
+// which is never skipped as matched already).
 func TestMatchGroupsMatchADeviceOncePerPage(t *testing.T) {
 	t.Parallel()
 	var ds []events.Delivery
+	t0 := time.Date(2026, 12, 10, 9, 0, 0, 0, time.UTC)
 	add := func(name, asset string, match, baseline bool) {
-		ds = append(ds, events.Delivery{Event: events.Event{Name: name, Data: map[string]any{"asset_id": asset, "match": match}}, Baseline: baseline})
+		n := int64(len(ds) + 1)
+		ds = append(ds, events.Delivery{Event: events.Event{Name: name, Data: map[string]any{"asset_id": asset, "match": match}}, Baseline: baseline,
+			Seq: n, At: t0.Add(time.Duration(n) * time.Second)})
 	}
 	add(inventory.EventAssetUpdated, "a-0", false, false) // a last-seen update: no match
 	for range 30 {
@@ -150,7 +154,8 @@ func TestMatchGroupsMatchADeviceOncePerPage(t *testing.T) {
 	add(inventory.EventAssetUpdated, "a-2", true, false)
 	add(inventory.EventMatchChanged, "a-1", false, true)
 	got := matchGroups(ds)
-	want := []matchGroup{{asset: "a-1", first: 1}, {asset: "a-2", first: 61}, {asset: "a-1", baseline: true, first: 62}}
+	want := []matchGroup{{asset: "a-1", first: 1, at: t0.Add(2 * time.Second), last: 61}, {asset: "a-2", first: 61, at: t0.Add(62 * time.Second), last: 62},
+		{asset: "a-1", baseline: true, first: 62, at: t0.Add(63 * time.Second)}}
 	if !slices.Equal(got, want) {
 		t.Fatalf("groups %+v, want %+v", got, want)
 	}

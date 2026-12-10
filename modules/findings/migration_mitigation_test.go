@@ -115,6 +115,12 @@ func TestMitigation_RowsAnOlderBuildWroteHeal(t *testing.T) {
 		!f.MitigationSeenAt.IsZero() || f.MitigationSeen != "" {
 		t.Fatalf("a mitigation marked again by an older build reads %+v, %v", f, err)
 	}
+	if _, _, err := e.svc.expireAcceptances(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if n := e.count(`SELECT count(*) FROM fnd_finding WHERE review_at = '2027-03-01' AND review_told = 0 AND mitigation_seen_at IS NULL AND mitigation_seen IS NULL`); n != 1 {
+		t.Errorf("Reconcile left a review day or a sighting before the mark (%d healed rows)", n)
+	}
 	// the older build reopened it and left the marks
 	exec(`UPDATE fnd_finding SET state = 'open', resolution = NULL, via = NULL, resolved_by = NULL, resolved_at = NULL, note = NULL,
 		review_at = '2027-01-01', review_told = 1, mitigation_seen = 'a network scan still saw it' WHERE id = ?`, id)

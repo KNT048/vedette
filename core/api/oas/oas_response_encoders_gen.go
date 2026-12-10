@@ -2463,6 +2463,19 @@ func encodeFindingsGetFindingsIDViewResponse(response *FindingsGetFindingsIDView
 	return nil
 }
 
+func encodeFindingsGetFindingsOutcomeResponse(response *Outcome, w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(200)
+
+	e := new(jx.Encoder)
+	response.Encode(e)
+	if _, err := e.WriteTo(w); err != nil {
+		return errors.Wrap(err, "write")
+	}
+
+	return nil
+}
+
 func encodeFindingsGetFindingsOverviewResponse(response *FindingsGetFindingsOverviewOK, w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(200)
@@ -2954,8 +2967,15 @@ func encodeInventoryDeleteInventoryDevicesIDResponse(response *InventoryDeleteIn
 	return nil
 }
 
-func encodeInventoryDeleteInventoryDevicesIDSoftwareSidResponse(response *InventoryDeleteInventoryDevicesIDSoftwareSidNoContent, w http.ResponseWriter) error {
-	w.WriteHeader(204)
+func encodeInventoryDeleteInventoryDevicesIDSoftwareSidResponse(response *InventoryDeleteInventoryDevicesIDSoftwareSidOK, w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(200)
+
+	e := new(jx.Encoder)
+	response.Encode(e)
+	if _, err := e.WriteTo(w); err != nil {
+		return errors.Wrap(err, "write")
+	}
 
 	return nil
 }

@@ -101,6 +101,7 @@
   "GET /findings/devices": "findings",
   "GET /findings/fixes": "findings",
   "GET /findings/handled": "findings",
+  "GET /findings/outcome": "findings",
   "GET /findings/overview": "findings",
   "GET /findings/possible": "findings",
   "GET /findings/possible/audit": "findings",

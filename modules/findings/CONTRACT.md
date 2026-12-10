@@ -13,6 +13,7 @@ the product reads findings from.
 |---|---|
 | `GET /findings/devices`, `/findings/fixes`, `/findings/answered`, `/findings/handled`, `/findings/overview`, `/findings/{id}/view` | viewer |
 | `GET /findings?asset=` (one device), `GET /findings/{id}` (the finding page's evidence and "What to do", filled by mitigation) | viewer |
+| `GET /findings/outcome?device=&since=&after=` (what came of a person's write, read later: see "The outcome of a person's write") | viewer |
 | `POST /findings/{id}/identity/reject` (Not this product, P-9) | operator |
 | `POST /findings/{id}/identity/confirm`, `POST /findings/{id}/identity/unconfirm` (Confirm product and its Undo, P-9m) | operator |
 | `GET /findings/review` (Review AI answers, P-12) | viewer |
@@ -42,6 +43,63 @@ transaction with one summary audit row (`findings.mitigated_in_bulk`) next to ea
 
 `POST /findings/{id}/applied` and `POST /findings/{id}/ai` are served by mitigation under the same prefix. Shapes:
 `web/src/features/findings/contract.ts`.
+
+### The outcome of a person's write
+
+A person's write that changes what the match reads of a device answers what came of it (`outcome`, `core/outcome`; zod
+`web/src/lib/outcome.ts`), so the page says "closed 2 · now asks 1 because …", "nothing changed because …", or that the result is
+still coming and where, never a fixed "saved, checks again". `Settle(ctx, devices, actor, write)` (`outcome.go`) takes the devices'
+findings and questions (`snapshot`), runs the write, matches in the request the devices the write named (inventory's events, through
+`inventory.Config.MatchOutcome` wired in `cmd/vedette`; findings' own changes through `rematch`), each under the device's lock and in a
+goroutine cut loose from the request, at most `PersonMatchSlots` (2) people's matches at once on the box, waits at most `MatchWait`
+(10 s), and answers the difference. Once the write is saved Settle never fails: a result it cannot read is `failed` with "The change is
+saved; its result could not be read"; a match that panics is that device's failure, logged, never the end of the process. Every match
+ends with the service (`ServiceConfig.Life`, the server's context): a stop waits neither for a slot nor for a match a write left
+running. A device the reader still has an event under the old-news mark for (`BaselineFor`: a first catalogue load's baseline) is
+not matched in the request, so its backlog stays old news and alerts nobody: the outcome is pending past the event log's head, with
+`other_changes` (the backlog will be in what is read later), and the reader matches it under the mark. When `BaselineFor` cannot be
+read, every device is treated so (pending): a backlog is never risked as news.
+- `state` `settled` (every match ended: the counts are the result), `pending` (a match still runs or waits for a slot past the wait:
+  it goes on, the counts are what changed so far, `follow.after` is the event log's place after the write, 0 for findings' own change
+  which has no event, `follow.other_changes` what the answer already knew of other changes, for the later read), `failed` (a match failed, also while another still runs: `follow` stays; `failed_why` in words; the write stands
+  and the hourly pass matches the device), `findings_off` (the module is off: `cmd/vedette`'s `matchOutcome` saves the write and
+  matches nothing), `unknown` (read later only: nothing shows the device was matched since the write).
+- `opened`, `closed` (patched, not relevant, false positive), `handled` (accepted risk or mitigated: still affected, never told as
+  closed), `reopened`: counts of (device, CVE) pairs, not rows, and the first five CVE ids, each once, in CVE order. A (device, CVE)
+  closed only when no open finding of the CVE is left on that device: a finding folded into another row of its CVE there (a line's or
+  a source's parts joined) is no change, folded into a row a person accepted or mitigated it is handled, never closed; opened only
+  when none of it was open there before. A row that kept its id is judged on the device it is on after (a split moved it). A device
+  merged into another (gone after the write) is judged on the CVE across the devices left: closed only when none has it open,
+  handled when one has it accepted or mitigated, counted once. A CVE that closes on one named device and stays open on another
+  closed there (`TestDiffSnapshots_AFoldedFindingIsNoChangeOfItsCVE`, `TestWiringAMergeClosesNoCVEThatStaysOpen`); `questions`: open now, added, removed, asked again and the main
+  thing asked in words (`questionWords`); `unchanged_why` when nothing changed (matched and unchanged, nothing the match reads
+  changed, or the device is ignored); `other_changes` when someone else changed the devices' software since the write started
+  (inventory's software history, `OthersChanged`: the rows the request's own transactions wrote are its own, any other row is
+  someone else's; a sensor's change of the OS or model during the request is not counted), or when a match of a device ran or waited
+  as the write started (its lock held, a match findings' own change queued, `rematch`, or the reader has events of it still to handle:
+  `PendingFor`, `Bus.Waiting`). Known gap: findings' own change that dropped a device's stamp outside `rematch` and has not asked
+  for its match yet is not seen.
+- A device the write matched that the person did not name (Not this product applies to every device of the name) is counted from the
+  history since the write started (`countSince`, `questionsSince`).
+
+Routes that answer it: the inventory writes of match input (PATCH device, software POST/PATCH/DELETE, sources, box check, use the
+detected value, ignore, merge, split, add device), and here Not this product, Confirm product and its Undo, reject a reading or
+proposal, confirm a proposal, confirm AI answers, and every question answer (answer, take back, ignore, accept risk: no match, the
+difference of the answer itself). The census `TestOutcome_EveryMatchWriteSaysWhatCameOfIt` (`core/outcome`) holds it: a route of
+inventory or findings whose handler reaches a match declares `outcome` in its contract response, or is listed with its reason (CSV
+import: bulk, matched by the reader).
+
+`GET /findings/outcome` (viewer: whoever reads the device) reads it later: pending while a match a person's write asked for runs; then
+settled (failed when it failed) when a match of the device started since then or read the log past `after`; for a write with events
+(`after` > 0) settled once the `findings.match` reader is past `after`, pending before; else (findings' own change whose match a restart
+lost) unknown, never settled. Its counts come from `fnd_finding_event` since `since`, per (device, CVE) with the same rules (a new
+row of a CVE open on its device then is not opened; a row closed while its CVE stays open there is no change), and the questions as
+they are (`removed` is null: a question that went leaves no row); `other_changes` is relative to the reader (rows of the software
+history stamped at the instant of one of theirs are theirs), or true when the query's `others` (the write's `follow.other_changes`)
+says the answer already included other changes (a baseline the reader matched, a match running then). No table keeps outcomes. `since` is written to the millisecond
+(`outcome.Millis`) so a page sends it back as it is. `Outcome` is one shared schema (`components.schemas.Outcome`, zod
+`.meta({ id: 'Outcome' })`). A match a person's write left running is lost with a restart; read after that a write with events
+follows the reader, and findings' own change is unknown.
 
 ## The model
 
@@ -155,10 +213,10 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   or reopens it. Silence on the network is what a mitigation makes (a clear safe check, a banner line gone: `scan_clear`, and
   `software_removed` of a finding whose basis is `banner_version` or `scan`): it gives no patch credit, the finding stays mitigated
   (`no_longer_detected` with why `mitigation_silence` and no way, which `lastGone` never reads as how the flaw went away), and a person's
-  reopen of a mitigation the data no longer detects opens it held (`no_proof`) for the closing gate to decide at the next match; a reading of the version (`version_moved`, `distro_fixed`) or the device's own list losing the software still
+  reopen of a mitigation the data no longer detects opens it held (`no_proof`) for the closing gate to decide at the next match. The silence stays marked (`Evidence.MitigationSilence`, set where `silenceVia` holds) until the data detects the finding again: a reopen, the end of a handling marked since (an acceptance) and every later match hold such a finding, whatever its handling now, and its line's absence never closes it (`gateGoneOf`; `TestMitigation_TheSilenceOfAMitigationNeverClosesItLater`); a reading of the version (`version_moved`, `distro_fixed`) or the device's own list losing the software still
   credits the patch. Home counts mitigations apart from closes (`Overview.mitigations`: total, not seen, review due, to check), and the
   lists say both marks under the handled line (`Handled.review_at`, `review_due`, `mitigation_seen`).
-  A row an older build wrote after a rollback (a mitigation with no review day, another handling that kept a mitigation's marks) reads
+  A row an older build wrote after a rollback (a mitigation with no review day, or a review day or sighting before its mark: marked again over the last mark; another handling that kept a mitigation's marks) reads
   as this build writes it (`healMitigation` in `scanFinding`), and `Reconcile` writes it so (`healMitigations`; a missing review day is
   90 days after the mark and at least a week ahead, as migration 0015's backfill).
   `TestTransition_EveryStateAndTrigger` (states `mitigated`, `mitigated, review due`, `mitigated, not seen`, `mitigated, network
@@ -1397,6 +1455,14 @@ Findings listens to `inventory.match.changed`, `inventory.software.changed` and 
 `match=true` (match the device: the durable reader `findings.match` of `cmd/vedette` matches each device once for the events of a page
 of the log, under the old-news mark of its events), and to stored intrusion alerts (rate urgency, a hint the `urgency` job reconciles).
 The payloads (`CreatedEvent`, `UrgencyRaisedEvent`, `FirstRunEvent`, `StatusChangedEvent`, `MitigationCheckEvent`) are JSON; their field names are the contract.
+Every match of a device runs under the device's own lock (`matchLedger`, `outcome.go`; the hourly pass takes it per device too, and
+records no mark, its input being read before the lock): a person's match, the reader's and the pass's never run side by side on one
+device, and of a person's and the reader's the second skips its match when the first read past its change. The reader (`MatchForEvents`) skips a
+device whose last match read the event log past the group's last event (never a baseline group); a person's match skips one that
+started after the write, or, for a device the write's events named, read the log past them. Each match logs one line "findings: a
+device was matched" (device, cause person/reader/findings, skipped, wait_ms, ms, lag_ms from the event or write to the end, counts):
+Info for a person's match or a lag of `slowMatch` (10 s) or more, Debug otherwise, so the lag of a person's change can be measured on a box
+(`TestMatchForEvents_SkipsADeviceMatchedPastItsEvents`, `TestSettle_APersonsMatchSkipsWhatTheReaderMatchedPastTheWrite`).
 A device's match runs cut loose from its caller's deadline: each of its writes waits for the writer and writes within one minute (`eventWriteTimeout`), while reading the device and
 the catalogue and computing the match are bounded by ten minutes only (`eventRunTimeout`; a large device on a small box takes longer
 than a minute: `TestASlowMatchIsWrittenPastTheWritersDeadline`, `TestMatchIsNotLostWhenTheWriterIsBusyPastTheBusDeadline`). A

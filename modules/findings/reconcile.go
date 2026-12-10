@@ -666,6 +666,12 @@ func (s *Service) Reconcile(ctx context.Context) (ReconcileResult, error) {
 	matched := make(map[string]bool, len(assets))
 	// writeDevice matches device a and adds what it changed; it says what the match left for the coverage.
 	writeDevice := func(a Asset) (passCount, error) {
+		// under the device's lock, as every match of it (outcome.go): the pass waits for a person's match of it or the reader's. It
+		// records no mark: its device and catalogue were read before the lock, so it never makes another match needless.
+		if err := s.matches.acquire(ctx, a.ID); err != nil {
+			return countNone, err
+		}
+		defer s.matches.release(a.ID)
 		s.stamps.drop(a.ID) // kept again only once both its writes are done
 		up, how, err := s.upsertSplit(ctx, a, in)
 		if err != nil {
@@ -824,17 +830,21 @@ func (s *Service) expireAcceptances(ctx context.Context) (expired, reviews int, 
 	return expired, reviews, err
 }
 
-// healMitigations writes Finding.healMitigation on the rows an older build wrote after a rollback: a mitigation with no review day gets
-// one (MitigationReviewDays after its mark, at least a week ahead so an upgrade does not remind of them all at once), any other handling
-// loses the review day and the marks, and a half-written sighting is dropped.
+// healMitigations writes Finding.healMitigation on the rows an older build wrote after a rollback: a mitigation with no review day, or
+// one before its mark, gets one (MitigationReviewDays after its mark, at least a week ahead so an upgrade does not remind of them all at
+// once) and is not told yet, any other handling loses the review day and the marks, and a half-written sighting or one before the mark
+// is dropped.
 func healMitigations(ctx context.Context, tx *sql.Tx, now time.Time) error {
 	week := dayOf(now).AddDate(0, 0, 7).Format(time.DateOnly)
 	for _, q := range []struct {
 		sql  string
 		args []any
 	}{
+		// none, or one before the mark (an older build marked it again over the last mark's review and its reminder)
 		{`UPDATE fnd_finding SET review_at = max(date(resolved_at, '+` + strconv.Itoa(MitigationReviewDays) + ` days'), ?), review_told = 0
-			WHERE resolution = 'mitigated' AND review_at IS NULL`, []any{week}},
+			WHERE resolution = 'mitigated' AND (review_at IS NULL OR review_at < date(resolved_at))`, []any{week}},
+		// a sighting comes after the mark (an older build's mark again kept the last mark's sighting)
+		{`UPDATE fnd_finding SET mitigation_seen_at = NULL, mitigation_seen = NULL WHERE resolution = 'mitigated' AND mitigation_seen_at < resolved_at`, nil},
 		{`UPDATE fnd_finding SET review_at = NULL, review_told = 0, mitigation_seen_at = NULL, mitigation_seen = NULL
 			WHERE resolution IS NOT 'mitigated' AND (review_at IS NOT NULL OR review_told <> 0 OR mitigation_seen_at IS NOT NULL OR mitigation_seen IS NOT NULL)`, nil},
 		{`UPDATE fnd_finding SET mitigation_seen_at = NULL, mitigation_seen = NULL WHERE (mitigation_seen_at IS NULL) <> (mitigation_seen IS NULL)`, nil},

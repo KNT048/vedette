@@ -16,6 +16,19 @@ inventory service; everything else reads devices and software lines through inve
 The other `/inventory/*` routes belong to the modules that serve them: `/inventory/agents/*` (agent-intake), `/inventory/snmp/*`
 (sensor-active), `/inventory/sensors/*` (sensor-passive). Shapes: `web/src/features/inventory/contract.ts`.
 
+A person's write that changes what findings reads of a device answers `outcome` (`core/outcome`, zod `web/src/lib/outcome.ts`): what
+came of it for the devices' findings. Inventory never imports findings: the binary gives it `Config.MatchOutcome` (findings' `Settle`,
+`cmd/vedette` `matchOutcome`), and the handler runs the write through it (`withOutcome`, `outcome.go`) with the device the person acts
+on; the write returns the devices its events ask findings to match (`matchAsked`: `inventory.software.changed`,
+`inventory.match.changed`, discovered or updated with `match`, noted by `announceTx` and `publish` once the transaction commits), and
+findings matches them in the request. The routes: `POST /inventory/devices`, `PATCH /inventory/devices/{id}`, `POST`, `PATCH` and
+`DELETE /inventory/devices/{id}/software/{sid}` (DELETE answers 200 with the outcome), `PUT .../sources`, `POST /inventory/box/check`,
+`POST .../differs/{field}/use`, `.../ignore`, `.../merge`, `.../split`. CSV import is left out (bulk; the reader matches its devices).
+The census `TestOutcome_EveryMatchWriteSaysWhatCameOfIt` holds it. `OthersChangedSoftware` says whether the software history of
+devices has a change since a time that is not the person's request (`write` records the id range each of the request's transactions
+wrote, read inside the transaction; read later, by the instant of the person's rows), for findings' `other_changes`; other changes of
+match input (a sensor's OS) are not counted. Without `MatchOutcome` the writes answer no outcome.
+
 ## Invariants
 
 IDs are stable (code comments cite them); a retired ID is not reused. Where one function holds a rule, the line names it and the
@@ -317,8 +330,9 @@ and to the feeds events (re-match: `feeds.vuln.new_kev`, `feeds.vuln.updated`, `
 ## Dependencies
 
 - **Depends on**: `core`, `feeds` (the `KEV` port for matching and the catalogue; with feeds off the catalogue uses
-  `content/catalog/kev-products.json` and matches nothing). Optional: agent-intake (`WazuhAgentAddresses`), honeypot (`DecoyIPs`), findings (`DeviceStatuses`).
-- **Used by** (adapters in `cmd/vedette`): findings (`MatchInput`, `SoftwareLines`, `DeviceRefs`, `AssetIDs`, `ToReviewIDs`), sensor-active
+  `content/catalog/kev-products.json` and matches nothing). Optional: agent-intake (`WazuhAgentAddresses`), honeypot (`DecoyIPs`), findings (`DeviceStatuses`;
+  `Settle` as `Config.MatchOutcome`: a person's write matched in the request, with what came of it).
+- **Used by** (adapters in `cmd/vedette`): findings (`MatchInput`, `SoftwareLines`, `DeviceRefs`, `AssetIDs`, `ToReviewIDs`, `OthersChangedSoftware`), sensor-active
   (`ScanPolicy`, `AddressMap`, `KnownMACs`), scan (`VulnScanPolicy`, `Checks`), feeds (`AddManualDevice`,
   `DevicesRunning`), agent-intake (`ApproveEnrolled`, `AgentDevice`, `RemovedAgent`), the selfcheck (`ReadIgnoredIDs`, `ReadDeviceIDs` on its read-only handle), response, ai and logs (`DevicesOfKind`), reports, ai,
   honeypot and the exposure gateway (`AllDevices`), notify and audit names (`DeviceRefs`), core setup (`SetupScope`), the reach

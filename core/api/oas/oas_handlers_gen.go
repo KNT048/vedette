@@ -26575,6 +26575,164 @@ func (s *Server) handleFindingsGetFindingsIDViewRequest(args [1]string, argsEsca
 	}
 }
 
+// handleFindingsGetFindingsOutcomeRequest handles findings_get_findings_outcome operation.
+//
+// What came of a person's write for one device, read later (an answer whose outcome was pending): the
+// findings Vedette opened, closed and opened again on the device since `since` (from their history,
+// whoever made them), the questions open now and those asked since then (removed is null: not known
+// later), and whether a match of the device still runs (pending) or the findings.match reader is not
+// past `after` yet. other_changes: someone other than the reader changed the device's software since
+// then. 400 bad_request: since not a time. 404 not_found: no such device.
+//
+// GET /findings/outcome
+func (s *Server) handleFindingsGetFindingsOutcomeRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: FindingsGetFindingsOutcomeOperation,
+			ID:   "findings_get_findings_outcome",
+		}
+	)
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			sctx, ok, err := s.securitySession(ctx, FindingsGetFindingsOutcomeOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "Session",
+					Err:              err,
+				}
+				if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w); encodeErr != nil {
+					defer recordError("Security:Session", err)
+				}
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			err = &ogenerrors.SecurityError{
+				OperationContext: opErrContext,
+				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
+			}
+			if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w); encodeErr != nil {
+				defer recordError("Security", err)
+			}
+			return
+		}
+	}
+	params, err := decodeFindingsGetFindingsOutcomeParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response *Outcome
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    FindingsGetFindingsOutcomeOperation,
+			OperationSummary: "What came of a person's write for one device, read later (an answer whose outcome was pending): the findings Vedette opened, closed and opened again on the device since `since` (from their history, whoever made them), the questions open now and those asked since then (removed is null: not known later), and whether a match of the device still runs (pending) or the findings.match reader is not past `after` yet. other_changes: someone other than the reader changed the device's software since then. 400 bad_request: since not a time. 404 not_found: no such device",
+			OperationID:      "findings_get_findings_outcome",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "device",
+					In:   "query",
+				}: params.Device,
+				{
+					Name: "since",
+					In:   "query",
+				}: params.Since,
+				{
+					Name: "after",
+					In:   "query",
+				}: params.After,
+				{
+					Name: "others",
+					In:   "query",
+				}: params.Others,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = FindingsGetFindingsOutcomeParams
+			Response = *Outcome
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackFindingsGetFindingsOutcomeParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.FindingsGetFindingsOutcome(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.FindingsGetFindingsOutcome(ctx, params)
+	}
+	if err != nil {
+		if errRes, ok := errors.Into[*ErrorStatusCode](err); ok {
+			if err := encodeErrorResponse(errRes, w); err != nil {
+				defer recordError("Internal", err)
+			}
+			return
+		}
+		if errors.Is(err, ht.ErrNotImplemented) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+		if err := encodeErrorResponse(s.h.NewError(ctx, err), w); err != nil {
+			defer recordError("Internal", err)
+		}
+		return
+	}
+
+	if err := encodeFindingsGetFindingsOutcomeResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleFindingsGetFindingsOverviewRequest handles findings_get_findings_overview operation.
 //
 // Home: open findings and devices by status, the queue length, the fixes to do first and the 30-day
@@ -32470,7 +32628,8 @@ func (s *Server) handleInventoryDeleteInventoryDevicesIDRequest(args [1]string, 
 // handleInventoryDeleteInventoryDevicesIDSoftwareSidRequest handles inventory_delete_inventory_devices_id_software_sid operation.
 //
 // Remove manually declared software from a device; on a correction (INV-41) this clears it and the
-// reported row matches again (audit inventory.clear_software_correction).
+// reported row matches again (audit inventory.clear_software_correction). Answers what came of it for
+// the device's findings (200, outcome).
 //
 // DELETE /inventory/devices/{id}/software/{sid}
 func (s *Server) handleInventoryDeleteInventoryDevicesIDSoftwareSidRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -32544,12 +32703,12 @@ func (s *Server) handleInventoryDeleteInventoryDevicesIDSoftwareSidRequest(args 
 
 	var rawBody []byte
 
-	var response *InventoryDeleteInventoryDevicesIDSoftwareSidNoContent
+	var response *InventoryDeleteInventoryDevicesIDSoftwareSidOK
 	if m := s.cfg.Middleware; m != nil {
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    InventoryDeleteInventoryDevicesIDSoftwareSidOperation,
-			OperationSummary: "Remove manually declared software from a device; on a correction (INV-41) this clears it and the reported row matches again (audit inventory.clear_software_correction)",
+			OperationSummary: "Remove manually declared software from a device; on a correction (INV-41) this clears it and the reported row matches again (audit inventory.clear_software_correction). Answers what came of it for the device's findings (200, outcome)",
 			OperationID:      "inventory_delete_inventory_devices_id_software_sid",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -32569,7 +32728,7 @@ func (s *Server) handleInventoryDeleteInventoryDevicesIDSoftwareSidRequest(args 
 		type (
 			Request  = struct{}
 			Params   = InventoryDeleteInventoryDevicesIDSoftwareSidParams
-			Response = *InventoryDeleteInventoryDevicesIDSoftwareSidNoContent
+			Response = *InventoryDeleteInventoryDevicesIDSoftwareSidOK
 		)
 		response, err = middleware.HookMiddleware[
 			Request,
@@ -32580,12 +32739,12 @@ func (s *Server) handleInventoryDeleteInventoryDevicesIDSoftwareSidRequest(args 
 			mreq,
 			unpackInventoryDeleteInventoryDevicesIDSoftwareSidParams,
 			func(ctx context.Context, request Request, params Params) (response Response, err error) {
-				err = s.h.InventoryDeleteInventoryDevicesIDSoftwareSid(ctx, params)
+				response, err = s.h.InventoryDeleteInventoryDevicesIDSoftwareSid(ctx, params)
 				return response, err
 			},
 		)
 	} else {
-		err = s.h.InventoryDeleteInventoryDevicesIDSoftwareSid(ctx, params)
+		response, err = s.h.InventoryDeleteInventoryDevicesIDSoftwareSid(ctx, params)
 	}
 	if err != nil {
 		if errRes, ok := errors.Into[*ErrorStatusCode](err); ok {

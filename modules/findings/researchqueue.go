@@ -145,7 +145,8 @@ func (s *Service) dueUnits(ctx context.Context) []checkUnit {
 	s.check.mu.Unlock()
 	units := s.unitsToCheck(ctx, items)
 	s.check.mu.Lock()
-	units = slices.DeleteFunc(units, func(u checkUnit) bool { return s.waiting(u.key, now) })
+	// a finding's due line from check.due too: one whose pages could not be read waits a day like a possible CVE's
+	units = slices.DeleteFunc(units, func(u checkUnit) bool { return s.waiting(u.key, now) || recent(u.key) })
 	s.check.mu.Unlock()
 	if len(units) > possibleAutoMax {
 		units = units[:possibleAutoMax]

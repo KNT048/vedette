@@ -2,6 +2,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { ChevronDown } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router'
 import { Notice } from '@/components/common/PageHeader'
 import { Button } from '@/components/ui/button'
 import { ScanNowButton } from '@/features/scanning/ScanNow'
@@ -22,6 +23,7 @@ import { softwareFor, useDeviceSoftware, useSetVersion } from './rematch'
 import { useDialogResult, useOutcomeWords } from '@/components/common/ActionResult'
 import { agentNow } from './agentNow'
 import { errorText } from '@/lib/errorText'
+import { askErrorText, outdatedText } from '@/features/inventory/agentProgram'
 
 const ERRORS = ['bad_version', 'duplicate_software', 'not_manual']
 
@@ -72,6 +74,13 @@ function useAgentAsk(asset: FindingAsset | null, enabled: boolean, os: boolean, 
   }
   const seen = fmtDateTime(r.last_seen)
   const again = r.ask_again_at && Date.parse(r.ask_again_at) > Date.now() ? fmtTime(r.ask_again_at) : ''
+  // an outdated Vedette reporter cannot be asked (409 reporter_outdated): the button stays, disabled, and the note says why and what to do
+  if (r.outdated && !r.asked_at) {
+    return {
+      action: <Button variant="secondary" disabled title={outdatedText()}>{t('updated.ask')}</Button>,
+      note: <p data-testid="agent-outdated">{outdatedText()}{' '}<Link to={`/devices/${encodeURIComponent(asset.id)}?tab=checks#device-agent`} className="link">{t('common:agentProgram.openAgent')}</Link></p>,
+    }
+  }
   if (r.asked_at) {
     // #953: an agent that has not called for a while gets the ask only when it is back
     const key = r.stale ? 'updated.askedStale' : os ? 'updated.askedOs' : 'updated.asked'
@@ -89,7 +98,7 @@ function useAgentAsk(asset: FindingAsset | null, enabled: boolean, os: boolean, 
         {r.stale ? line('updated.staleLine', { seen }) : null}
         {os ? line('updated.restartFirst') : null}
         {again ? line('updated.againAt', { time: again }) : null}
-        {ask.error ? <p role="alert" className="text-danger">{errorText(ask.error)}</p> : null}
+        {ask.error ? <p role="alert" className="text-danger">{askErrorText(ask.error)}</p> : null}
       </>
     ),
   }

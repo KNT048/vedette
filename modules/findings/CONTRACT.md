@@ -817,8 +817,12 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   records `reader` (3), `fallback` and `fetch` (pages, bytes, excerpt characters); a line read by an older research version is researched
   once again (`toResearch`; `TestResearch_TheBoxCutsExcerptsFromTheFullPages`, `TestResearch_AnOlderResearchIsRedoneOnce`). **The research worker** (`ResearchWorker`, the module's `research` job, runs while the module is
   on): it works through the possible CVEs as soon as they are due, not once an hour: `researchParallel` (2) CVEs at once, each CVE's
-  lines in turn, the longest-waiting line first (no standing answer, then the oldest look; `byLineAge`), every CVE stored and its
-  devices matched again as soon as it ends. Its queue is the database's state, read again after each pass, so a restart loses nothing.
+  lines in turn, the longest-waiting line first (no standing answer, then the oldest look; `byLineAge`), every CVE stored as soon as it ends,
+  and its devices matched again when it stored a check or a reading: a look that found every reading still standing (the same page,
+  or a new record that still holds the quote) matches no device. A finding's line a match noted due (`noteReadingDue`) leaves that note only once a check read it: a pass
+  that leaves it (waiting, past `possibleAutoMax`, stopped before it, a person's check cut or dropped) or could not read it keeps it due
+  with no match, and one whose pages could not be read waits a day like a possible CVE's (`TestResearchWorker_AnUnreadDueLineWaitsADay`; `TestResearchWorker_ALookThatChangesNothingMatchesNoDevice`, `TestResearchWorker_AFindingsDueLineStaysDueAfterAFailedRead`,
+  `TestResearchWorker_AStoppedPassKeepsTheDueLinesItNeverReached`, `TestResearch_APersonsCheckCutKeepsTheDueLinesItLeaves`). Its queue is the database's state, read again after each pass, so a restart loses nothing.
   A match (`OnMatchChanged`, the hourly pass through `AutoRead`) wakes it, so a new possible CVE or a changed record is researched at
   once; a person's check goes in front of the queue (`push`), never queued twice for one key nor while that key is
   being checked, and no two calls of one CVE run together (`drain`). It rests (nothing taken) while the AI is not ready (module off, no
@@ -836,7 +840,12 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   `TestResearchWorker_ATimedOutLineBacksOff`. **Bulk confirm** reads the exploited lists again inside its write
   transaction (`TestReview_ExploitedIsReadInsideTheConfirmation`). A reading
   survives a re-read of the CVE record (a new stamp) while its quote is still in the new record text or on its cited page as the box
-  fetches it then: only its record identity moves on (`rehashStatement`), no tokens (`TestResearch_SurvivesARecordReReadOnlyWithItsQuote`,
+  fetches it then: only its record identity moves on (`rehashStatement`), no tokens, and the readings of the same line, record and page that a person
+  rejected or that a rejection covers (`coveredBy`) for any version a device has on the line (the check's, and every question's and
+  finding's of the CVE on it: `lineVersions`) move with it, so every cover holds (any other reading stays on the record its quote was
+  checked against: `TestResearch_ARecordReReadKeepsAPersonsRejection`, `TestResearch_ARecordReReadKeepsTheRejectionForEveryReadingItCovers`,
+  `TestResearch_ARecordReReadKeepsTheCoverForVersionsOutsideTheCheck`;
+  `TestResearch_SurvivesARecordReReadOnlyWithItsQuote`,
   `TestLineReading_ReadAgainWhenTheRecordOrThePageChanges`); a page only the AI's tools read is fetched by the box after 30 days and the
   line researched again when the quote is no longer on it. **Review AI answers** (`GET /findings/review`, viewer): the AI's "not
   affected" proposals (`reviewable`), exploited first, filtered by device, software line, the AI's confidence and whether the box found

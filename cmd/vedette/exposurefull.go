@@ -23,8 +23,10 @@ import (
 //   - a web port (scheme http or https): the pack's technologies templates first; what they matched (their tags that their id
 //     contains, and the matcher name, as -as reads them) plus the product and service words of nmap's -sV and its CPE, kept when they
 //     are product tags of the pack (pack.ProductTags), are the tags; then the deep templates with one of those tags, the generic
-//     exposure, misconfiguration, panel and miscellaneous templates that name no product, the KEV templates of the port's exploited
-//     CVEs, and on https the TLS checks (ssl/). At most exposure.FullTemplatesPerPort templates a port, in that order of priority.
+//     exposure, misconfiguration, panel and miscellaneous templates that name no product, the checks of every web port that core
+//     chooses itself (everyWebPort: the exposure checks of database web consoles, and nuclei's generic GET attack checks), the KEV
+//     templates of the port's exploited CVEs, and on https the TLS checks (ssl/). At most exposure.FullTemplatesPerPort templates a
+//     port, in that order of priority.
 //   - any other port: the KEV templates of its exploited CVEs, the network templates with a tag of the -sV service name or product,
 //     and the TLS checks when nmap saw TLS.
 //
@@ -135,7 +137,7 @@ func portBound(ix *pack.Index, products map[string]bool, p fullPort, f tplFilter
 			tech++
 		}
 	}
-	plan, _ := webPlan(ix, p, reachableTags(ix, products, p), f, exposure.FullTemplatesPerPort-tech)
+	plan, _ := webPlan(ix, products, p, reachableTags(ix, products, p), f, exposure.FullTemplatesPerPort-tech)
 	return int64(tech + len(plan))
 }
 
@@ -212,7 +214,7 @@ func (a exposureTemplateScan) fullPortScan(ctx context.Context, t exposure.ScanT
 		}
 		tags := foundTags(ix, products, found, p)
 		var capped int
-		plan, capped = webPlan(ix, p, tags, f, exposure.FullTemplatesPerPort-len(tech))
+		plan, capped = webPlan(ix, products, p, tags, f, exposure.FullTemplatesPerPort-len(tech))
 		if capped > 0 {
 			out.NotChecked = append(out.NotChecked, fmt.Sprintf(fullCapped, p.port, capped, exposure.FullTemplatesPerPort))
 		}
@@ -291,8 +293,9 @@ func webCandidate(tp pack.Template, p fullPort, f tplFilter) bool {
 }
 
 // webPlan is the second step of a web port: the KEV templates of its CVEs, the deep templates with a found tag, the generic ones,
-// then on https the TLS checks; no technologies template (they ran first), none twice, at most room. capped is how many were left out.
-func webPlan(ix *pack.Index, p fullPort, tags []string, f tplFilter, room int) (plan []pack.Template, capped int) {
+// the checks of every web port (everyWebPort), then on https the TLS checks; no technologies template (they ran first), none twice,
+// at most room. capped is how many were left out. products are the pack's product tags (pack.ProductTags).
+func webPlan(ix *pack.Index, products map[string]bool, p fullPort, tags []string, f tplFilter, room int) (plan []pack.Template, capped int) {
 	seen := map[string]bool{}
 	add := func(tp pack.Template) {
 		if seen[tp.ID] || !webCandidate(tp, p, f) {
@@ -324,6 +327,11 @@ func webPlan(ix *pack.Index, p fullPort, tags []string, f tplFilter, room int) (
 			add(tp)
 		}
 	}
+	for _, tp := range ix.Templates {
+		if everyWebPort(tp, products) {
+			add(tp)
+		}
+	}
 	if p.target.Scheme == "https" {
 		for _, tp := range ix.Templates {
 			if strings.HasPrefix(tp.Path, "ssl/") {
@@ -332,6 +340,65 @@ func webPlan(ix *pack.Index, p fullPort, tags []string, f tplFilter, room int) (
 		}
 	}
 	return plan, capped
+}
+
+// The checks core sends to every web port beyond the pack's generic ones. pack.Template.Generic marks deep templates only (the
+// builder's rule; the index ships inside the signed scan image), and a template reaches a port otherwise only through a product tag
+// found there, which a check that names no product never has: without these, nuclei's own generic checks and the detection of a
+// database console were never sent. Core chooses them from what the index says of each template (its folder, tags, set and the
+// method of every request it can send, pack.Template.Requests); the set and group gates of tplFilter still decide what leaves.
+//   - consoleCheck: the exposure checks of the database web consoles that the active web scan never enters (the host's ZAP plans
+//     exclude them, host-api §6.15a): a console the scan leaves alone is still reported when it is exposed. Each runs at its own
+//     set: a deep one on every deep scan, a disruptive one only with the disruptive checks and its group on.
+//   - genericAttack: nuclei's generic checks (http/vulnerabilities/generic/: reflected XSS, local file inclusion, CRLF, error-based
+//     SQL injection, an exposed .env) that name no product. They send attack strings in the URL, so only those of the disruptive
+//     set in the data-change group: they run only with the disruptive checks and the data-change group on.
+//
+// Both take only a template whose every request is a known GET or HEAD (getOnly), and never one of the login or denial-of-service
+// groups.
+func everyWebPort(tp pack.Template, products map[string]bool) bool {
+	return consoleCheck(tp) || genericAttack(tp, products)
+}
+
+// genericAttackDir is nuclei-templates' folder of checks for flaws of any web application.
+const genericAttackDir = "http/vulnerabilities/generic/"
+
+// consoleTags name the database web consoles (phpMyAdmin, Adminer, phpPgAdmin, pgAdmin, Webmin, mongo-express); consoleDirs are the
+// folders of exposure checks. A template of another folder is one with a panel or misconfig tag (phpmyadmin-unauth-access).
+var (
+	consoleTags = []string{"phpmyadmin", "adminer", "phppgadmin", "pgadmin", "webmin", "mongo"}
+	consoleDirs = []string{"http/exposed-panels/", "http/misconfiguration/"}
+)
+
+func consoleCheck(tp pack.Template) bool {
+	exposureCheck := slices.ContainsFunc(consoleDirs, func(d string) bool { return strings.HasPrefix(tp.Path, d) }) ||
+		slices.Contains(tp.Tags, "panel") || slices.Contains(tp.Tags, "misconfig")
+	return strings.HasPrefix(tp.Path, "http/") && !strings.HasPrefix(tp.Path, "http/cves/") && !tp.Tech() && exposureCheck &&
+		slices.ContainsFunc(tp.Tags, func(t string) bool { return slices.Contains(consoleTags, t) }) && noLoginNoDoS(tp) && getOnly(tp)
+}
+
+func genericAttack(tp pack.Template, products map[string]bool) bool {
+	return strings.HasPrefix(tp.Path, genericAttackDir) && tp.FullSet() == pack.SetDisruptive && templateGroup(tp) == exposure.GroupChange &&
+		!slices.ContainsFunc(tp.Tags, func(t string) bool { return products[t] }) && getOnly(tp)
+}
+
+func noLoginNoDoS(tp pack.Template) bool {
+	g := templateGroup(tp)
+	return g != exposure.GroupLogins && g != exposure.GroupDoS
+}
+
+// getOnly says whether every request tp can send is a GET or a HEAD, read from the index's list of its requests: a request that
+// could not be listed (pack.RequestUnknown) or an index without the list is not known to be one.
+func getOnly(tp pack.Template) bool {
+	if len(tp.Requests) == 0 {
+		return false
+	}
+	for _, r := range tp.Requests {
+		if m, _, ok := strings.Cut(r, " "); !ok || m != "GET" && m != "HEAD" {
+			return false
+		}
+	}
+	return true
 }
 
 // otherPlan is the plan of a port that is not web: the KEV templates of its CVEs and the network templates with a tag of the -sV

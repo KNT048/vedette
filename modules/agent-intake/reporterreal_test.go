@@ -18,7 +18,7 @@ import (
 // with the SMBIOS fields and a kernel package of the machine it ran on, which do not belong to the container's uname -r (its host's).
 func realBody(t *testing.T, file, key string) map[string]any {
 	t.Helper()
-	raw, err := os.ReadFile(filepath.Join("testdata", "reporter", file))
+	raw, err := os.ReadFile(filepath.Join("testdata", "reporter", file)) //nolint:gosec // a testdata name given by the test itself
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -122,15 +122,11 @@ func exposureService(d deps) *exposure.Service {
 	return svc
 }
 
-// exposureAtStart gives every target its scan schedule (before the schedules' ticker starts), and starts OpenVAS again when an
-// administrator had it enabled and the module is on: without it the first scan after a restart or an update of the box finds it "still
-// starting" and skips it. The module switch does the same (exposure's ModuleSwitched).
+// exposureAtStart starts OpenVAS again when an administrator had it enabled and the module is on: without it the first scan after a
+// restart or an update of the box finds it "still starting" and skips it. The module switch does the same (exposure's
+// ModuleSwitched). No target gets a schedule here: automatic scans are only what an administrator set up.
 func exposureAtStart(ctx context.Context, d deps) {
 	svc := exposureService(d)
-	// every target has its scan schedule before the schedules' ticker starts (targets stored before schedules were shared get the default)
-	if err := svc.EnsureSchedules(ctx); err != nil {
-		d.Log.ErrorContext(ctx, "exposure: the targets' scan schedules", "error", err)
-	}
 	if d.Reg == nil || d.Reg.Enabled(exposure.ModuleID) {
 		svc.GreenboneAtStart(ctx)
 		go svc.PrepareEngines(ctx) // ZAP's image after an install or an update, so the first scan does not find it missing

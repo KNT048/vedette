@@ -85,6 +85,9 @@ const CHILD = `git.${APEX}`
 const items = <T extends ZodType>(t: T) => z.object({ items: z.array(t) })
 const N = (k: string) => (c: Ctx) => `/exposure/tree/${c[k]}`
 const S = (c: Ctx) => `/schedules/exposure.target:${c.apex}`
+const WEEKLY = { freq: 'weekly', every_minutes: null, at_time: '02:30', weekdays: [1], month_day: null, once_at: null, tz: 'org', window: 'global', window_days: null, window_from: null, window_to: null }
+const AUTO = (checks: Partial<Record<'dos' | 'logins' | 'web_active' | 'data_change' | 'openvas', boolean>> = {}) => (
+  { enabled: true, paused_until: null, rule: WEEKLY, checks: { dos: false, logins: false, web_active: false, data_change: false, openvas: true, ...checks } })
 
 const steps: Step[] = [
   { name: 'the tree', role: 'viewer', method: 'GET', path: '/exposure/tree', status: 200, schema: TargetTree },
@@ -131,9 +134,27 @@ const steps: Step[] = [
   { name: 'handle: a viewer', role: 'viewer', method: 'POST', path: '/exposure/issues/handle', body: { ids: ['xi-none'], resolution: 'patched', note: '' }, status: 403 },
   { name: 'reopen: unknown issues are skipped', role: 'operator', method: 'POST', path: '/exposure/issues/reopen', body: { ids: ['xi-none'] }, status: 200,
     check: (b) => expect(b).toEqual({ reopened: 0, skipped: 1 }) },
+  // automatic scans: none until an administrator sets them up; the risky checks need the ticked confirmation
+  { name: 'a new node is not scanned automatically', role: 'viewer', method: 'GET', path: N('apex'), status: 200, schema: TargetNode,
+    check: (b) => {
+      expect(b.auto_scan).toMatchObject({ state: 'none', light: null, checks: null, next_at: null, risky: false })
+      expect(b.risk_ack_notice.text).toContain(APEX)
+    } },
+  { name: 'an operator sets up no automatic scans', role: 'operator', method: 'PUT', path: (c) => `${N('apex')(c)}/auto-scan`, body: AUTO(), status: 403 },
+  { name: 'risky checks without the confirmation', role: 'admin', method: 'PUT', path: (c) => `${N('apex')(c)}/auto-scan`, body: AUTO({ data_change: true }), status: 400, code: 'risk_ack_required' },
+  { name: 'automatic scans more often than every 6 hours', role: 'admin', method: 'PUT', path: (c) => `${N('apex')(c)}/auto-scan`, body: { ...AUTO(), rule: { ...WEEKLY, freq: 'interval', every_minutes: 60, at_time: null, weekdays: null, window: 'none' } }, status: 400 },
+  { name: 'automatic scans with the safe checks: on, and held while the node has no proof', role: 'admin', method: 'PUT', path: (c) => `${N('apex')(c)}/auto-scan`, body: AUTO(), status: 200, schema: TargetNode,
+    check: (b) => {
+      expect(b.auto_scan).toMatchObject({ state: 'on', light: 'warn', risky: false, risk_ack: null, checks: { dos: false, logins: false, web_active: false, data_change: false, openvas: true } })
+      expect(b.auto_scan.reason).toBeTruthy()
+    } },
+  { name: 'turned off', role: 'admin', method: 'PUT', path: (c) => `${N('apex')(c)}/auto-scan`, body: { ...AUTO(), enabled: false }, status: 200, schema: TargetNode,
+    check: (b) => expect(b.auto_scan).toMatchObject({ state: 'off', light: 'off', next_at: null }) },
+  { name: 'removed', role: 'admin', method: 'DELETE', path: (c) => `${N('apex')(c)}/auto-scan`, status: 200, schema: TargetNode,
+    check: (b) => expect(b.auto_scan).toMatchObject({ state: 'none', light: null, checks: null }) },
   // the schedule of a node is a shared schedule
   { name: 'the schedule of a node', role: 'viewer', method: 'GET', path: S, status: 200, schema: Schedule,
-    check: (b) => { expect(b).toMatchObject({ enabled: true, edit_role: 'admin', rule: { freq: 'weekly', window: 'global' } }); expect(b.limits.min_every_minutes).toBe(360) } },
+    check: (b) => { expect(b).toMatchObject({ saved: false, edit_role: 'admin', rule: { freq: 'weekly', window: 'global' } }); expect(b.limits.min_every_minutes).toBe(360) } },
   { name: 'an hourly scan is refused', role: 'admin', method: 'PUT', path: S, body: { enabled: true, paused_until: null, rule: { freq: 'interval', every_minutes: 60, at_time: null, weekdays: null, month_day: null, once_at: null, tz: 'org', window: 'none', window_days: null, window_from: null, window_to: null } }, status: 400 },
   { name: 'an operator changes nothing', role: 'operator', method: 'PUT', path: S, body: { enabled: false, paused_until: null, rule: { freq: 'weekly', every_minutes: null, at_time: '02:30', weekdays: [1], month_day: null, once_at: null, tz: 'org', window: 'global', window_days: null, window_from: null, window_to: null } }, status: 403 },
   { name: 'every 3 days at 02:30 on working days', role: 'admin', method: 'PUT', path: S, body: { enabled: true, paused_until: null, rule: { freq: 'interval', every_minutes: 4320, at_time: '02:30', weekdays: null, month_day: null, once_at: null, tz: 'org', window: 'custom', window_days: [1, 2, 3, 4, 5], window_from: '00:00', window_to: '00:00' } }, status: 200, schema: Schedule,

@@ -606,7 +606,7 @@ func (e scanningEngines) externalRun(ctx context.Context, engine string) (*core.
 
 // externalNext is the next scheduled external scan, as the zap and openvas cards show it: the earliest next start (nextStart: the
 // window applied, a pause respected, nil when off) of the schedules exposure.target:<id> of the targets the box scans by itself
-// (exposure ScheduledTargets). With openvas, only the targets whose scheduled scan keeps OpenVAS (their deep-scan settings may drop it).
+// (exposure ScheduledTargets). With openvas, only the targets whose automatic scan keeps OpenVAS (their automatic checks may drop it).
 // A failed read of the targets is logged and gives no next run: the cards never fail on it, as before they carried one.
 func (e scanningEngines) externalNext(ctx context.Context, openvas bool) *time.Time {
 	if e.d.DB == nil {

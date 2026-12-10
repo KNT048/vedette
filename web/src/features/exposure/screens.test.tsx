@@ -5,6 +5,8 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderApp, expectNoA11yViolations } from '@/test/render'
 import { usersStore } from '@/mocks/stores'
+import { http, HttpResponse } from 'msw'
+import { server } from '@/test/server'
 import { exposureTreeRowsStore, exposureTreeStore, greenboneChoiceStore } from './mocks'
 
 const tree = () => screen.findByRole('table', { name: 'Targets' })
@@ -35,8 +37,12 @@ describe('exposure screens: the target tree', () => {
     expect(within(dialog).getByRole('status')).toHaveTextContent('It goes under example.com, whose ownership proof covers it')
     await userEvent.click(within(dialog).getByRole('radio', { name: /Only api\.example\.com/ }))
     await userEvent.click(within(dialog).getByRole('button', { name: 'Add' }))
-    // covered by its parent: no proof to do, so the page opens on its issues, with its place in the tree
+    // covered by its parent: no proof to do, so the page asks what comes next, once; nothing is scheduled by itself
+    const next = await screen.findByRole('dialog', { name: 'Next step for api.example.com' })
+    for (const name of ['Deep scan now', 'Set up automatic scans', 'Later']) expect(within(next).getByRole('button', { name })).toBeEnabled()
+    await userEvent.click(within(next).getByRole('button', { name: 'Later' }))
     expect(await screen.findByRole('heading', { level: 1, name: 'api.example.com' })).toBeInTheDocument() // its title is the target
+    expect(screen.getByTestId('auto-line')).toHaveTextContent('Not scanned automaticallySet up')
     expect(screen.getByText('This name only')).toBeInTheDocument()
     expect(screen.getAllByRole('link', { name: 'example.com' }).map((a) => a.getAttribute('href'))).toEqual(['/exposure/xt-11']) // the proof that covers it, once
     expect(screen.getAllByText('Verified').length).toBeGreaterThan(0)
@@ -98,67 +104,101 @@ describe('exposure screens: a target page', () => {
     await waitFor(() => expect(screen.getByText(/shop\.example\.net and 2 chosen names are scanned/)).toBeInTheDocument())
   })
 
-  it('Edit is a dialog: turning a target off locks Scan now with the reason', async () => {
-    renderApp('/exposure/xt-12')
-    // Edit is in the page's More actions menu, beside the one primary action
-    await userEvent.click(await screen.findByRole('button', { name: 'More actions' }))
-    await userEvent.click(await screen.findByRole('menuitem', { name: 'Edit' }))
-    const dialog = await screen.findByRole('dialog', { name: 'Edit git.example.com' })
-    await userEvent.click(within(dialog).getByRole('switch', { name: 'Scan this target' }))
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
+  it('the page has one action and no More menu; the danger zone turns all scanning off and on again, the scope stays on Names', async () => {
+    renderApp('/exposure/xt-12?tab=ownership')
+    const zone = await screen.findByRole('region', { name: 'Danger zone' })
+    expect(screen.queryByRole('button', { name: 'More actions' })).toBeNull()
+    await userEvent.click(within(zone).getByRole('button', { name: 'Turn off scanning' }))
     expect(await screen.findByText('Off')).toBeInTheDocument() // the header's one status
     expect(screen.getByRole('button', { name: 'Deep scan now' })).toBeDisabled()
+    expect(screen.getByText('Cannot scan: scanning git.example.com is turned off.')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Turn it on' })).toHaveAttribute('href', expect.stringContaining('tab=ownership#danger-zone'))
+    await userEvent.click(within(zone).getByRole('button', { name: 'Turn scanning on' }))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Deep scan now' })).toBeEnabled())
+    // Remove this target opens the Delete dialog
+    await userEvent.click(within(zone).getByRole('button', { name: 'Remove target' }))
+    expect(await screen.findByRole('dialog', { name: 'Delete git.example.com?' })).toBeInTheDocument()
+  })
+
+  it('the danger zone is for administrators only', async () => {
+    renderApp('/exposure/xt-12?tab=ownership', { role: 'operator' })
+    expect(await screen.findByRole('heading', { name: 'Testing terms (deep scan)' })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Danger zone' })).toBeNull()
+  })
+
+  it('a domain\'s scope is edited from its Names tab, without an on/off switch', async () => {
+    renderApp('/exposure/xt-11?tab=names')
+    await userEvent.click(await screen.findByRole('button', { name: 'Change scope' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Edit example.com' })
+    expect(within(dialog).queryByRole('switch')).toBeNull()
+    await userEvent.click(within(dialog).getByRole('radio', { name: /Only example\.com/ }))
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(exposureTreeStore.get().find((n) => n.id === 'xt-11')?.scope_mode).toBe('self'))
   })
 
   it('Scan now: the Scans tab reads Scanning while the run is live, and the running scan is its first row', async () => {
     renderApp('/exposure/xt-12', { role: 'operator' })
     await userEvent.click(await screen.findByRole('button', { name: 'Deep scan now' }))
-    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Start deep scan' }))
+    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Scan git.example.com' })).getByRole('button', { name: 'Start scan' }))
     const tab = await screen.findByRole('tab', { name: 'Scanning' })
-    expect(screen.queryByText(/Surface scan started/)).toBeNull() // no "Running … Open the run" block above the tabs
+    expect(await screen.findByText(/Scan of git\.example\.com (started|queued)/)).toBeInTheDocument() // the box's answer, with its run
     await userEvent.click(tab)
     expect(await screen.findByText('Running')).toBeInTheDocument()
     expect(screen.getAllByRole('link').some((l) => /^\/runs\/run-/.test(l.getAttribute('href') ?? ''))).toBe(true)
   })
 
-  it("an administrator's first Scan now asks in a dialog with the sentence it records and the scope; without two-step the server's refusal says what to do", async () => {
-    usersStore.update((l) => l.map((u) => (u.id === 'u-admin' ? { ...u, twofa: false } : u)))
-    renderApp('/exposure/xt-15?tab=ownership')
-    // the mock finds the proof file at this check: the page then offers the first scan, which asks before it records the sentence
-    await userEvent.click(await screen.findByRole('button', { name: 'Check' }))
+  it('while a scan runs the header says Scanning… with Stop beside it; Stop reports what the box answered', async () => {
+    renderApp('/exposure/xt-12', { role: 'operator' })
     await userEvent.click(await screen.findByRole('button', { name: 'Deep scan now' }))
-    const dialog = await screen.findByRole('dialog', { name: 'Confirm and scan 198.51.100.3' })
-    expect(dialog).toHaveTextContent('my company owns 198.51.100.3')
-    expect(dialog).toHaveAccessibleDescription(/Deep scan: the testing terms of this IP are accepted/)
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
-    expect(screen.queryByRole('dialog')).toBeNull()
-    await userEvent.click(screen.getByRole('button', { name: 'Deep scan now' }))
-    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Confirm and scan' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('Turn on two-step sign-in for your account before the first scan of 198.51.100.3')
-    expect(screen.queryByRole('dialog')).toBeNull()
+    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Scan git.example.com' })).getByRole('button', { name: 'Start scan' }))
+    const stop = await screen.findByRole('button', { name: 'Stop' })
+    expect(screen.getByRole('button', { name: /Scanning…/ })).toBeDisabled()
+    await userEvent.click(stop)
+    expect(await screen.findByText('Stopped the scan of git.example.com.')).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull())
+    expect(exposureTreeRowsStore.get().scans.find((x) => x.target_id === 'xt-12')?.status).toBe('stopped')
   })
 
-  it('Deep scan now asks once, with the warning about the load on the router or firewall in front of the target; Cancel starts nothing', async () => {
+  it("an administrator's first Scan now shows the sentence it records in the Scan drawer; without two-step the refusal stays there with the way out", async () => {
+    usersStore.update((l) => l.map((u) => (u.id === 'u-admin' ? { ...u, twofa: false } : u)))
+    renderApp('/exposure/xt-15?tab=ownership')
+    // the mock finds the proof file at this check: the page then offers the first scan, which shows the sentence before it records it
+    await userEvent.click(await screen.findByRole('button', { name: 'Check' }))
+    // proven now: the proof offers the next steps too, so the header's button is the first of two
+    await userEvent.click((await screen.findAllByRole('button', { name: 'Deep scan now' }))[0]!)
+    const drawer = await screen.findByRole('dialog', { name: 'Scan 198.51.100.3' })
+    expect(within(drawer).getByTestId('scan-notice')).toHaveTextContent('my company owns 198.51.100.3')
+    expect(within(drawer).getByTestId('scan-scope')).toHaveTextContent(/^Deep scan: the testing terms of this IP are accepted\. Includes risky checks\.$/)
+    await userEvent.click(within(drawer).getByRole('button', { name: 'Cancel' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    await userEvent.click(screen.getAllByRole('button', { name: 'Deep scan now' })[0]!)
+    const again = await screen.findByRole('dialog', { name: 'Scan 198.51.100.3' })
+    await userEvent.click(within(again).getByRole('button', { name: 'Confirm and scan' }))
+    const alert = await within(again).findByRole('alert')
+    expect(alert).toHaveTextContent('Turn on two-step sign-in for your account first')
+    expect(within(alert).getByRole('link', { name: 'Turn on two-step sign-in' })).toHaveAttribute('href', '/settings/account?tab=sign-in#two-step')
+  })
+
+  it('Deep scan now opens the Scan drawer with the warning about the load in front of the target; Cancel starts nothing', async () => {
     renderApp('/exposure/xt-14', { role: 'operator' })
     await userEvent.click(await screen.findByRole('button', { name: 'Deep scan now' }))
-    const dialog = await screen.findByRole('dialog', { name: 'Deep scan 198.51.100.2' })
-    expect(dialog).toHaveTextContent('A deep scan can put a heavy load on the router or firewall in front of the target (for example a CPU spike) while it runs.')
-    expect(dialog).toHaveAccessibleDescription('Deep scan: the testing terms of this IP are accepted. Includes risky checks.')
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    const drawer = await screen.findByRole('dialog', { name: 'Scan 198.51.100.2' })
+    expect(drawer).toHaveTextContent('A deep scan can put a heavy load on the router or firewall in front of the target (for example a CPU spike) while it runs.')
+    expect(within(drawer).getByTestId('scan-scope')).toHaveTextContent('Deep scan: the testing terms of this IP are accepted. Includes risky checks.')
+    await userEvent.click(within(drawer).getByRole('button', { name: 'Cancel' }))
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(screen.queryByRole('tab', { name: 'Scanning' })).toBeNull()
-    await userEvent.click(screen.getByRole('button', { name: 'Deep scan now' }))
-    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Start deep scan' }))
-    expect(await screen.findByRole('tab', { name: 'Scanning' })).toBeInTheDocument()
-    expect(screen.queryByRole('dialog')).toBeNull()
     expect(screen.queryAllByText(/heavy load on the router or firewall/)).toHaveLength(0) // shown at that moment only, not on the page
   })
 
-  it('a deep scan of a domain includes the disruptive checks on every address it resolves to', async () => {
-    renderApp('/exposure/xt-11', { role: 'operator' })
+  it('a deep scan of a domain includes the risky checks on every address it resolves to; with every risky check off the scope says so', async () => {
+    renderApp('/exposure/xt-11')
     await userEvent.click(await screen.findByRole('button', { name: 'Deep scan now' }))
-    const dialog = await screen.findByRole('dialog', { name: 'Deep scan example.com' })
-    expect(dialog).toHaveAccessibleDescription('Deep scan: the testing terms of this domain are accepted. Includes risky checks.')
+    const drawer = await screen.findByRole('dialog', { name: 'Scan example.com' })
+    const scope = within(drawer).getByTestId('scan-scope')
+    expect(scope).toHaveTextContent('Deep scan: the testing terms of this domain are accepted. Includes risky checks.')
+    for (const name of ['Password guessing and default logins', 'Active web attacks', 'Exploit checks that may change data']) await userEvent.click(within(drawer).getByRole('switch', { name }))
+    expect(scope).toHaveTextContent(/^Deep scan: the testing terms of this domain are accepted\.$/)
   })
 })
 
@@ -218,115 +258,132 @@ describe('exposure screens: issues', () => {
   })
 })
 
-describe('exposure screens: deep scan settings', () => {
+describe('exposure screens: the Scan drawer remembers the checks', () => {
   const settingsOf = (id: string) => exposureTreeStore.get().find((n) => n.id === id)?.deep_settings
-  const openSettings = async () => {
-    // in the page's More actions menu
-    await userEvent.click(await screen.findByRole('button', { name: 'More actions' }))
-    await userEvent.click(await screen.findByRole('menuitem', { name: 'Deep scan settings' }))
-    return screen.findByRole('dialog', { name: /^Deep scan settings: / })
+  const scanOf = (id: string) => exposureTreeRowsStore.get().scans.find((x) => x.target_id === id && ['queued', 'running'].includes(x.status))
+  const openScan = async (value = '198.51.100.2') => {
+    await userEvent.click(await screen.findByRole('button', { name: 'Deep scan now' }))
+    return screen.findByRole('dialog', { name: `Scan ${value}` })
   }
   const base = { dos: false, logins: true, web_active: true, data_change: true, openvas: true, speed: 'normal' as const, skip_ports: [], skip_paths: [], report_email: false, updated_at: null, updated_by: null, problem: null }
 
-  it('a target without saved settings opens with the denial-of-service checks off and everything else on; the Deep scan dialog says so in one line', async () => {
+  it('a target without saved settings opens with the denial-of-service checks off and everything else on; unchanged, Start scan saves nothing', async () => {
     renderApp('/exposure/xt-14')
-    const dialog = await openSettings()
-    expect(within(dialog).getByRole('switch', { name: 'Denial-of-service checks' })).not.toBeChecked()
-    for (const name of ['Password guessing and default logins', 'Active web attacks', 'Exploit checks that may change data']) expect(within(dialog).getByRole('switch', { name })).toBeChecked()
-    expect(within(dialog).getByRole('button', { name: 'Normal' })).toHaveAttribute('aria-pressed', 'true')
-    expect(within(dialog).getByText('May slow down or crash a service or device. Off unless you turn it on.')).toBeInTheDocument()
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Deep scan now' }))
-    expect(await screen.findByTestId('deep-summary')).toHaveTextContent('Denial-of-service checks: off · Normal Change')
+    const drawer = await openScan()
+    expect(within(drawer).getByRole('switch', { name: 'Denial-of-service checks' })).not.toBeChecked()
+    for (const name of ['Password guessing and default logins', 'Active web attacks', 'Exploit checks that may change data', 'OpenVAS for this target']) expect(within(drawer).getByRole('switch', { name })).toBeChecked()
+    expect(within(drawer).getByText('May slow down or crash a service or device. Off unless you turn it on.')).toBeInTheDocument()
+    // speed and exclusions are one click away, their summary beside it
+    expect(within(drawer).getByRole('button', { name: 'Speed and exclusions' })).toHaveAttribute('aria-expanded', 'false')
+    expect(within(drawer).getByText('Normal')).toBeInTheDocument()
+    await userEvent.click(within(drawer).getByRole('button', { name: 'Start scan' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(scanOf('xt-14')).toBeTruthy()
+    expect(settingsOf('xt-14')).toBeUndefined() // nothing changed, nothing saved
   })
 
-  it('Save sends the whole object: speed, ports and paths typed into their own lists', async () => {
+  it('an administrator\'s changes are saved first, whole, then the scan starts; the next opening starts from them', async () => {
     renderApp('/exposure/xt-14')
-    const dialog = await openSettings()
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Gentle' }))
-    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Ports to skip' }), '3389, 22{Enter}')
-    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Web paths to skip' }), '/admin/delete')
-    await userEvent.click(within(dialog).getByRole('switch', { name: 'Active web attacks' }))
-    expect(within(dialog).getByText('Its web checks also need Active web attacks, which is off.')).toBeInTheDocument()
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Save settings' })) // the path still in the box is added by Save
+    const drawer = await openScan()
+    await userEvent.click(within(drawer).getByRole('switch', { name: 'Active web attacks' }))
+    expect(within(drawer).getByText('Its web checks also need Active web attacks, which is off.')).toBeInTheDocument()
+    await userEvent.click(within(drawer).getByRole('button', { name: 'Speed and exclusions' }))
+    expect(within(drawer).getByText('Applies to every scan of this target, automatic ones too.')).toBeInTheDocument()
+    await userEvent.click(within(drawer).getByRole('button', { name: 'Gentle' }))
+    await userEvent.type(within(drawer).getByRole('textbox', { name: 'Ports to skip' }), '3389, 22{Enter}')
+    await userEvent.type(within(drawer).getByRole('textbox', { name: 'Web paths to skip' }), '/admin/delete') // added by Start scan
+    await userEvent.click(within(drawer).getByRole('button', { name: 'Start scan' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(settingsOf('xt-14')).toMatchObject({ dos: false, logins: true, web_active: false, data_change: true, openvas: true, speed: 'gentle', skip_ports: [22, 3389], skip_paths: ['/admin/delete'] })
-    await userEvent.click(screen.getByRole('button', { name: 'Deep scan now' }))
-    expect(await screen.findByTestId('deep-summary')).toHaveTextContent('Denial-of-service checks: off · Active web attacks: off · Gentle · 2 ports skipped · 1 path skipped')
+    expect(scanOf('xt-14')).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', { name: 'Stop' }))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Deep scan now' })).toBeEnabled())
+    const again = await openScan()
+    expect(within(again).getByRole('switch', { name: 'Active web attacks' })).not.toBeChecked()
+    expect(within(again).getByText('Gentle · 2 ports skipped · 1 path skipped')).toBeInTheDocument()
+  })
+
+  it('saved settings and a refused scan: the drawer stays open and says both', async () => {
+    server.use(http.post('*/api/v1/exposure/tree/:id/scan', () => HttpResponse.json({ error: { code: 'busy', message: 'A scan of 198.51.100.2 is already queued or running.' } }, { status: 409 })))
+    renderApp('/exposure/xt-14')
+    const drawer = await openScan()
+    await userEvent.click(within(drawer).getByRole('switch', { name: 'OpenVAS for this target' }))
+    await userEvent.click(within(drawer).getByRole('button', { name: 'Start scan' }))
+    expect(await within(drawer).findByRole('alert')).toHaveTextContent('Settings saved. The scan did not start: A scan of 198.51.100.2 is already queued or running.')
+    expect(settingsOf('xt-14')?.openvas).toBe(false)
+    expect(screen.getByRole('dialog', { name: 'Scan 198.51.100.2' })).toBeInTheDocument()
   })
 
   it('the report by email is off by default and saved with the settings; it goes to the email alert channel (#1516)', async () => {
     renderApp('/exposure/xt-14')
-    const dialog = await openSettings()
-    const sw = within(dialog).getByRole('switch', { name: 'Email the report after each scan' })
+    const drawer = await openScan()
+    await userEvent.click(within(drawer).getByRole('button', { name: 'Speed and exclusions' }))
+    const sw = within(drawer).getByRole('switch', { name: 'Email the report after each scan' })
     expect(sw).not.toBeChecked()
-    expect(within(dialog).getByText(/goes to the email channel's recipients/)).toBeInTheDocument()
+    expect(within(drawer).getByText(/goes to the email channel's recipients/)).toBeInTheDocument()
     await waitFor(() => expect(sw).toBeEnabled()) // the sample box has its email channel on
     await userEvent.click(sw)
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Save settings' }))
+    await userEvent.click(within(drawer).getByRole('button', { name: 'Start scan' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(settingsOf('xt-14')).toMatchObject({ report_email: true, dos: false, speed: 'normal' })
   })
 
-  it('the summary line has Change, which closes the confirmation and opens the settings', async () => {
-    exposureTreeStore.update((l) => l.map((n) => (n.id === 'xt-14' ? { ...n, deep_settings: { ...base, speed: 'gentle' as const, skip_ports: [22, 80], logins: false } } : n)))
-    renderApp('/exposure/xt-14', { role: 'operator' })
-    await userEvent.click(await screen.findByRole('button', { name: 'Deep scan now' }))
-    const confirm = await screen.findByRole('dialog', { name: 'Deep scan 198.51.100.2' })
-    expect(within(confirm).getByTestId('deep-summary')).toHaveTextContent('Denial-of-service checks: off · Password guessing: off · Gentle · 2 ports skipped')
-    await userEvent.click(within(confirm).getByRole('button', { name: 'Change' }))
-    const dialog = await screen.findByRole('dialog', { name: 'Deep scan settings: 198.51.100.2' })
-    expect(screen.queryByRole('dialog', { name: 'Deep scan 198.51.100.2' })).toBeNull()
-    expect(within(dialog).getByRole('button', { name: 'Gentle' })).toHaveAttribute('aria-pressed', 'true')
-    expect(within(dialog).getByText('22')).toBeInTheDocument()
-  })
-
-  it('turning the denial-of-service checks on needs two-step sign-in, with the way there; with it, the change is saved', async () => {
+  it('turning the denial-of-service checks on needs two-step sign-in, with the way there; nothing starts until it is saved', async () => {
     usersStore.update((l) => l.map((x) => (x.id === 'u-admin' ? { ...x, twofa: false } : x)))
     renderApp('/exposure/xt-14')
-    const dialog = await openSettings()
-    await userEvent.click(within(dialog).getByRole('switch', { name: 'Denial-of-service checks' }))
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Save settings' }))
-    const alert = await within(dialog).findByRole('alert')
+    const drawer = await openScan()
+    await userEvent.click(within(drawer).getByRole('switch', { name: 'Denial-of-service checks' }))
+    await userEvent.click(within(drawer).getByRole('button', { name: 'Start scan' }))
+    const alert = await within(drawer).findByRole('alert')
     expect(alert).toHaveTextContent('Turn on two-step sign-in for your account first')
     expect(within(alert).getByRole('link', { name: 'Turn on two-step sign-in' })).toHaveAttribute('href', '/settings/account?tab=sign-in#two-step')
     expect(settingsOf('xt-14')?.dos ?? false).toBe(false)
+    expect(scanOf('xt-14')).toBeUndefined()
     usersStore.update((l) => l.map((x) => (x.id === 'u-admin' ? { ...x, twofa: true } : x)))
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Save settings' }))
+    await userEvent.click(within(drawer).getByRole('button', { name: 'Start scan' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(settingsOf('xt-14')?.dos).toBe(true)
   })
 
-  it('a port or path the box would refuse is refused under its field, and nothing is saved', async () => {
+  it('a port or path the box would refuse is refused under its field, and nothing is saved or started', async () => {
     renderApp('/exposure/xt-14')
-    const dialog = await openSettings()
-    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Ports to skip' }), '70000{Enter}')
-    expect(await within(dialog).findByText('"70000" is not a port number (1 to 65535).')).toBeInTheDocument()
-    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Web paths to skip' }), 'admin{Enter}')
-    expect(await within(dialog).findByText('"admin" does not start with /.')).toBeInTheDocument()
-    await userEvent.clear(within(dialog).getByRole('textbox', { name: 'Web paths to skip' }))
-    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Web paths to skip' }), '/a*{Enter}')
-    expect(await within(dialog).findByText(/holds a character a path cannot have here/)).toBeInTheDocument()
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Save settings' }))
-    expect(screen.getByRole('dialog', { name: /^Deep scan settings: / })).toBeInTheDocument()
+    const drawer = await openScan()
+    await userEvent.click(within(drawer).getByRole('button', { name: 'Speed and exclusions' }))
+    await userEvent.type(within(drawer).getByRole('textbox', { name: 'Ports to skip' }), '70000{Enter}')
+    expect(await within(drawer).findByText('"70000" is not a port number (1 to 65535).')).toBeInTheDocument()
+    await userEvent.clear(within(drawer).getByRole('textbox', { name: 'Ports to skip' }))
+    await userEvent.type(within(drawer).getByRole('textbox', { name: 'Web paths to skip' }), 'admin{Enter}')
+    expect(await within(drawer).findByText('"admin" does not start with /.')).toBeInTheDocument()
+    await userEvent.clear(within(drawer).getByRole('textbox', { name: 'Web paths to skip' }))
+    await userEvent.type(within(drawer).getByRole('textbox', { name: 'Web paths to skip' }), '/a*')
+    await userEvent.click(within(drawer).getByRole('button', { name: 'Start scan' }))
+    expect(await within(drawer).findByText(/holds a character a path cannot have here/)).toBeInTheDocument()
     expect(settingsOf('xt-14')).toBeUndefined()
+    expect(scanOf('xt-14')).toBeUndefined()
   })
 
   it('OpenVAS says the box switch is off, and its target switch is locked', async () => {
     greenboneChoiceStore.set({ enabled: false, changed_by: 'admin@acme.example', changed_at: '2026-11-01T00:00:00.000Z' }) // an administrator turned it off
     renderApp('/exposure/xt-14')
-    const dialog = await openSettings()
-    for (const name of ['Denial-of-service checks', 'Password guessing and default logins', 'Exploit checks that may change data']) expect(within(dialog).getByRole('switch', { name })).toBeEnabled()
-    expect(await within(dialog).findByText(/OpenVAS is turned off for the whole box/)).toBeInTheDocument()
-    expect(within(dialog).getByRole('switch', { name: 'OpenVAS for this target' })).toBeDisabled()
+    const drawer = await openScan()
+    for (const name of ['Denial-of-service checks', 'Password guessing and default logins', 'Exploit checks that may change data']) expect(within(drawer).getByRole('switch', { name })).toBeEnabled()
+    expect(await within(drawer).findByText(/OpenVAS is turned off for the whole box/)).toBeInTheDocument()
+    expect(within(drawer).getByRole('switch', { name: 'OpenVAS for this target' })).toBeDisabled()
   })
 
-  it('anyone but an administrator reads the settings and cannot change them', async () => {
+  it('an operator reads the settings and starts the scan with them; nothing is saved', async () => {
+    exposureTreeStore.update((l) => l.map((n) => (n.id === 'xt-14' ? { ...n, deep_settings: { ...base, speed: 'gentle' as const, skip_ports: [22, 80], logins: false } } : n)))
     renderApp('/exposure/xt-14', { role: 'operator' })
-    const dialog = await openSettings()
-    expect(within(dialog).getByRole('switch', { name: 'Active web attacks' })).toBeDisabled()
-    expect(within(dialog).queryByRole('button', { name: 'Save settings' })).toBeNull()
-    expect(within(dialog).getByText('Requires Admin role')).toBeInTheDocument()
-    expect(within(dialog).getAllByRole('button', { name: 'Close' }).length).toBeGreaterThan(0)
+    const drawer = await openScan()
+    expect(within(drawer).getByRole('switch', { name: 'Active web attacks' })).toBeDisabled()
+    expect(within(drawer).getByRole('switch', { name: 'Password guessing and default logins' })).not.toBeChecked()
+    expect(within(drawer).getByText('Requires Admin role')).toBeInTheDocument()
+    await userEvent.click(within(drawer).getByRole('button', { name: 'Speed and exclusions' })) // reading them needs no role
+    expect(within(drawer).getByText('22')).toBeInTheDocument()
+    expect(within(drawer).queryByRole('textbox', { name: 'Ports to skip' })).toBeNull()
+    await userEvent.click(within(drawer).getByRole('button', { name: 'Start scan' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(scanOf('xt-14')).toBeTruthy()
+    expect(settingsOf('xt-14')?.updated_by).toBeNull()
   })
 })

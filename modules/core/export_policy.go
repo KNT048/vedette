@@ -85,7 +85,8 @@ var exportPolicy = map[string]tablePolicy{
 	"exp_host":               {export: "id target_id name source selected child_target_id cname first_seen last_seen"},
 	"exp_ignored":            {export: "value ignored_by ignored_at"},
 	"exp_issue":              {export: "id target_id service_id engine key title severity state resolution resolved_by resolved_at note accepted_until first_seen last_seen last_run_id opened_at exploited", json: "cves detail"},
-	"exp_scan":               {export: "run_id target_id mode", json: "summary"},
+	"exp_scan":               {export: "run_id target_id mode auto", json: "summary"},
+	"exp_schedule_setting":   {export: "target_id dos logins web_active data_change openvas risk_ack_version risk_ack_text risk_ack_by risk_ack_at updated_at updated_by"}, // the checks of a target's automatic scans and the confirmation of their risky ones
 	"exp_service":            {export: "id target_id ip port proto name product version cpe title is_web ident state first_seen last_seen last_run_id opened_at", json: "cert"},
 	"exp_setting":            {export: "id last_run_at last_run_ok last_run_message last_deep_at last_full_ok_at greenbone greenbone_by greenbone_at greenbone_sync_at greenbone_sync_ok greenbone_sync_note"},
 	"exp_target":             {export: "id parent_id kind value origin scope_mode enabled method verified_at created_at proof_method", json: "last_check", skip: "token ip_token"},

@@ -63,7 +63,7 @@ function InstallFlow({ data, tokenName, known, deviceId, onCreated }: { data: Ag
   }
 
   // Install commands this flow made earlier for the same use (this device, or any machine from Add a device) that no machine enrolled
-  // with yet: each click makes a new token, so say so and offer to revoke them instead of leaving a trail until they expire. A token
+  // with yet: each click makes a new token, so say so and offer to remove them instead of leaving a trail until they expire. A token
   // for any machine is this flow's only when it carries the flow's name (madeHere): one made in Settings is never offered.
   const [opened] = useState(() => Date.now())
   const madeHere = deviceId ? () => true : sameNameShape(tokenName)
@@ -71,10 +71,10 @@ function InstallFlow({ data, tokenName, known, deviceId, onCreated }: { data: Ag
     && (!k.expires_at || Date.parse(k.expires_at) > opened))
   // the line counts them from the oldest (the box lists tokens newest first)
   const oldest = unused.reduce<(typeof unused)[number] | undefined>((a, k) => (!a || Date.parse(k.created_at) < Date.parse(a.created_at) ? k : a), undefined)
-  const revokeUnused = async () => {
+  const removeUnused = async () => {
     try {
       for (const k of unused) await revoke.mutateAsync(k.id)
-      toast.success(t('agents.unused.revoked', { count: unused.length }))
+      toast.success(t('agents.unused.removed', { count: unused.length }))
     } catch (e) { setError(e) }
   }
 
@@ -102,7 +102,7 @@ function InstallFlow({ data, tokenName, known, deviceId, onCreated }: { data: Ag
       {run && !token && unused.length ? (
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-meta text-muted">
           {t('agents.unused.line', { count: unused.length, when: fmtRelative(oldest!.created_at) })}
-          <Button size="sm" variant="ghost" busy={revoke.isPending} busyLabel={t('common:busy.removing')} onClick={() => void revokeUnused()}>{t('agents.unused.revoke', { count: unused.length })}</Button>
+          <Button size="sm" variant="ghost" busy={revoke.isPending} busyLabel={t('common:busy.removing')} onClick={() => void removeUnused()}>{t('agents.unused.remove', { count: unused.length })}</Button>
         </p>
       ) : null}
       {run && !token ? <Button variant="primary" className="justify-self-start" busy={create.isPending} busyLabel={t('common:busy.creating')} onClick={make}>{t('agents.createCommand')}</Button> : null}

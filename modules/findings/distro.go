@@ -811,6 +811,7 @@ func distroLoaded(d *distroData, v Vuln) bool {
 // raised) for a package it built (distroVerdict has no word and NVD's upstream
 // ranges may not judge it: upstreamJudges), one of DistroSilences; "" when its data or the upstream ranges decide, or the row is not an
 // agent's package row. A CVE outside the reporting window never gets here: the matcher does not read it (window.go, M-15).
+// A new way for an entry to reach a row here goes into speakRows too (match.go).
 func distroSilence(in swInfo, v Vuln) string {
 	d := in.pkgDistro
 	switch {

@@ -14,7 +14,7 @@ import (
 
 // The deep-scan settings of a target (exp_deep_setting): how hard the deep scan may hit it. A person turns groups of checks off,
 // slows the scan down, and lists ports and web paths the engines leave alone. The settings only narrow: narrow runs after every
-// rule of runMode (the terms, a scheduled scan, carrier-grade NAT), and the deep gate of a domain's address keeps its own rules
+// rule of runMode (the terms), and the deep gate of a domain's address keeps its own rules
 // (a typed IP, an address that is not the box's own) on top, so a setting can never turn a group on where those rules say no.
 // No row means the defaults below. A value the box cannot read narrows: a toggle counts as off, the speed as gentle, and an
 // exclusion list that cannot be parsed makes the run refuse at its check step (a scan never runs without the person's exclusions).
@@ -310,8 +310,13 @@ func dropSkipped(st ScanTarget, c Content) Content {
 
 // ---- the run page ----
 
-// settingsNote is what the check step says of the settings a run uses: "" for the defaults.
-func settingsNote(m ScanMode, d DeepSettings) string {
+// settingsNote is what the check step says of the settings a run of set uses: "" for the defaults of a person's scan. A run its
+// schedule started says it uses the automatic scan settings.
+func settingsNote(set ScanSet, m ScanMode, d DeepSettings) string {
+	whose := " This target's settings: "
+	if set == SetAutomatic {
+		whose = " This target's automatic scan settings: "
+	}
 	var parts []string
 	if off := m.Off.Names(); len(off) > 0 {
 		parts = append(parts, "turned off: "+strings.Join(off, ", "))
@@ -329,22 +334,37 @@ func settingsNote(m ScanMode, d DeepSettings) string {
 	if len(d.SkipPaths) > 0 {
 		parts = append(parts, "web paths skipped: "+strings.Join(d.SkipPaths, ", "))
 	}
-	if len(parts) == 0 {
+	switch {
+	case len(parts) == 0 && set == SetAutomatic:
+		return " This target's automatic scan settings: nothing turned off."
+	case len(parts) == 0:
 		return ""
 	}
-	return " This target's settings: " + strings.Join(parts, "; ") + "."
+	return whose + strings.Join(parts, "; ") + "."
 }
 
-// settingsSummary is the settings a run used, as exp_scan.summary keeps them ("settings").
+// unconfirmedNote is what the check step adds when the automatic settings turn on a risky group whose confirmation is not current.
+func unconfirmedNote(g Groups) string {
+	if g == 0 {
+		return ""
+	}
+	return " " + notUnconfirmed
+}
+
+// settingsSummary is the settings a run used, as exp_scan.summary keeps them ("settings"): which set (a person's scan, manual; a run
+// its schedule started, automatic), the groups the run allowed (its mode), the groups its settings turned off, and the target's
+// speed and exclusions. A summary written before the sets has no Set: a reuse (INV-47) never takes such a run.
 type settingsSummary struct {
+	Set       string   `json:"set,omitempty"`
+	Groups    []string `json:"groups"`
 	Off       []string `json:"off"`
 	Speed     string   `json:"speed"`
 	SkipPorts []int    `json:"skip_ports"`
 	SkipPaths []string `json:"skip_paths"`
 }
 
-func summaryOf(m ScanMode, d DeepSettings) settingsSummary {
-	return settingsSummary{Off: nz(m.Off.Names()), Speed: d.Speed, SkipPorts: nz(d.SkipPorts), SkipPaths: nz(d.SkipPaths)}
+func summaryOf(set ScanSet, m ScanMode, d DeepSettings) settingsSummary {
+	return settingsSummary{Set: set.String(), Groups: nz(modeGroups(m.norm()).Names()), Off: nz(m.Off.Names()), Speed: d.Speed, SkipPorts: nz(d.SkipPorts), SkipPaths: nz(d.SkipPaths)}
 }
 
 // errSettingsUnreadable refuses the scan of a target whose stored exclusions cannot be read.

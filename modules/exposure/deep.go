@@ -94,7 +94,8 @@ func underDomain(name, domain string) bool {
 
 // deepGate prepares the deep step of a domain's scan to ip: ip is a public IPv4 (else the reason nothing is sent); the step keeps
 // the run's mode (the gate decided when the scan started; nothing about ownership is asked again). An address that is also an IP
-// target of this box takes that target's deep-scan settings too. Only a stopped run is an error.
+// target of this box takes that target's settings for a run of the same set too (settingsAs: an automatic run its automatic
+// settings). Only a stopped run is an error.
 func (s *Service) deepGate(ctx context.Context, st ScanTarget, ip netip.Addr) (ScanTarget, string, error) {
 	ip = ip.Unmap()
 	if !IsPublicIPv4(ip) {
@@ -115,7 +116,7 @@ func (s *Service) deepGate(ctx context.Context, st ScanTarget, ip netip.Addr) (S
 	case it.Deep.Problem != nil: // never a scan without that target's exclusions
 		return st, deepSettingsUnread, nil
 	}
-	return withSettings(st, it.Deep), "", nil
+	return withSettings(st, it.settingsAs(st.Set)), "", nil
 }
 
 // IPTargetWebSettings are the ports and web paths to skip and the speed of the box's IP target at ip, when ip is one (none

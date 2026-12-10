@@ -4631,6 +4631,71 @@ func decodeExposureDeleteExposureTreeIDParams(args [1]string, argsEscaped bool, 
 	return params, nil
 }
 
+// ExposureDeleteExposureTreeIDAutoScanParams is parameters of exposure_delete_exposure_tree_id_auto_scan operation.
+type ExposureDeleteExposureTreeIDAutoScanParams struct {
+	ID string
+}
+
+func unpackExposureDeleteExposureTreeIDAutoScanParams(packed middleware.Parameters) (params ExposureDeleteExposureTreeIDAutoScanParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "id",
+			In:   "path",
+		}
+		params.ID = packed[key].(string)
+	}
+	return params
+}
+
+func decodeExposureDeleteExposureTreeIDAutoScanParams(args [1]string, argsEscaped bool, r *http.Request) (params ExposureDeleteExposureTreeIDAutoScanParams, _ error) {
+	// Decode path: id.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.ID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
 // ExposureGetExposureScansRunIDReportParams is parameters of exposure_get_exposure_scans_run_id_report operation.
 type ExposureGetExposureScansRunIDReportParams struct {
 	RunID string
@@ -5233,6 +5298,71 @@ func unpackExposurePostExposureTreeIDVerifyParams(packed middleware.Parameters) 
 }
 
 func decodeExposurePostExposureTreeIDVerifyParams(args [1]string, argsEscaped bool, r *http.Request) (params ExposurePostExposureTreeIDVerifyParams, _ error) {
+	// Decode path: id.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.ID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
+// ExposurePutExposureTreeIDAutoScanParams is parameters of exposure_put_exposure_tree_id_auto_scan operation.
+type ExposurePutExposureTreeIDAutoScanParams struct {
+	ID string
+}
+
+func unpackExposurePutExposureTreeIDAutoScanParams(packed middleware.Parameters) (params ExposurePutExposureTreeIDAutoScanParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "id",
+			In:   "path",
+		}
+		params.ID = packed[key].(string)
+	}
+	return params
+}
+
+func decodeExposurePutExposureTreeIDAutoScanParams(args [1]string, argsEscaped bool, r *http.Request) (params ExposurePutExposureTreeIDAutoScanParams, _ error) {
 	// Decode path: id.
 	if err := func() error {
 		param := args[0]

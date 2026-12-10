@@ -93,3 +93,68 @@ func TestPatchLevel_OnlyPatchLevelRowsNameTheProductToOpen(t *testing.T) {
 		t.Error("a bare exact version names the product (#913)")
 	}
 }
+
+// Only an update that reads as a post-release qualifier is a patch level: a quarterly release, a pre-release or a build is not.
+func TestPatchLevel_OnlyAPostReleaseQualifierNamesOne(t *testing.T) {
+	t.Parallel()
+	for upd, want := range map[string]bool{"p2": true, "h1": true, "sp1": true, "update_3": true, "r2.4": true,
+		"qpr2": false, "beta1": false, "rc1": false, "cumulative_update_23": false, "build_7": false, "-": false, "*": false} {
+		c, err := ParseCPE("cpe:2.3:o:vendor:product:1.0:" + upd + ":*:*:*:*:*:*")
+		if err != nil {
+			t.Fatalf("%s: %v", upd, err)
+		}
+		if got := namesPatchLevel(c, Affected{}); got != want {
+			t.Errorf("update %q: namesPatchLevel %v, want %v", upd, got, want)
+		}
+	}
+}
+
+// The update the line's own CPE states is not the version's patch level: a phone whose CPE says 16.0:qpr2 against a row 16.0:qpr2, or a
+// version with no patch level against a row that pins one, opens nothing here.
+func TestPatchLevel_TheVersionsOwnTextCarriesIt(t *testing.T) {
+	t.Parallel()
+	row := func(cpe string) []Affected {
+		return []Affected{{CPE: "cpe:2.3:a:acme:widget:*:*:*:*:*:*:*:*", Range: VersionRange{EndExcl: "1.4"}}, {CPE: cpe}}
+	}
+	now := time.Date(2026, 12, 10, 0, 0, 0, 0, time.UTC)
+	for _, tc := range []struct {
+		name, version, cpe, rowCPE string
+		want                       int
+	}{
+		{"the same word", "1.4p2", "", "cpe:2.3:a:acme:widget:1.4:p2:*:*:*:*:*:*", 1},
+		{"another post-release word", "1.4u2", "", "cpe:2.3:a:acme:widget:1.4:p2:*:*:*:*:*:*", 0},
+		{"no patch level in the version, one in the line's CPE", "1.4", "cpe:2.3:a:acme:widget:1.4:p2:*:*:*:*:*:*", "cpe:2.3:a:acme:widget:1.4:p2:*:*:*:*:*:*", 0},
+	} {
+		s := Software{ID: "s-1", Display: "Widget", Vendor: "Acme", Product: "Widget", Version: tc.version, CPE: tc.cpe, Source: "agent"}
+		v := Vuln{CVE: "CVE-2026-990902", NVDAnswered: true, Published: now.AddDate(0, -1, 0), Affected: row(tc.rowCPE)}
+		r := MatchAsset(Asset{ID: "a-1", Name: "h", Software: []Software{s}}, []Vuln{v}, nil, now)
+		if len(r.New) != tc.want {
+			t.Errorf("%s: %d findings, want %d", tc.name, len(r.New), tc.want)
+		}
+	}
+}
+
+// The vendor's own complete list (defaultStatus unaffected) that leaves the version out outweighs NVD's row for it (Checkmk 2.4.0p18:
+// NVD follows the description's "<= 2.4.0p18", the vendor's list ends before it).
+func TestPatchLevel_AVendorListThatLeavesTheVersionOutBrakes(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 10, 0, 0, 0, 0, time.UTC)
+	nvd := Affected{CPE: "cpe:2.3:a:acme:widget:2.4.0:p18:*:*:*:*:*:*"}
+	vendor := Affected{CPE: "cpe:2.3:a:acme:widget:*:*:*:*:*:*:*:*", Range: VersionRange{StartIncl: "2.4.0", EndExcl: "2.4.0p18"},
+		AffectedOnly: true, VendorCNA: true, VendorList: true, DefaultUnaffected: true}
+	for _, tc := range []struct {
+		name string
+		rows []Affected
+		want int
+	}{
+		{"NVD's row alone", []Affected{nvd}, 1},
+		{"the vendor's list ends before the version", []Affected{nvd, vendor}, 0},
+	} {
+		s := Software{ID: "s-1", Display: "Widget", Vendor: "Acme", Product: "Widget", Version: "2.4.0p18", Source: "agent"}
+		v := Vuln{CVE: "CVE-2026-990903", NVDAnswered: true, Published: now.AddDate(0, -1, 0), Affected: tc.rows}
+		r := MatchAsset(Asset{ID: "a-1", Name: "h", Software: []Software{s}}, []Vuln{v}, nil, now)
+		if len(r.New) != tc.want {
+			t.Errorf("%s: %d findings, want %d", tc.name, len(r.New), tc.want)
+		}
+	}
+}

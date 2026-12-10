@@ -619,8 +619,8 @@ type Match struct {
 	// provedOn: for a proof from a version, the version or package release the matcher compared ("" when none: another platform, a
 	// distribution's blanket word); stored on the finding it closes (Finding.ProvedVersion).
 	provedOn string
-	// bounded: a version match inside a range with an end (a fix to install), a CVE record's "every version" (fromZero) or below the
-	// distribution's fixed package; not an
+	// bounded: a version match inside a range with an end (a fix to install), a CVE record's "every version" (fromZero), below the
+	// distribution's fixed package, or an exact patch level NVD pins for the version's own patch level (patchLevelDecided); not an
 	// exact version NVD lists, a range with only a start, or every version (#910: the only match a row NVD alone ties to the entry
 	// may give, viaNVD; #913).
 	bounded bool
@@ -1727,8 +1727,8 @@ func nvdReaches(a Asset, s Software, in swInfo, v Vuln) bool {
 // A row of a complete record list (VendorList) names the row with an exact version too: the vendor stated every version's status. So
 // does a CVE record's "every version is affected" (fromZero), which no NVD row writes: NVD's version-less rows have no bound at all,
 // and an exact row that carries the fix the record states above its rows (LineFix): the record bounds the line there.
-// affirming false leaves out the record rows that only say "affected" (AffectedOnly): viaNVD's proof of "not affected" never rests on
-// them.
+// An exact row that pins a patch level (namesPatchLevel: "1.9.17:p2") names it too, on the affirming side only. affirming false leaves
+// out the record rows that only say "affected" (AffectedOnly): viaNVD's proof of "not affected" never rests on them.
 func nvdNames(in swInfo, v Vuln, affirming bool) bool {
 	_, win := winDevice(in)
 	for _, af := range v.Affected {
